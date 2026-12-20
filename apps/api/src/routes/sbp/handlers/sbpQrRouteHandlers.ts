@@ -147,7 +147,7 @@ export async function handleGenerateQr(
 	if (preflight.status === "invoice_not_found") {
 		return reply.code(404).send({
 			error: "InvoiceNotFound",
-			message: "Счёт не найден в данной организации.",
+			message: "Счёт не найден в этой клинике.",
 		});
 	}
 

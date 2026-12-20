@@ -164,7 +164,7 @@ export function registerTelegramAccountQrRoutes(app: FastifyInstance) {
 				ok: true,
 				connected: true,
 				account: result.account,
-				message: "Авторизация по QR-коду успешно завершена.",
+				message: "Вход по QR-коду выполнен.",
 			});
 		},
 	});

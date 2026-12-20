@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import {
 	auditEvents,
 	communicationOutbox,
@@ -31,6 +30,7 @@ import {
 	createTestGeneratedDocument,
 	createTestPatient,
 } from "../../documents/testDocumentFixtures.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { registerConsentRoutes } from "../../routes/consents/index.js";
 import { register as registerSignatureRoute } from "../../routes/documents/signature.js";
 import { registerPatientRecallRoutes } from "../../routes/patientRecall/index.js";
@@ -358,9 +358,10 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 				.limit(1),
 		);
 		assert.ok(auditRow && auditRow.reason);
-		const auditReason = JSON.parse(auditRow.reason) as Record<string, unknown>;
-		assert.equal(auditReason.signingChannelOrigin, "patient_sms_link");
-		assert.equal(typeof auditReason.hasPepAgreement, "boolean");
+		const parsedAuditReason: unknown = JSON.parse(auditRow.reason);
+		assert.ok(isPlainRecord(parsedAuditReason), "auditReason must be a JSON object");
+		assert.equal(parsedAuditReason.signingChannelOrigin, "patient_sms_link");
+		assert.equal(typeof parsedAuditReason.hasPepAgreement, "boolean");
 
 		// 5) Anti-replay: using the same OTP on DOC_A2_ID must fail
 		const replayRes = await app.inject({
@@ -466,7 +467,7 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 					mode: "simple_electronic_signature",
 				},
 			}),
-			db.transaction(async (tx) => {
+			withFixtureTenant(ORG_B_ID, async (tx) => {
 				await tx.execute(sql`
 					DO $$
 					BEGIN
@@ -477,7 +478,6 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
 					GRANT SELECT ON portal_otp_codes, communication_outbox TO dente_rls_tester;
 				`);
-				await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B_ID}, true)`);
 				await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
 				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 				const leakedOtps = await tx

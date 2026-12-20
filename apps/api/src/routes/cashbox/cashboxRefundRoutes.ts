@@ -114,7 +114,7 @@ export async function handleCashRefund(
 		return reply.send({
 			success: true,
 			isReplay: true,
-			message: "Операция возврата уже была выполнена ранее (повторный запрос).",
+			message: "Мы уже оформили этот возврат ранее (повторный запрос).",
 			operation: result.operation,
 			cashBox: result.cashBox,
 			invoiceId,
@@ -173,7 +173,7 @@ export async function handleCashRefund(
 
 	return reply.send({
 		success: true,
-		message: `Возврат ${kopecksToNumericString(refundKop)} ₽ успешно оформлен в кассе.`,
+		message: `Возврат ${kopecksToNumericString(refundKop)} ₽ оформлен в кассе.`,
 		operation: result.operation,
 		cashBox: result.cashBox,
 		invoiceId,

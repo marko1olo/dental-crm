@@ -330,7 +330,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				return reply.send({
 					ok: true,
 					messageId: result.messageId,
-					message: "Тестовое сообщение успешно отправлено в ВКонтакте",
+					message: "Отправили тестовое сообщение во ВКонтакте",
 				});
 			} catch (err) {
 				const message =

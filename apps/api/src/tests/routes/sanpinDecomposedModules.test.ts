@@ -208,5 +208,10 @@ describe("SanPiN 3.3686-21 & Class B Sterilization Decomposed Engine", () => {
 		assert.equal(normalized.temperatureCelsius, 134);
 		assert.equal(normalized.pressureBar, 2.1);
 		assert.equal(normalized.packagingType, "kraft_heat_sealed");
+
+		// Negative guard checks: non-plain-object payloads (array/string/null) must return empty {}
+		assert.deepEqual(normalizeSterilizationBody(null), {});
+		assert.deepEqual(normalizeSterilizationBody(["not", "an", "object"]), {});
+		assert.deepEqual(normalizeSterilizationBody("raw-string"), {});
 	});
 });

@@ -68,7 +68,7 @@ export function executeTaskSendInput(
 		);
 		return {
 			success: true,
-			message: `Ввод успешно отправлен в процесс '${task.taskId}'.`,
+			message: `Отправили ввод в процесс '${task.taskId}'.`,
 		};
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);

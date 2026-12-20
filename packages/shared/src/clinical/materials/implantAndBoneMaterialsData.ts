@@ -130,7 +130,7 @@ export const IMPLANT_SYSTEMS_MARKET_REGISTRY: readonly ClinicalMarketMaterialIte
 		marketRank: 5,
 		isMarketLeader: false,
 		tier: "mainstream",
-		descriptionRu: "Инновационная резьба KnifeThread с поверхностью Xpeed (ионы кальция), максимальная торк-стабильность при минимуме остеотомии.",
+		descriptionRu: "Резьба KnifeThread с поверхностью Xpeed (ионы кальция): высокая первичная стабильность при минимальной остеотомии.",
 		clinicalIndicationsRu: "Узкий альвеолярный гребень, расщепление гребня, одномоментная имплантация, мягкая кость D4.",
 		defaultUnit: "шт.",
 		approximatePriceRub: 21000,

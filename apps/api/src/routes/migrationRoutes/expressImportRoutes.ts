@@ -435,7 +435,7 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 				importedRows,
 				duplicatesCount: Math.max(duplicatesCount, skippedDuplicatesCount),
 				skippedDuplicatesCount,
-				message: `Импорт успешно завершен: перенесено ${importedRows} записей в базу данных клиники.`,
+				message: `Импорт завершён: перенесли ${importedRows} записей.`,
 			};
 		},
 	});

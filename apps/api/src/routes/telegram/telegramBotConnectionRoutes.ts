@@ -51,7 +51,7 @@ export function registerTelegramBotConnectionRoutes(app: FastifyInstance) {
 				ok: true,
 				connected: true,
 				bot: result.bot,
-				message: "Telegram-бот успешно подключен и верифицирован.",
+				message: "Telegram-бот подключён и проверен.",
 			});
 		},
 	});
@@ -73,7 +73,7 @@ export function registerTelegramBotConnectionRoutes(app: FastifyInstance) {
 			return reply.code(200).send({
 				ok: true,
 				disconnected: true,
-				message: "Telegram-бот успешно отключен.",
+				message: "Telegram-бот отключен.",
 			});
 		},
 	});

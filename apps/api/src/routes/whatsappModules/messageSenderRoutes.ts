@@ -190,7 +190,7 @@ export async function registerMessageSenderRoutes(
 				return {
 					error: "DuplicateMessage",
 					message:
-						"Идентичное сообщение этому пациенту уже было отправлено менее минуты назад.",
+						"Такое же сообщение этому пациенту уже отправили меньше минуты назад.",
 				};
 			}
 

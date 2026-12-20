@@ -277,7 +277,7 @@ export class TelegramVoiceIntakeService {
 				},
 				isEmergency: false,
 				responseScreen: {
-					text: "К сожалению, не удалось загрузить голосовое сообщение из Telegram. Пожалуйста, напишите текстом или позвоните в клинику.",
+					text: "Не удалось загрузить голосовое сообщение из Telegram. Напишите текстом или позвоните в клинику.",
 					replyMarkup: {
 						inline_keyboard: [
 							[{ text: "📞 Позвонить администратору", callback_data: "triage:human_request" }],

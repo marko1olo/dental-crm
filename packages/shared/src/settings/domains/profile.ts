@@ -47,7 +47,7 @@ export const profileSettings: readonly SettingDefinition[] = [
 		section: SECTION,
 		subsection: "Оформление",
 		titleRu: "Уменьшить анимации интерфейса",
-		descriptionRu: "Отключает плавные переходы и минимизирует нагрузку на экран.",
+		descriptionRu: "Отключает плавные переходы и снижает нагрузку на экран.",
 		keywordsRu: ["анимация", "движение", "плавность", "ускорить интерфейс"],
 		schema: z.boolean(),
 		defaultValue: false,

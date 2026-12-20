@@ -201,7 +201,7 @@ export async function processProdoctorovBookingWebhook(
 					success: true,
 					event: "booking_cancelled",
 					appointmentId: targetAppointment.id,
-					message: "Запись успешно отменена по запросу ПроДокторов / МедФлекс",
+					message: "Запись отменена по запросу ПроДокторов / МедФлекс",
 				},
 			};
 		}
@@ -599,7 +599,7 @@ export async function processProdoctorovBookingWebhook(
 			doctorUserId: resolvedDoctorId,
 			startsAt: candidateStarts.toISOString(),
 			endsAt: candidateEnds.toISOString(),
-			message: "Запись на приём успешно создана через ПроДокторов / МедФлекс",
+			message: "Создали запись через ПроДокторов / МедФлекс",
 		},
 	};
 }

@@ -5,11 +5,14 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import {
 	denteMaxBotConfigs,
+	denteTelegramAccountConfigs,
 	denteTelegramBotConfigs,
 	denteVkBotConfigs,
+	denteVkUserAccounts,
 	denteWhatsappBotConfigs,
 	organizations,
 } from "../db/schema.js";
+import { createConnectionTestersRoutes } from "../routes/settingsV2/connectionTestersRoutes.js";
 import { registerOmnichannelBotRoutes } from "../routes/omnichannelBots/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import {
@@ -34,7 +37,10 @@ const ORG_B = fixtureUuid(NAMESPACE, 2);
 describe("Omnichannel Messengers Overview & Token Security Master Hub", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let clinicTokenA = "";
+	let clinicTokenB = "";
 	let databaseReady = true;
+	let probedUrls: string[] = [];
+	let fetchMode: "default" | "vk_error" = "default";
 
 	before(async () => {
 		try {
@@ -93,10 +99,42 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 
 		const secret = authTokenSecret();
 		clinicTokenA = signToken({ organizationId: ORG_A }, secret);
+		clinicTokenB = signToken({ organizationId: ORG_B }, secret);
+
+		const diFetch: typeof fetch = async (input) => {
+			const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+			probedUrls.push(url);
+			if (url.includes("api.telegram.org") && url.endsWith("/getMe")) {
+				return new Response(
+					JSON.stringify({ ok: true, result: { id: 123456, username: "DenteTestBot" } }),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}
+			if (url.includes("graph.facebook.com")) {
+				return new Response(
+					JSON.stringify({ error: { message: "Invalid OAuth access token" } }),
+					{ status: 401, headers: { "content-type": "application/json" } },
+				);
+			}
+			if (url.includes("api.vk.com/method/users.get")) {
+				if (fetchMode === "vk_error") {
+					return new Response(
+						JSON.stringify({ error: { error_code: 5, error_msg: "User authorization failed" } }),
+						{ status: 200, headers: { "content-type": "application/json" } },
+					);
+				}
+				return new Response(
+					JSON.stringify({ response: [{ id: 777001, first_name: "Иван" }] }),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}
+			return new Response(JSON.stringify({ ok: false }), { status: 404 });
+		};
 
 		app = createTenantTestApp();
 		registerRouteNotFoundHandler(app);
 		await registerOmnichannelBotRoutes(app);
+		createConnectionTestersRoutes({ fetchFn: diFetch })(app);
 		await app.ready();
 	});
 
@@ -200,105 +238,199 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 	});
 
 	// =========================================================================
-	// 3. FASTIFY API: POST /api/messengers/test-connection
+	// 3. FASTIFY API: CANONICAL POST /api/settings/v2/test-connection/:target
 	// =========================================================================
-	test("API: POST /api/messengers/test-connection performs real HTTP probe outside TX and reports honest status", async (t) => {
+	test("API: canonical test-connection probes legacy bot & account tables outside TX with BOLA isolation", async (t) => {
 		if (!databaseReady) return t.skip("База данных недоступна");
 
-		const originalFetch = globalThis.fetch;
-		const probedUrls: string[] = [];
+		probedUrls = [];
+		fetchMode = "default";
 
-		globalThis.fetch = (async (input: string | URL | Request) => {
-			const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-			probedUrls.push(url);
-			if (url.includes("api.telegram.org") && url.endsWith("/getMe")) {
-				return new Response(
-					JSON.stringify({ ok: true, result: { id: 123456, username: "DenteTestBot" } }),
-					{ status: 200, headers: { "content-type": "application/json" } },
-				);
-			}
-			if (url.includes("graph.facebook.com")) {
-				return new Response(
-					JSON.stringify({ error: { message: "Invalid OAuth access token" } }),
-					{ status: 401, headers: { "content-type": "application/json" } },
-				);
-			}
-			return new Response(JSON.stringify({ ok: false }), { status: 404 });
-		}) as typeof fetch;
+		// 1. tg_bot из denteTelegramBotConfigs -> реальный getMe + @DenteTestBot + замаскированный endpointRedacted
+		const resConnected = await app.inject({
+			method: "POST",
+			url: "/api/settings/v2/test-connection/messenger_telegram",
+			headers: { "x-dente-clinic-token": clinicTokenA },
+		});
+		assert.equal(resConnected.statusCode, 200, resConnected.body);
+		const bodyConn = JSON.parse(resConnected.body);
+		assert.equal(bodyConn.ok, true);
+		assert.equal(bodyConn.status, "ok");
+		assert.ok(bodyConn.summaryRu.includes("@DenteTestBot"));
+		assert.equal(bodyConn.technicalDetail?.endpointRedacted, "https://api.telegram.org/bot***/getMe");
+		assert.ok(
+			probedUrls.some((u) => u.includes("api.telegram.org/bot123456789%3AABCdefGhIJKlmNoPQRsTUVwxyZ/getMe") || u.includes("api.telegram.org/bot123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ/getMe")),
+			`Токен должен быть расшифрован из БД и передан в Telegram getMe: ${probedUrls.join(", ")}`,
+		);
 
+		// 2. wa_waba с невалидным токеном -> честная ошибка 401 от шлюза, без фейка ok:true
+		const resInvalidToken = await app.inject({
+			method: "POST",
+			url: "/api/settings/v2/test-connection/messenger_wa_waba",
+			headers: { "x-dente-clinic-token": clinicTokenA },
+		});
+		assert.equal(resInvalidToken.statusCode, 200, resInvalidToken.body);
+		const bodyErr = JSON.parse(resInvalidToken.body);
+		assert.equal(bodyErr.ok, false);
+		assert.equal(bodyErr.status, "error");
+		assert.ok(bodyErr.summaryRu.includes("Invalid OAuth access token"));
+
+		// 3. vk_account не настроен -> not_configured
+		const resVkUnconf = await app.inject({
+			method: "POST",
+			url: "/api/settings/v2/test-connection/messenger_vk_account",
+			headers: { "x-dente-clinic-token": clinicTokenA },
+		});
+		assert.equal(resVkUnconf.statusCode, 200, resVkUnconf.body);
+		const bodyVkUnconf = JSON.parse(resVkUnconf.body);
+		assert.equal(bodyVkUnconf.ok, false);
+		assert.equal(bodyVkUnconf.status, "not_configured");
+		assert.ok(bodyVkUnconf.summaryRu.includes("еще не настроен"));
+
+		// 4. tg_account: не настроен -> отсутствует MTProto env -> активен без клиента
+		const prevApiId = process.env.TELEGRAM_API_ID;
+		const prevApiHash = process.env.TELEGRAM_API_HASH;
 		try {
-			// Проверка подключенного канала (реальный getMe через fetch)
-			const resConnected = await app.inject({
+			const resTgUnconf = await app.inject({
 				method: "POST",
-				url: "/api/messengers/test-connection",
-				headers: {
-					"x-dente-clinic-token": clinicTokenA,
-				},
-				payload: {
-					channelId: "tg_bot",
-				},
+				url: "/api/settings/v2/test-connection/messenger_tg_account",
+				headers: { "x-dente-clinic-token": clinicTokenA },
+			});
+			assert.equal(resTgUnconf.statusCode, 200, resTgUnconf.body);
+			const tgUnconf = JSON.parse(resTgUnconf.body);
+			assert.equal(tgUnconf.ok, false);
+			assert.equal(tgUnconf.status, "not_configured");
+
+			await withFixtureTenant(ORG_A, async () => {
+				await db
+					.insert(denteTelegramAccountConfigs)
+					.values({
+						organizationId: ORG_A,
+						phone: "+79991112233",
+						sessionStringEncrypted: OmnichannelTokenVault.encrypt("mtproto-session-test", ORG_A),
+						isActive: true,
+					})
+					.onConflictDoNothing();
+				await db
+					.insert(denteVkUserAccounts)
+					.values({
+						organizationId: ORG_A,
+						vkUserId: "777001",
+						tokenSecretRef: OmnichannelTokenVault.encrypt("vk1.u.secretUserTokenA", ORG_A),
+						isActive: true,
+					})
+					.onConflictDoNothing();
 			});
 
-			assert.equal(resConnected.statusCode, 200);
-			const bodyConn = JSON.parse(resConnected.body);
-			assert.equal(bodyConn.ok, true);
-			assert.equal(bodyConn.status, "connected");
-			assert.ok(bodyConn.latencyMs > 0, "Должен возвращать пинг/задержку");
-			assert.ok(bodyConn.message.includes("@DenteTestBot"));
+			delete process.env.TELEGRAM_API_ID;
+			delete process.env.TELEGRAM_API_HASH;
+			const resTgNoEnv = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-connection/messenger_tg_account",
+				headers: { "x-dente-clinic-token": clinicTokenA },
+			});
+			const tgNoEnv = JSON.parse(resTgNoEnv.body);
+			assert.equal(tgNoEnv.ok, false);
+			assert.equal(tgNoEnv.status, "error");
+			assert.ok(tgNoEnv.summaryRu.includes("TELEGRAM_API_ID"));
+
+			process.env.TELEGRAM_API_ID = "12345";
+			process.env.TELEGRAM_API_HASH = "abcdef12345";
+			const resTgNoClient = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-connection/messenger_tg_account",
+				headers: { "x-dente-clinic-token": clinicTokenA },
+			});
+			const tgNoClient = JSON.parse(resTgNoClient.body);
+			assert.equal(tgNoClient.ok, false);
+			assert.equal(tgNoClient.status, "error");
+			assert.ok(tgNoClient.summaryRu.includes("MTProto-клиента"));
+
+			// 5. vk_account: успешная проверка + замаскированный endpointRedacted + ошибка VK API
+			probedUrls = [];
+			const resVkOk = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-connection/messenger_vk_account",
+				headers: { "x-dente-clinic-token": clinicTokenA },
+			});
+			assert.equal(resVkOk.statusCode, 200, resVkOk.body);
+			const vkOk = JSON.parse(resVkOk.body);
+			assert.equal(vkOk.ok, true);
+			assert.equal(vkOk.status, "ok");
+			assert.equal(vkOk.technicalDetail?.endpointRedacted, "https://api.vk.com/method/users.get");
 			assert.ok(
-				probedUrls.some((u) => u.includes("api.telegram.org/bot123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ/getMe")),
-				"Токен должен быть расшифрован из БД и передан в Telegram getMe",
+				probedUrls.some((u) => u.includes("api.vk.com/method/users.get") && u.includes("user_ids=777001")),
+				`vk_account probe must call users.get with user_ids: ${probedUrls.join(", ")}`,
 			);
 
-			// Проверка канала с невалидным токеном (честная ошибка 401 от шлюза, без фейка 200 OK)
-			const resInvalidToken = await app.inject({
+			fetchMode = "vk_error";
+			const resVkErr = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-connection/messenger_vk_account",
+				headers: { "x-dente-clinic-token": clinicTokenA },
+			});
+			const vkErr = JSON.parse(resVkErr.body);
+			assert.equal(vkErr.ok, false);
+			assert.equal(vkErr.status, "error");
+			assert.ok(vkErr.summaryRu.includes("User authorization failed"));
+
+			// 6. BOLA: ORG_B НЕ видит tg_account и vk_account клиники ORG_A
+			probedUrls = [];
+			const resBolaTg = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-connection/messenger_tg_account",
+				headers: { "x-dente-clinic-token": clinicTokenB },
+			});
+			const bolaTg = JSON.parse(resBolaTg.body);
+			assert.equal(bolaTg.ok, false);
+			assert.equal(bolaTg.status, "not_configured");
+
+			const resBolaVk = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-connection/messenger_vk_account",
+				headers: { "x-dente-clinic-token": clinicTokenB },
+			});
+			const bolaVk = JSON.parse(resBolaVk.body);
+			assert.equal(bolaVk.ok, false);
+			assert.equal(bolaVk.status, "not_configured");
+			assert.equal(probedUrls.length, 0, "ORG_B не должна вызывать внешний API с токеном ORG_A");
+
+			// 7. Зашифрованный токен чужого тенанта внутри ORG_B должен падать в error без утечки байтов токена
+			await withFixtureTenant(ORG_B, async () => {
+				await db
+					.insert(denteVkUserAccounts)
+					.values({
+						organizationId: ORG_B,
+						vkUserId: "888002",
+						tokenSecretRef: OmnichannelTokenVault.encrypt("vk1.u.foreignSecretA", ORG_A),
+						isActive: true,
+					})
+					.onConflictDoNothing();
+			});
+			const resVkDecryptFail = await app.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-connection/messenger_vk_account",
+				headers: { "x-dente-clinic-token": clinicTokenB },
+			});
+			const vkDecryptFail = JSON.parse(resVkDecryptFail.body);
+			assert.equal(vkDecryptFail.ok, false);
+			assert.equal(vkDecryptFail.status, "error");
+			assert.ok(vkDecryptFail.summaryRu.includes("Не удалось расшифровать"));
+			assert.equal(vkDecryptFail.summaryRu.includes("foreignSecretA"), false);
+
+			// 8. Удалённый легаси-роут POST /api/messengers/test-connection должен отдавать 404
+			const resRemovedLegacy = await app.inject({
 				method: "POST",
 				url: "/api/messengers/test-connection",
-				headers: {
-					"x-dente-clinic-token": clinicTokenA,
-				},
-				payload: {
-					channelId: "wa_waba",
-				},
+				headers: { "x-dente-clinic-token": clinicTokenA },
+				payload: { channelId: "tg_bot" },
 			});
-
-			assert.equal(resInvalidToken.statusCode, 200);
-			const bodyErr = JSON.parse(resInvalidToken.body);
-			assert.equal(bodyErr.ok, false);
-			assert.equal(bodyErr.status, "error");
-			assert.ok(bodyErr.message.includes("Invalid OAuth access token"));
-
-			// Проверка неподключенного канала
-			const resUnconf = await app.inject({
-				method: "POST",
-				url: "/api/messengers/test-connection",
-				headers: {
-					"x-dente-clinic-token": clinicTokenA,
-				},
-				payload: {
-					channelId: "vk_account",
-				},
-			});
-
-			assert.equal(resUnconf.statusCode, 200);
-			const bodyUnconf = JSON.parse(resUnconf.body);
-			assert.equal(bodyUnconf.ok, false);
-			assert.equal(bodyUnconf.status, "unconfigured");
-			assert.ok(bodyUnconf.message.includes("еще не настроен"));
-
-			// Некорректный запрос без channelId
-			const resInvalid = await app.inject({
-				method: "POST",
-				url: "/api/messengers/test-connection",
-				headers: {
-					"x-dente-clinic-token": clinicTokenA,
-				},
-				payload: {},
-			});
-
-			assert.equal(resInvalid.statusCode, 400);
+			assert.equal(resRemovedLegacy.statusCode, 404);
 		} finally {
-			globalThis.fetch = originalFetch;
+			if (prevApiId === undefined) delete process.env.TELEGRAM_API_ID;
+			else process.env.TELEGRAM_API_ID = prevApiId;
+			if (prevApiHash === undefined) delete process.env.TELEGRAM_API_HASH;
+			else process.env.TELEGRAM_API_HASH = prevApiHash;
 		}
 	});
 });

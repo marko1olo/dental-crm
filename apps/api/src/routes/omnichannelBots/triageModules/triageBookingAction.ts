@@ -244,6 +244,6 @@ export async function handleBookAppointment(
 	return {
 		ok: true,
 		appointmentId: createdAppt.id,
-		message: `Запись успешно создана на ${new Date(startsAt).toLocaleString("ru-RU")}`,
+		message: `Записали на ${new Date(startsAt).toLocaleString("ru-RU")}`,
 	};
 }

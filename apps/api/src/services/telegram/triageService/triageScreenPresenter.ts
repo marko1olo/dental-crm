@@ -46,7 +46,7 @@ export function presentRootTriageScreen(): TriageScreenResult {
 	const text = [
 		"🩺 <b>Клинический экспресс-опросник DENTE</b>",
 		"",
-		"Что вас беспокоит в данный момент? Выберите подходящий пункт, и бот подскажет правильные доврачебные действия, сориентирует по стоимости и поможет попасть к нужному специалисту без очередей:",
+		"Что вас беспокоит сейчас? Выберите подходящий пункт, и бот подскажет доврачебные действия, сориентирует по стоимости и поможет записаться к нужному врачу без очередей:",
 	].join("\n");
 
 	return {
@@ -463,7 +463,7 @@ export function presentHumanTakeoverScreen(): TriageScreenResult {
  */
 export function presentPhotoIntakeSuccessScreen(): TriageScreenResult {
 	const text = [
-		"📸 <b>Фотография успешно получена!</b>",
+		"📸 <b>Фотография получена</b>",
 		"",
 		"Снимок безопасно сохранён во входящих материалах клиники DENTE (в защищенном контуре 152-ФЗ / 323-ФЗ без публичного доступа).",
 		"Врач ознакомится с вашим снимком перед приёмом.",
@@ -482,7 +482,7 @@ export function presentPhotoIntakeSuccessScreen(): TriageScreenResult {
  */
 export function presentPhotoIntakeErrorScreen(): TriageScreenResult {
 	const text =
-		"К сожалению, не удалось загрузить снимок из Telegram. Попробуйте отправить фото ещё раз или покажите снимок администратору при визите.";
+		"Не удалось загрузить снимок из Telegram. Попробуйте отправить фото ещё раз или покажите снимок администратору при визите.";
 
 	return {
 		text,

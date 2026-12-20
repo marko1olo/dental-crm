@@ -191,7 +191,7 @@ export async function confirmFamilyAppointment(
 			success: true,
 			appointmentId,
 			newStatus: "confirmed",
-			message: "Запись успешно подтверждена родительским профилем.",
+			message: "Запись подтверждена родительским профилем.",
 		};
 	});
 }
@@ -268,19 +268,20 @@ export async function findChurnCandidates(
 				Math.floor((Date.now() - lastDate.getTime()) / (30.4375 * 24 * 3600 * 1000)),
 			);
 
-			const firstName = c.fullName.split(" ")[0] || "Уважаемый пациент";
+			const firstName = (c.fullName.split(" ")[0] ?? "").trim();
+			const greetingLine = firstName ? `Здравствуйте, <b>${firstName}</b>!` : `Здравствуйте!`;
 			const doc = c.doctorName || "вашего лечащего врача";
 
 			const inviteText = [
 				`🦷 <b>Плановый профилактический осмотр и гигиена</b>`,
 				``,
-				`Здравствуйте, <b>${firstName}</b>!`,
+				greetingLine,
 				`Прошло уже <b>${monthsElapsed} месяцев</b> с вашего визита к доктору <b>${doc}</b>.`,
 				``,
 				`По клиническому стандарту Стоматологической Ассоциации России (СтАР), для сохранения здоровья десен и гарантии на установленные пломбы необходимо проходить профессиональную гигиену раз в 6 месяцев.`,
 				``,
 				`🎁 Для вас действует <b>персональная скидка 20%</b> на комплексную гигиену Air-Flow + ультразвук.`,
-				`Нажмите кнопку ниже, чтобы выбрать удобное время в 1 тап:`,
+				`Нажмите кнопку ниже, чтобы выбрать удобное время:`,
 			].join("\n");
 
 			results.push({

@@ -293,7 +293,7 @@ export async function registerTelegramWebAppSessionRoutes(
 							ok: false,
 							status: 403,
 							error: "Forbidden",
-							message: "Доступ запрещен: данный профиль пациента привязан к другому Telegram аккаунту.",
+							message: "Нет доступа: этот профиль привязан к другому аккаунту Telegram.",
 						};
 					}
 

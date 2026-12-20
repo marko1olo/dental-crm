@@ -123,7 +123,7 @@ export class TelegramHostingCoreService {
 				descriptionConfigured: false,
 				shortDescriptionConfigured: false,
 				webhookConfigured: false,
-				error: verifyResult.error || "Не удалось верифицировать токен бота в Telegram Bot API.",
+				error: verifyResult.error || "Не удалось проверить токен бота в Telegram Bot API.",
 			};
 		}
 
@@ -201,7 +201,7 @@ export class TelegramHostingCoreService {
 		if (!verifyResult.ok || !verifyResult.username) {
 			return {
 				ok: false,
-				error: verifyResult.error || "Не удалось верифицировать токен в Telegram Bot API. Проверьте правильность токена от @BotFather.",
+				error: verifyResult.error || "Не удалось проверить токен в Telegram Bot API. Сверьте его с токеном от @BotFather.",
 			};
 		}
 

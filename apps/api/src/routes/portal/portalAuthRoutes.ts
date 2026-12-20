@@ -750,7 +750,7 @@ export async function registerPortalAuthRoutes(
 
 			return {
 				success: true,
-				message: "Сессия успешно завершена.",
+				message: "Сессия завершена.",
 				revokedAt: nowIso,
 			};
 		},

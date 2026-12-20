@@ -132,6 +132,13 @@ describe("Wave 14 Fixer Surgeon Regression Guard", () => {
 			});
 			assert.equal(validSummaryRes.statusCode, 200);
 			assert.equal(validSummaryRes.json().success, true);
+
+			const legacyStatusRes = await app.inject({
+				method: "GET",
+				url: "/api/shifts/status",
+				headers: makeClinicAndStaffHeaders(ORG_A),
+			});
+			assert.equal(legacyStatusRes.statusCode, 404);
 		} finally {
 			await app.close();
 		}

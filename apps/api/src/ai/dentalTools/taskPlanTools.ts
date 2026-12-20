@@ -172,7 +172,7 @@ export async function handleManageTaskPlan(
 
 				return {
 					success: true,
-					message: `План задач '${newPlan.taskId}' успешно создан. Всего шагов: ${newPlan.items.length}.`,
+					message: `Создали план задач '${newPlan.taskId}' (шагов: ${newPlan.items.length}).`,
 					directive: `План зарегистрирован. НЕ ВЫЗЫВАЙ manage_task_plan повторно! Немедленно приступай к выполнению первого шага: ${firstActionableTitle}.`,
 					plan: newPlan,
 					actionableItems: actionable.map((a) => ({
@@ -241,7 +241,7 @@ export async function handleManageTaskPlan(
 
 				return {
 					success: true,
-					message: `Шаг '${args.itemId}' успешно переведен в статус '${args.status}'.`,
+					message: `Шаг '${args.itemId}' переведен в статус '${args.status}'.`,
 					directive,
 					plan: updatedPlan,
 					actionableItems: actionable.map((a) => ({
@@ -290,7 +290,7 @@ export async function handleManageTaskPlan(
 
 				return {
 					success: true,
-					message: `Шаг '${args.item.id}' успешно добавлен в план задач.`,
+					message: `Шаг '${args.item.id}' добавлен в план задач.`,
 					directive: `Шаг добавлен. Доступные шаги к выполнению: ${actionable.map((a) => `'${a.id}'`).join(", ")}.`,
 					plan: updatedPlan,
 					actionableItems: actionable.map((a) => ({

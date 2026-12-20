@@ -49,7 +49,10 @@ export function registerClinicPublicLookupRoutes(app: FastifyInstance): void {
 					return await buildClinicPublicLookup(body);
 				} catch (error) {
 					request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-					return reply.code(500).send({ error: "Internal Server Error" });
+					return reply.code(500).send({
+						error: "ClinicLookupFailed",
+						message: "Не удалось найти реквизиты клиники. Попробуйте повторить через минуту.",
+					});
 				}
 			},
 		});

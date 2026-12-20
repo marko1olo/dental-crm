@@ -12,9 +12,12 @@ import type {
 	MigrationBundleDetailResponse,
 } from "@dental/shared";
 import type { migrationRuns } from "../db/schema.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import type { ClarificationCandidateSignal } from "./humanClarificationEngine.js";
 import { detectSourceShape } from "./streamStage.js";
 import type { BundleSourceFingerprintInput } from "./vendorProfiles/bundleMatcher.js";
+
+const logger = createApiLogger("bundleProbeSignals");
 
 export interface DetectedBundleSourceShape {
 	readonly columns: string[];
@@ -69,7 +72,10 @@ export async function collectBundleSourceShapes(input: {
 					.slice(0, 5),
 			});
 		} catch (shapeErr: unknown) {
-			console.warn("[bundleProbeSignals] detectSourceShape fallback:", shapeErr);
+			logger.warn(
+				{ err: safeLogError(shapeErr), sourceKey: source.sourceKey },
+				"[bundleProbeSignals] detectSourceShape fallback",
+			);
 			if (source.profile) {
 				fingerprints.push({
 					sourceKey: source.sourceKey,

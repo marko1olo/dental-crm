@@ -324,7 +324,7 @@ export async function executeBookingTransaction(
 				blocked: true as const,
 				status: 403,
 				error: "BookingBlocked",
-				message: "Онлайн-запись для данного пациента заблокирована. Пожалуйста, свяжитесь с клиникой по телефону.",
+				message: "Онлайн-запись для этого пациента закрыта. Позвоните в клинику.",
 			};
 		}
 	}
@@ -359,7 +359,7 @@ export async function executeBookingTransaction(
 			blocked: true as const,
 			status: 403,
 			error: "BookingBlocked",
-			message: "Онлайн-запись для данного пациента заблокирована. Пожалуйста, свяжитесь с клиникой по телефону.",
+			message: "Онлайн-запись для этого пациента закрыта. Позвоните в клинику.",
 		};
 	}
 

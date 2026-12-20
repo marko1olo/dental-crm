@@ -96,7 +96,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 				if (e.statusCode === 404 || e.code === "PatientNotFound") {
 					return reply.code(404).send({
 						error: "PatientNotFound",
-						message: e.message || "Пациент не найден в данной организации",
+						message: e.message || "Пациент не найден в этой клинике",
 					});
 				}
 				if (e.statusCode === 400 || e.code === "InvalidPatientId") {
@@ -136,7 +136,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 				if (e.statusCode === 404 || e.code === "PatientNotFound") {
 					return reply.code(404).send({
 						error: "PatientNotFound",
-						message: e.message || "Пациент не найден в данной организации",
+						message: e.message || "Пациент не найден в этой клинике",
 					});
 				}
 				if (e.statusCode === 400 || e.code === "InvalidPatientId") {
@@ -191,7 +191,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 				if (e.statusCode === 404 || e.code === "PatientNotFound") {
 					return reply.code(404).send({
 						error: "PatientNotFound",
-						message: e.message || "Пациент не найден в данной организации",
+						message: e.message || "Пациент не найден в этой клинике",
 					});
 				}
 				if (e.statusCode === 400 || e.code === "InvalidPatientId") {
@@ -263,7 +263,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 				if (e.statusCode === 404 || e.code === "PatientNotFound") {
 					return reply.code(404).send({
 						error: "PatientNotFound",
-						message: e.message || "Пациент не найден в данной организации",
+						message: e.message || "Пациент не найден в этой клинике",
 					});
 				}
 				if (e.statusCode === 400 || e.code === "InvalidPatientId") {

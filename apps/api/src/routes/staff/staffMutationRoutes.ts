@@ -691,7 +691,7 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 
 			return {
 				ok: true,
-				message: "Активная сессия сотрудника успешно завершена.",
+				message: "Сессия сотрудника завершена.",
 			};
 		},
 	});

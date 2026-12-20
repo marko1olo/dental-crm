@@ -63,7 +63,7 @@ export async function handleReplaceFileContent(args: ReplaceFileContentInput, co
 		if (count > 1 && !args.allowMultiple) return { success: false, error: `В файле обнаружено ${count} вхождений. Укажите строки или allowMultiple=true.` };
 		const updated = args.allowMultiple ? raw.replaceAll(args.targetContent, args.replacementContent) : raw.replace(args.targetContent, args.replacementContent);
 		await fs.promises.writeFile(normalized, updated, "utf8");
-		return { success: true, targetFile: normalized, replacementsCount: count, message: `Файл '${normalized}' успешно обновлен (заменено ${count} вхождений).` };
+		return { success: true, targetFile: normalized, replacementsCount: count, message: `Обновили файл '${normalized}' (замен: ${count}).` };
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
 		aiLogger.warn("FilePatchTools", "Failed to patch clinical file", err, { targetFile: args.targetFile });

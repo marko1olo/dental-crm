@@ -285,7 +285,7 @@ export const VISIT_DIARY_COMPONENT: CrmComponentKnowledge = {
 	category: "clinical",
 	categoryRu: "Клинический приём",
 	description:
-		"Электронная медицинская карта стоматологического пациента (Форма 043/у). Заполнение жалоб, анамнеза, объективного статуса по системе SOAP и протокола лечения.",
+		"Электронная медицинская карта стоматологического пациента. Заполнение жалоб, анамнеза, объективного осмотра и протокола лечения.",
 	route: "visit",
 	navigationHint: "Alt+2 или роут visit",
 	primaryRole: ["doctor"],
@@ -341,7 +341,7 @@ export const VISIT_DIARY_COMPONENT: CrmComponentKnowledge = {
 		},
 		{
 			id: "btn-clinical-presets",
-			label: "Клинические протоколы (SOAP)",
+			label: "Клинические протоколы",
 			selector: '[data-tour="diary-preset"], [data-testid^="btn-clinical-preset-"]',
 			effect: "Вставляет готовый клинический протокол (терапия, ортопедия, хирургия).",
 			requiresConfirmation: false,
@@ -366,7 +366,7 @@ export const VISIT_DIARY_COMPONENT: CrmComponentKnowledge = {
 			highlightType: "pulse",
 		},
 		{
-			element: "Клинические пресеты SOAP",
+			element: "Клинические пресеты приёма",
 			selector: '[data-tour="diary-preset"]',
 			description: "Готовые шаблоны протоколов лечения для терапевтов, хирургов и ортопедов.",
 			badgeText: "Шаблоны",

@@ -113,7 +113,7 @@ export async function registerN3HealthRoutes(app: FastifyInstance) {
 				.where(eq(schema.organizations.id, organizationId));
 
 			reply.status(200);
-			return { ok: true, configured: true, message: "Параметры интеграции N3.Health ViPNet успешно сохранены.", clinicOid: validation.data.clinicOid, idLpu: validation.data.idLpu };
+			return { ok: true, configured: true, message: "Сохранили параметры N3.Health ViPNet.", clinicOid: validation.data.clinicOid, idLpu: validation.data.idLpu };
 		},
 	});
 

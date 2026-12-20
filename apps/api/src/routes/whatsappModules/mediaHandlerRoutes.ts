@@ -131,7 +131,7 @@ export async function registerMediaHandlerRoutes(
 				reply.code(404);
 				return {
 					error: "PatientNotFound",
-					message: "Пациент не найден в данной организации.",
+					message: "Пациент не найден в этой клинике.",
 				};
 			}
 

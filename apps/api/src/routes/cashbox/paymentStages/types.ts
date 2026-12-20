@@ -111,7 +111,7 @@ export function stageFailureToOutcome(failure: StageFailure): CashboxPaymentOutc
 				statusCode: 404,
 				body: {
 					error: "InvoiceNotFound",
-					message: `Счёт с идентификатором ${failure.invoiceId} не найден в данной клинике.`,
+					message: `Счёт с идентификатором ${failure.invoiceId} не найден в этой клинике.`,
 					invoiceId: failure.invoiceId,
 				},
 			};
@@ -227,7 +227,7 @@ export function stageFailureToOutcome(failure: StageFailure): CashboxPaymentOutc
 				statusCode: 404,
 				body: {
 					error: "DmsLetterNotFound",
-					message: `Гарантийное письмо ДМС («${failure.guaranteeLetterId}») не найдено для пациента в данной клинике.`,
+					message: `Гарантийное письмо ДМС («${failure.guaranteeLetterId}») не найдено для пациента в этой клинике.`,
 				},
 			};
 		case "insufficient_dms_coverage":

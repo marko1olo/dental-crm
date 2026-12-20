@@ -255,7 +255,10 @@ export async function getWorkspaceProfileHandler(
 		return reply.send(flags);
 	} catch (error) {
 		req.log.error({ err: error }, "Failed to get workspace profile");
-		return reply.code(500).send({ error: "Internal Server Error" });
+		return reply.code(500).send({
+			error: "WorkspaceProfileReadFailed",
+			message: "Не удалось загрузить настройки рабочего пространства. Попробуйте повторить.",
+		});
 	}
 }
 
@@ -343,7 +346,10 @@ export async function updateWorkspaceProfileHandler(
 		return reply.send(result);
 	} catch (error) {
 		req.log.error({ err: error }, "Failed to update workspace profile");
-		return reply.code(500).send({ error: "Internal Server Error" });
+		return reply.code(500).send({
+			error: "WorkspaceProfileUpdateFailed",
+			message: "Не удалось сохранить настройки рабочего пространства. Попробуйте повторить.",
+		});
 	}
 }
 
@@ -468,6 +474,9 @@ export async function applyWorkspacePresetHandler(
 		return reply.send(result);
 	} catch (error) {
 		req.log.error({ err: error }, "Failed to apply workspace preset");
-		return reply.code(500).send({ error: "Internal Server Error" });
+		return reply.code(500).send({
+			error: "WorkspacePresetApplyFailed",
+			message: "Не удалось применить профиль клиники. Попробуйте повторить.",
+		});
 	}
 }

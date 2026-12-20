@@ -37,6 +37,7 @@ import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { db, pool } from "../../db/client.js";
+import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	appointments,
 	organizations,
@@ -582,7 +583,7 @@ async function rows(
 	query: ReturnType<typeof sql>,
 ): Promise<Record<string, unknown>[]> {
 	const result = await withSuperuserBypass(async () => db.execute(query));
-	const data = result.rows as Record<string, unknown>[];
+	const data = result.rows.filter(isPlainRecord);
 	console.log(`\n--- ${label} ---`);
 	if (data.length === 0) console.log("(пусто)");
 	for (const row of data) console.log(JSON.stringify(row));
@@ -1342,7 +1343,7 @@ async function main(): Promise<void> {
 			console.log(`\n########## КЛИНИКА «${org.name}» (${org.id}) ##########`);
 
 			// Независимый SQL: три разные формулы «назначено».
-			const totals = (
+			const totals = toPlainRecord((
 				await withSuperuserBypass(async () =>
 					db.execute(sql`
 					select
@@ -1427,7 +1428,7 @@ async function main(): Promise<void> {
 					      and v.created_at <= ${REPORT_PERIOD_TO}::timestamptz) as period_services_planned
 				`),
 				)
-			).rows[0] as Record<string, unknown>;
+			).rows[0]);
 			console.log(`SQL напрямую: ${JSON.stringify(totals)}`);
 
 			const clinicToken = signToken(
@@ -1685,7 +1686,7 @@ async function main(): Promise<void> {
 				);
 				const bucketDebt = rublesFromKopecks(
 					Object.entries(
-						(receivables.byBucket ?? {}) as Record<string, unknown>,
+						toPlainRecord(receivables.byBucket),
 					).reduce(
 						(sum, [bucket, value]) =>
 							sum +
@@ -2268,7 +2269,7 @@ async function main(): Promise<void> {
 	 * и при записи, и при проверке, подтверждает саму себя. Литерал здесь — вторая
 	 * независимая запись того же замысла.
 	 */
-	const seeded = (
+	const seeded = toPlainRecord((
 		await withSuperuserBypass(async () =>
 			db.execute(sql`
 				select
@@ -2292,7 +2293,7 @@ async function main(): Promise<void> {
 				    where organization_id = ${FIXTURE_ORGANIZATION_ID} and status = 'cancelled') as cancelled_line
 			`),
 		)
-	).rows[0] as Record<string, unknown>;
+	).rows[0]);
 	console.log(`посев в базе: ${JSON.stringify(seeded)}`);
 
 	const seedClinic = FIXTURE_ORGANIZATION_NAME;
@@ -2552,7 +2553,7 @@ async function purgeFixtureAndProve(): Promise<string[]> {
 			`уборка своей клиники не завершилась: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
-	const leftovers = (
+	const leftovers = toPlainRecord((
 		await withSuperuserBypass(async () =>
 			db.execute(sql`
 				select
@@ -2566,7 +2567,7 @@ async function purgeFixtureAndProve(): Promise<string[]> {
 				  (select count(*)::int from service_catalog_items where organization_id = ${FIXTURE_ORGANIZATION_ID}::uuid) as prices
 			`),
 		)
-	).rows[0] as Record<string, unknown>;
+	).rows[0]);
 	console.log(
 		`\nостатки своей клиники после уборки (обязаны быть нулями): ${JSON.stringify(leftovers)}`,
 	);

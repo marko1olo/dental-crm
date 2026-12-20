@@ -97,7 +97,7 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 					response_format: { type: "json_object" },
 					messages: [
 						{ role: "system", content: guard.session.sanitizeText(visiographSystemPrompt) },
-						{ role: "user", content: [{ type: "text", text: "Проанализируй данный снимок." }, { type: "image_url", image_url: { url: imagePayload } }] },
+						{ role: "user", content: [{ type: "text", text: "Проанализируй этот снимок." }, { type: "image_url", image_url: { url: imagePayload } }] },
 					],
 				};
 

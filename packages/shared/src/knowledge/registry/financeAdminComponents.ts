@@ -12,7 +12,7 @@ export const KKT_CASHIER_COMPONENT: CrmComponentKnowledge = {
 	category: "finance",
 	categoryRu: "Финансы и касса",
 	description:
-		"Фискальный кассовый модуль с поддержкой 54-ФЗ (ФФД 1.2), онлайн-касс Атол/Штрих-М по локальной сети (LAN TCP), СБП QR, карт и авансов.",
+		"Кассовый модуль с поддержкой онлайн-касс Атол и Штрих-М по локальной сети, СБП QR, банковских карт и авансов.",
 	route: "billing",
 	navigationHint: "F9 или Alt+5 (вкладка #finance / Касса)",
 	primaryRole: ["admin", "doctor", "owner"],

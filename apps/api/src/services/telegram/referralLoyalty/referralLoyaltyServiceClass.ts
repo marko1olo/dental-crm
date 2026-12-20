@@ -487,7 +487,7 @@ export class TelegramReferralLoyaltyService {
 				success: true,
 				appointmentId: createdAppt.id,
 				confirmationMessage,
-				message: `Запись на ${booking.date} в ${booking.time} успешно создана! Ждем вас в клинике.`,
+				message: `Записали на ${booking.date} в ${booking.time}. Ждём вас в клинике.`,
 			};
 		});
 	}

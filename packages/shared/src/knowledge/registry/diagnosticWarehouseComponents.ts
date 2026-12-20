@@ -330,7 +330,7 @@ export const SANPIN_STERILIZATION_JOURNAL_COMPONENT: CrmComponentKnowledge = {
 	category: "sanpin",
 	categoryRu: "Стерилизация и СанПиН",
 	description:
-		"Электронный журнал СанПиН 3.3686-21: циклы автоклавирования, азопирамовая проба (ПСО), химические индикаторы 5 класса и экспорт для проверок.",
+		"Электронный журнал СанПиН 3.3686-21: циклы автоклавирования, азопирамовая проба (предстерилизационная очистка), химические индикаторы 5 класса и экспорт для проверок.",
 	route: "sanpin",
 	navigationHint: "Роут sanpin (вкладка #sanpin)",
 	primaryRole: ["nurse", "doctor", "admin"],

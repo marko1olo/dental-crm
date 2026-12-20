@@ -262,7 +262,7 @@ export async function registerAggregatorsRouteEndpoints(
 			if (!organizationId) {
 				return input.reply.status(404).send({
 					error: "ClinicIntegrationNotFound",
-					message: "Клиника для данного вебхука агрегатора не найдена.",
+					message: "Не нашли клинику для этого вебхука агрегатора.",
 				});
 			}
 

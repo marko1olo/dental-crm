@@ -438,7 +438,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		if (result.kind === "already_paid") {
 			return reply.code(400).send({
 				error: "AlreadyPaid",
-				message: "Данный взнос рассрочки уже оплачен.",
+				message: "Этот взнос рассрочки уже оплачен.",
 			});
 		}
 		if (result.kind === "contract_not_found") {
@@ -462,7 +462,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		if (result.kind !== "ok") {
 			return reply.code(500).send({
 				error: "InstallmentPayError",
-				message: "Не удалось провести оплату транша рассрочки.",
+				message: "Не удалось оплатить транш рассрочки.",
 			});
 		}
 

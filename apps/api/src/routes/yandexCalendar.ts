@@ -463,7 +463,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 				if (!staffInfo?.yandexCalendarId || !staffInfo?.yandexCalendarToken) {
 					return reply.code(400).send({
 						error: "YandexCalendarNotConnected",
-						message: "Яндекс.Календарь не подключен для данного сотрудника.",
+						message: "Яндекс.Календарь не подключён для этого сотрудника.",
 					});
 				}
 
@@ -502,7 +502,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					});
 				}
 
-				return { success: true, message: "Синхронизация с Яндекс.Календарем успешно запущена." };
+				return { success: true, message: "Синхронизация с Яндекс.Календарем запущена." };
 			} catch (error: unknown) {
 				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
@@ -681,7 +681,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 
 		return {
 			success: true,
-			message: "Ссылка подписки успешно отозвана. Выпущена новая ссылка доступа.",
+			message: "Ссылка подписки отозвана. Выпущена новая ссылка доступа.",
 			doctorId: targetDoctorId,
 			doctorName: targetUser.fullName,
 			feedUrl: feedPath,

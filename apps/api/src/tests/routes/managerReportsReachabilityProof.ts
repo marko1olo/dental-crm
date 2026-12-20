@@ -44,12 +44,13 @@ function calendarDate(value: Date): string {
 	return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}-${String(value.getUTCDate()).padStart(2, "0")}`;
 }
 
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
+
 /** Непустое тело: ответ есть, и в нём есть что показать человеку. */
 function describe(body: unknown): string {
-	if (body === null || typeof body !== "object") return String(body);
-	const record = body as Record<string, unknown>;
+	if (!isPlainRecord(body)) return String(body);
 	const parts: string[] = [];
-	for (const [key, value] of Object.entries(record)) {
+	for (const [key, value] of Object.entries(body)) {
 		if (key === "period") continue;
 		if (Array.isArray(value)) parts.push(`${key}=[${value.length}]`);
 		else if (value !== null && typeof value === "object")

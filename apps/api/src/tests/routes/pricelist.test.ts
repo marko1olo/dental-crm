@@ -304,7 +304,7 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			assert.ok(Array.isArray(data.items));
 		});
 
-		it("GET /api/export/pricelist alias in export.ts returns CSV with UTF-8 BOM", async () => {
+		it("GET /api/export/pricelist removed duplicate alias returns 404 (canonical is /api/pricelist/export)", async () => {
 			const app = Fastify();
 			await registerExportRoutes(app);
 
@@ -314,9 +314,7 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 				headers: authHeadersFor("org-test-export"),
 			});
 
-			assert.strictEqual(response.statusCode, 200);
-			assert.ok(response.body.startsWith("\uFEFF"));
-			assert.ok(response.body.includes("Код услуги;"));
+			assert.strictEqual(response.statusCode, 404);
 		});
 	});
 

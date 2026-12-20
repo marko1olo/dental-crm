@@ -473,7 +473,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				return reply.status(403).send({
 					success: false,
 					code: "CERTIFICATE_ACCESS_DENIED",
-					message: "Сертификат с данным отпечатком принадлежит другой организации или врачу (доступ запрещен)",
+					message: "Сертификат с этим отпечатком принадлежит другой клинике или врачу",
 				});
 			}
 
@@ -481,7 +481,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				return reply.status(400).send({
 					success: false,
 					code: "CERTIFICATE_PRIVATE_KEY_MISSING",
-					message: "У данного сертификата отсутствует закрытый ключ (подписание невозможно)",
+					message: "У этого сертификата нет закрытого ключа — подписать документ нельзя",
 					certificate: cert,
 				});
 			}
@@ -598,7 +598,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 						body: {
 							success: false,
 							code: "DOCUMENT_NOT_FOUND",
-							message: "Документ не найден в данной клинике",
+							message: "Документ не найден в этой клинике",
 						},
 					};
 				}
@@ -674,7 +674,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				return reply.status(404).send({
 					success: false,
 					code: "CERTIFICATE_NOT_FOUND",
-					message: "Сертификат с данным отпечатком не найден в хранилище",
+					message: "Сертификат с этим отпечатком не найден в хранилище",
 				});
 			}
 
@@ -683,7 +683,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				return reply.status(403).send({
 					success: false,
 					code: "CERTIFICATE_ACCESS_DENIED",
-					message: "Сертификат с данным отпечатком принадлежит другой организации или другому врачу (доступ запрещен)",
+					message: "Сертификат с этим отпечатком принадлежит другой клинике или врачу",
 				});
 			}
 
@@ -691,7 +691,7 @@ export async function registerCryptoProNativeRoutes(app: FastifyInstance) {
 				return reply.status(400).send({
 					success: false,
 					code: "CERTIFICATE_PRIVATE_KEY_MISSING",
-					message: "У данного сертификата отсутствует закрытый ключ (подписание невозможно)",
+					message: "У этого сертификата нет закрытого ключа — подписать документ нельзя",
 				});
 			}
 

@@ -367,7 +367,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			category: "therapy",
 		},
 		additionalServices804n: [
-			{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала пролонгированной пастой (Metapex/Calcept)", basePriceRub: 1800, category: "therapy" },
+			{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала пастой длительного действия (Metapex/Calcept)", basePriceRub: 1800, category: "therapy" },
 		],
 		materialsToDeduct: [
 			{ name: "Паста лечебная пролонгированная Metapex / Calcept", category: "endo", unit: "г", quantity: 0.2, unitCostRub: 650 },

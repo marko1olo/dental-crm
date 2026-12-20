@@ -506,7 +506,7 @@ export async function registerPortalPaymentsRoutes(
 
 				if (existingPayment) {
 					if (existingPayment.documentId && existingPayment.documentId !== inv.id) {
-						return reply.code(409).send({ error: "PaymentConflict", message: "Данная транзакция СБП уже учтена по другому счёту." });
+						return reply.code(409).send({ error: "PaymentConflict", message: "Этот платёж СБП уже учтён по другому счёту." });
 					}
 					const recordedKop = Number(existingPayment.amountKopecks ?? 0);
 					return reply.code(200).send(

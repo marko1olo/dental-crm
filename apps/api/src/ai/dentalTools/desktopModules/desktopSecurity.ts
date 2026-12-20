@@ -27,7 +27,7 @@ export function checkIsLocalWorkstation(context: DentalToolContext): boolean {
 export const DESKTOP_DENIED_RESPONSE = {
 	success: false,
 	error:
-		"Отказ: данная операция (управление ПК/визиографом/процессами) доступна только в режиме локальной станции врача (DENTE Desktop / EXE на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.",
+		"Отказ: эта операция (управление ПК, визиографом и процессами) доступна только в локальной станции врача (DENTE Desktop на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.",
 	availableInWeb: false,
 };
 

@@ -81,34 +81,29 @@ export async function handleCaptureWorkstationScreen(
 			return {
 				success: false,
 				error: "SCREEN_CAPTURE_FAILED",
-				message: "Не удалось выполнить захват экрана: файл снимка не был создан.",
+				message: "Не удалось снять экран: файл снимка не появился.",
 			};
 		}
 
-		const exists = fs.existsSync(savePath);
 		let dataUriThumbnail = "";
 		let fileSizeBytes = 0;
 
-		if (exists) {
-			const stat = await fs.promises.stat(savePath);
-			fileSizeBytes = stat.size;
-			if (fileSizeBytes < 2 * 1024 * 1024) {
-				const buf = await fs.promises.readFile(savePath);
-				dataUriThumbnail = `data:image/png;base64,${buf.toString("base64")}`;
-			}
+		const stat = await fs.promises.stat(savePath);
+		fileSizeBytes = stat.size;
+		if (fileSizeBytes < 2 * 1024 * 1024) {
+			const buf = await fs.promises.readFile(savePath);
+			dataUriThumbnail = `data:image/png;base64,${buf.toString("base64")}`;
 		}
 
 		return {
-			success: exists,
+			success: true,
 			isHardwareCaptured,
 			reason: args.diagnosticReason,
 			savedPath: savePath,
 			fileSizeBytes,
 			dataUriThumbnail: dataUriThumbnail || undefined,
 			timestamp: new Date().toISOString(),
-			message: exists
-				? `Снимок экрана сохранен в '${savePath}' и доступен для анализа.`
-				: "Не удалось сохранить файл скриншота.",
+			message: `Снимок экрана сохранён в '${savePath}' и доступен для анализа.`,
 		};
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);

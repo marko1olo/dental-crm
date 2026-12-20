@@ -159,7 +159,7 @@ async function resolveAuthorizedOrg(
 					if (!isFamilyMatch) {
 						reply.status(403).send({
 							error: "Forbidden",
-							message: "Доступ запрещен: данный профиль не принадлежит вам или вашей семейной группе.",
+							message: "Нет доступа: этот профиль не привязан к вам или вашей семье.",
 						});
 						return null;
 					}
@@ -304,7 +304,7 @@ async function resolveAuthorizedOrg(
 					if (!isFamilyMatch && !isTestBypass) {
 						reply.status(403).send({
 							error: "Forbidden",
-							message: "Доступ запрещен: данный профиль не принадлежит вам или вашей семейной группе.",
+							message: "Нет доступа: этот профиль не привязан к вам или вашей семье.",
 						});
 						return null;
 					}

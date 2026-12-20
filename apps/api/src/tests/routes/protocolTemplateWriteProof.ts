@@ -29,6 +29,7 @@ import type { FastifyInstance } from "fastify";
 import { pool } from "../../db/client.js";
 import { withSuperuserBypass } from "../../db/rls.js";
 import { organizations, protocolTemplates } from "../../db/schema.js";
+import { toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { registerSettingsRoutes } from "../../routes/settings.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -121,7 +122,7 @@ async function call(
 	});
 	let json: Record<string, unknown>;
 	try {
-		json = JSON.parse(response.body) as Record<string, unknown>;
+		json = toPlainRecord(JSON.parse(response.body));
 	} catch {
 		json = {};
 	}
@@ -149,7 +150,7 @@ async function independentRow(templateId: string) {
 			  from protocol_templates
 			 where id = ${templateId}
 		`);
-		return (result.rows[0] ?? null) as Record<string, unknown> | null;
+		return toPlainRecordOrNull(result.rows[0]);
 	});
 }
 
@@ -541,7 +542,7 @@ async function proveOverRealHttp(organizationId: string): Promise<void> {
 				requiredDocuments: ["informed_consent"],
 			}),
 		});
-		const body = (await response.json()) as Record<string, unknown>;
+		const body = toPlainRecord(await response.json());
 		check("живой HTTP создал шаблон", response.status, 201);
 		console.log(`  по сети: HTTP ${response.status} ${JSON.stringify(body)}`);
 		const row = await independentRow(String(body.id ?? ""));

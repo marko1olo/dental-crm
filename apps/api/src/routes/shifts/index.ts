@@ -156,7 +156,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 								completedCount,
 								totalRevenueRub,
 								calculatedPayoutRub,
-								message: "Сводка смены успешно передана руководству в Telegram-канал клиники.",
+								message: "Сводка смены передана руководству в Telegram-канал клиники.",
 							});
 						}
 
@@ -214,7 +214,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 				completedCount,
 				totalRevenueRub,
 				calculatedPayoutRub,
-				message: "Сводка смены успешно сохранена в журнал смен клиники.",
+				message: "Сводку смены сохранили в журнал.",
 			});
 		},
 	});

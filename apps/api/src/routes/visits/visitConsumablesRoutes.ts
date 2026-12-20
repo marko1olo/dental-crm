@@ -181,7 +181,7 @@ async function handlePostVisitConsumables(
 						...prevWarnings,
 						{
 							type: "already_processed",
-							message: `Списание по ключу «${effectiveIdemKey}» уже было выполнено ранее (дедуплицировано).`,
+							message: `Списание по ключу «${effectiveIdemKey}» уже провели ранее (повторный запрос пропущен).`,
 						},
 					],
 					message: `Списание материалов по ключу «${effectiveIdemKey}» уже проведено ранее.`,

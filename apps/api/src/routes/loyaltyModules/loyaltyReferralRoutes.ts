@@ -375,7 +375,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 
 			if (alreadyCredited) {
 				return reply.status(409).send({
-					message: "Бонусы по данному чеку уже были начислены ранее",
+					message: "Бонусы по этому чеку уже начислены",
 				});
 			}
 
@@ -398,7 +398,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			}
 			if ("duplicate" in accrualRes) {
 				return reply.status(409).send({
-					message: "Бонусы по данному чеку уже были начислены ранее",
+					message: "Бонусы по этому чеку уже начислены",
 				});
 			}
 

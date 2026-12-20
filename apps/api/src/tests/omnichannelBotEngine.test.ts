@@ -366,27 +366,48 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 			assert.strictEqual(zipBuffer[3], 0x04);
 		});
 
-		test("BotSourceExporter генерирует полный самодостаточный проект бота", () => {
+		test("BotSourceExporter генерирует полный самодостаточный проект бота с clinicTimezone", () => {
 			const zip = BotSourceExporter.exportStandaloneBotPackage({
 				botId: `telegram:${clinicA_OrgId}:default`,
 				organizationId: clinicA_OrgId,
 				clinicName: "Клиника Дент-Мастер",
 				channel: "telegram",
+				clinicTimezone: "Asia/Vladivostok",
 			});
 
 			assert.ok(Buffer.isBuffer(zip));
 			assert.ok(zip.length > 500);
 
-			// Проверяем, что в архиве содержатся ключевые файлы проекта
-			const zipStr = zip.toString("binary");
-			assert.ok(zipStr.includes("package.json"), "Архив обязан содержать package.json");
-			assert.ok(zipStr.includes("Dockerfile"), "Архив обязан содержать Dockerfile");
-			assert.ok(zipStr.includes("docker-compose.yml"), "Архив обязан содержать docker-compose.yml");
-			assert.ok(zipStr.includes("src/bot.ts"), "Архив обязан содержать src/bot.ts");
-			assert.ok(zipStr.includes("README.md"), "Архив обязан содержать README.md");
-			assert.strictEqual(zipStr.includes("+79990000000"), false, "Шаблон бота не должен содержать фейковый телефон +79990000000");
-			assert.strictEqual(zipStr.includes("console.log"), false, "Шаблон бота должен использовать botLog вместо console.log");
-			assert.strictEqual(zipStr.includes("catch {}"), false, "Шаблон бота не должен содержать пустой catch {}");
+			// Распаковываем реальные записи PKZIP 2.0 (Local File Header + Deflate)
+			const files = new Map<string, string>();
+			let offset = 0;
+			while (offset + 30 <= zip.length && zip.readUInt32LE(offset) === 0x04034b50) {
+				const compSize = zip.readUInt32LE(offset + 18);
+				const nameLen = zip.readUInt16LE(offset + 26);
+				const extraLen = zip.readUInt16LE(offset + 28);
+				const name = zip.subarray(offset + 30, offset + 30 + nameLen).toString("utf8");
+				const dataStart = offset + 30 + nameLen + extraLen;
+				const content = zlib.inflateRawSync(zip.subarray(dataStart, dataStart + compSize)).toString("utf8");
+				files.set(name, content);
+				offset = dataStart + compSize;
+			}
+
+			assert.ok(files.has("package.json"), "Архив обязан содержать package.json");
+			assert.ok(files.has("Dockerfile"), "Архив обязан содержать Dockerfile");
+			assert.ok(files.has("docker-compose.yml"), "Архив обязан содержать docker-compose.yml");
+			assert.ok(files.has("src/bot.ts"), "Архив обязан содержать src/bot.ts");
+			assert.ok(files.has("README.md"), "Архив обязан содержать README.md");
+			assert.ok(files.has(".env.example"), "Архив обязан содержать .env.example");
+
+			const botSrc = files.get("src/bot.ts") ?? "";
+			const envSrc = files.get(".env.example") ?? "";
+			assert.strictEqual(botSrc.includes("+79990000000"), false, "Шаблон бота не должен содержать фейковый телефон +79990000000");
+			assert.strictEqual(botSrc.includes("console.log"), false, "Шаблон бота должен использовать botLog вместо console.log");
+			assert.strictEqual(botSrc.includes("catch {}"), false, "Шаблон бота не должен содержать пустой catch {}");
+			assert.strictEqual(botSrc.includes(".toISOString().slice(0, 10)"), false, "Шаблон бота не должен использовать UTC-срез toISOString().slice(0, 10)");
+			assert.ok(botSrc.includes("formatClinicDateYmd"), "Шаблон бота обязан использовать локальное форматирование даты");
+			assert.ok(botSrc.includes("Asia/Vladivostok"), "Шаблон бота обязан прокидывать clinicTimezone");
+			assert.ok(envSrc.includes('CLINIC_TIMEZONE="Asia/Vladivostok"'), ".env.example обязан содержать CLINIC_TIMEZONE");
 		});
 	});
 });

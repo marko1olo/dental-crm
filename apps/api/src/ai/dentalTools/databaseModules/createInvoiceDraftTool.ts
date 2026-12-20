@@ -176,7 +176,7 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 		subtotalKopecks: Number(subtotalKopecks),
 		discountKopecks: Number(discountKopecks),
 		status: "draft_in_cashier",
-		message: `Счёт на сумму ${totalAmountRub.toLocaleString("ru-RU")} ₽ успешно создан и направлен в кассу клиники.`,
+		message: `Создали счёт на ${totalAmountRub.toLocaleString("ru-RU")} ₽ и отправили в кассу.`,
 	};
 }
 

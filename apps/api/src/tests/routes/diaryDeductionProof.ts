@@ -37,6 +37,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { db, pool } from "../../db/client.js";
+import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	clinicalAuditLogs,
 	doctorCommissions,
@@ -124,7 +125,7 @@ async function reportSchemaDrift(): Promise<void> {
 		return { columns: cols, checks: chks, driver: drv };
 	});
 	console.log("=== information_schema.columns (живая база) ===");
-	for (const row of columns.rows as Record<string, unknown>[]) {
+	for (const row of columns.rows.filter(isPlainRecord)) {
 		console.log(
 			`${row.table_name}.${row.column_name}: ${row.data_type}` +
 				`(${row.numeric_precision ?? "-"},${row.numeric_scale ?? "-"})` +
@@ -132,7 +133,7 @@ async function reportSchemaDrift(): Promise<void> {
 		);
 	}
 
-	const checkRows = checks.rows as Record<string, unknown>[];
+	const checkRows = checks.rows.filter(isPlainRecord);
 	console.log("=== CHECK-ограничения на этих таблицах ===");
 	console.log(
 		checkRows.length === 0
@@ -140,7 +141,7 @@ async function reportSchemaDrift(): Promise<void> {
 			: checkRows.map((r) => `${r.conname}: ${r.def}`).join("\n"),
 	);
 
-	const raw = driver.rows[0] as Record<string, unknown>;
+	const raw = toPlainRecord(driver.rows[0]);
 	console.log("=== что отдаёт драйвер после registerMoneyTypeParsers ===");
 	for (const key of Object.keys(raw)) {
 		console.log(

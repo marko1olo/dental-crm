@@ -176,7 +176,7 @@ export async function fetchToothStateAndDiariesInTx(
 				events.push({
 					type: "diary_revision",
 					date: rev.revisedAt,
-					description: `Ревизия записи: ${rev.revisionReason || "Корректировка дневника"} (ранее: ${rev.previousTreatmentDescription || "нет данных"})`,
+					description: `Ревизия записи: ${rev.revisionReason || "Корректировка дневника"} (ранее: ${rev.previousTreatmentDescription || "не указано"})`,
 					authorId: rev.authorName?.trim() || "Администратор",
 					visitId: matchingDiary?.visitId ?? null,
 					links: matchingDiary?.visitId ? { visitId: matchingDiary.visitId } : undefined,

@@ -209,7 +209,7 @@ export function formatRecallMessage(
 	clinicName = "Стоматологическая клиника ДЕНТЕ",
 ): { title: string; bodyRu: string } {
 	const label = RECALL_TYPE_LABELS_RU[recall.recallType] || "Профилактический осмотр";
-	const patientFirst = recall.patientFullName.split(" ")[0] || "Уважаемый пациент";
+	const patientFirst = recall.patientFullName.split(" ")[0]?.trim() || "";
 
 	let specificAdvice = "";
 	switch (recall.recallType) {
@@ -235,7 +235,8 @@ export function formatRecallMessage(
 			specificAdvice = "Рекомендуем запланировать визит для сохранения здоровья полости рта.";
 	}
 
-	const bodyRu = `Здравствуйте, ${patientFirst}! В ${clinicName} подошел срок планового визита: ${label}. ${specificAdvice} Пожалуйста, выберите удобное время для записи.`;
+	const greeting = patientFirst ? `Здравствуйте, ${patientFirst}!` : "Здравствуйте!";
+	const bodyRu = `${greeting} В ${clinicName} подошел срок планового визита: ${label}. ${specificAdvice} Выберите удобное время для записи.`;
 
 	return {
 		title: `Напоминание о визите: ${label}`,

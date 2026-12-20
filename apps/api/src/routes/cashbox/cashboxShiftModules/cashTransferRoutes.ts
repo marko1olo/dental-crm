@@ -225,7 +225,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 		const response: CashIntroductionResponseBody = {
 			success: true,
-			message: `Служебное внесение ${kopecksToNumericString(rublesToKopecks(amountRub))} ₽ успешно проведено.`,
+			message: `Служебное внесение ${kopecksToNumericString(rublesToKopecks(amountRub))} ₽ проведено.`,
 			operation: result.operation,
 			cashBox: result.cashBox,
 		};
@@ -450,7 +450,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 		const response: CashWithdrawalResponseBody = {
 			success: true,
-			message: `Инкассация ${kopecksToNumericString(rublesToKopecks(amountRub))} ₽ успешно завершена.`,
+			message: `Инкассировали ${kopecksToNumericString(rublesToKopecks(amountRub))} ₽.`,
 			operation: result.operation,
 			cashBox: result.cashBox,
 		};
@@ -752,7 +752,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 		return reply.send({
 			success: true,
-			message: `Перевод ${kopecksToNumericString(BigInt(rublesToKopecks(amountRub)))} ₽ между кассами успешно выполнен.`,
+			message: `Перевели ${kopecksToNumericString(BigInt(rublesToKopecks(amountRub)))} ₽ между кассами.`,
 			outOperation: result.outOperation,
 			inOperation: result.inOperation,
 			fromCashBox: result.fromCashBox,

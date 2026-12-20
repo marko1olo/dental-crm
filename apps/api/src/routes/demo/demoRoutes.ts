@@ -165,7 +165,7 @@ export async function registerDemoRoutes(app: FastifyInstance): Promise<void> {
 				);
 				return reply.code(403).send({
 					error: "Forbidden",
-					message: "Демо-контур недоступен в данной конфигурации сервера.",
+					message: "Демо-режим выключен на этом сервере.",
 				});
 			}
 
@@ -209,7 +209,7 @@ export async function registerDemoRoutes(app: FastifyInstance): Promise<void> {
 			if (!isDemoOperationAllowed(request)) {
 				return reply.code(403).send({
 					error: "Forbidden",
-					message: "Демо-контур недоступен в данной конфигурации сервера.",
+					message: "Демо-режим выключен на этом сервере.",
 				});
 			}
 			try {

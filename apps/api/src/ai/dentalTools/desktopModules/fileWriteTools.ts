@@ -63,7 +63,7 @@ export async function handleWriteClinicalFile(args: WriteClinicalFileInput, cont
 		return {
 			success: true, targetFile: normalized, bytesWritten: dataBuffer.length,
 			totalFileSizeBytes: stat.size, action: args.append ? "appended" : "written",
-			description: args.description || "Клинический файл успешно сохранен",
+			description: args.description || "Клинический файл сохранён",
 		};
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);

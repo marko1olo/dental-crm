@@ -133,7 +133,7 @@ export const THERAPY_SOAP_PRESETS: readonly ClinicalSoapPreset[] = [
 	},
 	{
 		id: "periodontitis_destructive",
-		title: "Периодонтит (деструктивный) (K04.5) — механическая и ультразвуковая дезинфекция каналов, пролонгированная паста Metapex/Calcept на 14 дней",
+		title: "Периодонтит (деструктивный) (K04.5) — механическая и ультразвуковая дезинфекция каналов, паста Metapex/Calcept длительного действия на 14 дней",
 		shortBadge: "Периодонтит деструкт.",
 		category: "therapy",
 		icd10: "K04.5",
@@ -146,7 +146,7 @@ export const THERAPY_SOAP_PRESETS: readonly ClinicalSoapPreset[] = [
 		treatmentDescription: "Инфильтрационная/проводниковая анестезия (Артикаин 4% 1.7 мл). Трепанация зуба, снятие дефектной реставрации, коффердам. Распломбирование корневых каналов, ревизия ротационными Ni-Ti файлами под контролем апекслокатора. Механическая и ультразвуковая дезинфекция каналов: обильная ирригация 3% раствором гипохлорита натрия (NaOCl 3%), 17% гелем ЭДТА и 2% раствором хлоргексидина с ультразвуковой активацией эндочаком. Тщательное просушивание бумажными штифтами. Временная обтурация корневых каналов: введение пролонгированной лечебной пасты Metapex / Calcept на 14 дней для подавления анаэробной микрофлоры и стимуляции остеогенеза. Герметичная временная повязка Cavit / Septo-pack.",
 		anesthetic: { drugKey: "ultracain_ds_forte", drugName: "Ультракаин Д-С Форте 1:100 000", carpulesCount: 1.0, volumeMl: 1.7 },
 		service804n: { code804n: "A16.07.030.002", title: "Распломбирование и дезинфекция каналов при деструктивном периодонтите", basePriceRub: 7500, category: "therapy" },
-		additionalServices804n: [{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала пролонгированной пастой (Metapex/Calcept)", basePriceRub: 1800, category: "therapy" }],
+		additionalServices804n: [{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала пастой длительного действия (Metapex/Calcept)", basePriceRub: 1800, category: "therapy" }],
 		materialsToDeduct: [
 			{ name: "Паста лечебная пролонгированная Metapex / Calcept", category: "endo", unit: "г", quantity: 0.2, unitCostRub: 650 },
 			{ name: "Раствор натрия гипохлорита 3% для ирригации (NaOCl 3%)", category: "endo", unit: "мл", quantity: 20, unitCostRub: 12 },
