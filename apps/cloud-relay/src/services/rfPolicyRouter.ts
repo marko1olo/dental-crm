@@ -204,7 +204,7 @@ export function resolveRfPolicyUpstreamRoute(input: {
 	};
 
 	const rawKey = keyByProvider[provider].trim();
-	const authHeaderName = provider === "yandexgpt" ? "Authorization" : "Authorization";
+	const authHeaderName = "Authorization";
 	const authHeaderValue =
 		provider === "yandexgpt"
 			? (rawKey ? `Api-Key ${rawKey}` : "")
