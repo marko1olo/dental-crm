@@ -10,6 +10,9 @@ import {
 	safeLocalStorageSetItem,
 	safeLocalStorageRemoveItem,
 	safeLocalStorageGetItemAsync,
+	safeLocalStorageGetJson,
+	safeLocalStorageGetJsonAsync,
+	parseJsonNonBlocking,
 	hydrateLocalStorageFromIdbFallback,
 	flushPendingStorageWrites,
 	clearInMemoryStorageCache,
@@ -197,5 +200,77 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 				delete (window as any).indexedDB;
 			}
 		}
+	});
+
+	it("safeLocalStorageGetJson отклоняет битый JSON и несовпадающую форму без падения", () => {
+		const fallbackArr: string[] = ["default"];
+		const fallbackObj: Record<string, number> = { ok: 1 };
+
+		safeLocalStorageSetItem("json_bad", "{not-json", true);
+		assert.deepStrictEqual(safeLocalStorageGetJson("json_bad", fallbackArr), fallbackArr);
+
+		safeLocalStorageSetItem("json_obj_for_arr", JSON.stringify({ a: 1 }), true);
+		assert.deepStrictEqual(safeLocalStorageGetJson("json_obj_for_arr", fallbackArr), fallbackArr);
+
+		safeLocalStorageSetItem("json_arr_for_obj", JSON.stringify(["a", "b"]), true);
+		assert.deepStrictEqual(safeLocalStorageGetJson("json_arr_for_obj", fallbackObj), fallbackObj);
+
+		safeLocalStorageSetItem("json_str_for_num", JSON.stringify("42"), true);
+		assert.strictEqual(safeLocalStorageGetJson("json_str_for_num", 7), 7);
+
+		safeLocalStorageSetItem("json_valid_arr", JSON.stringify(["x", "y"]), true);
+		assert.deepStrictEqual(safeLocalStorageGetJson("json_valid_arr", fallbackArr), ["x", "y"]);
+
+		const isStringArray = (value: unknown): value is string[] =>
+			Array.isArray(value) && value.every((item) => typeof item === "string");
+		safeLocalStorageSetItem("json_mixed_arr", JSON.stringify(["x", 123]), true);
+		assert.deepStrictEqual(safeLocalStorageGetJson("json_mixed_arr", fallbackArr, isStringArray), fallbackArr);
+		assert.deepStrictEqual(safeLocalStorageGetJson("json_valid_arr", fallbackArr, isStringArray), ["x", "y"]);
+	});
+
+	it("parseJsonNonBlocking и safeLocalStorageGetJsonAsync валидируют форму и большой JSON (>32KB)", async () => {
+		assert.strictEqual(await parseJsonNonBlocking(""), null);
+
+		await assert.rejects(() => parseJsonNonBlocking("{broken"));
+
+		const isConfig = (value: unknown): value is { version: number; items: string[] } =>
+			typeof value === "object" &&
+			value !== null &&
+			!Array.isArray(value) &&
+			"version" in value &&
+			typeof value.version === "number" &&
+			"items" in value &&
+			Array.isArray(value.items) &&
+			value.items.every((item) => typeof item === "string");
+
+		const largeValid = JSON.stringify({
+			version: 2,
+			items: Array.from({ length: 4000 }, (_, i) => `item-${i}`),
+		});
+		assert.ok(largeValid.length > 32768);
+		const parsedValid = await parseJsonNonBlocking(largeValid, isConfig);
+		assert.strictEqual(parsedValid?.version, 2);
+		assert.strictEqual(parsedValid?.items.length, 4000);
+
+		const largeInvalid = JSON.stringify({
+			version: "bad",
+			items: Array.from({ length: 4000 }, (_, i) => `item-${i}`),
+		});
+		assert.strictEqual(await parseJsonNonBlocking(largeInvalid, isConfig), null);
+
+		safeLocalStorageSetItem("async_bad_shape", JSON.stringify({ wrong: true }), true);
+		const fallback: string[] = ["fallback"];
+		assert.deepStrictEqual(await safeLocalStorageGetJsonAsync("async_bad_shape", fallback), fallback);
+
+		safeLocalStorageSetItem("async_bad_json", "[1,2", true);
+		assert.deepStrictEqual(await safeLocalStorageGetJsonAsync("async_bad_json", fallback), fallback);
+		assert.deepStrictEqual(await safeLocalStorageGetJsonAsync("async_valid_cfg", { version: 0, items: [] }, isConfig), {
+			version: 0,
+			items: [],
+		});
+		safeLocalStorageSetItem("async_valid_cfg", largeValid, true);
+		const loadedCfg = await safeLocalStorageGetJsonAsync("async_valid_cfg", { version: 0, items: [] }, isConfig);
+		assert.strictEqual(loadedCfg.version, 2);
+		assert.strictEqual(loadedCfg.items.length, 4000);
 	});
 });

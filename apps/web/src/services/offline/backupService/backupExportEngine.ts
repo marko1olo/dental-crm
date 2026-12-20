@@ -13,6 +13,7 @@ import {
 	validateDenteBackupContainer,
 } from "@dental/shared";
 import { logger } from "../../../utils/logger";
+import { isPlainRecord, parseJsonUnknown } from "../../../utils/typeGuards";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
@@ -430,8 +431,11 @@ export function listLocalVaultSnapshots(): LocalVaultSnapshotMeta[] {
 	try {
 		const raw = safeLocalStorageGetItem(LOCAL_VAULT_STORAGE_KEY);
 		if (!raw) return [];
-		const list = JSON.parse(raw) as Array<{ meta: LocalVaultSnapshotMeta }>;
-		return list.map((item) => item.meta);
+		const parsed = parseJsonUnknown(raw);
+		if (!Array.isArray(parsed)) return [];
+		return parsed
+			.filter((item): item is { meta: LocalVaultSnapshotMeta } => isPlainRecord(item) && isPlainRecord(item.meta))
+			.map((item) => item.meta);
 	} catch (err) {
 		logger.debug("[OfflineBackup] Failed to list vault snapshots:", err);
 		return [];
@@ -439,38 +443,48 @@ export function listLocalVaultSnapshots(): LocalVaultSnapshotMeta[] {
 }
 
 /**
- * Получает содержимое снимка по ID (с поиском в LocalStorage и IndexedDB fallback)
+ * Получает содержимое снимка по ID из синхронного localStorage.
  */
 export function getLocalVaultSnapshotContent(snapshotId: string): string | null {
-	if (typeof window !== "undefined") {
-		try {
-			const raw = safeLocalStorageGetItem(LOCAL_VAULT_STORAGE_KEY);
-			if (raw) {
-				const list = JSON.parse(raw) as Array<{ meta: LocalVaultSnapshotMeta; content: string }>;
-				const found = list.find((item) => item.meta.id === snapshotId);
-				if (found?.content && found.content.length > 0) {
-					return found.content;
-				}
-			}
-		} catch (err) {
-			logger.debug("[OfflineBackup] LocalStorage snapshot lookup failed:", err);
+	if (typeof window === "undefined") return null;
+	try {
+		const raw = safeLocalStorageGetItem(LOCAL_VAULT_STORAGE_KEY);
+		if (!raw) return null;
+		const parsed = parseJsonUnknown(raw);
+		if (!Array.isArray(parsed)) return null;
+		const found = parsed.find(
+			(item): item is { meta: LocalVaultSnapshotMeta; content: string } =>
+				isPlainRecord(item) &&
+				isPlainRecord(item.meta) &&
+				item.meta.id === snapshotId &&
+				typeof item.content === "string",
+		);
+		if (found && found.content.length > 0) {
+			return found.content;
 		}
+	} catch (err) {
+		logger.debug("[OfflineBackup] LocalStorage snapshot lookup failed:", err);
+	}
+	return null;
+}
+
+/**
+ * Асинхронно получает содержимое снимка по ID (с поиском в локальном хранилище и резервной базе браузера).
+ */
+export async function getLocalVaultSnapshotContentAsync(snapshotId: string): Promise<string | null> {
+	const syncContent = getLocalVaultSnapshotContent(snapshotId);
+	if (syncContent) {
+		return syncContent;
 	}
 
-	// IndexedDB / in-memory clinical cache fallback
 	try {
 		const idbKey = `vault_snap_${snapshotId}`;
-		let contentFromCache: string | null = null;
-		void getPatientClinicalCache<{ meta: LocalVaultSnapshotMeta; content: string }>(idbKey)
-			.then((cached) => {
-				if (cached?.content) {
-					contentFromCache = cached.content;
-				}
-			})
-			.catch((err) => logger.debug("[OfflineBackup] IDB snapshot fallback failed:", err));
-		if (contentFromCache) return contentFromCache;
+		const cached = await getPatientClinicalCache<{ meta: LocalVaultSnapshotMeta; content: string }>(idbKey);
+		if (isPlainRecord(cached) && typeof cached.content === "string" && cached.content.length > 0) {
+			return cached.content;
+		}
 	} catch (err) {
-		logger.debug("[OfflineBackup] Snapshot cache read failed:", err);
+		logger.debug("[OfflineBackup] IDB snapshot fallback failed:", err);
 	}
 
 	return null;
@@ -489,8 +503,12 @@ export function deleteLocalVaultSnapshot(snapshotId: string): boolean {
 	try {
 		const raw = safeLocalStorageGetItem(LOCAL_VAULT_STORAGE_KEY);
 		if (!raw) return false;
-		let list = JSON.parse(raw) as Array<{ meta: LocalVaultSnapshotMeta; content: string }>;
-		list = list.filter((item) => item.meta.id !== snapshotId);
+		const parsed = parseJsonUnknown(raw);
+		if (!Array.isArray(parsed)) return false;
+		const list = parsed.filter(
+			(item): item is { meta: LocalVaultSnapshotMeta; content: string } =>
+				isPlainRecord(item) && isPlainRecord(item.meta) && item.meta.id !== snapshotId,
+		);
 		safeLocalStorageSetItem(LOCAL_VAULT_STORAGE_KEY, JSON.stringify(list));
 		notifyVaultChange(list.length);
 		return true;

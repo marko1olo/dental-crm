@@ -38,7 +38,15 @@ export interface AuthContextType {
 	revokeObjectUrlMap: (urls: Record<string, string>) => void;
 }
 
-const AuthContext = createContext<AuthContextType | null>(null);
+declare global {
+	var __denteAuthContext: React.Context<AuthContextType | null> | undefined;
+}
+
+const AuthContext: React.Context<AuthContextType | null> =
+	(import.meta.hot && globalThis.__denteAuthContext) || createContext<AuthContextType | null>(null);
+if (import.meta.hot) {
+	globalThis.__denteAuthContext = AuthContext;
+}
 
 export interface AuthProviderProps {
 	children?: React.ReactNode;

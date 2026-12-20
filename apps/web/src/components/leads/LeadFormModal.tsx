@@ -21,11 +21,10 @@ export type { LeadFormModalProps };
 const backdropStyle: React.CSSProperties = {
 	position: "fixed",
 	inset: 0,
-	zIndex: 10050,
+	zIndex: "var(--z-drawer-overlay, 100)",
 	display: "flex",
 	justifyContent: "flex-end",
 	background: "rgba(0,0,0,0.45)",
-	backdropFilter: "blur(4px)",
 };
 
 export const LeadFormModal: React.FC<LeadFormModalProps> = ({

@@ -1,3 +1,4 @@
+/**
  * ChairsideCopilotHUD.css — Industrial Clinical Styling for Chairside AI Copilot HUD.
  *
  * Compliant with:
@@ -22,7 +23,7 @@
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 8900;
+  z-index: 125;
   max-width: calc(100% - 32px);
   transition: right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }

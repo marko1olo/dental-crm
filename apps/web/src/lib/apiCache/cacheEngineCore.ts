@@ -6,6 +6,7 @@
  */
 
 import { logger } from "../../utils/logger";
+import { isPlainRecord } from "../../utils/typeGuards";
 import { unwrapApiEnvelope } from "../apiResponseHandler";
 import {
 	createMemoryLruCache,
@@ -310,6 +311,38 @@ export function getApiCacheScope(): string | null {
 	return activeCacheScope;
 }
 
+function matchesJsonCloneShape<T>(candidate: unknown, original: T): candidate is T {
+	if (original === null || original === undefined) {
+		return candidate === original;
+	}
+	if (Array.isArray(original)) {
+		return Array.isArray(candidate) && candidate.length === original.length;
+	}
+	if (isPlainRecord(original)) {
+		if (!isPlainRecord(candidate)) {
+			return false;
+		}
+		for (const key of Object.keys(original)) {
+			const origVal = original[key];
+			if (origVal === undefined || typeof origVal === "function" || typeof origVal === "symbol") {
+				continue;
+			}
+			const candVal = candidate[key];
+			if (origVal === null) {
+				if (candVal !== null) return false;
+			} else if (Array.isArray(origVal)) {
+				if (!Array.isArray(candVal)) return false;
+			} else if (typeof origVal === "object") {
+				if (!isPlainRecord(candVal)) return false;
+			} else if (typeof candVal !== typeof origVal) {
+				return false;
+			}
+		}
+		return true;
+	}
+	return typeof candidate === typeof original;
+}
+
 /**
  * Глубоко клонирует кэшированные данные, чтобы мутации вызывающего кода не портили записи в RAM.
  */
@@ -326,7 +359,16 @@ function cloneCachedPayload<T>(value: T): T {
 		logger.debug("[ApiCache] structuredClone fallback to JSON:", cloneErr);
 	}
 	try {
-		return JSON.parse(JSON.stringify(value)) as T;
+		const serialized = JSON.stringify(value);
+		if (serialized === undefined) {
+			return value;
+		}
+		const parsed: unknown = JSON.parse(serialized);
+		if (matchesJsonCloneShape(parsed, value)) {
+			return parsed;
+		}
+		logger.warn("[ApiCache] JSON clone changed payload shape; keeping original reference");
+		return value;
 	} catch (jsonErr) {
 		// Preserve original reference only if value is unserializable
 		logger.debug("[ApiCache] JSON clone fallback to original reference:", jsonErr);

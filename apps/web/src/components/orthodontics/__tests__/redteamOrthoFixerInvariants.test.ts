@@ -152,6 +152,12 @@ describe("Домен 45: Ред Тим инварианты ортодонтии
 		const p2Study = loadLatestCephalometricStudy(patient2);
 		assert.equal(p2Study, null);
 
+		// Проверяем, что чужая форма и мусор отклоняются без падения
+		window.localStorage.setItem(getCephStorageKey(patient1), JSON.stringify({ foo: 123 }));
+		assert.equal(loadLatestCephalometricStudy(patient1), null);
+		window.localStorage.setItem(getCephStorageKey(patient1), "{invalid-json");
+		assert.equal(loadLatestCephalometricStudy(patient1), null);
+
 		// Очистка черновика пациента 1 удаляет только его ключ
 		clearPatientCephalometricStudy(patient1);
 		assert.equal(loadLatestCephalometricStudy(patient1), null);
@@ -160,17 +166,58 @@ describe("Домен 45: Ред Тим инварианты ортодонтии
 	it("DEF-ORTHO-SEV1-04: cephStudioSyncChannel изолирует sessionStorage по patientId", () => {
 		const patient1 = "patient-uuid-alpha";
 		const patient2 = "patient-uuid-beta";
+		const isTitledStudy = (value: unknown): value is { title: string } =>
+			typeof value === "object" &&
+			value !== null &&
+			!Array.isArray(value) &&
+			"title" in value &&
+			typeof value.title === "string";
 
 		cacheActiveCephStudy({ patientId: patient1, title: "Alpha Study" }, patient1);
 
-		const activeAlpha = getActiveCephStudy<{ title: string }>(patient1);
+		const activeAlpha = getActiveCephStudy(patient1, isTitledStudy);
 		assert.equal(activeAlpha?.title, "Alpha Study");
 
-		const activeBeta = getActiveCephStudy<{ title: string }>(patient2);
+		const activeBeta = getActiveCephStudy(patient2, isTitledStudy);
 		assert.equal(activeBeta, null);
 
 		clearActiveCephStudy(patient1);
 		assert.equal(getActiveCephStudy(patient1), null);
+	});
+
+	it("DEF-ORTHO-SEV1-04: cephStudioSyncChannel отклоняет битый JSON, не-объекты и чужой patientId в sessionStorage", () => {
+		const patient1 = "patient-uuid-guard-1";
+		const patient2 = "patient-uuid-guard-2";
+		const key1 = getCephSessionStorageKey(patient1);
+		const isTitledStudy = (value: unknown): value is { title: string } =>
+			typeof value === "object" &&
+			value !== null &&
+			!Array.isArray(value) &&
+			"title" in value &&
+			typeof value.title === "string";
+
+		// Corrupted JSON must return null without throwing
+		window.sessionStorage.setItem(key1, "{broken-json");
+		assert.equal(getActiveCephStudy(patient1), null);
+
+		// Non-object JSON values must be rejected
+		for (const badPayload of ["[]", "123", '"string"', "null", "true"]) {
+			window.sessionStorage.setItem(key1, badPayload);
+			assert.equal(getActiveCephStudy(patient1), null);
+			assert.equal(getActiveCephStudy(patient1, isTitledStudy), null);
+		}
+
+		// Cross-patient study placed under patient1 key must be rejected
+		window.sessionStorage.setItem(
+			key1,
+			JSON.stringify({ patientId: patient2, title: "Wrong Patient Study" }),
+		);
+		assert.equal(getActiveCephStudy(patient1), null);
+		assert.equal(getActiveCephStudy(patient1, isTitledStudy), null);
+
+		// Object failing custom guard must return null
+		window.sessionStorage.setItem(key1, JSON.stringify({ patientId: patient1, title: 42 }));
+		assert.equal(getActiveCephStudy(patient1, isTitledStudy), null);
 	});
 
 	// DEF-ORTHO-SEV4-01: Маркировка пресета

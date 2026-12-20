@@ -7,7 +7,15 @@ import { logger } from "../utils/logger";
 export type AppLogicContextType = ReturnType<typeof useAppLogic>;
 export type AppLogicContextValue = AppLogicContextType;
 
-const AppLogicContext = createContext<AppLogicContextType | null>(null);
+declare global {
+	var __denteAppLogicContext: React.Context<AppLogicContextType | null> | undefined;
+}
+
+const AppLogicContext: React.Context<AppLogicContextType | null> =
+	(import.meta.hot && globalThis.__denteAppLogicContext) || createContext<AppLogicContextType | null>(null);
+if (import.meta.hot) {
+	globalThis.__denteAppLogicContext = AppLogicContext;
+}
 
 // Registry for tab teardown callbacks to avoid memory leaks across view switches
 const tabTeardownCallbacks = new Set<() => void>();

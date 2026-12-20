@@ -286,4 +286,36 @@ describe("apiCacheEngine Core & Facade Behavioral Invariant Suite", () => {
 			"Ответ запроса из прошлого скоупа НЕ ДОЛЖЕН оседать в кэше нового скоупа!",
 		);
 	});
+
+	it("12. JSON-фолбэк клонирования (без structuredClone) изолирует мутации и не ломает форму Date/Map", async () => {
+		const originalStructuredClone = globalThis.structuredClone;
+		Object.defineProperty(globalThis, "structuredClone", {
+			value: undefined,
+			configurable: true,
+			writable: true,
+		});
+		try {
+			const originalPayload = { clinicId: "dente-clone", tags: ["a", "b"] };
+			setCachedApiResponse("/api/settings/clinic", originalPayload);
+
+			const res = await cachedApiFetchResponse("/api/settings/clinic");
+			const parsed = (await res.json()) as { clinicId: string; tags: string[] };
+			parsed.tags.push("mutated");
+
+			const fresh = getCachedApiResponse<typeof originalPayload>("/api/settings/clinic");
+			assert.deepEqual(fresh?.data.tags, ["a", "b"], "Мутация ответа не должна портить запись в кэше");
+
+			const withDate = { createdAt: new Date("2026-01-01T00:00:00.000Z"), count: 3 };
+			setCachedApiResponse("/api/settings/date-check", withDate);
+			const dateRes = await cachedApiFetchResponse("/api/settings/date-check");
+			const dateParsed = (await dateRes.json()) as { createdAt: unknown; count: number };
+			assert.ok(dateParsed.createdAt instanceof Date, "JSON-фолбэк не должен подменять Date на строку");
+		} finally {
+			Object.defineProperty(globalThis, "structuredClone", {
+				value: originalStructuredClone,
+				configurable: true,
+				writable: true,
+			});
+		}
+	});
 });

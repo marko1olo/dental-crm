@@ -4,6 +4,7 @@
  */
 
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord } from "../../utils/typeGuards";
 
 export interface CephSyncMessage {
 	type: string;
@@ -37,16 +38,46 @@ export function cacheActiveCephStudy(study: { patientId?: string } | unknown, ex
 	}
 }
 
-export function getActiveCephStudy<T = unknown>(patientId?: string): T | null {
+export function getActiveCephStudy(patientId?: string): Record<string, unknown> | null;
+export function getActiveCephStudy<T>(
+	patientId: string | undefined,
+	guard: (value: unknown) => value is T,
+): T | null;
+export function getActiveCephStudy<T>(
+	patientId?: string,
+	guard?: (value: unknown) => value is T,
+): T | Record<string, unknown> | null {
 	if (typeof window === "undefined") return null;
 	try {
 		const key = getCephSessionStorageKey(patientId);
 		const raw = window.sessionStorage.getItem(key);
-		return raw ? (JSON.parse(raw) as T) : null;
+		if (!raw) return null;
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed)) {
+			if (guard && guard(parsed)) {
+				return parsed;
+			}
+			clientLogger.warn("Cached ceph study is not a plain object", { key }, { module: "cephStudioSyncChannel" });
+			return null;
+		}
+		if (patientId && typeof parsed.patientId === "string" && parsed.patientId !== patientId) {
+			clientLogger.warn(
+				"Cached ceph study patientId mismatch",
+				{ expectedPatientId: patientId, actualPatientId: parsed.patientId },
+				{ module: "cephStudioSyncChannel" },
+			);
+			return null;
+		}
+		if (guard) {
+			if (!guard(parsed)) {
+				clientLogger.warn("Cached ceph study failed runtime validation", { key }, { module: "cephStudioSyncChannel" });
+				return null;
+			}
+			return parsed;
+		}
+		return parsed;
 	} catch (err: unknown) {
-		clientLogger.warn("cephStudioSyncChannel", "Failed to read cached ceph study", {
-			error: err instanceof Error ? err.message : String(err),
-		});
+		clientLogger.warn("Failed to read cached ceph study", err, { module: "cephStudioSyncChannel" });
 		return null;
 	}
 }

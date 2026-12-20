@@ -29,7 +29,7 @@ import {
 	deleteLocalVaultSnapshot,
 	exportOfflineClinicBackup,
 	getAutoBackupScheduleStatus,
-	getLocalVaultSnapshotContent,
+	getLocalVaultSnapshotContentAsync,
 	importOfflineClinicBackup,
 	inspectDenteBackup,
 	listLocalVaultSnapshots,
@@ -249,8 +249,8 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 		}
 	};
 
-	const handleRestoreSnapshot = (snapshotId: string) => {
-		const content = getLocalVaultSnapshotContent(snapshotId);
+	const handleRestoreSnapshot = async (snapshotId: string) => {
+		const content = await getLocalVaultSnapshotContentAsync(snapshotId);
 		if (!content) return;
 		setImportRawText(content);
 		setImportFileName(`Снимок Vault (${snapshotId})`);

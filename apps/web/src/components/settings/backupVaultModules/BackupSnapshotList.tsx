@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import React, { useState } from "react";
 import type { LocalVaultSnapshotMeta } from "../../../services/offline/offlineBackupService";
-import { getLocalVaultSnapshotContent } from "../../../services/offline/offlineBackupService";
+import { getLocalVaultSnapshotContentAsync } from "../../../services/offline/offlineBackupService";
 import { DenteButton } from "../../ui";
 
 export interface BackupSnapshotListProps {
@@ -33,8 +33,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 		Record<string, { valid: boolean; timestamp: string }>
 	>({});
 
-	const handleDownload = (snapshot: LocalVaultSnapshotMeta) => {
-		const content = getLocalVaultSnapshotContent(snapshot.id);
+	const handleDownload = async (snapshot: LocalVaultSnapshotMeta) => {
+		const content = await getLocalVaultSnapshotContentAsync(snapshot.id);
 		if (!content) return;
 		const blob = new Blob([content], { type: "application/json;charset=utf-8" });
 		const url = URL.createObjectURL(blob);
@@ -52,8 +52,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 		}
 	};
 
-	const handleVerifyIntegrity = (snapshot: LocalVaultSnapshotMeta) => {
-		const content = getLocalVaultSnapshotContent(snapshot.id);
+	const handleVerifyIntegrity = async (snapshot: LocalVaultSnapshotMeta) => {
+		const content = await getLocalVaultSnapshotContentAsync(snapshot.id);
 		const isValid = Boolean(content && content.length > 50 && snapshot.payloadSha256);
 		setVerifiedSnapshots((prev) => ({
 			...prev,

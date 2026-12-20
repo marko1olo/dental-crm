@@ -235,32 +235,26 @@ export function useOrthodonticsStudioHydration(
 	useEffect(() => {
 		if (!patientId) return;
 
-		const cachedStudy = getActiveCephStudy<{
-			patientId?: string;
-			analysis?: {
-				sna?: number;
-				snb?: number;
-				anb?: number;
-				u1NaDeg?: number;
-				l1NbDeg?: number;
-				fmaDeg?: number;
-				measurements?: RawCephMeasurement[];
-			};
-			measurements?: RawCephMeasurement[];
-		}>(patientId);
+		const cachedStudy = getActiveCephStudy(patientId);
 
 		if (cachedStudy) {
 			const normalizedStudy = toCephalometricSavedStudy(cachedStudy, patientId);
-			setCephStudy(normalizedStudy);
-			onCephStudyLoaded?.(normalizedStudy);
-			const mList = cachedStudy.measurements || cachedStudy.analysis?.measurements;
-			if (Array.isArray(mList) && mList.length > 0) {
-				const vals = parseCephMeasurementsArray(mList);
-				if (Object.keys(vals).length > 0) {
-					setProtocol((prev) => ({
-						...prev,
-						trgValues: { ...(prev.trgValues || {}), ...vals },
-					}));
+			if (normalizedStudy) {
+				setCephStudy(normalizedStudy);
+				onCephStudyLoaded?.(normalizedStudy);
+				const mList =
+					normalizedStudy.measurements ??
+					(normalizedStudy.analysis && "measurements" in normalizedStudy.analysis
+						? normalizedStudy.analysis.measurements
+						: undefined);
+				if (Array.isArray(mList) && mList.length > 0) {
+					const vals = parseCephMeasurementsArray(mList);
+					if (Object.keys(vals).length > 0) {
+						setProtocol((prev) => ({
+							...prev,
+							trgValues: { ...(prev.trgValues || {}), ...vals },
+						}));
+					}
 				}
 			}
 		}

@@ -7,7 +7,7 @@
 	inset: 0;
 	background: rgba(0, 0, 0, 0.45);
 	backdrop-filter: blur(4px);
-	z-index: 9995;
+	z-index: var(--z-modal-overlay, 110);
 	display: flex;
 	justify-content: flex-end;
 	animation: denteDrawerFadeIn 0.2s ease-out;
@@ -22,7 +22,7 @@
 	display: flex;
 	flex-direction: column;
 	box-shadow: -10px 0 40px rgba(0, 0, 0, 0.25);
-	z-index: 9996;
+	z-index: var(--z-modal, 115);
 	animation: denteDrawerSlideIn 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 	overflow: hidden;
 }

@@ -37,6 +37,8 @@ import {
 	getCachedPriceList804n,
 	getLocalStorageMutations,
 	getLocalVaultSnapshotContent,
+	getLocalVaultSnapshotContentAsync,
+	LOCAL_VAULT_STORAGE_KEY,
 	getPendingOfflineMutations,
 	importOfflineClinicBackup,
 	inspectDenteBackup,
@@ -571,10 +573,32 @@ describe("AUTOMATED OFFLINE ENCRYPTED BACKUP VAULT & INTEGRITY SUITE", () => {
 		assert.ok(firstSnapshot);
 		assert.strictEqual(firstSnapshot.autoSnapshot, true);
 
-		// Check snapshot content retrieval
+		// Check snapshot content retrieval (sync + async IDB fallback when localStorage content is empty/evicted)
 		const content = getLocalVaultSnapshotContent(firstSnapshot.id);
 		assert.ok(content);
 		assert.strictEqual(content, res.backupString);
+
+		const asyncSyncContent = await getLocalVaultSnapshotContentAsync(firstSnapshot.id);
+		assert.strictEqual(asyncSyncContent, res.backupString);
+
+		// Simulate QuotaExceeded metadata-only entry in localStorage: async fallback must await IDB cache
+		await new Promise((r) => setTimeout(r, 20));
+		const metaOnlyList = [{ meta: firstSnapshot, content: "" }];
+		window.localStorage.setItem(LOCAL_VAULT_STORAGE_KEY, JSON.stringify(metaOnlyList));
+		// Also invalidate safeLocalStorage in-memory cache so sync lookup sees the metadata-only localStorage write
+		const { clearInMemoryStorageCache } = await import("../lib/safeLocalStorage");
+		clearInMemoryStorageCache();
+		assert.strictEqual(
+			getLocalVaultSnapshotContent(firstSnapshot.id),
+			null,
+			"Sync lookup only inspects localStorage",
+		);
+		const recoveredFromIdb = await getLocalVaultSnapshotContentAsync(firstSnapshot.id);
+		assert.strictEqual(
+			recoveredFromIdb,
+			res.backupString,
+			"Async lookup must honestly await IndexedDB/clinical cache fallback",
+		);
 
 		// Check snapshot deletion
 		const deleted = deleteLocalVaultSnapshot(firstSnapshot.id);

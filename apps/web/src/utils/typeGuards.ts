@@ -37,3 +37,12 @@ export function readOptionalStringProp(
 	const field = value[key];
 	return typeof field === "string" ? field : undefined;
 }
+
+export function parseJsonRecord(raw: string): Record<string, unknown> | null {
+	const parsed: unknown = JSON.parse(raw);
+	return isPlainRecord(parsed) ? parsed : null;
+}
+
+export function parseJsonUnknown(raw: string): unknown {
+	return JSON.parse(raw);
+}

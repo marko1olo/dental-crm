@@ -3,6 +3,7 @@
  * и неблокирующая сериализация/десериализация JSON для слабых ПК.
  */
 
+import { isPlainRecord } from "../../utils/typeGuards.js";
 import {
 	getIdbStorageFallback,
 	getUnderlyingLocalStorage,
@@ -355,14 +356,46 @@ export function safeSessionStorageRemoveItem(key: string): boolean {
 	}
 }
 
+function matchesDefaultValueShape<T>(candidate: unknown, defaultValue: T): candidate is T {
+	if (defaultValue === null || defaultValue === undefined) {
+		return true;
+	}
+	if (Array.isArray(defaultValue)) {
+		return Array.isArray(candidate);
+	}
+	if (isPlainRecord(defaultValue)) {
+		return isPlainRecord(candidate);
+	}
+	if (typeof defaultValue === "number") {
+		return typeof candidate === "number" && Number.isFinite(candidate);
+	}
+	return typeof candidate === typeof defaultValue;
+}
+
 /**
  * Чтение JSON из кэша памяти без синхронного дискового I/O (Anti-Freeze 5400 RPM).
  */
-export function safeLocalStorageGetJson<T>(key: string, defaultValue: T): T {
+export function safeLocalStorageGetJson<T>(
+	key: string,
+	defaultValue: T,
+	guard?: (value: unknown) => value is T,
+): T {
 	const raw = safeLocalStorageGetItem(key);
 	if (!raw) return defaultValue;
 	try {
-		return JSON.parse(raw) as T;
+		const parsed: unknown = JSON.parse(raw);
+		if (guard) {
+			if (guard(parsed)) {
+				return parsed;
+			}
+			logStorageFallback("getJsonGuard", new Error(`Stored JSON for "${key}" failed runtime validation`));
+			return defaultValue;
+		}
+		if (matchesDefaultValueShape(parsed, defaultValue)) {
+			return parsed;
+		}
+		logStorageFallback("getJsonShape", new Error(`Stored JSON for "${key}" does not match expected type`));
+		return defaultValue;
 	} catch (err) {
 		logStorageFallback("getJson", err);
 		return defaultValue;
@@ -391,21 +424,38 @@ export function safeLocalStorageSetJson(
  * задействует нативный поток декодирования браузера через Response.prototype.json(),
  * предотвращая просадку FPS и блокировку главного потока на 2-ядерных CPU картофельных ноутбуков.
  */
-export async function parseJsonNonBlocking<T = unknown>(raw: string): Promise<T> {
-	if (!raw) return null as T;
+export async function parseJsonNonBlocking<T = unknown>(raw: string): Promise<unknown>;
+export async function parseJsonNonBlocking<T>(
+	raw: string,
+	guard: (value: unknown) => value is T,
+): Promise<T | null>;
+export async function parseJsonNonBlocking<T = unknown>(
+	raw: string,
+	guard?: (value: unknown) => value is T,
+): Promise<unknown> {
+	if (!raw) return null;
+	let parsed: unknown;
 	// Для компактных строк синхронный JSON.parse быстрее, так как не имеет оверхеда Stream/Promise
 	if (raw.length < 32768) {
-		return JSON.parse(raw) as T;
-	}
-	if (typeof Response !== "undefined") {
+		parsed = JSON.parse(raw);
+	} else if (typeof Response !== "undefined") {
 		try {
-			return (await new Response(raw).json()) as T;
+			parsed = await new Response(raw).json();
 		} catch (err) {
 			logStorageFallback("parseJsonNonBlockingStream", err);
-			return JSON.parse(raw) as T;
+			parsed = JSON.parse(raw);
 		}
+	} else {
+		parsed = JSON.parse(raw);
 	}
-	return JSON.parse(raw) as T;
+	if (guard) {
+		if (!guard(parsed)) {
+			logStorageFallback("parseJsonNonBlockingGuard", new Error("Parsed JSON failed runtime guard"));
+			return null;
+		}
+		return parsed;
+	}
+	return parsed;
 }
 
 /**
@@ -428,12 +478,27 @@ export async function safeLocalStorageGetItemAsync(key: string): Promise<string 
 export async function safeLocalStorageGetJsonAsync<T>(
 	key: string,
 	defaultValue: T,
+	guard?: (value: unknown) => value is T,
 ): Promise<T> {
 	const raw = await safeLocalStorageGetItemAsync(key);
 	if (!raw) return defaultValue;
 	try {
-		const parsed = await parseJsonNonBlocking<T>(raw);
-		return parsed ?? defaultValue;
+		const parsed: unknown = await parseJsonNonBlocking(raw);
+		if (parsed === null || parsed === undefined) {
+			return defaultValue;
+		}
+		if (guard) {
+			if (guard(parsed)) {
+				return parsed;
+			}
+			logStorageFallback("getJsonAsyncGuard", new Error(`Stored JSON for "${key}" failed runtime validation`));
+			return defaultValue;
+		}
+		if (matchesDefaultValueShape(parsed, defaultValue)) {
+			return parsed;
+		}
+		logStorageFallback("getJsonAsyncShape", new Error(`Stored JSON for "${key}" does not match expected type`));
+		return defaultValue;
 	} catch (err) {
 		logStorageFallback("getJsonAsync", err);
 		return defaultValue;

@@ -21,7 +21,7 @@
 .dms-modal-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 50;
+	z-index: var(--z-studio, 100);
 	pointer-events: auto;
 	background: rgba(0, 0, 0, 0.5);
 	backdrop-filter: blur(4px);
@@ -498,7 +498,7 @@
 /* Подвал модального окна */
 .dms-footer {
 	position: relative;
-	z-index: 100060;
+	z-index: var(--z-sticky, 20);
 	padding: 14px 20px;
 	border-top: 1px solid var(--line);
 	background: var(--paper-soft);

@@ -7,6 +7,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { logger } from "../logger";
+import { parseJsonRecord } from "../typeGuards";
 import {
 	localConvenienceRetentionMs,
 	localSavedAtFresh,
@@ -134,16 +135,65 @@ export function loadBrowserPickedImagingFolderPreview(
 				? safeLocalStorageGetItem(browserPickedImagingFolderStorageKey)
 				: null);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as BrowserPickedImagingFolderPreview;
-		if (parsed?.version !== 1 || !parsed.folderFingerprint || !parsed.createdAt)
+		const parsed = parseJsonRecord(raw);
+		const createdAt = typeof parsed?.createdAt === "string" ? parsed.createdAt : "";
+		if (!parsed || parsed.version !== 1 || typeof parsed.folderFingerprint !== "string" || !parsed.folderFingerprint || !createdAt)
 			return null;
-		if (!localSavedAtFresh(parsed.createdAt, localConvenienceRetentionMs)) {
+		if (!localSavedAtFresh(createdAt, localConvenienceRetentionMs)) {
 			safeLocalStorageRemoveItem(localKey);
 			if (organizationId)
 				safeLocalStorageRemoveItem(browserPickedImagingFolderStorageKey);
 			return null;
 		}
-		return parsed;
+		const sourceKind =
+			parsed.sourceKind === "browser_directory_picker" ||
+			parsed.sourceKind === "browser_file_input"
+				? parsed.sourceKind
+				: null;
+		if (
+			!sourceKind ||
+			typeof parsed.safeDisplayName !== "string" ||
+			typeof parsed.sourceLabel !== "string" ||
+			typeof parsed.rootName !== "string" ||
+			typeof parsed.scannedFiles !== "number" ||
+			!Number.isFinite(parsed.scannedFiles) ||
+			typeof parsed.scannedFolders !== "number" ||
+			!Number.isFinite(parsed.scannedFolders) ||
+			typeof parsed.dicomLikeFiles !== "number" ||
+			!Number.isFinite(parsed.dicomLikeFiles) ||
+			typeof parsed.archiveFiles !== "number" ||
+			!Number.isFinite(parsed.archiveFiles) ||
+			typeof parsed.modelFiles !== "number" ||
+			!Number.isFinite(parsed.modelFiles) ||
+			typeof parsed.imageFiles !== "number" ||
+			!Number.isFinite(parsed.imageFiles) ||
+			typeof parsed.totalBytes !== "number" ||
+			!Number.isFinite(parsed.totalBytes) ||
+			typeof parsed.nextAction !== "string" ||
+			!Array.isArray(parsed.warnings) ||
+			!parsed.warnings.every((w): w is string => typeof w === "string")
+		) {
+			logger.warn("[dicomDiscovery] Invalid cached browser imaging folder preview shape");
+			return null;
+		}
+		return {
+			version: 1,
+			safeDisplayName: parsed.safeDisplayName,
+			sourceLabel: parsed.sourceLabel,
+			sourceKind,
+			folderFingerprint: parsed.folderFingerprint,
+			rootName: parsed.rootName,
+			scannedFiles: parsed.scannedFiles,
+			scannedFolders: parsed.scannedFolders,
+			dicomLikeFiles: parsed.dicomLikeFiles,
+			archiveFiles: parsed.archiveFiles,
+			modelFiles: parsed.modelFiles,
+			imageFiles: parsed.imageFiles,
+			totalBytes: parsed.totalBytes,
+			createdAt,
+			nextAction: parsed.nextAction,
+			warnings: parsed.warnings,
+		};
 	} catch (error: unknown) {
 		const rawStatus = typeof error === "object" && error !== null ? Reflect.get(error, "status") : null;
 		showToast(

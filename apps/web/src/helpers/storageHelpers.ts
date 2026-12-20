@@ -31,6 +31,9 @@ import {
 	logger,
 } from "../utils/logger";
 import {
+	parseJsonRecord,
+} from "../utils/typeGuards";
+import {
 	isVisitNoteDraft,
 	isVisitNoteForm,
 } from "./clinicalCalculations";
@@ -136,8 +139,9 @@ export function loadVisitLocalDraft(
 				? safeLocalStorageGetItem(visitLocalDraftKey(visitId))
 				: null);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as Partial<VisitLocalDraft>;
+		const parsed = parseJsonRecord(raw);
 		if (
+			!parsed ||
 			parsed.version !== 1 ||
 			parsed.visitId !== visitId ||
 			typeof parsed.savedAt !== "string" ||
@@ -153,7 +157,14 @@ export function loadVisitLocalDraft(
 				safeLocalStorageRemoveItem(visitLocalDraftKey(visitId));
 			return null;
 		}
-		return parsed as VisitLocalDraft;
+		return {
+			version: 1,
+			visitId,
+			savedAt: parsed.savedAt,
+			transcript: parsed.transcript,
+			selectedSpecialty: parsed.selectedSpecialty,
+			visitNoteForm: parsed.visitNoteForm,
+		};
 	} catch (err: unknown) {
 		logger.warn("[storageHelpers] Failed to parse local visit draft:", err);
 		return null;

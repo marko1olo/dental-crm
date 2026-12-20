@@ -14,6 +14,8 @@ import {
 	type XrayCbctReferralPregnancyStatus,
 	type XrayCbctReferralPriority,
 	type XrayCbctReferralStudyType,
+	imagingViewerAnnotationSchema,
+	imagingViewerSessionStateSchema,
 } from "@dental/shared";
 import {
 	type CtImplantLibraryItem,
@@ -42,6 +44,10 @@ import {
 	localSavedAtFresh,
 	organizationScopedLocalStorageKey,
 } from "../utils/localStorageHelpers";
+import {
+	isPlainRecord,
+	parseJsonRecord,
+} from "../utils/typeGuards";
 import {
 	logger,
 } from "../utils/logger";
@@ -93,16 +99,33 @@ export function loadLocalImagingViewerDraft(
 				? safeLocalStorageGetItem(imagingViewerLocalKey(studyId))
 				: null);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as ImagingViewerLocalDraft;
+		const parsed = parseJsonRecord(raw);
 		if (
-			!localSavedAtFresh(parsed?.clientSavedAt, sensitiveLocalDraftRetentionMs)
+			!parsed ||
+			!localSavedAtFresh(typeof parsed.clientSavedAt === "string" ? parsed.clientSavedAt : "", sensitiveLocalDraftRetentionMs)
 		) {
 			safeLocalStorageRemoveItem(localKey);
 			if (organizationId)
 				safeLocalStorageRemoveItem(imagingViewerLocalKey(studyId));
 			return null;
 		}
-		return parsed?.state && Array.isArray(parsed.annotations) ? parsed : null;
+		const clientSavedAt = typeof parsed.clientSavedAt === "string" ? parsed.clientSavedAt : "";
+		const stateRes = imagingViewerSessionStateSchema.safeParse(parsed.state);
+		const annotationsRes = imagingViewerAnnotationSchema.array().safeParse(parsed.annotations);
+		if (!stateRes.success || !annotationsRes.success) {
+			logger.warn("Invalid local imaging viewer draft shape", {
+				studyId,
+				stateError: stateRes.success ? undefined : stateRes.error.message,
+				annotationsError: annotationsRes.success ? undefined : annotationsRes.error.message,
+			});
+			return null;
+		}
+		return {
+			state: stateRes.data,
+			annotations: annotationsRes.data,
+			clientSavedAt,
+			serverSavedAt: typeof parsed.serverSavedAt === "string" ? parsed.serverSavedAt : null,
+		};
 	} catch (error) {
 		logger.warn("Failed to load local imaging viewer draft", error);
 		return null;
@@ -313,26 +336,45 @@ export function loadLocalImagingFolderDraft(
 				? safeLocalStorageGetItem(localImagingFolderStorageKey)
 				: null);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as LocalImagingFolderDraft;
-		if (parsed?.version !== 1 || !parsed.folderPath?.trim() || !parsed.savedAt)
+		const parsed = parseJsonRecord(raw);
+		const folderPath = typeof parsed?.folderPath === "string" ? parsed.folderPath : "";
+		const savedAt = typeof parsed?.savedAt === "string" ? parsed.savedAt : "";
+		if (!parsed || parsed.version !== 1 || !folderPath.trim() || !savedAt)
 			return null;
-		if (!localSavedAtFresh(parsed.savedAt, localConvenienceRetentionMs)) {
+		if (!localSavedAtFresh(savedAt, localConvenienceRetentionMs)) {
 			safeLocalStorageRemoveItem(localKey);
 			if (organizationId)
 				safeLocalStorageRemoveItem(localImagingFolderStorageKey);
 			return null;
 		}
+		const origin: LocalImagingFolderDraft["origin"] =
+			parsed.origin === "manual" ||
+			parsed.origin === "discovery" ||
+			parsed.origin === "organizer" ||
+			parsed.origin === "workbench"
+				? parsed.origin
+				: "manual";
 		return {
-			...parsed,
+			version: 1,
+			folderPath,
 			safeDisplayName:
-				parsed.safeDisplayName ||
-				`Локальная папка снимков #${localImagingFolderFingerprint(parsed.folderPath)}`,
-			sourceLabel: parsed.sourceLabel || "Это устройство",
-			sourceKind: parsed.sourceKind || "manual",
+				typeof parsed.safeDisplayName === "string" && parsed.safeDisplayName
+					? parsed.safeDisplayName
+					: `Локальная папка снимков #${localImagingFolderFingerprint(folderPath)}`,
+			sourceLabel:
+				typeof parsed.sourceLabel === "string" && parsed.sourceLabel
+					? parsed.sourceLabel
+					: "Это устройство",
+			sourceKind:
+				typeof parsed.sourceKind === "string" && parsed.sourceKind
+					? parsed.sourceKind
+					: "manual",
 			folderFingerprint:
-				parsed.folderFingerprint ||
-				localImagingFolderFingerprint(parsed.folderPath),
-			origin: parsed.origin || "manual",
+				typeof parsed.folderFingerprint === "string" && parsed.folderFingerprint
+					? parsed.folderFingerprint
+					: localImagingFolderFingerprint(folderPath),
+			origin,
+			savedAt,
 		};
 	} catch (error: unknown) {
 		logger.warn("Failed to load local imaging folder draft", error);
