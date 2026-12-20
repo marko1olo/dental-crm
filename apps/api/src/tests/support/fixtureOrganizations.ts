@@ -495,6 +495,15 @@ async function purgeOneFixtureOrganization(
 					)
 				`,
 			},
+			{
+				sp: "fixture_purge_franchise_links",
+				table: "franchise_network_links",
+				query: sql`
+					DELETE FROM franchise_network_links
+					WHERE hq_organization_id = ${organizationId}::uuid
+						OR franchisee_organization_id = ${organizationId}::uuid
+				`,
+			},
 		]) {
 			await tx.execute(sql.raw(`SAVEPOINT ${childCleanup.sp}`));
 			try {

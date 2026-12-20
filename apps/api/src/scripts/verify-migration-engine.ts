@@ -3,6 +3,7 @@
  * Создаёт изолированную организацию, гоняет перенос, проверяет инварианты, убирает за собой.
  */
 import { format } from "node:util";
+import { formatKopecksToRubles } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool } from "../db/client.js";
 import {
@@ -26,18 +27,6 @@ import { buildDbfFile, encodeSingleByte } from "../migration/lib/binaryFixtures.
 
 function cliOut(...args: unknown[]): void {
 	process.stdout.write(`${format(...args)}\n`);
-}
-
-/**
- * Точная печать копеек как рублей без float-деления (`/ 100` на верификаторе
- * денег сам был бы источником погрешности, против которой он проверяет).
- */
-function formatKopecksForVerify(kopecks: bigint): string {
-	const sign = kopecks < 0n ? "-" : "";
-	const abs = kopecks < 0n ? -kopecks : kopecks;
-	const rubles = abs / 100n;
-	const kop = abs % 100n;
-	return `${sign}${rubles}.${kop.toString().padStart(2, "0")}`;
 }
 
 function cliErr(...args: unknown[]): void {
@@ -305,7 +294,7 @@ try {
 		.where(eq(payments.organizationId, ORG));
 	const loadedKopecks = loadedPayments.map((p) => p.amountKopecks ?? 0n);
 	cliOut(
-		`       суммы в базе: ${loadedKopecks.map((kop) => `${formatKopecksForVerify(kop)} руб.`).join(", ")}`,
+		`       суммы в базе: ${loadedKopecks.map((kop) => `${formatKopecksToRubles(kop)} руб.`).join(", ")}`,
 	);
 	same("загружено 2 платежа", loadedPayments.length, 2);
 	check(
@@ -654,7 +643,7 @@ try {
 		const amounts = isolationPayments
 			.map((p) => p.amountKopecks ?? 0n)
 			.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-		cliOut(`       суммы в базе: ${amounts.map((kop) => `${formatKopecksForVerify(kop)} руб.`).join(", ")}`);
+		cliOut(`       суммы в базе: ${amounts.map((kop) => `${formatKopecksToRubles(kop)} руб.`).join(", ")}`);
 
 		// Две исправные строки обязаны загрузиться, несмотря на отказ третьей.
 		check(

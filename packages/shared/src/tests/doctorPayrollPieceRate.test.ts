@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { calculateProgressiveNdflTax } from "../finance/payrollModules/progressiveNdflCalculator.js";
 import {
 	calculateDoctorPeriodPayroll,
 	calculateAssistantPeriodPayroll,
@@ -349,6 +350,34 @@ describe("Doctor & Staff Piece-Rate Payroll Engine", () => {
 		assert.equal(resAlreadyAbove.ndfl15TaxKop, 2160000);
 		assert.equal(resAlreadyAbove.ndflTaxKop, 2160000);
 		assert.equal(resAlreadyAbove.netPayoutToDoctorKop, 9840000); // 98,400 RUB
+
+		// Boundary matrix: 2.4M, 2.4M+1RUB, 5M, 20M, 50M, straddle 2.35M+150k, negative/zero refund
+		const boundaryCases: Array<{ payout: number; ytd: number; label: string }> = [
+			{ payout: 240_000_000, ytd: 0, label: "exact 2.4M" },
+			{ payout: 240_000_100, ytd: 0, label: "2.4M + 1 RUB" },
+			{ payout: 15_000_000, ytd: 235_000_000, label: "straddle 2.35M + 150k" },
+			{ payout: 500_000_000, ytd: 0, label: "exact 5M" },
+			{ payout: 2_000_000_000, ytd: 0, label: "exact 20M" },
+			{ payout: 5_000_000_000, ytd: 0, label: "exact 50M" },
+			{ payout: 100_000_000, ytd: 5_000_000_000, label: "1M above 50M (22%)" },
+			{ payout: 10_000_000, ytd: -50_000_000, label: "negative YTD cumulative" },
+			{ payout: -10_000_000, ytd: 300_000_000, label: "negative refund payout" },
+			{ payout: 0, ytd: 300_000_000, label: "zero payout" },
+		];
+		for (const c of boundaryCases) {
+			const r = calculateProgressiveNdflTax(c.payout, c.ytd);
+			assert.equal(r.ndfl13TaxKop + r.ndfl15TaxKop, r.ndflTaxKop, `sum invariant failed for ${c.label}`);
+			assert.ok(Number.isFinite(r.effectiveRatePercent), `effectiveRatePercent finite for ${c.label}`);
+		}
+		const straddle235 = calculateProgressiveNdflTax(15_000_000, 235_000_000);
+		assert.equal(straddle235.ndfl13TaxKop, 650_000); // 50k @ 13% = 6,500 RUB
+		assert.equal(straddle235.ndfl15TaxKop, 1_500_000); // 100k @ 15% = 15,000 RUB
+		assert.equal(straddle235.ndflTaxKop, 2_150_000);
+		assert.equal(straddle235.isProgressiveApplied, true);
+		const over50M = calculateProgressiveNdflTax(100_000_000, 5_000_000_000);
+		assert.equal(over50M.ndfl13TaxKop, 0);
+		assert.equal(over50M.ndfl15TaxKop, 22_000_000);
+		assert.equal(over50M.ndflTaxKop, 22_000_000);
 	});
 
 	it("1.9 Protects general clinic overhead consumables (gloves, napkins, saliva ejectors) from doctor salary deduction", () => {

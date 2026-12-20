@@ -28,6 +28,7 @@ import {
 	processMeshSyncExchange,
 	vectorClockToString,
 } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import {
 	type DiscoveredLanServer,
@@ -219,11 +220,9 @@ export class LanMeshReplicationService {
 	 */
 	public buildOutboxEnvelopes(mutations: OfflineMutation[]): SyncMutationEnvelope[] {
 		return mutations.map((mut) => {
-			const payload = (
-				mut.payload && typeof mut.payload === "object"
-					? (mut.payload as Record<string, unknown>)
-					: { value: mut.payload }
-			) as Record<string, unknown>;
+			const payload: Record<string, unknown> = isPlainRecord(mut.payload)
+				? mut.payload
+				: { value: mut.payload };
 
 			const calculatedHash = mut.payloadHash || computePayloadHash(payload);
 			const idempotencyKey =

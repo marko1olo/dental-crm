@@ -317,51 +317,66 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 							inputFiles.push({ name: partName, buffer: fileBuffer });
 						}
 
-						// Только типизация: @fastify/multipart 10 расширил MultipartFields
-						// до Record<string, Multipart | Multipart[]>, но контракт сканера
-						// допускает только текстовые части (MultipartValue); .value
-						// читается как unknown и проверяется zod-схемами ниже.
-						const fields = part.fields as unknown as Record<
-							string,
-							{ value?: unknown } | undefined
-						>;
-						if (fields?.patientId?.value) {
-							const parsedP = uuidHeaderSchema.safeParse(fields.patientId.value);
+						// @fastify/multipart 10 расширяет MultipartFields до Record<string, Multipart | Multipart[]>;
+						// читаем текстовые поля через явный runtime type guard без двойного каста.
+						const readMultipartStringField = (key: string): { present: boolean; value: unknown } => {
+							const rawFields: unknown = part.fields;
+							if (typeof rawFields !== "object" || rawFields === null || Array.isArray(rawFields)) {
+								return { present: false, value: undefined };
+							}
+							const candidate: unknown = Reflect.get(rawFields, key);
+							if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
+								return { present: false, value: undefined };
+							}
+							if (!("value" in candidate)) {
+								return { present: false, value: undefined };
+							}
+							const val: unknown = Reflect.get(candidate, "value");
+							return { present: Boolean(val), value: val };
+						};
+						const patientIdField = readMultipartStringField("patientId");
+						if (patientIdField.present) {
+							const parsedP = uuidHeaderSchema.safeParse(patientIdField.value);
 							if (!parsedP.success) {
 								return reply.code(400).send({ error: "InvalidPayload", message: "Некорректный UUID patientId в multipart." });
 							}
 							patientId = parsedP.data;
 						}
-						if (fields?.visitId?.value) {
-							const parsedV = uuidHeaderSchema.safeParse(fields.visitId.value);
+						const visitIdField = readMultipartStringField("visitId");
+						if (visitIdField.present) {
+							const parsedV = uuidHeaderSchema.safeParse(visitIdField.value);
 							if (!parsedV.success) {
 								return reply.code(400).send({ error: "InvalidPayload", message: "Некорректный UUID visitId в multipart." });
 							}
 							visitId = parsedV.data;
 						}
-						if (fields?.labOrderId?.value) {
-							const parsedL = uuidHeaderSchema.safeParse(fields.labOrderId.value);
+						const labOrderIdField = readMultipartStringField("labOrderId");
+						if (labOrderIdField.present) {
+							const parsedL = uuidHeaderSchema.safeParse(labOrderIdField.value);
 							if (!parsedL.success) {
 								return reply.code(400).send({ error: "InvalidPayload", message: "Некорректный UUID labOrderId в multipart." });
 							}
 							labOrderId = parsedL.data;
 						}
-						if (fields?.vendor?.value) {
-							const parsedVendor = z.enum(INTRAORAL_SCANNER_VENDORS).safeParse(fields.vendor.value);
+						const vendorField = readMultipartStringField("vendor");
+						if (vendorField.present) {
+							const parsedVendor = z.enum(INTRAORAL_SCANNER_VENDORS).safeParse(vendorField.value);
 							if (!parsedVendor.success) {
 								return reply.code(400).send({ error: "InvalidPayload", message: "Неизвестный производитель сканера." });
 							}
 							vendor = parsedVendor.data;
 						}
-						if (fields?.scannerModel?.value) {
-							const parsedModel = z.string().trim().min(1).max(120).safeParse(fields.scannerModel.value);
+						const scannerModelField = readMultipartStringField("scannerModel");
+						if (scannerModelField.present) {
+							const parsedModel = z.string().trim().min(1).max(120).safeParse(scannerModelField.value);
 							if (!parsedModel.success) {
 								return reply.code(400).send({ error: "InvalidPayload", message: "Некорректная модель сканера (макс. 120 символов)." });
 							}
 							scannerModel = parsedModel.data;
 						}
-						if (fields?.vitaShade?.value) {
-							const parsedShade = z.string().trim().min(1).max(32).safeParse(fields.vitaShade.value);
+						const vitaShadeField = readMultipartStringField("vitaShade");
+						if (vitaShadeField.present) {
+							const parsedShade = z.string().trim().min(1).max(32).safeParse(vitaShadeField.value);
 							if (!parsedShade.success) {
 								return reply.code(400).send({ error: "InvalidPayload", message: "Некорректный оттенок VITA (макс. 32 символа)." });
 							}

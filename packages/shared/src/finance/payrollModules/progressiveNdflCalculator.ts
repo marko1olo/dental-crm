@@ -62,7 +62,7 @@ export function calculateProgressiveNdflTax(
 	grossPayoutKop: number,
 	cumulativeYtdGrossKop: number = 0,
 ): NdflTaxCalculationResult {
-	if (grossPayoutKop <= 0) {
+	if (!Number.isFinite(grossPayoutKop) || grossPayoutKop <= 0) {
 		return {
 			ndflTaxKop: 0,
 			ndfl13TaxKop: 0,
@@ -72,7 +72,9 @@ export function calculateProgressiveNdflTax(
 		};
 	}
 
-	const prevGross = Math.max(0, cumulativeYtdGrossKop);
+	const prevGross = cumulativeYtdGrossKop > 0 && Number.isFinite(cumulativeYtdGrossKop)
+		? cumulativeYtdGrossKop
+		: 0;
 	const newGross = prevGross + grossPayoutKop;
 
 	// Маржинальный налог по шкале на разнице накопленного дохода.
@@ -82,10 +84,13 @@ export function calculateProgressiveNdflTax(
 	// Расщепление для отчётности: часть выплаты в базовой ступени 13% и часть
 	// выше её. Часть ниже границы базовой ступени считается по ставке 13%.
 	const baseLimitKop = Number(BASE_TIER?.maxIncomeKopecks ?? 240_000_000n);
-	const portionInBase = Math.max(0, Math.min(grossPayoutKop, baseLimitKop - prevGross));
+	const remainingBaseKop = baseLimitKop - prevGross;
+	const portionInBase =
+		remainingBaseKop <= 0 ? 0 : Math.min(grossPayoutKop, remainingBaseKop);
 	const ndfl13TaxKop =
 		portionInBase > 0 ? wholeRubleNdflKop(portionInBase, 13) : 0;
-	const ndfl15TaxKop = Math.max(0, ndflTaxKop - ndfl13TaxKop);
+	const rawNdfl15TaxKop = ndflTaxKop - ndfl13TaxKop;
+	const ndfl15TaxKop = rawNdfl15TaxKop > 0 ? rawNdfl15TaxKop : 0;
 
 	const effectiveRatePercent = Number(((ndflTaxKop / grossPayoutKop) * 100).toFixed(2));
 	const isProgressiveApplied = newGross > baseLimitKop;

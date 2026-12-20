@@ -12,14 +12,14 @@ import { DEMO_PATIENT_CATALOG } from "./demoPatientCatalog.js";
 import { DEMO_SHOWCASE_MODAL_PATIENT } from "../../components/patients/patientCardModalModules/patientCardModalTypes.js";
 
 export interface DemoModalPatientFallback {
-	id?: string;
-	fullName?: string;
-	phone?: string;
-	birthDate?: string;
-	balanceKopecks?: number;
-	patientBalanceRub?: number;
-	doctorClinicalNotes?: string;
-	acquisitionSource?: string;
+	id?: string | null | undefined;
+	fullName?: string | null | undefined;
+	phone?: string | null | undefined;
+	birthDate?: string | null | undefined;
+	balanceKopecks?: number | null | undefined;
+	patientBalanceRub?: number | string | null | undefined;
+	doctorClinicalNotes?: string | null | undefined;
+	acquisitionSource?: string | null | undefined;
 }
 
 /**

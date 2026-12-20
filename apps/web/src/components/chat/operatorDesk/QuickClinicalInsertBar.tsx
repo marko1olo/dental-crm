@@ -10,6 +10,7 @@ import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { parseJsonResponse, readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { createPlanBudgetPublicLinkApi } from "../../../services/treatmentPlansApi";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -147,29 +148,10 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 				const planId = firstPlan && typeof firstPlan.id === "string" ? firstPlan.id : null;
 				const planTitle = firstPlan && typeof firstPlan.title === "string" ? firstPlan.title : "План лечения";
 				if (planId) {
-					const linkRes = await fetch(`/api/treatment-plans/${encodeURIComponent(planId)}/create-budget-link`, {
-						method: "POST",
-						headers: {
-							...getDenteAuthHeaders({ "Content-Type": "application/json" }),
-							"Idempotency-Key": generateUuidV7(),
-						},
-						body: JSON.stringify({}),
-					});
-					if (linkRes.ok) {
-						const linkData = await parseJsonResponse<Record<string, unknown>>(
-							linkRes,
-							isPlainRecord,
-							"Не удалось сформировать ссылку на смету",
-						);
-						const url = typeof linkData.url === "string"
-							? linkData.url
-							: typeof linkData.shareUrl === "string"
-								? linkData.shareUrl
-								: null;
-						if (url) {
-							onInsertText(`Ваш план лечения «${planTitle}» (3 варианта): ${url}`);
-							return;
-						}
+					const shareUrl = await createPlanBudgetPublicLinkApi(planId);
+					if (shareUrl) {
+						onInsertText(`Ваш план лечения «${planTitle}» (3 варианта): ${shareUrl}`);
+						return;
 					}
 				}
 			}

@@ -1,4 +1,4 @@
-import { escapeHtml, generateQrCodeSvg, rublesToKopecks } from "@dental/shared";
+import { escapeHtml, formatKopecksToRubles, generateQrCodeSvg, rublesToKopecks } from "@dental/shared";
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
 import { resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
@@ -20,7 +20,7 @@ export function generateDetailedReceiptHtml(
 	// Канон 8bm (ROT-030, S44 P1-6): реквизит s= фискального QR строится из целых
 	// копеек точной целочисленной печатью — без float toFixed(2).
 	const totalKop = rublesToKopecks(Number(invoice.totalAmountRub) || 0);
-	const totalRubExact = `${Math.floor(totalKop / 100)}.${String(totalKop % 100).padStart(2, "0")}`;
+	const totalRubExact = formatKopecksToRubles(totalKop);
 	const qrParams = [
 		`t=${(invoice.paidAtIso || invoice.issueDateIso).replace(/[-:]/g, "").slice(0, 15)}`,
 		`s=${totalRubExact}`,

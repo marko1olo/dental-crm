@@ -10,15 +10,14 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { kopecksToRubles } from "@dental/shared";
 import { resolveDemoModalPatientFallback } from "../../../utils/demo/demoPatientModalFallback.js";
+import { DEMO_PATIENT_CATALOG } from "../../../utils/demo/demoPatientCatalog.js";
 import { DEMO_SHOWCASE_MODAL_PATIENT } from "../patientCardModalModules/patientCardModalTypes.js";
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const readSource = (rel: string): string => readFileSync(path.join(here, rel), "utf8");
+import {
+	findPatientDuplicates,
+	validateExpressPatientRegistration,
+} from "../patientCatalogData.js";
 
 describe("patient card demo fallback lives in the demo layer (6Г)", () => {
 	it("resolveDemoModalPatientFallback возвращает демо-пациента каталога по id", () => {
@@ -35,22 +34,18 @@ describe("patient card demo fallback lives in the demo layer (6Г)", () => {
 		assert.deepEqual(fallback, DEMO_SHOWCASE_MODAL_PATIENT);
 	});
 
-	it("прод-модуль patientCatalogData не содержит хардкод-пациентов", () => {
-		const source = readSource("../patientCatalogData.ts");
-		assert.ok(!source.includes('id: "pat-'), "демо-пациенты должны жить в utils/demo/demoPatientCatalog.ts");
+	it("при null/undefined возвращает канонический showcase-пациент (граница)", () => {
+		assert.deepEqual(resolveDemoModalPatientFallback(null), DEMO_SHOWCASE_MODAL_PATIENT);
+		assert.deepEqual(resolveDemoModalPatientFallback(undefined), DEMO_SHOWCASE_MODAL_PATIENT);
 	});
 
-	it("сентинл 6Г: прод-файлы обоих контуров не читают NODE_ENV", () => {
-		const guardedFiles = [
-			"../../booking/engine/bookingSubmissionEngine.ts",
-			"../patientCardModalModules/usePatientCardModalState.ts",
-		];
-		for (const rel of guardedFiles) {
-			const source = readSource(rel);
-			assert.ok(
-				!source.includes("NODE_ENV"),
-				`${rel}: NODE_ENV-сниффинг запрещён — демо-режим только через явный флаг isDemoShowcaseMode()`,
-			);
-		}
+	it("прод-утилиты картотеки patientCatalogData работают на пустом и демо-входе без скрытого сида", () => {
+		assert.deepEqual(findPatientDuplicates([], { phone: "+79991234567" }), []);
+		assert.equal(DEMO_PATIENT_CATALOG.some((p) => p.id === "pat-001"), true);
+		const found = findPatientDuplicates(DEMO_PATIENT_CATALOG, { fullName: "Иванова Елена Николаевна" });
+		assert.equal(found.length, 1);
+		assert.equal(found[0]?.id, "pat-001");
+		assert.equal(validateExpressPatientRegistration({ fullName: "А", phone: "+79991234567" }).isValid, false);
+		assert.equal(validateExpressPatientRegistration({ fullName: "Петров И.И.", phone: "+7 (999) 123-45-67" }).isValid, true);
 	});
 });

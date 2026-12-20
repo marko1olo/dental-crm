@@ -568,7 +568,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		// 4. Перемещаем через handleStageTransition: этап 'completed'
 		const transitionRes = await app.inject({
 			method: "POST",
-			url: `/api/treatment-plans/${planId}/transition-stage`,
+			url: `/api/v1/treatment-plans/${planId}/transition-stage`,
 			headers: testHeaders,
 			payload: {
 				targetStage: "completed",

@@ -135,6 +135,7 @@ describe("MdlpDisposalService.disposeBatch — транзакционный outb
 				.from(inventoryItems)
 				.where(eq(inventoryItems.id, ITEM_ID)),
 		);
+		assert.ok(stockAfter, "ожидалась запись складского остатка после повторного выбытия");
 
 		assert.equal(
 			stockAfter.stockQuantity,

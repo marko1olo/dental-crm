@@ -281,9 +281,13 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 				generateSbpDynamicQrAsyncService(
 					{
 						operationId: "OP-DI-1",
+						bankMemberId: "100000000111",
 						amountKopecks: 150000,
 						currency: "RUB",
 						ttlSeconds: 600,
+						merchantName: "DENTE CLINIC",
+						merchantCity: "MOSCOW",
+						mcc: "8021",
 					},
 					{ allowUnconfiguredFallback: false, clock: fixedClock },
 				),
@@ -294,9 +298,13 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		const qr = await generateSbpDynamicQrAsyncService(
 			{
 				operationId: "OP-DI-2",
+				bankMemberId: "100000000111",
 				amountKopecks: 150000,
 				currency: "RUB",
 				ttlSeconds: 600,
+				merchantName: "DENTE CLINIC",
+				merchantCity: "MOSCOW",
+				mcc: "8021",
 			},
 			{ allowUnconfiguredFallback: true, clock: fixedClock },
 		);

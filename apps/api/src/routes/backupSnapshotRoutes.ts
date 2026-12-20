@@ -4,8 +4,10 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { definePublicRoute } from "../core/routeFactories.js";
 import { backupsDirectory } from "../services/backup/backupCryptoUtils.js";
 import {
+	getMediaManifestPathForArchive,
 	getMediaVaultDirForBackup,
 	parseMediaVaultManifest,
 	resolveSafeVaultTarget,
@@ -13,7 +15,6 @@ import {
 import { createTenantMediaVaultBackup } from "../services/backup/mediaVaultSync.js";
 import { createTenantEncryptedBackup } from "../services/backup/tenantSnapshotSerializer.js";
 import { listActiveOrganizationIds } from "../db/tenantIterator.js";
-import { configuredClinicalAccessSecret } from "../accessGuard.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import { createApiLogger, safeLogError } from "../observability/index.js";
 import type { RateLimitRule } from "../security/rateLimit.js";
@@ -29,26 +30,33 @@ const logger = createApiLogger("backupSnapshotRoutes");
  * - `GET /api/backup/media-vault/chunks/:sha256` — зашифрованный медиа-blob.
  *
  * Аутентификация — выделенный системный токен standby (env
- * `DENTE_WARM_STANDBY_PULL_TOKEN`), плюс существующий admin-secret bypass.
- * Без настроенного токена маршруты fail closed (503 STANDBY_PULL_DISABLED).
+ * `DENTE_WARM_STANDBY_PULL_TOKEN`, fail closed: 503 STANDBY_PULL_DISABLED).
+ * Необязательная привязка к тенанту — `DENTE_WARM_STANDBY_ORGANIZATION_ID`
+ * (обязательна при >1 активной организации; сырой заголовок
+ * `x-dente-organization-id` никогда не выбирает чужой тенант).
  *
  * Без drizzle-миграций: маршрут читает существующие таблицы/файлы, а
  * `seq` медиа-дельты выводится из mtimeMs контентно-адресованного vault.
  */
 
 const STANDBY_PULL_TOKEN_ENV = "DENTE_WARM_STANDBY_PULL_TOKEN";
+const STANDBY_ORG_ID_ENV = "DENTE_WARM_STANDBY_ORGANIZATION_ID";
 const SNAPSHOT_SIGNING_KEY_ENV = "DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM";
 const PRIMARY_FENCING_EPOCH = 1;
 const MIN_PULL_TOKEN_LENGTH = 24;
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 
-const deltaQuerySchema = z.object({
-	sinceSeq: z.coerce.number().int().nonnegative().default(0),
-});
+const deltaQuerySchema = z
+	.object({
+		sinceSeq: z.coerce.number().int().nonnegative().default(0),
+	})
+	.strict();
 
-const chunkParamsSchema = z.object({
-	sha256: z.string().regex(SHA256_RE),
-});
+const chunkParamsSchema = z
+	.object({
+		sha256: z.string().regex(SHA256_RE),
+	})
+	.strict();
 
 export interface BackupSnapshotRouteOptions {
 	/** Тестовые переопределения корней медиа (прокидываются в media vault discovery). */
@@ -74,19 +82,15 @@ function readBearerToken(request: FastifyRequest): string | null {
 	return token.length > 0 ? token : null;
 }
 
-function authorizeStandbyPull(request: FastifyRequest): StandbyAuthFailure | null {
-	const adminSecret = configuredClinicalAccessSecret();
-	const adminHeader =
-		request.headers["x-dente-admin-secret"] ?? request.headers["x-admin-secret"];
-	if (
-		timingSafeSecretEqual(
-			typeof adminHeader === "string" ? adminHeader : null,
-			adminSecret,
-		)
-	) {
-		return null;
-	}
+function isEnoentError(err: unknown): boolean {
+	return (
+		typeof err === "object" &&
+		err !== null &&
+		Reflect.get(err, "code") === "ENOENT"
+	);
+}
 
+function authorizeStandbyPull(request: FastifyRequest): StandbyAuthFailure | null {
 	const configuredToken = process.env[STANDBY_PULL_TOKEN_ENV]?.trim() ?? "";
 	if (configuredToken.length < MIN_PULL_TOKEN_LENGTH) {
 		return {
@@ -139,11 +143,42 @@ async function resolvePullOrganizationId(
 		typeof headerRaw === "string" && z.string().uuid().safeParse(headerRaw.trim()).success
 			? headerRaw.trim()
 			: null;
-	if (headerOrg) return headerOrg;
+
+	const pinnedOrgRaw = process.env[STANDBY_ORG_ID_ENV]?.trim() ?? "";
+	if (pinnedOrgRaw) {
+		const pinnedParsed = z.string().uuid().safeParse(pinnedOrgRaw);
+		if (!pinnedParsed.success) {
+			await reply.code(503).send({
+				ok: false,
+				error: "STANDBY_ORG_MISCONFIGURED",
+				message: "Некорректный UUID в DENTE_WARM_STANDBY_ORGANIZATION_ID.",
+			});
+			return null;
+		}
+		if (headerOrg && headerOrg !== pinnedParsed.data) {
+			await reply.code(403).send({
+				ok: false,
+				error: "STANDBY_ORG_MISMATCH",
+				message: "Запрошенная организация не совпадает с привязанным тенантом standby.",
+			});
+			return null;
+		}
+		return pinnedParsed.data;
+	}
 
 	const activeIds = await listActiveOrganizationIds(2);
 	const singleActiveId = activeIds.length === 1 ? activeIds[0] : undefined;
-	if (singleActiveId) return singleActiveId;
+	if (singleActiveId) {
+		if (headerOrg && headerOrg !== singleActiveId) {
+			await reply.code(403).send({
+				ok: false,
+				error: "STANDBY_ORG_MISMATCH",
+				message: "Запрошенная организация не совпадает с активным тенантом узла.",
+			});
+			return null;
+		}
+		return singleActiveId;
+	}
 	if (activeIds.length === 0) {
 		await reply.code(503).send({
 			ok: false,
@@ -156,7 +191,7 @@ async function resolvePullOrganizationId(
 		ok: false,
 		error: "ORG_AMBIGUOUS",
 		message:
-			"Несколько активных организаций — укажите x-dente-organization-id.",
+			"Несколько активных организаций — задайте DENTE_WARM_STANDBY_ORGANIZATION_ID на основном узле.",
 	});
 	return null;
 }
@@ -185,13 +220,12 @@ export function registerBackupSnapshotRoutes(
 		timeWindow: "1 minute",
 	} satisfies RateLimitRule;
 
-	app.route({
+	definePublicRoute(app, {
 		method: "GET",
-		url: "/api/backup/snapshot",
-		config: {
-			rateLimit: snapshotRateLimit,
-		},
-		handler: async (request, reply) => {
+		path: "/api/backup/snapshot",
+		reason: "Machine-to-machine warm standby DR pull protected by DENTE_WARM_STANDBY_PULL_TOKEN bearer secret (no staff JWT).",
+		rateLimit: snapshotRateLimit,
+		handler: async ({ request, reply }) => {
 			const authFailure = authorizeStandbyPull(request);
 			if (authFailure) {
 				return reply
@@ -233,13 +267,15 @@ export function registerBackupSnapshotRoutes(
 		},
 	});
 
-	app.route({
+	definePublicRoute(app, {
 		method: "GET",
-		url: "/api/backup/media-vault/delta",
-		config: {
-			rateLimit: deltaRateLimit,
-		},
-		handler: async (request, reply) => {
+		path: "/api/backup/media-vault/delta",
+		reason: "Machine-to-machine warm standby media vault delta manifest protected by DENTE_WARM_STANDBY_PULL_TOKEN bearer secret (no staff JWT).",
+		rateLimit: deltaRateLimit,
+		querySchema: deltaQuerySchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный параметр sinceSeq.",
+		handler: async ({ request, reply, query }) => {
 			const authFailure = authorizeStandbyPull(request);
 			if (authFailure) {
 				return reply
@@ -249,15 +285,7 @@ export function registerBackupSnapshotRoutes(
 			const organizationId = await resolvePullOrganizationId(request, reply);
 			if (!organizationId) return reply;
 
-			const queryRes = deltaQuerySchema.safeParse(request.query ?? {});
-			if (!queryRes.success) {
-				return reply.code(400).send({
-					ok: false,
-					error: "ValidationError",
-					message: "Некорректный параметр sinceSeq.",
-				});
-			}
-			const sinceSeq = queryRes.data.sinceSeq;
+			const sinceSeq = query.sinceSeq;
 
 			const archivePath = standbySnapshotMediaArchivePath(organizationId);
 			await createTenantMediaVaultBackup(organizationId, {
@@ -267,10 +295,7 @@ export function registerBackupSnapshotRoutes(
 				scansDir: options.mediaVaultDirs?.scansDir,
 			});
 
-			const manifestPath = path.join(
-				getMediaVaultDirForBackup(archivePath, organizationId),
-				"media-manifest.json",
-			);
+			const manifestPath = getMediaManifestPathForArchive(archivePath);
 			let rawManifest: unknown;
 			try {
 				rawManifest = JSON.parse(await fsp.readFile(manifestPath, "utf8"));
@@ -311,13 +336,15 @@ export function registerBackupSnapshotRoutes(
 		},
 	});
 
-	app.route({
+	definePublicRoute(app, {
 		method: "GET",
-		url: "/api/backup/media-vault/chunks/:sha256",
-		config: {
-			rateLimit: snapshotRateLimit,
-		},
-		handler: async (request, reply) => {
+		path: "/api/backup/media-vault/chunks/:sha256",
+		reason: "Machine-to-machine warm standby encrypted media chunk download protected by DENTE_WARM_STANDBY_PULL_TOKEN bearer secret (no staff JWT).",
+		rateLimit: snapshotRateLimit,
+		paramsSchema: chunkParamsSchema,
+		validationErrorCode: "ValidationError",
+		validationErrorMessage: "Некорректный sha256 медиа-чанка.",
+		handler: async ({ request, reply, params }) => {
 			const authFailure = authorizeStandbyPull(request);
 			if (authFailure) {
 				return reply
@@ -327,25 +354,25 @@ export function registerBackupSnapshotRoutes(
 			const organizationId = await resolvePullOrganizationId(request, reply);
 			if (!organizationId) return reply;
 
-			const paramsRes = chunkParamsSchema.safeParse(request.params ?? {});
-			if (!paramsRes.success) {
-				return reply.code(400).send({
-					ok: false,
-					error: "ValidationError",
-					message: "Некорректный sha256 медиа-чанка.",
-				});
-			}
-			const sha256 = paramsRes.data.sha256.toLowerCase();
+			const sha256 = params.sha256.toLowerCase();
 
 			const archivePath = standbySnapshotMediaArchivePath(organizationId);
 			const vaultDir = getMediaVaultDirForBackup(archivePath, organizationId);
-			const manifestPath = path.join(vaultDir, "media-manifest.json");
+			const manifestPath = getMediaManifestPathForArchive(archivePath);
 			let manifest: ReturnType<typeof parseMediaVaultManifest> | null = null;
 			try {
 				manifest = parseMediaVaultManifest(
 					JSON.parse(await fsp.readFile(manifestPath, "utf8")),
 				);
-			} catch {
+			} catch (err) {
+				if (isEnoentError(err)) {
+					logger.debug({ organizationId }, "Манифест media vault отсутствует при запросе чанка");
+				} else {
+					logger.warn(
+						{ err: safeLogError(err), organizationId },
+						"Не удалось разобрать манифест media vault при запросе чанка",
+					);
+				}
 				manifest = null;
 			}
 			const entry = manifest?.entries.find((e) => e.sha256 === sha256) ?? null;
@@ -358,8 +385,28 @@ export function registerBackupSnapshotRoutes(
 			}
 
 			const { resolvedPath } = resolveSafeVaultTarget(vaultDir, entry.blobFilename);
-			const blobStats = await fsp.stat(resolvedPath).catch(() => null);
-			if (!blobStats?.isFile()) {
+			let blobStats: fs.Stats;
+			try {
+				blobStats = await fsp.stat(resolvedPath);
+			} catch (err) {
+				if (isEnoentError(err)) {
+					return reply.code(404).send({
+						ok: false,
+						error: "MEDIA_CHUNK_NOT_FOUND",
+						message: "Blob медиа-чанка отсутствует на диске vault.",
+					});
+				}
+				logger.warn(
+					{ err: safeLogError(err), organizationId, sha256 },
+					"Ошибка доступа к blob медиа-чанка в vault",
+				);
+				return reply.code(500).send({
+					ok: false,
+					error: "MEDIA_CHUNK_IO_ERROR",
+					message: "Не удалось прочитать blob медиа-чанка.",
+				});
+			}
+			if (!blobStats.isFile()) {
 				return reply.code(404).send({
 					ok: false,
 					error: "MEDIA_CHUNK_NOT_FOUND",
@@ -367,11 +414,13 @@ export function registerBackupSnapshotRoutes(
 				});
 			}
 
+			const blobSha256 = await sha256FileStreaming(resolvedPath);
 			reply.header("content-type", "application/octet-stream");
 			reply.header("x-dente-media-sha256", entry.sha256);
+			reply.header("x-dente-media-blob-sha256", blobSha256);
 			return reply.send(fs.createReadStream(resolvedPath));
 		},
 	});
 }
 
-export { STANDBY_PULL_TOKEN_ENV, SNAPSHOT_SIGNING_KEY_ENV };
+export { STANDBY_PULL_TOKEN_ENV, STANDBY_ORG_ID_ENV, SNAPSHOT_SIGNING_KEY_ENV };

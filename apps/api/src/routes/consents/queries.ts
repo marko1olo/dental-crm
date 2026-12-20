@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { generatedDocuments, patientConsents, patients } from "../../db/schema.js";
@@ -222,6 +222,7 @@ export async function recordPatientConsentEntry(
 						eq(generatedDocuments.patientId, patientId),
 					),
 				)
+				.orderBy(asc(generatedDocuments.id))
 				.for("update")
 				.limit(1);
 

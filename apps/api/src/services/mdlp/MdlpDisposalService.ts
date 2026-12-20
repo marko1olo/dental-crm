@@ -543,6 +543,7 @@ export class MdlpDisposalService {
 							eq(mdlpItems.sgtin, sgtin),
 						),
 					)
+					.orderBy(asc(mdlpItems.id))
 					.limit(1)
 					.for("update");
 

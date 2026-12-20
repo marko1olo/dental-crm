@@ -19,6 +19,7 @@ import {
 	resetModelManifestV2Cache,
 	SEED_MODEL_MANIFEST_V2,
 	verifyModelManifestV2Signature,
+	type ModelManifestV2,
 } from "../../ai/modelManifestV2.js";
 import { runDeterministicClinicalFallback } from "../../ai/harness/reactFallbackRunner.js";
 import { AiPrivacySession } from "../../ai/privacy/aiPrivacyFirewall.js";
@@ -65,21 +66,17 @@ describe("F27: manifest signature fail-closed", () => {
 		const publicKeyPem = publicKey
 			.export({ type: "spki", format: "pem" })
 			.toString();
-		const manifest = {
-			...SEED_MODEL_MANIFEST_V2,
+		const { ed25519SignatureBase64: _removedSig, ...unsigned } = SEED_MODEL_MANIFEST_V2;
+		const manifestPayload: Omit<ModelManifestV2, "ed25519SignatureBase64"> = {
+			...unsigned,
 			manifestSeq: 99,
-			ed25519SignatureBase64: undefined,
-		} as unknown as typeof SEED_MODEL_MANIFEST_V2 & {
-			ed25519SignatureBase64?: string;
 		};
-		const unsigned: Record<string, unknown> = { ...manifest };
-		delete unsigned.ed25519SignatureBase64;
 		const sig = cryptoSign(
 			null,
-			Buffer.from(JSON.stringify(unsigned), "utf8"),
+			Buffer.from(JSON.stringify(manifestPayload), "utf8"),
 			privateKey,
 		).toString("base64");
-		const signed = { ...unsigned, ed25519SignatureBase64: sig };
+		const signed: ModelManifestV2 = { ...manifestPayload, ed25519SignatureBase64: sig };
 
 		const applied = applyModelManifestV2(signed, {
 			publicKeyPem,
@@ -94,12 +91,12 @@ describe("F27: manifest signature fail-closed", () => {
 		const publicKeyPem = publicKey
 			.export({ type: "spki", format: "pem" })
 			.toString();
-		const manifest = {
+		const manifest: ModelManifestV2 = {
 			...SEED_MODEL_MANIFEST_V2,
 			manifestSeq: 100,
 			issuedAtIso: "2080-01-01T00:00:00.000Z",
 			ed25519SignatureBase64: "bGll",
-		} as unknown as Parameters<typeof verifyModelManifestV2Signature>[0];
+		};
 		assert.equal(
 			verifyModelManifestV2Signature(manifest, publicKeyPem),
 			false,
@@ -176,9 +173,11 @@ describe("F27: Sealed Relay enforcement", () => {
 			}),
 		);
 		assert.ok(seenUrls.length > 0);
+		const firstSeenUrl = seenUrls[0];
+		assert.ok(firstSeenUrl, "expected at least one outbound request URL");
 		assert.ok(
-			seenUrls[0].startsWith(`${baseUrl}/chat/completions`),
-			`request must hit the Sealed Relay, got ${seenUrls[0]}`,
+			firstSeenUrl.startsWith(`${baseUrl}/chat/completions`),
+			`request must hit the Sealed Relay, got ${firstSeenUrl}`,
 		);
 	});
 });
@@ -219,14 +218,24 @@ describe("F27: 429 honesty", () => {
 describe("F27: deterministic fallback executes no clinical actions", () => {
 	it("returns an honest unavailability report without tool calls", async () => {
 		const events: Array<{ type: string; text?: string; tool?: string }> = [];
-		const params = {
+		const params: AgentHarnessParams = {
 			messages: [
 				{ role: "user", content: "Зуб 36 пульпит, сделай счёт 1000" },
 			],
-			onEvent: (e: { type: string; text?: string; tool?: string }) =>
-				events.push(e),
+			context: {
+				organizationId: "00000000-0000-4000-8000-000000000001",
+			},
+			onEvent: (event) => {
+				if (event.type === "token" || event.type === "reasoning") {
+					events.push({ type: event.type, text: event.text });
+				} else if (event.type === "tool_start" || event.type === "tool_end") {
+					events.push({ type: event.type, tool: event.tool });
+				} else {
+					events.push({ type: event.type });
+				}
+			},
 			interactionMode: "chat",
-		} as unknown as AgentHarnessParams;
+		};
 		const result = await runDeterministicClinicalFallback(
 			params,
 			"HTTP 429",

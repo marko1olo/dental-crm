@@ -12,6 +12,8 @@
  * в изоляции без Capacitor.
  */
 
+import { logger } from "../../utils/logger";
+
 export interface SecureTokenStore {
 	get(key: string): Promise<string | null>;
 	set(key: string, value: string): Promise<void>;
@@ -40,6 +42,10 @@ export interface SecureTokenReadResult {
 
 export type SecureTokenWriteTarget = "secure" | "session" | "failed";
 
+function errorName(err: unknown): string {
+	return err instanceof Error ? err.name : "UnknownError";
+}
+
 /**
  * Читает токен по приоритету: encrypted → legacy plaintext (с миграцией) → session.
  * Сбой зашифрованного хранилища (повреждённый Keystore) не «теряет» токен:
@@ -55,8 +61,11 @@ export async function readSecureToken(
 			if (value !== null && value !== undefined && value !== "") {
 				return { value, source: "secure" };
 			}
-		} catch {
-			// Повреждённое хранилище — считаем токенов нет, миграция невозможна.
+		} catch (err) {
+			logger.warn("[SecureTokenStorage] storage.read_secure failed", {
+				op: "storage.read_secure",
+				errorName: errorName(err),
+			});
 		}
 	}
 
@@ -72,8 +81,11 @@ export async function readSecureToken(
 				}
 				return { value, source: "migrated-from-plaintext" };
 			}
-		} catch {
-			// Legacy-хранилище недоступно — идём к session-фолбэку.
+		} catch (err) {
+			logger.warn("[SecureTokenStorage] storage.migrate failed", {
+				op: "storage.migrate",
+				errorName: errorName(err),
+			});
 		}
 	}
 
@@ -83,8 +95,11 @@ export async function readSecureToken(
 			if (value !== null && value !== undefined && value !== "") {
 				return { value, source: "session" };
 			}
-		} catch {
-			// Session-хранилище недоступно — токенов нет.
+		} catch (err) {
+			logger.warn("[SecureTokenStorage] storage.read_session failed", {
+				op: "storage.read_session",
+				errorName: errorName(err),
+			});
 		}
 	}
 
@@ -104,16 +119,22 @@ export async function writeSecureToken(
 		try {
 			await deps.secureStore.set(key, value);
 			return "secure";
-		} catch {
-			// Сбой шифрованного хранилища — пробуем session-фолбэк ниже.
+		} catch (err) {
+			logger.warn("[SecureTokenStorage] storage.write_secure failed", {
+				op: "storage.write_secure",
+				errorName: errorName(err),
+			});
 		}
 	}
 	if (deps.sessionStore) {
 		try {
 			await deps.sessionStore.set(key, value);
 			return "session";
-		} catch {
-			// Падение ниже — в "failed".
+		} catch (err) {
+			logger.warn("[SecureTokenStorage] storage.write_session failed", {
+				op: "storage.write_session",
+				errorName: errorName(err),
+			});
 		}
 	}
 	return "failed";
@@ -124,13 +145,21 @@ export async function deleteSecureToken(
 	deps: SecureTokenStorageDeps,
 	key: string,
 ): Promise<void> {
-	const stores = [deps.secureStore, deps.legacyPlaintextStore, deps.sessionStore];
-	for (const store of stores) {
+	const stores: Array<readonly [string, SecureTokenStore | null | undefined]> = [
+		["secure", deps.secureStore],
+		["legacy", deps.legacyPlaintextStore],
+		["session", deps.sessionStore],
+	];
+	for (const [storeName, store] of stores) {
 		if (!store) continue;
 		try {
 			await store.remove(key);
-		} catch {
-			// Не мешаем удалить из остальных хранилищ.
+		} catch (err) {
+			logger.warn("[SecureTokenStorage] storage.remove failed", {
+				op: "storage.remove",
+				store: storeName,
+				errorName: errorName(err),
+			});
 		}
 	}
 }

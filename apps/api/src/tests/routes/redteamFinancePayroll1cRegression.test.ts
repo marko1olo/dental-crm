@@ -45,7 +45,6 @@ import {
 import { fetchAndReconcilePayments } from "../../services/finance/commerceMl/modules/paymentReconciliation.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -717,21 +716,14 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 	});
 });
 
-it("R10 R-1: cash refund cannot debit a cashless box — honest rejection, balance untouched", async (context) => {
+it("R10 R-1: cash refund cannot debit a cashless box — honest rejection, balance untouched", async () => {
 	const orgId = fixtureUuid("rtFinR1", 1);
 	const patientId = fixtureUuid("rtFinR1", 2);
 	const cashlessBoxId = fixtureUuid("rtFinR1", 3);
 	const mainBoxId = fixtureUuid("rtFinR1", 4);
 	const paymentId = fixtureUuid("rtFinR1", 5);
 
-	let databaseAvailable = true;
-	try {
-		await purgeFixtureOrganizations([orgId]);
-	} catch (error) {
-		if (!isDatabaseUnavailable(error)) throw error;
-		databaseAvailable = false;
-	}
-	if (!databaseAvailable) return context.skip("База данных недоступна");
+	await purgeFixtureOrganizations([orgId]);
 
 	try {
 		await withFixtureTenant(orgId, async (tx) => {

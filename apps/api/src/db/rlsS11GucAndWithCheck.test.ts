@@ -234,18 +234,34 @@ describe("RLS S11: чужой GUC в USING и байпас в WITH CHECK", () =>
 
 	test("S11-01: withTenantWriteCtx пишет во все шесть таблиц (до фикса — 42501)", async () => {
 		const writeProbes: Record<(typeof S11_GUC_FALLBACK_TABLES)[number], ReturnType<typeof sql>> = {
-			clinic_hardware_devices: sql`INSERT INTO "clinic_hardware_devices" ("organization_id", "preset_id", "name", "vendor", "category") VALUES (${orgA}::uuid, 'rls-s11-probe-2', 'probe', 'probe', 'probe')`,
-			medflex_doctor_mappings: sql`INSERT INTO "medflex_doctor_mappings" ("organization_id", "staff_id", "external_doctor_id") VALUES (${orgA}::uuid, ${doctorA}::uuid, 'rls-s11-doctor-2')`,
-			medflex_integrations: sql`INSERT INTO "medflex_integrations" ("organization_id", "clinic_external_id") VALUES (${orgA}::uuid, 'rls-s11-clinic-2')`,
-			medflex_webhook_logs: sql`INSERT INTO "medflex_webhook_logs" ("organization_id", "event_type", "delivery_id") VALUES (${orgA}::uuid, 'rls-s11-event-2', 'rls-s11-delivery-2')`,
-			radiology_ai_findings: sql`INSERT INTO "radiology_ai_findings" ("organization_id") VALUES (${orgA}::uuid)`,
-			radiology_ai_reports: sql`INSERT INTO "radiology_ai_reports" ("organization_id", "patient_id", "report_url") VALUES (${orgA}::uuid, ${patientA}::uuid, 'rls-s11-report-2')`,
+			clinic_hardware_devices: sql`INSERT INTO "clinic_hardware_devices" ("organization_id", "preset_id", "name", "vendor", "category") VALUES (${orgA}::uuid, 'rls-s11-probe-2', 'probe', 'probe', 'probe') RETURNING "organization_id"::text AS org_id`,
+			medflex_doctor_mappings: sql`INSERT INTO "medflex_doctor_mappings" ("organization_id", "staff_id", "external_doctor_id") VALUES (${orgA}::uuid, ${doctorA}::uuid, 'rls-s11-doctor-2') RETURNING "organization_id"::text AS org_id`,
+			medflex_integrations: sql`INSERT INTO "medflex_integrations" ("organization_id", "clinic_external_id") VALUES (${orgA}::uuid, 'rls-s11-clinic-2') RETURNING "organization_id"::text AS org_id`,
+			medflex_webhook_logs: sql`INSERT INTO "medflex_webhook_logs" ("organization_id", "event_type", "delivery_id") VALUES (${orgA}::uuid, 'rls-s11-event-2', 'rls-s11-delivery-2') RETURNING "organization_id"::text AS org_id`,
+			radiology_ai_findings: sql`INSERT INTO "radiology_ai_findings" ("organization_id") VALUES (${orgA}::uuid) RETURNING "organization_id"::text AS org_id`,
+			radiology_ai_reports: sql`INSERT INTO "radiology_ai_reports" ("organization_id", "patient_id", "report_url") VALUES (${orgA}::uuid, ${patientA}::uuid, 'rls-s11-report-2') RETURNING "organization_id"::text AS org_id`,
 		};
 		for (const [table, statement] of Object.entries(writeProbes)) {
-			await assert.doesNotReject(
-				() => withTenantWriteCtx(orgA, (tx) => tx.execute(statement)),
-				`withTenantWriteCtx не смог записать в ${table}: политика требует ` +
-					`чужой GUC app.current_organization_id (S11-01).`,
+			const res = await withTenantWriteCtx(orgA, (tx) => tx.execute(statement));
+			assert.equal(
+				res.rows.length,
+				1,
+				`withTenantWriteCtx обязан вернуть 1 вставленную строку для ${table} (S11-01)`,
+			);
+			const insertedOrgId = Reflect.get(res.rows[0] ?? {}, "org_id");
+			assert.equal(
+				insertedOrgId,
+				orgA,
+				`вставленная строка в ${table} обязана принадлежать orgA`,
+			);
+			const crossVisible = await withTenantReadCtx(orgB, (tx) =>
+				tx.execute(sql`SELECT count(*)::int AS n FROM "${sql.raw(table)}"`),
+			);
+			const crossCount = Number(Reflect.get(crossVisible.rows[0] ?? {}, "n") ?? -1);
+			assert.equal(
+				crossCount,
+				0,
+				`orgB не должен видеть строки orgA в ${table} (получено ${crossCount})`,
 			);
 		}
 	});

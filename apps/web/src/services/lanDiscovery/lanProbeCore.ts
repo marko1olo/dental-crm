@@ -1,3 +1,4 @@
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import { DEFAULT_LAN_PROBE_TIMEOUT_MS, type DiscoveredLanServer, type LanDiscoveryOptions } from "./types";
 import { cachedDiscoveredServer, persistDiscoveredServer } from "./lanStorageState";
@@ -39,9 +40,13 @@ export async function probeCandidateServer(
 			const latencyMs = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime));
 			return createFallbackProbeServer(cleanBase, latencyMs);
 		}
-		const data = (await res.json()) as Record<string, unknown>;
+		const rawData: unknown = await res.json();
+		if (!isPlainRecord(rawData)) {
+			logger.debug(`[LanDiscovery] Invalid discovery payload for ${baseUrl}`);
+			return null;
+		}
 		const latencyMs = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime));
-		return parseDiscoveredServerData(data, cleanBase, latencyMs);
+		return parseDiscoveredServerData(rawData, cleanBase, latencyMs);
 	} catch (err) {
 		logger.debug(`[LanDiscovery] Probe failed for ${baseUrl}:`, err);
 		return null;

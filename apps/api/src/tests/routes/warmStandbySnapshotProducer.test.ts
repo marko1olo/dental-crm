@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import Fastify from "fastify";
 import { after, before, describe, it } from "node:test";
@@ -18,7 +19,7 @@ import { purgeFixtureOrganizations, fixtureUuid, withFixtureTenant } from "../su
  * NO_VALID_STANDBY_SNAPSHOT, с ними — проходить.
  */
 
-const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../../../..");
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const requireFromRoot = createRequire(path.join(REPO_ROOT, "noop.js"));
 const { createWarmLanStandbyDaemon } = requireFromRoot(
 	path.join(REPO_ROOT, "electron/src/daemons/warmLanStandbyDaemon.cjs"),
@@ -57,6 +58,7 @@ function requireDbUrl(): string {
 describe("F21 warm standby DR producer (real server, real electron standby client)", () => {
 	let prevEncryptionKey: string | undefined;
 	let prevPullToken: string | undefined;
+	let prevOrgId: string | undefined;
 	let prevSigningKey: string | undefined;
 	let tempDir: string;
 	let uploadsDir: string;
@@ -69,9 +71,11 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 		requireDbUrl();
 		prevEncryptionKey = process.env.CLINIC_ENCRYPTION_KEY;
 		prevPullToken = process.env.DENTE_WARM_STANDBY_PULL_TOKEN;
+		prevOrgId = process.env.DENTE_WARM_STANDBY_ORGANIZATION_ID;
 		prevSigningKey = process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM;
 		process.env.CLINIC_ENCRYPTION_KEY = TEST_ENCRYPTION_KEY;
 		process.env.DENTE_WARM_STANDBY_PULL_TOKEN = STANDBY_TOKEN;
+		process.env.DENTE_WARM_STANDBY_ORGANIZATION_ID = ORG_ID;
 		process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM = privateKey
 			.export({ type: "pkcs8", format: "pem" })
 			.toString();
@@ -80,8 +84,9 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 		process.env.DENTE_BACKUP_DIR = path.join(tempDir, "backups");
 		await fsp.mkdir(process.env.DENTE_BACKUP_DIR, { recursive: true });
 		uploadsDir = path.join(tempDir, "uploads");
-		await fsp.mkdir(uploadsDir, { recursive: true });
-		await fsp.writeFile(path.join(uploadsDir, "scan-1.bin"), crypto.randomBytes(4096));
+		const orgUploadsDir = path.join(uploadsDir, ORG_ID);
+		await fsp.mkdir(orgUploadsDir, { recursive: true });
+		await fsp.writeFile(path.join(orgUploadsDir, "scan-1.bin"), crypto.randomBytes(4096));
 
 		await purgeFixtureOrganizations([ORG_ID]);
 		await withFixtureTenant(ORG_ID, async (tx) => {
@@ -110,6 +115,8 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 		else process.env.CLINIC_ENCRYPTION_KEY = prevEncryptionKey;
 		if (prevPullToken === undefined) delete process.env.DENTE_WARM_STANDBY_PULL_TOKEN;
 		else process.env.DENTE_WARM_STANDBY_PULL_TOKEN = prevPullToken;
+		if (prevOrgId === undefined) delete process.env.DENTE_WARM_STANDBY_ORGANIZATION_ID;
+		else process.env.DENTE_WARM_STANDBY_ORGANIZATION_ID = prevOrgId;
 		if (prevSigningKey === undefined) delete process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM;
 		else process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM = prevSigningKey;
 		delete process.env.DENTE_BACKUP_DIR;
@@ -131,6 +138,19 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 			headers: { authorization: `Bearer ${STANDBY_TOKEN}` },
 		});
 		assert.equal(res.status, 200);
+		// Cross-tenant header override MUST be rejected with 403 when org is pinned
+		const foreignOrgRes = await fetch(`${serverBaseUrl}/api/backup/snapshot`, {
+			headers: {
+				authorization: `Bearer ${STANDBY_TOKEN}`,
+				"x-dente-organization-id": fixtureUuid("warmStandbySnapshotProducer", 99),
+			},
+		});
+		assert.equal(foreignOrgRes.status, 403);
+		// Legacy x-dente-admin-secret bypass MUST be rejected with 401
+		const adminBypassRes = await fetch(`${serverBaseUrl}/api/backup/snapshot`, {
+			headers: { "x-dente-admin-secret": "any-legacy-admin-secret-value" },
+		});
+		assert.equal(adminBypassRes.status, 401);
 		const shaHeader = res.headers.get("x-dente-snapshot-sha256");
 		const sigHeader = res.headers.get("x-dente-snapshot-signature");
 		assert.ok(shaHeader && /^[a-f0-9]{64}$/.test(shaHeader));
@@ -172,8 +192,11 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 		);
 		const chunkRes = await fetch(`${serverBaseUrl}${item.downloadUrl}`, { headers: auth });
 		assert.equal(chunkRes.status, 200);
+		assert.equal(chunkRes.headers.get("x-dente-media-sha256"), item.sha256);
+		const expectedBlobSha = chunkRes.headers.get("x-dente-media-blob-sha256");
+		assert.ok(expectedBlobSha && /^[a-f0-9]{64}$/.test(expectedBlobSha), "encrypted blob sha256 header required");
 		const chunk = Buffer.from(await chunkRes.arrayBuffer());
-		assert.equal(crypto.createHash("sha256").update(chunk).digest("hex"), item.sha256);
+		assert.equal(crypto.createHash("sha256").update(chunk).digest("hex"), expectedBlobSha);
 		assert.equal(chunk.subarray(0, 8).toString("ascii"), "DENTEMV1");
 
 		const emptyDelta = await fetch(

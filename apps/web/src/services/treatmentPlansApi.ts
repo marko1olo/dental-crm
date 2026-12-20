@@ -65,6 +65,117 @@ export async function fetchPatientPhotoProtocolForPlanApi(
 	});
 }
 
+export async function listTreatmentPlansApi(
+	filters?: {
+		readonly patientId?: string | undefined;
+		readonly status?: "Draft" | "Active" | "Approved" | "Completed" | "Rejected" | undefined;
+		readonly limit?: number | undefined;
+		readonly cursor?: string | undefined;
+	},
+	options?: ClinicalRequestOptions,
+): Promise<{ readonly plans: unknown[]; readonly totalCount: number }> {
+	const params = new URLSearchParams();
+	if (filters?.patientId) params.set("patientId", filters.patientId);
+	if (filters?.status) params.set("status", filters.status);
+	if (filters?.limit !== undefined) params.set("limit", String(filters.limit));
+	if (filters?.cursor) params.set("cursor", filters.cursor);
+	const qs = params.toString();
+	const res = await fetch(resolveApiUrl(qs ? `/api/treatment-plans?${qs}` : "/api/treatment-plans"), {
+		method: "GET",
+		headers: buildClinicalReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readClinicalJsonStrict(res, "Не удалось загрузить список планов лечения", "treatmentPlansApi");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	const plans = obj && Array.isArray(obj.plans) ? obj.plans : [];
+	const totalCount = obj && typeof obj.totalCount === "number" ? obj.totalCount : plans.length;
+	return { plans, totalCount };
+}
+
+export async function getTreatmentPlanByIdApi(
+	planId: string,
+	options?: ClinicalRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(resolveApiUrl(`/api/treatment-plans/${encodeURIComponent(planId)}`), {
+		method: "GET",
+		headers: buildClinicalReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readClinicalJsonStrict(res, "Не удалось загрузить план лечения", "treatmentPlansApi");
+	return unwrapApiEnvelope(raw);
+}
+
+export async function createTreatmentPlanApi(
+	payload: Record<string, unknown>,
+	options?: ClinicalRequestOptions,
+): Promise<{ planId?: string | undefined; raw: unknown }> {
+	const res = await fetch(resolveApiUrl("/api/treatment-plans"), {
+		method: "POST",
+		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readClinicalJsonStrict(res, "Ошибка создания плана лечения", "treatmentPlansApi");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const pickId = (obj: unknown): string | undefined => {
+		if (!isPlainRecord(obj)) return undefined;
+		if (isPlainRecord(obj.treatmentPlan) && typeof obj.treatmentPlan.id === "string") {
+			return obj.treatmentPlan.id;
+		}
+		if (typeof obj.planId === "string") return obj.planId;
+		return undefined;
+	};
+	const planId = pickId(unwrapped) ?? pickId(raw);
+	return { ...(planId ? { planId } : {}), raw };
+}
+
+export async function updateTreatmentPlanStageApi(
+	planId: string,
+	stageId: string,
+	payload: {
+		readonly status?: "planned" | "in_progress" | "completed" | "agreed" | "declined" | undefined;
+		readonly completionPercentage?: number | undefined;
+		readonly stageName?: string | undefined;
+		readonly isCompleted?: boolean | undefined;
+	},
+	options?: ClinicalRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(
+		resolveApiUrl(`/api/treatment-plans/${encodeURIComponent(planId)}/stages/${encodeURIComponent(stageId)}`),
+		{
+			method: "PATCH",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readClinicalJsonStrict(res, "Ошибка обновления этапа плана лечения", "treatmentPlansApi");
+	return unwrapApiEnvelope(raw);
+}
+
+export async function updateTreatmentPlanStatusApi(
+	planId: string,
+	payload: {
+		readonly status: "Draft" | "Active" | "Approved" | "Completed" | "Rejected";
+		readonly selectedTier?: string | undefined;
+		readonly alternativeTier?: string | undefined;
+	},
+	options?: ClinicalRequestOptions,
+): Promise<unknown> {
+	const res = await fetch(
+		resolveApiUrl(`/api/treatment-plans/${encodeURIComponent(planId)}/status`),
+		{
+			method: "PATCH",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readClinicalJsonStrict(res, "Ошибка обновления статуса плана лечения", "treatmentPlansApi");
+	return unwrapApiEnvelope(raw);
+}
+
 export async function requestPlanPepSmsCodeApi(
 	planId: string,
 	payload: { readonly phone: string; readonly signerName: string },

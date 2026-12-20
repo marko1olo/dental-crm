@@ -30,8 +30,13 @@ import {
 	saveCephAnalysisV2Api,
 } from "../orthodonticsApi";
 import {
+	createTreatmentPlanApi,
 	fetchPatientTreatmentPlansListApi,
+	getTreatmentPlanByIdApi,
+	listTreatmentPlansApi,
 	requestPlanPepSmsCodeApi,
+	updateTreatmentPlanStageApi,
+	updateTreatmentPlanStatusApi,
 } from "../treatmentPlansApi";
 import {
 	createPatientConsentApi,
@@ -228,5 +233,33 @@ describe("W12A Clinical Core SSOT API Transport Contracts (6G)", () => {
 		mockFetchWith(201, JSON.stringify({ ok: true }));
 		await createPatientConsentApi("pat-1", { consentType: "medical" });
 		assert.match(calls[calls.length - 1]?.headers["Idempotency-Key"] ?? "", UUID_V7_RE);
+	});
+
+	it("5. treatmentPlansApi canonical CRUD helpers hit exact plural routes with auth and Idempotency-Key", async () => {
+		mockFetchWith(200, JSON.stringify({ success: true, plans: [{ id: "p-1" }], totalCount: 1 }));
+		const listRes = await listTreatmentPlansApi({ patientId: "pat-1", status: "Active", limit: 10 });
+		assert.equal(listRes.totalCount, 1);
+		assert.equal(listRes.plans.length, 1);
+		assert.match(calls[0]?.url ?? "", /\/api\/treatment-plans\?patientId=pat-1&status=Active&limit=10$/);
+
+		mockFetchWith(200, JSON.stringify({ success: true, plan: { id: "p-1" } }));
+		const oneRes = await getTreatmentPlanByIdApi("p-1");
+		assert.deepEqual(oneRes, { success: true, plan: { id: "p-1" } });
+		assert.match(calls[1]?.url ?? "", /\/api\/treatment-plans\/p-1$/);
+
+		mockFetchWith(201, JSON.stringify({ success: true, treatmentPlan: { id: "p-2" } }));
+		const created = await createTreatmentPlanApi({ patientId: "pat-1", name: "Комплекс" });
+		assert.equal(created.planId, "p-2");
+		assert.match(calls[2]?.headers["Idempotency-Key"] ?? "", UUID_V7_RE);
+
+		mockFetchWith(200, JSON.stringify({ success: true, stage: { id: "st-1", completionPercentage: 100 } }));
+		await updateTreatmentPlanStageApi("p-2", "st-1", { status: "completed", isCompleted: true });
+		assert.match(calls[3]?.url ?? "", /\/api\/treatment-plans\/p-2\/stages\/st-1$/);
+		assert.equal(calls[3]?.method, "PATCH");
+
+		mockFetchWith(200, JSON.stringify({ success: true, plan: { id: "p-2", status: "Approved" } }));
+		await updateTreatmentPlanStatusApi("p-2", { status: "Approved", selectedTier: "optimum" });
+		assert.match(calls[4]?.url ?? "", /\/api\/treatment-plans\/p-2\/status$/);
+		assert.equal(calls[4]?.method, "PATCH");
 	});
 });

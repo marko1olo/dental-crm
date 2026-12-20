@@ -820,6 +820,7 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 				);
 			assert.equal(shortageTxRows.length, 1);
 			const shortageTx = shortageTxRows[0];
+			assert.ok(shortageTx, "ожидалась проводка недостачи transfer_shortage");
 			assert.equal(shortageTx.inventoryItemId, INV_ITEM_ID);
 			assert.equal(shortageTx.batchId, BATCH_LATE_ID);
 			assert.equal(Number(shortageTx.qty), 1);
