@@ -273,7 +273,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 			"GET /api/mobile/bundle.zip",
 			"GET /api/mobile/version.json",
 			"GET /api/hardware/devices",
-			"POST /api/telegram/bot/test",
+			"POST /api/telegram/bot/verify",
 			"GET /api/telegram/bot/status",
 			"GET /api/patients",
 			"GET /api/patients/:patientId/portal",
@@ -537,7 +537,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 
 			const tgTestRes = await app.inject({
 				method: "POST",
-				url: "/api/telegram/bot/test",
+				url: "/api/telegram/bot/verify",
 				headers: headersA,
 				payload: { token: "123456:SYNTHETIC_TELEGRAM_TEST_TOKEN" },
 			});
@@ -567,7 +567,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 			);
 			assert.ok(
 				fetchSnapshots.some((s) => s.url.includes("api.telegram.org")),
-				"Expected telegram bot/test to call fetch()",
+				"Expected telegram bot/verify to call fetch()",
 			);
 			for (const snap of fetchSnapshots) {
 				assert.equal(

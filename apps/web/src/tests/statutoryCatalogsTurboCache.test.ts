@@ -61,7 +61,7 @@ test("Statutory Catalogs Turbo Cache & L1 RAM Zero-Seek Latency Suite", async (t
 
 		// Non-catalog endpoints should NOT be intercepted as static statutory catalogs
 		assert.strictEqual(isCacheableCatalogUrl("/api/patients"), false);
-		assert.strictEqual(isCacheableCatalogUrl("/api/billing/invoices"), false);
+		assert.strictEqual(isCacheableCatalogUrl("/api/invoices"), false);
 	});
 
 	await t.test("2. /api/clinical/804n populates L1 RAM immediately and provides 0ms synchronous access", async () => {

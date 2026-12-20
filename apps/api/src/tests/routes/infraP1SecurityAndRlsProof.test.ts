@@ -16,6 +16,7 @@ import {
 	resetKioskRateLimitsForTesting,
 } from "../../routes/portal/kiosk/kioskRateLimiter.js";
 import { registerBackupRoutes } from "../../routes/settings/backupRoutes.js";
+import { registerChairsRoutes } from "../../routes/settings/chairsRoutes.js";
 import { registerTasksRoutes } from "../../routes/tasks.js";
 import { workspaceProfileRoutes } from "../../routes/workspaceProfileRoutes/index.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
@@ -133,6 +134,7 @@ describe("Infra P1 Security, routeFactories, RLS & BoundedTtlMap Proof", () => {
 
 		app = Fastify();
 		await app.register(workspaceProfileRoutes);
+		registerChairsRoutes(app);
 		await registerRebookingRoutes(app);
 		registerBackupRoutes(app);
 		registerEgiszOutboxRoutes(app);
@@ -165,10 +167,11 @@ describe("Infra P1 Security, routeFactories, RLS & BoundedTtlMap Proof", () => {
 
 		const getChairs = await app.inject({
 			method: "GET",
-			url: "/api/workspace/chairs",
+			url: "/api/settings/chairs",
 			headers: { [CLINIC_TOKEN_HEADER]: clinicToken, [STAFF_TOKEN_HEADER]: doctorToken },
 		});
 		assert.equal(getChairs.statusCode, 200);
+		assert.equal(Array.isArray(getChairs.json()), true);
 
 		const regMutate = await app.inject({
 			method: "POST",

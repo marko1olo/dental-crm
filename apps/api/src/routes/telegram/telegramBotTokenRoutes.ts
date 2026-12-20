@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { z } from "zod";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
 
 const TELEGRAM_BOT_AUTH = {
@@ -9,8 +8,9 @@ const TELEGRAM_BOT_AUTH = {
 };
 
 export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
-	// Канонические двери: POST /api/telegram/bot/connect и GET /api/telegram/bot/status
-	// (2FP-дубли /api/telegram/bot-token удалены).
+	// Канонические двери: POST /api/telegram/bot/connect, GET /api/telegram/bot/status,
+	// POST /api/telegram/bot/verify и POST /api/settings/v2/test-connection/messenger_telegram
+	// (2FP-дубли /api/telegram/bot-token и /api/telegram/bot/test удалены).
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/telegram/bot/status",
@@ -22,39 +22,6 @@ export function registerTelegramBotTokenRoutes(app: FastifyInstance) {
 				tx,
 			);
 			return reply.code(200).send(status);
-		},
-	});
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/telegram/bot/test",
-		permission: { anyOf: ["settings.write", "communications.write", "clinical.write"] },
-		authOptions: TELEGRAM_BOT_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			const bodySchema = z
-				.object({ token: z.string().trim().optional() })
-				.strict();
-			const parsed = bodySchema.safeParse(request.body || {});
-
-			const res = await TelegramBotHostingService.testBotConnection({
-				organizationId: orgId,
-				botToken: (parsed.success && parsed.data.token) ? parsed.data.token : null,
-			});
-
-			if (!res.ok) {
-				return reply.code(400).send({
-					ok: false,
-					error: "BotTestFailed",
-					message: res.error || "Ошибка тестирования Telegram-бота.",
-					details: res,
-				});
-			}
-
-			return reply.code(200).send({
-				ok: true,
-				message: "Связь с Telegram Bot API установлена успешно.",
-				details: res,
-			});
 		},
 	});
 }

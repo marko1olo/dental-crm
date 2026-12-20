@@ -9,6 +9,7 @@ import {
 } from "@dental/shared";
 import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { paymentSignedFlowKopecksSql } from "../../db/paymentRefundSql.js";
 import {
 	appointments,
@@ -26,6 +27,46 @@ import {
 	isNotSandboxPaymentSql,
 	isNotSandboxTreatmentItemSql,
 } from "../../services/finance/trainingSandboxIsolation.js";
+
+const EXECUTIVE_DEPARTMENT_KEYS = [
+	"therapy",
+	"orthopedics",
+	"surgery_implantation",
+	"orthodontics",
+	"pediatric",
+] as const satisfies readonly ExecutiveDepartmentKey[];
+
+/**
+ * Извлекает положительные конечные плановые значения выручки отделений (в копейках)
+ * из `organizations.clinicSchedule` без слепых приведений типов и с защитой от NaN/Infinity.
+ */
+export function extractDepartmentPlansKopecks(
+	clinicSchedule: unknown,
+): Partial<Record<ExecutiveDepartmentKey, number>> {
+	if (!isPlainRecord(clinicSchedule)) {
+		return {};
+	}
+	const rawPlans = isPlainRecord(clinicSchedule.departmentPlansKopecks)
+		? clinicSchedule.departmentPlansKopecks
+		: isPlainRecord(clinicSchedule.departmentPlans)
+			? clinicSchedule.departmentPlans
+			: null;
+	if (!rawPlans) {
+		return {};
+	}
+
+	const result: Partial<Record<ExecutiveDepartmentKey, number>> = {};
+	for (const key of EXECUTIVE_DEPARTMENT_KEYS) {
+		const candidate = rawPlans[key];
+		if (typeof candidate === "number" && Number.isFinite(candidate) && candidate > 0) {
+			const rounded = Math.round(candidate);
+			if (rounded > 0) {
+				result[key] = rounded;
+			}
+		}
+	}
+	return result;
+}
 
 export interface ExecutiveDepartmentsAndDoctorsResult {
 	readonly departments: ExecutiveDepartmentItem[];
@@ -128,11 +169,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		.where(eq(organizations.id, orgId))
 		.limit(1);
 
-	const scheduleRaw = (org?.clinicSchedule as Record<string, unknown> | null) ?? {};
-	const customPlans =
-		(scheduleRaw.departmentPlansKopecks as Record<string, number> | null) ??
-		(scheduleRaw.departmentPlans as Record<string, number> | null) ??
-		{};
+	const customPlans = extractDepartmentPlansKopecks(org?.clinicSchedule);
 
 	// Занятые минуты по специализациям врачей
 	const doctorAppointments = await tx
@@ -188,21 +225,13 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		pediatric: 500000, // 5 000 ₽ / час
 	};
 
-	const rawDepartments = (
-		[
-			"therapy",
-			"orthopedics",
-			"surgery_implantation",
-			"orthodontics",
-			"pediatric",
-		] as const
-	).map((departmentKey) => {
+	const rawDepartments = EXECUTIVE_DEPARTMENT_KEYS.map((departmentKey) => {
 		const factKop = deptMap[departmentKey].factRevenueKop;
 		const customPlan = customPlans[departmentKey];
 		let planKop: number;
 
-		if (typeof customPlan === "number" && customPlan > 0) {
-			planKop = Math.round(customPlan);
+		if (customPlan !== undefined) {
+			planKop = customPlan;
 		} else {
 			const occupiedMins = deptOccupiedMinutes[departmentKey];
 			if (occupiedMins > 0) {

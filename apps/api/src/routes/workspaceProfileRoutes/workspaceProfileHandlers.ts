@@ -2,7 +2,6 @@
  * workspaceProfileHandlers.ts — Layer 3/4: Fastify Handlers for Workspace Profile, Chairs & Scale Presets.
  *
  * GET  /api/workspace/profile        — load feature flags for current org
- * GET  /api/workspace/chairs         — list clinic chairs
  * POST /api/workspace/profile        — save feature flags (individual toggles)
  * POST /api/workspace/preset/:name   — apply a named preset + seed demo data
  */
@@ -11,6 +10,7 @@ import { asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { isDemoShowcaseMode } from "../../security/bypass.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -236,17 +236,6 @@ export async function fetchWorkspaceProfileFlags(
 	return workspaceFlagsFromStorage(organization?.flags);
 }
 
-export async function fetchWorkspaceChairs(
-	tx: TenantDb,
-	organizationId: string,
-): Promise<Array<{ id: string; name: string }>> {
-	return tx
-		.select({ id: schema.chairs.id, name: schema.chairs.name })
-		.from(schema.chairs)
-		.where(eq(schema.chairs.organizationId, organizationId))
-		.orderBy(schema.chairs.name);
-}
-
 /**
  * GET /api/workspace/profile — какие модули включены у ЭТОЙ клиники.
  */
@@ -266,29 +255,6 @@ export async function getWorkspaceProfileHandler(
 		return reply.send(flags);
 	} catch (error) {
 		req.log.error({ err: error }, "Failed to get workspace profile");
-		return reply.code(500).send({ error: "Internal Server Error" });
-	}
-}
-
-/**
- * GET /api/workspace/chairs — список кресел организации.
- */
-export async function getWorkspaceChairsHandler(
-	req: FastifyRequest,
-	reply: FastifyReply,
-) {
-	try {
-		const organizationId = await resolveOrganizationId(req);
-		if (!organizationId)
-			return reply.code(401).send({ error: "Unauthorized" });
-
-		const chairs = await withTenantReadCtx(organizationId, (tx) =>
-			fetchWorkspaceChairs(tx, organizationId),
-		);
-
-		return reply.send({ success: true, data: chairs });
-	} catch (error) {
-		req.log.error({ err: error }, "Failed to get workspace chairs");
 		return reply.code(500).send({ error: "Internal Server Error" });
 	}
 }
@@ -337,12 +303,7 @@ export async function executeWorkspaceProfileUpdateTx(
 		});
 	}
 
-	const existingRaw =
-		existing.flags &&
-		typeof existing.flags === "object" &&
-		!Array.isArray(existing.flags)
-			? (existing.flags as Record<string, unknown>)
-			: {};
+	const existingRaw = isPlainRecord(existing.flags) ? existing.flags : {};
 
 	const merged = workspaceFlagsFromStorage({
 		...workspaceFlagsFromStorage(existing.flags),
@@ -447,12 +408,7 @@ export async function executeWorkspacePresetApplyTx(
 			message: "Клиника не найдена. Войдите в рабочий кабинет заново.",
 		});
 	}
-	const existingRaw =
-		existing.flags &&
-		typeof existing.flags === "object" &&
-		!Array.isArray(existing.flags)
-			? (existing.flags as Record<string, unknown>)
-			: {};
+	const existingRaw = isPlainRecord(existing.flags) ? existing.flags : {};
 	const savedFlags = workspaceFlagsFromStorage({
 		...workspaceFlagsFromStorage(existing.flags),
 		...finalFlags,

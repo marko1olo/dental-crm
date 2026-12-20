@@ -2,7 +2,6 @@ import { createPaymentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import { handleGetBillingInvoices } from "./handlers/billingInvoicesHandler.js";
 import { handleGetBillingPayments } from "./handlers/billingPaymentsHandler.js";
 import { invoicePayHandler } from "./handlers/invoicePayWrapper.js";
 import { handleCreatePayment } from "./handlers/paymentCreateHandler.js";
@@ -10,7 +9,6 @@ import { handleCreatePayment } from "./handlers/paymentCreateHandler.js";
 export {
 	handleCreatePayment,
 	handleGetBillingPayments,
-	handleGetBillingInvoices,
 };
 
 const billingPaymentMutationSchema = {
@@ -61,14 +59,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetBillingPayments(request, reply, { organizationId, tx }),
 	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/billing/invoices",
-		permission: "finance.read",
-		authOptions: BILLING_READ_AUTH_OPTIONS,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			handleGetBillingInvoices(request, reply, { organizationId, tx }),
-	});
+	// 2FP-алиас GET /api/billing/invoices удалён — канонический реестр счетов живёт в GET /api/invoices.
 
 	for (const path of [
 		"/api/billing/payments",

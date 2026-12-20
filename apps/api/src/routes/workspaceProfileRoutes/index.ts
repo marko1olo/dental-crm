@@ -2,7 +2,6 @@
  * index.ts — Layer 5: Fastify Plugin & Master Coordinator for Workspace Profile Routes.
  *
  * GET  /api/workspace/profile        — load feature flags for current org
- * GET  /api/workspace/chairs         — list clinic chairs
  * POST /api/workspace/profile        — save feature flags (individual toggles)
  * POST /api/workspace/preset/:name   — apply a named preset + seed demo data
  *
@@ -17,7 +16,6 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import {
 	executeWorkspacePresetApplyTx,
 	executeWorkspaceProfileUpdateTx,
-	fetchWorkspaceChairs,
 	fetchWorkspaceProfileFlags,
 } from "./workspaceProfileHandlers.js";
 
@@ -49,16 +47,7 @@ export async function workspaceProfileRoutes(
 			fetchWorkspaceProfileFlags(tx, organizationId),
 	});
 
-	// GET /api/workspace/chairs — список кресел клиники
-	defineTenantQuery(fastify, {
-		path: "/api/workspace/chairs",
-		permission: WORKSPACE_READ_PERMISSIONS,
-		authOptions: WORKSPACE_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId }) => ({
-			success: true,
-			data: await fetchWorkspaceChairs(tx, organizationId),
-		}),
-	});
+	// 2FP-алиас GET /api/workspace/chairs удалён — канонический список кресел живёт в GET /api/settings/chairs.
 
 	// POST /api/workspace/profile — сохранить частичные признаки модулей
 	// (2FP-алиас PATCH /api/workspace/profile удалён)
