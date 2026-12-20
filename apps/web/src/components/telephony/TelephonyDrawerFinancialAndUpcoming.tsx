@@ -91,12 +91,8 @@ export function TelephonyDrawerFinancialAndUpcoming({
 									<span>{isAppointmentConfirmed ? "Подтверждён" : isConfirmingAppointment ? "Сохранение..." : "Подтвердить"}</span>
 								</DenteButton>
 							)}
-							<DenteButton variant="secondary" size="sm" type="button" onClick={onSendWhatsApp} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600" title="Отправить подтверждение в WhatsApp" aria-label="Отправить подтверждение в WhatsApp">
-								<Send size={13} />
-							</DenteButton>
-							<DenteButton variant="secondary" size="sm" type="button" onClick={onCopySms} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg" title="Скопировать SMS" aria-label="Скопировать SMS">
-								<Copy size={13} />
-							</DenteButton>
+							<DenteButton variant="secondary" size="sm" type="button" onClick={onSendWhatsApp} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-600" title="Отправить подтверждение в WhatsApp" aria-label="Отправить подтверждение в WhatsApp" leftIcon={<Send className="w-3.5 h-3.5 shrink-0 text-current" />} />
+							<DenteButton variant="secondary" size="sm" type="button" onClick={onCopySms} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg" title="Скопировать SMS" aria-label="Скопировать SMS" leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-current" />} />
 						</div>
 					</div>
 					<div className="text-xs text-[var(--ink)] space-y-0.5">

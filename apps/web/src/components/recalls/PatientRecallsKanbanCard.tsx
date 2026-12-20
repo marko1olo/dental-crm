@@ -96,10 +96,10 @@ export const PatientRecallsKanbanCard: React.FC<PatientRecallsKanbanCardProps> =
 						onClick={onToggleMenu}
 						data-testid={`kanban-actions-menu-btn-${candidate.id}`}
 						title="Дополнительные действия (SMS, перенос, статус)"
+						aria-label="Дополнительные действия"
 						aria-expanded={isMenuOpen}
-					>
-						<ChevronDown size={13} />
-					</DenteButton>
+						leftIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0 text-current" />}
+					/>
 
 					<PatientRecallsKanbanDropdownMenu
 						candidate={candidate} isOpen={isMenuOpen} onClose={onToggleMenu}

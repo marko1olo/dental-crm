@@ -62,9 +62,8 @@ export function TelephonyDrawerHeader({
 						className="min-h-[44px] min-w-[44px] px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 						title="Дополнительные действия"
 						aria-label="Дополнительные действия"
-					>
-						<MoreHorizontal size={20} />
-					</DenteButton>
+						leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" />}
+					/>
 					{showMoreMenu && (
 						<TelephonyDrawerMoreMenu
 							isKnownPatient={isKnownPatient}
@@ -93,9 +92,8 @@ export function TelephonyDrawerHeader({
 					className="min-h-[44px] min-w-[44px] px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 					title="Закрыть боковую шторку (Esc)"
 					aria-label="Закрыть шторку"
-				>
-					<X size={20} />
-				</DenteButton>
+					leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 		</div>
 	);

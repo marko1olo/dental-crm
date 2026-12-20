@@ -96,10 +96,10 @@ export const SelfCheckinNumericKeypad: React.FC<SelfCheckinNumericKeypadProps> =
 				disabled={disabled}
 				onClick={handleBackspaceClick}
 				title="Стереть последнюю цифру"
+				aria-label="Стереть последнюю цифру"
 				data-testid="keypad-backspace"
-			>
-				<Delete size={22} />
-			</DenteButton>
+				leftIcon={<Delete className="w-4 h-4 shrink-0 text-current" />}
+			/>
 		</div>
 	);
 });

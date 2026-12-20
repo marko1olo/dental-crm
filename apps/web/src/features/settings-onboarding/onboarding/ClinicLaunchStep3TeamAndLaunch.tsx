@@ -115,9 +115,8 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 									size="sm"
 									onClick={() => onRemoveChair(chair.id)}
 									aria-label={`Удалить ${chair.name}`}
-								>
-									<Trash2 className="w-4 h-4 shrink-0" />
-								</DenteButton>
+									leftIcon={<Trash2 className="w-4 h-4 shrink-0 text-current" />}
+								/>
 							) : null}
 						</div>
 					))}
@@ -223,9 +222,8 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 											size="sm"
 											onClick={() => onRemoveStaffMember(member.id)}
 											aria-label={`Удалить сотрудника ${member.fullName}`}
-										>
-											<Trash2 className="w-3.5 h-3.5 shrink-0" />
-										</DenteButton>
+											leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0 text-current" />}
+										/>
 									</div>
 								))}
 							</div>

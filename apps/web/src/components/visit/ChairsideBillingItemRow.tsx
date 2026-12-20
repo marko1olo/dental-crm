@@ -113,11 +113,11 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 							size="sm"
 							onClick={handleRemove}
 							title="Удалить услугу из визита"
+							aria-label="Удалить услугу из визита"
 							className="w-7 h-7 px-0 max-md:w-11 max-md:h-11 text-[var(--ink-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
 							data-testid={`btn-remove-service-${item.id}`}
-						>
-							<Trash2 className="w-3.5 h-3.5 shrink-0" />
-						</DenteButton>
+							leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0 text-current" />}
+						/>
 					)}
 				</div>
 			</div>

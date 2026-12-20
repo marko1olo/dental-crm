@@ -58,9 +58,8 @@ export function OperatorMessageStream({
 						className="md:hidden text-[var(--ink-muted)]"
 						title="Назад к списку"
 						aria-label="Назад к списку"
-					>
-						<ArrowLeft size={18} />
-					</DenteButton>
+						leftIcon={<ArrowLeft className="w-4 h-4 shrink-0 text-current" />}
+					/>
 
 					{/* Patient avatar */}
 					<div

@@ -105,9 +105,8 @@ export const VisitSummaryRadiologyGallery: React.FC<
 								className="absolute inset-0 h-full w-full rounded-none bg-black/40 hover:bg-black/50 opacity-0 group-hover:opacity-100 text-white no-print"
 								title="Увеличить снимок"
 								aria-label="Увеличить снимок"
-							>
-								<ZoomIn className="w-5 h-5 shrink-0" />
-							</DenteButton>
+								leftIcon={<ZoomIn className="w-5 h-5 shrink-0 text-current" />}
+							/>
 						</div>
 
 						<div className="flex-1 flex flex-col justify-between gap-1.5 min-w-0">
@@ -219,9 +218,8 @@ export const RadiologyZoomLightbox: React.FC<RadiologyZoomLightboxProps> = ({
 						onClick={onClose}
 						className="max-md:min-h-[44px] max-md:min-w-[44px] w-9 h-9 px-0 text-neutral-400 hover:text-white hover:bg-neutral-800"
 						aria-label="Закрыть просмотр снимка"
-					>
-						<X className="w-5 h-5 shrink-0" />
-					</DenteButton>
+						leftIcon={<X className="w-5 h-5 shrink-0 text-current" />}
+					/>
 				</div>
 				<div className="flex-1 overflow-auto p-2 bg-black flex items-center justify-center min-h-0">
 					<img

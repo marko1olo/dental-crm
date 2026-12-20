@@ -69,9 +69,9 @@ export function OrthopedicsChairsideTopBar({
 								onClick={onDetachXray}
 								className="h-auto min-h-0 px-0.5 text-xs text-[var(--ink-muted)] hover:text-[var(--danger)] font-bold"
 								title="Открепить снимок"
-							>
-								<X className="w-3 h-3" />
-							</DenteButton>
+								aria-label="Открепить снимок"
+								leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+							/>
 						</div>
 					) : (
 						<span className="text-[var(--ink-muted)] font-medium">Без снимка</span>

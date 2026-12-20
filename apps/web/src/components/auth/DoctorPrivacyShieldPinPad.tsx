@@ -53,9 +53,8 @@ export const DoctorPrivacyShieldPinPad: React.FC<DoctorPrivacyShieldPinPadProps>
 							className="w-14 h-14 max-md:w-14 max-md:h-14 rounded-full border border-[var(--line-strong,var(--line))] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] mx-auto"
 							title="Стереть последнюю цифру (Backspace)"
 							aria-label="Стереть последнюю цифру"
-						>
-							<Delete className="w-4 h-4 shrink-0" />
-						</DenteButton>
+							leftIcon={<Delete className="w-4 h-4 shrink-0 text-current" />}
+						/>
 					);
 				}
 

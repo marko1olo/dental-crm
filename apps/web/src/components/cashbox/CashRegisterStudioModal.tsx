@@ -165,9 +165,8 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 							onClick={() => state.setErrorMessage(null)}
 							className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger,#ef4444)]"
 							aria-label="Закрыть ошибку"
-						>
-							<X className="w-4 h-4" />
-						</DenteButton>
+							leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+						/>
 					</div>
 				)}
 

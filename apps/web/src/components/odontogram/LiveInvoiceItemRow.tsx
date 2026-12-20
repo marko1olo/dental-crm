@@ -44,9 +44,8 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 							className="!px-1.5"
 							title="Уменьшить количество"
 							aria-label={`Уменьшить количество для зуба ${item.toothNumber}`}
-						>
-							<Minus className="w-3.5 h-3.5 shrink-0" />
-						</DenteButton>
+							leftIcon={<Minus className="w-3.5 h-3.5 shrink-0 text-current" />}
+						/>
 						<span className="text-xs font-mono font-bold px-1.5">
 							{item.quantity}
 						</span>
@@ -58,9 +57,8 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 							className="!px-1.5"
 							title="Увеличить количество"
 							aria-label={`Увеличить количество для зуба ${item.toothNumber}`}
-						>
-							<Plus className="w-3.5 h-3.5 shrink-0" />
-						</DenteButton>
+							leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-current" />}
+						/>
 					</div>
 					<DenteButton
 						type="button"

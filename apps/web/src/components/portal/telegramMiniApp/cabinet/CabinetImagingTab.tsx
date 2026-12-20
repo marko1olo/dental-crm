@@ -266,9 +266,8 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 								}}
 								title="Показать пометки врача"
 								aria-label="Показать пометки врача"
-							>
-								<Eye className="w-3.5 h-3.5 shrink-0" />
-							</DenteButton>
+								leftIcon={<Eye className="w-3.5 h-3.5 shrink-0 text-current" />}
+							/>
 						</div>
 					</div>
 
@@ -421,9 +420,8 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 								onClick={onShare}
 								title="Поделиться"
 								aria-label="Поделиться снимком"
-							>
-								<Share2 className="w-4 h-4 shrink-0" />
-							</DenteButton>
+								leftIcon={<Share2 className="w-4 h-4 shrink-0 text-current" />}
+							/>
 						</div>
 					</div>
 				</div>

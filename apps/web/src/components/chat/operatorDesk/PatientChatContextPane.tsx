@@ -412,9 +412,8 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 						onClick={refreshContext}
 						aria-label="Обновить данные пациента"
 						title="Обновить"
-					>
-						<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-					</DenteButton>
+						leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 text-current ${isLoading ? "animate-spin" : ""}`} />}
+					/>
 					{onOpenPatientCard && (
 						<DenteButton
 							variant="secondary"

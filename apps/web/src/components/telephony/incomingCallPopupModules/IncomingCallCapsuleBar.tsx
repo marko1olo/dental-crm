@@ -87,12 +87,8 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 				<DenteButton variant="secondary" size="sm" type="button" onClick={() => handleQuickBook("today_standard")} className="px-2 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold hidden md:inline-flex" title="Быстрая запись на приём" data-testid="capsule-quick-book-btn">
 					<CalendarCheck size={12} className="text-[var(--success)]" /><span>Запись</span>
 				</DenteButton>
-				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { closeCallDrawer(); setIsExpanded(true); }} className="min-h-[32px] min-w-[32px] h-8 w-8 px-0 rounded-full text-[var(--muted)]" title="Развернуть детали" aria-label="Развернуть звонок" data-testid="capsule-expand-btn">
-					<ChevronDown size={16} />
-				</DenteButton>
-				<DenteButton variant="ghost" size="sm" type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] h-8 w-8 px-0 rounded-full hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)] hidden sm:flex" title="Свернуть" aria-label="Свернуть звонок" data-testid="capsule-collapse-btn">
-					<ChevronUp size={15} />
-				</DenteButton>
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { closeCallDrawer(); setIsExpanded(true); }} className="min-h-[32px] min-w-[32px] h-8 w-8 px-0 rounded-full text-[var(--muted)]" title="Развернуть детали" aria-label="Развернуть звонок" data-testid="capsule-expand-btn" leftIcon={<ChevronDown className="w-4 h-4 shrink-0 text-current" />} />
+				<DenteButton variant="ghost" size="sm" type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] h-8 w-8 px-0 rounded-full hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)] hidden sm:flex" title="Свернуть" aria-label="Свернуть звонок" data-testid="capsule-collapse-btn" leftIcon={<ChevronUp className="w-4 h-4 shrink-0 text-current" />} />
 			</div>
 		</section>
 	);

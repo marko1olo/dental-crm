@@ -67,12 +67,8 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 						<span>Завершить</span>
 					</DenteButton>
 				)}
-				<DenteButton variant="ghost" size="sm" type="button" onClick={() => setIsExpanded(false)} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg text-[var(--muted)] shrink-0" title="Свернуть в компактную капсулу" aria-label="Свернуть в капсулу" data-testid="badge-collapse-btn">
-					<ChevronUp size={15} />
-				</DenteButton>
-				<DenteButton variant="ghost" size="sm" type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)] shrink-0" title="Свернуть бейдж звонка" aria-label="Закрыть уведомление">
-					<X size={15} />
-				</DenteButton>
+				<DenteButton variant="ghost" size="sm" type="button" onClick={() => setIsExpanded(false)} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg text-[var(--muted)] shrink-0" title="Свернуть в компактную капсулу" aria-label="Свернуть в капсулу" data-testid="badge-collapse-btn" leftIcon={<ChevronUp className="w-4 h-4 shrink-0 text-current" />} />
+				<DenteButton variant="ghost" size="sm" type="button" onClick={dismissCall} className="min-h-[32px] min-w-[32px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-0 rounded-lg hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)] shrink-0" title="Свернуть бейдж звонка" aria-label="Закрыть уведомление" leftIcon={<X className="w-4 h-4 shrink-0 text-current" />} />
 			</div>
 		</div>
 	);

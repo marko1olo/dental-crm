@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { navigateToStudio } from "../lib/clinicEventBus";
+import {
+	consumePendingStudioNavigation,
+	navigateToStudio,
+	onClinicEvent,
+	type ClinicEventMap,
+} from "../lib/clinicEventBus";
 import { useAppStore } from "../store/appStore";
 import { clientLogger } from "../services/logging/clientLogger";
 import { PatientCardModal } from "../components/patients/PatientCardModal";
@@ -60,7 +65,7 @@ describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (P
 		assert.ok(!html.includes("z-[10050]"));
 	});
 
-	it("2. PatientCardModalFooter reflects dirty/saving/error states and places Отмена/Закрыть strictly left of Primary CTA", () => {
+	it("2. PatientCardModalFooter reflects dirty/saving/error states and places Отмена strictly left of Primary CTA without duplicating Закрыть", () => {
 		const cleanHtml = renderToStaticMarkup(
 			<PatientCardModalFooter
 				isCreateMode={false}
@@ -71,9 +76,10 @@ describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (P
 				onSave={() => {}}
 			/>,
 		);
-		assert.ok(cleanHtml.includes("Закрыть"));
-		assert.ok(!cleanHtml.includes(">Отмена<"));
-		assert.ok(cleanHtml.indexOf("Закрыть") < cleanHtml.indexOf('data-testid="btn-save-patient-card"'));
+		// Mandate 8am: modal footer uses "Отмена" left of Primary CTA (no duplicate "Закрыть" next to header [X]).
+		assert.ok(cleanHtml.includes(">Отмена<"));
+		assert.ok(!cleanHtml.includes("Закрыть"));
+		assert.ok(cleanHtml.indexOf(">Отмена<") < cleanHtml.indexOf('data-testid="btn-save-patient-card"'));
 
 		const dirtyHtml = renderToStaticMarkup(
 			<PatientCardModalFooter
@@ -88,6 +94,19 @@ describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (P
 		assert.ok(dirtyHtml.includes(">Отмена<"));
 		assert.ok(dirtyHtml.includes("Сохранение..."));
 		assert.ok(dirtyHtml.indexOf(">Отмена<") < dirtyHtml.indexOf('data-testid="btn-save-patient-card"'));
+
+		const errorHtml = renderToStaticMarkup(
+			<PatientCardModalFooter
+				isCreateMode={false}
+				creationForm={noopCreationForm}
+				isDirty={true}
+				saveState="error"
+				onClose={() => {}}
+				onSave={() => {}}
+			/>,
+		);
+		assert.ok(errorHtml.includes("Ошибка сохранения — повторите попытку"));
+		assert.ok(errorHtml.indexOf(">Отмена<") < errorHtml.indexOf('data-testid="btn-save-patient-card"'));
 	});
 
 	it("3. PatientCardSomaticAlert uses semantic CSS tokens without rose/amber hardcoded classes", () => {
@@ -128,37 +147,33 @@ describe("Wave 6: PatientCardModal Flat Stack, EMR Drawer & cbctCanvasCapture (P
 		assert.deepEqual(popped, { kind: "patient_card", patientId: "p-10", mode: "view", initialTab: "finance" });
 		assert.strictEqual(useAppStore.getState().studioBackStack.length, 0);
 
-		const prevWindow = (globalThis as { window?: unknown }).window;
-		const captured: Array<{ type: string; detail: unknown }> = [];
-		const mockWindow = {
-			dispatchEvent(evt: CustomEvent) {
-				captured.push({ type: evt.type, detail: evt.detail });
-				return true;
-			},
-		};
-		(globalThis as { window: unknown }).window = mockWindow;
+		const captured: Array<ClinicEventMap["studio:open"]> = [];
+		const unsubscribe = onClinicEvent("studio:open", (payload) => {
+			captured.push(payload);
+		});
 		try {
 			navigateToStudio(
 				{ kind: "consents", patientId: "p-10", docId: "tax_deduction:family" },
 				{ kind: "patient_card", patientId: "p-10", mode: "view", initialTab: "finance" },
 			);
 		} finally {
-			if (prevWindow === undefined) {
-				delete (globalThis as { window?: unknown }).window;
-			} else {
-				(globalThis as { window: unknown }).window = prevWindow;
-			}
+			unsubscribe();
 		}
 
 		assert.strictEqual(captured.length, 1);
-		assert.strictEqual(captured[0]?.type, "dente:bus:studio:open");
-		const detail = captured[0]?.detail as {
-			studio: { kind: string; docId?: string };
-			pushBackStack?: { kind: string; initialTab?: string };
-		};
+		const detail = captured[0];
+		assert.ok(detail);
 		assert.strictEqual(detail.studio.kind, "consents");
-		assert.strictEqual(detail.studio.docId, "tax_deduction:family");
+		if (detail.studio.kind === "consents") {
+			assert.strictEqual(detail.studio.docId, "tax_deduction:family");
+		}
 		assert.strictEqual(detail.pushBackStack?.kind, "patient_card");
+
+		const pending = consumePendingStudioNavigation();
+		assert.ok(pending);
+		assert.strictEqual(pending.studio.kind, "consents");
+		assert.strictEqual(pending.pushBackStack?.kind, "patient_card");
+		assert.strictEqual(consumePendingStudioNavigation(), null);
 	});
 
 	it("5. MedicalRecordStudioModal puts completeness badge + back button in header and ClinicalProtocolsCatalogModal uses 380px drawer", () => {

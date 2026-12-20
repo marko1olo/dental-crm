@@ -100,9 +100,8 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 							aria-label="Поиск диалогов"
 							title="Поиск"
 							data-testid="btn-mobile-messenger-search-toggle"
-						>
-							<Search className="w-4 h-4 shrink-0" />
-						</DenteButton>
+							leftIcon={<Search className="w-4 h-4 shrink-0 text-current" />}
+						/>
 					)}
 					{onGoToSchedule && (
 						<DenteButton
@@ -114,9 +113,8 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 							aria-label="Перейти в расписание"
 							title="Расписание"
 							data-testid="btn-mobile-messenger-schedule"
-						>
-							<Calendar className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-						</DenteButton>
+							leftIcon={<Calendar className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+						/>
 					)}
 				</div>
 			</div>

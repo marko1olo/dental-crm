@@ -187,9 +187,9 @@ export const PrescriptionMkbSelector: React.FC<PrescriptionMkbSelectorProps> = (
 									size="sm"
 									onClick={() => setSearchQuery("")}
 									className="h-auto min-h-0 p-1 text-[var(--rx-ink-muted)] hover:text-[var(--rx-ink)]"
-								>
-									<X className="w-3.5 h-3.5" />
-								</DenteButton>
+									aria-label="Очистить поиск диагноза"
+									leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+								/>
 							)}
 						</div>
 

@@ -31,11 +31,11 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 					size="sm"
 					onClick={() => onQuantityChange(item.id, -1)}
 					title="Уменьшить количество"
+					aria-label="Уменьшить количество"
 					className="w-7 h-7 px-0 rounded-none max-md:w-11 max-md:h-11"
 					data-testid={`btn-qty-minus-${item.id}`}
-				>
-					<Minus className="w-3 h-3 shrink-0" />
-				</DenteButton>
+					leftIcon={<Minus className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 				<span className="w-8 text-center text-xs font-bold font-mono">
 					{item.quantity}
 				</span>
@@ -45,11 +45,11 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 					size="sm"
 					onClick={() => onQuantityChange(item.id, 1)}
 					title="Увеличить количество"
+					aria-label="Увеличить количество"
 					className="w-7 h-7 px-0 rounded-none max-md:w-11 max-md:h-11"
 					data-testid={`btn-qty-plus-${item.id}`}
-				>
-					<Plus className="w-3 h-3 shrink-0" />
-				</DenteButton>
+					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			</div>
 
 			{/* Inline Price Editing with Step Buttons */}

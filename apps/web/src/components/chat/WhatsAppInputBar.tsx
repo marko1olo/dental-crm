@@ -81,9 +81,8 @@ export function WhatsAppInputBar({
 					title="Прикрепить план лечения, рентген-снимок или документ (до 16 МБ)"
 					aria-label="Прикрепить файл"
 					data-testid="whatsapp-attach-file-btn"
-				>
-					<Paperclip size={18} />
-				</DenteButton>
+					leftIcon={<Paperclip className="w-4 h-4 shrink-0 text-current" />}
+				/>
 
 				<DenteTextarea
 					ref={textareaRef}

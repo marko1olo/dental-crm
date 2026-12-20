@@ -111,9 +111,8 @@ export function ClinicalStenographerBar({
 							title="Остановить запись"
 							aria-label="Остановить голосовую запись"
 							data-testid="btn-steno-stop-speech"
-						>
-							<X className="w-3.5 h-3.5 shrink-0" />
-						</DenteButton>
+							leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+						/>
 					</div>
 				</div>
 
@@ -148,9 +147,8 @@ export function ClinicalStenographerBar({
 							}}
 							className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--bad-fg,#ef4444)] border-[var(--line-subtle)]"
 							aria-label="Закрыть голосовую шторку"
-						>
-							<X className="w-4 h-4 shrink-0" />
-						</DenteButton>
+							leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+						/>
 					</div>
 
 					<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] min-h-[52px] flex items-center">

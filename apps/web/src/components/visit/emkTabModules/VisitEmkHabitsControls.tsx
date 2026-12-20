@@ -85,9 +85,8 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 					onClick={() => setIsOpen(false)}
 					className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть список прошлых приёмов"
-				>
-					<X className="w-3.5 h-3.5 shrink-0" />
-				</DenteButton>
+					leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			</div>
 			<div className="flex flex-col gap-2 max-h-72 overflow-y-auto">
 				{recentVisits.map((visit) => {
@@ -252,9 +251,8 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 					onClick={() => setIsOpen(false)}
 					className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть список свободных окон"
-				>
-					<X className="w-3.5 h-3.5 shrink-0" />
-				</DenteButton>
+					leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			</div>
 			{isLoadingSlots ? (
 				<div className="py-4 flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">

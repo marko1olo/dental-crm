@@ -96,9 +96,9 @@ export const PatientTimelineCardActions: React.FC<PatientTimelineCardActionsProp
 					onClick={(e) => { e.stopPropagation(); onOpenControl(study); }}
 					className="h-6 w-6 min-h-0 p-0 rounded bg-[#131f33] hover:bg-[#1a2c47] text-slate-300 hover:text-white border border-[#233554]"
 					title="Контроль сопоставления"
-				>
-					<Settings className="w-3 h-3" />
-				</DenteButton>
+					aria-label="Контроль сопоставления"
+					leftIcon={<Settings className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			)}
 		</div>
 	);

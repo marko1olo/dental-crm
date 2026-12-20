@@ -445,9 +445,8 @@ export const AnesthesiaStudioModal: React.FC<AnesthesiaStudioModalProps> = ({
 										className="min-h-[44px] min-w-[44px] px-0"
 										aria-label="Уменьшить дозу"
 										data-testid="btn-anesthesia-decrease"
-									>
-										<Minus size={16} />
-									</DenteButton>
+										leftIcon={<Minus className="w-4 h-4 shrink-0 text-current" />}
+									/>
 									<div className="px-2 py-1 min-h-[44px] rounded-xl bg-[var(--paper-strong)] text-center min-w-[62px] flex flex-col justify-center">
 										<span className="text-xs sm:text-sm font-bold text-[var(--ink)] whitespace-nowrap" data-testid="carpule-display-value">{carpulesCount} карп.</span>
 										<span className="text-xs text-[var(--muted)] font-medium whitespace-nowrap">{(carpulesCount * 1.7).toFixed(1)} мл</span>
@@ -460,9 +459,8 @@ export const AnesthesiaStudioModal: React.FC<AnesthesiaStudioModalProps> = ({
 										className="min-h-[44px] min-w-[44px] px-0"
 										aria-label="Увеличить дозу"
 										data-testid="btn-anesthesia-increase"
-									>
-										<Plus size={16} />
-									</DenteButton>
+										leftIcon={<Plus className="w-4 h-4 shrink-0 text-current" />}
+									/>
 								</div>
 
 								<DenteButton

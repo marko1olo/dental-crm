@@ -261,9 +261,15 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 					<div className="p-3 space-y-2.5">
 						<div className="flex items-center justify-between gap-2">
 							<span className="text-xs font-semibold text-[var(--ink)]">Ближайшие свободные окна</span>
-							<DenteButton variant="ghost" size="sm" type="button" onClick={() => void loadFreeSlots()}>
-								<RefreshCw className={`w-3.5 h-3.5 ${slotsLoading ? "animate-spin" : ""}`} />
-							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								type="button"
+								onClick={() => void loadFreeSlots()}
+								aria-label="Обновить список свободных окон"
+								title="Обновить свободные окна"
+								leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 text-current ${slotsLoading ? "animate-spin" : ""}`} />}
+							/>
 						</div>
 						{slotsError && <p className="text-xs text-[var(--bad-fg)]">{slotsError}</p>}
 						{slotsLoading ? (
