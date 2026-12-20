@@ -4,6 +4,7 @@
  * Normalizes JSONB records from the database into complete, type-safe WorkspaceFeatureFlags.
  */
 
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import type { WorkspaceFeatureFlags } from "./types.js";
 import { DEFAULT_WORKSPACE_FEATURE_FLAGS } from "./workspaceFlagDefaults.js";
 
@@ -22,10 +23,7 @@ import { DEFAULT_WORKSPACE_FEATURE_FLAGS } from "./workspaceFlagDefaults.js";
 export function workspaceFlagsFromStorage(
 	stored: unknown,
 ): WorkspaceFeatureFlags {
-	const source =
-		stored && typeof stored === "object"
-			? (stored as Record<string, unknown>)
-			: {};
+	const source = isPlainRecord(stored) ? stored : {};
 
 	const getBool = (
 		key: keyof WorkspaceFeatureFlags,

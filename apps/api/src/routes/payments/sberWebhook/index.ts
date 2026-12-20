@@ -97,14 +97,5 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 		handler: async ({ tx, organizationId, request, reply }) =>
 			sberPosTransactionHandler(request, reply, { organizationId, tx }),
 	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/payments/sberbank/pos/reversal",
-		permission: "finance.write",
-		authOptions: sberPosAuthOptions,
-		idempotency: "optional_header",
-		schema: sberPosMutationSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			voidSberPosHandler(request, reply, { organizationId, tx }),
-	});
+	// 2FP-алиас POST /api/payments/sberbank/pos/reversal удалён — каноническая отмена живёт в POST /api/payments/sberbank/pos/void.
 }

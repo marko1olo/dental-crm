@@ -124,19 +124,13 @@ export async function registerOmnichannelBotRoutes(
 	});
 
 	/**
-	 * GET /api/messengers/overview & GET /api/bots/overview
+	 * GET /api/messengers/overview
 	 * Обзорный статус всех каналов мессенджеров клиники.
+	 * (2FP-алиас GET /api/bots/overview удалён.)
 	 */
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/messengers/overview",
-		permission: "communications.read",
-		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async (ctx) => getMessengersOverviewHandler(ctx),
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/bots/overview",
 		permission: "communications.read",
 		authOptions: BOTS_AUTH_OPTIONS,
 		handler: async (ctx) => getMessengersOverviewHandler(ctx),
@@ -192,17 +186,10 @@ export async function registerOmnichannelBotRoutes(
 	});
 
 	/**
-	 * GET /api/bots/:botId/export-source & GET /api/bots/:botId/export-zip
+	 * GET /api/bots/:botId/export-zip
 	 * Выгрузка автономного ZIP-архива с исходным кодом демона бота (Node.js/Docker/Systemd).
+	 * (2FP-алиас GET /api/bots/:botId/export-source удалён.)
 	 */
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/bots/:botId/export-source",
-		permission: "communications.read",
-		authOptions: BOTS_AUTH_OPTIONS,
-		handler: async (ctx) => exportZipHandler(ctx),
-	});
-
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/bots/:botId/export-zip",
