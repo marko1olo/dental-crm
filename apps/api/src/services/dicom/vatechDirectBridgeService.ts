@@ -538,6 +538,7 @@ export class VatechDirectBridgeService {
 						existingStudy.patientId,
 						resolvedBinding,
 						tx,
+						orgId,
 					);
 					return {
 						...resolvedBinding,

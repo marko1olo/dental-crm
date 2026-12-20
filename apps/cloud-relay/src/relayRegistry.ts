@@ -23,6 +23,7 @@ export interface EdgeClinicConnection {
 export interface PendingStreamRelay {
 	readonly streamId: string;
 	readonly clinicId: string;
+	readonly edgeWs?: WebSocket | undefined;
 	readonly controller: AbortController;
 	readonly bodyStream: PassThrough;
 	readonly createdAtMs: number;
@@ -107,6 +108,7 @@ export class RelayRegistry {
 	public createPendingStream(params: {
 		readonly streamId: string;
 		readonly clinicId: string;
+		readonly edgeWs?: WebSocket | undefined;
 		readonly timeoutMs: number;
 		readonly onHead: (statusCode: number, headers: Record<string, string>, hasBody: boolean) => void;
 		readonly onError: (err: Error) => void;
@@ -139,6 +141,7 @@ export class RelayRegistry {
 		const entry: PendingStreamRelay = {
 			streamId: params.streamId,
 			clinicId: params.clinicId,
+			edgeWs: params.edgeWs,
 			controller,
 			bodyStream,
 			createdAtMs: Date.now(),

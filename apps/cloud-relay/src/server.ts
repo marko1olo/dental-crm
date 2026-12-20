@@ -192,6 +192,7 @@ export class CloudRelayServer {
 		maxEntries: 20_000,
 		ttlMs: 60_000,
 	});
+	private readonly backpressuredStreamsByWs = new WeakMap<WebSocket, Set<string>>();
 	private heartbeatTimer: NodeJS.Timeout | null = null;
 	private started = false;
 
@@ -423,9 +424,13 @@ export class CloudRelayServer {
 		});
 
 		ws.on("close", () => {
+			this.backpressuredStreamsByWs.delete(ws);
 			this.registry.removeClinicIfMatches(clinicId, ws);
 			for (const [streamId, pending] of this.registry.pendingStreams.entries()) {
-				if (pending.clinicId === clinicId && !pending.completed) {
+				const belongsToClosingSocket =
+					pending.clinicId === clinicId &&
+					(pending.edgeWs === undefined || pending.edgeWs === ws);
+				if (belongsToClosingSocket && !pending.completed) {
 					this.registry.failPendingStream(streamId, new Error("Edge clinic WebSocket disconnected"));
 				}
 			}
@@ -576,21 +581,35 @@ export class CloudRelayServer {
 			if (frame.payload.byteLength > 0 && !pending.bodyStream.destroyed) {
 				const canContinue = pending.bodyStream.write(frame.payload);
 				if (!canContinue) {
-					conn.ws.pause();
-					let resumed = false;
-					const resumeWs = (): void => {
-						if (resumed) return;
-						resumed = true;
-						pending.bodyStream.off("drain", resumeWs);
-						pending.bodyStream.off("close", resumeWs);
-						pending.bodyStream.off("finish", resumeWs);
-						if (conn.ws.readyState === conn.ws.OPEN) {
-							conn.ws.resume();
+					let pausedStreams = this.backpressuredStreamsByWs.get(conn.ws);
+					if (!pausedStreams) {
+						pausedStreams = new Set<string>();
+						this.backpressuredStreamsByWs.set(conn.ws, pausedStreams);
+					}
+					if (!pausedStreams.has(frame.streamId)) {
+						if (pausedStreams.size === 0) {
+							conn.ws.pause();
 						}
-					};
-					pending.bodyStream.once("drain", resumeWs);
-					pending.bodyStream.once("close", resumeWs);
-					pending.bodyStream.once("finish", resumeWs);
+						pausedStreams.add(frame.streamId);
+						const streamSet = pausedStreams;
+						let resumed = false;
+						const resumeWs = (): void => {
+							if (resumed) return;
+							resumed = true;
+							pending.bodyStream.off("drain", resumeWs);
+							pending.bodyStream.off("close", resumeWs);
+							pending.bodyStream.off("finish", resumeWs);
+							pending.bodyStream.off("error", resumeWs);
+							streamSet.delete(frame.streamId);
+							if (streamSet.size === 0 && conn.ws.readyState === conn.ws.OPEN) {
+								conn.ws.resume();
+							}
+						};
+						pending.bodyStream.once("drain", resumeWs);
+						pending.bodyStream.once("close", resumeWs);
+						pending.bodyStream.once("finish", resumeWs);
+						pending.bodyStream.once("error", resumeWs);
+					}
 				}
 			}
 			return;
@@ -708,6 +727,7 @@ export class CloudRelayServer {
 			const pending = this.registry.createPendingStream({
 				streamId,
 				clinicId: forwardTarget.clinicId,
+				edgeWs: clinicConn.ws,
 				timeoutMs,
 				onHead: (statusCode, headers, hasBody) => {
 					if (headResolved) return;

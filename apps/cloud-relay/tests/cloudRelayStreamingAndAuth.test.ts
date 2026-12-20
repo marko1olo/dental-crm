@@ -446,4 +446,284 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/upload/abc123"), true);
 		assert.equal(isRouteAllowedForRelay("/api/photo-bridge/presign-put"), true);
 	});
+
+	it("handles WebSocket backpressure cleanly across slow consumers, mid-stream abort, WS disconnect, and concurrent streams", async () => {
+		const clinicKeys = generateEd25519KeyPair();
+		const relayKeys = generateEd25519KeyPair();
+		const clinicId = "clinic-backpressure";
+
+		server = createCloudRelayServer({
+			authToken: "bp-secret-token",
+			relayPrivateKeyPem: relayKeys.privateKeyPem,
+			relayPublicKeyPem: relayKeys.publicKeyPem,
+			clinicPublicKeys: { [clinicId]: clinicKeys.publicKeyPem },
+			requireEd25519Signatures: true,
+			requestTimeoutMs: 15_000,
+			silentLogs: true,
+		});
+		const addr = await server.start();
+
+		const connectEdge = async (): Promise<WebSocket> => {
+			const proof = createHandshakeProof(clinicId, clinicKeys.privateKeyPem);
+			const edgeWs = new WebSocket(`ws://${addr.host}:${addr.port}/edge`, {
+				headers: {
+					authorization: "Bearer bp-secret-token",
+					"x-dente-clinic-id": clinicId,
+					"x-dente-ed25519-key-id": proof.keyId,
+					"x-dente-ed25519-timestamp": String(proof.timestampMs),
+					"x-dente-ed25519-nonce": proof.nonce,
+					"x-dente-ed25519-signature": proof.signatureBase64Url,
+				},
+			});
+			openSockets.push(edgeWs);
+			await new Promise<void>((resolve, reject) => {
+				edgeWs.once("open", () => resolve());
+				edgeWs.once("error", reject);
+			});
+			return edgeWs;
+		};
+
+		const ws = await connectEdge();
+		const registeredConn = server.getRegistry().clinics.get(clinicId);
+		assert.ok(registeredConn, "Edge clinic connection must be registered");
+
+		let pauseCalls = 0;
+		let resumeCalls = 0;
+		const origPause = registeredConn.ws.pause.bind(registeredConn.ws);
+		const origResume = registeredConn.ws.resume.bind(registeredConn.ws);
+		registeredConn.ws.pause = () => {
+			pauseCalls++;
+			origPause();
+		};
+		registeredConn.ws.resume = () => {
+			resumeCalls++;
+			origResume();
+		};
+
+		let mode: "slow-2mb" | "abort-mid" | "small-check" | "concurrent" = "slow-2mb";
+		const twoMb = 2 * 1024 * 1024;
+		const twoMbMeta = createDeterministicChunkStream(twoMb, RELAY_CHUNK_SIZE_BYTES);
+		const smallPayload = Buffer.alloc(128 * 1024, 0xab);
+		const smallSha = createHash("sha256").update(smallPayload).digest("hex");
+
+		let streamCounter = 0;
+		ws.on("message", (raw, isBinary) => {
+			if (!isBinary) return;
+			const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw as ArrayBuffer);
+			const decoded = decodeBinaryFrame(buf);
+			if (!decoded.ok || decoded.frame.frameType !== FrameType.REQ_HEAD) return;
+			const streamId = decoded.frame.streamId;
+
+			if (mode === "slow-2mb") {
+				const { stream } = createDeterministicChunkStream(twoMb, RELAY_CHUNK_SIZE_BYTES);
+				void streamPayloadsAsBinaryFrames({
+					ws,
+					streamId,
+					headFrameType: FrameType.RES_HEAD,
+					chunkFrameType: FrameType.RES_CHUNK,
+					endFrameType: FrameType.RES_END,
+					headPayload: {
+						id: streamId,
+						statusCode: 200,
+						headers: { "content-type": "application/octet-stream" },
+						hasBody: true,
+					},
+					bodyChunks: stream,
+					privateKey: clinicKeys.privateKeyPem,
+				});
+				return;
+			}
+
+			if (mode === "abort-mid") {
+				const { stream } = createDeterministicChunkStream(4 * 1024 * 1024, RELAY_CHUNK_SIZE_BYTES);
+				void streamPayloadsAsBinaryFrames({
+					ws,
+					streamId,
+					headFrameType: FrameType.RES_HEAD,
+					chunkFrameType: FrameType.RES_CHUNK,
+					endFrameType: FrameType.RES_END,
+					headPayload: {
+						id: streamId,
+						statusCode: 200,
+						headers: { "content-type": "application/octet-stream" },
+						hasBody: true,
+					},
+					bodyChunks: stream,
+					privateKey: clinicKeys.privateKeyPem,
+				}).catch(() => {
+					// Expected when downstream aborts mid-stream
+				});
+				return;
+			}
+
+			if (mode === "small-check") {
+				void streamPayloadsAsBinaryFrames({
+					ws,
+					streamId,
+					headFrameType: FrameType.RES_HEAD,
+					chunkFrameType: FrameType.RES_CHUNK,
+					endFrameType: FrameType.RES_END,
+					headPayload: {
+						id: streamId,
+						statusCode: 200,
+						headers: { "content-type": "application/octet-stream" },
+						hasBody: true,
+					},
+					bodyChunks: Readable.from([smallPayload]),
+					privateKey: clinicKeys.privateKeyPem,
+				});
+				return;
+			}
+
+			if (mode === "concurrent") {
+				streamCounter++;
+				const { stream } = createDeterministicChunkStream(
+					1024 * 1024 + streamCounter * RELAY_CHUNK_SIZE_BYTES,
+					RELAY_CHUNK_SIZE_BYTES,
+				);
+				void streamPayloadsAsBinaryFrames({
+					ws,
+					streamId,
+					headFrameType: FrameType.RES_HEAD,
+					chunkFrameType: FrameType.RES_CHUNK,
+					endFrameType: FrameType.RES_END,
+					headPayload: {
+						id: streamId,
+						statusCode: 200,
+						headers: { "content-type": "application/octet-stream" },
+						hasBody: true,
+					},
+					bodyChunks: stream,
+					privateKey: clinicKeys.privateKeyPem,
+				});
+			}
+		});
+
+		// 1. Slow consumer over 2 MiB: must trigger pause/resume, zero byte corruption, clean pendingStreams
+		const slowRes = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/portal/scans/slow.dcm`, {
+			signal: AbortSignal.timeout(10_000),
+		});
+		assert.equal(slowRes.status, 200);
+		assert.ok(slowRes.body);
+		const slowReader = slowRes.body.getReader();
+		const slowHasher = createHash("sha256");
+		let slowBytes = 0;
+		let readSteps = 0;
+		while (true) {
+			const { done, value } = await slowReader.read();
+			if (done) break;
+			slowHasher.update(value);
+			slowBytes += value.byteLength;
+			readSteps++;
+			if (readSteps <= 4) {
+				await new Promise((r) => setTimeout(r, 20));
+			}
+		}
+		assert.equal(slowBytes, twoMb);
+		assert.equal(slowHasher.digest("hex"), twoMbMeta.expectedSha256);
+		assert.ok(pauseCalls > 0, "Expected slow consumer to trigger backpressure ws.pause()");
+		assert.equal(pauseCalls, resumeCalls, "Every ws.pause() must be balanced by ws.resume()");
+		assert.equal(server.getRegistry().pendingStreams.size, 0, "pendingStreams must not leak after slow transfer");
+
+		// 2. Mid-stream downstream abort while streaming: must clean pendingStreams AND keep WS usable
+		mode = "abort-mid";
+		const abortCtrl = new AbortController();
+		const abortRes = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/portal/scans/abort.dcm`, {
+			signal: abortCtrl.signal,
+		});
+		assert.equal(abortRes.status, 200);
+		assert.ok(abortRes.body);
+		const abortReader = abortRes.body.getReader();
+		const firstChunk = await abortReader.read();
+		assert.equal(firstChunk.done, false);
+		abortCtrl.abort();
+		await assert.rejects(() => abortReader.read());
+		await new Promise((r) => setTimeout(r, 50));
+		assert.equal(
+			server.getRegistry().pendingStreams.size,
+			0,
+			"pendingStreams must be cleaned up after mid-stream HTTP abort",
+		);
+		assert.equal(pauseCalls, resumeCalls, "ws.pause() must be resumed when aborted stream closes");
+
+		// 3. Follow-up request on the SAME edge WS must succeed with exact bytes (socket not stuck paused)
+		mode = "small-check";
+		const followUp = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/portal/scans/after-abort.dcm`, {
+			signal: AbortSignal.timeout(5_000),
+		});
+		assert.equal(followUp.status, 200);
+		const followBuf = Buffer.from(await followUp.arrayBuffer());
+		assert.equal(followBuf.byteLength, smallPayload.byteLength);
+		assert.equal(createHash("sha256").update(followBuf).digest("hex"), smallSha);
+		assert.equal(server.getRegistry().pendingStreams.size, 0);
+
+		// 4. Concurrent multi-stream backpressure must finish all streams with exact SHA-256 and balanced pause/resume
+		mode = "concurrent";
+		const [c1, c2] = await Promise.all([
+			fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/portal/scans/c1.dcm`, {
+				signal: AbortSignal.timeout(10_000),
+			}),
+			fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/portal/scans/c2.dcm`, {
+				signal: AbortSignal.timeout(10_000),
+			}),
+		]);
+		assert.equal(c1.status, 200);
+		assert.equal(c2.status, 200);
+		const [b1, b2] = await Promise.all([c1.arrayBuffer(), c2.arrayBuffer()]);
+		const expected1 = createDeterministicChunkStream(1024 * 1024 + RELAY_CHUNK_SIZE_BYTES, RELAY_CHUNK_SIZE_BYTES);
+		const expected2 = createDeterministicChunkStream(1024 * 1024 + 2 * RELAY_CHUNK_SIZE_BYTES, RELAY_CHUNK_SIZE_BYTES);
+		const sha1 = createHash("sha256").update(Buffer.from(b1)).digest("hex");
+		const sha2 = createHash("sha256").update(Buffer.from(b2)).digest("hex");
+		assert.ok(
+			(sha1 === expected1.expectedSha256 && sha2 === expected2.expectedSha256) ||
+				(sha1 === expected2.expectedSha256 && sha2 === expected1.expectedSha256),
+			"Concurrent streams must preserve exact bytes without cross-stream corruption",
+		);
+		assert.equal(pauseCalls, resumeCalls, "Concurrent pause/resume refcount must remain balanced");
+		assert.equal(server.getRegistry().pendingStreams.size, 0);
+
+		// 5. Edge WS disconnect mid-stream: downstream fails cleanly, zero hanging promises, zero pendingStreams leak
+		const ws2 = await connectEdge();
+		ws2.on("message", (raw, isBinary) => {
+			if (!isBinary) return;
+			const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw as ArrayBuffer);
+			const decoded = decodeBinaryFrame(buf);
+			if (!decoded.ok || decoded.frame.frameType !== FrameType.REQ_HEAD) return;
+			const streamId = decoded.frame.streamId;
+			const headFrame = encodeBinaryFrame({
+				frameType: FrameType.RES_HEAD,
+				streamId,
+				seq: 0,
+				payload: Buffer.from(
+					JSON.stringify({
+						id: streamId,
+						statusCode: 200,
+						headers: { "content-type": "application/octet-stream" },
+						hasBody: true,
+					}),
+					"utf8",
+				),
+				privateKey: clinicKeys.privateKeyPem,
+			});
+			const chunkFrame = encodeBinaryFrame({
+				frameType: FrameType.RES_CHUNK,
+				streamId,
+				seq: 1,
+				payload: Buffer.alloc(RELAY_CHUNK_SIZE_BYTES, 0x5a),
+				privateKey: clinicKeys.privateKeyPem,
+			});
+			ws2.send(headFrame, { binary: true });
+			ws2.send(chunkFrame, { binary: true });
+			setTimeout(() => {
+				ws2.terminate();
+			}, 25);
+		});
+
+		const dropRes = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/portal/scans/drop.dcm`, {
+			signal: AbortSignal.timeout(5_000),
+		});
+		assert.equal(dropRes.status, 200);
+		await assert.rejects(() => dropRes.arrayBuffer());
+		assert.equal(server.getRegistry().pendingStreams.size, 0, "pendingStreams must be empty after WS disconnect");
+	});
 });

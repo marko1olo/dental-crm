@@ -295,17 +295,29 @@ export async function syncExistingStudyPatientBinding(
 	existingPatientId: string | null,
 	patientBinding: PatientBindingResult,
 	executor: TenantDb,
+	organizationId?: string | undefined,
 ): Promise<void> {
 	if (existingPatientId === null && patientBinding.patientId) {
+		const nextStatus =
+			patientBinding.bindingStatus === "pending_review" ||
+			patientBinding.bindingStatus === "unassigned"
+				? "needs_review"
+				: "available";
+		const whereClause = organizationId
+			? and(
+					eq(schema.imagingStudies.organizationId, organizationId),
+					eq(schema.imagingStudies.id, studyId),
+				)
+			: eq(schema.imagingStudies.id, studyId);
 		await executor
 			.update(schema.imagingStudies)
 			.set({
 				patientId: patientBinding.patientId,
 				bindingStatus: patientBinding.bindingStatus,
 				bindingConfidence: patientBinding.bindingConfidence,
-				status: "available",
+				status: nextStatus,
 			})
-			.where(eq(schema.imagingStudies.id, studyId));
+			.where(whereClause);
 	}
 }
 
@@ -349,6 +361,7 @@ export async function ensureStudyRecord(
 			existingStudy.patientId,
 			patientBinding,
 			executor,
+			organizationId,
 		);
 		return { studyId: existingStudy.id, isNewStudy: false };
 	}

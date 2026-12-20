@@ -33,6 +33,7 @@ import {
 	bindPatientFromDicomMetadata,
 	rebindStudyToPatient,
 	resolveOrAutoCreatePatientForDicom,
+	syncExistingStudyPatientBinding,
 } from "../../services/dicom/dicomPatientAutoBinder.js";
 import {
 	COMMAND_C_STORE_RQ,
@@ -353,6 +354,44 @@ describe("W71 / H-72 (MANDATE §4): Zero Phantom Draft Patients Across All Backg
 		assert.equal(metaUnmatched.patientId, null);
 		assert.equal(metaUnmatched.isNewPatientCreated, false);
 		assert.equal(metaUnmatched.bindingStatus, "unassigned");
+		assert.equal(await countOrgPatients(), 1);
+
+		// (g) Конфликт года рождения при полном совпадении ФИО -> блокировка автопривязки (<=50, unassigned, 0 дублей)
+		const dobConflict = await resolveOrAutoCreatePatientForDicom(ORG_ID, {
+			patientFullName: "Орлова Марина Сергеевна",
+			patientChartNumber: null,
+			patientBirthDate: "1998-03-19",
+		});
+		assert.equal(dobConflict.patientId, null);
+		assert.equal(dobConflict.isNewPatientCreated, false);
+		assert.equal(dobConflict.bindingStatus, "unassigned");
+		assert.ok(
+			dobConflict.bindingConfidence <= 50,
+			`При конфликте года рождения уверенность должна быть <=50, получено: ${dobConflict.bindingConfidence}`,
+		);
+		assert.equal(await countOrgPatients(), 1);
+
+		// (h) Явный autoCreateDraftIfNotFound: true создает черновик (проверяем и удаляем синтетическую строку)
+		const explicitCreated = await resolveOrAutoCreatePatientForDicom(ORG_ID, {
+			patientFullName: "Ручной Черновик Тестовый",
+			patientChartNumber: "MANUAL-DRAFT-W71",
+			patientBirthDate: "1994-06-15",
+			autoCreateDraftIfNotFound: true,
+		});
+		assert.equal(explicitCreated.isNewPatientCreated, true);
+		assert.ok(explicitCreated.patientId);
+		assert.equal(explicitCreated.bindingStatus, "auto_bound");
+		assert.equal(explicitCreated.matchMethod, "auto_created_from_dicom");
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx
+				.delete(schema.patients)
+				.where(
+					and(
+						eq(schema.patients.organizationId, ORG_ID),
+						eq(schema.patients.id, explicitCreated.patientId ?? ""),
+					),
+				);
+		});
 		assert.equal(await countOrgPatients(), 1);
 	});
 
@@ -792,5 +831,109 @@ describe("W71 / H-72 (MANDATE §4): Zero Phantom Draft Patients Across All Backg
 			[],
 			`MANDATE §4: фоновый инжест КТ/РГ не имеет права плодить пациентов-дублей! Обнаружены запрещенные дефолты:\n${violations.join("\n")}`,
 		);
+	});
+
+	test("8. Гомонимы (полные тёзки без уточняющей ДР) -> pending_review и syncExistingStudyPatientBinding сохраняет needs_review", async () => {
+		const homonym1Id = fixtureUuid(NS, 21);
+		const homonym2Id = fixtureUuid(NS, 22);
+		const homonymStudyId = fixtureUuid(NS, 23);
+
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx.insert(schema.patients).values([
+				{
+					id: homonym1Id,
+					organizationId: ORG_ID,
+					fullName: "Соколов Алексей Петрович",
+					birthDate: "1982-05-10",
+					status: "active",
+				},
+				{
+					id: homonym2Id,
+					organizationId: ORG_ID,
+					fullName: "Соколов Алексей Петрович",
+					birthDate: "1982-05-10",
+					status: "active",
+				},
+			]);
+			await tx.insert(schema.imagingStudies).values({
+				id: homonymStudyId,
+				organizationId: ORG_ID,
+				patientId: null,
+				kind: "cbct",
+				title: "W71 Homonym Test Study",
+				capturedAt: new Date("2026-11-10T10:00:00Z"),
+				sourceKind: "pacs",
+				sourceName: "W71 Homonym Test",
+				status: "needs_review",
+				bindingStatus: "unassigned",
+				bindingConfidence: 0,
+				studyInstanceUid: `1.2.826.0.1.3680043.71.800.${Date.now()}`,
+			});
+		});
+
+		try {
+			const patientsBefore = await countOrgPatients();
+			const homonymRes = await resolveOrAutoCreatePatientForDicom(ORG_ID, {
+				patientFullName: "Соколов Алексей Петрович",
+				patientChartNumber: null,
+				patientBirthDate: null,
+			});
+			assert.equal(homonymRes.bindingStatus, "pending_review", "Полные тёзки обязаны уходить на ручной разбор, а не в auto_bound");
+			assert.equal(homonymRes.isNewPatientCreated, false);
+			assert.equal(await countOrgPatients(), patientsBefore);
+
+			await withTenantWriteCtx(ORG_ID, async (tx) => {
+				await syncExistingStudyPatientBinding(
+					homonymStudyId,
+					null,
+					homonymRes,
+					tx,
+					ORG_ID,
+				);
+			});
+
+			const [updatedRow] = await withTenantReadCtx(ORG_ID, async (tx) =>
+				tx
+					.select({
+						patientId: schema.imagingStudies.patientId,
+						bindingStatus: schema.imagingStudies.bindingStatus,
+						status: schema.imagingStudies.status,
+					})
+					.from(schema.imagingStudies)
+					.where(
+						and(
+							eq(schema.imagingStudies.organizationId, ORG_ID),
+							eq(schema.imagingStudies.id, homonymStudyId),
+						),
+					)
+					.limit(1),
+			);
+			assert.ok(updatedRow);
+			assert.equal(updatedRow.bindingStatus, "pending_review");
+			assert.equal(
+				updatedRow.status,
+				"needs_review",
+				"syncExistingStudyPatientBinding не должен переводить pending_review в status='available'",
+			);
+		} finally {
+			await withTenantWriteCtx(ORG_ID, async (tx) => {
+				await tx
+					.delete(schema.imagingStudies)
+					.where(
+						and(
+							eq(schema.imagingStudies.organizationId, ORG_ID),
+							eq(schema.imagingStudies.id, homonymStudyId),
+						),
+					);
+				await tx
+					.delete(schema.patients)
+					.where(
+						and(
+							eq(schema.patients.organizationId, ORG_ID),
+							inArray(schema.patients.id, [homonym1Id, homonym2Id]),
+						),
+					);
+			});
+		}
 	});
 });
