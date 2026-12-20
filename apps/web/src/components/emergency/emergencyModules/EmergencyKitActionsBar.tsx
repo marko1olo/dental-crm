@@ -33,10 +33,10 @@ export function EmergencyKitActionsBar({
 				className={`emergency-copy-act-btn ${isKitWrittenOff ? 'teal' : 'surface'}`}
 				data-testid="emergency-writeoff-kit-btn"
 				onClick={onWriteoffAntishockKit}
-				title="Списание укладки «Антишок» со склада (мягкий овердрафт)"
+				title="Списать аптечку «Антишок» со склада (остаток может уйти в минус)"
 				leftIcon={isKitWrittenOff ? <Check size={18} /> : <PackageCheck size={18} />}
 			>
-				<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Укладка «Антишок» списана (Склад)" : "Списать укладку «Антишок» (Склад)"}</span>
+				<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Аптечка «Антишок» списана" : "Списать аптечку «Антишок»"}</span>
 			</DenteButton>
 
 			<DenteButton
@@ -47,10 +47,10 @@ export function EmergencyKitActionsBar({
 				className="emergency-copy-act-btn primary"
 				data-testid="emergency-print-act-btn"
 				onClick={onPrintEmergencyAct}
-				title="Распечатать Акт оказания экстренной помощи для передачи бригаде СМП (А4)"
+				title="Распечатать акт для передачи бригаде скорой помощи (А4)"
 				leftIcon={<Printer size={18} />}
 			>
-				<span>Печать Акта (СМП)</span>
+				<span>Печать акта для скорой</span>
 			</DenteButton>
 
 			{onApplyToDiary && (

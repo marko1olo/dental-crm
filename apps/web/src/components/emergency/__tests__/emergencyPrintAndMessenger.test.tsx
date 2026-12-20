@@ -59,7 +59,7 @@ describe("Wave 53: Interactive Print & Messenger Notice", () => {
 		);
 
 		assert.strictEqual(printedCount, 1);
-		assert.strictEqual(capturedToasts[0]?.text, "Отправлено на печать: Акт передачи пациента бригаде СМП");
+		assert.strictEqual(capturedToasts[0]?.text, "Отправлено на печать: акт для бригады скорой");
 		assert.strictEqual(capturedToasts[0]?.type, "info");
 
 		// Boundary: calling without browser print callback still shows user notification cleanly

@@ -27,8 +27,8 @@ export function EmergencyDispatcherBox({
 		<>
 			<div className="emergency-cheatsheet-textbox">
 				<div className="emergency-cheatsheet-header">
-					<span className="emergency-cheatsheet-title">Текст для зачитывания диспетчеру скорой помощи (103 / 112)</span>
-					<span className="emergency-cheatsheet-hint">Зачитайте по пунктам в трубку при звонке</span>
+					<span className="emergency-cheatsheet-title">Текст для диспетчера скорой (103 / 112)</span>
+					<span className="emergency-cheatsheet-hint">Прочитайте по пунктам во время звонка</span>
 				</div>
 				<DenteTextarea
 					readOnly
@@ -50,7 +50,7 @@ export function EmergencyDispatcherBox({
 					title="Скопировать готовый текст для звонка в 112 в буфер обмена"
 					leftIcon={isCopiedCheatSheet ? <Check size={18} /> : <Copy size={18} />}
 				>
-					<span>{isCopiedCheatSheet ? "Скопировано для звонка!" : "Скопировать для звонка (112)"}</span>
+					<span>{isCopiedCheatSheet ? "Скопировано для звонка" : "Скопировать текст для 112"}</span>
 				</DenteButton>
 
 				<DenteButton
@@ -61,10 +61,10 @@ export function EmergencyDispatcherBox({
 					className="emergency-copy-act-btn primary"
 					data-testid="emergency-print-act-btn"
 					onClick={onPrintEmergencyAct}
-					title="Распечатать Акт оказания экстренной помощи для передачи бригаде СМП (А4)"
+					title="Распечатать акт для передачи бригаде скорой помощи (А4)"
 					leftIcon={<Printer size={18} />}
 				>
-					<span>Печать Акта (СМП)</span>
+					<span>Печать акта для скорой</span>
 				</DenteButton>
 
 				<DenteButton
@@ -74,10 +74,10 @@ export function EmergencyDispatcherBox({
 					className={`emergency-copy-act-btn ${isKitWrittenOff ? 'teal' : 'surface'}`}
 					data-testid="emergency-handover-writeoff-btn"
 					onClick={onWriteoffAntishockKit}
-					title="Списание укладки «Антишок» со склада (мягкий овердрафт)"
+					title="Списать аптечку «Антишок» со склада (остаток может уйти в минус)"
 					leftIcon={isKitWrittenOff ? <Check size={18} /> : <PackageCheck size={18} />}
 				>
-					<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Укладка «Антишок» списана со склада" : "Списать укладку «Антишок» (Склад)"}</span>
+					<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Аптечка «Антишок» списана" : "Списать аптечку «Антишок»"}</span>
 				</DenteButton>
 
 				{onApplyToDiary ? (
@@ -99,10 +99,10 @@ export function EmergencyDispatcherBox({
 						size="md"
 						className="emergency-copy-act-btn secondary"
 						onClick={onCopyAct}
-						title="Скопировать текст Акта в буфер обмена"
+						title="Скопировать текст акта"
 						leftIcon={isCopiedAct ? <Check size={18} /> : <Copy size={18} />}
 					>
-						<span>{isCopiedAct ? "Скопировано!" : "Копировать Акт"}</span>
+						<span>{isCopiedAct ? "Скопировано" : "Копировать акт"}</span>
 					</DenteButton>
 				)}
 
@@ -113,10 +113,10 @@ export function EmergencyDispatcherBox({
 					className="emergency-copy-act-btn surface"
 					data-testid="emergency-copy-relative-notice-btn"
 					onClick={onCopyRelativeNotice}
-					title="Скопировать экстренное извещение для родственников в WhatsApp/Telegram"
+					title="Скопировать сообщение для родственников (для WhatsApp или Telegram)"
 					leftIcon={<Send size={16} />}
 				>
-					<span>{isCopiedRelative ? "Извещение скопировано!" : "Извещение родственникам"}</span>
+					<span>{isCopiedRelative ? "Сообщение скопировано" : "Сообщение родственникам"}</span>
 				</DenteButton>
 			</div>
 		</>

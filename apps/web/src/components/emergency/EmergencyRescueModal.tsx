@@ -45,7 +45,7 @@ export function triggerEmergencyActPrint(
 	if (typeof printFn === 'function') {
 		printFn();
 	}
-	notifyToast("Отправлено на печать: Акт передачи пациента бригаде СМП", "info");
+	notifyToast("Отправлено на печать: акт для бригады скорой", "info");
 }
 
 export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.ReactElement | null {
@@ -110,7 +110,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 	const handleCopyCheatSheet = async () => {
 		await copyTextWithFeedback(
 			logic.generatedCheatSheetText,
-			"Шпаргалка для диспетчера 112 скопирована в буфер обмена",
+			"Текст для диспетчера 112 скопирован",
 			logic.timers.setIsCopiedCheatSheet,
 			copyCheatSheetTimeoutRef,
 		);
@@ -136,7 +136,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 		});
 		await copyTextWithFeedback(
 			noticeText,
-			"Извещение для родственников скопировано в буфер обмена",
+			"Сообщение для родственников скопировано",
 			logic.timers.setIsCopiedRelative,
 			copyRelativeTimeoutRef,
 		);
@@ -145,7 +145,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 	const handleCopyAct = async () => {
 		await copyTextWithFeedback(
 			logic.generatedActText,
-			"Акт оказания экстренной помощи скопирован в буфер обмена",
+			"Акт оказания помощи скопирован",
 			logic.timers.setIsCopiedAct,
 			copyActTimeoutRef,
 		);
@@ -183,7 +183,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 						onClick={handleCopyCheatSheet}
 						leftIcon={logic.timers.isCopiedCheatSheet ? <Check size={16} /> : <Copy size={16} />}
 					>
-						<span>{logic.timers.isCopiedCheatSheet ? 'Скопировано' : '112 текст'}</span>
+						<span>{logic.timers.isCopiedCheatSheet ? 'Скопировано' : 'Текст для 112'}</span>
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -195,7 +195,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 						onClick={handlePrintEmergencyAct}
 						leftIcon={<Printer size={16} />}
 					>
-						<span>Печать Акта (СМП)</span>
+						<span>Печать акта для скорой</span>
 					</DenteButton>
 				</footer>
 			</div>

@@ -69,36 +69,36 @@ export function EmergencyProtocolHandoverBox({
 								</DenteButton>
 							) : (
 								<DenteButton type="button" variant="secondary" size="md" className="emergency-copy-act-btn" onClick={onCopyAct} leftIcon={isCopiedAct ? <Check size={16} /> : <Copy size={16} />}>
-									<span>{isCopiedAct ? "Скопировано!" : "Копировать Акт"}</span>
+									<span>{isCopiedAct ? "Скопировано" : "Копировать акт"}</span>
 								</DenteButton>
 							)}
-							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="emergency-copy-act-btn primary" onClick={onPrintEmergencyAct} data-testid="emergency-print-act-btn" title="Распечатать Акт оказания экстренной помощи для передачи бригаде СМП (А4)" leftIcon={<Printer size={16} />}>
-								<span>Печать Акта (СМП)</span>
+							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="emergency-copy-act-btn primary" onClick={onPrintEmergencyAct} data-testid="emergency-print-act-btn" title="Распечатать акт для передачи бригаде скорой помощи (А4)" leftIcon={<Printer size={16} />}>
+								<span>Печать акта для скорой</span>
 							</DenteButton>
 						</div>
 
 						<div className="emergency-protocol-action-row secondary-actions">
 							{onApplyToDiary && (
-								<DenteButton type="button" variant="secondary" size="md" className="emergency-copy-act-btn secondary" onClick={onCopyAct} title="Скопировать текст Акта в буфер обмена" leftIcon={isCopiedAct ? <Check size={16} /> : <Copy size={16} />}>
-									<span>{isCopiedAct ? "Скопировано!" : "Копировать Акт"}</span>
+								<DenteButton type="button" variant="secondary" size="md" className="emergency-copy-act-btn secondary" onClick={onCopyAct} title="Скопировать текст акта" leftIcon={isCopiedAct ? <Check size={16} /> : <Copy size={16} />}>
+									<span>{isCopiedAct ? "Скопировано" : "Копировать акт"}</span>
 								</DenteButton>
 							)}
-							<DenteButton type="button" variant="secondary" size="md" className="emergency-copy-act-btn surface" onClick={onCopyRelativeNotice} data-testid="emergency-copy-relative-notice-btn" title="Скопировать экстренное извещение для родственников в WhatsApp/Telegram" leftIcon={<Copy size={16} />}>
-								<span>Извещение родственникам</span>
+							<DenteButton type="button" variant="secondary" size="md" className="emergency-copy-act-btn surface" onClick={onCopyRelativeNotice} data-testid="emergency-copy-relative-notice-btn" title="Скопировать сообщение для родственников (для WhatsApp или Telegram)" leftIcon={<Copy size={16} />}>
+								<span>Сообщение родственникам</span>
 							</DenteButton>
 						</div>
 
 						{onWriteoffAntishockKit && (
 							<div className="emergency-protocol-action-row tertiary-actions" style={{ gridTemplateColumns: "1fr" }}>
-								<DenteButton type="button" variant="secondary" size="md" className={`emergency-copy-act-btn ${isKitWrittenOff ? "teal" : "surface"}`} onClick={onWriteoffAntishockKit} data-testid="emergency-handover-writeoff-btn" title="Списание экстренной аптечки «Антишок» со склада (мягкий овердрафт)" leftIcon={isKitWrittenOff ? <Check size={16} /> : <PackageCheck size={16} />}>
-									<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Укладка «Антишок» списана со склада" : "Списать укладку «Антишок» (Склад)"}</span>
+								<DenteButton type="button" variant="secondary" size="md" className={`emergency-copy-act-btn ${isKitWrittenOff ? "teal" : "surface"}`} onClick={onWriteoffAntishockKit} data-testid="emergency-handover-writeoff-btn" title="Списать аптечку «Антишок» со склада (остаток может уйти в минус)" leftIcon={isKitWrittenOff ? <Check size={16} /> : <PackageCheck size={16} />}>
+									<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Аптечка «Антишок» списана" : "Списать аптечку «Антишок»"}</span>
 								</DenteButton>
 							</div>
 						)}
 					</>
 				) : (
 					<DenteButton type="button" variant="destructive" size="md" className="emergency-copy-act-btn danger" onClick={onCopyCheatSheet} data-testid="emergency-copy-cheatsheet-btn" leftIcon={isCopiedCheatSheet ? <Check size={16} /> : <Copy size={16} />}>
-						<span>{isCopiedCheatSheet ? "Скопировано для звонка!" : "Копировать шпаргалку 112"}</span>
+						<span>{isCopiedCheatSheet ? "Скопировано для звонка" : "Копировать шпаргалку 112"}</span>
 					</DenteButton>
 				)}
 			</div>

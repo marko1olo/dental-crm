@@ -316,7 +316,7 @@ describe('Russian Dental Emergency Protocols & Resuscitation Suite', () => {
 			assert.ok(html.includes('Состав аптечки и дозировки 1-й линии'));
 			assert.ok(html.includes('Адреналин 0.1% (Эпинефрин)'));
 			assert.ok(html.includes('Преднизолон 30 мг/мл'));
-			assert.ok(html.includes('Печать Акта (СМП)'));
+			assert.ok(html.includes('Печать акта для скорой'));
 			// Verification that reality simulator antipattern is completely purged:
 			assert.ok(!html.includes('ТАЙМЕР ПОВТОРНОГО ВВЕДЕНИЯ АДРЕНАЛИНА'));
 			assert.ok(!html.includes('30 компрессий : 2 вдоха'));

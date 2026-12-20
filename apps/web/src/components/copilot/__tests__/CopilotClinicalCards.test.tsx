@@ -3,6 +3,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToString } from 'react-dom/server';
 import { PatientProfileCard, ScheduleSlotPickerCard, PrescriptionCard } from '../cards';
+import {
+  UKEP_CERT_REQUIRED_MESSAGE,
+  isPrescriptionUkepSigned,
+  requestPrescriptionUkepSign,
+} from '../cards/PrescriptionCard';
 import { PrescriptionUkepStamp } from '../cards/PrescriptionUkepStamp';
 
 describe('Copilot Clinical Cards', () => {
@@ -80,5 +85,69 @@ describe('Copilot Clinical Cards', () => {
       assert.equal(html.includes('УКЭП'), false, 'Must not claim УКЭП without complete signature metadata');
       assert.ok(html.includes('Не подписано электронной подписью'), 'Must show honest unsigned label');
     }
+  });
+
+  it('never fakes signed status on click without certificate and keeps sign button enabled (Mandate 8e)', () => {
+    const unsignedRx = {
+      series: '77-АА',
+      number: '004823',
+      patientName: 'Сидорова Анна Ивановна',
+      doctorName: 'Д-р Петров И.С.',
+      drugs: [],
+    };
+    const html = renderToString(<PrescriptionCard prescription={unsignedRx} />);
+    assert.ok(html.includes('Не подписано электронной подписью'), 'Unsigned card must render unsigned stamp');
+    assert.ok(html.includes('Подписать УКЭП'));
+    assert.equal(
+      /<button[^>]*data-testid="copilot-rx-sign-btn"[^>]*\sdisabled(?:=|[\s>])/.test(html),
+      false,
+      'Sign button must never be disabled (Mandate 8e)',
+    );
+    assert.equal(isPrescriptionUkepSigned(unsignedRx), false);
+
+    const toasts: Array<{ text: string; type: string }> = [];
+    const noHandlerResult = requestPrescriptionUkepSign(unsignedRx, undefined, (text, type) => {
+      toasts.push({ text, type });
+    });
+    assert.deepEqual(noHandlerResult, {
+      dispatched: false,
+      notice: UKEP_CERT_REQUIRED_MESSAGE,
+    });
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0]?.text, UKEP_CERT_REQUIRED_MESSAGE);
+    assert.equal(isPrescriptionUkepSigned(unsignedRx), false, 'Click without certificate must not mutate signed status');
+
+    let handlerCalls = 0;
+    const withHandlerResult = requestPrescriptionUkepSign(unsignedRx, () => {
+      handlerCalls += 1;
+    }, (text, type) => {
+      toasts.push({ text, type });
+    });
+    assert.equal(handlerCalls, 1);
+    assert.deepEqual(withHandlerResult, { dispatched: true, notice: null });
+    assert.equal(isPrescriptionUkepSigned(unsignedRx), false, 'Signing handler must not locally fake signature');
+
+    const signedRx = {
+      ...unsignedRx,
+      isSignedUkep: true,
+      ukepCertificate: 'REAL-CERT-42',
+      ukepSignedAt: '01.09.2026 11:00',
+    };
+    assert.equal(isPrescriptionUkepSigned(signedRx), true);
+    const signedHtml = renderToString(<PrescriptionCard prescription={signedRx} />);
+    assert.equal(
+      /<button[^>]*data-testid="copilot-rx-sign-btn"[^>]*\sdisabled(?:=|[\s>])/.test(signedHtml),
+      false,
+      'Signed card must not disable button (Mandate 8e)',
+    );
+    let redundantCalls = 0;
+    const alreadySignedResult = requestPrescriptionUkepSign(signedRx, () => {
+      redundantCalls += 1;
+    }, (text, type) => {
+      toasts.push({ text, type });
+    });
+    assert.equal(redundantCalls, 0);
+    assert.equal(alreadySignedResult.dispatched, false);
+    assert.ok(alreadySignedResult.notice?.includes('уже подписан'));
   });
 });

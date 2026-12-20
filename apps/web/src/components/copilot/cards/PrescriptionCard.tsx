@@ -1,16 +1,49 @@
 import React, { useState, useCallback } from "react";
 import { CheckCircle2, PenTool, Pill, Printer, ShieldCheck } from "lucide-react";
-import type { PrescriptionCardProps } from "./types";
+import type { PrescriptionCardProps, PrescriptionData } from "./types";
 import { PrescriptionUkepStamp } from "./PrescriptionUkepStamp";
 import { DenteButton } from "../../ui/index.js";
+import { showToast, type ToastType } from "../../GlobalToast";
+
+export const UKEP_CERT_REQUIRED_MESSAGE =
+  "Подписание доступно после подключения сертификата.";
+
+export function isPrescriptionUkepSigned(prescription: PrescriptionData): boolean {
+  const certificate = prescription.ukepCertificate?.trim() ?? "";
+  const signedAt = prescription.ukepSignedAt?.trim() ?? "";
+  return Boolean(prescription.isSignedUkep && certificate.length > 0 && signedAt.length > 0);
+}
+
+export interface PrescriptionSignRequestResult {
+  dispatched: boolean;
+  notice: string | null;
+}
+
+export function requestPrescriptionUkepSign(
+  prescription: PrescriptionData,
+  onSignUkep: ((prescription: PrescriptionData) => void) | undefined,
+  notify: (text: string, type: ToastType) => void = showToast,
+): PrescriptionSignRequestResult {
+  if (isPrescriptionUkepSigned(prescription)) {
+    const notice = "Документ уже подписан электронной подписью.";
+    notify(notice, "info");
+    return { dispatched: false, notice };
+  }
+  if (!onSignUkep) {
+    notify(UKEP_CERT_REQUIRED_MESSAGE, "info");
+    return { dispatched: false, notice: UKEP_CERT_REQUIRED_MESSAGE };
+  }
+  onSignUkep(prescription);
+  return { dispatched: true, notice: null };
+}
 
 export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
   prescription,
   onPrint,
   onSignUkep,
 }) => {
-  const [isSigned, setIsSigned] = useState<boolean>(Boolean(prescription.isSignedUkep));
-  const [signing, setSigning] = useState<boolean>(false);
+  const isVerifiedDigitalSignature = isPrescriptionUkepSigned(prescription);
+  const [signNotice, setSignNotice] = useState<string | null>(null);
 
   const handlePrint = useCallback(() => {
     if (onPrint) onPrint(prescription);
@@ -18,11 +51,9 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
   }, [onPrint, prescription]);
 
   const handleSign = useCallback(() => {
-    if (isSigned) return;
-    setIsSigned(true);
-    setSigning(false);
-    onSignUkep?.(prescription);
-  }, [isSigned, onSignUkep, prescription]);
+    const result = requestPrescriptionUkepSign(prescription, onSignUkep);
+    setSignNotice(result.notice);
+  }, [onSignUkep, prescription]);
 
   const series = prescription.series || "77-АА";
   const number = prescription.number || "004821";
@@ -85,7 +116,7 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
         <span>Клинический контроль: Совместимость препаратов проверена</span>
       </div>
 
-      <PrescriptionUkepStamp isSigned={isSigned} prescription={prescription} />
+      <PrescriptionUkepStamp isSigned={isVerifiedDigitalSignature} prescription={prescription} />
 
       <div className="copilot-rx-actions">
         <DenteButton
@@ -104,16 +135,24 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
           type="button"
           variant="primary"
           size="md"
-          disabled={isSigned || signing}
-          loading={signing}
           onClick={handleSign}
           className="copilot-rx-sign-btn"
+          data-testid="copilot-rx-sign-btn"
           title="Подписать рецепт усиленной квалифицированной электронной подписью"
-          leftIcon={isSigned ? <CheckCircle2 size={15} /> : <PenTool size={15} />}
+          leftIcon={isVerifiedDigitalSignature ? <CheckCircle2 size={15} /> : <PenTool size={15} />}
         >
-          {isSigned ? "Подписано УКЭП" : signing ? "Подписание..." : "Подписать УКЭП"}
+          {isVerifiedDigitalSignature ? "Подписано УКЭП" : "Подписать УКЭП"}
         </DenteButton>
       </div>
+      {signNotice && (
+        <p
+          className="text-xs text-[var(--muted)] mt-2"
+          role="status"
+          data-testid="copilot-rx-sign-notice"
+        >
+          {signNotice}
+        </p>
+      )}
     </div>
   );
 };

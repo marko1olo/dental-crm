@@ -53,11 +53,11 @@ describe('Wave 53: Emergency Relative Notice & Markup', () => {
 			<EmergencyRescueModal isOpen={true} onClose={() => {}} clinicName="ООО ДЕНТЕ" clinicPhone="+7 (495) 777-88-99" initialPatientName="Петров В. В." />
 		);
 		assert.ok(html.includes('data-testid="emergency-print-act-btn"'));
-		assert.ok(html.includes('Печать Акта (СМП)'));
+		assert.ok(html.includes('Печать акта для скорой'));
 		assert.ok(html.includes('data-testid="emergency-copy-relative-notice-btn"'));
-		assert.ok(html.includes('Извещение родственникам'));
-		assert.ok(html.includes('title="Распечатать Акт оказания экстренной помощи для передачи бригаде СМП (А4)"'));
-		assert.ok(html.includes('title="Скопировать экстренное извещение для родственников в WhatsApp/Telegram"'));
+		assert.ok(html.includes('Сообщение родственникам'));
+		assert.ok(html.includes('title="Распечатать акт для передачи бригаде скорой помощи (А4)"'));
+		assert.ok(html.includes('title="Скопировать сообщение для родственников (для WhatsApp или Telegram)"'));
 	});
 
 	it('renders null when isOpen is false', () => {
