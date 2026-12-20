@@ -133,6 +133,8 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 
 		const clinicKeys = generateEd25519KeyPair();
 		server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			authToken: "relay-bearer-secret",
 			clinicPublicKeys: { "clinic-1": clinicKeys.publicKeyPem },
 			requireEd25519Signatures: true,
@@ -172,6 +174,8 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 		const clinicId = "clinic-stream-50mb";
 
 		server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			authToken: "stream-secret-token",
 			relayPrivateKeyPem: relayKeys.privateKeyPem,
 			relayPublicKeyPem: relayKeys.publicKeyPem,
@@ -327,6 +331,8 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 		const clinicId = "clinic-staff-gate";
 
 		server = createCloudRelayServer({
+			// S09-2: explicit RAM opt-in — these tests exercise relay logic, not PG wiring.
+			controlPlaneAllowInMemory: true,
 			authToken: "staff-relay-token",
 			relayPrivateKeyPem: relayKeys.privateKeyPem,
 			relayPublicKeyPem: relayKeys.publicKeyPem,
