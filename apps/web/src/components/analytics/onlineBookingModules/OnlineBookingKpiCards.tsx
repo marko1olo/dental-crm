@@ -10,11 +10,13 @@ import type {
 interface OnlineBookingKpiCardsProps {
 	readonly onlineSummary: OnlineBookingSummary;
 	readonly comparison: OnlineBookingComparisonData;
+	readonly hasError?: boolean | undefined;
 }
 
 export function OnlineBookingKpiCards({
 	onlineSummary,
 	comparison,
+	hasError = false,
 }: OnlineBookingKpiCardsProps) {
 	return (
 		<div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 sm:gap-2.5">
@@ -24,10 +26,12 @@ export function OnlineBookingKpiCards({
 					<CalendarCheck size={15} className="text-[var(--primary)] shrink-0" />
 				</div>
 				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--ink)] tabular-nums">
-					{comparison.onlineSharePercent}%
+					{hasError ? "—" : `${comparison.onlineSharePercent}%`}
 				</div>
 				<p className="text-[11px] text-[var(--ink-muted)] m-0">
-					{onlineSummary.totalBookings} из {countLabel(comparison.grandTotalBookings, "записи", "записей", "записей")}
+					{hasError
+						? "Данные не загружены"
+						: `${onlineSummary.totalBookings} из ${countLabel(comparison.grandTotalBookings, "записи", "записей", "записей")}`}
 				</p>
 			</div>
 
@@ -37,12 +41,16 @@ export function OnlineBookingKpiCards({
 					<TrendingUp size={15} className="text-[var(--primary)] shrink-0" />
 				</div>
 				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--primary)] tabular-nums">
-					{Number.isFinite(onlineSummary.conversionRatePercent)
-						? onlineSummary.conversionRatePercent.toFixed(1)
-						: "0.0"}%
+					{hasError
+						? "—"
+						: `${Number.isFinite(onlineSummary.conversionRatePercent)
+							? onlineSummary.conversionRatePercent.toFixed(1)
+							: "0.0"}%`}
 				</div>
 				<p className="text-[11px] text-[var(--ink-muted)] m-0">
-					{onlineSummary.totalBookings} записей с {onlineSummary.totalViews} просмотров
+					{hasError
+						? "Нет связи с сервером"
+						: `${onlineSummary.totalBookings} записей с ${onlineSummary.totalViews} просмотров`}
 				</p>
 			</div>
 
@@ -52,14 +60,18 @@ export function OnlineBookingKpiCards({
 					<UserCheck size={15} className="text-[var(--primary)] shrink-0" />
 				</div>
 				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--ink)] tabular-nums">
-					{Number.isFinite(onlineSummary.attendanceRatePercent)
-						? onlineSummary.attendanceRatePercent.toFixed(1)
-						: "0.0"}%
+					{hasError
+						? "—"
+						: `${Number.isFinite(onlineSummary.attendanceRatePercent)
+							? onlineSummary.attendanceRatePercent.toFixed(1)
+							: "0.0"}%`}
 				</div>
 				<p className="text-[11px] text-[var(--ink-muted)] m-0">
-					Неявка: {Number.isFinite(onlineSummary.noShowRatePercent)
-						? onlineSummary.noShowRatePercent.toFixed(1)
-						: "0.0"}% ({onlineSummary.totalNoShow} чел.)
+					{hasError
+						? "Нет данных о явке"
+						: `Неявка: ${Number.isFinite(onlineSummary.noShowRatePercent)
+							? onlineSummary.noShowRatePercent.toFixed(1)
+							: "0.0"}% (${onlineSummary.totalNoShow} чел.)`}
 				</p>
 			</div>
 
@@ -69,17 +81,27 @@ export function OnlineBookingKpiCards({
 					<Banknote size={15} className="text-[var(--primary)] shrink-0" />
 				</div>
 				<div className="text-base sm:text-xl leading-tight font-extrabold text-[var(--ink)] tabular-nums">
-					<DenteMoney kopecks={onlineSummary.totalRevenueKopecks} size="md" align="left" className="text-base sm:text-xl font-extrabold" />
+					{hasError ? (
+						<span className="font-mono tabular-nums text-[var(--ink-muted)]">—</span>
+					) : (
+						<DenteMoney kopecks={onlineSummary.totalRevenueKopecks} size="md" align="left" className="text-base sm:text-xl font-extrabold" />
+					)}
 				</div>
 				<p className="text-[11px] text-[var(--ink-muted)] m-0 flex items-center gap-1 flex-wrap">
-					<span>Ср. чек:</span>
-					<DenteMoney kopecks={onlineSummary.avgCheckKopecks} size="xs" align="left" />
-					<span>· Окупаемость:{" "}
-					{onlineSummary.romiPercent !== null
-						? onlineSummary.romiPercent > 0
-							? `+${onlineSummary.romiPercent}%`
-							: `${onlineSummary.romiPercent}%`
-						: "—"}</span>
+					{hasError ? (
+						<span>Ошибка загрузки выручки</span>
+					) : (
+						<>
+							<span>Ср. чек:</span>
+							<DenteMoney kopecks={onlineSummary.avgCheckKopecks} size="xs" align="left" />
+							<span>· Окупаемость:{" "}
+							{onlineSummary.romiPercent !== null
+								? onlineSummary.romiPercent > 0
+									? `+${onlineSummary.romiPercent}%`
+									: `${onlineSummary.romiPercent}%`
+								: "—"}</span>
+						</>
+					)}
 				</p>
 			</div>
 		</div>

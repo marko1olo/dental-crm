@@ -424,6 +424,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				visitsTotal: sumPayload.appointments.total,
 				rows: sumPayload.revenue.points,
 				doctors: sumPayload.doctors.rows,
+				clinicTimezone,
 			});
 			showToast("Финансовый отчёт выгружен в PDF", "success");
 		} catch (err) {

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Kopecks } from "@dental/shared";
 import { fetchMarketingAttributionApi } from "../../../services/marketingApi";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
 	computeOnlineComparison,
 	computeOnlineSummary,
@@ -52,13 +53,19 @@ export function useOnlineBookingData(
 	const [activeTab, setActiveTab] = useState<
 		"self_booking" | "admin_comparison" | "funnel"
 	>("self_booking");
-	const [channels, setChannels] =
-		useState<readonly SelfBookingChannelMetric[]>(DEFAULT_ONLINE_CHANNELS);
+	const [channels, setChannels] = useState<readonly SelfBookingChannelMetric[]>(() =>
+		isDemoShowcaseMode() ? DEFAULT_ONLINE_CHANNELS : [],
+	);
 	const [adminFunnel, setAdminFunnel] = useState<AdminPhoneFunnelMetric>(
 		DEFAULT_ADMIN_PHONE_FUNNEL,
 	);
-	const [_loading, setLoading] = useState(false);
+	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [reloadTick, setReloadTick] = useState(0);
+
+	const retry = useCallback(() => {
+		setReloadTick((t) => t + 1);
+	}, []);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -102,7 +109,7 @@ export function useOnlineBookingData(
 				}
 			} catch (err) {
 				if (isMounted && !controller.signal.aborted) {
-					setChannels(DEFAULT_ONLINE_CHANNELS);
+					setChannels(isDemoShowcaseMode() ? DEFAULT_ONLINE_CHANNELS : []);
 					setAdminFunnel(DEFAULT_ADMIN_PHONE_FUNNEL);
 					setError(err instanceof Error ? err.message : "Ошибка загрузки данных самозаписи");
 				}
@@ -115,7 +122,7 @@ export function useOnlineBookingData(
 			isMounted = false;
 			controller.abort();
 		};
-	}, [period]);
+	}, [period, reloadTick]);
 
 	const onlineSummary = useMemo(
 		() => computeOnlineSummary(channels, selectedChannelKey),
@@ -138,6 +145,8 @@ export function useOnlineBookingData(
 		adminFunnel,
 		onlineSummary,
 		comparison,
+		loading,
 		error,
+		retry,
 	};
 }

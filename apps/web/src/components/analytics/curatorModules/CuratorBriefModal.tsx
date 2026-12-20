@@ -10,6 +10,7 @@ import {
 	ResponsiveModalSurface,
 } from "../../ui";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import {
 	formatPortalStatusRu,
 	generateCuratorBriefRequest,
@@ -89,13 +90,16 @@ export const CuratorBriefModal: React.FC<CuratorBriefModalProps> = ({
 		]
 			.filter(Boolean)
 			.join("\n");
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(fullText).then(() => {
+		void copyToClinicClipboard(fullText).then((ok) => {
+			if (ok) {
 				setCopied(true);
 				showToast("Тезисы скопированы", "info");
 				window.setTimeout(() => setCopied(false), 1800);
-			});
-		}
+			} else {
+				setCopied(false);
+				showToast("Не удалось скопировать тезисы", "error");
+			}
+		});
 	};
 
 	return (

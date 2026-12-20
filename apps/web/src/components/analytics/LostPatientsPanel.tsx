@@ -90,6 +90,7 @@ export const LostPatientsPanel: React.FC<LostPatientsPanelProps> = ({
 					<LostPatientsRiskList
 						loading={loading}
 						error={error}
+						onRetry={fetchLostPatients}
 						filteredPatients={filteredPatients}
 						openMenuPatientId={openMenuPatientId}
 						onToggleMenu={toggleMenu}

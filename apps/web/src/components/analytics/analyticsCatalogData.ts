@@ -38,7 +38,7 @@ function readStrProp(obj: Record<string, unknown>, key: string): string | undefi
 	const v = obj[key];
 	return typeof v === "string" && v.length > 0 ? v : undefined;
 }
-import { analyticsPeriodLabel } from "./periodMapping";
+import { analyticsPeriodLabel, resolveClinicCalendarTimeZone } from "./periodMapping";
 
 export type AnalyticsPeriod = "day" | "yesterday" | "week" | "month" | "quarter" | "year" | "custom";
 
@@ -479,9 +479,15 @@ export async function fetchClinicAnalyticsSSOT(
 /**
  * Экспорт финансового отчета в формате CSV с UTF-8 BOM для безупречного открытия в Excel.
  */
-export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: string): void {
+export function exportAnalyticsToCsv(
+	data: ClinicAnalyticsSSOT,
+	clinicName?: string,
+	clinicTimezone?: string | null,
+): void {
 	if (typeof window === "undefined" && typeof globalThis.document === "undefined") return;
 
+	const resolvedTz = resolveClinicCalendarTimeZone(clinicTimezone);
+	const now = new Date();
 	const resolvedClinicName = (clinicName || "").trim() || "DENTE CRM";
 	const row = (cells: readonly (string | number | undefined | null)[]): string =>
 		cells.map((c) => escapeCsvCell(c, { delimiter: "," })).join(",");
@@ -491,7 +497,7 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 		row(["Период:", data.periodLabel]),
 		row([
 			"Дата выгрузки:",
-			`${new Date().toLocaleDateString("ru-RU")} ${new Date().toLocaleTimeString("ru-RU")}`,
+			`${now.toLocaleDateString("ru-RU", { timeZone: resolvedTz })} ${now.toLocaleTimeString("ru-RU", { timeZone: resolvedTz })}`,
 		]),
 		row(["Выручка кассы (₽):", kopecksToRubles(data.revenueKopecks)]),
 		row(["Средний чек (₽):", kopecksToRubles(data.averageCheckKopecks)]),
@@ -537,7 +543,7 @@ export function exportAnalyticsToCsv(data: ClinicAnalyticsSSOT, clinicName?: str
 	link.setAttribute("href", url);
 	link.setAttribute(
 		"download",
-		`Dente_Analytics_${data.period}_${formatDateKeyInTimeZone(new Date(), "Europe/Moscow")}.csv`,
+		`Dente_Analytics_${data.period}_${formatDateKeyInTimeZone(now, resolvedTz)}.csv`,
 	);
 	document.body.appendChild(link);
 	link.click();

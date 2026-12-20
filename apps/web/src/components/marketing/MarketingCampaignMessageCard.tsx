@@ -4,10 +4,11 @@
  * Governed by Mandate 8b (<= 120 lines), Mandate 8e & 8am (Consistent Design System).
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { MessageSquare, Copy, Check, Info } from "lucide-react";
 import type { MessageChannel } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 
@@ -35,12 +36,34 @@ export const MarketingCampaignMessageCard: React.FC<MarketingCampaignMessageCard
 	channelRateLabel,
 }) => {
 	const [isCopied, setIsCopied] = useState(false);
+	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (copyTimerRef.current !== null) {
+				clearTimeout(copyTimerRef.current);
+				copyTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const handleCopyText = () => {
-		navigator.clipboard?.writeText(compiledText);
-		setIsCopied(true);
-		showToast("Текст сообщения скопирован в буфер", "info");
-		setTimeout(() => setIsCopied(false), 2000);
+		void copyToClinicClipboard(compiledText).then((ok) => {
+			if (ok) {
+				setIsCopied(true);
+				showToast("Текст сообщения скопирован в буфер", "info");
+				if (copyTimerRef.current !== null) {
+					clearTimeout(copyTimerRef.current);
+				}
+				copyTimerRef.current = setTimeout(() => {
+					setIsCopied(false);
+					copyTimerRef.current = null;
+				}, 1400);
+			} else {
+				setIsCopied(false);
+				showToast("Не удалось скопировать текст сообщения", "error");
+			}
+		});
 	};
 
 	return (

@@ -17,7 +17,7 @@ import { fetchClinicAnalyticsSSOT } from "../analyticsCatalogData";
 import { OnlineBookingConversionPanel } from "../OnlineBookingConversionPanel";
 import type { MarketingMetricsSummary } from "../../leads/funnelTypes/metricTypes";
 import { DenteChartCard } from "../../ui/charts/DenteChartCard";
-import { ChairOccupancyReport } from "../ChairOccupancyReport";
+import { ChairOccupancyReport, buildChairOccupancyHeatmapCells } from "../ChairOccupancyReport";
 import { CuratorDashboard } from "../CuratorDashboard";
 import {
 	ExecutiveDashboard,
@@ -26,8 +26,15 @@ import {
 import { ExecutiveFinancialSummary } from "../ExecutiveFinancialSummary";
 import { LostPatientCard } from "../LostPatientCard";
 import { LostPatientsPanel } from "../LostPatientsPanel";
-import { deriveRecallCohorts } from "../lostPatientsModules/useLostPatientsData";
+import { LostPatientsRiskList } from "../lostPatientsModules/LostPatientsRiskList";
+import { OnlineBookingKpiCards } from "../onlineBookingModules/OnlineBookingKpiCards";
+import {
+	deriveRecallCohorts,
+	resolveRecallCohortMonthParts,
+} from "../lostPatientsModules/useLostPatientsData";
 import { MarketingAttributionDashboard } from "../MarketingAttributionDashboard";
+import { MarketingPromosList } from "../../marketing/MarketingPromosList";
+import { resolveDefaultPromoValidUntil } from "../../marketing/MarketingNewPromoForm";
 import { OnlineBookingChannelsTable } from "../OnlineBookingChannelsTable";
 import { OnlineBookingKpiCards } from "../onlineBookingModules/OnlineBookingKpiCards";
 
@@ -372,5 +379,149 @@ describe("H-71B Analytics & Marketing Polish (08K / ZG-NEON-07)", () => {
 		} finally {
 			globalThis.fetch = originalFetch;
 		}
+	});
+
+	test("New Year midnight 2026-12-31T21:30:00Z respects clinicTimezone in recall cohorts, chair occupancy heatmap, and promo form defaults", () => {
+		setRuntimeDemoMode(false);
+		const newYearEveUtc = new Date("2026-12-31T21:30:00.000Z");
+
+		// 21:30 UTC: в Москве (UTC+3) и Владивостоке (UTC+10) уже 2027-01-01, в UTC ещё 2026-12-31
+		assert.equal(resolveDefaultPromoValidUntil("UTC", newYearEveUtc), "31.12.2026");
+		assert.equal(resolveDefaultPromoValidUntil("Europe/Moscow", newYearEveUtc), "31.12.2027");
+		assert.equal(resolveDefaultPromoValidUntil("Asia/Vladivostok", newYearEveUtc), "31.12.2027");
+
+		// Когорты Recall (-6 месяцев): из января 2027 → июль 2026; из декабря 2026 → июнь 2026
+		assert.equal(resolveRecallCohortMonthParts(newYearEveUtc, "UTC").ym, "2026-06");
+		assert.equal(resolveRecallCohortMonthParts(newYearEveUtc, "Europe/Moscow").ym, "2026-07");
+		assert.equal(resolveRecallCohortMonthParts(newYearEveUtc, "Asia/Vladivostok").ym, "2026-07");
+
+		const cohortsMsk = deriveRecallCohorts([], {
+			now: newYearEveUtc,
+			clinicTimezone: "Europe/Moscow",
+		});
+		assert.ok(cohortsMsk[0]?.cohortKey.startsWith("2026-07-"));
+
+		// Загрузка кресел: 2026-12-31T21:30:00Z — это 2027-01-01 00:30 MSK, для дня "2027-01-01" (MSK) попадает,
+		// а 10:00 MSK = 07:00 UTC на 2027-01-01 в UTC относится к следующему дню, а во Владивостоке уже 17:00.
+		const apptMskMorning = new Date("2027-01-01T07:00:00.000Z"); // 10:00 MSK (Пт, dayIndex=4), 17:00 VLAT
+		const mskDayNow = new Date("2027-01-01T15:00:00.000Z").getTime();
+		const mskCells = buildChairOccupancyHeatmapCells(
+			[
+				{
+					startsAt: apptMskMorning,
+					endsAt: new Date(apptMskMorning.getTime() + 60 * 60_000),
+					status: "scheduled",
+					chairId: "chair-1",
+				},
+			],
+			1,
+			"day",
+			mskDayNow,
+			"Europe/Moscow",
+		);
+		const mskHour10 = mskCells.find((c) => c.dayIndex === 4 && c.hour === 10);
+		assert.ok(mskHour10 && mskHour10.valuePct === 100);
+
+		const vlatDayNow = new Date("2027-01-01T12:00:00.000Z").getTime(); // 22:00 VLAT 2027-01-01
+		const vlatCells = buildChairOccupancyHeatmapCells(
+			[
+				{
+					startsAt: apptMskMorning,
+					endsAt: new Date(apptMskMorning.getTime() + 60 * 60_000),
+					status: "scheduled",
+					chairId: "chair-1",
+				},
+			],
+			1,
+			"day",
+			vlatDayNow,
+			"Asia/Vladivostok",
+		);
+		const vlatHour17 = vlatCells.find((c) => c.dayIndex === 4 && c.hour === 17);
+		assert.ok(vlatHour17 && vlatHour17.valuePct === 100);
+
+		// В 15:00 UTC во Владивостоке (UTC+10) уже 2027-01-02 01:00, поэтому приём от 2027-01-01T07:00Z не должен попадать в "Сегодня"
+		const vlatNextDayCells = buildChairOccupancyHeatmapCells(
+			[
+				{
+					startsAt: apptMskMorning,
+					endsAt: new Date(apptMskMorning.getTime() + 60 * 60_000),
+					status: "scheduled",
+					chairId: "chair-1",
+				},
+			],
+			1,
+			"day",
+			mskDayNow,
+			"Asia/Vladivostok",
+		);
+		assert.equal(vlatNextDayCells.length, 0);
+	});
+
+	test("Error states render honest retry banners and avoid fake 0%/0₽ metrics in OnlineBookingKpiCards, LostPatientsRiskList, and MarketingPromosList", () => {
+		const kpiErrHtml = renderToStaticMarkup(
+			React.createElement(OnlineBookingKpiCards, {
+				onlineSummary: {
+					totalViews: 0,
+					totalSlotSelected: 0,
+					totalBookings: 0,
+					totalAttended: 0,
+					totalNoShow: 0,
+					totalPaid: 0,
+					totalRevenueKopecks: 0 as never,
+					totalSpentKopecks: 0 as never,
+					conversionRatePercent: 0,
+					attendanceRatePercent: 0,
+					noShowRatePercent: 0,
+					avgCheckKopecks: 0 as never,
+					romiPercent: null,
+				},
+				comparison: {
+					onlineBookings: 0,
+					adminPhoneBookings: 0,
+					grandTotalBookings: 0,
+					onlineSharePercent: 0,
+					onlineAttended: 0,
+					adminAttended: 0,
+					onlineNoShowRatePercent: 0,
+					adminNoShowRatePercent: 0,
+					onlineRevenueKopecks: 0 as never,
+					adminRevenueKopecks: 0 as never,
+					savedAdminMinutes: 0,
+					savedHours: 0,
+				},
+				hasError: true,
+			}),
+		);
+		assert.ok(kpiErrHtml.includes("Данные не загружены"));
+		assert.equal(kpiErrHtml.includes(">0%<"), false);
+
+		const lostErrHtml = renderToStaticMarkup(
+			React.createElement(LostPatientsRiskList, {
+				loading: false,
+				error: "Ошибка загрузки (500)",
+				onRetry: () => {},
+				filteredPatients: [],
+				openMenuPatientId: null,
+				onToggleMenu: () => {},
+				onOpenCard: () => {},
+				onGenerateOffer: () => {},
+			}),
+		);
+		assert.ok(lostErrHtml.includes('data-testid="lost-patients-error-banner"'));
+		assert.ok(lostErrHtml.includes("Повторить"));
+
+		const promosErrHtml = renderToStaticMarkup(
+			React.createElement(MarketingPromosList, {
+				promos: [],
+				selectedPromoId: null,
+				loadError: "Сервер акций недоступен",
+				onRetryLoad: () => {},
+				onSelectPromo: () => {},
+				onOpenNewPromoModal: () => {},
+			}),
+		);
+		assert.ok(promosErrHtml.includes("Не удалось загрузить акции"));
+		assert.ok(promosErrHtml.includes("Повторить"));
 	});
 });

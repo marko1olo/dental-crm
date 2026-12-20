@@ -8,7 +8,11 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Armchair, CalendarClock, Printer, RefreshCw } from "lucide-react";
+import { AlertCircle, Armchair, CalendarClock, Printer, RefreshCw } from "lucide-react";
+import {
+	getClinicDayBoundsUtc,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../store/appStore";
 import { parseJsonEnvelope, isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
@@ -38,7 +42,7 @@ import {
 	type HeatmapCellDatum,
 } from "../ui/charts";
 import { getOccupancyStatus } from "./analyticsCatalogData";
-import { ALL_TIME_FROM_ISO, todayIso } from "./periodMapping";
+import { ALL_TIME_FROM_ISO, resolveClinicCalendarTimeZone, todayIso } from "./periodMapping";
 import {
 	isChairBarUnderCorridor,
 	navigateToScheduleFreeSlots,
@@ -146,11 +150,20 @@ function parseChairRows(raw: unknown): ChairLoadApiRow[] {
 	});
 }
 
-function resolvePeriodStartMs(period: OccupancyPeriod, nowMs: number): number {
+function getZonedDayKey(ms: number, timeZone: string): string {
+	const parts = getClinicWallClockParts(ms, timeZone);
+	return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
+function resolvePeriodStartMs(
+	period: OccupancyPeriod,
+	nowMs: number,
+	clinicTimezone?: string | null,
+): number {
 	if (period === "custom") return 0; // R30 MC-7: «Всё время» — вся история
-	const dt = new Date(nowMs);
 	if (period === "day") {
-		return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+		const tz = resolveClinicCalendarTimeZone(clinicTimezone);
+		return getClinicDayBoundsUtc(getZonedDayKey(nowMs, tz), tz).startUtc.getTime();
 	}
 	if (period === "week") return nowMs - 7 * 24 * 60 * 60 * 1000;
 	if (period === "month") return nowMs - 30 * 24 * 60 * 60 * 1000;
@@ -167,9 +180,12 @@ export function buildChairOccupancyHeatmapCells(
 	chairsCount: number,
 	period: OccupancyPeriod,
 	nowMs = Date.now(),
+	clinicTimezone?: string | null,
 ): HeatmapCellDatum[] {
 	const safeChairs = Math.max(1, chairsCount);
-	const startMs = resolvePeriodStartMs(period, nowMs);
+	const tz = resolveClinicCalendarTimeZone(clinicTimezone);
+	const startMs = resolvePeriodStartMs(period, nowMs, tz);
+	const todayDayKey = period === "day" ? getZonedDayKey(nowMs, tz) : null;
 	const slotMinutesMap = new Map<string, number>();
 	const slotActiveCountMap = new Map<string, number>();
 	const observedDaysByWeekday = new Map<number, Set<string>>();
@@ -185,19 +201,22 @@ export function buildChairOccupancyHeatmapCells(
 		const ms = start.getTime();
 		if (ms < startMs || ms > nowMs) continue;
 
+		const parts = getClinicWallClockParts(ms, tz);
+		const dateKey = `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+		if (todayDayKey && dateKey !== todayDayKey) continue;
+
 		const end = appt.endsAt ? new Date(appt.endsAt) : new Date(ms + 60 * 60 * 1000);
 		const durationMin = Math.max(
 			15,
 			Math.min(240, Math.round((end.getTime() - ms) / 60000) || 60),
 		);
-		const jsDay = start.getDay();
+		const jsDay = parts.weekday;
 		const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
-		const dateKey = `${start.getFullYear()}-${start.getMonth() + 1}-${start.getDate()}`;
 		const daySet = observedDaysByWeekday.get(dayIndex) ?? new Set<string>();
 		daySet.add(dateKey);
 		observedDaysByWeekday.set(dayIndex, daySet);
 
-		const startHour = start.getHours();
+		const startHour = parts.hour;
 		if (startHour < 9 || startHour > 20) continue;
 
 		matchedAppointments += 1;
@@ -315,6 +334,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	);
 	const [heatmapMode, setHeatmapMode] = useState<HeatmapViewMode>("occupancy");
 	const [loading, setLoading] = useState<boolean>(true);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [chairs, setChairs] = useState<ChairLoadItem[]>([]);
 	const [basis, setBasis] = useState<ChairLoadBasis | null>(null);
 	const [noShowHeatmap, setNoShowHeatmap] = useState<NoShowHeatmapData | undefined>(undefined);
@@ -335,6 +355,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 
 	const fetchChairs = useCallback(async (p: string) => {
 		setLoading(true);
+		setLoadError(null);
 		try {
 			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
 			const periodQuery =
@@ -402,6 +423,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 
 				setChairs(mappedRows);
 				setBasis(b);
+				setLoadError(null);
 				setLoading(false);
 				return;
 			}
@@ -412,6 +434,11 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				{ module: "ChairOccupancyReport" },
 			);
 			if (!isDemoShowcaseMode()) {
+				const statusMsg =
+					occRes.status === "fulfilled"
+						? `Не удалось загрузить загрузку кресел (HTTP ${occRes.value.status})`
+						: "Не удалось загрузить загрузку кресел. Проверьте подключение к серверу.";
+				setLoadError(statusMsg);
 				showToast("Не удалось загрузить загрузку кресел", "error");
 			}
 		} catch (err: unknown) {
@@ -421,6 +448,11 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				{ module: "ChairOccupancyReport" },
 			);
 			if (!isDemoShowcaseMode()) {
+				setLoadError(
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить загрузку кресел",
+				);
 				showToast("Не удалось загрузить загрузку кресел", "error");
 			}
 		}
@@ -478,7 +510,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			setNoShowHeatmap(undefined);
 		}
 		setLoading(false);
-	}, []);
+	}, [clinicTimezone]);
 
 	useEffect(() => {
 		void fetchChairs(activePeriod);
@@ -528,10 +560,12 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			appointmentsSource,
 			chairsCountForGrid,
 			activePeriod,
+			Date.now(),
+			typeof clinicTimezone === "string" ? clinicTimezone : undefined,
 		);
 		if (liveCells.length > 0) return liveCells;
 		return isDemoShowcaseMode() ? buildDemoOccupancyHeatmapCells(chairsCountForGrid) : [];
-	}, [activePeriod, appointmentsSource, chairsCountForGrid]);
+	}, [activePeriod, appointmentsSource, chairsCountForGrid, clinicTimezone]);
 
 	const noShowCells = useMemo(
 		() => mapNoShowHeatmapToGridCells(noShowHeatmap, chairsCountForGrid),
@@ -693,36 +727,59 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				</div>
 			)}
 
+			{loadError && !loading && (
+				<div
+					className="p-3.5 rounded-xl border border-[var(--danger-line,var(--danger-soft))] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-between gap-3 text-sm"
+					role="alert"
+					data-testid="chair-occupancy-error-banner"
+				>
+					<div className="flex items-center gap-2 min-w-0">
+						<AlertCircle className="w-4 h-4 shrink-0" />
+						<span className="truncate">{loadError}</span>
+					</div>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => void fetchChairs(activePeriod)}
+						clinicalAutonomy
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			)}
+
 			<div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
 				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] mb-1">
 						<span>Средняя загрузка клиники</span>
-						<DenteBadge tone={clinicStatusMeta.tone}>
-							{clinicStatus === "optimal" ? `Норма ${corridorSpanLabel}` : clinicStatusMeta.label}
-						</DenteBadge>
+						{!loadError && (
+							<DenteBadge tone={clinicStatusMeta.tone}>
+								{clinicStatus === "optimal" ? `Норма ${corridorSpanLabel}` : clinicStatusMeta.label}
+							</DenteBadge>
+						)}
 					</div>
 					<div className="text-xl font-bold text-[var(--ink)] tabular-nums">
-						{loading ? "..." : `${clinicAvgUtilization}%`}
+						{loading || loadError ? "—" : `${clinicAvgUtilization}%`}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-						Кресел в работе: {chairs.length}
+						{loadError ? "Данные не загружены" : `Кресел в работе: ${chairs.length}`}
 					</div>
 				</div>
 
 				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
 					<div className="text-xs text-[var(--ink-muted)] mb-1">Часов в плане (база)</div>
 					<div className="text-xl font-bold text-[var(--ink)] tabular-nums">
-						{loading ? "..." : `${totalPlanned} ч.`}
+						{loading || loadError ? "—" : `${totalPlanned} ч.`}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-						{basis?.workingDays || 0} смен по {Math.round((basis?.minutesPerDay || 720) / 60)} ч.
+						{loadError ? "Нет связи с сервером" : `${basis?.workingDays || 0} смен по ${Math.round((basis?.minutesPerDay || 720) / 60)} ч.`}
 					</div>
 				</div>
 
 				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
 					<div className="text-xs text-[var(--ink-muted)] mb-1">Отработано часов</div>
 					<div className="text-xl font-bold text-[var(--ink)] tabular-nums">
-						{loading ? "..." : `${totalWorked} ч.`}
+						{loading || loadError ? "—" : `${totalWorked} ч.`}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
 						Фактическое время приёмов
@@ -732,7 +789,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
 					<div className="text-xs text-[var(--ink-muted)] mb-1">Свободные окна (часы)</div>
 					<div className="text-xl font-bold text-[var(--warn-fg)] tabular-nums">
-						{loading ? "..." : `${totalFree} ч.`}
+						{loading || loadError ? "—" : `${totalFree} ч.`}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
 						Резерв для дозаписи пациентов

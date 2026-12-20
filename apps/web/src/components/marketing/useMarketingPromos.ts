@@ -29,29 +29,57 @@ export function useMarketingPromos() {
 		isDemo ? (DEFAULT_MARKETING_PROMOS[0]?.id ?? "") : "",
 	);
 	const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+	const [loadError, setLoadError] = useState<string | null>(null);
+
+	const reloadPromos = useCallback(async () => {
+		setLoadError(null);
+		try {
+			const list = await fetchMarketingPromosApi();
+			if (list.length > 0) {
+				setPromos(list);
+				setSelectedPromoId((prev) => prev || list[0]?.id || "");
+			}
+		} catch (err) {
+			const msg =
+				err instanceof Error && err.message
+					? err.message
+					: "Не удалось загрузить акции клиники";
+			setLoadError(msg);
+			clientLogger.error("[useMarketingPromos] Ошибка загрузки акций клиники:", err);
+			showToast("Не удалось загрузить акции клиники", "error", 6000, {
+				label: "Повторить",
+				onAction: () => { void reloadPromos(); },
+			});
+		}
+	}, []);
 
 	// Подгрузка акций из PostgreSQL 18 при монтировании
 	useEffect(() => {
 		let cancelled = false;
-		async function loadPromosFromServer() {
-			try {
-				const list = await fetchMarketingPromosApi();
+		setLoadError(null);
+		fetchMarketingPromosApi()
+			.then((list) => {
 				if (cancelled || list.length === 0) return;
 				setPromos(list);
 				setSelectedPromoId((prev) => prev || list[0]?.id || "");
-			} catch (err) {
+			})
+			.catch((err) => {
+				if (cancelled) return;
+				const msg =
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить акции клиники";
+				setLoadError(msg);
 				clientLogger.error("[useMarketingPromos] Ошибка загрузки акций клиники:", err);
 				showToast("Не удалось загрузить акции клиники", "error", 6000, {
 					label: "Повторить",
-					onAction: () => { void loadPromosFromServer(); },
+					onAction: () => { void reloadPromos(); },
 				});
-			}
-		}
-		void loadPromosFromServer();
+			});
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [reloadPromos]);
 
 	const selectedPromo = promos.find((p) => p.id === selectedPromoId) || promos[0];
 
@@ -111,6 +139,8 @@ export function useMarketingPromos() {
 		setSelectedPromoId,
 		isNewModalOpen,
 		setIsNewModalOpen,
+		loadError,
+		reloadPromos,
 		handleTogglePromoStatus,
 		handleSaveNewPromo,
 	};

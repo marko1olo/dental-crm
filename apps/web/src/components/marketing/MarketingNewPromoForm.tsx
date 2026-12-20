@@ -5,6 +5,12 @@
 
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../store/appStore";
 import type { MarketingPromo } from "./marketingTypes";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -16,15 +22,31 @@ export interface MarketingNewPromoFormProps {
 	readonly onClose: () => void;
 }
 
+export function resolveDefaultPromoValidUntil(
+	clinicTimezone?: string | null,
+	now: Date = new Date(),
+): string {
+	const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const { year } = getClinicWallClockParts(now, tz);
+	return `31.12.${year}`;
+}
+
 export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 	onSave,
 	onClose,
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const defaultValidUntil = resolveDefaultPromoValidUntil(
+		typeof clinicTimezone === "string" ? clinicTimezone : undefined,
+	);
 	const [title, setTitle] = useState("");
 	const [promoCode, setPromoCode] = useState("");
 	const [category, setCategory] = useState("Профилактика и гигиена");
 	const [discountText, setDiscountText] = useState("");
-	const [validUntil, setValidUntil] = useState("31.12.2026");
+	const [validUntil, setValidUntil] = useState(defaultValidUntil);
 	const [minInvoiceRub, setMinInvoiceRub] = useState(3000);
 	const [description, setDescription] = useState("");
 	const [templateSms, setTemplateSms] = useState(
@@ -45,7 +67,7 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 			category,
 			discountText: discountText.trim() || "Специальная цена",
 			promoCode: trimmedCode,
-			validUntil: validUntil || "31.12.2026",
+			validUntil: validUntil || defaultValidUntil,
 			minInvoiceRub: Number(minInvoiceRub) || 0,
 			description: description.trim() || "Индивидуальное специальное предложение клиники.",
 			conditions: ["По предварительной записи", "Не суммируется с другими спецпредложениями"],
@@ -112,7 +134,7 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 					type="text"
 					value={validUntil}
 					onChange={(e) => setValidUntil(e.target.value)}
-					placeholder="31.12.2026"
+					placeholder={defaultValidUntil}
 				/>
 				<DenteInput
 					id="promo-min-invoice"

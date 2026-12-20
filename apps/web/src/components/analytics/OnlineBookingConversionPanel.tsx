@@ -1,8 +1,9 @@
 import React from "react";
+import { AlertCircle } from "lucide-react";
 import "./executiveDashboard.css";
 import "./onlineBookingAnalytics.css";
 import { type ClinicMode, useSettingsStore } from "../../store/settingsStore";
-import { DenteSegmented } from "../ui";
+import { DenteButton, DenteSegmented } from "../ui";
 import { OnlineBookingAdminComparison } from "./OnlineBookingAdminComparison";
 import { OnlineBookingChannelsTable } from "./OnlineBookingChannelsTable";
 import { OnlineBookingFunnelView } from "./OnlineBookingFunnelView";
@@ -37,6 +38,9 @@ export function OnlineBookingConversionPanel({
 		adminFunnel,
 		onlineSummary,
 		comparison,
+		loading,
+		error,
+		retry,
 	} = useOnlineBookingData(externalPeriod, onPeriodChange);
 	const effectiveActiveTab = isSoloDoctor && activeTab === "admin_comparison" ? "self_booking" : activeTab;
 
@@ -78,7 +82,23 @@ export function OnlineBookingConversionPanel({
 
 	return (
 		<div className="space-y-2 sm:space-y-3 max-md:pb-24" data-testid="online-booking-conversion-panel">
-			<OnlineBookingKpiCards onlineSummary={onlineSummary} comparison={comparison} />
+			{error && !loading && (
+				<div
+					className="p-3.5 rounded-xl border border-[var(--danger-line,var(--danger-soft))] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-between gap-3 text-sm"
+					role="alert"
+					data-testid="online-booking-error-banner"
+				>
+					<div className="flex items-center gap-2 min-w-0">
+						<AlertCircle className="w-4 h-4 shrink-0" />
+						<span className="truncate">{error}</span>
+					</div>
+					<DenteButton variant="secondary" size="sm" onClick={retry} clinicalAutonomy>
+						Повторить
+					</DenteButton>
+				</div>
+			)}
+
+			<OnlineBookingKpiCards onlineSummary={onlineSummary} comparison={comparison} hasError={Boolean(error)} />
 
 			{effectiveActiveTab === "self_booking" && (
 				<OnlineBookingChannelsTable

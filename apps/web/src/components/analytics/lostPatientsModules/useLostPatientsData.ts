@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
 import { deriveLocalLostPatients } from "./deriveLocalLostPatients";
 import {
@@ -14,7 +20,46 @@ import {
 } from "../analyticsWidgetData.js";
 import type { LostPatientRow } from "./lostPatientTypes";
 
-export function deriveRecallCohorts(patients: readonly LostPatientRow[]): RecallCohortData[] {
+const RU_MONTH_NAMES = [
+	"январь",
+	"февраль",
+	"март",
+	"апрель",
+	"май",
+	"июнь",
+	"июль",
+	"август",
+	"сентябрь",
+	"октябрь",
+	"ноябрь",
+	"декабрь",
+] as const;
+
+export function resolveRecallCohortMonthParts(
+	now: Date = new Date(),
+	clinicTimezone?: string | null,
+): {
+	readonly ym: string;
+	readonly monthLabel: string;
+} {
+	const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const parts = getClinicWallClockParts(now, tz);
+	const totalMonths = parts.year * 12 + (parts.month - 1) - 6;
+	const targetYear = Math.floor(totalMonths / 12);
+	const targetMonthIndex = ((totalMonths % 12) + 12) % 12;
+	const ym = `${targetYear}-${String(targetMonthIndex + 1).padStart(2, "0")}`;
+	const monthLabel = `${RU_MONTH_NAMES[targetMonthIndex] ?? "январь"} ${targetYear} г.`;
+	return { ym, monthLabel };
+}
+
+export function deriveRecallCohorts(
+	patients: readonly LostPatientRow[],
+	options?: {
+		readonly now?: Date | undefined;
+		readonly clinicTimezone?: string | null | undefined;
+	},
+): RecallCohortData[] {
 	const categories: { key: CohortTreatmentCategory; label: string; demoEstRevKop: number }[] = [
 		{ key: "sanitation", label: "Санация полости рта", demoEstRevKop: 650_000 },
 		{ key: "implantation", label: "Имплантация", demoEstRevKop: 2_500_000 },
@@ -23,9 +68,10 @@ export function deriveRecallCohorts(patients: readonly LostPatientRow[]): Recall
 	];
 	const isDemo = isDemoShowcaseMode();
 
-	const now = new Date();
-	const prev6mDate = new Date(now.getFullYear(), now.getMonth() - 6, 1);
-	const prev6mName = prev6mDate.toLocaleString("ru-RU", { month: "long", year: "numeric" });
+	const { ym: prev6mYm, monthLabel: prev6mName } = resolveRecallCohortMonthParts(
+		options?.now,
+		options?.clinicTimezone,
+	);
 
 	const cohorts: RecallCohortData[] = [];
 
@@ -34,7 +80,7 @@ export function deriveRecallCohorts(patients: readonly LostPatientRow[]): Recall
 		const total = catPatients.length;
 		if (total === 0) {
 			cohorts.push({
-				cohortKey: `${prev6mDate.toISOString().slice(0, 7)}-${cat.key}`,
+				cohortKey: `${prev6mYm}-${cat.key}`,
 				cohortLabel: `${prev6mName} (${cat.label})`,
 				cohortMonth: prev6mName,
 				category: cat.key,
@@ -59,7 +105,7 @@ export function deriveRecallCohorts(patients: readonly LostPatientRow[]): Recall
 
 		const rates = calculateRecallRates(total, returned6m, returned12m);
 		cohorts.push({
-			cohortKey: `${prev6mDate.toISOString().slice(0, 7)}-${cat.key}`,
+			cohortKey: `${prev6mYm}-${cat.key}`,
 			cohortLabel: `${prev6mName} (${cat.label})`,
 			cohortMonth: prev6mName,
 			category: cat.key,
@@ -79,6 +125,9 @@ export function deriveRecallCohorts(patients: readonly LostPatientRow[]): Recall
 
 export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = []) {
 	const dashboard = useAppStore((s) => s.dashboard);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [patients, setPatients] = useState<LostPatientRow[]>([]);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
@@ -110,10 +159,23 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 			} else {
 				setPatients([]);
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn(
+				"Failed to fetch lost patients from API, falling back to local cache if available",
+				err,
+				{ module: "useLostPatientsData" },
+			);
 			const derived = deriveLocalLostPatients(dashboard);
 			setPatients(derived);
-			setError(null);
+			if (isDemoShowcaseMode() || derived.length > 0) {
+				setError(null);
+			} else {
+				setError(
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить данные удержания пациентов",
+				);
+			}
 		} finally {
 			setLoading(false);
 		}
@@ -127,8 +189,10 @@ export function useLostPatientsData(inputRecallCohorts: RecallCohortData[] = [])
 		if (Array.isArray(inputRecallCohorts) && inputRecallCohorts.length > 0) {
 			return inputRecallCohorts;
 		}
-		return deriveRecallCohorts(patients);
-	}, [inputRecallCohorts, patients]);
+		return deriveRecallCohorts(patients, {
+			clinicTimezone: typeof clinicTimezone === "string" ? clinicTimezone : undefined,
+		});
+	}, [clinicTimezone, inputRecallCohorts, patients]);
 
 	const filteredPatients = useMemo(
 		() => filterLostPatients(patients, searchQuery, categoryFilter, riskBandFilter),

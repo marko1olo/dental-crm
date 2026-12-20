@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Zap } from "lucide-react";
+import { AlertCircle, ArrowLeft, Zap } from "lucide-react";
 import { OnlineBookingConversionPanel, type OnlineBookingPeriod } from "./OnlineBookingConversionPanel";
 import { MarketingRomiTable } from "../marketing/MarketingRomiTable";
 import { MarketingAttributionHeader } from "./marketingModules/MarketingAttributionHeader";
@@ -18,6 +18,7 @@ export function MarketingAttributionDashboard() {
 	const [showAutopilotCockpit, setShowAutopilotCockpit] = useState(false);
 	const [ownBaseReport, setOwnBaseReport] = useState<AttributedPaymentsReportDto | null>(null);
 	const [ownBaseError, setOwnBaseError] = useState<string | null>(null);
+	const [ownBaseReloadTick, setOwnBaseReloadTick] = useState(0);
 
 	useEffect(() => {
 		if (!hasAuthenticatedSession()) return;
@@ -38,7 +39,7 @@ export function MarketingAttributionDashboard() {
 				);
 			});
 		return () => controller.abort();
-	}, []);
+	}, [ownBaseReloadTick]);
 
 	if (showAutopilotCockpit) {
 		return (
@@ -84,7 +85,25 @@ export function MarketingAttributionDashboard() {
 						data-testid="marketing-autopilot-own-base-card"
 					>
 						{ownBaseError ? (
-							<span className="text-xs text-[var(--bad-fg)]">{ownBaseError}</span>
+							<div
+								className="flex items-center gap-1.5 text-xs text-[var(--bad-fg)]"
+								role="alert"
+								data-testid="marketing-autopilot-error-banner"
+							>
+								<AlertCircle className="w-3.5 h-3.5 shrink-0" />
+								<span>{ownBaseError}</span>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									type="button"
+									onClick={() => {
+										setOwnBaseError(null);
+										setOwnBaseReloadTick((t) => t + 1);
+									}}
+								>
+									Повторить
+								</DenteButton>
+							</div>
 						) : ownBaseReport && ownBaseReport.summary.netAttributedKopecks > 0 ? (
 							<DenteMoney
 								kopecks={ownBaseReport.summary.netAttributedKopecks}

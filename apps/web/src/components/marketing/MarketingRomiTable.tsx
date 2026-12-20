@@ -5,7 +5,7 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { CheckCircle2, HelpCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, HelpCircle } from "lucide-react";
 import { type AdvertisingChannelMetric, kopecksToRubles } from "@dental/shared";
 import { MarketingRomiKpiStrip, formatAppointmentsCount } from "./MarketingRomiKpiStrip.js";
 import { MarketingRomiAddChannelForm } from "./MarketingRomiAddChannelForm.js";
@@ -60,6 +60,8 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 		summary,
 		calculatedMetrics,
 		syncMessage,
+		loadError,
+		reloadFromServer,
 		getInputValue,
 		handleInputChange,
 		handleInputBlur,
@@ -252,6 +254,27 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 				isAddingChannel={isAddingChannel}
 				onToggleAddChannel={() => setIsAddingChannel(!isAddingChannel)}
 			/>
+
+			{loadError && (
+				<div
+					className="p-3 rounded-xl border border-[var(--danger-line,var(--danger-soft))] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-between gap-3 text-sm mb-3"
+					role="alert"
+					data-testid="romi-error-banner"
+				>
+					<div className="flex items-center gap-2 min-w-0">
+						<AlertCircle className="w-4 h-4 shrink-0" />
+						<span className="truncate">{loadError}</span>
+					</div>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={reloadFromServer}
+						clinicalAutonomy
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			)}
 
 			{syncMessage && (
 				<div className="romi-sync-banner" data-testid="romi-sync-banner">

@@ -334,7 +334,7 @@ export const DoctorPayrollReport: React.FC<DoctorPayrollReportProps> = ({
 
 	const handleExportPdf = () => {
 		const periodLabel = PERIOD_LABELS[activePeriod] ?? activePeriod;
-		exportDoctorPayrollReportPdf(rows, assistantRows, roleTab, periodLabel);
+		exportDoctorPayrollReportPdf(rows, assistantRows, roleTab, periodLabel, undefined, clinicTimezone);
 	};
 
 	const totalAssistantShifts = assistantRows.reduce((acc, r) => acc + r.shiftsCount, 0);

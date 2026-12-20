@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
 	calculateDmsGuaranteeSplit,
 	calculateRegistryTotals,
+	type ClinicLegalInfo,
 	DMS_INSURANCE_COMPANIES_CATALOG,
 	dmsGuaranteeLetterSchema,
 	type DmsGuaranteeLetter,
@@ -27,8 +28,10 @@ import {
 	generateBilateralAcceptanceActHtml,
 	generateUuidV7,
 	kopecksToRubles,
+	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore.js";
 import {
 	extractErrorMessageFromPayload,
 	isPlainRecord,
@@ -118,6 +121,44 @@ export function useDmsStudioState({
 	onApplySplitToCashbox,
 }: UseDmsStudioStateOptions) {
 	const isDemo = isDemoShowcaseMode();
+	const storeClinicProfile = useAppStore(
+		(s) => s.clinicProfileDraft ?? s.dashboard?.clinicSettings?.profile,
+	);
+	const resolvedTz = resolveValidIanaTimeZone(storeClinicProfile?.timezone, "Europe/Moscow");
+	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
+	const currentYear = todayYmd.slice(0, 4);
+	const currentMonth = todayYmd.slice(5, 7);
+	const resolvedClinicLegalInfo: ClinicLegalInfo = useMemo(() => {
+		const hasStoreData = Boolean(
+			storeClinicProfile?.legalName?.trim() ||
+			storeClinicProfile?.clinicName?.trim() ||
+			storeClinicProfile?.inn?.trim(),
+		);
+		if (hasStoreData) {
+			return {
+				name:
+					storeClinicProfile?.legalName?.trim() ||
+					storeClinicProfile?.clinicName?.trim() ||
+					"Наименование клиники не указано",
+				inn: storeClinicProfile?.inn?.trim() || "",
+				ogrn: storeClinicProfile?.ogrn?.trim() || "",
+				address: storeClinicProfile?.address?.trim() || "",
+				chiefDoctor: "",
+				headNurse: "",
+			};
+		}
+		if (isDemo) {
+			return DEFAULT_CLINIC_PROFILE;
+		}
+		return {
+			name: "Наименование клиники не указано",
+			inn: "",
+			ogrn: "",
+			address: "",
+			chiefDoctor: "",
+			headNurse: "",
+		};
+	}, [isDemo, storeClinicProfile]);
 
 	const [activeTab, setActiveTab] = useState<"split" | "policies" | "registry">(initialTab);
 	const [contracts, setContracts] = useState<Array<{ id: string; companyName: string; insurerKey?: string }>>([]);
@@ -172,9 +213,9 @@ export function useDmsStudioState({
 				policyNumber: patient.policyNumber || "ДМС-2026-998811",
 				insurerKey: ins.id,
 				insurerName: ins.shortNameRu,
-				issueDate: todayDateKeyInTimeZone(),
-				validFrom: todayDateKeyInTimeZone(),
-				validUntil: `${new Date().getFullYear()}-12-31`,
+				issueDate: todayYmd,
+				validFrom: todayYmd,
+				validUntil: `${currentYear}-12-31`,
 				patientBirthDate: patient.birthDate || "1990-04-15",
 				maxCoverageRub: 50000,
 				usedAmountRub: 8400,
@@ -191,13 +232,13 @@ export function useDmsStudioState({
 				notes: "Согласовано терапевтическое лечение зуба 16 и визиография",
 			},
 		];
-	}, [isDemo, patient, availableInsurers]);
+	}, [isDemo, patient, availableInsurers, todayYmd, currentYear]);
 
 	const [letters, setLetters] = useState<DmsGuaranteeLetter[]>(initialLetters);
 	const [activeLetterId, setActiveLetterId] = useState<string>(initialLetters[0]?.id || "g-let-1");
 	const selectedLetter = letters.find((l) => l.id === activeLetterId) || letters[0];
 
-	const [newLetterNumber, setNewLetterNumber] = useState<string>("ГП-2026-002");
+	const [newLetterNumber, setNewLetterNumber] = useState<string>(`ГП-${currentYear}-002`);
 	const [newLetterLimitRub, setNewLetterLimitRub] = useState<number>(50000);
 	const [liveRegistryRecords, setLiveRegistryRecords] = useState<readonly DmsRegistryServiceRecord[]>([]);
 
@@ -408,12 +449,12 @@ export function useDmsStudioState({
 		const insurerTitle = selectedLetter?.insurerName || selectedLetter?.companyName || currentInsurerTitle;
 		const letNum = selectedLetter?.letterNumber;
 		const records: DmsRegistryServiceRecord[] = [
-			{ id: "r-1", visitId: "v-1", visitDate: "15.08.2026", patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || "СГЗ-2026-998811", insurerName: insurerTitle, serviceCode804n: "A16.07.002.001", serviceName: "Восстановление зуба пломбой светового отверждения", toothNumber: "16", diagnosisCodeMkb10: "K02.1", quantity: 1, unitPriceRub: 4500, totalPriceRub: 4500, dmsCoveredRub: 4500, patientPaidRub: 0, doctorFullName: "Д-р Соколов А.В.", isExcluded: false, letterNumber: letNum },
-			{ id: "r-2", visitId: "v-1", visitDate: "15.08.2026", patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || "СГЗ-2026-998811", insurerName: insurerTitle, serviceCode804n: "A16.07.030.002", serviceName: "Эндодонтическая обработка 2 корневых каналов", toothNumber: "16", diagnosisCodeMkb10: "K04.0", quantity: 1, unitPriceRub: 5800, totalPriceRub: 5800, dmsCoveredRub: 5800, patientPaidRub: 0, doctorFullName: "Д-р Соколов А.В.", isExcluded: false, letterNumber: letNum },
-			{ id: "r-3", visitId: "v-2", visitDate: "20.08.2026", patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || "СГЗ-2026-998811", insurerName: insurerTitle, serviceCode804n: "A16.07.051", serviceName: "Профессиональная гигиена полости рта (Air-Flow)", diagnosisCodeMkb10: "K05.0", quantity: 1, unitPriceRub: 6500, totalPriceRub: 6500, dmsCoveredRub: 5200, patientPaidRub: 1300, doctorFullName: "Д-р Смирнова Е.П.", isExcluded: false, exclusionReason: "Франшиза 20%", letterNumber: letNum },
+			{ id: "r-1", visitId: "v-1", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.002.001", serviceName: "Восстановление зуба пломбой светового отверждения", toothNumber: "16", diagnosisCodeMkb10: "K02.1", quantity: 1, unitPriceRub: 4500, totalPriceRub: 4500, dmsCoveredRub: 4500, patientPaidRub: 0, doctorFullName: "Врач-стоматолог (демо)", isExcluded: false, letterNumber: letNum },
+			{ id: "r-2", visitId: "v-1", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.030.002", serviceName: "Эндодонтическая обработка 2 корневых каналов", toothNumber: "16", diagnosisCodeMkb10: "K04.0", quantity: 1, unitPriceRub: 5800, totalPriceRub: 5800, dmsCoveredRub: 5800, patientPaidRub: 0, doctorFullName: "Врач-стоматолог (демо)", isExcluded: false, letterNumber: letNum },
+			{ id: "r-3", visitId: "v-2", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.051", serviceName: "Профессиональная гигиена полости рта (Air-Flow)", diagnosisCodeMkb10: "K05.0", quantity: 1, unitPriceRub: 6500, totalPriceRub: 6500, dmsCoveredRub: 5200, patientPaidRub: 1300, doctorFullName: "Врач-гигиенист (демо)", isExcluded: false, exclusionReason: "Франшиза 20%", letterNumber: letNum },
 		];
 		return records;
-	}, [liveRegistryRecords, isDemo, patient, selectedLetter, currentInsurerTitle]);
+	}, [liveRegistryRecords, isDemo, patient, selectedLetter, currentInsurerTitle, todayYmd, currentYear]);
 
 	const handleAddLetter = async () => {
 		if (!patient.id) {
@@ -446,10 +487,10 @@ export function useDmsStudioState({
 			policyNumber: patient.policyNumber || "СГЗ-2026",
 			insurerKey: company.id,
 			insurerName: company.shortNameRu,
-			issueDate: todayDateKeyInTimeZone(),
-			validFrom: todayDateKeyInTimeZone(),
-			validUntil: `${new Date().getFullYear()}-12-31`,
-			patientBirthDate: patient.birthDate || todayDateKeyInTimeZone(),
+			issueDate: todayYmd,
+			validFrom: todayYmd,
+			validUntil: `${currentYear}-12-31`,
+			patientBirthDate: patient.birthDate || todayYmd,
 			maxCoverageRub: limitRub,
 			usedAmountRub: 0,
 			franchisePct: franchisePercent,
@@ -485,14 +526,14 @@ export function useDmsStudioState({
 					id: letterUuid,
 					patientId: patient.id,
 					patientFullName: patient.fullName,
-					patientBirthDate: patient.birthDate || todayDateKeyInTimeZone(),
-					policyNumber: patient.policyNumber || "СГЗ-2026",
+					patientBirthDate: patient.birthDate || todayYmd,
+					policyNumber: patient.policyNumber || `СГЗ-${currentYear}`,
 					insurerKey: company.id,
 					insurerName: company.shortNameRu,
 					letterNumber: letNum,
-					issueDate: todayDateKeyInTimeZone(),
-					validFrom: todayDateKeyInTimeZone(),
-					validUntil: `${new Date().getFullYear()}-12-31`,
+					issueDate: todayYmd,
+					validFrom: todayYmd,
+					validUntil: `${currentYear}-12-31`,
 					maxCoverageRub: limitRub,
 					usedAmountRub: 0,
 					franchisePct: franchisePercent,
@@ -533,36 +574,41 @@ export function useDmsStudioState({
 	};
 
 	const handleExportCsv = () => {
+		const periodLabel = new Intl.DateTimeFormat("ru-RU", {
+			timeZone: resolvedTz,
+			month: "long",
+			year: "numeric",
+		}).format(new Date());
 		const csv = exportRegistryToCsv(
 			registryRecords,
-			DEFAULT_CLINIC_PROFILE,
+			resolvedClinicLegalInfo,
 			selectedLetter?.insurerName || selectedLetter?.companyName || currentInsurerTitle,
-			"Август 2026",
+			periodLabel,
 		);
 		const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
 		link.href = url;
-		link.download = `Reestr_DMS_${todayDateKeyInTimeZone()}.csv`;
+		link.download = `Reestr_DMS_${todayYmd}.csv`;
 		link.click();
 		URL.revokeObjectURL(url);
 	};
 
 	const handlePrintAct = () => {
 		const insurerTitle = selectedLetter?.insurerName || selectedLetter?.companyName || currentInsurerTitle;
-		const actDate = new Date().toLocaleDateString("ru-RU");
+		const actDate = new Intl.DateTimeFormat("ru-RU", { timeZone: resolvedTz }).format(new Date());
 		const summary = calculateRegistryTotals(registryRecords, insurerTitle);
 		const html = generateBilateralAcceptanceActHtml({
 			records: registryRecords,
 			summary,
-			clinicInfo: DEFAULT_CLINIC_PROFILE,
+			clinicInfo: resolvedClinicLegalInfo,
 			insurerInfo: {
 				name: insurerTitle,
 				representative: "Куратор ДМС",
-				contractNumber: "ДМС-2026/01",
-				contractDate: "10.01.2026",
+				contractNumber: `ДМС-${currentYear}/01`,
+				contractDate: `10.01.${currentYear}`,
 			},
-			actNumber: `АКТ-${new Date().getFullYear()}/${String(new Date().getMonth() + 1).padStart(2, "0")}`,
+			actNumber: `АКТ-${currentYear}/${currentMonth}`,
 			actDate,
 		});
 		printHtmlViaIframe(html, "dms-bilateral-act-print-iframe");

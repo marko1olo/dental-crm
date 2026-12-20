@@ -29,7 +29,8 @@ import {
 	ExecutiveAnalyticsStudioFooter,
 	ExecutiveAnalyticsStudioHeader,
 } from "./studio/index";
-import { DenteButton } from "../ui";
+import { DenteButton, copyToClinicClipboard } from "../ui";
+import { showToast } from "../GlobalToast";
 import "./styles/analyticsStudio.css";
 
 export interface ExecutiveAnalyticsStudioModalProps {
@@ -109,7 +110,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	};
 
 	const handleExportPdf = () => {
-		exportExecutiveAnalyticsPdf(data);
+		exportExecutiveAnalyticsPdf(data, undefined, clinicTimezone);
 	};
 
 	const refreshData = () => {
@@ -134,13 +135,15 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	};
 
 	const copyWhatsappTemplate = (template: string, cohortKey: string) => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(template).catch((err: unknown) => {
-				logger.warn("[ExecutiveAnalytics] Clipboard write failed:", err);
-			});
-		}
-		setActiveWhatsappCohort(cohortKey);
-		setTimeout(() => setActiveWhatsappCohort(null), 2500);
+		void copyToClinicClipboard(template).then((ok) => {
+			if (ok) {
+				setActiveWhatsappCohort(cohortKey);
+				setTimeout(() => setActiveWhatsappCohort(null), 2500);
+			} else {
+				logger.warn("[ExecutiveAnalytics] Clipboard copy failed");
+				showToast("Не удалось скопировать шаблон сообщения", "warning");
+			}
+		});
 	};
 
 	const isEmptyState =

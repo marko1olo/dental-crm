@@ -5,6 +5,8 @@ import { rublesToKopecks } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
+import { todayIso } from "./periodMapping";
 import { showToast } from "../GlobalToast";
 import {
 	DenteBadge,
@@ -129,13 +131,19 @@ const managerSummarySchema = z.object({
 export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps> = ({
 	period = "month",
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [error, setError] = useState<string | null>(null);
 	const [receivables, setReceivables] = useState<ReceivablesResponseDto | null>(null);
 	const [summary, setSummary] = useState<ManagerReportsDataBundle["summary"]>(null);
-	const [periodBounds, setPeriodBounds] = useState<{ from: string; to: string }>({
-		from: new Date().toISOString().slice(0, 10),
-		to: new Date().toISOString().slice(0, 10),
+	const [periodBounds, setPeriodBounds] = useState<{ from: string; to: string }>(() => {
+		const today = todayIso(clinicTimezone);
+		return {
+			from: today,
+			to: today,
+		};
 	});
 
 	const loadData = useCallback(async () => {
@@ -345,6 +353,7 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 				<div
 					className="p-4 rounded-xl border border-[var(--danger-soft)] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-between gap-3 text-sm"
 					role="alert"
+					data-testid="executive-receivables-error-banner"
 				>
 					<div className="flex items-center gap-2">
 						<AlertCircle className="w-4 h-4 shrink-0" />
@@ -365,20 +374,20 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Общий долг клинике</div>
 					<div className="mt-1 text-lg font-semibold">
-						{loading ? "..." : <DenteMoney kopecks={totalDebtKopecks} size="md" emphasize="debt" align="left" />}
+						{loading || error ? "—" : <DenteMoney kopecks={totalDebtKopecks} size="md" emphasize="debt" align="left" />}
 					</div>
 				</DenteCard>
 				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Должников</div>
 					<div className="mt-1 text-lg font-semibold font-mono tracking-tight tabular-nums text-[var(--ink)]">
-						{loading ? "..." : rows.length}
+						{loading || error ? "—" : rows.length}
 					</div>
 				</DenteCard>
 				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Авансы пациентов</div>
 					<div className="mt-1 text-lg font-semibold">
-						{loading ? (
-							"..."
+						{loading || error ? (
+							"—"
 						) : (
 							<DenteMoney
 								kopecks={totalPrepaidKopecks}
@@ -393,12 +402,12 @@ export const ExecutiveReceivablesPanel: React.FC<ExecutiveReceivablesPanelProps>
 				<DenteCard padding="md">
 					<div className="text-xs text-[var(--ink-muted)]">Выручка сводки за период</div>
 					<div className="mt-1 text-lg font-semibold">
-						{loading ? "..." : <DenteMoney kopecks={summaryRevenueKopecks} size="md" align="left" />}
+						{loading || error ? "—" : <DenteMoney kopecks={summaryRevenueKopecks} size="md" align="left" />}
 					</div>
 				</DenteCard>
 			</div>
 
-			{!loading && rows.length === 0 && prepayments.length === 0 ? (
+			{!loading && !error && rows.length === 0 && prepayments.length === 0 ? (
 				<DenteCard padding="none">
 					<DenteEmptyState
 						icon={<Wallet className="w-10 h-10" />}

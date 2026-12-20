@@ -3,10 +3,11 @@
  * Governed by Mandate 8b (<= 120 lines), Mandate 8e & 8am (Consistent Design System).
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Clock, Copy, Check } from "lucide-react";
 import type { MarketingPromo } from "./marketingTypes";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingCampaignHeaderProps {
@@ -19,12 +20,34 @@ export const MarketingCampaignHeader: React.FC<MarketingCampaignHeaderProps> = (
 	onTogglePromoStatus,
 }) => {
 	const [isCopied, setIsCopied] = useState<boolean>(false);
+	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (copyTimerRef.current !== null) {
+				clearTimeout(copyTimerRef.current);
+				copyTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const handleCopyPromoCode = () => {
-		navigator.clipboard?.writeText(promo.promoCode);
-		setIsCopied(true);
-		showToast(`Промокод «${promo.promoCode}» скопирован в буфер обмена`, "info");
-		setTimeout(() => setIsCopied(false), 2000);
+		void copyToClinicClipboard(promo.promoCode).then((ok) => {
+			if (ok) {
+				setIsCopied(true);
+				showToast(`Промокод «${promo.promoCode}» скопирован в буфер обмена`, "info");
+				if (copyTimerRef.current !== null) {
+					clearTimeout(copyTimerRef.current);
+				}
+				copyTimerRef.current = setTimeout(() => {
+					setIsCopied(false);
+					copyTimerRef.current = null;
+				}, 1400);
+			} else {
+				setIsCopied(false);
+				showToast("Не удалось скопировать промокод", "error");
+			}
+		});
 	};
 
 	return (

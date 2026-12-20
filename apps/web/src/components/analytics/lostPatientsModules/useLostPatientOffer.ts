@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import {
 	generatePersonalizedOffer,
 	type PersonalizedOfferResult,
@@ -29,12 +30,13 @@ export function useLostPatientOffer(clinicName?: string) {
 
 	const handleCopyOffer = async () => {
 		if (!activeOffer?.messageText) return;
-		try {
-			await navigator.clipboard.writeText(activeOffer.messageText);
+		const copied = await copyToClinicClipboard(activeOffer.messageText);
+		if (copied) {
 			setCopiedText(true);
 			showToast("Текст предложения скопирован в буфер обмена", "info");
 			setTimeout(() => setCopiedText(false), 3000);
-		} catch {
+		} else {
+			setCopiedText(false);
 			showToast("Не удалось скопировать текст", "error");
 		}
 	};

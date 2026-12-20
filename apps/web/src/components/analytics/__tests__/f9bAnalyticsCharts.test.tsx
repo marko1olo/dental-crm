@@ -154,9 +154,9 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 		const emptyCells = buildChairOccupancyHeatmapCells([], 2, "week");
 		assert.equal(emptyCells.length, 0, "Без записей вне демо-режима возвращается пустой массив для честного EmptyState");
 
-		// Понедельник 2026-11-30 10:00..11:00 (локальное время)
-		const monday10 = new Date(2026, 10, 30, 10, 0, 0, 0);
-		const monday11 = new Date(2026, 10, 30, 11, 0, 0, 0);
+		// Понедельник 2026-11-30 10:00..11:00 по времени клиники (Europe/Moscow = UTC+3)
+		const monday10 = new Date("2026-11-30T07:00:00.000Z");
+		const monday11 = new Date("2026-11-30T08:00:00.000Z");
 		const cells = buildChairOccupancyHeatmapCells(
 			[
 				{
@@ -169,6 +169,7 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 			2,
 			"week",
 			monday10.getTime(),
+			"Europe/Moscow",
 		);
 		assert.equal(cells.length, 7 * 12, "При наличии приёмов строится полная 7×12 сетка");
 		const mon10Cell = cells.find((c) => c.dayIndex === 0 && c.hour === 10);

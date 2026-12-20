@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+	AlertCircle,
 	Banknote,
 	FileText,
 	Receipt,
@@ -334,6 +335,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 }) => {
 	const [activePeriod, setActivePeriod] = useState<string>(period);
 	const [loading, setLoading] = useState<boolean>(true);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [summary, setSummary] = useState<FinancialSummaryData | null>(null);
 	const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(() => new Set());
 	const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
@@ -370,6 +372,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 
 	const fetchSummary = useCallback(async (p: string) => {
 		setLoading(true);
+		setLoadError(null);
 		try {
 			// R30 MC-7: «Всё время» (custom) — честный диапазон from/to вместо тихого месяца
 			const periodQuery =
@@ -386,6 +389,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					"Ошибка чтения финансовой сводки",
 				);
 				setSummary(parsed);
+				setLoadError(null);
 				setLoading(false);
 				return;
 			}
@@ -395,6 +399,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				{ module: "ExecutiveFinancialSummary" },
 			);
 			if (!isDemoShowcaseMode()) {
+				setLoadError(`Не удалось загрузить финансовую сводку (HTTP ${res.status})`);
 				showToast("Не удалось загрузить финансовую сводку", "warning");
 			}
 		} catch (err: unknown) {
@@ -404,6 +409,11 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				{ module: "ExecutiveFinancialSummary" },
 			);
 			if (!isDemoShowcaseMode()) {
+				setLoadError(
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить финансовую сводку",
+				);
 				showToast("Не удалось загрузить финансовую сводку", "warning");
 			}
 		}
@@ -473,6 +483,27 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				</div>
 			)}
 
+			{loadError && !loading && (
+				<div
+					className="p-3.5 rounded-xl border border-[var(--danger-line,var(--danger-soft))] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-between gap-3 text-sm"
+					role="alert"
+					data-testid="executive-financial-error-banner"
+				>
+					<div className="flex items-center gap-2 min-w-0">
+						<AlertCircle className="w-4 h-4 shrink-0" />
+						<span className="truncate">{loadError}</span>
+					</div>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => void fetchSummary(activePeriod)}
+						clinicalAutonomy
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			)}
+
 			<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4">
 				<DenteCard padding="sm">
 					<div className="flex items-center justify-between text-xs font-medium text-[var(--ink-muted)] mb-0.5 sm:mb-1">
@@ -480,7 +511,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						<Banknote className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					</div>
 					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-						{loading ? (
+						{loading || loadError ? (
 							<span className="text-[var(--ink-muted)] font-mono tabular-nums">—</span>
 						) : (
 							<DenteMoney
@@ -491,9 +522,11 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						)}
 					</div>
 					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1">
-						{selectedRange
-							? `Интервал: ${selectedRange.fromDate} — ${selectedRange.toDate}`
-							: `За ${PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}`}
+						{loadError
+							? "Данные не загружены"
+							: selectedRange
+								? `Интервал: ${selectedRange.fromDate} — ${selectedRange.toDate}`
+								: `За ${PERIOD_LABELS[activePeriod]?.toLowerCase() || "период"}`}
 					</div>
 				</DenteCard>
 
@@ -503,7 +536,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					</div>
 					<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight font-mono tabular-nums">
-						{loading ? (
+						{loading || loadError ? (
 							<span className="text-[var(--ink-muted)]">—</span>
 						) : (
 							(data?.invoicesCount || 0).toLocaleString("ru-RU")
@@ -511,11 +544,15 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					</div>
 					<div className="hidden sm:flex text-xs text-[var(--ink-muted)] mt-0.5 sm:mt-1 items-center gap-1 flex-wrap">
 						<span>На сумму</span>
-						<DenteMoney
-							kopecks={resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub)}
-							size="xs"
-							align="left"
-						/>
+						{loadError ? (
+							<span className="font-mono tabular-nums">—</span>
+						) : (
+							<DenteMoney
+								kopecks={resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub)}
+								size="xs"
+								align="left"
+							/>
+						)}
 					</div>
 				</DenteCard>
 
@@ -526,7 +563,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 							<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						</div>
 						<div className="text-lg sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-							{loading ? (
+							{loading || loadError ? (
 								<span className="text-[var(--ink-muted)] font-mono tabular-nums">—</span>
 							) : (
 								<DenteMoney

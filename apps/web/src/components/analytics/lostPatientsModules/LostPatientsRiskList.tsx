@@ -1,11 +1,13 @@
 import React from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { LostPatientCard } from "../LostPatientCard";
 import type { LostPatientRow } from "./lostPatientTypes";
 
 interface LostPatientsRiskListProps {
 	readonly loading: boolean;
 	readonly error: string | null;
+	readonly onRetry?: (() => void) | undefined;
 	readonly filteredPatients: readonly LostPatientRow[];
 	readonly openMenuPatientId: string | null;
 	readonly onToggleMenu: (id: string) => void;
@@ -16,6 +18,7 @@ interface LostPatientsRiskListProps {
 export function LostPatientsRiskList({
 	loading,
 	error,
+	onRetry,
 	filteredPatients,
 	openMenuPatientId,
 	onToggleMenu,
@@ -35,10 +38,18 @@ export function LostPatientsRiskList({
 		return (
 			<div
 				role="alert"
-				className="p-3 rounded-lg border border-[var(--danger,#e11d48)]/25 text-xs bg-[var(--danger-soft,rgba(225,29,72,0.08))] text-[var(--danger,#e11d48)] flex items-center gap-2"
+				data-testid="lost-patients-error-banner"
+				className="p-3 rounded-lg border border-[var(--danger,#e11d48)]/25 text-xs bg-[var(--danger-soft,rgba(225,29,72,0.08))] text-[var(--danger,#e11d48)] flex items-center justify-between gap-2"
 			>
-				<AlertTriangle className="w-4 h-4 flex-shrink-0" />
-				<span>{error}</span>
+				<div className="flex items-center gap-2 min-w-0">
+					<AlertTriangle className="w-4 h-4 flex-shrink-0" />
+					<span className="truncate">{error}</span>
+				</div>
+				{onRetry ? (
+					<DenteButton variant="secondary" size="sm" onClick={onRetry} clinicalAutonomy>
+						Повторить
+					</DenteButton>
+				) : null}
 			</div>
 		);
 	}

@@ -25,8 +25,11 @@ import {
 	type DmsBillableItem,
 	type PatientPaymentMethod,
 	formatKopecksToRub,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
+	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { useAppStore } from "../../store/appStore.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import {
 	DmsSplitBillingTab,
@@ -115,7 +118,10 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 		onApplySplitToCashbox,
 	});
 
-	const todayIso = new Date().toISOString().slice(0, 10);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const todayIso = todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
 	const letterValidUntil = selectedLetter?.validUntil || selectedLetter?.validTo;
 	const isLetterExpired = Boolean(letterValidUntil && letterValidUntil < todayIso);
 	const isLetterExhausted =

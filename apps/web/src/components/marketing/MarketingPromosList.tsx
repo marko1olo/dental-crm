@@ -4,7 +4,7 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { Plus, Search, Tag, CheckCircle2, Archive } from "lucide-react";
+import { Plus, Search, Tag, CheckCircle2, Archive, AlertCircle, RefreshCw } from "lucide-react";
 import type { MarketingPromo, PromoStatus } from "./marketingTypes";
 import { MarketingPromoCard } from "./MarketingPromoCard";
 import { DenteButton } from "../ui/DenteButton";
@@ -16,6 +16,8 @@ import { DenteEmptyState } from "../ui/DenteEmptyState";
 export interface MarketingPromosListProps {
 	readonly promos: readonly MarketingPromo[];
 	readonly selectedPromoId: string | null;
+	readonly loadError?: string | null | undefined;
+	readonly onRetryLoad?: (() => void) | undefined;
 	readonly onSelectPromo: (promoId: string) => void;
 	readonly onOpenNewPromoModal: () => void;
 }
@@ -23,6 +25,8 @@ export interface MarketingPromosListProps {
 export const MarketingPromosList: React.FC<MarketingPromosListProps> = ({
 	promos,
 	selectedPromoId,
+	loadError,
+	onRetryLoad,
 	onSelectPromo,
 	onOpenNewPromoModal,
 }) => {
@@ -106,7 +110,16 @@ export const MarketingPromosList: React.FC<MarketingPromosListProps> = ({
 			</div>
 
 			<div className="marketing-promos-scroll">
-				{filteredPromos.length === 0 ? (
+				{loadError && filteredPromos.length === 0 ? (
+					<DenteEmptyState
+						icon={<AlertCircle className="w-10 h-10 text-[var(--danger)]" strokeWidth={1.5} />}
+						title="Не удалось загрузить акции"
+						description={loadError}
+						actionLabel={onRetryLoad ? "Повторить" : undefined}
+						onAction={onRetryLoad}
+						actionIcon={onRetryLoad ? <RefreshCw className="w-4 h-4" /> : undefined}
+					/>
+				) : filteredPromos.length === 0 ? (
 					<DenteEmptyState
 						icon={<Tag className="w-10 h-10 text-[var(--ink-muted)]" strokeWidth={1.5} />}
 						title={

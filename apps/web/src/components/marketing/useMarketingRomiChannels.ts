@@ -150,6 +150,7 @@ export function useMarketingRomiChannels() {
 	});
 	const [draftInputs, setDraftInputs] = useState<Record<string, string>>({});
 	const [syncMessage, setSyncMessage] = useState<string | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const persistKeyRef = useRef<string | null>(null);
 
 	const persistChannels = useCallback((updated: AdvertisingChannelInput[], retryKey?: string) => {
@@ -234,13 +235,20 @@ export function useMarketingRomiChannels() {
 	);
 
 	const loadRomiFromServer = useCallback(() => {
+		setLoadError(null);
 		fetchMarketingRomiChannelsApi()
 			.then((loadedChannels) => {
 				if (Array.isArray(loadedChannels)) {
 					setChannels(loadedChannels);
 				}
+				setLoadError(null);
 			})
 			.catch((err) => {
+				const msg =
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить данные окупаемости";
+				setLoadError(msg);
 				logger.error("[useMarketingRomiChannels] Load error:", err);
 				showToast("Не удалось загрузить данные окупаемости", "error", 6000, {
 					label: "Повторить",
@@ -303,6 +311,8 @@ export function useMarketingRomiChannels() {
 		summary,
 		calculatedMetrics,
 		syncMessage,
+		loadError,
+		reloadFromServer: loadRomiFromServer,
 		getInputValue,
 		handleInputChange,
 		handleInputBlur,
