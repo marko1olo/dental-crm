@@ -13,7 +13,18 @@ import { CLINICAL_BOT_PRESETS } from "../components/settings/telegram/telegramBo
 import {
 	generateBotSourceEntries,
 	buildZipArchive,
-} from "../components/settings/telegram/botZipGenerator";
+} from "../features/settings-onboarding/sections/integrations/botZipGenerator";
+
+function ieeeCrc32(bytes: Uint8Array): number {
+	let crc = 0xffffffff;
+	for (const byte of bytes) {
+		crc ^= byte;
+		for (let bit = 0; bit < 8; bit++) {
+			crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+		}
+	}
+	return (crc ^ 0xffffffff) >>> 0;
+}
 
 describe("BotSimulator & botZipGenerator Suite", () => {
 	it("botZipGenerator: produces valid PKZIP byte headers and complete bot source package", () => {
@@ -46,11 +57,59 @@ describe("BotSimulator & botZipGenerator Suite", () => {
 		expect(zipBytes instanceof Uint8Array).toBe(true);
 		expect(zipBytes.length).toBeGreaterThan(500);
 
-		// PKZIP magic bytes
+		// PKZIP magic bytes, UTF-8 flag (0x0800), real DOS date, and valid CRC-32 across all entries
 		expect(zipBytes[0]).toBe(0x50);
 		expect(zipBytes[1]).toBe(0x4b);
 		expect(zipBytes[2]).toBe(0x03);
 		expect(zipBytes[3]).toBe(0x04);
+
+		const envEntry = String(entries.find((e) => e.name === ".env.example")?.content ?? "");
+		expect(envEntry).not.toContain("7123456789:AAH1bK_test_token");
+		expect(envEntry).toContain("BOT_TOKEN=***SET_IN_SECRET_VAULT***");
+		expect(envEntry).toMatch(/^CRM_SYNC_SECRET=dente_secret_[0-9a-f]{32}$/m);
+
+		const manifest: unknown = JSON.parse(String(entries.find((e) => e.name === "manifest.json")?.content ?? "{}"));
+		const exportedAt =
+			typeof manifest === "object" && manifest !== null && "exportedAt" in manifest && typeof manifest.exportedAt === "string"
+				? manifest.exportedAt
+				: "";
+		expect(exportedAt.length).toBeGreaterThan(0);
+		expect(exportedAt).not.toBe("2026-10-05T12:00:00Z");
+
+		const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+		const decoder = new TextDecoder();
+		let offset = 0;
+		const parsedNames: string[] = [];
+		const hardcoded20261005 = ((2026 - 1980) << 9) | (10 << 5) | 5;
+		while (offset + 4 <= zipBytes.length && view.getUint32(offset, true) === 0x04034b50) {
+			expect(view.getUint16(offset + 6, true)).toBe(0x0800);
+			expect(view.getUint16(offset + 12, true)).not.toBe(hardcoded20261005);
+			const expectedCrc = view.getUint32(offset + 14, true);
+			const size = view.getUint32(offset + 18, true);
+			const nameLen = view.getUint16(offset + 26, true);
+			const extraLen = view.getUint16(offset + 28, true);
+			const nameStart = offset + 30;
+			const dataStart = nameStart + nameLen + extraLen;
+			const data = zipBytes.subarray(dataStart, dataStart + size);
+			parsedNames.push(decoder.decode(zipBytes.subarray(nameStart, nameStart + nameLen)));
+			expect(expectedCrc).toBe(ieeeCrc32(data));
+			offset = dataStart + size;
+		}
+		expect(parsedNames).toEqual(fileNames);
+		// Verify central directory UTF-8 flags and EOCD signature
+		let cdOffset = offset;
+		let cdCount = 0;
+		while (cdOffset + 4 <= zipBytes.length && view.getUint32(cdOffset, true) === 0x02014b50) {
+			expect(view.getUint16(cdOffset + 8, true)).toBe(0x0800);
+			expect(view.getUint16(cdOffset + 14, true)).not.toBe(hardcoded20261005);
+			const cdNameLen = view.getUint16(cdOffset + 28, true);
+			const cdExtraLen = view.getUint16(cdOffset + 30, true);
+			const cdCommentLen = view.getUint16(cdOffset + 32, true);
+			cdOffset += 46 + cdNameLen + cdExtraLen + cdCommentLen;
+			cdCount += 1;
+		}
+		expect(cdCount).toBe(fileNames.length);
+		expect(view.getUint32(cdOffset, true)).toBe(0x06054b50);
 	});
 
 	it("TelegramPhoneSimulator: correctly adapts to different channels", () => {

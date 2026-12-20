@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { generateBotSourceEntries } from "../botZipGenerator.js";
+import {
+	buildZipArchive,
+	generateBotSourceEntries,
+} from "../../../../features/settings-onboarding/sections/integrations/botZipGenerator.js";
 import { BotTemplatesStep } from "../onboarding/BotTemplatesStep.js";
 import { BotTestingStep } from "../onboarding/BotTestingStep.js";
 import { BotTokenStep } from "../onboarding/BotTokenStep.js";
@@ -255,5 +259,118 @@ describe("Telegram bot export & presets contact hygiene", () => {
 		);
 		assert.ok(html.includes('data-testid="bot-configs-load-error"'));
 		assert.ok(html.includes("Повторить"));
+	});
+
+	it("generateBotSourceEntries не утекает botToken, использует CSPRNG, валидный index.js и свежую дату", () => {
+		const secretToken = "7123456789:AAH1bK_super_secret_token";
+		const first = generateBotSourceEntries({
+			channel: "telegram",
+			clinicName: "Стоматология\nINJECTED_ENV=1",
+			clinicAddress: "ул. Баумана, 1\nEXTRA=2",
+			botToken: secretToken,
+			welcomeText: "Привет!",
+			enabledPlugins: {
+				onlineBooking: true,
+				reminders: true,
+				reviews: false,
+				priceFaq: true,
+				adminEscalation: true,
+			},
+		});
+		const second = generateBotSourceEntries({
+			channel: "vk",
+			clinicName: "Стоматология Казань",
+			botToken: "",
+			welcomeText: "Привет!",
+			enabledPlugins: {
+				onlineBooking: true,
+				reminders: false,
+				reviews: true,
+				priceFaq: false,
+				adminEscalation: true,
+			},
+		});
+
+		const envFirst = String(first.find((e) => e.name === ".env.example")?.content ?? "");
+		assert.equal(envFirst.includes(secretToken), false, "реальный botToken не должен попадать в .env.example");
+		assert.ok(envFirst.includes("BOT_TOKEN=***SET_IN_SECRET_VAULT***"));
+		assert.equal(envFirst.includes("\nINJECTED_ENV=1"), false, "перенос строки в названии не должен инжектить env");
+		assert.equal(envFirst.includes("\nEXTRA=2"), false, "перенос строки в адресе не должен инжектить env");
+
+		const envSecond = String(second.find((e) => e.name === ".env.example")?.content ?? "");
+		assert.ok(envSecond.includes("BOT_TOKEN=REPLACE_WITH_TOKEN"));
+
+		const secret1 = /^CRM_SYNC_SECRET=(dente_secret_[0-9a-f]{32})$/m.exec(envFirst)?.[1];
+		const secret2 = /^CRM_SYNC_SECRET=(dente_secret_[0-9a-f]{32})$/m.exec(envSecond)?.[1];
+		assert.ok(secret1, "CRM_SYNC_SECRET обязан иметь 128-битный hex-формат из CSPRNG");
+		assert.ok(secret2, "второй CRM_SYNC_SECRET обязан иметь 128-битный hex-формат из CSPRNG");
+		assert.notEqual(secret1, secret2, "CRM_SYNC_SECRET должен быть уникальным при каждом экспорте");
+
+		const pkgFirst: unknown = JSON.parse(String(first.find((e) => e.name === "package.json")?.content ?? "{}"));
+		const pkgSecond: unknown = JSON.parse(String(second.find((e) => e.name === "package.json")?.content ?? "{}"));
+		const firstDeps =
+			typeof pkgFirst === "object" && pkgFirst !== null && "dependencies" in pkgFirst && typeof pkgFirst.dependencies === "object" && pkgFirst.dependencies !== null
+				? pkgFirst.dependencies
+				: null;
+		const secondDeps =
+			typeof pkgSecond === "object" && pkgSecond !== null && "dependencies" in pkgSecond && typeof pkgSecond.dependencies === "object" && pkgSecond.dependencies !== null
+				? pkgSecond.dependencies
+				: null;
+		assert.ok(firstDeps && "telegraf" in firstDeps && typeof firstDeps.telegraf === "string", "telegram-пакет обязан включать telegraf");
+		assert.ok(secondDeps && "vk-io" in secondDeps && typeof secondDeps["vk-io"] === "string", "vk-пакет обязан включать vk-io");
+
+		const manifest: unknown = JSON.parse(String(first.find((e) => e.name === "manifest.json")?.content ?? "{}"));
+		const exportedAt =
+			typeof manifest === "object" && manifest !== null && "exportedAt" in manifest && typeof manifest.exportedAt === "string"
+				? manifest.exportedAt
+				: "";
+		assert.ok(exportedAt, "manifest.json обязан содержать exportedAt");
+		assert.notEqual(exportedAt, "2026-10-05T12:00:00Z", "дата экспорта не должна быть захардкожена");
+		assert.equal(Number.isNaN(Date.parse(exportedAt)), false, "exportedAt обязан быть валидным ISO-временем");
+
+		const indexJs = String(first.find((e) => e.name === "index.js")?.content ?? "");
+		assert.doesNotThrow(() => new vm.Script(indexJs), "сгенерированный index.js обязан быть валидным JS");
+		assert.equal(indexJs.includes("${JSON.stringify"), false, "не должно быть сломанной шаблонной подстановки");
+	});
+
+	it("buildZipArchive ставит UTF-8 флаг 0x0800, реальную DOS-дату и валидный CRC-32 для кириллицы", () => {
+		const fixedDate = new Date(2026, 11, 20, 14, 30, 10);
+		const expectedDosDate = ((2026 - 1980) << 9) | (12 << 5) | 20;
+		const zip = buildZipArchive(
+			[{ name: "памятка.txt", content: "Привет, клиника!" }],
+			fixedDate,
+		);
+		const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+		assert.equal(view.getUint32(0, true), 0x04034b50);
+		assert.equal(view.getUint16(6, true), 0x0800, "локальный заголовок обязан иметь UTF-8 флаг 0x0800");
+		assert.equal(view.getUint16(12, true), expectedDosDate, "локальный заголовок обязан писать реальную DOS-дату");
+		assert.notEqual(view.getUint16(12, true), ((2026 - 1980) << 9) | (10 << 5) | 5);
+		assert.notEqual(view.getUint16(12, true), 0x5421);
+
+		const nameLen = view.getUint16(26, true);
+		const dataLen = view.getUint32(18, true);
+		const localCrc = view.getUint32(14, true);
+		const decodedName = new TextDecoder().decode(zip.subarray(30, 30 + nameLen));
+		assert.equal(decodedName, "памятка.txt");
+		const decodedData = new TextDecoder().decode(zip.subarray(30 + nameLen, 30 + nameLen + dataLen));
+		assert.equal(decodedData, "Привет, клиника!");
+
+		const cdOffset = 30 + nameLen + dataLen;
+		assert.equal(view.getUint32(cdOffset, true), 0x02014b50);
+		assert.equal(view.getUint16(cdOffset + 8, true), 0x0800, "центральный каталог обязан иметь UTF-8 флаг 0x0800");
+		assert.equal(view.getUint16(cdOffset + 14, true), expectedDosDate);
+		assert.equal(view.getUint32(cdOffset + 16, true), localCrc);
+		assert.equal(view.getUint32(cdOffset + 42, true), 0);
+
+		const eocdOffset = cdOffset + 46 + nameLen;
+		assert.equal(view.getUint32(eocdOffset, true), 0x06054b50);
+		assert.equal(view.getUint16(eocdOffset + 10, true), 1);
+
+		// Zip-Slip protection: reject traversal, absolute paths, Windows drive letters, and backslashes
+		assert.throws(() => buildZipArchive([{ name: "../evil.js", content: "x" }]));
+		assert.throws(() => buildZipArchive([{ name: "sub/../../evil.js", content: "x" }]));
+		assert.throws(() => buildZipArchive([{ name: "/etc/passwd", content: "x" }]));
+		assert.throws(() => buildZipArchive([{ name: "C:\\Windows\\system32\\cmd.exe", content: "x" }]));
+		assert.throws(() => buildZipArchive([{ name: "", content: "x" }]));
 	});
 });

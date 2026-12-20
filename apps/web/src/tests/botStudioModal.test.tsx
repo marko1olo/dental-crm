@@ -16,7 +16,18 @@ import { CLINICAL_BOT_PRESETS } from "../components/settings/telegram/telegramBo
 import {
 	generateBotSourceEntries,
 	buildZipArchive,
-} from "../components/settings/telegram/botZipGenerator";
+} from "../features/settings-onboarding/sections/integrations/botZipGenerator";
+
+function computeCrc32(bytes: Uint8Array): number {
+	let crc = 0xffffffff;
+	for (const byte of bytes) {
+		crc ^= byte;
+		for (let bit = 0; bit < 8; bit++) {
+			crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+		}
+	}
+	return (crc ^ 0xffffffff) >>> 0;
+}
 
 describe("BotStudioModal & Onboarding Suite", () => {
 	it("BotStudioModal: does not render markup when isOpen is false", () => {
@@ -104,6 +115,28 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		expect(zipBytes[1]).toBe(0x4b);
 		expect(zipBytes[2]).toBe(0x03);
 		expect(zipBytes[3]).toBe(0x04);
+
+		// Security & integrity invariants from canonical SSOT
+		const envContent = String(entries.find((e) => e.name === ".env.example")?.content ?? "");
+		expect(envContent).not.toContain("7123456789:AAH1bK_test_token");
+		expect(envContent).toContain("BOT_TOKEN=***SET_IN_SECRET_VAULT***");
+		expect(envContent).toMatch(/^CRM_SYNC_SECRET=dente_secret_[0-9a-f]{32}$/m);
+
+		const manifest: unknown = JSON.parse(String(entries.find((e) => e.name === "manifest.json")?.content ?? "{}"));
+		const exportedAt =
+			typeof manifest === "object" && manifest !== null && "exportedAt" in manifest && typeof manifest.exportedAt === "string"
+				? manifest.exportedAt
+				: "";
+		expect(exportedAt.length).toBeGreaterThan(0);
+		expect(exportedAt).not.toBe("2026-10-05T12:00:00Z");
+
+		const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+		const firstNameLen = view.getUint16(26, true);
+		const firstSize = view.getUint32(18, true);
+		const firstCrc = view.getUint32(14, true);
+		const firstData = zipBytes.subarray(30 + firstNameLen, 30 + firstNameLen + firstSize);
+		expect(view.getUint16(6, true)).toBe(0x0800);
+		expect(firstCrc).toBe(computeCrc32(firstData));
 	});
 
 	it("TelegramPhoneSimulator: correctly adapts to different channels (Telegram, VK, WhatsApp, MAX)", () => {

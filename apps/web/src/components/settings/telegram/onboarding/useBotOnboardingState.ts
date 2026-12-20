@@ -2,7 +2,7 @@ import { useState, useEffect, useId, useMemo, useCallback, useRef } from "react"
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { useAppStore } from "../../../../store/appStore";
 import { CLINICAL_BOT_PRESETS, type BotPreset, type BotTone } from "../telegramBotPresets";
-import { downloadBotSourceZip } from "../botZipGenerator";
+import { downloadBotZipBundle } from "../../../../features/settings-onboarding/sections/integrations/botZipGenerator";
 import type { BotChannelType } from "../BotMessagePreviewCard";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -487,7 +487,7 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 	};
 
 	const handleDownloadZip = () => {
-		downloadBotSourceZip({
+		downloadBotZipBundle({
 			channel: activeChannel,
 			clinicName,
 			clinicAddress,
