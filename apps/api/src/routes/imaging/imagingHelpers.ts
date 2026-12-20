@@ -11,6 +11,7 @@ export interface StudiesReadContext {
 	principal: VerifiedPrincipal | null;
 	organizationId: string;
 	runReadTx: TenantTxRunner;
+	runWriteTx?: TenantTxRunner | undefined;
 	request: FastifyRequest;
 	reply: FastifyReply;
 }

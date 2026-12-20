@@ -225,17 +225,19 @@ describe("W71 / H-72 (MANDATE §4): Zero Phantom Draft Patients Across All Backg
 				.insert(schema.organizations)
 				.values({ id: ORG_ID, name: "W71 Клиника Без Дублей Пациентов" })
 				.onConflictDoNothing();
+			const existingAdminProfile = {
+				legacyCardNumber: EXISTING_CHART_NO,
+				chartNumber: EXISTING_CHART_NO,
+				medicalCardNumber: EXISTING_CHART_NO,
+				vatechPatId: EXISTING_CHART_NO,
+			};
 			await tx.insert(schema.patients).values({
 				id: EXISTING_PATIENT_ID,
 				organizationId: ORG_ID,
 				fullName: "Орлова Марина Сергеевна",
 				birthDate: "1986-03-19",
 				status: "active",
-				administrativeProfile: {
-					chartNumber: EXISTING_CHART_NO,
-					medicalCardNumber: EXISTING_CHART_NO,
-					vatechPatId: EXISTING_CHART_NO,
-				},
+				administrativeProfile: existingAdminProfile,
 			});
 		});
 	});
@@ -319,8 +321,11 @@ describe("W71 / H-72 (MANDATE §4): Zero Phantom Draft Patients Across All Backg
 			patientChartNumber: "GHOST-001",
 			patientBirthDate: "1990-01-01",
 			patientSex: "male",
+			studyDescription: null,
 			seriesDescription: null,
 			manufacturer: null,
+			manufacturerModelName: null,
+			stationName: null,
 			institutionName: null,
 			rows: 512,
 			columns: 512,
@@ -329,15 +334,21 @@ describe("W71 / H-72 (MANDATE §4): Zero Phantom Draft Patients Across All Backg
 			pixelSpacing: null,
 			sliceThickness: null,
 			sliceLocation: null,
+			spacingBetweenSlices: null,
 			instanceNumber: 1,
 			windowCenter: null,
 			windowWidth: null,
+			rescaleIntercept: null,
+			rescaleSlope: null,
 			kvp: null,
 			ma: null,
 			exposureTimeMs: null,
+			exposureInMas: null,
 			doseAreaProductDap: null,
+			ctdiVol: null,
 			estimatedEffectiveDoseMsv: null,
 			suggestedStudyTitle: "КЛКТ",
+			warnings: [],
 		});
 		assert.equal(metaUnmatched.patientId, null);
 		assert.equal(metaUnmatched.isNewPatientCreated, false);

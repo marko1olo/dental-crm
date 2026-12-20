@@ -1,74 +1,351 @@
 /**
- * dicomAnonymizer.ts — Бинарное обезличивание DICOM файлов по 152-ФЗ.
+ * dicomAnonymizer.ts — Канонический SSOT бинарного обезличивания DICOM Part 10 по 152-ФЗ (паритет `anon.pyd`).
  *
- * Перезаписывает персональные данные пациента и медицинского учреждения
- * непосредственно в бинарном буфере DICOM с сохранением структуры тегов
- * и длины полей (padding пробелами 0x20 per DICOM PS 3.5).
+ * Особенности:
+ * - Корректно разбирает Implicit VR LE (`1.2.840.10008.1.2`), Explicit VR LE (`1.2.840.10008.1.2.1`)
+ *   и Explicit VR BE (`1.2.840.10008.1.2.2`), а также Group `0002` File Meta Info и вложенные `SQ`.
+ * - Обезличивает строго in-place (с сохранением точных смещений, длин Sequence, `TransferSyntaxUID`,
+ *   `MediaStorageSOPInstanceUID === SOPInstanceUID` и вокселей `PixelData (7FE0,0010)` побайтово 1:1).
+ * - Очищает приватные XML-атрибуты КЛКТ (например, `(000D,1000)` `CBCT_patient_name`,
+ *   `CBCT_patient_id`, `CBCT_exam_id` от Instrumentarium/PaloDEx) с сохранением калибровки.
+ * - Поддерживает `ISO_IR 192` (UTF-8) без разрыва многобайтовых символов при усечении.
+ * - При повреждённом/не-Part10/сжатом заголовке бросает {@link DicomAnonymizerError} (fail-closed).
  */
 
+import { createHash } from "node:crypto";
+import { open, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const DICOM_PREAMBLE_BYTES = 128;
+const DICOM_MAGIC = "DICM";
+const DICOM_MIN_PART10_BYTES = DICOM_PREAMBLE_BYTES + 4;
+const MAX_SINGLE_SLICE_BYTES = 64 * 1024 * 1024;
+const MAX_TAG_ITERATIONS = 50_000;
+
+const LONG_EXPLICIT_VRS = new Set([
+	"OB",
+	"OD",
+	"OF",
+	"OL",
+	"OV",
+	"OW",
+	"SQ",
+	"UC",
+	"UR",
+	"UT",
+	"UN",
+]);
+
+export type DicomAnonymizerErrorCode =
+	| "INVALID_DICOM_BUFFER"
+	| "NOT_PART10_DICOM"
+	| "TRUNCATED_DICOM"
+	| "UNSUPPORTED_TRANSFER_SYNTAX"
+	| "CORRUPTED_DICOM_TAG"
+	| "SLICE_TOO_LARGE";
+
+export class DicomAnonymizerError extends Error {
+	readonly code: DicomAnonymizerErrorCode;
+	readonly statusCode: 400 | 413 | 422;
+
+	constructor(
+		code: DicomAnonymizerErrorCode,
+		message: string,
+		statusCode: 400 | 413 | 422 = 422,
+	) {
+		super(message);
+		this.name = "DicomAnonymizerError";
+		this.code = code;
+		this.statusCode = statusCode;
+	}
+}
+
 export interface DicomAnonymizationOptions {
-	patientId?: string | null | undefined;
-	patientName?: string | null | undefined;
-	institutionName?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly patientName?: string | null | undefined;
+	readonly institutionName?: string | null | undefined;
+	readonly maskDates?: boolean | undefined;
+	readonly salt?: string | undefined;
+}
+
+export interface DicomPreservedGeometry {
+	readonly pixelSpacing: [number, number] | null;
+	readonly sliceThickness: number | null;
+	readonly imagePositionPatient: [number, number, number] | null;
+	readonly imageOrientationPatient: readonly number[] | null;
+	readonly rescaleSlope: number | null;
+	readonly rescaleIntercept: number | null;
+	readonly rows: number | null;
+	readonly cols: number | null;
+	readonly modality: string | null;
+	readonly kvp: number | null;
+	readonly manufacturer: string | null;
+	readonly transferSyntaxUid: string | null;
+}
+
+export interface DicomAnonymizationResult {
+	readonly buffer: Buffer;
+	readonly strippedTagsCount: number;
+	readonly strippedTags: readonly string[];
+	readonly preservedGeometry: DicomPreservedGeometry;
+}
+
+const BLANK_PHI_TAGS = new Set([
+	"00080050", // AccessionNumber
+	"00080080", // InstitutionName
+	"00080081", // InstitutionAddress
+	"00080090", // ReferringPhysicianName
+	"00081040", // InstitutionalDepartmentName
+	"00081050", // PerformingPhysicianName
+	"00081060", // NameOfPhysiciansReadingStudy
+	"00081070", // OperatorsName
+	"00100021", // IssuerOfPatientID
+	"00100032", // PatientBirthTime
+	"00100040", // PatientSex
+	"00101000", // OtherPatientIDs
+	"00101001", // OtherPatientNames
+	"00101010", // PatientAge
+	"00101020", // PatientSize
+	"00101030", // PatientWeight
+	"00101040", // PatientAddress
+	"00102154", // PatientTelephoneNumbers
+	"00102160", // EthnicGroup
+	"00104000", // PatientComments
+	"00321032", // RequestingPhysician
+	"00400006", // ScheduledPerformingPhysicianName
+]);
+
+const PRIVATE_XML_PHI_ATTRS = [
+	"CBCT_patient_name",
+	"CBCT_patient_id",
+	"CBCT_exam_id",
+	"patient_name",
+	"patient_id",
+	"patient_birth_date",
+	"patient_phone",
+	"patient_address",
+];
+
+const PRIVATE_XML_DATE_ATTRS = ["date_of_image", "date_of_exposure"];
+
+function formatTagLabel(group: number, element: number): string {
+	return `(${group.toString(16).toUpperCase().padStart(4, "0")},${element
+		.toString(16)
+		.toUpperCase()
+		.padStart(4, "0")})`;
+}
+
+function isAsciiUppercaseLetter(byte: number): boolean {
+	return byte >= 0x41 && byte <= 0x5a;
+}
+
+function cleanTextValue(rawBuf: Buffer, isUtf8: boolean): string | null {
+	const text = rawBuf
+		.toString(isUtf8 ? "utf8" : "latin1")
+		.replace(/\0/g, "")
+		.trim();
+	return text.length > 0 ? text : null;
+}
+
+function parseNumberList(rawBuf: Buffer): number[] | null {
+	const text = cleanTextValue(rawBuf, false);
+	if (!text) return null;
+	const parts = text
+		.split("\\")
+		.map((part) => Number.parseFloat(part.trim()));
+	if (parts.length === 0 || parts.some((n) => !Number.isFinite(n))) {
+		return null;
+	}
+	return parts;
+}
+
+function parseSingleNumber(rawBuf: Buffer): number | null {
+	const text = cleanTextValue(rawBuf, false);
+	if (!text) return null;
+	const first = text.split("\\")[0]?.trim();
+	if (!first) return null;
+	const parsed = Number.parseFloat(first);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+function readUInt16(buf: Buffer, offset: number, bigEndian: boolean): number {
+	return bigEndian ? buf.readUInt16BE(offset) : buf.readUInt16LE(offset);
+}
+
+function readUInt32(buf: Buffer, offset: number, bigEndian: boolean): number {
+	return bigEndian ? buf.readUInt32BE(offset) : buf.readUInt32LE(offset);
 }
 
 /**
- * Записывает строку в буфер по смещению, заполняя остаток поля пробелами (0x20).
+ * Записывает строку строго в `[offset, offset + length)` с заполнением остатка пробелами `0x20`.
+ * Для `ISO_IR 192` (`UTF-8`) никогда не разрезает многобайтовый символ пополам.
  */
-function overwriteWithPadding(
+function writeInPlaceFixedWidth(
 	targetBuf: Buffer,
 	offset: number,
 	length: number,
-	replacementText: string,
+	text: string,
+	isUtf8: boolean,
 ): void {
 	if (length <= 0) return;
-	const textBuf = Buffer.from(replacementText, "latin1");
-	const writeLen = Math.min(textBuf.length, length);
-	textBuf.copy(targetBuf, offset, 0, writeLen);
-	if (writeLen < length) {
-		targetBuf.fill(0x20, offset + writeLen, offset + length);
+
+	let encoded: Buffer;
+	if (isUtf8) {
+		const rawUtf8 = Buffer.from(text, "utf8");
+		if (rawUtf8.length <= length) {
+			encoded = rawUtf8;
+		} else {
+			let cut = length;
+			while (cut > 0 && ((rawUtf8[cut] ?? 0) & 0xc0) === 0x80) {
+				cut -= 1;
+			}
+			encoded = rawUtf8.subarray(0, cut);
+		}
+	} else {
+		const rawLatin = Buffer.from(text, "latin1");
+		encoded = rawLatin.subarray(0, Math.min(rawLatin.length, length));
+	}
+
+	encoded.copy(targetBuf, offset, 0, encoded.length);
+	if (encoded.length < length) {
+		targetBuf.fill(0x20, offset + encoded.length, offset + length);
 	}
 }
 
+function deriveDeterministicPseudoId(
+	originalId: string,
+	salt: string | undefined,
+): string {
+	const digest = createHash("sha256")
+		.update(originalId)
+		.update("\0")
+		.update(salt ?? "")
+		.digest("hex")
+		.slice(0, 8)
+		.toUpperCase();
+	return `ANON-${digest}`;
+}
+
+function scrubPrivateXmlAttributesInPlace(
+	targetBuf: Buffer,
+	offset: number,
+	length: number,
+	maskDates: boolean,
+): boolean {
+	if (length <= 0) return false;
+	// latin1 является 1:1 биекцией «1 символ == 1 байт», а XML-теги <Attribute ...>...</Attribute> — чистый ASCII.
+	const rawLatin1 = targetBuf.subarray(offset, offset + length).toString("latin1");
+	if (!rawLatin1.includes("<Attribute")) {
+		return false;
+	}
+
+	const attrs = maskDates
+		? [...PRIVATE_XML_PHI_ATTRS, ...PRIVATE_XML_DATE_ATTRS]
+		: PRIVATE_XML_PHI_ATTRS;
+
+	let scrubbed = false;
+	for (const attrName of attrs) {
+		const escapedAttr = attrName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const attrRe = new RegExp(
+			`(<Attribute\\b[^>]*\\bname=["']${escapedAttr}["'][^>]*>)([^<]*)(</Attribute>)`,
+			"gi",
+		);
+		let match: RegExpExecArray | null;
+		while ((match = attrRe.exec(rawLatin1)) !== null) {
+			const openTag = match[1] ?? "";
+			const inner = match[2] ?? "";
+			if (inner.trim().length === 0) continue;
+			const startByte = offset + match.index + openTag.length;
+			const endByte = startByte + inner.length;
+			targetBuf.fill(0x20, startByte, endByte);
+			scrubbed = true;
+		}
+	}
+
+	return scrubbed;
+}
+
 /**
- * Обезличивает бинарный DICOM-буфер, физически перезаписывая теги ПДн по 152-ФЗ:
- * - (0010,0010) PatientName -> "ANONYMIZED^PATIENT"
- * - (0010,0020) PatientID -> "ANON-<hash>"
- * - (0010,0030) PatientBirthDate -> пробелы
- * - (0010,0040) PatientSex -> "O "
- * - (0008,0080) InstitutionName -> "DENTE CLINIC"
- * - (0008,0090) ReferringPhysicianName -> пробелы
- * - (0008,1050) PerformingPhysicianName -> пробелы
- * - (0010,1000) OtherPatientIDs -> пробелы
- * - (0010,4000) PatientComments -> пробелы
+ * Обезличивает отдельный DICOM Part 10 буфер по 152-ФЗ in-place (на копии буфера)
+ * и возвращает подробный отчёт с геометрией и списком зачищенных тегов.
+ * Никогда не возвращает необезличенный оригинал при битом заголовке.
  */
-export function anonymizeDicomBuffer(
+export function anonymizeDicomBufferDetailed(
 	buffer: Buffer,
 	options: DicomAnonymizationOptions = {},
-): Buffer {
-	if (!buffer || buffer.length < 132) {
-		return buffer;
+): DicomAnonymizationResult {
+	if (!Buffer.isBuffer(buffer) || buffer.length < DICOM_MIN_PART10_BYTES) {
+		throw new DicomAnonymizerError(
+			"INVALID_DICOM_BUFFER",
+			"Переданный буфер слишком мал для формата DICOM Part 10 (минимум 132 байта).",
+			400,
+		);
+	}
+
+	const magic = buffer.subarray(DICOM_PREAMBLE_BYTES, DICOM_MIN_PART10_BYTES).toString("latin1");
+	if (magic !== DICOM_MAGIC) {
+		throw new DicomAnonymizerError(
+			"NOT_PART10_DICOM",
+			"Файл не является корректным DICOM Part 10 (отсутствует преамбула DICM).",
+			422,
+		);
 	}
 
 	const result = Buffer.from(buffer);
-	const hasPreamble = result.toString("latin1", 128, 132) === "DICM";
-	let cursor = hasPreamble ? 132 : 0;
+	const totalBytes = result.length;
+	const maskDates = options.maskDates === true;
+	const replacementName =
+		options.patientName && options.patientName.trim().length > 0
+			? options.patientName.trim()
+			: "ANONYMIZED";
+
+	let cursor = DICOM_MIN_PART10_BYTES;
 	let explicitVr = true;
 	let bigEndian = false;
+	let transferSyntaxUid: string | null = null;
+	let isUtf8 = false;
+	const containerEndOffsets: number[] = [];
 
-	const anonName = options.patientName || "ANONYMIZED^PATIENT";
-	const anonId = options.patientId || "ANON-0000";
-	const anonInst = options.institutionName || "DENTE CLINIC";
+	const strippedTags: string[] = [];
 
-	const totalBytes = result.length;
+	let pixelSpacing: [number, number] | null = null;
+	let sliceThickness: number | null = null;
+	let imagePositionPatient: [number, number, number] | null = null;
+	let imageOrientationPatient: readonly number[] | null = null;
+	let rescaleSlope: number | null = null;
+	let rescaleIntercept: number | null = null;
+	let rows: number | null = null;
+	let cols: number | null = null;
+	let modality: string | null = null;
+	let kvp: number | null = null;
+	let manufacturer: string | null = null;
 
-	while (cursor + 8 <= totalBytes) {
-		const group = bigEndian ? result.readUInt16BE(cursor) : result.readUInt16LE(cursor);
-		const element = bigEndian ? result.readUInt16BE(cursor + 2) : result.readUInt16LE(cursor + 2);
-		const tagHex = `${group.toString(16).padStart(4, "0")}${element.toString(16).padStart(4, "0")}`.toLowerCase();
+	for (let iter = 0; iter < MAX_TAG_ITERATIONS && cursor < totalBytes; iter += 1) {
+		while (
+			containerEndOffsets.length > 0 &&
+			cursor >= (containerEndOffsets[containerEndOffsets.length - 1] ?? Number.POSITIVE_INFINITY)
+		) {
+			containerEndOffsets.pop();
+		}
 
-		// PixelData (7FE0,0010) — стоп, дальше воксели
-		if (tagHex === "7fe00010") {
+		if (cursor + 8 > totalBytes) {
+			throw new DicomAnonymizerError(
+				"TRUNCATED_DICOM",
+				"DICOM-файл обрезан или повреждён в заголовке элемента.",
+				422,
+			);
+		}
+
+		const isMetaHeader = readUInt16(result, cursor, false) === 0x0002;
+		const tagBigEndian = isMetaHeader ? false : bigEndian;
+		const group = readUInt16(result, cursor, tagBigEndian);
+		const element = readUInt16(result, cursor + 2, tagBigEndian);
+		const tagHex = `${group.toString(16).padStart(4, "0")}${element
+			.toString(16)
+			.padStart(4, "0")}`.toLowerCase();
+
+		// PixelData (7FE0,0010) на верхнем уровне: далее только воксельные/кадровые данные.
+		if (containerEndOffsets.length === 0 && tagHex === "7fe00010") {
 			break;
 		}
 
@@ -77,84 +354,317 @@ export function anonymizeDicomBuffer(
 		let stepIntoNested = false;
 
 		if (group === 0xfffe) {
-			// DICOM Item (FFFE,E000) and Delimitation Item (FFFE,E00D / FFFE,E0DD) tags
-			// ALWAYS encode a 4-byte length immediately after Tag with NO VR field, even in Explicit VR!
-			valueLength = bigEndian ? result.readUInt32BE(cursor + 4) : result.readUInt32LE(cursor + 4);
+			valueLength = readUInt32(result, cursor + 4, tagBigEndian);
 			valueOffset = cursor + 8;
-			stepIntoNested = element === 0xe000;
-		} else if (group === 0x0002 || explicitVr) {
-			const vr = result.subarray(cursor + 4, cursor + 6).toString("latin1");
-			const isLongVr = ["OB", "OD", "OF", "OL", "OV", "OW", "SQ", "UC", "UR", "UT", "UN"].includes(vr);
-			stepIntoNested = vr === "SQ";
 
-			if (isLongVr) {
-				if (cursor + 12 > totalBytes) break;
-				valueLength = bigEndian ? result.readUInt32BE(cursor + 8) : result.readUInt32LE(cursor + 8);
+			if (element === 0xe000) {
+				if (valueLength !== 0xffffffff && valueOffset + valueLength > totalBytes) {
+					throw new DicomAnonymizerError(
+						"TRUNCATED_DICOM",
+						"DICOM-файл повреждён: длина элемента Sequence Item превышает размер буфера.",
+						422,
+					);
+				}
+				if (valueLength === 0xffffffff) {
+					containerEndOffsets.push(Number.POSITIVE_INFINITY);
+					cursor = valueOffset;
+				} else if (valueLength === 0) {
+					cursor = valueOffset;
+				} else {
+					containerEndOffsets.push(valueOffset + valueLength);
+					cursor = valueOffset;
+				}
+				continue;
+			}
+
+			if (element === 0xe00d || element === 0xe0dd) {
+				containerEndOffsets.pop();
+				cursor = valueOffset;
+				continue;
+			}
+
+			throw new DicomAnonymizerError(
+				"CORRUPTED_DICOM_TAG",
+				`Некорректный разделитель элемента ${formatTagLabel(group, element)}.`,
+				422,
+			);
+		} else if (isMetaHeader || explicitVr) {
+			const vr0 = result[cursor + 4] ?? 0;
+			const vr1 = result[cursor + 5] ?? 0;
+			if (!isAsciiUppercaseLetter(vr0) || !isAsciiUppercaseLetter(vr1)) {
+				throw new DicomAnonymizerError(
+					"CORRUPTED_DICOM_TAG",
+					`Некорректный VR в DICOM-теге ${formatTagLabel(group, element)}.`,
+					422,
+				);
+			}
+			const vr = result.subarray(cursor + 4, cursor + 6).toString("latin1");
+			if (LONG_EXPLICIT_VRS.has(vr)) {
+				if (cursor + 12 > totalBytes) {
+					throw new DicomAnonymizerError(
+						"TRUNCATED_DICOM",
+						`DICOM-файл обрезан при чтении длинного тега ${formatTagLabel(group, element)}.`,
+						422,
+					);
+				}
+				valueLength = readUInt32(result, cursor + 8, tagBigEndian);
 				valueOffset = cursor + 12;
+				stepIntoNested = vr === "SQ";
 			} else {
-				valueLength = bigEndian ? result.readUInt16BE(cursor + 6) : result.readUInt16LE(cursor + 6);
+				valueLength = readUInt16(result, cursor + 6, tagBigEndian);
 				valueOffset = cursor + 8;
 			}
 		} else {
-			valueLength = bigEndian ? result.readUInt32BE(cursor + 4) : result.readUInt32LE(cursor + 4);
+			valueLength = readUInt32(result, cursor + 4, tagBigEndian);
 			valueOffset = cursor + 8;
+			if (
+				valueLength !== 0xffffffff &&
+				valueLength >= 8 &&
+				valueOffset + 4 <= totalBytes &&
+				readUInt16(result, valueOffset, tagBigEndian) === 0xfffe &&
+				readUInt16(result, valueOffset + 2, tagBigEndian) === 0xe000
+			) {
+				stepIntoNested = true;
+			}
 		}
 
 		if (valueLength === 0xffffffff) {
+			containerEndOffsets.push(Number.POSITIVE_INFINITY);
 			cursor = valueOffset;
 			continue;
 		}
 
 		if (valueOffset + valueLength > totalBytes) {
-			break;
+			throw new DicomAnonymizerError(
+				"TRUNCATED_DICOM",
+				`DICOM-файл повреждён: длина тега ${formatTagLabel(group, element)} превышает размер буфера.`,
+				422,
+			);
 		}
 
-		// Синтаксис передачи (0002,0010)
-		if (tagHex === "00020010") {
-			const valBuf = result.subarray(valueOffset, valueOffset + valueLength);
-			const syntax = valBuf.toString("utf8").replace(/\0+$/g, "").trim();
-			if (syntax === "1.2.840.10008.1.2") {
-				explicitVr = false;
-			} else if (syntax === "1.2.840.10008.1.2.2") {
-				bigEndian = true;
-				explicitVr = true;
+		if (stepIntoNested) {
+			if (valueLength > 0) {
+				containerEndOffsets.push(valueOffset + valueLength);
+			}
+			cursor = valueOffset;
+			continue;
+		}
+
+		const valBuf = result.subarray(valueOffset, valueOffset + valueLength);
+
+		// Чтение системных тегов и геометрии верхнего уровня
+		if (containerEndOffsets.length === 0) {
+			if (tagHex === "00020010") {
+				transferSyntaxUid = cleanTextValue(valBuf, false);
+				if (transferSyntaxUid === "1.2.840.10008.1.2") {
+					explicitVr = false;
+					bigEndian = false;
+				} else if (transferSyntaxUid === "1.2.840.10008.1.2.2") {
+					explicitVr = true;
+					bigEndian = true;
+				} else if (transferSyntaxUid === "1.2.840.10008.1.2.1.99") {
+					throw new DicomAnonymizerError(
+						"UNSUPPORTED_TRANSFER_SYNTAX",
+						"Сжатый DICOM-заголовок (Deflated Explicit VR Little Endian) не поддерживается.",
+						422,
+					);
+				} else {
+					explicitVr = true;
+					bigEndian = false;
+				}
+			} else if (tagHex === "00080005") {
+				const charset = cleanTextValue(valBuf, false) ?? "";
+				isUtf8 = charset.includes("ISO_IR 192");
+			} else if (tagHex === "00080060") {
+				modality = cleanTextValue(valBuf, isUtf8);
+			} else if (tagHex === "00080070") {
+				manufacturer = cleanTextValue(valBuf, isUtf8);
+			} else if (tagHex === "00180050") {
+				sliceThickness = parseSingleNumber(valBuf);
+			} else if (tagHex === "00180060") {
+				kvp = parseSingleNumber(valBuf);
+			} else if (tagHex === "00200032") {
+				const nums = parseNumberList(valBuf);
+				if (
+					nums &&
+					nums.length >= 3 &&
+					nums[0] !== undefined &&
+					nums[1] !== undefined &&
+					nums[2] !== undefined
+				) {
+					imagePositionPatient = [nums[0], nums[1], nums[2]];
+				}
+			} else if (tagHex === "00200037") {
+				imageOrientationPatient = parseNumberList(valBuf);
+			} else if (tagHex === "00280010" && valueLength >= 2) {
+				rows = readUInt16(valBuf, 0, tagBigEndian);
+			} else if (tagHex === "00280011" && valueLength >= 2) {
+				cols = readUInt16(valBuf, 0, tagBigEndian);
+			} else if (tagHex === "00280030") {
+				const nums = parseNumberList(valBuf);
+				if (nums && nums.length >= 2 && nums[0] !== undefined && nums[1] !== undefined) {
+					pixelSpacing = [nums[0], nums[1]];
+				}
+			} else if (tagHex === "00281052") {
+				rescaleIntercept = parseSingleNumber(valBuf);
+			} else if (tagHex === "00281053") {
+				rescaleSlope = parseSingleNumber(valBuf);
 			}
 		}
 
-		// Физическая перезапись тегов ПДн
-		switch (tagHex) {
-			case "00100010": // PatientName
-				overwriteWithPadding(result, valueOffset, valueLength, anonName);
-				break;
-			case "00100020": // PatientID
-				overwriteWithPadding(result, valueOffset, valueLength, anonId);
-				break;
-			case "00100030": // PatientBirthDate
-				overwriteWithPadding(result, valueOffset, valueLength, "        ");
-				break;
-			case "00100040": // PatientSex
-				overwriteWithPadding(result, valueOffset, valueLength, "O ");
-				break;
-			case "00080080": // InstitutionName
-				overwriteWithPadding(result, valueOffset, valueLength, anonInst);
-				break;
-			case "00080090": // ReferringPhysicianName
-			case "00081050": // PerformingPhysicianName
-			case "00101000": // OtherPatientIDs
-			case "00101001": // OtherPatientNames
-			case "00101010": // PatientAge
-			case "00101020": // PatientSize
-			case "00101030": // PatientWeight
-			case "00102160": // EthnicGroup
-			case "00104000": // PatientComments
+		// Обезличивание ПДн строго in-place
+		if (valueLength > 0) {
+			if (tagHex === "00100010") {
+				writeInPlaceFixedWidth(
+					result,
+					valueOffset,
+					valueLength,
+					replacementName,
+					isUtf8,
+				);
+				strippedTags.push(formatTagLabel(group, element));
+			} else if (tagHex === "00100020") {
+				const originalPatId = cleanTextValue(valBuf, isUtf8) ?? "";
+				const nextPatientId =
+					options.patientId && options.patientId.trim().length > 0
+						? options.patientId.trim()
+						: deriveDeterministicPseudoId(originalPatId, options.salt);
+				writeInPlaceFixedWidth(
+					result,
+					valueOffset,
+					valueLength,
+					nextPatientId,
+					isUtf8,
+				);
+				strippedTags.push(formatTagLabel(group, element));
+			} else if (tagHex === "00100030") {
+				const replacementBirth =
+					valueLength >= 8 ? "19000101" : " ".repeat(valueLength);
+				writeInPlaceFixedWidth(
+					result,
+					valueOffset,
+					valueLength,
+					replacementBirth,
+					false,
+				);
+				strippedTags.push(formatTagLabel(group, element));
+			} else if (
+				maskDates &&
+				(tagHex === "00080020" || tagHex === "00080021")
+			) {
+				const replacementDate =
+					valueLength >= 8 ? "19000101" : " ".repeat(valueLength);
+				writeInPlaceFixedWidth(
+					result,
+					valueOffset,
+					valueLength,
+					replacementDate,
+					false,
+				);
+				strippedTags.push(formatTagLabel(group, element));
+			} else if (tagHex === "00080080" && options.institutionName?.trim()) {
+				writeInPlaceFixedWidth(
+					result,
+					valueOffset,
+					valueLength,
+					options.institutionName.trim(),
+					isUtf8,
+				);
+				strippedTags.push(formatTagLabel(group, element));
+			} else if (BLANK_PHI_TAGS.has(tagHex)) {
 				result.fill(0x20, valueOffset, valueOffset + valueLength);
-				break;
+				strippedTags.push(formatTagLabel(group, element));
+			} else if (group % 2 === 1 && element >= 0x0100) {
+				if (
+					scrubPrivateXmlAttributesInPlace(
+						result,
+						valueOffset,
+						valueLength,
+						maskDates,
+					)
+				) {
+					strippedTags.push(formatTagLabel(group, element));
+				}
+			}
 		}
 
-		cursor = stepIntoNested
-			? valueOffset
-			: valueOffset + valueLength + (valueLength % 2);
+		cursor = valueOffset + valueLength;
 	}
 
-	return result;
+	return {
+		buffer: result,
+		strippedTagsCount: strippedTags.length,
+		strippedTags,
+		preservedGeometry: {
+			pixelSpacing,
+			sliceThickness,
+			imagePositionPatient,
+			imageOrientationPatient,
+			rescaleSlope,
+			rescaleIntercept,
+			rows,
+			cols,
+			modality,
+			kvp,
+			manufacturer,
+			transferSyntaxUid,
+		},
+	};
+}
+
+/**
+ * Обезличивает бинарный DICOM-буфер и возвращает готовый Buffer (бросает {@link DicomAnonymizerError} при ошибке).
+ */
+export function anonymizeDicomBuffer(
+	buffer: Buffer,
+	options: DicomAnonymizationOptions = {},
+): Buffer {
+	return anonymizeDicomBufferDetailed(buffer, options).buffer;
+}
+
+/**
+ * Обезличивает одиночный `.dcm` файл с диска (лимит 64 МБ на один срез — защита 4 ГБ ОЗУ),
+ * не держа в памяти весь 215 МБ архив КЛКТ.
+ */
+export async function anonymizeDicomSliceFile(
+	inputPath: string,
+	outputPath: string,
+	options: DicomAnonymizationOptions = {},
+): Promise<DicomAnonymizationResult> {
+	const resolvedInput = path.resolve(inputPath);
+	const resolvedOutput = path.resolve(outputPath);
+	const info = await stat(resolvedInput);
+	if (info.size > MAX_SINGLE_SLICE_BYTES) {
+		throw new DicomAnonymizerError(
+			"SLICE_TOO_LARGE",
+			`Размер DICOM-среза (${info.size} байт) превышает лимит 64 МБ для безопасного обезличивания.`,
+			413,
+		);
+	}
+
+	const handle = await open(resolvedInput, "r");
+	let rawBuffer: Buffer;
+	try {
+		rawBuffer = Buffer.allocUnsafe(info.size);
+		let totalRead = 0;
+		while (totalRead < info.size) {
+			const { bytesRead } = await handle.read(
+				rawBuffer,
+				totalRead,
+				info.size - totalRead,
+				totalRead,
+			);
+			if (bytesRead === 0) break;
+			totalRead += bytesRead;
+		}
+		if (totalRead !== info.size) {
+			rawBuffer = rawBuffer.subarray(0, totalRead);
+		}
+	} finally {
+		await handle.close();
+	}
+
+	const anonymized = anonymizeDicomBufferDetailed(rawBuffer, options);
+	await writeFile(resolvedOutput, anonymized.buffer);
+	return anonymized;
 }

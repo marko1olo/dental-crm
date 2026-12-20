@@ -3,11 +3,16 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { auditStructuredClinicalEventFromRequest } from "../../../clinicalAuditService.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import { imagingStudies, xrayScans } from "../../../db/schema.js";
 import { getImagingStudyById } from "../../../db/imagingQuery.js";
 import { browserRenderableImageMimeType, isDicomOrRadiographFile } from "../../../imaging/previewFormats.js";
 import { LocalPacsStorageService, PathTraversalError, TenantIsolationError } from "../../../services/imaging/localPacsStorageService.js";
-import { anonymizeDicomBuffer } from "../../../services/imaging/dicomAnonymizer.js";
+import {
+	anonymizeDicomBufferDetailed,
+	DicomAnonymizerError,
+} from "../../../services/imaging/dicomAnonymizer.js";
 import {
 	ColdMediaHashMismatchError,
 	ColdMediaTransientError,
@@ -33,6 +38,74 @@ const fileStreamQuerySchema = z
 
 function safeContentDispositionFilename(rawName: string): string {
 	return path.basename(rawName).replace(/[\r\n"\\]/g, "_") || "scan";
+}
+
+type ImagingExportAuditMode = "anonymized" | "raw" | "download";
+
+async function recordImagingExportAudit(params: {
+	context: StudiesReadContext;
+	studyId: string;
+	patientId: string | null;
+	mode: ImagingExportAuditMode;
+	isDownload: boolean;
+	anonymizedTagsCount: number;
+	throwOnError: boolean;
+}): Promise<boolean> {
+	const { context, studyId, patientId, mode, isDownload, anonymizedTagsCount, throwOnError } = params;
+	const { principal, organizationId, runWriteTx, request } = context;
+	const action =
+		mode === "anonymized"
+			? "EXPORT_IMAGING_ANONYMIZED"
+			: mode === "raw"
+				? "EXPORT_IMAGING_RAW"
+				: "EXPORT_IMAGING_DOWNLOAD";
+	const persistAudit = async () => {
+		const runner = runWriteTx ?? ((fn) => withTenantWriteCtx(organizationId, fn));
+		await runner(async (tx) => {
+			await auditStructuredClinicalEventFromRequest(request, {
+				organizationId,
+				actorUserId: principal?.userId ?? null,
+				userId: principal?.userId ?? null,
+				patientId,
+				eventType: "IMAGING_FILE_EXPORT",
+				action,
+				resourceType: "imaging_study",
+				resourceId: studyId,
+				entityType: "imaging_study",
+				entityId: studyId,
+				meta: {
+					studyId,
+					mode,
+					download: isDownload,
+					actorRole: principal?.role ?? null,
+					authMode: principal?.authMode ?? null,
+					anonymizedTagsCount,
+					statusCode: 200,
+				},
+				tx,
+				throwOnError: true,
+			});
+		});
+	};
+	try {
+		await persistAudit();
+		return true;
+	} catch (auditErr: unknown) {
+		request.log.warn(
+			{
+				err: auditErr instanceof Error ? auditErr.message : String(auditErr),
+				organizationId,
+				studyId,
+				mode,
+				actorUserId: principal?.userId ?? null,
+			},
+			"Failed to persist 152-FZ imaging export audit log",
+		);
+		if (throwOnError) {
+			return false;
+		}
+		return true;
+	}
 }
 
 export async function previewSvgHandler({ organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
@@ -98,7 +171,8 @@ export async function previewSvgHandler({ organizationId: orgId, runReadTx, requ
 	return reply.type("image/svg+xml; charset=utf-8").send(previewSvg(study));
 }
 
-export async function fileStreamHandler({ organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+export async function fileStreamHandler(context: StudiesReadContext) {
+	const { organizationId: orgId, runReadTx, request, reply } = context;
 	const id = extractRouteIdParam(request.params, "id");
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -284,16 +358,48 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 			});
 		}
 		const rawBuf = await readFile(resolved);
-		const anonymizedBuf = anonymizeDicomBuffer(rawBuf, {
-			patientName: "ANONYMIZED^PATIENT",
-			patientId: `ANON-${study.id.slice(0, 8)}`,
+		let anonResult: ReturnType<typeof anonymizeDicomBufferDetailed>;
+		try {
+			anonResult = anonymizeDicomBufferDetailed(rawBuf, {
+				patientName: "ANONYMIZED^PATIENT",
+				patientId: `ANON-${study.id.slice(0, 8)}`,
+			});
+		} catch (anonErr: unknown) {
+			if (anonErr instanceof DicomAnonymizerError) {
+				request.log.warn(
+					{ orgId, studyId: id, code: anonErr.code, err: anonErr.message },
+					"Fail-closed rejection on DICOM anonymization export",
+				);
+				return reply.code(anonErr.statusCode).send({
+					error: anonErr.code,
+					message: anonErr.message,
+				});
+			}
+			throw anonErr;
+		}
+		const auditOk = await recordImagingExportAudit({
+			context,
+			studyId: study.id,
+			patientId: study.patientId ?? null,
+			mode: "anonymized",
+			isDownload,
+			anonymizedTagsCount: anonResult.strippedTagsCount,
+			throwOnError: true,
 		});
+		if (!auditOk) {
+			return reply.code(500).send({
+				error: "ImagingExportAuditFailed",
+				message: "Не удалось зафиксировать выгрузку обезличенного снимка в журнале аудита (152-ФЗ).",
+			});
+		}
 		const ext = path.extname(resolved).toLowerCase();
 		const mime = ext === ".dcm" || ext === ".dicom" || ext === ".ima" ? "application/dicom" : (browserMime || "application/octet-stream");
 		reply.type(mime);
+		reply.header("X-Dente-Anonymized", "152-FZ");
+		reply.header("X-Dente-Anonymized-Tags-Count", String(anonResult.strippedTagsCount));
 		const filename = isDownload ? `anonymized_${baseName}` : baseName;
 		reply.header("Content-Disposition", `${isDownload ? "attachment" : "inline"}; filename="${filename}"`);
-		return reply.send(anonymizedBuf);
+		return reply.send(anonResult.buffer);
 	}
 
 	if (browserMime && !isDownload) {
@@ -305,6 +411,17 @@ export async function fileStreamHandler({ organizationId: orgId, runReadTx, requ
 
 	const ext = path.extname(resolved).toLowerCase();
 	if (isDicomOrRadiographFile(resolved) || ext === ".dcm" || ext === ".dicom" || ext === ".ima" || isDownload) {
+		if (isDownload) {
+			await recordImagingExportAudit({
+				context,
+				studyId: study.id,
+				patientId: study.patientId ?? null,
+				mode: parsedQuery.data.raw === "true" ? "raw" : "download",
+				isDownload: true,
+				anonymizedTagsCount: 0,
+				throwOnError: false,
+			});
+		}
 		const mime = ext === ".dcm" || ext === ".dicom" || ext === ".ima" ? "application/dicom" : (browserMime || "application/octet-stream");
 		reply.type(mime);
 		reply.header("Content-Length", fileStat.size);

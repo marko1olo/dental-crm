@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { createTenantTestApp, closeAllTenantTestApps } from "../support/tenantTestApp.js";
@@ -51,6 +51,22 @@ function createSyntheticDicomFile(): Buffer {
 	]);
 }
 
+async function deleteOrgInOwnTxIgnoringAppendOnlyAuditFk(orgId: string): Promise<void> {
+	try {
+		await withFixtureTenant(orgId, async () => {
+			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
+		});
+	} catch (err: unknown) {
+		const cause = typeof err === "object" && err !== null && "cause" in err ? err.cause : undefined;
+		const code = typeof cause === "object" && cause !== null && "code" in cause ? String(cause.code) : "";
+		const msg = err instanceof Error ? err.message : String(err);
+		if (code === "23503" || msg.includes("23503") || msg.includes("foreign key")) {
+			return;
+		}
+		throw err;
+	}
+}
+
 describe("Domain 61: Radiology DICOM Anonymization, Path Traversal & Async I/O Fixer Suite", () => {
 	const orgId = fixtureUuid("domain61FixerSuite", 1);
 	const patientId = fixtureUuid("domain61FixerSuite", 2);
@@ -85,8 +101,9 @@ describe("Domain 61: Radiology DICOM Anonymization, Path Traversal & Async I/O F
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
 			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
-			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
-
+		});
+		await deleteOrgInOwnTxIgnoringAppendOnlyAuditFk(orgId);
+		await withFixtureTenant(orgId, async () => {
 			await db.insert(schema.organizations).values({
 				id: orgId,
 				name: "Клиника Домена 61 Радиология",
@@ -135,8 +152,8 @@ describe("Domain 61: Radiology DICOM Anonymization, Path Traversal & Async I/O F
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
 			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
-			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 		});
+		await deleteOrgInOwnTxIgnoringAppendOnlyAuditFk(orgId);
 	});
 
 	describe("1. SEV-1: Реальная анонимизация DICOM по 152-ФЗ / 323-ФЗ ст. 13", () => {
@@ -152,6 +169,7 @@ describe("Domain 61: Radiology DICOM Anonymization, Path Traversal & Async I/O F
 
 			assert.strictEqual(resAnon.statusCode, 200);
 			assert.strictEqual(resAnon.headers["content-type"], "application/dicom");
+			assert.strictEqual(resAnon.headers["x-dente-anonymized"], "152-FZ");
 			const anonBuffer = resAnon.rawPayload;
 
 			const anonStr = anonBuffer.toString("latin1");
@@ -159,6 +177,73 @@ describe("Domain 61: Radiology DICOM Anonymization, Path Traversal & Async I/O F
 			assert.ok(!anonStr.includes("PAT-777888"), "Сырой ID пациента должен быть заменен");
 			assert.ok(anonStr.includes("ANONYMIZED^PATIENT"), "ФИО заменено на канонический ANONYMIZED^PATIENT");
 			assert.ok(anonStr.includes("ANON-"), "ID заменен на анонимный префикс ANON-");
+			assert.equal(
+				Buffer.compare(
+					anonBuffer.subarray(anonBuffer.length - 4),
+					Buffer.from([0xaa, 0xbb, 0xcc, 0xdd]),
+				),
+				0,
+				"PixelData при HTTP-анонимизации должен оставаться бинарно 1:1",
+			);
+
+			const [auditRow] = await withFixtureTenant(orgId, async () =>
+				db
+					.select()
+					.from(schema.clinicalAuditLogs)
+					.where(
+						and(
+							eq(schema.clinicalAuditLogs.organizationId, orgId),
+							eq(schema.clinicalAuditLogs.entityType, "imaging_study"),
+							eq(schema.clinicalAuditLogs.entityId, studyId),
+							eq(schema.clinicalAuditLogs.action, "EXPORT_IMAGING_ANONYMIZED"),
+						),
+					)
+					.orderBy(desc(schema.clinicalAuditLogs.createdAt))
+					.limit(1),
+			);
+			assert.ok(auditRow, "В clinical_audit_logs должна появиться запись экспорта 152-ФЗ");
+			assert.equal(auditRow.actorUserId, doctorId);
+			assert.equal(auditRow.patientId, patientId);
+			assert.equal(auditRow.resourceType, "imaging_study");
+			assert.equal(auditRow.resourceId, studyId);
+			assert.equal(auditRow.actorLogin, null, "Поле actorLogin не должно дублировать ФИО");
+			const metaJson = JSON.stringify(auditRow.meta ?? {});
+			assert.equal(metaJson.includes("Петров"), false, "В JSONB аудита не должно быть ФИО пациента");
+			assert.equal(metaJson.includes("PETROV"), false, "В JSONB аудита не должно быть DICOM PatientName");
+			assert.equal(metaJson.includes("+79998887766"), false, "В JSONB аудита не должно быть телефона");
+			assert.equal(metaJson.includes("PAT-777888"), false, "В JSONB аудита не должно быть номера карты");
+			assert.deepStrictEqual(auditRow.meta, {
+				studyId,
+				mode: "anonymized",
+				download: true,
+				actorRole: "chief_doctor",
+				authMode: "staff_token",
+				anonymizedTagsCount: 2,
+				statusCode: 200,
+			});
+		});
+
+		it("GET /api/imaging/studies/:id/file?anonymize=true при битом не-Part10 файле возвращает 422 (fail-closed) и НЕ утекает оригинал", async () => {
+			const app = createTenantTestApp();
+			await registerStudiesRoutes(app);
+
+			const originalBytes = await fsp.readFile(tempDicomPath);
+			const corruptedBuf = Buffer.alloc(160, 0);
+			corruptedBuf.write("NOT_DICM", 128, 8, "latin1");
+			corruptedBuf.write("SECRET^LEAK", 0, 11, "latin1");
+			await fsp.writeFile(tempDicomPath, corruptedBuf);
+			try {
+				const resFail = await app.inject({
+					method: "GET",
+					url: `/api/imaging/studies/${studyId}/file?anonymize=true&download=true`,
+					headers: authHeaders,
+				});
+				assert.strictEqual(resFail.statusCode, 422);
+				assert.strictEqual(resFail.json().error, "NOT_PART10_DICOM");
+				assert.strictEqual(resFail.rawPayload.indexOf(Buffer.from("SECRET^LEAK")), -1);
+			} finally {
+				await fsp.writeFile(tempDicomPath, originalBytes);
+			}
 		});
 
 		it("GET /api/imaging/studies/:id/file без anonymize отдаёт оригинальный файл снимка", async () => {
@@ -175,6 +260,32 @@ describe("Domain 61: Radiology DICOM Anonymization, Path Traversal & Async I/O F
 			const rawStr = resRaw.rawPayload.toString("latin1");
 			assert.ok(rawStr.includes("PETROV^IVAN"), "В штатном режиме снимок отдается без искажений");
 			assert.ok(rawStr.includes("PAT-777888"), "Оригинальный ID пациента сохранен");
+
+			const [rawAuditRow] = await withFixtureTenant(orgId, async () =>
+				db
+					.select()
+					.from(schema.clinicalAuditLogs)
+					.where(
+						and(
+							eq(schema.clinicalAuditLogs.organizationId, orgId),
+							eq(schema.clinicalAuditLogs.entityType, "imaging_study"),
+							eq(schema.clinicalAuditLogs.entityId, studyId),
+							eq(schema.clinicalAuditLogs.action, "EXPORT_IMAGING_RAW"),
+						),
+					)
+					.orderBy(desc(schema.clinicalAuditLogs.createdAt))
+					.limit(1),
+			);
+			assert.ok(rawAuditRow, "При выгрузке raw=true также пишется запись в clinical_audit_logs");
+			assert.deepStrictEqual(rawAuditRow.meta, {
+				studyId,
+				mode: "raw",
+				download: true,
+				actorRole: "chief_doctor",
+				authMode: "staff_token",
+				anonymizedTagsCount: 0,
+				statusCode: 200,
+			});
 		});
 	});
 

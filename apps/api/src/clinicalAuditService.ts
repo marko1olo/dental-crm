@@ -28,7 +28,10 @@ type ClinicalAuditAction =
 	| "CMO_EMR_AUDIT_APPROVE"
 	| "CMO_EMR_AUDIT_REJECT"
 	| "CMO_EMR_AUDIT_BATCH_SIGN"
-	| "CMO_EMR_AUDIT_RETURN_REVISION";
+	| "CMO_EMR_AUDIT_RETURN_REVISION"
+	| "EXPORT_IMAGING_ANONYMIZED"
+	| "EXPORT_IMAGING_RAW"
+	| "EXPORT_IMAGING_DOWNLOAD";
 
 export type ClinicalAuditInsertExecutor = Pick<TenantDb, "insert">;
 
@@ -113,6 +116,75 @@ function readHeaderValue(value: string | string[] | undefined): string | undefin
 	if (typeof value === "string") return value;
 	if (Array.isArray(value) && typeof value[0] === "string") return value[0];
 	return undefined;
+}
+
+export interface StructuredClinicalAuditInput {
+	organizationId: string;
+	actorUserId?: string | null | undefined;
+	userId?: string | null | undefined;
+	patientId?: string | null | undefined;
+	eventType?: string | null | undefined;
+	action: ClinicalAuditAction;
+	resourceType?: string | null | undefined;
+	resourceId?: string | null | undefined;
+	entityType: string;
+	entityId: string;
+	meta?: Record<string, unknown> | null | undefined;
+	tx?: ClinicalAuditInsertExecutor | undefined;
+	throwOnError?: boolean | undefined;
+}
+
+export async function auditStructuredClinicalEventFromRequest(
+	request: Pick<FastifyRequest, "headers" | "ip">,
+	input: StructuredClinicalAuditInput,
+): Promise<void> {
+	const forwarded = readHeaderValue(request.headers["x-forwarded-for"]);
+	const ipAddress =
+		forwarded
+			?.split(",")[0]
+			?.trim() ??
+		request.ip ??
+		null;
+	const userAgent = readHeaderValue(request.headers["user-agent"]) ?? null;
+	const actorUserId = input.actorUserId ?? input.userId ?? null;
+	const values = {
+		organizationId: input.organizationId,
+		patientId: input.patientId ?? null,
+		actorUserId,
+		userId: input.userId ?? actorUserId,
+		eventType: input.eventType ?? null,
+		action: input.action,
+		resourceType: input.resourceType ?? input.entityType,
+		resourceId: input.resourceId ?? null,
+		entityType: input.entityType,
+		entityId: input.entityId,
+		ipAddress,
+		userAgent,
+		meta: input.meta ?? null,
+	};
+	try {
+		if (input.tx) {
+			await input.tx.insert(clinicalAuditLogs).values(values);
+			return;
+		}
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
+			await tx.insert(clinicalAuditLogs).values(values);
+		});
+	} catch (err) {
+		logger.error(
+			{
+				err: safeLogError(err),
+				clinicalAuditEvent: {
+					...values,
+					occurredAt: new Date().toISOString(),
+				},
+			},
+			"ОТКАЗ ЗАПИСИ структурированного журнала аудита",
+		);
+		if (input.throwOnError) {
+			throw err;
+		}
+	}
 }
 
 /**

@@ -1,112 +1,483 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
-import { anonymizeDicomBuffer } from "../dicomAnonymizer.js";
+import dicomParser from "dicom-parser";
+import {
+	anonymizeDicomBuffer,
+	anonymizeDicomBufferDetailed,
+	anonymizeDicomSliceFile,
+	DicomAnonymizerError,
+} from "../dicomAnonymizer.js";
 
-describe("dicomAnonymizer 152-FZ Compliance", () => {
-	function createSyntheticDicomHeader(): Buffer {
-		// 128 bytes preamble + 4 bytes "DICM" + tags
-		const preamble = Buffer.alloc(128, 0);
-		const magic = Buffer.from("DICM", "latin1");
+const DEMO_CBCT_SLICE_PATH = path.resolve(
+	process.cwd(),
+	"apps/api/data/radiology/demo_cbct/I0000001.dcm",
+);
 
-		// Element (0010, 0010) PatientName: VR=PN (2 bytes), Len=18 (2 bytes), Value="ИВАНОВ^ИВАН^ИВАН" (18 bytes)
-		const tagGroup = Buffer.from([0x10, 0x00]);
-		const tagElement = Buffer.from([0x10, 0x00]);
-		const vr = Buffer.from("PN", "latin1");
-		const len = Buffer.from([0x12, 0x00]); // 18 bytes
-		const val = Buffer.from("ИВАНОВ^ИВАН^ИВАНЫЧ", "latin1").subarray(0, 18);
-
-		// Element (0010, 0020) PatientID: VR=LO, Len=10, Value="PAT-123456"
-		const idGroup = Buffer.from([0x10, 0x00]);
-		const idElem = Buffer.from([0x20, 0x00]);
-		const idVr = Buffer.from("LO", "latin1");
-		const idLen = Buffer.from([0x0a, 0x00]);
-		const idVal = Buffer.from("PAT-123456", "latin1");
-
-		// PixelData tag (7FE0, 0010): VR=OW, 2 reserved bytes, Len=4, Value=0,0,0,0
-		const pixGroup = Buffer.from([0xe0, 0x7f]);
-		const pixElem = Buffer.from([0x10, 0x00]);
-		const pixVr = Buffer.from("OW", "latin1");
-		const pixReserved = Buffer.from([0x00, 0x00]);
-		const pixLen = Buffer.from([0x04, 0x00, 0x00, 0x00]);
-		const pixData = Buffer.from([0x01, 0x02, 0x03, 0x04]);
-
-		return Buffer.concat([
-			preamble,
-			magic,
-			tagGroup, tagElement, vr, len, val,
-			idGroup, idElem, idVr, idLen, idVal,
-			pixGroup, pixElem, pixVr, pixReserved, pixLen, pixData,
-		]);
+function buildExplicitTag(
+	group: number,
+	element: number,
+	vr: string,
+	value: Buffer,
+	isLongVr = false,
+): Buffer {
+	const header = Buffer.alloc(isLongVr ? 12 : 8);
+	header.writeUInt16LE(group, 0);
+	header.writeUInt16LE(element, 2);
+	header.write(vr, 4, 2, "latin1");
+	if (isLongVr) {
+		header.writeUInt16LE(0, 6);
+		header.writeUInt32LE(value.length, 8);
+	} else {
+		header.writeUInt16LE(value.length, 6);
 	}
+	return Buffer.concat([header, value]);
+}
 
-	it("physically overwrites patient personal data in binary stream without corrupting length", () => {
-		const rawDicom = createSyntheticDicomHeader();
-		assert.ok(rawDicom.toString("latin1").includes("PAT-123456"));
+function buildImplicitTag(
+	group: number,
+	element: number,
+	value: Buffer,
+	explicitLength?: number,
+): Buffer {
+	const header = Buffer.alloc(8);
+	header.writeUInt16LE(group, 0);
+	header.writeUInt16LE(element, 2);
+	header.writeUInt32LE(explicitLength ?? value.length, 4);
+	return Buffer.concat([header, value]);
+}
+
+function buildPart10Preamble(): Buffer {
+	const buf = Buffer.alloc(132, 0);
+	buf.write("DICM", 128, 4, "latin1");
+	return buf;
+}
+
+function bufferContainsBytes(haystack: Buffer, needle: Buffer): boolean {
+	return haystack.indexOf(needle) !== -1;
+}
+
+async function loadDemoCbctSlice(): Promise<Buffer> {
+	return readFile(DEMO_CBCT_SLICE_PATH);
+}
+
+describe("dicomAnonymizer SSOT (152-FZ binary anon.pyd parity)", () => {
+	it("1. Physically overwrites patient personal data in synthetic Explicit VR header preserving length and PixelData", () => {
+		const rawDicom = Buffer.concat([
+			buildPart10Preamble(),
+			buildExplicitTag(
+				0x0010,
+				0x0010,
+				"PN",
+				Buffer.from("IVANOV^IVAN^IVAN  ", "latin1"),
+			),
+			buildExplicitTag(
+				0x0010,
+				0x0020,
+				"LO",
+				Buffer.from("PAT-123456", "latin1"),
+			),
+			buildExplicitTag(
+				0x0008,
+				0x0080,
+				"LO",
+				Buffer.from("OLD CLINIC NAME ", "latin1"),
+			),
+			buildExplicitTag(
+				0x7fe0,
+				0x0010,
+				"OW",
+				Buffer.from([0x01, 0x02, 0x03, 0x04]),
+				true,
+			),
+		]);
 
 		const anonymized = anonymizeDicomBuffer(rawDicom, {
+			patientName: "ANONYMIZED^PATIENT",
 			patientId: "ANON-9999",
 			institutionName: "DENTE CLINIC",
 		});
 
 		assert.equal(anonymized.length, rawDicom.length);
-		const anonymizedText = anonymized.toString("latin1");
-
-		assert.equal(anonymizedText.includes("PAT-123456"), false);
-		assert.ok(anonymizedText.includes("ANON-9999"));
-		assert.ok(anonymizedText.includes("ANONYMIZED^PATIENT"));
-
-		// PixelData must remain completely intact
-		const pixelDataOriginal = rawDicom.subarray(rawDicom.length - 4);
-		const pixelDataAnonymized = anonymized.subarray(anonymized.length - 4);
-		assert.equal(pixelDataAnonymized.equals(pixelDataOriginal), true);
+		assert.equal(
+			bufferContainsBytes(anonymized, Buffer.from("PAT-123456", "latin1")),
+			false,
+		);
+		assert.equal(
+			bufferContainsBytes(anonymized, Buffer.from("OLD CLINIC NAME", "latin1")),
+			false,
+		);
+		assert.ok(bufferContainsBytes(anonymized, Buffer.from("ANON-9999", "latin1")));
+		assert.ok(
+			bufferContainsBytes(anonymized, Buffer.from("ANONYMIZED^PATIENT", "latin1")),
+		);
+		assert.ok(
+			bufferContainsBytes(anonymized, Buffer.from("DENTE CLINIC", "latin1")),
+		);
+		assert.equal(
+			Buffer.compare(
+				anonymized.subarray(anonymized.length - 4),
+				rawDicom.subarray(rawDicom.length - 4),
+			),
+			0,
+		);
 	});
 
-	it("safely handles truncated or empty buffers without crashing", () => {
-		const smallBuf = Buffer.from([1, 2, 3]);
-		assert.equal(anonymizeDicomBuffer(smallBuf), smallBuf);
+	it("2. Anonymizes real CBCT slice demo_cbct/I0000001.dcm with 0 residual PHI and byte-identical PixelData", async () => {
+		const rawBuf = await loadDemoCbctSlice();
+		const origDs = dicomParser.parseDicom(rawBuf);
+
+		const origPatientNameEl = origDs.elements.x00100010;
+		const origPatientId = origDs.string("x00100020");
+		const origBirthDate = origDs.string("x00100030");
+		const origPixelEl = origDs.elements.x7fe00010;
+		assert.ok(origPatientNameEl && origPatientNameEl.length > 0);
+		assert.ok(origPatientId && origPatientId.length > 0);
+		assert.ok(origBirthDate && origBirthDate.length > 0);
+		assert.ok(origPixelEl && origPixelEl.length > 0);
+
+		const origNameBytes = rawBuf.subarray(
+			origPatientNameEl.dataOffset,
+			origPatientNameEl.dataOffset + origPatientNameEl.length,
+		);
+		const origPixelBytes = rawBuf.subarray(
+			origPixelEl.dataOffset,
+			origPixelEl.dataOffset + origPixelEl.length,
+		);
+
+		const res = anonymizeDicomBufferDetailed(rawBuf);
+
+		assert.equal(res.buffer.length, rawBuf.length);
+		assert.ok(res.strippedTagsCount >= 6);
+		const strippedSet = new Set(res.strippedTags);
+		assert.ok(strippedSet.has("(0010,0010)"));
+		assert.ok(strippedSet.has("(0010,0020)"));
+		assert.ok(strippedSet.has("(0010,0030)"));
+		assert.ok(strippedSet.has("(0010,0040)"));
+		assert.ok(strippedSet.has("(0010,1000)"));
+		assert.ok(strippedSet.has("(000D,1000)"));
+
+		assert.equal(bufferContainsBytes(res.buffer, origNameBytes), false);
+		assert.equal(
+			bufferContainsBytes(res.buffer, Buffer.from("Захаров", "utf8")),
+			false,
+		);
+		assert.equal(
+			bufferContainsBytes(res.buffer, Buffer.from("Иван Дмитриевич", "utf8")),
+			false,
+		);
+		assert.equal(
+			bufferContainsBytes(res.buffer, Buffer.from(origPatientId, "latin1")),
+			false,
+		);
+		assert.equal(
+			bufferContainsBytes(
+				res.buffer,
+				Buffer.from("ebcf93c3-a9b3-4d30-8d38-628998dc8204", "latin1"),
+			),
+			false,
+		);
+		assert.equal(
+			bufferContainsBytes(
+				res.buffer,
+				Buffer.from("8da53e02-5ae3-42ec-9477-27bafac8d4f3", "latin1"),
+			),
+			false,
+		);
+		assert.equal(
+			bufferContainsBytes(res.buffer, Buffer.from(origBirthDate, "latin1")),
+			false,
+		);
+
+		// MediaStorageSOPInstanceUID (0002,0003) === SOPInstanceUID (0008,0018) сохраняется
+		assert.equal(origDs.string("x00020003"), origDs.string("x00080018"));
+
+		const anonDs = dicomParser.parseDicom(res.buffer);
+		assert.equal(anonDs.string("x00020003"), anonDs.string("x00080018"));
+		assert.equal((anonDs.string("x00100010") ?? "").trim(), "ANONYMIZED");
+		const anonPatientId = (anonDs.string("x00100020") ?? "").trim();
+		assert.match(anonPatientId, /^ANON-[0-9A-F]{8}$/);
+		assert.equal((anonDs.string("x00100030") ?? "").trim(), "19000101");
+		assert.equal((anonDs.string("x00100040") ?? "").trim(), "");
+		assert.equal((anonDs.string("x00101000") ?? "").trim(), "");
+
+		const resRepeat = anonymizeDicomBufferDetailed(rawBuf);
+		const anonRepeatDs = dicomParser.parseDicom(resRepeat.buffer);
+		assert.equal((anonRepeatDs.string("x00100020") ?? "").trim(), anonPatientId);
+
+		assert.equal(anonDs.string("x00080020"), origDs.string("x00080020"));
+		assert.equal(anonDs.string("x00080021"), origDs.string("x00080021"));
+
+		assert.deepEqual(res.preservedGeometry.pixelSpacing, [0.25, 0.25]);
+		assert.equal(res.preservedGeometry.sliceThickness, 0.25);
+		assert.equal(res.preservedGeometry.rows, 600);
+		assert.equal(res.preservedGeometry.cols, 600);
+		assert.equal(res.preservedGeometry.rescaleSlope, 1);
+		assert.equal(res.preservedGeometry.rescaleIntercept, -1000);
+		assert.deepEqual(res.preservedGeometry.imagePositionPatient, [-75, -75, 39]);
+		assert.equal(res.preservedGeometry.modality, "CT");
+		assert.equal(res.preservedGeometry.kvp, 89.8);
+		assert.equal(res.preservedGeometry.manufacturer, "INSTRUMENTARIUM DENTAL");
+		assert.equal(res.preservedGeometry.transferSyntaxUid, "1.2.840.10008.1.2.1");
+
+		assert.equal(anonDs.uint16("x00280010"), 600);
+		assert.equal(anonDs.uint16("x00280011"), 600);
+		assert.equal(anonDs.string("x00280030"), "0.25\\0.25");
+		assert.equal(anonDs.string("x00180050"), "0.25");
+		assert.equal(anonDs.string("x00281053"), "1");
+		assert.equal(anonDs.string("x00281052"), "-1000");
+		assert.equal(anonDs.string("x00200032"), "-75\\-75\\39");
+
+		const anonPixelEl = anonDs.elements.x7fe00010;
+		assert.ok(anonPixelEl);
+		assert.equal(anonPixelEl.length, origPixelEl.length);
+		const anonPixelBytes = res.buffer.subarray(
+			anonPixelEl.dataOffset,
+			anonPixelEl.dataOffset + anonPixelEl.length,
+		);
+		assert.equal(Buffer.compare(origPixelBytes, anonPixelBytes), 0);
+
+		const maskedDatesRes = anonymizeDicomBufferDetailed(rawBuf, { maskDates: true });
+		const maskedDatesDs = dicomParser.parseDicom(maskedDatesRes.buffer);
+		assert.equal((maskedDatesDs.string("x00080020") ?? "").trim(), "19000101");
+		assert.equal((maskedDatesDs.string("x00080021") ?? "").trim(), "19000101");
+		assert.equal(
+			bufferContainsBytes(maskedDatesRes.buffer, Buffer.from("2025-07-29", "latin1")),
+			false,
+		);
 	});
 
-	it("handles SQ delimiter tags (0xFFFE, 0xE000 / 0xE00D / 0xE0DD) without 2-byte VR corruption and wipes nested PII", () => {
-		const preamble = Buffer.alloc(128, 0);
-		const magic = Buffer.from("DICM", "latin1");
+	it("3. Handles Implicit VR LE (1.2.840.10008.1.2), UTF-8 ISO_IR 192 Cyrillic PatientName, defined-length SQ, and preserves PixelData", () => {
+		const tsVal = Buffer.from("1.2.840.10008.1.2\0", "latin1");
+		const metaTs = buildExplicitTag(0x0002, 0x0010, "UI", tsVal);
 
-		// SQ tag (0008, 1115) ReferencedSeriesSequence: VR=SQ, 2 reserved, 4-byte undefined length 0xFFFFFFFF
-		const sqTag = Buffer.from([0x08, 0x00, 0x15, 0x11]);
-		const sqVr = Buffer.from("SQ", "latin1");
-		const sqReserved = Buffer.from([0x00, 0x00]);
-		const sqLen = Buffer.from([0xff, 0xff, 0xff, 0xff]);
+		const charset = buildImplicitTag(0x0008, 0x0005, Buffer.from("ISO_IR 192", "latin1"));
+		const modality = buildImplicitTag(0x0008, 0x0060, Buffer.from("CT", "latin1"));
+		const accession = buildImplicitTag(0x0008, 0x0050, Buffer.from("ACC-998877", "latin1"));
+		const instName = buildImplicitTag(0x0008, 0x0080, Buffer.from("ООО Клиника Альфа ", "utf8"));
+		const instAddr = buildImplicitTag(0x0008, 0x0081, Buffer.from("ул. Садовая, 12 ", "utf8"));
+		const refDoc = buildImplicitTag(0x0008, 0x0090, Buffer.from("Иванов^Пётр ", "utf8"));
+		const dept = buildImplicitTag(0x0008, 0x1040, Buffer.from("Ортопедия ", "utf8"));
+		const perfDoc = buildImplicitTag(0x0008, 0x1050, Buffer.from("Сидоров^А ", "utf8"));
+		const opName = buildImplicitTag(0x0008, 0x1070, Buffer.from("Оператор 1", "utf8"));
 
-		// Item tag (FFFE, E000) + 4-byte undefined length (NO VR!)
-		const itemStart = Buffer.from([0xfe, 0xff, 0x00, 0xe0, 0xff, 0xff, 0xff, 0xff]);
+		const nestedPatName = buildImplicitTag(
+			0x0010,
+			0x0010,
+			Buffer.from("Смирнов^Алексей ", "utf8"),
+		);
+		const nestedItem = buildImplicitTag(0xfffe, 0xe000, nestedPatName);
+		const definedSq = buildImplicitTag(0x0008, 0x1115, nestedItem);
 
-		// Nested (0010, 0010) PatientName inside Item
-		const nestedPatName = Buffer.concat([
-			Buffer.from([0x10, 0x00, 0x10, 0x00]),
-			Buffer.from("PN", "latin1"),
-			Buffer.from([0x0c, 0x00]),
-			Buffer.from("SECRET^PATIE", "latin1"),
+		const patNameShort = buildImplicitTag(
+			0x0010,
+			0x0010,
+			Buffer.from("Ю^А^Б^", "utf8"),
+		);
+		const patId = buildImplicitTag(0x0010, 0x0020, Buffer.from("CHART-55443322  ", "latin1"));
+		const patBirthTime = buildImplicitTag(0x0010, 0x0032, Buffer.from("123456", "latin1"));
+		const otherNames = buildImplicitTag(0x0010, 0x1001, Buffer.from("Алиас^Пациент ", "utf8"));
+		const patAddr = buildImplicitTag(0x0010, 0x1040, Buffer.from("г. Самара, 5 ", "utf8"));
+		const patPhone = buildImplicitTag(0x0010, 0x2154, Buffer.from("+79271112233", "latin1"));
+		const patComments = buildImplicitTag(0x0010, 0x4000, Buffer.from("VIP-пациент ", "utf8"));
+
+		const pixelPayload = Buffer.from([0xaa, 0xbb, 0xcc, 0xdd, 0x11, 0x22, 0x33, 0x44]);
+		const pixelTag = buildImplicitTag(0x7fe0, 0x0010, pixelPayload);
+
+		const raw = Buffer.concat([
+			buildPart10Preamble(),
+			metaTs,
+			charset,
+			modality,
+			accession,
+			instName,
+			instAddr,
+			refDoc,
+			dept,
+			perfDoc,
+			opName,
+			definedSq,
+			patNameShort,
+			patId,
+			patBirthTime,
+			otherNames,
+			patAddr,
+			patPhone,
+			patComments,
+			pixelTag,
 		]);
 
-		// Item Delimitation Item (FFFE, E00D) + 4-byte len 0 (NO VR!)
+		const res = anonymizeDicomBufferDetailed(raw, { patientName: "АНОНИМНЫЙ^ПАЦИЕНТ" });
+		assert.equal(res.buffer.length, raw.length);
+		assert.equal(res.preservedGeometry.transferSyntaxUid, "1.2.840.10008.1.2");
+		assert.equal(res.preservedGeometry.modality, "CT");
+
+		const asUtf8 = res.buffer.toString("utf8");
+		for (const secret of [
+			"ACC-998877",
+			"Клиника Альфа",
+			"Садовая",
+			"Иванов",
+			"Ортопедия",
+			"Сидоров",
+			"Оператор 1",
+			"Смирнов",
+			"CHART-55443322",
+			"123456",
+			"Алиас",
+			"Самара",
+			"+79271112233",
+			"VIP-пациент",
+		]) {
+			assert.equal(asUtf8.includes(secret), false, `Found leaked PHI: ${secret}`);
+		}
+
+		const anonDs2 = dicomParser.parseDicom(res.buffer);
+		const anonName2 = anonDs2.string("x00100010") ?? "";
+		const anonNameBytes = res.buffer.subarray(
+			anonDs2.elements.x00100010?.dataOffset ?? 0,
+			(anonDs2.elements.x00100010?.dataOffset ?? 0) +
+				(anonDs2.elements.x00100010?.length ?? 0),
+		);
+		const decodedAnonName2 = anonNameBytes.toString("utf8").trim();
+		assert.ok(anonName2.length > 0 && decodedAnonName2.startsWith("АНОН"));
+		assert.equal(decodedAnonName2.includes("\uFFFD"), false);
+
+		assert.equal(
+			Buffer.compare(res.buffer.subarray(res.buffer.length - 8), pixelPayload),
+			0,
+		);
+	});
+
+	it("4. Handles Explicit VR LE with undefined-length SQ (0xFFFE,E000/E00D/E0DD) + anonymizeDicomSliceFile", async () => {
+		const metaTs = buildExplicitTag(
+			0x0002,
+			0x0010,
+			"UI",
+			Buffer.from("1.2.840.10008.1.2.1\0", "latin1"),
+		);
+		const sqHeader = Buffer.from([
+			0x08, 0x00, 0x15, 0x11, 0x53, 0x51, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff,
+		]);
+		const itemStart = Buffer.from([
+			0xfe, 0xff, 0x00, 0xe0, 0xff, 0xff, 0xff, 0xff,
+		]);
+		const nestedName = buildExplicitTag(
+			0x0010,
+			0x0010,
+			"PN",
+			Buffer.from("NESTED^SECRET ", "latin1"),
+		);
 		const itemEnd = Buffer.from([0xfe, 0xff, 0x0d, 0xe0, 0x00, 0x00, 0x00, 0x00]);
-		// Sequence Delimitation Item (FFFE, E0DD) + 4-byte len 0 (NO VR!)
-		const seqEnd = Buffer.from([0xfe, 0xff, 0xdd, 0xe0, 0x00, 0x00, 0x00, 0x00]);
+		const sqEnd = Buffer.from([0xfe, 0xff, 0xdd, 0xe0, 0x00, 0x00, 0x00, 0x00]);
+		const trailingId = buildExplicitTag(
+			0x0010,
+			0x0020,
+			"LO",
+			Buffer.from("SECRET-ID-999 ", "latin1"),
+		);
+		const rowsTag = buildExplicitTag(0x0028, 0x0010, "US", Buffer.from([0x00, 0x01]));
+		const pixelPayload = Buffer.from([0xde, 0xad, 0xbe, 0xef]);
+		const pixelTag = buildExplicitTag(0x7fe0, 0x0010, "OW", pixelPayload, true);
 
-		// Trailing (0010, 0020) PatientID after SQ
-		const afterId = Buffer.concat([
-			Buffer.from([0x10, 0x00, 0x20, 0x00]),
-			Buffer.from("LO", "latin1"),
-			Buffer.from([0x08, 0x00]),
-			Buffer.from("CHART-77", "latin1"),
+		const raw = Buffer.concat([
+			buildPart10Preamble(),
+			metaTs,
+			sqHeader,
+			itemStart,
+			nestedName,
+			itemEnd,
+			sqEnd,
+			trailingId,
+			rowsTag,
+			pixelTag,
 		]);
+		const res = anonymizeDicomBufferDetailed(raw);
+		assert.equal(res.preservedGeometry.rows, 256);
+		assert.equal(
+			bufferContainsBytes(res.buffer, Buffer.from("NESTED^SECRET", "latin1")),
+			false,
+		);
+		assert.equal(
+			bufferContainsBytes(res.buffer, Buffer.from("SECRET-ID-999", "latin1")),
+			false,
+		);
+		assert.equal(
+			Buffer.compare(res.buffer.subarray(res.buffer.length - 4), pixelPayload),
+			0,
+		);
 
-		const raw = Buffer.concat([preamble, magic, sqTag, sqVr, sqReserved, sqLen, itemStart, nestedPatName, itemEnd, seqEnd, afterId]);
-		const anonymized = anonymizeDicomBuffer(raw, { patientName: "ANON^USER", patientId: "ANON-77" });
+		const tmpDir = await mkdtemp(path.join(os.tmpdir(), "dente-dicom-anon-"));
+		try {
+			const outFile = path.join(tmpDir, "anon_I0000001.dcm");
+			const fileRes = await anonymizeDicomSliceFile(DEMO_CBCT_SLICE_PATH, outFile);
+			const diskBytes = await readFile(outFile);
+			assert.equal(Buffer.compare(diskBytes, fileRes.buffer), 0);
+		} finally {
+			await rm(tmpDir, { recursive: true, force: true });
+		}
+	});
 
-		assert.equal(anonymized.length, raw.length);
-		const text = anonymized.toString("latin1");
-		assert.equal(text.includes("SECRET^PATIE"), false);
-		assert.equal(text.includes("CHART-77"), false);
-		assert.ok(text.includes("ANON-77"));
+	it("5. Fail-closed: throws typed DicomAnonymizerError on small, non-Part10, truncated, corrupted VR, or deflated DICOM buffers", () => {
+		assert.throws(
+			() => anonymizeDicomBuffer(Buffer.from([1, 2, 3])),
+			(err: unknown) =>
+				err instanceof DicomAnonymizerError &&
+				err.code === "INVALID_DICOM_BUFFER" &&
+				err.statusCode === 400,
+		);
+
+		const notPart10 = Buffer.alloc(160, 0);
+		notPart10.write("JUNK", 128, 4, "latin1");
+		assert.throws(
+			() => anonymizeDicomBuffer(notPart10),
+			(err: unknown) =>
+				err instanceof DicomAnonymizerError &&
+				err.code === "NOT_PART10_DICOM" &&
+				err.statusCode === 422,
+		);
+
+		const truncatedTag = Buffer.concat([
+			buildPart10Preamble(),
+			Buffer.from([0x10, 0x00, 0x10, 0x00, 0x50, 0x4e, 0x20, 0x00, 0x41, 0x42]),
+		]);
+		assert.throws(
+			() => anonymizeDicomBuffer(truncatedTag),
+			(err: unknown) =>
+				err instanceof DicomAnonymizerError &&
+				err.code === "TRUNCATED_DICOM" &&
+				err.statusCode === 422,
+		);
+
+		const badVr = Buffer.concat([
+			buildPart10Preamble(),
+			Buffer.from([0x10, 0x00, 0x10, 0x00, 0x31, 0x32, 0x02, 0x00, 0x41, 0x42]),
+		]);
+		assert.throws(
+			() => anonymizeDicomBuffer(badVr),
+			(err: unknown) =>
+				err instanceof DicomAnonymizerError &&
+				err.code === "CORRUPTED_DICOM_TAG" &&
+				err.statusCode === 422,
+		);
+
+		const deflatedHeader = Buffer.concat([
+			buildPart10Preamble(),
+			buildExplicitTag(
+				0x0002,
+				0x0010,
+				"UI",
+				Buffer.from("1.2.840.10008.1.2.1.99\0\0", "latin1"),
+			),
+		]);
+		assert.throws(
+			() => anonymizeDicomBuffer(deflatedHeader),
+			(err: unknown) =>
+				err instanceof DicomAnonymizerError &&
+				err.code === "UNSUPPORTED_TRANSFER_SYNTAX" &&
+				err.statusCode === 422,
+		);
 	});
 });
