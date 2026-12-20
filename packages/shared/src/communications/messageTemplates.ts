@@ -142,26 +142,51 @@ export const DYNAMIC_MESSAGE_MACROS: readonly DynamicMacroMetadata[] = [
 
 /**
  * Map of normalized macro keys and their aliases.
+ *
+ * ЕДИНСТВЕННЫЙ справочник алиасов макросов (SSOT) для шаблонов сообщений.
+ * До волны OD-1 он дублировался в apps/api templateEngine/macroAliases.ts,
+ * словари расходились, и сеянные шаблоны с {patient_name} молча не
+ * рендерились синхронным путём планировщика напоминаний (двухсловарие).
  */
-const MACRO_ALIASES_MAP: Readonly<Record<string, string>> = {
+export const MACRO_ALIASES_MAP: Readonly<Record<string, string>> = {
 	patient: "patient_name",
+	patientname: "patient_name",
 	patientfullname: "patient_name",
 	patient_full_name: "patient_name",
 	first_name: "patient_first_name",
 	firstname: "patient_first_name",
+	patient_first: "patient_first_name",
+	patientfirstname: "patient_first_name",
 	doctor: "doctor_name",
+	doctorname: "doctor_name",
 	doctorfullname: "doctor_name",
+	doctor_full_name: "doctor_name",
 	specialty: "doctor_role",
 	doctor_specialty: "doctor_role",
 	date: "appointment_date",
+	appointmentdate: "appointment_date",
 	time: "appointment_time",
+	appointmenttime: "appointment_time",
 	cabinet: "chair_number",
 	room: "chair_number",
+	chair: "chair_number",
 	clinic: "clinic_name",
+	clinicname: "clinic_name",
 	address: "clinic_address",
+	clinicaddress: "clinic_address",
 	phone: "clinic_phone",
+	clinicphone: "clinic_phone",
+	clinic_phone_number: "clinic_phone",
+	amount: "total_amount_rub",
+	total_amount: "total_amount_rub",
+	amount_rub: "total_amount_rub",
+	sum_rub: "total_amount_rub",
+	cost_rub: "total_amount_rub",
+	price_rub: "total_amount_rub",
+	sbp: "sbp_payment_link",
 	sbp_link: "sbp_payment_link",
 	payment_link: "sbp_payment_link",
+	portal: "portal_link",
 	link: "portal_link",
 	confirm_link: "portal_link",
 	confirmlink: "portal_link",

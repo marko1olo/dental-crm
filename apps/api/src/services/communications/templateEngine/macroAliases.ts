@@ -1,34 +1,15 @@
+import { MACRO_ALIASES_MAP } from "@dental/shared";
+
+/**
+ * Алиасы макросов шаблонов.
+ *
+ * Единый справочник живёт в @dental/shared (MACRO_ALIASES_MAP) и используется
+ * и веб-редактором шаблонов, и API-рендером. Здесь только переэкспорт под
+ * историческим именем: до слияния двух словарей сеянные шаблоны с
+ * {patient_name} не рендерились синхронным путём (P1-1 досье S27).
+ */
 export const MACRO_KEY_ALIASES: Record<string, string> = {
-	patient: "patient_name",
-	patientname: "patient_name",
-	patient_full_name: "patient_name",
-	patientfullname: "patient_name",
-	patientfirstname: "patient_first_name",
-	patient_first: "patient_first_name",
-	doctor: "doctor_name",
-	doctorname: "doctor_name",
-	doctor_full_name: "doctor_name",
-	clinic: "clinic_name",
-	clinicname: "clinic_name",
-	phone: "clinic_phone",
-	clinicphone: "clinic_phone",
-	clinic_phone_number: "clinic_phone",
-	address: "clinic_address",
-	clinicaddress: "clinic_address",
-	date: "appointment_date",
-	appointmentdate: "appointment_date",
-	time: "appointment_time",
-	appointmenttime: "appointment_time",
-	amount: "total_amount_rub",
-	total_amount: "total_amount_rub",
-	amount_rub: "total_amount_rub",
-	sum_rub: "total_amount_rub",
-	cost_rub: "total_amount_rub",
-	price_rub: "total_amount_rub",
-	chair: "chair_number",
-	cabinet: "chair_number",
-	portal: "portal_link",
-	sbp: "sbp_payment_link",
+	...MACRO_ALIASES_MAP,
 };
 
 export function extractMacroKeys(templateText: string): string[] {

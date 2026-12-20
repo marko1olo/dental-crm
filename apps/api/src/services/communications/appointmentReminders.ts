@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, like, lte } from "drizzle-orm";
+import { asc, and, eq, gte, inArray, like, lte } from "drizzle-orm";
 import {
 	type TenantDb,
 	withTenantReadCtx,
@@ -28,6 +28,7 @@ import {
 	resolveRecipientAddress,
 } from "./dispatcher.js";
 import { renderTemplate } from "./templateEngine/templateRenderer.js";
+import { doctorRoleLabel } from "./templateEngine/templateContextResolver.js";
 
 const remindersLogger = createApiLogger("appointmentReminders");
 const REMINDABLE_STATUSES = ["planned", "confirmed"] as const;
@@ -280,6 +281,9 @@ async function scheduleForOrganization(
 		})
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
+		// Берём самую раннюю клинику организации: выбор обязан быть определённым,
+		// а не зависеть от порядка выдачи строк (как в channelDispatchConfig).
+		.orderBy(asc(clinics.createdAt))
 		.limit(1);
 
 	for (const hours of leadHours) {
@@ -345,9 +349,21 @@ async function scheduleForOrganization(
 		const doctorRows =
 			dueDoctorIds.length > 0
 				? await tx
-						.select({ id: users.id, fullName: users.fullName })
+						.select({
+							id: users.id,
+							fullName: users.fullName,
+							role: users.role,
+						})
 						.from(users)
-						.where(inArray(users.id, dueDoctorIds))
+						// Арендатор — обязательный аргумент запроса (канон
+						// templateContextResolver): UUID-ы приходят из выборки этого
+						// же тенанта, но фильтр по организации обязан стоять явно.
+						.where(
+							and(
+								eq(users.organizationId, organizationId),
+								inArray(users.id, dueDoctorIds),
+							),
+						)
 				: [];
 		const doctorById = new Map(doctorRows.map((row) => [row.id, row]));
 
@@ -385,25 +401,52 @@ async function scheduleForOrganization(
 			const consents: ConsentRecord[] =
 				consentsByPatient.get(appointment.patientId) ?? [];
 
+			// Оба словаря макросов (P1-1: канонический справочник @dental/shared,
+			// которым говорят сеянные шаблоны, и краткий словарь templateEngine,
+			// которым говорят шаблоны, созданные до слияния словарей).
+			const appointmentDate = formatInTimeZone(
+				appointment.startsAt,
+				settings.timezone,
+				{ day: "numeric", month: "long" },
+			);
+			const appointmentTime = formatInTimeZone(
+				appointment.startsAt,
+				settings.timezone,
+				{ hour: "2-digit", minute: "2-digit" },
+			);
+			const weekday = formatInTimeZone(appointment.startsAt, settings.timezone, {
+				weekday: "long",
+			});
+			const addressable = addressableName(patient.fullName);
+			const clinicName = clinic?.name ?? organization?.name ?? "клиника";
+			const nameParts = patient.fullName.trim().split(/\s+/).filter(Boolean);
+
 			const values: Record<string, string> = {
-				patient: addressableName(patient.fullName),
+				patient_name: addressable,
+				patient_first_name: nameParts[1] ?? nameParts[0] ?? patient.fullName.trim(),
+				clinic_name: clinicName,
+				appointment_date: appointmentDate,
+				appointment_time: appointmentTime,
+				patient: addressable,
 				patientFullName: patient.fullName.trim(),
-				clinic: clinic?.name ?? organization?.name ?? "клиника",
-				date: formatInTimeZone(appointment.startsAt, settings.timezone, {
-					day: "numeric",
-					month: "long",
-				}),
-				time: formatInTimeZone(appointment.startsAt, settings.timezone, {
-					hour: "2-digit",
-					minute: "2-digit",
-				}),
-				weekday: formatInTimeZone(appointment.startsAt, settings.timezone, {
-					weekday: "long",
-				}),
+				clinic: clinicName,
+				date: appointmentDate,
+				time: appointmentTime,
+				weekday,
 			};
-			if (clinic?.phone) values.clinicPhone = clinic.phone;
-			if (clinic?.address) values.clinicAddress = clinic.address;
-			if (doctor?.fullName) values.doctor = shortDoctorName(doctor.fullName);
+			if (clinic?.phone) {
+				values.clinicPhone = clinic.phone;
+				values.clinic_phone = clinic.phone;
+			}
+			if (clinic?.address) {
+				values.clinicAddress = clinic.address;
+				values.clinic_address = clinic.address;
+			}
+			if (doctor?.fullName) {
+				values.doctor = shortDoctorName(doctor.fullName);
+				values.doctor_name = values.doctor;
+				if (doctor.role) values.doctor_role = doctorRoleLabel(doctor.role);
+			}
 
 			const chair = appointment.chairId
 				? chairById.get(appointment.chairId)
@@ -411,6 +454,7 @@ async function scheduleForOrganization(
 			if (chair?.name) {
 				values.cabinet = chair.name;
 				values.chair = chair.name;
+				values.chair_number = chair.name;
 			}
 
 			const links = await issueAppointmentActionLinks(
@@ -429,6 +473,8 @@ async function scheduleForOrganization(
 				if (links.rescheduleLink) {
 					values.rescheduleLink = links.rescheduleLink;
 				}
+				// {portal_link} в сеянных шаблонах — ссылка подтверждения визита.
+				values.portal_link = links.confirmLink;
 			}
 
 			const outcome = await enqueueReminderForAppointment(tx, {
