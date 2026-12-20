@@ -5,6 +5,10 @@ import {
 	type NetworkConsolidatedPnlResponse,
 } from "@dental/shared";
 import { and, asc, eq, gte, inArray, lte, ne, notInArray, sql } from "drizzle-orm";
+import {
+	findIssuedRefundDocumentPaymentIds,
+	findPairedRefundOriginalPaymentIds,
+} from "../../db/paymentRefundSql.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -224,6 +228,7 @@ export async function getNetworkConsolidatedPnlInTx(
 	// 1. Платежи и возвраты (строго без тренировочной песочницы)
 	const periodPayments = await tx
 		.select({
+			id: payments.id,
 			clinicId: payments.clinicId,
 			amountKopecks: payments.amountKopecks,
 			status: payments.status,
@@ -240,6 +245,27 @@ export async function getNetworkConsolidatedPnlInTx(
 			),
 		);
 
+	const positiveRefundedCandidateIds = periodPayments
+		.filter(
+			(p) =>
+				p.status === "refunded" &&
+				toExactIntKopecks(p.amountKopecks) > 0 &&
+				!(
+					p.fiscalReceipt !== null &&
+					typeof p.fiscalReceipt === "object" &&
+					Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+				),
+		)
+		.map((p) => p.id);
+	const pairedRefundParentIds =
+		positiveRefundedCandidateIds.length > 0
+			? await findPairedRefundOriginalPaymentIds(tx, params.organizationId, positiveRefundedCandidateIds)
+			: new Set<string>();
+	const issuedRefundDocPaymentIds =
+		positiveRefundedCandidateIds.length > 0
+			? await findIssuedRefundDocumentPaymentIds(tx, params.organizationId, positiveRefundedCandidateIds)
+			: new Set<string>();
+
 	for (const p of periodPayments) {
 		const targetClinicId = p.clinicId ?? primaryClinicId;
 		const acc = branchMap.get(targetClinicId);
@@ -249,19 +275,35 @@ export async function getNetworkConsolidatedPnlInTx(
 			continue;
 		}
 		const amountKop = toExactIntKopecks(p.amountKopecks);
-		const flow = isOriginalRefundedInPlace({
+		const isPositiveRefundedCandidate =
+			p.status === "refunded" &&
+			amountKop > 0 &&
+			!(
+				p.fiscalReceipt !== null &&
+				typeof p.fiscalReceipt === "object" &&
+				Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+			);
+		const hasInPlaceFlag = isOriginalRefundedInPlace({
 			status: p.status,
 			amountKopecks: amountKop,
 			fiscalReceipt: p.fiscalReceipt,
-		})
-			? {
-					kind: "payment" as const,
-					absKopecks: BigInt(Math.max(0, amountKop)),
-			  }
-			: classifyPaymentFlowRecord(
-					{ status: p.status, amountKopecks: amountKop, fiscalReceipt: p.fiscalReceipt },
-					"flow",
-			  );
+		});
+		const flow =
+			isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
+				? {
+						kind: "payment" as const,
+						absKopecks: BigInt(Math.max(0, amountKop)),
+					}
+				: isPositiveRefundedCandidate &&
+					  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+					? {
+							kind: "ignored" as const,
+							absKopecks: 0n,
+						}
+					: classifyPaymentFlowRecord(
+							{ status: p.status, amountKopecks: amountKop, fiscalReceipt: p.fiscalReceipt },
+							"flow",
+						);
 		if (flow.kind === "ignored") continue;
 		const absKop = Number(flow.absKopecks);
 		if (flow.kind === "refund") {

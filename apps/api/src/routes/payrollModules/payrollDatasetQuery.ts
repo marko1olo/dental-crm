@@ -32,7 +32,10 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import {
+	hasIssuedRefundDocumentSql,
+	hasPairedRefundCounterEntrySql,
 	isIncomePaymentRowSql,
+	isPaymentExplicitRefundRowSql,
 	isPaymentInPlaceRefundedSql,
 	isPaymentRefundFlowSql,
 } from "../../db/paymentRefundSql.js";
@@ -194,6 +197,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					isPaymentRefundFlowSql(),
 					isNotSandboxPaymentSql(),
 					sql`not (${isPaymentInPlaceRefundedSql()})`,
+					sql`(${isPaymentExplicitRefundRowSql()} or (not (${hasPairedRefundCounterEntrySql()}) and not (${hasIssuedRefundDocumentSql()})))`,
 					gte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, fromDate),
 					lte(sql`coalesce(${payments.updatedAt}, ${payments.paidAt})`, toDate),
 				),

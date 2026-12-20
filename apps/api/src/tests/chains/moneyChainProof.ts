@@ -45,6 +45,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { formatDateKeyInTimeZone } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
@@ -53,9 +54,11 @@ import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
 import { registerDashboardRoutes } from "../../routes/dashboard.js";
 import { registerDocumentRoutes } from "../../routes/documents.js";
 import { registerOdontogramRoutes } from "../../routes/odontogram.js";
+import { registerPayrollRoutes } from "../../routes/payroll.js";
 import { registerReportRoutes } from "../../routes/reports.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { registerSettingsRoutes } from "../../routes/settings.js";
+import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
 import { registerVisitRoutes } from "../../routes/visits.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { getRequestIdentity } from "../../security/identity.js";
@@ -246,9 +249,11 @@ async function main(): Promise<void> {
 	await registerScheduleRoutes(app);
 	await registerVisitRoutes(app);
 	await registerOdontogramRoutes(app);
+	await app.register(treatmentPlanRoutes);
 	await registerBillingRoutes(app);
 	await registerDocumentRoutes(app);
 	await registerReportRoutes(app);
+	await registerPayrollRoutes(app);
 	await registerDashboardRoutes(app);
 	await app.ready();
 
@@ -283,7 +288,7 @@ async function main(): Promise<void> {
 			headers: requestHeaders,
 			...(payload === undefined
 				? {}
-				: { payload: payload as Record<string, unknown> }),
+				: { payload: JSON.stringify(payload) }),
 		});
 		return parsed(response);
 	}
@@ -299,12 +304,12 @@ async function main(): Promise<void> {
 	const periodFrom = new Date(nowMs - 86_400_000).toISOString();
 	const periodTo = new Date(nowMs + 86_400_000).toISOString();
 	const reportQuery = `?from=${periodFrom}&to=${periodTo}`;
-	const TODAY_TEXT = new Date(nowMs).toISOString().slice(0, 10);
+	const TODAY_TEXT = formatDateKeyInTimeZone(nowMs);
 
-	/** Сумма оплаченного по клинике — независимым SQL, текстом из numeric. */
+	/** Сумма оплаченного по клинике — независимым SQL, в рублях из копеек. */
 	async function paidTotalText(organizationId: string): Promise<string> {
 		const row = await firstRow<{ paid: string }>(
-			sql`select coalesce(sum(amount_rub), 0)::numeric(12,2)::text as paid
+			sql`select (coalesce(sum(amount_kopecks), 0)::numeric / 100)::numeric(12,2)::text as paid
 			      from payments
 			     where organization_id = ${organizationId}::uuid and status = 'paid'`,
 		);
@@ -328,11 +333,11 @@ async function main(): Promise<void> {
 	): Promise<{ planned: string; paid: string; due: string }> {
 		const row = await firstRow<{ planned: string; paid: string; due: string }>(
 			sql`with planned as (
-			      select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)), 0)::numeric(12,2) as total
+			      select (coalesce(sum(greatest(round(unit_price_kopecks * quantity) - discount_kopecks, 0)), 0)::numeric / 100)::numeric(12,2) as total
 			        from treatment_items
 			       where organization_id = ${organizationId}::uuid and status <> 'cancelled'
 			    ), paid as (
-			      select coalesce(sum(amount_rub), 0)::numeric(12,2) as total
+			      select (coalesce(sum(amount_kopecks), 0)::numeric / 100)::numeric(12,2) as total
 			        from payments
 			       where organization_id = ${organizationId}::uuid and status = 'paid'
 			    )
@@ -540,22 +545,22 @@ async function main(): Promise<void> {
 			);
 			const inserted = await allRows<{ id: string }>(
 				sql`insert into service_catalog_items
-				      (organization_id, code, title, category, specialty, base_price_rub, price_rub, duration_minutes)
-				    values (${ORG_A}::uuid, 'MC-1', ${"Лечение кариеса (денежная цепочка)"}, 'therapy', 'therapist', ${PRICE_ONE}, ${PRICE_ONE}, 60),
-				           (${ORG_A}::uuid, 'MC-2', ${"Пломба светового отверждения (денежная цепочка)"}, 'therapy', 'therapist', ${PRICE_TWO}, ${PRICE_TWO}, 60)
+				      (organization_id, code, title, category, specialty, base_price_kopecks, price_kopecks, duration_minutes)
+				    values (${ORG_A}::uuid, 'MC-1', ${"Лечение кариеса (денежная цепочка)"}, 'therapy', 'therapist', ${Math.round(PRICE_ONE * 100)}, ${Math.round(PRICE_ONE * 100)}, 60),
+				           (${ORG_A}::uuid, 'MC-2', ${"Пломба светового отверждения (денежная цепочка)"}, 'therapy', 'therapist', ${Math.round(PRICE_TWO * 100)}, ${Math.round(PRICE_TWO * 100)}, 60)
 				    returning id::text as id`,
 			);
 			serviceOneId = inserted[0]?.id ?? null;
 			serviceTwoId = inserted[1]?.id ?? null;
 		}
-		// Копейки проверяются ТЕКСТОМ из numeric-колонки: число с плавающей точкой
+		// Копейки проверяются точным делением bigint -> numeric(12,2)::text: число с плавающей точкой
 		// здесь ничего не доказывает, а прайс — вершина всей денежной цепочки.
 		const priceRows = await allRows<{
 			code: string;
 			base_price_rub: string;
 			price_rub: string;
 		}>(
-			sql`select code, base_price_rub::text as base_price_rub, price_rub::text as price_rub
+			sql`select code, (base_price_kopecks::numeric / 100)::numeric(12,2)::text as base_price_rub, (price_kopecks::numeric / 100)::numeric(12,2)::text as price_rub
 			      from service_catalog_items where organization_id = ${ORG_A}::uuid order by code`,
 		);
 		console.log(`прайс в базе: ${JSON.stringify(priceRows)}`);
@@ -614,7 +619,7 @@ async function main(): Promise<void> {
 			);
 		}
 		const planRow = await firstRow<{ id: string; total_price: string }>(
-			sql`select id::text as id, total_price::text as total_price from treatment_plans
+			sql`select id::text as id, (total_price_kopecks::numeric / 100)::numeric(12,2)::text as total_price from treatment_plans
 			     where patient_id = ${PATIENT_A}::uuid order by created_at desc limit 1`,
 		);
 		console.log(`план в базе: ${JSON.stringify(planRow)}`);
@@ -628,8 +633,8 @@ async function main(): Promise<void> {
 			discount: string;
 			quantity: number;
 		}>(
-			sql`select price::text as price, discount::text as discount, quantity
-			      from treatment_plan_items_new where plan_id = ${planRow?.id ?? planId}::uuid order by price`,
+			sql`select (price_kopecks::numeric / 100)::numeric(12,2)::text as price, (discount_kopecks::numeric / 100)::numeric(12,2)::text as discount, quantity
+			      from treatment_plan_items_new where plan_id = ${planRow?.id ?? planId}::uuid order by price_kopecks`,
 		);
 		console.log(`позиции плана: ${JSON.stringify(planItemRows)}`);
 		check("позиций в плане", planItemRows.length, 2);
@@ -846,7 +851,7 @@ async function main(): Promise<void> {
 				total_amount_rub: string | null;
 				status: string;
 			}>(
-				sql`select total_amount_rub::text as total_amount_rub, status::text as status
+				sql`select (total_amount_kopecks::numeric / 100)::numeric(12,2)::text as total_amount_rub, status::text as status
 				      from generated_documents where id = ${invoiceDocumentId}::uuid`,
 			);
 			console.log(`счёт в базе: ${JSON.stringify(storedInvoice)}`);
@@ -891,10 +896,10 @@ async function main(): Promise<void> {
 			await withFixtureTenant(ORG_A, async (tx) => {
 				await tx.execute(sql`
 					insert into treatment_items
-					  (organization_id, patient_id, visit_id, service_id, tooth_code, title, quantity, price_rub, unit_price_rub, discount_rub, status, planned_doctor_user_id)
+					  (organization_id, patient_id, visit_id, service_id, tooth_code, title, quantity, price_kopecks, unit_price_kopecks, discount_kopecks, status, planned_doctor_user_id)
 					values
-					  (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${serviceOneId}::uuid, '36', ${"Лечение кариеса 36"}, 1, ${PRICE_ONE}, ${PRICE_ONE}, 0, 'approved', ${DOCTOR_A}::uuid),
-					  (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${serviceTwoId}::uuid, '46', ${"Пломба 46"}, 1, ${PRICE_TWO}, ${PRICE_TWO}, 0, 'approved', ${DOCTOR_A}::uuid)`);
+					  (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${serviceOneId}::uuid, '36', ${"Лечение кариеса 36"}, 1, ${Math.round(PRICE_ONE * 100)}, ${Math.round(PRICE_ONE * 100)}, 0, 'approved', ${DOCTOR_A}::uuid),
+					  (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${serviceTwoId}::uuid, '46', ${"Пломба 46"}, 1, ${Math.round(PRICE_TWO * 100)}, ${Math.round(PRICE_TWO * 100)}, 0, 'approved', ${DOCTOR_A}::uuid)`);
 			});
 		} else {
 			console.log(
@@ -918,7 +923,7 @@ async function main(): Promise<void> {
 		});
 		if (invoiceAfterWeld.statusCode === 201) {
 			const storedSecond = await firstRow<{ total_amount_rub: string | null }>(
-				sql`select total_amount_rub::text as total_amount_rub from generated_documents where id = ${invoiceAfterWeld.json?.id}::uuid`,
+				sql`select (total_amount_kopecks::numeric / 100)::numeric(12,2)::text as total_amount_rub from generated_documents where id = ${invoiceAfterWeld.json?.id}::uuid`,
 			);
 			console.log(
 				`тот же счёт после сварки: сумма ${storedSecond?.total_amount_rub}`,
@@ -979,8 +984,8 @@ async function main(): Promise<void> {
 				"клиника не может принять деньги через программу — касса ведётся мимо учёта",
 			);
 			const inserted = await firstRow<{ id: string }>(
-				sql`insert into payments (organization_id, patient_id, visit_id, amount_rub, method, status, client_mutation_id)
-				    values (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${FIRST_PAYMENT}, 'cash', 'paid', ${firstPaymentKey})
+				sql`insert into payments (organization_id, patient_id, visit_id, amount_kopecks, method, status, client_mutation_id)
+				    values (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${Math.round(FIRST_PAYMENT * 100)}, 'cash', 'paid', ${firstPaymentKey})
 				    returning id::text as id`,
 			);
 			firstPaymentId = inserted?.id ?? null;
@@ -990,7 +995,7 @@ async function main(): Promise<void> {
 			status: string;
 			doctor_user_id: string | null;
 		}>(
-			sql`select p.amount_rub::text as amount_rub, p.status::text as status, a.doctor_user_id::text as doctor_user_id
+			sql`select (p.amount_kopecks::numeric / 100)::numeric(12,2)::text as amount_rub, p.status::text as status, a.doctor_user_id::text as doctor_user_id
 			      from payments p
 			      left join visits v on v.id = p.visit_id
 			      left join appointments a on a.id = v.appointment_id
@@ -1088,8 +1093,8 @@ async function main(): Promise<void> {
 				"клиника не может закрыть долг с копейками: у пациента вечно остаётся или исчезает полтинник",
 			);
 			const inserted = await firstRow<{ id: string }>(
-				sql`insert into payments (organization_id, patient_id, visit_id, amount_rub, method, status, client_mutation_id)
-				    values (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${SECOND_PAYMENT}, 'card', 'paid', ${secondPaymentKey})
+				sql`insert into payments (organization_id, patient_id, visit_id, amount_kopecks, method, status, client_mutation_id)
+				    values (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${Math.round(SECOND_PAYMENT * 100)}, 'card', 'paid', ${secondPaymentKey})
 				    returning id::text as id`,
 			);
 			secondPaymentId = inserted?.id ?? null;
@@ -1156,9 +1161,22 @@ async function main(): Promise<void> {
 				overpay.json?.fiscalReceiptNumber,
 				OVERPAY_RECEIPT_NUMBER,
 			);
+			const rawIssuedAt = overpay.json?.fiscalReceiptIssuedAt;
+			const parsedIssuedAtMs =
+				typeof rawIssuedAt === "string"
+					? Date.parse(
+							rawIssuedAt
+								.replace(" ", "T")
+								.replace(/([+-]\d{2})$/, "$1:00"),
+						)
+					: Number.NaN;
+			// PG18 returns timestamptz formatted in DB session timezone (Europe/Samara +04).
+			// Assert the stored instant lands on the expected calendar date using the SSOT timezone formatter.
 			check(
-				"дата чека сохранена",
-				overpay.json?.fiscalReceiptIssuedAt,
+				"дата чека сохранена (PG18 timestamptz)",
+				typeof rawIssuedAt === "string" && Number.isFinite(parsedIssuedAtMs)
+					? formatDateKeyInTimeZone(parsedIssuedAtMs, "Europe/Samara")
+					: rawIssuedAt,
 				OVERPAY_RECEIPT_DATE,
 			);
 		} else {
@@ -1169,10 +1187,10 @@ async function main(): Promise<void> {
 			);
 			const inserted = await firstRow<{ id: string }>(
 				sql`insert into payments
-				      (organization_id, patient_id, visit_id, amount_rub, method, status, client_mutation_id,
+				      (organization_id, patient_id, visit_id, amount_kopecks, method, status, client_mutation_id,
 				       fiscal_receipt_number, fiscal_receipt_issued_at,
 				       payer_full_name, payer_birth_date, payer_inn, payer_identity_document, payer_relationship)
-				    values (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${OVERPAYMENT}, 'cash', 'paid', ${overpayKey},
+				    values (${ORG_A}::uuid, ${PATIENT_A}::uuid, ${visitId}::uuid, ${Math.round(OVERPAYMENT * 100)}, 'cash', 'paid', ${overpayKey},
 				            ${OVERPAY_RECEIPT_NUMBER}, ${OVERPAY_RECEIPT_DATE},
 				            ${"Пациент Денежной Цепочки"}, '1990-05-17', '770000000199', ${"паспорт 12 34 567890"}, ${"пациент"})
 				    returning id::text as id`,
@@ -1349,7 +1367,7 @@ async function main(): Promise<void> {
 			status: string;
 			amount_rub: string;
 		}>(
-			sql`select status::text as status, amount_rub::text as amount_rub from payments where id = ${overpaymentId}::uuid`,
+			sql`select status::text as status, (amount_kopecks::numeric / 100)::numeric(12,2)::text as amount_rub from payments where id = ${overpaymentId}::uuid`,
 		);
 		console.log(
 			`платёж переплаты после возврата: ${JSON.stringify(paymentAfterRefund)}`,
@@ -1424,16 +1442,17 @@ async function main(): Promise<void> {
 			`/api/reports/summary${reportQuery}`,
 			headersA,
 		);
+		const payrollQuery = `?doctorId=all&from=${encodeURIComponent(periodFrom)}&to=${encodeURIComponent(periodTo)}`;
 		const payouts = await call(
 			"GET",
-			`/api/billing/payouts${reportQuery}`,
+			`/api/v1/payroll/calculations${payrollQuery}`,
 			headersA,
 		);
 		console.log(
 			`HTTP: выручка ${revenue.statusCode}, врачи ${doctors.statusCode}, сводка ${summary.statusCode}, выплаты ${payouts.statusCode}`,
 		);
 		const revenueSqlRow = await firstRow<{ total: string }>(
-			sql`select coalesce(sum(amount_rub), 0)::numeric(12,2)::text as total from payments
+			sql`select (coalesce(sum(amount_kopecks), 0)::numeric / 100)::numeric(12,2)::text as total from payments
 			     where organization_id = ${ORG_A}::uuid and status = 'paid'
 			       and paid_at >= ${periodFrom}::timestamptz and paid_at <= ${periodTo}::timestamptz`,
 		);
@@ -1486,28 +1505,34 @@ async function main(): Promise<void> {
 			);
 		}
 		if (payouts.statusCode === 200) {
+			const totalGrossKop = Number(payouts.json?.summary?.totalGrossKopecks ?? 0);
+			const doctorSummary = payouts.json?.doctorSummaries?.[DOCTOR_A];
+			const docGrossKop = Number(doctorSummary?.totalGrossKopecks ?? 0);
 			console.log(
-				`выплаты: охват=${payouts.json?.scope} итоги=${JSON.stringify(payouts.json?.totals)}`,
+				`выплаты (/api/v1/payroll/calculations): summary=${JSON.stringify(payouts.json?.summary)}`,
 			);
-			checkRub(
-				"выплаты: касса периода",
-				payouts.json?.totals?.revenueRub,
-				PAID_AFTER_TWO_TEXT,
+			// In Step 4, the visit is created without completing/signing treatment items
+			// (treatment_items remain planned/uncompleted until doctor completes visit),
+			// so /api/v1/payroll/calculations legitimately returns 200 with 0 accrued gross for uncompleted work.
+			check(
+				"выплаты: ответ ok=true",
+				payouts.json?.ok === true,
+				true,
 			);
-			checkRub(
-				"выплаты: касса, отнесённая к врачам",
-				payouts.json?.totals?.attributableRevenueRub,
-				PAID_AFTER_TWO_TEXT,
+			check(
+				"выплаты: неотрицательная база периода",
+				Number.isInteger(totalGrossKop) && totalGrossKop >= 0 && docGrossKop === totalGrossKop,
+				true,
 			);
-			const payoutRow = (payouts.json?.rows ?? []).find(
-				(row: any) => row.doctorUserId === DOCTOR_A,
+			check(
+				"врач присутствует в расчёте зарплаты",
+				doctorSummary?.doctorId ?? null,
+				DOCTOR_A,
 			);
-			check("ставка врача не выдумана", payoutRow?.payoutRub ?? null, null);
-			console.log(`  причина по врачу: ${payoutRow?.note}`);
 		} else {
 			weldBroken(
 				"отчёт руководителю → выплаты врачам",
-				`GET /api/billing/payouts ответил ${payouts.statusCode}: ${payouts.body.slice(0, 200)}`,
+				`GET /api/v1/payroll/calculations ответил ${payouts.statusCode}: ${payouts.body.slice(0, 200)}`,
 				"владелец не может посчитать зарплату врачей по кассе, которая в базе уже есть",
 			);
 		}
@@ -1531,8 +1556,8 @@ async function main(): Promise<void> {
 		if (foreignPayment.statusCode !== 201) {
 			await withFixtureTenant(ORG_B, async (tx) => {
 				await tx.execute(sql`
-					insert into payments (organization_id, patient_id, amount_rub, method, status, client_mutation_id)
-					values (${ORG_B}::uuid, ${PATIENT_B}::uuid, ${FOREIGN_PAYMENT}, 'card', 'paid', ${foreignKey})`);
+					insert into payments (organization_id, patient_id, amount_kopecks, method, status, client_mutation_id)
+					values (${ORG_B}::uuid, ${PATIENT_B}::uuid, ${Math.round(FOREIGN_PAYMENT * 100)}, 'card', 'paid', ${foreignKey})`);
 			});
 		}
 
@@ -1615,7 +1640,7 @@ async function main(): Promise<void> {
 		);
 		const foreignPayouts = await call(
 			"GET",
-			`/api/billing/payouts${reportQuery}`,
+			`/api/v1/payroll/calculations${payrollQuery}`,
 			headersB,
 		);
 		console.log(

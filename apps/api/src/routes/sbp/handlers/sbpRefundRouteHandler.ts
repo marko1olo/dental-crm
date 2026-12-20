@@ -211,7 +211,11 @@ export async function handleRefundSbpQr(
 			if (isFullRefund) {
 				await tx
 					.update(payments)
-					.set({ status: "refunded", updatedAt: new Date() })
+					.set({
+						status: "refunded",
+						fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+						updatedAt: new Date(),
+					})
 					.where(and(eq(payments.id, lockedPay.id), eq(payments.organizationId, orgId)));
 			}
 

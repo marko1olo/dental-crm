@@ -5,6 +5,7 @@
 import { kopecksToRubles, sumKopecks } from "@dental/shared";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
+import { hasPairedRefundCounterEntrySql } from "../../../db/paymentRefundSql.js";
 import {
 	patients,
 	payments,
@@ -203,7 +204,7 @@ export async function receivables(
 		)`;
 		const signedLedgerPaymentKopSql = sql<string>`coalesce(sum(case
 			when (${explicitRefundMetaSql} or (${rawPaymentKopSql}) < 0) then -abs(${rawPaymentKopSql})::bigint
-			when ${payments.status} = 'refunded' then 0::bigint
+			when ${payments.status} = 'refunded' then (case when ${hasPairedRefundCounterEntrySql()} then abs(${rawPaymentKopSql})::bigint else 0::bigint end)
 			when ${personalAdvanceOffsetSql} then 0::bigint
 			else abs(${rawPaymentKopSql})::bigint
 		end), 0)::bigint`;

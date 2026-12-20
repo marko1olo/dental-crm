@@ -13,8 +13,6 @@ import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	isIncomePaymentRowSql,
-	isPaymentInPlaceRefundedSql,
-	isPaymentRefundFlowSql,
 	paymentAbsKopecksSql,
 	paymentFlowSignSql,
 	paymentSignedFlowKopecksSql,
@@ -218,13 +216,12 @@ export async function queryExecutiveKpiAndFunnel(
 		// (Мандат 8bm: прямое суммирование копеек без float-дрейфа)
 		const absPaymentKopExpr = paymentAbsKopecksSql();
 		const incomePaymentPred = isIncomePaymentRowSql();
-		const refundFlowPred = isPaymentRefundFlowSql();
-		const inPlaceRefundPred = isPaymentInPlaceRefundedSql();
+		const signExpr = paymentFlowSignSql();
 		const signedFlowKopExpr = paymentSignedFlowKopecksSql();
 		const [paymentsSummary] = await tx
 			.select({
-				paidRevenueKopecks: sql<number>`coalesce(sum(case when ${incomePaymentPred} then ${absPaymentKopExpr} else 0 end), 0)::bigint`,
-				refundedRevenueKopecks: sql<number>`coalesce(sum(case when not (${inPlaceRefundPred}) and (${refundFlowPred}) then ${absPaymentKopExpr} else 0 end), 0)::bigint`,
+				paidRevenueKopecks: sql<number>`coalesce(sum(case when ${signExpr} > 0 then ${absPaymentKopExpr} else 0 end), 0)::bigint`,
+				refundedRevenueKopecks: sql<number>`coalesce(sum(case when ${signExpr} < 0 then ${absPaymentKopExpr} else 0 end), 0)::bigint`,
 				payingPatientsCount: sql<number>`count(distinct case when ${incomePaymentPred} then ${payments.patientId} end)::int`,
 			})
 			.from(payments)
@@ -245,7 +242,6 @@ export async function queryExecutiveKpiAndFunnel(
 		const payingPatients = Number(paymentsSummary?.payingPatientsCount || 0);
 
 		// 5b. Честное распределение по способам оплат (Касса наличные / Карты и ДМС / СБП QR / Депозиты)
-		const signExpr = paymentFlowSignSql();
 		const methodText = sql`${payments.method}::text`;
 		const splitCashKopExpr = sql`abs(coalesce((${payments.fiscalReceipt}->>'cashKopecks')::bigint, 0))`;
 		const splitSbpKopExpr = sql`abs(coalesce((${payments.fiscalReceipt}->>'sbpKopecks')::bigint, 0))`;

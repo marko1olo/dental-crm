@@ -8,6 +8,10 @@ import {
 	formatDateKeyInTimeZone,
 } from "@dental/shared";
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import {
+	findIssuedRefundDocumentPaymentIds,
+	findPairedRefundOriginalPaymentIds,
+} from "../../../db/paymentRefundSql.js";
 import type { TenantDb } from "../../../db/rls.js";
 import { cashOperations, payments } from "../../../db/schema.js";
 import { isNotSandboxPaymentSql } from "../../finance/trainingSandboxIsolation.js";
@@ -131,6 +135,7 @@ export async function buildFinancialTimeseries(
 	const [allPayments, allExpenses] = await Promise.all([
 		tx
 			.select({
+				id: payments.id,
 				amountKopecks: payments.amountKopecks,
 				method: payments.method,
 				status: payments.status,
@@ -203,6 +208,27 @@ export async function buildFinancialTimeseries(
 		prevRevenueMap.set(k, 0);
 	}
 
+	const positiveRefundedCandidateIds = allPayments
+		.filter(
+			(p) =>
+				p.status === "refunded" &&
+				Number(p.amountKopecks ?? 0) > 0 &&
+				!(
+					p.fiscalReceipt !== null &&
+					typeof p.fiscalReceipt === "object" &&
+					Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+				),
+		)
+		.map((p) => p.id);
+	const pairedRefundParentIds =
+		positiveRefundedCandidateIds.length > 0
+			? await findPairedRefundOriginalPaymentIds(tx, organizationId, positiveRefundedCandidateIds)
+			: new Set<string>();
+	const issuedRefundDocPaymentIds =
+		positiveRefundedCandidateIds.length > 0
+			? await findIssuedRefundDocumentPaymentIds(tx, organizationId, positiveRefundedCandidateIds)
+			: new Set<string>();
+
 	for (const p of allPayments) {
 		const dt = p.paidAt ?? p.createdAt;
 		const dateIso = formatDateKeyInTimeZone(dt, timeZone);
@@ -212,19 +238,32 @@ export async function buildFinancialTimeseries(
 			(Reflect.get(p.fiscalReceipt, "calculationMethod") === "advance" ||
 				Reflect.get(p.fiscalReceipt, "isPersonalAdvanceTopup") === true);
 
-		const isInPlaceRefund =
+		const isPositiveRefundedCandidate =
 			p.status === "refunded" &&
+			Number(p.amountKopecks ?? 0) > 0 &&
+			!(
+				p.fiscalReceipt !== null &&
+				typeof p.fiscalReceipt === "object" &&
+				Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+			);
+		const hasInPlaceFlag =
 			p.fiscalReceipt !== null &&
 			typeof p.fiscalReceipt === "object" &&
-			Reflect.get(p.fiscalReceipt, "refundedInPlace") === true &&
-			Reflect.get(p.fiscalReceipt, "operationType") !== "income_return";
+			Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
 
-		const flow = isInPlaceRefund
-			? {
-					kind: "payment" as const,
-					signedKopecks: BigInt(Math.max(0, Number(p.amountKopecks ?? 0))),
-				}
-			: classifyPaymentFlowRecord(p, "flow");
+		const flow =
+			isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
+				? {
+						kind: "payment" as const,
+						signedKopecks: BigInt(Math.max(0, Number(p.amountKopecks ?? 0))),
+					}
+				: isPositiveRefundedCandidate &&
+					  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+					? {
+							kind: "ignored" as const,
+							signedKopecks: 0n,
+						}
+					: classifyPaymentFlowRecord(p, "flow");
 		if (flow.kind === "ignored") continue;
 
 		const signedKop = Number(flow.signedKopecks);

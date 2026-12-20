@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../client.js";
 import * as schema from "../schema.js";
 import type {
@@ -47,9 +47,17 @@ export async function applyPaymentRefundSettlementsInDb(
 		to: "paid" | "refunded",
 	): Promise<string[]> {
 		if (paymentIds.length === 0) return [];
+		const nextFiscalReceipt =
+			to === "refunded"
+				? sql`jsonb_set(coalesce(${schema.payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`
+				: sql`nullif(coalesce(${schema.payments.fiscalReceipt}, '{}'::jsonb) - 'refundedInPlace', '{}'::jsonb)`;
 		const changed = await client
 			.update(schema.payments)
-			.set({ status: to, updatedAt: new Date() })
+			.set({
+				status: to,
+				fiscalReceipt: nextFiscalReceipt,
+				updatedAt: new Date(),
+			})
 			.where(
 				and(
 					eq(schema.payments.organizationId, organizationId),

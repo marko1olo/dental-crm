@@ -39,6 +39,10 @@ import { doctorPayrollReport } from "../services/reports/managerReports/financia
 import { buildFinancialTimeseries } from "../services/reports/managerReports/financialTimeseriesBuilder.js";
 import { CALENDAR_DATE_PATTERN, resolvePeriodBoundary } from "./reports/reportsShared.js";
 import {
+	findIssuedRefundDocumentPaymentIds,
+	findPairedRefundOriginalPaymentIds,
+} from "../db/paymentRefundSql.js";
+import {
 	appointments,
 	cashOperations,
 	chairs,
@@ -260,23 +264,58 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			let grossInflowKopecks = 0;
 			let refundTotalKopecks = 0;
 
+			const positiveRefundedCandidateIds = periodPayments
+				.filter(
+					(p) =>
+						p.status === "refunded" &&
+						Number(p.amountKopecks ?? 0) > 0 &&
+						!(
+							p.fiscalReceipt !== null &&
+							typeof p.fiscalReceipt === "object" &&
+							Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+						),
+				)
+				.map((p) => p.id);
+			const pairedRefundParentIds =
+				positiveRefundedCandidateIds.length > 0
+					? await findPairedRefundOriginalPaymentIds(tx, orgId, positiveRefundedCandidateIds)
+					: new Set<string>();
+			const issuedRefundDocPaymentIds =
+				positiveRefundedCandidateIds.length > 0
+					? await findIssuedRefundDocumentPaymentIds(tx, orgId, positiveRefundedCandidateIds)
+					: new Set<string>();
+
 			for (const p of periodPayments) {
-				const isOriginalRefundedInPlace =
+				const isPositiveRefundedCandidate =
 					p.status === "refunded" &&
+					Number(p.amountKopecks ?? 0) > 0 &&
+					!(
+						p.fiscalReceipt !== null &&
+						typeof p.fiscalReceipt === "object" &&
+						Reflect.get(p.fiscalReceipt, "operationType") === "income_return"
+					);
+				const hasInPlaceFlag =
 					p.fiscalReceipt !== null &&
 					typeof p.fiscalReceipt === "object" &&
-					Reflect.get(p.fiscalReceipt, "refundedInPlace") === true &&
-					Reflect.get(p.fiscalReceipt, "operationType") !== "income_return" &&
-					Number(p.amountKopecks ?? 0) > 0;
+					Reflect.get(p.fiscalReceipt, "refundedInPlace") === true;
 				const originalPosKop = BigInt(Math.max(0, Number(p.amountKopecks ?? 0)));
-				const flow = isOriginalRefundedInPlace
-					? {
-							kind: "payment" as const,
-							isRefund: false,
-							absKopecks: originalPosKop,
-							signedKopecks: originalPosKop,
-					  }
-					: classifyPaymentFlowRecord(p, "flow");
+				const flow =
+					isPositiveRefundedCandidate && pairedRefundParentIds.has(p.id)
+						? {
+								kind: "payment" as const,
+								isRefund: false,
+								absKopecks: originalPosKop,
+								signedKopecks: originalPosKop,
+							}
+						: isPositiveRefundedCandidate &&
+							  (hasInPlaceFlag || issuedRefundDocPaymentIds.has(p.id))
+							? {
+									kind: "ignored" as const,
+									isRefund: true,
+									absKopecks: originalPosKop,
+									signedKopecks: 0n,
+								}
+							: classifyPaymentFlowRecord(p, "flow");
 				if (flow.kind === "ignored") continue;
 				const absPaymentKop = Number(flow.absKopecks);
 				if (flow.kind === "refund") {

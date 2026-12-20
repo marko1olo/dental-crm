@@ -1,5 +1,5 @@
 import { kopecksToRubles } from "@dental/shared";
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
@@ -293,7 +293,11 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 							const wasPaidPayment = lockedPayment.status === "paid";
 							await tx
 								.update(payments)
-								.set({ status: "refunded", updatedAt: new Date() })
+								.set({
+									status: "refunded",
+									fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+									updatedAt: new Date(),
+								})
 								.where(
 									and(
 										eq(payments.organizationId, orgId),

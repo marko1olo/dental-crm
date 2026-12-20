@@ -321,7 +321,11 @@ async function updateRefundedPaymentRecord(
 	if (alreadyRefundedKop + effectiveRefundKop >= origKop) {
 		await tx
 			.update(payments)
-			.set({ status: "refunded", updatedAt: now })
+			.set({
+				status: "refunded",
+				fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+				updatedAt: now,
+			})
 			.where(and(eq(payments.id, existingPayment.id), eq(payments.organizationId, orgId)));
 	}
 

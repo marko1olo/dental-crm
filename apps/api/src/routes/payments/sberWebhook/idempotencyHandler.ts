@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
 	requireResolvedOrganizationId,
@@ -375,7 +375,11 @@ export const voidSberPosHandler = async (
 		if (lockedPayment) {
 			await tx
 				.update(payments)
-				.set({ status: "refunded", updatedAt: new Date() })
+				.set({
+					status: "refunded",
+					fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+					updatedAt: new Date(),
+				})
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
@@ -707,7 +711,11 @@ export const sberPosTransactionHandler = async (
 			if (lockedPayment) {
 				await tx
 					.update(payments)
-					.set({ status: "refunded", updatedAt: new Date() })
+					.set({
+						status: "refunded",
+						fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+						updatedAt: new Date(),
+					})
 					.where(
 						and(
 							eq(payments.organizationId, orgId),

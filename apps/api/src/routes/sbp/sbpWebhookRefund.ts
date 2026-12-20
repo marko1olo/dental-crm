@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { fiscalReceiptQueue, patients, payments, sberbankTransactions } from "../../db/schema.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
@@ -53,7 +53,11 @@ export async function handleSbpWebhookRefund(params: {
 	if (lockedPayment) {
 		await tx
 			.update(payments)
-			.set({ status: "refunded", updatedAt: new Date() })
+			.set({
+				status: "refunded",
+				fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+				updatedAt: new Date(),
+			})
 			.where(
 				and(
 					eq(payments.organizationId, orgId),
