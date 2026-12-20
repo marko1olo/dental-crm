@@ -4,11 +4,13 @@
  * Объединяет:
  * 1. Типы клинических реквизитов, данных пациента и ЭЦП врача.
  * 2. Графические оверлеи калиброванных линеек, угломеров и оконтуренных очагов деструкции.
- * 3. Медико-юридические шапки/подвалы и печать цифровой подписи врача по ГОСТ Р 34.10-2012.
+ * 3. Медико-юридические шапки/подвалы и честная маркировка контрольного хэша (SHA-256)
+ *    vs подтверждённой цифровой подписи (CryptoPro) без имитации ГОСТ Р 34.10.
  *
  * Sweet Spot: 240–280 строк.
  */
 
+import { sha256Hex } from "@dental/shared";
 import type {
 	AngleMeasurement,
 	CalibrationReference,
@@ -68,20 +70,22 @@ export const DEFAULT_DOCTOR_SIGNATURE: LegalDoctorSignature = {
 	certificateOrSnils: "",
 };
 
+/**
+ * Computes a deterministic cryptographic SHA-256 integrity hash (NOT a GOST/QES signature).
+ * Never label this digest as "ГОСТ Р 34.10" or "ЭЦП" — reserve signature labels strictly for
+ * real CryptoPro detached PKCS#7 signatures passed via `doctor.digitalSignatureHash`.
+ */
 export function computeDoctorSignatureDigest(
 	doctorName: string,
 	patientId: string,
 	timestamp: string,
 ): string {
-	let hash = 0x811c9dc5;
-	const str = `${doctorName}|${patientId}|${timestamp}|DENTE-LEGAL-FIXATION`;
-	for (let i = 0; i < str.length; i++) {
-		hash ^= str.charCodeAt(i);
-		hash = Math.imul(hash, 0x01000193);
-	}
-	const hex = (hash >>> 0).toString(16).toUpperCase().padStart(8, "0");
-	const hex2 = ((hash ^ 0x55555555) >>> 0).toString(16).toUpperCase().padStart(8, "0");
-	return `ГОСТ Р 34.10 · ЭЦП [${hex.slice(0, 4)}-${hex.slice(4)}-${hex2.slice(0, 4)}-${hex2.slice(4)}]`;
+	const digest = sha256Hex(`${doctorName}|${patientId}|${timestamp}|DENTE-STUDY-INTEGRITY`).toUpperCase();
+	return `Контрольный хэш SHA-256 [${digest.slice(0, 8)}-${digest.slice(8, 16)}-${digest.slice(16, 24)}-${digest.slice(24, 32)}]`;
+}
+
+export function isVerifiedDigitalSignature(doctor: LegalDoctorSignature): boolean {
+	return Boolean(doctor.digitalSignatureHash && doctor.digitalSignatureHash.trim().length > 0);
 }
 
 export function renderMeasurementsOverlay(
@@ -227,11 +231,12 @@ export function renderDoctorStampBadge(
 	ctx.stroke();
 	ctx.setLineDash([]);
 
+	const hasVerifiedSig = isVerifiedDigitalSignature(doctor);
 	ctx.fillStyle = "#00e5ff";
 	ctx.font = "bold 8px sans-serif";
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
-	ctx.fillText("ЭЛЕКТРОННАЯ ПОДПИСЬ", cx, cy - 24);
+	ctx.fillText(hasVerifiedSig ? "ЭЛЕКТРОННАЯ ПОДПИСЬ" : "ПРОТОКОЛ СНИМКА", cx, cy - 24);
 
 	ctx.fillStyle = "#ffffff";
 	ctx.font = "bold 8px sans-serif";
@@ -240,8 +245,8 @@ export function renderDoctorStampBadge(
 
 	ctx.fillStyle = "#a0aec0";
 	ctx.font = "7px sans-serif";
-	ctx.fillText("ГОСТ Р 34.10-2012", cx, cy + 6);
-	ctx.fillText("ЗАВЕРЕНО ЭЦП", cx, cy + 18);
+	ctx.fillText(hasVerifiedSig ? "ПОДПИСАНО ВРАЧОМ" : "SHA-256 ЦЕЛОСТНОСТЬ", cx, cy + 6);
+	ctx.fillText(hasVerifiedSig ? "ПРОВЕРЕНО" : "БЕЗ ЭЦП", cx, cy + 18);
 	ctx.fillText("DENTE CLINIC", cx, cy + 28);
 	ctx.restore();
 }
@@ -291,7 +296,10 @@ export function renderLegalWatermarkBanners(
 		: "Масштаб: 1 px ≈ 0.0500 мм (Стандартный датчик)";
 	ctx.fillText(calibText, 12, footerY + 8);
 
-	const sigDigest = doctor.digitalSignatureHash ?? computeDoctorSignatureDigest(doctor.doctorFullName, patient.id, capturedAt);
+	const hasVerifiedSig = isVerifiedDigitalSignature(doctor);
+	const sigDigest = hasVerifiedSig && doctor.digitalSignatureHash
+		? `ЭЦП врача: ${doctor.digitalSignatureHash.trim()}`
+		: computeDoctorSignatureDigest(doctor.doctorFullName, patient.id, capturedAt);
 	ctx.fillStyle = "#00e5ff";
 	ctx.fillText(sigDigest, 12, footerY + 24);
 
@@ -300,7 +308,13 @@ export function renderLegalWatermarkBanners(
 	ctx.fillText(`Врач: ${doctor.doctorFullName} (${doctor.speciality || "Стоматолог"})`, width - 100, footerY + 12);
 	ctx.fillStyle = "#a0aec0";
 	ctx.font = "9px sans-serif";
-	ctx.fillText("Юридически заверенная копия протокола лучевой диагностики DENTE CRM", width - 100, footerY + 28);
+	ctx.fillText(
+		hasVerifiedSig
+			? "Копия протокола лучевой диагностики с подписью врача DENTE CRM"
+			: "Рабочая копия протокола лучевой диагностики DENTE CRM (без ЭЦП)",
+		width - 100,
+		footerY + 28,
+	);
 
 	// Штамп ЭЦП врача
 	renderDoctorStampBadge(ctx, width - 50, footerY + footerHeight / 2, doctor);

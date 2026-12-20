@@ -31,6 +31,68 @@ export function escapeHtml(text: string): string {
 		.replace(/'/g, "&#039;");
 }
 
+const SAFE_REPORT_IMAGE_DATA_RE =
+	/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=_-]+$/i;
+const SAFE_REPORT_IMAGE_HTTP_RE = /^https?:\/\/[^\s"'<>]+$/i;
+const SAFE_REPORT_IMAGE_BLOB_RE = /^blob:[^\s"'<>]+$/i;
+
+export function sanitizeReportImageUrl(url?: string | null): string | null {
+	if (typeof url !== "string") return null;
+	const trimmed = url.trim();
+	if (!trimmed) return null;
+	if (
+		SAFE_REPORT_IMAGE_DATA_RE.test(trimmed) ||
+		SAFE_REPORT_IMAGE_HTTP_RE.test(trimmed) ||
+		SAFE_REPORT_IMAGE_BLOB_RE.test(trimmed)
+	) {
+		return trimmed;
+	}
+	return null;
+}
+
+const UNSAFE_SVG_PATTERN_RE =
+	/<\s*(?:script|foreignobject|iframe|object|embed|link|style)\b|\bon[a-z]+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*text\/html|(?:xlink:href|href)\s*=\s*["']?\s*(?!#)/i;
+
+export function sanitizeClinicLogoSvg(svg?: string | null): string {
+	if (typeof svg !== "string") return DEFAULT_CLINIC_VECTOR_LOGO_SVG;
+	const trimmed = svg.trim();
+	if (!trimmed || !/^<svg[\s>]/i.test(trimmed) || !/<\/svg>\s*$/i.test(trimmed)) {
+		return DEFAULT_CLINIC_VECTOR_LOGO_SVG;
+	}
+	if (UNSAFE_SVG_PATTERN_RE.test(trimmed)) {
+		return DEFAULT_CLINIC_VECTOR_LOGO_SVG;
+	}
+	return trimmed;
+}
+
+function formatFiniteMm(value: number | null | undefined, fallback = "—"): string {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return `${value.toFixed(1)} мм`;
+}
+
+function formatFiniteHu(value: number | null | undefined): string {
+	if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+	return `${Math.round(value)} HU`;
+}
+
+function formatFiniteNumber(value: number | null | undefined): string {
+	if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+	return String(value);
+}
+
+function formatFiniteDeg(value: number | null | undefined): string {
+	if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+	return `${value.toFixed(1)}°`;
+}
+
+function renderMprImageTag(rawUrl: string | undefined, alt: string, emptyLabel: string): string {
+	const safeUrl = sanitizeReportImageUrl(rawUrl);
+	if (!safeUrl) {
+		return `<div class="mpr-empty">${escapeHtml(emptyLabel)}</div>`;
+	}
+	return `<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(alt)}" />`;
+}
+
 export function renderStructuredDiary043(text: string): string {
 	const lines = text.split("\n");
 	const output: string[] = [];
@@ -87,16 +149,21 @@ export function renderStructuredDiary043(text: string): string {
 export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRenderOptions = {}): string {
 	const { patient, targetToothFdi, snapshots, implant, bone, stability, nerve, clinicalRecommendations, diary043Text, implantsTable } = data;
 
-	const isTonerSaving = options.tonerSaving ?? (data.tonerSavingEnabled ?? true);
 	const isAnon = Boolean(options.isAnonymized ?? patient.isAnonymized);
 	const fovText = options.fov || patient.fov || "8×8 см";
 	const wlText =
-		options.windowWidth != null && options.windowLevel != null
+		typeof options.windowWidth === "number" &&
+		Number.isFinite(options.windowWidth) &&
+		typeof options.windowLevel === "number" &&
+		Number.isFinite(options.windowLevel)
 			? `W:${options.windowWidth} L:${options.windowLevel} HU`
-			: patient.windowWidth != null && patient.windowLevel != null
+			: typeof patient.windowWidth === "number" &&
+					Number.isFinite(patient.windowWidth) &&
+					typeof patient.windowLevel === "number" &&
+					Number.isFinite(patient.windowLevel)
 				? `W:${patient.windowWidth} L:${patient.windowLevel} HU`
 				: "W:4400 L:1300 HU";
-	const clinicLogo = patient.clinicLogoSvg || options.clinicLogoSvg || DEFAULT_CLINIC_VECTOR_LOGO_SVG;
+	const clinicLogo = sanitizeClinicLogoSvg(patient.clinicLogoSvg || options.clinicLogoSvg);
 
 	const axialImg = snapshots.axial?.dataUrl;
 	const coronalImg = snapshots.coronal?.dataUrl;
@@ -145,7 +212,9 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
 			? "#10b981"
 			: nerve?.safetyStatus === "warning"
 				? "#f59e0b"
-				: "#ef4444";
+				: nerve?.safetyStatus === "unmeasured"
+					? "#64748b"
+					: "#ef4444";
 
 	const formatSurgeonSigner = (name?: string): string => {
 		const trimmed = name?.trim();
@@ -255,7 +324,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
       </td>
       <td style="vertical-align: middle; text-align: right;">
         <div class="doc-title">Протокол 3D КЛКТ-планирования</div>
-        <div class="doc-meta">Номенклатура МЗ РФ A16.07.054 • Дата: ${escapeHtml(isAnon ? "[СКРЫТО]" : (patient.reportDate || patient.studyDate || ""))}</div>
+        <div class="doc-meta">Клиническое планирование имплантации • Дата: ${escapeHtml(isAnon ? "[СКРЫТО]" : (patient.reportDate || patient.studyDate || "—"))}</div>
       </td>
     </tr>
   </table>
@@ -271,7 +340,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
     </div>
     <div class="right-badges">
       ${isAnon ? `<span style="background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; padding:1px 5px; border-radius:3px; font-weight:700; font-size:7.5px; text-transform:uppercase;">152-ФЗ: Деперсонализировано</span>` : ""}
-      <div class="tooth-pill">ЗУБ FDI #${targetToothFdi}</div>
+      <div class="tooth-pill">ЗУБ FDI #${formatFiniteNumber(targetToothFdi)}</div>
     </div>
   </div>
 
@@ -279,22 +348,22 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
   <div class="mpr-grid">
     <div class="mpr-card">
       <div class="mpr-label">1. Аксиальный срез (Z)</div>
-      ${axialImg ? `<img src="${axialImg}" alt="Axial MPR" />` : `<div class="mpr-empty">Аксиальный срез</div>`}
+      ${renderMprImageTag(axialImg, "Axial MPR", "Аксиальный срез")}
       <div class="mpr-ruler-badge">10 мм • 1 мм/дел</div>
     </div>
     <div class="mpr-card">
       <div class="mpr-label">${coronalImg ? "2. Корональный срез (Y)" : "2. Панорамная реконструкция (ОПТГ)"}</div>
-      ${coronalImg ? `<img src="${coronalImg}" alt="Coronal MPR" />` : panoImg ? `<img src="${panoImg}" alt="Panorama OPG" />` : `<div class="mpr-empty">Панорамная реконструкция</div>`}
+      ${coronalImg ? renderMprImageTag(coronalImg, "Coronal MPR", "Корональный срез") : renderMprImageTag(panoImg, "Panorama OPG", "Панорамная реконструкция")}
       <div class="mpr-ruler-badge">10 мм • 1 мм/дел</div>
     </div>
     <div class="mpr-card">
-      <div class="mpr-label">${coronalImg ? "3. Сагиттальный срез (X)" : `3. Кросс-секция ложа FDI #${targetToothFdi}`}</div>
-      ${coronalImg ? (sagittalImg ? `<img src="${sagittalImg}" alt="Sagittal MPR" />` : `<div class="mpr-empty">Сагиттальный срез</div>`) : crossSectionImg ? `<img src="${crossSectionImg}" alt="Cross Section" />` : `<div class="mpr-empty">Кросс-секция ложа</div>`}
+      <div class="mpr-label">${coronalImg ? "3. Сагиттальный срез (X)" : `3. Кросс-секция ложа FDI #${formatFiniteNumber(targetToothFdi)}`}</div>
+      ${coronalImg ? renderMprImageTag(sagittalImg, "Sagittal MPR", "Сагиттальный срез") : renderMprImageTag(crossSectionImg, "Cross Section", "Кросс-секция ложа")}
       <div class="mpr-ruler-badge">10 мм • 1 мм/дел</div>
     </div>
     <div class="mpr-card">
       <div class="mpr-label">${coronalImg ? "4. 3D-реконструкция / Панорама" : "4. Косой сагиттальный срез"}</div>
-      ${coronalImg ? ((panoImg || crossSectionImg) ? `<img src="${panoImg || crossSectionImg}" alt="Panorama/3D" />` : `<div class="mpr-empty">3D/Панорама</div>`) : (sagittalImg ? `<img src="${sagittalImg}" alt="Sagittal MPR" />` : `<div class="mpr-empty">Сагиттальный срез</div>`)}
+      ${coronalImg ? renderMprImageTag(panoImg || crossSectionImg, "Panorama/3D", "3D/Панорама") : renderMprImageTag(sagittalImg, "Sagittal MPR", "Сагиттальный срез")}
       <div class="mpr-ruler-badge">10 мм • 1 мм/дел</div>
     </div>
   </div>
@@ -343,22 +412,34 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
 									? "Внимание"
 									: row.ianSafetyStatus === "danger"
 										? "Опасно"
-										: "N/A";
+										: row.ianSafetyStatus === "unmeasured"
+											? "Не измерялась"
+											: "—";
+						const diamLabel =
+							typeof row.diameterMm === "number" && Number.isFinite(row.diameterMm)
+								? `Ø${row.diameterMm.toFixed(1)}`
+								: "—";
+						const lenLabel =
+							typeof row.lengthMm === "number" && Number.isFinite(row.lengthMm)
+								? `${row.lengthMm.toFixed(1)} мм`
+								: "—";
+						const hasValidIan =
+							typeof row.distanceToIanMm === "number" && Number.isFinite(row.distanceToIanMm);
 						return `
         <tr>
-          <td style="font-weight: 800; color: #0284c7; text-align: center;">FDI #${row.toothFdi}</td>
+          <td style="font-weight: 800; color: #0284c7; text-align: center;">FDI #${formatFiniteNumber(row.toothFdi)}</td>
           <td><b>${escapeHtml(row.brandName)}</b> <span style="color:#64748b;">(${escapeHtml(row.lineName || "")})</span></td>
-          <td><b>Ø${row.diameterMm.toFixed(1)} × ${row.lengthMm.toFixed(1)} мм</b></td>
+          <td><b>${diamLabel} × ${lenLabel}</b></td>
           <td>
-            <span class="misch-pill" style="background:${rowMischColor};">${row.mischClass}</span>
-            <span>${row.boneDensityHU} HU</span>
+            <span class="misch-pill" style="background:${rowMischColor};">${escapeHtml(row.mischClass)}</span>
+            <span>${formatFiniteHu(row.boneDensityHU)}</span>
           </td>
           <td>
-            <b>${row.expectedTorqueNcm} Н·см</b>
-            ${row.minTorqueNcm !== undefined && row.maxTorqueNcm !== undefined ? `<span style="color:#64748b; font-size:8.5px;">(${row.minTorqueNcm}–${row.maxTorqueNcm})</span>` : ""}
+            <b>${formatFiniteNumber(row.expectedTorqueNcm)} Н·см</b>
+            ${typeof row.minTorqueNcm === "number" && Number.isFinite(row.minTorqueNcm) && typeof row.maxTorqueNcm === "number" && Number.isFinite(row.maxTorqueNcm) ? `<span style="color:#64748b; font-size:8.5px;">(${row.minTorqueNcm}–${row.maxTorqueNcm})</span>` : ""}
           </td>
           <td>
-            ${row.distanceToIanMm !== undefined ? `<b>${row.distanceToIanMm.toFixed(1)} мм</b>` : `<span style="color:#94a3b8;">N/A (В/Ч)</span>`}
+            ${hasValidIan ? `<b>${formatFiniteMm(row.distanceToIanMm)}</b>` : `<span style="color:#94a3b8;">${row.toothFdi < 30 ? "N/A (В/Ч)" : "Не измерялась"}</span>`}
           </td>
           <td style="text-align: center;">
             <span style="font-weight: 700; color: ${ianColor};">${ianLabel}</span>
@@ -377,19 +458,19 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
       <div class="section-header">
         <span>Плотность кости (Carl E. Misch)</span>
         <span style="background:${mischBadgeColor}; color:#fff; padding:1px 5px; border-radius:3px; font-weight:800; font-size:9px;">
-          ${bone.mischClass}
+          ${escapeHtml(bone.mischClass)}
         </span>
       </div>
       <table class="table-clean">
         <tr><td>Классификация</td><td>${escapeHtml(bone.classNameRu)}</td></tr>
-        <tr><td>Кортикальный слой (Coronal 20%)</td><td>${bone.coronalCrestalHU} HU</td></tr>
-        <tr><td>Губчатое ядро (Trabecular 60%)</td><td>${bone.trabecularCoreHU} HU</td></tr>
-        <tr><td>Апикальная опора (Apical 20%)</td><td>${bone.apicalBaseHU} HU</td></tr>
-        <tr><td>Средневзвешенная плотность</td><td><b>${bone.overallMeanHU} HU</b></td></tr>
-        <tr><td>Ширина альвеолярного гребня</td><td>${typeof bone.ridgeWidthMm === "number" ? `${bone.ridgeWidthMm.toFixed(1)} мм` : "Не измерялась (—)"}</td></tr>
-        <tr><td>Высота альвеолярного гребня</td><td>${typeof bone.ridgeHeightMm === "number" ? `${bone.ridgeHeightMm.toFixed(1)} мм` : "Не измерялась (—)"}</td></tr>
-        <tr><td>Остаточная щечная пластинка</td><td>${typeof bone.residualBuccalBoneMm === "number" ? `${bone.residualBuccalBoneMm.toFixed(1)} мм ${bone.residualBuccalBoneMm < 1.5 ? "(< 1.5 мм — Дефицит)" : "(Норма)"}` : "—"}</td></tr>
-        <tr><td>Остаточная язычная пластинка</td><td>${typeof bone.residualLingualBoneMm === "number" ? `${bone.residualLingualBoneMm.toFixed(1)} мм` : "—"}</td></tr>
+        <tr><td>Кортикальный слой (Coronal 20%)</td><td>${formatFiniteHu(bone.coronalCrestalHU)}</td></tr>
+        <tr><td>Губчатое ядро (Trabecular 60%)</td><td>${formatFiniteHu(bone.trabecularCoreHU)}</td></tr>
+        <tr><td>Апикальная опора (Apical 20%)</td><td>${formatFiniteHu(bone.apicalBaseHU)}</td></tr>
+        <tr><td>Средневзвешенная плотность</td><td><b>${formatFiniteHu(bone.overallMeanHU)}</b></td></tr>
+        <tr><td>Ширина альвеолярного гребня</td><td>${formatFiniteMm(bone.ridgeWidthMm, "Не измерялась (—)")}</td></tr>
+        <tr><td>Высота альвеолярного гребня</td><td>${formatFiniteMm(bone.ridgeHeightMm, "Не измерялась (—)")}</td></tr>
+        <tr><td>Остаточная щечная пластинка</td><td>${typeof bone.residualBuccalBoneMm === "number" && Number.isFinite(bone.residualBuccalBoneMm) ? `${bone.residualBuccalBoneMm.toFixed(1)} мм ${bone.residualBuccalBoneMm < 1.5 ? "(< 1.5 мм — Дефицит)" : "(Норма)"}` : "—"}</td></tr>
+        <tr><td>Остаточная язычная пластинка</td><td>${formatFiniteMm(bone.residualLingualBoneMm)}</td></tr>
         <tr><td>Потребность в НКР/GBR</td><td>${bone.requiresGbrAugmentation ? "<b>Требуется аугментация</b>" : "Не требуется"}</td></tr>
       </table>
     </div>
@@ -398,18 +479,18 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
     <div class="section-box">
       <div class="section-header">
         <span>Параметры имплантата и биомеханика</span>
-        <span style="color:#0284c7; font-weight:700; font-size:9px;">Ø${implant.diameterMm} x ${implant.lengthMm} мм</span>
+        <span style="color:#0284c7; font-weight:700; font-size:9px;">${typeof implant.diameterMm === "number" && Number.isFinite(implant.diameterMm) ? `Ø${implant.diameterMm}` : "—"} × ${formatFiniteMm(implant.lengthMm)}</span>
       </div>
       <table class="table-clean">
         <tr><td>Система / Бренд</td><td>${escapeHtml(implant.brandName)} (${escapeHtml(implant.lineName)})</td></tr>
         <tr><td>Артикул / Модель</td><td>${escapeHtml(implant.articleNumber || "Стандарт")}</td></tr>
-        <tr><td>Габариты фикстуры</td><td>Ø${implant.diameterMm.toFixed(1)} мм • L ${implant.lengthMm.toFixed(1)} мм</td></tr>
-        <tr><td>Угол наклона оси / Погружение</td><td>${implant.angulationDeg.toFixed(1)}° • ${implant.entryDepthMm.toFixed(1)} мм</td></tr>
-        <tr><td>Расчетный торк фиксации</td><td><b>${stability.expectedTorqueNcm} Н·см</b> (${stability.minTorqueNcm}–${stability.maxTorqueNcm} Н·см)</td></tr>
-        <tr><td>Прогноз стабильности ISQ</td><td><b>${stability.expectedIsq} ISQ</b> (Osstell)</td></tr>
-        <tr><td>Протокол нагрузки</td><td>${stability.isImmediateLoadingEligible ? "<b>Немедленная нагрузка (Торк >= 35)</b>" : "Двухэтапный протокол"}</td></tr>
+        <tr><td>Габариты фикстуры</td><td>${typeof implant.diameterMm === "number" && Number.isFinite(implant.diameterMm) ? `Ø${implant.diameterMm.toFixed(1)} мм` : "—"} • L ${formatFiniteMm(implant.lengthMm)}</td></tr>
+        <tr><td>Угол наклона оси / Погружение</td><td>${formatFiniteDeg(implant.angulationDeg)} • ${formatFiniteMm(implant.entryDepthMm)}</td></tr>
+        <tr><td>Расчетный торк фиксации</td><td><b>${formatFiniteNumber(stability.expectedTorqueNcm)} Н·см</b> (${formatFiniteNumber(stability.minTorqueNcm)}–${formatFiniteNumber(stability.maxTorqueNcm)} Н·см)</td></tr>
+        <tr><td>Прогноз стабильности ISQ</td><td><b>${formatFiniteNumber(stability.expectedIsq)} ISQ</b> (Osstell)</td></tr>
+        <tr><td>Протокол нагрузки</td><td>${stability.isImmediateLoadingEligible ? "<b>Немедленная нагрузка (Торк ≥ 35)</b>" : "Двухэтапный протокол"}</td></tr>
         <tr><td>Режим остеотомии / Сверление</td><td>${escapeHtml(stability.recommendedDrillingRpm)}</td></tr>
-        <tr><td>Период остеоинтеграции</td><td>${stability.healingPeriodWeeks} недель</td></tr>
+        <tr><td>Период остеоинтеграции</td><td>${formatFiniteNumber(stability.healingPeriodWeeks)} недель</td></tr>
       </table>
     </div>
   </div>
@@ -421,11 +502,11 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
   <div class="safety-banner">
     <div>
       <b>Анатомический контроль (N. alveolaris inferior):</b> 
-      Дистанция до канала: <b>${nerve.netClearanceToCanalWallMm.toFixed(1)} мм</b> (Буфер 2.0 мм: <b>${nerve.netClearanceToSafetyCorridorMm >= 0 ? `+${nerve.netClearanceToSafetyCorridorMm.toFixed(1)} мм` : `${nerve.netClearanceToSafetyCorridorMm.toFixed(1)} мм`}</b>).
+      Дистанция до канала: <b>${formatFiniteMm(nerve.netClearanceToCanalWallMm)}</b> (Буфер 2.0 мм: <b>${Number.isFinite(nerve.netClearanceToSafetyCorridorMm) ? (nerve.netClearanceToSafetyCorridorMm >= 0 ? `+${nerve.netClearanceToSafetyCorridorMm.toFixed(1)} мм` : `${nerve.netClearanceToSafetyCorridorMm.toFixed(1)} мм`) : "—"}</b>).
       <span>${escapeHtml(nerve.clinicalMessageRu)}</span>
     </div>
     <div style="font-weight:800; color:${nerveStatusColor}; text-transform:uppercase;">
-      ${nerve.safetyStatus === "safe" ? "БЕЗОПАСНО" : nerve.safetyStatus === "warning" ? "ВНИМАНИЕ" : "ОПАСНО"}
+      ${nerve.safetyStatus === "safe" ? "БЕЗОПАСНО" : nerve.safetyStatus === "warning" ? "ВНИМАНИЕ" : nerve.safetyStatus === "unmeasured" ? "НЕ ИЗМЕРЯЛОСЬ" : "ОПАСНО"}
     </div>
   </div>
   `
@@ -481,7 +562,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
       <div class="sig-line"></div>
       <div class="sig-sub">
         <span>(Подпись / М.П.)</span>
-        <span>Дата: ${escapeHtml(patient.reportDate || "")}</span>
+        <span>Дата: ${escapeHtml(isAnon ? "[СКРЫТО]" : (patient.reportDate || "—"))}</span>
       </div>
     </div>
   </div>

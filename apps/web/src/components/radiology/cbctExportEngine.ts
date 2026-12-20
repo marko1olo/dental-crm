@@ -6,14 +6,19 @@
  * 2. Inscription of calibrated 10 mm scale ruler bar and patient metadata.
  * 3. Printable A4 CBCT Implant Planning Protocol (4-slice MPR matrix, Carl Misch D1..D4 bone tables,
  *    torque & ISQ stability predictions, virtual implant specs, mandibular nerve clearance).
- * 4. 1-Click export to Form 043/u outpatient diary.
+ * 4. Export to outpatient clinical diary.
  *
  * Standards:
  * - Misch CE (2008): Bone density classification (D1..D4) & drilling protocols.
  * - Buser et al. (2004): 1.5 mm buccal bone containment rule.
- * - Order 804n / Form 043/u: Russian statutory clinical dental documentation.
+ * - Clinical dental documentation for patient medical record.
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type {
 	HUZoneSampling, MischBoneClass, MischClassificationResult,
 } from "./boneDensityMischMath";
@@ -184,6 +189,14 @@ export interface CbctReportRenderOptions {
 	readonly clinicLogoSvg?: string | undefined;
 }
 
+function formatReportDateInClinicTz(clinicTimezone?: string | null): string {
+	const trimmed = clinicTimezone?.trim() ?? "";
+	const resolvedTz =
+		trimmed && isValidIanaTimeZone(trimmed) ? trimmed : DEFAULT_CLINIC_TIMEZONE;
+	const parts = getClinicWallClockParts(new Date(), resolvedTz);
+	return `${String(parts.day).padStart(2, "0")}.${String(parts.month).padStart(2, "0")}.${parts.year}`;
+}
+
 export interface GenerateReportSnapshotsParams {
 	readonly volume: CbctVoxelVolume;
 	readonly archCurve?: DentalArchCurve | null | undefined;
@@ -196,6 +209,7 @@ export interface GenerateReportSnapshotsParams {
 	readonly patientName?: string | undefined;
 	readonly clinicName?: string | undefined;
 	readonly studyDate?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly isAnonymized?: boolean | undefined;
 	readonly targetDpi?: number | undefined;
 	readonly fov?: string | undefined;
@@ -232,7 +246,8 @@ export async function generateSynchronizedReportSnapshots(
 		tonerSaving = true,
 		patientName = "Пациент",
 		clinicName = "Стоматологический центр DENTE",
-		studyDate = new Date().toLocaleDateString("ru-RU"),
+		clinicTimezone,
+		studyDate = formatReportDateInClinicTz(clinicTimezone),
 		isAnonymized = false,
 		targetDpi = 300,
 		fov = "8×8 см",
@@ -415,6 +430,7 @@ export function buildCbctReportData(params: {
 	readonly clinicName?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly studyDate?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly targetToothFdi: number;
 	readonly implantPose: CrossSectionImplantPose;
 	readonly mischResult: MischClassificationResult;
@@ -443,7 +459,8 @@ export function buildCbctReportData(params: {
 		patientName = "Пациент",
 		clinicName = "Стоматологический центр DENTE",
 		doctorName = "Врач-стоматолог-хирург-имплантолог",
-		studyDate = new Date().toLocaleDateString("ru-RU"),
+		clinicTimezone,
+		studyDate = formatReportDateInClinicTz(clinicTimezone),
 		targetToothFdi,
 		implantPose,
 		mischResult,
@@ -497,7 +514,7 @@ export function buildCbctReportData(params: {
 			patientName: isAnonymized ? "АНОНИМИЗИРОВАН (152-ФЗ / КОНСИЛИУМ)" : patientName,
 			doctorName,
 			studyDate: isAnonymized ? "[СКРЫТО]" : studyDate,
-			reportDate: new Date().toLocaleDateString("ru-RU"),
+			reportDate: formatReportDateInClinicTz(clinicTimezone),
 			clinicName: clinicName || "Стоматологический центр DENTE",
 			cardRecordNumber: isAnonymized ? "МК-[СКРЫТО]" : `МК-${targetToothFdi}`,
 			isAnonymized,
@@ -616,9 +633,13 @@ export function downloadCbctReportFile(
 		return;
 	}
 
+	const sanitizedPatientName = (data.patient?.patientName ?? "Patient")
+		.replace(/[/\\:*?"<>|\x00-\x1f]/g, "_")
+		.replace(/\s+/g, "_")
+		.slice(0, 80);
 	const safeFilename =
 		filename ||
-		`CBCT_Implant_Protocol_FDI_${data.targetToothFdi}_${(data.patient?.patientName ?? "Patient").replace(/\s+/g, "_")}.html`;
+		`CBCT_Implant_Protocol_FDI_${data.targetToothFdi}_${sanitizedPatientName || "Patient"}.html`;
 	const html = renderCbctReportHtml(data, options);
 	const blob = new Blob([html], { type: "text/html;charset=utf-8" });
 	const url = URL.createObjectURL(blob);

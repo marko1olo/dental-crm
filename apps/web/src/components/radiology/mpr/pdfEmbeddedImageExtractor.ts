@@ -1,0 +1,669 @@
+/**
+ * pdfEmbeddedImageExtractor.ts — Безопасное извлечение встроенных снимков из PDF без внешних зависимостей.
+ *
+ * Особенности (4 ГБ ОЗУ safe):
+ * - Никакого `readFileSync` и декодирования всего бинарного буфера в UTF-8 строку.
+ * - Жёсткий лимит входного размера (`maxBytes`), числа изображений (`maxImages`) и суммарного вывода.
+ * - Детекция `%PDF-` в первых 1024 байтах и честный отказ на `/Encrypt` (вне бинарных потоков).
+ * - Извлечение `/Filter /DCTDecode` (JPEG с проверкой SOI `0xFF 0xD8` и EOI `0xFF 0xD9`)
+ *   и `/Filter /JPXDecode` (JPEG2000 с проверкой JP2/J2K сигнатуры).
+ * - Честный отказ при неподдерживаемом цветовом пространстве, сжатии или отсутствии снимков.
+ */
+
+export const PDF_DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
+export const PDF_DEFAULT_MAX_IMAGES = 64;
+export const PDF_DEFAULT_MAX_TOTAL_EXTRACTED_BYTES = 64 * 1024 * 1024;
+const PDF_HEADER_SCAN_LIMIT = 1024;
+const PDF_MAX_DICT_SCAN_BYTES = 65536;
+
+export type PdfExtractionErrorCode =
+	| "PDF_TOO_LARGE"
+	| "NOT_A_PDF"
+	| "PDF_ENCRYPTED"
+	| "NO_IMAGES"
+	| "UNSUPPORTED_COLORSPACE"
+	| "UNSUPPORTED_IMAGE_FORMAT"
+	| "CORRUPT_IMAGE_STREAM"
+	| "EXTRACTION_LIMIT_EXCEEDED";
+
+export type PdfImageSkipReason =
+	| "unsupported_filter"
+	| "unsupported_colorspace"
+	| "invalid_jpeg_markers"
+	| "invalid_jpx_signature"
+	| "truncated_stream"
+	| "empty_stream";
+
+export interface ExtractedPdfImage {
+	readonly objectNumber: number;
+	readonly format: "jpeg" | "jpeg2000";
+	readonly mimeType: "image/jpeg" | "image/jp2";
+	readonly filter: "DCTDecode" | "JPXDecode";
+	readonly width: number | null;
+	readonly height: number | null;
+	readonly bitsPerComponent: number | null;
+	readonly colorSpace: string | null;
+	readonly bytes: Uint8Array;
+}
+
+export interface SkippedPdfImage {
+	readonly objectNumber: number;
+	readonly reason: PdfImageSkipReason;
+	readonly filter: string | null;
+	readonly colorSpace: string | null;
+}
+
+export interface PdfExtractionOptions {
+	readonly maxBytes?: number | undefined;
+	readonly maxImages?: number | undefined;
+	readonly maxTotalExtractedBytes?: number | undefined;
+}
+
+export type PdfImageExtractionResult =
+	| {
+			readonly ok: true;
+			readonly pdfVersion: string;
+			readonly images: readonly ExtractedPdfImage[];
+			readonly skippedImages: readonly SkippedPdfImage[];
+	  }
+	| {
+			readonly ok: false;
+			readonly code: PdfExtractionErrorCode;
+			readonly titleRu: string;
+			readonly hintRu: string;
+			readonly pdfVersion?: string | undefined;
+			readonly skippedImages: readonly SkippedPdfImage[];
+	  };
+
+const UNSUPPORTED_COLORSPACES = new Set([
+	"DeviceCMYK",
+	"Separation",
+	"DeviceN",
+	"Indexed",
+	"Pattern",
+	"Lab",
+]);
+
+function isWhitespaceByte(b: number): boolean {
+	return b === 0x00 || b === 0x09 || b === 0x0a || b === 0x0c || b === 0x0d || b === 0x20;
+}
+
+function isDelimiterByte(b: number): boolean {
+	return (
+		b === 0x28 || // (
+		b === 0x29 || // )
+		b === 0x3c || // <
+		b === 0x3e || // >
+		b === 0x5b || // [
+		b === 0x5d || // ]
+		b === 0x7b || // {
+		b === 0x7d || // }
+		b === 0x2f || // /
+		b === 0x25 // %
+	);
+}
+
+function isTokenBoundaryByte(b: number | undefined): boolean {
+	if (b === undefined) return true;
+	return isWhitespaceByte(b) || isDelimiterByte(b);
+}
+
+function matchesAsciiAt(bytes: Uint8Array, offset: number, ascii: string): boolean {
+	if (offset < 0 || offset + ascii.length > bytes.length) return false;
+	for (let i = 0; i < ascii.length; i++) {
+		if (bytes[offset + i] !== ascii.charCodeAt(i)) return false;
+	}
+	return true;
+}
+
+function indexOfAscii(bytes: Uint8Array, ascii: string, from: number, limit: number): number {
+	const end = Math.min(bytes.length, limit) - ascii.length;
+	if (end < from) return -1;
+	const first = ascii.charCodeAt(0);
+	for (let i = from; i <= end; i++) {
+		if (bytes[i] === first && matchesAsciiAt(bytes, i, ascii)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+function readAsciiSlice(bytes: Uint8Array, start: number, end: number): string {
+	const safeStart = Math.max(0, start);
+	const safeEnd = Math.min(bytes.length, end);
+	let out = "";
+	for (let i = safeStart; i < safeEnd; i++) {
+		const b = bytes[i] ?? 0;
+		out += String.fromCharCode(b);
+	}
+	return out;
+}
+
+function detectPdfHeader(bytes: Uint8Array): { readonly index: number; readonly version: string } | null {
+	const scanLimit = Math.min(bytes.length, PDF_HEADER_SCAN_LIMIT);
+	const idx = indexOfAscii(bytes, "%PDF-", 0, scanLimit);
+	if (idx === -1) return null;
+	const versionSlice = readAsciiSlice(bytes, idx + 5, Math.min(bytes.length, idx + 10));
+	const match = /^(\d\.\d)/.exec(versionSlice);
+	return {
+		index: idx,
+		version: match?.[1] ?? "unknown",
+	};
+}
+
+/**
+ * Finds the matching `>>` for a `<<` dictionary starting at `openPos`, respecting nested dicts,
+ * PDF literal strings `(...)`, and `%` comments. Bounded by `PDF_MAX_DICT_SCAN_BYTES`.
+ */
+function findMatchingDictEnd(bytes: Uint8Array, openPos: number): number {
+	if (!matchesAsciiAt(bytes, openPos, "<<")) return -1;
+	const limit = Math.min(bytes.length, openPos + PDF_MAX_DICT_SCAN_BYTES);
+	let depth = 0;
+	let i = openPos;
+
+	while (i < limit) {
+		const b = bytes[i] ?? 0;
+		if (b === 0x25) {
+			// Skip PDF comment until EOL
+			while (i < limit && bytes[i] !== 0x0a && bytes[i] !== 0x0d) i++;
+			continue;
+		}
+		if (b === 0x28) {
+			// Skip PDF literal string (...) with nested parens and escapes
+			let parenDepth = 1;
+			i++;
+			while (i < limit && parenDepth > 0) {
+				const sb = bytes[i] ?? 0;
+				if (sb === 0x5c) {
+					i += 2;
+					continue;
+				}
+				if (sb === 0x28) parenDepth++;
+				else if (sb === 0x29) parenDepth--;
+				i++;
+			}
+			continue;
+		}
+		if (b === 0x3c && bytes[i + 1] === 0x3c) {
+			depth++;
+			i += 2;
+			continue;
+		}
+		if (b === 0x3e && bytes[i + 1] === 0x3e) {
+			depth--;
+			i += 2;
+			if (depth === 0) return i;
+			continue;
+		}
+		i++;
+	}
+
+	return -1;
+}
+
+function containsEncryptToken(bytes: Uint8Array, start: number, end: number): boolean {
+	let pos = start;
+	while (pos < end) {
+		const hit = indexOfAscii(bytes, "/Encrypt", pos, end);
+		if (hit === -1) return false;
+		if (isTokenBoundaryByte(bytes[hit + 8])) {
+			return true;
+		}
+		pos = hit + 8;
+	}
+	return false;
+}
+
+function parseIndirectObjectHeader(bytes: Uint8Array, objKeywordPos: number): number | null {
+	// Walk backwards over whitespace to read `<gen> <objNum>`
+	let end = objKeywordPos;
+	while (end > 0 && isWhitespaceByte(bytes[end - 1] ?? 0)) end--;
+	let genStart = end;
+	while (genStart > 0) {
+		const b = bytes[genStart - 1] ?? 0;
+		if (b < 0x30 || b > 0x39) break;
+		genStart--;
+	}
+	if (genStart === end) return null;
+
+	let numEnd = genStart;
+	while (numEnd > 0 && isWhitespaceByte(bytes[numEnd - 1] ?? 0)) numEnd--;
+	let numStart = numEnd;
+	while (numStart > 0) {
+		const b = bytes[numStart - 1] ?? 0;
+		if (b < 0x30 || b > 0x39) break;
+		numStart--;
+	}
+	if (numStart === numEnd) return null;
+	if (!isTokenBoundaryByte(numStart > 0 ? bytes[numStart - 1] : undefined)) return null;
+
+	const parsed = Number.parseInt(readAsciiSlice(bytes, numStart, numEnd), 10);
+	return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function parseDirectIntegerField(dictText: string, fieldName: string): number | null {
+	const pattern = new RegExp(`/${fieldName}(?![A-Za-z0-9_])\\s+(\\d+)(?!\\s+\\d+\\s+R)`);
+	const match = pattern.exec(dictText);
+	if (!match?.[1]) return null;
+	const value = Number.parseInt(match[1], 10);
+	return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function parseFilterList(dictText: string): readonly string[] {
+	const arrayMatch = /\/Filter(?![A-Za-z0-9_])\s*\[([^\]]*)\]/.exec(dictText);
+	if (arrayMatch?.[1] !== undefined) {
+		const names: string[] = [];
+		const tokenRe = /\/([A-Za-z0-9_]+)/g;
+		let m: RegExpExecArray | null = tokenRe.exec(arrayMatch[1]);
+		while (m !== null) {
+			if (m[1]) names.push(m[1]);
+			m = tokenRe.exec(arrayMatch[1]);
+		}
+		return names;
+	}
+	const singleMatch = /\/Filter(?![A-Za-z0-9_])\s*\/([A-Za-z0-9_]+)/.exec(dictText);
+	if (singleMatch?.[1]) return [singleMatch[1]];
+	return [];
+}
+
+function parseColorSpaceName(dictText: string): string | null {
+	const arrayMatch = /\/ColorSpace(?![A-Za-z0-9_])\s*\[\s*\/([A-Za-z0-9_]+)/.exec(dictText);
+	if (arrayMatch?.[1]) return arrayMatch[1];
+	const singleMatch = /\/ColorSpace(?![A-Za-z0-9_])\s*\/([A-Za-z0-9_]+)/.exec(dictText);
+	if (singleMatch?.[1]) return singleMatch[1];
+	return null;
+}
+
+function isImageDictionary(dictText: string): boolean {
+	return /\/Subtype(?![A-Za-z0-9_])\s*\/Image(?![A-Za-z0-9_])/.test(dictText);
+}
+
+function isValidJpegBytes(data: Uint8Array): boolean {
+	if (data.length < 4) return false;
+	return (
+		data[0] === 0xff &&
+		data[1] === 0xd8 &&
+		data[data.length - 2] === 0xff &&
+		data[data.length - 1] === 0xd9
+	);
+}
+
+function isValidJpeg2000Bytes(data: Uint8Array): boolean {
+	if (data.length < 12) return false;
+	// JP2 container box signature: 00 00 00 0C 6A 50 20 20
+	const isJp2Box =
+		data[0] === 0x00 &&
+		data[1] === 0x00 &&
+		data[2] === 0x00 &&
+		data[3] === 0x0c &&
+		data[4] === 0x6a &&
+		data[5] === 0x50 &&
+		data[6] === 0x20 &&
+		data[7] === 0x20;
+	// Raw J2K codestream SOC + SIZ markers: FF 4F FF 51
+	const isCodestream =
+		data[0] === 0xff &&
+		data[1] === 0x4f &&
+		data[2] === 0xff &&
+		data[3] === 0x51;
+	return isJp2Box || isCodestream;
+}
+
+function advancePastStreamEol(bytes: Uint8Array, streamKeywordEnd: number): number {
+	if (bytes[streamKeywordEnd] === 0x0d && bytes[streamKeywordEnd + 1] === 0x0a) {
+		return streamKeywordEnd + 2;
+	}
+	if (bytes[streamKeywordEnd] === 0x0a || bytes[streamKeywordEnd] === 0x0d) {
+		return streamKeywordEnd + 1;
+	}
+	return streamKeywordEnd;
+}
+
+function trimSingleTrailingEol(bytes: Uint8Array, start: number, end: number): number {
+	if (end - start >= 2 && bytes[end - 2] === 0x0d && bytes[end - 1] === 0x0a) {
+		return end - 2;
+	}
+	if (end - start >= 1 && (bytes[end - 1] === 0x0a || bytes[end - 1] === 0x0d)) {
+		return end - 1;
+	}
+	return end;
+}
+
+function locateStreamBounds(
+	bytes: Uint8Array,
+	streamDataStart: number,
+	declaredLength: number | null,
+): { readonly dataEnd: number; readonly nextScanPos: number } | null {
+	if (declaredLength !== null && declaredLength >= 0 && streamDataStart + declaredLength <= bytes.length) {
+		const candidateEnd = streamDataStart + declaredLength;
+		let checkPos = candidateEnd;
+		// Allow optional single EOL before `endstream`
+		if (bytes[checkPos] === 0x0d && bytes[checkPos + 1] === 0x0a) checkPos += 2;
+		else if (bytes[checkPos] === 0x0a || bytes[checkPos] === 0x0d) checkPos += 1;
+		else if (bytes[checkPos] === 0x20) checkPos += 1;
+
+		if (matchesAsciiAt(bytes, checkPos, "endstream")) {
+			return {
+				dataEnd: candidateEnd,
+				nextScanPos: checkPos + 9,
+			};
+		}
+	}
+
+	const endstreamPos = indexOfAscii(bytes, "endstream", streamDataStart, bytes.length);
+	if (endstreamPos === -1) return null;
+	return {
+		dataEnd: trimSingleTrailingEol(bytes, streamDataStart, endstreamPos),
+		nextScanPos: endstreamPos + 9,
+	};
+}
+
+function trimTrailingWhitespaceAfterJpegEoi(slice: Uint8Array): Uint8Array {
+	let end = slice.length;
+	let trimmed = 0;
+	while (end > 4 && trimmed < 8 && isWhitespaceByte(slice[end - 1] ?? 0)) {
+		end--;
+		trimmed++;
+	}
+	if (end < slice.length && slice[end - 2] === 0xff && slice[end - 1] === 0xd9) {
+		return slice.slice(0, end);
+	}
+	return slice.slice();
+}
+
+function classifyFailure(
+	skippedImages: readonly SkippedPdfImage[],
+	pdfVersion: string,
+): PdfImageExtractionResult {
+	if (skippedImages.length === 0) {
+		return {
+			ok: false,
+			code: "NO_IMAGES",
+			titleRu: "В этом PDF нет встроенных снимков.",
+			hintRu: "Проверьте файл или сохраните снимок отдельно в формате PNG, JPEG или DICOM.",
+			pdfVersion,
+			skippedImages,
+		};
+	}
+
+	const allColorspace = skippedImages.every((s) => s.reason === "unsupported_colorspace");
+	if (allColorspace) {
+		return {
+			ok: false,
+			code: "UNSUPPORTED_COLORSPACE",
+			titleRu: "Цветовое пространство снимков в PDF не поддерживается.",
+			hintRu: "Сохраните снимок из PDF как обычную картинку PNG или JPEG в оттенках серого или RGB.",
+			pdfVersion,
+			skippedImages,
+		};
+	}
+
+	const allCorrupt = skippedImages.every(
+		(s) =>
+			s.reason === "invalid_jpeg_markers" ||
+			s.reason === "invalid_jpx_signature" ||
+			s.reason === "truncated_stream" ||
+			s.reason === "empty_stream",
+	);
+	if (allCorrupt) {
+		return {
+			ok: false,
+			code: "CORRUPT_IMAGE_STREAM",
+			titleRu: "Встроенный снимок в PDF повреждён или обрезан.",
+			hintRu: "Скачайте PDF заново или сохраните снимок из него отдельной картинкой.",
+			pdfVersion,
+			skippedImages,
+		};
+	}
+
+	return {
+		ok: false,
+		code: "UNSUPPORTED_IMAGE_FORMAT",
+		titleRu: "Этот снимок в PDF записан так, что программа его не читает.",
+		hintRu: "Откройте PDF на компьютере и сохраните нужный снимок картинкой PNG или JPEG.",
+		pdfVersion,
+		skippedImages,
+	};
+}
+
+/**
+ * Safely extracts embedded JPEG (`/DCTDecode`) and JPEG2000 (`/JPXDecode`) image streams from a PDF buffer.
+ * Never holds references to the input PDF buffer in returned `Uint8Array` objects.
+ */
+export function extractEmbeddedImagesFromPdf(
+	input: Uint8Array | ArrayBuffer,
+	options: PdfExtractionOptions = {},
+): PdfImageExtractionResult {
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+	const maxBytes = options.maxBytes !== undefined && Number.isFinite(options.maxBytes) && options.maxBytes > 0
+		? options.maxBytes
+		: PDF_DEFAULT_MAX_BYTES;
+	const maxImages = options.maxImages !== undefined && Number.isFinite(options.maxImages) && options.maxImages > 0
+		? Math.floor(options.maxImages)
+		: PDF_DEFAULT_MAX_IMAGES;
+	const maxTotalExtractedBytes =
+		options.maxTotalExtractedBytes !== undefined &&
+		Number.isFinite(options.maxTotalExtractedBytes) &&
+		options.maxTotalExtractedBytes > 0
+			? options.maxTotalExtractedBytes
+			: PDF_DEFAULT_MAX_TOTAL_EXTRACTED_BYTES;
+
+	if (bytes.byteLength > maxBytes) {
+		const maxMb = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
+		return {
+			ok: false,
+			code: "PDF_TOO_LARGE",
+			titleRu: "Файл PDF слишком большой для открытия.",
+			hintRu: `Максимальный размер файла — ${maxMb} МБ. Сохраните нужный снимок отдельной картинкой.`,
+			skippedImages: [],
+		};
+	}
+
+	const header = detectPdfHeader(bytes);
+	if (header === null) {
+		return {
+			ok: false,
+			code: "NOT_A_PDF",
+			titleRu: "Выбранный файл не является документом PDF.",
+			hintRu: "Выберите файл PDF, DICOM или обычный снимок PNG/JPEG.",
+			skippedImages: [],
+		};
+	}
+
+	const images: ExtractedPdfImage[] = [];
+	const skippedImages: SkippedPdfImage[] = [];
+	let totalExtractedBytes = 0;
+
+	// Single linear pass over PDF bytes, strictly skipping binary stream payloads
+	// so `/Encrypt` or `obj` bytes inside JPEG payloads never cause false positives.
+	let cursor = header.index;
+	let currentObjectNumber = 0;
+	let lastDictText: string | null = null;
+
+	while (cursor < bytes.length) {
+		const b = bytes[cursor] ?? 0;
+
+		if (b === 0x25) {
+			// Skip comment line
+			while (cursor < bytes.length && bytes[cursor] !== 0x0a && bytes[cursor] !== 0x0d) cursor++;
+			continue;
+		}
+
+		// Detect `/Encrypt` strictly in non-stream PDF content
+		if (b === 0x2f && matchesAsciiAt(bytes, cursor, "/Encrypt") && isTokenBoundaryByte(bytes[cursor + 8])) {
+			return {
+				ok: false,
+				code: "PDF_ENCRYPTED",
+				titleRu: "Файл защищён паролем: снимки из него не достать.",
+				hintRu: "Снимите пароль или сохраните снимок из PDF отдельной картинкой PNG или JPEG.",
+				pdfVersion: header.version,
+				skippedImages: [],
+			};
+		}
+
+		// Track indirect object header `<num> <gen> obj`
+		if (b === 0x6f && matchesAsciiAt(bytes, cursor, "obj") && isTokenBoundaryByte(cursor > 0 ? bytes[cursor - 1] : undefined) && isTokenBoundaryByte(bytes[cursor + 3])) {
+			const objNum = parseIndirectObjectHeader(bytes, cursor);
+			if (objNum !== null) {
+				currentObjectNumber = objNum;
+				lastDictText = null;
+			}
+			cursor += 3;
+			continue;
+		}
+
+		// Parse dictionary `<< ... >>`
+		if (b === 0x3c && bytes[cursor + 1] === 0x3c) {
+			const dictEnd = findMatchingDictEnd(bytes, cursor);
+			if (dictEnd === -1) {
+				cursor += 2;
+				continue;
+			}
+			if (containsEncryptToken(bytes, cursor, dictEnd)) {
+				return {
+					ok: false,
+					code: "PDF_ENCRYPTED",
+					titleRu: "Файл защищён паролем: снимки из него не достать.",
+					hintRu: "Снимите пароль или сохраните снимок из PDF отдельной картинкой PNG или JPEG.",
+					pdfVersion: header.version,
+					skippedImages: [],
+				};
+			}
+			lastDictText = readAsciiSlice(bytes, cursor, dictEnd);
+			cursor = dictEnd;
+			continue;
+		}
+
+		// Handle `stream ... endstream`
+		if (b === 0x73 && matchesAsciiAt(bytes, cursor, "stream") && isTokenBoundaryByte(cursor > 0 ? bytes[cursor - 1] : undefined) && isTokenBoundaryByte(bytes[cursor + 6])) {
+			const streamDataStart = advancePastStreamEol(bytes, cursor + 6);
+			const dictText = lastDictText;
+			const declaredLength = dictText !== null ? parseDirectIntegerField(dictText, "Length") : null;
+			const bounds = locateStreamBounds(bytes, streamDataStart, declaredLength);
+
+			if (bounds === null) {
+				if (dictText !== null && isImageDictionary(dictText)) {
+					const filters = parseFilterList(dictText);
+					skippedImages.push({
+						objectNumber: currentObjectNumber,
+						reason: "truncated_stream",
+						filter: filters.length > 0 ? filters.join("+") : null,
+						colorSpace: parseColorSpaceName(dictText),
+					});
+				}
+				break;
+			}
+
+			if (dictText !== null && isImageDictionary(dictText) && images.length < maxImages) {
+				const filters = parseFilterList(dictText);
+				const filterLabel = filters.length > 0 ? filters.join("+") : null;
+				const colorSpace = parseColorSpaceName(dictText);
+				const width = parseDirectIntegerField(dictText, "Width");
+				const height = parseDirectIntegerField(dictText, "Height");
+				const bitsPerComponent = parseDirectIntegerField(dictText, "BitsPerComponent");
+
+				if (bounds.dataEnd <= streamDataStart) {
+					skippedImages.push({
+						objectNumber: currentObjectNumber,
+						reason: "empty_stream",
+						filter: filterLabel,
+						colorSpace,
+					});
+				} else if (colorSpace !== null && UNSUPPORTED_COLORSPACES.has(colorSpace)) {
+					skippedImages.push({
+						objectNumber: currentObjectNumber,
+						reason: "unsupported_colorspace",
+						filter: filterLabel,
+						colorSpace,
+					});
+				} else if (filters.length === 1 && (filters[0] === "DCTDecode" || filters[0] === "JPXDecode")) {
+					const activeFilter = filters[0];
+					const rawSlice = bytes.subarray(streamDataStart, bounds.dataEnd);
+
+					if (totalExtractedBytes + rawSlice.byteLength > maxTotalExtractedBytes) {
+						return {
+							ok: false,
+							code: "EXTRACTION_LIMIT_EXCEEDED",
+							titleRu: "Снимки в PDF занимают слишком много памяти.",
+							hintRu: "Сохраните нужную страницу отдельно и повторите загрузку.",
+							pdfVersion: header.version,
+							skippedImages,
+						};
+					}
+
+					if (activeFilter === "DCTDecode") {
+						const copied = trimTrailingWhitespaceAfterJpegEoi(rawSlice);
+						if (!isValidJpegBytes(copied)) {
+							skippedImages.push({
+								objectNumber: currentObjectNumber,
+								reason: "invalid_jpeg_markers",
+								filter: activeFilter,
+								colorSpace,
+							});
+						} else {
+							totalExtractedBytes += copied.byteLength;
+							images.push({
+								objectNumber: currentObjectNumber,
+								format: "jpeg",
+								mimeType: "image/jpeg",
+								filter: "DCTDecode",
+								width,
+								height,
+								bitsPerComponent,
+								colorSpace,
+								bytes: copied,
+							});
+						}
+					} else {
+						const copied = rawSlice.slice();
+						if (!isValidJpeg2000Bytes(copied)) {
+							skippedImages.push({
+								objectNumber: currentObjectNumber,
+								reason: "invalid_jpx_signature",
+								filter: activeFilter,
+								colorSpace,
+							});
+						} else {
+							totalExtractedBytes += copied.byteLength;
+							images.push({
+								objectNumber: currentObjectNumber,
+								format: "jpeg2000",
+								mimeType: "image/jp2",
+								filter: "JPXDecode",
+								width,
+								height,
+								bitsPerComponent,
+								colorSpace,
+								bytes: copied,
+							});
+						}
+					}
+				} else {
+					skippedImages.push({
+						objectNumber: currentObjectNumber,
+						reason: "unsupported_filter",
+						filter: filterLabel,
+						colorSpace,
+					});
+				}
+			}
+
+			lastDictText = null;
+			cursor = bounds.nextScanPos;
+			continue;
+		}
+
+		cursor++;
+	}
+
+	if (images.length === 0) {
+		return classifyFailure(skippedImages, header.version);
+	}
+
+	return {
+		ok: true,
+		pdfVersion: header.version,
+		images,
+		skippedImages,
+	};
+}

@@ -8,10 +8,14 @@ import {
 	findOcclusalZPlane,
 } from "../dentalCurveEngine";
 import {
+	buildVolumeFromDicomBuffers,
 	buildVolumeFromDicomFiles,
 	buildVolumeFromDicomZip,
 	buildVolumeFromDicomweb,
+	formatLoadedMegabytesRu,
 	parseDicomSliceHeader,
+	readResponseArrayBufferWithProgress,
+	resolveAdaptiveDicomConcurrency,
 	decodeSliceVoxels,
 	isLocalizerOrScoutSlice,
 } from "../realDicomVolumeLoader";
@@ -21,6 +25,10 @@ import {
 	syncDecodeDicomSlices,
 	type DecodeDicomSliceTask,
 } from "./cbctWorkerBridge";
+import {
+	describeImagingIoErrorRu,
+	describeInsufficientSlicesRu,
+} from "./cbctHumanErrorMessages";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
@@ -36,6 +44,26 @@ export interface UseCbctDicomLoaderParams {
 	setArchCurve: React.Dispatch<React.SetStateAction<DentalArchCurve>>;
 	setShowDentalArch: React.Dispatch<React.SetStateAction<boolean>>;
 	setCrosshairMm: React.Dispatch<React.SetStateAction<Point3D>>;
+}
+
+function isAbortError(err: unknown): boolean {
+	if (err instanceof Error && err.name === "AbortError") return true;
+	if (typeof err === "object" && err !== null && "name" in err) {
+		return err.name === "AbortError";
+	}
+	return false;
+}
+
+/** Formats any CBCT/DICOM load error into calm clinical Russian without raw dev tokens. */
+export function formatCbctLoadErrorRu(err: unknown): string {
+	const desc = describeImagingIoErrorRu(err);
+	return `${desc.titleRu} ${desc.hintRu}`.trim();
+}
+
+/** Formats an insufficient-slices condition into calm clinical Russian. */
+export function formatInsufficientSlicesErrorRu(validSliceCount: number, minRequired = 2): string {
+	const desc = describeInsufficientSlicesRu(validSliceCount, minRequired);
+	return `${desc.titleRu} ${desc.hintRu}`.trim();
 }
 
 export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
@@ -54,6 +82,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 
 	const [dicomLoadingStatus, setDicomLoadingStatus] = useState<string | null>(null);
 	const [dicomProgress, setDicomProgress] = useState<number>(0);
+	const [dicomLoadError, setDicomLoadError] = useState<string | null>(null);
 	const [isDragOverWindow, setIsDragOverWindow] = useState<boolean>(false);
 
 	const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -61,6 +90,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 	const activeLoadIdRef = useRef<number>(0);
 	const abortControllerRef = useRef<AbortController | null>(null);
 	const unregisterAbortRef = useRef<(() => void) | null>(null);
+	const lastRetryFnRef = useRef<(() => void) | null>(null);
 
 	const beginAbortableLoad = useCallback((): AbortSignal => {
 		if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) {
@@ -70,6 +100,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 		const nextCtrl = new AbortController();
 		abortControllerRef.current = nextCtrl;
 		unregisterAbortRef.current = registerCbctAbortController(nextCtrl);
+		setDicomLoadError(null);
 		return nextCtrl.signal;
 	}, []);
 
@@ -83,6 +114,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 		abortControllerRef.current = null;
 		setDicomLoadingStatus(null);
 		setDicomProgress(0);
+		setDicomLoadError(null);
 		setVolume((prev) => (prev?.isProgressivePreview ? { ...prev, isProgressivePreview: false } : prev));
 	}, [setVolume]);
 
@@ -135,12 +167,17 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 			if (fileArray.length === 0) return;
 
 			const currentLoadId = ++activeLoadIdRef.current;
+			lastRetryFnRef.current = () => {
+				void handleDicomFilesChange(fileArray);
+			};
+			const signal = beginAbortableLoad();
 			const zipFile = fileArray.find((f) => f.name.toLowerCase().endsWith(".zip"));
 			if (zipFile) {
-				setDicomLoadingStatus("Распаковка ZIP-архива КТ...");
+				setDicomLoadingStatus("Читаем архив исследования…");
 				setDicomProgress(5);
 				try {
 					const buf = await zipFile.arrayBuffer();
+					if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
 					const vol = await buildVolumeFromDicomZip(buf, {
 						onProgress: (pct, msg) => {
 							if (currentLoadId !== activeLoadIdRef.current) return;
@@ -150,6 +187,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 						onProgressiveVolumeReady: (preview) => handleProgressiveVolumeReady(preview, currentLoadId),
 						workerBridge: getSharedCbctWorkerBridge(),
 						enableProgressiveLOD: true,
+						signal,
 					});
 
 					if (currentLoadId !== activeLoadIdRef.current) return;
@@ -160,11 +198,17 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					setWindowLevel(wlZip.windowLevel);
 					alignArchAndCrosshair(vol);
 					setDicomLoadingStatus(null);
-					showToast(`Загружен ZIP-архив КТ: ${vol.dimensions.depth} срезов, дуга ОПТГ авто-выровнена`, "success");
+					setDicomProgress(100);
+					showToast(`Исследование загружено: ${vol.dimensions.depth} срезов, дуга ОПТГ авто-выровнена`, "success");
 				} catch (err: unknown) {
 					if (currentLoadId !== activeLoadIdRef.current) return;
 					setDicomLoadingStatus(null);
-					showToast(err instanceof Error ? err.message : "Ошибка архива", "error");
+					setDicomProgress(0);
+					if (signal.aborted || isAbortError(err)) return;
+					clientLogger.warn("[useCbctDicomLoader] Archive CBCT load failed", err, { module: "useCbctDicomLoader" });
+					const errMsg = formatCbctLoadErrorRu(err);
+					setDicomLoadError(errMsg);
+					showToast(errMsg, "error");
 				}
 				return;
 			}
@@ -174,11 +218,13 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 			);
 
 			if (dcmFiles.length === 0) {
-				showToast("В выбранных файлах не найдено файлов DICOM (.dcm)", "error");
+				const emptyMsg = formatInsufficientSlicesErrorRu(0, 2);
+				setDicomLoadError(emptyMsg);
+				showToast(emptyMsg, "error");
 				return;
 			}
 
-			setDicomLoadingStatus(`Загрузка ${dcmFiles.length} срезов DICOM...`);
+			setDicomLoadingStatus(`Загружаем срезы: 0 из ${dcmFiles.length}…`);
 			setDicomProgress(5);
 
 			try {
@@ -191,6 +237,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					onProgressiveVolumeReady: (preview) => handleProgressiveVolumeReady(preview, currentLoadId),
 					workerBridge: getSharedCbctWorkerBridge(),
 					enableProgressiveLOD: true,
+					signal,
 				});
 
 				if (currentLoadId !== activeLoadIdRef.current) return;
@@ -202,21 +249,30 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				setWindowLevel(wlFiles.windowLevel);
 				const arch = alignArchAndCrosshair(vol);
 				setDicomLoadingStatus(null);
+				setDicomProgress(100);
 				showToast(`КЛКТ: ${vol.dimensions.depth} срезов · дуга ${arch.totalArcLengthMm.toFixed(0)} мм`, "success", 1800);
 			} catch (err: unknown) {
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setDicomLoadingStatus(null);
-				const msg = err instanceof Error ? err.message : "Ошибка чтения DICOM";
+				setDicomProgress(0);
+				if (signal.aborted || isAbortError(err)) return;
+				clientLogger.warn("[useCbctDicomLoader] Local files CBCT load failed", err, { module: "useCbctDicomLoader" });
+				const msg = formatCbctLoadErrorRu(err);
+				setDicomLoadError(msg);
 				showToast(msg, "error");
 			}
 		},
-		[alignArchAndCrosshair, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
+		[alignArchAndCrosshair, beginAbortableLoad, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
 	);
 
 	const handleLoadFromDicomweb = useCallback(
 		async (studyUid: string, seriesUid: string) => {
 			const currentLoadId = ++activeLoadIdRef.current;
-			setDicomLoadingStatus("Загрузка исследования из DICOMweb...");
+			lastRetryFnRef.current = () => {
+				void handleLoadFromDicomweb(studyUid, seriesUid);
+			};
+			const signal = beginAbortableLoad();
+			setDicomLoadingStatus("Загружаем исследование…");
 			setDicomProgress(5);
 			try {
 				const authHeaders = getDenteAuthHeaders();
@@ -230,6 +286,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					onProgressiveVolumeReady: (preview) => handleProgressiveVolumeReady(preview, currentLoadId),
 					workerBridge: getSharedCbctWorkerBridge(),
 					enableProgressiveLOD: true,
+					signal,
 				});
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setVolume(vol);
@@ -240,15 +297,20 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				setWindowLevel(wlDw.windowLevel);
 				alignArchAndCrosshair(vol);
 				setDicomLoadingStatus(null);
-				showToast(`Загружено КТ из DICOMweb: ${vol.dimensions.depth} срезов`, "success");
+				setDicomProgress(100);
+				showToast(`Исследование загружено: ${vol.dimensions.depth} срезов`, "success");
 			} catch (err: unknown) {
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setDicomLoadingStatus(null);
-				const msg = err instanceof Error ? err.message : "Ошибка DICOMweb";
+				setDicomProgress(0);
+				if (signal.aborted || isAbortError(err)) return;
+				clientLogger.warn("[useCbctDicomLoader] Study stream CBCT load failed", err, { module: "useCbctDicomLoader" });
+				const msg = formatCbctLoadErrorRu(err);
+				setDicomLoadError(msg);
 				showToast(msg, "error");
 			}
 		},
-		[alignArchAndCrosshair, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
+		[alignArchAndCrosshair, beginAbortableLoad, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
 	);
 
 	const handleSelectDicomFolder = useCallback(
@@ -287,8 +349,11 @@ interface DemoCbctManifest {
 
 	const handleLoadDemoVolume = useCallback(async () => {
 		const demoLoadId = ++activeLoadIdRef.current;
+		lastRetryFnRef.current = () => {
+			void handleLoadDemoVolume();
+		};
 		const signal = beginAbortableLoad();
-		setDicomLoadingStatus("Чтение манифеста многосрезовой 3D КЛКТ...");
+		setDicomLoadingStatus("Читаем данные исследования КЛКТ…");
 		setDicomProgress(5);
 		try {
 			// 1. Fetch manifest.json
@@ -344,7 +409,7 @@ interface DemoCbctManifest {
 				// 2. INSTANT FIRST SLICE (Z=156):
 				// Fetch and decode central slice immediately for instant 2D Axial viewport paint (< 1-2s)
 				const midIdx = Math.floor(totalSlices / 2);
-				setDicomLoadingStatus(`Загрузка центрального среза КТ (Z=${midIdx + 1})...`);
+				setDicomLoadingStatus("Загружаем первый срез КЛКТ…");
 				setDicomProgress(8);
 
 				const centerSliceName = manifest.slices[midIdx];
@@ -451,7 +516,7 @@ interface DemoCbctManifest {
 				setWindowWidth(wlPreview.windowWidth);
 				setWindowLevel(wlPreview.windowLevel);
 				setCrosshairMm({ x: 0, y: 0, z: centerZMm });
-				setDicomLoadingStatus(`Загрузка 3D КЛКТ (1/${totalSlices})...`);
+				setDicomLoadingStatus(`Загружаем срезы: 1 из ${totalSlices}…`);
 				setDicomProgress(10);
 
 				// If quick progressive mode requested via URL, stabilize immediately on central slice (Z=156)
@@ -487,7 +552,7 @@ interface DemoCbctManifest {
 				}
 
 				const workerBridge = getSharedCbctWorkerBridge();
-				const CONCURRENCY = 8;
+				const CONCURRENCY = resolveAdaptiveDicomConcurrency();
 				const DECODE_CHUNK_SIZE = 16;
 				let loadedSlices = 1;
 				let globalMinHU = centerStats.minHU;
@@ -561,44 +626,63 @@ interface DemoCbctManifest {
 					return decodeInFlight;
 				};
 
+				const batchAbort = new AbortController();
+				const onOuterAbort = () => {
+					if (!batchAbort.signal.aborted) batchAbort.abort(signal.reason);
+				};
+				if (signal.aborted) {
+					batchAbort.abort(signal.reason);
+				} else {
+					signal.addEventListener("abort", onOuterAbort, { once: true });
+				}
+
 				const streamWorker = async () => {
-					while (true) {
-						if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
-						const pos = nextQueueCursor++;
-						if (pos >= otherIndices.length) return;
-						const idx = otherIndices[pos];
-						if (idx === undefined) return;
-						const name = manifest.slices[idx];
-						if (!name) {
-							throw new Error(`Отсутствует имя среза #${idx} в манифесте КЛКТ`);
-						}
-						const u = name.startsWith("/") || name.startsWith("http") ? name : `/radiology/demo_cbct/${name}`;
-						const res = await fetch(u, { signal });
-						if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке ${name}`);
-						const ab = await res.arrayBuffer();
-						if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+					try {
+						while (true) {
+							if (signal.aborted || batchAbort.signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+							const pos = nextQueueCursor++;
+							if (pos >= otherIndices.length) return;
+							const idx = otherIndices[pos];
+							if (idx === undefined) return;
+							const name = manifest.slices[idx];
+							if (!name) {
+								throw new Error(`Отсутствует срез #${idx + 1} в исследовании КЛКТ`);
+							}
+							const u = name.startsWith("/") || name.startsWith("http") ? name : `/radiology/demo_cbct/${name}`;
+							const res = await fetch(u, { signal: batchAbort.signal });
+							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке среза ${idx + 1}`);
+							const ab = await res.arrayBuffer();
+							if (signal.aborted || batchAbort.signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
 
-						pendingDecodeQueue.push({ idx, ab, header: parseDicomSliceHeader(ab) });
-						loadedSlices += 1;
+							pendingDecodeQueue.push({ idx, ab, header: parseDicomSliceHeader(ab) });
+							loadedSlices += 1;
 
-						const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
-						if (nowMs - lastProgressUiMs >= 140 || loadedSlices >= totalSlices) {
-							lastProgressUiMs = nowMs;
-							const pct = 10 + Math.round((loadedSlices / totalSlices) * 88);
-							setLoadedSliceCount(loadedSlices);
-							setDicomProgress(pct);
-							setDicomLoadingStatus(`Дозагрузка объёма (${loadedSlices}/${totalSlices})...`);
-						}
+							const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+							if (nowMs - lastProgressUiMs >= 140 || loadedSlices >= totalSlices) {
+								lastProgressUiMs = nowMs;
+								const pct = 10 + Math.round((loadedSlices / totalSlices) * 88);
+								setLoadedSliceCount(loadedSlices);
+								setDicomProgress(pct);
+								setDicomLoadingStatus(`Загружаем срезы: ${loadedSlices} из ${totalSlices} · ${pct}%`);
+							}
 
-						if (pendingDecodeQueue.length >= DECODE_CHUNK_SIZE * 2) {
-							await scheduleDecodeIfNeeded(false);
-						} else {
-							void scheduleDecodeIfNeeded(false);
+							if (pendingDecodeQueue.length >= DECODE_CHUNK_SIZE * 2) {
+								await scheduleDecodeIfNeeded(false);
+							} else {
+								void scheduleDecodeIfNeeded(false);
+							}
 						}
+					} catch (workerErr: unknown) {
+						if (!batchAbort.signal.aborted) batchAbort.abort(workerErr);
+						throw workerErr;
 					}
 				};
 
-				await Promise.all(Array.from({ length: Math.min(CONCURRENCY, otherIndices.length) }, () => streamWorker()));
+				try {
+					await Promise.all(Array.from({ length: Math.min(CONCURRENCY, otherIndices.length) }, () => streamWorker()));
+				} finally {
+					signal.removeEventListener("abort", onOuterAbort);
+				}
 				await scheduleDecodeIfNeeded(true);
 
 				if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
@@ -687,7 +771,7 @@ interface DemoCbctManifest {
 
 			// Fallback if demo_cbct folder is missing: load single slice fixture
 			if (demoLoadId !== activeLoadIdRef.current) return;
-			setDicomLoadingStatus("Загрузка тестового среза КТ (резервный режим)...");
+			setDicomLoadingStatus("Загружаем резервный снимок КЛКТ…");
 			setDicomProgress(20);
 			const fallbackRes = await fetch("/radiology/kavo_op300_cbct_slice.dcm", { signal });
 			if (demoLoadId !== activeLoadIdRef.current) return;
@@ -702,9 +786,11 @@ interface DemoCbctManifest {
 			setDicomLoadingStatus(null);
 			setDicomProgress(0);
 			setVolume((prev) => (prev?.isProgressivePreview ? { ...prev, isProgressivePreview: false } : prev));
-			if (signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
+			if (signal.aborted || isAbortError(err)) return;
 			if (demoLoadId !== activeLoadIdRef.current) return;
-			const msg = err instanceof Error ? err.message : "Ошибка загрузки демо КТ";
+			clientLogger.warn("[useCbctDicomLoader] Demo CBCT load failed", err, { module: "useCbctDicomLoader" });
+			const msg = formatCbctLoadErrorRu(err);
+			setDicomLoadError(msg);
 			showToast(msg, "error");
 		}
 	}, [
@@ -723,34 +809,94 @@ interface DemoCbctManifest {
 		async (imageIds: readonly string[]) => {
 			if (!imageIds || imageIds.length === 0) return;
 			const currentLoadId = ++activeLoadIdRef.current;
+			lastRetryFnRef.current = () => {
+				void handleLoadImageIds(imageIds);
+			};
 			const signal = beginAbortableLoad();
-			setDicomLoadingStatus(`Загрузка ${imageIds.length} срезов КТ...`);
-			setDicomProgress(5);
+			const isSingleFile = imageIds.length === 1;
+			setDicomLoadingStatus(isSingleFile ? "Загружаем снимок…" : `Загружаем срезы: 0 из ${imageIds.length}…`);
+			setDicomProgress(isSingleFile ? 0 : 4);
 			try {
 				let loaded = 0;
-				const files: File[] = [];
-				const CHUNK_SIZE = 10;
+				let nextCursor = 0;
+				let lastProgressUiMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+				const totalCount = imageIds.length;
+				const sliceBuffers: Array<{ buffer: ArrayBuffer; fileName: string }> = new Array(totalCount);
+				const concurrency = resolveAdaptiveDicomConcurrency();
 				const authHeaders = getDenteAuthHeaders({ Accept: "application/dicom" });
-				for (let i = 0; i < imageIds.length; i += CHUNK_SIZE) {
-					if (currentLoadId !== activeLoadIdRef.current) return;
-					const chunk = imageIds.slice(i, i + CHUNK_SIZE);
-					const chunkFiles = await Promise.all(
-						chunk.map(async (id, idx) => {
-							const cleanUrl = id.replace(/^wadouri:/, "");
-							const res = await fetch(cleanUrl, { headers: authHeaders, signal });
-							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке среза ${i + idx + 1}`);
-							const blob = await res.blob();
-							return new File([blob], `slice_${String(i + idx).padStart(3, "0")}.dcm`, { type: "application/dicom" });
-						}),
-					);
-					files.push(...chunkFiles);
-					loaded += chunkFiles.length;
-					setDicomProgress(5 + Math.round((loaded / imageIds.length) * 40));
-					setDicomLoadingStatus(`Загружено ${loaded} из ${imageIds.length} срезов...`);
-					await new Promise<void>((r) => setTimeout(r, 0));
+				const batchAbort = new AbortController();
+				const onOuterAbort = () => {
+					if (!batchAbort.signal.aborted) batchAbort.abort(signal.reason);
+				};
+				if (signal.aborted) {
+					batchAbort.abort(signal.reason);
+				} else {
+					signal.addEventListener("abort", onOuterAbort, { once: true });
 				}
-				if (currentLoadId !== activeLoadIdRef.current) return;
-				const vol = await buildVolumeFromDicomFiles(files, {
+
+				const worker = async () => {
+					try {
+						while (true) {
+							if (signal.aborted || batchAbort.signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+							const idx = nextCursor++;
+							if (idx >= totalCount) return;
+							const rawId = imageIds[idx];
+							if (!rawId) continue;
+							const cleanUrl = rawId.replace(/^wadouri:/, "");
+							const res = await fetch(cleanUrl, { headers: authHeaders, signal: batchAbort.signal });
+							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке среза ${idx + 1}`);
+							const ab = await readResponseArrayBufferWithProgress(res, {
+								signal: batchAbort.signal,
+								onBytesProgress: isSingleFile
+									? (loadedBytes, totalBytes) => {
+										if (currentLoadId !== activeLoadIdRef.current) return;
+										if (totalBytes && totalBytes > 0) {
+											const bytePct = Math.round((loadedBytes / totalBytes) * 100);
+											const mappedPct = Math.max(2, Math.min(45, Math.round((loadedBytes / totalBytes) * 45)));
+											setDicomProgress(mappedPct);
+											setDicomLoadingStatus(`Загружаем снимок: ${bytePct}% (${formatLoadedMegabytesRu(loadedBytes)})`);
+										} else {
+											setDicomProgress(0);
+											setDicomLoadingStatus(`Загружаем снимок: ${formatLoadedMegabytesRu(loadedBytes)}…`);
+										}
+									}
+									: undefined,
+							});
+							if (signal.aborted || batchAbort.signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+							sliceBuffers[idx] = {
+								buffer: ab,
+								fileName: `slice_${String(idx).padStart(3, "0")}.dcm`,
+							};
+							loaded += 1;
+							if (!isSingleFile) {
+								const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+								if (nowMs - lastProgressUiMs >= 100 || loaded >= totalCount) {
+									lastProgressUiMs = nowMs;
+									const pct = 4 + Math.round((loaded / totalCount) * 41);
+									setDicomProgress(pct);
+									setDicomLoadingStatus(`Загружаем срезы: ${loaded} из ${totalCount} · ${pct}%`);
+								}
+							}
+						}
+					} catch (workerErr: unknown) {
+						if (!batchAbort.signal.aborted) batchAbort.abort(workerErr);
+						throw workerErr;
+					}
+				};
+
+				try {
+					await Promise.all(
+						Array.from({ length: Math.min(concurrency, totalCount) }, () => worker()),
+					);
+				} finally {
+					signal.removeEventListener("abort", onOuterAbort);
+				}
+
+				if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+				const completedBuffers = sliceBuffers.filter(
+					(entry): entry is { buffer: ArrayBuffer; fileName: string } => entry !== undefined,
+				);
+				const vol = await buildVolumeFromDicomBuffers(completedBuffers, {
 					onProgress: (pct, msg) => {
 						if (currentLoadId !== activeLoadIdRef.current) return;
 						setDicomProgress(45 + Math.round(pct * 0.55));
@@ -759,6 +905,7 @@ interface DemoCbctManifest {
 					onProgressiveVolumeReady: (preview) => handleProgressiveVolumeReady(preview, currentLoadId),
 					workerBridge: getSharedCbctWorkerBridge(),
 					enableProgressiveLOD: true,
+					signal,
 				});
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setVolume(vol);
@@ -775,16 +922,24 @@ interface DemoCbctManifest {
 				if (currentLoadId !== activeLoadIdRef.current) return;
 				setDicomLoadingStatus(null);
 				setDicomProgress(0);
-				const msg = err instanceof Error ? err.message : "Ошибка загрузки срезов";
+				if (signal.aborted || isAbortError(err)) return;
+				clientLogger.warn("[useCbctDicomLoader] Image IDs CBCT load failed", err, { module: "useCbctDicomLoader" });
+				const msg = formatCbctLoadErrorRu(err);
+				setDicomLoadError(msg);
 				showToast(msg, "error");
 			}
 		},
 		[alignArchAndCrosshair, beginAbortableLoad, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
 	);
 
+	const retryLastLoad = useCallback(() => {
+		lastRetryFnRef.current?.();
+	}, []);
+
 	return {
 		dicomLoadingStatus,
 		dicomProgress,
+		dicomLoadError,
 		isDragOverWindow,
 		setIsDragOverWindow,
 		folderInputRef,
@@ -797,5 +952,6 @@ interface DemoCbctManifest {
 		handleDropFiles,
 		handleLoadDemoVolume,
 		abortLoad,
+		retryLastLoad,
 	};
 }

@@ -72,6 +72,14 @@ describe("Orthodontic Cephalometric Tracker & Analysis (OrthodonticCephTrackerMo
 				assert.equal(m.value, null);
 			}
 		});
+
+		it("marks Wits unmeasured without NaN when scaleMmPerPixel is invalid", () => {
+			const invalidScale = calculateCephalometrics(DEFAULT_CEPH_LANDMARKS_PRESET, -0.5);
+			const wits = invalidScale.measurements.find((m) => m.id === "Wits");
+			assert.ok(wits);
+			assert.equal(wits.status, "unmeasured");
+			assert.equal(Number.isFinite(wits.value ?? 0), true);
+		});
 	});
 
 	describe("2. Comprehensive Orthodontic Protocol Generation", () => {
@@ -103,7 +111,7 @@ describe("Orthodontic Cephalometric Tracker & Analysis (OrthodonticCephTrackerMo
 				/>,
 			);
 
-			assert.ok(html.includes("Цефалометрический трекер ТРГ"));
+			assert.ok(html.includes("Цефалометрический анализ ТРГ"));
 			assert.ok(html.includes("PAT-777"));
 			assert.ok(html.includes("Сохранить в ЭМК"));
 			assert.ok(html.includes("Точки"));

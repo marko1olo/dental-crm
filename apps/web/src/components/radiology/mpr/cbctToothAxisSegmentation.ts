@@ -1,0 +1,979 @@
+/**
+ * cbctToothAxisSegmentation.ts — 3D Tooth Segmentation, Metal Exclusion,
+ * Crown–Root Long Axis (PCA / Jacobi 3×3), and Multi-Seed Watershed Separation.
+ *
+ * Parity with Oraxis CT `teethaxes.pyd` + `teethseg.pyd` + `teethshed.pyd`:
+ * - Operates strictly inside a compact local ROI bbox around seed(s) (default ±10×10×14 mm) —
+ *   zero full-volume mask allocations (4 GB RAM / HDD safe).
+ * - Separates dense metal restorations/posts/implants (`>= metalThresholdHu`, default 3000 HU)
+ *   so glare/crowns cannot hijack the long axis or merge adjacent teeth.
+ * - Computes exact 3D covariance matrix & Jacobi 3×3 symmetric eigendecomposition
+ *   yielding crown–root `longAxisUnit`, physical tooth length, transverse widths,
+ *   tilt from vertical Z (deg), and volume (mm³).
+ * - Supports multi-seed geodesic watershed separation (`segmentAdjacentTeethWatershed`)
+ *   so densely contacting teeth split cleanly without cross-bleeding.
+ * - Zero UI dependencies, zero external deps, explicit AbortSignal & budget caps.
+ */
+
+import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
+
+export const DEFAULT_TOOTH_MIN_HU = 600;
+export const DEFAULT_TOOTH_METAL_HU = 3000;
+export const DEFAULT_TOOTH_HALF_EXTENT_MM: Point3D = { x: 10, y: 10, z: 14 };
+export const DEFAULT_TOOTH_MAX_VOXELS = 40_000;
+export const HARD_TOOTH_MAX_VOXELS = 200_000;
+export const DEFAULT_TOOTH_MIN_VOXELS = 12;
+
+export interface ToothSegmentationOptions {
+	/** Lower HU threshold for dentin/enamel (default 600 HU). */
+	readonly minToothHu?: number | undefined;
+	/** Upper HU threshold above which voxels are treated as metal artifact (default 3000 HU). */
+	readonly metalThresholdHu?: number | undefined;
+	/** Local ROI half-extent in physical mm around seed (default ±10×10×14 mm). */
+	readonly roiHalfExtentMm?: Point3D | undefined;
+	/** Max voxels allowed per segmented tooth (default 40 000, hard cap 200 000). */
+	readonly maxVoxels?: number | undefined;
+	/** Minimum voxels required to compute a stable PCA axis (default 12). */
+	readonly minVoxels?: number | undefined;
+	/** Orientation hint for aligning `longAxisUnit` from root apex → crown (default "+z"). */
+	readonly crownDirection?: "+z" | "-z" | undefined;
+	/** Optional cooperative cancellation signal. */
+	readonly signal?: AbortSignal | undefined;
+	/** Optional deterministic voxel-visit budget cap for huge ROIs. */
+	readonly maxVisitedBudget?: number | undefined;
+}
+
+export interface ToothAxisMetrics {
+	readonly voxelCount: number;
+	readonly volumeMm3: number;
+	readonly centroidMm: Point3D;
+	/** Unit vector aligned root apex → crown. */
+	readonly longAxisUnit: Point3D;
+	/** Principal axis variance / minor axes ratio (>1 means well-elongated tooth). */
+	readonly elongationRatio: number;
+	readonly rootApexMm: Point3D;
+	readonly crownEndMm: Point3D;
+	/** Physical length along `longAxisUnit` in mm. */
+	readonly lengthMm: number;
+	/** Major transverse width (perpendicular to long axis) in mm. */
+	readonly widthMm: number;
+	/** Minor transverse thickness in mm. */
+	readonly thicknessMm: number;
+	/** Angle between `longAxisUnit` and vertical Z axis in degrees [0..90]. */
+	readonly tiltFromVerticalDeg: number;
+	readonly meanHU: number;
+	readonly maxHU: number;
+	readonly hasMetalArtifact: boolean;
+	readonly metalVoxelCount: number;
+	readonly touchesBoundary: boolean;
+	readonly touchesRoiEdge: boolean;
+	readonly truncated: boolean;
+	readonly warningsRu: readonly string[];
+}
+
+export type ToothSegmentationErrorCode =
+	| "INVALID_VOLUME"
+	| "SEED_OUT_OF_BOUNDS"
+	| "SEED_BELOW_TOOTH_HU"
+	| "SEED_IN_METAL"
+	| "TOO_FEW_VOXELS"
+	| "ABORTED";
+
+export interface ToothSegmentationFailure {
+	readonly ok: false;
+	readonly code: ToothSegmentationErrorCode;
+	readonly seedHU?: number | undefined;
+	readonly messageRu: string;
+}
+
+export interface ToothSegmentationSuccess extends ToothAxisMetrics {
+	readonly ok: true;
+	readonly seedWorldMm: Point3D;
+	readonly voxelIndices: Int32Array;
+}
+
+export type ToothSegmentationResult = ToothSegmentationSuccess | ToothSegmentationFailure;
+
+export interface WatershedToothCluster extends ToothAxisMetrics {
+	readonly seedIndex: number;
+	readonly seedWorldMm: Point3D;
+	readonly voxelIndices: Int32Array;
+}
+
+export interface MultiToothWatershedSuccess {
+	readonly ok: true;
+	readonly clusters: readonly WatershedToothCluster[];
+	readonly hasAnyOverlap: boolean;
+	readonly hasMetalArtifact: boolean;
+	readonly metalVoxelCount: number;
+	readonly warningsRu: readonly string[];
+}
+
+export type MultiToothWatershedResult = MultiToothWatershedSuccess | ToothSegmentationFailure;
+
+interface ValidVolumeRef {
+	readonly data: Int16Array;
+	readonly width: number;
+	readonly height: number;
+	readonly depth: number;
+	readonly sliceStride: number;
+	readonly sx: number;
+	readonly sy: number;
+	readonly sz: number;
+	readonly ox: number;
+	readonly oy: number;
+	readonly oz: number;
+	readonly voxelVolMm3: number;
+}
+
+interface LocalRoiBounds {
+	readonly x0: number;
+	readonly x1: number;
+	readonly y0: number;
+	readonly y1: number;
+	readonly z0: number;
+	readonly z1: number;
+	readonly rx: number;
+	readonly ry: number;
+	readonly rz: number;
+	readonly rSlice: number;
+	readonly total: number;
+}
+
+const NEIGHBORS_6: readonly (readonly [number, number, number])[] = [
+	[1, 0, 0],
+	[-1, 0, 0],
+	[0, 1, 0],
+	[0, -1, 0],
+	[0, 0, 1],
+	[0, 0, -1],
+];
+
+function validateVolume(volume: CbctVoxelVolume | null | undefined): ValidVolumeRef | null {
+	if (!volume || volume.isDisposed || !(volume.data instanceof Int16Array)) {
+		return null;
+	}
+	const { width, height, depth } = volume.dimensions;
+	if (
+		!Number.isInteger(width) ||
+		!Number.isInteger(height) ||
+		!Number.isInteger(depth) ||
+		width <= 0 ||
+		height <= 0 ||
+		depth <= 0
+	) {
+		return null;
+	}
+	const sliceStride = width * height;
+	const expected = sliceStride * depth;
+	if (!Number.isSafeInteger(expected) || volume.data.length < expected) {
+		return null;
+	}
+	const { x: sx, y: sy, z: sz } = volume.spacingMm;
+	if (
+		!Number.isFinite(sx) || sx <= 0 ||
+		!Number.isFinite(sy) || sy <= 0 ||
+		!Number.isFinite(sz) || sz <= 0
+	) {
+		return null;
+	}
+	const ox = Number.isFinite(volume.originMm.x) ? volume.originMm.x : 0;
+	const oy = Number.isFinite(volume.originMm.y) ? volume.originMm.y : 0;
+	const oz = Number.isFinite(volume.originMm.z) ? volume.originMm.z : 0;
+	return {
+		data: volume.data,
+		width,
+		height,
+		depth,
+		sliceStride,
+		sx,
+		sy,
+		sz,
+		ox,
+		oy,
+		oz,
+		voxelVolMm3: sx * sy * sz,
+	};
+}
+
+function worldMmToVoxelRounded(v: ValidVolumeRef, pt: Point3D): { x: number; y: number; z: number } | null {
+	if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y) || !Number.isFinite(pt.z)) {
+		return null;
+	}
+	const vx = Math.round((pt.x - v.ox) / v.sx);
+	const vy = Math.round((pt.y - v.oy) / v.sy);
+	const vz = Math.round((pt.z - v.oz) / v.sz);
+	if (vx < 0 || vx >= v.width || vy < 0 || vy >= v.height || vz < 0 || vz >= v.depth) {
+		return null;
+	}
+	return { x: vx, y: vy, z: vz };
+}
+
+function buildLocalRoi(
+	v: ValidVolumeRef,
+	seeds: readonly { x: number; y: number; z: number }[],
+	halfExtentMm: Point3D,
+): LocalRoiBounds {
+	let minX = v.width - 1;
+	let maxX = 0;
+	let minY = v.height - 1;
+	let maxY = 0;
+	let minZ = v.depth - 1;
+	let maxZ = 0;
+
+	const hx = Math.max(1, Math.ceil(halfExtentMm.x / v.sx));
+	const hy = Math.max(1, Math.ceil(halfExtentMm.y / v.sy));
+	const hz = Math.max(1, Math.ceil(halfExtentMm.z / v.sz));
+
+	for (const s of seeds) {
+		if (s.x - hx < minX) minX = s.x - hx;
+		if (s.x + hx > maxX) maxX = s.x + hx;
+		if (s.y - hy < minY) minY = s.y - hy;
+		if (s.y + hy > maxY) maxY = s.y + hy;
+		if (s.z - hz < minZ) minZ = s.z - hz;
+		if (s.z + hz > maxZ) maxZ = s.z + hz;
+	}
+
+	const x0 = Math.max(0, minX);
+	const x1 = Math.min(v.width - 1, maxX);
+	const y0 = Math.max(0, minY);
+	const y1 = Math.min(v.height - 1, maxY);
+	const z0 = Math.max(0, minZ);
+	const z1 = Math.min(v.depth - 1, maxZ);
+
+	const rx = x1 - x0 + 1;
+	const ry = y1 - y0 + 1;
+	const rz = z1 - z0 + 1;
+	const rSlice = rx * ry;
+	return { x0, x1, y0, y1, z0, z1, rx, ry, rz, rSlice, total: rSlice * rz };
+}
+
+function resolveThresholdConfig(options?: ToothSegmentationOptions) {
+	const minToothHu =
+		options?.minToothHu !== undefined && Number.isFinite(options.minToothHu)
+			? options.minToothHu
+			: DEFAULT_TOOTH_MIN_HU;
+	const metalThresholdHu =
+		options?.metalThresholdHu !== undefined && Number.isFinite(options.metalThresholdHu)
+			? options.metalThresholdHu
+			: DEFAULT_TOOTH_METAL_HU;
+	const halfExtentMm: Point3D = {
+		x:
+			options?.roiHalfExtentMm && Number.isFinite(options.roiHalfExtentMm.x) && options.roiHalfExtentMm.x > 0
+				? options.roiHalfExtentMm.x
+				: DEFAULT_TOOTH_HALF_EXTENT_MM.x,
+		y:
+			options?.roiHalfExtentMm && Number.isFinite(options.roiHalfExtentMm.y) && options.roiHalfExtentMm.y > 0
+				? options.roiHalfExtentMm.y
+				: DEFAULT_TOOTH_HALF_EXTENT_MM.y,
+		z:
+			options?.roiHalfExtentMm && Number.isFinite(options.roiHalfExtentMm.z) && options.roiHalfExtentMm.z > 0
+				? options.roiHalfExtentMm.z
+				: DEFAULT_TOOTH_HALF_EXTENT_MM.z,
+	};
+	const maxVoxels = Math.max(
+		16,
+		Math.min(
+			HARD_TOOTH_MAX_VOXELS,
+			Math.floor(options?.maxVoxels ?? DEFAULT_TOOTH_MAX_VOXELS),
+		),
+	);
+	const minVoxels = Math.max(
+		3,
+		Math.floor(options?.minVoxels ?? DEFAULT_TOOTH_MIN_VOXELS),
+	);
+	const crownDirection: "+z" | "-z" = options?.crownDirection === "-z" ? "-z" : "+z";
+	const maxVisitedBudget =
+		options?.maxVisitedBudget !== undefined &&
+		Number.isFinite(options.maxVisitedBudget) &&
+		options.maxVisitedBudget > 0
+			? Math.floor(options.maxVisitedBudget)
+			: HARD_TOOTH_MAX_VOXELS * 4;
+	return { minToothHu, metalThresholdHu, halfExtentMm, maxVoxels, minVoxels, crownDirection, maxVisitedBudget };
+}
+
+/**
+ * Jacobi eigendecomposition for a 3×3 real symmetric covariance matrix.
+ * Returns eigenvalues & corresponding orthonormal eigenvectors sorted descending by eigenvalue.
+ */
+export function jacobiEigenSymmetric3x3(
+	cov: readonly [number, number, number, number, number, number, number, number, number],
+): {
+	readonly eigenvalues: readonly [number, number, number];
+	readonly eigenvectors: readonly [Point3D, Point3D, Point3D];
+} {
+	const a = [
+		cov[0], cov[1], cov[2],
+		cov[3], cov[4], cov[5],
+		cov[6], cov[7], cov[8],
+	];
+	const v = [
+		1, 0, 0,
+		0, 1, 0,
+		0, 0, 1,
+	];
+
+	for (let iter = 0; iter < 40; iter++) {
+		let p = 0;
+		let q = 1;
+		let maxOff = Math.abs(a[1] ?? 0);
+		if (Math.abs(a[2] ?? 0) > maxOff) {
+			maxOff = Math.abs(a[2] ?? 0);
+			p = 0;
+			q = 2;
+		}
+		if (Math.abs(a[5] ?? 0) > maxOff) {
+			maxOff = Math.abs(a[5] ?? 0);
+			p = 1;
+			q = 2;
+		}
+		if (maxOff < 1e-12) break;
+
+		const app = a[p * 3 + p] ?? 0;
+		const aqq = a[q * 3 + q] ?? 0;
+		const apq = a[p * 3 + q] ?? 0;
+		const phi = 0.5 * Math.atan2(2 * apq, aqq - app);
+		const c = Math.cos(phi);
+		const s = Math.sin(phi);
+
+		for (let i = 0; i < 3; i++) {
+			if (i !== p && i !== q) {
+				const aip = a[i * 3 + p] ?? 0;
+				const aiq = a[i * 3 + q] ?? 0;
+				const nip = c * aip - s * aiq;
+				const niq = s * aip + c * aiq;
+				a[i * 3 + p] = nip;
+				a[p * 3 + i] = nip;
+				a[i * 3 + q] = niq;
+				a[q * 3 + i] = niq;
+			}
+		}
+
+		a[p * 3 + p] = c * c * app - 2 * s * c * apq + s * s * aqq;
+		a[q * 3 + q] = s * s * app + 2 * s * c * apq + c * c * aqq;
+		a[p * 3 + q] = 0;
+		a[q * 3 + p] = 0;
+
+		for (let i = 0; i < 3; i++) {
+			const vip = v[i * 3 + p] ?? 0;
+			const viq = v[i * 3 + q] ?? 0;
+			v[i * 3 + p] = c * vip - s * viq;
+			v[i * 3 + q] = s * vip + c * viq;
+		}
+	}
+
+	const pairs: Array<{ eig: number; vec: Point3D }> = [0, 1, 2].map((col) => {
+		const vx = v[col] ?? 0;
+		const vy = v[3 + col] ?? 0;
+		const vz = v[6 + col] ?? 0;
+		const len = Math.hypot(vx, vy, vz) || 1;
+		return {
+			eig: a[col * 3 + col] ?? 0,
+			vec: { x: vx / len, y: vy / len, z: vz / len },
+		};
+	});
+	pairs.sort((pa, pb) => pb.eig - pa.eig);
+
+	const p0 = pairs[0] ?? { eig: 0, vec: { x: 0, y: 0, z: 1 } };
+	const p1 = pairs[1] ?? { eig: 0, vec: { x: 1, y: 0, z: 0 } };
+	const p2 = pairs[2] ?? { eig: 0, vec: { x: 0, y: 1, z: 0 } };
+
+	return {
+		eigenvalues: [p0.eig, p1.eig, p2.eig],
+		eigenvectors: [p0.vec, p1.vec, p2.vec],
+	};
+}
+
+function computeAxisMetricsFromGlobalVoxels(
+	v: ValidVolumeRef,
+	voxelIndices: Int32Array,
+	roi: LocalRoiBounds,
+	metalVoxelCount: number,
+	crownDirection: "+z" | "-z",
+	truncated: boolean,
+): ToothAxisMetrics {
+	const count = voxelIndices.length;
+	let sumX = 0;
+	let sumY = 0;
+	let sumZ = 0;
+	let sumHu = 0;
+	let maxHu = -32768;
+	let touchesBoundary = false;
+	let touchesRoiEdge = false;
+
+	for (let i = 0; i < count; i++) {
+		const gIdx = voxelIndices[i] ?? 0;
+		const vz = Math.floor(gIdx / v.sliceStride);
+		const rem = gIdx - vz * v.sliceStride;
+		const vy = Math.floor(rem / v.width);
+		const vx = rem - vy * v.width;
+
+		if (vx === 0 || vx === v.width - 1 || vy === 0 || vy === v.height - 1 || vz === 0 || vz === v.depth - 1) {
+			touchesBoundary = true;
+		}
+		if (vx === roi.x0 || vx === roi.x1 || vy === roi.y0 || vy === roi.y1 || vz === roi.z0 || vz === roi.z1) {
+			touchesRoiEdge = true;
+		}
+
+		const wx = v.ox + vx * v.sx;
+		const wy = v.oy + vy * v.sy;
+		const wz = v.oz + vz * v.sz;
+		sumX += wx;
+		sumY += wy;
+		sumZ += wz;
+
+		const hu = v.data[gIdx] ?? 0;
+		sumHu += hu;
+		if (hu > maxHu) maxHu = hu;
+	}
+
+	const cx = sumX / count;
+	const cy = sumY / count;
+	const cz = sumZ / count;
+
+	let cxx = 0;
+	let cxy = 0;
+	let cxz = 0;
+	let cyy = 0;
+	let cyz = 0;
+	let czz = 0;
+
+	for (let i = 0; i < count; i++) {
+		const gIdx = voxelIndices[i] ?? 0;
+		const vz = Math.floor(gIdx / v.sliceStride);
+		const rem = gIdx - vz * v.sliceStride;
+		const vy = Math.floor(rem / v.width);
+		const vx = rem - vy * v.width;
+
+		const dx = v.ox + vx * v.sx - cx;
+		const dy = v.oy + vy * v.sy - cy;
+		const dz = v.oz + vz * v.sz - cz;
+		cxx += dx * dx;
+		cxy += dx * dy;
+		cxz += dx * dz;
+		cyy += dy * dy;
+		cyz += dy * dz;
+		czz += dz * dz;
+	}
+
+	const invN = 1 / count;
+	const { eigenvalues, eigenvectors } = jacobiEigenSymmetric3x3([
+		cxx * invN, cxy * invN, cxz * invN,
+		cxy * invN, cyy * invN, cyz * invN,
+		cxz * invN, cyz * invN, czz * invN,
+	]);
+
+	let axis = eigenvectors[0];
+	const upSign = crownDirection === "-z" ? -1 : 1;
+	if (axis.z * upSign < 0) {
+		axis = { x: -axis.x, y: -axis.y, z: -axis.z };
+	}
+	const u1 = eigenvectors[1];
+	const u2 = eigenvectors[2];
+
+	let minP0 = Number.POSITIVE_INFINITY;
+	let maxP0 = Number.NEGATIVE_INFINITY;
+	let minP1 = Number.POSITIVE_INFINITY;
+	let maxP1 = Number.NEGATIVE_INFINITY;
+	let minP2 = Number.POSITIVE_INFINITY;
+	let maxP2 = Number.NEGATIVE_INFINITY;
+
+	for (let i = 0; i < count; i++) {
+		const gIdx = voxelIndices[i] ?? 0;
+		const vz = Math.floor(gIdx / v.sliceStride);
+		const rem = gIdx - vz * v.sliceStride;
+		const vy = Math.floor(rem / v.width);
+		const vx = rem - vy * v.width;
+
+		const dx = v.ox + vx * v.sx - cx;
+		const dy = v.oy + vy * v.sy - cy;
+		const dz = v.oz + vz * v.sz - cz;
+
+		const p0 = dx * axis.x + dy * axis.y + dz * axis.z;
+		const p1 = dx * u1.x + dy * u1.y + dz * u1.z;
+		const p2 = dx * u2.x + dy * u2.y + dz * u2.z;
+		if (p0 < minP0) minP0 = p0;
+		if (p0 > maxP0) maxP0 = p0;
+		if (p1 < minP1) minP1 = p1;
+		if (p1 > maxP1) maxP1 = p1;
+		if (p2 < minP2) minP2 = p2;
+		if (p2 > maxP2) maxP2 = p2;
+	}
+
+	// Add half-voxel projection thickness along each axis so discrete cylinders match continuous mm length
+	const pad0 =
+		Math.abs(axis.x) * v.sx + Math.abs(axis.y) * v.sy + Math.abs(axis.z) * v.sz;
+	const pad1 =
+		Math.abs(u1.x) * v.sx + Math.abs(u1.y) * v.sy + Math.abs(u1.z) * v.sz;
+	const pad2 =
+		Math.abs(u2.x) * v.sx + Math.abs(u2.y) * v.sy + Math.abs(u2.z) * v.sz;
+
+	const lengthMm = Math.max(0, maxP0 - minP0 + pad0);
+	const widthMm = Math.max(0, maxP1 - minP1 + pad1);
+	const thicknessMm = Math.max(0, maxP2 - minP2 + pad2);
+
+	const rootApexMm: Point3D = {
+		x: cx + axis.x * minP0,
+		y: cy + axis.y * minP0,
+		z: cz + axis.z * minP0,
+	};
+	const crownEndMm: Point3D = {
+		x: cx + axis.x * maxP0,
+		y: cy + axis.y * maxP0,
+		z: cz + axis.z * maxP0,
+	};
+
+	const cosZ = Math.max(0, Math.min(1, Math.abs(axis.z)));
+	const tiltFromVerticalDeg = (Math.acos(cosZ) * 180) / Math.PI;
+	const elongationRatio =
+		eigenvalues[1] > 1e-6 ? Math.sqrt(Math.max(0, eigenvalues[0]) / eigenvalues[1]) : 1;
+
+	const hasMetalArtifact = metalVoxelCount > 0;
+	const warningsRu: string[] = [];
+	if (hasMetalArtifact) {
+		warningsRu.push("Рядом обнаружен металл (коронка, штифт или имплантат) — ось рассчитана без металлических вокселей.");
+	}
+	if (touchesBoundary) {
+		warningsRu.push("Зуб касается края поля КТ — длина может быть занижена.");
+	} else if (touchesRoiEdge) {
+		warningsRu.push("Контур зуба достиг границы расчётного окна — при необходимости расширьте область.");
+	}
+	if (truncated) {
+		warningsRu.push("Достигнут лимит вокселей сегментации — уточните порог плотности.");
+	}
+
+	return {
+		voxelCount: count,
+		volumeMm3: count * v.voxelVolMm3,
+		centroidMm: { x: cx, y: cy, z: cz },
+		longAxisUnit: axis,
+		elongationRatio,
+		rootApexMm,
+		crownEndMm,
+		lengthMm,
+		widthMm,
+		thicknessMm,
+		tiltFromVerticalDeg,
+		meanHU: sumHu / count,
+		maxHU: maxHu === -32768 ? 0 : maxHu,
+		hasMetalArtifact,
+		metalVoxelCount,
+		touchesBoundary,
+		touchesRoiEdge,
+		truncated,
+		warningsRu,
+	};
+}
+
+function countAdjacentMetalVoxelsInRoi(
+	v: ValidVolumeRef,
+	roi: LocalRoiBounds,
+	metalThresholdHu: number,
+): number {
+	let metalCount = 0;
+	for (let z = roi.z0; z <= roi.z1; z++) {
+		const zOff = z * v.sliceStride;
+		for (let y = roi.y0; y <= roi.y1; y++) {
+			const yOff = zOff + y * v.width;
+			for (let x = roi.x0; x <= roi.x1; x++) {
+				if ((v.data[yOff + x] ?? -1024) >= metalThresholdHu) {
+					metalCount++;
+				}
+			}
+		}
+	}
+	return metalCount;
+}
+
+/**
+ * Segments a single tooth around `seedWorldMm` inside a bounded local ROI bbox,
+ * excluding metal artifacts (`>= metalThresholdHu`) and computing crown–root axis via PCA/Jacobi.
+ */
+export function segmentToothAndAxis(
+	volume: CbctVoxelVolume | null | undefined,
+	seedWorldMm: Point3D,
+	options?: ToothSegmentationOptions,
+): ToothSegmentationResult {
+	if (options?.signal?.aborted) {
+		return { ok: false, code: "ABORTED", messageRu: "Расчёт оси зуба прерван." };
+	}
+	const v = validateVolume(volume);
+	if (!v) {
+		return { ok: false, code: "INVALID_VOLUME", messageRu: "Объём КТ не загружен или выгружен из памяти." };
+	}
+	const seedVox = worldMmToVoxelRounded(v, seedWorldMm);
+	if (!seedVox) {
+		return { ok: false, code: "SEED_OUT_OF_BOUNDS", messageRu: "Выбранная точка находится вне границ КТ." };
+	}
+
+	const cfg = resolveThresholdConfig(options);
+	const seedGlobalIdx = seedVox.z * v.sliceStride + seedVox.y * v.width + seedVox.x;
+	const seedHU = v.data[seedGlobalIdx] ?? -1024;
+
+	if (seedHU < cfg.minToothHu) {
+		return {
+			ok: false,
+			code: "SEED_BELOW_TOOTH_HU",
+			seedHU,
+			messageRu: "В выбранной точке плотность ниже дентина — щёлкните по корню или коронке зуба.",
+		};
+	}
+	if (seedHU >= cfg.metalThresholdHu) {
+		return {
+			ok: false,
+			code: "SEED_IN_METAL",
+			seedHU,
+			messageRu: "Точка попала в металл (коронку, штифт или имплантат) — щёлкните в ткань зуба.",
+		};
+	}
+
+	const roi = buildLocalRoi(v, [seedVox], cfg.halfExtentMm);
+	const visited = new Uint8Array(roi.total);
+	const queue = new Int32Array(Math.min(roi.total, cfg.maxVoxels + 1));
+	const collected: number[] = [];
+
+	const seedLocal =
+		(seedVox.z - roi.z0) * roi.rSlice +
+		(seedVox.y - roi.y0) * roi.rx +
+		(seedVox.x - roi.x0);
+	visited[seedLocal] = 1;
+	let head = 0;
+	let tail = 0;
+	queue[tail++] = seedLocal;
+
+	let truncated = false;
+	let metalAdjacentCount = 0;
+	let visits = 0;
+
+	while (head < tail) {
+		if ((visits & 1023) === 0 && options?.signal?.aborted) {
+			return { ok: false, code: "ABORTED", messageRu: "Расчёт оси зуба прерван." };
+		}
+		if (collected.length >= cfg.maxVoxels || visits >= cfg.maxVisitedBudget) {
+			truncated = true;
+			break;
+		}
+		visits++;
+
+		const curLocal = queue[head++] ?? 0;
+		const lz = Math.floor(curLocal / roi.rSlice);
+		const lrem = curLocal - lz * roi.rSlice;
+		const ly = Math.floor(lrem / roi.rx);
+		const lx = lrem - ly * roi.rx;
+
+		const gx = roi.x0 + lx;
+		const gy = roi.y0 + ly;
+		const gz = roi.z0 + lz;
+		const gIdx = gz * v.sliceStride + gy * v.width + gx;
+		collected.push(gIdx);
+
+		for (const off of NEIGHBORS_6) {
+			const nlx = lx + off[0];
+			const nly = ly + off[1];
+			const nlz = lz + off[2];
+			if (nlx < 0 || nlx >= roi.rx || nly < 0 || nly >= roi.ry || nlz < 0 || nlz >= roi.rz) {
+				continue;
+			}
+			const nLocal = nlz * roi.rSlice + nly * roi.rx + nlx;
+			if (visited[nLocal] === 1) continue;
+			visited[nLocal] = 1;
+
+			const ngIdx = (roi.z0 + nlz) * v.sliceStride + (roi.y0 + nly) * v.width + (roi.x0 + nlx);
+			const hu = v.data[ngIdx] ?? -1024;
+			if (hu >= cfg.metalThresholdHu) {
+				metalAdjacentCount++;
+				continue; // Exclude metal crowns/posts from tooth mask & axis PCA!
+			}
+			if (hu >= cfg.minToothHu) {
+				if (tail < queue.length) {
+					queue[tail++] = nLocal;
+				} else {
+					truncated = true;
+				}
+			}
+		}
+	}
+
+	if (collected.length < cfg.minVoxels) {
+		return {
+			ok: false,
+			code: "TOO_FEW_VOXELS",
+			seedHU,
+			messageRu: "Найдено слишком мало вокселей зуба для расчёта оси.",
+		};
+	}
+
+	const metalTotalCount =
+		metalAdjacentCount > 0 ? metalAdjacentCount : countAdjacentMetalVoxelsInRoi(v, roi, cfg.metalThresholdHu);
+	const voxelIndices = Int32Array.from(collected);
+	const metrics = computeAxisMetricsFromGlobalVoxels(
+		v,
+		voxelIndices,
+		roi,
+		metalTotalCount,
+		cfg.crownDirection,
+		truncated,
+	);
+
+	return {
+		ok: true,
+		...metrics,
+		seedWorldMm,
+		voxelIndices,
+	};
+}
+
+// ─── Min-Heap for Multi-Seed Geodesic Watershed (`teethshed.pyd`) ────────────
+
+class MinHeap {
+	private readonly keys: number[] = [];
+	private readonly locals: number[] = [];
+	private readonly labels: number[] = [];
+
+	public get size(): number {
+		return this.keys.length;
+	}
+
+	public push(key: number, localIdx: number, label: number): void {
+		const idx = this.keys.length;
+		this.keys.push(key);
+		this.locals.push(localIdx);
+		this.labels.push(label);
+		this.siftUp(idx);
+	}
+
+	public pop(): { key: number; localIdx: number; label: number } | null {
+		if (this.keys.length === 0) return null;
+		const key = this.keys[0] ?? 0;
+		const localIdx = this.locals[0] ?? 0;
+		const label = this.labels[0] ?? 0;
+		const lastKey = this.keys.pop() ?? 0;
+		const lastLocal = this.locals.pop() ?? 0;
+		const lastLabel = this.labels.pop() ?? 0;
+		if (this.keys.length > 0) {
+			this.keys[0] = lastKey;
+			this.locals[0] = lastLocal;
+			this.labels[0] = lastLabel;
+			this.siftDown(0);
+		}
+		return { key, localIdx, label };
+	}
+
+	private siftUp(idx: number): void {
+		let cur = idx;
+		while (cur > 0) {
+			const parent = (cur - 1) >> 1;
+			if ((this.keys[parent] ?? 0) <= (this.keys[cur] ?? 0)) break;
+			this.swap(cur, parent);
+			cur = parent;
+		}
+	}
+
+	private siftDown(idx: number): void {
+		let cur = idx;
+		const len = this.keys.length;
+		for (;;) {
+			const left = cur * 2 + 1;
+			const right = left + 1;
+			let smallest = cur;
+			if (left < len && (this.keys[left] ?? 0) < (this.keys[smallest] ?? 0)) {
+				smallest = left;
+			}
+			if (right < len && (this.keys[right] ?? 0) < (this.keys[smallest] ?? 0)) {
+				smallest = right;
+			}
+			if (smallest === cur) break;
+			this.swap(cur, smallest);
+			cur = smallest;
+		}
+	}
+
+	private swap(i: number, j: number): void {
+		const tk = this.keys[i] ?? 0;
+		this.keys[i] = this.keys[j] ?? 0;
+		this.keys[j] = tk;
+		const tl = this.locals[i] ?? 0;
+		this.locals[i] = this.locals[j] ?? 0;
+		this.locals[j] = tl;
+		const tb = this.labels[i] ?? 0;
+		this.labels[i] = this.labels[j] ?? 0;
+		this.labels[j] = tb;
+	}
+}
+
+/**
+ * Separates 2+ touching teeth using seeded geodesic watershed growth inside a shared local ROI.
+ * Guarantees strictly disjoint voxel clusters (zero cross-bleed) and excludes metal voxels.
+ */
+export function segmentAdjacentTeethWatershed(
+	volume: CbctVoxelVolume | null | undefined,
+	seedsWorldMm: readonly Point3D[],
+	options?: ToothSegmentationOptions,
+): MultiToothWatershedResult {
+	if (options?.signal?.aborted) {
+		return { ok: false, code: "ABORTED", messageRu: "Разделение зубов прервано." };
+	}
+	const v = validateVolume(volume);
+	if (!v) {
+		return { ok: false, code: "INVALID_VOLUME", messageRu: "Объём КТ не загружен или выгружен из памяти." };
+	}
+	if (seedsWorldMm.length === 0) {
+		return { ok: false, code: "SEED_OUT_OF_BOUNDS", messageRu: "Не указаны опорные точки зубов." };
+	}
+
+	const cfg = resolveThresholdConfig(options);
+	const seedVoxels: Array<{ x: number; y: number; z: number }> = [];
+
+	for (const pt of seedsWorldMm) {
+		const sv = worldMmToVoxelRounded(v, pt);
+		if (!sv) {
+			return { ok: false, code: "SEED_OUT_OF_BOUNDS", messageRu: "Одна из точек находится вне границ КТ." };
+		}
+		const seedHU = v.data[sv.z * v.sliceStride + sv.y * v.width + sv.x] ?? -1024;
+		if (seedHU < cfg.minToothHu) {
+			return {
+				ok: false,
+				code: "SEED_BELOW_TOOTH_HU",
+				seedHU,
+				messageRu: "Одна из точек попала в пустоту ниже плотности дентина.",
+			};
+		}
+		if (seedHU >= cfg.metalThresholdHu) {
+			return {
+				ok: false,
+				code: "SEED_IN_METAL",
+				seedHU,
+				messageRu: "Одна из точек попала в металл — сместите её на ткань зуба.",
+			};
+		}
+		seedVoxels.push(sv);
+	}
+
+	const roi = buildLocalRoi(v, seedVoxels, cfg.halfExtentMm);
+	const labelMap = new Int16Array(roi.total);
+	labelMap.fill(-1);
+	const distMap = new Float32Array(roi.total);
+	distMap.fill(Number.POSITIVE_INFINITY);
+
+	const heap = new MinHeap();
+	const buckets: number[][] = seedVoxels.map(() => []);
+
+	for (let sIdx = 0; sIdx < seedVoxels.length; sIdx++) {
+		const sv = seedVoxels[sIdx];
+		if (!sv) continue;
+		const local =
+			(sv.z - roi.z0) * roi.rSlice +
+			(sv.y - roi.y0) * roi.rx +
+			(sv.x - roi.x0);
+		if (labelMap[local] !== -1) continue;
+		distMap[local] = 0;
+		heap.push(0, local, sIdx);
+	}
+
+	let metalVoxelCount = 0;
+	let visits = 0;
+	let truncated = false;
+	const maxTotalVoxels = Math.min(roi.total, cfg.maxVoxels * seedVoxels.length);
+	let assignedTotal = 0;
+
+	while (heap.size > 0) {
+		if ((visits & 1023) === 0 && options?.signal?.aborted) {
+			return { ok: false, code: "ABORTED", messageRu: "Разделение зубов прервано." };
+		}
+		if (assignedTotal >= maxTotalVoxels || visits >= cfg.maxVisitedBudget) {
+			truncated = true;
+			break;
+		}
+		const node = heap.pop();
+		if (!node) break;
+		visits++;
+
+		const { key: curDist, localIdx, label } = node;
+		if (labelMap[localIdx] !== -1) continue;
+		labelMap[localIdx] = label;
+
+		const bucket = buckets[label];
+		if (!bucket || bucket.length >= cfg.maxVoxels) {
+			truncated = true;
+			continue;
+		}
+
+		const lz = Math.floor(localIdx / roi.rSlice);
+		const lrem = localIdx - lz * roi.rSlice;
+		const ly = Math.floor(lrem / roi.rx);
+		const lx = lrem - ly * roi.rx;
+		const gx = roi.x0 + lx;
+		const gy = roi.y0 + ly;
+		const gz = roi.z0 + lz;
+		const gIdx = gz * v.sliceStride + gy * v.width + gx;
+		bucket.push(gIdx);
+		assignedTotal++;
+
+		for (const off of NEIGHBORS_6) {
+			const nlx = lx + off[0];
+			const nly = ly + off[1];
+			const nlz = lz + off[2];
+			if (nlx < 0 || nlx >= roi.rx || nly < 0 || nly >= roi.ry || nlz < 0 || nlz >= roi.rz) {
+				continue;
+			}
+			const nLocal = nlz * roi.rSlice + nly * roi.rx + nlx;
+			if (labelMap[nLocal] !== -1) continue;
+
+			const ngIdx = (roi.z0 + nlz) * v.sliceStride + (roi.y0 + nly) * v.width + (roi.x0 + nlx);
+			const hu = v.data[ngIdx] ?? -1024;
+			if (hu >= cfg.metalThresholdHu) {
+				metalVoxelCount++;
+				continue;
+			}
+			if (hu < cfg.minToothHu) continue;
+
+			const stepMm = off[0] !== 0 ? v.sx : off[1] !== 0 ? v.sy : v.sz;
+			// Slightly penalize lower-density contact bridges so watershed prefers the true midline
+			const densityPenalty = hu < cfg.minToothHu + 400 ? 1.5 : 1.0;
+			const nextDist = curDist + stepMm * densityPenalty;
+			if (nextDist < (distMap[nLocal] ?? Number.POSITIVE_INFINITY)) {
+				distMap[nLocal] = nextDist;
+				heap.push(nextDist, nLocal, label);
+			}
+		}
+	}
+
+	const clusters: WatershedToothCluster[] = [];
+	const warningsSet = new Set<string>();
+	for (let sIdx = 0; sIdx < seedVoxels.length; sIdx++) {
+		const bucket = buckets[sIdx] ?? [];
+		const seedWorldMm = seedsWorldMm[sIdx] ?? { x: 0, y: 0, z: 0 };
+		if (bucket.length < cfg.minVoxels) {
+			return {
+				ok: false,
+				code: "TOO_FEW_VOXELS",
+				messageRu: `Для зуба №${sIdx + 1} найдено слишком мало вокселей.`,
+			};
+		}
+		const voxelIndices = Int32Array.from(bucket);
+		const metrics = computeAxisMetricsFromGlobalVoxels(
+			v,
+			voxelIndices,
+			roi,
+			metalVoxelCount,
+			cfg.crownDirection,
+			truncated,
+		);
+		for (const w of metrics.warningsRu) warningsSet.add(w);
+		clusters.push({
+			seedIndex: sIdx,
+			seedWorldMm,
+			voxelIndices,
+			...metrics,
+		});
+	}
+
+	return {
+		ok: true,
+		clusters,
+		hasAnyOverlap: false, // labelMap enforces strict 1-label-per-voxel ownership
+		hasMetalArtifact: metalVoxelCount > 0,
+		metalVoxelCount,
+		warningsRu: Array.from(warningsSet),
+	};
+}

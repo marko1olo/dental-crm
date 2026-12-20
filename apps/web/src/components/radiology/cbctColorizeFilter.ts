@@ -16,6 +16,17 @@ export interface HistogramWlCalibration {
 	readonly gamma: number;
 }
 
+export interface CbctSliceQualityOptions {
+	/** Display gamma curve (0.4 .. 2.4, default 1.0). <1 brightens midtones, >1 darkens. */
+	readonly gamma?: number | undefined;
+	/** Edge-preserving bilateral-like 3x3 denoising strength (0.0 .. 1.0, default 0.0). */
+	readonly denoiseAmount?: number | undefined;
+	/** Reduces bright metal beam-hardening bloom & adjacent dark streak bands (default false). */
+	readonly metalArtifactReduction?: boolean | undefined;
+	/** Inverts grayscale output (255 - v) before color LUT (default false). */
+	readonly invert?: boolean | undefined;
+}
+
 /**
  * Calibrates initial Window Width / Window Level strictly from the CT volume's real HU histogram
  * (excluding ambient air <= -550 HU and metallic scatter spikes >= 3150 HU).
@@ -157,6 +168,198 @@ function buildRgbLut(mode: CbctColorMapId): Uint8Array | null {
 }
 
 const RGB_LUT_CACHE = new Map<string, Uint8Array | null>();
+const GAMMA_LUT_CACHE = new Map<number, Uint8Array>();
+const MAX_GAMMA_LUT_CACHE = 32;
+
+function getGammaLut(gamma: number): Uint8Array | null {
+	if (!Number.isFinite(gamma)) return null;
+	const clamped = Math.max(0.4, Math.min(2.4, gamma));
+	if (Math.abs(clamped - 1.0) <= 0.01) return null;
+	const key = Math.round(clamped * 100);
+	const cached = GAMMA_LUT_CACHE.get(key);
+	if (cached) return cached;
+	const table = new Uint8Array(256);
+	for (let i = 0; i < 256; i++) {
+		if (i === 0) table[i] = 0;
+		else if (i === 255) table[i] = 255;
+		else table[i] = Math.min(255, Math.max(0, Math.round(Math.pow(i / 255, clamped) * 255)));
+	}
+	if (GAMMA_LUT_CACHE.size >= MAX_GAMMA_LUT_CACHE) {
+		const oldest = GAMMA_LUT_CACHE.keys().next().value;
+		if (oldest !== undefined) GAMMA_LUT_CACHE.delete(oldest);
+	}
+	GAMMA_LUT_CACHE.set(key, table);
+	return table;
+}
+
+const METAL_HIGH_THRESHOLD = 245;
+
+/**
+ * Damps bright metal cores/halos and adjacent dark beam-hardening streak bands
+ * relative to local non-metal tissue statistics. Returns `null` when no metal exists (zero-GC).
+ */
+function applyMetalArtifactReduction(src: Uint8Array, width: number, height: number): Uint8Array | null {
+	const total = width * height;
+	let hasMetal = false;
+	for (let i = 0; i < total; i++) {
+		if ((src[i] ?? 0) >= METAL_HIGH_THRESHOLD) {
+			hasMetal = true;
+			break;
+		}
+	}
+	if (!hasMetal) return null;
+
+	const nearMetal = new Uint8Array(total);
+	const radius = 2;
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		for (let x = 0; x < width; x++) {
+			if ((src[row + x] ?? 0) < METAL_HIGH_THRESHOLD) continue;
+			const yMin = Math.max(0, y - radius);
+			const yMax = Math.min(height - 1, y + radius);
+			const xMin = Math.max(0, x - radius);
+			const xMax = Math.min(width - 1, x + radius);
+			for (let ny = yMin; ny <= yMax; ny++) {
+				const nRow = ny * width;
+				for (let nx = xMin; nx <= xMax; nx++) {
+					nearMetal[nRow + nx] = 1;
+				}
+			}
+		}
+	}
+
+	const dst = new Uint8Array(src);
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		for (let x = 0; x < width; x++) {
+			const idx = row + x;
+			if (nearMetal[idx] !== 1) continue;
+			const center = src[idx] ?? 0;
+
+			// Compute trimmed local reference excluding metal peaks and severe photon-starvation lows
+			let normalSum = 0;
+			let normalCount = 0;
+			let nonMetalSum = 0;
+			let nonMetalCount = 0;
+			const yMin = Math.max(0, y - 2);
+			const yMax = Math.min(height - 1, y + 2);
+			const xMin = Math.max(0, x - 2);
+			const xMax = Math.min(width - 1, x + 2);
+			for (let ny = yMin; ny <= yMax; ny++) {
+				const nRow = ny * width;
+				for (let nx = xMin; nx <= xMax; nx++) {
+					if (nx === x && ny === y) continue;
+					const v = src[nRow + nx] ?? 0;
+					if (v < METAL_HIGH_THRESHOLD) {
+						nonMetalSum += v;
+						nonMetalCount++;
+						if (v > 20) {
+							normalSum += v;
+							normalCount++;
+						}
+					}
+				}
+			}
+			const ref = normalCount > 0 ? normalSum / normalCount : nonMetalCount > 0 ? nonMetalSum / nonMetalCount : center;
+
+			if (center >= METAL_HIGH_THRESHOLD) {
+				const damped = ref + (center - ref) * 0.3;
+				dst[idx] = Math.min(228, Math.max(0, Math.round(damped)));
+			} else if (center < ref - 45) {
+				dst[idx] = Math.min(255, Math.max(0, Math.round(center + (ref - center) * 0.72)));
+			} else if (center > ref + 70) {
+				dst[idx] = Math.min(255, Math.max(0, Math.round(ref + (center - ref) * 0.45)));
+			}
+		}
+	}
+	return dst;
+}
+
+/**
+ * Edge-preserving 3x3 bilateral-like denoise: averages small quantum noise (< rangeThreshold)
+ * while leaving high-contrast cortical bone/air/canal edges untouched.
+ */
+function applyEdgePreservingDenoise(src: Uint8Array, width: number, height: number, amount: number): Uint8Array {
+	const clamped = Math.max(0, Math.min(1, amount));
+	const rangeThreshold = 26 + clamped * 28;
+	const invThreshold = 1 / rangeThreshold;
+	const dst = new Uint8Array(src);
+
+	for (let y = 1; y < height - 1; y++) {
+		const row = y * width;
+		for (let x = 1; x < width - 1; x++) {
+			const idx = row + x;
+			const center = src[idx] ?? 0;
+			let weightSum = 2.0;
+			let valueSum = center * 2.0;
+
+			// 4 orthogonal neighbors (spatial weight 1.0)
+			const n0 = src[idx - width] ?? center;
+			const d0 = Math.abs(n0 - center);
+			if (d0 < rangeThreshold) {
+				const w = 1.0 - d0 * invThreshold;
+				weightSum += w;
+				valueSum += n0 * w;
+			}
+			const n1 = src[idx + width] ?? center;
+			const d1 = Math.abs(n1 - center);
+			if (d1 < rangeThreshold) {
+				const w = 1.0 - d1 * invThreshold;
+				weightSum += w;
+				valueSum += n1 * w;
+			}
+			const n2 = src[idx - 1] ?? center;
+			const d2 = Math.abs(n2 - center);
+			if (d2 < rangeThreshold) {
+				const w = 1.0 - d2 * invThreshold;
+				weightSum += w;
+				valueSum += n2 * w;
+			}
+			const n3 = src[idx + 1] ?? center;
+			const d3 = Math.abs(n3 - center);
+			if (d3 < rangeThreshold) {
+				const w = 1.0 - d3 * invThreshold;
+				weightSum += w;
+				valueSum += n3 * w;
+			}
+
+			// 4 diagonal neighbors (spatial weight 0.7)
+			const n4 = src[idx - width - 1] ?? center;
+			const d4 = Math.abs(n4 - center);
+			if (d4 < rangeThreshold) {
+				const w = 0.7 * (1.0 - d4 * invThreshold);
+				weightSum += w;
+				valueSum += n4 * w;
+			}
+			const n5 = src[idx - width + 1] ?? center;
+			const d5 = Math.abs(n5 - center);
+			if (d5 < rangeThreshold) {
+				const w = 0.7 * (1.0 - d5 * invThreshold);
+				weightSum += w;
+				valueSum += n5 * w;
+			}
+			const n6 = src[idx + width - 1] ?? center;
+			const d6 = Math.abs(n6 - center);
+			if (d6 < rangeThreshold) {
+				const w = 0.7 * (1.0 - d6 * invThreshold);
+				weightSum += w;
+				valueSum += n6 * w;
+			}
+			const n7 = src[idx + width + 1] ?? center;
+			const d7 = Math.abs(n7 - center);
+			if (d7 < rangeThreshold) {
+				const w = 0.7 * (1.0 - d7 * invThreshold);
+				weightSum += w;
+				valueSum += n7 * w;
+			}
+
+			const filtered = valueSum / weightSum;
+			const blended = center + (filtered - center) * clamped;
+			dst[idx] = blended < 0 ? 0 : blended > 255 ? 255 : Math.round(blended);
+		}
+	}
+	return dst;
+}
 
 export function normalizeColorMapId(mode: string | number | undefined): CbctColorMapId {
 	if (typeof mode === "number") {
@@ -199,7 +402,8 @@ export function getRgbColorMapTable(mode: string | number | undefined): Uint8Arr
 }
 
 /**
- * Applies optional 3x3 Unsharp Mask (edge crispness) and 2D Color LUT directly in-place on an RGBA buffer.
+ * Applies optional Metal Artifact Reduction, edge-preserving 3x3 denoising, 3x3 Unsharp Mask,
+ * O(1) Gamma LUT, inversion, and 2D Color LUT directly in-place on an RGBA buffer.
  */
 export function applyColorMapAndSharpenRgba(
 	rgba: Uint8ClampedArray,
@@ -207,17 +411,31 @@ export function applyColorMapAndSharpenRgba(
 	height: number,
 	colorMap?: string | number | undefined,
 	sharpenAmount = 0,
+	quality?: CbctSliceQualityOptions | undefined,
 ): void {
 	const lutTable = getRgbColorMapTable(colorMap);
+	const gammaLut = quality?.gamma !== undefined ? getGammaLut(quality.gamma) : null;
+	const doInvert = Boolean(quality?.invert);
+	const doMar = Boolean(quality?.metalArtifactReduction) && width >= 3 && height >= 3;
+	const denoiseAmount = quality?.denoiseAmount ?? 0;
+	const doDenoise = denoiseAmount > 0.01 && width >= 3 && height >= 3;
 	const doSharpen = sharpenAmount > 0.01 && width >= 3 && height >= 3;
-	if (!lutTable && !doSharpen) return;
+	if (!lutTable && !gammaLut && !doInvert && !doMar && !doDenoise && !doSharpen) return;
 
-	let lumaCopy: Uint8Array | null = null;
-	if (doSharpen) {
+	const needLumaBuffer = doMar || doDenoise || doSharpen;
+	let luma: Uint8Array | null = null;
+	if (needLumaBuffer) {
 		const total = width * height;
-		lumaCopy = new Uint8Array(total);
+		luma = new Uint8Array(total);
 		for (let i = 0; i < total; i++) {
-			lumaCopy[i] = rgba[i * 4] ?? 0;
+			luma[i] = rgba[i * 4] ?? 0;
+		}
+		if (doMar) {
+			const reduced = applyMetalArtifactReduction(luma, width, height);
+			if (reduced) luma = reduced;
+		}
+		if (doDenoise) {
+			luma = applyEdgePreservingDenoise(luma, width, height, denoiseAmount);
 		}
 	}
 
@@ -228,16 +446,23 @@ export function applyColorMapAndSharpenRgba(
 		for (let x = 0; x < width; x++) {
 			const idx = rowOff + x;
 			const p = idx * 4;
-			let val = rgba[p] ?? 0;
+			let val = luma ? (luma[idx] ?? 0) : (rgba[p] ?? 0);
 
-			if (lumaCopy && x > 0 && x < width - 1 && y > 0 && y < height - 1) {
-				const top = lumaCopy[idx - width] ?? val;
-				const bottom = lumaCopy[idx + width] ?? val;
-				const left = lumaCopy[idx - 1] ?? val;
-				const right = lumaCopy[idx + 1] ?? val;
+			if (doSharpen && luma && x > 0 && x < width - 1 && y > 0 && y < height - 1) {
+				const top = luma[idx - width] ?? val;
+				const bottom = luma[idx + width] ?? val;
+				const left = luma[idx - 1] ?? val;
+				const right = luma[idx + 1] ?? val;
 				const avg = (top + bottom + left + right) * 0.25;
 				const sharpened = val + (val - avg) * strength;
 				val = sharpened < 0 ? 0 : sharpened > 255 ? 255 : Math.round(sharpened);
+			}
+
+			if (gammaLut) {
+				val = gammaLut[val] ?? val;
+			}
+			if (doInvert) {
+				val = 255 - val;
 			}
 
 			if (lutTable) {
@@ -245,7 +470,7 @@ export function applyColorMapAndSharpenRgba(
 				rgba[p] = lutTable[tOff] ?? val;
 				rgba[p + 1] = lutTable[tOff + 1] ?? val;
 				rgba[p + 2] = lutTable[tOff + 2] ?? val;
-			} else if (doSharpen) {
+			} else {
 				rgba[p] = val;
 				rgba[p + 1] = val;
 				rgba[p + 2] = val;

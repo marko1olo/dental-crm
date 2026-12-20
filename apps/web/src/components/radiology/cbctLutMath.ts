@@ -469,6 +469,7 @@ export function isValidInterpolationMethod(method: unknown): method is CbctInter
 
 export type {
 	CbctColorMapId,
+	CbctSliceQualityOptions,
 	HistogramWlCalibration,
 } from "./cbctColorizeFilter";
 export {
