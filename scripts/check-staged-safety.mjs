@@ -506,7 +506,8 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 		rule: "ANTI_BLIND_PRINT_SCISSORS_EMOJI",
 		regex: /(?:\u2702|\\u2702)/,
 		onlyExt: /\.(?:ts|tsx|js|jsx|html|mjs)$/,
-		skipIfLine: (_line, ctx) => {
+		skipIfLine: (line, ctx) => {
+			if (/^\s*(?:\/\/|\*|\/\*|<!--)/.test(line)) return true;
 			const fp = ctx?.filePath || "";
 			return !/(?:apps\/api\/src\/documents\/|apps\/web\/src\/components\/documents\/|apps\/web\/src\/components\/print\/)/.test(fp);
 		},

@@ -775,6 +775,21 @@ test("Hardened anti-cheat diff rules: spread launder, Object.assign, cast helper
 		hits("apps/api/src/documents/printLayouts.test.ts", 'assert.equal(html.includes("\\u2702"), false);'),
 		[],
 	);
+	assert.deepEqual(
+		hits("apps/api/src/documents/templates/printLayoutTemplates.ts", " * Vector SVG cut-lines replace Unicode emoji (\\u2702)"),
+		[],
+	);
+	assert.deepEqual(
+		analyzeDiff(
+			"diff --git a/apps/api/src/documents/templates/cut.ts b/apps/api/src/documents/templates/cut.ts\n" +
+				"+++ b/apps/api/src/documents/templates/cut.ts\n" +
+				"@@ -0,0 +1,3 @@\n" +
+				"+/**\n" +
+				"+ * No emoji \\u2702 allowed here\n" +
+				"+ */\n",
+		).filter((v) => v.pattern.rule === "ANTI_BLIND_PRINT_SCISSORS_EMOJI"),
+		[],
+	);
 
 	// 6. Hardcoded fake addresses in prod vs demo
 	assert.ok(
