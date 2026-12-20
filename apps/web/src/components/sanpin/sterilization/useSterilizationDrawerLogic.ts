@@ -30,7 +30,7 @@ export function useSterilizationDrawerLogic(
 		authAny?.currentUser?.fullName ||
 		userAny?.user?.name ||
 		authAny?.activeWorkspaceProfile?.title ||
-		"Смирнова А. В. (ассистент / медсестра ЦСО)";
+		"Медсестра ЦСО";
 
 	const [selectedPresetId, setSelectedPresetId] =
 		useState<string>("standard_134_5");

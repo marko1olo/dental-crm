@@ -1,16 +1,22 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { DisinfectionJournalRecord } from "./disinfectionTypes";
 
 export function generateGeneralCleaningPrintHtml(params: {
 	records: readonly DisinfectionJournalRecord[];
-	clinicName?: string;
-	chiefDoctor?: string;
-	headNurse?: string;
-	periodLabel?: string;
+	clinicName?: string | undefined;
+	chiefDoctor?: string | undefined;
+	headNurse?: string | undefined;
+	periodLabel?: string | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }): string {
 	const clinic = params.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
 	const chief = params.chiefDoctor || "Главный врач";
 	const nurse = params.headNurse || "Главная медицинская сестра";
-	const period = params.periodLabel || `Текущий период (${new Date().getFullYear()} г.)`;
+	const candidateTz = params.clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const currentYear = getClinicTodayYmd(resolvedTz, params.referenceDate).slice(0, 4);
+	const period = params.periodLabel || `Текущий период (${currentYear} г.)`;
 
 	const rows = params.records.map((r, idx) => {
 		const typeLabel = r.cleaningType === "general" ? "Генеральная" : "Текущая";

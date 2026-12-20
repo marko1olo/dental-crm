@@ -1,3 +1,9 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useMemo, useState } from "react";
 import {
 	calculateWasteWeights,
@@ -21,7 +27,11 @@ export function useMedicalWasteJournalModalState(
 	initialRecords: readonly MedicalWasteJournalRecord[] = [],
 	onRecordAdded?: (rec: MedicalWasteJournalRecord) => void,
 	onActCreated?: (act: MedicalWasteTransferAct) => void,
+	clinicTimezone?: string | null,
 ) {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const clinicYear = Number.parseInt(getClinicTodayYmd(resolvedTz).slice(0, 4), 10);
 	const [activeTab, setActiveTab] = useState<"accumulate" | "journal" | "transfer_act">("accumulate");
 	const [selectedClass, setSelectedClass] = useState<MedicalWasteClassId>("class_B");
 	const [selectedPackaging, setSelectedPackaging] = useState<MedicalWastePackagingTypeId>("yellow_bag");
@@ -32,16 +42,16 @@ export function useMedicalWasteJournalModalState(
 	const [storageLocation, setStorageLocation] = useState<WasteStorageLocationId>("cabinet_room_temp");
 	const [operatorName] = useState<string>("Медсестра / Санитар");
 	const [operatorPosition] = useState<string>("Медсестра процедурного кабинета");
-	const [sealNumber, setSealNumber] = useState<string>(generateWasteSealNumber("class_B"));
-	const [barcode, setBarcode] = useState<string>(generateWasteBarcode("class_B", "TER"));
+	const [sealNumber, setSealNumber] = useState<string>(() => generateWasteSealNumber("class_B", 1, clinicYear, resolvedTz));
+	const [barcode, setBarcode] = useState<string>(() => generateWasteBarcode("class_B", "TER", undefined, undefined, resolvedTz));
 	const [records, setRecords] = useState<MedicalWasteJournalRecord[]>(() =>
 		initialRecords && initialRecords.length > 0 ? [...initialRecords] : [],
 	);
-	const [actNumber, setActNumber] = useState<string>(`АКТ-ВЫВОЗ-${new Date().getFullYear()}/048`);
+	const [actNumber, setActNumber] = useState<string>(`АКТ-ВЫВОЗ-${clinicYear}/048`);
 	const [disposalCompanyName, setDisposalCompanyName] = useState<string>("ООО «ЭкоМедУтилизация-Сервис»");
-	const [disposalContractNo, setDisposalContractNo] = useState<string>("ДОГ-УТИЛ-2026/08-ДЕНТЕ");
+	const [disposalContractNo, setDisposalContractNo] = useState<string>("");
 	const [driverName, setDriverName] = useState<string>("");
-	const [vehiclePlate, setVehiclePlate] = useState<string>("А 784 МЕ 777");
+	const [vehiclePlate, setVehiclePlate] = useState<string>("");
 	const [isSubmittingQuickShift, setIsSubmittingQuickShift] = useState(false);
 
 	const currentWeights = useMemo(() => calculateWasteWeights(grossWeightInput, selectedPackaging), [grossWeightInput, selectedPackaging]);
@@ -51,15 +61,15 @@ export function useMedicalWasteJournalModalState(
 		const classDef = getMedicalWasteClass(newClass);
 		setSelectedPackaging(classDef.mandatoryPackaging[0] || "yellow_bag");
 		setDecontamMethod(classDef.allowedDecontamination[0] || "chemical_soaking_disinfectant");
-		setSealNumber(generateWasteSealNumber(newClass));
-		setBarcode(generateWasteBarcode(newClass, departmentName.slice(0, 3).toUpperCase()));
+		setSealNumber(generateWasteSealNumber(newClass, 1, undefined, resolvedTz));
+		setBarcode(generateWasteBarcode(newClass, departmentName.slice(0, 3).toUpperCase(), undefined, undefined, resolvedTz));
 	};
 
 	const handleAddRecord = () => {
 		if (grossWeightInput <= 0) return;
 		const newRecord: MedicalWasteJournalRecord = {
 			id: `rec-${Date.now()}`,
-			timestamp: new Date().toISOString().slice(0, 16),
+			timestamp: formatInClinicTz(new Date(), resolvedTz, "ISO_LOCAL").slice(0, 16),
 			wasteClass: selectedClass,
 			departmentNameRu: departmentName,
 			packageType: selectedPackaging,
@@ -77,8 +87,8 @@ export function useMedicalWasteJournalModalState(
 		};
 		setRecords((prev) => [newRecord, ...prev]);
 		onRecordAdded?.(newRecord);
-		setSealNumber(generateWasteSealNumber(selectedClass));
-		setBarcode(generateWasteBarcode(selectedClass, departmentName.slice(0, 3).toUpperCase()));
+		setSealNumber(generateWasteSealNumber(selectedClass, 1, undefined, resolvedTz));
+		setBarcode(generateWasteBarcode(selectedClass, departmentName.slice(0, 3).toUpperCase(), undefined, undefined, resolvedTz));
 		setActiveTab("journal");
 	};
 

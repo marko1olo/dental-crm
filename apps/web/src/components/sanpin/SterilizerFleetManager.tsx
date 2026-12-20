@@ -9,6 +9,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { CheckCircle2, ShieldCheck, AlertTriangle, Plus, Pencil, Archive, RefreshCw } from "lucide-react";
 import type { SterilizerEquipment } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { DenteBadge, DenteButton, DenteCard, DenteEmptyState } from "../ui/index.js";
 import { SterilizerEquipmentModal } from "./SterilizerEquipmentModal";
 import { SterilizerDecommissionModal } from "./SterilizerDecommissionModal";
@@ -151,7 +152,7 @@ export function SterilizerFleetManager({
 				await updateSterilizerEquipmentApi(decommissionTarget.id, {
 					status: "decommissioned",
 					isCommissioned: false,
-					decommissioningDate: new Date().toISOString().slice(0, 10),
+					decommissioningDate: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 					notes: `${decommissionTarget.notes || ""} [Списан: ${decommissionReason || "по регламенту"}]`.trim(),
 				});
 			}

@@ -1,6 +1,17 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { calculateWasteWeights } from "./wasteWeightCalculators";
 import { generateWasteBarcode, generateWasteSealNumber } from "./wasteBarcodesAndSeals";
 import type { MedicalWasteJournalRecord } from "./types";
+
+function resolveTz(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
 
 export function createQuickClassBWasteRecord(params?: {
 	grossWeightKg?: number;
@@ -8,13 +19,18 @@ export function createQuickClassBWasteRecord(params?: {
 	departmentNameRu?: string;
 	notes?: string;
 	counter?: number;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }): MedicalWasteJournalRecord {
 	const count = params?.counter ?? 1;
 	const gross = params?.grossWeightKg ?? 2.45;
 	const weights = calculateWasteWeights(gross, "yellow_bag");
+	const tz = resolveTz(params?.clinicTimezone);
+	const refInstant = params?.referenceDate ?? new Date();
+	const todayYmd = getClinicTodayYmd(tz, refInstant);
 	return {
 		id: `waste-b-${Date.now()}-${count}`,
-		timestamp: new Date().toISOString().slice(0, 16),
+		timestamp: formatInClinicTz(refInstant, tz, "ISO_LOCAL").slice(0, 16),
 		wasteClass: "class_B",
 		departmentNameRu: params?.departmentNameRu || "Терапевтический кабинет № 1",
 		packageType: "yellow_bag",
@@ -22,8 +38,8 @@ export function createQuickClassBWasteRecord(params?: {
 		grossWeightKg: weights.grossKg,
 		tareWeightKg: weights.tareKg,
 		netWeightKg: weights.netKg,
-		sealNumber: generateWasteSealNumber("class_B", count),
-		barcode: generateWasteBarcode("class_B", "CAB1", new Date().toISOString().slice(0, 10), count),
+		sealNumber: generateWasteSealNumber("class_B", count, undefined, tz, refInstant),
+		barcode: generateWasteBarcode("class_B", "CAB1", todayYmd, count, tz, refInstant),
 		decontaminationMethod: "chemical_soaking_disinfectant",
 		decontamDisinfectantName: "Бриллиант Классик 2% (экспозиция 60 мин)",
 		storageLocation: "waste_refrigerator_2_8",
@@ -40,13 +56,18 @@ export function createQuickClassGWasteRecord(params?: {
 	departmentNameRu?: string;
 	notes?: string;
 	counter?: number;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }): MedicalWasteJournalRecord {
 	const count = params?.counter ?? 1;
 	const gross = params?.grossWeightKg ?? 3.80;
 	const weights = calculateWasteWeights(gross, "marked_container_class_g");
+	const tz = resolveTz(params?.clinicTimezone);
+	const refInstant = params?.referenceDate ?? new Date();
+	const todayYmd = getClinicTodayYmd(tz, refInstant);
 	return {
 		id: `waste-g-${Date.now()}-${count}`,
-		timestamp: new Date().toISOString().slice(0, 16),
+		timestamp: formatInClinicTz(refInstant, tz, "ISO_LOCAL").slice(0, 16),
 		wasteClass: "class_G",
 		departmentNameRu: params?.departmentNameRu || "ЦСО / Рентген-кабинет",
 		packageType: "marked_container_class_g",
@@ -54,8 +75,8 @@ export function createQuickClassGWasteRecord(params?: {
 		grossWeightKg: weights.grossKg,
 		tareWeightKg: weights.tareKg,
 		netWeightKg: weights.netKg,
-		sealNumber: generateWasteSealNumber("class_G", count),
-		barcode: generateWasteBarcode("class_G", "CSO", new Date().toISOString().slice(0, 10), count),
+		sealNumber: generateWasteSealNumber("class_G", count, undefined, tz, refInstant),
+		barcode: generateWasteBarcode("class_G", "CSO", todayYmd, count, tz, refInstant),
 		decontaminationMethod: "centralized_licensed_incineration",
 		storageLocation: "central_accumulation_site",
 		operatorStaffFullName: params?.operatorStaffFullName || "Старшая медицинская сестра",

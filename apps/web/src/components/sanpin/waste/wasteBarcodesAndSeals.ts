@@ -1,32 +1,44 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { MedicalWasteClassId } from "./medicalWastePresets.js";
+
+function resolveTz(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
 
 export function generateWasteSealNumber(
 	wasteClass: MedicalWasteClassId,
 	counter = 1,
-	year: number = new Date().getFullYear(),
+	year?: number,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
 ): string {
+	const resolvedYear = year ?? Number.parseInt(getClinicTodayYmd(resolveTz(clinicTimezone), referenceDate).slice(0, 4), 10);
 	const letter =
 		wasteClass === "class_A" ? "А"
 		: wasteClass === "class_B" ? "Б"
 		: wasteClass === "class_V" ? "В"
 		: "Г";
 	const padded = counter.toString().padStart(5, "0");
-	return `ПЛ-${letter}-${year}-${padded}`;
+	return `ПЛ-${letter}-${resolvedYear}-${padded}`;
 }
 
 export function generateWasteBarcode(
 	wasteClass: MedicalWasteClassId,
 	departmentCode = "TER",
-	dateStr: string = new Date().toISOString().slice(0, 10),
+	dateStr?: string,
 	uniqueSeq?: number | undefined,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
 ): string {
+	const resolvedDate = dateStr ?? getClinicTodayYmd(resolveTz(clinicTimezone), referenceDate);
 	const classPart =
 		wasteClass === "class_A" ? "CLASS_A"
 		: wasteClass === "class_B" ? "CLASS_B"
 		: wasteClass === "class_V" ? "CLASS_V"
 		: "CLASS_G";
 	const cleanDept = departmentCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "CAB1";
-	const datePart = dateStr.replace(/[^0-9]/g, "").slice(0, 8);
+	const datePart = resolvedDate.replace(/[^0-9]/g, "").slice(0, 8);
 	const seq = uniqueSeq ?? 1;
 	return `WASTE-${classPart}-${cleanDept}-${datePart}-${seq}`;
 }

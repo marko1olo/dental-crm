@@ -3,6 +3,12 @@
  * Обработчики пакетных действий автоклава и ПСО (СанПиН 3.3686-21).
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useState, useRef } from "react";
 import { showToast } from "../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
@@ -17,7 +23,10 @@ export function useSanPinBatchActions(
 	period: SanPinJournalPeriod,
 	fetchCyclesFromDb: (p?: SanPinJournalPeriod) => Promise<void>,
 	setCycles: React.Dispatch<React.SetStateAction<SanPinCycleEntry[]>>,
+	clinicTimezone?: string | null,
 ) {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const [isAutofilling, setIsAutofilling] = useState(false);
 	const inFlightRef = useRef(false);
 
@@ -30,13 +39,15 @@ export function useSanPinBatchActions(
 			const primaryUrl = isMonth ? "/api/registers/autofill-month" : "/api/registers/autofill-shift";
 			const fallbackUrl = isMonth ? "/api/sanpin/month-autofill" : "/api/sanpin/shift-autofill";
 
-			const todayStr = new Date().toISOString().slice(0, 10);
+			const now = new Date();
+			const todayStr = getClinicTodayYmd(resolvedTz, now);
+			const nowParts = getClinicWallClockParts(now, resolvedTz);
 			const shiftAutoclave = devices.find((dv) => dv?.id && dv.id !== "all") ?? devices[0];
 			const autoId = shiftAutoclave?.id || "АК-01";
 			const autoModel = shiftAutoclave?.brandModelRu || "Автоклав Euronda E9 Next (Класс B)";
 
 			const body = isMonth
-				? { year: new Date().getFullYear(), month: new Date().getMonth() + 1 }
+				? { year: nowParts.year, month: nowParts.month }
 				: {
 						shiftDate: todayStr,
 						date: todayStr,
@@ -129,7 +140,8 @@ export function useSanPinBatchActions(
 			const selectedDevice = devices.find((dv) => dv?.id === selectedAutoclave) ?? devices[0];
 			const autoId = selectedDevice?.id || "AUTO-01";
 			const devName = selectedDevice?.brandModelRu || "";
-			const cycleLabel = cycleName || (new Date().getHours() < 12 ? "Утренний цикл" : new Date().getHours() < 17 ? "Дневной цикл" : "Вечерний цикл");
+			const localHour = getClinicWallClockParts(new Date(), resolvedTz).hour;
+			const cycleLabel = cycleName || (localHour < 12 ? "Утренний цикл" : localHour < 17 ? "Дневной цикл" : "Вечерний цикл");
 			const itemsDesc = isDelicate
 				? "Пакетная стерилизация щадящая: 15 наборов (оптика, наконечники)"
 				: `${cycleLabel} автоклавирования: ${targetBatch} наборов`;

@@ -1,4 +1,10 @@
 import type { MedicalWasteLog } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
 import { DentePrintEngine } from "../../print/DentePrintEngine";
 import {
@@ -35,10 +41,18 @@ function normalizePackageType(val: string | null | undefined): MedicalWastePacka
 	}
 }
 
-export function printWasteStickerForLog(log: MedicalWasteLog) {
-	const rec: MedicalWasteJournalRecord = {
+export function buildWasteStickerRecord(
+	log: MedicalWasteLog,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+): MedicalWasteJournalRecord {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const refInstant = referenceDate ?? new Date();
+	const clinicYear = getClinicTodayYmd(resolvedTz, refInstant).slice(0, 4);
+	return {
 		id: log.id,
-		timestamp: log.logDate || new Date().toISOString().slice(0, 16),
+		timestamp: log.logDate || formatInClinicTz(refInstant, resolvedTz, "ISO_LOCAL").slice(0, 16),
 		wasteClass: normalizeWasteClass(log.wasteClass),
 		departmentNameRu: "Стоматологическое отделение",
 		packageType: normalizePackageType(log.packageType),
@@ -46,7 +60,7 @@ export function printWasteStickerForLog(log: MedicalWasteLog) {
 		grossWeightKg: Number(((log.weightKg || 1) + 0.1).toFixed(2)),
 		tareWeightKg: 0.1,
 		netWeightKg: log.weightKg || 1,
-		sealNumber: `ПЛ-Б-${new Date().getFullYear()}-001`,
+		sealNumber: `ПЛ-Б-${clinicYear}-001`,
 		barcode: `WASTE-${log.wasteClass?.toUpperCase() || "CLASS_B"}-DENT-${log.id.slice(0, 6)}`,
 		decontaminationMethod: "physical_autoclave_134",
 		storageLocation: "cabinet_room_temp",
@@ -54,6 +68,14 @@ export function printWasteStickerForLog(log: MedicalWasteLog) {
 		operatorStaffPosition: "Медсестра",
 		status: log.operationType === "transfer_to_disposal_company" ? "transferred_for_disposal" : "accumulating",
 	};
+}
+
+export function printWasteStickerForLog(
+	log: MedicalWasteLog,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+) {
+	const rec = buildWasteStickerRecord(log, clinicTimezone, referenceDate);
 	const branding = useDocumentBrandingStore.getState();
 	const clinicName =
 		branding.clinicLegalName.trim() ||
@@ -61,7 +83,7 @@ export function printWasteStickerForLog(log: MedicalWasteLog) {
 		"Стоматологическая клиника";
 	const html = generateWasteThermalStickerHtml(rec, {
 		clinicName,
-		disposalContractNo: log.contractNumber || "ДОГ-МЕД-2026/04",
+		disposalContractNo: log.contractNumber || "",
 	});
 	DentePrintEngine.printHtml(html, {
 		title: "Термоэтикетка медицинских отходов",
