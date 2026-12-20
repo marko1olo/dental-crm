@@ -1,5 +1,6 @@
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { normalizedLocalOrganizationId } from "../../AuthOnboardingHelpers";
 import {
@@ -83,7 +84,7 @@ export function saveMedicalRecordExtractDocumentDraft(
 		showToast(
 			actionFailureToast(
 				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
+				getErrorStatus(error),
 			),
 			"error",
 		);

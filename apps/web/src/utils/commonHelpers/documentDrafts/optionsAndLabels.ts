@@ -13,7 +13,7 @@ import type { MedicalDocumentReleaseChannel, PricelistImageMimeType } from "./ty
 import {
 	loadImageFromDataUrl,
 	readFileAsDataUrl,
-} from "../../ImagingHelpers";
+} from "../../../appHelpers/imagingHelpers";
 
 export const smartImportModeLabels: Record<
 	SmartImportMode,

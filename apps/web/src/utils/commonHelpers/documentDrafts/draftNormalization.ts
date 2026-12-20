@@ -23,7 +23,7 @@ import {
 	xrayPregnancyStatusOptions,
 	xrayPriorityOptions,
 	xrayStudyTypeOptions,
-} from "../../ImagingHelpers";
+} from "../../../appHelpers/imagingHelpers";
 import { isOptionValue, isRecordKey, isStringUnionValue } from "./validation";
 import { defaultUiPreferences } from "../../preferencesUtils";
 import {

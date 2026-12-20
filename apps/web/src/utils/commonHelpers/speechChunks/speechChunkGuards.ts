@@ -1,9 +1,14 @@
-import type { SpeechChunkUploadInput } from "@dental/shared";
+import {
+	dentalSpecialtySchema,
+	speechGatewayProviderSchema,
+	type SpeechChunkUploadInput,
+} from "@dental/shared";
 import { normalizedLocalOrganizationId } from "../../AuthOnboardingHelpers";
+import { isPlainRecord } from "../../typeGuards";
 import {
 	dicomWorkbenchDraftStoreName,
 	mprWorkbenchDraftStoreName,
-} from "../../ImagingHelpers";
+} from "../../../appHelpers/imagingHelpers";
 import { localSavedAtFresh } from "../../localStorageHelpers";
 import {
 	speechAudioQueueRetentionMs,
@@ -48,20 +53,19 @@ export function normalizeSpeechTranscriptionSource(
 export function isPendingSpeechChunk(
 	value: unknown,
 ): value is PendingSpeechChunk {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<PendingSpeechChunk>;
+	if (!isPlainRecord(value)) return false;
 	return (
-		candidate.version === 1 &&
-		typeof candidate.id === "string" &&
-		typeof candidate.queuedAt === "string" &&
-		typeof candidate.recordingId === "string" &&
-		typeof candidate.chunkIndex === "number" &&
-		Number.isInteger(candidate.chunkIndex) &&
-		typeof candidate.mimeType === "string" &&
-		typeof candidate.language === "string" &&
-		isSpeechTranscriptionSource(candidate.source) &&
-		(typeof candidate.audioBase64 === "string" ||
-			typeof candidate.localTranscript === "string")
+		value.version === 1 &&
+		typeof value.id === "string" &&
+		typeof value.queuedAt === "string" &&
+		typeof value.recordingId === "string" &&
+		typeof value.chunkIndex === "number" &&
+		Number.isInteger(value.chunkIndex) &&
+		typeof value.mimeType === "string" &&
+		typeof value.language === "string" &&
+		isSpeechTranscriptionSource(value.source) &&
+		(typeof value.audioBase64 === "string" ||
+			typeof value.localTranscript === "string")
 	);
 }
 
@@ -70,33 +74,82 @@ export function normalizePendingSpeechChunk(
 	activeOrganizationId: string | null | undefined,
 	legacyOrganizationFallback: string | null | undefined = null,
 ): PendingSpeechChunk | null {
-	if (!value || typeof value !== "object") return null;
-	const candidate = value as Partial<PendingSpeechChunk>;
+	if (!isPlainRecord(value)) return null;
 	if (
-		candidate.version !== 1 ||
-		typeof candidate.id !== "string" ||
-		typeof candidate.queuedAt !== "string" ||
-		typeof candidate.recordingId !== "string" ||
-		typeof candidate.chunkIndex !== "number" ||
-		!Number.isInteger(candidate.chunkIndex) ||
-		typeof candidate.mimeType !== "string" ||
-		typeof candidate.language !== "string" ||
-		typeof candidate.source !== "string" ||
-		(!candidate.audioBase64 && !candidate.localTranscript)
+		value.version !== 1 ||
+		typeof value.id !== "string" ||
+		typeof value.queuedAt !== "string" ||
+		typeof value.recordingId !== "string" ||
+		typeof value.chunkIndex !== "number" ||
+		!Number.isInteger(value.chunkIndex) ||
+		typeof value.mimeType !== "string" ||
+		typeof value.language !== "string" ||
+		typeof value.source !== "string" ||
+		(!value.audioBase64 && !value.localTranscript)
 	) {
 		return null;
 	}
+	const audioBase64 =
+		typeof value.audioBase64 === "string" ? value.audioBase64 : undefined;
+	const localTranscript =
+		value.localTranscript === null || typeof value.localTranscript === "string"
+			? value.localTranscript
+			: undefined;
+	if (!audioBase64 && !localTranscript) {
+		return null;
+	}
+	const rawOrgId =
+		value.organizationId === null || typeof value.organizationId === "string"
+			? value.organizationId
+			: undefined;
 	const organizationId =
-		normalizedLocalOrganizationId(candidate.organizationId) ??
+		normalizedLocalOrganizationId(rawOrgId) ??
 		normalizedLocalOrganizationId(legacyOrganizationFallback);
 	if (!localQueueOrganizationMatches(organizationId, activeOrganizationId))
 		return null;
-	if (!localSavedAtFresh(candidate.queuedAt, speechAudioQueueRetentionMs))
+	if (!localSavedAtFresh(value.queuedAt, speechAudioQueueRetentionMs))
 		return null;
+	const durationMs =
+		value.durationMs === null || typeof value.durationMs === "number"
+			? value.durationMs
+			: undefined;
+	const patientId =
+		value.patientId === null || typeof value.patientId === "string"
+			? value.patientId
+			: undefined;
+	const visitId =
+		value.visitId === null || typeof value.visitId === "string"
+			? value.visitId
+			: undefined;
+	const clientRecordedAt =
+		value.clientRecordedAt === null ||
+		typeof value.clientRecordedAt === "string"
+			? value.clientRecordedAt
+			: undefined;
+	const specialtyParsed = dentalSpecialtySchema.safeParse(value.specialty);
+	const preferredProviderParsed = speechGatewayProviderSchema.safeParse(
+		value.preferredProvider,
+	);
 	return {
-		...(candidate as PendingSpeechChunk),
+		version: 1,
+		id: value.id,
+		queuedAt: value.queuedAt,
+		recordingId: value.recordingId,
+		chunkIndex: value.chunkIndex,
+		mimeType: value.mimeType,
+		language: value.language,
 		organizationId,
-		source: normalizeSpeechTranscriptionSource(candidate.source),
+		source: normalizeSpeechTranscriptionSource(value.source),
+		...(audioBase64 !== undefined ? { audioBase64 } : {}),
+		...(localTranscript !== undefined ? { localTranscript } : {}),
+		...(durationMs !== undefined ? { durationMs } : {}),
+		...(patientId !== undefined ? { patientId } : {}),
+		...(visitId !== undefined ? { visitId } : {}),
+		...(specialtyParsed.success ? { specialty: specialtyParsed.data } : {}),
+		...(clientRecordedAt !== undefined ? { clientRecordedAt } : {}),
+		...(preferredProviderParsed.success
+			? { preferredProvider: preferredProviderParsed.data }
+			: {}),
 	};
 }
 

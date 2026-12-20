@@ -72,7 +72,7 @@ import {
 	isImagingKindFilter,
 	isImagingSourceKind,
 	isSmartImportMode,
-} from "./imagingHelpers";
+} from "../appHelpers/imagingHelpers";
 import {
 	isUiLanguage,
 } from "./patientFormatters";

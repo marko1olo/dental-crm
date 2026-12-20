@@ -4,6 +4,7 @@ import {
 } from "@dental/shared";
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
@@ -95,7 +96,7 @@ export function loadLocalImagingViewerDraft(
 		showToast(
 			actionFailureToast(
 				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
+				getErrorStatus(error),
 			),
 			"error",
 		);
@@ -247,7 +248,7 @@ export function loadLocalDicomWorkbenchDraftFromLocalStorage(
 		showToast(
 			actionFailureToast(
 				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
+				getErrorStatus(error),
 			),
 			"error",
 		);
@@ -340,7 +341,7 @@ export function loadLocalMprWorkbenchDraftFromLocalStorage(
 		showToast(
 			actionFailureToast(
 				"Ошибка выполнения операции",
-				(error as { status?: number })?.status ?? null,
+				getErrorStatus(error),
 			),
 			"error",
 		);
@@ -498,7 +499,7 @@ export async function readLocalMprWorkbenchDraftFromIndexedDb(
 			showToast(
 				actionFailureToast(
 					"Не удалось удалить черновик MPR",
-					(err as { status?: number })?.status ?? null,
+					getErrorStatus(err),
 				),
 				"error",
 			);

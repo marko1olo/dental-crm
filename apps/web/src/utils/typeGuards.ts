@@ -25,6 +25,18 @@ export function isStringUnionValue<T extends string>(
 	);
 }
 
+export function isBooleanPreference(value: unknown): value is boolean {
+	return typeof value === "boolean";
+}
+
+export function isBoundedPreferenceString(value: unknown): value is string {
+	return typeof value === "string" && value.length <= 500;
+}
+
+export function isNullableString(value: unknown): value is string | null {
+	return value === null || typeof value === "string";
+}
+
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }

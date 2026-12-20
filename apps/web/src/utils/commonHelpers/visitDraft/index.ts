@@ -67,7 +67,15 @@ import {
 
 export type * from "./types";
 export * from "./constants";
-export * from "./typeGuards";
+export {
+	isBooleanPreference,
+	isBoundedPreferenceString,
+	isNullableString,
+	isOptionValue,
+	isRecordKey,
+	isStringUnionValue,
+} from "../../typeGuards";
+export * from "./visitDraftGuards";
 export * from "./normalizers";
 export * from "./draftStorage";
 export * from "./pendingQueue";

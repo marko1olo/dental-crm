@@ -60,7 +60,7 @@ import {
 	xrayPregnancyStatusOptions,
 	xrayPriorityOptions,
 	xrayStudyTypeOptions,
-} from "../../ImagingHelpers";
+} from "../../../appHelpers/imagingHelpers";
 import {
 	type DenteTelegramPortalSection,
 	denteTelegramHandoffTargets,

@@ -10,6 +10,7 @@
 
 import { showToast } from "../../components/GlobalToast";
 import { actionFailureToast } from "../../lib/panelStateText";
+import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { isBrowserMigrationScanAbortError } from "../browserScanUtils";
 import {
 	telegramPublicUrlSensitivePathSegments,
@@ -46,7 +47,7 @@ export function normalizeTelegramPublicHttpsUrlDraft(
 				showToast(
 					actionFailureToast(
 						"Ошибка выполнения операции",
-						(scanError as { status?: number })?.status ?? null,
+						getErrorStatus(scanError),
 					),
 					"error",
 				);

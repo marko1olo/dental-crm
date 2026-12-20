@@ -6,7 +6,7 @@ import {
 	safeLocalStorageRemoveItem,
 } from "../../../lib/safeLocalStorage";
 import { normalizedLocalOrganizationId } from "../../AuthOnboardingHelpers";
-import { dicomWorkbenchDraftStoreName, mprWorkbenchDraftStoreName } from "../../ImagingHelpers";
+import { dicomWorkbenchDraftStoreName, mprWorkbenchDraftStoreName } from "../../../appHelpers/imagingHelpers";
 import {
 	localSavedAtFresh,
 } from "../../localStorageHelpers";

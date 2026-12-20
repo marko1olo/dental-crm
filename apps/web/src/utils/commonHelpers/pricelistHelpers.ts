@@ -1,4 +1,4 @@
-import { loadImageFromDataUrl, readFileAsDataUrl } from "../ImagingHelpers";
+import { loadImageFromDataUrl, readFileAsDataUrl } from "../../appHelpers/imagingHelpers";
 
 export type PricelistImageMimeType = "image/jpeg" | "image/png" | "image/webp";
 

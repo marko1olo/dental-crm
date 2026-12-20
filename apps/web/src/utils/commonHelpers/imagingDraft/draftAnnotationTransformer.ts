@@ -1,6 +1,7 @@
-import type {
-	DenteTelegramVisualCardKey,
-	DenteTelegramVisualCardUrls,
+import {
+	dicomViewerWorkbenchManifestResponseSchema,
+	type DenteTelegramVisualCardKey,
+	type DenteTelegramVisualCardUrls,
 } from "@dental/shared";
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
@@ -30,6 +31,7 @@ import type {
 	MprWorkbenchState,
 } from "../../../appHelpers/types";
 import { localSavedAtFresh } from "../../localStorageHelpers";
+import { isPlainRecord } from "../../typeGuards";
 import {
 	telegramPublicUrlSensitivePathSegments,
 	telegramPublicUrlSensitiveQueryKeys,
@@ -66,16 +68,9 @@ export function createLocalQueueId(): string {
 export function normalizePersistenceHealth(
 	payload: unknown,
 ): PersistenceHealth | null {
-	if (!payload || typeof payload !== "object") return null;
-	const persistence =
-		(
-			payload as {
-				meta?: Partial<PersistenceHealth>;
-				persistence?: Partial<PersistenceHealth>;
-			}
-		).meta ??
-		(payload as { persistence?: Partial<PersistenceHealth> }).persistence;
-	if (!persistence || typeof persistence !== "object") return null;
+	if (!isPlainRecord(payload)) return null;
+	const persistence = payload.meta ?? payload.persistence;
+	if (!isPlainRecord(persistence)) return null;
 
 	return {
 		enabled: persistence.enabled === true,
@@ -118,16 +113,15 @@ export function offlineDraftOrganizationKey(
 export function normalizeMprWorkbenchState(
 	value: unknown,
 ): MprWorkbenchState | null {
-	if (!value || typeof value !== "object") return null;
-	const source = value as Partial<MprWorkbenchState>;
+	if (!isPlainRecord(value)) return null;
 	if (
-		!isMprProjection(source.projection) ||
-		!isMprWindowPreset(source.windowPreset)
+		!isMprProjection(value.projection) ||
+		!isMprWindowPreset(value.windowPreset)
 	)
 		return null;
-	const axisDeg = Number(source.axisDeg);
-	const slabMm = Number(source.slabMm);
-	const sliceIndex = Number(source.sliceIndex ?? 0);
+	const axisDeg = Number(value.axisDeg);
+	const slabMm = Number(value.slabMm);
+	const sliceIndex = Number(value.sliceIndex ?? 0);
 	if (
 		!Number.isFinite(axisDeg) ||
 		!Number.isFinite(slabMm) ||
@@ -135,34 +129,35 @@ export function normalizeMprWorkbenchState(
 	)
 		return null;
 	return {
-		projection: source.projection,
+		projection: value.projection,
 		axisDeg: clampMprAxisDeg(axisDeg),
 		slabMm: clampMprSlabMm(slabMm),
 		sliceIndex: clampMprSliceIndex(sliceIndex, 100000),
-		windowPreset: source.windowPreset,
-		crosshair: source.crosshair !== false,
-		linkedPlanes: source.linkedPlanes !== false,
+		windowPreset: value.windowPreset,
+		crosshair: value.crosshair !== false,
+		linkedPlanes: value.linkedPlanes !== false,
 	};
 }
 
 export function normalizeLocalDicomWorkbenchDraft(
 	value: unknown,
 ): DicomWorkbenchLocalDraft | null {
-	if (!value || typeof value !== "object") return null;
-	const parsed = value as Partial<DicomWorkbenchLocalDraft>;
-	if (parsed?.manifest?.version !== "dental-crm-dicom-workbench-v1")
-		return null;
+	if (!isPlainRecord(value)) return null;
+	const manifestParsed = dicomViewerWorkbenchManifestResponseSchema.safeParse(
+		value.manifest,
+	);
+	if (!manifestParsed.success) return null;
 	if (
-		typeof parsed.seriesKey !== "string" ||
-		typeof parsed.clientSavedAt !== "string"
+		typeof value.seriesKey !== "string" ||
+		typeof value.clientSavedAt !== "string"
 	)
 		return null;
-	if (!localSavedAtFresh(parsed.clientSavedAt, sensitiveLocalDraftRetentionMs))
+	if (!localSavedAtFresh(value.clientSavedAt, sensitiveLocalDraftRetentionMs))
 		return null;
 	return {
-		manifest: parsed.manifest,
-		seriesKey: parsed.seriesKey,
-		clientSavedAt: parsed.clientSavedAt,
+		manifest: manifestParsed.data,
+		seriesKey: value.seriesKey,
+		clientSavedAt: value.clientSavedAt,
 	};
 }
 
@@ -170,19 +165,18 @@ export function normalizeMprWorkbenchDraft(
 	value: unknown,
 	seriesKey: string,
 ): MprWorkbenchLocalDraft | null {
-	if (!value || typeof value !== "object") return null;
-	const parsed = value as Partial<MprWorkbenchLocalDraft>;
+	if (!isPlainRecord(value)) return null;
 	if (
-		parsed?.version !== 1 ||
-		parsed.seriesKey !== seriesKey ||
-		typeof parsed.clientSavedAt !== "string"
+		value.version !== 1 ||
+		value.seriesKey !== seriesKey ||
+		typeof value.clientSavedAt !== "string"
 	)
 		return null;
-	if (!localSavedAtFresh(parsed.clientSavedAt, sensitiveLocalDraftRetentionMs))
+	if (!localSavedAtFresh(value.clientSavedAt, sensitiveLocalDraftRetentionMs))
 		return null;
-	const state = normalizeMprWorkbenchState(parsed.state);
+	const state = normalizeMprWorkbenchState(value.state);
 	return state
-		? { version: 1, seriesKey, state, clientSavedAt: parsed.clientSavedAt }
+		? { version: 1, seriesKey, state, clientSavedAt: value.clientSavedAt }
 		: null;
 }
 

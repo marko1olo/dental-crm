@@ -1,6 +1,7 @@
 import type { DicomViewerWorkbenchManifestResponse } from "@dental/shared";
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { safeLocalStorageRemoveItem } from "../../../lib/safeLocalStorage";
 import { mprWorkbenchLocalKey } from "../../../appHelpers/imagingMprHelpers";
 import type {
@@ -60,7 +61,7 @@ export async function migrateLocalDicomWorkbenchDraftFromLocalStorage(
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения черновика DICOM",
-				(err as { status?: number })?.status ?? null,
+				getErrorStatus(err),
 			),
 			"error",
 		);
@@ -136,7 +137,7 @@ export async function migrateLocalMprWorkbenchDraftFromLocalStorage(
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения черновика MPR",
-				(err as { status?: number })?.status ?? null,
+				getErrorStatus(err),
 			),
 			"error",
 		);

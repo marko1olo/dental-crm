@@ -9,7 +9,7 @@ import {
 	organizationScopedLocalStorageKey,
 } from "../../localStorageHelpers";
 import { sensitiveLocalDraftRetentionMs } from "../documentDraftHelpers";
-import { isVisitNoteForm } from "./typeGuards";
+import { isVisitNoteForm } from "./visitDraftGuards";
 import type { VisitLocalDraft } from "./types";
 import { logger } from "../../logger";
 

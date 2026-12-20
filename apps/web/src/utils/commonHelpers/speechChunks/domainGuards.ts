@@ -29,7 +29,7 @@ import {
 	xrayPregnancyStatusOptions,
 	xrayPriorityOptions,
 	xrayStudyTypeOptions,
-} from "../../ImagingHelpers";
+} from "../../../appHelpers/imagingHelpers";
 import {
 	aiJobKindPreferenceValues,
 	importSourceLabels,

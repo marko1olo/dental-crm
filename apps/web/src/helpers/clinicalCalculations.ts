@@ -16,7 +16,6 @@ import {
 	clinicalRuleSeverityLabels,
 } from "../workspaceUiLabels";
 import {
-	isNullableString,
 	isRecordKey,
 	isStringUnionValue,
 } from "./guardUtils";
@@ -210,24 +209,7 @@ export function normalizedClinicalRuleSeverity(
 	return isRecordKey(value, clinicalRuleSeverityLabels) ? value : "warning";
 }
 
-export function isVisitNoteForm(value: unknown): value is VisitNoteForm {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<Record<VisitNoteField, unknown>>;
-	return visitNoteFieldDefinitions.every(
-		({ key }) => typeof candidate[key] === "string",
-	);
-}
-
-export function isVisitNoteDraft(value: unknown): value is VisitNoteDraft {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<VisitNoteDraft>;
-	return (
-		isNullableString(candidate.complaint) &&
-		isNullableString(candidate.anamnesis) &&
-		isNullableString(candidate.objectiveStatus) &&
-		isNullableString(candidate.diagnosis) &&
-		isNullableString(candidate.treatmentPlan) &&
-		Array.isArray(candidate.warnings) &&
-		candidate.warnings.every((warning) => typeof warning === "string")
-	);
-}
+export {
+	isVisitNoteDraft,
+	isVisitNoteForm,
+} from "../utils/commonHelpers/visitDraft/visitDraftGuards";

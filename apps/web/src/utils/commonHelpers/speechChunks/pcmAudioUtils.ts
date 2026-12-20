@@ -1,7 +1,7 @@
 import {
 	loadImageFromDataUrl,
 	readFileAsDataUrl,
-} from "../../ImagingHelpers";
+} from "../../../appHelpers/imagingHelpers";
 import type { PricelistImageMimeType } from "./types";
 
 export const pricelistImageMimeTypes: PricelistImageMimeType[] = [

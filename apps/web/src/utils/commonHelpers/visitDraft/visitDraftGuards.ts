@@ -17,59 +17,25 @@ import {
 	recognitionTargetLabels,
 } from "../../../workspaceUiLabels";
 import {
-	type VisitNoteField,
 	type VisitNoteForm,
 	visitNoteFieldDefinitions,
-} from "../../../helpers/clinicalCalculations";
+} from "../../../constants/clinicalConstants";
 import {
 	type DenteTelegramPortalSection,
 	denteTelegramHandoffTargets,
 } from "../../TelegramHelpers";
+import {
+	isNullableString,
+	isPlainRecord,
+	isRecordKey,
+	isStringUnionValue,
+} from "../../typeGuards";
 import {
 	aiJobKindPreferenceValues,
 	importSourceLabels,
 	ingestionTargetLabels,
 	smartImportModeLabels,
 } from "./constants";
-
-export function isRecordKey<T extends string>(
-	value: unknown,
-	record: Record<T, unknown>,
-): value is T {
-	return typeof value === "string" && Object.hasOwn(record, value);
-}
-
-export function isOptionValue<T extends string>(
-	value: unknown,
-	options: readonly { value: T }[],
-): value is T {
-	return (
-		typeof value === "string" &&
-		options.some((option) => option.value === value)
-	);
-}
-
-export function isStringUnionValue<T extends string>(
-	value: unknown,
-	allowedValues: readonly T[],
-): value is T {
-	return (
-		typeof value === "string" &&
-		allowedValues.some((allowedValue) => allowedValue === value)
-	);
-}
-
-export function isBooleanPreference(value: unknown): value is boolean {
-	return typeof value === "boolean";
-}
-
-export function isBoundedPreferenceString(value: unknown): value is string {
-	return typeof value === "string" && value.length <= 500;
-}
-
-export function isNullableString(value: unknown): value is string | null {
-	return value === null || typeof value === "string";
-}
 
 export function isPaymentMethod(value: unknown): value is PaymentMethod {
 	return isRecordKey(value, paymentMethodLabels);
@@ -82,10 +48,7 @@ export function isPricelistSourceKind(
 }
 
 export function isAiJobKind(value: unknown): value is AiJobKind {
-	return (
-		typeof value === "string" &&
-		aiJobKindPreferenceValues.includes(value as AiJobKind)
-	);
+	return isStringUnionValue(value, aiJobKindPreferenceValues);
 }
 
 export function isAiRecognitionTarget(
@@ -121,24 +84,22 @@ export function isImagingKindFilter(
 }
 
 export function isVisitNoteForm(value: unknown): value is VisitNoteForm {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<Record<VisitNoteField, unknown>>;
+	if (!isPlainRecord(value)) return false;
 	return visitNoteFieldDefinitions.every(
-		({ key }) => typeof candidate[key] === "string",
+		({ key }) => typeof value[key] === "string",
 	);
 }
 
 export function isVisitNoteDraft(value: unknown): value is VisitNoteDraft {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<VisitNoteDraft>;
+	if (!isPlainRecord(value)) return false;
 	return (
-		isNullableString(candidate.complaint) &&
-		isNullableString(candidate.anamnesis) &&
-		isNullableString(candidate.objectiveStatus) &&
-		isNullableString(candidate.diagnosis) &&
-		isNullableString(candidate.treatmentPlan) &&
-		Array.isArray(candidate.warnings) &&
-		candidate.warnings.every((warning) => typeof warning === "string")
+		isNullableString(value.complaint) &&
+		isNullableString(value.anamnesis) &&
+		isNullableString(value.objectiveStatus) &&
+		isNullableString(value.diagnosis) &&
+		isNullableString(value.treatmentPlan) &&
+		Array.isArray(value.warnings) &&
+		value.warnings.every((warning) => typeof warning === "string")
 	);
 }
 

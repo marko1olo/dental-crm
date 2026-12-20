@@ -30,7 +30,7 @@ import {
 	xrayPregnancyStatusOptions,
 	xrayPriorityOptions,
 	xrayStudyTypeOptions,
-} from "../../ImagingHelpers";
+} from "../../../appHelpers/imagingHelpers";
 import type { PatientCoreDraft } from "../../PatientHelpers";
 import {
 	telegramPublicUrlSensitivePathSegments,
@@ -46,7 +46,7 @@ import {
 	isOptionValue,
 	isRecordKey,
 	isStringUnionValue,
-} from "./typeGuards";
+} from "../../typeGuards";
 import type {
 	PaymentRefundCorrectionAction,
 	PaymentRefundCorrectionMethod,

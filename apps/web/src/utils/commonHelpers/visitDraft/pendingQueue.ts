@@ -26,7 +26,8 @@ import {
 	createLocalQueueId,
 	localQueueOrganizationMatches,
 } from "./normalizers";
-import { isNullableString, isVisitNoteDraft } from "./typeGuards";
+import { isNullableString } from "../../typeGuards";
+import { isVisitNoteDraft } from "./visitDraftGuards";
 import type { PendingVisitSave } from "./types";
 
 export function pendingVisitSaveQueueLocalKey(
