@@ -1,4 +1,4 @@
-# `07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` — Zero-Guessing Task Cards (`H-65 .. H-68`, перенумеровано с `H-47..H-52` против коллизии с `07`)
+# `07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` — Zero-Guessing Task Cards (`H-65 .. H-77`, Omni-Offline, DI/URL/08K & Эшелон XVII)
 
 > **Анти-коллизия (`MINE-47`, `2026-12-15`):** Исторические номера `H-47..H-52` в этом файле конфликтовали с `07_HYDROGEN_READY_TASK_CARDS.md` (`08P` КТ/Задачи, Одонтограмма 3.0, `MINE-42`, `FE-01`, `S3 proofs`).
 > - Старые `07B H-49` (унификация `indexedDB.open()`) и `07B H-50` (единый HTTPS `:4443` + Local Root CA) **✅ УЖЕ ЗАКРЫТЫ** в `origin/main` как **`H-62`** (`acfec3fdcf`) и **`H-61`** (`fb47388487`) + `H-59` (на диске).
@@ -156,3 +156,119 @@
   1. Ни один модуль не остаётся визуальным полуфабрикатом или островом: каждый ключевой объект (зуб, снимок, этап плана, счёт, наряд ЗТЛ, претензия ВКК, просевший слот аналитики) имеет живой переход туда и обратно через `useClinicNavigator()`.
   2. Полная ликвидация дев-жаргона, дублей кнопок/пустых заглушек, фейковых цен/ИНН и светлой засветки в Darkroom КЛКТ/Рентген.
 - **6G Acceptance & DoD:** по каждому батчу `web tsc = 0`, `check:ui-purity/buttons/css-tokens/react-hooks = 0`, живой `check:ui-xray`, `Tab-by-Tab` 4-State PNG с `2× flash ACCEPT` и показом ключевых экранов Создателю.
+
+---
+
+# Эшелон XVII — «Правда, Целостность и Приёмка» (`W71–W76`, `H-72..H-77`, `0` DDL)
+
+> **Основание:** [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) §2.1, [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md) (`ROT-022`, `ROT-023`, `ROT-027`, `ROT-029`, `ROT-030`, `ROT-032`, `ROT-033`) и [`.agents/rules/MANDATE.md`](../../rules/MANDATE.md) §4. Все 6 карточек ниже имеют **`0` DDL** и проверяются живыми гейтами без ручной амнезии.
+
+---
+
+## H-72 (`W71`) · 🔄 IN PROGRESS *(в worktree `ingestPipeline.ts:153,326` уже `false`, ждёт `--only` коммита L1)* — Hotfix `MANDATE §4`: Запрет Автосоздания Пациентов-Дублей при Фоновом Инжесте КТ/РГ (`autoCreateDraftIfNotFound = false`)
+
+- **Приоритет:** P1 (первой в Эшелоне XVII, до любых DDL; закрывает `ROT-032`; НЕ ждёт `DDL 0372` / `H-47`)
+- **Точный скоуп (все 6 реальных точек DICOM-инжеста + тест):**
+  - `apps/api/src/services/dicom/crawler/ingestPipeline.ts` (`L153, L326` — было `true`, перевести в `false`)
+  - `apps/api/src/services/dicom/dicomPatientAutoBinder.ts` (`L43, L77, L206, L272, L283` — дефолт строго `= false`)
+  - `apps/api/src/services/dicom/ingest/studyIngestCore.ts` (`L87, L375, L381, L708, L714` — дефолт строго `?? false` / `= false`)
+  - `apps/api/src/services/dicom/vatechDirectBridgeService.ts` (`L425, L480, L494` — строго `autoCreateDraftIfNotFound: false`)
+  - `apps/api/src/services/dicom/cstoreScp/scpServerEngine.ts` (`L79, L83, L668` — строго `readonly autoCreateDraftIfNotFound: false`)
+  - `apps/api/src/services/dicom/externalCtMediaService.ts` (`L646` — строго `autoCreateDraftIfNotFound: false`)
+  - *(Для справки: `apps/api/src/migration/imagingMigrationPipeline.ts:460` уже использует `autoCreateDraftIfNotFound: false`.)*
+  - Тест: `apps/api/src/tests/dicom/dicomNoAutoDraftPatients.test.ts` (и обновление устаревших ожиданий в `cstoreScpIngest.test.ts` / `picassoIngestStress.test.ts`, где передаётся явный флаг)
+- **Техконтракт (`MANDATE.md` §4):**
+  1. Ни один фоновый канал авто-подхвата (Watch Folder crawler, C-STORE SCP, Vatech Direct Bridge, External CT Media, Study Ingest Core) не имеет права молча создавать чернового пациента-дубля в `patients` при несовпадении ФИО/ДР.
+  2. Снимок без совпавшего пациента НЕ теряется: сохраняется в `imaging_studies` со статусом непривязанного (`unassigned` / `needs_review`) до последующего внедрения `unmatched_imaging_inbox` в `DDL 0372` (`H-47`).
+  3. Явное `autoCreateDraftIfNotFound: true` допустимо только при ручной интерактивной команде оператора или в изолированных тестовых фикстурах, никогда как дефолт.
+- **6G Acceptance & DoD:**
+  - `node --max-old-space-size=2048 --test-timeout=10000 --import tsx --test apps/api/src/tests/dicom/dicomNoAutoDraftPatients.test.ts` = **`PASS`** (мутационная проверка: входящий DICOM без совпавшего пациента → `0` новых строк в `patients`, исследование сохранено в `imaging_studies`).
+  - `npm run typecheck -w @dental/api = 0`, `npm run check:backend-rot = 0`, `ROT-032` → `✅ FIXED`.
+
+---
+
+## H-73 (`W72`) · ⏳ OPEN — Гигиена Worktree (`363 → 0`), S3-Манифест `neon-ui-audit` (`77` PNG) и Разбор Конфликтных Файлов
+
+- **Приоритет:** P0 гигиена (выполняется Single-Writer L1 строго после остановки активных параллельных сессий; закрывает `ROT-016`)
+- **Точный скоуп файлов:**
+  - Инвентаризация всего `git status --porcelain` (на срезе `2026-12-20`: `363` пути — `265 M` + `98 ??`, включая `apps/web/src/**`, `apps/api/src/**`)
+  - `docs/proofs/neon-ui-audit/` (`77` неотслеженных PNG) → загрузка/манифест через [`scripts/upload-proofs-s3.mjs`](../../../scripts/upload-proofs-s3.mjs) + [`docs/proofs/PROOFS_MANIFEST.json`](../../../docs/proofs/PROOFS_MANIFEST.json) (связка с `H-52`)
+  - `sanitary-baseline.json` (проверить происхождение мутации `check:ratchet` без `--no-tighten` и зафиксировать честный baseline)
+  - `scripts/check-route-callers.mjs` (снять 2 уже закрытых маршрута `GET /api/bots/configs` и `POST /api/messengers/test-connection` из `KNOWN_DEAD_ROUTES` и синхронно снизить потолок)
+- **Техконтракт:**
+  1. Составить манифест владельца для каждого пути в worktree; запрещены `git add .` и массовый `git checkout -- .`.
+  2. Разложить готовые и проверенные изменения логическими `--only` коммитами на `main` (ветвление запрещено, `8an`), прогоняя `npm run check:diff` и профильные тесты на каждом коммите.
+  3. Незавершённые черновики/мусор не коммитить вслепую — либо довести до DoD, либо согласовать снятие с владельцем слота.
+- **6G Acceptance & DoD:**
+  - `git status --porcelain` возвращает `0` строк.
+  - `npm run typecheck` (`0/0/0`), `npm run check:route-callers = EXIT 0`, `npm run check:ready = EXIT 0`, `ROT-016` → `✅ FIXED`.
+
+---
+
+## H-74 (`W73`) · 🔄 IN PROGRESS — Правда Планов, Авто-Сверка Доков (`docsDriftAndMasterCardsGate.test.ts`) и `commit-msg` Гейт Канонических ID
+
+- **Приоритет:** P1 (закрывает `ROT-033`; выполняется параллельно с `W74 / H-75`)
+- **Точный скоуп файлов:**
+  - `.agents/architecture/v2-horizon/07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md` (дополнение карточек `H-72..H-77`, 0 коллизий с `07`)
+  - `.agents/DATABASE.md` (живой срез PG18 + машиночитаемый маркер `DOCS_DRIFT_METRICS`: `105` файлов схем, `324` `pgTable`, `49` enum, `5091` колонка, `333` SQL, вершина `0348`)
+  - `.agents/API_ROUTES_CATALOG.md` (живой срез + `DOCS_DRIFT_METRICS`: `1472` маршрутов `/api`, `1429` OpenAPI paths / `1651` ops, `1699` вызовов `routeFactories`)
+  - `.agents/FRONTEND_VIEWS_MAP.md` (все `16 AppView` из `apps/web/src/utils/routeUtils.ts:11-28`, `15 PrimaryWorkspaceView`, `0` битых путей `apps/web/src/**`)
+  - `apps/api/src/tests/infra/docsDriftScanner.ts` + `apps/api/src/tests/infra/docsDriftAndMasterCardsGate.test.ts` (машинный гейт против дрейфа доков, `H-72..H-77` уникальности и относительных ссылок, DDL-вершины, `schema_files`, `pgTable`, `scripts/check-*.mjs`, `AppView`, существования путей `apps/web/src/**` + негативные фикстуры в `os.tmpdir()`; `0` новых файлов в `scripts/` до разбора бюджета `208/205`)
+  - `scripts/hooks/commit-msg` *(на диске пока отсутствует — ожидает освобождения бюджета `scripts/` `208/205`)*: в пару к `scripts/hooks/pre-commit` / `scripts/pre-commit.mjs` требовать канонический ID (`W\d{2}`, `H-\d+`, `ROT-\d+`, `DF-BUG-\d+`), банить голое `Wave N`
+- **Техконтракт:**
+  1. Каждая метрика в `.agents/DATABASE.md`, `.agents/API_ROUTES_CATALOG.md` и `.agents/FRONTEND_VIEWS_MAP.md` снимается инструментально с живого дерева (никаких ручных оценок по памяти).
+  2. Гейт `docsDriftAndMasterCardsGate.test.ts` автоматически валит CI/прогон при: (a) отсутствии любой карточки `H-\d+` из `00_MASTER_EXECUTION_ORDER.md` в `07` ∪ `07B` или дублировании ID, (b) расхождении вершины DDL (`max(apps/api/drizzle/*.sql)`) с `00_MASTER`/`DATABASE.md`, (c) отставании `pgTable` в `DATABASE.md` более чем на `±5`, (d) любом несуществующем пути `apps/web/src/**` или пропущенном `AppView` в `FRONTEND_VIEWS_MAP.md`.
+  3. Дополнительно (L1 на посадке): сверить `00_MASTER_EXECUTION_ORDER.md`, `01_EXISTING_PLANS_PROGRESS_AUDIT.md`, `08_RELEASE_MASTERPLAN_42_WAVES.md` и `SYSTEMIC_ROT_RATCHET.md` с `git log` и подключить `commit-msg` хук.
+- **6G Acceptance & DoD:**
+  - `node --max-old-space-size=1024 --test-timeout=10000 --import tsx --test apps/api/src/tests/infra/docsDriftAndMasterCardsGate.test.ts` = **`PASS` (`3/3`)** (живой репо + негативные фикстуры парсера).
+  - `npm run check:encoding = 0`, `npm run check:ratchet -- --no-tighten = 0` (без регрессий `test-source-grep`/`test-phantom-no-sut`), `ROT-033` → `✅ FIXED` после посадки `commit-msg` и L1 `--only` коммита.
+
+---
+
+## H-75 (`W74`) · ⏳ OPEN — Сквозной Гейт Системной Гигиены (`scripts/check-systemic-hygiene.mjs`: `check:clinic-time` + `check:fake-requisites`) и Единый `ClinicRequisitesDto`
+
+- **Приоритет:** P1 (выполняется параллельно с `W73 / H-74`; пресекает ручную доменную охоту на даты и фейковые реквизиты)
+- **Точный скоуп файлов:**
+  - `scripts/check-systemic-hygiene.mjs` (единый скрипт уже на диске; живой замер `--all --no-tighten` от `2026-12-20`: `utc_date_slice: 86/124`, `local_date_year_or_parts: 163/224`, `hardcoded_year_array_or_default: 26/27`, `fake_russian_inn_kpp_ogrn_snils: 33/49`, `fake_clinic_address_or_phone: 18/23`, `phantom_nil_uuid_fallback: 0`, `raw_navigator_clipboard: 0`; **текущий `check:scripts-budget` = `208/205`**, нужно вернуть `<= 205`) + unit-тест в `apps/api/src/tests/infra/w74SystemicHygieneGates.test.ts`
+  - `package.json` (скрипты `check:clinic-time`, `check:fake-requisites` → вызов единого `scripts/check-systemic-hygiene.mjs`, подключение в `check:ready`)
+  - `packages/shared/src/time/clinicTime.ts` (канонический SSOT работы с датами/годом в `clinicTimezone` — убрать остаточные `new Date().getFullYear()` и `.toISOString().slice(0, 10)` по всему репо)
+  - Единый `ClinicRequisitesDto` из `organizations` (сливается с `AddressDto` из `H-70` / `W69` в `packages/shared/src/addresses/`): убрать хардкодные ИНН/ОГРН/СНИЛС, адреса «Тверская»/«Долгоруковская» и телефоны `+7 (999)` из прод-кода `apps/api/src/**` и `apps/web/src/**` (строго изолировать в `isDemoShowcaseMode()` и тестах)
+- **Техконтракт:**
+  1. Режим `check:clinic-time` ловит по всему прод-коду `apps/api/src/**`, `apps/web/src/**`, `packages/shared/src/**` (не по одной папке!) голые `.toISOString().slice(0, 10)` / `.getFullYear()` на бизнес-датах мимо `packages/shared/src/time/clinicTime.ts`.
+  2. Режим `check:fake-requisites` ловит зашитые тестовые реквизиты (`7701...`, «Долгоруковская», «Тверская», `+7 (999)`) вне `isDemoShowcaseMode()` и `*.test.*`, с храповиком строго вниз до `0`.
+  3. Число файлов в `scripts/` не превышает `MAX_SCRIPTS_CEILING = 205` (`npm run check:scripts-budget = EXIT 0`).
+- **6G Acceptance & DoD:**
+  - `npm run check:fake-requisites = 0`, `npm run check:clinic-time = 0`, `npm run check:scripts-budget = EXIT 0`, unit-тест обоих детекторов с позитивными/негативными кейсами = **`PASS`**, `typecheck 0/0/0`.
+
+---
+
+## H-76 (`W75`) · ⏳ OPEN — Пакетное Закрытие Накопленных ROT (`ROT-022`, `ROT-023`, `ROT-027`, `ROT-029`, `ROT-030`)
+
+- **Приоритет:** P2 (закрывает 5 незавершённых ROT из `SYSTEMIC_ROT_RATCHET.md` после освобождения занятых файлов)
+- **Точный скоуп файлов (по подпакетам):**
+  - **`ROT-022` (`check:test-safety` `23 → 0`):** `scripts/check-test-safety.mjs` (НЕ раздувать `TEST_SAFETY_ALLOWLIST`!) и 4 старых тест-файла (`w07rScheduleRedesignAndSwap6G.test.tsx`, `w07ScheduleApiAndDraftIntegrity6G.test.tsx`, `doctorShiftRoleSeparation.test.tsx`, `denteChartsSystem.test.tsx`) → перевод на чистую логику / `renderToStaticMarkup`.
+  - **`ROT-023` (Web `typecheck` heap + 4 ошибки):** `apps/web/package.json:9` (выровнять `--max-old-space-size` по замеренному минимуму без OOM Exit 134) + фикс 4 ошибок в `LostPatientsPanel`, `MarketingView`, `useOnlineBookingData`, `useMarketingRomiChannels`.
+  - **`ROT-027` (AI/152-ФЗ дефолт):** `apps/api/src/ai/privacy/aiPrivacyFirewall.ts:151,155,175,218,223` — закрыть остаток `anonymized_cloud` + `gemini_live` как дефолта до явного согласия клиники (`rf_only` / локальный STT; **требуется явное подтверждение владельца продукта** перед сменой дефолта).
+  - **`ROT-029` (PWA/Android хвост):** `apps/web/package.json:60` (удалить неиспользуемую зависимость `vite-plugin-pwa`) + пересинхронизация Android-ассетов (`cap sync`) из свежего `apps/web/dist` (снести ghost `sw.js`/`workbox`/`registerSW`).
+  - **`ROT-030` (`*Rub` float-детектор + остатки):** добавить детектор `*Rub`-арифметики в `scripts/lib/` и закрыть зафиксированные остатки в `billing`/`warranty`/`showcase` (`newTotalRubles`, `newServicePriceRub`, `roundKopecksToWholeRubles`).
+- **Техконтракт:**
+  1. Запрещено закрывать ROT расширением allowlist или ослаблением проверок — каждый счётчик доводится до честного `0`.
+  2. Для каждого из 5 пунктов фиксируется точная команда проверки, вернувшая `0` (по протоколу «3 шага» в `SYSTEMIC_ROT_RATCHET.md:118-126`).
+- **6G Acceptance & DoD:**
+  - `npm run check:test-safety = 0`, `npm run typecheck` (`0/0/0`, без OOM), `npm run check:backend-rot = 0`, `npm run check:ui-purity = 0`, обновлённые тесты по каждому подпакету = **`PASS`**, все 5 ROT → `✅ FIXED`.
+
+---
+
+## H-77 (`W76`) · ⏳ OPEN — Пакетная 4-State Визуальная Приёмка Долга «PNG Отложены» Перед `W30`
+
+- **Приоритет:** P1 (обязательный барьер перед `W30` 70-Screen E2E и `W31` 15 DoD; закрывает визуальный долг `ROT-026` / `MANDATE.md` §1)
+- **Точный скоуп:**
+  - Все домены `F*-Revived` и `L1-Solo-*` из `SYSTEMIC_ROT_RATCHET.md:17`, помеченные «визуальная приёмка НЕ заявляется» (`workspace`, `boot/visit`, `odontogram`, `ctPlanning`, `documents`, `prescriptions`, `shift`, `surgery`, `knowledge`, `mdlp`, `chat`, `inventory`, `telephony`, `network-hq`, `catalog`, `billing`, `warranty`, `booking`, `showcase`, `clinical`, `analytics`, `orthopedics`, `gnathology`, `recalls`, `dsd`, `scanner`, `integrations`, `pediatric`, `demo`, `layout`, `pwa/pages`, `mobile`, `onboarding`, `workspaceActions`, `views/handoff`, `lanQr`; *`schedule` уже принят с `ACCEPT` в `docs/proofs/schedule/`*)
+  - Инструментарий съёмки: [`scripts/visual-harness.mjs`](../../../scripts/visual-harness.mjs) + [`scripts/visual-presets.json`](../../../scripts/visual-presets.json) (`npm run proof:capture`) + `npm run check:ui-xray`
+- **Техконтракт (`MANDATE.md` §1, 4-State Proof):**
+  1. Съёмка выполняется на чистом живом стенде (`http://127.0.0.1:4100` API + `http://127.0.0.1:5173` Vite + реальный PG18) в 4 состояниях: `1440×900` Light/Dark + `390×844` Light/Dark.
+  2. Проверка DOM X-Ray (`0` блокеров: `0px` x-scroll, `>= 44×44px` тач-цели `<= 768px`, `1` Primary CTA, `0` обрезаний `...`, `0` дублей SVG ID, Darkroom для КЛКТ).
+  3. Каждый набор PNG инспектируется свежим лёгким субагентом-критиком `flash` (при контексте L1 `>= 150k` действует **жёсткий бан на прямой `read_file(*.png)`**). При `REJECT` дефект чинится и переснимается до `ACCEPT`.
+- **6G Acceptance & DoD:**
+  - `0` записей «визуальная приёмка НЕ заявляется» в `SYSTEMIC_ROT_RATCHET.md` без прикреплённого пути к свежим PNG и вердикта `flash ACCEPT`.
+  - `npm run check:ui-xray` = `0` блокеров по всем принятым пресетам, `docs/proofs/PROOFS_MANIFEST.json` обновлён.
