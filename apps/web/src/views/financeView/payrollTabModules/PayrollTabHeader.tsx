@@ -1,6 +1,6 @@
 import React from "react";
 import { Calculator, Calendar, Download, Printer, User } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../../components/ui";
+import { DenteButton, DenteDateInput, DenteSelect } from "../../../components/ui";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import type { PayrollDoctorOption } from "./types";
 
@@ -55,19 +55,21 @@ export function PayrollTabHeader({
 
 				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] flex-wrap">
 					<Calendar className="w-3.5 h-3.5 shrink-0" />
-					<input
-						type="date"
+					<DenteDateInput
+						mode="date"
 						value={periodStart}
-						onChange={(e) => onPeriodStartChange(e.target.value)}
-						className="h-8 px-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs w-[125px]"
+						onChange={onPeriodStartChange}
+						containerClassName="w-[125px] shrink-0"
+						className="h-8 px-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs"
 						aria-label="Начало расчетного периода"
 					/>
 					<span>—</span>
-					<input
-						type="date"
+					<DenteDateInput
+						mode="date"
 						value={periodEnd}
-						onChange={(e) => onPeriodEndChange(e.target.value)}
-						className="h-8 px-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs w-[125px]"
+						onChange={onPeriodEndChange}
+						containerClassName="w-[125px] shrink-0"
+						className="h-8 px-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs"
 						aria-label="Конец расчетного периода"
 					/>
 				</div>

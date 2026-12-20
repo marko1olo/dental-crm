@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, Delete, Eraser, FileSignature, Lock, ShieldCheck, Tablet } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
-import { DenteButton, DenteCard, DenteEmptyState, DenteMoney, DenteSegmented } from "../components/ui";
+import { DenteButton, DenteCard, DenteCheckbox, DenteEmptyState, DenteMoney, DenteSegmented } from "../components/ui";
 import { showToast } from "../components/GlobalToast";
 import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
 import { unlockStaffByPinApi } from "../services/authApi";
@@ -516,17 +516,16 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 									</p>
 								</div>
 
-								<label className="flex items-center gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] cursor-pointer min-h-[48px]">
-									<input
-										type="checkbox"
-										checked={consentConfirmed}
-										onChange={(e) => setConsentConfirmed(e.target.checked)}
-										className="w-5 h-5 accent-[var(--primary)]"
-									/>
-									<span className="text-sm text-[var(--ink)]">
-										Подтверждаю, что ознакомлен(а) с планом вмешательства и даю согласие на лечение
-									</span>
-								</label>
+								<DenteCheckbox
+									label={
+										<span className="text-sm text-[var(--ink)]">
+											Подтверждаю, что ознакомлен(а) с планом вмешательства и даю согласие на лечение
+										</span>
+									}
+									checked={consentConfirmed}
+									onChange={(e) => setConsentConfirmed(e.target.checked)}
+									className="flex items-center gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] cursor-pointer min-h-[48px]"
+								/>
 
 								<div className="space-y-2">
 									<div className="flex items-center justify-between gap-2">
