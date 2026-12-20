@@ -10,9 +10,15 @@ import { showToast } from "../../../GlobalToast";
 import {
 	calculateDoctorPieceRatePayout,
 	formatKopecksToRublesDisplay,
+	rublesToKopecks,
 	type DoctorCategoryPerformanceInput,
 	type DoctorPieceRatePayoutResult,
 } from "@dental/shared";
+
+/** Рубли из полей ввода → целые копейки канонично (неконечные → 0, отрицательные зажимаются в 0). */
+function rublesToNonNegativeKopecks(rub: number): number {
+	return Math.max(0, rublesToKopecks(Number.isFinite(rub) ? rub : 0));
+}
 import type { PieceRatePreset } from "./pieceRateTypes";
 
 export function useDoctorPieceRateCalculator() {
@@ -35,19 +41,19 @@ export function useDoctorPieceRateCalculator() {
 
 	const calculation: DoctorPieceRatePayoutResult = useMemo(() => {
 		const input: DoctorCategoryPerformanceInput = {
-			therapyRevenueKopecks: Math.max(0, Math.round(therapyRub * 100)),
+			therapyRevenueKopecks: rublesToNonNegativeKopecks(therapyRub),
 			therapyRatePct,
-			orthopedicsRevenueKopecks: Math.max(0, Math.round(orthopedicsRub * 100)),
+			orthopedicsRevenueKopecks: rublesToNonNegativeKopecks(orthopedicsRub),
 			orthopedicsRatePct,
-			surgeryRevenueKopecks: Math.max(0, Math.round(surgeryRub * 100)),
+			surgeryRevenueKopecks: rublesToNonNegativeKopecks(surgeryRub),
 			surgeryRatePct,
-			hygieneRevenueKopecks: Math.max(0, Math.round(hygieneRub * 100)),
+			hygieneRevenueKopecks: rublesToNonNegativeKopecks(hygieneRub),
 			hygieneRatePct,
-			labOrdersCostKopecks: Math.max(0, Math.round(labCostRub * 100)),
+			labOrdersCostKopecks: rublesToNonNegativeKopecks(labCostRub),
 			labDeductionPct,
-			materialCostKopecks: Math.max(0, Math.round(materialCostRub * 100)),
+			materialCostKopecks: rublesToNonNegativeKopecks(materialCostRub),
 			materialDeductionPct,
-			baseShiftSalaryKopecks: Math.max(0, Math.round(baseSalaryRub * 100)),
+			baseShiftSalaryKopecks: rublesToNonNegativeKopecks(baseSalaryRub),
 		};
 		return calculateDoctorPieceRatePayout(input);
 	}, [
@@ -79,10 +85,10 @@ export function useDoctorPieceRateCalculator() {
 		const reportText = [
 			"=== РАСЧЁТ СДЕЛЬНОЙ ОПЛАТЫ ТРУДА ВРАЧА ===",
 			`Общая выручка: ${fmt(calculation.totalRevenueKopecks)}`,
-			`— Терапия (${therapyRatePct}% от ${fmt(therapyRub * 100)}): ${fmt(calculation.accruedTherapyKopecks)}`,
-			`— Ортопедия (${orthopedicsRatePct}% от ${fmt(orthopedicsRub * 100)}): ${fmt(calculation.accruedOrthopedicsKopecks)}`,
-			`— Хирургия (${surgeryRatePct}% от ${fmt(surgeryRub * 100)}): ${fmt(calculation.accruedSurgeryKopecks)}`,
-			`— Гигиена (${hygieneRatePct}% от ${fmt(hygieneRub * 100)}): ${fmt(calculation.accruedHygieneKopecks)}`,
+			`— Терапия (${therapyRatePct}% от ${fmt(rublesToNonNegativeKopecks(therapyRub))}): ${fmt(calculation.accruedTherapyKopecks)}`,
+			`— Ортопедия (${orthopedicsRatePct}% от ${fmt(rublesToNonNegativeKopecks(orthopedicsRub))}): ${fmt(calculation.accruedOrthopedicsKopecks)}`,
+			`— Хирургия (${surgeryRatePct}% от ${fmt(rublesToNonNegativeKopecks(surgeryRub))}): ${fmt(calculation.accruedSurgeryKopecks)}`,
+			`— Гигиена (${hygieneRatePct}% от ${fmt(rublesToNonNegativeKopecks(hygieneRub))}): ${fmt(calculation.accruedHygieneKopecks)}`,
 			`Всего начислено комиссионных: ${fmt(calculation.grossAccruedCommissionKopecks)}`,
 			`Удержано ЗТЛ (${labDeductionPct}%): −${fmt(calculation.withheldLabKopecks)}`,
 			`Удержано материалов (${materialDeductionPct}%): −${fmt(calculation.withheldMaterialKopecks)}`,
