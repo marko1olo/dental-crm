@@ -61,7 +61,7 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
   documentDate,
   docType = 'act',
   patientName = 'Пациент',
-  patientId = '00000000-0000-0000-0000-000000000001',
+  patientId = '',
   patientPhone = '',
   patientAddress = '',
   doctorName = 'Врач стоматолог',
@@ -88,6 +88,11 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
     }
     if (items.length === 0) {
       showToast('Нет позиций для выгрузки в 1С', 'warning');
+      return;
+    }
+    const normalizedPatientId = patientId.trim();
+    if (!normalizedPatientId) {
+      showToast('Не указан идентификатор пациента для выгрузки в 1С', 'warning');
       return;
     }
 
@@ -119,7 +124,7 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
             docType,
             operationName: docType === 'act' ? 'Реализация медицинских услуг' : 'Заказ покупателя',
             patient: {
-              id: patientId,
+              id: normalizedPatientId,
               name: patientName,
               fullName: patientName,
               phone: patientPhone || null,

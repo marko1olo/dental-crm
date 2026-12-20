@@ -9,6 +9,7 @@ import {
 	parseKopecks,
 	sumKopecks,
 } from "@dental/shared";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import {
 	DocumentRenderContext,
@@ -105,6 +106,11 @@ export * from "./templates/postVisitTemplates.js";
 export * from "./templates/printLayoutTemplates.js";
 export * from "./templates/memosAndExtractsTemplates.js";
 export * from "./templates/statutoryTemplates.js";
+
+function hasDocumentDraftOrBlankFlag(payload: unknown): boolean {
+	if (!isPlainRecord(payload)) return false;
+	return Boolean(payload.isDraft) || Boolean(payload.isBlank);
+}
 
 const unresolvedPlaceholderPatterns = [
 	"заполнить",
@@ -259,8 +265,7 @@ export function documentIssueBlockReasonRaw(
 
 	const isDraftOrBlank =
 		document.status === "draft" ||
-		Boolean((document.payload as Record<string, unknown> | undefined)?.isDraft) ||
-		Boolean((document.payload as Record<string, unknown> | undefined)?.isBlank) ||
+		hasDocumentDraftOrBlankFlag(document.payload) ||
 		Boolean(context.isDraft) ||
 		isBlankPaidContract ||
 		isBlankInformedConsent;
@@ -398,8 +403,7 @@ export function documentIssueBlockReasonRaw(
 	const html = renderDocumentHtml(document, patient, context);
 	const isDraftOrBlankDoc =
 		document.status === "draft" ||
-		Boolean((document.payload as Record<string, unknown> | undefined)?.isDraft) ||
-		Boolean((document.payload as Record<string, unknown> | undefined)?.isBlank) ||
+		hasDocumentDraftOrBlankFlag(document.payload) ||
 		Boolean(context.isDraft) ||
 		isBlankPaidContract ||
 		isBlankInformedConsent;

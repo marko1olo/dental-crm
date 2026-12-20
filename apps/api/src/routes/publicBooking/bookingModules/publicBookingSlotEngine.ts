@@ -5,6 +5,7 @@ import {
 	parseReservationInstant,
 } from "../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	appointments,
 	chairs,
@@ -124,17 +125,27 @@ export async function calculateAvailableSlots(
 		.limit(1);
 
 	const timeZone = clinic?.timezone || DEFAULT_TIMEZONE;
-	const schedule = org.clinicSchedule as unknown;
+	const schedule: unknown = org.clinicSchedule;
 	const slotMinutes = (() => {
-		const raw = (schedule as Record<string, unknown> | null)?.defaultVisitMinutes;
-		return typeof raw === "number" && raw >= 5 && raw <= 240
-			? raw
+		const raw = isPlainRecord(schedule) ? schedule.defaultVisitMinutes : undefined;
+		return typeof raw === "number" && Number.isFinite(raw) && raw >= 5 && raw <= 240
+			? Math.round(raw)
 			: DEFAULT_SLOT_MINUTES;
 	})();
 
-	const [wy, wm, wd] = date
-		.split("-")
-		.map((n) => Number.parseInt(n, 10)) as [number, number, number];
+	const [wyStr, wmStr, wdStr] = date.split("-");
+	const wy = Number.parseInt(wyStr ?? "", 10);
+	const wm = Number.parseInt(wmStr ?? "", 10);
+	const wd = Number.parseInt(wdStr ?? "", 10);
+	if (!Number.isFinite(wy) || !Number.isFinite(wm) || !Number.isFinite(wd)) {
+		return {
+			success: false,
+			statusCode: 400,
+			error: "BookingDateInvalid",
+			message:
+				"Дату приёма сервер не разобрал. Выберите корректную дату в формате YYYY-MM-DD.",
+		};
+	}
 	const calendarWeekday = new Date(Date.UTC(wy, wm - 1, wd)).getUTCDay();
 	const clinicDaySchedule = resolveDaySchedule(schedule, calendarWeekday);
 

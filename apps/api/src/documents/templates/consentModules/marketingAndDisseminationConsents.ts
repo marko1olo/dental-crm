@@ -1,4 +1,5 @@
 import { type GeneratedDocument, type Patient } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	escapeHtml,
 	patientIdentityDocument,
@@ -16,7 +17,7 @@ export function marketingCommunicationsConsent(
 	document: GeneratedDocument,
 	patient: Patient,
 ): string {
-	const rawPayload = document.payload as Record<string, unknown> | undefined;
+	const rawPayload = isPlainRecord(document.payload) ? document.payload : undefined;
 	const operatorName =
 		typeof rawPayload?.operatorLegalName === "string" && rawPayload.operatorLegalName.trim()
 			? rawPayload.operatorLegalName.trim()
@@ -58,7 +59,7 @@ export function personalDataDisseminationConsent(
 	document: GeneratedDocument,
 	patient: Patient,
 ): string {
-	const rawPayload = document.payload as Record<string, unknown> | undefined;
+	const rawPayload = isPlainRecord(document.payload) ? document.payload : undefined;
 	const operatorName =
 		typeof rawPayload?.operatorLegalName === "string" && rawPayload.operatorLegalName.trim()
 			? rawPayload.operatorLegalName.trim()

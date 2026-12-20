@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { resolveMedflexClinicOrganizationId } from "../../../security/publicTokenResolver.js";
 import {
 	medflexDoctorMappings,
@@ -246,7 +247,9 @@ export async function getMedflexDoctorMappings(
 			staffId: staff.id,
 			fullName: staff.fullName,
 			role: staff.role,
-			specialties: Array.isArray(staff.specialties) ? (staff.specialties as string[]) : [],
+			specialties: Array.isArray(staff.specialties)
+				? staff.specialties.filter((s): s is string => typeof s === "string")
+				: [],
 			externalDoctorId: mapping?.externalDoctorId ?? "",
 			isSyncEnabled: mapping?.isSyncEnabled ?? true,
 		};
@@ -370,7 +373,7 @@ const MEDFLEX_PII_KEYS = new Set([
 export function sanitizeMedflexWebhookPayload(
 	payload: unknown,
 ): Record<string, unknown> {
-	if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+	if (!isPlainRecord(payload) || payload instanceof Date) {
 		return {};
 	}
 
@@ -378,22 +381,28 @@ export function sanitizeMedflexWebhookPayload(
 		if (Array.isArray(value)) {
 			return value.map((item) => sanitizeValue(item));
 		}
-		if (value && typeof value === "object") {
-			const source = value as Record<string, unknown>;
-			const result: Record<string, unknown> = {};
-			for (const [key, val] of Object.entries(source)) {
-				if (MEDFLEX_PII_KEYS.has(key.toLowerCase())) {
-					result[key] = "[redacted]";
-				} else {
-					result[key] = sanitizeValue(val);
-				}
-			}
-			return result;
+		if (value instanceof Date) {
+			return value.toISOString();
+		}
+		if (isPlainRecord(value)) {
+			return sanitizeRecord(value);
 		}
 		return value;
 	};
 
-	return sanitizeValue(payload) as Record<string, unknown>;
+	const sanitizeRecord = (source: Record<string, unknown>): Record<string, unknown> => {
+		const result: Record<string, unknown> = {};
+		for (const [key, val] of Object.entries(source)) {
+			if (MEDFLEX_PII_KEYS.has(key.toLowerCase())) {
+				result[key] = "[redacted]";
+			} else {
+				result[key] = sanitizeValue(val);
+			}
+		}
+		return result;
+	};
+
+	return sanitizeRecord(payload);
 }
 
 export async function recordMedflexWebhookLog(

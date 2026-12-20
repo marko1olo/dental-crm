@@ -55,8 +55,12 @@ export function mapDashboardContextToQueue(
 	);
 	const defaultCurator = staffCurators[0] ?? null;
 
-	return plans.map((plan) => {
+	return plans.flatMap((plan) => {
 		const patient = patients.find((p) => p.id === plan.patientId);
+		const resolvedPatientId = (plan.patientId || patient?.id || "").trim();
+		if (!resolvedPatientId) {
+			return [];
+		}
 		const adminProf = patient?.administrativeProfile;
 		const curatorId = adminProf?.curatorId || defaultCurator?.id || null;
 		const curatorName =
@@ -95,8 +99,8 @@ export function mapDashboardContextToQueue(
 			attentionFlags.push("requires_followup_call");
 		}
 
-		return {
-			patientId: plan.patientId || patient?.id || "00000000-0000-0000-0000-000000000000",
+		return [{
+			patientId: resolvedPatientId,
 			patientFullName: patient?.fullName || "Пациент клиники",
 			patientPhone: patient?.phone || null,
 			patientEmail: patient?.email || null,
@@ -120,6 +124,6 @@ export function mapDashboardContextToQueue(
 			priorityScore: Math.min(100, Math.max(10, 50 + (days > 4 ? 20 : 0) + (priceRub > 150_000 ? 15 : 0))),
 			attentionFlags,
 			notes: adminProf?.curatorNotes || null,
-		};
+		}];
 	});
 }

@@ -150,6 +150,9 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 			return serverXml;
 		}
 		try {
+			if (!p.patientId.trim()) {
+				return "<!-- Укажите пациента для формирования индивидуального XML 1С (или обновите пакет из БД за период) -->";
+			}
 			const exportParams = buildOneCExportParams({
 				actNumber, docDate, docType, clinicName: p.clinicName, clinicInn: p.clinicInn,
 				clinicKpp: p.clinicKpp, patientId: p.patientId, patientName: p.patientName,
@@ -183,6 +186,11 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 	const handleDownloadXml = () => {
 		if (!generatedXml || generatedXml.startsWith("<!-- Ошибка")) {
 			showToast("Ошибка в структуре XML для 1С", "error");
+			return;
+		}
+		const isClientExport = !(serverXml && p.items.length === 0);
+		if (isClientExport && !p.patientId.trim()) {
+			showToast("Не указан идентификатор пациента для выгрузки в 1С", "warning");
 			return;
 		}
 		const filename =
