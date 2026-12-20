@@ -4,7 +4,6 @@ import {
 	type GeneratedDocument,
 	kopecksToRubles,
 	type Patient,
-	rublesToKopecks,
 } from "@dental/shared";
 import {
 	Archive,
@@ -27,6 +26,7 @@ import {
 	DenteTextarea,
 } from "../../../components/ui";
 import { showToast } from "../../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../../components/ui/CopyableValue";
 import {
 	buildJudicialDossier,
 	createEmkCopyRequest,
@@ -52,6 +52,7 @@ import type {
 	OrthoCourseRow,
 	OrthoHandoverAct,
 } from "../medlegalSchemas";
+import { validateOrthoHandoverAmounts } from "../medlegalW40bHelpers";
 
 type QuickSection = "signing" | "copies" | "vault" | "ortho";
 
@@ -145,6 +146,13 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 		setLastPacketToken(null);
 		setLastPacketSummary(null);
 		setLastAuditNote(null);
+		setError(null);
+		setHandoverReason("Переезд пациента в другой город");
+		setContractRub("180000");
+		setPaidRub("120000");
+		setIncurredRub("85000");
+		setDoctorEarnedRub("35000");
+		setOrthoNotes("");
 	}, [patient.id, patient.fullName, patient.phone]);
 
 	useEffect(() => {
@@ -261,16 +269,20 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 		}
 	};
 
-	const previewTotalKop = rublesToKopecks(Number(contractRub.replace(",", ".")) || 0);
-	const previewPaidKop = rublesToKopecks(Number(paidRub.replace(",", ".")) || 0);
-	const previewIncurredKop = rublesToKopecks(Number(incurredRub.replace(",", ".")) || 0);
-	const previewDoctorEarnedKop = rublesToKopecks(Number(doctorEarnedRub.replace(",", ".")) || 0);
-	const orthoPreview = calculateOrthoHandoverFinancials({
-		totalCoursePriceKopecks: previewTotalKop,
-		totalPaidKopecks: previewPaidKop,
-		incurredActualCostKopecks: previewIncurredKop,
-		doctorEarnedKopecks: previewDoctorEarnedKop,
+	const orthoAmountsValidation = validateOrthoHandoverAmounts({
+		contractRub,
+		paidRub,
+		incurredRub,
+		doctorEarnedRub,
 	});
+	const orthoPreview = orthoAmountsValidation.ok
+		? calculateOrthoHandoverFinancials({
+				totalCoursePriceKopecks: orthoAmountsValidation.totalCoursePriceKopecks,
+				totalPaidKopecks: orthoAmountsValidation.totalPaidKopecks,
+				incurredActualCostKopecks: orthoAmountsValidation.incurredActualCostKopecks,
+				doctorEarnedKopecks: orthoAmountsValidation.doctorEarnedKopecks,
+			})
+		: null;
 
 	const handleCreateOrthoAct = async () => {
 		if (!isUuidString(orthoCourseId)) {
@@ -279,6 +291,10 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 		}
 		if (!handoverReason.trim()) {
 			setError("Укажите основание передачи лечения.");
+			return;
+		}
+		if (!orthoAmountsValidation.ok) {
+			setError(orthoAmountsValidation.error);
 			return;
 		}
 		setBusy(true);
@@ -293,10 +309,10 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 					remainingMilestonesCount: 0,
 					notes: orthoNotes.trim() || null,
 				},
-				totalCoursePriceKopecks: previewTotalKop,
-				totalPaidKopecks: previewPaidKop,
-				incurredActualCostKopecks: previewIncurredKop,
-				doctorEarnedKopecks: previewDoctorEarnedKop,
+				totalCoursePriceKopecks: orthoAmountsValidation.totalCoursePriceKopecks,
+				totalPaidKopecks: orthoAmountsValidation.totalPaidKopecks,
+				incurredActualCostKopecks: orthoAmountsValidation.incurredActualCostKopecks,
+				doctorEarnedKopecks: orthoAmountsValidation.doctorEarnedKopecks,
 			});
 			await loadSectionData("ortho");
 			showToast("Акт передачи ортодонтического лечения сохранён", "success", 3500);
@@ -410,10 +426,15 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 											variant="ghost"
 											size="sm"
 											onClick={() => {
-												if (typeof navigator !== "undefined" && navigator.clipboard) {
-													void navigator.clipboard.writeText(packetUrl);
-													showToast("Ссылка скопирована", "success", 2000);
-												}
+												void copyToClinicClipboard(packetUrl).then((copied) => {
+													showToast(
+														copied
+															? "Ссылка скопирована"
+															: "Не удалось скопировать автоматически — выделите ссылку вручную",
+														copied ? "success" : "warning",
+														2500,
+													);
+												});
 											}}
 										>
 											Скопировать ссылку
@@ -649,17 +670,23 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 							onChange={(e) => setOrthoNotes(e.target.value)}
 						/>
 						<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs">
-							<div className="flex flex-wrap items-center gap-3">
-								<span>
-									Расходы: <DenteMoney kopecks={orthoPreview.incurredActualCostKopecks} size="sm" />
+							{orthoPreview ? (
+								<div className="flex flex-wrap items-center gap-3">
+									<span>
+										Расходы: <DenteMoney kopecks={orthoPreview.incurredActualCostKopecks} size="sm" />
+									</span>
+									<span>
+										К возврату: <DenteMoney kopecks={orthoPreview.refundDueToPatientKopecks} size="sm" />
+									</span>
+									<span>
+										К доплате: <DenteMoney kopecks={orthoPreview.patientAdditionalDueKopecks} size="sm" />
+									</span>
+								</div>
+							) : (
+								<span className="text-[var(--bad-fg)] font-medium">
+									{orthoAmountsValidation.ok ? "" : orthoAmountsValidation.error}
 								</span>
-								<span>
-									К возврату: <DenteMoney kopecks={orthoPreview.refundDueToPatientKopecks} size="sm" />
-								</span>
-								<span>
-									К доплате: <DenteMoney kopecks={orthoPreview.patientAdditionalDueKopecks} size="sm" />
-								</span>
-							</div>
+							)}
 							<DenteButton
 								type="button"
 								variant="secondary"

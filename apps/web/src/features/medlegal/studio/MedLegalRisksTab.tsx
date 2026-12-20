@@ -17,6 +17,8 @@ import type {
 	DailyEvidenceDigest,
 } from "../medlegalSchemas";
 import type { StudioPatientOption } from "./MedLegalClaimsAndVaultTab";
+import { useAppStore } from "../../../store/appStore";
+import { resolveClinicTodayDateKey } from "../medlegalW40bHelpers";
 
 function formatProfileLabelRu(profile: string): string {
 	switch (profile) {
@@ -40,23 +42,18 @@ export interface MedLegalRisksTabProps {
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
 }
 
-function getLocalTodayYmd(): string {
-	const d = new Date();
-	const y = d.getFullYear();
-	const m = String(d.getMonth() + 1).padStart(2, "0");
-	const day = String(d.getDate()).padStart(2, "0");
-	return `${y}-${m}-${day}`;
-}
-
 export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 	patients = [],
 	onOpenPatientCard,
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
 	const patientNameById = useMemo(
 		() => new Map(patients.map((p) => [p.id, p.fullName])),
 		[patients],
 	);
-	const [dateYmd, setDateYmd] = useState(getLocalTodayYmd);
+	const [dateYmd, setDateYmd] = useState(() => resolveClinicTodayDateKey(clinicTimezone));
 	const [threshold, setThreshold] = useState("100");
 	const [digest, setDigest] = useState<DailyEvidenceDigest | null>(null);
 	const [loading, setLoading] = useState(false);

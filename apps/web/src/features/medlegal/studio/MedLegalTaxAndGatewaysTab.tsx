@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { rublesToKopecks } from "@dental/shared";
 import {
 	Download,
 	FileSpreadsheet,
@@ -45,6 +44,11 @@ import type {
 	TaxDeductionSubmissionRecord,
 } from "../medlegalSchemas";
 import type { StudioPatientOption } from "./MedLegalClaimsAndVaultTab";
+import { useAppStore } from "../../../store/appStore";
+import {
+	resolveClinicCalendarYear,
+	validateTaxCorrectionAmounts,
+} from "../medlegalW40bHelpers";
 
 type SubMode = "tax" | "protocols" | "labeling";
 
@@ -62,7 +66,10 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 	const [error, setError] = useState<string | null>(null);
 
 	// Tax deduction state
-	const currentYear = new Date().getFullYear();
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
+	const currentYear = resolveClinicCalendarYear(new Date(), clinicTimezone);
 	const [taxYear, setTaxYear] = useState(String(currentYear));
 	const [selectedPatientId, setSelectedPatientId] = useState(
 		initialPatientId && isUuidString(initialPatientId)
@@ -146,7 +153,7 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 					if (p.amountKopecks <= 0) return false;
 					const dateIso = p.paidAt ?? p.createdAt;
 					if (!dateIso) return true;
-					return new Date(dateIso).getUTCFullYear() === parsedYear;
+					return resolveClinicCalendarYear(dateIso, clinicTimezone) === parsedYear;
 				})
 				.map((p) => p.id);
 
@@ -186,22 +193,35 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 		}
 	};
 
+	const closeCorrectionPanel = useCallback(() => {
+		setCorrectingId(null);
+		setRefundCode1Rub("0");
+		setRefundCode2Rub("0");
+		setCorrectionReason("Возврат оплаты пациенту");
+		setError(null);
+	}, []);
+
 	const handleSubmitCorrection = async (submissionId: string, forceCancel999: boolean) => {
+		const validated = validateTaxCorrectionAmounts({
+			forceCancel999,
+			refundCode1Rub,
+			refundCode2Rub,
+		});
+		if (!validated.ok) {
+			setError(validated.error);
+			return;
+		}
 		setBusy(true);
 		setError(null);
 		try {
 			const trimmedReason = correctionReason.trim();
 			await issueTaxDeductionCorrection(submissionId, {
-				refundedCode1Kopecks: forceCancel999
-					? 0
-					: Number(rublesToKopecks(Number(refundCode1Rub.replace(",", ".")) || 0)),
-				refundedCode2Kopecks: forceCancel999
-					? 0
-					: Number(rublesToKopecks(Number(refundCode2Rub.replace(",", ".")) || 0)),
+				refundedCode1Kopecks: validated.refundedCode1Kopecks,
+				refundedCode2Kopecks: validated.refundedCode2Kopecks,
 				forceCancel999,
 				...(trimmedReason ? { reason: trimmedReason } : {}),
 			});
-			setCorrectingId(null);
+			closeCorrectionPanel();
 			showToast(
 				forceCancel999 ? "Справка аннулирована" : "Корректирующая справка сформирована",
 				"success",
@@ -360,9 +380,17 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 							type="button"
 							variant="ghost"
 							size="sm"
-							onClick={() =>
-								setCorrectingId((prev) => (prev === row.id ? null : row.id))
-							}
+							onClick={() => {
+								if (correctingId === row.id) {
+									closeCorrectionPanel();
+								} else {
+									setRefundCode1Rub("0");
+									setRefundCode2Rub("0");
+									setCorrectionReason("Возврат оплаты пациенту");
+									setError(null);
+									setCorrectingId(row.id);
+								}
+							}}
 						>
 							Коррекция
 						</DenteButton>
@@ -570,7 +598,7 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 								/>
 							</div>
 							<div className="flex flex-wrap justify-end gap-2">
-								<DenteButton type="button" variant="ghost" size="sm" onClick={() => setCorrectingId(null)}>
+								<DenteButton type="button" variant="ghost" size="sm" onClick={closeCorrectionPanel}>
 									Отмена
 								</DenteButton>
 								<DenteButton
