@@ -1,7 +1,7 @@
 import { Code, Copy, ExternalLink, Globe } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../GlobalToast";
-import { DenteButton, DenteInput, DenteTextarea } from "../../ui";
+import { copyToClinicClipboard, DenteButton, DenteInput, DenteTextarea } from "../../ui";
 
 interface Props {
 	bookingUrl: string;
@@ -12,15 +12,23 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 	const [showEmbedCode, setShowEmbedCode] = useState(false);
 
 	const handleCopy = () => {
-		navigator.clipboard.writeText(bookingUrl);
-		showToast("Ссылка на онлайн-запись скопирована", "success");
+		void copyToClinicClipboard(bookingUrl).then((copied) => {
+			showToast(
+				copied ? "Ссылка на онлайн-запись скопирована" : "Не удалось скопировать ссылку на онлайн-запись",
+				copied ? "success" : "warning",
+			);
+		});
 	};
 
 	const iframeCode = `<iframe src="${bookingUrl}" width="100%" height="700" frameborder="0" style="border-radius: 16px;"></iframe>`;
 
 	const handleCopyEmbed = () => {
-		navigator.clipboard.writeText(iframeCode);
-		showToast("HTML-код виджета скопирован", "success");
+		void copyToClinicClipboard(iframeCode).then((copied) => {
+			showToast(
+				copied ? "HTML-код виджета скопирован" : "Не удалось скопировать HTML-код виджета",
+				copied ? "success" : "warning",
+			);
+		});
 	};
 
 	return (

@@ -7,6 +7,7 @@
 
 import { useMemo, useState } from "react";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui";
 import {
 	calculateDoctorPieceRatePayout,
 	formatKopecksToRublesDisplay,
@@ -97,8 +98,14 @@ export function useDoctorPieceRateCalculator() {
 			`ИТОГО К ВЫПЛАТЕ ВРАЧУ: ${fmt(calculation.netPayoutKopecks)}`,
 			`Маржинальный доход клиники: ${fmt(calculation.totalRevenueKopecks - calculation.netPayoutKopecks)} (${calculation.clinicMarginPct}%)`,
 		].join("\n");
-		navigator.clipboard.writeText(reportText);
-		showToast("Ведомость сдельной оплаты скопирована в буфер", "success");
+		void copyToClinicClipboard(reportText).then((copied) => {
+			showToast(
+				copied
+					? "Ведомость сдельной оплаты скопирована в буфер"
+					: "Не удалось скопировать ведомость в буфер",
+				copied ? "success" : "warning",
+			);
+		});
 	};
 
 	return {

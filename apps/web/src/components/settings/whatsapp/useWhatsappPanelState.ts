@@ -6,6 +6,7 @@ import {
 	settingsRequestRawResult,
 } from "../../../services/settingsApi.js";
 import { showToast } from "../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../ui";
 import type { GatewayMode, QrProvider, WabaTestResult } from "./types.js";
 
 export interface UseWhatsappPanelStateParams {
@@ -47,8 +48,12 @@ export function useWhatsappPanelState({
 			: "https://clinic.example.com/api/whatsapp/webhook";
 
 	const copyWebhook = useCallback(() => {
-		void navigator.clipboard.writeText(webhookUrl);
-		showToast("Webhook URL скопирован", "info");
+		void copyToClinicClipboard(webhookUrl).then((copied) => {
+			showToast(
+				copied ? "Webhook URL скопирован" : "Не удалось скопировать Webhook URL",
+				copied ? "info" : "warning",
+			);
+		});
 	}, [webhookUrl]);
 
 	// Запуск / Обновление QR-сессии

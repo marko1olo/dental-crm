@@ -96,6 +96,7 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 				<DenteInput
 					label="Ответственный сотрудник ЦСО"
 					type="text"
+					placeholder="Например, ФИО медсестры ЦСО"
 					value={responsibleStaff}
 					onChange={(e) => onResponsibleStaffChange(e.target.value)}
 				/>

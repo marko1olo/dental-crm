@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { generateQrCodeSvg } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
+import { copyToClinicClipboard, DenteButton } from "../../ui";
 import { BotOnboardingWizard } from "./BotOnboardingWizard";
 import {
 	BotMessagePreviewCard,
@@ -85,16 +85,14 @@ export function BotStudioModal({
 	if (!isOpen) return null;
 
 	const handleCopyBotLink = async () => {
-		try {
-			if (typeof navigator !== "undefined" && navigator.clipboard) {
-				await navigator.clipboard.writeText(botLink);
-			}
-			setCopiedLink(true);
-			showToast("Ссылка на бота клиники скопирована", "success");
-			setTimeout(() => setCopiedLink(false), 2500);
-		} catch {
+		const copied = await copyToClinicClipboard(botLink);
+		if (!copied) {
 			showToast("Не удалось скопировать ссылку", "warning");
+			return;
 		}
+		setCopiedLink(true);
+		showToast("Ссылка на бота клиники скопирована", "success");
+		setTimeout(() => setCopiedLink(false), 2500);
 	};
 
 	return (

@@ -9,7 +9,7 @@ import {
 	Unlink,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
-import { DenteButton, DenteInput } from "../../ui";
+import { copyToClinicClipboard, DenteButton, DenteInput } from "../../ui";
 import { WhatsappQrInstructionsAccordion } from "./WhatsappQrInstructionsAccordion.js";
 import type { QrProvider } from "./types.js";
 
@@ -289,6 +289,7 @@ export function WhatsappInstanceConnectionCard({
 									8-значный код сопряжения:
 								</span>
 								<div
+									data-testid="whatsapp-pairing-code-value"
 									style={{
 										fontFamily: "monospace",
 										fontSize: "22px",
@@ -297,16 +298,26 @@ export function WhatsappInstanceConnectionCard({
 										letterSpacing: "2px",
 									}}
 								>
-									{pairingCode || "7A4K-9M2N"}
+									{pairingCode?.trim() || "—"}
 								</div>
 								<DenteButton
 									type="button"
 									variant="secondary"
 									size="sm"
 									className="w-full"
+									data-testid="whatsapp-copy-pairing-code-btn"
 									onClick={() => {
-										void navigator.clipboard.writeText(pairingCode || "7A4K-9M2N");
-										showToast("Код скопирован", "info");
+										const normalizedCode = pairingCode?.trim() ?? "";
+										if (!normalizedCode) {
+											showToast("Код сопряжения ещё не получен — обновите сессию", "warning");
+											return;
+										}
+										void copyToClinicClipboard(normalizedCode).then((copied) => {
+											showToast(
+												copied ? "Код сопряжения скопирован" : "Не удалось скопировать код",
+												copied ? "info" : "warning",
+											);
+										});
 									}}
 									leftIcon={<Copy size={12} />}
 								>

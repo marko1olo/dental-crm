@@ -28,6 +28,7 @@ import {
 } from "../../../services/settingsApi";
 import { showToast } from "../../GlobalToast";
 import {
+	copyToClinicClipboard,
 	DenteBadge,
 	DenteButton,
 	DenteCheckbox,
@@ -189,12 +190,15 @@ export const MedflexSettingsTab: React.FC = () => {
 	}, [loadData]);
 
 	const handleCopy = (text: string, fieldKey: string) => {
-		if (navigator.clipboard) {
-			void navigator.clipboard.writeText(text);
+		void copyToClinicClipboard(text).then((copied) => {
+			if (!copied) {
+				showToast("Не удалось скопировать ссылку в буфер обмена", "warning");
+				return;
+			}
 			setCopiedField(fieldKey);
 			showToast("Ссылка скопирована в буфер обмена", "success");
 			setTimeout(() => setCopiedField(null), 2000);
-		}
+		});
 	};
 
 	const handleGenerateSecret = async () => {

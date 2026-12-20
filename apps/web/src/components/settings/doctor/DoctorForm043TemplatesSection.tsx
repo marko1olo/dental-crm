@@ -10,7 +10,7 @@ import { Copy, FileText } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
+import { copyToClinicClipboard, DenteButton } from "../../ui";
 import {
 	buildContextFromDoctorPreferences,
 	extractTemplateTags,
@@ -73,8 +73,14 @@ export function DoctorForm043TemplatesSection() {
 	if (!currentTemplate) return null;
 
 	const handleCopyFullDiary = () => {
-		navigator.clipboard.writeText(fullDiaryText);
-		showToast(`Протокол «${currentTemplate.title}» скопирован в буфер с заполненными тегами`, "success");
+		void copyToClinicClipboard(fullDiaryText).then((copied) => {
+			showToast(
+				copied
+					? `Протокол «${currentTemplate.title}» скопирован в буфер с заполненными тегами`
+					: "Не удалось скопировать шаблон протокола",
+				copied ? "success" : "warning",
+			);
+		});
 	};
 
 	return (

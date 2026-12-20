@@ -315,8 +315,15 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 	};
 
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
-	const handleExportCsv = () => exportCatalogToCsvDownload(typedServiceCatalog);
-	const handlePrintPricelist = () => printPricelistA4(dashboard?.clinicSettings, modalInitialItems);
+	const rawClinicTimezone =
+		dashboard?.clinicSettings?.profile?.timezone ??
+		dashboard?.clinicSettings?.timezone;
+	const resolvedCsvTimezone =
+		typeof rawClinicTimezone === "string" ? rawClinicTimezone : undefined;
+	const handleExportCsv = () =>
+		exportCatalogToCsvDownload(typedServiceCatalog, resolvedCsvTimezone);
+	const handlePrintPricelist = () =>
+		printPricelistA4(dashboard?.clinicSettings, modalInitialItems, resolvedCsvTimezone);
 
 	const handleImportCsvFile = async (e: ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];

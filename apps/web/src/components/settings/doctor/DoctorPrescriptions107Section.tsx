@@ -14,7 +14,7 @@ import {
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
+import { copyToClinicClipboard, DenteButton } from "../../ui";
 import { DoctorPrescriptions107Card } from "./DoctorPrescriptions107Card";
 import { DoctorPrescriptions107Grid } from "./DoctorPrescriptions107Grid";
 
@@ -48,8 +48,14 @@ export function DoctorPrescriptions107Section() {
 	if (!currentMed) return null;
 
 	const handleCopyLatin = () => {
-		navigator.clipboard.writeText(currentMed.rpLatin);
-		showToast(`Рецепт на латыни для «${currentMed.tradeName}» скопирован`, "success");
+		void copyToClinicClipboard(currentMed.rpLatin).then((copied) => {
+			showToast(
+				copied
+					? `Рецепт на латыни для «${currentMed.tradeName}» скопирован`
+					: "Не удалось скопировать пропись рецепта",
+				copied ? "success" : "warning",
+			);
+		});
 	};
 
 	return (

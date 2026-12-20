@@ -22,7 +22,7 @@ import {
 	MessengerRoutingRules,
 	messengerRoutingChanged,
 } from "./MessengerRoutingRules.js";
-import { DenteButton, DenteInput, DenteSwitch } from "../ui";
+import { copyToClinicClipboard, DenteButton, DenteInput, DenteSwitch } from "../ui";
 
 export const MAX_FEATURE_LABELS: Record<string, string> = {
 	chat: "Входящие сообщения и чат",
@@ -118,7 +118,12 @@ export function MaxSettingsPanel({
 		: `${window.location.origin}/api/max/webhook`;
 
 	const copyWebhook = () => {
-		void navigator.clipboard.writeText(myWebhookUrl);
+		void copyToClinicClipboard(myWebhookUrl).then((copied) => {
+			showToast(
+				copied ? "Адрес уведомлений скопирован" : "Не удалось скопировать адрес уведомлений",
+				copied ? "info" : "warning",
+			);
+		});
 	};
 
 	/*

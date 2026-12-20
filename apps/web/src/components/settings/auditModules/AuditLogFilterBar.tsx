@@ -9,6 +9,7 @@
 
 import React from "react";
 import { Search, X } from "lucide-react";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export interface StaffAuditRow {
@@ -124,7 +125,11 @@ export const CRITICAL_OPERATION_FILTERS = [
 ] as const;
 
 export function normalizeAuditRow(raw: Record<string, unknown>): StaffAuditRow {
-	const details = (raw.details || raw.meta || {}) as Record<string, unknown>;
+	const details = isPlainRecord(raw.details)
+		? raw.details
+		: isPlainRecord(raw.meta)
+			? raw.meta
+			: {};
 	const actionType = String(raw.actionType || raw.action || raw.eventType || "custom_action");
 	const id = String(raw.id || `audit-${Date.now()}-${Math.random()}`);
 	const timestamp = String(
@@ -152,14 +157,8 @@ export function normalizeAuditRow(raw: Record<string, unknown>): StaffAuditRow {
 		typeof details.amountKopecks === "number" ? details.amountKopecks : null;
 	const discountPercent =
 		typeof details.discountPercent === "number" ? details.discountPercent : null;
-	const oldState =
-		details.oldState && typeof details.oldState === "object"
-			? (details.oldState as Record<string, unknown>)
-			: null;
-	const newState =
-		details.newState && typeof details.newState === "object"
-			? (details.newState as Record<string, unknown>)
-			: null;
+	const oldState = isPlainRecord(details.oldState) ? details.oldState : null;
+	const newState = isPlainRecord(details.newState) ? details.newState : null;
 
 	return {
 		id,

@@ -30,6 +30,8 @@ export function BotTokenStep({
 	statusMessage,
 	onVerifyConnection,
 	tokenInputId,
+	configsLoadError,
+	onRetryLoadConfigs,
 }: BotTokenStepProps) {
 	return (
 		<div className="bot-wizard-step-pane">
@@ -40,6 +42,21 @@ export function BotTokenStep({
 					Подключите бота по инструкции. Выберите мессенджер, в котором общаются ваши пациенты:
 				</p>
 			</div>
+
+			{configsLoadError && (
+				<div
+					className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-xs text-[var(--ink)]"
+					role="alert"
+					data-testid="bot-configs-load-error"
+				>
+					<span>{configsLoadError}</span>
+					{onRetryLoadConfigs && (
+						<DenteButton type="button" variant="secondary" size="sm" onClick={onRetryLoadConfigs}>
+							<span>Повторить</span>
+						</DenteButton>
+					)}
+				</div>
+			)}
 
 			{/* 4 Channel Selector Cards */}
 			<div className="bot-channels-grid">

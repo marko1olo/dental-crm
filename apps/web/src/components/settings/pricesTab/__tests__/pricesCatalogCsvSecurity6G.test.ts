@@ -173,9 +173,10 @@ describe("Prices Tab CSV Export — Formula Injection & RFC 4180 (H-33 Phase 2)"
 		const catalog = [makeCatalogItem({ title: "=CMD('evil')" })];
 
 		assert.throws(
-			() => exportCatalogToCsvDownload(catalog),
+			() => exportCatalogToCsvDownload(catalog, "Asia/Kamchatka", new Date("2026-12-07T22:30:00.000Z")),
 			/Blocked download in headless test/,
 		);
+		assert.equal(fakeLink.download, "dente_pricelist_2026-12-08.csv");
 		assert.equal(appended, true);
 		assert.equal(removed, true);
 		assert.deepEqual(revokedUrls, ["blob:dente-csv-test-1"]);

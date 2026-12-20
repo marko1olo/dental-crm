@@ -1,4 +1,4 @@
-import { useState, useEffect, useId, useMemo } from "react";
+import { useState, useEffect, useId, useMemo, useCallback, useRef } from "react";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { useAppStore } from "../../../../store/appStore";
 import { CLINICAL_BOT_PRESETS, type BotPreset, type BotTone } from "../telegramBotPresets";
@@ -12,6 +12,36 @@ import {
 	settingsRequestRawResult,
 } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
+
+export interface SavedBotChannelSummary {
+	readonly isActive: boolean;
+	readonly hasToken: boolean;
+	readonly botUsername?: string | undefined;
+}
+
+export type SavedBotConfigsMap = Partial<Record<BotChannelType, SavedBotChannelSummary>>;
+
+export function parseSavedBotConfigsPayload(raw: unknown): SavedBotConfigsMap | null {
+	if (!isPlainRecord(raw)) return null;
+	const parsed: SavedBotConfigsMap = {};
+	const channels: readonly BotChannelType[] = ["telegram", "vk", "whatsapp", "max"];
+	for (const ch of channels) {
+		const node = raw[ch];
+		if (!isPlainRecord(node)) continue;
+		const isActive = node.isActive === true;
+		const hasToken = typeof node.tokenMasked === "string" && node.tokenMasked.trim().length > 0;
+		const botUsername =
+			typeof node.botUsername === "string" && node.botUsername.trim().length > 0
+				? node.botUsername.trim()
+				: undefined;
+		parsed[ch] = {
+			isActive,
+			hasToken,
+			...(botUsername !== undefined ? { botUsername } : {}),
+		};
+	}
+	return parsed;
+}
 
 const CHANNEL_LABELS: Record<string, string> = {
 	telegram: "Telegram",
@@ -100,6 +130,7 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 	const [activeChannel, setActiveChannel] = useState<BotChannelType>(channel);
 
 	const handleSelectChannel = (newChannel: BotChannelType) => {
+		userEditedConnectionRef.current = false;
 		setActiveChannel(newChannel);
 		if (onChannelChange) onChannelChange(newChannel);
 	};
@@ -166,6 +197,99 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 	const [isLaunching, setIsLaunching] = useState<boolean>(false);
 	const [liveNotice, setLiveNotice] = useState<string | null>(null);
 	const [liveLeads, setLiveLeads] = useState<BotLeadItem[]>(DEFAULT_LEADS);
+	const [savedConfigs, setSavedConfigs] = useState<SavedBotConfigsMap | null>(null);
+	const [configsLoadError, setConfigsLoadError] = useState<string | null>(null);
+	const userEditedConnectionRef = useRef<boolean>(false);
+	const activeChannelRef = useRef<BotChannelType>(channel);
+	activeChannelRef.current = activeChannel;
+
+	const applySavedChannelState = useCallback(
+		(targetChannel: BotChannelType, configs: SavedBotConfigsMap | null) => {
+			if (!configs) return;
+			const entry = configs[targetChannel];
+			if (!entry) {
+				setIsBotRunningLive(false);
+				if (!userEditedConnectionRef.current) {
+					setConnectionStatus(
+						targetChannel === "telegram" && parentProps?.telegramStatus?.tokenConfigured
+							? "connected"
+							: "idle",
+					);
+					setStatusMessage(
+						targetChannel === "telegram" && parentProps?.telegramStatus?.tokenConfigured
+							? "Канал связи подтвержден. Бот готов к работе на защищенном сервере DENTE."
+							: "Токен не подключен. Следуйте простой инструкции ниже.",
+					);
+				}
+				return;
+			}
+			setIsBotRunningLive(entry.isActive);
+			if (!userEditedConnectionRef.current) {
+				if (entry.botUsername && targetChannel === "telegram") {
+					setBotUsername(entry.botUsername);
+				}
+				if (entry.isActive && entry.hasToken) {
+					setConnectionStatus("connected");
+					setStatusMessage(
+						`Канал ${formatChannelLabel(targetChannel)} уже сохранён и активен на сервере DENTE.`,
+					);
+				} else if (entry.hasToken) {
+					setConnectionStatus("idle");
+					setStatusMessage(
+						`Токен ${formatChannelLabel(targetChannel)} сохранён, но бот сейчас остановлен.`,
+					);
+				}
+			}
+		},
+		[parentProps?.telegramStatus?.tokenConfigured],
+	);
+
+	const loadSavedBotConfigs = useCallback(
+		async (isActiveRef?: { current: boolean }) => {
+			try {
+				const res = await settingsRequestRawResult("GET", "/api/bots/configs");
+				if (isActiveRef && !isActiveRef.current) return;
+				if (!res.ok) {
+					const errText = readSettingsErrorMessage(
+						res.data,
+						"Не удалось загрузить сохранённые настройки ботов.",
+					);
+					setConfigsLoadError(errText);
+					clientLogger.warn("Не удалось загрузить конфигурации ботов", { status: res.status }, { module: "useBotOnboardingState" });
+					return;
+				}
+				const parsed = parseSavedBotConfigsPayload(res.data);
+				if (!parsed) {
+					const formatErr = "Сервер вернул некорректный ответ настроек ботов.";
+					setConfigsLoadError(formatErr);
+					clientLogger.warn(formatErr, { module: "useBotOnboardingState" });
+					return;
+				}
+				setConfigsLoadError(null);
+				setSavedConfigs(parsed);
+				applySavedChannelState(activeChannelRef.current, parsed);
+			} catch (err: unknown) {
+				if (isActiveRef && !isActiveRef.current) return;
+				const msg = readSettingsErrorMessage(err, "Сетевая ошибка при загрузке настроек ботов.");
+				setConfigsLoadError(msg);
+				clientLogger.warn("Ошибка загрузки конфигураций ботов", err, { module: "useBotOnboardingState" });
+			}
+		},
+		[applySavedChannelState],
+	);
+
+	useEffect(() => {
+		const isActiveRef = { current: true };
+		void loadSavedBotConfigs(isActiveRef);
+		return () => {
+			isActiveRef.current = false;
+		};
+	}, [loadSavedBotConfigs]);
+
+	useEffect(() => {
+		if (!savedConfigs) return;
+		applySavedChannelState(activeChannel, savedConfigs);
+	}, [activeChannel, savedConfigs, applySavedChannelState]);
 
 	useEffect(() => {
 		const trimmed = profileClinicAddress?.trim();
@@ -245,6 +369,7 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 		}
 
 		setConnectionStatus("verifying");
+		userEditedConnectionRef.current = true;
 		setStatusMessage("Проверяем авторизацию токена и связываем с шлюзом DENTE...");
 
 		try {
@@ -339,6 +464,14 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 
 			const chLabel = formatChannelLabel(activeChannel);
 			setIsBotRunningLive(true);
+			setSavedConfigs((prev) => ({
+				...(prev ?? {}),
+				[activeChannel]: {
+					isActive: true,
+					hasToken: Boolean(botTokenInput.trim()) || Boolean(prev?.[activeChannel]?.hasToken),
+					...(activeChannel === "telegram" && botUsername ? { botUsername } : {}),
+				},
+			}));
 			setLiveNotice(
 				`Бот ${chLabel} успешно активирован в БД DENTE и слушает вебхук 24/7!`,
 			);
@@ -387,13 +520,20 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 			activeChannel,
 			onSelectChannel: handleSelectChannel,
 			botTokenInput,
-			onBotTokenChange: setBotTokenInput,
+			onBotTokenChange: (val: string) => {
+				userEditedConnectionRef.current = true;
+				setBotTokenInput(val);
+			},
 			showToken,
 			onToggleShowToken: () => setShowToken(!showToken),
 			connectionStatus,
 			statusMessage,
 			onVerifyConnection: handleVerifyConnection,
 			tokenInputId,
+			configsLoadError,
+			onRetryLoadConfigs: () => {
+				void loadSavedBotConfigs();
+			},
 		}),
 		[
 			activeChannel,
@@ -402,6 +542,8 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 			connectionStatus,
 			statusMessage,
 			tokenInputId,
+			configsLoadError,
+			loadSavedBotConfigs,
 		],
 	);
 
@@ -519,6 +661,10 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 		setCurrentStep,
 		isBotRunningLive,
 		isLaunching,
+		configsLoadError,
+		onRetryLoadConfigs: () => {
+			void loadSavedBotConfigs();
+		},
 		handleLaunchLiveBot,
 		tokenStepProps,
 		templatesStepProps,

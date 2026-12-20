@@ -22,6 +22,7 @@ import {
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui";
 import { buildDoctorPersonalizedTherapySnippet } from "../protocolSnippetHelpers";
 import { DoctorMaterialsCategoryTabs, type MaterialCategoryTab } from "./materials/DoctorMaterialsCategoryTabs";
 import { DoctorMaterialsGrid } from "./materials/DoctorMaterialsGrid";
@@ -82,8 +83,12 @@ export function DoctorMaterialsCatalogSection({ className = "" }: DoctorMaterial
 	const liveSoapSnippet = useMemo(() => buildDoctorPersonalizedTherapySnippet(preferences), [preferences]);
 
 	const handleCopyLiveSnippet = () => {
-		navigator.clipboard.writeText(liveSoapSnippet);
-		showToast("Протокол ЕМК скопирован в буфер обмена", "success");
+		void copyToClinicClipboard(liveSoapSnippet).then((copied) => {
+			showToast(
+				copied ? "Протокол ЕМК скопирован в буфер обмена" : "Не удалось скопировать протокол ЕМК",
+				copied ? "success" : "warning",
+			);
+		});
 	};
 
 	return (

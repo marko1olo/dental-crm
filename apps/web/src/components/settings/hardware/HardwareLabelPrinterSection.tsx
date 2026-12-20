@@ -17,10 +17,10 @@ export function HardwareLabelPrinterSection() {
 	const [autoclaveName, setAutoclaveName] = useState("Euronda E9 (Автоклав №1)");
 	const [sterilizationMode, setSterilizationMode] = useState("134°C / 2.1 bar / 5 мин (Универсальный)");
 	const [cycleNumber, setCycleNumber] = useState("142");
-	const [responsibleStaff, setResponsibleStaff] = useState("Смирнова В. П. (Медсестра ЦСО)");
+	const [responsibleStaff, setResponsibleStaff] = useState("");
 	const [packageType, setPackageType] = useState<PackageType>("combined_heat_seal");
 
-	const [patientName, setPatientName] = useState("Иванов Иван Иванович");
+	const [patientName, setPatientName] = useState("");
 	const [tubeVolume, setTubeVolume] = useState("PRP Гепарин 9.0 мл");
 	const [clinicRoom, setClinicRoom] = useState("Кабинет №1 (Хирургия / Имплантация)");
 

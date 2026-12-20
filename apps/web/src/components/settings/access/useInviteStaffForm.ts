@@ -1,14 +1,17 @@
 import { type StaffRole } from "@dental/shared";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { settingsRequestRawResult } from "../../../services/settingsApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui";
 import {
 	inviteRoleTitle,
 	parseInviteCreationPayload,
 } from "../settingsInviteRoles";
+
+const COPY_FEEDBACK_RESET_MS = 2000;
 
 export function useInviteStaffForm() {
 	const [inviteEmail, setInviteEmail] = useState("");
@@ -16,6 +19,16 @@ export function useInviteStaffForm() {
 	const [inviteLink, setInviteLink] = useState("");
 	const [loading, setLoading] = useState(false);
 	const [copied, setCopied] = useState(false);
+	const copyResetTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (copyResetTimerRef.current !== null) {
+				window.clearTimeout(copyResetTimerRef.current);
+				copyResetTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const handleGenerateInvite = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -68,10 +81,21 @@ export function useInviteStaffForm() {
 
 	const handleCopy = () => {
 		if (!inviteLink) return;
-		navigator.clipboard.writeText(inviteLink);
-		setCopied(true);
-		showToast("Ссылка скопирована", "success");
-		setTimeout(() => setCopied(false), 2000);
+		void copyToClinicClipboard(inviteLink).then((ok) => {
+			if (!ok) {
+				showToast("Не удалось скопировать ссылку приглашения", "warning");
+				return;
+			}
+			setCopied(true);
+			showToast("Ссылка скопирована", "success");
+			if (copyResetTimerRef.current !== null) {
+				window.clearTimeout(copyResetTimerRef.current);
+			}
+			copyResetTimerRef.current = window.setTimeout(() => {
+				copyResetTimerRef.current = null;
+				setCopied(false);
+			}, COPY_FEEDBACK_RESET_MS);
+		});
 	};
 
 	return {

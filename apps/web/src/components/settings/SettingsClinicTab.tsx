@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import type { Chair, StaffMember } from "@dental/shared";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 import { useAppStore } from "../../store/appStore";
+import { isPlainRecord } from "../../utils/typeGuards";
 import { loadUiPreferences, saveUiPreferences } from "../../utils/preferencesUtils";
 import { showToast } from "../GlobalToast";
 import { SettingsClinicLegalSection } from "./clinic/SettingsClinicLegalSection";
@@ -48,12 +49,25 @@ export function SettingsClinicTab({
 		newStaffSpecialty = "therapist",
 		setNewStaffSpecialty,
 		staffScheduleDraftFromWorkingHours = (h: unknown) => {
-			const obj = typeof h === "object" && h !== null ? (h as Record<string, unknown>) : null;
+			const obj = isPlainRecord(h) ? h : null;
+			const rawPerDay = isPlainRecord(obj?.perDay) ? obj.perDay : {};
+			const perDay: Record<number, { start?: string; end?: string }> = {};
+			for (const [k, v] of Object.entries(rawPerDay)) {
+				const dayNum = Number(k);
+				if (Number.isFinite(dayNum) && isPlainRecord(v)) {
+					perDay[dayNum] = {
+						...(typeof v.start === "string" ? { start: v.start } : {}),
+						...(typeof v.end === "string" ? { end: v.end } : {}),
+					};
+				}
+			}
 			return {
 				start: typeof obj?.start === "string" ? obj.start : "08:00",
 				end: typeof obj?.end === "string" ? obj.end : "20:00",
-				workingDays: Array.isArray(obj?.workingDays) ? (obj.workingDays as number[]) : [1, 2, 3, 4, 5, 6],
-				perDay: (typeof obj?.perDay === "object" && obj.perDay !== null ? obj.perDay : {}) as Record<number, { start?: string; end?: string }>,
+				workingDays: Array.isArray(obj?.workingDays)
+					? obj.workingDays.filter((d): d is number => typeof d === "number")
+					: [1, 2, 3, 4, 5, 6],
+				perDay,
 			};
 		},
 		newChairName = "",
@@ -76,7 +90,7 @@ export function SettingsClinicTab({
 		saveChairSchedule = () => {},
 		humanizeMigrationText = (t: string) => t,
 		clinicLookupSuggestionFieldEntries = (f: unknown): [string, unknown][] =>
-			Object.entries((typeof f === "object" && f !== null ? f : {}) as Record<string, unknown>),
+			Object.entries(isPlainRecord(f) ? f : {}),
 		clinicPublicLookupFieldLabels = {},
 		clinicPublicLookupWarningText = (w: string) => w,
 		clinicLookupSuggestionApplySummary = () => "",

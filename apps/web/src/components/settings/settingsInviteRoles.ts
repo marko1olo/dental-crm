@@ -49,6 +49,7 @@ import {
 	ROLE_METADATA_REGISTRY,
 	type StaffRole,
 } from "@dental/shared";
+import { isPlainRecord } from "../../utils/typeGuards";
 
 import { staffRoleLabels } from "../../workspaceUiLabels";
 
@@ -133,9 +134,7 @@ export type InviteCreationOutcome =
 	  };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null;
+	return isPlainRecord(value) ? value : null;
 }
 
 function textOrNull(value: unknown): string | null {

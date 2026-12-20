@@ -4,7 +4,7 @@ import { TelegramChannelPanel } from "../../features/settings-onboarding/section
 
 export const DEFAULT_TELEGRAM_PREVIEW_PATIENT = {
 	fullName: "",
-	doctorName: "Смирнова Е.А.",
+	doctorName: "Лечащий врач",
 	appointmentTime: "завтра 14:00",
 	amountRub: 4500,
 	amountFormatted: "4 500 ₽",

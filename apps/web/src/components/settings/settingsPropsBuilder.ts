@@ -15,6 +15,7 @@ import type {
 	DenteTelegramOutboxItem,
 	DenteTelegramOutboxResponse,
 } from "@dental/shared";
+import { isPlainRecord } from "../../utils/typeGuards";
 
 export function buildSettingsProps(
 	appLogic: unknown = {},
@@ -23,10 +24,10 @@ export function buildSettingsProps(
 	activeStaffUser?: unknown,
 	extra: unknown = {},
 ): Record<string, unknown> {
-	const store = (settingsStore ?? {}) as Record<string, unknown>;
-	const logic = (appLogic ?? {}) as Record<string, unknown>;
-	const d = (derivations ?? {}) as Record<string, unknown>;
-	const extraBag = (extra ?? {}) as Record<string, unknown>;
+	const store = isPlainRecord(settingsStore) ? settingsStore : {};
+	const logic = isPlainRecord(appLogic) ? appLogic : {};
+	const d = isPlainRecord(derivations) ? derivations : {};
+	const extraBag = isPlainRecord(extra) ? extra : {};
 	const typedTelegramChatLinks =
 		(store?.telegramChatLinks as DenteTelegramChatLinkPublic[]) ??
 		(logic?.telegramChatLinks as DenteTelegramChatLinkPublic[]) ??

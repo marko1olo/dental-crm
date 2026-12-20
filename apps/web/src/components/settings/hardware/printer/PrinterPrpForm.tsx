@@ -30,6 +30,7 @@ export const PrinterPrpForm: React.FC<Props> = ({
 				<DenteInput
 					label="ФИО пациента"
 					type="text"
+					placeholder="Укажите ФИО пациента"
 					value={patientName}
 					onChange={(e) => onPatientNameChange(e.target.value)}
 				/>

@@ -1,4 +1,10 @@
-import { kopecksToRubles, rublesToKopecks, type ServiceCatalogItem } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+	rublesToKopecks,
+	type ServiceCatalogItem,
+} from "@dental/shared";
 import {
 	detectCategoryFrom804nCode,
 	exportPricelistToCsv,
@@ -188,16 +194,24 @@ export function buildCatalogCsvFromServiceItems(
 	return exportPricelistToCsv(items);
 }
 
-export function exportCatalogToCsvDownload(catalog: readonly ServiceCatalogItem[]): void {
+export function exportCatalogToCsvDownload(
+	catalog: readonly ServiceCatalogItem[],
+	clinicTimezone?: string | null,
+	now: Date = new Date(),
+): void {
 	const csvContent = buildCatalogCsvFromServiceItems(catalog);
 	const blob = new Blob([csvContent], {
 		type: "text/csv;charset=utf-8;",
 	});
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
+	const todayYmd = formatDateKeyInTimeZone(
+		now,
+		resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"),
+	);
 	try {
 		a.href = url;
-		a.download = `dente_pricelist_${new Date().toISOString().slice(0, 10)}.csv`;
+		a.download = `dente_pricelist_${todayYmd}.csv`;
 		document.body.appendChild(a);
 		a.click();
 	} finally {
@@ -216,9 +230,20 @@ export function printPricelistA4(
 		phone?: string;
 		license?: string;
 		chiefDoctor?: string;
+		timezone?: string;
 	} | undefined,
 	items: readonly ServicePricelistItem[],
+	clinicTimezone?: string | null,
 ): void {
+	const effectiveYmd = formatDateKeyInTimeZone(
+		new Date(),
+		resolveValidIanaTimeZone(
+			clinicTimezone ?? clinicSettings?.timezone,
+			"Europe/Moscow",
+		),
+	);
+	const [y = "", m = "", d = ""] = effectiveYmd.split("-");
+	const effectiveDateRu = y && m && d ? `${d}.${m}.${y}` : new Date().toLocaleDateString("ru-RU");
 	const printHtml = generatePrintablePricelistHtml(
 		{
 			clinicName: clinicSettings?.name || "Стоматологическая клиника",
@@ -226,7 +251,7 @@ export function printPricelistA4(
 			clinicPhone: clinicSettings?.phone || "",
 			clinicLicense: clinicSettings?.license || "",
 			chiefDoctorName: clinicSettings?.chiefDoctor || "",
-			effectiveDateRu: new Date().toLocaleDateString("ru-RU"),
+			effectiveDateRu,
 		},
 		items,
 	);

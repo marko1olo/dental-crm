@@ -363,6 +363,8 @@ describe("Hardware Studio — Принтеры этикеток (СанПиН 3.
 		assert.ok(html.includes('data-testid="label-btn-print"'));
 		assert.ok(html.includes('data-testid="label-preview-box"'));
 		assert.ok(html.includes("СТЕРИЛЬНО (СанПиН 3.3686-21)"));
+		assert.equal(html.includes("Смирнова В. П."), false, "Хардкод ФИО сотрудника ЦСО запрещён");
+		assert.equal(html.includes("Иванов Иван Иванович"), false, "Хардкод ФИО пациента запрещён");
 	});
 });
 

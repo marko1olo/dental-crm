@@ -7,6 +7,9 @@ import {
 	WhatsappIntegrationHub,
 	WhatsappSettingsPanel,
 } from "../WhatsappSettingsPanel.js";
+import { WhatsappInstanceConnectionCard } from "../whatsapp/WhatsappInstanceConnectionCard.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
+import type { ToastEventDetail } from "../../GlobalToast.js";
 import type {
 	WhatsappSettings,
 	WhatsappConnectionStatus,
@@ -99,5 +102,128 @@ describe("WhatsappIntegrationHub UI Component Tests", () => {
 		assert.ok(html.includes("whatsapp-panel") || html.includes("whatsapp-integration-hub"));
 		assert.ok(html.includes("WhatsApp"));
 		assert.ok(html.includes("Подключён"), "Должен отображаться статус подключения");
+	});
+
+	it("never renders or copies fake 7A4K-9M2N pairingCode when pairingCode is null, and warns loudly when clipboard fails", async () => {
+		const html = renderToStaticMarkup(
+			<WhatsappInstanceConnectionCard
+				connectedPhone={null}
+				deviceModel={null}
+				qrDataUrl={null}
+				pairingCode={null}
+				secondsLeft={60}
+				isPairingCodeMode={true}
+				phoneInput=""
+				isQrLoading={false}
+				openQrStep={null}
+				onRefreshQr={() => {}}
+				onTogglePairingMode={() => {}}
+				onPhoneInputChange={() => {}}
+				onDisconnectQr={() => {}}
+				onToggleQrStep={() => {}}
+			/>,
+		);
+		assert.equal(html.includes("7A4K-9M2N"), false, "Фейковый код сопряжения 7A4K-9M2N запрещён");
+		assert.ok(html.includes('data-testid="whatsapp-pairing-code-value"'));
+
+		const toasts: ToastEventDetail[] = [];
+		const unsub = onClinicEvent("toast:show", (detail) => {
+			toasts.push(detail);
+		});
+		const origDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+		try {
+			// 1) Пустой pairingCode -> предупреждение без записи в clipboard
+			const written: string[] = [];
+			Object.defineProperty(globalThis, "navigator", {
+				configurable: true,
+				value: {
+					clipboard: {
+						writeText: async (txt: string) => {
+							written.push(txt);
+						},
+					},
+				},
+			});
+
+			const findCopyBtn = (node: React.ReactNode): React.ReactElement<Record<string, unknown>> | null => {
+				if (Array.isArray(node)) {
+					for (const child of node) {
+						const found = findCopyBtn(child);
+						if (found) return found;
+					}
+					return null;
+				}
+				if (!React.isValidElement<Record<string, unknown>>(node)) return null;
+				if (node.props["data-testid"] === "whatsapp-copy-pairing-code-btn") return node;
+				return node.props?.children !== undefined ? findCopyBtn(node.props.children as React.ReactNode) : null;
+			};
+
+			const emptyCard = WhatsappInstanceConnectionCard({
+				connectedPhone: null,
+				deviceModel: null,
+				qrDataUrl: null,
+				pairingCode: null,
+				secondsLeft: 60,
+				isPairingCodeMode: true,
+				phoneInput: "",
+				isQrLoading: false,
+				openQrStep: null,
+				onRefreshQr: () => {},
+				onTogglePairingMode: () => {},
+				onPhoneInputChange: () => {},
+				onDisconnectQr: () => {},
+				onToggleQrStep: () => {},
+			});
+			const emptyBtn = findCopyBtn(emptyCard);
+			assert.ok(emptyBtn && typeof emptyBtn.props.onClick === "function");
+			(emptyBtn.props.onClick as () => void)();
+			assert.deepEqual(written, []);
+			assert.equal(toasts[0]?.type, "warning");
+
+			// 2) Реальный код, но clipboard бросает ошибку и document отсутствует -> warning вместо ложного успеха
+			Object.defineProperty(globalThis, "navigator", {
+				configurable: true,
+				value: {
+					clipboard: {
+						writeText: async () => {
+							throw new Error("HTTP LAN clipboard denied");
+						},
+					},
+				},
+			});
+			const prevDoc = (globalThis as Record<string, unknown>).document;
+			(globalThis as Record<string, unknown>).document = undefined;
+			try {
+				const realCard = WhatsappInstanceConnectionCard({
+					connectedPhone: null,
+					deviceModel: null,
+					qrDataUrl: null,
+					pairingCode: "9182-3746",
+					secondsLeft: 60,
+					isPairingCodeMode: true,
+					phoneInput: "",
+					isQrLoading: false,
+					openQrStep: null,
+					onRefreshQr: () => {},
+					onTogglePairingMode: () => {},
+					onPhoneInputChange: () => {},
+					onDisconnectQr: () => {},
+					onToggleQrStep: () => {},
+				});
+				const realBtn = findCopyBtn(realCard);
+				assert.ok(realBtn && typeof realBtn.props.onClick === "function");
+				(realBtn.props.onClick as () => void)();
+				await new Promise((r) => setTimeout(r, 20));
+				assert.equal(toasts[1]?.type, "warning");
+				assert.match(toasts[1]?.text ?? "", /Не удалось скопировать/);
+			} finally {
+				(globalThis as Record<string, unknown>).document = prevDoc;
+			}
+		} finally {
+			unsub();
+			if (origDesc) {
+				Object.defineProperty(globalThis, "navigator", origDesc);
+			}
+		}
 	});
 });

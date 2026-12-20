@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { generateBotSourceEntries } from "../botZipGenerator.js";
 import { BotTemplatesStep } from "../onboarding/BotTemplatesStep.js";
 import { BotTestingStep } from "../onboarding/BotTestingStep.js";
+import { BotTokenStep } from "../onboarding/BotTokenStep.js";
+import { parseSavedBotConfigsPayload } from "../onboarding/useBotOnboardingState.js";
 import { familyPreset } from "../botPresets/patientFamilyPreset.js";
 import { premiumPreset } from "../botPresets/adminPremiumPreset.js";
 import { standardClinicPreset } from "../botPresets/adminStandardClinicPreset.js";
@@ -201,5 +203,57 @@ describe("Telegram bot export & presets contact hygiene", () => {
 			false,
 			"при заполненных адресе и телефоне предупреждение не должно мешать на экране",
 		);
+	});
+
+	it("parseSavedBotConfigsPayload корректно гидратирует активные каналы и отбрасывает битый payload", () => {
+		assert.equal(parseSavedBotConfigsPayload(null), null);
+		assert.equal(parseSavedBotConfigsPayload([]), null);
+		assert.equal(parseSavedBotConfigsPayload("broken"), null);
+
+		const parsed = parseSavedBotConfigsPayload({
+			telegram: {
+				id: "tg-1",
+				botUsername: "clinic_live_bot",
+				tokenMasked: "enc:v1:****...",
+				isActive: true,
+			},
+			vk: {
+				id: "vk-1",
+				tokenMasked: "",
+				isActive: false,
+			},
+			whatsapp: null,
+			max: {
+				id: "max-1",
+				tokenMasked: "max_****...",
+				isActive: true,
+			},
+		});
+		assert.deepEqual(parsed, {
+			telegram: { isActive: true, hasToken: true, botUsername: "clinic_live_bot" },
+			vk: { isActive: false, hasToken: false },
+			max: { isActive: true, hasToken: true },
+		});
+	});
+
+	it("BotTokenStep отображает баннер ошибки загрузки конфигураций с кнопкой Повторить", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(BotTokenStep, {
+				activeChannel: "telegram",
+				onSelectChannel: () => {},
+				botTokenInput: "",
+				onBotTokenChange: () => {},
+				showToken: false,
+				onToggleShowToken: () => {},
+				connectionStatus: "idle",
+				statusMessage: "Токен не подключен.",
+				onVerifyConnection: () => {},
+				tokenInputId: "tok",
+				configsLoadError: "Не удалось загрузить сохранённые настройки ботов.",
+				onRetryLoadConfigs: () => {},
+			}),
+		);
+		assert.ok(html.includes('data-testid="bot-configs-load-error"'));
+		assert.ok(html.includes("Повторить"));
 	});
 });

@@ -15,6 +15,7 @@ import {
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui";
 import {
 	resolveAnestheticName,
 	resolveNeedleName,
@@ -54,10 +55,14 @@ export function DoctorAnesthesiaDefaultsSection() {
 	}, [currentAnestheticName, currentNeedleName, selectedAnestheticKey]);
 
 	const handleCopyLiveSnippet = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(liveAnesthesiaNote);
-		}
-		showToast("Протокол анестезии скопирован в буфер для медицинской карты", "success");
+		void copyToClinicClipboard(liveAnesthesiaNote).then((copied) => {
+			showToast(
+				copied
+					? "Протокол анестезии скопирован в буфер для медицинской карты"
+					: "Не удалось скопировать протокол анестезии",
+				copied ? "success" : "warning",
+			);
+		});
 	};
 
 	return (

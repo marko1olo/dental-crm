@@ -52,6 +52,8 @@ export interface BotTokenStepProps {
 	statusMessage: string;
 	onVerifyConnection: () => void;
 	tokenInputId: string;
+	configsLoadError?: string | null | undefined;
+	onRetryLoadConfigs?: (() => void) | undefined;
 }
 
 export interface BotTemplatesStepProps {

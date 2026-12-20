@@ -40,6 +40,7 @@
  */
 
 import type { PanelSubject } from "../../lib/panelStateText";
+import { isPlainRecord } from "../../utils/typeGuards";
 
 /** Договор ДМС в том виде, в каком его показывает панель. */
 export interface InsuranceContract {
@@ -81,9 +82,7 @@ export type InsuranceContractsLoadOutcome =
 	| { readonly ok: false; readonly status: number | null };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null;
+	return isPlainRecord(value) ? value : null;
 }
 
 function textOrNull(value: unknown): string | null {
