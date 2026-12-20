@@ -643,6 +643,7 @@ export async function importExternalCtMedia(
 		...(input.visitId ? { visitId: input.visitId } : {}),
 		sourceKind: "dicom_file",
 		sourceName: `USB/CD CT Import (${path.basename(scanResult.rootPath)})`,
+		autoCreateDraftIfNotFound: false,
 		copyConcurrency: 1,
 	});
 

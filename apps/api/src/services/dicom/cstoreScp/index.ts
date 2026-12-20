@@ -30,4 +30,5 @@ export {
 export {
 	DicomCStoreScpServer,
 	dicomCStoreScpServer,
+	resolveCStoreIngestBindingOptions,
 } from "./scpServerEngine.js";

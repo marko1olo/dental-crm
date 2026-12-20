@@ -84,8 +84,9 @@ export class DicomStudyIngestService {
 		return bindPatientFromDicomMetadata(
 			organizationId,
 			metadata,
-			options.autoCreateDraftIfNotFound ?? true,
+			options.autoCreateDraftIfNotFound ?? false,
 			tx,
+			options.autoBindPolicy,
 		);
 	}
 
@@ -371,10 +372,14 @@ export class DicomStudyIngestService {
 			doctorId = null,
 			sourceKind = "pacs",
 			sourceName = "Vatech Batch Receiver",
-			autoCreateDraftIfNotFound = true,
+			autoCreateDraftIfNotFound = false,
 			toothCode = null,
 			region = null,
 		} = options;
+		const effectiveOptions: IngestDicomOptions = {
+			...options,
+			autoCreateDraftIfNotFound,
+		};
 
 		if (!organizationId) {
 			throw new Error("Не передан обязательный organizationId для изоляции хранилища PACS.");
@@ -413,7 +418,7 @@ export class DicomStudyIngestService {
 					tx,
 					organizationId,
 					baseMeta,
-					options,
+					effectiveOptions,
 				);
 
 				const { studyId: currentStudyId } = await ensureStudyRecord(
@@ -700,10 +705,14 @@ export class DicomStudyIngestService {
 			doctorId = null,
 			sourceKind = "pacs",
 			sourceName = "Vatech Batch Receiver",
-			autoCreateDraftIfNotFound = true,
+			autoCreateDraftIfNotFound = false,
 			toothCode = null,
 			region = null,
 		} = options;
+		const effectiveOptions: IngestDicomOptions = {
+			...options,
+			autoCreateDraftIfNotFound,
+		};
 
 		if (!organizationId) {
 			throw new Error("Не передан обязательный organizationId для изоляции хранилища PACS.");
@@ -769,7 +778,7 @@ export class DicomStudyIngestService {
 					tx,
 					organizationId,
 					baseMeta,
-					options,
+					effectiveOptions,
 				);
 
 				const { studyId: currentStudyId } = await ensureStudyRecord(

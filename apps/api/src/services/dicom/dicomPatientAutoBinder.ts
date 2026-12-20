@@ -3,6 +3,7 @@
  * (поиск по UUID/номеру карты/ФИО, авто-создание карты, регистрация study/series и зеркалирование в xray_scans).
  */
 
+import type { DicomAutoBindPolicy } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
@@ -37,8 +38,11 @@ export interface PatientResolutionInput {
 	patientFullName: string | null;
 	patientChartNumber: string | null;
 	patientBirthDate: string | null;
-	patientSex?: "male" | "female" | null;
-	autoCreateDraftIfNotFound?: boolean;
+	patientSex?: "male" | "female" | null | undefined;
+	/** MANDATE §4: по умолчанию false — фоновый инжест НЕ создает пациентов-дублей. */
+	autoCreateDraftIfNotFound?: boolean | undefined;
+	/** Политика автопривязки маршрута DICOM AE (patient_id_only | patient_id_then_name_dob | unassigned_inbox). */
+	autoBindPolicy?: DicomAutoBindPolicy | undefined;
 }
 
 export interface EnsureStudyRecordParams {
@@ -70,10 +74,25 @@ export async function resolveOrAutoCreatePatientForDicom(
 		patientChartNumber,
 		patientBirthDate,
 		patientSex,
-		autoCreateDraftIfNotFound = true,
+		autoCreateDraftIfNotFound = false,
+		autoBindPolicy = "patient_id_then_name_dob",
 	} = input;
 
 	const runResolve = async (tx: TenantDb): Promise<PatientBindingResult> => {
+		// 0. Политика маршрута "unassigned_inbox": без автопривязки и без авто-создания, сразу в очередь разбора
+		if (autoBindPolicy === "unassigned_inbox") {
+			return {
+				patientId: null,
+				patientFullName: null,
+				isNewPatientCreated: false,
+				bindingStatus: "unassigned",
+				bindingConfidence: 0,
+				matchMethod: "unassigned_policy",
+				matchDetails:
+					"Маршрут аппарата настроен на очередь неразобранных снимков (unassigned_inbox).",
+			};
+		}
+
 		// 1. Поиск по прямому номеру карты Vatech / амбулаторной карте (pat_chartno / patient_id)
 		if (patientChartNumber && patientChartNumber.trim().length > 0) {
 			const rawChart = patientChartNumber.trim();
@@ -142,7 +161,11 @@ export async function resolveOrAutoCreatePatientForDicom(
 		}
 
 		// 2. Интеллектуальный поиск по ФИО и дате рождения через patientFioBindingEngine
-		if (patientFullName && patientFullName.trim().length > 0) {
+		if (
+			autoBindPolicy !== "patient_id_only" &&
+			patientFullName &&
+			patientFullName.trim().length > 0
+		) {
 			const autoBindRes = await matchPatientForDicom(
 				organizationId,
 				{
@@ -246,8 +269,9 @@ export async function resolveOrAutoCreatePatientForDicom(
 export async function bindPatientFromDicomMetadata(
 	organizationId: string,
 	metadata: DicomIngestMetadata,
-	autoCreateDraftIfNotFound: boolean,
+	autoCreateDraftIfNotFound = false,
 	executor?: TenantDb | undefined,
+	autoBindPolicy?: DicomAutoBindPolicy | undefined,
 ): Promise<PatientBindingResult> {
 	return resolveOrAutoCreatePatientForDicom(
 		organizationId,
@@ -257,6 +281,7 @@ export async function bindPatientFromDicomMetadata(
 			patientBirthDate: metadata.patientBirthDate,
 			patientSex: metadata.patientSex,
 			autoCreateDraftIfNotFound,
+			...(autoBindPolicy !== undefined ? { autoBindPolicy } : {}),
 		},
 		executor,
 	);
@@ -329,7 +354,10 @@ export async function ensureStudyRecord(
 	}
 
 	const initialStudyStatus =
-		patientBinding.bindingStatus === "unassigned" ? "needs_review" : "available";
+		patientBinding.bindingStatus === "unassigned" ||
+		patientBinding.bindingStatus === "pending_review"
+			? "needs_review"
+			: "available";
 	const capturedAtDate = parseStudyCapturedAtDate(metadata);
 	const dimensionsStr = formatStudyDimensions(metadata);
 	const voxelSpacingStr = formatStudyVoxelSpacing(metadata);
@@ -547,6 +575,7 @@ export async function rebindStudyToPatient(
 				patientId: effectivePatientId,
 				bindingStatus: "manual_bound",
 				bindingConfidence: 100,
+				status: "available",
 				aiSummary: `Вручную привязано врачом к пациенту: ${patient.fullName}`,
 			})
 			.where(

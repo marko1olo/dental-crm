@@ -11,5 +11,6 @@ export type {
 export {
 	DicomCStoreScpServer,
 	dicomCStoreScpServer,
+	resolveCStoreIngestBindingOptions,
 	wrapInDicomPart10,
 } from "./cstoreScp/index.js";

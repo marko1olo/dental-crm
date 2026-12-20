@@ -2,6 +2,7 @@
  * types.ts — Типы и интерфейсы подсистемы сквозного приема и сохранения DICOM-исследований.
  */
 
+import type { DicomAutoBindPolicy } from "@dental/shared";
 import type {
 	DicomIngestMetadata,
 	DicomIngestMetadataWithRequiredUids,
@@ -45,6 +46,8 @@ export interface IngestDicomOptions {
 	sourceKind?: ImagingSourceKindValue | undefined;
 	sourceName?: string | undefined;
 	autoCreateDraftIfNotFound?: boolean | undefined;
+	/** Политика автопривязки DICOM AE маршрута. */
+	autoBindPolicy?: DicomAutoBindPolicy | undefined;
 	toothCode?: string | null | undefined;
 	region?: string | null | undefined;
 	/** Предварительно сопоставленный patientId (например, из мигратора по внешнему коду карты). */

@@ -150,10 +150,15 @@ export async function processArchiveCandidate(
 				patientFullName: inspection.patientName ?? null,
 				patientChartNumber: inspection.patientId ?? null,
 				patientBirthDate: inspection.patientBirthDate ?? null,
-				autoCreateDraftIfNotFound: true,
+				autoCreateDraftIfNotFound: false,
 			},
 			tx,
 		);
+
+		const initialStudyStatus =
+			binding.bindingStatus === "unassigned" || binding.bindingStatus === "pending_review"
+				? "needs_review"
+				: "available";
 
 		await tx
 			.insert(schema.imagingStudies)
@@ -165,7 +170,7 @@ export async function processArchiveCandidate(
 				capturedAt: inspection.studyDate ? new Date(inspection.studyDate) : new Date(),
 				sourceKind: "folder_watch",
 				sourceName: "Автодетект КТ-архивов DicomCrawler",
-				status: "available",
+				status: initialStudyStatus,
 				storagePath: effectiveStoragePath,
 				studyInstanceUid: studyUid,
 				seriesInstanceUid: inspection.seriesInstanceUid,
@@ -318,10 +323,15 @@ export async function processFolderCandidate(
 				patientFullName: seriesSummary.patientName ?? null,
 				patientChartNumber: seriesSummary.patientId ?? null,
 				patientBirthDate: seriesSummary.patientBirthDate ?? null,
-				autoCreateDraftIfNotFound: true,
+				autoCreateDraftIfNotFound: false,
 			},
 			tx,
 		);
+
+		const initialStudyStatus =
+			binding.bindingStatus === "unassigned" || binding.bindingStatus === "pending_review"
+				? "needs_review"
+				: "available";
 
 		await tx
 			.insert(schema.imagingStudies)
@@ -333,7 +343,7 @@ export async function processFolderCandidate(
 				capturedAt: seriesSummary.studyDate ? new Date(seriesSummary.studyDate) : new Date(),
 				sourceKind: "folder_watch",
 				sourceName: seriesSummary.manufacturer ?? "Автодетект папок томографов DicomCrawler",
-				status: "available",
+				status: initialStudyStatus,
 				storagePath: folderPath,
 				studyInstanceUid: studyUid,
 				seriesInstanceUid: seriesSummary.seriesInstanceUid,

@@ -13,10 +13,12 @@
  * 6. Дедупликация и защита от повторной обработки уже импортированных файлов.
  */
 
-import { watch, type FSWatcher } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, watch, type FSWatcher } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
@@ -24,7 +26,10 @@ import {
 	type IngestDicomResult,
 	dicomStudyIngestService,
 } from "./dicomStudyIngestService.js";
-import { resolveOrAutoCreatePatientForDicom } from "./dicomPatientAutoBinder.js";
+import {
+	resolveOrAutoCreatePatientForDicom,
+	syncExistingStudyPatientBinding,
+} from "./dicomPatientAutoBinder.js";
 import { getPacsTenantStorageDir, toNormalizedRelativePacsStoragePath } from "../imaging/localPacsSanitizer.js";
 import { wsBroker } from "../websocketBroker.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -150,6 +155,29 @@ export function parseVatechTagFileContent(content: string): VatechTagMetadata {
 		modality,
 		toothCode,
 	};
+}
+
+async function hashFileSha256Stream(filePath: string): Promise<string> {
+	return new Promise<string>((resolve, reject) => {
+		const hash = createHash("sha256");
+		const rs = createReadStream(filePath, { highWaterMark: 64 * 1024 });
+		rs.on("data", (chunk) => hash.update(chunk));
+		rs.on("error", reject);
+		rs.on("end", () => resolve(hash.digest("hex")));
+	});
+}
+
+function normalizeVatechDateForPg(raw: string | null): string | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return trimmed;
+	}
+	const compact = trimmed.replace(/\D/g, "");
+	if (/^\d{8}$/.test(compact)) {
+		return `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
+	}
+	return null;
 }
 
 const MAX_VATECH_PROCESSED_FILES = 10_000;
@@ -389,6 +417,14 @@ export class VatechDirectBridgeService {
 	}
 
 	/**
+	 * Прямой детерминированный импорт уже стабильного локального файла снимка (для ручного триггера и тестов).
+	 */
+	async ingestLocalFile(filePath: string): Promise<void> {
+		const stats = await fs.stat(filePath);
+		await this.processStableFile(filePath, stats.size);
+	}
+
+	/**
 	 * Непосредственный импорт стабильного снимка в DENTE CRM.
 	 */
 	private async processStableFile(filePath: string, fileSizeBytes: number): Promise<void> {
@@ -401,6 +437,7 @@ export class VatechDirectBridgeService {
 				organizationId: orgId,
 				sourceKind: "folder_watch",
 				sourceName: "Vatech Folder Watcher",
+				autoCreateDraftIfNotFound: false,
 			});
 			this.totalFilesIngested++;
 			this.lastIngestAt = new Date();
@@ -440,6 +477,10 @@ export class VatechDirectBridgeService {
 			}
 		}
 
+		const fileSha256 = await hashFileSha256Stream(filePath);
+		const studyUid = `1.2.840.10008.study.vatech.sha256.${fileSha256.slice(0, 32)}`;
+		const seriesUid = `${studyUid}.1`;
+
 		const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId));
 		const tenantDir = getPacsTenantStorageDir(orgId);
 		const subFolder = path.join(
@@ -454,34 +495,73 @@ export class VatechDirectBridgeService {
 
 		const relativePath = toNormalizedRelativePacsStoragePath(orgId, targetFile, "pacs");
 
-		// Авто-связывание пациента и атомарное сохранение в PostgreSQL внутри tenant context (диск уже скопирован выше)
-		const patientBinding = await withTenantWriteCtx(orgId, async (tx): Promise<
-			Awaited<ReturnType<typeof resolveOrAutoCreatePatientForDicom>> & {
-				studyId: string | null;
-				studyTitle: string;
-			}
-		> => {
-			const resolvedBinding = await resolveOrAutoCreatePatientForDicom(
-				orgId,
-				{
-					patientFullName: tagMeta.patientName,
-					patientChartNumber: tagMeta.patientId,
-					patientBirthDate: tagMeta.birthDate,
-					autoCreateDraftIfNotFound: true,
-				},
-				tx,
-			);
+		// Авто-связывание пациента и атомарное сохранение в PostgreSQL внутри tenant context (диск уже скопирован выше).
+		// MANDATE §4: autoCreateDraftIfNotFound = false; снимок без совпавшего пациента НЕ теряется, а сохраняется в imaging_studies со статусом unassigned/needs_review.
+		// Дедупликация по (organizationId, studyInstanceUid) работает независимо от patientId (в т.ч. при patientId IS NULL).
+		let patientBinding: Awaited<ReturnType<typeof resolveOrAutoCreatePatientForDicom>> & {
+			studyId: string;
+			xrayScanId: string | null;
+			studyTitle: string;
+			isDuplicate: boolean;
+		};
+		try {
+			patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
+				const resolvedBinding = await resolveOrAutoCreatePatientForDicom(
+					orgId,
+					{
+						patientFullName: tagMeta.patientName,
+						patientChartNumber: tagMeta.patientId,
+						patientBirthDate: tagMeta.birthDate,
+						autoCreateDraftIfNotFound: false,
+					},
+					tx,
+				);
 
-			if (resolvedBinding.patientId) {
+				const [existingStudy] = await tx
+					.select({
+						id: schema.imagingStudies.id,
+						patientId: schema.imagingStudies.patientId,
+						title: schema.imagingStudies.title,
+					})
+					.from(schema.imagingStudies)
+					.where(
+						and(
+							eq(schema.imagingStudies.organizationId, orgId),
+							eq(schema.imagingStudies.studyInstanceUid, studyUid),
+						),
+					)
+					.limit(1);
+
+				if (existingStudy) {
+					await syncExistingStudyPatientBinding(
+						existingStudy.id,
+						existingStudy.patientId,
+						resolvedBinding,
+						tx,
+					);
+					return {
+						...resolvedBinding,
+						studyId: existingStudy.id,
+						xrayScanId: null,
+						studyTitle: existingStudy.title,
+						isDuplicate: true,
+					};
+				}
+
 				const kvpStr = tagMeta.kvp ? ` ${tagMeta.kvp} кВ` : "";
 				const maStr = tagMeta.ma ? ` ${tagMeta.ma} мА` : "";
 				const expStr = tagMeta.exposureTimeMs ? ` ${tagMeta.exposureTimeMs} мс` : "";
 				const notes = `Vatech Visigraph Frame:${kvpStr}${maStr}${expStr}`.trim();
 				const mimeType = ext === ".png" ? "image/png" : ext === ".bmp" ? "image/bmp" : "image/jpeg";
 				const scanId = crypto.randomUUID();
-				const studyUid = `1.2.840.10008.study.vatech.${scanId}`;
-				const seriesUid = `${studyUid}.1`;
-				const studyTitle = tagMeta.toothCode ? `Прицельный снимок Vatech (зуб ${tagMeta.toothCode})` : "Прицельный снимок Vatech";
+				const studyTitle = tagMeta.toothCode
+					? `Прицельный снимок Vatech (зуб ${tagMeta.toothCode})`
+					: "Прицельный снимок Vatech";
+				const initialStudyStatus =
+					resolvedBinding.bindingStatus === "unassigned" ||
+					resolvedBinding.bindingStatus === "pending_review"
+						? "needs_review"
+						: "available";
 
 				await tx.insert(schema.imagingStudies).values({
 					id: scanId,
@@ -494,16 +574,20 @@ export class VatechDirectBridgeService {
 					capturedAt: new Date(),
 					sourceKind: "sensor_bridge",
 					sourceName: "Vatech Folder Watcher",
-					status: "available",
+					status: initialStudyStatus,
 					storagePath: relativePath,
 					dicomStudyUid: studyUid,
 					studyInstanceUid: studyUid,
 					seriesInstanceUid: seriesUid,
-					modality: "IO",
+					modality: tagMeta.modality ?? "IO",
 					seriesDescription: notes,
+					studyDate: normalizeVatechDateForPg(tagMeta.studyDate),
 					fileSizeBytes: BigInt(fileSizeBytes),
-					bindingStatus: "auto_bound",
-					bindingConfidence: 100,
+					bindingStatus: resolvedBinding.bindingStatus,
+					bindingConfidence: resolvedBinding.bindingConfidence,
+					dicomPatientName: tagMeta.patientName,
+					dicomPatientId: tagMeta.patientId,
+					dicomBirthDate: normalizeVatechDateForPg(tagMeta.birthDate),
 				}).onConflictDoUpdate({
 					target: [schema.imagingStudies.id],
 					set: {
@@ -512,39 +596,52 @@ export class VatechDirectBridgeService {
 					},
 				});
 
-				await tx
-					.insert(schema.xrayScans)
-					.values({
-						id: scanId,
-						organizationId: orgId,
-						patientId: resolvedBinding.patientId,
-						storagePath: relativePath,
-						fileSizeBytes: BigInt(fileSizeBytes),
-						originalFilename: path.basename(filePath),
-						mimeType,
-						status: "done",
-						kind: "periapical",
-						toothCode: tagMeta.toothCode,
-						notes,
-					})
-					.onConflictDoNothing();
+				// Зеркалирование в xray_scans только при наличии patientId (в схеме xray_scans.patient_id NOT NULL)
+				let xrayScanId: string | null = null;
+				if (resolvedBinding.patientId) {
+					await tx
+						.insert(schema.xrayScans)
+						.values({
+							id: scanId,
+							organizationId: orgId,
+							patientId: resolvedBinding.patientId,
+							storagePath: relativePath,
+							fileSizeBytes: BigInt(fileSizeBytes),
+							sha256: fileSha256,
+							originalFilename: path.basename(filePath),
+							mimeType,
+							status: "done",
+							kind: "periapical",
+							toothCode: tagMeta.toothCode,
+							notes,
+						})
+						.onConflictDoNothing();
+					xrayScanId = scanId;
+				}
 
-				return { ...resolvedBinding, studyId: scanId, studyTitle };
-			}
+				return { ...resolvedBinding, studyId: scanId, xrayScanId, studyTitle, isDuplicate: false };
+			});
+		} catch (txErr) {
+			await fs.unlink(targetFile).catch((unlinkErr) => {
+				dicomIngestLogger.warn("Не удалось удалить скопированный снимок Vatech при откате TX", unlinkErr, {
+					targetFile,
+				});
+			});
+			throw txErr;
+		}
 
-			return { ...resolvedBinding, studyId: null, studyTitle: "" };
-		});
-
-		if (patientBinding.patientId && patientBinding.studyId) {
+		if (!patientBinding.isDuplicate) {
 			wsBroker.broadcastToOrganization(orgId, {
 				type: "IMAGING_STUDY_INGESTED",
 				payload: {
 					studyId: patientBinding.studyId,
-					xrayScanId: patientBinding.studyId,
+					xrayScanId: patientBinding.xrayScanId,
 					patientId: patientBinding.patientId,
 					patientFullName: patientBinding.patientFullName,
 					modality: "intraoral",
 					title: patientBinding.studyTitle,
+					isNewPatientCreated: patientBinding.isNewPatientCreated,
+					bindingStatus: patientBinding.bindingStatus,
 					sourceName: "Vatech Folder Watcher",
 				},
 			});

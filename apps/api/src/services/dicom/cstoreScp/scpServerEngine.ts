@@ -10,6 +10,7 @@ import fs from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import type { DicomAeRouteDto, DicomAutoBindPolicy } from "@dental/shared";
 import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
@@ -69,6 +70,20 @@ import type {
 	ParsedDimseCommand,
 	PresentationContextItem,
 } from "./types.js";
+
+/**
+ * Формирование опций привязки C-STORE SCP по маршруту DICOM AE (MANDATE §4:
+ * фоновый сетевой прием НИКОГДА не создает черновики пациентов по умолчанию).
+ */
+export function resolveCStoreIngestBindingOptions(route: Pick<DicomAeRouteDto, "autoBindPolicy"> | null): {
+	readonly autoCreateDraftIfNotFound: false;
+	readonly autoBindPolicy: DicomAutoBindPolicy;
+} {
+	return {
+		autoCreateDraftIfNotFound: false,
+		autoBindPolicy: route?.autoBindPolicy ?? "patient_id_then_name_dob",
+	};
+}
 
 /**
  * Класс сетевого DICOM C-STORE SCP сервера.
@@ -643,14 +658,15 @@ export class DicomCStoreScpServer {
 										const orgId =
 											policy.organizationId ??
 											(await this.resolveTargetOrganizationId(negotiatedCalledAe, callingAe));
+										const bindingOptions = resolveCStoreIngestBindingOptions(policy.route);
 										await dicomStudyIngestService.ingestFileStream(sink.tempPath, {
 											organizationId: orgId,
 											sourceKind: "pacs",
 											sourceName: policy.route
 												? `DICOM SCP (${policy.route.displayLabel})`
 												: `DICOM SCP (${callingAe})`,
-											autoCreateDraftIfNotFound:
-												policy.route?.autoBindPolicy !== "unassigned_inbox",
+											autoCreateDraftIfNotFound: bindingOptions.autoCreateDraftIfNotFound,
+											autoBindPolicy: bindingOptions.autoBindPolicy,
 										});
 										this.totalCStoresSuccess++;
 										socket.write(
