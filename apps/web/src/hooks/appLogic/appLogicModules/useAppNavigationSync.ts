@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Dashboard } from "@dental/shared";
-import { viewFromHash } from "../../../utils/routeUtils";
+import { navigateClinicHash, subscribeClinicHashRoute } from "../../../router/hashRouteBus";
+import { settingsTabFromHash, viewFromHash } from "../../../utils/routeUtils";
 import type { AppView, SettingsTab } from "../../../utils/routeUtils";
 import type { AppLogicNavigationSyncState } from "./appLogicStateTypes";
 
@@ -29,9 +30,8 @@ export function useAppNavigationSync({
 			const resolved = viewFromHash(hash);
 			if (resolved) {
 				setCurrentView(resolved);
-				const parts = hash.replace(/^#/, "").split("/");
-				if (resolved === "settings" && parts[1] && setSettingsTab) {
-					setSettingsTab(parts[1]);
+				if (resolved === "settings" && setSettingsTab) {
+					setSettingsTab(settingsTabFromHash(hash));
 				}
 			}
 		},
@@ -39,22 +39,15 @@ export function useAppNavigationSync({
 	);
 
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-
-		if (window.location.hash) {
-			syncViewFromHash(window.location.hash);
-		}
-
-		const handleHashChange = () => {
-			const hash = window.location.hash;
-			setCurrentHash(hash);
-			syncViewFromHash(hash);
-		};
-
-		window.addEventListener("hashchange", handleHashChange);
-		return () => {
-			window.removeEventListener("hashchange", handleHashChange);
-		};
+		return subscribeClinicHashRoute(
+			({ hash }) => {
+				setCurrentHash(hash);
+				if (hash) {
+					syncViewFromHash(hash);
+				}
+			},
+			{ immediate: true },
+		);
 	}, [syncViewFromHash]);
 
 	const navigateWithDeepLink = useCallback(
@@ -63,12 +56,11 @@ export function useAppNavigationSync({
 			if (tab && setSettingsTab) {
 				setSettingsTab(tab);
 			}
-			if (typeof window !== "undefined") {
-				const targetHash = tab && view === "settings" ? `#settings/${tab}` : `#${view}`;
-				if (window.location.hash !== targetHash) {
-					window.location.hash = targetHash;
-				}
-			}
+			navigateClinicHash({
+				view,
+				subTab: tab,
+				preserveParams: true,
+			});
 		},
 		[setCurrentView, setSettingsTab],
 	);

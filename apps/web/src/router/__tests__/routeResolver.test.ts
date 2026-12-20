@@ -4,6 +4,7 @@ import {
 	clearStudioFromBrowserUrl,
 	parseTopLevelSurface,
 	resolveClinicRoute,
+	resolvedClinicRouteToAppView,
 	primaryViewToAppView,
 	appViewToPrimaryView,
 	buildClinicHashUrl,
@@ -110,6 +111,27 @@ describe("routeResolver SSOT", () => {
 
 		assert.equal(appViewToPrimaryView("scanner"), "warehouse");
 		assert.equal(appViewToPrimaryView("marketing"), "analytics");
+		assert.equal(resolvedClinicRouteToAppView(sterilization), "scanner");
+		assert.equal(resolvedClinicRouteToAppView(resolveClinicRoute("", "#sanpin")), "scanner");
+		assert.equal(resolvedClinicRouteToAppView(imaging), "imaging");
+		assert.equal(resolvedClinicRouteToAppView(marketing), "marketing");
+		assert.equal(resolvedClinicRouteToAppView(analyticsMarketing), "analytics");
+	});
+
+	it("W69: leading slash in #/patients/:id and #/settings/:tab does not fall back to shift, and hash query overrides stale search", () => {
+		const patientPath = resolveClinicRoute("", "#/patients/pat-AbC-42");
+		assert.equal(patientPath.view, "patients");
+		assert.equal(patientPath.entityId, "pat-AbC-42");
+		assert.equal(resolvedClinicRouteToAppView(patientPath), "patients");
+
+		const settingsPath = resolveClinicRoute("", "#/settings/access");
+		assert.equal(settingsPath.view, "settings");
+		assert.equal(settingsPath.subTab, "access");
+
+		const overridden = resolveClinicRoute("?patientId=stale-1&mode=clinic", "#visit?patientId=fresh-2&subTab=emk");
+		assert.equal(overridden.view, "visit");
+		assert.equal(overridden.entityId, "fresh-2");
+		assert.equal(overridden.subTab, "emk");
 	});
 
 	it("prevents query filter false-positives (Wave8 parity)", () => {

@@ -7,6 +7,7 @@ import {
 	type SettingsSectionId,
 } from "@dental/shared/settings";
 import { settingsTabs, type SettingsTab } from "../constants/uiPreferencesConstants.js";
+import { resolveClinicRoute, resolvedClinicRouteToAppView } from "../router/routeResolver.js";
 
 export const appViews = [
 	"shift",
@@ -30,7 +31,7 @@ export const appViews = [
 export type AppView = (typeof appViews)[number];
 
 export function isAppView(view: unknown): view is AppView {
-	return typeof view === "string" && (appViews as readonly string[]).includes(view);
+	return typeof view === "string" && appViews.some((item) => item === view);
 }
 
 export const viewLabels: Record<AppView, string> = {
@@ -88,6 +89,12 @@ export function getFilteredAppViews(
 	);
 
 	if (role === "doctor") {
+		const soloOrOneChairViews: readonly AppView[] = isSoloOrOneChair
+			? ["finance", "analytics"]
+			: [];
+		const soloOnlyViews: readonly AppView[] = isSoloDoctor
+			? ["inventory", "scanner", "settings"]
+			: [];
 		return [
 			"shift",
 			"schedule",
@@ -96,10 +103,10 @@ export function getFilteredAppViews(
 			"imaging",
 			"visit",
 			"documents",
-			...(isSoloOrOneChair ? (["finance", "analytics"] as AppView[]) : []),
+			...soloOrOneChairViews,
 			"communications",
 			"lab",
-			...(isSoloDoctor ? (["inventory", "scanner", "settings"] as AppView[]) : []),
+			...soloOnlyViews,
 		];
 	}
 	if (role === "head_doctor") {
@@ -309,6 +316,7 @@ export const LEGACY_HASH_TO_SETTINGS_TARGET: Readonly<Record<string, SettingsRou
 	integrations: { section: "integrations", subTab: "messengers" },
 	data: { section: "data", subTab: "imports" },
 	it_admin: { section: "it_admin", subTab: "console" },
+	"it-admin": { section: "it_admin", subTab: "console" },
 };
 
 const SECTION_DEFAULT_SUBTAB: Readonly<Record<SettingsSectionId, string>> = {
@@ -361,10 +369,20 @@ export function resolveSettingsRouteFromHash(hashOverride?: string): SettingsRou
 	const clean = rawHash.replace(/^#\/?/, "");
 	const [pathPart = "", queryPart = ""] = clean.split("?");
 	const parts = pathPart.split("/").filter(Boolean);
-	const segment = (parts[1] ?? "clinic").toLowerCase();
-	const target = resolveLegacyTabToSettingsTarget(segment);
 	const params = new URLSearchParams(queryPart);
-	const explicitTab = params.get("tab")?.trim().toLowerCase();
+	const firstSegment = (parts[0] ?? "").toLowerCase();
+	const explicitSubTabParam = params.get("subTab")?.trim().toLowerCase() || undefined;
+	const explicitTab = params.get("tab")?.trim().toLowerCase() || undefined;
+	const segment = (
+		parts[1]?.toLowerCase() ??
+		explicitSubTabParam ??
+		(firstSegment === "pricelist" || firstSegment === "prices" ? "prices" : undefined) ??
+		(firstSegment !== "settings" && firstSegment in LEGACY_HASH_TO_SETTINGS_TARGET
+			? firstSegment
+			: undefined) ??
+		"clinic"
+	).toLowerCase();
+	const target = resolveLegacyTabToSettingsTarget(segment);
 	const subTabTarget = explicitTab ? resolveLegacyTabToSettingsTarget(explicitTab) : null;
 	const subTab =
 		subTabTarget && subTabTarget.section === target.section
@@ -386,9 +404,8 @@ export function resolveSettingsRouteFromHash(hashOverride?: string): SettingsRou
 		}
 	}
 
-	const legacyCandidate = settingsTabs.some((item) => item.id === segment)
-		? (segment as SettingsTab)
-		: SECTION_DEFAULT_LEGACY_TAB[target.section];
+	const matchedLegacyTab = settingsTabs.find((item) => item.id === segment)?.id;
+	const legacyCandidate = matchedLegacyTab ?? SECTION_DEFAULT_LEGACY_TAB[target.section];
 
 	return {
 		section: target.section,
@@ -400,42 +417,24 @@ export function resolveSettingsRouteFromHash(hashOverride?: string): SettingsRou
 	};
 }
 
+/**
+ * Делегирует разбор маршрута в единый SSOT `routeResolver.ts` (`resolveClinicRoute` +
+ * `resolvedClinicRouteToAppView`), устраняя split-brain между `routeUtils` и `routeResolver`.
+ */
 export function viewFromHash(customHash?: string): AppView {
-	const raw = customHash !== undefined ? customHash : (typeof window !== "undefined" ? (window.location?.hash ?? "") : "");
-	const hash = (raw.replace(/^#\/?/, "").split("?")[0] ?? "");
-	const parts = hash.split("/").filter(Boolean);
-	const view = parts[0]?.toLowerCase() ?? "";
-	if (view === "ortho" || view === "orthodontics" || view === "ortho-inbox") {
-		return "visit";
-	}
-	if (view === "visits") return "visit";
-	if (
-		view === "treatment-plans" ||
-		view === "treatment_plans" ||
-		view === "treatmentplans" ||
-		view === "plans"
-	) {
-		return "pipeline";
-	}
-	if (view === "sanpin" || view === "sterilization") return "scanner";
-	if (view === "cmo" || view === "payout" || view === "payouts" || view === "payroll" || view === "reports" || view === "report") return "analytics";
-	if (view === "telephony") return "communications";
-	if (view === "lab-orders" || view === "lab_orders") return "lab";
-	if (view === "invoices" || view === "billing" || view === "cashbox" || view === "payments") return "finance";
-	if (view === "warehouse" || view === "stock") return "inventory";
-	if (view === "radiology" || view === "ct" || view === "cbct") return "imaging";
-	if (
-		view === "recalls" ||
-		view === "recall" ||
-		view === "recall-candidates" ||
-		view === "prevention"
-	) {
-		return "patients";
-	}
-	if (view === "queue") return "shift";
-	return (appViews as readonly string[]).includes(view)
-		? (view as AppView)
-		: "shift";
+	const rawHash =
+		customHash !== undefined
+			? customHash
+			: typeof window !== "undefined"
+				? (window.location?.hash ?? "")
+				: "";
+	const rawSearch =
+		customHash !== undefined
+			? ""
+			: typeof window !== "undefined"
+				? (window.location?.search ?? "")
+				: "";
+	return resolvedClinicRouteToAppView(resolveClinicRoute(rawSearch, rawHash));
 }
 
 export function settingsTabFromHash(hashOverride?: string): SettingsTab {
@@ -446,16 +445,23 @@ export function settingsTabFromHash(hashOverride?: string): SettingsTab {
 				? ""
 				: window.location.hash;
 	if (!rawHash) return "clinic";
-	const cleanHash = rawHash.replace("#", "").split("?")[0] ?? "";
-	const hashParts = cleanHash
-		.split("/")
-		.filter(Boolean);
-	const tab = hashParts[1];
+	const clean = rawHash.replace(/^#\/?/, "");
+	const [pathPart = "", queryPart = ""] = clean.split("?");
+	const hashParts = pathPart.split("/").filter(Boolean);
+	const params = new URLSearchParams(queryPart);
+	const firstSegment = (hashParts[0] ?? "").toLowerCase();
+	const tab = (
+		hashParts[1] ??
+		params.get("subTab")?.trim() ??
+		params.get("tab")?.trim() ??
+		(firstSegment === "pricelist" || firstSegment === "prices" ? "prices" : undefined)
+	)?.toLowerCase();
 	if (!tab) return "clinic";
 	if (tab === "messengers") return "telegram";
 	if (tab === "cashbox" || tab === "fiscal" || tab === "requisites") return "clinic";
-	if (settingsTabs.some((item) => item.id === tab)) {
-		return tab as SettingsTab;
+	const matchedTab = settingsTabs.find((item) => item.id === tab)?.id;
+	if (matchedTab) {
+		return matchedTab;
 	}
 	const parsedSec = settingsSectionIdSchema.safeParse(tab);
 	return parsedSec.success ? SECTION_DEFAULT_LEGACY_TAB[parsedSec.data] : "clinic";

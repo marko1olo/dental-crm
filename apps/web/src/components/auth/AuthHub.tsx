@@ -20,6 +20,7 @@ import {
 	getWorkstationTopologyRoleLabel,
 } from "../../native/workstation/workstationStandbyAndLeaseClient";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { navigateClinicHash, subscribeClinicHashRoute } from "../../router/hashRouteBus";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { AcceptInvite } from "./AcceptInvite";
@@ -107,26 +108,25 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 	}, []);
 
 	useEffect(() => {
-		const checkHash = () => {
-			const hash = window.location.hash;
-			if (hash.startsWith("#/auth/accept-invite")) {
-				const urlParams = new URLSearchParams(hash.split("?")[1]);
-				const token = urlParams.get("token");
-				if (token) {
-					setInviteToken(token);
-					setView("accept_invite");
+		return subscribeClinicHashRoute(
+			({ hash }) => {
+				if (hash.startsWith("#/auth/accept-invite")) {
+					const urlParams = new URLSearchParams(hash.split("?")[1]);
+					const token = urlParams.get("token");
+					if (token) {
+						setInviteToken(token);
+						setView("accept_invite");
+					}
+				} else if (hash === "#/auth/topology") {
+					setView("topology_step0");
+				} else if (hash === "#/auth/register") {
+					setView("register");
+				} else if (hash === "#/auth/demo") {
+					setView("demo_tour");
 				}
-			} else if (hash === "#/auth/topology") {
-				setView("topology_step0");
-			} else if (hash === "#/auth/register") {
-				setView("register");
-			} else if (hash === "#/auth/demo") {
-				setView("demo_tour");
-			}
-		};
-		checkHash();
-		window.addEventListener("hashchange", checkHash);
-		return () => window.removeEventListener("hashchange", checkHash);
+			},
+			{ immediate: true },
+		);
 	}, []);
 
 	if (view === "accept_invite" && inviteToken) {
@@ -137,7 +137,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 					token={inviteToken}
 					onSuccess={onSuccess}
 					onCancel={() => {
-						window.location.hash = "";
+						navigateClinicHash("");
 						setView("user_login");
 					}}
 				/>
@@ -240,7 +240,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 								setSavedDesktopRole(readSavedDesktopTopologyRole());
 								setNeedsDesktopTopologySetup(false);
 								if (typeof window !== "undefined" && window.location.hash === "#/auth/topology") {
-									window.location.hash = "";
+									navigateClinicHash("");
 								}
 								setView("user_login");
 							}}
@@ -249,7 +249,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 									? undefined
 									: () => {
 											if (typeof window !== "undefined" && window.location.hash === "#/auth/topology") {
-												window.location.hash = "";
+												navigateClinicHash("");
 											}
 											setView("user_login");
 										}

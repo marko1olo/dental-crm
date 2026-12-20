@@ -16,6 +16,7 @@ import React, { Suspense, useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { isDemoShowcaseMode } from "../lib/demoMode.js";
 import { OVERLAY_PRIORITY, pushModalBackHandler } from "../native/mobile/modalBackStack.js";
+import { subscribeClinicHashRoute } from "../router/hashRouteBus.js";
 import { AppLogicProvider, useOptionalAppLogicContext } from "../contexts/AppLogicContext.js";
 import { AuthProvider } from "../contexts/AuthContext.js";
 import { useAppSessionBridgeStore } from "../store/appSessionBridgeStore.js";
@@ -124,13 +125,12 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOve
 	}, [active, closeSurface, primaryModal]);
 
 	useEffect(() => {
-		syncFromLocation();
-		window.addEventListener("hashchange", syncFromLocation);
-		window.addEventListener("popstate", syncFromLocation);
-		return () => {
-			window.removeEventListener("hashchange", syncFromLocation);
-			window.removeEventListener("popstate", syncFromLocation);
-		};
+		return subscribeClinicHashRoute(
+			() => {
+				syncFromLocation();
+			},
+			{ immediate: true },
+		);
 	}, [syncFromLocation]);
 
 	useEffect(() => {

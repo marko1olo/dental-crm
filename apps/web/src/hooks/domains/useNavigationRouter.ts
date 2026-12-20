@@ -8,10 +8,8 @@ import {
 	useClinicDomainInvalidation,
 	useClinicMutation,
 } from "../../lib/query/index";
-import {
-	settingsTabFromHash,
-	viewFromHash,
-} from "../../AppHelpers";
+import { settingsTabFromHash } from "../../AppHelpers";
+import { navigateClinicHash, subscribeClinicHashRoute } from "../../router/hashRouteBus";
 import { showToast } from "../../components/GlobalToast";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { actionFailureToast } from "../../lib/panelStateText";
@@ -98,23 +96,22 @@ export function useNavigationRouter(options: NavigationRouterOptions = {}) {
 		: getFallbackAppView(selectedWorkspaceRole, { clinicMode: effectiveClinicMode });
 
 	useEffect(() => {
-		const syncView = () => {
-			const nextView = viewFromHash();
-			setCurrentView(nextView);
-			if (nextView === "settings") {
-				setSettingsTab(settingsTabFromHash());
-			}
-		};
-		syncView();
-		window.addEventListener("hashchange", syncView);
-		return () => window.removeEventListener("hashchange", syncView);
+		return subscribeClinicHashRoute(
+			({ appView, hash }) => {
+				setCurrentView(appView);
+				if (appView === "settings") {
+					setSettingsTab(settingsTabFromHash(hash));
+				}
+			},
+			{ immediate: true },
+		);
 	}, [setSettingsTab, setCurrentView]);
 
 	useEffect(() => {
 		if (!isClinicModeKnown) return;
 		if (requestedWorkspaceView === currentView) return;
 		setCurrentView(currentView);
-		window.location.hash = currentView;
+		navigateClinicHash({ view: currentView, preserveParams: true });
 	}, [isClinicModeKnown, requestedWorkspaceView, currentView, setCurrentView]);
 
 	const handleQuickConsult = useCallback(async () => {
@@ -127,7 +124,7 @@ export function useNavigationRouter(options: NavigationRouterOptions = {}) {
 			}
 			setSelectedPatientId(outcome.data.patientId);
 			await invalidateDomains(["visit", "schedule", "patients"]);
-			window.location.hash = "visit";
+			navigateClinicHash({ view: "visit", patientId: outcome.data.patientId });
 		} catch (err: unknown) {
 			const status = getErrorStatus(err);
 			if (status !== null) {
@@ -148,7 +145,7 @@ export function useNavigationRouter(options: NavigationRouterOptions = {}) {
 	]);
 
 	const goToVisitDictation = useCallback(() => {
-		window.location.hash = "visit";
+		navigateClinicHash({ view: "visit", preserveParams: true });
 		const openDictation = () => {
 			if (scrollToVisitArea) {
 				scrollToVisitArea(".dictation-box");
@@ -169,10 +166,12 @@ export function useNavigationRouter(options: NavigationRouterOptions = {}) {
 			setCurrentView(view);
 			if (tab && view === "settings") {
 				setSettingsTab(tab);
-				window.location.hash = `settings/${tab}`;
-			} else {
-				window.location.hash = view;
 			}
+			navigateClinicHash({
+				view,
+				subTab: tab,
+				preserveParams: true,
+			});
 		},
 		[setCurrentView, setSettingsTab],
 	);

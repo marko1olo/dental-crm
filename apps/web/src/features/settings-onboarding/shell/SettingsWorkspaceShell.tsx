@@ -9,6 +9,7 @@ import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { useSettingsStore } from "../../../store/settingsStore";
+import { navigateClinicHash, subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
 import { SettingsMoreActionsDropdown } from "../../../views/settingsView/SettingsMoreActionsDropdown.js";
 import type {
@@ -190,9 +191,8 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	}, [activeSection, visibility, visibleSections]);
 
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const syncFromHash = () => {
-			const resolved = resolveSettingsRouteFromHash();
+		return subscribeClinicHashRoute(({ hash }) => {
+			const resolved = resolveSettingsRouteFromHash(hash);
 			let nextVisibility = visibility;
 			if (
 				resolved.section === "it_admin" &&
@@ -210,9 +210,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			if (resolved.focusKey) {
 				triggerHighlight(resolved.focusKey);
 			}
-		};
-		window.addEventListener("hashchange", syncFromHash);
-		return () => window.removeEventListener("hashchange", syncFromHash);
+		});
 	}, [canUseItAdmin, showItAdmin, visibility, triggerHighlight]);
 
 	const selectSection = useCallback(
@@ -232,15 +230,12 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			logic.setSettingsTab?.(matchingLegacy);
 			if (typeof window !== "undefined") {
 				const defaultSubTab = subTabs[0]?.id ?? "";
-				const qs = new URLSearchParams();
-				if (explicitSubTab && explicitSubTab !== defaultSubTab) {
-					qs.set("tab", explicitSubTab);
-				}
-				if (sectionId === "hardware" && options?.hardwareDomain) {
-					qs.set("domain", options.hardwareDomain);
-				}
-				const query = qs.toString();
-				window.location.hash = query ? `settings/${sectionId}?${query}` : `settings/${sectionId}`;
+				navigateClinicHash({
+					view: "settings",
+					subTab: sectionId,
+					tab: explicitSubTab && explicitSubTab !== defaultSubTab ? explicitSubTab : undefined,
+					domain: sectionId === "hardware" ? options?.hardwareDomain : undefined,
+				});
 				window.scrollTo({ top: 0, behavior: "auto" });
 			}
 		},
@@ -256,9 +251,11 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			setActiveSection(def.section);
 			setActiveSubTab(subTab);
 			setMobileShowDetail(true);
-			if (typeof window !== "undefined") {
-				window.location.hash = `settings/${def.section}?focus=${encodeURIComponent(def.key)}`;
-			}
+			navigateClinicHash({
+				view: "settings",
+				subTab: def.section,
+				focus: def.key,
+			});
 			triggerHighlight(def.key);
 		},
 		[canUseItAdmin, triggerHighlight],

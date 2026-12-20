@@ -12,49 +12,52 @@ import { SanpinRegisters, SanpinRegisters as SanpinRegistersView } from "./compo
 import { DocumentCameraScannerModal } from "./components/scanner/DocumentCameraScannerModal";
 import { ScannerHeaderBar } from "./components/scanner/ScannerHeaderBar";
 import { ScannerDocumentWorkspace } from "./components/scanner/ScannerDocumentWorkspace";
+import { getClinicHashRouteSnapshot, subscribeClinicHashRoute } from "./router/hashRouteBus";
 import "./components/scanner/scannerCockpit.css";
+
+function resolveScannerSubTab(
+	search: string,
+	hash: string,
+	params: URLSearchParams,
+): "scanner" | "sanpin" | null {
+	const tabParam = params.get("tab")?.trim().toLowerCase();
+	const subTabParam = params.get("subTab")?.trim().toLowerCase();
+	if (
+		tabParam === "scanner" ||
+		tabParam === "docs" ||
+		subTabParam === "scanner" ||
+		subTabParam === "docs" ||
+		hash.includes("#docs")
+	) {
+		return "scanner";
+	}
+	if (
+		search.includes("sanpin") ||
+		search.includes("steril") ||
+		hash.includes("sanpin") ||
+		hash.includes("steril") ||
+		tabParam === "sanpin" ||
+		subTabParam === "sanpin"
+	) {
+		return "sanpin";
+	}
+	return null;
+}
 
 export function ScannerView() {
 	const [activeSubTab, setActiveSubTab] = useState<"scanner" | "sanpin">(() => {
-		if (typeof window !== "undefined") {
-			const search = window.location.search || "";
-			const hash = window.location.hash || "";
-			if (
-				search.includes("tab=scanner") ||
-				search.includes("tab=docs") ||
-				hash.includes("tab=scanner") ||
-				hash.includes("tab=docs") ||
-				hash.includes("#docs")
-			) {
-				return "scanner";
-			}
-		}
-		return "sanpin";
+		if (typeof window === "undefined") return "sanpin";
+		const snapshot = getClinicHashRouteSnapshot();
+		return resolveScannerSubTab(snapshot.search, snapshot.hash, snapshot.params) ?? "sanpin";
 	});
 
 	useEffect(() => {
-		const checkHash = () => {
-			const search = window.location.search || "";
-			const hash = window.location.hash || "";
-			if (
-				search.includes("tab=scanner") ||
-				search.includes("tab=docs") ||
-				hash.includes("tab=scanner") ||
-				hash.includes("tab=docs") ||
-				hash.includes("#docs")
-			) {
-				setActiveSubTab("scanner");
-			} else if (
-				search.includes("sanpin") ||
-				search.includes("steril") ||
-				hash.includes("sanpin") ||
-				hash.includes("steril")
-			) {
-				setActiveSubTab("sanpin");
+		return subscribeClinicHashRoute((snapshot) => {
+			const next = resolveScannerSubTab(snapshot.search, snapshot.hash, snapshot.params);
+			if (next) {
+				setActiveSubTab(next);
 			}
-		};
-		window.addEventListener("hashchange", checkHash);
-		return () => window.removeEventListener("hashchange", checkHash);
+		});
 	}, []);
 
 	return (

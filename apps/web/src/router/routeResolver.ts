@@ -6,13 +6,15 @@
  * Обеспечивает работу единого каркаса `ClinicWorkspaceShell` + наложенных студий глубины depth = 1.
  */
 
-import type {
-	PrimaryWorkspaceView,
-	ResolvedClinicRoute,
-	TopLevelSurface,
-	WorkspaceOverlayStudio,
+import {
+	rubToKopecks,
+	type PrimaryWorkspaceView,
+	type ResolvedClinicRoute,
+	type TopLevelSurface,
+	type WorkspaceOverlayStudio,
 } from "@dental/shared";
 import { publicPortalRouteFromHash } from "../lib/publicPortalRoute.js";
+import { clientLogger } from "../services/logging/clientLogger.js";
 import type { AppView } from "../utils/routeUtils.js";
 
 interface LocationInput {
@@ -22,6 +24,34 @@ interface LocationInput {
 }
 
 const TRUTH_FLAGS = new Set(["1", "true", "yes", "studio", "direct", "open"]);
+
+function safeDecodeSegment(raw: string): string {
+	if (!raw.includes("%")) return raw;
+	try {
+		return decodeURIComponent(raw);
+	} catch (err: unknown) {
+		clientLogger.warn("[routeResolver] Malformed URI encoding in hash segment", {
+			segment: raw.slice(0, 64),
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return raw;
+	}
+}
+
+const KNOWN_PATIENT_SUBTABS = new Set([
+	"overview",
+	"card",
+	"profile",
+	"emk",
+	"visits",
+	"plans",
+	"finance",
+	"imaging",
+	"documents",
+	"files",
+	"recalls",
+	"settings",
+]);
 
 function extractTokenAndParams(rawSearch: string, rawHash: string): {
 	token: string;
@@ -33,23 +63,36 @@ function extractTokenAndParams(rawSearch: string, rawHash: string): {
 	const aIndex = cleanedHash.indexOf("&");
 	const splitAt = qIndex >= 0 ? qIndex : aIndex;
 
-	const rawTokenPart = splitAt >= 0 ? cleanedHash.slice(0, splitAt) : cleanedHash;
+	const rawTokenPart = (splitAt >= 0 ? cleanedHash.slice(0, splitAt) : cleanedHash).replace(
+		/^\/+/,
+		"",
+	);
 	const slashIndex = rawTokenPart.indexOf("/");
-	const token = (slashIndex >= 0 ? rawTokenPart.slice(0, slashIndex) : rawTokenPart)
-		.replace(/^\/+/, "")
-		.toLowerCase();
-	const subFromPath = slashIndex >= 0 ? rawTokenPart.slice(slashIndex + 1).toLowerCase() : "";
+	const token = (slashIndex >= 0 ? rawTokenPart.slice(0, slashIndex) : rawTokenPart).toLowerCase();
+	const rawSubFromPath = slashIndex >= 0 ? rawTokenPart.slice(slashIndex + 1).replace(/\/+$/, "") : "";
+	const decodedSubFromPath = rawSubFromPath ? safeDecodeSegment(rawSubFromPath) : "";
+	const subFromPathLower = decodedSubFromPath.toLowerCase();
 
 	const params = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch);
 	if (splitAt >= 0) {
 		const hashQuery = cleanedHash.slice(splitAt + 1);
 		const hp = new URLSearchParams(hashQuery);
 		hp.forEach((value, key) => {
-			if (!params.has(key)) params.set(key, value);
+			params.set(key, value);
 		});
 	}
-	if (subFromPath && !params.has("subTab")) {
-		params.set("subTab", subFromPath);
+	if (decodedSubFromPath) {
+		const isPatientPathId =
+			(token === "patients" || token === "patients-list") &&
+			!decodedSubFromPath.includes("/") &&
+			!KNOWN_PATIENT_SUBTABS.has(subFromPathLower);
+		if (isPatientPathId) {
+			if (!params.has("patientId") && !params.has("patient_id") && !params.has("id")) {
+				params.set("patientId", decodedSubFromPath);
+			}
+		} else if (!params.has("subTab")) {
+			params.set("subTab", subFromPathLower);
+		}
 	}
 
 	return { token, params, hashRaw: cleanedHash.toLowerCase() };
@@ -96,6 +139,7 @@ function resolvePrimaryViewFromToken(
 		case "shift":
 		case "today":
 		case "smena":
+		case "queue":
 		case "shift-studio":
 			return { view: "shift", subTab, entityId };
 		case "schedule":
@@ -103,6 +147,7 @@ function resolvePrimaryViewFromToken(
 		case "appointments":
 			return { view: "schedule", subTab, entityId };
 		case "visit":
+		case "visits":
 		case "emk":
 		case "chart":
 		case "diary":
@@ -113,6 +158,8 @@ function resolvePrimaryViewFromToken(
 		case "patients-list":
 			return { view: "patients", subTab, entityId };
 		case "treatment-plans":
+		case "treatment_plans":
+		case "treatmentplans":
 		case "treatment-plan":
 		case "plans":
 		case "pipeline":
@@ -143,6 +190,7 @@ function resolvePrimaryViewFromToken(
 		case "dental-lab":
 		case "dental_lab":
 		case "lab-orders":
+		case "lab_orders":
 		case "lab_order":
 		case "lab_hub":
 		case "ztl":
@@ -151,6 +199,8 @@ function resolvePrimaryViewFromToken(
 		case "imaging":
 		case "radiology":
 		case "radiology-standalone":
+		case "ct":
+		case "cbct":
 		case "visiograph":
 		case "xray-viewer":
 		case "study-viewer":
@@ -183,6 +233,8 @@ function resolvePrimaryViewFromToken(
 		case "funnel":
 			return { view: "leads", subTab, entityId };
 		case "analytics":
+		case "cmo":
+		case "report":
 		case "executive":
 		case "executive-studio":
 		case "clinic-analytics-studio":
@@ -200,7 +252,9 @@ function resolvePrimaryViewFromToken(
 							? "romi"
 							: key === "campaigns"
 								? "marketing"
-								: subTab,
+								: key === "report"
+									? (subTab ?? "reports")
+									: subTab,
 				entityId,
 			};
 		// ROT-028: точный #marketing — отдельный экран MarketingView (App.tsx синк
@@ -311,7 +365,7 @@ function resolveStudioOverlay(
 				patientId,
 				patientName,
 				invoiceId: getOptionalParam(params, "invoiceId", "invoice_id"),
-				amountKopecks: Number.isFinite(parsedRub) ? Math.round(parsedRub * 100) : undefined,
+				amountKopecks: Number.isFinite(parsedRub) ? rubToKopecks(parsedRub) : undefined,
 				doctorName: getOptionalParam(params, "doctorFullName", "doctorName", "doctor"),
 				serviceTitle: getOptionalParam(params, "serviceTitle", "service"),
 			},
@@ -365,16 +419,16 @@ function resolveStudioOverlay(
 		key === "formula-studio" ||
 		isTruthyParam(params, "odontogram")
 	) {
+		const rawDentition = params.get("dentition");
+		const dentitionMode: "adult" | "pediatric" | "mixed" =
+			rawDentition === "pediatric" || rawDentition === "mixed" ? rawDentition : "adult";
 		return {
 			preferredView: "visit",
 			studio: {
 				kind: "odontogram_fullscreen",
 				patientId,
 				...(toothFdi !== undefined ? { toothFdi } : {}),
-				dentitionMode:
-					params.get("dentition") === "pediatric" || params.get("dentition") === "mixed"
-						? (params.get("dentition") as "pediatric" | "mixed")
-						: "adult",
+				dentitionMode,
 			},
 		};
 	}
@@ -566,7 +620,15 @@ function resolveStudioOverlay(
 	if (key === "prescriptions" || key === "prescription" || key === "rx" || key === "prescription-studio" || isTruthyParam(params, "rx", "prescriptions", "prescription")) {
 		return { preferredView: "visit", studio: { kind: "prescriptions", patientId } };
 	}
-	if (key === "recalls" || key === "prophylaxis" || key === "recall-hub" || isTruthyParam(params, "recalls")) {
+	if (
+		key === "recalls" ||
+		key === "recall" ||
+		key === "recall-candidates" ||
+		key === "prophylaxis" ||
+		key === "prevention" ||
+		key === "recall-hub" ||
+		isTruthyParam(params, "recalls")
+	) {
 		return { preferredView: "communications", studio: { kind: "recalls", patientId } };
 	}
 	if (key === "warranty" || key === "warranty-passport" || key === "warranty-studio" || isTruthyParam(params, "warranty", "warranty-passport", "warranty_passport")) {
@@ -762,6 +824,31 @@ export function primaryViewToAppView(view: PrimaryWorkspaceView): AppView {
 		default:
 			return view;
 	}
+}
+
+/**
+ * Единый канонический перевод ResolvedClinicRoute -> AppView (SSOT).
+ * Устраняет split-brain между PrimaryWorkspaceView (warehouse/analytics) и
+ * AppView-экранами (scanner/marketing) во всех подписчиках и routeUtils.viewFromHash.
+ */
+export function resolvedClinicRouteToAppView(resolved: ResolvedClinicRoute): AppView {
+	if (resolved.view === "analytics" && resolved.subTab === "marketing_view") {
+		return "marketing";
+	}
+	if (
+		resolved.view === "warehouse" &&
+		(resolved.subTab === "sterilization" || resolved.studio?.kind === "sanpin")
+	) {
+		return "scanner";
+	}
+	return primaryViewToAppView(resolved.view);
+}
+
+/**
+ * Разбирает объединённые query-параметры из location.search и hash-query (hash имеет приоритет).
+ */
+export function extractClinicRouteQueryParams(rawSearch = "", rawHash = ""): URLSearchParams {
+	return extractTokenAndParams(rawSearch, rawHash).params;
 }
 
 export function appViewToPrimaryView(view: AppView): PrimaryWorkspaceView {

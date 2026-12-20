@@ -17,7 +17,7 @@ import { useClinicShellStore } from "./store/useClinicShellStore";
 import { useClinicalDialogsStore } from "./store/useClinicalDialogsStore";
 import { useModalOrchestratorStore } from "./store/modalOrchestratorStore";
 import { ClinicLocaleProvider } from "./i18n";
-import { primaryViewToAppView, resolveClinicRoute } from "./router/routeResolver";
+import { subscribeClinicHashRoute } from "./router/hashRouteBus";
 import {
 	scheduleClinicalHotModulesWarmup,
 	scheduleIdleWorkspacePreload,
@@ -83,34 +83,19 @@ export function App() {
 	}, []);
 
 	useEffect(() => {
-		const syncFromLocation = () => {
-			if (typeof window === "undefined") return;
-			const resolved = resolveClinicRoute(window.location.search, window.location.hash);
-			// ROT-028: Primary-слой не имеет отдельных Primary для MarketingView и
-			// Sterilization — синк обязан разводить их по subTab, иначе хеш-слушатели
-			// viewFromHash (AppView-слой) и этот синк воюют за currentView.
-			const nextAppView =
-				resolved.view === "analytics" && resolved.subTab === "marketing_view"
-					? "marketing"
-					: resolved.view === "warehouse" && resolved.subTab === "sterilization"
-						? "scanner"
-						: primaryViewToAppView(resolved.view);
-			if (nextAppView !== useClinicShellStore.getState().currentView) {
-				setCurrentView(nextAppView);
-			}
-			if (resolved.view === "pricelist") {
-				setSettingsTab("prices");
-			} else if (resolved.view === "settings" && resolved.subTab) {
-				setSettingsTab(resolved.subTab);
-			}
-		};
-		syncFromLocation();
-		window.addEventListener("hashchange", syncFromLocation);
-		window.addEventListener("popstate", syncFromLocation);
-		return () => {
-			window.removeEventListener("hashchange", syncFromLocation);
-			window.removeEventListener("popstate", syncFromLocation);
-		};
+		return subscribeClinicHashRoute(
+			({ route: resolved, appView }) => {
+				if (appView !== useClinicShellStore.getState().currentView) {
+					setCurrentView(appView);
+				}
+				if (resolved.view === "pricelist") {
+					setSettingsTab("prices");
+				} else if (resolved.view === "settings" && resolved.subTab) {
+					setSettingsTab(resolved.subTab);
+				}
+			},
+			{ immediate: true },
+		);
 	}, [setCurrentView, setSettingsTab]);
 
 	if (!sessionAuth.clinicAuthed || !sessionAuth.staffAuthed || sessionAuth.showStaffPinPad || !dashboard || appLogicValue.accessUnlockRequired || appLogicValue.error) {

@@ -56,6 +56,7 @@ import { WorkspaceActionsSlot } from "./workspaceActions/WorkspaceActions";
 import { workspaceActionsLabels } from "./workspaceActions/workspaceActionsLabels";
 import { useShallow } from "zustand/react/shallow";
 import { emitClinicEvent } from "../lib/clinicEventBus";
+import { navigateClinicHash, subscribeClinicHashRoute } from "../router/hashRouteBus";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 
 export function Omnibar() {
@@ -112,22 +113,21 @@ export function Omnibar() {
 	}, [setOmnibarOpen]);
 
 	useEffect(() => {
-		const checkUrl = () => {
-			if (typeof window !== "undefined") {
-				const s = (window.location.search || "").toLowerCase();
-				const h = (window.location.hash || "").toLowerCase();
-				if (s.includes("omnibar") || h.includes("omnibar") || s.includes("spotlight") || h.includes("spotlight")) {
+		return subscribeClinicHashRoute(
+			({ search, hash }) => {
+				const s = search.toLowerCase();
+				const h = hash.toLowerCase();
+				if (
+					s.includes("omnibar") ||
+					h.includes("omnibar") ||
+					s.includes("spotlight") ||
+					h.includes("spotlight")
+				) {
 					setOmnibarOpen(true);
 				}
-			}
-		};
-		checkUrl();
-		window.addEventListener("hashchange", checkUrl);
-		window.addEventListener("popstate", checkUrl);
-		return () => {
-			window.removeEventListener("hashchange", checkUrl);
-			window.removeEventListener("popstate", checkUrl);
-		};
+			},
+			{ immediate: true },
+		);
 	}, [setOmnibarOpen]);
 
 	useEffect(() => {
@@ -539,8 +539,8 @@ export function Omnibar() {
 						setActivePatientId(res.patient.id);
 					}
 					setCurrentView("patients");
-					if (typeof window !== "undefined" && res.patient.id) {
-						window.location.hash = `/patients/${res.patient.id}`;
+					if (res.patient.id) {
+						navigateClinicHash({ view: "patients", patientId: res.patient.id });
 					}
 				},
 			};
@@ -572,9 +572,11 @@ export function Omnibar() {
 				category: "Настройки",
 				action: () => {
 					setCurrentView("settings");
-					if (typeof window !== "undefined") {
-						window.location.hash = `settings/${res.definition.section}?focus=${encodeURIComponent(res.definition.key)}`;
-					}
+					navigateClinicHash({
+						view: "settings",
+						subTab: res.definition.section,
+						focus: res.definition.key,
+					});
 				},
 			};
 		});
