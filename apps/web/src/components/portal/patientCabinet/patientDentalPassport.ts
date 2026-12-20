@@ -7,7 +7,7 @@
  * - Интерактивный зубной паспорт с историей лечения, материалами, оттенками VITA и активными гарантиями
  */
 
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { calculatePercentDiscountKopecks, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import type {
 	PatientInvoiceItem,
 	PatientPersonalCabinetData,
@@ -95,12 +95,16 @@ export function calculatePatientTaxDeduction(
 	const code02SpentRub = kopecksToRubles(code02Kop);
 	const totalSpentRub = code01SpentRub + code02SpentRub;
 
+	// Возврат 13% считаем в целых копейках: eligibleKop * 13 / 100 с округлением
+	// до копейки — без float-рублей (для целых рублей результат тот же).
+	const CODE01_LIMIT_KOP = 15_000_000;
 	const maxCode01LimitRub = 150000;
-	const code01EligibleRub = Math.min(code01SpentRub, maxCode01LimitRub);
-	const code01RefundRub = Math.round(code01EligibleRub * 0.13);
-	const code02RefundRub = Math.round(code02SpentRub * 0.13);
+	const code01EligibleKop = Math.min(code01Kop, CODE01_LIMIT_KOP);
+	const code01EligibleRub = kopecksToRubles(code01EligibleKop);
+	const code01RefundRub = kopecksToRubles(calculatePercentDiscountKopecks(code01EligibleKop, 13));
+	const code02RefundRub = kopecksToRubles(calculatePercentDiscountKopecks(code02Kop, 13));
 	const totalRefundRub = code01RefundRub + code02RefundRub;
-	const isCode01Capped = code01SpentRub > maxCode01LimitRub;
+	const isCode01Capped = code01Kop > CODE01_LIMIT_KOP;
 
 	const formattedTotalSpentRu = totalSpentRub.toLocaleString("ru-RU") + " ₽";
 	const formattedTotalRefundRu = totalRefundRub.toLocaleString("ru-RU") + " ₽";
