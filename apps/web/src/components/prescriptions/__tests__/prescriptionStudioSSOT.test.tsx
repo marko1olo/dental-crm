@@ -125,9 +125,13 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 		assert.ok(html.includes("rx-primary-cta-btn"), "Must have styled primary CTA button");
 		assert.ok(html.includes("Выписать рецепт и рекомендации"), "Must have canonical primary CTA text");
 
-		// Touch targets >= 44px classes
+		// Touch targets >= 44px classes & canonical ResponsiveModalSurface (no fake fullscreen-backdrop)
 		assert.ok(html.includes("rx-secondary-btn"), "Secondary action buttons styled with min-height");
-		assert.ok(html.includes("rx-drag-handle"), "Contains tactile drag handle for Apple HIG mobile");
+		assert.ok(html.includes('data-dente-modal-surface="true"'), "Must mount inside canonical ResponsiveModalSurface");
+		assert.ok(html.includes('data-testid="prescription-modal-close-btn"'), "Must render single canonical [X] close button");
+		assert.ok(html.includes("rounded-full bg-[var(--line-strong)] pointer-events-none"), "Contains tactile drag handle from ResponsiveModalSurface for Apple HIG mobile");
+		assert.strictEqual(html.includes("data-fullscreen-backdrop"), false, "Dialog must not bypass UI kit with fake data-fullscreen-backdrop");
+		assert.strictEqual(html.includes("backdrop-blur-md"), false, "Dialog must not use heavy backdrop-blur-md overlay");
 
 		// Zero emojis
 		assert.strictEqual(hasEmojis(html), false, "Rendered HTML must contain zero cartoon emojis (Mandate 8d)");

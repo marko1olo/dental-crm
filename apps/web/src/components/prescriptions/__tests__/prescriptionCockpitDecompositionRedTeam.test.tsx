@@ -213,7 +213,11 @@ describe("Red Team Inquisition: Apple HIG & Touch Ergonomics", () => {
 			"Must use rounded-t-[24px] for Apple Bottom Sheet",
 		);
 		assert.ok(
-			html.includes("w-10 h-1 rounded-full"),
+			html.includes('data-dente-modal-surface="true"'),
+			"Must mount inside canonical ResponsiveModalSurface",
+		);
+		assert.ok(
+			html.includes("w-9 h-1.5 rounded-full"),
 			"Must render tactile drag handle for mobile sheet",
 		);
 		assert.ok(

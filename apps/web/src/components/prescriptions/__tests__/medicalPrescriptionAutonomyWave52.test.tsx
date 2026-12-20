@@ -83,6 +83,8 @@ interface MockDomNode {
 		width: number;
 		height: number;
 	};
+	querySelector: (selector: string) => MockDomNode | null;
+	querySelectorAll: (selector: string) => MockDomNode[];
 	focus: () => void;
 	blur: () => void;
 	contains: (other: MockDomNode) => boolean;
@@ -204,6 +206,8 @@ function setupMockDom() {
 				width: 1200,
 				height: 900,
 			}),
+			querySelector: () => null,
+			querySelectorAll: () => [],
 			focus: () => {},
 			blur: () => {},
 			contains: (other: MockDomNode) => {
@@ -284,6 +288,8 @@ function setupMockDom() {
 		print: () => {
 			printCalled = true;
 		},
+		setTimeout: globalThis.setTimeout.bind(globalThis),
+		clearTimeout: globalThis.clearTimeout.bind(globalThis),
 		location: { href: "http://localhost:5173", search: "" },
 		HTMLIFrameElement: class {},
 		HTMLElement: class {},

@@ -30,7 +30,9 @@
  * проверяет обычный node:test — без React, fetch и браузера.
  */
 
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import type { PanelSubject } from "../../lib/panelStateText";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 /** Сценарий автоматизации, как его показывает вкладка. */
 export interface ClinicWorkflow {
@@ -96,12 +98,6 @@ export type WorkflowsLoadOutcome =
 	| { readonly ok: true; readonly workflows: ClinicWorkflow[] }
 	| { readonly ok: false; readonly status: number | null };
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null;
-}
-
 function textOrNull(value: unknown): string | null {
 	return typeof value === "string" && value.trim().length > 0
 		? value.trim()
@@ -116,16 +112,15 @@ function textOrNull(value: unknown): string | null {
  * `/api/clinic/workflows/undefined`. Поэтому такие строки отбрасываются здесь.
  */
 export function normalizeClinicWorkflow(value: unknown): ClinicWorkflow | null {
-	const record = asRecord(value);
-	if (!record) return null;
-	const id = textOrNull(record.id);
+	if (!isPlainRecord(value)) return null;
+	const id = textOrNull(value.id);
 	if (!id) return null;
 	return {
 		id,
 		// Сценарий без названия — не повод скрывать строку: её надо дать удалить.
-		name: textOrNull(record.name) ?? "Сценарий без названия",
-		trigger: textOrNull(record.trigger) ?? "",
-		active: record.active === true,
+		name: textOrNull(value.name) ?? "Сценарий без названия",
+		trigger: textOrNull(value.trigger) ?? "",
+		active: value.active === true,
 	};
 }
 
@@ -151,21 +146,24 @@ export function parseWorkflowsPayload(
 	let payload: unknown;
 	try {
 		payload = JSON.parse(trimmed);
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[settingsWorkflowsPanel] Invalid JSON payload from workflows API", {
+			status,
+			errorName: err instanceof Error ? err.name : typeof err,
+		});
 		return { ok: false, status };
 	}
-	const record = asRecord(payload);
-	if (!record) {
+	if (!isPlainRecord(payload)) {
 		return { ok: false, status };
 	}
 	// Поля `workflows` может не быть вовсе — тогда это не пустой список, а ответ
 	// не того вида, который вкладка умеет читать.
-	if (!Array.isArray(record.workflows)) {
+	if (!Array.isArray(payload.workflows)) {
 		return { ok: false, status };
 	}
 	return {
 		ok: true,
-		workflows: record.workflows.flatMap((row) => {
+		workflows: payload.workflows.flatMap((row) => {
 			const workflow = normalizeClinicWorkflow(row);
 			return workflow ? [workflow] : [];
 		}),

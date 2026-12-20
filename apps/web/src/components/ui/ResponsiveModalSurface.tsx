@@ -37,6 +37,7 @@ export interface ResponsiveModalSurfaceProps {
 		| undefined;
 	readonly testId?: string | undefined;
 	readonly initialFocus?: "auto" | "surface" | undefined;
+	readonly disablePortal?: boolean | undefined;
 	readonly children: React.ReactNode;
 }
 
@@ -73,6 +74,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	onRegisterBackHandler,
 	testId = "dente-modal-surface",
 	initialFocus = "auto",
+	disablePortal = false,
 	children,
 }) => {
 	const titleId = useId();
@@ -258,7 +260,8 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				className={[
 					"dente-modal-surface box-border relative w-full flex flex-col overflow-hidden focus:outline-none",
 					"rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xl",
-					"max-h-[88dvh] max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none",
+					size === "studio" ? "max-h-[95dvh]" : "max-h-[88dvh]",
+					"max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none",
 					"max-md:pb-[env(safe-area-inset-bottom,0px)]",
 					mobilePresentation === "fullscreen-sheet"
 						? "max-md:h-[94dvh] max-md:max-h-[94dvh]"
@@ -320,7 +323,11 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				{/* Scrollable modal body */}
 				<div
 					data-dente-modal-body="true"
-					className="p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4"
+					className={
+						size === "studio"
+							? "px-4 py-2.5 overflow-y-auto space-y-2 flex-1 min-h-0 overscroll-contain max-md:px-3 max-md:py-2"
+							: "p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4"
+					}
 				>
 					{children}
 				</div>
@@ -393,7 +400,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 		</div>
 	);
 
-	return typeof document !== "undefined"
+	return !disablePortal && typeof document !== "undefined"
 		? createPortal(modalTree, document.body)
 		: modalTree;
 };

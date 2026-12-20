@@ -165,6 +165,7 @@ export function buildModalOrchestratorContext(
 export const OverlayLoadingFallback: React.FC = () => (
 	<div
 		className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40"
+		data-fullscreen-backdrop="true"
 		role="status"
 		aria-live="polite"
 	>

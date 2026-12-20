@@ -8,9 +8,9 @@
  */
 
 import React, { useState, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { AlertTriangle, Clock, FileText, HeartPulse, ShieldCheck, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Clock, FileText, ShieldCheck, Sparkles } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import {
 	CANONICAL_DENTAL_DRUGS,
 	PATIENT_CARE_RECOMMENDATIONS,
@@ -205,100 +205,91 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 		else if (typeof window !== "undefined") window.print();
 	}, [onPrint]);
 
+	const handleClose = useCallback(() => {
+		setSearchQuery("");
+		setActiveCategory("all");
+		setMobileTab("catalog");
+		setIsMemoCopied(false);
+		setIsSoapCopied(false);
+		onClose();
+	}, [onClose]);
+
 	const handleIssueAndSubmit = useCallback(() => {
 		const rxPayload = { patientName, doctorName, clinicName, formType, drugs: selectedDrugs, issuedAt: new Date().toISOString() };
 		if (onSave) onSave(rxPayload);
 		if (onInsertToDiary) onInsertToDiary(formatSoapPrescriptionText(selectedDrugs));
-		onClose();
-	}, [patientName, doctorName, clinicName, formType, selectedDrugs, onSave, onInsertToDiary, onClose]);
+		handleClose();
+	}, [patientName, doctorName, clinicName, formType, selectedDrugs, onSave, onInsertToDiary, handleClose]);
 
 	if (!isOpen) return null;
 
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md rx-studio-overlay overflow-hidden"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Рецептурный бланк на лекарственные препараты"
-			data-testid="prescription-print-modal"
-			data-modal="prescription-modal"
-			id="prescription-modal"
+	const modalSubtitle = [
+		patientName,
+		patientCard,
+		doctorName,
+		diary?.diagnosisIcd10,
+		formType === "special" ? "Срок действия: 15 дней" : "Срок действия: 60 дней",
+	]
+		.filter(Boolean)
+		.join(" • ");
+
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleClose}
+			title="Рецептурный бланк"
+			mobileTitle="Рецепт"
+			subtitle={modalSubtitle}
+			size="studio"
+			mobilePresentation="fullscreen-sheet"
+			testId="prescription-modal"
+			disablePortal={disablePortal}
+			footer={
+				<PrescriptionFooterActions
+					onPrint={handlePrint}
+					onCopyPatientMemo={handleCopyPatientMemo}
+					isMemoCopied={isMemoCopied}
+					onCopySoap={handleCopySoap}
+					isSoapCopied={isSoapCopied}
+					onIssueAndSubmit={handleIssueAndSubmit}
+				/>
+			}
 		>
 			<div
-				className="rx-studio-shell flex flex-col w-full max-w-6xl h-[94vh] sm:h-[820px] max-h-[96vh] rounded-t-[24px] sm:rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl overflow-hidden min-h-0"
-				data-testid="prescription-modal"
+				className="rx-studio-inner flex flex-col min-h-0"
+				data-testid="prescription-print-modal"
+				data-modal="prescription-modal"
+				id="prescription-modal"
 			>
-				{/* Apple HIG Mobile Drag Handle (36x5px) */}
-				<div className="rx-drag-handle w-10 h-1 rounded-full bg-[var(--line)] mx-auto my-2 shrink-0 sm:hidden" aria-hidden="true" />
-
-				{/* Header Bar */}
-				<header className="rx-header-bar" title="Медицинская документация: Рецептурный бланк">
-					<div className="rx-header-row-1">
-						<div className="rx-header-title">
-							<HeartPulse className="w-5 h-5 text-[var(--primary)] shrink-0" />
-							<span>Рецептурный бланк</span>
-							<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--ink)] border border-[var(--line)] font-mono font-medium shrink-0">
-								{patientCard}
-							</span>
-							<span className="text-xs font-normal text-[var(--rx-ink-muted)] hidden md:inline">
-								({formType === "special" ? "Срок действия: 15 дней" : "Срок действия: 60 дней"})
-							</span>
-						</div>
-
+				{/* Form Type Switcher Strip */}
+				<div className="flex items-center justify-between gap-2 pb-2 shrink-0 flex-wrap">
+					<div className="rx-form-switcher" role="group" aria-label="Тип бланка">
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
-							onClick={onClose}
-							className="rx-icon-btn min-h-[44px]"
-							aria-label="Закрыть студию рецептов"
-							title="Закрыть"
+							onClick={() => setFormType("standard")}
+							className={`rx-form-switch-btn h-auto ${formType === "standard" ? "active" : ""}`}
 						>
-							<X className="w-5 h-5" />
+							Стандартный рецепт
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setFormType("special")}
+							className={`rx-form-switch-btn h-auto ${formType === "special" ? "active" : ""}`}
+						>
+							Специальный бланк
 						</DenteButton>
 					</div>
-
-					<div className="rx-header-row-2">
-						<div className="rx-header-meta">
-							<span className="font-semibold text-[var(--rx-ink)]">{patientName}</span>
-							<span>•</span>
-							<span>{doctorName}</span>
-							{diary?.diagnosisIcd10 && (
-								<>
-									<span>•</span>
-									<span className="text-[var(--rx-teal)] font-medium">{diary.diagnosisIcd10}</span>
-								</>
-							)}
-						</div>
-
-						<div className="rx-form-switcher" role="group" aria-label="Тип бланка">
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setFormType("standard")}
-								className={`rx-form-switch-btn h-auto ${formType === "standard" ? "active" : ""}`}
-							>
-								Стандартный рецепт
-							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => setFormType("special")}
-								className={`rx-form-switch-btn h-auto ${formType === "special" ? "active" : ""}`}
-							>
-								Специальный бланк
-							</DenteButton>
-						</div>
-					</div>
-				</header>
+				</div>
 
 				{/* Passive Warning Strip: Allergy Notice (Mandates 8y & 8e) */}
 				{(hasPenicillinAllergy || hasNsaidAllergy || allergiesList.length > 0) && (
 					<div data-testid="prescription-allergy-modal-banner" className="rx-allergy-strip">
 						<div className="rx-allergy-strip-content">
-							<AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+							<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0" aria-hidden="true" />
 							{hasPenicillinAllergy && (
 								<span data-testid="allergy-conflict-penicillin">Внимание: у пациента аллергия на пенициллины в анамнезе.</span>
 							)}
@@ -341,7 +332,7 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 
 				{/* Two-Column Studio Workbench */}
 				<div className="rx-workbench-grid">
-					{/* Left: 1-Click Fast Presets + Catalog + Active Rp Items */}
+					{/* Left: Fast Presets + Catalog + Active Rp Items */}
 					<div className={`rx-workbench-left ${mobileTab === "preview" ? "hidden-mobile" : ""}`}>
 						<PrescriptionQuickSets
 							onSelectFastSet={handleSelectFastSet}
@@ -407,22 +398,9 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 						</div>
 					</div>
 				</div>
-
-				{/* Action Footer: Exactly ONE Primary CTA (Mandates 8am, 8e & Apple HIG) */}
-				<PrescriptionFooterActions
-					onPrint={handlePrint}
-					onCopyPatientMemo={handleCopyPatientMemo}
-					isMemoCopied={isMemoCopied}
-					onCopySoap={handleCopySoap}
-					isSoapCopied={isSoapCopied}
-					onIssueAndSubmit={handleIssueAndSubmit}
-				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	if (disablePortal || typeof document === "undefined") return modalContent;
-	return createPortal(modalContent, document.body);
 };
 
 export {

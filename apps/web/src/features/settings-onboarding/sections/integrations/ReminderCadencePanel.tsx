@@ -1,8 +1,10 @@
-import { BellRing, Check, Clock, RefreshCw } from "lucide-react";
+import { AlertTriangle, BellRing, Check, Clock, RefreshCw } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import { DenteButton, DenteCard, DenteInput, DenteSegmented } from "../../../../components/ui";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../../../lib/safeLocalStorage";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export interface ReminderCadenceSettings {
 	readonly reminder24hEnabled: boolean;
@@ -26,19 +28,222 @@ export const DEFAULT_REMINDER_CADENCE: ReminderCadenceSettings = {
 
 const STORAGE_KEY = "dente_reminder_cadence_v1";
 
-function loadInitialCadence(): ReminderCadenceSettings {
+const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function parseReminderChannel(
+	value: unknown,
+): ReminderCadenceSettings["preferredChannel"] {
+	return value === "telegram" || value === "whatsapp" || value === "sms"
+		? value
+		: DEFAULT_REMINDER_CADENCE.preferredChannel;
+}
+
+const MAX_RECALL_DAYS = 730;
+const MAX_POST_OP_HOURS = 720;
+const MIN_RECALL_DAYS = 1;
+const MIN_POST_OP_HOURS = 1;
+
+export const QUIET_HOURS_EQUAL_WARNING =
+	"Время начала и конца совпадает — укажите интервал, например 21:00–09:00.";
+
+export interface ReminderCadenceLoadResult {
+	readonly settings: ReminderCadenceSettings;
+	readonly warnings: readonly string[];
+}
+
+function parseBoundedIntWithWarning(
+	value: unknown,
+	fallback: number,
+	min: number,
+	max: number,
+	fieldLabel: string,
+	unit: string,
+): { readonly value: number; readonly warning: string | null } {
+	if (value === undefined) {
+		return { value: fallback, warning: null };
+	}
+	if (
+		typeof value === "number" &&
+		Number.isFinite(value) &&
+		Number.isInteger(value) &&
+		value >= min &&
+		value <= max
+	) {
+		return { value, warning: null };
+	}
+	return {
+		value: fallback,
+		warning: `${fieldLabel} должно быть целым числом от ${min} до ${max} ${unit} — восстановлено ${fallback} ${unit}.`,
+	};
+}
+
+function parseBoundedIntInput(
+	raw: string,
+	min: number,
+	max: number,
+	unit: string,
+): { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: string } {
+	const trimmed = raw.trim();
+	if (trimmed === "") {
+		return { ok: false, error: `Укажите целое число от ${min} до ${max} ${unit}.` };
+	}
+	const parsed = Number(trimmed);
+	if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < min || parsed > max) {
+		return { ok: false, error: `Укажите целое число от ${min} до ${max} ${unit}.` };
+	}
+	return { ok: true, value: parsed };
+}
+
+export function loadInitialCadenceWithWarnings(): ReminderCadenceLoadResult {
 	try {
 		const raw = safeLocalStorageGetItem(STORAGE_KEY);
-		if (!raw) return DEFAULT_REMINDER_CADENCE;
+		if (!raw) {
+			return { settings: DEFAULT_REMINDER_CADENCE, warnings: [] };
+		}
 		const parsed: unknown = JSON.parse(raw);
-		if (typeof parsed !== "object" || parsed === null) return DEFAULT_REMINDER_CADENCE;
+		if (!isPlainRecord(parsed)) {
+			clientLogger.warn("[ReminderCadencePanel] Saved reminder cadence has unexpected format", {
+				reason: "not_plain_object",
+			});
+			return {
+				settings: DEFAULT_REMINDER_CADENCE,
+				warnings: [
+					"Сохранённые настройки напоминаний имеют неверный формат — показаны стандартные значения.",
+				],
+			};
+		}
+
+		const warnings: string[] = [];
+		const invalidFields: string[] = [];
+
+		let reminder24hEnabled = DEFAULT_REMINDER_CADENCE.reminder24hEnabled;
+		if (parsed.reminder24hEnabled !== undefined) {
+			if (typeof parsed.reminder24hEnabled === "boolean") {
+				reminder24hEnabled = parsed.reminder24hEnabled;
+			} else {
+				invalidFields.push("reminder24hEnabled");
+				warnings.push(
+					"Параметр «За 24 часа до приёма» имел неверный формат — восстановлено стандартное значение.",
+				);
+			}
+		}
+
+		let reminder2hEnabled = DEFAULT_REMINDER_CADENCE.reminder2hEnabled;
+		if (parsed.reminder2hEnabled !== undefined) {
+			if (typeof parsed.reminder2hEnabled === "boolean") {
+				reminder2hEnabled = parsed.reminder2hEnabled;
+			} else {
+				invalidFields.push("reminder2hEnabled");
+				warnings.push(
+					"Параметр «За 2 часа до приёма» имел неверный формат — восстановлено стандартное значение.",
+				);
+			}
+		}
+
+		let preferredChannel = DEFAULT_REMINDER_CADENCE.preferredChannel;
+		if (parsed.preferredChannel !== undefined) {
+			if (
+				parsed.preferredChannel === "telegram" ||
+				parsed.preferredChannel === "whatsapp" ||
+				parsed.preferredChannel === "sms"
+			) {
+				preferredChannel = parseReminderChannel(parsed.preferredChannel);
+			} else {
+				invalidFields.push("preferredChannel");
+				warnings.push("Неизвестный канал отправки — восстановлен Telegram.");
+			}
+		}
+
+		let quietHoursStart = DEFAULT_REMINDER_CADENCE.quietHoursStart;
+		if (parsed.quietHoursStart !== undefined) {
+			if (typeof parsed.quietHoursStart === "string" && TIME_HHMM_RE.test(parsed.quietHoursStart)) {
+				quietHoursStart = parsed.quietHoursStart;
+			} else {
+				invalidFields.push("quietHoursStart");
+				warnings.push(
+					`Некорректное время начала тихих часов — восстановлено ${DEFAULT_REMINDER_CADENCE.quietHoursStart}.`,
+				);
+			}
+		}
+
+		let quietHoursEnd = DEFAULT_REMINDER_CADENCE.quietHoursEnd;
+		if (parsed.quietHoursEnd !== undefined) {
+			if (typeof parsed.quietHoursEnd === "string" && TIME_HHMM_RE.test(parsed.quietHoursEnd)) {
+				quietHoursEnd = parsed.quietHoursEnd;
+			} else {
+				invalidFields.push("quietHoursEnd");
+				warnings.push(
+					`Некорректное время окончания тихих часов — восстановлено ${DEFAULT_REMINDER_CADENCE.quietHoursEnd}.`,
+				);
+			}
+		}
+
+		// Совпавшие границы тихих часов (напр. 22:00–22:00) не сбрасываем молча после F5,
+		// а сохраняем и показываем явное inline-предупреждение, чтобы не терять выбор администратора.
+		if (quietHoursStart === quietHoursEnd) {
+			warnings.push(QUIET_HOURS_EQUAL_WARNING);
+		}
+
+		const recallResult = parseBoundedIntWithWarning(
+			parsed.recallDaysAfterHygiene,
+			DEFAULT_REMINDER_CADENCE.recallDaysAfterHygiene,
+			MIN_RECALL_DAYS,
+			MAX_RECALL_DAYS,
+			"Значение интервала профосмотра",
+			"дн.",
+		);
+		if (recallResult.warning) {
+			invalidFields.push("recallDaysAfterHygiene");
+			warnings.push(recallResult.warning);
+		}
+
+		const postOpResult = parseBoundedIntWithWarning(
+			parsed.postOpCheckupHours,
+			DEFAULT_REMINDER_CADENCE.postOpCheckupHours,
+			MIN_POST_OP_HOURS,
+			MAX_POST_OP_HOURS,
+			"Значение интервала контроля после лечения",
+			"ч",
+		);
+		if (postOpResult.warning) {
+			invalidFields.push("postOpCheckupHours");
+			warnings.push(postOpResult.warning);
+		}
+
+		if (invalidFields.length > 0) {
+			clientLogger.warn("[ReminderCadencePanel] Sanitized invalid saved reminder cadence fields", {
+				invalidFields,
+				warningCount: invalidFields.length,
+			});
+		}
+
 		return {
-			...DEFAULT_REMINDER_CADENCE,
-			...(parsed as Partial<ReminderCadenceSettings>),
+			settings: {
+				reminder24hEnabled,
+				reminder2hEnabled,
+				preferredChannel,
+				quietHoursStart,
+				quietHoursEnd,
+				recallDaysAfterHygiene: recallResult.value,
+				postOpCheckupHours: postOpResult.value,
+			},
+			warnings,
 		};
-	} catch {
-		return DEFAULT_REMINDER_CADENCE;
+	} catch (err: unknown) {
+		clientLogger.warn("[ReminderCadencePanel] Failed to parse saved reminder cadence", {
+			errorName: err instanceof Error ? err.name : typeof err,
+		});
+		return {
+			settings: DEFAULT_REMINDER_CADENCE,
+			warnings: [
+				"Не удалось прочитать сохранённые настройки напоминаний — показаны стандартные значения.",
+			],
+		};
 	}
+}
+
+export function loadInitialCadence(): ReminderCadenceSettings {
+	return loadInitialCadenceWithWarnings().settings;
 }
 
 export interface ReminderCadencePanelProps {
@@ -48,8 +253,25 @@ export interface ReminderCadencePanelProps {
 export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 	onChangeRegistryValue,
 }) => {
-	const [cadence, setCadence] = useState<ReminderCadenceSettings>(loadInitialCadence);
+	const [initialLoad] = useState<ReminderCadenceLoadResult>(loadInitialCadenceWithWarnings);
+	const [cadence, setCadence] = useState<ReminderCadenceSettings>(initialLoad.settings);
+	const [storageWarnings, setStorageWarnings] = useState<readonly string[]>(() =>
+		initialLoad.warnings.filter((warning) => warning !== QUIET_HOURS_EQUAL_WARNING),
+	);
+	const [recallInput, setRecallInput] = useState<string>(() =>
+		String(initialLoad.settings.recallDaysAfterHygiene),
+	);
+	const [postOpInput, setPostOpInput] = useState<string>(() =>
+		String(initialLoad.settings.postOpCheckupHours),
+	);
+	const [recallError, setRecallError] = useState<string | null>(null);
+	const [postOpError, setPostOpError] = useState<string | null>(null);
 	const [justSaved, setJustSaved] = useState(false);
+
+	const hasEmptyQuietTime =
+		cadence.quietHoursStart.trim() === "" || cadence.quietHoursEnd.trim() === "";
+	const isQuietWindowEqual =
+		!hasEmptyQuietTime && cadence.quietHoursStart === cadence.quietHoursEnd;
 
 	useEffect(() => {
 		if (!justSaved) return;
@@ -77,6 +299,11 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 
 	const handleReset = () => {
 		setCadence(DEFAULT_REMINDER_CADENCE);
+		setRecallInput(String(DEFAULT_REMINDER_CADENCE.recallDaysAfterHygiene));
+		setPostOpInput(String(DEFAULT_REMINDER_CADENCE.postOpCheckupHours));
+		setRecallError(null);
+		setPostOpError(null);
+		setStorageWarnings([]);
 		safeLocalStorageSetItem(STORAGE_KEY, JSON.stringify(DEFAULT_REMINDER_CADENCE));
 		showToast("Расписание уведомлений сброшено к стандартному", "info");
 	};
@@ -182,6 +409,21 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 					/>
 				</div>
 
+				{storageWarnings.length > 0 ? (
+					<div
+						role="status"
+						data-testid="reminder-cadence-storage-warnings"
+						className="flex items-start gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-xs text-[var(--ink)]"
+					>
+						<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" aria-hidden="true" />
+						<ul className="m-0 p-0 list-none space-y-1">
+							{storageWarnings.map((warning) => (
+								<li key={warning}>{warning}</li>
+							))}
+						</ul>
+					</div>
+				) : null}
+
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
 					<label className="block space-y-1">
 						<span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)]">
@@ -192,6 +434,7 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 							type="time"
 							value={cadence.quietHoursStart}
 							onChange={(e) => patchCadence("quietHoursStart", e.target.value)}
+							aria-invalid={isQuietWindowEqual || hasEmptyQuietTime}
 							className="max-sm:min-h-[44px]"
 						/>
 					</label>
@@ -204,6 +447,7 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 							type="time"
 							value={cadence.quietHoursEnd}
 							onChange={(e) => patchCadence("quietHoursEnd", e.target.value)}
+							aria-invalid={isQuietWindowEqual || hasEmptyQuietTime}
 							className="max-sm:min-h-[44px]"
 						/>
 					</label>
@@ -213,11 +457,25 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 						</span>
 						<DenteInput
 							type="number"
-							value={String(cadence.recallDaysAfterHygiene)}
+							min={MIN_RECALL_DAYS}
+							max={MAX_RECALL_DAYS}
+							step={1}
+							value={recallInput}
+							error={recallError ?? undefined}
 							onChange={(e) => {
-								const n = Number(e.target.value);
-								if (Number.isFinite(n) && n > 0) {
-									patchCadence("recallDaysAfterHygiene", Math.trunc(n));
+								const raw = e.target.value;
+								setRecallInput(raw);
+								const validation = parseBoundedIntInput(
+									raw,
+									MIN_RECALL_DAYS,
+									MAX_RECALL_DAYS,
+									"дн.",
+								);
+								if (validation.ok) {
+									setRecallError(null);
+									patchCadence("recallDaysAfterHygiene", validation.value);
+								} else {
+									setRecallError(validation.error);
 								}
 							}}
 							className="max-sm:min-h-[44px]"
@@ -229,17 +487,51 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 						</span>
 						<DenteInput
 							type="number"
-							value={String(cadence.postOpCheckupHours)}
+							min={MIN_POST_OP_HOURS}
+							max={MAX_POST_OP_HOURS}
+							step={1}
+							value={postOpInput}
+							error={postOpError ?? undefined}
 							onChange={(e) => {
-								const n = Number(e.target.value);
-								if (Number.isFinite(n) && n > 0) {
-									patchCadence("postOpCheckupHours", Math.trunc(n));
+								const raw = e.target.value;
+								setPostOpInput(raw);
+								const validation = parseBoundedIntInput(
+									raw,
+									MIN_POST_OP_HOURS,
+									MAX_POST_OP_HOURS,
+									"ч",
+								);
+								if (validation.ok) {
+									setPostOpError(null);
+									patchCadence("postOpCheckupHours", validation.value);
+								} else {
+									setPostOpError(validation.error);
 								}
 							}}
 							className="max-sm:min-h-[44px]"
 						/>
 					</label>
 				</div>
+
+				{isQuietWindowEqual ? (
+					<div
+						role="alert"
+						data-testid="reminder-cadence-quiet-hours-warning"
+						className="flex items-start gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-xs text-[var(--ink)]"
+					>
+						<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" aria-hidden="true" />
+						<span>{QUIET_HOURS_EQUAL_WARNING}</span>
+					</div>
+				) : hasEmptyQuietTime ? (
+					<div
+						role="alert"
+						data-testid="reminder-cadence-quiet-hours-warning"
+						className="flex items-start gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-xs text-[var(--ink)]"
+					>
+						<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" aria-hidden="true" />
+						<span>Укажите время начала и окончания тихих часов.</span>
+					</div>
+				) : null}
 			</DenteCard>
 		</div>
 	);

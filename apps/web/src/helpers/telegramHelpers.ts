@@ -30,6 +30,7 @@ import {
 	type TelegramOutboxTemplateFilter,
 } from "./types";
 import { normalizeTelegramPublicHttpsUrlDraft } from "../utils/commonHelpers/telegramPublicUrlDraft";
+import { clientLogger } from "../services/logging/clientLogger";
 export { normalizeTelegramPublicHttpsUrlDraft };
 
 export const telegramBlockedReasonLabels: Record<string, string> = {
@@ -532,7 +533,10 @@ export function readDenteTelegramHandoffTarget(): DenteTelegramHandoffTarget | n
 		return isDenteTelegramPortalSection(section)
 			? denteTelegramHandoffTargets[section]
 			: null;
-	} catch {
+	} catch (err: unknown) {
+		clientLogger.warn("[telegramHelpers] Failed to parse Telegram handoff URL", {
+			errorName: err instanceof Error ? err.name : typeof err,
+		});
 		return null;
 	}
 }

@@ -5,14 +5,13 @@
  * and direct attachment upload to patient medical records.
  */
 
-import React, { useEffect } from "react";
-import { X } from "lucide-react";
+import React from "react";
 import { ScannerAttachmentActions } from "./cameraModal/ScannerAttachmentActions";
 import { ScannerCameraViewport } from "./cameraModal/ScannerCameraViewport";
 import { renderPresetIcon, ScannerDocumentPresets } from "./cameraModal/ScannerDocumentPresets";
 import { ScannerImageControls } from "./cameraModal/ScannerImageControls";
 import { useScannerModalState } from "./cameraModal/useScannerModalState";
-import { DenteButton } from "../ui/DenteButton";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 
 export interface DocumentCameraScannerModalProps {
 	readonly isOpen: boolean;
@@ -27,42 +26,28 @@ export const DocumentCameraScannerModal: React.FC<DocumentCameraScannerModalProp
 }) => {
 	const m = useScannerModalState(isOpen, patientId, onClose, onAttachmentUploaded);
 
-	useEffect(() => {
-		if (!isOpen) return;
-		const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") m.handleModalClose(); };
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen, m]);
-
-	if (!isOpen) return null;
-
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
-			data-testid="document-camera-scanner-modal" role="dialog" aria-modal="true" aria-label="Сканирование документов"
-			onClick={(e) => { if (e.target === e.currentTarget) m.handleModalClose(); }}
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={m.handleModalClose}
+			title={`Сканирование документов · ${m.preset.shortTitle}`}
+			subtitle={patientName ? `Пациент: ${patientName}` : "Прикрепление к электронной медкарте"}
+			size="lg"
+			testId="document-camera-scanner-modal"
 		>
-			<div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl overflow-hidden">
-				<div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-3.5 bg-[var(--paper-soft)]">
-					<div className="flex items-center gap-2.5">
-						<span className="flex items-center justify-center text-[var(--primary)] shrink-0" aria-hidden="true">
-							{renderPresetIcon(m.preset.icon, 20)}
-						</span>
-						<div>
-							<h3 className="text-sm font-bold text-[var(--ink)]">Сканирование документов · {m.preset.shortTitle}</h3>
-							<p className="text-xs text-[var(--muted)]">{patientName ? `Пациент: ${patientName}` : "Прикрепление к электронной медкарте"}</p>
-						</div>
-					</div>
-					<DenteButton type="button" variant="ghost" size="lg" onClick={m.handleModalClose} className="min-w-[44px] rounded-xl text-[var(--muted)] hover:text-[var(--ink)]" aria-label="Закрыть сканер">
-						<X size={20} />
-					</DenteButton>
+			<div className="flex flex-col rounded-xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden">
+				<div className="flex items-center gap-2 border-b border-[var(--line)] px-4 py-2 bg-[var(--paper-soft)]">
+					<span className="flex items-center justify-center text-[var(--primary)] shrink-0" aria-hidden="true">
+						{renderPresetIcon(m.preset.icon, 18)}
+					</span>
+					<span className="text-xs font-medium text-[var(--ink-muted)]">{m.preset.shortTitle}</span>
 				</div>
 				<ScannerDocumentPresets selectedDocType={m.selectedDocType} onSelectDocType={m.setSelectedDocType} availableCameras={m.availableCameras} selectedCameraId={m.selectedCameraId} onSelectCameraId={m.setSelectedCameraId} />
 				<ScannerCameraViewport videoRef={m.videoRef} canvasRef={m.canvasRef} fileInputRef={m.fileInputRef} isCapturing={m.isCapturing} cameraError={m.cameraError} preset={m.preset} capturedDataUrl={m.capturedDataUrl} capturedBlob={m.capturedBlob} isDragOver={m.isDragOver} onDragOver={(e) => { e.preventDefault(); m.setIsDragOver(true); }} onDragLeave={(e) => { e.preventDefault(); m.setIsDragOver(false); }} onDrop={(e) => { e.preventDefault(); m.setIsDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) m.processFile(f); }} onFileChange={m.handleFileChange} />
 				<ScannerImageControls filterMode={m.filterMode} onFilterChange={m.setFilterMode} ocrSummary={m.ocrSummary} />
 				<ScannerAttachmentActions isCapturing={m.isCapturing} cameraError={m.cameraError} rotationDeg={m.rotationDeg} isUploading={m.isUploading} onCapture={m.handleCapture} onRetake={m.handleRetake} onRotate={m.handleRotate} onOpenFile={() => m.fileInputRef.current?.click()} onSaveAttachment={() => void m.handleSaveAttachment()} />
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
 export default DocumentCameraScannerModal;

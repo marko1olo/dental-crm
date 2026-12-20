@@ -354,7 +354,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		>
 		<div className="PublicBookingWidget-root min-h-screen relative overflow-x-clip flex flex-col items-center justify-start sm:justify-center px-3 pt-3 pb-6 sm:p-6 md:p-8">
 			{/* Shared Atmospheric Art Background Layer anchored to viewport aspect ratio */}
-			<div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+			<div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" data-fullscreen-backdrop="true" aria-hidden="true">
 				<AuthArtBackground surfaceVariant="auth_split" overlayAlpha={0.38} />
 			</div>
 

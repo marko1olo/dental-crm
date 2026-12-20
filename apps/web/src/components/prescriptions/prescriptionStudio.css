@@ -39,24 +39,11 @@
 	--rx-amber-line: rgba(251, 191, 36, 0.35);
 }
 
-/* Base Modal Overlay & Container */
-.rx-studio-overlay {
-	position: fixed; inset: 0; z-index: 100;
-	display: flex; align-items: center; justify-content: center;
-	padding: 16px; background: rgba(0, 0, 0, 0.65);
-	backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-	overflow: hidden;
-}
-
-.rx-studio-shell {
+/* Studio Inner Container (hosted inside ResponsiveModalSurface) */
+.rx-studio-inner {
 	display: flex; flex-direction: column; width: 100%;
-	max-width: 1240px; height: 92vh; max-height: 890px;
-	background: var(--rx-paper); border: 1px solid var(--rx-line);
-	border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-	overflow: hidden; color: var(--rx-ink);
+	height: min(74vh, 720px); min-height: 0; color: var(--rx-ink);
 }
-
-.rx-drag-handle { display: none; }
 
 /* Header Bar & Actions */
 .rx-header-bar {
@@ -176,10 +163,10 @@
 .rx-care-title { font-size: 13px; font-weight: 700; color: var(--rx-ink); display: flex; align-items: center; gap: 6px; }
 .rx-care-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 18px; font-size: 12px; color: var(--rx-ink-muted); line-height: 1.4; }
 
-/* Action Footer & Buttons */
+/* Action Footer & Buttons (rendered inside ResponsiveModalSurface footer slot) */
 .rx-footer-bar {
 	display: flex; align-items: center; justify-content: space-between;
-	padding: 10px 20px; background: var(--rx-paper); border-top: 1px solid var(--rx-line);
+	width: 100%; padding: 0; background: transparent; border-top: none;
 	gap: 12px; flex-wrap: wrap; flex-shrink: 0;
 }
 .rx-footer-left-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -207,16 +194,8 @@
    Apple HIG Mobile Adaptation (<= 768px): Native Bottom Sheet & Ergonomics
    ========================================================================= */
 @media (max-width: 768px) {
-	.rx-studio-overlay { padding: 0; align-items: flex-end; }
-	.rx-studio-shell {
-		max-width: 100vw; height: 94vh; max-height: 96vh;
-		border-radius: 24px 24px 0 0; border-left: none; border-right: none;
-		border-bottom: none; overflow-x: clip;
-	}
-	.rx-drag-handle {
-		display: block; width: 36px; height: 5px;
-		background: var(--rx-line); border-radius: 3px;
-		margin: 8px auto 4px auto; flex-shrink: 0;
+	.rx-studio-inner {
+		height: auto; max-width: 100%; overflow-x: clip;
 	}
 	.rx-header-bar { padding: 6px 12px; gap: 4px; }
 	.rx-header-row-1 { gap: 8px; }
@@ -252,12 +231,10 @@
 	.rx-express-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 	.rx-drugs-grid { grid-template-columns: 1fr; }
 
-	/* Floating Bottom Bar with Safe Area Inset */
+	/* Stacked Mobile Footer inside ResponsiveModalSurface footer slot */
 	.rx-footer-bar {
-		position: sticky; bottom: 0; backdrop-filter: blur(20px);
-		-webkit-backdrop-filter: blur(20px); background: color-mix(in srgb, var(--rx-paper) 92%, transparent);
-		padding: 6px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom));
-		border-top: 1px solid var(--rx-line); flex-direction: column; gap: 6px; z-index: 10;
+		padding: 0; border-top: none; background: transparent;
+		flex-direction: column; gap: 6px; width: 100%;
 	}
 	.rx-footer-left-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 	.rx-footer-right-actions { width: 100%; }

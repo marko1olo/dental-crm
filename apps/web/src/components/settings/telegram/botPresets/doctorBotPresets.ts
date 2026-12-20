@@ -76,7 +76,7 @@ export const soloDoctorPreset: BotPreset = {
 		location: {
 			id: "location",
 			title: "Адрес кабинета",
-			text: "Москва, Проспект Мира, 40 (отдельный вход, домофон 5)\nПрием ведется по предварительной записи.",
+			text: "Адрес кабинета: [укажите адрес в настройках]\nПрием ведется по предварительной записи.",
 			buttons: [[{ text: "« Назад в меню", action: "screen:root" }]],
 		},
 		appointment: {
