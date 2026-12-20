@@ -8,7 +8,9 @@ import {
 	createPlanBudgetPublicLinkApi,
 	sendTreatmentPlanTelegramFollowupApi,
 } from "../../services/treatmentPlansApi";
+import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { logger } from "../../utils/logger";
 import type { TreatmentPlanTier } from "./treatmentPlanTypes.js";
 import { formatRubles } from "./treatmentPlanTypes.js";
@@ -17,6 +19,7 @@ export interface PlanBudgetShareOptions {
 	readonly planId?: string | null | undefined;
 	readonly patientPhone?: string | null | undefined;
 	readonly openMessengerWindow?: boolean | undefined;
+	readonly clinicName?: string | null | undefined;
 }
 
 export interface TelegramFollowupResult {
@@ -30,7 +33,14 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 export function buildPlanBudgetText(
 	tier: TreatmentPlanTier,
 	publicShareUrl?: string | null,
+	clinicName?: string | null,
 ): string {
+	const storeState = useAppStore.getState();
+	const resolvedClinicName =
+		clinicName?.trim() ||
+		storeState.clinicProfileDraft?.clinicName?.trim() ||
+		storeState.dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
+		(isDemoShowcaseMode() ? "Клиника DENTE" : "Ваша стоматологическая клиника");
 	const sanitizedTitle = (tier.title || "План лечения").replace(/^[^a-zA-Zа-яА-Я0-9]+/, "");
 	const lines: string[] = [
 		`Предварительный план лечения: ${sanitizedTitle}`,
@@ -54,7 +64,7 @@ export function buildPlanBudgetText(
 		lines.push("", `Сравнить варианты и согласовать онлайн: ${publicShareUrl}`);
 	}
 
-	lines.push("", "Клиника DENTE · Забота о здоровье вашей улыбки");
+	lines.push("", `${resolvedClinicName} · Забота о здоровье вашей улыбки`);
 	return lines.join("\n");
 }
 
@@ -93,15 +103,9 @@ export async function createAndSharePlanBudgetLink(
 		shareUrl = await createPlanBudgetPublicLink(options.planId);
 	}
 
-	const text = buildPlanBudgetText(tier, shareUrl);
+	const text = buildPlanBudgetText(tier, shareUrl, options?.clinicName);
 
-	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-		try {
-			await navigator.clipboard.writeText(text);
-		} catch (clipErr: unknown) {
-			logger.debug("[treatmentPlanMessengerHelper] Clipboard write skipped:", clipErr);
-		}
-	}
+	const copied = await copyToClinicClipboard(text);
 
 	if (options?.openMessengerWindow && options?.patientPhone && typeof window !== "undefined") {
 		const cleanPhone = options.patientPhone.replace(/\D/g, "");
@@ -114,7 +118,13 @@ export async function createAndSharePlanBudgetLink(
 	}
 
 	if (shareUrl) {
-		showToast("Ссылка на интерактивную смету создана и скопирована", "success", 3500);
+		if (copied) {
+			showToast("Ссылка на интерактивную смету создана и скопирована", "success", 3500);
+		} else {
+			showToast("Ссылка на смету создана, но не удалось скопировать текст в буфер", "warning", 3500);
+		}
+	} else if (!copied) {
+		showToast("Не удалось скопировать смету в буфер обмена", "warning", 3500);
 	}
 
 	return text;

@@ -4,6 +4,7 @@
  */
 
 import { showToast } from "../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 
 export async function captureDicomCanvas(
 	copyToClipboardOnly = true,
@@ -26,8 +27,12 @@ export async function captureDicomCanvas(
 						showToast("Снимок среза скопирован в буфер обмена (Ctrl+V)", "success");
 					} catch {
 						const dataUrl = canvas.toDataURL("image/png");
-						await navigator.clipboard.writeText(dataUrl);
-						showToast("Ссылка на снимок скопирована в буфер обмена", "success");
+						const ok = await copyToClinicClipboard(dataUrl);
+						if (ok) {
+							showToast("Ссылка на снимок скопирована в буфер обмена", "success");
+						} else {
+							showToast("Не удалось скопировать снимок в буфер обмена", "warning");
+						}
 					}
 				}
 			}, "image/png");

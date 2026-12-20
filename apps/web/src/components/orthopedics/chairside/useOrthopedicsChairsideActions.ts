@@ -13,7 +13,7 @@ import { calculateDueDateStr, type OrthopedicsChairsidePanelProps } from "./orth
 import type { OrthopedicsChairsideState } from "./useOrthopedicsChairsideState";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { PARTNER_LABS } from "../../lab/dentalLabCatalogData";
+import { PARTNER_LABS, getPartnerLaboratories } from "../../lab/dentalLabCatalogData";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function useOrthopedicsChairsideActions(
@@ -65,7 +65,13 @@ export function useOrthopedicsChairsideActions(
 			return;
 		}
 		state.setIsLabOrderSending(true);
-		const defaultLabName = PARTNER_LABS.find((l) => l.isDefault)?.name ?? PARTNER_LABS[0]?.name ?? "Арт-Дент Лаб (CAD/CAM центр)";
+		const partnerLabs = getPartnerLaboratories();
+		const defaultLabName =
+			partnerLabs.find((l) => l.isDefault)?.name ??
+			partnerLabs[0]?.name ??
+			PARTNER_LABS.find((l) => l.isDefault)?.name ??
+			PARTNER_LABS[0]?.name ??
+			"";
 		const laboratoryName = props.initialLabOrder?.laboratoryName?.trim()
 			|| (typeof window !== "undefined" && window.localStorage?.getItem("dente_default_lab_name")?.trim())
 			|| defaultLabName;

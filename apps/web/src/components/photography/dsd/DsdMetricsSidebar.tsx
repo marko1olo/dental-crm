@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
 	Sparkles,
 	Check,
@@ -13,9 +13,13 @@ import {
 import type { DsdAnalysisData, DsdToothMetric, DsdAestheticMaterial } from '@dental/shared';
 import type { DsdCanvasGuideFlags, DsdFacialLandmarks, DsdCalibrationState } from './DsdCanvasOverlay';
 import { DenteButton } from '../../ui/DenteButton';
+import { copyToClinicClipboard } from '../../ui/CopyableValue';
+import { showToast } from '../../GlobalToast';
 import { DenteSegmented } from '../../ui/DenteSegmented';
 import { DenteSelect } from '../../ui/DenteSelect';
 import { DenteTextarea } from '../../ui/DenteTextarea';
+
+const COPY_FEEDBACK_RESET_MS = 2000;
 
 function isDsdAestheticMaterial(value: string): value is DsdAestheticMaterial {
 	return (
@@ -60,6 +64,15 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 	const [selectedTranslucency, setSelectedTranslucency] = useState<'HT' | 'LT' | 'MO' | 'HO'>('HT');
 	const [doctorNotes, setDoctorNotes] = useState('');
 	const [isCopied, setIsCopied] = useState(false);
+	const copiedTimerRef = useRef<number | null>(null);
+	useEffect(() => {
+		return () => {
+			if (copiedTimerRef.current !== null) {
+				window.clearTimeout(copiedTimerRef.current);
+				copiedTimerRef.current = null;
+			}
+		};
+	}, []);
 	const [activeSection, setActiveSection] = useState<'metrics' | 'lab'>('metrics');
 
 	// Вычисление масштаба: пикселей на мм
@@ -119,9 +132,18 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 - Рекомендованный материал: ${selectedMaterial === 'emax_lithium_disilicate' ? 'Дисиликат лития (IPS e.max CAD)' : 'Цирконий Multi-layer'}
 - Цвет VITA: ${selectedVitaShade} (${selectedTranslucency})`;
 
-		navigator.clipboard.writeText(text);
-		setIsCopied(true);
-		setTimeout(() => setIsCopied(false), 2000);
+		void copyToClinicClipboard(text).then((ok) => {
+			if (ok) {
+				setIsCopied(true);
+				if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+				copiedTimerRef.current = window.setTimeout(() => {
+					copiedTimerRef.current = null;
+					setIsCopied(false);
+				}, COPY_FEEDBACK_RESET_MS);
+			} else {
+				showToast("Не удалось скопировать анализ в буфер обмена", "warning");
+			}
+		});
 	};
 
 	const handleApply = () => {

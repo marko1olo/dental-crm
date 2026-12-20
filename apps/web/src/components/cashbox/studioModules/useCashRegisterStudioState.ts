@@ -6,6 +6,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { generateUuidV7, formatKopecksToRub, kopecksToRubles, calculatePercentDiscountKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
 	type CashboxTenderType,
@@ -77,19 +78,39 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const patientFamilyBalanceKopecks = useMemo(() => toKopecksBigInt(propPatientFamilyBalanceKopecks), [propPatientFamilyBalanceKopecks]);
 
 	const [clinicFiscalMeta, setClinicFiscalMeta] = useState<{ kktRegNumber: string; ofdName: string } | null>(null);
+	const [fiscalMetaError, setFiscalMetaError] = useState<string | null>(null);
+
+	const loadClinicFiscalMeta = useCallback(async (isCancelledRef?: { current: boolean }) => {
+		if (typeof fetch !== "function" || (propKktRegNumber?.trim() && propOfdName?.trim())) return;
+		setFiscalMetaError(null);
+		try {
+			const meta = await fetchClinicFiscalMeta();
+			if (!isCancelledRef?.current) setClinicFiscalMeta(meta);
+		} catch (err: unknown) {
+			if (isCancelledRef?.current) return;
+			const msg = err instanceof Error && err.message.trim()
+				? err.message
+				: "Не удалось загрузить настройки ККТ и ОФД";
+			clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения настроек ККТ", err, { module: "Cashbox" });
+			setClinicFiscalMeta(null);
+			setFiscalMetaError(msg);
+		}
+	}, [propKktRegNumber, propOfdName]);
+
 	useEffect(() => {
 		if (!isOpen || typeof fetch !== "function" || (propKktRegNumber?.trim() && propOfdName?.trim())) return;
-		let isCancelled = false;
-		void fetchClinicFiscalMeta()
-			.then((meta) => { if (!isCancelled && meta) setClinicFiscalMeta(meta); })
-			.catch((err) => { clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения настроек ККТ", err, { module: "Cashbox" }); });
-		return () => { isCancelled = true; };
-	}, [isOpen, propKktRegNumber, propOfdName]);
+		const isCancelledRef = { current: false };
+		void loadClinicFiscalMeta(isCancelledRef);
+		return () => { isCancelledRef.current = true; };
+	}, [isOpen, propKktRegNumber, propOfdName, loadClinicFiscalMeta]);
 
-	const effectiveKktRegNumber = propKktRegNumber?.trim() || clinicFiscalMeta?.kktRegNumber || KKT_UNCONFIGURED_LABEL;
+	const effectiveKktRegNumber =
+		propKktRegNumber?.trim() ||
+		clinicFiscalMeta?.kktRegNumber ||
+		(fiscalMetaError ? "Ошибка загрузки ККТ" : KKT_UNCONFIGURED_LABEL);
 	const effectiveOfdName = propOfdName?.trim()
 		? resolveOfdDisplayName(propOfdName)
-		: (clinicFiscalMeta?.ofdName || OFD_UNCONFIGURED_LABEL);
+		: (clinicFiscalMeta?.ofdName || (fiscalMetaError ? "Ошибка загрузки ОФД" : OFD_UNCONFIGURED_LABEL));
 
 	const [customBaseDueKopecks, setCustomBaseDueKopecks] = useState<bigint | null>(null);
 	const [appliedDmsSplit, setAppliedDmsSplit] = useState<AppliedDmsSplitKopecks | null>(null);
@@ -287,14 +308,31 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	}, [splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks, splitBonusKopecks, splitCertKopecks, splitDiffKopecks]);
 
 	const [recentOperations, setRecentOperations] = useState<FiscalTapeOperationItem[]>([]);
+	const [recentOperationsError, setRecentOperationsError] = useState<string | null>(null);
+
+	const loadRecentOperations = useCallback(async (isCancelledRef?: { current: boolean }) => {
+		if (typeof fetch !== "function") return;
+		setRecentOperationsError(null);
+		try {
+			const ops = await fetchCashRecentOperations();
+			if (!isCancelledRef?.current) setRecentOperations(ops);
+		} catch (err: unknown) {
+			if (isCancelledRef?.current) return;
+			const msg = err instanceof Error && err.message.trim()
+				? err.message
+				: "Не удалось загрузить ленту операций кассы";
+			clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения операций кассы", err, { module: "Cashbox" });
+			setRecentOperations([]);
+			setRecentOperationsError(msg);
+		}
+	}, []);
+
 	useEffect(() => {
 		if (!isOpen || typeof fetch !== "function") return;
-		let isCancelled = false;
-		void fetchCashRecentOperations()
-			.then((ops) => { if (!isCancelled) setRecentOperations(ops); })
-			.catch((err) => { clientLogger.warn("[useCashRegisterStudioState] Ошибка чтения операций кассы", err, { module: "Cashbox" }); });
-		return () => { isCancelled = true; };
-	}, [isOpen, isShiftActive]);
+		const isCancelledRef = { current: false };
+		void loadRecentOperations(isCancelledRef);
+		return () => { isCancelledRef.current = true; };
+	}, [isOpen, isShiftActive, loadRecentOperations]);
 
 	const totalShiftKopecks = initialCashDrawerKopecks + initialCardSumKopecks + initialSbpSumKopecks + initialAdvanceSumKopecks;
 	const calculatedNetRevenueKopecks = useMemo(
@@ -458,19 +496,39 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		}
 	}, [props, cashierFullName, shiftNumber]);
 
+	const COPY_FEEDBACK_RESET_MS = 2000;
+	const copyTimerRef = useRef<number | null>(null);
+	useEffect(() => {
+		return () => {
+			if (copyTimerRef.current !== null) {
+				window.clearTimeout(copyTimerRef.current);
+				copyTimerRef.current = null;
+			}
+		};
+	}, []);
+
 	const handleCopyTape = useCallback(() => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(tapeText);
+		void copyToClinicClipboard(tapeText).then((ok) => {
+			if (!ok) {
+				showToast("Не удалось скопировать чековую ленту в буфер обмена", "error");
+				return;
+			}
 			setIsCopied(true);
 			showToast("Чековая лента скопирована в буфер обмена", "info");
-			setTimeout(() => setIsCopied(false), 2000);
-		}
+			if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+			copyTimerRef.current = window.setTimeout(() => {
+				copyTimerRef.current = null;
+				setIsCopied(false);
+			}, COPY_FEEDBACK_RESET_MS);
+		});
 	}, [tapeText]);
 
 	return {
 		baseDueKopecks, effectiveTotalKopecks, patientDepositKopecks, patientFamilyBalanceKopecks,
 		initialCashDrawerKopecks, initialCardSumKopecks, initialSbpSumKopecks, initialAdvanceSumKopecks,
 		calculatedNetRevenueKopecks, effectiveKktRegNumber, effectiveOfdName, activeTab, setActiveTab,
+		fiscalMetaError, retryLoadFiscalMeta: () => { void loadClinicFiscalMeta(); },
+		recentOperationsError, retryLoadRecentOperations: () => { void loadRecentOperations(); },
 		isShiftActive, isSubmitting, errorMessage, setErrorMessage, isCopied, method, setMethod,
 		isWarranty, setIsWarranty, discountPercent, setDiscountPercent, payerType, setPayerType,
 		buyerInn, setBuyerInn, cashReceivedKopecks, setCashReceivedKopecks, fiscalize, setFiscalize,

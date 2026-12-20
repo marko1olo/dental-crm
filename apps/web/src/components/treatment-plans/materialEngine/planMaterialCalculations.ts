@@ -4,7 +4,13 @@
  * Расчет суммарной себестоимости плана и генерация Акта выполненных работ.
  */
 
-import { type Kopecks, sumKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	type Kopecks,
+	formatDateKeyInTimeZone,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+	sumKopecks,
+} from "@dental/shared";
 import type {
 	CompletedWorksActAndWriteOffData,
 	StageMaterialCostSummary,
@@ -49,6 +55,8 @@ export function generateCompletedWorksActAndWriteOff(params: {
 	readonly clinicName: string;
 	readonly inventoryItems?: readonly InventoryItemLookup[] | undefined;
 	readonly customActNumber?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly now?: Date | undefined;
 }): CompletedWorksActAndWriteOffData {
 	const {
 		stage,
@@ -59,14 +67,18 @@ export function generateCompletedWorksActAndWriteOff(params: {
 		clinicName,
 		inventoryItems,
 		customActNumber,
+		clinicTimezone,
+		now: nowParam,
 	} = params;
 
 	const summary = calculateStageMaterialRequirements(stage, inventoryItems);
-	const now = new Date();
-	const actDate = now.toLocaleDateString("ru-RU");
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const instant = nowParam ?? new Date();
+	const todayYmd = formatDateKeyInTimeZone(instant, resolvedTz);
+	const actDate = new Intl.DateTimeFormat("ru-RU", { timeZone: resolvedTz }).format(instant);
 	const actNumber =
 		customActNumber ||
-		`ACT-${now.getFullYear()}-${stage.stageNumber}-${patientId.slice(0, 5).toUpperCase()}`;
+		`ACT-${todayYmd.slice(0, 4)}-${stage.stageNumber}-${patientId.slice(0, 5).toUpperCase()}`;
 
 	return {
 		actNumber,
@@ -87,6 +99,6 @@ export function generateCompletedWorksActAndWriteOff(params: {
 		marginRub: summary.grossMarginRub,
 		marginPercent: summary.marginPercent,
 		status: "draft",
-		createdAtIso: now.toISOString(),
+		createdAtIso: instant.toISOString(),
 	};
 }

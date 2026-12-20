@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import {
 	getCachedActiveStaffUser,
@@ -38,11 +39,13 @@ export function detectIdentityType(rawInput: string): IdentityType {
 /**
  * Живое динамическое приветствие по времени суток для клиники и доктора
  */
-export function getLiveTimeOfDayGreeting(): {
+export function getLiveTimeOfDayGreeting(clinicTimezone?: string): {
 	greeting: string;
 	timeSlot: "morning" | "day" | "evening" | "night";
 } {
-	const hour = new Date().getHours();
+	const tzCandidate = clinicTimezone?.trim();
+	const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
+	const { hour } = getClinicWallClockParts(new Date(), tz);
 
 	if (hour >= 5 && hour < 12) {
 		return { greeting: "Доброе утро, доктор", timeSlot: "morning" };

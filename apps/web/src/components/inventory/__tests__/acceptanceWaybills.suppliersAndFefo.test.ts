@@ -1,28 +1,45 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { enableDemoShowcaseMode, setRuntimeDemoMode } from "../../../utils/demoModeEngine.js";
 import {
 	CANONICAL_DENTAL_SUPPLIERS,
 	CANONICAL_DENTAL_MATERIAL_TEMPLATES,
 	calculateFefoStatus,
 	createWaybillItem,
+	getCanonicalDentalSuppliers,
 	sortWaybillItemsByFefo,
 } from "../acceptanceWaybillsEngine.js";
 
 describe("AcceptanceWaybills: Canonical Suppliers & Templates", () => {
-	it("содержит канонических стоматологических поставщиков с корректными ИНН и реквизитами", () => {
-		assert.ok(CANONICAL_DENTAL_SUPPLIERS.length >= 5);
+	it("не подставляет синтетических демо-поставщиков и ИНН вне демо-режима", () => {
+		setRuntimeDemoMode(false);
+		try {
+			assert.equal(getCanonicalDentalSuppliers().length, 0);
+			assert.equal(CANONICAL_DENTAL_SUPPLIERS.length, 0);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+	});
 
-		const stomtorg = CANONICAL_DENTAL_SUPPLIERS.find((s) => s.id === "sup_stomtorg");
-		assert.ok(stomtorg);
-		assert.equal(stomtorg.inn, "7701234567");
+	it("содержит канонических стоматологических поставщиков с корректными ИНН и реквизитами в демо-режиме", () => {
+		enableDemoShowcaseMode();
+		try {
+			assert.ok(CANONICAL_DENTAL_SUPPLIERS.length >= 5);
 
-		const vladmiva = CANONICAL_DENTAL_SUPPLIERS.find((s) => s.id === "sup_vladmiva");
-		assert.ok(vladmiva);
-		assert.equal(vladmiva.inn, "3123014589");
+			const stomtorg = CANONICAL_DENTAL_SUPPLIERS.find((s) => s.id === "sup_stomtorg");
+			assert.ok(stomtorg);
+			assert.equal(stomtorg.inn, "7701234567");
 
-		for (const supplier of CANONICAL_DENTAL_SUPPLIERS) {
-			assert.ok(supplier.name.length > 0);
-			assert.ok(/^\d{10}(\d{2})?$/.test(supplier.inn));
+			const vladmiva = CANONICAL_DENTAL_SUPPLIERS.find((s) => s.id === "sup_vladmiva");
+			assert.ok(vladmiva);
+			assert.equal(vladmiva.inn, "3123014589");
+
+			for (const supplier of CANONICAL_DENTAL_SUPPLIERS) {
+				assert.ok(supplier.name.length > 0);
+				assert.ok(/^\d{10}(\d{2})?$/.test(supplier.inn));
+			}
+		} finally {
+			setRuntimeDemoMode(null);
 		}
 	});
 

@@ -13,7 +13,10 @@ import {
 	selectHasAnyOpenDialog,
 	useClinicalDialogsStore,
 } from "../store/useClinicalDialogsStore";
-import { useRealtimeSyncAndToastStore } from "../store/useRealtimeSyncAndToastStore";
+import {
+	type ActiveToastEntry,
+	useRealtimeSyncAndToastStore,
+} from "../store/useRealtimeSyncAndToastStore";
 import { DenteButton } from "./ui/DenteButton";
 
 export type ToastType = "success" | "error" | "info" | "warning";
@@ -58,6 +61,110 @@ export function showRollbackToast(
 		label: actionLabel,
 		onAction: onUndo,
 	});
+}
+
+export interface GlobalToastViewProps {
+	readonly toast: ActiveToastEntry | null;
+	readonly remainingSeconds?: number | undefined;
+	readonly isModalOpen?: boolean | undefined;
+	readonly isCopilotOpen?: boolean | undefined;
+	readonly onDismiss?: ((id: number) => void) | undefined;
+	readonly onUndoClick?: (() => void) | undefined;
+}
+
+export function GlobalToastView({
+	toast,
+	remainingSeconds = 5,
+	isModalOpen = false,
+	isCopilotOpen = false,
+	onDismiss,
+	onUndoClick,
+}: GlobalToastViewProps) {
+	if (!toast) return null;
+
+	const toastZIndex = 99999;
+	const desktopPositionClass = isCopilotOpen
+		? "sm:bottom-6 sm:left-6 sm:right-auto sm:top-auto"
+		: isModalOpen
+			? "sm:bottom-3 sm:left-1/2 sm:-translate-x-1/2 sm:top-auto sm:right-auto"
+			: "sm:bottom-[88px] sm:right-6 sm:top-auto";
+	const mobilePositionClass =
+		"max-sm:top-[max(12px,env(safe-area-inset-top,12px))] max-sm:bottom-auto max-sm:inset-x-3";
+
+	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
+	return (
+		<div
+			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} flex items-center gap-2.5 px-3.5 py-2.5 max-w-md text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto`}
+			data-testid="global-toast"
+			role="status"
+			aria-live="polite"
+			style={{
+				zIndex: toastZIndex,
+				display: "flex",
+				alignItems: "center",
+				gap: "10px",
+				backgroundColor: "var(--paper-strong, #18181b)",
+				color: "var(--ink, #f8fafc)",
+				borderRadius: "12px",
+				boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
+				pointerEvents: "auto",
+				border:
+					toast.type === "error"
+						? "1px solid rgba(244,63,94,0.6)"
+						: toast.type === "warning"
+							? "1px solid rgba(245,158,11,0.6)"
+							: "1px solid var(--line, rgba(255,255,255,0.18))",
+			}}
+		>
+			{toast.type === "error" && (
+				<AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+			)}
+			{toast.type === "warning" && (
+				<AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+			)}
+			{toast.type === "success" && (
+				<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+			)}
+			{toast.type === "info" && (
+				<Info className="w-4 h-4 text-cyan-400 shrink-0" />
+			)}
+
+			<span
+				className="font-medium min-w-0 flex-1 leading-snug break-words text-xs sm:text-sm"
+				style={{ color: "var(--ink, #f8fafc)" }}
+			>
+				{toast.text}
+			</span>
+
+			{/* Action / Undo Rollback Button (Gmail / Apple Style) */}
+			{toast.action && (
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					onClick={onUndoClick}
+					className="toast-rollback-btn shrink-0 bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 dark:text-teal-200 border-teal-500/40 font-semibold"
+					leftIcon={<Undo2 size={13} className="shrink-0 text-current" />}
+					data-testid="toast-undo-button"
+					aria-label={
+						toast.action.ariaLabel ||
+						`Отменить действие (${remainingSeconds} сек)`
+					}
+				>
+					{toast.action.label} ({remainingSeconds}с)
+				</DenteButton>
+			)}
+
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				onClick={() => onDismiss?.(toast.id)}
+				className={`shrink-0 ${toast.action ? "ml-0.5" : "ml-auto"} text-[var(--muted)] hover:text-[var(--ink)]`}
+				leftIcon={<X size={16} className="shrink-0 text-current" />}
+				data-testid="toast-close-button"
+				aria-label="Закрыть"
+			/>
+		</div>
+	);
 }
 
 export function GlobalToast() {
@@ -135,98 +242,22 @@ export function GlobalToast() {
 		};
 	}, [toast, dismissToast]);
 
-	if (!toast) return null;
-
-	const toastZIndex = 99999;
-
 	const handleUndoClick = () => {
-		if (toast.action) {
+		if (toast?.action) {
 			const actionToExecute = toast.action.onAction;
 			dismissToast(toast.id);
 			actionToExecute();
 		}
 	};
 
-	const desktopPositionClass = isCopilotOpen
-		? "sm:bottom-6 sm:left-6 sm:right-auto sm:top-auto"
-		: isModalOpen
-			? "sm:bottom-3 sm:left-1/2 sm:-translate-x-1/2 sm:top-auto sm:right-auto"
-			: "sm:bottom-[88px] sm:right-6 sm:top-auto";
-	const mobilePositionClass =
-		"max-sm:top-[max(12px,env(safe-area-inset-top,12px))] max-sm:bottom-auto max-sm:inset-x-3";
-
-	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
 	return (
-		<div
-			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} flex items-center gap-2.5 px-3.5 py-2.5 max-w-md text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto`}
-			data-testid="global-toast"
-			role="status"
-			aria-live="polite"
-			style={{
-				zIndex: toastZIndex,
-				display: "flex",
-				alignItems: "center",
-				gap: "10px",
-				backgroundColor: "var(--paper-strong, #18181b)",
-				color: "var(--ink, #f8fafc)",
-				borderRadius: "12px",
-				boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
-				pointerEvents: "auto",
-				border:
-					toast.type === "error"
-						? "1px solid rgba(244,63,94,0.6)"
-						: toast.type === "warning"
-							? "1px solid rgba(245,158,11,0.6)"
-							: "1px solid var(--line, rgba(255,255,255,0.18))",
-			}}
-		>
-			{toast.type === "error" && (
-				<AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-			)}
-			{toast.type === "warning" && (
-				<AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-			)}
-			{toast.type === "success" && (
-				<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-			)}
-			{toast.type === "info" && (
-				<Info className="w-4 h-4 text-cyan-400 shrink-0" />
-			)}
-
-			<span
-				className="font-medium min-w-0 flex-1 leading-snug break-words text-xs sm:text-sm"
-				style={{ color: "var(--ink, #f8fafc)" }}
-			>
-				{toast.text}
-			</span>
-
-			{/* Action / Undo Rollback Button (Gmail / Apple Style) */}
-			{toast.action && (
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					onClick={handleUndoClick}
-					className="toast-rollback-btn shrink-0 bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 dark:text-teal-200 border-teal-500/40 font-semibold"
-					leftIcon={<Undo2 size={13} className="shrink-0 text-current" />}
-					data-testid="toast-undo-button"
-					aria-label={
-						toast.action.ariaLabel ||
-						`Отменить действие (${remainingSeconds} сек)`
-					}
-				>
-					{toast.action.label} ({remainingSeconds}с)
-				</DenteButton>
-			)}
-
-			<DenteButton
-				variant="ghost"
-				size="sm"
-				onClick={() => dismissToast(toast.id)}
-				className={`shrink-0 ${toast.action ? "ml-0.5" : "ml-auto"} text-[var(--muted)] hover:text-[var(--ink)]`}
-				leftIcon={<X size={16} className="shrink-0 text-current" />}
-				data-testid="toast-close-button"
-				aria-label="Закрыть"
-			/>
-		</div>
+		<GlobalToastView
+			toast={toast}
+			remainingSeconds={remainingSeconds}
+			isModalOpen={isModalOpen}
+			isCopilotOpen={isCopilotOpen}
+			onDismiss={dismissToast}
+			onUndoClick={handleUndoClick}
+		/>
 	);
 }

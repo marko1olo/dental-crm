@@ -4,134 +4,155 @@
  * Мутационный guard-тест формы нормы списания BOM: сабмит при пустом выборе
  * услуги/материала НЕ вызывает onSave (эквивалент снятого миграцией
  * нативного required у селектов), при заполненном выборе — вызывает.
- * Рендер настоящего SUT на MockDom (прецедент emergency mockDomForRescue),
- * сабмит — настоящим onSubmit-обработчиком формы из __reactProps$.
  */
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { setupMockDom, type MockDomNode } from "../../emergency/__tests__/mockDomForRescue.js";
-import { MaterialBomsRuleForm } from "../bomModules/MaterialBomsRuleForm.js";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
+import type { ToastEventDetail } from "../../GlobalToast.js";
+import {
+	MaterialBomsRuleForm,
+	submitMaterialBomsRuleSelection,
+} from "../bomModules/MaterialBomsRuleForm.js";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 
 const AVAILABLE_SERVICES = [{ id: "svc-1", code: "A16.07.002", title: "Лечение кариеса" }];
-const WAREHOUSE_ITEMS = [
-	{ id: "item-1", name: "Анестетик", stockQuantity: 5, unit: "шт.", unitCostRub: 100 },
-] as unknown as InventoryItem[];
-
-function findByTag(node: MockDomNode | null, tag: string): MockDomNode | null {
-	if (!node) return null;
-	if (node.tagName === tag) return node;
-	for (const child of node.children || []) {
-		const res = findByTag(child, tag);
-		if (res) return res;
-	}
-	return null;
-}
-
-function findByAttr(node: MockDomNode | null, name: string, value: string): MockDomNode | null {
-	if (!node) return null;
-	if (node.getAttribute?.(name) === value) return node;
-	for (const child of node.children || []) {
-		const res = findByAttr(child, name, value);
-		if (res) return res;
-	}
-	return null;
-}
+const WAREHOUSE_ITEMS: readonly InventoryItem[] = [
+	{
+		id: "item-1",
+		name: "Анестетик",
+		stockQuantity: 5,
+		criticalThreshold: 1,
+		unitCostRub: "100",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+		unit: "шт.",
+	},
+];
 
 describe("MaterialBomsRuleForm required-guard (пустой выбор блокирует сабмит)", () => {
-	let mockDom: ReturnType<typeof setupMockDom>;
-	let container: MockDomNode;
-	let root: Root | null = null;
 	let saveCalls = 0;
+	let toasts: ToastEventDetail[] = [];
+	let unsubToast: (() => void) | null = null;
 
-	const renderForm = async (modalState: ProcedureRuleModalState) => {
+	const renderFormHtml = (
+		modalState: ProcedureRuleModalState,
+		initialShowRequiredErrors = false,
+	): string =>
+		renderToStaticMarkup(
+			<MaterialBomsRuleForm
+				modalState={modalState}
+				availableServices={AVAILABLE_SERVICES}
+				warehouseItems={WAREHOUSE_ITEMS}
+				isSaving={false}
+				initialShowRequiredErrors={initialShowRequiredErrors}
+				onSave={() => {
+					saveCalls += 1;
+				}}
+				onClose={() => {}}
+				onChangeModalState={() => {}}
+				onOpenCatalog={() => {}}
+			/>,
+		);
+
+	const runGuardSubmit = (modalState: ProcedureRuleModalState) => {
 		saveCalls = 0;
-		await act(async () => {
-			root?.render(
-				<MaterialBomsRuleForm
-					modalState={modalState}
-					availableServices={AVAILABLE_SERVICES}
-					warehouseItems={WAREHOUSE_ITEMS}
-					isSaving={false}
-					onSave={() => {
-						saveCalls += 1;
-					}}
-					onClose={() => {}}
-					onChangeModalState={() => {}}
-					onOpenCatalog={() => {}}
-				/>,
-			);
-		});
-	};
-
-	const submitForm = async (): Promise<boolean> => {
-		const form = findByTag(container, "FORM");
-		assert.ok(form, "форма нормы списания должна быть в DOM");
-		const propsKey = Object.keys(form).find((key) => key.startsWith("__reactProps$"));
-		assert.ok(propsKey, "у формы должны быть React-props");
-		const props = (form as unknown as Record<string, { onSubmit?: (e: unknown) => void }>)[propsKey];
-		assert.equal(typeof props?.onSubmit, "function", "форма обязана иметь onSubmit");
 		let prevented = false;
-		await act(async () => {
-			props?.onSubmit?.({
-				preventDefault: () => {
-					prevented = true;
-				},
-			});
+		let showErrors = false;
+		const focused: string[] = [];
+		const ok = submitMaterialBomsRuleSelection({
+			modalState,
+			preventDefault: () => {
+				prevented = true;
+			},
+			setShowRequiredErrors: (next) => {
+				showErrors = next;
+			},
+			onSave: () => {
+				saveCalls += 1;
+			},
+			focusTarget: (testId) => {
+				focused.push(testId);
+			},
 		});
-		return prevented;
+		return { ok, prevented, showErrors, focused };
 	};
 
 	beforeEach(() => {
-		mockDom = setupMockDom();
-		container = mockDom.doc.createElement("div");
-		mockDom.doc.body.appendChild(container);
-		root = createRoot(container as unknown as HTMLElement);
-		mockDom.reset();
-	});
-
-	afterEach(async () => {
-		await act(async () => {
-			root?.unmount();
+		saveCalls = 0;
+		toasts = [];
+		unsubToast = onClinicEvent("toast:show", (detail) => {
+			toasts.push(detail);
 		});
-		root = null;
-		mockDom.cleanup();
 	});
 
-	it("пустые услуга и материал: сабмит заблокирован, onSave не вызван, тост и error-подсветка показаны", async () => {
-		await renderForm({ isOpen: true, serviceId: "", inventoryItemId: "", quantityToDeduct: "1" });
+	afterEach(() => {
+		unsubToast?.();
+		unsubToast = null;
+	});
 
-		const prevented = await submitForm();
+	it("пустые услуга и материал: сабмит заблокирован, onSave не вызван, тост и error-подсветка показаны", () => {
+		const modalState: ProcedureRuleModalState = {
+			isOpen: true,
+			serviceId: "",
+			inventoryItemId: "",
+			quantityToDeduct: "1",
+		};
+		const { ok, prevented, showErrors, focused } = runGuardSubmit(modalState);
 
+		assert.equal(ok, false);
 		assert.equal(prevented, true, "гард обязан вызвать preventDefault");
+		assert.equal(showErrors, true, "гард обязан включить отображение ошибок");
 		assert.equal(saveCalls, 0, "onSave НЕ должен вызываться при пустом выборе");
-		const toast = mockDom.getLastToast() as unknown as { detail?: { text?: string; type?: string } } | null;
-		assert.equal(toast?.detail?.text, "Выберите услугу прейскуранта и складской материал");
-		assert.equal(toast?.detail?.type, "error");
-		assert.ok(findByAttr(container, "aria-invalid", "true"), "пустое обязательное поле должно подсветиться error");
+		assert.deepEqual(focused, ["material-bom-service-select"]);
+		assert.equal(toasts.at(-1)?.text, "Выберите услугу прейскуранта и складской материал");
+		assert.equal(toasts.at(-1)?.type, "error");
+
+		const htmlWithErrors = renderFormHtml(modalState, showErrors);
+		assert.ok(htmlWithErrors.includes('aria-invalid="true"'), "пустое обязательное поле должно подсветиться error");
+		assert.ok(htmlWithErrors.includes("Выберите услугу из прейскуранта"));
+		assert.ok(htmlWithErrors.includes("Выберите материал на складе"));
 	});
 
-	it("выбрана только услуга: сабмит заблокирован, onSave не вызван", async () => {
-		await renderForm({ isOpen: true, serviceId: "svc-1", inventoryItemId: "", quantityToDeduct: "1" });
+	it("выбрана только услуга: сабмит заблокирован, onSave не вызван", () => {
+		const modalState: ProcedureRuleModalState = {
+			isOpen: true,
+			serviceId: "svc-1",
+			inventoryItemId: "",
+			quantityToDeduct: "1",
+		};
+		const { ok, prevented, showErrors, focused } = runGuardSubmit(modalState);
 
-		const prevented = await submitForm();
-
+		assert.equal(ok, false);
 		assert.equal(prevented, true);
+		assert.equal(showErrors, true);
 		assert.equal(saveCalls, 0, "onSave НЕ должен вызываться без материала");
-		const toast = mockDom.getLastToast() as unknown as { detail?: { text?: string; type?: string } } | null;
-		assert.equal(toast?.detail?.text, "Выберите складской материал на складе");
+		assert.deepEqual(focused, ["material-bom-item-select"]);
+		assert.equal(toasts.at(-1)?.text, "Выберите складской материал на складе");
+		assert.equal(toasts.at(-1)?.type, "error");
+
+		const htmlWithErrors = renderFormHtml(modalState, showErrors);
+		assert.ok(htmlWithErrors.includes('aria-invalid="true"'));
 	});
 
-	it("выбраны услуга и материал: сабмит проходит в onSave", async () => {
-		await renderForm({ isOpen: true, serviceId: "svc-1", inventoryItemId: "item-1", quantityToDeduct: "1" });
+	it("выбраны услуга и материал: сабмит проходит в onSave", () => {
+		const modalState: ProcedureRuleModalState = {
+			isOpen: true,
+			serviceId: "svc-1",
+			inventoryItemId: "item-1",
+			quantityToDeduct: "1",
+		};
+		const initialHtml = renderFormHtml(modalState, false);
+		assert.equal(initialHtml.includes('aria-invalid="true"'), false);
 
-		const prevented = await submitForm();
+		const { ok, prevented, showErrors, focused } = runGuardSubmit(modalState);
 
+		assert.equal(ok, true);
 		assert.equal(prevented, false, "гард не должен вмешиваться при заполненном выборе");
+		assert.equal(showErrors, false);
+		assert.deepEqual(focused, []);
 		assert.equal(saveCalls, 1, "onSave должен вызваться ровно один раз");
 	});
 });

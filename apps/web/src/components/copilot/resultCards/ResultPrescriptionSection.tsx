@@ -1,4 +1,5 @@
 import React from 'react';
+import { isPlainRecord } from '../../../utils/typeGuards';
 import type { PrescriptionData } from '../cards/types';
 import { PrescriptionCard } from '../cards/PrescriptionCard';
 
@@ -12,12 +13,16 @@ export function renderPrescriptionSection(tool: string, obj: Obj): React.ReactNo
     tool.includes('create_prescription_107') ||
     obj.prescription !== undefined ||
     obj.form107 !== undefined ||
-    (Array.isArray(obj.drugs) && obj.drugs.length > 0 && ('latinName' in (obj.drugs[0] as Obj) || 'signa' in (obj.drugs[0] as Obj))) ||
-    (Array.isArray(obj.items) && obj.items.length > 0 && ('latinName' in (obj.items[0] as Obj) || 'signaRussian' in (obj.items[0] as Obj)));
+    (Array.isArray(obj.drugs) && obj.drugs.length > 0 && isPlainRecord(obj.drugs[0]) && ('latinName' in obj.drugs[0] || 'signa' in obj.drugs[0])) ||
+    (Array.isArray(obj.items) && obj.items.length > 0 && isPlainRecord(obj.items[0]) && ('latinName' in obj.items[0] || 'signaRussian' in obj.items[0]));
 
   if (!isRx) return null;
 
-  const rawRx = (obj.prescription || obj.form107 || obj) as Record<string, unknown>;
+  const rawRx: Record<string, unknown> = isPlainRecord(obj.prescription)
+    ? obj.prescription
+    : isPlainRecord(obj.form107)
+      ? obj.form107
+      : obj;
   const rawDrugs = Array.isArray(rawRx.drugs)
     ? rawRx.drugs
     : Array.isArray(rawRx.items)
@@ -25,7 +30,7 @@ export function renderPrescriptionSection(tool: string, obj: Obj): React.ReactNo
     : [];
 
   const drugsList: PrescriptionData['drugs'] = rawDrugs.map((d: unknown, i: number) => {
-    const dObj = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>;
+    const dObj: Record<string, unknown> = isPlainRecord(d) ? d : {};
     return {
       id: String(dObj.id || `drug_${i + 1}`),
       mnn: String(dObj.mnn || dObj.nameRu || dObj.tradeName || 'Препарат'),

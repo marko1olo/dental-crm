@@ -1,4 +1,5 @@
 import type { DesktopNativeApi } from "../../../native/desktop/types";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export interface TextUiMessage {
 	id?: string | undefined;
@@ -101,15 +102,15 @@ export function parseActionProposal(val: unknown): CopilotActionProposal | undef
 			id: String(rec.id),
 			toolName: String(rec.toolName),
 			description: typeof rec.description === "string" ? rec.description : "",
-			payload: typeof rec.payload === "object" && rec.payload !== null ? (rec.payload as Record<string, unknown>) : {},
+			payload: isPlainRecord(rec.payload) ? rec.payload : {},
 		};
 	}
 	return undefined;
 }
 
 export function parseJsonResponse(raw: unknown): { ok?: boolean | undefined; error?: string | undefined } {
-	if (typeof raw === "object" && raw !== null) {
-		const r = raw as Record<string, unknown>;
+	if (isPlainRecord(raw)) {
+		const r = raw;
 		const res: { ok?: boolean | undefined; error?: string | undefined } = {};
 		if (typeof r.ok === "boolean") res.ok = r.ok;
 		if (typeof r.error === "string" && typeof r.message === "string" && r.error === "ConfirmationRequired") {

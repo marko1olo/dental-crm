@@ -1,8 +1,9 @@
 import { kopecksToRubles } from '@dental/shared';
+import { isPlainRecord } from '../../../utils/typeGuards';
 import type { EstimateTierOption, EstimateStageBreakdown } from '../cards/types';
 
 export function parseTierOption(rawT: unknown): EstimateTierOption {
-  const t = (rawT && typeof rawT === 'object' ? rawT : {}) as Record<string, unknown>;
+  const t: Record<string, unknown> = isPlainRecord(rawT) ? rawT : {};
   const total = typeof t.totalRub === 'number'
     ? t.totalRub
     : typeof t.totalCostRub === 'number'
@@ -28,7 +29,7 @@ export function parseTierOption(rawT: unknown): EstimateTierOption {
     ? kopecksToRubles(installmentObj.monthlyPaymentKopecks)
     : Math.round(total / 12);
 
-  const rawStages = Array.isArray(t.stages) ? (t.stages as Record<string, unknown>[]) : undefined;
+  const rawStages = Array.isArray(t.stages) ? t.stages.filter(isPlainRecord) : undefined;
   const stagesList: EstimateStageBreakdown[] | undefined = rawStages
     ? rawStages.map((st) => ({
         stageName: String(st.stageName || st.stageNameRu || st.titleRu || 'Этап лечения'),

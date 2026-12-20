@@ -10,6 +10,7 @@ import type {
 } from "./types";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { denteQueryClient } from "../../../lib/queryClient";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export function useCopilotState(options: UseCopilotOptions = {}) {
 	const activeThreadId = useCopilotStore((s) => s.activeThreadId);
@@ -92,7 +93,7 @@ export function useCopilotState(options: UseCopilotOptions = {}) {
 	// Invalidation handler for 29 canonical dental tools (Mandate 8zq)
 	const invalidateQueriesForTool = useCallback((toolName: string, args?: Record<string, unknown>, result?: unknown) => {
 		const short = toolName.split(".").pop() || toolName;
-		const r = (result && typeof result === "object" ? result : {}) as Record<string, unknown>;
+		const r: Record<string, unknown> = isPlainRecord(result) ? result : {};
 		const effectivePatientId = String(args?.patientId || r?.patientId || "");
 
 		if (
@@ -129,8 +130,8 @@ export function useCopilotState(options: UseCopilotOptions = {}) {
 	}, []);
 
 	const cacheNames = useCallback((toolName: string, result: unknown, args?: Record<string, unknown>) => {
-		if (!result || typeof result !== "object") return;
-		const r = result as Record<string, unknown>;
+		if (!isPlainRecord(result)) return;
+		const r = result;
 		const short = toolName.split(".").pop() || toolName;
 
 		// Immediately trigger reactive cache invalidation
@@ -144,8 +145,10 @@ export function useCopilotState(options: UseCopilotOptions = {}) {
 				}
 			};
 
-			const rows = (key: string): Record<string, unknown>[] =>
-				Array.isArray(r[key]) ? (r[key] as Record<string, unknown>[]) : [];
+			const rows = (key: string): Record<string, unknown>[] => {
+				const value = r[key];
+				return Array.isArray(value) ? value.filter(isPlainRecord) : [];
+			};
 
 			// 29 Canonical Tools & Legacy Compatibility
 			if (short === "search_patients" || short === "get_patient_emr_and_odontogram") {

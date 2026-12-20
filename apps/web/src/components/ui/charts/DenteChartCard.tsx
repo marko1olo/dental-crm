@@ -42,6 +42,35 @@ export function computeChartBrushRange(
 	};
 }
 
+export function resolveChartBrushSelectionFromDrag({
+	brushPoints,
+	startClientX,
+	currentClientX,
+	rectLeft,
+	rectWidth,
+	didMove,
+}: {
+	readonly brushPoints: readonly ChartBrushPoint[];
+	readonly startClientX: number;
+	readonly currentClientX: number;
+	readonly rectLeft: number;
+	readonly rectWidth: number;
+	readonly didMove?: boolean | undefined;
+}): ChartDateRange | null {
+	if (brushPoints.length < 2) return null;
+	const safeWidth = rectWidth > 0 ? rectWidth : 600;
+	const toIdx = (clientX: number) => {
+		const ratio = Math.max(0, Math.min(0.9999, (clientX - rectLeft) / safeWidth));
+		return Math.min(brushPoints.length - 1, Math.floor(ratio * brushPoints.length));
+	};
+	const startIdx = toIdx(startClientX);
+	const endIdx = toIdx(currentClientX);
+	if (!(didMove || endIdx !== startIdx || Math.abs(currentClientX - startClientX) >= 4)) {
+		return null;
+	}
+	return computeChartBrushRange(brushPoints, startIdx, endIdx);
+}
+
 export interface ChartDeltaBadge {
 	readonly valuePct: number;
 	readonly comparisonLabel: string;
@@ -213,15 +242,21 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	const commitBrushSelection = (e: React.MouseEvent<HTMLDivElement>) => {
 		const active = dragStartRef.current;
 		dragStartRef.current = null;
-		if (!active || !canBrushSelect || !brushPoints || !onRangeSelect) {
+		if (!active || !canBrushSelect || !brushPoints || !onRangeSelect || !canvasRef.current) {
 			setDragSelection(null);
 			return;
 		}
-		const endIdx = resolveBrushIndexFromClientX(e.clientX);
-		const didMove = active.moved || endIdx !== active.index;
+		const rect = canvasRef.current.getBoundingClientRect();
+		const width = rect.width > 0 ? rect.width : canvasRef.current.clientWidth || 600;
+		const nextRange = resolveChartBrushSelectionFromDrag({
+			brushPoints,
+			startClientX: active.clientX,
+			currentClientX: e.clientX,
+			rectLeft: rect.left,
+			rectWidth: width,
+			didMove: active.moved,
+		});
 		setDragSelection(null);
-		if (!didMove) return;
-		const nextRange = computeChartBrushRange(brushPoints, active.index, endIdx);
 		if (nextRange) {
 			onRangeSelect(nextRange);
 		}

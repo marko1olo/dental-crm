@@ -23,7 +23,7 @@ import {
 } from "../../services/endoApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { printHtmlViaIframe } from "../documents/printHtmlViaIframe";
-import { DenteButton, DenteMoney, DenteSelect, DenteTextarea, ResponsiveModalSurface } from "../ui";
+import { DenteButton, DenteMoney, DenteSelect, DenteTextarea, ResponsiveModalSurface, copyToClinicClipboard } from "../ui";
 import {
 	CANONICAL_ENDO_PROTOCOLS, CANONICAL_IRRIGATION_SOLUTIONS, NITI_SYSTEM_OPTIONS,
 	calculateEndoBillingAndMaterialsEstimate, calculateEndoTreatmentCostKopecks,
@@ -331,12 +331,15 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 	}), [activeTooth, canals.length, activeProtocolId]);
 
 	const handleCopyText = useCallback(() => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(generatedProtocolText).then(() => {
-				setCopied(true); showToast("Протокол скопирован в буфер обмена", "success", 1500);
+		void copyToClinicClipboard(generatedProtocolText).then((ok) => {
+			if (ok) {
+				setCopied(true);
+				showToast("Протокол скопирован в буфер обмена", "success", 1500);
 				setTimeout(() => setCopied(false), 1500);
-			});
-		}
+			} else {
+				showToast("Не удалось скопировать протокол", "warning", 2000);
+			}
+		});
 	}, [generatedProtocolText]);
 
 	const handleCopyPatientMemo = useCallback(() => {
@@ -345,9 +348,13 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			patientName: props.patientName || "Пациент", doctorName: props.doctorName || "Лечащий врач",
 			toothNumber: activeTooth, isPermanentObturation: stageStamp === "COMPLETED", isTemporaryCaOh2: stageStamp === "TEMP_CAOH2",
 		});
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(memo).then(() => showToast("Памятка для пациента скопирована", "success", 2000));
-		}
+		void copyToClinicClipboard(memo).then((ok) => {
+			if (ok) {
+				showToast("Памятка для пациента скопирована", "success", 2000);
+			} else {
+				showToast("Не удалось скопировать памятку для пациента", "warning", 2000);
+			}
+		});
 	}, [resolvedClinicName, resolvedClinicPhone, props.patientName, props.doctorName, activeTooth, stageStamp]);
 
 	const handlePrintWorksheet = useCallback(() => {

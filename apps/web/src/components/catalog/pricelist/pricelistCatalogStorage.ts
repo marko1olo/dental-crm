@@ -7,12 +7,13 @@
  */
 
 import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 import {
 	getSpecialtyForCategory,
 	normalizeCategoryFromBackend,
@@ -157,7 +158,7 @@ export async function fetchPricelistFromBackend(
 			return loadCanonicalPricelist();
 		}
 		const raw: unknown = await res.json();
-		const unwrapped = isPlainRecord(raw) && "data" in raw ? raw["data"] : raw;
+		const unwrapped = unwrapApiEnvelope(raw);
 		const candidateList: unknown[] = Array.isArray(unwrapped)
 			? unwrapped
 			: isPlainRecord(unwrapped) && Array.isArray(unwrapped["items"])
@@ -265,7 +266,7 @@ export async function syncServiceItemToBackend(
 			return { success: false };
 		}
 		const raw: unknown = await res.json();
-		const data = isPlainRecord(raw) && "data" in raw ? raw["data"] : raw;
+		const data = unwrapApiEnvelope(raw);
 		const resolvedId = readOptionalStringProp(data, "id") || item.id;
 		return resolvedId !== undefined ? { success: true, id: resolvedId } : { success: true };
 	} catch (err) {

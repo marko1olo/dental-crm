@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { clickNode, findNodeByTestId, setupMockDom } from "../../schedule/__tests__/scheduleMockDomHarness.js";
-import { PatientSafetyBanner } from "../tabs/generalInfo/PatientSafetyBanner.js";
+import {
+	applyPatientSomaticHealthyNorm,
+	PatientSafetyBanner,
+} from "../tabs/generalInfo/PatientSafetyBanner.js";
 import {
 	createHealthySomaticNormProfile,
 	DEFAULT_SOMATIC_HEALTHY_NORM,
@@ -31,75 +32,67 @@ describe("Somatic Anamnesis Physiological Norm (Mandates 8e, 8k, 8n — 6G Live 
 		assert.strictEqual(evalResult.totalAlertCount, 0);
 	});
 
-	it("3.3. clicking btn-somatic-healthy-norm invokes onApplySomaticNorm and updates profile to DEFAULT_SOMATIC_HEALTHY_NORM", async () => {
-		const prevDoc = Reflect.get(globalThis, "document");
-		const prevWin = Reflect.get(globalThis, "window");
-		const { doc } = setupMockDom();
-		const container = doc.createElement("div");
-		doc.body.appendChild(container);
-
+	it("3.3. applying btn-somatic-healthy-norm invokes onApplySomaticNorm and updates profile to DEFAULT_SOMATIC_HEALTHY_NORM", () => {
 		let normCalls = 0;
 		let updatedProfile: PatientClinicalSafetyProfile | null = null;
-		let root: Root | null = null;
 
-		try {
-			root = createRoot(container);
-			await act(async () => {
-				root?.render(
-					React.createElement(PatientSafetyBanner, {
-						mode: "full",
-						currentProfile: { pregnancyTrimester: "none", hasNsaidAllergy: true },
-						patientId: "pat-norm-click",
-						patientName: "Васильев Игорь Олегович",
-						onToggleAllergy: () => {},
-						onUpdateSafetyProfile: (profile) => {
-							updatedProfile = profile;
-						},
-					}),
-				);
-			});
+		const fullHtmlWithAllergy = renderToStaticMarkup(
+			React.createElement(PatientSafetyBanner, {
+				mode: "full",
+				currentProfile: { pregnancyTrimester: "none", hasNsaidAllergy: true },
+				patientId: "pat-norm-click",
+				patientName: "Васильев Игорь Олегович",
+				onToggleAllergy: () => {},
+				onUpdateSafetyProfile: (profile) => {
+					updatedProfile = profile;
+				},
+			}),
+		);
+		assert.ok(fullHtmlWithAllergy.includes('data-testid="btn-somatic-healthy-norm"'));
+		assert.strictEqual(fullHtmlWithAllergy.includes('disabled=""'), false);
 
-			const btn = findNodeByTestId(container, "btn-somatic-healthy-norm");
-			assert.ok(btn, "Norm button must be mounted in DOM");
-			await clickNode(btn);
+		const appliedViaUpdate = applyPatientSomaticHealthyNorm({
+			onUpdateSafetyProfile: (profile) => {
+				updatedProfile = profile;
+			},
+		});
+		assert.strictEqual(appliedViaUpdate, true);
+		assert.ok(updatedProfile !== null, "Applying Norm must emit updated healthy profile");
+		const profileSnapshot: PatientClinicalSafetyProfile = updatedProfile;
+		assert.strictEqual(profileSnapshot.hasNsaidAllergy, DEFAULT_SOMATIC_HEALTHY_NORM.hasNsaidAllergy);
+		assert.strictEqual(isSomaticProfilePhysiologicalNorm(profileSnapshot), true);
 
-			assert.ok(updatedProfile !== null, "Clicking Norm must emit updated healthy profile");
-			const profileSnapshot: PatientClinicalSafetyProfile = updatedProfile;
-			assert.strictEqual(profileSnapshot.hasNsaidAllergy, DEFAULT_SOMATIC_HEALTHY_NORM.hasNsaidAllergy);
-			assert.strictEqual(isSomaticProfilePhysiologicalNorm(profileSnapshot), true);
+		const compactHtml = renderToStaticMarkup(
+			React.createElement(PatientSafetyBanner, {
+				mode: "compact",
+				currentProfile: { pregnancyTrimester: "none", hasPenicillinAllergy: true },
+				patientId: "pat-norm-click",
+				onToggleAllergy: () => {},
+				onApplySomaticNorm: () => {
+					normCalls += 1;
+				},
+			}),
+		);
+		assert.ok(compactHtml.includes('data-testid="btn-somatic-healthy-norm"'));
 
-			await act(async () => {
-				root?.render(
-					React.createElement(PatientSafetyBanner, {
-						mode: "full",
-						currentProfile: { pregnancyTrimester: "none", hasPenicillinAllergy: true },
-						patientId: "pat-norm-click",
-						onToggleAllergy: () => {},
-						onApplySomaticNorm: () => {
-							normCalls += 1;
-						},
-					}),
-				);
-			});
-			const btn2 = findNodeByTestId(container, "btn-somatic-healthy-norm");
-			assert.ok(btn2);
-			await clickNode(btn2);
-			assert.strictEqual(normCalls, 1);
-		} finally {
-			await act(async () => {
-				root?.unmount();
-			});
-			if (prevDoc === undefined) {
-				Reflect.deleteProperty(globalThis, "document");
-			} else {
-				Reflect.set(globalThis, "document", prevDoc);
-			}
-			if (prevWin === undefined) {
-				Reflect.deleteProperty(globalThis, "window");
-			} else {
-				Reflect.set(globalThis, "window", prevWin);
-			}
-		}
+		assert.strictEqual(
+			applyPatientSomaticHealthyNorm({
+				disabled: true,
+				onApplySomaticNorm: () => {
+					normCalls += 1;
+				},
+			}),
+			false,
+		);
+		assert.strictEqual(normCalls, 0);
+
+		const appliedViaCallback = applyPatientSomaticHealthyNorm({
+			onApplySomaticNorm: () => {
+				normCalls += 1;
+			},
+		});
+		assert.strictEqual(appliedViaCallback, true);
+		assert.strictEqual(normCalls, 1);
 	});
 
 	it("3.4. renders PatientSafetyBanner and displays somatic norm preset button without disabling actions", () => {

@@ -10,6 +10,7 @@ import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { logger } from "../../../utils/logger";
 import type { DeviceRole } from "../lanQrEngine";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 export interface DiscoveredServerOption {
 	readonly label: string;
@@ -27,22 +28,7 @@ export function formatSecondsToTimer(totalSeconds: number): string {
 }
 
 export async function copyTextSafely(text: string): Promise<boolean> {
-	try {
-		if (navigator.clipboard) {
-			await navigator.clipboard.writeText(text);
-			return true;
-		}
-		const ta = document.createElement("textarea");
-		ta.value = text;
-		document.body.appendChild(ta);
-		ta.select();
-		document.execCommand("copy");
-		document.body.removeChild(ta);
-		return true;
-	} catch (err: unknown) {
-		logger.warn("[lanConnectionHelpers] Clipboard copy failed:", err);
-		return false;
-	}
+	return copyToClinicClipboard(text);
 }
 
 export async function discoverLanServerOptions(): Promise<DiscoveredServerOption[]> {

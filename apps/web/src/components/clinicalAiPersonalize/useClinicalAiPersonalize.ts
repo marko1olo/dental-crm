@@ -12,6 +12,7 @@ import {
 } from "../../services/doctorWorkbenchApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../../components/GlobalToast";
+import { copyToClinicClipboard } from "../../components/ui/CopyableValue";
 import type {
 	AiPersonalizeState,
 	PersonalizedPlanResult,
@@ -119,12 +120,12 @@ export function useClinicalAiPersonalize({
 	}, [appLogic, doctorFullName]);
 
 	const copyText = useCallback(async (label: string, text: string) => {
-		try {
-			await navigator.clipboard.writeText(text);
+		const ok = await copyToClinicClipboard(text);
+		if (ok) {
 			setCopied(label);
 			showToast("Текст скопирован в буфер обмена", "success");
-		} catch (err: unknown) {
-			clientLogger.warn("[ClinicalAiPersonalize] Clipboard write failed", err);
+		} else {
+			clientLogger.warn("[ClinicalAiPersonalize] Clipboard copy failed");
 			setCopied(null);
 			showToast("Не удалось скопировать текст в буфер обмена", "warning");
 		}

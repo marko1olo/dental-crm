@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, Crown, MessageCircle, Printer, Rocket, Send, Sparkles } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
-import { DenteButton, DenteInput, DenteTextarea, ResponsiveModalSurface } from "../ui";
+import { DenteButton, DenteInput, DenteTextarea, ResponsiveModalSurface, copyToClinicClipboard } from "../ui";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -139,14 +139,14 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 	}, [resolved.diplomaNumber, cleanHeroName, activeTheme.badgeRu, praiseText, defaultPraise, effectiveDoctorName, effectiveClinicName, effectiveDate]);
 
 	const handleCopyDiplomaText = useCallback(() => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(diplomaSummaryText).then(() => {
+		void copyToClinicClipboard(diplomaSummaryText).then((ok) => {
+			if (ok) {
 				showToast("Текст диплома скопирован в буфер обмена", "success");
-			}).catch((err) => {
-				clientLogger.warn("[diploma] Failed to copy diploma text", err, { module: "PediatricBraveryDiplomaModal" });
+			} else {
+				clientLogger.warn("[diploma] Failed to copy diploma text", undefined, { module: "PediatricBraveryDiplomaModal" });
 				showToast("Не удалось скопировать текст", "warning");
-			});
-		}
+			}
+		});
 	}, [diplomaSummaryText]);
 
 	const handleWhatsApp = useCallback(() => {

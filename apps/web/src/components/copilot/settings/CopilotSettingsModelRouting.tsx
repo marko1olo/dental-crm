@@ -7,6 +7,7 @@
 import React, { useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { Check, Cpu, Eye, EyeOff, KeyRound, Server, Sparkles, Zap, HardDrive } from "lucide-react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { AiProvider, ModelRoutingMode } from "../../../store/copilotStore";
@@ -52,14 +53,18 @@ function parseValidateKeyResponse(rawJson: unknown): {
 	error?: string;
 	message?: string;
 } {
-	if (!rawJson || typeof rawJson !== "object") return {};
-	const root = "data" in rawJson && rawJson.data && typeof rawJson.data === "object"
-		? rawJson.data
-		: rawJson;
+	const root = unwrapApiEnvelope(rawJson);
+	if (!isPlainRecord(root)) return {};
 	const out: { valid?: boolean; error?: string; message?: string } = {};
-	if ("valid" in root && typeof root.valid === "boolean") out.valid = root.valid;
-	if ("error" in root && typeof root.error === "string") out.error = root.error;
-	if ("message" in root && typeof root.message === "string") out.message = root.message;
+	if (typeof root.valid === "boolean") out.valid = root.valid;
+	if (typeof root.error === "string") out.error = root.error;
+	if (typeof root.message === "string") out.message = root.message;
+	if (out.error === undefined && isPlainRecord(rawJson) && typeof rawJson.error === "string") {
+		out.error = rawJson.error;
+	}
+	if (out.message === undefined && isPlainRecord(rawJson) && typeof rawJson.message === "string") {
+		out.message = rawJson.message;
+	}
 	return out;
 }
 
@@ -96,7 +101,7 @@ export function CopilotSettingsModelRouting({
 			});
 			let rawJson: unknown = {};
 			try {
-				rawJson = await res.json();
+				rawJson = unwrapApiEnvelope(await res.json());
 			} catch (parseErr) {
 				clientLogger.warn("Ошибка разбора ответа проверки ключа доступа", parseErr, {
 					module: "CopilotSettingsModelRouting",

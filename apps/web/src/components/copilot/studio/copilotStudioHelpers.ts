@@ -7,6 +7,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 import type { CopilotMessage, ToolExecutionLog } from "../../../store/copilotStore";
 import { parseActionProposal, parseJsonResponse, type CopilotUiMessage } from "../copilotTypes";
@@ -87,8 +88,8 @@ export function extractSuggestions(text: string): { cleanText: string; suggestio
 }
 
 function parseConfigDiffProposal(raw: unknown): ConfigDiffProposal | undefined {
-  if (typeof raw !== "object" || raw === null) return undefined;
-  const r = raw as Record<string, unknown>;
+  if (!isPlainRecord(raw)) return undefined;
+  const r = raw;
   if (typeof r.id !== "string" || !Array.isArray(r.patches)) return undefined;
   const patches: ConfigDiffPatchInput[] = [];
   for (const p of r.patches) {
@@ -141,7 +142,7 @@ export function parseChatMsgs(
   list?: Array<CopilotChatMessage | CopilotUiMessage | CopilotMessage | Record<string, unknown>>,
 ): CopilotChatMessage[] {
   return (list || []).map((m, i) => {
-    const rec = typeof m === "object" && m !== null ? (m as Record<string, unknown>) : {};
+    const rec: Record<string, unknown> = isPlainRecord(m) ? m : {};
     const raw =
       typeof rec.text === "string"
         ? rec.text

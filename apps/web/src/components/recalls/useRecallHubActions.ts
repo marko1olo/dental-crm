@@ -1,6 +1,7 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { navigateToStudio } from "../../lib/clinicEventBus";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { useScheduleStore } from "../../store/scheduleStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type { QuickBookingSlotInfo } from "../schedule/QuickBookingDrawerTypes";
@@ -156,11 +157,11 @@ export function useRecallHubActions({
 
 	const handleCopySms = async (candidate: PatientRecallRecord) => {
 		const smsText = generatePdnProtectedRecallMessage(candidate, { clinicName });
-		try {
-			await navigator.clipboard.writeText(smsText);
+		const ok = await copyToClinicClipboard(smsText);
+		if (ok) {
 			showToast("Текст приглашения скопирован в буфер обмена", "info");
-		} catch (err) {
-			clientLogger.error("[RecallActions] Clipboard error:", err);
+		} else {
+			clientLogger.error("[RecallActions] Clipboard copy failed");
 			showToast("Не удалось скопировать текст в буфер обмена", "error");
 		}
 	};

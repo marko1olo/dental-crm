@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { LinkedChairsideLabOrderInfo } from "../OrthopedicsChairsideLabOrderBanner";
 import type { OrthopedicServiceItem, Order804nServiceItem } from "../orthopedicProtocols";
 
@@ -21,12 +22,15 @@ export interface OrthopedicsChairsidePanelProps {
 	readonly className?: string;
 }
 
-export function calculateDueDateStr(days: number): string {
-	const d = new Date();
+export function calculateDueDateStr(days: number, clinicTimezone?: string): string {
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const [y = 1970, m = 1, day = 1] = getClinicTodayYmd(tz).split("-").map(Number);
+	const d = new Date(Date.UTC(y, m - 1, day, 12, 0, 0));
 	let added = 0;
 	while (added < days) {
-		d.setDate(d.getDate() + 1);
-		if (d.getDay() !== 0 && d.getDay() !== 6) added++;
+		d.setUTCDate(d.getUTCDate() + 1);
+		if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) added++;
 	}
 	return d.toISOString().slice(0, 10);
 }

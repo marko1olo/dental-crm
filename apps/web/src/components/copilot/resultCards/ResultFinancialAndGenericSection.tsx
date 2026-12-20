@@ -1,6 +1,7 @@
 import { kopecksToRubles, rublesToKopecks } from '@dental/shared';
 import React from 'react';
 import { CreditCard } from 'lucide-react';
+import { isPlainRecord } from '../../../utils/typeGuards';
 import { formatMoney } from '../useCopilotFormat';
 import {
   CopilotCashboxInvoiceCard,
@@ -24,7 +25,7 @@ export function renderFinancialAndGenericSection(tool: string, obj: Obj, result:
         (typeof obj.total_rub === 'number' ? rublesToKopecks(obj.total_rub) : 0)
     );
     const rawItems = Array.isArray(obj.items)
-      ? (obj.items as Array<Record<string, unknown>>).map((it) => ({
+      ? obj.items.filter(isPlainRecord).map((it) => ({
           name: String(it.name || it.procedureName || 'Стоматологическая процедура'),
           tooth: typeof it.tooth === 'number' ? it.tooth : undefined,
           priceRub: Number(
@@ -103,7 +104,7 @@ export function renderFinancialAndGenericSection(tool: string, obj: Obj, result:
   }
 
   // Fallback human view
-  const entries = typeof result === "object" && result !== null ? Object.entries(result as Record<string, unknown>) : [];
+  const entries = isPlainRecord(result) ? Object.entries(result) : [];
   if (entries.length > 0) {
     return (
       <div className="rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] p-3 text-xs shadow-sm space-y-1.5">

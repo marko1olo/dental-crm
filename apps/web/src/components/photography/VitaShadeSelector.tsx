@@ -35,6 +35,36 @@ export interface VitaShadeSelectorProps {
 	onAfterStratificationChange?: (strat: VitaStratificationState) => void;
 }
 
+export interface LabShadePresetPayload {
+	readonly beforeShade: string;
+	readonly afterShade: string;
+	readonly stratification: VitaStratificationState;
+	readonly date: string;
+}
+
+export function transferVitaShadeToLab({
+	beforeShadeCode,
+	afterShadeCode,
+	stratification,
+}: {
+	beforeShadeCode: string;
+	afterShadeCode: string;
+	stratification: VitaStratificationState;
+}): LabShadePresetPayload {
+	const payload: LabShadePresetPayload = {
+		beforeShade: beforeShadeCode,
+		afterShade: afterShadeCode,
+		stratification,
+		date: new Date().toISOString(),
+	};
+	if (typeof localStorage !== "undefined") {
+		localStorage.setItem("dente_active_lab_shade_preset", JSON.stringify(payload));
+	}
+	emitClinicEvent("lab:apply-shade", payload);
+	showToast(`Оттенок VITA ${afterShadeCode} передан в заказ ЗТЛ`, "success", 3000);
+	return payload;
+}
+
 export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 	beforeShadeCode = 'A3',
 	afterShadeCode = 'A1',
@@ -75,10 +105,11 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 	};
 
 	const handleTransferToLab = () => {
-		const payload = { beforeShade: beforeShadeCode, afterShade: afterShadeCode, stratification: activeStrat, date: new Date().toISOString() };
-		localStorage.setItem('dente_active_lab_shade_preset', JSON.stringify(payload));
-		emitClinicEvent("lab:apply-shade", payload);
-		showToast(`Оттенок VITA ${afterShadeCode} передан в заказ ЗТЛ`, 'success', 3000);
+		transferVitaShadeToLab({
+			beforeShadeCode,
+			afterShadeCode,
+			stratification: activeStrat,
+		});
 	};
 
 	return (

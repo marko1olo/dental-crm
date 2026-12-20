@@ -5,6 +5,7 @@
 
 import { useState, useRef, useCallback } from "react";
 import { showToast } from "../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { calculateBoneDensityProfile, type HuProfileStats, type Point2D } from "../rvgViewerEngine.js";
 import type {
@@ -69,15 +70,11 @@ export function useDicomToolboxRibbonController(
 		const toothStr = toothFdiCode ? ` в зоне зуба ${toothFdiCode}` : "";
 		const text = `Денситометрия костной ткани КЛКТ (шкала Хаунсфилда)${toothStr}: средняя плотность ${huProfileStats.meanHu} HU (Класс ${huProfileStats.dominantClass} по Misch). Диапазон: ${huProfileStats.minHu}..${huProfileStats.maxHu} HU на протяжении ${huProfileStats.lengthMm} мм. Костное ложе пригодно к дентальной имплантации.`;
 		if (onInsertToProtocol) onInsertToProtocol(text);
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			void (async () => {
-				try {
-					await navigator.clipboard.writeText(text);
-				} catch (err) {
-					clientLogger.warn("[useDicomToolboxRibbonController] Clipboard write failed", err);
-				}
-			})();
-		}
+		void copyToClinicClipboard(text).then((ok) => {
+			if (!ok) {
+				clientLogger.warn("[useDicomToolboxRibbonController] Clipboard copy failed");
+			}
+		});
 		showToast("Протокол плотности кости (HU) внесён в медицинскую карту", "success");
 		setIsHuModalOpen(false);
 	};

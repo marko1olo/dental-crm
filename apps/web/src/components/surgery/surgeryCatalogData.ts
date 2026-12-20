@@ -12,6 +12,7 @@ import {
 	rublesToKopecks,
 	evaluateWarehouseOverdraft,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { CANONICAL_IMPLANT_SYSTEMS } from "../implants/implantCatalogData";
 import { getDefaultCanonicalImplantStock } from "../implants/implantQuickPresets";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
@@ -843,10 +844,17 @@ export function dispatchSurgicalServicesToInvoice(params: {
 	return services;
 }
 
-export function generateSystemSurgeryLot(toothNumber: number | string, dateIso?: string): string {
+export function generateSystemSurgeryLot(
+	toothNumber: number | string,
+	dateIso?: string,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+): string {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const dateStr = dateIso
 		? dateIso.slice(0, 10).replace(/-/g, "")
-		: new Date().toISOString().slice(0, 10).replace(/-/g, "");
+		: getClinicTodayYmd(resolvedTz, referenceDate).replace(/-/g, "");
 	const primaryTooth = String(toothNumber).split(/[,;\s]+/)[0] || "46";
 	return `LOT-SYS-${dateStr}-T${primaryTooth}`;
 }

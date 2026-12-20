@@ -4,6 +4,7 @@ import {
 	kopecksToRubles,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { useClinicCapabilities } from "../../../hooks/useClinicCapabilities";
 import { useDoctorTodayEarnings } from "../../../hooks/useDoctorTodayEarnings";
 import { resolveDoctorUuid } from "../../../services/doctorWorkbenchApi";
@@ -114,7 +115,7 @@ export function useDoctorMobileShift(
 			estimatedDoctorPayoutRub: Math.round(
 				kopecksToRubles(earnings.totalEarnedDealKop),
 			),
-			hasActiveOvertime: new Date().getHours() >= 21,
+			hasActiveOvertime: getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).hour >= 21,
 		}),
 		[earnings, resolvedCommissionPercent],
 	);

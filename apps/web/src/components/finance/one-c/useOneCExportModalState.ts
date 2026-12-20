@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generateOneCEnterpriseXml, type OneCDocumentType } from "@dental/shared";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import {
 	isPlainRecord,
 	readApiErrorMessage,
@@ -9,9 +10,12 @@ import {
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import type { OneCExportItem } from "../OneCExportButton";
 import { formatMoney, triggerXmlDownload } from "./types";
 import { buildOneCExportParams } from "./buildOneCExportParams";
+
+const COPY_FEEDBACK_RESET_MS = 3000;
 
 export interface UseOneCExportModalStateParams {
 	readonly isOpen?: boolean | undefined;
@@ -31,13 +35,7 @@ export interface UseOneCExportModalStateParams {
 }
 
 export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
-	const todayIso = useMemo(() => {
-		const now = new Date();
-		const y = now.getFullYear();
-		const m = String(now.getMonth() + 1).padStart(2, "0");
-		const d = String(now.getDate()).padStart(2, "0");
-		return `${y}-${m}-${d}`;
-	}, []);
+	const todayIso = useMemo(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE), []);
 	const monthStartIso = useMemo(() => `${todayIso.slice(0, 7)}-01`, [todayIso]);
 	const [startDateIso, setStartDateIso] = useState<string>(monthStartIso);
 	const [endDateIso, setEndDateIso] = useState<string>(todayIso);
@@ -51,6 +49,16 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 	const [customDoctorName, setCustomDoctorName] = useState<string>(p.initialDoctorName);
 	const [activeSubTab, setActiveSubTab] = useState<"items" | "xml" | "requisites">("items");
 	const [isXmlCopied, setIsXmlCopied] = useState(false);
+	const copiedTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (copiedTimerRef.current !== null) {
+				window.clearTimeout(copiedTimerRef.current);
+				copiedTimerRef.current = null;
+			}
+		};
+	}, []);
 	const [isEditingRequisites, setIsEditingRequisites] = useState(false);
 	const [serverExportLoading, setServerExportLoading] = useState(false);
 	const [serverExportError, setServerExportError] = useState<string | null>(null);
@@ -166,21 +174,31 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 	}, [serverXml, actNumber, calculatedTotalRub, p, effectiveItems, customDoctorName, docDate, docType, selectedContract, selectedContractDate]);
 
 	const handleCopyXml = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(generatedXml);
-			setIsXmlCopied(true);
-			showToast("XML-документ CommerceML 2.09 скопирован в буфер", "success", 2500);
-			setTimeout(() => setIsXmlCopied(false), 3000);
-		}
+		void copyToClinicClipboard(generatedXml).then((ok) => {
+			if (ok) {
+				setIsXmlCopied(true);
+				showToast("XML-документ CommerceML 2.09 скопирован в буфер", "success", 2500);
+				if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+				copiedTimerRef.current = window.setTimeout(() => {
+					copiedTimerRef.current = null;
+					setIsXmlCopied(false);
+				}, COPY_FEEDBACK_RESET_MS);
+			} else {
+				showToast("Не удалось скопировать XML-документ в буфер", "warning", 2500);
+			}
+		});
 	};
 
 	const handleCopyAccountantSummary = () => {
 		const docName = docType === "act" ? "Акт выполненных работ" : "Счет / Заказ";
 		const summaryText = `ВЫГРУЗКА В 1С:ПРЕДПРИЯТИЕ 8.3\nДокумент: ${docName} № ${actNumber} от ${docDate}\nКлиника: ${p.clinicName} (ИНН ${p.clinicInn} / КПП ${p.clinicKpp})\nПациент: ${p.patientName} (Договор ${selectedContract} от ${selectedContractDate})\nВрач: ${customDoctorName}\nПозиций: ${effectiveItems.length}\nИтого: ${formatMoney(calculatedTotalRub)} (Без НДС - пп. 2 п. 2 ст. 149 НК РФ)`;
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(summaryText);
-			showToast("Сводка для бухгалтерии скопирована в буфер", "success", 2500);
-		}
+		void copyToClinicClipboard(summaryText).then((ok) => {
+			if (ok) {
+				showToast("Сводка для бухгалтерии скопирована в буфер", "success", 2500);
+			} else {
+				showToast("Не удалось скопировать сводку для бухгалтерии", "warning", 2500);
+			}
+		});
 	};
 
 	const handleDownloadXml = () => {

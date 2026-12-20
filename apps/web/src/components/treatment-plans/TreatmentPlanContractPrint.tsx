@@ -11,7 +11,17 @@ import { fetchPlanPatientToothStatesApi } from "../../services/treatmentPlansApi
 import type { ToothData, ToothState } from "../odontogram/ToothChart";
 import { loadStoredTeethData } from "../odontogram/odontogramStorage";
 import { formatWarrantyYearsText, type DigitalSignatureAgreementData, type TreatmentPlanStage, type TreatmentPlanTier } from "./types";
-import { type Kopecks, parseKopecks, kopecksToRubles, splitKopecks } from "@dental/shared";
+import {
+	type Kopecks,
+	parseKopecks,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+	splitKopecks,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
+import { useAppStore } from "../../store/appStore";
+import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { generatePlanVerificationQrPayload } from "./qr/treatmentPlanQrEngine";
 import { TreatmentPlanContractPrintHeader } from "./TreatmentPlanContractPrintHeader";
 import { TreatmentPlanContractClinicPatientInfo } from "./TreatmentPlanContractClinicPatientInfo";
@@ -111,22 +121,38 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 	const tierTotalKopecks = tier.totalKopecks || parseKopecks(tier.totalRub);
 	const finalTotalKopecks = Math.max(0, tierTotalKopecks - bonusPointsKopecks) as Kopecks;
 	const finalTotalRub = Math.round(kopecksToRubles(finalTotalKopecks));
-	const todayRu = new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
-	const displayContractNumber = contractNumber || `D-${new Date().getFullYear()}-${patientId.slice(0, 6).toUpperCase()}`;
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
+	const todayRu = new Intl.DateTimeFormat("ru-RU", {
+		timeZone: resolvedTz,
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+	}).format(new Date());
+	const displayContractNumber = contractNumber || `D-${todayYmd.slice(0, 4)}-${patientId.slice(0, 6).toUpperCase()}`;
+
+	useEffect(() => {
+		if (!isOpen) {
+			setIsCopiedMessenger(false);
+		}
+	}, [isOpen]);
 
 	const qrPayload = useMemo(() => generatePlanVerificationQrPayload({
 		planId: displayContractNumber, planNumber: displayContractNumber, patientId, patientName, doctorFullName, totalAmountRub: finalTotalRub, tierTitle: tier.title, clinicName, clinicInn, clinicLicense, agreedAtIso: signedAgreement?.agreedAtIso || new Date().toISOString(),
 	}), [displayContractNumber, patientId, patientName, doctorFullName, finalTotalRub, tier.title, clinicName, clinicInn, clinicLicense, signedAgreement]);
 
-	const handleCopyForMessenger = () => {
+	const handleCopyForMessenger = async () => {
 		const lines = [`[Клиника]: ${clinicName}`, `[План лечения]: ${patientName}`, `[Выбранный вариант]: «${tier.title}»`, tier.materialsHeadline ? `[Материалы]: ${tier.materialsHeadline}` : "", `[Длительность]: ~${tier.durationWeeks} нед. (${tier.durationVisits} визитов)`, `[Гарантия клиники]: ${formatWarrantyYearsText(tier.warrantyYears || 1)}`, "", "Клинические этапы:", ...activeStages.map((s, idx) => `  ${idx + 1}. ${s.title}: ${s.totalRub.toLocaleString("ru-RU")} ₽ (~${s.estimatedWeeks} нед.)`), "", `[Итоговая смета]: ${finalTotalRub.toLocaleString("ru-RU")} ₽`, `[Рассрочка клиники 0%]: ${(tier.installments?.[12]?.monthlyPaymentRub ?? Math.round(kopecksToRubles(splitKopecks(finalTotalKopecks, 12)[0]))).toLocaleString("ru-RU")} ₽/мес (на 12 мес)`, (tier.ndflRefundRub ?? 0) > 0 ? `[Налоговый вычет 13%]: до +${(tier.ndflRefundRub ?? 0).toLocaleString("ru-RU")} ₽ к возврату` : "", `[Лечащий врач]: ${doctorFullName}`, "Подготовлено в соответствии с клиническими рекомендациями и протоколами СтАР."].filter(Boolean);
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(lines.join("\n")).catch((err: unknown) => {
-				clientLogger.warn("[TreatmentPlanContractPrint] Clipboard write failed", err, { module: "TreatmentPlans" });
-			});
+		const copied = await copyToClinicClipboard(lines.join("\n"));
+		setIsCopiedMessenger(copied);
+		if (copied) {
+			showToast("Смета скопирована для отправки в мессенджер", "success");
+		} else {
+			showToast("Не удалось скопировать смету в буфер обмена", "warning");
 		}
-		setIsCopiedMessenger(true);
-		setTimeout(() => setIsCopiedMessenger(false), 2500);
 	};
 
 	if (!isOpen) return null;

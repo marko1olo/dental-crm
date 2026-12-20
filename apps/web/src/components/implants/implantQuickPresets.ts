@@ -11,6 +11,7 @@ import {
 	rublesToKopecks,
 	type MischBoneDensity,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { ImplantStageType } from "./implantBrandTypes";
 import { CANONICAL_IMPLANT_SYSTEMS } from "./implantCatalogData";
 import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
@@ -633,6 +634,8 @@ export function generateWarrantyPassportRecord(params: {
 	lotNumber?: string | undefined;
 	serialNumber?: string | undefined;
 	surgeryDateIso?: string | undefined;
+	clinicTimezone?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }): ImplantWarrantyPassportData {
 	const sys = CANONICAL_IMPLANT_SYSTEMS[params.systemId] || CANONICAL_IMPLANT_SYSTEMS.osstem;
 	const diameterMm = params.diameterMm ?? sys.defaultDiameterMm;
@@ -642,13 +645,15 @@ export function generateWarrantyPassportRecord(params: {
 	const stage = params.stage ?? "one_stage_healing_abutment";
 	const toothFdi = params.toothFdi || 46;
 	const boneDensity = getBoneDensityByToothFdi(toothFdi);
-	const now = new Date();
-	const surgeryDateIso = params.surgeryDateIso ?? now.toISOString().slice(0, 10);
+	const candidateTz = params.clinicTimezone?.trim();
+	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const now = params.referenceDate !== undefined ? new Date(params.referenceDate) : new Date();
+	const surgeryDateIso = params.surgeryDateIso ?? getClinicTodayYmd(resolvedTz, now);
 
 	const isUpper = toothFdi >= 11 && toothFdi <= 28;
 	const osteoMonths = isUpper ? 5 : 3;
 	const expectedDate = new Date(now.getTime() + osteoMonths * 30 * 24 * 60 * 60 * 1000);
-	const expectedDateIso = expectedDate.toISOString().slice(0, 10);
+	const expectedDateIso = formatDateIsoInTimeZone(expectedDate, resolvedTz);
 
 	const dateDigits = surgeryDateIso.replace(/\D/g, "");
 	const lotNumber =

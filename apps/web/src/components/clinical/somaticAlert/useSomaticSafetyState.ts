@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import {
 	type SomaticSafetyEvaluation,
 	applySomaticNorm,
@@ -70,12 +71,20 @@ export function useSomaticSafetyState(props: SomaticSafetyAlertWidgetProps) {
 			if (onSyncToDiary) {
 				onSyncToDiary(snippet);
 			}
-			if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-				navigator.clipboard.writeText(snippet).catch((err: unknown) => {
-					clientLogger.warn("[useSomaticSafetyState] Clipboard writeText failed", err);
-				});
-			}
-			showToast("Стоп-факторы и рекомендации скопированы в карту", "success", 3000);
+			void copyToClinicClipboard(snippet).then((ok) => {
+				if (ok) {
+					showToast("Стоп-факторы и рекомендации скопированы в карту", "success", 3000);
+				} else {
+					clientLogger.warn("[useSomaticSafetyState] Clipboard copy failed");
+					showToast(
+						onSyncToDiary
+							? "Данные переданы в карту, но не скопированы в буфер обмена"
+							: "Не удалось скопировать данные в буфер обмена",
+						"warning",
+						3000,
+					);
+				}
+			});
 		},
 		[evaluation.diary043uSnippet, onSyncToDiary],
 	);

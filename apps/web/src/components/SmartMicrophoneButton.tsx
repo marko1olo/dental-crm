@@ -55,7 +55,7 @@ function splitPlacementStyle(style?: React.CSSProperties) {
 	const appearance: React.CSSProperties = {};
 	for (const [key, value] of Object.entries(style ?? {})) {
 		const bucket = PLACEMENT_PROPERTIES.has(key) ? placement : appearance;
-		(bucket as Record<string, unknown>)[key] = value;
+		Reflect.set(bucket, key, value);
 	}
 	return { placement, appearance };
 }

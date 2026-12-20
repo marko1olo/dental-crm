@@ -24,7 +24,7 @@ export function useSignatureModalLogic({
 	tier,
 	patientName,
 	patientId,
-	patientPhone = "+7 (999) 000-00-00",
+	patientPhone = "",
 	planId,
 	initialSignMethod = "paper",
 	doctorFullName = "Лечащий врач стоматолог",

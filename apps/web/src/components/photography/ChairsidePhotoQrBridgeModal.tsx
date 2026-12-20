@@ -22,6 +22,7 @@ import {
 } from "../../services/photographyApi";
 import { getPresetById } from "./photoGridPresets";
 import { DenteButton } from "../ui/DenteButton";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import {
 	diagnosePhotoBridgeTransport,
@@ -303,13 +304,13 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 
 	const handleCopyLink = async () => {
 		if (!mobileUrl) return;
-		try {
-			await navigator.clipboard.writeText(mobileUrl);
+		const ok = await copyToClinicClipboard(mobileUrl);
+		if (ok) {
 			setIsCopied(true);
 			showToast("Прямая ссылка для смартфона скопирована в буфер", "success", 2000);
 			setTimeout(() => setIsCopied(false), 2500);
-		} catch (copyErr: unknown) {
-			clientLogger.warn("[ChairsidePhotoQrBridge] Clipboard copy failed", copyErr, {
+		} else {
+			clientLogger.warn("[ChairsidePhotoQrBridge] Clipboard copy failed", undefined, {
 				module: "Photography",
 			});
 			showToast("Не удалось скопировать ссылку", "error");

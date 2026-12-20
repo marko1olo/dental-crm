@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { showToast } from "../GlobalToast";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -133,19 +134,14 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 	}, [patientId, patientName, patientPhone, patientAgeYears, doctorName, effectiveClinicName, effectiveClinicPhone, frankl, hasAnesthesia, hasPulpotomy, pulpotomyTooth, hasFissureSealing, fissureTeeth, hasSilvering, silveringTeeth, customNotes, memoText]);
 
 	const handleCopy = useCallback(() => {
-		if (typeof navigator === "undefined" || !navigator.clipboard) {
-			showToast("Буфер обмена недоступен", "warning");
-			return;
-		}
-		navigator.clipboard
-			.writeText(memoText)
-			.then(() => {
+		void copyToClinicClipboard(memoText).then((ok) => {
+			if (ok) {
 				showToast("Текст памятки скопирован в буфер обмена", "success");
-			})
-			.catch((err) => {
-				clientLogger.warn("[parent-memo] Failed to copy memo text", err, { module: "PediatricParentMemoModal" });
+			} else {
+				clientLogger.warn("[parent-memo] Failed to copy memo text", undefined, { module: "PediatricParentMemoModal" });
 				showToast("Не удалось скопировать текст памятки", "warning");
-			});
+			}
+		});
 	}, [memoText]);
 
 	const handleWhatsApp = useCallback(() => {

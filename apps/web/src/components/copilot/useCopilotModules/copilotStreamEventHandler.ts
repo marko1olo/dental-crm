@@ -7,6 +7,7 @@
  */
 
 import { useCopilotStore } from "../../../store/copilotStore";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import type {
   ConfirmUiMessage,
   CopilotPhase,
@@ -91,10 +92,11 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         ),
       );
       const toolName = String(data.name || "tool");
-      const toolArgs =
-        (data.args as Record<string, unknown>) ||
-        (data.arguments as Record<string, unknown>) ||
-        {};
+      const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
+        ? data.args
+        : isPlainRecord(data.arguments)
+          ? data.arguments
+          : {};
       const toolMsg: ToolUiMessage = {
         kind: "tool",
         callId: String(data.callId || data.call_id || Date.now()),
@@ -122,10 +124,11 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       const isOk = Boolean(data.ok !== false && data.status !== "failed");
       const res = data.result;
       const toolName = String(data.name || "");
-      const toolArgs =
-        (data.args as Record<string, unknown>) ||
-        (data.arguments as Record<string, unknown>) ||
-        {};
+      const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
+        ? data.args
+        : isPlainRecord(data.arguments)
+          ? data.arguments
+          : {};
 
       setMessages((prev) =>
         prev.map((m) => {
@@ -185,10 +188,11 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
       event === "tool_confirmation_required"
     ) {
       const cToolName = String(data.name || "action");
-      const cArgs =
-        (data.args as Record<string, unknown>) ||
-        (data.arguments as Record<string, unknown>) ||
-        {};
+      const cArgs: Record<string, unknown> = isPlainRecord(data.args)
+        ? data.args
+        : isPlainRecord(data.arguments)
+          ? data.arguments
+          : {};
       const cMsg: ConfirmUiMessage = {
         kind: "confirmation",
         callId: String(data.callId || data.call_id || Date.now()),
@@ -255,7 +259,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         ];
       });
     } else if (event === "proactive_alert") {
-      const raw = (data.data as Record<string, unknown> | undefined) || data;
+      const raw: Record<string, unknown> = isPlainRecord(data.data) ? data.data : data;
       if (typeof raw.id === "string") {
         const alertData: ProactiveAlertCardData = {
           id: raw.id,
@@ -269,7 +273,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           patientPhone: typeof raw.patientPhone === "string" ? raw.patientPhone : null,
           category: (raw.category as ProactiveAlertCardData["category"]) || "clinical_alert",
           actions: Array.isArray(raw.actions) ? (raw.actions as ProactiveAlertCardData["actions"]) : [],
-          data: typeof raw.data === "object" && raw.data !== null ? (raw.data as Record<string, unknown>) : undefined,
+          data: isPlainRecord(raw.data) ? raw.data : undefined,
         };
         setProactiveAlerts((prev) => {
           if (prev.some((a) => a.id === alertData.id)) return prev;

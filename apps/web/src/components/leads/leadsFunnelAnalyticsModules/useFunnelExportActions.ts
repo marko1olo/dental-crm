@@ -4,6 +4,7 @@
  */
 
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import {
 	buildFunnelCsvFilename,
 	exportFunnelReportCsv,
@@ -36,11 +37,11 @@ export function useFunnelExportActions(
 	};
 
 	const handleCopySummary = async () => {
-		try {
-			const text = exportFunnelReportSummaryText(analysis);
-			await navigator.clipboard.writeText(text);
+		const text = exportFunnelReportSummaryText(analysis);
+		const ok = await copyToClinicClipboard(text);
+		if (ok) {
 			showToast("Дайджест воронки скопирован в буфер обмена", "success");
-		} catch {
+		} else {
 			showToast("Не удалось скопировать сводку", "error");
 		}
 	};

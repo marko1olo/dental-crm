@@ -12,6 +12,7 @@ import { AlertTriangle, CheckCircle2, Eye, EyeOff, RotateCcw, ShieldCheck, Slide
 import { DenteBadge, DenteButton, DenteCard } from "../ui/index.js";
 import { denteQueryClient } from "../../lib/queryClient";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord } from "../../utils/typeGuards";
 import {
 	applyConfiguratorBatch,
 	previewConfiguratorDiff,
@@ -87,8 +88,8 @@ function formatHumanSettingValue(val: unknown, isSecret: boolean): string {
 		}
 		return `Элементов: ${val.length}`;
 	}
-	if (typeof val === "object") {
-		const entries = Object.entries(val as Record<string, unknown>);
+	if (isPlainRecord(val)) {
+		const entries = Object.entries(val);
 		if (entries.length === 0) {
 			return "Не задано";
 		}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import {
 	type PatientClinicalSafetyProfile,
 	DEFAULT_SOMATIC_HEALTHY_NORM,
@@ -64,12 +65,20 @@ export function useSomaticCardState(props: SomaticAnamnesisCardProps) {
 
 	const handleSyncToDiary = useCallback(() => {
 		if (onSyncToDiary) onSyncToDiary(diaryText);
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(diaryText).catch((err: unknown) => {
-				clientLogger.warn("[useSomaticCardState] Clipboard writeText failed", err);
-			});
-		}
-		showToast("Запись перенесена в дневник приёма", "success", 3000);
+		void copyToClinicClipboard(diaryText).then((ok) => {
+			if (ok) {
+				showToast("Запись перенесена в дневник приёма", "success", 3000);
+			} else {
+				clientLogger.warn("[useSomaticCardState] Clipboard copy failed");
+				showToast(
+					onSyncToDiary
+						? "Запись передана в дневник, но не скопирована в буфер обмена"
+						: "Не удалось скопировать запись в буфер обмена",
+					"warning",
+					3000,
+				);
+			}
+		});
 	}, [diaryText, onSyncToDiary]);
 
 	return {

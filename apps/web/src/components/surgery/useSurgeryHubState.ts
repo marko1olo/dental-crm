@@ -6,6 +6,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { usePatientStore } from "../../store/patientStore";
 import { useAppStore } from "../../store/appStore";
@@ -510,7 +511,15 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		patientName: effectivePatient.name, toothFdi, doctorName: effectiveDoctor.name, implantBrand: selectedBrand, capType, hasSutures: true,
 	}), [activeScenario, effectivePatient.name, toothFdi, effectiveDoctor.name, selectedBrand, capType]);
 
-	const handleCopyMemo = useCallback(() => { navigator.clipboard?.writeText(memoText); showToast("Памятка для пациента скопирована в буфер обмена", "success"); }, [memoText]);
+	const handleCopyMemo = useCallback(() => {
+		void copyToClinicClipboard(memoText).then((ok) => {
+			if (ok) {
+				showToast("Памятка для пациента скопирована в буфер обмена", "success");
+			} else {
+				showToast("Не удалось скопировать памятку для пациента", "warning");
+			}
+		});
+	}, [memoText]);
 	const handleShareWhatsAppMemo = useCallback(() => { window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(memoText)}`, "_blank", "noopener,noreferrer"); showToast("Памятка пациенту открыта для отправки в WhatsApp", "success"); }, [memoText]);
 	const handleShareTelegramMemo = useCallback(() => { window.open(`https://t.me/share/url?text=${encodeURIComponent(memoText)}`, "_blank", "noopener,noreferrer"); showToast("Памятка пациенту открыта для отправки в Telegram", "success"); }, [memoText]);
 	const handlePrintDocument = useCallback(() => {

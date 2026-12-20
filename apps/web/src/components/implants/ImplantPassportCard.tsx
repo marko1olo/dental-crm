@@ -12,6 +12,7 @@ import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { DentePrintEngine } from "../print/DentePrintEngine";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { DenteButton } from "../ui/DenteButton";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { showToast } from "../GlobalToast";
 import { DentalImplant } from "../icons/DentalIcons";
 import type { FastImplantPassportData } from "./implantQuickPresets";
@@ -133,9 +134,14 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 
 	const handleCopy = () => {
 		const text = `ПАСПОРТ ИМПЛАНТАТА (FDI #${data.toothFdi || "___"})\nПозиция: ${toothAnatomy}\nПациент: ${displayPatientName}\nСистема: ${data.brand} ${data.model} Ø ${data.diameterMm} x ${data.lengthMm} мм\nТорк: ${data.torqueNcm || 35} Н·см | Плотность: ${data.boneDensity || "D2"}\nREF: ${data.catalogArticle || "TS3S4010S"} | LOT: ${displayLot} | SN: ${displaySn}\nДата: ${formattedDate} · Врач: ${displayDoctor}`;
-		navigator.clipboard?.writeText(text);
-		onCopySummary?.();
-		showToast(`Паспорт имплантата #${data.toothFdi || ""} скопирован`, "success");
+		void copyToClinicClipboard(text).then((ok) => {
+			if (ok) {
+				onCopySummary?.();
+				showToast(`Паспорт имплантата #${data.toothFdi || ""} скопирован`, "success");
+			} else {
+				showToast("Не удалось скопировать паспорт имплантата", "warning");
+			}
+		});
 	};
 
 	const qrVerificationUrl = useMemo(() => {

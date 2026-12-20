@@ -40,6 +40,7 @@ export {
 export {
 	DenteChartCard,
 	computeChartBrushRange,
+	resolveChartBrushSelectionFromDrag,
 	type ChartBrushPoint,
 	type ChartDateRange,
 	type ChartDeltaBadge,

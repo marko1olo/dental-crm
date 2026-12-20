@@ -1,5 +1,6 @@
 import { rublesToKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useVisitStore } from "../../../store/visitStore.js";
 import type { ApplyOrthopedicProtocolParams, OrthopedicServiceItem, Order804nServiceItem } from "./orthopedicProtocolTypes.js";
@@ -99,9 +100,11 @@ export function applyOrthopedicProtocolToVisit(params: ApplyOrthopedicProtocolPa
 		clientLogger.warn("Failed to update visit store with orthopedic protocol", err, { module: "orthopedicProtocolApplier" });
 	}
 
-	if (params.copyToClipboard !== false && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-		navigator.clipboard.writeText(`ЖАЛОБЫ:\n${formatted.anamnesis}\n\nОБЪЕКТИВНО:\n${formatted.objective}\n\nЛЕЧЕНИЕ:\n${formatted.treatment}\n\nРЕКОМЕНДАЦИИ:\n${formatted.recommendations}`).catch((err) => {
-			clientLogger.warn("Failed to copy orthopedic protocol to clipboard", err, { module: "orthopedicProtocolApplier" });
+	if (params.copyToClipboard !== false) {
+		void copyToClinicClipboard(`ЖАЛОБЫ:\n${formatted.anamnesis}\n\nОБЪЕКТИВНО:\n${formatted.objective}\n\nЛЕЧЕНИЕ:\n${formatted.treatment}\n\nРЕКОМЕНДАЦИИ:\n${formatted.recommendations}`).then((ok) => {
+			if (!ok) {
+				clientLogger.warn("Failed to copy orthopedic protocol to clipboard", undefined, { module: "orthopedicProtocolApplier" });
+			}
 		});
 	}
 

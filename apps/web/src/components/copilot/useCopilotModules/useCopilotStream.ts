@@ -3,6 +3,7 @@ import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { safeLocalStorageGetItem } from "../../../lib/safeLocalStorage";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import type {
 	CopilotPhase,
 	CopilotUiMessage,
@@ -142,7 +143,7 @@ export function useCopilotStream({
 			abortControllerRef.current = controller;
 
 			try {
-				const raw = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+				const raw: Record<string, unknown> = isPlainRecord(body) ? body : {};
 				const result = await streamCopilotChat({
 					apiBaseUrl,
 					endpoint: pathStr,

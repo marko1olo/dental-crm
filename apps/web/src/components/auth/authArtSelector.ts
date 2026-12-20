@@ -1,3 +1,5 @@
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+
 export interface AuthArtFocalPoint {
 	readonly x: number;
 	readonly y: number;
@@ -247,8 +249,10 @@ export function selectAuthArt(
 	return topCandidates[idx] ?? null;
 }
 
-export function getCurrentTimeSlot(theme?: string): string {
-	const hour = new Date().getHours();
+export function getCurrentTimeSlot(theme?: string, clinicTimezone?: string): string {
+	const tzCandidate = clinicTimezone?.trim();
+	const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
+	const { hour } = getClinicWallClockParts(new Date(), tz);
 	if (theme === "light") {
 		if (hour >= 5 && hour < 12) return "morning";
 		return "day";

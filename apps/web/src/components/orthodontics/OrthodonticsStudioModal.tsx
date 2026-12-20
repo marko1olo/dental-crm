@@ -25,6 +25,7 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { DenteSelect } from "../ui/DenteSelect";
 
 export { formatOrthodonticPatientMemo, type OrthodonticPatientMemoParams } from "./orthodonticPatientMemo";
@@ -237,11 +238,14 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 	}, [protocol, soapSummary, skeletalClassInfo.skeletalClass, patientId, visitId, treatmentPlanId, onSaveProtocol, onClose, scheduleTimeout]);
 
 	const handleCopyText = useCallback((textToCopy: string, successMsg: string) => {
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(textToCopy);
-			setFeedbackToast(successMsg);
-			scheduleTimeout(() => setFeedbackToast(null), 2000);
-		}
+		void copyToClinicClipboard(textToCopy).then((ok) => {
+			if (ok) {
+				setFeedbackToast(successMsg);
+				scheduleTimeout(() => setFeedbackToast(null), 2000);
+			} else {
+				showToast("Не удалось скопировать текст в буфер обмена", "warning");
+			}
+		});
 	}, [scheduleTimeout]);
 
 	if (!isOpen) return null;

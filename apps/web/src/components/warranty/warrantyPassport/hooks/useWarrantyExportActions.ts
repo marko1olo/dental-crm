@@ -5,6 +5,7 @@ import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeader
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../../utils/typeGuards";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import { DentePrintEngine } from "../../../print/DentePrintEngine";
 import type { AttachedWarrantyPayload, HistoricalWarrantyCertificate, WarrantyPatientMeta } from "../types";
 
@@ -145,19 +146,25 @@ export function useWarrantyExportActions({
 	};
 
 	const handleCopyLink = () => {
-		if (navigator.clipboard) {
-			navigator.clipboard.writeText(certificateData.verificationUrl);
-			setCopiedLink(true);
-			setTimeout(() => setCopiedLink(false), 2500);
-		}
+		void copyToClinicClipboard(certificateData.verificationUrl).then((ok) => {
+			if (ok) {
+				setCopiedLink(true);
+				setTimeout(() => setCopiedLink(false), 2500);
+			} else {
+				showToast("Не удалось скопировать ссылку на гарантию", "warning");
+			}
+		});
 	};
 
 	const handleCopyMemo = () => {
-		if (navigator.clipboard) {
-			navigator.clipboard.writeText(generateWarrantyPatientMemo(certificateData));
-			setCopiedMemo(true);
-			setTimeout(() => setCopiedMemo(false), 2500);
-		}
+		void copyToClinicClipboard(generateWarrantyPatientMemo(certificateData)).then((ok) => {
+			if (ok) {
+				setCopiedMemo(true);
+				setTimeout(() => setCopiedMemo(false), 2500);
+			} else {
+				showToast("Не удалось скопировать памятку пациента", "warning");
+			}
+		});
 	};
 
 	const handleShareWhatsApp = () => {

@@ -26,6 +26,8 @@ import { printPricelistA4 } from "../../settings/pricesTab/pricesExportPrintHelp
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast as showGlobalToast } from "../../GlobalToast";
 import { escapeCsvCell, kopecksToRubles, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { useAppStore } from "../../../store/appStore";
 import {
 	STATUTORY_VAT_EXEMPTION_NOTE,
 	type DoctorSpecialty,
@@ -377,8 +379,15 @@ export function usePricelistStudioState({
 		const link = document.createElement("a");
 		const objectUrl = URL.createObjectURL(blob);
 		try {
+			const storeState = useAppStore.getState();
+			const rawTz =
+				storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
+			const clinicTz =
+				typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+					? rawTz.trim()
+					: DEFAULT_CLINIC_TIMEZONE;
 			link.href = objectUrl;
-			link.download = `Прейскурант_${new Date().toISOString().slice(0, 10)}.csv`;
+			link.download = `Прейскурант_${getClinicTodayYmd(clinicTz)}.csv`;
 			link.click();
 		} finally {
 			URL.revokeObjectURL(objectUrl);
