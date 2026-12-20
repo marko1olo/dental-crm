@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import type { Appointment } from "@dental/shared";
 import { onClinicEvent } from "../../../../lib/clinicEventBus";
+import { subscribeClinicHashRoute } from "../../../../router/hashRouteBus";
 import { readOptionalStringProp } from "../../../../utils/typeGuards";
 import {
   isValidIsoDateKey,
@@ -45,11 +46,11 @@ export function useScheduleModalStates() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const syncModalFromHash = () => {
-      if (window.location.hash.includes("modal=tomorrow-reminders")) {
+    const unsubRoute = subscribeClinicHashRoute((snap) => {
+      if (snap.hash.includes("modal=tomorrow-reminders")) {
         setIsTomorrowRemindersOpen(true);
       }
-      const parsedFreeSlots = parseScheduleFreeSlotsHash(window.location.hash);
+      const parsedFreeSlots = parseScheduleFreeSlotsHash(snap.hash);
       if (parsedFreeSlots) {
         setFreeSlotsDrilldownTarget((prev) => ({
           ...parsedFreeSlots,
@@ -57,8 +58,7 @@ export function useScheduleModalStates() {
         }));
         setDoctorFreeSlotsOpen(true);
       }
-    };
-    window.addEventListener("hashchange", syncModalFromHash);
+    });
     const unsubFreeSlotsEvent = onClinicEvent("schedule:open-free-slots", (detail) => {
       const date = readOptionalStringProp(detail, "date");
       const chairId = readOptionalStringProp(detail, "chairId");
@@ -72,7 +72,7 @@ export function useScheduleModalStates() {
       setDoctorFreeSlotsOpen(true);
     });
     return () => {
-      window.removeEventListener("hashchange", syncModalFromHash);
+      unsubRoute();
       unsubFreeSlotsEvent();
     };
   }, []);

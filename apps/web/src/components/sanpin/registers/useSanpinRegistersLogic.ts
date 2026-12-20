@@ -5,6 +5,7 @@ import {
 	getClinicWallClockParts,
 } from "@dental/shared/time/clinicTime";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { SanpinRegisterTab } from "../sanpinNavigationConfig";
@@ -62,24 +63,23 @@ export function useSanpinRegistersLogic(
 	}, [fetchSummary]);
 
 	useEffect(() => {
-		const handleHash = () => {
-			if (typeof window === "undefined") return;
-			const hash = window.location.hash.replace(/^#\/?/, "").toLowerCase();
-			const parts = hash.split(/[/?]/);
-			const sub = parts[1] || (parts[0] !== "sanpin" && parts[0] !== "sterilization" ? parts[0] : "");
-			const tabMap: Record<string, SanpinRegisterTab> = {
-				autoclave: "autoclave", kraft: "autoclave", "kraft-packets": "autoclave",
-				pso: "pso", cleaning: "pso", azopyram: "pso",
-				disinfection: "disinfection", "uv-cleaning": "disinfection", uv: "disinfection",
-				waste: "waste", "medical-waste": "waste",
-				sterilizers: "sterilizers", fleet: "sterilizers", equipment: "sterilizers",
-			};
-			const targetTab = sub ? tabMap[sub] : undefined;
-			if (targetTab) setActiveTab(targetTab);
-		};
-		handleHash();
-		window.addEventListener("hashchange", handleHash);
-		return () => window.removeEventListener("hashchange", handleHash);
+		return subscribeClinicHashRoute(
+			(snap) => {
+				const hash = snap.hash.replace(/^#\/?/, "").toLowerCase();
+				const parts = hash.split(/[/?]/);
+				const sub = parts[1] || (parts[0] !== "sanpin" && parts[0] !== "sterilization" ? parts[0] : "");
+				const tabMap: Record<string, SanpinRegisterTab> = {
+					autoclave: "autoclave", kraft: "autoclave", "kraft-packets": "autoclave",
+					pso: "pso", cleaning: "pso", azopyram: "pso",
+					disinfection: "disinfection", "uv-cleaning": "disinfection", uv: "disinfection",
+					waste: "waste", "medical-waste": "waste",
+					sterilizers: "sterilizers", fleet: "sterilizers", equipment: "sterilizers",
+				};
+				const targetTab = sub ? tabMap[sub] : undefined;
+				if (targetTab) setActiveTab(targetTab);
+			},
+			{ immediate: true },
+		);
 	}, []);
 
 	const handleAutofillShift = async () => {

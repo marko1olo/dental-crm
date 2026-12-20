@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { Headphones, PhoneCall, PhoneIncoming, PhoneOff } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
+import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 import { formatDurationTimer, useTelephonyStore, type IncomingCallPayload } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
 import { TelephonySoftphonePopover } from "./TelephonySoftphonePopover";
@@ -46,9 +47,7 @@ export function TelephonyHeaderCapsule({
 	const endCall = useTelephonyStore((s) => s.endCall);
 
 	useEffect(() => {
-		const handleHashChange = () => setHash(window.location.hash);
-		window.addEventListener("hashchange", handleHashChange);
-		return () => window.removeEventListener("hashchange", handleHashChange);
+		return subscribeClinicHashRoute((snap) => setHash(snap.hash));
 	}, []);
 
 	useEffect(() => {

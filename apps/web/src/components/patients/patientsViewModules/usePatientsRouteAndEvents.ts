@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 
 export interface UsePatientsRouteAndEventsOptions {
 	setIsRecallsHubOpen?: ((open: boolean) => void) | undefined;
@@ -15,28 +16,26 @@ export function usePatientsRouteAndEvents({
 	setIsFamilyWalletModalOpen,
 }: UsePatientsRouteAndEventsOptions) {
 	useEffect(() => {
-		const checkRoute = () => {
-			const hash =
-				typeof window !== "undefined"
-					? window.location.hash.toLowerCase()
-					: "";
-			if (hash.includes("recall") || hash.includes("prevention")) {
-				setIsRecallsHubOpen?.(true);
-			}
-			if (hash.includes("family-wallet") || hash.includes("family")) {
-				setIsFamilyWalletModalOpen?.(true);
-			}
-		};
-		checkRoute();
-		window.addEventListener("hashchange", checkRoute);
+		const unsubRoute = subscribeClinicHashRoute(
+			(snap) => {
+				const hash = snap.hash.toLowerCase();
+				if (hash.includes("recall") || hash.includes("prevention")) {
+					setIsRecallsHubOpen?.(true);
+				}
+				if (hash.includes("family-wallet") || hash.includes("family")) {
+					setIsFamilyWalletModalOpen?.(true);
+				}
+			},
+			{ immediate: true },
+		);
 		const unsubRecalls = onClinicEvent("patient:open-recalls-hub", () => {
 			setIsRecallsHubOpen?.(true);
 		});
 		return () => {
-			window.removeEventListener("hashchange", checkRoute);
+			unsubRoute();
 			unsubRecalls();
 		};
-	}, [setIsRecallsHubOpen]);
+	}, [setIsRecallsHubOpen, setIsFamilyWalletModalOpen]);
 
 	useEffect(() => {
 		const extractPatientId = (detail: unknown): string | undefined =>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 
 /**
  * useFinanceModalsNavigation — Управление состоянием всех модальных окон экрана финансов.
@@ -39,9 +40,10 @@ export function useFinanceModalsNavigation() {
 	const [isSplitPaymentOpen, setIsSplitPaymentOpen] = useState(false);
 
 	useEffect(() => {
-		const handleHash = () => {
-			if (typeof window !== "undefined") {
-				const h = window.location.hash.toLowerCase();
+		const handleOpenCashboxEvent = () => setIsCashboxOpen(true);
+		const unsubRoute = subscribeClinicHashRoute(
+			(snap) => {
+				const h = snap.hash.toLowerCase();
 				setIsInvoicesOpen(h.includes("invoices"));
 				if (h.includes("cashbox") || h.includes("cashdesk")) {
 					setIsCashboxOpen(true);
@@ -49,14 +51,12 @@ export function useFinanceModalsNavigation() {
 				if (h.includes("accounting-export") || h.includes("1c-export")) {
 					setIsAccountingExportOpen(true);
 				}
-			}
-		};
-		const handleOpenCashboxEvent = () => setIsCashboxOpen(true);
-		handleHash();
-		window.addEventListener("hashchange", handleHash);
+			},
+			{ immediate: true },
+		);
 		const unsubClinicEv_0 = onClinicEvent("cashbox:open", () => { handleOpenCashboxEvent(); });
 		return () => {
-			window.removeEventListener("hashchange", handleHash);
+			unsubRoute();
 			unsubClinicEv_0();
 		};
 	}, []);

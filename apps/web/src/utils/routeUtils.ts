@@ -463,6 +463,5 @@ export function settingsTabFromHash(hashOverride?: string): SettingsTab {
 	if (matchedTab) {
 		return matchedTab;
 	}
-	const parsedSec = settingsSectionIdSchema.safeParse(tab);
-	return parsedSec.success ? SECTION_DEFAULT_LEGACY_TAB[parsedSec.data] : "clinic";
+	return resolveSettingsRouteFromHash(hashOverride).legacyTab;
 }

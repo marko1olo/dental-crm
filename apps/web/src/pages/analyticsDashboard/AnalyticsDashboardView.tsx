@@ -7,7 +7,12 @@ import {
 	mapDateRangeToAnalyticsPeriod,
 } from "../../components/analytics/periodMapping";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
-import { buildClinicHashUrl } from "../../router/routeResolver";
+import {
+	getClinicHashRouteSnapshot,
+	navigateClinicHash,
+	subscribeClinicHashRoute,
+	type ClinicHashRouteSnapshot,
+} from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { AnalyticsHeaderBar, resolveAnalyticsHeaderVisibility } from "./AnalyticsHeaderBar";
@@ -15,15 +20,12 @@ import { AnalyticsSubDashboards } from "./AnalyticsSubDashboards";
 import type { AnalyticsSection } from "./types";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 
-function resolveAnalyticsSectionFromLocation(): AnalyticsSection {
-	if (typeof window === "undefined") return "executive";
-	const rawHash = window.location.hash || "";
-	const qIndex = rawHash.indexOf("?");
-	const hashParams = new URLSearchParams(qIndex >= 0 ? rawHash.slice(qIndex + 1) : "");
-	const searchParams = new URLSearchParams(window.location.search || "");
-	const subTab = (hashParams.get("subTab") || searchParams.get("subTab") || "").toLowerCase();
-	const hash = rawHash.toLowerCase();
-	const search = (window.location.search || "").toLowerCase();
+function resolveAnalyticsSectionFromLocation(snapshot?: ClinicHashRouteSnapshot): AnalyticsSection {
+	if (!snapshot && typeof window === "undefined") return "executive";
+	const snap = snapshot ?? getClinicHashRouteSnapshot();
+	const subTab = (snap.params.get("subTab") || "").toLowerCase();
+	const hash = snap.hash.toLowerCase();
+	const search = snap.search.toLowerCase();
 
 	if (subTab === "reports" || hash.includes("reports") || search.includes("reports") || hash.includes("payout") || search.includes("payout")) {
 		return "reports";
@@ -77,15 +79,15 @@ export function AnalyticsDashboardView() {
 		(nextSection: AnalyticsSection) => {
 			const safeNext = !showPnl && nextSection === "reports" ? "operational" : nextSection;
 			setAnalyticsSectionState(safeNext);
-			if (typeof window !== "undefined" && window.history?.replaceState) {
-				const token = (window.location.hash || "").toLowerCase();
-				if (!token.startsWith("#marketing")) {
-					const nextHash = buildClinicHashUrl({
+			if (getClinicHashRouteSnapshot().appView !== "marketing") {
+				navigateClinicHash(
+					{
 						view: "analytics",
-						subTab: safeNext === "executive" ? undefined : safeNext,
-					});
-					window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
-				}
+						subTab: safeNext === "executive" ? "" : safeNext,
+						preserveParams: true,
+					},
+					{ replace: true },
+				);
 			}
 		},
 		[showPnl],
@@ -98,13 +100,13 @@ export function AnalyticsDashboardView() {
 	}, [analyticsSection, setAnalyticsSection, showPnl]);
 
 	useEffect(() => {
-		const handleHashChange = () => {
-			const hash = window.location.hash.toLowerCase();
+		const handleRouteChange = (snap: ClinicHashRouteSnapshot) => {
+			const hash = snap.hash.toLowerCase();
 			if (hash.includes("analytics-studio") || hash.includes("executive-studio")) {
 				if (showPnl) setIsAnalyticsStudioOpen(true);
 				return;
 			}
-			const next = resolveAnalyticsSectionFromLocation();
+			const next = resolveAnalyticsSectionFromLocation(snap);
 			setAnalyticsSectionState(!showPnl && next === "reports" ? "operational" : next);
 		};
 
@@ -112,18 +114,11 @@ export function AnalyticsDashboardView() {
 			if (showPnl) setIsAnalyticsStudioOpen(true);
 		};
 
-		window.addEventListener("hashchange", handleHashChange);
+		const unsubRoute = subscribeClinicHashRoute(handleRouteChange, { immediate: true });
 		const unsubClinicEv_0 = onClinicEvent("ui:open-analytics-studio", () => { handleOpenStudio(); });
 
-		if (typeof window !== "undefined") {
-			const hash = window.location.hash.toLowerCase();
-			if (showPnl && (hash.includes("analytics-studio") || hash.includes("executive-studio"))) {
-				setIsAnalyticsStudioOpen(true);
-			}
-		}
-
 		return () => {
-			window.removeEventListener("hashchange", handleHashChange);
+			unsubRoute();
 			unsubClinicEv_0();
 		};
 	}, [showPnl]);

@@ -237,7 +237,7 @@ export function buildAppViewHashUrl(
 		}
 		if (currentSnapshot && currentSnapshot.appView === target.view) {
 			const existingSubTab = currentParams.get("subTab")?.trim();
-			if (existingSubTab && !target.subTab) {
+			if (existingSubTab && target.subTab === undefined) {
 				params.set("subTab", existingSubTab);
 			}
 		}

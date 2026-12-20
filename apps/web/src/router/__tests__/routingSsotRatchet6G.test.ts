@@ -29,7 +29,10 @@ import {
 	viewFromHash,
 	type AppView,
 } from "../../utils/routeUtils.js";
-import { scanRawHashchangeListeners } from "./routingRatchetScanner.js";
+import {
+	analyzeSourceForRoutingBypasses,
+	scanRawHashchangeListeners,
+} from "./routingRatchetScanner.js";
 
 interface MockBrowserHarness {
 	readonly location: {
@@ -192,17 +195,28 @@ function installMockBrowser(initialUrl = "http://127.0.0.1:5173/#shift"): MockBr
 	};
 }
 
-const MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER = 13;
+const MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER = 4;
+const MAX_RAW_ONHASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
+const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 90;
 
 const MIGRATED_CORE_FILES = [
 	"App.tsx",
+	"MarketingView.tsx",
 	"ScannerView.tsx",
 	"app/ModalOrchestrator.tsx",
 	"components/Omnibar.tsx",
 	"components/auth/AuthHub.tsx",
+	"components/communications/communicationsViewModules/useCommunicationsNavigation.ts",
+	"components/patients/patientsViewModules/usePatientsRouteAndEvents.ts",
+	"components/sanpin/registers/useSanpinRegistersLogic.ts",
+	"components/schedule/scheduleViewModules/controller/useScheduleModalStates.ts",
+	"components/telephony/headerCapsule/TelephonyHeaderCapsule.tsx",
 	"features/settings-onboarding/shell/SettingsWorkspaceShell.tsx",
 	"hooks/appLogic/appLogicModules/useAppNavigationSync.ts",
 	"hooks/domains/useNavigationRouter.ts",
+	"pages/analyticsDashboard/AnalyticsDashboardView.tsx",
+	"shiftViewModules/useShiftViewController.ts",
+	"views/financeView/hooks/useFinanceModalsNavigation.ts",
 ] as const;
 
 afterEach(() => {
@@ -313,6 +327,11 @@ describe("W69 / S2-01 (a): 100% согласованность routeResolver.ts 
 		assert.equal(settingsTabFromHash("#settings?subTab=access"), "access");
 		assert.equal(settingsTabFromHash("#settings?subTab=hardware"), "hardware");
 		assert.equal(resolveSettingsRouteFromHash("#settings/it-admin").section, "it_admin");
+		assert.equal(settingsTabFromHash("#settings/it-admin"), resolveSettingsRouteFromHash("#settings/it-admin").legacyTab);
+		assert.equal(settingsTabFromHash("#settings/backup"), resolveSettingsRouteFromHash("#settings/backup").legacyTab);
+		assert.equal(settingsTabFromHash("#settings/diagnostics"), resolveSettingsRouteFromHash("#settings/diagnostics").legacyTab);
+		assert.equal(settingsTabFromHash("#settings/messengers"), "telegram");
+		assert.equal(settingsTabFromHash("#settings/unknown-broken-tab"), "clinic");
 		assert.equal(resolveSettingsRouteFromHash("#pricelist").section, "clinical");
 		assert.equal(settingsTabFromHash("#pricelist"), "prices");
 	});
@@ -529,20 +548,114 @@ describe("W69 / S2-01 (b): hashRouteBus SSOT — 1 ref-counted listener, 0 ут�
 			),
 			"#finance?patientId=pat-9&demo=1",
 		);
+		// Явный subTab: "" сбрасывает прежний subTab, но сохраняет patientId (не слипается со старой вкладкой).
+		assert.equal(
+			buildAppViewHashUrl(
+				{ view: "marketing", subTab: "", preserveParams: true },
+				"#marketing?patientId=pat-77&subTab=romi",
+			),
+			"#marketing?patientId=pat-77",
+		);
+		assert.equal(
+			buildAppViewHashUrl(
+				{ view: "marketing", subTab: "analytics", preserveParams: true },
+				"#marketing?patientId=pat-77&subTab=romi",
+			),
+			"#marketing?patientId=pat-77&subTab=analytics",
+		);
 	});
 });
 
-describe("W69 / S2-01 (c): Железный монотонный храповик сырых addEventListener('hashchange')", () => {
-	it(`число файлов с сырым addEventListener('hashchange') вне apps/web/src/router/ строго <= ${MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER} (было 21)`, () => {
+describe("W69 / S2-01 (c): Железный монотонный храповик обходов hashRouteBus", () => {
+	it("analyzeSourceForRoutingBypasses ловит все 5 видов обхода и игнорирует ===, комментарии, строки, regex и JSX", () => {
+		const positive = analyzeSourceForRoutingBypasses(
+			[
+				'window.location.hash = "#a";',
+				'globalThis.location.hash = "#b";',
+				'self.location.hash = "#c";',
+				'location.hash = "#d";',
+				'win.location.hash = "#e";',
+				'location["hash"] = "#f";',
+				'location.hash += "&x=1";',
+				'onhashchange = handler;',
+				'window.onhashchange = handler;',
+				'globalThis.onhashchange = handler;',
+				'self.onhashchange = handler;',
+				'window.addEventListener("hashchange", fn);',
+				"self.addEventListener('hashchange', fn);",
+				"globalThis.addEventListener(`hashchange`, fn);",
+				'window["addEventListener"]("hashchange", fn);',
+			].join("\n"),
+			"bypass.ts",
+		);
+		assert.equal(positive.locationHashAssignCount, 7);
+		assert.equal(positive.onhashchangeAssignCount, 4);
+		assert.equal(positive.hashchangeListenerCount, 4);
+
+		const negative = analyzeSourceForRoutingBypasses(
+			[
+				'// window.location.hash = "#commented"',
+				'/* self.onhashchange = fn; addEventListener("hashchange", fn); */',
+				'const a = window.location.hash === "#same";',
+				'const b = location.hash == "#same";',
+				'const c = location.hash !== "#diff";',
+				'const d = location.hash != "#diff";',
+				'const e = "window.location.hash = \'str\'";',
+				"const f = `globalThis.onhashchange = fn; addEventListener('hashchange', fn)`;",
+				'const obj = { onhashchange: () => {} };',
+				'type T = { onhashchange?: () => void };',
+				'const re = /location\\.hash = \'x\'/;',
+				'const jsx = <div>It\'s a test</div>;',
+				'window.addEventListener("click", fn);',
+				'window.addEventListener("popstate", fn);',
+			].join("\n"),
+			"clean.tsx",
+		);
+		assert.deepEqual(negative, {
+			hashchangeListenerCount: 0,
+			onhashchangeAssignCount: 0,
+			locationHashAssignCount: 0,
+		});
+
+		// Регрессия: апостроф внутри regex-литерала (как в ClinicDiagnosticsPanel.tsx) не должен скрывать присваивание ниже.
+		const afterRegex = analyzeSourceForRoutingBypasses(
+			[
+				"const re = /Диагностика\\s+'[^']+'\\s+зафиксирована/i;",
+				'window.location.hash = "#settings/clinic";',
+			].join("\n"),
+			"regex-then-assign.tsx",
+		);
+		assert.equal(afterRegex.locationHashAssignCount, 1);
+	});
+
+	it(`число файлов с сырым addEventListener('hashchange') вне apps/web/src/router/ строго <= ${MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER} (было 21 -> 13 -> 4)`, () => {
 		const scan = scanRawHashchangeListeners();
 
 		assert.equal(
 			scan.totalOutsideRouter <= MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER,
 			true,
 			[
-				`ПРЕВЫШЕН ХРАПОВИК МАРШРУТИЗАЦИИ: найдено ${scan.totalOutsideRouter} файлов с сырым addEventListener("hashchange") вне apps/web/src/router/ (потолок <= ${MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER}, было 21).`,
+				`ПРЕВЫШЕН ХРАПОВИК МАРШРУТИЗАЦИИ: найдено ${scan.totalOutsideRouter} файлов с сырым addEventListener("hashchange") вне apps/web/src/router/ (потолок <= ${MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER}).`,
 				"НЕ плодите прямые window.addEventListener('hashchange', ...) — используйте единую шину subscribeClinicHashRoute из apps/web/src/router/hashRouteBus.ts!",
 				`Текущие файлы:\n  - ${scan.filesOutsideRouter.join("\n  - ")}`,
+			].join("\n"),
+		);
+
+		assert.equal(
+			scan.totalRawOnhashchangeOutsideRouter <= MAX_RAW_ONHASHCHANGE_FILES_OUTSIDE_ROUTER,
+			true,
+			[
+				`ПРЕВЫШЕН ХРАПОВИК onhashchange: найдено ${scan.totalRawOnhashchangeOutsideRouter} файлов (потолок <= ${MAX_RAW_ONHASHCHANGE_FILES_OUTSIDE_ROUTER}).`,
+				`Текущие файлы:\n  - ${scan.filesWithRawOnhashchangeOutsideRouter.join("\n  - ")}`,
+			].join("\n"),
+		);
+
+		assert.equal(
+			scan.totalRawLocationHashAssignOutsideRouter <= MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER,
+			true,
+			[
+				`ПРЕВЫШЕН ХРАПОВИК прямых location.hash =: найдено ${scan.totalRawLocationHashAssignOutsideRouter} файлов (потолок <= ${MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER}).`,
+				"Используйте navigateClinicHash из apps/web/src/router/hashRouteBus.ts!",
 			].join("\n"),
 		);
 
@@ -563,6 +676,16 @@ describe("W69 / S2-01 (c): Железный монотонный храпови�
 			scan.routerHashchangeCallCount,
 			1,
 			"В router/hashRouteBus.ts должен быть ровно 1 глобальный window.addEventListener('hashchange', ...)",
+		);
+		assert.equal(
+			scan.filesWithRawLocationHashAssignOutsideRouter.includes("shiftViewModules/useShiftViewController.ts"),
+			false,
+			"shiftViewModules/useShiftViewController.ts должен навигировать через navigateClinicHash",
+		);
+		assert.equal(
+			scan.routerFilesWithRawLocationHashAssign.includes("router/hashRouteBus.ts"),
+			true,
+			"Сканер обязан видеть единственный канонический write в router/hashRouteBus.ts (win.location.hash = nextHash)",
 		);
 	});
 });

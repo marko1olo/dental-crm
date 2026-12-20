@@ -7,6 +7,7 @@ import {
 import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../lib/safeLocalStorage";
 import { staffTelemetryService } from "./../services/logging/staffTelemetryService";
+import { navigateClinicHash, subscribeClinicHashRoute } from "../router/hashRouteBus";
 import { logger } from "../utils/logger";
 import {
 	type ShiftCloseSummary,
@@ -182,13 +183,18 @@ export function useShiftViewController({
 			}
 		}
 		void sync();
-		const onHash = () => { if (typeof window !== "undefined" && ["#queue", "#/queue"].includes(window.location.hash.toLowerCase())) setIsQueueBoardModalOpen(true); };
-		onHash();
-		window.addEventListener("hashchange", onHash);
+		const unsubRoute = subscribeClinicHashRoute(
+			(snap) => {
+				if (["#queue", "#/queue"].includes(snap.hash.toLowerCase())) {
+					setIsQueueBoardModalOpen(true);
+				}
+			},
+			{ immediate: true },
+		);
 		return () => {
 			isCancelled = true;
 			controller.abort();
-			window.removeEventListener("hashchange", onHash);
+			unsubRoute();
 		};
 	}, []);
 
@@ -262,10 +268,22 @@ export function useShiftViewController({
 	};
 
 	function runRecommendedAction(action: ShiftRecommendedAction | null | undefined) {
-		if (action?.patientId && action.patientId !== "00000000-0000-0000-0000-000000000000" && patientsById.has(action.patientId)) {
-			setSelectedPatientId?.(action.patientId);
+		const validPatientId =
+			action?.patientId &&
+			action.patientId !== "00000000-0000-0000-0000-000000000000" &&
+			patientsById.has(action.patientId)
+				? action.patientId
+				: undefined;
+		if (validPatientId) {
+			setSelectedPatientId?.(validPatientId);
 		}
-		window.location.hash = (typeof action?.section === "string" && action.section) ? action.section : "shift";
+		const targetSection = typeof action?.section === "string" && action.section ? action.section : "shift";
+		if (validPatientId && !targetSection.includes("patientId=")) {
+			const separator = targetSection.includes("?") ? "&" : "?";
+			navigateClinicHash(`${targetSection}${separator}patientId=${encodeURIComponent(validPatientId)}`);
+			return;
+		}
+		navigateClinicHash(targetSection);
 	}
 
 	return {

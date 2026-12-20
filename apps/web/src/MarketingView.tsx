@@ -16,6 +16,12 @@ import { PatientRecallsHubModal } from "./components/recalls/PatientRecallsHubMo
 import { MarketingRomiTable } from "./components/marketing/MarketingRomiTable";
 import { MarketingDashboardView } from "./pages/MarketingDashboardView";
 import { MarketingViewHeader, type MarketingTab } from "./components/marketing/MarketingViewHeader";
+import {
+	buildAppViewHashUrl,
+	getClinicHashRouteSnapshot,
+	navigateClinicHash,
+	subscribeClinicHashRoute,
+} from "./router/hashRouteBus";
 import "./styles/modules/marketing.css";
 
 export type { MarketingTab };
@@ -28,16 +34,19 @@ export interface MarketingViewProps {
 }
 
 export function buildMarketingTabHash(tab: MarketingTab): string {
-	return tab === "promos" ? "#marketing" : `#marketing?subTab=${encodeURIComponent(tab)}`;
+	return buildAppViewHashUrl({
+		view: "marketing",
+		subTab: tab === "promos" ? undefined : tab,
+	});
 }
 
-function resolveMarketingTabFromLocation(fallback: MarketingTab): MarketingTab {
-	if (typeof window === "undefined") return fallback;
-	const rawHash = window.location.hash || "";
-	const qIndex = rawHash.indexOf("?");
-	const hashParams = new URLSearchParams(qIndex >= 0 ? rawHash.slice(qIndex + 1) : "");
-	const searchParams = new URLSearchParams(window.location.search || "");
-	const subTab = (hashParams.get("subTab") || searchParams.get("subTab") || "").trim().toLowerCase();
+function resolveMarketingTabFromLocation(
+	fallback: MarketingTab,
+	paramsOverride?: URLSearchParams,
+): MarketingTab {
+	if (!paramsOverride && typeof window === "undefined") return fallback;
+	const params = paramsOverride ?? getClinicHashRouteSnapshot().params;
+	const subTab = (params.get("subTab") || "").trim().toLowerCase();
 	if (subTab === "promos" || subTab === "recalls" || subTab === "romi" || subTab === "analytics") {
 		return subTab;
 	}
@@ -65,14 +74,14 @@ export function MarketingView({
 		setActiveTab(tab);
 		setMobileShowDetail(false);
 		if (tab !== "analytics") setFocusedChannelKey(null);
-		if (typeof window !== "undefined" && window.history?.replaceState) {
-			const nextHash = buildMarketingTabHash(tab);
-			window.history.replaceState(
-				null,
-				"",
-				`${window.location.pathname}${window.location.search}${nextHash}`,
-			);
-		}
+		navigateClinicHash(
+			{
+				view: "marketing",
+				subTab: tab === "promos" ? "" : tab,
+				preserveParams: true,
+			},
+			{ replace: true },
+		);
 	}, []);
 
 	useEffect(() => {
@@ -80,16 +89,9 @@ export function MarketingView({
 	}, [initialTab]);
 
 	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const onNav = () => {
-			setActiveTab(resolveMarketingTabFromLocation(initialTab));
-		};
-		window.addEventListener("hashchange", onNav);
-		window.addEventListener("popstate", onNav);
-		return () => {
-			window.removeEventListener("hashchange", onNav);
-			window.removeEventListener("popstate", onNav);
-		};
+		return subscribeClinicHashRoute((snap) => {
+			setActiveTab(resolveMarketingTabFromLocation(initialTab, snap.params));
+		});
 	}, [initialTab]);
 	const {
 		promos, selectedPromo, setSelectedPromoId, isNewModalOpen, setIsNewModalOpen,
