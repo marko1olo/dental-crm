@@ -1,9 +1,9 @@
 import {
-	DEFAULT_CLINIC_LEGAL_INFO,
 	type ClinicLegalInfo,
 } from "../clinicalWriteoffPresets.js";
 import type { ClinicalWriteoffDocument } from "../clinicalWriteoffEngine.js";
 import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
+import { escapeHtmlText, resolveWriteoffClinicLegalInfo } from "../../clinicDateHelpers.js";
 
 /**
  * generateMaterialWaybillHtml — Каноническая накладная перемещения и прихода материалов для частной стоматологии.
@@ -12,9 +12,9 @@ import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
  */
 export function generateMaterialWaybillHtml(
 	doc: ClinicalWriteoffDocument,
-	clinicInfo: ClinicLegalInfo = DEFAULT_CLINIC_LEGAL_INFO,
+	clinicInfo?: ClinicLegalInfo,
 ): string {
-	const info = doc.clinicInfo || clinicInfo;
+	const info = resolveWriteoffClinicLegalInfo(doc.clinicInfo || clinicInfo);
 	const totals = doc.totals;
 
 	const rowsHtml = doc.lines.map((line, index) => {
@@ -47,7 +47,7 @@ export function generateMaterialWaybillHtml(
 </style></head><body>
 	<div class="header">
 		<div><strong>Организация:</strong> ${info.clinicNameRu}<br><strong>Отправитель:</strong> Центральный склад клиники<br><strong>Получатель:</strong> ${doc.cabinetNameRu} (${doc.doctorFullName})</div>
-		<div style="text-align: right; font-size: 8.5pt; color: #475569;">Приходная накладная материалов<br>Стоматологическая клиника DENTE</div>
+		<div style="text-align: right; font-size: 8.5pt; color: #475569;">Приходная накладная материалов<br>${escapeHtmlText(info.clinicNameRu)}</div>
 	</div>
 	<div class="title">НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ № ${doc.actNumber}</div>
 	<div class="date">Дата: <strong>${doc.actDate} г.</strong></div>

@@ -1,5 +1,6 @@
 export {
 	CANONICAL_DENTAL_SUPPLIERS,
+	getCanonicalDentalSuppliers,
 } from "./acceptanceWaybills/acceptanceCanonicalSuppliers.js";
 
 export {

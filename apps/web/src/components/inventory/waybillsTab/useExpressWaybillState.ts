@@ -3,12 +3,13 @@ import { showToast } from "../../GlobalToast.js";
 import {
 	type AcceptanceWaybillDocument,
 	type AcceptanceWaybillItem,
-	CANONICAL_DENTAL_SUPPLIERS,
 	calculateWaybillTotals,
 	createWaybillItem,
+	getCanonicalDentalSuppliers,
 	reconcileOverdraftOnReceipt,
 	rublesToKopecks,
 } from "../acceptanceWaybillsEngine.js";
+import { getInventoryClinicTodayYmd, shiftInventoryCalendarDay } from "../clinicDateHelpers.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 
 export function useExpressWaybillState(
@@ -18,12 +19,13 @@ export function useExpressWaybillState(
 	onAddPostedWaybill?: (wb: AcceptanceWaybillDocument) => void,
 ) {
 	const [isExpressModalOpen, setIsExpressModalOpen] = useState(false);
+	const initialSuppliers = getCanonicalDentalSuppliers();
 	const [expressSupplierId, setExpressSupplierId] = useState(
-		CANONICAL_DENTAL_SUPPLIERS[0]?.id || "",
+		initialSuppliers[0]?.id || "",
 	);
 	const [expressWaybillNum, setExpressWaybillNum] = useState("ПРХ-2026/10-091");
 	const [expressDate, setExpressDate] = useState(() =>
-		new Date().toISOString().slice(0, 10),
+		getInventoryClinicTodayYmd(),
 	);
 	const [expressAmountRub, setExpressAmountRub] = useState("45000");
 	const inFlightRef = useRef(false);
@@ -35,13 +37,14 @@ export function useExpressWaybillState(
 			const num =
 				expressWaybillNum.trim() || `ПРХ-${Date.now().toString().slice(-4)}`;
 			const amtRub = parseFloat(expressAmountRub) || 0;
-			const supplier = CANONICAL_DENTAL_SUPPLIERS.find(
+			const currentSuppliers = getCanonicalDentalSuppliers();
+			const supplier = currentSuppliers.find(
 				(s) => s.id === expressSupplierId,
 			) ||
-				CANONICAL_DENTAL_SUPPLIERS[0] || {
-					id: "supp-default",
-					name: "Основной поставщик",
-					inn: "7700000000",
+				currentSuppliers[0] || {
+					id: "supp-custom",
+					name: "",
+					inn: "",
 					isPrimary: true,
 				};
 
@@ -54,9 +57,7 @@ export function useExpressWaybillState(
 				unitPriceKopecks: rublesToKopecks(amtRub),
 				vatRate: 0,
 				batchNumber: `LOT-${Date.now().toString().slice(-6)}`,
-				expirationDate: new Date(Date.now() + 365 * 86400000)
-					.toISOString()
-					.slice(0, 10),
+				expirationDate: shiftInventoryCalendarDay(getInventoryClinicTodayYmd(), 365),
 			});
 
 			const items = [defaultItem];

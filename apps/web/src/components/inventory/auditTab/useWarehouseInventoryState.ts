@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { rublesToKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import {
+	getInventoryClinicTodayYmd,
+	resolveInventoryClinicPrintMeta,
+} from "../clinicDateHelpers.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import {
@@ -14,7 +18,8 @@ export function useWarehouseInventoryState(
 	onApplyAudit?: (doc: WarehouseInventoryAuditDocument) => void | Promise<void>,
 	onRefresh?: () => void,
 ) {
-	const todayDate = new Date().toISOString().slice(0, 10);
+	const todayDate = getInventoryClinicTodayYmd();
+	const clinicMeta = resolveInventoryClinicPrintMeta();
 	const [auditLines, setAuditLines] = useState<WarehouseAuditItemLine[]>(() =>
 		items.map((it, idx) => computeAuditLineItem({
 			itemId: it.id, sku: it.sku || `SKU-${String(idx + 1).padStart(4, "0")}`, nameRu: it.name,
@@ -53,13 +58,18 @@ export function useWarehouseInventoryState(
 	};
 
 	const currentDoc: WarehouseInventoryAuditDocument = useMemo(() => ({
-		id: `audit-${Date.now()}`, documentNumber: `СВЕРКА-${new Date().toISOString().slice(0, 7).replace("-", "/")}-001`,
+		id: `audit-${Date.now()}`, documentNumber: `СВЕРКА-${todayDate.slice(0, 7).replace("-", "/")}-001`,
 		orderNumber: "", orderDate: todayDate, auditStartDate: todayDate, auditEndDate: todayDate, auditDate: todayDate,
 		branchId: organizationId, branchNameRu: "Центральное отделение", warehouseNameRu: "Главный склад расходных материалов",
 		molFullName: "Кузнецов А.В. (Врач-стоматолог)", molPosition: "Врач-стоматолог / Ответственный сотрудник", status: "reconciliation",
 		commission: [{ fullName: "Кузнецов А.В. (Врач-стоматолог)", position: "Врач-стоматолог", role: "mol", roleRu: "Материально ответственное лицо" }],
-		items: auditLines, organizationNameRu: "ООО «ДЕНТЕ КЛИНИК»", organizationOkpo: "", organizationInn: "7701987654",
-	}), [todayDate, organizationId, auditLines]);
+		items: auditLines,
+		organizationNameRu: clinicMeta.hasClinicName
+			? clinicMeta.clinicName
+			: "",
+		organizationOkpo: "",
+		organizationInn: clinicMeta.inn || "",
+	}), [todayDate, organizationId, auditLines, clinicMeta.hasClinicName, clinicMeta.clinicName, clinicMeta.inn]);
 
 	const handlePrintStockCountSheet = () => {
 		DentePrintEngine.printHtml(generateInventoryAuditStatementHtml(currentDoc), {

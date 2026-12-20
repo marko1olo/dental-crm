@@ -1,3 +1,4 @@
+import { getInventoryClinicTodayYmd } from "../../clinicDateHelpers.js";
 import {
 	type CabinetStockBatch,
 	DENTAL_CABINET_STOCK_PRESETS,
@@ -9,7 +10,7 @@ export function findBestBatchFefo(
 	requiredQuantity: number,
 	batches: readonly CabinetStockBatch[] = DENTAL_CABINET_STOCK_PRESETS,
 	cabinetId?: string,
-	referenceDateIso: string = new Date().toISOString().slice(0, 10),
+	referenceDateIso: string = getInventoryClinicTodayYmd(),
 ): {
 	batch: CabinetStockBatch | undefined;
 	isExpiringSoon: boolean;

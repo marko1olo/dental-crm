@@ -1,4 +1,8 @@
 import { formatKopecksRu } from "@dental/shared";
+import {
+	getInventoryClinicTodayYmd,
+	resolveInventoryClinicPrintMeta,
+} from "./clinicDateHelpers.js";
 import type { DeductionLineItem } from "./inventoryMath.js";
 import { calculateLineCostKopecks, evaluateStockStatus } from "./inventoryMath.js";
 import type {
@@ -18,9 +22,14 @@ export { formatSupplierPurchaseOrderTextRu } from "./orders/inventorySupplierOrd
  */
 export function createSupplierPurchaseOrderFromLines(
 	lines: readonly DeductionLineItem[],
-	clinicNameRu: string = "Стоматологическая клиника DENTE",
+	clinicNameRu?: string,
 	reorderMultiplier: number = 2,
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly now?: Date | undefined;
+	},
 ): SupplierPurchaseOrderView | null {
+	const resolvedClinicName = clinicNameRu?.trim() || resolveInventoryClinicPrintMeta().clinicName;
 	const items: SupplierPurchaseOrderItemView[] = [];
 
 	for (const line of lines) {
@@ -61,14 +70,14 @@ export function createSupplierPurchaseOrderFromLines(
 
 	const totalCost = items.reduce((acc, i) => acc + i.totalCostKopecks, 0);
 	const hasDeficit = items.some((i) => i.shortfall > 0);
-	const dateStr = new Date().toISOString().slice(0, 10);
+	const dateStr = getInventoryClinicTodayYmd(options?.clinicTimezone, options?.now);
 	const orderNumber = `ПО-${dateStr.replace(/-/g, "")}-001`;
 
 	return {
 		id: `po-view-${Date.now()}`,
 		orderNumber,
 		orderDate: dateStr,
-		clinicNameRu,
+		clinicNameRu: resolvedClinicName,
 		reason: hasDeficit ? "stock_deficit" : "critical_threshold_breach",
 		items,
 		totalItemsCount: items.length,

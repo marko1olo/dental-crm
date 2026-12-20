@@ -43,6 +43,8 @@ export interface PackageWriteOffOptions {
 	readonly organizationId?: string | undefined;
 	readonly onToast?: ((message: string, type: "success" | "warning" | "info" | "error") => void) | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly now?: Date | undefined;
 }
 
 export interface PackageWriteOffDeductedItem {

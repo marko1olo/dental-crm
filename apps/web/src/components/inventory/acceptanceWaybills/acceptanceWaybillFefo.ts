@@ -1,3 +1,4 @@
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import type {
 	AcceptanceWaybillItem,
 	FefoEvaluation,
@@ -10,10 +11,14 @@ import type {
 export function calculateDaysUntilExpiration(
 	expirationDateIso: string,
 	referenceDateIso?: string,
+	clinicTimezone?: string | null,
 ): number {
-	const refDateStr = referenceDateIso || new Date().toISOString().slice(0, 10);
-	const target = new Date(`${expirationDateIso.slice(0, 10)}T00:00:00Z`).getTime();
-	const ref = new Date(`${refDateStr.slice(0, 10)}T00:00:00Z`).getTime();
+	const expDateStr = getInventoryClinicTodayYmd(clinicTimezone, expirationDateIso);
+	const refDateStr = referenceDateIso
+		? getInventoryClinicTodayYmd(clinicTimezone, referenceDateIso)
+		: getInventoryClinicTodayYmd(clinicTimezone);
+	const target = new Date(`${expDateStr}T00:00:00Z`).getTime();
+	const ref = new Date(`${refDateStr}T00:00:00Z`).getTime();
 	if (Number.isNaN(target) || Number.isNaN(ref)) return 0;
 	return Math.round((target - ref) / (1000 * 60 * 60 * 24));
 }
@@ -24,8 +29,9 @@ export function calculateDaysUntilExpiration(
 export function calculateFefoStatus(
 	expirationDateIso: string,
 	referenceDateIso?: string,
+	clinicTimezone?: string | null,
 ): FefoEvaluation {
-	const days = calculateDaysUntilExpiration(expirationDateIso, referenceDateIso);
+	const days = calculateDaysUntilExpiration(expirationDateIso, referenceDateIso, clinicTimezone);
 
 	if (days <= 0) {
 		return {

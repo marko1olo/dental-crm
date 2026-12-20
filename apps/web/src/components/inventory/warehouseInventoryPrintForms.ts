@@ -1,5 +1,7 @@
 import type { WarehouseInventoryAuditDocument, WarehouseWriteoffAct } from "./audit/warehouseAuditTypes.js";
 import { formatKopecksToRubles } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
+import { escapeHtmlText } from "./clinicDateHelpers.js";
 import { calculateInventoryAuditTotals } from "./audit/warehouseAuditTotalsCalculator.js";
 import { numberToRussianWordsKopecks } from "./audit/warehouseAuditMath.js";
 
@@ -49,7 +51,7 @@ export function generateWarehouseWriteoffActHtml(act: WarehouseWriteoffAct): str
 <body>
   <div style="text-align: right; font-size: 8.5pt; color: #64748b;">
     Акт списания материалов клиники<br>
-    Стоматологическая клиника DENTE
+    ${escapeHtmlText(act.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано"))}
   </div>
   <div class="header-box">
     <div>
@@ -150,7 +152,7 @@ export function generateInventoryAuditStatementHtml(doc: WarehouseInventoryAudit
 <body>
   <div style="text-align: right; font-size: 8.5pt; color: #64748b;">
     Инвентаризационная ведомость остатков материалов клиники<br>
-    Стоматологическая клиника DENTE
+    ${escapeHtmlText(doc.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано"))}
   </div>
   <div class="header-box">
     <div>
@@ -258,7 +260,7 @@ export function generateInventoryDiscrepancyStatementHtml(doc: WarehouseInventor
 <body>
   <div style="text-align: right; font-size: 8.5pt; color: #64748b;">
     Сличительная ведомость инвентаризации материалов клиники<br>
-    Стоматологическая клиника DENTE
+    ${escapeHtmlText(doc.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано"))}
   </div>
   <div class="header-box">
     <div>

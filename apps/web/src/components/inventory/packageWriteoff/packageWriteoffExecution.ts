@@ -2,6 +2,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import type {
 	PackageWriteOffOptions,
 	PackageWriteOffResult,
@@ -22,9 +23,9 @@ export async function handlePackageWriteOff(
 	}
 
 	const multiplier = Math.max(1, options.quantityMultiplier ?? 1);
-	const now = new Date();
-	const actDate = now.toISOString().slice(0, 10);
-	const actNumber = `АКТ-СПИС-ПК-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(++packageWriteOffActSeq).padStart(3, "0")}`;
+	const now = options.now ?? new Date();
+	const actDate = getInventoryClinicTodayYmd(options.clinicTimezone, now);
+	const actNumber = `АКТ-СПИС-ПК-${actDate.replace(/-/g, "")}-${String(++packageWriteOffActSeq).padStart(3, "0")}`;
 
 	const stockMap = new Map<string, number>();
 	if (options.currentStockMap) {

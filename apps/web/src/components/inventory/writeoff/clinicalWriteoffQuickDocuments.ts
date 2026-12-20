@@ -1,4 +1,5 @@
 import type { CabinetStockBatch, ClinicalMaterialDefinition, MaterialMeasurementUnit } from "./clinicalWriteoffPresets.js";
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import {
 	DENTAL_CABINET_STOCK_PRESETS,
 	CLINICAL_MATERIALS_CATALOG,
@@ -113,7 +114,7 @@ export function createQuickAnesthesiaPackageWriteoffDocument(
 	const batches = params.stockBatches || DENTAL_CABINET_STOCK_PRESETS;
 	const cabinetId = params.cabinetId || "cab-01";
 	const cabinetNameRu = params.cabinetNameRu || "Кабинет терапевтической стоматологии №1";
-	const actDate = params.actDate || new Date().toISOString().slice(0, 10);
+	const actDate = params.actDate || getInventoryClinicTodayYmd();
 	const practitionerName = params.nurseFullName || params.doctorFullName || "Дежурный врач";
 	const practitionerRole = params.nurseRole || params.doctorSpecialty || "Врач-стоматолог";
 
@@ -228,7 +229,7 @@ export function createQuickCarpuleWriteoffDocument(
 	const batches = params.stockBatches || DENTAL_CABINET_STOCK_PRESETS;
 	const cabinetId = params.cabinetId || "cab-01";
 	const cabinetNameRu = params.cabinetNameRu || "Кабинет терапевтической стоматологии №1";
-	const actDate = params.actDate || new Date().toISOString().slice(0, 10);
+	const actDate = params.actDate || getInventoryClinicTodayYmd();
 	const nurseFullName = params.nurseFullName || params.doctorFullName || "Дежурный персонал";
 	const nurseRole = params.nurseRole || "Медицинская сестра";
 
@@ -302,7 +303,7 @@ export function createQuickVisitWriteoffDocument(params: QuickVisitWriteoffParam
 	const batches = params.stockBatches || DENTAL_CABINET_STOCK_PRESETS;
 	const cabinetId = params.cabinetId || (visitType === "surgery" ? "cab_02_surgery" : "cab_01_therapy");
 	const cabinetNameRu = params.cabinetNameRu || (visitType === "surgery" ? "Кабинет хирургии №2" : "Кабинет терапии №1");
-	const actDate = params.actDate || new Date().toISOString().slice(0, 10);
+	const actDate = params.actDate || getInventoryClinicTodayYmd();
 	const doctorFullName = params.doctorFullName || "Врач-стоматолог";
 	const doctorSpecialty = params.doctorSpecialty || (visitType === "surgery" ? "Врач-стоматолог-хирург" : "Врач-стоматолог-терапевт");
 

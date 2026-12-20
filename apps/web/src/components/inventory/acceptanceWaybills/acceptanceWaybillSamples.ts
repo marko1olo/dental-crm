@@ -1,5 +1,6 @@
 import type { AcceptanceWaybillDocument } from "../acceptanceWaybillsTypes.js";
-import { CANONICAL_DENTAL_SUPPLIERS } from "../acceptanceWaybillsTemplates.js";
+import { getCanonicalDentalSuppliers } from "./acceptanceCanonicalSuppliers.js";
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import { calculateWaybillTotals, generateDeterministicWaybillItemId } from "./acceptanceWaybillMath.js";
 import { getSampleDentalWaybillItems } from "./acceptanceWaybillSampleItems.js";
 
@@ -11,30 +12,36 @@ let _waybillSequenceCounter = 1;
 export function generateDeterministicWaybillNumber(
 	receiptDateIso?: string,
 	sequence?: number,
+	clinicTimezone?: string | null,
 ): string {
-	const rawDate = receiptDateIso || new Date().toISOString().slice(0, 10);
+	const rawDate = receiptDateIso
+		? getInventoryClinicTodayYmd(clinicTimezone, receiptDateIso)
+		: getInventoryClinicTodayYmd(clinicTimezone);
 	const dateCode = rawDate.replace(/-/g, "").slice(2);
 	const seq = sequence ?? _waybillSequenceCounter++;
 	return `ПН-${dateCode}-${String(seq).padStart(4, "0")}`;
 }
 
-function getDefaultDentalSupplier() {
-	const supplier = CANONICAL_DENTAL_SUPPLIERS[0];
-	if (!supplier) {
-		throw new Error("Список поставщиков пуст");
-	}
-	return supplier;
+function getDefaultDentalSupplier(allowDemoFallback: boolean = false) {
+	const supplier = getCanonicalDentalSuppliers(allowDemoFallback)[0];
+	if (supplier) return supplier;
+	return {
+		id: "supp-custom",
+		name: "",
+		inn: "",
+		isPreferred: false,
+	};
 }
 
 /**
  * Инициализирует пустой черновик накладной.
  */
 export function createDraftAcceptanceWaybill(
-	options?: Partial<AcceptanceWaybillDocument>,
+	options?: Partial<AcceptanceWaybillDocument> & { readonly clinicTimezone?: string | null | undefined },
 ): AcceptanceWaybillDocument {
-	const defaultSupplier = getDefaultDentalSupplier();
-	const today = new Date().toISOString().slice(0, 10);
-	const docNum = options?.waybillNumber || generateDeterministicWaybillNumber(options?.receiptDate || today);
+	const defaultSupplier = getDefaultDentalSupplier(false);
+	const today = getInventoryClinicTodayYmd(options?.clinicTimezone);
+	const docNum = options?.waybillNumber || generateDeterministicWaybillNumber(options?.receiptDate || today, undefined, options?.clinicTimezone);
 	const items = options?.items || [];
 	const totals = calculateWaybillTotals(items);
 
@@ -59,9 +66,11 @@ export function createDraftAcceptanceWaybill(
 /**
  * Генерирует эталонную образцовую накладную от «ООО Стомторг».
  */
-export function createSampleDentalWaybill(): AcceptanceWaybillDocument {
-	const today = new Date().toISOString().slice(0, 10);
-	const supplier = getDefaultDentalSupplier();
+export function createSampleDentalWaybill(
+	clinicTimezone?: string | null,
+): AcceptanceWaybillDocument {
+	const today = getInventoryClinicTodayYmd(clinicTimezone);
+	const supplier = getDefaultDentalSupplier(true);
 	const items = getSampleDentalWaybillItems(today);
 	const totals = calculateWaybillTotals(items);
 

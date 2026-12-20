@@ -3,6 +3,10 @@ import {
 	roundQuantity,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import {
+	getInventoryClinicTodayYmd,
+	resolveInventoryClinicPrintMeta,
+} from "../clinicDateHelpers.js";
 import type {
 	ShiftCloseClassBWasteInput,
 	ShiftCloseClassBWasteResult,
@@ -17,8 +21,8 @@ import { syncMedicalWasteRegister } from "./classBWasteRegisterSync.js";
 export async function executeShiftCloseClassBWasteDisposal(
 	input: ShiftCloseClassBWasteInput,
 ): Promise<ShiftCloseClassBWasteResult> {
-	const now = new Date();
-	const actDate = input.shiftDate || now.toISOString().slice(0, 10);
+	const now = input.now ?? new Date();
+	const actDate = input.shiftDate || getInventoryClinicTodayYmd(input.clinicTimezone, now);
 	const identifiers = generateDeterministicWasteActIdentifiers(actDate);
 	const actNumber = identifiers.actNumber;
 	const sealNumber = identifiers.sealNumber;
@@ -35,8 +39,15 @@ export async function executeShiftCloseClassBWasteDisposal(
 	const netWeightKg = calculateClassBWasteWeightKg(carpulesCount, needlesCount + sharpsCount, contaminatedCount);
 	const grossWeightKg = roundQuantity(netWeightKg + tareWeightKg, 3);
 
+	const clinicMeta = resolveInventoryClinicPrintMeta();
 	const pos = input.responsibleStaffPosition || "Медицинская сестра / Врач";
-	const clinic = input.clinicName || "Стоматологическая клиника «DENTE»";
+	const clinic =
+		input.clinicName ||
+		(clinicMeta.hasClinicName
+			? clinicMeta.clinicName
+			: clinicMeta.isDemo
+				? "Стоматологическая клиника «DENTE»"
+				: "Наименование клиники не указано");
 	const disinfectionProtocol =
 		input.disinfectionProtocol ||
 		"Химическая дезинфекция 3% Аламинол (замачивание 60 мин) / автоклавирование 134°C (СанПиН 2.1.3684-21 и СанПиН 3.3686-21)";

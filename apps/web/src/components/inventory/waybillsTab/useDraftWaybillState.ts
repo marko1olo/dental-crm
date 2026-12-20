@@ -3,21 +3,22 @@ import {
 	type AcceptanceSupplier,
 	type AcceptanceWaybillDocument,
 	CANONICAL_DENTAL_MATERIAL_TEMPLATES,
-	CANONICAL_DENTAL_SUPPLIERS,
 	calculateWaybillTotals,
 	createDraftAcceptanceWaybill,
 	createWaybillItem,
+	getCanonicalDentalSuppliers,
 } from "../acceptanceWaybillsEngine.js";
+import { getInventoryClinicTodayYmd, shiftInventoryCalendarDay } from "../clinicDateHelpers.js";
 
 export function useDraftWaybillState() {
 	const [draftWaybill, setDraftWaybill] = useState<AcceptanceWaybillDocument>(
 		() =>
 			createDraftAcceptanceWaybill({
-				supplier: CANONICAL_DENTAL_SUPPLIERS[0] ?? {
-					id: "supp-default",
-					name: "Основной поставщик",
-					inn: "7700000000",
-					isPreferred: true,
+				supplier: getCanonicalDentalSuppliers()[0] ?? {
+					id: "supp-custom",
+					name: "",
+					inn: "",
+					isPreferred: false,
 					isPrimary: true,
 				},
 			}),
@@ -39,10 +40,8 @@ export function useDraftWaybillState() {
 			vatRate: tmpl.vatRate,
 			batchNumber: `${tmpl.defaultBatchPrefix}-${Date.now().toString().slice(-6)}`,
 			expirationDate: tmpl.shelfLifeMonths
-				? new Date(Date.now() + tmpl.shelfLifeMonths * 30 * 86400000)
-						.toISOString()
-						.slice(0, 10)
-				: "2028-12-31",
+				? shiftInventoryCalendarDay(getInventoryClinicTodayYmd(), tmpl.shelfLifeMonths * 30)
+				: shiftInventoryCalendarDay(getInventoryClinicTodayYmd(), 730),
 			barcode: tmpl.barcode,
 		});
 
@@ -78,11 +77,11 @@ export function useDraftWaybillState() {
 	const resetDraft = () => {
 		setDraftWaybill(
 			createDraftAcceptanceWaybill({
-				supplier: CANONICAL_DENTAL_SUPPLIERS[0] ?? {
-					id: "supp-default",
-					name: "Основной поставщик",
-					inn: "7700000000",
-					isPreferred: true,
+				supplier: getCanonicalDentalSuppliers()[0] ?? {
+					id: "supp-custom",
+					name: "",
+					inn: "",
+					isPreferred: false,
 					isPrimary: true,
 				},
 			}),

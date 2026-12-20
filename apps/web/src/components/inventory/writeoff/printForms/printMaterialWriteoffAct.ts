@@ -1,10 +1,13 @@
 import {
-	DEFAULT_CLINIC_LEGAL_INFO,
 	type ClinicLegalInfo,
 	getDiscrepancyReason,
 } from "../clinicalWriteoffPresets.js";
 import type { ClinicalWriteoffDocument } from "../clinicalWriteoffEngine.js";
 import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
+import {
+	formatWriteoffClinicHeaderBlock,
+	resolveWriteoffClinicLegalInfo,
+} from "../../clinicDateHelpers.js";
 
 /**
  * generateMaterialWriteoffActHtml — Канонический акт списания материалов для частной стоматологии.
@@ -13,9 +16,9 @@ import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
  */
 export function generateMaterialWriteoffActHtml(
 	doc: ClinicalWriteoffDocument,
-	clinicInfo: ClinicLegalInfo = DEFAULT_CLINIC_LEGAL_INFO,
+	clinicInfo?: ClinicLegalInfo,
 ): string {
-	const info = doc.clinicInfo || clinicInfo;
+	const info = resolveWriteoffClinicLegalInfo(doc.clinicInfo || clinicInfo);
 	const totals = doc.totals;
 
 	const rowsHtml = doc.lines.map((line, index) => {
@@ -55,7 +58,7 @@ export function generateMaterialWriteoffActHtml(
 </style></head><body>
 	<div class="header-flex">
 		<div><strong>Организация:</strong> ${info.clinicNameRu}<br><strong>Подразделение:</strong> ${doc.cabinetNameRu}<br><strong>Врач:</strong> ${doc.doctorFullName} (${doc.doctorSpecialty})<br><strong>Пациент:</strong> ${doc.patientName}</div>
-		<div style="text-align: right; font-size: 8.5pt; color: #475569;">ИНН ${info.inn} / КПП ${info.kpp}<br>ОКПО ${info.okpoCode}<br>Стоматологическая клиника DENTE<br><small style="color: #64748b;">(Акт списания материалов клиники)</small></div>
+		<div style="text-align: right; font-size: 8.5pt; color: #475569;">${formatWriteoffClinicHeaderBlock(info)}<br><small style="color: #64748b;">(Акт списания материалов клиники)</small></div>
 	</div>
 	<div class="act-title">АКТ СПИСАНИЯ МАТЕРИАЛОВ № ${doc.actNumber}</div>
 	<div class="act-date">Дата: <strong>${doc.actDate} г.</strong></div>

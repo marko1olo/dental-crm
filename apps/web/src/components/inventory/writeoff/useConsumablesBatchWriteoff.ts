@@ -15,23 +15,24 @@ import {
 	type ClinicalMaterialWriteoffResult,
 	type MaterialWriteoffTier,
 } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler.js";
 import { showToast } from "../../GlobalToast.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useInventoryStore } from "../../../store/inventoryStore.js";
 import { useShallow } from "zustand/react/shallow";
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 
 async function safeReadWriteoffErrorMessage(res: Response, fallback: string): Promise<string> {
 	try {
 		const text = await res.text();
 		if (!text.trim()) return fallback;
 		const parsed: unknown = JSON.parse(text);
-		if (isPlainRecord(parsed)) {
-			if (typeof parsed.message === "string" && parsed.message) return parsed.message;
-			if (typeof parsed.error === "string" && parsed.error) return parsed.error;
-		}
-		return fallback;
+		return extractErrorMessageFromPayload(parsed, fallback, res.status);
 	} catch (err) {
 		clientLogger.warn("[useConsumablesBatchWriteoff] Failed to parse error JSON", err, { status: res.status });
 		return fallback;
@@ -130,7 +131,7 @@ export interface ShiftBatchWriteoffData {
 }
 
 export const DEFAULT_SHIFT_DATA: ShiftBatchWriteoffData = {
-	date: new Date().toISOString().slice(0, 10),
+	date: getInventoryClinicTodayYmd(),
 	shiftStats: {
 		completedVisitsCount: 0,
 		totalProceduresCount: 0,
@@ -167,7 +168,9 @@ export function useConsumablesBatchWriteoff({
 	onConfirmWriteoff,
 	onClose,
 }: UseConsumablesBatchWriteoffOptions) {
-	const [data, setData] = useState<ShiftBatchWriteoffData>(initialShiftData || DEFAULT_SHIFT_DATA);
+	const [data, setData] = useState<ShiftBatchWriteoffData>(
+		() => initialShiftData || { ...DEFAULT_SHIFT_DATA, date: getInventoryClinicTodayYmd() },
+	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -309,7 +312,7 @@ export function useConsumablesBatchWriteoff({
 			});
 
 			if (res.ok) {
-				const resJson: unknown = await res.json();
+				const resJson: unknown = unwrapApiEnvelope(await res.json());
 				if (inventoryStore?.deductStock && activeItems.length > 0) {
 					const deductions = activeItems.map((item) => ({
 						inventoryItemId: item.itemId,
@@ -371,7 +374,7 @@ export function useConsumablesBatchWriteoff({
 				body: JSON.stringify({ carpulesCount: 1, drugName: "Анестетик артикаинового ряда (карпулы)" }),
 			});
 			if (res.ok) {
-				const d: unknown = await res.json();
+				const d: unknown = unwrapApiEnvelope(await res.json());
 				showToast(readWriteoffSuccessMessage(d, "Пакет анестезии списан по техкарте (мягкий овердрафт активен)"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать анестезию: сбой сервера");
@@ -395,7 +398,7 @@ export function useConsumablesBatchWriteoff({
 				body: JSON.stringify({ packageId: "anesthesia" }),
 			});
 			if (res.ok) {
-				const d: unknown = await res.json();
+				const d: unknown = unwrapApiEnvelope(await res.json());
 				showToast(readWriteoffSuccessMessage(d, "Полный пакет анестезии списан по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать пакет анестезии: сбой сервера");
@@ -419,7 +422,7 @@ export function useConsumablesBatchWriteoff({
 				body: JSON.stringify({ visitType: "therapy" }),
 			});
 			if (res.ok) {
-				const d: unknown = await res.json();
+				const d: unknown = unwrapApiEnvelope(await res.json());
 				showToast(readWriteoffSuccessMessage(d, "Расходники терапии списаны по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать расходники терапии: сбой сервера");
@@ -443,7 +446,7 @@ export function useConsumablesBatchWriteoff({
 				body: JSON.stringify({}),
 			});
 			if (res.ok) {
-				const d: unknown = await res.json();
+				const d: unknown = unwrapApiEnvelope(await res.json());
 				showToast(readWriteoffSuccessMessage(d, "Расходники хирургии списаны по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать расходники хирургии: сбой сервера");
@@ -467,7 +470,7 @@ export function useConsumablesBatchWriteoff({
 				body: JSON.stringify({}),
 			});
 			if (res.ok) {
-				const d: unknown = await res.json();
+				const d: unknown = unwrapApiEnvelope(await res.json());
 				showToast(readWriteoffSuccessMessage(d, "Расходники профгигиены списаны по техкарте"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать расходники профгигиены: сбой сервера");

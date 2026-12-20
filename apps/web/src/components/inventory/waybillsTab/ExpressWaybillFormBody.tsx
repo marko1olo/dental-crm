@@ -1,5 +1,5 @@
 import type React from "react";
-import { CANONICAL_DENTAL_SUPPLIERS } from "../acceptanceWaybillsEngine.js";
+import { getCanonicalDentalSuppliers } from "../acceptanceWaybillsEngine.js";
 import { DenteInput, DenteSelect } from "../../ui/index.js";
 
 export interface ExpressWaybillFormBodyProps {
@@ -22,17 +22,23 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 	onWaybillNumChange,
 	onReceiptDateChange,
 	onAmountRubChange,
-}) => (
+}) => {
+	const suppliers = getCanonicalDentalSuppliers();
+	return (
 	<div className="p-4 flex flex-col gap-3 text-xs">
 		<div>
 			<span className="block font-semibold text-[var(--muted)] mb-1">
 				1. Поставщик:
 			</span>
 			<DenteSelect
-				options={CANONICAL_DENTAL_SUPPLIERS.map((s) => ({
-					value: s.id,
-					label: `${s.name} (ИНН: ${s.inn})`,
-				}))}
+				options={
+					suppliers.length > 0
+						? suppliers.map((s) => ({
+								value: s.id,
+								label: s.inn ? `${s.name} (ИНН: ${s.inn})` : s.name,
+							}))
+						: [{ value: "", label: "Укажите поставщика в полной форме прихода" }]
+				}
 				value={supplierId}
 				onChange={onSupplierIdChange}
 				ariaLabel="Поставщик"
@@ -84,4 +90,5 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 			/>
 		</div>
 	</div>
-);
+	);
+};

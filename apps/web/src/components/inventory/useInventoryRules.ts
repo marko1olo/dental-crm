@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { logger } from "../../utils/logger.js";
 import { showToast } from "../GlobalToast.js";
@@ -57,10 +58,21 @@ export function useInventoryRules({
 					headers: getHeaders(),
 				});
 				if (res.ok) {
-					const data = await res.json();
-					setRulesList(Array.isArray(data) ? data : []);
-					setRulesError(null);
+					const rawData: unknown = unwrapApiEnvelope(await res.json());
+					if (Array.isArray(rawData)) {
+						setRulesList(
+							rawData.filter((item): item is ProcedureMaterialRuleViewItem => isPlainRecord(item)),
+						);
+						setRulesError(null);
+					} else {
+						logger.warn("[useInventoryRules] Unexpected non-array rules payload");
+						setRulesList([]);
+						setRulesError(
+							"Ответ сервера не разобран. Правила списания не показаны — нажмите «Повторить».",
+						);
+					}
 				} else {
+					logger.warn("[useInventoryRules] Failed to load rules", { status: res.status });
 					setRulesList([]);
 					setRulesError(
 						res.status === 401 || res.status === 403

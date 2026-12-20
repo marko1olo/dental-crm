@@ -1,5 +1,7 @@
 export interface ShiftCloseClassBWasteInput {
 	readonly shiftDate?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly now?: Date | undefined;
 	readonly responsibleStaffName: string;
 	readonly responsibleStaffPosition?: string | undefined;
 	readonly clinicName?: string | undefined;

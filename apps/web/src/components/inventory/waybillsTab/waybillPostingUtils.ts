@@ -1,10 +1,15 @@
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler.js";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import type { AcceptanceWaybillDocument } from "../acceptanceWaybillsEngine.js";
 import { reconcileOverdraftOnReceipt } from "../acceptanceWaybillsEngine.js";
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 
 export function reconcileOverdraftForWaybill(
 	items: AcceptanceWaybillDocument["items"],
@@ -63,7 +68,7 @@ export async function postWaybillToApi(waybill: AcceptanceWaybillDocument, organ
 				...(it.inventoryItemId ? { inventoryItemId: it.inventoryItemId } : {}),
 				name: it.name,
 				unit: it.unit || "шт",
-				batchNumber: it.batchNumber || `LOT-${new Date().getFullYear()}`,
+				batchNumber: it.batchNumber || `LOT-${getInventoryClinicTodayYmd().slice(0, 4)}`,
 				expirationDate: it.expirationDate || "2029-12-31",
 				quantity: Number(it.quantity) || 1,
 				purchasePricePerUnit: it.unitPriceKopecks ? kopecksToRubles(it.unitPriceKopecks) : 0,
@@ -81,11 +86,13 @@ export async function postWaybillToApi(waybill: AcceptanceWaybillDocument, organ
 		if (!res.ok) {
 			let msg = `Ошибка проведения накладной (${res.status})`;
 			try {
-				const errRaw: unknown = await res.json();
-				if (isPlainRecord(errRaw)) {
-					if (typeof errRaw.message === "string" && errRaw.message) msg = errRaw.message;
-					else if (typeof errRaw.error === "string" && errRaw.error) msg = errRaw.error;
-				}
+				const rawErr: unknown = await res.json();
+				const unwrappedErr = unwrapApiEnvelope(rawErr);
+				const fallbackMsg =
+					isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string" && unwrappedErr.message.trim()
+						? unwrappedErr.message.trim()
+						: msg;
+				msg = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
 			} catch (parseErr) {
 				clientLogger.warn("[waybillPostingUtils] postWaybill error JSON parse failed", {
 					status: res.status,

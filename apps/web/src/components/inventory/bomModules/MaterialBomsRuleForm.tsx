@@ -16,6 +16,50 @@ export interface MaterialBomsRuleFormProps {
 	readonly onClose: () => void;
 	readonly onChangeModalState: (next: ProcedureRuleModalState) => void;
 	readonly onOpenCatalog: () => void;
+	readonly initialShowRequiredErrors?: boolean | undefined;
+}
+
+export interface SubmitMaterialBomsRuleParams {
+	readonly modalState: Pick<ProcedureRuleModalState, "serviceId" | "inventoryItemId">;
+	readonly preventDefault: () => void;
+	readonly setShowRequiredErrors: (next: boolean) => void;
+	readonly onSave: () => void;
+	readonly focusTarget?: ((testId: string) => void) | undefined;
+}
+
+export function submitMaterialBomsRuleSelection({
+	modalState,
+	preventDefault,
+	setShowRequiredErrors,
+	onSave,
+	focusTarget,
+}: SubmitMaterialBomsRuleParams): boolean {
+	const missingService = !modalState.serviceId;
+	const missingItem = !modalState.inventoryItemId;
+	if (missingService || missingItem) {
+		preventDefault();
+		setShowRequiredErrors(true);
+		showToast(
+			missingService && missingItem
+				? "Выберите услугу прейскуранта и складской материал"
+				: missingService
+					? "Выберите услугу из прейскуранта"
+					: "Выберите складской материал на складе",
+			"error",
+		);
+		const focusTestId = missingService ? "material-bom-service-select" : "material-bom-item-select";
+		if (focusTarget) {
+			focusTarget(focusTestId);
+		} else if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+			const el = document.querySelector(`[data-testid="${focusTestId}"]`);
+			if (el instanceof HTMLElement) {
+				el.focus({ preventScroll: true });
+			}
+		}
+		return false;
+	}
+	onSave();
+	return true;
 }
 
 export const MaterialBomsRuleForm: React.FC<MaterialBomsRuleFormProps> = ({
@@ -27,33 +71,17 @@ export const MaterialBomsRuleForm: React.FC<MaterialBomsRuleFormProps> = ({
 	onClose,
 	onChangeModalState,
 	onOpenCatalog,
+	initialShowRequiredErrors = false,
 }) => {
-	const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+	const [showRequiredErrors, setShowRequiredErrors] = useState(initialShowRequiredErrors);
 
 	const handleSubmit = (e: React.FormEvent) => {
-		const missingService = !modalState.serviceId;
-		const missingItem = !modalState.inventoryItemId;
-		if (missingService || missingItem) {
-			e.preventDefault();
-			setShowRequiredErrors(true);
-			showToast(
-				missingService && missingItem
-					? "Выберите услугу прейскуранта и складской материал"
-					: missingService
-						? "Выберите услугу из прейскуранта"
-						: "Выберите складской материал на складе",
-				"error",
-			);
-			if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-				const focusTestId = missingService ? "material-bom-service-select" : "material-bom-item-select";
-				const focusTarget = document.querySelector(`[data-testid="${focusTestId}"]`);
-				if (focusTarget instanceof HTMLElement) {
-					focusTarget.focus({ preventScroll: true });
-				}
-			}
-			return;
-		}
-		onSave(e);
+		submitMaterialBomsRuleSelection({
+			modalState,
+			preventDefault: () => e.preventDefault(),
+			setShowRequiredErrors,
+			onSave: () => onSave(e),
+		});
 	};
 
 	return (

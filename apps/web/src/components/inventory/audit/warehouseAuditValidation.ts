@@ -1,4 +1,5 @@
 import { kopecksToRubles } from "@dental/shared";
+import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import type {
 	AuditWriteoffLineItem,
 	WarehouseAuditWriteoffAct,
@@ -50,6 +51,7 @@ export function validateInventoryAuditDraft(doc: Partial<WarehouseInventoryAudit
 export function generateAuditWriteoffActFromInventory(
 	doc: WarehouseInventoryAuditDocument,
 	customReason?: string,
+	clinicTimezone?: string | null,
 ): WarehouseAuditWriteoffAct {
 	const expiredLines = doc.items.filter(
 		(it) => it.isWriteoffRequired || it.fefoStatus === "expired" || it.daysUntilExpiration <= 0,
@@ -75,7 +77,7 @@ export function generateAuditWriteoffActFromInventory(
 
 	return {
 		actNumber: `АКТ-СПИС-${doc.documentNumber.replace(/[^0-9a-zA-Zа-яА-Я-]/g, "")}`,
-		actDate: doc.auditDate || new Date().toISOString().slice(0, 10),
+		actDate: doc.auditDate || getInventoryClinicTodayYmd(clinicTimezone),
 		inventoryDocNumber: doc.documentNumber, organizationNameRu: doc.organizationNameRu,
 		organizationOkpo: doc.organizationOkpo, organizationInn: doc.organizationInn,
 		warehouseNameRu: doc.warehouseNameRu, molFullName: doc.molFullName, molPosition: doc.molPosition,

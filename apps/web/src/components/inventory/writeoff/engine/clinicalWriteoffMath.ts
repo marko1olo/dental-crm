@@ -1,4 +1,5 @@
 import { type Kopecks, multiplyKopecks, kopecksToRubles as sharedKopecksToRubles } from "@dental/shared";
+import { getInventoryClinicTodayYmd } from "../../clinicDateHelpers.js";
 
 export function calculateLineCostKopecks(
 	unitCostKopecks: Kopecks,
@@ -17,7 +18,7 @@ export function kopecksToRubles(kopecks: Kopecks): number {
 
 export function getDaysUntilExpiration(
 	expirationDateIso: string,
-	referenceDateIso: string = new Date().toISOString().slice(0, 10),
+	referenceDateIso: string = getInventoryClinicTodayYmd(),
 ): number {
 	if (!expirationDateIso) return 9999;
 	const expTime = new Date(`${expirationDateIso}T00:00:00Z`).getTime();

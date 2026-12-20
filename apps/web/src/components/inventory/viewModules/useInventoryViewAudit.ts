@@ -4,6 +4,10 @@ import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandle
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
+import {
+	getInventoryClinicTodayYmd,
+	resolveInventoryClinicPrintMeta,
+} from "../clinicDateHelpers.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import {
 	computeAuditLineItem, DEFAULT_COMMISSION_MEMBERS, DEFAULT_INVENTORY_ITEMS_PRESET,
@@ -17,13 +21,16 @@ export function useInventoryViewAudit(
 	fetchItems: () => Promise<void> | void,
 ) {
 	const auditInitialDoc: WarehouseInventoryAuditDocument = useMemo(() => {
-		const auditDate = new Date().toISOString().slice(0, 10);
+		const auditDate = getInventoryClinicTodayYmd();
 		const isDemo = isDemoShowcaseMode();
-		const clinicNameRu = isDemo ? "ООО «ДЕНТЕ КЛИНИК»" : "";
-		const clinicInn = isDemo ? "7701987654" : "";
+		const clinicMeta = resolveInventoryClinicPrintMeta();
+		const clinicNameRu = clinicMeta.hasClinicName
+			? clinicMeta.clinicName
+			: "";
+		const clinicInn = clinicMeta.inn || "";
 		if (!items || items.length === 0) {
 			return {
-				id: `audit-${Date.now()}`, documentNumber: `АКТ-ИНВ-${new Date().toISOString().slice(0, 7).replace("-", "/")}-001`,
+				id: `audit-${Date.now()}`, documentNumber: `АКТ-ИНВ-${auditDate.slice(0, 7).replace("-", "/")}-001`,
 				orderNumber: "", orderDate: auditDate, auditStartDate: auditDate, auditEndDate: auditDate, auditDate,
 				branchId: organizationId, branchNameRu: "Центральное отделение", warehouseNameRu: "Главный склад расходных материалов",
 				molFullName: "Ответственный сотрудник", molPosition: "Старшая медсестра / Администратор", status: "reconciliation" as const,
@@ -41,7 +48,7 @@ export function useInventoryViewAudit(
 		}, auditDate));
 
 		return {
-			id: `audit-${Date.now()}`, documentNumber: `АКТ-ИНВ-${new Date().toISOString().slice(0, 7).replace("-", "/")}-001`,
+			id: `audit-${Date.now()}`, documentNumber: `АКТ-ИНВ-${auditDate.slice(0, 7).replace("-", "/")}-001`,
 			orderNumber: "", orderDate: auditDate, auditStartDate: auditDate, auditEndDate: auditDate, auditDate,
 			branchId: organizationId, branchNameRu: "Центральное отделение", warehouseNameRu: "Главный склад расходных материалов",
 			molFullName: "Ответственный сотрудник", molPosition: "Старшая медсестра / Администратор", status: "reconciliation" as const,

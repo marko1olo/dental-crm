@@ -1,3 +1,4 @@
+import { getInventoryClinicTodayYmd } from "../../clinicDateHelpers.js";
 import type {
 	CabinetStockBatch,
 	DiscrepancyReasonCode,
@@ -25,7 +26,7 @@ export function aggregateWriteoffFromServices(
 	completedServices: readonly CompletedClinicalService[],
 	stockBatches: readonly CabinetStockBatch[] = DENTAL_CABINET_STOCK_PRESETS,
 	cabinetId?: string,
-	referenceDateIso: string = new Date().toISOString().slice(0, 10),
+	referenceDateIso: string = getInventoryClinicTodayYmd(),
 ): ClinicalWriteoffLine[] {
 	const lines: ClinicalWriteoffLine[] = [];
 

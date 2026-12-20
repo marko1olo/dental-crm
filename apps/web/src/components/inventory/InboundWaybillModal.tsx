@@ -1,6 +1,10 @@
 import { Box, CheckCircle2, FileDown, Printer, Zap } from "lucide-react";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { escapeCsvCell, generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	extractErrorMessageFromPayload,
+	unwrapApiEnvelope,
+} from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
@@ -12,11 +16,17 @@ import {
 	DenteStatusBanner,
 	ResponsiveModalSurface,
 } from "../ui/index.js";
+import { useAppStore } from "../../store/appStore.js";
 import { InboundWaybillItemsTable } from "./InboundWaybillItemsTable.js";
-import { CANONICAL_DENTAL_SUPPLIERS } from "./acceptanceWaybills/acceptanceCanonicalSuppliers.js";
+import { getCanonicalDentalSuppliers } from "./acceptanceWaybills/acceptanceCanonicalSuppliers.js";
 import { generateAcceptanceWaybillHtml } from "./acceptanceWaybills/acceptanceWaybillPrintDocument.js";
 import { createWaybillItem } from "./acceptanceWaybills/acceptanceWaybillItemFactory.js";
 import type { AcceptanceWaybillDocument } from "./acceptanceWaybillsTypes.js";
+import {
+	getInventoryClinicTodayYmd,
+	resolveInventoryClinicPrintMeta,
+	shiftInventoryCalendarDay,
+} from "./clinicDateHelpers.js";
 
 function printHtmlViaHiddenIframe(htmlContent: string, documentTitle = "Приходная накладная"): void {
 	if (typeof document === "undefined") return;
@@ -113,7 +123,7 @@ export interface InboundWaybillModalProps {
 export type WarehouseInboundInvoiceModalProps = InboundWaybillModalProps;
 export type AcceptanceWaybillsModalProps = InboundWaybillModalProps;
 
-const DEFAULT_SUPPLIERS = CANONICAL_DENTAL_SUPPLIERS.map((s) => s.name);
+const DEFAULT_SUPPLIERS = getCanonicalDentalSuppliers(true).map((s) => s.name);
 
 const PRESETS = [
 	{ label: "Септанест", items: [{ name: "Септанест с адреналином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 5400, unit: "упак", lot: "SEPT-2026-A", exp: "2028-12-31" }] },
@@ -122,19 +132,24 @@ const PRESETS = [
 	{ label: "ProTaper", items: [{ name: "ProTaper Gold ассорти", quantity: 5, priceRub: 2900, unit: "упак", lot: "PTG-2026-G", exp: "2029-01-31" }] },
 ];
 
-function buildInitialInvoiceNumber(initialWaybill?: InitialWaybillData): string {
-	return initialWaybill?.waybillNumber || `Приходная накладная № ${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-1`;
+function buildInitialInvoiceNumber(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): string {
+	return initialWaybill?.waybillNumber || `Приходная накладная № ${getInventoryClinicTodayYmd(clinicTimezone).replace(/-/g, "")}-1`;
 }
 
 function buildInitialSupplierName(initialWaybill?: InitialWaybillData): string {
 	return initialWaybill?.supplier?.name || initialWaybill?.supplierName || "";
 }
 
-function buildInitialReceiptDate(initialWaybill?: InitialWaybillData): string {
-	return initialWaybill?.receiptDate || new Date().toISOString().slice(0, 10);
+function buildInitialReceiptDate(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): string {
+	return initialWaybill?.receiptDate || getInventoryClinicTodayYmd(clinicTimezone);
 }
 
-function buildInitialLines(initialWaybill?: InitialWaybillData): InboundInvoiceItem[] {
+function buildInitialLines(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): InboundInvoiceItem[] {
+	const defaultExpiryYmd = shiftInventoryCalendarDay(
+		getInventoryClinicTodayYmd(clinicTimezone),
+		365,
+		clinicTimezone,
+	);
 	if (initialWaybill?.items?.length) {
 		return initialWaybill.items.map((it, idx: number) => ({
 			id: it.id || `line-${idx}`,
@@ -145,7 +160,7 @@ function buildInitialLines(initialWaybill?: InitialWaybillData): InboundInvoiceI
 			priceKopecks: Number(it.unitPriceKopecks || (it.unitCostRub ? rublesToKopecks(Number(it.unitCostRub)) : 0)) || 0,
 			unit: it.unit || "шт.",
 			lotNumber: it.batchNumber || it.lotNumber || it.lot || `LOT-${idx + 1}`,
-			expirationDate: it.expirationDate || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+			expirationDate: it.expirationDate || defaultExpiryYmd,
 		}));
 	}
 	return [
@@ -157,7 +172,7 @@ function buildInitialLines(initialWaybill?: InitialWaybillData): InboundInvoiceI
 			priceKopecks: 0,
 			unit: "шт.",
 			lotNumber: "",
-			expirationDate: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+			expirationDate: defaultExpiryYmd,
 		},
 	];
 }
@@ -173,16 +188,20 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	getHeaders,
 }) => {
 	const defaultId = useId();
-	const [invoiceNumber, setInvoiceNumber] = useState(() => buildInitialInvoiceNumber(initialWaybill));
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const clinicPrintMeta = resolveInventoryClinicPrintMeta();
+	const [invoiceNumber, setInvoiceNumber] = useState(() => buildInitialInvoiceNumber(initialWaybill, clinicTimezone));
 	const [supplierName, setSupplierName] = useState(() => buildInitialSupplierName(initialWaybill));
-	const [receiptDate, setReceiptDate] = useState(() => buildInitialReceiptDate(initialWaybill));
+	const [receiptDate, setReceiptDate] = useState(() => buildInitialReceiptDate(initialWaybill, clinicTimezone));
 	const [isPosting, setIsPosting] = useState(false);
 	const [errorBanner, setErrorBanner] = useState<string | null>(null);
 	const [isAddingNewItem, setIsAddingNewItem] = useState(false);
 	const [newItemName, setNewItemName] = useState("");
 	const [newItemUnit, setNewItemUnit] = useState("шт.");
 	const [newItemCost, setNewItemCost] = useState("1000");
-	const [lines, setLines] = useState<InboundInvoiceItem[]>(() => buildInitialLines(initialWaybill));
+	const [lines, setLines] = useState<InboundInvoiceItem[]>(() => buildInitialLines(initialWaybill, clinicTimezone));
 
 	const wasOpenRef = useRef(false);
 
@@ -191,10 +210,10 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		const justClosed = !isOpen && wasOpenRef.current;
 		wasOpenRef.current = isOpen;
 		if (!justOpened && !justClosed) return;
-		setInvoiceNumber(buildInitialInvoiceNumber(initialWaybill));
+		setInvoiceNumber(buildInitialInvoiceNumber(initialWaybill, clinicTimezone));
 		setSupplierName(buildInitialSupplierName(initialWaybill));
-		setReceiptDate(buildInitialReceiptDate(initialWaybill));
-		setLines(buildInitialLines(initialWaybill));
+		setReceiptDate(buildInitialReceiptDate(initialWaybill, clinicTimezone));
+		setLines(buildInitialLines(initialWaybill, clinicTimezone));
 		setErrorBanner(null);
 		setIsAddingNewItem(false);
 		setNewItemName("");
@@ -284,14 +303,19 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	};
 
 	const handlePrintWaybill = () => {
-		const supplierObj = CANONICAL_DENTAL_SUPPLIERS.find(
+		const supplierObj = getCanonicalDentalSuppliers().find(
 			(s) => s.name.toLowerCase() === supplierName.toLowerCase(),
 		) || {
 			id: `sup-${supplierName || "custom"}`,
-			name: supplierName || "Стоматологический поставщик",
+			name: supplierName || "Поставщик не указан",
 			inn: "",
 			isPreferred: false,
 		};
+		const defaultExpiryYmd = shiftInventoryCalendarDay(
+			getInventoryClinicTodayYmd(clinicTimezone),
+			365,
+			clinicTimezone,
+		);
 
 		const waybillDoc: AcceptanceWaybillDocument = {
 			id: `wb-print-${Date.now()}`,
@@ -310,7 +334,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 					category: "Расходные",
 					unit: l.unit || "шт.",
 					batchNumber: l.lotNumber || `LOT-${idx + 1}`,
-					expirationDate: l.expirationDate || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+					expirationDate: l.expirationDate || defaultExpiryYmd,
 					quantity: qty,
 					unitPriceKopecks: costKopecks,
 					vatRate: 0,
@@ -399,25 +423,20 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				let errorMessage = "Ошибка проведения накладной";
 				try {
 					const errorJson: unknown = await res.json();
-					if (errorJson && typeof errorJson === "object") {
-						const errObj = "error" in errorJson && typeof errorJson.error === "string"
-							? errorJson.error
-							: "message" in errorJson && typeof errorJson.message === "string"
-								? errorJson.message
-								: null;
-						if (errObj) errorMessage = errObj;
-					}
+					errorMessage = extractErrorMessageFromPayload(errorJson, errorMessage, res.status);
 				} catch (parseErr) {
 					clientLogger.warn("[InboundWaybillModal] Failed to parse error JSON", parseErr, { module: "Inventory" });
 					errorMessage = `Ошибка сервера (${res.status} ${res.statusText})`;
 				}
+				clientLogger.warn("[InboundWaybillModal] Acceptance waybill rejected", { status: res.status }, { module: "Inventory" });
 				setErrorBanner(errorMessage);
 				return;
 			}
 
 			let resData: unknown = payload;
 			try {
-				resData = await res.json();
+				const rawSuccess: unknown = await res.json();
+				resData = unwrapApiEnvelope(rawSuccess);
 			} catch (parseErr) {
 				clientLogger.warn("[InboundWaybillModal] Non-JSON success response; falling back to submitted payload", parseErr, { module: "Inventory" });
 			}
@@ -488,6 +507,11 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		>
 			<div data-testid="warehouse-inbound-invoice-modal" className="space-y-4">
 				<DenteStatusBanner visible={Boolean(errorBanner)} tone="warning" message={errorBanner} />
+				<DenteStatusBanner
+					visible={!clinicPrintMeta.hasClinicName || !clinicPrintMeta.hasInn}
+					tone="info"
+					message="Заполните реквизиты в Настройках клиники (название и ИНН), чтобы они подставлялись в печатную накладную"
+				/>
 				<DenteStatusBanner
 					visible={Boolean(negativeItem)}
 					tone="warning"

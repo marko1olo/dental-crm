@@ -1,4 +1,9 @@
 import { formatKopecksToRubles } from "@dental/shared";
+import {
+	escapeHtmlText,
+	type InventoryClinicPrintInfo,
+	resolveInventoryClinicPrintMeta,
+} from "../clinicDateHelpers.js";
 import type { AcceptanceWaybillDocument } from "../acceptanceWaybillsTypes.js";
 
 /**
@@ -7,10 +12,26 @@ import type { AcceptanceWaybillDocument } from "../acceptanceWaybillsTypes.js";
  */
 export function generateAcceptanceWaybillHtml(
 	waybill: AcceptanceWaybillDocument,
-	clinicInfo?: { readonly nameRu?: string | undefined; readonly inn?: string | undefined },
+	clinicInfo?: InventoryClinicPrintInfo,
 ): string {
-	const clinicName = clinicInfo?.nameRu || "Стоматологическая клиника DENTE";
-	const clinicInn = clinicInfo?.inn || "7701987654";
+	const meta = resolveInventoryClinicPrintMeta(clinicInfo);
+	const clinicNameEsc = escapeHtmlText(meta.clinicName);
+	const clinicInnDisplay = meta.inn ? escapeHtmlText(meta.inn) : "___________ (не указан)";
+	const clinicRequisitesTail = [
+		meta.kpp ? `КПП ${escapeHtmlText(meta.kpp)}` : "",
+		meta.ogrn ? `ОГРН ${escapeHtmlText(meta.ogrn)}` : "",
+		meta.address ? `адрес: ${escapeHtmlText(meta.address)}` : "",
+		meta.phone ? `тел.: ${escapeHtmlText(meta.phone)}` : "",
+	]
+		.filter(Boolean)
+		.join(", ");
+	const supplierNameEsc = escapeHtmlText(waybill.supplier.name || "Поставщик не указан");
+	const supplierInnDisplay = waybill.supplier.inn ? escapeHtmlText(waybill.supplier.inn) : "___________";
+	const warehouseNameEsc = escapeHtmlText(waybill.warehouseName);
+	const waybillNumberEsc = escapeHtmlText(waybill.waybillNumber);
+	const receiptDateEsc = escapeHtmlText(waybill.receiptDate);
+	const receiverPosEsc = escapeHtmlText(waybill.receiverPosition);
+	const receiverNameEsc = escapeHtmlText(waybill.receiverFullName);
 
 	const rows = waybill.items.map((item, idx) => {
 		const subtotalRub = formatKopecksToRubles(item.lineSubtotalKopecks);
@@ -22,10 +43,10 @@ export function generateAcceptanceWaybillHtml(
 		<tr>
 			<td style="text-align:center; padding:4px 6px; border:1px solid #000;">${idx + 1}</td>
 			<td style="padding:4px 6px; border:1px solid #000;">
-				<strong>${item.name}</strong><br>
-				<span style="font-size:10px; color:#444;">Серия/партия: ${item.batchNumber} | Срок: ${item.expirationDate} | ${item.category}</span>
+				<strong>${escapeHtmlText(item.name)}</strong><br>
+				<span style="font-size:10px; color:#444;">Серия/партия: ${escapeHtmlText(item.batchNumber)} | Срок: ${escapeHtmlText(item.expirationDate)} | ${escapeHtmlText(item.category)}</span>
 			</td>
-			<td style="text-align:center; padding:4px 6px; border:1px solid #000;">${item.unit}</td>
+			<td style="text-align:center; padding:4px 6px; border:1px solid #000;">${escapeHtmlText(item.unit)}</td>
 			<td style="text-align:right; padding:4px 6px; border:1px solid #000;">${item.quantity}</td>
 			<td style="text-align:right; padding:4px 6px; border:1px solid #000;">${unitPriceRub}</td>
 			<td style="text-align:right; padding:4px 6px; border:1px solid #000;">${subtotalRub}</td>
@@ -36,7 +57,7 @@ export function generateAcceptanceWaybillHtml(
 	}).join("");
 
 	return `<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>Приходная накладная материалов № ${waybill.waybillNumber}</title>
+<html lang="ru"><head><meta charset="utf-8"><title>Приходная накладная материалов № ${waybillNumberEsc}</title>
 <style>
 body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #000; margin: 20px; line-height: 1.25; }
 table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10pt; }
@@ -47,17 +68,17 @@ th { background: #f0f0f0; border: 1px solid #000; padding: 4px; font-weight: bol
 @media print { body { margin: 10mm; } }
 </style></head><body>
 <div style="text-align:right; font-size:9pt; margin-bottom:10px; color:#666;">
-Приходная накладная материалов клиники • Стоматология DENTE
+Приходная накладная материалов клиники • ${clinicNameEsc}
 </div>
 <table class="header-table">
-<tr><td style="width:15%;"><strong>Грузоотправитель:</strong></td><td>${waybill.supplier.name}, ИНН ${waybill.supplier.inn || "—"}</td></tr>
-<tr><td><strong>Поставщик:</strong></td><td>${waybill.supplier.name}, ИНН ${waybill.supplier.inn || "—"}</td></tr>
-<tr><td><strong>Плательщик:</strong></td><td>${clinicName}, ИНН ${clinicInn}</td></tr>
-<tr><td><strong>Грузополучатель:</strong></td><td>${clinicName}, Склад: ${waybill.warehouseName}</td></tr>
+<tr><td style="width:15%;"><strong>Грузоотправитель:</strong></td><td>${supplierNameEsc}, ИНН ${supplierInnDisplay}</td></tr>
+<tr><td><strong>Поставщик:</strong></td><td>${supplierNameEsc}, ИНН ${supplierInnDisplay}</td></tr>
+<tr><td><strong>Плательщик:</strong></td><td>${clinicNameEsc}, ИНН ${clinicInnDisplay}${clinicRequisitesTail ? `, ${clinicRequisitesTail}` : ""}</td></tr>
+<tr><td><strong>Грузополучатель:</strong></td><td>${clinicNameEsc}, Склад: ${warehouseNameEsc}</td></tr>
 </table>
 <div style="margin: 15px 0 10px 0; text-align: center;">
-<h2 style="margin: 0; font-size: 14pt;">ПРИХОДНАЯ НАКЛАДНАЯ МАТЕРИАЛОВ № ${waybill.waybillNumber}</h2>
-<div style="font-size: 11pt; font-weight: bold;">от ${waybill.receiptDate} г.</div>
+<h2 style="margin: 0; font-size: 14pt;">ПРИХОДНАЯ НАКЛАДНАЯ МАТЕРИАЛОВ № ${waybillNumberEsc}</h2>
+<div style="font-size: 11pt; font-weight: bold;">от ${receiptDateEsc} г.</div>
 </div>
 <table><thead><tr>
 <th style="width:4%;">№</th><th style="width:38%;">Товар (наименование, серия, срок годности)</th><th style="width:6%;">Ед.</th>
@@ -73,7 +94,7 @@ th { background: #f0f0f0; border: 1px solid #000; padding: 4px; font-weight: bol
 </tr></tbody></table>
 <table class="signatures"><tr>
 <td style="width:50%;"><strong>Отпустил (Поставщик):</strong><br><br>_________________ / _________________ /<br><span style="font-size:8pt; color:#666;">подпись, расшифровка</span></td>
-<td style="width:50%;"><strong>Принял (Получатель):</strong><br><br>${waybill.receiverPosition} ______________ / ${waybill.receiverFullName} /<br><span style="font-size:8pt; color:#666;">подпись, расшифровка (Ответственный сотрудник)</span></td>
+<td style="width:50%;"><strong>Принял (Получатель):</strong><br><br>${receiverPosEsc} ______________ / ${receiverNameEsc} /<br><span style="font-size:8pt; color:#666;">подпись, расшифровка (Ответственный сотрудник)</span></td>
 </tr></table></body></html>`;
 }
 

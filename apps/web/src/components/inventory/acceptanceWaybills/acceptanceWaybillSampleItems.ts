@@ -1,12 +1,11 @@
+import { getInventoryClinicTodayYmd, shiftInventoryCalendarDay } from "../clinicDateHelpers.js";
 import type { AcceptanceWaybillItem } from "../acceptanceWaybillsTypes.js";
 import { createWaybillItem } from "./acceptanceWaybillItemFactory.js";
 
 export function getSampleDentalWaybillItems(receiptDateIso: string): AcceptanceWaybillItem[] {
-	const getFutureDate = (monthsAhead: number) => {
-		const d = new Date(receiptDateIso);
-		d.setMonth(d.getMonth() + monthsAhead);
-		return d.toISOString().slice(0, 10);
-	};
+	const baseYmd = getInventoryClinicTodayYmd(undefined, receiptDateIso);
+	const getFutureDate = (monthsAhead: number) =>
+		shiftInventoryCalendarDay(baseYmd, monthsAhead * 30);
 
 	return [
 		createWaybillItem({

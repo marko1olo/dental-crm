@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
 import {
+	getInventoryClinicTodayYmd,
+	resolveInventoryClinicPrintMeta,
+} from "../clinicDateHelpers.js";
+import {
 	DEFAULT_COMMISSION_MEMBERS,
 	DEFAULT_INVENTORY_ITEMS_PRESET,
 	SOLO_DOCTOR_COMMISSION_MEMBERS,
@@ -39,12 +43,14 @@ export function useWarehouseAuditState({
 	onAuditWriteoffGenerated,
 	onTorg16Generated,
 }: UseWarehouseAuditStateProps) {
+	const todayYmd = getInventoryClinicTodayYmd();
+	const clinicMeta = resolveInventoryClinicPrintMeta();
 	const [docNumber, setDocNumber] = useState<string>(
-		() => initialDocument?.documentNumber || `АКТ-ИНВ-${new Date().toISOString().slice(0, 7).replace("-", "/")}-001`,
+		() => initialDocument?.documentNumber || `АКТ-ИНВ-${todayYmd.slice(0, 7).replace("-", "/")}-001`,
 	);
 	const [orderNumber] = useState<string>(initialDocument?.orderNumber || "");
-	const [orderDate] = useState<string>(initialDocument?.orderDate || new Date().toISOString().slice(0, 10));
-	const [auditDate] = useState<string>(initialDocument?.auditDate || new Date().toISOString().slice(0, 10));
+	const [orderDate] = useState<string>(initialDocument?.orderDate || todayYmd);
+	const [auditDate] = useState<string>(initialDocument?.auditDate || todayYmd);
 	const [branchNameRu] = useState<string>(initialDocument?.branchNameRu || "Центральный распределительный склад (ЦС)");
 	const [warehouseNameRu] = useState<string>(initialDocument?.warehouseNameRu || "Главный склад расходных материалов");
 	const [molFullName] = useState<string>(initialDocument?.molFullName || "Ответственный сотрудник");
@@ -94,9 +100,14 @@ export function useWarehouseAuditState({
 		branchId: initialDocument?.branchId || "branch-main", branchNameRu, warehouseNameRu,
 		molFullName, molPosition, status, commission, items, totals,
 		notes: initialDocument?.notes,
-		organizationNameRu: initialDocument?.organizationNameRu || 'ООО "ДЕНТЕ КЛИНИК"',
+		organizationNameRu:
+			initialDocument?.organizationNameRu ||
+			(clinicMeta.hasClinicName ? clinicMeta.clinicName : isDemoShowcaseMode() ? 'ООО "ДЕНТЕ КЛИНИК"' : ""),
 		organizationOkpo: initialDocument?.organizationOkpo || "",
-		organizationInn: initialDocument?.organizationInn || "7701234567",
+		organizationInn:
+			initialDocument?.organizationInn ||
+			clinicMeta.inn ||
+			(isDemoShowcaseMode() ? "7701234567" : ""),
 	}), [
 		initialDocument?.id, initialDocument?.auditStartDate, initialDocument?.auditEndDate, initialDocument?.branchId,
 		initialDocument?.notes, initialDocument?.organizationNameRu, initialDocument?.organizationOkpo, initialDocument?.organizationInn,
