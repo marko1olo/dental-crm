@@ -97,6 +97,8 @@ export interface BotTestingStepProps {
 	activeChannel: BotChannelType;
 	botUsername: string;
 	liveNotice: string | null;
+	clinicAddress: string;
+	clinicPhone: string;
 	onLaunchLiveBot: () => void;
 	onDownloadZip: () => void;
 	pluginBooking: boolean;

@@ -71,8 +71,8 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		const entries = generateBotSourceEntries({
 			channel: "telegram",
 			clinicName: "DENTE VIP Clinic",
-			clinicAddress: "Кутузовский проспект, 24",
-			clinicPhone: "+7 (999) 000-00-00",
+			clinicAddress: "ул. Примерная, 10",
+			clinicPhone: "+7 (495) 000-00-01",
 			botToken: "7123456789:AAH1bK_test_token",
 			botUsername: "dente_vip_bot",
 			welcomeText: "Добро пожаловать в DENTE VIP!",

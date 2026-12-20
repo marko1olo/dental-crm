@@ -159,14 +159,16 @@ export function generateBotSourceEntries(options: BotZipOptions): BotZipFileEntr
 	const {
 		channel,
 		clinicName,
-		clinicAddress = "Кутузовский проспект, 24",
-		clinicPhone = "+7 (999) 000-00-00",
+		clinicAddress = "",
+		clinicPhone = "",
 		botToken,
 		botUsername = "clinic_bot",
 		welcomeText,
 		enabledPlugins,
 		serverWebhookUrl = "https://crm.dente-clinic.ru/api/webhooks/bot",
 	} = options;
+	const trimmedAddress = clinicAddress.trim();
+	const trimmedPhone = clinicPhone.trim();
 
 	const channelTitle =
 		channel === "telegram"
@@ -211,8 +213,8 @@ PORT=3000
 BOT_CHANNEL=${channel}
 BOT_TOKEN=${botToken || "your_bot_token_here"}
 CLINIC_NAME=${clinicName}
-CLINIC_PHONE=${clinicPhone}
-CLINIC_ADDRESS=${clinicAddress}
+CLINIC_PHONE=${trimmedPhone}
+CLINIC_ADDRESS=${trimmedAddress}
 DENTE_CRM_WEBHOOK_URL=${serverWebhookUrl}
 CRM_SYNC_SECRET=dente_secret_${Math.random().toString(36).slice(2, 10)}
 `;
@@ -284,9 +286,9 @@ const app = express();
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const CLINIC_NAME = process.env.CLINIC_NAME || '${clinicName}';
-const CLINIC_PHONE = process.env.CLINIC_PHONE || '${clinicPhone}';
-const CLINIC_ADDRESS = process.env.CLINIC_ADDRESS || '${clinicAddress}';
+const CLINIC_NAME = process.env.CLINIC_NAME || ${JSON.stringify(clinicName)};
+const CLINIC_PHONE = process.env.CLINIC_PHONE || ${JSON.stringify(trimmedPhone)};
+const CLINIC_ADDRESS = process.env.CLINIC_ADDRESS || ${JSON.stringify(trimmedAddress)};
 const WELCOME_TEXT = ${JSON.stringify(welcomeText)};
 const logBotEvent = (event, payload) => {
   process.stdout.write(JSON.stringify({ ts: new Date().toISOString(), event, ...(payload !== undefined ? { payload } : {}) }) + '\\n');
@@ -324,8 +326,8 @@ app.listen(PORT, () => {
 			schemaVersion: "2.0",
 			channel,
 			clinicName,
-			clinicAddress,
-			clinicPhone,
+			clinicAddress: trimmedAddress,
+			clinicPhone: trimmedPhone,
 			botUsername,
 			welcomeText,
 			enabledPlugins,

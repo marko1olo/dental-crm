@@ -1,5 +1,6 @@
 import { useState, useEffect, useId, useMemo } from "react";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
+import { useAppStore } from "../../../../store/appStore";
 import { CLINICAL_BOT_PRESETS, type BotPreset, type BotTone } from "../telegramBotPresets";
 import { downloadBotSourceZip } from "../botZipGenerator";
 import type { BotChannelType } from "../BotMessagePreviewCard";
@@ -106,11 +107,19 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 	const [presetId, setPresetId] = useState<BotPreset["id"]>(selectedPresetId);
 	const activePreset = CLINICAL_BOT_PRESETS[presetId];
 
+	const profileClinicName = useAppStore((s) => s.clinicProfileDraft?.clinicName);
+	const profileClinicAddress = useAppStore((s) => s.clinicProfileDraft?.address);
+	const profileClinicPhone = useAppStore((s) => s.clinicProfileDraft?.phone);
+
 	const [clinicName, setClinicName] = useState<string>(
-		externalClinicName || activePreset.headerTitle,
+		externalClinicName || profileClinicName?.trim() || activePreset.headerTitle,
 	);
-	const [clinicAddress, setClinicAddress] = useState<string>("Кутузовский проспект, 24");
-	const [clinicPhone, setClinicPhone] = useState<string>("+7 (999) 000-00-00");
+	const [clinicAddress, setClinicAddress] = useState<string>(
+		profileClinicAddress?.trim() || "",
+	);
+	const [clinicPhone, setClinicPhone] = useState<string>(
+		profileClinicPhone?.trim() || "",
+	);
 	const [welcomeText, setWelcomeText] = useState<string>(
 		externalWelcomeText || activePreset.defaultWelcomeText,
 	);
@@ -157,6 +166,20 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 	const [isLaunching, setIsLaunching] = useState<boolean>(false);
 	const [liveNotice, setLiveNotice] = useState<string | null>(null);
 	const [liveLeads, setLiveLeads] = useState<BotLeadItem[]>(DEFAULT_LEADS);
+
+	useEffect(() => {
+		const trimmed = profileClinicAddress?.trim();
+		if (trimmed) {
+			setClinicAddress((prev) => (prev.trim() === "" ? trimmed : prev));
+		}
+	}, [profileClinicAddress]);
+
+	useEffect(() => {
+		const trimmed = profileClinicPhone?.trim();
+		if (trimmed) {
+			setClinicPhone((prev) => (prev.trim() === "" ? trimmed : prev));
+		}
+	}, [profileClinicPhone]);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -272,7 +295,7 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 					? "smiledent_clinic_bot"
 					: activeChannel === "vk"
 						? "vk.com/dente_clinic"
-						: "+7 (999) 000-00-00";
+						: "demo_whatsapp_channel";
 			setBotUsername(fallbackUser);
 			setStatusMessage(`[Демо] Канал ${activeChannel.toUpperCase()} подключен для витрины.`);
 			if (typeof parentProps?.setTelegramBotTokenDraft === "function" && activeChannel === "telegram") {
@@ -463,6 +486,8 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 			activeChannel,
 			botUsername,
 			liveNotice,
+			clinicAddress,
+			clinicPhone,
 			onLaunchLiveBot: handleLaunchLiveBot,
 			onDownloadZip: handleDownloadZip,
 			pluginBooking,
@@ -478,6 +503,8 @@ export function useBotOnboardingState(props: BotOnboardingWizardProps) {
 			activeChannel,
 			botUsername,
 			liveNotice,
+			clinicAddress,
+			clinicPhone,
 			pluginBooking,
 			pluginReminders,
 			pluginReviews,

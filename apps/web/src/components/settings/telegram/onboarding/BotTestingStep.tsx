@@ -1,6 +1,7 @@
 import React from "react";
 import {
 	Activity,
+	AlertTriangle,
 	Download,
 	Play,
 	Radio,
@@ -63,6 +64,8 @@ export function BotTestingStep({
 	activeChannel,
 	botUsername,
 	liveNotice,
+	clinicAddress,
+	clinicPhone,
 	onLaunchLiveBot,
 	onDownloadZip,
 	pluginBooking,
@@ -72,6 +75,10 @@ export function BotTestingStep({
 	pluginAdminChat,
 	liveLeads,
 }: BotTestingStepProps) {
+	const missingContactFields: string[] = [];
+	if (!clinicAddress.trim()) missingContactFields.push("адрес");
+	if (!clinicPhone.trim()) missingContactFields.push("телефон");
+
 	return (
 		<div className="bot-wizard-step-pane">
 			<div className="bot-pane-header">
@@ -129,6 +136,20 @@ export function BotTestingStep({
 						</DenteButton>
 					</div>
 				</div>
+
+				{missingContactFields.length > 0 && (
+					<div
+						className="flex items-start gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-xs text-[var(--ink)]"
+						role="status"
+						data-testid="bot-export-missing-contacts-warning"
+					>
+						<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" aria-hidden="true" />
+						<span>
+							Перед скачиванием архива не заполнены {missingContactFields.join(" и ")} клиники —
+							укажите их в настройках профиля или на шаге 2, иначе поля в файле конфигурации останутся пустыми.
+						</span>
+					</div>
+				)}
 
 				{liveNotice && (
 					<div className="bot-live-notice-alert" role="status">

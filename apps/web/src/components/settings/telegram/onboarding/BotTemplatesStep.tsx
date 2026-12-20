@@ -80,7 +80,7 @@ export function BotTemplatesStep({
 					type="tel"
 					value={clinicPhone}
 					onChange={(e) => onClinicPhoneChange(e.target.value)}
-					placeholder="+7 (999) 000-00-00"
+					placeholder="+7 (___) ___-__-__"
 				/>
 			</div>
 
@@ -90,7 +90,7 @@ export function BotTemplatesStep({
 				type="text"
 				value={clinicAddress}
 				onChange={(e) => onClinicAddressChange(e.target.value)}
-				placeholder="Кутузовский проспект, 24"
+				placeholder="г. ..., ул. ..., д. ..."
 			/>
 
 			{/* Tone of voice quick selector */}
