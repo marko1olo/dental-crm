@@ -10,6 +10,8 @@ import { type SQL, and, eq, isNull, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
 	appointments,
 	documentTemplates,
@@ -66,6 +68,17 @@ export async function registerTemplateRenderAndPreviewRoutes(
 				});
 			}
 			const body = parseResult.data;
+
+			// 152-ФЗ / 323-ФЗ ст. 13: клинические секции бланка (диагноз, жалобы, анамнез,
+			// соматический статус, аллергии, зубная формула) подставляются только сотруднику
+			// с клиническим доступом — тот же гейт, что и на просмотре HTML/PDF документов.
+			const identity = getRequestIdentity(request);
+			const clinicalAccess = evaluateClinicalAccess(identity.role, {
+				clinicalRole: identity.clinicalRole ?? null,
+				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+				specialties: identity.specialties ?? null,
+			});
+			const hasClinicalAccess = clinicalAccess.hasClinicalAccess;
 
 			let org: typeof organizations.$inferSelect | undefined;
 			if (UUID_REGEX.test(organizationId)) {
@@ -208,17 +221,20 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							omsPolicy: adminProfile?.insurancePolicyNumber ?? "",
 							specialNotes: patientRecord.notes ?? "",
 							comment: patientRecord.notes ?? "",
-							somaticStatus:
-								(typeof adminProfileRecord?.["somaticStatus"] === "string"
-									? adminProfileRecord["somaticStatus"]
-									: null) ?? patientRecord.notes ?? "",
-							allergyStatus:
-								typeof adminProfileRecord?.["allergyStatus"] === "string"
-									? adminProfileRecord["allergyStatus"]
+							somaticStatus: hasClinicalAccess
+								? ((typeof adminProfileRecord?.["somaticStatus"] === "string"
+										? adminProfileRecord["somaticStatus"]
+										: null) ?? patientRecord.notes ?? "")
+								: "",
+							allergyStatus: hasClinicalAccess
+								? (typeof adminProfileRecord?.["allergyStatus"] === "string"
+										? adminProfileRecord["allergyStatus"]
+										: "")
 									: "",
-							drugIntolerance:
-								typeof adminProfileRecord?.["drugIntolerance"] === "string"
+							drugIntolerance: hasClinicalAccess
+								? (typeof adminProfileRecord?.["drugIntolerance"] === "string"
 									? adminProfileRecord["drugIntolerance"]
+										: "")
 									: "",
 							gender: adminProfile?.gender,
 							passport: {
@@ -262,7 +278,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 				let appointmentContextData: TemplateExecutionContext["appointment"] =
 					undefined;
 				let clinicalExamContextData: TemplateExecutionContext["clinicalExamination"] =
-					body.clinicalExamination
+					hasClinicalAccess && body.clinicalExamination
 						? {
 								examinationDate: body.clinicalExamination.examinationDate,
 								doctorFullName: body.clinicalExamination.doctorFullName,
@@ -284,7 +300,9 @@ export async function registerTemplateRenderAndPreviewRoutes(
 						: undefined;
 
 				let dentalFormulaContextData: TemplateExecutionContext["dentalFormula"] =
-					body.dentalFormula as TemplateExecutionContext["dentalFormula"];
+					hasClinicalAccess
+						? (body.dentalFormula as TemplateExecutionContext["dentalFormula"])
+						: undefined;
 
 				if (body.visitId && UUID_REGEX.test(body.visitId)) {
 					const [visitRecord] = await tx
@@ -304,8 +322,8 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							date: visitRecord.signedAt ?? visitRecord.createdAt,
 						};
 
-						// Извлечение протокола клинического осмотра из визита
-						if (!clinicalExamContextData) {
+						// Извлечение протокола клинического осмотра из визита (только при клиническом доступе — 152-ФЗ)
+						if (hasClinicalAccess && !clinicalExamContextData) {
 							clinicalExamContextData = {
 								examinationDate: visitRecord.signedAt ?? visitRecord.createdAt,
 								complaints: visitRecord.complaint ?? undefined,
@@ -318,8 +336,8 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							};
 						}
 
-						// Извлечение зубной формулы из черновика визита при наличии
-						if (!dentalFormulaContextData && visitRecord.draftAutosave) {
+						// Извлечение зубной формулы из черновика визита (только при клиническом доступе — 152-ФЗ)
+						if (hasClinicalAccess && !dentalFormulaContextData && visitRecord.draftAutosave) {
 							interface AutosaveDraftStructure {
 								draft?: {
 									quality?: {
