@@ -144,8 +144,47 @@ export async function registerExportRoutes(app: FastifyInstance) {
 					}
 
 					if (format === "pdf") {
-						const dbPatients = await runReadTx((tx) => getPatientsFromDb(orgId, {}, tx));
-						const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
+						// S17-P2-2: PDF-путь тоже батчится keyset-курсором по 500 строк.
+						// В памяти только строки отклика для рендера, не вся картотека.
+						const pdfRows: {
+							id: string;
+							fullName: string;
+							phone: string | null;
+							birthDate: string | null;
+							status: string;
+							balanceRub: number;
+						}[] = [];
+						let pdfCursor: { createdAt: string; id: string } | undefined;
+						while (true) {
+							const batch = await runReadTx((tx) =>
+								getPatientsFromDb(
+									orgId,
+									{
+										limit: EXPORT_BATCH_SIZE,
+										cursor: pdfCursor,
+									},
+									tx,
+								),
+							);
+							if (batch.length === 0) break;
+							for (const p of stripDiagnosisPayload(batch, { strict: true })) {
+								pdfRows.push({
+									id: p.id,
+									fullName: p.fullName,
+									phone: p.phone,
+									birthDate: p.birthDate,
+									status: p.status,
+									balanceRub: p.balanceRub ?? 0,
+								});
+							}
+							if (batch.length < EXPORT_BATCH_SIZE) break;
+							const lastPatient = batch[batch.length - 1];
+							if (!lastPatient) break;
+							pdfCursor = {
+								createdAt: lastPatient.createdAt,
+								id: lastPatient.id,
+							};
+						}
 						const watermarkText = buildExportPdfWatermarkText({
 							actorFullName: armor.actorFullName,
 							timezone: armor.timezone,
@@ -154,21 +193,14 @@ export async function registerExportRoutes(app: FastifyInstance) {
 						const rendered = await renderWatermarkedPatientsPdfExport({
 							watermarkText,
 							watermarkEnabled: armor.watermarkPdfExports,
-							rows: sanitizedPatients.map((p) => ({
-								id: p.id,
-								fullName: p.fullName,
-								phone: p.phone,
-								birthDate: p.birthDate,
-								status: p.status,
-								balanceRub: p.balanceRub ?? 0,
-							})),
+							rows: pdfRows,
 							skipHeadlessBrowser: true,
 						});
 						if (armor.approvalId) {
 							await finalizeExportApprovalStats({
 								organizationId: orgId,
 								approvalId: armor.approvalId,
-								rowsExported: sanitizedPatients.length,
+								rowsExported: pdfRows.length,
 								exportSha256: rendered.sha256,
 								actorUserId: principal.userId,
 								runWriteTx,
@@ -267,30 +299,68 @@ export async function registerExportRoutes(app: FastifyInstance) {
 						return reply.send(csvStream);
 					}
 
-					const dbPatients = await runReadTx((tx) =>
-						getPatientsFromDb(orgId, {}, tx),
-					);
-					const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
-					const data = sanitizedPatients.map((p) => ({
-						id: p.id,
-						fullName: p.fullName,
-						phone: p.phone,
-						birthDate: p.birthDate,
-						status: p.status,
-						notes: p.notes ? sanitizeClinicalString(p.notes, { strict: true }) : null,
-						balanceRub: p.balanceRub ?? 0,
-						balanceKopecks: rublesToKopecks(p.balanceRub ?? 0),
-					}));
+					// S17-P2-2: JSON-путь батчится keyset-курсором по 500 строк — как CSV-путь
+					// этого же маршрута. Полный SELECT картотеки в RAM на больших клиниках
+					// давал кандидат на OOM (Zero-Buffer & Streaming Law, мандат 8t).
+					// В памяти держим только «худые» строки отклика, не сырые ряды БД.
+					const data: {
+						id: string;
+						fullName: string;
+						phone: string | null;
+						birthDate: string | null;
+						status: string;
+						notes: string | null;
+						balanceRub: number;
+						balanceKopecks: number;
+					}[] = [];
+					const jsonHash = crypto.createHash("sha256");
+					let rowsExported = 0;
+					let cursor: { createdAt: string; id: string } | undefined;
+
+					while (true) {
+						const batch = await runReadTx((tx) =>
+							getPatientsFromDb(
+								orgId,
+								{
+									limit: EXPORT_BATCH_SIZE,
+									cursor,
+								},
+								tx,
+							),
+						);
+						if (batch.length === 0) break;
+
+						const sanitizedPatients = stripDiagnosisPayload(batch, { strict: true });
+						for (const p of sanitizedPatients) {
+							data.push({
+								id: p.id,
+								fullName: p.fullName,
+								phone: p.phone,
+								birthDate: p.birthDate,
+								status: p.status,
+								notes: p.notes ? sanitizeClinicalString(p.notes, { strict: true }) : null,
+								balanceRub: p.balanceRub ?? 0,
+								balanceKopecks: rublesToKopecks(p.balanceRub ?? 0),
+							});
+							rowsExported += 1;
+						}
+						jsonHash.update(JSON.stringify(sanitizedPatients));
+
+						if (batch.length < EXPORT_BATCH_SIZE) break;
+						const lastPatient = batch[batch.length - 1];
+						if (!lastPatient) break;
+						cursor = {
+							createdAt: lastPatient.createdAt,
+							id: lastPatient.id,
+						};
+					}
+
 					if (approvalId) {
-						const payloadSha = crypto
-							.createHash("sha256")
-							.update(JSON.stringify(data))
-							.digest("hex");
 						await finalizeExportApprovalStats({
 							organizationId: orgId,
 							approvalId,
-							rowsExported: data.length,
-							exportSha256: payloadSha,
+							rowsExported,
+							exportSha256: jsonHash.digest("hex"),
 							actorUserId,
 							runWriteTx,
 						});
