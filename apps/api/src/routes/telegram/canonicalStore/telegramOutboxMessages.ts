@@ -10,6 +10,7 @@ import {
 	type DenteTelegramTemplateKind,
 	type Kopecks,
 } from "@dental/shared";
+import { toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
 import {
 	buildPatientLedger,
 	debtNumericText,
@@ -524,7 +525,7 @@ export function prepareDenteTelegramOutboxDelivery(
 		chatId: chatLink.chatTransportRef,
 		text: item.previewText,
 		photoUrl: item.photoUrl,
-		replyMarkup: (item.replyMarkup as Record<string, unknown> | null) ?? null,
+		replyMarkup: toPlainRecordOrNull(item.replyMarkup),
 		warnings: item.warnings,
 	};
 }

@@ -22,6 +22,7 @@ import {
 	deriveClinicHexId,
 } from "@dental/shared";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("lanDiscoveryService");
@@ -681,9 +682,8 @@ function isPrivateOrLoopbackHost(address: string): boolean {
 }
 
 function extractTxtRecordValue(txt: unknown, key: string): string | null {
-	if (!txt || typeof txt !== "object") return null;
-	const rec = txt as Record<string, unknown>;
-	const val = rec[key];
+	if (!isPlainRecord(txt)) return null;
+	const val = txt[key];
 	return typeof val === "string" && val.trim() ? val.trim() : null;
 }
 

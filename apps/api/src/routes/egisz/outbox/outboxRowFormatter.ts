@@ -3,6 +3,7 @@
  * Mandate 8b compliant (<= 120 lines).
  */
 
+import { toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
 import { readGatewayConfig } from "../helpers.js";
 
 function toSafeIsoString(val: unknown, fallback = new Date()): string {
@@ -10,7 +11,10 @@ function toSafeIsoString(val: unknown, fallback = new Date()): string {
 	if (val instanceof Date) {
 		return Number.isNaN(val.getTime()) ? fallback.toISOString() : val.toISOString();
 	}
-	const d = new Date(val as string | number);
+	if (typeof val !== "string" && typeof val !== "number") {
+		return fallback.toISOString();
+	}
+	const d = new Date(val);
 	return Number.isNaN(d.getTime()) ? fallback.toISOString() : d.toISOString();
 }
 
@@ -71,7 +75,7 @@ export interface EgiszRegistrationInfo {
 }
 
 export function formatOutboxRowForJournal(row: EgiszOutboxJournalDbRow) {
-	const rawAdminProfile = row.patientAdministrativeProfile as Record<string, unknown> | null;
+	const rawAdminProfile = toPlainRecordOrNull(row.patientAdministrativeProfile);
 	const patientSnils = typeof rawAdminProfile?.snils === "string" ? rawAdminProfile.snils : "";
 	const patientCardNumber = typeof rawAdminProfile?.cardNumber === "string" ? rawAdminProfile.cardNumber : "ЭМК";
 	const patientPolisOms = typeof rawAdminProfile?.polisOms === "string" ? rawAdminProfile.polisOms : undefined;

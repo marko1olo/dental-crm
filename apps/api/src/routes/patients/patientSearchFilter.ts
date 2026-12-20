@@ -1,3 +1,4 @@
+import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	convertQwertyMistype,
 	phoneKey,
@@ -59,10 +60,7 @@ export function filterPatientsBySearchQuery<
 			(pBirth.toLowerCase().includes(qLower) ||
 				(searchDigits.length >= 4 && pBirth.replace(/\D/g, "").includes(searchDigits)));
 
-		const adminProf =
-			p.administrativeProfile && typeof p.administrativeProfile === "object"
-				? (p.administrativeProfile as Record<string, unknown>)
-				: null;
+		const adminProf = toPlainRecordOrNull(p.administrativeProfile);
 
 		// Поиск по СНИЛС
 		const snilsRaw =

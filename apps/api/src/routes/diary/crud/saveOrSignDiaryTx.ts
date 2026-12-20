@@ -1,6 +1,8 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries, visitDiaryRevisions, visits } from "../../../db/schema.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../../observability/index.js";
 import {
 	computeDiaryHash,
 	DiarySigningError,
@@ -11,6 +13,8 @@ import {
 } from "../../../services/clinical/DiarySigningCeremonyService.js";
 import type { z } from "zod";
 import type { diaryUpsertSchema } from "../types.js";
+
+const logger = createApiLogger("saveOrSignDiaryTx");
 
 export type DiaryUpsertData = z.infer<typeof diaryUpsertSchema>;
 
@@ -183,14 +187,43 @@ export async function executeSaveOrSignDiaryTx(params: {
 		}
 		const consolidatedDiagnosis = Array.from(toothDiagnosesMap.values()).join(", ");
 
-		const existingDraftAutosave = (currentVisit?.draftAutosave as Record<string, unknown> | null) || {};
-		const existingDraftObj = (existingDraftAutosave.draft as Record<string, unknown> | null) || {};
+		const rawDraftAutosave: unknown = currentVisit?.draftAutosave;
+		if (rawDraftAutosave !== undefined && rawDraftAutosave !== null && !isPlainRecord(rawDraftAutosave)) {
+			logger.warn(
+				{
+					organizationId: orgId,
+					visitId: data.visitId,
+					payloadType: Array.isArray(rawDraftAutosave) ? "array" : typeof rawDraftAutosave,
+				},
+				"Corrupted non-object visits.draft_autosave detected during diary save; rebuilding autosave object",
+			);
+		}
+		const existingDraftAutosave: Record<string, unknown> = isPlainRecord(rawDraftAutosave)
+			? rawDraftAutosave
+			: {};
+		const rawNestedDraft: unknown = existingDraftAutosave.draft;
+		if (rawNestedDraft !== undefined && rawNestedDraft !== null && !isPlainRecord(rawNestedDraft)) {
+			logger.warn(
+				{
+					organizationId: orgId,
+					visitId: data.visitId,
+					payloadType: Array.isArray(rawNestedDraft) ? "array" : typeof rawNestedDraft,
+				},
+				"Corrupted non-object visits.draft_autosave.draft detected during diary save; rebuilding draft object",
+			);
+		}
+		const existingDraftObj: Record<string, unknown> = isPlainRecord(rawNestedDraft)
+			? rawNestedDraft
+			: {};
 		const updatedDraftAutosave = {
 			...existingDraftAutosave,
 			visitId: data.visitId,
 			patientId: data.patientId,
-			selectedSpecialty: existingDraftAutosave.selectedSpecialty || "therapist",
-			transcript: existingDraftAutosave.transcript || "",
+			selectedSpecialty:
+				typeof existingDraftAutosave.selectedSpecialty === "string" && existingDraftAutosave.selectedSpecialty
+					? existingDraftAutosave.selectedSpecialty
+					: "therapist",
+			transcript: typeof existingDraftAutosave.transcript === "string" ? existingDraftAutosave.transcript : "",
 			draft: {
 				...existingDraftObj,
 				...(data.complaint !== undefined ? { complaint: data.complaint } : {}),
@@ -203,7 +236,7 @@ export async function executeSaveOrSignDiaryTx(params: {
 			serverSavedAt: new Date().toISOString(),
 		};
 
-		const visitSyncData: Record<string, unknown> = {
+		const visitSyncData: Partial<typeof visits.$inferInsert> = {
 			updatedAt: new Date(),
 			draftAutosave: updatedDraftAutosave,
 		};

@@ -3,7 +3,6 @@ import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	generatedDocuments,
 	organizations,
@@ -105,33 +104,33 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		await registerSberbankRoutes(app);
 
 		try {
-			await db.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
-			);
-			await db.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
-			);
-			await db.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
-			);
 			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.execute(
+					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
+				);
+				await tx.execute(
+					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
+				);
+				await tx.execute(
+					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
+				);
+				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Sberbank Webhook Integration Test Clinic",
 				});
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,
 					fullName: "Тестовый Пациент Вебхука",
 				});
-				await db.insert(visits).values({
+				await tx.insert(visits).values({
 					id: VISIT_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
 					status: "signed",
 				});
-				await db.insert(generatedDocuments).values({
+				await tx.insert(generatedDocuments).values({
 					id: DOC_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
@@ -183,8 +182,8 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 
 		// DB untouched verification if DB is connected
 		if (databaseAvailable) {
-			const txs = await withFixtureTenant(ORG_ID, async () =>
-				db
+			const txs = await withFixtureTenant(ORG_ID, async (tx) =>
+				tx
 					.select()
 					.from(sberbankTransactions)
 					.where(
@@ -202,8 +201,8 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		const amountKopecks = 250000; // 2,500.00 RUB
 
 		// Seed pending transaction
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(sberbankTransactions).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(sberbankTransactions).values({
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				orderId,
@@ -227,17 +226,17 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.equal(body.status, "success");
 
 		// Assert transaction status updated
-		const [tx] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [txRow] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(sberbankTransactions)
 				.where(eq(sberbankTransactions.orderId, orderId)),
 		);
-		assert.equal(tx?.status, "success");
+		assert.equal(txRow?.status, "success");
 
 		// Assert payment ledger row created
-		const pRows = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const pRows = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(payments)
 				.where(
@@ -274,8 +273,8 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.equal(body.reason, "already_processed");
 
 		// Assert payments count is still exactly 1
-		const pRows = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const pRows = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(payments)
 				.where(
@@ -313,8 +312,8 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		const amountKopecks = 150000; // 1,500.00 RUB
 
 		// Seed pending transaction with visitId, documentId, invoiceId
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(sberbankTransactions).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(sberbankTransactions).values({
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				visitId: VISIT_ID,
@@ -345,8 +344,8 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.equal(body.status, "success");
 
 		// Assert payment record has visitId and documentId
-		const [pRow] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [pRow] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(payments)
 				.where(
@@ -362,8 +361,8 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.equal(Number(pRow.amountKopecks), 150000);
 
 		// Assert generatedDocument is atomically issued
-		const [doc] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [doc] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(generatedDocuments)
 				.where(
@@ -376,5 +375,19 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.ok(doc);
 		assert.equal(doc.status, "issued");
 		assert.ok(doc.issuedAt);
+	});
+
+	test("f. Non-object webhook body (array/string/number) is explicitly rejected with 400 InvalidWebhookBody", async () => {
+		for (const badPayload of [["not", "an", "object"], "raw-string-body", 12345] as const) {
+			const response = await app.inject({
+				method: "POST",
+				url: "/api/sberbank/webhook",
+				headers: { "content-type": "application/json" },
+				payload: JSON.stringify(badPayload),
+			});
+			assert.equal(response.statusCode, 400);
+			const body = response.json<{ error?: string }>();
+			assert.equal(body.error, "InvalidWebhookBody");
+		}
 	});
 });

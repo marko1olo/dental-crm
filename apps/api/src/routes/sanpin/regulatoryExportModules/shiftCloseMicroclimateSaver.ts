@@ -10,6 +10,7 @@ import {
 	temperatureHumidityEquipments,
 	temperatureHumidityLogs,
 } from "../../../db/schema.js";
+import { isPlainRecord, toPlainRecordOrNull } from "../../../lib/safeHttpJson.js";
 
 export async function saveShiftMicroclimateRecords(
 	tx: TenantDb,
@@ -19,28 +20,34 @@ export async function saveShiftMicroclimateRecords(
 	dateStr: string,
 ): Promise<number> {
 	const microclimateRecords = Array.isArray(body.microclimateRecords)
-		? (body.microclimateRecords as Record<string, unknown>[])
+		? body.microclimateRecords.filter(isPlainRecord)
 		: [];
 
 	if (microclimateRecords.length > 0) {
-		const microInserts = microclimateRecords.map((m) => ({
-			organizationId,
-			equipmentId: String(m.equipmentId),
-			measurementDate: dateStr,
-			measurementPeriod: (m.controlTimeOfDay === "evening" ? "evening" : "morning") as "evening" | "morning",
-			temperatureCelsius: String(m.temperatureValueC ?? "4.2"),
-			relativeHumidityPercent: m.relativeHumidityPercent ? String(m.relativeHumidityPercent) : null,
-			isWithinNorm: m.isWithinNorm != null ? Boolean(m.isWithinNorm) : true,
-			deviationReason: null,
-			operatorId,
-			notes: m.loggedByStaffName ? `Фиксация: ${m.loggedByStaffName}` : "Режим в норме",
-		}));
+		const microInserts = microclimateRecords.map((m) => {
+			const measurementPeriod: "evening" | "morning" =
+				m.controlTimeOfDay === "evening" ? "evening" : "morning";
+			return {
+				organizationId,
+				equipmentId: String(m.equipmentId),
+				measurementDate: dateStr,
+				measurementPeriod,
+				temperatureCelsius: String(m.temperatureValueC ?? "4.2"),
+				relativeHumidityPercent: m.relativeHumidityPercent ? String(m.relativeHumidityPercent) : null,
+				isWithinNorm: m.isWithinNorm != null ? Boolean(m.isWithinNorm) : true,
+				deviationReason: null,
+				operatorId,
+				notes: m.loggedByStaffName ? `Фиксация: ${m.loggedByStaffName}` : "Режим в норме",
+			};
+		});
 		await tx.insert(temperatureHumidityLogs).values(microInserts);
 		return microInserts.length;
 	}
 
-	const microclimate = body.microclimate as Record<string, Record<string, unknown>> | undefined;
+	const microclimate = toPlainRecordOrNull(body.microclimate);
 	if (microclimate) {
+		const refrigeratorLog = toPlainRecordOrNull(microclimate.refrigeratorLog);
+		const psychrometerLog = toPlainRecordOrNull(microclimate.psychrometerLog);
 		const tempEquips = await tx
 			.select()
 			.from(temperatureHumidityEquipments)
@@ -50,11 +57,11 @@ export async function saveShiftMicroclimateRecords(
 			const tempLogsToInsert: Array<typeof temperatureHumidityLogs.$inferInsert> = tempEquips.map((te) => {
 				const isFridge = te.equipmentType.includes("refrigerator");
 				const temp = isFridge
-					? String(microclimate.refrigeratorLog?.morningTempCelsius || "4.2")
-					: String(microclimate.psychrometerLog?.morningTempCelsius || "21.5");
+					? String(refrigeratorLog?.morningTempCelsius || "4.2")
+					: String(psychrometerLog?.morningTempCelsius || "21.5");
 				const humidity = isFridge
 					? null
-					: String(microclimate.psychrometerLog?.morningHumidityPercent || "55");
+					: String(psychrometerLog?.morningHumidityPercent || "55");
 				return {
 					organizationId,
 					equipmentId: te.id,

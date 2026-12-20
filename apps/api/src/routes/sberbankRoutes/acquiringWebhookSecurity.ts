@@ -1,8 +1,9 @@
-import { and, eq, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveAcquiringWebhookCandidateOrgIds } from "../../security/publicTokenResolver.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
@@ -26,13 +27,6 @@ const SIGNATURE_ONLY_KEYS = new Set([
 	"sign_alias",
 	"crc",
 ]);
-
-function toPlainRecord(value: unknown): Record<string, unknown> {
-	if (!value || typeof value !== "object" || Array.isArray(value)) {
-		return {};
-	}
-	return value as Record<string, unknown>;
-}
 
 function stringField(record: Record<string, unknown>, key: string): string | undefined {
 	const value = record[key];
@@ -166,8 +160,32 @@ export async function verifyAndResolveAcquiringWebhook(
 	reply: FastifyReply,
 	channel: AcquiringWebhookChannel,
 ): Promise<VerifiedAcquiringWebhook | { readonly ok: false }> {
-	const bodyRecord = toPlainRecord(request.body);
-	const queryRecord = toPlainRecord(request.query);
+	const rawBody: unknown = request.body;
+	if (rawBody !== undefined && rawBody !== null && !isPlainRecord(rawBody)) {
+		logger.warn(
+			{ channel, bodyType: Array.isArray(rawBody) ? "array" : typeof rawBody },
+			"Rejected acquiring webhook with non-object body",
+		);
+		await reply.status(400).send({
+			error: "InvalidWebhookBody",
+			message: "Тело вебхука должно быть JSON-объектом.",
+		});
+		return { ok: false };
+	}
+	const rawQuery: unknown = request.query;
+	if (rawQuery !== undefined && rawQuery !== null && !isPlainRecord(rawQuery)) {
+		logger.warn(
+			{ channel, queryType: Array.isArray(rawQuery) ? "array" : typeof rawQuery },
+			"Rejected acquiring webhook with non-object query",
+		);
+		await reply.status(400).send({
+			error: "InvalidWebhookQuery",
+			message: "Параметры запроса вебхука имеют некорректный формат.",
+		});
+		return { ok: false };
+	}
+	const bodyRecord: Record<string, unknown> = isPlainRecord(rawBody) ? rawBody : {};
+	const queryRecord: Record<string, unknown> = isPlainRecord(rawQuery) ? rawQuery : {};
 	const validatedPayload = buildValidatedPayload(bodyRecord, queryRecord);
 	if (!validatedPayload.ok) {
 		await reply.status(400).send({

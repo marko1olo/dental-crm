@@ -12,6 +12,7 @@ import {
 } from "../../db/keysetPagination.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	compactMessageHistory,
 	DEFAULT_COMPACTION_THRESHOLD,
@@ -26,6 +27,24 @@ import {
 	ensureValidUuid,
 	UUID_REGEX,
 } from "./copilotSessionTypes.js";
+
+function normalizeCopilotRole(value: unknown): CopilotRole {
+	if (value === "user" || value === "assistant" || value === "system" || value === "tool") {
+		return value;
+	}
+	throw new Error(`Некорректная роль сообщения Copilot в БД: ${String(value)}`);
+}
+
+function normalizeToolCalls(value: unknown): Record<string, unknown>[] | null {
+	if (!Array.isArray(value)) {
+		return null;
+	}
+	const valid = value.filter(isPlainRecord);
+	if (valid.length === 0) {
+		return value.length === 0 ? [] : null;
+	}
+	return valid;
+}
 
 /**
  * Appends a message to the persistent PostgreSQL store and optionally auto-compacts context when > 15 messages.
@@ -93,9 +112,9 @@ export async function addMessageToDb(
 		return {
 			id: row.id,
 			sessionId: row.sessionId,
-			role: row.role as CopilotRole,
+			role: normalizeCopilotRole(row.role),
 			content: row.content,
-			toolCalls: (row.toolCalls as Record<string, unknown>[] | null) ?? null,
+			toolCalls: normalizeToolCalls(row.toolCalls),
 			createdAt: row.createdAt,
 		};
 	};
@@ -168,9 +187,9 @@ export async function getMessagesFromDb(
 		return rows.map((r) => ({
 			id: r.id,
 			sessionId: r.sessionId,
-			role: r.role as CopilotRole,
+			role: normalizeCopilotRole(r.role),
 			content: r.content,
-			toolCalls: (r.toolCalls as Record<string, unknown>[] | null) ?? null,
+			toolCalls: normalizeToolCalls(r.toolCalls),
 			createdAt: r.createdAt,
 		}));
 	};
@@ -271,9 +290,9 @@ export async function compactSessionInDb(
 		const allMessages: CopilotMessageRecord[] = rows.map((r) => ({
 			id: r.id,
 			sessionId: r.sessionId,
-			role: r.role as CopilotRole,
+			role: normalizeCopilotRole(r.role),
 			content: r.content,
-			toolCalls: (r.toolCalls as Record<string, unknown>[] | null) ?? null,
+			toolCalls: normalizeToolCalls(r.toolCalls),
 			createdAt: r.createdAt,
 		}));
 

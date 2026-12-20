@@ -10,6 +10,7 @@ import {
 	bactericidalEquipments,
 	bactericidalIrradiatorLogs,
 } from "../../../db/schema.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	calculateBactericidalLampResource,
 	calculateCumulativeOperatingHours,
@@ -30,7 +31,8 @@ export async function saveShiftBactericidalRecords(
 
 	if (Array.isArray(rawRecords) && rawRecords.length > 0) {
 		let count = 0;
-		for (const rec of rawRecords as Record<string, unknown>[]) {
+		for (const rec of rawRecords) {
+			if (!isPlainRecord(rec)) continue;
 			const equipmentId = rec.equipmentId ? String(rec.equipmentId) : undefined;
 			if (!equipmentId) continue;
 

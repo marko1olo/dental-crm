@@ -103,6 +103,18 @@ export async function dispatchWebhookMessage(params: {
 		sendWebhookSuggestedReply,
 	} = params;
 
+	if (!isRecord(update) || typeof update.update_id !== "number" || !Number.isFinite(update.update_id)) {
+		request.log.warn(
+			{
+				organizationId: runtime.organizationId,
+				botConfigId: runtime.botConfigId,
+				updateType: Array.isArray(update) ? "array" : typeof update,
+			},
+			"Rejected invalid Telegram update payload in dispatchWebhookMessage",
+		);
+		throw new TypeError("Некорректный формат обновления Telegram: ожидается объект с числовым update_id.");
+	}
+
 		// Режим перехвата диалога человеком (Human Live Chat Takeover)
 		if (
 			chatHash &&
@@ -136,7 +148,7 @@ export async function dispatchWebhookMessage(params: {
 						externalChatId: chatId || chatHash,
 						messageText,
 						eventKind: "message" as const,
-						rawPayload: update as Record<string, unknown>,
+						rawPayload: update,
 					});
 				});
 				void processInboundEvents({ organizationId: runtime.organizationId }).catch((err) => {
@@ -428,7 +440,7 @@ export async function dispatchWebhookMessage(params: {
 							externalChatId: chatId,
 							messageText: textPayload,
 							eventKind: "message" as const,
-							rawPayload: update as Record<string, unknown>,
+							rawPayload: update,
 						});
 					}
 				});

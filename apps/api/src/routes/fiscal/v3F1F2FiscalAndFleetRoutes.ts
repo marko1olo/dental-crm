@@ -53,6 +53,19 @@ import { probeShtrikhFnLastDocument } from "../../services/hardware/kktModules/k
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
 import { toNullableBigIntKopecks } from "../../lib/moneyBigint.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
+
+type FiscalTaxationSystem = "osn" | "usn_income" | "usn_income_expense" | "esxn" | "psn";
+
+function isFiscalTaxationSystem(value: unknown): value is FiscalTaxationSystem {
+	return (
+		value === "osn" ||
+		value === "usn_income" ||
+		value === "usn_income_expense" ||
+		value === "esxn" ||
+		value === "psn"
+	);
+}
 
 const sagaIdParamsSchema = z.object({
 	sagaId: z.string().uuid(),
@@ -102,12 +115,24 @@ function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 			// S04 P1-2 / S55: fiscal attributes must come from the ORIGINAL receipt
 			// snapshot — never synthetic defaults (zero-UUID patient, usn_income
 			// constant, whole total on sbp tender). Honest reject when unknown.
-			const snap = (isCorrection && payload.baseReceiptSnapshot && typeof payload.baseReceiptSnapshot === "object"
-				? payload.baseReceiptSnapshot
-				: payload) as Record<string, unknown>;
-			const validTaxation = new Set(["osn", "usn_income", "usn_income_expense", "esxn", "psn"]);
+			if (
+				isCorrection &&
+				payload.baseReceiptSnapshot !== undefined &&
+				payload.baseReceiptSnapshot !== null &&
+				!isPlainRecord(payload.baseReceiptSnapshot)
+			) {
+				return {
+					status: "rejected_pre_fiscal",
+					errorCode: "CORRECTION_SNAPSHOT_INVALID",
+					errorMessage: "Снимок исходного чека имеет некорректный формат — коррекционный чек не выпущен.",
+				};
+			}
+			const snap =
+				isCorrection && isPlainRecord(payload.baseReceiptSnapshot)
+					? payload.baseReceiptSnapshot
+					: payload;
 			const snapTaxation = snap.taxationSystem;
-			if (typeof snapTaxation !== "string" || !validTaxation.has(snapTaxation)) {
+			if (!isFiscalTaxationSystem(snapTaxation)) {
 				return {
 					status: "rejected_pre_fiscal",
 					errorCode: "CORRECTION_TAXATION_UNKNOWN",
@@ -122,8 +147,10 @@ function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 					errorMessage: "Пациент исходного чека недоступен — коррекционный чек не выпущен (zero-UUID синтетика запрещена).",
 				};
 			}
-			const snapNum = (key: string): number =>
-				typeof snap[key] === "number" && Number.isFinite(snap[key]) ? (snap[key] as number) : 0;
+			const snapNum = (key: string): number => {
+				const value = snap[key];
+				return typeof value === "number" && Number.isFinite(value) ? value : 0;
+			};
 			const cashKop = snapNum("cashKopecks");
 			const electronicKop = snapNum("electronicCardKopecks");
 			const sbpKop = snapNum("sbpKopecks");
@@ -138,7 +165,7 @@ function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 			const receipt = FiscalReceiptFactory.buildFfd12Receipt({
 				patientId: snapPatientId,
 				operationType: isReturn ? "income_return" : "income",
-				taxationSystem: snapTaxation as "osn" | "usn_income" | "usn_income_expense" | "esxn" | "psn",
+				taxationSystem: snapTaxation,
 				cashierFullName: "Кассир",
 				totalKopecks,
 				cashKopecks: cashKop,
