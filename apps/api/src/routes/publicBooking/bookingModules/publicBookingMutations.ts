@@ -448,7 +448,10 @@ export async function handleBookAppointment(
 					patientPhone,
 					patientId: ("appointment" in bookingResult && bookingResult.appointment?.patientId) || ("patientId" in bookingResult ? bookingResult.patientId : undefined),
 					source: effectiveSource,
-					receiptStatus: isConfirmed || Boolean("appointment" in bookingResult && bookingResult.appointment) ? "CONFIRMED" : "PRELIMINARY",
+					// F-01: статус лида должен отражать только реальное подтверждение (SMS/Telegram),
+					// а не успешность создания записи — иначе предварительная бронь попадает в CRM
+					// как consult_booked, и администратор не перезванивает.
+					receiptStatus: isConfirmed ? "CONFIRMED" : "PRELIMINARY",
 					comment: comment
 						? `Приём врача: ${comment}${isConfirmed ? "" : " [Предварительная / Требует звонка]"}`
 						: isConfirmed

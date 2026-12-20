@@ -6,7 +6,7 @@
  */
 
 import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { isValidUuid } from "@dental/shared";
+import { getNationalPhoneDigits as normalizePhoneDigits, isValidUuid } from "@dental/shared";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
@@ -38,9 +38,9 @@ export interface OtpChallenge {
 	organizationId?: string | undefined;
 }
 
-export function normalizePhoneDigits(phone: string): string {
-	return phone.replace(/\D/g, "");
-}
+// F-04 SSOT: нормализация телефона унифицирована в @dental/shared
+// (см. slotAvailabilityEngine.ts); локальный дубль удалён.
+export { getNationalPhoneDigits as normalizePhoneDigits } from "@dental/shared";
 
 export async function resolveDefaultOrganizationId(targetOrgId?: string): Promise<string | null> {
 	return organizationExistsInTenantCtx(targetOrgId);

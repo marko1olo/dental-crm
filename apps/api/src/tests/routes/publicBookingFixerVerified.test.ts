@@ -213,7 +213,10 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		);
 
 		assert.ok(lead);
-		assert.ok(lead?.status === "consult_booked" || lead?.status === "new", `Lead status must be consult_booked or new, got: ${lead?.status}`);
+		// F-01 red→green: до фикса приоритет операторов делал этот лид "consult_booked"
+		// (администратор не звонил пациенту). Предварительная бронь обязана давать "new".
+		assert.equal(lead?.status, "new", `Preliminary booking lead must be "new", got: ${lead?.status}`);
+		assert.ok(lead?.notes.includes("PRELIMINARY"), `Lead notes must carry PRELIMINARY receipt status, got: ${lead?.notes}`);
 	});
 
 	it("3. Web booking with verificationCode succeeds as confirmed", async () => {
@@ -265,6 +268,17 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		);
 
 		assert.equal(createdAppt?.status, "confirmed");
+
+		// F-01 green side: подтверждённая (OTP) бронь обязана давать CRM-лид consult_booked.
+		const [confirmedLead] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(crmLeads)
+				.where(and(eq(crmLeads.organizationId, ORG_ID), eq(crmLeads.patientName, "Смирнов Петр Алексеевич")))
+				.limit(1),
+		);
+		assert.ok(confirmedLead);
+		assert.equal(confirmedLead?.status, "consult_booked", `Confirmed booking lead must be consult_booked, got: ${confirmedLead?.status}`);
 	});
 
 	it("4. OnlineBookingPlugin: calculates slots dynamically via calculateAvailableSlots and books via executeBookingTransaction", async () => {
