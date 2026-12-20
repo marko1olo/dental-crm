@@ -42,6 +42,10 @@ import {
 	releaseJournalBlock,
 	issueSignatureAttestationBlock,
 } from "./signatureRenderUtils.js";
+import {
+	buildDocumentPageLayoutCss,
+	wrapTwoUpA5LandscapeBodyHtml,
+} from "./printLayoutTemplates.js";
 
 export function baseDocument(
 	title: string,
@@ -78,22 +82,18 @@ export function baseDocument(
 		.filter(Boolean)
 		.join(" • ");
 
+	const pageLayout = context.pageLayout ?? "a4_portrait";
+	const renderedBody =
+		pageLayout === "a4_landscape_2xa5" && !body.includes("two-up-a5-sheet")
+			? wrapTwoUpA5LandscapeBodyHtml(body, body)
+			: body;
+
 	return `<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(title)}</title>
   <style>
-    @page {
-      size: A4 portrait;
-      margin: 20mm 15mm 20mm 20mm;
-      @bottom-right {
-        content: "Стр. " counter(page);
-        font-family: "PT Astra Sans", Arial, sans-serif;
-        font-size: 8pt;
-        color: #64748b;
-      }
-    }
     *, *::before, *::after { box-sizing: border-box; }
     body {
       font-family: "PT Astra Serif", "Times New Roman", "PT Astra Sans", Arial, serif;
@@ -106,11 +106,7 @@ export function baseDocument(
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .doc-container {
-      width: 100%;
-      max-width: 180mm;
-      margin: 0 auto;
-    }
+    ${buildDocumentPageLayoutCss(pageLayout)}
     .header-grid {
       display: flex;
       justify-content: space-between;
@@ -486,7 +482,7 @@ ${document.status === "issued" ? `<div class="watermark-signed" aria-hidden="tru
   </div>
   ${issueSignatureAttestationBlock(document)}
   ${releaseJournalBlock(document)}
-  ${body}
+  ${renderedBody}
 </div>
 </body>
 </html>`;

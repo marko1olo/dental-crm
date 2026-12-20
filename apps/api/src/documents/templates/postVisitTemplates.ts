@@ -29,6 +29,10 @@ import {
 	signatureParty,
 } from "./signatureRenderUtils.js";
 import { baseDocument } from "./baseDocument.js";
+import {
+	type DocumentPageLayoutMode,
+	wrapTwoUpA5LandscapeBodyHtml,
+} from "./printLayoutTemplates.js";
 
 export function postVisitCareTopicLabel(
 	value: PostVisitRecommendationsPayload["careTopic"],
@@ -53,7 +57,11 @@ export function postVisitCareTopicLabel(
 	return labels[value] ?? value;
 }
 
-export function postVisitRecommendations(document: GeneratedDocument) {
+export function postVisitRecommendations(
+	document: GeneratedDocument,
+	context: DocumentRenderContext = {},
+) {
+	const layout: DocumentPageLayoutMode = context.pageLayout ?? "a4_portrait";
 	const payload = document.payload?.postVisitRecommendations as
 		| PostVisitRecommendationsPayload
 		| undefined;
@@ -65,6 +73,50 @@ export function postVisitRecommendations(document: GeneratedDocument) {
 		const attestationNote = attestation
 			? `Подписан бумажный экземпляр: ${escapeHtml(attestation.signedAt)}`
 			: "Документ является черновиком и не подписан";
+
+		if (layout === "a5_portrait" || layout === "a4_landscape_2xa5") {
+			const pageCss =
+				layout === "a5_portrait"
+					? `@page { size: A5 portrait; margin: 8mm 7mm 8mm 9mm !important; }`
+					: `@page { size: A4 landscape; margin: 6mm 8mm !important; }`;
+			const compactCardHtml = `
+    <div class="recs-page-header" style="margin-bottom:6px;padding-bottom:4px;border-bottom:1.5px solid #0f766e;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <div class="recs-header-left">
+        <h1 style="display:block !important;font-size:12.5px !important;margin:0 !important;color:#0f766e;">Рекомендации после приёма</h1>
+        <p style="margin:2px 0 0 0 !important;font-size:8.5px !important;color:#64748b;">${escapeHtml(attestationNote)}</p>
+      </div>
+      <div class="recs-status-badge ${statusClass}" style="padding:2px 6px;border-radius:12px;font-size:8.5px;font-weight:700;">${statusLabel}</div>
+    </div>
+    <div class="recs-info-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px;font-size:9px;">
+      <div class="recs-info-card"><strong>Врач:</strong> ${escapeHtml(payload.doctorFullName)}</div>
+      <div class="recs-info-card"><strong>Дата:</strong> ${escapeHtml(payload.performedAt)}</div>
+      <div class="recs-info-card"><strong>Процедура:</strong> ${escapeHtml(payload.procedureName)}</div>
+      <div class="recs-info-card"><strong>Область:</strong> ${escapeHtml(payload.toothOrArea)}</div>
+      <div class="recs-info-card" style="grid-column:span 2;"><strong>Связь с клиникой:</strong> ${escapeHtml(payload.clinicContactInstruction)}${payload.plannedFollowUpAt ? ` · <strong>Контроль:</strong> ${escapeHtml(payload.plannedFollowUpAt)}` : ""}</div>
+    </div>
+    <div class="recs-compact-sections" style="display:grid;grid-template-columns:1fr;gap:4px;font-size:9px;line-height:1.25;">
+      <div class="doc-section-card doc-alert-success"><strong>Можно:</strong> ${bulletList(payload.allowedAfter.slice(0, 4))}</div>
+      <div class="doc-section-card doc-alert-warning"><strong>Временные ограничения:</strong> ${bulletList(payload.temporaryRestrictions.slice(0, 4))}</div>
+      <div class="doc-section-card"><strong>Назначения и гигиена:</strong> ${bulletList([...payload.medicationAndRinsePlan.slice(0, 3), ...payload.hygieneInstructions.slice(0, 2)])}</div>
+      <div class="doc-section-card doc-alert-danger"><strong>Срочно связаться с клиникой при признаках:</strong> ${bulletList(payload.urgentWarningSigns.slice(0, 4))}</div>
+    </div>
+    <p style="margin:6px 0 4px;font-size:8.5px;color:#334155;">${escapeHtml(payload.telegramSummary)}</p>
+    ${signatureBlock("Пациент получил памятку", signatureParty("Врач", payload.doctorFullName))}`;
+
+			const compactStyles = `<style>
+      ${pageCss}
+      h1 { display: none !important; }
+      body > .doc-container > .meta { display: none !important; }
+      body > .doc-container > .document-status-banner { display: none !important; }
+      .recs-compact-sections ul { margin: 2px 0 0 12px !important; padding: 0 !important; }
+      .recs-compact-sections li { margin: 1px 0 !important; font-size: 8.5px !important; }
+      .recs-compact-sections .doc-section-card { padding: 4px 6px !important; border: 0.5pt solid #cbd5e1; border-radius: 4px; }
+    </style>`;
+
+			return layout === "a4_landscape_2xa5"
+				? `${compactStyles}${wrapTwoUpA5LandscapeBodyHtml(compactCardHtml, compactCardHtml)}`
+				: `${compactStyles}${compactCardHtml}`;
+		}
 
 		return `<style>
       /* Page setup and general overrides */
@@ -540,7 +592,7 @@ export function postVisitRecommendations(document: GeneratedDocument) {
     </div>`;
 	}
 
-	return `<h2>Рекомендации после приема</h2>
+	const blankMemoHtml = `<h2>Рекомендации после приема</h2>
     ${checkList([
 			"не принимать пищу до окончания действия анестезии",
 			"соблюдать назначенный режим, гигиену и прием препаратов",
@@ -552,4 +604,9 @@ export function postVisitRecommendations(document: GeneratedDocument) {
     <p>______________________________________________________________________________</p>
     <p>______________________________________________________________________________</p>
     ${signatureBlock("Пациент получил рекомендации", "Врач")}`;
+
+	if (layout === "a4_landscape_2xa5") {
+		return wrapTwoUpA5LandscapeBodyHtml(blankMemoHtml, blankMemoHtml);
+	}
+	return blankMemoHtml;
 }

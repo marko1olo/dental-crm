@@ -12,6 +12,19 @@ import { escapeHtml } from "../../utils/strings.js";
 /** Безопасное экранирование HTML-спецсимволов для печатных форм */
 export { escapeHtml };
 
+/**
+ * Pure vector scissors icon for dashed cut lines (no Unicode \u2702 emoji,
+ * preventing multi-megabyte SegoeUIEmoji font embedding in Chromium PDFs).
+ */
+export const VECTOR_SCISSORS_CUT_SVG =
+	`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+	`<circle cx="6" cy="6" r="3" />` +
+	`<circle cx="6" cy="18" r="3" />` +
+	`<line x1="20" y1="4" x2="8.12" y2="15.88" />` +
+	`<line x1="14.47" y1="14.48" x2="20" y2="20" />` +
+	`<line x1="8.12" y1="8.12" x2="12" y2="12" />` +
+	`</svg>`;
+
 /** Общие CSS стили для печати медицинских документов на листах А4 по ГОСТ Р 7.0.97-2016 */
 export const CLINICAL_DOCUMENT_PRINT_STYLES = `
 <style>

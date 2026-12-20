@@ -12,3 +12,5 @@ export * from "./RoleWelcomeSheet";
 export * from "./TrainingSandboxBanner";
 export * from "./preLoginTopologyStorage";
 export * from "./PreLoginTopologyStep";
+export * from "./starterDocumentsPackageBuilder";
+export * from "./StarterDocumentsPackageCard";

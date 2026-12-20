@@ -7,8 +7,10 @@ import type {
 	LaunchScaleMode,
 	OnboardingV2CompleteResponse,
 	WizardChairDraft,
+	WizardProfileDraft,
 	WizardStaffInviteDraft,
 } from "./onboardingV2Types";
+import { StarterDocumentsPackageCard } from "./StarterDocumentsPackageCard";
 
 export interface DetectedHardwareSummary {
 	readonly presetId: string;
@@ -257,6 +259,9 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 
 export interface ClinicLaunchSuccessScreenProps {
 	readonly result: OnboardingV2CompleteResponse;
+	readonly clinicProfile?: Partial<WizardProfileDraft> | null | undefined;
+	readonly doctorFullName?: string | null | undefined;
+	readonly onOpenDocumentsSection?: (() => void) | undefined;
 	readonly onStartTrainingSandbox: () => void;
 	readonly isStartingSandbox: boolean;
 	readonly sandboxError: string | null;
@@ -264,6 +269,9 @@ export interface ClinicLaunchSuccessScreenProps {
 
 export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps> = ({
 	result,
+	clinicProfile,
+	doctorFullName,
+	onOpenDocumentsSection,
 	onStartTrainingSandbox,
 	isStartingSandbox,
 	sandboxError,
@@ -285,6 +293,13 @@ export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps>
 
 			<DenteStatusBanner tone="warning" message={sandboxError} />
 
+			<StarterDocumentsPackageCard
+				result={result}
+				clinicProfile={clinicProfile}
+				doctorFullName={doctorFullName}
+				onOpenDocumentsSection={onOpenDocumentsSection}
+			/>
+
 			<DenteCard
 				padding="md"
 				title="Попробовать на учебной карточке"
@@ -296,6 +311,7 @@ export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps>
 					onClick={onStartTrainingSandbox}
 					loading={isStartingSandbox}
 					leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
+					className="max-md:w-full"
 					data-testid="clinic-launch-start-sandbox-btn"
 				>
 					Открыть учебную карточку и тур

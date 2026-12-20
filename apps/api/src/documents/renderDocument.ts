@@ -102,6 +102,7 @@ export * from "./templates/taxTemplates.js";
 export * from "./templates/consentTemplates.js";
 export * from "./templates/financialTemplates.js";
 export * from "./templates/postVisitTemplates.js";
+export * from "./templates/printLayoutTemplates.js";
 export * from "./templates/memosAndExtractsTemplates.js";
 export * from "./templates/statutoryTemplates.js";
 
@@ -169,7 +170,7 @@ export function renderDocumentHtml(
 			case "installment_payment_schedule":
 				return installmentPaymentSchedule(document, context);
 			case "post_visit_recommendations":
-				return postVisitRecommendations(document);
+				return postVisitRecommendations(document, context);
 			case "medical_record_extract":
 				return document.payload?.medicalCardExtract003vu
 					? renderForm003vuHtml(document.payload.medicalCardExtract003vu)

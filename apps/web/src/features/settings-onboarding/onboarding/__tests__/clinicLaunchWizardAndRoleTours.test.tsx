@@ -18,11 +18,13 @@ import { rublesToKopecks, type OnboardingV2ChecklistResponse } from "@dental/sha
 import {
 	ClinicLaunchStep1Profile,
 	ClinicLaunchStep2Services,
+	ClinicLaunchSuccessScreen,
 	ClinicLaunchWizardForkScreen,
 	ProgressiveSetupChecklistWidget,
 	RoleWelcomeSheet,
 	TrainingSandboxBanner,
 	buildInitialEditableServices,
+	buildStarterDocumentsPackageHtml,
 	createTrainingSandboxV2,
 	deleteTrainingSandboxV2,
 	inferRussianTimezoneFromClinicRequisites,
@@ -30,6 +32,7 @@ import {
 	parseClinicLaunchPrompt,
 	previewOnboardingAiSetupV2,
 	resolveRoleWelcomeProfile,
+	summarizeClinicRequisitesReadiness,
 } from "../index";
 
 function renderWithQuery(node: React.ReactElement): string {
@@ -444,5 +447,153 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		} finally {
 			globalThis.fetch = originalFetch;
 		}
+	});
+
+	it("8. ClinicLaunchSuccessScreen renders StarterDocumentsPackageCard with substituted requisites and unlocked CTAs", () => {
+		const completeResult = {
+			success: true,
+			clinicId: "11111111-1111-4111-8111-111111111111",
+			mode: "solo_doctor" as const,
+			timezone: "Europe/Moscow",
+			chairsCount: 1,
+			servicesCreatedCount: 4,
+			staffCreatedCount: 0,
+			onboardingCompleted: true,
+		};
+
+		const fullHtml = renderToStaticMarkup(
+			React.createElement(ClinicLaunchSuccessScreen, {
+				result: completeResult,
+				clinicProfile: {
+					name: "Кабинет доктора Воробьёвой",
+					legalName: "ООО «Стоматология Север»",
+					inn: "7810002233",
+					kpp: "781001001",
+					ogrn: "1217800022334",
+					phone: "+7 (812) 444-55-66",
+					address: "г. Санкт-Петербург, ул. Садовая, д. 12",
+					timezone: "Europe/Moscow",
+				},
+				doctorFullName: "Воробьёва Анна Игоревна",
+				onOpenDocumentsSection: () => {},
+				onStartTrainingSandbox: () => {},
+				isStartingSandbox: false,
+				sandboxError: null,
+			}),
+		);
+
+		assert.ok(fullHtml.includes('data-testid="clinic-launch-starter-docs-card"'));
+		assert.ok(fullHtml.includes("Стартовый пакет документов клиники"));
+		assert.ok(fullHtml.includes("ООО «Стоматология Север»"));
+		assert.ok(fullHtml.includes("ИНН 7810002233"));
+		assert.ok(fullHtml.includes("ОГРН/ОГРНИП 1217800022334"));
+		assert.ok(fullHtml.includes("г. Санкт-Петербург, ул. Садовая, д. 12"));
+		assert.ok(fullHtml.includes("Реквизиты подставлены"));
+		assert.ok(fullHtml.includes("ИДС"));
+		assert.ok(fullHtml.includes("Договор"));
+		assert.ok(fullHtml.includes("ПДн"));
+		assert.ok(fullHtml.includes("Отказ от передачи в госреестр"));
+		assert.ok(fullHtml.includes("Формат А5"));
+		assert.ok(fullHtml.includes("2 бланка на А4"));
+		assert.ok(fullHtml.includes('data-testid="clinic-launch-starter-tile-consent"'));
+		assert.ok(fullHtml.includes('data-testid="clinic-launch-starter-tile-memos_2xa5"'));
+		assert.ok(fullHtml.includes('data-testid="clinic-launch-print-starter-docs-btn"'));
+		assert.ok(fullHtml.includes('data-testid="clinic-launch-preview-starter-docs-btn"'));
+		assert.ok(fullHtml.includes('data-testid="clinic-launch-open-documents-btn"'));
+		const visibleText = fullHtml.replace(/<[^>]+>/g, " ");
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(fullHtml), false);
+		assert.equal(/043\/у|804н|54-ФЗ|1\s*клик|Сидоркин|Тверск|PDF\/A|\bSVG\b|2xA5\s*landscape/i.test(visibleText), false);
+		assert.equal(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(visibleText), false);
+
+		const partialHtml = renderToStaticMarkup(
+			React.createElement(ClinicLaunchSuccessScreen, {
+				result: completeResult,
+				clinicProfile: {
+					name: "Мой кабинет",
+					legalName: "",
+					inn: "",
+					kpp: "",
+					ogrn: "",
+					phone: "",
+					address: "",
+					timezone: "Europe/Moscow",
+				},
+				onStartTrainingSandbox: () => {},
+				isStartingSandbox: false,
+				sandboxError: null,
+			}),
+		);
+		assert.ok(partialHtml.includes("Дополните в Настройках"));
+		assert.ok(partialHtml.includes("ИНН: строка ____"));
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(partialHtml), false);
+	});
+
+	it("9. Starter documents package builder substitutes requisites, renders A5 & 2xA5 SVG cut-line without emoji or XSS", () => {
+		const readiness = summarizeClinicRequisitesReadiness({
+			name: "Стоматология Восток",
+			inn: "",
+			ogrn: "",
+			address: "",
+		});
+		assert.equal(readiness.isFullyFilled, false);
+		assert.deepEqual(readiness.missingLabels, ["ИНН", "ОГРНИП/ОГРН", "адрес"]);
+
+		const profileWithXss = {
+			name: 'Клиника <script>alert(1)</script>',
+			legalName: 'ООО «Альфа Мед»',
+			inn: "6316000001",
+			kpp: "631601001",
+			ogrn: "1196313000001",
+			phone: "+7 (846) 200-00-01",
+			address: "г. Самара, ул. Ленина, д. 5",
+			timezone: "Europe/Samara",
+		};
+
+		const allHtml = buildStarterDocumentsPackageHtml({
+			templateId: "all",
+			profile: profileWithXss,
+			doctorFullName: "Орлова Светлана Петровна",
+		});
+		assert.ok(allHtml.includes("ООО «Альфа Мед»"));
+		assert.ok(allHtml.includes("6316000001"));
+		assert.ok(allHtml.includes("1196313000001"));
+		assert.ok(allHtml.includes("ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ"));
+		assert.ok(allHtml.includes("Стр. 1 из 2"));
+		assert.ok(allHtml.includes("Стр. 2 из 2"));
+		assert.ok(allHtml.includes("СОГЛАСИЕ НА ОБРАБОТКУ ПЕРСОНАЛЬНЫХ ДАННЫХ"));
+		assert.ok(allHtml.includes("ЗАЯВЛЕНИЕ ОБ ОТКАЗЕ ОТ ПЕРЕДАЧИ ДАННЫХ В ГОСУДАРСТВЕННЫЙ РЕЕСТР"));
+		assert.ok(allHtml.includes("АКТ ОКАЗАННЫХ СТОМАТОЛОГИЧЕСКИХ УСЛУГ"));
+		assert.ok(allHtml.includes("ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ ПРИЁМА"));
+		assert.ok(allHtml.includes("<svg"));
+		assert.equal(allHtml.includes("<script>alert(1)</script>"), false);
+		assert.equal(allHtml.includes("\u2702"), false);
+		assert.equal(/Segoe\s*UI\s*Emoji/i.test(allHtml), false);
+		assert.equal(/Сидоркин|Тверск/i.test(allHtml), false);
+
+		const actA5Html = buildStarterDocumentsPackageHtml({
+			templateId: "act_a5",
+			profile: profileWithXss,
+		});
+		assert.match(actA5Html, /size:\s*A5 portrait/);
+		assert.ok(actA5Html.includes("АКТ ОКАЗАННЫХ СТОМАТОЛОГИЧЕСКИХ УСЛУГ"));
+
+		const memos2xA5Html = buildStarterDocumentsPackageHtml({
+			templateId: "memos_2xa5",
+			profile: {
+				name: "ООО «Стоматологическая клиника имени Профессора Александровского-Воронова и партнёры»",
+				inn: "",
+				ogrn: "",
+				address: "",
+				phone: "",
+			},
+		});
+		assert.match(memos2xA5Html, /size:\s*A4 landscape/);
+		assert.equal((memos2xA5Html.match(/class="memo-half-card"/g) ?? []).length, 2);
+		assert.ok(memos2xA5Html.includes("overflow-wrap: anywhere"));
+		assert.ok(memos2xA5Html.includes("box-sizing: border-box"));
+		assert.ok(memos2xA5Html.includes('class="vector-cut-line"'));
+		assert.ok(memos2xA5Html.includes("<svg"));
+		assert.ok(memos2xA5Html.includes("«____________________»"));
+		assert.equal(memos2xA5Html.includes("\u2702"), false);
 	});
 });

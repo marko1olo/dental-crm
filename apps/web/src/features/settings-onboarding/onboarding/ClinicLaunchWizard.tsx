@@ -155,6 +155,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 	const { activateMutation: activateSandboxMutation } = useTrainingSandboxMutations();
 
 	const setAppView = useAppStore((s) => s.setCurrentView);
+	const setClinicProfileDraft = useAppStore((s) => s.setClinicProfileDraft);
 	const setFlag = useWorkspaceProfileStore((s) => s.setFlag);
 
 	useEffect(() => {
@@ -391,6 +392,17 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			setFlag("hasMarketingModule", result.mode !== "solo_doctor");
 			setFlag("hasAnalyticsModule", result.mode !== "solo_doctor");
 			setFlag("hasInventoryModule", true);
+			setClinicProfileDraft((prev) => ({
+				...prev,
+				clinicName: payload.profile.name,
+				...(payload.profile.legalName ? { legalName: payload.profile.legalName } : {}),
+				...(payload.profile.inn ? { inn: payload.profile.inn } : {}),
+				...(payload.profile.kpp ? { kpp: payload.profile.kpp } : {}),
+				...(payload.profile.ogrn ? { ogrn: payload.profile.ogrn } : {}),
+				...(payload.profile.phone ? { phone: payload.profile.phone } : {}),
+				...(payload.profile.address ? { address: payload.profile.address } : {}),
+				timezone: payload.profile.timezone || prev.timezone,
+			}));
 
 			showToast("Клиника готова к работе", "success", 3500);
 			onFinished?.(result);
@@ -707,6 +719,21 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			{screen === "success" && completeResult ? (
 				<ClinicLaunchSuccessScreen
 					result={completeResult}
+					clinicProfile={profile}
+					doctorFullName={
+						staff.find((member) => member.role === "doctor")?.fullName ||
+						(() => {
+							const cached = getCachedActiveStaffUser();
+							return cached && typeof cached === "object" && "fullName" in cached && typeof cached.fullName === "string"
+								? cached.fullName.trim()
+								: "";
+						})()
+					}
+					onOpenDocumentsSection={() => {
+						setAppView("documents");
+						if (typeof window !== "undefined") window.location.hash = "documents";
+						onClose();
+					}}
 					onStartTrainingSandbox={() => void handleStartSandboxFromSuccess()}
 					isStartingSandbox={activateSandboxMutation.isPending}
 					sandboxError={
