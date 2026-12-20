@@ -12,6 +12,11 @@
 
 import { useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import {
@@ -392,7 +397,13 @@ export function writeThroughL2Snapshot(
 	entityId: string,
 	data: unknown,
 	organizationId?: string,
+	clinicTimezone?: string | undefined,
 ): void {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 	const run = () => {
 		void (async () => {
 			try {
@@ -411,7 +422,7 @@ export function writeThroughL2Snapshot(
 				} else if (entityKind === "appointment" || entityKind === "schedule") {
 					await saveScheduleCache({
 						scheduleKey: `schedule:${entityId}`,
-						date: new Date().toISOString().slice(0, 10),
+						date: getClinicTodayYmd(resolvedTz),
 						organizationId,
 						appointments: Array.isArray(data) ? data : [data],
 					});

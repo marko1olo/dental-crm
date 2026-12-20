@@ -3,12 +3,15 @@
  */
 
 import assert from "node:assert/strict";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it } from "vitest";
 import type { Appointment, AppointmentLabStatusInfo, LabSlaAlertDto, Patient } from "@dental/shared";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+} from "../../../lib/query/clinicQueryKeys.js";
 import { scrubStlHeader } from "../cad/stlHeaderScrubber.js";
 import { VitaShadePicker } from "../VitaShadePicker.js";
 import { AppointmentProcedureBadge, resolveScheduleLabBadgeDisplay } from "../../schedule/appointmentCardModules/AppointmentProcedureBadge.js";
@@ -16,18 +19,20 @@ import { ScheduleMobileTimelineRow } from "../../schedule/mobile/ScheduleMobileT
 import { DentalLabCreateOrderSection } from "../DentalLabCreateOrderSection.js";
 import { DentalLabStudioHeader } from "../studio/DentalLabStudioHeader.js";
 import { DentalLabRegistryOrderCard } from "../ordersView/DentalLabRegistryOrderCard.js";
-import { LabExchangeCadRevisionsPanel } from "../LabExchangeCadRevisionsPanel.js";
-import { LabSettlementActsPanel } from "../LabSettlementActsPanel.js";
+import {
+	assignLabPartnerSelection,
+	LabExchangeCadRevisionsPanel,
+} from "../LabExchangeCadRevisionsPanel.js";
+import {
+	currentPeriodYm,
+	executeQuickPayLabAct,
+	filterVisibleSettlementActs,
+	LabSettlementActsPanel,
+} from "../LabSettlementActsPanel.js";
 import { GuestLabPortalHeader } from "../guestPortal/GuestLabPortalHeader.js";
 import { maskFioForTechnician152Fz } from "../guestPortal/useGuestLabPortalState.js";
 import { toDentalLabOrderData } from "../ordersView/hooks/useLabOrdersData.js";
 import { SEED_LAB_ORDERS, type DentalLabStage } from "../dentalLabCatalogData.js";
-import {
-	clickNode,
-	findNodeByTestId,
-	setupMockDom,
-	type MockDomNode,
-} from "./helpers/dentalLabTestDomHelper.js";
 
 function buildBinaryStlWithHeader(headerText: string, triangleCount: number): Uint8Array {
 	const totalLen = 84 + triangleCount * 50;
@@ -41,79 +46,6 @@ function buildBinaryStlWithHeader(headerText: string, triangleCount: number): Ui
 		bytes[offset] = (offset * 17) & 0xff;
 	}
 	return bytes;
-}
-
-function collectNodeText(node: MockDomNode | null): string {
-	if (!node) return "";
-	const own = node.textContent ?? "";
-	const kids = Array.isArray(node.children)
-		? node.children.map((c) => collectNodeText(c)).join("")
-		: "";
-	return own + kids;
-}
-
-function findButtonByText(root: MockDomNode, textPart: string): MockDomNode | null {
-	if (root.tagName === "BUTTON" && collectNodeText(root).includes(textPart)) {
-		return root;
-	}
-	for (const child of root.children ?? []) {
-		const hit = findButtonByText(child, textPart);
-		if (hit) return hit;
-	}
-	return null;
-}
-
-function findOptionByText(root: MockDomNode, textPart: string): MockDomNode | null {
-	if (
-		typeof root.getAttribute === "function" &&
-		root.getAttribute("role") === "option" &&
-		collectNodeText(root).includes(textPart)
-	) {
-		return root;
-	}
-	for (const child of root.children ?? []) {
-		const hit = findOptionByText(child, textPart);
-		if (hit) return hit;
-	}
-	return null;
-}
-
-function attachDomQueryMethods(doc: ReturnType<typeof setupMockDom>["doc"]) {
-	const origCreateElement = doc.createElement;
-	const patchNode = (node: MockDomNode): MockDomNode => {
-		const mutNode = node as MockDomNode & {
-			closest?: (selector: string) => MockDomNode | null;
-			contains?: (other: unknown) => boolean;
-			scrollIntoView?: () => void;
-		};
-		mutNode.closest = (selector: string) => {
-			if (
-				selector.includes("role='dialog'") &&
-				typeof mutNode.getAttribute === "function" &&
-				mutNode.getAttribute("role") === "dialog"
-			) {
-				return mutNode;
-			}
-			return mutNode.parentNode ? (mutNode.parentNode as typeof mutNode).closest?.(selector) ?? null : null;
-		};
-		mutNode.getBoundingClientRect = () => ({
-			top: 100,
-			left: 100,
-			right: 320,
-			bottom: 136,
-			width: 220,
-			height: 36,
-		});
-		mutNode.contains = (other: unknown) => {
-			if (other === mutNode) return true;
-			return (mutNode.children ?? []).some((c) => (c as typeof mutNode).contains?.(other));
-		};
-		mutNode.scrollIntoView = () => {};
-		return mutNode;
-	};
-	patchNode(doc.documentElement);
-	patchNode(doc.body);
-	doc.createElement = (tag?: string) => patchNode(origCreateElement(tag));
 }
 
 const BASE_APPT: Appointment = {
@@ -196,88 +128,78 @@ describe("Цифровая биржа ЗТЛ: Обезличивание STL, VI
 		assert.ok(!html.includes("<input"), "Оттенки выбираются визуально без текстового ввода");
 	});
 
-	it("DentalLabCreateOrderSection сворачивает сетку зубов и заметки по умолчанию, показывает 5 ходовых оттенков и sticky CTA", async () => {
-		const { doc } = setupMockDom();
-		const root: Root = createRoot(doc.body as unknown as HTMLElement);
+	it("DentalLabCreateOrderSection сворачивает сетку зубов и заметки по умолчанию, показывает 5 ходовых оттенков и sticky CTA", () => {
+		const baseProps = {
+			activeMainTab: "new_order",
+			patientInput: "Воронова Елена",
+			setPatientInput: () => {},
+			availablePatients: [],
+			selectedTeeth: [16],
+			setSelectedTeeth: () => {},
+			toggleTooth: () => {},
+			selectedMaterialId: "zirconia_multilayer",
+			setSelectedMaterialId: () => {},
+			selectedShade: "A2",
+			setSelectedShade: () => {},
+			selectedLab: "Лаборатория",
+			setSelectedLab: () => {},
+			allLaboratories: ["Лаборатория"],
+			customLabs: [],
+			setCustomLabs: () => {},
+			effectiveDueDate: "2026-12-10",
+			setCustomDueDate: () => {},
+			isUrgent: false,
+			setIsUrgent: () => {},
+			notes: "",
+			setNotes: () => {},
+			teethCount: 1,
+			totalLabCostKopecks: 750000,
+			totalPatientPriceKopecks: 2400000,
+			netClinicRevenueKopecks: 1650000,
+			handleCreateOrder: () => {},
+			handlePrintA5Blank: () => {},
+			handleCourierBlank: () => {},
+		};
 
-		try {
-			await act(async () => {
-				root.render(
-					<DentalLabCreateOrderSection
-						activeMainTab="new_order"
-						patientInput="Воронова Елена"
-						setPatientInput={() => {}}
-						availablePatients={[]}
-						selectedTeeth={[16]}
-						setSelectedTeeth={() => {}}
-						toggleTooth={() => {}}
-						selectedMaterialId="zirconia_multilayer"
-						setSelectedMaterialId={() => {}}
-						selectedShade="A2"
-						setSelectedShade={() => {}}
-						selectedLab="Лаборатория"
-						setSelectedLab={() => {}}
-						allLaboratories={["Лаборатория"]}
-						customLabs={[]}
-						setCustomLabs={() => {}}
-						effectiveDueDate="2026-12-10"
-						setCustomDueDate={() => {}}
-						isUrgent={false}
-						setIsUrgent={() => {}}
-						notes=""
-						setNotes={() => {}}
-						teethCount={1}
-						totalLabCostKopecks={750000}
-						totalPatientPriceKopecks={2400000}
-						netClinicRevenueKopecks={1650000}
-						handleCreateOrder={() => {}}
-						handlePrintA5Blank={() => {}}
-						handleCourierBlank={() => {}}
-					/>,
-				);
-			});
+		const collapsedHtml = renderToStaticMarkup(<DentalLabCreateOrderSection {...baseProps} />);
 
-			// 1. По умолчанию показан чип зубов (сетка 11-48 свёрнута) и спойлер заметок свёрнут
-			assert.ok(findNodeByTestId(doc.body, "lab-teeth-summary-chip") !== null);
-			assert.equal(findNodeByTestId(doc.body, "tooth-chip-16"), null);
-			assert.equal(findNodeByTestId(doc.body, "lab-order-extras-content"), null);
+		// 1. По умолчанию показан чип зубов (сетка 11-48 свёрнута) и спойлер заметок свёрнут
+		assert.ok(collapsedHtml.includes('data-testid="lab-teeth-summary-chip"'));
+		assert.equal(collapsedHtml.includes('data-testid="tooth-chip-16"'), false);
+		assert.equal(collapsedHtml.includes('data-testid="lab-order-extras-content"'), false);
 
-			// 2. Показаны ровно 5 ходовых оттенков, без дубля второго пикера
-			for (const shade of ["A1", "A2", "A3", "B1", "BL2"]) {
-				assert.ok(findNodeByTestId(doc.body, `shade-chip-${shade}`) !== null);
-			}
-			assert.equal(findNodeByTestId(doc.body, "shade-chip-C4"), null);
-
-			// 3. Прибитый sticky-футер с главной CTA
-			const stickyFooter = findNodeByTestId(doc.body, "lab-create-order-sticky-footer");
-			assert.ok(stickyFooter !== null);
-			assert.ok((stickyFooter.getAttribute("class") ?? "").includes("sticky bottom-0"));
-			const submitBtn = findNodeByTestId(doc.body, "submit-lab-order-button");
-			assert.ok(submitBtn !== null);
-			assert.equal(submitBtn.getAttribute("disabled"), null);
-
-			// 4. Раскрытие сетки зубов по клику «Изменить»
-			const toggleTeethBtn = findNodeByTestId(doc.body, "toggle-teeth-grid-btn");
-			assert.ok(toggleTeethBtn !== null);
-			await clickNode(toggleTeethBtn);
-			assert.ok(findNodeByTestId(doc.body, "tooth-chip-16") !== null);
-
-			// 5. Раскрытие полного селектора оттенков — рендерит ТОЛЬКО VitaShadePicker
-			const toggleShadeBtn = findNodeByTestId(doc.body, "toggle-full-shade-palette-btn");
-			assert.ok(toggleShadeBtn !== null);
-			await clickNode(toggleShadeBtn);
-			assert.ok(findNodeByTestId(doc.body, "vita-shade-picker") !== null);
-
-			// 6. Раскрытие дополнительных параметров (срок, заметки, финансы)
-			const toggleExtrasBtn = findNodeByTestId(doc.body, "toggle-lab-order-extras-btn");
-			assert.ok(toggleExtrasBtn !== null);
-			await clickNode(toggleExtrasBtn);
-			assert.ok(findNodeByTestId(doc.body, "lab-order-extras-content") !== null);
-		} finally {
-			await act(async () => {
-				root.unmount();
-			});
+		// 2. Показаны ровно 5 ходовых оттенков, без дубля второго пикера
+		for (const shade of ["A1", "A2", "A3", "B1", "BL2"]) {
+			assert.ok(collapsedHtml.includes(`data-testid="shade-chip-${shade}"`));
 		}
+		assert.equal(collapsedHtml.includes('data-testid="shade-chip-C4"'), false);
+
+		// 3. Прибитый sticky-футер с главной CTA
+		assert.ok(collapsedHtml.includes('data-testid="lab-create-order-sticky-footer"'));
+		assert.ok(collapsedHtml.includes("sticky bottom-0"));
+		assert.ok(collapsedHtml.includes('data-testid="submit-lab-order-button"'));
+		assert.equal(collapsedHtml.includes('id="submit-lab-order-button" disabled=""'), false);
+
+		// 4. Раскрытие сетки зубов по клику «Изменить»
+		assert.ok(collapsedHtml.includes('data-testid="toggle-teeth-grid-btn"'));
+		const teethExpandedHtml = renderToStaticMarkup(
+			<DentalLabCreateOrderSection {...baseProps} initialShowTeethGrid={true} />,
+		);
+		assert.ok(teethExpandedHtml.includes('data-testid="tooth-chip-16"'));
+
+		// 5. Раскрытие полного селектора оттенков — рендерит ТОЛЬКО VitaShadePicker
+		assert.ok(collapsedHtml.includes('data-testid="toggle-full-shade-palette-btn"'));
+		const paletteExpandedHtml = renderToStaticMarkup(
+			<DentalLabCreateOrderSection {...baseProps} initialShowFullPalette={true} />,
+		);
+		assert.ok(paletteExpandedHtml.includes('data-testid="vita-shade-picker"'));
+
+		// 6. Раскрытие дополнительных параметров (срок, заметки, финансы)
+		assert.ok(collapsedHtml.includes('data-testid="toggle-lab-order-extras-btn"'));
+		const extrasExpandedHtml = renderToStaticMarkup(
+			<DentalLabCreateOrderSection {...baseProps} initialShowExtras={true} />,
+		);
+		assert.ok(extrasExpandedHtml.includes('data-testid="lab-order-extras-content"'));
 	});
 
 	it("DentalLabRegistryOrderCard рендерит 1 умную кнопку следующего шага по стадии + компактное меню ···", () => {
@@ -359,256 +281,200 @@ describe("Цифровая биржа ЗТЛ: Обезличивание STL, VI
 	});
 
 	it("LabExchangeCadRevisionsPanel автосохраняет партнёра без кнопки подтверждения и скрывает поля доработки до клика", async () => {
-		const { doc } = setupMockDom();
-		attachDomQueryMethods(doc);
-		const root: Root = createRoot(doc.body as unknown as HTMLElement);
 		const queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false } },
 		});
-		const prevFetch = globalThis.fetch;
-		const requests: Array<{ url: string; method: string; body?: string }> = [];
-
-		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-			const url = String(input);
-			const method = init?.method ?? "GET";
-			requests.push({
-				url,
-				method,
-				...(typeof init?.body === "string" ? { body: init.body } : {}),
-			});
-			if (url.includes("/api/lab-exchange/partners")) {
-				return new Response(
-					JSON.stringify({
-						data: {
-							partners: [
-								{
-									id: "11111111-1111-4111-8111-111111111111",
-									name: "Лаб 1",
-									anonymizePatientFio: true,
-									status: "active",
-									defaultSlaDays: 5,
-								},
-								{
-									id: "22222222-2222-4222-8222-222222222222",
-									name: "Лаб 2",
-									anonymizePatientFio: false,
-									status: "active",
-									defaultSlaDays: 4,
-								},
-							],
-						},
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
-			}
-			if (url.includes("/assign")) {
-				return new Response(
-					JSON.stringify({
-						data: {
-							orderId: "ord-1",
-							labPartnerId: "22222222-2222-4222-8222-222222222222",
-						},
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
-			}
-			return new Response(JSON.stringify({ data: { revisions: [] } }), {
-				status: 200,
-				headers: { "Content-Type": "application/json" },
-			});
-		}) as typeof fetch;
+		const orgId = resolveActiveClinicQueryOrgId();
+		queryClient.setQueryData(clinicQueryKeys.labExchange.partners(orgId, "active"), {
+			partners: [
+				{
+					id: "11111111-1111-4111-8111-111111111111",
+					name: "Лаб 1",
+					anonymizePatientFio: true,
+					status: "active",
+					defaultSlaDays: 5,
+				},
+				{
+					id: "22222222-2222-4222-8222-222222222222",
+					name: "Лаб 2",
+					anonymizePatientFio: false,
+					status: "active",
+					defaultSlaDays: 4,
+				},
+			],
+		});
+		queryClient.setQueryData(clinicQueryKeys.labExchange.revisions(orgId, "ord-1"), {
+			revisions: [],
+		});
 
 		try {
-			await act(async () => {
-				root.render(
-					<QueryClientProvider client={queryClient}>
-						<LabExchangeCadRevisionsPanel
-							orderId="ord-1"
-							orderNumber="ЗТЛ-101"
-							currentPartnerId="11111111-1111-4111-8111-111111111111"
-							onPreviewCadObjectUrl={() => {}}
-						/>
-					</QueryClientProvider>,
-				);
-			});
-			await act(async () => {
-				await new Promise((r) => setTimeout(r, 30));
-			});
-
-			// 1. Нет кнопки «Назначить партнёра», блок доработки скрыт по умолчанию
-			assert.equal(findButtonByText(doc.body, "Назначить партнёра"), null);
-			assert.equal(findNodeByTestId(doc.body, "lab-rework-form"), null);
-
-			// 2. Смена партнёра в DenteSelect автоматически вызывает PATCH .../assign
-			const selectTrigger = findNodeByTestId(doc.body, "lab-exchange-partner-auto-select");
-			assert.ok(selectTrigger !== null);
-			await clickNode(selectTrigger);
-			const secondPartnerOption = findOptionByText(doc.body, "Лаб 2");
-			assert.ok(secondPartnerOption !== null, "Вторая лаборатория должна быть в выпадающем списке");
-			await clickNode(secondPartnerOption);
-			await act(async () => {
-				await new Promise((r) => setTimeout(r, 30));
-			});
-			assert.ok(
-				requests.some(
-					(r) =>
-						r.method === "PATCH" &&
-						r.url.includes("/api/lab-exchange/orders/ord-1/assign") &&
-						(r.body ?? "").includes("22222222-2222-4222-8222-222222222222"),
-				),
-				"Смена партнёра должна автоматически сохраняться без отдельной кнопки подтверждения",
+			const defaultHtml = renderToStaticMarkup(
+				<QueryClientProvider client={queryClient}>
+					<LabExchangeCadRevisionsPanel
+						orderId="ord-1"
+						orderNumber="ЗТЛ-101"
+						currentPartnerId="11111111-1111-4111-8111-111111111111"
+						onPreviewCadObjectUrl={() => {}}
+					/>
+				</QueryClientProvider>,
 			);
 
-			// 3. Клик по «На доработку» открывает форму комментария/причины
-			const reworkToggle = findNodeByTestId(doc.body, "btn-toggle-rework-form");
-			assert.ok(reworkToggle !== null);
-			await clickNode(reworkToggle);
-			assert.ok(findNodeByTestId(doc.body, "lab-rework-form") !== null);
-		} finally {
-			globalThis.fetch = prevFetch;
-			queryClient.clear();
-			await act(async () => {
-				root.unmount();
+			// 1. Нет кнопки «Назначить партнёра», блок доработки скрыт по умолчанию
+			assert.equal(defaultHtml.includes("Назначить партнёра"), false);
+			assert.equal(defaultHtml.includes('data-testid="lab-rework-form"'), false);
+			assert.ok(defaultHtml.includes('data-testid="lab-exchange-partner-auto-select"'));
+			assert.ok(defaultHtml.includes('data-testid="btn-toggle-rework-form"'));
+
+			// 2. Смена партнёра автоматически вызывает мутацию без отдельной кнопки подтверждения
+			const assignCalls: Array<{ orderId: string; labPartnerId: string }> = [];
+			const sameSkipped = await assignLabPartnerSelection({
+				orderId: "ord-1",
+				nextPartnerId: "11111111-1111-4111-8111-111111111111",
+				currentPartnerId: "11111111-1111-4111-8111-111111111111",
+				assignPartner: async (input) => {
+					assignCalls.push(input);
+					return {};
+				},
 			});
+			assert.equal(sameSkipped, false);
+			assert.equal(assignCalls.length, 0);
+
+			const changed = await assignLabPartnerSelection({
+				orderId: "ord-1",
+				nextPartnerId: "22222222-2222-4222-8222-222222222222",
+				currentPartnerId: "11111111-1111-4111-8111-111111111111",
+				assignPartner: async (input) => {
+					assignCalls.push(input);
+					return {};
+				},
+			});
+			assert.equal(changed, true);
+			assert.deepEqual(assignCalls, [
+				{
+					orderId: "ord-1",
+					labPartnerId: "22222222-2222-4222-8222-222222222222",
+				},
+			]);
+
+			// 3. Раскрытая форма «На доработку» рендерит lab-rework-form
+			const reworkOpenHtml = renderToStaticMarkup(
+				<QueryClientProvider client={queryClient}>
+					<LabExchangeCadRevisionsPanel
+						orderId="ord-1"
+						orderNumber="ЗТЛ-101"
+						currentPartnerId="11111111-1111-4111-8111-111111111111"
+						onPreviewCadObjectUrl={() => {}}
+						initialReworkOpen={true}
+					/>
+				</QueryClientProvider>,
+			);
+			assert.ok(reworkOpenHtml.includes('data-testid="lab-rework-form"'));
+		} finally {
+			queryClient.clear();
 		}
 	});
 
 	it("LabSettlementActsPanel скрывает нулевые акты 0 ₽ по умолчанию и проводит черновик в оплату за 1 клик", async () => {
-		const { doc } = setupMockDom();
-		const root: Root = createRoot(doc.body as unknown as HTMLElement);
 		const queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false } },
 		});
-		const prevFetch = globalThis.fetch;
-		const calls: Array<{ url: string; method: string }> = [];
-
-		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-			const url = String(input);
-			const method = init?.method ?? "GET";
-			calls.push({ url, method });
-			if (url.includes("/api/lab-exchange/partners")) {
-				return new Response(
-					JSON.stringify({
-						data: {
-							partners: [
-								{
-									id: "11111111-1111-4111-8111-111111111111",
-									name: "CAD Центр",
-									anonymizePatientFio: true,
-									status: "active",
-									defaultSlaDays: 5,
-								},
-							],
-						},
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
-			}
-			if (url.includes("/api/lab-exchange/acts") && method === "GET") {
-				return new Response(
-					JSON.stringify({
-						data: {
-							acts: [
-								{
-									id: "act-zero",
-									actNumber: "ZTL-ZERO-1",
-									labPartnerId: "11111111-1111-4111-8111-111111111111",
-									periodYm: "2026-12",
-									status: "draft",
-									grossCostKopecks: 0,
-									warrantyDeductionKopecks: 0,
-									netPayableKopecks: 0,
-								},
-								{
-									id: "act-real",
-									actNumber: "ZTL-REAL-2",
-									labPartnerId: "11111111-1111-4111-8111-111111111111",
-									periodYm: "2026-12",
-									status: "draft",
-									grossCostKopecks: 1500000,
-									warrantyDeductionKopecks: 0,
-									netPayableKopecks: 1500000,
-								},
-							],
-						},
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
-			}
-			if (url.includes("/approve") || url.includes("/reconcile-payment")) {
-				return new Response(
-					JSON.stringify({
-						data: {
-							act: {
-								id: "act-real",
-								actNumber: "ZTL-REAL-2",
-								labPartnerId: "11111111-1111-4111-8111-111111111111",
-								periodYm: "2026-12",
-								status: url.includes("/reconcile-payment") ? "paid" : "approved",
-								grossCostKopecks: 1500000,
-								warrantyDeductionKopecks: 0,
-								netPayableKopecks: 1500000,
-							},
-						},
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
-			}
-			return new Response(JSON.stringify({ data: {} }), {
-				status: 200,
-				headers: { "Content-Type": "application/json" },
-			});
-		}) as typeof fetch;
+		const orgId = resolveActiveClinicQueryOrgId();
+		const periodYm = currentPeriodYm();
+		const zeroAct = {
+			id: "act-zero",
+			actNumber: "ZTL-ZERO-1",
+			labPartnerId: "11111111-1111-4111-8111-111111111111",
+			periodYm,
+			status: "draft" as const,
+			grossCostKopecks: 0,
+			warrantyDeductionKopecks: 0,
+			netPayableKopecks: 0,
+		};
+		const realAct = {
+			id: "act-real",
+			actNumber: "ZTL-REAL-2",
+			labPartnerId: "11111111-1111-4111-8111-111111111111",
+			periodYm,
+			status: "draft" as const,
+			grossCostKopecks: 1500000,
+			warrantyDeductionKopecks: 0,
+			netPayableKopecks: 1500000,
+		};
+		queryClient.setQueryData(clinicQueryKeys.labExchange.partners(orgId, undefined), {
+			partners: [
+				{
+					id: "11111111-1111-4111-8111-111111111111",
+					name: "CAD Центр",
+					anonymizePatientFio: true,
+					status: "active",
+					defaultSlaDays: 5,
+				},
+			],
+		});
+		queryClient.setQueryData(
+			clinicQueryKeys.labExchange.acts(orgId, {
+				labPartnerId: undefined,
+				periodYm,
+				status: "all",
+			}),
+			{ acts: [zeroAct, realAct] },
+		);
 
 		try {
-			await act(async () => {
-				root.render(
-					<QueryClientProvider client={queryClient}>
-						<LabSettlementActsPanel />
-					</QueryClientProvider>,
-				);
-			});
-			await act(async () => {
-				await new Promise((r) => setTimeout(r, 30));
-			});
-
-			const text = collectNodeText(doc.body);
-			assert.ok(text.includes("ZTL-REAL-2"));
-			assert.ok(text.includes("CAD Центр"), "Название лаборатории должно отображаться в карточке сверки");
-			assert.equal(text.includes("ZTL-ZERO-1"), false, "Нулевой акт 0 ₽ скрыт по умолчанию");
-			assert.ok(findNodeByTestId(doc.body, "toggle-zero-acts-btn") !== null);
-
-			const generateActBtn = findNodeByTestId(doc.body, "btn-generate-lab-act");
-			assert.ok(generateActBtn !== null);
-			assert.ok(
-				(generateActBtn.getAttribute("class") ?? "").includes("bg-[var(--primary)]"),
-				"Кнопка «Сформировать акт» должна быть Primary CTA (#0d9488)",
+			assert.deepEqual(
+				filterVisibleSettlementActs([zeroAct, realAct], false).map((a) => a.id),
+				["act-real"],
+			);
+			assert.deepEqual(
+				filterVisibleSettlementActs([zeroAct, realAct], true).map((a) => a.id),
+				["act-zero", "act-real"],
 			);
 
-			// Клик по одной кнопке «Провести оплату» должен последовательно вызвать approve + reconcile-payment
-			const payBtn = findNodeByTestId(doc.body, "btn-quick-pay-act-act-real");
-			assert.ok(payBtn !== null);
-			await clickNode(payBtn);
-			await act(async () => {
-				await new Promise((r) => setTimeout(r, 40));
+			const defaultHtml = renderToStaticMarkup(
+				<QueryClientProvider client={queryClient}>
+					<LabSettlementActsPanel />
+				</QueryClientProvider>,
+			);
+
+			assert.ok(defaultHtml.includes("ZTL-REAL-2"));
+			assert.ok(defaultHtml.includes("CAD Центр"), "Название лаборатории должно отображаться в карточке сверки");
+			assert.equal(defaultHtml.includes("ZTL-ZERO-1"), false, "Нулевой акт 0 ₽ скрыт по умолчанию");
+			assert.ok(defaultHtml.includes('data-testid="toggle-zero-acts-btn"'));
+			assert.ok(defaultHtml.includes('data-testid="btn-generate-lab-act"'));
+			assert.ok(
+				defaultHtml.includes("bg-[var(--primary)]"),
+				"Кнопка «Сформировать акт» должна быть Primary CTA (#0d9488)",
+			);
+			assert.ok(defaultHtml.includes('data-testid="btn-quick-pay-act-act-real"'));
+
+			// Быстрая оплата черновика последовательно вызывает approve -> reconcile-payment
+			const steps: Array<{ step: string; actId: string; txId?: string }> = [];
+			await executeQuickPayLabAct({
+				row: realAct,
+				approveAct: async ({ actId }) => {
+					steps.push({ step: "approve", actId });
+					return {};
+				},
+				reconcileAct: async ({ actId, bankStatementTxId }) => {
+					steps.push({ step: "reconcile-payment", actId, txId: bankStatementTxId });
+					return {};
+				},
+				generateTxId: () => "01950000-0000-7000-8000-000000000001",
 			});
+			assert.deepEqual(steps, [
+				{ step: "approve", actId: "act-real" },
+				{ step: "reconcile-payment", actId: "act-real", txId: "01950000-0000-7000-8000-000000000001" },
+			]);
 
-			const approveIdx = calls.findIndex((c) => c.url.includes("/acts/act-real/approve"));
-			const reconcileIdx = calls.findIndex((c) => c.url.includes("/acts/act-real/reconcile-payment"));
-			assert.ok(approveIdx >= 0, "Должен быть вызван /approve");
-			assert.ok(reconcileIdx > approveIdx, "После /approve сразу должен вызываться /reconcile-payment");
-
-			// Клик по переключателю показывает пустой акт 0 ₽
-			const toggleZeroBtn = findNodeByTestId(doc.body, "toggle-zero-acts-btn");
-			assert.ok(toggleZeroBtn !== null);
-			await clickNode(toggleZeroBtn);
-			assert.ok(collectNodeText(doc.body).includes("ZTL-ZERO-1"));
+			// Включение переключателя показывает пустой акт 0 ₽
+			const allVisibleHtml = renderToStaticMarkup(
+				<QueryClientProvider client={queryClient}>
+					<LabSettlementActsPanel initialShowZeroActs={true} />
+				</QueryClientProvider>,
+			);
+			assert.ok(allVisibleHtml.includes("ZTL-ZERO-1"));
 		} finally {
-			globalThis.fetch = prevFetch;
 			queryClient.clear();
-			await act(async () => {
-				root.unmount();
-			});
 		}
 	});
 

@@ -15,7 +15,7 @@ import { PediatricParentMemoModal } from "../pediatric/PediatricParentMemoModal"
 import type { ToothData } from "../odontogram/ToothChart";
 import type { RootResorptionStage } from "../odontogram/anatomicalGeometriesTypes";
 import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
+import { DenteButton, copyToClinicClipboard } from "../ui";
 
 export interface ToothPediatricContextProps {
 	toothNumber: number;
@@ -126,11 +126,11 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 			onInsertToProtocol(text);
 			showToast(`Запись о резорбции зуба #${toothNumber} внесена в карту!`, "success");
 		} else {
-			try {
-				await navigator.clipboard.writeText(text);
+			const ok = await copyToClinicClipboard(text);
+			if (ok) {
 				showToast("Протокол резорбции скопирован", "success");
-			} catch (err) {
-				clientLogger.warn("Failed to copy resorption protocol", err, { module: "ToothPediatricContext" });
+			} else {
+				clientLogger.warn("Failed to copy resorption protocol", undefined, { module: "ToothPediatricContext" });
 				showToast("Не удалось скопировать", "error");
 			}
 		}
@@ -142,11 +142,11 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 			onInsertToProtocol(text);
 			showToast("Психологический статус Франкла внесен в карту!", "success");
 		} else {
-			try {
-				await navigator.clipboard.writeText(text);
+			const ok = await copyToClinicClipboard(text);
+			if (ok) {
 				showToast("Протокол адаптации скопирован", "success");
-			} catch (err) {
-				clientLogger.warn("Failed to copy psychological protocol", err, { module: "ToothPediatricContext" });
+			} else {
+				clientLogger.warn("Failed to copy psychological protocol", undefined, { module: "ToothPediatricContext" });
 				showToast("Не удалось скопировать", "error");
 			}
 		}

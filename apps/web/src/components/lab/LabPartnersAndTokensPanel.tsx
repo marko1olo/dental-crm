@@ -12,7 +12,9 @@ import {
 	DenteEmptyState,
 	DenteInput,
 	DenteSkeleton,
+	copyToClinicClipboard,
 } from "../ui/index.js";
+import { showToast } from "../GlobalToast.js";
 import {
 	useCreateLabPartnerMutation,
 	useCreateLabPartnerTokenMutation,
@@ -244,9 +246,13 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 									size="sm"
 									leftIcon={<Copy className="w-3.5 h-3.5" />}
 									onClick={() => {
-										if (typeof navigator !== "undefined" && navigator.clipboard) {
-											void navigator.clipboard.writeText(issuedRawToken);
-										}
+										void copyToClinicClipboard(issuedRawToken).then((ok) => {
+											if (ok) {
+												showToast("Ключ доступа скопирован в буфер обмена", "success");
+											} else {
+												showToast("Не удалось скопировать ключ доступа", "warning");
+											}
+										});
 									}}
 								>
 									Копировать

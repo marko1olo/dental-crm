@@ -45,11 +45,28 @@ export interface LabExchangeCadRevisionsPanelProps {
 	readonly orderNumber?: string | undefined;
 	readonly currentPartnerId?: string | null | undefined;
 	readonly onPreviewCadObjectUrl: (objectUrl: string, fileName?: string) => void;
+	readonly initialReworkOpen?: boolean | undefined;
+}
+
+export async function assignLabPartnerSelection({
+	orderId,
+	nextPartnerId,
+	currentPartnerId,
+	assignPartner,
+}: {
+	readonly orderId: string;
+	readonly nextPartnerId: string;
+	readonly currentPartnerId?: string | null | undefined;
+	readonly assignPartner: (input: { readonly orderId: string; readonly labPartnerId: string }) => Promise<unknown>;
+}): Promise<boolean> {
+	if (!nextPartnerId || nextPartnerId === currentPartnerId) return false;
+	await assignPartner({ orderId, labPartnerId: nextPartnerId });
+	return true;
 }
 
 export const LabExchangeCadRevisionsPanel: React.FC<
 	LabExchangeCadRevisionsPanelProps
-> = ({ orderId, orderNumber, currentPartnerId, onPreviewCadObjectUrl }) => {
+> = ({ orderId, orderNumber, currentPartnerId, onPreviewCadObjectUrl, initialReworkOpen = false }) => {
 	const createdUrlsRef = useRef<string[]>([]);
 
 	const partnersQuery = useLabPartnersQuery("active", true);
@@ -58,7 +75,7 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 	const createRevisionMutation = useCreateLabOrderRevisionMutation();
 
 	const [selectedPartnerId, setSelectedPartnerId] = useState(currentPartnerId ?? "");
-	const [isReworkOpen, setIsReworkOpen] = useState(false);
+	const [isReworkOpen, setIsReworkOpen] = useState(initialReworkOpen);
 	const [comment, setComment] = useState("");
 	const [faultParty, setFaultParty] = useState<"none" | "lab" | "clinic" | "patient">("lab");
 	const [isUploadingCad, setIsUploadingCad] = useState(false);
@@ -94,9 +111,11 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 		setErrorMessage(null);
 		setStatusMessage(null);
 		try {
-			await assignPartnerMutation.mutateAsync({
+			await assignLabPartnerSelection({
 				orderId,
-				labPartnerId: nextPartnerId,
+				nextPartnerId,
+				currentPartnerId,
+				assignPartner: (input) => assignPartnerMutation.mutateAsync(input),
 			});
 			setStatusMessage("Лаборатория сохранена");
 		} catch (err: unknown) {

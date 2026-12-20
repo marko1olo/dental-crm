@@ -14,6 +14,25 @@ export interface JawOcclusionFooterProps {
 	readonly onApplyPreset: (preset: JawFindingPreset) => void;
 }
 
+export function resolveDefaultJawPreset(
+	activeTab: JawOrOcclusionTarget,
+	currentPresets: readonly JawFindingPreset[],
+	selectedPreset?: JawFindingPreset,
+): JawFindingPreset | undefined {
+	const defaultNormPresetId =
+		activeTab === "JU"
+			? "ju_norm"
+			: activeTab === "JL"
+				? "jl_norm"
+				: "c_orthognathic";
+	return (
+		selectedPreset ||
+		currentPresets.find((p) => p.id === defaultNormPresetId) ||
+		currentPresets.find((p) => p.isNorm) ||
+		currentPresets[0]
+	);
+}
+
 export const JawOcclusionFooter: React.FC<JawOcclusionFooterProps> = ({
 	onClose,
 	selectedPreset,
@@ -22,17 +41,7 @@ export const JawOcclusionFooter: React.FC<JawOcclusionFooterProps> = ({
 	onApplyPreset,
 }) => {
 	const handleApply = () => {
-		const defaultNormPresetId =
-			activeTab === "JU"
-				? "ju_norm"
-				: activeTab === "JL"
-					? "jl_norm"
-					: "c_orthognathic";
-		const presetToApply =
-			selectedPreset ||
-			currentPresets.find((p) => p.id === defaultNormPresetId) ||
-			currentPresets.find((p) => p.isNorm) ||
-			currentPresets[0];
+		const presetToApply = resolveDefaultJawPreset(activeTab, currentPresets, selectedPreset);
 		if (presetToApply) onApplyPreset(presetToApply);
 	};
 

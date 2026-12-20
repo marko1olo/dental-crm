@@ -4,6 +4,7 @@ import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { readOptionalStringProp } from "../../../../utils/typeGuards";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import type { DentalLabOrderData } from "../../labMath";
 import { getMaterialMeta } from "../../dentalLabCatalogData";
 
@@ -14,8 +15,13 @@ export function copyLabPortalLink(token?: string): void {
 		return;
 	}
 	const url = `${window.location.origin}/#/portal/lab-order/${token.trim()}`;
-	void navigator.clipboard.writeText(url);
-	showToast("Ссылка для техника скопирована в буфер обмена", "success");
+	void copyToClinicClipboard(url).then((ok) => {
+		if (ok) {
+			showToast("Ссылка для техника скопирована в буфер обмена", "success");
+		} else {
+			showToast("Не удалось скопировать ссылку для техника", "warning");
+		}
+	});
 }
 
 export async function executeLabPayFromCashbox(

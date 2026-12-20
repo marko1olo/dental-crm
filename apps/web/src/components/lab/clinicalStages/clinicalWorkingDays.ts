@@ -1,4 +1,21 @@
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { MATERIALS } from "../labMath";
+
+function resolveClinicTz(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
+function toUtcMidnightFromClinicDate(value: string | Date, tz: string): Date | null {
+	if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+		const [y = 0, m = 1, d = 1] = value.trim().split("-").map(Number);
+		return new Date(Date.UTC(y, m - 1, d));
+	}
+	const parsed = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(parsed.getTime())) return null;
+	const [y = 0, m = 1, d = 1] = formatDateIsoInTimeZone(parsed, tz).split("-").map(Number);
+	return new Date(Date.UTC(y, m - 1, d));
+}
 
 export interface WorkingDaysRemainingInfo {
 	workingDays: number;
@@ -32,24 +49,24 @@ export function addWorkingDays(startDate: Date, workingDays = 7): Date {
 export function calculateWorkingDaysRemaining(
 	targetDate?: string | Date | null,
 	fromDate: string | Date = new Date(),
+	clinicTimezone?: string | null,
 ): WorkingDaysRemainingInfo | null {
 	if (!targetDate) return null;
-	const due = new Date(targetDate);
-	if (Number.isNaN(due.getTime())) return null;
-
-	const from = new Date(fromDate);
-	const dueMidnight = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-	const fromMidnight = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+	const tz = resolveClinicTz(clinicTimezone);
+	const dueMidnight = toUtcMidnightFromClinicDate(targetDate, tz);
+	if (!dueMidnight) return null;
+	const fromMidnight = toUtcMidnightFromClinicDate(fromDate, tz) ?? toUtcMidnightFromClinicDate(new Date(), tz);
+	if (!fromMidnight) return null;
 
 	const diffTime = dueMidnight.getTime() - fromMidnight.getTime();
-	const calendarDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+	const calendarDays = Math.round(diffTime / 86_400_000);
 
 	let workingDays = 0;
 	if (calendarDays > 0) {
 		const cur = new Date(fromMidnight);
 		while (cur < dueMidnight) {
-			cur.setDate(cur.getDate() + 1);
-			const day = cur.getDay();
+			cur.setUTCDate(cur.getUTCDate() + 1);
+			const day = cur.getUTCDay();
 			if (day !== 0 && day !== 6) {
 				workingDays++;
 			}
@@ -57,8 +74,8 @@ export function calculateWorkingDaysRemaining(
 	} else if (calendarDays < 0) {
 		const cur = new Date(dueMidnight);
 		while (cur < fromMidnight) {
-			cur.setDate(cur.getDate() + 1);
-			const day = cur.getDay();
+			cur.setUTCDate(cur.getUTCDate() + 1);
+			const day = cur.getUTCDay();
 			if (day !== 0 && day !== 6) {
 				workingDays--;
 			}

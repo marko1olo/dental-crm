@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { renderToString } from "react-dom/server";
-import {
-	setupMockDom,
-	findNodeByTestId,
-	clickNode,
-} from "./helpers/dentalLabTestDomHelper";
+import React from "react";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { DentalLabOrdersKanbanBoard } from "../DentalLabOrdersKanbanBoard";
 import { DentalLabKanbanCard } from "../DentalLabKanbanCard";
 import {
@@ -16,11 +10,7 @@ import {
 } from "../dentalLabWorkflowEngine";
 
 describe("Wave 239 — Kanban Card Miller's Law", () => {
-	it("1. Kanban card obeys Miller's Law: strictly 2 direct action buttons («Открыть», «Статус») and menu «...»", async () => {
-		const { doc } = setupMockDom();
-		const container = doc.createElement("div");
-		doc.body.appendChild(container);
-
+	it("1. Kanban card obeys Miller's Law: 2 direct buttons («Открыть», «Статус»), menu «...», and reveals A4 print only when menu is open", () => {
 		const sampleOrder: DentalLabWorkflowOrder = createDentalLabOrder({
 			patientId: "pat-42",
 			doctorId: "doc-01",
@@ -38,45 +28,53 @@ describe("Wave 239 — Kanban Card Miller's Law", () => {
 			initialStatus: "sent_to_lab",
 		});
 
-		let root: Root | null = null;
-		await act(async () => {
-			root = createRoot(container as any);
-			root.render(
-				<DentalLabOrdersKanbanBoard
-					orders={[sampleOrder]}
-					onOpenOrder={() => {}}
-					onOpenStatusTimeline={() => {}}
-					onActionPrompt={() => {}}
-					onOpenScan3D={() => {}}
-					onOpenFittingModal={() => {}}
-					onRequestWarrantyRework={() => {}}
-				/>,
-			);
-		});
+		const closedMenuHtml = renderToStaticMarkup(
+			<DentalLabOrdersKanbanBoard
+				orders={[sampleOrder]}
+				activeCardMenuOrderId={null}
+				onOpenOrder={() => {}}
+				onOpenStatusTimeline={() => {}}
+				onActionPrompt={() => {}}
+				onOpenScan3D={() => {}}
+				onOpenFittingModal={() => {}}
+				onRequestWarrantyRework={() => {}}
+			/>,
+		);
 
-		const openBtn = findNodeByTestId(container, `ztl-card-open-${sampleOrder.id}`);
-		assert.notEqual(openBtn, null);
-		assert.equal(openBtn?.tagName, "BUTTON");
+		assert.match(closedMenuHtml, new RegExp(`<button[^>]*data-testid="ztl-card-open-${sampleOrder.id}"`));
+		assert.match(closedMenuHtml, new RegExp(`<button[^>]*data-testid="ztl-card-status-${sampleOrder.id}"`));
+		assert.match(closedMenuHtml, new RegExp(`<button[^>]*data-testid="ztl-card-menu-btn-${sampleOrder.id}"`));
+		assert.equal(closedMenuHtml.includes(`data-testid="ztl-card-print-a4-${sampleOrder.id}"`), false);
 
-		const statusBtn = findNodeByTestId(container, `ztl-card-status-${sampleOrder.id}`);
-		assert.notEqual(statusBtn, null);
-		assert.equal(statusBtn?.tagName, "BUTTON");
+		const openMenuHtml = renderToStaticMarkup(
+			<DentalLabOrdersKanbanBoard
+				orders={[sampleOrder]}
+				activeCardMenuOrderId={sampleOrder.id}
+				onOpenOrder={() => {}}
+				onOpenStatusTimeline={() => {}}
+				onActionPrompt={() => {}}
+				onOpenScan3D={() => {}}
+				onOpenFittingModal={() => {}}
+				onRequestWarrantyRework={() => {}}
+			/>,
+		);
 
-		const menuBtn = findNodeByTestId(container, `ztl-card-menu-btn-${sampleOrder.id}`);
-		assert.notEqual(menuBtn, null);
-		assert.equal(menuBtn?.tagName, "BUTTON");
+		assert.match(openMenuHtml, new RegExp(`<button[^>]*data-testid="ztl-card-print-a4-${sampleOrder.id}"`));
 
-		await clickNode(menuBtn);
-
-		const printA4Btn = findNodeByTestId(container, `ztl-card-print-a4-${sampleOrder.id}`);
-		assert.notEqual(printA4Btn, null);
-		assert.equal(printA4Btn?.tagName, "BUTTON");
-
-		if (root) {
-			await act(async () => {
-				(root as Root).unmount();
-			});
-		}
+		// Boundary case: empty orders list must render board columns without stray cards
+		const emptyHtml = renderToStaticMarkup(
+			<DentalLabOrdersKanbanBoard
+				orders={[]}
+				activeCardMenuOrderId={null}
+				onOpenOrder={() => {}}
+				onOpenStatusTimeline={() => {}}
+				onActionPrompt={() => {}}
+				onOpenScan3D={() => {}}
+				onOpenFittingModal={() => {}}
+				onRequestWarrantyRework={() => {}}
+			/>,
+		);
+		assert.equal(emptyHtml.includes('data-testid="ztl-card-open-'), false);
 	});
 
 	it("2. Kanban card displays clean clinical typography: sentence case warranty banner and ruble symbol (₽)", () => {

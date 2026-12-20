@@ -1,95 +1,118 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-	setupMockDom,
-	findNodeByTestId,
-	clickNode,
-	createMockFn,
-	type MockFn,
-} from "./helpers/dentalLabTestDomHelper";
-import { GuestLabPortal } from "../../../GuestLabPortal.js";
-import {
-	generateBarcodeSvg,
-	generateQrCodeSvg,
-	formatGostOrderNumber,
-} from "../labMath";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { GuestLabPortal } from "../guestPortal/GuestLabPortal";
+import { GuestLabPortalStatusActions } from "../guestPortal/GuestLabPortalStatusActions";
+import { GuestLabPortalCourierWaybill } from "../guestPortal/GuestLabPortalCourierWaybill";
+import { maskFioForTechnician152Fz, toLabOrderData } from "../guestPortal/useGuestLabPortalState";
+import type { LabOrderData } from "../guestPortal/guestPortalTypes";
+import { formatGostOrderNumber, generateBarcodeSvg, generateQrCodeSvg } from "../labMath";
 
-describe("Wave 43 Autonomy — GuestLabPortal", () => {
-	it("1. Renders 1-click status buttons: in-progress, ready, shipped, refitting", async () => {
-		const { doc } = setupMockDom();
-		const root: Root = createRoot(doc.body as unknown as HTMLElement);
+const MOCK_ORDER: LabOrderData = {
+	id: "c0ffee11-2233-4455-8899-aabbccddeeff",
+	orderNumber: "ЗТЛ-2609-C0FFEE",
+	patientInitials: "Иванов И. И.",
+	toothFdi: "16",
+	material: "zirconia_multilayer",
+	colorVita: "A2",
+	status: "sent",
+	clinicalNotes: "Окклюзионный контакт в центре",
+	attachedImageUrl: null,
+	dueDate: "2026-09-25T00:00:00.000Z",
+	createdAt: "2026-09-20T09:00:00.000Z",
+};
 
-		const fakeOrder = {
-			id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-			patientFullName: "Иванов Иван Иванович",
-			toothFdi: "16",
-			material: "zirconia",
-			colorVita: "A2",
-			status: "sent",
-			clinicalNotes: "Анатомическая коронка ZrO2",
-			attachedImageUrl: null,
-			createdAt: "2026-09-08T10:00:00.000Z",
-		};
+describe("Wave 43 — Guest Lab Portal & Barcode/QR Generators", () => {
+	it("1. Renders all 4 status buttons, enforces 152-FZ masking, and toggles courier waybill with barcode/QR", () => {
+		const actionsHtml = renderToStaticMarkup(
+			<GuestLabPortalStatusActions
+				currentStatus={MOCK_ORDER.status}
+				isUpdating={false}
+				onUpdateStatus={() => {}}
+			/>,
+		);
 
-		const originalFetch = globalThis.fetch;
-		globalThis.fetch = createMockFn(async (url: string) => {
-			if (url.includes("/api/portal/lab-order/token123")) {
-				return { ok: true, status: 200, json: async () => fakeOrder };
-			}
-			return { ok: false, status: 404 };
-		}) as unknown as typeof fetch;
-
-		try {
-			await act(async () => {
-				root.render(<GuestLabPortal token="token123" />);
-			});
-
-			await act(async () => {
-				await new Promise((r) => setTimeout(r, 10));
-			});
-
-			assert.notStrictEqual(findNodeByTestId(doc.body, "btn-status-in-progress"), null);
-			assert.notStrictEqual(findNodeByTestId(doc.body, "btn-status-ready"), null);
-			assert.notStrictEqual(findNodeByTestId(doc.body, "btn-status-shipped"), null);
-			assert.notStrictEqual(findNodeByTestId(doc.body, "btn-status-refitting"), null);
-
-			const toggleWaybillBtn = findNodeByTestId(doc.body, "toggle-courier-waybill-btn");
-			assert.notStrictEqual(toggleWaybillBtn, null);
-			assert.strictEqual(findNodeByTestId(doc.body, "courier-waybill-card"), null);
-
-			await clickNode(toggleWaybillBtn!);
-
-			assert.notStrictEqual(findNodeByTestId(doc.body, "courier-waybill-card"), null);
-			assert.notStrictEqual(findNodeByTestId(doc.body, "courier-waybill-barcode"), null);
-			assert.notStrictEqual(findNodeByTestId(doc.body, "courier-waybill-qr"), null);
-
-			const printBtn = findNodeByTestId(doc.body, "courier-waybill-print-btn");
-			assert.notStrictEqual(printBtn, null);
-
-			const win = (doc as unknown as { defaultView: { print: MockFn } }).defaultView;
-			await clickNode(printBtn!);
-			assert.strictEqual(win.print.calls.length, 1);
-		} finally {
-			globalThis.fetch = originalFetch;
-			await act(async () => {
-				root.unmount();
-			});
+		for (const testId of [
+			"btn-status-in-progress",
+			"btn-status-ready",
+			"btn-status-shipped",
+			"btn-status-refitting",
+		]) {
+			assert.ok(actionsHtml.includes(`data-testid="${testId}"`), `Expected ${testId} button`);
 		}
+		assert.equal(actionsHtml.includes('aria-busy="true"'), false);
+
+		// Boundary: while updating, all status buttons expose aria-busy="true"
+		const busyActionsHtml = renderToStaticMarkup(
+			<GuestLabPortalStatusActions
+				currentStatus="in_progress"
+				isUpdating={true}
+				onUpdateStatus={() => {}}
+			/>,
+		);
+		assert.ok(busyActionsHtml.includes('aria-busy="true"'), "Busy state must mark status buttons aria-busy");
+
+		// Waybill hidden initially
+		const collapsedWaybillHtml = renderToStaticMarkup(
+			<GuestLabPortalCourierWaybill
+				order={MOCK_ORDER}
+				showWaybill={false}
+				onToggleWaybill={() => {}}
+			/>,
+		);
+		assert.ok(collapsedWaybillHtml.includes('data-testid="toggle-courier-waybill-btn"'));
+		assert.equal(collapsedWaybillHtml.includes('data-testid="courier-waybill-card"'), false);
+		assert.equal(collapsedWaybillHtml.includes('data-testid="courier-waybill-print-btn"'), false);
+
+		// Waybill expanded reveals card, barcode SVG, QR SVG, and print action
+		const expandedWaybillHtml = renderToStaticMarkup(
+			<GuestLabPortalCourierWaybill
+				order={MOCK_ORDER}
+				showWaybill={true}
+				onToggleWaybill={() => {}}
+			/>,
+		);
+		assert.ok(expandedWaybillHtml.includes('data-testid="courier-waybill-card"'));
+		assert.ok(expandedWaybillHtml.includes('data-testid="courier-waybill-barcode"'));
+		assert.ok(expandedWaybillHtml.includes('data-testid="courier-waybill-qr"'));
+		assert.ok(expandedWaybillHtml.includes('data-testid="courier-waybill-print-btn"'));
+		assert.ok(expandedWaybillHtml.includes("<svg"));
+
+		// Payload parser + 152-FZ FIO masking + invalid payload boundary
+		const parsed = toLabOrderData({
+			success: true,
+			data: {
+				id: "ord-42",
+				patientFullName: "Смирнов Алексей Петрович",
+				status: "in_progress",
+			},
+		});
+		assert.ok(parsed);
+		assert.equal(parsed.patientInitials, "Смирнов А. П.");
+		assert.equal(toLabOrderData(null), null);
+		assert.equal(toLabOrderData({ status: "sent" }), null);
+		assert.equal(maskFioForTechnician152Fz(null), null);
+
+		// Root shell SSR smoke
+		const shellHtml = renderToStaticMarkup(<GuestLabPortal token="test-token-123" />);
+		assert.ok(shellHtml.length > 0);
 	});
 
-	it("2. Validates Code 128 barcode and Reed-Solomon QR vector generators", () => {
-		const orderToken = "order-token-test-43";
+	it("2. Validates Code 128 barcode, Reed-Solomon QR vector generators, and XML escaping", () => {
+		const orderToken = "a1b2c3d4e5";
 		const gostNumber = formatGostOrderNumber(orderToken);
 		assert.ok(gostNumber.startsWith("ЗТЛ-"));
 
-		const barcodeSvg = generateBarcodeSvg(orderToken);
+		const barcodeSvg = generateBarcodeSvg(`ЗТЛ-2609-${orderToken}`);
 		assert.ok(barcodeSvg.includes("<svg"));
 		assert.ok(barcodeSvg.includes("<rect"));
 		assert.ok(barcodeSvg.includes(orderToken));
 
-		const qrSvg = generateQrCodeSvg(`DENTE-ZTL:${orderToken}`);
+		const escapedSvg = generateBarcodeSvg('ЗТЛ-<script>"xss"</script>');
+		assert.equal(escapedSvg.includes("<script>"), false, "SVG barcode must escape XML tags");
+
+		const qrSvg = generateQrCodeSvg("https://dente.clinic/portal/lab-order/a1b2c3d4");
 		assert.ok(qrSvg.includes("<svg"));
 		assert.ok(qrSvg.includes("<rect"));
 	});

@@ -4,6 +4,7 @@
  */
 
 import { generateQrCodeSvg as sharedGenerateQrCodeSvg, type QrSvgOptions } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 // Canonical Code 128 (ISO/IEC 15417) Patterns for Symbol Indexes 0 to 106
 const CODE128_PATTERNS = [
@@ -83,8 +84,14 @@ export function generateBarcodeSvg(data: string, width = 240, height = 50): stri
 			x += width;
 		}
 	}
+	const safeLabel = rawText
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
 	const totalWidth = Math.max(x + 10, 160);
-	return `<svg viewBox="0 0 ${totalWidth} 50" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="w-full h-12" style="max-width: 100%; height: auto;"><rect width="100%" height="100%" fill="#ffffff"/>${bars}<text x="${totalWidth / 2}" y="47" font-size="7.5" font-weight="700" font-family="monospace" text-anchor="middle" fill="#0f172a">${rawText}</text></svg>`;
+	return `<svg viewBox="0 0 ${totalWidth} 50" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" class="w-full h-12" style="max-width: 100%; height: auto;"><rect width="100%" height="100%" fill="#ffffff"/>${bars}<text x="${totalWidth / 2}" y="47" font-size="7.5" font-weight="700" font-family="monospace" text-anchor="middle" fill="#0f172a">${safeLabel}</text></svg>`;
 }
 
 /**
@@ -97,10 +104,17 @@ export function generateQrCodeSvg(text: string, options?: number | QrSvgOptions)
 	return sharedGenerateQrCodeSvg(safeText, opts);
 }
 
-export function formatGostOrderNumber(token?: string, date?: Date): string {
+export function formatGostOrderNumber(
+	token?: string,
+	date?: Date,
+	clinicTimezone?: string | null,
+): string {
 	const d = date || new Date();
-	const year = d.getFullYear().toString().slice(-2);
-	const month = String(d.getMonth() + 1).padStart(2, "0");
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const ymd = formatDateIsoInTimeZone(d, tz);
+	const year = ymd.slice(2, 4);
+	const month = ymd.slice(5, 7);
 	const shortToken = (token || "00000000").slice(0, 6).toUpperCase();
 	return `ЗТЛ-${year}${month}-${shortToken}`;
 }

@@ -54,6 +54,54 @@ export interface OdontogramActiveViewSlotProps {
 		| undefined;
 }
 
+export type OdontogramQuickBatchEntry = {
+	readonly toothNumber: number;
+	readonly state: ToothState;
+	readonly surfaces?: readonly string[];
+};
+
+export function dispatchOdontogramQuickBatch({
+	batchOrTargets,
+	maybeState,
+	maybeSurfaces,
+	applyStateChange,
+}: {
+	readonly batchOrTargets: readonly OdontogramQuickBatchEntry[] | readonly number[];
+	readonly maybeState?: ToothState | undefined;
+	readonly maybeSurfaces?: readonly string[] | undefined;
+	readonly applyStateChange: (
+		targets: number[],
+		state: ToothState,
+		surfaces?: readonly string[] | undefined,
+	) => void;
+}): void {
+	const isBatchObject = (item: unknown): item is OdontogramQuickBatchEntry =>
+		isPlainRecord(item) && typeof item.toothNumber === "number" && typeof item.state === "string";
+	if (Array.isArray(batchOrTargets) && batchOrTargets.length > 0 && isBatchObject(batchOrTargets[0])) {
+		const grouped = new Map<string, { teeth: number[]; state: ToothState; surfaces?: readonly string[] }>();
+		for (const entry of batchOrTargets) {
+			if (!isBatchObject(entry)) continue;
+			const key = `${entry.state}::${(entry.surfaces ?? []).join(",")}`;
+			const existing = grouped.get(key);
+			if (existing) {
+				existing.teeth.push(entry.toothNumber);
+			} else {
+				grouped.set(key, {
+					teeth: [entry.toothNumber],
+					state: entry.state,
+					...(entry.surfaces ? { surfaces: entry.surfaces } : {}),
+				});
+			}
+		}
+		grouped.forEach((group) => {
+			applyStateChange(group.teeth, group.state, group.surfaces);
+		});
+	} else if (Array.isArray(batchOrTargets) && maybeState) {
+		const numericTargets = batchOrTargets.filter((item): item is number => typeof item === "number");
+		applyStateChange(numericTargets, maybeState, maybeSurfaces);
+	}
+}
+
 export const OdontogramActiveViewSlot: React.FC<
 	OdontogramActiveViewSlotProps
 > = ({
@@ -244,33 +292,12 @@ export const OdontogramActiveViewSlot: React.FC<
 										maybeState?: ToothState,
 										maybeSurfaces?: readonly string[],
 									) => {
-										const isBatchObject = (
-											item: unknown,
-										): item is { readonly toothNumber: number; readonly state: ToothState; readonly surfaces?: readonly string[] } =>
-											isPlainRecord(item) && typeof item.toothNumber === "number" && typeof item.state === "string";
-										if (Array.isArray(batchOrTargets) && batchOrTargets.length > 0 && isBatchObject(batchOrTargets[0])) {
-											const grouped = new Map<string, { teeth: number[]; state: ToothState; surfaces?: readonly string[] }>();
-											for (const entry of batchOrTargets) {
-												if (!isBatchObject(entry)) continue;
-												const key = `${entry.state}::${(entry.surfaces ?? []).join(",")}`;
-												const existing = grouped.get(key);
-												if (existing) {
-													existing.teeth.push(entry.toothNumber);
-												} else {
-													grouped.set(key, {
-														teeth: [entry.toothNumber],
-														state: entry.state,
-														...(entry.surfaces ? { surfaces: entry.surfaces } : {}),
-													});
-												}
-											}
-											grouped.forEach((group) => {
-												handleInterceptedQuickStateChange(group.teeth, group.state, group.surfaces);
-											});
-										} else if (Array.isArray(batchOrTargets) && maybeState) {
-											const numericTargets = batchOrTargets.filter((item): item is number => typeof item === "number");
-											handleInterceptedQuickStateChange(numericTargets, maybeState, maybeSurfaces);
-										}
+										dispatchOdontogramQuickBatch({
+											batchOrTargets,
+											maybeState,
+											maybeSurfaces,
+											applyStateChange: handleInterceptedQuickStateChange,
+										});
 									}}
 								/>
 							</div>

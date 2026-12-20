@@ -1,41 +1,54 @@
 import React from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { AlertTriangle, Clock, Truck, CheckCircle2 } from "lucide-react";
 import type { DentalLabOrderData } from "../labMath";
 
 export type LabDueStatus = "burning" | "today" | "in_transit" | "ready" | "normal";
 
-export function getLabDueStatus(order?: DentalLabOrderData | null): { status: LabDueStatus; label: string; dateStr: string } {
+export function getLabDueStatus(
+	order?: DentalLabOrderData | null,
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): { status: LabDueStatus; label: string; dateStr: string } {
 	if (!order) return { status: "normal", label: "—", dateStr: "—" };
+	const candidateTz = clinicTimezone?.trim();
+	const tz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const st = (order.status || "").toLowerCase();
 	const isDeliveredOrInstalled = st === "completed" || st === "delivered_to_patient" || st === "installed_completed" || st === "patient_fixation";
 	const isReadyInClinic = st === "ready" || st === "ready_in_clinic" || st === "received";
 	const isInTransit = st === "shipped" || st === "delivered" || st === "courier";
 
 	if (isDeliveredOrInstalled || isReadyInClinic) {
-		return { status: "ready", label: "Готов", dateStr: order.dueDate ? new Date(order.dueDate).toLocaleDateString("ru-RU") : "В клинике" };
+		return { status: "ready", label: "Готов", dateStr: order.dueDate ? new Date(order.dueDate).toLocaleDateString("ru-RU", { timeZone: tz }) : "В клинике" };
 	}
 	if (isInTransit) {
-		return { status: "in_transit", label: "В пути", dateStr: order.dueDate ? new Date(order.dueDate).toLocaleDateString("ru-RU") : "Курьер" };
+		return { status: "in_transit", label: "В пути", dateStr: order.dueDate ? new Date(order.dueDate).toLocaleDateString("ru-RU", { timeZone: tz }) : "Курьер" };
 	}
 
 	if (!order.dueDate) {
 		return { status: "normal", label: "Срок уточняется", dateStr: "—" };
 	}
 
-	const dueTime = new Date(order.dueDate).getTime();
+	const dueDateObj = new Date(order.dueDate);
+	const dueTime = dueDateObj.getTime();
 	if (Number.isNaN(dueTime)) {
 		return { status: "normal", label: "—", dateStr: "—" };
 	}
 
-	const now = Date.now();
-	const diffHours = (dueTime - now) / (1000 * 60 * 60);
-	const dueDateObj = new Date(order.dueDate);
-	const nowDateObj = new Date();
-	const isSameDay = dueDateObj.getFullYear() === nowDateObj.getFullYear() &&
-		dueDateObj.getMonth() === nowDateObj.getMonth() &&
-		dueDateObj.getDate() === nowDateObj.getDate();
+	const nowInstant = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+	const diffHours = (dueTime - nowInstant.getTime()) / (1000 * 60 * 60);
+	const dueYmd = /^\d{4}-\d{2}-\d{2}$/.test(order.dueDate.trim())
+		? order.dueDate.trim()
+		: formatDateIsoInTimeZone(dueDateObj, tz);
+	const todayYmd = getClinicTodayYmd(tz, nowInstant);
+	const isSameDay = dueYmd === todayYmd;
 
-	const formattedDate = dueDateObj.toLocaleDateString("ru-RU");
+	const formattedDate = dueDateObj.toLocaleDateString("ru-RU", { timeZone: tz });
 
 	if (diffHours < 0 || diffHours <= 12) {
 		return { status: "burning", label: "Горит", dateStr: formattedDate };

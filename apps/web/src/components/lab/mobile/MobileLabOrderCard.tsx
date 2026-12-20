@@ -19,7 +19,7 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 	const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
 	const labName = order.labName || "Центральная CAD/CAM лаборатория";
 	const techName = order.technicianName || "Дежурный техник";
-	const labPhone = order.labPhone || "+7 (999) 000-00-00";
+	const labPhone = order.labPhone?.trim() || "";
 	const stageIdx = getOrderStageIndex(order);
 	const deadline = formatMobileDeadlineAndTimer(order);
 	const isWarranty = Boolean(order.isWarrantyRework || order.status === "refitting" || order.priceRub === 0);
@@ -67,9 +67,15 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 			</div>
 
 			<div className="mobile-lab-contact-row">
-				<a href={`tel:${labPhone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="mobile-lab-call-btn" title={`Позвонить технику: ${labPhone}`} data-testid={`mobile-lab-call-btn-${order.id}`}>
-					<Phone size={17} />
-				</a>
+				{labPhone ? (
+					<a href={`tel:${labPhone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="mobile-lab-call-btn" title={`Позвонить технику: ${labPhone}`} data-testid={`mobile-lab-call-btn-${order.id}`}>
+						<Phone size={17} />
+					</a>
+				) : (
+					<span className="mobile-lab-call-btn opacity-40 cursor-not-allowed inline-flex items-center justify-center" title="Телефон лаборатории не указан" data-testid={`mobile-lab-call-btn-${order.id}`}>
+						<Phone size={17} />
+					</span>
+				)}
 				<div className="mobile-lab-info-block">
 					<div className="mobile-lab-name-text">{labName}</div>
 					<div className="mobile-lab-tech-text">{techName}</div>

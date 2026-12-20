@@ -16,6 +16,7 @@ import {
 import { submitExpressLabOrder } from "../lab/expressLabOrderHelper";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { generateSoapFromOdontogramStates } from "../../lib/clinicalProtocols";
 import { emitClinicEvent, onClinicEvent } from "../../lib/clinicEventBus";
 import { logger } from "../../utils/logger";
@@ -168,13 +169,13 @@ export function useOdontogramQuickActions({
 		});
 		const soap = generateSoapFromOdontogramStates(findings);
 
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			void navigator.clipboard.writeText(
-				`[Зубная формула: дневник приёма]\nАнамнез: ${soap.anamnesis || "Без особенностей"}\nОбъективно: ${soap.statusLocalis || "Полость рта санирована"}\nДиагноз: ${soap.diagnosisIcd10 || "K02"}\nЛечение: ${soap.treatmentDescription || "Санация"}`,
-			).catch((err: unknown) => {
-				logger.warn("[useOdontogramQuickActions] Не удалось скопировать текст протокола в буфер обмена", err);
-			});
-		}
+		void copyToClinicClipboard(
+			`[Зубная формула: дневник приёма]\nАнамнез: ${soap.anamnesis || "Без особенностей"}\nОбъективно: ${soap.statusLocalis || "Полость рта санирована"}\nДиагноз: ${soap.diagnosisIcd10 || "K02"}\nЛечение: ${soap.treatmentDescription || "Санация"}`,
+		).then((ok) => {
+			if (!ok) {
+				logger.warn("[useOdontogramQuickActions] Не удалось скопировать текст протокола в буфер обмена");
+			}
+		});
 
 		emitClinicEvent("soap:apply-protocol", {
 					soap,

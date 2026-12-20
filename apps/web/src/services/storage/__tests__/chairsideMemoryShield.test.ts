@@ -12,11 +12,15 @@
 
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { chairsideMemoryShield, type MemoryShieldMetrics } from "../chairsideMemoryShield.js";
+import {
+	chairsideMemoryShield,
+	type ContainmentElementLike,
+	type MemoryShieldMetrics,
+	type VramCanvasLike,
+} from "../chairsideMemoryShield.js";
 
-// Mock helper to create synthetic Canvas elements
-function createMockCanvas(width = 800, height = 600, isWebGL = false): {
-	canvas: HTMLCanvasElement;
+function createVramTestCanvas(width = 800, height = 600, isWebGL = false): {
+	canvas: VramCanvasLike;
 	loseContextCalled: boolean;
 	clearRectCalled: boolean;
 } {
@@ -42,15 +46,15 @@ function createMockCanvas(width = 800, height = 600, isWebGL = false): {
 		},
 	};
 
-	const canvasObj = {
+	const canvasObj: VramCanvasLike = {
 		width,
 		height,
-		getContext: (type: string) => {
+		getContext(type: "2d" | "webgl" | "webgl2") {
 			if (isWebGL && (type === "webgl" || type === "webgl2")) return mockGl;
 			if (!isWebGL && type === "2d") return mock2d;
 			return null;
 		},
-	} as unknown as HTMLCanvasElement;
+	};
 
 	return {
 		canvas: canvasObj,
@@ -63,21 +67,28 @@ function createMockCanvas(width = 800, height = 600, isWebGL = false): {
 	};
 }
 
-// Mock helper to create synthetic DOM elements
-function createMockElement(): HTMLElement {
+function createContainmentTarget(): ContainmentElementLike {
 	const classList = new Set<string>();
 	const attributes = new Map<string, string>();
 
 	return {
 		classList: {
-			add: (cls: string) => classList.add(cls),
-			remove: (cls: string) => classList.delete(cls),
+			add: (cls: string) => {
+				classList.add(cls);
+			},
+			remove: (cls: string) => {
+				classList.delete(cls);
+			},
 			contains: (cls: string) => classList.has(cls),
 		},
-		setAttribute: (key: string, val: string) => attributes.set(key, val),
+		setAttribute: (key: string, val: string) => {
+			attributes.set(key, val);
+		},
 		getAttribute: (key: string) => attributes.get(key) || null,
-		removeAttribute: (key: string) => attributes.delete(key),
-	} as unknown as HTMLElement;
+		removeAttribute: (key: string) => {
+			attributes.delete(key);
+		},
+	};
 }
 
 describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", () => {
@@ -92,7 +103,7 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 
 	describe("1. Canvas VRAM Purge & Hardware Deallocation", () => {
 		it("purges WebGL canvas by triggering WEBGL_lose_context and shrinking to 1x1", () => {
-			const mockWebGl = createMockCanvas(1920, 1080, true);
+			const mockWebGl = createVramTestCanvas(1920, 1080, true);
 			assert.strictEqual(mockWebGl.canvas.width, 1920);
 			assert.strictEqual(mockWebGl.canvas.height, 1080);
 
@@ -116,7 +127,7 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 		});
 
 		it("purges 2D canvas by clearing rect and collapsing dimensions", () => {
-			const mock2d = createMockCanvas(1024, 768, false);
+			const mock2d = createVramTestCanvas(1024, 768, false);
 			chairsideMemoryShield.registerCanvas("rvg-2d-canvas", mock2d.canvas, { ownerModule: "rvg" });
 
 			const ok = chairsideMemoryShield.purgeCanvasVram(mock2d.canvas);
@@ -127,8 +138,8 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 		});
 
 		it("purgeAllCanvases purges registered canvases and filters by ownerModule", () => {
-			const canvas1 = createMockCanvas(500, 500, false);
-			const canvas2 = createMockCanvas(600, 600, true);
+			const canvas1 = createVramTestCanvas(500, 500, false);
+			const canvas2 = createVramTestCanvas(600, 600, true);
 
 			chairsideMemoryShield.registerCanvas("c1", canvas1.canvas, { ownerModule: "rvg" });
 			chairsideMemoryShield.registerCanvas("c2", canvas2.canvas, { ownerModule: "cbct" });
@@ -147,8 +158,8 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 	});
 
 	describe("2. Heavy DOM Tree Containment & Hibernation", () => {
-		it("hibernates and wakes heavy containers via CSS classes and data attributes", () => {
-			const el = createMockElement();
+		it("hibernates, wakes, and unregisters containers cleanly and returns false for unknown ids", () => {
+			const el = createContainmentTarget();
 			chairsideMemoryShield.registerHeavyContainer("tab-odontogram", el, {
 				ownerModule: "odontogram",
 			});
@@ -156,23 +167,34 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 			const metrics = chairsideMemoryShield.getMetrics();
 			assert.strictEqual(metrics.registeredContainerCount, 1);
 
+			// Unknown container operations fail safely
+			assert.strictEqual(chairsideMemoryShield.hibernateContainer("unknown-tab"), false);
+			assert.strictEqual(chairsideMemoryShield.wakeContainer("unknown-tab"), false);
+
 			// Hibernate
-			chairsideMemoryShield.hibernateContainer("tab-odontogram");
+			assert.strictEqual(chairsideMemoryShield.hibernateContainer("tab-odontogram"), true);
 			assert.strictEqual(el.classList.contains("dente-vram-shield-inactive"), true);
 			assert.strictEqual(el.getAttribute("data-vram-shield-state"), "inactive");
 
 			// Wake
-			chairsideMemoryShield.wakeContainer("tab-odontogram");
+			assert.strictEqual(chairsideMemoryShield.wakeContainer("tab-odontogram"), true);
 			assert.strictEqual(el.classList.contains("dente-vram-shield-inactive"), false);
 			assert.strictEqual(el.getAttribute("data-vram-shield-state"), "active");
+
+			// Re-hibernate then unregister -> must wake before removal and decrement count
+			chairsideMemoryShield.hibernateContainer("tab-odontogram");
+			chairsideMemoryShield.unregisterHeavyContainer("tab-odontogram");
+			assert.strictEqual(el.classList.contains("dente-vram-shield-inactive"), false);
+			assert.strictEqual(el.getAttribute("data-vram-shield-state"), "active");
+			assert.strictEqual(chairsideMemoryShield.getMetrics().registeredContainerCount, 0);
 		});
 
 		it("onPatientSwitched purges canvases and hibernates background modules", () => {
-			const canvas = createMockCanvas(800, 600, false);
+			const canvas = createVramTestCanvas(800, 600, false);
 			chairsideMemoryShield.registerCanvas("active-rvg", canvas.canvas, { ownerModule: "rvg" });
 
-			const elBg = createMockElement();
-			const elActive = createMockElement();
+			const elBg = createContainmentTarget();
+			const elActive = createContainmentTarget();
 			chairsideMemoryShield.registerHeavyContainer("emk-view", elBg, { ownerModule: "emk" });
 			chairsideMemoryShield.registerHeavyContainer("schedule-view", elActive, {
 				ownerModule: "schedule",
@@ -254,7 +276,11 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 			}
 		});
 
-		it("clearRvgCache flushes all cached images and resets byte count to 0", () => {
+		it("clearRvgCache flushes all cached images, rejects empty studyId, and returns null on missing key", () => {
+			chairsideMemoryShield.cacheRvgImage("", { byteSize: 2000 });
+			assert.strictEqual(chairsideMemoryShield.getMetrics().rvgCacheItemCount, 0);
+			assert.strictEqual(chairsideMemoryShield.getRvgImage("nonexistent"), null);
+
 			chairsideMemoryShield.cacheRvgImage("s1", { byteSize: 2000 });
 			chairsideMemoryShield.cacheRvgImage("s2", { byteSize: 3000 });
 			assert.strictEqual(chairsideMemoryShield.getMetrics().rvgCacheSizeBytes, 5000);
@@ -262,12 +288,13 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 			chairsideMemoryShield.clearRvgCache();
 			assert.strictEqual(chairsideMemoryShield.getMetrics().rvgCacheItemCount, 0);
 			assert.strictEqual(chairsideMemoryShield.getMetrics().rvgCacheSizeBytes, 0);
+			assert.strictEqual(chairsideMemoryShield.hasRvgImage("s1"), false);
 		});
 	});
 
 	describe("4. Emergency Purge & Reactive Telemetry", () => {
 		it("purgeAllVramAndCache performs complete flush and reports freed counts", () => {
-			const c1 = createMockCanvas(400, 400);
+			const c1 = createVramTestCanvas(400, 400);
 			chairsideMemoryShield.registerCanvas("c1", c1.canvas);
 			chairsideMemoryShield.cacheRvgImage("img-1", { byteSize: 1024 * 1024 });
 
@@ -285,7 +312,7 @@ describe("chairsideMemoryShield — 12-Hour Chairside Shift Protection Suite", (
 				metricSnapshots.push({ ...m });
 			});
 
-			const c1 = createMockCanvas(300, 300);
+			const c1 = createVramTestCanvas(300, 300);
 			chairsideMemoryShield.registerCanvas("c1", c1.canvas);
 			chairsideMemoryShield.cacheRvgImage("study-metric", { byteSize: 500 });
 

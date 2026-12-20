@@ -18,6 +18,75 @@ import { useShallow } from "zustand/react/shallow";
 const SHIFT_STORAGE_KEY = "dente_active_shift";
 const HEARTBEAT_INTERVAL_MS = 15_000;
 
+export function resolveAgentTelephonyState(value: unknown): AgentTelephonyState {
+	if (value === "online" || value === "dnd" || value === "pause" || value === "offline") {
+		return value;
+	}
+	return "offline";
+}
+
+export interface ShiftToggleDeps {
+	readonly closeShift: (payload: { shiftNumber: number }) => Promise<boolean>;
+	readonly openShift: (payload: Record<string, never>) => Promise<boolean>;
+	readonly writeStorage: (raw: string) => void;
+	readonly notify: (text: string, type: "success" | "error") => void;
+	readonly logWarn: (message: string, err: unknown) => void;
+	readonly nowMs: () => number;
+}
+
+export interface ShiftToggleResult {
+	readonly changed: boolean;
+	readonly isShiftOpen: boolean;
+	readonly shiftNumber: number;
+	readonly shiftOpenedAtMs: number | null;
+}
+
+export async function performClinicShiftToggle(
+	state: { readonly isShiftOpen: boolean; readonly shiftNumber: number; readonly shiftOpenedAtMs: number | null },
+	deps: ShiftToggleDeps,
+): Promise<ShiftToggleResult> {
+	if (state.isShiftOpen) {
+		try {
+			const closed = await deps.closeShift({ shiftNumber: state.shiftNumber });
+			if (!closed) {
+				deps.notify(`Не удалось закрыть смену №${state.shiftNumber} — повторите попытку`, "error");
+				return { changed: false, ...state };
+			}
+			deps.writeStorage(JSON.stringify({ isOpen: false }));
+			deps.notify(`Смена №${state.shiftNumber} закрыта`, "success");
+			return {
+				changed: true,
+				isShiftOpen: false,
+				shiftNumber: state.shiftNumber,
+				shiftOpenedAtMs: null,
+			};
+		} catch (err: unknown) {
+			deps.logWarn("[useClinicSystemStatus] Close shift failed", err);
+			deps.notify(
+				err instanceof Error ? err.message : `Не удалось закрыть смену №${state.shiftNumber}`,
+				"error",
+			);
+			return { changed: false, ...state };
+		}
+	}
+
+	const opened = await deps.openShift({});
+	if (!opened) {
+		deps.notify("Не удалось открыть смену — проверьте связь с сервером или повторите", "error");
+		return { changed: false, ...state };
+	}
+	const nextNum = state.shiftNumber + 1;
+	const now = deps.nowMs();
+	deps.writeStorage(JSON.stringify({ isOpen: true, shiftNumber: nextNum, openedAtMs: now }));
+	deps.notify(`Смена №${nextNum} открыта`, "success");
+	return {
+		changed: true,
+		isShiftOpen: true,
+		shiftNumber: nextNum,
+		shiftOpenedAtMs: now,
+	};
+}
+
 export function useClinicSystemStatus(): ClinicSystemStatus {
 	const [isBrowserOnline, setIsBrowserOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
 	const [isServerReachable, setIsServerReachable] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
@@ -155,20 +224,22 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 	}, [measureLatency, syncOutbox]);
 
 	const handleToggleShift = useCallback(async () => {
-		if (isShiftOpen) {
-			await executeCloseShiftDbTransaction({ shiftNumber });
-			setIsShiftOpen(false); setShiftOpenedAtMs(null);
-			localStorage.setItem(SHIFT_STORAGE_KEY, JSON.stringify({ isOpen: false }));
-			showToast(`Смена №${shiftNumber} закрыта`, "success");
-		} else {
-			await executeOpenShiftDbTransaction({});
-			const nextNum = shiftNumber + 1;
-			const now = Date.now();
-			setShiftNumber(nextNum); setIsShiftOpen(true); setShiftOpenedAtMs(now);
-			localStorage.setItem(SHIFT_STORAGE_KEY, JSON.stringify({ isOpen: true, shiftNumber: nextNum, openedAtMs: now }));
-			showToast(`Смена №${nextNum} открыта`, "success");
-		}
-	}, [isShiftOpen, shiftNumber]);
+		const outcome = await performClinicShiftToggle(
+			{ isShiftOpen, shiftNumber, shiftOpenedAtMs },
+			{
+				closeShift: executeCloseShiftDbTransaction,
+				openShift: executeOpenShiftDbTransaction,
+				writeStorage: (raw) => localStorage.setItem(SHIFT_STORAGE_KEY, raw),
+				notify: (text, type) => showToast(text, type),
+				logWarn: (message, err) => clientLogger.warn(message, err),
+				nowMs: () => Date.now(),
+			},
+		);
+		if (!outcome.changed) return;
+		setShiftNumber(outcome.shiftNumber);
+		setIsShiftOpen(outcome.isShiftOpen);
+		setShiftOpenedAtMs(outcome.shiftOpenedAtMs);
+	}, [isShiftOpen, shiftNumber, shiftOpenedAtMs]);
 
 	const isOnline = isBrowserOnline && isServerReachable;
 	const connectionLabel = !isBrowserOnline
@@ -184,7 +255,7 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 		isOnline, isReconnecting, connectionLabel, syncLatencyMs, isSyncing: isLocalSyncing || isStoreSyncing, lastSyncTime,
 		formattedLastSync, pendingMutationCount, l2PatientSnapshotsCount: l2Status.patientSnapshotsCount,
 		isShiftOpen, shiftNumber, shiftDurationSeconds, formattedShiftTime, activeCall: tel.activeCall,
-		agentState: tel.agentState as AgentTelephonyState, agentStateLabel, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
+		agentState: resolveAgentTelephonyState(tel.agentState), agentStateLabel, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
 		handleManualSync, handleToggleShift, setAgentState: tel.setAgentState, switchLine: tel.switchLine, toggleMute: tel.toggleMute,
 	};
 }

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { CalendarCheck, Copy, Send } from "lucide-react";
-import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
+import { DenteButton, ResponsiveModalSurface, copyToClinicClipboard } from "../ui/index.js";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { openWhatsAppChat, generateOrthopedicReadyMessage } from "../../store/telephonyClinical";
@@ -92,11 +92,11 @@ export function DentalLabReadyInClinicModal({
 		: generateReadyInClinicSmsTemplate(order);
 
 	const handleCopy = async () => {
-		try {
-			await navigator.clipboard.writeText(msgText);
+		const ok = await copyToClinicClipboard(msgText);
+		if (ok) {
 			showToast("Сообщение скопировано в буфер");
-		} catch (err: unknown) {
-			clientLogger.warn("[DentalLabReadyInClinicModal] Failed to copy lab ready notification to clipboard", err, { module: "DentalLab" });
+		} else {
+			clientLogger.warn("[DentalLabReadyInClinicModal] Failed to copy lab ready notification to clipboard", undefined, { module: "DentalLab" });
 			showToast("Не удалось скопировать", "error");
 		}
 	};

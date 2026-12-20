@@ -7,6 +7,7 @@
 import React, { useMemo, useState } from "react";
 import { CreditCard, FilePlus2, RefreshCw } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	DenteBadge,
 	DenteButton,
@@ -28,11 +29,16 @@ import {
 	useReconcileLabSettlementActMutation,
 } from "./exchange/useLabExchangeApi.js";
 
-function currentPeriodYm(): string {
-	const now = new Date();
-	const y = now.getFullYear();
-	const m = String(now.getMonth() + 1).padStart(2, "0");
-	return `${y}-${m}`;
+function resolveClinicTz(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
+export function currentPeriodYm(
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): string {
+	return getClinicTodayYmd(resolveClinicTz(clinicTimezone), referenceDate).slice(0, 7);
 }
 
 const RU_MONTH_NAMES = [
@@ -50,13 +56,17 @@ const RU_MONTH_NAMES = [
 	"Декабрь",
 ] as const;
 
-function buildRussianPeriodOptions(): readonly DenteSelectOption[] {
-	const now = new Date();
+export function buildRussianPeriodOptions(
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): readonly DenteSelectOption[] {
+	const todayYmd = getClinicTodayYmd(resolveClinicTz(clinicTimezone), referenceDate);
+	const [baseYear = 2026, baseMonth = 1] = todayYmd.split("-").map(Number);
 	const options: DenteSelectOption[] = [];
 	for (let offset = 0; offset < 12; offset += 1) {
-		const dt = new Date(now.getFullYear(), now.getMonth() - offset, 1);
-		const y = dt.getFullYear();
-		const mIdx = dt.getMonth();
+		const dt = new Date(Date.UTC(baseYear, baseMonth - 1 - offset, 1));
+		const y = dt.getUTCFullYear();
+		const mIdx = dt.getUTCMonth();
 		const ym = `${y}-${String(mIdx + 1).padStart(2, "0")}`;
 		const monthLabel = RU_MONTH_NAMES[mIdx] ?? ym;
 		options.push({ value: ym, label: `${monthLabel} ${y}` });
@@ -82,11 +92,44 @@ const ACT_STATUS_META: Record<
 	disputed: { label: "На уточнении", variant: "danger" },
 };
 
-export const LabSettlementActsPanel: React.FC = () => {
+export function filterVisibleSettlementActs(
+	acts: readonly LabSettlementActDto[],
+	showZeroActs: boolean,
+): readonly LabSettlementActDto[] {
+	return showZeroActs ? acts : acts.filter((a) => !isZeroAct(a));
+}
+
+export async function executeQuickPayLabAct({
+	row,
+	approveAct,
+	reconcileAct,
+	generateTxId = generateUuidV7,
+}: {
+	readonly row: Pick<LabSettlementActDto, "id" | "status">;
+	readonly approveAct: (input: { readonly actId: string }) => Promise<unknown>;
+	readonly reconcileAct: (input: { readonly actId: string; readonly bankStatementTxId: string }) => Promise<unknown>;
+	readonly generateTxId?: (() => string) | undefined;
+}): Promise<void> {
+	if (row.status === "draft") {
+		await approveAct({ actId: row.id });
+	}
+	await reconcileAct({
+		actId: row.id,
+		bankStatementTxId: generateTxId(),
+	});
+}
+
+export interface LabSettlementActsPanelProps {
+	readonly initialShowZeroActs?: boolean | undefined;
+}
+
+export const LabSettlementActsPanel: React.FC<LabSettlementActsPanelProps> = ({
+	initialShowZeroActs = false,
+}) => {
 	const [periodYm, setPeriodYm] = useState<string>(() => currentPeriodYm());
 	const [selectedPartnerId, setSelectedPartnerId] = useState<string>("");
 	const [statusFilter, setStatusFilter] = useState<string>("all");
-	const [showZeroActs, setShowZeroActs] = useState(false);
+	const [showZeroActs, setShowZeroActs] = useState(initialShowZeroActs);
 	const [payingActId, setPayingActId] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
 
@@ -149,12 +192,10 @@ export const LabSettlementActsPanel: React.FC = () => {
 		setActionError(null);
 		setPayingActId(row.id);
 		try {
-			if (row.status === "draft") {
-				await approveMutation.mutateAsync({ actId: row.id });
-			}
-			await reconcileMutation.mutateAsync({
-				actId: row.id,
-				bankStatementTxId: generateUuidV7(),
+			await executeQuickPayLabAct({
+				row,
+				approveAct: (input) => approveMutation.mutateAsync(input),
+				reconcileAct: (input) => reconcileMutation.mutateAsync(input),
 			});
 		} catch (err: unknown) {
 			setActionError(err instanceof Error ? err.message : "Не удалось провести оплату по акту");
@@ -164,7 +205,7 @@ export const LabSettlementActsPanel: React.FC = () => {
 	};
 
 	const acts = actsQuery.data?.acts ?? [];
-	const nonZeroActs = useMemo(() => acts.filter((a) => !isZeroAct(a)), [acts]);
+	const nonZeroActs = useMemo(() => filterVisibleSettlementActs(acts, false), [acts]);
 	const zeroActsCount = acts.length - nonZeroActs.length;
 	const visibleActs = showZeroActs ? acts : nonZeroActs;
 

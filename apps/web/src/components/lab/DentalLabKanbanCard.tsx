@@ -1,5 +1,11 @@
 import React from "react";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	AlertTriangle,
 	Building2,
 	Calendar,
@@ -44,15 +50,35 @@ export interface FittingUrgencyInfo {
 	readonly severity: "critical" | "warning" | "normal";
 }
 
-export function getFittingUrgencyInfo(order: DentalLabWorkflowOrder): FittingUrgencyInfo | null {
+function ymdToUtcDayMs(ymd: string): number {
+	const [y = 1970, m = 1, d = 1] = ymd.split("-").map(Number);
+	return Date.UTC(y, m - 1, d);
+}
+
+function resolveClinicTz(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
+export function getFittingUrgencyInfo(
+	order: DentalLabWorkflowOrder,
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): FittingUrgencyInfo | null {
 	const rawDate = order.fittingDate || order.scheduledVisitDateIso;
 	if (!rawDate) return null;
-	const targetDate = new Date(rawDate);
-	if (isNaN(targetDate.getTime())) return null;
-	const today = new Date();
-	today.setHours(0, 0, 0, 0);
-	const targetMidnight = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
-	const diffDays = Math.round((targetMidnight.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+	const tz = resolveClinicTz(clinicTimezone);
+	const rawTrimmed = rawDate.trim();
+	let targetYmd: string;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(rawTrimmed)) {
+		targetYmd = rawTrimmed;
+	} else {
+		const targetDate = new Date(rawDate);
+		if (Number.isNaN(targetDate.getTime())) return null;
+		targetYmd = formatDateIsoInTimeZone(targetDate, tz);
+	}
+	const todayYmd = getClinicTodayYmd(tz, referenceDate);
+	const diffDays = Math.round((ymdToUtcDayMs(targetYmd) - ymdToUtcDayMs(todayYmd)) / 86_400_000);
 	const dateFormatted = formatRussianDate(rawDate);
 	if (diffDays < 0) return { text: `Примерка просрочена • ${dateFormatted}`, severity: "critical" };
 	if (diffDays === 0) return { text: `Примерка сегодня! • ${dateFormatted}`, severity: "critical" };

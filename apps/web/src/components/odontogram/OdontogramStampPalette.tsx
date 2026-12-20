@@ -74,6 +74,8 @@ export interface OdontogramStampPaletteProps {
 	selectedTeeth?: number[] | undefined;
 	compact?: boolean | undefined;
 	className?: string;
+	initialCatalogOpen?: boolean | undefined;
+	initialCatalogDefects?: readonly CatalogDefectOption[] | undefined;
 }
 
 export type StampCategory = "all" | "therapy" | "endo_surgery" | "ortho_perio";
@@ -268,6 +270,56 @@ const FALLBACK_CATALOG_DEFECTS: readonly CatalogDefectOption[] = CLINICAL_TOOTH_
 	mappedState: mapDefectToToothState({ alias: d.alias, name: d.name, crmToothState: d.crmToothState }),
 }));
 
+export function mapToothDefectsApiItems(rawItems: readonly unknown[]): CatalogDefectOption[] {
+	const mapped: CatalogDefectOption[] = [];
+	for (const item of rawItems) {
+		if (typeof item !== "object" || item === null) continue;
+		const idVal = Reflect.get(item, "id");
+		const nameVal = Reflect.get(item, "name");
+		const aliasVal = Reflect.get(item, "alias");
+		if (typeof idVal !== "number" || typeof nameVal !== "string" || typeof aliasVal !== "string") {
+			continue;
+		}
+		const typeVal = Reflect.get(item, "type");
+		const keyVal = Reflect.get(item, "key");
+		const colorVal = Reflect.get(item, "color");
+		const keyStr = typeof keyVal === "string" || keyVal === null ? keyVal : null;
+		mapped.push({
+			id: idVal,
+			name: nameVal,
+			alias: aliasVal,
+			type: typeof typeVal === "string" ? typeVal : "outpatient",
+			key: keyStr ?? "common",
+			color: typeof colorVal === "string" ? colorVal : null,
+			mappedState: mapDefectToToothState({ alias: aliasVal, name: nameVal, key: keyStr }),
+		});
+	}
+	return mapped;
+}
+
+export function applyCatalogDefectChoice({
+	defect,
+	selectedTeeth,
+	onApplyCatalogDefect,
+	onQuickStateChange,
+	handleQuickTriggerState,
+}: {
+	readonly defect: CatalogDefectOption;
+	readonly selectedTeeth: number[];
+	readonly onApplyCatalogDefect?: ((defect: CatalogDefectOption) => void) | undefined;
+	readonly onQuickStateChange?: OdontogramStampPaletteProps["onQuickStateChange"] | undefined;
+	readonly handleQuickTriggerState: (state: ToothState) => void;
+}): void {
+	if (onApplyCatalogDefect) {
+		onApplyCatalogDefect(defect);
+	}
+	if (selectedTeeth.length > 0 && onQuickStateChange) {
+		onQuickStateChange(selectedTeeth, defect.mappedState, []);
+	} else {
+		handleQuickTriggerState(defect.mappedState);
+	}
+}
+
 export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = React.memo(({
 	activeStampTool,
 	setActiveStampTool,
@@ -277,11 +329,15 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 	selectedTeeth = [],
 	compact = false,
 	className = "",
+	initialCatalogOpen = false,
+	initialCatalogDefects,
 }) => {
 	const [activeCategory, setActiveCategory] = useState<StampCategory>("all");
 	const [showAllQuickStamps, setShowAllQuickStamps] = useState(false);
-	const [catalogDefects, setCatalogDefects] = useState<readonly CatalogDefectOption[]>(FALLBACK_CATALOG_DEFECTS);
-	const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+	const [catalogDefects, setCatalogDefects] = useState<readonly CatalogDefectOption[]>(
+		() => initialCatalogDefects ?? FALLBACK_CATALOG_DEFECTS,
+	);
+	const [isCatalogOpen, setIsCatalogOpen] = useState(initialCatalogOpen);
 	const [catalogSearch, setCatalogSearch] = useState("");
 	const [selectedCatalogDefect, setSelectedCatalogDefect] = useState<CatalogDefectOption | null>(null);
 	const [palettePreset, setPalettePreset] = useState<OdontogramPalettePresetId>(() => loadSavedPalettePreset());
@@ -317,29 +373,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 		if (!payload || !Array.isArray(payload.defects) || payload.defects.length === 0) {
 			return;
 		}
-		const mapped: CatalogDefectOption[] = [];
-		for (const item of payload.defects) {
-			if (typeof item !== "object" || item === null) continue;
-			const idVal = Reflect.get(item, "id");
-			const nameVal = Reflect.get(item, "name");
-			const aliasVal = Reflect.get(item, "alias");
-			if (typeof idVal !== "number" || typeof nameVal !== "string" || typeof aliasVal !== "string") {
-				continue;
-			}
-			const typeVal = Reflect.get(item, "type");
-			const keyVal = Reflect.get(item, "key");
-			const colorVal = Reflect.get(item, "color");
-			const keyStr = typeof keyVal === "string" || keyVal === null ? keyVal : null;
-			mapped.push({
-				id: idVal,
-				name: nameVal,
-				alias: aliasVal,
-				type: typeof typeVal === "string" ? typeVal : "outpatient",
-				key: keyStr ?? "common",
-				color: typeof colorVal === "string" ? colorVal : null,
-				mappedState: mapDefectToToothState({ alias: aliasVal, name: nameVal, key: keyStr }),
-			});
-		}
+		const mapped = mapToothDefectsApiItems(payload.defects);
 		if (mapped.length > 0) {
 			setCatalogDefects(mapped);
 		}
@@ -590,14 +624,13 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 												size="sm"
 												onClick={() => {
 													setSelectedCatalogDefect(defect);
-													if (onApplyCatalogDefect) {
-														onApplyCatalogDefect(defect);
-													}
-													if (hasSelection && onQuickStateChange) {
-														onQuickStateChange(selectedTeeth, defect.mappedState, []);
-													} else {
-														handleQuickTriggerState(defect.mappedState);
-													}
+													applyCatalogDefectChoice({
+														defect,
+														selectedTeeth,
+														onApplyCatalogDefect,
+														onQuickStateChange,
+														handleQuickTriggerState,
+													});
 													setIsCatalogOpen(false);
 													setCatalogSearch("");
 												}}

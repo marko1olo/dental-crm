@@ -15,6 +15,7 @@ import {
 	toExactKopecks,
 	percentageOfKopecks,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicDayBoundsUtc, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 
 export type DentalLabStage =
@@ -273,7 +274,27 @@ export function getClinicLaboratories(): readonly string[] {
 	return isDemoShowcaseMode() ? DEMO_CLINIC_LABORATORIES : [];
 }
 
-export const CLINIC_LABORATORIES: readonly string[] = DEMO_CLINIC_LABORATORIES;
+const EMPTY_CLINIC_LABS_PROXY_TARGET: readonly string[] = [];
+
+export const CLINIC_LABORATORIES: readonly string[] = new Proxy(
+	EMPTY_CLINIC_LABS_PROXY_TARGET,
+	{
+		get(_target, prop, receiver) {
+			const list = getClinicLaboratories();
+			const value = Reflect.get(list, prop, list);
+			return typeof value === "function" ? value.bind(list) : value ?? Reflect.get(EMPTY_CLINIC_LABS_PROXY_TARGET, prop, receiver);
+		},
+		has(_target, prop) {
+			return Reflect.has(getClinicLaboratories(), prop);
+		},
+		ownKeys() {
+			return Reflect.ownKeys(getClinicLaboratories());
+		},
+		getOwnPropertyDescriptor(_target, prop) {
+			return Reflect.getOwnPropertyDescriptor(getClinicLaboratories(), prop);
+		},
+	},
+);
 
 export interface DentalLabOrderEntry {
 	readonly id: string;
@@ -304,12 +325,41 @@ export interface DentalLabOrderEntry {
 }
 
 /** Экспресс-расчет контрольных дат с учетом рабочих дней ЗТЛ в РФ (без сб и вс) */
-export function addWorkingDaysRu(startDate: Date | string, workingDays: number): Date {
-	const current = typeof startDate === "string" ? new Date(startDate) : new Date(startDate.getTime());
+export function addWorkingDaysRu(
+	startDate: Date | string,
+	workingDays: number,
+	clinicTimezone?: string | null,
+): Date {
+	let current: Date;
+	if (typeof startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(startDate.trim())) {
+		const [y = 1970, m = 1, d = 1] = startDate.trim().split("-").map(Number);
+		current = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+	} else if (typeof startDate === "string") {
+		const candidate = clinicTimezone?.trim();
+		const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+		const parsed = new Date(startDate);
+		const [y = 1970, m = 1, d = 1] = formatDateIsoInTimeZone(parsed, tz).split("-").map(Number);
+		current = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+	} else {
+		// Anchor calendar day at UTC noon so it stays identical across clinic/OS timezones
+		const isLocalMidnight =
+			startDate.getHours() === 0 &&
+			startDate.getMinutes() === 0 &&
+			startDate.getSeconds() === 0 &&
+			startDate.getMilliseconds() === 0;
+		if (isLocalMidnight) {
+			current = new Date(Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 12, 0, 0));
+		} else {
+			const candidate = clinicTimezone?.trim();
+			const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+			const [y = 1970, m = 1, d = 1] = formatDateIsoInTimeZone(startDate, tz).split("-").map(Number);
+			current = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+		}
+	}
 	let added = 0;
 	while (added < workingDays) {
-		current.setDate(current.getDate() + 1);
-		const dayOfWeek = current.getDay();
+		current.setUTCDate(current.getUTCDate() + 1);
+		const dayOfWeek = current.getUTCDay();
 		if (dayOfWeek !== 0 && dayOfWeek !== 6) added++;
 	}
 	return current;
@@ -364,10 +414,16 @@ export function getMaterialMeta(materialId: string): OrthopedicMaterialMeta {
 	return CANONICAL_LAB_MATERIALS.find((m) => m.id === materialId) ?? DEFAULT_MATERIAL;
 }
 
-export function isOrderOverdue(order: DentalLabOrderEntry): boolean {
+export function isOrderOverdue(
+	order: DentalLabOrderEntry,
+	clinicTimezone?: string | null,
+): boolean {
 	if (order.stage === "in_clinic" || order.stage === "seated") return false;
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const todayStartUtcMs = getClinicDayBoundsUtc(getClinicTodayYmd(tz), tz).startUtc.getTime();
 	const due = new Date(order.dueDate).getTime();
-	return due < new Date().setHours(0, 0, 0, 0);
+	return due < todayStartUtcMs;
 }
 
 export const SEED_LAB_ORDERS: readonly DentalLabOrderEntry[] = Object.freeze([
@@ -427,7 +483,8 @@ export function getPartnerLaboratories(): readonly PartnerLaboratory[] {
 	return isDemoShowcaseMode() ? DEMO_PARTNER_LABS : [];
 }
 
-export const PARTNER_LABS: readonly PartnerLaboratory[] = DEMO_PARTNER_LABS;
+/** @deprecated Используйте getPartnerLaboratories() — не экспортировать демо-телефоны напрямую в прод */
+export const PARTNER_LABS: readonly PartnerLaboratory[] = [];
 
 export interface LabFastPreset {
 	readonly id: string;
@@ -478,20 +535,25 @@ export function calculateZtlPayrollNetRevenue(
 	};
 }
 
-export function formatDateIso(date: Date = new Date()): string {
-	const y = date.getFullYear();
-	const m = String(date.getMonth() + 1).padStart(2, "0");
-	const d = String(date.getDate()).padStart(2, "0");
-	return `${y}-${m}-${d}`;
+export function formatDateIso(
+	date: Date = new Date(),
+	clinicTimezone?: string | null,
+): string {
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	return formatDateIsoInTimeZone(date, tz);
 }
 
-export function formatRuDate(isoOrDate: string | Date): string {
+export function formatRuDate(
+	isoOrDate: string | Date,
+	clinicTimezone?: string | null,
+): string {
 	if (!isoOrDate) return "—";
 	if (isoOrDate instanceof Date) {
-		const d = String(isoOrDate.getDate()).padStart(2, "0");
-		const m = String(isoOrDate.getMonth() + 1).padStart(2, "0");
-		const y = isoOrDate.getFullYear();
-		return `${d}.${m}.${y}`;
+		const candidate = clinicTimezone?.trim();
+		const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+		const [y = "", m = "", d = ""] = formatDateIsoInTimeZone(isoOrDate, tz).split("-");
+		return y && m && d ? `${d}.${m}.${y}` : "—";
 	}
 	const p = isoOrDate.slice(0, 10).split("-");
 	return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : isoOrDate;

@@ -3,6 +3,7 @@ import { DENTAL_ICD10_MAP, type DentalIcd10Item } from "../../icd10DentalCatalog
 import { Icd10MatchingEngine, type Icd10SearchResult, type Icd10SearchOptions } from "../../icd10MatchingEngine";
 import { useIcd10KeyboardNav } from "./useIcd10KeyboardNav";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import type { UseIcd10SelectorStateProps } from "./useIcd10SelectorTypes";
 
 export * from "./useIcd10SelectorTypes";
@@ -80,12 +81,12 @@ export function useIcd10SelectorState({
 	}, [onClear, setFocusedIndex]);
 
 	const handleCopyCode = useCallback(async (code: string) => {
-		try {
-			await navigator.clipboard.writeText(code);
+		const ok = await copyToClinicClipboard(code);
+		if (ok) {
 			setCopied(true);
 			setTimeout(() => setCopied(false), 2000);
-		} catch (err) {
-			clientLogger.warn("Failed to copy code to clipboard", err, { module: "useIcd10SelectorState" });
+		} else {
+			clientLogger.warn("Failed to copy code to clipboard", undefined, { module: "useIcd10SelectorState" });
 		}
 	}, []);
 

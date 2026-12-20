@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Scan } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useSafeObjectUrl } from "../../hooks/useMemoryLeakGuard";
 import { ToothRvgViewport } from "./rvg/ToothRvgViewport";
@@ -74,11 +75,11 @@ export const ToothRvgThumbnail: React.FC<ToothRvgThumbnailProps> = ({
 			onInsertToProtocol(text);
 			showToast(`Заключение визиографа зуба #${toothNumber} внесено в медицинскую карту!`, "success");
 		} else {
-			try {
-				await navigator.clipboard.writeText(text);
+			const ok = await copyToClinicClipboard(text);
+			if (ok) {
 				showToast("Заключение скопировано в буфер", "success");
-			} catch (err) {
-				clientLogger.warn("Clipboard write error", err, { module: "ToothRvgThumbnail" });
+			} else {
+				clientLogger.warn("Clipboard write error", undefined, { module: "ToothRvgThumbnail" });
 				showToast("Не удалось скопировать", "error");
 			}
 		}

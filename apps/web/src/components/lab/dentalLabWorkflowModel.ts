@@ -4,6 +4,7 @@
  */
 
 import { rublesToKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type {
 	OrthopedicWorkTypeId,
 	LabWorkflowStatus,
@@ -171,9 +172,16 @@ export interface CreateDentalLabOrderParams {
 	readonly initialStatus?: LabWorkflowStatus | undefined;
 }
 
-export function generateLabOrderNumber(sequence = 1, date = new Date()): string {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, "0");
+export function generateLabOrderNumber(
+	sequence = 1,
+	date = new Date(),
+	clinicTimezone?: string | null,
+): string {
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const ymd = formatDateIsoInTimeZone(date, tz);
+	const year = ymd.slice(0, 4);
+	const month = ymd.slice(5, 7);
 	const seq = String(sequence).padStart(4, "0");
 	return `ЗТЛ-${year}/${month}-${seq}`;
 }

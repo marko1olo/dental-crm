@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { ClientLogEntry, NetworkLogEntry } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { useOfflineStore } from "../../../store/offlineStore.js";
 import type { TabKind, DiagnosticDrawerProps } from "./diagnosticDrawerTypes";
 import { useDiagnosticFilterLogs } from "./useDiagnosticFilterLogs";
@@ -62,12 +63,12 @@ export function useDiagnosticDrawerState({
 	};
 
 	const handleCopyCorrelationId = async (id: string) => {
-		try {
-			await navigator.clipboard.writeText(id);
+		const ok = await copyToClinicClipboard(id);
+		if (ok) {
 			setCopiedCorrelationId(id);
 			setTimeout(() => setCopiedCorrelationId(null), 2000);
-		} catch (err) {
-			clientLogger.warn("Failed to copy correlation ID to clipboard", err, { module: "useDiagnosticDrawerState" });
+		} else {
+			clientLogger.warn("Failed to copy correlation ID to clipboard", undefined, { module: "useDiagnosticDrawerState" });
 		}
 	};
 

@@ -20,6 +20,66 @@ import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export interface AppliedJawFindingResult {
+	readonly code: JawOrOcclusionTarget;
+	readonly nameRu: string;
+	readonly titleRu: string;
+	readonly soapText: string;
+	readonly mkb10Code?: string | undefined;
+}
+
+export function applyJawPresetFinding(params: {
+	readonly activeTab: JawOrOcclusionTarget;
+	readonly preset: JawFindingPreset;
+	readonly customComment?: string | undefined;
+	readonly onApply?: JawOcclusionModalProps["onApply"];
+	readonly onClose?: (() => void) | undefined;
+}): AppliedJawFindingResult {
+	const { activeTab, preset, customComment = "", onApply, onClose } = params;
+	const { targetShortTitle } = resolveJawTargetLabels(activeTab);
+	const trimmedComment = customComment.trim();
+	const fullSoap = trimmedComment
+		? `${preset.soapStatusLocalis} Примечание: ${trimmedComment}.`
+		: preset.soapStatusLocalis;
+
+	try {
+		emitClinicEvent("soap:apply-protocol", {
+			targetCode: activeTab,
+			targetNumber: JAW_CODE_TO_NUMBER[activeTab],
+			targetNameRu: targetShortTitle,
+			title: preset.titleRu,
+			soap: {
+				statusLocalis: fullSoap,
+				diagnosis: preset.titleRu,
+				recommendations: preset.recommendedPlanRu || undefined,
+			},
+			mode: "smart_append",
+			immediate: true,
+		});
+	} catch (err: unknown) {
+		clientLogger.warn("[useJawOcclusionModalLogic] Failed to dispatch SOAP protocol", {
+			activeTab,
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+
+	const finding: AppliedJawFindingResult = {
+		code: activeTab,
+		nameRu: targetShortTitle,
+		titleRu: preset.titleRu,
+		soapText: fullSoap,
+		...(preset.mkb10Code ? { mkb10Code: preset.mkb10Code } : {}),
+	};
+
+	onApply?.(finding);
+	showToast(
+		`Зафиксировано: ${targetShortTitle} — ${preset.titleRu}`,
+		preset.isNorm ? "success" : "info",
+	);
+	onClose?.();
+	return finding;
+}
+
 export function useJawOcclusionModalLogic(
 	isOpen: boolean,
 	initialTarget: JawOrOcclusionTarget = "JU",
@@ -61,29 +121,10 @@ export function useJawOcclusionModalLogic(
 
 	const handleApplyPreset = useCallback(
 		(preset: JawFindingPreset) => {
-			const fullSoap = customComment.trim()
-				? `${preset.soapStatusLocalis} Примечание: ${customComment.trim()}.`
+			const trimmedComment = customComment.trim();
+			const fullSoap = trimmedComment
+				? `${preset.soapStatusLocalis} Примечание: ${trimmedComment}.`
 				: preset.soapStatusLocalis;
-			try {
-				emitClinicEvent("soap:apply-protocol", {
-							targetCode: activeTab,
-							targetNumber: JAW_CODE_TO_NUMBER[activeTab],
-							targetNameRu: targetShortTitle,
-							title: preset.titleRu,
-							soap: {
-								statusLocalis: fullSoap,
-								diagnosis: preset.titleRu,
-								recommendations: preset.recommendedPlanRu || undefined,
-							},
-							mode: "smart_append",
-							immediate: true,
-						});
-			} catch (err: unknown) {
-				clientLogger.warn("[useJawOcclusionModalLogic] Failed to dispatch SOAP protocol", {
-					activeTab,
-					error: err instanceof Error ? err.message : String(err),
-				});
-			}
 
 			if (patientId && UUID_PATTERN.test(patientId) && typeof fetch === "function") {
 				const jawNumber = JAW_CODE_TO_NUMBER[activeTab];
@@ -129,21 +170,15 @@ export function useJawOcclusionModalLogic(
 				})();
 			}
 
-			onApply?.({
-				code: activeTab,
-				nameRu: targetShortTitle,
-				titleRu: preset.titleRu,
-				soapText: fullSoap,
-				...(preset.mkb10Code ? { mkb10Code: preset.mkb10Code } : {}),
+			applyJawPresetFinding({
+				activeTab,
+				preset,
+				customComment,
+				onApply,
+				onClose,
 			});
-
-			showToast(
-				`Зафиксировано: ${targetShortTitle} — ${preset.titleRu}`,
-				preset.isNorm ? "success" : "info",
-			);
-			onClose();
 		},
-		[activeTab, customComment, onApply, onClose, patientId, targetShortTitle],
+		[activeTab, customComment, onApply, onClose, patientId],
 	);
 
 	const handle1ClickNorm = useCallback(() => {

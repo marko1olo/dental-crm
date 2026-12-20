@@ -59,6 +59,9 @@ export interface DentalLabCreateOrderSectionProps {
 	readonly handleCreateOrder: () => void;
 	readonly handlePrintA5Blank: () => void;
 	readonly handleCourierBlank: () => void;
+	readonly initialShowTeethGrid?: boolean | undefined;
+	readonly initialShowFullPalette?: boolean | undefined;
+	readonly initialShowExtras?: boolean | undefined;
 }
 
 export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionProps> = ({
@@ -94,12 +97,15 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 	handleCreateOrder,
 	handlePrintA5Blank,
 	handleCourierBlank,
+	initialShowTeethGrid = false,
+	initialShowFullPalette = false,
+	initialShowExtras = false,
 }) => {
 	const [customLabInput, setCustomLabInput] = useState("");
 	const [isAddingCustomLab, setIsAddingCustomLab] = useState(false);
-	const [showTeethGrid, setShowTeethGrid] = useState(false);
-	const [showFullPalette, setShowFullPalette] = useState(false);
-	const [showExtras, setShowExtras] = useState(false);
+	const [showTeethGrid, setShowTeethGrid] = useState(initialShowTeethGrid);
+	const [showFullPalette, setShowFullPalette] = useState(initialShowFullPalette);
+	const [showExtras, setShowExtras] = useState(initialShowExtras);
 	const extendedPaletteRef = useRef<HTMLDivElement | null>(null);
 
 	useEffect(() => {

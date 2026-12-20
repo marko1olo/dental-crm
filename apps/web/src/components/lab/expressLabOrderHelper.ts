@@ -7,7 +7,11 @@
  */
 
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
-import { isPlainRecord } from "../../lib/apiResponseHandler";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -96,15 +100,15 @@ export async function submitExpressLabOrder({
 			let msg = "Ошибка создания наряда ЗТЛ на сервере";
 			try {
 				const errRaw: unknown = await res.json();
-				const errMsg = isPlainRecord(errRaw) ? Reflect.get(errRaw, "message") : undefined;
-				if (typeof errMsg === "string" && errMsg.trim()) msg = errMsg;
+				msg = extractErrorMessageFromPayload(errRaw, msg, res.status);
 			} catch (parseErr) {
 				clientLogger.warn("[expressLabOrderHelper] Non-JSON error response:", parseErr);
 			}
+			clientLogger.warn("[expressLabOrderHelper] Lab order creation rejected", { status: res.status });
 			throw new Error(msg);
 		}
 
-		const rawSaved: unknown = await res.json();
+		const rawSaved: unknown = unwrapApiEnvelope(await res.json());
 		const savedOrder = isPlainRecord(rawSaved) ? rawSaved : {};
 
 		showToast(

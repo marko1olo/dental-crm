@@ -1,19 +1,32 @@
-export function parseDateOnly(val?: string | Date | null): Date {
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+
+export function parseDateOnly(
+	val?: string | Date | null,
+	clinicTimezone?: string | null,
+): Date {
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
 	if (!val) {
-		const d = new Date();
-		d.setHours(0, 0, 0, 0);
-		return d;
+		const [y = 1970, m = 1, d = 1] = formatDateIsoInTimeZone(new Date(), tz).split("-").map(Number);
+		return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
 	}
-	const d = typeof val === "string" ? new Date(val) : new Date(val.getTime());
-	d.setHours(0, 0, 0, 0);
-	return d;
+	if (typeof val === "string" && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
+		const [y = 1970, m = 1, d = 1] = val.trim().split("-").map(Number);
+		return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+	}
+	const parsed = typeof val === "string" ? new Date(val) : new Date(val.getTime());
+	if (Number.isNaN(parsed.getTime())) {
+		const [y = 1970, m = 1, d = 1] = formatDateIsoInTimeZone(new Date(), tz).split("-").map(Number);
+		return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+	}
+	const [y = 1970, m = 1, d = 1] = formatDateIsoInTimeZone(parsed, tz).split("-").map(Number);
+	return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
 }
 
-export function toIsoDate(d: Date): string {
-	const y = d.getFullYear();
-	const m = String(d.getMonth() + 1).padStart(2, "0");
-	const day = String(d.getDate()).padStart(2, "0");
-	return `${y}-${m}-${day}`;
+export function toIsoDate(d: Date, clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	return formatDateIsoInTimeZone(d, tz);
 }
 
 export function formatRuDate(iso: string): string {

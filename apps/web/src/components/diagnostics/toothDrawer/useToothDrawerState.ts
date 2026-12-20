@@ -17,10 +17,20 @@ interface OdontogramEventDetailItem {
 	readonly state?: ToothState | undefined;
 }
 
-interface OdontogramEventDetail {
-	readonly states?: readonly OdontogramEventDetailItem[] | undefined;
-	readonly toothNumber?: number | string | undefined;
-	readonly state?: ToothState | undefined;
+export function executeToothRecallAction(params: {
+	readonly toothNumber: number;
+	readonly currentState: ToothState;
+	readonly onSetRecall?: ToothContextDrawerProps["onSetRecall"];
+}) {
+	const suggestedRecall = getSuggestedRecallForToothState(params.currentState);
+	if (params.onSetRecall) {
+		params.onSetRecall(params.toothNumber, suggestedRecall.cycle, suggestedRecall.months);
+	} else {
+		useModalOrchestratorStore.getState().openStudio({ kind: "recalls" });
+	}
+	showToast(`Назначен вызов по зубу #${params.toothNumber}: ${suggestedRecall.label}`, "success", 3000);
+	SoundFeedbackService.getInstance().playActionSuccess();
+	return suggestedRecall;
 }
 
 export function useToothDrawerState({
@@ -72,13 +82,11 @@ export function useToothDrawerState({
 	const suggestedRecall = useMemo(() => getSuggestedRecallForToothState(currentState), [currentState]);
 
 	const handleTriggerRecall = () => {
-		if (onSetRecall) {
-			onSetRecall(toothNumber, suggestedRecall.cycle, suggestedRecall.months);
-		} else if (typeof window !== "undefined") {
-			useModalOrchestratorStore.getState().openStudio({ kind: "recalls" });
-		}
-		showToast(`Назначен вызов по зубу #${toothNumber}: ${suggestedRecall.label}`, "success", 3000);
-		SoundFeedbackService.getInstance().playActionSuccess();
+		executeToothRecallAction({
+			toothNumber,
+			currentState,
+			onSetRecall,
+		});
 	};
 
 	const handleQuickStateSelect = (newState: ToothState) => {

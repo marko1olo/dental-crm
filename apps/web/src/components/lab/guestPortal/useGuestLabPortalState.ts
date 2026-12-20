@@ -30,7 +30,7 @@ export function maskFioForTechnician152Fz(rawName: string | null): string | null
 	return `${lastName} ${initials}`.trim();
 }
 
-function toLabOrderData(raw: unknown): LabOrderData | null {
+export function toLabOrderData(raw: unknown): LabOrderData | null {
 	const unwrapped = unwrapApiEnvelope(raw);
 	const rec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 	if (!rec) return null;
@@ -71,7 +71,7 @@ export function useGuestLabPortalState(token: string) {
 			try {
 				const res = await fetch(`/api/portal/lab-order/${encodeURIComponent(token)}`);
 				if (!res.ok) throw new Error(labOrderLoadFailureText(res.status));
-				const rawData: unknown = await res.json();
+				const rawData: unknown = unwrapApiEnvelope(await res.json());
 				const parsedOrder = toLabOrderData(rawData);
 				if (!parsedOrder) throw new Error(labOrderLoadFailureText(res.status));
 				if (!cancelled) setOrder(parsedOrder);
@@ -104,7 +104,9 @@ export function useGuestLabPortalState(token: string) {
 					? rawStatusRes
 					: null;
 			const confirmedStatus = statusRec ? readOptionalStringProp(statusRec, "status") : undefined;
-			if (!statusRec || statusRec.success !== true || typeof confirmedStatus !== "string") {
+			const topSuccess = isPlainRecord(rawStatusRes) ? rawStatusRes.success : undefined;
+			const isConfirmed = (statusRec && statusRec.success === true) || topSuccess === true;
+			if (!statusRec || !isConfirmed || typeof confirmedStatus !== "string") {
 				throw new Error("Клиника не подтвердила смену статуса. Обновите страницу и повторите попытку.");
 			}
 			setOrder({ ...order, status: confirmedStatus });

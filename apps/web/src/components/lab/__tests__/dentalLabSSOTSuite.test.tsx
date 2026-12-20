@@ -15,6 +15,7 @@ import {
 	VITA_SHADES_SSOT,
 	STUMP_SHADES,
 	CLINIC_LABORATORIES,
+	DEMO_CLINIC_LABORATORIES,
 	UPPER_JAW_TEETH,
 	LOWER_JAW_TEETH,
 	SEED_LAB_ORDERS,
@@ -69,7 +70,8 @@ describe("DENTE Dental Laboratory & Orthopedic Orders Canonical SSOT Suite", () 
 			assert.ok(shade.label && shade.label.length > 2);
 		}
 		assert.ok(STUMP_SHADES.length >= 9);
-		assert.ok(CLINIC_LABORATORIES.length >= 1);
+		assert.equal(CLINIC_LABORATORIES.length, 0);
+		assert.ok(DEMO_CLINIC_LABORATORIES.length >= 1);
 	});
 
 	it("1.3. Contains exactly 5 sequential canonical stages", () => {

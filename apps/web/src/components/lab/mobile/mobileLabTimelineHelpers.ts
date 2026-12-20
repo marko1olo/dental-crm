@@ -1,4 +1,15 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { DentalLabOrderData } from "../labMath";
+
+function ymdToUtcDayMs(ymd: string): number {
+	const [y = 1970, m = 1, d = 1] = ymd.split("-").map(Number);
+	return Date.UTC(y, m - 1, d);
+}
 
 export const MOBILE_LAB_STAGES = [
 	{ id: "impression", label: "Слепок" },
@@ -24,7 +35,11 @@ export function getOrderStageIndex(order: DentalLabOrderData): number {
 	return 0;
 }
 
-export function formatMobileDeadlineAndTimer(order: DentalLabOrderData): {
+export function formatMobileDeadlineAndTimer(
+	order: DentalLabOrderData,
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): {
 	text: string;
 	isUrgent: boolean;
 	isReady: boolean;
@@ -35,13 +50,23 @@ export function formatMobileDeadlineAndTimer(order: DentalLabOrderData): {
 	const dateStr = order.scheduledVisitDate || order.fittingDate || order.dueDate;
 	if (!dateStr) return { text: "Срок уточняется лабораторией", isUrgent: false, isReady: false };
 
-	const targetDate = new Date(dateStr);
-	if (Number.isNaN(targetDate.getTime())) return { text: "Срок уточняется", isUrgent: false, isReady: false };
+	const candidateTz = clinicTimezone?.trim();
+	const tz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const trimmed = dateStr.trim();
+	let targetDate: Date;
+	let targetYmd: string;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		targetYmd = trimmed;
+		const [y = 1970, m = 1, d = 1] = trimmed.split("-").map(Number);
+		targetDate = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+	} else {
+		targetDate = new Date(dateStr);
+		if (Number.isNaN(targetDate.getTime())) return { text: "Срок уточняется", isUrgent: false, isReady: false };
+		targetYmd = formatDateIsoInTimeZone(targetDate, tz);
+	}
 
-	const now = new Date();
-	const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-	const targetMidnight = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()).getTime();
-	const diffDays = Math.round((targetMidnight - todayMidnight) / (24 * 3600 * 1000));
+	const todayYmd = getClinicTodayYmd(tz, referenceDate);
+	const diffDays = Math.round((ymdToUtcDayMs(targetYmd) - ymdToUtcDayMs(todayYmd)) / 86_400_000);
 
 	const isFitting = order.status === "fitting" || order.status === "ready_in_clinic" || order.status === "try_in";
 	const prefix = isFitting ? "Примерка: " : "Сдача: ";
@@ -50,7 +75,7 @@ export function formatMobileDeadlineAndTimer(order: DentalLabOrderData): {
 	if (diffDays === 0) return { text: `${prefix}Сегодня в 14:00`, isUrgent: false, isReady: true };
 	if (diffDays === 1) return { text: `${prefix}Завтра в 14:00`, isUrgent: false, isReady: true };
 	if (diffDays <= 3) {
-		return { text: `${prefix}Через ${diffDays} дн. (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short" })})`, isUrgent: false, isReady: false };
+		return { text: `${prefix}Через ${diffDays} дн. (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz })})`, isUrgent: false, isReady: false };
 	}
-	return { text: `${prefix}${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short" })}`, isUrgent: false, isReady: false };
+	return { text: `${prefix}${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz })}`, isUrgent: false, isReady: false };
 }

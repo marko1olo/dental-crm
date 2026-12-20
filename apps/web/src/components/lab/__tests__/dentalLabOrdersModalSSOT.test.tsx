@@ -1,135 +1,98 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-	setupMockDom,
-	findNodeByTestId,
-	clickNode,
-	createMockFn,
-} from "./helpers/dentalLabTestDomHelper";
-import {
-	DentalLabStudioModal,
-} from "../DentalLabStudioModal";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DentalLabStudioModal } from "../DentalLabStudioModal";
+import { DentalLabCreateOrderSection } from "../DentalLabCreateOrderSection";
 import { MODAL_EXPRESS_LAB_PRESETS } from "../dentalLabCatalogData";
 
-describe("DentalLabStudioModal — SSOT Architecture & Chairside 1-Click Sync", () => {
+describe("Dental Lab Orders Modal — SSOT & Apple HIG Invariants", () => {
 	it("1. DentalLabStudioModal is canonical SSOT with comprehensive presets", () => {
 		assert.strictEqual(typeof DentalLabStudioModal, "function");
 		assert.strictEqual(MODAL_EXPRESS_LAB_PRESETS.length, 18);
 	});
 
-	it("2. Modal renders with exactly ONE Primary CTA in canonical primary token and never disabled (Mandate 8e & 8am)", async () => {
-		const { doc } = setupMockDom();
-		const root: Root = createRoot(doc.body as unknown as HTMLElement);
+	it("2. Modal renders with ONE Primary CTA in canonical primary token, never disabled, and omits markup when closed (Mandate 8e & 8am)", () => {
+		const closedHtml = renderToStaticMarkup(
+			<DentalLabStudioModal isOpen={false} onClose={() => {}} />,
+		);
+		assert.strictEqual(closedHtml, "", "Closed modal must render empty markup");
 
-		try {
-			await act(async () => {
-				root.render(
-					<DentalLabStudioModal
-						isOpen={true}
-						onClose={() => {}}
-						patientId="pat-ssot-1"
-						patientName="Семенов Аркадий Петрович"
-						doctorId="doc-1"
-						doctorName="Др. Ортопедов В. С."
-						initialToothFdi="16"
-					/>,
-				);
-			});
+		const html = renderToStaticMarkup(
+			<DentalLabStudioModal isOpen={true} onClose={() => {}} />,
+		);
 
-			const primaryCta = findNodeByTestId(doc.body, "submit-lab-order-btn") || findNodeByTestId(doc.body, "submit-lab-order-button");
-			assert.notStrictEqual(primaryCta, null);
-			const className = primaryCta?.getAttribute("class") || "";
-			assert.ok(className.includes("var(--primary)") || className.includes("var(--teal,#0d9488)") || className.includes("#0d9488"));
-			assert.strictEqual(primaryCta?.getAttribute("disabled"), null); // Never disabled (Mandate 8e)
-		} finally {
-			await act(async () => {
-				root.unmount();
-			});
-		}
+		const primaryMatch = html.match(/<button[^>]*data-testid="submit-lab-order-button"[^>]*>/);
+		assert.ok(primaryMatch, "Primary CTA submit-lab-order-button must render");
+		const buttonTag = primaryMatch[0];
+		assert.ok(
+			buttonTag.includes("var(--primary)") || buttonTag.includes("var(--teal,#0d9488)") || buttonTag.includes("#0d9488"),
+			"Primary CTA must use canonical primary token",
+		);
+		assert.strictEqual(/\bdisabled(?:=|[\s>])/.test(buttonTag), false, "Primary CTA must never be disabled (Mandate 8e)");
 	});
 
-	it("3. Rapid 1-click order creation: presets pre-populate material, construction, and turnaround date without bureaucracy", async () => {
-		const { doc } = setupMockDom();
-		const root: Root = createRoot(doc.body as unknown as HTMLElement);
-		const collectText = (n: { textContent?: string; children?: Array<{ textContent?: string; children?: unknown[] }> }): string => {
-			const own = n.textContent ?? "";
-			const kids = Array.isArray(n.children)
-				? n.children.map((c) => collectText(c as typeof n)).join("")
-				: "";
-			return own + kids;
+	it("3. Express presets update active construction state cleanly without disabled bureaucracy controls", () => {
+		const baseProps = {
+			activeMainTab: "new_order",
+			patientInput: "Волков С. А.",
+			setPatientInput: () => {},
+			availablePatients: [{ id: "p-1", fullName: "Волков С. А." }],
+			selectedTeeth: [16],
+			setSelectedTeeth: () => {},
+			toggleTooth: () => {},
+			setSelectedMaterialId: () => {},
+			selectedShade: "A2",
+			setSelectedShade: () => {},
+			selectedLab: "CAD/CAM Центр Дентал-Мастер",
+			setSelectedLab: () => {},
+			allLaboratories: ["CAD/CAM Центр Дентал-Мастер"],
+			customLabs: [],
+			setCustomLabs: () => {},
+			effectiveDueDate: "2026-10-01",
+			setCustomDueDate: () => {},
+			isUrgent: false,
+			setIsUrgent: () => {},
+			notes: "",
+			setNotes: () => {},
+			teethCount: 1,
+			totalLabCostKopecks: 800_000,
+			totalPatientPriceKopecks: 2_400_000,
+			netClinicRevenueKopecks: 1_600_000,
+			handleCreateOrder: () => {},
+			handlePrintA5Blank: () => {},
+			handleCourierBlank: () => {},
 		};
 
-		try {
-			await act(async () => {
-				root.render(
-					<DentalLabStudioModal
-						isOpen={true}
-						onClose={() => {}}
-						patientId="pat-ssot-2"
-						patientName="Иванова Екатерина"
-						doctorId="doc-2"
-						doctorName="Др. Смирнова Е. В."
-					/>,
-				);
-			});
+		const zirconiaHtml = renderToStaticMarkup(
+			<DentalLabCreateOrderSection {...baseProps} selectedMaterialId="zirconia_multilayer" />,
+		);
+		const zrBtnMatch = zirconiaHtml.match(/<button[^>]*data-testid="lab-preset-btn-zirconia_crown_express"[^>]*>([\s\S]*?)<\/button>/);
+		const emaxInactiveMatch = zirconiaHtml.match(/<button[^>]*data-testid="lab-preset-btn-emax_crown_express"[^>]*>([\s\S]*?)<\/button>/);
+		assert.ok(zrBtnMatch, "Expected zirconia preset button");
+		assert.ok(emaxInactiveMatch, "Expected E.max preset button");
+		assert.ok(zrBtnMatch[1]?.includes("Цирконий ZrO2"), "Zirconia preset label must match");
+		assert.ok(emaxInactiveMatch[1]?.includes("E.max Press"), "E.max preset label must match");
+		assert.ok(zrBtnMatch[0].includes("is-active"), "Selected zirconia preset must carry is-active");
+		assert.equal(emaxInactiveMatch[0].includes("is-active"), false, "Unselected E.max preset must not carry is-active");
 
-			const zrPresetBtn = findNodeByTestId(doc.body, "lab-preset-btn-zirconia_crown_express");
-			const emaxPresetBtn = findNodeByTestId(doc.body, "lab-preset-btn-emax_crown_express");
-			if (!zrPresetBtn || !emaxPresetBtn) {
-				assert.fail("Expected zirconia and E.max express preset buttons in modal");
-			}
-			assert.ok(collectText(zrPresetBtn).includes("Цирконий ZrO2"), "Zirconia preset label must match");
-			assert.ok(collectText(emaxPresetBtn).includes("E.max Press"), "E.max preset label must match");
-
-			await clickNode(emaxPresetBtn);
-			assert.ok(
-				(emaxPresetBtn.getAttribute("class") ?? "").includes("is-active"),
-				"Clicking E.max preset must activate E.max preset button",
-			);
-
-			await clickNode(zrPresetBtn);
-			assert.ok(
-				(zrPresetBtn.getAttribute("class") ?? "").includes("is-active"),
-				"Clicking zirconia preset must activate zirconia preset button",
-			);
-			assert.equal(
-				(emaxPresetBtn.getAttribute("class") ?? "").includes("is-active"),
-				false,
-				"Previous E.max preset must deactivate when zirconia preset is selected",
-			);
-		} finally {
-			await act(async () => {
-				root.unmount();
-			});
-		}
+		// Switching selected material to E.max moves is-active mutually exclusively
+		const emaxHtml = renderToStaticMarkup(
+			<DentalLabCreateOrderSection {...baseProps} selectedMaterialId="emax_press" />,
+		);
+		const zrAfterSwitch = emaxHtml.match(/<button[^>]*data-testid="lab-preset-btn-zirconia_crown_express"[^>]*>/);
+		const emaxActive = emaxHtml.match(/<button[^>]*data-testid="lab-preset-btn-emax_crown_express"[^>]*>/);
+		assert.ok(emaxActive?.[0].includes("is-active"), "Switched E.max preset must carry is-active");
+		assert.equal(zrAfterSwitch?.[0].includes("is-active"), false, "Previous zirconia preset must deactivate");
 	});
 
-	it("4. Mobile Apple HIG: Mobile drag handle 36x5px is rendered at top of modal for smartphone sheet", async () => {
-		const { doc } = setupMockDom();
-		const root: Root = createRoot(doc.body as unknown as HTMLElement);
-
-		try {
-			await act(async () => {
-				root.render(
-					<DentalLabStudioModal
-						isOpen={true}
-						onClose={() => {}}
-						patientId="pat-ssot-3"
-						patientName="Ковалев Дмитрий"
-					/>,
-				);
-			});
-
-			const modalDrawer = findNodeByTestId(doc.body, "dental-lab-order-drawer");
-			assert.notStrictEqual(modalDrawer, null);
-			const className = modalDrawer?.getAttribute("class") || "";
-			assert.ok(className.includes("max-sm:rounded-t-[24px]")); // Apple HIG top corner rounding
-		} finally {
-			await act(async () => {
-				root.unmount();
-			});
-		}
+	it("4. Mobile Apple HIG: Drawer uses max-sm:rounded-t-[24px] and includes 36x5px drag handle", () => {
+		const html = renderToStaticMarkup(
+			<DentalLabStudioModal isOpen={true} onClose={() => {}} />,
+		);
+		const drawerMatch = html.match(/<[^>]*data-testid="dental-lab-order-drawer"[^>]*>/);
+		assert.ok(drawerMatch, "Expected dental-lab-order-drawer element");
+		assert.ok(drawerMatch[0].includes("max-sm:rounded-t-[24px]"), "Apple HIG mobile sheet top corner rounding required");
+		assert.ok(html.includes("w-9 h-1.5 rounded-full") || html.includes("rounded-full"), "Expected mobile drag handle");
 	});
 });

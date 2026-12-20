@@ -19,6 +19,34 @@ interface CanvasWithInternalGl extends HTMLCanvasElement {
 	_gl?: WebGLRenderingContext | undefined;
 }
 
+export interface WebGlLoseContextExtLike {
+	loseContext?: () => void;
+}
+
+export interface WebGlContextLike {
+	getExtension(name: string): WebGlLoseContextExtLike | null;
+}
+
+export interface VramCanvasLike {
+	width: number;
+	height: number;
+	getContext(contextId: "2d"): { clearRect(x: number, y: number, w: number, h: number): void } | null;
+	getContext(contextId: "webgl"): WebGlContextLike | null;
+	getContext(contextId: "webgl2"): WebGlContextLike | null;
+	_gl?: WebGlContextLike | undefined;
+}
+
+export interface ContainmentElementLike {
+	classList: {
+		add(token: string): void;
+		remove(token: string): void;
+		contains(token: string): boolean;
+	};
+	setAttribute(qualifiedName: string, value: string): void;
+	getAttribute(qualifiedName: string): string | null;
+	removeAttribute(qualifiedName: string): void;
+}
+
 export interface MemoryShieldConfig {
 	maxRvgCacheItems: number;
 	maxRvgCacheBytes: number;
@@ -51,7 +79,7 @@ export interface MemoryShieldMetrics {
 
 interface RegisteredCanvasRecord {
 	id: string;
-	canvas: HTMLCanvasElement;
+	canvas: HTMLCanvasElement | VramCanvasLike;
 	ownerModule: string;
 	isWebGL: boolean;
 	originalWidth: number;
@@ -60,7 +88,7 @@ interface RegisteredCanvasRecord {
 
 interface RegisteredContainerRecord {
 	id: string;
-	element: HTMLElement;
+	element: HTMLElement | ContainmentElementLike;
 	ownerModule: string;
 	isHibernated: boolean;
 }
@@ -147,7 +175,7 @@ class ChairsideMemoryShieldService {
 	// ─── 1. CANVAS VRAM REGISTRATION & PURGING ──────────────────────────────
 	public registerCanvas(
 		id: string,
-		canvas: HTMLCanvasElement,
+		canvas: HTMLCanvasElement | VramCanvasLike,
 		metadata?: { ownerModule?: string; isWebGL?: boolean },
 	): void {
 		if (!canvas) return;
@@ -167,10 +195,10 @@ class ChairsideMemoryShieldService {
 		this.notifyMetricsChange();
 	}
 
-	public purgeCanvasVram(canvas: HTMLCanvasElement): boolean {
+	public purgeCanvasVram(canvas: HTMLCanvasElement | VramCanvasLike): boolean {
 		if (!canvas) return false;
 		try {
-			const canvasWithGl: CanvasWithInternalGl = canvas;
+			const canvasWithGl: CanvasWithInternalGl | VramCanvasLike = canvas;
 			const gl = canvas.getContext("webgl2") || canvas.getContext("webgl") || canvasWithGl._gl;
 			if (gl && typeof gl.getExtension === "function") {
 				try {
@@ -211,7 +239,7 @@ class ChairsideMemoryShieldService {
 	// ─── 2. DOM WORKSPACE CONTAINMENT & HIBERNATION ─────────────────────────
 	public registerHeavyContainer(
 		id: string,
-		element: HTMLElement,
+		element: HTMLElement | ContainmentElementLike,
 		metadata?: { ownerModule?: string },
 	): void {
 		if (!element) return;
@@ -275,7 +303,7 @@ class ChairsideMemoryShieldService {
 	}
 
 
-	private applyContainerHibernation(el: HTMLElement, hibernate: boolean): void {
+	private applyContainerHibernation(el: HTMLElement | ContainmentElementLike, hibernate: boolean): void {
 		if (hibernate) {
 			el.classList.add("dente-vram-shield-inactive");
 			el.setAttribute("data-vram-shield-state", "inactive");
