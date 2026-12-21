@@ -1,3 +1,8 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type {
 	QuickBookingSlotInfo,
 	QuickBookingStageService,
@@ -79,7 +84,14 @@ export function resolveRecallServices(candidate: PatientRecallRecord): QuickBook
 /**
  * Создает предзаполненный слот QuickBookingSlotInfo для мгновенной записи без трения.
  */
-export function buildRecallQuickBookingSlot(candidate: PatientRecallRecord): QuickBookingSlotInfo {
+export function buildRecallQuickBookingSlot(
+	candidate: PatientRecallRecord,
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+): QuickBookingSlotInfo {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const duration =
 		candidate.cycleType === "implant_monitoring"
 			? 30
@@ -90,7 +102,7 @@ export function buildRecallQuickBookingSlot(candidate: PatientRecallRecord): Qui
 					: 30;
 
 	return {
-		dateKey: candidate.dueDate || new Date().toISOString().slice(0, 10),
+		dateKey: candidate.dueDate || getClinicTodayYmd(resolvedTz, referenceDate),
 		patientId: candidate.patientId,
 		patientName: candidate.fullName,
 		patientPhone: candidate.phone ?? undefined,

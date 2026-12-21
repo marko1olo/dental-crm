@@ -1,3 +1,7 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
 import type {
 	ChamberPointEvaluation,
 	Form257Record,
@@ -134,7 +138,9 @@ export function mapRawSterilizersAndCycles(
 
 		return {
 			id: item.id || `F257-${idx + 1}`,
-			date: item.timestamp ? item.timestamp.slice(0, 10) : new Date().toISOString().slice(0, 10),
+			date: item.timestamp
+				? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE, item.timestamp)
+				: getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 			cycleNumber: Number(item.cycleNumber) || (idx + 1),
 			sterilizerId: item.autoclaveId || eq?.id || "autoclave-01",
 			sterilizerCode: item.deviceName || eq?.brandModel || "АВТОКЛАВ-01",

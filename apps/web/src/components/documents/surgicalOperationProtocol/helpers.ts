@@ -1,4 +1,9 @@
 import { escapeHtml, formatDateRu } from "../documentPrintFormatters";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import type { SurgicalOperationProtocolPrintOptions, SurgicalOperationProtocolContext } from "./types";
 
@@ -11,9 +16,15 @@ export function buildSurgicalOperationProtocolContext(
 		protocolText, surgeryDetails, isSignedByDoctor = false,
 	} = options;
 
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const formattedDate = operationDate
 		? formatDateRu(operationDate)
-		: new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }) + " г.";
+		: (() => {
+				const [y = "", m = "", d = ""] = getClinicTodayYmd(resolvedTz).split("-");
+				return formatDateRu(`${y}-${m}-${d}`);
+			})();
 
 	const isDemo = isDemoShowcaseMode();
 	const clinicName = escapeHtml(clinic?.legalName || clinic?.fullName || clinic?.clinicName) || (isDemo ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "«________________________________________»");

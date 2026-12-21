@@ -1,3 +1,8 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { useDocumentBrandingStore } from "../../../store/documentBrandingStore.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import {
@@ -31,14 +36,21 @@ export function printWasteTransferAct(act: MedicalWasteTransferAct): void {
 	});
 }
 
-export async function exportWasteCsvBlob(records: readonly MedicalWasteJournalRecord[]): Promise<void> {
+export async function exportWasteCsvBlob(
+	records: readonly MedicalWasteJournalRecord[],
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+): Promise<void> {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const { exportWasteJournalToCsv } = await import("./medicalWasteEngine.js");
 	const csv = exportWasteJournalToCsv(records);
 	const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement("a");
 	link.href = url;
-	link.download = `Журнал_медицинских_отходов_${new Date().toISOString().slice(0, 10)}.csv`;
+	link.download = `Журнал_медицинских_отходов_${getClinicTodayYmd(resolvedTz, referenceDate)}.csv`;
 	document.body.appendChild(link);
 	link.click();
 	document.body.removeChild(link);

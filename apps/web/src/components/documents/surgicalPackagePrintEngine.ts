@@ -5,6 +5,10 @@
  * Объединяет реквизиты, стили A4, бланки согласий, анестезии и постоперационных памяток.
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
 import type { DocumentKind, GeneratedDocument, Patient } from "@dental/shared";
 import { escapeHtml, formatDateRu } from "./documentPrintFormatters";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
@@ -175,7 +179,7 @@ export const SURGICAL_PACKAGE_CSS = `
 export function buildSurgicalRequisitesContext(options: SurgicalPackagePrintOptions): SurgicalRequisitesContext {
 	const { patient, clinic, doctorFullName, operationDetails } = options;
 	const isDemo = isDemoShowcaseMode();
-	const todayFormatted = new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }) + " г.";
+	const todayFormatted = formatDateRu(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE));
 
 	const clinicName = escapeHtml(clinic?.legalName || clinic?.fullName || clinic?.clinicName) || (isDemo ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "«________________________________________»");
 	const clinicAddress = escapeHtml(clinic?.actualAddress || clinic?.address) || (isDemo ? "г. Москва, ул. Стоматологическая, д. 10" : "«________________________________________»");

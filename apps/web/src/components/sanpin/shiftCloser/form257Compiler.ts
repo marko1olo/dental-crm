@@ -6,6 +6,11 @@
  */
 
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	createDefault5ChamberPoints,
 	createForm257Record,
 	type Form257Record,
@@ -19,8 +24,10 @@ import type { ShiftSanpinAutoCloseOptions } from "./types.js";
 export function compileShiftSterilizationRecords(
 	options: ShiftSanpinAutoCloseOptions = {},
 ): readonly Form257Record[] {
-	const now = new Date();
-	const date = options.date || now.toISOString().slice(0, 10);
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const date = options.date || getClinicTodayYmd(resolvedTz, options.referenceDate);
 	const visitsCount = options.visitsCount !== undefined && options.visitsCount >= 0 ? options.visitsCount : 12;
 	const traysCount = options.traysCount !== undefined && options.traysCount > 0 ? options.traysCount : Math.max(4, visitsCount * 4);
 

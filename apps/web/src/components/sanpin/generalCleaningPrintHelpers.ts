@@ -1,4 +1,9 @@
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	escapeCsvCell,
 	type GeneralCleaningJournalRecord,
 	type GeneralCleaningLog,
@@ -65,7 +70,14 @@ export function printGeneralCleaningJournal(
 	});
 }
 
-export function exportGeneralCleaningLogsCsv(logs: GeneralCleaningLog[]): void {
+export function exportGeneralCleaningLogsCsv(
+	logs: GeneralCleaningLog[],
+	clinicTimezone?: string | null,
+	referenceDate?: Date | string | number,
+): void {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	if (!logs || logs.length === 0) {
 		showToast("Нет записей для экспорта", "error");
 		return;
@@ -100,7 +112,7 @@ export function exportGeneralCleaningLogsCsv(logs: GeneralCleaningLog[]): void {
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
 	a.href = url;
-	a.download = `General_Cleaning_Journal_${new Date().toISOString().slice(0, 10)}.csv`;
+	a.download = `General_Cleaning_Journal_${getClinicTodayYmd(resolvedTz, referenceDate)}.csv`;
 	a.click();
 	URL.revokeObjectURL(url);
 	showToast("Журнал генеральных уборок выгружен в CSV", "success");

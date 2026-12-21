@@ -1,3 +1,8 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { BactericidalEquipment, BactericidalLogEntry } from "@dental/shared";
 import { generateBactericidalJournalPrintHtml } from "@dental/shared";
 import { isStringUnionValue } from "../../../utils/typeGuards";
@@ -28,12 +33,19 @@ export function handlePrintBactericidalJournal({
 	selectedEquipId,
 	logs,
 	operatorStaffFullName,
+	clinicTimezone,
+	referenceDate,
 }: {
 	equipments: readonly BactericidalEquipment[];
 	selectedEquipId: string;
 	logs: readonly BactericidalLogEntry[];
 	operatorStaffFullName: string;
+	clinicTimezone?: string | null;
+	referenceDate?: Date | string | number;
 }): void {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	if (equipments.length === 0) {
 		showToast("Нет активных облучателей для формирования журнала", "warning");
 		return;
@@ -56,7 +68,7 @@ export function handlePrintBactericidalJournal({
 				equipmentId: targetEquip.id,
 				roomName: targetEquip.roomName,
 				deviceBrand: targetEquip.deviceBrand,
-				date: l.date || new Date().toISOString().slice(0, 10),
+				date: l.date || getClinicTodayYmd(resolvedTz, referenceDate),
 				sessionStartTime: sStart,
 				sessionEndTime: sEnd,
 				durationMinutes: dur,

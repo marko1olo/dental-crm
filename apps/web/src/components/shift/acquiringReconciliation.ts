@@ -4,6 +4,11 @@
  */
 
 import { kopecksToNumericString, kopecksToRub, rublesToKopecks } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 
 export function formatRubles(rub: number): string {
 	return kopecksToNumericString(rublesToKopecks(rub));
@@ -261,10 +266,17 @@ export function generateAcquiringReconciliationPrintHtml(
 		shiftNumber?: number;
 		terminalId?: string;
 		reconciliationDate?: string;
+		clinicTimezone?: string | null;
+		referenceDate?: Date | string | number;
 	},
 ): string {
-	const date = clinicInfo.reconciliationDate || new Date().toISOString().slice(0, 10);
-	const clinic = clinicInfo.clinicName || "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»";
+	const candidateTz = clinicInfo.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const date =
+		clinicInfo.reconciliationDate ||
+		getClinicTodayYmd(resolvedTz, clinicInfo.referenceDate);
+	const clinic = clinicInfo.clinicName?.trim() || "Стоматологическая клиника";
 	const cashier = clinicInfo.cashierName || "Кассир-администратор";
 	const shift = clinicInfo.shiftNumber || 1;
 	const terminal = clinicInfo.terminalId || "POS-TERM-01";

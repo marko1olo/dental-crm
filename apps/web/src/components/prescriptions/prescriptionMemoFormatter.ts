@@ -3,6 +3,10 @@
  * Mandate 8b: <= 120 lines.
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
 import { formatPatientPrescriptionMemo } from "./generator";
 import type { PrescriptionDrugItem } from "./PrescriptionPrintModal";
 
@@ -37,7 +41,7 @@ export function buildPatientMemoText(p: BuildMemoParams): string {
 		patientName: p.patientName || "Пациент",
 		doctorName: p.docName,
 		prescriptionDate:
-			p.prescriptionDate || new Date().toISOString().slice(0, 10),
+			p.prescriptionDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 		medications,
 	});
 }

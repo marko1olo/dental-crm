@@ -1,3 +1,7 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
 import type { AuditEvent } from "@dental/shared";
 import { FileText, RefreshCw } from "lucide-react";
 import type React from "react";
@@ -261,7 +265,7 @@ export const AuditLogsPanel: React.FC = () => {
 			lines.push(`| ${cols.join(" | ")} |`);
 		}
 		const content = lines.join("\n");
-		const fileName = `dente-audit-report-${new Date().toISOString().slice(0, 10)}.md`;
+		const fileName = `dente-audit-report-${getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)}.md`;
 		if (typeof window !== "undefined" && typeof document !== "undefined") {
 			const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
 			const url = URL.createObjectURL(blob);

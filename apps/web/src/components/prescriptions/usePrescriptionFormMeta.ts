@@ -2,6 +2,10 @@
  * usePrescriptionFormMeta.ts — Form Series, Dates and Validity State Hook
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
 import { useState } from "react";
 import type {
 	PrescriptionFormType,
@@ -12,7 +16,7 @@ export function usePrescriptionFormMeta(props: PrescriptionPrintModalProps) {
 	const { patient } = props;
 	const [activeForm, setActiveForm] = useState<PrescriptionFormType>("standard");
 	const [customSeriesNumber, setCustomSeriesNumber] = useState<string>(() => {
-		const year = new Date().getFullYear();
+		const year = Number.parseInt(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE).slice(0, 4), 10);
 		const patSuffix =
 			(patient?.id ? patient.id.replace(/\D/g, "").slice(-4) : "").padStart(
 				4,
@@ -21,7 +25,7 @@ export function usePrescriptionFormMeta(props: PrescriptionPrintModalProps) {
 		return `РЕЦ-${year}-${patSuffix}`;
 	});
 	const [prescriptionDate, setPrescriptionDate] = useState<string>(() =>
-		new Date().toISOString().slice(0, 10),
+		getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 	);
 	const [validityDays, setValidityDays] = useState<"15" | "30" | "60" | "365">(
 		"60",
@@ -47,13 +51,14 @@ export function usePrescriptionFormMeta(props: PrescriptionPrintModalProps) {
 		useState<boolean>(true);
 
 	const resetFormMeta = (form: PrescriptionFormType = "standard") => {
-		const year = new Date().getFullYear();
+		const todayYmd = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+		const year = Number.parseInt(todayYmd.slice(0, 4), 10);
 		const patSuffix =
 			(patient?.id ? patient.id.replace(/\D/g, "").slice(-4) : "").padStart(
 				4,
 				"0",
 			) || "0001";
-		setPrescriptionDate(new Date().toISOString().slice(0, 10));
+		setPrescriptionDate(todayYmd);
 		setCustomSeriesNumber(
 			form === "standard" || form === "107-1u"
 				? `РЕЦ-${year}-${patSuffix}`

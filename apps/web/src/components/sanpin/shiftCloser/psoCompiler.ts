@@ -5,6 +5,11 @@
  * ============================================================================
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { RegulatoryPsoRecord, ShiftSanpinAutoCloseOptions } from "./types.js";
 
 /**
@@ -14,8 +19,10 @@ import type { RegulatoryPsoRecord, ShiftSanpinAutoCloseOptions } from "./types.j
 export function compileShiftPsoBatches(
 	options: ShiftSanpinAutoCloseOptions = {},
 ): readonly RegulatoryPsoRecord[] {
-	const now = new Date();
-	const date = options.date || now.toISOString().slice(0, 10);
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const date = options.date || getClinicTodayYmd(resolvedTz, options.referenceDate);
 	const visitsCount = options.visitsCount !== undefined && options.visitsCount >= 0 ? options.visitsCount : 12;
 	const traysCount = options.traysCount !== undefined && options.traysCount > 0 ? options.traysCount : Math.max(4, visitsCount * 4);
 

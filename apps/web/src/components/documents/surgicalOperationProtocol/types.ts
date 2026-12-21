@@ -49,6 +49,7 @@ export interface SurgicalOperationProtocolPrintOptions {
 		complications?: string | null | undefined;
 	} | null | undefined;
 	isSignedByDoctor?: boolean | undefined;
+	clinicTimezone?: string | null | undefined;
 }
 
 export interface SurgicalOperationProtocolContext {

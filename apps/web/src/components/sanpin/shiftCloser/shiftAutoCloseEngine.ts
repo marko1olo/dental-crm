@@ -1,3 +1,8 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { calculateDigitalStampHash } from "@dental/shared";
 import { compileShiftForm257Records } from "./form257Compiler.js";
 import {
@@ -19,7 +24,10 @@ export function executeShiftSanpinAutoClose(
 	options: ShiftSanpinAutoCloseOptions = {},
 ): ShiftSanpinAutoCloseResult {
 	const now = new Date();
-	const date = options.date || now.toISOString().slice(0, 10);
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const date = options.date || getClinicTodayYmd(resolvedTz, options.referenceDate ?? now);
 	const visitsCount = options.visitsCount !== undefined && options.visitsCount >= 0 ? options.visitsCount : 12;
 	const traysCount = options.traysCount !== undefined && options.traysCount > 0 ? options.traysCount : Math.max(4, visitsCount * 4);
 
@@ -27,8 +35,10 @@ export function executeShiftSanpinAutoClose(
 	const operatorPosition = options.operatorStaffPosition || "Ассистент врача-стоматолога";
 	const headNurseName = options.headNurseSignatureFullName || "Главная медсестра / Ответственный по СанПиН";
 
-	const form257Records = compileShiftForm257Records(options);
-	const psoBatches = compileShiftPsoBatches(options);
+	const resolvedDate = options.date || date;
+	const effectiveOptions = options.date ? options : { ...options, date: resolvedDate };
+	const form257Records = compileShiftForm257Records(effectiveOptions);
+	const psoBatches = compileShiftPsoBatches(effectiveOptions);
 	const microclimate = compileShiftMicroclimateLogs(options);
 	const bactericidal = compileShiftBactericidalLog(options);
 	const waste = compileShiftWasteLog(options);

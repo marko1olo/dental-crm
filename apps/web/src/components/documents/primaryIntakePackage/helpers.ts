@@ -1,3 +1,7 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { escapeHtml, formatDateRu } from "../documentPrintFormatters";
 import type { PrimaryIntakePackagePrintOptions, IntakeRequisitesContext } from "./types";
@@ -5,7 +9,8 @@ import type { PrimaryIntakePackagePrintOptions, IntakeRequisitesContext } from "
 export function buildIntakeRequisitesContext(options: PrimaryIntakePackagePrintOptions): IntakeRequisitesContext {
 	const { patient, representative, clinic, doctorFullName } = options;
 	const isDemo = isDemoShowcaseMode();
-	const todayFormatted = new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }) + " г.";
+	const todayYmd = getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
+	const todayFormatted = formatDateRu(todayYmd);
 
 	const clinicName = escapeHtml(clinic?.legalName || clinic?.fullName || clinic?.clinicName) || (isDemo ? "ООО «Стоматологическая клиника ДЕНТЕ»" : "Стоматологическая клиника");
 	const clinicAddress = escapeHtml(clinic?.actualAddress || clinic?.address) || (isDemo ? "г. Москва, ул. Стоматологическая, д. 10" : "«________________________________________»");

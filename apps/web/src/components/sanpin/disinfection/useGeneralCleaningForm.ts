@@ -1,3 +1,7 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+} from "@dental/shared/time/clinicTime";
 import { useMemo, useState } from "react";
 import { showToast } from "../../GlobalToast.js";
 import {
@@ -27,7 +31,7 @@ export function useGeneralCleaningForm(
 	const [roomType, setRoomType] = useState<DisinfectionRoomType>("surgical");
 	const [roomName, setRoomName] = useState<string>("Хирургический кабинет № 1 (Операционная)");
 	const [cleaningType] = useState<"general" | "current_routine">("general");
-	const [logDate, setLogDate] = useState<string>(new Date().toISOString().slice(0, 10));
+	const [logDate, setLogDate] = useState<string>(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE));
 	const [treatedAreaM2, setTreatedAreaM2] = useState<number>(32.5);
 	const [applicationMethod, setApplicationMethod] = useState<DisinfectionApplicationMethod>("wiping");
 

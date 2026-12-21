@@ -36,6 +36,8 @@ export interface ShiftSanpinAutoCloseOptions {
 	readonly dezarOperatingHours?: number | undefined;
 	readonly detergentBrand?: string | undefined;
 	readonly clinicInfo?: Partial<ClinicLegalInfo> | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 export interface ShiftMicroclimateLogs {

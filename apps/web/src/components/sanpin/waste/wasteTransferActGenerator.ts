@@ -1,9 +1,21 @@
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { MedicalWasteClassId } from "./medicalWastePresets.js";
 import type { MedicalWasteJournalRecord, MedicalWasteTransferAct } from "./types";
+
+function resolveWasteTz(clinicTimezone?: string | null): string {
+	const candidate = clinicTimezone?.trim();
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
 
 export function generateMedicalWasteTransferAct(params: {
 	actNumber: string;
 	actDate?: string | undefined;
+	clinicTimezone?: string | null | undefined;
+	referenceDate?: Date | string | number | undefined;
 	records: readonly MedicalWasteJournalRecord[];
 	clinicInfo?: {
 		name?: string | undefined;
@@ -23,7 +35,9 @@ export function generateMedicalWasteTransferAct(params: {
 		vehiclePlateNumber?: string | undefined;
 	} | undefined;
 }): MedicalWasteTransferAct {
-	const actDate = params.actDate || new Date().toISOString().slice(0, 10);
+	const actDate =
+		params.actDate ||
+		getClinicTodayYmd(resolveWasteTz(params.clinicTimezone), params.referenceDate);
 
 	const defaultClinic = {
 		name: params.clinicInfo?.name || "Стоматологическая клиника",
