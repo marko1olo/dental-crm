@@ -5,6 +5,7 @@ import { withTenantReadCtx } from "../db/rls.js";
 import { appointments, clinics, organizations } from "../db/schema.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import { createApiLogger } from "../observability/logger.js";
+import { DEFAULT_CLINIC_TIME_ZONE } from "../services/reports/managerReports/timezone.js";
 
 export type SchedulePayloadSchema<T> = {
 	safeParse: (
@@ -277,7 +278,6 @@ export const FREED_APPOINTMENT_STATUSES = ["cancelled", "no_show"] as const;
 export type FreedAppointmentStatus = (typeof FREED_APPOINTMENT_STATUSES)[number];
 
 const FALLBACK_WORKDAY_WINDOW = { startHour: 8, endHour: 20 } as const;
-const FALLBACK_CLINIC_TIMEZONE = "Europe/Samara";
 
 export interface ClinicWorkdayWindow {
 	readonly startHour: number;
@@ -322,7 +322,7 @@ export async function readClinicWorkdayWindow(
 		const timeZone =
 			typeof clinicRow?.[0]?.timezone === "string" && clinicRow?.[0]?.timezone.trim()
 				? clinicRow[0].timezone.trim()
-				: FALLBACK_CLINIC_TIMEZONE;
+				: DEFAULT_CLINIC_TIME_ZONE;
 		return {
 			startHour: startHour ?? FALLBACK_WORKDAY_WINDOW.startHour,
 			endHour: endHour ?? FALLBACK_WORKDAY_WINDOW.endHour,
@@ -330,7 +330,7 @@ export async function readClinicWorkdayWindow(
 		};
 	} catch (err) {
 		apiLogger.warn({ err, orgId }, "[appointmentErrors] readClinicWorkdayWindow failed, using fallback");
-		return { ...FALLBACK_WORKDAY_WINDOW, timeZone: FALLBACK_CLINIC_TIMEZONE };
+		return { ...FALLBACK_WORKDAY_WINDOW, timeZone: DEFAULT_CLINIC_TIME_ZONE };
 	}
 }
 

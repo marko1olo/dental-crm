@@ -1,16 +1,18 @@
 import { rublesToKopecks, kopecksToRubles, percentageOfKopecks, toExactKopecks, type Kopecks } from "@dental/shared";
-import { and, eq, ilike, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import type { TenantDb } from "../../../db/rls.js";
 import { labItems, serviceCatalogItems } from "../../../db/schema.js";
 import { calculateBusinessDaysDueDate, CANONICAL_DENTAL_LAB_PRESETS } from "../types.js";
 import type {
+	LabCostSource,
 	LabOrderCostBreakdown,
 	LabOrderTurnaroundResult,
 	LabOrderFittingSchedule,
 } from "./labOrderCostCalculatorTypes.js";
 
 export type {
+	LabCostSource,
 	LabOrderCostBreakdown,
 	LabOrderTurnaroundResult,
 	LabOrderFittingSchedule,
@@ -30,8 +32,9 @@ const MATERIAL_TURNAROUND_DAYS_MAP: Record<string, { standardDays: number; urgen
 };
 
 /**
- * Честный запрос актуальной стоимости ЗТЛ из базы данных (прайс-лист клиники services и lab_items).
- * Возвращает себестоимость лаборатории и цену для пациента с безопасным каноническим дефолтным фолбеком.
+ * Запрос актуальной стоимости ЗТЛ из базы данных (каталог услуг и последний заказ в lab_items).
+ * При отсутствии данных в БД явно помечает результат costSource: "fallback_reference" | "unknown" и isEstimated: true,
+ * не выдавая справочные оценки за фактическую цену договора с лабораторией.
  */
 export async function fetchLabPriceFromDb(
 	tx: TenantDb,
@@ -39,10 +42,16 @@ export async function fetchLabPriceFromDb(
 	materialOrConstruction: string,
 	laboratoryId?: string | null,
 	logger?: FastifyBaseLogger,
-): Promise<{ costRub: number; priceRub: number }> {
+): Promise<{
+	costRub: number;
+	priceRub: number;
+	costSource: Exclude<LabCostSource, "explicit_cost">;
+	isEstimated: boolean;
+}> {
 	const normalizedKey = materialOrConstruction.toLowerCase().replace(/[-\s]/g, "_");
+	const likePattern = `%${materialOrConstruction}%`;
 
-	// 1. Поиск в каталоге услуг клиники (serviceCatalogItems) по категории ортопедии или совпадению названия/материала
+	// 1. Поиск в каталоге услуг клиники (serviceCatalogItems) с детерминированным приоритетом точного совпадения
 	try {
 		const foundServices = await tx
 			.select({
@@ -59,14 +68,19 @@ export async function fetchLabPriceFromDb(
 					eq(serviceCatalogItems.isActive, true),
 					or(
 						eq(serviceCatalogItems.category, "prosthetics"),
-						ilike(serviceCatalogItems.title, `%${materialOrConstruction}%`),
+						ilike(serviceCatalogItems.title, likePattern),
 					),
 				),
 			)
+			.orderBy(
+				sql`case when lower(${serviceCatalogItems.title}) = lower(${materialOrConstruction}) then 0 when ${serviceCatalogItems.title} ilike ${likePattern} then 1 else 2 end`,
+				sql`case when ${serviceCatalogItems.labCostKopecks} > 0 then 0 else 1 end`,
+				asc(serviceCatalogItems.code),
+				asc(serviceCatalogItems.id),
+			)
 			.limit(5);
 
-		const matched = foundServices[0];
-		if (matched) {
+		for (const matched of foundServices) {
 			const basePriceKopecks = Number(matched.basePriceKopecks ?? 0);
 			const labCostKopecks = Number(matched.labCostKopecks ?? 0);
 			const materialsCostKopecks = Number(matched.materialsCostKopecks ?? 0);
@@ -82,17 +96,22 @@ export async function fetchLabPriceFromDb(
 						: 0;
 
 			if (resolvedCost > 0 && basePrice > 0) {
-				return { costRub: resolvedCost, priceRub: basePrice };
+				return {
+					costRub: resolvedCost,
+					priceRub: basePrice,
+					costSource: "service_catalog",
+					isEstimated: false,
+				};
 			}
 		}
 	} catch (err: unknown) {
 		logger?.warn(
-			{ err, orgId, materialOrConstruction },
+			{ err, orgId, materialOrConstruction, laboratoryId },
 			"[labOrderCostCalculator] Failed to query serviceCatalogItems, falling back to lab_items",
 		);
 	}
 
-	// 2. Поиск в исторических позициях lab_items по типу материала (целочисленные копейки, Мандат 8bm)
+	// 2. Поиск самого свежего исторического заказа в lab_items по типу материала (целочисленные копейки, Мандат 8bm)
 	try {
 		const [historicalItem] = await tx
 			.select({
@@ -105,28 +124,33 @@ export async function fetchLabPriceFromDb(
 					eq(labItems.organizationId, orgId),
 					or(
 						eq(labItems.material, normalizedKey),
-						ilike(labItems.material, `%${materialOrConstruction}%`),
+						ilike(labItems.material, likePattern),
 					),
 				),
 			)
-			.orderBy(labItems.createdAt)
+			.orderBy(desc(labItems.createdAt), desc(labItems.id))
 			.limit(1);
 
 		if (historicalItem) {
 			const itemKopecks = Number(historicalItem.priceKopecks ?? 0);
 			if (itemKopecks > 0) {
 				const resolvedRub = kopecksToRubles(itemKopecks);
-				return { costRub: resolvedRub, priceRub: resolvedRub };
+				return {
+					costRub: resolvedRub,
+					priceRub: resolvedRub,
+					costSource: "historical_lab_item",
+					isEstimated: true,
+				};
 			}
 		}
 	} catch (err: unknown) {
 		logger?.warn(
-			{ err, orgId, materialOrConstruction },
+			{ err, orgId, materialOrConstruction, laboratoryId },
 			"[labOrderCostCalculator] Failed to query lab_items, falling back to presets",
 		);
 	}
 
-	// 3. Безопасный канонический фолбек по пресетам
+	// 3. Справочная оценка по пресетам (явно помечается fallback_reference / isEstimated: true)
 	const matchedPreset = CANONICAL_DENTAL_LAB_PRESETS.find(
 		(p) =>
 			p.constructionType === normalizedKey ||
@@ -142,7 +166,21 @@ export async function fetchLabPriceFromDb(
 		? matchedPreset.suggestedPriceRub
 		: defaultCostPerUnit;
 
-	return { costRub: defaultCostPerUnit, priceRub: defaultPricePerUnit };
+	if (defaultCostPerUnit > 0 || defaultPricePerUnit > 0) {
+		return {
+			costRub: defaultCostPerUnit,
+			priceRub: defaultPricePerUnit,
+			costSource: "fallback_reference",
+			isEstimated: true,
+		};
+	}
+
+	return {
+		costRub: 0,
+		priceRub: 0,
+		costSource: "unknown",
+		isEstimated: true,
+	};
 }
 
 /**
@@ -187,6 +225,8 @@ export function calculateLabOrderCostAndMarkup(params: {
 	ponticPriceKopecks?: number | null;
 	abutmentCostKopecks?: number | null;
 	ponticCostKopecks?: number | null;
+	costSource?: LabCostSource | undefined;
+	isEstimated?: boolean | undefined;
 }): LabOrderCostBreakdown {
 	const units = Math.max(1, params.unitsCount ?? 1);
 	const normalizedKey = params.materialOrConstruction.toLowerCase().replace(/[-\s]/g, "_");
@@ -199,13 +239,29 @@ export function calculateLabOrderCostAndMarkup(params: {
 			params.materialOrConstruction.toLowerCase().includes(p.shortTitle.toLowerCase()),
 	);
 
+	const hasExplicitUnitCost =
+		(params.customCostPerUnitKopecks != null && params.customCostPerUnitKopecks >= 0) ||
+		(params.customCostPerUnit != null && params.customCostPerUnit >= 0) ||
+		(params.abutmentCostKopecks != null && params.abutmentCostKopecks >= 0);
+
+	const fallbackCostPerUnitKopecks = matchedPreset
+		? rublesToKopecks(matchedPreset.suggestedCostRub)
+		: (MATERIAL_TURNAROUND_DAYS_MAP[normalizedKey]?.baseCostKopecks ?? 0);
+
 	const defaultCostPerUnitKopecks = params.customCostPerUnitKopecks != null && params.customCostPerUnitKopecks >= 0
 		? Math.round(Number(params.customCostPerUnitKopecks))
 		: params.customCostPerUnit != null && params.customCostPerUnit >= 0
 			? rublesToKopecks(params.customCostPerUnit)
-			: matchedPreset
-				? rublesToKopecks(matchedPreset.suggestedCostRub)
-				: (MATERIAL_TURNAROUND_DAYS_MAP[normalizedKey]?.baseCostKopecks ?? 0);
+			: fallbackCostPerUnitKopecks;
+
+	const costSource: LabCostSource = params.costSource
+		?? (hasExplicitUnitCost
+			? "explicit_cost"
+			: fallbackCostPerUnitKopecks > 0
+				? "fallback_reference"
+				: "unknown");
+	const isEstimated = params.isEstimated
+		?? (costSource === "fallback_reference" || costSource === "historical_lab_item" || costSource === "unknown");
 
 	const defaultPricePerUnitKopecks = matchedPreset
 		? rublesToKopecks(matchedPreset.suggestedPriceRub)
@@ -266,6 +322,8 @@ export function calculateLabOrderCostAndMarkup(params: {
 		grossMarginRub: kopecksToRubles(grossMarginKopecks),
 		grossMarginPercent,
 		unitsCount: units,
+		costSource,
+		isEstimated,
 		suggestedPriceKopecks,
 		estimatedCostKopecks,
 		grossMarginKopecks,
@@ -303,11 +361,17 @@ export async function calculateLabOrderCostAndMarkupAsync(
 		priceRub?: number | null;
 		unitsCount?: number;
 		customCostPerUnit?: number | null;
+		costSource: LabCostSource;
+		isEstimated: boolean;
 	} = {
 		materialOrConstruction: params.materialOrConstruction,
 		priceRub: params.priceRub ?? resolvedPrices.priceRub,
-		customCostPerUnit: resolvedPrices.costRub,
+		costSource: resolvedPrices.costSource,
+		isEstimated: resolvedPrices.isEstimated,
 	};
+	if (resolvedPrices.costSource !== "unknown") {
+		resolvedOptions.customCostPerUnit = resolvedPrices.costRub;
+	}
 	if (params.unitsCount !== undefined) {
 		resolvedOptions.unitsCount = params.unitsCount;
 	}

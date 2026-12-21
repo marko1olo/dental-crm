@@ -1,11 +1,20 @@
 import type { Kopecks } from "@dental/shared";
 
+export type LabCostSource =
+	| "service_catalog"
+	| "historical_lab_item"
+	| "explicit_cost"
+	| "fallback_reference"
+	| "unknown";
+
 export interface LabOrderCostBreakdown {
 	suggestedPriceRub: number;
 	estimatedCostRub: number;
 	grossMarginRub: number;
 	grossMarginPercent: number;
 	unitsCount: number;
+	costSource: LabCostSource;
+	isEstimated: boolean;
 	suggestedPriceKopecks?: Kopecks | undefined;
 	estimatedCostKopecks?: Kopecks | undefined;
 	grossMarginKopecks?: Kopecks | undefined;

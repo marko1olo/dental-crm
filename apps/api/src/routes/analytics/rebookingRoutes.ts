@@ -24,6 +24,7 @@ import {
 import {
 	clinicTimeZone,
 	currentMonthPeriod,
+	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../services/reports/managerReports.js";
 import {
 	resolvePeriod,
@@ -498,7 +499,20 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					: 0;
 
 			// Формируем список по сотрудникам
-			const byStaff = Array.from(doctorsMap.values())
+			const byStaff: Array<{
+				staffId: string | null;
+				staffName: string;
+				role: "doctor" | "administrator";
+				specialty: string;
+				completedVisitsCount: number;
+				doctorRebookingsCount: number;
+				adminRebookingsCount: number;
+				rebookingCount: number;
+				conversionRate: number;
+				chairsideRetentionRate: number;
+				retentionKpiStatus: "target_met" | "needs_improvement";
+				targetKpiPercent: number;
+			}> = Array.from(doctorsMap.values())
 				.filter((d) => !targetSpecialty || d.specialty.toLowerCase().includes(targetSpecialty.toLowerCase()))
 				.map((d) => {
 					const convRate =
@@ -508,7 +522,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					return {
 						staffId: d.staffId,
 						staffName: d.staffName,
-						role: "doctor" as "doctor" | "administrator",
+						role: "doctor",
 						specialty: d.specialty,
 						completedVisitsCount: d.completedVisitsCount,
 						doctorRebookingsCount: d.doctorRebookingsCount,
@@ -639,7 +653,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					: resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 				const appointmentDate =
 					body.appointmentDate?.trim() ||
-					todayDateKeyInTimeZone(clinicTz ?? "Europe/Samara");
+					todayDateKeyInTimeZone(clinicTz ?? DEFAULT_CLINIC_TIME_ZONE);
 
 				let isSoloDoctor = body.isSoloDoctor;
 				if (isSoloDoctor === undefined) {

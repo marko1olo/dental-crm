@@ -5,6 +5,7 @@ import {
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import type { dmsGuaranteeLetters, insuranceContracts } from "../../../db/schema.js";
+import { DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -59,7 +60,30 @@ export function safeToIsoString(date: unknown, fallback?: string): string {
 
 export type DbGuaranteeLetterRow = typeof dmsGuaranteeLetters.$inferSelect;
 
-export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso: string = todayDateKeyInTimeZone("Europe/Samara")) {
+const DMS_GUARANTEE_STATUSES: readonly DmsGuaranteeLetter["status"][] = [
+	"active",
+	"approved",
+	"exhausted",
+	"expired",
+	"cancelled",
+	"pending_letter",
+	"pending_approval",
+	"billed",
+	"paid",
+	"draft",
+];
+
+function narrowGuaranteeStatus(raw: string): DmsGuaranteeLetter["status"] {
+	const found = DMS_GUARANTEE_STATUSES.find((s) => s === raw);
+	return found ?? "active";
+}
+
+function toStringArray(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return value.filter((item): item is string => typeof item === "string");
+}
+
+export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso: string = todayDateKeyInTimeZone(DEFAULT_CLINIC_TIME_ZONE)) {
 	const limitKop = resolveDbKopecks(l.maxCoverageKopecks, null);
 	const usedKop = resolveDbKopecks(l.usedAmountKopecks, null);
 	const remainingLimitKop = Math.max(0, limitKop - usedKop);
@@ -74,6 +98,9 @@ export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso:
 		computedStatus = "exhausted";
 	}
 
+	const franchiseType: "percent" | "fixed_rub" =
+		l.franchiseType === "fixed_rub" ? "fixed_rub" : "percent";
+
 	return {
 		...l,
 		validTo: l.validUntil,
@@ -83,16 +110,16 @@ export function formatGuaranteeLetterResponse(l: DbGuaranteeLetterRow, todayIso:
 		maxCoverageKopecks: limitKop,
 		usedAmountKopecks: usedKop,
 		franchiseFixedKopecks: franchiseFixedKop,
-		status: computedStatus as DmsGuaranteeLetter["status"],
+		status: narrowGuaranteeStatus(computedStatus),
 		maxCoverageRub: maxRub,
 		usedAmountRub: usedRub,
 		franchisePct: Number(l.franchisePct),
-		franchiseType: (l.franchiseType as "percent" | "fixed_rub") || "percent",
+		franchiseType,
 		franchiseFixedRub: kopecksToRubles(franchiseFixedKop),
-		programExclusions: (l.programExclusions as string[]) || [],
-		approvedServiceCodes: (l.approvedServiceCodes as string[]) || [],
-		approvedTeethFdi: (l.approvedTeethFdi as string[]) || [],
-		approvedDiagnosisCodes: (l.approvedDiagnosisCodes as string[]) || [],
+		programExclusions: toStringArray(l.programExclusions),
+		approvedServiceCodes: toStringArray(l.approvedServiceCodes),
+		approvedTeethFdi: toStringArray(l.approvedTeethFdi),
+		approvedDiagnosisCodes: toStringArray(l.approvedDiagnosisCodes),
 		createdAt: safeToIsoString(l.createdAt),
 		updatedAt: safeToIsoString(l.updatedAt),
 	};

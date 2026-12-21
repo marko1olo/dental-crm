@@ -17,6 +17,7 @@ import {
 	referralCampaigns,
 } from "../../db/schema.js";
 import {
+	formatKopecksToRub,
 	kopecksToRubles,
 	parseKopecks,
 	referralRegisterBodySchema,
@@ -102,6 +103,44 @@ function rejectMalformedIdempotencyHeader(
 	return false;
 }
 
+export interface ReferralListRow {
+	readonly id: string;
+	readonly refereeFullName: string | null;
+	readonly status: string;
+	readonly qualifyingAmountKopecks: bigint | number | null;
+	readonly createdAt: Date;
+}
+
+/**
+ * Форматирует строку списка приглашённых пациентов для GET /api/loyalty/referrals/:patientId.
+ * Строго разделяет реальную оплату друга (qualifyingAmountKopecks, null если оплаты ещё не было)
+ * и начисленный бонус рекомендателя (rewardKopecks).
+ */
+export function formatReferralListItem(
+	r: ReferralListRow,
+	tier1RewardKopecks: number,
+) {
+	const isRewarded = r.status === "rewarded";
+	const qualifyingAmountKopecks =
+		r.qualifyingAmountKopecks != null ? Number(r.qualifyingAmountKopecks) : null;
+	const rewardKopecks = isRewarded ? tier1RewardKopecks : 0;
+	return {
+		id: r.id,
+		invitedPatientName: r.refereeFullName || "Приглашённый пациент",
+		qualifyingAmountKopecks,
+		qualifyingAmountRub:
+			qualifyingAmountKopecks != null ? kopecksToRubles(qualifyingAmountKopecks) : null,
+		rewardRub: isRewarded ? kopecksToRubles(rewardKopecks) : 0,
+		rewardKopecks,
+		status: isRewarded ? "completed" : "pending",
+		isRewardCredited: isRewarded,
+		note: isRewarded
+			? `Бонус за первый визит друга (${formatKopecksToRub(rewardKopecks)})`
+			: "Ожидает первой оплаты лечения",
+		createdAt: r.createdAt.toISOString(),
+	};
+}
+
 /**
  * registerLoyaltyReferralRoutes
  *
@@ -177,27 +216,10 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			const tier1RewardKopecks = activeCampaign?.referrerTier1Points != null
 				? parseKopecks(activeCampaign.referrerTier1Points)
 				: DEFAULT_TIER1_REWARD_KOPECKS;
-			const tier1RewardRub = kopecksToRubles(tier1RewardKopecks);
 
-			const formattedReferrals = realReferrals.map((r) => {
-				const qualifyingKop =
-					r.qualifyingAmountKopecks != null
-						? Number(r.qualifyingAmountKopecks)
-						: DEFAULT_TIER1_REWARD_KOPECKS;
-				const qualifyingDisplayRub = kopecksToRubles(qualifyingKop);
-				return {
-					id: r.id,
-					invitedPatientName: r.refereeFullName || "Приглашённый пациент",
-					rewardRub: r.status === "rewarded" ? tier1RewardRub : 0,
-					rewardKopecks: r.status === "rewarded" ? tier1RewardKopecks : 0,
-					status: r.status === "rewarded" ? "completed" : "pending",
-					isRewardCredited: r.status === "rewarded",
-					note: r.status === "rewarded"
-						? `Бонус за первый визит друга (${qualifyingDisplayRub} ₽)`
-						: "Ожидает первой оплаты лечения",
-					createdAt: r.createdAt.toISOString(),
-				};
-			});
+			const formattedReferrals = realReferrals.map((r) =>
+				formatReferralListItem(r, tier1RewardKopecks),
+			);
 
 			return reply.send({
 				referrerPatientId: patientId,

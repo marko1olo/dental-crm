@@ -299,4 +299,97 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 		const json = JSON.parse(res.body);
 		assert.equal(json.error, "PrescriptionNotFound");
 	});
+
+	it("10. POST /api/prescriptions/preview-html rejects extra unknown keys (.strict) and javascript: URLs", async () => {
+		const extraTopLevel = await app.inject({
+			method: "POST",
+			url: "/api/prescriptions/preview-html",
+			headers: {
+				"content-type": "application/json",
+				...doctorHeaders(),
+			},
+			payload: {
+				formNumber: "107-1/у",
+				clinicLegalName: "ООО «Денте Клиника»",
+				unexpectedField: "<script>alert(1)</script>",
+			},
+		});
+		assert.equal(extraTopLevel.statusCode, 400);
+		assert.equal(JSON.parse(extraTopLevel.body).error, "ValidationError");
+
+		const extraNestedItem = await app.inject({
+			method: "POST",
+			url: "/api/prescriptions/preview-html",
+			headers: {
+				"content-type": "application/json",
+				...doctorHeaders(),
+			},
+			payload: {
+				formNumber: "107-1/у",
+				items: [
+					{
+						latinName: "Rp.: Nimesulidi 100 mg",
+						rawHtml: "<img src=x onerror=alert(1)>",
+					},
+				],
+			},
+		});
+		assert.equal(extraNestedItem.statusCode, 400);
+		assert.equal(JSON.parse(extraNestedItem.body).error, "ValidationError");
+
+		const badQrUrl = await app.inject({
+			method: "POST",
+			url: "/api/prescriptions/preview-html",
+			headers: {
+				"content-type": "application/json",
+				...doctorHeaders(),
+			},
+			payload: {
+				formNumber: "107-1/у",
+				qrVerificationUrl: "javascript:alert(1)",
+			},
+		});
+		assert.equal(badQrUrl.statusCode, 400);
+		assert.equal(JSON.parse(badQrUrl.body).error, "ValidationError");
+	});
+
+	it("11. POST /api/prescriptions/preview-html escapes XSS vectors and sets nosniff header", async () => {
+		const xssPatient = `<script>alert(1)</script>`;
+		const xssSigna = `<img src=x onerror=alert(2)>`;
+		const xssClinic = `Клиника "Тест" & <svg onload=alert(3)>`;
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/prescriptions/preview-html",
+			headers: {
+				"content-type": "application/json",
+				...doctorHeaders(),
+			},
+			payload: {
+				formNumber: "107-1/у",
+				clinicLegalName: xssClinic,
+				patientFullName: xssPatient,
+				prescriptionSeriesNumber: "107-XSS",
+				prescriptionDate: "2026-11-21",
+				patientBirthDate: "1990-01-01",
+				medicalCardNumber: "MK-1",
+				doctorFullName: "Петров П. П.",
+				items: [
+					{
+						latinName: "Rp.: Nimesulidi 100 mg",
+						signaRussian: xssSigna,
+					},
+				],
+			},
+		});
+
+		assert.equal(res.statusCode, 200);
+		assert.equal(res.headers["x-content-type-options"], "nosniff");
+		assert.ok(!res.body.includes("<script>alert(1)</script>"));
+		assert.ok(!res.body.includes("<img src=x onerror=alert(2)>"));
+		assert.ok(!res.body.includes("<svg onload=alert(3)>"));
+		assert.ok(res.body.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+		assert.ok(res.body.includes("&lt;img src=x onerror=alert(2)&gt;"));
+		assert.ok(res.body.includes("&lt;svg onload=alert(3)&gt;"));
+	});
 });

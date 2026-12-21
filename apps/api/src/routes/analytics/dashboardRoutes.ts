@@ -24,6 +24,7 @@ import { buildPlanFunnel } from "../../services/biAnalyticsWorker.js";
 import {
 	clinicTimeZone,
 	currentMonthPeriod,
+	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../services/reports/managerReports.js";
 import { resolvePeriod } from "../reports/reportsShared.js";
 import { calculateCohortLtv } from "./cohortLtvCalculator.js";
@@ -91,7 +92,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						startDate = periodRes.from;
 					}
 				} else if (range === "last_month") {
-					const tz = timeZone ?? "Europe/Samara";
+					const tz = timeZone ?? DEFAULT_CLINIC_TIME_ZONE;
 					const parts = new Map(
 						new Intl.DateTimeFormat("en-CA", {
 							timeZone: tz,

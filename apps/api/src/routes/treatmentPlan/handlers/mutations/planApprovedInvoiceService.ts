@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, notInArray } from "drizzle-orm";
-import { kopecksToRubles, formatKopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
 	invoiceItems,
@@ -281,7 +281,6 @@ export async function createInvoiceForApprovedPlan(
 	}
 
 	const finalTotalAmountRub = kopecksToRubles(totalAmountKopecks);
-	const totalRubText = formatKopecksToRubles(totalAmountKopecks);
 
 	await tx.insert(patientInvoices).values({
 		id: invoiceId,

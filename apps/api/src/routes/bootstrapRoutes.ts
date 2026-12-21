@@ -21,6 +21,7 @@ import {
 	staffAuthorityFlags,
 } from "../security/permissions.js";
 import { getStaticCatalogVersions } from "../services/catalogs/staticCatalogRegistry.js";
+import { DEFAULT_CLINIC_TIME_ZONE } from "../services/reports/managerReports/timezone.js";
 
 const bootstrapQuerySchema = z
 	.object({
@@ -272,7 +273,7 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 					inn: org.inn ?? null,
 					clinicMode,
 					onboardingCompleted,
-					timezone: activeClinic?.timezone || "Europe/Samara",
+					timezone: activeClinic?.timezone || DEFAULT_CLINIC_TIME_ZONE,
 					activeClinicId: activeClinic?.id ?? null,
 					activeClinicName: activeClinic?.name || org.name,
 				},
