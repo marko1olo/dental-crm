@@ -1,6 +1,7 @@
 import React, { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Radio, RefreshCw, ShieldCheck, Stethoscope } from "lucide-react";
-import { DenteButton, DenteInput } from "./components/ui/index.js";
+import { DenteButton } from "./components/ui/DenteButton";
+import { DenteInput } from "./components/ui/DenteInput";
 import {
 	getCachedClinicDashboard,
 	setOfflineAutonomyMode,

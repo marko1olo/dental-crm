@@ -1,4 +1,5 @@
-import React, { useId, useMemo, useState } from "react";
+import React, { Suspense, useId, useMemo, useState } from "react";
+import { lazyWithRetry } from "../../lib/lazyWithRetry";
 import { useOrthopedicsChairsideState } from "./chairside/useOrthopedicsChairsideState";
 import { useOrthopedicsChairsideActions } from "./chairside/useOrthopedicsChairsideActions";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -11,8 +12,13 @@ import { OrthopedicsVitaShadePicker } from "./OrthopedicsVitaShadePicker";
 import { OrthopedicsZtlSelectors } from "./OrthopedicsZtlSelectors";
 import { OrthopedicPassportA4Modal } from "./OrthopedicPassportA4Modal";
 import { DentalLabReadyInClinicModal, type ReadyInClinicLabOrder } from "../lab/DentalLabReadyInClinicModal";
-import { DentalUniversal3DViewer } from "../imaging/DentalUniversal3DViewer.js";
 import { STANDARD_ZTL_ORDER_PRESETS, PREPARATION_MARGIN_PRESETS, FIXATION_TYPE_PRESETS, VITA_3D_MASTER_SHADE_GROUPS } from "./orthopedicCatalogData";
+
+const DentalUniversal3DViewer = lazyWithRetry(() =>
+	import("../imaging/DentalUniversal3DViewer.js").then((m) => ({
+		default: m.DentalUniversal3DViewer,
+	})),
+);
 
 export { type StandardZtlPreset, STANDARD_ZTL_ORDER_PRESETS, type PreparationMarginPreset, PREPARATION_MARGIN_PRESETS, VITA_3D_MASTER_SHADE_GROUPS } from "./orthopedicCatalogData";
 export type { LinkedChairsideLabOrderInfo, OrthopedicsChairsidePanelProps };
@@ -160,14 +166,22 @@ export function OrthopedicsChairsidePanel(props: OrthopedicsChairsidePanelProps)
 			/>
 			{is3dViewerOpen && (
 				<div className="my-2.5 rounded-xl overflow-hidden border border-[var(--line)] shadow-sm h-[480px]">
-					<DentalUniversal3DViewer
-						patientName={props.patientName}
-						toothCode={state.activeTeethInput}
-						activeTeeth={state.activeTeethInput.split(/[\s,;-]+/).filter(Boolean)}
-						onOpenLabOrder={() => actions.handleImmediateSendToLab()}
-						onClose={() => setIs3dViewerOpen(false)}
-						className="h-full"
-					/>
+					<Suspense
+						fallback={
+							<div className="flex h-full items-center justify-center bg-[var(--paper-soft)] text-sm text-[var(--ink-muted)]">
+								Загрузка 3D-просмотрщика…
+							</div>
+						}
+					>
+						<DentalUniversal3DViewer
+							patientName={props.patientName}
+							toothCode={state.activeTeethInput}
+							activeTeeth={state.activeTeethInput.split(/[\s,;-]+/).filter(Boolean)}
+							onOpenLabOrder={() => actions.handleImmediateSendToLab()}
+							onClose={() => setIs3dViewerOpen(false)}
+							className="h-full"
+						/>
+					</Suspense>
 				</div>
 			)}
 			<OrthopedicsZtlSelectors

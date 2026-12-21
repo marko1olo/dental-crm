@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type PropsWithChildren } from "react";
-import { DenteButton } from "./components/ui/index.js";
+import { DenteButton } from "./components/ui/DenteButton";
 import { logger } from "./utils/logger";
 import type { AppView } from "./workspaceShell";
 

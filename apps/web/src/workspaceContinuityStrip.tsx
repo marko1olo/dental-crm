@@ -1,6 +1,6 @@
 import type { NetworkState } from "./utils/networkConnectivity";
 import { NetworkStatusIndicator } from "./components/sync/NetworkStatusIndicator";
-import { DenteButton } from "./components/ui/index.js";
+import { DenteButton } from "./components/ui/DenteButton";
 
 export interface WorkspaceContinuityStripProps {
 	browserContinuityCritical: boolean;
