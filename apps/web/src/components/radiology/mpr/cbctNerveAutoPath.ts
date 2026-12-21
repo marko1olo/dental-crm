@@ -1,7 +1,21 @@
 /**
  * DENTE CRM — CBCT 3D Mandibular Canal (IAN) Semi-Automatic Path Tracer
- * Pure deterministic bounded-corridor A* + local cortical-ring enclosure + Catmull-Rom smoothing.
- * Memory-safe for 4 GB RAM hosts: never allocates a full-volume float buffer.
+ *
+ * Implements bounded-corridor global 2D/cross-sectional Viterbi DP optimization with:
+ *   - 8-ray cortical ring detector (every 45 deg) with clipped bone contrast and low-quantile check
+ *   - Superior tooth-root suppression mask (dilated ~3.8 mm downward/laterally) so the trace never
+ *     jumps up into molar/premolar root apices or periapical lesions
+ *   - 2D separable Gaussian contrast smoothing (fine sigma=1.0 vs coarse baseline)
+ *   - Endpoint-preserving 1D Gaussian path smoothing (sigma=2.0) + Catmull-Rom spline helper
+ *   - Honest confidence gate based on the 0.35 * median slice-score threshold
+ *
+ * Algorithm parity adapted from Oraxis CT `core/nerve.pyd` (`detect`):
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Vladislav Fisenko, Yuri Ponyk).
+ * Source: Oraxis CT 0.4.9 (installed copy, license SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5).
+ * Full license text: research/oraxis_ct_reference/ORAXIS_MIT_LICENSE.txt
+ *
+ * Memory-safe for 4 GB RAM hosts: never copies the 3D volume, only a narrow corridor buffer (< 500 KB).
  * Zero DOM/WebGL/ML dependencies, strict TypeScript (no any/!).
  */
 
@@ -33,6 +47,12 @@ export interface TraceMandibularCanalSuccess {
 	readonly confidence: number;
 	readonly expandedNodes: number;
 	readonly strideVoxels: number;
+	readonly lowConfidence?: boolean | undefined;
+	readonly confidenceRatio?: number | undefined;
+	readonly warningRu?: string | undefined;
+	readonly method?: "corridor_dp_8ray" | undefined;
+	readonly suppressedRootHits?: number | undefined;
+	readonly ringScoreMedian?: number | undefined;
 }
 
 export interface TraceMandibularCanalFailure {
@@ -45,11 +65,40 @@ export type TraceMandibularCanalResult =
 	| TraceMandibularCanalSuccess
 	| TraceMandibularCanalFailure;
 
-const MIN_COST_PER_MM = 0.5;
 const DEFAULT_PADDING_MM = 8.0;
 const DEFAULT_MAX_BBOX_VOXELS = 120_000;
 const DEFAULT_MAX_NODES_EXPANDED = 80_000;
 const DEFAULT_MAX_CONTROL_POINTS = 12;
+
+const MAX_LONGITUDINAL_SLICES = 96;
+const MAX_CROSS_HALF_STEPS = 12; // max 25 x 25 = 625 states per slice (< 500 KB total DP state)
+
+const RAY_COUNT = 8;
+const RAY_RADII_MM = [1.8, 2.6, 3.4] as const;
+const RAY_RADII_COUNT = RAY_RADII_MM.length;
+const RAY_COS = new Float32Array(RAY_COUNT);
+const RAY_SIN = new Float32Array(RAY_COUNT);
+for (let k = 0; k < RAY_COUNT; k++) {
+	const ang = (k * Math.PI) / 4;
+	RAY_COS[k] = Math.cos(ang);
+	RAY_SIN[k] = Math.sin(ang);
+}
+
+const ROOT_BONE_TEETH_BLEND = 0.6;
+const ROOT_SUPPRESS_RADIUS_MM = 3.8;
+const ROOT_SUPPRESS_PENALTY = 1.65;
+const CORTICAL_CONTRAST_HEADROOM_HU = 450;
+const CONFIDENCE_MEDIAN_FRAC = 0.35;
+const SMOOTH_FINE_SIGMA = 1.0;
+const PATH_SMOOTH_SIGMA = 2.0;
+const JUMP_PENALTY_LINEAR = 0.08;
+const JUMP_PENALTY_QUAD = 0.05;
+const CHORD_PRIOR_WEIGHT = 0.002;
+const COARSE_BASELINE_SUBTRACT = 0.22;
+
+function finiteOr(v: number | undefined, fallback: number): number {
+	return v !== undefined && Number.isFinite(v) ? v : fallback;
+}
 
 function clampInt(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
@@ -65,79 +114,99 @@ function isFinitePoint3D(p: Point3D | null | undefined): p is Point3D {
 	);
 }
 
-/** Compact typed binary min-heap (zero per-node object allocations). */
-class TypedMinHeap {
-	private indices: Int32Array;
-	private priorities: Float32Array;
-	private count = 0;
+function cross3(a: Point3D, b: Point3D): Point3D {
+	return {
+		x: a.y * b.z - a.z * b.y,
+		y: a.z * b.x - a.x * b.z,
+		z: a.x * b.y - a.y * b.x,
+	};
+}
 
-	constructor(initialCapacity: number) {
-		const cap = Math.max(64, initialCapacity);
-		this.indices = new Int32Array(cap);
-		this.priorities = new Float32Array(cap);
+function normalize3(v: Point3D): Point3D {
+	const len = Math.hypot(v.x, v.y, v.z);
+	if (len <= 1e-9 || !Number.isFinite(len)) {
+		return { x: 0, y: 0, z: 1 };
 	}
+	return { x: v.x / len, y: v.y / len, z: v.z / len };
+}
 
-	get size(): number {
-		return this.count;
+function buildGaussianKernel1D(sigma: number): Float32Array {
+	const s = Math.max(0.5, sigma);
+	const radius = Math.max(1, Math.min(8, Math.ceil(s * 2.2)));
+	const size = radius * 2 + 1;
+	const kernel = new Float32Array(size);
+	const invTwoS2 = 1 / (2 * s * s);
+	let sum = 0;
+	for (let i = -radius; i <= radius; i++) {
+		const w = Math.exp(-(i * i) * invTwoS2);
+		kernel[i + radius] = w;
+		sum += w;
 	}
-
-	private ensureCapacity(): void {
-		if (this.count < this.indices.length) return;
-		const nextCap = this.indices.length * 2;
-		const nextIdx = new Int32Array(nextCap);
-		nextIdx.set(this.indices);
-		const nextPri = new Float32Array(nextCap);
-		nextPri.set(this.priorities);
-		this.indices = nextIdx;
-		this.priorities = nextPri;
-	}
-
-	push(nodeIdx: number, priority: number): void {
-		this.ensureCapacity();
-		let i = this.count++;
-		this.indices[i] = nodeIdx;
-		this.priorities[i] = priority;
-		while (i > 0) {
-			const parent = (i - 1) >> 1;
-			const pPri = this.priorities[parent] ?? Number.POSITIVE_INFINITY;
-			if (pPri <= priority) break;
-			this.indices[i] = this.indices[parent] ?? 0;
-			this.priorities[i] = pPri;
-			i = parent;
+	if (sum > 0) {
+		for (let i = 0; i < size; i++) {
+			kernel[i] = (kernel[i] ?? 0) / sum;
 		}
-		this.indices[i] = nodeIdx;
-		this.priorities[i] = priority;
 	}
+	return kernel;
+}
 
-	pop(): number {
-		const top = this.indices[0] ?? -1;
-		const lastIdx = --this.count;
-		if (lastIdx > 0) {
-			const movedNode = this.indices[lastIdx] ?? 0;
-			const movedPri = this.priorities[lastIdx] ?? 0;
-			let i = 0;
-			const half = lastIdx >> 1;
-			while (i < half) {
-				let child = (i << 1) + 1;
-				let cPri = this.priorities[child] ?? Number.POSITIVE_INFINITY;
-				const right = child + 1;
-				if (right < lastIdx) {
-					const rPri = this.priorities[right] ?? Number.POSITIVE_INFINITY;
-					if (rPri < cPri) {
-						child = right;
-						cPri = rPri;
-					}
-				}
-				if (movedPri <= cPri) break;
-				this.indices[i] = this.indices[child] ?? 0;
-				this.priorities[i] = cPri;
-				i = child;
+function smooth2DSeparable(
+	src: Float32Array,
+	scratch: Float32Array,
+	dst: Float32Array,
+	width: number,
+	height: number,
+	kernel: Float32Array,
+): void {
+	const radius = (kernel.length - 1) >> 1;
+	// Horizontal pass (u axis)
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		for (let x = 0; x < width; x++) {
+			let acc = 0;
+			for (let k = -radius; k <= radius; k++) {
+				const sx = clampInt(x + k, 0, width - 1);
+				acc += (src[row + sx] ?? 0) * (kernel[k + radius] ?? 0);
 			}
-			this.indices[i] = movedNode;
-			this.priorities[i] = movedPri;
+			scratch[row + x] = acc;
 		}
-		return top;
 	}
+	// Vertical pass (v axis)
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		for (let x = 0; x < width; x++) {
+			let acc = 0;
+			for (let k = -radius; k <= radius; k++) {
+				const sy = clampInt(y + k, 0, height - 1);
+				acc += (scratch[sy * width + x] ?? 0) * (kernel[k + radius] ?? 0);
+			}
+			dst[row + x] = acc;
+		}
+	}
+}
+
+function sort8Ascending(arr: Float32Array): void {
+	for (let i = 1; i < RAY_COUNT; i++) {
+		const key = arr[i] ?? 0;
+		let j = i - 1;
+		while (j >= 0 && (arr[j] ?? 0) > key) {
+			arr[j + 1] = arr[j] ?? 0;
+			j--;
+		}
+		arr[j + 1] = key;
+	}
+}
+
+function computeMedian(values: readonly number[]): number {
+	if (values.length === 0) return 0;
+	const sorted = [...values].sort((a, b) => a - b);
+	const mid = sorted.length >> 1;
+	if ((sorted.length & 1) === 1) {
+		return sorted[mid] ?? 0;
+	}
+	const lo = sorted[mid - 1] ?? 0;
+	const hi = sorted[mid] ?? lo;
+	return 0.5 * (lo + hi);
 }
 
 /**
@@ -256,34 +325,52 @@ function downsamplePathArcLength(
 }
 
 /**
- * Light Laplacian + endpoint-preserving smoothing pass on control nodes so the resulting
- * spline does not zig-zag on discrete voxel grid corners while staying inside the canal.
+ * Endpoint-preserving 1D Gaussian path smoothing (matching Oraxis `nerve.pyd` sigma=2.0)
+ * with smooth blend taper near the pinned start/end clinician seed coordinates.
  */
-function gentlySmoothControlPoints(points: readonly Point3D[]): Point3D[] {
-	if (points.length <= 2) return [...points];
-	const out: Point3D[] = [];
-	const first = points[0];
-	if (first) out.push(first);
-	for (let i = 1; i < points.length - 1; i++) {
-		const prev = points[i - 1];
-		const cur = points[i];
-		const next = points[i + 1];
-		if (!prev || !cur || !next) continue;
-		out.push({
-			x: Number((0.2 * prev.x + 0.6 * cur.x + 0.2 * next.x).toFixed(2)),
-			y: Number((0.2 * prev.y + 0.6 * cur.y + 0.2 * next.y).toFixed(2)),
-			z: Number((0.2 * prev.z + 0.6 * cur.z + 0.2 * next.z).toFixed(2)),
-		});
+function smoothPathGaussian1D(points: readonly Point3D[], sigma: number): Point3D[] {
+	const n = points.length;
+	if (n <= 2) return points.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+	const kernel = buildGaussianKernel1D(sigma);
+	const radius = (kernel.length - 1) >> 1;
+	const out: Point3D[] = new Array<Point3D>(n);
+
+	for (let i = 0; i < n; i++) {
+		const orig = points[i];
+		if (!orig) continue;
+		if (i === 0 || i === n - 1) {
+			out[i] = { x: orig.x, y: orig.y, z: orig.z };
+			continue;
+		}
+		let sx = 0;
+		let sy = 0;
+		let sz = 0;
+		for (let k = -radius; k <= radius; k++) {
+			const idx = clampInt(i + k, 0, n - 1);
+			const pt = points[idx];
+			const w = kernel[k + radius] ?? 0;
+			if (pt) {
+				sx += pt.x * w;
+				sy += pt.y * w;
+				sz += pt.z * w;
+			}
+		}
+		const edgeDist = Math.min(i, n - 1 - i);
+		const blend = Math.min(1, edgeDist / Math.max(1, radius));
+		out[i] = {
+			x: orig.x + (sx - orig.x) * blend,
+			y: orig.y + (sy - orig.y) * blend,
+			z: orig.z + (sz - orig.z) * blend,
+		};
 	}
-	const last = points[points.length - 1];
-	if (last) out.push(last);
 	return out;
 }
 
 /**
- * Computes a minimum-cost 3D path along a dark intraosseous mandibular canal between
+ * Computes a globally optimal 3D path along a dark intraosseous mandibular canal between
  * two clinician-selected seed points (mental foramen <-> mandibular foramen).
- * Works strictly inside a padded corridor bounding box with automatic voxel striding.
+ * Uses an 8-ray cortical ring detector, superior tooth-root suppression, and bounded
+ * corridor Viterbi DP optimization with honest low-confidence detection.
  */
 export function traceMandibularCanalAutoPath(
 	options: TraceMandibularCanalOptions,
@@ -292,12 +379,16 @@ export function traceMandibularCanalAutoPath(
 		volume,
 		startMm,
 		endMm,
-		paddingMm = DEFAULT_PADDING_MM,
-		maxBboxVoxels = DEFAULT_MAX_BBOX_VOXELS,
-		maxNodesExpanded = DEFAULT_MAX_NODES_EXPANDED,
-		maxControlPoints = DEFAULT_MAX_CONTROL_POINTS,
+		paddingMm,
+		maxBboxVoxels,
+		maxNodesExpanded,
+		maxControlPoints,
 		signal,
 	} = options;
+	const safePaddingMm = finiteOr(paddingMm, DEFAULT_PADDING_MM);
+	const safeMaxBboxVoxels = finiteOr(maxBboxVoxels, DEFAULT_MAX_BBOX_VOXELS);
+	const safeMaxNodesExpanded = finiteOr(maxNodesExpanded, DEFAULT_MAX_NODES_EXPANDED);
+	const safeMaxControlPoints = finiteOr(maxControlPoints, DEFAULT_MAX_CONTROL_POINTS);
 
 	if (signal?.aborted) {
 		return { ok: false, reasonRu: "Трассировка канала отменена", aborted: true };
@@ -319,9 +410,25 @@ export function traceMandibularCanalAutoPath(
 	}
 
 	const { width, height, depth } = volume.dimensions;
+	if (volume.data.length < width * height * depth) {
+		return { ok: false, reasonRu: "Объём КТ повреждён или загружен не полностью" };
+	}
+
+	if (
+		!isFinitePoint3D(volume.originMm) ||
+		!Number.isFinite(volume.spacingMm.x) ||
+		!Number.isFinite(volume.spacingMm.y) ||
+		!Number.isFinite(volume.spacingMm.z)
+	) {
+		return { ok: false, reasonRu: "Некорректные параметры сетки КТ" };
+	}
+
 	const sx = volume.spacingMm.x > 0 ? volume.spacingMm.x : 0.25;
 	const sy = volume.spacingMm.y > 0 ? volume.spacingMm.y : 0.25;
 	const sz = volume.spacingMm.z > 0 ? volume.spacingMm.z : 0.25;
+	const invSx = 1 / sx;
+	const invSy = 1 / sy;
+	const invSz = 1 / sz;
 	const ox = volume.originMm.x;
 	const oy = volume.originMm.y;
 	const oz = volume.originMm.z;
@@ -345,11 +452,10 @@ export function traceMandibularCanalAutoPath(
 		return { ok: false, reasonRu: "Указанные точки находятся за пределами поля КТ" };
 	}
 
-	const straightDistMm = Math.hypot(
-		endMm.x - startMm.x,
-		endMm.y - startMm.y,
-		endMm.z - startMm.z,
-	);
+	const chordX = endMm.x - startMm.x;
+	const chordY = endMm.y - startMm.y;
+	const chordZ = endMm.z - startMm.z;
+	const straightDistMm = Math.hypot(chordX, chordY, chordZ);
 	if (straightDistMm < 2.0) {
 		return {
 			ok: false,
@@ -372,187 +478,131 @@ export function traceMandibularCanalAutoPath(
 					confidence: 1,
 				}
 			: calibrateVolumeFromCbct(volume));
-	const shiftHu = cal.shiftOffsetHu;
-	const cancellousThresh = Math.max(220, cal.cancellousBoneThresholdHu);
-	const corticalThresh = Math.max(cancellousThresh + 200, cal.corticalBoneThresholdHu);
+	const shiftHu = finiteOr(cal.shiftOffsetHu, 0);
+	const cancellousThresh = Math.max(220, finiteOr(cal.cancellousBoneThresholdHu, 320));
+	const corticalThresh = Math.max(cancellousThresh + 200, finiteOr(cal.corticalBoneThresholdHu, 650));
+	const enamelThresh = Math.max(corticalThresh + 400, finiteOr(cal.enamelThresholdHu, 1650));
 	const lumenMaxHu = Math.max(220, cancellousThresh * 0.85);
-	const boneWallThresh = Math.max(280, cancellousThresh);
+	const boneWallThresh = Math.max(280, cancellousThresh + 0.35 * (corticalThresh - cancellousThresh));
+	const rootThresh = corticalThresh + ROOT_BONE_TEETH_BLEND * (enamelThresh - corticalThresh);
+	const corticalCapHu = corticalThresh + CORTICAL_CONTRAST_HEADROOM_HU;
 
 	const data = volume.data;
 	const sliceSize = width * height;
+	const maxVx = width - 1;
+	const maxVy = height - 1;
+	const maxVz = depth - 1;
 
-	const startVx = clampInt(Math.round((startMm.x - ox) / sx), 0, width - 1);
-	const startVy = clampInt(Math.round((startMm.y - oy) / sy), 0, height - 1);
-	const startVz = clampInt(Math.round((startMm.z - oz) / sz), 0, depth - 1);
-	const endVx = clampInt(Math.round((endMm.x - ox) / sx), 0, width - 1);
-	const endVy = clampInt(Math.round((endMm.y - oy) / sy), 0, height - 1);
-	const endVz = clampInt(Math.round((endMm.z - oz) / sz), 0, depth - 1);
-
-	const pad = Math.max(3.0, Math.min(20.0, paddingMm));
-	const padX = Math.ceil(pad / sx);
-	const padY = Math.ceil(pad / sy);
-	const padZ = Math.ceil(pad / sz);
-
-	const boxMinX = clampInt(Math.min(startVx, endVx) - padX, 0, width - 1);
-	const boxMaxX = clampInt(Math.max(startVx, endVx) + padX, 0, width - 1);
-	const boxMinY = clampInt(Math.min(startVy, endVy) - padY, 0, height - 1);
-	const boxMaxY = clampInt(Math.max(startVy, endVy) + padY, 0, height - 1);
-	const boxMinZ = clampInt(Math.min(startVz, endVz) - padZ, 0, depth - 1);
-	const boxMaxZ = clampInt(Math.max(startVz, endVz) + padZ, 0, depth - 1);
-
-	const spanX = boxMaxX - boxMinX + 1;
-	const spanY = boxMaxY - boxMinY + 1;
-	const spanZ = boxMaxZ - boxMinZ + 1;
-
-	const bboxBudget = Math.max(1000, maxBboxVoxels);
-	let stride = 1;
-	let gx = spanX;
-	let gy = spanY;
-	let gz = spanZ;
-	while (gx * gy * gz > bboxBudget && stride < 8) {
-		stride++;
-		gx = Math.floor((spanX - 1) / stride) + 1;
-		gy = Math.floor((spanY - 1) / stride) + 1;
-		gz = Math.floor((spanZ - 1) / stride) + 1;
-	}
-
-	const nodeCount = gx * gy * gz;
-	const gSlice = gx * gy;
-
-	const toGridX = (vx: number) => clampInt(Math.round((vx - boxMinX) / stride), 0, gx - 1);
-	const toGridY = (vy: number) => clampInt(Math.round((vy - boxMinY) / stride), 0, gy - 1);
-	const toGridZ = (vz: number) => clampInt(Math.round((vz - boxMinZ) / stride), 0, gz - 1);
-
-	const sGx = toGridX(startVx);
-	const sGy = toGridY(startVy);
-	const sGz = toGridZ(startVz);
-	const eGx = toGridX(endVx);
-	const eGy = toGridY(endVy);
-	const eGz = toGridZ(endVz);
-
-	const startIdx = sGz * gSlice + sGy * gx + sGx;
-	const goalIdx = eGz * gSlice + eGy * gx + eGx;
-
-	const stepMmX = sx * stride;
-	const stepMmY = sy * stride;
-	const stepMmZ = sz * stride;
-
-	const readRawHu = (vx: number, vy: number, vz: number): number => {
-		const cx = clampInt(vx, 0, width - 1);
-		const cy = clampInt(vy, 0, height - 1);
-		const cz = clampInt(vz, 0, depth - 1);
-		return (data[cz * sliceSize + cy * width + cx] ?? -1000) + shiftHu;
+	const readWorldHuClamped = (wx: number, wy: number, wz: number): number => {
+		let vx = Math.round((wx - ox) * invSx);
+		let vy = Math.round((wy - oy) * invSy);
+		let vz = Math.round((wz - oz) * invSz);
+		if (vx < 0) vx = 0; else if (vx > maxVx) vx = maxVx;
+		if (vy < 0) vy = 0; else if (vy > maxVy) vy = maxVy;
+		if (vz < 0) vz = 0; else if (vz > maxVz) vz = maxVz;
+		const raw = data[vz * sliceSize + vy * width + vx];
+		return raw !== undefined && Number.isFinite(raw) ? raw + shiftHu : -1000;
 	};
 
-	const readSmoothedHu = (vx: number, vy: number, vz: number): number => {
-		const c = readRawHu(vx, vy, vz);
-		const n1 = readRawHu(vx - 1, vy, vz);
-		const n2 = readRawHu(vx + 1, vy, vz);
-		const n3 = readRawHu(vx, vy - 1, vz);
-		const n4 = readRawHu(vx, vy + 1, vz);
-		const n5 = readRawHu(vx, vy, vz - 1);
-		const n6 = readRawHu(vx, vy, vz + 1);
-		return (2 * c + n1 + n2 + n3 + n4 + n5 + n6) * 0.125;
+	// Build orthonormal frame (tangent, lateral, vertical) with +vertical pointing superiorly (+Z)
+	const tangent: Point3D = {
+		x: chordX / straightDistMm,
+		y: chordY / straightDistMm,
+		z: chordZ / straightDistMm,
 	};
+	const upRef: Point3D = Math.abs(tangent.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 };
+	const lateral = normalize3(cross3(tangent, upRef));
+	const vertical = normalize3(cross3(lateral, tangent));
+	const latX = lateral.x;
+	const latY = lateral.y;
+	const latZ = lateral.z;
+	const verX = vertical.x;
+	const verY = vertical.y;
+	const verZ = vertical.z;
 
-	// Cortical ring offsets at ~2.2 mm and ~3.4 mm to distinguish enclosed canal lumen from open exterior air
-	const ring1X = Math.max(1, Math.round(2.2 / sx));
-	const ring1Y = Math.max(1, Math.round(2.2 / sy));
-	const ring1Z = Math.max(1, Math.round(2.2 / sz));
-	const ring2X = Math.max(ring1X + 1, Math.round(3.4 / sx));
-	const ring2Y = Math.max(ring1Y + 1, Math.round(3.4 / sy));
-	const ring2Z = Math.max(ring1Z + 1, Math.round(3.4 / sz));
-
-	const computeEnclosureRatio = (vx: number, vy: number, vz: number): number => {
-		let boneDirs = 0;
-		const checkDir = (dx1: number, dy1: number, dz1: number, dx2: number, dy2: number, dz2: number): boolean => {
-			return (
-				readRawHu(vx + dx1, vy + dy1, vz + dz1) >= boneWallThresh ||
-				readRawHu(vx + dx2, vy + dy2, vz + dz2) >= boneWallThresh
-			);
-		};
-		if (checkDir(ring1X, 0, 0, ring2X, 0, 0)) boneDirs++;
-		if (checkDir(-ring1X, 0, 0, -ring2X, 0, 0)) boneDirs++;
-		if (checkDir(0, ring1Y, 0, 0, ring2Y, 0)) boneDirs++;
-		if (checkDir(0, -ring1Y, 0, 0, -ring2Y, 0)) boneDirs++;
-		if (checkDir(0, 0, ring1Z, 0, 0, ring2Z)) boneDirs++;
-		if (checkDir(0, 0, -ring1Z, 0, 0, -ring2Z)) boneDirs++;
-		return boneDirs / 6;
-	};
-
-	const costCache = new Float32Array(nodeCount).fill(-1);
-	const getNodeCostPerMm = (idx: number, gxi: number, gyi: number, gzi: number): number => {
-		const cached = costCache[idx] ?? -1;
-		if (cached >= 0) return cached;
-
-		const vx = boxMinX + gxi * stride;
-		const vy = boxMinY + gyi * stride;
-		const vz = boxMinZ + gzi * stride;
-		const hu = readSmoothedHu(vx, vy, vz);
-
-		let costPerMm: number;
-		if (hu < -700) {
-			costPerMm = 18.0 + Math.min(20.0, (-700 - hu) * 0.02);
-		} else if (hu < -450) {
-			costPerMm = 10.0;
-		} else if (hu <= lumenMaxHu) {
-			const enclosed = computeEnclosureRatio(vx, vy, vz);
-			if (enclosed >= 0.5) {
-				const huBias = Math.max(0, hu - 60) / Math.max(200, lumenMaxHu);
-				costPerMm = MIN_COST_PER_MM + (1.0 - enclosed) * 0.8 + huBias * 0.35;
-			} else if (enclosed < 0.25) {
-				costPerMm = 4.5 + (0.25 - enclosed) * 16.0;
-			} else {
-				costPerMm = 1.4 + (0.5 - enclosed) * 4.0;
-			}
-		} else if (hu <= corticalThresh) {
-			const denom = Math.max(150, corticalThresh - lumenMaxHu);
-			const t = (hu - lumenMaxHu) / denom;
-			costPerMm = 3.5 + t * 8.5;
-		} else {
-			costPerMm = 14.0 + Math.min(25.0, (hu - corticalThresh) * 0.015);
-		}
-
-		costCache[idx] = costPerMm;
-		return costPerMm;
-	};
-
-	// Precompute 26-neighbor offsets and Euclidean step distances in mm
-	const neighborDx = new Int8Array(26);
-	const neighborDy = new Int8Array(26);
-	const neighborDz = new Int8Array(26);
-	const neighborDist = new Float32Array(26);
-	let nCursor = 0;
-	for (let dz = -1; dz <= 1; dz++) {
-		for (let dy = -1; dy <= 1; dy++) {
-			for (let dx = -1; dx <= 1; dx++) {
-				if (dx === 0 && dy === 0 && dz === 0) continue;
-				neighborDx[nCursor] = dx;
-				neighborDy[nCursor] = dy;
-				neighborDz[nCursor] = dz;
-				neighborDist[nCursor] = Math.hypot(dx * stepMmX, dy * stepMmY, dz * stepMmZ);
-				nCursor++;
-			}
+	// Precompute flattened 8-ray x 3-radius world offsets for zero multiply inside innermost loop
+	const rayOffX = new Float32Array(RAY_COUNT * RAY_RADII_COUNT);
+	const rayOffY = new Float32Array(RAY_COUNT * RAY_RADII_COUNT);
+	const rayOffZ = new Float32Array(RAY_COUNT * RAY_RADII_COUNT);
+	for (let k = 0; k < RAY_COUNT; k++) {
+		const c = RAY_COS[k] ?? 0;
+		const s = RAY_SIN[k] ?? 0;
+		const dx = c * latX + s * verX;
+		const dy = c * latY + s * verY;
+		const dz = c * latZ + s * verZ;
+		for (let ri = 0; ri < RAY_RADII_COUNT; ri++) {
+			const rad = RAY_RADII_MM[ri] ?? 2.4;
+			const off = k * RAY_RADII_COUNT + ri;
+			rayOffX[off] = dx * rad;
+			rayOffY[off] = dy * rad;
+			rayOffZ[off] = dz * rad;
 		}
 	}
 
-	const gScore = new Float32Array(nodeCount).fill(Number.POSITIVE_INFINITY);
-	const parent = new Int32Array(nodeCount).fill(-1);
-	const closed = new Uint8Array(nodeCount);
-	const heap = new TypedMinHeap(Math.min(nodeCount, 4096));
+	// Build compact corridor grid inside bbox budget
+	const baseStepMm = Math.max(0.75, Math.min(1.25, Math.max(sx, sy, sz)));
+	const pad = Math.max(3.0, Math.min(20.0, safePaddingMm));
+	const bboxBudget = Math.max(1000, safeMaxBboxVoxels);
 
-	const heuristic = (x: number, y: number, z: number): number =>
-		Math.hypot((eGx - x) * stepMmX, (eGy - y) * stepMmY, (eGz - z) * stepMmZ) * MIN_COST_PER_MM;
+	let dsMm = baseStepMm;
+	let nS = Math.max(2, Math.round(straightDistMm / dsMm) + 1);
+	if (nS > MAX_LONGITUDINAL_SLICES) {
+		nS = MAX_LONGITUDINAL_SLICES;
+		dsMm = straightDistMm / (nS - 1);
+	}
 
-	gScore[startIdx] = 0;
-	heap.push(startIdx, heuristic(sGx, sGy, sGz));
+	let duMm = baseStepMm;
+	let halfU = Math.min(MAX_CROSS_HALF_STEPS, Math.max(3, Math.ceil(pad / duMm)));
+	let nU = halfU * 2 + 1;
+	let crossStates = nU * nU;
+	while (nS * crossStates > bboxBudget && halfU > 3) {
+		duMm = Math.min(2.5, duMm * 1.2);
+		halfU = Math.min(halfU - 1, Math.max(3, Math.ceil(pad / duMm)));
+		nU = halfU * 2 + 1;
+		crossStates = nU * nU;
+	}
+	const centerIdx = halfU * nU + halfU;
+	const minSpacing = Math.min(sx, sy, sz);
+	const strideVoxels = clampInt(Math.round(duMm / minSpacing), 1, 8);
+	const expandLimit = Math.max(500, safeMaxNodesExpanded);
+
+	// Precompute Gaussian kernels for fine smoothing and broader local contrast baseline
+	const fineKernel = buildGaussianKernel1D(SMOOTH_FINE_SIGMA);
+	const coarseSigma = Math.min(5.0, Math.max(2.5, 0.25 * nU));
+	const coarseKernel = buildGaussianKernel1D(coarseSigma);
+	const rootSuppressSteps = Math.max(2, Math.min(5, Math.round(ROOT_SUPPRESS_RADIUS_MM / duMm)));
+	const maxStepOffset = Math.max(1, Math.min(2, Math.ceil((dsMm / duMm) * 0.95)));
+	const halfLatX = 0.5 * latX;
+	const halfLatY = 0.5 * latY;
+	const halfLatZ = 0.5 * latZ;
+	const halfVerX = 0.5 * verX;
+	const halfVerY = 0.5 * verY;
+	const halfVerZ = 0.5 * verZ;
+
+	// Reusable per-slice scratch buffers (zero 3D volume allocations)
+	const rawRing = new Float32Array(crossStates);
+	const smoothFine = new Float32Array(crossStates);
+	const smoothCoarse = new Float32Array(crossStates);
+	const smoothScratch = new Float32Array(crossStates);
+	const nodeBase = new Float32Array(crossStates);
+	const rootSuppress = new Float32Array(crossStates);
+	const rootTemp = new Float32Array(crossStates);
+	const rayContrasts = new Float32Array(RAY_COUNT);
+
+	// Global Viterbi DP buffers (compact: < 500 KB worst case)
+	const totalStates = nS * crossStates;
+	const backPtr = new Int16Array(totalStates).fill(-1);
+	const pathScoresField = new Float32Array(totalStates);
+	const ringField = new Float32Array(totalStates);
+	let dpPrev = new Float32Array(crossStates).fill(Number.NEGATIVE_INFINITY);
+	let dpCurr = new Float32Array(crossStates).fill(Number.NEGATIVE_INFINITY);
+	dpPrev[centerIdx] = 0;
 
 	let expanded = 0;
-	let reached = false;
-	const expandLimit = Math.max(500, maxNodesExpanded);
+	let suppressedRootHits = 0;
 
-	while (heap.size > 0) {
-		if ((expanded & 1023) === 0 && signal?.aborted) {
+	for (let s = 0; s < nS; s++) {
+		if (signal?.aborted) {
 			return { ok: false, reasonRu: "Трассировка канала отменена", aborted: true };
 		}
 		if (expanded >= expandLimit) {
@@ -562,128 +612,362 @@ export function traceMandibularCanalAutoPath(
 			};
 		}
 
-		const curIdx = heap.pop();
-		if (curIdx < 0 || closed[curIdx] === 1) continue;
-		closed[curIdx] = 1;
-		expanded++;
+		const frac = nS > 1 ? s / (nS - 1) : 0;
+		const cxMm = startMm.x + chordX * frac;
+		const cyMm = startMm.y + chordY * frac;
+		const czMm = startMm.z + chordZ * frac;
 
-		if (curIdx === goalIdx) {
-			reached = true;
-			break;
+		rawRing.fill(0);
+		nodeBase.fill(0);
+		rootSuppress.fill(0);
+
+		// Pass 1: sample 8-ray cortical ring detector + superior tooth-root mask (inlined indexing)
+		for (let iv = 0; iv < nU; iv++) {
+			const vMm = (iv - halfU) * duMm;
+			const rowOff = iv * nU;
+			const baseX = cxMm + vMm * verX;
+			const baseY = cyMm + vMm * verY;
+			const baseZ = czMm + vMm * verZ;
+			for (let iu = 0; iu < nU; iu++) {
+				const uMm = (iu - halfU) * duMm;
+				const idx = rowOff + iu;
+				const wx = baseX + uMm * latX;
+				const wy = baseY + uMm * latY;
+				const wz = baseZ + uMm * latZ;
+
+				const cvx = Math.round((wx - ox) * invSx);
+				const cvy = Math.round((wy - oy) * invSy);
+				const cvz = Math.round((wz - oz) * invSz);
+				if (cvx < 0 || cvx > maxVx || cvy < 0 || cvy > maxVy || cvz < 0 || cvz > maxVz) {
+					nodeBase[idx] = -3.6;
+					continue;
+				}
+				const cRaw = data[cvz * sliceSize + cvy * width + cvx];
+				const cHu = cRaw !== undefined && Number.isFinite(cRaw) ? cRaw + shiftHu : -1000;
+
+				// Mark dense tooth roots strictly in the superior zone (iv >= halfU - 1)
+				// so dense inferior mandibular cortical borders never suppress the true canal
+				if (cHu >= rootThresh && iv >= halfU - 1) {
+					rootSuppress[idx] = 1.0;
+				}
+
+				if (cHu < -700) {
+					nodeBase[idx] = -2.8 - Math.min(1.5, (-700 - cHu) * 0.002);
+				} else if (cHu <= cancellousThresh) {
+					// Light 5-point cross-sectional smoothing to suppress single-voxel noise
+					const hL = readWorldHuClamped(wx - halfLatX, wy - halfLatY, wz - halfLatZ);
+					const hR = readWorldHuClamped(wx + halfLatX, wy + halfLatY, wz + halfLatZ);
+					const hD = readWorldHuClamped(wx - halfVerX, wy - halfVerY, wz - halfVerZ);
+					const hU = readWorldHuClamped(wx + halfVerX, wy + halfVerY, wz + halfVerZ);
+					const smoothHu = 0.4 * cHu + 0.15 * (hL + hR + hD + hU);
+
+					const lumenFactor =
+						smoothHu < -450
+							? 0.2 + ((smoothHu + 700) / 250) * 0.8
+							: smoothHu <= 100
+								? 1.0
+								: smoothHu <= lumenMaxHu
+									? 1.0 - 0.55 * ((smoothHu - 100) / Math.max(100, lumenMaxHu - 100))
+									: 0.45 * (1 - (smoothHu - lumenMaxHu) / Math.max(80, cancellousThresh - lumenMaxHu));
+
+					// 8-ray cortical ring detector (every 45 deg)
+					let boneRays = 0;
+					let rootRays = 0;
+					const lumenFloor = Math.max(-250, smoothHu);
+					for (let k = 0; k < RAY_COUNT; k++) {
+						const kOff = k * RAY_RADII_COUNT;
+						let maxWallHu = Number.NEGATIVE_INFINITY;
+						for (let ri = 0; ri < RAY_RADII_COUNT; ri++) {
+							const off = kOff + ri;
+							const rvx = Math.round((wx + (rayOffX[off] ?? 0) - ox) * invSx);
+							const rvy = Math.round((wy + (rayOffY[off] ?? 0) - oy) * invSy);
+							const rvz = Math.round((wz + (rayOffZ[off] ?? 0) - oz) * invSz);
+							if (rvx >= 0 && rvx <= maxVx && rvy >= 0 && rvy <= maxVy && rvz >= 0 && rvz <= maxVz) {
+								const sRaw = data[rvz * sliceSize + rvy * width + rvx];
+								if (sRaw !== undefined && Number.isFinite(sRaw)) {
+									const sample = sRaw + shiftHu;
+									if (sample > maxWallHu) maxWallHu = sample;
+								}
+							}
+						}
+						if (maxWallHu >= boneWallThresh) {
+							boneRays++;
+							if (maxWallHu >= rootThresh && (RAY_SIN[k] ?? 0) > 0.2) {
+								rootRays++;
+							}
+							const cappedWall = maxWallHu < corticalCapHu ? maxWallHu : corticalCapHu;
+							const contrast = cappedWall - lumenFloor;
+							rayContrasts[k] = contrast > 0 ? contrast : 0;
+						} else {
+							rayContrasts[k] = 0;
+						}
+					}
+					sort8Ascending(rayContrasts);
+
+					const secondLowest = rayContrasts[1] ?? 0;
+					const medianContrast = 0.5 * ((rayContrasts[3] ?? 0) + (rayContrasts[4] ?? 0));
+					const ringRatio = boneRays / RAY_COUNT;
+					const contrastNorm = Math.min(1.25, (0.45 * secondLowest + 0.55 * medianContrast) / 700);
+					const rootRayPenalty = rootRays > 0 ? Math.min(0.45, rootRays * 0.14) : 0;
+
+					const ringEvidence = ringRatio * (0.35 + 0.65 * contrastNorm);
+					rawRing[idx] = Math.max(0, lumenFactor * ringEvidence);
+					const openPenalty = ringRatio < 0.5 ? (0.5 - ringRatio) * 1.6 : 0;
+					nodeBase[idx] = -openPenalty - rootRayPenalty - 0.35 * (1 - lumenFactor);
+				} else if (cHu <= corticalThresh) {
+					const t = (cHu - cancellousThresh) / Math.max(150, corticalThresh - cancellousThresh);
+					nodeBase[idx] = -0.8 - t * 1.1;
+				} else {
+					nodeBase[idx] = -2.2 - Math.min(1.2, (cHu - corticalThresh) * 0.001);
+				}
+			}
 		}
 
-		const cz = Math.floor(curIdx / gSlice);
-		const rem = curIdx - cz * gSlice;
-		const cy = Math.floor(rem / gx);
-		const cx = rem - cy * gx;
-		const curG = gScore[curIdx] ?? Number.POSITIVE_INFINITY;
-		const curCost = getNodeCostPerMm(curIdx, cx, cy, cz);
-
-		for (let k = 0; k < 26; k++) {
-			const nx = cx + (neighborDx[k] ?? 0);
-			const ny = cy + (neighborDy[k] ?? 0);
-			const nz = cz + (neighborDz[k] ?? 0);
-			if (nx < 0 || nx >= gx || ny < 0 || ny >= gy || nz < 0 || nz >= gz) continue;
-
-			const nIdx = nz * gSlice + ny * gx + nx;
-			if (closed[nIdx] === 1) continue;
-
-			const stepDist = neighborDist[k] ?? 1.0;
-			const nextCost = getNodeCostPerMm(nIdx, nx, ny, nz);
-			const edgeCost = stepDist * 0.5 * (curCost + nextCost);
-			const tentativeG = curG + edgeCost;
-
-			if (tentativeG < (gScore[nIdx] ?? Number.POSITIVE_INFINITY)) {
-				gScore[nIdx] = tentativeG;
-				parent[nIdx] = curIdx;
-				heap.push(nIdx, tentativeG + heuristic(nx, ny, nz));
+		// Pass 2: anisotropic tooth-root dilation (stronger downward toward root apices / lesions)
+		for (let step = 0; step < rootSuppressSteps; step++) {
+			rootTemp.set(rootSuppress);
+			for (let iv = 0; iv < nU; iv++) {
+				const rowOff = iv * nU;
+				for (let iu = 0; iu < nU; iu++) {
+					const idx = rowOff + iu;
+					let best = rootTemp[idx] ?? 0;
+					// Propagate from superior neighbor (downward into apical lesion!) with mild decay
+					if (iv + 1 < nU) {
+						best = Math.max(best, (rootTemp[(iv + 1) * nU + iu] ?? 0) * 0.88);
+					}
+					// Propagate laterally
+					if (iu > 0) best = Math.max(best, (rootTemp[rowOff + iu - 1] ?? 0) * 0.72);
+					if (iu + 1 < nU) best = Math.max(best, (rootTemp[rowOff + iu + 1] ?? 0) * 0.72);
+					// Mild diagonal downward propagation
+					if (iv + 1 < nU && iu > 0) {
+						best = Math.max(best, (rootTemp[(iv + 1) * nU + iu - 1] ?? 0) * 0.78);
+					}
+					if (iv + 1 < nU && iu + 1 < nU) {
+						best = Math.max(best, (rootTemp[(iv + 1) * nU + iu + 1] ?? 0) * 0.78);
+					}
+					rootSuppress[idx] = best;
+				}
 			}
+		}
+
+		// Pass 3: 2D separable Gaussian smoothing (fine sigma=1.0 vs coarse contrast baseline)
+		smooth2DSeparable(rawRing, smoothScratch, smoothFine, nU, nU, fineKernel);
+		smooth2DSeparable(rawRing, smoothScratch, smoothCoarse, nU, nU, coarseKernel);
+
+		const sliceBaseOff = s * crossStates;
+		for (let iv = 0; iv < nU; iv++) {
+			const vMm = (iv - halfU) * duMm;
+			const rowOff = iv * nU;
+			for (let iu = 0; iu < nU; iu++) {
+				const uMm = (iu - halfU) * duMm;
+				const idx = rowOff + iu;
+				const enhanced = Math.max(
+					0,
+					(smoothFine[idx] ?? 0) - COARSE_BASELINE_SUBTRACT * (smoothCoarse[idx] ?? 0),
+				);
+				const rootW = rootSuppress[idx] ?? 0;
+				const rootPen = rootW > 0.15 ? rootW * ROOT_SUPPRESS_PENALTY : 0;
+				if (rootPen > 0 && (rawRing[idx] ?? 0) > 0.25) {
+					suppressedRootHits++;
+				}
+				const chordPrior = CHORD_PRIOR_WEIGHT * (uMm * uMm + vMm * vMm);
+				const totalLocalScore = enhanced + (nodeBase[idx] ?? 0) - rootPen - chordPrior;
+				pathScoresField[sliceBaseOff + idx] = totalLocalScore;
+				ringField[sliceBaseOff + idx] = rawRing[idx] ?? 0;
+			}
+		}
+
+		expanded += crossStates;
+
+		// Pass 4: Viterbi DP transition from slice s-1 -> s
+		if (s > 0) {
+			dpCurr.fill(Number.NEGATIVE_INFINITY);
+			const isLastSlice = s === nS - 1;
+			const vStart = isLastSlice ? halfU : 0;
+			const vEnd = isLastSlice ? halfU : nU - 1;
+			const uStart = isLastSlice ? halfU : 0;
+			const uEnd = isLastSlice ? halfU : nU - 1;
+			for (let iv = vStart; iv <= vEnd; iv++) {
+				const rowOff = iv * nU;
+				const pMinV = Math.max(0, iv - maxStepOffset);
+				const pMaxV = Math.min(nU - 1, iv + maxStepOffset);
+				for (let iu = uStart; iu <= uEnd; iu++) {
+					const idx = rowOff + iu;
+					const localScore = pathScoresField[sliceBaseOff + idx] ?? -10;
+					let bestVal = Number.NEGATIVE_INFINITY;
+					let bestPrev = -1;
+
+					const pMinU = Math.max(0, iu - maxStepOffset);
+					const pMaxU = Math.min(nU - 1, iu + maxStepOffset);
+
+					for (let pv = pMinV; pv <= pMaxV; pv++) {
+						const pRow = pv * nU;
+						const dvMm = (iv - pv) * duMm;
+						for (let pu = pMinU; pu <= pMaxU; pu++) {
+							const pIdx = pRow + pu;
+							const prevVal = dpPrev[pIdx] ?? Number.NEGATIVE_INFINITY;
+							if (!Number.isFinite(prevVal)) continue;
+							const duStepMm = (iu - pu) * duMm;
+							const jumpMm = Math.hypot(duStepMm, dvMm);
+							const cand =
+								prevVal +
+								localScore -
+								JUMP_PENALTY_LINEAR * jumpMm -
+								JUMP_PENALTY_QUAD * jumpMm * jumpMm;
+							if (cand > bestVal) {
+								bestVal = cand;
+								bestPrev = pIdx;
+							}
+						}
+					}
+
+					dpCurr[idx] = bestVal;
+					backPtr[sliceBaseOff + idx] = bestPrev;
+				}
+			}
+			const swap = dpPrev;
+			dpPrev = dpCurr;
+			dpCurr = swap;
 		}
 	}
 
-	if (!reached) {
+	// Reconstruct globally optimal path strictly ending at (centerIdx)
+	const tracedIndices = new Int16Array(nS);
+	let cursorIdx = centerIdx;
+	if (!Number.isFinite(dpPrev[centerIdx] ?? Number.NEGATIVE_INFINITY)) {
 		return {
 			ok: false,
 			reasonRu: "Путь между указанными точками не найден — проверьте область обзора КТ",
 		};
 	}
+	for (let s = nS - 1; s >= 0; s--) {
+		tracedIndices[s] = cursorIdx;
+		if (s > 0) {
+			const prev = backPtr[s * crossStates + cursorIdx] ?? -1;
+			if (prev < 0) {
+				return {
+					ok: false,
+					reasonRu: "Путь между указанными точками не найден — проверьте область обзора КТ",
+				};
+			}
+			cursorIdx = prev;
+		}
+	}
 
-	// Reconstruct world-mm path and sample true HU statistics along the canal centerline
-	const rawPath: Point3D[] = [];
+	// Extract world-mm path, true HU stats, and interior slice confidence scores
+	const rawPath: Point3D[] = new Array<Point3D>(nS);
+	const interiorScores: number[] = [];
+	const interiorRings: number[] = [];
 	let huSum = 0;
 	let minHu = Number.POSITIVE_INFINITY;
 	let maxHu = Number.NEGATIVE_INFINITY;
-	let huSamples = 0;
-	let traceIdx = goalIdx;
-	let safety = 0;
 
-	while (traceIdx >= 0 && safety <= nodeCount) {
-		safety++;
-		const tz = Math.floor(traceIdx / gSlice);
-		const rem = traceIdx - tz * gSlice;
-		const ty = Math.floor(rem / gx);
-		const tx = rem - ty * gx;
+	for (let s = 0; s < nS; s++) {
+		const idx = tracedIndices[s] ?? centerIdx;
+		const iv = Math.floor(idx / nU);
+		const iu = idx - iv * nU;
+		const frac = nS > 1 ? s / (nS - 1) : 0;
+		const uMm = (iu - halfU) * duMm;
+		const vMm = (iv - halfU) * duMm;
+		const wx = startMm.x + chordX * frac + uMm * lateral.x + vMm * vertical.x;
+		const wy = startMm.y + chordY * frac + uMm * lateral.y + vMm * vertical.y;
+		const wz = startMm.z + chordZ * frac + uMm * lateral.z + vMm * vertical.z;
 
-		const vx = clampInt(boxMinX + tx * stride, 0, width - 1);
-		const vy = clampInt(boxMinY + ty * stride, 0, height - 1);
-		const vz = clampInt(boxMinZ + tz * stride, 0, depth - 1);
-		const hu = readRawHu(vx, vy, vz);
+		rawPath[s] = { x: wx, y: wy, z: wz };
+
+		const hu = readWorldHuClamped(wx, wy, wz);
 		huSum += hu;
 		if (hu < minHu) minHu = hu;
 		if (hu > maxHu) maxHu = hu;
-		huSamples++;
 
-		rawPath.push({
-			x: ox + vx * sx,
-			y: oy + vy * sy,
-			z: oz + vz * sz,
-		});
-
-		if (traceIdx === startIdx) break;
-		traceIdx = parent[traceIdx] ?? -1;
+		if (s > 0 && s < nS - 1) {
+			interiorScores.push(pathScoresField[s * crossStates + idx] ?? -1);
+			interiorRings.push(ringField[s * crossStates + idx] ?? 0);
+		}
 	}
 
-	rawPath.reverse();
-	if (rawPath.length < 2) {
-		return { ok: false, reasonRu: "Получена слишком короткая траектория канала" };
-	}
-
-	// Preserve exact clinician seed coordinates at both ends
+	// Strictly preserve exact clinician seed coordinates at both ends
 	rawPath[0] = { x: startMm.x, y: startMm.y, z: startMm.z };
-	rawPath[rawPath.length - 1] = { x: endMm.x, y: endMm.y, z: endMm.z };
+	rawPath[nS - 1] = { x: endMm.x, y: endMm.y, z: endMm.z };
 
 	let rawPathLengthMm = 0;
-	for (let i = 1; i < rawPath.length; i++) {
+	for (let i = 1; i < nS; i++) {
 		const a = rawPath[i - 1];
 		const b = rawPath[i];
 		if (a && b) rawPathLengthMm += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 	}
 
-	const meanHu = huSamples > 0 ? huSum / huSamples : 0;
-	const downsampled = downsamplePathArcLength(rawPath, maxControlPoints);
-	const controlPoints = gentlySmoothControlPoints(downsampled);
+	const meanHu = nS > 0 ? huSum / nS : 0;
+	const medianScore = computeMedian(interiorScores);
+	const medianRing = computeMedian(interiorRings);
+	const threshold = CONFIDENCE_MEDIAN_FRAC * medianScore;
+	let strongSlices = 0;
+	if (medianScore > 0) {
+		for (let i = 0; i < interiorScores.length; i++) {
+			if ((interiorScores[i] ?? 0) >= threshold) strongSlices++;
+		}
+	}
+	const confidenceRatio = interiorScores.length > 0 ? strongSlices / interiorScores.length : 0;
 
-	// Honest confidence score: drops sharply if the path had to cut through dense bone or exterior air
-	let confidence = 0.92;
-	if (meanHu > corticalThresh) {
+	// Honest confidence score & low-confidence flag (never hallucinates certainty on bone/air)
+	let confidence: number;
+	let lowConfidence = false;
+	let warningRu: string | undefined;
+
+	if (medianScore <= 0) {
+		confidence = meanHu < -600 ? 0.2 : meanHu > corticalThresh ? 0.22 : 0.25;
+		lowConfidence = true;
+		warningRu = "Просвет канала не выражен — отметьте промежуточные узлы вручную на срезах.";
+	} else if (meanHu > corticalThresh) {
 		confidence = 0.25;
-	} else if (meanHu > cancellousThresh) {
-		confidence = 0.5;
+		lowConfidence = true;
+		warningRu = "Трасса проходит через плотную кость — проверьте узлы на срезах.";
 	} else if (meanHu < -600) {
 		confidence = 0.3;
+		lowConfidence = true;
+		warningRu = "Трасса попадает в область воздуха — уточните положение опорных точек.";
+	} else if (meanHu > cancellousThresh) {
+		confidence = 0.48;
+		lowConfidence = true;
+		warningRu = "Часть трассы проходит по плотной кости — скорректируйте узлы вручную.";
+	} else if (confidenceRatio < 0.6) {
+		confidence = Math.min(0.55, Math.max(0.28, 0.2 + 0.5 * confidenceRatio));
+		lowConfidence = true;
+		warningRu = "Часть трассы проходит вне чёткого просвета канала — проверьте промежуточные узлы на срезах.";
 	} else if (meanHu > lumenMaxHu) {
 		confidence = 0.72;
+	} else {
+		confidence = Math.min(
+			0.96,
+			Math.max(0.72, 0.65 + 0.25 * confidenceRatio + 0.06 * Math.min(1, medianRing)),
+		);
 	}
+
+	// If no canal signal exists at all, return the un-bent chord between clinician seeds instead of a fake curve
+	const finalPath = lowConfidence && medianScore <= 0
+		? [
+				{ x: startMm.x, y: startMm.y, z: startMm.z },
+				{ x: endMm.x, y: endMm.y, z: endMm.z },
+			]
+		: smoothPathGaussian1D(rawPath, PATH_SMOOTH_SIGMA);
+
+	const controlPoints = downsamplePathArcLength(finalPath, safeMaxControlPoints);
 
 	return {
 		ok: true,
 		pointsMm: controlPoints,
-		rawPathLengthMm: Number(rawPathLengthMm.toFixed(2)),
+		rawPathLengthMm: Number((lowConfidence && medianScore <= 0 ? straightDistMm : rawPathLengthMm).toFixed(2)),
 		meanHu: Number(meanHu.toFixed(1)),
 		minHu: Number((Number.isFinite(minHu) ? minHu : 0).toFixed(1)),
 		maxHu: Number((Number.isFinite(maxHu) ? maxHu : 0).toFixed(1)),
 		confidence: Number(confidence.toFixed(2)),
 		expandedNodes: expanded,
-		strideVoxels: stride,
+		strideVoxels,
+		lowConfidence,
+		confidenceRatio: Number(confidenceRatio.toFixed(2)),
+		...(warningRu !== undefined ? { warningRu } : {}),
+		method: "corridor_dp_8ray",
+		suppressedRootHits,
+		ringScoreMedian: Number(medianRing.toFixed(3)),
 	};
 }

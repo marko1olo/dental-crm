@@ -279,6 +279,195 @@ describe("CBCT-W3B: autoArch calibration, small FOV, and 3D mandibular canal aut
 		if (!budgetHit.ok) assert.match(budgetHit.reasonRu, /бюджет/i);
 	});
 
+	it("suppresses superior tooth roots and dark periapical lesion shortcut so DP stays inside true canal", () => {
+		const width = 48;
+		const height = 28;
+		const depth = 30;
+		const vol = createTestVolume(width, height, depth, { x: 1.0, y: 1.0, z: 1.0 }, { x: 0, y: 0, z: 0 }, 700, {
+			isCalibrated: true,
+		});
+
+		// True canal curves inferiorly (-5 mm below chord at midpoint), surrounded by +1050 HU cortical ring
+		const trueCanalZ = (x: number): number => {
+			const t = Math.max(0, Math.min(1, (x - 6) / 36));
+			return 12 - Math.sin(t * Math.PI) * 5.0;
+		};
+		for (let z = 0; z < depth; z++) {
+			for (let y = 0; y < height; y++) {
+				for (let x = 0; x < width; x++) {
+					if (y <= 1 || y >= height - 2 || z <= 1 || z >= depth - 2) {
+						setVoxel(vol, x, y, z, 1100);
+					}
+					const cz = trueCanalZ(x);
+					const dCanal = Math.hypot(y - 14, z - cz);
+					if (x >= 4 && x <= 44) {
+						if (dCanal <= 1.6) {
+							setVoxel(vol, x, y, z, -100);
+						} else if (dCanal <= 2.6) {
+							setVoxel(vol, x, y, z, 1050);
+						}
+					}
+				}
+			}
+		}
+
+		// Plant a deceptive STRAIGHT shortcut along the chord (z=12) — a darker apical radiolucency (-180 HU)
+		// with sclerotic cortical-like rim (+1000 HU) directly UNDER dense molar roots (+1650 HU at z=15.5)
+		for (let z = 0; z < depth; z++) {
+			for (let y = 0; y < height; y++) {
+				for (let x = 10; x <= 38; x++) {
+					const dRoot = Math.hypot(y - 14, z - 15.5);
+					if (dRoot <= 1.9) {
+						setVoxel(vol, x, y, z, 1650);
+					}
+					const dLesion = Math.hypot(y - 14, z - 12.2);
+					if (dLesion <= 1.8) {
+						setVoxel(vol, x, y, z, -180);
+					} else if (dLesion <= 2.7 && z < 13.6) {
+						setVoxel(vol, x, y, z, 1000);
+					}
+				}
+			}
+		}
+
+		const t0 = performance.now();
+		const res = traceMandibularCanalAutoPath({
+			volume: { ...vol, minHU: -180, maxHU: 1650 },
+			startMm: { x: 6, y: 14, z: 12 },
+			endMm: { x: 42, y: 14, z: 12 },
+			paddingMm: 9,
+			maxControlPoints: 11,
+		});
+		const elapsedMs = performance.now() - t0;
+
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.equal(res.method, "corridor_dp_8ray");
+			assert.equal(res.lowConfidence, false);
+			assert.ok(res.confidence >= 0.72, `Expected high confidence, got ${res.confidence}`);
+			assert.ok((res.suppressedRootHits ?? 0) > 0, "Expected tooth-root/lesion suppression hits > 0");
+			assert.ok(elapsedMs <= 80, `Expected <= 80 ms runtime, got ${elapsedMs.toFixed(1)} ms`);
+
+			// Midpoint MUST curve inferiorly into the true mandibular canal (z ~ 7), NOT stay at the decoy lesion (z ~ 12.2)
+			const midPts = res.pointsMm.filter((p) => p.x >= 20 && p.x <= 28);
+			assert.ok(midPts.length >= 2);
+			for (const pt of midPts) {
+				const expectedZ = trueCanalZ(pt.x);
+				assert.ok(
+					Math.abs(pt.z - expectedZ) <= 1.6,
+					`Tracer jumped away from canal at x=${pt.x}: got z=${pt.z}, expected z=${expectedZ.toFixed(2)} (decoy lesion at z=12.2)`,
+				);
+			}
+		}
+	});
+
+	it("returns honest lowConfidence and un-bent chord on missing canal, empty air, NaN, and disposed volume", () => {
+		// 1. Solid bone block without any canal (sufficient budget so DP completes)
+		const solidBone = createTestVolume(
+			40,
+			24,
+			24,
+			{ x: 1.0, y: 1.0, z: 1.0 },
+			{ x: 0, y: 0, z: 0 },
+			700,
+			{ isCalibrated: true },
+		);
+		const noCanal = traceMandibularCanalAutoPath({
+			volume: solidBone,
+			startMm: { x: 6, y: 12, z: 12 },
+			endMm: { x: 34, y: 12, z: 12 },
+			paddingMm: 6,
+		});
+		assert.equal(noCanal.ok, true);
+		if (noCanal.ok) {
+			assert.equal(noCanal.lowConfidence, true);
+			assert.ok(noCanal.confidence <= 0.3, `Expected low confidence <= 0.3, got ${noCanal.confidence}`);
+			assert.ok(noCanal.warningRu && noCanal.warningRu.length > 10);
+			assert.equal(noCanal.pointsMm.length, 2, "Must not invent a curved arc when no canal exists");
+		}
+
+		// 2. Empty air volume (no bone walls)
+		const airVol = createTestVolume(
+			40,
+			24,
+			24,
+			{ x: 1.0, y: 1.0, z: 1.0 },
+			{ x: 0, y: 0, z: 0 },
+			-1000,
+			{ isCalibrated: true },
+		);
+		const airRes = traceMandibularCanalAutoPath({
+			volume: airVol,
+			startMm: { x: 6, y: 12, z: 12 },
+			endMm: { x: 34, y: 12, z: 12 },
+			paddingMm: 6,
+		});
+		assert.equal(airRes.ok, true);
+		if (airRes.ok) {
+			assert.equal(airRes.lowConfidence, true);
+			assert.ok(airRes.confidence <= 0.3);
+			assert.equal(airRes.pointsMm.length, 2);
+		}
+
+		// 3. Soft tissue without cortical rings (must not hallucinate canal)
+		const softVol = createTestVolume(
+			40,
+			24,
+			24,
+			{ x: 1.0, y: 1.0, z: 1.0 },
+			{ x: 0, y: 0, z: 0 },
+			20,
+			{ isCalibrated: true },
+		);
+		const softRes = traceMandibularCanalAutoPath({
+			volume: softVol,
+			startMm: { x: 6, y: 12, z: 12 },
+			endMm: { x: 34, y: 12, z: 12 },
+			paddingMm: 6,
+		});
+		assert.equal(softRes.ok, true);
+		if (softRes.ok) {
+			assert.equal(softRes.lowConfidence, true);
+			assert.ok(softRes.confidence <= 0.3);
+			assert.equal(softRes.pointsMm.length, 2);
+		}
+
+		// 4. NaN coordinates and NaN padding
+		const nanStart = traceMandibularCanalAutoPath({
+			volume: solidBone,
+			startMm: { x: Number.NaN, y: 12, z: 12 },
+			endMm: { x: 34, y: 12, z: 12 },
+		});
+		assert.equal(nanStart.ok, false);
+
+		const nanPad = traceMandibularCanalAutoPath({
+			volume: solidBone,
+			startMm: { x: 6, y: 12, z: 12 },
+			endMm: { x: 34, y: 12, z: 12 },
+			paddingMm: Number.NaN,
+		});
+		assert.equal(nanPad.ok, true);
+		if (nanPad.ok) {
+			assert.equal(Number.isFinite(nanPad.rawPathLengthMm), true);
+			assert.equal(nanPad.lowConfidence, true);
+		}
+
+		// 5. Disposed volume and truncated buffer
+		const disposed = traceMandibularCanalAutoPath({
+			volume: { ...solidBone, isDisposed: true },
+			startMm: { x: 6, y: 12, z: 12 },
+			endMm: { x: 34, y: 12, z: 12 },
+		});
+		assert.equal(disposed.ok, false);
+
+		const truncated = traceMandibularCanalAutoPath({
+			volume: { ...solidBone, data: new Int16Array(10) },
+			startMm: { x: 6, y: 12, z: 12 },
+			endMm: { x: 34, y: 12, z: 12 },
+		});
+		assert.equal(truncated.ok, false);
+	});
+
 	it("detects occlusal Z plane on uncalibrated [0..4095] dual-arch scan", () => {
 		// Create uncalibrated volume: air = 0, soft tissue = 1040, cortical bone = 1750, enamel = 3000
 		const vol = createTestVolume(40, 40, 50, { x: 1.0, y: 1.0, z: 1.0 }, { x: -20, y: -20, z: -25 }, 0, {
