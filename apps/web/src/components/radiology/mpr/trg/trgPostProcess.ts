@@ -63,6 +63,11 @@ export interface TrgPresetToneConfig {
 	readonly apDestripeCapFrac: number;
 	readonly apHlKneeStartP98: number;
 	readonly apHlKneeSoftP98: number;
+	readonly apEqKneeP98: number;
+	readonly apEqHeadP98: number;
+	readonly apEqStrength: number;
+	readonly apEqDetailBoost: number;
+	readonly apFovFeatherRad: number;
 }
 
 export const TRG_PRESET_CONFIGS: Readonly<Record<TrgRenderPreset, TrgPresetToneConfig>> = {
@@ -70,13 +75,13 @@ export const TRG_PRESET_CONFIGS: Readonly<Record<TrgRenderPreset, TrgPresetToneC
 		id: "balanced",
 		labelRu: "Сбалансированный",
 		denoiseLat: 0.70,
-		denoiseAp: 0.72,
+		denoiseAp: 0.74,
 		sharpenLat: 0.86,
-		sharpenAp: 0.90,
+		sharpenAp: 1.02,
 		coringLat: 0.017,
 		coringAp: 0.022,
 		localContrastMix: 0.10,
-		localContrastMixAp: 0.42,
+		localContrastMixAp: 0.28,
 		wedgeToeBoost: 0.115,
 		wedgeToeKnee: 0.15,
 		shoulderStart: 0.76,
@@ -85,23 +90,28 @@ export const TRG_PRESET_CONFIGS: Readonly<Record<TrgRenderPreset, TrgPresetToneC
 		shoulderMaxOutAp: 0.92,
 		filmKLat: 1.04,
 		filmKAp: 0.86,
-		apDarkDeepen: 0.26,
-		apDestripeStrength: 0.78,
-		apDestripeCapFrac: 0.14,
-		apHlKneeStartP98: 0.88,
-		apHlKneeSoftP98: 0.20,
+		apDarkDeepen: 0.28,
+		apDestripeStrength: 0.95,
+		apDestripeCapFrac: 0.22,
+		apHlKneeStartP98: 0.84,
+		apHlKneeSoftP98: 0.18,
+		apEqKneeP98: 0.62,
+		apEqHeadP98: 0.16,
+		apEqStrength: 0.95,
+		apEqDetailBoost: 1.15,
+		apFovFeatherRad: 12,
 	},
 	bone: {
 		id: "bone",
 		labelRu: "Кость и корни",
 		denoiseLat: 0.64,
-		denoiseAp: 0.66,
+		denoiseAp: 0.68,
 		sharpenLat: 1.10,
-		sharpenAp: 1.02,
+		sharpenAp: 1.16,
 		coringLat: 0.019,
 		coringAp: 0.021,
 		localContrastMix: 0.20,
-		localContrastMixAp: 0.48,
+		localContrastMixAp: 0.36,
 		wedgeToeBoost: 0.06,
 		wedgeToeKnee: 0.13,
 		shoulderStart: 0.78,
@@ -110,11 +120,16 @@ export const TRG_PRESET_CONFIGS: Readonly<Record<TrgRenderPreset, TrgPresetToneC
 		shoulderMaxOutAp: 0.94,
 		filmKLat: 0.96,
 		filmKAp: 0.82,
-		apDarkDeepen: 0.28,
-		apDestripeStrength: 0.76,
-		apDestripeCapFrac: 0.14,
-		apHlKneeStartP98: 0.90,
-		apHlKneeSoftP98: 0.24,
+		apDarkDeepen: 0.29,
+		apDestripeStrength: 0.94,
+		apDestripeCapFrac: 0.22,
+		apHlKneeStartP98: 0.86,
+		apHlKneeSoftP98: 0.22,
+		apEqKneeP98: 0.64,
+		apEqHeadP98: 0.18,
+		apEqStrength: 0.92,
+		apEqDetailBoost: 1.25,
+		apFovFeatherRad: 12,
 	},
 	soft_profile: {
 		id: "soft_profile",
@@ -122,11 +137,11 @@ export const TRG_PRESET_CONFIGS: Readonly<Record<TrgRenderPreset, TrgPresetToneC
 		denoiseLat: 0.74,
 		denoiseAp: 0.76,
 		sharpenLat: 0.62,
-		sharpenAp: 0.70,
+		sharpenAp: 0.78,
 		coringLat: 0.018,
-		coringAp: 0.024,
+		coringAp: 0.023,
 		localContrastMix: 0.04,
-		localContrastMixAp: 0.26,
+		localContrastMixAp: 0.20,
 		wedgeToeBoost: 0.155,
 		wedgeToeKnee: 0.18,
 		shoulderStart: 0.74,
@@ -135,11 +150,16 @@ export const TRG_PRESET_CONFIGS: Readonly<Record<TrgRenderPreset, TrgPresetToneC
 		shoulderMaxOutAp: 0.90,
 		filmKLat: 1.08,
 		filmKAp: 0.90,
-		apDarkDeepen: 0.18,
-		apDestripeStrength: 0.78,
-		apDestripeCapFrac: 0.14,
-		apHlKneeStartP98: 0.86,
-		apHlKneeSoftP98: 0.18,
+		apDarkDeepen: 0.20,
+		apDestripeStrength: 0.95,
+		apDestripeCapFrac: 0.22,
+		apHlKneeStartP98: 0.82,
+		apHlKneeSoftP98: 0.16,
+		apEqKneeP98: 0.60,
+		apEqHeadP98: 0.16,
+		apEqStrength: 0.95,
+		apEqDetailBoost: 0.85,
+		apFovFeatherRad: 12,
 	},
 };
 
@@ -183,6 +203,7 @@ let trgOutScratch: Float32Array | null = null;
 let trgBoxTmpScratch: Float32Array | null = null;
 let trgDestripeLowScratch: Float32Array | null = null;
 let trgDestripeCntScratch: Uint16Array | null = null;
+let trgMaskScratch: Float32Array | null = null;
 const trgHistScratch = new Uint32Array(TRG_HIST_BINS);
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -193,6 +214,74 @@ function clamp(v: number, lo: number, hi: number): number {
 function smoothstep01(t: number): number {
 	const c = clamp(t, 0, 1);
 	return c * c * (3 - 2 * c);
+}
+
+/**
+ * Fast O(W*H) separable 2D box blur with selectable edge clamping or zero-padding.
+ * Writes horizontally into `tmp` and vertically into `dst` without allocating.
+ */
+function boxBlur2DInto(
+	src: Float32Array,
+	tmp: Float32Array,
+	dst: Float32Array,
+	width: number,
+	height: number,
+	radius: number,
+	padZero: boolean,
+): void {
+	const winLen = radius * 2 + 1;
+	const invWinLen = 1 / winLen;
+	for (let y = 0; y < height; y++) {
+		const rowOff = y * width;
+		let sum = 0;
+		for (let x = -radius; x <= radius; x++) {
+			if (x < 0 || x >= width) {
+				if (!padZero) {
+					const cx = x < 0 ? 0 : width - 1;
+					sum += src[rowOff + cx] ?? 0;
+				}
+			} else {
+				sum += src[rowOff + x] ?? 0;
+			}
+		}
+		for (let x = 0; x < width; x++) {
+			tmp[rowOff + x] = sum * invWinLen;
+			const ax = x + radius + 1;
+			const sx = x - radius;
+			const addV = ax >= width
+				? (padZero ? 0 : (src[rowOff + width - 1] ?? 0))
+				: (src[rowOff + ax] ?? 0);
+			const subV = sx < 0
+				? (padZero ? 0 : (src[rowOff] ?? 0))
+				: (src[rowOff + sx] ?? 0);
+			sum += addV - subV;
+		}
+	}
+	for (let x = 0; x < width; x++) {
+		let sum = 0;
+		for (let y = -radius; y <= radius; y++) {
+			if (y < 0 || y >= height) {
+				if (!padZero) {
+					const cy = y < 0 ? 0 : height - 1;
+					sum += tmp[cy * width + x] ?? 0;
+				}
+			} else {
+				sum += tmp[y * width + x] ?? 0;
+			}
+		}
+		for (let y = 0; y < height; y++) {
+			dst[y * width + x] = sum * invWinLen;
+			const ay = y + radius + 1;
+			const sy = y - radius;
+			const addV = ay >= height
+				? (padZero ? 0 : (tmp[(height - 1) * width + x] ?? 0))
+				: (tmp[ay * width + x] ?? 0);
+			const subV = sy < 0
+				? (padZero ? 0 : (tmp[x] ?? 0))
+				: (tmp[sy * width + x] ?? 0);
+			sum += addV - subV;
+		}
+	}
 }
 
 /**
@@ -529,13 +618,14 @@ export function postProcessTrgRawIntensity(
 	// On AP view, gently stronger horizontal spatial weight suppresses vertical CBCT streak artifacts
 	// without softening genuine high-contrast cortical walls or roots.
 	const span = Math.max(maxRaw * 0.08, rawStats.p95 - rawStats.p5);
-	const rangeCutoff = Math.max(1e-4, span * (isAp ? 0.115 : 0.086));
+	const rangeCutoff = Math.max(1e-4, span * (isAp ? 0.125 : 0.086));
 	const invRangeCutoff = 1 / rangeCutoff;
 	const zeroGuard = Math.max(1e-5, maxRaw * 0.002);
-	const horizSpatialW = isAp ? 1.50 : 1.0;
+	const horizSpatialW = isAp ? 1.85 : 1.0;
 
-	// 0) AP-only directional vertical-streak suppression (edge-aware tall vertical average minus
-	//    horizontal smooth envelope). Leaves pure outer air at 0 and spares broad anatomical walls.
+	// 0) AP-only directional vertical-streak suppression: tall vertical column average minus a
+	//    streak-blind bilateral horizontal envelope (skips dx in {-1,0,+1} so 1-3 px streaks cannot
+	//    anchor their own baseline; quadratic range falloff prevents dark seams beside ramus edges).
 	let denoiseSrc: Float32Array = rawIntensity;
 	if (isAp && presetCfg.apDestripeStrength > 0.005 && width >= 17 && height >= 40) {
 		const pre = acquirePostScratch(trgBoxTmpScratch, totalPixels);
@@ -546,7 +636,7 @@ export function postProcessTrgRawIntensity(
 		const vCnt = acquireUint16Scratch(trgDestripeCntScratch, totalPixels);
 		if (totalPixels <= TRG_MAX_POST_SCRATCH_PIXELS) trgDestripeCntScratch = vCnt;
 
-		const radY = 18;
+		const radY = 22;
 		const initEnd = height - 1 < radY ? height - 1 : radY;
 		for (let x = 0; x < width; x++) {
 			let sum = 0;
@@ -581,11 +671,11 @@ export function postProcessTrgRawIntensity(
 			}
 		}
 
-		// Fast 7-tap sparse horizontal envelope (dx in {-5,-3,-2,0,+2,+3,+5}) keeps smooth
-		// anatomical walls intact while running >2x faster than dense 11-tap iteration.
+		// Dense streak-blind bilateral horizontal envelope over dx in {-5..-2, +2..+5}.
 		const cap = span * presetCfg.apDestripeCapFrac;
-		const wallJump = span * 0.30;
-		const invConsist = 1 / Math.max(1e-4, span * 0.16);
+		const sigmaR = Math.max(1e-4, span * 0.45);
+		const invSigmaR = 1 / sigmaR;
+		const invConsist = 1 / Math.max(1e-4, span * 0.22);
 		const dsStrength = presetCfg.apDestripeStrength;
 		for (let y = 0; y < height; y++) {
 			const rowOff = y * width;
@@ -597,60 +687,25 @@ export function postProcessTrgRawIntensity(
 					continue;
 				}
 				const lv = vLow[idx] ?? 0;
-				let hSum = lv;
-				let hCnt = 1;
-				let nx = x - 5;
-				if (nx >= 0 && (vCnt[rowOff + nx] ?? 0) >= 10) {
+				let wSum = 1.0;
+				let vSum = lv;
+				for (let dx = -5; dx <= 5; dx++) {
+					if (dx >= -1 && dx <= 1) continue;
+					const nx = x + dx;
+					if (nx < 0 || nx >= width || (vCnt[rowOff + nx] ?? 0) < 10) continue;
 					const nv = vLow[rowOff + nx] ?? 0;
-					if (nv > lv ? nv - lv <= wallJump : lv - nv <= wallJump) {
-						hSum += nv;
-						hCnt++;
+					const d = nv > lv ? nv - lv : lv - nv;
+					if (d < sigmaR) {
+						const r = 1 - d * invSigmaR;
+						const wt = r * r;
+						wSum += wt;
+						vSum += nv * wt;
 					}
 				}
-				nx = x - 3;
-				if (nx >= 0 && (vCnt[rowOff + nx] ?? 0) >= 10) {
-					const nv = vLow[rowOff + nx] ?? 0;
-					if (nv > lv ? nv - lv <= wallJump : lv - nv <= wallJump) {
-						hSum += nv;
-						hCnt++;
-					}
-				}
-				nx = x - 2;
-				if (nx >= 0 && (vCnt[rowOff + nx] ?? 0) >= 10) {
-					const nv = vLow[rowOff + nx] ?? 0;
-					if (nv > lv ? nv - lv <= wallJump : lv - nv <= wallJump) {
-						hSum += nv;
-						hCnt++;
-					}
-				}
-				nx = x + 2;
-				if (nx < width && (vCnt[rowOff + nx] ?? 0) >= 10) {
-					const nv = vLow[rowOff + nx] ?? 0;
-					if (nv > lv ? nv - lv <= wallJump : lv - nv <= wallJump) {
-						hSum += nv;
-						hCnt++;
-					}
-				}
-				nx = x + 3;
-				if (nx < width && (vCnt[rowOff + nx] ?? 0) >= 10) {
-					const nv = vLow[rowOff + nx] ?? 0;
-					if (nv > lv ? nv - lv <= wallJump : lv - nv <= wallJump) {
-						hSum += nv;
-						hCnt++;
-					}
-				}
-				nx = x + 5;
-				if (nx < width && (vCnt[rowOff + nx] ?? 0) >= 10) {
-					const nv = vLow[rowOff + nx] ?? 0;
-					if (nv > lv ? nv - lv <= wallJump : lv - nv <= wallJump) {
-						hSum += nv;
-						hCnt++;
-					}
-				}
-				if (hCnt >= 3) {
-					let bias = lv - hSum / hCnt;
+				if (wSum > 1.8) {
+					let bias = lv - vSum / wSum;
 					const absDev = c > lv ? c - lv : lv - c;
-					const consistency = clamp(1 - absDev * invConsist, 0, 1);
+					const consistency = clamp(1 - absDev * invConsist, 0.15, 1.0);
 					if (bias > cap) bias = cap;
 					else if (bias < -cap) bias = -cap;
 					const next = c - bias * dsStrength * consistency;
@@ -844,111 +899,161 @@ export function postProcessTrgRawIntensity(
 
 	// 3) Subtle fast O(N) local contrast (CLAHE-lite high-pass inside bone/tooth band only;
 	// zero lift in pure outer air or thin skin edge so background stays 0 and noise stays clean).
-	// On AP, boosted mid-tone microcontrast reveals roots/sinuses while damping peak ANS positive lift.
+	// On AP, a single rad=11 envelope drives both mid-tone microcontrast and multiplicative-safe
+	// molar-overlap highlight equalization (Step 5a), keeping Phase 2 fast and zero-halo.
 	const localMix = isAp ? presetCfg.localContrastMixAp : presetCfg.localContrastMix;
-	if (localMix > 0.005 && width >= 17 && height >= 17) {
-		const rad = 7;
-		const winLen = rad * 2 + 1;
-		const invWinLen = 1 / winLen;
+	let apEnvelope: Float32Array | null = null;
+	if ((localMix > 0.005 || (isAp && presetCfg.apEqStrength > 0.005)) && width >= 17 && height >= 17) {
+		const rad = isAp ? 11 : 7;
 		const tmp = acquirePostScratch(trgBoxTmpScratch, totalPixels);
 		if (totalPixels <= TRG_MAX_POST_SCRATCH_PIXELS) trgBoxTmpScratch = tmp;
-		for (let y = 0; y < height; y++) {
-			const rowOff = y * width;
-			let sum = 0;
-			for (let x = -rad; x <= rad; x++) {
-				const cx = x < 0 ? 0 : x >= width ? width - 1 : x;
-				sum += out[rowOff + cx] ?? 0;
-			}
-			for (let x = 0; x < width; x++) {
-				tmp[rowOff + x] = sum * invWinLen;
-				const addX = x + rad + 1 < width ? x + rad + 1 : width - 1;
-				const subX = x - rad > 0 ? x - rad : 0;
-				sum += (out[rowOff + addX] ?? 0) - (out[rowOff + subX] ?? 0);
+
+		if (isAp) {
+			const env = acquirePostScratch(trgDestripeLowScratch, totalPixels);
+			if (totalPixels <= TRG_MAX_POST_SCRATCH_PIXELS) trgDestripeLowScratch = env;
+			boxBlur2DInto(out, tmp, env, width, height, rad, false);
+			apEnvelope = env;
+		} else {
+			const winLen = rad * 2 + 1;
+			const invWinLen = 1 / winLen;
+			for (let y = 0; y < height; y++) {
+				const rowOff = y * width;
+				let sum = 0;
+				for (let x = -rad; x <= rad; x++) {
+					const cx = x < 0 ? 0 : x >= width ? width - 1 : x;
+					sum += out[rowOff + cx] ?? 0;
+				}
+				for (let x = 0; x < width; x++) {
+					tmp[rowOff + x] = sum * invWinLen;
+					const addX = x + rad + 1 < width ? x + rad + 1 : width - 1;
+					const subX = x - rad > 0 ? x - rad : 0;
+					sum += (out[rowOff + addX] ?? 0) - (out[rowOff + subX] ?? 0);
+				}
 			}
 		}
-		const localFloor = isAp
-			? Math.max(zeroGuard * 4, rawStats.p5 * 0.85)
-			: Math.max(zeroGuard * 4, rawStats.p5 * 0.65);
-		const localCeil = Math.max(localFloor + 1e-4, rawStats.p50 * (isAp ? 0.82 : 0.9));
-		const invLocalBand = 1 / (localCeil - localFloor);
-		const hiStart = rawStats.p98 * 0.96;
-		const invHiBand = 1 / Math.max(1e-4, rawStats.p995 * 1.05 - hiStart);
-		const maxLocalDelta = span * (isAp ? 0.22 : 0.16);
-		for (let x = 0; x < width; x++) {
-			let sum = 0;
-			for (let y = -rad; y <= rad; y++) {
-				const cy = y < 0 ? 0 : y >= height ? height - 1 : y;
-				sum += tmp[cy * width + x] ?? 0;
-			}
-			for (let y = 0; y < height; y++) {
-				const idx = y * width + x;
-				const c = out[idx] ?? 0;
-				if (c > localFloor) {
-					const localMean = sum * invWinLen;
-					let delta = c - localMean;
-					if (delta > maxLocalDelta) delta = maxLocalDelta;
-					else if (delta < -maxLocalDelta) delta = -maxLocalDelta;
-					const loW = clamp((c - localFloor) * invLocalBand, 0, 1);
-					const hiW = isAp && delta > 0 && c > hiStart
-						? clamp(1 - (c - hiStart) * invHiBand, 0, 1)
-						: 1.0;
-					const next = c + delta * localMix * loW * hiW;
-					const safe = next <= zeroGuard ? 0 : next;
-					out[idx] = safe;
-					if (safe > postMax) postMax = safe;
+
+		if (localMix > 0.005) {
+			const localFloor = isAp
+				? Math.max(zeroGuard * 4, rawStats.p5 * 0.85)
+				: Math.max(zeroGuard * 4, rawStats.p5 * 0.65);
+			const localCeil = Math.max(localFloor + 1e-4, rawStats.p50 * (isAp ? 0.82 : 0.9));
+			const invLocalBand = 1 / (localCeil - localFloor);
+			const hiStart = rawStats.p98 * 0.96;
+			const invHiBand = 1 / Math.max(1e-4, rawStats.p995 * 1.05 - hiStart);
+			const maxLocalDelta = span * (isAp ? 0.20 : 0.16);
+			if (apEnvelope) {
+				postMax = 0;
+				for (let i = 0; i < totalPixels; i++) {
+					const c = out[i] ?? 0;
+					if (c > localFloor) {
+						let delta = c - (apEnvelope[i] ?? 0);
+						if (delta > maxLocalDelta) delta = maxLocalDelta;
+						else if (delta < -maxLocalDelta) delta = -maxLocalDelta;
+						const loW = clamp((c - localFloor) * invLocalBand, 0, 1);
+						const hiW = delta > 0 && c > hiStart
+							? clamp(1 - (c - hiStart) * invHiBand, 0, 1)
+							: 1.0;
+						const next = c + delta * localMix * loW * hiW;
+						const safe = next <= zeroGuard ? 0 : next;
+						out[i] = safe;
+						if (safe > postMax) postMax = safe;
+					} else if (c > postMax) {
+						postMax = c;
+					}
 				}
-				const addY = y + rad + 1 < height ? y + rad + 1 : height - 1;
-				const subY = y - rad > 0 ? y - rad : 0;
-				sum += (tmp[addY * width + x] ?? 0) - (tmp[subY * width + x] ?? 0);
+			} else {
+				const winLen = rad * 2 + 1;
+				const invWinLen = 1 / winLen;
+				for (let x = 0; x < width; x++) {
+					let sum = 0;
+					for (let y = -rad; y <= rad; y++) {
+						const cy = y < 0 ? 0 : y >= height ? height - 1 : y;
+						sum += tmp[cy * width + x] ?? 0;
+					}
+					for (let y = 0; y < height; y++) {
+						const idx = y * width + x;
+						const c = out[idx] ?? 0;
+						if (c > localFloor) {
+							const localMean = sum * invWinLen;
+							let delta = c - localMean;
+							if (delta > maxLocalDelta) delta = maxLocalDelta;
+							else if (delta < -maxLocalDelta) delta = -maxLocalDelta;
+							const loW = clamp((c - localFloor) * invLocalBand, 0, 1);
+							const next = c + delta * localMix * loW;
+							const safe = next <= zeroGuard ? 0 : next;
+							out[idx] = safe;
+							if (safe > postMax) postMax = safe;
+						}
+						const addY = y + rad + 1 < height ? y + rad + 1 : height - 1;
+						const subY = y - rad > 0 ? y - rad : 0;
+						sum += (tmp[addY * width + x] ?? 0) - (tmp[subY * width + x] ?? 0);
+					}
+				}
 			}
 		}
 	}
 
-	// 4) AP-only smooth feather of cropped FOV top/bottom staircase (strictly inside non-zero
-	// volume pixels so outer air remains 0.000% leak). Guarded by size >= 80 to keep tiny test phantoms exact.
+	// 4) AP-only isotropic 2D smoothed-mask FOV feathering (eliminates tilted top/bottom staircase
+	// notches and hard bottom box corners while keeping outer air strictly 0.000% leak).
+	// Guarded by size >= 80 to keep tiny synthetic test phantoms exact.
 	if (isAp && width >= 80 && height >= 80) {
-		const fRows = 6;
-		const topLimit = height - 1 < 14 ? height - 1 : 14;
-		const botLimit = height - 15 > 0 ? height - 15 : 0;
-		for (let x = 0; x < width; x++) {
-			let firstY = -1;
-			for (let y = 0; y <= topLimit; y++) {
-				if ((rawIntensity[y * width + x] ?? 0) > zeroGuard) {
-					firstY = y;
-					break;
-				}
-			}
-			if (firstY >= 0 && firstY <= 12 && (firstY === 0 || (rawIntensity[(firstY - 1) * width + x] ?? 0) <= zeroGuard)) {
-				for (let k = 0; k < fRows; k++) {
-					const yy = firstY + k;
-					if (yy >= height) break;
-					const t = (k + 0.5) / fRows;
-					const s = t * t * (3 - 2 * t);
-					out[yy * width + x] = (out[yy * width + x] ?? 0) * s;
-				}
-			}
-			let lastY = -1;
-			for (let y = height - 1; y >= botLimit; y--) {
-				if ((rawIntensity[y * width + x] ?? 0) > zeroGuard) {
-					lastY = y;
-					break;
-				}
-			}
-			if (lastY >= height - 13 && lastY >= 0 && (lastY === height - 1 || (rawIntensity[(lastY + 1) * width + x] ?? 0) <= zeroGuard)) {
-				for (let k = 0; k < fRows; k++) {
-					const yy = lastY - k;
-					if (yy < 0) break;
-					const t = (k + 0.5) / fRows;
-					const s = t * t * (3 - 2 * t);
-					out[yy * width + x] = (out[yy * width + x] ?? 0) * s;
-				}
+		const fRad1 = Math.max(4, presetCfg.apFovFeatherRad);
+		const fRad2 = Math.max(2, Math.round(fRad1 * 0.45));
+		const tmp = acquirePostScratch(trgBoxTmpScratch, totalPixels);
+		if (totalPixels <= TRG_MAX_POST_SCRATCH_PIXELS) trgBoxTmpScratch = tmp;
+		const mA = denoised;
+		const mB = acquirePostScratch(trgMaskScratch, totalPixels);
+		if (totalPixels <= TRG_MAX_POST_SCRATCH_PIXELS) trgMaskScratch = mB;
+		for (let i = 0; i < totalPixels; i++) {
+			mA[i] = (rawIntensity[i] ?? 0) > zeroGuard ? 1 : 0;
+		}
+		boxBlur2DInto(mA, tmp, mB, width, height, fRad1, true);
+		boxBlur2DInto(mB, tmp, mA, width, height, fRad2, true);
+		const invFSpan = 1 / 0.44;
+		for (let i = 0; i < totalPixels; i++) {
+			if ((rawIntensity[i] ?? 0) <= zeroGuard) {
+				out[i] = 0;
+			} else {
+				const alpha = smoothstep01(((mA[i] ?? 0) - 0.50) * invFSpan);
+				out[i] = (out[i] ?? 0) * alpha;
 			}
 		}
 	}
 
 	const postStats = measureNonZeroPercentiles(out, totalPixels, postMax);
 
-	// 5) AP-only rational highlight soft-knee applied AFTER postStats measurement so whiteAnchor
+	// 5a) AP-only multiplicative-safe local molar-overlap tissue equalization: compresses broad
+	// high-density overlap plateaus (upper+lower molars + buccal/lingual cortex) while keeping
+	// cusps/occlusal gaps crisp and leaving dark nasal cavities and incisors untouched.
+	if (isAp && apEnvelope && presetCfg.apEqStrength > 0.005 && postStats.p98 > zeroGuard) {
+		const kneeE = postStats.p98 * presetCfg.apEqKneeP98;
+		const headE = Math.max(1e-4, postStats.p98 * presetCfg.apEqHeadP98);
+		const eqStrength = presetCfg.apEqStrength;
+		const detailBoost = presetCfg.apEqDetailBoost;
+		const maxExtra = span * 0.12;
+		const minExtra = -maxExtra * 0.45;
+		for (let i = 0; i < totalPixels; i++) {
+			const c = out[i] ?? 0;
+			if (c <= zeroGuard) continue;
+			const e = apEnvelope[i] ?? 0;
+			if (e > kneeE) {
+				const ex = e - kneeE;
+				const tEnv = kneeE + (ex * headE) / (ex + headE);
+				const newEnv = e + (tEnv - e) * eqStrength;
+				const ratio = newEnv / Math.max(1e-4, e);
+				let next = c * ratio;
+				if (detailBoost > 0) {
+					const hi = c - e;
+					const darkGuard = clamp(c / Math.max(1e-4, e * 0.92), 0.15, 1.0);
+					const extra = clamp(hi * detailBoost * (1 - ratio) * 2.5 * darkGuard, minExtra, maxExtra);
+					next += extra;
+				}
+				out[i] = next <= zeroGuard ? zeroGuard : next;
+			}
+		}
+	}
+
+	// 5b) AP-only rational highlight soft-knee applied AFTER postStats measurement so whiteAnchor
 	// stays locked to true bone anatomy while the ANS/enamel peak rolls off smoothly without glare.
 	if (isAp && presetCfg.apHlKneeSoftP98 > 0 && postStats.p98 > zeroGuard) {
 		const knee = postStats.p98 * presetCfg.apHlKneeStartP98;
@@ -981,5 +1086,6 @@ export function releaseTrgPostProcessScratchBuffers(): void {
 	trgBoxTmpScratch = null;
 	trgDestripeLowScratch = null;
 	trgDestripeCntScratch = null;
+	trgMaskScratch = null;
 	trgHistScratch.fill(0);
 }

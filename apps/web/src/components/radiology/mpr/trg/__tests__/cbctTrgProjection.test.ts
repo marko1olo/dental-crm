@@ -937,7 +937,7 @@ describe("CBCT TRG from CT — real orthographic projections & midline alignment
 				assert.equal(clipped, 0, `Expected 0 clipped (>=250) pixels for AP preset ${label}, got ${clipped}`);
 			}
 
-			// ANS ROI hotspot must stay well below R2's 225 glare
+			// ANS ROI hotspot must stay well below R2's 225 and R3's 203 glare
 			let ansMax = 0;
 			for (let y = 10; y < 55; y++) {
 				for (let x = 140; x < 195; x++) {
@@ -945,7 +945,53 @@ describe("CBCT TRG from CT — real orthographic projections & midline alignment
 					if (g > ansMax) ansMax = g;
 				}
 			}
-			assert.ok(ansMax <= 212, `Expected AP R3 ANS hotspot <= 212 (down from R2 225), got ${ansMax}`);
+			assert.ok(ansMax <= 202, `Expected AP R4 ANS hotspot <= 202 (down from R2 225 / R3 203), got ${ansMax}`);
+
+			// Molar overlap zones must roll off cleanly below 200 without black halo collapse
+			const molarVals: number[] = [];
+			for (let y = 68; y <= 122; y++) {
+				for (let x = 92; x <= 136; x++) molarVals.push(fBal.rgba[(y * fBal.widthPx + x) * 4] ?? 0);
+				for (let x = 192; x <= 236; x++) molarVals.push(fBal.rgba[(y * fBal.widthPx + x) * 4] ?? 0);
+			}
+			molarVals.sort((a, b) => a - b);
+			const molarP99 = molarVals[Math.floor((molarVals.length - 1) * 0.99)] ?? 0;
+			assert.ok(molarP99 <= 198, `Expected AP R4 molar overlap p99 <= 198 (down from R3 203), got ${molarP99}`);
+			assert.ok((molarVals[0] ?? 0) >= 65, `Expected no black halo dots inside molar ROI, got min=${molarVals[0]}`);
+
+			// Incisor/root edge sharpness must remain crisp (>= 10.5)
+			let rootGradSum = 0;
+			let rootGradN = 0;
+			for (let y = 75; y < 125; y++) {
+				for (let x = 100; x <= 220; x++) {
+					const idx = y * fBal.widthPx + x;
+					rootGradSum += Math.hypot(
+						(fBal.rgba[(idx + 1) * 4] ?? 0) - (fBal.rgba[(idx - 1) * 4] ?? 0),
+						(fBal.rgba[(idx + fBal.widthPx) * 4] ?? 0) - (fBal.rgba[(idx - fBal.widthPx) * 4] ?? 0),
+					);
+					rootGradN++;
+				}
+			}
+			const rootGrad = rootGradSum / Math.max(1, rootGradN);
+			assert.ok(rootGrad >= 10.5, `Expected AP R4 root sharpness >= 10.5, got ${rootGrad.toFixed(2)}`);
+
+			// Isotropic 2D FOV feather must eliminate abrupt step jump at cropped top/bottom edges
+			let edgeStepMax = 0;
+			for (let x = 35; x < fBal.widthPx - 35; x++) {
+				for (let y = 1; y < 14; y++) {
+					if ((apRaw.rawIntensity[(y - 1) * fBal.widthPx + x] ?? 0) <= zeroGuard && (apRaw.rawIntensity[y * fBal.widthPx + x] ?? 0) > zeroGuard) {
+						edgeStepMax = Math.max(edgeStepMax, fBal.rgba[(y * fBal.widthPx + x) * 4] ?? 0);
+						break;
+					}
+				}
+				for (let y = fBal.heightPx - 2; y >= fBal.heightPx - 14; y--) {
+					if ((apRaw.rawIntensity[(y + 1) * fBal.widthPx + x] ?? 0) <= zeroGuard && (apRaw.rawIntensity[y * fBal.widthPx + x] ?? 0) > zeroGuard) {
+						edgeStepMax = Math.max(edgeStepMax, fBal.rgba[(y * fBal.widthPx + x) * 4] ?? 0);
+						break;
+					}
+				}
+			}
+			assert.equal(edgeStepMax, 0, `Expected AP R4 feathered FOV boundary step === 0, got ${edgeStepMax}`);
+
 			assert.ok(fBone.maxBrightness >= fBal.maxBrightness && fBal.maxBrightness >= fSoft.maxBrightness);
 			assert.notDeepEqual(fBone.rgba, fSoft.rgba, "AP presets must produce distinct tone-mapped frames");
 
