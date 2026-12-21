@@ -215,6 +215,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 
 	const [payoutStatus, setPayoutStatus] = useState<PayrollPayoutStatus>("accrued");
 	const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+	const [feedbackIsError, setFeedbackIsError] = useState<boolean>(false);
 	const [loadErrorMsg, setLoadErrorMsg] = useState<string | null>(null);
 	const [reloadNonce, setReloadNonce] = useState<number>(0);
 	const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -230,6 +231,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 		setCashAdvancePolicy(initialCashAdvancePolicy ?? "proportional");
 		setPayoutStatus("accrued");
 		setFeedbackMsg(null);
+		setFeedbackIsError(false);
 		setLoadErrorMsg(null);
 		setIsSaving(false);
 	}, [initialDoctorId, doctors, initialPeriodPreset, initialIdentSalaryModel, initialCashAdvancePolicy]);
@@ -263,7 +265,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 			try {
 				const r = await fetch("/api/v1/doctors", { headers: getDenteAuthHeaders() });
 				if (!r.ok) {
-					const errMsg = await readApiErrorMessage(r, "Не удалось загрузить список врачей");
+					const errMsg = await readApiErrorMessage(r, "Не удалось загрузить список врачей — сохранённые расчёты не изменились. Нажмите «Повторить».");
 					clientLogger.warn(
 						"[DoctorPayrollStudioModal] Ошибка загрузки врачей",
 						{ status: r.status, message: errMsg },
@@ -293,7 +295,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					{ module: "Payroll" },
 				);
 				if (!cancelled) {
-					const msg = "Не удалось загрузить список врачей (проверьте сеть)";
+					const msg = "Не удалось загрузить список врачей — нет связи с сервером. Проверьте подключение и нажмите «Повторить».";
 					setLoadErrorMsg(msg);
 					showToast(msg, "error");
 				}
@@ -326,7 +328,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					headers: getDenteAuthHeaders(),
 				});
 				if (!r.ok) {
-					const errMsg = await readApiErrorMessage(r, "Не удалось загрузить расчёт зарплаты с сервера");
+					const errMsg = await readApiErrorMessage(r, "Не удалось загрузить расчёт зарплаты. Закрытые периоды не затронуты — нажмите «Повторить».");
 					clientLogger.warn(
 						"[DoctorPayrollStudioModal] Ошибка загрузки расчёта ЗП",
 						{ status: r.status, message: errMsg },
@@ -363,7 +365,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					{ module: "Payroll" },
 				);
 				if (!cancelled) {
-					const msg = "Ошибка сети при загрузке расчёта зарплаты с сервера";
+					const msg = "Нет связи с сервером — не удалось загрузить расчёт зарплаты. Проверьте подключение и нажмите «Повторить».";
 					setLoadErrorMsg(msg);
 					showToast(msg, "error");
 				}
@@ -382,7 +384,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					headers: getDenteAuthHeaders(),
 				});
 				if (!r.ok) {
-					const errMsg = await readApiErrorMessage(r, "Не удалось загрузить ведомость ассистентов");
+					const errMsg = await readApiErrorMessage(r, "Не удалось загрузить ведомость ассистентов. Расчёт врачей доступен — нажмите «Повторить».");
 					clientLogger.warn(
 						"[DoctorPayrollStudioModal] Ошибка загрузки ведомости ассистентов",
 						{ status: r.status, message: errMsg },
@@ -406,7 +408,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					{ module: "Payroll" },
 				);
 				if (!cancelled) {
-					const msg = "Ошибка сети при загрузке ведомости ассистентов";
+					const msg = "Нет связи с сервером — ведомость ассистентов не загрузилась. Проверьте подключение и нажмите «Повторить».";
 					setLoadErrorMsg((prev) => prev ?? msg);
 					showToast(msg, "warning");
 				}
@@ -494,6 +496,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 	const handleCommitPayout = async () => {
 		setIsSaving(true);
 		setFeedbackMsg(null);
+		setFeedbackIsError(false);
 		try {
 			if (activeTab === "summary") {
 				await closeSettlementPeriodApi({
@@ -516,11 +519,13 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					markPaid: true,
 				});
 				setPayoutStatus("paid_rko");
-				setFeedbackMsg("Ведомости клиники утверждены для всех врачей, выданы РКО");
+				setFeedbackIsError(false);
+				setFeedbackMsg("Ведомости утверждены для всех врачей, расходные ордера РКО оформлены.");
 			} else {
 				if (!selectedDoctor) {
-					setFeedbackMsg("Врачи не зарегистрированы");
-					setTimeout(() => setFeedbackMsg(null), 3500);
+					setFeedbackIsError(true);
+					setFeedbackMsg("Сначала добавьте врачей в разделе «Настройки → Персонал», чтобы закрыть период.");
+					setTimeout(() => { setFeedbackMsg(null); setFeedbackIsError(false); }, 3500);
 					return;
 				}
 				await closeSettlementPeriodApi({
@@ -547,14 +552,16 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					markPaid: true,
 				});
 				setPayoutStatus("paid_rko");
-				setFeedbackMsg("Выплата утверждена, выдан чек РКО");
+				setFeedbackIsError(false);
+				setFeedbackMsg("Выплата утверждена, расходный ордер РКО оформлен.");
 			}
 		} catch (err: unknown) {
-			const errorMsg = err instanceof Error ? err.message : "Не удалось закрыть расчетный период";
-			setFeedbackMsg(`Ошибка: ${errorMsg}. Нажмите кнопку повторно.`);
+			const errorMsg = err instanceof Error ? err.message : "сервер не ответил";
+			setFeedbackIsError(true);
+			setFeedbackMsg(`Не удалось закрыть расчётный период: ${errorMsg}. Данные не изменились — нажмите «Повторить».`);
 		} finally {
 			setIsSaving(false);
-			setTimeout(() => setFeedbackMsg(null), 4000);
+			setTimeout(() => { setFeedbackMsg(null); setFeedbackIsError(false); }, 4000);
 		}
 	};
 
@@ -565,7 +572,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 			onClick={() => setPayoutStatus((p) => (p === "paid_rko" ? "accrued" : "paid_rko"))}
 			clinicalAutonomy
 			className="h-7 min-h-[28px] px-2.5 rounded-full text-[11px]"
-			title="Нажмите для переключения статуса выплаты"
+			title="Переключить статус выплаты"
 			leftIcon={
 				payoutStatus === "paid_rko" ? (
 					<Check className="w-3 h-3 text-[var(--primary)]" />
@@ -610,10 +617,10 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					leftIcon={<Check className="w-4 h-4" />}
 				>
 					{isSaving
-						? "Фиксация..."
+						? "Сохраняем"
 						: activeTab === "summary"
 							? "Утвердить ведомости клиники"
-							: "Закрыть расчетный период"}
+							: "Закрыть расчётный период"}
 				</DenteButton>
 			</div>
 		</div>
@@ -755,21 +762,21 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 				{feedbackMsg && (
 					<div
 						className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
-							feedbackMsg.startsWith("Ошибка")
+							feedbackIsError
 								? "bg-[var(--danger-soft)] border-[var(--danger)]/30 text-[var(--danger)]"
 								: "bg-[var(--primary)]/15 border-[var(--primary)]/30 text-[var(--primary)]"
 						}`}
 						role="alert"
 					>
 						<div className="flex items-center gap-2">
-							{feedbackMsg.startsWith("Ошибка") ? (
+							{feedbackIsError ? (
 								<X className="w-4 h-4 shrink-0" />
 							) : (
 								<Check className="w-4 h-4 shrink-0" />
 							)}
 							<span>{feedbackMsg}</span>
 						</div>
-						{feedbackMsg.startsWith("Ошибка") && (
+						{feedbackIsError && (
 							<DenteButton
 								variant="destructive"
 								size="sm"
@@ -886,14 +893,14 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 						/>
 					) : (
 						<div className="text-xs text-[var(--ink-muted)] py-4 text-center">
-							Врачи не зарегистрированы
+							В клинике пока нет врачей. Добавьте сотрудников в разделе «Настройки → Персонал», чтобы рассчитать зарплату.
 						</div>
 					))}
 
 				{activeTab === "closed_periods" && (
 					<div className="flex flex-col gap-4">
 						<div className="text-xs font-bold text-[var(--ink-muted)]">
-							Архив закрытых расчетных периодов и кассовых чеков
+							Закрытые расчётные периоды и выплаты
 						</div>
 						<PayrollClosedPeriodsTable
 							periods={effectiveClosedPeriods}

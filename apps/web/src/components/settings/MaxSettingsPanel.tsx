@@ -148,7 +148,7 @@ export function MaxSettingsPanel({
 			return;
 		}
 		if (!dirty) {
-			showToast("Настройки актуальны (сохранено)", "info");
+			showToast("Настройки актуальны — уже сохранено", "info");
 			setCleanSavedNotice(true);
 			setTimeout(() => {
 				setCleanSavedNotice(false);
@@ -317,9 +317,9 @@ export function MaxSettingsPanel({
 				</div>
 
 				<div className="messenger-features-section">
-					<h4>Включенные функции MAX</h4>
+					<h4>Включённые функции MAX</h4>
 					<p className="messenger-routing-hint">
-						Выберите активные модули взаимодействия через мессенджер MAX.
+						Отметьте, какие сообщения клиника отправляет через MAX.
 					</p>
 					<div
 						className="premium-feature-grid"
@@ -354,9 +354,9 @@ export function MaxSettingsPanel({
 				</div>
 
 				<div className="messenger-routing-section">
-					<h4>Роутинг входящих сообщений</h4>
+					<h4>Кому направлять входящие</h4>
 					<p className="messenger-routing-hint">
-						Укажите, кому направлять входящие сообщения пациентов из MAX.
+						Выберите сотрудника, который получит новые сообщения пациентов из MAX.
 					</p>
 					<MessengerRoutingRules
 						routing={staffRoutingDraft}
@@ -421,7 +421,7 @@ export function MaxSettingsPanel({
 								}}
 							>
 								{cleanSavedNotice
-									? "Настройки актуальны (сохранено)"
+									? "Настройки актуальны — уже сохранено"
 									: "Настройки актуальны"}
 							</span>
 						)}
@@ -437,13 +437,13 @@ export function MaxSettingsPanel({
 						disabled={!canSave || saveState === "saving"}
 						className="btn-primary"
 					>
-						{saveState === "saving" && "Сохранение..."}
+						{saveState === "saving" && "Сохраняем"}
 						{saveState === "saved" && (
 							<>
 								<Check size={14} /> Сохранено
 							</>
 						)}
-						{saveState === "error" && "Ошибка"}
+						{saveState === "error" && "Повторить сохранение"}
 						{saveState === "idle" && "Сохранить"}
 					</DenteButton>
 				</div>

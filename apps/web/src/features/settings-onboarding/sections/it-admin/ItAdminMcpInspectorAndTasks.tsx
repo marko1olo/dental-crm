@@ -78,7 +78,7 @@ const PRECHECK_LABELS_RU: Readonly<Record<string, string>> = {
 const TASK_STATUS_LABELS_RU: Readonly<Record<string, string>> = {
 	skipped_no_anomalies: "Без отклонений",
 	ok: "Выполнено",
-	failed: "Ошибка",
+	failed: "Сбой запуска",
 	paused_budget: "Лимит бюджета",
 	paused_rbac: "Ограничение прав",
 };
@@ -135,7 +135,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 			showToast("Настройки MCP-сервера обновлены", "success");
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Ошибка обновления MCP-сервера", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось сохранить настройки сервера. Изменения остались в форме — попробуйте снова.", "error");
 		},
 	});
 
@@ -145,7 +145,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 			setResourcePreview({ uri: res.uri, text: res.wrappedOutput || "(Пустое содержимое)" });
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось прочитать ресурс MCP", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось прочитать ресурс сервера. Проверьте связь на вкладке серверов и повторите.", "error");
 		},
 	});
 
@@ -155,7 +155,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 			setPromptPreview({ name: res.promptName, text: res.wrappedOutput || "(Пустой ответ)" });
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось получить подсказку MCP", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось загрузить подсказку сервера. Проверьте связь и повторите.", "error");
 		},
 	});
 
@@ -217,7 +217,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 						value={instructionsDraft}
 						onChange={(e) => setInstructionsDraft(e.target.value)}
 						rows={3}
-						placeholder="Правила использования инструментов этого MCP-сервера..."
+						placeholder="Правила использования инструментов этого MCP-сервера"
 					/>
 					<div className="flex justify-end">
 						<DenteButton
@@ -251,7 +251,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 					</div>
 					{activeServer.cachedToolsJson.length === 0 ? (
 						<p className="text-xs text-[var(--ink-muted)] m-0">
-							Список пуст. Нажмите «Проверить связь» на вкладке серверов.
+							Инструменты ещё не загружены. Откройте вкладку серверов и нажмите «Проверить связь».
 						</p>
 					) : (
 						<div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -283,7 +283,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 						<DenteBadge tone="neutral">{activeServer.cachedResourcesJson.length}</DenteBadge>
 					</div>
 					{activeServer.cachedResourcesJson.length === 0 ? (
-						<p className="text-xs text-[var(--ink-muted)] m-0">Ресурсы сервером не объявлены.</p>
+						<p className="text-xs text-[var(--ink-muted)] m-0">Этот сервер не передаёт ресурсы. После обновления подключения они появятся здесь, если сервер их поддерживает.</p>
 					) : (
 						<div className="space-y-2 max-h-72 overflow-y-auto pr-1">
 							{activeServer.cachedResourcesJson.map((res) => (
@@ -333,7 +333,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 						<DenteBadge tone="neutral">{activeServer.cachedPromptsJson.length}</DenteBadge>
 					</div>
 					{activeServer.cachedPromptsJson.length === 0 ? (
-						<p className="text-xs text-[var(--ink-muted)] m-0">Подсказки не зарегистрированы.</p>
+						<p className="text-xs text-[var(--ink-muted)] m-0">У этого сервера пока нет готовых подсказок. Если они появятся, нажмите «Проверить связь» на вкладке серверов.</p>
 					) : (
 						<div className="space-y-2 max-h-72 overflow-y-auto pr-1">
 							{activeServer.cachedPromptsJson.map((prompt) => (
@@ -413,7 +413,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 			showToast(`Навык «${saved.title}» сохранён`, "success");
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось сохранить SKILL.md", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось сохранить SKILL.md — черновик остался в редакторе. Проверьте поля и повторите.", "error");
 		},
 	});
 
@@ -449,7 +449,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 			);
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось изменить статус навыка", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось переключить навык — состояние не изменилось. Повторите попытку.", "error");
 		},
 	});
 
@@ -458,12 +458,12 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 			runAgentSkillScript(input.skillId, { scriptPath: input.scriptPath }),
 		onSuccess: (res) => {
 			showToast(
-				res.exitCode === 0 ? "Скрипт навыка выполнен успешно" : `Код завершения: ${res.exitCode}`,
+				res.exitCode === 0 ? "Скрипт навыка выполнен" : `Код завершения: ${res.exitCode}`,
 				res.exitCode === 0 ? "success" : "warning",
 			);
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Ошибка выполнения скрипта навыка", "error");
+			showToast(err instanceof Error ? err.message : "Скрипт навыка не выполнился. Проверьте его содержимое и повторите запуск.", "error");
 		},
 	});
 
@@ -485,7 +485,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 			showToast("Правило перехвата добавлено", "success");
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось создать хук", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось добавить правило перехвата. Текст остался в поле — попробуйте снова.", "error");
 		},
 	});
 
@@ -501,7 +501,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 		},
 		onError: (err: unknown) => {
 			showToast(
-				err instanceof Error ? err.message : "Не удалось обновить правило перехвата",
+				err instanceof Error ? err.message : "Не удалось переключить правило перехвата — попробуйте снова.",
 				"error",
 			);
 		},
@@ -557,7 +557,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 					value={instructionMd}
 					onChange={(e) => setInstructionMd(e.target.value)}
 					rows={4}
-					placeholder="Содержимое SKILL.md..."
+					placeholder="Содержимое SKILL.md"
 				/>
 				<div className="flex justify-end">
 					<DenteButton
@@ -704,7 +704,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 					</DenteButton>
 				</div>
 				{hooks.length === 0 ? (
-					<div className="text-xs text-[var(--ink-muted)]">Пользовательских хуков пока нет.</div>
+					<div className="text-xs text-[var(--ink-muted)]">Правил перехвата пока нет. Заполните поля выше и нажмите «Добавить хук».</div>
 				) : (
 					<div className="space-y-2">
 						{hooks.map((h) => (
@@ -770,7 +770,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 			showToast("Регламентное задание создано", "success");
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось создать задание", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось создать задание — введённые данные сохранились в форме. Повторите попытку.", "error");
 		},
 	});
 
@@ -784,7 +784,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 			);
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Ошибка запуска задания", "error");
+			showToast(err instanceof Error ? err.message : "Задание не запустилось. Проверьте подключение и попробуйте снова.", "error");
 		},
 	});
 
@@ -802,7 +802,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 		},
 		onError: (err: unknown) => {
 			showToast(
-				err instanceof Error ? err.message : "Не удалось обновить статус задания",
+				err instanceof Error ? err.message : "Не удалось переключить задание — попробуйте снова.",
 				"error",
 			);
 		},
@@ -847,7 +847,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 					value={promptTemplate}
 					onChange={(e) => setPromptTemplate(e.target.value)}
 					rows={2}
-					placeholder="Текст задания для ассистента (запускается только при наличии отклонений)..."
+					placeholder="Текст задания для ассистента — запускается, только если проверка нашла отклонения"
 				/>
 				<div className="flex justify-end">
 					<DenteButton
@@ -939,7 +939,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 				</div>
 				{usageBuckets.length === 0 ? (
 					<div className="text-xs text-[var(--ink-muted)]">
-						За выбранный период списаний по контурам ещё не зафиксировано.
+						Расходов за выбранный период пока нет. Данные появятся после первых запросов к ассистенту, голосу или регламентным заданиям.
 					</div>
 				) : (
 					<DenteVirtualTable

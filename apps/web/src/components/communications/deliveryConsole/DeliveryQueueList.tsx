@@ -81,7 +81,7 @@ export function DeliveryQueueList({
 						{ value: "queued", label: summary?.queued ? `В очереди (${summary.queued})` : "В очереди" },
 						{ value: "sent", label: summary?.sent ? `Отправлено (${summary.sent})` : "Отправлено" },
 						{ value: "delivered", label: summary?.delivered ? `Доставлено (${summary.delivered})` : "Доставлено" },
-						{ value: "failed", label: summary?.failed ? `Ошибка (${summary.failed})` : "Ошибка" },
+						{ value: "failed", label: summary?.failed ? `Сбои (${summary.failed})` : "Сбои" },
 					]}
 				/>
 			</div>
@@ -89,11 +89,11 @@ export function DeliveryQueueList({
 			{rows.length === 0 ? (
 				<DenteEmptyState
 					icon={<Send className="w-10 h-10 stroke-1" />}
-					title={statusFilter ? "Сообщений с такими условиями нет" : "Отправленных сообщений пока нет"}
+					title={statusFilter ? "Сообщений с таким статусом нет" : "Отправленных сообщений пока нет"}
 					description={
 						statusFilter
-							? "Попробуйте выбрать другой статус фильтрации."
-							: "Здесь появятся отправленные подтверждения, напоминания и статусы доставки."
+							? "Выберите другой статус выше или нажмите «Все», чтобы увидеть весь журнал."
+							: "Подтверждения записей, напоминания и статусы доставки появятся здесь после первой отправки."
 					}
 				/>
 			) : (

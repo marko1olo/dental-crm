@@ -352,11 +352,11 @@ describe("MaxSettingsPanel Component Visual Audit & Autonomy Rendering", () => {
 		);
 
 		assert.ok(
-			html.includes("disabled=\"\"") && html.includes("Сохранение..."),
+			html.includes("disabled=\"\"") && html.includes("Сохраняем"),
 			"Save button must have disabled attribute during saving",
 		);
 		assert.ok(
-			html.includes("Сохранение..."),
+			html.includes("Сохраняем"),
 			"Save button must show in-progress label",
 		);
 	});

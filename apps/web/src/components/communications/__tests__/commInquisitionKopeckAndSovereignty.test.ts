@@ -102,7 +102,7 @@ describe("Red Team Inquisition: Mandate 8s — Solo Doctor & Small Clinic Sovere
 			React.createElement(AppLogicProvider, { value: mockAppContext }, React.createElement(CampaignScopeProbe)),
 		);
 		assert.equal(capturedScope, "service");
-		assert.match(html, /id="campaign-scope"[\s\S]*Сервисная — в рамках договора/);
+		assert.match(html, /id="campaign-scope"[\s\S]*Сервисная — по договору на лечение/);
 	});
 
 	it("4. CampaignQuickPresets renders quick recall presets and applies service scope on click", () => {

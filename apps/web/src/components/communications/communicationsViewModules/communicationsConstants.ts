@@ -20,7 +20,7 @@ export const DEFAULT_COMMUNICATION_PRIORITY_LABELS: Record<CommunicationTask["pr
 
 export const DEFAULT_COMMUNICATION_STATUS_LABELS: Record<CommunicationTask["status"], string> = {
 	scheduled: "К выполнению", completed: "Выполнено", queued: "В очереди",
-	sent: "Отправлено", delivered: "Доставлено", failed: "Ошибка",
+	sent: "Отправлено", delivered: "Доставлено", failed: "Сбой отправки",
 	skipped: "Пропущено", needs_call: "Требует звонка",
 };
 

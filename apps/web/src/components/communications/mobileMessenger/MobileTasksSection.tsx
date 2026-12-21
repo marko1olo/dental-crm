@@ -33,7 +33,7 @@ const defaultStatusLabels: Record<CommunicationTask["status"], string> = {
 	queued: "В очереди",
 	sent: "Отправлено",
 	delivered: "Доставлено",
-	failed: "Ошибка",
+	failed: "Сбой отправки",
 	completed: "Завершено",
 	scheduled: "Запланировано",
 	needs_call: "Требует звонка",
@@ -92,8 +92,8 @@ export const MobileTasksSection: React.FC<MobileTasksSectionProps> = ({ tasks, p
 				<div className="my-4">
 					<DenteEmptyState
 						icon={<CheckCheck className="w-8 h-8 text-[var(--primary)]" />}
-						title="Очередь задач пуста"
-						description="Подключите каналы связи в настройках, чтобы здесь автоматически появлялись подтверждения визитов и обращения."
+						title="Новых задач по связи нет"
+						description="Подключите мессенджеры или SMS — здесь появятся подтверждения записей и входящие обращения."
 					>
 						<div className="pt-2">
 							<DenteButton

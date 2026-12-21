@@ -2,7 +2,7 @@
  * constants.ts — Layer 0: Константы, метки и чистые утилиты форматирования
  */
 
-import { actionFailureToast } from "../../../lib/panelStateText";
+import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 
@@ -37,7 +37,7 @@ export const statusLabels: Record<string, string> = {
 	sending: "Отправляется",
 	sent: "Отправлено",
 	delivered: "Доставлено",
-	failed: "Ошибка",
+	failed: "Сбой отправки",
 	cancelled: "Отменено",
 	suppressed: "Не отправлено",
 };
@@ -74,7 +74,7 @@ export async function readJson<T>(response: Response): Promise<T> {
 		clientLogger.warn("[deliveryConsole] JSON parse failed", { status: response.status, error: String(err) });
 		showToast(
 			actionFailureToast(
-				"Ошибка ответа сервера",
+				"Не удалось прочитать ответ сервера",
 				extractHttpStatus(err) ?? response.status,
 			),
 			"error",
@@ -87,7 +87,7 @@ export async function readJson<T>(response: Response): Promise<T> {
 			"message" in payload &&
 			typeof payload.message === "string"
 				? payload.message
-				: `Сервер ответил ${response.status}`;
+				: `Не удалось выполнить запрос: ${requestFailureCause(response.status)}.`;
 		throw new Error(message);
 	}
 	return payload as T;

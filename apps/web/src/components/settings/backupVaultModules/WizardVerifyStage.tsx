@@ -2,7 +2,6 @@ import type { DryRunRestoreResult } from "@dental/shared";
 import {
 	ArrowLeft,
 	ArrowRight,
-	Database,
 	ShieldCheck,
 	UploadCloud,
 } from "lucide-react";
@@ -45,7 +44,7 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 							marginBottom: "8px",
 						}}
 					>
-						Шаг 2: Валидация контрольной суммы и структуры данных
+						Шаг 2. Проверка целостности архива и данных
 					</label>
 
 					<div
@@ -61,21 +60,21 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 						<div>
 							Контрольная сумма SHA-256:{" "}
 							<strong style={{ color: "var(--ok-fg, #10b981)" }}>
-								{dryRunResult.checksumVerified ? "Подтверждена" : "Ошибка"}
+								{dryRunResult.checksumVerified ? "Совпадает" : "Не совпадает — файл повреждён или изменён"}
 							</strong>
 						</div>
 						<div>
 							Объектов в слепке: <strong>{dryRunResult.totalRecordsCount}</strong>
 						</div>
 						<div>
-							Клинических мутаций:{" "}
+							Записей об изменениях:{" "}
 							<strong>{dryRunResult.previewStats.mutations}</strong>
 						</div>
 						<div>
 							Черновиков приёма: <strong>{dryRunResult.previewStats.drafts}</strong>
 						</div>
 						<div>
-							Клинический кэш:{" "}
+							Сохранённых копий карточек:{" "}
 							<strong>{dryRunResult.previewStats.clinicalCache}</strong>
 						</div>
 					</div>
@@ -97,7 +96,7 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 						onClick={onNext}
 						rightIcon={<ArrowRight size={15} />}
 					>
-						<span>Далее: Защита транзакций</span>
+						<span>К защите текущих записей</span>
 					</DenteButton>
 				</div>
 			</div>
@@ -117,7 +116,7 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 						marginBottom: "8px",
 					}}
 				>
-					Шаг 3: Защита актуальных транзакций от перезаписи
+					Шаг 3. Защита свежих записей от перезаписи
 				</label>
 
 				<div
@@ -143,15 +142,15 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 						<span>Неотправленных операций в очереди: {pendingMutationsCount}</span>
 					</div>
 					<div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "4px" }}>
-						Перед накатом архива система зафиксирует текущий снимок базы. Если в архиве
-						отсутствуют недавние визиты, они не будут стерты безвозвратно.
+						Перед восстановлением мы сохраним текущую базу. Если в архиве нет недавних
+						визитов, они останутся в точке отката и не пропадут.
 					</div>
 				</div>
 
 				<DenteCheckbox
 					checked={autoPreBackupConfirmed}
 					onCheckedChange={setAutoPreBackupConfirmed}
-					label="Создать моментальную точку отката перед восстановлением (рекомендуется)"
+					label="Сохранить точку отката перед восстановлением"
 				/>
 			</div>
 
@@ -175,7 +174,7 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 					data-testid="confirm-execute-restore-btn"
 					leftIcon={<UploadCloud size={16} />}
 				>
-					<span>{isExecuting ? "Применение архива..." : "Применить восстановление"}</span>
+					<span>{isExecuting ? "Восстанавливаем" : "Восстановить из архива"}</span>
 				</DenteButton>
 			</div>
 		</div>

@@ -170,7 +170,7 @@ describe("VisitFlowProgress: причины отказа шагов", () => {
 			createElement(VisitFlowProgress, { result: malformedWireResponse }),
 		);
 
-		assert.match(markup, /Идет разбор/);
+		assert.match(markup, /Идёт разбор/);
 		assert.doesNotMatch(markup, /Что сообщил разбор/);
 	});
 });

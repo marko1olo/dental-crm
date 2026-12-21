@@ -17,7 +17,7 @@ export type CampaignAudienceFilterProps = {
 
 export function CampaignQuickPresets({ onApplyPreset }: { onApplyPreset: CampaignAudienceFilterProps["onApplyPreset"] }) {
 	return (
-		<div className="quick-chips-row mb-2" role="toolbar" aria-label="Быстрый выбор для врача">
+		<div className="quick-chips-row mb-2" role="toolbar" aria-label="Быстрый выбор аудитории">
 			<span className="ops-note">Быстрый выбор:</span>
 			<DenteButton
 				type="button"
@@ -61,7 +61,7 @@ export function CampaignAudienceFilter({
 					label="Вид"
 					value={scope}
 					options={[
-						{ value: "service", label: "Сервисная — в рамках договора" },
+						{ value: "service", label: "Сервисная — по договору на лечение" },
 						{ value: "marketing", label: "Рекламная — нужно согласие пациента" },
 					]}
 					onChange={(val) => setScope(val === "marketing" ? "marketing" : "service")}

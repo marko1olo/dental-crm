@@ -57,8 +57,8 @@ export function patientCardSavePill(
 	if (input.sections.some((section) => section.saveState === "saving")) {
 		return {
 			className: "save-pill save-pill-saving",
-			label: "Сохраняю...",
-			title: "Данные пациента отправлены на сервер, ответ ещё не получен.",
+			label: "Сохраняю",
+			title: "Сохраняем данные пациента — дождитесь подтверждения.",
 			tone: "saving",
 		};
 	}
@@ -68,7 +68,7 @@ export function patientCardSavePill(
 			className: "save-pill save-pill-dirty",
 			label: "Не сохранено",
 			title:
-				"Изменения ещё не отправлены на сервер. Нажмите кнопку сохранения ниже.",
+				"Есть несохранённые правки. Нажмите кнопку сохранения внизу карточки.",
 			tone: "dirty",
 		};
 	}
@@ -77,7 +77,7 @@ export function patientCardSavePill(
 		return {
 			className: "save-pill save-pill-saved",
 			label: "Сохранено",
-			title: "Изменения этой карточки записаны на сервер.",
+			title: "Данные карточки сохранены.",
 			tone: "saved",
 		};
 	}

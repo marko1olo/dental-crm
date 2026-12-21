@@ -20,6 +20,7 @@ import {
 	UserCheck,
 } from "lucide-react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { actionFailureToast } from "../../../lib/panelStateText";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	readSettingsErrorMessage,
@@ -129,7 +130,7 @@ export const MedflexSettingsTab: React.FC = () => {
 					});
 				}
 			} else {
-				showToast(`Не удалось загрузить настройки МедФлекс (${settingsRes.status})`, "error");
+				showToast(actionFailureToast("Не удалось загрузить настройки МедФлекс", settingsRes.status), "error");
 			}
 
 			// 2. Загрузка маппингов врачей
@@ -179,7 +180,7 @@ export const MedflexSettingsTab: React.FC = () => {
 			}
 		} catch (e) {
 			clientLogger.error("Ошибка загрузки данных MedFlex:", e);
-			showToast("Не удалось загрузить данные интеграции МедФлекс", "error");
+			showToast("Не удалось загрузить данные МедФлекс — нет связи с сервером. Нажмите «Обновить».", "error");
 		} finally {
 			setIsLoading(false);
 		}
@@ -210,13 +211,13 @@ export const MedflexSettingsTab: React.FC = () => {
 			if (res.ok && isPlainRecord(res.data) && typeof res.data.secret === "string") {
 				const secret = res.data.secret;
 				setSettings((prev) => ({ ...prev, webhookSecret: secret }));
-				showToast("Сгенерирован новый криптографический секрет", "info");
+				showToast("Создан новый ключ подписи. Нажмите «Сохранить настройки», чтобы он начал работать.", "info");
 			} else if (!res.ok) {
-				showToast("Не удалось сгенерировать секрет", "error");
+				showToast("Не удалось создать новый ключ подписи. Текущий ключ не изменился — попробуйте снова.", "error");
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[MedflexSettingsTab] Ошибка генерации секрета:", err);
-			showToast("Не удалось сгенерировать секрет", "error");
+			showToast("Не удалось создать новый ключ подписи. Текущий ключ не изменился — попробуйте снова.", "error");
 		}
 	};
 
@@ -251,10 +252,10 @@ export const MedflexSettingsTab: React.FC = () => {
 				"Не удалось сохранить сопоставления врачей",
 			);
 
-			showToast("Настройки интеграции успешно сохранены", "success");
+			showToast("Настройки интеграции сохранены", "success");
 			void loadData();
 		} catch (e) {
-			showToast(readSettingsErrorMessage(e, "Ошибка при сохранении"), "error");
+			showToast(readSettingsErrorMessage(e, "Не удалось сохранить настройки — изменения остались в форме. Попробуйте снова."), "error");
 		} finally {
 			setIsSaving(false);
 		}
@@ -314,11 +315,11 @@ export const MedflexSettingsTab: React.FC = () => {
 
 					<DenteInput
 						type="password"
-						label="Токен интеграции (при наличии)"
+						label="Токен интеграции (необязательно)"
 						value={settings.apiKey}
 						onChange={(e) => setSettings((prev) => ({ ...prev, apiKey: e.target.value }))}
 						placeholder="Вставьте токен из личного кабинета"
-						hint="Токен для защищенного доступа к внешним методам агрегатора"
+						hint="Ключ доступа к методам обмена с агрегатором"
 					/>
 
 					<div className="md:col-span-2">
@@ -369,7 +370,7 @@ export const MedflexSettingsTab: React.FC = () => {
 					Ссылки для настройки в личном кабинете агрегатора
 				</h3>
 				<p className="mt-1 text-xs text-[var(--ink-muted)]">
-					Скопируйте эти URL и вставьте их в соответствующие поля кабинета МедФлекс или ПроДокторов
+					Скопируйте ссылки и вставьте их в настройки кабинета МедФлекс или ПроДокторов.
 				</p>
 
 				<div className="mt-4 space-y-3.5">
@@ -451,7 +452,8 @@ export const MedflexSettingsTab: React.FC = () => {
 						emptyState={
 							<DenteEmptyState
 								icon={<UserCheck className="w-8 h-8 stroke-1" />}
-								title="В клинике пока нет активных врачей для сопоставления"
+								title="Активных врачей для сопоставления пока нет"
+								description="Добавьте врачей в разделе «Настройки → Персонал», после чего они появятся здесь."
 							/>
 						}
 						columns={[
@@ -560,7 +562,8 @@ export const MedflexSettingsTab: React.FC = () => {
 						emptyState={
 							<DenteEmptyState
 								icon={<Clock className="w-8 h-8 stroke-1" />}
-								title="Входящих вебхуков пока не зафиксировано"
+								title="Входящих записей пока нет"
+								description="После подключения ссылок в кабинете агрегатора новые записи и отмены появятся в этом журнале."
 							/>
 						}
 						columns={[
@@ -608,7 +611,7 @@ export const MedflexSettingsTab: React.FC = () => {
 											: log.status === "conflict"
 												? "Конфликт"
 												: log.status === "error"
-													? "Ошибка"
+													? "Сбой"
 													: "Игнорировано"}
 									</DenteBadge>
 								),
@@ -640,7 +643,7 @@ export const MedflexSettingsTab: React.FC = () => {
 											: log.status === "conflict"
 												? "Конфликт"
 												: log.status === "error"
-													? "Ошибка"
+													? "Сбой"
 													: "Игнорировано"}
 									</DenteBadge>
 								</div>
@@ -666,7 +669,7 @@ export const MedflexSettingsTab: React.FC = () => {
 							: <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
 					}
 				>
-					<span>{isSaving ? "Сохранение..." : "Сохранить настройки"}</span>
+					<span>{isSaving ? "Сохраняем" : "Сохранить настройки"}</span>
 				</DenteButton>
 			</div>
 		</div>

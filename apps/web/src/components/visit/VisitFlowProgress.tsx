@@ -20,7 +20,7 @@ export const VisitFlowProgress: React.FC<{
 			<div className="vfp-header">
 				<h4 className="vfp-title">
 					<Zap className="w-4 h-4 text-amber-500 inline-block mr-1.5" />
-					Ассистент обработки приема
+					Ассистент обработки приёма
 				</h4>
 				<span className={`vfp-badge status-${result.overallStatus ?? "pending"}`}>
 					{result.overallStatus === "success"
@@ -28,8 +28,8 @@ export const VisitFlowProgress: React.FC<{
 						: result.overallStatus === "partial"
 							? "Частично"
 							: result.overallStatus === "error"
-								? "Ошибка"
-								: "Идет разбор"}
+								? "Не выполнено"
+								: "Идёт разбор"}
 				</span>
 			</div>
 

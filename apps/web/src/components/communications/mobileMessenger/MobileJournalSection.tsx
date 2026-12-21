@@ -24,7 +24,7 @@ const defaultStatusLabels: Record<"queued" | "sent" | "delivered" | "failed" | "
 	queued: "В очереди",
 	sent: "Отправлено",
 	delivered: "Доставлено",
-	failed: "Ошибка",
+	failed: "Сбой отправки",
 	completed: "Завершено",
 	scheduled: "Запланировано",
 	needs_call: "Требует звонка",
@@ -53,8 +53,8 @@ export const MobileJournalSection: React.FC<MobileJournalSectionProps> = ({ even
 				<div className="my-4">
 					<DenteEmptyState
 						icon={<FileText className="w-8 h-8 text-[var(--primary)]" />}
-						title="Журнал связи пуст"
-						description="Здесь фиксируется история доставки всех сообщений и напоминаний пациентам."
+						title="Сообщений пока нет"
+						description="Отправьте пациенту подтверждение или напоминание — история доставки появится здесь."
 					/>
 				</div>
 			)}

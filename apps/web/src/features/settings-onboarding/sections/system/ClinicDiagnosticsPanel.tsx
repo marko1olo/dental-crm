@@ -268,9 +268,9 @@ export interface FrictionCategoryActionMeta {
 }
 
 const HUMAN_SELF_HEAL_FALLBACKS: Readonly<Record<string, string>> = {
-	rebind_usb_com: "Проверка портов кассы зафиксирована (автопоиск работает в приложении для ПК)",
-	restart_print_spooler: "Состояние очереди печати зафиксировано на сервере",
-	rotate_kkt_shift: "Состояние кассовой смены зафиксировано на сервере",
+	rebind_usb_com: "Порты кассы отмечены для проверки — автопоиск работает в приложении для ПК",
+	restart_print_spooler: "Состояние очереди печати сохранено",
+	rotate_kkt_shift: "Состояние кассовой смены проверено",
 	repair_lan_firewall: "Параметры локальной сети клиники проверены",
 	restart_dicom_scp: "Приёмник рентген-снимков работает через главный компьютер клиники",
 };
@@ -368,7 +368,7 @@ function mapComStatusToBadge(
 		return { label: "Не найдена", tone: "warning" };
 	}
 	if (status.state === "error") {
-		return { label: "Ошибка", tone: "warning" };
+		return { label: "Сбой поиска", tone: "warning" };
 	}
 	if (fallbackTesterOk != null) {
 		return mapTesterTargetTone(fallbackTesterOk);
@@ -467,7 +467,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			await testersQuery.refetch();
 		} catch (err: unknown) {
 			const msg =
-				err instanceof Error ? err.message : "Не удалось обновить показатели диагностики";
+				err instanceof Error ? err.message : "Не удалось обновить показатели. Показаны последние данные — нажмите «Повторить».";
 			clientLogger.warn("[ClinicDiagnosticsPanel] Diagnostics refresh failed", err, {
 				module: "ClinicDiagnosticsPanel",
 			});
@@ -683,12 +683,12 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 						},
 			);
 			setLastComStatus(savedWebComStatus);
-			showToast("Самовосстановление служб рабочего места выполнено", "success");
+			showToast("Службы рабочего места проверены", "success");
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
 					? err.message
-					: "Не удалось проверить и восстановить службы";
+					: "Не удалось проверить службы — рабочие данные не затронуты. Повторите попытку.";
 			clientLogger.warn("[ClinicDiagnosticsPanel] Self-heal failed", err, {
 				module: "ClinicDiagnosticsPanel",
 			});
@@ -776,7 +776,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			showToast("Временный кэш и счётчик замечаний очищены", "success");
 		} catch (err: unknown) {
 			const msg =
-				err instanceof Error ? err.message : "Не удалось очистить временный кэш";
+				err instanceof Error ? err.message : "Не удалось очистить временный кэш. Данные клиники не затронуты — попробуйте снова.";
 			clientLogger.warn("[ClinicDiagnosticsPanel] Temp cache cleanup failed", err, {
 				module: "ClinicDiagnosticsPanel",
 			});
@@ -825,7 +825,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			showToast("Пакет диагностики без медданных скачан", "success");
 		} catch (err: unknown) {
 			const msg =
-				err instanceof Error ? err.message : "Не удалось собрать пакет диагностики";
+				err instanceof Error ? err.message : "Не удалось собрать пакет диагностики. Данные клиники не затронуты — нажмите «Повторить».";
 			clientLogger.warn("[ClinicDiagnosticsPanel] Support bundle download failed", err, {
 				module: "ClinicDiagnosticsPanel",
 			});
@@ -973,7 +973,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 				{actionError ? (
 					<DenteStatusBanner
 						tone="warning"
-						message="Не удалось выполнить действие диагностики"
+						message="Действие не выполнилось — данные не затронуты"
 						detail={actionError}
 						actionLabel="Повторить"
 						onAction={() => void handleDownloadSupportBundle()}
