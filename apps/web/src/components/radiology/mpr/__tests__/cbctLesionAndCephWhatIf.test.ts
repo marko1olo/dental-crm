@@ -441,7 +441,7 @@ describe("Wave 16: honest shift toggle & prescription response narrowing", () =>
 });
 
 describe("CBCT-W5B: Eastman, Kim ODI/APDI/CF, C2 notice, and UI panels", () => {
-	it("computes Eastman analysis and Kim ODI/APDI/CF honestly without inventing EI or C2 angles", () => {
+	it("computes Eastman analysis and Kim ODI/APDI/CF/EI honestly without inventing C2 angles", () => {
 		const eastman = computeEastmanAnalysis(CLASS_I_NORMAL_LANDMARKS_PRESET);
 		assert.ok(eastman.mmpaDeg !== null && Number.isFinite(eastman.mmpaDeg));
 		assert.ok(
@@ -460,13 +460,19 @@ describe("CBCT-W5B: Eastman, Kim ODI/APDI/CF, C2 notice, and UI panels", () => {
 		assert.ok(kimI.odiDeg !== null && Number.isFinite(kimI.odiDeg));
 		assert.ok(kimI.apdiDeg !== null && Number.isFinite(kimI.apdiDeg));
 		assert.equal(kimI.combinationFactorDeg, Number((kimI.odiDeg + kimI.apdiDeg).toFixed(1)));
-		assert.equal(kimI.extractionIndexAvailable, false);
+		assert.equal(kimI.extractionIndexAvailable, true);
+		assert.ok(kimI.extractionIndexDeg !== null && Number.isFinite(kimI.extractionIndexDeg));
+		assert.ok(kimI.interincisalDeg !== null && Number.isFinite(kimI.interincisalDeg));
+		assert.ok(kimI.upperLipELineMm !== null && Number.isFinite(kimI.upperLipELineMm));
+		assert.ok(kimI.lowerLipELineMm !== null && Number.isFinite(kimI.lowerLipELineMm));
 
-		// Missing landmarks produce null rather than NaN
+		// Missing landmarks produce null rather than NaN and mark EI unavailable
 		const emptyKim = computeKimIndicators({});
 		assert.equal(emptyKim.odiDeg, null);
 		assert.equal(emptyKim.apdiDeg, null);
 		assert.equal(emptyKim.combinationFactorDeg, null);
+		assert.equal(emptyKim.extractionIndexAvailable, false);
+		assert.equal(emptyKim.extractionIndexDeg, null);
 
 		const c2 = evaluateCraniovertebralAvailability();
 		assert.equal(c2.available, false);

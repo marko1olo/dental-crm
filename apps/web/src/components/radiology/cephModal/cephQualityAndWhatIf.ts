@@ -1,6 +1,13 @@
 /**
  * cephQualityAndWhatIf.ts — Pure cephalometric QA, What-If shift simulator,
- * Jarabak ratio, and Slavicek lower facial height ratio (CBCT-W5 / Oraxis CT parity).
+ * Jarabak ratio, Slavicek lower facial height ratio, Eastman & Kim indicators
+ * (CBCT-W5 / Oraxis CT parity).
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk (Oraxis developers).
+ * Source: Oraxis CT 0.4.9 (installed copy, license SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5).
+ * Full license text: research/oraxis_ct_reference/ORAXIS_MIT_LICENSE.txt
+ * Extracted spec: research/oraxis_ct_reference/extracted_specs/ceph_formulas_spec.md
  *
  * Zero DOM dependencies, zero silent fallbacks, zero NaN outputs.
  */
@@ -13,6 +20,20 @@ import {
 	type LandmarkMap,
 	type Point2D,
 } from "../../orthodontics/cephalometricMath";
+import {
+	CEPH_DOUBT_PARAMS,
+	CEPH_TYPICAL_2D_SD_MM,
+	KIM_EXTRACTION_INDEX_NORM,
+	computeCephDoubtThresholdMm,
+	computeKimExtractionIndex,
+	getCephFollowCascadeForLandmark,
+	isValidCephScale,
+	signedDistanceToLinePx,
+	type CephFollowLandmarkKey,
+	type KimExtractionZone,
+} from "./cephOraxisNorms";
+
+export * from "./cephOraxisNorms";
 
 export type CephDoubtCode =
 	| "out_of_frame"
@@ -30,6 +51,9 @@ export interface CephLandmarkDoubt {
 	readonly severity: CephDoubtSeverity;
 	readonly messageRu: string;
 	readonly distanceMm?: number | undefined;
+	readonly thresholdMm?: number | undefined;
+	readonly affectedFollowPoints?: readonly CephFollowLandmarkKey[] | undefined;
+	readonly affectedMetricsRu?: readonly string[] | undefined;
 }
 
 export interface BilateralLandmarkPair {
@@ -48,6 +72,8 @@ export interface EvaluateCephDoubtsOptions {
 	readonly scaleMmPerPixel?: number | undefined;
 	readonly bilateralPairs?: BilateralCephPairs | undefined;
 	readonly asymmetryThresholdMm?: number | undefined;
+	readonly kDoubt?: number | undefined;
+	readonly floorMm?: number | undefined;
 }
 
 interface NormalizedBounds {
@@ -151,6 +177,28 @@ function formatRuOneDecimal(value: number): string {
 	return safe.toFixed(1).replace(".", ",");
 }
 
+function buildDoubtWithCascade(
+	doubt: Omit<CephLandmarkDoubt, "affectedFollowPoints" | "affectedMetricsRu">,
+): CephLandmarkDoubt {
+	const cascade = getCephFollowCascadeForLandmark(doubt.key);
+	if (cascade.followKeys.length === 0) return doubt;
+	const otherFollowKeys = cascade.followKeys.filter((k) => k !== doubt.key);
+	const followSuffix =
+		otherFollowKeys.length > 0
+			? ` Затронет зависимые ориентиры: ${otherFollowKeys.join(", ")}.`
+			: "";
+	const metricsSuffix =
+		cascade.affectedMetricsRu.length > 0
+			? ` Пересчитаются: ${cascade.affectedMetricsRu.join(", ")}.`
+			: "";
+	return {
+		...doubt,
+		messageRu: `${doubt.messageRu}${followSuffix}${metricsSuffix}`,
+		affectedFollowPoints: cascade.followKeys,
+		affectedMetricsRu: cascade.affectedMetricsRu,
+	};
+}
+
 function isFinitePoint(pt: Point2D | undefined): pt is Point2D {
 	return Boolean(pt && Number.isFinite(pt.x) && Number.isFinite(pt.y));
 }
@@ -174,14 +222,28 @@ function buildCranialFrame(landmarks: LandmarkMap): {
 	let infX = -anteriorUnit.y;
 	let infY = anteriorUnit.x;
 
-	const refPoint = landmarks.Me ?? landmarks.Gn ?? landmarks.Pog ?? landmarks.B ?? landmarks.A;
-	if (isFinitePoint(refPoint)) {
+	const refCandidates: readonly (Point2D | undefined)[] = [
+		landmarks.Me,
+		landmarks.Gn,
+		landmarks.Pog,
+		landmarks.B,
+		landmarks.A,
+		landmarks.Go,
+		landmarks.Ls,
+		landmarks.Li,
+	];
+	let positiveVotes = 0;
+	let negativeVotes = 0;
+	for (const refPoint of refCandidates) {
+		if (!isFinitePoint(refPoint)) continue;
 		const refDot = (refPoint.x - S.x) * infX + (refPoint.y - S.y) * infY;
-		if (refDot < 0) {
-			infX = -infX;
-			infY = -infY;
-		}
-	} else if (infY < 0) {
+		if (refDot > 0) positiveVotes += 1;
+		else if (refDot < 0) negativeVotes += 1;
+	}
+	if (negativeVotes > positiveVotes) {
+		infX = -infX;
+		infY = -infY;
+	} else if (positiveVotes === 0 && negativeVotes === 0 && infY < 0) {
 		infX = -infX;
 		infY = -infY;
 	}
@@ -234,6 +296,15 @@ export function evaluateCephLandmarkDoubts(
 			? options.asymmetryThresholdMm
 			: 2.0;
 
+	const kDoubt =
+		options?.kDoubt !== undefined && Number.isFinite(options.kDoubt) && options.kDoubt > 0
+			? options.kDoubt
+			: CEPH_DOUBT_PARAMS.kDoubt;
+	const floorMm =
+		options?.floorMm !== undefined && Number.isFinite(options.floorMm) && options.floorMm >= 0
+			? options.floorMm
+			: CEPH_DOUBT_PARAMS.floorMm;
+
 	const inFrameKeys = new Set<LandmarkKey>();
 
 	for (const key of ALL_LANDMARK_KEYS) {
@@ -241,24 +312,28 @@ export function evaluateCephLandmarkDoubts(
 		if (!pt) continue;
 		const label = LANDMARK_LABELS_RU[key];
 		if (!isFinitePoint(pt)) {
-			doubts.push({
-				key,
-				code: "invalid_coordinate",
-				severity: "error",
-				messageRu: `${label}: некорректные координаты точки.`,
-			});
+			doubts.push(
+				buildDoubtWithCascade({
+					key,
+					code: "invalid_coordinate",
+					severity: "error",
+					messageRu: `${label}: некорректные координаты точки.`,
+				}),
+			);
 			continue;
 		}
 		if (
 			hasValidFrameSize &&
 			(pt.x < 0 || pt.y < 0 || pt.x > imageWidth || pt.y > imageHeight)
 		) {
-			doubts.push({
-				key,
-				code: "out_of_frame",
-				severity: "error",
-				messageRu: `${label}: Вне поля снимка.`,
-			});
+			doubts.push(
+				buildDoubtWithCascade({
+					key,
+					code: "out_of_frame",
+					severity: "error",
+					messageRu: `${label}: Вне поля снимка.`,
+				}),
+			);
 			continue;
 		}
 		inFrameKeys.add(key);
@@ -296,13 +371,21 @@ export function evaluateCephLandmarkDoubts(
 							const dyOut =
 								tNorm < env.tMin ? env.tMin - tNorm : tNorm > env.tMax ? tNorm - env.tMax : 0;
 							const deviationMm = Math.hypot(dxOut, dyOut) * frame.snLengthPx * scaleMmPerPixel;
-							doubts.push({
-								key,
-								code: "anatomical_outlier",
-								severity: "warning",
-								distanceMm: Number(deviationMm.toFixed(1)),
-								messageRu: `Далеко от типичного места: ${LANDMARK_LABELS_RU[key]} (отклонение ~${formatRuOneDecimal(deviationMm)} мм от зоны нормы).`,
+							const typicalSdMm = CEPH_TYPICAL_2D_SD_MM[key] ?? 0;
+							const thresholdMm = computeCephDoubtThresholdMm(typicalSdMm, {
+								kDoubt,
+								floorMm,
 							});
+							doubts.push(
+								buildDoubtWithCascade({
+									key,
+									code: "anatomical_outlier",
+									severity: "warning",
+									distanceMm: Number(deviationMm.toFixed(1)),
+									thresholdMm,
+									messageRu: `Далеко от типичного места: ${LANDMARK_LABELS_RU[key]} (отклонение ~${formatRuOneDecimal(deviationMm)} мм от зоны нормы, порог ${formatRuOneDecimal(thresholdMm)} мм).`,
+								}),
+							);
 						}
 					}
 				}
@@ -318,13 +401,16 @@ export function evaluateCephLandmarkDoubts(
 			const distMm = distance(pair.left, pair.right) * scaleMmPerPixel;
 			const dyMm = Math.abs(pair.left.y - pair.right.y) * scaleMmPerPixel;
 			if (distMm > asymmetryThresholdMm) {
-				doubts.push({
-					key: pairKey,
-					code: "bilateral_asymmetry",
-					severity: "warning",
-					distanceMm: Number(distMm.toFixed(1)),
-					messageRu: `${LANDMARK_LABELS_RU[pairKey]}: Левая и правая стороны разошлись на ${formatRuOneDecimal(distMm)} мм (по высоте ${formatRuOneDecimal(dyMm)} мм).`,
-				});
+				doubts.push(
+					buildDoubtWithCascade({
+						key: pairKey,
+						code: "bilateral_asymmetry",
+						severity: "warning",
+						distanceMm: Number(distMm.toFixed(1)),
+						thresholdMm: Number(asymmetryThresholdMm.toFixed(1)),
+						messageRu: `${LANDMARK_LABELS_RU[pairKey]}: Левая и правая стороны разошлись на ${formatRuOneDecimal(distMm)} мм (по высоте ${formatRuOneDecimal(dyMm)} мм).`,
+					}),
+				);
 			}
 		}
 	}
@@ -681,15 +767,26 @@ export interface KimIndicatorsResult {
 	readonly odiDeg: number | null;
 	readonly apdiDeg: number | null;
 	readonly combinationFactorDeg: number | null;
-	readonly extractionIndexAvailable: false;
+	readonly interincisalDeg: number | null;
+	readonly upperLipELineMm: number | null;
+	readonly lowerLipELineMm: number | null;
+	readonly extractionIndexDeg: number | null;
+	readonly extractionIndexZone: KimExtractionZone | null;
+	readonly extractionIndexNorm: { readonly mean: 155.9; readonly sd: 6.9 };
+	readonly extractionIndexAvailable: boolean;
 	readonly noteRu: string;
 }
 
 /**
- * Kim ODI, APDI, and Combination Factor (CF = ODI + APDI) derived from verified landmarks.
- * Does NOT fabricate Kim Extraction Index (EI) without calibrated lip/age norm tables.
+ * Kim ODI, APDI, Combination Factor (CF = ODI + APDI), and Extraction Index (EI):
+ * `EI = (ODI + APDI) + (II - 130) / 5 - (Ls + Li)` (Oraxis CT `cephclassic` parity).
+ * Returns `extractionIndexAvailable: false` and `null` whenever required landmarks or
+ * calibrated scale are missing — never fabricates lip distances or falls back silently to bony `Pog`.
  */
-export function computeKimIndicators(landmarks: LandmarkMap): KimIndicatorsResult {
+export function computeKimIndicators(
+	landmarks: LandmarkMap,
+	scaleMmPerPixel = 0.15,
+): KimIndicatorsResult {
 	const frame = buildCranialFrame(landmarks);
 	const anteriorUnit: Point2D = frame?.anteriorUnit ?? { x: 1, y: 0 };
 	const inferiorUnit: Point2D = frame?.inferiorUnit ?? { x: 0, y: 1 };
@@ -704,6 +801,10 @@ export function computeKimIndicators(landmarks: LandmarkMap): KimIndicatorsResul
 	const Or = landmarks.Or;
 	const N = landmarks.N;
 	const Pog = landmarks.Pog;
+	const Prn = landmarks.Prn;
+	const PogPrime = landmarks.Pog_prime;
+	const Ls = landmarks.Ls;
+	const Li = landmarks.Li;
 
 	const fhPitch =
 		isFinitePoint(Po) && isFinitePoint(Or)
@@ -765,13 +866,84 @@ export function computeKimIndicators(landmarks: LandmarkMap): KimIndicatorsResul
 	const combinationFactorDeg =
 		odiDeg !== null && apdiDeg !== null ? roundOneDecimal(odiDeg + apdiDeg) : null;
 
+	const hasValidScale = isValidCephScale(scaleMmPerPixel);
+	const safeBase = hasValidScale ? calculateCephalometrics(landmarks, scaleMmPerPixel) : null;
+	const interincisalDeg = safeBase
+		? getMeasurementValue(safeBase, "U1-L1")
+		: getMeasurementValue(calculateCephalometrics(landmarks, 0.15), "U1-L1");
+
+	const upperLipPx =
+		isFinitePoint(Ls) && isFinitePoint(Prn) && isFinitePoint(PogPrime)
+			? signedDistanceToLinePx(Ls, Prn, PogPrime, anteriorUnit)
+			: null;
+	const lowerLipPx =
+		isFinitePoint(Li) && isFinitePoint(Prn) && isFinitePoint(PogPrime)
+			? signedDistanceToLinePx(Li, Prn, PogPrime, anteriorUnit)
+			: null;
+
+	const upperLipELineMm =
+		hasValidScale && upperLipPx !== null ? roundOneDecimal(upperLipPx * scaleMmPerPixel) : null;
+	const lowerLipELineMm =
+		hasValidScale && lowerLipPx !== null ? roundOneDecimal(lowerLipPx * scaleMmPerPixel) : null;
+
+	const eiResult =
+		odiDeg !== null &&
+		apdiDeg !== null &&
+		interincisalDeg !== null &&
+		upperLipELineMm !== null &&
+		lowerLipELineMm !== null
+			? computeKimExtractionIndex({
+					odiDeg,
+					apdiDeg,
+					interincisalDeg,
+					upperLipELineMm,
+					lowerLipELineMm,
+				})
+			: null;
+
+	const extractionIndexNorm = {
+		mean: KIM_EXTRACTION_INDEX_NORM.mean,
+		sd: KIM_EXTRACTION_INDEX_NORM.sd,
+	} as const;
+
+	if (eiResult) {
+		return {
+			odiDeg,
+			apdiDeg,
+			combinationFactorDeg,
+			interincisalDeg,
+			upperLipELineMm,
+			lowerLipELineMm,
+			extractionIndexDeg: eiResult.value,
+			extractionIndexZone: eiResult.zone,
+			extractionIndexNorm,
+			extractionIndexAvailable: true,
+			noteRu: eiResult.labelRu,
+		};
+	}
+
+	const missing: string[] = [];
+	if (odiDeg === null) missing.push("ODI");
+	if (apdiDeg === null) missing.push("APDI");
+	if (interincisalDeg === null) missing.push("II (резцы U1/L1)");
+	if (!hasValidScale) missing.push("масштаб (мм/пикс.)");
+	if (!isFinitePoint(Prn)) missing.push("Prn");
+	if (!isFinitePoint(PogPrime)) missing.push("Pog'");
+	if (!isFinitePoint(Ls)) missing.push("Ls");
+	if (!isFinitePoint(Li)) missing.push("Li");
+
 	return {
 		odiDeg,
 		apdiDeg,
 		combinationFactorDeg,
+		interincisalDeg,
+		upperLipELineMm,
+		lowerLipELineMm,
+		extractionIndexDeg: null,
+		extractionIndexZone: null,
+		extractionIndexNorm,
 		extractionIndexAvailable: false,
-		noteRu:
-			"Индекс удаления Кима (EI) не вычисляется без возрастных и мягкотканных таблиц: доступны точные ODI, APDI и сумма CF.",
+		noteRu: `Индекс удаления Кима (EI) не вычислен — не хватает данных: ${missing.join(", ")}. Доступны ODI, APDI и сумма CF.`,
 	};
 }
 
