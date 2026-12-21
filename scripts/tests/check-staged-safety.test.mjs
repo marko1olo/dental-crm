@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import {
 	analyzeDiff,
@@ -7,6 +10,7 @@ import {
 	checkBaselineDiff,
 	checkCssCommentBalance,
 	checkDenteButtonIconChildren,
+	checkDirCssCollisionInDiff,
 	checkDirtyDraftClobber,
 	checkGateCeilingInflation,
 	checkLowModalZIndexCss,
@@ -1723,4 +1727,157 @@ test("Hardening 7: ANTI_BLIND_Z_INDEX_OUT_OF_RANGE catches Tailwind z-[300+] and
 	assert.match(coaching, /БЕЗ ТИХИХ `\.catch\(\)`/);
 	assert.match(coaching, /ОШИБКИ БЕЗ ТЕХКОДОВ/);
 	assert.match(coaching, /ШКАЛА Z-INDEX/);
+});
+
+test("Gates Inquisition (A-F): blocks dir/css collision, fake requisites/doctor fallback, unverified header read, 1-arg RBAC, env role override, cartoon emoji, ISO date, and GET KKT side-effects with 0 FP on tests/clean code", () => {
+	// (A) Directory vs sibling .css collision (5ea923d2e1)
+	const tmpRoot = mkdtempSync(path.join(tmpdir(), "dente-staged-dir-css-"));
+	try {
+		mkdirSync(path.join(tmpRoot, "apps/web/src/components/catalog/pricelist/servicePricelist"), { recursive: true });
+		writeFileSync(path.join(tmpRoot, "apps/web/src/components/catalog/pricelist/servicePricelist/index.ts"), "export const a = 1;\n", "utf8");
+		writeFileSync(path.join(tmpRoot, "apps/web/src/components/catalog/pricelist/servicePricelist.css"), ".x {}\n", "utf8");
+		const badDiff = diffWith(
+			"apps/web/src/components/catalog/pricelist/servicePricelistEngine.ts",
+			'export * from "./servicePricelist";',
+		);
+		const colHits = checkDirCssCollisionInDiff(badDiff, tmpRoot);
+		assert.equal(colHits.length, 1);
+		assert.equal(colHits[0].pattern.rule, "ANTI_BLIND_DIR_CSS_IMPORT_COLLISION");
+
+		const goodDiff = diffWith(
+			"apps/web/src/components/catalog/pricelist/servicePricelistEngine.ts",
+			'export * from "./servicePricelist/index";',
+		);
+		assert.deepEqual(checkDirCssCollisionInDiff(goodDiff, tmpRoot), []);
+	} finally {
+		rmSync(tmpRoot, { recursive: true, force: true });
+	}
+
+	// (B) Fake clinic requisites & doctor fallback: prod FAILS, tests & placeholder & comparison PASS
+	assert.ok(
+		hits("apps/web/src/components/prescriptions/PrescriptionStudioModal.tsx", 'const addr = "ул. Большая Полянка, д. 10";').includes(
+			"ANTI_BLIND_FAKE_CLINIC_ADDRESS",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/prescriptions/PrescriptionStudioModal.tsx", 'const ogrn = "ОГРН 1157746123456";').includes(
+			"ANTI_BLIND_FAKE_CLINIC_ADDRESS",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/prescriptions/PrescriptionStudioModal.tsx", 'const reg = "К-4821";').includes(
+			"ANTI_BLIND_FAKE_CLINIC_ADDRESS",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/prescriptions/PrescriptionStudioModal.tsx", 'const doctorName = props.doctor || "Лечащий врач";').includes(
+			"ANTI_BLIND_FAKE_DOCTOR_FALLBACK",
+		),
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/prescriptions/__tests__/noFakeReqs.test.ts", 'assert.ok(!html.includes("Большая Полянка") && !html.includes("1157746123456") && !html.includes("К-4821"));'),
+		[],
+		"Regression tests asserting absence of fake requisites MUST NOT false-positive",
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/radiology/HotFolderIntakeModal.tsx", 'const hasRealDoctor = Boolean(doctorName && doctorName !== "Лечащий врач");'),
+		[],
+		"Equality comparison !== 'Лечащий врач' must NOT false-positive",
+	);
+
+	// (C) allowUnverifiedHeaderRead: true & 1-arg evaluateClinicalAccess(role)
+	assert.ok(
+		hits("apps/api/src/routes/patients.ts", "authOptions: { allowUnverifiedHeaderRead: true },").includes(
+			"ANTI_BLIND_UNVERIFIED_HEADER_READ",
+		),
+	);
+	assert.deepEqual(
+		hits("apps/api/src/routes/__tests__/authPerimeter.test.ts", "assert.ok(!src.includes('allowUnverifiedHeaderRead: true'));"),
+		[],
+	);
+	assert.ok(
+		hits("apps/api/src/routes/patients.ts", "const ok = evaluateClinicalAccess(role);").includes(
+			"ANTI_BLIND_ONE_ARG_CLINICAL_ACCESS",
+		),
+	);
+	assert.deepEqual(
+		hits("apps/api/src/routes/patients.ts", 'const ok = evaluateClinicalAccess(principal, "patients.read");'),
+		[],
+	);
+
+	// (D) Env-sniff role substitution in routes
+	assert.ok(
+		hits("apps/api/src/routes/billing.ts", 'const role = process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : "guest";').includes(
+			"ANTI_BLIND_ENV_ROLE_OVERRIDE",
+		),
+	);
+	assert.deepEqual(
+		hits("apps/api/src/routes/billing.ts", 'const mode = process.env.FISCAL_MODE === "cloud" ? "cloud" : "local";'),
+		[],
+	);
+
+	// (E) Cartoon emoji, raw ISO date in JSX, 0.035 мм/пикс
+	assert.ok(
+		hits("apps/web/src/components/layout/Sidebar.tsx", "<span>🚀 Запуск: 3 из 5</span>").includes(
+			"ANTI_BLIND_CARTOON_EMOJI_UI",
+		),
+	);
+	assert.deepEqual(hits("apps/web/src/components/layout/Sidebar.tsx", "<span>Запуск: 3 из 5</span>"), []);
+	assert.ok(
+		hits("apps/web/src/components/patients/Card.tsx", "<span>1988-04-12</span>").includes(
+			"ANTI_BLIND_RAW_ISO_DATE_JSX",
+		),
+	);
+	assert.deepEqual(hits("apps/web/src/components/patients/Card.tsx", "<span>12.04.1988</span>"), []);
+	assert.ok(
+		hits("apps/web/src/components/radiology/Rvg.tsx", 'const label = "Калибровка: 0.035 мм/пикс";').includes(
+			"ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
+		),
+	);
+
+	// (F) GET hardware side-effect (printXReport inside GET vs POST)
+	const badGetDiff = [
+		"diff --git a/apps/api/src/routes/fiscal/kktRoutes.ts b/apps/api/src/routes/fiscal/kktRoutes.ts",
+		"--- a/apps/api/src/routes/fiscal/kktRoutes.ts",
+		"+++ b/apps/api/src/routes/fiscal/kktRoutes.ts",
+		"@@ -1,0 +1,5 @@",
+		'+defineTenantQuery(app, {',
+		'+  method: "GET",',
+		'+  path: "/api/fiscal/x-report",',
+		"+  handler: async () => await printXReport(),",
+		"+});",
+	].join("\n");
+	assert.ok(
+		analyzeDiff(badGetDiff).some((v) => v.pattern.rule === "ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT"),
+		"GET calling printXReport() must trigger ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT",
+	);
+
+	const goodPostDiff = [
+		"diff --git a/apps/api/src/routes/fiscal/kktRoutes.ts b/apps/api/src/routes/fiscal/kktRoutes.ts",
+		"--- a/apps/api/src/routes/fiscal/kktRoutes.ts",
+		"+++ b/apps/api/src/routes/fiscal/kktRoutes.ts",
+		"@@ -1,0 +1,5 @@",
+		'+defineTenantMutation(app, {',
+		'+  method: "POST",',
+		'+  path: "/api/fiscal/x-report",',
+		"+  handler: async () => await printXReport(),",
+		"+});",
+	].join("\n");
+	assert.equal(
+		analyzeDiff(goodPostDiff).some((v) => v.pattern.rule === "ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT"),
+		false,
+		"POST calling printXReport() must NOT trigger ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT",
+	);
+
+	// Adaptive coaching includes all new rules
+	const coaching = buildAdaptiveDiffCoaching([
+		{ pattern: { gateKey: "DYNAMIC_IMPORTS", rule: "ANTI_BLIND_DIR_CSS_IMPORT_COLLISION" } },
+		{ pattern: { gateKey: "ROUTE_FACTORIES_AND_RLS", rule: "ANTI_BLIND_UNVERIFIED_HEADER_READ" } },
+		{ pattern: { gateKey: "ROUTE_FACTORIES_AND_RLS", rule: "ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT" } },
+		{ pattern: { gateKey: "UI_COPY_AND_BUTTON_PURITY", rule: "ANTI_BLIND_CARTOON_EMOJI_UI" } },
+	]).join("\n");
+	assert.match(coaching, /КОЛЛИЗИЯ DIR\/CSS/);
+	assert.match(coaching, /RBAC \/ AUTH PERIMETER/);
+	assert.match(coaching, /READ-ONLY GET/);
+	assert.match(coaching, /ЧИСТОТА UI И БЛАНКОВ/);
 });

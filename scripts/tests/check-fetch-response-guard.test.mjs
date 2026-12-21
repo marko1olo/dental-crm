@@ -20,13 +20,48 @@ const ts = require("typescript");
 import {
 	accessesDtoEnvelope,
 	loadFetchEnvelopeAllowlist,
+	runFetchResponseGuard,
 } from "../check-fetch-response-guard.mjs";
 
-test("loadFetchEnvelopeAllowlist: корректно загружает список legacy backlog", () => {
+test("loadFetchEnvelopeAllowlist: legacy_backlog полностью выжжен до 0 и не должен расти", () => {
 	const allowlist = loadFetchEnvelopeAllowlist();
 	assert.ok(allowlist);
 	assert.ok(Array.isArray(allowlist.legacy_backlog));
-	assert.ok(allowlist.legacy_backlog.length > 0, "legacy_backlog должен содержать список легаси-файлов");
+	assert.equal(
+		allowlist.legacy_backlog.length,
+		0,
+		`legacy_backlog должен оставаться пустым (0), а найдено: ${allowlist.legacy_backlog.join(", ")}`,
+	);
+});
+
+test("runFetchResponseGuard: ловит globalThis.fetch и window.fetch без проверки res.ok и пропускает чистый код", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-fetch-guard-"));
+	try {
+		const allowFile = path.join(dir, "allow.json");
+		fs.writeFileSync(allowFile, JSON.stringify({ legacy_backlog: [] }), "utf8");
+
+		const badFile = path.join(dir, "bad.ts");
+		fs.writeFileSync(
+			badFile,
+			[
+				'export async function loadGlobal() { const r = await globalThis.fetch("/api/x"); return await r.json(); }',
+				'export async function loadWin() { const r = await window.fetch("/api/y"); return await r.json(); }',
+			].join("\n"),
+			"utf8",
+		);
+		assert.equal(runFetchResponseGuard({ roots: [dir], allowlistPath: allowFile }), 1);
+
+		fs.unlinkSync(badFile);
+		const cleanFile = path.join(dir, "clean.ts");
+		fs.writeFileSync(
+			cleanFile,
+			'export async function loadOk() { const r = await globalThis.fetch("/api/x"); if (!r.ok) throw new Error("fail"); return unwrapApiEnvelope(await r.json()); }',
+			"utf8",
+		);
+		assert.equal(runFetchResponseGuard({ roots: [dir], allowlistPath: allowFile }), 0);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("accessesDtoEnvelope: распознаёт распаковку конверта через res.data или destructuring { data }", () => {

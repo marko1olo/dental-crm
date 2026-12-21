@@ -223,6 +223,11 @@ export function scanSourceForSuperuserBypass(rel, content) {
 			isUnsafeSuperuserBypassGucString(node)
 		) {
 			pushHit(node, "raw_guc");
+		} else if (ts.isTemplateExpression(node)) {
+			const joined = [node.head.text, ...node.templateSpans.map((sp) => `\${}${sp.literal.text}`)].join("");
+			if (isUnsafeSuperuserBypassGucString({ text: joined, parent: node.parent })) {
+				pushHit(node, "raw_guc_template");
+			}
 		}
 		ts.forEachChild(node, visit);
 	}
@@ -235,6 +240,48 @@ function scanFileForSuperuserBypass(filePath) {
 	const rel = toRelPosix(filePath);
 	if (EXCLUDED_FILES.has(rel)) return [];
 	return scanSourceForSuperuserBypass(rel, readFileSync(filePath, "utf8"));
+}
+
+export function evaluateSuperuserBypassHits(allHits, { resolverExists = true } = {}) {
+	const byFile = {};
+	for (const hit of allHits) {
+		if (!byFile[hit.file]) byFile[hit.file] = [];
+		byFile[hit.file].push(hit.line);
+	}
+
+	const b7bViolations = allHits.filter((h) => B7B_ZERO_BYPASS_FILES.has(h.file));
+	const resolverAllHits = allHits.filter((h) => h.file === SINGLE_DOOR_RESOLVER_FILE);
+	const resolverDisallowedHits = resolverAllHits.filter(
+		(h) => h.fn !== SINGLE_DOOR_ALLOWED_FUNCTION || h.kind !== "direct",
+	);
+	const outsideResolverHits = allHits.filter(
+		(h) => h.file !== SINGLE_DOOR_RESOLVER_FILE,
+	);
+	const rawGucViolations = allHits.filter(
+		(h) => h.kind === "raw_guc" || h.kind === "raw_guc_template",
+	);
+
+	const summary = {
+		totalCalls: allHits.length,
+		uniqueFiles: Object.keys(byFile).length,
+		inPublicTokenResolver: resolverAllHits.length,
+		resolverDisallowed: resolverDisallowedHits.length,
+		resolverExists,
+		outsidePublicTokenResolver: outsideResolverHits.length,
+		rawGucViolations: rawGucViolations.length,
+		b7bClearedViolations:
+			b7bViolations.length + resolverDisallowedHits.length + rawGucViolations.length,
+		byFile,
+	};
+
+	return {
+		summary,
+		b7bViolations,
+		resolverAllHits,
+		resolverDisallowedHits,
+		outsideResolverHits,
+		rawGucViolations,
+	};
 }
 
 function runSelfTests() {
@@ -267,6 +314,11 @@ function runSelfTests() {
 		{
 			name: "catches raw app.superuser_bypass GUC enable string outside rls.ts",
 			code: 'export const q = "SET LOCAL app.superuser_bypass = \'on\'";',
+			expectedMin: 1,
+		},
+		{
+			name: "catches interpolated template literal app.superuser_bypass GUC smuggling",
+			code: 'export const q = (v: string) => `SET LOCAL app.superuser_bypass = \'${v}\'`;',
 			expectedMin: 1,
 		},
 		{
@@ -303,6 +355,17 @@ function runSelfTests() {
 			throw new Error(`self-test failed (${tc.name}): expected >=${tc.expectedMin}, got ${res.length}`);
 		}
 	}
+	// Verify evaluation pipeline fails closed on interpolated template GUC smuggling (prevents filter drift)
+	const tplHits = scanSourceForSuperuserBypass(
+		"apps/api/src/routes/__selftest.ts",
+		'export const q = (v: string) => `SET LOCAL app.superuser_bypass = \'${v}\'`;',
+	);
+	const tplEval = evaluateSuperuserBypassHits(tplHits, { resolverExists: true });
+	if (tplEval.rawGucViolations.length !== 1 || tplEval.summary.b7bClearedViolations !== 1) {
+		throw new Error(
+			`self-test failed (raw_guc_template enforcement): expected rawGuc=1 & b7bCleared=1, got rawGuc=${tplEval.rawGucViolations.length}, b7bCleared=${tplEval.summary.b7bClearedViolations}`,
+		);
+	}
 }
 
 function main() {
@@ -320,35 +383,14 @@ function main() {
 		allHits.push(...scanFileForSuperuserBypass(f));
 	}
 
-	const byFile = {};
-	for (const hit of allHits) {
-		if (!byFile[hit.file]) byFile[hit.file] = [];
-		byFile[hit.file].push(hit.line);
-	}
-
-	const b7bViolations = allHits.filter((h) => B7B_ZERO_BYPASS_FILES.has(h.file));
-	const resolverAllHits = allHits.filter((h) => h.file === SINGLE_DOOR_RESOLVER_FILE);
-	const resolverDisallowedHits = resolverAllHits.filter(
-		(h) => h.fn !== SINGLE_DOOR_ALLOWED_FUNCTION || h.kind !== "direct",
-	);
 	const resolverExists = existsSync(path.join(REPO_ROOT, SINGLE_DOOR_RESOLVER_FILE));
-	const outsideResolverHits = allHits.filter(
-		(h) => h.file !== SINGLE_DOOR_RESOLVER_FILE,
-	);
-	const rawGucViolations = allHits.filter((h) => h.kind === "raw_guc");
-
-	const summary = {
-		totalCalls: allHits.length,
-		uniqueFiles: Object.keys(byFile).length,
-		inPublicTokenResolver: resolverAllHits.length,
-		resolverDisallowed: resolverDisallowedHits.length,
-		resolverExists,
-		outsidePublicTokenResolver: outsideResolverHits.length,
-		rawGucViolations: rawGucViolations.length,
-		b7bClearedViolations:
-			b7bViolations.length + resolverDisallowedHits.length + rawGucViolations.length,
-		byFile,
-	};
+	const {
+		summary,
+		b7bViolations,
+		resolverDisallowedHits,
+		outsideResolverHits,
+		rawGucViolations,
+	} = evaluateSuperuserBypassHits(allHits, { resolverExists });
 
 	if (isJson) {
 		console.log(JSON.stringify({ summary, hits: allHits }, null, 2));
@@ -401,4 +443,10 @@ function main() {
 	}
 }
 
-main();
+const isDirectCli =
+	process.argv[1] &&
+	path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectCli) {
+	main();
+}

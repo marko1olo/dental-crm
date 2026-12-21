@@ -44,6 +44,19 @@ export const DEFAULT_SCAN_ROOTS = [
 	"apps/web/src/components/imaging",
 	"apps/web/src/components/clinicalAiPersonalize",
 	"apps/web/src/hooks/domains/documents",
+	"apps/web/src/components/copilot",
+	"apps/web/src/services/ai",
+	"apps/web/src/components/portal",
+	"apps/web/src/components/print",
+	"apps/web/src/components/documents",
+	"apps/web/src/components/prescriptions",
+	"apps/web/src/components/visit",
+	"apps/web/src/components/patients",
+	"apps/api/src/routes/agent",
+	"apps/api/src/routes/documents",
+	"apps/api/src/routes/prescriptions",
+	"apps/api/src/services/documents",
+	"apps/api/src/services/telegram",
 ];
 
 export const PRESENTATION_SCAN_ROOTS = [
@@ -53,6 +66,9 @@ export const PRESENTATION_SCAN_ROOTS = [
 	"apps/api/src/routes/analytics",
 	"apps/web/src/utils/demoModeModules",
 	"apps/api/src/documents/templates/renderUtilsModules",
+	"apps/web/src/components/print",
+	"apps/web/src/components/documents",
+	"apps/web/src/components/prescriptions",
 ];
 
 export const MED_DEVICE_REDLINE_RULES = [
@@ -73,8 +89,8 @@ export const MED_DEVICE_REDLINE_RULES = [
 	},
 	{
 		id: "redline-ai-diagnostics-marketing",
-		pattern: /ИИ-диагностик[аиеуой]/i,
-		message: "Запрещённая формулировка «ИИ-диагностика» — признак медизделия без РУ (MINE-10).",
+		pattern: /(?:ИИ[\s-]+диагностик[аиеуой]|ИИ[\s-]+диагноз(?![а-яё])|диагноз\s+от\s+ИИ)/i,
+		message: "Запрещённая формулировка «ИИ-диагностика» / «диагноз от ИИ» — признак медизделия без РУ (MINE-10).",
 	},
 	{
 		id: "redline-edentulous-fake-reference",
@@ -145,6 +161,22 @@ function collectSourceFiles(absDir, out = []) {
 	return out;
 }
 
+function collapseStringConcatPreservingLines(text) {
+	// Collapse `"ИИ-" + "диагностика"` / `'Клиническое ' +\n 'заключение ИИ'` without shifting line count
+	return text.replace(/["'`]\s*\+\s*["'`]/g, (match) => {
+		const newlines = match.match(/\n/g);
+		return newlines ? newlines.join("") : "";
+	});
+}
+
+function lineNumberAtIndex(text, index) {
+	let line = 1;
+	for (let i = 0; i < index && i < text.length; i++) {
+		if (text.charCodeAt(i) === 10) line += 1;
+	}
+	return line;
+}
+
 export function auditMedDeviceRedlines({
 	rootDir = process.cwd(),
 	scanRoots = DEFAULT_SCAN_ROOTS,
@@ -164,10 +196,13 @@ export function auditMedDeviceRedlines({
 			(root) => relPath === root || relPath.startsWith(`${root}/`),
 		);
 		const rulesForFile = isPresentation ? MED_DEVICE_REDLINE_RULES : REDLINE_PHRASE_RULES;
+		const seenRuleLines = new Set();
+
 		for (let i = 0; i < lines.length; i++) {
 			const line = lines[i] ?? "";
 			for (const rule of rulesForFile) {
 				if (rule.pattern.test(line)) {
+					seenRuleLines.add(`${rule.id}:${i + 1}`);
 					violations.push({
 						ruleId: rule.id,
 						path: relPath,
@@ -176,6 +211,28 @@ export function auditMedDeviceRedlines({
 						message: rule.message,
 					});
 				}
+			}
+		}
+
+		// Anti-bypass pass: catch multiline splits ("Клиническое\nзаключение ИИ") and string concatenation ("ИИ-" + "диагностика")
+		const collapsed = collapseStringConcatPreservingLines(text);
+		for (const rule of rulesForFile) {
+			const flags = rule.pattern.flags.includes("g")
+				? rule.pattern.flags
+				: `${rule.pattern.flags}g`;
+			const globalRe = new RegExp(rule.pattern.source, flags);
+			for (const match of collapsed.matchAll(globalRe)) {
+				const ln = lineNumberAtIndex(collapsed, match.index ?? 0);
+				const key = `${rule.id}:${ln}`;
+				if (seenRuleLines.has(key)) continue;
+				seenRuleLines.add(key);
+				violations.push({
+					ruleId: rule.id,
+					path: relPath,
+					line: ln,
+					snippet: (lines[ln - 1] ?? match[0]).trim().slice(0, 140),
+					message: `${rule.message} [обнаружен обход переносом/конкатенацией]`,
+				});
 			}
 		}
 	}

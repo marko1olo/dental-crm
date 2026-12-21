@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe("MINE-11: check-model-licenses gate", () => {
-	it("1. Passes on live repository after toxic ONNX detox (0 unregistered or AGPL artifacts)", () => {
+	it("1. Passes on live repository and actually audits runtime model catalogs (never scanned=0 paper-green)", () => {
 		const res = auditModelLicenses({ rootDir: process.cwd() });
 		assert.equal(
 			res.ok,
@@ -31,6 +31,8 @@ describe("MINE-11: check-model-licenses gate", () => {
 			`Expected live repository to pass check-model-licenses, got violations: ${JSON.stringify(res.violations)}`,
 		);
 		assert.equal(res.scannedFiles, 0);
+		assert.ok(res.scannedCatalogs >= 2, `Expected >=2 runtime model catalogs scanned, got ${res.scannedCatalogs}`);
+		assert.ok(res.auditedCatalogModels >= 10, `Expected >=10 catalog models audited, got ${res.auditedCatalogModels}`);
 	});
 
 	it("2. Rejects any unregistered .onnx, .gguf, or .bin artifact", () => {
@@ -97,5 +99,55 @@ describe("MINE-11: check-model-licenses gate", () => {
 		const badShaRes = auditModelLicenses({ rootDir: root });
 		assert.equal(badShaRes.ok, false);
 		assert.ok(badShaRes.violations.some((v) => v.code === "MANIFEST_SHA256_MISMATCH"));
+	});
+
+	it("5. Audits model catalogs for disallowed/toxic licenses, reintroduced detoxed artifacts, and .safetensors weights", () => {
+		const root = makeTempRepo();
+		fs.writeFileSync(
+			path.join(root, "MODEL_LICENSE_MANIFEST.json"),
+			JSON.stringify({
+				schemaVersion: "1.0.0",
+				models: [],
+				detoxedArtifacts: [{ path: "apps/api/data/models/opg/abychkov_fdi.onnx", license: "AGPL-3.0" }],
+			}),
+			"utf8",
+		);
+		fs.mkdirSync(path.join(root, "electron/src/stt"), { recursive: true });
+		fs.writeFileSync(
+			path.join(root, "electron/src/stt/sttCatalog.cjs"),
+			`
+			const MODELS = [
+				{ id: "bad-agpl", license: "AGPL-3.0", cdnUrl: "https://example.org/abychkov_fdi.onnx" },
+				{ id: "bad-yolo", license: "MIT", huggingFaceRepo: "ultralytics/yolov8" },
+			];
+			`,
+			"utf8",
+		);
+		fs.writeFileSync(path.join(root, "electron/src/stt/unregistered.safetensors"), Buffer.from("weights"));
+
+		const badRes = auditModelLicenses({ rootDir: root });
+		assert.equal(badRes.ok, false);
+		const codes = new Set(badRes.violations.map((v) => v.code));
+		assert.ok(codes.has("CATALOG_DISALLOWED_MODEL_LICENSE"));
+		assert.ok(codes.has("CATALOG_TOXIC_LICENSE_REFERENCE"));
+		assert.ok(codes.has("DETOXED_MODEL_REINTRODUCED"));
+		assert.ok(codes.has("UNREGISTERED_MODEL_ARTIFACT"));
+
+		// Clean catalog with permissive license & ternary guard must pass with 0 FP
+		fs.rmSync(path.join(root, "electron/src/stt/unregistered.safetensors"));
+		fs.writeFileSync(
+			path.join(root, "electron/src/stt/sttCatalog.cjs"),
+			`
+			// AGPL forbidden by policy
+			const MODELS = [{ id: "whisper-tiny", license: "MIT", cdnUrl: "https://example.org/whisper.onnx" }];
+			const msg = (pkg) => \`license '\${pkg && pkg.license ? pkg.license : "missing"}'\`;
+			module.exports = { MODELS, msg };
+			`,
+			"utf8",
+		);
+		const cleanRes = auditModelLicenses({ rootDir: root });
+		assert.equal(cleanRes.ok, true, `Clean catalog must pass, got: ${JSON.stringify(cleanRes.violations)}`);
+		assert.equal(cleanRes.scannedCatalogs, 1);
+		assert.equal(cleanRes.auditedCatalogModels, 1);
 	});
 });

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "DENTE Frontend UI Purity & UI Kit Migration Ratchet (purity stays 0; UI Kit migration ceilings only fall).",
-  "updatedAt": "2026-12-14T12:30:02.233Z",
+  "updatedAt": "2026-12-20T22:44:55.100Z",
   "limits": {
     "circus_or_neon_button": 0,
     "table_row_primary_fence": 0,
@@ -21,6 +21,8 @@
     "ui_cyrillic_ampersand": 0,
     "ui_button_ascii_arrow": 0,
     "ui_broken_plural": 0,
+    "ui_cartoon_emoji": 0,
+    "ui_raw_iso_date": 0,
     "all_caps_ui_text": 0,
     "hardcoded_bg_white_ui": 0,
     "segmented_primary_abuse": 0,
@@ -28,15 +30,20 @@
     "swallowed_fetch_or_json_fallback": 0,
     "browser_blocking_dialog": 0,
     "duplicate_format_kopecks_clone": 0,
-    "raw_button_outside_ui_kit": 284,
+    "raw_button_outside_ui_kit": 0,
     "raw_table_outside_ui_kit": 0,
-    "raw_input_outside_ui_kit": 340,
-    "raw_checkbox_radio_outside_ui_kit": 154,
-    "raw_select_outside_ui_kit": 109,
-    "raw_textarea_outside_ui_kit": 134,
-    "raw_slider_date_file_outside_ui_kit": 86,
-    "raw_modal_overlay_outside_ui_kit": 52,
+    "raw_input_outside_ui_kit": 0,
+    "raw_checkbox_radio_outside_ui_kit": 0,
+    "raw_select_outside_ui_kit": 0,
+    "raw_textarea_outside_ui_kit": 0,
+    "raw_slider_date_file_outside_ui_kit": 2,
+    "raw_modal_overlay_outside_ui_kit": 0,
     "inline_style_token_bypass": 0,
-    "clinical_admin_secret_leak": 0
+    "clinical_admin_secret_leak": 0,
+    "web_kopecks_div_100": 0,
+    "web_blind_json_parse_as": 0,
+    "css_monster_zindex": 0,
+    "css_uppercase": 79,
+    "css_important": 4693
   }
 }

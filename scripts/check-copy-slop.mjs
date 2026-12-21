@@ -211,6 +211,14 @@ export const COPY_RULES = [
 		fix: "Замени заумное слово простым русским («уточнить», «удобный», «сразу», «преобладать», «упорядочить», «простой», «предоплата», «скрытый», «внедрение»).",
 	},
 	{
+		id: "cartoon_emoji_in_ui",
+		severity: "error",
+		scope: "ui",
+		allowAscii: true,
+		re: /[🚀🎉🔥🥳🤩💯🦄]/u,
+		fix: "Убери мультяшный эмодзи из боевого медицинского UI — используй монохромную Lucide-иконку `w-4 h-4 currentColor`.",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,

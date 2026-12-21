@@ -19,7 +19,7 @@
  * поставить в гейт.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
@@ -214,30 +214,119 @@ export function checkBrokenDynamicImports(files) {
 	return { broken, checked };
 }
 
+const SIBLING_STYLE_ASSET_EXTS = [".css", ".scss", ".less"];
+const SIBLING_CODE_EXTS = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"];
+
+const PREEXISTING_DIR_CSS_COLLISION_DEBT = new Set([
+	"apps/web/src/components/radiology/HotFolderIntakeModal.tsx",
+]);
+
+/**
+ * Коллизия «папка `./dir/` + соседний файл `./dir.css`» при бесрасширенном импорте/реэкспорте
+ * (`export * from "./dir"` / `import ... from "./dir"` / `import("./dir")`).
+ * TypeScript (tsc) разрешает `./dir/index.ts`, а esbuild/Vite сначала находит `./dir.css`,
+ * из-за чего production build падает на чистом typecheck (боевой инцидент 5ea923d2e1).
+ */
+export function checkDirectorySiblingAssetCollisions(files, options = {}) {
+	const rootDir = options.rootDir || repoRoot;
+	const preexistingDebt =
+		options.preexistingDebt instanceof Set ? options.preexistingDebt : new Set();
+	const collisions = [];
+	const debtWarnings = [];
+	const relSpecRe =
+		/(?:\bfrom\s+["'`](\.\.?\/[^"'`\n]+)["'`]|\bimport\s*\(\s*["'`](\.\.?\/[^"'`\n]+)["'`]\s*\))/g;
+
+	for (const file of files) {
+		if (!existsSync(file)) continue;
+		let text;
+		try {
+			text = readFileSync(file, "utf8");
+		} catch (_) {
+			continue;
+		}
+		const code = text
+			.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+			.replace(/(^|[^:])\/\/.*$/gm, "$1");
+		const relFile = relative(rootDir, resolve(file)).replace(/\\/g, "/");
+
+		for (const match of code.matchAll(relSpecRe)) {
+			const specifier = match[1] || match[2];
+			if (!specifier || extname(specifier)) continue;
+			const base = resolve(dirname(file), specifier);
+			let isDir = false;
+			try {
+				isDir = existsSync(base) && statSync(base).isDirectory();
+			} catch (_) {
+				isDir = false;
+			}
+			if (!isDir) continue;
+			const styleExt = SIBLING_STYLE_ASSET_EXTS.find((ext) => existsSync(`${base}${ext}`));
+			if (!styleExt) continue;
+			const hasCodeSibling = SIBLING_CODE_EXTS.some((ext) => existsSync(`${base}${ext}`));
+			if (hasCodeSibling) continue;
+
+			const line = code.slice(0, match.index).split("\n").length;
+			const entry = {
+				file: relFile,
+				line,
+				specifier,
+				siblingAsset: `${specifier}${styleExt}`,
+				message: `Коллизия esbuild/Vite: бесрасширенный импорт/реэкспорт "${specifier}" указывает на папку рядом с "${specifier}${styleExt}". Замените на "${specifier}/index" или переименуйте CSS-файл!`,
+			};
+			if (preexistingDebt.has(relFile)) {
+				debtWarnings.push(entry);
+			} else {
+				collisions.push(entry);
+			}
+		}
+	}
+
+	return { collisions, debtWarnings };
+}
+
 export function runDynamicImportChecks(options = {}) {
 	const files = options.files || ROOTS.flatMap((root) => (existsSync(root) ? sources(root) : []));
 	const webFiles = options.webFiles || (existsSync("apps/web/src") ? sources("apps/web/src") : []);
 	const allowlist = options.allowlist || loadRawLazyAllowlist(options.allowlistPath);
+	const usePreexistingDebt = !options.strict && !options.files;
 
 	const { broken, checked } = checkBrokenDynamicImports(files);
 	const rawLazyViolations = checkRawLazyUsage(webFiles, allowlist);
+	const { collisions: dirAssetCollisions, debtWarnings: dirAssetDebtWarnings } =
+		checkDirectorySiblingAssetCollisions(files, {
+			rootDir: options.rootDir || repoRoot,
+			preexistingDebt: usePreexistingDebt ? PREEXISTING_DIR_CSS_COLLISION_DEBT : new Set(),
+		});
 
 	return {
-		passed: broken.length === 0 && rawLazyViolations.length === 0,
+		passed:
+			broken.length === 0 &&
+			rawLazyViolations.length === 0 &&
+			dirAssetCollisions.length === 0,
 		broken,
 		checked,
 		filesCount: files.length,
 		rawLazyViolations,
+		dirAssetCollisions,
+		dirAssetDebtWarnings,
 	};
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	const result = runDynamicImportChecks();
+	const isStrict = process.argv.includes("--strict");
+	const result = runDynamicImportChecks({ strict: isStrict });
 
 	console.log(`файлов просмотрено:            ${result.filesCount}`);
 	console.log(`динамических импортов найдено:  ${result.checked}`);
 	console.log(`ведут в несуществующий файл:    ${result.broken.length}`);
 	console.log(`невалидных сырых React.lazy:    ${result.rawLazyViolations.length}`);
+	console.log(`коллизий папка vs sibling .css: ${result.dirAssetCollisions.length}`);
+
+	if (result.dirAssetDebtWarnings.length > 0) {
+		console.warn(
+			`⚠ PREEXISTING DIR/CSS COLLISION DEBT (${result.dirAssetDebtWarnings.length}): ${result.dirAssetDebtWarnings.map((c) => `${c.file}:${c.line} (${c.specifier} vs ${c.siblingAsset})`).join(", ")}`,
+		);
+	}
 
 	if (result.broken.length > 0) {
 		console.log(
@@ -258,12 +347,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		}
 	}
 
+	if (result.dirAssetCollisions.length > 0) {
+		console.error(
+			`\n❌ НАЙДЕНЫ КОЛЛИЗИИ ПАПКА vs SIBLING .CSS (${result.dirAssetCollisions.length} шт):`,
+		);
+		for (const item of result.dirAssetCollisions) {
+			console.error(`  - ${item.file}:${item.line} (${item.specifier} <-> ${item.siblingAsset})`);
+			console.error(`    ${item.message}`);
+		}
+	}
+
 	if (!result.passed) {
 		printFailureManifesto("DYNAMIC_IMPORTS", {
-			details: `Найдено ${result.broken.length} битых динамических импортов и ${result.rawLazyViolations.length} сырых React.lazy.`,
+			details: `Найдено ${result.broken.length} битых динамических импортов, ${result.rawLazyViolations.length} сырых React.lazy и ${result.dirAssetCollisions.length} коллизий папка/sibling .css.`,
 		});
 		process.exit(1);
 	}
 
-	console.log("\n✅ Все динамические импорты ведут на существующие файлы, сырой React.lazy блокирован.");
+	console.log("\n✅ Все динамические импорты ведут на существующие файлы, сырой React.lazy и коллизии папка/CSS блокированы.");
 }

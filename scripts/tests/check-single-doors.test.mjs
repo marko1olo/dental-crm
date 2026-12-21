@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import {
 	SACRED_STUDIOS,
 	checkApiMutationDoors,
+	checkStaleAllowlistEntries,
 	checkUiClones,
 	checkUiOrphans,
 	loadAllowlist,
@@ -443,6 +444,90 @@ test("ROT-026: NodeNext .js specifier resolves to .tsx modal (no false orphan)",
 			ui_orphan_modals_legacy_backlog: [],
 		});
 		assert.equal(violations.length, 0, ".js specifier must resolve to the .tsx source");
+	} finally {
+		fs.rmSync(tempDir, { recursive: true, force: true });
+	}
+});
+
+test("Gates Inquisition: Rule 2 rejects test-only orphan modal, Rule 3 covers defineTenantMutation/definePublicRoute, Rule 4 rejects stale allowlist", () => {
+	fs.mkdirSync(cacheDir, { recursive: true });
+	const tempDir = fs.mkdtempSync(path.join(cacheDir, "dente-door-inq-"));
+
+	try {
+		// Rule 2: modal imported ONLY by a test file must still fail as UI_ORPHAN_MODAL
+		const orphanModal = path.join(tempDir, "TestOnlyModal.tsx");
+		const testImporter = path.join(tempDir, "TestOnlyModal.test.tsx");
+		fs.writeFileSync(orphanModal, "export function TestOnlyModal() { return null; }\n", "utf8");
+		fs.writeFileSync(testImporter, 'import { TestOnlyModal } from "./TestOnlyModal";\nvoid TestOnlyModal;\n', "utf8");
+
+		const orphanHits = checkUiOrphans([orphanModal, testImporter], {
+			ui_orphan_modals_legacy_backlog: [],
+		});
+		assert.equal(orphanHits.length, 1);
+		assert.equal(orphanHits[0].rule, "UI_ORPHAN_MODAL");
+
+		// Rule 3: defineTenantMutation / definePublicRoute reading body without bodySchema/Zod fails; validated or zero-body passes
+		const factoryRouteFile = path.join(tempDir, "factoryRoutes.ts");
+		fs.writeFileSync(
+			factoryRouteFile,
+			`
+			export function registerSample(app: any) {
+				defineTenantMutation(app, {
+					method: "POST",
+					path: "/api/raw-factory-bad",
+					permission: "patients.write",
+					handler: async ({ request }) => {
+						const payload = request.body;
+						return payload;
+					},
+				});
+				definePublicRoute(app, {
+					method: "POST",
+					path: "/api/public-body-bad",
+					handler: async ({ body }) => {
+						return body;
+					},
+				});
+				defineTenantMutation(app, {
+					method: "POST",
+					path: "/api/raw-factory-good",
+					permission: "patients.write",
+					bodySchema: myBodySchema,
+					handler: async ({ body }) => body,
+				});
+				defineTenantMutation(app, {
+					method: "POST",
+					path: "/api/raw-factory-inline-zod",
+					permission: "patients.write",
+					handler: async ({ request }) => mySchema.safeParse(request.body),
+				});
+				defineTenantMutation(app, {
+					method: "POST",
+					path: "/api/raw-factory-no-body-action",
+					permission: "patients.write",
+					handler: async ({ organizationId }) => ({ ok: true, organizationId }),
+				});
+			}
+			`,
+			"utf8",
+		);
+
+		const apiHits = checkApiMutationDoors([factoryRouteFile], { api_mutation_doors_legacy_backlog: [] });
+		assert.equal(apiHits.length, 2, `Expected 2 unvalidated factory mutations, got: ${JSON.stringify(apiHits)}`);
+		assert.ok(apiHits.every((v) => v.rule === "API_MUTATION_UNVALIDATED"));
+		assert.ok(apiHits.some((v) => v.path === "/api/raw-factory-bad"));
+		assert.ok(apiHits.some((v) => v.path === "/api/public-body-bad"));
+
+		// Rule 4: stale allowlist entry pointing to nonexistent file must fail
+		const staleHits = checkStaleAllowlistEntries(
+			{
+				ui_sacred_clones_allowlist: [],
+				ui_orphan_modals_legacy_backlog: [{ file: "apps/web/src/components/GhostNeverExistedModal.tsx", reason: "dead" }],
+			},
+			repoRoot,
+		);
+		assert.equal(staleHits.length, 1);
+		assert.equal(staleHits[0].rule, "STALE_ALLOWLIST_ENTRY");
 	} finally {
 		fs.rmSync(tempDir, { recursive: true, force: true });
 	}

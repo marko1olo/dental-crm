@@ -357,3 +357,92 @@ test("scanUnsafeClipboardCalls catches bare/unawaited navigator.clipboard.writeT
 	const safeHits = scanUnsafeClipboardCalls("apps/web/src/components/hygiene/SafeCopy.tsx", safeSrc);
 	assert.deepEqual(safeHits, [], `Properly handled clipboard calls must pass, got: ${JSON.stringify(safeHits)}`);
 });
+
+test("Hardened CSS purity catches monster z-index, uppercase, and !important while sparing print CSS, comments, and z-index <= 200", () => {
+	const badCss = [
+		".modal { z-index: 999999; }",
+		".badge { text-transform: uppercase; }",
+		".btn { color: red !important; }",
+	].join("\n");
+	const badHits = scanCssUiPurity("apps/web/src/components/billing/bad.css", badCss);
+	const badRules = new Set(badHits.map((h) => h.rule));
+	assert.ok(badRules.has("css_monster_zindex"), "Must catch z-index >= 300 in non-print CSS");
+	assert.ok(badRules.has("css_uppercase"), "Must catch text-transform: uppercase in non-print CSS");
+	assert.ok(badRules.has("css_important"), "Must catch !important in non-print CSS");
+
+	const cleanCss = [
+		"/* z-index: 9999; text-transform: uppercase; !important */",
+		".toast { z-index: 200; text-transform: none; }",
+	].join("\n");
+	assert.deepEqual(scanCssUiPurity("apps/web/src/components/billing/clean.css", cleanCss), []);
+
+	assert.deepEqual(
+		scanCssUiPurity("apps/web/src/styles/layers/06-print-a4.css", badCss),
+		[{
+			rule: "css_monster_zindex",
+			file: "apps/web/src/styles/layers/06-print-a4.css",
+			line: 1,
+			element: "z-index",
+			snippet: "z-index: 999999",
+			message: "CSS z-index: 999999 выходит за каноническую шкалу 20..200 (Sticky 20, TopBar 30, Portal 40, Sheet 50, Studio 100, Toast 200).",
+		}],
+		"Print A4 stylesheets must still block monster z-index >= 300 while exempting uppercase and !important",
+	);
+});
+
+test("Hardened AST catches direct Kopecks/Cents division by 100/100n in web TS while sparing ratio/100 and /1000", () => {
+	const badMoney = `
+		export function bad(totalPriceKopecks: bigint, discountCents: number) {
+			return [Number(totalPriceKopecks / 100n), discountCents / 100];
+		}
+	`;
+	const hits = scanTsxUiPurity("apps/web/src/components/radiology/bridge.ts", badMoney);
+	assert.equal(
+		hits.filter((h) => h.rule === "web_kopecks_div_100").length,
+		2,
+		`Must catch both BigInt / 100n and number / 100 on money vars, got: ${JSON.stringify(hits)}`,
+	);
+
+	const cleanMath = `
+		export function ok(percent: number, totalPriceKopecks: bigint) {
+			return [percent / 100, Number(totalPriceKopecks / 1000n)];
+		}
+	`;
+	const cleanHits = scanTsxUiPurity("apps/web/src/components/radiology/bridge.ts", cleanMath);
+	assert.equal(
+		cleanHits.filter((h) => h.rule === "web_kopecks_div_100").length,
+		0,
+		"Must NOT false-positive on percent / 100 or / 1000n",
+	);
+});
+
+test("Gates Inquisition (E): catches cartoon emoji (🚀 Запуск: 3 из 5) and raw ISO date (1988-04-12) in JSX while sparing clean Russian UI", () => {
+	const badUi = `
+		export function SidebarFooter() {
+			return (
+				<div>
+					<button>🚀 Запуск: 3 из 5</button>
+					<span>1988-04-12</span>
+				</div>
+			);
+		}
+	`;
+	const badHits = scanTsxUiPurity("apps/web/src/components/layout/SidebarFooter.tsx", badUi);
+	const badRules = new Set(badHits.map((h) => h.rule));
+	assert.ok(badRules.has("ui_cartoon_emoji"), `Must catch cartoon emoji, got: ${JSON.stringify(badHits)}`);
+	assert.ok(badRules.has("ui_raw_iso_date"), `Must catch raw ISO date in JSX, got: ${JSON.stringify(badHits)}`);
+
+	const cleanUi = `
+		export function SidebarFooter() {
+			return (
+				<div>
+					<button>Запуск: 3 из 5</button>
+					<span>12.04.1988</span>
+					<input type="date" placeholder="2026-04-12" />
+				</div>
+			);
+		}
+	`;
+	const cleanHits = scanTsxUiPurity("apps/web/src/components/layout/SidebarFooter.tsx", cleanUi);
+	assert.equal(cleanHits.filter((h) => h.rule === "ui_cartoon_emoji" || h.rule === "ui_raw_iso_date").length, 0);
+});

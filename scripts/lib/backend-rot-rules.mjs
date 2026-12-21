@@ -44,6 +44,9 @@ export const BACKEND_ROT_BASE_RULE_KEYS = [
 	"cascade_delete_in_protected_schema",
 	"text_date_column_in_schema",
 	"duplicate_format_kopecks_clone",
+	"one_arg_evaluate_clinical_access",
+	"env_role_or_auth_bypass_in_route",
+	"get_route_mutates_state_or_hardware",
 ];
 
 /**
@@ -134,6 +137,18 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Объявление `(export )?(function|const) formatKopecks*` вне канонического SSOT (`packages/shared/src/money.ts`, `apps/api/src/lib/moneyBigint.ts`). -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Дубли форматтеров денег расходится по семантике, протаскивают IEEE-754 float `/ 100` (`Number(bigint)`) с потерей копеек на больших суммах и зануляют отрицательные балансы (MINE-45 / Мандаты 8bf, 8bm). -> " +
 		"[КАК ЧИНИТЬ] Удали клон и используй прямой импорт или чистый ES-реэкспорт `export { ... } from \"@dental/shared\"` / `\"../../lib/moneyBigint.js\"`.",
+	one_arg_evaluate_clinical_access:
+		"[ЧТО НАРУШЕНО] Вызов `evaluateClinicalAccess(...)` с 1 аргументом (без 2-го контекста/действия/организации) в `apps/api/src/routes/`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Неполный вызов RBAC-гарда обходит проверку прав по роли/действию и открывает BOLA/эскалацию привилегий. -> " +
+		"[КАК ЧИНИТЬ] Передавай оба обязательных аргумента (`principal`/`role` и `action`/`context`) либо используй `permission` в `routeFactories.ts`.",
+	env_role_or_auth_bypass_in_route:
+		"[ЧТО НАРУШЕНО] Подмена клинической роли или флага верификации через `process.env.*` внутри боевого роута (`apps/api/src/routes/`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Любой env-флаг вроде `DENTAL_STATE_PERSISTENCE === 'off' ? 'doctor'` превращает прод-роут в бэкдор без авторизации. -> " +
+		"[КАК ЧИНИТЬ] Удали env-подмену роли из боевого роута; передавай тестовые политики строго через явный DI.",
+	get_route_mutates_state_or_hardware:
+		"[ЧТО НАРУШЕНО] `GET`-маршрут (`defineTenantQuery` / `app.get`) вызывает мутацию БД (`tx/db.insert|update|delete`) или аппаратный/внешний сайд-эффект (`printXReport`, `printZReport`, `printFiscalReceipt`, `openCashDrawer`, `sendSms`, `sendTelegram*`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Повторный GET, префетч браузера или ретрай прокси печатает лишние фискальные чеки, открывает денежный ящик, шлёт дубли SMS или ломает read-only транзакцию PG18. -> " +
+		"[КАК ЧИНИТЬ] Перенеси мутирующее или аппаратное действие в `POST`-маршрут на `defineTenantMutation` с `Idempotency-Key`.",
 
 	post_commit_side_effect_inside_tx:
 		"[ЧТО НАРУШЕНО] Вызов WebSocket broadcast (`wsBroker.*`), SMS (`sendSms*`), Telegram (`sendTelegram*`) или печати чека ККТ (`printFiscalReceipt`) прямо внутри открытой транзакции PG (`db.transaction`, `withTenantWriteCtx`, `defineTenantMutation`, функции с `tx`) без обёртки `onTenantTxCommit`. -> " +
@@ -356,6 +371,33 @@ export function scanBackendRotAst(filePath, content) {
 
 			if (methodName === "defineTenantMutation" || methodName === "defineTenantQuery") {
 				const isMut = methodName === "defineTenantMutation";
+				if (!isMut && isRouteFile) {
+					const fullCallTxt = node
+						.getText(sf)
+						.replace(/\/\*[\s\S]*?\*\//g, " ")
+						.replace(/(^|[^:])\/\/.*$/gm, "$1");
+					if (!/websocket\s*:\s*true/.test(fullCallTxt)) {
+						const hwSideEffect = fullCallTxt.match(
+							/\b(printXReport|printZReport|printFiscalReceipt|openCashDrawer|sendSms|sendTelegramTextMessage|sendTelegramDocument)\s*\(/,
+						);
+						const dbMutSideEffect = fullCallTxt.match(
+							/\b(?:tx|db)\.(insert|update|delete)\s*\(\s*(?!\w*audit\w*|systemBackgroundJobs\b)/,
+						);
+						if (hwSideEffect) {
+							push(
+								"get_route_mutates_state_or_hardware",
+								node.getStart(sf),
+								`defineTenantQuery -> ${hwSideEffect[1]}(...)`,
+							);
+						} else if (dbMutSideEffect) {
+							push(
+								"get_route_mutates_state_or_hardware",
+								node.getStart(sf),
+								`defineTenantQuery -> ${dbMutSideEffect[0]}`,
+							);
+						}
+					}
+				}
 				for (const arg of node.arguments) {
 					visit(arg, {
 						...nextCtx,
@@ -404,8 +446,14 @@ export function scanBackendRotAst(filePath, content) {
 				}
 			}
 
-			// 2b. External fetch() in routes/services/ai/integrations without AbortSignal / signal option
-			if (isRouteOrService && ts.isIdentifier(callee) && callee.text === "fetch") {
+			// 2b. External fetch() / globalThis.fetch() in routes/services/ai/integrations without AbortSignal / signal option
+			const isGlobalFetch =
+				(ts.isIdentifier(callee) && callee.text === "fetch") ||
+				(ts.isPropertyAccessExpression(callee) &&
+					ts.isIdentifier(callee.expression) &&
+					callee.expression.text === "globalThis" &&
+					callee.name.text === "fetch");
+			if (isRouteOrService && isGlobalFetch) {
 				const initArg = node.arguments[1];
 				let hasSignal = false;
 				if (initArg) {
@@ -604,7 +652,7 @@ export function scanBackendRotAst(filePath, content) {
 			}
 		}
 
-		// 6b. [NEW] Direct reading of untrusted org/clinic headers in production routes/services
+		// 6b. [NEW] Direct reading of untrusted org/clinic headers in production routes/services (element access + destructuring)
 		if (
 			isRouteOrService &&
 			!isOrgHeaderExempt &&
@@ -619,6 +667,23 @@ export function scanBackendRotAst(filePath, content) {
 				/\.headers\b|^headers$/.test(baseTxt)
 			) {
 				push("unvalidated_org_header_in_prod", node.getStart(sf), getChainText(node));
+			}
+		}
+		if (
+			isRouteOrService &&
+			!isOrgHeaderExempt &&
+			ts.isVariableDeclaration(node) &&
+			ts.isObjectBindingPattern(node.name) &&
+			node.initializer &&
+			/\.headers\b|^headers$/.test(getChainText(node.initializer))
+		) {
+			for (const el of node.name.elements) {
+				const propName = el.propertyName && ts.isStringLiteralLike(el.propertyName)
+					? el.propertyName.text.toLowerCase()
+					: "";
+				if (propName === "x-organization-id" || propName === "x-clinic-id" || propName === "x-dente-org") {
+					push("unvalidated_org_header_in_prod", el.getStart(sf), getChainText(node));
+				}
 			}
 		}
 
@@ -683,18 +748,27 @@ export function scanBackendRotAst(filePath, content) {
 				while (p && ts.isParenthesizedExpression(p)) p = p.parent;
 				return p;
 			};
+			const isBigIntScale =
+				(node.operatorToken.kind === ts.SyntaxKind.SlashToken && rightTxt === "100n") ||
+				(node.operatorToken.kind === ts.SyntaxKind.AsteriskToken && (rightTxt === "100n" || leftTxt === "100n"));
 			const isScaleConst =
 				(node.operatorToken.kind === ts.SyntaxKind.SlashToken && rightTxt === "100") ||
-				(node.operatorToken.kind === ts.SyntaxKind.AsteriskToken && (rightTxt === "100" || rightTxt === "0.01" || leftTxt === "100" || leftTxt === "0.01"));
+				(node.operatorToken.kind === ts.SyntaxKind.AsteriskToken && (rightTxt === "100" || rightTxt === "0.01" || leftTxt === "100" || leftTxt === "0.01")) ||
+				isBigIntScale;
 			if (isScaleConst && MONEY_VAR_RE.test(getChainText(node))) {
 				let isPercentageRatio = false;
-				if (node.operatorToken.kind === ts.SyntaxKind.SlashToken && rightTxt === "100") {
-					// Math.round((a / b) * 10000) / 100 computes percentage to 2 decimals, not kopecks->rubles
+				if (node.operatorToken.kind === ts.SyntaxKind.SlashToken && (rightTxt === "100" || rightTxt === "100n")) {
+					// Math.round((a / b) * 10000) / 100 OR exact BigInt percentage math (kop * 13n + 50n) / 100n / (kop * 20n) / 100n
 					const leftUnwrapped = unwrapParens(node.left);
-					if (leftUnwrapped && /\/\s*.+\*\s*10000\b|\*\s*10000\b.*\//.test(getChainText(leftUnwrapped))) {
+					const leftTxtUnwrapped = leftUnwrapped ? getChainText(leftUnwrapped) : "";
+					if (
+						leftUnwrapped &&
+						(/\/\s*.+\*\s*10000\b|\*\s*10000\b.*\//.test(leftTxtUnwrapped) ||
+							(rightTxt === "100n" && ts.isBinaryExpression(leftUnwrapped) && (leftUnwrapped.operatorToken.kind === ts.SyntaxKind.AsteriskToken || leftUnwrapped.operatorToken.kind === ts.SyntaxKind.PlusToken)))
+					) {
 						isPercentageRatio = true;
 					}
-				} else if (node.operatorToken.kind === ts.SyntaxKind.AsteriskToken && (rightTxt === "100" || leftTxt === "100")) {
+				} else if (node.operatorToken.kind === ts.SyntaxKind.AsteriskToken && (rightTxt === "100" || leftTxt === "100" || rightTxt === "100n" || leftTxt === "100n")) {
 					const otherSide = rightTxt === "100" ? unwrapParens(node.left) : unwrapParens(node.right);
 					const outerParent = unwrapParentExpr(node);
 					if (
@@ -719,8 +793,13 @@ export function scanBackendRotAst(filePath, content) {
 			(node.expression.text === "Map" || node.expression.text === "Set") &&
 			(!node.arguments || node.arguments.length === 0)
 		) {
-			const declParent = node.parent && ts.isVariableDeclaration(node.parent) ? node.parent.getText(sf) : getChainText(node);
-			if (!/const\s+[A-Z0-9_]+\s*=/.test(declParent)) {
+			const varName =
+				node.parent && ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)
+					? node.parent.name.text
+					: "";
+			const isUpperConst = Boolean(varName) && /^[A-Z0-9_]+$/.test(varName);
+			const isCacheLikeUpper = isUpperConst && /(?:CACHE|STORE|STATE|SESSIONS|BUCKETS|LIMITER|PENDING|QUEUE|REGISTRY|LOCKS)/.test(varName);
+			if (!isUpperConst || isCacheLikeUpper) {
 				push("unbounded_memory_cache", node.getStart(sf), getChainText(node.parent || node));
 			}
 		}
@@ -780,6 +859,69 @@ export function scanBackendRotAst(filePath, content) {
 				/^formatKopecks/.test(node.name.text)
 			) {
 				push("duplicate_format_kopecks_clone", node.getStart(sf), `const ${node.name.text} = ...`);
+			}
+		}
+
+		// 13. [Gates Inquisition C] 1-arg `evaluateClinicalAccess(role)` missing 2nd permission/context arg in routes
+		if (
+			isRouteFile &&
+			ts.isCallExpression(node) &&
+			ts.isIdentifier(node.expression) &&
+			node.expression.text === "evaluateClinicalAccess" &&
+			node.arguments.length < 2
+		) {
+			push("one_arg_evaluate_clinical_access", node.getStart(sf), getChainText(node));
+		}
+
+		// 14. [Gates Inquisition D] `process.env.*` role or auth-bypass substitution in prod routes
+		if (isRouteFile && ts.isConditionalExpression(node)) {
+			const condTxt = getChainText(node.condition);
+			const branchTxt = `${getChainText(node.whenTrue)} ${getChainText(node.whenFalse)}`;
+			if (
+				/\bprocess\.env\.[A-Z0-9_]+\b/.test(condTxt) &&
+				/["'`](?:doctor|admin|owner|registrar|senior_admin|head_doctor|accountant|curator|assistant|senior_nurse|call_center|marketer)["'`]|\bverified\s*:\s*true\b/.test(
+					branchTxt,
+				)
+			) {
+				push("env_role_or_auth_bypass_in_route", node.getStart(sf), getChainText(node));
+			}
+		}
+
+		// 15. [Gates Inquisition F] GET route (`defineTenantQuery` / `*.get(...)`) executing DB mutation or hardware/external side-effect
+		if (isRouteFile && ts.isCallExpression(node)) {
+			const calleeTxt = node.expression.getText(sf).trim();
+			const isGetRouteCall =
+				calleeTxt === "defineTenantQuery" ||
+				(ts.isPropertyAccessExpression(node.expression) &&
+					node.expression.name.text === "get" &&
+					/^(?:app|fastify|server|instance|router)$/i.test(node.expression.expression.getText(sf).trim()));
+			if (isGetRouteCall) {
+				const fullCallTxt = node
+					.getText(sf)
+					.replace(/\/\*[\s\S]*?\*\//g, " ")
+					.replace(/(^|[^:])\/\/.*$/gm, "$1");
+				const isWebSocketGet = /websocket\s*:\s*true/.test(fullCallTxt);
+				if (!isWebSocketGet) {
+					const hwSideEffect = fullCallTxt.match(
+						/\b(printXReport|printZReport|printFiscalReceipt|openCashDrawer|sendSms|sendTelegramTextMessage|sendTelegramDocument)\s*\(/,
+					);
+					const dbMutSideEffect = fullCallTxt.match(
+						/\b(?:tx|db)\.(insert|update|delete)\s*\(\s*(?!\w*audit\w*|systemBackgroundJobs\b)/,
+					);
+					if (hwSideEffect) {
+						push(
+							"get_route_mutates_state_or_hardware",
+							node.getStart(sf),
+							`${calleeTxt} -> ${hwSideEffect[1]}(...)`,
+						);
+					} else if (dbMutSideEffect) {
+						push(
+							"get_route_mutates_state_or_hardware",
+							node.getStart(sf),
+							`${calleeTxt} -> ${dbMutSideEffect[0]}`,
+						);
+					}
+				}
 			}
 		}
 

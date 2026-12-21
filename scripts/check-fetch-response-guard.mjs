@@ -216,15 +216,16 @@ function readsAnyGuardProperty(body) {
 	return found;
 }
 
-export function runFetchResponseGuard() {
+export function runFetchResponseGuard(options = {}) {
+	const roots = options.roots ?? ROOTS;
 	const findings = [];
 	const envelopeViolations = [];
 	const usedAllowed = new Set();
-	const envelopeAllowed = loadFetchEnvelopeAllowlist();
+	const envelopeAllowed = loadFetchEnvelopeAllowlist(options.allowlistPath);
 	const envelopeAllowedSet = new Set(envelopeAllowed.legacy_backlog || []);
 
 	const files = [];
-	for (const root of ROOTS) collectFiles(root, files);
+	for (const root of roots) collectFiles(root, files);
 
 	for (const file of files) {
 		const source = ts.createSourceFile(
@@ -238,11 +239,15 @@ export function runFetchResponseGuard() {
 			source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 
 		const visit = (node) => {
-			if (
+			const isFetchCall =
 				ts.isCallExpression(node) &&
-				ts.isIdentifier(node.expression) &&
-				node.expression.text === "fetch"
-			) {
+				((ts.isIdentifier(node.expression) && node.expression.text === "fetch") ||
+					(ts.isPropertyAccessExpression(node.expression) &&
+						ts.isIdentifier(node.expression.expression) &&
+						(node.expression.expression.text === "globalThis" ||
+							node.expression.expression.text === "window") &&
+						node.expression.name.text === "fetch"));
+			if (isFetchCall) {
 				let responseName = null;
 				let viaThen = false;
 				const parent = node.parent;

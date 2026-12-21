@@ -1200,7 +1200,21 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 						/\b(?:db|tx|trx|executor|bypassTx)\.(insert|update|delete)\s*\(\s*(?!\w*audit\w*|systemBackgroundJobs\b)[^)]*/gi,
 					) || []
 				);
+				const getHardwareSideEffects = (
+					codeOnlyBody.match(
+						/\b(?:printXReport|printZReport|printFiscalReceipt|openCashDrawer|sendSms|sendTelegramTextMessage|sendTelegramDocument)\s*\(/g,
+					) || []
+				);
+				const getIssues = [];
 				if (getMutationMatches.length > 0 && !isWebSocketRoute) {
+					getIssues.push("GET-роут выполняет мутацию БД (insert/update/delete), нарушая read-only семантику GET");
+				}
+				if (getHardwareSideEffects.length > 0 && !isWebSocketRoute) {
+					getIssues.push(
+						`GET-роут вызывает аппаратный/внешний сайд-эффект (${getHardwareSideEffects[0].replace(/\($/, "")}), перенесите в POST-мутацию с Idempotency-Key`,
+					);
+				}
+				if (getIssues.length > 0) {
 					doors.push({
 						relPath,
 						lineNum,
@@ -1208,7 +1222,7 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 						hasIdempotency: true,
 						hasTransaction: /db\.transaction|withTenantCtx|\bwithSavepoint\b|\btx\./i.test(codeOnlyBody),
 						usesKopecks: /kopecks|amountKopecks|priceKopecks/i.test(codeOnlyBody),
-						issues: ["GET-роут выполняет мутацию БД (insert/update/delete), нарушая read-only семантику GET"],
+						issues: getIssues,
 						status: "DEFECT",
 					});
 				}
@@ -1278,6 +1292,16 @@ export function auditDoors(rootDir, prng, sampleCount = 5) {
 			const usesBareDbMutation = /\bdb\.(insert|update|delete)\s*\(/.test(codeOnlyBody);
 			if (hasTransaction && usesTxVar && usesBareDbMutation) {
 				issues.push("Прямой вызов db.insert/update/delete рядом с tx.* внутри транзакции (Мандат 8bo)");
+			}
+			if (/\bevaluateClinicalAccess\s*\(\s*[^,)\n]+\s*\)/.test(codeOnlyBody)) {
+				issues.push("Неполный 1-аргументный вызов evaluateClinicalAccess(role) без контекста/действия (RBAC/BOLA)");
+			}
+			if (
+				/\bprocess\.env\.[A-Z0-9_]+[^\n]{0,80}\?\s*["'`](?:doctor|admin|owner|registrar|senior_admin|head_doctor|accountant|curator)["'`]/.test(
+					codeOnlyBody,
+				)
+			) {
+				issues.push("Подмена роли через process.env.* в боевом роуте (env-sniff auth bypass)");
 			}
 
 			// Разрешаем параметры-коллбэки register*Routes(app, arg) из реальных вызывающих модулей (напр. statusHandler, telegramControlPlaneRouteOptions)

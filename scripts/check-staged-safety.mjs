@@ -26,7 +26,7 @@
  */
 
 import { execFileSync, execSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { scanTestSource } from "./lib/code-health-ast.mjs";
@@ -562,7 +562,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_FAKE_CLINIC_ADDRESS",
-		regex: /(?:ул\.\s*(?:Тверская|Клиническая)|Тверская(?:\s+ул\.?|,\s*д\.)|Кутузовский\s+проспект|Ленинградский\s+проспект|Проспект\s+Мира,\s*(?:д\.?\s*)?\d|Долгоруковская|80081234567890|ООО\s*[«"']?Ромашка|Арт-Дент\s+Лаб|\b7A4K-9M2N\b|ЛО-77-01-019842|\+7\s*\(495\)\s*(?:789-|123-45-67)|\+7\s*\(999\)\s*111-22-33|123-456-789\s+0[01]|(?<![0-9])(?:7701234567|7701234560|7701987654|770101001|7704123456|7728412345)(?![0-9]))/i,
+		regex: /(?:ул\.\s*(?:Тверская|Клиническая|Большая\s+Полянка)|Большая\s+Полянка|Тверская(?:\s+ул\.?|,\s*д\.)|Кутузовский\s+проспект|Ленинградский\s+проспект|Проспект\s+Мира,\s*(?:д\.?\s*)?\d|Долгоруковская|80081234567890|ООО\s*[«"']?Ромашка|Арт-Дент\s+Лаб|\b7A4K-9M2N\b|(?<![А-Яа-яЁё0-9])К-4821(?![0-9])|ЛО-77-01-019842|\+7\s*\(495\)\s*(?:789-|123-45-67)|\+7\s*\(999\)\s*111-22-33|123-456-789\s+0[01]|(?<![0-9])(?:7701234567|7701234560|7701987654|770101001|7704123456|7728412345|1157746123456|1027700123456)(?![0-9]))/i,
 		onlyExt: /\.(?:ts|tsx|js|jsx|mjs)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -910,7 +910,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
-		regex: /(?:\buseState\s*<[^>\n]{0,80}Tooth[^>\n]{0,40}>\s*\(\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?\s*\)|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\b|\bD[1-4]\s*[·•|]\s*\d{1,3}\s*Н\s*[·•.]?\s*см)/i,
+		regex: /(?:\buseState\s*<[^>\n]{0,80}Tooth[^>\n]{0,40}>\s*\(\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?\s*\)|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\b|\bD[1-4]\s*[·•|]\s*\d{1,3}\s*Н\s*[·•.]?\s*см|\b0\.035\s*мм\s*\/\s*пикс)/i,
 		onlyExt: /\.(?:tsx|jsx|ts)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -985,6 +985,135 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			"ГДЕ ВРЕД: `z-[999]`, `z-[9999]`, `zIndex: 9999` в TSX/JS обходят CSS-проверку `ANTI_BLIND_MONSTER_ZINDEX_CSS` и перекрывают порталы, модалки и тосты ошибок (Sticky 20 / TopBar 30 / Portal 40 / Sheet 50 / Studio 100 / Toast 200).\n" +
 			"       КАК ЧИНИТЬ: используй шкалу `20..200` (`z-[var(--z-studio)]` / `z-[var(--z-modal-overlay)]` / `z-[var(--z-toast)]`) и выноси всплывающие меню в `createPortal`.",
 		gateKey: "UI_XRAY_LAYOUT",
+	},
+	{
+		rule: "ANTI_BLIND_FAKE_DOCTOR_FALLBACK",
+		regex: /\b(?:doctorName|attendingDoctor|physicianName)\b[^\n;]{0,60}(?:(?<![!=<>])=(?!=)|\|\||\?\?)\s*["'`]Лечащий врач["'`]/i,
+		onlyExt: /\.(?:tsx|jsx|ts)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/documents\/|^packages\/shared\/src\/)/.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.|sampleData\/)/.test(fp)) return true;
+			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Захардкоженный фолбэк врача `doctorName = \"Лечащий врач\"` в прод-бланке/UI",
+		message:
+			"ГДЕ ВРЕД: в печатных рецептах, справках и ЭМК вместо реального ФИО врача из профиля/сессии подставляется заглушка «Лечащий врач» (прецедент `PrescriptionStudioModal`).\n" +
+			"       КАК ЧИНИТЬ: держи пустую строку `\"\"` по умолчанию и бери ФИО из активной сессии/профиля врача.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_UNVERIFIED_HEADER_READ",
+		regex: /\ballowUnverifiedHeaderRead\s*:\s*true\b/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\/routes\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Новый/возвращённый `allowUnverifiedHeaderRead: true` в боевом роуте API",
+		message:
+			"ГДЕ ВРЕД: `allowUnverifiedHeaderRead: true` открывает чтение данных клиники по неподписанным заголовкам без проверки сессии сотрудника/клиники (Мандат 8bo).\n" +
+			"       КАК ЧИНИТЬ: убери `allowUnverifiedHeaderRead: true` и используй `authOptions: { allowClinicTokenWithoutStaff: true }` или строгую staff-сессию.",
+		gateKey: "ROUTE_FACTORIES_AND_RLS",
+	},
+	{
+		rule: "ANTI_BLIND_ONE_ARG_CLINICAL_ACCESS",
+		regex: /\bevaluateClinicalAccess\s*\(\s*[^,)\n]+\s*\)/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\/routes\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "1-аргументный вызов `evaluateClinicalAccess(role)` без 2-го контекста/действия",
+		message:
+			"ГДЕ ВРЕД: вызов `evaluateClinicalAccess(role)` без 2-го аргумента контекста/разрешения обходит матрицу прав и открывает дыру RBAC/BOLA.\n" +
+			"       КАК ЧИНИТЬ: передавай оба обязательных аргумента либо делегируй RBAC в `permission` фабрики `routeFactories.ts`.",
+		gateKey: "ROUTE_FACTORIES_AND_RLS",
+	},
+	{
+		rule: "ANTI_BLIND_ENV_ROLE_OVERRIDE",
+		regex: /\bprocess\.env\.[A-Z0-9_]+[^\n]{0,80}\?\s*["'`](?:doctor|admin|owner|registrar|senior_admin|head_doctor|accountant|curator|assistant|senior_nurse|call_center|marketer)["'`]/,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\/routes\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Подмена роли через `process.env.*` (`DENTAL_STATE_PERSISTENCE === 'off' ? 'doctor'`) в боевом роуте",
+		message:
+			"ГДЕ ВРЕД: подстановка роли/прав по `process.env.*` в боевом роуте создаёт скрытый бэкдор авторизации (Мандат 8bk/8bo).\n" +
+			"       КАК ЧИНИТЬ: убери env-ветвление роли из `apps/api/src/routes/` — для тестов используй явный DI.",
+		gateKey: "ROUTE_FACTORIES_AND_RLS",
+	},
+	{
+		rule: "ANTI_BLIND_CARTOON_EMOJI_UI",
+		regex: /[🚀🎉🔥🥳🤩💯🦄]/u,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Мультяшный эмодзи (`🚀`, `🎉`, `🔥`) в боевом медицинском UI",
+		message:
+			"ГДЕ ВРЕД: эмодзи вроде `🚀 Запуск: 3 из 5` разрушают клиническую эстетику DENTE CRM и рендерятся по-разному на Windows/macOS/Android (Мандат 8am/8zg).\n" +
+			"       КАК ЧИНИТЬ: замени на монохромную Lucide-иконку (`w-4 h-4 shrink-0 currentColor`).",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_RAW_ISO_DATE_JSX",
+		regex: />\s*(?:19\d{2}|20\d{2})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\s*</,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Сырая ISO-дата (`YYYY-MM-DD`, напр. `1988-04-12`) напрямую в JSX-тексте",
+		message:
+			"ГДЕ ВРЕД: врачи и пациенты РФ не читают даты в формате `1988-04-12`; сырая дата в JSX означает пропущенный форматтер `clinicTimezone` (Мандат 8x/8am).\n" +
+			"       КАК ЧИНИТЬ: форматируй дату через `formatClinicDateRu(...)` в формате `ДД.ММ.ГГГГ`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT",
+		regex: /\b(?:printXReport|printZReport|printFiscalReceipt|openCashDrawer)\s*\(/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\/routes\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			const contextText = [ctx?.hunkText || "", ctx?.fileText && ctx?.lineNum ? ctx.fileText.split("\n").slice(Math.max(0, ctx.lineNum - 25), ctx.lineNum + 1).join("\n") : ""].join("\n");
+			const inGetRoute = /\bdefineTenantQuery\s*\(|\.(?:get)\s*\(\s*["'`]\/|method\s*:\s*["'`]GET["'`]/i.test(contextText);
+			const inPostRoute = /\bdefineTenantMutation\s*\(|\.(?:post|put|patch|delete)\s*\(\s*["'`]\/|method\s*:\s*["'`](?:POST|PUT|PATCH|DELETE)["'`]/i.test(contextText);
+			if (!inGetRoute || inPostRoute) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Аппаратный сайд-эффект ККТ (`printXReport` / `printZReport` / `openCashDrawer`) внутри `GET`-роута",
+		message:
+			"ГДЕ ВРЕД: GET-запрос обязан быть безопасным и идемпотентным — префетч или ретрай `GET /api/fiscal/x-report?print=true` печатает лишние чеки на ККТ или открывает денежный ящик!\n" +
+			"       КАК ЧИНИТЬ: вынеси печать/открытие ящика в `POST`-мутацию на `defineTenantMutation` с `Idempotency-Key`.",
+		gateKey: "ROUTE_FACTORIES_AND_RLS",
 	},
 ];
 
@@ -2723,6 +2852,75 @@ export function checkOrphanProdModulesAndDuplicates(diffText, io = {}) {
 	return violations;
 }
 
+export function checkDirCssCollisionInDiff(diffText, rootDir = process.cwd()) {
+	const violations = [];
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	const relSpecRe =
+		/(?:\bfrom\s+["'`](\.\.?\/[^"'`\n]+)["'`]|\bimport\s*\(\s*["'`](\.\.?\/[^"'`\n]+)["'`]\s*\))/g;
+	const styleExts = [".css", ".scss", ".less"];
+	const codeExts = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"];
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const filePath = header[1].trim();
+		if (!/\.(?:tsx?|jsx?|mts|mjs)$/.test(filePath)) continue;
+		const absFile = path.resolve(rootDir, filePath);
+		const fileDir = path.dirname(absFile);
+
+		let lineNum = 0;
+		for (const rawLine of chunk.split("\n")) {
+			const hunkMatch = rawLine.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+			if (hunkMatch) {
+				lineNum = Number(hunkMatch[1]) - 1;
+				continue;
+			}
+			if (rawLine.startsWith("+++") || rawLine.startsWith("---")) continue;
+			if (rawLine.startsWith("+")) {
+				lineNum += 1;
+				const addedText = rawLine.slice(1);
+				const cleanLine = addedText
+					.replace(/\/\*[\s\S]*?\*\//g, " ")
+					.replace(/(^|[^:])\/\/.*$/, "$1");
+				for (const match of cleanLine.matchAll(relSpecRe)) {
+					const spec = match[1] || match[2];
+					if (!spec || path.extname(spec)) continue;
+					const base = path.resolve(fileDir, spec);
+					let isDir = false;
+					try {
+						isDir = existsSync(base) && statSync(base).isDirectory();
+					} catch {
+						isDir = false;
+					}
+					if (!isDir) continue;
+					const styleExt = styleExts.find((ext) => existsSync(`${base}${ext}`));
+					if (!styleExt) continue;
+					const hasCodeSibling = codeExts.some((ext) => existsSync(`${base}${ext}`));
+					if (hasCodeSibling) continue;
+
+					violations.push({
+						file: filePath,
+						line: lineNum,
+						text: addedText.trim(),
+						pattern: {
+							rule: "ANTI_BLIND_DIR_CSS_IMPORT_COLLISION",
+							severity: "CRITICAL",
+							title: `Коллизия esbuild/Vite: импорт "${spec}" на папку рядом с "${spec}${styleExt}"`,
+							message:
+								`ГДЕ ВРЕД: TypeScript (tsc) резолвит "${spec}" в "${spec}/index.ts", а esbuild/Vite production build первым находит "${spec}${styleExt}" и взрывается (инцидент 5ea923d2e1)!\n` +
+								`       КАК ЧИНИТЬ: пиши явный путь "${spec}/index" либо переименуй соседний файл стилей "${spec}${styleExt}".`,
+							gateKey: "DYNAMIC_IMPORTS",
+						},
+					});
+				}
+			} else if (!rawLine.startsWith("-") && !rawLine.startsWith("\\")) {
+				lineNum += 1;
+			}
+		}
+	}
+	return violations;
+}
+
 export function buildAdaptiveDiffCoaching(violations) {
 	const gates = new Set(violations.map((v) => v.pattern?.gateKey).filter(Boolean));
 	const rules = new Set(violations.map((v) => v.pattern?.rule).filter(Boolean));
@@ -2782,6 +2980,18 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if (rules.has("ANTI_BLIND_Z_INDEX_OUT_OF_RANGE")) {
 		lines.push(" 2q. [ШКАЛА Z-INDEX]: замени `z-[300+]` / `zIndex: 300+` на шкалу `20..200` (`var(--z-studio)`, `var(--z-modal-overlay)`, `var(--z-toast)`).");
 	}
+	if (rules.has("ANTI_BLIND_DIR_CSS_IMPORT_COLLISION")) {
+		lines.push(" 2r. [КОЛЛИЗИЯ DIR/CSS]: бесрасширенный импорт `./dir` при соседнем `./dir.css` ломает esbuild/Vite! Укажи `./dir/index` или переименуй `.css`.");
+	}
+	if (rules.has("ANTI_BLIND_UNVERIFIED_HEADER_READ") || rules.has("ANTI_BLIND_ONE_ARG_CLINICAL_ACCESS") || rules.has("ANTI_BLIND_ENV_ROLE_OVERRIDE")) {
+		lines.push(" 2s. [RBAC / AUTH PERIMETER]: 0 `allowUnverifiedHeaderRead: true`, 0 1-аргументных `evaluateClinicalAccess(role)` и 0 env-подмен роли через `process.env.*` в `apps/api/src/routes/`.");
+	}
+	if (rules.has("ANTI_BLIND_GET_HARDWARE_SIDE_EFFECT")) {
+		lines.push(" 2t. [READ-ONLY GET]: перенеси печать ККТ / открытие денежного ящика (`printXReport`, `printZReport`, `openCashDrawer`) из `GET` в `POST` (`defineTenantMutation`).");
+	}
+	if (rules.has("ANTI_BLIND_CARTOON_EMOJI_UI") || rules.has("ANTI_BLIND_RAW_ISO_DATE_JSX") || rules.has("ANTI_BLIND_FAKE_DOCTOR_FALLBACK")) {
+		lines.push(" 2u. [ЧИСТОТА UI И БЛАНКОВ]: 0 эмодзи (`🚀`/`🎉`), 0 сырых ISO-дат (`1988-04-12`) в JSX и 0 заглушек `doctorName = \"Лечащий врач\"` — Lucide `w-4 h-4`, `clinicTimezone` и реальный профиль врача.");
+	}
 	if (gates.has("UI_COPY_AND_BUTTON_PURITY")) {
 		lines.push(" 3. [UI PURITY]: 1 Primary bg-[var(--primary)] text-white (0 bg-[var(--teal)], 0 dark:bg-slate-800), Secondary в <tr>, живой русский без дев-жаргона и кодов приказов.");
 	}
@@ -2815,6 +3025,7 @@ export function runDiffSafetyAudit() {
 
 	const violations = [
 		...analyzeDiff(diffText),
+		...checkDirCssCollisionInDiff(diffText),
 		...checkTestFilesAstRegression(diffText),
 		...checkRouteOrphanDiffRegression(diffText),
 		...checkOrphanProdModulesAndDuplicates(diffText),

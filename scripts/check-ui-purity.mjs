@@ -82,7 +82,10 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 				f.rule === "swallowed_fetch_or_json_fallback" ||
 				f.rule === "browser_blocking_dialog" ||
 				f.rule === "clinical_admin_secret_leak" ||
-				f.rule === "duplicate_format_kopecks_clone"
+				f.rule === "duplicate_format_kopecks_clone" ||
+				f.rule === "web_kopecks_div_100" ||
+				f.rule === "web_blind_json_parse_as" ||
+				f.rule === "inline_style_token_bypass"
 			) {
 				findings.push(f);
 			}

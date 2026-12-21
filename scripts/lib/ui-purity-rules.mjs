@@ -43,6 +43,8 @@ const HARDCODED_BRAND_UI_RE = /(?:\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/
 const CYRILLIC_AMPERSAND_RE = /[А-Яа-яЁё]+\s+&\s+[А-Яа-яЁё]+/;
 const BUTTON_ASCII_ARROW_RE = /(?:^|\s)(?:->|=>)(?:\s|$)|\s>\s/;
 const BROKEN_PLURAL_CONSENT_RE = /\b[02-9]\s+информированное\s+согласие\b/i;
+const CARTOON_EMOJI_UI_RE = /[🚀🎉🔥🥳🤩💯🦄]/u;
+const RAW_ISO_DATE_JSX_RE = /\b(?:19\d{2}|20\d{2})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/;
 
 export const UI_PURITY_RULE_KEYS = [
 	"circus_or_neon_button",
@@ -63,6 +65,8 @@ export const UI_PURITY_RULE_KEYS = [
 	"ui_cyrillic_ampersand",
 	"ui_button_ascii_arrow",
 	"ui_broken_plural",
+	"ui_cartoon_emoji",
+	"ui_raw_iso_date",
 	"all_caps_ui_text",
 	"hardcoded_bg_white_ui",
 	"segmented_primary_abuse",
@@ -87,6 +91,11 @@ export const UI_KIT_MIGRATION_RULE_KEYS = [
 	"raw_modal_overlay_outside_ui_kit",
 	"inline_style_token_bypass",
 	"clinical_admin_secret_leak",
+	"web_kopecks_div_100",
+	"web_blind_json_parse_as",
+	"css_monster_zindex",
+	"css_uppercase",
+	"css_important",
 ];
 
 export const ALL_UI_PURITY_RULE_KEYS = [...UI_PURITY_RULE_KEYS, ...UI_KIT_MIGRATION_RULE_KEYS];
@@ -164,6 +173,21 @@ export const UI_PURITY_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Локальное объявление `function formatKopecks*` / `const formatKopecks*` вне канонического SSOT (`packages/shared/src/money.ts`, `apps/api/src/lib/moneyBigint.ts`). -> " +
 		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Клоны форматирования денег порождают float-дрейф `/ 100`, молчаливое зануление отрицательных долгов (`Math.max(0, ...)`) и конфликтующие форматы под одним именем (MINE-45 / Мандаты 8bf, 8bm). -> " +
 		"[КАК ЧИНИТЬ] Удали локальное объявление и используй прямой импорт или чистый реэкспорт `export { ... } from \"@dental/shared\"`.",
+	web_kopecks_div_100:
+		"[ЧТО НАРУШЕНО] Прямое деление `*Kopecks`/`*Cents` на `100` или `100n` на фронтенде (включая `Number(kopecks / 100n)`, теряющее копейки!). -> " +
+		"[КАК ЧИНИТЬ] Используй `formatKopecksToRub` / `kopecksToRubles` из `@dental/shared/src/money.ts`.",
+	web_blind_json_parse_as:
+		"[ЧТО НАРУШЕНО] Слепое приведение типа `JSON.parse(...) as T` на фронтенде без Zod/рантайм-гарда (при повреждённом localStorage/draft/API-кэше UI падает TypeError!). -> " +
+		"[КАК ЧИНИТЬ] Парси через Zod `.safeParse()` или типовой предикат (`isPlainRecord` / явный валидатор).",
+	css_monster_zindex:
+		"[ЧТО НАРУШЕНО] `z-index >= 300` в непечатном CSS-файле (ломает иерархию Sticky 20 / TopBar 30 / Portal 40 / Sheet 50 / Studio 100 / Toast 200). -> " +
+		"[КАК ЧИНИТЬ] Приведи слой к канонической шкале `20..200` и вынеси меню в `createPortal`.",
+	css_uppercase:
+		"[ЧТО НАРУШЕНО] `text-transform: uppercase` в непечатном CSS-файле (нарушает Sentence case, Мандат 8am). -> " +
+		"[КАК ЧИНИТЬ] Убери `text-transform: uppercase` и оставь нормальный регистр.",
+	css_important:
+		"[ЧТО НАРУШЕНО] `!important` в непечатном CSS-файле (ломает 6-слойный CSS DAG, Мандат 8ak/8bh). -> " +
+		"[КАК ЧИНИТЬ] Устрани конфликт специфичности переносом правила в нужный `@layer`.",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -245,6 +269,29 @@ export function scanTsxUiPurity(filePath, content) {
 	const scriptKind = filePath.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TSX;
 	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, scriptKind);
 	const normalizedPath = filePath.replace(/\\/g, "/");
+	const numericConstZ = new Map();
+	const indexConst = (n) => {
+		if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.isNumericLiteral(n.initializer)) {
+			const val = Number(n.initializer.text);
+			if (Number.isFinite(val)) numericConstZ.set(n.name.text, val);
+		}
+		ts.forEachChild(n, indexConst);
+	};
+	indexConst(sf);
+
+	const collectZNums = (expr, out = []) => {
+		if (!expr) return out;
+		if (ts.isNumericLiteral(expr)) out.push(Number(expr.text));
+		else if (ts.isIdentifier(expr) && numericConstZ.has(expr.text)) out.push(numericConstZ.get(expr.text));
+		else if (ts.isConditionalExpression(expr)) {
+			collectZNums(expr.whenTrue, out);
+			collectZNums(expr.whenFalse, out);
+		} else if (ts.isParenthesizedExpression(expr)) {
+			collectZNums(expr.expression, out);
+		}
+		return out;
+	};
+
 	const isMoneyFormatterSsot =
 		/(?:^|\/)packages\/shared\/src\/money\.ts$/.test(normalizedPath) ||
 		/(?:^|\/)apps\/api\/src\/lib\/moneyBigint\.ts$/.test(normalizedPath);
@@ -637,16 +684,17 @@ export function scanTsxUiPurity(filePath, content) {
 									`Inline textTransform: 'uppercase' создаёт капслок-спам! Используй Sentence case.`,
 								);
 							}
-							if (styleKey === "zIndex" && ts.isNumericLiteral(prop.initializer)) {
-								const zNum = Number(prop.initializer.text);
-								if (Number.isFinite(zNum) && zNum >= 300) {
-									push(
-										"inline_style_token_bypass",
-										prop.getStart(sf),
-										`<${tagName} style>`,
-										`zIndex: ${zNum}`,
-										`Inline zIndex: ${zNum} ломает единую иерархию слоёв (Sticky 20, TopBar 30, Portal 40, Sheet 50, Studio 100, Toast 200).`,
-									);
+							if (styleKey === "zIndex") {
+								for (const zNum of collectZNums(prop.initializer)) {
+									if (Number.isFinite(zNum) && zNum >= 300) {
+										push(
+											"inline_style_token_bypass",
+											prop.getStart(sf),
+											`<${tagName} style>`,
+											`zIndex: ${zNum}`,
+											`Inline zIndex: ${zNum} ломает единую иерархию слоёв (Sticky 20, TopBar 30, Portal 40, Sheet 50, Studio 100, Toast 200).`,
+										);
+									}
 								}
 							}
 						}
@@ -763,6 +811,64 @@ export function scanTsxUiPurity(filePath, content) {
 			);
 		}
 
+		// 7d2. Direct kopecks/cents division by 100/100n in web TS/TSX (loses kopecks in BigInt!)
+		if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.SlashToken) {
+			const leftTxt = node.left.getText(sf).trim();
+			const rightTxt = node.right.getText(sf).trim();
+			if (/\b[a-zA-Z0-9_$]*(?:Kopecks|Cents)$/.test(leftTxt) && /^(?:100n?|100\.0+)$/.test(rightTxt)) {
+				push(
+					"web_kopecks_div_100",
+					node.getStart(sf),
+					"money / 100",
+					`${leftTxt} / ${rightTxt}`,
+					`Ручное деление ${leftTxt} / ${rightTxt} теряет копейки и обходит money.ts! Используй @dental/shared/src/money.ts.`,
+				);
+			}
+		}
+
+		// 7d3. Hoisted CSS-properties object zIndex >= 300 (closes `const backdropStyle = { zIndex: 10050 }` bypass!)
+		if (
+			ts.isPropertyAssignment(node) &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === "zIndex" &&
+			!(node.parent && ts.isObjectLiteralExpression(node.parent) && node.parent.parent && ts.isJsxExpression(node.parent.parent))
+		) {
+			for (const zNum of collectZNums(node.initializer)) {
+				if (Number.isFinite(zNum) && zNum >= 300) {
+					push(
+						"inline_style_token_bypass",
+						node.getStart(sf),
+						"style-object",
+						`zIndex: ${zNum}`,
+						`Слой zIndex: ${zNum} в стилевом объекте/хелпере обходит JSX-аудит и ломает иерархию слоёв (20..200)!`,
+					);
+				}
+			}
+		}
+
+		// 7d4. Blind `JSON.parse(...) as T` cast on web I/O boundary (matches backend-rot rule!)
+		if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+			const typeText = node.type.getText(sf).trim();
+			if (typeText !== "unknown") {
+				let inner = node.expression;
+				while (ts.isParenthesizedExpression(inner)) inner = inner.expression;
+				if (
+					ts.isCallExpression(inner) &&
+					ts.isPropertyAccessExpression(inner.expression) &&
+					inner.expression.expression.getText(sf).trim() === "JSON" &&
+					inner.expression.name.text === "parse"
+				) {
+					push(
+						"web_blind_json_parse_as",
+						node.getStart(sf),
+						"JSON.parse as",
+						node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 110),
+						`Слепой каст JSON.parse(...) as ${typeText} без Zod/рантайм-гарда падает при битом localStorage или неожиданном ответе сервера.`,
+					);
+				}
+			}
+		}
+
 		// 7e. Duplicate `formatKopecks*` clone declarations outside SSOT (H-63 / MINE-45)
 		if (!isMoneyFormatterSsot) {
 			if (ts.isFunctionDeclaration(node) && node.name && /^formatKopecks/.test(node.name.text)) {
@@ -807,6 +913,12 @@ export function scanTsxUiPurity(filePath, content) {
 		}
 		if (BROKEN_PLURAL_CONSENT_RE.test(text)) {
 			push("ui_broken_plural", pos, element, text, `Сломанное падежное согласование ("${text.slice(0, 80)}"). Используй корректное склонение числительных.`);
+		}
+		if (CARTOON_EMOJI_UI_RE.test(text)) {
+			push("ui_cartoon_emoji", pos, element, text, `Мультяшный эмодзи в боевом медицинском UI ("${text.slice(0, 80)}"). Замени на монохромную Lucide-иконку (w-4 h-4 currentColor).`);
+		}
+		if (element === "#text" && RAW_ISO_DATE_JSX_RE.test(text)) {
+			push("ui_raw_iso_date", pos, element, text, `Сырая ISO-дата YYYY-MM-DD в видимом JSX-тексте ("${text.slice(0, 80)}"). Форматируй дату по-русски (ДД.ММ.ГГГГ) в clinicTimezone.`);
 		}
 	}
 
@@ -975,6 +1087,62 @@ export function scanCssUiPurity(filePath, content) {
 				element: "css-rule",
 				snippet: m[0].replace(/\s+/g, " ").trim().slice(0, 120),
 				message: `Неслойная утилита (.flex-1/.hidden/.flex) вне @layer перебивает Tailwind sm:flex-none / md:hidden и режет кнопки! Заверни в @layer.`,
+			});
+		}
+	}
+
+	// Monster z-index >= 300, `--z-*: >=300`, `var(--z-*, >=300)`, AND malformed `z-index: ...None` apply to ALL CSS!
+	const badZValueRe = /z-index\s*:\s*[^;}\n]*(?:None|undefined|NaN)\b/gi;
+	while ((m = badZValueRe.exec(clean)) !== null) {
+		const line = clean.slice(0, m.index).split("\n").length;
+		findings.push({
+			rule: "css_monster_zindex",
+			file: filePath,
+			line,
+			element: "z-index",
+			snippet: m[0],
+			message: `Невалидное CSS-значение "${m[0]}" — браузер проигнорирует слой и сбросит z-index в auto!`,
+		});
+	}
+	const zRe = /(?:z-index|--z-[a-z0-9-]+)\s*:\s*(\d+)|var\(\s*--z-[a-z0-9-]+\s*,\s*(\d+)\s*\)/gi;
+	while ((m = zRe.exec(clean)) !== null) {
+		const zVal = Number(m[1] ?? m[2]);
+		if (Number.isFinite(zVal) && zVal >= 300) {
+			const line = clean.slice(0, m.index).split("\n").length;
+			findings.push({
+				rule: "css_monster_zindex",
+				file: filePath,
+				line,
+				element: "z-index",
+				snippet: m[0],
+				message: `CSS ${m[0]} выходит за каноническую шкалу 20..200 (Sticky 20, TopBar 30, Portal 40, Sheet 50, Studio 100, Toast 200).`,
+			});
+		}
+	}
+	const isPrintCss = /(?:print|a4)/i.test(filePath);
+	if (!isPrintCss) {
+		const upperRe = /text-transform\s*:\s*uppercase\b/gi;
+		while ((m = upperRe.exec(clean)) !== null) {
+			const line = clean.slice(0, m.index).split("\n").length;
+			findings.push({
+				rule: "css_uppercase",
+				file: filePath,
+				line,
+				element: "text-transform",
+				snippet: m[0],
+				message: `CSS text-transform: uppercase нарушает Sentence case в интерфейсе DENTE (Мандат 8am).`,
+			});
+		}
+		const impRe = /!important\b/gi;
+		while ((m = impRe.exec(clean)) !== null) {
+			const line = clean.slice(0, m.index).split("\n").length;
+			findings.push({
+				rule: "css_important",
+				file: filePath,
+				line,
+				element: "!important",
+				snippet: m[0],
+				message: `CSS !important ломает 6-слойный CSS DAG (Мандат 8ak/8bh). Устрани конфликт через @layer.`,
 			});
 		}
 	}

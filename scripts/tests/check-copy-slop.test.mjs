@@ -279,3 +279,19 @@ test("CLI enforces exit code 1 on bad file, --strict on warn-only file, --list f
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
+
+test("Gates Inquisition (E): cartoon_emoji_in_ui blocks 🚀/🎉/🔥 in UI copy as severity=error while sparing clean Russian labels", () => {
+	const badHits = scanUiAst(
+		"apps/web/src/components/layout/SidebarFooter.tsx",
+		`export const Footer = () => <button>🚀 Запуск: 3 из 5</button>;`,
+	);
+	const emojiHit = badHits.find((h) => h.rule === "cartoon_emoji_in_ui");
+	assert.ok(emojiHit, `Expected cartoon_emoji_in_ui hit, got: ${JSON.stringify(badHits)}`);
+	assert.equal(emojiHit.severity, "error");
+
+	const cleanHits = scanUiAst(
+		"apps/web/src/components/layout/SidebarFooter.tsx",
+		`export const Footer = () => <button>Запуск: 3 из 5</button>;`,
+	);
+	assert.equal(cleanHits.filter((h) => h.rule === "cartoon_emoji_in_ui").length, 0);
+});

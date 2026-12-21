@@ -723,12 +723,12 @@ function isSentinelEqualityComparison(codeNoComments, spanStart, spanLength) {
 }
 
 const FAKE_REQUISITE_IN_STRING_RE =
-	/(?:(?<![0-9])(?:7701234567|7701234560|7701987654|770101001|7704123456|7728412345)(?![0-9])|123-456-789\s+0[01]|ЛО-77-01-019842|\b7A4K-9M2N\b|(?<![0-9.-])0{10,11}(?![0-9.-]))/g;
+	/(?:(?<![0-9])(?:7701234567|7701234560|7701987654|770101001|7704123456|7728412345|1157746123456)(?![0-9])|123-456-789\s+0[01]|ЛО-77-01-019842|\b7A4K-9M2N\b|(?<![А-Яа-яЁё0-9])К-4821(?![0-9])|(?<![0-9.-])0{10,11}(?![0-9.-]))/g;
 const PDF_XREF_FREE_ENTRY_RE = /0000000000\s+65535\s+f/;
 const VALIDATION_EXAMPLE_HINT_RE = /\(например,\s*(?:770101001|7701234567|7701234560)\)/i;
 
 const FAKE_ADDRESS_OR_PHONE_RE =
-	/(?:ул\.\s*(?:Тверская|Клиническая|Долгоруковская|Примерная)|\+7\s*\(495\)\s*789-|\+7\s*\(495\)\s*123-45-67|\+7\s*\(999\)\s*000-00-00|\+7\s*\(999\)\s*111-22-33|8[-\s]?\(?800\)?[-\s]?555[-\s]?35[-\s]?35|Арт-Дент\s+Лаб)/gi;
+	/(?:ул\.\s*(?:Тверская|Клиническая|Долгоруковская|Примерная|Большая\s+Полянка)|Большая\s+Полянка|\+7\s*\(495\)\s*789-|\+7\s*\(495\)\s*123-45-67|\+7\s*\(999\)\s*000-00-00|\+7\s*\(999\)\s*111-22-33|8[-\s]?\(?800\)?[-\s]?555[-\s]?35[-\s]?35|Арт-Дент\s+Лаб)/gi;
 
 const FAKE_PHONE_495_ZEROS_RE = /\+7\s*\(495\)\s*000-00-00/g;
 
@@ -745,7 +745,7 @@ const RAW_EXEC_COMMAND_COPY_RE = /\bdocument\s*\??\.\s*execCommand\s*\(\s*["'`]c
 // Lossless superset prefilters: skip full lexical pass on files that cannot match any rule (~5-8x speedup on 4GB/HDD hosts).
 const CLINIC_TIME_PREFILTER_RE = /toISOString|toJSON|getFullYear|getMonth|getDate|202[0-9]/;
 const FAKE_REQ_PREFILTER_RE =
-	/7701(?:234567|234560|987654|01001)|7704123456|7728412345|123-456-789|ЛО-77-01-019842|7A4K-9M2N|0000000000|Тверская|Клиническая|Долгоруковская|Примерная|555[-\s]?35[-\s]?35|Арт-Дент\s+Лаб|\+7\s*\((?:495|999)\)|00000000-0000-|writeText|clipboard|execCommand|["'`]\s*\+\s*["'`]/i;
+	/7701(?:234567|234560|987654|01001)|7704123456|7728412345|1157746123456|123-456-789|ЛО-77-01-019842|7A4K-9M2N|К-4821|0000000000|Тверская|Клиническая|Долгоруковская|Примерная|Большая\s+Полянка|555[-\s]?35[-\s]?35|Арт-Дент\s+Лаб|\+7\s*\((?:495|999)\)|00000000-0000-|writeText|clipboard|execCommand|["'`]\s*\+\s*["'`]/i;
 const ADVISORY_PREFILTER_RE = /getHours|getDay|setHours|toLocaleDateString|toLocaleTimeString|DateTimeFormat/;
 
 export function scanFileForHygiene(relPath, content, domains = { clinicTime: true, fakeRequisites: true, advisory: false }) {

@@ -782,3 +782,39 @@ test("Hardened dice-audit: skips bracket-only lines, emits contextual paragraph 
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("Gates Inquisition (C, D, F): auditDoors flags GET hardware side-effect (printXReport), 1-arg evaluateClinicalAccess, and env role override", () => {
+	const tmpDir = mkdtempSync(path.join(os.tmpdir(), "dice-gates-inq-"));
+	try {
+		mkdirSync(path.join(tmpDir, "apps/api/src/routes/fiscal"), { recursive: true });
+		mkdirSync(path.join(tmpDir, "apps/api/src/core"), { recursive: true });
+		writeFileSync(path.join(tmpDir, "apps/api/src/core/idempotencyPlugin.ts"), "export const IDEMPOTENCY_EXEMPT_PATHS = [];\n", "utf8");
+		writeFileSync(
+			path.join(tmpDir, "apps/api/src/routes/fiscal/badFiscalRoutes.ts"),
+			[
+				'import { defineTenantQuery, defineTenantMutation } from "../../core/routeFactories";',
+				"export function registerFiscalBad(app: unknown) {",
+				'  defineTenantQuery(app, { method: "GET", path: "/api/fiscal/x-report", permission: "billing.read", handler: async () => printXReport() });',
+				'  defineTenantMutation(app, { method: "POST", path: "/api/fiscal/bypass", permission: "billing.write", handler: async () => {',
+				'    const r = process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : "guest";',
+				"    evaluateClinicalAccess(r);",
+				"    return { ok: true };",
+				"  } });",
+				"}",
+			].join("\n"),
+			"utf8",
+		);
+
+		const res = auditDoors(tmpDir, createPrng(7), 10);
+		const xReportDoor = res.sampled.find((d) => d.routeSignature.includes("/api/fiscal/x-report"));
+		assert.equal(xReportDoor?.status, "DEFECT", "GET calling printXReport() MUST fail auditDoors");
+		assert.ok(xReportDoor.issues.some((i) => /printXReport/.test(i)));
+
+		const bypassDoor = res.sampled.find((d) => d.routeSignature.includes("/api/fiscal/bypass"));
+		assert.equal(bypassDoor?.status, "DEFECT", "1-arg evaluateClinicalAccess + env role override MUST fail auditDoors");
+		assert.ok(bypassDoor.issues.some((i) => /evaluateClinicalAccess/.test(i)));
+		assert.ok(bypassDoor.issues.some((i) => /process\.env/.test(i)));
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+});

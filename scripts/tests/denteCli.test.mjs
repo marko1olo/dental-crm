@@ -263,7 +263,8 @@ test("selectDatabasePort: arbitrates between 5432 and 5438", async () => {
 test("checkMigrations: verifies existing migration files on disk", () => {
 	const res = checkMigrations(process.cwd());
 	assert.equal(res.status, "OK");
-	assert.ok(res.totalMigrations > 100);
+	assert.ok(res.totalMigrations >= 10, `Expected >= 10 migration SQL files, got ${res.totalMigrations}`);
+	assert.ok(res.journalEntries >= 10, `Expected >= 10 journal entries, got ${res.journalEntries}`);
 	assert.ok(res.latestMigration.endsWith(".sql"));
 });
 

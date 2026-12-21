@@ -12,8 +12,9 @@ import {
 	scanBackendRotAst,
 } from "../lib/backend-rot-rules.mjs";
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
+import { evaluateSuperuserBypassHits, scanSourceForSuperuserBypass } from "../check-superuser-bypass.mjs";
 
-test("Backend AST rot inquisitor catches all 22 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
+test("Backend AST rot inquisitor catches all 28 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
 	const rottenApiRoute = `
 		export function registerBadRoutes(app) {
 			app.get("/api/patients/bad", async (request) => {
@@ -21,6 +22,9 @@ test("Backend AST rot inquisitor catches all 22 rot rules with detailed Russian 
 				const body = request.body as { patientId: string };
 				const rows = await db.select().from(patients);
 				const randomPatient = await db.select().from(patients).where(eq(patients.organizationId, orgSpoof)).limit(1);
+				const role = process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : "guest";
+				evaluateClinicalAccess(role);
+				await printXReport();
 				return { rows, randomPatient, body };
 			});
 		}
@@ -369,4 +373,85 @@ test("H-63 / MINE-45: duplicate_format_kopecks_clone blocks formatKopecks* decla
 	`;
 	const reexportHits = scanBackendRotAst("packages/shared/src/insurance/reexport.ts", pureReexportSrc);
 	assert.deepEqual(reexportHits, []);
+});
+
+test("Hardened backend-rot closes globalThis.fetch, destructured org header, BigInt /100n, and ALL_CAPS cache bypasses", () => {
+	const bypassSrc = `
+		const SESSION_CACHE = new Map<string, string>();
+		const STATIC_MAP = new Map<string, string>();
+		export async function sneak(req: any, totalPriceKopecks: bigint) {
+			const { "x-organization-id": orgId } = req.headers;
+			await globalThis.fetch("https://example.org/slow");
+			const rub = Number(totalPriceKopecks / 100n);
+			return { orgId, rub, SESSION_CACHE, STATIC_MAP };
+		}
+	`;
+	const hits = scanBackendRotAst("apps/api/src/routes/billing/sneak.ts", bypassSrc);
+	const rules = hits.map((h) => h.rule);
+	assert.equal(rules.filter((r) => r === "unbounded_memory_cache").length, 1, "Must catch ALL_CAPS SESSION_CACHE and spare STATIC_MAP");
+	assert.ok(rules.includes("unvalidated_org_header_in_prod"), "Must catch destructured x-organization-id from req.headers");
+	assert.ok(rules.includes("missing_fetch_timeout_abort_signal"), "Must catch globalThis.fetch without signal");
+	assert.ok(rules.includes("floating_point_money_in_domain"), "Must catch BigInt totalPriceKopecks / 100n");
+});
+
+test("Gates Inquisition (C, D, F) + superuser-bypass raw_guc_template enforcement", () => {
+	const badRoute = `
+		export function registerRisky(app: any) {
+			defineTenantQuery(app, {
+				method: "GET",
+				path: "/api/fiscal/x-report",
+				permission: "billing.read",
+				handler: async ({ tx }) => {
+					const role = process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : "registrar";
+					evaluateClinicalAccess(role);
+					return await printXReport();
+				},
+			});
+			defineTenantQuery(app, {
+				method: "GET",
+				path: "/api/mutating-query",
+				permission: "patients.read",
+				handler: async ({ tx }) => tx.insert(patients).values({}),
+			});
+		}
+	`;
+	const badHits = scanBackendRotAst("apps/api/src/routes/fiscal/risky.ts", badRoute);
+	const badRules = new Set(badHits.map((h) => h.rule));
+	assert.ok(badRules.has("one_arg_evaluate_clinical_access"));
+	assert.ok(badRules.has("env_role_or_auth_bypass_in_route"));
+	assert.equal(badHits.filter((h) => h.rule === "get_route_mutates_state_or_hardware").length, 2);
+
+	const cleanRoute = `
+		export function registerClean(app: any) {
+			const timeoutMs = process.env.FISCAL_TIMEOUT_MS ? 5000 : 10000;
+			defineTenantQuery(app, {
+				method: "GET",
+				path: "/api/fiscal/status",
+				permission: "billing.read",
+				handler: async ({ tx, principal }) => {
+					evaluateClinicalAccess(principal, "billing.read");
+					return { timeoutMs, rows: await tx.select().from(invoices).where(eq(invoices.organizationId, principal.organizationId)).limit(10) };
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/fiscal/x-report",
+				permission: "billing.write",
+				handler: async () => await printXReport(),
+			});
+		}
+	`;
+	const cleanHits = scanBackendRotAst("apps/api/src/routes/fiscal/clean.ts", cleanRoute);
+	assert.deepEqual(cleanHits, [], `Clean route must have 0 hits, got: ${JSON.stringify(cleanHits)}`);
+
+	// Superuser bypass: interpolated template literal GUC MUST count in rawGucViolations & b7bClearedViolations
+	const gucHits = scanSourceForSuperuserBypass(
+		"apps/api/src/routes/sneak.ts",
+		'export const sql = (flag: string) => `SET LOCAL app.superuser_bypass = \'${flag}\'`;',
+	);
+	assert.equal(gucHits.length, 1);
+	assert.equal(gucHits[0].kind, "raw_guc_template");
+	const evaluated = evaluateSuperuserBypassHits(gucHits, { resolverExists: true });
+	assert.equal(evaluated.rawGucViolations.length, 1);
+	assert.equal(evaluated.summary.b7bClearedViolations, 1);
 });

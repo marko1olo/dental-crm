@@ -24,7 +24,29 @@ export const ALLOWED_MODEL_LICENSES = new Set([
 	"BSD-3-Clause",
 ]);
 
-export const TRACKED_MODEL_EXTENSIONS = new Set([".onnx", ".gguf", ".bin"]);
+export const TRACKED_MODEL_EXTENSIONS = new Set([
+	".onnx",
+	".gguf",
+	".bin",
+	".safetensors",
+	".pt",
+	".pth",
+	".tflite",
+	".mlmodel",
+	".ckpt",
+	".weights",
+]);
+
+const MODEL_CATALOG_SEARCH_ROOTS = ["electron/src", "apps/api/src", "apps/web/src", "packages/shared/src"];
+const MODEL_CATALOG_FILE_RE =
+	/(?:^|\/)(?:sttCatalog|modelCatalog|modelManifest|onDeviceStt\/catalog)\.(?:cjs|mjs|js|ts|json)$/i;
+const TOXIC_LICENSE_PATTERNS = [
+	{ id: "AGPL", re: /\bAGPL(?:-[0-9.]+)?\b/i },
+	{ id: "GPL", re: /\bGPL-(?:2|3)(?:\.0)?\b/i },
+	{ id: "CC-BY-NC", re: /\bCC-BY-NC\b/i },
+	{ id: "Non-Commercial", re: /\bNon[- ]?Commercial\b/i },
+	{ id: "Ultralytics", re: /\bultralytics\b/i },
+];
 
 const SKIP_DIRS = new Set([
 	".git",
@@ -68,6 +90,106 @@ function walkTrackedArtifacts(rootDir, currentDir = rootDir, found = []) {
 		}
 	}
 	return found;
+}
+
+function walkModelCatalogFiles(rootDir) {
+	const found = [];
+	for (const relRoot of MODEL_CATALOG_SEARCH_ROOTS) {
+		const absRoot = path.join(rootDir, relRoot);
+		if (!fs.existsSync(absRoot)) continue;
+		const stack = [absRoot];
+		while (stack.length > 0) {
+			const dir = stack.pop();
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				if (entry.isDirectory()) {
+					if (SKIP_DIRS.has(entry.name) || entry.name === "__tests__") continue;
+					stack.push(path.join(dir, entry.name));
+					continue;
+				}
+				if (!entry.isFile()) continue;
+				if (/\.(test|spec)\.[a-z]+$/i.test(entry.name)) continue;
+				const full = path.join(dir, entry.name);
+				const rel = normalizeRelPath(rootDir, full);
+				if (MODEL_CATALOG_FILE_RE.test(rel)) {
+					found.push(full);
+				}
+			}
+		}
+	}
+	return found.sort();
+}
+
+export function auditModelCatalogs(resolvedRoot, manifest) {
+	const catalogFiles = walkModelCatalogFiles(resolvedRoot);
+	const violations = [];
+	let auditedCatalogModels = 0;
+
+	const detoxedNames = Array.isArray(manifest?.detoxedArtifacts)
+		? manifest.detoxedArtifacts
+				.map((item) => (typeof item?.path === "string" ? path.basename(item.path) : ""))
+				.filter(Boolean)
+		: [];
+
+	for (const absFile of catalogFiles) {
+		const relPath = normalizeRelPath(resolvedRoot, absFile);
+		const raw = fs.readFileSync(absFile, "utf8");
+		// Strip comments so policy comments explaining why AGPL is banned do not false-positive
+		const code = raw
+			.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+			.replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+		// Count model entries (id + download/cdn/entryFileName/huggingFaceRepo)
+		const idMatches = code.match(/\b(?:entryFileName|huggingFaceRepo|cdnUrl|downloadUrl)\s*:/g);
+		if (idMatches) {
+			// Group per model block: count distinct id declarations if present, else url/entry hints
+			const blockIds = code.match(/^\s*id\s*:\s*["'`][^"'`]+["'`]/gm);
+			auditedCatalogModels += blockIds ? blockIds.length : idMatches.length;
+		}
+
+		// 1. Validate every explicit object property `license: "..."` (not ternary `pkg.license ? ... : "missing"`)
+		for (const m of code.matchAll(/(?:^|[{,\n])\s*["']?license["']?\s*:\s*["'`]([^"'`]+)["'`]/gm)) {
+			const declaredLicense = m[1].trim();
+			if (!ALLOWED_MODEL_LICENSES.has(declaredLicense)) {
+				violations.push({
+					code: "CATALOG_DISALLOWED_MODEL_LICENSE",
+					path: relPath,
+					message: `Model catalog '${relPath}' declares disallowed license '${declaredLicense}'. Allowed: Apache-2.0 | MIT | BSD-3-Clause.`,
+				});
+			}
+		}
+
+		// 2. Catch toxic license tokens inside string literals of catalog definitions
+		for (const strMatch of code.matchAll(/["'`]([^"'`\n]{3,200})["'`]/g)) {
+			const strVal = strMatch[1];
+			for (const toxic of TOXIC_LICENSE_PATTERNS) {
+				if (toxic.re.test(strVal)) {
+					violations.push({
+						code: "CATALOG_TOXIC_LICENSE_REFERENCE",
+						path: relPath,
+						message: `Model catalog '${relPath}' references toxic/non-permissive license '${toxic.id}' in "${strVal.slice(0, 80)}".`,
+					});
+				}
+			}
+		}
+
+		// 3. Ensure detoxed AGPL artifacts never return to runtime model catalogs
+		for (const bannedName of detoxedNames) {
+			if (code.includes(bannedName)) {
+				violations.push({
+					code: "DETOXED_MODEL_REINTRODUCED",
+					path: relPath,
+					message: `Detoxed AGPL/banned artifact '${bannedName}' was reintroduced in model catalog '${relPath}' (MINE-11).`,
+				});
+			}
+		}
+	}
+
+	return {
+		scannedCatalogs: catalogFiles.length,
+		auditedCatalogModels,
+		catalogFiles: catalogFiles.map((f) => normalizeRelPath(resolvedRoot, f)),
+		violations,
+	};
 }
 
 export function auditModelLicenses({
@@ -188,9 +310,15 @@ export function auditModelLicenses({
 		}
 	}
 
+	const catalogAudit = auditModelCatalogs(resolvedRoot, manifest);
+	violations.push(...catalogAudit.violations);
+
 	return {
 		ok: violations.length === 0,
 		scannedFiles: discoveredFiles.length,
+		scannedCatalogs: catalogAudit.scannedCatalogs,
+		auditedCatalogModels: catalogAudit.auditedCatalogModels,
+		catalogFiles: catalogAudit.catalogFiles,
 		registeredModels: manifest.models.length,
 		violations,
 	};
@@ -204,7 +332,7 @@ if (isDirectCli) {
 	const result = auditModelLicenses();
 	if (!result.ok) {
 		console.error(
-			`[check:model-licenses] FAIL: ${result.violations.length} violation(s) (scanned=${result.scannedFiles}, registered=${result.registeredModels}):`,
+			`[check:model-licenses] FAIL: ${result.violations.length} violation(s) (artifacts=${result.scannedFiles}, catalogs=${result.scannedCatalogs}, catalogModels=${result.auditedCatalogModels}, registered=${result.registeredModels}):`,
 		);
 		for (const v of result.violations) {
 			console.error(`  - [${v.code}] ${v.path}: ${v.message}`);
@@ -215,6 +343,6 @@ if (isDirectCli) {
 		process.exit(1);
 	}
 	console.log(
-		`[check:model-licenses] PASS: 0 violations (scanned=${result.scannedFiles}, registered=${result.registeredModels}, policy=Apache-2.0|MIT|BSD-3-Clause).`,
+		`[check:model-licenses] PASS: 0 violations (artifacts=${result.scannedFiles}, catalogs=${result.scannedCatalogs}, catalogModels=${result.auditedCatalogModels}, registered=${result.registeredModels}, policy=Apache-2.0|MIT|BSD-3-Clause).`,
 	);
 }

@@ -353,19 +353,41 @@ function resolveImportSpecifier(fromFile, specifier) {
 	return null;
 }
 
+const PREEXISTING_TEST_ONLY_ORPHAN_DEBT = new Set([
+	"apps/web/src/components/settings/telegram/BotStudioModal.tsx",
+	"apps/web/src/components/visit/PrescriptionModal.tsx",
+	"apps/web/src/components/visit/VisitSummaryModal.tsx",
+]);
+
+function isTestSourcePath(filePath) {
+	const normalized = filePath.replace(/\\/g, "/");
+	return (
+		/\.(test|spec)\.[a-z]+$/i.test(normalized) ||
+		normalized.includes("/__tests__/") ||
+		normalized.includes("/tests/")
+	);
+}
+
 /**
  * ПРАВИЛО 2: Проверка UI на компоненты-сироты (модалки без входящих импортов).
+ * Импорты из тестовых файлов (*.test.*, *.spec.*, __tests__, /tests/) НЕ засчитываются
+ * как монтирование в боевой UI.
  */
-export function checkUiOrphans(webFiles, allowlist) {
+export function checkUiOrphans(webFiles, allowlist, options = {}) {
 	const violations = [];
 	const allowedOrphans = new Set(
 		(allowlist.ui_orphan_modals_legacy_backlog || []).map((x) => x.file.replace(/\\/g, "/")),
 	);
+	const preexistingDebt =
+		options.preexistingTestOnlyDebt instanceof Set
+			? options.preexistingTestOnlyDebt
+			: new Set();
 
-	// Строим множество всех файлов, на которые есть входящие импорты
+	// Строим множество всех файлов, на которые есть входящие импорты из БОЕВОГО кода
 	const importedFiles = new Set();
 
 	for (const file of webFiles) {
+		if (isTestSourcePath(file)) continue;
 		const source = fs.readFileSync(file, "utf8");
 		const parsed = ts.createSourceFile(
 			file,
@@ -413,11 +435,11 @@ export function checkUiOrphans(webFiles, allowlist) {
 
 		const normPath = path.normalize(file);
 		if (!importedFiles.has(normPath)) {
-			if (!allowedOrphans.has(relPath)) {
+			if (!allowedOrphans.has(relPath) && !preexistingDebt.has(relPath)) {
 				violations.push({
 					rule: "UI_ORPHAN_MODAL",
 					file: relPath,
-					message: `Модальное окно «${base}» никем не импортируется в apps/web/src! Нарушение Мандата 8aq: компонент обязан быть смонтирован в боевой UI либо удален/задокументирован в allowlist!`,
+					message: `Модальное окно «${base}» никем не импортируется в боевом apps/web/src (импорты из тестов не считаются)! Нарушение Мандата 8aq: компонент обязан быть смонтирован в боевой UI либо удален!`,
 				});
 			}
 		}
@@ -775,7 +797,89 @@ export function checkApiMutationDoors(routeFiles, allowlist) {
 		}
 		ts.forEachChild(parsed, collectImports);
 
+		const ROUTE_FACTORY_BUILDERS = new Set(["defineTenantMutation", "definePublicRoute"]);
+		const FACTORY_VALIDATION_RE =
+			/\b(safeParse|parse|parseAsync|safeParseAsync|parse\w*Payload|parse\w*Body|parse\w*Input|validate\w*|bodySchema|schema|handle\w+Request)\b/;
+
 		function visit(node) {
+			// 0. Поддержка фабрик routeFactories.ts: defineTenantMutation / definePublicRoute
+			if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+				const builderName = node.expression.text;
+				if (
+					ROUTE_FACTORY_BUILDERS.has(builderName) &&
+					node.arguments.length >= 2 &&
+					ts.isObjectLiteralExpression(node.arguments[1])
+				) {
+					const cfg = node.arguments[1];
+					let methodText = "post";
+					let pathText = "<dynamic>";
+					let hasBodySchema = false;
+					let hasSchemaOption = false;
+					let hasParamsSchema = false;
+					let handlerNode = null;
+
+					for (const prop of cfg.properties) {
+						if (ts.isPropertyAssignment(prop) && prop.name) {
+							const propName = prop.name.text || prop.name.escapedText;
+							if (propName === "method" && ts.isStringLiteralLike(prop.initializer)) {
+								methodText = prop.initializer.text.toLowerCase();
+							} else if ((propName === "path" || propName === "url") && ts.isStringLiteralLike(prop.initializer)) {
+								pathText = prop.initializer.text;
+							} else if (propName === "bodySchema") {
+								hasBodySchema = true;
+							} else if (propName === "schema") {
+								hasSchemaOption = true;
+							} else if (propName === "paramsSchema") {
+								hasParamsSchema = true;
+							} else if (propName === "handler") {
+								handlerNode = prop.initializer;
+							}
+						}
+					}
+
+					if (MUTATION_METHODS.has(methodText)) {
+						const handlerText = handlerNode ? handlerNode.getText(parsed) : "";
+						const usesBody =
+							/\b(request\.body|req\.body|ctx\.body)\b/.test(handlerText) ||
+							/^\s*(?:async\s*)?\(\s*\{[^}]*\bbody\b/.test(handlerText);
+						const hasHandlerValidation =
+							checkHandlerValidation(
+								handlerNode,
+								localFns,
+								importedFns,
+								topLevelFunctionsMap,
+								parsed,
+							) || FACTORY_VALIDATION_RE.test(handlerText);
+						const hasCommentOverride = hasCommentValidationOverride(parsed, node);
+						const isValidated =
+							!usesBody ||
+							hasBodySchema ||
+							hasSchemaOption ||
+							hasHandlerValidation ||
+							hasCommentOverride;
+
+						if (!isValidated) {
+							const method = methodText.toUpperCase();
+							const isAllowed = legacyBacklog.some((entry) =>
+								matchesPattern(method, pathText, entry.pattern),
+							);
+							if (!isAllowed) {
+								const line = parsed.getLineAndCharacterOfPosition(node.getStart(parsed)).line + 1;
+								const relFile = path.relative(repoRoot, file).replace(/\\/g, "/");
+								violations.push({
+									rule: "API_MUTATION_UNVALIDATED",
+									file: `${relFile}:${line}`,
+									method,
+									path: pathText,
+									message: `Эндпоинт мутации [${method}] ${pathText} (через ${builderName}) читает тело запроса без bodySchema или Zod-парсера! Добавьте bodySchema / safeParse либо // door-validation: none — <причина>`,
+								});
+							}
+						}
+					}
+					return;
+				}
+			}
+
 			if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
 				const verb = node.expression.name.text.toLowerCase();
 				const receiver = ts.isIdentifier(node.expression.expression)
@@ -909,6 +1013,32 @@ export function checkApiMutationDoors(routeFiles, allowlist) {
 }
 
 /**
+ * ПРАВИЛО 4: Проверка allowlist на мёртвые/несуществующие пути (anti-allowlist-rot).
+ */
+export function checkStaleAllowlistEntries(allowlist, rootDir = repoRoot) {
+	const violations = [];
+	const fileBuckets = [
+		["ui_sacred_clones_allowlist", allowlist?.ui_sacred_clones_allowlist || []],
+		["ui_orphan_modals_legacy_backlog", allowlist?.ui_orphan_modals_legacy_backlog || []],
+	];
+	for (const [bucket, entries] of fileBuckets) {
+		for (const entry of entries) {
+			const relFile = typeof entry === "string" ? entry : entry?.file;
+			if (!relFile || typeof relFile !== "string") continue;
+			const absPath = path.resolve(rootDir, relFile);
+			if (!fs.existsSync(absPath)) {
+				violations.push({
+					rule: "STALE_ALLOWLIST_ENTRY",
+					file: relFile.replace(/\\/g, "/"),
+					message: `Мёртвая запись в ${bucket}: файл «${relFile}» не существует на диске. Удалите устаревшее исключение из single-doors-allowlist.json!`,
+				});
+			}
+		}
+	}
+	return violations;
+}
+
+/**
  * Главный раннер санитарной проверки единых дверей.
  */
 const EMPTY_DOORS_ALLOWLIST = {
@@ -937,17 +1067,31 @@ export function runSingleDoorChecks(options = {}) {
 		console.log(`[check-single-doors] Сканирование API файлов: ${apiFiles.length}`);
 	}
 
+	const usePreexistingOrphanDebt = !strict && !options.webFiles;
 	const cloneViolations = checkUiClones(webFiles, allowlist);
-	const orphanViolations = checkUiOrphans(webFiles, allowlist);
+	const orphanViolations = checkUiOrphans(webFiles, allowlist, {
+		preexistingTestOnlyDebt: usePreexistingOrphanDebt
+			? PREEXISTING_TEST_ONLY_ORPHAN_DEBT
+			: new Set(),
+	});
 	const apiViolations = checkApiMutationDoors(apiFiles, allowlist);
+	const staleAllowlistViolations = options.skipStaleAllowlistCheck
+		? []
+		: checkStaleAllowlistEntries(backlogSource, options.rootDir || repoRoot);
 
-	const allViolations = [...cloneViolations, ...orphanViolations, ...apiViolations];
+	const allViolations = [
+		...cloneViolations,
+		...orphanViolations,
+		...apiViolations,
+		...staleAllowlistViolations,
+	];
 
 	return {
 		passed: allViolations.length === 0,
 		cloneViolations,
 		orphanViolations,
 		apiViolations,
+		staleAllowlistViolations,
 		allViolations,
 		strict,
 		stats: {
@@ -957,6 +1101,7 @@ export function runSingleDoorChecks(options = {}) {
 			backlogClones: (backlogSource.ui_sacred_clones_allowlist || []).length,
 			backlogOrphans: (backlogSource.ui_orphan_modals_legacy_backlog || []).length,
 			backlogApiDoors: (backlogSource.api_mutation_doors_legacy_backlog || []).length,
+			staleAllowlistCount: staleAllowlistViolations.length,
 		},
 	};
 }
@@ -1002,7 +1147,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 			console.error(`  - [${v.method}] ${v.path} (${v.file}): ${v.message}`);
 		}
 	} else {
-		console.log("✅ Правило 3 (Защита Дверей API): 100% мутаций Fastify защищены схемами валидации.");
+		console.log("✅ Правило 3 (Защита Дверей API): 100% мутаций Fastify и routeFactories защищены схемами валидации.");
+	}
+
+	if (result.staleAllowlistViolations.length > 0) {
+		console.error(`\n❌ НАЙДЕНЫ МЁРТВЫЕ ЗАПИСИ В ALLOWLIST (${result.staleAllowlistViolations.length} шт):`);
+		for (const v of result.staleAllowlistViolations) {
+			console.error(`  - [${v.rule}] ${v.file}: ${v.message}`);
+		}
 	}
 
 	console.log("--------------------------------------------------------------------------------");

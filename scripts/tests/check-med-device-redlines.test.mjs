@@ -77,4 +77,55 @@ describe("MINE-10: check-med-device-redlines gate", () => {
 		assert.equal(res.ok, true);
 		assert.equal(res.violations.length, 0);
 	});
+
+	it("4. Scans copilot/telegram/portal roots and catches space/noun variants of AI diagnosis claims", () => {
+		const root = makeTempDir();
+		fs.mkdirSync(path.join(root, "apps/web/src/components/copilot"), { recursive: true });
+		fs.mkdirSync(path.join(root, "apps/api/src/services/telegram"), { recursive: true });
+		fs.writeFileSync(
+			path.join(root, "apps/web/src/components/copilot/BadBanner.tsx"),
+			'export const msg = "Мгновенная ИИ диагностика по снимку";\n',
+			"utf8",
+		);
+		fs.writeFileSync(
+			path.join(root, "apps/api/src/services/telegram/badReply.ts"),
+			'export const reply = "Готов диагноз от ИИ: пульпит";\n',
+			"utf8",
+		);
+		const res = auditMedDeviceRedlines({ rootDir: root });
+		assert.equal(res.ok, false);
+		assert.equal(res.violations.length, 2, `Expected 2 violations, got: ${JSON.stringify(res.violations)}`);
+	});
+
+	it("5. Covers print/documents/prescriptions roots and blocks multiline & string-concatenation bypasses", () => {
+		const root = makeTempDir();
+		fs.mkdirSync(path.join(root, "apps/web/src/components/prescriptions"), { recursive: true });
+		fs.mkdirSync(path.join(root, "apps/web/src/components/print"), { recursive: true });
+
+		fs.writeFileSync(
+			path.join(root, "apps/web/src/components/prescriptions/badBypass.tsx"),
+			[
+				'export const a = "ИИ-" + "диагностика";',
+				'export const b = `Клиническое',
+				'\tзаключение ИИ`;',
+			].join("\n"),
+			"utf8",
+		);
+		fs.writeFileSync(
+			path.join(root, "apps/web/src/components/print/cleanPrint.tsx"),
+			'export const title = "Наблюдение по снимку — требует очной оценки врача";\n',
+			"utf8",
+		);
+
+		const res = auditMedDeviceRedlines({ rootDir: root });
+		assert.equal(res.ok, false);
+		const ids = new Set(res.violations.map((v) => v.ruleId));
+		assert.ok(ids.has("redline-ai-diagnostics-marketing"), "Must catch string-concat bypass");
+		assert.ok(ids.has("redline-ai-clinical-conclusion"), "Must catch multiline bypass");
+		assert.equal(
+			res.violations.filter((v) => v.path.endsWith("cleanPrint.tsx")).length,
+			0,
+			"Clean print template must produce 0 violations",
+		);
+	});
 });

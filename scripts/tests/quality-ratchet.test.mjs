@@ -9,12 +9,13 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { scanProductionSource, scanTestSource } from "../lib/code-health-ast.mjs";
+import { scanFileForHygiene } from "../check-systemic-hygiene.mjs";
 import {
 	buildBaselineFrom,
 	checkBaselineIntegrity,
@@ -344,7 +345,9 @@ test("Current sanitary-baseline.json is valid v2 with all rules and floors", () 
 	}
 });
 
-test("CLI integration: quality-ratchet.mjs --no-tighten runs cleanly on repository baseline", () => {
+test("CLI integration: quality-ratchet.mjs --no-tighten runs cleanly on repository baseline and NEVER mutates sanitary-baseline.json", () => {
+	const beforeBaseline = getBaseline(DEFAULT_BASELINE_PATH);
+	const beforeStat = statSync(DEFAULT_BASELINE_PATH);
 	const res = spawnSync(process.execPath, [ratchetScriptPath, "--no-tighten"], {
 		cwd: repoRoot,
 		encoding: "utf8",
@@ -352,6 +355,10 @@ test("CLI integration: quality-ratchet.mjs --no-tighten runs cleanly on reposito
 	});
 	assert.equal(res.status, 0, `Expected exit 0. Stderr:\n${res.stderr}\nStdout:\n${res.stdout}`);
 	assert.match(res.stdout, /QUALITY RATCHET v2/);
+	const afterStat = statSync(DEFAULT_BASELINE_PATH);
+	assert.equal(afterStat.size, beforeStat.size, "quality-ratchet --no-tighten MUST NEVER rewrite sanitary-baseline.json size");
+	assert.equal(afterStat.mtimeMs, beforeStat.mtimeMs, "quality-ratchet --no-tighten MUST NEVER touch sanitary-baseline.json mtime");
+	assert.deepEqual(getBaseline(DEFAULT_BASELINE_PATH), beforeBaseline, "quality-ratchet --no-tighten MUST NEVER mutate baseline content");
 });
 
 test("scanTestSource: strictly flags silent guard bails, swallowed assertions, typeof-only checks, and source-grep cheats", () => {
@@ -428,4 +435,32 @@ test("RULE_GUIDANCE covers all DEBT_RULES and failures route adaptively to domai
 		["FINANCE_MONEY_AND_LEDGER", "TYPE_RATCHET"],
 		"Регрессия float-money-division в quality-ratchet обязана активировать FINANCE_MONEY_AND_LEDGER + TYPE_RATCHET!",
 	);
+});
+
+test("Gates Inquisition (B): systemic-hygiene catches Большая Полянка / 1157746123456 / К-4821 while sparing demo and clean blanks", () => {
+	// Systemic hygiene catches PrescriptionStudioModal-class fake requisites in prod code
+	const badBlank = `
+		export const clinic = {
+			address: "г. Москва, ул. Большая Полянка, д. 12",
+			ogrn: "1157746123456",
+			regNumber: "К-4821",
+		};
+	`;
+	const badFindings = scanFileForHygiene("apps/web/src/components/prescriptions/PrescriptionPrintSheet.tsx", badBlank);
+	const badRules = new Set(badFindings.map((f) => f.rule));
+	assert.ok(badRules.has("fake_clinic_address_or_phone"), `Must catch Большая Полянка, got: ${JSON.stringify(badFindings)}`);
+	assert.ok(badRules.has("fake_russian_inn_kpp_ogrn_snils"), `Must catch 1157746123456 / К-4821, got: ${JSON.stringify(badFindings)}`);
+	assert.equal(badFindings.filter((f) => f.rule === "fake_russian_inn_kpp_ogrn_snils").length, 2);
+
+	// Demo mode & tests must not false-positive
+	const demoFindings = scanFileForHygiene(
+		"apps/web/src/utils/demoModeModules/demoClinic.ts",
+		badBlank,
+	);
+	assert.equal(demoFindings.length, 0);
+	const cleanFindings = scanFileForHygiene(
+		"apps/web/src/components/prescriptions/PrescriptionPrintSheet.tsx",
+		'export const clinic = { address: "", ogrn: "", regNumber: "" };\n',
+	);
+	assert.equal(cleanFindings.length, 0);
 });

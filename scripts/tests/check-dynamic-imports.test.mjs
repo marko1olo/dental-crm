@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import {
 	checkBrokenDynamicImports,
+	checkDirectorySiblingAssetCollisions,
 	checkRawLazyUsage,
 	loadRawLazyAllowlist,
 	resolveTarget,
@@ -156,4 +157,53 @@ test("loadRawLazyAllowlist loads valid config with legacy backlog entries", () =
 	assert.ok(Array.isArray(allowlist.legacy_backlog));
 	assert.ok(allowlist.legacy_backlog.length > 0);
 	assert.ok(allowlist.legacy_backlog.includes("apps/web/src/AppShell.tsx"));
+});
+
+test("Gates Inquisition (5ea923d2e1): checkDirectorySiblingAssetCollisions blocks ./dir import next to dir.css while allowing ./dir/index and sibling .tsx", () => {
+	fs.mkdirSync(cacheDir, { recursive: true });
+	const tempDir = fs.mkdtempSync(path.join(cacheDir, "dente-dir-css-"));
+
+	try {
+		// Collision fixture: directory `servicePricelist/index.ts` + sibling `servicePricelist.css`
+		fs.mkdirSync(path.join(tempDir, "servicePricelist"), { recursive: true });
+		fs.writeFileSync(path.join(tempDir, "servicePricelist/index.ts"), "export const x = 1;\n", "utf8");
+		fs.writeFileSync(path.join(tempDir, "servicePricelist.css"), ".a { color: red; }\n", "utf8");
+
+		const badEngine = path.join(tempDir, "servicePricelistEngine.ts");
+		fs.writeFileSync(
+			badEngine,
+			[
+				'export * from "./servicePricelist";',
+				'import { x } from "./servicePricelist";',
+				'export const load = () => import("./servicePricelist");',
+				"void x;",
+			].join("\n"),
+			"utf8",
+		);
+
+		const badRes = checkDirectorySiblingAssetCollisions([badEngine], { rootDir: tempDir });
+		assert.equal(badRes.collisions.length, 3, `Expected 3 dir-vs-css collisions, got: ${JSON.stringify(badRes)}`);
+		assert.ok(badRes.collisions.every((c) => c.siblingAsset === "./servicePricelist.css"));
+
+		// Clean fixture 1: explicit `./servicePricelist/index`
+		const goodEngine = path.join(tempDir, "goodEngine.ts");
+		fs.writeFileSync(
+			goodEngine,
+			'export * from "./servicePricelist/index";\nimport "./servicePricelist.css";\n',
+			"utf8",
+		);
+		const goodRes = checkDirectorySiblingAssetCollisions([goodEngine], { rootDir: tempDir });
+		assert.equal(goodRes.collisions.length, 0, "Explicit /index and .css import must pass");
+
+		// Clean fixture 2: sibling `.tsx` file exists alongside directory + `.css` (esbuild resolves `.tsx` first)
+		fs.mkdirSync(path.join(tempDir, "Drawer"), { recursive: true });
+		fs.writeFileSync(path.join(tempDir, "Drawer.css"), ".d {}\n", "utf8");
+		fs.writeFileSync(path.join(tempDir, "Drawer.tsx"), "export const Drawer = () => null;\n", "utf8");
+		const hostFile = path.join(tempDir, "Host.tsx");
+		fs.writeFileSync(hostFile, 'import { Drawer } from "./Drawer";\nexport const H = Drawer;\n', "utf8");
+		const shadowedRes = checkDirectorySiblingAssetCollisions([hostFile], { rootDir: tempDir });
+		assert.equal(shadowedRes.collisions.length, 0, "Sibling .tsx takes precedence over .css");
+	} finally {
+		fs.rmSync(tempDir, { recursive: true, force: true });
+	}
 });
