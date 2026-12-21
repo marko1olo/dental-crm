@@ -145,9 +145,10 @@ test("AI-REV-12: Total removal of Soviet stationery (043/u) and 54-FZ bureaucrac
 	)) as Record<string, unknown>;
 
 	const fullText = protocolResult.fullProtocolText as string;
+	assert.ok(!fullText.includes("SOAP"));
 	assert.ok(
 		fullText.includes(
-			"Медицинская карта приёма стоматологического пациента / Протокол приёма SOAP",
+			"Медицинская карта приёма стоматологического пациента / Протокол приёма",
 		),
 	);
 	assert.ok(!fullText.includes("ФОРМА № 043/У"));

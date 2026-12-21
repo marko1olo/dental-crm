@@ -113,7 +113,7 @@ export function calculateProtocolBomTotalCostRub(
 }
 
 /**
- * Формирует структурированный текст дневника Формы 043/у (SOAP) с подстановкой параметров зуба.
+ * Формирует структурированный текст дневника медицинской карты приёма с подстановкой параметров зуба.
  * STRICTLY 0 CARTOON EMOJIS per Mandate 8d item 7.
  */
 export function formatSoapDiaryFromProtocol(
@@ -162,20 +162,20 @@ export function formatSoapDiaryFromProtocol(
 
 	if (protocol.service804n) {
 		lines.push(
-			`Основная услуга (Номенклатура 804н): [${protocol.service804n.code804n}] ${protocol.service804n.title} — ${protocol.service804n.basePriceRub.toLocaleString("ru-RU")} руб.`,
+			`Основная услуга: [${protocol.service804n.code804n}] ${protocol.service804n.title} — ${protocol.service804n.basePriceRub.toLocaleString("ru-RU")} руб.`,
 		);
 	}
 	if (protocol.additionalServices804n && protocol.additionalServices804n.length > 0) {
 		for (const s of protocol.additionalServices804n) {
 			lines.push(
-				`Сопутствующая услуга (Номенклатура 804н): [${s.code804n}] ${s.title} — ${s.basePriceRub.toLocaleString("ru-RU")} руб.`,
+				`Сопутствующая услуга: [${s.code804n}] ${s.title} — ${s.basePriceRub.toLocaleString("ru-RU")} руб.`,
 			);
 		}
 	}
 
 	if (protocol.materialsToDeduct.length > 0) {
 		lines.push("");
-		lines.push("СПИСАНИЕ МАТЕРИАЛОВ СО СКЛАДА (АВТОМАТИЧЕСКИЙ BOM ПО ПРИКАЗУ 804н):");
+		lines.push("СПИСАНИЕ МАТЕРИАЛОВ СО СКЛАДА (ПО ТЕХКАРТЕ):");
 		for (const m of protocol.materialsToDeduct) {
 			lines.push(`- ${m.name}: ${m.quantity} ${m.unit}`);
 		}
@@ -235,10 +235,10 @@ export function validateSoapProtocol(protocol: ClinicalSoapMasterProtocol): {
 
 	if (protocol.service804n) {
 		if (!protocol.service804n.code804n || !/^[A-B]\d{2}\.\d{2,3}(?:\.\d{2,3}){1,2}$/i.test(protocol.service804n.code804n)) {
-			errors.push(`Некорректный код Номенклатуры 804н: «${protocol.service804n.code804n}»`);
+			errors.push(`Некорректный код услуги: «${protocol.service804n.code804n}»`);
 		}
 		if (protocol.service804n.basePriceRub < 0) {
-			errors.push("Базовая стоимость услуги 804н не может быть отрицательной");
+			errors.push("Базовая стоимость услуги не может быть отрицательной");
 		}
 	}
 

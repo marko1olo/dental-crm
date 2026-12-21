@@ -1,7 +1,7 @@
 /**
  * apps/web/src/components/emr/record/tabs/RecordDiariesTab.tsx
  *
- * Дневники клинических приёмов (SOAP) медицинской карты приёма DENTE CRM.
+ * Дневники клинических приёмов медицинской карты приёма DENTE CRM.
  * Автономия врача, Соло-врач, Чистый живой доменный язык.
  */
 
@@ -196,7 +196,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const handleSaveNewDiary = useCallback(() => {
 			if (!protocol.trim() && !subjective.trim() && !objective.trim()) {
 				showToast(
-					"Заполните жалобы (S), статус осмотра (O) или протокол лечения (P) для сохранения дневника приёма",
+					"Заполните жалобы, статус осмотра или протокол лечения для сохранения дневника приёма",
 					"warning",
 					4000
 				);
@@ -328,10 +328,10 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const handleCopyDiaryText = useCallback((diary: ClinicalVisitDiaryEntry, idx: number) => {
 			const text = `Визит от ${diary.entryDate} ${diary.entryTime ? `в ${diary.entryTime}` : ""}, Зуб FDI: ${diary.toothNumber || "общий"}
 Врач: ${diary.doctorFullName}
-S: ${diary.subjectiveComplaints}
-O: ${diary.objectiveStatusLocalis}
-A: ${diary.assessmentDiagnosisText} [${diary.assessmentIcd10Code}]
-P: ${diary.procedureProtocol}
+Жалобы: ${diary.subjectiveComplaints}
+Объективно: ${diary.objectiveStatusLocalis}
+Диагноз: ${diary.assessmentDiagnosisText} [${diary.assessmentIcd10Code}]
+Протокол лечения: ${diary.procedureProtocol}
 ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` : ""}${diary.appliedMaterials ? `Материалы: ${diary.appliedMaterials}\n` : ""}`;
 
 			void copyToClinicClipboard(text).then((ok) => {
@@ -500,17 +500,17 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 								</div>
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">S (Жалобы):</span> {diary.subjectiveComplaints}
+								<span className="font-bold text-[var(--teal,#0d9488)]">Жалобы:</span> {diary.subjectiveComplaints}
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">O (Status localis):</span> {diary.objectiveStatusLocalis}
+								<span className="font-bold text-[var(--teal,#0d9488)]">Осмотр:</span> {diary.objectiveStatusLocalis}
 								{diary.eodMicroamperes ? ` [ЭОД: ${diary.eodMicroamperes} мкА]` : ""}
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">A (Диагноз):</span> <strong>{diary.assessmentDiagnosisText}</strong> [{diary.assessmentIcd10Code}]
+								<span className="font-bold text-[var(--teal,#0d9488)]">Диагноз:</span> <strong>{diary.assessmentDiagnosisText}</strong> [{diary.assessmentIcd10Code}]
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">P (Протокол лечения):</span> {diary.procedureProtocol}
+								<span className="font-bold text-[var(--teal,#0d9488)]">Протокол лечения:</span> {diary.procedureProtocol}
 							</div>
 							{diary.anesthesiaDetails && (
 								<div className="text-[11px] text-[var(--muted,#64748b)] mb-1">• Анестезия: {diary.anesthesiaDetails}</div>

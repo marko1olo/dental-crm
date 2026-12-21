@@ -178,13 +178,13 @@ describe("Red Team Inquisition: Human Clinical Language (Part 1: Visits, Forms, 
 		assert.equal(combinedHtml.includes("(Anamnesis)"), false);
 		assert.equal(combinedHtml.includes("Plan / Treatment Protocol"), false);
 
-		assert.ok(combinedHtml.includes("S (Жалобы)"));
-		assert.ok(combinedHtml.includes("A (Диагноз)"));
-		assert.ok(
-			combinedHtml.includes("P (Протокол лечения и манипуляции)") ||
-				combinedHtml.includes("P (Протокол лечения)") ||
-				combinedHtml.includes("P (Лечение)"),
-		);
+		assert.equal(combinedHtml.includes("S (Жалобы)"), false);
+		assert.equal(combinedHtml.includes("A (Диагноз)"), false);
+		assert.equal(combinedHtml.includes("P (Протокол лечения)"), false);
+		assert.ok(combinedHtml.includes("Жалобы:"));
+		assert.ok(combinedHtml.includes("Осмотр:"));
+		assert.ok(combinedHtml.includes("Диагноз:"));
+		assert.ok(combinedHtml.includes("Протокол лечения:"));
 		assert.ok(combinedHtml.includes("Дневники визитов (Медицинская карта приёма)"));
 		assert.ok(
 			combinedHtml.includes("Интактный ряд") ||

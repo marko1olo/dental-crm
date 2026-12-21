@@ -1,7 +1,7 @@
 /**
  * ИИ-черновик заметки приёма из диктовки / транскрипта.
  *
- * БЫЛО: POST /api/ai/visit-note-draft уже собирал SOAP-поля (complaint,
+ * БЫЛО: POST /api/ai/visit-note-draft уже собирал структурированные поля (complaint,
  * anamnesis, objectiveStatus, diagnosis, treatmentPlan + quality) из
  * transcript + specialty (rule fallback + optional neural), но **zero web
  * callers** — врач диктовал в микрофон дневника, а структурированный черновик

@@ -157,7 +157,7 @@ export const DEFAULT_MEDICAL_CARD_DATA: MedicalRecordData = {
 	},
 };
 
-/** Быстрые клинические пресеты дневников приёма (SOAP) */
+/** Быстрые клинические пресеты дневников приёма */
 export const CLINICAL_SOAP_PRESETS = [
 	{
 		id: "caries_therapy",
@@ -242,7 +242,7 @@ export function resolveClinicRequisites(
 }
 
 /**
- * 1-клик фиксация физиологической нормы соматического статуса и интактных зубов (Мандат 8e).
+ * Быстрая фиксация физиологической нормы соматического статуса и интактных зубов (Мандат 8e).
  * Врач у кресла лечит патологию, а норма заполняется мгновенно без 50 больничных чекбоксов.
  */
 export function applyMedicalCardPhysiologicalNorm(prev: MedicalRecordData): MedicalRecordData {

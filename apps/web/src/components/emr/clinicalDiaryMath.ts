@@ -31,7 +31,7 @@ export type { OutpatientTemplateMetadata };
 export const resolvedProtocolsCache = new Map<number, OutpatientProtocolTemplate>();
 
 /**
- * Преобразует шаблон из каталога 448 клинических шаблонов в протокол медицинской карты (SOAP).
+ * Преобразует шаблон из каталога 448 клинических шаблонов в структурированный протокол медицинской карты.
  * Результат кэшируется в RAM для мгновенного доступа без нагрузки на CPU.
  */
 export function resolveProtocolFromTemplate(

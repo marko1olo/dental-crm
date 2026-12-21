@@ -1,7 +1,7 @@
 /**
  * apps/web/src/components/emr/record/tabs/RecordNewDiaryInlineForm.tsx
  *
- * Быстрая форма добавления записи приёма (SOAP) в медицинскую карту.
+ * Быстрая форма добавления структурированной записи приёма в медицинскую карту.
  * Автономия врача, Чистый живой доменный язык.
  */
 
@@ -105,7 +105,7 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 					<div>
 						<div className="flex items-center justify-between mb-1">
 							<label className="text-[11px] font-bold text-[var(--muted)]">
-								S (Жалобы):
+								Жалобы:
 							</label>
 							<DenteButton
 								type="button"
@@ -128,7 +128,7 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 					</div>
 					<div>
 						<DenteInput
-							label="O (Status localis):"
+							label="Осмотр:"
 							type="text"
 							value={objective}
 							onChange={(e) => setObjective(e.target.value)}
@@ -141,7 +141,7 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 					<div className="md:col-span-2">
 						<DenteInput
-							label="A (Диагноз):"
+							label="Диагноз:"
 							type="text"
 							value={diagnosisText}
 							onChange={(e) => setDiagnosisText(e.target.value)}
@@ -163,7 +163,7 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 
 				<div>
 					<DenteTextarea
-						label="P (Протокол лечения):"
+						label="Протокол лечения:"
 						rows={3}
 						value={protocol}
 						onChange={(e) => setProtocol(e.target.value)}

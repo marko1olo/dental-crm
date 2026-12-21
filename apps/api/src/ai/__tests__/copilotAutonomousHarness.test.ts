@@ -284,7 +284,8 @@ test("3. Clinical Tool Arsenal: Pure Clinical Language, FDI Validation & No Forc
 		// Pure Clinical Language check (Mandate 8x): NO bureaucratic regulatory slang
 		assert.ok(!protocolRes.fullProtocolText.includes("Приказ 804н"));
 		assert.ok(!protocolRes.fullProtocolText.includes("форма 043/у советского образца"));
-		assert.ok(protocolRes.fullProtocolText.includes("Медицинская карта приёма стоматологического пациента / Протокол приёма SOAP"));
+		assert.ok(!protocolRes.fullProtocolText.includes("SOAP"));
+		assert.ok(protocolRes.fullProtocolText.includes("Медицинская карта приёма стоматологического пациента / Протокол приёма"));
 	});
 });
 

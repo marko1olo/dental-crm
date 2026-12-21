@@ -414,7 +414,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
             {/* Collapsible Thought Stream (ReAct reasoning steps) */}
             <ChairsideThoughtStream thoughts={thoughts} isExecutingAgent={isExecutingAgent} />
 
-            {/* Decomposed Proposal Cards: Odontogram, Услуги, SOAP, Anesthetic, Consent, Safety Alert */}
+            {/* Decomposed Proposal Cards: Odontogram, Услуги, Дневник приёма, Anesthetic, Consent, Safety Alert */}
             <ChairsideHUDProposals
               toothProposal={toothProposal}
               servicesProposal={servicesProposal}

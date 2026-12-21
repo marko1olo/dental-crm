@@ -2,7 +2,7 @@
  * @file CopilotSettingsVoicePrivacyTab.tsx
  * @description Voice recognition & clinical privacy settings:
  * Engine selection (Gemini Live / Whisper / Web Speech), sensitivity,
- * SOAP autosave debouncing, PHI data masking, and chairside microphone (Mandate 8b <= 200 lines).
+ * Clinical diary autosave debouncing, PHI data masking, and chairside microphone (Mandate 8b <= 200 lines).
  */
 
 import React from "react";

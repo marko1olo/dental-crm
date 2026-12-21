@@ -1,7 +1,7 @@
 /**
  * CopilotVisitClinicalDigest.tsx — Клинический дайджест визита и реактивная гидратация состояния для Копайлота DENTE.
  * Мандаты:
- * - Мандат 8e: Автономия врача, отсутствие блокировок, 0-клик сценарии.
+ * - Мандат 8e: Автономия врача, отсутствие блокировок, быстрые сценарии.
  * - Мандат 8am: Строго 1 Primary CTA на видимый контекст.
  * - Мандат 8wy: Честный продакшн, чтение реального состояния одонтограммы из useVisitStore и одонтограммы пациента.
  * - Apple HIG: Сенсорные таргеты >= 44px на мобильных, плотные 36px на десктопе, аккуратная типографика без капслока.
@@ -144,7 +144,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 	const handleBatchApplyAllTeeth = () => {
 		if (findings.length === 0) return;
 
-		// 1. Диспатчим события SOAP для каждого зуба
+		// 1. Отправляем события обновления дневника приёма для каждого зуба
 		for (const f of findings) {
 			emitClinicEvent("soap:apply-protocol", {
 						tooth: f.tooth,

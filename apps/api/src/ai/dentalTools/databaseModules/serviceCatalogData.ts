@@ -120,7 +120,7 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 ];
 
 /**
- * CLINICAL_QUICK_BUNDLES — Готовые клинические пакеты «Под ключ» в 1 клик для врача (Мандаты 8e, 8n).
+ * CLINICAL_QUICK_BUNDLES — Готовые клинические пакеты «Под ключ» для врача (Мандаты 8e, 8n).
  */
 export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 	{

@@ -295,7 +295,7 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			assert.strictEqual(fissureMatches[0]?.id, "pediatric_fissure_sealing");
 		});
 
-		it("formatSoapDiaryFromProtocol собирает все секции дневника 043/у и подставляет зуб 36 и поверхности O/MOD", () => {
+		it("formatSoapDiaryFromProtocol собирает все секции дневника приёма и подставляет зуб 36 и поверхности O/MOD", () => {
 			const protocol = findSoapProtocolById("therapy_caries_medium");
 			assert.ok(protocol !== undefined);
 
@@ -312,7 +312,8 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			assert.ok(fullText.includes("K02.1"));
 			assert.ok(fullText.includes("ПРОТОКОЛ ЛЕЧЕНИЯ:"));
 			assert.ok(fullText.includes("A16.07.002.010"));
-			assert.ok(fullText.includes("СПИСАНИЕ МАТЕРИАЛОВ СО СКЛАДА (АВТОМАТИЧЕСКИЙ BOM ПО ПРИКАЗУ 804н):"));
+			assert.ok(fullText.includes("СПИСАНИЕ МАТЕРИАЛОВ СО СКЛАДА (ПО ТЕХКАРТЕ):"));
+			assert.ok(!fullText.includes("804н"));
 			assert.ok(fullText.includes("РЕКОМЕНДАЦИИ:"));
 			assert.ok(fullText.includes("ГАРАНТИЙНЫЕ ОБЯЗАТЕЛЬСТВА:"));
 

@@ -83,7 +83,7 @@ export function renderForm043Diary(soap: Omit<SoapNoteStructure, "form043Text">)
 		`ДНЕВНИК ВРАЧА-СТОМАТОЛОГА (МЕДИЦИНСКАЯ КАРТА)`,
 		`Специальность: ${specialtyRu} | Локализация: ${toothStr}`,
 		`─────────────────────────────────────────────────────────────────────────────`,
-		`S (Subiectivus / Жалобы и анамнез):`,
+		`Жалобы и анамнез:`,
 		`  • Жалобы: ${soap.subjective.complaints.join("; ") || "Активных жалоб не предъявляет."}`,
 		`  • Анамнез: ${soap.subjective.anamnesis || "Без особенностей, аллергоанамнез спокойный."}`,
 	];
@@ -94,7 +94,7 @@ export function renderForm043Diary(soap: Omit<SoapNoteStructure, "form043Text">)
 
 	lines.push(
 		``,
-		`O (Obiectivus / Данные объективного обследования):`,
+		`Данные объективного обследования:`,
 		`  • Объективный статус: ${soap.objective.rawObjectiveText || "Слизистая оболочка бледно-розовая, чистая."}`,
 	);
 
@@ -123,7 +123,7 @@ export function renderForm043Diary(soap: Omit<SoapNoteStructure, "form043Text">)
 
 	lines.push(
 		``,
-		`A (Assessio / Диагноз по МКБ-10):`,
+		`Диагноз по МКБ-10:`,
 		`  • [${soap.assessment.icd10Code}] ${soap.assessment.diagnosisTitleRu}${
 			soap.assessment.toothNumber ? ` (зуб ${soap.assessment.toothNumber})` : ""
 		}`,
@@ -132,7 +132,7 @@ export function renderForm043Diary(soap: Omit<SoapNoteStructure, "form043Text">)
 		lines.push(`  • Обоснование: ${soap.assessment.clinicalReasoning}`);
 	}
 
-	lines.push(``, `P (Planus / Лечение и рекомендации):`);
+	lines.push(``, `Лечение и рекомендации:`);
 	if (soap.plan.anesthesia?.drug) {
 		lines.push(
 			`  • Анестезия: ${soap.plan.anesthesia.technique || "инфильтрационная"} (${

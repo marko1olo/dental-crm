@@ -84,7 +84,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 	},
 	{
 		id: "therapy_caries_medium",
-		title: "Кариес дентина (K02.1) — O/MOD, Артикаин 1:200 000, фотополимер Filtek/Estelite, 804н A16.07.002.010",
+		title: "Кариес дентина (K02.1) — O/MOD, Артикаин 1:200 000, фотополимер Filtek/Estelite, A16.07.002.010",
 		shortBadge: "Кариес (K02.1)",
 		category: "therapy",
 		icd10: "K02.1",
@@ -370,7 +370,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала пастой длительного действия (Metapex/Calcept)", basePriceRub: 1800, category: "therapy" },
 		],
 		materialsToDeduct: [
-			{ name: "Паста лечебная пролонгированная Metapex / Calcept", category: "endo", unit: "г", quantity: 0.2, unitCostRub: 650 },
+			{ name: "Паста лечебная длительного действия Metapex / Calcept", category: "endo", unit: "г", quantity: 0.2, unitCostRub: 650 },
 			{ name: "Раствор натрия гипохлорита 3% для ирригации (NaOCl 3%)", category: "endo", unit: "мл", quantity: 20, unitCostRub: 12 },
 			{ name: "Гель ЭДТА 17% для химического расширения каналов", category: "endo", unit: "мл", quantity: 0.5, unitCostRub: 240 },
 			{ name: "Временная герметичная повязка Cavit / Septo-pack", category: "endo", unit: "г", quantity: 0.3, unitCostRub: 320 },

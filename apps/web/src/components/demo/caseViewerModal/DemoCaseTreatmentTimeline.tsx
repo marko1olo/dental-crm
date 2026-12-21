@@ -1,7 +1,7 @@
 /**
  * @file DemoCaseTreatmentTimeline.tsx
  * @description Таймлайн этапов кейса: диагностика/терапия -> хирургия -> ортопедия -> финиш.
- * Интегрирует клинические протоколы (дневник SOAP, наряд ЗТЛ, элайнеры, хирургия, дашборд главврача).
+ * Интегрирует клинические протоколы (дневник приёма, наряд ЗТЛ, элайнеры, хирургия, дашборд главврача).
  * Layer 4: Презентационный компонент таймлайна (МАНДАТ 8y, МАНДАТ 8n).
  */
 
@@ -252,7 +252,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 				})}
 			</div>
 
-			{/* Протокол активной роли (SOAP, ЗТЛ, Ортодонтия, Хирургия, KPIs) */}
+			{/* Протокол активной роли (Дневник приёма, ЗТЛ, Ортодонтия, Хирургия, KPIs) */}
 			{showRoleDetails && clinicalDetails && (
 				<div
 					style={{
@@ -263,7 +263,7 @@ export const DemoCaseTreatmentTimeline: React.FC<DemoCaseTreatmentTimelineProps>
 						border: "1px solid var(--line, #e2e8f0)",
 					}}
 				>
-					{/* ТЕРАПЕВТ: Дневник приёма SOAP */}
+					{/* ТЕРАПЕВТ: Дневник приёма */}
 					{activeRoleKey === "therapist" && clinicalDetails.soapDiary && (
 						<div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
 							<div style={{ fontWeight: 700, color: "var(--teal, #0d9488)", fontSize: "13px" }}>

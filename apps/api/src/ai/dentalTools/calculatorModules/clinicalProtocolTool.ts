@@ -1,6 +1,6 @@
 /**
  * @file clinicalProtocolTool.ts
- * @description Синтез клинического дневника амбулаторного приёма в Медицинской карте по стандарту SOAP и СтАР.
+ * @description Синтез клинического дневника амбулаторного приёма в Медицинской карте по клиническим рекомендациям СтАР.
  */
 import { z } from "zod";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
@@ -78,7 +78,7 @@ export async function handleGenerateClinicalProtocolEntry(args: GenerateClinical
 	steps.push("8. Шлифовка, полировка реставрации полировочными головками и пастой. Коррекция по окклюзии.");
 
 	const recs = "Соблюдение индивидуальной гигиены полости рта. Не принимать твердую пищу в течение 2 часов. При сохранении дискомфорта — повторный осмотр. Профилактический осмотр через 6 месяцев.";
-	const fullText = `=== Медицинская карта приёма стоматологического пациента / Протокол приёма SOAP ===\nЗуб: ${tooth}\nДиагноз (МКБ-10): ${mkb}\n\nЖАЛОБЫ:\n${complaints}\n\nАНАМНЕЗ ЗАБОЛЕВАНИЯ:\n${tmpl.anam}\n\nДАННЫЕ ОБЪЕКТИВНОГО ИССЛЕДОВАНИЯ (STATUS LOCALIS):\n${tmpl.stat}\n\nЛЕЧЕНИЕ:\n${steps.join("\n")}\n\nРЕКОМЕНДАЦИИ:\n${recs}\n======================================================================`;
+	const fullText = `=== Медицинская карта приёма стоматологического пациента / Протокол приёма ===\nЗуб: ${tooth}\nДиагноз (МКБ-10): ${mkb}\n\nЖАЛОБЫ:\n${complaints}\n\nАНАМНЕЗ ЗАБОЛЕВАНИЯ:\n${tmpl.anam}\n\nДАННЫЕ ОБЪЕКТИВНОГО ИССЛЕДОВАНИЯ (STATUS LOCALIS):\n${tmpl.stat}\n\nЛЕЧЕНИЕ:\n${steps.join("\n")}\n\nРЕКОМЕНДАЦИИ:\n${recs}\n======================================================================`;
 
 	return {
 		toothNumber: tooth,
@@ -99,14 +99,14 @@ export const generateClinicalProtocolEntryTool: DentalToolEntry<typeof generateC
 	description: "Формирование протокола приёма в Медицинской карте стоматологического пациента по стандартам СтАР и МКБ-10 (Жалобы, Анамнез, Status Localis, Протокол лечения, Рекомендации).",
 	schema: generateClinicalProtocolSchema,
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
-	definition: createOpenAIToolDefinition("generate_clinical_protocol_entry", "Генерация протокола приёма в Медицинской карте стоматологического пациента по стандартам СтАР, SOAP и МКБ-10.", generateClinicalProtocolSchema),
+	definition: createOpenAIToolDefinition("generate_clinical_protocol_entry", "Формирование протокола приёма в Медицинской карте стоматологического пациента по стандартам СтАР и МКБ-10.", generateClinicalProtocolSchema),
 	handler: handleGenerateClinicalProtocolEntry,
 };
 
 export const generateClinicalProtocolTool: DentalToolEntry<typeof generateClinicalProtocolSchema> = {
 	...generateClinicalProtocolEntryTool,
 	name: "generate_clinical_protocol",
-	definition: createOpenAIToolDefinition("generate_clinical_protocol", "Генерация протокола приёма в Медицинской карте стоматологического пациента по стандартам СтАР, SOAP и МКБ-10.", generateClinicalProtocolSchema),
+	definition: createOpenAIToolDefinition("generate_clinical_protocol", "Формирование протокола приёма в Медицинской карте стоматологического пациента по стандартам СтАР и МКБ-10.", generateClinicalProtocolSchema),
 };
 
 export const clinicalProtocolTool = generateClinicalProtocolEntryTool;

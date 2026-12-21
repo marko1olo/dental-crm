@@ -166,7 +166,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         </div>
       )}
 
-      {/* SOAP Diary Proposal Card */}
+      {/* Clinical Diary Proposal Card */}
       {(soapProposal?.diagnosis || soapProposal?.complaint || soapProposal?.treatmentPlan) && (
         <div className="chairside-hud-card chairside-card-soap" data-testid="chairside-card-soap">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">

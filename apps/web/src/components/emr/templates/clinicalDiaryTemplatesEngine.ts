@@ -27,7 +27,7 @@ export {
 	PHYSIOLOGICAL_NORM_PRESET,
 };
 
-/** Параметры синтеза готового дневника при 1 клике */
+/** Параметры синтеза готового дневника по шаблону */
 export interface TemplateSynthesisOptions {
 	readonly toothNumber?: number | string | null | undefined;
 	readonly doctorFullName?: string | null | undefined;
@@ -111,7 +111,7 @@ export function getToothAnatomicalDescription(toothNum: number | string | null |
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// БАЗОВЫЙ КАТАЛОГ 1-CLICK ПРОТОКОЛОВ (СТАР / МИНЗДРАВ РФ 834н / 804н)
+// БАЗОВЫЙ КАТАЛОГ БЫСТРЫХ ПРОТОКОЛОВ (СтАР)
 // ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -243,26 +243,26 @@ export function formatStatutoryUnifiedSoapText(params: {
 }): string {
 	const parts: string[] = [];
 
-	parts.push(`ЖАЛОБЫ (S):`);
+	parts.push(`ЖАЛОБЫ:`);
 	parts.push(params.subjective);
 	parts.push("");
 
-	parts.push(`АНАМНЕЗ ЗАБОЛЕВАНИЯ (S):`);
+	parts.push(`АНАМНЕЗ ЗАБОЛЕВАНИЯ:`);
 	parts.push(params.anamnesis);
 	if (params.customNotes?.trim()) {
 		parts.push(`Дополнительно: ${params.customNotes.trim()}`);
 	}
 	parts.push("");
 
-	parts.push(`ОБЪЕКТИВНЫЙ СТАТУС / STATUS LOCALIS (O):`);
+	parts.push(`ОБЪЕКТИВНЫЙ СТАТУС:`);
 	parts.push(params.statusLocalis);
 	parts.push("");
 
-	parts.push(`КЛИНИЧЕСКИЙ ДИАГНОЗ ПО МКБ-10 (A):`);
+	parts.push(`КЛИНИЧЕСКИЙ ДИАГНОЗ ПО МКБ-10:`);
 	parts.push(params.diagnosisText);
 	parts.push("");
 
-	parts.push(`ПРОТОКОЛ ЛЕЧЕНИЯ (P):`);
+	parts.push(`ПРОТОКОЛ ЛЕЧЕНИЯ:`);
 	parts.push(params.procedureProtocol);
 	parts.push("");
 

@@ -66,7 +66,7 @@ export function validateMedicalRecordCompleteness(data: MedicalRecordData): Medi
 		});
 	}
 
-	// 2. Жалобы и соматический анамнез (по умолчанию норма в 1 клик)
+	// 2. Жалобы и соматический анамнез (по умолчанию норма)
 	check(Boolean(data.anamnesis?.chiefComplaint?.trim()), "chiefComplaint", "Жалобы при обращении", "anamnesis", "warning");
 	check(Boolean(data.anamnesis?.historyOfPresentIllness?.trim()), "historyOfPresentIllness", "Анамнез заболевания (Anamnesis morbi)", "anamnesis", "warning");
 	check(Boolean(data.anamnesis?.medicalHistoryVitae?.trim()), "medicalHistoryVitae", "Анамнез жизни (Anamnesis vitae)", "anamnesis", "warning");
