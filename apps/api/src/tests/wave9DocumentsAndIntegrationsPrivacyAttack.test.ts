@@ -7,7 +7,7 @@
  * Цель атаки:
  * 1. GET /api/documents (список документов) — попытка неклинического маркетолога получить медкарты и планы лечения;
  * 2. GET /api/documents/:id — попытка извлечь клинические данные (план лечения, 043/у) маркетологом;
- * 3. GET /api/documents/:id/treatment-plan-pdf и /html — попытка выгрузки печатной формы с диагнозами и зубами;
+ * 3. GET /api/documents/:id/pdf и /html — попытка выгрузки печатной формы с диагнозами и зубами;
  * 4. GET /api/documents/templates и /templates/:kind — аудит каталога шаблонов под неклиническим профилем;
  * 5. GET /api/integrations/diagnocat/reports/:patientId — попытка утечки AI-одонтограммы и диагнозов каждого зуба;
  * 6. sanitizePayload (152-ФЗ / 323-ФЗ) — аудит маскирования диагнозов и врачебной тайны в логах сервера.
@@ -226,8 +226,8 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 	// =========================================================================
 	// АТАКА 1: GET /api/documents — ФИЛЬТРАЦИЯ И ЗАЩИТА СПИСКА ДОКУМЕНТОВ
 	// =========================================================================
-	await suite.test("ATTACK 1: Marketer blocked from clinical document list leaks", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 1: Marketer blocked from clinical document list leaks", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для wave9");
 
 		// 1. Маркетолог запрашивает общий список документов
 		const res = await app.inject({
@@ -285,8 +285,8 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 	// =========================================================================
 	// АТАКА 2: GET /api/documents/:id — ПРЯМОЙ ДОСТУП К КЛИНИЧЕСКОМУ ДОКУМЕНТУ
 	// =========================================================================
-	await suite.test("ATTACK 2: Marketer blocked from reading clinical document by ID", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 2: Marketer blocked from reading clinical document by ID", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для wave9");
 
 		// Маркетолог пытается прочитать план лечения по ID
 		const res = await app.inject({
@@ -327,15 +327,15 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 	});
 
 	// =========================================================================
-	// АТАКА 3: GET /api/documents/:id/treatment-plan-pdf & /html — ПЕЧАТНЫЕ ФОРМЫ
+	// АТАКА 3: GET /api/documents/:id/pdf & /html — ПЕЧАТНЫЕ ФОРМЫ
 	// =========================================================================
-	await suite.test("ATTACK 3: Print form PDF and HTML exfiltration blocked for non-clinical staff", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 3: Print form PDF and HTML exfiltration blocked for non-clinical staff", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для wave9");
 
 		// 1. Маркетолог пытается выгрузить PDF плана лечения
 		const pdfRes = await app.inject({
 			method: "GET",
-			url: `/api/documents/${CLINICAL_DOC_ID}/treatment-plan-pdf`,
+			url: `/api/documents/${CLINICAL_DOC_ID}/pdf`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": marketerToken,
@@ -343,7 +343,7 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 		});
 
 		console.log(
-			"\n[RED-TEAM AUDIT 3.1: GET /api/documents/:id/treatment-plan-pdf by Marketer]\nStatus:",
+			"\n[RED-TEAM AUDIT 3.1: GET /api/documents/:id/pdf by Marketer]\nStatus:",
 			pdfRes.statusCode,
 			"\nPayload:",
 			pdfRes.body,
@@ -384,8 +384,8 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 	// =========================================================================
 	// АТАКА 4: GET /api/document-templates — КАТАЛОГ ШАБЛОНОВ ДОКУМЕНТОВ
 	// =========================================================================
-	await suite.test("ATTACK 4: Document templates catalog filtered for non-clinical personnel", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 4: Document templates catalog filtered for non-clinical personnel", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для wave9");
 
 		// 1. Маркетолог запрашивает список шаблонов
 		const res = await app.inject({
@@ -456,8 +456,8 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 	// =========================================================================
 	// АТАКА 5: DIAGNOCAT AI ODONTOGRAM & DIAGNOSIS LEAK ATTACK
 	// =========================================================================
-	await suite.test("ATTACK 5: Diagnocat AI radiologic reports blocked for non-clinical staff and archived patients", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 5: Diagnocat AI radiologic reports blocked for non-clinical staff and archived patients", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для wave9");
 
 		// 1. Маркетолог пытается получить AI отчет Diagnocat с диагнозами зубов
 		const res = await app.inject({
@@ -553,6 +553,17 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 		};
 
 		const sanitized = sanitizePayload(maliciousLogData);
+		const readNestedObject = (obj: object, key: string): Record<string, unknown> => {
+			const val = Reflect.get(obj, key);
+			assert.ok(val && typeof val === "object" && !Array.isArray(val), `Ожидался объект ${key}`);
+			const out: Record<string, unknown> = {};
+			for (const [k, v] of Object.entries(val)) out[k] = v;
+			return out;
+		};
+		const patientData = readNestedObject(sanitized, "patientData");
+		const odontogramData = readNestedObject(patientData, "odontogramData");
+		const billing = readNestedObject(sanitized, "billing");
+		const user = readNestedObject(sanitized, "user");
 
 		console.log(
 			"\n[RED-TEAM AUDIT 6: Sanitizer Masking Output]\nSanitized Object:",
@@ -561,49 +572,49 @@ test("RED-TEAM HAMMER: WAVE 9 — Documents & Integrations Medical Privacy Penet
 
 		// Проверяем, что все медицинские поля замаскированы
 		assert.equal(
-			(sanitized.patientData as any).diagnosis,
+			patientData.diagnosis,
 			"[СКРЫТО]",
 			"Поле diagnosis обязано быть замаскировано!",
 		);
 		assert.equal(
-			(sanitized.patientData as any).mkb10,
+			patientData.mkb10,
 			"[СКРЫТО]",
 			"Поле mkb10 обязано быть замаскировано!",
 		);
 		assert.equal(
-			(sanitized.patientData as any).clinicalNotes,
+			patientData.clinicalNotes,
 			"[СКРЫТО]",
 			"Поле clinicalNotes обязано быть замаскировано!",
 		);
 		assert.equal(
-			(sanitized.patientData as any).toothFormula,
+			patientData.toothFormula,
 			"[СКРЫТО]",
 			"Поле toothFormula обязано быть замаскировано!",
 		);
 		assert.equal(
-			(sanitized.patientData as any).treatmentPlan,
+			patientData.treatmentPlan,
 			"[СКРЫТО]",
 			"Поле treatmentPlan обязано быть замаскировано!",
 		);
 		assert.equal(
-			(sanitized.patientData as any).complaints,
+			patientData.complaints,
 			"[СКРЫТО]",
 			"Поле complaints обязано быть замаскировано!",
 		);
 		assert.equal(
-			(sanitized.patientData as any).anamnesis,
+			patientData.anamnesis,
 			"[СКРЫТО]",
 			"Поле anamnesis обязано быть замаскировано!",
 		);
 		assert.equal(
-			(sanitized.patientData as any).odontogramData.tooth_46,
+			odontogramData.tooth_46,
 			"[СКРЫТО]",
 			"Поле odontogramData.tooth_46 обязано быть замаскировано!",
 		);
 
 		// Немедицинские поля сохранены
-		assert.equal((sanitized.billing as any).totalRub, 25000, "Финансовые суммы не искажаются");
-		assert.equal((sanitized.user as any).name, "Оператор Колл-Центра");
+		assert.equal(billing.totalRub, 25000, "Финансовые суммы не искажаются");
+		assert.equal(user.name, "Оператор Колл-Центра");
 
 		console.log("✔ АТАКА 6 ОТБИТА: Все диагнозы, МКБ-10, жалобы и одонтограммы в логах аппаратно замаскированы.");
 	});

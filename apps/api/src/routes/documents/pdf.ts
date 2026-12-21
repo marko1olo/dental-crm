@@ -74,6 +74,25 @@ export function buildPdfContentDispositionHeader(
 	return `attachment; filename="${safeAscii}"; filename*=UTF-8''${encodedUtf8}`;
 }
 
+function buildTreatmentPlanPdfDispositionHeader(
+	documentId: string,
+	patientFullName: string | null | undefined,
+	clinicTz: string | null,
+): string {
+	const patientNameSlug = (patientFullName ?? "patient")
+		.toLowerCase()
+		.replace(/[^a-zа-яё0-9]+/gi, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 40);
+	const dateSlug = formatDateKeyInTimeZone(
+		new Date(),
+		resolveValidIanaTimeZone(clinicTz),
+	);
+	const utf8Filename = `plan-${patientNameSlug || documentId.slice(0, 8)}-${dateSlug}.pdf`;
+	const asciiFallbackFilename = `plan-${documentId.slice(0, 8)}-${dateSlug}.pdf`;
+	return buildPdfContentDispositionHeader(utf8Filename, asciiFallbackFilename);
+}
+
 export async function register(app: FastifyInstance) {
 	const pdfAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
@@ -162,7 +181,10 @@ export async function register(app: FastifyInstance) {
 			await auditMedicalAccessFromRequest(request, {
 				organizationId: orgId,
 				patientId: document.patientId,
-				action: "EXPORT_MEDICAL_DOCUMENT_PDF",
+				action:
+					document.kind === "treatment_plan"
+						? "EXPORT_TREATMENT_PLAN_PDF"
+						: "EXPORT_MEDICAL_DOCUMENT_PDF",
 				diagnosis: document.title,
 			});
 			if (document.status === "voided") {
@@ -218,12 +240,52 @@ export async function register(app: FastifyInstance) {
 				}
 			}
 
+			if (document.status === "issued" && document.kind === "treatment_plan") {
+				if (!documentHasIssuedArchiveMetadata(document)) {
+					return reply.code(409).send(apiError(issuedArchiveIntegrityError));
+				}
+				if (!document.signatureAttestation) {
+					const issuedSnapshot = await readIssuedDocumentSnapshot(document);
+					if (!issuedSnapshot) {
+						return reply
+							.code(409)
+							.send(
+								apiError(
+									"Архив выданного документа не прошёл проверку целостности.",
+								),
+							);
+					}
+					const issuedResult = await renderIssuedHtmlToPdf(
+						applySignatureStampIfSigned(document, issuedSnapshot),
+					);
+					if (!issuedResult.ok) {
+						return reply.code(503).send(apiError(issuedResult.error));
+					}
+					return reply
+						.header(
+							"Content-Disposition",
+							`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
+						)
+						.type("application/pdf")
+						.send(issuedResult.pdf);
+				}
+			}
+
 			if (
 				document.status === "issued" &&
 				document.signatureAttestation &&
 				documentHasIssuedArchiveMetadata(document)
 			) {
 				const issuedSnapshot = await readIssuedDocumentSnapshot(document);
+				if (!issuedSnapshot && document.kind === "treatment_plan") {
+					return reply
+						.code(409)
+						.send(
+							apiError(
+								"Архив выданного документа не прошёл проверку целостности.",
+							),
+						);
+				}
 				if (issuedSnapshot) {
 					try {
 						const frozen = await freezeDocumentPdfOffTx({
@@ -307,18 +369,27 @@ export async function register(app: FastifyInstance) {
 				}
 			}
 
-			const draftSources = await withTenantReadCtx(orgId, async () => {
+			const draftSources = await withTenantReadCtx(orgId, async (tx) => {
 				const draftPatient = await getPatientByIdFromDb(
 					orgId,
 					document.patientId,
 				);
-				if (!draftPatient) return { patient: null, context: null };
+				if (!draftPatient) return { patient: null, context: null, clinicTz: null };
+				if (document.kind === "treatment_plan") {
+					const [context, clinicTz] = await Promise.all([
+						resolveDocumentRenderContext(orgId, document.patientId, request.log),
+						clinicTimeZone(orgId, tx),
+					]);
+					return { patient: draftPatient, context, clinicTz };
+				}
 				return {
 					patient: draftPatient,
 					context: await resolveDocumentRenderContext(
 						orgId,
 						document.patientId,
+						request.log,
 					),
+					clinicTz: null,
 				};
 			});
 			const patient = draftSources.patient;
@@ -334,195 +405,17 @@ export async function register(app: FastifyInstance) {
 				return reply.code(503).send(apiError(result.error));
 			}
 
-			return reply
-				.header(
-					"Content-Disposition",
-					`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
-				)
-				.type("application/pdf")
-				.send(result.pdf);
-		},
-	});
-
-	// ────────────────────────────────────────────────────────────
-	// GET /api/documents/:id/treatment-plan-pdf
-	// ────────────────────────────────────────────────────────────
-	definePublicRoute(app, {
-		method: "GET",
-		path: "/api/documents/:id/treatment-plan-pdf",
-		handler: async ({ request, reply }) => {
-			const portalPatient = await extractPortalPatient(request);
-			let orgId = portalPatient?.organizationId;
-			if (!orgId) {
-				const principal = await requireVerifiedPrincipal(
-					request,
-					reply,
-					{ anyOf: ["clinical.read", "patients.read"] },
-					pdfAuthOptions,
-				);
-				if (!principal) return reply;
-				orgId = principal.organizationId;
-			}
-			const parsedParams = documentPdfParamsSchema.safeParse(request.params);
-			if (!parsedParams.success) {
-				return reply
-					.code(400)
-					.send(
-						apiError("Некорректный идентификатор документа (ожидается UUID)"),
-					);
-			}
-			const { id } = parsedParams.data;
-			const identity = getRequestIdentity(request);
-			const access = evaluateClinicalAccess(identity.role, {
-				clinicalRole: identity.clinicalRole ?? null,
-				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-				specialties: identity.specialties ?? null,
-			});
-			const planSources = await withTenantReadCtx(orgId, async () => {
-				const loadedDoc = await getDocumentById(orgId, id);
-				if (!loadedDoc) return { document: null, patient: null };
-				const loadedPatient = await getPatientByIdFromDb(
-					orgId,
-					loadedDoc.patientId,
-				);
-				return { document: loadedDoc, patient: loadedPatient ?? null };
-			});
-			const document = planSources.document;
-			if (!document) {
-				return reply.code(404).send(apiError("Документ не найден"));
-			}
-			if (document.kind !== "treatment_plan") {
-				return reply
-					.code(409)
-					.send(
-						apiError(
-							"Этот маршрут предназначен только для документов типа treatment_plan.",
-						),
-					);
-			}
-
-			if (portalPatient) {
-				if (document.patientId !== portalPatient.patientId) {
-					return reply
-						.code(403)
-						.send(apiError("Доступ к документам другого пациента запрещен (152-ФЗ / BOLA)"));
-				}
-			} else if (
-				!access.hasClinicalAccess &&
-				!isReceptionistAllowedPrimaryDoc(document.kind, identity.role)
-			) {
-				return reply
-					.code(403)
-					.send(
-						apiError(
-							"Доступ к медицинской тайне ограничен 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
-						),
-					);
-			}
-			if (!planSources.patient) {
-				return reply.code(404).send(apiError("Пациент не найден"));
-			}
-			if (
-				!portalPatient &&
-				planSources.patient.status === "archived" &&
-				!access.hasClinicalAccess
-			) {
-				return reply.code(403).send({
-					error: "PermissionDenied",
-					permission: "patients.archived.read",
-					message: "Доступ к документам архивного пациента разрешён только клиническому персоналу.",
-				});
-			}
-
-			await auditMedicalAccessFromRequest(request, {
-				organizationId: orgId,
-				patientId: document.patientId,
-				action: "EXPORT_TREATMENT_PLAN_PDF",
-				diagnosis: document.title,
-			});
-
-			if (document.status === "voided") {
-				return reply
-					.code(409)
-					.send(apiError("Документ аннулирован: печатная форма недоступна."));
-			}
-
-			if (document.status === "issued") {
-				if (!documentHasIssuedArchiveMetadata(document)) {
-					return reply.code(409).send(apiError(issuedArchiveIntegrityError));
-				}
-				const issuedSnapshot = await readIssuedDocumentSnapshot(document);
-				if (!issuedSnapshot) {
-					return reply
-						.code(409)
-						.send(
-							apiError(
-								"Архив выданного документа не прошёл проверку целостности.",
-							),
-						);
-				}
-				const issuedResult = await renderIssuedHtmlToPdf(
-					applySignatureStampIfSigned(document, issuedSnapshot),
-				);
-				if (!issuedResult.ok) {
-					return reply.code(503).send(apiError(issuedResult.error));
-				}
-				return reply
-					.header(
-						"Content-Disposition",
-						`attachment; filename="${documentAttachmentFileName(document, "pdf")}"`,
-					)
-					.type("application/pdf")
-					.send(issuedResult.pdf);
-			}
-
-			const draftSources = await withTenantReadCtx(orgId, async (tx) => {
-				const draftPatient = await getPatientByIdFromDb(
-					orgId,
-					document.patientId,
-				);
-				if (!draftPatient) return { patient: null, context: null, clinicTz: null };
-				const [context, clinicTz] = await Promise.all([
-					resolveDocumentRenderContext(orgId, document.patientId),
-					clinicTimeZone(orgId, tx),
-				]);
-				return {
-					patient: draftPatient,
-					context,
-					clinicTz,
-				};
-			});
-			const patient = draftSources.patient;
-			if (!patient || !draftSources.context) {
-				return reply.code(404).send(apiError("Пациент не найден"));
-			}
-
-			const html = renderDocumentHtml(document, patient, draftSources.context);
-
-			const result = await renderIssuedHtmlToPdf(
-				applySignatureStampIfSigned(document, html),
-			);
-			if (!result.ok) {
-				return reply.code(503).send(apiError(result.error));
-			}
-
-			const patientNameSlug = (patient.fullName ?? "patient")
-				.toLowerCase()
-				.replace(/[^a-zа-яё0-9]+/gi, "-")
-				.replace(/^-+|-+$/g, "")
-				.slice(0, 40);
-			const dateSlug = formatDateKeyInTimeZone(
-				new Date(),
-				resolveValidIanaTimeZone(draftSources.clinicTz),
-			);
-			const utf8Filename = `plan-${patientNameSlug || document.id.slice(0, 8)}-${dateSlug}.pdf`;
-			const asciiFallbackFilename = `plan-${document.id.slice(0, 8)}-${dateSlug}.pdf`;
+			const contentDisposition =
+				document.kind === "treatment_plan"
+					? buildTreatmentPlanPdfDispositionHeader(
+							document.id,
+							patient.fullName,
+							draftSources.clinicTz,
+						)
+					: `attachment; filename="${documentAttachmentFileName(document, "pdf")}"`;
 
 			return reply
-				.header(
-					"Content-Disposition",
-					buildPdfContentDispositionHeader(utf8Filename, asciiFallbackFilename),
-				)
+				.header("Content-Disposition", contentDisposition)
 				.type("application/pdf")
 				.send(result.pdf);
 		},

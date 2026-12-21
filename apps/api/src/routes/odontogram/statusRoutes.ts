@@ -89,6 +89,7 @@ export function registerStatusRoutes(app: FastifyInstance) {
 		const evalAccess = evaluateClinicalAccess(staffRole, {
 			clinicalRole: principal?.clinicalRole ?? null,
 			canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+			isMedicalWorker: principal?.isMedicalWorker,
 		});
 
 		if (!evalAccess.hasClinicalAccess) {
@@ -149,20 +150,6 @@ export function registerStatusRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/tooth-states",
-		permission: "clinical.read",
-		authOptions: ODONTOGRAM_STATUS_AUTH,
-		handler: getToothStatesHandler,
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/patients/:patientId/odontogram",
-		permission: "clinical.read",
-		authOptions: ODONTOGRAM_STATUS_AUTH,
-		handler: getToothStatesHandler,
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/odontogram/patient/:patientId",
 		permission: "clinical.read",
 		authOptions: ODONTOGRAM_STATUS_AUTH,
 		handler: getToothStatesHandler,

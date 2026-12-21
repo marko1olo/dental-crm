@@ -249,7 +249,7 @@ export async function buildDocumentAuditFacts(
 		: null;
 	const treatmentPlanPdfUrl =
 		document.kind === "treatment_plan" && document.status === "draft"
-			? `/api/documents/${document.id}/treatment-plan-pdf`
+			? `/api/documents/${document.id}/pdf`
 			: null;
 	const pdfDownloadUrl =
 		treatmentPlanPdfUrl ??
