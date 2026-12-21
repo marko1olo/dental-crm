@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import type { EphemeralSecretSlot } from "../di/types.js";
+import { explicitProductionModeActive } from "../security/bypass.js";
 import { getNetworkClockSkewMs } from "./cloudRelayClient.js";
 
 /**
@@ -71,7 +73,12 @@ export const SCAN_MIME_TYPES: Record<string, string> = {
 
 let ephemeralDirectStorageSecret: string | null = null;
 
-export function getDirectStorageSecret(): string {
+export interface DirectStorageSecretOptions {
+	readonly allowEphemeralSecret?: boolean | undefined;
+	readonly ephemeralSecretCache?: EphemeralSecretSlot | undefined;
+}
+
+export function getDirectStorageSecret(options?: DirectStorageSecretOptions): string {
 	const configured =
 		process.env.AUTH_SECRET ||
 		process.env.JWT_SECRET ||
@@ -80,10 +87,19 @@ export function getDirectStorageSecret(): string {
 	if (configured) {
 		return configured;
 	}
-	if (process.env.NODE_ENV === "production") {
+	const allowEphemeral =
+		options?.allowEphemeralSecret ?? !explicitProductionModeActive();
+	if (!allowEphemeral) {
 		throw new Error(
 			"FATAL_SECURITY_ERROR: AUTH_SECRET, JWT_SECRET, or STORAGE_SIGNING_SECRET must be configured for direct scan storage in production environment!",
 		);
+	}
+	if (options?.ephemeralSecretCache) {
+		const cached = options.ephemeralSecretCache.get();
+		if (cached) return cached;
+		const generated = crypto.randomBytes(32).toString("hex");
+		options.ephemeralSecretCache.set(generated);
+		return generated;
 	}
 	if (!ephemeralDirectStorageSecret) {
 		ephemeralDirectStorageSecret = crypto.randomBytes(32).toString("hex");
@@ -91,12 +107,15 @@ export function getDirectStorageSecret(): string {
 	return ephemeralDirectStorageSecret;
 }
 
-export function createDirectStorageSignature(params: {
-	readonly storageKey: string;
-	readonly action: "upload" | "download";
-	readonly expiresAtSeconds: number;
-}): string {
-	const secret = getDirectStorageSecret();
+export function createDirectStorageSignature(
+	params: {
+		readonly storageKey: string;
+		readonly action: "upload" | "download";
+		readonly expiresAtSeconds: number;
+	},
+	secretOptions?: DirectStorageSecretOptions,
+): string {
+	const secret = getDirectStorageSecret(secretOptions);
 	return crypto
 		.createHmac("sha256", secret)
 		.update(`${params.action}:${params.storageKey}:${params.expiresAtSeconds}`)
@@ -340,6 +359,7 @@ export function getLabScanUploadPresignedUrl(params: {
 	readonly expiresInSeconds?: number | undefined;
 	readonly configOverride?: S3StorageConfig | undefined;
 	readonly clockSkewOffsetMs?: number | undefined;
+	readonly secretOptions?: DirectStorageSecretOptions | undefined;
 }): PresignedUploadResult {
 	const validation = validateScanFileMeta(params.fileName, params.fileSizeBytes);
 	if (!validation.isValid) {
@@ -359,17 +379,23 @@ export function getLabScanUploadPresignedUrl(params: {
 	if (!config) {
 		// Прямое защищенное локальное хранилище для клиник без настроенного внешнего S3
 		const expiresAtSeconds = Math.floor(Date.now() / 1000) + expiresInSeconds;
-		const uploadSig = createDirectStorageSignature({
-			storageKey,
-			action: "upload",
-			expiresAtSeconds,
-		});
+		const uploadSig = createDirectStorageSignature(
+			{
+				storageKey,
+				action: "upload",
+				expiresAtSeconds,
+			},
+			params.secretOptions,
+		);
 		const downloadExpiresAtSeconds = Math.floor(Date.now() / 1000) + 86400 * 7;
-		const downloadSig = createDirectStorageSignature({
-			storageKey,
-			action: "download",
-			expiresAtSeconds: downloadExpiresAtSeconds,
-		});
+		const downloadSig = createDirectStorageSignature(
+			{
+				storageKey,
+				action: "download",
+				expiresAtSeconds: downloadExpiresAtSeconds,
+			},
+			params.secretOptions,
+		);
 		const directUploadUrl = `/api/portal/direct-storage/upload?key=${encodeURIComponent(storageKey)}&exp=${expiresAtSeconds}&sig=${uploadSig}`;
 		const directDownloadUrl = `/api/portal/direct-storage/download?key=${encodeURIComponent(storageKey)}&exp=${downloadExpiresAtSeconds}&sig=${downloadSig}`;
 		return {
@@ -423,6 +449,7 @@ export function getLabScanDownloadPresignedUrl(params: {
 	readonly expiresInSeconds?: number | undefined;
 	readonly configOverride?: S3StorageConfig | undefined;
 	readonly clockSkewOffsetMs?: number | undefined;
+	readonly secretOptions?: DirectStorageSecretOptions | undefined;
 }): PresignedDownloadResult {
 	if (!params.storageKey || !params.storageKey.trim()) {
 		throw new Error("storageKey обязателен для генерации ссылки скачивания");
@@ -435,11 +462,14 @@ export function getLabScanDownloadPresignedUrl(params: {
 
 	if (!config) {
 		const expiresAtSeconds = Math.floor(Date.now() / 1000) + expiresInSeconds;
-		const downloadSig = createDirectStorageSignature({
-			storageKey: params.storageKey,
-			action: "download",
-			expiresAtSeconds,
-		});
+		const downloadSig = createDirectStorageSignature(
+			{
+				storageKey: params.storageKey,
+				action: "download",
+				expiresAtSeconds,
+			},
+			params.secretOptions,
+		);
 		return {
 			downloadUrl: `/api/portal/direct-storage/download?key=${encodeURIComponent(params.storageKey)}&exp=${expiresAtSeconds}&sig=${downloadSig}`,
 			storageKey: params.storageKey,

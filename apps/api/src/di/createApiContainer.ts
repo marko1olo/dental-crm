@@ -284,6 +284,18 @@ function resolveRuntimePolicies(
 	return {
 		allowEphemeralLabPortalSecret:
 			overrides?.allowEphemeralLabPortalSecret ?? envOrStrict(!isProdEnv),
+		allowEphemeralDirectStorageSecret:
+			overrides?.allowEphemeralDirectStorageSecret ?? envOrStrict(!isProdEnv),
+		allowUnsignedMdlpSandbox:
+			overrides?.allowUnsignedMdlpSandbox ??
+			(strictFromOverride
+				? false
+				: permissiveFromOverride
+					? true
+					: unguardedBypassAllowed("MDLP_ALLOW_UNSIGNED_SANDBOX")),
+		requireOutboundWebhookHttps:
+			overrides?.requireOutboundWebhookHttps ??
+			(strictFromOverride ? true : permissiveFromOverride ? false : isProdEnv),
 		allowLoopbackKkt:
 			overrides?.allowLoopbackKkt ??
 			(strictFromOverride ? process.env.ALLOW_LOCALHOST_KKT === "1" : isLocalhostKktAllowedByEnv()),
@@ -332,6 +344,7 @@ export function createApiContainer(
 	const policies = resolveRuntimePolicies(explicitAllowSynthetic, overrides.policies);
 	const clock = overrides.clock ?? createSystemClock();
 	const labPortalEphemeralSecret = createEphemeralSecretSlot(overrides.labPortalSecret);
+	const directStorageEphemeralSecret = createEphemeralSecretSlot(overrides.directStorageSecret);
 	const portalAuthCaches = createPortalAuthCacheStore();
 	const customEventBus = overrides.infra?.eventBus;
 	const eventBus = customEventBus ?? createDefaultEventBus();
@@ -368,6 +381,7 @@ export function createApiContainer(
 		policies,
 		state: {
 			labPortalEphemeralSecret,
+			directStorageEphemeralSecret,
 			portalAuthCaches,
 		},
 		registerDisposer(disposer) {
@@ -379,6 +393,7 @@ export function createApiContainer(
 			disposed = true;
 			portalAuthCaches.clear();
 			labPortalEphemeralSecret.clear();
+			directStorageEphemeralSecret.clear();
 			if (customEventBus?.clear) {
 				try {
 					customEventBus.clear();
@@ -407,3 +422,8 @@ export function createApiContainer(
 
 	return container;
 }
+
+/**
+ * Canonical alias for the Dente API dependency container factory.
+ */
+export const createDenteApiContainer = createApiContainer;

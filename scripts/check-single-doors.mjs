@@ -354,8 +354,6 @@ function resolveImportSpecifier(fromFile, specifier) {
 }
 
 const PREEXISTING_TEST_ONLY_ORPHAN_DEBT = new Set([
-	"apps/web/src/components/settings/telegram/BotStudioModal.tsx",
-	"apps/web/src/components/visit/PrescriptionModal.tsx",
 	"apps/web/src/components/visit/VisitSummaryModal.tsx",
 ]);
 

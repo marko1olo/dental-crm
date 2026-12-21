@@ -6,10 +6,17 @@ import { z } from "zod";
 import {
 	attachApiContainerToFastify,
 	createApiContainer,
+	createDenteApiContainer,
 	type DenteApiContainer,
 	getApiContainerForFastify,
 	type SystemClock,
 } from "../di/index.js";
+import { defaultCrptTransport } from "../services/daemons/mdlpOutboxDaemon.js";
+import {
+	createDirectStorageSignature,
+	getDirectStorageSecret,
+} from "../services/labScanDirectUpload.js";
+import { assertSafeOutboundWebhookUrl, WebhookSsrfError } from "../services/openPlatform/ssrfGuard.js";
 import { createDenteApiApp } from "../server.js";
 import { registerFiscalReceiptRoutes } from "../routes/fiscal/receiptRoutes/index.js";
 import {
@@ -683,6 +690,116 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 			assert.equal(staleTsRes.json().error, "Timestamp drift window exceeded (>300s)");
 		} finally {
 			await purgeFixtureOrganizations([TELEPHONY_ORG]);
+		}
+	});
+
+	it("9. createDenteApiContainer isolates directStorageEphemeralSecret, MDLP unsigned sandbox & SSRF HTTPS policy without NODE_ENV", async () => {
+		const prevAuthSecret = process.env.AUTH_SECRET;
+		const prevJwtSecret = process.env.JWT_SECRET;
+		const prevStorageSecret = process.env.STORAGE_SIGNING_SECRET;
+		const prevLabSecret = process.env.LAB_PORTAL_SECRET;
+		const prevMdlpToken = process.env.MDLP_CLIENT_TOKEN;
+		const prevMdlpThumb = process.env.MDLP_CERT_THUMBPRINT;
+		const prevCrptThumb = process.env.CRPT_CERT_THUMBPRINT;
+		const prevCryptoThumb = process.env.CRYPTOPRO_THUMBPRINT;
+		try {
+			delete process.env.AUTH_SECRET;
+			delete process.env.JWT_SECRET;
+			delete process.env.STORAGE_SIGNING_SECRET;
+			delete process.env.LAB_PORTAL_SECRET;
+			delete process.env.MDLP_CERT_THUMBPRINT;
+			delete process.env.CRPT_CERT_THUMBPRINT;
+			delete process.env.CRYPTOPRO_THUMBPRINT;
+
+			const strictC = createDenteApiContainer({ allowSyntheticDemoIds: false });
+			assert.equal(strictC.policies.allowEphemeralDirectStorageSecret, false);
+			assert.equal(strictC.policies.allowUnsignedMdlpSandbox, false);
+			assert.equal(strictC.policies.requireOutboundWebhookHttps, true);
+
+			// Strict DI fails closed when storage secrets are not configured (without mutating NODE_ENV)
+			assert.throws(
+				() =>
+					getDirectStorageSecret({
+						allowEphemeralSecret: strictC.policies.allowEphemeralDirectStorageSecret,
+						ephemeralSecretCache: strictC.state.directStorageEphemeralSecret,
+					}),
+				/FATAL_SECURITY_ERROR: AUTH_SECRET/,
+			);
+
+			// Two permissive containers produce independent ephemeral signatures & clear on dispose()
+			const c1 = createDenteApiContainer({ policies: { allowEphemeralDirectStorageSecret: true } });
+			const c2 = createDenteApiContainer({ policies: { allowEphemeralDirectStorageSecret: true } });
+			const sig1 = createDirectStorageSignature(
+				{ storageKey: "org_a/lab_orders/1/jaw.stl", action: "download", expiresAtSeconds: 1900000000 },
+				{
+					allowEphemeralSecret: c1.policies.allowEphemeralDirectStorageSecret,
+					ephemeralSecretCache: c1.state.directStorageEphemeralSecret,
+				},
+			);
+			const sig2 = createDirectStorageSignature(
+				{ storageKey: "org_a/lab_orders/1/jaw.stl", action: "download", expiresAtSeconds: 1900000000 },
+				{
+					allowEphemeralSecret: c2.policies.allowEphemeralDirectStorageSecret,
+					ephemeralSecretCache: c2.state.directStorageEphemeralSecret,
+				},
+			);
+			assert.notEqual(sig1, sig2, "Each DI container must isolate its own ephemeral storage secret");
+			assert.ok(c1.state.directStorageEphemeralSecret.get());
+			await c1.dispose();
+			assert.equal(c1.state.directStorageEphemeralSecret.get(), null);
+			await c2.dispose();
+
+			// SSRF guard obeys container.policies.requireOutboundWebhookHttps without NODE_ENV
+			await assert.rejects(
+				() =>
+					assertSafeOutboundWebhookUrl("http://partner.example.com/hook", {
+						requireHttps: strictC.policies.requireOutboundWebhookHttps,
+						resolveDns: async () => [{ address: "93.184.216.34", family: 4 }],
+					}),
+				(err: unknown) => err instanceof WebhookSsrfError,
+			);
+
+			// MDLP outbox daemon obeys allowUnsignedSandbox: false via DI (rejects missing UKЭП thumbprint)
+			process.env.MDLP_CLIENT_TOKEN = "di-synthetic-crpt-token";
+			const controller = new AbortController();
+			await assert.rejects(
+				() =>
+					defaultCrptTransport(
+						{
+							id: "01940000-0000-7000-8000-000000000777",
+							organizationId: ORG_A,
+							idempotencyKey: "01940000-0000-7000-8000-000000000778",
+							documentType: "10531",
+							mdlpSchemaCode: "10531",
+							status: "in_flight",
+							attempts: 1,
+							payload: { schemaDoc: { xmlContent: "<documents/>" } },
+							createdAt: new Date(),
+							updatedAt: new Date(),
+						} as Parameters<typeof defaultCrptTransport>[0],
+						controller.signal,
+						{ allowUnsignedSandbox: strictC.policies.allowUnsignedMdlpSandbox },
+					),
+				/отсутствует подпись УКЭП/,
+			);
+			await strictC.dispose();
+		} finally {
+			if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
+			else delete process.env.AUTH_SECRET;
+			if (prevJwtSecret !== undefined) process.env.JWT_SECRET = prevJwtSecret;
+			else delete process.env.JWT_SECRET;
+			if (prevStorageSecret !== undefined) process.env.STORAGE_SIGNING_SECRET = prevStorageSecret;
+			else delete process.env.STORAGE_SIGNING_SECRET;
+			if (prevLabSecret !== undefined) process.env.LAB_PORTAL_SECRET = prevLabSecret;
+			else delete process.env.LAB_PORTAL_SECRET;
+			if (prevMdlpToken !== undefined) process.env.MDLP_CLIENT_TOKEN = prevMdlpToken;
+			else delete process.env.MDLP_CLIENT_TOKEN;
+			if (prevMdlpThumb !== undefined) process.env.MDLP_CERT_THUMBPRINT = prevMdlpThumb;
+			else delete process.env.MDLP_CERT_THUMBPRINT;
+			if (prevCrptThumb !== undefined) process.env.CRPT_CERT_THUMBPRINT = prevCrptThumb;
+			else delete process.env.CRPT_CERT_THUMBPRINT;
+			if (prevCryptoThumb !== undefined) process.env.CRYPTOPRO_THUMBPRINT = prevCryptoThumb;
+			else delete process.env.CRYPTOPRO_THUMBPRINT;
 		}
 	});
 });

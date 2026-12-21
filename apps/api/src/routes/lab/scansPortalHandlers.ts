@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { getLabOrderByToken } from "../../db/labQuery.js";
+import { getApiContainerForRequest } from "../../di/createApiContainer.js";
 import {
 	getLabScanDownloadPresignedUrl,
 	isS3DirectUploadConfigured,
@@ -63,9 +64,18 @@ export async function handlePortalLabScanDownloadUrl(
 		typeof parsedQuery.data.expiresInSeconds === "string"
 			? Number.parseInt(parsedQuery.data.expiresInSeconds, 10)
 			: undefined;
+	const container = getApiContainerForRequest(request);
 	const presigned = getLabScanDownloadPresignedUrl({
 		storageKey,
 		expiresInSeconds: Number.isNaN(expiresInSeconds) ? undefined : expiresInSeconds,
+		...(container
+			? {
+					secretOptions: {
+						allowEphemeralSecret: container.policies.allowEphemeralDirectStorageSecret,
+						ephemeralSecretCache: container.state.directStorageEphemeralSecret,
+					},
+				}
+			: {}),
 	});
 
 	return reply.send({

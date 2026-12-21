@@ -132,6 +132,7 @@ const expenseMetadataSchema = z
 		receiptUrl: z.string().nullable().optional(),
 		expenseDate: z.string().optional(),
 		createdBy: z.string().nullable().optional(),
+		isOffRegisterCashless: z.boolean().optional(),
 	})
 	.passthrough();
 
@@ -291,23 +292,33 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					};
 				}
 
-				const balanceBeforeKop = resolveSafeKop(targetBox.balanceKopecks);
 				const expenseKop = data.amountKopecks;
-				const balanceAfterKop = balanceBeforeKop - expenseKop;
-				const balanceBeforeKopBig = BigInt(targetBox.balanceKopecks ?? 0n);
+				const rawBalanceBeforeKopBig = BigInt(targetBox.balanceKopecks ?? 0n);
 				const expenseKopBig = BigInt(expenseKop);
-				const balanceAfterKopBig = balanceBeforeKopBig - expenseKopBig;
 
 				// LG-1 insufficient-funds guard: физический наличный ящик не уходит в минус.
 				// Проверка внутри той же транзакции после SELECT ... FOR UPDATE кассы —
-				// паттерн refundExecutionEngine.ts (isCashless-минус, LG-2, здесь не трогаем).
-				if (!targetBox.isCashless && balanceBeforeKopBig < expenseKopBig) {
+				// паттерн refundExecutionEngine.ts.
+				if (!targetBox.isCashless && rawBalanceBeforeKopBig < expenseKopBig) {
 					reply.status(400);
 					return {
 						error: "InsufficientFunds",
-						message: `Недостаточно средств в кассе для списания расхода. Доступно: ${kopecksToNumericString(balanceBeforeKopBig)} ₽, запрошено: ${kopecksToNumericString(expenseKopBig)} ₽.`,
+						message: `Недостаточно средств в кассе для списания расхода. Доступно: ${kopecksToNumericString(rawBalanceBeforeKopBig)} ₽, запрошено: ${kopecksToNumericString(expenseKopBig)} ₽.`,
 					};
 				}
+
+				// Для безналичного расчётного счёта (isCashless) клиника вправе фиксировать
+				// оплаченный по банку расход в P&L без предварительного пополнения cash_boxes.
+				// Чтобы не нарушать DDL 0348 (CHECK balance_kopecks >= 0 и balance_before/after >= 0)
+				// и не уводить регистр кассы в минус, при нехватке остатка на безналичном счёте
+				// проводим расход как внекассовый безналичный (isOffRegisterCashless: true).
+				const isOffRegisterCashless =
+					targetBox.isCashless && rawBalanceBeforeKopBig < expenseKopBig;
+				const balanceBeforeKopBig =
+					rawBalanceBeforeKopBig < 0n ? 0n : rawBalanceBeforeKopBig;
+				const balanceAfterKopBig = isOffRegisterCashless
+					? balanceBeforeKopBig
+					: balanceBeforeKopBig - expenseKopBig;
 
 				const [activeShift] = await tx
 					.select()
@@ -323,24 +334,26 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					.for("update")
 					.limit(1);
 
-				await tx
-					.update(cashBoxes)
-					.set({
-						balanceKopecks: balanceAfterKopBig,
-						updatedAt: new Date(),
-					})
-					.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, organizationId)));
-
-				if (activeShift) {
-					const prevExpenseKopBig = BigInt(activeShift.expenseTotalKopecks ?? 0n);
-					const nextExpenseKopBig = prevExpenseKopBig + expenseKopBig;
+				if (!isOffRegisterCashless) {
 					await tx
-						.update(cashBoxShifts)
+						.update(cashBoxes)
 						.set({
-							expenseTotalKopecks: nextExpenseKopBig,
+							balanceKopecks: balanceAfterKopBig,
 							updatedAt: new Date(),
 						})
-						.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, organizationId)));
+						.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, organizationId)));
+
+					if (activeShift) {
+						const prevExpenseKopBig = BigInt(activeShift.expenseTotalKopecks ?? 0n);
+						const nextExpenseKopBig = prevExpenseKopBig + expenseKopBig;
+						await tx
+							.update(cashBoxShifts)
+							.set({
+								expenseTotalKopecks: nextExpenseKopBig,
+								updatedAt: new Date(),
+							})
+							.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, organizationId)));
+					}
 				}
 
 				const metadata: ExpenseMetadata = {
@@ -352,6 +365,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					receiptUrl: data.receiptUrl,
 					expenseDate: data.expenseDate,
 					createdBy: data.createdBy,
+					...(isOffRegisterCashless ? { isOffRegisterCashless: true } : {}),
 				};
 
 				const [operation] = await tx
@@ -545,14 +559,17 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					.for("update")
 					.limit(1);
 
+				const isOffRegisterCashless = opMeta.isOffRegisterCashless === true;
 				const refundKop = resolveSafeKop(op.amountKopecks);
-				const balanceBeforeKop = box ? resolveSafeKop(box.balanceKopecks) : 0;
-				const restoredKop = balanceBeforeKop + refundKop;
 				const refundKopBig = BigInt(op.amountKopecks ?? 0n);
-				const balanceBeforeKopBig = box ? BigInt(box.balanceKopecks ?? 0n) : 0n;
-				const restoredKopBig = balanceBeforeKopBig + refundKopBig;
+				const rawBalanceBeforeKopBig = box ? BigInt(box.balanceKopecks ?? 0n) : 0n;
+				const balanceBeforeKopBig =
+					rawBalanceBeforeKopBig < 0n ? 0n : rawBalanceBeforeKopBig;
+				const restoredKopBig = isOffRegisterCashless
+					? balanceBeforeKopBig
+					: balanceBeforeKopBig + refundKopBig;
 
-				if (box) {
+				if (box && !isOffRegisterCashless) {
 					await tx
 						.update(cashBoxes)
 						.set({
@@ -562,7 +579,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 						.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, organizationId)));
 				}
 
-				if (op.shiftId) {
+				if (op.shiftId && !isOffRegisterCashless) {
 					const [shiftRow] = await tx
 						.select()
 						.from(cashBoxShifts)
@@ -609,6 +626,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 							stornoType: "expense_annulment",
 							originalCashOperationId: op.id,
 							annulledCashOperationId: op.id,
+							...(isOffRegisterCashless ? { isOffRegisterCashless: true } : {}),
 							expenseDate:
 								typeof opMeta.expenseDate === "string" ? opMeta.expenseDate : undefined,
 						},

@@ -1,6 +1,7 @@
 import dns from "node:dns/promises";
 import net from "node:net";
 import { validateWebhookTargetUrlSyntax } from "@dental/shared";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 import { isPrivateBridgeHost } from "../../speech/gateway/localBridgeProbe.js";
 
 export interface DnsResolvedAddress {
@@ -110,7 +111,7 @@ export async function assertSafeOutboundWebhookUrl(
 	},
 ): Promise<{ readonly url: URL; readonly resolvedAddresses: readonly string[] }> {
 	const requireHttps =
-		options?.requireHttps ?? process.env.NODE_ENV === "production";
+		options?.requireHttps ?? explicitProductionModeActive();
 	const syntax = validateWebhookTargetUrlSyntax(rawUrl, requireHttps);
 	if (!syntax.ok) {
 		throw new WebhookSsrfError(syntax.reason);

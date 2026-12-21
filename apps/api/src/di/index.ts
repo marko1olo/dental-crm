@@ -1,6 +1,7 @@
 export {
 	attachApiContainerToFastify,
 	createApiContainer,
+	createDenteApiContainer,
 	createSystemClock,
 	getApiContainerForFastify,
 	getApiContainerForRequest,

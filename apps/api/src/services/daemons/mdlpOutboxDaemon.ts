@@ -10,6 +10,7 @@ import {
 import { mdlpLogger } from "../mdlp/logger.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import { unguardedBypassAllowed } from "../../security/bypass.js";
 
 export interface MdlpTransportResult {
 	crptOperationId: string;
@@ -38,6 +39,8 @@ export interface MdlpOutboxDaemonOptions {
 	certThumbprint?: string | undefined;
 	certPin?: string | undefined;
 	workerId?: string | undefined;
+	/** Явный DI-флаг разрешения тестовой песочницы ЦРПТ без подписи УКЭП (без NODE_ENV-хаков). */
+	allowUnsignedSandbox?: boolean | undefined;
 }
 
 export interface MdlpOutboxDaemonDigest {
@@ -81,8 +84,8 @@ async function resolveCrptSignatureBase64(
 
 	if (!thumbprint) {
 		const allowUnsignedSandbox =
-			process.env.NODE_ENV !== "production" &&
-			process.env.MDLP_ALLOW_UNSIGNED_SANDBOX === "1";
+			options?.allowUnsignedSandbox ??
+			unguardedBypassAllowed("MDLP_ALLOW_UNSIGNED_SANDBOX");
 		if (allowUnsignedSandbox) {
 			mdlpLogger.warn(
 				`[mdlpOutboxDaemon] Отправка в тестовую песочницу ЦРПТ без подписи УКЭП для задачи ${record.id} (MDLP_ALLOW_UNSIGNED_SANDBOX=1)`,

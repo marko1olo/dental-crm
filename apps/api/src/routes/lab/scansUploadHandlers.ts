@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { generateUuidV7, isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
+import { getApiContainerForRequest } from "../../di/createApiContainer.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { labOrders } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
@@ -119,12 +120,21 @@ export async function handleLabScanUploadUrl(
 		});
 	}
 
+	const container = getApiContainerForRequest(request);
 	const presigned = getLabScanUploadPresignedUrl({
 		organizationId: orgId,
 		labOrderId: id,
 		fileName: body.fileName,
 		fileSizeBytes: body.fileSizeBytes,
 		expiresInSeconds: body.expiresInSeconds,
+		...(container
+			? {
+					secretOptions: {
+						allowEphemeralSecret: container.policies.allowEphemeralDirectStorageSecret,
+						ephemeralSecretCache: container.state.directStorageEphemeralSecret,
+					},
+				}
+			: {}),
 	});
 
 	return reply.send({

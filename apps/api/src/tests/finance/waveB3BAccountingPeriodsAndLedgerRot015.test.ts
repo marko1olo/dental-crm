@@ -363,7 +363,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		// Backdated payroll settlement in closed 2026-09 -> 409 AccountingPeriodClosed
 		const backdatedPayroll = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_PERIODS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -471,6 +471,20 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 			ownerSlot: 30,
 			doctorSlot: 31,
 			patientSlot: 32,
+		});
+
+		// Fund physical main cash box before creating a cash_register expense (LG-1 non-negative drawer invariant)
+		await withFixtureTenant(ORG_APPEND_ONLY_ID, async (tx) => {
+			const [mainBox] = await tx
+				.select()
+				.from(cashBoxes)
+				.where(and(eq(cashBoxes.organizationId, ORG_APPEND_ONLY_ID), eq(cashBoxes.type, "main")))
+				.limit(1);
+			assert.ok(mainBox);
+			await tx
+				.update(cashBoxes)
+				.set({ balanceKopecks: 500_000n })
+				.where(eq(cashBoxes.id, mainBox.id));
 		});
 
 		const createExpRes = await app.inject({
@@ -633,7 +647,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 
 		const closePayrollRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_APPEND_ONLY_ID, ownerId, "owner"),
 				"Content-Type": "application/json",

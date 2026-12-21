@@ -8,6 +8,7 @@ import pino, {
 	type LoggerOptions,
 } from "pino";
 import { getHddFastifyLoggerConfig } from "../lib/hddPerformanceConfig.js";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 
 const DEFAULT_SENSITIVE_REDACT_PATHS: readonly string[] = [
 	"req.headers.authorization",
@@ -50,9 +51,9 @@ function buildStandalonePinoLogger(): Logger {
 	const level =
 		typeof hddConfig.level === "string"
 			? hddConfig.level
-			: process.env.NODE_ENV === "production"
-				? "info"
-				: "debug";
+			: namedDevelopmentModeActive()
+				? "debug"
+				: "info";
 
 	const options: LoggerOptions = {
 		level,

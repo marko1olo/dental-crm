@@ -116,6 +116,14 @@ test("clientUsageIn resolves default-param fetch wrappers, external probes, and 
 		"  void workingHoursMutation.mutateAsync({ endpoint: `/api/settings/staff/${staffId}/working-hours` });",
 		"  void workingHoursMutation.mutateAsync({ endpoint: `/api/settings/chairs/${chairId}/working-hours` });",
 		"}",
+		"async function fetchWithAbort(url: string, init: RequestInit = {}) {",
+		"  const controller = new AbortController();",
+		"  return fetch(url, { ...init, signal: controller.signal });",
+		"}",
+		"async function callWrapped() {",
+		'  await fetchWithAbort("/api/system/persistence/verify", { cache: "no-store" });',
+		'  await fetchWithAbort("/api/speech/polish-transcript", { method: "POST" });',
+		"}",
 	].join("\n");
 
 	const res = clientUsageIn("dynamicResolversSample.ts", source);
@@ -127,6 +135,8 @@ test("clientUsageIn resolves default-param fetch wrappers, external probes, and 
 	assert.deepEqual(
 		res.calls.map((c) => `${c.method} ${c.path}`).sort(),
 		[
+			"GET /api/system/persistence/verify",
+			"POST /api/speech/polish-transcript",
 			"PUT /api/settings/chairs/:param/working-hours",
 			"PUT /api/settings/staff/:param/working-hours",
 		],
@@ -452,14 +462,14 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	// BOY-SCOUT CONTRACT (8bf / 05C / ЧАСТЬ 16):
 	// 1. НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
 	// 2. Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
-	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (400) вниз.
+	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (374) вниз.
 	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (323) движется только вниз!
 	const deadSet = loadKnownDeadRoutes();
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 400,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 400, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 374,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 374, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(

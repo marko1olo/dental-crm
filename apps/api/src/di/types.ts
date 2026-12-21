@@ -142,6 +142,12 @@ export interface EphemeralSecretSlot {
 export interface DenteApiRuntimePolicies {
 	/** Разрешает тестовую генерацию эфемерного секрета портала ЗТЛ вместо env. */
 	readonly allowEphemeralLabPortalSecret: boolean;
+	/** Разрешает тестовую генерацию эфемерного секрета локального хранилища 3D-сканов вместо env. */
+	readonly allowEphemeralDirectStorageSecret: boolean;
+	/** Разрешает отправку в тестовую песочницу МДЛП без подписи УКЭП (только dev/test DI). */
+	readonly allowUnsignedMdlpSandbox: boolean;
+	/** Требует HTTPS для исходящих вебхуков Open Platform. */
+	readonly requireOutboundWebhookHttps: boolean;
 	/** Разрешает loopback/localhost адреса ККТ без ALLOW_LOCALHOST_KKT=1. */
 	readonly allowLoopbackKkt: boolean;
 	/** Разрешает fallback на localhost:3000 для returnUrl интернет-эквайринга. */
@@ -189,6 +195,7 @@ export interface DenteApiContainer {
 	readonly policies: DenteApiRuntimePolicies;
 	readonly state: {
 		readonly labPortalEphemeralSecret: EphemeralSecretSlot;
+		readonly directStorageEphemeralSecret: EphemeralSecretSlot;
 		readonly portalAuthCaches: PortalAuthCacheStore;
 	};
 	registerDisposer(disposer: () => void | Promise<void>): void;
@@ -219,6 +226,7 @@ export interface CreateApiContainerOverrides {
 	} | undefined;
 	readonly policies?: Partial<DenteApiRuntimePolicies> | undefined;
 	readonly labPortalSecret?: string | undefined;
+	readonly directStorageSecret?: string | undefined;
 	readonly sberConfiguredReturnUrl?: string | undefined;
 	readonly dadataApiKey?: string | undefined;
 }

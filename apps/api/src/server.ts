@@ -10,6 +10,7 @@ export {
 	resolveLanTlsServerConfig,
 	startLanTlsServer,
 	createApiContainer,
+	createDenteApiContainer,
 	getApiContainerForFastify,
 } from "./serverModules/index.js";
 export type * from "./serverModules/types.js";

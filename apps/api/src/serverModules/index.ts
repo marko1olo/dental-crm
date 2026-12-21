@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import {
 	attachApiContainerToFastify,
 	createApiContainer,
+	createDenteApiContainer,
 	getApiContainerForFastify,
 	isDenteApiContainer,
 } from "../di/index.js";
@@ -340,6 +341,7 @@ export {
 } from "./lanTlsListener.js";
 export {
 	createApiContainer,
+	createDenteApiContainer,
 	getApiContainerForFastify,
 	type CreateApiContainerOverrides,
 	type DenteApiContainer,

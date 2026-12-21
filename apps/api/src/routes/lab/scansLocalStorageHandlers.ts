@@ -4,6 +4,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { getApiContainerForRequest } from "../../di/createApiContainer.js";
 import {
 	getRequestIdentity,
 	verifyActiveStaffSession,
@@ -101,11 +102,20 @@ async function isLocalStorageAuthorized(
 		if (nowSeconds > exp) {
 			return { authorized: false, reason: "Срок действия ссылки истек.", statusCode: 403 };
 		}
-		const expectedSig = createDirectStorageSignature({
-			storageKey: rawKey,
-			action,
-			expiresAtSeconds: exp,
-		});
+		const container = getApiContainerForRequest(request);
+		const expectedSig = createDirectStorageSignature(
+			{
+				storageKey: rawKey,
+				action,
+				expiresAtSeconds: exp,
+			},
+			container
+				? {
+						allowEphemeralSecret: container.policies.allowEphemeralDirectStorageSecret,
+						ephemeralSecretCache: container.state.directStorageEphemeralSecret,
+					}
+				: undefined,
+		);
 		if (
 			sig.length === expectedSig.length &&
 			crypto.timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expectedSig, "hex"))

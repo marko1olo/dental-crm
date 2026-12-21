@@ -1254,8 +1254,23 @@ function inferMethodSpecFromInit(initNode, paramRefsByName, localUrlFns, localVa
 	}
 	if (ts.isObjectLiteralExpression(cur)) {
 		let hasUnsafeSpread = false;
+		let spreadInitParamIndex = null;
 		for (const prop of cur.properties) {
 			if (ts.isSpreadAssignment(prop)) {
+				const spreadRef = matchParamRef(
+					prop.expression,
+					paramRefsByName,
+					localUrlFns,
+					localVarExprs,
+				);
+				if (spreadRef?.kind === "param") {
+					if (spreadInitParamIndex === null) {
+						spreadInitParamIndex = spreadRef.index;
+					} else {
+						hasUnsafeSpread = true;
+					}
+					continue;
+				}
 				if (spreadCanContainMethod(prop.expression)) hasUnsafeSpread = true;
 				continue;
 			}
@@ -1287,7 +1302,11 @@ function inferMethodSpecFromInit(initNode, paramRefsByName, localUrlFns, localVa
 			}
 			return { kind: "unknown" };
 		}
-		return hasUnsafeSpread ? { kind: "unknown" } : { kind: "fixed", methods: ["GET"] };
+		if (hasUnsafeSpread) return { kind: "unknown" };
+		if (spreadInitParamIndex !== null) {
+			return { kind: "initParam", index: spreadInitParamIndex };
+		}
+		return { kind: "fixed", methods: ["GET"] };
 	}
 	return { kind: "unknown" };
 }
@@ -1451,6 +1470,13 @@ function collectFunctionWrappersInFile(file, parsed, importedWrappers = new Map(
 									methodSpec = { kind: "initProp", index: mParam.index, propPath: mParam.propPath };
 								}
 							}
+						} else if (inner.methodSpec.kind === "initParam") {
+							methodSpec = inferMethodSpecFromInit(
+								node.arguments[inner.methodSpec.index],
+								paramRefsByName,
+								localUrlFns,
+								localVarExprs,
+							);
 						}
 						detected = {
 							name,

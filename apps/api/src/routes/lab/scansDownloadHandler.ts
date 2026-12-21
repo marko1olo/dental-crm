@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
+import { getApiContainerForRequest } from "../../di/createApiContainer.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { labOrders } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
@@ -107,9 +108,18 @@ export async function handleLabScanDownloadUrl(
 		typeof rawExpires === "string"
 			? Number.parseInt(rawExpires, 10)
 			: undefined;
+	const container = getApiContainerForRequest(request);
 	const presigned = getLabScanDownloadPresignedUrl({
 		storageKey,
 		expiresInSeconds: Number.isNaN(expiresInSeconds) ? undefined : expiresInSeconds,
+		...(container
+			? {
+					secretOptions: {
+						allowEphemeralSecret: container.policies.allowEphemeralDirectStorageSecret,
+						ephemeralSecretCache: container.state.directStorageEphemeralSecret,
+					},
+				}
+			: {}),
 	});
 
 	await auditMedicalAccessFromRequest(request, {

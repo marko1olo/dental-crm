@@ -90,6 +90,7 @@ function resolveSignedCashBoxOpDelta(op: {
 }): number {
 	const isAdvanceOffset = readBooleanMetadataFlag(op.metadata, "isAdvanceOffset");
 	const isDepositRefund = readBooleanMetadataFlag(op.metadata, "isDepositRefund");
+	const isOffRegisterCashless = readBooleanMetadataFlag(op.metadata, "isOffRegisterCashless");
 	const beforeKop = op.balanceBeforeKopecks !== null && op.balanceBeforeKopecks !== undefined
 		? Number(op.balanceBeforeKopecks)
 		: null;
@@ -97,8 +98,8 @@ function resolveSignedCashBoxOpDelta(op: {
 		? Number(op.balanceAfterKopecks)
 		: null;
 
-	// Non-cashbox informational rows (advance offset / internal deposit credit) keep before == after.
-	if ((isAdvanceOffset || isDepositRefund) && beforeKop !== null && afterKop !== null && beforeKop === afterKop) {
+	// Non-cashbox informational rows (advance offset / internal deposit credit / off-register cashless expense) keep before == after.
+	if ((isAdvanceOffset || isDepositRefund || isOffRegisterCashless) && beforeKop !== null && afterKop !== null && beforeKop === afterKop) {
 		return 0;
 	}
 
