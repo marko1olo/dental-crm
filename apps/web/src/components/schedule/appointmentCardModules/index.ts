@@ -6,6 +6,7 @@ export * from "./AppointmentCardWaitlistRecovery";
 export * from "./AppointmentCardPopups";
 export * from "./AppointmentCardContainer";
 export * from "./AppointmentStatusMarker";
+export * from "./AppointmentCardChips";
 export * from "./AppointmentPatientSummary";
 export * from "./AppointmentProcedureBadge";
 export * from "./AppointmentQuickActionsMenu";

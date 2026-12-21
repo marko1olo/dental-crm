@@ -8,6 +8,7 @@ import {
 } from "../appointmentCardHelpers";
 import { GridAppointmentStatusPopover } from "../GridAppointmentStatusPopover";
 import { DenteButton } from "../../ui";
+import { SCHEDULE_CARD_CONTROL_CLASS } from "./AppointmentCardChips";
 
 function getStatusDotColorClass(status: string): string {
 	const s = String(status || "").toLowerCase();
@@ -69,7 +70,7 @@ export const AppointmentStatusMarker: React.FC<AppointmentStatusMarkerProps> = (
 							onToggleStatusPicker(a.id);
 						}
 					}}
-					className="bg-[var(--paper-soft)] text-[var(--ink)] touch-manipulation hover:border-[var(--primary)]/50"
+					className={`${SCHEDULE_CARD_CONTROL_CLASS} touch-manipulation`}
 					title={`Статус: ${normalizedLabel}${timerTooltipSuffix}. Нажмите для смены`}
 					aria-label={`Сменить статус визита, текущий: ${normalizedLabel}`}
 					data-testid={`appointment-card-status-badge-${a.id}`}

@@ -87,17 +87,20 @@ describe("ScheduleCurrentTimeIndicator Real-Time Line & Timezone Verification", 
 		assert.equal(info.currentTotalMinutes, 70);
 	});
 
-	it("4. Hides nearby time-axis label geometrically so live pill never collides with 19:30", () => {
+	it("4. Hides nearby time-axis label geometrically so live pill never collides with 19:30 or 20:30", () => {
 		const at1944 = 19 * 60 + 44;
-		// 30-min step, 52px row: 19:30 is 24.3px away (<26px -> hidden), 20:00 is 27.7px away (visible)
-		assert.equal(shouldHideTimeAxisLabel("19:30", at1944, 30, 52), true);
-		assert.equal(shouldHideTimeAxisLabel("20:00", at1944, 30, 52), false);
-		assert.equal(shouldHideTimeAxisLabel("19:00", at1944, 30, 52), false);
-		// 60-min step, 68px row: 20:00 is 18.1px away (<26px -> hidden), 19:00 is 49.9px away (visible)
-		assert.equal(shouldHideTimeAxisLabel("20:00", at1944, 60, 68), true);
-		assert.equal(shouldHideTimeAxisLabel("19:00", at1944, 60, 68), false);
+		// 30-min step, 42px row (actual calcBaseSlotHeightPx(30)): 19:30 is 19.6px away (<32px -> hidden), 20:00 is 22.4px away (<32px -> hidden)
+		assert.equal(shouldHideTimeAxisLabel("19:30", at1944, 30, 42), true);
+		assert.equal(shouldHideTimeAxisLabel("20:00", at1944, 30, 42), true);
+		assert.equal(shouldHideTimeAxisLabel("19:00", at1944, 30, 42), false);
+		// 20:50 at 30-min step, 42px row: 20:30 is 28px away (<32px -> hidden, no kissing!)
+		assert.equal(shouldHideTimeAxisLabel("20:30", 20 * 60 + 50, 30, 42), true);
+		assert.equal(shouldHideTimeAxisLabel("20:00", 20 * 60 + 50, 30, 42), false);
+		// 60-min step, 84px row: 20:00 is 22.4px away (<32px -> hidden), 19:00 is 61.6px away (visible)
+		assert.equal(shouldHideTimeAxisLabel("20:00", at1944, 60, 84), true);
+		assert.equal(shouldHideTimeAxisLabel("19:00", at1944, 60, 84), false);
 		// Non-today view never hides axis labels
-		assert.equal(shouldHideTimeAxisLabel("19:30", null, 30, 52), false);
+		assert.equal(shouldHideTimeAxisLabel("19:30", null, 30, 42), false);
 	});
 
 	it("5. Respects synchronized timeInfoOverride prop so pill and axis label share one clock", () => {

@@ -1,0 +1,297 @@
+import type { Appointment } from "@dental/shared";
+import { AlertTriangle, FileText, Globe, Repeat } from "lucide-react";
+import React from "react";
+import { DenteBadge, type DenteBadgeTone } from "../../ui";
+import {
+	formatDoctorShortName,
+	formatTeethCompactLabel,
+	formatTeethNumericChipLabel,
+} from "../appointmentCard/nameFormatters";
+import type { ScheduleStaffMember } from "./appointmentCardTypes";
+
+/**
+ * Single SSOT control geometry for every interactive button inside a schedule card
+ * (`Подтверждён ▾`, `Прибыл` / `В приём` / `К оплате`, `⋮`, hover quick actions).
+ * Identical height (28px), radius (8px / rounded-lg), sans font (12px), and hairline border.
+ */
+export const SCHEDULE_CARD_CONTROL_CLASS =
+	"h-7 min-h-[28px] max-h-[28px] px-2.5 rounded-lg text-xs leading-none font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/50 text-[var(--ink)] shrink-0 gap-1 transition-colors";
+
+export const SCHEDULE_CARD_ICON_CONTROL_CLASS =
+	"h-7 w-7 min-h-[28px] min-w-[28px] max-h-[28px] max-w-[28px] p-0 rounded-lg text-xs leading-none font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/50 text-[var(--muted)] hover:text-[var(--ink)] shrink-0 transition-colors";
+
+export const SCHEDULE_CARD_GHOST_ICON_CONTROL_CLASS =
+	"h-7 w-7 min-h-[28px] min-w-[28px] max-h-[28px] max-w-[28px] p-0 rounded-lg text-xs leading-none font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] shrink-0 transition-colors";
+
+export interface AppointmentCardChipProps {
+	readonly tone?: DenteBadgeTone | undefined;
+	readonly icon?: React.ReactNode | undefined;
+	readonly dot?: boolean | undefined;
+	readonly title?: string | undefined;
+	readonly ariaLabel?: string | undefined;
+	readonly testId?: string | undefined;
+	readonly tabularNums?: boolean | undefined;
+	readonly className?: string | undefined;
+	readonly children: React.ReactNode;
+}
+
+/**
+ * Canonical passive metadata chip inside schedule cards.
+ * Built directly on top of `DenteBadge` so height, radius, font, and tokens stay uniform.
+ * Uses sans-serif `tabular-nums` instead of `font-mono` (no slashed zeroes).
+ */
+export const AppointmentCardChip: React.FC<AppointmentCardChipProps> = ({
+	tone = "neutral",
+	icon,
+	dot,
+	title,
+	ariaLabel,
+	testId,
+	tabularNums = false,
+	className = "",
+	children,
+}) => {
+	return (
+		<span
+			title={title}
+			aria-label={ariaLabel}
+			data-testid={testId}
+			className="inline-flex items-center shrink-0 min-w-0 max-w-full"
+		>
+			<DenteBadge
+				tone={tone}
+				dot={dot}
+				icon={icon}
+				className={[
+					"font-sans",
+					tabularNums ? "tabular-nums" : "",
+					className,
+				]
+					.filter(Boolean)
+					.join(" ")}
+			>
+				{children}
+			</DenteBadge>
+		</span>
+	);
+};
+
+export interface AppointmentToothChipProps {
+	readonly teethList: readonly (string | number)[];
+	readonly fullTeethTitle: string;
+	readonly appointmentId: string;
+}
+
+/**
+ * Compact FDI tooth chip rendered on schedule grid cards (e.g. `36`, `16, 17`, `11–21`).
+ */
+export const AppointmentToothChip: React.FC<AppointmentToothChipProps> = ({
+	teethList,
+	fullTeethTitle,
+	appointmentId,
+}) => {
+	const numericLabel = formatTeethNumericChipLabel(teethList);
+	if (!numericLabel) return null;
+	return (
+		<AppointmentCardChip
+			tone="neutral"
+			tabularNums
+			title={fullTeethTitle}
+			ariaLabel={formatTeethCompactLabel(teethList) || fullTeethTitle}
+			testId={`appointment-teeth-badge-${appointmentId}`}
+		>
+			{numericLabel}
+		</AppointmentCardChip>
+	);
+};
+
+export interface AppointmentPlanChipProps {
+	readonly appointmentId: string;
+}
+
+export const AppointmentPlanChip: React.FC<AppointmentPlanChipProps> = ({
+	appointmentId,
+}) => (
+	<AppointmentCardChip
+		tone="accent"
+		icon={<FileText className="w-3 h-3 shrink-0" />}
+		title="Приём привязан к плану лечения"
+		testId={`appointment-treatment-plan-badge-${appointmentId}`}
+	>
+		План
+	</AppointmentCardChip>
+);
+
+export interface AppointmentCitoChipProps {
+	readonly testId?: string | undefined;
+}
+
+export const AppointmentCitoChip: React.FC<AppointmentCitoChipProps> = ({
+	testId = "appointment-cito-overbooking-badge",
+}) => (
+	<AppointmentCardChip
+		tone="danger"
+		dot
+		title="Срочный приём (острая боль)"
+		testId={testId}
+	>
+		Срочно
+	</AppointmentCardChip>
+);
+
+export interface AppointmentAllergyChipProps {
+	readonly allergyAlert: string;
+	readonly appointmentId: string;
+}
+
+export const AppointmentAllergyChip: React.FC<AppointmentAllergyChipProps> = ({
+	allergyAlert,
+	appointmentId,
+}) => (
+	<AppointmentCardChip
+		tone="warning"
+		icon={<AlertTriangle className="w-3 h-3 shrink-0" />}
+		title={`Аллергия: ${allergyAlert}`}
+		testId={`appointment-allergy-badge-${appointmentId}`}
+		className="max-w-[132px]"
+	>
+		<span className="truncate block max-w-[96px]">{allergyAlert}</span>
+	</AppointmentCardChip>
+);
+
+export interface AppointmentDebtChipProps {
+	readonly balanceRub: number;
+	readonly appointmentId: string;
+}
+
+export const AppointmentDebtChip: React.FC<AppointmentDebtChipProps> = ({
+	balanceRub,
+	appointmentId,
+}) => {
+	const absFormatted = Math.abs(balanceRub).toLocaleString("ru-RU");
+	return (
+		<AppointmentCardChip
+			tone="warning"
+			tabularNums
+			title={`Долг пациента: ${absFormatted} ₽`}
+			testId={`appointment-debt-badge-${appointmentId}`}
+		>
+			−{absFormatted} ₽
+		</AppointmentCardChip>
+	);
+};
+
+export interface AppointmentSourceBadgeMeta {
+	readonly kind: "channel" | "rebooking" | "author";
+	readonly label: string;
+	readonly title: string;
+	readonly tone: DenteBadgeTone;
+}
+
+const ACQUISITION_CHANNEL_LABELS: Readonly<Record<string, string>> = {
+	yandex_maps: "Яндекс Карты",
+	yandex: "Яндекс Карты",
+	"2gis": "2ГИС",
+	twogis: "2ГИС",
+	prodoctorov: "ПроДокторов",
+	napopravku: "НаПоправку",
+	sberhealth: "СберЗдоровье",
+	docdoc: "СберЗдоровье",
+	website: "Онлайн",
+	site: "Онлайн",
+	online: "Онлайн",
+	online_widget: "Онлайн",
+	widget: "Онлайн",
+	telegram: "Telegram",
+	whatsapp: "WhatsApp",
+	phone: "Телефон",
+	call: "Телефон",
+};
+
+/**
+ * Resolves a quiet booking source / author chip STRICTLY from real Appointment DTO fields
+ * (`attributionReason`, `attributedUserId`). Returns `null` when absent (0px noise, 0 fake labels).
+ */
+export function resolveAppointmentSourceBadge(
+	appointment: Pick<Appointment, "attributionReason" | "attributedUserId" | "attributedRole" | "doctorUserId">,
+	staffLookupMap?: Map<string, ScheduleStaffMember> | null,
+	isSoloDoctor = false,
+): AppointmentSourceBadgeMeta | null {
+	const rawReason = appointment.attributionReason?.trim() ?? "";
+
+	if (rawReason.startsWith("acquisitionChannel=")) {
+		const channelKey = rawReason.slice("acquisitionChannel=".length).trim().toLowerCase();
+		if (channelKey) {
+			const mapped = ACQUISITION_CHANNEL_LABELS[channelKey] ?? "Онлайн";
+			return {
+				kind: "channel",
+				label: mapped,
+				title: `Источник записи: ${mapped}`,
+				tone: "info",
+			};
+		}
+	}
+
+	if (isSoloDoctor || rawReason === "solo_doctor_auto") {
+		return null;
+	}
+
+	if (rawReason === "chairside_rebooking_under_15m") {
+		const creator = appointment.attributedUserId
+			? staffLookupMap?.get(appointment.attributedUserId)
+			: undefined;
+		return {
+			kind: "rebooking",
+			label: "Повторная",
+			title: creator?.fullName
+				? `Повторная запись от врача: ${creator.fullName}`
+				: "Повторная запись у кресла",
+			tone: "neutral",
+		};
+	}
+
+	if (appointment.attributedUserId && appointment.attributedUserId !== appointment.doctorUserId) {
+		const creator = staffLookupMap?.get(appointment.attributedUserId);
+		if (creator?.fullName) {
+			const shortName = formatDoctorShortName(creator.fullName);
+			if (shortName) {
+				return {
+					kind: "author",
+					label: shortName,
+					title: `Записал: ${creator.fullName}`,
+					tone: "neutral",
+				};
+			}
+		}
+	}
+
+	return null;
+}
+
+export interface AppointmentSourceChipProps {
+	readonly source: AppointmentSourceBadgeMeta;
+	readonly appointmentId: string;
+}
+
+export const AppointmentSourceChip: React.FC<AppointmentSourceChipProps> = ({
+	source,
+	appointmentId,
+}) => {
+	const icon =
+		source.kind === "channel" ? (
+			<Globe className="w-3 h-3 shrink-0" />
+		) : source.kind === "rebooking" ? (
+			<Repeat className="w-3 h-3 shrink-0" />
+		) : undefined;
+
+	return (
+		<AppointmentCardChip
+			tone={source.tone}
+			icon={icon}
+			title={source.title}
+			testId={`appointment-source-badge-${appointmentId}`}
+		>
+			{source.label}
+		</AppointmentCardChip>
+	);
+};

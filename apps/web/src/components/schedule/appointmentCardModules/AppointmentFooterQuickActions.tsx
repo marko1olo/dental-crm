@@ -14,6 +14,7 @@ import {
 } from "../appointmentCardHelpers";
 import type { AppointmentQuickActionsMenuProps } from "./appointmentCardTypes";
 import { triggerAppointmentCheckout } from "./appointmentCheckoutHelper";
+import { SCHEDULE_CARD_CONTROL_CLASS } from "./AppointmentCardChips";
 
 export const AppointmentFooterQuickActions: React.FC<
 	AppointmentQuickActionsMenuProps
@@ -51,15 +52,6 @@ export const AppointmentFooterQuickActions: React.FC<
 		showToast(`Открыт приём: ${pName}`, "info");
 	};
 
-	const uniformBtnClass =
-		"px-2 text-[11.5px] font-medium rounded-md border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)]/60 text-[var(--ink)] hover:text-[var(--primary)] shrink-0 transition-colors";
-	const uniformBtnStyle: React.CSSProperties = {
-		height: "32px",
-		minHeight: "32px",
-		maxHeight: "32px",
-		padding: "0 8px",
-	};
-
 	const quickAction = getCanonicalScheduleQuickAction(a.status, canOpenFinance);
 
 	const actionBtn =
@@ -68,12 +60,11 @@ export const AppointmentFooterQuickActions: React.FC<
 				variant="secondary"
 				size="sm"
 				onClick={handleCheckoutClick}
-				className={`appointment-action-pay ${uniformBtnClass}`}
-				style={uniformBtnStyle}
+				className={`appointment-action-pay ${SCHEDULE_CARD_CONTROL_CLASS}`}
 				title={`${quickAction.title}: ${pName}`}
 				aria-label={`${quickAction.title} ${pName}`}
 				data-testid={`appointment-action-pay-${a.id}`}
-				leftIcon={<CreditCard />}
+				leftIcon={<CreditCard className="w-3.5 h-3.5 shrink-0" />}
 			>
 				{quickAction.label}
 			</DenteButton>
@@ -82,12 +73,11 @@ export const AppointmentFooterQuickActions: React.FC<
 				variant="secondary"
 				size="sm"
 				onClick={handleArrivedClick}
-				className={`appointment-action-arrived ${uniformBtnClass}`}
-				style={uniformBtnStyle}
+				className={`appointment-action-arrived ${SCHEDULE_CARD_CONTROL_CLASS}`}
 				title={`${quickAction.title}: ${pName}`}
 				aria-label={`${quickAction.title} ${pName}`}
 				data-testid={`appointment-action-arrived-${a.id}`}
-				leftIcon={<UserCheck />}
+				leftIcon={<UserCheck className="w-3.5 h-3.5 shrink-0" />}
 			>
 				{quickAction.label}
 			</DenteButton>
@@ -96,12 +86,11 @@ export const AppointmentFooterQuickActions: React.FC<
 				variant="secondary"
 				size="sm"
 				onClick={handleOpenVisitClick}
-				className={`appointment-action-visit ${uniformBtnClass}`}
-				style={uniformBtnStyle}
+				className={`appointment-action-visit ${SCHEDULE_CARD_CONTROL_CLASS}`}
 				title={`${quickAction.title}: ${pName}`}
 				aria-label={`${quickAction.title} ${pName}`}
 				data-testid={`appointment-action-start-${a.id}`}
-				leftIcon={<Stethoscope />}
+				leftIcon={<Stethoscope className="w-3.5 h-3.5 shrink-0" />}
 			>
 				{quickAction.label}
 			</DenteButton>
@@ -112,7 +101,7 @@ export const AppointmentFooterQuickActions: React.FC<
 			className="appointment-card-row-footer flex items-center justify-between gap-1.5 w-full min-w-0"
 			data-testid={`appointment-card-footer-${a.id}`}
 		>
-			<div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)] font-normal min-w-0 flex-1 overflow-hidden">
+			<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] font-normal min-w-0 flex-1 overflow-hidden">
 				{leftSlot ??
 					(docObj ? (
 						<span className="truncate whitespace-nowrap" title={`Врач: ${docObj.fullName}`}>

@@ -72,10 +72,21 @@ function extractTeethFromClinicalText(text: string, allowStandalone: boolean): s
 	const out: string[] = [];
 	const seen = new Set<string>();
 
-	// 1. Explicit dental phrases: "зуб 16", "зубы 16, 17, 26", "зуба 26 и 27", "зубы 11-21", "FDI 46", "#36"
+	// 1. Explicit dental phrases:
+	//    - prefix form: "зуб 16", "зубы 16, 17, 26", "зуба 26 и 27", "зубы 11-21", "FDI 46", "#36"
+	//    - suffix form: "36 зуба", "16, 17 зубов", "11-21 зубы"
 	const explicitListRe = /(?:^|[^\p{L}\d])(?:зуб(?:а|у|ов|ы|ах|ам|ами)?|fdi|#)\s*:?\s*((?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*)/giu;
 	let match: RegExpExecArray | null;
 	while ((match = explicitListRe.exec(text)) !== null) {
+		const rawChunk = match[1];
+		if (!rawChunk) continue;
+		for (const item of parseTeethInput(rawChunk)) {
+			pushUniqueTooth(out, seen, item);
+		}
+	}
+
+	const suffixExplicitListRe = /(?<![\d.,:+\-])((?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*)\s+зуб(?:а|у|ов|ы|ах|ам|ами)?(?![\p{L}])/giu;
+	while ((match = suffixExplicitListRe.exec(text)) !== null) {
 		const rawChunk = match[1];
 		if (!rawChunk) continue;
 		for (const item of parseTeethInput(rawChunk)) {
@@ -193,6 +204,50 @@ export function formatTeethTooltip(teethList: readonly (string | number)[]): str
 	return `Зубы по формуле FDI: ${items.join(", ")}`;
 }
 
+/**
+ * Compact numeric-only tooth label for dense schedule grid chips (`36`, `16, 17`, `16, 17, 26 +1`).
+ * Full clinical wording remains in tooltip / aria-label via `formatTeethTooltip`.
+ */
+export function formatTeethNumericChipLabel(teethList: readonly (string | number)[]): string {
+	const items = teethList.map((t) => String(t).trim()).filter(Boolean);
+	if (items.length === 0) return "";
+	if (items.length <= 3) {
+		return items.join(", ");
+	}
+	return `${items.slice(0, 3).join(", ")} +${items.length - 3}`;
+}
+
+const COMPACT_PROCEDURE_PREFIX_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+	[/^лечение\s+глубокого\s+кариеса(?=$|[\s,.;:()–—-])/iu, "Глубокий кариес"],
+	[/^лечение\s+среднего\s+кариеса(?=$|[\s,.;:()–—-])/iu, "Средний кариес"],
+	[/^лечение\s+кариеса(?=$|[\s,.;:()–—-])/iu, "Кариес"],
+	[/^лечение\s+пульпита(?=$|[\s,.;:()–—-])/iu, "Пульпит"],
+	[/^лечение\s+периодонтита(?=$|[\s,.;:()–—-])/iu, "Периодонтит"],
+	[/^профессиональная\s+гигиена\s+полости\s+рта(?=$|[\s,.;:()–—-])/iu, "Гигиена"],
+	[/^профессиональная\s+гигиена(?=$|[\s,.;:()–—-])/iu, "Гигиена"],
+	[/^профессиональная\s+чистка\s+зубов(?=$|[\s,.;:()–—-])/iu, "Чистка"],
+	[/^первичная\s+консультация(?=$|[\s,.;:()–—-])/iu, "Консультация"],
+	[/^повторный\s+осмотр(?=$|[\s,.;:()–—-])/iu, "Осмотр"],
+	[/^атипичное\s+удаление(?=$|[\s,.;:()–—-])/iu, "Сложное удаление"],
+	[/^удаление\s+зуба(?=$|[\s,.;:()–—-])/iu, "Удаление"],
+];
+
+/**
+ * Display-only shortening for dense schedule grid cards.
+ * Never mutates stored DB reason; callers keep original reason in `title` tooltip.
+ */
+export function formatCompactProcedureLabel(rawLabel: string | null | undefined): string {
+	const trimmed = (rawLabel ?? "").trim();
+	if (!trimmed) return "";
+	for (const [pattern, replacement] of COMPACT_PROCEDURE_PREFIX_RULES) {
+		if (pattern.test(trimmed)) {
+			const next = trimmed.replace(pattern, replacement).trim();
+			return next.replace(/^[:;,·\s-]+/, "").trim() || replacement;
+		}
+	}
+	return trimmed;
+}
+
 export interface FormattedProcedureAndTeeth {
 	procedureLabel: string;
 	teethList: string[];
@@ -206,6 +261,10 @@ function stripTrailingOrStandaloneTeeth(raw: string): string {
 	if (!cleaned) return "";
 	cleaned = cleaned.replace(
 		/\s*(?:[,;·]\s*)?(?:(?:зуб(?:а|у|ов|ы|ах|ам|ами)?|fdi|#)\s*(?:№\s*)?)(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*\s*$/iu,
+		"",
+	);
+	cleaned = cleaned.replace(
+		/\s*(?:[,;·]\s*)?(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*\s+зуб(?:а|у|ов|ы|ах|ам|ами)?\s*$/iu,
 		"",
 	);
 	const trailingMatch = cleaned.match(
@@ -227,6 +286,10 @@ function stripTrailingOrStandaloneTeeth(raw: string): string {
 	cleaned = cleaned
 		.replace(
 			/\s*(?:зуб(?:а|у|ов|ы|ах|ам|ами)?|fdi|#)\s*:?\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*/giu,
+			"",
+		)
+		.replace(
+			/\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*\s+зуб(?:а|у|ов|ы|ах|ам|ами)?(?![\p{L}])/giu,
 			"",
 		)
 		.replace(/\s+([,;])/g, "$1")

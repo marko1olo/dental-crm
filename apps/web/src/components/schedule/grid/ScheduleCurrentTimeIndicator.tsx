@@ -38,8 +38,8 @@ export function shouldHideTimeAxisLabel(
   if (activeMinutes === null || gridStep <= 0 || baseSlotHeightPx <= 0) return false;
   const slotMin = parseSlotMinutes(slotHour);
   const pixelDistance = (Math.abs(slotMin - activeMinutes) / gridStep) * baseSlotHeightPx;
-  // 18px pill half (9px) + 11px label half (5.5px) + ~11.5px breathing gap = 26px clearance
-  return pixelDistance < 26;
+  // 18px pill half (9px) + 11px label half (5.5px) + ~17.5px breathing gap = 32px clearance
+  return pixelDistance < 32;
 }
 
 export function getCurrentTimeInfo(
@@ -160,7 +160,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
     >
       {/* 1. Calm primary-accent time pill strictly inside left time-axis gutter */}
       <div
-        className="absolute left-0 flex items-center justify-end pr-2.5 -translate-y-1/2 z-[15] pointer-events-auto"
+        className="absolute left-0 flex items-center justify-end pr-2 -translate-y-1/2 z-[20] pointer-events-auto"
         style={{ width: leftOffset }}
       >
         <span
@@ -171,9 +171,9 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
         </span>
       </div>
 
-      {/* 2. Small axis-edge anchor dot pinned on the vertical gutter border (stays behind cards) */}
+      {/* 2. Small axis-edge tick pinned strictly on the gutter side (never cuts into card border) */}
       <div
-        className="absolute -translate-y-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-[var(--primary)] z-[2]"
+        className="absolute -translate-y-1/2 -translate-x-full h-[2px] w-1.5 rounded-l-full bg-[var(--primary)] z-[2]"
         style={{ left: leftOffset }}
       />
 

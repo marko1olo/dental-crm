@@ -278,9 +278,9 @@ export function AppointmentTrackGridLines({
         style={{
           minWidth:
             props.effectiveChairs.length > 1
-              ? `${Math.max(296, 120 + props.effectiveChairs.length * 180)}px`
+              ? `${Math.max(308, 132 + props.effectiveChairs.length * 180)}px`
               : undefined,
-          gridTemplateColumns: `clamp(112px, 8vw, 120px) repeat(${props.effectiveChairs.length}, minmax(180px, 1fr))`,
+          gridTemplateColumns: `clamp(124px, 8.6vw, 132px) repeat(${props.effectiveChairs.length}, minmax(180px, 1fr))`,
           gridTemplateRows: `repeat(${props.timeSlots.length}, ${baseSlotHeightPx}px)`,
         }}
       >
@@ -329,7 +329,7 @@ export function AppointmentTrackGridLines({
           dateKey={props.dateKey}
           timezone={props.timezone}
           baseSlotHeightPx={baseSlotHeightPx}
-          leftOffset="clamp(112px, 8vw, 120px)"
+          leftOffset="clamp(124px, 8.6vw, 132px)"
           timeInfoOverride={timeInfo}
         />
       </div>

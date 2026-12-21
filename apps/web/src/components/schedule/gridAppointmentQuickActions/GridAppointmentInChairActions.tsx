@@ -6,6 +6,7 @@ import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import { isAppointmentInChair } from "../appointmentCardHelpers";
+import { SCHEDULE_CARD_ICON_CONTROL_CLASS } from "../appointmentCardModules/AppointmentCardChips";
 
 export interface GridAppointmentInChairActionsProps {
 	appointment: Appointment;
@@ -56,7 +57,7 @@ export function GridAppointmentInChairActions({
 						variant="secondary"
 						size="sm"
 						onClick={handleOpenVisit}
-						className="h-6 w-6 min-h-[24px] min-w-[24px] p-0 bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40`}
 						title="Открыть карту приёма пациента у кресла"
 						aria-label="Приём"
 						data-testid={`dente-quick-open-visit-${a.id}`}
@@ -66,7 +67,7 @@ export function GridAppointmentInChairActions({
 						variant="secondary"
 						size="sm"
 						onClick={handleComplete}
-						className="h-6 w-6 min-h-[24px] min-w-[24px] p-0 shrink-0"
+						className={SCHEDULE_CARD_ICON_CONTROL_CLASS}
 						title="Завершить приём у кресла и отправить на оплату"
 						aria-label="Завершить"
 						data-testid={`dente-quick-complete-${a.id}`}
@@ -79,7 +80,7 @@ export function GridAppointmentInChairActions({
 					variant="secondary"
 					size="sm"
 					onClick={handleOpenFinance}
-					className="h-6 w-6 min-h-[24px] min-w-[24px] p-0 shrink-0"
+					className={SCHEDULE_CARD_ICON_CONTROL_CLASS}
 					title="Перейти к оплате на кассе"
 					aria-label="Касса"
 					data-testid={`dente-quick-pay-${a.id}`}

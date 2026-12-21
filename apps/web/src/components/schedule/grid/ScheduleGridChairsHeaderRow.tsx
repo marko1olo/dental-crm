@@ -37,8 +37,8 @@ export function ScheduleGridChairsHeaderRow({
     <div
       className="schedule-grid-chairs-header grid min-w-full border-b border-[var(--line)] bg-[var(--paper-soft)] sticky top-0 z-30"
       style={{
-        minWidth: duty.effectiveChairs.length > 1 ? `${Math.max(296, 120 + duty.effectiveChairs.length * 180)}px` : undefined,
-        gridTemplateColumns: `clamp(112px, 8vw, 120px) repeat(${duty.effectiveChairs.length}, minmax(180px, 1fr))`,
+        minWidth: duty.effectiveChairs.length > 1 ? `${Math.max(308, 132 + duty.effectiveChairs.length * 180)}px` : undefined,
+        gridTemplateColumns: `clamp(124px, 8.6vw, 132px) repeat(${duty.effectiveChairs.length}, minmax(180px, 1fr))`,
       }}
     >
       <ScheduleGridTimeCorner

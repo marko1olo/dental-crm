@@ -2,13 +2,14 @@ import React from "react";
 import { Stethoscope, Zap } from "lucide-react";
 import type { Appointment, Dashboard, Patient, ScheduleSuggestion } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
+import { DenteBadge, DenteButton } from "../../ui";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { AppointmentStatusBadgeSelector } from "../AppointmentPaymentBadges";
 import { AppointmentCardContextMenu } from "../appointmentContextMenu/index";
 import type { ScheduleStaffMember } from "./appointmentCardTypes";
 import { CardPatientMetadata } from "./CardPatientMetadata";
+import { SCHEDULE_CARD_CONTROL_CLASS } from "./AppointmentCardChips";
 
 export interface CardMicroDensityRowProps {
 	appointment: Appointment;
@@ -59,7 +60,7 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 			data-density="micro"
 		>
 			<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-				<span className="appointment-card-time font-bold text-xs text-[var(--ink)] shrink-0 font-mono tracking-tight">
+				<span className="appointment-card-time font-medium text-xs text-[var(--ink)] shrink-0 tabular-nums tracking-tight">
 					{appointment?.startsAt ? formatTime(appointment.startsAt) : ""}
 				</span>
 				<CardPatientMetadata
@@ -81,19 +82,24 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 					</>
 				)}
 				{isCito && (
-					<span className="text-[10px] px-1 py-0.2 rounded bg-rose-600 text-white font-extrabold shrink-0 inline-flex items-center gap-0.5" title="Срочный приём (острая боль)" data-testid="appointment-cito-badge">
-						<Zap size={10} className="shrink-0" aria-hidden="true" />
-						<span>Срочно</span>
+					<span title="Срочный приём (острая боль)" data-testid="appointment-cito-badge" className="inline-flex shrink-0">
+						<DenteBadge tone="danger" icon={<Zap className="w-3 h-3 shrink-0" aria-hidden="true" />}>
+							Срочно
+						</DenteBadge>
 					</span>
 				)}
 				{patientBalance !== null && patientBalance < 0 && (
-					<span className="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 shrink-0 whitespace-nowrap font-bold" title={`Задолженность: ${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`} data-testid="appointment-debt-badge">
-						Долг: {Math.abs(patientBalance).toLocaleString("ru-RU")} ₽
+					<span title={`Задолженность: ${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`} data-testid="appointment-debt-badge" className="inline-flex shrink-0">
+						<DenteBadge tone="danger" className="tabular-nums">
+							Долг: {Math.abs(patientBalance).toLocaleString("ru-RU")} ₽
+						</DenteBadge>
 					</span>
 				)}
 				{patientBalance !== null && patientBalance > 0 && (
-					<span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] shrink-0 whitespace-nowrap font-bold" title={`Аванс: ${patientBalance.toLocaleString("ru-RU")} ₽`}>
-						Аванс
+					<span title={`Аванс: ${patientBalance.toLocaleString("ru-RU")} ₽`} className="inline-flex shrink-0">
+						<DenteBadge tone="success">
+							Аванс
+						</DenteBadge>
 					</span>
 				)}
 			</div>
@@ -104,7 +110,7 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 						variant="secondary"
 						size="sm"
 						onClick={(e) => { e.stopPropagation(); navigateToVisit(); showToast(`Открыта карта приёма: ${appointmentPatientName}`, "info"); }}
-						className="h-6 min-h-[24px] px-1.5 text-[11px] bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						className={`${SCHEDULE_CARD_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
 						title="Открыть карту приёма пациента"
 						data-testid="appointment-micro-open-visit-btn"
 						leftIcon={<Stethoscope />}
@@ -118,7 +124,7 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 						clinicalAutonomy
 						loading={isQuickStatusUpdating}
 						onClick={(e) => { e.stopPropagation(); if (isQuickStatusUpdating) return; void handleQuickStatusChange("in_treatment"); navigateToVisit(); showToast("Пациент в кресле: открыта медицинская карта", "success"); }}
-						className="h-6 min-h-[24px] px-1.5 text-[11px] bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						className={`${SCHEDULE_CARD_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
 						title="Начать приём в кресле"
 						data-testid="appointment-micro-start-visit-btn"
 						leftIcon={<Stethoscope />}

@@ -6,6 +6,7 @@ import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { SCHEDULE_CARD_ICON_CONTROL_CLASS } from "../appointmentCardModules/AppointmentCardChips";
 
 export interface GridAppointmentPlannedActionsProps {
 	appointment: Appointment;
@@ -67,7 +68,7 @@ export function GridAppointmentPlannedActions({
 						variant="secondary"
 						size="sm"
 						onClick={handleArrived}
-						className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 shrink-0"
+						className={SCHEDULE_CARD_ICON_CONTROL_CLASS}
 						title="Пациент пришёл — перевести «В холл» и подать сигнал в интерком"
 						aria-label="Прибыл"
 						data-testid={`dente-quick-arrived-${a.id}`}
@@ -77,7 +78,7 @@ export function GridAppointmentPlannedActions({
 						variant="secondary"
 						size="sm"
 						onClick={handleStartTreatment}
-						className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+						className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
 						title="Начать приём у кресла"
 						aria-label="Приём"
 						data-testid={`dente-quick-start-treatment-${a.id}`}
@@ -92,7 +93,7 @@ export function GridAppointmentPlannedActions({
 					variant="secondary"
 					size="sm"
 					onClick={handleInviteToChair}
-					className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 text-[var(--primary)] border-[var(--primary)]/40 shrink-0"
+					className={`${SCHEDULE_CARD_ICON_CONTROL_CLASS} text-[var(--primary)] border-[var(--primary)]/40`}
 					title="Пригласить в кабинет — перевести в статус «В кресле» и начать приём"
 					aria-label="В кресло"
 					data-testid={`dente-quick-in-chair-${a.id}`}

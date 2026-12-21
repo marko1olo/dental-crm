@@ -77,7 +77,7 @@ export function CardStandardBody({
 	return (
 		<div className="appointment-card-expanded flex flex-col gap-1.5 min-w-0 max-w-full w-full" data-testid="appointment-card-expanded" data-density="expanded">
 			<div className="appointment-card-header border-b border-[var(--line)] pb-2 mb-1 flex justify-between items-center gap-2 min-w-0 flex-wrap">
-				<div className="appointment-card-time font-semibold text-sm text-[var(--ink)] flex items-center gap-2 shrink-0 whitespace-nowrap font-mono tracking-tight">
+				<div className="appointment-card-time font-medium text-xs text-[var(--ink)] flex items-center gap-2 shrink-0 whitespace-nowrap tabular-nums tracking-tight">
 					<span>{appointment?.startsAt ? formatTime(appointment.startsAt) : ""}</span>
 					<span className="font-normal text-[var(--muted)] whitespace-nowrap">{appointment?.endsAt ? ` - ${formatTime(appointment.endsAt)}` : ""}</span>
 				</div>

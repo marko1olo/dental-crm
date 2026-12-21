@@ -75,7 +75,7 @@ export function CardTwoLineBody({
 		<div className="appointment-card-two-line flex flex-col gap-1 min-w-0 max-w-full w-full select-none" data-testid="appointment-card-two-line" data-density="compact-2line">
 			<div className="flex items-center justify-between gap-1.5 min-w-0 max-w-full w-full">
 				<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-					<div className="appointment-card-time font-semibold text-xs text-[var(--ink)] flex items-center gap-1 shrink-0 whitespace-nowrap font-mono tracking-tight">
+					<div className="appointment-card-time font-medium text-xs text-[var(--ink)] flex items-center gap-1 shrink-0 whitespace-nowrap tabular-nums tracking-tight">
 						<span>{appointment?.startsAt ? formatTime(appointment.startsAt) : ""}</span>
 						<span className="font-normal text-[var(--muted)] whitespace-nowrap">{appointment?.endsAt ? ` - ${formatTime(appointment.endsAt)}` : ""}</span>
 					</div>
@@ -95,7 +95,7 @@ export function CardTwoLineBody({
 					<AppointmentMedicalBadges cardTeeth={cardTeeth} reasonText={appointment?.reason} allergyAlert={allergyAlert} somaticAlert={somaticAlert} labReadinessAlert={labReadinessAlert} />
 				</div>
 				{appointmentDoctor?.fullName && (
-					<div className="flex items-center gap-1 text-[11px] text-[var(--muted)] font-medium shrink-0 ml-auto truncate max-w-[140px]" title={`Врач: ${appointmentDoctor.fullName}`}>
+					<div className="flex items-center gap-1 text-xs text-[var(--muted)] font-normal shrink-0 ml-auto truncate max-w-[140px]" title={`Врач: ${appointmentDoctor.fullName}`}>
 						<span className="truncate">{formatDoctorShortName(appointmentDoctor.fullName)}</span>
 					</div>
 				)}

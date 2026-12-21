@@ -430,7 +430,7 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 		assert.ok(html.includes("appointment-card-grid-unified"), "30-min card must use unified canonical card layout");
 		assert.ok(!html.includes("appointment-card-row-compact"), "30-min card must not diverge into separate compact layout");
 		assert.ok(html.includes("height:78px"), "30-min card must enforce exact 78px height");
-		assert.ok(html.includes("height:32px;min-height:32px;max-height:32px"), "30-min card must use uniform 32px action height");
+		assert.ok(html.includes("h-7 min-h-[28px] max-h-[28px]"), "30-min card must use uniform 28px action height");
 		assert.ok(html.includes("Ждёт "), "Arrived live timer telemetry hook must include Ждёт prefix");
 	});
 
@@ -584,7 +584,7 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 		assert.ok(html45.includes("height:110px"), "45-min card must enforce 110px height");
 		assert.ok(html45.includes("appointment-card-row-footer"), "45-min card must keep uniform footer row");
 		assert.ok(html45.includes("Орлов А.В."), "45-min card must show doctor short name");
-		assert.ok(html45.includes("height:32px;min-height:32px;max-height:32px"), "45-min card must use uniform 32px button height across all durations");
+		assert.ok(html45.includes("h-7 min-h-[28px] max-h-[28px]"), "45-min card must use uniform 28px button height across all durations");
 	});
 
 	it("8. Mobile timeline merges overlapping multi-chair intervals so free gap starts after max occupied end time", async () => {

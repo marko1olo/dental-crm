@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Zap } from "lucide-react";
 import React from "react";
+import { DenteBadge } from "../../ui";
 import { formatTeethCompactLabel, formatTeethTooltip } from "../appointmentCard/nameFormatters";
 
 export { AppointmentBalanceBadge } from "./AppointmentBalanceBadge";
@@ -17,24 +18,24 @@ export function AppointmentAlertBadges({
 		<>
 			{isCito && (
 				<span
-					className="px-2.5 py-1 rounded-xl text-xs font-extrabold bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger-line)] ring-2 ring-[var(--danger)]/30 shadow-xs flex items-center gap-1 animate-pulse shrink-0"
 					title="Срочный приём (острая боль)"
 					data-testid="appointment-cito-badge"
+					className="inline-flex shrink-0"
 				>
-					<Zap
-						size={13}
-						className="text-[var(--danger)] fill-[var(--danger)]"
-					/>
-					<span>СРОЧНО</span>
+					<DenteBadge tone="danger" icon={<Zap className="w-3 h-3 shrink-0" />}>
+						Срочно
+					</DenteBadge>
 				</span>
 			)}
 			{collisionMessage ? (
 				<span
-					className="px-2.5 py-1 rounded-xl text-xs font-extrabold bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/50 shadow-xs flex items-center gap-1 animate-pulse shrink-0"
 					title={collisionMessage}
 					data-testid="appointment-collision-badge"
+					className="inline-flex shrink-0"
 				>
-					{collisionMessage}
+					<DenteBadge tone="warning" icon={<AlertTriangle className="w-3 h-3 shrink-0" />}>
+						{collisionMessage}
+					</DenteBadge>
 				</span>
 			) : null}
 			{hasOpenVisit ? (
@@ -73,43 +74,46 @@ export function AppointmentMedicalBadges({
 		<>
 			{compactTeethLabel && (
 				<span
-					className="px-1.5 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] text-[11px] font-bold font-mono shrink-0"
 					title={teethTooltip}
 					data-testid="appointment-teeth-badge"
+					className="inline-flex shrink-0"
 				>
-					{compactTeethLabel}
+					<DenteBadge tone="neutral" className="tabular-nums">
+						{compactTeethLabel}
+					</DenteBadge>
 				</span>
 			)}
 			{labReadinessAlert && (
 				<span
-					className="px-1.5 py-0.5 rounded-lg bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-[10px] font-bold flex items-center gap-1 shrink-0"
 					title={labReadinessAlert}
 					data-testid="appointment-lab-readiness-badge"
+					className="inline-flex shrink-0"
 				>
-					<CheckCircle2
-						size={11}
-						className="text-[var(--success)] shrink-0 stroke-[2.5]"
-					/>
-					<span>{labReadinessAlert}</span>
+					<DenteBadge tone="success" icon={<CheckCircle2 className="w-3 h-3 shrink-0" />}>
+						{labReadinessAlert}
+					</DenteBadge>
 				</span>
 			)}
 			{allergyAlert && (
 				<span
-					className="px-1.5 py-0.5 rounded-lg bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-line)] text-[11px] font-black flex items-center gap-1 shrink-0"
 					title={allergyAlert}
 					data-testid="appointment-card-allergy-badge"
+					className="inline-flex shrink-0"
 				>
-					<AlertTriangle size={11} className="text-[var(--warning)] shrink-0" />
-					<span className="truncate max-w-[160px]">{allergyAlert}</span>
+					<DenteBadge tone="warning" icon={<AlertTriangle className="w-3 h-3 shrink-0" />}>
+						<span className="truncate max-w-[160px]">{allergyAlert}</span>
+					</DenteBadge>
 				</span>
 			)}
 			{somaticAlert && (
 				<span
-					className="px-1.5 py-0.5 rounded-lg bg-purple-500/15 text-purple-800 dark:text-purple-200 border border-purple-500/30 text-[11px] font-bold shrink-0"
 					title={somaticAlert}
 					data-testid="appointment-somatic-badge"
+					className="inline-flex shrink-0"
 				>
-					<span className="truncate max-w-[160px]">{somaticAlert}</span>
+					<DenteBadge tone="info">
+						<span className="truncate max-w-[160px]">{somaticAlert}</span>
+					</DenteBadge>
 				</span>
 			)}
 		</>

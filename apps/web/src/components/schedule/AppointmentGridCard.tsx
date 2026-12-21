@@ -26,6 +26,7 @@ import {
 	resolvePatientBalance,
 	getPatientAllergyAlert,
 	getGridAppointmentCardContainerClasses,
+	formatCompactProcedureLabel,
 	formatProcedureAndTeethDisplay,
 	resolveAppointmentLabStatus,
 	calculateProportionalCardHeight,
@@ -43,6 +44,16 @@ import { areGridAppointmentCardPropsEqual } from "./appointmentCardModules/appoi
 import { AppointmentStatusMarker } from "./appointmentCardModules/AppointmentStatusMarker";
 import { AppointmentQuickActionsMenu } from "./appointmentCardModules/AppointmentQuickActionsMenu";
 import { AppointmentCardWaitlistRecovery } from "./appointmentCardModules/AppointmentCardWaitlistRecovery";
+import {
+	AppointmentAllergyChip,
+	AppointmentCitoChip,
+	AppointmentDebtChip,
+	AppointmentPlanChip,
+	AppointmentSourceChip,
+	AppointmentToothChip,
+	resolveAppointmentSourceBadge,
+} from "./appointmentCardModules/AppointmentCardChips";
+import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { useLabSlaAlertsQuery } from "../lab/exchange/useLabExchangeApi";
@@ -145,12 +156,16 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 
 	const {
 		procedureLabel,
-		compactTeethBadge,
+		nonDuplicateTeeth,
 		fullTeethTitle,
 	} = formatProcedureAndTeethDisplay(a, { sanitizeFn: sanitizeScheduleCardText });
+	const compactProcedureLabel = formatCompactProcedureLabel(procedureLabel);
+	const rawFullReason = sanitizeScheduleCardText(a.reason);
 	const cleanComment = sanitizeScheduleCardText(a.comment);
 	const normalizedStatusLabel = getNormalizedAppointmentStatusLabel(a.status, appointmentLabels);
 	const isCommentRedundant = isRedundantScheduleComment(cleanComment, procedureLabel, normalizedStatusLabel);
+	const isSoloDoctor = resolveClinicMode(dashboard.clinicSettings?.profile?.mode) === "solo_doctor";
+	const sourceBadge = resolveAppointmentSourceBadge(a, staffLookupMap, isSoloDoctor);
 
 	const isCancelledOrNoShow = (a.status === "cancelled" || a.status === "no_show") &&
 		Boolean(a.startsAt) && new Date(a.startsAt).getTime() > Date.now();
@@ -389,8 +404,8 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 						}`}
 						data-testid={`appointment-card-header-${a.id}`}
 					>
-						<div className="flex items-baseline gap-1.5 min-w-0 flex-1 overflow-hidden">
-							<span className="font-mono text-[11.5px] font-semibold text-[var(--ink-muted)] tracking-tight shrink-0 tabular-nums select-text">
+						<div className="flex items-baseline gap-2 min-w-0 flex-1 overflow-hidden">
+							<span className="text-xs font-medium text-[var(--muted)] tracking-tight shrink-0 tabular-nums select-text">
 								{isTightCard ? aStart : (aEnd ? `${aStart}–${aEnd}` : aStart)}
 							</span>
 							<span
@@ -406,36 +421,16 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 									return pName;
 								})()}
 							</span>
-							{isCito && (
-								<span
-									className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white shrink-0 leading-none"
-									data-testid="appointment-cito-overbooking-badge"
-								>
-									CITO
-								</span>
-							)}
+							{isCito && <AppointmentCitoChip />}
 							{pAllergyAlert && (
-								<span
-									className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25 shrink-0 leading-none"
-									title={`Аллергия: ${pAllergyAlert}`}
-									data-testid={`appointment-allergy-badge-${a.id}`}
-								>
-									<AlertTriangle size={10} className="shrink-0" aria-hidden="true" />
-									<span className="truncate max-w-[96px]">{pAllergyAlert}</span>
-								</span>
+								<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
 							)}
 							{hasDebt && typeof pBalance === "number" && (
-								<span
-									className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-mono font-semibold bg-amber-500/12 text-amber-800 dark:text-amber-300 border border-amber-500/25 shrink-0 leading-none tabular-nums"
-									title={`Долг пациента: ${Math.abs(pBalance).toLocaleString("ru-RU")} ₽`}
-									data-testid={`appointment-debt-badge-${a.id}`}
-								>
-									−{Math.abs(pBalance).toLocaleString("ru-RU")} ₽
-								</span>
+								<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
 							)}
 						</div>
 
-						<div className="flex items-center gap-1.5 min-w-0 shrink-0">
+						<div className="flex items-center gap-1 min-w-0 shrink-0">
 							<AppointmentStatusMarker
 								appointment={a} appointmentLabels={appointmentLabels} isStatusPickerOpen={isStatusPickerOpen}
 								pName={pName} onToggleStatusPicker={onToggleStatusPicker} onCloseStatusPicker={onCloseStatusPicker}
@@ -461,12 +456,12 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 						<>
 							{/* Optional clinical note only when card has ample vertical room (>=60m) */}
 							{showComment && cleanComment && (
-								<div className="text-[11.5px] text-[var(--muted)] font-normal truncate min-w-0" title={cleanComment}>
+								<div className="text-xs text-[var(--muted)] font-normal truncate min-w-0" title={cleanComment}>
 									{cleanComment}
 								</div>
 							)}
 
-							{/* ROW 2 (UNIFORM ON ALL CARDS): Procedure + Tooth + Doctor | Uniform 24px Action CTA */}
+							{/* ROW 2 (UNIFORM ON ALL CARDS): Procedure + Tooth + Source/Plan + Doctor | Uniform 28px Action CTA */}
 							<AppointmentQuickActionsMenu
 								variant="footer"
 								appointment={a} pName={pName} patObj={patObj} docObj={docObj}
@@ -477,43 +472,41 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 								onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
 								leftSlot={
 									<div
-										className="appointment-card-row-procedure flex items-center flex-wrap gap-1 min-w-0 flex-1 overflow-hidden text-[12px] text-[var(--muted)]"
+										className="appointment-card-row-procedure flex items-center flex-wrap gap-1.5 min-w-0 flex-1 overflow-hidden text-xs text-[var(--muted)]"
 										data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
 									>
-										{procedureLabel && (
-											<span className="font-medium text-[var(--ink-soft,var(--ink))] truncate min-w-0" title={procedureLabel}>
-												{procedureLabel}
-											</span>
-										)}
-										{!isTightCard && (
-											<span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
-												{procedureLabel ? `· ${durationMin} мин` : `${durationMin} мин`}
-											</span>
-										)}
-										{compactTeethBadge && (
+										{compactProcedureLabel && (
 											<span
-												className="px-1.5 py-0.2 rounded text-[11px] leading-4 font-mono font-medium bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shrink-0"
-												title={fullTeethTitle}
-												data-testid={`appointment-teeth-badge-${a.id}`}
+												className="font-normal text-[var(--ink-soft,var(--ink))] truncate min-w-0"
+												title={rawFullReason || procedureLabel}
 											>
-												{compactTeethBadge}
+												{compactProcedureLabel}
 											</span>
+										)}
+										{nonDuplicateTeeth.length > 0 && (
+											<AppointmentToothChip
+												teethList={nonDuplicateTeeth}
+												fullTeethTitle={fullTeethTitle}
+												appointmentId={a.id}
+											/>
 										)}
 										{Boolean(a.treatmentPlanId) && (
-											<span
-												className="px-1.5 py-0.2 rounded text-[11px] leading-4 font-medium bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)] shrink-0"
-												title="Приём привязан к плану лечения"
-												data-testid={`appointment-treatment-plan-badge-${a.id}`}
-											>
-												План
+											<AppointmentPlanChip appointmentId={a.id} />
+										)}
+										{!isTightCard && sourceBadge && (
+											<AppointmentSourceChip source={sourceBadge} appointmentId={a.id} />
+										)}
+										{!isTightCard && (
+											<span className="text-xs tabular-nums text-[var(--muted)] shrink-0 whitespace-nowrap">
+												{`${durationMin} мин`}
 											</span>
 										)}
-										{docObj && (
+										{!isSoloDoctor && docObj && (
 											<span
-												className="text-[11.5px] text-[var(--muted)] whitespace-nowrap shrink-0"
+												className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0"
 												title={`Врач: ${docObj.fullName}`}
 											>
-												{(procedureLabel || compactTeethBadge || Boolean(a.treatmentPlanId)) ? "· " : ""}
+												{(compactProcedureLabel || nonDuplicateTeeth.length > 0 || Boolean(a.treatmentPlanId) || (!isTightCard && Boolean(sourceBadge))) ? "· " : ""}
 												{formatDoctorShortName(docObj.fullName)}
 											</span>
 										)}

@@ -4,6 +4,7 @@ import { GridAppointmentMenu } from "../GridAppointmentMenu";
 import { GridAppointmentQuickActions } from "../GridAppointmentQuickActions";
 import type { AppointmentQuickActionsMenuProps } from "./appointmentCardTypes";
 import { DenteButton } from "../../ui";
+import { SCHEDULE_CARD_GHOST_ICON_CONTROL_CLASS } from "./AppointmentCardChips";
 
 export const AppointmentHeaderQuickActions: React.FC<
 	AppointmentQuickActionsMenuProps
@@ -52,11 +53,11 @@ export const AppointmentHeaderQuickActions: React.FC<
 						e.stopPropagation();
 						onToggleMenu(a.id);
 					}}
-					className="appointment-action-more select-none touch-manipulation text-[var(--muted)] hover:text-[var(--ink)]"
+					className={`appointment-action-more select-none touch-manipulation ${SCHEDULE_CARD_GHOST_ICON_CONTROL_CLASS}`}
 					title="Все действия визита"
 					aria-label="Дополнительные действия визита"
 					aria-expanded={isMenuOpen}
-					leftIcon={<MoreVertical size={13} />}
+					leftIcon={<MoreVertical size={14} />}
 				/>
 				<GridAppointmentMenu
 					appointment={a}
