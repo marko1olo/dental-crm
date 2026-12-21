@@ -2,7 +2,7 @@
  * CbctTools3DMenu.tsx — Компактное выпадающее меню 3D-инструментов КЛКТ (createPortal).
  *
  * 0px стены кнопок на 1-м слое: одна Secondary-кнопка «Инструменты 3D».
- * Все 7 движков подключаются напрямую к `cbctTools3DActions.ts` (без дублей и заглушек).
+ * Все 3D-инструменты подключаются напрямую к `cbctTools3DActions.ts` (без дублей и заглушек).
  * Кнопки никогда не блокируются: при отсутствии КТ или малом поле
  * врач получает спокойное объяснение.
  */
@@ -16,6 +16,7 @@ import {
 	Download,
 	FileBox,
 	GitCompareArrows,
+	Layers,
 	Move3d,
 	RotateCw,
 	Ruler,
@@ -34,6 +35,7 @@ import {
 	runBoneStlExport,
 	runCompareVolumeBuffer,
 	runHeadMidlineCheck,
+	runMandibleDraftIsolation,
 	runNiftiVolumeExport,
 	runScanMeshImport,
 	runTmjCondyleCheck,
@@ -60,6 +62,7 @@ type ToolActionKey =
 	| "head_midline"
 	| "tooth_axis"
 	| "tmj_check"
+	| "mandible_mask"
 	| "auto_contrast"
 	| "scan_import"
 	| "compare_import";
@@ -369,6 +372,27 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 		});
 	}, [scheduleTask, volume, crosshairMm, volumeKey]);
 
+	const handleMandibleIsolation = useCallback(() => {
+		scheduleTask("mandible_mask", (signal) => {
+			const res = runMandibleDraftIsolation(volume, { signal });
+			if (!res.ok) {
+				return {
+					ok: false,
+					tone: res.code === "ABORTED" || res.code === "INVALID_VOLUME" ? "info" : "warning",
+					titleRu: res.code === "ABORTED" ? "Расчёт отменён" : "Нижняя челюсть не выделена",
+					detailRu: res.messageRu,
+					retryable: res.code !== "ABORTED" && res.code !== "INVALID_VOLUME",
+				};
+			}
+			return {
+				ok: true,
+				tone: res.touchesBoundary ? "warning" : "success",
+				titleRu: res.titleRu,
+				detailRu: res.detailRu,
+			};
+		});
+	}, [scheduleTask, volume]);
+
 	const handleAutoContrast = useCallback(() => {
 		scheduleTask("auto_contrast", () => {
 			const res = runAutoContrastPreset(volume);
@@ -396,6 +420,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 		else if (lastActionKey === "head_midline") handleHeadMidline();
 		else if (lastActionKey === "tooth_axis") handleToothAxis();
 		else if (lastActionKey === "tmj_check") handleTmjCheck();
+		else if (lastActionKey === "mandible_mask") handleMandibleIsolation();
 		else if (lastActionKey === "auto_contrast") handleAutoContrast();
 	}, [
 		lastActionKey,
@@ -404,6 +429,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 		handleHeadMidline,
 		handleToothAxis,
 		handleTmjCheck,
+		handleMandibleIsolation,
 		handleAutoContrast,
 	]);
 
@@ -643,6 +669,21 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					leftIcon={<Activity className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 				>
 					<span className="text-[var(--ink)] font-medium">Сустав ВНЧС в точке курсора</span>
+				</DenteButton>
+
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={handleMandibleIsolation}
+					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					data-testid="cbct-tool-mandible-mask-btn"
+					leftIcon={<Layers className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+				>
+					<span className="flex flex-col leading-tight">
+						<span className="text-[var(--ink)] font-medium">Выделить нижнюю челюсть</span>
+						<span className="text-[11px] text-[var(--ink-muted)] font-normal">Черновая маска и объём кости</span>
+					</span>
 				</DenteButton>
 
 				<DenteButton

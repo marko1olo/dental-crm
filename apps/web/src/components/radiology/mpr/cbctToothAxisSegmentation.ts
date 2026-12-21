@@ -1,4 +1,6 @@
 /**
+ * SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk | Source: Oraxis CT 0.4.9, license SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5
+ *
  * cbctToothAxisSegmentation.ts — 3D Tooth Segmentation, Metal Exclusion,
  * Crown–Root Long Axis (PCA / Jacobi 3×3), and Multi-Seed Watershed Separation.
  *
@@ -12,10 +14,13 @@
  *   tilt from vertical Z (deg), and volume (mm³).
  * - Supports multi-seed geodesic watershed separation (`segmentAdjacentTeethWatershed`)
  *   so densely contacting teeth split cleanly without cross-bleeding.
+ * - Optional metal-glare penalty suppression (`excludeMetalGlare`) derived from MIT Oraxis CT
+ *   (`cbctMetalGlareMath.ts`) to prevent metallic halo streaks from gluing adjacent crowns.
  * - Zero UI dependencies, zero external deps, explicit AbortSignal & budget caps.
  */
 
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
+import { computeMetalGlarePenaltyMap, type MetalGlarePenaltyMap } from "./cbctMetalGlareMath";
 
 export const DEFAULT_TOOTH_MIN_HU = 600;
 export const DEFAULT_TOOTH_METAL_HU = 3000;
@@ -41,6 +46,16 @@ export interface ToothSegmentationOptions {
 	readonly signal?: AbortSignal | undefined;
 	/** Optional deterministic voxel-visit budget cap for huge ROIs. */
 	readonly maxVisitedBudget?: number | undefined;
+	/**
+	 * When `true`, computes a local ROI metal-glare penalty map (`cbctMetalGlareMath.ts`)
+	 * to block faint halo bridges in single-tooth BFS and penalize glare-contaminated steps
+	 * in multi-seed watershed. Default `false` preserves legacy behavior identically.
+	 */
+	readonly excludeMetalGlare?: boolean | undefined;
+	/** Multiplier applied to glare penalty inside watershed geodesic distance (default `12.0`). */
+	readonly metalGlarePenaltyWeight?: number | undefined;
+	/** Glare threshold above which low-density streak bridges are pruned in single-tooth BFS (default `0.02`). */
+	readonly metalGlareThreshold?: number | undefined;
 }
 
 export interface ToothAxisMetrics {
@@ -565,6 +580,51 @@ function computeAxisMetricsFromGlobalVoxels(
 	};
 }
 
+const DEFAULT_METAL_GLARE_PENALTY_WEIGHT = 12.0;
+const DEFAULT_METAL_GLARE_PRUNE_THRESHOLD = 0.02;
+
+function buildLocalMetalGlareMap(
+	v: ValidVolumeRef,
+	roi: LocalRoiBounds,
+	metalThresholdHu: number,
+	signal?: AbortSignal | undefined,
+): MetalGlarePenaltyMap | null {
+	let hasMetal = false;
+	let roiMetalMask: Uint8Array | null = null;
+	for (let lz = 0; lz < roi.rz; lz++) {
+		const gzOff = (roi.z0 + lz) * v.sliceStride;
+		const lzOff = lz * roi.rSlice;
+		for (let ly = 0; ly < roi.ry; ly++) {
+			const gyOff = gzOff + (roi.y0 + ly) * v.width;
+			const lyOff = lzOff + ly * roi.rx;
+			for (let lx = 0; lx < roi.rx; lx++) {
+				const hu = v.data[gyOff + roi.x0 + lx] ?? -1024;
+				if (hu >= metalThresholdHu) {
+					if (!hasMetal) {
+						hasMetal = true;
+						roiMetalMask = new Uint8Array(roi.total);
+					}
+					if (roiMetalMask) {
+						roiMetalMask[lyOff + lx] = 1;
+					}
+				}
+			}
+		}
+	}
+	if (!hasMetal || !roiMetalMask) return null;
+
+	const downsampleFactor = roi.total <= 110_592 ? 1 : 2;
+	// Scale glare kernel to ~1.5 mm XY / ~0.75 mm Z physical halo so small crowns/posts remain sharp.
+	const sigmaXY = Math.max(1.5, Math.min(4.5, 1.5 / Math.min(v.sx, v.sy)));
+	const sigmaZ = Math.max(1.0, Math.min(2.5, 0.75 / v.sz));
+	return computeMetalGlarePenaltyMap(
+		roiMetalMask,
+		{ width: roi.rx, height: roi.ry, depth: roi.rz },
+		roiMetalMask,
+		{ downsampleFactor, sigmaXY, sigmaZ, maxVoxels: roi.total, signal },
+	);
+}
+
 function countAdjacentMetalVoxelsInRoi(
 	v: ValidVolumeRef,
 	roi: LocalRoiBounds,
@@ -628,6 +688,15 @@ export function segmentToothAndAxis(
 	}
 
 	const roi = buildLocalRoi(v, [seedVox], cfg.halfExtentMm);
+	const glareMap = options?.excludeMetalGlare
+		? buildLocalMetalGlareMap(v, roi, cfg.metalThresholdHu, options.signal)
+		: null;
+	const glarePruneThreshold =
+		options?.metalGlareThreshold !== undefined &&
+		Number.isFinite(options.metalGlareThreshold) &&
+		options.metalGlareThreshold >= 0
+			? options.metalGlareThreshold
+			: DEFAULT_METAL_GLARE_PRUNE_THRESHOLD;
 	const visited = new Uint8Array(roi.total);
 	const queue = new Int32Array(Math.min(roi.total, cfg.maxVoxels + 1));
 	const collected: number[] = [];
@@ -685,6 +754,14 @@ export function segmentToothAndAxis(
 				continue; // Exclude metal crowns/posts from tooth mask & axis PCA!
 			}
 			if (hu >= cfg.minToothHu) {
+				if (
+					glareMap &&
+					glareMap.hasMetal &&
+					hu < cfg.minToothHu + 400 &&
+					glareMap.sampleAt(nlx, nly, nlz) >= glarePruneThreshold
+				) {
+					continue; // Skip faint metal-glare streak bridge between crowns/teeth
+				}
 				if (tail < queue.length) {
 					queue[tail++] = nLocal;
 				} else {
@@ -850,6 +927,15 @@ export function segmentAdjacentTeethWatershed(
 	}
 
 	const roi = buildLocalRoi(v, seedVoxels, cfg.halfExtentMm);
+	const glareMap = options?.excludeMetalGlare
+		? buildLocalMetalGlareMap(v, roi, cfg.metalThresholdHu, options.signal)
+		: null;
+	const glarePenaltyWeight =
+		options?.metalGlarePenaltyWeight !== undefined &&
+		Number.isFinite(options.metalGlarePenaltyWeight) &&
+		options.metalGlarePenaltyWeight >= 0
+			? options.metalGlarePenaltyWeight
+			: DEFAULT_METAL_GLARE_PENALTY_WEIGHT;
 	const labelMap = new Int16Array(roi.total);
 	labelMap.fill(-1);
 	const distMap = new Float32Array(roi.total);
@@ -930,7 +1016,9 @@ export function segmentAdjacentTeethWatershed(
 			const stepMm = off[0] !== 0 ? v.sx : off[1] !== 0 ? v.sy : v.sz;
 			// Slightly penalize lower-density contact bridges so watershed prefers the true midline
 			const densityPenalty = hu < cfg.minToothHu + 400 ? 1.5 : 1.0;
-			const nextDist = curDist + stepMm * densityPenalty;
+			const glareValue = glareMap && glareMap.hasMetal ? glareMap.sampleAt(nlx, nly, nlz) : 0;
+			const glarePenalty = glareValue > 0 ? 1.0 + glareValue * glarePenaltyWeight : 1.0;
+			const nextDist = curDist + stepMm * densityPenalty * glarePenalty;
 			if (nextDist < (distMap[nLocal] ?? Number.POSITIVE_INFINITY)) {
 				distMap[nLocal] = nextDist;
 				heap.push(nextDist, nLocal, label);

@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { CbctVoxelVolume } from "../../cbctMprMath";
 import { parseNifti1Volume } from "../cbctNiftiIo";
 import { SCAN_MESH_DAMAGED_MESSAGE_RU } from "../cbctScanMeshLoader";
+import { segmentToothAndAxis } from "../cbctToothAxisSegmentation";
+import { MANDIBLE_MASK_FORMAT, decodeBinaryMaskFromBase64 } from "../cbctMandibleMaskCodec";
 import {
 	formatBytesRu,
 	getEffectiveCrosshairMm,
@@ -14,6 +16,7 @@ import {
 	runCompareVolumeBuffer,
 	runCompareVolumesCheck,
 	runHeadMidlineCheck,
+	runMandibleDraftIsolation,
 	runNiftiVolumeExport,
 	runScanMeshImport,
 	runTmjCondyleCheck,
@@ -117,7 +120,7 @@ describe("CbctTools3DMenu SSR and anti-jargon guarantees", () => {
 		}
 	});
 
-	it("renders all 7 clinical actions when open with no disabled controls and zero dev jargon", () => {
+	it("renders all clinical actions when open with no disabled controls and zero dev jargon", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(CbctTools3DMenu, {
 				volume: null,
@@ -133,6 +136,7 @@ describe("CbctTools3DMenu SSR and anti-jargon guarantees", () => {
 			"Проверить положение головы",
 			"Ось зуба в точке курсора",
 			"Сустав ВНЧС в точке курсора",
+			"Выделить нижнюю челюсть",
 			"Сравнить два КТ (до и после)",
 		];
 		for (const label of expectedLabels) {
@@ -314,6 +318,83 @@ describe("cbctTools3DActions real engine wiring", () => {
 		assert.ok(res.tiltFromVerticalDeg < 15, `Unexpected tilt: ${res.tiltFromVerticalDeg}`);
 		assert.equal(res.hasMetalArtifact, true);
 		assert.ok(res.detailRu.includes("металл"));
+		assert.ok(res.detailRu.includes("блики"));
+		assert.equal(res.detailRu.includes("NaN"), false);
+
+		const metalSeed = runToothAxisCheck(toothVol, { x: 0, y: 0, z: 5.5 });
+		assert.equal(metalSeed.ok, false);
+		if (!metalSeed.ok) {
+			assert.equal(metalSeed.code, "SEED_IN_METAL");
+			assert.ok(metalSeed.messageRu.includes("металл"));
+		}
+
+		const disposedVol: CbctVoxelVolume = { ...toothVol, isDisposed: true };
+		const disposedRes = runToothAxisCheck(disposedVol, { x: 0, y: 0, z: 0 });
+		assert.equal(disposedRes.ok, false);
+		if (!disposedRes.ok) {
+			assert.equal(disposedRes.code, "INVALID_VOLUME");
+			assert.ok(disposedRes.messageRu.length > 0);
+		}
+
+		const speckVol = makeVolume(
+			"tooth-speck",
+			12,
+			12,
+			12,
+			{ x: 0.5, y: 0.5, z: 0.5 },
+			{ x: -3, y: -3, z: -3 },
+			(_, __, ___, x, y, z) => (x === 6 && y === 6 && (z === 6 || z === 7) ? 1400 : -900),
+		);
+		const speckRes = runToothAxisCheck(speckVol, { x: 0, y: 0, z: 0 });
+		assert.equal(speckRes.ok, false);
+		if (!speckRes.ok) {
+			assert.equal(speckRes.code, "TOO_FEW_VOXELS");
+			assert.ok(speckRes.messageRu.length > 0);
+		}
+	});
+
+	it("enables metal-glare protection in runToothAxisCheck so nearby crown streaks do not skew axis", () => {
+		const spacing = 0.3;
+		const bridgeVol = makeVolume(
+			"tooth-crown-glare-bridge",
+			80,
+			60,
+			70,
+			{ x: spacing, y: spacing, z: spacing },
+			{ x: 0, y: 0, z: 0 },
+			(wx, wy, wz) => {
+				if (Math.hypot(wx - 16, wy - 9) <= 3.0 && wz >= 13 && wz <= 18) return 3800; // adjacent metal crown
+				if (Math.hypot(wx - 8, wy - 9) <= 2.5 && wz >= 3 && wz <= 17) return 1500; // target Tooth A (14 mm tall)
+				if (Math.hypot(wx - 16, wy - 9) <= 2.5 && wz >= 3 && wz <= 17) return 1500; // adjacent Tooth B
+				if (wx >= 10 && wx <= 14 && Math.abs(wy - 9) <= 0.9 && wz >= 12.5 && wz <= 14.5) return 750; // glare streak bridge
+				return -800;
+			},
+		);
+
+		const seedA = { x: 8, y: 9, z: 10 };
+		const legacy = segmentToothAndAxis(bridgeVol, seedA, { excludeMetalGlare: false });
+		assert.equal(legacy.ok, true);
+		if (!legacy.ok) return;
+		assert.ok(
+			legacy.tiltFromVerticalDeg > 30,
+			`Expected legacy BFS without glare exclusion to skew across bridge, got ${legacy.tiltFromVerticalDeg}`,
+		);
+		assert.ok(
+			legacy.lengthMm > 16,
+			`Expected legacy BFS without glare exclusion to inflate length, got ${legacy.lengthMm}`,
+		);
+
+		const t0 = performance.now();
+		const guarded = runToothAxisCheck(bridgeVol, seedA);
+		const elapsedMs = performance.now() - t0;
+		assert.equal(guarded.ok, true);
+		if (!guarded.ok) return;
+		assert.equal(guarded.hasMetalArtifact, true);
+		assert.ok(guarded.lengthMm >= 13 && guarded.lengthMm <= 15, `Expected isolated ~14 mm tooth, got ${guarded.lengthMm}`);
+		assert.ok(guarded.tiltFromVerticalDeg < 5, `Expected vertical axis < 5 deg, got ${guarded.tiltFromVerticalDeg}`);
+		assert.ok(guarded.detailRu.includes("блики"));
+		assert.equal(guarded.detailRu.includes("NaN"), false);
+		assert.ok(Number.isFinite(elapsedMs) && elapsedMs < 2000, `Unexpectedly slow tooth axis check: ${elapsedMs}ms`);
 	});
 
 	it("returns honest TMJ_OUT_OF_FOV refusal on small FOV and handles null volume", () => {
@@ -334,6 +415,78 @@ describe("cbctTools3DActions real engine wiring", () => {
 			assert.equal(res.code, "TMJ_OUT_OF_FOV");
 			assert.ok(res.messageRu.includes("90×55 мм"));
 		}
+	});
+
+	it("isolates lower mandible draft mask, encodes compact payload, and handles invalid/air/abort/oversize", () => {
+		const missing = runMandibleDraftIsolation(null);
+		assert.equal(missing.ok, false);
+		if (!missing.ok) assert.equal(missing.code, "INVALID_VOLUME");
+
+		const ac = new AbortController();
+		ac.abort();
+		const aborted = runMandibleDraftIsolation(null, { signal: ac.signal });
+		assert.equal(aborted.ok, false);
+		if (!aborted.ok) assert.equal(aborted.code, "ABORTED");
+
+		const airVol = makeVolume(
+			"mandible-air",
+			24,
+			24,
+			16,
+			{ x: 0.5, y: 0.5, z: 0.5 },
+			{ x: 0, y: 0, z: 0 },
+			() => -900,
+		);
+		const airRes = runMandibleDraftIsolation(airVol);
+		assert.equal(airRes.ok, false);
+		if (!airRes.ok) assert.equal(airRes.code, "MANDIBLE_TOO_SMALL");
+
+		const jawVol = makeVolume(
+			"mandible-dual-jaw",
+			32,
+			28,
+			26,
+			{ x: 0.5, y: 0.5, z: 0.5 },
+			{ x: 0, y: 0, z: 0 },
+			(_, __, ___, x, y, z) => {
+				// Lower mandible block (z in [4..9])
+				if (x >= 8 && x <= 23 && y >= 7 && y <= 20 && z >= 4 && z <= 9) {
+					if (x >= 14 && x <= 15 && y >= 13 && y <= 14 && z >= 8 && z <= 9) return 3600; // metal crown
+					return 920;
+				}
+				// Upper maxilla block (z in [14..20]) with occlusal gap in [10..13]
+				if (x >= 8 && x <= 23 && y >= 7 && y <= 20 && z >= 14 && z <= 20) return 960;
+				// Surrounding soft tissue envelope (realistic CT cheek/gum peak ~40 HU)
+				if (x >= 4 && x <= 27 && y >= 4 && y <= 23 && z >= 2 && z <= 23) return 40;
+				return -950;
+			},
+		);
+
+		const oversize = runMandibleDraftIsolation(jawVol, { maxVoxels: 1000, allowDownsample: false });
+		assert.equal(oversize.ok, false);
+		if (!oversize.ok) assert.equal(oversize.code, "VOLUME_TOO_LARGE");
+
+		const res = runMandibleDraftIsolation(jawVol);
+		assert.equal(res.ok, true, res.ok ? "" : res.messageRu);
+		if (!res.ok) return;
+		assert.equal(res.format, MANDIBLE_MASK_FORMAT);
+		assert.equal(res.strideUsed, 1);
+		assert.equal(res.componentCount, 2);
+		assert.ok(res.voxelCount >= 900 && res.voxelCount <= 1400, `Unexpected mandible voxelCount: ${res.voxelCount}`);
+		assert.ok(Number.isFinite(res.volumeCm3) && res.volumeCm3 > 0);
+		assert.equal(res.packedBytes, Math.ceil((32 * 28 * 26) / 8));
+		const decoded = decodeBinaryMaskFromBase64(res.encodedPayload);
+		assert.equal(decoded.length, 32 * 28 * 26);
+		let active = 0;
+		for (let i = 0; i < decoded.length; i++) {
+			if (decoded[i] === 1) active++;
+		}
+		assert.equal(active, res.voxelCount);
+		assert.equal(res.detailRu.includes("Base64"), false);
+		assert.equal(res.detailRu.includes("oraxis"), false);
+		assert.equal(res.detailRu.includes("оси Z"), false);
+		assert.equal(res.detailRu.includes("NaN"), false);
+		assert.ok(res.detailRu.includes("выбрана нижняя"));
 	});
 
 	it("imports valid STL scan, aligns against CT when present, and rejects corrupt buffers", () => {

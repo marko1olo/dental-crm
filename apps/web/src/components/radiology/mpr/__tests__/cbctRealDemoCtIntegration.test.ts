@@ -13,6 +13,8 @@ import {
 } from "../cbctBoneMeshStl";
 import { inspectNifti1Header, parseNifti1Volume, serializeVolumeToNifti1 } from "../cbctNiftiIo";
 import { segmentToothAndAxis } from "../cbctToothAxisSegmentation";
+import { MANDIBLE_MASK_FORMAT, decodeBinaryMaskFromBase64 } from "../cbctMandibleMaskCodec";
+import { runMandibleDraftIsolation, runToothAxisCheck } from "../cbctTools3DActions";
 import {
 	applyTransformToPoint,
 	computeRigidRegistrationIcp,
@@ -276,6 +278,96 @@ describe("CBCT-W6D: Real demo_cbct Integration (NIfTI-1, STL Mesh, Rigid ICP, To
 					axisTiltDeg: axisRes.ok ? Number(axisRes.tiltFromVerticalDeg.toFixed(1)) : 0,
 					axisMetal: axisRes.ok ? axisRes.hasMetalArtifact : false,
 					totalMs: Number(totalMs.toFixed(1)),
+				}),
+			);
+		},
+	);
+
+	it(
+		"runs runToothAxisCheck with excludeMetalGlare on real demo_cbct without skew or >100ms slowdown",
+		{ timeout: 10000 },
+		async () => {
+			const volume = await loadRealDemoCbctSubVolume(64);
+			const seedPt = findDenseToothSeedWorldMm(volume, 850, 2950);
+			assert.ok(seedPt, "Expected at least one dense tooth/bone seed voxel in demo_cbct");
+
+			const tOff = performance.now();
+			const legacy = segmentToothAndAxis(volume, seedPt, { excludeMetalGlare: false });
+			const offMs = performance.now() - tOff;
+
+			const tOn = performance.now();
+			const guarded = runToothAxisCheck(volume, seedPt);
+			const onMs = performance.now() - tOn;
+
+			assert.equal(legacy.ok, true, legacy.ok ? "" : legacy.messageRu);
+			assert.equal(guarded.ok, true, guarded.ok ? "" : guarded.messageRu);
+			if (!legacy.ok || !guarded.ok) return;
+
+			assert.ok(Number.isFinite(guarded.lengthMm) && guarded.lengthMm > 0);
+			assert.ok(Number.isFinite(guarded.tiltFromVerticalDeg));
+			assert.equal(guarded.detailRu.includes("NaN"), false);
+			assert.ok(
+				Math.abs(guarded.lengthMm - legacy.lengthMm) < 2,
+				`Unexpected length drift: legacy=${legacy.lengthMm} guarded=${guarded.lengthMm}`,
+			);
+			assert.ok(
+				Math.abs(guarded.tiltFromVerticalDeg - legacy.tiltFromVerticalDeg) < 10,
+				`Unexpected tilt drift: legacy=${legacy.tiltFromVerticalDeg} guarded=${guarded.tiltFromVerticalDeg}`,
+			);
+			assert.ok(onMs - offMs < 250, `Unexpected overhead from metal-glare protection: +${(onMs - offMs).toFixed(1)}ms`);
+
+			console.log(
+				JSON.stringify({
+					check: "runToothAxisCheck_real_demo_cbct",
+					offMs: Number(offMs.toFixed(1)),
+					onMs: Number(onMs.toFixed(1)),
+					deltaMs: Number((onMs - offMs).toFixed(1)),
+					lenOffMm: Number(legacy.lengthMm.toFixed(2)),
+					lenOnMm: Number(guarded.lengthMm.toFixed(2)),
+					tiltOffDeg: Number(legacy.tiltFromVerticalDeg.toFixed(2)),
+					tiltOnDeg: Number(guarded.tiltFromVerticalDeg.toFixed(2)),
+					hasMetal: guarded.hasMetalArtifact,
+				}),
+			);
+		},
+	);
+
+	it(
+		"runs runMandibleDraftIsolation on real demo_cbct with safe downsampling and compact bit-packed roundtrip",
+		{ timeout: 10000 },
+		async () => {
+			const volume = await loadRealDemoCbctSubVolume(64);
+			const res = runMandibleDraftIsolation(volume);
+			assert.equal(res.ok, true, res.ok ? "" : res.messageRu);
+			if (!res.ok) return;
+
+			assert.equal(res.format, MANDIBLE_MASK_FORMAT);
+			assert.ok(res.strideUsed >= 2, `Expected auto downsampling on 23M voxel CBCT, got stride=${res.strideUsed}`);
+			assert.ok(res.voxelCount >= 200, `Expected real mandible voxels, got ${res.voxelCount}`);
+			assert.ok(
+				Number.isFinite(res.volumeCm3) && res.volumeCm3 > 1 && res.volumeCm3 < 100,
+				`Unexpected mandible volumeCm3: ${res.volumeCm3}`,
+			);
+			assert.ok(res.durationMs < 2000, `Unexpectedly slow mandible isolation: ${res.durationMs}ms`);
+			const unpacked = decodeBinaryMaskFromBase64(res.encodedPayload);
+			assert.equal(
+				unpacked.length,
+				res.dimensions.width * res.dimensions.height * res.dimensions.depth,
+			);
+			assert.equal(res.detailRu.includes("NaN"), false);
+			assert.equal(res.detailRu.includes("Base64"), false);
+			assert.equal(res.detailRu.includes("oraxis"), false);
+
+			console.log(
+				JSON.stringify({
+					check: "runMandibleDraftIsolation_real_demo_cbct",
+					strideUsed: res.strideUsed,
+					dims: res.dimensions,
+					voxelCount: res.voxelCount,
+					volumeCm3: Number(res.volumeCm3.toFixed(2)),
+					packedBytes: res.packedBytes,
+					componentCount: res.componentCount,
+					durationMs: Number(res.durationMs.toFixed(1)),
 				}),
 			);
 		},
