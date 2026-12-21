@@ -129,6 +129,124 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 			assert.strictEqual(json.error, "PathValidationError");
 			await app.close();
 		});
+
+		it("POST /api/radiology/dicom/bridge/scan-now блокирует doctor с 403 DoctorsNotAllowed", async () => {
+			const app = Fastify();
+			await registerRadiologyDicomRoutes(app);
+
+			const res = await app.inject({
+				method: "POST",
+				url: "/api/radiology/dicom/bridge/scan-now",
+				headers: createAuthHeader("doctor"),
+				payload: {},
+			});
+
+			assert.strictEqual(res.statusCode, 403);
+			assert.strictEqual(res.json().error, "DoctorsNotAllowed");
+			await app.close();
+		});
+
+		it("POST /api/imaging/daemon/config блокирует doctor (403) и чужую организацию (409 TenantSingletonConflict)", async () => {
+			const { registerDicomRoutes } = await import("../../routes/imaging/dicomRoutes.js");
+			const { dicomCrawlerDaemon } = await import("../../services/dicom/DicomCrawlerDaemon.js");
+			const app = Fastify();
+			await registerDicomRoutes(app);
+
+			const doctorRes = await app.inject({
+				method: "POST",
+				url: "/api/imaging/daemon/config",
+				headers: createAuthHeader("doctor"),
+				payload: { enabled: true },
+			});
+			assert.strictEqual(doctorRes.statusCode, 403);
+			assert.strictEqual(doctorRes.json().error, "DoctorsNotAllowed");
+
+			const prevOrgId = dicomCrawlerDaemon.getStatus().defaultOrganizationId ?? null;
+			const foreignOrgId = fixtureUuid("radiologyFixerForeignOrg", 77);
+			dicomCrawlerDaemon.updateConfig({ defaultOrganizationId: foreignOrgId });
+			try {
+				const conflictRes = await app.inject({
+					method: "POST",
+					url: "/api/imaging/daemon/config",
+					headers: createAuthHeader("admin"),
+					payload: { autoUnpack: false },
+				});
+				assert.strictEqual(conflictRes.statusCode, 409);
+				assert.strictEqual(conflictRes.json().error, "TenantSingletonConflict");
+			} finally {
+				dicomCrawlerDaemon.updateConfig({ defaultOrganizationId: prevOrgId });
+			}
+
+			await app.close();
+		});
+
+		it("152-ФЗ / BOLA: чужая организация получает обезличенный статус и 409 на start/stop/scan-now", async () => {
+			const { registerDicomRoutes } = await import("../../routes/imaging/dicomRoutes.js");
+			const { dicomCrawlerDaemon } = await import("../../services/dicom/DicomCrawlerDaemon.js");
+			const app = Fastify();
+			await registerDicomRoutes(app);
+
+			const prevStatus = dicomCrawlerDaemon.getStatus();
+			const foreignOrgId = fixtureUuid("radiologyFixerForeignOrg", 78);
+			const foreignWatchPath = "C:\\foreign-clinic-secret-ct-folder";
+			dicomCrawlerDaemon.updateConfig({
+				defaultOrganizationId: foreignOrgId,
+				watchPaths: [foreignWatchPath],
+			});
+			try {
+				const statusRes = await app.inject({
+					method: "GET",
+					url: "/api/imaging/daemon/status",
+					headers: createAuthHeader("admin"),
+				});
+				assert.strictEqual(statusRes.statusCode, 200);
+				const st = statusRes.json().status;
+				assert.strictEqual(st.defaultOrganizationId, null);
+				assert.strictEqual(st.isRunning, false);
+				assert.strictEqual(st.isScanning, false);
+				assert.strictEqual(st.enabled, false);
+				assert.strictEqual(st.autoUnpack, false);
+				assert.strictEqual(st.lastScanAt, null);
+				assert.strictEqual(st.totalStudiesFound, 0);
+				assert.deepStrictEqual(st.scannedDirectories, []);
+				assert.deepStrictEqual(st.discoveredStudies, []);
+				assert.deepStrictEqual(st.errors, []);
+
+				for (const url of [
+					"/api/imaging/daemon/start",
+					"/api/imaging/daemon/stop",
+					"/api/imaging/daemon/scan-now",
+				]) {
+					const conflictRes = await app.inject({
+						method: "POST",
+						url,
+						headers: createAuthHeader("admin"),
+						payload: {},
+					});
+					assert.strictEqual(conflictRes.statusCode, 409, `${url} must reject foreign tenant with 409`);
+					assert.strictEqual(conflictRes.json().error, "TenantSingletonConflict");
+				}
+
+				// Own tenant still sees its own defaultOrganizationId and watchPaths
+				dicomCrawlerDaemon.updateConfig({ defaultOrganizationId: orgId });
+				const ownStatusRes = await app.inject({
+					method: "GET",
+					url: "/api/imaging/daemon/status",
+					headers: createAuthHeader("admin"),
+				});
+				assert.strictEqual(ownStatusRes.statusCode, 200);
+				const ownSt = ownStatusRes.json().status;
+				assert.strictEqual(ownSt.defaultOrganizationId, orgId);
+				assert.ok(ownSt.scannedDirectories.some((d: string) => d.includes("foreign-clinic-secret-ct-folder")));
+			} finally {
+				dicomCrawlerDaemon.updateConfig({
+					defaultOrganizationId: prevStatus.defaultOrganizationId ?? null,
+					watchPaths: prevStatus.scannedDirectories,
+				});
+			}
+
+			await app.close();
+		});
 	});
 
 	describe("SEV-2: Dual SSOT & Synchronized Updates in imaging_studies vs xray_scans", () => {

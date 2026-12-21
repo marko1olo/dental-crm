@@ -14,7 +14,11 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { dicomCrawlerDaemon, type DicomCrawlerDaemonConfig } from "../../services/dicom/DicomCrawlerDaemon.js";
+import {
+	dicomCrawlerDaemon,
+	type DicomCrawlerDaemonConfig,
+	type DicomCrawlerDaemonStatus,
+} from "../../services/dicom/DicomCrawlerDaemon.js";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
@@ -60,6 +64,43 @@ const DICOM_WRITE_PERMISSION = {
 	anyOf: ["workstation.write", "clinical.write"],
 } as const;
 
+function isDaemonOwnedByOtherTenant(
+	status: DicomCrawlerDaemonStatus,
+	organizationId: string,
+): boolean {
+	return Boolean(status.defaultOrganizationId && status.defaultOrganizationId !== organizationId);
+}
+
+function sanitizeDaemonStatusForTenant(
+	status: DicomCrawlerDaemonStatus,
+	organizationId: string,
+): DicomCrawlerDaemonStatus {
+	if (!isDaemonOwnedByOtherTenant(status, organizationId)) {
+		return {
+			...status,
+			defaultOrganizationId: status.defaultOrganizationId ?? null,
+		};
+	}
+	return {
+		isRunning: false,
+		isScanning: false,
+		enabled: false,
+		autoUnpack: false,
+		defaultOrganizationId: null,
+		lastScanAt: null,
+		lastScanDurationMs: 0,
+		totalStudiesFound: 0,
+		totalArchivesFound: 0,
+		totalArchivesUnpacked: 0,
+		duplicatesAvoided: 0,
+		totalJunkFilesSkipped: 0,
+		totalJunkBytesFiltered: 0,
+		scannedDirectories: [],
+		discoveredStudies: [],
+		errors: [],
+	};
+}
+
 export async function registerDicomRoutes(app: FastifyInstance) {
 	/**
 	 * GET /api/imaging/daemon/status
@@ -71,14 +112,9 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		authOptions: DICOM_AUTH_OPTIONS,
 		handler: async ({ organizationId, reply }) => {
 			const status = dicomCrawlerDaemon.getStatus();
-			const isOwnTenant =
-				!status.defaultOrganizationId || status.defaultOrganizationId === organizationId;
 			return reply.send({
 				success: true,
-				status: {
-					...status,
-					defaultOrganizationId: isOwnTenant ? status.defaultOrganizationId ?? null : null,
-				},
+				status: sanitizeDaemonStatusForTenant(status, organizationId),
 			});
 		},
 	});
@@ -95,14 +131,10 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			if (rejectDoctorImagingAction(principal, reply, "start dicom daemon")) return;
 
 			const currentStatus = dicomCrawlerDaemon.getStatus();
-			if (
-				currentStatus.isRunning &&
-				currentStatus.defaultOrganizationId &&
-				currentStatus.defaultOrganizationId !== organizationId
-			) {
+			if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
 				return reply.code(409).send({
 					error: "TenantSingletonConflict",
-					message: "Служба автопоиска КТ уже запущена для другой организации.",
+					message: "Служба автопоиска КТ уже настроена для другой организации.",
 				});
 			}
 
@@ -121,7 +153,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			return reply.send({
 				success: true,
 				message: "Фоновый автопоиск КТ томографов запущен.",
-				status: dicomCrawlerDaemon.getStatus(),
+				status: sanitizeDaemonStatusForTenant(dicomCrawlerDaemon.getStatus(), organizationId),
 			});
 		},
 	});
@@ -138,11 +170,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			if (rejectDoctorImagingAction(principal, reply, "stop dicom daemon")) return;
 
 			const currentStatus = dicomCrawlerDaemon.getStatus();
-			if (
-				currentStatus.isRunning &&
-				currentStatus.defaultOrganizationId &&
-				currentStatus.defaultOrganizationId !== organizationId
-			) {
+			if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
 				return reply.code(409).send({
 					error: "TenantSingletonConflict",
 					message: "Нельзя остановить службу автопоиска КТ другой организации.",
@@ -164,7 +192,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			return reply.send({
 				success: true,
 				message: "Фоновый автопоиск КТ томографов остановлен.",
-				status: dicomCrawlerDaemon.getStatus(),
+				status: sanitizeDaemonStatusForTenant(dicomCrawlerDaemon.getStatus(), organizationId),
 			});
 		},
 	});
@@ -178,6 +206,14 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) => {
+		const currentStatus = dicomCrawlerDaemon.getStatus();
+		if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
+			return reply.code(409).send({
+				error: "TenantSingletonConflict",
+				message: "Служба автопоиска КТ настроена для другой организации.",
+			});
+		}
+
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -221,7 +257,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			success: true,
 			message: `Сканирование завершено: обнаружено ${result.newStudiesDiscovered} новых серий КТ (${result.archivesFound} архивов найдено, ${result.archivesUnpacked} распаковано).`,
 			result,
-			status: dicomCrawlerDaemon.getStatus(),
+			status: sanitizeDaemonStatusForTenant(dicomCrawlerDaemon.getStatus(), organizationId),
 		});
 		},
 	});
@@ -238,10 +274,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		if (rejectDoctorImagingAction(principal, reply, "configure dicom daemon")) return;
 
 		const currentStatus = dicomCrawlerDaemon.getStatus();
-		if (
-			currentStatus.defaultOrganizationId &&
-			currentStatus.defaultOrganizationId !== organizationId
-		) {
+		if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
 			return reply.code(409).send({
 				error: "TenantSingletonConflict",
 				message: "Служба автопоиска КТ уже настроена для другой организации.",
@@ -309,7 +342,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		return reply.send({
 			success: true,
 			message: "Настройки автопоиска томографов сохранены.",
-			status: updatedStatus,
+			status: sanitizeDaemonStatusForTenant(updatedStatus, organizationId),
 		});
 		},
 	});

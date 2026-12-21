@@ -66,6 +66,7 @@ export interface DicomCrawlerDaemonStatus {
 	isScanning: boolean;
 	enabled: boolean;
 	autoUnpack: boolean;
+	defaultOrganizationId?: string | null | undefined;
 	lastScanAt: string | null;
 	lastScanDurationMs: number;
 	totalStudiesFound: number;
