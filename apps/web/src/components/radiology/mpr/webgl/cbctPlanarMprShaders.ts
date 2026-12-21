@@ -19,25 +19,65 @@ const vec2 QUAD_POSITIONS[4] = vec2[](
     vec2( 1.0,  1.0)
 );
 
+uniform int u_flipY;
+
 out vec2 v_uv;
 
 void main() {
     vec2 pos = QUAD_POSITIONS[gl_VertexID];
     gl_Position = vec4(pos, 0.0, 1.0);
-    // Map clip space [-1, 1] to slice UV [0, 1] with Y-flipped for standard canvas top-down coordinate
-    v_uv = vec2((pos.x + 1.0) * 0.5, (1.0 - pos.y) * 0.5);
+    // u_flipY == 0: canvas top-down order; u_flipY == 1: readPixels bottom-up order (0 CPU flip)
+    float uvY = (u_flipY == 1) ? ((pos.y + 1.0) * 0.5) : ((1.0 - pos.y) * 0.5);
+    v_uv = vec2((pos.x + 1.0) * 0.5, uvY);
 }
 `;
 
-export const CBCT_MPR_FRAGMENT_SHADER = `#version 300 es
+export function buildCbctMprFragmentShader(volumeMode: "r16i" | "r16f"): string {
+	const isR16f = volumeMode === "r16f";
+	const samplerDecl = isR16f ? "sampler3D" : "isampler3D";
+	const trilinearBody = isR16f
+		? `    vec3 maxCoord = max(vec3(1.0), u_volumeDim - 1.0);
+    vec3 texUvw = (uvw * maxCoord + 0.5) / u_volumeDim;
+    return texture(u_volume, texUvw).r;`
+		: `    vec3 maxCoord = max(vec3(1.0), u_volumeDim - 1.0);
+    vec3 voxelPos = uvw * maxCoord;
+    vec3 i = floor(voxelPos);
+    vec3 f = voxelPos - i;
+
+    ivec3 i0 = ivec3(i);
+    ivec3 i1 = min(ivec3(maxCoord), i0 + ivec3(1));
+
+    float c000 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i0.z), 0).r);
+    float c100 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i0.z), 0).r);
+    float c010 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i0.z), 0).r);
+    float c110 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i0.z), 0).r);
+    float c001 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i1.z), 0).r);
+    float c101 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i1.z), 0).r);
+    float c011 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i1.z), 0).r);
+    float c111 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i1.z), 0).r);
+
+    float c00 = mix(c000, c100, f.x);
+    float c10 = mix(c010, c110, f.x);
+    float c01 = mix(c001, c101, f.x);
+    float c11 = mix(c011, c111, f.x);
+
+    float c0 = mix(c00, c10, f.y);
+    float c1 = mix(c01, c11, f.y);
+
+    return mix(c0, c1, f.z);`;
+	const nearestFetch = isR16f
+		? "return texelFetch(u_volume, vox, 0).r;"
+		: "return float(texelFetch(u_volume, vox, 0).r);";
+
+	return `#version 300 es
 precision highp float;
-precision highp isampler3D;
+precision highp ${samplerDecl};
 
 in vec2 v_uv;
 out vec4 fragColor;
 
-// 3D Texture containing calibrated 16-bit signed Hounsfield Units (HU)
-uniform isampler3D u_volume;
+// 3D Texture containing calibrated 16-bit Hounsfield Units (HU)
+uniform ${samplerDecl} u_volume;
 uniform vec3 u_volumeDim;       // Volume voxel dimensions (width, height, depth)
 
 // Oblique Slice Affine Basis Vectors in normalized 3D Texture UVW space [0, 1]
@@ -71,32 +111,7 @@ float sampleHUTrilinear(vec3 uvw) {
         return -1000.0;
     }
 
-    vec3 maxCoord = max(vec3(1.0), u_volumeDim - 1.0);
-    vec3 voxelPos = uvw * maxCoord;
-    vec3 i = floor(voxelPos);
-    vec3 f = voxelPos - i;
-
-    ivec3 i0 = ivec3(i);
-    ivec3 i1 = min(ivec3(maxCoord), i0 + ivec3(1));
-
-    float c000 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i0.z), 0).r);
-    float c100 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i0.z), 0).r);
-    float c010 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i0.z), 0).r);
-    float c110 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i0.z), 0).r);
-    float c001 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i1.z), 0).r);
-    float c101 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i1.z), 0).r);
-    float c011 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i1.z), 0).r);
-    float c111 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i1.z), 0).r);
-
-    float c00 = mix(c000, c100, f.x);
-    float c10 = mix(c010, c110, f.x);
-    float c01 = mix(c001, c101, f.x);
-    float c11 = mix(c011, c111, f.x);
-
-    float c0 = mix(c00, c10, f.y);
-    float c1 = mix(c01, c11, f.y);
-
-    return mix(c0, c1, f.z);
+${trilinearBody}
 }
 
 /**
@@ -110,7 +125,7 @@ float sampleHUNearest(vec3 uvw) {
     vec3 maxCoord = max(vec3(1.0), u_volumeDim - 1.0);
     ivec3 vox = ivec3(round(clamp(uvw, vec3(0.0), vec3(1.0)) * maxCoord));
     vox = clamp(vox, ivec3(0), ivec3(maxCoord));
-    return float(texelFetch(u_volume, vox, 0).r);
+    ${nearestFetch}
 }
 
 /**
@@ -374,3 +389,7 @@ void main() {
     fragColor = vec4(outRgb, 1.0);
 }
 `;
+}
+
+export const CBCT_MPR_FRAGMENT_SHADER = buildCbctMprFragmentShader("r16i");
+export const CBCT_MPR_FRAGMENT_SHADER_R16F = buildCbctMprFragmentShader("r16f");

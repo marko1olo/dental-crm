@@ -22,14 +22,47 @@ void main() {
 }
 `;
 
-export const CBCT_VOLUME_3D_FRAGMENT_SHADER = `#version 300 es
+export function buildCbctVolume3DFragmentShader(volumeMode: "r16i" | "r16f"): string {
+	const isR16f = volumeMode === "r16f";
+	const samplerDecl = isR16f ? "sampler3D" : "isampler3D";
+	const trilinearBody = isR16f
+		? `    vec3 texUvw = (pos + 0.5) / u_volumeDim;
+    return texture(u_volume, texUvw).r;`
+		: `    vec3 i = floor(pos);
+    vec3 f = pos - i;
+    ivec3 i0 = ivec3(i);
+    ivec3 maxCoord = ivec3(u_volumeDim) - 1;
+    ivec3 i1 = min(maxCoord, i0 + 1);
+
+    float c000 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i0.z), 0).r);
+    float c100 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i0.z), 0).r);
+    float c010 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i0.z), 0).r);
+    float c110 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i0.z), 0).r);
+    float c001 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i1.z), 0).r);
+    float c101 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i1.z), 0).r);
+    float c011 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i1.z), 0).r);
+    float c111 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i1.z), 0).r);
+
+    float c00 = mix(c000, c100, f.x);
+    float c10 = mix(c010, c110, f.x);
+    float c01 = mix(c001, c101, f.x);
+    float c11 = mix(c011, c111, f.x);
+
+    float c0 = mix(c00, c10, f.y);
+    float c1 = mix(c01, c11, f.y);
+
+    return mix(c0, c1, f.z);`;
+	const fetchScalar = (coordExpr: string) =>
+		isR16f ? `texelFetch(u_volume, ${coordExpr}, 0).r` : `float(texelFetch(u_volume, ${coordExpr}, 0).r)`;
+
+	return `#version 300 es
 precision highp float;
-precision highp isampler3D;
+precision highp ${samplerDecl};
 
 in vec2 v_uv;
 out vec4 fragColor;
 
-uniform isampler3D u_volume;
+uniform ${samplerDecl} u_volume;
 uniform vec3 u_volumeDim;      // (width, height, depth) in voxels
 uniform mat3 u_rotMatrix;      // 3x3 camera rotation matrix
 uniform vec2 u_resolution;     // (canvas.width, canvas.height)
@@ -152,30 +185,7 @@ float sampleHUTrilinear(vec3 pos) {
         pos.z < 0.0 || pos.z > u_volumeDim.z - 1.0) {
         return -1000.0;
     }
-    vec3 i = floor(pos);
-    vec3 f = pos - i;
-    ivec3 i0 = ivec3(i);
-    ivec3 maxCoord = ivec3(u_volumeDim) - 1;
-    ivec3 i1 = min(maxCoord, i0 + 1);
-
-    float c000 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i0.z), 0).r);
-    float c100 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i0.z), 0).r);
-    float c010 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i0.z), 0).r);
-    float c110 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i0.z), 0).r);
-    float c001 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i1.z), 0).r);
-    float c101 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i1.z), 0).r);
-    float c011 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i1.z), 0).r);
-    float c111 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i1.z), 0).r);
-
-    float c00 = mix(c000, c100, f.x);
-    float c10 = mix(c010, c110, f.x);
-    float c01 = mix(c001, c101, f.x);
-    float c11 = mix(c011, c111, f.x);
-
-    float c0 = mix(c00, c10, f.y);
-    float c1 = mix(c01, c11, f.y);
-
-    return mix(c0, c1, f.z);
+${trilinearBody}
 }
 
 // Metal Artifact Reduction (MAR): detects 1D high-density streak needles/spikes radiating from metal
@@ -339,7 +349,7 @@ void main() {
             // Continuous density sampling (trilinear in beauty pass, fast texel in interaction)
             float hu = (u_refineSteps > 0)
                 ? sampleHUTrilinear(curPos)
-                : float(texelFetch(u_volume, vox, 0).r);
+                : ${fetchScalar("vox")};
             
             // MAR: Metal Artifact Reduction - skip isolated streak needles/spikes
             if (u_marActive == 1 && isMetalStreakArtifact(curPos, hu, rayDir)) {
@@ -402,9 +412,9 @@ void main() {
                         grad = vec3(gx, gy, gz);
                     } else {
                         ivec3 vHit = clamp(ivec3(floor(hitPos)), ivec3(1), ivec3(u_volumeDim) - 2);
-                        float gx = float(texelFetch(u_volume, vHit + ivec3(1, 0, 0), 0).r) - float(texelFetch(u_volume, vHit - ivec3(1, 0, 0), 0).r);
-                        float gy = float(texelFetch(u_volume, vHit + ivec3(0, 1, 0), 0).r) - float(texelFetch(u_volume, vHit - ivec3(0, 1, 0), 0).r);
-                        float gz = float(texelFetch(u_volume, vHit + ivec3(0, 0, 1), 0).r) - float(texelFetch(u_volume, vHit - ivec3(0, 0, 1), 0).r);
+                        float gx = ${fetchScalar("vHit + ivec3(1, 0, 0)")} - ${fetchScalar("vHit - ivec3(1, 0, 0)")};
+                        float gy = ${fetchScalar("vHit + ivec3(0, 1, 0)")} - ${fetchScalar("vHit - ivec3(0, 1, 0)")};
+                        float gz = ${fetchScalar("vHit + ivec3(0, 0, 1)")} - ${fetchScalar("vHit - ivec3(0, 0, 1)")};
                         grad = vec3(gx, gy, gz);
                     }
                     float gLen = length(grad);
@@ -570,3 +580,7 @@ void main() {
     }
 }
 `;
+}
+
+export const CBCT_VOLUME_3D_FRAGMENT_SHADER = buildCbctVolume3DFragmentShader("r16i");
+export const CBCT_VOLUME_3D_FRAGMENT_SHADER_R16F = buildCbctVolume3DFragmentShader("r16f");

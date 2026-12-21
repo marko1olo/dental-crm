@@ -3,6 +3,7 @@ import type { Point2D } from "../../../cbctCaliperNerveMath";
 import type { ObliqueRotationAngles } from "../../../cbctObliqueMatrixMath";
 import type { CbctRenderingTier } from "@dental/shared";
 import { type GlSliceCoordinates, type GlSliceRenderOptions, computeGlSliceCoordinates } from "../CbctVolumeGlTextures";
+import { invalidateR16fProbeCache } from "../cbctR16fSupport";
 import { updateSliceBasisUniformsOnProgram, clearCanvasToBlack } from "./glRenderPipelines";
 import { GlSliceRenderManager } from "./glSliceRenderManager";
 import { CbctVolumeGlContextBase } from "./CbctVolumeGlContextBase";
@@ -54,6 +55,7 @@ export class CbctVolumeGlContextRenderOps extends CbctVolumeGlContextBase {
 	}
 
 	public handleContextLostDirect(): void {
+		invalidateR16fProbeCache(this.gl);
 		this.isInitialized = false; this.program = null; this.crossSectionProgram = null; this.vao = null; this.uniforms = null; this.crossSectionUniforms = null;
 		this.volState.resetTextureOnly(); this.lifecycle.notifyContextLost();
 	}
@@ -75,7 +77,16 @@ export class CbctVolumeGlContextRenderOps extends CbctVolumeGlContextBase {
 
 	public uploadVolume(volume: CbctVoxelVolume, options?: { forceReupload?: boolean; targetMaxDim?: number; tier?: CbctRenderingTier }): boolean {
 		if (!this.gl || !this.isAvailable() || !volume.data || volume.isDisposed) return false;
-		const ok = this.volState.upload(this.gl, volume, this.lifecycle.contextLossCount, options);
+		const ok = this.volState.upload(this.gl, volume, this.lifecycle.contextLossCount, {
+			...options,
+			preferR16f: this.activeTextureFormat === "R16F",
+		});
+		if (ok && this.volState.textureFormat !== this.activeTextureFormat) {
+			if (!this.recompileShadersForFormat(this.volState.textureFormat)) {
+				this.isInitialized = false;
+				return false;
+			}
+		}
 		if (ok && this.uniforms?.volumeDim && this.volState.uploadDim) {
 			this.gl.useProgram(this.program);
 			this.gl.uniform3f(this.uniforms.volumeDim, this.volState.uploadDim.width, this.volState.uploadDim.height, this.volState.uploadDim.depth);

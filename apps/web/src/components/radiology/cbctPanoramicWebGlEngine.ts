@@ -14,22 +14,33 @@ import {
 import {
 	CBCT_PANORAMIC_CURVED_VERTEX_SHADER,
 	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER,
+	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F,
 	CBCT_PANORAMIC_VERTEX_SHADER,
 	CBCT_PANORAMIC_FRAGMENT_SHADER,
+	CBCT_PANORAMIC_FRAGMENT_SHADER_R16F,
 } from "./mpr/webgl/cbctMprShaders";
+import {
+	detectR16fLinearSupport,
+	downsampleVolumePyramidal,
+	invalidateR16fProbeCache,
+	uploadInt16VolumeAsR16fSlicewise,
+	uploadInt16VolumeAsR16i,
+	type CbctVolumeTextureFormat,
+} from "./mpr/webgl/cbctR16fSupport";
 import {
 	type PanoramicReconstructionOptions,
 	type PanoramicReconstructionResult,
 	calculateToothMarkersOnPano,
-	downsampleVolumeData,
 	resolveOcclusalCenterZ,
 } from "./cbctPanoramicReconstructionMath";
 
 export {
 	CBCT_PANORAMIC_CURVED_VERTEX_SHADER,
 	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER,
+	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F,
 	CBCT_PANORAMIC_VERTEX_SHADER,
 	CBCT_PANORAMIC_FRAGMENT_SHADER,
+	CBCT_PANORAMIC_FRAGMENT_SHADER_R16F,
 };
 
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
@@ -83,6 +94,7 @@ export class WebGl2PanoramicEngine {
 	private splineWidth: number = 0;
 	private splineBuffer: Float32Array | null = null;
 	private uploadDim: { width: number; height: number; depth: number; factor: number } | null = null;
+	private textureFormat: CbctVolumeTextureFormat = "R16I";
 	private uniforms: {
 		volumeDim: WebGLUniformLocation | null;
 		originMm: WebGLUniformLocation | null;
@@ -116,19 +128,27 @@ export class WebGl2PanoramicEngine {
 		this.init();
 	}
 
-	private init(): boolean {
+	private init(forcedFormat?: CbctVolumeTextureFormat): boolean {
 		const gl = this.gl;
-		const prog = createProgram(gl, CBCT_PANORAMIC_VERTEX_SHADER, CBCT_PANORAMIC_FRAGMENT_SHADER);
+		const targetFormat: CbctVolumeTextureFormat = forcedFormat ?? (detectR16fLinearSupport(gl) ? "R16F" : "R16I");
+		const fsSource = targetFormat === "R16F" ? CBCT_PANORAMIC_FRAGMENT_SHADER_R16F : CBCT_PANORAMIC_FRAGMENT_SHADER;
+		const prog = createProgram(gl, CBCT_PANORAMIC_VERTEX_SHADER, fsSource);
 		if (!prog) return false;
-		this.program = prog;
-
-		const vao = gl.createVertexArray();
-		if (!vao) {
-			gl.deleteProgram(prog);
-			this.program = null;
-			return false;
+		if (this.program) {
+			gl.deleteProgram(this.program);
 		}
-		this.vao = vao;
+		this.program = prog;
+		this.textureFormat = targetFormat;
+
+		if (!this.vao) {
+			const vao = gl.createVertexArray();
+			if (!vao) {
+				gl.deleteProgram(prog);
+				this.program = null;
+				return false;
+			}
+			this.vao = vao;
+		}
 
 		this.uniforms = {
 			volumeDim: gl.getUniformLocation(prog, "u_volumeDim"),
@@ -269,8 +289,6 @@ export class WebGl2PanoramicEngine {
 			const tex = gl.createTexture();
 			if (!tex) return null;
 			gl.bindTexture(gl.TEXTURE_3D, tex);
-			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -285,7 +303,7 @@ export class WebGl2PanoramicEngine {
 
 			if (maxDim > max3D) {
 				factor = Math.ceil(maxDim / max3D);
-				const downsampled = downsampleVolumeData(volume.data, dim, factor);
+				const downsampled = downsampleVolumePyramidal(volume.data, dim, factor);
 				uploadData = downsampled.data;
 				uploadW = downsampled.width;
 				uploadH = downsampled.height;
@@ -299,36 +317,58 @@ export class WebGl2PanoramicEngine {
 			gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
 			gl.pixelStorei(gl.UNPACK_SKIP_IMAGES, 0);
 
+			let uploadedFormat: CbctVolumeTextureFormat = "R16I";
 			try {
-				gl.texImage3D(
-					gl.TEXTURE_3D,
-					0,
-					gl.R16I,
-					uploadW,
-					uploadH,
-					uploadD,
-					0,
-					gl.RED_INTEGER,
-					gl.SHORT,
-					uploadData,
-				);
-				this.volumeTexture = tex;
-				this.volumeDataRef = volume.data;
-				this.volumeIdRef = volume.id;
-				this.volumeWasPreviewRef = Boolean(volume.isProgressivePreview);
-				this.uploadDim = { width: uploadW, height: uploadH, depth: uploadD, factor };
+				if (this.textureFormat === "R16F" && uploadInt16VolumeAsR16fSlicewise(gl, uploadW, uploadH, uploadD, uploadData)) {
+					uploadedFormat = "R16F";
+				} else {
+					uploadInt16VolumeAsR16i(gl, uploadW, uploadH, uploadD, uploadData);
+					uploadedFormat = "R16I";
+				}
 			} catch (err) {
-				clientLogger.warn("[cbctPanoramicWebGlEngine] texImage3D failed, releasing texture", err, {
-					module: "cbctPanoramicWebGlEngine",
-				});
-				gl.deleteTexture(tex);
-				this.volumeTexture = null;
-				this.volumeDataRef = null;
-				this.volumeIdRef = null;
-				this.volumeWasPreviewRef = null;
-				this.uploadDim = null;
-				return null;
+				if (this.textureFormat === "R16F") {
+					clientLogger.warn("[cbctPanoramicWebGlEngine] R16F upload failed, falling back to R16I", err, {
+						module: "cbctPanoramicWebGlEngine",
+					});
+					try {
+						uploadInt16VolumeAsR16i(gl, uploadW, uploadH, uploadD, uploadData);
+						uploadedFormat = "R16I";
+					} catch (fallbackErr) {
+						clientLogger.warn("[cbctPanoramicWebGlEngine] R16I fallback upload failed, releasing texture", fallbackErr, {
+							module: "cbctPanoramicWebGlEngine",
+						});
+						gl.deleteTexture(tex);
+						this.volumeTexture = null;
+						this.volumeDataRef = null;
+						this.volumeIdRef = null;
+						this.volumeWasPreviewRef = null;
+						this.uploadDim = null;
+						return null;
+					}
+				} else {
+					clientLogger.warn("[cbctPanoramicWebGlEngine] texImage3D failed, releasing texture", err, {
+						module: "cbctPanoramicWebGlEngine",
+					});
+					gl.deleteTexture(tex);
+					this.volumeTexture = null;
+					this.volumeDataRef = null;
+					this.volumeIdRef = null;
+					this.volumeWasPreviewRef = null;
+					this.uploadDim = null;
+					return null;
+				}
 			}
+			if (uploadedFormat !== this.textureFormat) {
+				if (!this.init(uploadedFormat)) {
+					gl.deleteTexture(tex);
+					return null;
+				}
+			}
+			this.volumeTexture = tex;
+			this.volumeDataRef = volume.data;
+			this.volumeIdRef = volume.id;
+			this.volumeWasPreviewRef = Boolean(volume.isProgressivePreview);
+			this.uploadDim = { width: uploadW, height: uploadH, depth: uploadD, factor };
 		}
 
 		// Upload or update 2D spline texture (outW x 2)
@@ -498,6 +538,7 @@ export class WebGl2PanoramicEngine {
 
 	dispose(): void {
 		const gl = this.gl;
+		invalidateR16fProbeCache(gl);
 		const isLost = typeof gl.isContextLost === "function" && gl.isContextLost();
 		if (!isLost) {
 			if (this.volumeTexture) {
@@ -520,6 +561,8 @@ export class WebGl2PanoramicEngine {
 		this.volumeDataRef = null;
 		this.volumeIdRef = null;
 		this.volumeWasPreviewRef = null;
+		this.uploadDim = null;
+		this.textureFormat = "R16I";
 		this.splineBuffer = null;
 	}
 }

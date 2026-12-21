@@ -1,7 +1,7 @@
 import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import type { CbctRenderingTier } from "@dental/shared";
 import type { GlVolumeUploadDim } from "./types";
-import type { WebGL2VolumeUploadContext } from "../CbctVolumeGlTextures";
+import type { CbctVolumeTextureFormat, WebGL2VolumeUploadContext } from "../CbctVolumeGlTextures";
 import { uploadCbctVolumeTexture } from "./glTextureManager";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 
@@ -10,6 +10,7 @@ export class GlVolumeUploadState {
 	public activeVolume: CbctVoxelVolume | null = null;
 	public volumeTexture: WebGLTexture | null = null;
 	public uploadDim: GlVolumeUploadDim | null = null;
+	public textureFormat: CbctVolumeTextureFormat = "R16I";
 	public downsampleStep = 1;
 	public activeTier: CbctRenderingTier | null = null;
 	public targetMaxDim: number | null = null;
@@ -22,7 +23,13 @@ export class GlVolumeUploadState {
 		gl: WebGL2VolumeUploadContext,
 		volume: CbctVoxelVolume,
 		contextLossCount: number,
-		options?: { forceReupload?: boolean; targetMaxDim?: number; tier?: CbctRenderingTier },
+		options?: {
+			forceReupload?: boolean;
+			targetMaxDim?: number;
+			tier?: CbctRenderingTier;
+			preferR16f?: boolean;
+			isSoftwareFallback?: boolean;
+		},
 	): boolean {
 		const tier = options?.tier ?? this.activeTier ?? undefined;
 		const targetMaxDim = options?.targetMaxDim ?? this.targetMaxDim ?? undefined;
@@ -68,6 +75,8 @@ export class GlVolumeUploadState {
 			max3dSize,
 			...(targetMaxDim !== undefined ? { targetMaxDim } : {}),
 			...(tier !== undefined ? { tier } : {}),
+			...(options?.preferR16f !== undefined ? { preferR16f: options.preferR16f } : {}),
+			...(options?.isSoftwareFallback !== undefined ? { isSoftwareFallback: options.isSoftwareFallback } : {}),
 		});
 		if (!result) {
 			this.reset();
@@ -79,6 +88,7 @@ export class GlVolumeUploadState {
 		this.activeVolumeId = volume.id;
 		this.activeVolume = volume;
 		this.uploadDim = result.uploadDim;
+		this.textureFormat = result.textureFormat;
 		this.uploadedTier = tier ?? null;
 		this.uploadedTargetMaxDim = targetMaxDim ?? null;
 		this.uploadedWasPreview = isPreview;
@@ -91,6 +101,7 @@ export class GlVolumeUploadState {
 		this.activeVolume = null;
 		this.volumeTexture = null;
 		this.uploadDim = null;
+		this.textureFormat = "R16I";
 		this.downsampleStep = 1;
 		this.uploadedTier = null;
 		this.uploadedTargetMaxDim = null;
@@ -102,6 +113,7 @@ export class GlVolumeUploadState {
 		this.activeVolumeId = null;
 		this.volumeTexture = null;
 		this.uploadDim = null;
+		this.textureFormat = "R16I";
 		this.downsampleStep = 1;
 		this.uploadedTier = null;
 		this.uploadedTargetMaxDim = null;

@@ -3,8 +3,17 @@
  * Shader Compilation & Program Management (Mandate 8b / Layer 1 <= 120 lines)
  */
 
-import { CBCT_MPR_FRAGMENT_SHADER, CBCT_MPR_VERTEX_SHADER } from "../cbctMprShaders";
-import { CBCT_CROSS_SECTION_FRAGMENT_SHADER, CBCT_CROSS_SECTION_VERTEX_SHADER } from "../cbctCrossSectionShaders";
+import {
+	CBCT_MPR_FRAGMENT_SHADER,
+	CBCT_MPR_FRAGMENT_SHADER_R16F,
+	CBCT_MPR_VERTEX_SHADER,
+} from "../cbctMprShaders";
+import {
+	CBCT_CROSS_SECTION_FRAGMENT_SHADER,
+	CBCT_CROSS_SECTION_FRAGMENT_SHADER_R16F,
+	CBCT_CROSS_SECTION_VERTEX_SHADER,
+} from "../cbctCrossSectionShaders";
+import type { CbctVolumeTextureFormat } from "../cbctR16fSupport";
 import type { GlUniformLocations } from "./types";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 
@@ -39,6 +48,7 @@ export function extractUniformLocations(gl: WebGL2RenderingContext, program: Web
 		sharpenAmount: gl.getUniformLocation(program, "u_sharpenAmount"), gamma: gl.getUniformLocation(program, "u_gamma"),
 		useSoftKnee: gl.getUniformLocation(program, "u_useSoftKnee"), softKneeCeiling: gl.getUniformLocation(program, "u_softKneeCeiling"),
 		airCutoffHU: gl.getUniformLocation(program, "u_airCutoffHU"),
+		flipY: gl.getUniformLocation(program, "u_flipY"),
 	};
 }
 
@@ -71,12 +81,20 @@ function buildGlProgram(gl: WebGL2RenderingContext, vsSource: string, fsSource: 
 	return { program, vertexShader, fragmentShader, uniforms: extractUniformLocations(gl, program) };
 }
 
-export function createMprShaderProgram(gl: WebGL2RenderingContext): GlCompiledProgram | null {
-	return buildGlProgram(gl, CBCT_MPR_VERTEX_SHADER, CBCT_MPR_FRAGMENT_SHADER, false);
+export function createMprShaderProgram(
+	gl: WebGL2RenderingContext,
+	textureFormat: CbctVolumeTextureFormat = "R16I",
+): GlCompiledProgram | null {
+	const fsSource = textureFormat === "R16F" ? CBCT_MPR_FRAGMENT_SHADER_R16F : CBCT_MPR_FRAGMENT_SHADER;
+	return buildGlProgram(gl, CBCT_MPR_VERTEX_SHADER, fsSource, false);
 }
 
-export function createCrossSectionShaderProgram(gl: WebGL2RenderingContext): GlCompiledProgram | null {
-	return buildGlProgram(gl, CBCT_CROSS_SECTION_VERTEX_SHADER, CBCT_CROSS_SECTION_FRAGMENT_SHADER, true);
+export function createCrossSectionShaderProgram(
+	gl: WebGL2RenderingContext,
+	textureFormat: CbctVolumeTextureFormat = "R16I",
+): GlCompiledProgram | null {
+	const fsSource = textureFormat === "R16F" ? CBCT_CROSS_SECTION_FRAGMENT_SHADER_R16F : CBCT_CROSS_SECTION_FRAGMENT_SHADER;
+	return buildGlProgram(gl, CBCT_CROSS_SECTION_VERTEX_SHADER, fsSource, true);
 }
 
 export function disposeGlProgram(gl: WebGL2RenderingContext, program: WebGLProgram | null, vs: WebGLShader | null, fs: WebGLShader | null): void {

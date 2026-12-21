@@ -7,6 +7,7 @@ import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import type { CbctRenderingTier } from "@dental/shared";
 import {
 	uploadVolumeTo3DTexture,
+	type CbctVolumeTextureFormat,
 	type WebGL2VolumeUploadContext,
 } from "../CbctVolumeGlTextures";
 import type { GlVolumeUploadDim } from "./types";
@@ -16,6 +17,7 @@ export interface GlVolumeTextureUploadResult {
 	texture: WebGLTexture;
 	downsampleStep: number;
 	uploadDim: GlVolumeUploadDim;
+	textureFormat: CbctVolumeTextureFormat;
 }
 
 export function resolveMax3dTextureSize(
@@ -51,6 +53,8 @@ export function uploadCbctVolumeTexture(
 		max3dSize: number;
 		targetMaxDim?: number;
 		tier?: CbctRenderingTier;
+		preferR16f?: boolean;
+		isSoftwareFallback?: boolean;
 	},
 ): GlVolumeTextureUploadResult | null {
 	const result = uploadVolumeTo3DTexture(gl, volume, options);
@@ -59,6 +63,7 @@ export function uploadCbctVolumeTexture(
 		texture: result.texture,
 		downsampleStep: result.downsampleStep,
 		uploadDim: result.uploadDim,
+		textureFormat: result.textureFormat ?? "R16I",
 	};
 }
 

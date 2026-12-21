@@ -1,9 +1,10 @@
 import type { CbctVoxelVolume, Point3D } from "../../../cbctMprMath";
 import type { ObliqueRotationAngles } from "../../../cbctObliqueMatrixMath";
 import type { CbctRenderingTier } from "@dental/shared";
-import { type CbctColorMapMode, type GlSliceCoordinates, type GlSliceRenderOptions, resolveColorMapCode } from "../CbctVolumeGlTextures";
+import { type CbctColorMapMode, type CbctVolumeTextureFormat, type GlSliceCoordinates, type GlSliceRenderOptions, resolveColorMapCode } from "../CbctVolumeGlTextures";
+import { detectR16fLinearSupport } from "../cbctR16fSupport";
 import type { GlUniformLocations } from "./types";
-import { createCrossSectionShaderProgram, createMprShaderProgram } from "./glShaderPrograms";
+import { createCrossSectionShaderProgram, createMprShaderProgram, disposeGlProgram } from "./glShaderPrograms";
 import { clearCanvasToBlack } from "./glRenderPipelines";
 import { GlResourceTracker } from "./glResourceTracker";
 import { GlContextLifecycleManager } from "./glContextLifecycleManager";
@@ -24,6 +25,7 @@ export class CbctVolumeGlContextBase {
 	protected crossSectionUniforms: GlUniformLocations | null = null;
 	protected currentColorMap = 0;
 	protected currentSharpenAmount = 0.0;
+	protected activeTextureFormat: CbctVolumeTextureFormat = "R16I";
 	protected lastCrosshairMm: Point3D | null = null;
 	protected lastAngles: ObliqueRotationAngles | null = null;
 	protected lastCoords: GlSliceCoordinates | null = null;
@@ -47,6 +49,7 @@ export class CbctVolumeGlContextBase {
 	public getLastObliqueAngles(): ObliqueRotationAngles | null { return this.lastAngles; }
 	public getLastSliceCoordinates(): GlSliceCoordinates | null { return this.lastCoords; }
 	public getCrossSectionProgram(): WebGLProgram | null { return this.crossSectionProgram; }
+	public getTextureFormat(): CbctVolumeTextureFormat { return this.activeTextureFormat; }
 	public getRenderingTier(): CbctRenderingTier { return this.volState.activeTier ?? "balanced"; }
 	public setRenderingTier(tier: CbctRenderingTier): void { if (this.volState.activeTier !== tier) { this.volState.activeTier = tier; if (this.volState.volumeTexture) this.disposeGlResources({ texturesOnly: true }); } }
 	public getTargetMaxDim(): number { return this.volState.targetMaxDim ?? 2048; }
@@ -71,15 +74,33 @@ export class CbctVolumeGlContextBase {
 		this.uniforms = null; this.crossSectionUniforms = null; this.volState.reset();
 	}
 
-	protected setupShaders(): boolean {
+	protected setupShaders(forcedFormat?: CbctVolumeTextureFormat): boolean {
 		if (!this.gl) return false;
-		const mpr = createMprShaderProgram(this.gl);
+		const targetFormat: CbctVolumeTextureFormat = forcedFormat ?? (detectR16fLinearSupport(this.gl) ? "R16F" : "R16I");
+		const mpr = createMprShaderProgram(this.gl, targetFormat);
 		if (!mpr) return false;
+		this.activeTextureFormat = targetFormat;
 		this.program = mpr.program; this.vertexShader = mpr.vertexShader; this.fragmentShader = mpr.fragmentShader; this.uniforms = mpr.uniforms;
 		this.gl.useProgram(this.program);
 		this.vao = this.gl.createVertexArray ? this.gl.createVertexArray() : null;
 		if (this.vao && this.gl.bindVertexArray) this.gl.bindVertexArray(this.vao);
-		const cs = createCrossSectionShaderProgram(this.gl);
+		const cs = createCrossSectionShaderProgram(this.gl, targetFormat);
+		if (cs) { this.crossSectionProgram = cs.program; this.crossSectionVertexShader = cs.vertexShader; this.crossSectionFragmentShader = cs.fragmentShader; this.crossSectionUniforms = cs.uniforms; }
+		return true;
+	}
+
+	protected recompileShadersForFormat(targetFormat: CbctVolumeTextureFormat): boolean {
+		if (!this.gl) return false;
+		if (this.activeTextureFormat === targetFormat && this.program) return true;
+		disposeGlProgram(this.gl, this.program, this.vertexShader, this.fragmentShader);
+		disposeGlProgram(this.gl, this.crossSectionProgram, this.crossSectionVertexShader, this.crossSectionFragmentShader);
+		this.program = null; this.vertexShader = null; this.fragmentShader = null; this.uniforms = null;
+		this.crossSectionProgram = null; this.crossSectionVertexShader = null; this.crossSectionFragmentShader = null; this.crossSectionUniforms = null;
+		const mpr = createMprShaderProgram(this.gl, targetFormat);
+		if (!mpr) return false;
+		this.activeTextureFormat = targetFormat;
+		this.program = mpr.program; this.vertexShader = mpr.vertexShader; this.fragmentShader = mpr.fragmentShader; this.uniforms = mpr.uniforms;
+		const cs = createCrossSectionShaderProgram(this.gl, targetFormat);
 		if (cs) { this.crossSectionProgram = cs.program; this.crossSectionVertexShader = cs.vertexShader; this.crossSectionFragmentShader = cs.fragmentShader; this.crossSectionUniforms = cs.uniforms; }
 		return true;
 	}

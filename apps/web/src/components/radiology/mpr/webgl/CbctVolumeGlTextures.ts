@@ -27,11 +27,20 @@ import {
 	CBCT_COLORMAP_MODES,
 	type CbctColorMapMode,
 } from "./cbctMprShaders";
+import {
+	detectR16fLinearSupport,
+	downsampleVolumePyramidal,
+	uploadInt16VolumeAsR16fSlicewise,
+	uploadInt16VolumeAsR16i,
+	type CbctVolumeTextureFormat,
+} from "./cbctR16fSupport";
 
 export {
 	CBCT_COLORMAP_MODES,
 	type CbctColorMapMode,
+	type CbctVolumeTextureFormat,
 	downsampleVolumeBoxFilter,
+	downsampleVolumePyramidal,
 	getTargetMaxDimForTier,
 	calculateTextureVramMb,
 	type CbctRenderingTier,
@@ -176,7 +185,7 @@ export function computeSafeDprDimensions(
  * while canvas.style width/height are set to cssWidth/Height (CSS pixels).
  */
 export function applySafeDprToCanvas(
-	canvas: HTMLCanvasElement,
+	canvas: { width: number; height: number; style?: { width: string; height: string } | undefined },
 	cssWidth: number,
 	cssHeight: number,
 	customDpr?: number,
@@ -517,18 +526,23 @@ export interface VolumeTextureUploadResult {
 	texture: WebGLTexture;
 	uploadDim: { width: number; height: number; depth: number };
 	downsampleStep: number;
+	textureFormat?: CbctVolumeTextureFormat | undefined;
 }
 
 export interface UploadVolumeOptions {
 	max3dSize?: number | undefined;
 	targetMaxDim?: number | undefined;
 	tier?: CbctRenderingTier | undefined;
+	preferR16f?: boolean | undefined;
+	isSoftwareFallback?: boolean | undefined;
 }
 
 /**
- * Uploads 16-bit signed HU volume to GPU VRAM as 3D Texture (gl.R16I / gl.SHORT).
- * Progressively downsamples 2x/4x/8x if dimensions exceed GPU limits, targetMaxDim, or allocation fails.
- * Guarantees zero out-of-memory crash on Potato / Low / Balanced tiers.
+ * Uploads 16-bit signed HU volume to GPU VRAM as 3D Texture.
+ * Prefers hardware-filtered `gl.R16F` + `gl.LINEAR` via slice-wise `texSubImage3D`
+ * (~512-720 KB scratch peak) when driver probe succeeds; falls back cleanly to `gl.R16I`.
+ * Progressively downsamples pyramidally (2x2x2 octaves) if dimensions exceed GPU limits,
+ * targetMaxDim, or allocation fails.
  */
 export type WebGL2VolumeUploadContext = Pick<
 	WebGL2RenderingContext,
@@ -560,6 +574,14 @@ export type WebGL2VolumeUploadContext = Pick<
 	| "texParameteri"
 	| "pixelStorei"
 > & {
+	readonly LINEAR?: number | undefined;
+	readonly R16F?: number | undefined;
+	readonly RED?: number | undefined;
+	readonly HALF_FLOAT?: number | undefined;
+	readonly NO_ERROR?: number | undefined;
+	readonly RENDERER?: number | undefined;
+	getExtension?: ((name: string) => unknown) | undefined;
+	getError?: (() => number) | undefined;
 	texImage3D(
 		target: GLenum,
 		level: GLint,
@@ -572,6 +594,19 @@ export type WebGL2VolumeUploadContext = Pick<
 		type: GLenum,
 		srcData: ArrayBufferView | null,
 	): void;
+	texSubImage3D?: (
+		target: GLenum,
+		level: GLint,
+		xoffset: GLint,
+		yoffset: GLint,
+		zoffset: GLint,
+		width: GLsizei,
+		height: GLsizei,
+		depth: GLsizei,
+		format: GLenum,
+		type: GLenum,
+		srcData: ArrayBufferView,
+	) => void;
 };
 
 export function uploadVolumeTo3DTexture(
@@ -635,11 +670,11 @@ export function uploadVolumeTo3DTexture(
 
 	if (step > 1) {
 		clientLogger.warn(
-			`[CbctVolumeGlTextures] Volume downsampled ${step}x with 3D box-filter for GPU limits (${targetCeiling}).`,
+			`[CbctVolumeGlTextures] Volume downsampled ${step}x with pyramidal 3D box-filter for GPU limits (${targetCeiling}).`,
 			undefined,
 			{ module: "CbctVolumeGlTextures" },
 		);
-		const downsampled = downsampleVolumeBoxFilter(rawData, volume.dimensions, step, step, step);
+		const downsampled = downsampleVolumePyramidal(rawData, volume.dimensions, step);
 		uploadData = downsampled.data;
 		uploadWidth = downsampled.width;
 		uploadHeight = downsampled.height;
@@ -653,26 +688,56 @@ export function uploadVolumeTo3DTexture(
 	gl.pixelStorei(gl.UNPACK_SKIP_IMAGES, 0);
 	gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
 
+	let useR16f =
+		(opts.preferR16f ?? true) &&
+		detectR16fLinearSupport(
+			{
+				...gl,
+				LINEAR: gl.LINEAR ?? gl.NEAREST,
+			},
+			{ isSoftwareFallback: opts.isSoftwareFallback },
+		);
+
 	let uploadSuccess = false;
+	let formatUsed: CbctVolumeTextureFormat = "R16I";
 	while (step <= 8) {
 		try {
-			gl.texImage3D(
-				gl.TEXTURE_3D,
-				0,
-				gl.R16I,
-				uploadWidth,
-				uploadHeight,
-				uploadDepth,
-				0,
-				gl.RED_INTEGER,
-				gl.SHORT,
-				uploadData,
-			);
+			if (
+				useR16f &&
+				typeof gl.LINEAR === "number" &&
+				uploadInt16VolumeAsR16fSlicewise(
+					{ ...gl, LINEAR: gl.LINEAR },
+					uploadWidth,
+					uploadHeight,
+					uploadDepth,
+					uploadData,
+				)
+			) {
+				formatUsed = "R16F";
+			} else {
+				uploadInt16VolumeAsR16i(
+					{ ...gl, LINEAR: gl.LINEAR ?? gl.NEAREST },
+					uploadWidth,
+					uploadHeight,
+					uploadDepth,
+					uploadData,
+				);
+				formatUsed = "R16I";
+			}
 			uploadSuccess = true;
 			break;
 		} catch (err) {
+			if (useR16f) {
+				clientLogger.warn(
+					`[CbctVolumeGlTextures] R16F upload failed at ${uploadWidth}x${uploadHeight}x${uploadDepth} (step ${step}x), falling back to R16I`,
+					err,
+					{ module: "CbctVolumeGlTextures" },
+				);
+				useR16f = false;
+				continue;
+			}
 			clientLogger.warn(
-				`[CbctVolumeGlTextures] gl.texImage3D failed at ${uploadWidth}x${uploadHeight}x${uploadDepth} (step ${step}x), retrying with progressive 2x downsample`,
+				`[CbctVolumeGlTextures] gl.texImage3D failed at ${uploadWidth}x${uploadHeight}x${uploadDepth} (step ${step}x), retrying with pyramidal 2x octave downsample`,
 				err,
 				{ module: "CbctVolumeGlTextures" },
 			);
@@ -680,7 +745,14 @@ export function uploadVolumeTo3DTexture(
 			if (step > 8) {
 				break;
 			}
-			const downsampled = downsampleVolumeBoxFilter(rawData, volume.dimensions, step, step, step);
+			// Pyramidal octave: derive next level from current uploadData (not raw 214 MB source).
+			const downsampled = downsampleVolumeBoxFilter(
+				uploadData,
+				{ width: uploadWidth, height: uploadHeight, depth: uploadDepth },
+				2,
+				2,
+				2,
+			);
 			uploadData = downsampled.data;
 			uploadWidth = downsampled.width;
 			uploadHeight = downsampled.height;
@@ -702,5 +774,6 @@ export function uploadVolumeTo3DTexture(
 		texture,
 		uploadDim: { width: uploadWidth, height: uploadHeight, depth: uploadDepth },
 		downsampleStep: step,
+		textureFormat: formatUsed,
 	};
 }

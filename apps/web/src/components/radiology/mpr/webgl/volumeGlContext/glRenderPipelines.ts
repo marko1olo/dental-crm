@@ -42,8 +42,34 @@ export function updateSliceBasisUniformsOnProgram(
 	return true;
 }
 
+export interface SliceDrawGlLike {
+	readonly TEXTURE0: number;
+	readonly TEXTURE_3D: number;
+	readonly TRIANGLE_STRIP: number;
+	readonly RGBA: number;
+	readonly UNSIGNED_BYTE: number;
+	viewport(x: number, y: number, width: number, height: number): void;
+	useProgram(program: WebGLProgram | null): void;
+	bindVertexArray?(array: WebGLVertexArrayObject | null): void;
+	activeTexture(texture: number): void;
+	bindTexture(target: number, texture: WebGLTexture | null): void;
+	uniform1i(location: WebGLUniformLocation | null, x: number): void;
+	uniform1f(location: WebGLUniformLocation | null, x: number): void;
+	uniform3f(location: WebGLUniformLocation | null, x: number, y: number, z: number): void;
+	uniform3fv(location: WebGLUniformLocation | null, v: Float32Array | readonly number[]): void;
+	drawArrays(mode: number, first: number, count: number): void;
+	readPixels(x: number, y: number, width: number, height: number, format: number, type: number, pixels: ArrayBufferView | null): void;
+}
+
+export interface SliceCanvasLike {
+	width: number;
+	height: number;
+	style?: { width: string; height: string } | undefined;
+	getContext?: ((contextId: "2d") => { drawImage(...args: unknown[]): void } | null) | undefined;
+}
+
 function bindSliceUniforms(
-	gl: WebGL2RenderingContext, uniforms: GlUniformLocations, uploadDim: GlVolumeUploadDim | null,
+	gl: SliceDrawGlLike, uniforms: GlUniformLocations, uploadDim: GlVolumeUploadDim | null,
 	coords: GlSliceCoordinates, options: GlSliceRenderOptions, fallbackColorMap: number, fallbackSharpenAmount: number,
 ): void {
 	if (uniforms.volumeDim && uploadDim) gl.uniform3f(uniforms.volumeDim, uploadDim.width, uploadDim.height, uploadDim.depth);
@@ -71,15 +97,16 @@ function bindSliceUniforms(
 }
 
 export function dispatchSliceDrawPipeline(
-	gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, vao: WebGLVertexArrayObject | null,
+	gl: SliceDrawGlLike, canvas: SliceCanvasLike, vao: WebGLVertexArrayObject | null,
 	volumeTexture: WebGLTexture | null, uploadDim: GlVolumeUploadDim | null, prog: WebGLProgram,
 	uniforms: GlUniformLocations, coords: GlSliceCoordinates, options: GlSliceRenderOptions,
 	fallbackColorMap: number, fallbackSharpenAmount: number,
-	targetCanvas?: HTMLCanvasElement | null | undefined, readPixels?: boolean | undefined,
+	targetCanvas?: SliceCanvasLike | null | undefined, readPixels?: boolean | undefined,
 ): GlSliceDrawResult | null {
 	if (targetCanvas) {
-		if (options.clampDpr) applySafeDprToCanvas(targetCanvas, coords.widthPx, coords.heightPx, options.safeDpr);
-		else if (targetCanvas.width !== coords.widthPx || targetCanvas.height !== coords.heightPx) {
+		if (options.clampDpr && targetCanvas.style) {
+			applySafeDprToCanvas(targetCanvas, coords.widthPx, coords.heightPx, options.safeDpr);
+		} else if (targetCanvas.width !== coords.widthPx || targetCanvas.height !== coords.heightPx) {
 			targetCanvas.width = coords.widthPx; targetCanvas.height = coords.heightPx;
 		}
 		if (canvas.width < coords.widthPx || canvas.height < coords.heightPx) {
@@ -97,6 +124,8 @@ export function dispatchSliceDrawPipeline(
 	if (uniforms.volume) gl.uniform1i(uniforms.volume, 0);
 
 	bindSliceUniforms(gl, uniforms, uploadDim, coords, options, fallbackColorMap, fallbackSharpenAmount);
+	const useGpuFlipY = Boolean(readPixels && !targetCanvas && uniforms.flipY);
+	if (uniforms.flipY) gl.uniform1i(uniforms.flipY, useGpuFlipY ? 1 : 0);
 
 	const tDrawStart = typeof performance !== "undefined" ? performance.now() : 0;
 	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -106,17 +135,24 @@ export function dispatchSliceDrawPipeline(
 	if (readPixels) {
 		const rowBytes = coords.widthPx * 4;
 		const totalBytes = rowBytes * coords.heightPx;
-		const raw = acquireReadPixelsScratch(totalBytes);
-		gl.readPixels(0, 0, coords.widthPx, coords.heightPx, gl.RGBA, gl.UNSIGNED_BYTE, raw);
-		pixelData = new Uint8ClampedArray(totalBytes);
-		for (let y = 0; y < coords.heightPx; y++) {
-			const srcY = coords.heightPx - 1 - y;
-			pixelData.set(raw.subarray(srcY * rowBytes, (srcY + 1) * rowBytes), y * rowBytes);
+		if (useGpuFlipY) {
+			// Shader rendered directly in readPixels bottom-up order -> zero CPU row-flip and zero second copy.
+			const directU8 = new Uint8Array(totalBytes);
+			gl.readPixels(0, 0, coords.widthPx, coords.heightPx, gl.RGBA, gl.UNSIGNED_BYTE, directU8);
+			pixelData = new Uint8ClampedArray(directU8.buffer);
+		} else {
+			const raw = acquireReadPixelsScratch(totalBytes);
+			gl.readPixels(0, 0, coords.widthPx, coords.heightPx, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+			pixelData = new Uint8ClampedArray(totalBytes);
+			for (let y = 0; y < coords.heightPx; y++) {
+				const srcY = coords.heightPx - 1 - y;
+				pixelData.set(raw.subarray(srcY * rowBytes, (srcY + 1) * rowBytes), y * rowBytes);
+			}
 		}
 	}
 
 	if (targetCanvas) {
-		const targetCtx = targetCanvas.getContext("2d");
+		const targetCtx = targetCanvas.getContext?.("2d") ?? null;
 		if (targetCtx) {
 			const sourceY = canvas.height - coords.heightPx;
 			targetCtx.drawImage(canvas, 0, sourceY, coords.widthPx, coords.heightPx, 0, 0, targetCanvas.width, targetCanvas.height);

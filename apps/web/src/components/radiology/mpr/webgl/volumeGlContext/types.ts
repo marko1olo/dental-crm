@@ -34,6 +34,7 @@ export interface GlUniformLocations {
 	useSoftKnee: WebGLUniformLocation | null;
 	softKneeCeiling: WebGLUniformLocation | null;
 	airCutoffHU: WebGLUniformLocation | null;
+	flipY: WebGLUniformLocation | null;
 }
 
 export interface GlVolumeUploadDim {

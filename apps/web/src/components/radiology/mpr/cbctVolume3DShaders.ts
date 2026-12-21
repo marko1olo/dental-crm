@@ -16,9 +16,15 @@
 
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { downsampleVolumeData } from "../cbctPanoramicReconstructionMath";
-import { downsampleVolumeBoxFilter } from "@dental/shared";
 import { buildSkipSliceZPreviewData } from "../cbctMemoryPurge";
+import {
+	detectR16fLinearSupport,
+	downsampleVolumePyramidal,
+	invalidateR16fProbeCache,
+	uploadInt16VolumeAsR16fSlicewise,
+	uploadInt16VolumeAsR16i,
+	type CbctVolumeTextureFormat,
+} from "./webgl/cbctR16fSupport";
 import {
 	type Volume3DClippingBox,
 	type Volume3DPresetId,
@@ -32,14 +38,123 @@ import {
 export {
 	CBCT_VOLUME_3D_VERTEX_SHADER,
 	CBCT_VOLUME_3D_FRAGMENT_SHADER,
+	CBCT_VOLUME_3D_FRAGMENT_SHADER_R16F,
 } from "./cbctVolume3D/volumeRaycasterShaders";
 import {
 	CBCT_VOLUME_3D_VERTEX_SHADER,
 	CBCT_VOLUME_3D_FRAGMENT_SHADER,
+	CBCT_VOLUME_3D_FRAGMENT_SHADER_R16F,
 } from "./cbctVolume3D/volumeRaycasterShaders";
 
+export interface Volume3DUniformScratch {
+	matColMajor: Float32Array;
+	entryData: Float32Array;
+	apexData: Float32Array;
+	radiiData: Float32Array;
+	colorsData: Float32Array;
+}
+
+export interface CbctVolume3DGlLike {
+	readonly VERTEX_SHADER: number;
+	readonly FRAGMENT_SHADER: number;
+	readonly COMPILE_STATUS: number;
+	readonly LINK_STATUS: number;
+	readonly TEXTURE0: number;
+	readonly TEXTURE_3D: number;
+	readonly TEXTURE_WRAP_R: number;
+	readonly TEXTURE_WRAP_S: number;
+	readonly TEXTURE_WRAP_T: number;
+	readonly TEXTURE_MIN_FILTER: number;
+	readonly TEXTURE_MAG_FILTER: number;
+	readonly CLAMP_TO_EDGE: number;
+	readonly LINEAR: number;
+	readonly NEAREST: number;
+	readonly UNPACK_ALIGNMENT: number;
+	readonly R16F: number;
+	readonly RED: number;
+	readonly HALF_FLOAT: number;
+	readonly R16I: number;
+	readonly RED_INTEGER: number;
+	readonly SHORT: number;
+	readonly TRIANGLE_STRIP: number;
+	readonly COLOR_BUFFER_BIT: number;
+	readonly MAX_3D_TEXTURE_SIZE: number;
+	readonly NO_ERROR?: number | undefined;
+	readonly RENDERER?: number | undefined;
+	readonly UNPACK_ROW_LENGTH?: number | undefined;
+	readonly UNPACK_IMAGE_HEIGHT?: number | undefined;
+	readonly UNPACK_SKIP_PIXELS?: number | undefined;
+	readonly UNPACK_SKIP_ROWS?: number | undefined;
+	readonly UNPACK_SKIP_IMAGES?: number | undefined;
+	readonly canvas: unknown;
+	isContextLost?: (() => boolean) | undefined;
+	getError?: (() => number) | undefined;
+	getExtension?(extensionName: "WEBGL_lose_context"): WEBGL_lose_context | null;
+	getExtension?(extensionName: string): unknown;
+	getParameter(pname: number): unknown;
+	createShader(type: number): WebGLShader | null;
+	shaderSource(shader: WebGLShader, source: string): void;
+	compileShader(shader: WebGLShader): void;
+	getShaderParameter(shader: WebGLShader, pname: number): unknown;
+	getShaderInfoLog(shader: WebGLShader): string | null;
+	deleteShader(shader: WebGLShader | null): void;
+	createProgram(): WebGLProgram | null;
+	attachShader(program: WebGLProgram, shader: WebGLShader): void;
+	linkProgram(program: WebGLProgram): void;
+	getProgramParameter(program: WebGLProgram, pname: number): unknown;
+	getProgramInfoLog(program: WebGLProgram): string | null;
+	deleteProgram(program: WebGLProgram | null): void;
+	useProgram(program: WebGLProgram | null): void;
+	createVertexArray(): WebGLVertexArrayObject | null;
+	bindVertexArray(array: WebGLVertexArrayObject | null): void;
+	deleteVertexArray(array: WebGLVertexArrayObject | null): void;
+	createTexture(): WebGLTexture | null;
+	deleteTexture(texture: WebGLTexture | null): void;
+	activeTexture(texture: number): void;
+	bindTexture(target: number, texture: WebGLTexture | null): void;
+	texParameteri(target: number, pname: number, param: number): void;
+	pixelStorei(pname: number, param: number): void;
+	texImage3D(
+		target: number,
+		level: number,
+		internalformat: number,
+		width: number,
+		height: number,
+		depth: number,
+		border: number,
+		format: number,
+		type: number,
+		pixels: ArrayBufferView | null,
+	): void;
+	texSubImage3D?: (
+		target: number,
+		level: number,
+		xoffset: number,
+		yoffset: number,
+		zoffset: number,
+		width: number,
+		height: number,
+		depth: number,
+		format: number,
+		type: number,
+		pixels: ArrayBufferView,
+	) => void;
+	getUniformLocation(program: WebGLProgram, name: string): WebGLUniformLocation | null;
+	uniform1i(location: WebGLUniformLocation | null, x: number): void;
+	uniform1f(location: WebGLUniformLocation | null, x: number): void;
+	uniform2f(location: WebGLUniformLocation | null, x: number, y: number): void;
+	uniform2fv(location: WebGLUniformLocation | null, v: Float32Array | readonly number[]): void;
+	uniform3f(location: WebGLUniformLocation | null, x: number, y: number, z: number): void;
+	uniform3fv(location: WebGLUniformLocation | null, v: Float32Array | readonly number[]): void;
+	uniformMatrix3fv(location: WebGLUniformLocation | null, transpose: boolean, value: Float32Array | readonly number[]): void;
+	viewport(x: number, y: number, width: number, height: number): void;
+	clearColor(red: number, green: number, blue: number, alpha: number): void;
+	clear(mask: number): void;
+	drawArrays(mode: number, first: number, count: number): void;
+}
+
 export interface WebGlVolume3DState {
-	gl: WebGL2RenderingContext;
+	gl: CbctVolume3DGlLike;
 	program: WebGLProgram;
 	vao: WebGLVertexArrayObject;
 	volumeTexture: WebGLTexture | null;
@@ -47,10 +162,13 @@ export interface WebGlVolume3DState {
 	volumeIdRef?: string | null | undefined;
 	volumeWasPreviewRef?: boolean | undefined;
 	uploadDim: { width: number; height: number; depth: number } | null;
+	textureFormat?: CbctVolumeTextureFormat | undefined;
 	targetLimitRef?: number | undefined;
 	lowSpecZSkipRef?: number | undefined;
 	lastRenderTimeMs?: number | undefined;
+	scratch?: Volume3DUniformScratch | undefined;
 	uniforms: {
+		volume?: WebGLUniformLocation | null | undefined;
 		volumeDim: WebGLUniformLocation | null;
 		rotMatrix: WebGLUniformLocation | null;
 		resolution: WebGLUniformLocation | null;
@@ -78,7 +196,53 @@ export interface WebGlVolume3DState {
 	};
 }
 
-export function initWebGl2VolumeRaymarching(gl: WebGL2RenderingContext): WebGlVolume3DState | null {
+function createVolume3DUniformScratch(): Volume3DUniformScratch {
+	return {
+		matColMajor: new Float32Array(9),
+		entryData: new Float32Array(12),
+		apexData: new Float32Array(12),
+		radiiData: new Float32Array(8),
+		colorsData: new Float32Array(12),
+	};
+}
+
+function queryVolume3DUniforms(
+	gl: CbctVolume3DGlLike,
+	program: WebGLProgram,
+): WebGlVolume3DState["uniforms"] {
+	return {
+		volume: gl.getUniformLocation(program, "u_volume"),
+		volumeDim: gl.getUniformLocation(program, "u_volumeDim"),
+		rotMatrix: gl.getUniformLocation(program, "u_rotMatrix"),
+		resolution: gl.getUniformLocation(program, "u_resolution"),
+		pan: gl.getUniformLocation(program, "u_pan"),
+		zoom: gl.getUniformLocation(program, "u_zoom"),
+		huMin: gl.getUniformLocation(program, "u_huMin"),
+		huMax: gl.getUniformLocation(program, "u_huMax"),
+		presetMode: gl.getUniformLocation(program, "u_presetMode"),
+		boneColor: gl.getUniformLocation(program, "u_boneColor"),
+		lightDir: gl.getUniformLocation(program, "u_lightDir"),
+		maxSteps: gl.getUniformLocation(program, "u_maxSteps"),
+		voxelStep: gl.getUniformLocation(program, "u_voxelStep"),
+		clipMin: gl.getUniformLocation(program, "u_clipMin"),
+		clipMax: gl.getUniformLocation(program, "u_clipMax"),
+		refineSteps: gl.getUniformLocation(program, "u_refineSteps"),
+		renderMode: gl.getUniformLocation(program, "u_renderMode"),
+		objectId: gl.getUniformLocation(program, "u_objectId"),
+		marActive: gl.getUniformLocation(program, "u_marActive"),
+		colorMapMode: gl.getUniformLocation(program, "u_colorMapMode"),
+		implantCount: gl.getUniformLocation(program, "u_implantCount"),
+		implantEntry: gl.getUniformLocation(program, "u_implantEntry[0]") ?? gl.getUniformLocation(program, "u_implantEntry"),
+		implantApex: gl.getUniformLocation(program, "u_implantApex[0]") ?? gl.getUniformLocation(program, "u_implantApex"),
+		implantRadii: gl.getUniformLocation(program, "u_implantRadii[0]") ?? gl.getUniformLocation(program, "u_implantRadii"),
+		implantColors: gl.getUniformLocation(program, "u_implantColors[0]") ?? gl.getUniformLocation(program, "u_implantColors"),
+	};
+}
+
+function compileVolume3DProgram(
+	gl: CbctVolume3DGlLike,
+	textureFormat: CbctVolumeTextureFormat,
+): WebGLProgram | null {
 	const vs = gl.createShader(gl.VERTEX_SHADER);
 	if (!vs) {
 		clientLogger.error("[CbctVolume3D] createShader VS returned null", undefined, { module: "CbctVolume3D" });
@@ -98,7 +262,8 @@ export function initWebGl2VolumeRaymarching(gl: WebGL2RenderingContext): WebGlVo
 		gl.deleteShader(vs);
 		return null;
 	}
-	gl.shaderSource(fs, CBCT_VOLUME_3D_FRAGMENT_SHADER);
+	const fsSource = textureFormat === "R16F" ? CBCT_VOLUME_3D_FRAGMENT_SHADER_R16F : CBCT_VOLUME_3D_FRAGMENT_SHADER;
+	gl.shaderSource(fs, fsSource);
 	gl.compileShader(fs);
 	if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
 		clientLogger.error("[CbctVolume3D FS ERROR]", gl.getShaderInfoLog(fs), { module: "CbctVolume3D" });
@@ -125,6 +290,13 @@ export function initWebGl2VolumeRaymarching(gl: WebGL2RenderingContext): WebGlVo
 		gl.deleteProgram(program);
 		return null;
 	}
+	return program;
+}
+
+export function initWebGl2VolumeRaymarching(gl: CbctVolume3DGlLike): WebGlVolume3DState | null {
+	const preferredFormat: CbctVolumeTextureFormat = detectR16fLinearSupport(gl) ? "R16F" : "R16I";
+	const program = compileVolume3DProgram(gl, preferredFormat);
+	if (!program) return null;
 
 	const vao = gl.createVertexArray();
 	if (!vao) {
@@ -140,32 +312,9 @@ export function initWebGl2VolumeRaymarching(gl: WebGL2RenderingContext): WebGlVo
 		volumeTexture: null,
 		volumeDataRef: null,
 		uploadDim: null,
-		uniforms: {
-			volumeDim: gl.getUniformLocation(program, "u_volumeDim"),
-			rotMatrix: gl.getUniformLocation(program, "u_rotMatrix"),
-			resolution: gl.getUniformLocation(program, "u_resolution"),
-			pan: gl.getUniformLocation(program, "u_pan"),
-			zoom: gl.getUniformLocation(program, "u_zoom"),
-			huMin: gl.getUniformLocation(program, "u_huMin"),
-			huMax: gl.getUniformLocation(program, "u_huMax"),
-			presetMode: gl.getUniformLocation(program, "u_presetMode"),
-			boneColor: gl.getUniformLocation(program, "u_boneColor"),
-			lightDir: gl.getUniformLocation(program, "u_lightDir"),
-			maxSteps: gl.getUniformLocation(program, "u_maxSteps"),
-			voxelStep: gl.getUniformLocation(program, "u_voxelStep"),
-			clipMin: gl.getUniformLocation(program, "u_clipMin"),
-			clipMax: gl.getUniformLocation(program, "u_clipMax"),
-			refineSteps: gl.getUniformLocation(program, "u_refineSteps"),
-			renderMode: gl.getUniformLocation(program, "u_renderMode"),
-			objectId: gl.getUniformLocation(program, "u_objectId"),
-			marActive: gl.getUniformLocation(program, "u_marActive"),
-			colorMapMode: gl.getUniformLocation(program, "u_colorMapMode"),
-			implantCount: gl.getUniformLocation(program, "u_implantCount"),
-			implantEntry: gl.getUniformLocation(program, "u_implantEntry[0]") ?? gl.getUniformLocation(program, "u_implantEntry"),
-			implantApex: gl.getUniformLocation(program, "u_implantApex[0]") ?? gl.getUniformLocation(program, "u_implantApex"),
-			implantRadii: gl.getUniformLocation(program, "u_implantRadii[0]") ?? gl.getUniformLocation(program, "u_implantRadii"),
-			implantColors: gl.getUniformLocation(program, "u_implantColors[0]") ?? gl.getUniformLocation(program, "u_implantColors"),
-		},
+		textureFormat: preferredFormat,
+		scratch: createVolume3DUniformScratch(),
+		uniforms: queryVolume3DUniforms(gl, program),
 	};
 }
 
@@ -196,11 +345,15 @@ export function renderWebGl2VolumeRaymarching(
 	marActive = true,
 	options?: RenderWebGl2VolumeOptions,
 ): void {
-	const { gl, program, vao, uniforms } = state;
+	if (!state.scratch) {
+		state.scratch = createVolume3DUniformScratch();
+	}
+	const scratch = state.scratch;
+	const { gl, vao } = state;
 	const dim = volume.dimensions;
 	const data = volume.data;
 
-	const max3D = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) || 512;
+	const max3D = Number(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)) || 512;
 	const targetLimit = Math.min(max3D, options?.max3DLimit ?? 512);
 	const lowSpecZSkip = Math.max(1, Math.floor(options?.lowSpecZSkipStep ?? 1));
 
@@ -220,8 +373,6 @@ export function renderWebGl2VolumeRaymarching(
 		const tex = gl.createTexture();
 		if (tex) {
 			gl.bindTexture(gl.TEXTURE_3D, tex);
-			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -235,7 +386,7 @@ export function renderWebGl2VolumeRaymarching(
 
 			if (maxDim > targetLimit) {
 				const factor = Math.ceil(maxDim / targetLimit);
-				const downsampled = downsampleVolumeBoxFilter(data, dim, factor, factor, factor);
+				const downsampled = downsampleVolumePyramidal(data, dim, factor);
 				uploadData = downsampled.data;
 				uploadW = downsampled.width;
 				uploadH = downsampled.height;
@@ -254,20 +405,48 @@ export function renderWebGl2VolumeRaymarching(
 				uploadD = zSkipped.depth;
 			}
 
+			const desiredFormat: CbctVolumeTextureFormat = state.textureFormat ?? "R16I";
+			let uploadedFormat: CbctVolumeTextureFormat = "R16I";
+			let uploadedOk = false;
+
 			try {
-				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
-				gl.texImage3D(
-					gl.TEXTURE_3D,
-					0,
-					gl.R16I,
-					uploadW,
-					uploadH,
-					uploadD,
-					0,
-					gl.RED_INTEGER,
-					gl.SHORT,
-					uploadData,
-				);
+				if (desiredFormat === "R16F" && uploadInt16VolumeAsR16fSlicewise(gl, uploadW, uploadH, uploadD, uploadData)) {
+					uploadedFormat = "R16F";
+					uploadedOk = true;
+				} else {
+					uploadInt16VolumeAsR16i(gl, uploadW, uploadH, uploadD, uploadData);
+					uploadedFormat = "R16I";
+					uploadedOk = true;
+				}
+			} catch (err) {
+				if (desiredFormat === "R16F") {
+					clientLogger.warn("[CbctVolume3DViewport] R16F 3D upload failed, falling back to R16I", err, {
+						module: "CbctVolume3D",
+					});
+					try {
+						uploadInt16VolumeAsR16i(gl, uploadW, uploadH, uploadD, uploadData);
+						uploadedFormat = "R16I";
+						uploadedOk = true;
+					} catch (fallbackErr) {
+						clientLogger.warn("[CbctVolume3DViewport] R16I fallback 3D upload failed", fallbackErr, {
+							module: "CbctVolume3D",
+						});
+					}
+				} else {
+					clientLogger.warn("[CbctVolume3DViewport] 3D texture upload failed", err, { module: "CbctVolume3D" });
+				}
+			}
+
+			if (uploadedOk) {
+				if (uploadedFormat !== (state.textureFormat ?? "R16I")) {
+					const fallbackProg = compileVolume3DProgram(gl, uploadedFormat);
+					if (fallbackProg) {
+						gl.deleteProgram(state.program);
+						state.program = fallbackProg;
+						state.uniforms = queryVolume3DUniforms(gl, fallbackProg);
+						state.textureFormat = uploadedFormat;
+					}
+				}
 				state.volumeTexture = tex;
 				state.volumeDataRef = data;
 				state.volumeIdRef = volume.id;
@@ -275,8 +454,7 @@ export function renderWebGl2VolumeRaymarching(
 				state.uploadDim = { width: uploadW, height: uploadH, depth: uploadD };
 				state.targetLimitRef = targetLimit;
 				state.lowSpecZSkipRef = lowSpecZSkip;
-			} catch (err) {
-				clientLogger.warn("[CbctVolume3DViewport] 3D texture upload failed", err, { module: "CbctVolume3D" });
+			} else {
 				gl.deleteTexture(tex);
 				state.volumeTexture = null;
 				state.volumeDataRef = null;
@@ -289,6 +467,7 @@ export function renderWebGl2VolumeRaymarching(
 		}
 	}
 
+	const { program, uniforms } = state;
 	const preset = getVolume3DPreset(activePreset);
 	const rotMat = computeVolume3DRotationMatrix(yaw, pitch);
 
@@ -300,21 +479,28 @@ export function renderWebGl2VolumeRaymarching(
 
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_3D, state.volumeTexture);
-	gl.uniform1i(gl.getUniformLocation(program, "u_volume"), 0);
+	if (uniforms.volume !== undefined && uniforms.volume !== null) {
+		gl.uniform1i(uniforms.volume, 0);
+	}
 
 	const curDim = state.uploadDim ?? { width: dim.width, height: dim.height, depth: dim.depth };
 	gl.uniform3f(uniforms.volumeDim, curDim.width, curDim.height, curDim.depth);
 
-	// Column-major 3x3 matrix for WebGL uniformMatrix3fv
+	// Reuse pre-allocated column-major 3x3 matrix buffer (zero per-frame heap allocation)
 	// rotMat[0] = Col 0 (Right), rotMat[1] = Col 1 (Up), rotMat[2] = Col 2 (RayDir)
 	const r0 = rotMat[0] ?? [1, 0, 0];
 	const r1 = rotMat[1] ?? [0, 1, 0];
 	const r2 = rotMat[2] ?? [0, 0, 1];
-	const matColMajor = new Float32Array([
-		r0[0], r0[1], r0[2],
-		r1[0], r1[1], r1[2],
-		r2[0], r2[1], r2[2],
-	]);
+	const matColMajor = scratch.matColMajor;
+	matColMajor[0] = r0[0];
+	matColMajor[1] = r0[1];
+	matColMajor[2] = r0[2];
+	matColMajor[3] = r1[0];
+	matColMajor[4] = r1[1];
+	matColMajor[5] = r1[2];
+	matColMajor[6] = r2[0];
+	matColMajor[7] = r2[1];
+	matColMajor[8] = r2[2];
 	gl.uniformMatrix3fv(uniforms.rotMatrix, false, matColMajor);
 
 	gl.uniform2f(uniforms.resolution, width, height);
@@ -370,10 +556,11 @@ export function renderWebGl2VolumeRaymarching(
 	const count = Math.min(4, Math.max(0, implants.length));
 	gl.uniform1i(uniforms.implantCount, count);
 	if (count > 0) {
-		const entryData = new Float32Array(12);
-		const apexData = new Float32Array(12);
-		const radiiData = new Float32Array(8);
-		const colorsData = new Float32Array(12);
+		const { entryData, apexData, radiiData, colorsData } = scratch;
+		entryData.fill(0);
+		apexData.fill(0);
+		radiiData.fill(0);
+		colorsData.fill(0);
 
 		const scaleX = curDim.width / Math.max(1, dim.width);
 		const scaleY = curDim.height / Math.max(1, dim.height);
@@ -474,6 +661,7 @@ export function disposeWebGl2VolumeRaymarching(state: WebGlVolume3DState | null)
 	if (!state) return;
 	const { gl, program, vao, volumeTexture } = state;
 	if (gl) {
+		invalidateR16fProbeCache(gl);
 		if (volumeTexture && typeof gl.deleteTexture === "function") {
 			gl.deleteTexture(volumeTexture);
 		}
@@ -489,7 +677,10 @@ export function disposeWebGl2VolumeRaymarching(state: WebGlVolume3DState | null)
 	state.volumeIdRef = null;
 	state.volumeWasPreviewRef = undefined;
 	state.uploadDim = null;
+	state.textureFormat = undefined;
 	state.targetLimitRef = undefined;
+	state.lowSpecZSkipRef = undefined;
+	state.scratch = undefined;
 }
 
 

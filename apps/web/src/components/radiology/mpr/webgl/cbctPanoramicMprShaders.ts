@@ -28,14 +28,48 @@ void main() {
 }
 `;
 
-export const CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER = `#version 300 es
+export function buildCbctPanoramicCurvedFragmentShader(volumeMode: "r16i" | "r16f"): string {
+	const isR16f = volumeMode === "r16f";
+	const samplerDecl = isR16f ? "sampler3D" : "isampler3D";
+	const trilinearBody = isR16f
+		? `    vec3 texUvw = (vox + 0.5) / u_volumeDim;
+    return texture(u_volume, texUvw).r;`
+		: `    vec3 i = floor(vox);
+    vec3 f = vox - i;
+
+    ivec3 i0 = ivec3(i);
+    ivec3 i1 = min(ivec3(maxCoord), i0 + ivec3(1));
+
+    float c000 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i0.z), 0).r);
+    float c100 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i0.z), 0).r);
+    float c010 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i0.z), 0).r);
+    float c110 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i0.z), 0).r);
+    float c001 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i1.z), 0).r);
+    float c101 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i1.z), 0).r);
+    float c011 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i1.z), 0).r);
+    float c111 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i1.z), 0).r);
+
+    float c00 = mix(c000, c100, f.x);
+    float c10 = mix(c010, c110, f.x);
+    float c01 = mix(c001, c101, f.x);
+    float c11 = mix(c011, c111, f.x);
+
+    float c0 = mix(c00, c10, f.y);
+    float c1 = mix(c01, c11, f.y);
+
+    return mix(c0, c1, f.z);`;
+	const nearestFetch = isR16f
+		? "return texelFetch(u_volume, ivox, 0).r;"
+		: "return float(texelFetch(u_volume, ivox, 0).r);";
+
+	return `#version 300 es
 precision highp float;
-precision highp isampler3D;
+precision highp ${samplerDecl};
 
 in vec2 v_uv;
 out vec4 fragColor;
 
-uniform isampler3D u_volume;
+uniform ${samplerDecl} u_volume;
 uniform sampler2D u_archSplineTexture; // RGBA32F: Row 0=(ptX, ptY, normX, normY), Row 1=(tanX, tanY, curvature, arcDistMm)
 
 uniform vec3 u_volumeDim;      // width, height, depth in voxels
@@ -82,30 +116,7 @@ float samplePanoramicHUTrilinear(vec3 vox) {
         return -1000.0;
     }
 
-    vec3 i = floor(vox);
-    vec3 f = vox - i;
-
-    ivec3 i0 = ivec3(i);
-    ivec3 i1 = min(ivec3(maxCoord), i0 + ivec3(1));
-
-    float c000 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i0.z), 0).r);
-    float c100 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i0.z), 0).r);
-    float c010 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i0.z), 0).r);
-    float c110 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i0.z), 0).r);
-    float c001 = float(texelFetch(u_volume, ivec3(i0.x, i0.y, i1.z), 0).r);
-    float c101 = float(texelFetch(u_volume, ivec3(i1.x, i0.y, i1.z), 0).r);
-    float c011 = float(texelFetch(u_volume, ivec3(i0.x, i1.y, i1.z), 0).r);
-    float c111 = float(texelFetch(u_volume, ivec3(i1.x, i1.y, i1.z), 0).r);
-
-    float c00 = mix(c000, c100, f.x);
-    float c10 = mix(c010, c110, f.x);
-    float c01 = mix(c001, c101, f.x);
-    float c11 = mix(c011, c111, f.x);
-
-    float c0 = mix(c00, c10, f.y);
-    float c1 = mix(c01, c11, f.y);
-
-    return mix(c0, c1, f.z);
+${trilinearBody}
 }
 
 /**
@@ -125,7 +136,7 @@ float samplePanoramicHUNearest(vec3 vox) {
     }
     ivec3 ivox = ivec3(round(vox));
     ivox = clamp(ivox, ivec3(0), ivec3(maxCoord));
-    return float(texelFetch(u_volume, ivox, 0).r);
+    ${nearestFetch}
 }
 
 float samplePanoramicHU(vec3 vox) {
@@ -335,3 +346,7 @@ void main() {
     fragColor = vec4(outRgb, 1.0);
 }
 `;
+}
+
+export const CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER = buildCbctPanoramicCurvedFragmentShader("r16i");
+export const CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F = buildCbctPanoramicCurvedFragmentShader("r16f");
