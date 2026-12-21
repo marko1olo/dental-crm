@@ -128,6 +128,14 @@ export function useCbctStudioArchReconstruction({
 		if (!state.volume || !isOpen || state.volume.isProgressivePreview) return;
 
 		// 2-Phase 60 FPS reslice: coarsePreview=true while dragging arch handles, full-res on pointerup!
+		const modeNorm = state.panoProjectionMode;
+		const isAutoExposureMode =
+			modeNorm === "ray_sum" ||
+			modeNorm === "raysum" ||
+			modeNorm === "film_opg" ||
+			modeNorm === "film" ||
+			modeNorm === "slice" ||
+			modeNorm === "single";
 		const panoRes = reconstructPanoramicView(state.volume, state.archCurve, {
 			windowWidth: state.windowWidth,
 			windowLevel: state.windowLevel,
@@ -137,9 +145,16 @@ export function useCbctStudioArchReconstruction({
 			focalTroughThicknessMm: state.panoThicknessMm,
 			enableVariableTrough: state.panoTroughPreset === "variable",
 			coarsePreview: state.isDraggingArchCurve,
-			projectionMode: state.panoProjectionMode,
-			sharpenAmount: state.isUnsharpActive ? 0.18 : 0.0,
-			gamma: 1.50,
+			projectionMode: modeNorm,
+			...(isAutoExposureMode
+				? {
+						autoExposure: true,
+						...(state.isUnsharpActive ? { sharpenAmount: 0.72 } : {}),
+					}
+				: {
+						sharpenAmount: state.isUnsharpActive ? 0.18 : 0.0,
+						gamma: 1.50,
+					}),
 			useSoftKnee: false,
 			airCutoffHU: -500,
 		});

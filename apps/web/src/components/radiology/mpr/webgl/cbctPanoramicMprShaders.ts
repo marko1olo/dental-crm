@@ -311,7 +311,7 @@ void main() {
     // Hardware Coring Unsharp Masking with Metal & Sinus-Air Guard
     // Uses centerHU (from the slab loop, 0 extra taps) to prevent off-center false edges.
     if (u_projectionMode != 5 && u_sharpenAmount > 0.001 && finalHU > u_airCutoffHU + 20.0 && centerHU > u_airCutoffHU + 20.0) {
-        float sAmt = clamp(u_sharpenAmount, 0.0, 1.0) * 0.65;
+        float sAmt = clamp(u_sharpenAmount, 0.0, 1.0) * 0.95;
         float voxelStepXY = max(0.25, 1.0 / max(0.1, min(u_invSpacingMm.x, u_invSpacingMm.y)));
         vec2 tanStepMm = tanVec * voxelStepXY;
         float zStepMm = max(0.25, 1.0 / max(0.1, u_invSpacingMm.z));
@@ -328,7 +328,7 @@ void main() {
 
         if (huLeft > u_airCutoffHU + 20.0 && huRight > u_airCutoffHU + 20.0 && huUp > u_airCutoffHU + 20.0 && huDown > u_airCutoffHU + 20.0) {
             float hp = centerHU - 0.25 * (huLeft + huRight + huUp + huDown);
-            const float coringThresh = 18.0;
+            const float coringThresh = 22.0;
             float absHp = abs(hp);
             float cored = (absHp <= coringThresh) ? 0.0 : sign(hp) * (absHp - coringThresh);
             float localMax = max(finalHU, max(max(huLeft, huRight), max(huUp, huDown)));
@@ -349,7 +349,7 @@ void main() {
     }
 
     // Dynamic air cutoff & soft-knee enamel transfer function
-    if (u_projectionMode == 1 || u_projectionMode == 4) {
+    if (u_projectionMode == 1 || u_projectionMode == 4 || u_projectionMode == 5) {
         if (u_useSoftKnee == 1) {
             if (finalHU <= u_airCutoffHU) {
                 normVal = 0.0;

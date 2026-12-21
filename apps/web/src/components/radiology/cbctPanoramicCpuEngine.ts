@@ -20,6 +20,12 @@ import {
 	calculateToothMarkersOnPano,
 	resolveOcclusalCenterZ,
 } from "./cbctPanoramicGeometry";
+import {
+	applyPanoramicLocalContrastRgba,
+	computeAutoExposureForPanoramicHu,
+	releasePanoramicAutoExposureScratchBuffers,
+	type PanoramicAutoExposureMode,
+} from "./cbctPanoramicAutoExposure";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface PanoramicReconstructionResult {
@@ -66,6 +72,8 @@ export interface PanoramicReconstructionOptions {
 	readonly useSoftKnee?: boolean;
 	readonly sharpen?: boolean | undefined;
 	readonly sharpenAmount?: number | undefined;
+	readonly autoExposure?: boolean | undefined;
+	readonly localContrastAmount?: number | undefined;
 	readonly outputBuffer?: Uint8ClampedArray;
 }
 
@@ -106,6 +114,7 @@ export function releasePanoramicScratchBuffers(): void {
 	panoScratchSampleVx = null;
 	panoScratchSampleVy = null;
 	panoScratchFilmHuField = null;
+	releasePanoramicAutoExposureScratchBuffers();
 }
 
 /**
@@ -133,6 +142,24 @@ export function computeGaussianTroughWeights(numSlab: number, sigmaNorm = 0.62):
 		weights[s] = Math.exp(-(f * f) * invTwoSigmaSq);
 	}
 	return weights;
+}
+
+function samplePanoramicCpuHU(
+	vx: number,
+	vy: number,
+	vz: number,
+	volume: CbctVoxelVolume,
+	maxVx: number,
+	maxVy: number,
+	maxVz: number,
+): number {
+	if (
+		!Number.isFinite(vx) || !Number.isFinite(vy) || !Number.isFinite(vz) ||
+		vx < 0 || vx > maxVx || vy < 0 || vy > maxVy || vz < 0 || vz > maxVz
+	) {
+		return -1000;
+	}
+	return sampleVoxelTrilinearHU(vx, vy, vz, volume);
 }
 
 function clampVal(v: number, lo: number, hi: number): number {
@@ -343,6 +370,9 @@ export function reconstructPanoramicView(
 	const invSpX = 1.0 / spX;
 	const invSpY = 1.0 / spY;
 	const invSpZ = 1.0 / spZ;
+	const maxVx = Math.max(0, volume.dimensions.width - 1);
+	const maxVy = Math.max(0, volume.dimensions.height - 1);
+	const maxVz = Math.max(0, volume.dimensions.depth - 1);
 
 	panoScratchRowVoxZ = acquireFloat64Scratch(panoScratchRowVoxZ, outH);
 	const rowVoxZ = panoScratchRowVoxZ;
@@ -419,7 +449,7 @@ export function reconstructPanoramicView(
 	const isAverage = projectionMode === "average";
 	const gaussWeights = computeGaussianTroughWeights(numSlab, 0.62);
 	let filmHuField: Float32Array | null = null;
-	if (isRaySum) {
+	if (isRaySum || isSingleSlice) {
 		panoScratchFilmHuField = acquireFloat32Scratch(panoScratchFilmHuField, outW * outH);
 		filmHuField = panoScratchFilmHuField;
 	}
@@ -436,7 +466,14 @@ export function reconstructPanoramicView(
 			const sliceVy = (ptY - originY) * invSpY;
 			for (let row = 0; row < outH; row++) {
 				const vz = rowVoxZ[row] ?? 0;
-				const finalHU = sampleVoxelTrilinearHU(sliceVx, sliceVy, vz, volume);
+				const finalHU = samplePanoramicCpuHU(sliceVx, sliceVy, vz, volume, maxVx, maxVy, maxVz);
+				if (filmHuField) {
+					filmHuField[row * outW + col] = finalHU;
+					if (coarsePreview && col + 1 < outW) {
+						filmHuField[row * outW + col + 1] = finalHU;
+					}
+					continue;
+				}
 				const gray = lut[(Math.round(finalHU) + 32768) & 0xffff] ?? 0;
 				const idx = (row * outW + col) * 4;
 				pixelBuffer[idx] = gray;
@@ -489,7 +526,7 @@ export function reconstructPanoramicView(
 			for (let s = 0; s < numSlab; s++) {
 				const vx = sampleVx[s] ?? 0;
 				const vy = sampleVy[s] ?? 0;
-				const hu = sampleVoxelTrilinearHU(vx, vy, vz, volume);
+				const hu = samplePanoramicCpuHU(vx, vy, vz, volume, maxVx, maxVy, maxVz);
 				const gWeight = gaussWeights[s] ?? 1.0;
 				if (hu > maxHU) maxHU = hu;
 				if (hu < minHU) minHU = hu;
@@ -563,25 +600,43 @@ export function reconstructPanoramicView(
 	}
 
 	if (filmHuField) {
-		const sharpened =
-			!coarsePreview && (isRaySum || options.sharpen || (options.sharpenAmount ?? 0) > 0.01)
-				? applyCoringUnsharpMask(filmHuField, outW, outH, {
-						gain: isFilmOpg ? 0.95 : clampVal((options.sharpenAmount ?? 0.55) * 1.25, 0, 1.2),
-						airCutoffHU: airCutoffVal + 20,
-					})
-				: filmHuField;
+		const autoMode: PanoramicAutoExposureMode = isSingleSlice ? "slice" : isFilmOpg ? "film_opg" : "ray_sum";
 		const hasExplicitSoftKnee =
 			options.useSoftKnee === true ||
 			options.softKnee === true ||
 			(typeof options.softKnee === "object" && Boolean(options.softKnee?.enabled));
-		const useFilmShoulder = isFilmOpg || !hasExplicitSoftKnee;
-		const filmGamma = Math.max(0.2, options.gamma ?? 1.12);
+		const autoExp =
+			options.autoExposure !== false && !invert && !hasExplicitSoftKnee
+				? computeAutoExposureForPanoramicHu(filmHuField, outW * outH, {
+						mode: autoMode,
+						baseAirCutoffHU: airCutoffVal,
+						localContrastOverride: options.localContrastAmount,
+						gammaOverride: options.gamma,
+					})
+				: null;
+		const toneAirCutoff = autoExp ? autoExp.airCutoffHU : airCutoffVal;
+		const toneSoftVac = autoExp ? autoExp.softVacHU : softVacHU;
+		const toneWW = autoExp ? autoExp.windowWidth : effectiveWW;
+		const toneWL = autoExp ? autoExp.windowLevel : effectiveWL;
+		const filmGamma = Math.max(0.2, autoExp ? autoExp.gamma : (options.gamma ?? 1.12));
+
+		const sharpened =
+			!isSingleSlice && !coarsePreview && (isRaySum || options.sharpen || (options.sharpenAmount ?? 0) > 0.01)
+				? applyCoringUnsharpMask(filmHuField, outW, outH, {
+						coringThreshHU: 22.0,
+						gain: isFilmOpg
+							? 0.78
+							: clampVal(options.sharpenAmount !== undefined ? options.sharpenAmount * 1.25 : 0.78, 0, 1.2),
+						airCutoffHU: toneAirCutoff + 20,
+					})
+				: filmHuField;
+		const useFilmShoulder = isFilmOpg || isSingleSlice || !hasExplicitSoftKnee;
 		for (let i = 0; i < outW * outH; i++) {
 			const hu = sharpened[i] ?? -1000;
 			let gray: number;
 			if (useFilmShoulder && !invert) {
-				gray = Math.round(computeFilmOpgSoftAirTone(hu, effectiveWW, effectiveWL, filmGamma, airCutoffVal) * 255);
-			} else if (hu <= softVacHU) {
+				gray = Math.round(computeFilmOpgSoftAirTone(hu, toneWW, toneWL, filmGamma, toneAirCutoff) * 255);
+			} else if (hu <= toneSoftVac) {
 				gray = invert ? 10 : 0;
 			} else {
 				gray = lut[(Math.round(hu) + 32768) & 0xffff] ?? 0;
@@ -591,6 +646,9 @@ export function reconstructPanoramicView(
 			pixelBuffer[idx + 1] = gray;
 			pixelBuffer[idx + 2] = gray;
 			pixelBuffer[idx + 3] = 255;
+		}
+		if (useFilmShoulder && !invert && !coarsePreview && autoExp && autoExp.localContrastAmount > 0.005) {
+			applyPanoramicLocalContrastRgba(pixelBuffer, outW, outH, autoExp.localContrastAmount);
 		}
 	}
 

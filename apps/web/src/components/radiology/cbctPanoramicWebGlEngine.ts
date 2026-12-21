@@ -28,6 +28,12 @@ import {
 	type CbctVolumeTextureFormat,
 } from "./mpr/webgl/cbctR16fSupport";
 import {
+	applyPanoramicLocalContrastRgba,
+	computeAutoExposureForPanoramicHu,
+	probePanoramicHuField,
+	type PanoramicAutoExposureMode,
+} from "./cbctPanoramicAutoExposure";
+import {
 	type PanoramicReconstructionOptions,
 	type PanoramicReconstructionResult,
 	calculateToothMarkersOnPano,
@@ -93,6 +99,10 @@ export class WebGl2PanoramicEngine {
 	private splineTexture: WebGLTexture | null = null;
 	private splineWidth: number = 0;
 	private splineBuffer: Float32Array | null = null;
+	private probeColPtX: Float64Array | null = null;
+	private probeColPtY: Float64Array | null = null;
+	private probeColNormX: Float64Array | null = null;
+	private probeColNormY: Float64Array | null = null;
 	private uploadDim: { width: number; height: number; depth: number; factor: number } | null = null;
 	private textureFormat: CbctVolumeTextureFormat = "R16I";
 	private uniforms: {
@@ -460,18 +470,88 @@ export class WebGl2PanoramicEngine {
 		gl.uniform1f(uniforms.outWidth, outW);
 		gl.uniform1i(uniforms.numSlabSamples, numSlab);
 
+		const effAirCutoff = options.airCutoffHU ?? (typeof options.softKnee === "object" && typeof options.softKnee?.airCutoffHU === "number" ? options.softKnee.airCutoffHU : -500.0);
+		const effUseSoftKnee = options.useSoftKnee !== undefined
+			? options.useSoftKnee
+			: (typeof options.softKnee === "object" ? Boolean(options.softKnee.enabled ?? false) : Boolean(options.softKnee));
+		const effAnteriorRatio = options.anteriorTroughRatio !== undefined
+			? Math.max(0.1, Math.min(1.0, options.anteriorTroughRatio))
+			: 0.72;
+
 		let modeInt = 0;
 		if (projectionMode === "ray_sum" || projectionMode === "raysum" || projectionMode === "blend") modeInt = 1;
 		else if (projectionMode === "minip") modeInt = 2;
 		else if (projectionMode === "average") modeInt = 3;
 		else if (projectionMode === "film_opg" || projectionMode === "film") modeInt = 4;
 		else if (projectionMode === "slice" || projectionMode === "single") modeInt = 5;
+
+		let autoExp: ReturnType<typeof computeAutoExposureForPanoramicHu> = null;
+		if (
+			(modeInt === 1 || modeInt === 4 || modeInt === 5) &&
+			options.autoExposure !== false &&
+			!invert &&
+			!effUseSoftKnee
+		) {
+			const autoMode: PanoramicAutoExposureMode = modeInt === 5 ? "slice" : modeInt === 4 ? "film_opg" : "ray_sum";
+			let colPtX = this.probeColPtX;
+			let colPtY = this.probeColPtY;
+			let colNormX = this.probeColNormX;
+			let colNormY = this.probeColNormY;
+			if (
+				!colPtX || colPtX.length < outW ||
+				!colPtY || colPtY.length < outW ||
+				!colNormX || colNormX.length < outW ||
+				!colNormY || colNormY.length < outW
+			) {
+				colPtX = new Float64Array(outW);
+				colPtY = new Float64Array(outW);
+				colNormX = new Float64Array(outW);
+				colNormY = new Float64Array(outW);
+				this.probeColPtX = colPtX;
+				this.probeColPtY = colPtY;
+				this.probeColNormX = colNormX;
+				this.probeColNormY = colNormY;
+			}
+			for (let col = 0; col < outW; col++) {
+				const idx0 = col * 4;
+				colPtX[col] = splineBuf[idx0 + 0] ?? 0;
+				colPtY[col] = splineBuf[idx0 + 1] ?? 0;
+				colNormX[col] = splineBuf[idx0 + 2] ?? 0;
+				colNormY[col] = splineBuf[idx0 + 3] ?? 0;
+			}
+			const probe = probePanoramicHuField(
+				volume,
+				colPtX,
+				colPtY,
+				colNormX,
+				colNormY,
+				outW,
+				outH,
+				zTopMm,
+				zBottomMm,
+				focalRadiusMm,
+				autoMode,
+				effAirCutoff,
+				effAnteriorRatio,
+			);
+			autoExp = computeAutoExposureForPanoramicHu(probe.field, probe.count, {
+				mode: autoMode,
+				baseAirCutoffHU: effAirCutoff,
+				localContrastOverride: options.localContrastAmount,
+				gammaOverride: options.gamma,
+			});
+		}
+
 		gl.uniform1i(uniforms.projectionMode, modeInt);
 
 		gl.uniform1i(uniforms.flipY, 0); // readPixels alignment: row 0 is zTopMm
 
-		const effectiveWW = windowWidth ?? (volume.defaultWindowWidth && volume.defaultWindowWidth >= 1000 ? volume.defaultWindowWidth : 4025);
-		const effectiveWL = windowLevel ?? (volume.defaultWindowLevel && volume.defaultWindowLevel >= -200 && volume.defaultWindowLevel <= 2500 ? volume.defaultWindowLevel : 525);
+		const effectiveWW = autoExp
+			? autoExp.windowWidth
+			: (windowWidth ?? (volume.defaultWindowWidth && volume.defaultWindowWidth >= 1000 ? volume.defaultWindowWidth : 4025));
+		const effectiveWL = autoExp
+			? autoExp.windowLevel
+			: (windowLevel ?? (volume.defaultWindowLevel && volume.defaultWindowLevel >= -200 && volume.defaultWindowLevel <= 2500 ? volume.defaultWindowLevel : 525));
 		gl.uniform1f(uniforms.windowWidth, effectiveWW);
 		gl.uniform1f(uniforms.windowLevel, effectiveWL);
 		gl.uniform1i(uniforms.invert, invert ? 1 : 0);
@@ -483,24 +563,18 @@ export class WebGl2PanoramicEngine {
 		gl.uniform1i(uniforms.useAnalyticalPoly, options.useAnalyticalPoly ? 1 : 0);
 		const poly = options.archPolyCoeffs ?? [0.035, 0.0, -56.5, 0.0];
 		gl.uniform4f(uniforms.archPolyCoeffs, poly[0], poly[1], poly[2], poly[3]);
-		const effAnteriorRatio = options.anteriorTroughRatio !== undefined
-			? Math.max(0.1, Math.min(1.0, options.anteriorTroughRatio))
-			: 0.72;
 		gl.uniform1f(uniforms.anteriorTroughRatio, effAnteriorRatio);
 
-		const effSharpen = options.sharpenAmount ?? (modeInt === 5 ? 0.0 : options.sharpen || modeInt === 4 ? 0.65 : modeInt === 1 ? 0.55 : 0.0);
+		const effSharpen = options.sharpenAmount ?? (modeInt === 5 ? 0.0 : options.sharpen || modeInt === 4 || modeInt === 1 ? 0.82 : 0.0);
 		if (uniforms.sharpenAmount) {
 			gl.uniform1f(uniforms.sharpenAmount, effSharpen);
 		}
 
-		const effGamma = options.gamma ?? (modeInt === 1 || modeInt === 4 ? 1.12 : 1.50);
+		const effGamma = autoExp ? autoExp.gamma : (options.gamma ?? (modeInt === 1 || modeInt === 4 || modeInt === 5 ? 1.12 : 1.50));
 		if (uniforms.gamma) {
 			gl.uniform1f(uniforms.gamma, effGamma);
 		}
 
-		const effUseSoftKnee = options.useSoftKnee !== undefined
-			? options.useSoftKnee
-			: (typeof options.softKnee === "object" ? Boolean(options.softKnee.enabled ?? false) : Boolean(options.softKnee));
 		if (uniforms.useSoftKnee) {
 			gl.uniform1i(uniforms.useSoftKnee, effUseSoftKnee ? 1 : 0);
 		}
@@ -510,9 +584,9 @@ export class WebGl2PanoramicEngine {
 			gl.uniform1f(uniforms.softKneeCeiling, effCeiling);
 		}
 
-		const effAirCutoff = options.airCutoffHU ?? (typeof options.softKnee === "object" && typeof options.softKnee?.airCutoffHU === "number" ? options.softKnee.airCutoffHU : -500.0);
+		const finalAirCutoff = autoExp ? autoExp.airCutoffHU : effAirCutoff;
 		if (uniforms.airCutoffHU) {
-			gl.uniform1f(uniforms.airCutoffHU, effAirCutoff);
+			gl.uniform1f(uniforms.airCutoffHU, finalAirCutoff);
 		}
 
 		// Draw quad
@@ -523,6 +597,10 @@ export class WebGl2PanoramicEngine {
 		gl.readPixels(0, 0, outW, outH, gl.RGBA, gl.UNSIGNED_BYTE, u8);
 		const pixelData = new Uint8ClampedArray(u8.buffer);
 
+		if (autoExp && !coarsePreview && !invert && !effUseSoftKnee && autoExp.localContrastAmount > 0.005) {
+			applyPanoramicLocalContrastRgba(pixelData, outW, outH, autoExp.localContrastAmount);
+		}
+
 		// Calculate tooth markers on panorama
 		const toothMarkersOnPano = calculateToothMarkersOnPano(archCurve, vectorField, totalLengthMm, outW);
 
@@ -530,6 +608,7 @@ export class WebGl2PanoramicEngine {
 			widthPx: outW,
 			heightPx: outH,
 			focalThicknessMm: effectiveThickness,
+			projectionMode,
 			centerZMm,
 			heightMm,
 			pixelSpacingMm: pixelSpacing,
@@ -566,6 +645,10 @@ export class WebGl2PanoramicEngine {
 		this.uploadDim = null;
 		this.textureFormat = "R16I";
 		this.splineBuffer = null;
+		this.probeColPtX = null;
+		this.probeColPtY = null;
+		this.probeColNormX = null;
+		this.probeColNormY = null;
 		if (this.canvas) {
 			this.canvas.width = 0;
 			this.canvas.height = 0;

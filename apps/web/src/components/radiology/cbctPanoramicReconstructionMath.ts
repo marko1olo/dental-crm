@@ -18,6 +18,18 @@ export {
 } from "./cbctPanoramicNerveProjection";
 
 export {
+	type PanoramicAutoExposureMode,
+	type PanoramicAutoExposureResult,
+	type PanoramicAutoExposureOptions,
+	type PanoramicLocalContrastOptions,
+	getPanoramicModeAutoDefaults,
+	computeAutoExposureForPanoramicHu,
+	probePanoramicHuField,
+	applyPanoramicLocalContrastRgba,
+	releasePanoramicAutoExposureScratchBuffers,
+} from "./cbctPanoramicAutoExposure";
+
+export {
 	type PanoramicReconstructionResult,
 	type PanoramicReconstructionOptions,
 	computePanoramicAttenuationWeight,

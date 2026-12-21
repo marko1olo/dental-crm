@@ -16,6 +16,8 @@ import {
 } from "../cbctArchSplineMath";
 import {
 	applyCoringUnsharpMask,
+	applyPanoramicLocalContrastRgba,
+	computeAutoExposureForPanoramicHu,
 	computeFilmOpgSoftAirTone,
 	computeGaussianTroughWeights,
 	computePanoramicAttenuationWeight,
@@ -430,14 +432,100 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			assert.ok(src.includes("panoramicAttenuationWeight"), `${label} shader must include Beer-Lambert attenuation`);
 			assert.ok(src.includes("gWeight = exp(-(factor * factor) * invTwoSigmaSq)"), `${label} shader must apply Gaussian trough weights`);
 			assert.ok(src.includes("u_projectionMode == 1 || u_projectionMode == 4"), `${label} shader must support ray_sum and film_opg`);
+			assert.ok(src.includes("u_projectionMode == 1 || u_projectionMode == 4 || u_projectionMode == 5"), `${label} shader must apply soft film tone to slice mode too`);
 			assert.ok(src.includes("u_projectionMode == 5"), `${label} shader must support 1-tap thin curved slice mode`);
 			assert.ok(src.includes("0.65 * beerHU + 0.35 * tissueAvg"), `${label} shader must keep ray_sum at 0% MIP`);
 			assert.ok(src.includes("0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU"), `${label} shader must cap film_opg at 15% hybrid peak`);
 			assert.ok(src.includes("log(1.0 + 4.0 * tAir) / log(5.0)"), `${label} shader must include strictly monotonic soft air/sinus toe`);
-			assert.ok(src.includes("coringThresh"), `${label} shader must apply coring dead-zone`);
+			assert.ok(src.includes("coringThresh = 22.0"), `${label} shader must apply coring dead-zone matching CPU (22 HU)`);
 			assert.ok(src.includes("metalFade"), `${label} shader must apply metal sharpening guard`);
 			assert.ok(!src.includes("0.58 * gPeakHU"), `${label} shader must remove cyst-masking 58% peak blend`);
 			assert.ok(!src.includes("0.7 * maxVal + 0.3 * max(0.0, avgHU)"), `${label} shader must remove legacy 70% MIP blend`);
+		}
+	});
+
+	it("keeps auto-exposure immune to extreme +21k HU metal spikes and handles unsigned/flat volumes safely", () => {
+		const n = 10000;
+		const field = new Float32Array(n);
+		for (let i = 0; i < n; i++) {
+			const frac = i / n;
+			if (frac < 0.2) field[i] = -1000; // vacuum
+			else if (frac < 0.3) field[i] = -350; // sinus mucosa
+			else if (frac < 0.99) field[i] = 100 + ((frac - 0.3) / 0.69) * 1900; // soft -> bone -> enamel
+			else field[i] = 21500; // extreme metal artifact spike (like CT2/CT3)
+		}
+		const ae = computeAutoExposureForPanoramicHu(field, n, { mode: "ray_sum" });
+		assert.ok(ae !== null, "Auto-exposure must produce valid parameters on metal-spike volume");
+		assert.ok(ae.windowWidth >= 950 && ae.windowWidth <= 4200, `WW (${ae.windowWidth}) must stay in safe clinical range`);
+		assert.ok(ae.windowLevel >= 300 && ae.windowLevel <= 1800, `WL (${ae.windowLevel}) must not explode toward +6000 HU`);
+		assert.equal(ae.isUncalibratedGreyscale, false);
+
+		// Uncalibrated unsigned volume [0..4095]
+		const unsignedField = new Float32Array(n);
+		for (let i = 0; i < n; i++) unsignedField[i] = Math.round((i / n) * 4095);
+		const aeU = computeAutoExposureForPanoramicHu(unsignedField, n, { mode: "film_opg" });
+		assert.ok(aeU !== null && aeU.isUncalibratedGreyscale, "Must detect uncalibrated unsigned greyscale");
+		assert.ok(aeU.airCutoffHU > 0 && aeU.windowWidth >= 400, "Must adapt air cutoff and WW for unsigned CT");
+
+		// Uniform synthetic phantom must safely return null
+		const flat = new Float32Array(n).fill(500);
+		assert.equal(computeAutoExposureForPanoramicHu(flat, n, { mode: "ray_sum" }), null);
+	});
+
+	it("applies separable local microcontrast without fogging vacuum, boosting sinus noise, or clipping metal", () => {
+		const w = 40;
+		const h = 40;
+		const rgba = new Uint8ClampedArray(w * h * 4);
+		for (let r = 0; r < h; r++) {
+			for (let c = 0; c < w; c++) {
+				let v = 110; // bone midtone
+				if (r < 5) v = 0; // pure vacuum
+				else if (r < 12) v = 12; // sinus air toe
+				else if (r >= 32) v = 240; // bright metallic crown
+				else if (r >= 18 && r <= 24 && c >= 16 && c <= 22) v = 78; // focal cyst/defect
+				const idx = (r * w + c) * 4;
+				rgba[idx] = v;
+				rgba[idx + 1] = v;
+				rgba[idx + 2] = v;
+				rgba[idx + 3] = 255;
+			}
+		}
+		applyPanoramicLocalContrastRgba(rgba, w, h, 0.30);
+		assert.equal(rgba[(1 * w + 20) * 4], 0, "External vacuum must remain strictly #000");
+		assert.equal(rgba[(8 * w + 20) * 4], 12, "Sinus air toe must remain unboosted");
+		assert.ok((rgba[(35 * w + 20) * 4] ?? 0) <= 246, "Metal highlights must never clip above ceiling 246");
+		assert.ok((rgba[(21 * w + 19) * 4] ?? 100) < 78, "Local radiolucent defect must deepen for better visibility");
+		assert.ok((rgba[(21 * w + 10) * 4] ?? 0) >= 110, "Adjacent trabecular bone must stay bright/crisp");
+	});
+
+	it("returns pure black vacuum for out-of-volume Z slices in CPU path matching WebGL2 shader guards", () => {
+		const volume = createEmptyCbctVolume(40, 40, 16, 0.5, 900);
+		volume.originMm = { x: -10, y: -10, z: -4 };
+		const curve = buildDentalArchCurve(
+			[
+				{ toothFdi: "46", positionMm: { x: -5, y: 0 }, labelRu: "46" },
+				{ toothFdi: "41", positionMm: { x: 0, y: 4 }, labelRu: "41" },
+				{ toothFdi: "36", positionMm: { x: 5, y: 0 }, labelRu: "36" },
+			],
+			"mandible",
+			8.0,
+			0.0,
+		);
+		for (const mode of ["ray_sum", "film_opg", "slice"] as const) {
+			const res = reconstructPanoramicView(volume, curve, {
+				widthPx: 32,
+				heightPx: 40,
+				heightMm: 20, // extends well beyond volume z [-4..+3.5 mm]
+				centerZMm: 0,
+				projectionMode: mode,
+			});
+			// Top row (z = +10 mm) and bottom row (z = -9.5 mm) are strictly outside the volume
+			const topLuma = res.pixelData[16 * 4] ?? 255;
+			const botLuma = res.pixelData[((res.heightPx - 1) * res.widthPx + 16) * 4] ?? 255;
+			const midLuma = res.pixelData[(Math.floor(res.heightPx / 2) * res.widthPx + 16) * 4] ?? 0;
+			assert.equal(topLuma, 0, `${mode}: out-of-bounds top row must be #000 (got ${topLuma})`);
+			assert.equal(botLuma, 0, `${mode}: out-of-bounds bottom row must be #000 (got ${botLuma})`);
+			assert.ok(midLuma > 0, `${mode}: interior bone row must remain visible (got ${midLuma})`);
 		}
 	});
 });
