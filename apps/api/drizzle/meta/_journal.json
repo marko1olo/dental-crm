@@ -659,6 +659,13 @@
       "when": 1798918000000,
       "tag": "0349_s11_rls_policies_forward_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798919000000,
+      "tag": "0350_fix_restrictive_only_rls_policies",
+      "breakpoints": true
     }
   ]
 }
