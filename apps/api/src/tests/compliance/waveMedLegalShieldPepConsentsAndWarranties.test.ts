@@ -330,7 +330,7 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 		assert.equal(signRes.statusCode, 200, signRes.body);
 		assert.equal(signRes.json().status, "issued");
 
-		const [sigRow] = await withFixtureTenant(ORG_A_ID, async (tx) =>
+		const sigRows = await withFixtureTenant(ORG_A_ID, async (tx) =>
 			tx
 				.select()
 				.from(documentSignatures)
@@ -341,8 +341,15 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 					),
 				),
 		);
+		assert.equal(sigRows.length, 1, "Draft PEP signing must insert exactly one document_signatures row");
+		const [sigRow] = sigRows;
 		assert.ok(sigRow);
 		assert.equal(sigRow.signatureType, "pep_sms");
+		assert.equal(sigRow.legalSignatureClass, "pep_63fz_sms");
+		assert.equal(sigRow.verificationLevel, "verified_sms_otp");
+		assert.ok(sigRow.pepCodeHash);
+		assert.ok(sigRow.smsOutboxId);
+		assert.ok(sigRow.auditEventId);
 
 		const [auditRow] = await withFixtureTenant(ORG_A_ID, async (tx) =>
 			tx

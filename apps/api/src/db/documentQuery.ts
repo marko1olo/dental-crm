@@ -423,6 +423,12 @@ export async function issueGeneratedDocumentInDb(
 		signatureAttestation?: DocumentIssueSignatureAttestation;
 		signatureSvg?: string | null;
 		signatureType?: "pep_canvas" | "pep_sms" | "ukep_cryptopro" | "paper_scanned" | undefined;
+		/**
+		 * Когда вызывающий сам пишет расширенную запись подписи через
+		 * `recordUnifiedDocumentSignatureInTx`, базовую вставку в `document_signatures`
+		 * нужно пропустить, чтобы не создавать дубль строки.
+		 */
+		skipSignatureInsert?: boolean | undefined;
 		taxPaymentSnapshot?: TaxPaymentSnapshot | null;
 		taxXmlSourceSnapshot?: TaxXmlSourceSnapshot | null;
 		taxXmlSnapshot?: TaxXmlSnapshot | null;
@@ -495,6 +501,7 @@ export async function issueGeneratedDocumentInDb(
 				and(
 					eq(schema.generatedDocuments.organizationId, organizationId),
 					eq(schema.generatedDocuments.id, documentId),
+					eq(schema.generatedDocuments.status, "draft"),
 				),
 			)
 			.returning();
@@ -505,7 +512,10 @@ export async function issueGeneratedDocumentInDb(
 			writeIssuedDocumentSnapshot(existing.id, options.snapshotHtml);
 		}
 
-		if (options.signatureAttestation || options.signatureSvg) {
+		if (
+			!options.skipSignatureInsert &&
+			(options.signatureAttestation || options.signatureSvg)
+		) {
 			await client.insert(schema.documentSignatures).values({
 				organizationId,
 				documentId: updated.id,

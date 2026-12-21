@@ -418,6 +418,13 @@ describe("Red Team Domain 21: Watermark & Simple Electronic Signature (ПЭП 63
 					.where(and(eq(documentSignatures.organizationId, ORG_ID), eq(documentSignatures.documentId, DRAFT_DOC_ID))),
 			);
 			assert.strictEqual(sigRows.length, 1);
+			const [savedSig] = sigRows;
+			assert.ok(savedSig);
+			assert.strictEqual(savedSig.signatureType, "pep_sms");
+			assert.strictEqual(savedSig.legalSignatureClass, "pep_63fz_sms");
+			assert.strictEqual(savedSig.verificationLevel, "verified_sms_otp");
+			assert.ok(savedSig.pepCodeHash, "Единственная строка подписи должна содержать pepCodeHash");
+			assert.ok(savedSig.auditEventId, "Единственная строка подписи должна содержать auditEventId");
 
 			// Повторное использование того же OTP отклоняется (anti-replay)
 			const replayRes = await app.inject({

@@ -345,7 +345,7 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const prep = await runReadTx(async (tx) => {
-				const existing = await getDocumentById(orgId, id);
+				const existing = await getDocumentById(orgId, id, tx);
 				if (!existing) {
 					return { ok: false as const, status: 404, body: apiError("Документ не найден") };
 				}
@@ -380,7 +380,7 @@ export async function register(app: FastifyInstance) {
 					};
 				}
 
-				const patient = await getPatientByIdFromDb(orgId, existing.patientId);
+				const patient = await getPatientByIdFromDb(orgId, existing.patientId, tx);
 				if (!patient) {
 					return { ok: false as const, status: 404, body: apiError("Пациент не найден") };
 				}
@@ -419,7 +419,7 @@ export async function register(app: FastifyInstance) {
 				const protoHeader = readHeaderString(request.headers["x-forwarded-proto"]) ?? "http";
 				const hostHeader = readHeaderString(request.headers.host) ?? "127.0.0.1:4100";
 				const renderContext = {
-					...(await resolveDocumentRenderContext(orgId, existing.patientId)),
+					...(await resolveDocumentRenderContext(orgId, existing.patientId, request.log)),
 					origin: `${protoHeader}://${hostHeader}`,
 				};
 
@@ -582,19 +582,27 @@ export async function register(app: FastifyInstance) {
 						renderContext,
 					);
 
-					await issueGeneratedDocumentInDb(orgId, id, {
+					const issuedDoc = await issueGeneratedDocumentInDb(orgId, id, {
 						issuedByUserId: identity.userId ?? null,
 						issuedAt: effectiveSignedAt,
 						snapshotHtml: issuedHtml,
 						signatureAttestation,
 						signatureSvg: effectiveSignatureSvg,
 						signatureType: effectiveSignatureType,
+						skipSignatureInsert: true,
 						tx,
 					});
-					const draftDocSha256 = crypto
-						.createHash("sha256")
-						.update(issuedHtml, "utf8")
-						.digest("hex");
+					if (!issuedDoc) {
+						return {
+							ok: false as const,
+							statusCode: 409,
+							error: "Conflict",
+							message: "Документ уже подписан или аннулирован. Повторное подписание запрещено.",
+						};
+					}
+					const draftDocSha256 =
+						issuedDoc.issuedSnapshotSha256 ||
+						crypto.createHash("sha256").update(issuedHtml, "utf8").digest("hex");
 					await recordUnifiedDocumentSignatureInTx(tx, {
 						organizationId: orgId,
 						documentId: existing.id,
