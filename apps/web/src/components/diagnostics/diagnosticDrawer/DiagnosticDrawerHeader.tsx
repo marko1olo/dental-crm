@@ -20,9 +20,8 @@ export const DiagnosticDrawerHeader: React.FC<DiagnosticDrawerHeaderProps> = ({ 
 				onClick={onClose}
 				title="Закрыть (Esc)"
 				aria-label="Закрыть панель диагностики"
-			>
-				<X size={20} />
-			</DenteButton>
+				leftIcon={<X size={20} className="w-4 h-4 shrink-0 text-current" />}
+			/>
 		</div>
 	);
 };

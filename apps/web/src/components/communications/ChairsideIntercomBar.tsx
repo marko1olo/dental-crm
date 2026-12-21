@@ -48,9 +48,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 						className="!rounded-l-none !border-0 !border-l !border-[var(--teal)]/30 !px-2.5"
 						title="Выбрать повод вызова ассистента по клинической специальности"
 						aria-label="Выбрать повод вызова ассистента"
-					>
-						<ChevronDown className="w-4 h-4 shrink-0" />
-					</DenteButton>
+						leftIcon={<ChevronDown className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 				<ChairsideAssistantReasonsDropdown
 					isOpen={pingState.showReasonsDropdown} onSelectReason={pingState.handlePing}

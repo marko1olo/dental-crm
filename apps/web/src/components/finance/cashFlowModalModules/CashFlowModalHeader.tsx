@@ -56,9 +56,8 @@ export const CashFlowModalHeader: React.FC<CashFlowModalHeaderProps> = ({
 				className="!w-9 !h-9 !p-0"
 				title="Закрыть"
 				aria-label="Закрыть"
-			>
-				<X className="w-4 h-4 shrink-0" aria-hidden="true" />
-			</DenteButton>
+				leftIcon={<X className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+			/>
 		</div>
 	);
 };

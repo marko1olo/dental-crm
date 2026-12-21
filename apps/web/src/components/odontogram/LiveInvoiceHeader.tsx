@@ -37,9 +37,8 @@ export const LiveInvoiceHeader: React.FC<LiveInvoiceHeaderProps> = ({
 				className="!px-2 shrink-0"
 				title="Скрыть смету"
 				aria-label="Закрыть смету"
-			>
-				<X className="w-4 h-4 shrink-0" />
-			</DenteButton>
+				leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+			/>
 		</div>
 	);
 };

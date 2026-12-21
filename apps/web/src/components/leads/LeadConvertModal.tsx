@@ -173,9 +173,8 @@ export const LeadConvertModal: React.FC<LeadConvertModalProps> = ({
 						onClick={onClose}
 						className="!w-8 !h-8 !px-0"
 						aria-label="Закрыть"
-					>
-						<X className="w-4 h-4" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 
 				{/* Переключатель режима конверсии */}

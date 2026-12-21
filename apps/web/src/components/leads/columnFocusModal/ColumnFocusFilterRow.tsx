@@ -55,11 +55,10 @@ export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={() => onSearchQueryChange("")}
-							className="w-6 h-6 min-h-0 px-0"
+							className="w-6 h-6 min-h-0 min-w-0 px-0"
 							aria-label="Очистить поиск"
-						>
-							<X className="w-3 h-3" />
-						</DenteButton>
+							leftIcon={<X className="w-3 h-3 shrink-0 text-current" />}
+						/>
 					) : undefined
 				}
 				aria-label="Поиск по имени, телефону или жалобе"

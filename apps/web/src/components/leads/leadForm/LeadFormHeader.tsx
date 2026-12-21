@@ -55,9 +55,8 @@ export const LeadFormHeader: React.FC<LeadFormHeaderProps> = ({
 					onClick={onClose}
 					className="!w-8 !h-8 !px-0"
 					aria-label="Закрыть модальное окно"
-				>
-					<X className="w-5 h-5" />
-				</DenteButton>
+					leftIcon={<X className="w-5 h-5 shrink-0 text-current" />}
+				/>
 			</div>
 
 			{currentLead && (

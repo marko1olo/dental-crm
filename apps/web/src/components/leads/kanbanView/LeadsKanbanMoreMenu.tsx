@@ -43,9 +43,8 @@ export const LeadsKanbanMoreMenu: React.FC<LeadsKanbanMoreMenuProps> = ({
 				aria-label="Дополнительные функции воронки"
 				data-testid="btn-leads-more-menu"
 				title="Дополнительные функции воронки"
-			>
-				<MoreHorizontal className="w-4 h-4" />
-			</DenteButton>
+				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" />}
+			/>
 
 			{isMenuOpen && (
 				<div

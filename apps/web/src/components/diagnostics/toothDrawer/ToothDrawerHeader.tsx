@@ -74,9 +74,8 @@ export const ToothDrawerHeader: React.FC<ToothDrawerHeaderProps> = ({
 					title="Закрыть (Esc)"
 					aria-label="Закрыть контекстную шторку зуба"
 					data-testid="tooth-drawer-close-btn"
-				>
-					<X size={20} />
-				</DenteButton>
+					leftIcon={<X size={20} className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 		</header>
 	);

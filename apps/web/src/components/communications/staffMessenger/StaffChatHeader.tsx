@@ -22,9 +22,8 @@ export const StaffChatHeader: React.FC<StaffChatHeaderProps> = ({
 					className="md:hidden !px-2 shrink-0"
 					title="Назад к каналам"
 					aria-label="Назад к каналам"
-				>
-					<ArrowLeft className="w-4 h-4 shrink-0" />
-				</DenteButton>
+					leftIcon={<ArrowLeft className="w-4 h-4 shrink-0 text-current" />}
+				/>
 
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-2">

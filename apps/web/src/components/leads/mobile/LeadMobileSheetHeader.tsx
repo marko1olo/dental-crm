@@ -47,9 +47,8 @@ export const LeadMobileSheetHeader: React.FC<LeadMobileSheetHeaderProps> = ({
 					className="min-w-[44px] min-h-[44px] !px-0 rounded-full"
 					aria-label="Закрыть детали обращения"
 					data-testid="btn-close-lead-bottom-sheet"
-				>
-					<X className="w-5 h-5" />
-				</DenteButton>
+					leftIcon={<X className="w-5 h-5 shrink-0 text-current" />}
+				/>
 			</div>
 		</>
 	);

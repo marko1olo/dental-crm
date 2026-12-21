@@ -61,9 +61,8 @@ export function CommunicationsChannelFilterBar({
 					data-testid="communications-more-menu-btn"
 					aria-label="Дополнительные действия связи"
 					title="Дополнительные действия: Профосмотры и реколлы, Расписание"
-				>
-					<MoreHorizontal className="w-4 h-4 shrink-0" />
-				</DenteButton>
+					leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" />}
+				/>
 				<CommunicationsMoreMenu
 					isOpen={isMoreMenuOpen} onClose={onCloseMoreMenu}
 					onOpenRecallsHub={onOpenRecallsHub} onGoToSchedule={onGoToSchedule}

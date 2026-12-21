@@ -44,9 +44,8 @@ export const SomaticSafetyPopover: React.FC<SomaticSafetyPopoverProps> = ({
 					onClick={onClose}
 					className="!w-8 !h-8 !p-0"
 					aria-label="Закрыть подсказку"
-				>
-					<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			</div>
 
 			<div className="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-0.5">

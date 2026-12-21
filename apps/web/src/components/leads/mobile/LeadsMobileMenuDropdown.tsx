@@ -41,9 +41,8 @@ export const LeadsMobileMenuDropdown: React.FC<LeadsMobileMenuDropdownProps> = (
 				aria-label="Дополнительные функции воронки"
 				data-testid="mobile-leads-more-btn"
 				title="Дополнительные функции"
-			>
-				<MoreVertical className="w-4 h-4" />
-			</DenteButton>
+				leftIcon={<MoreVertical className="w-4 h-4 shrink-0 text-current" />}
+			/>
 
 			{isOpen && (
 				<div className="leads-mobile-menu-dropdown" role="menu">

@@ -132,9 +132,8 @@ export function WhatsAppQuickBar({
 							title={`Отправить сразу: ${tmpl.label}`}
 							aria-label={`Отправить сразу: ${tmpl.label}`}
 							data-testid={`quick-send-${tmpl.id}`}
-						>
-							<Send size={12} />
-						</DenteButton>
+							leftIcon={<Send size={12} className="w-3.5 h-3.5 shrink-0 text-current" />}
+						/>
 					</div>
 				))}
 			</div>

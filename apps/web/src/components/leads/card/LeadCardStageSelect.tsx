@@ -91,9 +91,8 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 					title={`Перевести на этап: ${NEXT_STAGE_MAP[lead.status]?.label}`}
 					data-testid={`advance-stage-btn-${lead.id}`}
 					aria-label={`Перевести на этап ${NEXT_STAGE_MAP[lead.status]?.label}`}
-				>
-					<ArrowRight className="w-3.5 h-3.5 shrink-0" />
-				</DenteButton>
+					leftIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			) : lead.status === "showed_up" || lead.status === "converted" ? (
 				<span
 					className="h-8 min-h-[32px] w-8 min-w-[32px] rounded-lg text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)] inline-flex items-center justify-center shrink-0"

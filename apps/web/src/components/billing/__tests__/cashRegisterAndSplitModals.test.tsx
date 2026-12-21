@@ -45,19 +45,37 @@ describe("Subagent 4 Inquisitor: CashRegisterStudioModal 54-FZ Operations", () =
 		assert.ok(html.includes('data-testid="display-total-amount-due"'));
 		assert.ok(/12[\s\u00A0]?500(?:[.,]00)?[\s\u00A0]?₽/.test(html));
 
-		// Fast tender tiles
+		// Primary tender tiles (secondary methods live under btn-toggle-more-tenders since UK-3 c0655accd9)
 		assert.ok(html.includes('data-testid="btn-tender-card"'));
 		assert.ok(html.includes('data-testid="btn-tender-sbp"'));
 		assert.ok(html.includes('data-testid="btn-tender-cash"'));
-		assert.ok(html.includes('data-testid="btn-tender-deposit"'));
+		assert.ok(html.includes('data-testid="btn-toggle-more-tenders"'));
 
-		// 54-FZ Delivery options
-		assert.ok(html.includes('data-testid="btn-delivery-paper"'));
-		assert.ok(html.includes('data-testid="btn-delivery-sms"'));
-		assert.ok(html.includes('data-testid="btn-delivery-email"'));
+		// Receipt delivery options are collapsed behind btn-toggle-receipt-options by default (UK-3 c0655accd9)
+		assert.ok(html.includes('data-testid="btn-toggle-receipt-options"'));
+		assert.ok(html.includes("Чек с фискализацией"));
 
 		// Primary submit CTA
 		assert.ok(html.includes('data-testid="btn-submit-checkout-54fz"'));
+
+		// Deposit tender tile & live balance panel render when secondary tenders are expanded via defaultMethod="deposit"
+		const depositHtml = renderToString(
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				mode: "checkout",
+				defaultMethod: "deposit",
+				containerTestId: "cash-register-checkout-modal",
+				submitButtonTestId: "btn-submit-checkout-54fz",
+				totalDueKopecks: 1250000n,
+				patientId: "pat-1",
+				patientName: "Ковалёв Роман Станиславович",
+				patientDepositKopecks: 500000n,
+			})
+		);
+		assert.ok(depositHtml.includes('data-testid="btn-tender-deposit"'), "Deposit tender tile renders when secondary group is expanded");
+		assert.ok(depositHtml.includes('data-testid="deposit-tender-panel"'), "Deposit balance panel renders");
+		assert.ok(/5[\s\u00A0]?000(?:[.,]00)?[\s\u00A0]?₽/.test(depositHtml), "Available deposit balance is displayed");
 	});
 
 	it("contains zero cartoon emojis and zero forced citizen INN requirement (Mandates 8d, 8e)", () => {
@@ -170,9 +188,27 @@ describe("Subagent 4 Inquisitor: SplitPaymentModal Multi-Tender & Auto-Calculati
 			})
 		);
 
-		// Checks that onOpenSplitPayment provides the fast split button
-		assert.ok(html.includes('data-testid="btn-tender-split"'), "Includes fast split button tile");
+		// Checks that onOpenSplitPayment provides the split link and toggle for secondary methods
+		assert.ok(html.includes('data-testid="btn-toggle-more-tenders"'), "Includes toggle to expand secondary tenders");
 		assert.ok(html.includes('data-testid="link-open-split-payment"'), "Includes split payment link");
+
+		// When split is selected, secondary group auto-expands and renders btn-tender-split + split panel
+		const splitHtml = renderToString(
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				mode: "checkout",
+				defaultMethod: "split",
+				containerTestId: "cash-register-checkout-modal",
+				submitButtonTestId: "btn-submit-checkout-54fz",
+				totalDueKopecks: 850000n,
+				patientId: "pat-sbp-cashier",
+				patientName: "Семенова Ольга Павловна",
+				onOpenSplitPayment: () => {},
+			})
+		);
+		assert.ok(splitHtml.includes('data-testid="btn-tender-split"'), "Includes fast split button tile when expanded");
+		assert.ok(splitHtml.includes('data-testid="split-tender-panel"'), "Includes split tender panel when active");
 	});
 });
 

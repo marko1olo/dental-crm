@@ -64,9 +64,8 @@ export const CashReceiptModalHeader: React.FC<CashReceiptModalHeaderProps> = ({
 					className="!w-8 !h-8 !p-0 shrink-0"
 					aria-label="Закрыть окно чека"
 					data-testid="btn-close-receipt-modal"
-				>
-					<X className="w-4 h-4 shrink-0" aria-hidden="true" />
-				</DenteButton>
+					leftIcon={<X className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+				/>
 			</div>
 		</div>
 	);

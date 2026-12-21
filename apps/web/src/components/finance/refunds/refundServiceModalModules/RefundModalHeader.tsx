@@ -35,9 +35,8 @@ export const RefundModalHeader: React.FC<RefundModalHeaderProps> = ({
 				onClick={onClose}
 				className="!px-2"
 				aria-label="Закрыть"
-			>
-				<X className="w-4 h-4 shrink-0" />
-			</DenteButton>
+				leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+			/>
 		</div>
 	);
 };

@@ -55,12 +55,11 @@ export const ColumnFocusTableNameCell: React.FC<
 					e.stopPropagation();
 					onEditLead(lead);
 				}}
-				className="!w-6 !h-6 !min-h-0 !px-0 text-[var(--muted)] hover:text-[var(--primary)]"
+				className="!w-6 !h-6 !min-h-0 !min-w-0 !px-0 text-[var(--muted)] hover:text-[var(--primary)]"
 				title="Редактировать"
 				aria-label="Редактировать обращение"
-			>
-				<Edit2 className="w-3 h-3" />
-			</DenteButton>
+				leftIcon={<Edit2 className="w-3 h-3 shrink-0 text-current" />}
+			/>
 		</div>
 	);
 };

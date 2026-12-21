@@ -110,9 +110,8 @@ export const ColumnFocusBulkActionBar: React.FC<
 					className="expanded-focus-bulk-cancel-btn !px-1.5"
 					title="Снять выделение"
 					aria-label="Снять выделение"
-				>
-					<X className="w-3.5 h-3.5" />
-				</DenteButton>
+					leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+				/>
 			</div>
 		</div>
 	);

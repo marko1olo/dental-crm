@@ -61,9 +61,8 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 							data-testid={`quick-schedule-lead-btn-${lead.id}`}
 							title="Запись на завтра в 10:00"
 							aria-label="Записать на приём на завтра"
-						>
-							<Zap className="w-3.5 h-3.5 text-[var(--ink)]" />
-						</DenteButton>
+							leftIcon={<Zap className="w-3.5 h-3.5 shrink-0 text-current" />}
+						/>
 					)}
 				</div>
 			)}

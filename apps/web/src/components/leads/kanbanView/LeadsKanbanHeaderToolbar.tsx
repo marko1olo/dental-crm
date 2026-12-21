@@ -50,12 +50,11 @@ export const LeadsKanbanHeaderToolbar: React.FC<
 							<DenteButton
 								variant="ghost"
 								size="sm"
-								className="w-6 h-6 min-h-0 px-0"
+								className="w-6 h-6 min-h-0 min-w-0 px-0"
 								onClick={() => setSearchQuery("")}
 								aria-label="Очистить поиск"
-							>
-								<X className="w-3.5 h-3.5" />
-							</DenteButton>
+								leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+							/>
 						) : undefined
 					}
 					aria-label="Поиск по имени или телефону"

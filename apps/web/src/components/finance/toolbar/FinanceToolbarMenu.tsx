@@ -90,9 +90,8 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 				title="Дополнительные финансовые отчёты и документы"
 				aria-label="Дополнительные действия"
 				aria-expanded={p.isFinanceOptionsOpen}
-			>
-				<MoreHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-			</DenteButton>
+				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+			/>
 			{p.isFinanceOptionsOpen && (
 				<div
 					className="absolute right-0 top-full mt-1 w-56 py-1.5 px-1 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-lg z-50 flex flex-col gap-1 text-left"

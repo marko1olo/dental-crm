@@ -86,9 +86,8 @@ export const LoungeHeader: React.FC<LoungeHeaderProps> = ({
 					className="lounge-icon-btn"
 					title="Вернуться в расписание клиники"
 					aria-label="Выход в CRM"
-				>
-					<LogOut size={18} />
-				</DenteButton>
+					leftIcon={<LogOut size={18} className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 		</header>
 	);

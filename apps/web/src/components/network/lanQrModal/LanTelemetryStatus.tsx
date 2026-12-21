@@ -56,13 +56,14 @@ export const LanTelemetryStatus: React.FC<LanTelemetryStatusProps> = ({
 				title="Обновить QR-код"
 				aria-label="Обновить QR-код"
 				className="min-h-[44px] min-w-[44px] px-2.5"
-			>
-				<RefreshCw
-					className={`w-4 h-4 shrink-0 ${
-						isRefreshing ? "animate-spin text-[var(--teal,#0d9488)]" : ""
-					}`}
-				/>
-			</DenteButton>
+				leftIcon={
+					<RefreshCw
+						className={`w-4 h-4 shrink-0 ${
+							isRefreshing ? "animate-spin text-[var(--teal,#0d9488)]" : "text-current"
+						}`}
+					/>
+				}
+			/>
 		</div>
 	);
 };

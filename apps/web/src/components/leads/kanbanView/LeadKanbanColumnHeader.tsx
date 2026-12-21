@@ -60,9 +60,8 @@ export const LeadKanbanColumnHeader: React.FC<LeadKanbanColumnHeaderProps> = ({
 						title={`Распахнуть этап «${col.label}»`}
 						aria-label={`Распахнуть этап ${col.label}`}
 						data-testid={`expand-column-${col.id}`}
-					>
-						<Maximize2 className="w-3.5 h-3.5" />
-					</DenteButton>
+						leftIcon={<Maximize2 className="w-3.5 h-3.5 shrink-0 text-current" />}
+					/>
 				</div>
 			</div>
 			<div

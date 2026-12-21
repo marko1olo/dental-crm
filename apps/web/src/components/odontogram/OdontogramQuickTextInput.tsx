@@ -130,9 +130,8 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 								className="!px-1.5"
 								title="Очистить ввод"
 								aria-label="Очистить ввод"
-							>
-								<X className="w-3.5 h-3.5 shrink-0" />
-							</DenteButton>
+								leftIcon={<X className="w-3.5 h-3.5 shrink-0 text-current" />}
+							/>
 						) : undefined
 					}
 				/>

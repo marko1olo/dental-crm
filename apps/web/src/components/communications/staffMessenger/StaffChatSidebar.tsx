@@ -40,9 +40,8 @@ export const StaffChatSidebar: React.FC<StaffChatSidebarProps> = ({
 					title="Тест звукового оповещения интеркома"
 					aria-label="Тест звука интеркома"
 					className="!px-2"
-				>
-					<Volume2 className="w-4 h-4 shrink-0" />
-				</DenteButton>
+					leftIcon={<Volume2 className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 
 			<div className="flex-1 overflow-y-auto p-3 space-y-4">

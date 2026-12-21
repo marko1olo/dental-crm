@@ -52,12 +52,11 @@ export const LeadCardHeader: React.FC<LeadCardHeaderProps> = ({
 						e.stopPropagation();
 						onEdit(lead);
 					}}
-					className="!w-7 !h-7 !min-h-0 !px-0 text-[var(--muted)]"
+					className="!w-7 !h-7 !min-h-0 !min-w-0 !px-0 text-[var(--muted)]"
 					title="Редактировать обращение"
 					aria-label="Редактировать обращение"
-				>
-					<Edit2 className="w-3.5 h-3.5 opacity-75" />
-				</DenteButton>
+					leftIcon={<Edit2 className="w-3.5 h-3.5 shrink-0 text-current opacity-75" />}
+				/>
 			</div>
 		</div>
 	);

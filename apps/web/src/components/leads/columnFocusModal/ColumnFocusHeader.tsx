@@ -76,9 +76,8 @@ export const ColumnFocusHeader: React.FC<ColumnFocusHeaderProps> = ({
 					title="Закрыть фокус-режим (Esc)"
 					aria-label="Закрыть фокус"
 					data-testid="focus-modal-close-btn"
-				>
-					<X className="w-4 h-4" />
-				</DenteButton>
+					leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 		</header>
 	);
