@@ -5,8 +5,9 @@
  */
 
 import React from "react";
+import { Activity, AlertCircle, FolderOpen, RefreshCw } from "lucide-react";
 import type { TunerParams } from "../cbctTunerTypes";
-import { DenteSlider } from "../../../ui";
+import { DenteButton, DenteSlider } from "../../../ui";
 
 export interface CbctViewportControlsProps {
 	readonly params: TunerParams;
@@ -17,6 +18,11 @@ export interface CbctViewportControlsProps {
 	readonly cursorHU: number | null;
 	readonly axialCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	readonly panoCanvasRef: React.RefObject<HTMLCanvasElement | null>;
+	readonly isLoading?: boolean | undefined;
+	readonly loadStatus?: string | null | undefined;
+	readonly errorMessage?: string | null | undefined;
+	readonly isEmpty?: boolean | undefined;
+	readonly onRetry?: (() => void) | undefined;
 	readonly onAxialWheel: (e: React.WheelEvent<HTMLCanvasElement>) => void;
 	readonly onAxialMouseMove: (e: React.MouseEvent<HTMLCanvasElement>) => void;
 	readonly onAxialMouseLeave: () => void;
@@ -34,6 +40,11 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 	cursorHU,
 	axialCanvasRef,
 	panoCanvasRef,
+	isLoading = false,
+	loadStatus = null,
+	errorMessage = null,
+	isEmpty = false,
+	onRetry,
 	onAxialWheel,
 	onAxialMouseMove,
 	onAxialMouseLeave,
@@ -82,6 +93,58 @@ export const CbctViewportControls: React.FC<CbctViewportControlsProps> = ({
 						className="max-w-full max-h-full object-contain cursor-crosshair shadow-2xl touch-none"
 						data-testid="cbct-tuner-axial-canvas"
 					/>
+					{errorMessage ? (
+						<div
+							className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/90 px-4 text-center"
+							data-testid="cbct-tuner-error-state"
+						>
+							<AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+							<p className="max-w-sm text-sm text-zinc-200">{errorMessage}</p>
+							{onRetry && (
+								<DenteButton
+									variant="secondary"
+									onClick={onRetry}
+									className="bg-zinc-900 border-zinc-700 text-zinc-100 hover:bg-zinc-800"
+									leftIcon={<RefreshCw className="w-4 h-4 shrink-0" />}
+									data-testid="cbct-tuner-retry-btn"
+								>
+									<span>Повторить</span>
+								</DenteButton>
+							)}
+						</div>
+					) : isEmpty ? (
+						<div
+							className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/90 px-4 text-center"
+							data-testid="cbct-tuner-empty-state"
+						>
+							<FolderOpen className="w-5 h-5 text-zinc-400 shrink-0" />
+							<div className="space-y-1 max-w-sm">
+								<p className="text-sm font-medium text-zinc-100">Снимки КТ не найдены</p>
+								<p className="text-xs text-zinc-400">
+									Загрузите исследование КЛКТ в карту пациента или проверьте папку приёма.
+								</p>
+							</div>
+							{onRetry && (
+								<DenteButton
+									variant="secondary"
+									onClick={onRetry}
+									className="bg-zinc-900 border-zinc-700 text-zinc-100 hover:bg-zinc-800"
+									leftIcon={<RefreshCw className="w-4 h-4 shrink-0" />}
+									data-testid="cbct-tuner-refresh-btn"
+								>
+									<span>Обновить список</span>
+								</DenteButton>
+							)}
+						</div>
+					) : isLoading ? (
+						<div
+							className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-black/75 px-4 text-center"
+							data-testid="cbct-tuner-loading-state"
+						>
+							<Activity className="w-5 h-5 text-cyan-400 animate-spin shrink-0" />
+							<span className="text-xs text-zinc-200">{loadStatus || "Загружаем КЛКТ"}</span>
+						</div>
+					) : null}
 				</div>
 
 				{/* Axial Z-Scrubbing Slider Bar */}

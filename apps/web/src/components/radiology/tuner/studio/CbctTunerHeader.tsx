@@ -14,10 +14,13 @@ import {
 	Sliders,
 	X,
 } from "lucide-react";
-import { TUNER_PATIENTS } from "../useCbctTunerData";
+import type { TunerPatientOption } from "../useCbctTunerData";
 import { DenteButton, DenteSelect } from "../../../ui";
 
 export interface CbctTunerHeaderProps {
+	readonly patients?: readonly TunerPatientOption[] | undefined;
+	readonly isPatientsLoading?: boolean | undefined;
+	readonly patientsError?: string | null | undefined;
 	readonly selectedPatientId: string;
 	readonly onSelectPatientId: (id: string) => void;
 	readonly mobileSection: "slices" | "controls";
@@ -32,6 +35,9 @@ export interface CbctTunerHeaderProps {
 }
 
 export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
+	patients = [],
+	isPatientsLoading = false,
+	patientsError = null,
 	selectedPatientId,
 	onSelectPatientId,
 	mobileSection,
@@ -44,6 +50,14 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 	attachFeedback,
 	onClose,
 }) => {
+	const selectPlaceholder = isPatientsLoading
+		? "Загружаем снимки"
+		: patientsError
+			? "Список недоступен"
+			: patients.length === 0
+				? "Снимки не найдены"
+				: "Выберите снимок КЛКТ";
+
 	return (
 		<header className="h-12 border-b border-zinc-800 bg-zinc-950/95 px-2 sm:px-3 flex items-center justify-between shrink-0 backdrop-blur-md gap-1.5 z-20">
 			{/* Left: 3D Badge + Patient Selector */}
@@ -59,7 +73,8 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					<DenteSelect
 						ariaLabel="Выбор пациента КЛКТ"
 						value={selectedPatientId}
-						options={TUNER_PATIENTS.map((p) => ({
+						placeholder={selectPlaceholder}
+						options={patients.map((p) => ({
 							value: p.id,
 							label: p.name,
 						}))}

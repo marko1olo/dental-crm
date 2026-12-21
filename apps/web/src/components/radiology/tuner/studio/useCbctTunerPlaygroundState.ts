@@ -23,7 +23,7 @@ import {
 } from "../cbctTunerSliceEngine";
 import { useCbctTunerData } from "../useCbctTunerData";
 
-export function useCbctTunerPlaygroundState(initialPatientId = "zakharov") {
+export function useCbctTunerPlaygroundState(initialPatientId = "") {
 	const [params, setParams] = useState<TunerParams>(DEFAULT_TUNER_PARAMS);
 	const [viewLayout, setViewLayout] = useState<"stacked" | "columns">("stacked");
 	const [mobileSection, setMobileSection] = useState<"slices" | "controls">("slices");
@@ -33,11 +33,19 @@ export function useCbctTunerPlaygroundState(initialPatientId = "zakharov") {
 	const touchStartRef = useRef<{ clientY: number; startZ: number } | null>(null);
 
 	const {
+		patients,
+		isPatientsLoading,
+		patientsError,
 		selectedPatientId,
 		setSelectedPatientId,
 		volume,
 		archCurve,
 		recommendedZIndex,
+		isLoading,
+		loadStatus,
+		volumeError,
+		reloadPatients,
+		reloadPatient,
 	} = useCbctTunerData(initialPatientId);
 
 	const axialCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -229,6 +237,14 @@ export function useCbctTunerPlaygroundState(initialPatientId = "zakharov") {
 		attachFeedback,
 		cursorHU,
 		setCursorHU,
+		patients,
+		isPatientsLoading,
+		patientsError,
+		isVolumeLoading: isLoading,
+		loadStatus,
+		volumeError,
+		reloadPatients,
+		reloadPatient,
 		selectedPatientId,
 		setSelectedPatientId,
 		axialCanvasRef,

@@ -33,6 +33,13 @@ export const CbctTunerPlayground: React.FC<CbctTunerPlaygroundProps> = ({
 
 	if (!isOpen) return null;
 
+	const combinedError = state.patientsError || state.volumeError;
+	const isEmptyPatients =
+		!state.isPatientsLoading && !state.patientsError && state.patients.length === 0;
+	const handleRetry = state.patientsError || isEmptyPatients
+		? state.reloadPatients
+		: state.reloadPatient;
+
 	return (
 		<div
 			id={`cbct-tuner-playground-${playgroundId}`}
@@ -45,6 +52,9 @@ export const CbctTunerPlayground: React.FC<CbctTunerPlaygroundProps> = ({
 			className="fixed inset-0 z-[100] flex flex-col bg-black text-zinc-100 select-none overflow-hidden font-sans cbct-dark-cockpit"
 		>
 			<CbctTunerHeader
+				patients={state.patients}
+				isPatientsLoading={state.isPatientsLoading}
+				patientsError={state.patientsError}
 				selectedPatientId={state.selectedPatientId}
 				onSelectPatientId={state.setSelectedPatientId}
 				mobileSection={state.mobileSection}
@@ -77,6 +87,11 @@ export const CbctTunerPlayground: React.FC<CbctTunerPlaygroundProps> = ({
 						cursorHU={state.cursorHU}
 						axialCanvasRef={state.axialCanvasRef}
 						panoCanvasRef={state.panoCanvasRef}
+						isLoading={state.isPatientsLoading || state.isVolumeLoading}
+						loadStatus={state.isPatientsLoading ? "Загружаем список снимков" : state.loadStatus}
+						errorMessage={combinedError}
+						isEmpty={isEmptyPatients}
+						onRetry={handleRetry}
 						onAxialWheel={state.handleAxialWheel}
 						onAxialMouseMove={state.handleAxialMouseMove}
 						onAxialMouseLeave={() => state.setCursorHU(null)}
