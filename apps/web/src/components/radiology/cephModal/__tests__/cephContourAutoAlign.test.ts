@@ -15,12 +15,19 @@ import {
 import {
 	DEFAULT_MAX_CONTOUR_POINTS,
 	DRAFT_PLACEMENT_NOTICE_RU,
+	ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS,
+	ORAXIS_NORMALIZED_SKULL_CONTOUR_SN,
 	computeContourDraftLandmarks,
 	estimateCranialBaseFromContour,
 	extractSagittalBoneContourPoints,
+	toYDownScreenMmPoint,
 	unprojectFromSellaNasionBasis,
 	type CephPixelImageInput,
 } from "../cephContourAutoAlign";
+import {
+	ORAXIS_CEPH_TEMPLATE_EDGES_MM,
+	ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM,
+} from "../index";
 import { CephQualityAndWhatIfPanel } from "../CephQualityAndWhatIfPanel";
 import { CephalometricAnalysisModal } from "../../CephalometricAnalysisModal";
 
@@ -331,5 +338,93 @@ describe("cephContourAutoAlign: offline S->N contour draft placement", () => {
 		assert.ok(modalHtml.includes("0.390 мм/пикс."));
 		assert.equal(modalHtml.includes("нейросеть"), false);
 		assert.equal(modalHtml.includes("NaN"), false);
+	});
+
+	it("maps MIT Oraxis Y-up landmarks and 1128 contour edges into Y-down S->N basis with exact signs and bilateral midpoints", () => {
+		const p = ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS;
+		assert.ok(p.S && p.N && p.Me && p.A && p.B && p.Go && p.Po && p.Or && p.Co);
+
+		// Basis anchors
+		assert.ok(Math.abs(p.S[0]) < 1e-9 && Math.abs(p.S[1]) < 1e-9);
+		assert.ok(Math.abs(p.N[0] - 1) < 1e-9 && Math.abs(p.N[1]) < 1e-9);
+
+		// Anatomical signs in Y-down S->N basis (+s anterior, +t inferior)
+		assert.ok(p.Me[1] > 0, `Expected Me.t > 0 (inferior), got ${p.Me[1]}`);
+		assert.ok(p.A[1] > 0, `Expected A.t > 0 (inferior), got ${p.A[1]}`);
+		assert.ok(p.B[0] > 0 && p.B[1] > 0, `Expected B anterior-inferior, got [${p.B[0]}, ${p.B[1]}]`);
+		assert.ok(p.B[1] > p.A[1], `Expected B inferior to A (B.t > A.t), got B.t=${p.B[1]}, A.t=${p.A[1]}`);
+		assert.ok(p.Go[0] < 0, `Expected Go.s < 0 (posterior), got ${p.Go[0]}`);
+		assert.ok(p.Go[1] > 0, `Expected Go.t > 0 (inferior), got ${p.Go[1]}`);
+		assert.ok(p.Po[0] < 0, `Expected Po.s < 0 (posterior), got ${p.Po[0]}`);
+		assert.ok(p.Po[1] > 0, `Expected Po.t > 0 (inferior), got ${p.Po[1]}`);
+		assert.ok(p.Or[1] > 0, `Expected Or.t > 0 (inferior), got ${p.Or[1]}`);
+		assert.ok(p.Co[0] < 0 && p.Co[1] > 0, `Expected Co posterior-inferior, got [${p.Co[0]}, ${p.Co[1]}]`);
+
+		// Source readonly contour array must remain untouched and match exact count
+		assert.equal(ORAXIS_CEPH_TEMPLATE_EDGES_MM.length, 1128);
+		assert.deepEqual(ORAXIS_CEPH_TEMPLATE_EDGES_MM[0], [-23.67, -109.27]);
+		assert.deepEqual(ORAXIS_CEPH_TEMPLATE_EDGES_MM[1127], [59.83, 44.73]);
+		assert.equal(Object.is(ORAXIS_NORMALIZED_SKULL_CONTOUR_SN, ORAXIS_CEPH_TEMPLATE_EDGES_MM), false);
+
+		// Regression guard: projecting Oraxis raw Y-up coords without inverting Y flips Me above S->N (wrong sign)
+		const wrongUnflippedMe = projectToSellaNasionBasis(
+			ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.Me,
+			ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.S,
+			ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.N,
+		);
+		assert.ok(wrongUnflippedMe && wrongUnflippedMe[1] < 0);
+
+		// Verify exact midpoint averaging for bilateral pairs
+		const sYDown = toYDownScreenMmPoint(ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.S);
+		const nYDown = toYDownScreenMmPoint(ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.N);
+		const pairs = [
+			["Po", ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.PoL, ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.PoR],
+			["Or", ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.OrL, ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.OrR],
+			["Go", ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.GoL, ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.GoR],
+			["Co", ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.CoL, ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.CoR],
+		] as const;
+		for (const [key, left, right] of pairs) {
+			const expected = projectToSellaNasionBasis(
+				toYDownScreenMmPoint([(left[0] + right[0]) / 2, (left[1] + right[1]) / 2]),
+				sYDown,
+				nYDown,
+			);
+			const actual = p[key];
+			assert.ok(expected && actual);
+			assert.ok(Math.abs(actual[0] - expected[0]) < 1e-9, `${key}.s midpoint mismatch`);
+			assert.ok(Math.abs(actual[1] - expected[1]) < 1e-9, `${key}.t midpoint mismatch`);
+		}
+
+		// All 1128 contour edges projected into Y-down S->N basis remain finite and predominantly inferior
+		assert.equal(ORAXIS_NORMALIZED_SKULL_CONTOUR_SN.length, ORAXIS_CEPH_TEMPLATE_EDGES_MM.length);
+		assert.ok(ORAXIS_NORMALIZED_SKULL_CONTOUR_SN.length >= 1000);
+		let inferiorCount = 0;
+		for (const [s, t] of ORAXIS_NORMALIZED_SKULL_CONTOUR_SN) {
+			assert.ok(Number.isFinite(s) && Number.isFinite(t));
+			if (t > 0) inferiorCount += 1;
+		}
+		assert.ok(
+			inferiorCount > ORAXIS_NORMALIZED_SKULL_CONTOUR_SN.length * 0.7,
+			`Expected >70% of skull contour points inferior to S->N, got ${inferiorCount}/${ORAXIS_NORMALIZED_SKULL_CONTOUR_SN.length}`,
+		);
+
+		// Default computeContourDraftLandmarks uses Oraxis template (differs from legacy preset fallback)
+		const oraxisDraft = computeContourDraftLandmarks({
+			frameWidth: 800,
+			frameHeight: 800,
+			sellaAnchor: { x: 260, y: 200 },
+			nasionAnchor: { x: 460, y: 180 },
+		});
+		const presetDraft = computeContourDraftLandmarks({
+			frameWidth: 800,
+			frameHeight: 800,
+			sellaAnchor: { x: 260, y: 200 },
+			nasionAnchor: { x: 460, y: 180 },
+			templateSource: "class_i_preset",
+		});
+		assert.equal(oraxisDraft.ok, true);
+		assert.equal(presetDraft.ok, true);
+		assert.ok(oraxisDraft.landmarks.Me && presetDraft.landmarks.Me);
+		assert.notDeepEqual(oraxisDraft.landmarks.Me, presetDraft.landmarks.Me);
 	});
 });

@@ -32,6 +32,7 @@ import { DaemonScheduler, defaultDaemonScheduler } from "./daemonScheduler.js";
 import {
 	evaluateKraftPackShelfLife,
 	extractRecognizedBrand,
+	formatShiftDateInClinicTz,
 	type KraftPackEvaluationInput,
 	normalizeText,
 	reconcileSurgicalActWithInventory,
@@ -562,5 +563,30 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 			typeof defaultDaemonScheduler.getProactiveAlerts,
 			"function",
 		);
+	});
+
+	test("15. formatShiftDateInClinicTz formats boundary instants strictly in clinic IANA timezone", () => {
+		// 22:30 UTC -> next day in Moscow (UTC+3), Samara (UTC+4), Kaliningrad (UTC+2); same day in UTC
+		const lateNightUtc = new Date("2026-06-15T22:30:00.000Z");
+		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "Europe/Moscow"), "16.06.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "Europe/Samara"), "16.06.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "Europe/Kaliningrad"), "16.06.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "UTC"), "15.06.2026");
+
+		// 21:30 UTC -> next day in Moscow (UTC+3 = 00:30), same day in Kaliningrad (UTC+2 = 23:30) and UTC
+		const moscowRolloverUtc = new Date("2026-06-15T21:30:00.000Z");
+		assert.strictEqual(formatShiftDateInClinicTz(moscowRolloverUtc, "Europe/Moscow"), "16.06.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(moscowRolloverUtc, "Europe/Kaliningrad"), "15.06.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(moscowRolloverUtc, "UTC"), "15.06.2026");
+
+		// Far East rollover + zero-padded DD.MM.YYYY
+		const vladivostokRolloverUtc = new Date("2026-01-05T15:30:00.000Z");
+		assert.strictEqual(formatShiftDateInClinicTz(vladivostokRolloverUtc, "Asia/Vladivostok"), "06.01.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(vladivostokRolloverUtc, "Europe/Moscow"), "05.01.2026");
+
+		// Invalid, empty, or raw numeric offset falls back cleanly to DEFAULT_CLINIC_TIMEZONE (Europe/Moscow)
+		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, ""), "16.06.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "+05:00"), "16.06.2026");
+		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "Invalid/Zone"), "16.06.2026");
 	});
 });

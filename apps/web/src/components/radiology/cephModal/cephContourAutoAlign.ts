@@ -30,6 +30,11 @@ import {
 	evaluateCephLandmarkDoubts,
 	type CephLandmarkDoubt,
 } from "./cephQualityAndWhatIf";
+import {
+	ORAXIS_CEPH_TEMPLATE_EDGES_MM,
+	ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM,
+	type OraxisCephPointMm,
+} from "./oraxisCephTemplateData";
 import { clientLogger } from "../../../services/logging/clientLogger";
 
 export const DEFAULT_MAX_CONTOUR_POINTS = 400;
@@ -101,6 +106,8 @@ export interface CephContourAutoAlignOptions {
 	/** Target pixel dimensions for returned coordinates (e.g. natural image size when buffer is downsampled). */
 	readonly outputWidth?: number | undefined;
 	readonly outputHeight?: number | undefined;
+	/** Proportional template source in S->N basis (default: MIT Oraxis anatomical template + preset fallback for non-Oraxis keys). */
+	readonly templateSource?: "oraxis" | "class_i_preset" | undefined;
 }
 
 export type CephContourAutoAlignErrorCode =
@@ -230,6 +237,79 @@ const NORMALIZED_CLASS_I_SN_PROPORTIONS: Readonly<Partial<Record<LandmarkKey | "
 	}
 	return map;
 })();
+
+/**
+ * Converts an Oraxis template point in mm (`+X` anterior, `+Y` superior)
+ * into Y-down screen orientation (`+Y` inferior) expected by `projectToSellaNasionBasis`.
+ */
+export function toYDownScreenMmPoint(pt: OraxisCephPointMm): Vec2 {
+	return [pt[0], -pt[1]];
+}
+
+function midpointMm(a: OraxisCephPointMm, b: OraxisCephPointMm): OraxisCephPointMm {
+	return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+}
+
+/**
+ * MIT Oraxis anatomical template proportions normalized into the Y-down `S -> N` basis.
+ * Bilateral pairs (`PoL/PoR`, `OrL/OrR`, `GoL/GoR`, `CoL/CoR`) are averaged at their exact midpoints
+ * before Y-inversion and projection.
+ */
+export const ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS: Readonly<Partial<Record<LandmarkKey | "Co", Vec2>>> = (() => {
+	const lm = ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM;
+	const sVec = toYDownScreenMmPoint(lm.S);
+	const nVec = toYDownScreenMmPoint(lm.N);
+
+	const lateralMmEntries: ReadonlyArray<readonly [LandmarkKey | "Co", OraxisCephPointMm]> = [
+		["S", lm.S],
+		["N", lm.N],
+		["ANS", lm.ANS],
+		["PNS", lm.PNS],
+		["A", lm.A],
+		["B", lm.B],
+		["Pog", lm.Pog],
+		["Gn", lm.Gn],
+		["Me", lm.Me],
+		["U1t", lm.UIT],
+		["U1a", lm.UIA],
+		["L1t", lm.LIT],
+		["L1a", lm.LIA],
+		["Po", midpointMm(lm.PoL, lm.PoR)],
+		["Or", midpointMm(lm.OrL, lm.OrR)],
+		["Go", midpointMm(lm.GoL, lm.GoR)],
+		["Co", midpointMm(lm.CoL, lm.CoR)],
+	];
+
+	const map: Partial<Record<LandmarkKey | "Co", Vec2>> = {};
+	for (const [key, mmPt] of lateralMmEntries) {
+		const projected = projectToSellaNasionBasis(toYDownScreenMmPoint(mmPt), sVec, nVec);
+		if (projected) {
+			map[key] = projected;
+		}
+	}
+	return map;
+})();
+
+/**
+ * Hybrid `S -> N` proportions: uses MIT Oraxis anatomical template for all 17 covered
+ * landmarks (13 midline + 4 averaged bilateral pairs) and keeps SSOT Class I preset
+ * ratios for the remaining soft-tissue/cranial keys (`Ba`, `Ar`, `Pt`, `Prn`, `Ls`, `Li`, `Pog_prime`, `Mo`).
+ */
+const HYBRID_ORAXIS_SN_PROPORTIONS: Readonly<Partial<Record<LandmarkKey | "Co", Vec2>>> = {
+	...NORMALIZED_CLASS_I_SN_PROPORTIONS,
+	...ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS,
+};
+
+/**
+ * Normalized 2D sagittal skull contour from MIT Oraxis `ceph_template.npz` (1128 edge points)
+ * transformed into the Y-down `S -> N` basis (`S = [0, 0]`, `N = [1, 0]`, `+t` inferior).
+ */
+export const ORAXIS_NORMALIZED_SKULL_CONTOUR_SN: readonly Vec2[] =
+	normalizeSagittalContourToSellaNasion(
+		ORAXIS_CEPH_TEMPLATE_EDGES_MM.map(toYDownScreenMmPoint),
+		toYDownScreenMmPoint(ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.S),
+		toYDownScreenMmPoint(ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM.N),
+	);
 
 function clamp(value: number, min: number, max: number): number {
 	if (value < min) return min;
@@ -738,6 +818,10 @@ export function computeContourDraftLandmarks(
 	const shouldSnap = Boolean(grid && options.snapToContour !== false);
 	const snapRadiusPx = clamp(Math.round(snLenPx * 0.03), 2, 7);
 	const checkRadiusPx = clamp(Math.round(snLenPx * 0.04), 2, 9);
+	const activeProportions =
+		options.templateSource === "class_i_preset"
+			? NORMALIZED_CLASS_I_SN_PROPORTIONS
+			: HYBRID_ORAXIS_SN_PROPORTIONS;
 
 	for (const key of ALL_PROPOSED_LANDMARK_KEYS) {
 		const existingPt = existing[key];
@@ -762,7 +846,7 @@ export function computeContourDraftLandmarks(
 		} else if (key === "N") {
 			rawVec = nVec;
 		} else {
-			const normPt = NORMALIZED_CLASS_I_SN_PROPORTIONS[key];
+			const normPt = activeProportions[key];
 			if (normPt) {
 				rawVec = unprojectFromSellaNasionBasis(normPt, sVec, nVec);
 			}
@@ -883,7 +967,7 @@ export function computeContourDraftLandmarks(
 	for (const canonKey of CANONICAL_3D_CEPH_LANDMARKS) {
 		const lateralKey = CANONICAL_TO_LATERAL_KEY[canonKey];
 		if (lateralKey === "Co") {
-			const normCo = NORMALIZED_CLASS_I_SN_PROPORTIONS.Co;
+			const normCo = activeProportions.Co;
 			const rawCo = normCo ? unprojectFromSellaNasionBasis(normCo, sVec, nVec) : null;
 			if (rawCo) {
 				const coPt = {

@@ -6,6 +6,7 @@
 export * from "./types";
 export * from "./cephQualityAndWhatIf";
 export * from "./cephContourAutoAlign";
+export * from "./oraxisCephTemplateData";
 export * from "./bilateralCephTableMath";
 export * from "./BilateralCephTable";
 export * from "./useCephLandmarks";

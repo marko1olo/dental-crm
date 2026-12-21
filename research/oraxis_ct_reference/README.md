@@ -49,12 +49,15 @@
 
 ---
 
-## 4. Структура шаблона ТРГ (`ceph_template.npz`)
+## 4. Структура и статус переноса шаблона ТРГ (`ceph_template.npz`)
 
-Архитектурная схема:
-- `edges.npy` (`(1128, 2) float32`): 2D-силуэт костных границ сагиттального профиля черепа в мм, центрированный на **`S` (Sella Turcica) = `(0, 0)`**.
-- **21 точка**: 13 срединных (`S, N, ANS, PNS, A, B, Pog, Gn, Me, UIT, UIA, LIT, LIA`) и **4 билатеральные пары** (`PoL/PoR`, `OrL/OrR`, `GoL/GoR`, `CoL/CoR`).
-- Идея для DENTE CRM (clean-room реализация без нейросети): извлечь сагиттальный контур кости из КЛКТ (Canny / порог градиента в HU) → совместить с собственным открытым/нормативным профилем (ICP / корреляция) → выставить черновые точки → прогнать через наш существующий [`cephQualityAndWhatIf.ts`](../../apps/web/src/components/radiology/cephModal/cephQualityAndWhatIf.ts) для подсветки сомнительных точек.
+Лицензия проверена **21.12.2026**: [`ORAXIS_MIT_LICENSE.txt`](./ORAXIS_MIT_LICENSE.txt) (`SHA-256: af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5`, SPDX: `MIT` с явным разрешением декомпиляции, `Copyright (c) 2026 Владислав Фисенко, Юрий Понык`).
+
+Статус переноса `ceph_template.npz` — **В БОЕВОМ КОДЕ**:
+- [`oraxisCephTemplateData.ts`](../../apps/web/src/components/radiology/cephModal/oraxisCephTemplateData.ts) — сохраняет заголовок MIT, содержит `ORAXIS_CEPH_TEMPLATE_EDGES_MM` (`1128` 2D-точек силуэта костных границ сагиттального профиля в мм, `S = (0, 0)`, `+X` anterior, `+Y` superior) и `ORAXIS_CEPH_TEMPLATE_LANDMARKS_MM` (**21 точка**: 13 срединных `S, N, ANS, PNS, A, B, Pog, Gn, Me, UIT, UIA, LIT, LIA` и **4 билатеральные пары** `PoL/PoR`, `OrL/OrR`, `GoL/GoR`, `CoL/CoR`).
+- Реэкспортируется из [`cephModal/index.ts`](../../apps/web/src/components/radiology/cephModal/index.ts).
+- Подключён по умолчанию в [`cephContourAutoAlign.ts`](../../apps/web/src/components/radiology/cephModal/cephContourAutoAlign.ts) с явной инверсией оси `Y` (`toYDownScreenMmPoint`: `+Y` superior → `+Y` inferior для `projectToSellaNasionBasis`), точным усреднением билатеральных пар (`Po`, `Or`, `Go`, `Co`), экспортом `ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS` и `ORAXIS_NORMALIZED_SKULL_CONTOUR_SN` (`1128` точек) и проверкой через [`cephQualityAndWhatIf.ts`](../../apps/web/src/components/radiology/cephModal/cephQualityAndWhatIf.ts).
+- Покрыт unit-тестами в [`cephContourAutoAlign.test.ts`](../../apps/web/src/components/radiology/cephModal/__tests__/cephContourAutoAlign.test.ts) (знаки `S/N/Me/A/Go/Po/Or/Co`, регрессия знака `Y`, середины билатеральных пар, нормализованный контур).
 
 ---
 
@@ -65,7 +68,7 @@
 3. **P1 — Снимки `shots` для PDF-отчёта** (остаётся в бэклоге).
 4. **P2 — Сравнение движения отдельных зубов (`computeToothMovementDelta`) — В БОЕВОМ КОДЕ:** перенесено в [`cbctVolumeCompare.ts`](../../apps/web/src/components/radiology/mpr/cbctVolumeCompare.ts) вместе с русской сводкой `formatToothMovementDeltaRu`.
 5. **P2 — Отдельная сегментация нижней челюсти** для чистого 3D-вида с ВНЧС и каналом нерва (без черепа и позвоночника).
-6. **P2 — Оффлайн авторасстановка ТРГ по собственному сагиттальному шаблону** (21 точка + билатеральные пары) + валидация через `cephQualityAndWhatIf.ts`.
+6. **P2 — Оффлайн авторасстановка ТРГ по MIT-шаблону Oraxis (`ceph_template.npz`) — В БОЕВОМ КОДЕ:** перенесено в [`oraxisCephTemplateData.ts`](../../apps/web/src/components/radiology/cephModal/oraxisCephTemplateData.ts) (21 точка + 1128 точек контура, MIT `SHA-256: af71f999...`), подключено по умолчанию в [`cephContourAutoAlign.ts`](../../apps/web/src/components/radiology/cephModal/cephContourAutoAlign.ts) + валидация через `cephQualityAndWhatIf.ts` (опциональный `templateSource: "class_i_preset"` оставлен для фолбэка/сравнения).
 7. **P3 — Инженерный UX для Electron:** кольцевой журнал действий без ПДн (`journal-last.jsonl`), откат на предыдущую версию после неудачного обновления, явный индикатор программного WebGL-режима / предупреждение про RDP/VM.
 
 ---

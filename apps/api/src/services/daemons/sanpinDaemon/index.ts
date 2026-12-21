@@ -33,6 +33,7 @@ export {
 
 export {
 	extractRecognizedBrand,
+	formatShiftDateInClinicTz,
 	normalizeText,
 	reconcileSurgicalActWithInventory,
 	runExpensiveMaterialsInventoryAudit,

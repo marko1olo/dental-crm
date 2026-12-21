@@ -29,6 +29,7 @@ export {
 	defaultSanpinDaemonScheduler,
 	evaluateKraftPackShelfLife,
 	extractRecognizedBrand,
+	formatShiftDateInClinicTz,
 	normalizeText,
 	reconcileSurgicalActWithInventory,
 	runExpensiveMaterialsInventoryAudit,

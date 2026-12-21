@@ -7,11 +7,17 @@
  */
 
 import { kopecksToRubles } from "@dental/shared";
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import {
+	clinics,
 	inventoryItems,
 	inventoryTransactions,
 	patientImplantInstallations,
@@ -35,6 +41,19 @@ import { sanpinLogger } from "./logger.js";
  */
 export function normalizeText(text: string | null | undefined): string {
 	return (text ?? "").trim().toLowerCase();
+}
+
+/**
+ * Formats a visit/shift instant as `DD.MM.YYYY` strictly in the clinic's IANA timezone,
+ * falling back to `DEFAULT_CLINIC_TIMEZONE` when missing or invalid.
+ */
+export function formatShiftDateInClinicTz(
+	instant: Date,
+	ianaTz: string = DEFAULT_CLINIC_TIMEZONE,
+): string {
+	const trimmed = typeof ianaTz === "string" ? ianaTz.trim() : "";
+	const safeTz = isValidIanaTimeZone(trimmed) ? trimmed : DEFAULT_CLINIC_TIMEZONE;
+	return formatInClinicTz(instant, safeTz, "DD.MM.YYYY");
 }
 
 /**
@@ -664,6 +683,15 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 				}
 			}
 
+			// Note: `organizations` has no timezone column; resolve from the org's primary clinic row.
+			const [clinicTzRow] = await tx
+				.select({ timezone: clinics.timezone })
+				.from(clinics)
+				.where(eq(clinics.organizationId, scopeOrgId))
+				.orderBy(asc(clinics.createdAt))
+				.limit(1);
+			const orgTz = clinicTzRow?.timezone ?? DEFAULT_CLINIC_TIMEZONE;
+
 			const alerts: InventoryReconciliationAlertItem[] = [];
 			let surgicalActsCount = 0;
 
@@ -692,7 +720,7 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 					patientFullName,
 					doctorId: implantInstalls[0]?.surgeonDoctorId ?? null,
 					doctorName: implantInstalls[0]?.doctorName ?? "Хирург-имплантолог",
-					shiftDate: v.createdAt.toLocaleDateString("ru-RU"),
+					shiftDate: formatShiftDateInClinicTz(v.createdAt, orgTz),
 					implantInstallations: implantInstalls,
 					billedItems,
 				};
