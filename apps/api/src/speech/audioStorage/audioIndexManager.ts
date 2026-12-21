@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { SpeechTranscriptionChunk } from "@dental/shared";
-import { and, desc, eq, like } from "drizzle-orm";
+import { and, asc, desc, eq, like, lte, sql } from "drizzle-orm";
 import { transactionStorage } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import {
-	findInActiveOrganizations,
-	forEachActiveOrganization,
-} from "../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { aiJobs, patients, visits } from "../../db/schema.js";
 import {
 	describeSpeechRecordingIdentity,
@@ -145,11 +142,11 @@ export async function resolveSpeechChunkOrganizationId(scope: {
 	}
 	if (scope.visitId) {
 		const visitId = scope.visitId;
-		const matchedOrgId = await findInActiveOrganizations(async (orgId, tx) => {
+		const matchedOrgId = await withCrossTenantInfra(async (tx) => {
 			const [visit] = await tx
 				.select({ organizationId: visits.organizationId })
 				.from(visits)
-				.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+				.where(eq(visits.id, visitId))
 				.limit(1);
 			return visit?.organizationId ?? null;
 		});
@@ -157,11 +154,11 @@ export async function resolveSpeechChunkOrganizationId(scope: {
 	}
 	if (scope.patientId) {
 		const patientId = scope.patientId;
-		const matchedOrgId = await findInActiveOrganizations(async (orgId, tx) => {
+		const matchedOrgId = await withCrossTenantInfra(async (tx) => {
 			const [patient] = await tx
 				.select({ organizationId: patients.organizationId })
 				.from(patients)
-				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.where(eq(patients.id, patientId))
 				.limit(1);
 			return patient?.organizationId ?? null;
 		});
@@ -393,30 +390,38 @@ export async function restoreSpeechTranscriptionChunks(): Promise<void> {
 	const chunkBudget = maxRestoredChunkCount();
 	const charBudget = maxRestoredTranscriptChars();
 	const storagePathPattern = `${durableRecordingPathPrefix}%`;
-	const orgBatches = await forEachActiveOrganization(
-		async (orgId, tx) =>
+	const restoredRows = await withCrossTenantInfra(async (tx) => {
+		const ranked = tx.$with("ranked_speech_recordings").as(
 			tx
 				.select({
 					inputText: aiJobs.inputText,
 					inputStoragePath: aiJobs.inputStoragePath,
 					updatedAt: aiJobs.updatedAt,
+					recordingRank:
+						sql<number>`row_number() OVER (PARTITION BY ${aiJobs.organizationId} ORDER BY ${aiJobs.updatedAt} DESC, ${aiJobs.id} DESC)`.as(
+							"recording_rank",
+						),
 				})
 				.from(aiJobs)
 				.where(
 					and(
-						eq(aiJobs.organizationId, orgId),
 						eq(aiJobs.kind, durableRecordingJobKind),
 						like(aiJobs.inputStoragePath, storagePathPattern),
 					),
-				)
-				.orderBy(desc(aiJobs.updatedAt))
-				.limit(perOrganizationLimit),
-		{ mode: "read_only" },
-	);
-	const restoredRows = orgBatches
-		.flatMap((entry) => entry.result)
-		.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-		.slice(0, globalRecordingLimit);
+				),
+		);
+		return tx
+			.with(ranked)
+			.select({
+				inputText: ranked.inputText,
+				inputStoragePath: ranked.inputStoragePath,
+				updatedAt: ranked.updatedAt,
+			})
+			.from(ranked)
+			.where(lte(ranked.recordingRank, perOrganizationLimit))
+			.orderBy(asc(ranked.recordingRank), desc(ranked.updatedAt))
+			.limit(globalRecordingLimit);
+	});
 
 	const chunksList = getSpeechTranscriptionChunks();
 	const durableKeys = getDurableChunkKeys();

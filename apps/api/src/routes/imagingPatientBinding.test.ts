@@ -20,7 +20,11 @@ import { evaluatePatientMatchCandidates } from "./imaging/fioBinding/bindingOrch
 import { registerStudiesRoutes } from "./imaging/studiesRoutes.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { STAFF_TOKEN_HEADER } from "../security/identity.js";
+import {
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { invalidateRoleMatrixCache } from "../security/permissionsModules/permissionGuards.js";
 import { db, dbRaw } from "../db/client.js";
 import * as schema from "../db/schema.js";
 
@@ -30,15 +34,18 @@ process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 
 const ORG_ID = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
+const USER_ID = "11111111-1111-1111-1111-111111111111";
+const SESSION_ID = "22222222-2222-4222-8222-222222222222";
 const PATIENT_ID = "55555555-5555-5555-5555-555555555555";
 const STUDY_ID = "99999999-9999-9999-9999-999999999999";
 
-function createAuthHeader(): Record<string, string> {
+function createAuthHeader(role = "doctor", sessionId = SESSION_ID): Record<string, string> {
 	const token = signToken(
 		{
-			userId: "11111111-1111-1111-1111-111111111111",
+			userId: USER_ID,
 			organizationId: ORG_ID,
-			role: "doctor",
+			role,
+			sessionId,
 		},
 		authTokenSecret(),
 	);
@@ -46,6 +53,108 @@ function createAuthHeader(): Record<string, string> {
 		[STAFF_TOKEN_HEADER]: token,
 		authorization: `Bearer ${token}`,
 	};
+}
+
+interface MockSelectChain {
+	from: (src: unknown) => MockSelectChain;
+	leftJoin: () => MockSelectChain;
+	innerJoin: () => MockSelectChain;
+	where: () => MockSelectChain;
+	orderBy: () => MockSelectChain;
+	limit: () => MockSelectChain;
+	offset: () => MockSelectChain;
+	then: <TResult1 = unknown[], TResult2 = never>(
+		onfulfilled?: ((value: unknown[]) => TResult1 | PromiseLike<TResult1>) | null,
+		onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+	) => Promise<TResult1 | TResult2>;
+}
+
+interface MockWriteChain {
+	set: () => MockWriteChain;
+	values: () => MockWriteChain;
+	where: () => MockWriteChain;
+	returning: () => MockWriteChain;
+	onConflictDoNothing: () => MockWriteChain;
+	then: <TResult1 = unknown[], TResult2 = never>(
+		onfulfilled?: ((value: unknown[]) => TResult1 | PromiseLike<TResult1>) | null,
+		onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+	) => Promise<TResult1 | TResult2>;
+}
+
+function createTableAwareSelect(
+	resolveRows: (table: unknown) => unknown[],
+	options?: {
+		sessionId?: string | null;
+		revokedAt?: Date | null;
+		expiresAt?: Date;
+		isActive?: boolean;
+	},
+): () => MockSelectChain {
+	return () => {
+		let currentTable: unknown = null;
+		const chain: MockSelectChain = {
+			from: (src: unknown) => {
+				currentTable = src;
+				return chain;
+			},
+			leftJoin: () => chain,
+			innerJoin: () => chain,
+			where: () => chain,
+			orderBy: () => chain,
+			limit: () => chain,
+			offset: () => chain,
+			then: (onfulfilled, onrejected) => {
+				let rows: unknown[];
+				if (currentTable === schema.users) {
+					rows = [
+						{
+							currentSessionId: options?.sessionId === undefined ? SESSION_ID : options.sessionId,
+							isActive: options?.isActive ?? true,
+						},
+					];
+				} else if (currentTable === schema.staffSessions) {
+					rows = [
+						{
+							revokedAt: options?.revokedAt ?? null,
+							expiresAt: options?.expiresAt ?? new Date(Date.now() + 60_000),
+						},
+					];
+				} else if (currentTable === schema.organizations) {
+					rows = [
+						{
+							id: ORG_ID,
+							name: "Тестовая клиника",
+							workspaceFeatureFlags: {},
+						},
+					];
+				} else {
+					rows = resolveRows(currentTable);
+				}
+				return Promise.resolve(rows).then(onfulfilled, onrejected);
+			},
+		};
+		return chain;
+	};
+}
+
+function createWriteChain(resolveRows: () => unknown[]): () => MockWriteChain {
+	return () => {
+		const chain: MockWriteChain = {
+			set: () => chain,
+			values: () => chain,
+			where: () => chain,
+			returning: () => chain,
+			onConflictDoNothing: () => chain,
+			then: (onfulfilled, onrejected) =>
+				Promise.resolve(resolveRows()).then(onfulfilled, onrejected),
+		};
+		return chain;
+	};
+}
+
+function resetAuthCachesForTest(): void {
+	invalidateStaffSessionCache();
+	invalidateRoleMatrixCache(ORG_ID);
 }
 
 // ─── 1. ТЕСТЫ НОРМАЛИЗАЦИИ И ТРАНСЛИТЕРАЦИИ ФИО ────────────────────────────────
@@ -259,32 +368,20 @@ const mockStudyDbRow = {
 };
 
 test("GET /api/imaging/studies: фильтрация по modality, bindingStatus и поиск", async (t: TestContext) => {
+	resetAuthCachesForTest();
 	const app = Fastify();
 	await registerStudiesRoutes(app);
 
-	const selectChain: any = {
-		from: () => selectChain,
-		leftJoin: () => selectChain,
-		innerJoin: () => selectChain,
-		where: () => selectChain,
-		orderBy: () => selectChain,
-		limit: () => selectChain,
-		offset: () => selectChain,
-		then: (
-			onfulfilled?: ((val: unknown) => unknown) | null,
-			onrejected?: ((err: unknown) => unknown) | null,
-		) =>
-			Promise.resolve([
-				{
-					study: mockStudyDbRow,
-					patientFullName: "Захаров Иван",
-				},
-			]).then(onfulfilled, onrejected),
-	};
+	const selectFn = createTableAwareSelect(() => [
+		{
+			study: mockStudyDbRow,
+			patientFullName: "Захаров Иван",
+		},
+	]);
 
-	t.mock.method(db, "select", () => selectChain);
+	t.mock.method(db, "select", selectFn);
 	t.mock.method(dbRaw, "transaction", async (cb: (tx: unknown) => unknown) =>
-		cb({ select: () => selectChain, execute: () => Promise.resolve([]) }),
+		cb({ select: selectFn, execute: () => Promise.resolve([]) }),
 	);
 
 	const res = await app.inject({
@@ -303,68 +400,77 @@ test("GET /api/imaging/studies: фильтрация по modality, bindingStatu
 	assert.strictEqual(data[0].patientFullName, "Захаров Иван");
 });
 
-test("POST /api/imaging/studies/:id/bind-patient: ручная привязка врачом", async (t: TestContext) => {
+test("GET /api/imaging/studies: отказ 401 для отозванной сессии и 403 для неклинической роли", async (t: TestContext) => {
+	resetAuthCachesForTest();
 	const app = Fastify();
 	await registerStudiesRoutes(app);
 
-	const selectChain: any = {
-		from: (src: unknown) => {
-			(selectChain as { _src?: unknown })._src = src;
-			return selectChain;
+	const revokedSelect = createTableAwareSelect(() => [], {
+		revokedAt: new Date(Date.now() - 1_000),
+	});
+	t.mock.method(db, "select", revokedSelect);
+	t.mock.method(dbRaw, "transaction", async (cb: (tx: unknown) => unknown) =>
+		cb({ select: revokedSelect, execute: () => Promise.resolve([]) }),
+	);
+
+	const revokedRes = await app.inject({
+		method: "GET",
+		url: "/api/imaging/studies",
+		headers: createAuthHeader(),
+	});
+	assert.strictEqual(revokedRes.statusCode, 401);
+	assert.strictEqual(revokedRes.json().error, "invalid_session");
+
+	resetAuthCachesForTest();
+	const activeSelect = createTableAwareSelect(() => []);
+	t.mock.method(db, "select", activeSelect);
+	t.mock.method(dbRaw, "transaction", async (cb: (tx: unknown) => unknown) =>
+		cb({ select: activeSelect, execute: () => Promise.resolve([]) }),
+	);
+
+	const forbiddenRes = await app.inject({
+		method: "GET",
+		url: "/api/imaging/studies",
+		headers: createAuthHeader("marketer"),
+	});
+	assert.strictEqual(forbiddenRes.statusCode, 403);
+	assert.strictEqual(forbiddenRes.json().error, "PermissionDenied");
+});
+
+test("POST /api/imaging/studies/:id/bind-patient: ручная привязка врачом", async (t: TestContext) => {
+	resetAuthCachesForTest();
+	const app = Fastify();
+	await registerStudiesRoutes(app);
+
+	const selectFn = createTableAwareSelect((src) => {
+		if (src === schema.generatedDocuments) return [];
+		if (src === schema.xrayScans) return [];
+		return [
+			{
+				id: PATIENT_ID,
+				fullName: "Захаров Иван",
+			},
+		];
+	});
+
+	const updateFn = createWriteChain(() => [
+		{
+			...mockStudyDbRow,
+			patientId: PATIENT_ID,
+			bindingStatus: "manual_bound",
+			bindingConfidence: 100,
+			aiSummary: "Вручную привязано врачом к пациенту: Захаров Иван",
 		},
-		where: () => selectChain,
-		limit: () => selectChain,
-		then: (
-			onfulfilled?: ((val: unknown) => unknown) | null,
-			onrejected?: ((err: unknown) => unknown) | null,
-		) => {
-			const src = (selectChain as { _src?: unknown })._src;
-			if (src === schema.organizations) {
-				return Promise.resolve([{ id: ORG_ID, name: "Тестовая клиника" }]).then(onfulfilled, onrejected);
-			}
-			if (src === schema.generatedDocuments) {
-				return Promise.resolve([]).then(onfulfilled, onrejected);
-			}
-			return Promise.resolve([
-				{
-					id: PATIENT_ID,
-					fullName: "Захаров Иван",
-				},
-			]).then(onfulfilled, onrejected);
-		},
-	};
+	]);
 
-	const updateChain: any = {
-		set: () => updateChain,
-		where: () => updateChain,
-		returning: () => updateChain,
-		then: (
-			onfulfilled?: ((val: unknown) => unknown) | null,
-			onrejected?: ((err: unknown) => unknown) | null,
-		) =>
-			Promise.resolve([
-				{
-					...mockStudyDbRow,
-					patientId: PATIENT_ID,
-					bindingStatus: "manual_bound",
-					bindingConfidence: 100,
-					aiSummary: "Вручную привязано врачом к пациенту: Захаров Иван",
-				},
-			]).then(onfulfilled, onrejected),
-	};
+	const insertFn = createWriteChain(() => [{ id: STUDY_ID }]);
 
-	const insertChain: any = {
-		values: () => insertChain,
-		returning: () => Promise.resolve([{ id: STUDY_ID }]),
-		then: (onfulfilled?: ((val: unknown) => unknown) | null) => Promise.resolve([]).then(onfulfilled),
-	};
-
-	t.mock.method(db, "select", () => selectChain);
-	t.mock.method(db, "update", () => updateChain);
-	const txMock: any = {
-		select: () => selectChain,
-		update: () => updateChain,
-		insert: () => insertChain,
+	t.mock.method(db, "select", selectFn);
+	t.mock.method(db, "update", updateFn);
+	const txMock = {
+		select: selectFn,
+		update: updateFn,
+		insert: insertFn,
 		execute: () => Promise.resolve([]),
 	};
 	t.mock.method(db, "transaction", async (cb: (tx: unknown) => unknown) => cb(txMock));
@@ -388,32 +494,27 @@ test("POST /api/imaging/studies/:id/bind-patient: ручная привязка 
 });
 
 test("POST /api/imaging/studies/:id/unbind-patient: отвязка исследования", async (t: TestContext) => {
+	resetAuthCachesForTest();
 	const app = Fastify();
 	await registerStudiesRoutes(app);
 
-	const unbindChain: any = {
-		set: () => unbindChain,
-		where: () => unbindChain,
-		returning: () => unbindChain,
-		then: (
-			onfulfilled?: ((val: unknown) => unknown) | null,
-			onrejected?: ((err: unknown) => unknown) | null,
-		) =>
-			Promise.resolve([
-				{
-					...mockStudyDbRow,
-					patientId: null,
-					bindingStatus: "unassigned",
-					bindingConfidence: 0,
-					aiSummary: "Исследование отвязано от пациента врачом",
-				},
-			]).then(onfulfilled, onrejected),
-	};
+	const selectFn = createTableAwareSelect(() => []);
+	const unbindFn = createWriteChain(() => [
+		{
+			...mockStudyDbRow,
+			patientId: null,
+			bindingStatus: "unassigned",
+			bindingConfidence: 0,
+			aiSummary: "Исследование отвязано от пациента врачом",
+		},
+	]);
 
-	t.mock.method(db, "update", () => unbindChain);
-	const unbindTxMock: any = {
-		update: () => unbindChain,
-		delete: () => unbindChain,
+	t.mock.method(db, "select", selectFn);
+	t.mock.method(db, "update", unbindFn);
+	const unbindTxMock = {
+		select: selectFn,
+		update: unbindFn,
+		delete: unbindFn,
 		execute: () => Promise.resolve([]),
 	};
 	t.mock.method(db, "transaction", async (cb: (tx: unknown) => unknown) => cb(unbindTxMock));
@@ -434,78 +535,38 @@ test("POST /api/imaging/studies/:id/unbind-patient: отвязка исслед�
 });
 
 test("POST /api/imaging/studies/auto-bind-scan: пакетный запуск автопривязки", async (t: TestContext) => {
+	resetAuthCachesForTest();
 	const app = Fastify();
 	await registerStudiesRoutes(app);
 
-	const autoSelect = () => {
-		let currentTable: unknown = null;
-		const chain: any = {
-			from: (source: unknown) => {
-				currentTable = source;
-				return chain;
-			},
-			leftJoin: () => chain,
-			innerJoin: () => chain,
-			where: () => chain,
-			orderBy: () => chain,
-			limit: () => chain,
-			offset: () => chain,
-			then: (
-				onfulfilled?: ((val: unknown) => unknown) | null,
-				onrejected?: ((err: unknown) => unknown) | null,
-			) => {
-				if (currentTable === schema.imagingStudies) {
-					return Promise.resolve([
-						{
-							id: STUDY_ID,
-							patientId: null,
-							dicomPatientName: "Zakharov^Ivan",
-							dicomPatientId: null,
-							dicomBirthDate: "19850412",
-							bindingStatus: "unassigned",
-						},
-					]).then(onfulfilled, onrejected);
-				}
-				if (currentTable === schema.patients) {
-					return Promise.resolve([
-						{
-							id: PATIENT_ID,
-							fullName: "Захаров Иван",
-							birthDate: "1985-04-12",
-							mergedIntoPatientId: null,
-						},
-					]).then(onfulfilled, onrejected);
-				}
-				if (currentTable === schema.organizations) {
-					return Promise.resolve([{ id: ORG_ID, name: "Тестовая клиника" }]).then(onfulfilled, onrejected);
-				}
-				return Promise.resolve([]).then(onfulfilled, onrejected);
-			},
-		};
-		return chain;
-	};
+	const autoSelect = createTableAwareSelect((currentTable) => {
+		if (currentTable === schema.imagingStudies) {
+			return [
+				{
+					id: STUDY_ID,
+					patientId: null,
+					dicomPatientName: "Zakharov^Ivan",
+					dicomPatientId: null,
+					dicomBirthDate: "19850412",
+					bindingStatus: "unassigned",
+				},
+			];
+		}
+		if (currentTable === schema.patients) {
+			return [
+				{
+					id: PATIENT_ID,
+					fullName: "Захаров Иван",
+					birthDate: "1985-04-12",
+					mergedIntoPatientId: null,
+				},
+			];
+		}
+		return [];
+	});
 
-	const autoUpdate = () => {
-		const chain: any = {
-			set: () => chain,
-			where: () => chain,
-			returning: () => chain,
-			then: (
-				onfulfilled?: ((val: unknown) => unknown) | null,
-				onrejected?: ((err: unknown) => unknown) | null,
-			) => Promise.resolve([]).then(onfulfilled, onrejected),
-		};
-		return chain;
-	};
-
-	const autoInsert = () => {
-		const chain: any = {
-			values: () => chain,
-			returning: () => Promise.resolve([{ id: STUDY_ID }]),
-			then: (onfulfilled?: ((val: unknown) => unknown) | null) => Promise.resolve([]).then(onfulfilled),
-		};
-		return chain;
-	};
+	const autoUpdate = createWriteChain(() => []);
+	const autoInsert = createWriteChain(() => [{ id: STUDY_ID }]);
 
 	t.mock.method(db, "select", autoSelect);
 	t.mock.method(db, "update", autoUpdate);
