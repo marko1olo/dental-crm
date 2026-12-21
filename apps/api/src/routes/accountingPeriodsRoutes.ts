@@ -19,6 +19,12 @@ const PERIOD_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const ADMIN_ROLE_SET: ReadonlySet<string> = new Set(ADMIN_ROLES);
+
+function isAdminRole(role: string | null | undefined): boolean {
+	return typeof role === "string" && ADMIN_ROLE_SET.has(role);
+}
+
 const periodMutationBodySchema = z
 	.object({
 		periodMonth: z.string().regex(/^\d{4}-\d{2}$/, "Ожидается формат YYYY-MM"),
@@ -75,7 +81,7 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			execute: async ({ tx, principal, request, reply }) => {
 				if (
 					principal.authMode !== "admin_secret" &&
-					!(ADMIN_ROLES as readonly (string | null | undefined)[]).includes(principal.role)
+					!isAdminRole(principal.role)
 				) {
 					reply.status(403);
 					return {
@@ -120,7 +126,7 @@ export async function registerAccountingPeriodsRoutes(app: FastifyInstance): Pro
 			execute: async ({ tx, principal, request, reply }) => {
 				if (
 					principal.authMode !== "admin_secret" &&
-					!(ADMIN_ROLES as readonly (string | null | undefined)[]).includes(principal.role)
+					!isAdminRole(principal.role)
 				) {
 					reply.status(403);
 					return {

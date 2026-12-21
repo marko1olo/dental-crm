@@ -232,8 +232,9 @@ export async function insertLabOrderInDb(
 	const effectiveNotes = data.clinicalNotes || data.doctorNotes || null;
 	const effectiveStage = data.stage || data.techStage || null;
 	
-	const effectiveStatus = (data.status && (labOrderStatusSchema.options as readonly string[]).includes(data.status))
-		? (data.status as LabOrderStatus)
+	const parsedStatus = data.status ? labOrderStatusSchema.safeParse(data.status) : null;
+	const effectiveStatus: LabOrderStatus = parsedStatus?.success
+		? parsedStatus.data
 		: (data.status ? mapStageToLabOrderStatus(data.status) : null) ?? (effectiveStage ? mapStageToLabOrderStatus(effectiveStage) : null) ?? "draft";
 
 	const effectiveLabName = data.laboratoryName || data.labName || null;

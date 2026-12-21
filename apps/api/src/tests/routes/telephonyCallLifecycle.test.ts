@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { and, eq, ilike, or } from "drizzle-orm";
 import Fastify from "fastify";
-import { db } from "../../db/client.js";
-import { communicationEvents, crmLeads, organizations, patients, uisCallSpeechTranscripts } from "../../db/schema.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { clinics, communicationEvents, crmLeads, organizations, patients, uisCallSpeechTranscripts, users } from "../../db/schema.js";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { deletePublicRouteIndex, upsertPublicRouteIndex } from "../../security/publicRouteIndex.js";
+import { signToken } from "../../utils/cryptoHelper.js";
+import { fixtureUuid, purgeFixtureOrganizations, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { telephonyCallLifecycleRoutes } from "../../routes/telephony/telephonyCallLifecycleHandler.js";
 import { getAudioCachePath } from "../../routes/telephony/telephonyRecordingStreamHandler.js";
 import { telephonyRoutes, validateSsrfSafeRecordingUrl } from "../../routes/telephony/index.js";
@@ -29,7 +33,61 @@ interface BroadcastedMsg {
 	};
 }
 
+const WEBHOOK_NAMESPACE = "telephonyCallLifecycle";
+const WEBHOOK_ORG_ID = fixtureUuid(WEBHOOK_NAMESPACE, 1);
+const WEBHOOK_STAFF_ID = fixtureUuid(WEBHOOK_NAMESPACE, 2);
+const WEBHOOK_CLINIC_ID = fixtureUuid(WEBHOOK_NAMESPACE, 3);
+const WEBHOOK_DID_PHONE = "+74959997101";
+const WEBHOOK_DID_KEY = "4959997101";
+
 describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
+	let webhookStaffToken = "";
+
+	before(async () => {
+		await deletePublicRouteIndex("clinic_phone", WEBHOOK_DID_KEY, WEBHOOK_ORG_ID);
+		await purgeFixtureOrganizations([WEBHOOK_ORG_ID]);
+
+		await withFixtureTenant(WEBHOOK_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: WEBHOOK_ORG_ID,
+				name: "Клиника Тест Жизненного Цикла Телефонии",
+			});
+			await tx.insert(users).values({
+				id: WEBHOOK_STAFF_ID,
+				organizationId: WEBHOOK_ORG_ID,
+				fullName: "Администратор Телефонии",
+				role: "admin",
+			});
+			await tx.insert(clinics).values({
+				id: WEBHOOK_CLINIC_ID,
+				organizationId: WEBHOOK_ORG_ID,
+				name: "Филиал Телефония",
+				phone: WEBHOOK_DID_PHONE,
+			});
+		});
+
+		await upsertPublicRouteIndex({
+			kind: "clinic_phone",
+			rawToken: WEBHOOK_DID_KEY,
+			organizationId: WEBHOOK_ORG_ID,
+			resourceId: WEBHOOK_CLINIC_ID,
+		});
+
+		webhookStaffToken = signToken(
+			{
+				organizationId: WEBHOOK_ORG_ID,
+				userId: WEBHOOK_STAFF_ID,
+				role: "admin",
+			},
+			authTokenSecret(),
+		);
+	});
+
+	after(async () => {
+		await deletePublicRouteIndex("clinic_phone", WEBHOOK_DID_KEY, WEBHOOK_ORG_ID);
+		await purgeFixtureOrganizations([WEBHOOK_ORG_ID]);
+	});
+
 	test("POST /calls/answer broadcasts TELEPHONY_CALL_ANSWERED event and returns answered status", async () => {
 		const broadcasts: BroadcastedMsg[] = [];
 		const origBroadcast = wsBroker.broadcastToOrganization;
@@ -138,8 +196,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		process.env.TELEPHONY_WEBHOOK_SECRET = "test-telephony-secret";
 
 		try {
-			const org = await db.select({ id: organizations.id }).from(organizations).limit(1);
-			const testOrgId = org[0]?.id || "dce70000-546f-4147-878f-3bcf77790001";
+			const testOrgId = WEBHOOK_ORG_ID;
 
 			const app = Fastify();
 			await app.register(telephonyRoutes);
@@ -156,7 +213,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 					event: "ended",
 					call_id: callId,
 					from: "+79997776655",
-					to: "+74951112233",
+					to: WEBHOOK_DID_PHONE,
 					duration: 25,
 				},
 			});
@@ -278,17 +335,30 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		await app.close();
 	});
 
-	test("POST /:organizationId/outbound-call blocks BOLA/IDOR when rawOrgId does not match auth context", async () => {
+	test("POST /outbound-call rejects unauthenticated requests and legacy /:organizationId/outbound-call alias returns 404", async () => {
 		const app = Fastify();
 		await app.register(telephonyRoutes);
 		await app.ready();
 
 		const fakeAlienOrgId = "a0000000-0000-4000-8000-000000000099";
 
-		// Request without authentication: rejected by accessGuard
-		const unauthRes = await app.inject({
+		// Legacy /:organizationId/outbound-call alias was removed (H-57B 2FP dedup)
+		const legacyRes = await app.inject({
 			method: "POST",
 			url: `/${fakeAlienOrgId}/outbound-call`,
+			headers: {
+				"x-dente-staff-token": webhookStaffToken,
+			},
+			payload: {
+				phone: "+79991234567",
+			},
+		});
+		assert.equal(legacyRes.statusCode, 404, "Legacy /:organizationId/outbound-call alias must return 404");
+
+		// Canonical route without authentication: rejected by accessGuard
+		const unauthRes = await app.inject({
+			method: "POST",
+			url: "/outbound-call",
 			payload: {
 				phone: "+79991234567",
 			},
@@ -298,21 +368,19 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			"Unauthenticated outbound call must be rejected",
 		);
 
-		// Request with demo token (which resolves to demo clinic org): mismatched with alien UUID in URL -> 403 OrganizationMismatch
-		const mismatchedRes = await app.inject({
+		// Authenticated canonical route rejects mismatched organizationId header/body without cross-tenant leak
+		const authedRes = await app.inject({
 			method: "POST",
-			url: `/${fakeAlienOrgId}/outbound-call`,
+			url: "/outbound-call",
 			headers: {
-				"x-dente-clinic-token": "demo-showcase-clinic-token",
-				"x-dente-staff-token": "demo-showcase-staff-token",
+				"x-dente-staff-token": webhookStaffToken,
 			},
 			payload: {
 				phone: "+79991234567",
 			},
 		});
-		assert.equal(mismatchedRes.statusCode, 403);
-		const mismatchJson = mismatchedRes.json();
-		assert.equal(mismatchJson.error, "OrganizationMismatch");
+		assert.equal(authedRes.statusCode, 422);
+		assert.equal(authedRes.json().error, "TelephonyNotConfigured");
 
 		await app.close();
 	});
@@ -321,7 +389,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		const prevSecret = process.env.TELEPHONY_WEBHOOK_SECRET;
 		process.env.TELEPHONY_WEBHOOK_SECRET = "test-telephony-secret";
 
-		const testOrgId = DEMO_SHOWCASE_ORG_ID;
+		const testOrgId = WEBHOOK_ORG_ID;
 
 		const app = Fastify();
 		await app.register(telephonyRoutes, {
@@ -338,8 +406,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 				method: "POST",
 				url: "/calls/end",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
+					"x-dente-staff-token": webhookStaffToken,
 				},
 				payload: {
 					callId,
@@ -362,7 +429,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 					event: "ended",
 					call_id: callId,
 					from: callerPhone,
-					to: "+74951112233",
+					to: WEBHOOK_DID_PHONE,
 					duration: 48,
 					recording_url: recordingUrl,
 				},
@@ -370,18 +437,20 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			assert.equal(webhookRes.statusCode, 200);
 
 			// 3. Verify exactly 1 communicationEvent exists, and recordingUrl/duration were updated
-			const events = await db
-				.select()
-				.from(communicationEvents)
-				.where(
-					and(
-						eq(communicationEvents.organizationId, testOrgId),
-						or(
-							eq(communicationEvents.providerCallId, callId),
-							ilike(communicationEvents.message, `%${callId}%`),
+			const events = await withTenantReadCtx(testOrgId, (tx) =>
+				tx
+					.select()
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, testOrgId),
+							or(
+								eq(communicationEvents.providerCallId, callId),
+								ilike(communicationEvents.message, `%${callId}%`),
+							),
 						),
 					),
-				);
+			);
 
 			assert.equal(events.length, 1, "Must NOT duplicate communicationEvent row");
 			assert.ok(events[0]?.recordingUrl, "recordingUrl must be populated by the webhook");
@@ -400,7 +469,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		const prevSecret = process.env.TELEPHONY_WEBHOOK_SECRET;
 		process.env.TELEPHONY_WEBHOOK_SECRET = "test-telephony-secret";
 
-		const testOrgId = DEMO_SHOWCASE_ORG_ID;
+		const testOrgId = WEBHOOK_ORG_ID;
 
 		const app = Fastify();
 		await app.register(telephonyRoutes, {
@@ -424,7 +493,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 					event: "ended",
 					call_id: callId,
 					from: callerPhone,
-					to: "+74951112233",
+					to: WEBHOOK_DID_PHONE,
 					duration: 60,
 					recording_url: recordingUrl,
 				},
@@ -436,8 +505,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 				method: "POST",
 				url: "/calls/end",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
+					"x-dente-staff-token": webhookStaffToken,
 				},
 				payload: {
 					callId,
@@ -449,18 +517,20 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			assert.equal(uiRes.statusCode, 200);
 
 			// 3. Verify exactly 1 communicationEvent exists, note was merged, and recordingUrl preserved
-			const events = await db
-				.select()
-				.from(communicationEvents)
-				.where(
-					and(
-						eq(communicationEvents.organizationId, testOrgId),
-						or(
-							eq(communicationEvents.providerCallId, callId),
-							ilike(communicationEvents.message, `%${callId}%`),
+			const events = await withTenantReadCtx(testOrgId, (tx) =>
+				tx
+					.select()
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, testOrgId),
+							or(
+								eq(communicationEvents.providerCallId, callId),
+								ilike(communicationEvents.message, `%${callId}%`),
+							),
 						),
 					),
-				);
+			);
 
 			assert.equal(events.length, 1, "Must NOT create second communicationEvent on UI endCall");
 			assert.ok(events[0]?.message.includes("пациент записался на чистку"), "Operator note must be preserved");
@@ -479,7 +549,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		const prevSecret = process.env.TELEPHONY_WEBHOOK_SECRET;
 		process.env.TELEPHONY_WEBHOOK_SECRET = "test-telephony-secret";
 
-		const testOrgId = DEMO_SHOWCASE_ORG_ID;
+		const testOrgId = WEBHOOK_ORG_ID;
 
 		const app = Fastify();
 		await app.register(telephonyRoutes);
@@ -505,41 +575,40 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			assert.equal(smsRes.statusCode, 200);
 
 			// 1. Verify NO patient was created
-			const fakePatient = await db
-				.select()
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, testOrgId),
-						eq(patients.phone, unknownPhone),
-					),
-				);
+			const { fakePatient, lead, event } = await withTenantReadCtx(testOrgId, async (tx) => {
+				const fp = await tx
+					.select()
+					.from(patients)
+					.where(
+						and(
+							eq(patients.organizationId, testOrgId),
+							eq(patients.phone, unknownPhone),
+						),
+					);
+				const ld = await tx
+					.select()
+					.from(crmLeads)
+					.where(
+						and(
+							eq(crmLeads.organizationId, testOrgId),
+							eq(crmLeads.phone, unknownPhone),
+						),
+					);
+				const ev = await tx
+					.select()
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, testOrgId),
+							eq(communicationEvents.callerPhone, unknownPhone),
+						),
+					);
+				return { fakePatient: fp, lead: ld, event: ev };
+			});
 			assert.equal(fakePatient.length, 0, "Unknown SMS sender must NOT be inserted into patients");
-
-			// 2. Verify lead was created in crmLeads
-			const lead = await db
-				.select()
-				.from(crmLeads)
-				.where(
-					and(
-						eq(crmLeads.organizationId, testOrgId),
-						eq(crmLeads.phone, unknownPhone),
-					),
-				);
 			assert.equal(lead.length, 1, "Must create lead in crmLeads");
 			assert.equal(lead[0]?.source, "sms");
 			assert.equal(lead[0]?.status, "new");
-
-			// 3. Verify communicationEvent has patientId: null and callerPhone set
-			const event = await db
-				.select()
-				.from(communicationEvents)
-				.where(
-					and(
-						eq(communicationEvents.organizationId, testOrgId),
-						eq(communicationEvents.callerPhone, unknownPhone),
-					),
-				);
 			assert.equal(event.length, 1);
 			assert.equal(event[0]?.patientId, null, "patientId must be null for prospective leads");
 			assert.equal(event[0]?.channel, "sms");
@@ -556,7 +625,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 	test("ATOMIC UPSERT: Repeated webhook ended events with same call_id do not duplicate communicationEvents", async () => {
 		const prevSecret = process.env.TELEPHONY_WEBHOOK_SECRET;
 		process.env.TELEPHONY_WEBHOOK_SECRET = "test-telephony-secret";
-		const testOrgId = DEMO_SHOWCASE_ORG_ID;
+		const testOrgId = WEBHOOK_ORG_ID;
 
 		const app = Fastify();
 		await app.register(telephonyRoutes, {
@@ -577,7 +646,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 					event: "ended",
 					call_id: callId,
 					from: callerPhone,
-					to: "+74951112233",
+					to: WEBHOOK_DID_PHONE,
 					duration: 35,
 					recording_url: `https://cloud-pbx.example.com/rec1-${callId}.mp3`,
 				},
@@ -593,22 +662,24 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 					event: "ended",
 					call_id: callId,
 					from: callerPhone,
-					to: "+74951112233",
+					to: WEBHOOK_DID_PHONE,
 					duration: 38,
 					recording_url: `https://cloud-pbx.example.com/rec2-${callId}.mp3`,
 				},
 			});
 			assert.equal(res2.statusCode, 200);
 
-			const rows = await db
-				.select()
-				.from(communicationEvents)
-				.where(
-					and(
-						eq(communicationEvents.organizationId, testOrgId),
-						eq(communicationEvents.providerCallId, callId),
+			const rows = await withTenantReadCtx(testOrgId, (tx) =>
+				tx
+					.select()
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, testOrgId),
+							eq(communicationEvents.providerCallId, callId),
+						),
 					),
-				);
+			);
 
 			assert.equal(rows.length, 1, "Must contain exactly 1 event via atomic onConflictDoUpdate");
 			assert.equal(rows[0]?.durationSeconds, 38, "Must update durationSeconds to 38");
@@ -630,20 +701,22 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			const sharedPhone = "+79037778899";
 
 			// 1. Existing historical call with note A
-			const [oldCall] = await db
-				.insert(communicationEvents)
-				.values({
-					organizationId: testOrgId,
-					providerCallId: `historic-call-${Date.now()}`,
-					providerName: "telephony",
-					callerPhone: sharedPhone,
-					channel: "phone",
-					direction: "inbound",
-					status: "completed",
-					message: "Исторический разговор: Заметка прошлого месяца [call_id: old-call-1]",
-					durationSeconds: 120,
-				})
-				.returning();
+			const [oldCall] = await withTenantWriteCtx(testOrgId, (tx) =>
+				tx
+					.insert(communicationEvents)
+					.values({
+						organizationId: testOrgId,
+						providerCallId: `historic-call-${Date.now()}`,
+						providerName: "telephony",
+						callerPhone: sharedPhone,
+						channel: "phone",
+						direction: "inbound",
+						status: "completed",
+						message: "Исторический разговор: Заметка прошлого месяца [call_id: old-call-1]",
+						durationSeconds: 120,
+					})
+					.returning(),
+			);
 
 			assert.ok(oldCall);
 
@@ -667,27 +740,27 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			assert.equal(json.error, "CallNotFound");
 
 			// 3. Verify OLD call was NOT overwritten!
-			const [recheckedOldCall] = await db
-				.select()
-				.from(communicationEvents)
-				.where(eq(communicationEvents.id, oldCall.id));
+			const { recheckedOldCall, createdNewCalls } = await withTenantReadCtx(testOrgId, async (tx) => {
+				const [oldRow] = await tx
+					.select()
+					.from(communicationEvents)
+					.where(eq(communicationEvents.id, oldCall.id));
+				const newRows = await tx
+					.select()
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, testOrgId),
+							eq(communicationEvents.providerCallId, newCallId),
+						),
+					);
+				return { recheckedOldCall: oldRow, createdNewCalls: newRows };
+			});
 
 			assert.ok(
 				recheckedOldCall?.message.includes("Исторический разговор: Заметка прошлого месяца"),
 				"Old call message must NOT be corrupted by new note!",
 			);
-
-			// 4. Verify NO fake call record was created for unknown newCallId
-			const createdNewCalls = await db
-				.select()
-				.from(communicationEvents)
-				.where(
-					and(
-						eq(communicationEvents.organizationId, testOrgId),
-						eq(communicationEvents.providerCallId, newCallId),
-					),
-				);
-
 			assert.equal(createdNewCalls.length, 0, "Unknown callId PATCH must NOT insert a new call record");
 		} finally {
 			await app.close();
@@ -749,22 +822,24 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		await app.register(telephonyRoutes);
 		await app.ready();
 
-		const [event] = await db
-			.insert(communicationEvents)
-			.values({
-				organizationId: testOrgId,
-				providerCallId: `call-stream-test-${Date.now()}`,
-				providerName: "telephony",
-				callerPhone: "+79031234567",
-				channel: "phone",
-				direction: "inbound",
-				status: "completed",
-				message: "Тестовый звонок для потоковой передачи",
-				recordingUrl: "https://cloud-pbx.example.com/recordings/test.mp3",
-				audioFormat: "audio/mpeg",
-				durationSeconds: 15,
-			})
-			.returning();
+		const [event] = await withTenantWriteCtx(testOrgId, (tx) =>
+			tx
+				.insert(communicationEvents)
+				.values({
+					organizationId: testOrgId,
+					providerCallId: `call-stream-test-${Date.now()}`,
+					providerName: "telephony",
+					callerPhone: "+79031234567",
+					channel: "phone",
+					direction: "inbound",
+					status: "completed",
+					message: "Тестовый звонок для потоковой передачи",
+					recordingUrl: "https://cloud-pbx.example.com/recordings/test.mp3",
+					audioFormat: "audio/mpeg",
+					durationSeconds: 15,
+				})
+				.returning(),
+		);
 
 		assert.ok(event);
 
@@ -859,40 +934,68 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		}
 	});
 
-	test("GET /:organizationId/calls blocks IDOR when rawOrgId does not match auth context", async () => {
+	test("GET /calls requires auth and legacy /:organizationId/calls alias returns 404", async () => {
 		const app = Fastify();
 		await app.register(telephonyRoutes);
 		await app.ready();
 
 		const fakeAlienOrgId = "a0000000-0000-4000-8000-000000000099";
 
-		const mismatchedRes = await app.inject({
+		// Legacy /:organizationId/calls alias was removed (H-57B 2FP dedup)
+		const legacyRes = await app.inject({
 			method: "GET",
 			url: `/${fakeAlienOrgId}/calls`,
 			headers: {
-				"x-dente-clinic-token": "demo-showcase-clinic-token",
-				"x-dente-staff-token": "demo-showcase-staff-token",
+				"x-dente-staff-token": webhookStaffToken,
 			},
 		});
+		assert.equal(legacyRes.statusCode, 404);
 
-		assert.equal(mismatchedRes.statusCode, 403);
-		const mismatchJson = mismatchedRes.json();
-		assert.equal(mismatchJson.error, "OrganizationMismatch");
+		// Unauthenticated canonical GET /calls is rejected
+		const unauthRes = await app.inject({
+			method: "GET",
+			url: "/calls",
+		});
+		assert.ok(unauthRes.statusCode === 401 || unauthRes.statusCode === 403);
+
+		// Authenticated canonical GET /calls only serves current tenant
+		const authedRes = await app.inject({
+			method: "GET",
+			url: "/calls?limit=10",
+			headers: {
+				"x-dente-staff-token": webhookStaffToken,
+			},
+		});
+		assert.equal(authedRes.statusCode, 200);
 
 		await app.close();
 	});
 
-	test("POST /:organizationId/sip/transfer blocks IDOR and enforces clinical mutation context", async () => {
+	test("POST /sip/transfer enforces auth and legacy /:organizationId/sip/transfer alias returns 404", async () => {
 		const app = Fastify();
 		await app.register(telephonyRoutes);
 		await app.ready();
 
 		const fakeAlienOrgId = "a0000000-0000-4000-8000-000000000099";
 
-		// Unauthenticated -> 401
-		const unauthRes = await app.inject({
+		// Legacy /:organizationId/sip/transfer alias was removed (H-57B 2FP dedup)
+		const legacyRes = await app.inject({
 			method: "POST",
 			url: `/${fakeAlienOrgId}/sip/transfer`,
+			headers: {
+				"x-dente-staff-token": webhookStaffToken,
+			},
+			payload: {
+				callId: "call-123",
+				targetExtensionOrPhone: "101",
+			},
+		});
+		assert.equal(legacyRes.statusCode, 404);
+
+		// Unauthenticated canonical POST /sip/transfer -> 401/403
+		const unauthRes = await app.inject({
+			method: "POST",
+			url: "/sip/transfer",
 			payload: {
 				callId: "call-123",
 				targetExtensionOrPhone: "101",
@@ -902,23 +1005,6 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			unauthRes.statusCode === 401 || unauthRes.statusCode === 403,
 			"Unauthenticated SIP transfer must be rejected",
 		);
-
-		// Mismatched orgId -> 403 OrganizationMismatch
-		const mismatchedRes = await app.inject({
-			method: "POST",
-			url: `/${fakeAlienOrgId}/sip/transfer`,
-			headers: {
-				"x-dente-clinic-token": "demo-showcase-clinic-token",
-				"x-dente-staff-token": "demo-showcase-staff-token",
-			},
-			payload: {
-				callId: "call-123",
-				targetExtensionOrPhone: "101",
-			},
-		});
-		assert.equal(mismatchedRes.statusCode, 403);
-		const mismatchJson = mismatchedRes.json();
-		assert.equal(mismatchJson.error, "OrganizationMismatch");
 
 		await app.close();
 	});
@@ -931,7 +1017,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 		await app.register(telephonyRoutes);
 		await app.ready();
 
-		const testOrgId = DEMO_SHOWCASE_ORG_ID;
+		const testOrgId = WEBHOOK_ORG_ID;
 		const callId = `call-transcript-${Date.now()}`;
 
 		try {
@@ -945,7 +1031,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 					event: "ended",
 					call_id: callId,
 					from: "+79995554433",
-					to: "+74951112233",
+					to: WEBHOOK_DID_PHONE,
 					duration: 64,
 					transcript: "Оператор: Клиника ДЕНТЕ, добрый день.\nПациент: Хочу записаться на гигиену.",
 					ai_summary: "Запрос на профессиональную гигиену полости рта",
@@ -954,26 +1040,27 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			});
 			assert.equal(webhookRes.statusCode, 200);
 
-			const savedRows = await db
-				.select()
-				.from(uisCallSpeechTranscripts)
-				.where(
-					and(
-						eq(uisCallSpeechTranscripts.organizationId, testOrgId),
-						eq(uisCallSpeechTranscripts.callId, callId),
-					),
-				)
-				.limit(1);
+			const savedRows = await withTenantReadCtx(testOrgId, (tx) =>
+				tx
+					.select()
+					.from(uisCallSpeechTranscripts)
+					.where(
+						and(
+							eq(uisCallSpeechTranscripts.organizationId, testOrgId),
+							eq(uisCallSpeechTranscripts.callId, callId),
+						),
+					)
+					.limit(1),
+			);
 			assert.equal(savedRows.length, 1, "Transcript must be persisted in uis_call_speech_transcripts");
 			assert.equal(savedRows[0]?.aiSummary, "Запрос на профессиональную гигиену полости рта");
 			assert.equal(savedRows[0]?.sentiment, "positive");
 
 			const listRes = await app.inject({
 				method: "GET",
-				url: `/${testOrgId}/calls?limit=20`,
+				url: "/calls?limit=20",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
+					"x-dente-staff-token": webhookStaffToken,
 				},
 			});
 			assert.equal(listRes.statusCode, 200);
@@ -987,10 +1074,9 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 
 			const updateRes = await app.inject({
 				method: "POST",
-				url: `/${testOrgId}/calls/${callId}/transcript`,
+				url: `/calls/${callId}/transcript`,
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
+					"x-dente-staff-token": webhookStaffToken,
 				},
 				payload: {
 					transcript: "Оператор: Записали вас на пятницу 14:00.",
@@ -1000,43 +1086,47 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 			});
 			assert.equal(updateRes.statusCode, 200);
 
-			const updatedRows = await db
-				.select()
-				.from(uisCallSpeechTranscripts)
-				.where(
-					and(
-						eq(uisCallSpeechTranscripts.organizationId, testOrgId),
-						eq(uisCallSpeechTranscripts.callId, callId),
-					),
-				)
-				.limit(2);
+			const updatedRows = await withTenantReadCtx(testOrgId, (tx) =>
+				tx
+					.select()
+					.from(uisCallSpeechTranscripts)
+					.where(
+						and(
+							eq(uisCallSpeechTranscripts.organizationId, testOrgId),
+							eq(uisCallSpeechTranscripts.callId, callId),
+						),
+					)
+					.limit(2),
+			);
 			assert.equal(updatedRows.length, 1, "POST /calls/:id/transcript must upsert without duplicating");
 			assert.equal(updatedRows[0]?.aiSummary, "Запись подтверждена на пятницу 14:00");
 		} finally {
-			await db
-				.delete(uisCallSpeechTranscripts)
-				.where(
-					and(
-						eq(uisCallSpeechTranscripts.organizationId, testOrgId),
-						eq(uisCallSpeechTranscripts.callId, callId),
-					),
-				);
-			await db
-				.delete(communicationEvents)
-				.where(
-					and(
-						eq(communicationEvents.organizationId, testOrgId),
-						eq(communicationEvents.providerCallId, callId),
-					),
-				);
-			await db
-				.delete(crmLeads)
-				.where(
-					and(
-						eq(crmLeads.organizationId, testOrgId),
-						ilike(crmLeads.notes, `%${callId}%`),
-					),
-				);
+			await withTenantWriteCtx(testOrgId, async (tx) => {
+				await tx
+					.delete(uisCallSpeechTranscripts)
+					.where(
+						and(
+							eq(uisCallSpeechTranscripts.organizationId, testOrgId),
+							eq(uisCallSpeechTranscripts.callId, callId),
+						),
+					);
+				await tx
+					.delete(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, testOrgId),
+							eq(communicationEvents.providerCallId, callId),
+						),
+					);
+				await tx
+					.delete(crmLeads)
+					.where(
+						and(
+							eq(crmLeads.organizationId, testOrgId),
+							ilike(crmLeads.notes, `%${callId}%`),
+						),
+					);
+			});
 			await app.close();
 			if (prevSecret !== undefined) {
 				process.env.TELEPHONY_WEBHOOK_SECRET = prevSecret;

@@ -80,12 +80,38 @@ const UUID_REGEX =
 
 function extractDoctorTokenMeta(raw: unknown): DoctorTokenMeta {
 	if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-		return raw as DoctorTokenMeta;
+		const meta: DoctorTokenMeta = {};
+		for (const [k, v] of Object.entries(raw)) {
+			meta[k] = v;
+		}
+		const tv = Reflect.get(raw, "tokenVersion");
+		if (typeof tv === "number") meta.tokenVersion = tv;
+		const ra = Reflect.get(raw, "rotatedAt");
+		if (typeof ra === "string") meta.rotatedAt = ra;
+		const la = Reflect.get(raw, "lastAccessedAt");
+		if (typeof la === "string") meta.lastAccessedAt = la;
+		const ot = Reflect.get(raw, "oauthToken");
+		if (typeof ot === "string") meta.oauthToken = ot;
+		return meta;
 	}
 	if (typeof raw === "string" && raw.trim().length > 0) {
 		return { oauthToken: raw };
 	}
 	return {};
+}
+
+function parseTokenPayload(raw: unknown): TokenPayload | null {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const userId = Reflect.get(raw, "userId");
+	const doctorId = Reflect.get(raw, "doctorId");
+	const organizationId = Reflect.get(raw, "organizationId");
+	const v = Reflect.get(raw, "v");
+	return {
+		...(typeof userId === "string" ? { userId } : {}),
+		...(typeof doctorId === "string" ? { doctorId } : {}),
+		...(typeof organizationId === "string" ? { organizationId } : {}),
+		...(typeof v === "number" ? { v } : {}),
+	};
 }
 
 /**
@@ -106,7 +132,7 @@ export async function lookupDoctorByIcalToken(rawToken: string | null | undefine
 
 	// 1. Проверка валидности криптографической HMAC-подписи (без обращения к БД)
 	const secret = authTokenSecret();
-	const payload = verifyToken(clean, secret) as TokenPayload | null;
+	const payload = parseTokenPayload(verifyToken(clean, secret));
 
 	if (
 		!payload ||
@@ -145,8 +171,8 @@ export async function lookupDoctorByIcalToken(rawToken: string | null | undefine
 			return null;
 		}
 
-		const tokenMeta = user.yandexCalendarToken as DoctorTokenMeta | null;
-		const activeVersion = tokenMeta?.tokenVersion ?? 1;
+		const tokenMeta = extractDoctorTokenMeta(user.yandexCalendarToken);
+		const activeVersion = tokenMeta.tokenVersion ?? 1;
 		const tokenVersion = payload.v ?? 1;
 
 		// Если токен был отозван через ротацию, старый токен отклоняется

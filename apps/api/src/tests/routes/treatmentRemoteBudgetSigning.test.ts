@@ -12,7 +12,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import {
 	organizations,
 	patients,
@@ -50,19 +49,21 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 		await app.ready();
 
 		try {
-			await db.delete(portalBudgetTokens).where(eq(portalBudgetTokens.organizationId, ORG_ID));
-			await db.delete(treatmentPlans).where(eq(treatmentPlans.id, PLAN_1_ID));
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.delete(portalBudgetTokens).where(eq(portalBudgetTokens.organizationId, ORG_ID));
+				await tx.delete(treatmentPlans).where(eq(treatmentPlans.id, PLAN_1_ID));
+			});
 			await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_ID,
 						name: "Клиника ДЕНТЕ Тест",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(patients)
 					.values({
 						id: PATIENT_ID,
@@ -72,8 +73,8 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 					})
 					.onConflictDoNothing();
 
-				await db.delete(treatmentPlans).where(eq(treatmentPlans.id, PLAN_1_ID));
-				await db.insert(treatmentPlans).values({
+				await tx.delete(treatmentPlans).where(eq(treatmentPlans.id, PLAN_1_ID));
+				await tx.insert(treatmentPlans).values({
 					id: PLAN_1_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
@@ -121,7 +122,9 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 
 	after(async () => {
 		try {
-			await db.delete(portalBudgetTokens).where(eq(portalBudgetTokens.organizationId, ORG_ID));
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.delete(portalBudgetTokens).where(eq(portalBudgetTokens.organizationId, ORG_ID));
+			});
 			await purgeFixtureOrganizations([ORG_ID]);
 		} catch (cleanupErr) {
 			console.error("Fixture cleanup failure:", cleanupErr);
@@ -214,10 +217,12 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 		assert.equal(failLocked.statusCode, 429);
 
 		// Manually reset lockout in DB to simulate lockout expiry and test successful verification
-		await db
-			.update(portalBudgetTokens)
-			.set({ failedAttempts: 0, isLocked: false, lockedUntil: null })
-			.where(eq(portalBudgetTokens.token, budgetToken));
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.update(portalBudgetTokens)
+				.set({ failedAttempts: 0, isLocked: false, lockedUntil: null })
+				.where(eq(portalBudgetTokens.token, budgetToken));
+		});
 
 		// Correct verification with 7890 -> 200 + sessionToken
 		const success = await app.inject({
@@ -279,10 +284,12 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 		assert.equal(signBody.signerName, "Соколов Д.С.");
 
 		// Verify linked treatment_plans was updated to 'Approved'
-		const [updatedPlan] = await db
-			.select({ status: treatmentPlans.status, approvedAt: treatmentPlans.approvedAt })
-			.from(treatmentPlans)
-			.where(eq(treatmentPlans.id, PLAN_1_ID));
+		const [updatedPlan] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select({ status: treatmentPlans.status, approvedAt: treatmentPlans.approvedAt })
+				.from(treatmentPlans)
+				.where(eq(treatmentPlans.id, PLAN_1_ID)),
+		);
 
 		assert.equal(updatedPlan?.status, "Approved");
 		assert.ok(updatedPlan?.approvedAt);

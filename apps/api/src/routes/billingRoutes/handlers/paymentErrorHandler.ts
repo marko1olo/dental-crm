@@ -22,12 +22,20 @@ export async function handlePaymentCreationError(
 		error &&
 		typeof error === "object" &&
 		"code" in error &&
-		(error as { code: unknown }).code === "UpsellConsentShieldViolationError"
+		error.code === "UpsellConsentShieldViolationError"
 	) {
-		const err = error as { statusCode?: number; code: string; message: string };
-		return reply.code(err.statusCode || 422).send({
-			error: err.code,
-			message: err.message,
+		const rawStatus = "statusCode" in error ? error.statusCode : undefined;
+		const statusCode =
+			typeof rawStatus === "number" && Number.isFinite(rawStatus) && rawStatus >= 400 && rawStatus <= 599
+				? rawStatus
+				: 422;
+		const message =
+			"message" in error && typeof error.message === "string"
+				? error.message
+				: "Операция отклонена проверкой согласия на дополнительные услуги.";
+		return reply.code(statusCode).send({
+			error: error.code,
+			message,
 		});
 	}
 	if (error instanceof BillingOverpaymentError) {

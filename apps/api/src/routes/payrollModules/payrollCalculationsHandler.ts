@@ -140,7 +140,7 @@ export async function getPayrollCalculationsHandler(
 			let totalClinicNegativeCarryOverKop = 0;
 			let totalClinicPayoutKop = 0;
 
-			const doctorSummaries: Record<string, unknown> = {};
+			const doctorSummaries: Record<string, { payoutStatus: "paid_rko" | "accrued"; [key: string]: unknown }> = {};
 
 			for (const doc of activeDoctors) {
 				const rawOverridePct =
@@ -173,7 +173,8 @@ export async function getPayrollCalculationsHandler(
 					),
 				}));
 
-				const docPayoutModel = doc.payoutModel as "percentage" | "chair_rental";
+				const docPayoutModel: "percentage" | "chair_rental" =
+					doc.payoutModel === "chair_rental" ? "chair_rental" : "percentage";
 				const isRental = docPayoutModel === "chair_rental";
 
 				const payrollResult = calculateDoctorPeriodPayroll({
@@ -239,11 +240,12 @@ export async function getPayrollCalculationsHandler(
 				};
 			}
 
-			const allFinalized = activeDoctors.length > 0 && activeDoctors.every((d) => {
-				const s = doctorSummaries[d.id] as { payoutStatus?: string } | undefined;
-				return s?.payoutStatus === "paid_rko";
-			});
-			const someFinalized = Object.values(doctorSummaries).some((s) => (s as { payoutStatus?: string })?.payoutStatus === "paid_rko");
+			const allFinalized =
+				activeDoctors.length > 0 &&
+				activeDoctors.every((d) => doctorSummaries[d.id]?.payoutStatus === "paid_rko");
+			const someFinalized = Object.values(doctorSummaries).some(
+				(s) => s.payoutStatus === "paid_rko",
+			);
 			const clinicPayoutStatus = allFinalized ? "paid_rko" : (someFinalized ? "partially_paid" : "accrued");
 
 			return {

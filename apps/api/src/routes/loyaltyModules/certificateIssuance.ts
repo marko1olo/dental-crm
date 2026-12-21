@@ -27,9 +27,9 @@ import type { FormattedCertificateDto } from "./certificateTypes.js";
 import { addCashBoxShiftDelta } from "./shiftLedgerSync.js";
 
 function isPgUniqueViolation(err: unknown): boolean {
-	const candidate = err as { code?: unknown; cause?: unknown };
-	if (candidate?.code === "23505") return true;
-	if (candidate?.cause) return isPgUniqueViolation(candidate.cause);
+	if (!err || typeof err !== "object") return false;
+	if ("code" in err && err.code === "23505") return true;
+	if ("cause" in err && err.cause) return isPgUniqueViolation(err.cause);
 	return false;
 }
 
@@ -104,15 +104,19 @@ async function findIssuedCertificateByMutationId(
 			),
 		)
 		.limit(1);
-	const opMeta = existingOp?.metadata as { serialNumber?: unknown } | null | undefined;
-	if (typeof opMeta?.serialNumber === "string" && opMeta.serialNumber.length > 0) {
+	const opMeta = existingOp?.metadata;
+	const opSerial =
+		opMeta && typeof opMeta === "object" && "serialNumber" in opMeta
+			? opMeta.serialNumber
+			: undefined;
+	if (typeof opSerial === "string" && opSerial.length > 0) {
 		const [certByOp] = await tx
 			.select()
 			.from(giftCertificates)
 			.where(
 				and(
 					eq(giftCertificates.organizationId, orgId),
-					eq(giftCertificates.serialNumber, opMeta.serialNumber),
+					eq(giftCertificates.serialNumber, opSerial),
 				),
 			)
 			.limit(1);
@@ -129,15 +133,19 @@ async function findIssuedCertificateByMutationId(
 			),
 		)
 		.limit(1);
-	const queuePayload = existingQueue?.payloadJson as { certificateNumber?: unknown } | null | undefined;
-	if (typeof queuePayload?.certificateNumber === "string" && queuePayload.certificateNumber.length > 0) {
+	const queuePayload = existingQueue?.payloadJson;
+	const queueCertNum =
+		queuePayload && typeof queuePayload === "object" && "certificateNumber" in queuePayload
+			? queuePayload.certificateNumber
+			: undefined;
+	if (typeof queueCertNum === "string" && queueCertNum.length > 0) {
 		const [certByQueue] = await tx
 			.select()
 			.from(giftCertificates)
 			.where(
 				and(
 					eq(giftCertificates.organizationId, orgId),
-					eq(giftCertificates.serialNumber, queuePayload.certificateNumber),
+					eq(giftCertificates.serialNumber, queueCertNum),
 				),
 			)
 			.limit(1);

@@ -62,8 +62,9 @@ export function normalizeToothState(rawState: string): ClinicalToothState {
 	if (found) return found;
 
 	const sharedResult = sharedNormalizeToothState(trimmed);
-	if (CLINICAL_TOOTH_STATE_VALUES.includes(sharedResult as ClinicalToothState)) {
-		return sharedResult as ClinicalToothState;
+	const matchedShared = CLINICAL_TOOTH_STATE_VALUES.find((s) => s === sharedResult);
+	if (matchedShared) {
+		return matchedShared;
 	}
 
 	return "Healthy";
@@ -277,7 +278,11 @@ export function parseClinicalDataFromNotes(
 			if (validated.success) {
 				return validated.data;
 			}
-			return parsed as EndoToothClinicalData;
+			odontogramTypesLog.warn(
+				{ issues: validated.error.issues },
+				"Invalid clinicalData JSON schema in tooth notes",
+			);
+			return null;
 		}
 	} catch (err: unknown) {
 		odontogramTypesLog.warn(

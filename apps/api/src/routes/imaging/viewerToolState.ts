@@ -54,19 +54,20 @@ export function buildToolStateAnnotation(
 			value: annotation.measurementValue,
 			unit: annotation.unit,
 		},
-		points: annotation.points.map((point, index) => ({
-			world: [
+		points: annotation.points.map((point, index) => {
+			const world: [number, number, number] = [
 				safeCoordinate(point.x),
 				safeCoordinate(point.y),
 				safeCoordinate(point.z),
-			] as [number, number, number],
-			canvas: [safeCoordinate(point.x), safeCoordinate(point.y)] as [
-				number,
-				number,
-			],
-			plane: point.plane ?? viewport?.projection ?? null,
-			sourceIndex: index,
-		})),
+			];
+			const canvas: [number, number] = [safeCoordinate(point.x), safeCoordinate(point.y)];
+			return {
+				world,
+				canvas,
+				plane: point.plane ?? viewport?.projection ?? null,
+				sourceIndex: index,
+			};
+		}),
 		locked: false,
 		needsReview: warnings.size > 0,
 		warnings: Array.from(warnings),

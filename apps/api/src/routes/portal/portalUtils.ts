@@ -218,6 +218,7 @@ export function buildPortalThreeTierPlansPayload(
 				0,
 				kopecksToRubles(rawKopecks > 0n ? rawKopecks : 0n),
 			);
+			const itemStatus: "in_progress" | "completed" = "in_progress";
 			return {
 				id: it.id,
 				orderIndex: idx + 1,
@@ -227,7 +228,7 @@ export function buildPortalThreeTierPlansPayload(
 				costRub,
 				paidRub: 0,
 				remainingRub: costRub,
-				status: "in_progress" as "in_progress" | "completed",
+				status: itemStatus,
 				procedures: [titleRu],
 			};
 		});
@@ -327,9 +328,9 @@ export function buildPortalThreeTierPlansPayload(
 		if (s) tiers.push(s);
 	}
 
-	const effectiveSelectedTier = tiers.some((t) => t.tierId === selectedTier)
-		? (selectedTier as "basic" | "standard" | "premium")
-		: tiers[0]?.tierId || "standard";
+	const matchedTier = tiers.find((t) => t.tierId === selectedTier);
+	const effectiveSelectedTier: "basic" | "standard" | "premium" =
+		matchedTier?.tierId ?? tiers[0]?.tierId ?? "standard";
 
 	const threeTierModel =
 		tiers.length > 0

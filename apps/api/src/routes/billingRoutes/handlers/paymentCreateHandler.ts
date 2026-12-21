@@ -18,6 +18,7 @@ import { payments } from "../../../db/schema.js";
 import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { enforcePermissionWhenStaffKnown } from "../../../security/permissions.js";
+import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import { paymentValidationDetail } from "../fiscalReceiptService.js";
 import {
 	paymentRetryMatchesExisting,
@@ -170,9 +171,7 @@ export async function handleCreatePayment(
 	if (!orgId) return reply;
 
 	const rawInput: CreatePaymentInput = parsedInput.data;
-	const headerIdempotencyKey =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined);
+	const headerIdempotencyKey = extractIdempotencyKey(request);
 	const effectiveMutationId =
 		rawInput.clientMutationId?.trim() || headerIdempotencyKey?.trim();
 
@@ -298,7 +297,7 @@ export async function handleCreatePayment(
 			visitId: paymentRow.visitId,
 			documentId: paymentRow.documentId,
 			amountRub: Number(resultData.amountRub ?? paymentInput.amountRub ?? kopecksToRubles(Number(paymentRow.amountKopecks ?? 0))),
-			method: (isSplit ? "split" : paymentRow.method) as typeof paymentRow.method,
+			method: isSplit ? ("split" satisfies typeof paymentRow.method) : paymentRow.method,
 			status: paymentRow.status,
 			paidAt: paymentRow.paidAt ? paymentRow.paidAt.toISOString() : null,
 			createdAt: paymentRow.createdAt ? paymentRow.createdAt.toISOString() : new Date().toISOString(),

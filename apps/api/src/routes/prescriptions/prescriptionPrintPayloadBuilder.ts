@@ -32,15 +32,28 @@ export function buildPrescriptionPrintPayload(params: {
 	const issuedDateIso = formatDateKeyInTimeZone(presc.issuedAt || presc.createdAt, resolvedTz);
 	const validToIso = shiftCalendarDay(issuedDateIso, 365);
 
-	const snapshot = presc.safetyAuditSnapshotJson as {
-		ukepSignature?: {
-			doctorSnils?: string | null; certificateSerialNumber?: string | null;
-			certificateIssuer?: string | null; certificateValidFrom?: string | null;
-			certificateValidTo?: string | null; signedAt?: string | null;
-			signatureAlgorithm?: string | null; egiszDocumentId?: string | null;
-		};
-	} | null;
-	const ukep = snapshot?.ukepSignature;
+	const readOptionalString = (obj: object, key: string): string | null | undefined => {
+		const val: unknown = Reflect.get(obj, key);
+		return typeof val === "string" || val === null ? val : undefined;
+	};
+	const rawSnapshot = presc.safetyAuditSnapshotJson;
+	const rawUkep =
+		rawSnapshot && typeof rawSnapshot === "object" && !Array.isArray(rawSnapshot)
+			? Reflect.get(rawSnapshot, "ukepSignature")
+			: undefined;
+	const ukepObj = rawUkep && typeof rawUkep === "object" && !Array.isArray(rawUkep) ? rawUkep : null;
+	const ukep = ukepObj
+		? {
+				doctorSnils: readOptionalString(ukepObj, "doctorSnils"),
+				certificateSerialNumber: readOptionalString(ukepObj, "certificateSerialNumber"),
+				certificateIssuer: readOptionalString(ukepObj, "certificateIssuer"),
+				certificateValidFrom: readOptionalString(ukepObj, "certificateValidFrom"),
+				certificateValidTo: readOptionalString(ukepObj, "certificateValidTo"),
+				signedAt: readOptionalString(ukepObj, "signedAt"),
+				signatureAlgorithm: readOptionalString(ukepObj, "signatureAlgorithm"),
+				egiszDocumentId: readOptionalString(ukepObj, "egiszDocumentId"),
+			}
+		: undefined;
 
 	let certSerial = ukep?.certificateSerialNumber;
 	if (presc.cryptoSignaturePkcs7 && !certSerial) {
@@ -61,7 +74,10 @@ export function buildPrescriptionPrintPayload(params: {
 		formNumber: presc.formType === "form_148_1_u_88" ? "148-1/у-88" : presc.formType === "form_148_1_u_04_l" ? "148-1/у-04(л)" : "107-1/у",
 		clinicLegalName: org?.name || "Медицинская организация",
 		clinicAddress: org?.legalAddress || "—",
-		clinicPhone: clinicPhone || (org && "phone" in org ? (org as { phone?: string | null }).phone : null) || "—",
+		clinicPhone:
+			clinicPhone ||
+			(org && "phone" in org && typeof org.phone === "string" ? org.phone : null) ||
+			"—",
 		clinicOgrn: org?.ogrn || "—",
 		clinicInn: org?.inn || "—",
 		medicalLicenseNumber: org?.medicalLicenseNumber || "—",

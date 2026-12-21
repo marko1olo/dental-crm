@@ -37,6 +37,19 @@ export interface VimisSendResult {
 	message?: string;
 }
 
+function normalizeEgiszTransmissionStatus(raw: string | undefined): EgiszTransmissionStatus {
+	if (
+		raw === "Pending" ||
+		raw === "Sent" ||
+		raw === "Registered" ||
+		raw === "Rejected" ||
+		raw === "Error"
+	) {
+		return raw;
+	}
+	return "Pending";
+}
+
 /**
  * Расшифровка кодов ошибок форматно-логического контроля (ФЛК) ЕГИСЗ/ВИМИС.
  */
@@ -54,8 +67,9 @@ export function parseFlkErrors(rawErrors: unknown): readonly string[] {
 			return STATUTORY_FLK_ERROR_DICTIONARY[err] ?? err;
 		}
 		if (err && typeof err === "object" && "code" in err) {
-			const code = String((err as { code: unknown }).code);
-			return STATUTORY_FLK_ERROR_DICTIONARY[code] ?? String((err as { message?: unknown }).message ?? code);
+			const code = String(err.code);
+			const msg = "message" in err ? err.message : undefined;
+			return STATUTORY_FLK_ERROR_DICTIONARY[code] ?? String(msg ?? code);
 		}
 		return JSON.stringify(err);
 	});
@@ -156,10 +170,10 @@ export async function dispatchPackageToVimis(
 		queued: true,
 		outboxId: enqueueRes.outboxId,
 		logId: enqueueRes.logId,
-		status: (enqueueRes.status as EgiszTransmissionStatus) || "Pending",
+		status: normalizeEgiszTransmissionStatus(enqueueRes.status),
 		transactionId: enqueueRes.outboxId,
 		regNumber: null,
 		canonicalXmlLength: enqueueRes.canonicalXmlLength,
-		message: "Пакет СЭМД успешно принят в очередь отправки в РЭМД ЕГИСЗ Минздрава",
+		message: "Пакет СЭМД принят в очередь отправки в РЭМД ЕГИСЗ Минздрава",
 	};
 }

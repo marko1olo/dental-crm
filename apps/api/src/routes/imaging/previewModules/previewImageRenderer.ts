@@ -34,19 +34,29 @@ export function renderDicomPreviewImage(
 		photometricInterpretation,
 	} = metadata;
 
-	const r = rows as number;
-	const c = columns as number;
+	if (
+		typeof rows !== "number" ||
+		typeof columns !== "number" ||
+		typeof bitsAllocated !== "number" ||
+		rows <= 0 ||
+		columns <= 0 ||
+		bitsAllocated <= 0
+	) {
+		throw new Error("Некорректные размеры или разрядность пикселей DICOM-снимка.");
+	}
+	const r = rows;
+	const c = columns;
 	const scale = Math.min(1, maxPreviewEdge / Math.max(r, c));
 	const width = Math.max(1, Math.round(c * scale));
 	const height = Math.max(1, Math.round(r * scale));
-	const bytesPerPixel = (bitsAllocated as number) / 8;
+	const bytesPerPixel = bitsAllocated / 8;
 	const invert = photometricInterpretation === "MONOCHROME1";
 
 	const sampleValue = createDicomPixelSampler(
 		buffer,
 		pixelDataOffset,
 		bytesPerPixel,
-		bitsAllocated as number,
+		bitsAllocated,
 		pixelRepresentation,
 		rescaleSlope,
 		rescaleIntercept,

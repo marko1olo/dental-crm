@@ -147,8 +147,14 @@ export async function deductImplantScrew(
 		const defaultCostKopecks = BigInt(rublesToKopecks(Number(defaultCostRub)));
 		const defaultLot = input.lotNumber || exactBrandSeed?.lotNumber || "";
 		const defaultExp = input.expirationDate || exactBrandSeed?.expirationDate || null;
-		const defaultSku = exactBrandSeed && "sku" in exactBrandSeed ? (exactBrandSeed.sku as string) : null;
-		const defaultBarcode = exactBrandSeed && "barcode" in exactBrandSeed ? (exactBrandSeed.barcode as string) : null;
+		const defaultSku =
+			exactBrandSeed && "sku" in exactBrandSeed && typeof exactBrandSeed.sku === "string"
+				? exactBrandSeed.sku
+				: null;
+		const defaultBarcode =
+			exactBrandSeed && "barcode" in exactBrandSeed && typeof exactBrandSeed.barcode === "string"
+				? exactBrandSeed.barcode
+				: null;
 
 		const [created] = await tx
 			.insert(inventoryItems)

@@ -19,11 +19,9 @@ import { mapStageToLabOrderStatus } from "../types.js";
 import type { UpdateLabOrderInput } from "./labOrderValidationSchemas.js";
 import { isPermittedLabStatusTransition } from "./labOrderStatusTransitions.js";
 
-const VALID_LAB_ORDER_STATUSES = new Set<string>(CANONICAL_PG_LAB_STATUSES);
-
 function toLabOrderStatus(status: string): LabOrderStatus {
 	const canonical = mapStageToCanonicalPgStatus(status);
-	return VALID_LAB_ORDER_STATUSES.has(canonical) ? (canonical as LabOrderStatus) : "draft";
+	return CANONICAL_PG_LAB_STATUSES.find((candidate) => candidate === canonical) ?? "draft";
 }
 
 /**
@@ -46,7 +44,7 @@ export async function updateLabOrderInDb(
 	let targetStatus: LabOrderStatus | undefined = undefined;
 	if (updateData.status) {
 		const mapped = mapStageToLabOrderStatus(updateData.status);
-		targetStatus = mapped ?? (VALID_LAB_ORDER_STATUSES.has(updateData.status) ? (updateData.status as LabOrderStatus) : undefined);
+		targetStatus = mapped ?? CANONICAL_PG_LAB_STATUSES.find((candidate) => candidate === updateData.status);
 	}
 	if (!targetStatus && updateData.stage) {
 		const mapped = mapStageToLabOrderStatus(updateData.stage);

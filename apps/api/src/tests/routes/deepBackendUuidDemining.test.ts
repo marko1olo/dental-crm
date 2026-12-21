@@ -150,6 +150,7 @@ describe("Deep Backend UUID Demining & 22P02 Crash Prevention", () => {
 			headers: {
 				"content-type": "application/json",
 				"x-organization-id": ORG_ID,
+				"x-dente-staff-token": staffToken,
 			},
 			payload: {
 				isExportAllowed: true,

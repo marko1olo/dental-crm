@@ -195,6 +195,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 					.code(401)
 					.send({ error: "AuthRequired", message: "Требуется авторизация." });
 			}
+			const payloadUserId = payload.userId;
 
 			const payloadOrgId =
 				"organizationId" in payload && typeof payload.organizationId === "string"
@@ -232,7 +233,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 							.from(users)
 							.where(
 								and(
-									eq(users.id, payload.userId as string),
+									eq(users.id, payloadUserId),
 									eq(users.organizationId, payloadOrgId),
 									eq(users.isActive, true),
 								),
@@ -255,7 +256,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 								})
 								.from(users)
 								.where(
-									and(eq(users.id, payload.userId as string), eq(users.isActive, true)),
+									and(eq(users.id, payloadUserId), eq(users.isActive, true)),
 								)
 								.limit(1),
 						)

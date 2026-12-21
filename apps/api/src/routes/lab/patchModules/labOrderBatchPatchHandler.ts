@@ -19,11 +19,9 @@ import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderSta
 import { mapStageOrStatusToMilestone } from "../types.js";
 import { executeLabOrderPatchTx } from "./labOrderPatchDb.js";
 
-const VALID_LAB_ORDER_STATUSES = new Set<string>(CANONICAL_PG_LAB_STATUSES);
-
 function toLabOrderStatus(status: string): LabOrderStatus | null {
 	const canonical = mapStageToCanonicalPgStatus(status);
-	return VALID_LAB_ORDER_STATUSES.has(canonical) ? (canonical as LabOrderStatus) : null;
+	return CANONICAL_PG_LAB_STATUSES.find((candidate) => candidate === canonical) ?? null;
 }
 
 const batchStatusSchema = z
@@ -102,7 +100,7 @@ export async function batchPatchLabOrdersHandler(
 
 	const { orderIds, status, stage, notes } = parsed.data;
 	const sortedOrderIds = Array.from(new Set(orderIds)).sort();
-	const targetStatus = status as LabOrderStatus;
+	const targetStatus: LabOrderStatus = toLabOrderStatus(status) ?? "draft";
 
 	const runBatchTx = async (tx: TenantDb) => {
 			const updatedOrders: Array<typeof labOrders.$inferSelect> = [];
@@ -210,6 +208,7 @@ export async function batchPatchLabOrdersHandler(
 
 					const milestone = mapStageOrStatusToMilestone(effectiveStage || canonicalTarget);
 					const eventNotes = noteTrimmed || `Смена этапа: ${effectiveStage || canonicalTarget}`;
+					const emptyPhotoUrls: string[] = [];
 					await tx.insert(labOrderEvents).values(
 						batchUpdated.map((order) => ({
 							organizationId: orgId,
@@ -218,7 +217,7 @@ export async function batchPatchLabOrdersHandler(
 							actorType: "clinic_doctor" as const,
 							actorName: "Клиника",
 							notes: eventNotes,
-							photoUrls: [] as string[],
+							photoUrls: emptyPhotoUrls,
 						})),
 					);
 				}

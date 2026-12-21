@@ -49,7 +49,7 @@ export function splitFullName(fullName: string): { first: string; last: string; 
 
 export function readSnilsFromProfile(profile: unknown): string {
 	if (profile && typeof profile === "object" && "snils" in profile) {
-		const value = (profile as { snils?: unknown }).snils;
+		const value = profile.snils;
 		if (typeof value === "string") return normalizeSnils(value);
 	}
 	return "";
@@ -57,7 +57,7 @@ export function readSnilsFromProfile(profile: unknown): string {
 
 export function readGenderFromProfile(profile: unknown): "male" | "female" | "other" | null {
 	if (profile && typeof profile === "object" && "gender" in profile) {
-		const value = (profile as { gender?: unknown }).gender;
+		const value = profile.gender;
 		if (value === "male" || value === "female" || value === "other") return value;
 	}
 	return null;

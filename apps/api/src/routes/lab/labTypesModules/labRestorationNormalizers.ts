@@ -1,5 +1,9 @@
 import { restorationTypeSchema, restorationMaterialSchema, stumpPreparationShadeSchema } from "@dental/shared";
 
+const RESTORATION_TYPE_SET: ReadonlySet<string> = new Set(restorationTypeSchema.options);
+const RESTORATION_MATERIAL_SET: ReadonlySet<string> = new Set(restorationMaterialSchema.options);
+const STUMP_SHADE_SET: ReadonlySet<string> = new Set(stumpPreparationShadeSchema.options);
+
 export function normalizeRestorationType(val: unknown): string {
 	if (typeof val !== "string") return "crown_monolithic";
 	const clean = val.trim().toLowerCase();
@@ -36,7 +40,7 @@ export function normalizeRestorationType(val: unknown): string {
 		crown_layered_cutback: "crown_layered_cutback",
 		digital_waxup_mockup: "digital_waxup_mockup",
 	};
-	return map[clean] || ((restorationTypeSchema.options as readonly string[]).includes(clean) ? clean : "crown_monolithic");
+	return map[clean] || (RESTORATION_TYPE_SET.has(clean) ? clean : "crown_monolithic");
 }
 
 export function normalizeRestorationMaterial(val: unknown): string {
@@ -72,7 +76,7 @@ export function normalizeRestorationMaterial(val: unknown): string {
 		resin_3d_surgical_guide: "resin_3d_surgical_guide",
 		resin_3d_splint_biocompatible: "resin_3d_splint_biocompatible",
 	};
-	return map[clean] || ((restorationMaterialSchema.options as readonly string[]).includes(clean) ? clean : "zirconia_multilayer_gradient");
+	return map[clean] || (RESTORATION_MATERIAL_SET.has(clean) ? clean : "zirconia_multilayer_gradient");
 }
 
 export function normalizeShadeSystem(val: unknown): "VITA_CLASSICAL" | "VITA_3D_MASTER" | "BLEACH" {
@@ -87,6 +91,6 @@ export function normalizeShadeSystem(val: unknown): "VITA_CLASSICAL" | "VITA_3D_
 export function normalizeStumpShade(val: unknown): string | null {
 	if (!val || typeof val !== "string") return null;
 	const clean = val.trim().toUpperCase();
-	if ((stumpPreparationShadeSchema.options as readonly string[]).includes(clean)) return clean;
+	if (STUMP_SHADE_SET.has(clean)) return clean;
 	return null;
 }

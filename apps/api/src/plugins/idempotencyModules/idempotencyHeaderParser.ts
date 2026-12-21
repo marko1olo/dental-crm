@@ -40,6 +40,11 @@ export function extractTenantId(request: FastifyRequest): string | null {
 	return null;
 }
 
+function readNonEmptyStringField(obj: object, field: string): string | null {
+	const value: unknown = Reflect.get(obj, field);
+	return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 /**
  * Extracts idempotency key from request headers or body with case-insensitive normalization.
  */
@@ -47,15 +52,43 @@ export function extractIdempotencyKey(
 	request: FastifyRequest,
 	customHeader?: string,
 ): string | null {
-	if (customHeader) {
-		const customLower = customHeader.toLowerCase();
-		const customVal = request.headers[customLower];
-		const valStr = Array.isArray(customVal) ? customVal[0] : customVal;
-		if (typeof valStr === "string" && valStr.trim()) {
-			return valStr.trim();
+	const headers =
+		request.headers && typeof request.headers === "object" ? request.headers : null;
+	if (headers) {
+		if (customHeader) {
+			const customLower = customHeader.toLowerCase();
+			const customVal = headers[customLower];
+			const valStr = Array.isArray(customVal) ? customVal[0] : customVal;
+			if (typeof valStr === "string" && valStr.trim()) {
+				return valStr.trim();
+			}
+			for (const [k, v] of Object.entries(headers)) {
+				if (k.toLowerCase() === customLower) {
+					const val = Array.isArray(v) ? v[0] : v;
+					if (typeof val === "string" && val.trim()) {
+						return val.trim();
+					}
+				}
+			}
 		}
-		for (const [k, v] of Object.entries(request.headers)) {
-			if (k.toLowerCase() === customLower) {
+
+		const standardVal =
+			headers["x-idempotency-key"] ||
+			headers["idempotency-key"] ||
+			headers["x-idempotence-key"];
+		const str = Array.isArray(standardVal) ? standardVal[0] : standardVal;
+		if (typeof str === "string" && str.trim()) {
+			return str.trim();
+		}
+
+		// Case-insensitive check over all request headers
+		for (const [k, v] of Object.entries(headers)) {
+			const lower = k.toLowerCase();
+			if (
+				lower === "x-idempotency-key" ||
+				lower === "idempotency-key" ||
+				lower === "x-idempotence-key"
+			) {
 				const val = Array.isArray(v) ? v[0] : v;
 				if (typeof val === "string" && val.trim()) {
 					return val.trim();
@@ -63,35 +96,6 @@ export function extractIdempotencyKey(
 			}
 		}
 	}
-
-	const standardVal =
-		request.headers["x-idempotency-key"] ||
-		request.headers["idempotency-key"] ||
-		request.headers["x-idempotence-key"];
-	const str = Array.isArray(standardVal) ? standardVal[0] : standardVal;
-	if (typeof str === "string" && str.trim()) {
-		return str.trim();
-	}
-
-	// Case-insensitive check over all request headers
-	for (const [k, v] of Object.entries(request.headers)) {
-		const lower = k.toLowerCase();
-		if (
-			lower === "x-idempotency-key" ||
-			lower === "idempotency-key" ||
-			lower === "x-idempotence-key"
-		) {
-			const val = Array.isArray(v) ? v[0] : v;
-			if (typeof val === "string" && val.trim()) {
-				return val.trim();
-			}
-		}
-	}
-
-function readNonEmptyStringField(obj: object, field: string): string | null {
-	const value: unknown = Reflect.get(obj, field);
-	return typeof value === "string" && value.trim() ? value.trim() : null;
-}
 
 	// Fallback to request body fields (idempotencyKey or clientMutationId)
 	if (request.body && typeof request.body === "object") {

@@ -400,19 +400,27 @@ export async function handleUniversalLogin(
 	// диагностика БД. Стало: ошибка логируется (sanitized), clinicName честно
 	// null в токене вместо выдуманного названия; сам логин не срывается —
 	// чтение name — некритичный обогатитель, но не по-тихому.
+	const userOrgId = user.organizationId;
+	if (!userOrgId) {
+		return reply.code(401).send({
+			error: "AuthError",
+			message: "Не определена организация пользователя.",
+		});
+	}
+
 	const userOrg = await withTenantReadCtx(
-		user.organizationId as string,
+		userOrgId,
 		async (tx) =>
 			tx
 				.select({ name: organizations.name })
 				.from(organizations)
-				.where(eq(organizations.id, user.organizationId))
+				.where(eq(organizations.id, userOrgId))
 				.limit(1),
 	)
 		.then((rows) => rows[0] ?? null)
 		.catch((err: unknown) => {
 			request.log.error(
-				{ err: safeLogError(err), organizationId: user.organizationId },
+				{ err: safeLogError(err), organizationId: userOrgId },
 				"Не удалось прочитать название организации при логине",
 			);
 			return null;
@@ -421,7 +429,7 @@ export async function handleUniversalLogin(
 	let staffToken: string;
 	try {
 		const issued = await deps.issueStaffSession({
-			organizationId: user.organizationId as string,
+			organizationId: userOrgId,
 			user,
 			ttlSeconds: 60 * 60 * 24 * 7,
 			request,
