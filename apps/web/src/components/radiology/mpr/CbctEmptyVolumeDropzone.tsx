@@ -61,6 +61,7 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 	dicomProgress,
 	progress,
 	dicomLoadError,
+	folderInputRef,
 	handleDicomFilesChange,
 	onFilesChange,
 	onLoadDemoVolume,
@@ -109,8 +110,12 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 				});
 			}
 		}
+		if (folderInputRef.current) {
+			folderInputRef.current.click();
+			return;
+		}
 		showToast("Перетащите папку со снимками в область загрузки или выберите файл исследования", "info");
-	}, [handleFilesDispatch]);
+	}, [folderInputRef, handleFilesDispatch]);
 
 	return (
 		<div
@@ -165,18 +170,13 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 							role="alert"
 							data-testid="cbct-empty-load-error-banner"
 							className="mb-4 max-md:mb-2.5 w-full max-w-md rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] px-4 py-3 max-md:px-3 max-md:py-2.5 text-left flex items-start gap-3"
-							style={{
-								backgroundColor: "var(--bad-bg, #241317)",
-								borderColor: "var(--bad-line, rgba(248, 113, 113, 0.5))",
-								color: "var(--ink, #f1f5f9)",
-							}}
 						>
 							<AlertCircle className="w-4 h-4 text-[var(--bad-fg)] shrink-0 mt-0.5" />
 							<div className="min-w-0 flex-1">
-								<p className="text-sm font-semibold text-[#f8fafc]">Не удалось загрузить исследование</p>
-								<p className="text-xs text-[#e2e8f0] mt-0.5 break-words">{dicomLoadError}</p>
-								<div className="mt-2.5 flex flex-wrap items-center gap-2">
-									{onRetryDicomLoad && (
+								<p className="text-sm font-semibold text-[var(--ink)]">Не удалось загрузить исследование</p>
+								<p className="text-xs text-[var(--ink-2)] mt-0.5 break-words">{dicomLoadError}</p>
+								{onRetryDicomLoad && (
+									<div className="mt-2.5 flex flex-wrap items-center gap-2">
 										<DenteButton
 											type="button"
 											variant="secondary"
@@ -187,18 +187,8 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 										>
 											<span>Повторить</span>
 										</DenteButton>
-									)}
-									<DenteButton
-										type="button"
-										variant="secondary"
-										onClick={() => void handlePickDicomDirectory()}
-										className="h-9 max-md:h-11 px-3 rounded-lg max-md:rounded-xl text-xs font-medium gap-1.5"
-										data-testid="cbct-empty-load-pick-folder-btn"
-										leftIcon={<FolderOpen className="w-3.5 h-3.5 shrink-0" />}
-									>
-										<span>Выбрать папку</span>
-									</DenteButton>
-								</div>
+									</div>
+								)}
 							</div>
 						</div>
 					)}

@@ -412,7 +412,7 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 				"Must render 0 orientation labels when volume === null",
 			);
 
-			// Single high-contrast Darkroom error card with Retry & Pick Folder
+			// Single high-contrast Darkroom error card using theme tokens (no hardcoded light text on light bg)
 			const ref = { current: null };
 			const errHtml = renderToString(
 				<CbctEmptyVolumeDropzone
@@ -424,7 +424,12 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 			);
 			assert.ok(errHtml.includes('data-testid="cbct-empty-load-error-banner"'));
 			assert.ok(errHtml.includes('data-testid="cbct-empty-load-retry-btn"'));
-			assert.ok(errHtml.includes('data-testid="cbct-empty-load-pick-folder-btn"'));
+			assert.ok(errHtml.includes('data-testid="cbct-btn-select-folder-empty"'));
+			assert.equal(errHtml.includes('data-testid="cbct-empty-load-pick-folder-btn"'), false);
+			assert.equal(errHtml.includes("text-[#f8fafc]"), false);
+			assert.equal(errHtml.includes("text-[#e2e8f0]"), false);
+			assert.ok(errHtml.includes("text-[var(--ink)]"));
+			assert.ok(errHtml.includes("bg-[var(--bad-bg)]"));
 		});
 	});
 
