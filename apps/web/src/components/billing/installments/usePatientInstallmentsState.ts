@@ -218,7 +218,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 				// S55 P1: без реквизитов реальной ККТ чек не выпускается — платёж
 				// на сервере зафиксирован, но синтетический чек не показываем.
 				if (receiptErr instanceof Error && receiptErr.message.startsWith("FISCAL_RECEIPT_NOT_ISSUED")) {
-					showToast("Платёж принят. Чек 54-ФЗ не выпущен: фискализация выполнится на реальной ККТ.", "success");
+					showToast("Платёж принят. Чек не выпущен: подключите кассу, чтобы напечатать его.", "success");
 					return;
 				}
 				throw receiptErr;

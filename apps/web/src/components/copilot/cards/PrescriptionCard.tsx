@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { CheckCircle2, PenTool, Pill, Printer, ShieldCheck } from "lucide-react";
+import { CheckCircle2, PenTool, Pill, Printer } from "lucide-react";
 import type { PrescriptionCardProps, PrescriptionData } from "./types";
 import { PrescriptionUkepStamp } from "./PrescriptionUkepStamp";
 import { DenteButton } from "../../ui/index.js";
@@ -55,10 +55,18 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
     setSignNotice(result.notice);
   }, [onSignUkep, prescription]);
 
-  const series = prescription.series || "77-АА";
-  const number = prescription.number || "004821";
+  const series = prescription.series?.trim() ?? "";
+  const number = prescription.number?.trim() ?? "";
+  const blankNumberLabel =
+    series && number
+      ? `${series} № ${number}`
+      : number
+        ? `№ ${number}`
+        : series
+          ? series
+          : "Бланк без номера";
   const validityText = prescription.isChronicallyIll
-    ? "Действителен 1 год (для хроников)"
+    ? "Действителен 1 год (при хроническом заболевании)"
     : `Срок действия: ${prescription.validityDays || 60} дней`;
 
   return (
@@ -71,7 +79,7 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
           </h4>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <span className="copilot-rx-series-badge">{`${series} № ${number}`}</span>
+          <span className="copilot-rx-series-badge">{blankNumberLabel}</span>
           <span className="text-[10px] font-semibold text-[var(--muted)]">{validityText}</span>
         </div>
       </div>
@@ -109,11 +117,6 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
             )}
           </div>
         ))}
-      </div>
-
-      <div className="copilot-rx-safety-badge">
-        <ShieldCheck size={14} />
-        <span>Клинический контроль: Совместимость препаратов проверена</span>
       </div>
 
       <PrescriptionUkepStamp isSigned={isVerifiedDigitalSignature} prescription={prescription} />

@@ -9,6 +9,7 @@ import {
   requestPrescriptionUkepSign,
 } from '../cards/PrescriptionCard';
 import { PrescriptionUkepStamp } from '../cards/PrescriptionUkepStamp';
+import { renderPrescriptionSection } from '../resultCards/ResultPrescriptionSection';
 
 describe('Copilot Clinical Cards', () => {
   it('renders PatientProfileCard with avatar, balance, allergies, and open card button', () => {
@@ -54,7 +55,7 @@ describe('Copilot Clinical Cards', () => {
     assert.ok(html.includes('Д-р Иванов Петр Сергеевич') && html.includes('09:00'));
   });
 
-  it('renders PrescriptionCard with Latin Rp lines, DDI safety, and UKEP', () => {
+  it('renders PrescriptionCard with Latin Rp lines and UKEP without fabricated compatibility badge', () => {
     const rxData = {
       series: '77-АА', number: '004821', patientName: 'Смирнова Елена Васильевна', patientBirthDate: '12.11.1990',
       doctorName: 'Д-р Барабаш С.В.', doctorSpecialty: 'Врач-стоматолог-терапевт', diagnosisIcd10: 'K04.0', diagnosisName: 'Острый пульпит',
@@ -63,7 +64,95 @@ describe('Copilot Clinical Cards', () => {
     };
     const html = renderToString(<PrescriptionCard prescription={rxData} onPrint={() => {}} onSignUkep={() => {}} />);
     assert.ok(html.includes('Рецептурный бланк') && html.includes('Tab. Nimesulidi 100 мг'));
+    assert.ok(html.includes('77-АА № 004821'));
     assert.ok(html.includes('00E10352F71B39D48C19') && html.includes('Печать рецепта'));
+    assert.equal(html.includes('Совместимость препаратов проверена'), false, 'Must never render unconditional compatibility verdict');
+    assert.equal(html.includes('copilot-rx-safety-badge'), false);
+  });
+
+  it('never fabricates blank series/number or drug compatibility verdict when omitted', () => {
+    const emptyBlankHtml = renderToString(
+      <PrescriptionCard
+        prescription={{
+          patientName: 'Иванова Мария Петровна',
+          doctorName: 'Д-р Петров И.С.',
+          drugs: [],
+        }}
+      />,
+    );
+    assert.equal(emptyBlankHtml.includes('77-АА'), false, 'Must not fabricate series 77-АА');
+    assert.equal(emptyBlankHtml.includes('004821'), false, 'Must not fabricate number 004821');
+    assert.ok(emptyBlankHtml.includes('Бланк без номера'));
+    assert.equal(emptyBlankHtml.includes('Совместимость препаратов проверена'), false, 'Empty prescription must not claim compatibility check');
+    assert.equal(emptyBlankHtml.includes('copilot-rx-safety-badge'), false);
+
+    const whitespaceBlankHtml = renderToString(
+      <PrescriptionCard
+        prescription={{
+          series: '   ',
+          number: '  ',
+          patientName: 'Иванова Мария Петровна',
+          doctorName: 'Д-р Петров И.С.',
+          drugs: [],
+        }}
+      />,
+    );
+    assert.equal(whitespaceBlankHtml.includes('77-АА'), false);
+    assert.equal(whitespaceBlankHtml.includes('004821'), false);
+    assert.ok(whitespaceBlankHtml.includes('Бланк без номера'));
+
+    const numberOnlyHtml = renderToString(
+      <PrescriptionCard
+        prescription={{
+          number: '912345',
+          patientName: 'Иванова Мария Петровна',
+          doctorName: 'Д-р Петров И.С.',
+          drugs: [],
+        }}
+      />,
+    );
+    assert.equal(numberOnlyHtml.includes('77-АА'), false);
+    assert.ok(numberOnlyHtml.includes('№ 912345'));
+
+    const realBlankHtml = renderToString(
+      <PrescriptionCard
+        prescription={{
+          series: '50-ММ',
+          number: '912345',
+          patientName: 'Иванова Мария Петровна',
+          doctorName: 'Д-р Петров И.С.',
+          drugs: [],
+        }}
+      />,
+    );
+    assert.ok(realBlankHtml.includes('50-ММ № 912345'));
+    assert.equal(realBlankHtml.includes('77-АА'), false);
+    assert.equal(realBlankHtml.includes('004821'), false);
+    assert.equal(realBlankHtml.includes('Совместимость препаратов проверена'), false);
+
+    const sectionMissingNode = renderPrescriptionSection('create_prescription_107', {
+      patientName: 'Тестовый Пациент',
+      doctorName: 'Д-р Тест',
+      drugs: [],
+    });
+    assert.ok(sectionMissingNode, 'Expected prescription section to render');
+    const sectionMissingHtml = renderToString(<>{sectionMissingNode}</>);
+    assert.equal(sectionMissingHtml.includes('77-АА'), false, 'ResultPrescriptionSection must not fabricate series 77-АА');
+    assert.equal(sectionMissingHtml.includes('004821'), false, 'ResultPrescriptionSection must not fabricate number 004821');
+    assert.ok(sectionMissingHtml.includes('Бланк без номера'));
+    assert.equal(sectionMissingHtml.includes('Совместимость препаратов проверена'), false);
+
+    const sectionRealNode = renderPrescriptionSection('create_prescription_107', {
+      series: '99-ВВ',
+      number: '123456',
+      patientName: 'Тестовый Пациент',
+      doctorName: 'Д-р Тест',
+      drugs: [],
+    });
+    const sectionRealHtml = renderToString(<>{sectionRealNode}</>);
+    assert.ok(sectionRealHtml.includes('99-ВВ № 123456'));
+    assert.equal(sectionRealHtml.includes('77-АА'), false);
+    assert.equal(sectionRealHtml.includes('004821'), false);
   });
 
   it('never fabricates hardcoded UKEP certificate or date when signature metadata is missing', () => {

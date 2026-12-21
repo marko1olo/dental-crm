@@ -46,10 +46,18 @@ export function renderPrescriptionSection(tool: string, obj: Obj): React.ReactNo
 
   const rxData: PrescriptionData = {
     id: typeof rawRx.id === 'string' ? rawRx.id : undefined,
-    series: String(rawRx.series || rawRx.prescriptionSeriesNumber || '77-АА'),
-    number: String(rawRx.number || '004821'),
+    series:
+      typeof rawRx.series === 'string' && rawRx.series.trim()
+        ? rawRx.series.trim()
+        : typeof rawRx.prescriptionSeriesNumber === 'string' && rawRx.prescriptionSeriesNumber.trim()
+          ? rawRx.prescriptionSeriesNumber.trim()
+          : undefined,
+    number: typeof rawRx.number === 'string' && rawRx.number.trim() ? rawRx.number.trim() : undefined,
     issueDate: String(rawRx.issueDate || rawRx.prescriptionDate || new Date().toLocaleDateString('ru-RU')),
-    validityDays: (rawRx.validityDays as number | string) || 60,
+    validityDays:
+      typeof rawRx.validityDays === 'number' || typeof rawRx.validityDays === 'string'
+        ? rawRx.validityDays
+        : 60,
     patientName: String(rawRx.patientName || rawRx.patientFullName || 'Пациент клиники'),
     patientBirthDate: typeof rawRx.patientBirthDate === 'string' ? rawRx.patientBirthDate : undefined,
     patientAgeYears: typeof rawRx.patientAgeYears === 'number' ? rawRx.patientAgeYears : undefined,
