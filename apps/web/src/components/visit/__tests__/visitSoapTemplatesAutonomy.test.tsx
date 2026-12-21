@@ -4,7 +4,7 @@
  * Wave 101 Rendered Runtime Verification Suite:
  * 1. Mandate 8d & Anti-Matryoshka Law: EmkAnesthesiaPresetChips & EmkEndoSection flattened into clean dividers.
  * 2. WCAG AAA Contrast Law: WhatsAppChatHeader & WhatsAppEmptyStatePresets light/dark contrast tokens.
- * 3. Mandate 8p: SettingsOperationsTabContent encapsulates legacy imports inside a collapsible <details> spoiler.
+ * 3. Mandate 8p: DataBackupAuditSection renders canonical MigrationWizard on imports tab without legacy spoiler.
  */
 
 import assert from "node:assert/strict";
@@ -17,8 +17,7 @@ import { EmkEndoSection } from "../emk/EmkEndoSection";
 import { VisitEmkServicesBilling } from "../emkTab/VisitEmkServicesBilling";
 import { WhatsAppChatHeader } from "../../chat/WhatsAppChatHeader";
 import { WhatsAppEmptyStatePresets } from "../../chat/WhatsAppEmptyStatePresets";
-import { SettingsOperationsTabContent } from "../../../views/settingsView/tabRenderers/SettingsOperationsTabContent";
-import type { WorkspaceFeatureFlags } from "../../../hooks/useWorkspaceProfile";
+import { DataBackupAuditSection } from "../../../features/settings-onboarding/sections/data/DataBackupAuditSection";
 
 test("VisitEmkTab sections: nested card matryoshka is eliminated per Anti-Matryoshka law", () => {
 	const anesHtml = renderToStaticMarkup(
@@ -140,38 +139,7 @@ test("WhatsAppChatPanel: WCAG AAA Light/Dark contrast tokens are strictly applie
 	);
 });
 
-test("SettingsView: encapsulates legacy imports inside collapsible details spoiler", () => {
-	const flags: WorkspaceFeatureFlags = {
-		hasAssistants: true,
-		hasMultipleChairs: true,
-		hasDentalLab: true,
-		hasInsuranceCoPay: true,
-		hasInstallments: true,
-		hasOrthodontics: true,
-		hasGnathology: true,
-		hasTasks: true,
-		hasReclamations: true,
-		workspacePreset: "full",
-		onboardingCompleted: true,
-		hasPediatricMode: true,
-		isOmniRole: false,
-		numberOfDoctors: 3,
-		hasPayrollModule: true,
-		hasMarketingModule: false,
-		hasAnalyticsModule: false,
-		hasCsoScanner: true,
-		hasLeadsKanban: true,
-		hasOmnichannel: true,
-		hasInventoryModule: true,
-		aiEnableTreatmentPlan: true,
-		aiEnableRecommendations: true,
-		aiEnableDocuments: true,
-		hasEngineeringStatus: false,
-		hasClinicalRules: false,
-		hasReferralModule: false,
-		hasBpmWorkflows: false,
-	};
-
+test("SettingsView: renders canonical MigrationWizard on imports tab without legacy spoiler", () => {
 	const mockAppLogic = {
 		activePatient: { id: "pt-1", fullName: "Тестов И.И." },
 		dashboard: { patients: [], activeDoctor: { id: "doc-1", fullName: "Врач А.А." } },
@@ -182,17 +150,21 @@ test("SettingsView: encapsulates legacy imports inside collapsible details spoil
 		React.createElement(
 			AppLogicProvider,
 			{ value: mockAppLogic },
-			React.createElement(SettingsOperationsTabContent, {
-				settingsTab: "imports",
+			React.createElement(DataBackupAuditSection, {
+				resolvedSubTab: "imports",
 				settingsProps: { organizationId: "org-1" },
-				flags,
+				auditEntries: [],
+				isAuditLoading: false,
+				isRollingBack: false,
+				onRollbackBatch: () => {},
+				renderRegistryList: () => null,
 			}),
 		),
 	);
 
 	assert.ok(
 		html.includes('class="migration-wizard'),
-		"SettingsOperationsTabContent imports tab must render canonical MigrationWizard",
+		"DataBackupAuditSection imports tab must render canonical MigrationWizard",
 	);
 	assert.ok(
 		html.includes("Перенос базы клиники"),
@@ -200,6 +172,6 @@ test("SettingsView: encapsulates legacy imports inside collapsible details spoil
 	);
 	assert.ok(
 		!html.includes("Расширенный режим: Индивидуальный импорт и ручные утилиты (legacy)"),
-		"Legacy SettingsImportsTab spoiler must not be rendered in SettingsOperationsTabContent",
+		"Legacy SettingsImportsTab spoiler must not be rendered in DataBackupAuditSection",
 	);
 });

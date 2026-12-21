@@ -67,4 +67,3 @@ export function SettingsView({ activeStaffUser }: SettingsViewProps) {
 export default SettingsView;
 export * from "./types.js";
 export { SettingsClinicGeneralTab } from "./SettingsClinicGeneralTab.js";
-export { SettingsTabRenderer } from "./settingsTabRenderer.js";
