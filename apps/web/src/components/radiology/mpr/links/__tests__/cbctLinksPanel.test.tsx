@@ -224,6 +224,15 @@ describe("Package C — CbctLinksPanel & CbctEmbedded2DComparePane", () => {
 		assert.ok(noPatientHtml.includes('data-testid="cbct-links-compare-empty"'));
 		assert.ok(noPatientHtml.includes("dente-segmented-bar"));
 
+		const whitespacePatientHtml = renderToStaticMarkup(
+			React.createElement(CbctLinksPanel, {
+				patientId: "   ",
+				onOpen2DSideBySide: () => {},
+			}),
+		);
+		assert.ok(whitespacePatientHtml.includes('data-testid="cbct-links-no-patient"'));
+		assert.equal(whitespacePatientHtml.includes('data-testid="cbct-links-loading"'), false);
+
 		const emptyListHtml = renderToStaticMarkup(
 			React.createElement(CbctLinksPanel, {
 				patientId: PATIENT_ID,

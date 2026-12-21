@@ -192,6 +192,7 @@ export const CbctLinksPanel: React.FC<CbctLinksPanelProps> = ({
 	const [onlyActiveTooth, setOnlyActiveTooth] = useState(initialOnlyActiveTooth);
 
 	const normalizedActiveTooth = normalizeToothFdiToken(activeToothFdi);
+	const trimmedPatientId = typeof patientId === "string" ? patientId.trim() : "";
 	const hasProvidedStudies = studiesProp !== undefined;
 
 	useEffect(() => {
@@ -200,7 +201,7 @@ export const CbctLinksPanel: React.FC<CbctLinksPanelProps> = ({
 			setFetchError(null);
 			return;
 		}
-		if (!patientId) {
+		if (!trimmedPatientId) {
 			setFetchedStudies([]);
 			setIsFetching(false);
 			setFetchError(null);
@@ -208,16 +209,31 @@ export const CbctLinksPanel: React.FC<CbctLinksPanelProps> = ({
 		}
 
 		const controller = new AbortController();
+		let didTimeout = false;
+		const timeoutId = setTimeout(() => {
+			didTimeout = true;
+			controller.abort();
+		}, 8000);
 		setIsFetching(true);
 		setFetchError(null);
 
-		fetchPatientImagingStudiesApi(patientId, { signal: controller.signal })
+		fetchPatientImagingStudiesApi(trimmedPatientId, { signal: controller.signal })
 			.then((items) => {
 				if (controller.signal.aborted) return;
 				setFetchedStudies(items);
 				setIsFetching(false);
 			})
 			.catch((err: unknown) => {
+				if (didTimeout) {
+					clientLogger.warn("Превышено время ожидания загрузки снимков для панели связей КЛКТ", err, {
+						module: "CbctLinksPanel",
+					});
+					setFetchError(
+						"Архив снимков не ответил вовремя. Текущее исследование КЛКТ открыто без изменений. Нажмите «Повторить».",
+					);
+					setIsFetching(false);
+					return;
+				}
 				if (controller.signal.aborted || isAbortLikeError(err)) return;
 				clientLogger.warn("Не удалось загрузить снимки пациента для панели связей КЛКТ", err, {
 					module: "CbctLinksPanel",
@@ -226,12 +242,16 @@ export const CbctLinksPanel: React.FC<CbctLinksPanelProps> = ({
 					"Не удалось загрузить снимки пациента — нет связи с архивом. Текущее исследование КЛКТ открыто без изменений.",
 				);
 				setIsFetching(false);
+			})
+			.finally(() => {
+				clearTimeout(timeoutId);
 			});
 
 		return () => {
+			clearTimeout(timeoutId);
 			controller.abort();
 		};
-	}, [patientId, hasProvidedStudies, retryNonce]);
+	}, [trimmedPatientId, hasProvidedStudies, retryNonce]);
 
 	const sourceStudies = studiesProp ?? fetchedStudies;
 	const isLoading = isLoadingOverride ?? isFetching;
@@ -259,7 +279,7 @@ export const CbctLinksPanel: React.FC<CbctLinksPanelProps> = ({
 		[],
 	);
 
-	const isUnbound = !patientId && !hasProvidedStudies;
+	const isUnbound = !trimmedPatientId && !hasProvidedStudies;
 
 	return (
 		<div

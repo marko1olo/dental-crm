@@ -264,9 +264,31 @@ describe("CbctCrossSectionSeriesToolbar SSR", () => {
 		assert.ok(html.includes("36") && html.includes("40") && html.includes("44"));
 		assert.equal(PANO_CROSS_COUNT_PRESETS.length, 4);
 
-		const forbidden = [/043\/у/i, /804н/i, /54-ФЗ/i, /\bAPI\b/, /\bUUID\b/i, /\bMPR\b/, /1 клик/i, /crossStep/i, /crossCount/i];
+		const forbidden = [/043\/у/i, /804н/i, /54-ФЗ/i, /\bAPI\b/, /\bUUID\b/i, /\bMPR\b/, /1 клик/i, /crossStep/i, /crossCount/i, /Выберите значение/i];
 		for (const rx of forbidden) {
 			assert.equal(rx.test(html), false, `Forbidden token ${rx} found in toolbar markup`);
 		}
+
+		const defaultHtml = renderToStaticMarkup(
+			React.createElement(CbctCrossSectionSeriesToolbar, {
+				config: DEFAULT_PANO_CROSS_SECTION_CONFIG,
+				onChangeConfig: () => undefined,
+				centerArcMm: 40,
+				totalArcLengthMm: 80,
+			}),
+		);
+		assert.equal(defaultHtml.includes("Выберите значение"), false);
+		assert.ok(defaultHtml.includes(`Ширина ${DEFAULT_PANO_CROSS_SECTION_CONFIG.crossWidthMm} мм`));
+		assert.equal(
+			renderToStaticMarkup(
+				React.createElement(CbctCrossSectionSeriesToolbar, {
+					config: { ...DEFAULT_PANO_CROSS_SECTION_CONFIG, crossWidthMm: 40 },
+					onChangeConfig: () => undefined,
+					centerArcMm: 40,
+					totalArcLengthMm: 80,
+				}),
+			).includes("Ширина 40 мм"),
+			true,
+		);
 	});
 });

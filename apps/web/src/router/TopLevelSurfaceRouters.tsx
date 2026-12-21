@@ -40,8 +40,18 @@ const PatientPresentationStandaloneView = lazyWithRetry(() =>
 	})),
 );
 
-const SurfaceFallback: React.FC<{ readonly label: string }> = ({ label }) => (
-	<div className="min-h-screen bg-[var(--paper)] text-[var(--ink-muted)] flex items-center justify-center text-sm font-medium">
+const SurfaceFallback: React.FC<{ readonly label: string; readonly darkroom?: boolean | undefined }> = ({
+	label,
+	darkroom = false,
+}) => (
+	<div
+		className={`min-h-screen flex items-center justify-center text-sm font-medium ${
+			darkroom
+				? "bg-[#090d11] text-[#f1f5f9]"
+				: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f1e1b)]"
+		}`}
+		{...(darkroom ? { "data-radiology-darkroom": "true", "data-theme": "dark" } : {})}
+	>
 		{label}
 	</div>
 );
@@ -66,7 +76,14 @@ function resolveCbctMode(mode: string | undefined): "diagnostic" | "panoramic" |
 }
 
 export const AuxDisplayPopoutRouter: React.FC<{ readonly aux: AuxDisplayMode }> = ({ aux }) => (
-	<Suspense fallback={<SurfaceFallback label="Загрузка рабочего экрана…" />}>
+	<Suspense
+		fallback={
+			<SurfaceFallback
+				label="Загрузка рабочего экрана…"
+				darkroom={aux.kind === "cbct" || aux.kind === "ceph"}
+			/>
+		}
+	>
 		{aux.kind === "cbct" ? (
 			<CbctStandaloneStudioView
 				initialStudioMode={resolveCbctMode(aux.route.mode)}

@@ -3,8 +3,7 @@
  */
 
 import React, { useState } from "react";
-import { ArrowLeftRight, Sliders } from "lucide-react";
-import type { CbctInspectorTab } from "./cbctStudioTypes";
+import { ArrowLeftRight, PanelRight, Sliders } from "lucide-react";
 import type { CbctHeaderBarProps } from "./header/CbctHeaderTypes";
 import { CbctHeaderPatientInfo } from "./header/CbctHeaderPatientInfo";
 import { CbctHeaderModeTabs } from "./header/CbctHeaderModeTabs";
@@ -17,19 +16,13 @@ import { DenteButton } from "../../ui";
 
 export * from "./header/CbctHeaderTypes";
 
-const INSPECTOR_HEADER_TABS: ReadonlyArray<{ readonly id: CbctInspectorTab; readonly label: string; readonly testId: string }> = [
-	{ id: "measurements", label: "Измерения", testId: "cbct-header-inspector-tab-measurements" },
-	{ id: "links", label: "Связи", testId: "cbct-header-inspector-tab-links" },
-	{ id: "data", label: "Данные", testId: "cbct-header-inspector-tab-data" },
-];
-
 export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	const [isContrastOpen, setIsContrastOpen] = useState(false);
 	const [isTools3DOpen, setIsTools3DOpen] = useState(false);
 	const {
 		resolvedPatientName, loadedSliceCount, volume, studioMode, handleSelectStudioMode,
 		handleExportToEmr, handleExportCbctToFinance, handleExportPdfReport, onCopySnapshotToClipboard,
-		onOpenComparisonSplit, activeInspectorTab, onChangeInspectorTab,
+		onOpenComparisonSplit, isSidebarOpen, setIsSidebarOpen,
 		viewLayout, setViewLayout, isFullscreen, handleToggleFullscreenModal, onClose,
 		isStudioMenuOpen, setIsStudioMenuOpen, studioMenuRef, handleResetAll, handleAutoDetectArch,
 		showDentalArch, setShowDentalArch, showEdgeRulers, setShowEdgeRulers,
@@ -44,7 +37,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 
 	return (
 		<header className="h-11 min-h-[44px] px-2 sm:px-2.5 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-1.5 sm:gap-2 select-none flex-shrink-0 z-30 relative whitespace-nowrap overflow-x-clip">
-			<div className="min-w-0 shrink max-w-[180px] xl:max-w-[230px] flex items-center">
+			<div className="min-w-0 sm:min-w-[150px] shrink max-w-[230px] xl:max-w-[260px] flex items-center">
 				<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
 			</div>
 			<div className="shrink-0 flex items-center">
@@ -96,36 +89,22 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					</div>
 				)}
 
-				{onChangeInspectorTab && (
-					<div
-						role="group"
-						aria-label="Панель справа"
-						data-testid="cbct-inspector-tabs"
-						className="hidden lg:flex items-center gap-0.5 p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] shrink-0"
-					>
-						{INSPECTOR_HEADER_TABS.map((item) => {
-							const isActive = activeInspectorTab === item.id;
-							return (
-								<DenteButton
-									key={item.id}
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={() => onChangeInspectorTab(item.id)}
-									aria-pressed={isActive}
-									data-testid={item.testId}
-									className={`h-7 min-h-0 px-2 rounded-lg text-[11px] font-medium whitespace-nowrap border shrink-0 transition-colors ${
-										isActive
-											? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50 font-semibold shadow-xs"
-											: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)]"
-									}`}
-								>
-									{item.label}
-								</DenteButton>
-							);
-						})}
-					</div>
-				)}
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => setIsSidebarOpen((prev) => !prev)}
+					aria-pressed={isSidebarOpen}
+					className={`hidden md:inline-flex w-8 h-8 min-w-[32px] px-0 shrink-0 shadow-none ${
+						isSidebarOpen
+							? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/50"
+							: "text-[var(--ink)]"
+					}`}
+					title={isSidebarOpen ? "Свернуть правую панель" : "Открыть правую панель"}
+					aria-label={isSidebarOpen ? "Свернуть правую панель" : "Открыть правую панель"}
+					data-testid="cbct-header-toggle-sidebar-btn"
+					leftIcon={<PanelRight className="w-3.5 h-3.5 text-current" />}
+				/>
 
 				{onOpenComparisonSplit && (
 					<DenteButton

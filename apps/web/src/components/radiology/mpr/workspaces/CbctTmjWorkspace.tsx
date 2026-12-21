@@ -222,21 +222,23 @@ const TmjJointCard: React.FC<TmjJointCardProps> = ({ sideLabel, sideKey, result,
 				</div>
 			) : (
 				<>
-					<div className="grid grid-cols-3 gap-1.5">
+					<div className="flex flex-col gap-1.5">
 						{spaces.map((space) => (
 							<div
 								key={space.direction}
-								className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2 flex flex-col gap-1 min-w-0"
+								className="rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0"
 							>
-								<span className="text-[10px] text-[var(--ink-muted)] leading-tight">
+								<span className="text-[11px] text-[var(--ink-muted)] leading-tight">
 									{space.labelRu}
 								</span>
-								<span className="font-mono tabular-nums text-xs font-semibold text-[var(--ink)]">
-									{fmtMm(space.distanceMm)}
-								</span>
-								<DenteBadge tone={statusTone(space.status)} className="w-fit text-[10px] h-5 px-1.5">
-									{space.statusLabelRu}
-								</DenteBadge>
+								<div className="flex items-center gap-2 shrink-0">
+									<span className="font-mono tabular-nums text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
+										{fmtMm(space.distanceMm)}
+									</span>
+									<DenteBadge tone={statusTone(space.status)} className="text-[10px] h-5 px-1.5">
+										{space.statusLabelRu}
+									</DenteBadge>
+								</div>
 							</div>
 						))}
 					</div>

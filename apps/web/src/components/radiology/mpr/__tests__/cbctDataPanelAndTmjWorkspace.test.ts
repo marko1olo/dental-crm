@@ -149,15 +149,15 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		assert.equal(dockHtml.includes("Дых. пути"), false);
 	});
 
-	it("2. CBCT header keeps 1-line 44px geometry with short tabs, ВНЧС, compare button, and inspector switcher", () => {
+	it("2. CBCT header keeps 1-line 44px geometry with short tabs, ВНЧС, compare button, and single right-panel toggle", () => {
 		const tabLabels = CBCT_WORKSPACE_TABS.map((t) => t.shortLabel);
 		assert.deepEqual(tabLabels, ["MPR 3D", "Панорама", "Эндо", "Имплант", "3D", "ВНЧС", "ТРГ"]);
 
 		const html = renderToStaticMarkup(
 			React.createElement(CbctHeaderBar, {
 				modalId: "pkg-a-header",
-				patientDisplayName: "Иванов И.",
-				resolvedPatientName: "Иванов И.",
+				patientDisplayName: "Захаров Иван Дмитриевич",
+				resolvedPatientName: "Захаров Иван Дмитриевич",
 				loadedSliceCount: 312,
 				volume: makeCondylePhantom(),
 				studioMode: "tmj",
@@ -181,19 +181,17 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 				handleToggleFullscreenModal: () => {},
 				onClose: () => {},
 				onOpenComparisonSplit: () => {},
-				activeInspectorTab: "data",
-				onChangeInspectorTab: () => {},
 			}),
 		);
 
 		assert.ok(html.includes("h-11 min-h-[44px]"));
+		assert.ok(html.includes("sm:min-w-[150px]"));
 		assert.ok(html.includes('data-testid="cbct-mode-tmj-btn"'));
 		assert.ok(html.includes(">ВНЧС<"));
 		assert.ok(html.includes('data-testid="cbct-header-compare-btn"'));
-		assert.ok(html.includes('data-testid="cbct-inspector-tabs"'));
-		for (const label of ["Измерения", "Связи", "Данные"]) {
-			assert.ok(html.includes(`>${label}<`), `Missing inspector tab ${label}`);
-		}
+		assert.ok(html.includes('data-testid="cbct-header-toggle-sidebar-btn"'));
+		assert.equal(html.includes('data-testid="cbct-inspector-tabs"'), false);
+		assert.equal(html.includes('data-testid="cbct-header-inspector-tab-'), false);
 		assert.equal(html.includes("..."), false);
 
 		const mobileHtml = renderToStaticMarkup(
@@ -238,6 +236,7 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 			data: null,
 			minHU: 0,
 			maxHU: 4095,
+			bitsStored: 16,
 			isCalibrated: false,
 			isDisposed: false,
 		};
@@ -280,6 +279,9 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		assert.ok(mskHtml.includes("0,25×0,25×0,25 мм"));
 		assert.ok(mskHtml.includes("512×512×512"));
 		assert.ok(mskHtml.includes("0…4095 HU"));
+		assert.ok(mskHtml.includes('data-testid="cbct-data-bit-depth">16 бит</dd>'));
+		assert.ok(mskHtml.includes("Объём в памяти"));
+		assert.equal(mskHtml.includes("4 ГБ ОЗУ"), false);
 		assert.ok(mskHtml.includes('data-testid="cbct-data-uncalibrated-warning"'));
 		assert.ok(mskHtml.includes("256,0 МБ"));
 		assert.ok(mskHtml.includes("02.01.2026 01:00"), "Expected Moscow timezone date 02.01.2026 01:00");
@@ -290,6 +292,7 @@ describe("Package A — Airway UI Purge, Compact Header, TMJ Workspace & Data Pa
 		assert.ok(mskHtml.includes("Снимок экрана"));
 		assert.ok(mskHtml.includes("Протокол А4"));
 		assert.ok(mskHtml.includes("3D-модель кости"));
+		assert.ok(mskHtml.includes('data-testid="cbct-data-export-more"'));
 		assert.ok(mskHtml.includes("Объём NIfTI"));
 
 		const utcHtml = renderToStaticMarkup(

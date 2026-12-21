@@ -90,41 +90,45 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 					onRetryDicomLoad={props.onRetryDicomLoad}
 				/>
 			) : (
-				<div className="flex-1 relative flex flex-col md:flex-row overflow-hidden">
-					<CbctMprGridWorkspaceRenderer {...props} />
-					{showEdgeRulers && <CbctViewportsRulerOverlay viewportType="axial" />}
+				<>
+					<div className="flex-1 min-h-0 relative flex flex-col md:flex-row overflow-hidden">
+						<CbctMprGridWorkspaceRenderer {...props} />
+						{showEdgeRulers && <CbctViewportsRulerOverlay viewportType="axial" />}
+					</div>
 					{isStreamingVolume && (
 						<div
 							role="status"
 							aria-live="polite"
 							data-testid="cbct-progressive-load-bar"
-							className="pointer-events-auto max-md:order-first max-md:static max-md:translate-x-0 max-md:mx-2 max-md:my-1 max-md:w-auto max-md:justify-between max-md:shrink-0 md:absolute md:top-2 md:left-1/2 md:-translate-x-1/2 z-30 flex items-center gap-2 max-md:gap-1.5 px-3 max-md:px-2.5 py-1 rounded-xl bg-[var(--paper-strong)]/95 border border-[var(--line)] shadow-lg text-xs text-[var(--ink)] max-w-[calc(100%-16px)]"
+							className="pointer-events-none shrink-0 flex items-center justify-between gap-2 max-md:gap-1.5 px-3 max-md:px-2.5 py-1 min-h-[30px] border-t border-[var(--line)] bg-[var(--paper-strong)] text-xs text-[var(--ink)]"
 						>
-							<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" />
-							<span className="hidden sm:inline font-medium whitespace-nowrap">
-								{dicomLoadingStatus || "Дозагрузка 3D-объёма..."}
-							</span>
-							<span className="sm:hidden font-medium whitespace-nowrap">
-								{compactMobileProgressLabel}
-							</span>
-							<div className="w-16 sm:w-28 h-1.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden shrink-0">
-								<div
-									className={`h-full bg-[var(--primary)] transition-all duration-150 ${clampedProgress > 0 ? "" : "opacity-65"}`}
-									style={{ width: clampedProgress > 0 ? `${clampedProgress}%` : "100%" }}
-								/>
-							</div>
-							{clampedProgress > 0 && (
-								<span className="hidden sm:inline font-mono text-[11px] font-semibold text-[var(--primary)] shrink-0">
-									{clampedProgress}%
+							<div className="flex items-center gap-2 max-md:gap-1.5 min-w-0">
+								<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" />
+								<span className="hidden sm:inline font-medium whitespace-nowrap truncate">
+									{dicomLoadingStatus || "Дозагрузка 3D-объёма"}
 								</span>
-							)}
+								<span className="sm:hidden font-medium whitespace-nowrap">
+									{compactMobileProgressLabel}
+								</span>
+								<div className="w-16 sm:w-28 h-1.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden shrink-0">
+									<div
+										className={`h-full bg-[var(--primary)] transition-all duration-150 ${clampedProgress > 0 ? "" : "opacity-65"}`}
+										style={{ width: clampedProgress > 0 ? `${clampedProgress}%` : "100%" }}
+									/>
+								</div>
+								{clampedProgress > 0 && (
+									<span className="hidden sm:inline font-mono text-[11px] font-semibold text-[var(--primary)] shrink-0">
+										{clampedProgress}%
+									</span>
+								)}
+							</div>
 							{props.onAbortDicomLoad && (
 								<DenteButton
 									type="button"
 									variant="ghost"
 									size="sm"
 									onClick={props.onAbortDicomLoad}
-									className="h-7 min-h-[28px] px-2 text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:h-11 max-md:min-h-[44px] max-md:w-11 max-md:min-w-[44px] max-md:px-0 shrink-0"
+									className="pointer-events-auto h-6 min-h-[24px] px-2 text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:h-11 max-md:min-h-[44px] max-md:w-11 max-md:min-w-[44px] max-md:px-0 shrink-0"
 									title="Остановить дозагрузку объёма"
 									aria-label="Остановить дозагрузку объёма"
 									data-testid="cbct-progressive-load-cancel-btn"
@@ -139,17 +143,19 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 						<div
 							role="alert"
 							data-testid="cbct-progressive-load-error-bar"
-							className="pointer-events-auto max-md:order-first max-md:static max-md:translate-x-0 max-md:mx-2 max-md:my-1 max-md:w-auto max-md:justify-between max-md:shrink-0 md:absolute md:top-2 md:left-1/2 md:-translate-x-1/2 z-30 flex items-center gap-2 max-md:gap-1.5 px-3 max-md:px-2.5 py-1 rounded-xl bg-[var(--paper-strong)]/95 border border-[var(--bad-line)] shadow-lg text-xs text-[var(--ink)] max-w-[calc(100%-16px)]"
+							className="pointer-events-none shrink-0 flex items-center justify-between gap-2 max-md:gap-1.5 px-3 max-md:px-2.5 py-1 min-h-[30px] border-t border-[var(--bad-line)] bg-[var(--paper-strong)] text-xs text-[var(--ink)]"
 						>
-							<AlertCircle className="w-3.5 h-3.5 text-[var(--bad-fg)] shrink-0" />
-							<span className="truncate font-medium">{dicomLoadError}</span>
+							<div className="flex items-center gap-2 min-w-0">
+								<AlertCircle className="w-3.5 h-3.5 text-[var(--bad-fg)] shrink-0" />
+								<span className="truncate font-medium">{dicomLoadError}</span>
+							</div>
 							{props.onRetryDicomLoad && (
 								<DenteButton
 									type="button"
 									variant="secondary"
 									size="sm"
 									onClick={props.onRetryDicomLoad}
-									className="h-7 min-h-[28px] px-2.5 text-[11px] max-md:h-11 max-md:min-h-[44px] max-md:px-3 shrink-0"
+									className="pointer-events-auto h-6 min-h-[24px] px-2.5 text-[11px] max-md:h-11 max-md:min-h-[44px] max-md:px-3 shrink-0"
 									data-testid="cbct-progressive-load-retry-btn"
 									leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 								>
@@ -158,7 +164,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 							)}
 						</div>
 					)}
-				</div>
+				</>
 			)}
 		</div>
 	);

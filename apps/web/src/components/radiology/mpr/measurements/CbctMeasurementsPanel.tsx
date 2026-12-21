@@ -260,11 +260,11 @@ export const CbctMeasurementsPanel: React.FC<CbctMeasurementsPanelProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onPrintProtocolA4}
-						className="h-9 max-md:min-h-[44px] px-3 shrink-0"
+						className="h-9 max-md:min-h-[44px] px-3 gap-1.5 shrink-0"
 						data-testid="cbct-measurements-protocol-a4-btn"
+						leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" />}
 					>
-						<Printer className="w-4 h-4 shrink-0 text-current" />
-						<span>Протокол А4</span>
+						<span>Отчёт А4</span>
 					</DenteButton>
 				</div>
 			) : null}

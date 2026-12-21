@@ -65,6 +65,20 @@ export const CbctCrossSectionSeriesToolbar: React.FC<CbctCrossSectionSeriesToolb
 	totalArcLengthMm,
 	className = "",
 }) => {
+	const widthSelectOptions = useMemo(() => {
+		const rawValue = String(config.crossWidthMm);
+		if (WIDTH_SELECT_OPTIONS.some((opt) => opt.value === rawValue)) {
+			return WIDTH_SELECT_OPTIONS;
+		}
+		if (!Number.isFinite(config.crossWidthMm) || config.crossWidthMm <= 0) {
+			return WIDTH_SELECT_OPTIONS;
+		}
+		return [
+			...WIDTH_SELECT_OPTIONS,
+			{ value: rawValue, label: `Ширина ${config.crossWidthMm} мм` },
+		].sort((a, b) => Number(a.value) - Number(b.value));
+	}, [config.crossWidthMm]);
+
 	const arcPositionsMm = useMemo(
 		() => computeCrossSectionArcPositionsMm(centerArcMm, totalArcLengthMm, config),
 		[centerArcMm, totalArcLengthMm, config],
@@ -133,36 +147,36 @@ export const CbctCrossSectionSeriesToolbar: React.FC<CbctCrossSectionSeriesToolb
 					className="p-0.5 rounded-lg"
 				/>
 
-				<div className="w-[106px] shrink-0" data-testid="cbct-cross-series-count">
+				<div className="w-auto min-w-[108px] shrink-0" data-testid="cbct-cross-series-count">
 					<DenteSelect
 						ariaLabel="Число поперечных срезов"
 						testId="cbct-cross-series-count-select"
 						value={String(config.crossCount)}
 						onChange={handleCountChange}
 						options={COUNT_SELECT_OPTIONS}
-						className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:min-h-[44px] max-md:[&>button]:h-11 [&>button]:px-2 [&>button]:text-[11px]"
+						className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:min-h-[44px] max-md:[&>button]:h-11 [&>button]:px-2 [&>button]:text-[11px] [&>button]:whitespace-nowrap"
 					/>
 				</div>
 
-				<div className="w-[126px] shrink-0" data-testid="cbct-cross-series-thick">
+				<div className="w-auto min-w-[140px] shrink-0" data-testid="cbct-cross-series-thick">
 					<DenteSelect
 						ariaLabel="Толщина поперечного среза"
 						testId="cbct-cross-series-thick-select"
 						value={String(config.crossThickMm)}
 						onChange={handleThickChange}
 						options={THICK_SELECT_OPTIONS}
-						className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:min-h-[44px] max-md:[&>button]:h-11 [&>button]:px-2 [&>button]:text-[11px]"
+						className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:min-h-[44px] max-md:[&>button]:h-11 [&>button]:px-2 [&>button]:text-[11px] [&>button]:whitespace-nowrap"
 					/>
 				</div>
 
-				<div className="w-[122px] shrink-0" data-testid="cbct-cross-series-width">
+				<div className="w-auto min-w-[136px] shrink-0" data-testid="cbct-cross-series-width">
 					<DenteSelect
 						ariaLabel="Ширина окна поперечного среза"
 						testId="cbct-cross-series-width-select"
 						value={String(config.crossWidthMm)}
 						onChange={handleWidthChange}
-						options={WIDTH_SELECT_OPTIONS}
-						className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:min-h-[44px] max-md:[&>button]:h-11 [&>button]:px-2 [&>button]:text-[11px]"
+						options={widthSelectOptions}
+						className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:min-h-[44px] max-md:[&>button]:h-11 [&>button]:px-2 [&>button]:text-[11px] [&>button]:whitespace-nowrap"
 					/>
 				</div>
 

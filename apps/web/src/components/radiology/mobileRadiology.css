@@ -571,11 +571,25 @@ body:has([data-radiology-darkroom="true"]) [data-testid="global-toast"] {
 	--bad-soft: #2a151b;
 	--bad-line: rgba(248, 113, 113, 0.5);
 	--bad-fg: #fca5a5;
-	--warn-bg: rgba(120, 53, 15, 0.4);
+	--danger-bg: #241317;
+	--danger-soft: #2a151b;
+	--danger-fg: #fca5a5;
+	--warn-bg: rgba(120, 53, 15, 0.55);
 	--warn-fg: #fcd34d;
-	--ok-bg: rgba(20, 83, 45, 0.4);
+	--warning-bg: rgba(120, 53, 15, 0.55);
+	--warning-soft: rgba(120, 53, 15, 0.55);
+	--warning-fg: #fcd34d;
+	--warning-ink: #fcd34d;
+	--ok-bg: rgba(20, 83, 45, 0.55);
 	--ok-fg: #86efac;
-	--info-bg: rgba(12, 74, 110, 0.4);
+	--success: #86efac;
+	--success-soft: rgba(20, 83, 45, 0.55);
+	--success-ink: #86efac;
+	--success-line: rgba(134, 239, 172, 0.35);
+	--emerald-soft: rgba(20, 83, 45, 0.55);
+	--emerald-text: #86efac;
+	--info-bg: rgba(12, 74, 110, 0.55);
+	--info-soft: rgba(12, 74, 110, 0.55);
 	--info-fg: #7dd3fc;
 	color-scheme: dark;
 }

@@ -101,28 +101,42 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 
 	return (
 		<>
-			{/* Compact 24px corner trigger: 0px wasted full-width height; full telemetry lives inside ? modal */}
-			<div
-				className={`hidden md:inline-flex absolute bottom-2 ${studioMode === "trg" ? "left-2" : "left-[52px]"} z-20 h-6 min-h-[24px] max-h-[24px] px-2 rounded-lg bg-[var(--paper-strong)]/85 border border-[var(--line)] shadow-sm items-center gap-1.5 text-[11px] text-[var(--ink-2)] select-none whitespace-nowrap leading-none`}
+			{/* Non-overlapping 28px bottom status bar (flex sibling below main viewports) */}
+			<footer
+				className="hidden md:flex shrink-0 h-7 min-h-[28px] max-h-[28px] px-2.5 bg-[var(--paper-strong)] border-t border-[var(--line)] items-center justify-between gap-3 text-[11px] text-[var(--ink-2)] select-none whitespace-nowrap leading-none z-20"
 				data-testid="cbct-hotkeys-status-bar"
 			>
-				<span
-					className="w-1.5 h-1.5 rounded-full shrink-0"
-					style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
-				/>
-				<span className="font-medium text-[var(--ink)]">{displayPlaneName}</span>
+				<div className="flex items-center gap-2 min-w-0">
+					<span
+						className="w-1.5 h-1.5 rounded-full shrink-0"
+						style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
+					/>
+					<span className="font-medium text-[var(--ink)] shrink-0">{displayPlaneName}</span>
+					{volumeMetaText && (
+						<span className="font-mono text-[var(--ink-muted)] truncate">
+							{volumeMetaText}
+						</span>
+					)}
+				</div>
 
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					onClick={onToggleHelp}
-					className="[&.dente-ui-btn]:h-5 [&.dente-ui-btn]:min-h-[20px] [&.dente-ui-btn]:w-5 [&.dente-ui-btn]:min-w-[20px] [&.dente-ui-btn]:p-0 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
-					title="Справка и данные снимка (? / F1)"
-					aria-label="Справка горячих клавиш и данные снимка"
-					data-testid="cbct-status-bar-help-btn"
-					leftIcon={<HelpCircle className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
-				/>
-			</div>
+				<div className="flex items-center gap-2 shrink-0">
+					{cursorText && (
+						<span className="font-mono text-[var(--ink-muted)] hidden lg:inline">
+							{cursorText}
+						</span>
+					)}
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={onToggleHelp}
+						className="[&.dente-ui-btn]:h-5 [&.dente-ui-btn]:min-h-[20px] [&.dente-ui-btn]:w-5 [&.dente-ui-btn]:min-w-[20px] [&.dente-ui-btn]:p-0 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
+						title="Справка и данные снимка (? / F1)"
+						aria-label="Справка горячих клавиш и данные снимка"
+						data-testid="cbct-status-bar-help-btn"
+						leftIcon={<HelpCircle className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					/>
+				</div>
+			</footer>
 
 			<ResponsiveModalSurface
 				open={Boolean(isHelpOpen)}

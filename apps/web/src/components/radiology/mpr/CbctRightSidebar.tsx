@@ -496,7 +496,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 					)}
 				</div>
 
-				<div className="grid grid-cols-2 gap-2">
+				<div className="grid grid-cols-[88px_minmax(0,1fr)] gap-2">
 					<DenteSelect
 						label="Зуб"
 						testId="cbct-sidebar-tooth-select"
@@ -881,11 +881,11 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 							variant="secondary"
 							size="sm"
 							onClick={handleExportPdfReport}
-							className="h-9 px-2.5 shrink-0"
+							className="h-9 px-2.5 gap-1.5 shrink-0"
 							data-testid="cbct-sidebar-secondary-a4-btn"
+							leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" />}
 						>
-							<Printer className="w-4 h-4 shrink-0" />
-							<span>Протокол А4</span>
+							<span>Отчёт А4</span>
 						</DenteButton>
 					</>
 				) : isEndoMode ? (

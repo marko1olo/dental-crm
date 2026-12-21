@@ -36,7 +36,7 @@ export const DEFAULT_PANO_CROSS_SECTION_CONFIG: PanoCrossSectionSeriesConfig = {
 	crossStepMm: 1,
 	crossCount: 5,
 	crossThickMm: 0,
-	crossWidthMm: 40,
+	crossWidthMm: 35,
 	arcPositionMm: null,
 	offsetMm: 0,
 };

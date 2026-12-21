@@ -13,6 +13,7 @@ import React from "react";
 import {
 	Box,
 	Camera,
+	ChevronDown,
 	Download,
 	FileArchive,
 	FileText,
@@ -32,6 +33,7 @@ import type {
 	CbctSessionSidecarV1,
 } from "../../../../../../../research/oraxis_ct_reference/oraxisCleanRoomContracts";
 import type { CbctVoxelVolume } from "../../cbctMprMath";
+import { resolveCbctVolumeBitDepth } from "../cbctFovAwareness";
 import { DenteBadge, DenteButton } from "../../../ui";
 
 export interface CbctDataPanelProps {
@@ -119,6 +121,7 @@ export const CbctDataPanel: React.FC<CbctDataPanelProps> = ({
 	const isHeavyMemory = bufferMb >= 250;
 	const formattedDate = formatStudyDateInTz(studyDateIso, clinicTimezone);
 	const isUncalibrated = Boolean(volume && hasVolume && isLikelyUncalibratedScale(volume));
+	const bitDepth = volume && hasVolume ? resolveCbctVolumeBitDepth(volume) : null;
 	const isBound = Boolean(patientId);
 
 	const hasAnyImport = Boolean(onImportFolder || onImportZip || onImportVolumeFile);
@@ -167,6 +170,11 @@ export const CbctDataPanel: React.FC<CbctDataPanelProps> = ({
 						<dt className="text-[var(--ink-muted)]">Плотность</dt>
 						<dd className="m-0 text-right font-mono tabular-nums text-[var(--ink)]" data-testid="cbct-data-hu-range">
 							{`${Math.round(volume.minHU)}…${Math.round(volume.maxHU)} HU`}
+						</dd>
+
+						<dt className="text-[var(--ink-muted)]">Битность</dt>
+						<dd className="m-0 text-right font-mono tabular-nums text-[var(--ink)]" data-testid="cbct-data-bit-depth">
+							{bitDepth !== null ? `${bitDepth} бит` : "Не указана"}
 						</dd>
 
 						<dt className="text-[var(--ink-muted)]">Дата</dt>
@@ -346,26 +354,34 @@ export const CbctDataPanel: React.FC<CbctDataPanelProps> = ({
 							</DenteButton>
 						)}
 						{onExportNifti && (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={onExportNifti}
-								data-testid="cbct-data-export-nifti-btn"
-								className="w-full justify-start"
-								leftIcon={<Download className="w-4 h-4 shrink-0" />}
-							>
-								Объём NIfTI
-							</DenteButton>
+							<details className="group rounded-lg border border-[var(--line)] bg-[var(--paper)] overflow-hidden" data-testid="cbct-data-export-more">
+								<summary className="flex items-center justify-between px-2.5 py-2 max-md:min-h-[44px] cursor-pointer select-none text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] list-none">
+									<span>Дополнительно</span>
+									<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] group-open:rotate-180 transition-transform shrink-0" />
+								</summary>
+								<div className="p-2 pt-1 border-t border-[var(--line)]">
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={onExportNifti}
+										data-testid="cbct-data-export-nifti-btn"
+										className="w-full justify-start"
+										leftIcon={<Download className="w-4 h-4 shrink-0" />}
+									>
+										Объём NIfTI
+									</DenteButton>
+								</div>
+							</details>
 						)}
 					</div>
 				</section>
 			)}
 
-			{/* 5. Память (4 ГБ ОЗУ) */}
+			{/* 5. Объём в памяти */}
 			<section className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 flex flex-col gap-2">
 				<div className="flex items-center justify-between gap-2">
-					<h4 className="m-0 text-xs font-semibold text-[var(--ink)]">Память 4 ГБ ОЗУ</h4>
+					<h4 className="m-0 text-xs font-semibold text-[var(--ink)]">Объём в памяти</h4>
 					<DenteBadge tone={isHeavyMemory ? "warning" : "neutral"}>
 						<span className="font-mono tabular-nums" data-testid="cbct-data-memory-mb">
 							{`${fmtRuDecimal(bufferMb, 1)} МБ`}

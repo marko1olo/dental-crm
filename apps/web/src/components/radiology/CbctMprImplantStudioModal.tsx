@@ -548,17 +548,6 @@ export const CbctMprImplantStudioModal: React.FC<
 					onSelectClinicalPreset={ctrl.handleSelectClinicalPreset}
 					onCopySnapshotToClipboard={ctrl.clipboardSnapshot.copySnapshotToClipboard}
 					onOpenComparisonSplit={() => state.setIsComparisonSplitOpen(true)}
-					activeInspectorTab={
-						state.inspectorSection === "measurements" ||
-						state.inspectorSection === "links" ||
-						state.inspectorSection === "data"
-							? state.inspectorSection
-							: undefined
-					}
-					onChangeInspectorTab={(tab) => {
-						state.setInspectorSection(tab);
-						if (!state.isSidebarOpen) state.setIsSidebarOpen(true);
-					}}
 				/>
 
 				<main className="flex-1 flex min-h-0 w-full overflow-hidden relative">
@@ -888,12 +877,6 @@ export const CbctMprImplantStudioModal: React.FC<
 								patientFullName={state.patientDisplayName}
 								onImportFolder={() => ctrl.dicomLoader.folderInputRef.current?.click()}
 								onImportZip={() => ctrl.dicomLoader.zipInputRef.current?.click()}
-								onExportSnapshot={() => {
-									void ctrl.clipboardSnapshot.copySnapshotToClipboard();
-								}}
-								onExportProtocolA4={() => {
-									void ctrl.handleExportPdfReport();
-								}}
 								onExportBoneMesh={() => {
 									const res = runBoneStlExport(state.volume, study?.id);
 									if (!res.ok) {

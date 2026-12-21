@@ -196,7 +196,8 @@ describe("CBCT Measurements Registry & Inspector Panel (Package B)", () => {
 		assert.ok(html.includes("Аксиальный · +6,2 мм"));
 		assert.ok(html.includes("5,0 мм"));
 		assert.ok(html.includes("Сохранить в карту"));
-		assert.ok(html.includes("Протокол А4"));
+		assert.ok(html.includes("Отчёт А4"));
+		assert.ok(html.includes("gap-1.5"));
 		assert.equal(/043\/у|804н|UUID|API|disabled(?=[>\s=])/i.test(html), false);
 	});
 
