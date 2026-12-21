@@ -89,13 +89,15 @@ const REVENUE_RUB = 7_431;
 
 /** Значения перечисления `treatment_plan_status` из живой базы. */
 async function liveEnumLabels(): Promise<string[]> {
-	const rows = await db.execute<{ enumlabel: string }>(sql`
-		SELECT e.enumlabel
-		FROM pg_type AS t
-		JOIN pg_enum AS e ON e.enumtypid = t.oid
-		WHERE t.typname = 'treatment_plan_status'
-		ORDER BY e.enumsortorder
-	`);
+	const rows = await withFixtureTenant(ORG_ID, async () =>
+		db.execute<{ enumlabel: string }>(sql`
+			SELECT e.enumlabel
+			FROM pg_type AS t
+			JOIN pg_enum AS e ON e.enumtypid = t.oid
+			WHERE t.typname = 'treatment_plan_status'
+			ORDER BY e.enumsortorder
+		`),
+	);
 	return rows.rows.map((row: { enumlabel: string }) => row.enumlabel);
 }
 
@@ -405,8 +407,11 @@ describe("воронка планов лечения совпадает с пе�
 		);
 	});
 
-	test("computeBiAnalyticsSnapshots записывает не пустой массив [], а реальные данные воронки планов", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("computeBiAnalyticsSnapshots записывает не пустой массив [], а реальные данные воронки планов", async () => {
+		assert.ok(
+			databaseAvailable,
+			"база данных PG18 должна быть доступна для проверки computeBiAnalyticsSnapshots",
+		);
 
 		await computeBiAnalyticsSnapshots(ORG_ID);
 		const { planFunnel } = await readSnapshot(ORG_ID);

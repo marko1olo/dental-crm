@@ -1,17 +1,21 @@
 import {
-	type AiJobKind,
 	type Dashboard,
 	type DenteTelegramVisualCardKey,
 	type DenteTelegramVisualCardUrls,
 	type DocumentIngestionTarget,
 	type ImportSourceKind,
 	type InstallmentPaymentStatus,
-	type ProcedureSpecificConsentProcedure,
 	type SmartImportMode,
 	type XrayCbctReferralPregnancyStatus,
 	type XrayCbctReferralPriority,
 	type XrayCbctReferralStudyType,
 } from "@dental/shared";
+import {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
+	procedureSpecificConsentProcedureOptions,
+	workspaceScopeLabels,
+} from "../../../constants/clinicalConstants";
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../logger";
@@ -206,38 +210,11 @@ export const installmentPaymentStatusAliases: Record<
 	cancelled: "cancelled",
 };
 
-export const procedureSpecificConsentProcedureOptions: Array<{
-	value: ProcedureSpecificConsentProcedure;
-	label: string;
-}> = [
-	{ value: "local_anesthesia", label: "Местная анестезия" },
-	{
-		value: "therapy_endo_restoration",
-		label: "Терапия, эндодонтия, реставрация",
-	},
-	{ value: "surgery_extraction", label: "Хирургия / удаление" },
-	{ value: "implantation_bone_graft", label: "Имплантация / костная пластика" },
-	{ value: "prosthetics", label: "Ортопедия" },
-	{ value: "orthodontics", label: "Ортодонтия" },
-	{ value: "hygiene_whitening", label: "Гигиена / отбеливание" },
-	{ value: "periodontology", label: "Пародонтология" },
-	{ value: "other", label: "Другая процедура" },
-];
-
-export const aiJobKindPreferenceValues: readonly AiJobKind[] = [
-	"voice_transcription",
-	"visit_note_draft",
-	"image_summary",
-	"document_draft",
-	"paper_ocr",
-];
-
-export const aiJobKindLabels: Record<AiJobKind, string> = {
-	voice_transcription: "диктовка врача",
-	visit_note_draft: "черновик приема",
-	image_summary: "описание снимка",
-	document_draft: "черновик документа",
-	paper_ocr: "разбор бумажного журнала",
+export {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
+	procedureSpecificConsentProcedureOptions,
+	workspaceScopeLabels,
 };
 
 export function normalizedXrayStudyType(
@@ -367,16 +344,6 @@ export function isDenteTelegramPortalSection(
 ): value is DenteTelegramPortalSection {
 	return Boolean(value && Object.hasOwn(denteTelegramHandoffTargets, value));
 }
-
-export const workspaceScopeLabels: Record<
-	Dashboard["clinicSettings"]["workspaceProfiles"][number]["scope"],
-	string
-> = {
-	personal: "лично",
-	clinic: "клиника",
-	branch: "филиал",
-	network: "сеть",
-};
 
 export const recommendedActionPriorityLabels: Record<
 	Dashboard["recommendedActions"][number]["priority"],

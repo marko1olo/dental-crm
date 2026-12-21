@@ -11,7 +11,6 @@ import type {
 	InstallmentPaymentStatus,
 	PaymentMethod,
 	PricelistSourceKind,
-	ProcedureSpecificConsentProcedure,
 	SmartImportMode,
 	TreatmentPlanAcceptanceVariant,
 	XrayCbctReferralPregnancyStatus,
@@ -60,8 +59,20 @@ import type {
 	PersistenceHealth,
 	PricelistImageMimeType,
 } from "./types.js";
+import {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
+	procedureSpecificConsentProcedureOptions,
+	workspaceScopeLabels,
+} from "../../../constants/clinicalConstants";
 import { normalizeTelegramPublicHttpsUrlDraft } from "../telegramPublicUrlDraft";
-export { normalizeTelegramPublicHttpsUrlDraft };
+export {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
+	normalizeTelegramPublicHttpsUrlDraft,
+	procedureSpecificConsentProcedureOptions,
+	workspaceScopeLabels,
+};
 
 export function browserGeneratedId(prefix: string): string {
 	return `${prefix}-${crypto.randomUUID()}`;
@@ -293,40 +304,6 @@ export const installmentPaymentStatusAliases: Record<
 	cancelled: "cancelled",
 };
 
-export const procedureSpecificConsentProcedureOptions: Array<{
-	value: ProcedureSpecificConsentProcedure;
-	label: string;
-}> = [
-	{ value: "local_anesthesia", label: "Местная анестезия" },
-	{
-		value: "therapy_endo_restoration",
-		label: "Терапия, эндодонтия, реставрация",
-	},
-	{ value: "surgery_extraction", label: "Хирургия / удаление" },
-	{ value: "implantation_bone_graft", label: "Имплантация / костная пластика" },
-	{ value: "prosthetics", label: "Ортопедия" },
-	{ value: "orthodontics", label: "Ортодонтия" },
-	{ value: "hygiene_whitening", label: "Гигиена / отбеливание" },
-	{ value: "periodontology", label: "Пародонтология" },
-	{ value: "other", label: "Другая процедура" },
-];
-
-export const aiJobKindPreferenceValues: readonly AiJobKind[] = [
-	"voice_transcription",
-	"visit_note_draft",
-	"image_summary",
-	"document_draft",
-	"paper_ocr",
-];
-
-export const aiJobKindLabels: Record<AiJobKind, string> = {
-	voice_transcription: "диктовка врача",
-	visit_note_draft: "черновик приема",
-	image_summary: "описание снимка",
-	document_draft: "черновик документа",
-	paper_ocr: "разбор бумажного журнала",
-};
-
 export function isPaymentMethod(value: unknown): value is PaymentMethod {
 	return isRecordKey(value, paymentMethodLabels);
 }
@@ -340,7 +317,7 @@ export function isPricelistSourceKind(
 export function isAiJobKind(value: unknown): value is AiJobKind {
 	return (
 		typeof value === "string" &&
-		aiJobKindPreferenceValues.includes(value as AiJobKind)
+		aiJobKindPreferenceValues.some((kind) => kind === value)
 	);
 }
 
@@ -497,16 +474,6 @@ export async function preparePricelistImage(file: File): Promise<{
 		"Фото прайса слишком большое даже после сжатия. Нужен более четкий фрагмент страницы.",
 	);
 }
-
-export const workspaceScopeLabels: Record<
-	Dashboard["clinicSettings"]["workspaceProfiles"][number]["scope"],
-	string
-> = {
-	personal: "лично",
-	clinic: "клиника",
-	branch: "филиал",
-	network: "сеть",
-};
 
 export const recommendedActionPriorityLabels: Record<
 	Dashboard["recommendedActions"][number]["priority"],
