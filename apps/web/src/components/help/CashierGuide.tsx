@@ -90,8 +90,8 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						</span>
 					</div>
 					<div className="text-[var(--muted)] text-[11px] mt-1 leading-relaxed">
-						Быстрый чекаут без очередей у ресепшена: комбинированная сплит-оплата (наличные, банковская карта, СБП по QR-коду, депозит семьи)
-						и автоматическая печать чека с точностью до копейки.
+						Расчёт на ресепшене без очереди: смешанная сплит-оплата (наличные, карта, СБП по QR и семейный депозит)
+						и печать кассового чека.
 					</div>
 				</div>
 			</div>
@@ -249,8 +249,8 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел закрывает финансовый цикл визита пациента и исключает кассовые ошибки.
-					Администратор или врач принимает оплату за 10–15 секунд, а система автоматически учитывает скидки, авансы и формирует чек для фискального аппарата.
+					Помогает принять оплату за 10–15 секунд без расхождений в кассе.
+					Программа учитывает скидки и авансы и отправляет чек на кассовый аппарат.
 				</p>
 			</div>
 
@@ -290,10 +290,10 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 							<span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 								3
 							</span>
-							<span>Пробитие чека</span>
+							<span>Печать чека</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							Нажмите «Пробить чек». Фискальный чек отправляется на кассовый аппарат и регистрируется у оператора фискальных данных.
+							Нажмите «Пробить чек». Кассовый аппарат напечатает чек и отправит его оператору фискальных данных.
 						</p>
 					</div>
 				</div>
@@ -350,8 +350,8 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
-					<span className="text-[11px] text-[var(--muted)]">Быстрая касса</span>
+					<span>Горячие клавиши</span>
+					<span className="text-[11px] text-[var(--muted)]">Касса</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
 					<div className="flex items-center justify-between p-2 rounded bg-[var(--paper-soft)]">
@@ -373,20 +373,20 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Требуется ли ИНН пациента?</strong>
-						<span>Категорически нет! Для физических лиц при оплате картой или наличными ИНН законом не требуется. Система никогда не блокирует чек из-за ИНН.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Нужен ли ИНН пациента?</strong>
+						<span>Нет. Для физлиц при оплате картой или наличными ИНН не нужен — касса его не спрашивает и чек не блокирует.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Что если завис кассовый аппарат или пропал интернет?</strong>
-						<span>Чек автоматически сохраняется в защищенной локальной очереди и будет пробит сразу при восстановлении связи без повторного ввода.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Что если зависла касса или пропал интернет?</strong>
+						<span>Оплата запишется в смену, а чек встанет в очередь и напечатается, когда связь вернётся. Вводить сумму повторно не нужно.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Как оформить 100% скидку или гарантийную переделку?</strong>
-						<span>Врач свободно выставляет 100% скидку. В кассе при сумме 0 ₽ чек в фискальный регистратор не отправляется (по закону нулевые чеки запрещены), а оформляется внутренний акт гарантийного обслуживания.</span>
+						<span>Врач может поставить скидку до 100%. Если итог 0 ₽, чек в кассовый аппарат не уходит — вместо него сохраняется акт гарантийного обслуживания.</span>
 					</li>
 				</ul>
 			</div>

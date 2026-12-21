@@ -174,8 +174,8 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 						</span>
 					</div>
 					<div className="text-[var(--muted)] text-[11px] mt-1 leading-relaxed">
-						Интерактивная зубная дуга по международной номенклатуре FDI (11–48 постоянные, 51–85 молочные).
-						Позволяет врачу мгновенно зафиксировать состояние полости рта без рутинного прокликивания каждого здорового зуба.
+						Зубная дуга по международной схеме FDI (11–48 постоянные, 51–85 молочные).
+						Отмечайте только изменённые зубы — здоровые заполняются нормой сразу.
 					</div>
 				</div>
 			</div>
@@ -358,8 +358,8 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел служит визуальной основой всего клинического приёма: на основе формулы автоматически формируются план лечения, сметы и дневник визита.
-					Врач отмечает только реальную патологию, а физиологическая норма выставляется одним нажатием клавиши.
+					На основе формулы программа собирает план лечения, смету и дневник визита.
+					Вы отмечаете только патологии, а остальные зубы остаются в норме.
 				</p>
 			</div>
 
@@ -373,8 +373,8 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 						<span>Шаг 1. Выбор зуба или поверхности</span>
 					</div>
 					<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-						Кликните по номеру зуба (FDI 11–48) или конкретной анатомической поверхности:
-						Окклюзионная (O), Вестибулярная (V), Медиальная (M), Дистальная (D), Язычная (L).
+						Нажмите на номер зуба (FDI 11–48) или поверхность:
+						окклюзионная (O), вестибулярная (V), медиальная (M), дистальная (D), язычная (L).
 					</p>
 					<div className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
 						<kbd className="px-1.5 py-0.5 bg-[var(--paper-soft)] rounded border border-[var(--line)] font-mono text-teal-600 dark:text-teal-400 font-bold">
@@ -519,20 +519,20 @@ export const OdontogramGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) 
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Что делать, если все зубы здоровы?</strong>
-						<span>Нажмите клавиши <strong>Shift + N</strong> — вся формула заполнится нормой в один миг, отмечайте только больные зубы.</span>
+						<span>Нажмите <strong>Shift + N</strong> — вся формула отметится как норма. Дальше указывайте только изменения.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Как включить детские молочные зубы?</strong>
-						<span>Используйте переключатель «Детский прикус» над формулой или нажмите цифры 5..8 на клавиатуре.</span>
+						<span>Выберите «Детский прикус» над формулой или нажмите цифры 5..8 на клавиатуре.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Сохраняются ли данные формулы?</strong>
-						<span>Да, изменения фиксируются на лету при каждом клике и автоматически попадают в электронную карту пациента.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Сохраняются ли отметки сами?</strong>
+						<span>Да. Каждое изменение сразу сохраняется и попадает в карту пациента.</span>
 					</li>
 				</ul>
 			</div>

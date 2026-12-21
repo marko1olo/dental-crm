@@ -57,7 +57,7 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 		optimal: {
 			title: "★ Оптимальный (Рекомендован)",
 			total: 92000,
-			description: "Золотой стандарт СтАР: изоляция коффердамом, вкладка e.max, диоксид циркония",
+			description: "Коффердам, керамическая вкладка e.max и коронка из диоксида циркония",
 			warranty: "5 лет гарантии",
 			monthly: 15333,
 			stages: [
@@ -70,7 +70,7 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 			title: "Премиальный протокол",
 			total: 185000,
 			description: "Индивидуальный CAD/CAM абатмент, премиальный цирконий с ручным нанесением керамики",
-			warranty: "Пожизненная гарантия на конструкцию",
+			warranty: "Расширенная гарантия на конструкцию",
 			monthly: 30833,
 			stages: [
 				{ name: "Этап 1: SPA-гигиена полости рта и реминерализация", price: 8000, done: true },
@@ -97,8 +97,8 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 						</span>
 					</div>
 					<div className="text-[var(--muted)] text-[11px] mt-1 leading-relaxed">
-						Инструмент наглядного согласования комплексного стоматологического лечения с пациентом.
-						Сравнение 3 вариантов спецификаций (Базовый, Оптимальный, Премиум), разделение на клинические этапы и печать прозрачной сметы.
+						Наглядный план лечения для разговора с пациентом.
+						Сравнение трёх вариантов (Базовый, Оптимальный, Премиум), разбивка на этапы и печатная смета с понятной ценой.
 					</div>
 				</div>
 			</div>
@@ -234,8 +234,8 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел повышает согласие пациентов на план лечения с 40% до 85% благодаря прозрачности и праву выбора.
-					Пациент видит разницу в материалах и гарантиях, а врач сразу распределяет лечение по визитам с фиксацией стоимости.
+					Пациент видит честную разницу в материалах, сроках и гарантии и сам выбирает вариант.
+					Врач сразу разбивает работу по визитам и фиксирует стоимость этапов.
 				</p>
 			</div>
 
@@ -300,7 +300,7 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 					<div className="p-2.5 rounded-md bg-teal-500/10 border border-teal-500/30 space-y-1">
 						<span className="font-semibold text-teal-700 dark:text-teal-300 block">★ Оптимальный (Рекомендован)</span>
 						<p className="text-[var(--muted)] text-[10px]">
-							Золотой стандарт современной стоматологии: полное восстановление анатомии, изоляция коффердамом, долговечность.
+							Восстановление анатомии, изоляция коффердамом и коронка из циркония.
 						</p>
 					</div>
 
@@ -316,8 +316,8 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
-					<span className="text-[10px] text-[var(--muted)]">Сметный блок</span>
+					<span>Горячие клавиши</span>
+					<span className="text-[10px] text-[var(--muted)]">Сметы</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
 					<div className="flex items-center justify-between p-2 rounded bg-[var(--paper-soft)]">
@@ -339,20 +339,20 @@ export const TreatmentPlansGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Может ли врач предоставить скидку?</strong>
-						<span>Да! Врач свободен в назначении скидок (вплоть до 100% на переделки и персонал) без ввода мастер-паролей директора.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Может ли врач назначить скидку?</strong>
+						<span>Да. Врач ставит скидку сам (вплоть до 100% на переделки и для сотрудников) — пароль руководителя не нужен.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Что делать, если смете больше месяца?</strong>
-						<span>Срок составления плана не блокирует оплату и оказание услуг: система предупреждает об изменении цен, но не чинит препятствий.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Что если смете больше месяца?</strong>
+						<span>Это не блокирует лечение и оплату. Программа тихо напомнит, что цены могли измениться — вы сами решаете, пересчитать их или оставить.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Как настроить оплату частями?</strong>
-						<span>В карточке плана включите «Поэтапную оплату» — пациент сможет оплачивать визиты по мере выполнения работ.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Как включить оплату частями?</strong>
+						<span>В карточке плана выберите «Поэтапная оплата» — пациент будет оплачивать каждый визит отдельно.</span>
 					</li>
 				</ul>
 			</div>

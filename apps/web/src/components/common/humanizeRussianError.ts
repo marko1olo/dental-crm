@@ -21,9 +21,9 @@ export interface HumanizedError {
 export function humanizeRussianError(error: unknown): HumanizedError {
 	if (!error) {
 		return {
-			titleRu: "Произошла непредвиденная заминка",
-			descriptionRu: "Действие не завершено, но программа продолжает работать.",
-			actionAdviceRu: "Попробуйте повторить действие через несколько секунд.",
+			titleRu: "Не удалось завершить действие",
+			descriptionRu: "Изменения не сохранились, но программа работает дальше.",
+			actionAdviceRu: "Повторите действие через пару секунд.",
 		};
 	}
 
@@ -39,9 +39,9 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 		lower.includes("net::err_internet_disconnected")
 	) {
 		return {
-			titleRu: "Временная потеря связи с сервером клиники",
-			descriptionRu: "Компьютер потерял связь с базой данных клиники или интернет-соединением.",
-			actionAdviceRu: "Проверьте сетевой провод и нажмите кнопку ещё раз. Все введённые данные сохранены в черновике.",
+			titleRu: "Нет связи с сервером клиники",
+			descriptionRu: "Компьютер не видит сервер клиники или интернет.",
+			actionAdviceRu: "Проверьте сеть и повторите действие. Введённые данные остались в черновике.",
 			rawMessage: rawStr,
 		};
 	}
@@ -58,15 +58,15 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 		if (lower.includes("paper") || lower.includes("лент")) {
 			return {
 				titleRu: "Закончилась кассовая лента",
-				descriptionRu: "В фискальном регистраторе закончилась термобумага для чеков.",
-				actionAdviceRu: "Откройте крышку кассового аппарата, вставьте новый рулон ленты и нажмите «Повторить печать».",
+				descriptionRu: "В кассовом аппарате кончилась бумага для чеков.",
+				actionAdviceRu: "Вставьте новый рулон ленты, закройте крышку и нажмите «Повторить печать».",
 				rawMessage: rawStr,
 			};
 		}
 		return {
-			titleRu: "Кассовый аппарат временно недоступен",
-			descriptionRu: "Программа не смогла отправить команду на фискальный регистратор.",
-			actionAdviceRu: "Проверьте, включен ли кассовый аппарат в розетку и подключен ли провод USB. Чек сохранен в очереди автоповтора.",
+			titleRu: "Кассовый аппарат не отвечает",
+			descriptionRu: "Оплата записана в смену, но чек не ушёл на печать.",
+			actionAdviceRu: "Проверьте питание и кабель USB кассы, затем нажмите «Напечатать чек снова». Чек ждёт в очереди.",
 			rawMessage: rawStr,
 		};
 	}
@@ -80,9 +80,9 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 		lower.includes("уже занят")
 	) {
 		return {
-			titleRu: "Выбранное время уже занято",
-			descriptionRu: "У выбранного врача или кресла в это время уже стоит другой приём.",
-			actionAdviceRu: "Пожалуйста, выберите соседнее свободное время в расписании или другого врача.",
+			titleRu: "Это время уже занято",
+			descriptionRu: "У выбранного врача или кресла в этот час уже стоит другой приём.",
+			actionAdviceRu: "Выберите соседнее свободное окно или другого врача.",
 			rawMessage: rawStr,
 		};
 	}
@@ -95,9 +95,9 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 		lower.includes("заблокирован")
 	) {
 		return {
-			titleRu: "Пациент находится в списке ограничений",
-			descriptionRu: "Запись данного пациента требует согласования с руководством клиники.",
-			actionAdviceRu: "Обратитесь к старшему администратору или управляющему перед созданием записи.",
+			titleRu: "Пациент в списке ограничений",
+			descriptionRu: "Запись этого пациента нужно согласовать с руководителем.",
+			actionAdviceRu: "Уточните у старшего администратора или управляющего, прежде чем записывать.",
 			rawMessage: rawStr,
 		};
 	}
@@ -123,8 +123,8 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	if (isSessionAuthError) {
 		return {
 			titleRu: "Сессия сотрудника истекла",
-			descriptionRu: "Время безопасной работы под вашим паролем или токеном авторизации подошло к концу.",
-			actionAdviceRu: "Введите свой PIN-код или пароль заново для продолжения работы. Введённые данные не потеряны.",
+			descriptionRu: "Время входа истекло — чтобы продолжить, нужно войти снова.",
+			actionAdviceRu: "Введите свой PIN-код или пароль заново. Введённые данные сохранились.",
 			rawMessage: rawStr,
 		};
 	}
@@ -151,8 +151,8 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	) {
 		return {
 			titleRu: "Срок действия скидки или промокода истёк",
-			descriptionRu: "Указанная скидка, купон или специальное предложение больше не действуют.",
-			actionAdviceRu: "Примените стандартный прайс или установите согласованную скидку вручную по праву врача.",
+			descriptionRu: "Эта скидка или промокод больше не действуют.",
+			actionAdviceRu: "Оставьте стандартную цену или назначьте согласованную скидку вручную по праву врача.",
 			rawMessage: rawStr,
 		};
 	}
@@ -194,8 +194,8 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	) {
 		return {
 			titleRu: "Недостаточно материала на складе",
-			descriptionRu: "Текущий остаток по позиции меньше списываемого количества.",
-			actionAdviceRu: "Приём не блокируется: операция зафиксирована с мягким овердрафтом. Оформите приходную накладную.",
+			descriptionRu: "На складе осталось меньше, чем нужно списать.",
+			actionAdviceRu: "Приём не останавливается — списали в минус. Позже внесите приход по накладной в разделе «Склад».",
 			rawMessage: rawStr,
 		};
 	}
@@ -207,8 +207,8 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	) {
 		return {
 			titleRu: "Зафиксирован дефект лабораторного изделия",
-			descriptionRu: "По наряду ЗТЛ выявлено несоответствие или производственный брак.",
-			actionAdviceRu: "Оформите акт гарантийной переделки без блокировки приёма пациента.",
+			descriptionRu: "По наряду лаборатории нашли несоответствие или брак.",
+			actionAdviceRu: "Оформите акт гарантийной переделки. Приём пациента это не блокирует.",
 			rawMessage: rawStr,
 		};
 	}
@@ -220,8 +220,8 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	) {
 		return {
 			titleRu: "Срок действия предварительной сметы истёк",
-			descriptionRu: "С момента составления плана лечения прошло более 30 дней.",
-			actionAdviceRu: "Оказание услуг и оплата не блокируются. При необходимости актуализируйте цены.",
+			descriptionRu: "Смету составили больше 30 дней назад — цены в прайсе могли измениться.",
+			actionAdviceRu: "Услуги и оплата не блокируются. Если цены изменились, обновите расчёт.",
 			rawMessage: rawStr,
 		};
 	}
@@ -229,9 +229,9 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	// 11. Дублирование номера телефона или карты
 	if (lower.includes("duplicate") || lower.includes("уже существует") || lower.includes("unique")) {
 		return {
-			titleRu: "Пациент с такими данными уже есть в базе",
-			descriptionRu: "В клинике уже зарегистрирована карта с таким номером телефона или ФИО.",
-			actionAdviceRu: "Воспользуйтесь строкой поиска сверху, чтобы найти существующую карту пациента.",
+			titleRu: "Такой пациент уже есть в базе",
+			descriptionRu: "Карта с этим номером телефона или ФИО уже заведена.",
+			actionAdviceRu: "Найдите пациента через строку поиска сверху, чтобы не создавать дубль.",
 			rawMessage: rawStr,
 		};
 	}
@@ -245,8 +245,8 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	) {
 		return {
 			titleRu: "Проверьте заполненные поля",
-			descriptionRu: "Одно или несколько полей формы содержат неверные данные или пропущены.",
-			actionAdviceRu: "Исправьте отмеченные поля и повторите сохранение.",
+			descriptionRu: "Часть полей заполнена неверно или осталась пустой.",
+			actionAdviceRu: "Поправьте отмеченные поля и сохраните ещё раз.",
 			rawMessage: rawStr,
 		};
 	}
@@ -254,18 +254,18 @@ export function humanizeRussianError(error: unknown): HumanizedError {
 	// 13. Общее истечение срока действия (Generic Expired — никогда не крафт-пакет!)
 	if (lower.includes("expired") || lower.includes("просроч") || lower.includes("истек срок")) {
 		return {
-			titleRu: "Срок действия операции истёк",
-			descriptionRu: "Время ожидания ответа или срок действия текущего запроса истекли.",
-			actionAdviceRu: "Повторите действие или обновите страницу. Все черновики сохранены.",
+			titleRu: "Время ожидания вышло",
+			descriptionRu: "Сервер отвечал слишком долго или срок запроса закончился.",
+			actionAdviceRu: "Повторите действие или обновите страницу. Черновик сохранился.",
 			rawMessage: rawStr,
 		};
 	}
 
 	// 14. Общая понятная ошибка
 	return {
-		titleRu: "Действие не удалось выполнить",
-		descriptionRu: "Программа столкнулась с ошибкой: " + (rawStr.length > 120 ? rawStr.slice(0, 117) + "..." : rawStr),
-		actionAdviceRu: "Проверьте заполненные поля и попробуйте нажать кнопку еще раз.",
+		titleRu: "Не удалось сохранить изменения",
+		descriptionRu: "Сервер не принял запрос — данные остались в форме.",
+		actionAdviceRu: "Проверьте поля и нажмите кнопку ещё раз. Если не помогает, обновите страницу.",
 		rawMessage: rawStr,
 	};
 }

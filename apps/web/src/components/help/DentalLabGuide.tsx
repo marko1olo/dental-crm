@@ -187,7 +187,7 @@ export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 
 					{/* Bottom Autonomy Status */}
 					<div className="px-4 py-2 bg-[var(--paper)] border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--muted)]">
-						<span>Задержка наряда ЗТЛ не блокирует оказание терапевтических услуг пациенту</span>
+						<span>Задержка наряда не останавливает обычный приём пациента</span>
 						<span className="font-semibold text-emerald-600 dark:text-emerald-400">Техник: Лаборатория «ДенталАрт»</span>
 					</div>
 				</div>
@@ -200,8 +200,8 @@ export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел исключает путаницу с доставкой работ и сорванные примерки.
-					Врач отправляет наряд технику с фото и точными параметрами, а администратор точно знает дату готовности изделия к визиту пациента.
+					Помогает не терять заказы и не переносить примерки в последний момент.
+					Врач отправляет технику фото, оттенок и сроки, а администратор видит дату готовности прямо в расписании.
 				</p>
 			</div>
 
@@ -286,7 +286,7 @@ export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
+					<span>Горячие клавиши</span>
 					<span className="text-[10px] text-[var(--muted)]">Лаборатория</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -309,20 +309,20 @@ export const DentalLabGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Как не пропустить визит на примерку?</strong>
-						<span>В расписании клиники карточка визита подсвечивается специальным значком зуботехнического наряда с указанием статуса доставки.</span>
+						<span>В расписании на карточке визита появится значок наряда со статусом доставки.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Учитывается ли стоимость лаборатории в зарплате врача?</strong>
-						<span>Да, при сдельной оплате программа автоматически вычитает фактическую стоимость услуг техника из начисленной врачу выручки.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Вычитается ли стоимость лаборатории из зарплаты врача?</strong>
+						<span>Да. При сдельной оплате программа вычитает цену работы техника из базы начисления врача по правилам клиники.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Можно ли прикрепить цифровой скан 3Shape / Medit?</strong>
-						<span>Да, 3D-файлы оптических слепков (STL / PLY) прикрепляются прямо к наряду без ограничений по размеру.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Можно ли прикрепить цифровой скан?</strong>
+						<span>Да, к наряду можно приложить файлы STL и PLY со сканера.</span>
 					</li>
 				</ul>
 			</div>

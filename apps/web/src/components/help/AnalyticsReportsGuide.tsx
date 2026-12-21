@@ -277,8 +277,8 @@ export const AnalyticsReportsGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTo
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел даёт руководителю и владельцу полную финансовую прозрачность клиники без задержек бухгалтерии.
-					Позволяет за секунды увидеть эффективность каждого кресла, рентабельность направлений и начисленные зарплаты без ручного сведения таблиц.
+					Показывает деньги клиники без ожидания бухгалтерских сводок.
+					Видны загрузка каждого кресла, выручка по направлениям и начисленные зарплаты — без ручных таблиц.
 				</p>
 			</div>
 
@@ -330,7 +330,7 @@ export const AnalyticsReportsGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTo
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
+					<span>Горячие клавиши</span>
 					<span className="text-[10px] text-[var(--muted)]">Аналитика</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -353,20 +353,20 @@ export const AnalyticsReportsGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTo
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Видят ли врачи чужие зарплаты?</strong>
-						<span>Нет! Система изолирует финансовые права: врач на личном рабочем столе видит только свои показатели и начисления.</span>
+						<span>Нет. Каждый врач видит только свои приёмы и свои начисления.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Как учитываются расходы на зуботехническую лабораторию?</strong>
-						<span>Стоимость наряда автоматически списывается из базы начисления зарплаты врача согласно правилам клиники.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Как учитываются счета лаборатории?</strong>
+						<span>Стоимость наряда вычитается из базы начисления врача по правилам вашей клиники.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Можно ли выгрузить данные в 1С Бухгалтерию?</strong>
-						<span>Да, кнопка «Экспорт в 1С» формирует стандартный файл CommerceML для бесшовной загрузки проводок.</span>
+						<span>Да. Кнопка «Экспорт в 1С» собирает файл CommerceML для прямой загрузки проводок.</span>
 					</li>
 				</ul>
 			</div>

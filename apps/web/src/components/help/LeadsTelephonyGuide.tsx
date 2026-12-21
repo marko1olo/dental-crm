@@ -157,9 +157,9 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 									? "!bg-rose-500/20 !border-rose-500/40 !text-rose-800 dark:!text-rose-200"
 									: ""
 							}
-							title="Включить или отключить имитацию входящего звонка"
+							title="Показать или скрыть пример входящего звонка"
 						>
-							{isCallSimulated ? "Звонок активен" : "Симулировать звонок"}
+							{isCallSimulated ? "Звонок активен" : "Показать пример звонка"}
 						</DenteButton>
 					</div>
 				</div>
@@ -432,8 +432,8 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел гарантирует, что ни один потенциальный пациент не потеряется после звонка или заявки с сайта.
-					Администратор видит имя звонящего ещё до снятия трубки, сразу открывает историю лечения или записывает нового пациента за 5 секунд.
+					Ни одна заявка с сайта или звонок не теряются.
+					Администратор видит имя звонящего ещё до ответа, сразу открывает карту или записывает нового пациента.
 				</p>
 			</div>
 
@@ -473,10 +473,10 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 							<span className="w-5 h-5 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-[10px] font-bold shrink-0">
 								3
 							</span>
-							<span>Мгновенная запись</span>
+							<span>Быстрая запись</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							Нажмите «Записать на приём» прямо в карточке звонка — программа откроет расписание и подставит данные пациента.
+							Нажмите «Записать на приём» в карточке звонка — откроется расписание с уже подставленным пациентом.
 						</p>
 					</div>
 				</div>
@@ -485,7 +485,7 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
+					<span>Горячие клавиши</span>
 					<span className="text-[10px] text-[var(--muted)]">Телефония</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -508,20 +508,20 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Какие АТС поддерживаются?</strong>
-						<span>Любые популярные провайдеры: UIS / CoMagic, Mango Telecom, Zadarma, Ростелеком, Мегафон и Asterisk.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Какие АТС подключаются?</strong>
+						<span>Популярные облачные и офисные АТС: UIS / CoMagic, Mango Telecom, Zadarma, Ростелеком, Мегафон и Asterisk.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Можно ли прослушать запись разговора?</strong>
-						<span>Да, аудиозапись разговора прикрепляется к карточке пациента и обращению, доступна для мгновенного прослушивания.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Можно ли послушать запись разговора?</strong>
+						<span>Да. Запись прикрепляется к карточке пациента и обращению — её можно включить прямо оттуда.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Мешает ли плашка звонка врачу на приёме?</strong>
-						<span>Нет! Согласно правилу системной тишины, плашка входящего звонка отображается деликатно в служебном углу и не перекрывает активный приём.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Мешает ли уведомление о звонке врачу?</strong>
+						<span>Нет. Плашка появляется в углу экрана и не перекрывает открытую карту приёма.</span>
 					</li>
 				</ul>
 			</div>

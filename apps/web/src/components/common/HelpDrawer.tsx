@@ -175,8 +175,8 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 		<DenteDrawer
 			open={isOpen && !isFullScreenStudioActive}
 			onClose={onClose}
-			title="База знаний и клинические руководства"
-			subtitle="Краткий клинический гид по разделам программы"
+			title="Справка и инструкции"
+			subtitle="Короткие памятки по каждому разделу программы"
 			panelClassName="w-full max-w-3xl"
 			testId="help-drawer"
 			headerActions={
@@ -186,7 +186,7 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 						variant="ghost"
 						size="sm"
 						onClick={handleOpenHub}
-						title="Развернуть Базу знаний на весь экран"
+						title="Открыть базу знаний на весь экран"
 						aria-label="Развернуть на весь экран"
 						leftIcon={<Expand className="w-4 h-4" />}
 					/>
@@ -195,8 +195,8 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 						variant="ghost"
 						size="sm"
 						onClick={handlePrint}
-						title="Печать текущей шпаргалки"
-						aria-label="Печать шпаргалки"
+						title="Распечатать эту памятку"
+						aria-label="Распечатать памятку"
 						leftIcon={<Printer className="w-4 h-4" />}
 					/>
 				</>
@@ -248,7 +248,7 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 							onChange={(e) => setSearchQuery(e.target.value)}
 							onClear={() => setSearchQuery("")}
 							leftIcon={<Search className="w-4 h-4" />}
-							placeholder="Поиск по руководствам (кариес, сплит, КТ, стерилизация)..."
+							placeholder="Например: кариес, сплит, КТ, стерилизация"
 							containerClassName="!w-full min-w-0"
 						/>
 
@@ -328,10 +328,23 @@ export const HelpDrawer: React.FC<HelpDrawerProps> = React.memo(({
 				{/* Drawer Body — Active Guide Content */}
 				<div className="space-y-4">
 					{filteredGuides.length === 0 ? (
-						<div className="py-12 text-center text-[var(--muted)] space-y-1.5">
+						<div className="py-12 text-center text-[var(--muted)] space-y-2">
 							<HelpCircle size={28} className="mx-auto text-[var(--muted)]/50" />
-							<p className="font-semibold text-xs text-[var(--ink)]">Ничего не найдено</p>
-							<p className="text-[11px]">По запросу «{searchQuery}» руководств не обнаружено.</p>
+							<p className="font-semibold text-xs text-[var(--ink)]">По этому запросу ничего не нашли</p>
+							<p className="text-[11px]">Запрос «{searchQuery}» не совпал ни с одной инструкцией. Попробуйте другое слово или сбросьте фильтр.</p>
+							{(searchQuery || selectedCategory !== "all") && (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => {
+										setSearchQuery("");
+										setSelectedCategory("all");
+									}}
+								>
+									Сбросить поиск
+								</DenteButton>
+							)}
 						</div>
 					) : (
 						<>

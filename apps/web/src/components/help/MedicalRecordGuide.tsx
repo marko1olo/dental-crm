@@ -72,7 +72,7 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 						<span>Интерактивная медицинская карта приёма</span>
 					</div>
 					<span className="text-[10px] text-teal-600 dark:text-teal-400 font-medium bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20">
-						Кликните «✓ Осмотр в норме»
+						Нажмите «Осмотр в норме»
 					</span>
 				</div>
 
@@ -127,7 +127,7 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 								className={isDictating ? "animate-pulse" : ""}
 								title="Голосовой ввод у кресла через микрофон"
 							>
-								{isDictating ? "Слушаю врача..." : "Диктовка голосом"}
+								{isDictating ? "Слушаю приём" : "Диктовка голосом"}
 							</DenteButton>
 						</div>
 
@@ -207,7 +207,7 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 					{isPrintedDemo && (
 						<div className="p-2 bg-teal-500/15 border-t border-teal-500/30 flex items-center gap-2 text-[11px] text-teal-800 dark:text-teal-200">
 							<Printer size={13} className="text-teal-600 dark:text-teal-400 shrink-0" />
-							<span>Медицинская карта приёма сформирована и отправлена на печать со штампом «Подписано врачом»!</span>
+							<span>Медицинская карта приёма отправлена на печать со штампом «Подписано врачом».</span>
 						</div>
 					)}
 				</div>
@@ -220,8 +220,8 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел освобождает врача от бумажной рутины и защищает клинику юридически.
-					Врач заполняет приём за 1–2 минуты благодаря готовым шаблонам фраз и автоматическому сохранению каждого введённого слова.
+					Врач заполняет приём за 1–2 минуты с готовыми шаблонами фраз, диктовкой и автосохранением.
+					Меньше ручной печати — больше времени на пациента.
 				</p>
 			</div>
 
@@ -252,7 +252,7 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 							<span>Диктовка или шаблоны</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							Используйте голосовой ввод микрофоном у кресла или выберите готовые фразы кликом. Черновик сохраняется на лету без риска потери текста.
+							Продиктуйте осмотр в микрофон или вставьте готовые фразы нажатием. Текст сохраняется в черновик сам, пока вы пишете.
 						</p>
 					</div>
 
@@ -273,7 +273,7 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
+					<span>Горячие клавиши</span>
 					<span className="text-[10px] text-[var(--muted)]">Быстрый ввод</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -308,20 +308,20 @@ export const MedicalRecordGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour 
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Можно ли править закрытый приём?</strong>
-						<span>Да! Действует клинический стандарт «Исправленному верить»: врач свободно вносит дополнения с сохранением истории изменений.</span>
+						<span>Да. Можно дописать уточнения — программа сохранит историю правок по правилу «Исправленному верить».</span>
 					</li>
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Блокирует ли аллергия пациента кнопку сохранения?</strong>
-						<span>Никогда! Аллергия отображается как пассивная предупреждающая плашка, а врач сохраняет полную автономию.</span>
+						<span>Нет. Аллергия видна тихой строкой предупреждения, а кнопка сохранения всегда доступна.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Что если внезапно закрылась вкладка?</strong>
-						<span>Все введённые фразы защищены локальным фоновым автосохранением и восстановятся при повторном открытии.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Что если вкладка закрылась?</strong>
+						<span>Черновик сохраняется сам и вернётся, когда вы снова откроете карту пациента.</span>
 					</li>
 				</ul>
 			</div>

@@ -61,8 +61,8 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 						</span>
 					</div>
 					<div className="text-[var(--muted)] text-[11px] mt-1 leading-relaxed">
-						Встроенная диагностическая станция клиники: мгновенный просмотр прицельных визиографических снимков и 3D томограмм (DICOM).
-						Поддерживает срезы MPR, панораму, замер ширины альвеолярного гребня и безопасную зону до нижнечелюстного канала.
+						Просмотр прицельных снимков визиографа и 3D-томограмм прямо у кресла.
+						Есть срезы MPR, панорама, замер ширины гребня и безопасный отступ до нижнечелюстного канала.
 					</div>
 				</div>
 			</div>
@@ -75,7 +75,7 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 						<span>Диагностическая станция: 3D MPR и визиограф у кресла</span>
 					</div>
 					<span className="text-[10px] text-purple-600 dark:text-purple-400 font-medium bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
-						&lt;50 мс открытие снимков
+						Из папки рентгена
 					</span>
 				</div>
 
@@ -100,8 +100,8 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 								value={activePreset}
 								onChange={setActivePreset}
 								options={[
-									{ value: "bone", label: "Кость (Bone)" },
-									{ value: "teeth", label: "Зубы (Teeth)" },
+									{ value: "bone", label: "Кость" },
+									{ value: "teeth", label: "Зубы" },
 								]}
 							/>
 
@@ -249,10 +249,10 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 								✓ Без принудительных нейросетей
 							</span>
 							<span>·</span>
-							<span>Снимок загружается мгновенно без блокировки интерфейса</span>
+							<span>Снимок открывается без ожидания анализа</span>
 						</div>
 						<div className="flex items-center gap-1 font-mono">
-							<span>W: 2400 · L: 600 (Bone Window)</span>
+							<span>W: 2400 · L: 600 (Кость)</span>
 						</div>
 					</div>
 				</div>
@@ -265,8 +265,8 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел позволяет врачу прямо у кресла поставить точный диагноз и спланировать имплантацию или эндодонтическое лечение без сторонних громоздких программ.
-					Снимки с датчика открываются быстрее 50 миллисекунд прямо из рабочей папки рентген-аппарата.
+					Врач открывает снимки прямо у кресла, оценивает кость и планирует имплантацию или лечение каналов без отдельных программ.
+					Файлы с датчика подтягиваются из общей папки рентген-аппарата.
 				</p>
 			</div>
 
@@ -355,13 +355,13 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 						<Eye size={14} className="text-teal-500 shrink-0 mt-0.5" />
 						<div className="space-y-1">
 							<div className="flex items-center justify-between">
-								<strong className="text-[var(--ink)]">Режим «РАЗДЕЛ» (Vatech Ez3D-i Sectioning Parity):</strong>
+								<strong className="text-[var(--ink)]">Режим «РАЗДЕЛ» (сечение для имплантации):</strong>
 								<span className="text-[10px] px-1.5 py-0.2 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 font-semibold">
-									Золотой стандарт имплантологии
+									Для планирования имплантатов
 								</span>
 							</div>
 							<p className="text-[var(--muted)] text-[10px] leading-relaxed">
-								Включает 3 синхронизированных окна: <strong>Scout</strong> (аксиальная дуга с параболической кривой и веером лучей 1..70), <strong>Панорама</strong> (криволинейная ОПТГ с мм-маркерами 20-40-60-80 мм) и <strong>Матрица 3x3 кросс-секций</strong> альвеолярного отростка. Активный срез выделен коралловой рамкой (#ff6b4a), оснащен субмиллиметровыми линейками X/Y, метками L (язычная) / B (щечная), трассировкой нижнечелюстного канала и контролем безопасного отступа (&gt;2.0 мм).
+								Три связанных окна: <strong>обзорная дуга</strong> (кривая и лучи 1..70), <strong>панорама</strong> (разметка 20–80 мм) и <strong>сетка 3×3 кросс-секций</strong>. Активный срез выделен коралловой рамкой, на нём видны линейки X/Y, стороны L (язычная) и B (щёчная), ход нижнечелюстного канала и отступ от него (&gt;2.0 мм).
 							</p>
 						</div>
 					</div>
@@ -371,8 +371,8 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
-					<span className="text-[10px] text-[var(--muted)]">Навигация в томографе</span>
+					<span>Горячие клавиши</span>
+					<span className="text-[10px] text-[var(--muted)]">Работа со снимком</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
 					<div className="flex items-center justify-between p-2 rounded bg-[var(--paper-soft)]">
@@ -406,24 +406,24 @@ export const Imaging3DGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Зависает ли программа на ИИ-анализе снимка?</strong>
-						<span>Нет! Снимок открывается моментально без принудительного запуска нейросетей. ИИ-помощник запускается только по отдельной кнопке врача.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Тормозит ли открытие снимка из-за анализа?</strong>
+						<span>Нет. Снимок открывается сразу, а подсказки по снимку запускаются только по отдельной кнопке врача.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Нужна ли внешняя программа для DICOM?</strong>
-						<span>Нет, в DENTE встроен полноценный браузерный просмотрщик КТ с аппаратным WebGL ускорением на видеокарте.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Нужна ли отдельная программа для КЛКТ?</strong>
+						<span>Нет. Просмотрщик срезов встроен прямо в карточку пациента и работает в браузере.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Как откалибровать линейку на прицельном снимке?</strong>
-						<span>Зажмите Shift и проведите отрезок по известному ориентиру (длина коронки или штифта), система откалибрует масштаб до десятых долей миллиметра.</span>
+						<span>Зажмите Shift и проведите отрезок по известному ориентиру (длине коронки или штифта) — масштаб пересчитается до десятых миллиметра.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Как рассчитать размер имплантата и отступ до канала?</strong>
-						<span>В окне КЛКТ нажмите кнопку «РАЗДЕЛ» (или вкладку РАЗДЕЛ в Ez3D-i). Выберите номер среза по зубной дуге, активируйте тул «Имплант» (выберите Ø и длину) — система мгновенно рассчитает расстояние до нижнечелюстного канала и выдаст зеленый бейдж безопасности (&gt;2.0 мм) либо предупреждение, а кнопка «В медкарту» скопирует протокол.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Как подобрать размер имплантата и проверить отступ до канала?</strong>
+						<span>Откройте вкладку «РАЗДЕЛ», выберите нужный срез на дуге и включите «Имплант» (диаметр и длину). На экране сразу видно расстояние до нижнечелюстного канала: зелёная метка при отступе &gt;2.0 мм или предупреждение. Кнопка «В медкарту» перенесёт замер в дневник.</span>
 					</li>
 				</ul>
 			</div>

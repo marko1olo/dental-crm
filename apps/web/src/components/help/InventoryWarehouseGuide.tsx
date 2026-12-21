@@ -64,8 +64,8 @@ export const InventoryWarehouseGuide: React.FC<ClinicalGuideProps> = ({ onLaunch
 						</span>
 					</div>
 					<div className="text-[var(--muted)] text-[11px] mt-1 leading-relaxed">
-						Фоновый автоматический учёт стоматологических материалов, анестетиков, боров и перчаток.
-						Списание происходит строго по техкартам оказанных услуг без отвлечения врача у кресла и без задержек приёма.
+						Учёт материалов, анестетиков, боров и перчаток в фоне.
+						Расходники списываются по техкартам услуг и не отвлекают врача у кресла.
 					</div>
 				</div>
 			</div>
@@ -264,7 +264,7 @@ export const InventoryWarehouseGuide: React.FC<ClinicalGuideProps> = ({ onLaunch
 							<span>Фоновое автосписание</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							При закрытии визита пациента программа списывает расходники по нормам услуги (техкарте). Врач не кликает лишних кнопок.
+							Когда вы закрываете визит, программа сама списывает расходники по техкарте услуги. Врачу не нужно отмечать их вручную.
 						</p>
 					</div>
 
@@ -289,16 +289,16 @@ export const InventoryWarehouseGuide: React.FC<ClinicalGuideProps> = ({ onLaunch
 					<span>Принцип мягкого овердрафта склада</span>
 				</div>
 				<p className="text-[11px] text-[var(--muted)] leading-relaxed">
-					Если по программе на складе числится ноль анестетиков или перчаток (например, накладную еще не успели оприходовать),
-					<strong> программа НИКОГДА не прерывает врача и не блокирует сохранение дневника приёма!</strong>
-					Расходник списывается в мягкий минус в фоновом бэк-офисе, а при оприходовании баланс выравнивается автоматически.
+					Если в базе числится ноль анестетиков или перчаток (например, накладную ещё не внесли),
+					<strong> приём не прерывается и сохранение карты не блокируется.</strong>
+					Расходник уйдёт в мягкий минус, а после ввода прихода остаток выровняется сам.
 				</p>
 			</div>
 
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
+					<span>Горячие клавиши</span>
 					<span className="text-[10px] text-[var(--muted)]">Склад</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -321,20 +321,20 @@ export const InventoryWarehouseGuide: React.FC<ClinicalGuideProps> = ({ onLaunch
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Должен ли врач списывать ватные валики вручную?</strong>
-						<span>Нет! Ручное списание мелочей категорически запрещено. Всё списывается автоматически согласно техкарте услуги.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Нужно ли врачу списывать мелочи вручную?</strong>
+						<span>Нет. Всё списывается в фоне по техкарте услуги — в конце смены остаётся только внести приход по накладным.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Что означает правило FEFO?</strong>
-						<span>Система списывает сначала партии с наиболее близким сроком годности (First Expired, First Out), предотвращая просрочку на полках.</span>
+						<span>Первыми списываются партии с более ранним сроком годности — так меньше препаратов успевает испортиться.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Как провести инвентаризацию?</strong>
-						<span>В разделе склада нажмите «Сверить остатки» — программа сформирует удобную ведомость для распечатки или проверки сканером.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Как сверить остатки?</strong>
+						<span>В разделе «Склад» нажмите «Сверить остатки» — программа подготовит ведомость для печати или проверки сканером.</span>
 					</li>
 				</ul>
 			</div>

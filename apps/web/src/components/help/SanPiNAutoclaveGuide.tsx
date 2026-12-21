@@ -202,8 +202,8 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 					<span>Зачем нужен этот раздел</span>
 				</div>
 				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Раздел гарантирует 100% инфекционную безопасность пациентов и юридическую готовность к проверкам надзорных органов.
-					Журналы азопирамовой пробы и стерилизации формируются автоматически в соответствии с регламентом без ручного заполнения бумажных тетрадей.
+					Помогает вести журналы автоклавирования и проб без бумажных тетрадей, чтобы перед проверкой не собирать записи вручную.
+					Отмечайте циклы и пробы сразу пачкой в конце смены.
 				</p>
 			</div>
 
@@ -222,7 +222,7 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 							<span>Предстерилизационная очистка</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							Проведите дезинфекцию и мойку инструментов. Нажмите «Все пробы отрицательны / норма» для фиксации азопирамовой и фенолфталеиновой проб.
+							Промойте инструменты и замочите в дезрастворе. Затем нажмите «Заполнить по норме», чтобы отметить азопирамовую и фенолфталеиновую пробы.
 						</p>
 					</div>
 
@@ -246,7 +246,7 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 							<span>Запуск цикла автоклавирования</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							Выберите режим (134°C для металла или 121°C для оптики). Результаты химических индикаторов 5 класса фиксируются автоматически.
+							Выберите режим (134 °C для металла или 121 °C для оптики и пластика). После цикла проверьте индикатор 5-го класса и сухость пакетов.
 						</p>
 					</div>
 				</div>
@@ -294,14 +294,14 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 					[ГОД_МЕСЯЦ_ДЕНЬ]-[НОМЕР_ЦИКЛА]-[АВТОКЛАВ]
 				</div>
 				<p className="text-[11px] text-[var(--muted)]">
-					Пример: <code>20261002-03-AUTOCLAVE-1</code>. При сканировании штрихкода в кабинете номер партии привязывается к карте пациента у кресла.
+					Пример: <code>20261002-03-AUTOCLAVE-1</code>. Такой номер партии печатается на этикетке и остаётся в журнале автоклавирования.
 				</p>
 			</div>
 
 			{/* 3. Горячие клавиши */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Горячие клавиши (Hotkeys)</span>
+					<span>Горячие клавиши</span>
 					<span className="text-[10px] text-[var(--muted)]">Стерилизация</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -324,20 +324,20 @@ export const SanPiNAutoclaveGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTou
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
 					<HelpCircle size={14} className="text-amber-500" />
-					<span>Частые вопросы и как избежать затыков</span>
+					<span>Частые вопросы</span>
 				</div>
 				<ul className="text-[11px] text-[var(--muted)] space-y-1.5">
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Должен ли врач сканировать пакеты на приёме?</strong>
-						<span>Нет! Инструменты стерильны по умолчанию. Врач лечит людей, а не работает сканером штрихкодов в дневнике приёма.</span>
+						<span>Нет. Журнал ведётся пакетно в стерилизационной, врача у кресла это не отвлекает.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
 						<strong className="text-[var(--ink)] shrink-0">• Сколько сохраняется стерильность?</strong>
-						<span>Комбинированный пакет (бумага/плёнка) — 50 суток при термоспайке. Бумажный крафт-пакет со скрепками — 21 сутки.</span>
+						<span>Комбинированный пакет (бумага и плёнка) с термоспайкой — 50 суток. Бумажный крафт-пакет со скрепками — 21 сутки.</span>
 					</li>
 					<li className="flex items-start gap-1.5">
-						<strong className="text-[var(--ink)] shrink-0">• Как подготовиться к проверке Роспотребнадзора?</strong>
-						<span>Нажмите кнопку «Экспорт журнала стерилизации» — система выгружает официальные формы журналов контроля автоклавирования и азопирамовых проб.</span>
+						<strong className="text-[var(--ink)] shrink-0">• Как выгрузить журнал перед проверкой?</strong>
+						<span>Нажмите «Экспорт журнала стерилизации» — программа соберёт готовый файл с циклами автоклавирования и пробами.</span>
 					</li>
 				</ul>
 			</div>
