@@ -140,6 +140,7 @@ describe("Cepha29 + Oraxis hybrid TRG inference hardening", () => {
 			nnLandmarks,
 			nnConfidences,
 			oraxisFallback,
+			{ meanConfThreshold: 0.45 },
 		);
 
 		assert.equal(res.fallbackUsed, "partial_oraxis_point_fallback");
@@ -179,6 +180,7 @@ describe("Cepha29 + Oraxis hybrid TRG inference hardening", () => {
 			nnLandmarks,
 			nnConfidences,
 			oraxisFallback,
+			{ meanConfThreshold: 0.45 },
 		);
 
 		assert.equal(res.fallbackUsed, "full_oraxis_low_conf");
@@ -207,6 +209,7 @@ describe("Cepha29 + Oraxis hybrid TRG inference hardening", () => {
 			nnLandmarks,
 			nnConfidences,
 			oraxisFallback,
+			{ meanConfThreshold: 0.45 },
 		);
 
 		assert.equal(res.fallbackUsed, "none");
@@ -232,6 +235,7 @@ describe("Cepha29 + Oraxis hybrid TRG inference hardening", () => {
 			nnLandmarks,
 			nnConfidences,
 			oraxisFallback,
+			{ meanConfThreshold: 0.45 },
 		);
 
 		assert.equal(res.fallbackUsed, "partial_oraxis_point_fallback");
@@ -332,15 +336,25 @@ describe("Cepha29 + Oraxis hybrid TRG inference hardening", () => {
 		assert.deepEqual(hybridResult.replacedKeys, ["Go"]);
 		assert.deepEqual(hybridResult.landmarks.Go, fallback.Go);
 
-		// Без установленного локального движка — честный fallback без подмены.
-		const unavailableRes = await cephAiInferenceService.runInference("data:image/png;base64,stub", {
-			backend: "auto",
-			oraxisFallbackLandmarks: fallback,
-		});
-		assert.equal(unavailableRes.isCalibratedFallback, true);
-		assert.equal(unavailableRes.engineUnavailable, true);
-		assert.equal(unavailableRes.backend, "template_norm");
-		assert.ok((unavailableRes.warningsRu?.length ?? 0) > 0);
+		// Без установленного локального движка — при 503 честный fallback без подмены.
+		const origFetch = globalThis.fetch;
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ ok: false, error: "ModelUnavailable" }), {
+				status: 503,
+				headers: { "Content-Type": "application/json" },
+			});
+		try {
+			const unavailableRes = await cephAiInferenceService.runInference("data:image/png;base64,stub", {
+				backend: "auto",
+				oraxisFallbackLandmarks: fallback,
+			});
+			assert.equal(unavailableRes.isCalibratedFallback, true);
+			assert.equal(unavailableRes.engineUnavailable, true);
+			assert.equal(unavailableRes.backend, "template_norm");
+			assert.ok((unavailableRes.warningsRu?.length ?? 0) > 0);
+		} finally {
+			globalThis.fetch = origFetch;
+		}
 	});
 
 	it("вертикальная подгонка Go (kY) на реальном образце удерживает FMA в пределах 3° (вместо скачка +6..+10°), а кламп [0.75, 1.35] защищает от выбросов", () => {

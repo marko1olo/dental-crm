@@ -29,6 +29,8 @@ export {
 } from "./CephalometricCanvas";
 export {
 	cephAiInferenceService,
+	runServerCepha29Inference,
+	Cepha29ServerUnavailableError,
 	detectOptimalCephBackend,
 	resolveCephBackendDisplay,
 	flipRgbaHorizontal,

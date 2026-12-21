@@ -8,10 +8,24 @@
 
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
-import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import {
+	CEPHA29_MAX_BASE64_CHARS,
+	cepha29DetectRequestSchema,
+} from "@dental/shared/radiology/cepha29Math";
+import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.js";
 import { patients } from "../../db/schema.js";
 import { imagingStudies } from "../../db/schema/imaging.js";
+import { safeLogError } from "../../observability/logger.js";
+import {
+	Cepha29AbortedError,
+	Cepha29InvalidImageError,
+	Cepha29ModelUnavailableError,
+	Cepha29TimeoutError,
+	decodeImageBase64Strict,
+	defaultCepha29OnnxEngine,
+} from "../../services/radiology/cepha29OnnxEngine.js";
+import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { cephAnalysisSaveSchema, patientParamsSchema } from "./types.js";
 
 function asPlainRecord(value: unknown): Record<string, unknown> {
@@ -37,6 +51,133 @@ function asPlainRecordOrNull(value: unknown): Record<string, unknown> | null {
 }
 
 export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodontics") {
+	/**
+	 * POST /api/orthodontics/ceph/detect-landmarks
+	 * Офлайн-детекция 29 цефалометрических ориентиров (23 костных/зубных + 6 мягкотканных)
+	 * через `onnxruntime-node` БЕЗ открытой PG-транзакции на время инференса.
+	 * Регистрируется ровно один раз без дублирующего `/api/v1` алиаса.
+	 */
+	if (prefix === "/api/orthodontics") {
+		defineStreamRoute(app, {
+			method: "POST",
+			path: "/api/orthodontics/ceph/detect-landmarks",
+		permission: "clinical.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		bodyLimit: CEPHA29_MAX_BASE64_CHARS + 256 * 1024,
+		bodySchema: cepha29DetectRequestSchema,
+		validationErrorMessage: "Некорректные параметры запроса автоматической разметки ТРГ",
+		handler: async ({ organizationId: orgId, body, request, reply }) => {
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				return reply.code(400).send({
+					ok: false,
+					error: "InvalidIdempotencyKey",
+					message: "Некорректный заголовок ключа повтора запроса.",
+				});
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+
+			let imageBuffer: Buffer;
+			try {
+				imageBuffer = decodeImageBase64Strict(body.imageBase64);
+			} catch (err: unknown) {
+				if (err instanceof Cepha29InvalidImageError) {
+					return reply.code(400).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				request.log.warn({ err: safeLogError(err), orgId }, "Unexpected error decoding ceph base64");
+				return reply.code(400).send({
+					ok: false,
+					error: "InvalidImage",
+					message: "Не удалось прочитать изображение ТРГ.",
+				});
+			}
+
+			const abortController = new AbortController();
+			const onClientClose = () => {
+				if (!reply.sent) {
+					abortController.abort();
+				}
+			};
+			request.raw.once("close", onClientClose);
+
+			try {
+				const result = await defaultCepha29OnnxEngine.detect({
+					imageBuffer,
+					facing: body.facing,
+					mode: body.mode,
+					...(body.preprocess !== undefined ? { preprocess: body.preprocess } : {}),
+					signal: abortController.signal,
+				});
+				request.log.info(
+					{
+						orgId,
+						facingUsed: result.facingUsed,
+						autoFlipTriggered: result.autoFlipTriggered,
+						passCount: result.passCount,
+						meanConf16: result.meanConf16,
+						meanConfSoft: result.meanConfSoft,
+						fallbackUsed: result.fallbackUsed,
+						latencyMs: result.latencyMs,
+						inferenceMs: result.inferenceMs,
+						imageWidth: result.imageWidth,
+						imageHeight: result.imageHeight,
+					},
+					"Cepha29 landmark detection completed",
+				);
+				return reply.code(200).send(result);
+			} catch (err: unknown) {
+				if (err instanceof Cepha29InvalidImageError) {
+					return reply.code(400).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				if (err instanceof Cepha29ModelUnavailableError) {
+					request.log.warn({ err: safeLogError(err), orgId }, "Cepha29 model unavailable");
+					return reply.code(503).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				if (err instanceof Cepha29TimeoutError) {
+					request.log.warn({ err: safeLogError(err), orgId }, "Cepha29 inference timed out");
+					return reply.code(504).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				if (err instanceof Cepha29AbortedError) {
+					return reply.code(499).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				request.log.error({ err: safeLogError(err), orgId }, "Cepha29 landmark detection failed");
+				return reply.code(500).send({
+					ok: false,
+					error: "Cepha29DetectionFailed",
+					message: "Не удалось выполнить автоматическую разметку ТРГ. Повторите попытку позже.",
+				});
+			} finally {
+				request.raw.removeListener("close", onClientClose);
+			}
+		},
+		});
+	}
+
 	/**
 	 * POST /api/orthodontics/:patientId/ceph-analysis
 	 * Фиксация цефалометрического исследования ТРГ в карте пациента (PostgreSQL 18).

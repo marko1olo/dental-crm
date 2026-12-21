@@ -62,10 +62,20 @@
 			"import": "./dist/radiology/index.js",
 			"default": "./dist/radiology/index.js"
 		},
+		"./radiology/cepha29Math": {
+			"types": "./dist/radiology/cepha29Math.d.ts",
+			"import": "./dist/radiology/cepha29Math.js",
+			"default": "./dist/radiology/cepha29Math.js"
+		},
 		"./radiology/fastMarching": {
 			"types": "./dist/radiology/fastMarching/index.d.ts",
 			"import": "./dist/radiology/fastMarching/index.js",
 			"default": "./dist/radiology/fastMarching/index.js"
+		},
+		"./radiology/nativeVolumeImportEngine": {
+			"types": "./dist/radiology/nativeVolumeImportEngine.d.ts",
+			"import": "./dist/radiology/nativeVolumeImportEngine.js",
+			"default": "./dist/radiology/nativeVolumeImportEngine.js"
 		},
 		"./hardware": {
 			"types": "./dist/hardware/index.d.ts",
@@ -242,6 +252,11 @@
 			"import": "./dist/sync/hashing.js",
 			"default": "./dist/sync/hashing.js"
 		},
+		"./sync/multiSubnetScanner": {
+			"types": "./dist/sync/multiSubnetScanner.d.ts",
+			"import": "./dist/sync/multiSubnetScanner.js",
+			"default": "./dist/sync/multiSubnetScanner.js"
+		},
 		"./ai/modelManifestContracts": {
 			"types": "./dist/ai/modelManifestContracts.d.ts",
 			"import": "./dist/ai/modelManifestContracts.js",
@@ -261,6 +276,36 @@
 			"types": "./dist/intl/icuMessageEngine.d.ts",
 			"import": "./dist/intl/icuMessageEngine.js",
 			"default": "./dist/intl/icuMessageEngine.js"
+		},
+		"./money": {
+			"types": "./dist/money.d.ts",
+			"import": "./dist/money.js",
+			"default": "./dist/money.js"
+		},
+		"./sync/crdt": {
+			"types": "./dist/sync/crdt.d.ts",
+			"import": "./dist/sync/crdt.js",
+			"default": "./dist/sync/crdt.js"
+		},
+		"./sync/outboxEnvelope": {
+			"types": "./dist/sync/outboxEnvelope.d.ts",
+			"import": "./dist/sync/outboxEnvelope.js",
+			"default": "./dist/sync/outboxEnvelope.js"
+		},
+		"./sync/tempIdResolver": {
+			"types": "./dist/sync/tempIdResolver.d.ts",
+			"import": "./dist/sync/tempIdResolver.js",
+			"default": "./dist/sync/tempIdResolver.js"
+		},
+		"./sync/types": {
+			"types": "./dist/sync/types.d.ts",
+			"import": "./dist/sync/types.js",
+			"default": "./dist/sync/types.js"
+		},
+		"./analytics/executiveDashboard": {
+			"types": "./dist/analytics/executiveDashboard.d.ts",
+			"import": "./dist/analytics/executiveDashboard.js",
+			"default": "./dist/analytics/executiveDashboard.js"
 		}
 	},
 	"scripts": {
