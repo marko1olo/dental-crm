@@ -181,6 +181,12 @@ async function _storeUploadBuffer(
 	};
 }
 
+function readNodeErrorCode(err: unknown): string | undefined {
+	if (typeof err !== "object" || err === null) return undefined;
+	const code: unknown = Reflect.get(err, "code");
+	return typeof code === "string" ? code : undefined;
+}
+
 /** Проверяет, что файл прогона всё ещё на месте. */
 export async function uploadExists(
 	filePath: string | null | undefined,
@@ -190,7 +196,7 @@ export async function uploadExists(
 		const info = await stat(filePath);
 		return info.isFile();
 	} catch (err: unknown) {
-		const code = (err as { code?: string } | null)?.code;
+		const code = readNodeErrorCode(err);
 		if (code && code !== "ENOENT") {
 			logger.warn(
 				{ err: safeLogError(err), filePath },
@@ -230,7 +236,11 @@ export async function readUploadHead(
 		end: Math.max(0, bytes - 1),
 	});
 	for await (const chunk of stream) {
-		const buffer = chunk as Buffer;
+		const buffer = Buffer.isBuffer(chunk)
+			? chunk
+			: chunk instanceof Uint8Array
+				? Buffer.from(chunk)
+				: Buffer.from(String(chunk));
 		chunks.push(buffer);
 		collected += buffer.byteLength;
 		if (collected >= bytes) break;

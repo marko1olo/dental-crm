@@ -1,7 +1,6 @@
 import { hostname } from "node:os";
 import type {
 	MigrationEntityKind,
-	MigrationFieldLineage,
 	MigrationMappingSnapshot,
 	MigrationRunStatus,
 	MigrationSyncMode,
@@ -553,7 +552,7 @@ function toStagedRow(
 	const transformed: TransformedRow = {
 		entityKind: record.entityKind,
 		values: record.normalizedJson ?? {},
-		lineage: (record.lineageJson ?? []) as MigrationFieldLineage[],
+		lineage: record.lineageJson ?? [],
 		issues: [],
 		confidence: record.confidence,
 	};

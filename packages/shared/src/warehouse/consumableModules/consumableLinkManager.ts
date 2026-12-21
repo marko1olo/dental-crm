@@ -6,7 +6,7 @@ import type {
 	RenderedServiceItem,
 	TreatmentConsumableLink,
 } from "./consumableTypes.js";
-import { CONSUMABLE_UNIT_LABELS } from "./consumableTypes.js";
+import { consumableUnitSchema } from "./consumableTypes.js";
 
 export function roundQuantity(val: number, decimals = 4): number {
 	if (!Number.isFinite(val)) return 0;
@@ -72,10 +72,11 @@ export function toConsumableItemLink(
 	defaultCategory: ConsumableCategory = "other",
 	costPriceKopecks = 0,
 ): ConsumableItemLink {
+	const parsedUnit = consumableUnitSchema.safeParse(legacy.unit);
 	return {
 		id: legacy.id, service804nCode: legacy.catalogItemId, serviceTitle: legacy.catalogItemName || legacy.catalogItemId,
 		inventoryItemId: legacy.inventoryItemId, itemName: legacy.inventoryItemName, category: defaultCategory,
-		unit: (legacy.unit in CONSUMABLE_UNIT_LABELS ? legacy.unit : "шт") as ConsumableUnit,
+		unit: parsedUnit.success ? parsedUnit.data : "шт",
 		quantityPerService: legacy.quantityPerService, isMandatory: true, costPriceKopecks, notes: legacy.note ?? null,
 	};
 }

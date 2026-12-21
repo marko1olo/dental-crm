@@ -528,7 +528,7 @@ export function resolveDeterministicMapping(
 				profile,
 				candidate: {
 					targetField: override,
-					decidedBy: "manual" as MigrationDecisionSource,
+					decidedBy: "manual",
 					confidence: 1,
 					rationale: `Соответствие задано оператором вручную.`,
 				},

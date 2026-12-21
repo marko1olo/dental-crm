@@ -454,6 +454,30 @@ export function parseCertificatesOutput(rawText: string): CryptoProCertInfo[] {
 	return certificates;
 }
 
+function readExecErrorFields(err: unknown): {
+	stdout?: Buffer | undefined;
+	stderr?: Buffer | undefined;
+	message?: string | undefined;
+	code?: string | number | undefined;
+	killed?: boolean | undefined;
+} {
+	if (typeof err !== "object" || err === null) {
+		return typeof err === "string" ? { message: err } : {};
+	}
+	const stdout: unknown = Reflect.get(err, "stdout");
+	const stderr: unknown = Reflect.get(err, "stderr");
+	const message: unknown = Reflect.get(err, "message");
+	const code: unknown = Reflect.get(err, "code");
+	const killed: unknown = Reflect.get(err, "killed");
+	return {
+		...(Buffer.isBuffer(stdout) ? { stdout } : {}),
+		...(Buffer.isBuffer(stderr) ? { stderr } : {}),
+		...(typeof message === "string" ? { message } : {}),
+		...(typeof code === "string" || typeof code === "number" ? { code } : {}),
+		...(typeof killed === "boolean" ? { killed } : {}),
+	};
+}
+
 // ─── Core Methods ───────────────────────────────────────────────────────────
 
 /**
@@ -514,7 +538,7 @@ export async function listInstalledCertificates(): Promise<CryptoProCertInfo[]> 
 			const text = decodeCryptoProOutput(stdout);
 			return parseCertificatesOutput(text);
 		} catch (err: unknown) {
-			const error = err as { stdout?: Buffer; stderr?: Buffer; message?: string; code?: string | number };
+			const error = readExecErrorFields(err);
 			if (error.code === "ENOENT") {
 				throw new CryptoProCliError(
 					"CSP_NOT_INSTALLED",
@@ -701,7 +725,7 @@ export async function signDetachedGost(
 		if (err instanceof CryptoProCliError) {
 			throw err;
 		}
-		const execError = err as { stdout?: Buffer; stderr?: Buffer; message?: string; code?: string | number; killed?: boolean };
+		const execError = readExecErrorFields(err);
 		if (
 			execError.code === "ETIMEDOUT" ||
 			execError.killed ||

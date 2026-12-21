@@ -311,10 +311,8 @@ export class OData1cReadOnlyConnector implements UniversalSourceConnector {
 			}
 
 			const payload: unknown = await response.json();
-			const rawRows =
-				isPlainObject(payload) && Array.isArray(Reflect.get(payload, "value"))
-					? (Reflect.get(payload, "value") as unknown[])
-					: [];
+			const rawValue: unknown = isPlainObject(payload) ? Reflect.get(payload, "value") : undefined;
+			const rawRows = Array.isArray(rawValue) ? rawValue : [];
 
 			if (rawRows.length === 0) break;
 

@@ -17,7 +17,7 @@
  */
 
 import { trilinear, type VolumeSamplingData, type Vec3 } from "./cprMath.js";
-import { getMischBoneClinicalGuidance, classifyBone, type BoneClass } from "./boneQualityEngine.js";
+import { getMischBoneClinicalGuidance, classifyBone } from "./boneQualityEngine.js";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../time/clinicTime.js";
 
 export type { Vec3 };
@@ -481,7 +481,7 @@ export function formatMeasureStatsA4Report(
 	if (!huStats) {
 		lines.push("Денситометрический профиль не рассчитывался.");
 	} else {
-		const misch = getMischBoneClinicalGuidance(huStats.boneDensityClass as BoneClass);
+		const misch = getMischBoneClinicalGuidance(huStats.boneDensityClass);
 		lines.push(`Количество исследованных вокселей (N) : ${huStats.count}`);
 		lines.push(`Средняя оптическая плотность (Mean)   : ${f1(huStats.mean)} HU (GV)`);
 		lines.push(`Медианная плотность (Median)          : ${f1(huStats.median)} HU (GV)`);

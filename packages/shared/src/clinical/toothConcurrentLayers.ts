@@ -365,8 +365,9 @@ export function extractConcurrentLayersFromTooth(tooth: {
 		(tooth.hasSecondaryCaries || (clin && Reflect.get(clin, "hasSecondaryCaries") === true)) &&
 		!layers.some((l) => l.state.toLowerCase() === "caries")
 	) {
-		const defectSurfs = clin && Array.isArray(Reflect.get(clin, "defectSurfaces"))
-			? (Reflect.get(clin, "defectSurfaces") as unknown[]).filter((s): s is string => typeof s === "string")
+		const rawDefectSurfs: unknown = clin ? Reflect.get(clin, "defectSurfaces") : undefined;
+		const defectSurfs = Array.isArray(rawDefectSurfs)
+			? rawDefectSurfs.filter((s: unknown): s is string => typeof s === "string")
 			: undefined;
 		layers.push({
 			id: buildLayerId("Caries", defectSurfs),

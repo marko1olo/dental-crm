@@ -198,7 +198,12 @@ export async function* streamDelimitedRows(
 	const stream = createReadStream(filePath, { highWaterMark: 1024 * 1024 });
 
 	for await (const chunk of stream) {
-		let text = decoder.decode(chunk as Buffer, { stream: true });
+		const buffer = Buffer.isBuffer(chunk)
+			? chunk
+			: chunk instanceof Uint8Array
+				? Buffer.from(chunk)
+				: Buffer.from(String(chunk));
+		let text = decoder.decode(buffer, { stream: true });
 		if (first) {
 			// BOM удаляется один раз: иначе он приклеится к имени первой колонки.
 			text = normalizeDecodedText(text);

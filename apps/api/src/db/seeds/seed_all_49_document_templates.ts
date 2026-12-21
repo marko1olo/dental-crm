@@ -6,6 +6,7 @@ import {
 	getDefaultTemplateContentHtml,
 } from "@dental/shared";
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "../client.js";
 import { withSuperuserBypass } from "../rls.js";
 import {
@@ -135,6 +136,29 @@ function deriveDomainFromToken(token: string): string {
 	return "custom";
 }
 
+const seedCategorySchema = z.object({
+	id: z.number(),
+	name: z.string(),
+	order: z.number(),
+});
+
+const seedVariableSchema = z.object({
+	name: z.string(),
+	example: z.unknown().optional(),
+});
+
+const seedTemplateItemSchema = z.object({
+	id: z.number(),
+	name: z.string(),
+	system_alias: z.string(),
+	type: z.string().optional(),
+	is_block: z.number().optional(),
+	category_id: z.number().optional(),
+	is_egisz: z.number().optional(),
+	esia_required: z.number().optional(),
+	is_xray_ids: z.number().optional(),
+});
+
 /**
  * Главная функция сидирования 10 категорий, 74+ токенов и 49 бланков документов
  */
@@ -148,9 +172,13 @@ export async function seedAll49DocumentTemplates(): Promise<{
 
 		// ─── 1. СИДИРОВАНИЕ 10 КАТЕГОРИЙ ──────────────────────────────────────────
 		const rawCategories: ReadonlyArray<{ id: number; name: string; order: number }> = stomxDir
-			? (JSON.parse(
-					fs.readFileSync(path.join(stomxDir, "categories.json"), "utf8"),
-				) as Array<{ id: number; name: string; order: number }>)
+			? z
+					.array(seedCategorySchema)
+					.parse(
+						JSON.parse(
+							fs.readFileSync(path.join(stomxDir, "categories.json"), "utf8"),
+						),
+					)
 			: FALLBACK_DOCUMENT_CATEGORIES;
 
 		let categoriesCount = 0;
@@ -177,10 +205,9 @@ export async function seedAll49DocumentTemplates(): Promise<{
 	const variablesPath = stomxDir ? path.join(stomxDir, "template_variables.json") : null;
 	const rawVariables =
 		variablesPath && fs.existsSync(variablesPath)
-			? (JSON.parse(fs.readFileSync(variablesPath, "utf8")) as Array<{
-					name: string;
-					example?: unknown;
-				}>)
+			? z
+					.array(seedVariableSchema)
+					.parse(JSON.parse(fs.readFileSync(variablesPath, "utf8")))
 			: [];
 
 	const variableSpecsMap = new Map(
@@ -233,17 +260,7 @@ export async function seedAll49DocumentTemplates(): Promise<{
 	}
 
 	// ─── 3. СИДИРОВАНИЕ ВСЕХ 49 БЛАНКОВ ДОКУМЕНТОВ ────────────────────────────
-	const rawTemplateItems: Array<{
-		id: number;
-		name: string;
-		system_alias: string;
-		type?: string;
-		is_block?: number;
-		category_id?: number;
-		is_egisz?: number;
-		esia_required?: number;
-		is_xray_ids?: number;
-	}> = [];
+	const rawTemplateItems: Array<z.infer<typeof seedTemplateItemSchema>> = [];
 
 	if (stomxDir) {
 		const jsonDir = path.join(stomxDir, "json");
@@ -252,7 +269,9 @@ export async function seedAll49DocumentTemplates(): Promise<{
 		const filesToProcess = templateFiles.length > 0 ? templateFiles : jsonFiles.filter((f) => f.endsWith(".json"));
 		for (const fileName of filesToProcess) {
 			const filePath = path.join(jsonDir, fileName);
-			const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as (typeof rawTemplateItems)[number];
+			const parsed = seedTemplateItemSchema.parse(
+				JSON.parse(fs.readFileSync(filePath, "utf8")),
+			);
 			rawTemplateItems.push(parsed);
 		}
 	} else {

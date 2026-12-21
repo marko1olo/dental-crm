@@ -63,25 +63,21 @@ export function splitLaborAndMaterials(
 export function calculateTierInstallments(
 	totalCostKopecks: Kopecks,
 ): Record<3 | 6 | 12 | 24, PlanInstallmentSchedule> {
-	const periods: Array<3 | 6 | 12 | 24> = [3, 6, 12, 24];
-	const result = {} as Record<3 | 6 | 12 | 24, PlanInstallmentSchedule>;
-
-	for (const months of periods) {
+	const buildSchedule = (months: 3 | 6 | 12 | 24): PlanInstallmentSchedule => {
 		if (totalCostKopecks <= 0) {
-			result[months] = {
+			return {
 				months,
 				monthlyPaymentKopecks: 0,
 				monthlyPaymentRu: "0 ₽",
-				partsKopecks: Array(months).fill(0),
+				partsKopecks: Array<number>(months).fill(0),
 				remainderKopecks: 0,
 				isZeroPercentInterest: true,
 			};
-			continue;
 		}
 
 		const parts = splitKopecks(totalCostKopecks, months);
 		const firstPart = parts[0] ?? 0;
-		result[months] = {
+		return {
 			months,
 			monthlyPaymentKopecks: firstPart,
 			monthlyPaymentRu: formatKopecksRu(firstPart),
@@ -89,9 +85,14 @@ export function calculateTierInstallments(
 			remainderKopecks: 0,
 			isZeroPercentInterest: true,
 		};
-	}
+	};
 
-	return result;
+	return {
+		3: buildSchedule(3),
+		6: buildSchedule(6),
+		12: buildSchedule(12),
+		24: buildSchedule(24),
+	};
 }
 
 /**

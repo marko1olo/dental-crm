@@ -25,7 +25,7 @@ import type {
 const logger = createApiLogger("migrationBinaryFormatStage");
 
 export function isSupportedArchiveContainer(
-	format: SourceShape["containerFormat"],
+	format: string | undefined,
 ): format is SupportedArchiveFormat {
 	return format === "zip_archive" || format === "seven_zip" || format === "rar";
 }
@@ -137,7 +137,7 @@ export async function detectArchiveContainerShape(
 			entry.format.readable &&
 			entry.format.id !== "dbf_memo" &&
 			!(
-				isSupportedArchiveContainer(entry.format.id as SourceShape["containerFormat"]) &&
+				isSupportedArchiveContainer(entry.format.id) &&
 				currentDepth + 1 >= DEFAULT_ARCHIVE_MAX_NESTING_DEPTH
 			),
 	);

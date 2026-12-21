@@ -45,12 +45,21 @@ import {
 // ── 1. Geometric Primitive Types & Schemas ─────────────────────────────────
 
 export const point2Schema = z.custom<Point2>(
-  (val: unknown) => Array.isArray(val) && (val as unknown[]).length === 2,
+  (val: unknown) =>
+    Array.isArray(val) &&
+    val.length === 2 &&
+    typeof val[0] === "number" &&
+    typeof val[1] === "number",
   { message: "Expected 2D point [x, y]" },
 );
 
 export const vec3Schema = z.custom<Vec3>(
-  (val: unknown) => Array.isArray(val) && (val as unknown[]).length === 3,
+  (val: unknown) =>
+    Array.isArray(val) &&
+    val.length === 3 &&
+    typeof val[0] === "number" &&
+    typeof val[1] === "number" &&
+    typeof val[2] === "number",
   { message: "Expected 3D vector [x, y, z]" },
 );
 

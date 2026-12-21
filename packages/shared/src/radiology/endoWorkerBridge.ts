@@ -136,6 +136,80 @@ export interface EndoCalculationResult {
 	};
 }
 
+function isEndoCanalWorkerOutboundMessage(
+	data: unknown,
+): data is EndoCanalWorkerOutboundMessage {
+	if (typeof data !== "object" || data === null) return false;
+	const type: unknown = Reflect.get(data, "type");
+	const success: unknown = Reflect.get(data, "success");
+	if (type === "compute_endo") {
+		const report: unknown = Reflect.get(data, "report");
+		return (
+			success === true &&
+			typeof Reflect.get(data, "requestId") === "string" &&
+			typeof Reflect.get(data, "toothFdi") === "number" &&
+			Array.isArray(Reflect.get(data, "canals")) &&
+			typeof report === "object" &&
+			report !== null
+		);
+	}
+	if (type === "error") {
+		return (
+			success === false &&
+			typeof Reflect.get(data, "requestId") === "string" &&
+			typeof Reflect.get(data, "error") === "string"
+		);
+	}
+	if (type === "pong") {
+		return success === true && typeof Reflect.get(data, "timestamp") === "number";
+	}
+	return false;
+}
+
+function wrapNativeWorker(nativeWorker: Worker): EndoWorkerInstance {
+	let currentOnMessage: EndoWorkerInstance["onmessage"] = null;
+	let currentOnError: EndoWorkerInstance["onerror"] = null;
+	return {
+		postMessage(message: unknown, transfer?: unknown[]) {
+			if (transfer && transfer.length > 0) {
+				const transferables = transfer.filter(
+					(item): item is Transferable =>
+						item instanceof ArrayBuffer ||
+						(typeof MessagePort !== "undefined" && item instanceof MessagePort),
+				);
+				nativeWorker.postMessage(message, transferables);
+			} else {
+				nativeWorker.postMessage(message);
+			}
+		},
+		terminate() {
+			nativeWorker.terminate();
+		},
+		get onmessage() {
+			return currentOnMessage;
+		},
+		set onmessage(handler: EndoWorkerInstance["onmessage"]) {
+			currentOnMessage = handler;
+			nativeWorker.onmessage = handler
+				? (ev: MessageEvent<unknown>) => {
+						handler({ data: ev.data });
+					}
+				: null;
+		},
+		get onerror() {
+			return currentOnError;
+		},
+		set onerror(handler: EndoWorkerInstance["onerror"]) {
+			currentOnError = handler;
+			nativeWorker.onerror = handler
+				? (ev: ErrorEvent) => {
+						handler(ev);
+					}
+				: null;
+		},
+	};
+}
+
 export class EndoWorkerBridge {
 	private worker: EndoWorkerInstance | null = null;
 	private isWorkerReady = false;
@@ -162,27 +236,27 @@ export class EndoWorkerBridge {
 	}
 
 	private initWorker(): void {
-		const rawWorker: unknown =
-			typeof globalThis !== "undefined" ? Reflect.get(globalThis, "Worker") : undefined;
-		const WorkerCtor =
-			typeof rawWorker === "function"
-				? (rawWorker as new (url: string | URL, opts?: unknown) => EndoWorkerInstance)
-				: null;
+		const hasGlobalWorker =
+			typeof globalThis !== "undefined" && typeof globalThis.Worker === "function";
 
-		if (!this.options.workerFactory && !WorkerCtor) {
+		if (!this.options.workerFactory && !hasGlobalWorker) {
 			return;
 		}
 
 		try {
 			if (this.options.workerFactory) {
 				this.worker = this.options.workerFactory();
-			} else if (this.options.workerUrl && WorkerCtor) {
-				this.worker = new WorkerCtor(this.options.workerUrl, { type: "module" });
+			} else if (this.options.workerUrl && hasGlobalWorker) {
+				this.worker = wrapNativeWorker(
+					new globalThis.Worker(this.options.workerUrl, { type: "module" }),
+				);
 			}
 
 			if (this.worker) {
 				this.worker.onmessage = (event: { data: unknown }) => {
-					this.handleMessage(event.data as EndoCanalWorkerOutboundMessage);
+					if (isEndoCanalWorkerOutboundMessage(event.data)) {
+						this.handleMessage(event.data);
+					}
 				};
 
 				this.worker.onerror = (err: unknown) => {

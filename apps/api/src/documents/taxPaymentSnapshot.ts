@@ -16,15 +16,20 @@ type PaymentWithOptionalKopecks = Payment & {
 	amountKopecks?: number | bigint | null | undefined;
 };
 
-function paymentAmountKopecks(payment: Payment): number {
-	const rawKop = (payment as PaymentWithOptionalKopecks).amountKopecks;
+function readOptionalAmountKopecks(payment: Payment): number | undefined {
+	const rawKop: unknown = Reflect.get(payment, "amountKopecks");
 	if (typeof rawKop === "bigint") {
 		return Number(rawKop);
 	}
-	if (typeof rawKop === "number") {
+	if (typeof rawKop === "number" && Number.isFinite(rawKop)) {
 		return Math.round(rawKop);
 	}
-	return parseKopecks(payment.amountRub);
+	return undefined;
+}
+
+function paymentAmountKopecks(payment: Payment): number {
+	const explicit = readOptionalAmountKopecks(payment);
+	return explicit !== undefined ? explicit : parseKopecks(payment.amountRub);
 }
 
 const taxDocumentSnapshotKinds = new Set<GeneratedDocument["kind"]>([
@@ -65,7 +70,7 @@ function taxPaymentReceiptKey(
 }
 
 function clonePayment(payment: Payment): Payment {
-	return JSON.parse(JSON.stringify(payment)) as Payment;
+	return structuredClone(payment);
 }
 
 function normalizedInn(value: string | null | undefined): string | null {
@@ -238,10 +243,9 @@ function baseTaxPaymentsForDocument(
 			: 0;
 		const netKop = Math.max(0, grossKop - refundedKop);
 		if (netKop <= 0) continue;
-		const hasExplicitKopecks =
-			(payment as PaymentWithOptionalKopecks).amountKopecks != null;
+		const hasExplicitKopecks = readOptionalAmountKopecks(payment) !== undefined;
 		if (refundedKop > 0 || hasExplicitKopecks || grossKop !== paymentAmountKopecks(payment)) {
-			const cloned = clonePayment(payment) as PaymentWithOptionalKopecks;
+			const cloned: PaymentWithOptionalKopecks = clonePayment(payment);
 			cloned.amountKopecks = netKop;
 			cloned.amountRub = Number(kopecksToNumericString(netKop));
 			netPayments.push(cloned);

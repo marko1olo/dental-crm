@@ -46,23 +46,28 @@ import {
 
 type PaymentMethod = NonNullable<typeof payments.$inferInsert.method>;
 
-const VALID_METHODS = new Set<PaymentMethod>([
-	"cash",
-	"card",
-	"bank_transfer",
-	"online",
-	"insurance",
-	"family_wallet",
-	"split",
-	"certificate",
-	"other",
-]);
+const VALID_METHOD_MAP = new Map<string, PaymentMethod>(
+	(
+		[
+			"cash",
+			"card",
+			"bank_transfer",
+			"online",
+			"insurance",
+			"family_wallet",
+			"split",
+			"certificate",
+			"other",
+		] satisfies PaymentMethod[]
+	).map((method) => [method, method]),
+);
 
 function normalizePaymentMethod(raw: string | null): PaymentMethod {
 	if (!raw) return "cash";
 	const lower = raw.trim().toLowerCase();
-	if (VALID_METHODS.has(lower as PaymentMethod)) {
-		return lower as PaymentMethod;
+	const exact = VALID_METHOD_MAP.get(lower);
+	if (exact !== undefined) {
+		return exact;
 	}
 	if (/налич|cash/.test(lower)) return "cash";
 	if (/карт|эквайр|card|pos/.test(lower)) return "card";

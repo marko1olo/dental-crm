@@ -83,5 +83,5 @@ export function isProcedureHighCostCode02(
 	categoryRu?: string,
 ): boolean {
 	const cat = resolveTaxDeductionCategoryShared(code804n, nameRu);
-	return cat === "2" || (cat as string) === "02";
+	return cat === "2";
 }

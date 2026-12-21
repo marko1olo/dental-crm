@@ -98,7 +98,7 @@ function getCachedNumberFormat(
 }
 
 function isPluralCategory(value: string): value is PluralCategory {
-	return (PLURAL_CATEGORIES as readonly string[]).includes(value);
+	return PLURAL_CATEGORIES.some((cat) => cat === value);
 }
 
 /**
