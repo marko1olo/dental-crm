@@ -88,7 +88,6 @@
 	color: var(--teal, var(--success, #059669));
 	font-weight: 700;
 	font-size: 0.875rem;
-	text-transform: uppercase;
 	letter-spacing: 0.05em;
 }
 

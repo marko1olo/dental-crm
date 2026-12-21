@@ -46,7 +46,6 @@
 	font-size: 0.75rem;
 	font-weight: 700;
 	color: var(--primary, #0284c7);
-	text-transform: uppercase;
 	letter-spacing: 0.05em;
 }
 

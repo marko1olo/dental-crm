@@ -59,7 +59,6 @@
 .gost-signature-stamp > div:first-child {
 	font-weight: bold;
 	text-align: center;
-	text-transform: uppercase;
 	font-size: 10.5px;
 	letter-spacing: 0.5px;
 	border-bottom: 1px solid var(--egisz-stamp-border) !important;

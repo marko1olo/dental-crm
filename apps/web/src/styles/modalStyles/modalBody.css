@@ -36,7 +36,6 @@
 .modal-section-title {
 	font-size: 0.75rem;
 	font-weight: 700;
-	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	color: var(--muted, #64748b);
 	margin-bottom: 2px;

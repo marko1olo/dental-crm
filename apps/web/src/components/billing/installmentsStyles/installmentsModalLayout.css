@@ -6,7 +6,7 @@
 .patient-installments-overlay {
 	position: fixed;
 	inset: 0;
-	z-index: 1000;
+	z-index: var(--z-studio, 100);
 	background: rgba(15, 23, 42, 0.65);
 	backdrop-filter: blur(4px);
 	display: flex;
@@ -62,7 +62,6 @@
 	font-size: 11px;
 	font-weight: 600;
 	color: var(--muted, #64748b);
-	text-transform: uppercase;
 	letter-spacing: 0.3px;
 }
 

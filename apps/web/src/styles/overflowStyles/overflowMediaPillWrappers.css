@@ -3,114 +3,114 @@
    Hides scrollbar visual noise while preserving horizontal touch scroll.
    ============================================================ */
 
-.no-scrollbar { -ms-overflow-style: none !important; scrollbar-width: none !important; }
-.no-scrollbar::-webkit-scrollbar { display: none !important; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 .quick-chip,
 .visit-quick-chip {
-	max-width: none !important;
-	min-width: max-content !important;
-	box-sizing: border-box !important;
-	white-space: nowrap !important;
-	flex-shrink: 0 !important;
+	max-width: none;
+	min-width: max-content;
+	box-sizing: border-box;
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 .quick-chip span,
 .visit-quick-chip span,
 .visit-note-panel .quick-chip span {
-	min-width: max-content !important;
-	overflow: visible !important;
-	text-overflow: clip !important;
-	white-space: nowrap !important;
-	flex-shrink: 0 !important;
+	min-width: max-content;
+	overflow: visible;
+	text-overflow: clip;
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 /* Двухэтажный тулбар медицинской карты: скролл вкладок и инструментов */
 .emk-unified-toolbar {
-	display: flex !important;
-	flex-direction: column !important;
-	height: auto !important;
-	width: 100% !important;
-	min-width: 0 !important;
-	padding: 0 !important;
-	gap: 0 !important;
-	overflow: hidden !important;
-	box-sizing: border-box !important;
+	display: flex;
+	flex-direction: column;
+	height: auto;
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	gap: 0;
+	overflow: hidden;
+	box-sizing: border-box;
 }
 
 .emk-unified-toolbar::-webkit-scrollbar,
 .emk-tier1-quick-soap-bar::-webkit-scrollbar,
 .emk-tabs-container::-webkit-scrollbar {
-	display: none !important;
+	display: none;
 }
 
 .emk-tier1-quick-soap-bar {
-	display: flex !important;
-	flex-direction: row !important;
-	align-items: center !important;
-	justify-content: space-between !important;
-	height: 38px !important;
-	min-height: 38px !important;
-	padding: 3px 8px !important;
-	gap: 6px !important;
-	width: 100% !important;
-	min-width: 0 !important;
-	flex-shrink: 0 !important;
-	box-sizing: border-box !important;
-	overflow-x: auto !important;
-	scrollbar-width: none !important;
-	-webkit-overflow-scrolling: touch !important;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	height: 38px;
+	min-height: 38px;
+	padding: 3px 8px;
+	gap: 6px;
+	width: 100%;
+	min-width: 0;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
 }
 
 .emk-tier1-quick-soap-bar button,
 .emk-tabs-container button {
-	flex-shrink: 0 !important;
-	white-space: nowrap !important;
-	min-width: max-content !important;
+	flex-shrink: 0;
+	white-space: nowrap;
+	min-width: max-content;
 }
 
 @media (max-width: 639px) {
 	.emk-tabs-container {
-		display: flex !important;
-		flex-direction: row !important;
-		align-items: center !important;
-		height: 36px !important;
-		min-height: 36px !important;
-		padding: 2px 6px !important;
-		gap: 4px !important;
-		width: 100% !important;
-		min-width: 0 !important;
-		flex-shrink: 0 !important;
-		background: var(--paper-soft) !important;
-		border-top: 1px solid var(--line) !important;
-		overflow-x: auto !important;
-		scrollbar-width: none !important;
-		box-sizing: border-box !important;
-		-webkit-overflow-scrolling: touch !important;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 36px;
+		min-height: 36px;
+		padding: 2px 6px;
+		gap: 4px;
+		width: 100%;
+		min-width: 0;
+		flex-shrink: 0;
+		background: var(--paper-soft);
+		border-top: 1px solid var(--line);
+		overflow-x: auto;
+		scrollbar-width: none;
+		box-sizing: border-box;
+		-webkit-overflow-scrolling: touch;
 	}
 }
 
 @media (min-width: 640px) {
-	.emk-tabs-container { display: none !important; }
+	.emk-tabs-container { display: none; }
 }
 
 .emk-formatting-toolbar {
-	height: 32px !important;
-	min-height: 32px !important;
-	padding: 0 !important;
+	height: 32px;
+	min-height: 32px;
+	padding: 0;
 }
 
 @media (max-width: 1023px) {
 	.emk-unified-toolbar {
-		max-width: 100% !important;
-		min-width: 0 !important;
-		box-sizing: border-box !important;
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
 	}
 	.emk-tabs-container,
 	.emk-tier1-quick-soap-bar {
-		max-width: 100% !important;
-		min-width: 0 !important;
-		overflow-x: auto !important;
+		max-width: 100%;
+		min-width: 0;
+		overflow-x: auto;
 		overscroll-behavior-x: contain;
 		-webkit-overflow-scrolling: touch;
 	}

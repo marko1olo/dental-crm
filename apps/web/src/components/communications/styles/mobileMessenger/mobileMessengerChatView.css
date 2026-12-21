@@ -11,7 +11,7 @@
 	background: var(--paper);
 	position: fixed;
 	inset: 0;
-	z-index: 10005;
+	z-index: 110;
 	overflow: hidden;
 }
 
@@ -83,7 +83,6 @@
 
 .mobile-chat-channel-indicator {
 	font-weight: 600;
-	text-transform: uppercase;
 	font-size: 10px;
 	letter-spacing: 0.03em;
 }

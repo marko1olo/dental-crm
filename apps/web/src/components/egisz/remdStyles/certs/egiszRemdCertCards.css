@@ -3,7 +3,6 @@
 .egisz-section-label {
 	font-size: 0.75rem;
 	font-weight: 700;
-	text-transform: uppercase;
 	letter-spacing: 0.5px;
 	color: var(--muted, #64748b);
 	margin-bottom: 0.4rem;
@@ -78,7 +77,6 @@
 	font-weight: 700;
 	padding: 0.15rem 0.45rem;
 	border-radius: 4px;
-	text-transform: uppercase;
 	white-space: nowrap;
 }
 

@@ -14,7 +14,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	z-index: 9999;
+	z-index: var(--z-studio, 100);
 	padding: 1rem;
 }
 
@@ -181,7 +181,6 @@
 	font-size: 0.6875rem;
 	font-weight: 600;
 	color: var(--muted, #64748b);
-	text-transform: uppercase;
 	letter-spacing: 0.04em;
 }
 
@@ -321,7 +320,6 @@
 	color: var(--muted, #64748b);
 	font-size: 0.6875rem;
 	font-weight: 700;
-	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	padding: 0.625rem 0.75rem;
 	border-bottom: 1px solid var(--line, #e2e8f0);
@@ -461,7 +459,6 @@
 	font-weight: 600;
 	color: var(--muted, #64748b);
 	font-size: 0.6875rem;
-	text-transform: uppercase;
 }
 
 .audit-detail-val {

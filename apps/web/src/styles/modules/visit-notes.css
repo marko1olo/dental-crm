@@ -142,7 +142,6 @@ html.dark .emk-tab-button.active,
 	font-size: 11px;
 	font-weight: 700;
 	padding: 3px 8px;
-	text-transform: uppercase;
 	white-space: nowrap;
 	min-width: max-content;
 }
@@ -356,7 +355,6 @@ html.dark .visit-note-status-badge.ready,
 	font-size: 12px;
 	font-weight: 950;
 	padding: 6px 9px;
-	text-transform: uppercase;
 }
 
 .close-checklist-head span.ready {

@@ -18,7 +18,6 @@
 	padding: 0.625rem 0.875rem;
 	font-size: 0.6875rem;
 	font-weight: 700;
-	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	background-color: var(--paper-soft, #0f172a);
 	color: var(--muted, #94a3b8);

@@ -38,7 +38,6 @@
 .clinical-soap-title {
 	font-size: 11px;
 	font-weight: 800;
-	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	color: var(--muted);
 	display: flex;

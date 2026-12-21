@@ -48,6 +48,9 @@
 @import "./tailwind.css";
 
 /* ── 6. OVERRIDES (CONTRAST, OVERFLOW, TOUCH, LOW-SPEC, PRINT IMMUNITY) ─── */
+@import "./modules/components/segmented-controls.css" layer(overrides);
+@import "./modules/components/emk-tactile.css" layer(overrides);
+@import "./modules/components/clinical-presets.css" layer(overrides);
 @import "./touch-targets.css" layer(overrides);
 @import "./overflow-fixes.css" layer(overrides);
 @import "./contrast-fixes.css" layer(overrides);

@@ -14,93 +14,93 @@
 
 .tooth-chart-arch-container {
 	max-width: 100%;
-	contain: none !important;
+	contain: none;
 }
 
 .odontogram-toolbar-row {
-	display: flex !important;
-	flex-direction: row !important;
-	align-items: center !important;
-	gap: 6px !important;
-	width: 100% !important;
-	max-width: 100% !important;
-	overflow-x: auto !important;
-	overflow-y: hidden !important;
-	flex-wrap: nowrap !important;
-	scrollbar-width: none !important;
-	-webkit-overflow-scrolling: touch !important;
-	touch-action: pan-x !important;
-	overscroll-behavior-x: contain !important;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	max-width: 100%;
+	overflow-x: auto;
+	overflow-y: hidden;
+	flex-wrap: nowrap;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-x;
+	overscroll-behavior-x: contain;
 }
 
 .odontogram-toolbar-row::-webkit-scrollbar,
 .document-nav-tabs::-webkit-scrollbar {
-	display: none !important;
+	display: none;
 }
 
 .odontogram-toolbar-row > *,
 .odontogram-toolbar-row button,
 .odontogram-toolbar-row button[data-testid="quick-trigger-extracted-btn"],
 .odontogram-toolbar-row button[data-testid="quick-trigger-pulpitis-btn"] {
-	flex-shrink: 0 !important;
-	white-space: nowrap !important;
-	min-width: max-content !important;
+	flex-shrink: 0;
+	white-space: nowrap;
+	min-width: max-content;
 }
 
 .document-nav-tabs {
-	display: flex !important;
-	align-items: center !important;
-	gap: 4px !important;
-	background: var(--paper-soft) !important;
-	border: 1px solid var(--line) !important;
-	border-radius: 10px !important;
-	padding: 3px !important;
-	width: 100% !important;
-	max-width: 100% !important;
-	min-width: 0 !important;
-	box-sizing: border-box !important;
-	overflow-x: auto !important;
-	overflow-y: hidden !important;
-	flex-wrap: nowrap !important;
-	scrollbar-width: none !important;
-	-webkit-overflow-scrolling: touch !important;
-	touch-action: pan-x !important;
-	overscroll-behavior-x: contain !important;
-	margin: 8px 0 !important;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 3px;
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	overflow-x: auto;
+	overflow-y: hidden;
+	flex-wrap: nowrap;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-x;
+	overscroll-behavior-x: contain;
+	margin: 8px 0;
 }
 
 .document-nav-tab-btn {
-	display: inline-flex !important;
-	align-items: center !important;
-	justify-content: center !important;
-	gap: 6px !important;
-	height: 32px !important;
-	min-height: 32px !important;
-	padding: 0 12px !important;
-	border-radius: 8px !important;
-	font-size: 12.5px !important;
-	font-weight: 500 !important;
-	white-space: nowrap !important;
-	flex-shrink: 0 !important;
-	min-width: max-content !important;
-	box-sizing: border-box !important;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 32px;
+	min-height: 32px;
+	padding: 0 12px;
+	border-radius: 8px;
+	font-size: 12.5px;
+	font-weight: 500;
+	white-space: nowrap;
+	flex-shrink: 0;
+	min-width: max-content;
+	box-sizing: border-box;
 }
 
 .document-nav-tab-btn span {
-	white-space: nowrap !important;
-	flex-shrink: 0 !important;
-	min-width: max-content !important;
+	white-space: nowrap;
+	flex-shrink: 0;
+	min-width: max-content;
 }
 
 .document-nav-tab-badge {
-	display: inline-flex !important;
-	align-items: center !important;
-	justify-content: center !important;
-	min-width: 18px !important;
-	height: 18px !important;
-	padding: 0 5px !important;
-	font-size: 11px !important;
-	font-weight: 600 !important;
-	border-radius: 999px !important;
-	margin-left: 2px !important;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	font-size: 11px;
+	font-weight: 600;
+	border-radius: 999px;
+	margin-left: 2px;
 }

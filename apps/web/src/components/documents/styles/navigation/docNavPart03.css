@@ -65,7 +65,6 @@
 	font-size: 11px;
 	font-weight: 700;
 	color: var(--ink-muted, var(--muted));
-	text-transform: uppercase;
 	letter-spacing: 0.04em;
 	margin-top: 2px;
 }

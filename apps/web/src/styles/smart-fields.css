@@ -179,7 +179,6 @@
 .smart-ai-hints-popup p {
 	margin: 0 0 8px 0;
 	font-size: 11px;
-	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	font-weight: 600;
 	color: var(--brand-600, #0284c7);

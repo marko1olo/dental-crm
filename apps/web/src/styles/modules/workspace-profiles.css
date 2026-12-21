@@ -39,7 +39,6 @@
 	font-size: 12px;
 	font-weight: 950;
 	letter-spacing: 0;
-	text-transform: uppercase;
 }
 
 .workspace-profile-grid,
@@ -160,5 +159,4 @@
 	color: var(--ink);
 	flex-basis: 100%;
 	font-size: 12px;
-	text-transform: uppercase;
 }
