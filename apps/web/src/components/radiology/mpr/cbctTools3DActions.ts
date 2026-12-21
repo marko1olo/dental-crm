@@ -21,10 +21,76 @@ import {
 	sampleBoneSurfacePoints,
 } from "./cbctVolumeCompare";
 import { computeAutoCameraWindowLevel } from "./cbctHistogramLevels";
+import {
+	buildVolumeGeometryFingerprint,
+	createDiagnosticJournalRing,
+	isSidecarGeometryCompatible,
+	transformIjkToWorldMm,
+	type CbctGeometryFingerprint,
+	type DiagnosticJournalEntry,
+	type Matrix4x4Tuple,
+	type Vec3,
+} from "./session/cbctSessionSidecar";
 
 export const MAX_CROSSHAIR_SNAPSHOT_ENTRIES = 16;
 
 const latestCrosshairByKey = new Map<string, Point3D>();
+const cbct3dDiagnosticJournal = createDiagnosticJournalRing(200);
+
+/** Возвращает обезличенный журнал последних 3D-операций (без ПДн пациентов). */
+export function getCbct3DDiagnosticJournalSnapshot(): DiagnosticJournalEntry[] {
+	return cbct3dDiagnosticJournal.snapshot();
+}
+
+export function clearCbct3DDiagnosticJournal(): void {
+	cbct3dDiagnosticJournal.clear();
+}
+
+export interface CbctGeometrySnapshot {
+	readonly fingerprint: CbctGeometryFingerprint;
+	readonly centerWorldMm: Vec3;
+	readonly matrixIjkToWorld4x4: Matrix4x4Tuple;
+}
+
+/**
+ * Формирует технический слепок координатной геометрии серии (seriesUid + 4×4 матрица)
+ * для защиты от приклейки разметки к другой или переснятой серии КТ.
+ */
+export function buildCbctGeometrySnapshot(
+	volume: CbctVoxelVolume | null | undefined,
+	seriesUid?: string | null | undefined,
+): CbctGeometrySnapshot | null {
+	if (!isValidVolumeData(volume)) return null;
+	const fingerprint = buildVolumeGeometryFingerprint(volume, seriesUid);
+	if (!fingerprint) return null;
+	const centerWorldMm = transformIjkToWorldMm(fingerprint.matrixIjkToWorld4x4, [
+		volume.dimensions.width * 0.5,
+		volume.dimensions.height * 0.5,
+		volume.dimensions.depth * 0.5,
+	]);
+	return {
+		fingerprint,
+		centerWorldMm,
+		matrixIjkToWorld4x4: fingerprint.matrixIjkToWorld4x4,
+	};
+}
+
+/** Проверяет, что сохранённый слепок геометрии совпадает с текущим открытым снимком КТ. */
+export function verifyCbctVolumeGeometryMatch(
+	saved: CbctGeometryFingerprint,
+	volume: CbctVoxelVolume | null | undefined,
+	seriesUid?: string | null | undefined,
+	matrixToleranceMm = 1e-3,
+): { readonly compatible: boolean; readonly reasonRu: string | null } {
+	const current = buildCbctGeometrySnapshot(volume, seriesUid);
+	if (!current) {
+		return {
+			compatible: false,
+			reasonRu: "Сначала загрузите снимок КТ, чтобы проверить совпадение серии.",
+		};
+	}
+	return isSidecarGeometryCompatible(saved, current.fingerprint, matrixToleranceMm);
+}
 
 /**
  * Publishes the active MPR crosshair point so sibling controls inside the same CBCT studio
@@ -191,6 +257,10 @@ export function runBoneStlExport(
 
 	const sizeLabelRu = formatBytesRu(stlRes.byteLength);
 	const stem = sanitizeExportStem(studyId, "cbct");
+	cbct3dDiagnosticJournal.push(
+		"action",
+		`stl_export ok tris=${stlRes.triangleCount} bytes=${stlRes.byteLength} ms=${Math.round(meshRes.durationMs)}`,
+	);
 	return {
 		ok: true,
 		buffer: stlRes.buffer,
@@ -233,6 +303,7 @@ export function runNiftiVolumeExport(
 		const buffer = serializeVolumeToNifti1(volume);
 		const sizeLabelRu = formatBytesRu(buffer.byteLength);
 		const stem = sanitizeExportStem(studyId, "cbct");
+		cbct3dDiagnosticJournal.push("action", `nifti_export ok bytes=${buffer.byteLength}`);
 		return {
 			ok: true,
 			buffer,
@@ -584,6 +655,10 @@ export function runCompareVolumesCheck(
 	const overlapPercent = Math.round(overlap.overlapRatioMin * 100);
 	const warningRu = overlap.warningRu ?? icp.warningRu ?? null;
 	const detailBase = `Точность совмещения ${formatMmRu(icp.rmseMm)} · смещение ${formatMmRu(shiftMm)} · поворот ${formatDegRu(icp.rotationDeg)} · общая зона ${overlapPercent}%.`;
+	cbct3dDiagnosticJournal.push(
+		"action",
+		`compare_volumes ok rmse=${icp.rmseMm.toFixed(2)} overlap=${overlapPercent} inField=${overlap.inField}`,
+	);
 
 	return {
 		ok: true,

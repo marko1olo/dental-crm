@@ -1158,3 +1158,81 @@ export function computeSignedDistanceMapSlice(
 		inFieldFraction: n > 0 ? validPixelCount / n : 0,
 	};
 }
+
+// ─── Single-Tooth Axis Movement Delta ("Before -> After") ───────────────────
+
+export type ToothVec3Mm = readonly [number, number, number];
+
+/** Поза оси отдельного зуба в физических мм (система совмещённой КТ). */
+export interface ToothAxisPoseMm {
+	readonly toothFdi: number;
+	readonly crownCenterMm: ToothVec3Mm;
+	readonly apexMm: ToothVec3Mm;
+	/** Вектор длинной оси (апекс → коронка). */
+	readonly longAxisUnit: ToothVec3Mm;
+}
+
+/** Сводка 3D-смещения и наклона отдельного зуба между двумя КТ («До → После»). */
+export interface ToothMovementDeltaResult {
+	readonly toothFdi: number;
+	readonly crownShiftMm: number;
+	readonly apexShiftMm: number;
+	readonly crownDeltaMm: ToothVec3Mm;
+	readonly apexDeltaMm: ToothVec3Mm;
+	readonly tipTorqueAngleDeg: number;
+}
+
+function roundTo2(value: number): number {
+	return Number.isFinite(value) ? Number(value.toFixed(2)) : 0;
+}
+
+/**
+ * Рассчитывает смещение коронки, апекса (мм) и изменение угла наклона (°)
+ * отдельного зуба между двумя совмещёнными исследованиями КЛКТ.
+ */
+export function computeToothMovementDelta(
+	before: ToothAxisPoseMm,
+	after: ToothAxisPoseMm,
+): ToothMovementDeltaResult {
+	const cdx = after.crownCenterMm[0] - before.crownCenterMm[0];
+	const cdy = after.crownCenterMm[1] - before.crownCenterMm[1];
+	const cdz = after.crownCenterMm[2] - before.crownCenterMm[2];
+	const adx = after.apexMm[0] - before.apexMm[0];
+	const ady = after.apexMm[1] - before.apexMm[1];
+	const adz = after.apexMm[2] - before.apexMm[2];
+
+	const dot =
+		before.longAxisUnit[0] * after.longAxisUnit[0] +
+		before.longAxisUnit[1] * after.longAxisUnit[1] +
+		before.longAxisUnit[2] * after.longAxisUnit[2];
+	const normA = Math.hypot(before.longAxisUnit[0], before.longAxisUnit[1], before.longAxisUnit[2]);
+	const normB = Math.hypot(after.longAxisUnit[0], after.longAxisUnit[1], after.longAxisUnit[2]);
+	const cosTheta =
+		normA > 1e-6 && normB > 1e-6 && Number.isFinite(dot)
+			? Math.max(-1, Math.min(1, dot / (normA * normB)))
+			: 1;
+
+	return {
+		toothFdi: before.toothFdi,
+		crownShiftMm: roundTo2(Math.hypot(cdx, cdy, cdz)),
+		apexShiftMm: roundTo2(Math.hypot(adx, ady, adz)),
+		crownDeltaMm: [roundTo2(cdx), roundTo2(cdy), roundTo2(cdz)],
+		apexDeltaMm: [roundTo2(adx), roundTo2(ady), roundTo2(adz)],
+		tipTorqueAngleDeg: roundTo2((Math.acos(cosTheta) * 180) / Math.PI),
+	};
+}
+
+/**
+ * Человечная русская сводка сдвига и наклона зуба для карточки сравнения «До → После».
+ */
+export function formatToothMovementDeltaRu(delta: ToothMovementDeltaResult): string {
+	const crown = delta.crownShiftMm.toFixed(1).replace(".", ",");
+	const apex = delta.apexShiftMm.toFixed(1).replace(".", ",");
+	const angle = delta.tipTorqueAngleDeg.toFixed(1).replace(".", ",");
+	const isNegligible =
+		delta.crownShiftMm < 0.1 && delta.apexShiftMm < 0.1 && delta.tipTorqueAngleDeg < 0.5;
+	if (isNegligible) {
+		return `Зуб ${delta.toothFdi}: без заметного смещения (коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°).`;
+	}
+	return `Зуб ${delta.toothFdi}: коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°.`;
+}

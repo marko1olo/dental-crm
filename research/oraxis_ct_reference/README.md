@@ -1,0 +1,88 @@
+# Oraxis CT 0.4.9 — Архитектурный разбор и переходник для DENTE CRM
+
+> **Состав каталога:** внешний технический обзор `Oraxis CT 0.4.9` (`C:\Program Files\Oraxis CT\`, билд `20261220-154813-44c07b`) — стек, список сторонних OSS-библиотек, схема JSON-сайдкара `.oxct` и готовые TypeScript-контракты/формулы в [`oraxisCleanRoomContracts.ts`](./oraxisCleanRoomContracts.ts) для переноса в боевой `apps/web` / `apps/api`.
+
+---
+
+## 1. Подтверждённый стек Oraxis CT 0.4.9
+
+| Слой | Реализация в Oraxis CT 0.4.9 | Заметка для DENTE CRM |
+|---|---|---|
+| Упаковка | PyInstaller 6.22.3, `Oraxis CT.exe` (11,87 МБ, `NotSigned`) | В `Oraxis-Установка-Windows.pdf` целая инструкция по обходу SmartScreen/AppControl — для Electron DENTE CRM критична EV/OV-подпись кода. |
+| Десктоп-оболочка | Python 3.13.16 + PySide6 / Qt 6.8.3 + **QtWebEngine** (`Qt6WebEngineCore.dll` 154,4 МБ) | Рендер UI всё равно идёт в Chromium + WebGL2. В комплекте `opengl32sw.dll` (20,6 МБ) как программный фолбэк. |
+| Локальный бэкенд | `server.cp313-win_amd64.pyd` (1,87 МБ) | Локальный HTTP API для UI; тяжёлая математика вынесена из браузера в нативный процесс. |
+| Компиляция ядра | 57 модулей (39 `core/*.pyd` + 18 корневых `*.pyd`), **Cython** (`PyInit_<name>`, импорты только `python313.dll`, `KERNEL32.dll`, `VCRUNTIME140.dll`) | Вся бизнес- и мат-логика скомпилирована в нативный Win64 код. |
+| Математика / 3D | `numpy 2.3.5`, `scipy 1.17.1` (`ndimage`, `optimize`, `spatial`, `signal`, `linalg`), `scikit-image 0.25.2` (`segmentation`, `morphology`, `measure`, `filters`, `feature`, `restoration`, `transform`), `pillow 12.3.0`, `tifffile`, `imageio` | У нас в браузере эквиваленты реализованы на чистом TS + Web Worker + WebGL2 без Python-зависимостей. |
+| Кодеки DICOM | `imagecodecs 2025.8.2` (`_ljpeg`, `_jpegsof3`, `_jpeg2k`, `_jpegls`, `_jpeg8`, `_jpegxl`, `_avif`, `_tiff`, `_zstd`, `_lz4`, `_blosc2`, …) + отдельный `core/ljpeg.pyd` (139,5 КБ) | Carestream CS 8100 3D сохраняет срезы в **JPEG Lossless SV1** — это критично тестировать на реальных `.dcm`! |
+| Хранение работы | Отдельный JSON-сайдкар `%APPDATA%\Oraxis CT\studies\<hash>.oxct` (~4 КБ), отделённый от исходных DICOM | Удаление/обновление программы не стирает разметку, замеры, нервы, импланты и отчёт. |
+| Экосистема | `%APPDATA%\Oraxis\programs.json` (реестр установленных модулей), `prefs.json`, `recent.json`, `oxupdates.json`, `reports/oraxis-ct/journal-last.jsonl` | Позволяет бесшовно переключаться между `CT ↔ MRI ↔ Condylo` и собирать обезличенный журнал действий при сбое. |
+| Инсталлятор / UX | Откат на предыдущую версию (`Вернуть прежнюю версию…`), явное предупреждение про WebGL2/RDP/VM | Полезный стандарт для Electron-версии DENTE CRM. |
+
+---
+
+## 2. Карта 39 вычислительных модулей `core/*.pyd` и сопоставление с DENTE CRM
+
+| Подсистема Oraxis (суммарный вес `.pyd`) | Модули (КБ) | Статус в DENTE CRM |
+|---|---|---|
+| **Сегментация и оси зубов (3,60 МБ)** | `teethaxes` (1295,5), `teethpolar` (1091), `teethshed` (974,5), `teethseg` (238,5) | Частично закрыто: `cbctToothAxisSegmentation.ts` (PCA-ось + watershed + исключение металла). Нет отдельной полной посегментной карты всей дуги в 3D. |
+| **Цефалометрия / ТРГ (3,07 МБ)** | `cephrules` (783), `ceph` (657), `cephsdi` (515,5), `cephmore` (249,5), `cephplus` (248,5), `cephref` (219,5), `cephclassic` (219), `cephoutline` (209), `cephdoubt` (181,5) | Частично закрыто: `cbctTrgProjection.ts`, `cephQualityAndWhatIf.ts`, `bilateralCephTableMath.ts`, `trgImageCalibration.ts`. **Не хватает:** оффлайн-авторасстановки черновых точек по сагиттальному контуру черепа. |
+| **Сравнение 3D «до/после» (2,01 МБ)** | `cmp3d` (728), `cmpjob` (676,5), `compare` (375,5), `cmpteeth` (234) | Закрыто ядро: `cbctVolumeCompare.ts` (ICP Horn quaternion + `inField` + 2D SDF + `computeToothMovementDelta` и `formatToothMovementDeltaRu`). |
+| **DICOM и IO объёма (1,31 МБ)** | `dicom` (535), `volio` (200), `ljpeg` (139,5), `pdfimg` (128,5), `exchange` (126,5), `anon` (121,5), `inputcheck` (103,5) | Закрыто в основном: `realDicomJpegDecoder.ts`, `dicomWasmCodecLoader.ts`, `cbctNiftiIo.ts`, `cbctMetaNrrdIo.ts`, `cbctAltVolumeLoader.ts`, `pdfEmbeddedImageExtractor.ts`, `cbctHumanErrorMessages.ts`, `dicomAnonymizer.ts`. |
+| **Челюсть, дуга, ВНЧС, нерв, дыхание (1,94 МБ)** | `arch` (402), `mandible` (284), `condhead` (246), `trgimage` (229,5), `airway` (165), `align` (158), `meshio_min` (146,5), `nerve` (128,5), `register` (128), `mesh` (121), `levels` (95,5), `progress` (94,5), `lesion` (91,5), `res` (61,5) | Закрыто почти всё: `dentalCurveEngine`, `cbctTmjCondyleMath.ts`, `cbctAirwayAnalysisMath.ts` + `CbctAirwayVolumeCard.tsx`, `cbctHeadMidlineAlign.ts`, `cbctScanMeshLoader.ts`, `cbctNerveAutoPath.ts`, `cbctBoneMeshStl.ts`, `cbctHistogramLevels.ts`, `cbctLesionVolume3D.ts`. **Не хватает:** отдельной сегментации нижней челюсти (`mandible`). |
+
+---
+
+## 3. Наблюдения по открытой схеме `.oxct` (без ПДн)
+
+Структура JSON-файла, которую стоит воспроизвести в нашем `viewerToolState` / PG18 (контракт описан в [`oraxisCleanRoomContracts.ts`](./oraxisCleanRoomContracts.ts)):
+
+- **`source` + `geometry`**: `series_uid`, `shape[3]`, `M[4][4]` — проверка совместимости перед наложением сохранённых точек/нервов/имплантов, чтобы разметка никогда не приклеивалась к другой серии.
+- **`info`** (пример реального Carestream Health CS 8100 3D): `files: 344`, `skipped: 0`, `no_spacing: false`, `voxel[3]`, `compression: "JPEG Lossless SV1"`, `kvp: 90`, `ma: 5`, `exposure: 15000`, `wc: 1048`, `ww: 4096`, `fit[4]` (авто-перцентили плотности), `warnings[]`.
+- **`doc.wl` / фильтры**: `c`, `w`, `preset`, `scope` (`"all"` / текущее окно), `levelsSeen`, `wlView`, `wlInit`, `invert`, `gamma`, `sharpen`, `denoise`, `cubic` (трикубическая интерполяция), `color`.
+- **`doc.slab.{ax,cor,sag}`**: **независимые** `{ t (мм), m (режим) }` для каждого из 3 окон.
+- **`doc.vw.{ax,cor,sag}`**: **независимые** `{ zoom, pan[2] }` для каждого окна.
+- **`doc.vr` + `doc.cam3d`**: `{ preset, mode, shift, opac, bright, quality, box, cut }` + `{ d[3], u[3], dist, target[3], fov }`.
+- **`doc.pano`**: `{ pts[], thick, mode, height, crossStep, crossCount, crossThick, crossWidth, s, offset }`.
+- **`doc.airBox`**: локально ориентированный 3D-бокс `{ frame: { o, l, a, s }, box: { lat, ant, post, sup, inf }, ref }`.
+- **Рабочие массивы**: `nerves`, `meas`, `implants`, `shots` (сохранённые кадры для PDF-отчёта), `tmj`, `report`, `ceph`, `mandible`, `trg`.
+- **`hideCross`**: быстрое скрытие перекрестия для чистого просмотра/скриншотов.
+
+---
+
+## 4. Структура шаблона ТРГ (`ceph_template.npz`)
+
+Архитектурная схема:
+- `edges.npy` (`(1128, 2) float32`): 2D-силуэт костных границ сагиттального профиля черепа в мм, центрированный на **`S` (Sella Turcica) = `(0, 0)`**.
+- **21 точка**: 13 срединных (`S, N, ANS, PNS, A, B, Pog, Gn, Me, UIT, UIA, LIT, LIA`) и **4 билатеральные пары** (`PoL/PoR`, `OrL/OrR`, `GoL/GoR`, `CoL/CoR`).
+- Идея для DENTE CRM (clean-room реализация без нейросети): извлечь сагиттальный контур кости из КЛКТ (Canny / порог градиента в HU) → совместить с собственным открытым/нормативным профилем (ICP / корреляция) → выставить черновые точки → прогнать через наш существующий [`cephQualityAndWhatIf.ts`](../../apps/web/src/components/radiology/cephModal/cephQualityAndWhatIf.ts) для подсветки сомнительных точек.
+
+---
+
+## 5. Приоритетный бэклог внедрения в DENTE CRM
+
+1. **P1 — Геометрия и сайдкар сессии КЛКТ (`matrixIjkToWorld4x4`, `isSidecarGeometryCompatible`, `createDiagnosticJournalRing`, `computePercentileWindowLevel`) — В БОЕВОМ КОДЕ:** перенесено в [`cbctSessionSidecar.ts`](../../apps/web/src/components/radiology/mpr/session/cbctSessionSidecar.ts) (без `airwayRoi`) и подключено в [`cbctTools3DActions.ts`](../../apps/web/src/components/radiology/mpr/cbctTools3DActions.ts) (`buildCbctGeometrySnapshot`, `verifyCbctVolumeGeometryMatch`, кольцевой журнал 3D-операций без ПДн).
+2. **P1 — Параметры серии кросс-секций панорамы (`crossStep`, `crossCount`, `crossThick`, `crossWidth`, `offset`) — В БОЕВОМ КОДЕ:** перенесено в [`cbctCrossSectionSeriesMath.ts`](../../apps/web/src/components/radiology/mpr/panoramic/cbctCrossSectionSeriesMath.ts) + [`CbctCrossSectionSeriesToolbar.tsx`](../../apps/web/src/components/radiology/mpr/panoramic/CbctCrossSectionSeriesToolbar.tsx) и смонтировано в [`PanoramicWorkspace.tsx`](../../apps/web/src/components/radiology/mpr/workspaces/PanoramicWorkspace.tsx).
+3. **P1 — Снимки `shots` для PDF-отчёта** (остаётся в бэклоге).
+4. **P2 — Сравнение движения отдельных зубов (`computeToothMovementDelta`) — В БОЕВОМ КОДЕ:** перенесено в [`cbctVolumeCompare.ts`](../../apps/web/src/components/radiology/mpr/cbctVolumeCompare.ts) вместе с русской сводкой `formatToothMovementDeltaRu`.
+5. **P2 — Отдельная сегментация нижней челюсти** для чистого 3D-вида с ВНЧС и каналом нерва (без черепа и позвоночника).
+6. **P2 — Оффлайн авторасстановка ТРГ по собственному сагиттальному шаблону** (21 точка + билатеральные пары) + валидация через `cephQualityAndWhatIf.ts`.
+7. **P3 — Инженерный UX для Electron:** кольцевой журнал действий без ПДн (`journal-last.jsonl`), откат на предыдущую версию после неудачного обновления, явный индикатор программного WebGL-режима / предупреждение про RDP/VM.
+
+---
+
+## 6. Ссылки на существующие модули DENTE CRM
+
+- [`oraxisCleanRoomContracts.ts`](./oraxisCleanRoomContracts.ts) — переходник (реэкспортирует перенесённые боевые SSOT-формулы без дублирования):
+  - `cbctSessionSidecar.ts`: `CbctSessionSidecarV1` (боевая версия без `airwayRoi`), `isSidecarGeometryCompatible`, `buildDicomIjkToWorldMatrix4x4`, `transformIjkToWorldMm`, `computePercentileWindowLevel`, `createDiagnosticJournalRing`;
+  - `cbctCrossSectionSeriesMath.ts`: `PanoCrossSectionSeriesConfig`, `DEFAULT_PANO_CROSS_SECTION_CONFIG`, `computeCrossSectionArcPositionsMm`, `samplePanoArchFrameAtArc`;
+  - `cbctVolumeCompare.ts`: `computeToothMovementDelta`, `formatToothMovementDeltaRu`;
+  - неперенесённые исследовательские контракты: `OrientedAirwayRoiBox`, `isPointInsideOrientedAirwayBox`, `computeBeerLambertAttenuation01`, `CANONICAL_3D_CEPH_LANDMARKS`, `projectToSellaNasionBasis`, `normalizeSagittalContourToSellaNasion`.
+- [`oraxisCleanRoomContracts.test.ts`](./oraxisCleanRoomContracts.test.ts) — unit-тесты на все контракты и формулы переходника.
+- [`cbctTools3DActions.ts`](../../apps/web/src/components/radiology/mpr/cbctTools3DActions.ts) и [`CbctTools3DMenu.tsx`](../../apps/web/src/components/radiology/mpr/CbctTools3DMenu.tsx)
+- [`cbctToothAxisSegmentation.ts`](../../apps/web/src/components/radiology/mpr/cbctToothAxisSegmentation.ts)
+- [`cbctTmjCondyleMath.ts`](../../apps/web/src/components/radiology/mpr/cbctTmjCondyleMath.ts)
+- [`cbctVolumeCompare.ts`](../../apps/web/src/components/radiology/mpr/cbctVolumeCompare.ts)
+- [`cbctTrgProjection.ts`](../../apps/web/src/components/radiology/mpr/trg/cbctTrgProjection.ts)
+- [`cephQualityAndWhatIf.ts`](../../apps/web/src/components/radiology/cephModal/cephQualityAndWhatIf.ts) и [`bilateralCephTableMath.ts`](../../apps/web/src/components/radiology/cephModal/bilateralCephTableMath.ts)
+- [`realDicomJpegDecoder.ts`](../../apps/web/src/components/radiology/dicomLoader/realDicomJpegDecoder.ts) и [`dicomWasmCodecLoader.ts`](../../apps/web/src/components/radiology/dicomLoader/dicomWasmCodecLoader.ts)
+- [`viewerToolState.ts`](../../apps/api/src/routes/imaging/viewerToolState.ts)

@@ -1,9 +1,14 @@
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Spline, Sparkles } from "lucide-react";
 import { DenteButton, DenteSelect } from "../../../ui";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
 import { PanoramicCrossSectionGrid } from "./PanoramicCrossSectionGrid";
 import { CbctPanoramicFdiRibbon } from "../CbctPanoramicFdiRibbon";
+import { CbctCrossSectionSeriesToolbar } from "../panoramic/CbctCrossSectionSeriesToolbar";
+import {
+	DEFAULT_PANO_CROSS_SECTION_CONFIG,
+	type PanoCrossSectionSeriesConfig,
+} from "../panoramic/cbctCrossSectionSeriesMath";
 
 export interface PanoramicWorkspaceProps extends WorkspaceCommonProps {
 	readonly jawType?: "mandible" | "maxilla" | undefined;
@@ -64,6 +69,60 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 	panoTroughPreset = "12mm",
 	onSelectPanoTroughPreset,
 }) => {
+	const [crossSectionConfig, setCrossSectionConfig] = useState<PanoCrossSectionSeriesConfig>(() => ({
+		...DEFAULT_PANO_CROSS_SECTION_CONFIG,
+		crossStepMm: Number.isFinite(crossSectionStepMm) && crossSectionStepMm > 0
+			? crossSectionStepMm
+			: DEFAULT_PANO_CROSS_SECTION_CONFIG.crossStepMm,
+	}));
+
+	useEffect(() => {
+		if (!Number.isFinite(crossSectionStepMm) || crossSectionStepMm <= 0) return;
+		setCrossSectionConfig((prev) =>
+			Math.abs(prev.crossStepMm - crossSectionStepMm) < 1e-4
+				? prev
+				: { ...prev, crossStepMm: crossSectionStepMm },
+		);
+	}, [crossSectionStepMm]);
+
+	const handleCrossSectionConfigChange = useCallback(
+		(next: PanoCrossSectionSeriesConfig) => {
+			setCrossSectionConfig(next);
+			if (Math.abs(next.crossStepMm - crossSectionStepMm) >= 1e-4) {
+				onChangeCrossSectionStepMm?.(next.crossStepMm);
+			}
+		},
+		[crossSectionStepMm, onChangeCrossSectionStepMm],
+	);
+
+	const handleGridStepChange = useCallback(
+		(step: number) => {
+			if (!Number.isFinite(step) || step <= 0) return;
+			setCrossSectionConfig((prev) => ({ ...prev, crossStepMm: step }));
+			onChangeCrossSectionStepMm?.(step);
+		},
+		[onChangeCrossSectionStepMm],
+	);
+
+	const totalArcLengthMm = useMemo(() => {
+		const raw = archCurve?.totalArcLengthMm;
+		return raw !== undefined && Number.isFinite(raw) && raw > 0 ? raw : 100;
+	}, [archCurve]);
+
+	const effectiveCenterArcMm = useMemo(() => {
+		if (crossSectionConfig.arcPositionMm !== null && Number.isFinite(crossSectionConfig.arcPositionMm)) {
+			return crossSectionConfig.arcPositionMm;
+		}
+		if (activeCrossSection && Number.isFinite(activeCrossSection.distanceAlongArchMm)) {
+			return activeCrossSection.distanceAlongArchMm;
+		}
+		const activeSlice = crossSections[activeCrossSectionIdx];
+		if (activeSlice && Number.isFinite(activeSlice.distanceAlongArchMm)) {
+			return activeSlice.distanceAlongArchMm;
+		}
+		return totalArcLengthMm * 0.5;
+	}, [crossSectionConfig.arcPositionMm, activeCrossSection, crossSections, activeCrossSectionIdx, totalArcLengthMm]);
+
 	if (maximizedViewport) {
 		return (
 			<div className="flex-1 flex min-h-0 min-w-0 w-full h-full" data-testid="cbct-pano-maximized-grid">
@@ -203,6 +262,13 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 				</div>
 			</div>
 
+			<CbctCrossSectionSeriesToolbar
+				config={crossSectionConfig}
+				onChangeConfig={handleCrossSectionConfigChange}
+				centerArcMm={effectiveCenterArcMm}
+				totalArcLengthMm={totalArcLengthMm}
+			/>
+
 			{/* Top Row: Balanced OPG (7/12) + Axial Slice (5/12) on desktop; Mobile switches by active tab */}
 			<div className="flex-1 min-h-0 max-lg:flex-none max-lg:h-[210px] grid grid-cols-1 lg:grid-cols-12 gap-1 min-w-0">
 				<div
@@ -243,8 +309,8 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 					activeCrossSectionIdx={activeCrossSectionIdx}
 					crossSections={crossSections}
 					onChangeCrossSectionIdx={onChangeCrossSectionIdx}
-					crossSectionStepMm={crossSectionStepMm}
-					onChangeCrossSectionStepMm={onChangeCrossSectionStepMm}
+					crossSectionStepMm={crossSectionConfig.crossStepMm}
+					onChangeCrossSectionStepMm={handleGridStepChange}
 					windowWidth={windowWidth}
 					windowLevel={windowLevel}
 					jawType={jawType}
