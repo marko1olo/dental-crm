@@ -4,7 +4,7 @@ import {
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import {
 	appointments,
 	chairs,
@@ -178,12 +178,7 @@ export async function scheduleAppointmentReminders(
 			.where(and(...settingsFilter));
 	const enabledRows: Array<{ organizationId: string }> = options.organizationId
 		? await withTenantReadCtx(options.organizationId, readEnabledOrganizations)
-		: (
-				await forEachActiveOrganization(
-					async (_orgId, tx) => readEnabledOrganizations(tx),
-					{ mode: "read_only" },
-				)
-			).flatMap((entry) => entry.result);
+		: await withCrossTenantInfra(readEnabledOrganizations);
 
 	for (const { organizationId } of enabledRows) {
 		report.organizations += 1;

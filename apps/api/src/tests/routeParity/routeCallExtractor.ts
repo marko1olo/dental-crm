@@ -322,6 +322,8 @@ export function webCalls(webSrc: string): Map<string, string[]> {
 		)
 			continue;
 		const rawSource = readFileSync(file, "utf8");
+		// Быстрый отсев: 85%+ файлов фронта не содержат строковых литералов `/api/`.
+		if (!rawSource.includes("/api/")) continue;
 		for (const raw of extractWebApiLiteralsFromSource(file, rawSource)) {
 			const normalized = normalizePath(raw);
 			if (!normalized.startsWith("/api/")) continue;
@@ -345,7 +347,10 @@ export function webCallsWithMethod(webSrc: string): Map<string, string[]> {
 			file.endsWith(".test.tsx")
 		)
 			continue;
-		const source = stripComments(readFileSync(file, "utf8"));
+		const rawSource = readFileSync(file, "utf8");
+		// Быстрый отсев перед полным лексическим разбором комментариев.
+		if (!rawSource.includes("/api/") || !rawSource.includes("fetch")) continue;
+		const source = stripComments(rawSource);
 		for (const match of source.matchAll(/\bfetch\s*\(/g)) {
 			const openParen = source.indexOf("(", match.index);
 			if (openParen === -1) continue;

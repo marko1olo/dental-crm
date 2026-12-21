@@ -377,38 +377,10 @@ export async function registerMessengerBridgeRoutes(
 
 				const verified = verifiedBridgeWebhookContexts.get(request);
 				if (!verified) {
-					const fallbackVerified = await verifyBridgeWebhookSignature(
-						txRunnerFactory,
-						{
-							provider: params.provider,
-							rawBodyBuffer,
-							parsedBody,
-							headers: request.headers,
-							query: queryRec,
-							organizationIdHint: orgIdHint,
-						},
-						deps,
-					);
-					if (!fallbackVerified.ok) {
-						return reply.status(fallbackVerified.statusCode).send({
-							error: fallbackVerified.error,
-							message: fallbackVerified.message,
-						});
-					}
-					const outcome = await processVerifiedBridgeWebhookService(
-						txRunnerFactory,
-						fallbackVerified,
-						{
-							provider: params.provider,
-							rawBodyBuffer,
-							parsedBody,
-							headers: request.headers,
-							query: queryRec,
-							organizationIdHint: orgIdHint,
-						},
-						deps,
-					);
-					return reply.status(outcome.statusCode).send(outcome.body);
+					return reply.status(401).send({
+						error: "BridgeWebhookUnauthorized",
+						message: `Вебхук ${params.provider} не прошёл предварительную проверку подписи.`,
+					});
 				}
 
 				const outcome = await processVerifiedBridgeWebhookService(

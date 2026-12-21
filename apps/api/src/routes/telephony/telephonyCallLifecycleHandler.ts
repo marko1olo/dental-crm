@@ -1,4 +1,4 @@
-import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import {
 	defineStreamRoute,
@@ -9,7 +9,7 @@ import {
 	onTenantTxCommit,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { communicationEvents, crmLeads, patients } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
@@ -480,15 +480,17 @@ export async function cleanupStaleRingingCalls(
 	const cutoff = new Date(Date.now() - timeoutSeconds * 1000);
 	const hasTenantOrg = Boolean(organizationId && UUID_REGEX.test(organizationId));
 
-	const runCleanup = async (tx: TenantDb) => {
-		const conditions = [
-			eq(communicationEvents.channel, "phone"),
-			eq(communicationEvents.status, "queued"),
-			sql`${communicationEvents.createdAt} < ${cutoff}`,
-			sql`(${communicationEvents.durationSeconds} IS NULL OR ${communicationEvents.durationSeconds} = 0)`,
-		];
-		if (hasTenantOrg && organizationId) {
-			conditions.push(eq(communicationEvents.organizationId, organizationId));
+	const staleBaseConditions = [
+		eq(communicationEvents.channel, "phone"),
+		eq(communicationEvents.status, "queued"),
+		sql`${communicationEvents.createdAt} < ${cutoff}`,
+		sql`(${communicationEvents.durationSeconds} IS NULL OR ${communicationEvents.durationSeconds} = 0)`,
+	];
+
+	const runCleanup = async (tx: TenantDb, scopedOrgId?: string) => {
+		const conditions = [...staleBaseConditions];
+		if (scopedOrgId) {
+			conditions.push(eq(communicationEvents.organizationId, scopedOrgId));
 		}
 
 		const stale = await tx
@@ -500,14 +502,24 @@ export async function cleanupStaleRingingCalls(
 			})
 			.from(communicationEvents)
 			.where(and(...conditions))
-			.limit(100);
+			.orderBy(asc(communicationEvents.id))
+			.limit(100)
+			.for("update", { skipLocked: true });
 
 		if (stale.length === 0) {
 			return { cleanedCount: 0 };
 		}
 
+		const idsByOrg = new Map<string, string[]>();
 		for (const row of stale) {
-			await tx
+			const list = idsByOrg.get(row.organizationId) ?? [];
+			list.push(row.id);
+			idsByOrg.set(row.organizationId, list);
+		}
+
+		let cleanedCount = 0;
+		for (const [rowOrgId, ids] of idsByOrg) {
+			const updated = await tx
 				.update(communicationEvents)
 				.set({
 					status: "failed",
@@ -515,43 +527,55 @@ export async function cleanupStaleRingingCalls(
 				})
 				.where(
 					and(
-						eq(communicationEvents.id, row.id),
-						eq(communicationEvents.organizationId, row.organizationId),
+						eq(communicationEvents.organizationId, rowOrgId),
+						inArray(communicationEvents.id, ids),
 					),
-				);
-
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(row.organizationId, {
-					type: "TELEPHONY_CALL_ENDED",
-					payload: {
-						callId: row.providerCallId || row.id,
-						phone: row.callerPhone || "",
-						durationSeconds: 0,
-						timestamp: new Date().toISOString(),
-					},
+				)
+				.returning({
+					id: communicationEvents.id,
+					organizationId: communicationEvents.organizationId,
+					callerPhone: communicationEvents.callerPhone,
+					providerCallId: communicationEvents.providerCallId,
 				});
-			});
+
+			cleanedCount += updated.length;
+			for (const row of updated) {
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(row.organizationId, {
+						type: "TELEPHONY_CALL_ENDED",
+						payload: {
+							callId: row.providerCallId || row.id,
+							phone: row.callerPhone || "",
+							durationSeconds: 0,
+							timestamp: new Date().toISOString(),
+						},
+					});
+				});
+			}
 		}
 
-		return { cleanedCount: stale.length };
+		return { cleanedCount };
 	};
 
 	if (externalTx) {
-		return runCleanup(externalTx);
+		return runCleanup(externalTx, hasTenantOrg ? organizationId : undefined);
 	}
 	if (hasTenantOrg && organizationId) {
-		return withTenantWriteCtx(organizationId, runCleanup);
+		return withTenantWriteCtx(organizationId, (tx) => runCleanup(tx, organizationId));
 	}
-	const orgResults = await forEachActiveOrganization(
-		async (_orgId, tx) => runCleanup(tx),
-		{ mode: "read_write" },
+	const candidateOrgs = await withCrossTenantInfra((tx) =>
+		tx
+			.selectDistinct({ organizationId: communicationEvents.organizationId })
+			.from(communicationEvents)
+			.where(and(...staleBaseConditions))
+			.limit(500),
 	);
-	return {
-		cleanedCount: orgResults.reduce(
-			(sum, entry) => sum + entry.result.cleanedCount,
-			0,
-		),
-	};
+	let cleanedCount = 0;
+	for (const { organizationId: orgId } of candidateOrgs) {
+		const res = await withTenantWriteCtx(orgId, (tx) => runCleanup(tx, orgId));
+		cleanedCount += res.cleanedCount;
+	}
+	return { cleanedCount };
 }
 
 export async function handleCleanupStaleCalls(

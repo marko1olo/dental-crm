@@ -502,17 +502,17 @@ export async function resolveAudience(
 			criteria.lastVisitBefore !== undefined ||
 			criteria.lastVisitAfter !== undefined ||
 			criteria.neverVisited === true;
-		const [lastVisits, futureAppointments, debts] = await Promise.all([
-			needsVisitData
-				? lastVisitByPatient(input.organizationId, tx)
-				: Promise.resolve(new Map<string, Date>()),
+		const lastVisits = needsVisitData
+			? await lastVisitByPatient(input.organizationId, tx)
+			: new Map<string, Date>();
+		const futureAppointments =
 			criteria.hasFutureAppointment !== undefined
-				? futureAppointmentPatientIds(input.organizationId, now, tx)
-				: Promise.resolve(new Set<string>()),
+				? await futureAppointmentPatientIds(input.organizationId, now, tx)
+				: new Set<string>();
+		const debts =
 			criteria.debtAtLeastRub !== undefined
-				? debtByPatient(input.organizationId, tx)
-				: Promise.resolve(new Map<string, number>()),
-		]);
+				? await debtByPatient(input.organizationId, tx)
+				: new Map<string, number>();
 
 		const excluded: Record<AudienceExclusionReason, number> = {
 			no_contact: 0,

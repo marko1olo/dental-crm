@@ -9,9 +9,13 @@ import type {
 	RawServerBase,
 	RawServerDefault,
 } from "fastify";
-import type { WebSocket } from "ws";
+import type { WebSocket, WebSocketServer } from "ws";
 
 declare module "fastify" {
+	interface FastifyInstance {
+		websocketServer?: WebSocketServer;
+	}
+
 	interface RouteShorthandMethod<
 		RawServer extends RawServerBase = RawServerDefault,
 		RawRequest extends RawRequestDefaultExpression<RawServer> = RawRequestDefaultExpression<RawServer>,

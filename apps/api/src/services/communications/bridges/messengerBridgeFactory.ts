@@ -179,27 +179,25 @@ async function loadClinicBaseMetaInTx(
 	readonly quietHoursStartHour: number;
 	readonly quietHoursEndHour: number;
 }> {
-	const [settingRows, clinicRows] = await Promise.all([
-		tx
-			.select({
-				scopeType: clinicSettingsV2.scopeType,
-				settingKey: clinicSettingsV2.settingKey,
-				valueJson: clinicSettingsV2.valueJson,
-			})
-			.from(clinicSettingsV2)
-			.where(
-				and(
-					eq(clinicSettingsV2.organizationId, organizationId),
-					inArray(clinicSettingsV2.settingKey, [...BRIDGE_SETTING_KEYS]),
-				),
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [...BRIDGE_SETTING_KEYS]),
 			),
-		tx
-			.select({ timezone: clinics.timezone })
-			.from(clinics)
-			.where(eq(clinics.organizationId, organizationId))
-			.orderBy(asc(clinics.createdAt))
-			.limit(1),
-	]);
+		);
+	const clinicRows = await tx
+		.select({ timezone: clinics.timezone })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.orderBy(asc(clinics.createdAt))
+		.limit(1);
 
 	const settingsMap = new Map<string, unknown>();
 	for (const scope of ["org", "branch", "workstation", "user"] as const) {
@@ -237,16 +235,29 @@ async function loadClinicBaseMetaInTx(
 	};
 }
 
+export const MESSENGER_BRIDGE_WEBHOOK_SECRET_KEYS: Readonly<
+	Record<MessengerBridgeProviderCode, string>
+> = {
+	wazzup24: "integrations.wazzup24.webhook_secret",
+	green_api: "integrations.green_api.webhook_secret",
+	pact: "integrations.pact.webhook_secret",
+	radist: "integrations.radist.webhook_secret",
+	smsc_ru: "integrations.sms.webhook_secret",
+};
+
 export async function loadClinicMessengerBridgeContextInTx(
 	tx: TenantDb,
 	organizationId: string,
 	providerCode: MessengerBridgeProviderCode,
 	options: {
 		readonly transport?: BridgeHttpTransportOptions | undefined;
+		readonly allowEnvWebhookSecretFallback?: boolean | undefined;
 	} = {},
 ): Promise<ResolvedClinicMessengerBridgeContext> {
 	const meta = await loadClinicBaseMetaInTx(tx, organizationId);
 	const { settingsMap } = meta;
+	const allowEnvWebhookSecretFallback =
+		options.allowEnvWebhookSecretFallback ?? true;
 
 	if (providerCode === "wazzup24") {
 		const apiKey =
@@ -260,7 +271,9 @@ export async function loadClinicMessengerBridgeContextInTx(
 			"";
 		const webhookSecret =
 			(await readOptionalSecret(tx, organizationId, "integrations.wazzup24.webhook_secret")) ??
-			process.env.WAZZUP24_WEBHOOK_SECRET?.trim();
+			(allowEnvWebhookSecretFallback
+				? process.env.WAZZUP24_WEBHOOK_SECRET?.trim()
+				: undefined);
 		const baseUrl =
 			readSettingStr(settingsMap, "integrations.wazzup24.base_url") ??
 			process.env.WAZZUP24_BASE_URL?.trim();
@@ -322,7 +335,9 @@ export async function loadClinicMessengerBridgeContextInTx(
 			"";
 		const webhookToken =
 			(await readOptionalSecret(tx, organizationId, "integrations.green_api.webhook_secret")) ??
-			process.env.GREEN_API_WEBHOOK_TOKEN?.trim();
+			(allowEnvWebhookSecretFallback
+				? process.env.GREEN_API_WEBHOOK_TOKEN?.trim()
+				: undefined);
 		const baseUrl =
 			readSettingStr(settingsMap, "integrations.green_api.base_url") ??
 			process.env.GREEN_API_BASE_URL?.trim();
@@ -362,7 +377,9 @@ export async function loadClinicMessengerBridgeContextInTx(
 			"";
 		const webhookSecret =
 			(await readOptionalSecret(tx, organizationId, "integrations.pact.webhook_secret")) ??
-			process.env.PACT_WEBHOOK_SECRET?.trim();
+			(allowEnvWebhookSecretFallback
+				? process.env.PACT_WEBHOOK_SECRET?.trim()
+				: undefined);
 		const baseUrl =
 			readSettingStr(settingsMap, "integrations.pact.base_url") ??
 			process.env.PACT_BASE_URL?.trim();
@@ -405,7 +422,9 @@ export async function loadClinicMessengerBridgeContextInTx(
 			"";
 		const webhookSecret =
 			(await readOptionalSecret(tx, organizationId, "integrations.radist.webhook_secret")) ??
-			process.env.RADIST_WEBHOOK_SECRET?.trim();
+			(allowEnvWebhookSecretFallback
+				? process.env.RADIST_WEBHOOK_SECRET?.trim()
+				: undefined);
 		const baseUrl =
 			readSettingStr(settingsMap, "integrations.radist.base_url") ??
 			process.env.RADIST_BASE_URL?.trim();
@@ -458,7 +477,9 @@ export async function loadClinicMessengerBridgeContextInTx(
 		process.env.DENTE_SMS_BASE_URL?.trim();
 	const webhookSecret =
 		(await readOptionalSecret(tx, organizationId, "integrations.sms.webhook_secret")) ??
-		process.env.DENTE_COMMUNICATION_RECEIPT_SECRET?.trim();
+		(allowEnvWebhookSecretFallback
+			? process.env.DENTE_COMMUNICATION_RECEIPT_SECRET?.trim()
+			: undefined);
 
 	if (subProvider === "smsru" && !apiId) {
 		throw new MessengerBridgeError(

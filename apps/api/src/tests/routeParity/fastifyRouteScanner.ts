@@ -104,13 +104,14 @@ export function scanAstServerRoutes(apiSrc: string): {
 } {
 	const paths = new Set<string>();
 	const withMethod = new Set<string>();
+	const quickRouteHint = /\.(?:get|post|put|patch|delete)\s*\(/;
 
 	for (const file of collectFiles(path.join(apiSrc, "routes"), [".ts"])) {
 		if (file.endsWith(".test.ts")) continue;
-		for (const { method, route } of routeRegistrations(
-			file,
-			readFileSync(file, "utf8"),
-		)) {
+		const source = readFileSync(file, "utf8");
+		// Быстрый отсев: не гоняем TS-парсер на файлах без вызовов регистрации маршрутов.
+		if (!quickRouteHint.test(source)) continue;
+		for (const { method, route } of routeRegistrations(file, source)) {
 			const normalized = normalizePath(route);
 			paths.add(normalized);
 			withMethod.add(`${method} ${normalized}`);

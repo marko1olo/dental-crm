@@ -11,6 +11,7 @@ import {
 	gt,
 	inArray,
 	isNotNull,
+	isNull,
 	lt,
 	lte,
 	notInArray,
@@ -18,7 +19,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
-import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import {
 	communicationOutbox,
 	communicationTasks,
@@ -41,17 +42,15 @@ export async function releaseStuckLocks(
 	organizationId: string | null,
 ): Promise<number> {
 	const threshold = new Date(now.getTime() - stuckLockMinutes * 60_000);
-	const scope = [
+	const stuckFilter = and(
 		eq(communicationOutbox.status, "sending" as const),
 		or(
 			lt(communicationOutbox.lockedAt, threshold),
-			sql`${communicationOutbox.lockedAt} IS NULL`,
+			isNull(communicationOutbox.lockedAt),
 		),
-	];
-	if (organizationId)
-		scope.push(eq(communicationOutbox.organizationId, organizationId));
+	);
 
-	const run = async (tx: TenantDb) => {
+	const run = async (tx: TenantDb, scopeOrgId: string) => {
 		const released = await tx
 			.update(communicationOutbox)
 			.set({
@@ -61,19 +60,32 @@ export async function releaseStuckLocks(
 				nextAttemptAt: now,
 				updatedAt: now,
 			})
-			.where(and(...scope))
+			.where(
+				and(
+					eq(communicationOutbox.organizationId, scopeOrgId),
+					stuckFilter,
+				),
+			)
 			.returning({ id: communicationOutbox.id });
 		return released.length;
 	};
 
 	if (organizationId) {
-		return withTenantWriteCtx(organizationId, run);
+		return withTenantWriteCtx(organizationId, (tx) => run(tx, organizationId));
 	}
-	const results = await forEachActiveOrganization(
-		async (_orgId, tx) => run(tx),
-		{ mode: "read_write" },
+	const orgRows = await withCrossTenantInfra((tx) =>
+		tx
+			.selectDistinct({ organizationId: communicationOutbox.organizationId })
+			.from(communicationOutbox)
+			.where(stuckFilter),
 	);
-	return results.reduce((sum, entry) => sum + entry.result, 0);
+	let releasedTotal = 0;
+	for (const entry of orgRows) {
+		releasedTotal += await withTenantWriteCtx(entry.organizationId, (tx) =>
+			run(tx, entry.organizationId),
+		);
+	}
+	return releasedTotal;
 }
 
 /**
@@ -126,19 +138,38 @@ export async function claimBatch(
 			.returning();
 	};
 
+	if (batchSize <= 0) return [];
+
 	if (organizationId) {
 		return withTenantWriteCtx(organizationId, (tx) => runForOrg(tx, organizationId, batchSize));
 	}
 
-	const collected: OutboxRow[] = [];
-	await forEachActiveOrganization(
-		async (orgId, tx) => {
-			if (collected.length >= batchSize) return;
-			const rows = await runForOrg(tx, orgId, batchSize - collected.length);
-			collected.push(...rows);
-		},
-		{ mode: "read_write" },
+	const orgRows = await withCrossTenantInfra((tx) =>
+		tx
+			.select({
+				organizationId: communicationOutbox.organizationId,
+				earliestAttemptAt: sql<Date | string | null>`min(${communicationOutbox.nextAttemptAt})`,
+			})
+			.from(communicationOutbox)
+			.where(
+				and(
+					eq(communicationOutbox.status, "queued" as const),
+					lte(communicationOutbox.nextAttemptAt, now),
+				),
+			)
+			.groupBy(communicationOutbox.organizationId)
+			.orderBy(sql`min(${communicationOutbox.nextAttemptAt}) ASC NULLS FIRST`),
 	);
+
+	const collected: OutboxRow[] = [];
+	for (const entry of orgRows) {
+		if (collected.length >= batchSize) break;
+		const remaining = batchSize - collected.length;
+		const rows = await withTenantWriteCtx(entry.organizationId, (tx) =>
+			runForOrg(tx, entry.organizationId, remaining),
+		);
+		collected.push(...rows);
+	}
 	return collected;
 }
 
@@ -152,23 +183,26 @@ export async function countQueueRemainder(
 	organizationId: string | null,
 	handledIds: readonly string[],
 ): Promise<{ awaitingRetry: number; awaitingSchedule: number }> {
-	const scope = [
+	const baseFilter = [
 		eq(communicationOutbox.status, "queued" as const),
 		gt(communicationOutbox.nextAttemptAt, now),
 	];
-	if (organizationId)
-		scope.push(eq(communicationOutbox.organizationId, organizationId));
 	if (handledIds.length > 0)
-		scope.push(notInArray(communicationOutbox.id, [...handledIds]));
+		baseFilter.push(notInArray(communicationOutbox.id, [...handledIds]));
 
-	const run = async (tx: TenantDb) => {
+	const run = async (tx: TenantDb, scopeOrgId: string) => {
 		const [row] = await tx
 			.select({
 				awaitingRetry: sql<number>`(count(*) filter (where ${communicationOutbox.attempts} > 0))::int`,
 				awaitingSchedule: sql<number>`(count(*) filter (where ${communicationOutbox.attempts} = 0))::int`,
 			})
 			.from(communicationOutbox)
-			.where(and(...scope));
+			.where(
+				and(
+					eq(communicationOutbox.organizationId, scopeOrgId),
+					...baseFilter,
+				),
+			);
 
 		return {
 			awaitingRetry: Number(row?.awaitingRetry ?? 0),
@@ -177,19 +211,24 @@ export async function countQueueRemainder(
 	};
 
 	if (organizationId) {
-		return withTenantReadCtx(organizationId, run);
+		return withTenantReadCtx(organizationId, (tx) => run(tx, organizationId));
 	}
-	const results = await forEachActiveOrganization(
-		async (_orgId, tx) => run(tx),
-		{ mode: "read_only" },
+	const orgRows = await withCrossTenantInfra((tx) =>
+		tx
+			.selectDistinct({ organizationId: communicationOutbox.organizationId })
+			.from(communicationOutbox)
+			.where(and(...baseFilter)),
 	);
-	return results.reduce(
-		(acc, entry) => ({
-			awaitingRetry: acc.awaitingRetry + entry.result.awaitingRetry,
-			awaitingSchedule: acc.awaitingSchedule + entry.result.awaitingSchedule,
-		}),
-		{ awaitingRetry: 0, awaitingSchedule: 0 },
-	);
+	let awaitingRetry = 0;
+	let awaitingSchedule = 0;
+	for (const entry of orgRows) {
+		const res = await withTenantReadCtx(entry.organizationId, (tx) =>
+			run(tx, entry.organizationId),
+		);
+		awaitingRetry += res.awaitingRetry;
+		awaitingSchedule += res.awaitingSchedule;
+	}
+	return { awaitingRetry, awaitingSchedule };
 }
 
 export async function loadConsents(
@@ -268,7 +307,11 @@ export async function markSuppressed(
 	reason: string,
 	now: Date,
 ): Promise<void> {
-	const run = async (tx: TenantDb) => {
+	const organizationId = row.organizationId?.trim();
+	if (!organizationId) {
+		throw new Error("markSuppressed: organizationId is required");
+	}
+	await withTenantWriteCtx(organizationId, async (tx: TenantDb) => {
 		await tx
 			.update(communicationOutbox)
 			.set({
@@ -279,7 +322,12 @@ export async function markSuppressed(
 				lastErrorMessage: reason,
 				updatedAt: now,
 			})
-			.where(eq(communicationOutbox.id, row.id));
+			.where(
+				and(
+					eq(communicationOutbox.organizationId, organizationId),
+					eq(communicationOutbox.id, row.id),
+				),
+			);
 
 		if (row.taskId) {
 			await tx
@@ -289,18 +337,14 @@ export async function markSuppressed(
 					lastErrorMessage: reason,
 					lastEventAt: now,
 				})
-				.where(eq(communicationTasks.id, row.taskId));
+				.where(
+					and(
+						eq(communicationTasks.organizationId, organizationId),
+						eq(communicationTasks.id, row.taskId),
+					),
+				);
 		}
-	};
-
-	if (row.organizationId) {
-		await withTenantWriteCtx(row.organizationId, run);
-		return;
-	}
-	await forEachActiveOrganization(
-		async (_orgId, tx) => run(tx),
-		{ mode: "read_write" },
-	);
+	});
 }
 
 export async function markDeferred(
@@ -309,7 +353,11 @@ export async function markDeferred(
 	reason: string,
 	now: Date,
 ): Promise<void> {
-	const run = async (tx: TenantDb) => {
+	const organizationId = row.organizationId?.trim();
+	if (!organizationId) {
+		throw new Error("markDeferred: organizationId is required");
+	}
+	await withTenantWriteCtx(organizationId, async (tx: TenantDb) => {
 		await tx
 			.update(communicationOutbox)
 			.set({
@@ -321,15 +369,11 @@ export async function markDeferred(
 				lastErrorMessage: reason,
 				updatedAt: now,
 			})
-			.where(eq(communicationOutbox.id, row.id));
-	};
-
-	if (row.organizationId) {
-		await withTenantWriteCtx(row.organizationId, run);
-		return;
-	}
-	await forEachActiveOrganization(
-		async (_orgId, tx) => run(tx),
-		{ mode: "read_write" },
-	);
+			.where(
+				and(
+					eq(communicationOutbox.organizationId, organizationId),
+					eq(communicationOutbox.id, row.id),
+				),
+			);
+	});
 }

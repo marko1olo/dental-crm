@@ -151,24 +151,24 @@ export async function fetchOutboxJournal(
 
 	const where = and(...filters);
 
-	const [rowsWithProbe, summary] = await withTenantReadCtx(organizationId, async (tx) =>
-		Promise.all([
-			tx
-				.select()
-				.from(communicationOutbox)
-				.where(where)
-				.orderBy(desc(communicationOutbox.createdAt), desc(communicationOutbox.id))
-				.limit(query.limit + 1),
-			tx
-				.select({
-					status: communicationOutbox.status,
-					total: sql<number>`count(*)::int`,
-				})
-				.from(communicationOutbox)
-				.where(eq(communicationOutbox.organizationId, organizationId))
-				.groupBy(communicationOutbox.status),
-		]),
-	);
+	const [rowsWithProbe, summary] = await withTenantReadCtx(organizationId, async (tx) => {
+		// Sequential queries on the shared PG transaction client.
+		const probeRows = await tx
+			.select()
+			.from(communicationOutbox)
+			.where(where)
+			.orderBy(desc(communicationOutbox.createdAt), desc(communicationOutbox.id))
+			.limit(query.limit + 1);
+		const summaryRows = await tx
+			.select({
+				status: communicationOutbox.status,
+				total: sql<number>`count(*)::int`,
+			})
+			.from(communicationOutbox)
+			.where(eq(communicationOutbox.organizationId, organizationId))
+			.groupBy(communicationOutbox.status);
+		return [probeRows, summaryRows] as const;
+	});
 
 	const hasMore = rowsWithProbe.length > query.limit;
 	const rows = hasMore ? rowsWithProbe.slice(0, query.limit) : rowsWithProbe;

@@ -347,7 +347,7 @@ export const ExternalCtMediaImportCard: React.FC = () => {
 					>
 						<CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
 						<span>
-							Исследование успешно перенесено ({importResult.importedInstancesCount} срезов, превью подготовлено). Внешние программы с носителя не запускались.
+							Исследование перенесено ({importResult.importedInstancesCount} срезов, превью подготовлено). Внешние программы с носителя не запускались.
 						</span>
 					</div>
 				) : null}

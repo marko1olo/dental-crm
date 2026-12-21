@@ -44,7 +44,7 @@ import {
 	type TenantDb,
 } from "../db/rls.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
-import { forEachActiveOrganization } from "../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
 import {
 	appointments,
 	autopilotSequences,
@@ -300,17 +300,24 @@ async function markAsProcessed(tx: TenantDb, organizationId: string, eventId: st
 		);
 }
 
-const INBOUND_SCAN_BATCH_SIZE = 500;
-const INBOUND_SCAN_CONCURRENCY = 8;
+type PendingInboundRef = {
+	readonly id: string;
+	readonly organizationId: string;
+	readonly createdAt: Date;
+};
 
 async function fetchPendingEventsForOrg(
 	tx: TenantDb,
 	organizationId: string,
 	take: number,
-): Promise<InboundEventRow[]> {
+): Promise<PendingInboundRef[]> {
 	if (take <= 0) return [];
 	return tx
-		.select()
+		.select({
+			id: messengerInboundEvents.id,
+			organizationId: messengerInboundEvents.organizationId,
+			createdAt: messengerInboundEvents.createdAt,
+		})
 		.from(messengerInboundEvents)
 		.where(
 			and(
@@ -352,50 +359,61 @@ export async function processInboundEvents(
 		problems: [],
 	};
 
-	const pendingEvents: InboundEventRow[] = [];
+	const pendingEvents: PendingInboundRef[] = [];
 	if (targetOrganizationId) {
 		const rows = await withTenantReadCtx(targetOrganizationId, (tx) =>
 			fetchPendingEventsForOrg(tx, targetOrganizationId, limit),
 		);
 		pendingEvents.push(...rows);
 	} else {
-		await forEachActiveOrganization(
-			async (orgId, tx) => {
-				const remaining = limit - pendingEvents.length;
-				if (remaining <= 0) return;
-				const rows = await fetchPendingEventsForOrg(tx, orgId, remaining);
-				if (rows.length > 0) {
-					pendingEvents.push(...rows);
-				}
-			},
-			{
-				mode: "read_only",
-				batchSize: INBOUND_SCAN_BATCH_SIZE,
-				concurrency: INBOUND_SCAN_CONCURRENCY,
-				shouldStop: () => pendingEvents.length >= limit,
-			},
+		// Single pre-tenant discovery query via canonical cross-tenant door
+		// instead of O(N_orgs) set_config + SELECT sweeps every 30s.
+		const rows = await withCrossTenantInfra((tx) =>
+			tx
+				.select({
+					id: messengerInboundEvents.id,
+					organizationId: messengerInboundEvents.organizationId,
+					createdAt: messengerInboundEvents.createdAt,
+				})
+				.from(messengerInboundEvents)
+				.where(isNull(messengerInboundEvents.processedAt))
+				.orderBy(asc(messengerInboundEvents.createdAt), asc(messengerInboundEvents.id))
+				.limit(limit),
 		);
-		if (pendingEvents.length > limit) {
-			pendingEvents.sort((a, b) => {
-				const dt = a.createdAt.getTime() - b.createdAt.getTime();
-				return dt !== 0 ? dt : a.id.localeCompare(b.id);
-			});
-			pendingEvents.length = limit;
-		}
+		pendingEvents.push(...rows);
 	}
 
-	for (const event of pendingEvents) {
+	for (const eventRef of pendingEvents) {
 		try {
 			// Сбой на одном событии не должен останавливать разбор очереди.
 			// Клиника события известна из самой строки — работа идёт под ней.
-			await withTenantWriteCtx(event.organizationId, (tx) =>
-				processSingleEvent(tx, event, report, logger),
-			);
-			report.processed += 1;
+			// Атомарный SELECT ... FOR UPDATE SKIP LOCKED защищает от гонки
+			// двойной обработки между вебхуком и фоновым воркером.
+			const processed = await withTenantWriteCtx(eventRef.organizationId, async (tx) => {
+				const [lockedEvent] = await tx
+					.select()
+					.from(messengerInboundEvents)
+					.where(
+						and(
+							eq(messengerInboundEvents.id, eventRef.id),
+							eq(messengerInboundEvents.organizationId, eventRef.organizationId),
+							isNull(messengerInboundEvents.processedAt),
+						),
+					)
+					.for("update", { skipLocked: true });
+				if (!lockedEvent) {
+					return false;
+				}
+				await processSingleEvent(tx, lockedEvent, report, logger);
+				return true;
+			});
+			if (processed) {
+				report.processed += 1;
+			}
 		} catch (error) {
 			report.failed += 1;
 			report.problems.push(
-				`Событие ${event.id}: ${error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200)}`,
+				`Событие ${eventRef.id}: ${error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200)}`,
 			);
 		}
 	}

@@ -18,14 +18,19 @@ import crypto from "node:crypto";
 import http from "node:http";
 import { after, before, describe, it } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
+import { eq } from "drizzle-orm";
 import Fastify from "fastify";
 import type { TenantDb } from "../../../db/client.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
 	messengerInboundEvents,
+	organizations,
 	patientCommunicationConsents,
 	patients,
 } from "../../../db/schema.js";
+import { clinicEncryptedSecrets } from "../../../db/schema/settingsV2.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { registerMessengerBridgeRoutes } from "../../../routes/communicationRoutes/messengerBridgeRoutes.js";
 import { sendThroughChannel, type ChannelCredentialSet } from "../channelRouter.js";
 import {
@@ -36,6 +41,7 @@ import {
 	evaluateBridgeDispatchPolicy,
 	GreenApiAdapter,
 	isBridgeQuietHours,
+	loadClinicMessengerBridgeContextInTx,
 	normalizeE164Phone,
 	PactAdapter,
 	probeMessengerBridgeHealthService,
@@ -44,6 +50,7 @@ import {
 	type ResolvedClinicMessengerBridgeContext,
 	sendViaMessengerBridgeService,
 	SmscRuAdapter,
+	verifyBridgeWebhookSignature,
 	Wazzup24Adapter,
 } from "../bridges/index.js";
 import { resolveBestChannelForPatient } from "../../revenue/dispatch/smartChannelResolver.js";
@@ -1090,5 +1097,267 @@ describe("W49C / H-23 RF Messenger Bridges 6G Suite", () => {
 		assert.equal(probeRes.ok, true);
 
 		await app.close();
+	});
+
+	it("9. Eliminates O(N_orgs) webhook DoS: pre-filter, invalid UUID 400, no global env fallback, single verification pass", async () => {
+		const orgA = crypto.randomUUID();
+		const orgB = crypto.randomUUID();
+		const orgNoSecret = crypto.randomUUID();
+		const secretA = "wz-secret-tenant-a-999";
+		const secretB = "wz-secret-tenant-b-888";
+
+		// 9a. Invalid UUID in organizationIdHint -> 400 InvalidOrganizationId, 0 runReadTx calls
+		let readTxCalls = 0;
+		const countingRunnerFactory = () => ({
+			runReadTx: async <T>(fn: (tx: TenantDb) => Promise<T>) => {
+				readTxCalls += 1;
+				return fn({} as TenantDb);
+			},
+			runWriteTx: async <T>(fn: (tx: TenantDb) => Promise<T>) => fn({} as TenantDb),
+		});
+		const badHintRes = await verifyBridgeWebhookSignature(
+			countingRunnerFactory,
+			{
+				provider: "wazzup24",
+				rawBodyBuffer: Buffer.from('{"test":true}'),
+				parsedBody: { test: true },
+				headers: { authorization: `Bearer ${secretA}` },
+				organizationIdHint: "not-a-valid-uuid",
+			},
+		);
+		assert.equal(badHintRes.ok, false);
+		if (!badHintRes.ok) {
+			assert.equal(badHintRes.statusCode, 400);
+			assert.equal(badHintRes.error, "InvalidOrganizationId");
+		}
+		assert.equal(readTxCalls, 0);
+
+		// 9b. 0 candidate orgs + global env secret set -> 404, 0 runReadTx calls
+		const prevWzEnv = process.env.WAZZUP24_WEBHOOK_SECRET;
+		const prevWzKey = process.env.WAZZUP24_API_KEY;
+		const prevWzCh = process.env.WAZZUP24_CHANNEL_ID;
+		process.env.WAZZUP24_WEBHOOK_SECRET = "global-env-secret-should-never-open";
+		process.env.WAZZUP24_API_KEY = "global-env-api-key";
+		process.env.WAZZUP24_CHANNEL_ID = "global-env-channel";
+		try {
+			const noCandRes = await verifyBridgeWebhookSignature(
+				countingRunnerFactory,
+				{
+					provider: "wazzup24",
+					rawBodyBuffer: Buffer.from('{"test":true}'),
+					parsedBody: { test: true },
+					headers: { authorization: "Bearer global-env-secret-should-never-open" },
+				},
+				{ resolveCandidateOrgIds: async () => [] },
+			);
+			assert.equal(noCandRes.ok, false);
+			if (!noCandRes.ok) {
+				assert.equal(noCandRes.statusCode, 404);
+				assert.equal(noCandRes.error, "BridgeWebhookTenantNotFound");
+			}
+			assert.equal(readTxCalls, 0);
+
+			// 9c. Multi-tenant without organizationIdHint: loadClinicMessengerBridgeContextInTx
+			// with allowEnvWebhookSecretFallback=false MUST NOT accept global process.env secret
+			const store = createFakeStore();
+			const fakeRunner = buildFakeTxRunner(store);
+			const envBlockedCtx = await fakeRunner.runReadTx((tx) =>
+				loadClinicMessengerBridgeContextInTx(tx, orgA, "wazzup24", {
+					allowEnvWebhookSecretFallback: false,
+				}),
+			);
+			assert.equal(envBlockedCtx.providerConfig.providerCode, "wazzup24");
+			if (envBlockedCtx.providerConfig.providerCode === "wazzup24") {
+				assert.equal(envBlockedCtx.providerConfig.webhookSecret, undefined);
+			}
+			const envBlockedRes = await verifyBridgeWebhookSignature(
+				() => fakeRunner,
+				{
+					provider: "wazzup24",
+					rawBodyBuffer: Buffer.from('{"test":true}'),
+					parsedBody: { test: true },
+					headers: { authorization: "Bearer global-env-secret-should-never-open" },
+				},
+				{ resolveCandidateOrgIds: async () => [orgA, orgB] },
+			);
+			assert.equal(envBlockedRes.ok, false);
+			if (!envBlockedRes.ok) {
+				assert.equal(envBlockedRes.statusCode, 401);
+			}
+		} finally {
+			if (prevWzEnv !== undefined) process.env.WAZZUP24_WEBHOOK_SECRET = prevWzEnv;
+			else delete process.env.WAZZUP24_WEBHOOK_SECRET;
+			if (prevWzKey !== undefined) process.env.WAZZUP24_API_KEY = prevWzKey;
+			else delete process.env.WAZZUP24_API_KEY;
+			if (prevWzCh !== undefined) process.env.WAZZUP24_CHANNEL_ID = prevWzCh;
+			else delete process.env.WAZZUP24_CHANNEL_ID;
+		}
+
+		// 9d. Foreign secret rejects cleanly & matching secret selects exact tenant
+		const probedOrgs: string[] = [];
+		const makeSpyRunner = (orgId: string): BridgeTxRunner => ({
+			runReadTx: async (fn) => {
+				probedOrgs.push(orgId);
+				return fn({} as TenantDb);
+			},
+			runWriteTx: async (fn) => fn({} as TenantDb),
+		});
+		const resolveSecretCtx = async (
+			_tx: TenantDb,
+			orgId: string,
+		): Promise<ResolvedClinicMessengerBridgeContext> => ({
+			providerCode: "wazzup24",
+			clinicTimezone: "Europe/Moscow",
+			rfMessengersOnly: false,
+			quietHoursStartHour: 21,
+			quietHoursEndHour: 9,
+			providerConfig: {
+				providerCode: "wazzup24",
+				apiKey: "wz-key",
+				channelId: "ch-1",
+				webhookSecret: orgId === orgA ? secretA : secretB,
+			},
+		});
+
+		const foreignRes = await verifyBridgeWebhookSignature(
+			makeSpyRunner,
+			{
+				provider: "wazzup24",
+				rawBodyBuffer: Buffer.from('{"test":true}'),
+				parsedBody: { test: true },
+				headers: { authorization: "Bearer foreign-attacker-secret" },
+			},
+			{
+				resolveCandidateOrgIds: async () => [orgA, orgB],
+				resolveContext: resolveSecretCtx,
+			},
+		);
+		assert.equal(foreignRes.ok, false);
+		if (!foreignRes.ok) {
+			assert.equal(foreignRes.statusCode, 401);
+		}
+		assert.deepEqual(probedOrgs, [orgA, orgB]);
+
+		probedOrgs.length = 0;
+		const matchedB = await verifyBridgeWebhookSignature(
+			makeSpyRunner,
+			{
+				provider: "wazzup24",
+				rawBodyBuffer: Buffer.from('{"test":true}'),
+				parsedBody: { test: true },
+				headers: { authorization: `Bearer ${secretB}` },
+			},
+			{
+				resolveCandidateOrgIds: async () => [orgA, orgB, orgA, "bad-uuid"],
+				resolveContext: resolveSecretCtx,
+			},
+		);
+		assert.equal(matchedB.ok, true);
+		if (matchedB.ok) {
+			assert.equal(matchedB.organizationId, orgB);
+		}
+		assert.deepEqual(probedOrgs, [orgA, orgB]);
+
+		// 9e. Route verifies invalid UUID returns 400 and candidate lookup runs exactly once
+		let candidateCalls = 0;
+		const routeApp = Fastify({ logger: false });
+		await registerMessengerBridgeRoutes(routeApp, {
+			resolveCandidateOrgIds: async () => {
+				candidateCalls += 1;
+				return [orgB];
+			},
+			resolveContext: resolveSecretCtx,
+		});
+		const routeBadUuid = await routeApp.inject({
+			method: "POST",
+			url: "/api/communications/bridges/webhooks/wazzup24?organizationId=not-a-uuid",
+			headers: {
+				authorization: `Bearer ${secretB}`,
+				"content-type": "application/json",
+			},
+			payload: { test: true },
+		});
+		assert.equal(routeBadUuid.statusCode, 400);
+		assert.equal(routeBadUuid.json().error, "InvalidOrganizationId");
+		assert.equal(candidateCalls, 0);
+
+		const routeOk = await routeApp.inject({
+			method: "POST",
+			url: "/api/communications/bridges/webhooks/wazzup24",
+			headers: {
+				authorization: `Bearer ${secretB}`,
+				"content-type": "application/json",
+			},
+			payload: { test: true },
+		});
+		assert.equal(routeOk.statusCode, 200);
+		assert.equal(candidateCalls, 1);
+		await routeApp.close();
+
+		// 9f. Real PG18 withCrossTenantInfra pre-filter only probes orgs with stored secret row
+		const createdOrgs = [orgNoSecret, orgA, orgB];
+		try {
+			await withCrossTenantInfra(async (tx) => {
+				for (const id of createdOrgs) {
+					await tx.insert(organizations).values({
+						id,
+						name: `Test Bridge PreFilter ${id.slice(0, 8)}`,
+					});
+				}
+			});
+			await withTenantWriteCtx(orgB, async (tx) => {
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgB,
+					scopeType: "org",
+					scopeId: orgB,
+					secretKey: "integrations.wazzup24.webhook_secret",
+					providerGroup: "messengers",
+					encryptedPayload: "stub-nonempty-ciphertext",
+					encryptionKid: "test-kid",
+					maskedHint: "***888",
+				});
+			});
+			// Empty payload row on orgA MUST be ignored by pre-filter
+			await withTenantWriteCtx(orgA, async (tx) => {
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgA,
+					scopeType: "org",
+					scopeId: orgA,
+					secretKey: "integrations.wazzup24.webhook_secret",
+					providerGroup: "messengers",
+					encryptedPayload: "   ",
+					encryptionKid: "test-kid",
+					maskedHint: "***",
+				});
+			});
+
+			probedOrgs.length = 0;
+			const pgFiltered = await verifyBridgeWebhookSignature(
+				makeSpyRunner,
+				{
+					provider: "wazzup24",
+					rawBodyBuffer: Buffer.from('{"test":true}'),
+					parsedBody: { test: true },
+					headers: { authorization: `Bearer ${secretB}` },
+				},
+				{ resolveContext: resolveSecretCtx },
+			);
+			assert.equal(pgFiltered.ok, true);
+			if (pgFiltered.ok) {
+				assert.equal(pgFiltered.organizationId, orgB);
+			}
+			assert.equal(probedOrgs.includes(orgNoSecret), false, "Org without secret must never be probed");
+			assert.equal(probedOrgs.includes(orgA), false, "Org with blank secret payload must never be probed");
+			assert.equal(probedOrgs.includes(orgB), true, "Org with stored secret must be probed");
+		} finally {
+			for (const id of createdOrgs) {
+				await withTenantWriteCtx(id, async (tx) => {
+					await tx
+						.delete(clinicEncryptedSecrets)
+						.where(eq(clinicEncryptedSecrets.organizationId, id));
+					await tx.delete(organizations).where(eq(organizations.id, id));
+				});
+			}
+		}
 	});
 });

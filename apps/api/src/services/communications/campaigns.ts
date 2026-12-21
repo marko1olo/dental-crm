@@ -31,7 +31,7 @@ import {
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import {
 	communicationOutbox,
 	communicationTemplates,
@@ -654,9 +654,10 @@ export async function campaignProgress(
  *
  * ДВА РЕЖИМА, И У НИХ РАЗНЫЕ ИСТОЧНИКИ АРЕНДАТОРА. С `organizationId` функцию
  * зовёт маршрут — клиника названа. Без него зовёт фоновый цикл, и тогда это
- * обход по ВСЕМ клиникам: список берётся под обходом одним запросом, а закрытие
- * каждой рассылки идёт под контекстом её собственной клиники. Без контекста оба
- * запроса возвращали ноль строк молча, и ни одна рассылка не закрывалась.
+ * обход по ВСЕМ клиникам: список берётся одним узким запросом через
+ * `withCrossTenantInfra`, а остаток очереди и закрытие каждой рассылки идут
+ * строго под контекстом её собственной клиники. Без контекста оба запроса
+ * возвращали ноль строк молча, и ни одна рассылка не закрывалась.
  */
 export async function completeFinishedCampaigns(
 	organizationId?: string | null,
@@ -676,12 +677,7 @@ export async function completeFinishedCampaigns(
 			.where(and(...scope));
 	const running: Array<{ id: string; organizationId: string }> = organizationId
 		? await withTenantReadCtx(organizationId, readRunning)
-		: (
-				await forEachActiveOrganization(
-					async (_orgId, tx) => readRunning(tx),
-					{ mode: "read_only" },
-				)
-			).flatMap((entry) => entry.result);
+		: await withCrossTenantInfra(readRunning);
 	if (running.length === 0) return 0;
 
 	// Рассылки группируются по клинике: и остаток очереди, и закрытие выполняются
@@ -704,6 +700,7 @@ export async function completeFinishedCampaigns(
 				.from(communicationOutbox)
 				.where(
 					and(
+						eq(communicationOutbox.organizationId, tenantId),
 						inArray(communicationOutbox.campaignId, runningIds),
 						inArray(communicationOutbox.status, ["queued", "sending"]),
 					),
@@ -719,13 +716,21 @@ export async function completeFinishedCampaigns(
 			);
 
 			if (completedIds.length > 0) {
-				await tx
+				const completedRows = await tx
 					.update(communicationCampaigns)
 					.set({ status: "completed", completedAt: now, updatedAt: now })
-					.where(inArray(communicationCampaigns.id, completedIds));
+					.where(
+						and(
+							eq(communicationCampaigns.organizationId, tenantId),
+							eq(communicationCampaigns.status, "running"),
+							inArray(communicationCampaigns.id, completedIds),
+						),
+					)
+					.returning({ id: communicationCampaigns.id });
+				return completedRows.length;
 			}
 
-			return completedIds.length;
+			return 0;
 		});
 	}
 
@@ -737,31 +742,29 @@ export async function completeFinishedCampaigns(
  * обработчиком вместе с разбором очереди.
  *
  * Перечисление созревших рассылок — единственное место, где арендатор
- * неизвестен: обработчик по замыслу смотрит все клиники сразу. Обход накрывает
- * ровно этот SELECT двух колонок; сам запуск идёт под контекстом клиники,
- * названной в найденной строке. Без контекста запрос отдавал ноль строк, и ни
- * одна отложенная рассылка не стартовала — она вечно висела «запланирована».
+ * неизвестен: обработчик по замыслу смотрит все клиники сразу. Один узкий
+ * `withCrossTenantInfra` SELECT выбирает две колонки; сам запуск идёт под
+ * контекстом клиники, названной в найденной строке. Без контекста запрос
+ * отдавал ноль строк, и ни одна отложенная рассылка не стартовала — она вечно
+ * висела «запланирована».
  */
 export async function launchScheduledCampaigns(
 	now = new Date(),
 ): Promise<{ launched: number; problems: string[] }> {
-	const dueBatches = await forEachActiveOrganization(
-		async (_orgId, tx) =>
-			tx
-				.select({
-					id: communicationCampaigns.id,
-					organizationId: communicationCampaigns.organizationId,
-				})
-				.from(communicationCampaigns)
-				.where(
-					and(
-						eq(communicationCampaigns.status, "scheduled"),
-						sql`${communicationCampaigns.scheduledAt} <= ${now}`,
-					),
+	const due = await withCrossTenantInfra((tx) =>
+		tx
+			.select({
+				id: communicationCampaigns.id,
+				organizationId: communicationCampaigns.organizationId,
+			})
+			.from(communicationCampaigns)
+			.where(
+				and(
+					eq(communicationCampaigns.status, "scheduled"),
+					sql`${communicationCampaigns.scheduledAt} <= ${now}`,
 				),
-		{ mode: "read_only" },
+			),
 	);
-	const due = dueBatches.flatMap((entry) => entry.result);
 
 	let launched = 0;
 	const problems: string[] = [];

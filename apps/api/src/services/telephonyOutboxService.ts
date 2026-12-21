@@ -17,7 +17,7 @@
 import { and, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../db/rls.js";
-import { forEachActiveOrganization } from "../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
 import {
 	auditEvents,
 	clinics,
@@ -346,8 +346,9 @@ export class TelephonyOutboxService {
 	 * Fastify endpoint handler wrapper for sub-50ms instant acknowledgment.
 	 */
 	public async handleInstantAck(
-		request: FastifyRequest<{ Params: { organizationId?: string } }>,
+		request: FastifyRequest,
 		reply: FastifyReply,
+		routeOrganizationId?: string,
 	): Promise<void> {
 		try {
 			const rawBody: unknown = request.body;
@@ -366,7 +367,15 @@ export class TelephonyOutboxService {
 				"";
 			const targetRaw = String(rawTo);
 			const targetPhone = normalizePhoneNumber(targetRaw);
-			const resolvedOrgId = await resolveWebhookOrgId(request.params.organizationId, targetPhone);
+			const paramsOrgId =
+				routeOrganizationId ??
+				(request.params &&
+				typeof request.params === "object" &&
+				"organizationId" in request.params &&
+				typeof request.params.organizationId === "string"
+					? request.params.organizationId
+					: undefined);
+			const resolvedOrgId = await resolveWebhookOrgId(paramsOrgId, targetPhone);
 
 			if (!resolvedOrgId) {
 				return reply.code(404).send({
@@ -669,33 +678,40 @@ export class TelephonyOutboxService {
 	 */
 	public async purgeDlqCall(eventId: string, organizationId?: string): Promise<boolean> {
 		try {
-			if (organizationId && UUID_REGEX.test(organizationId)) {
-				await withTenantWriteCtx(organizationId, async (tx) => {
-					await tx
-						.delete(systemBackgroundJobs)
-						.where(
-							and(
-								eq(systemBackgroundJobs.id, eventId),
-								eq(systemBackgroundJobs.organizationId, organizationId),
-							),
-						);
-				});
-			} else {
-				await forEachActiveOrganization(
-					async (orgId, tx) => {
-						await tx
-							.delete(systemBackgroundJobs)
-							.where(
-								and(
-									eq(systemBackgroundJobs.id, eventId),
-									eq(systemBackgroundJobs.organizationId, orgId),
-								),
-							);
-					},
-					{ mode: "read_write" },
-				);
+			if (!eventId || !UUID_REGEX.test(eventId)) {
+				return false;
 			}
-			return true;
+			let targetOrgId: string | null = null;
+			if (organizationId !== undefined && organizationId !== "") {
+				if (!UUID_REGEX.test(organizationId)) {
+					return false;
+				}
+				targetOrgId = organizationId;
+			} else {
+				const [job] = await withCrossTenantInfra((tx) =>
+					tx
+						.select({ organizationId: systemBackgroundJobs.organizationId })
+						.from(systemBackgroundJobs)
+						.where(eq(systemBackgroundJobs.id, eventId))
+						.limit(1),
+				);
+				targetOrgId = job?.organizationId ?? null;
+			}
+			if (!targetOrgId) {
+				return false;
+			}
+			const deleted = await withTenantWriteCtx(targetOrgId, async (tx) =>
+				tx
+					.delete(systemBackgroundJobs)
+					.where(
+						and(
+							eq(systemBackgroundJobs.id, eventId),
+							eq(systemBackgroundJobs.organizationId, targetOrgId),
+						),
+					)
+					.returning({ id: systemBackgroundJobs.id }),
+			);
+			return deleted.length > 0;
 		} catch (err) {
 			const activeLogger = this.logger || defaultStructuredLogger;
 			activeLogger.warn(

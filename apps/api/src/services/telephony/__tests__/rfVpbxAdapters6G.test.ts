@@ -6,19 +6,23 @@ import { after, before, describe, test } from "node:test";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import Fastify from "fastify";
-import { db } from "../../../db/client.js";
+import { db, type TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { communicationEvents, crmLeads, patients } from "../../../db/schema.js";
+import { communicationEvents, crmLeads, organizations, patients } from "../../../db/schema.js";
+import { clinicEncryptedSecrets, clinicSettingsV2 } from "../../../db/schema/settingsV2.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { telephonyRoutes } from "../../../routes/telephony/index.js";
 import { createDenteApiApp } from "../../../serverModules/index.js";
 import {
 	BeelineVpbxAdapter,
 	downloadRfVpbxRecordingStreamed,
 	evaluateRfVpbxPreSttSpamGuard,
+	loadRfVpbxClinicContextInTx,
 	MegafonVpbxAdapter,
 	MtsExolveAdapter,
 	normalizeRfCisPhoneE164,
 	processRfVpbxWebhookService,
+	RfVpbxConfigError,
 	RostelecomVpbxAdapter,
 	type RfVpbxProviderCode,
 	type RfVpbxServiceDeps,
@@ -1040,5 +1044,285 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 		const fullApp = await createDenteApiApp({});
 		await fullApp.ready();
 		await fullApp.close();
+	});
+
+	test("10. Eliminates O(N_orgs) VPBX webhook DoS: PG18 pre-filter, Rostelecom X-Client-ID & Sipuni user narrowing, legacy flags UNION, invalid UUID 400", async () => {
+		const orgPlain = randomUUID();
+		const orgRtkA = randomUUID();
+		const orgRtkB = randomUUID();
+		const orgSipuniA = randomUUID();
+		const orgSipuniB = randomUUID();
+		const orgLegacyMf = randomUUID();
+		const tempOrgIds = [
+			orgPlain,
+			orgRtkA,
+			orgRtkB,
+			orgSipuniA,
+			orgSipuniB,
+			orgLegacyMf,
+		];
+
+		// 10a. Invalid UUID in organizationIdHint -> 400 InvalidOrganizationId, 0 runReadTx calls
+		let readTxCalls = 0;
+		const countingRunner = (): VpbxTxRunner => ({
+			runReadTx: async <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> => {
+				readTxCalls += 1;
+				return withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, fn);
+			},
+			runWriteTx: async <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+				withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, fn),
+		});
+		const badUuidRes = await processRfVpbxWebhookService(
+			countingRunner,
+			{
+				provider: "megafon",
+				rawBodyBuffer: Buffer.from("cmd=event"),
+				parsedBody: { cmd: "event" },
+				headers: {},
+				organizationIdHint: "invalid-org-uuid",
+			},
+		);
+		assert.equal(badUuidRes.statusCode, 400);
+		assert.equal(badUuidRes.body.error, "InvalidOrganizationId");
+		assert.equal(readTxCalls, 0);
+
+		// 10b. 0 candidate orgs + global env secret -> 404, 0 runReadTx calls
+		const prevMfEnv = process.env.MEGAFON_VPBX_CRM_TOKEN;
+		process.env.MEGAFON_VPBX_CRM_TOKEN = "global-env-megafon-secret";
+		try {
+			const noCandRes = await processRfVpbxWebhookService(
+				countingRunner,
+				{
+					provider: "megafon",
+					rawBodyBuffer: Buffer.from("cmd=event&crm_token=global-env-megafon-secret"),
+					parsedBody: { cmd: "event", crm_token: "global-env-megafon-secret" },
+					headers: {},
+				},
+				{ resolveCandidateOrgIds: async () => [] },
+			);
+			assert.equal(noCandRes.statusCode, 404);
+			assert.equal(noCandRes.body.error, "VpbxWebhookTenantNotFound");
+			assert.equal(readTxCalls, 0);
+
+			// Direct factory check: allowEnvSecretFallback=false rejects global env token
+			await assert.rejects(
+				() =>
+					withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, (tx) =>
+						loadRfVpbxClinicContextInTx(tx, DEMO_SHOWCASE_ORG_ID, "megafon", {
+							allowEnvSecretFallback: false,
+						}),
+					),
+				(err: unknown) => err instanceof RfVpbxConfigError,
+			);
+		} finally {
+			if (prevMfEnv !== undefined) process.env.MEGAFON_VPBX_CRM_TOKEN = prevMfEnv;
+			else delete process.env.MEGAFON_VPBX_CRM_TOKEN;
+		}
+
+		// 10c. Foreign secret rejected with 401 and only probes provided candidates
+		const probedOrgs: string[] = [];
+		const spyRunner = (orgId: string): VpbxTxRunner => ({
+			runReadTx: async (fn) => {
+				probedOrgs.push(orgId);
+				return withTenantReadCtx(orgId, fn);
+			},
+			runWriteTx: async (fn) => withTenantWriteCtx(orgId, fn),
+		});
+		const foreignRes = await processRfVpbxWebhookService(
+			spyRunner,
+			{
+				provider: "beeline",
+				rawBodyBuffer: Buffer.from("{}"),
+				parsedBody: {},
+				headers: { "x-mpbx-api-auth-token": "wrong-foreign-token" },
+			},
+			{
+				resolveCandidateOrgIds: async () => [DEMO_SHOWCASE_ORG_ID],
+				resolveContext: createTestContextResolver(),
+			},
+		);
+		assert.equal(foreignRes.statusCode, 401);
+		assert.deepEqual(probedOrgs, [DEMO_SHOWCASE_ORG_ID]);
+
+		// 10d. Real PG18 pre-filter with Rostelecom X-Client-ID, Sipuni user, and Megafon legacy flags UNION
+		try {
+			await withCrossTenantInfra(async (tx) => {
+				for (const id of tempOrgIds) {
+					await tx.insert(organizations).values({
+						id,
+						name: `Test VPBX PreFilter ${id.slice(0, 8)}`,
+						...(id === orgLegacyMf
+							? { workspaceFeatureFlags: { megafonCrmToken: "legacy-mf-token-99" } }
+							: {}),
+					});
+				}
+			});
+			for (const [orgId, clientId] of [
+				[orgRtkA, "rtk-unique-alpha-60"],
+				[orgRtkB, "rtk-unique-beta-60"],
+			] as const) {
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await tx.insert(clinicEncryptedSecrets).values({
+						organizationId: orgId,
+						scopeType: "org",
+						scopeId: orgId,
+						secretKey: "telephony.rostelecom.client_sign_key",
+						providerGroup: "telephony",
+						encryptedPayload: "stub-rtk-ciphertext",
+						encryptionKid: "test-kid",
+						maskedHint: "***rtk",
+					});
+					await tx.insert(clinicSettingsV2).values({
+						organizationId: orgId,
+						scopeType: "org",
+						scopeId: orgId,
+						settingKey: "integrations.telephony.rostelecom.client_id",
+						valueJson: clientId,
+					});
+				});
+			}
+			for (const [orgId, sipUser] of [
+				[orgSipuniA, "sipuni-unique-alpha-60"],
+				[orgSipuniB, "sipuni-unique-beta-60"],
+			] as const) {
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await tx.insert(clinicEncryptedSecrets).values({
+						organizationId: orgId,
+						scopeType: "org",
+						scopeId: orgId,
+						secretKey: "telephony.sipuni.secret",
+						providerGroup: "telephony",
+						encryptedPayload: "stub-sipuni-ciphertext",
+						encryptionKid: "test-kid",
+						maskedHint: "***sip",
+					});
+					await tx.insert(clinicSettingsV2).values({
+						organizationId: orgId,
+						scopeType: "org",
+						scopeId: orgId,
+						settingKey: "integrations.telephony.sipuni.user_id",
+						valueJson: sipUser,
+					});
+				});
+			}
+
+			// Rostelecom X-Client-ID narrows strictly to orgRtkB
+			probedOrgs.length = 0;
+			const rtkBody = { type: "ignored_event", session_id: "rtk-prefilter-1" };
+			const rtkRaw = Buffer.from(JSON.stringify(rtkBody));
+			const rtkSign = createHash("sha256")
+				.update(`rtk-unique-beta-60${rtkRaw.toString("utf8")}${RTK_SIGN_KEY}`)
+				.digest("hex");
+			const rtkRes = await processRfVpbxWebhookService(
+				spyRunner,
+				{
+					provider: "rostelecom",
+					rawBodyBuffer: rtkRaw,
+					parsedBody: rtkBody,
+					headers: {
+						"x-client-id": "rtk-unique-beta-60",
+						"x-client-sign": rtkSign,
+					},
+				},
+				{
+					resolveContext: async (_tx, _orgId) => ({
+						providerCode: "rostelecom",
+						providerConfig: {
+							providerCode: "rostelecom",
+							clientId: "rtk-unique-beta-60",
+							clientSignKey: RTK_SIGN_KEY,
+						},
+					}),
+				},
+			);
+			assert.equal(rtkRes.statusCode, 200);
+			assert.deepEqual(probedOrgs, [orgRtkB]);
+
+			// Sipuni form-encoded `user` narrows strictly to orgSipuniA
+			probedOrgs.length = 0;
+			const sipParams = { user: "sipuni-unique-alpha-60", event: "99" };
+			const sipConcat = Object.keys(sipParams)
+				.sort()
+				.map((k) => sipParams[k as keyof typeof sipParams])
+				.join("");
+			const sipHash = createHash("md5")
+				.update(`${sipConcat}${SIPUNI_SECRET}`)
+				.digest("hex");
+			const sipRaw = Buffer.from(
+				new URLSearchParams({ ...sipParams, hash: sipHash }).toString(),
+			);
+			const sipRes = await processRfVpbxWebhookService(
+				spyRunner,
+				{
+					provider: "sipuni",
+					rawBodyBuffer: sipRaw,
+					parsedBody: {},
+					headers: { "content-type": "application/x-www-form-urlencoded" },
+				},
+				{
+					resolveContext: async () => ({
+						providerCode: "sipuni",
+						providerConfig: {
+							providerCode: "sipuni",
+							userId: "sipuni-unique-alpha-60",
+							secretKey: SIPUNI_SECRET,
+						},
+					}),
+				},
+			);
+			assert.equal(sipRes.statusCode, 200, `Expected 200 for Sipuni webhook, got ${sipRes.statusCode}: ${JSON.stringify(sipRes.body)}`);
+			assert.deepEqual(probedOrgs, [orgSipuniA]);
+
+			// Megafon UNION picks up legacy workspace_feature_flags orgLegacyMf and skips orgPlain
+			probedOrgs.length = 0;
+			const mfRaw = Buffer.from(
+				new URLSearchParams({
+					cmd: "contact",
+					phone: "+79161234567",
+					crm_token: "legacy-mf-token-99",
+				}).toString(),
+			);
+			const mfRes = await processRfVpbxWebhookService(
+				spyRunner,
+				{
+					provider: "megafon",
+					rawBodyBuffer: mfRaw,
+					parsedBody: {
+						cmd: "contact",
+						phone: "+79161234567",
+						crm_token: "legacy-mf-token-99",
+					},
+					headers: { "content-type": "application/x-www-form-urlencoded" },
+				},
+				{
+					resolveContext: async (_tx, orgId) => {
+						if (orgId === orgLegacyMf) {
+							return {
+								providerCode: "megafon",
+								providerConfig: {
+									providerCode: "megafon",
+									crmToken: "legacy-mf-token-99",
+								},
+							};
+						}
+						throw new RfVpbxConfigError("megafon", "not configured");
+					},
+				},
+			);
+			assert.equal(mfRes.statusCode, 200);
+			assert.equal(probedOrgs.includes(orgPlain), false, "Org without Megafon secret must not be probed");
+			assert.equal(probedOrgs.includes(orgLegacyMf), true, "Org with legacy workspace_feature_flags secret must be probed");
+		} finally {
+			for (const id of tempOrgIds) {
+				await withTenantWriteCtx(id, async (tx) => {
+					await tx.delete(communicationEvents).where(eq(communicationEvents.organizationId, id));
+					await tx.delete(clinicSettingsV2).where(eq(clinicSettingsV2.organizationId, id));
+					await tx
+						.delete(clinicEncryptedSecrets)
+						.where(eq(clinicEncryptedSecrets.organizationId, id));
+					await tx.delete(organizations).where(eq(organizations.id, id));
+				});
+			}
+		}
 	});
 });

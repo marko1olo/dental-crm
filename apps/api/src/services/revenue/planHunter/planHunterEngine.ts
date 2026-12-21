@@ -11,9 +11,9 @@ import {
 	type AutopilotSequenceKind,
 	type AutopilotSequenceStatus,
 } from "@dental/shared";
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import {
 	appointments,
 	autopilotSequences,
@@ -417,7 +417,12 @@ export async function tickDueAutopilotSequences(
 							stopReason: "patient_archived_or_merged",
 							updatedAt: now,
 						})
-						.where(eq(autopilotSequences.id, seq.id));
+						.where(
+							and(
+								eq(autopilotSequences.organizationId, orgId),
+								eq(autopilotSequences.id, seq.id),
+							),
+						);
 					report.stopped += 1;
 					continue;
 				}
@@ -445,7 +450,12 @@ export async function tickDueAutopilotSequences(
 							stopReason: "marketing_consent_revoked",
 							updatedAt: now,
 						})
-						.where(eq(autopilotSequences.id, seq.id));
+						.where(
+							and(
+								eq(autopilotSequences.organizationId, orgId),
+								eq(autopilotSequences.id, seq.id),
+							),
+						);
 					report.stopped += 1;
 					continue;
 				}
@@ -478,7 +488,12 @@ export async function tickDueAutopilotSequences(
 							stopReason: "appointment_booked",
 							updatedAt: now,
 						})
-						.where(eq(autopilotSequences.id, seq.id));
+						.where(
+							and(
+								eq(autopilotSequences.organizationId, orgId),
+								eq(autopilotSequences.id, seq.id),
+							),
+						);
 					report.converted += 1;
 					continue;
 				}
@@ -504,7 +519,12 @@ export async function tickDueAutopilotSequences(
 								stopReason: `plan_status_${plan?.status ?? "deleted"}`,
 								updatedAt: now,
 							})
-							.where(eq(autopilotSequences.id, seq.id));
+							.where(
+								and(
+									eq(autopilotSequences.organizationId, orgId),
+									eq(autopilotSequences.id, seq.id),
+								),
+							);
 						if (plan?.status === "Completed") report.converted += 1;
 						else report.stopped += 1;
 						continue;
@@ -534,7 +554,12 @@ export async function tickDueAutopilotSequences(
 							snoozeUntil,
 							updatedAt: now,
 						})
-						.where(eq(autopilotSequences.id, seq.id));
+						.where(
+							and(
+								eq(autopilotSequences.organizationId, orgId),
+								eq(autopilotSequences.id, seq.id),
+							),
+						);
 					report.snoozed += 1;
 					continue;
 				}
@@ -609,7 +634,12 @@ export async function tickDueAutopilotSequences(
 								stopReason: gateRes.blockedReason.slice(0, 200),
 								updatedAt: now,
 							})
-							.where(eq(autopilotSequences.id, item.seq.id));
+							.where(
+								and(
+									eq(autopilotSequences.organizationId, orgId),
+									eq(autopilotSequences.id, item.seq.id),
+								),
+							);
 						report.stopped += 1;
 					} else {
 						await tx
@@ -618,7 +648,12 @@ export async function tickDueAutopilotSequences(
 								nextStepAt: new Date(now.getTime() + 6 * 60 * 60 * 1000),
 								updatedAt: now,
 							})
-							.where(eq(autopilotSequences.id, item.seq.id));
+							.where(
+								and(
+									eq(autopilotSequences.organizationId, orgId),
+									eq(autopilotSequences.id, item.seq.id),
+								),
+							);
 						report.skipped += 1;
 					}
 					return;
@@ -633,7 +668,12 @@ export async function tickDueAutopilotSequences(
 							nextStepAt: null,
 							updatedAt: now,
 						})
-						.where(eq(autopilotSequences.id, item.seq.id));
+						.where(
+							and(
+								eq(autopilotSequences.organizationId, orgId),
+								eq(autopilotSequences.id, item.seq.id),
+							),
+						);
 				} else {
 					await tx
 						.update(autopilotSequences)
@@ -642,7 +682,12 @@ export async function tickDueAutopilotSequences(
 							nextStepAt: new Date(now.getTime() + delayMs),
 							updatedAt: now,
 						})
-						.where(eq(autopilotSequences.id, item.seq.id));
+						.where(
+							and(
+								eq(autopilotSequences.organizationId, orgId),
+								eq(autopilotSequences.id, item.seq.id),
+							),
+						);
 				}
 				report.advanced += 1;
 			});
@@ -652,11 +697,24 @@ export async function tickDueAutopilotSequences(
 	if (organizationId) {
 		await processOrg(organizationId);
 	} else {
-		const orgIds: string[] = [];
-		await forEachActiveOrganization(async (orgId) => {
-			orgIds.push(orgId);
-		}, { mode: "read_only" });
-		for (const orgId of orgIds) {
+		const dueOrgs = await withCrossTenantInfra((tx) =>
+			tx
+				.selectDistinct({ organizationId: autopilotSequences.organizationId })
+				.from(autopilotSequences)
+				.where(
+					or(
+						and(
+							eq(autopilotSequences.status, "active"),
+							lte(autopilotSequences.nextStepAt, now),
+						),
+						and(
+							eq(autopilotSequences.status, "snoozed"),
+							lte(autopilotSequences.snoozeUntil, now),
+						),
+					),
+				),
+		);
+		for (const { organizationId: orgId } of dueOrgs) {
 			try {
 				await processOrg(orgId);
 			} catch (err: unknown) {

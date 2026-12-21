@@ -13,9 +13,10 @@ import { generateUuidV7 } from "@dental/shared";
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { onTenantTxCommit } from "../../../db/rls.js";
-import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { communicationEvents, crmLeads, patients } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
+import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { CallerLookupService } from "../callerLookupService.js";
 import { MissedCallService } from "../missedCallService.js";
@@ -34,10 +35,15 @@ import { TaskQueueService } from "../../tasks/TaskQueueService.js";
 import {
 	createRfVpbxAdapter,
 	loadRfVpbxClinicContextInTx,
+	RF_VPBX_LEGACY_FLAG_SECRET_KEYS,
+	RF_VPBX_WEBHOOK_SECRET_KEYS,
 	type ResolvedClinicRfVpbxContext,
 } from "./rfVpbxFactory.js";
 import {
 	type IRfVpbxProviderAdapter,
+	isPlainRecord,
+	readHeaderCaseInsensitive,
+	readStringProp,
 	RfVpbxConfigError,
 	RfVpbxGatewayError,
 	type RfVpbxProviderCode,
@@ -63,6 +69,12 @@ export interface RfVpbxServiceDeps {
 				organizationId: string,
 				providerCode: RfVpbxProviderCode,
 		  ) => Promise<ResolvedClinicRfVpbxContext>)
+		| undefined;
+	readonly resolveCandidateOrgIds?:
+		| ((
+				providerCode: RfVpbxProviderCode,
+				input: ProcessRfVpbxWebhookInput,
+		  ) => Promise<readonly string[]>)
 		| undefined;
 	readonly createAdapter?:
 		| ((ctx: ResolvedClinicRfVpbxContext) => IRfVpbxProviderAdapter)
@@ -103,6 +115,148 @@ export interface ProcessRfVpbxWebhookOutput {
 	readonly body: Record<string, unknown>;
 }
 
+function extractSipuniUserHint(input: ProcessRfVpbxWebhookInput): string | undefined {
+	const fromBody = readStringProp(input.parsedBody, ["user"]);
+	if (fromBody) return fromBody;
+	if (input.rawBodyBuffer.length > 0) {
+		const rawStr = input.rawBodyBuffer.toString("utf8").trim();
+		if (rawStr.length > 0 && !rawStr.startsWith("{") && !rawStr.startsWith("<") && rawStr.includes("=")) {
+			const userVal = new URLSearchParams(rawStr).get("user")?.trim();
+			if (userVal) return userVal;
+		}
+	}
+	if (input.query) {
+		return readStringProp(input.query, ["user"]);
+	}
+	return undefined;
+}
+
+function buildLegacyFlagNonEmptySql(
+	alias: ReturnType<typeof sql.raw>,
+	keys: readonly string[],
+) {
+	const clauses = keys.map(
+		(key) => sql`(
+			nullif(btrim(${alias}.workspace_feature_flags ->> ${key}), '') IS NOT NULL
+			OR nullif(btrim(${alias}.workspace_feature_flags -> 'telephony' ->> ${key}), '') IS NOT NULL
+			OR nullif(btrim(${alias}.workspace_feature_flags -> 'telephonySettings' ->> ${key}), '') IS NOT NULL
+		)`,
+	);
+	return sql.join(clauses, sql` OR `);
+}
+
+function buildLegacyFlagEqualsSql(
+	alias: ReturnType<typeof sql.raw>,
+	keys: readonly string[],
+	expected: string,
+) {
+	const clauses = keys.map(
+		(key) => sql`(
+			btrim(${alias}.workspace_feature_flags ->> ${key}) = ${expected}
+			OR btrim(${alias}.workspace_feature_flags -> 'telephony' ->> ${key}) = ${expected}
+			OR btrim(${alias}.workspace_feature_flags -> 'telephonySettings' ->> ${key}) = ${expected}
+		)`,
+	);
+	return sql.join(clauses, sql` OR `);
+}
+
+async function resolveVpbxWebhookCandidateOrgIds(
+	input: ProcessRfVpbxWebhookInput,
+): Promise<string[]> {
+	const secretKeys = RF_VPBX_WEBHOOK_SECRET_KEYS[input.provider];
+	const legacyFlagKeys = RF_VPBX_LEGACY_FLAG_SECRET_KEYS[input.provider];
+	const secretKeySqlList = sql.join(
+		secretKeys.map((key) => sql`${key}`),
+		sql`, `,
+	);
+	const legacySecretPredicate = buildLegacyFlagNonEmptySql(sql.raw("o"), legacyFlagKeys);
+
+	const narrowingSpec =
+		input.provider === "rostelecom"
+			? {
+					settingKey: "integrations.telephony.rostelecom.client_id",
+					vaultKey: "telephony.rostelecom.client_id",
+					legacyKeys: ["rostelecomClientId"] as const,
+					value: readHeaderCaseInsensitive(input.headers, "x-client-id"),
+				}
+			: input.provider === "sipuni"
+				? {
+						settingKey: "integrations.telephony.sipuni.user_id",
+						vaultKey: "telephony.sipuni.user",
+						legacyKeys: ["sipuniUser", "sipuniUserId"] as const,
+						value: extractSipuniUserHint(input),
+					}
+				: null;
+
+	const whereNarrowing =
+		narrowingSpec && narrowingSpec.value
+			? sql`WHERE (
+				EXISTS (
+					SELECT 1
+					FROM clinic_settings_v2 s
+					WHERE s.organization_id = cand.organization_id
+						AND s.setting_key = ${narrowingSpec.settingKey}
+						AND jsonb_typeof(s.value_json) IN ('string', 'number')
+						AND btrim(s.value_json #>> '{}') = ${narrowingSpec.value}
+				)
+				OR (
+					NOT EXISTS (
+						SELECT 1
+						FROM clinic_settings_v2 s2
+						WHERE s2.organization_id = cand.organization_id
+							AND s2.setting_key = ${narrowingSpec.settingKey}
+							AND jsonb_typeof(s2.value_json) IN ('string', 'number')
+							AND nullif(btrim(s2.value_json #>> '{}'), '') IS NOT NULL
+					)
+					AND (
+						EXISTS (
+							SELECT 1
+							FROM clinic_encrypted_secrets ces_id
+							WHERE ces_id.organization_id = cand.organization_id
+								AND ces_id.secret_key = ${narrowingSpec.vaultKey}
+								AND btrim(ces_id.encrypted_payload) <> ''
+						)
+						OR EXISTS (
+							SELECT 1
+							FROM organizations oid
+							WHERE oid.id = cand.organization_id
+								AND (${buildLegacyFlagEqualsSql(sql.raw("oid"), narrowingSpec.legacyKeys, narrowingSpec.value)})
+						)
+					)
+				)
+			)`
+			: sql``;
+
+	return withCrossTenantInfra(async (tx) => {
+		const res = await tx.execute(sql`
+			SELECT DISTINCT cand.organization_id AS organization_id
+			FROM (
+				SELECT ces.organization_id AS organization_id
+				FROM clinic_encrypted_secrets ces
+				WHERE ces.secret_key IN (${secretKeySqlList})
+					AND btrim(ces.encrypted_payload) <> ''
+				UNION
+				SELECT o.id AS organization_id
+				FROM organizations o
+				WHERE (${legacySecretPredicate})
+			) AS cand
+			${whereNarrowing}
+			ORDER BY cand.organization_id ASC
+		`);
+		const ids: string[] = [];
+		for (const row of res.rows) {
+			if (
+				isPlainRecord(row) &&
+				typeof row.organization_id === "string" &&
+				isValidUuid(row.organization_id)
+			) {
+				ids.push(row.organization_id);
+			}
+		}
+		return ids;
+	});
+}
+
 async function resolveVerifiedVpbxOrg(
 	txRunnerFactory: (orgId: string) => VpbxTxRunner,
 	input: ProcessRfVpbxWebhookInput,
@@ -115,13 +269,14 @@ async function resolveVerifiedVpbxOrg(
 	  }
 	| {
 			readonly ok: false;
-			readonly statusCode: 401 | 404 | 501;
+			readonly statusCode: 400 | 401 | 404 | 501;
 			readonly error: string;
 			readonly message: string;
 	  }
 > {
 	const tryOrg = async (
 		orgId: string,
+		allowEnvSecretFallback: boolean,
 	): Promise<{
 		readonly matched: boolean;
 		readonly adapter?: IRfVpbxProviderAdapter | undefined;
@@ -134,6 +289,7 @@ async function resolveVerifiedVpbxOrg(
 					? deps.resolveContext(tx, orgId, input.provider)
 					: loadRfVpbxClinicContextInTx(tx, orgId, input.provider, {
 							transport: deps.transport,
+							allowEnvSecretFallback,
 						}),
 			);
 			const adapter = deps.createAdapter
@@ -163,7 +319,15 @@ async function resolveVerifiedVpbxOrg(
 
 	const hintedOrgId = input.organizationIdHint?.trim();
 	if (hintedOrgId) {
-		const check = await tryOrg(hintedOrgId);
+		if (!isValidUuid(hintedOrgId)) {
+			return {
+				ok: false,
+				statusCode: 400,
+				error: "InvalidOrganizationId",
+				message: "Некорректный идентификатор организации в запросе вебхука.",
+			};
+		}
+		const check = await tryOrg(hintedOrgId, true);
 		if (check.matched && check.adapter) {
 			return { ok: true, organizationId: hintedOrgId, adapter: check.adapter };
 		}
@@ -177,16 +341,23 @@ async function resolveVerifiedVpbxOrg(
 		};
 	}
 
-	const orgEntries = await forEachActiveOrganization(async (orgId) => orgId, {
-		mode: "read_only",
-	});
+	// Single indexed cross-tenant pre-filter: only clinics with a vault secret,
+	// legacy workspace_feature_flags secret, and (for Rostelecom/Sipuni) matching
+	// client_id / user_id are verified inside runner.runReadTx(orgId).
+	const rawCandidateOrgIds = deps.resolveCandidateOrgIds
+		? await deps.resolveCandidateOrgIds(input.provider, input)
+		: await resolveVpbxWebhookCandidateOrgIds(input);
+	const candidateOrgIds = [
+		...new Set(rawCandidateOrgIds.map((id) => id.trim()).filter(isValidUuid)),
+	];
+
 	let sawAuthFailure = false;
-	for (const entry of orgEntries) {
-		const check = await tryOrg(entry.result);
+	for (const orgId of candidateOrgIds) {
+		const check = await tryOrg(orgId, false);
 		if (check.matched && check.adapter) {
 			return {
 				ok: true,
-				organizationId: entry.result,
+				organizationId: orgId,
 				adapter: check.adapter,
 			};
 		}

@@ -4,9 +4,9 @@
  * transactional message enqueueing, outbox batch processing, and CommunicationsDispatcher facade.
  */
 
-import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
 import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
@@ -416,7 +416,12 @@ export async function processRow(
 					lastErrorMessage: null,
 					updatedAt: now,
 				})
-				.where(eq(communicationOutbox.id, row.id));
+				.where(
+					and(
+						eq(communicationOutbox.organizationId, row.organizationId),
+						eq(communicationOutbox.id, row.id),
+					),
+				);
 
 			if (row.taskId) {
 				await tx
@@ -425,7 +430,12 @@ export async function processRow(
 						status: "sent",
 						lastEventAt: now,
 					})
-					.where(eq(communicationTasks.id, row.taskId));
+					.where(
+						and(
+							eq(communicationTasks.organizationId, row.organizationId),
+							eq(communicationTasks.id, row.taskId),
+						),
+					);
 			}
 		});
 
@@ -461,7 +471,12 @@ export async function processRow(
 					lastErrorMessage: outcome.errorMessage,
 					updatedAt: now,
 				})
-				.where(eq(communicationOutbox.id, row.id)),
+				.where(
+					and(
+						eq(communicationOutbox.organizationId, row.organizationId),
+						eq(communicationOutbox.id, row.id),
+					),
+				),
 		);
 		return "retried";
 	}
@@ -540,7 +555,12 @@ export async function processRow(
 									lastErrorMessage: `Каскад доставки: сбой канала ${channel} (${outcome.errorMessage ?? "ошибка"}), эскалация на ${nextChannel}`,
 									updatedAt: now,
 								})
-								.where(eq(communicationOutbox.id, row.id)),
+								.where(
+									and(
+										eq(communicationOutbox.organizationId, row.organizationId),
+										eq(communicationOutbox.id, row.id),
+									),
+								),
 						);
 						return "retried";
 					}
@@ -561,7 +581,12 @@ export async function processRow(
 				lastErrorMessage: outcome.errorMessage,
 				updatedAt: now,
 			})
-			.where(eq(communicationOutbox.id, row.id));
+			.where(
+				and(
+					eq(communicationOutbox.organizationId, row.organizationId),
+					eq(communicationOutbox.id, row.id),
+				),
+			);
 
 		if (row.taskId) {
 			await tx
@@ -571,7 +596,12 @@ export async function processRow(
 					lastErrorMessage: outcome.errorMessage ?? outcome.errorClass,
 					lastEventAt: now,
 				})
-				.where(eq(communicationTasks.id, row.taskId));
+				.where(
+					and(
+						eq(communicationTasks.organizationId, row.organizationId),
+						eq(communicationTasks.id, row.taskId),
+					),
+				);
 		}
 	});
 
@@ -588,43 +618,34 @@ export async function listOutboxOrganizations(
 	stuckLockMinutes: number,
 ): Promise<string[]> {
 	const stuckThreshold = new Date(now.getTime() - stuckLockMinutes * 60_000);
-	const orgDue = await forEachActiveOrganization(
-		async (orgId, tx) => {
-			const [row] = await tx
-				.select({
-					earliestAttemptAt: sql<Date | string | null>`min(${communicationOutbox.nextAttemptAt})`,
-				})
-				.from(communicationOutbox)
-				.where(
+	// Single pre-tenant scan via communication_outbox_status_next_attempt_idx
+	// instead of O(N_orgs) set_config + SELECT sweeps every 30s.
+	const rows = await withCrossTenantInfra((tx) =>
+		tx
+			.select({
+				organizationId: communicationOutbox.organizationId,
+				earliestAttemptAt: sql<Date | string | null>`min(${communicationOutbox.nextAttemptAt})`,
+			})
+			.from(communicationOutbox)
+			.where(
+				or(
 					and(
-						eq(communicationOutbox.organizationId, orgId),
+						eq(communicationOutbox.status, "queued" as const),
+						lte(communicationOutbox.nextAttemptAt, now),
+					),
+					and(
+						eq(communicationOutbox.status, "sending" as const),
 						or(
-							eq(communicationOutbox.status, "queued" as const),
-							and(
-								eq(communicationOutbox.status, "sending" as const),
-								or(
-									lt(communicationOutbox.lockedAt, stuckThreshold),
-									sql`${communicationOutbox.lockedAt} IS NULL`,
-								),
-							),
+							lt(communicationOutbox.lockedAt, stuckThreshold),
+							isNull(communicationOutbox.lockedAt),
 						),
 					),
-				)
-				.having(sql`count(*) > 0`);
-			return row ? { orgId, earliestAttemptAt: row.earliestAttemptAt } : null;
-		},
-		{ mode: "read_only" },
+				),
+			)
+			.groupBy(communicationOutbox.organizationId)
+			.orderBy(sql`min(${communicationOutbox.nextAttemptAt}) ASC NULLS FIRST`),
 	);
-	return orgDue
-		.map((entry) => entry.result)
-		.filter((item): item is { orgId: string; earliestAttemptAt: Date | string | null } => item !== null)
-		.sort((a, b) => {
-			if (a.earliestAttemptAt === null && b.earliestAttemptAt === null) return 0;
-			if (a.earliestAttemptAt === null) return -1;
-			if (b.earliestAttemptAt === null) return 1;
-			return new Date(a.earliestAttemptAt).getTime() - new Date(b.earliestAttemptAt).getTime();
-		})
-		.map((item) => item.orgId);
+	return rows.map((row) => row.organizationId);
 }
 
 /**
@@ -680,20 +701,19 @@ export async function dispatchForOrganization(input: {
 	}
 
 	for (const [organizationId, rows] of byOrganization) {
-		const [credentials, settings, autopilotEnabled, smsQuota] = await Promise.all([
-			resolveChannelCredentials(organizationId),
-			resolveCommunicationSettings(organizationId),
-			isAutopilotMasterEnabled(organizationId),
-			withTenantReadCtx(organizationId, (tx) =>
-				getDailySmsQuota(organizationId, tx, now),
-			).catch((err: unknown) => {
-				logger.warn(
-					{ err: safeLogError(err), organizationId },
-					"[dispatchForOrganization] Failed to load daily SMS quota, defaulting to limit",
-				);
-				return { remaining: 300 };
-			}),
-		]);
+		// Sequential reads: nested withTenantReadCtx reuses the same ALS tx client.
+		const credentials = await resolveChannelCredentials(organizationId);
+		const settings = await resolveCommunicationSettings(organizationId);
+		const autopilotEnabled = await isAutopilotMasterEnabled(organizationId);
+		const smsQuota = await withTenantReadCtx(organizationId, (tx) =>
+			getDailySmsQuota(organizationId, tx, now),
+		).catch((err: unknown) => {
+			logger.warn(
+				{ err: safeLogError(err), organizationId },
+				"[dispatchForOrganization] Failed to load daily SMS quota, defaulting to limit",
+			);
+			return { remaining: 300 };
+		});
 		const patientIds = [
 			...new Set(
 				rows
@@ -701,10 +721,8 @@ export async function dispatchForOrganization(input: {
 					.filter((id): id is string => Boolean(id)),
 			),
 		];
-		const [consents, sentToday] = await Promise.all([
-			loadConsents(organizationId, patientIds),
-			countSentToday(organizationId, patientIds, now),
-		]);
+		const consents = await loadConsents(organizationId, patientIds);
+		const sentToday = await countSentToday(organizationId, patientIds, now);
 
 		const context: ProcessRowContext = {
 			credentials,
@@ -772,7 +790,12 @@ export async function dispatchForOrganization(input: {
 							lastErrorMessage: errorMessage,
 							updatedAt: now,
 						})
-						.where(inArray(communicationOutbox.id, ids)),
+						.where(
+							and(
+								eq(communicationOutbox.organizationId, organizationId),
+								inArray(communicationOutbox.id, ids),
+							),
+						),
 				);
 			}
 		}
@@ -792,7 +815,10 @@ export async function dispatchDueMessages(
 	options: DispatchOptions = {},
 ): Promise<DispatchReport> {
 	const now = options.now ?? new Date();
-	const batchSize = Math.max(1, Math.min(200, options.batchSize ?? 25));
+	const batchSize =
+		options.batchSize === 0
+			? 0
+			: Math.max(1, Math.min(200, options.batchSize ?? 25));
 	const workerId = options.workerId ?? `api:${process.pid}`;
 	const stuckLockMinutes = Math.max(1, options.stuckLockMinutes ?? 10);
 
@@ -833,6 +859,9 @@ export async function dispatchDueMessages(
 		report.awaitingRetry += orgReport.awaitingRetry;
 		report.awaitingSchedule += orgReport.awaitingSchedule;
 		budget -= orgReport.claimed;
+		if (!options.organizationId && batchSize > 0 && budget <= 0) {
+			break;
+		}
 	}
 
 	return report;

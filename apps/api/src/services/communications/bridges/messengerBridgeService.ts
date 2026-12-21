@@ -9,7 +9,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { onTenantTxCommit } from "../../../db/rls.js";
 import {
@@ -18,14 +18,17 @@ import {
 	patientCommunicationConsents,
 	patients,
 } from "../../../db/schema.js";
-import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
+import { clinicEncryptedSecrets } from "../../../db/schema/settingsV2.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
+import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { applyReceipts, type ParsedReceipt } from "../deliveryReceipts.js";
 import type { CommunicationChannelCode } from "../types.js";
 import {
 	createMessengerBridgeAdapter,
 	loadClinicMessengerBridgeContextInTx,
+	MESSENGER_BRIDGE_WEBHOOK_SECRET_KEYS,
 	type ResolvedClinicMessengerBridgeContext,
 } from "./messengerBridgeFactory.js";
 import {
@@ -405,7 +408,7 @@ export interface ProcessBridgeWebhookInput {
 }
 
 export interface ProcessBridgeWebhookOutput {
-	readonly statusCode: 200 | 401 | 404 | 501;
+	readonly statusCode: 200 | 400 | 401 | 404 | 501;
 	readonly body: Record<string, unknown>;
 }
 
@@ -419,25 +422,55 @@ export type VerifyBridgeWebhookResult =
 	| VerifiedBridgeWebhookContext
 	| {
 			readonly ok: false;
-			readonly statusCode: 401 | 404 | 501;
+			readonly statusCode: 400 | 401 | 404 | 501;
 			readonly error: string;
 			readonly message: string;
 	  };
 
+export interface BridgeWebhookLookupDeps extends MessengerBridgeServiceDeps {
+	readonly resolveOrganizationIdOverride?:
+		| ((
+				provider: MessengerBridgeProviderCode,
+				parsedBody: Record<string, unknown>,
+		  ) => Promise<string | null>)
+		| undefined;
+	readonly resolveCandidateOrgIds?:
+		| ((
+				provider: MessengerBridgeProviderCode,
+				input: ProcessBridgeWebhookInput,
+		  ) => Promise<readonly string[]>)
+		| undefined;
+}
+
+async function resolveBridgeWebhookCandidateOrgIds(
+	provider: MessengerBridgeProviderCode,
+): Promise<string[]> {
+	const secretKey = MESSENGER_BRIDGE_WEBHOOK_SECRET_KEYS[provider];
+	return withCrossTenantInfra(async (tx) => {
+		const rows = await tx
+			.selectDistinct({
+				organizationId: clinicEncryptedSecrets.organizationId,
+			})
+			.from(clinicEncryptedSecrets)
+			.where(
+				and(
+					eq(clinicEncryptedSecrets.secretKey, secretKey),
+					sql`btrim(${clinicEncryptedSecrets.encryptedPayload}) <> ''`,
+				),
+			)
+			.orderBy(asc(clinicEncryptedSecrets.organizationId));
+		return rows.map((row) => row.organizationId);
+	});
+}
+
 export async function verifyBridgeWebhookSignature(
 	txRunnerFactory: (orgId: string) => BridgeTxRunner,
 	input: ProcessBridgeWebhookInput,
-	deps: MessengerBridgeServiceDeps & {
-		readonly resolveOrganizationIdOverride?:
-			| ((
-					provider: MessengerBridgeProviderCode,
-					parsedBody: Record<string, unknown>,
-			  ) => Promise<string | null>)
-			| undefined;
-	},
+	deps: BridgeWebhookLookupDeps = {},
 ): Promise<VerifyBridgeWebhookResult> {
 	const tryOrg = async (
 		orgId: string,
+		allowEnvWebhookSecretFallback: boolean,
 	): Promise<{
 		readonly matched: boolean;
 		readonly adapter?: IMessengerBridgeAdapter | undefined;
@@ -450,6 +483,7 @@ export async function verifyBridgeWebhookSignature(
 					? deps.resolveContext(tx, orgId, input.provider)
 					: loadClinicMessengerBridgeContextInTx(tx, orgId, input.provider, {
 							transport: deps.transport,
+							allowEnvWebhookSecretFallback,
 						}),
 			);
 			const adapter = deps.createAdapter
@@ -483,14 +517,24 @@ export async function verifyBridgeWebhookSignature(
 	const hintedOrgId =
 		input.organizationIdHint?.trim() ||
 		(deps.resolveOrganizationIdOverride
-			? await deps.resolveOrganizationIdOverride(
-					input.provider,
-					input.parsedBody,
-				)
-			: null);
+			? (
+					await deps.resolveOrganizationIdOverride(
+						input.provider,
+						input.parsedBody,
+					)
+				)?.trim() || ""
+			: "");
 
 	if (hintedOrgId) {
-		const check = await tryOrg(hintedOrgId);
+		if (!isValidUuid(hintedOrgId)) {
+			return {
+				ok: false,
+				statusCode: 400,
+				error: "InvalidOrganizationId",
+				message: "Некорректный идентификатор организации в запросе вебхука.",
+			};
+		}
+		const check = await tryOrg(hintedOrgId, true);
 		if (check.matched && check.adapter) {
 			return { ok: true, organizationId: hintedOrgId, adapter: check.adapter };
 		}
@@ -506,16 +550,22 @@ export async function verifyBridgeWebhookSignature(
 		};
 	}
 
-	const orgIds = await forEachActiveOrganization(async (orgId) => orgId, {
-		mode: "read_only",
-	});
+	// Single indexed cross-tenant pre-filter: only orgs with a stored provider
+	// webhook secret row are probed inside runner.runReadTx(orgId).
+	// Global env secrets are explicitly disabled here so multi-tenant traffic
+	// without organizationIdHint can never authenticate against an arbitrary clinic.
+	const rawCandidateOrgIds = deps.resolveCandidateOrgIds
+		? await deps.resolveCandidateOrgIds(input.provider, input)
+		: await resolveBridgeWebhookCandidateOrgIds(input.provider);
+	const candidateOrgIds = [...new Set(rawCandidateOrgIds.map((id) => id.trim()).filter(isValidUuid))];
+
 	let sawAuthFailure = false;
-	for (const entry of orgIds) {
-		const check = await tryOrg(entry.result);
+	for (const orgId of candidateOrgIds) {
+		const check = await tryOrg(orgId, false);
 		if (check.matched && check.adapter) {
 			return {
 				ok: true,
-				organizationId: entry.result,
+				organizationId: orgId,
 				adapter: check.adapter,
 			};
 		}
@@ -539,13 +589,7 @@ export async function verifyBridgeWebhookSignature(
 			};
 }
 
-export interface ProcessBridgeWebhookDeps extends MessengerBridgeServiceDeps {
-	readonly resolveOrganizationIdOverride?:
-		| ((
-				provider: MessengerBridgeProviderCode,
-				parsedBody: Record<string, unknown>,
-		  ) => Promise<string | null>)
-		| undefined;
+export interface ProcessBridgeWebhookDeps extends BridgeWebhookLookupDeps {
 	readonly applyReceiptsFn?:
 		| ((receipts: readonly ParsedReceipt[]) => Promise<unknown>)
 		| undefined;

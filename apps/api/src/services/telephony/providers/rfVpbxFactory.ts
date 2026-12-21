@@ -141,6 +141,30 @@ export function createRfVpbxAdapter(
 	}
 }
 
+export const RF_VPBX_WEBHOOK_SECRET_KEYS: Readonly<
+	Record<RfVpbxProviderCode, readonly string[]>
+> = {
+	megafon: ["telephony.megafon.crm_token"],
+	beeline: ["telephony.beeline.api_token"],
+	mts_exolve: [
+		"telephony.mts_exolve.api_key",
+		"integrations.telephony.api_key",
+		"telephony.mts_exolve.webhook_secret",
+	],
+	sipuni: ["telephony.sipuni.secret"],
+	rostelecom: ["telephony.rostelecom.client_sign_key"],
+};
+
+export const RF_VPBX_LEGACY_FLAG_SECRET_KEYS: Readonly<
+	Record<RfVpbxProviderCode, readonly string[]>
+> = {
+	megafon: ["megafonCrmToken", "crmToken", "telephonyWebhookSecret"],
+	beeline: ["beelineApiToken", "telephonyWebhookSecret"],
+	mts_exolve: ["mtsExolveApiKey", "mtsExolveSecret", "telephonyWebhookSecret"],
+	sipuni: ["sipuniSecret", "telephonyWebhookSecret"],
+	rostelecom: ["rostelecomSignKey", "rostelecomClientSignKey"],
+};
+
 /**
  * Loads non-secret VPBX config (`clinicSettingsV2`) and encrypted credentials
  * (`clinicSecretVaultService` / `workspaceFeatureFlags` / env) inside an active READ ONLY TX.
@@ -151,8 +175,10 @@ export async function loadRfVpbxClinicContextInTx(
 	providerCode: RfVpbxProviderCode,
 	options: {
 		readonly transport?: VpbxHttpTransportOptions | undefined;
+		readonly allowEnvSecretFallback?: boolean | undefined;
 	} = {},
 ): Promise<ResolvedClinicRfVpbxContext> {
+	const allowEnvSecretFallback = options.allowEnvSecretFallback ?? true;
 	const [settingRows, orgRows] = await Promise.all([
 		tx
 			.select({
@@ -199,8 +225,10 @@ export async function loadRfVpbxClinicContextInTx(
 		const crmToken =
 			(await readOptionalVaultSecret(tx, organizationId, "telephony.megafon.crm_token")) ??
 			readFlagStr(legacyFlags, ["megafonCrmToken", "crmToken", "telephonyWebhookSecret"]) ??
-			process.env.MEGAFON_VPBX_CRM_TOKEN?.trim() ??
-			process.env.MEGAFON_CRM_TOKEN?.trim() ??
+			(allowEnvSecretFallback
+				? (process.env.MEGAFON_VPBX_CRM_TOKEN?.trim() ||
+					process.env.MEGAFON_CRM_TOKEN?.trim())
+				: undefined) ??
 			"";
 		if (!crmToken) {
 			throw new RfVpbxConfigError(
@@ -231,8 +259,10 @@ export async function loadRfVpbxClinicContextInTx(
 		const apiToken =
 			(await readOptionalVaultSecret(tx, organizationId, "telephony.beeline.api_token")) ??
 			readFlagStr(legacyFlags, ["beelineApiToken", "telephonyWebhookSecret"]) ??
-			process.env.BEELINE_OATS_API_TOKEN?.trim() ??
-			process.env.BEELINE_VPBX_TOKEN?.trim() ??
+			(allowEnvSecretFallback
+				? (process.env.BEELINE_OATS_API_TOKEN?.trim() ||
+					process.env.BEELINE_VPBX_TOKEN?.trim())
+				: undefined) ??
 			"";
 		if (!apiToken) {
 			throw new RfVpbxConfigError(
@@ -264,14 +294,18 @@ export async function loadRfVpbxClinicContextInTx(
 			(await readOptionalVaultSecret(tx, organizationId, "telephony.mts_exolve.api_key")) ??
 			(await readOptionalVaultSecret(tx, organizationId, "integrations.telephony.api_key")) ??
 			readFlagStr(legacyFlags, ["mtsExolveApiKey", "mtsExolveSecret"]) ??
-			process.env.MTS_EXOLVE_API_KEY?.trim() ??
-			process.env.EXOLVE_API_KEY?.trim() ??
+			(allowEnvSecretFallback
+				? (process.env.MTS_EXOLVE_API_KEY?.trim() ||
+					process.env.EXOLVE_API_KEY?.trim())
+				: undefined) ??
 			"";
 		const webhookSecret =
 			(await readOptionalVaultSecret(tx, organizationId, "telephony.mts_exolve.webhook_secret")) ??
 			readFlagStr(legacyFlags, ["mtsExolveSecret", "telephonyWebhookSecret"]) ??
-			process.env.MTS_EXOLVE_WEBHOOK_SECRET?.trim() ??
-			process.env.EXOLVE_API_SECRET?.trim();
+			(allowEnvSecretFallback
+				? (process.env.MTS_EXOLVE_WEBHOOK_SECRET?.trim() ||
+					process.env.EXOLVE_API_SECRET?.trim())
+				: undefined);
 		const effectiveApiKey = apiKey || webhookSecret || "";
 		if (!effectiveApiKey) {
 			throw new RfVpbxConfigError(
@@ -304,12 +338,12 @@ export async function loadRfVpbxClinicContextInTx(
 			readSettingStr(settingsMap, "integrations.telephony.sipuni.user_id") ??
 			(await readOptionalVaultSecret(tx, organizationId, "telephony.sipuni.user")) ??
 			readFlagStr(legacyFlags, ["sipuniUser", "sipuniUserId"]) ??
-			process.env.SIPUNI_USER_ID?.trim() ??
+			(allowEnvSecretFallback ? process.env.SIPUNI_USER_ID?.trim() : undefined) ??
 			"";
 		const secretKey =
 			(await readOptionalVaultSecret(tx, organizationId, "telephony.sipuni.secret")) ??
 			readFlagStr(legacyFlags, ["sipuniSecret", "telephonyWebhookSecret"]) ??
-			process.env.SIPUNI_API_SECRET?.trim() ??
+			(allowEnvSecretFallback ? process.env.SIPUNI_API_SECRET?.trim() : undefined) ??
 			"";
 		if (!userId || !secretKey) {
 			throw new RfVpbxConfigError(
@@ -342,12 +376,16 @@ export async function loadRfVpbxClinicContextInTx(
 		readSettingStr(settingsMap, "integrations.telephony.rostelecom.client_id") ??
 		(await readOptionalVaultSecret(tx, organizationId, "telephony.rostelecom.client_id")) ??
 		readFlagStr(legacyFlags, ["rostelecomClientId"]) ??
-		process.env.ROSTELECOM_VPBX_CLIENT_ID?.trim() ??
+		(allowEnvSecretFallback
+			? process.env.ROSTELECOM_VPBX_CLIENT_ID?.trim()
+			: undefined) ??
 		"";
 	const clientSignKey =
 		(await readOptionalVaultSecret(tx, organizationId, "telephony.rostelecom.client_sign_key")) ??
 		readFlagStr(legacyFlags, ["rostelecomSignKey", "rostelecomClientSignKey"]) ??
-		process.env.ROSTELECOM_VPBX_SIGN_KEY?.trim() ??
+		(allowEnvSecretFallback
+			? process.env.ROSTELECOM_VPBX_SIGN_KEY?.trim()
+			: undefined) ??
 		"";
 	if (!clientId || !clientSignKey) {
 		throw new RfVpbxConfigError(

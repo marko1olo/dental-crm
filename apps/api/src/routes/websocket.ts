@@ -131,16 +131,46 @@ async function verifyPortalAuthToken(token: unknown): Promise<{ organizationId: 
 	return { organizationId: payload.organizationId, patientId: payload.sub };
 }
 
-export async function registerWebsocketRoutes(app: FastifyInstance) {
-	if (!app.hasRequestDecorator("ws")) {
-		await app.register(fastifyWebsocket, {
-			options: {
-				// Кадры здесь маленькие (JSON-уведомления), большой лимит не нужен
-				// и только расширяет поверхность для злоупотреблений.
-				maxPayload: 1024 * 1024,
-			},
-		});
+const closedWebsocketServers = new WeakSet<object>();
+
+/**
+ * Регистрирует `@fastify/websocket` ровно один раз на экземпляре Fastify
+ * с идемпотентным хуком `preClose`: в Fastify 5 плагин наследуется всеми
+ * дочерними `app.register(...)` контекстами, и штатный `defaultPreClose`
+ * повторно вызывает `wss.close(done)` на одном и том же WebSocketServer
+ * (`MaxListenersExceededWarning: 11 close listeners added`).
+ */
+export async function ensureFastifyWebsocketRegistered(
+	app: FastifyInstance,
+): Promise<void> {
+	if (app.hasRequestDecorator("ws")) {
+		return;
 	}
+	await app.register(fastifyWebsocket, {
+		options: {
+			// Кадры здесь маленькие (JSON-уведомления / аудиочанки), большой лимит не нужен
+			// и только расширяет поверхность для злоупотреблений.
+			maxPayload: 1024 * 1024,
+		},
+		preClose(done) {
+			const server = app.websocketServer;
+			if (!server || closedWebsocketServers.has(server)) {
+				done();
+				return;
+			}
+			closedWebsocketServers.add(server);
+			if (server.clients) {
+				for (const client of server.clients) {
+					client.close();
+				}
+			}
+			server.close(() => done());
+		},
+	});
+}
+
+export async function registerWebsocketRoutes(app: FastifyInstance) {
+	await ensureFastifyWebsocketRegistered(app);
 
 	wsBroker.startHeartbeat(30_000);
 	if (process.env.DATABASE_URL) {
@@ -364,6 +394,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 						clinicalRole: identity.clinicalRole,
 						canSignMedicalRecords: identity.canSignMedicalRecords,
 						specialties: identity.specialties,
+						isMedicalWorker: identity.isMedicalWorker,
 					});
 					isClinical = evalResult.hasClinicalAccess;
 				}
@@ -375,15 +406,21 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 
 				currentOrganizationId = verifiedOrgId;
 
-				wsBroker.addClient(
-					socket,
-					verifiedOrgId,
-					verifiedPatientId,
-					isClinical ? true : (isPatientSocket ? "patient" : role),
+				wsBroker.addClient(socket, verifiedOrgId, {
+					patientId: verifiedPatientId,
+					roleOrClinical: isPatientSocket ? "patient" : role,
+					clinicalExtra: isPatientSocket
+						? undefined
+						: {
+								clinicalRole: currentIdentity?.clinicalRole,
+								canSignMedicalRecords: currentIdentity?.canSignMedicalRecords,
+								specialties: currentIdentity?.specialties,
+								isMedicalWorker: currentIdentity?.isMedicalWorker,
+							},
 					branchId,
-					verifiedUserId,
-					isPatientSocket,
-				);
+					userId: verifiedUserId,
+					isPatient: isPatientSocket,
+				});
 				authorized = true;
 				clearTimeout(authTimer);
 

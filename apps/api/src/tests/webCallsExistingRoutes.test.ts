@@ -30,11 +30,15 @@ const webSrc = path.resolve(apiSrc, "../../web/src");
 describe("адреса, которые зовёт интерфейс", () => {
 	let serverPaths: Set<string>;
 	let serverWithMethod: Set<string>;
+	let cachedWebCalls: Map<string, string[]>;
+	let cachedWebCallsWithMethod: Map<string, string[]>;
 
 	before(async () => {
 		const routes = await scanFastifyRoutes(apiSrc);
 		serverPaths = routes.paths;
 		serverWithMethod = routes.withMethod;
+		cachedWebCalls = webCalls(webSrc);
+		cachedWebCallsWithMethod = webCallsWithMethod(webSrc);
 	});
 
 	test("сканер видит вызов и не считает вызовом упоминание в комментарии", () => {
@@ -125,7 +129,7 @@ describe("адреса, которые зовёт интерфейс", () => {
 			`маршруты сервера не собрались: найдено ${serverPaths.size}`,
 		);
 
-		const calls = webCalls(webSrc);
+		const calls = cachedWebCalls;
 		assert.ok(
 			calls.size > 150,
 			`вызовы интерфейса не собрались: найдено ${calls.size}`,
@@ -217,7 +221,7 @@ describe("адреса, которые зовёт интерфейс", () => {
 			`маршруты сервера не собрались: найдено ${serverWithMethod.size}`,
 		);
 
-		const calls = webCallsWithMethod(webSrc);
+		const calls = cachedWebCallsWithMethod;
 		assert.ok(
 			calls.size > 150,
 			`вызовы интерфейса не разобрались: найдено ${calls.size} пар метод+адрес`,
@@ -253,7 +257,7 @@ describe("адреса, которые зовёт интерфейс", () => {
 	});
 
 	test("в списке долга нет адресов, которых никто не зовёт", () => {
-		const called = new Set(webCalls(webSrc).keys());
+		const called = new Set(cachedWebCalls.keys());
 		const uncalled = KNOWN_MISSING.filter(
 			(known) =>
 				![...called].some(
@@ -268,7 +272,7 @@ describe("адреса, которые зовёт интерфейс", () => {
 				`${uncalled.join(", ")}.`,
 		);
 
-		const pairs = new Set(webCallsWithMethod(webSrc).keys());
+		const pairs = new Set(cachedWebCallsWithMethod.keys());
 		const uncalledPairs = KNOWN_METHOD_MISMATCH.filter(
 			(known) => !pairs.has(known),
 		);

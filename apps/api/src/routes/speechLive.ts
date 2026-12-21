@@ -12,7 +12,6 @@
  */
 
 import { Buffer } from "node:buffer";
-import fastifyWebsocket from "@fastify/websocket";
 import { type DentalSpecialty, dentalSpecialtySchema } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
@@ -53,6 +52,7 @@ import {
 } from "../security/identity.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { ensureFastifyWebsocketRegistered } from "./websocket.js";
 
 const speechLiveLog = createApiLogger("speechLive");
 
@@ -173,14 +173,8 @@ function resolveInitialWsSession(request: FastifyRequest): VerifiedWsSession | n
 export async function registerSpeechLiveRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
-	// Register fastify-websocket if not already registered
-	if (!app.hasRequestDecorator("ws")) {
-		await app.register(fastifyWebsocket, {
-			options: {
-				maxPayload: 1024 * 1024, // 1MB buffer limit for audio frames
-			},
-		});
-	}
+	// Register fastify-websocket once with idempotent preClose
+	await ensureFastifyWebsocketRegistered(app);
 
 	// Status & Diagnostic endpoint
 	defineStreamRoute(app, {

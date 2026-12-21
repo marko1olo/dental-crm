@@ -323,35 +323,33 @@ export async function resolveDoctorCommissionContext(
 		| "hygiene"
 		| "retail_hygiene"
 		| "pediatric";
-	const [comms, prRows] = await Promise.all([
-		tx
-			.select({
-				serviceCategory: doctorCommissions.serviceCategory,
-				commissionPct: doctorCommissions.commissionPct,
-				commissionPercent: doctorCommissions.commissionPercent,
-				effectiveFrom: doctorCommissions.effectiveFrom,
-			})
-			.from(doctorCommissions)
-			.where(
-				and(
-					eq(doctorCommissions.organizationId, orgId),
-					or(
-						eq(doctorCommissions.userId, resolvedDocId),
-						eq(doctorCommissions.doctorId, resolvedDocId),
-					),
-					eq(doctorCommissions.isActive, true),
+	const comms = await tx
+		.select({
+			serviceCategory: doctorCommissions.serviceCategory,
+			commissionPct: doctorCommissions.commissionPct,
+			commissionPercent: doctorCommissions.commissionPercent,
+			effectiveFrom: doctorCommissions.effectiveFrom,
+		})
+		.from(doctorCommissions)
+		.where(
+			and(
+				eq(doctorCommissions.organizationId, orgId),
+				or(
+					eq(doctorCommissions.userId, resolvedDocId),
+					eq(doctorCommissions.doctorId, resolvedDocId),
 				),
-			)
-			.orderBy(sql`${doctorCommissions.effectiveFrom} desc`),
-		tx
-			.select({
-				serviceCode: pricelistDoctorPayrolls.serviceCode,
-				serviceName: pricelistDoctorPayrolls.serviceName,
-				doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
-			})
-			.from(pricelistDoctorPayrolls)
-			.where(eq(pricelistDoctorPayrolls.organizationId, orgId)),
-	]);
+				eq(doctorCommissions.isActive, true),
+			),
+		)
+		.orderBy(sql`${doctorCommissions.effectiveFrom} desc`);
+	const prRows = await tx
+		.select({
+			serviceCode: pricelistDoctorPayrolls.serviceCode,
+			serviceName: pricelistDoctorPayrolls.serviceName,
+			doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
+		})
+		.from(pricelistDoctorPayrolls)
+		.where(eq(pricelistDoctorPayrolls.organizationId, orgId));
 
 	const categoryRatesMap: Partial<Record<AllowedCat, number>> = {};
 	let basePercent = 25;

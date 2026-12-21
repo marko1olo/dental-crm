@@ -224,41 +224,23 @@ export async function resolveChannelCredentials(
 				organizationId,
 			);
 
-			const [
-				tgVaultToken,
-				smsProvider,
-				smsApiId,
-				smsLogin,
-				smsPassword,
-				smsSender,
-				smsBaseUrl,
-				smtpHost,
-				smtpPort,
-				smtpUsername,
-				smtpPassword,
-				smtpFrom,
-				waPhoneId,
-				waAccessToken,
-				maxVaultToken,
-				vkVaultToken,
-			] = await Promise.all([
-				safeVaultSecretWithFallback(organizationId, "integrations.telegram.bot_token", "telegram.bot_token", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.sms.provider", "sms.provider", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.sms.api_id", "sms.api_id", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.sms.login", "sms.login", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.sms.password", "sms.password", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.sms.sender", "sms.sender", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.sms.base_url", "sms.base_url", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.smtp.host", "smtp.host", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.smtp.port", "smtp.port", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.smtp.username", "smtp.username", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.smtp.password", "smtp.password", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.smtp.from", "smtp.from", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.phone_number_id", "whatsapp.phone_number_id", tx),
-				safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.api_token", "whatsapp.access_token", tx),
-				safeVaultSecret(organizationId, "integrations.max.bot_token", tx),
-				safeVaultSecret(organizationId, "integrations.vk.group_token", tx),
-			]);
+			// Sequential reads on the shared PG transaction client (avoids concurrent client.query() deprecation/race).
+			const tgVaultToken = await safeVaultSecretWithFallback(organizationId, "integrations.telegram.bot_token", "telegram.bot_token", tx);
+			const smsProvider = await safeVaultSecretWithFallback(organizationId, "integrations.sms.provider", "sms.provider", tx);
+			const smsApiId = await safeVaultSecretWithFallback(organizationId, "integrations.sms.api_id", "sms.api_id", tx);
+			const smsLogin = await safeVaultSecretWithFallback(organizationId, "integrations.sms.login", "sms.login", tx);
+			const smsPassword = await safeVaultSecretWithFallback(organizationId, "integrations.sms.password", "sms.password", tx);
+			const smsSender = await safeVaultSecretWithFallback(organizationId, "integrations.sms.sender", "sms.sender", tx);
+			const smsBaseUrl = await safeVaultSecretWithFallback(organizationId, "integrations.sms.base_url", "sms.base_url", tx);
+			const smtpHost = await safeVaultSecretWithFallback(organizationId, "integrations.smtp.host", "smtp.host", tx);
+			const smtpPort = await safeVaultSecretWithFallback(organizationId, "integrations.smtp.port", "smtp.port", tx);
+			const smtpUsername = await safeVaultSecretWithFallback(organizationId, "integrations.smtp.username", "smtp.username", tx);
+			const smtpPassword = await safeVaultSecretWithFallback(organizationId, "integrations.smtp.password", "smtp.password", tx);
+			const smtpFrom = await safeVaultSecretWithFallback(organizationId, "integrations.smtp.from", "smtp.from", tx);
+			const waPhoneId = await safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.phone_number_id", "whatsapp.phone_number_id", tx);
+			const waAccessToken = await safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.api_token", "whatsapp.access_token", tx);
+			const maxVaultToken = await safeVaultSecret(organizationId, "integrations.max.bot_token", tx);
+			const vkVaultToken = await safeVaultSecret(organizationId, "integrations.vk.group_token", tx);
 
 			return {
 				whatsappConfig: wa,

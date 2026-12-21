@@ -85,61 +85,61 @@ export async function computeDoctorTodayEarningsInTx(
 	);
 	const defaultPercent = DEFAULT_CATEGORY_COMMISSION_PERCENT.therapy ?? 25;
 
-	const [commRecords, pricelistRows, dataset, todayAppointments] =
-		await Promise.all([
-			tx
-				.select({
-					serviceCategory: doctorCommissions.serviceCategory,
-					commissionPct: doctorCommissions.commissionPct,
-					commissionPercent: doctorCommissions.commissionPercent,
-					effectiveFrom: doctorCommissions.effectiveFrom,
-				})
-				.from(doctorCommissions)
-				.where(
-					and(
-						eq(doctorCommissions.organizationId, organizationId),
-						or(
-							eq(doctorCommissions.userId, doctorId),
-							eq(doctorCommissions.doctorId, doctorId),
-						),
-						eq(doctorCommissions.isActive, true),
-					),
-				)
-				.orderBy(sql`${doctorCommissions.effectiveFrom} desc`),
-			tx
-				.select({
-					serviceCode: pricelistDoctorPayrolls.serviceCode,
-					serviceName: pricelistDoctorPayrolls.serviceName,
-					doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
-				})
-				.from(pricelistDoctorPayrolls)
-				.where(eq(pricelistDoctorPayrolls.organizationId, organizationId)),
-			fetchDoctorPayrollDataset({
-				orgId: organizationId,
-				resolvedDocId: doctorId,
-				fromStr: dayStr,
-				toStr: dayStr,
-				fromDate,
-				toDate,
-				tx,
-			}),
-			tx
-				.select({
-					id: appointments.id,
-					status: appointments.status,
-					treatmentPlanId: appointments.treatmentPlanId,
-				})
-				.from(appointments)
-				.where(
-					and(
-						eq(appointments.organizationId, organizationId),
-						eq(appointments.doctorUserId, doctorId),
-						gte(appointments.startsAt, fromDate),
-						lte(appointments.startsAt, toDate),
-						isNotSandboxAppointmentSql(),
-					),
+	const commRecords = await tx
+		.select({
+			serviceCategory: doctorCommissions.serviceCategory,
+			commissionPct: doctorCommissions.commissionPct,
+			commissionPercent: doctorCommissions.commissionPercent,
+			effectiveFrom: doctorCommissions.effectiveFrom,
+		})
+		.from(doctorCommissions)
+		.where(
+			and(
+				eq(doctorCommissions.organizationId, organizationId),
+				or(
+					eq(doctorCommissions.userId, doctorId),
+					eq(doctorCommissions.doctorId, doctorId),
 				),
-		]);
+				eq(doctorCommissions.isActive, true),
+			),
+		)
+		.orderBy(sql`${doctorCommissions.effectiveFrom} desc`);
+
+	const pricelistRows = await tx
+		.select({
+			serviceCode: pricelistDoctorPayrolls.serviceCode,
+			serviceName: pricelistDoctorPayrolls.serviceName,
+			doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
+		})
+		.from(pricelistDoctorPayrolls)
+		.where(eq(pricelistDoctorPayrolls.organizationId, organizationId));
+
+	const dataset = await fetchDoctorPayrollDataset({
+		orgId: organizationId,
+		resolvedDocId: doctorId,
+		fromStr: dayStr,
+		toStr: dayStr,
+		fromDate,
+		toDate,
+		tx,
+	});
+
+	const todayAppointments = await tx
+		.select({
+			id: appointments.id,
+			status: appointments.status,
+			treatmentPlanId: appointments.treatmentPlanId,
+		})
+		.from(appointments)
+		.where(
+			and(
+				eq(appointments.organizationId, organizationId),
+				eq(appointments.doctorUserId, doctorId),
+				gte(appointments.startsAt, fromDate),
+				lte(appointments.startsAt, toDate),
+				isNotSandboxAppointmentSql(),
+			),
+		);
 
 	const categoryRatesMap = new Map<string, number>();
 	let baseCommissionPercent: number | null = null;
