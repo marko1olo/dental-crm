@@ -120,7 +120,8 @@ describe("CBCT-W5: 3D Periapical Lesion Volume (lesion.pyd parity)", () => {
 		assert.equal(boneClick.ok, false);
 		assert.equal(boneClick.code, "SEED_IN_BONE");
 		assert.equal(boneClick.seedHU, 700);
-		assert.ok(boneClick.reasonRu.includes("плотная кость"));
+		assert.equal(boneClick.seedMeanHU, 700);
+		assert.ok(boneClick.reasonRu.includes("кость, а не очаг"));
 	});
 
 	it("rejects out-of-bounds voxel and world-mm clicks without silently clamping", () => {
@@ -228,6 +229,224 @@ describe("CBCT-W5: 3D Periapical Lesion Volume (lesion.pyd parity)", () => {
 		const res = segmentLesionVolume3D(volume, { x: 4, y: 4, z: 4 });
 		assert.equal(res.ok, false);
 		assert.equal(res.code, "INVALID_VOLUME");
+	});
+
+	it("survives a single noisy bright voxel (+900 HU) at the seed click via 3x3x3 averaging", () => {
+		const { volume, centerVoxel } = buildBoneVolumeWithDarkSphere({
+			size: 40,
+			spacingMm: 0.3,
+			radiusMm: 3.0,
+			boneHU: 700,
+			lesionHU: 20,
+		});
+		const data = volume.data;
+		assert.ok(data instanceof Int16Array);
+		const seedIdx = centerVoxel * 40 * 40 + centerVoxel * 40 + centerVoxel;
+		data[seedIdx] = 900; // single bright metal/noise spike inside dark lesion
+
+		const result = segmentLesionVolume3D(volume, {
+			x: centerVoxel,
+			y: centerVoxel,
+			z: centerVoxel,
+		});
+		assert.equal(result.ok, true);
+		assert.equal(result.seedHU, 900);
+		assert.ok(
+			result.seedMeanHU !== undefined && result.seedMeanHU < 100,
+			`Expected 3x3x3 seedMeanHU < 100, got ${String(result.seedMeanHU)}`,
+		);
+		assert.equal(result.isUnenclosedLesion, false);
+		assert.equal(result.warningRu, undefined);
+		const expectedVolumeMm3 = (4 / 3) * Math.PI * 3.0 ** 3;
+		assert.ok(Math.abs(result.volumeMm3 - expectedVolumeMm3) / expectedVolumeMm3 <= 0.2);
+
+		// Real dense bone region still fails with exact calm Russian guidance
+		const boneClick = segmentLesionVolume3D(volume, { x: 2, y: 2, z: 2 });
+		assert.equal(boneClick.ok, false);
+		assert.equal(boneClick.code, "SEED_IN_BONE");
+		assert.equal(boneClick.seedMeanHU, 700);
+		assert.equal(boneClick.reasonRu, "Под точкой кость, а не очаг: щёлкните в тёмную область.");
+	});
+
+	it("recovers true oriented sizes (<= 1.0 mm error) on a 45° rotated 12×6×4 mm ellipsoid via 3x3 Jacobi PCA", () => {
+		const size = 60;
+		const spacingMm = 0.3; // 18×18×18 mm volume
+		const data = new Int16Array(size * size * size).fill(700);
+		const center = 30;
+		const a = 6.0; // major diameter = 12 mm
+		const b = 3.0; // middle diameter = 6 mm
+		const c = 2.0; // minor diameter = 4 mm
+		const invSqrt2 = Math.SQRT1_2;
+
+		for (let z = 0; z < size; z++) {
+			const dz = (z - center) * spacingMm;
+			for (let y = 0; y < size; y++) {
+				const dy = (y - center) * spacingMm;
+				for (let x = 0; x < size; x++) {
+					const dx = (x - center) * spacingMm;
+					const u = (dx + dy) * invSqrt2;
+					const v = (-dx + dy) * invSqrt2;
+					if ((u * u) / (a * a) + (v * v) / (b * b) + (dz * dz) / (c * c) <= 1.0) {
+						data[z * size * size + y * size + x] = 15;
+					}
+				}
+			}
+		}
+
+		const volume: CbctVoxelVolume = {
+			id: "ellipsoid-45deg",
+			dimensions: { width: size, height: size, depth: size },
+			spacingMm: { x: spacingMm, y: spacingMm, z: spacingMm },
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: size * spacingMm, y: size * spacingMm, z: size * spacingMm },
+			data,
+			minHU: 15,
+			maxHU: 700,
+			isDisposed: false,
+		};
+
+		const res = segmentLesionVolume3D(volume, { x: center, y: center, z: center });
+		assert.equal(res.ok, true);
+		assert.ok(res.orientedSizesMm, "expected orientedSizesMm from PCA");
+		assert.ok(res.principalAxes, "expected principalAxes from PCA");
+
+		const [major, middle, minor] = res.orientedSizesMm;
+		assert.ok(Math.abs(major - 12.0) <= 1.0, `major=${major} expected ~12.0`);
+		assert.ok(Math.abs(middle - 6.0) <= 1.0, `middle=${middle} expected ~6.0`);
+		assert.ok(Math.abs(minor - 4.0) <= 1.0, `minor=${minor} expected ~4.0`);
+		assert.equal(res.isUnenclosedLesion, false);
+		assert.equal(res.warningRu, undefined);
+
+		// Axes must be orthonormal unit vectors with right-handed determinant
+		const [e0, e1, e2] = res.principalAxes;
+		const len0 = Math.hypot(e0[0], e0[1], e0[2]);
+		const len1 = Math.hypot(e1[0], e1[1], e1[2]);
+		const len2 = Math.hypot(e2[0], e2[1], e2[2]);
+		assert.ok(Math.abs(len0 - 1) <= 1e-6, `|e0|=${len0}`);
+		assert.ok(Math.abs(len1 - 1) <= 1e-6, `|e1|=${len1}`);
+		assert.ok(Math.abs(len2 - 1) <= 1e-6, `|e2|=${len2}`);
+		const dot01 = Math.abs(e0[0] * e1[0] + e0[1] * e1[1] + e0[2] * e1[2]);
+		assert.ok(dot01 <= 1e-6, `e0·e1=${dot01}`);
+		assert.ok(major >= middle && middle >= minor, `expected sorted [major>=middle>=minor], got ${JSON.stringify(res.orientedSizesMm)}`);
+		// Major axis aligns with 45° diagonal (|x| ≈ |y| ≈ 0.707)
+		assert.ok(Math.abs(Math.abs(e0[0]) - Math.SQRT1_2) <= 0.05, `e0=${JSON.stringify(e0)}`);
+		assert.ok(Math.abs(Math.abs(e0[1]) - Math.SQRT1_2) <= 0.05, `e0=${JSON.stringify(e0)}`);
+
+		// UI card displays oriented sizes without dev jargon or warning banner
+		const cardHtml = renderToStaticMarkup(
+			React.createElement(CbctLesionVolumeCard, {
+				volume,
+				result: res,
+				onChangeResult: () => {},
+				patientId: "p-ellipsoid",
+			}),
+		);
+		assert.ok(cardHtml.includes('data-testid="cbct-lesion-oriented-sizes"'));
+		assert.ok(cardHtml.includes("Размеры по осям"));
+		assert.equal(cardHtml.includes('data-testid="cbct-lesion-warning"'), false);
+		assert.equal(/PCA|AABB|Jacobi/i.test(cardHtml), false);
+	});
+
+	it("detects unenclosed lesion leaking > 3% onto ±15 mm window faces and stays silent on enclosed lesion", () => {
+		const size = 60;
+		const spacingMm = 0.6; // 36×36×36 mm volume; ±15 mm window covers [5..55] around center 30
+		const data = new Int16Array(size * size * size).fill(700);
+		// Open canal/soft-tissue channel from center (30,30,30) straight out past x=55 (8×8 cross-section)
+		for (let x = 25; x < size; x++) {
+			for (let y = 26; y <= 33; y++) {
+				for (let z = 26; z <= 33; z++) {
+					data[z * size * size + y * size + x] = 30;
+				}
+			}
+		}
+
+		const volume: CbctVoxelVolume = {
+			id: "unenclosed-leak",
+			dimensions: { width: size, height: size, depth: size },
+			spacingMm: { x: spacingMm, y: spacingMm, z: spacingMm },
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: size * spacingMm, y: size * spacingMm, z: size * spacingMm },
+			data,
+			minHU: 30,
+			maxHU: 700,
+			isDisposed: false,
+		};
+
+		const leaked = segmentLesionVolume3D(volume, { x: 30, y: 30, z: 30 });
+		assert.equal(leaked.ok, true);
+		assert.equal(leaked.isUnenclosedLesion, true);
+		assert.ok(
+			leaked.boundaryLeakRatio !== undefined && leaked.boundaryLeakRatio > 0.03,
+			`Expected leak ratio > 0.03, got ${String(leaked.boundaryLeakRatio)}`,
+		);
+		assert.equal(
+			leaked.warningRu,
+			"Очаг не замкнут: вышел за край кости (в канал, пазуху или мягкие ткани). Проверьте на срезах.",
+		);
+
+		const leakedCardHtml = renderToStaticMarkup(
+			React.createElement(CbctLesionVolumeCard, {
+				volume,
+				result: leaked,
+				onChangeResult: () => {},
+				patientId: "p-leaked",
+			}),
+		);
+		assert.ok(leakedCardHtml.includes('data-testid="cbct-lesion-warning"'));
+		assert.ok(leakedCardHtml.includes("Очаг не замкнут"));
+
+		// Verify enclosed sphere inside the exact same large volume reports 0% leak and no warning
+		const enclosed = buildBoneVolumeWithDarkSphere({
+			size: 60,
+			spacingMm: 0.6,
+			radiusMm: 4.0,
+			boneHU: 700,
+			lesionHU: 20,
+		});
+		const enclosedRes = segmentLesionVolume3D(enclosed.volume, {
+			x: enclosed.centerVoxel,
+			y: enclosed.centerVoxel,
+			z: enclosed.centerVoxel,
+		});
+		assert.equal(enclosedRes.ok, true);
+		assert.equal(enclosedRes.isUnenclosedLesion, false);
+		assert.equal(enclosedRes.boundaryLeakRatio, 0);
+		assert.equal(enclosedRes.warningRu, undefined);
+	});
+
+	it("segments a dense 15×15×15 mm synthetic lesion under 25 ms with zero full-volume mask copies", () => {
+		const size = 40;
+		const spacingMm = 0.5; // 20×20×20 mm volume
+		const data = new Int16Array(size * size * size).fill(700);
+		// Solid 15×15×15 mm cube (30×30×30 = 27 000 voxels) inside bone
+		for (let z = 5; z < 35; z++) {
+			for (let y = 5; y < 35; y++) {
+				for (let x = 5; x < 35; x++) {
+					data[z * size * size + y * size + x] = 10;
+				}
+			}
+		}
+		const volume: CbctVoxelVolume = {
+			id: "dense-15mm-bench",
+			dimensions: { width: size, height: size, depth: size },
+			spacingMm: { x: spacingMm, y: spacingMm, z: spacingMm },
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: size * spacingMm, y: size * spacingMm, z: size * spacingMm },
+			data,
+			minHU: 10,
+			maxHU: 700,
+			isDisposed: false,
+		};
+
+		// Warm up JIT once, then measure
+		segmentLesionVolume3D(volume, { x: 20, y: 20, z: 20 });
+		const t0 = performance.now();
+		const res = segmentLesionVolume3D(volume, { x: 20, y: 20, z: 20 });
+		const elapsedMs = performance.now() - t0;
+
+		assert.equal(res.ok, true);
+		assert.equal(res.voxelCount, 27_000);
+		assert.ok(elapsedMs < 25, `Expected < 25 ms for 27k voxels, got ${elapsedMs.toFixed(2)} ms`);
 	});
 });
 

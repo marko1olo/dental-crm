@@ -127,6 +127,17 @@ export const CbctLesionVolumeCard: React.FC<CbctLesionVolumeCardProps> = ({
 								Ø {formatRuFixed(result.equivalentDiameterMm, 1)} мм
 							</span>
 						</div>
+						{result.orientedSizesMm && (
+							<div
+								className="flex items-baseline justify-between gap-2"
+								data-testid="cbct-lesion-oriented-sizes"
+							>
+								<span className="text-[var(--ink-muted)]">Размеры по осям</span>
+								<span className="font-mono text-[var(--ink)] tabular-nums text-right">
+									{formatRuFixed(result.orientedSizesMm[0], 1)} × {formatRuFixed(result.orientedSizesMm[1], 1)} × {formatRuFixed(result.orientedSizesMm[2], 1)} мм
+								</span>
+							</div>
+						)}
 						<div className="flex items-baseline justify-between gap-2">
 							<span className="text-[var(--ink-muted)]">Средняя плотность</span>
 							<span className="font-mono text-[var(--ink)] tabular-nums text-right">
