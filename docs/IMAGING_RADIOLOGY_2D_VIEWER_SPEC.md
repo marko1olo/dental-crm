@@ -74,7 +74,7 @@
 9. `CbctMprViewportsGrid.tsx` (790L -> 47L фасад) -> `mpr/viewportsGrid/` (4 компонента, 32–106 строк).
 10. `CbctLeftToolDock.tsx` (762L -> 73L фасад) -> `leftDock/` (4 компонента, 59–73 строки).
 11. `CbctRightSidebar.tsx` (725L -> 108L фасад) -> `mpr/sidebar/` (6 компонентов, 46–81 строка).
-12. `ImplantWorkspace.tsx` (773L -> 62L фасад) -> `mpr/workspaces/implantWorkspace/` (4 компонента, 38–75 строк).
+12. `ImplantWorkspace.tsx` (773L -> 62L фасад) -> `mpr/workspaces/modules/implant/` (старые дубли в `implantWorkspace/` удалены по 2FP).
 13. `useCbctStandaloneStudio.ts` (740L -> 54L фасад) -> `standaloneStudio/modules/` (4 хука, 33–64 строки).
 14. `RadiologyStudiesArchive.tsx` (718L -> 80L фасад) -> `archive/modules/` (5 файлов, 21–68 строк).
 
