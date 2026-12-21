@@ -50,11 +50,25 @@ export function SidebarNavList({
 	const rawHash =
 		locationHash ?? (typeof window !== "undefined" ? window.location.hash ?? "" : "");
 	const activeView = resolveEffectiveSidebarView(currentView, allowedViews, rawHash);
+	const navRef = useRef<HTMLElement | null>(null);
 	const activeLinkRef = useRef<HTMLAnchorElement | null>(null);
 
 	useEffect(() => {
-		if (typeof activeLinkRef.current?.scrollIntoView === "function") {
-			activeLinkRef.current.scrollIntoView({ block: "nearest" });
+		const navEl = navRef.current;
+		const linkEl = activeLinkRef.current;
+		if (!navEl || !linkEl) return;
+		if (
+			typeof navEl.getBoundingClientRect !== "function" ||
+			typeof linkEl.getBoundingClientRect !== "function"
+		) {
+			return;
+		}
+		const navRect = navEl.getBoundingClientRect();
+		const linkRect = linkEl.getBoundingClientRect();
+		if (linkRect.top < navRect.top) {
+			navEl.scrollTop = Math.max(0, navEl.scrollTop - (navRect.top - linkRect.top) - 8);
+		} else if (linkRect.bottom > navRect.bottom) {
+			navEl.scrollTop += linkRect.bottom - navRect.bottom + 8;
 		}
 	}, [activeView]);
 
@@ -66,7 +80,7 @@ export function SidebarNavList({
 		: "hidden";
 
 	return (
-		<nav aria-label="Навигация">
+		<nav ref={navRef} aria-label="Навигация">
 			{appViews.map((view) =>
 				allowedViews.includes(view) ? (
 					<a

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AlertCircle, ChevronRight, HeartPulse, ShieldCheck, X } from "lucide-react";
-import { DenteButton } from "../components/ui/index.js";
+import { DenteButton } from "../components/ui/DenteButton";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore";
 import type { WorkspaceEmergencyBarProps } from "./types";
 

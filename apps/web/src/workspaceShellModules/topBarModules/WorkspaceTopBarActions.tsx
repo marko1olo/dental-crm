@@ -6,7 +6,7 @@
  */
 
 import React, { useState } from "react";
-import { formatKopecksToRub } from "@dental/shared";
+import { formatKopecksToRub } from "@dental/shared/money";
 import {
 	Activity,
 	AlertOctagon,
@@ -22,7 +22,8 @@ import {
 	User,
 	UserCheck,
 } from "lucide-react";
-import { DenteButton, DentePopover } from "../../components/ui/index.js";
+import { DenteButton } from "../../components/ui/DenteButton";
+import { DentePopover } from "../../components/ui/DentePopover";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { useDoctorTodayEarnings } from "../../hooks/useDoctorTodayEarnings";
@@ -81,17 +82,18 @@ export function WorkspaceTopBarActions({
 	);
 	const doctorTodaySummary = doctorTodayEarningsQuery.summary;
 
-	const isBookingPrimary = effectiveView === "schedule" || effectiveView === "shift";
+	const isScheduleView = effectiveView === "schedule";
 
 	return (
 		<div className="top-actions">
-			{/* 1. Главная кнопка записи: Primary CTA на «Смене», Secondary на остальных экранах, скрыта в расписании */}
+			{/* 1. Глобальная кнопка записи: спокойный Secondary / Soft-Accent (h-9 / 36px ПК, >=44px моб.),
+			    чтобы на каждом экране сохранялся строго 1 Primary CTA; скрыта на экране расписания */}
 			<DenteButton
-				variant={isBookingPrimary ? "primary" : "secondary"}
-				size="sm"
-				className="max-sm:px-0 max-sm:min-w-[44px] max-sm:gap-0 px-2.5 sm:px-3"
-				style={effectiveView === "schedule" ? { display: "none" } : undefined}
-				data-hidden={effectiveView === "schedule" ? "true" : undefined}
+				variant="secondary"
+				size="md"
+				className={`border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--accent-text)] hover:bg-[var(--teal-soft)] hover:border-[var(--primary)] max-sm:px-0 max-sm:min-w-[44px] max-sm:gap-0 px-3 sm:px-3.5 ${isScheduleView ? "hidden" : ""}`}
+				style={isScheduleView ? { display: "none" } : undefined}
+				data-hidden={isScheduleView ? "true" : undefined}
 				type="button"
 				id="topbar-booking-action-btn"
 				data-tour="schedule-booking"
@@ -103,7 +105,7 @@ export function WorkspaceTopBarActions({
 				onBlur={() => onViewIntent?.("schedule", "cancel")}
 				onTouchStart={() => onViewIntent?.("schedule", "hover")}
 				onClick={onGoToSchedule}
-				leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+				leftIcon={<Plus className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 			>
 				<span className="hidden sm:inline">{workspaceTopbarLabels.book.label}</span>
 			</DenteButton>

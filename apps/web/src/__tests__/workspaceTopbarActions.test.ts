@@ -6,6 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import postcss from "postcss";
+import { WorkspaceTopbar } from "../workspaceShellModules/WorkspaceTopBar";
 import { WorkspaceTopBarActions } from "../workspaceShellModules/topBarModules/WorkspaceTopBarActions";
 import { formatDisplayClinicName } from "../workspaceShellModules/topBarModules/workspaceTopBarTypes";
 import { workspaceTopbarLabels } from "../workspaceUiLabels";
@@ -101,9 +102,20 @@ test("«Запись» стоит раньше второстепенных кн
 	assert.equal(profileBtnChunk.includes("compact-top-button"), false, "Профиль must stay visible at 1024px");
 });
 
-test("главное действие «Запись» имеет вариант primary на shift, скрыто на schedule и secondary на остальных экранах", () => {
+test("кнопка «Запись» в топбаре всегда Secondary/Soft-Accent (h-9 / 36px, 0 Primary CTA в шапке) и скрыта на schedule", () => {
 	const shiftHtml = renderTopActions({ effectiveView: "shift" });
-	assert.equal((shiftHtml.match(/bg-\[var\(--primary\)\]/g) ?? []).length, 1);
+	assert.equal(
+		(shiftHtml.match(/bg-\[var\(--primary\)\]/g) ?? []).length,
+		0,
+		"TopBar must never emit a competing Primary CTA on shift",
+	);
+	const bookingMatch = shiftHtml.match(/<button\b[^>]*id="topbar-booking-action-btn"[^>]*>/);
+	assert.notEqual(bookingMatch, null, "Booking button tag must exist");
+	const bookingTag = bookingMatch?.[0] ?? "";
+	assert.equal(bookingTag.includes("h-9"), true, "Booking button must be 36px (h-9) on desktop");
+	assert.equal(bookingTag.includes("max-md:min-h-[44px]"), true, "Booking button must be >=44px on mobile");
+	assert.equal(bookingTag.includes("bg-[var(--teal-surface)]"), true, "Booking button uses calm Soft-Accent surface");
+	assert.equal(bookingTag.includes("text-[var(--accent-text)]"), true, "Booking button uses high-contrast accent text");
 
 	const patientsHtml = renderTopActions({ effectiveView: "patients" });
 	assert.equal((patientsHtml.match(/bg-\[var\(--primary\)\]/g) ?? []).length, 0);
@@ -129,4 +141,60 @@ test("необязательные кнопки (.compact-top-button) скрыт
 	assert.equal(mediaRule?.important, true);
 	assert.equal(formatDisplayClinicName(null), "Стоматология");
 	assert.equal(formatDisplayClinicName("Стоматология Smile 7701234567"), "Smile");
+});
+
+test("WorkspaceTopbar скрывает глобальную шапку на мобильном в полноэкранном режиме visit (004 Chairside), но сохраняет на остальных экранах", () => {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+	});
+	const baseProps = {
+		clinicName: "Стоматология Денте",
+		todayIso: "2026-12-21",
+		selectedWorkspaceRole: "doctor" as const,
+		roleFocusOrder: ["doctor" as const],
+		staffRoleLabels: {
+			owner: "Владелец",
+			admin: "Администратор",
+			head_doctor: "Главный врач",
+			manager: "Управляющий",
+			accountant: "Бухгалтер",
+			senior_admin: "Старший администратор",
+			administrator: "Администратор",
+			registrar: "Регистратор",
+			doctor: "Врач",
+			senior_nurse: "Старшая медсестра",
+			assistant: "Ассистент",
+			curator: "Куратор",
+			call_center_operator: "Оператор",
+			marketer: "Маркетолог",
+			dental_technician: "Зубной техник",
+		},
+		showAdministrationTopActions: false,
+		showDoctorVisitShortcut: true,
+		onGoToDictation: () => {},
+		onGoToSchedule: () => {},
+		onGoToVisit: () => {},
+		onReopenOnboarding: () => {},
+		onRoleChange: () => {},
+	};
+
+	const visitHtml = renderToStaticMarkup(
+		React.createElement(
+			QueryClientProvider,
+			{ client },
+			React.createElement(WorkspaceTopbar, { ...baseProps, currentView: "visit" }),
+		),
+	);
+	assert.equal(visitHtml.includes('data-mobile-hidden="true"'), true, "Visit Chairside must hide global topbar on mobile");
+	assert.equal(visitHtml.includes("hidden md:flex"), true, "Visit Chairside topbar must use hidden md:flex");
+
+	const shiftHtml = renderToStaticMarkup(
+		React.createElement(
+			QueryClientProvider,
+			{ client },
+			React.createElement(WorkspaceTopbar, { ...baseProps, currentView: "shift" }),
+		),
+	);
+	assert.equal(shiftHtml.includes('data-mobile-hidden="true"'), false, "Shift view must keep mobile topbar visible");
+	assert.equal(shiftHtml.includes("hidden md:flex"), false, "Shift view must not hide mobile topbar");
 });

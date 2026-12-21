@@ -7,12 +7,13 @@
 
 import React from "react";
 import { ChevronDown, Stethoscope, Armchair } from "lucide-react";
-import { DenteButton } from "../../components/ui/index.js";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import { BranchSelector } from "./BranchSelector";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi.js";
 import {
 	formatDisplayClinicName,
+	formatTopBarDateSentenceCase,
 	type WorkspaceTopBarStatusAndSearchProps,
 } from "./workspaceTopBarTypes";
 
@@ -40,7 +41,7 @@ export function WorkspaceTopBarStatusAndSearch({
 				className={`topbar-clinic ${hasBranchSelector ? "hidden sm:flex sm:max-w-[220px] lg:max-w-[280px] 2xl:max-w-[340px]" : "flex sm:max-w-[300px] md:max-w-[340px] lg:max-w-[380px] 2xl:max-w-[440px]"} flex-1 sm:flex-initial min-w-0 flex-col justify-center leading-tight`}
 			>
 				<p className="eyebrow truncate leading-none text-xs m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
-					{formattedDate.replace(" г.", "").replace(",", " ·")}
+					{formatTopBarDateSentenceCase(formattedDate)}
 				</p>
 				<h1
 					className="truncate whitespace-nowrap text-ellipsis overflow-hidden text-xs sm:text-sm font-bold leading-tight m-0 text-[var(--ink)]"

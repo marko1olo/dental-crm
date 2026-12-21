@@ -1,5 +1,5 @@
 import React from "react";
-import type { WorldCurrencyCode } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared/money";
 import { DenteMoney } from "./DenteMoney";
 import "./uiPrimitives.css";
 
@@ -13,6 +13,7 @@ export interface DenteStatTileProps {
 	readonly deltaTone?: "positive" | "negative" | "neutral" | undefined;
 	readonly hint?: string | undefined;
 	readonly icon?: React.ReactNode | undefined;
+	readonly variant?: "flat" | "subtle" | undefined;
 	readonly onClick?: (() => void) | undefined;
 	readonly testId?: string | undefined;
 	readonly className?: string | undefined;
@@ -37,6 +38,7 @@ export const DenteStatTile: React.FC<DenteStatTileProps> = ({
 	deltaTone = "neutral",
 	hint,
 	icon,
+	variant = "flat",
 	onClick,
 	testId,
 	className = "",
@@ -90,7 +92,10 @@ export const DenteStatTile: React.FC<DenteStatTileProps> = ({
 	);
 
 	const baseClasses = [
-		"box-border rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 text-left min-w-0 w-full",
+		"box-border rounded-xl border p-3.5 sm:p-4 text-left min-w-0 w-full",
+		variant === "subtle"
+			? "border-[var(--line-subtle)] bg-[var(--paper-soft)]"
+			: "border-[var(--line)] bg-[var(--paper)]",
 		onClick
 			? "dente-ui-control appearance-none hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft)]/60 transition-colors cursor-pointer max-md:min-h-[44px]"
 			: "",

@@ -6,7 +6,7 @@
 
 import React from "react";
 import { ChevronDown } from "lucide-react";
-import { DenteButton } from "../../components/ui/index.js";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";

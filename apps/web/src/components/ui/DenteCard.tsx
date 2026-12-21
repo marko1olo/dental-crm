@@ -1,28 +1,39 @@
 import React from "react";
 import "./uiPrimitives.css";
 
+export type DenteCardVariant = "flat" | "subtle" | "elevated";
+
 export interface DenteCardProps extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
 	readonly as?: "section" | "article" | "div" | undefined;
+	readonly variant?: DenteCardVariant | undefined;
 	readonly title?: React.ReactNode | undefined;
 	readonly subtitle?: React.ReactNode | undefined;
 	readonly headerActions?: React.ReactNode | undefined;
-	readonly padding?: "none" | "sm" | "md" | undefined;
+	readonly padding?: "none" | "sm" | "md" | "lg" | undefined;
 	readonly interactive?: boolean | undefined;
 	readonly children: React.ReactNode;
 }
+
+const VARIANT_CLASSES: Readonly<Record<DenteCardVariant, string>> = {
+	flat: "border border-[var(--line)] bg-[var(--paper)]",
+	subtle: "border border-[var(--line-subtle)] bg-[var(--paper-soft)]",
+	elevated: "border border-[var(--line)] bg-[var(--paper-elevated)] shadow-[var(--shadow-1)]",
+};
 
 const PADDING_CLASSES: Readonly<Record<NonNullable<DenteCardProps["padding"]>, string>> = {
 	none: "p-0",
 	sm: "p-3",
 	md: "p-4",
+	lg: "p-5",
 };
 
 /**
  * Single-depth card surface (`border-depth = 1`, `min-w-0` containment).
- * Prevents header action buttons or long titles from spilling past card edges.
+ * Supports `flat` (default 1px border), `subtle` (nested sections without border soup), and `elevated`.
  */
 export const DenteCard: React.FC<DenteCardProps> = ({
 	as = "section",
+	variant = "flat",
 	title,
 	subtitle,
 	headerActions,
@@ -37,8 +48,10 @@ export const DenteCard: React.FC<DenteCardProps> = ({
 
 	return (
 		<Tag
+			data-card-variant={variant}
 			className={[
-				"dente-ui-card box-border rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] min-w-0",
+				"dente-ui-card box-border rounded-xl text-[var(--ink)] min-w-0",
+				VARIANT_CLASSES[variant],
 				interactive
 					? "transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft)]/50"
 					: "",

@@ -1,7 +1,7 @@
 import type { StaffRole } from "@dental/shared";
 import { ChevronsLeft, Stethoscope, Tablet } from "lucide-react";
 import React, { useMemo } from "react";
-import { DenteButton } from "../components/ui/index.js";
+import { DenteButton } from "../components/ui/DenteButton";
 import { ClinicControlPill } from "../components/headerModules/headerStatus/ClinicControlPill";
 import { ThemeQuickAccessWidget } from "../components/workspace/ThemeQuickAccessWidget";
 import { ProgressiveSetupChecklistWidget } from "../features/settings-onboarding/onboarding";

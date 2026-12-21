@@ -34,6 +34,12 @@ export interface WorkspaceTopBarActionsProps {
 	onLockSession?: (() => void) | undefined;
 }
 
+export function formatTopBarDateSentenceCase(raw: string): string {
+	const normalized = raw.trim().replace(" г.", "").replace(",", " ·");
+	if (!normalized) return "";
+	return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
 export function formatDisplayClinicName(name?: string | null): string {
 	if (!name || !name.trim()) return "Стоматология";
 	const trimmed = name.trim();

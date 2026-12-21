@@ -82,24 +82,24 @@ export function GlobalToastView({
 }: GlobalToastViewProps) {
 	if (!toast) return null;
 
-	const toastZIndex = 99999;
 	const desktopPositionClass = isCopilotOpen
-		? "sm:bottom-6 sm:left-6 sm:right-auto sm:top-auto"
+		? "md:bottom-6 md:left-6 md:right-auto md:top-auto"
 		: isModalOpen
-			? "sm:bottom-3 sm:left-1/2 sm:-translate-x-1/2 sm:top-auto sm:right-auto"
-			: "sm:bottom-[88px] sm:right-6 sm:top-auto";
-	const mobilePositionClass =
-		"max-sm:top-[max(12px,env(safe-area-inset-top,12px))] max-sm:bottom-auto max-sm:inset-x-3";
+			? "sm:top-4 sm:left-1/2 sm:-translate-x-1/2 sm:bottom-auto sm:right-auto"
+			: "md:bottom-[88px] md:right-6 md:top-auto";
+	const mobilePositionClass = isModalOpen
+		? "max-md:top-[max(8px,env(safe-area-inset-top,8px))] max-md:bottom-auto max-md:inset-x-3"
+		: "max-md:top-auto max-md:bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px)+12px)] max-md:inset-x-3";
 
 	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
 	return (
 		<div
-			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} flex items-center gap-2.5 px-3.5 py-2.5 max-w-md text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto`}
+			className={`sa-toast sa-toast--${toast.type} ${isModalOpen ? "sa-toast--modal-active" : ""} fixed ${desktopPositionClass} ${mobilePositionClass} flex items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto`}
 			data-testid="global-toast"
 			role="status"
 			aria-live="polite"
 			style={{
-				zIndex: toastZIndex,
+				zIndex: "var(--z-toast, 200)",
 				display: "flex",
 				alignItems: "center",
 				gap: "10px",

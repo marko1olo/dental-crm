@@ -209,7 +209,7 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 	);
 
 	return (
-		<main className="app-shell">
+		<main className="app-shell" data-active-view={currentView}>
 			<AppSidebar
 				currentView={currentView}
 				selectedWorkspaceRole={selectedWorkspaceRole}

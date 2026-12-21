@@ -1,6 +1,6 @@
 import { ClipboardCheck, PhoneCall } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../components/ui/index.js";
+import { DenteButton } from "../components/ui/DenteButton";
 import { emitClinicEvent } from "../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 

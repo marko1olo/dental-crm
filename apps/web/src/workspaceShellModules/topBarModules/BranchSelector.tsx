@@ -9,7 +9,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Building2, Check, ChevronDown, Globe2 } from "lucide-react";
-import { DenteButton, DentePopover } from "../../components/ui/index.js";
+import { DenteButton } from "../../components/ui/DenteButton";
+import { DentePopover } from "../../components/ui/DentePopover";
 import {
 	NETWORK_EXECUTIVE_ROLE_SET,
 	useActiveBranchContext,

@@ -329,6 +329,23 @@ test("DenteBadge, DenteCard, DenteEmptyState, DenteSkeleton, DenteDrawer, DenteS
 	assert.ok(html.includes("dente-skeleton"));
 	assert.ok(html.includes("w-10 h-10"), "EmptyState icon must be w-10 h-10");
 	assert.ok(html.includes("width:380px"), "Embedded drawer defaults to 380px width");
+
+	const cardVariantsHtml = renderToStaticMarkup(
+		React.createElement(
+			"div",
+			null,
+			React.createElement(DenteCard, { variant: "flat", padding: "md", children: "Flat card" }),
+			React.createElement(DenteCard, { variant: "subtle", padding: "sm", children: "Subtle card" }),
+			React.createElement(DenteCard, { variant: "elevated", padding: "lg", children: "Elevated card" }),
+			React.createElement(DenteEmptyState, { variant: "plain", title: "Снимков пока нет" }),
+		),
+	);
+	assertCleanRenderedHtml(cardVariantsHtml, "DenteCardVariants", 0);
+	assert.ok(cardVariantsHtml.includes('data-card-variant="flat"'));
+	assert.ok(cardVariantsHtml.includes('data-card-variant="subtle"'));
+	assert.ok(cardVariantsHtml.includes('data-card-variant="elevated"'));
+	assert.ok(cardVariantsHtml.includes("bg-[var(--paper-soft)]"));
+	assert.ok(cardVariantsHtml.includes("bg-transparent border-0"));
 });
 
 test("DenteVirtualTable keeps <= 35 DOM <tr> rows for 10,000 items and never puts Primary CTAs in rows", () => {

@@ -274,10 +274,12 @@ html.dark .document-package-item-sub {
 	color: var(--muted, #94a3b8);
 }
 
-/* --- Контрастность плейсхолдеров в Cyber X-Ray и темных темах (WCAG AA >= 4.5:1) --- */
+/* --- Контрастность плейсхолдеров в Cyber X-Ray и темных темах (WCAG AA >= 4.5:1) ---
+ * Файл подключён в layer(overrides), поэтому правила побеждают tokens/base/legacy/components/utilities по порядку слоёв.
+ */
 :is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"]) textarea::placeholder,
 :is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"]) input::placeholder {
-	color: #cbd5e1 !important; /* slate-300: высокий контраст плейсхолдеров на темных фонах */
+	color: #cbd5e1; /* slate-300: высокий контраст плейсхолдеров на темных фонах */
 }
 
 /* --- 10. Автоматическая контрастность текста на бирюзовых заливках (WCAG AAA) ---
@@ -290,105 +292,104 @@ html.dark .document-package-item-sub {
 	:is(.text-white, [class*="text-white"]),
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], [data-theme="contrast"], html.dark)
 	:is([class*="bg-[var(--teal"].text-white, [class*="bg-teal-"].text-white, .quick-chip.active.text-white):not(.premium-doc-sheet *):not(.emr043-a4-sheet *):not(.print-paper-sheet *):not([data-paper-sheet] *) {
-	color: var(--on-teal) !important;
+	color: var(--on-teal);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark)
 	.text-\[var\(--primary\)\]:not(.bg-\[var\(--primary\)\]) {
-	color: var(--teal-text, var(--teal-2, #2dd4bf)) !important;
+	color: var(--teal-text, var(--teal-2, #2dd4bf));
 }
 
 /* DENTE Palette chair high contrast override for Olive badge (WCAG AAA) */
 [data-theme="contrast"] [data-chair-palette*="Олив"],
 [data-chair-palette*="Олив"].contrast-badge,
 [data-theme="contrast"] [data-chair-palette="Олива"] {
-	color: #0a0a0a !important;
-	background-color: #a3e635 !important;
-	border-color: #65a30d !important;
-	font-weight: 900 !important;
+	color: #0a0a0a;
+	background-color: #a3e635;
+	border-color: #65a30d;
+	font-weight: 900;
 }
 
 /* --- 11. Режим высокой доступности и версия для слабовидящих (ГОСТ Р 52872-2019 / WCAG AAA 7:1) ---
- * Класс .a11y-contrast и [data-theme="contrast"]:
- * Четкие границы, контраст 7:1 (черным по белому), четкие рамки инпутов и кнопок,
- * отключение паразитных размытий/теней, поддержка масштабирования шрифта data-a11y-font.
+ * Базовые контрастные токены перенесены в layers/01-tokens.css (:root[data-theme="contrast"], :root.a11y-contrast).
+ * В layer(overrides) дублируем только переопределение поверх возможных legacy-листов через каскад.
  */
 :root.a11y-contrast,
 html.a11y-contrast,
 :root[data-theme="contrast"],
 [data-theme="contrast"] {
-	--ink: #000000 !important;
-	--ink-2: #000000 !important;
-	--paper: #ffffff !important;
-	--paper-strong: #ffffff !important;
-	--paper-soft: #f4f4f5 !important;
-	--surface: #ffffff !important;
-	--surface-muted: #e4e4e7 !important;
-	--line: #000000 !important;
-	--line-strong: #000000 !important;
-	--muted: #18181b !important;
-	--focus-ring: #000000 !important;
-	--shadow-premium: none !important;
-	--glass-panel: #ffffff !important;
-	--glass-border: #000000 !important;
+	--ink: #000000;
+	--ink-2: #000000;
+	--paper: #ffffff;
+	--paper-strong: #ffffff;
+	--paper-soft: #f4f4f5;
+	--surface: #ffffff;
+	--surface-muted: #e4e4e7;
+	--line: #000000;
+	--line-strong: #000000;
+	--muted: #18181b;
+	--focus-ring: #000000;
+	--shadow-premium: none;
+	--glass-panel: #ffffff;
+	--glass-border: #000000;
 }
 
 /* Чёткие рамки полей ввода, селектов и текстовых областей */
 :is(.a11y-contrast, [data-theme="contrast"]) input:not([type="checkbox"]):not([type="radio"]),
 :is(.a11y-contrast, [data-theme="contrast"]) select,
 :is(.a11y-contrast, [data-theme="contrast"]) textarea {
-	border: 2px solid #000000 !important;
-	background: #ffffff !important;
-	color: #000000 !important;
-	box-shadow: none !important;
+	border: 2px solid #000000;
+	background: #ffffff;
+	color: #000000;
+	box-shadow: none;
 }
 
 :is(.a11y-contrast, [data-theme="contrast"]) input:focus,
 :is(.a11y-contrast, [data-theme="contrast"]) select:focus,
 :is(.a11y-contrast, [data-theme="contrast"]) textarea:focus {
-	outline: 3px solid #000000 !important;
-	outline-offset: 2px !important;
+	outline: 3px solid #000000;
+	outline-offset: 2px;
 }
 
 /* Чёткие рамки кнопок */
 :is(.a11y-contrast, [data-theme="contrast"]) button:not([class*="dnt-pill-segment"]) {
-	border-color: #000000 !important;
+	border-color: #000000;
 }
 
 :is(.a11y-contrast, [data-theme="contrast"]) .primary-button,
 :is(.a11y-contrast, [data-theme="contrast"]) .dnt-cc-btn--primary {
-	background: #000000 !important;
-	color: #ffffff !important;
-	border: 2px solid #000000 !important;
-	font-weight: 700 !important;
+	background: #000000;
+	color: #ffffff;
+	border: 2px solid #000000;
+	font-weight: 700;
 }
 
 :is(.a11y-contrast, [data-theme="contrast"]) .primary-button:hover,
 :is(.a11y-contrast, [data-theme="contrast"]) .dnt-cc-btn--primary:hover {
-	background: #27272a !important;
-	color: #ffffff !important;
+	background: #27272a;
+	color: #ffffff;
 }
 
 :is(.a11y-contrast, [data-theme="contrast"]) .secondary-button,
 :is(.a11y-contrast, [data-theme="contrast"]) .dnt-cc-btn--secondary {
-	background: #ffffff !important;
-	color: #000000 !important;
-	border: 2px solid #000000 !important;
-	font-weight: 700 !important;
+	background: #ffffff;
+	color: #000000;
+	border: 2px solid #000000;
+	font-weight: 700;
 }
 
 :is(.a11y-contrast, [data-theme="contrast"]) .secondary-button:hover,
 :is(.a11y-contrast, [data-theme="contrast"]) .dnt-cc-btn--secondary:hover {
-	background: #f4f4f5 !important;
-	color: #000000 !important;
+	background: #f4f4f5;
+	color: #000000;
 }
 
 /* Контрастные границы карточек и панелей */
 :is(.a11y-contrast, [data-theme="contrast"]) .card,
 :is(.a11y-contrast, [data-theme="contrast"]) .panel,
 :is(.a11y-contrast, [data-theme="contrast"]) .dnt-clinic-control-pill {
-	border: 2px solid #000000 !important;
-	box-shadow: none !important;
+	border: 2px solid #000000;
+	box-shadow: none;
 }
 
 /* Масштабирование шрифта для слабовидящих (ГОСТ Р 52872-2019 / WCAG AAA) */
@@ -611,16 +612,17 @@ html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] {
 
 html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section {
 	padding: 7px 10px;
-	margin-bottom: 6px;
+	margin-bottom: 5px;
 }
 
 html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section-header {
 	margin-bottom: 5px;
 }
 
-html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-btn {
-	min-height: 30px;
-	padding: 4px 8px;
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-btn,
+html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-a11y-toggle-btn {
+	min-height: 34px;
+	padding: 5px 10px;
 	font-size: 11px;
 }
 
@@ -634,20 +636,5 @@ html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] st
 html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] button {
 	font-size: 12px;
 	line-height: 1.3;
-}
-
-html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section {
-	padding: 7px 10px;
-	margin-bottom: 5px;
-}
-
-html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-section-header {
-	margin-bottom: 5px;
-}
-
-html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-cc-btn,
-html[data-a11y-font="xx-large"] [data-testid="clinic-control-center-popover"] .dnt-a11y-toggle-btn {
-	min-height: 34px;
-	padding: 5px 10px;
 }
 

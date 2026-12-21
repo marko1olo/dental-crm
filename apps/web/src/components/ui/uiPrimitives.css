@@ -47,7 +47,16 @@
 		background: var(--surface-l1, var(--paper));
 		border: 1px solid var(--line);
 		color: var(--ink);
-		box-shadow: var(--surface-specular, none);
+	}
+
+	.dente-ui-card[data-card-variant="subtle"] {
+		background: var(--surface-l2, var(--paper-soft));
+		border-color: var(--line-subtle, var(--line));
+	}
+
+	.dente-ui-card[data-card-variant="elevated"] {
+		background: var(--paper-elevated, var(--paper-strong));
+		box-shadow: var(--shadow-1), var(--surface-specular, none);
 	}
 
 	[data-density="compact"] .dente-ui-card {
@@ -472,104 +481,106 @@
 	}
 }
 
-/* Пульт клиники и переключатель доступности (чистые дизайн-токены без жёстких hex) */
-.dnt-cc-section {
-	background: var(--paper-soft);
-	border: 1px solid var(--line);
-	border-radius: 14px;
-	padding: 10px 12px;
-	margin-bottom: 8px;
-}
-
-.dnt-cc-section:last-child {
-	margin-bottom: 0;
-}
-
-.dnt-cc-section-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	margin-bottom: 8px;
-}
-
-.dnt-cc-section-title {
-	font-size: 12px;
-	font-weight: 700;
-	color: var(--ink-muted);
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.dnt-cc-btn {
-	min-height: 44px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	padding: 8px 12px;
-	border-radius: 10px;
-	font-size: 12px;
-	font-weight: 600;
-	transition: background-color 0.16s ease, border-color 0.16s ease;
-	cursor: pointer;
-	border: 1px solid transparent;
-	box-sizing: border-box;
-}
-
-@media (min-width: 769px) {
-	.dnt-cc-btn {
-		min-height: 34px;
-		padding: 6px 10px;
+/* Пульт клиники и переключатель доступности (чистые дизайн-токены внутри @layer components) */
+@layer components {
+	.dnt-cc-section {
+		background: var(--paper-soft);
+		border: 1px solid var(--line);
+		border-radius: 14px;
+		padding: 10px 12px;
+		margin-bottom: 8px;
 	}
-}
 
-.dnt-cc-btn--primary {
-	background: var(--primary);
-	color: #ffffff;
-	border-color: var(--primary);
-}
+	.dnt-cc-section:last-child {
+		margin-bottom: 0;
+	}
 
-.dnt-cc-btn--primary:hover {
-	background: var(--primary-hover);
-}
+	.dnt-cc-section-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 8px;
+	}
 
-.dnt-cc-btn--secondary {
-	background: var(--paper);
-	color: var(--ink);
-	border-color: var(--line);
-}
+	.dnt-cc-section-title {
+		font-size: 12px;
+		font-weight: 700;
+		color: var(--ink-muted);
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
 
-.dnt-cc-btn--secondary:hover {
-	background: var(--paper-soft);
-	border-color: var(--line-strong);
-}
+	.dnt-cc-btn {
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 8px 12px;
+		border-radius: 10px;
+		font-size: 12px;
+		font-weight: 600;
+		transition: background-color 0.16s ease, border-color 0.16s ease;
+		cursor: pointer;
+		border: 1px solid transparent;
+		box-sizing: border-box;
+	}
 
-.dnt-a11y-toggle-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	padding: 0 10px;
-	min-height: 38px;
-	border-radius: 10px;
-	background: var(--paper);
-	border: 1px solid var(--line);
-	color: var(--ink);
-	font-size: 12px;
-	font-weight: 600;
-	cursor: pointer;
-	white-space: nowrap;
-}
+	@media (min-width: 769px) {
+		.dnt-cc-btn {
+			min-height: 36px;
+			padding: 6px 10px;
+		}
+	}
 
-.dnt-a11y-toggle-btn:hover {
-	background: var(--paper-soft);
-	border-color: var(--primary);
-}
+	.dnt-cc-btn--primary {
+		background: var(--primary);
+		color: #ffffff;
+		border-color: var(--primary);
+	}
 
-.dnt-a11y-toggle-btn--active {
-	background: var(--ink);
-	color: var(--paper);
-	border-color: var(--ink);
+	.dnt-cc-btn--primary:hover {
+		background: var(--primary-hover);
+	}
+
+	.dnt-cc-btn--secondary {
+		background: var(--paper);
+		color: var(--ink);
+		border-color: var(--line);
+	}
+
+	.dnt-cc-btn--secondary:hover {
+		background: var(--paper-soft);
+		border-color: var(--line-strong);
+	}
+
+	.dnt-a11y-toggle-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 0 10px;
+		min-height: 36px;
+		border-radius: 10px;
+		background: var(--paper);
+		border: 1px solid var(--line);
+		color: var(--ink);
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.dnt-a11y-toggle-btn:hover {
+		background: var(--paper-soft);
+		border-color: var(--primary);
+	}
+
+	.dnt-a11y-toggle-btn--active {
+		background: var(--ink);
+		color: var(--paper);
+		border-color: var(--ink);
+	}
 }

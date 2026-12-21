@@ -21,6 +21,7 @@ import { useUiSurfaceStore } from "../store/uiSurfaceStore";
 import {
 	BranchSelector,
 	formatDisplayClinicName,
+	formatTopBarDateSentenceCase,
 	PerspectiveSwitcher,
 	WorkspaceTopBarActions,
 	WorkspaceTopBarCommandHub,
@@ -62,12 +63,13 @@ export function WorkspaceTopbar({
 		}
 		return new Date();
 	})();
-	const formattedDate = new Intl.DateTimeFormat("ru-RU", {
+	const rawFormattedDate = new Intl.DateTimeFormat("ru-RU", {
 		day: "numeric",
 		month: "long",
 		year: "numeric",
 		weekday: "long",
 	}).format(validDate);
+	const formattedDate = formatTopBarDateSentenceCase(rawFormattedDate);
 
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const availableRoles = staffRoleChoices(
@@ -99,6 +101,7 @@ export function WorkspaceTopbar({
 		["visit", "odontogram", "periodontics", "xray", "radiology", "cbct"].includes(String(effectiveView)) ||
 		/#(visit|odontogram|periodontics|xray|radiology|cbct)/.test(hash);
 	const isDndActive = agentState === "dnd";
+	const hideMobileGlobalTopBar = String(effectiveView) === "visit";
 	const isIncomingCall = Boolean(
 		!isSterileZone &&
 			(activeCall || isCallDrawerOpen) &&
@@ -107,7 +110,11 @@ export function WorkspaceTopbar({
 	);
 
 	return (
-		<header className="topbar h-11 min-h-[44px] max-h-[44px] px-2 sm:px-4 flex items-center justify-between gap-3 md:gap-4 overflow-visible border-b border-[var(--line)] bg-[var(--glass-bg)] backdrop-blur-md sticky top-0 z-25">
+		<header
+			data-active-view={String(effectiveView)}
+			data-mobile-hidden={hideMobileGlobalTopBar ? "true" : undefined}
+			className={`topbar h-12 min-h-[48px] max-h-[48px] px-2 sm:px-4 ${hideMobileGlobalTopBar ? "hidden md:flex" : "flex"} items-center justify-between gap-3 md:gap-4 overflow-visible border-b border-[var(--line)] bg-[var(--glass-bg)] backdrop-blur-md sticky top-0 z-25`}
+		>
 			{/* ОСТРОВ 1: Левый остров — Клинический контекст, Бренд и Кабинет */}
 			<WorkspaceTopBarStatusAndSearch
 				clinicName={clinicName}

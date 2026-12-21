@@ -7,7 +7,7 @@
 
 import React, { useCallback } from "react";
 import { Mic, Search } from "lucide-react";
-import { DenteButton } from "../../components/ui/index.js";
+import { DenteButton } from "../../components/ui/DenteButton";
 import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { useAppStore } from "../../store/appStore";

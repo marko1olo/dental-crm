@@ -15,6 +15,7 @@ export interface DenteEmptyStateProps {
 	readonly onAction?: (() => void) | undefined;
 	readonly actionIcon?: React.ReactNode | undefined;
 	readonly compact?: boolean | undefined;
+	readonly variant?: "card" | "plain" | undefined;
 	readonly testId?: string | undefined;
 	readonly className?: string | undefined;
 	readonly children?: React.ReactNode | undefined;
@@ -33,6 +34,7 @@ export const DenteEmptyState: React.FC<DenteEmptyStateProps> = ({
 	onAction,
 	actionIcon,
 	compact = false,
+	variant = "card",
 	testId,
 	className = "",
 	children,
@@ -42,8 +44,10 @@ export const DenteEmptyState: React.FC<DenteEmptyStateProps> = ({
 			data-testid={testId}
 			className={[
 				"box-border flex flex-col items-center justify-center text-center rounded-xl",
-				compact ? "py-6 px-4 gap-2" : "py-12 px-6 gap-2.5",
-				"bg-[var(--surface-l2,var(--paper-soft))] border border-[var(--line)] text-[var(--ink)] min-w-0",
+				compact ? "py-6 px-4 gap-2" : "py-10 px-6 gap-3",
+				variant === "plain"
+					? "bg-transparent border-0 text-[var(--ink)] min-w-0"
+					: "bg-[var(--surface-l2,var(--paper-soft))] border border-[var(--line)] text-[var(--ink)] min-w-0",
 				className,
 			]
 				.filter(Boolean)
