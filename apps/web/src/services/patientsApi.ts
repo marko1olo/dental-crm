@@ -1257,3 +1257,134 @@ export async function fetchPatientTicketsApi(
 		fallbackPatientTicketsError,
 	);
 }
+
+export async function updatePatientTicketStatusApi(
+	patientId: string,
+	ticketId: string,
+	status: "completed" | "pending",
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedPatientId = patientId.trim();
+	const trimmedTicketId = ticketId.trim();
+	if (!trimmedPatientId || !trimmedTicketId) {
+		throw new HttpResponseError("Укажите идентификаторы пациента и задачи.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/tickets/${encodeURIComponent(trimmedTicketId)}`,
+		{
+			method: "PUT",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify({ status }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(res, "Не удалось обновить статус задачи по карте пациента");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}
+
+export async function deletePatientTicketApi(
+	patientId: string,
+	ticketId: string,
+	options?: PatientsRequestOptions,
+): Promise<void> {
+	const trimmedPatientId = patientId.trim();
+	const trimmedTicketId = ticketId.trim();
+	if (!trimmedPatientId || !trimmedTicketId) {
+		throw new HttpResponseError("Укажите идентификаторы пациента и задачи.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/tickets/${encodeURIComponent(trimmedTicketId)}`,
+		{
+			method: "DELETE",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey, {
+				omitJsonContentType: true,
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось удалить задачу по карте пациента");
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export async function updatePatientReclamationStatusApi(
+	patientId: string,
+	reclamationId: string,
+	status: "resolved" | "under_review",
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedPatientId = patientId.trim();
+	const trimmedReclamationId = reclamationId.trim();
+	if (!trimmedPatientId || !trimmedReclamationId) {
+		throw new HttpResponseError("Укажите идентификаторы пациента и обращения.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/reclamations/${encodeURIComponent(trimmedReclamationId)}`,
+		{
+			method: "PUT",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify({ status }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(res, "Не удалось обновить статус обращения пациента");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}
+
+export async function deletePatientReclamationApi(
+	patientId: string,
+	reclamationId: string,
+	options?: PatientsRequestOptions,
+): Promise<void> {
+	const trimmedPatientId = patientId.trim();
+	const trimmedReclamationId = reclamationId.trim();
+	if (!trimmedPatientId || !trimmedReclamationId) {
+		throw new HttpResponseError("Укажите идентификаторы пациента и обращения.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/reclamations/${encodeURIComponent(trimmedReclamationId)}`,
+		{
+			method: "DELETE",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey, {
+				omitJsonContentType: true,
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось удалить обращение пациента");
+		throw new HttpResponseError(msg, res.status);
+	}
+}
+
+export async function createPatientConsentShareLinkApi(
+	patientId: string,
+	payload: {
+		readonly kind?: string | undefined;
+		readonly title?: string | undefined;
+		readonly visitId?: string | undefined;
+		readonly channel?: "sms" | "telegram" | "vk" | "max" | "whatsapp" | "qr" | undefined;
+		readonly phone?: string | undefined;
+	},
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedPatientId = patientId.trim();
+	if (!trimmedPatientId) {
+		throw new HttpResponseError("Укажите идентификатор пациента.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/consents/share-link`,
+		{
+			method: "POST",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(res, "Не удалось создать ссылку для подписания согласия");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}

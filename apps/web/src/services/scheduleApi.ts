@@ -1138,3 +1138,25 @@ export async function fetchScheduleSlotsApi(
 		res.status,
 	);
 }
+
+export async function deleteWaitlistEntryApi(
+	waitlistId: string,
+	options?: ScheduleRequestOptions,
+): Promise<void> {
+	const trimmedId = waitlistId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите запись листа ожидания.", 400);
+	}
+	const res = await fetch(
+		buildUrl(`/api/waitlist/${encodeURIComponent(trimmedId)}`, options?.apiUrlPrefix),
+		{
+			method: "DELETE",
+			headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось удалить запись из листа ожидания");
+		throw new HttpResponseError(msg, res.status);
+	}
+}

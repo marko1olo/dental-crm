@@ -402,3 +402,69 @@ export async function exportPricelistApi(
 		csvText,
 	};
 }
+
+export interface UpdateServiceBomItemInput {
+	readonly inventoryItemId: string;
+	readonly quantity: number;
+	readonly unit?: string | undefined;
+	readonly isMdlpRequired?: boolean | undefined;
+	readonly notes?: string | null | undefined;
+}
+
+export interface UpdateServiceBomInput {
+	readonly title?: string | undefined;
+	readonly description?: string | null | undefined;
+	readonly status?: "active" | "draft" | "archived" | undefined;
+	readonly items: readonly UpdateServiceBomItemInput[];
+}
+
+export async function updateServiceBomApi(
+	serviceId: string,
+	payload: UpdateServiceBomInput,
+	options?: PricelistRequestOptions & { readonly idempotencyKey?: string | undefined },
+): Promise<ServiceBomDetails> {
+	const trimmedId = serviceId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите услугу для сохранения техкарты материалов.", 400);
+	}
+	const extra = stripForbiddenAdminSecret(options?.headers);
+	const headers = buildCleanReadHeaders(extra);
+	headers["Content-Type"] = "application/json";
+	if (options?.idempotencyKey?.trim()) {
+		headers["Idempotency-Key"] = options.idempotencyKey.trim();
+	}
+	const res = await fetch(
+		`/api/pricelist/${encodeURIComponent(trimmedId)}/bom`,
+		{
+			method: "PUT",
+			headers,
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		throw await buildCleanPricelistError(res, defaultServiceBomError);
+	}
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[pricelistApi] Некорректный JSON при сохранении техкарты материалов",
+			err,
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			"Не удалось сохранить техкарту материалов: повреждённый ответ сервера.",
+			res.status,
+		);
+	}
+	const parsed = serviceBomResponseSchema.safeParse(raw);
+	if (!parsed.success) {
+		throw new HttpResponseError(
+			"Не удалось сохранить техкарту материалов: неожиданный формат ответа сервера.",
+			res.status,
+		);
+	}
+	return parsed.data.bom;
+}

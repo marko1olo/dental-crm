@@ -445,3 +445,180 @@ export async function fetchFiscalXReportApi(
 		fallbackXReportError,
 	);
 }
+
+export const debitAdvanceRequestSchema = z
+	.object({
+		amountKopecks: z.number().int().positive(),
+		visitId: z.string().uuid().optional(),
+		invoiceId: z.string().uuid().optional(),
+		allowFamilyFallback: z.boolean().optional(),
+		notes: z.string().trim().max(1000).optional(),
+	})
+	.strict();
+
+export const debitAdvanceResponseSchema = z
+	.object({
+		success: z.literal(true),
+		isDuplicate: z.boolean().optional(),
+	})
+	.passthrough();
+
+export type DebitAdvanceInput = z.infer<typeof debitAdvanceRequestSchema>;
+export type DebitAdvanceResponse = z.infer<typeof debitAdvanceResponseSchema>;
+
+function fallbackAdvanceDebitError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"списания аванса пациента",
+		"Пациент или счёт на оплату не найден.",
+	);
+}
+
+export async function debitPatientAdvanceApi(
+	patientId: string,
+	payload: DebitAdvanceInput,
+	options?: CashboxRequestOptions,
+): Promise<DebitAdvanceResponse> {
+	const trimmedPatientId = patientId.trim();
+	if (!trimmedPatientId) {
+		throw new HttpResponseError("Укажите идентификатор пациента.", 400);
+	}
+	const validated = debitAdvanceRequestSchema.safeParse(payload);
+	if (!validated.success) {
+		throw new HttpResponseError("Проверьте сумму и параметры списания аванса.", 400);
+	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const idempotencyKey = readExplicitIdempotencyKey(
+		cleanedHeaders,
+		options?.idempotencyKey,
+	);
+	const res = await fetch(
+		`/api/cashbox/patients/${encodeURIComponent(trimmedPatientId)}/advance/debit`,
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				...cleanedHeaders,
+				"Idempotency-Key": idempotencyKey,
+			}),
+			body: JSON.stringify(validated.data),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		debitAdvanceResponseSchema,
+		"cashboxApi",
+		"списания аванса пациента",
+		fallbackAdvanceDebitError,
+	);
+}
+
+const cashBoxPatchRequestSchema = z
+	.object({
+		name: z.string().trim().min(1).max(200).optional(),
+		kkmModel: z.string().trim().max(200).nullable().optional(),
+		kkmSerialNumber: z.string().trim().max(200).nullable().optional(),
+		branchId: z.string().trim().max(200).nullable().optional(),
+		kkmActive: z.boolean().optional(),
+	})
+	.strict();
+
+const cashBoxPatchResponseSchema = z
+	.object({
+		data: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+export type PatchCashBoxInput = z.infer<typeof cashBoxPatchRequestSchema>;
+
+export async function updateCashBoxApi(
+	cashBoxId: string,
+	payload: PatchCashBoxInput,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = cashBoxId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор кассового счёта.", 400);
+	}
+	const validated = cashBoxPatchRequestSchema.safeParse(payload);
+	if (!validated.success) {
+		throw new HttpResponseError("Проверьте параметры кассового аппарата.", 400);
+	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const idempotencyKey = readExplicitIdempotencyKey(
+		cleanedHeaders,
+		options?.idempotencyKey,
+	);
+	const res = await fetch(
+		`/api/cash/cash-box/${encodeURIComponent(trimmedId)}`,
+		{
+			method: "PATCH",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				...cleanedHeaders,
+				"Idempotency-Key": idempotencyKey,
+			}),
+			body: JSON.stringify(validated.data),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		cashBoxPatchResponseSchema,
+		"cashboxApi",
+		"обновления кассового аппарата",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"обновления кассового аппарата",
+				"Кассовый аппарат не найден.",
+			),
+	);
+	return parsed.data;
+}
+
+const retryFiscalizeResponseSchema = z.record(z.string(), z.unknown());
+
+export async function retryTransactionFiscalizeApi(
+	transactionId: string,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = transactionId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор платежа.", 400);
+	}
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const idempotencyKey = readExplicitIdempotencyKey(
+		cleanedHeaders,
+		options?.idempotencyKey,
+	);
+	const res = await fetch(
+		`/api/cashbox/transactions/${encodeURIComponent(trimmedId)}/retry-fiscalize`,
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				...cleanedHeaders,
+				"Idempotency-Key": idempotencyKey,
+			}),
+			body: JSON.stringify({}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		retryFiscalizeResponseSchema,
+		"cashboxApi",
+		"повторной печати кассового чека",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"повторной печати кассового чека",
+				"Платёж для повторной печати чека не найден.",
+			),
+	);
+}

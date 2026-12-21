@@ -315,3 +315,108 @@ export async function fetchDocumentTemplateByIdApi(
 	);
 	return parsed.template;
 }
+
+const renderDocumentTemplateResponseSchema = z.record(z.string(), z.unknown());
+
+export async function renderDocumentTemplateApi(
+	templateId: string,
+	payload: Record<string, unknown>,
+	options?: DocumentsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedTemplateId = templateId.trim();
+	if (!trimmedTemplateId) {
+		throw new HttpResponseError("Укажите идентификатор шаблона документа.", 400);
+	}
+	const res = await fetch(
+		`/api/document-templates/${encodeURIComponent(trimmedTemplateId)}/render`,
+		{
+			method: "POST",
+			headers: buildDocumentsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		renderDocumentTemplateResponseSchema,
+		"documentsApi",
+		"формирования документа по шаблону",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"формирования документа по шаблону",
+				"Выбранный шаблон документа не найден.",
+			),
+	);
+}
+
+const sendDocumentPepSmsResponseSchema = z
+	.object({
+		success: z.literal(true),
+		smsSent: z.boolean(),
+		cooldownSeconds: z.number().int().nonnegative(),
+		expiresInSeconds: z.number().int().positive(),
+		targetPhone: z.string(),
+	})
+	.passthrough();
+
+const verifyDocumentPepSmsResponseSchema = z
+	.object({
+		verified: z.literal(true),
+		verifiedAt: z.string(),
+		otpId: z.string(),
+	})
+	.passthrough();
+
+export async function sendDocumentPepSmsApi(
+	payload: { readonly patientId: string; readonly phone: string; readonly documentId?: string | undefined },
+	options?: DocumentsRequestOptions,
+): Promise<z.infer<typeof sendDocumentPepSmsResponseSchema>> {
+	const res = await fetch("/api/documents/pep-sms/send", {
+		method: "POST",
+		headers: buildDocumentsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		sendDocumentPepSmsResponseSchema,
+		"documentsApi",
+		"отправки СМС-кода подтверждения",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"отправки СМС-кода подтверждения",
+				"Пациент или документ не найдены.",
+			),
+	);
+}
+
+export async function verifyDocumentPepSmsApi(
+	payload: {
+		readonly patientId: string;
+		readonly code: string;
+		readonly phone?: string | undefined;
+		readonly documentId?: string | undefined;
+	},
+	options?: DocumentsRequestOptions,
+): Promise<z.infer<typeof verifyDocumentPepSmsResponseSchema>> {
+	const res = await fetch("/api/documents/pep-sms/verify", {
+		method: "POST",
+		headers: buildDocumentsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		verifyDocumentPepSmsResponseSchema,
+		"documentsApi",
+		"проверки СМС-кода подтверждения",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки СМС-кода подтверждения",
+				"Код подтверждения не найден или срок его действия истёк.",
+			),
+	);
+}

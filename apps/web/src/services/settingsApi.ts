@@ -769,3 +769,88 @@ export async function fetchStaffProfileApi(
 		fallbackStaffProfileError,
 	);
 }
+
+const evaluatePasswordResponseSchema = z.record(z.string(), z.unknown());
+
+const validateStaffDuplicatesResponseSchema = z
+	.object({
+		isDuplicate: z.boolean(),
+		conflict: z.unknown().nullable().optional(),
+	})
+	.passthrough();
+
+export async function evaluateStaffPasswordApi(
+	password: string,
+	options?: SettingsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(resolveTargetUrl("/api/staff/evaluate-password", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({ password }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		evaluatePasswordResponseSchema,
+		"settingsApi",
+		"оценки надёжности пароля",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"оценки надёжности пароля",
+				"Сервис оценки пароля недоступен.",
+			),
+	);
+}
+
+export async function validateStaffDuplicatesApi(
+	candidate: {
+		readonly id?: string | undefined;
+		readonly fullName?: string | undefined;
+		readonly snils?: string | null | undefined;
+		readonly inn?: string | null | undefined;
+		readonly email?: string | null | undefined;
+		readonly phone?: string | null | undefined;
+	},
+	options?: SettingsRequestOptions,
+): Promise<z.infer<typeof validateStaffDuplicatesResponseSchema>> {
+	const res = await fetch(resolveTargetUrl("/api/staff/validate-duplicates", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(candidate),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		validateStaffDuplicatesResponseSchema,
+		"settingsApi",
+		"проверки дублей сотрудника",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки дублей сотрудника",
+				"Сервис проверки дублей сотрудников недоступен.",
+			),
+	);
+}
+
+export async function deleteStaffMemberApi(
+	staffId: string,
+	options?: SettingsRequestOptions,
+): Promise<void> {
+	const trimmedStaffId = staffId.trim();
+	if (!trimmedStaffId) {
+		throw new HttpResponseError("Укажите идентификатор сотрудника.", 400);
+	}
+	const res = await fetch(
+		resolveTargetUrl(`/api/settings/staff/${encodeURIComponent(trimmedStaffId)}`, options),
+		{
+			method: "DELETE",
+			headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey, false),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		throw await buildSettingsHttpError(res, "Не удалось удалить сотрудника");
+	}
+}

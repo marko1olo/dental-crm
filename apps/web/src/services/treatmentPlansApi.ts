@@ -582,3 +582,277 @@ export async function fetchLabScanDownloadUrlApi(
 		fallbackLabScanDownloadError,
 	);
 }
+
+// ─── Lab order items, events, pipeline stage & warranty passport mutations ──
+
+export interface LabMutationOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface CreateLabOrderItemPayload {
+	readonly toothFdi: number;
+	readonly restorationType?: string | undefined;
+	readonly material?: string | undefined;
+	readonly shadeSystem?: "VITA_CLASSICAL" | "VITA_3D_MASTER" | "BLEACH" | undefined;
+	readonly shadeFinal?: string | undefined;
+	readonly shadeStump?: string | null | undefined;
+	readonly shadeGingiva?: string | null | undefined;
+	readonly translucencyLevel?: "HT" | "ST" | "UT" | "MO" | "LT" | undefined;
+	readonly cementGapMicrons?: number | undefined;
+	readonly extraMarginGapMicrons?: number | undefined;
+	readonly minimalThicknessMm?: number | string | undefined;
+	readonly implantSystem?: string | null | undefined;
+	readonly implantPlatformDiameterMm?: number | string | null | undefined;
+	readonly tiBaseHeightMm?: number | string | null | undefined;
+	readonly priceKopecks?: number | string | undefined;
+	readonly labCostKopecks?: number | string | undefined;
+}
+
+export type UpdateLabOrderItemPayload = Partial<CreateLabOrderItemPayload>;
+
+export interface CreateLabOrderEventPayload {
+	readonly milestone?: string | undefined;
+	readonly actorType?: "clinic_doctor" | "dental_technician" | "courier" | "administrator" | undefined;
+	readonly actorId?: string | null | undefined;
+	readonly actorName?: string | undefined;
+	readonly notes?: string | null | undefined;
+	readonly barcodeScanned?: string | null | undefined;
+	readonly photoUrls?: readonly string[] | undefined;
+	readonly cadPreviewGlbUrl?: string | null | undefined;
+}
+
+export interface UpdateLabPipelineStagePayload {
+	readonly stage: string;
+	readonly notes?: string | null | undefined;
+	readonly scheduledDate?: string | null | undefined;
+}
+
+const labItemMutationResponseSchema = z
+	.object({
+		success: z.literal(true),
+		item: labOrderItemSchema,
+	})
+	.passthrough();
+
+const labItemDeleteResponseSchema = z
+	.object({
+		success: z.literal(true),
+		deletedId: z.string(),
+	})
+	.passthrough();
+
+const labEventMutationResponseSchema = z
+	.object({
+		success: z.literal(true),
+		event: labOrderEventSchema,
+	})
+	.passthrough();
+
+const labWarrantyPassportIssueResponseSchema = z
+	.object({
+		success: z.literal(true),
+		hasCertificate: z.boolean(),
+		certificateNumber: z.string(),
+		certificateId: z.string().nullable(),
+		passport: z.record(z.string(), z.unknown()),
+		integritySha256: z.string(),
+	})
+	.passthrough();
+
+const labPipelineStageUpdateResponseSchema = z
+	.object({
+		success: z.literal(true),
+		stage: z.string(),
+		stageDefinition: z.record(z.string(), z.unknown()),
+		order: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+export type LabWarrantyPassportIssueResponse = z.infer<
+	typeof labWarrantyPassportIssueResponseSchema
+>;
+export type LabPipelineStageUpdateResponse = z.infer<
+	typeof labPipelineStageUpdateResponseSchema
+>;
+
+function fallbackLabMutationError(actionLabel: string): (status: number) => string {
+	return (status: number) =>
+		buildStandardReadErrorMessage(
+			status,
+			actionLabel,
+			"Наряд зуботехнической лаборатории или позиция не найдены.",
+		);
+}
+
+export async function createLabOrderItemApi(
+	orderId: string,
+	payload: CreateLabOrderItemPayload,
+	options?: LabMutationOptions,
+): Promise<LabOrderItem> {
+	const trimmedOrderId = orderId.trim();
+	if (!trimmedOrderId) {
+		throw new HttpResponseError("Укажите идентификатор наряда лаборатории.", 400);
+	}
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(trimmedOrderId)}/items`,
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		labItemMutationResponseSchema,
+		"treatmentPlansApi",
+		"добавления позиции наряда лаборатории",
+		fallbackLabMutationError("добавления позиции наряда лаборатории"),
+	);
+	return parsed.item;
+}
+
+export async function updateLabOrderItemApi(
+	orderId: string,
+	itemId: string,
+	payload: UpdateLabOrderItemPayload,
+	options?: LabMutationOptions,
+): Promise<LabOrderItem> {
+	const trimmedOrderId = orderId.trim();
+	const trimmedItemId = itemId.trim();
+	if (!trimmedOrderId || !trimmedItemId) {
+		throw new HttpResponseError("Укажите идентификаторы наряда и позиции лаборатории.", 400);
+	}
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(trimmedOrderId)}/items/${encodeURIComponent(trimmedItemId)}`,
+		{
+			method: "PUT",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		labItemMutationResponseSchema,
+		"treatmentPlansApi",
+		"обновления позиции наряда лаборатории",
+		fallbackLabMutationError("обновления позиции наряда лаборатории"),
+	);
+	return parsed.item;
+}
+
+export async function deleteLabOrderItemApi(
+	orderId: string,
+	itemId: string,
+	options?: LabMutationOptions,
+): Promise<string> {
+	const trimmedOrderId = orderId.trim();
+	const trimmedItemId = itemId.trim();
+	if (!trimmedOrderId || !trimmedItemId) {
+		throw new HttpResponseError("Укажите идентификаторы наряда и позиции лаборатории.", 400);
+	}
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(trimmedOrderId)}/items/${encodeURIComponent(trimmedItemId)}`,
+		{
+			method: "DELETE",
+			headers: buildClinicalMutationHeaders(
+				options?.headers,
+				options?.idempotencyKey,
+				{ omitJsonContentType: true },
+			),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		labItemDeleteResponseSchema,
+		"treatmentPlansApi",
+		"удаления позиции наряда лаборатории",
+		fallbackLabMutationError("удаления позиции наряда лаборатории"),
+	);
+	return parsed.deletedId;
+}
+
+export async function createLabOrderEventApi(
+	orderId: string,
+	payload: CreateLabOrderEventPayload,
+	options?: LabMutationOptions,
+): Promise<LabOrderEvent> {
+	const trimmedOrderId = orderId.trim();
+	if (!trimmedOrderId) {
+		throw new HttpResponseError("Укажите идентификатор наряда лаборатории.", 400);
+	}
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(trimmedOrderId)}/events`,
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		labEventMutationResponseSchema,
+		"treatmentPlansApi",
+		"фиксации этапа наряда лаборатории",
+		fallbackLabMutationError("фиксации этапа наряда лаборатории"),
+	);
+	return parsed.event;
+}
+
+export async function issueLabWarrantyPassportApi(
+	orderId: string,
+	options?: LabMutationOptions,
+): Promise<LabWarrantyPassportIssueResponse> {
+	const trimmedOrderId = orderId.trim();
+	if (!trimmedOrderId) {
+		throw new HttpResponseError("Укажите идентификатор наряда лаборатории.", 400);
+	}
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(trimmedOrderId)}/warranty-passport`,
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify({}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		labWarrantyPassportIssueResponseSchema,
+		"treatmentPlansApi",
+		"оформления гарантийного паспорта изделия",
+		fallbackLabMutationError("оформления гарантийного паспорта изделия"),
+	);
+}
+
+export async function updateLabPipelineStageApi(
+	orderId: string,
+	payload: UpdateLabPipelineStagePayload,
+	options?: LabMutationOptions,
+): Promise<LabPipelineStageUpdateResponse> {
+	const trimmedOrderId = orderId.trim();
+	if (!trimmedOrderId) {
+		throw new HttpResponseError("Укажите идентификатор наряда лаборатории.", 400);
+	}
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(trimmedOrderId)}/pipeline-stage`,
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		labPipelineStageUpdateResponseSchema,
+		"treatmentPlansApi",
+		"обновления этапа наряда лаборатории",
+		fallbackLabMutationError("обновления этапа наряда лаборатории"),
+	);
+}

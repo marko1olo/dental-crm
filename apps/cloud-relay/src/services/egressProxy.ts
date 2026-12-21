@@ -638,29 +638,27 @@ export class EgressProxyClient {
 
 	public async fetch(url: string, init: EgressFetchInit): Promise<Response> {
 		if (init.bypassProxy || !this.parsedProxy || !this.wsAgent) {
-			if (init.body instanceof Readable) {
-				const webStream = nodeReadableToWebStream(init.body);
-				const reqInit: RequestInit & { duplex: "half" } = {
-					method: init.method,
-					headers: init.headers,
-					signal: init.signal,
-					redirect: "manual",
-					body: webStream,
-					duplex: "half",
-				};
-				return fetch(url, reqInit);
-			}
-			const reqInit: RequestInit = {
-				method: init.method,
-				headers: init.headers,
-				signal: init.signal,
-				redirect: "manual",
-				...(typeof init.body === "string"
-					? { body: init.body }
-					: init.body instanceof Uint8Array
-						? { body: Buffer.from(init.body) }
-						: {}),
-			};
+			const reqInit: RequestInit & { duplex?: "half" } =
+				init.body instanceof Readable
+					? {
+							method: init.method,
+							headers: init.headers,
+							signal: init.signal,
+							redirect: "manual",
+							body: nodeReadableToWebStream(init.body),
+							duplex: "half",
+						}
+					: {
+							method: init.method,
+							headers: init.headers,
+							signal: init.signal,
+							redirect: "manual",
+							...(typeof init.body === "string"
+								? { body: init.body }
+								: init.body instanceof Uint8Array
+									? { body: Buffer.from(init.body) }
+									: {}),
+						};
 			return fetch(url, reqInit);
 		}
 		return nodeRequestWithAgent(url, init, this.wsAgent, this.parsedProxy);

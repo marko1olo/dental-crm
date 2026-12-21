@@ -627,3 +627,217 @@ export async function fetchFiscalQueueApi(
 		fallbackFiscalQueueError,
 	);
 }
+
+const fiscalQueueRetryResponseSchema = z
+	.object({
+		success: z.boolean(),
+		status: z.string().optional(),
+		retryCount: z.number().int().nonnegative().optional(),
+		item: z.unknown().optional(),
+		error: z.string().optional(),
+	})
+	.passthrough();
+
+const fiscalQueueRetryAllResponseSchema = z
+	.object({
+		success: z.literal(true),
+		totalProcessed: z.number().int().nonnegative(),
+		processedCount: z.number().int().nonnegative(),
+		printedCount: z.number().int().nonnegative(),
+		failedCount: z.number().int().nonnegative(),
+		deviceStatus: z.unknown().optional(),
+	})
+	.passthrough();
+
+const fiscalAutoRetryToggleResponseSchema = z
+	.object({
+		success: z.literal(true),
+		message: z.string(),
+	})
+	.passthrough();
+
+const kktTestConnectionResponseSchema = z
+	.object({
+		success: z.boolean(),
+		host: z.string(),
+		port: z.number().int(),
+		latencyMs: z.number().optional(),
+		error: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+const fiscalValidateResponseSchema = z.record(z.string(), z.unknown());
+
+export interface FiscalMutationRequestOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+function buildFiscalMutationHeaders(
+	options?: FiscalMutationRequestOptions,
+): Record<string, string> {
+	const cleaned = buildCleanReadHeaders(options?.headers);
+	const headers: Record<string, string> = {
+		...cleaned,
+		"Content-Type": "application/json",
+		"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+	};
+	return headers;
+}
+
+export async function retryFiscalQueueItemApi(
+	queueItemId: string,
+	options?: FiscalMutationRequestOptions,
+): Promise<z.infer<typeof fiscalQueueRetryResponseSchema>> {
+	const trimmedId = queueItemId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите запись очереди кассовых чеков.", 400);
+	}
+	const res = await fetch(
+		`/api/fiscal/queue/${encodeURIComponent(trimmedId)}/retry`,
+		{
+			method: "POST",
+			headers: buildFiscalMutationHeaders(options),
+			body: JSON.stringify({}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		fiscalQueueRetryResponseSchema,
+		"fiscalReceiptQueueManager",
+		"повторной отправки чека",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"повторной отправки чека",
+				"Запись очереди кассовых чеков не найдена.",
+			),
+	);
+}
+
+export async function retryAllFiscalQueueItemsApi(
+	options?: FiscalMutationRequestOptions,
+): Promise<z.infer<typeof fiscalQueueRetryAllResponseSchema>> {
+	const res = await fetch("/api/fiscal/queue/retry-all", {
+		method: "POST",
+		headers: buildFiscalMutationHeaders(options),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		fiscalQueueRetryAllResponseSchema,
+		"fiscalReceiptQueueManager",
+		"повторной отправки очереди чеков",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"повторной отправки очереди чеков",
+				"Очередь кассовых чеков не найдена.",
+			),
+	);
+}
+
+export async function startFiscalQueueAutoRetryApi(
+	options?: FiscalMutationRequestOptions,
+): Promise<z.infer<typeof fiscalAutoRetryToggleResponseSchema>> {
+	const res = await fetch("/api/fiscal/queue/auto-retry/start", {
+		method: "POST",
+		headers: buildFiscalMutationHeaders(options),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		fiscalAutoRetryToggleResponseSchema,
+		"fiscalReceiptQueueManager",
+		"запуска автоповтора печати чеков",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"запуска автоповтора печати чеков",
+				"Служба автоповтора печати недоступна.",
+			),
+	);
+}
+
+export async function stopFiscalQueueAutoRetryApi(
+	options?: FiscalMutationRequestOptions,
+): Promise<z.infer<typeof fiscalAutoRetryToggleResponseSchema>> {
+	const res = await fetch("/api/fiscal/queue/auto-retry/stop", {
+		method: "POST",
+		headers: buildFiscalMutationHeaders(options),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		fiscalAutoRetryToggleResponseSchema,
+		"fiscalReceiptQueueManager",
+		"остановки автоповтора печати чеков",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"остановки автоповтора печати чеков",
+				"Служба автоповтора печати недоступна.",
+			),
+	);
+}
+
+export async function testKktDeviceConnectionApi(
+	payload: { readonly host: string; readonly port?: number | undefined; readonly timeoutMs?: number | undefined },
+	options?: FiscalMutationRequestOptions,
+): Promise<z.infer<typeof kktTestConnectionResponseSchema>> {
+	const trimmedHost = payload.host.trim();
+	if (!trimmedHost) {
+		throw new HttpResponseError("Укажите сетевой адрес кассового аппарата.", 400);
+	}
+	const res = await fetch("/api/fiscal/devices/test-connection", {
+		method: "POST",
+		headers: buildFiscalMutationHeaders(options),
+		body: JSON.stringify({
+			host: trimmedHost,
+			...(payload.port !== undefined ? { port: payload.port } : {}),
+			...(payload.timeoutMs !== undefined ? { timeoutMs: payload.timeoutMs } : {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		kktTestConnectionResponseSchema,
+		"fiscalReceiptQueueManager",
+		"проверки связи с кассовым аппаратом",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки связи с кассовым аппаратом",
+				"Кассовый аппарат не отвечает по указанному адресу.",
+			),
+	);
+}
+
+export async function validateFiscalReceiptDraftApi(
+	payload: Record<string, unknown>,
+	options?: FiscalMutationRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/fiscal/validate", {
+		method: "POST",
+		headers: buildFiscalMutationHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		fiscalValidateResponseSchema,
+		"fiscalReceiptQueueManager",
+		"проверки позиций кассового чека",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки позиций кассового чека",
+				"Не удалось проверить состав кассового чека.",
+			),
+	);
+}

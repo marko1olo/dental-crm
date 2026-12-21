@@ -360,3 +360,125 @@ export async function fetchTemperatureHumidityEquipmentsApi(
 		fallbackTempEquipmentsError,
 	);
 }
+
+const sanpinSimpleMutationSchema = z.record(z.string(), z.unknown());
+
+export async function createSterilizationDailyTestApi(
+	payload: Record<string, unknown>,
+	options?: SterilizerApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sanpin/sterilization/daily-tests", {
+		method: "POST",
+		headers: getSterilizerAuthHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		sanpinSimpleMutationSchema,
+		"sterilizerEquipmentFormApi",
+		"записи ежедневного теста автоклава",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"записи ежедневного теста автоклава",
+				"Автоклав не найден.",
+			),
+	);
+}
+
+export async function generateSterilizationBarcodeApi(
+	payload: { readonly cycleId: string | number; readonly trayCode: string; readonly packagingType?: string | undefined },
+	options?: SterilizerApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sanpin/sterilization/generate-barcode", {
+		method: "POST",
+		headers: getSterilizerAuthHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		sanpinSimpleMutationSchema,
+		"sterilizerEquipmentFormApi",
+		"формирования штрихкода упаковки",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"формирования штрихкода упаковки",
+				"Цикл стерилизации не найден.",
+			),
+	);
+}
+
+export async function scanSterilizationBarcodeApi(
+	payload: Record<string, unknown>,
+	options?: SterilizerApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sanpin/sterilization/scan", {
+		method: "POST",
+		headers: getSterilizerAuthHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		sanpinSimpleMutationSchema,
+		"sterilizerEquipmentFormApi",
+		"регистрации скана упаковки",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"регистрации скана упаковки",
+				"Упаковка не найдена.",
+			),
+	);
+}
+
+export async function linkSterilizationToVisitApi(
+	payload: { readonly visitId: string; readonly barcode?: string | null | undefined; readonly isEmergencyAdmission?: boolean | undefined },
+	options?: SterilizerApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sanpin/sterilization/link", {
+		method: "POST",
+		headers: getSterilizerAuthHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		sanpinSimpleMutationSchema,
+		"sterilizerEquipmentFormApi",
+		"привязки стерильного лотка к приёму",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"привязки стерильного лотка к приёму",
+				"Приём или лоток не найдены.",
+			),
+	);
+}
+
+export async function unsealSterilizationPackageApi(
+	payload: Record<string, unknown>,
+	options?: SterilizerApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sanpin/sterilization/unseal", {
+		method: "POST",
+		headers: getSterilizerAuthHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		sanpinSimpleMutationSchema,
+		"sterilizerEquipmentFormApi",
+		"вскрытия стерильной упаковки",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"вскрытия стерильной упаковки",
+				"Упаковка не найдена.",
+			),
+	);
+}

@@ -71,7 +71,12 @@ export function buildClinicalMutationHeaders(
 	idempotencyKey?: string | undefined,
 	options?: { readonly omitJsonContentType?: boolean | undefined },
 ): Record<string, string> {
-	const cleaned = headersInitToRecord(extra);
+	const rawExtra = headersInitToRecord(extra);
+	const cleaned: Record<string, string> = {};
+	for (const [key, value] of Object.entries(rawExtra)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		cleaned[key] = value;
+	}
 	const merged: Record<string, string> = {
 		Accept: "application/json",
 		...(options?.omitJsonContentType ? {} : { "Content-Type": "application/json" }),
@@ -544,4 +549,103 @@ export async function fetchCatalogTeethApi(
 		"справочника зубов",
 		fallbackCatalogTeethError,
 	);
+}
+
+const toothDefectsTreeResponseSchema = z
+	.object({
+		totalCount: z.number().int().nonnegative(),
+		tree: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+const mkbCategoriesTreeResponseSchema = z.record(z.string(), z.unknown());
+
+const outpatientVerifyUpdateResponseSchema = z
+	.object({
+		success: z.literal(true),
+		verification: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+export async function fetchToothDefectsTreeApi(
+	options?: ReadApiRequestOptions,
+): Promise<z.infer<typeof toothDefectsTreeResponseSchema>> {
+	const res = await fetch("/api/catalogs/tooth-defects/tree", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		toothDefectsTreeResponseSchema,
+		"emrApi",
+		"дерева дефектов зубов",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"дерева дефектов зубов",
+				"Справочник дефектов зубов не найден.",
+			),
+	);
+}
+
+export async function fetchMkbCategoriesTreeApi(
+	params?: { readonly dentalOnly?: boolean | undefined; readonly search?: string | undefined; readonly limit?: number | undefined },
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const searchParams = new URLSearchParams();
+	if (params?.dentalOnly !== undefined) searchParams.set("dentalOnly", String(params.dentalOnly));
+	if (params?.search?.trim()) searchParams.set("search", params.search.trim());
+	if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+	const suffix = buildOptionalQuerySuffix(searchParams);
+	const res = await fetch(`/api/catalogs/mkb/categories/tree${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		mkbCategoriesTreeResponseSchema,
+		"emrApi",
+		"дерева категорий диагнозов",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"дерева категорий диагнозов",
+				"Справочник диагнозов не найден.",
+			),
+	);
+}
+
+export async function updateOutpatientVerificationStatusApi(
+	verificationId: string,
+	payload: { readonly status: "pending" | "approved" | "rejected"; readonly rejectionReason?: string | undefined },
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = verificationId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите запись проверки медицинской карты.", 400);
+	}
+	const res = await fetch(
+		resolveApiUrl(`/api/outpatient/verify/${encodeURIComponent(trimmedId)}/status`),
+		{
+			method: "PUT",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		outpatientVerifyUpdateResponseSchema,
+		"emrApi",
+		"обновления статуса проверки медкарты",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"обновления статуса проверки медкарты",
+				"Запись проверки медицинской карты не найдена.",
+			),
+	);
+	return parsed.verification;
 }

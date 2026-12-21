@@ -671,3 +671,87 @@ export async function applyPlanItemsToVisitApi(
 		},
 	);
 }
+
+const completeWorkOrderResponseSchema = z.record(z.string(), z.unknown());
+
+/**
+ * Завершает наряд приёма и списывает расходники со склада (`POST /api/visits/:visitId/complete-work-order`).
+ */
+export async function completeVisitWorkOrderApi(
+	visitId: string,
+	payload?: { readonly status?: "signed" | "draft" | "voided" | "completed" | "in_progress" | undefined },
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedVisitId = visitId.trim();
+	if (!trimmedVisitId) {
+		throw new HttpResponseError("Укажите идентификатор приёма.", 400);
+	}
+	const res = await fetch(
+		resolveApiUrl(`/api/visits/${encodeURIComponent(trimmedVisitId)}/complete-work-order`),
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(
+				stripVisitAdminSecret(options?.headers),
+				options?.idempotencyKey,
+			),
+			body: JSON.stringify(payload ?? {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readVisitTypedJson(
+		res,
+		completeWorkOrderResponseSchema,
+		"Не удалось завершить наряд приёма",
+		{
+			400: "Проверьте параметры завершения наряда приёма.",
+			403: "Недостаточно прав для завершения приёма.",
+			404: "Приём не найден.",
+			409: "Приём уже закрыт или конфликтует с другим изменением.",
+			422: "Не удалось завершить приём: проверьте заполнение протокола.",
+		},
+	);
+}
+
+const visitPhotoProtocolMutationResponseSchema = z
+	.object({
+		success: z.literal(true),
+		protocol: z.record(z.string(), z.unknown()).nullable(),
+	})
+	.passthrough();
+
+/**
+ * Сохраняет фотопротокол конкретного приёма (`POST /api/visits/:visitId/photo-protocol`).
+ */
+export async function saveVisitPhotoProtocolApi(
+	visitId: string,
+	payload: Record<string, unknown>,
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown> | null> {
+	const trimmedVisitId = visitId.trim();
+	if (!trimmedVisitId) {
+		throw new HttpResponseError("Укажите идентификатор приёма.", 400);
+	}
+	const res = await fetch(
+		resolveApiUrl(`/api/visits/${encodeURIComponent(trimmedVisitId)}/photo-protocol`),
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(
+				stripVisitAdminSecret(options?.headers),
+				options?.idempotencyKey,
+			),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const parsed = await readVisitTypedJson(
+		res,
+		visitPhotoProtocolMutationResponseSchema,
+		"Не удалось сохранить фотопротокол приёма",
+		{
+			400: "Проверьте загруженные фотографии и параметры протокола.",
+			403: "Недостаточно прав для сохранения фотопротокола.",
+			404: "Приём не найден.",
+		},
+	);
+	return parsed.protocol;
+}

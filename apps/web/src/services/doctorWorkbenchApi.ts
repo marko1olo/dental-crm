@@ -467,3 +467,60 @@ export async function fetchTaskPresetsApi(
 		fallbackTaskPresetsError,
 	);
 }
+
+const taskMutationResponseSchema = z.record(z.string(), z.unknown());
+
+export async function updateClinicTaskStatusApi(
+	taskId: string,
+	status: "pending" | "in_progress" | "completed" | "cancelled",
+	options?: { readonly headers?: HeadersInit | undefined; readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+): Promise<Record<string, unknown>> {
+	const trimmedId = taskId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор задачи.", 400);
+	}
+	const res = await fetch(`/api/tasks/${encodeURIComponent(trimmedId)}`, {
+		method: "PATCH",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify({ status }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		taskMutationResponseSchema,
+		"doctorWorkbenchApi",
+		"обновления статуса задачи",
+		(statusCode) =>
+			buildStandardReadErrorMessage(
+				statusCode,
+				"обновления статуса задачи",
+				"Задача не найдена.",
+			),
+	);
+}
+
+export async function deleteClinicTaskApi(
+	taskId: string,
+	options?: { readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+): Promise<void> {
+	const trimmedId = taskId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор задачи.", 400);
+	}
+	const res = await fetch(`/api/tasks/${encodeURIComponent(trimmedId)}`, {
+		method: "DELETE",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось удалить задачу");
+		throw new HttpResponseError(msg, res.status);
+	}
+}

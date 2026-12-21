@@ -1,6 +1,6 @@
-# 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 374`), Динамические `fetch(url)` (`314 → 16`), Клиентские Дубли (`323`) и `Wire to UI` (`H-57` / `MINE-44`)
+# 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 328`), Динамические `fetch(url)` (`314 → 16`), Клиентские Дубли (`323`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Статус:** 🟡 PARTIAL (**`H-57` Этап А `2647f6cbfd` ✅ + `H-57A` & `H-57B` ч.1 `fb018d25` ✅ + `H-57B` ч.2 & `MINE-44` `--live` аудит ✅ + `H-57B` ч.3a ✅ (`1f8dbe58c5`) + `H-57B` ч.3b/4a/4b ✅ (`d26ead0c3a`) + `H-57C ч.1` ✅ (`73875767b1`) + `H-65 Cold Media & Reverse Wires` ✅ + `H-57D ч.1` `/api/auth/*` `-7` ✅ + Зачистка `6` уже подключённых `439 → 433` ✅ + Срез `15` закрытых маршрутов `433 → 418` ✅ + Срез `18` закрытых маршрутов Batch D3/Batch 4 `418 → 400` ✅ + Срез `26` закрытых маршрутов Batch 5 + 2FP-алиасов `400 → 374` ✅**; в работе: `H-49 P3` и остаток `H-57C/D`).
+> **Статус:** 🟡 PARTIAL (**`H-57` Этап А `2647f6cbfd` ✅ + `H-57A` & `H-57B` ч.1 `fb018d25` ✅ + `H-57B` ч.2 & `MINE-44` `--live` аудит ✅ + `H-57B` ч.3a ✅ (`1f8dbe58c5`) + `H-57B` ч.3b/4a/4b ✅ (`d26ead0c3a`) + `H-57C ч.1` ✅ (`73875767b1`) + `H-65 Cold Media & Reverse Wires` ✅ + `H-57D ч.1` `/api/auth/*` `-7` ✅ + Зачистка `6` уже подключённых `439 → 433` ✅ + Срез `15` закрытых маршрутов `433 → 418` ✅ + Срез `18` закрытых маршрутов Batch D3/Batch 4 `418 → 400` ✅ + Срез `26` закрытых маршрутов Batch 5 + 2FP-алиасов `400 → 374` ✅ + Срез `46` маршрутов ЗТЛ, статуса живого голоса и PILOT-0 Batch 6 `374 → 328` ✅**; в работе: `H-49 P3` и остаток `H-57C/D`).
 > **Диспетчер:** [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) | [`05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05B_DEEP_MINES_REMEDIATION_AND_CONTROL_PLANE_BLUEPRINT.md#L239-L261) | Карточка: [`07_HYDROGEN_READY_TASK_CARDS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/07_HYDROGEN_READY_TASK_CARDS.md) (`H-57`) | Реестр: [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md).
 
 ---
@@ -17,7 +17,7 @@
 | Файлов клиента просмотрено | `10 004 → 10 076` | **10 261** | `web=10 151`, `electron=79`, `android=10` (нативные без `assets/public`), `cloud-relay=17`, `cli/packages=4` |
 | Вызовов `fetch` (+ вне `fetch`) | `1 324` (+ `529`) | **1 357** (+ **596**) | `+51` тестовых; статический прогон `check-route-callers.mjs` |
 | Легитимных внешних/служебных поверхностей (`classifySurface`) | `91` | **109** *(без вызывающего в статике)* | Полная раскладка по 14 честным категориям (Класс A ниже; ранее `113` в `MINE-44`) |
-| **Внутренних маршрутов без вызывающего (`KNOWN_DEAD_ROUTES`)** | `665 → 565 → 517 → 494 → 477 → 470 → 439 → 433 → 418 → 400` | **374** (`-26` закрытых, итого `-291`) | `EXIT=0`, потолок в `routeTopologyAndLiveCallers6G.test.mjs` затянут до `374`; вычеркнуты 26 маршрутов (Batch 5 GET + снесённые 2FP-алиасы) |
+| **Внутренних маршрутов без вызывающего (`KNOWN_DEAD_ROUTES`)** | `665 → 565 → 517 → 494 → 477 → 470 → 439 → 433 → 418 → 400 → 374` | **328** (`-46` закрытых, итого `-337`) | `EXIT=0`, потолок в `routeTopologyAndLiveCallers6G.test.mjs` затянут до `328`; подключены 6 мутаций ЗТЛ, статус живого голоса и 39 маршрутов PILOT-0 (Batch 6) |
 | **`fetch(url)` с неразобранным адресом (`dynFetchCount`)** | `314 → 19` | **16** (`-95%`) | Добиты default-param wrapper (`opgModelStorage.ts:179`), `useClinicMutation` (`useStaffChairScheduleDrafts.ts:64`), и внешние не-API зонды (`networkDeviceScanner`, 1C OData) |
 | Вызовов с неразобранным HTTP-методом | `7 → 0` | **0** | `100%` чистота |
 | Маршрутов с мульти-вызовами на клиенте (`H-57C`) | `302 → 313 → 324` | **323** (`MAX_MULTIPLE_IMPLEMENTATIONS = 323`) | `-1` после чистки `H-57B ч.4a/4b` (`-30` долга `quality-ratchet`) |
@@ -190,7 +190,7 @@
 
 ## 5. Жёсткие предохранители против ложной «зелени» (`MINE-44`)
 
-1. **`EXIT 0` ≠ «0 мёртвых роутов» (`KNOWN_DEAD_ROUTES` = `374`):** храповик запрещает рост долга и требует удаления каждого закрытого маршрута. Цель `H-57C..D` — довести `PILOT-0` хвост до `0` и держать `V3/V4` под явной маркировкой `future_horizon_api`.
+1. **`EXIT 0` ≠ «0 мёртвых роутов» (`KNOWN_DEAD_ROUTES` = `328`):** храповик запрещает рост долга и требует удаления каждого закрытого маршрута. Цель `H-57C..D` — довести `PILOT-0` хвост до `0` и держать `V3/V4` под явной маркировкой `future_horizon_api`.
 2. **Мультиплатформенная проверка + `--live` обязательны перед любым сносом 2FP-алиаса:** [`route-topology.mjs`](file:///C:/Clinic_MVP/dental-crm/scripts/lib/route-topology.mjs) сканирует `web`, `electron`, `android`, `apps/cloud-relay/src`, `bin`, `packages/n8n-nodes-dente/nodes`, а [`check-route-callers.mjs --live`](file:///C:/Clinic_MVP/dental-crm/scripts/check-route-callers.mjs) сверяется с реальным `createDenteApiApp()`.
 3. **Сквозной пост-волновой `tsc` монорепо:** локальные коммиты воркеров проверяются скоуповым `tsc`, финальная приёмка L1 — полным `npm run typecheck:raw` (`0` ошибок в `@dental/shared`, `@dental/api` и `@dental/web`).
 4. **Двусторонний Iron Gate на каждом коммите (`pre-commit` / `check:diff`) + дубли вызовов (`MAX_MULTIPLE_IMPLEMENTATIONS = 323`):**

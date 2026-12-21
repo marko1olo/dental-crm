@@ -77477,7 +77477,7 @@
           }
         },
         "x-dente-factory": "websocket_upgrade",
-        "x-dente-source": "apps/api/src/routes/speechLive.ts:894",
+        "x-dente-source": "apps/api/src/routes/speechLive.ts:904",
         "x-dente-mounted": true
       }
     },
@@ -88662,7 +88662,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/speechLive.ts:185",
+        "x-dente-source": "apps/api/src/routes/speechLive.ts:186",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(clinical.read|agent.read|schedule.read)"
       }
@@ -88704,7 +88704,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/speechLive.ts:345",
+        "x-dente-source": "apps/api/src/routes/speechLive.ts:350",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(clinical.read|agent.read|schedule.read)"
       }

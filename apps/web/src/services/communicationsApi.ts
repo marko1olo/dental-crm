@@ -496,3 +496,169 @@ export async function fetchBotRuntimeStatus(
 	}
 	return parseJsonEnvelope(res, botRuntimeStatusSchema, "Не удалось прочитать статус бота");
 }
+
+const staffChatReadResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		updatedCount: z.number().int().nonnegative(),
+	})
+	.passthrough();
+
+const chatLockAcquireResponseSchema = z
+	.object({
+		success: z.literal(true),
+		chatId: z.string(),
+		lockedByAgent: z.string(),
+		lockExpiresAt: z.string().optional(),
+		expiresAtIso: z.string().optional(),
+	})
+	.passthrough();
+
+const chatLockReleaseResponseSchema = z
+	.object({
+		success: z.literal(true),
+		chatId: z.string(),
+		released: z.boolean(),
+	})
+	.passthrough();
+
+const chatLockStatusResponseSchema = z.record(z.string(), z.unknown());
+
+export async function markStaffChatChannelReadApi(
+	channelId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<{ readonly ok: true; readonly updatedCount: number }> {
+	const trimmedChannelId = channelId.trim();
+	if (!trimmedChannelId) {
+		throw new HttpResponseError("Укажите канал чата.", 400);
+	}
+	const res = await fetch(apiPath("/api/staff-chat/read"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify({ channelId: trimmedChannelId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось отметить сообщения прочитанными");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		staffChatReadResponseSchema,
+		"Некорректный ответ при отметке прочтения",
+	);
+}
+
+export async function lockCommunicationChatApi(
+	chatId: string,
+	payload?: { readonly agentName?: string | undefined; readonly durationMinutes?: number | undefined },
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof chatLockAcquireResponseSchema>> {
+	const trimmedChatId = chatId.trim();
+	if (!trimmedChatId) {
+		throw new HttpResponseError("Укажите идентификатор диалога.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/communications/chats/${encodeURIComponent(trimmedChatId)}/lock`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			body: JSON.stringify(payload ?? {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось закрепить диалог за оператором");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(res, chatLockAcquireResponseSchema, "Некорректный ответ блокировки диалога");
+}
+
+export async function unlockCommunicationChatApi(
+	chatId: string,
+	payload?: { readonly agentName?: string | undefined; readonly force?: boolean | undefined },
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof chatLockReleaseResponseSchema>> {
+	const trimmedChatId = chatId.trim();
+	if (!trimmedChatId) {
+		throw new HttpResponseError("Укажите идентификатор диалога.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/communications/chats/${encodeURIComponent(trimmedChatId)}/unlock`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			body: JSON.stringify(payload ?? {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось освободить диалог");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(res, chatLockReleaseResponseSchema, "Некорректный ответ освобождения диалога");
+}
+
+export async function heartbeatCommunicationChatLockApi(
+	chatId: string,
+	payload?: { readonly agentName?: string | undefined; readonly durationMinutes?: number | undefined },
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof chatLockAcquireResponseSchema>> {
+	const trimmedChatId = chatId.trim();
+	if (!trimmedChatId) {
+		throw new HttpResponseError("Укажите идентификатор диалога.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/communications/chats/${encodeURIComponent(trimmedChatId)}/heartbeat`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			body: JSON.stringify(payload ?? {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось продлить закрепление диалога");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(res, chatLockAcquireResponseSchema, "Некорректный ответ продления блокировки диалога");
+}
+
+export async function fetchCommunicationChatLockStatusApi(
+	chatId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedChatId = chatId.trim();
+	if (!trimmedChatId) {
+		throw new HttpResponseError("Укажите идентификатор диалога.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/communications/chats/${encodeURIComponent(trimmedChatId)}/lock-status`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось проверить статус блокировки диалога");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(res, chatLockStatusResponseSchema, "Некорректный ответ статуса блокировки диалога");
+}
