@@ -177,7 +177,7 @@ export {
 	getIsoEndoColorInfo, ALL_ISO_ENDO_OPTIONS, EXTENDED_MAF_ISO_OPTIONS, QUICK_LENGTH_PRESETS,
 	type EndoPatientMemoParams, formatEndoPatientMemo,
 } from "./clinical/index.js";
-export { type MischBoneClass, interpolateNerveSpline3D, parseGalileosHeader } from "./radiology/index.js";
+export { type MischBoneClass, interpolateNerveSpline3D } from "./radiology/index.js";
 export { INVERSE_RELATIONSHIP_MAP } from "./clinical/index.js";
 export {
 	PURCHASE_ORDER_STATUS_LABELS_RU, type PurchaseOrderStatus, type ReorderSuggestion, computeReorderSuggestion,
@@ -189,15 +189,10 @@ export * from "./finance/cashFlowCatalogs.js";
 export * from "./finance/cashFlowCategories.js";
 export * from "./finance/treatmentBudgetEngine.js";
 export * from "./finance/accountingExportEngine.js";
-export * from "./imaging/index.js";
 export * from "./radiology/index.js";
-export * from "./dicom/index.js";
 export * from "./cda/index.js";
 export { GOST_CRYPTO_OIDS } from "./egisz/index.js";
-export * from "./egisz/index.js";
 export * from "./logging/index.js";
-export * from "./hardware/index.js";
-export * from "./mobile/index.js";
 export * from "./inventory/index.js";
 export * from "./warehouse/index.js";
 export * from "./lab/index.js";
@@ -278,7 +273,6 @@ export {
 	SAMPLE_DMS_GUARANTEE_LETTERS,
 } from "./tests/fixtures/dmsMockFixtures.js";
 export * from "./messaging/index.js";
-export * from "./finance/index.js";
 export * from "./doctor-portal/index.js";
 export { DEFAULT_CATEGORY_COMMISSION_PERCENT } from "./doctor-portal/index.js";
 export * from "./crypto/index.js";
@@ -307,8 +301,6 @@ export * from "./utils/strings.js";
 export * from "./security/index.js";
 export * from "./types/pricing.js";
 export * from "./staff/index.js";
-export * from "./anesthesia/index.js";
-export * from "./lab/index.js";
 export {
 	calculateWarrantyTerms,
 	generateProstheticWarrantyPassport,
@@ -323,7 +315,6 @@ export {
 	estimateMessageTokens,
 } from "./ai/index.js";
 export * from "./types/ai.js";
-export * from "./marketing/index.js";
 export * from "./fuzzing/index.js";
 export { generateUuidV7, sha256Hex } from "./sync/hashing.js";
 export {

@@ -344,7 +344,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 			assert.ok(Array.isArray(data.microclimateRecords));
 		});
 
-		test("POST /api/registers/sanpin commits shift auto-close records atomically", async () => {
+		test("POST /api/registers/sanpin/shift-close commits shift auto-close records atomically", async () => {
 			if (!databaseReady) return;
 
 			const payload = {
@@ -400,7 +400,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/registers/sanpin",
+				url: "/api/registers/sanpin/shift-close",
 				headers: {
 					"content-type": "application/json",
 					"x-dente-staff-token": staffToken,
@@ -420,7 +420,7 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		test("Validation: rejects missing required shift auto-close fields with 400", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/registers/sanpin",
+				url: "/api/registers/sanpin/shift-close",
 				headers: {
 					"content-type": "application/json",
 					"x-dente-staff-token": staffToken,

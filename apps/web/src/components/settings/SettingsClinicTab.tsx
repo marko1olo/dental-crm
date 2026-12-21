@@ -122,9 +122,17 @@ export function SettingsClinicTab({
 			try {
 				const parsed: unknown = JSON.parse(saved);
 				if (isPlainRecord(parsed)) {
+					const rawPack = typeof parsed.pack === "string" ? parsed.pack.trim() : "";
+					const pack: ArtSettings["pack"] =
+						rawPack === "all" ||
+						rawPack === "nature" ||
+						rawPack === "dental-epic" ||
+						rawPack === "abstract"
+							? rawPack
+							: "nature";
 					return {
 						enabled: parsed.enabled !== false,
-						pack: typeof parsed.pack === "string" && parsed.pack.trim().length > 0 ? parsed.pack : "nature",
+						pack,
 						dynamicByTimeOfDay: parsed.dynamicByTimeOfDay !== false,
 					};
 				}

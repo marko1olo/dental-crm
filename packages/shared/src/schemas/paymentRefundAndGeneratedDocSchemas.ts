@@ -1,11 +1,52 @@
 import { z } from "zod";
-import { dentalMedicalCard043uPayloadSchema, medicalDocumentReleaseReceiptPayloadSchema, medicalRecordCopyRequestFormatSchema, medicalRecordCopyRequestPayloadSchema, medicalRecordExtractPayloadSchema, paymentRefundCorrectionActionSchema, paymentRefundCorrectionMethodSchema, photoVideoConsentPayloadSchema, postVisitRecommendationsPayloadSchema, treatmentPlanAcceptancePayloadSchema, treatmentPlanPayloadSchema, visitAttendanceCertificatePayloadSchema, xrayCbctReferralPayloadSchema } from "./labOrderAndSterilizationSchemas.js";
+import type { ClinicalToothRows, ClinicalToothRowsInput } from "./installmentAndLabOrderSchemas.js";
+import type { ClinicScheduleDefaults, NullableDocumentDateLikeString, StaffWorkingHours } from "./speechProviderSchemas.js";
+import {
+	dentalMedicalCard043uPayloadSchema,
+	medicalDocumentReleaseReceiptPayloadSchema,
+	medicalRecordCopyRequestFormatSchema,
+	medicalRecordCopyRequestPayloadSchema,
+	medicalRecordExtractPayloadSchema,
+	paymentRefundCorrectionActionSchema,
+	paymentRefundCorrectionMethodSchema,
+	photoVideoConsentPayloadSchema,
+	postVisitRecommendationsPayloadSchema,
+	treatmentPlanAcceptancePayloadSchema,
+	treatmentPlanPayloadSchema,
+	visitAttendanceCertificatePayloadSchema,
+	xrayCbctReferralPayloadSchema,
+} from "./labOrderAndSterilizationSchemas.js";
 import { clinicProfileSchema, documentDateLikeStringSchema } from "./speechProviderSchemas.js";
-import { anesthesiaConsentPayloadSchema, clinicalToothRowsSchema, installmentPaymentSchedulePayloadSchema, labWorkOrderPayloadSchema, minorLegalRepresentativeConsentPayloadSchema, prescriptionMedicationPayloadSchema, taxDeductionApplicationPayloadSchema, taxPaymentSelectionPayloadSchema, warrantyServiceMemoPayloadSchema } from "./installmentAndLabOrderSchemas.js";
-import { completedWorksActPayloadSchema, paidMedicalServicesContractPayloadSchema, patientIntakeQuestionnairePayloadSchema, paymentInvoicePayloadSchema, paymentReceiptPayloadSchema, treatmentCostEstimatePayloadSchema } from "./telegramAndReceiptSchemas.js";
+import {
+	anesthesiaConsentPayloadSchema,
+	clinicalToothRowsSchema,
+	installmentPaymentSchedulePayloadSchema,
+	labWorkOrderPayloadSchema,
+	minorLegalRepresentativeConsentPayloadSchema,
+	prescriptionMedicationPayloadSchema,
+	taxDeductionApplicationPayloadSchema,
+	taxPaymentSelectionPayloadSchema,
+	warrantyServiceMemoPayloadSchema,
+} from "./installmentAndLabOrderSchemas.js";
+import {
+	completedWorksActPayloadSchema,
+	paidMedicalServicesContractPayloadSchema,
+	patientIntakeQuestionnairePayloadSchema,
+	paymentInvoicePayloadSchema,
+	paymentReceiptPayloadSchema,
+	treatmentCostEstimatePayloadSchema,
+} from "./telegramAndReceiptSchemas.js";
 import { nonNegativeMoneyRubSchema, positiveMoneyRubSchema } from "../money.js";
 import { procedureSpecificConsentProcedureSchema } from "../legal/legalContractsAndConsents.js";
-import { type DocumentKind, documentKindSchema, fullForm043uPayloadSchema, legacyTaxDeductionCertificateMinYear, medicalCardExtract003vuPayloadSchema, orthodonticCard043_1uPayloadSchema, radiationDoseSheetPayloadSchema } from "../documents/index.js";
+import {
+	type DocumentKind,
+	documentKindSchema,
+	fullForm043uPayloadSchema,
+	legacyTaxDeductionCertificateMinYear,
+	medicalCardExtract003vuPayloadSchema,
+	orthodonticCard043_1uPayloadSchema,
+	radiationDoseSheetPayloadSchema,
+} from "../documents/index.js";
 import { paymentSchema } from "../fiscal/index.js";
 import { patientSchema } from "../patients/index.js";
 
@@ -16,7 +57,7 @@ export type PaymentRefundCorrectionMethod = z.infer<
 export const PAYMENT_REFUND_CORRECTION_METHODS =
 	paymentRefundCorrectionMethodSchema.options;
 
-export const paymentRefundCorrectionPayloadSchema = z
+export const paymentRefundCorrectionPayloadSchema: z.ZodType<PaymentRefundCorrectionPayload> = z
 	.object({
 		action: paymentRefundCorrectionActionSchema,
 		selectedPaymentIds: z.array(z.string().uuid()).min(1).max(20),
@@ -54,11 +95,21 @@ export const paymentRefundCorrectionPayloadSchema = z
 		}
 	});
 
-export type PaymentRefundCorrectionPayload = z.infer<
-	typeof paymentRefundCorrectionPayloadSchema
->;
+export type PaymentRefundCorrectionPayload = {
+	action: "full_refund" | "partial_refund" | "payment_transfer" | "receipt_correction" | "payer_details_correction";
+	selectedPaymentIds: string[];
+	amountRub: number;
+	reason: string;
+	refundMethod: "cash" | "card" | "bank_transfer" | "internal_offset" | "no_money_movement";
+	recipientFullName: string;
+	recipientIdentityDocument: string;
+	originalFiscalReceiptNumber: string;
+	accountantDecision: string;
+	bankDetails?: string | null | undefined;
+	correctionFiscalReceiptNumber?: string | null | undefined;
+};
 
-export const informedConsentPayloadSchema = z.object({
+export const informedConsentPayloadSchema: z.ZodType<InformedConsentPayload, z.ZodTypeDef, InformedConsentPayloadInput> = z.object({
 	intervention: z.string().trim().min(1).max(500),
 	toothOrArea: z.string().trim().min(1).max(240),
 	diagnosisOrIndication: z.string().trim().min(1).max(500),
@@ -84,11 +135,42 @@ export const informedConsentPayloadSchema = z.object({
 	patientMayWithdrawBeforeIntervention: z.literal(true),
 }).strict();
 
-export type InformedConsentPayload = z.infer<
-	typeof informedConsentPayloadSchema
->;
+export type InformedConsentPayload = {
+	intervention: string;
+	toothOrArea: string;
+	diagnosisOrIndication: string;
+	expectedBenefit: string;
+	explainedRisks: string[];
+	alternatives: string[];
+	aftercareRequirements: string[];
+	doctorFullName: string;
+	consentConfirmedAt: string;
+	patientQuestionsAnswered: true;
+	patientUnderstandsRisks: true;
+	patientMayWithdrawBeforeIntervention: true;
+	plannedAnesthesia?: string | null | undefined;
+	materialOrMedicationNotes?: string | null | undefined;
+	trustedContactForMedicalInfo?: string | null | undefined;
+};
+export type InformedConsentPayloadInput = {
+	intervention: string;
+	toothOrArea: string;
+	diagnosisOrIndication: string;
+	expectedBenefit: string;
+	explainedRisks: string[];
+	alternatives: string[];
+	aftercareRequirements: string[];
+	consentConfirmedAt: string;
+	patientQuestionsAnswered: true;
+	patientUnderstandsRisks: true;
+	patientMayWithdrawBeforeIntervention: true;
+	plannedAnesthesia?: string | null | undefined;
+	materialOrMedicationNotes?: string | null | undefined;
+	trustedContactForMedicalInfo?: string | null | undefined;
+	doctorFullName?: string | undefined;
+};
 
-export const procedureSpecificConsentPayloadSchema = z.object({
+export const procedureSpecificConsentPayloadSchema: z.ZodType<ProcedureSpecificConsentPayload, z.ZodTypeDef, ProcedureSpecificConsentPayloadInput> = z.object({
 	procedureType: procedureSpecificConsentProcedureSchema,
 	procedureName: z.string().trim().min(1).max(500),
 	toothOrArea: z.string().trim().min(1).max(240),
@@ -114,11 +196,54 @@ export const procedureSpecificConsentPayloadSchema = z.object({
 	patientUnderstandsSpecificRisks: z.literal(true),
 }).strict();
 
-export type ProcedureSpecificConsentPayload = z.infer<
-	typeof procedureSpecificConsentPayloadSchema
->;
+export type ProcedureSpecificConsentPayload = {
+	toothOrArea: string;
+	diagnosisOrIndication: string;
+	alternatives: string[];
+	doctorFullName: string;
+	consentConfirmedAt: string;
+	patientQuestionsAnswered: true;
+	procedureType: "veneers" | "implantation" | "sinus_lifting" | "bone_grafting" | "aligners" | "fixed_prosthetics" | "removable_prosthetics"
+		| "deep_caries" | "superficial_medium_caries" | "pulpitis_endodontics" | "professional_hygiene" | "teeth_whitening" | "minor_general"
+		| "xray_cbct" | "photoprotocol" | "egisz_refusal" | "medical_intervention_refusal" | "warranty_policy" | "warranty_passport"
+		| "somatic_health_questionnaire" | "xray_dose_load_sheet" | "therapy_endo_restoration" | "local_anesthesia" | "sedation"
+		| "surgery_extraction" | "implantation_bone_graft" | "prosthetics" | "orthodontics" | "hygiene_whitening" | "periodontology" | "other";
+	procedureName: string;
+	clinicalToothRows: ClinicalToothRows;
+	patientSpecificRiskFactors: string[];
+	procedureSpecificRisks: string[];
+	aftercareAndLimits: string[];
+	localClinicFormAttached: boolean;
+	exactProcedureConfirmed: true;
+	patientUnderstandsSpecificRisks: true;
+	plannedAnesthesia?: string | null | undefined;
+	materialsAndSystems?: string | null | undefined;
+};
+export type ProcedureSpecificConsentPayloadInput = {
+	toothOrArea: string;
+	diagnosisOrIndication: string;
+	alternatives: string[];
+	doctorFullName: string;
+	consentConfirmedAt: string;
+	patientQuestionsAnswered: true;
+	procedureType: "veneers" | "implantation" | "sinus_lifting" | "bone_grafting" | "aligners" | "fixed_prosthetics" | "removable_prosthetics"
+		| "deep_caries" | "superficial_medium_caries" | "pulpitis_endodontics" | "professional_hygiene" | "teeth_whitening" | "minor_general"
+		| "xray_cbct" | "photoprotocol" | "egisz_refusal" | "medical_intervention_refusal" | "warranty_policy" | "warranty_passport"
+		| "somatic_health_questionnaire" | "xray_dose_load_sheet" | "therapy_endo_restoration" | "local_anesthesia" | "sedation"
+		| "surgery_extraction" | "implantation_bone_graft" | "prosthetics" | "orthodontics" | "hygiene_whitening" | "periodontology" | "other";
+	procedureName: string;
+	clinicalToothRows: ClinicalToothRowsInput;
+	patientSpecificRiskFactors: string[];
+	procedureSpecificRisks: string[];
+	aftercareAndLimits: string[];
+	localClinicFormAttached: boolean;
+	exactProcedureConfirmed: true;
+	patientUnderstandsSpecificRisks: true;
+	plannedAnesthesia?: string | null | undefined;
+	materialsAndSystems?: string | null | undefined;
+};
 
-export const personalDataProcessingConsentPayloadSchema = z.object({
+export const personalDataProcessingConsentPayloadSchema: z.ZodType<PersonalDataProcessingConsentPayload> = z.object({
 	operatorLegalName: z.string().trim().min(1).max(240),
 	operatorInn: z
 		.string()
@@ -141,11 +266,24 @@ export const personalDataProcessingConsentPayloadSchema = z.object({
 	medicalDataProcessingAcknowledged: z.literal(true),
 }).strict();
 
-export type PersonalDataProcessingConsentPayload = z.infer<
-	typeof personalDataProcessingConsentPayloadSchema
->;
+export type PersonalDataProcessingConsentPayload = {
+	operatorLegalName: string;
+	operatorInn: string;
+	operatorAddress: string;
+	processingPurposes: string[];
+	personalDataCategories: string[];
+	processingActions: string[];
+	thirdPartyTransferRules: string;
+	crossBorderTransferAllowed: boolean;
+	automatedDecisionMakingAllowed: boolean;
+	retentionPeriod: string;
+	revocationChannel: string;
+	consentGivenAt: string;
+	patientConfirmedVoluntaryConsent: true;
+	medicalDataProcessingAcknowledged: true;
+};
 
-export const medicalInterventionRefusalPayloadSchema = z.object({
+export const medicalInterventionRefusalPayloadSchema: z.ZodType<MedicalInterventionRefusalPayload> = z.object({
 	refusedIntervention: z.string().trim().min(1).max(500),
 	clinicalIndication: z.string().trim().min(1).max(500),
 	patientReason: z.string().trim().max(500).nullable().optional(),
@@ -162,9 +300,19 @@ export const medicalInterventionRefusalPayloadSchema = z.object({
 	emergencyCareExplained: z.literal(true),
 }).strict();
 
-export type MedicalInterventionRefusalPayload = z.infer<
-	typeof medicalInterventionRefusalPayloadSchema
->;
+export type MedicalInterventionRefusalPayload = {
+	explainedRisks: string[];
+	doctorFullName: string;
+	refusedIntervention: string;
+	clinicalIndication: string;
+	alternativesOffered: string[];
+	urgentWarningSigns: string[];
+	refusalConfirmedAt: string;
+	patientUnderstandsConsequences: true;
+	secondOpinionOffered: true;
+	emergencyCareExplained: true;
+	patientReason?: string | null | undefined;
+};
 
 export const documentPayloadSchema = z
 	.object({
@@ -314,7 +462,7 @@ export type DocumentIssueSignatureMode = z.infer<
 	typeof documentIssueSignatureModeSchema
 >;
 
-export const documentIssueSignatureAttestationSchema = z
+export const documentIssueSignatureAttestationSchema: z.ZodType<DocumentIssueSignatureAttestation> = z
 	.object({
 		mode: documentIssueSignatureModeSchema,
 		signedAt: documentDateLikeStringSchema,
@@ -330,11 +478,21 @@ export const documentIssueSignatureAttestationSchema = z
 	})
 	.strict();
 
-export type DocumentIssueSignatureAttestation = z.infer<
-	typeof documentIssueSignatureAttestationSchema
->;
+export type DocumentIssueSignatureAttestation = {
+	recipientFullName: string;
+	mode: "paper_signed" | "simple_electronic_signature" | "enhanced_non_qualified_electronic_signature" | "qualified_electronic_signature";
+	signedAt: string;
+	recipientRole: string;
+	staffFullName: string;
+	staffRole: string;
+	identityChecked: true;
+	documentOpenedAndChecked: true;
+	recipientSigned: true;
+	clinicRepresentativeSigned: true;
+	note?: string | null | undefined;
+};
 
-export const issueDocumentSchema = z
+export const issueDocumentSchema: z.ZodType<IssueDocumentInput> = z
 	.object({
 		signatureAttestation: documentIssueSignatureAttestationSchema,
 		signatureSvg: z.string().nullable().optional(),
@@ -342,7 +500,23 @@ export const issueDocumentSchema = z
 	})
 	.strict();
 
-export type IssueDocumentInput = z.infer<typeof issueDocumentSchema>;
+export type IssueDocumentInput = {
+	signatureAttestation: {
+		recipientFullName: string;
+		mode: "paper_signed" | "simple_electronic_signature" | "enhanced_non_qualified_electronic_signature" | "qualified_electronic_signature";
+		signedAt: string;
+		recipientRole: string;
+		staffFullName: string;
+		staffRole: string;
+		identityChecked: true;
+		documentOpenedAndChecked: true;
+		recipientSigned: true;
+		clinicRepresentativeSigned: true;
+		note?: string | null | undefined;
+	};
+	signatureSvg?: string | null | undefined;
+	pepCode?: string | null | undefined;
+};
 
 export const documentVoidReasonCodeSchema = z.enum([
 	"draft_error",
@@ -359,7 +533,7 @@ export type DocumentVoidReasonCode = z.infer<
 	typeof documentVoidReasonCodeSchema
 >;
 
-export const documentVoidAttestationSchema = z
+export const documentVoidAttestationSchema: z.ZodType<DocumentVoidAttestation, z.ZodTypeDef, DocumentVoidAttestationInput> = z
 	.object({
 		reasonCode: documentVoidReasonCodeSchema,
 		reasonText: z.string().trim().min(12).max(700),
@@ -374,17 +548,65 @@ export const documentVoidAttestationSchema = z
 	})
 	.strict();
 
-export type DocumentVoidAttestation = z.infer<
-	typeof documentVoidAttestationSchema
->;
+export type DocumentVoidAttestation = {
+	staffFullName: string;
+	staffRole: string;
+	reasonCode: "other" | "draft_error" | "issued_in_error" | "patient_request" | "duplicate_document" | "tax_certificate_correction" | "medical_release_correction" | "payment_correction";
+	reasonText: string;
+	voidedAt: string;
+	replacementRequired: boolean;
+	patientOrPayerNotified: boolean;
+	archivePreserved: true;
+	statusReviewed: true;
+	correctionDocumentId?: string | null | undefined;
+};
+export type DocumentVoidAttestationInput = {
+	staffFullName: string;
+	staffRole: string;
+	reasonCode: "other" | "draft_error" | "issued_in_error" | "patient_request" | "duplicate_document" | "tax_certificate_correction" | "medical_release_correction" | "payment_correction";
+	reasonText: string;
+	voidedAt: string;
+	archivePreserved: true;
+	statusReviewed: true;
+	correctionDocumentId?: string | null | undefined;
+	replacementRequired?: boolean | undefined;
+	patientOrPayerNotified?: boolean | undefined;
+};
 
-export const voidDocumentSchema = z
+export const voidDocumentSchema: z.ZodType<VoidDocumentInput, z.ZodTypeDef, VoidDocumentInputInput> = z
 	.object({
 		voidAttestation: documentVoidAttestationSchema,
 	})
 	.strict();
 
-export type VoidDocumentInput = z.infer<typeof voidDocumentSchema>;
+export type VoidDocumentInput = {
+	voidAttestation: {
+		staffFullName: string;
+		staffRole: string;
+		reasonCode: "other" | "draft_error" | "issued_in_error" | "patient_request" | "duplicate_document" | "tax_certificate_correction" | "medical_release_correction" | "payment_correction";
+		reasonText: string;
+		voidedAt: string;
+		replacementRequired: boolean;
+		patientOrPayerNotified: boolean;
+		archivePreserved: true;
+		statusReviewed: true;
+		correctionDocumentId?: string | null | undefined;
+	};
+};
+export type VoidDocumentInputInput = {
+	voidAttestation: {
+		staffFullName: string;
+		staffRole: string;
+		reasonCode: "other" | "draft_error" | "issued_in_error" | "patient_request" | "duplicate_document" | "tax_certificate_correction" | "medical_release_correction" | "payment_correction";
+		reasonText: string;
+		voidedAt: string;
+		archivePreserved: true;
+		statusReviewed: true;
+		correctionDocumentId?: string | null | undefined;
+		replacementRequired?: boolean | undefined;
+		patientOrPayerNotified?: boolean | undefined;
+	};
+};
 
 export const documentReleaseJournalEntryKindSchema = z.enum([
 	"request_registered",
@@ -409,7 +631,7 @@ export type DocumentReleaseMaterialKind = z.infer<
 	typeof documentReleaseMaterialKindSchema
 >;
 
-export const documentReleaseJournalEntrySchema = z
+export const documentReleaseJournalEntrySchema: z.ZodType<DocumentReleaseJournalEntry> = z
 	.object({
 		id: z.string().uuid(),
 		entryKind: documentReleaseJournalEntryKindSchema,
@@ -437,11 +659,30 @@ export const documentReleaseJournalEntrySchema = z
 	})
 	.strict();
 
-export type DocumentReleaseJournalEntry = z.infer<
-	typeof documentReleaseJournalEntrySchema
->;
+export type DocumentReleaseJournalEntry = {
+	recipientFullName: string;
+	recipientIdentityDocument: string | null;
+	id: string;
+	entryKind: "request_registered" | "extract_issued" | "release_completed";
+	documentId: string;
+	sourceRequestDocumentId: string | null;
+	organizationId: string;
+	patientId: string;
+	visitId: string | null;
+	materialKind: "other" | "original" | "copy" | "extract" | "dicom_archive" | "mixed";
+	deliveryMethod: "other" | "dicom_archive" | "paper" | "pdf" | "secure_link" | "physical_media";
+	documentTypes: string[];
+	periodStart: string | null;
+	periodEnd: string | null;
+	recipientAuthority: string;
+	deliveredAt: string;
+	retentionPolicy: string;
+	sourceSnapshotSha256: string | null;
+	createdAt: string;
+	createdByUserId: string | null;
+};
 
-export const taxXmlSourceSnapshotSchema = z
+export const taxXmlSourceSnapshotSchema: z.ZodType<TaxXmlSourceSnapshot, z.ZodTypeDef, TaxXmlSourceSnapshotInput> = z
 	.object({
 		createdAt: z.string(),
 		patient: patientSchema,
@@ -450,9 +691,434 @@ export const taxXmlSourceSnapshotSchema = z
 	})
 	.strict();
 
-export type TaxXmlSourceSnapshot = z.infer<typeof taxXmlSourceSnapshotSchema>;
+export type TaxXmlSourceSnapshot = {
+	createdAt: string;
+	patient: {
+		status: "active" | "archived";
+		id: string;
+		organizationId: string;
+		createdAt: string;
+		fullName: string;
+		birthDate: string | null;
+		gender: "other" | "male" | "female" | null;
+		phone: string | null;
+		email: string | null;
+		notes: string | null;
+		updatedAt: string;
+		administrativeProfile: {
+			gender: "other" | "male" | "female" | null;
+			identityDocument: string | null;
+			taxpayerInn: string | null;
+			registrationAddress: string | null;
+			residentialAddress: string | null;
+			insurancePolicyNumber: string | null;
+			snils: string | null;
+			legalRepresentativeFullName: string | null;
+			legalRepresentativeRelationship: string | null;
+			legalRepresentativeIdentityDocument: string | null;
+			legalRepresentativePhone: string | null;
+			preferredDocumentRecipient: string | null;
+			preferredAppointmentWeekdays: number[];
+			preferredAppointmentStart: string | null;
+			preferredAppointmentEnd: string | null;
+			preferredAppointmentNote: string | null;
+			dataProcessingBasisNote: string | null;
+			orthodonticProgress: string | Record<string, unknown> | null;
+			loyaltyTier: "standard" | "silver" | "gold" | "platinum" | null;
+			curatorId: string | null;
+			curatorFullName: string | null;
+			curatorAssignedAt: string | null;
+			curatorFunnelStage: "consultation" | "plan_negotiation" | "prepayment" | "treatment_start" | "completed" | null;
+			curatorCommissionPercent: number | null;
+			curatorNotes: string | null;
+			curatorNextContactDate: string | null;
+			curatorStageUpdatedAt: string | null;
+			curatorPlanStages: Record<string, {
+				stage: "consultation" | "plan_negotiation" | "prepayment" | "treatment_start" | "completed";
+				updatedAt: string;
+				notes?: string | null | undefined;
+				curatorId?: string | null | undefined;
+			}> | null;
+			insuranceContractId: string | null;
+			isAnonymous?: boolean | null | undefined;
+			anonymousCode?: string | null | undefined;
+			dmsInsuranceCompany?: string | null | undefined;
+			dmsPolicyNumber?: string | null | undefined;
+			dmsGuaranteeLetterNumber?: string | null | undefined;
+			dmsCoverageLimitKopecks?: number | null | undefined;
+			familyRelation?: string | null | undefined;
+			preferredLocale?: "ru-RU" | "en-US" | "kk-KZ" | "uz-Latn-UZ" | "de-DE" | "ar-AE" | null | undefined;
+			consentSignatures?: Record<string, unknown> | null | undefined;
+			clinicalSafetyProfile?: Record<string, unknown> | null | undefined;
+			utmSource?: string | null | undefined;
+			utmMedium?: string | null | undefined;
+			utmCampaign?: string | null | undefined;
+			utmContent?: string | null | undefined;
+			utmTerm?: string | null | undefined;
+			leadSource?: string | null | undefined;
+			advertisingSource?: string | null | undefined;
+			telegramUserId?: string | null | undefined;
+			telegramUsername?: string | null | undefined;
+			portalSessionRevokedAt?: string | null | undefined;
+			selectedTreatmentTier?: string | null | undefined;
+			treatmentTierSelectedAt?: string | null | undefined;
+			treatmentPlanApprovals?: Record<string, unknown> | null | undefined;
+			somaticQuestionnaire?: Record<string, unknown> | null | undefined;
+			somaticRiskProfile?: Record<string, unknown> | null | undefined;
+			somaticAlerts?: unknown[] | null | undefined;
+			somaticRiskLevel?: string | null | undefined;
+			somaticUpdatedAt?: string | null | undefined;
+			legacyExternalId?: string | null | undefined;
+			legacyCardNumber?: string | null | undefined;
+			legacyMetadata?: Record<string, string> | null | undefined;
+			discountPercent?: number | null | undefined;
+			referralSource?: string | null | undefined;
+			allergies?: string | null | undefined;
+			chronicConditions?: string | null | undefined;
+			needsProfileCompletion?: boolean | null | undefined;
+		} | null;
+		balanceRub: number;
+		balanceKopecks: number;
+		phoneMasked?: string | null | undefined;
+		phoneRevealed?: boolean | undefined;
+		weightKg?: number | null | undefined;
+		isAnonymous?: boolean | null | undefined;
+		anonymousCode?: string | null | undefined;
+		allergies?: string | string[] | null | undefined;
+		debtRub?: number | undefined;
+		debtKopecks?: number | undefined;
+		familyGroupId?: string | null | undefined;
+		mergedIntoPatientId?: string | null | undefined;
+		diagnosis?: string | null | undefined;
+		emr_records?: unknown[] | null | undefined;
+		odontogram?: Record<string, unknown> | null | undefined;
+		clinicalNotes?: string | null | undefined;
+		mkb10?: string | null | undefined;
+		somaticNotes?: string | null | undefined;
+	};
+	clinicProfile: {
+		mode: "solo_doctor" | "one_chair" | "small_clinic" | "network_clinic";
+		organizationId: string;
+		phone: string | null;
+		updatedAt: string;
+		clinicName: string;
+		legalName: string | null;
+		inn: string | null;
+		address: string | null;
+		timezone: string;
+		defaultVisitMinutes: number;
+		scheduleDefaults: ClinicScheduleDefaults;
+		networkEnabled: boolean;
+		egiszEnabled: boolean;
+		bankDetails?: string | null | undefined;
+		email?: string | null | undefined;
+		kpp?: string | null | undefined;
+		ogrn?: string | null | undefined;
+		website?: string | null | undefined;
+		medicalLicenseNumber?: string | null | undefined;
+		medicalLicenseIssuedAt?: NullableDocumentDateLikeString;
+		medicalLicenseIssuer?: string | null | undefined;
+		signatoryName?: string | null | undefined;
+		signatoryTitle?: string | null | undefined;
+		egiszAutonomousMode?: boolean | undefined;
+		specializations?: string[] | undefined;
+		workingHours?: StaffWorkingHours | null | undefined;
+		currency?: string | undefined;
+		currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
+		minorUnitDigits?: 0 | 2 | undefined;
+		displayFractionDigits?: 0 | 2 | undefined;
+		regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
+		themeColor?: string | null | undefined;
+		logoUrl?: string | null | undefined;
+		stampUrl?: string | null | undefined;
+		hasAssistants?: boolean | undefined;
+		hasMultipleChairs?: boolean | undefined;
+		hasDentalLab?: boolean | undefined;
+		hasInsuranceCoPay?: boolean | undefined;
+		hasInstallments?: boolean | undefined;
+	};
+	payments: {
+		status: "planned" | "paid" | "refunded" | "voided";
+		amountRub: number;
+		note: string | null;
+		id: string;
+		documentId: string | null;
+		organizationId: string;
+		patientId: string;
+		visitId: string | null;
+		createdAt: string;
+		method: "cash" | "card" | "bank_transfer" | "other" | "online" | "insurance" | "family_wallet" | "split" | "certificate";
+		paidAt: string | null;
+		fiscalReceiptNumber?: string | null | undefined;
+		fiscalReceiptIssuedAt?: string | null | undefined;
+		fiscalReceiptUrl?: string | null | undefined;
+		taxDeductionCode?: "1" | "2" | null | undefined;
+		fiscalReceipt?: {
+			fn?: string | null | undefined;
+			fd?: string | null | undefined;
+			fpd?: string | null | undefined;
+			cashierName?: string | null | undefined;
+			receiptUrl?: string | null | undefined;
+			operationType?: "income" | "income_return" | "expense" | "expense_return" | null | undefined;
+			calculationMethod?: "prepayment" | "full_prepayment" | "partial_prepayment" | "advance" | "advance_offset" | "full_payment"
+				| "full_settlement" | "partial_payment_and_credit" | "credit_handover" | "credit" | "credit_payment" | "credit_settlement" | null
+				| undefined;
+			calculationSubject?: "other" | "commodity" | "goods" | "job" | "service" | "payment" | "agency_fee" | "composite"
+				| "excisable_goods_with_marking" | "excisable_goods_without_marking" | "goods_with_marking" | "goods_without_marking" | null
+				| undefined;
+			quantityMeasure?: number | null | undefined;
+			advancePaymentRub?: number | null | undefined;
+			cashKopecks?: number | null | undefined;
+			cardKopecks?: number | null | undefined;
+			sbpKopecks?: number | null | undefined;
+			electronicKopecks?: number | null | undefined;
+			advanceOffsetKopecks?: number | null | undefined;
+			depositKopecks?: number | null | undefined;
+			dmsKopecks?: number | null | undefined;
+			refundedInPlace?: boolean | null | undefined;
+			isPersonalAdvanceOffset?: boolean | null | undefined;
+			isPersonalAdvanceTopup?: boolean | null | undefined;
+			isFamilyWallet?: boolean | null | undefined;
+			refundedItemIds?: string[] | null | undefined;
+			items?: z.objectOutputType<{
+				name: z.ZodOptional<z.ZodString>;
+				quantity: z.ZodOptional<z.ZodNumber>;
+				priceKopecks: z.ZodOptional<z.ZodNumber>;
+				amountKopecks: z.ZodOptional<z.ZodNumber>;
+				subject: z.ZodOptional<z.ZodString>;
+				paymentSubject: z.ZodOptional<z.ZodString>;
+				method: z.ZodOptional<z.ZodString>;
+				vatRate: z.ZodOptional<z.ZodString>;
+				measure: z.ZodOptional<z.ZodString>;
+				fiscalCategory: z.ZodOptional<z.ZodString>;
+				code804n: z.ZodOptional<z.ZodString>;
+				taxDeductionCode: z.ZodOptional<z.ZodString>;
+				isMedicalTaxDeductible: z.ZodOptional<z.ZodBoolean>;
+			}, z.ZodTypeAny, "passthrough">[] | null | undefined;
+		} | null | undefined;
+		clientMutationId?: string | null | undefined;
+		payerFullName?: string | null | undefined;
+		payerInn?: string | null | undefined;
+		payerBirthDate?: string | null | undefined;
+		payerIdentityDocument?: string | null | undefined;
+		payerRelationship?: string | null | undefined;
+	}[];
+};
+export type TaxXmlSourceSnapshotInput = {
+	createdAt: string;
+	patient: {
+		status: "active" | "archived";
+		id: string;
+		organizationId: string;
+		createdAt: string;
+		fullName: string;
+		birthDate: string | null;
+		phone: string | null;
+		email: string | null;
+		notes: string | null;
+		updatedAt: string;
+		gender?: "other" | "male" | "female" | null | undefined;
+		phoneMasked?: string | null | undefined;
+		phoneRevealed?: boolean | undefined;
+		weightKg?: number | null | undefined;
+		isAnonymous?: boolean | null | undefined;
+		anonymousCode?: string | null | undefined;
+		allergies?: string | string[] | null | undefined;
+		administrativeProfile?: {
+			gender?: "other" | "male" | "female" | null | undefined;
+			isAnonymous?: boolean | null | undefined;
+			anonymousCode?: string | null | undefined;
+			identityDocument?: string | null | undefined;
+			taxpayerInn?: string | null | undefined;
+			registrationAddress?: string | null | undefined;
+			residentialAddress?: string | null | undefined;
+			insurancePolicyNumber?: string | null | undefined;
+			dmsInsuranceCompany?: string | null | undefined;
+			dmsPolicyNumber?: string | null | undefined;
+			dmsGuaranteeLetterNumber?: string | null | undefined;
+			dmsCoverageLimitKopecks?: number | null | undefined;
+			snils?: string | null | undefined;
+			legalRepresentativeFullName?: string | null | undefined;
+			legalRepresentativeRelationship?: string | null | undefined;
+			legalRepresentativeIdentityDocument?: string | null | undefined;
+			legalRepresentativePhone?: string | null | undefined;
+			familyRelation?: string | null | undefined;
+			preferredDocumentRecipient?: string | null | undefined;
+			preferredLocale?: "ru-RU" | "en-US" | "kk-KZ" | "uz-Latn-UZ" | "de-DE" | "ar-AE" | null | undefined;
+			preferredAppointmentWeekdays?: number[] | undefined;
+			preferredAppointmentStart?: string | null | undefined;
+			preferredAppointmentEnd?: string | null | undefined;
+			preferredAppointmentNote?: string | null | undefined;
+			dataProcessingBasisNote?: string | null | undefined;
+			orthodonticProgress?: string | Record<string, unknown> | null | undefined;
+			loyaltyTier?: "standard" | "silver" | "gold" | "platinum" | null | undefined;
+			curatorId?: string | null | undefined;
+			curatorFullName?: string | null | undefined;
+			curatorAssignedAt?: string | null | undefined;
+			curatorFunnelStage?: "consultation" | "plan_negotiation" | "prepayment" | "treatment_start" | "completed" | null | undefined;
+			curatorCommissionPercent?: number | null | undefined;
+			curatorNotes?: string | null | undefined;
+			curatorNextContactDate?: string | null | undefined;
+			curatorStageUpdatedAt?: string | null | undefined;
+			curatorPlanStages?: Record<string, {
+				stage: "consultation" | "plan_negotiation" | "prepayment" | "treatment_start" | "completed";
+				updatedAt: string;
+				notes?: string | null | undefined;
+				curatorId?: string | null | undefined;
+			}> | null | undefined;
+			consentSignatures?: Record<string, unknown> | null | undefined;
+			clinicalSafetyProfile?: Record<string, unknown> | null | undefined;
+			insuranceContractId?: string | null | undefined;
+			utmSource?: string | null | undefined;
+			utmMedium?: string | null | undefined;
+			utmCampaign?: string | null | undefined;
+			utmContent?: string | null | undefined;
+			utmTerm?: string | null | undefined;
+			leadSource?: string | null | undefined;
+			advertisingSource?: string | null | undefined;
+			telegramUserId?: string | null | undefined;
+			telegramUsername?: string | null | undefined;
+			portalSessionRevokedAt?: string | null | undefined;
+			selectedTreatmentTier?: string | null | undefined;
+			treatmentTierSelectedAt?: string | null | undefined;
+			treatmentPlanApprovals?: Record<string, unknown> | null | undefined;
+			somaticQuestionnaire?: Record<string, unknown> | null | undefined;
+			somaticRiskProfile?: Record<string, unknown> | null | undefined;
+			somaticAlerts?: unknown[] | null | undefined;
+			somaticRiskLevel?: string | null | undefined;
+			somaticUpdatedAt?: string | null | undefined;
+			legacyExternalId?: string | null | undefined;
+			legacyCardNumber?: string | null | undefined;
+			legacyMetadata?: Record<string, string> | null | undefined;
+			discountPercent?: number | null | undefined;
+			referralSource?: string | null | undefined;
+			allergies?: string | null | undefined;
+			chronicConditions?: string | null | undefined;
+			needsProfileCompletion?: boolean | null | undefined;
+		} | null | undefined;
+		balanceRub?: number | undefined;
+		balanceKopecks?: number | undefined;
+		debtRub?: number | undefined;
+		debtKopecks?: number | undefined;
+		familyGroupId?: string | null | undefined;
+		mergedIntoPatientId?: string | null | undefined;
+		diagnosis?: string | null | undefined;
+		emr_records?: unknown[] | null | undefined;
+		odontogram?: Record<string, unknown> | null | undefined;
+		clinicalNotes?: string | null | undefined;
+		mkb10?: string | null | undefined;
+		somaticNotes?: string | null | undefined;
+	};
+	clinicProfile: {
+		mode: "solo_doctor" | "one_chair" | "small_clinic" | "network_clinic";
+		organizationId: string;
+		phone: string | null;
+		updatedAt: string;
+		clinicName: string;
+		legalName: string | null;
+		inn: string | null;
+		address: string | null;
+		timezone: string;
+		defaultVisitMinutes: number;
+		scheduleDefaults: ClinicScheduleDefaults;
+		networkEnabled: boolean;
+		egiszEnabled: boolean;
+		bankDetails?: string | null | undefined;
+		email?: string | null | undefined;
+		kpp?: string | null | undefined;
+		ogrn?: string | null | undefined;
+		website?: string | null | undefined;
+		medicalLicenseNumber?: string | null | undefined;
+		medicalLicenseIssuedAt?: NullableDocumentDateLikeString;
+		medicalLicenseIssuer?: string | null | undefined;
+		signatoryName?: string | null | undefined;
+		signatoryTitle?: string | null | undefined;
+		egiszAutonomousMode?: boolean | undefined;
+		specializations?: string[] | undefined;
+		workingHours?: StaffWorkingHours | null | undefined;
+		currency?: string | undefined;
+		currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
+		minorUnitDigits?: 0 | 2 | undefined;
+		displayFractionDigits?: 0 | 2 | undefined;
+		regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
+		themeColor?: string | null | undefined;
+		logoUrl?: string | null | undefined;
+		stampUrl?: string | null | undefined;
+		hasAssistants?: boolean | undefined;
+		hasMultipleChairs?: boolean | undefined;
+		hasDentalLab?: boolean | undefined;
+		hasInsuranceCoPay?: boolean | undefined;
+		hasInstallments?: boolean | undefined;
+	};
+	payments: {
+		status: "planned" | "paid" | "refunded" | "voided";
+		amountRub: number;
+		note: string | null;
+		id: string;
+		documentId: string | null;
+		organizationId: string;
+		patientId: string;
+		visitId: string | null;
+		createdAt: string;
+		method: "cash" | "card" | "bank_transfer" | "other" | "online" | "insurance" | "family_wallet" | "split" | "certificate";
+		paidAt: string | null;
+		fiscalReceiptNumber?: string | null | undefined;
+		fiscalReceiptIssuedAt?: string | null | undefined;
+		fiscalReceiptUrl?: string | null | undefined;
+		taxDeductionCode?: "1" | "2" | null | undefined;
+		fiscalReceipt?: {
+			fn?: string | null | undefined;
+			fd?: string | null | undefined;
+			fpd?: string | null | undefined;
+			cashierName?: string | null | undefined;
+			receiptUrl?: string | null | undefined;
+			operationType?: "income" | "income_return" | "expense" | "expense_return" | null | undefined;
+			calculationMethod?: "prepayment" | "full_prepayment" | "partial_prepayment" | "advance" | "advance_offset" | "full_payment"
+				| "full_settlement" | "partial_payment_and_credit" | "credit_handover" | "credit" | "credit_payment" | "credit_settlement" | null
+				| undefined;
+			calculationSubject?: "other" | "commodity" | "goods" | "job" | "service" | "payment" | "agency_fee" | "composite"
+				| "excisable_goods_with_marking" | "excisable_goods_without_marking" | "goods_with_marking" | "goods_without_marking" | null
+				| undefined;
+			quantityMeasure?: number | null | undefined;
+			advancePaymentRub?: number | null | undefined;
+			cashKopecks?: number | null | undefined;
+			cardKopecks?: number | null | undefined;
+			sbpKopecks?: number | null | undefined;
+			electronicKopecks?: number | null | undefined;
+			advanceOffsetKopecks?: number | null | undefined;
+			depositKopecks?: number | null | undefined;
+			dmsKopecks?: number | null | undefined;
+			refundedInPlace?: boolean | null | undefined;
+			isPersonalAdvanceOffset?: boolean | null | undefined;
+			isPersonalAdvanceTopup?: boolean | null | undefined;
+			isFamilyWallet?: boolean | null | undefined;
+			refundedItemIds?: string[] | null | undefined;
+			items?: z.objectInputType<{
+				name: z.ZodOptional<z.ZodString>;
+				quantity: z.ZodOptional<z.ZodNumber>;
+				priceKopecks: z.ZodOptional<z.ZodNumber>;
+				amountKopecks: z.ZodOptional<z.ZodNumber>;
+				subject: z.ZodOptional<z.ZodString>;
+				paymentSubject: z.ZodOptional<z.ZodString>;
+				method: z.ZodOptional<z.ZodString>;
+				vatRate: z.ZodOptional<z.ZodString>;
+				measure: z.ZodOptional<z.ZodString>;
+				fiscalCategory: z.ZodOptional<z.ZodString>;
+				code804n: z.ZodOptional<z.ZodString>;
+				taxDeductionCode: z.ZodOptional<z.ZodString>;
+				isMedicalTaxDeductible: z.ZodOptional<z.ZodBoolean>;
+			}, z.ZodTypeAny, "passthrough">[] | null | undefined;
+		} | null | undefined;
+		clientMutationId?: string | null | undefined;
+		payerFullName?: string | null | undefined;
+		payerInn?: string | null | undefined;
+		payerBirthDate?: string | null | undefined;
+		payerIdentityDocument?: string | null | undefined;
+		payerRelationship?: string | null | undefined;
+	}[];
+};
 
-export const taxXmlSnapshotSchema = z
+export const taxXmlSnapshotSchema: z.ZodType<TaxXmlSnapshot> = z
 	.object({
 		fileName: z.string().trim().min(1).max(180),
 		xml: z.string().min(1),
@@ -463,7 +1129,14 @@ export const taxXmlSnapshotSchema = z
 	})
 	.strict();
 
-export type TaxXmlSnapshot = z.infer<typeof taxXmlSnapshotSchema>;
+export type TaxXmlSnapshot = {
+	sourceSnapshotSha256: string;
+	createdAt: string;
+	fileName: string;
+	xml: string;
+	sha256: string;
+	taxOfficeCode: string;
+};
 
 export const documentStatusSchema = z.enum(["draft", "issued", "voided"]);
 

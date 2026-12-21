@@ -1,6 +1,20 @@
 import { z } from "zod";
+import type { IntegrationPreset, SpeechGatewayProvider, SpeechKeyPool, SpeechTranscriptionQuality } from "./aiAndEgiszSchemas.js";
 import { cisCurrencyCodeSchema, regulatoryProfileSchema } from "../money.js";
-import { clinicModeSchema, dentalSpecialtySchema, integrationPresetSchema, speechGatewayProviderSchema, speechKeyPoolSchema, speechProviderConnectorSchema, speechProviderKindSchema, speechProviderSelectionModeSchema, speechTranscriptionQualitySchema, speechTranscriptionSourceSchema, speechTranscriptionStatusSchema, staffRoleSchema } from "./aiAndEgiszSchemas.js";
+import {
+	clinicModeSchema,
+	dentalSpecialtySchema,
+	integrationPresetSchema,
+	speechGatewayProviderSchema,
+	speechKeyPoolSchema,
+	speechProviderConnectorSchema,
+	speechProviderKindSchema,
+	speechProviderSelectionModeSchema,
+	speechTranscriptionQualitySchema,
+	speechTranscriptionSourceSchema,
+	speechTranscriptionStatusSchema,
+	staffRoleSchema,
+} from "./aiAndEgiszSchemas.js";
 import { clockTimeSchema, clockTimeToMinutes, isDateLikeString, weekdayIndexSchema } from "../datetime/index.js";
 
 export const speechProviderHealthLevelSchema = z.enum([
@@ -15,7 +29,7 @@ export type SpeechProviderHealthLevel = z.infer<
 	typeof speechProviderHealthLevelSchema
 >;
 
-export const speechProviderKeyHealthSchema = z.object({
+export const speechProviderKeyHealthSchema: z.ZodType<SpeechProviderKeyHealth> = z.object({
 	fingerprint: z.string(),
 	source: z.string(),
 	ordinal: z.number().int().positive(),
@@ -29,11 +43,21 @@ export const speechProviderKeyHealthSchema = z.object({
 	lastError: z.string().nullable(),
 }).strict();
 
-export type SpeechProviderKeyHealth = z.infer<
-	typeof speechProviderKeyHealthSchema
->;
+export type SpeechProviderKeyHealth = {
+	fingerprint: string;
+	source: string;
+	ordinal: number;
+	available: boolean;
+	coolingDownUntil: string | null;
+	failures: number;
+	successes: number;
+	lastUsedAt: string | null;
+	lastStatusCode: number | null;
+	lastError: string | null;
+	consecutiveFailures?: number | undefined;
+};
 
-export const speechProviderHealthSchema = z.object({
+export const speechProviderHealthSchema: z.ZodType<SpeechProviderHealth> = z.object({
 	providerId: speechProviderKindSchema,
 	providerLabel: z.string(),
 	connector: speechProviderConnectorSchema,
@@ -48,9 +72,36 @@ export const speechProviderHealthSchema = z.object({
 	nextStep: z.string(),
 }).strict();
 
-export type SpeechProviderHealth = z.infer<typeof speechProviderHealthSchema>;
+export type SpeechProviderHealth = {
+	providerId: "browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+		| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+		| "vosk_local" | "on_device_stt";
+	providerLabel: string;
+	connector: "client_only" | "server_wired" | "server_cataloged" | "local_bridge" | "local_planned";
+	configured: boolean;
+	canTranscribeChunks: boolean;
+	keyPool: SpeechKeyPool;
+	keyHealth: {
+		fingerprint: string;
+		source: string;
+		ordinal: number;
+		available: boolean;
+		coolingDownUntil: string | null;
+		failures: number;
+		successes: number;
+		lastUsedAt: string | null;
+		lastStatusCode: number | null;
+		lastError: string | null;
+		consecutiveFailures?: number | undefined;
+	}[];
+	healthLevel: "ready" | "degraded" | "setup_required" | "planned" | "offline";
+	fallbackRank: number | null;
+	safeToUseInVisit: boolean;
+	warnings: string[];
+	nextStep: string;
+};
 
-export const speechRecordingStrategyRequestSchema = z
+export const speechRecordingStrategyRequestSchema: z.ZodType<SpeechRecordingStrategyRequest, z.ZodTypeDef, SpeechRecordingStrategyRequestInput> = z
 	.object({
 		expectedDurationMs: z
 			.number()
@@ -66,11 +117,22 @@ export const speechRecordingStrategyRequestSchema = z
 	})
 	.strict();
 
-export type SpeechRecordingStrategyRequest = z.infer<
-	typeof speechRecordingStrategyRequestSchema
->;
+export type SpeechRecordingStrategyRequest = {
+	source: "visit" | "import" | "document" | "settings_lab";
+	networkState: "unknown" | "offline" | "online";
+	privacyMode: "cloud_allowed" | "local_only";
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	expectedDurationMs?: number | null | undefined;
+};
+export type SpeechRecordingStrategyRequestInput = {
+	source?: "visit" | "import" | "document" | "settings_lab" | undefined;
+	expectedDurationMs?: number | null | undefined;
+	networkState?: "unknown" | "offline" | "online" | undefined;
+	privacyMode?: "cloud_allowed" | "local_only" | undefined;
+	specialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
+};
 
-export const speechRecordingStrategySchema = z.object({
+export const speechRecordingStrategySchema: z.ZodType<SpeechRecordingStrategy> = z.object({
 	recommendedPath: z.enum([
 		"server_chunked",
 		"browser_live",
@@ -94,11 +156,25 @@ export const speechRecordingStrategySchema = z.object({
 	warnings: z.array(z.string()),
 }).strict();
 
-export type SpeechRecordingStrategy = z.infer<
-	typeof speechRecordingStrategySchema
->;
+export type SpeechRecordingStrategy = {
+	providerId: SpeechGatewayProvider;
+	providerLabel: string;
+	warnings: string[];
+	recommendedPath: "server_chunked" | "browser_live" | "offline_queue" | "local_transcript_only" | "async_long_recording";
+	serverUploadAllowed: boolean;
+	localQueueRequired: boolean;
+	deterministicParserRequired: boolean;
+	neuralPolishAllowed: boolean;
+	chunkMs: number;
+	minChunkMs: number;
+	maxChunkMs: number;
+	estimatedChunkCount: number | null;
+	maxChunkBytes: number;
+	reason: string;
+	steps: string[];
+};
 
-export const speechSttPromptPolicySchema = z.object({
+export const speechSttPromptPolicySchema: z.ZodType<SpeechSttPromptPolicy> = z.object({
 	enabled: z.boolean(),
 	version: z.string(),
 	appliesTo: z.array(speechProviderKindSchema),
@@ -108,9 +184,19 @@ export const speechSttPromptPolicySchema = z.object({
 	warnings: z.array(z.string()),
 }).strict();
 
-export type SpeechSttPromptPolicy = z.infer<typeof speechSttPromptPolicySchema>;
+export type SpeechSttPromptPolicy = {
+	warnings: string[];
+	enabled: boolean;
+	version: string;
+	appliesTo: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+		| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+		| "vosk_local" | "on_device_stt")[];
+	maxChars: number;
+	termCount: number;
+	promptPreview: string;
+};
 
-export const speechGatewayStatusSchema = z.object({
+export const speechGatewayStatusSchema: z.ZodType<SpeechGatewayStatus> = z.object({
 	providerId: speechGatewayProviderSchema,
 	requestedProviderId: speechGatewayProviderSchema,
 	providerLabel: z.string(),
@@ -147,9 +233,58 @@ export const speechGatewayStatusSchema = z.object({
 	warnings: z.array(z.string()),
 }).strict();
 
-export type SpeechGatewayStatus = z.infer<typeof speechGatewayStatusSchema>;
+export type SpeechGatewayStatus = {
+	providerId: SpeechGatewayProvider;
+	providerLabel: string;
+	keyPool: SpeechKeyPool;
+	warnings: string[];
+	maxChunkBytes: number;
+	requestedProviderId: SpeechGatewayProvider;
+	providerSelectionMode: "disabled" | "manual" | "auto" | "fallback";
+	serverTranscriptionEnabled: boolean;
+	serverTranscriptionCurrentlyAvailable: boolean;
+	keyConfigured: boolean;
+	configuredProviderIds: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+		| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+		| "local_whisper" | "vosk_local" | "on_device_stt")[];
+	fallbackProviderIds: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+		| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+		| "local_whisper" | "vosk_local" | "on_device_stt")[];
+	recommendedChunkMs: number;
+	chunkingPolicy: {
+		minChunkMs: number;
+		maxChunkMs: number;
+		strategy: "time_and_silence" | "time_only";
+		silenceMs: number;
+		rmsThreshold: number;
+		monitorIntervalMs: number;
+		overlapMs: number;
+		dedupeWindowChars: number;
+	};
+	polishPolicy: {
+		providerLabel: string;
+		warnings: string[];
+		deterministicEnabled: boolean;
+		neuralEnabled: boolean;
+		modelName: string | null;
+		maxTranscriptChars: number;
+	};
+	promptPolicy: {
+		warnings: string[];
+		enabled: boolean;
+		version: string;
+		appliesTo: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+			| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+			| "vosk_local" | "on_device_stt")[];
+		maxChars: number;
+		termCount: number;
+		promptPreview: string;
+	};
+	audioRetention: "disabled" | "discard_after_transcription";
+	nextSetupStep: string;
+};
 
-export const speechGatewayHealthReportSchema = z.object({
+export const speechGatewayHealthReportSchema: z.ZodType<SpeechGatewayHealthReport> = z.object({
 	generatedAt: z.string(),
 	activeProviderId: speechGatewayProviderSchema,
 	activeProviderLabel: z.string(),
@@ -167,11 +302,54 @@ export const speechGatewayHealthReportSchema = z.object({
 	nextAction: z.string(),
 }).strict();
 
-export type SpeechGatewayHealthReport = z.infer<
-	typeof speechGatewayHealthReportSchema
->;
+export type SpeechGatewayHealthReport = {
+	warnings: string[];
+	serverTranscriptionEnabled: boolean;
+	fallbackProviderIds: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+		| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+		| "local_whisper" | "vosk_local" | "on_device_stt")[];
+	generatedAt: string;
+	activeProviderId: SpeechGatewayProvider;
+	activeProviderLabel: string;
+	totalConfiguredKeys: number;
+	totalAvailableKeys: number;
+	totalCoolingDownKeys: number;
+	timeoutMs: number;
+	retryLimit: number;
+	promptEnabled: boolean;
+	deterministicParserEnabled: boolean;
+	providers: {
+		providerId: "browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+			| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+			| "vosk_local" | "on_device_stt";
+		providerLabel: string;
+		connector: "client_only" | "server_wired" | "server_cataloged" | "local_bridge" | "local_planned";
+		configured: boolean;
+		canTranscribeChunks: boolean;
+		keyPool: SpeechKeyPool;
+		keyHealth: {
+			fingerprint: string;
+			source: string;
+			ordinal: number;
+			available: boolean;
+			coolingDownUntil: string | null;
+			failures: number;
+			successes: number;
+			lastUsedAt: string | null;
+			lastStatusCode: number | null;
+			lastError: string | null;
+			consecutiveFailures?: number | undefined;
+		}[];
+		healthLevel: "ready" | "degraded" | "setup_required" | "planned" | "offline";
+		fallbackRank: number | null;
+		safeToUseInVisit: boolean;
+		warnings: string[];
+		nextStep: string;
+	}[];
+	nextAction: string;
+};
 
-export const speechTranscriptionChunkSchema = z.object({
+export const speechTranscriptionChunkSchema: z.ZodType<SpeechTranscriptionChunk, z.ZodTypeDef, SpeechTranscriptionChunkInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	recordingId: z.string(),
@@ -207,20 +385,206 @@ export const speechTranscriptionChunkSchema = z.object({
 	createdAt: z.string(),
 }).strict();
 
-export type SpeechTranscriptionChunk = z.infer<
-	typeof speechTranscriptionChunkSchema
->;
+export type SpeechTranscriptionChunk = {
+	source: "visit" | "import" | "document" | "settings_lab";
+	status: "transcribed" | "fallback_text" | "needs_provider_key" | "failed";
+	providerId: SpeechGatewayProvider;
+	providerLabel: string;
+	warnings: string[];
+	id: string;
+	organizationId: string;
+	recordingId: string;
+	chunkIndex: number;
+	patientId: string | null;
+	visitId: string | null;
+	mimeType: string;
+	byteLength: number;
+	durationMs: number | null;
+	language: string;
+	transcript: string;
+	confidence: number | null;
+	quality: SpeechTranscriptionQuality;
+	clientRecordedAt: string | null;
+	createdAt: string;
+};
+export type SpeechTranscriptionChunkInput = {
+	source: "visit" | "import" | "document" | "settings_lab";
+	status: "transcribed" | "fallback_text" | "needs_provider_key" | "failed";
+	providerId: SpeechGatewayProvider;
+	providerLabel: string;
+	warnings: string[];
+	id: string;
+	organizationId: string;
+	recordingId: string;
+	chunkIndex: number;
+	patientId: string | null;
+	visitId: string | null;
+	mimeType: string;
+	byteLength: number;
+	durationMs: number | null;
+	language: string;
+	transcript: string;
+	confidence: number | null;
+	clientRecordedAt: string | null;
+	createdAt: string;
+	quality?: SpeechTranscriptionQuality | undefined;
+};
 
-export const speechTranscriptionResponseSchema = z.object({
+export const speechTranscriptionResponseSchema: z.ZodType<SpeechTranscriptionResponse, z.ZodTypeDef, SpeechTranscriptionResponseInput> = z.object({
 	chunk: speechTranscriptionChunkSchema,
 	gateway: speechGatewayStatusSchema,
 }).strict();
 
-export type SpeechTranscriptionResponse = z.infer<
-	typeof speechTranscriptionResponseSchema
->;
+export type SpeechTranscriptionResponse = {
+	chunk: {
+		source: "visit" | "import" | "document" | "settings_lab";
+		status: "transcribed" | "fallback_text" | "needs_provider_key" | "failed";
+		providerId: SpeechGatewayProvider;
+		providerLabel: string;
+		warnings: string[];
+		id: string;
+		organizationId: string;
+		recordingId: string;
+		chunkIndex: number;
+		patientId: string | null;
+		visitId: string | null;
+		mimeType: string;
+		byteLength: number;
+		durationMs: number | null;
+		language: string;
+		transcript: string;
+		confidence: number | null;
+		quality: SpeechTranscriptionQuality;
+		clientRecordedAt: string | null;
+		createdAt: string;
+	};
+	gateway: {
+		providerId: SpeechGatewayProvider;
+		providerLabel: string;
+		keyPool: SpeechKeyPool;
+		warnings: string[];
+		maxChunkBytes: number;
+		requestedProviderId: SpeechGatewayProvider;
+		providerSelectionMode: "disabled" | "manual" | "auto" | "fallback";
+		serverTranscriptionEnabled: boolean;
+		serverTranscriptionCurrentlyAvailable: boolean;
+		keyConfigured: boolean;
+		configuredProviderIds: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+			| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+			| "local_whisper" | "vosk_local" | "on_device_stt")[];
+		fallbackProviderIds: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+			| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+			| "local_whisper" | "vosk_local" | "on_device_stt")[];
+		recommendedChunkMs: number;
+		chunkingPolicy: {
+			minChunkMs: number;
+			maxChunkMs: number;
+			strategy: "time_and_silence" | "time_only";
+			silenceMs: number;
+			rmsThreshold: number;
+			monitorIntervalMs: number;
+			overlapMs: number;
+			dedupeWindowChars: number;
+		};
+		polishPolicy: {
+			providerLabel: string;
+			warnings: string[];
+			deterministicEnabled: boolean;
+			neuralEnabled: boolean;
+			modelName: string | null;
+			maxTranscriptChars: number;
+		};
+		promptPolicy: {
+			warnings: string[];
+			enabled: boolean;
+			version: string;
+			appliesTo: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+				| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+				| "vosk_local" | "on_device_stt")[];
+			maxChars: number;
+			termCount: number;
+			promptPreview: string;
+		};
+		audioRetention: "disabled" | "discard_after_transcription";
+		nextSetupStep: string;
+	};
+};
+export type SpeechTranscriptionResponseInput = {
+	chunk: {
+		source: "visit" | "import" | "document" | "settings_lab";
+		status: "transcribed" | "fallback_text" | "needs_provider_key" | "failed";
+		providerId: SpeechGatewayProvider;
+		providerLabel: string;
+		warnings: string[];
+		id: string;
+		organizationId: string;
+		recordingId: string;
+		chunkIndex: number;
+		patientId: string | null;
+		visitId: string | null;
+		mimeType: string;
+		byteLength: number;
+		durationMs: number | null;
+		language: string;
+		transcript: string;
+		confidence: number | null;
+		clientRecordedAt: string | null;
+		createdAt: string;
+		quality?: SpeechTranscriptionQuality | undefined;
+	};
+	gateway: {
+		providerId: SpeechGatewayProvider;
+		providerLabel: string;
+		keyPool: SpeechKeyPool;
+		warnings: string[];
+		maxChunkBytes: number;
+		requestedProviderId: SpeechGatewayProvider;
+		providerSelectionMode: "disabled" | "manual" | "auto" | "fallback";
+		serverTranscriptionEnabled: boolean;
+		serverTranscriptionCurrentlyAvailable: boolean;
+		keyConfigured: boolean;
+		configuredProviderIds: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+			| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+			| "local_whisper" | "vosk_local" | "on_device_stt")[];
+		fallbackProviderIds: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+			| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+			| "local_whisper" | "vosk_local" | "on_device_stt")[];
+		recommendedChunkMs: number;
+		chunkingPolicy: {
+			minChunkMs: number;
+			maxChunkMs: number;
+			strategy: "time_and_silence" | "time_only";
+			silenceMs: number;
+			rmsThreshold: number;
+			monitorIntervalMs: number;
+			overlapMs: number;
+			dedupeWindowChars: number;
+		};
+		polishPolicy: {
+			providerLabel: string;
+			warnings: string[];
+			deterministicEnabled: boolean;
+			neuralEnabled: boolean;
+			modelName: string | null;
+			maxTranscriptChars: number;
+		};
+		promptPolicy: {
+			warnings: string[];
+			enabled: boolean;
+			version: string;
+			appliesTo: ("browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+				| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+				| "vosk_local" | "on_device_stt")[];
+			maxChars: number;
+			termCount: number;
+			promptPreview: string;
+		};
+		audioRetention: "disabled" | "discard_after_transcription";
+		nextSetupStep: string;
+	};
+};
 
-export const speechRecordingAssemblySchema = z.object({
+export const speechRecordingAssemblySchema: z.ZodType<SpeechRecordingAssembly> = z.object({
 	recordingId: z.string(),
 	chunkCount: z.number().int().nonnegative(),
 	receivedChunkIndexes: z.array(z.number().int().nonnegative()),
@@ -240,9 +604,25 @@ export const speechRecordingAssemblySchema = z.object({
 	assembledAt: z.string(),
 }).strict();
 
-export type SpeechRecordingAssembly = z.infer<
-	typeof speechRecordingAssemblySchema
->;
+export type SpeechRecordingAssembly = {
+	warnings: string[];
+	recordingId: string;
+	transcript: string;
+	chunkCount: number;
+	receivedChunkIndexes: number[];
+	missingChunkIndexes: number[];
+	providerLabels: string[];
+	statuses: ("transcribed" | "fallback_text" | "needs_provider_key" | "failed")[];
+	qualityCounts: {
+		failed: number;
+		review: number;
+		clear: number;
+		empty: number;
+	};
+	firstChunkAt: string | null;
+	lastChunkAt: string | null;
+	assembledAt: string;
+};
 
 export const speechRecordingRecoveryStateSchema = z.enum([
 	"complete",
@@ -256,7 +636,7 @@ export type SpeechRecordingRecoveryState = z.infer<
 	typeof speechRecordingRecoveryStateSchema
 >;
 
-export const speechRecordingRecoveryItemSchema = z.object({
+export const speechRecordingRecoveryItemSchema: z.ZodType<SpeechRecordingRecoveryItem> = z.object({
 	recordingId: z.string(),
 	source: speechTranscriptionSourceSchema,
 	patientId: z.string().uuid().nullable(),
@@ -288,21 +668,81 @@ export const speechRecordingRecoveryItemSchema = z.object({
 	warnings: z.array(z.string()),
 }).strict();
 
-export type SpeechRecordingRecoveryItem = z.infer<
-	typeof speechRecordingRecoveryItemSchema
->;
+export type SpeechRecordingRecoveryItem = {
+	source: "visit" | "import" | "document" | "settings_lab";
+	warnings: string[];
+	nextAction: string;
+	recordingId: string;
+	patientId: string | null;
+	visitId: string | null;
+	chunkCount: number;
+	receivedChunkIndexes: number[];
+	missingChunkIndexes: number[];
+	providerLabels: string[];
+	qualityCounts: {
+		failed: number;
+		review: number;
+		clear: number;
+		empty: number;
+	};
+	firstChunkAt: string | null;
+	lastChunkAt: string | null;
+	statusCounts: {
+		transcribed: number;
+		fallback_text: number;
+		needs_provider_key: number;
+		failed: number;
+	};
+	transcriptPreview: string;
+	transcriptCharCount: number;
+	totalDurationMs: number | null;
+	totalBytes: number;
+	recoveryState: "complete" | "quality_review" | "missing_chunks" | "failed_chunks" | "transcript_empty";
+};
 
-export const speechRecordingRecoveryListSchema = z.object({
+export const speechRecordingRecoveryListSchema: z.ZodType<SpeechRecordingRecoveryList> = z.object({
 	recordings: z.array(speechRecordingRecoveryItemSchema),
 	totalRecordings: z.number().int().nonnegative(),
 	generatedAt: z.string(),
 }).strict();
 
-export type SpeechRecordingRecoveryList = z.infer<
-	typeof speechRecordingRecoveryListSchema
->;
+export type SpeechRecordingRecoveryList = {
+	generatedAt: string;
+	recordings: {
+		source: "visit" | "import" | "document" | "settings_lab";
+		warnings: string[];
+		nextAction: string;
+		recordingId: string;
+		patientId: string | null;
+		visitId: string | null;
+		chunkCount: number;
+		receivedChunkIndexes: number[];
+		missingChunkIndexes: number[];
+		providerLabels: string[];
+		qualityCounts: {
+			failed: number;
+			review: number;
+			clear: number;
+			empty: number;
+		};
+		firstChunkAt: string | null;
+		lastChunkAt: string | null;
+		statusCounts: {
+			transcribed: number;
+			fallback_text: number;
+			needs_provider_key: number;
+			failed: number;
+		};
+		transcriptPreview: string;
+		transcriptCharCount: number;
+		totalDurationMs: number | null;
+		totalBytes: number;
+		recoveryState: "complete" | "quality_review" | "missing_chunks" | "failed_chunks" | "transcript_empty";
+	}[];
+	totalRecordings: number;
+};
 
-export const clinicScheduleDefaultsSchema = z
+export const clinicScheduleDefaultsSchema: z.ZodType<ClinicScheduleDefaults> = z
 	.object({
 		workdayStart: clockTimeSchema,
 		workdayEnd: clockTimeSchema,
@@ -322,11 +762,9 @@ export const clinicScheduleDefaultsSchema = z
 		}
 	});
 
-export type ClinicScheduleDefaults = z.infer<
-	typeof clinicScheduleDefaultsSchema
->;
+export type ClinicScheduleDefaults = { workdayStart: string; workdayEnd: string; workingDays: number[]; appointmentBufferMinutes: number; };
 
-export const staffWorkingDaySchema = z
+export const staffWorkingDaySchema: z.ZodType<StaffWorkingDay> = z
 	.object({
 		weekday: weekdayIndexSchema,
 		enabled: z.boolean(),
@@ -346,11 +784,11 @@ export const staffWorkingDaySchema = z
 		}
 	});
 
-export type StaffWorkingDay = z.infer<typeof staffWorkingDaySchema>;
+export type StaffWorkingDay = { enabled: boolean; weekday: number; start: string; end: string; };
 
-export const staffWorkingHoursSchema = z.array(staffWorkingDaySchema).max(7);
+export const staffWorkingHoursSchema: z.ZodType<StaffWorkingHours> = z.array(staffWorkingDaySchema).max(7);
 
-export type StaffWorkingHours = z.infer<typeof staffWorkingHoursSchema>;
+export type StaffWorkingHours = { enabled: boolean; weekday: number; start: string; end: string; }[];
 
 export function isValidTimeZone(value: string): boolean {
 	try {
@@ -364,7 +802,7 @@ export function isValidTimeZone(value: string): boolean {
 	}
 }
 
-export const timeZoneSchema = z
+export const timeZoneSchema: z.ZodType<TimeZoneId> = z
 	.string()
 	.trim()
 	.min(1)
@@ -374,19 +812,23 @@ export const timeZoneSchema = z
 		"Укажите реальный часовой пояс, например Europe/Samara или Europe/Moscow.",
 	);
 
-export type TimeZoneId = z.infer<typeof timeZoneSchema>;
+export type TimeZoneId = string;
 
 export const dateLikeStringErrorMessage =
 	"Укажите дату в формате ГГГГ-ММ-ДД или ДД.ММ.ГГГГ.";
 
-export const documentDateLikeStringSchema = z
+export type DocumentDateLikeString = string;
+
+export const documentDateLikeStringSchema: z.ZodType<DocumentDateLikeString> = z
 	.string()
 	.trim()
 	.min(1)
 	.max(80)
 	.refine(isDateLikeString, dateLikeStringErrorMessage);
 
-export const nullableDocumentDateLikeStringSchema = z
+export type NullableDocumentDateLikeString = string | null | undefined;
+
+export const nullableDocumentDateLikeStringSchema: z.ZodType<NullableDocumentDateLikeString> = z
 	.string()
 	.trim()
 	.max(80)
@@ -441,7 +883,7 @@ export const clinicProfileSchema = z.object({
 
 export type ClinicProfile = z.infer<typeof clinicProfileSchema>;
 
-export const staffMemberSchema = z.object({
+export const staffMemberSchema: z.ZodType<StaffMember> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	fullName: z.string(),
@@ -459,10 +901,32 @@ export const staffMemberSchema = z.object({
 	updatedAt: z.string(),
 }).strict();
 
-export type StaffMember = z.infer<typeof staffMemberSchema>;
+export type StaffMember = {
+	id: string;
+	organizationId: string;
+	createdAt: string;
+	fullName: string;
+	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	specialties: ("therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal")[];
+	phone: string | null;
+	email: string | null;
+	active: boolean;
+	canSignMedicalRecords: boolean;
+	canManageMoney: boolean;
+	canManageImports: boolean;
+	color: string;
+	updatedAt: string;
+	workingHours?: {
+		enabled: boolean;
+		weekday: number;
+		start: string;
+		end: string;
+	}[] | null | undefined;
+};
 export type User = StaffMember;
 
-export const chairSchema = z.object({
+export const chairSchema: z.ZodType<Chair> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	name: z.string(),
@@ -478,7 +942,26 @@ export const chairSchema = z.object({
 	workingHours: staffWorkingHoursSchema.nullable().optional(),
 }).strict();
 
-export type Chair = z.infer<typeof chairSchema>;
+export type Chair = {
+	id: string;
+	organizationId: string;
+	active: boolean;
+	name: string;
+	room: string | null;
+	specialization: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | null;
+	hasXraySensor: boolean;
+	hasMicroscope: boolean;
+	hasSurgeryKit: boolean;
+	notes: string | null;
+	color?: string | null | undefined;
+	workingHours?: {
+		enabled: boolean;
+		weekday: number;
+		start: string;
+		end: string;
+	}[] | null | undefined;
+	defaultDoctorId?: string | null | undefined;
+};
 
 export const workspaceScopeSchema = z.enum([
 	"personal",
@@ -503,7 +986,7 @@ export const workspaceSectionSchema = z.enum([
 
 export type WorkspaceSection = z.infer<typeof workspaceSectionSchema>;
 
-export const clinicWorkspaceProfileSchema = z.object({
+export const clinicWorkspaceProfileSchema: z.ZodType<ClinicWorkspaceProfile> = z.object({
 	id: z.string(),
 	mode: clinicModeSchema,
 	title: z.string(),
@@ -518,11 +1001,23 @@ export const clinicWorkspaceProfileSchema = z.object({
 	safeguards: z.array(z.string()),
 }).strict();
 
-export type ClinicWorkspaceProfile = z.infer<
-	typeof clinicWorkspaceProfileSchema
->;
+export type ClinicWorkspaceProfile = {
+	id: string;
+	mode: "solo_doctor" | "one_chair" | "small_clinic" | "network_clinic";
+	title: string;
+	description: string;
+	scope: "personal" | "clinic" | "branch" | "network";
+	primaryRoles: ("owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician")[];
+	defaultSection: "shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings";
+	visibleSections: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+	compactNavigation: boolean;
+	requiredCapabilities: string[];
+	automations: string[];
+	safeguards: string[];
+};
 
-export const roleAccessPolicySchema = z.object({
+export const roleAccessPolicySchema: z.ZodType<RoleAccessPolicy> = z.object({
 	role: staffRoleSchema,
 	title: z.string(),
 	scope: workspaceScopeSchema,
@@ -534,9 +1029,20 @@ export const roleAccessPolicySchema = z.object({
 	auditEvents: z.array(z.string()),
 }).strict();
 
-export type RoleAccessPolicy = z.infer<typeof roleAccessPolicySchema>;
+export type RoleAccessPolicy = {
+	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	title: string;
+	scope: "personal" | "clinic" | "branch" | "network";
+	defaultSection: "shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings";
+	canRead: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+	canWrite: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+	restricted: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+	requiresApprovalFor: string[];
+	auditEvents: string[];
+};
 
-export const clinicSettingsSchema = z.object({
+export const clinicSettingsSchema: z.ZodType<ClinicSettings> = z.object({
 	profile: clinicProfileSchema,
 	staff: z.array(staffMemberSchema),
 	chairs: z.array(chairSchema),
@@ -547,4 +1053,129 @@ export const clinicSettingsSchema = z.object({
 	soloDoctorMode: z.boolean().optional(),
 }).strict();
 
-export type ClinicSettings = z.infer<typeof clinicSettingsSchema>;
+export type ClinicSettings = {
+	profile: {
+		organizationId: string;
+		phone: string | null;
+		updatedAt: string;
+		mode: "solo_doctor" | "one_chair" | "small_clinic" | "network_clinic";
+		clinicName: string;
+		legalName: string | null;
+		inn: string | null;
+		address: string | null;
+		timezone: string;
+		defaultVisitMinutes: number;
+		scheduleDefaults: {
+			workdayStart: string;
+			workdayEnd: string;
+			workingDays: number[];
+			appointmentBufferMinutes: number;
+		};
+		networkEnabled: boolean;
+		egiszEnabled: boolean;
+		email?: string | null | undefined;
+		workingHours?: {
+			enabled: boolean;
+			weekday: number;
+			start: string;
+			end: string;
+		}[] | null | undefined;
+		kpp?: string | null | undefined;
+		ogrn?: string | null | undefined;
+		website?: string | null | undefined;
+		medicalLicenseNumber?: string | null | undefined;
+		medicalLicenseIssuedAt?: string | null | undefined;
+		medicalLicenseIssuer?: string | null | undefined;
+		bankDetails?: string | null | undefined;
+		signatoryName?: string | null | undefined;
+		signatoryTitle?: string | null | undefined;
+		egiszAutonomousMode?: boolean | undefined;
+		specializations?: string[] | undefined;
+		currency?: string | undefined;
+		currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
+		minorUnitDigits?: 0 | 2 | undefined;
+		displayFractionDigits?: 0 | 2 | undefined;
+		regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
+		themeColor?: string | null | undefined;
+		logoUrl?: string | null | undefined;
+		stampUrl?: string | null | undefined;
+		hasAssistants?: boolean | undefined;
+		hasMultipleChairs?: boolean | undefined;
+		hasDentalLab?: boolean | undefined;
+		hasInsuranceCoPay?: boolean | undefined;
+		hasInstallments?: boolean | undefined;
+	};
+	staff: {
+		id: string;
+		organizationId: string;
+		createdAt: string;
+		fullName: string;
+		role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+		specialties: ("therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal")[];
+		phone: string | null;
+		email: string | null;
+		active: boolean;
+		canSignMedicalRecords: boolean;
+		canManageMoney: boolean;
+		canManageImports: boolean;
+		color: string;
+		updatedAt: string;
+		workingHours?: {
+			enabled: boolean;
+			weekday: number;
+			start: string;
+			end: string;
+		}[] | null | undefined;
+	}[];
+	chairs: {
+		id: string;
+		organizationId: string;
+		active: boolean;
+		name: string;
+		room: string | null;
+		specialization: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | null;
+		hasXraySensor: boolean;
+		hasMicroscope: boolean;
+		hasSurgeryKit: boolean;
+		notes: string | null;
+		color?: string | null | undefined;
+		workingHours?: {
+			enabled: boolean;
+			weekday: number;
+			start: string;
+			end: string;
+		}[] | null | undefined;
+		defaultDoctorId?: string | null | undefined;
+	}[];
+	integrationPresets: IntegrationPreset[];
+	workspaceProfiles: {
+		id: string;
+		mode: "solo_doctor" | "one_chair" | "small_clinic" | "network_clinic";
+		title: string;
+		description: string;
+		scope: "personal" | "clinic" | "branch" | "network";
+		primaryRoles: ("owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician")[];
+		defaultSection: "shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings";
+		visibleSections: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+		compactNavigation: boolean;
+		requiredCapabilities: string[];
+		automations: string[];
+		safeguards: string[];
+	}[];
+	roleAccessPolicies: {
+		role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+		title: string;
+		scope: "personal" | "clinic" | "branch" | "network";
+		defaultSection: "shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings";
+		canRead: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+		canWrite: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+		restricted: ("shift" | "visit" | "schedule" | "patients" | "imaging" | "documents" | "finance" | "communications" | "settings")[];
+		requiresApprovalFor: string[];
+		auditEvents: string[];
+	}[];
+	modeHints: string[];
+	soloDoctorMode?: boolean | undefined;
+};

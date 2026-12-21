@@ -393,7 +393,7 @@ export type IntegrationPresetStatus = z.infer<
 	typeof integrationPresetStatusSchema
 >;
 
-export const integrationPresetSchema = z.object({
+export const integrationPresetSchema: z.ZodType<IntegrationPreset> = z.object({
 	id: z.string(),
 	title: z.string(),
 	vendor: z.string(),
@@ -405,7 +405,17 @@ export const integrationPresetSchema = z.object({
 	riskLevel: z.enum(["low", "medium", "high"]),
 }).strict();
 
-export type IntegrationPreset = z.infer<typeof integrationPresetSchema>;
+export type IntegrationPreset = {
+	id: string;
+	title: string;
+	vendor: string;
+	category: "dental_mis" | "spreadsheet" | "paper_archive" | "imaging_system" | "accounting" | "custom";
+	status: "usable_now" | "needs_mapping" | "planned_connector";
+	supportedInputs: string[];
+	capabilities: ("patients" | "appointments" | "visits" | "documents" | "services" | "payments" | "imaging" | "tax_documents" | "audit")[];
+	migrationNotes: string[];
+	riskLevel: "low" | "medium" | "high";
+};
 
 export const speechProviderKindSchema = z.enum([
 	"browser_speech",
@@ -443,7 +453,7 @@ export const speechProviderModeSchema = z.enum([
 
 export type SpeechProviderMode = z.infer<typeof speechProviderModeSchema>;
 
-export const speechProviderSchema = z.object({
+export const speechProviderSchema: z.ZodType<SpeechProvider> = z.object({
 	id: speechProviderKindSchema,
 	title: z.string(),
 	status: speechProviderStatusSchema,
@@ -456,14 +466,29 @@ export const speechProviderSchema = z.object({
 	sourceUrl: z.string().url(),
 }).strict();
 
-export type SpeechProvider = z.infer<typeof speechProviderSchema>;
+export type SpeechProvider = {
+	id: "browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+		| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+		| "vosk_local" | "on_device_stt";
+	title: string;
+	status: "usable_without_key" | "needs_server_key" | "planned_local";
+	mode: "browser_live" | "server_upload" | "server_streaming" | "local_worker";
+	recommendedFor: string[];
+	strengths: string[];
+	limits: string[];
+	costNote: string;
+	setupSettingsCount: number;
+	sourceUrl: string;
+};
 
-export const speechGatewayProviderSchema = z.union([
+export const speechGatewayProviderSchema: z.ZodType<SpeechGatewayProvider> = z.union([
 	speechProviderKindSchema,
 	z.literal("none"),
 ]);
 
-export type SpeechGatewayProvider = z.infer<typeof speechGatewayProviderSchema>;
+export type SpeechGatewayProvider = "browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+	| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+	| "local_whisper" | "vosk_local" | "on_device_stt" | "none";
 
 export const speechTranscriptionSourceSchema = z.enum([
 	"visit",
@@ -476,7 +501,7 @@ export type SpeechTranscriptionSource = z.infer<
 	typeof speechTranscriptionSourceSchema
 >;
 
-export const speechChunkUploadSchema = z
+export const speechChunkUploadSchema: z.ZodType<SpeechChunkUploadInput, z.ZodTypeDef, SpeechChunkUploadInputInput> = z
 	.object({
 		recordingId: z.string().min(1).max(120),
 		chunkIndex: z.number().int().nonnegative(),
@@ -502,7 +527,42 @@ export const speechChunkUploadSchema = z
 		},
 	);
 
-export type SpeechChunkUploadInput = z.infer<typeof speechChunkUploadSchema>;
+export type SpeechChunkUploadInput = {
+	recordingId: string;
+	chunkIndex: number;
+	mimeType: string;
+	language: string;
+	source: "visit" | "import" | "document" | "settings_lab";
+	audioBase64?: string | undefined;
+	localTranscript?: string | null | undefined;
+	durationMs?: number | null | undefined;
+	organizationId?: string | null | undefined;
+	patientId?: string | null | undefined;
+	visitId?: string | null | undefined;
+	specialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
+	clientRecordedAt?: string | null | undefined;
+	preferredProvider?: "browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+		| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+		| "local_whisper" | "vosk_local" | "on_device_stt" | "none" | undefined;
+};
+export type SpeechChunkUploadInputInput = {
+	recordingId: string;
+	chunkIndex: number;
+	mimeType?: string | undefined;
+	audioBase64?: string | undefined;
+	localTranscript?: string | null | undefined;
+	durationMs?: number | null | undefined;
+	language?: string | undefined;
+	source?: "visit" | "import" | "document" | "settings_lab" | undefined;
+	organizationId?: string | null | undefined;
+	patientId?: string | null | undefined;
+	visitId?: string | null | undefined;
+	specialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
+	clientRecordedAt?: string | null | undefined;
+	preferredProvider?: "browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async"
+		| "cloudflare_whisper" | "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech"
+		| "local_whisper" | "vosk_local" | "on_device_stt" | "none" | undefined;
+};
 
 export const speechTranscriptionStatusSchema = z.enum([
 	"transcribed",
@@ -526,7 +586,7 @@ export type SpeechTranscriptionQualityLevel = z.infer<
 	typeof speechTranscriptionQualityLevelSchema
 >;
 
-export const speechTranscriptionQualitySchema = z.object({
+export const speechTranscriptionQualitySchema: z.ZodType<SpeechTranscriptionQuality> = z.object({
 	level: speechTranscriptionQualityLevelSchema,
 	confidence: z.number().min(0).max(1).nullable(),
 	wordCount: z.number().int().nonnegative(),
@@ -538,9 +598,17 @@ export const speechTranscriptionQualitySchema = z.object({
 	nextAction: z.string(),
 }).strict();
 
-export type SpeechTranscriptionQuality = z.infer<
-	typeof speechTranscriptionQualitySchema
->;
+export type SpeechTranscriptionQuality = {
+	durationMs: number | null;
+	level: "clear" | "review" | "empty" | "failed";
+	confidence: number | null;
+	wordCount: number;
+	charCount: number;
+	bytesPerSecond: number | null;
+	providerWarnings: string[];
+	signals: string[];
+	nextAction: string;
+};
 
 export const speechProviderSelectionModeSchema = z.enum([
 	"disabled",
@@ -553,7 +621,7 @@ export type SpeechProviderSelectionMode = z.infer<
 	typeof speechProviderSelectionModeSchema
 >;
 
-export const speechKeyPoolSchema = z.object({
+export const speechKeyPoolSchema: z.ZodType<SpeechKeyPool> = z.object({
 	configuredKeyCount: z.number().int().nonnegative(),
 	availableKeyCount: z.number().int().nonnegative(),
 	coolingDownKeyCount: z.number().int().nonnegative(),
@@ -565,7 +633,17 @@ export const speechKeyPoolSchema = z.object({
 	authCooldownMs: z.number().int().positive(),
 }).strict();
 
-export type SpeechKeyPool = z.infer<typeof speechKeyPoolSchema>;
+export type SpeechKeyPool = {
+	configuredKeyCount: number;
+	availableKeyCount: number;
+	coolingDownKeyCount: number;
+	rotationEnabled: boolean;
+	maxAttemptsPerProvider: number;
+	timeoutMs: number;
+	rateLimitCooldownMs: number;
+	errorCooldownMs: number;
+	authCooldownMs: number;
+};
 
 export const speechProviderConnectorSchema = z.enum([
 	"client_only",
@@ -579,7 +657,7 @@ export type SpeechProviderConnector = z.infer<
 	typeof speechProviderConnectorSchema
 >;
 
-export const speechProviderRuntimeStatusSchema = z.object({
+export const speechProviderRuntimeStatusSchema: z.ZodType<SpeechProviderRuntimeStatus> = z.object({
 	providerId: speechProviderKindSchema,
 	providerLabel: z.string(),
 	connector: speechProviderConnectorSchema,
@@ -594,6 +672,29 @@ export const speechProviderRuntimeStatusSchema = z.object({
 	warnings: z.array(z.string()),
 }).strict();
 
-export type SpeechProviderRuntimeStatus = z.infer<
-	typeof speechProviderRuntimeStatusSchema
->;
+export type SpeechProviderRuntimeStatus = {
+	providerId: "browser_speech" | "groq_whisper" | "openai_transcribe" | "deepgram_streaming" | "assemblyai_async" | "cloudflare_whisper"
+		| "azure_speech" | "google_speech" | "gemini_transcribe_live" | "huggingface_asr" | "mobile_native_speech" | "local_whisper"
+		| "vosk_local" | "on_device_stt";
+	providerLabel: string;
+	connector: "client_only" | "server_wired" | "server_cataloged" | "local_bridge" | "local_planned";
+	doctorFacing: boolean;
+	canTranscribeChunks: boolean;
+	configured: boolean;
+	keyPool: {
+		configuredKeyCount: number;
+		availableKeyCount: number;
+		coolingDownKeyCount: number;
+		rotationEnabled: boolean;
+		maxAttemptsPerProvider: number;
+		timeoutMs: number;
+		rateLimitCooldownMs: number;
+		errorCooldownMs: number;
+		authCooldownMs: number;
+	};
+	acceptedSettingsCount: number;
+	missingSettingsCount: number;
+	recommendedUse: string;
+	nextStep: string;
+	warnings: string[];
+};

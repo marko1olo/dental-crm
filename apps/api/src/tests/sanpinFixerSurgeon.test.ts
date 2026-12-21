@@ -263,7 +263,6 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 				{ method: "POST", url: "/api/registers/cleaning/autopilot-month" },
 				{ method: "POST", url: "/api/registers/pso" },
 				{ method: "POST", url: "/api/registers/pso/quick-norm" },
-				{ method: "POST", url: "/api/registers/sanpin" },
 				{ method: "POST", url: "/api/registers/sanpin/shift-close" },
 				{ method: "POST", url: "/api/registers/temperature-humidity/equipments" },
 				{ method: "POST", url: "/api/registers/temperature-humidity/logs" },
@@ -274,6 +273,11 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 				const hasRoute = app.hasRoute({ method: ep.method, url: ep.url });
 				assert.equal(hasRoute, true, `Route ${ep.method} ${ep.url} must be registered`);
 			}
+			assert.equal(
+				app.hasRoute({ method: "POST", url: "/api/registers/sanpin" }),
+				false,
+				"Removed alias POST /api/registers/sanpin must not be registered",
+			);
 		});
 
 		test("rejects malformed non-UUID Idempotency-Key on POST /api/sanpin/sterilization", async () => {

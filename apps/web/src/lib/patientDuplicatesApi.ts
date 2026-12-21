@@ -78,7 +78,7 @@ const duplicateReasonSchema = z.enum([
 	"same_snils",
 ]) satisfies z.ZodType<DuplicateReason>;
 
-const duplicateSideSchema: z.ZodType<DuplicateSide> = z
+const duplicateSideSchema: z.ZodType<DuplicateSide, z.ZodTypeDef, unknown> = z
 	.object({
 		patientId: z.string().min(1),
 		fullName: z.string(),
@@ -96,7 +96,7 @@ const duplicateSideSchema: z.ZodType<DuplicateSide> = z
 		...(side.snils !== undefined ? { snils: side.snils } : {}),
 	}));
 
-const duplicateCandidateSchema: z.ZodType<DuplicateCandidate> = z.object({
+const duplicateCandidateSchema: z.ZodType<DuplicateCandidate, z.ZodTypeDef, unknown> = z.object({
 	leftPatientId: z.string().min(1),
 	leftName: z.string(),
 	left: duplicateSideSchema,
@@ -109,7 +109,7 @@ const duplicateCandidateSchema: z.ZodType<DuplicateCandidate> = z.object({
 	caution: z.string().nullable(),
 });
 
-const duplicateReportSchema: z.ZodType<DuplicateReport> = z.object({
+const duplicateReportSchema: z.ZodType<DuplicateReport, z.ZodTypeDef, unknown> = z.object({
 	candidates: z.array(duplicateCandidateSchema),
 	examinedPatients: z.number().int().nonnegative(),
 	dismissedPairs: z.number().int().nonnegative(),
@@ -138,7 +138,7 @@ const dismissDuplicateResponseSchema = z.object({
  */
 async function readJson<T>(
 	response: Response,
-	schema: z.ZodType<T>,
+	schema: z.ZodType<T, z.ZodTypeDef, unknown>,
 	actionLabel: string,
 ): Promise<T> {
 	let payload: unknown = null;

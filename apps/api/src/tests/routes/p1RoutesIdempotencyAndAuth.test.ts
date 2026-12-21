@@ -160,9 +160,9 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 		assert.equal(patchRes.statusCode, 200, `Expected 200 on PATCH, got ${patchRes.statusCode}: ${patchRes.body}`);
 		assert.equal(taskDtoSchema.parse(patchRes.json()).status, "completed");
 
-		// PUT missing task returns 404 TaskNotFound fast (< 500ms)
-		const missingPutRes = await app.inject({
-			method: "PUT",
+		// PATCH missing task returns 404 TaskNotFound fast (< 500ms); removed PUT alias returns 404
+		const missingPatchRes = await app.inject({
+			method: "PATCH",
 			url: `/api/tasks/${randomUUID()}`,
 			headers: {
 				...headers,
@@ -170,8 +170,19 @@ describe("P1 Routes Idempotency, Validation & Identity Hardening Suite", () => {
 			},
 			payload: { status: "completed" },
 		});
-		assert.equal(missingPutRes.statusCode, 404);
-		assert.equal(errorDtoSchema.parse(missingPutRes.json()).error, "TaskNotFound");
+		assert.equal(missingPatchRes.statusCode, 404);
+		assert.equal(errorDtoSchema.parse(missingPatchRes.json()).error, "TaskNotFound");
+
+		const removedPutRes = await app.inject({
+			method: "PUT",
+			url: `/api/tasks/${created.id}`,
+			headers: {
+				...headers,
+				"idempotency-key": randomUUID(),
+			},
+			payload: { status: "completed" },
+		});
+		assert.equal(removedPutRes.statusCode, 404);
 
 		const deleteHeaders = {
 			[CLINIC_TOKEN_HEADER]: headers[CLINIC_TOKEN_HEADER] ?? "",

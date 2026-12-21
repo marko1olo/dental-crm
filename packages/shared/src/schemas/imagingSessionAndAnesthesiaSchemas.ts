@@ -1,24 +1,88 @@
 import { z } from "zod";
+import type { VisitNoteDraft, VisitNoteDraftInput } from "./localBridgeAndSpeechTokensSchemas.js";
+import type { PostVisitRecommendationsPayload, TreatmentPlanPayload, TreatmentPlanPayloadInput } from "./labOrderAndSterilizationSchemas.js";
 import { imagingViewerStateSchema } from "./migrationBridgeAndViewerSchemas.js";
 import { visitNoteDraftSchema } from "./localBridgeAndSpeechTokensSchemas.js";
 import { postVisitRecommendationsPayloadSchema, treatmentPlanPayloadSchema } from "./labOrderAndSterilizationSchemas.js";
 import { dentalSpecialtySchema } from "./aiAndEgiszSchemas.js";
 import { nonNegativeMoneyRubSchema, rublesToKopecks, kopecksToRubles, percentageOfKopecks, basisPointsFromPercent } from "../money.js";
 
-export const imagingViewerSaveSessionPayloadSchema = z.object({
+export const imagingViewerSaveSessionPayloadSchema: z.ZodType<ImagingViewerSaveSessionPayload, z.ZodTypeDef, ImagingViewerSaveSessionPayloadInput> = z.object({
 	studyId: z.string(),
 	state: imagingViewerStateSchema,
 	savedAt: z.string(),
 }).strict();
 
-export type ImagingViewerSaveSessionPayload = z.infer<
-	typeof imagingViewerSaveSessionPayloadSchema
->;
+export type ImagingViewerSaveSessionPayload = {
+	studyId: string;
+	state: {
+		zoom: number;
+		panX: number;
+		panY: number;
+		brightness: number;
+		contrast: number;
+		inverted: boolean;
+		rotationDeg: number;
+		flipHorizontal: boolean;
+		projection: "axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip";
+		preset: "bone" | "soft_tissue" | "teeth" | "implant" | "custom";
+	};
+	savedAt: string;
+};
+export type ImagingViewerSaveSessionPayloadInput = {
+	studyId: string;
+	state: {
+		zoom?: number | undefined;
+		panX?: number | undefined;
+		panY?: number | undefined;
+		brightness?: number | undefined;
+		contrast?: number | undefined;
+		inverted?: boolean | undefined;
+		rotationDeg?: number | undefined;
+		flipHorizontal?: boolean | undefined;
+		projection?: "axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip" | undefined;
+		preset?: "bone" | "soft_tissue" | "teeth" | "implant" | "custom" | undefined;
+	};
+	savedAt: string;
+};
 
-export const imagingViewerSaveStateSchema =
+export type ImagingViewerSaveState = {
+	studyId: string;
+	state: {
+		zoom: number;
+		panX: number;
+		panY: number;
+		brightness: number;
+		contrast: number;
+		inverted: boolean;
+		rotationDeg: number;
+		flipHorizontal: boolean;
+		projection: "axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip";
+		preset: "bone" | "soft_tissue" | "teeth" | "implant" | "custom";
+	};
+	savedAt: string;
+};
+export type ImagingViewerSaveStateInput = {
+	studyId: string;
+	state: {
+		zoom?: number | undefined;
+		panX?: number | undefined;
+		panY?: number | undefined;
+		brightness?: number | undefined;
+		contrast?: number | undefined;
+		inverted?: boolean | undefined;
+		rotationDeg?: number | undefined;
+		flipHorizontal?: boolean | undefined;
+		projection?: "axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip" | undefined;
+		preset?: "bone" | "soft_tissue" | "teeth" | "implant" | "custom" | undefined;
+	};
+	savedAt: string;
+};
+
+export const imagingViewerSaveStateSchema: z.ZodType<ImagingViewerSaveState, z.ZodTypeDef, ImagingViewerSaveStateInput> =
 	imagingViewerSaveSessionPayloadSchema;
 
-export const sharedLocalImagingFolderDraftSchema = z.object({
+export const sharedLocalImagingFolderDraftSchema: z.ZodType<SharedLocalImagingFolderDraft> = z.object({
 	folderPath: z.string(),
 	patientName: z.string().nullable().optional(),
 	patientPhone: z.string().nullable().optional(),
@@ -26,11 +90,15 @@ export const sharedLocalImagingFolderDraftSchema = z.object({
 	detectedKind: z.string().nullable().optional(),
 }).strict();
 
-export type SharedLocalImagingFolderDraft = z.infer<
-	typeof sharedLocalImagingFolderDraftSchema
->;
+export type SharedLocalImagingFolderDraft = {
+	folderPath: string;
+	fileCount: number;
+	patientName?: string | null | undefined;
+	patientPhone?: string | null | undefined;
+	detectedKind?: string | null | undefined;
+};
 
-export const sharedBrowserPickedImagingFolderPreviewSchema = z.object({
+export const sharedBrowserPickedImagingFolderPreviewSchema: z.ZodType<SharedBrowserPickedImagingFolderPreview> = z.object({
 	folderName: z.string(),
 	totalFiles: z.number().int().nonnegative(),
 	readyFiles: z.number().int().nonnegative(),
@@ -38,20 +106,21 @@ export const sharedBrowserPickedImagingFolderPreviewSchema = z.object({
 	blockedFiles: z.number().int().nonnegative(),
 }).strict();
 
-export type SharedBrowserPickedImagingFolderPreview = z.infer<
-	typeof sharedBrowserPickedImagingFolderPreviewSchema
->;
+export type SharedBrowserPickedImagingFolderPreview = { folderName: string; totalFiles: number; readyFiles: number; warningFiles: number; blockedFiles: number; };
 
-export const sharedBrowserImagingScanProgressSchema = z.object({
+export const sharedBrowserImagingScanProgressSchema: z.ZodType<SharedBrowserImagingScanProgress> = z.object({
 	phase: z.enum(["scanning", "parsing", "completed", "error"]),
 	scannedFiles: z.number().int().nonnegative(),
 	totalFiles: z.number().int().nonnegative(),
 	errorMessage: z.string().optional(),
 }).strict();
 
-export type SharedBrowserImagingScanProgress = z.infer<
-	typeof sharedBrowserImagingScanProgressSchema
->;
+export type SharedBrowserImagingScanProgress = {
+	totalFiles: number;
+	phase: "scanning" | "parsing" | "completed" | "error";
+	scannedFiles: number;
+	errorMessage?: string | undefined;
+};
 
 export const visitFlowStepStatusSchema = z.enum([
 	"pending",
@@ -72,13 +141,11 @@ export const visitFlowStepKindSchema = z.enum([
 
 export type VisitFlowStepKind = z.infer<typeof visitFlowStepKindSchema>;
 
-export const visitFlowDocumentSuggestionsSchema = z.object({
+export const visitFlowDocumentSuggestionsSchema: z.ZodType<VisitFlowDocumentSuggestions> = z.object({
 	suggestions: z.array(z.string().trim().min(1).max(120)).max(24),
 }).strict();
 
-export type VisitFlowDocumentSuggestions = z.infer<
-	typeof visitFlowDocumentSuggestionsSchema
->;
+export type VisitFlowDocumentSuggestions = { suggestions: string[]; };
 
 export const visitFlowDraftStepResultSchema = z.object({
 	step: z.literal("draft"),
@@ -87,9 +154,18 @@ export const visitFlowDraftStepResultSchema = z.object({
 	data: visitNoteDraftSchema.nullable(),
 }).strict();
 
-export type VisitFlowDraftStepResult = z.infer<
-	typeof visitFlowDraftStepResultSchema
->;
+export type VisitFlowDraftStepResult = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "draft";
+	data: VisitNoteDraft | null;
+};
+export type VisitFlowDraftStepResultInput = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "draft";
+	data: VisitNoteDraftInput | null;
+};
 
 export const visitFlowPlanStepResultSchema = z.object({
 	step: z.literal("plan"),
@@ -98,9 +174,18 @@ export const visitFlowPlanStepResultSchema = z.object({
 	data: treatmentPlanPayloadSchema.nullable(),
 }).strict();
 
-export type VisitFlowPlanStepResult = z.infer<
-	typeof visitFlowPlanStepResultSchema
->;
+export type VisitFlowPlanStepResult = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "plan";
+	data: TreatmentPlanPayload | null;
+};
+export type VisitFlowPlanStepResultInput = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "plan";
+	data: TreatmentPlanPayloadInput | null;
+};
 
 export const visitFlowRecommendationsStepResultSchema = z.object({
 	step: z.literal("recommendations"),
@@ -109,9 +194,12 @@ export const visitFlowRecommendationsStepResultSchema = z.object({
 	data: postVisitRecommendationsPayloadSchema.nullable(),
 }).strict();
 
-export type VisitFlowRecommendationsStepResult = z.infer<
-	typeof visitFlowRecommendationsStepResultSchema
->;
+export type VisitFlowRecommendationsStepResult = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "recommendations";
+	data: PostVisitRecommendationsPayload | null;
+};
 
 export const visitFlowDocumentsStepResultSchema = z.object({
 	step: z.literal("documents"),
@@ -120,20 +208,70 @@ export const visitFlowDocumentsStepResultSchema = z.object({
 	data: visitFlowDocumentSuggestionsSchema.nullable(),
 }).strict();
 
-export type VisitFlowDocumentsStepResult = z.infer<
-	typeof visitFlowDocumentsStepResultSchema
->;
+export type VisitFlowDocumentsStepResult = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "documents";
+	data: {
+		suggestions: string[];
+	} | null;
+};
 
-export const visitFlowStepResultSchema = z.discriminatedUnion("step", [
+export const visitFlowStepResultSchema: z.ZodType<VisitFlowStepResult, z.ZodTypeDef, VisitFlowStepResultInput> = z.discriminatedUnion("step", [
 	visitFlowDraftStepResultSchema,
 	visitFlowPlanStepResultSchema,
 	visitFlowRecommendationsStepResultSchema,
 	visitFlowDocumentsStepResultSchema,
 ]);
 
-export type VisitFlowStepResult = z.infer<typeof visitFlowStepResultSchema>;
+export type VisitFlowStepResult = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "draft";
+	data: VisitNoteDraft | null;
+} | {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "plan";
+	data: TreatmentPlanPayload | null;
+} | {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "recommendations";
+	data: PostVisitRecommendationsPayload | null;
+} | {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "documents";
+	data: {
+		suggestions: string[];
+	} | null;
+};
+export type VisitFlowStepResultInput = {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "draft";
+	data: VisitNoteDraftInput | null;
+} | {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "plan";
+	data: TreatmentPlanPayloadInput | null;
+} | {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "recommendations";
+	data: PostVisitRecommendationsPayload | null;
+} | {
+	message: string | null;
+	status: "error" | "pending" | "running" | "success" | "skipped";
+	step: "documents";
+	data: {
+		suggestions: string[];
+	} | null;
+};
 
-export const visitFlowRequestSchema = z.object({
+export const visitFlowRequestSchema: z.ZodType<VisitFlowRequest, z.ZodTypeDef, VisitFlowRequestInput> = z.object({
 	patientId: z.string().uuid().optional(),
 	visitId: z.string().uuid().optional(),
 	transcript: z.string(),
@@ -171,9 +309,56 @@ export const visitFlowRequestSchema = z.object({
 	recommendationsPayload: postVisitRecommendationsPayloadSchema.nullable().optional(),
 }).strict();
 
-export type VisitFlowRequest = z.infer<typeof visitFlowRequestSchema>;
+export type VisitFlowRequest = {
+	transcript: string;
+	patientId?: string | undefined;
+	visitId?: string | undefined;
+	specialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
+	source?: string | undefined;
+	doctorFullName?: string | null | undefined;
+	completedServices?: {
+		serviceId: string;
+		title: string;
+		quantity: number;
+		priceRub: number;
+		toothCode?: string | null | undefined;
+		toothNumber?: string | number | null | undefined;
+		code804n?: string | undefined;
+	}[] | undefined;
+	orchestratorConfig?: {
+		enablePlan?: boolean | undefined;
+		enableRecommendations?: boolean | undefined;
+		enableDocuments?: boolean | undefined;
+	} | undefined;
+	planPayload?: TreatmentPlanPayload | null | undefined;
+	recommendationsPayload?: PostVisitRecommendationsPayload | null | undefined;
+};
+export type VisitFlowRequestInput = {
+	transcript: string;
+	patientId?: string | undefined;
+	visitId?: string | undefined;
+	specialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
+	source?: string | undefined;
+	doctorFullName?: string | null | undefined;
+	completedServices?: {
+		serviceId: string;
+		title: string;
+		quantity: number;
+		priceRub: number;
+		toothCode?: string | null | undefined;
+		toothNumber?: string | number | null | undefined;
+		code804n?: string | undefined;
+	}[] | undefined;
+	orchestratorConfig?: {
+		enablePlan?: boolean | undefined;
+		enableRecommendations?: boolean | undefined;
+		enableDocuments?: boolean | undefined;
+	} | undefined;
+	planPayload?: TreatmentPlanPayloadInput | null | undefined;
+	recommendationsPayload?: PostVisitRecommendationsPayload | null | undefined;
+};
 
-export const visitFlowResultSchema = z.object({
+export const visitFlowResultSchema: z.ZodType<VisitFlowResult, z.ZodTypeDef, VisitFlowResultInput> = z.object({
 	draft: visitFlowDraftStepResultSchema,
 	plan: visitFlowPlanStepResultSchema,
 	recommendations: visitFlowRecommendationsStepResultSchema,
@@ -181,9 +366,66 @@ export const visitFlowResultSchema = z.object({
 	overallStatus: z.enum(["success", "partial", "error"]),
 }).strict();
 
-export type VisitFlowResult = z.infer<typeof visitFlowResultSchema>;
+export type VisitFlowResult = {
+	draft: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "draft";
+		data: VisitNoteDraft | null;
+	};
+	plan: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "plan";
+		data: TreatmentPlanPayload | null;
+	};
+	recommendations: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "recommendations";
+		data: PostVisitRecommendationsPayload | null;
+	};
+	documents: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "documents";
+		data: {
+			suggestions: string[];
+		} | null;
+	};
+	overallStatus: "error" | "success" | "partial";
+};
+export type VisitFlowResultInput = {
+	draft: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "draft";
+		data: VisitNoteDraftInput | null;
+	};
+	plan: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "plan";
+		data: TreatmentPlanPayloadInput | null;
+	};
+	recommendations: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "recommendations";
+		data: PostVisitRecommendationsPayload | null;
+	};
+	documents: {
+		message: string | null;
+		status: "error" | "pending" | "running" | "success" | "skipped";
+		step: "documents";
+		data: {
+			suggestions: string[];
+		} | null;
+	};
+	overallStatus: "error" | "success" | "partial";
+};
 
-export const urgentScheduleRequestSchema = z.object({
+export const urgentScheduleRequestSchema: z.ZodType<UrgentScheduleRequest> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	patientName: z.string(),
@@ -195,7 +437,17 @@ export const urgentScheduleRequestSchema = z.object({
 	createdAt: z.string(),
 }).strict();
 
-export type UrgentScheduleRequest = z.infer<typeof urgentScheduleRequestSchema>;
+export type UrgentScheduleRequest = {
+	patientName: string;
+	id: string;
+	organizationId: string;
+	requestType: string;
+	urgencyLevel: string;
+	doctorName: string;
+	preferredSlotTime: string;
+	isResolved: boolean;
+	createdAt: string;
+};
 
 export const messageTemplateCatalogSchema = z.object({
 	id: z.string().uuid(),
@@ -229,12 +481,17 @@ export type CreateMessageTemplateCatalogInput = z.infer<
 	typeof createMessageTemplateCatalogSchema
 >;
 
-export const updateMessageTemplateCatalogSchema =
+export const updateMessageTemplateCatalogSchema: z.ZodType<UpdateMessageTemplateCatalogInput> =
 	createMessageTemplateCatalogSchema.partial();
 
-export type UpdateMessageTemplateCatalogInput = z.infer<
-	typeof updateMessageTemplateCatalogSchema
->;
+export type UpdateMessageTemplateCatalogInput = {
+	title?: string | undefined;
+	channel?: string | undefined;
+	intent?: string | undefined;
+	templateText?: string | undefined;
+	variables?: Record<string, unknown> | null | undefined;
+	isActive?: boolean | undefined;
+};
 
 export const loyaltyProgramTierSchema = z.enum([
 	"bronze",
@@ -246,7 +503,7 @@ export const loyaltyProgramTierSchema = z.enum([
 
 export type LoyaltyProgramTier = z.infer<typeof loyaltyProgramTierSchema>;
 
-export const loyaltyProgramSchema = z.object({
+export const loyaltyProgramSchema: z.ZodType<LoyaltyProgram, z.ZodTypeDef, LoyaltyProgramInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	name: z.string().min(1).max(200),
@@ -261,9 +518,36 @@ export const loyaltyProgramSchema = z.object({
 	updatedAt: z.string().optional(),
 }).strict();
 
-export type LoyaltyProgram = z.infer<typeof loyaltyProgramSchema>;
+export type LoyaltyProgram = {
+	id: string;
+	organizationId: string;
+	isActive: boolean;
+	name: string;
+	tier: "bronze" | "silver" | "gold" | "platinum" | "vip";
+	minSpendThresholdRub: number;
+	cashbackPercent: number;
+	maxInvoiceCoveragePercent: number;
+	pointsTtlDays: number | null;
+	pointRateRub: number;
+	createdAt?: string | undefined;
+	updatedAt?: string | undefined;
+};
+export type LoyaltyProgramInput = {
+	id: string;
+	organizationId: string;
+	name: string;
+	createdAt?: string | undefined;
+	isActive?: boolean | undefined;
+	tier?: "bronze" | "silver" | "gold" | "platinum" | "vip" | undefined;
+	minSpendThresholdRub?: number | undefined;
+	cashbackPercent?: number | undefined;
+	maxInvoiceCoveragePercent?: number | undefined;
+	pointsTtlDays?: number | null | undefined;
+	pointRateRub?: number | undefined;
+	updatedAt?: string | undefined;
+};
 
-export const patientBonusBalanceSchema = z.object({
+export const patientBonusBalanceSchema: z.ZodType<PatientBonusBalance, z.ZodTypeDef, PatientBonusBalanceInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	patientId: z.string().uuid(),
@@ -279,7 +563,36 @@ export const patientBonusBalanceSchema = z.object({
 	updatedAt: z.string().optional(),
 }).strict();
 
-export type PatientBonusBalance = z.infer<typeof patientBonusBalanceSchema>;
+export type PatientBonusBalance = {
+	patientId: string;
+	id: string;
+	organizationId: string;
+	tier: "bronze" | "silver" | "gold" | "platinum" | "vip";
+	cashbackPercent: number;
+	maxInvoiceCoveragePercent: number;
+	activePoints: number;
+	pendingPoints: number;
+	lifetimeEarnedPoints: number;
+	lifetimeSpentPoints: number;
+	lifetimeExpiredPoints: number;
+	updatedAt?: string | undefined;
+	currentLoyaltyProgramId?: string | null | undefined;
+};
+export type PatientBonusBalanceInput = {
+	patientId: string;
+	id: string;
+	organizationId: string;
+	tier?: "bronze" | "silver" | "gold" | "platinum" | "vip" | undefined;
+	cashbackPercent?: number | undefined;
+	maxInvoiceCoveragePercent?: number | undefined;
+	updatedAt?: string | undefined;
+	activePoints?: number | undefined;
+	pendingPoints?: number | undefined;
+	lifetimeEarnedPoints?: number | undefined;
+	lifetimeSpentPoints?: number | undefined;
+	lifetimeExpiredPoints?: number | undefined;
+	currentLoyaltyProgramId?: string | null | undefined;
+};
 
 export const bonusTransactionTypeSchema = z.enum([
 	"accrual_payment",
@@ -295,7 +608,7 @@ export const bonusTransactionTypeSchema = z.enum([
 
 export type BonusTransactionType = z.infer<typeof bonusTransactionTypeSchema>;
 
-export const bonusTransactionSchema = z.object({
+export const bonusTransactionSchema: z.ZodType<BonusTransaction, z.ZodTypeDef, BonusTransactionInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	patientId: z.string().uuid(),
@@ -313,9 +626,42 @@ export const bonusTransactionSchema = z.object({
 	createdAt: z.string(),
 }).strict();
 
-export type BonusTransaction = z.infer<typeof bonusTransactionSchema>;
+export type BonusTransaction = {
+	type: "accrual_payment" | "accrual_referral_l1" | "accrual_referral_l2" | "accrual_welcome" | "accrual_birthday" | "accrual_manual_admin" | "redemption_payment" | "expiration" | "reversal_refund";
+	patientId: string;
+	id: string;
+	organizationId: string;
+	createdAt: string;
+	amountPoints: number;
+	balanceAfterPoints: number;
+	unspentPoints: number;
+	description: string;
+	relatedPaymentId?: string | null | undefined;
+	relatedInvoiceId?: string | null | undefined;
+	relatedReferralId?: string | null | undefined;
+	expiresAt?: string | null | undefined;
+	clientMutationId?: string | null | undefined;
+	createdById?: string | null | undefined;
+};
+export type BonusTransactionInput = {
+	type: "accrual_payment" | "accrual_referral_l1" | "accrual_referral_l2" | "accrual_welcome" | "accrual_birthday" | "accrual_manual_admin" | "redemption_payment" | "expiration" | "reversal_refund";
+	patientId: string;
+	id: string;
+	organizationId: string;
+	createdAt: string;
+	amountPoints: number;
+	balanceAfterPoints: number;
+	description: string;
+	relatedPaymentId?: string | null | undefined;
+	relatedInvoiceId?: string | null | undefined;
+	relatedReferralId?: string | null | undefined;
+	expiresAt?: string | null | undefined;
+	unspentPoints?: number | undefined;
+	clientMutationId?: string | null | undefined;
+	createdById?: string | null | undefined;
+};
 
-export const referralCampaignSchema = z.object({
+export const referralCampaignSchema: z.ZodType<ReferralCampaign, z.ZodTypeDef, ReferralCampaignInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	name: z.string().min(1).max(200),
@@ -331,9 +677,34 @@ export const referralCampaignSchema = z.object({
 	updatedAt: z.string().optional(),
 }).strict();
 
-export type ReferralCampaign = z.infer<typeof referralCampaignSchema>;
+export type ReferralCampaign = {
+	id: string;
+	organizationId: string;
+	isActive: boolean;
+	name: string;
+	refereeWelcomePoints: number;
+	referrerTier1Points: number;
+	referrerTier2Points: number;
+	minFirstSpendThresholdRub: number;
+	shareMessageTemplate: string;
+	createdAt?: string | undefined;
+	updatedAt?: string | undefined;
+};
+export type ReferralCampaignInput = {
+	id: string;
+	organizationId: string;
+	name: string;
+	createdAt?: string | undefined;
+	isActive?: boolean | undefined;
+	updatedAt?: string | undefined;
+	refereeWelcomePoints?: number | undefined;
+	referrerTier1Points?: number | undefined;
+	referrerTier2Points?: number | undefined;
+	minFirstSpendThresholdRub?: number | undefined;
+	shareMessageTemplate?: string | undefined;
+};
 
-export const patientReferralCodeSchema = z.object({
+export const patientReferralCodeSchema: z.ZodType<PatientReferralCode, z.ZodTypeDef, PatientReferralCodeInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	patientId: z.string().uuid(),
@@ -346,7 +717,30 @@ export const patientReferralCodeSchema = z.object({
 	createdAt: z.string().optional(),
 }).strict();
 
-export type PatientReferralCode = z.infer<typeof patientReferralCodeSchema>;
+export type PatientReferralCode = {
+	patientId: string;
+	id: string;
+	organizationId: string;
+	referralCode: string;
+	referralToken: string;
+	clickCount: number;
+	signupCount: number;
+	convertedCount: number;
+	createdAt?: string | undefined;
+	inviteUrl?: string | undefined;
+};
+export type PatientReferralCodeInput = {
+	patientId: string;
+	id: string;
+	organizationId: string;
+	referralCode: string;
+	referralToken: string;
+	createdAt?: string | undefined;
+	inviteUrl?: string | undefined;
+	clickCount?: number | undefined;
+	signupCount?: number | undefined;
+	convertedCount?: number | undefined;
+};
 
 export const referralStatusSchema = z.enum([
 	"registered",
@@ -359,7 +753,7 @@ export const referralStatusSchema = z.enum([
 
 export type ReferralStatus = z.infer<typeof referralStatusSchema>;
 
-export const patientReferralSchema = z.object({
+export const patientReferralSchema: z.ZodType<PatientReferral, z.ZodTypeDef, PatientReferralInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	campaignId: z.string().uuid().nullable().optional(),
@@ -374,7 +768,34 @@ export const patientReferralSchema = z.object({
 	updatedAt: z.string().optional(),
 }).strict();
 
-export type PatientReferral = z.infer<typeof patientReferralSchema>;
+export type PatientReferral = {
+	status: "registered" | "appointment_booked" | "first_visit_paid" | "rewarded" | "expired" | "rejected_fraud";
+	id: string;
+	organizationId: string;
+	referrerPatientId: string;
+	refereePatientId: string;
+	createdAt?: string | undefined;
+	updatedAt?: string | undefined;
+	campaignId?: string | null | undefined;
+	parentReferrerPatientId?: string | null | undefined;
+	qualifyingPaymentId?: string | null | undefined;
+	qualifyingAmountRub?: number | null | undefined;
+	rewardedAt?: string | null | undefined;
+};
+export type PatientReferralInput = {
+	id: string;
+	organizationId: string;
+	referrerPatientId: string;
+	refereePatientId: string;
+	status?: "registered" | "appointment_booked" | "first_visit_paid" | "rewarded" | "expired" | "rejected_fraud" | undefined;
+	createdAt?: string | undefined;
+	updatedAt?: string | undefined;
+	campaignId?: string | null | undefined;
+	parentReferrerPatientId?: string | null | undefined;
+	qualifyingPaymentId?: string | null | undefined;
+	qualifyingAmountRub?: number | null | undefined;
+	rewardedAt?: string | null | undefined;
+};
 
 export function calculateMaxRedeemablePoints(
 	invoiceAmountRub: number,
@@ -469,7 +890,7 @@ export const asaClassificationSchema = z.enum([
 
 export type AsaClassification = z.infer<typeof asaClassificationSchema>;
 
-export const vitalSignsMeasurementSchema = z.object({
+export const vitalSignsMeasurementSchema: z.ZodType<VitalSignsMeasurement> = z.object({
 	systolicBp: z.number().int().min(40).max(300),
 	diastolicBp: z.number().int().min(20).max(200),
 	heartRateBpm: z.number().int().min(30).max(250),
@@ -478,9 +899,16 @@ export const vitalSignsMeasurementSchema = z.object({
 	measuredAt: z.string(),
 }).strict();
 
-export type VitalSignsMeasurement = z.infer<typeof vitalSignsMeasurementSchema>;
+export type VitalSignsMeasurement = {
+	systolicBp: number;
+	diastolicBp: number;
+	heartRateBpm: number;
+	measuredAt: string;
+	spO2Pct?: number | null | undefined;
+	respiratoryRate?: number | null | undefined;
+};
 
-export const anesthesiaLogRecordSchema = z.object({
+export const anesthesiaLogRecordSchema: z.ZodType<AnesthesiaLogRecord, z.ZodTypeDef, AnesthesiaLogRecordInput> = z.object({
 	id: z.string().uuid().optional(),
 	organizationId: z.string().uuid(),
 	visitId: z.string().uuid().optional().nullable(),
@@ -510,7 +938,108 @@ export const anesthesiaLogRecordSchema = z.object({
 	createdAt: z.string().optional(),
 }).strict();
 
-export type AnesthesiaLogRecord = z.infer<typeof anesthesiaLogRecordSchema>;
+export type AnesthesiaLogRecord = {
+	patientId: string;
+	organizationId: string;
+	technique: "infiltration" | "mandibular_block" | "tuberal_block" | "infraorbital_block" | "incisive_block" | "palatine_block"
+		| "mental_block" | "intraligamentary" | "intraseptal" | "intraosseous" | "sedation_nitrous" | "sedation_iv";
+	drug: "articaine" | "mepivacaine" | "lidocaine" | "bupivacaine";
+	drugBrandName: string;
+	concentrationPct: number;
+	vasoconstrictor: "none" | "1:100000" | "1:200000" | "1:50000";
+	carpuleVolumeMl: number;
+	carpulesAdministered: number;
+	totalDoseMg: number;
+	maxAllowedDoseMg: number;
+	epinephrineMg: number;
+	maxEpinephrineMg: number;
+	aspirationTestPositive: boolean;
+	toothNumbers: number[];
+	visitId?: string | null | undefined;
+	id?: string | undefined;
+	createdAt?: string | undefined;
+	doctorId?: string | null | undefined;
+	injectionSite?: string | null | undefined;
+	lotNumber?: string | null | undefined;
+	expirationDate?: string | null | undefined;
+	vitalsPre?: {
+		systolicBp: number;
+		diastolicBp: number;
+		heartRateBpm: number;
+		measuredAt: string;
+		spO2Pct?: number | null | undefined;
+		respiratoryRate?: number | null | undefined;
+	} | null | undefined;
+	vitalsIntra?: {
+		systolicBp: number;
+		diastolicBp: number;
+		heartRateBpm: number;
+		measuredAt: string;
+		spO2Pct?: number | null | undefined;
+		respiratoryRate?: number | null | undefined;
+	} | null | undefined;
+	vitalsPost?: {
+		systolicBp: number;
+		diastolicBp: number;
+		heartRateBpm: number;
+		measuredAt: string;
+		spO2Pct?: number | null | undefined;
+		respiratoryRate?: number | null | undefined;
+	} | null | undefined;
+	notes?: string | null | undefined;
+	complications?: string | null | undefined;
+};
+export type AnesthesiaLogRecordInput = {
+	patientId: string;
+	organizationId: string;
+	technique: "infiltration" | "mandibular_block" | "tuberal_block" | "infraorbital_block" | "incisive_block" | "palatine_block"
+		| "mental_block" | "intraligamentary" | "intraseptal" | "intraosseous" | "sedation_nitrous" | "sedation_iv";
+	drug: "articaine" | "mepivacaine" | "lidocaine" | "bupivacaine";
+	totalDoseMg: number;
+	maxAllowedDoseMg: number;
+	visitId?: string | null | undefined;
+	id?: string | undefined;
+	createdAt?: string | undefined;
+	doctorId?: string | null | undefined;
+	drugBrandName?: string | undefined;
+	concentrationPct?: number | undefined;
+	vasoconstrictor?: "none" | "1:100000" | "1:200000" | "1:50000" | undefined;
+	carpuleVolumeMl?: number | undefined;
+	carpulesAdministered?: number | undefined;
+	epinephrineMg?: number | undefined;
+	maxEpinephrineMg?: number | undefined;
+	aspirationTestPositive?: boolean | undefined;
+	toothNumbers?: number[] | undefined;
+	injectionSite?: string | null | undefined;
+	lotNumber?: string | null | undefined;
+	expirationDate?: string | null | undefined;
+	vitalsPre?: {
+		systolicBp: number;
+		diastolicBp: number;
+		heartRateBpm: number;
+		measuredAt: string;
+		spO2Pct?: number | null | undefined;
+		respiratoryRate?: number | null | undefined;
+	} | null | undefined;
+	vitalsIntra?: {
+		systolicBp: number;
+		diastolicBp: number;
+		heartRateBpm: number;
+		measuredAt: string;
+		spO2Pct?: number | null | undefined;
+		respiratoryRate?: number | null | undefined;
+	} | null | undefined;
+	vitalsPost?: {
+		systolicBp: number;
+		diastolicBp: number;
+		heartRateBpm: number;
+		measuredAt: string;
+		spO2Pct?: number | null | undefined;
+		respiratoryRate?: number | null | undefined;
+	} | null | undefined;
+	notes?: string | null | undefined;
+	complications?: string | null | undefined;
+};
 
 export interface AnestheticSafetyCalculation {
 	totalAnestheticMg: number;

@@ -10,7 +10,12 @@ import {
 	fetchPatientCephAnalysisStudyApi,
 	saveCephAnalysisStudyApi,
 } from "../../services/orthodonticsApi";
-import type { LandmarkMap, CephalometricAnalysisResult, CephalometricMeasurement } from "./cephalometric";
+import type {
+	CephalometricAnalysisResult,
+	CephalometricDiagnosis,
+	CephalometricMeasurement,
+	LandmarkMap,
+} from "./cephalometric";
 
 export interface CephalometricSavedStudy {
 	id: string;
@@ -48,38 +53,60 @@ function parseCephalometricLandmarkMap(raw: unknown): CephalometricSavedStudy["l
 
 function parseCephalometricMeasurement(raw: unknown): CephalometricMeasurement | null {
 	if (!isPlainRecord(raw)) return null;
+	const unit = raw.unit === "deg" || raw.unit === "mm" ? raw.unit : null;
 	const status = raw.status;
-	const validStatus =
-		status === "normal" || status === "high" || status === "low" || status === "unmeasured"
+	const validStatus: CephalometricMeasurement["status"] | null =
+		status === "normal" ||
+		status === "deviation_high" ||
+		status === "deviation_low" ||
+		status === "unmeasured"
 			? status
+			: status === "high"
+				? "deviation_high"
+				: status === "low"
+					? "deviation_low"
+					: null;
+	const category = raw.category;
+	const validCategory: CephalometricMeasurement["category"] | null =
+		category === "skeletal_sagittal" ||
+		category === "skeletal_vertical" ||
+		category === "dental_upper" ||
+		category === "dental_lower" ||
+		category === "interincisal" ||
+		category === "soft_tissue"
+			? category
 			: null;
+	const nameRu = typeof raw.nameRu === "string" ? raw.nameRu : typeof raw.name === "string" ? raw.name : null;
+	const clinicalInterpretation =
+		typeof raw.clinicalInterpretation === "string"
+			? raw.clinicalInterpretation
+			: typeof raw.interpretation === "string"
+				? raw.interpretation
+				: null;
 	if (
 		typeof raw.id !== "string" ||
-		typeof raw.name !== "string" ||
-		typeof raw.shortName !== "string" ||
+		nameRu === null ||
 		(typeof raw.value !== "number" && raw.value !== null) ||
-		typeof raw.unit !== "string" ||
+		!unit ||
 		typeof raw.normMin !== "number" ||
 		typeof raw.normMax !== "number" ||
-		typeof raw.normMean !== "number" ||
-		typeof raw.normSd !== "number" ||
 		!validStatus ||
-		typeof raw.interpretation !== "string"
+		!validCategory ||
+		clinicalInterpretation === null
 	) {
 		return null;
 	}
 	return {
 		id: raw.id,
-		name: raw.name,
-		shortName: raw.shortName,
+		nameRu,
 		value: raw.value,
-		unit: raw.unit,
+		unit,
 		normMin: raw.normMin,
 		normMax: raw.normMax,
-		normMean: raw.normMean,
-		normSd: raw.normSd,
 		status: validStatus,
-		interpretation: raw.interpretation,
+		clinicalInterpretation,
+		category: validCategory,
+		...(typeof raw.symbol === "string" ? { symbol: raw.symbol } : {}),
 	};
 }
 
@@ -95,65 +122,129 @@ function parseCephalometricMeasurements(raw: unknown): CephalometricMeasurement[
 	return items;
 }
 
-function parseCephalometricAnalysis(raw: unknown): CephalometricAnalysisResult | undefined {
+function parseCephalometricDiagnosis(raw: unknown): CephalometricDiagnosis | undefined {
 	if (!isPlainRecord(raw)) return undefined;
-	const measurements = parseCephalometricMeasurements(raw.measurements);
-	const skeletalClass = raw.skeletalClass;
-	const verticalType = raw.verticalType;
-	const incisorProclination = raw.incisorProclination;
+	const skeletalClass =
+		raw.skeletalClass === "Class I" ||
+		raw.skeletalClass === "Class II" ||
+		raw.skeletalClass === "Class III" ||
+		raw.skeletalClass === "Undefined"
+			? raw.skeletalClass
+			: null;
+	const maxillaryPosition =
+		raw.maxillaryPosition === "Normal" ||
+		raw.maxillaryPosition === "Prognathism" ||
+		raw.maxillaryPosition === "Retrognathism" ||
+		raw.maxillaryPosition === "Undefined"
+			? raw.maxillaryPosition
+			: null;
+	const mandibularPosition =
+		raw.mandibularPosition === "Normal" ||
+		raw.mandibularPosition === "Prognathism" ||
+		raw.mandibularPosition === "Retrognathism" ||
+		raw.mandibularPosition === "Undefined"
+			? raw.mandibularPosition
+			: null;
+	const growthPattern =
+		raw.growthPattern === "Dolichofacial (Hyperdivergent)" ||
+		raw.growthPattern === "Mesofacial" ||
+		raw.growthPattern === "Brachyfacial (Hypodivergent)" ||
+		raw.growthPattern === "Undefined"
+			? raw.growthPattern
+			: null;
+	const upperIncisorInclination =
+		raw.upperIncisorInclination === "Normal" ||
+		raw.upperIncisorInclination === "Proclination" ||
+		raw.upperIncisorInclination === "Retroclination" ||
+		raw.upperIncisorInclination === "Undefined"
+			? raw.upperIncisorInclination
+			: null;
+	const lowerIncisorInclination =
+		raw.lowerIncisorInclination === "Normal" ||
+		raw.lowerIncisorInclination === "Proclination" ||
+		raw.lowerIncisorInclination === "Retroclination" ||
+		raw.lowerIncisorInclination === "Undefined"
+			? raw.lowerIncisorInclination
+			: null;
 	if (
-		!measurements ||
-		(skeletalClass !== "Class I" &&
-			skeletalClass !== "Class II" &&
-			skeletalClass !== "Class III" &&
-			skeletalClass !== "unknown") ||
-		(verticalType !== "normodivergent" &&
-			verticalType !== "hyperdivergent" &&
-			verticalType !== "hypodivergent" &&
-			verticalType !== "unknown") ||
-		(incisorProclination !== "normal" &&
-			incisorProclination !== "protrusion" &&
-			incisorProclination !== "retrusion" &&
-			incisorProclination !== "unknown") ||
+		!skeletalClass ||
+		!maxillaryPosition ||
+		!mandibularPosition ||
+		!growthPattern ||
+		!upperIncisorInclination ||
+		!lowerIncisorInclination ||
+		typeof raw.skeletalClassRu !== "string" ||
+		typeof raw.maxillaryPositionRu !== "string" ||
+		typeof raw.mandibularPositionRu !== "string" ||
+		typeof raw.growthPatternRu !== "string" ||
+		typeof raw.upperIncisorInclinationRu !== "string" ||
+		typeof raw.lowerIncisorInclinationRu !== "string" ||
+		typeof raw.witsRelationshipRu !== "string" ||
+		typeof raw.downsConvexityRu !== "string" ||
+		typeof raw.mcnamaraRelationshipRu !== "string" ||
+		typeof raw.u1NaRelationshipRu !== "string" ||
+		typeof raw.l1NbRelationshipRu !== "string" ||
 		typeof raw.summaryRu !== "string" ||
-		!Array.isArray(raw.recommendationsRu) ||
-		!raw.recommendationsRu.every((item): item is string => typeof item === "string") ||
-		!Array.isArray(raw.lines)
+		typeof raw.protocol043Text !== "string"
 	) {
 		return undefined;
 	}
-	const lines: CephalometricAnalysisResult["lines"] = [];
-	for (const line of raw.lines) {
-		if (
-			isPlainRecord(line) &&
-			typeof line.id === "string" &&
-			typeof line.label === "string" &&
-			isPlainRecord(line.from) &&
-			typeof line.from.x === "number" &&
-			typeof line.from.y === "number" &&
-			isPlainRecord(line.to) &&
-			typeof line.to.x === "number" &&
-			typeof line.to.y === "number" &&
-			typeof line.color === "string"
-		) {
-			lines.push({
-				id: line.id,
-				label: line.label,
-				from: { x: line.from.x, y: line.from.y },
-				to: { x: line.to.x, y: line.to.y },
-				color: line.color,
-				...(typeof line.dashed === "boolean" ? { dashed: line.dashed } : {}),
-			});
-		}
+	return {
+		skeletalClass,
+		skeletalClassRu: raw.skeletalClassRu,
+		maxillaryPosition,
+		maxillaryPositionRu: raw.maxillaryPositionRu,
+		mandibularPosition,
+		mandibularPositionRu: raw.mandibularPositionRu,
+		growthPattern,
+		growthPatternRu: raw.growthPatternRu,
+		upperIncisorInclination,
+		upperIncisorInclinationRu: raw.upperIncisorInclinationRu,
+		lowerIncisorInclination,
+		lowerIncisorInclinationRu: raw.lowerIncisorInclinationRu,
+		...(typeof raw.rickettsELineRu === "string" ? { rickettsELineRu: raw.rickettsELineRu } : {}),
+		witsRelationshipRu: raw.witsRelationshipRu,
+		downsConvexityRu: raw.downsConvexityRu,
+		mcnamaraRelationshipRu: raw.mcnamaraRelationshipRu,
+		u1NaRelationshipRu: raw.u1NaRelationshipRu,
+		l1NbRelationshipRu: raw.l1NbRelationshipRu,
+		summaryRu: raw.summaryRu,
+		protocol043Text: raw.protocol043Text,
+	};
+}
+
+function parseCephalometricAnalysis(raw: unknown): CephalometricAnalysisResult | undefined {
+	if (!isPlainRecord(raw)) return undefined;
+	const measurements = parseCephalometricMeasurements(raw.measurements);
+	const diagnosis = parseCephalometricDiagnosis(raw.diagnosis);
+	const landmarks = parseCephalometricLandmarkMap(raw.landmarks) ?? {};
+	if (
+		!measurements ||
+		!diagnosis ||
+		typeof raw.scaleMmPerPixel !== "number" ||
+		!Number.isFinite(raw.scaleMmPerPixel) ||
+		typeof raw.isComplete !== "boolean" ||
+		typeof raw.placedCount !== "number" ||
+		typeof raw.totalCount !== "number" ||
+		typeof raw.completionPercentage !== "number"
+	) {
+		return undefined;
 	}
 	return {
 		measurements,
-		skeletalClass,
-		verticalType,
-		incisorProclination,
-		summaryRu: raw.summaryRu,
-		recommendationsRu: raw.recommendationsRu,
-		lines,
+		diagnosis,
+		landmarks,
+		scaleMmPerPixel: raw.scaleMmPerPixel,
+		isComplete: raw.isComplete,
+		placedCount: raw.placedCount,
+		totalCount: raw.totalCount,
+		completionPercentage: raw.completionPercentage,
+		...(typeof raw.sna === "number" ? { sna: raw.sna } : {}),
+		...(typeof raw.snb === "number" ? { snb: raw.snb } : {}),
+		...(typeof raw.anb === "number" ? { anb: raw.anb } : {}),
+		...(typeof raw.u1NaDeg === "number" ? { u1NaDeg: raw.u1NaDeg } : {}),
+		...(typeof raw.l1NbDeg === "number" ? { l1NbDeg: raw.l1NbDeg } : {}),
+		...(typeof raw.fmaDeg === "number" ? { fmaDeg: raw.fmaDeg } : {}),
 	};
 }
 

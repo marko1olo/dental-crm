@@ -1,4 +1,7 @@
+import { generateUuidV7 } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { isPlainRecord } from "../../../utils/typeGuards.js";
 import type {
 	PersistShiftSanpinOptions,
 	PersistShiftSanpinResult,
@@ -6,7 +9,7 @@ import type {
 } from "./types.js";
 
 /**
- * Асинхронно персистит результаты закрытия смены в PostgreSQL 18 через API /api/registers/sanpin.
+ * Асинхронно персистит результаты закрытия смены в PostgreSQL 18 через канонический API /api/registers/sanpin/shift-close.
  * При отсутствии сети безопасно сохраняет локально в кэш.
  */
 export async function persistShiftSanpinAutoClose(
@@ -29,12 +32,12 @@ export async function persistShiftSanpinAutoClose(
 
 	if (fetchImpl) {
 		try {
-			const res = await fetchImpl("/api/registers/sanpin", {
+			const res = await fetchImpl("/api/registers/sanpin/shift-close", {
 				method: "POST",
-				headers: {
+				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-					...(options.organizationId ? { "x-organization-id": options.organizationId } : {}),
-				},
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					date,
 					visitsCount: shiftResult.visitsCount,
@@ -52,16 +55,16 @@ export async function persistShiftSanpinAutoClose(
 			});
 
 			if (res.ok) {
-				interface SanpinPersistResponse {
-					readonly messageRu?: string;
-				}
-				let json: SanpinPersistResponse | null = null;
+				let messageRu: string | null = null;
 				try {
-					json = (await res.json()) as SanpinPersistResponse | null;
+					const raw: unknown = await res.json();
+					if (isPlainRecord(raw) && typeof raw.messageRu === "string" && raw.messageRu.trim().length > 0) {
+						messageRu = raw.messageRu;
+					}
 				} catch (parseErr) {
-					clientLogger.warn("[shiftAutoCloserEngine] Не удалось разобрать JSON-ответ /api/registers/sanpin:", parseErr);
+					clientLogger.warn("[shiftAutoCloserEngine] Не удалось разобрать JSON-ответ /api/registers/sanpin/shift-close:", parseErr);
 				}
-				const msg = json?.messageRu || `Смена ${date} зафиксирована в журналах СанПиН.`;
+				const msg = messageRu || `Смена ${date} зафиксирована в журналах СанПиН.`;
 				options.onToast?.(msg, "success");
 				return {
 					success: true,

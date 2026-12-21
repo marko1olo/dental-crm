@@ -273,24 +273,13 @@ export async function registerTasksRoutes(app: FastifyInstance) {
 		return true;
 	};
 
+	// Канонический маршрут обновления статуса задачи (2FP-алиас PUT /api/tasks/:id удалён)
 	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/tasks/:id",
 		permission: TASKS_WRITE_PERMISSION,
 		authOptions: TASKS_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		paramsSchema: taskIdParamSchema,
-		bodySchema: updateTaskStatusBodySchema,
-		validationErrorMessage: "Некорректные параметры обновления статуса задачи.",
-		onHandlerError: onStatusUpdateError,
-		handler: handleStatusUpdate,
-	});
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/tasks/:id",
-		permission: TASKS_WRITE_PERMISSION,
-		authOptions: TASKS_AUTH_OPTIONS,
-		idempotency: "exempt_idempotent_put_or_delete",
 		paramsSchema: taskIdParamSchema,
 		bodySchema: updateTaskStatusBodySchema,
 		validationErrorMessage: "Некорректные параметры обновления статуса задачи.",

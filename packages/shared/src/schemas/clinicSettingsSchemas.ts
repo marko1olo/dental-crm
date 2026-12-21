@@ -1,5 +1,18 @@
 import { z } from "zod";
-import { clinicalRuleActionSchema, clinicalRuleSeveritySchema, clinicModeSchema, communicationChannelSchema, communicationIntentSchema, dentalSpecialtySchema, imagingStudyKindSchema, serviceCategorySchema, staffRoleSchema, treatmentPlanItemStatusSchema, treatmentPlanScenarioPrioritySchema, treatmentPlanScenarioStrategySchema } from "./aiAndEgiszSchemas.js";
+import {
+	clinicalRuleActionSchema,
+	clinicalRuleSeveritySchema,
+	clinicModeSchema,
+	communicationChannelSchema,
+	communicationIntentSchema,
+	dentalSpecialtySchema,
+	imagingStudyKindSchema,
+	serviceCategorySchema,
+	staffRoleSchema,
+	treatmentPlanItemStatusSchema,
+	treatmentPlanScenarioPrioritySchema,
+	treatmentPlanScenarioStrategySchema,
+} from "./aiAndEgiszSchemas.js";
 import { documentKindSchema } from "../documents/index.js";
 import { nonNegativeMoneyRubSchema } from "../money.js";
 
@@ -16,7 +29,7 @@ export const resourceLoadKindSchema = z.enum(["doctor", "assistant", "chair"]);
 
 export type ResourceLoadKind = z.infer<typeof resourceLoadKindSchema>;
 
-export const resourceLoadSchema = z.object({
+export const resourceLoadSchema: z.ZodType<ResourceLoad> = z.object({
 	id: z.string(),
 	kind: resourceLoadKindSchema,
 	title: z.string(),
@@ -29,9 +42,20 @@ export const resourceLoadSchema = z.object({
 	flags: z.array(z.string()),
 }).strict();
 
-export type ResourceLoad = z.infer<typeof resourceLoadSchema>;
+export type ResourceLoad = {
+	id: string;
+	kind: "doctor" | "assistant" | "chair";
+	title: string;
+	subtitle: string;
+	bookedMinutes: number;
+	appointmentCount: number;
+	utilizationPercent: number;
+	nextFreeAt: string | null;
+	state: "idle" | "healthy" | "tight" | "overbooked";
+	flags: string[];
+};
 
-export const roleQueueSchema = z.object({
+export const roleQueueSchema: z.ZodType<RoleQueue> = z.object({
 	role: staffRoleSchema,
 	title: z.string(),
 	ownerLabel: z.string(),
@@ -41,9 +65,18 @@ export const roleQueueSchema = z.object({
 	blockedBy: z.array(z.string()),
 }).strict();
 
-export type RoleQueue = z.infer<typeof roleQueueSchema>;
+export type RoleQueue = {
+	title: string;
+	role: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	ownerLabel: string;
+	openItems: number;
+	nextAction: string;
+	automationHint: string;
+	blockedBy: string[];
+};
 
-export const scheduleWarningSchema = z.object({
+export const scheduleWarningSchema: z.ZodType<ScheduleWarning> = z.object({
 	id: z.string(),
 	severity: z.enum(["info", "warning", "critical"]),
 	title: z.string(),
@@ -53,7 +86,16 @@ export const scheduleWarningSchema = z.object({
 	actionLabel: z.string(),
 }).strict();
 
-export type ScheduleWarning = z.infer<typeof scheduleWarningSchema>;
+export type ScheduleWarning = {
+	id: string;
+	title: string;
+	severity: "info" | "warning" | "critical";
+	detail: string;
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	relatedAppointmentId: string | null;
+	actionLabel: string;
+};
 
 export const clinicModeFitSchema = z.object({
 	mode: clinicModeSchema,
@@ -77,7 +119,7 @@ export const shiftIntelligenceSchema = z.object({
 
 export type ShiftIntelligence = z.infer<typeof shiftIntelligenceSchema>;
 
-export const protocolTemplateSchema = z.object({
+export const protocolTemplateSchema: z.ZodType<ProtocolTemplate> = z.object({
 	id: z.string(),
 	organizationId: z.string().uuid(),
 	specialty: dentalSpecialtySchema,
@@ -94,9 +136,32 @@ export const protocolTemplateSchema = z.object({
 	updatedAt: z.string(),
 }).strict();
 
-export type ProtocolTemplate = z.infer<typeof protocolTemplateSchema>;
+export type ProtocolTemplate = {
+	id: string;
+	title: string;
+	organizationId: string;
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	visitReason: string;
+	defaultDurationMinutes: number;
+	complaintPrompt: string;
+	objectiveTemplate: string;
+	diagnosisHints: string[];
+	treatmentPlanTemplate: string;
+	requiredDocuments: ("paid_medical_services_contract" | "completed_works_act" | "tax_deduction_certificate" | "informed_consent"
+		| "procedure_specific_consent_packet" | "treatment_plan" | "treatment_plan_acceptance" | "anesthesia_consent_log"
+		| "prescription_medication_order" | "personal_data_processing_consent" | "minor_legal_representative_consent" | "photo_video_consent"
+		| "medical_intervention_refusal" | "treatment_cost_estimate" | "payment_invoice" | "payment_receipt" | "installment_payment_schedule"
+		| "post_visit_recommendations" | "parent_memo" | "bravery_diploma" | "outpatient_medical_card_025u" | "dental_medical_card_043u"
+		| "orthodontic_medical_card_043_1u" | "daily_dentist_diary_037u" | "summary_dentist_statement_039u" | "medical_record_extract"
+		| "medical_record_copy_request" | "medical_document_release_receipt" | "xray_cbct_referral" | "radiation_dose_sheet" | "lab_work_order"
+		| "visit_attendance_certificate" | "warranty_service_memo" | "payment_refund_correction_request" | "tax_deduction_application"
+		| "legacy_tax_deduction_certificate" | "tax_deduction_registry" | "patient_intake_questionnaire")[];
+	suggestedImaging: ("periapical" | "bitewing" | "opg" | "ceph" | "cbct" | "photo" | "other")[];
+	safetyWarnings: string[];
+	updatedAt: string;
+};
 
-export const serviceCatalogItemSchema = z.object({
+export const serviceCatalogItemSchema: z.ZodType<ServiceCatalogItem, z.ZodTypeDef, ServiceCatalogItemInput> = z.object({
 	id: z.string(),
 	organizationId: z.string().uuid(),
 	code: z.string(),
@@ -133,7 +198,62 @@ export const serviceCatalogItemSchema = z.object({
 	name: z.string().optional().nullable(),
 }).strict();
 
-export type ServiceCatalogItem = z.infer<typeof serviceCatalogItemSchema>;
+export type ServiceCatalogItem = {
+	id: string;
+	title: string;
+	code: string;
+	organizationId: string;
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	aliases: string[];
+	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+	basePriceRub: number;
+	durationMinutes: number;
+	taxDeductible: boolean;
+	active: boolean;
+	priceKopecks: number;
+	order804nCode?: string | null | undefined;
+	materialsCostRub?: number | null | undefined;
+	labCostRub?: number | null | undefined;
+	basePriceKopecks?: number | undefined;
+	materialsCostKopecks?: number | null | undefined;
+	labCostKopecks?: number | null | undefined;
+	salaryPriceKopecks?: number | null | undefined;
+	tierPrices?: Record<string, number> | null | undefined;
+	standardCode?: string | null | undefined;
+	catalogCode?: string | null | undefined;
+	vatRate?: string | null | undefined;
+	isActive?: boolean | null | undefined;
+	priceRub?: number | null | undefined;
+	name?: string | null | undefined;
+};
+export type ServiceCatalogItemInput = {
+	id: string;
+	title: string;
+	code: string;
+	organizationId: string;
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+	basePriceRub: number;
+	durationMinutes: number;
+	taxDeductible: boolean;
+	active: boolean;
+	aliases?: string[] | undefined;
+	order804nCode?: string | null | undefined;
+	materialsCostRub?: number | null | undefined;
+	labCostRub?: number | null | undefined;
+	basePriceKopecks?: number | undefined;
+	materialsCostKopecks?: number | null | undefined;
+	labCostKopecks?: number | null | undefined;
+	salaryPriceKopecks?: number | null | undefined;
+	tierPrices?: Record<string, number> | null | undefined;
+	priceKopecks?: number | undefined;
+	standardCode?: string | null | undefined;
+	catalogCode?: string | null | undefined;
+	vatRate?: string | null | undefined;
+	isActive?: boolean | null | undefined;
+	priceRub?: number | null | undefined;
+	name?: string | null | undefined;
+};
 
 export const pricelistSourceKindSchema = z.enum([
 	"text",
@@ -205,7 +325,7 @@ export const pricelistParserModeSchema = z.enum([
 
 export type PricelistParserMode = z.infer<typeof pricelistParserModeSchema>;
 
-export const pricelistAiVisionSchema = z.object({
+export const pricelistAiVisionSchema: z.ZodType<PricelistAiVision> = z.object({
 	providerId: z.literal("groq_whisper"),
 	configured: z.boolean(),
 	used: z.boolean(),
@@ -214,9 +334,16 @@ export const pricelistAiVisionSchema = z.object({
 	reason: z.string(),
 }).strict();
 
-export type PricelistAiVision = z.infer<typeof pricelistAiVisionSchema>;
+export type PricelistAiVision = {
+	providerId: "groq_whisper";
+	configured: boolean;
+	used: boolean;
+	modelName: string | null;
+	maxImagesPerRequest: number;
+	reason: string;
+};
 
-export const dentalPricelistItemSchema = z.object({
+export const dentalPricelistItemSchema: z.ZodType<DentalPricelistItem> = z.object({
 	id: z.string(),
 	sourceLine: z.number().int().positive(),
 	sourceText: z.string(),
@@ -240,9 +367,34 @@ export const dentalPricelistItemSchema = z.object({
 	matchedServiceId: z.string().nullable(),
 }).strict();
 
-export type DentalPricelistItem = z.infer<typeof dentalPricelistItemSchema>;
+export type DentalPricelistItem = {
+	id: string;
+	title: string;
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+	durationMinutes: number | null;
+	priceRub: number | null;
+	sourceLine: number;
+	sourceText: string;
+	normalizedTitle: string;
+	treatmentKind: string;
+	materialKind: "unknown" | "other" | "imaging" | "composite" | "glass_ionomer" | "sealant" | "ceramic" | "zirconia" | "lithium_disilicate"
+		| "metal_ceramic" | "pmma" | "metal" | "titanium" | "implant_system" | "abutment" | "bone_graft" | "membrane" | "aligner" | "bracket"
+		| "fluoride" | "whitening" | "anesthetic" | "lab";
+	restorationType: "unknown" | "sealant" | "whitening" | "filling" | "direct_restoration" | "inlay" | "onlay" | "overlay" | "veneer"
+		| "crown" | "bridge" | "implant_crown" | "temporary_crown" | "post_core" | "denture" | "ortho_appliance" | "implant" | "surgical_guide"
+		| "none";
+	crownType: string | null;
+	brand: string | null;
+	toothScope: string | null;
+	unit: string;
+	priceMaxRub: number | null;
+	confidence: number;
+	warnings: string[];
+	matchedServiceId: string | null;
+};
 
-export const dentalPricelistCategorySummarySchema = z.object({
+export const dentalPricelistCategorySummarySchema: z.ZodType<DentalPricelistCategorySummary> = z.object({
 	category: serviceCategorySchema,
 	specialty: dentalSpecialtySchema,
 	count: z.number().int().nonnegative(),
@@ -263,11 +415,21 @@ export const dentalPricelistCategorySummarySchema = z.object({
 	brands: z.array(z.string()),
 }).strict();
 
-export type DentalPricelistCategorySummary = z.infer<
-	typeof dentalPricelistCategorySummarySchema
->;
+export type DentalPricelistCategorySummary = {
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+	count: number;
+	pricedCount: number;
+	minPriceRub: number | null;
+	maxPriceRub: number | null;
+	averagePriceRub: number | null;
+	materialKinds: ("unknown" | "other" | "imaging" | "composite" | "glass_ionomer" | "sealant" | "ceramic" | "zirconia" | "lithium_disilicate"
+		| "metal_ceramic" | "pmma" | "metal" | "titanium" | "implant_system" | "abutment" | "bone_graft" | "membrane" | "aligner" | "bracket"
+		| "fluoride" | "whitening" | "anesthetic" | "lab")[];
+	brands: string[];
+};
 
-export const dentalPricelistAnalysisRequestSchema = z
+export const dentalPricelistAnalysisRequestSchema: z.ZodType<DentalPricelistAnalysisRequest, z.ZodTypeDef, DentalPricelistAnalysisRequestInput> = z
 	.object({
 		sourceName: z.string().min(1).max(160).default("manual-pricelist"),
 		sourceKind: pricelistSourceKindSchema.default("text"),
@@ -287,11 +449,26 @@ export const dentalPricelistAnalysisRequestSchema = z
 		},
 	);
 
-export type DentalPricelistAnalysisRequest = z.infer<
-	typeof dentalPricelistAnalysisRequestSchema
->;
+export type DentalPricelistAnalysisRequest = {
+	sourceName: string;
+	sourceKind: "text" | "ocr_text" | "photo_ocr" | "spreadsheet_copy" | "manual";
+	rawText: string;
+	imageMimeType: "image/jpeg" | "image/png" | "image/webp";
+	preferredSpecialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	useServerAi: boolean;
+	imageBase64?: string | undefined;
+};
+export type DentalPricelistAnalysisRequestInput = {
+	sourceName?: string | undefined;
+	sourceKind?: "text" | "ocr_text" | "photo_ocr" | "spreadsheet_copy" | "manual" | undefined;
+	rawText?: string | undefined;
+	imageBase64?: string | undefined;
+	imageMimeType?: "image/jpeg" | "image/png" | "image/webp" | undefined;
+	preferredSpecialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
+	useServerAi?: boolean | undefined;
+};
 
-export const dentalPricelistAnalysisResponseSchema = z.object({
+export const dentalPricelistAnalysisResponseSchema: z.ZodType<DentalPricelistAnalysisResponse> = z.object({
 	sourceName: z.string(),
 	sourceKind: pricelistSourceKindSchema,
 	parserMode: pricelistParserModeSchema,
@@ -303,9 +480,61 @@ export const dentalPricelistAnalysisResponseSchema = z.object({
 	groqJsonPromptVersion: z.string(),
 }).strict();
 
-export type DentalPricelistAnalysisResponse = z.infer<
-	typeof dentalPricelistAnalysisResponseSchema
->;
+export type DentalPricelistAnalysisResponse = {
+	warnings: string[];
+	sourceName: string;
+	sourceKind: "text" | "ocr_text" | "photo_ocr" | "spreadsheet_copy" | "manual";
+	parserMode: "deterministic" | "groq_json" | "deterministic_groq_fallback";
+	generatedAt: string;
+	items: {
+		id: string;
+		title: string;
+		specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+		category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+		durationMinutes: number | null;
+		priceRub: number | null;
+		sourceLine: number;
+		sourceText: string;
+		normalizedTitle: string;
+		treatmentKind: string;
+		materialKind: "unknown" | "other" | "imaging" | "composite" | "glass_ionomer" | "sealant" | "ceramic" | "zirconia" | "lithium_disilicate"
+			| "metal_ceramic" | "pmma" | "metal" | "titanium" | "implant_system" | "abutment" | "bone_graft" | "membrane" | "aligner" | "bracket"
+			| "fluoride" | "whitening" | "anesthetic" | "lab";
+		restorationType: "unknown" | "sealant" | "whitening" | "filling" | "direct_restoration" | "inlay" | "onlay" | "overlay" | "veneer"
+			| "crown" | "bridge" | "implant_crown" | "temporary_crown" | "post_core" | "denture" | "ortho_appliance" | "implant" | "surgical_guide"
+			| "none";
+		crownType: string | null;
+		brand: string | null;
+		toothScope: string | null;
+		unit: string;
+		priceMaxRub: number | null;
+		confidence: number;
+		warnings: string[];
+		matchedServiceId: string | null;
+	}[];
+	summary: {
+		specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+		category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+		count: number;
+		pricedCount: number;
+		minPriceRub: number | null;
+		maxPriceRub: number | null;
+		averagePriceRub: number | null;
+		materialKinds: ("unknown" | "other" | "imaging" | "composite" | "glass_ionomer" | "sealant" | "ceramic" | "zirconia"
+			| "lithium_disilicate" | "metal_ceramic" | "pmma" | "metal" | "titanium" | "implant_system" | "abutment" | "bone_graft" | "membrane"
+			| "aligner" | "bracket" | "fluoride" | "whitening" | "anesthetic" | "lab")[];
+		brands: string[];
+	}[];
+	aiVision: {
+		providerId: "groq_whisper";
+		configured: boolean;
+		used: boolean;
+		modelName: string | null;
+		maxImagesPerRequest: number;
+		reason: string;
+	};
+	groqJsonPromptVersion: string;
+};
 
 export const treatmentPlanItemSchema = z.object({
 	id: z.string().uuid(),
@@ -338,7 +567,7 @@ export const treatmentPlanItemSchema = z.object({
 
 export type TreatmentPlanItem = z.infer<typeof treatmentPlanItemSchema>;
 
-export const treatmentPlanScenarioSchema = z.object({
+export const treatmentPlanScenarioSchema: z.ZodType<TreatmentPlanScenario> = z.object({
 	id: z.string(),
 	organizationId: z.string().uuid(),
 	patientId: z.string().uuid(),
@@ -368,9 +597,30 @@ export const treatmentPlanScenarioSchema = z.object({
 	active: z.boolean(),
 }).strict();
 
-export type TreatmentPlanScenario = z.infer<typeof treatmentPlanScenarioSchema>;
+export type TreatmentPlanScenario = {
+	id: string;
+	title: string;
+	organizationId: string;
+	active: boolean;
+	patientId: string;
+	strategy: "urgent" | "standard" | "optimal" | "phased" | "maintenance";
+	priority: "budget" | "balanced" | "clinical";
+	totalRub: number;
+	durationMonths: number;
+	visitCount: number;
+	includedServiceIds: string[];
+	phases: {
+		title: string;
+		window: string;
+		amountRub: number;
+		focus: string;
+	}[];
+	pros: string[];
+	tradeoffs: string[];
+	clinicalWarnings: string[];
+};
 
-export const clinicalRuleSchema = z.object({
+export const clinicalRuleSchema: z.ZodType<ClinicalRule> = z.object({
 	id: z.string(),
 	organizationId: z.string().uuid(),
 	title: z.string(),
@@ -389,9 +639,27 @@ export const clinicalRuleSchema = z.object({
 	active: z.boolean(),
 }).strict();
 
-export type ClinicalRule = z.infer<typeof clinicalRuleSchema>;
+export type ClinicalRule = {
+	id: string;
+	title: string;
+	severity: "info" | "warning" | "blocker";
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	organizationId: string;
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+	active: boolean;
+	action: "add_required_service" | "block_service" | "show_warning" | "schedule_followup";
+	triggerServiceIds: string[];
+	requiredServiceIds: string[];
+	requiresCompletedServiceIds: string[];
+	blockedServiceIds: string[];
+	condition: string | null;
+	warningText: string;
+	patientText: string;
+};
 
-export const clinicalRuleEvaluationSchema = z.object({
+export const clinicalRuleEvaluationSchema: z.ZodType<ClinicalRuleEvaluation> = z.object({
 	id: z.string(),
 	ruleId: z.string(),
 	organizationId: z.string().uuid(),
@@ -410,11 +678,27 @@ export const clinicalRuleEvaluationSchema = z.object({
 	resolved: z.boolean(),
 }).strict();
 
-export type ClinicalRuleEvaluation = z.infer<
-	typeof clinicalRuleEvaluationSchema
->;
+export type ClinicalRuleEvaluation = {
+	id: string;
+	title: string;
+	message: string;
+	severity: "info" | "warning" | "blocker";
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	organizationId: string;
+	patientId: string;
+	action: "add_required_service" | "block_service" | "show_warning" | "schedule_followup";
+	blockedServiceIds: string[];
+	ruleId: string;
+	scenarioId: string | null;
+	triggeredByServiceIds: string[];
+	missingRequiredServiceIds: string[];
+	missingCompletedServiceIds: string[];
+	patientMessage: string;
+	resolved: boolean;
+};
 
-export const clinicalRuleSummarySchema = z.object({
+export const clinicalRuleSummarySchema: z.ZodType<ClinicalRuleSummary> = z.object({
 	activeRules: z.number().int().nonnegative(),
 	evaluatedRules: z.number().int().nonnegative(),
 	unresolved: z.number().int().nonnegative(),
@@ -424,9 +708,17 @@ export const clinicalRuleSummarySchema = z.object({
 	coveredRules: z.number().int().nonnegative(),
 }).strict();
 
-export type ClinicalRuleSummary = z.infer<typeof clinicalRuleSummarySchema>;
+export type ClinicalRuleSummary = {
+	blockers: number;
+	warnings: number;
+	activeRules: number;
+	evaluatedRules: number;
+	unresolved: number;
+	requiredServices: number;
+	coveredRules: number;
+};
 
-export const clinicalRuleEvaluationInputSchema = z.object({
+export const clinicalRuleEvaluationInputSchema: z.ZodType<ClinicalRuleEvaluationInput, z.ZodTypeDef, ClinicalRuleEvaluationInputInput> = z.object({
 	patientId: z.string().uuid(),
 	scenarioId: z.string().nullable().optional(),
 	serviceIds: z.array(z.string()).min(1),
@@ -434,20 +726,60 @@ export const clinicalRuleEvaluationInputSchema = z.object({
 	enforceBlockers: z.boolean().default(false).optional(),
 }).strict();
 
-export type ClinicalRuleEvaluationInput = z.infer<
-	typeof clinicalRuleEvaluationInputSchema
->;
+export type ClinicalRuleEvaluationInput = {
+	patientId: string;
+	serviceIds: string[];
+	completedServiceIds: string[];
+	scenarioId?: string | null | undefined;
+	enforceBlockers?: boolean | undefined;
+};
+export type ClinicalRuleEvaluationInputInput = {
+	patientId: string;
+	serviceIds: string[];
+	scenarioId?: string | null | undefined;
+	completedServiceIds?: string[] | undefined;
+	enforceBlockers?: boolean | undefined;
+};
 
-export const clinicalRuleEvaluationResponseSchema = z.object({
+export const clinicalRuleEvaluationResponseSchema: z.ZodType<ClinicalRuleEvaluationResponse> = z.object({
 	evaluations: z.array(clinicalRuleEvaluationSchema),
 	summary: clinicalRuleSummarySchema,
 	hasWarnings: z.boolean().optional(),
 	warningMessage: z.string().nullable().optional(),
 }).strict();
 
-export type ClinicalRuleEvaluationResponse = z.infer<
-	typeof clinicalRuleEvaluationResponseSchema
->;
+export type ClinicalRuleEvaluationResponse = {
+	summary: {
+		blockers: number;
+		warnings: number;
+		activeRules: number;
+		evaluatedRules: number;
+		unresolved: number;
+		requiredServices: number;
+		coveredRules: number;
+	};
+	evaluations: {
+		id: string;
+		title: string;
+		message: string;
+		severity: "info" | "warning" | "blocker";
+		ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+			| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+		organizationId: string;
+		patientId: string;
+		action: "add_required_service" | "block_service" | "show_warning" | "schedule_followup";
+		blockedServiceIds: string[];
+		ruleId: string;
+		scenarioId: string | null;
+		triggeredByServiceIds: string[];
+		missingRequiredServiceIds: string[];
+		missingCompletedServiceIds: string[];
+		patientMessage: string;
+		resolved: boolean;
+	}[];
+	hasWarnings?: boolean | undefined;
+	warningMessage?: string | null | undefined;
+};
 
 export const clinicalRuleServiceIdSchema = z.string().trim().min(1).max(120);
 
@@ -471,7 +803,7 @@ export const createClinicalRuleBaseSchema = z.object({
 	active: z.boolean().default(true),
 }).strict();
 
-export const createClinicalRuleSchema =
+export const createClinicalRuleSchema: z.ZodType<CreateClinicalRuleInput, z.ZodTypeDef, CreateClinicalRuleInputInput> =
 	createClinicalRuleBaseSchema.superRefine((input, context) => {
 		if (
 			input.action === "add_required_service" &&
@@ -498,16 +830,66 @@ export const createClinicalRuleSchema =
 		}
 	});
 
-export type CreateClinicalRuleInput = z.infer<typeof createClinicalRuleSchema>;
+export type CreateClinicalRuleInput = {
+	title: string;
+	severity: "info" | "warning" | "blocker";
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+	active: boolean;
+	action: "add_required_service" | "block_service" | "show_warning" | "schedule_followup";
+	triggerServiceIds: string[];
+	requiredServiceIds: string[];
+	requiresCompletedServiceIds: string[];
+	blockedServiceIds: string[];
+	warningText: string;
+	patientText: string;
+	condition?: string | null | undefined;
+};
+export type CreateClinicalRuleInputInput = {
+	title: string;
+	severity: "info" | "warning" | "blocker";
+	ownerRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	specialty: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal";
+	category: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents";
+	action: "add_required_service" | "block_service" | "show_warning" | "schedule_followup";
+	triggerServiceIds: string[];
+	warningText: string;
+	patientText: string;
+	active?: boolean | undefined;
+	requiredServiceIds?: string[] | undefined;
+	requiresCompletedServiceIds?: string[] | undefined;
+	blockedServiceIds?: string[] | undefined;
+	condition?: string | null | undefined;
+};
 
-export const updateClinicalRuleSchema = createClinicalRuleBaseSchema
+export const updateClinicalRuleSchema: z.ZodType<UpdateClinicalRuleInput> = createClinicalRuleBaseSchema
 	.partial()
 	.extend({
 		id: z.string(),
 	})
 	.strict();
 
-export type UpdateClinicalRuleInput = z.infer<typeof updateClinicalRuleSchema>;
+export type UpdateClinicalRuleInput = {
+	id: string;
+	title?: string | undefined;
+	severity?: "info" | "warning" | "blocker" | undefined;
+	ownerRole?: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician" | undefined;
+	specialty?: "therapist" | "orthopedist" | "surgeon" | "orthodontist" | "periodontist" | "hygienist" | "pediatric" | "implantologist" | "radiologist" | "universal" | undefined;
+	category?: "other" | "consultation" | "therapy" | "surgery" | "prosthetics" | "orthodontics" | "periodontology" | "hygiene" | "imaging" | "documents" | undefined;
+	active?: boolean | undefined;
+	action?: "add_required_service" | "block_service" | "show_warning" | "schedule_followup" | undefined;
+	triggerServiceIds?: string[] | undefined;
+	requiredServiceIds?: string[] | undefined;
+	requiresCompletedServiceIds?: string[] | undefined;
+	blockedServiceIds?: string[] | undefined;
+	condition?: string | null | undefined;
+	warningText?: string | undefined;
+	patientText?: string | undefined;
+};
 
 export const billingSummarySchema = z.object({
 	totalPlannedRub: nonNegativeMoneyRubSchema,
@@ -521,9 +903,19 @@ export const billingSummarySchema = z.object({
 	insuranceCoverageRub: nonNegativeMoneyRubSchema.optional(),
 }).strict();
 
-export type BillingSummary = z.infer<typeof billingSummarySchema>;
+export type BillingSummary = {
+	totalPlannedRub: number;
+	totalDiscountRub: number;
+	totalPaidRub: number;
+	totalDueRub: number;
+	taxDeductionEligibleRub: number;
+	draftDocumentAmountRub: number;
+	openTreatmentItems: number;
+	unpaidDocuments: number;
+	insuranceCoverageRub?: number | undefined;
+};
 
-export const communicationTemplateSchema = z.object({
+export const communicationTemplateSchema: z.ZodType<CommunicationTemplate> = z.object({
 	id: z.string(),
 	organizationId: z.string().uuid(),
 	title: z.string(),
@@ -535,4 +927,15 @@ export const communicationTemplateSchema = z.object({
 	active: z.boolean(),
 }).strict();
 
-export type CommunicationTemplate = z.infer<typeof communicationTemplateSchema>;
+export type CommunicationTemplate = {
+	id: string;
+	title: string;
+	organizationId: string;
+	active: boolean;
+	channel: "max" | "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk";
+	intent: "appointment_confirmation" | "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "imaging_review" | "general" | "lead_capture" | "callback_requested" | "transactional_reply";
+	audienceRole: "doctor" | "assistant" | "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator"
+		| "registrar" | "senior_nurse" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	body: string;
+	variables: string[];
+};

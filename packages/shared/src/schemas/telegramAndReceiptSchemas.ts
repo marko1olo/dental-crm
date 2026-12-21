@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DenteTelegramPostVisitCheckupDelayHoursByTopic, DenteTelegramPostVisitCheckupDelayHoursByTopicInput, DenteTelegramVisualCardUrls, DenteTelegramVisualCardUrlsInput } from "./communicationAndTasksSchemas.js";
 import { denteTelegramBotModeSchema, denteTelegramBotSettingsSchema, type DenteTelegramOutboxSendResponse } from "./communicationAndTasksSchemas.js";
 import { staffRoleSchema } from "./aiAndEgiszSchemas.js";
 import { documentDateLikeStringSchema, workspaceSectionSchema } from "./speechProviderSchemas.js";
@@ -46,7 +47,7 @@ export type DenteTelegramWebhookStatus = z.infer<
 	typeof denteTelegramWebhookStatusSchema
 >;
 
-export const denteTelegramWebhookEventSchema = z.object({
+export const denteTelegramWebhookEventSchema: z.ZodType<DenteTelegramWebhookEvent> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	updateId: z.number().int().nonnegative(),
@@ -60,17 +61,29 @@ export const denteTelegramWebhookEventSchema = z.object({
 	createdAt: z.string(),
 }).strict();
 
-export type DenteTelegramWebhookEvent = z.infer<
-	typeof denteTelegramWebhookEventSchema
->;
+export type DenteTelegramWebhookEvent = {
+	id: string;
+	organizationId: string;
+	updateId: number;
+	botConfigId: string;
+	chatFingerprint: string | null;
+	command: string | null;
+	updateKind: "command" | "message" | "callback_query" | "voice" | "photo" | "document" | "unsupported";
+	status: "processing" | "processed" | "duplicate" | "ignored" | "rejected";
+	action: string;
+	warnings: string[];
+	createdAt: string;
+};
 
-export const denteTelegramWebhookUpdateSchema = z
+export type DenteTelegramWebhookUpdate = { update_id: number; } & { [k: string]: unknown; };
+
+export const denteTelegramWebhookUpdateSchema: z.ZodType<DenteTelegramWebhookUpdate> = z
 	.object({
 		update_id: z.number().int().nonnegative(),
 	})
 	.passthrough();
 
-export const denteTelegramBotStatusSchema = z.object({
+export const denteTelegramBotStatusSchema: z.ZodType<DenteTelegramBotStatus, z.ZodTypeDef, DenteTelegramBotStatusInput> = z.object({
 	settings: denteTelegramBotSettingsSchema,
 	organizationId: z.string().uuid(),
 	clinicId: z.string().uuid().nullable(),
@@ -89,11 +102,114 @@ export const denteTelegramBotStatusSchema = z.object({
 	recentEvents: z.array(denteTelegramWebhookEventSchema),
 }).strict();
 
-export type DenteTelegramBotStatus = z.infer<
-	typeof denteTelegramBotStatusSchema
->;
+export type DenteTelegramBotStatus = {
+	organizationId: string;
+	botConfigId: string;
+	warnings: string[];
+	mode: "disabled" | "shared_dente_bot" | "clinic_owned_bot";
+	botUsername: string | null;
+	settings: {
+		organizationId: string;
+		version: 1;
+		mode: "disabled" | "shared_dente_bot" | "clinic_owned_bot";
+		botUsername: string | null;
+		ownBotUsername: string | null;
+		webhookBaseUrl: string | null;
+		patientPortalBaseUrl: string | null;
+		welcomeImageUrl: string | null;
+		visualCardUrls: DenteTelegramVisualCardUrls;
+		clinicReviewUrl: string | null;
+		clinicMapsUrl: string | null;
+		enabledFeatures: ("appointment_reminders" | "appointment_confirmation" | "patient_linking" | "pre_visit_intake" | "document_ready_notice"
+			| "tax_document_request" | "payment_reminders" | "post_visit_instructions" | "recalls" | "review_requests" | "staff_daily_digest"
+			| "staff_task_alerts" | "callback_requests" | "voice_note_intake" | "secure_portal_links")[];
+		patientLinkTokenTtlMinutes: number;
+		appointmentReminderLeadTimesHours: number[];
+		reviewRequestDelayHours: number;
+		postVisitCheckupDelayHoursByTopic: DenteTelegramPostVisitCheckupDelayHoursByTopic;
+		allowVoiceIntake: boolean;
+		staffEscalationChannel: string | null;
+		privacyMode: "no_phi_by_default" | "limited_admin_only" | "consented_phi_templates";
+		updatedAt: string;
+	};
+	clinicId: string | null;
+	tokenConfigured: boolean;
+	webhookSecretConfigured: boolean;
+	webhookReady: boolean;
+	clinicOwnedBotReady: boolean;
+	nextActions: string[];
+	processedUpdateCount: number;
+	pendingLinkCodeCount: number;
+	activeChatLinkCount: number;
+	recentEvents: {
+		id: string;
+		organizationId: string;
+		updateId: number;
+		botConfigId: string;
+		chatFingerprint: string | null;
+		command: string | null;
+		updateKind: "command" | "message" | "callback_query" | "voice" | "photo" | "document" | "unsupported";
+		status: "processing" | "processed" | "duplicate" | "ignored" | "rejected";
+		action: string;
+		warnings: string[];
+		createdAt: string;
+	}[];
+};
+export type DenteTelegramBotStatusInput = {
+	organizationId: string;
+	botConfigId: string;
+	warnings: string[];
+	mode: "disabled" | "shared_dente_bot" | "clinic_owned_bot";
+	botUsername: string | null;
+	settings: {
+		organizationId: string;
+		mode: "disabled" | "shared_dente_bot" | "clinic_owned_bot";
+		botUsername: string | null;
+		ownBotUsername: string | null;
+		webhookBaseUrl: string | null;
+		patientPortalBaseUrl: string | null;
+		welcomeImageUrl: string | null;
+		clinicReviewUrl: string | null;
+		clinicMapsUrl: string | null;
+		enabledFeatures: ("appointment_reminders" | "appointment_confirmation" | "patient_linking" | "pre_visit_intake" | "document_ready_notice"
+			| "tax_document_request" | "payment_reminders" | "post_visit_instructions" | "recalls" | "review_requests" | "staff_daily_digest"
+			| "staff_task_alerts" | "callback_requests" | "voice_note_intake" | "secure_portal_links")[];
+		patientLinkTokenTtlMinutes: number;
+		allowVoiceIntake: boolean;
+		staffEscalationChannel: string | null;
+		privacyMode: "no_phi_by_default" | "limited_admin_only" | "consented_phi_templates";
+		updatedAt: string;
+		version?: 1 | undefined;
+		visualCardUrls?: DenteTelegramVisualCardUrlsInput;
+		appointmentReminderLeadTimesHours?: number[] | undefined;
+		reviewRequestDelayHours?: number | undefined;
+		postVisitCheckupDelayHoursByTopic?: DenteTelegramPostVisitCheckupDelayHoursByTopicInput;
+	};
+	clinicId: string | null;
+	tokenConfigured: boolean;
+	webhookSecretConfigured: boolean;
+	webhookReady: boolean;
+	clinicOwnedBotReady: boolean;
+	nextActions: string[];
+	processedUpdateCount: number;
+	pendingLinkCodeCount: number;
+	activeChatLinkCount: number;
+	recentEvents: {
+		id: string;
+		organizationId: string;
+		updateId: number;
+		botConfigId: string;
+		chatFingerprint: string | null;
+		command: string | null;
+		updateKind: "command" | "message" | "callback_query" | "voice" | "photo" | "document" | "unsupported";
+		status: "processing" | "processed" | "duplicate" | "ignored" | "rejected";
+		action: string;
+		warnings: string[];
+		createdAt: string;
+	}[];
+};
 
-export const denteTelegramWebhookResponseSchema = z.object({
+export const denteTelegramWebhookResponseSchema: z.ZodType<DenteTelegramWebhookResponse, z.ZodTypeDef, DenteTelegramWebhookResponseInput> = z.object({
 	ok: z.boolean(),
 	duplicate: z.boolean(),
 	action: z.string(),
@@ -104,11 +220,52 @@ export const denteTelegramWebhookResponseSchema = z.object({
 	event: denteTelegramWebhookEventSchema.nullable(),
 }).strict();
 
-export type DenteTelegramWebhookResponse = z.infer<
-	typeof denteTelegramWebhookResponseSchema
->;
+export type DenteTelegramWebhookResponse = {
+	duplicate: boolean;
+	action: string;
+	warnings: string[];
+	ok: boolean;
+	suggestedReply: string | null;
+	suggestedReplyMarkup: Record<string, unknown> | null;
+	suggestedPhotoUrl: string | null;
+	event: {
+		id: string;
+		organizationId: string;
+		updateId: number;
+		botConfigId: string;
+		chatFingerprint: string | null;
+		command: string | null;
+		updateKind: "command" | "message" | "callback_query" | "voice" | "photo" | "document" | "unsupported";
+		status: "processing" | "processed" | "duplicate" | "ignored" | "rejected";
+		action: string;
+		warnings: string[];
+		createdAt: string;
+	} | null;
+};
+export type DenteTelegramWebhookResponseInput = {
+	duplicate: boolean;
+	action: string;
+	warnings: string[];
+	ok: boolean;
+	suggestedReply: string | null;
+	event: {
+		id: string;
+		organizationId: string;
+		updateId: number;
+		botConfigId: string;
+		chatFingerprint: string | null;
+		command: string | null;
+		updateKind: "command" | "message" | "callback_query" | "voice" | "photo" | "document" | "unsupported";
+		status: "processing" | "processed" | "duplicate" | "ignored" | "rejected";
+		action: string;
+		warnings: string[];
+		createdAt: string;
+	} | null;
+	suggestedReplyMarkup?: Record<string, unknown> | null | undefined;
+	suggestedPhotoUrl?: string | null | undefined;
+};
 
-export const communicationSummarySchema = z.object({
+export const communicationSummarySchema: z.ZodType<CommunicationSummary> = z.object({
 	openTasks: z.number().int().nonnegative(),
 	urgentTasks: z.number().int().nonnegative(),
 	dueToday: z.number().int().nonnegative(),
@@ -119,7 +276,16 @@ export const communicationSummarySchema = z.object({
 	postVisitInstructions: z.number().int().nonnegative(),
 }).strict();
 
-export type CommunicationSummary = z.infer<typeof communicationSummarySchema>;
+export type CommunicationSummary = {
+	openTasks: number;
+	urgentTasks: number;
+	dueToday: number;
+	overdue: number;
+	completedToday: number;
+	appointmentConfirmations: number;
+	paymentReminders: number;
+	postVisitInstructions: number;
+};
 
 export const recommendedActionPrioritySchema = z.enum([
 	"routine",
@@ -131,7 +297,7 @@ export type RecommendedActionPriority = z.infer<
 	typeof recommendedActionPrioritySchema
 >;
 
-export const recommendedActionSchema = z.object({
+export const recommendedActionSchema: z.ZodType<RecommendedAction> = z.object({
 	id: z.string(),
 	role: staffRoleSchema,
 	priority: recommendedActionPrioritySchema,
@@ -144,7 +310,19 @@ export const recommendedActionSchema = z.object({
 	source: z.string(),
 }).strict();
 
-export type RecommendedAction = z.infer<typeof recommendedActionSchema>;
+export type RecommendedAction = {
+	id: string;
+	role: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	priority: "routine" | "important" | "urgent";
+	section: "shift" | "settings" | "schedule" | "patients" | "imaging" | "visit" | "documents" | "finance" | "communications";
+	patientId: string | null;
+	title: string;
+	detail: string;
+	metricLabel: string;
+	actionLabel: string;
+	source: string;
+};
 
 export const appointmentReadinessStateSchema = z.enum([
 	"ready",
@@ -156,18 +334,16 @@ export type AppointmentReadinessState = z.infer<
 	typeof appointmentReadinessStateSchema
 >;
 
-export const appointmentReadinessCheckSchema = z.object({
+export const appointmentReadinessCheckSchema: z.ZodType<AppointmentReadinessCheck> = z.object({
 	key: z.string(),
 	title: z.string(),
 	ready: z.boolean(),
 	detail: z.string(),
 }).strict();
 
-export type AppointmentReadinessCheck = z.infer<
-	typeof appointmentReadinessCheckSchema
->;
+export type AppointmentReadinessCheck = { title: string; detail: string; key: string; ready: boolean; };
 
-export const appointmentReadinessSchema = z.object({
+export const appointmentReadinessSchema: z.ZodType<AppointmentReadiness, z.ZodTypeDef, AppointmentReadinessInput> = z.object({
 	appointmentId: z.string().uuid(),
 	patientId: z.string().uuid().nullable(),
 	state: appointmentReadinessStateSchema,
@@ -179,9 +355,42 @@ export const appointmentReadinessSchema = z.object({
 	checks: z.array(appointmentReadinessCheckSchema),
 }).strict();
 
-export type AppointmentReadiness = z.infer<typeof appointmentReadinessSchema>;
+export type AppointmentReadiness = {
+	warnings: string[];
+	patientId: string | null;
+	appointmentId: string;
+	state: "ready" | "needs_attention" | "blocked";
+	score: number;
+	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	nextAction: string;
+	blockers: string[];
+	checks: {
+		title: string;
+		detail: string;
+		key: string;
+		ready: boolean;
+	}[];
+};
+export type AppointmentReadinessInput = {
+	patientId: string | null;
+	appointmentId: string;
+	state: "ready" | "needs_attention" | "blocked";
+	score: number;
+	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	nextAction: string;
+	blockers: string[];
+	checks: {
+		title: string;
+		detail: string;
+		key: string;
+		ready: boolean;
+	}[];
+	warnings?: string[] | undefined;
+};
 
-export const scheduleSuggestionSchema = z.object({
+export const scheduleSuggestionSchema: z.ZodType<ScheduleSuggestion> = z.object({
 	id: z.string(),
 	priority: recommendedActionPrioritySchema,
 	ownerRole: staffRoleSchema,
@@ -193,9 +402,20 @@ export const scheduleSuggestionSchema = z.object({
 	reason: z.string(),
 }).strict();
 
-export type ScheduleSuggestion = z.infer<typeof scheduleSuggestionSchema>;
+export type ScheduleSuggestion = {
+	id: string;
+	priority: "routine" | "important" | "urgent";
+	section: "shift" | "settings" | "schedule" | "patients" | "imaging" | "visit" | "documents" | "finance" | "communications";
+	title: string;
+	detail: string;
+	actionLabel: string;
+	appointmentId: string | null;
+	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	reason: string;
+};
 
-export const visitCloseChecklistItemSchema = z.object({
+export const visitCloseChecklistItemSchema: z.ZodType<VisitCloseChecklistItem> = z.object({
 	id: z.string(),
 	visitId: z.string().uuid(),
 	title: z.string(),
@@ -207,11 +427,20 @@ export const visitCloseChecklistItemSchema = z.object({
 	actionLabel: z.string(),
 }).strict();
 
-export type VisitCloseChecklistItem = z.infer<
-	typeof visitCloseChecklistItemSchema
->;
+export type VisitCloseChecklistItem = {
+	id: string;
+	section: "shift" | "settings" | "schedule" | "patients" | "imaging" | "visit" | "documents" | "finance" | "communications";
+	title: string;
+	detail: string;
+	actionLabel: string;
+	ready: boolean;
+	ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	visitId: string;
+	blocking: boolean;
+};
 
-export const visitCloseChecklistSchema = z.object({
+export const visitCloseChecklistSchema: z.ZodType<VisitCloseChecklist> = z.object({
 	visitId: z.string().uuid(),
 	readyToSign: z.boolean(),
 	score: z.number().int().min(0).max(100),
@@ -220,9 +449,27 @@ export const visitCloseChecklistSchema = z.object({
 	items: z.array(visitCloseChecklistItemSchema),
 }).strict();
 
-export type VisitCloseChecklist = z.infer<typeof visitCloseChecklistSchema>;
+export type VisitCloseChecklist = {
+	score: number;
+	nextAction: string;
+	visitId: string;
+	readyToSign: boolean;
+	blockingItems: number;
+	items: {
+		id: string;
+		section: "shift" | "settings" | "schedule" | "patients" | "imaging" | "visit" | "documents" | "finance" | "communications";
+		title: string;
+		detail: string;
+		actionLabel: string;
+		ready: boolean;
+		ownerRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+			| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+		visitId: string;
+		blocking: boolean;
+	}[];
+};
 
-export const hygieneIndicesSchema = z
+export const hygieneIndicesSchema: z.ZodType<HygieneIndices> = z
 	.object({
 		ohi_s: z.number(),
 		debris: z.number().optional(),
@@ -238,9 +485,21 @@ export const hygieneIndicesSchema = z
 	})
 	.strict();
 
-export type HygieneIndices = z.infer<typeof hygieneIndicesSchema>;
+export type HygieneIndices = {
+	ohi_s: number;
+	date?: string | undefined;
+	debris?: number | undefined;
+	calculus?: number | undefined;
+	rating?: string | undefined;
+	protocolId?: string | undefined;
+	carePlanId?: string | undefined;
+	plaqueIndexSilnessLoe?: number | undefined;
+	approximalPlaqueIndexApi?: number | undefined;
+	bleedingOnProbingPercent?: number | undefined;
+	idempotencyKey?: string | undefined;
+};
 
-export const visitSchema = z.object({
+export const visitSchema: z.ZodType<Visit, z.ZodTypeDef, VisitInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	patientId: z.string().uuid(),
@@ -258,7 +517,64 @@ export const visitSchema = z.object({
 	updatedAt: z.string(),
 }).strict();
 
-export type Visit = z.infer<typeof visitSchema>;
+export type Visit = {
+	id: string;
+	organizationId: string;
+	status: "draft" | "signed" | "voided";
+	createdAt: string;
+	updatedAt: string;
+	patientId: string;
+	appointmentId: string | null;
+	revision: number;
+	complaint: string | null;
+	anamnesis: string | null;
+	objectiveStatus: string | null;
+	diagnosis: string | null;
+	treatmentPlan: string | null;
+	doctorSummary: string | null;
+	hygieneIndices?: {
+		ohi_s: number;
+		date?: string | undefined;
+		debris?: number | undefined;
+		calculus?: number | undefined;
+		rating?: string | undefined;
+		protocolId?: string | undefined;
+		carePlanId?: string | undefined;
+		plaqueIndexSilnessLoe?: number | undefined;
+		approximalPlaqueIndexApi?: number | undefined;
+		bleedingOnProbingPercent?: number | undefined;
+		idempotencyKey?: string | undefined;
+	} | null | undefined;
+};
+export type VisitInput = {
+	id: string;
+	organizationId: string;
+	status: "draft" | "signed" | "voided";
+	createdAt: string;
+	updatedAt: string;
+	patientId: string;
+	appointmentId: string | null;
+	complaint: string | null;
+	anamnesis: string | null;
+	objectiveStatus: string | null;
+	diagnosis: string | null;
+	treatmentPlan: string | null;
+	doctorSummary: string | null;
+	revision?: number | undefined;
+	hygieneIndices?: {
+		ohi_s: number;
+		date?: string | undefined;
+		debris?: number | undefined;
+		calculus?: number | undefined;
+		rating?: string | undefined;
+		protocolId?: string | undefined;
+		carePlanId?: string | undefined;
+		plaqueIndexSilnessLoe?: number | undefined;
+		approximalPlaqueIndexApi?: number | undefined;
+		bleedingOnProbingPercent?: number | undefined;
+		idempotencyKey?: string | undefined;
+	} | null | undefined;
+};
 
 export const patientIntakePregnancyStatusSchema = z.enum([
 	"not_applicable",
@@ -273,7 +589,7 @@ export type PatientIntakePregnancyStatus = z.infer<
 	typeof patientIntakePregnancyStatusSchema
 >;
 
-export const patientIntakeQuestionnairePayloadSchema = z.object({
+export const patientIntakeQuestionnairePayloadSchema: z.ZodType<PatientIntakeQuestionnairePayload> = z.object({
 	chiefComplaint: z.string().trim().min(1).max(500),
 	allergyStatus: z.string().trim().min(1).max(500),
 	currentMedications: z.string().trim().min(1).max(500),
@@ -287,11 +603,21 @@ export const patientIntakeQuestionnairePayloadSchema = z.object({
 	accuracyConfirmed: z.literal(true),
 }).strict();
 
-export type PatientIntakeQuestionnairePayload = z.infer<
-	typeof patientIntakeQuestionnairePayloadSchema
->;
+export type PatientIntakeQuestionnairePayload = {
+	chiefComplaint: string;
+	allergyStatus: string;
+	currentMedications: string;
+	chronicConditions: string;
+	pregnancyStatus: "unknown" | "not_applicable" | "denied" | "possible" | "confirmed" | "lactation";
+	anticoagulants: string;
+	infectiousRiskNotes: string;
+	cardioEndocrineNotes: string;
+	accuracyConfirmed: true;
+	emergencyContact?: string | null | undefined;
+	additionalNotes?: string | null | undefined;
+};
 
-export const paidMedicalServicesContractPayloadSchema = z.object({
+export const paidMedicalServicesContractPayloadSchema: z.ZodType<PaidMedicalServicesContractPayload, z.ZodTypeDef, PaidMedicalServicesContractPayloadInput> = z.object({
 	contractNumber: z.string().trim().min(1).max(120),
 	contractDate: documentDateLikeStringSchema,
 	serviceStart: documentDateLikeStringSchema,
@@ -320,11 +646,54 @@ export const paidMedicalServicesContractPayloadSchema = z.object({
 	changesRequireWrittenAgreement: z.literal(true),
 }).strict();
 
-export type PaidMedicalServicesContractPayload = z.infer<
-	typeof paidMedicalServicesContractPayloadSchema
->;
+export type PaidMedicalServicesContractPayload = {
+	contractNumber: string;
+	contractDate: string;
+	serviceStart: string;
+	serviceEndOrCondition: string;
+	customerFullName: string;
+	plannedCareReason: string;
+	serviceScopeSummary: string;
+	estimatedTotalRub: number;
+	paymentTerms: string;
+	priceChangeRules: string;
+	freeCareAvailabilityNotice: string;
+	medicalRecommendationWarning: string;
+	refusalAndRefundTerms: string;
+	warrantyAndClaimsTerms: string;
+	doctorFullName: string;
+	signedAt: string;
+	patientReceivedClinicInfo: true;
+	patientReceivedPriceAndServiceList: true;
+	patientUnderstandsPaidBasis: true;
+	changesRequireWrittenAgreement: true;
+	representativeFullName?: string | null | undefined;
+};
+export type PaidMedicalServicesContractPayloadInput = {
+	contractNumber: string;
+	contractDate: string;
+	serviceStart: string;
+	serviceEndOrCondition: string;
+	customerFullName: string;
+	plannedCareReason: string;
+	serviceScopeSummary: string;
+	estimatedTotalRub: number;
+	paymentTerms: string;
+	priceChangeRules: string;
+	freeCareAvailabilityNotice: string;
+	medicalRecommendationWarning: string;
+	refusalAndRefundTerms: string;
+	warrantyAndClaimsTerms: string;
+	signedAt: string;
+	patientReceivedClinicInfo: true;
+	patientReceivedPriceAndServiceList: true;
+	patientUnderstandsPaidBasis: true;
+	changesRequireWrittenAgreement: true;
+	representativeFullName?: string | null | undefined;
+	doctorFullName?: string | undefined;
+};
 
-export const completedWorksActPayloadSchema = z.object({
+export const completedWorksActPayloadSchema: z.ZodType<CompletedWorksActPayload> = z.object({
 	actNumber: z.string().trim().min(1).max(120),
 	actDate: documentDateLikeStringSchema,
 	contractNumber: z.string().trim().min(1).max(120),
@@ -353,9 +722,24 @@ export const completedWorksActPayloadSchema = z.object({
 	patientAcceptedWorks: z.literal(true),
 }).strict();
 
-export type CompletedWorksActPayload = z.infer<
-	typeof completedWorksActPayloadSchema
->;
+export type CompletedWorksActPayload = {
+	contractNumber: string;
+	doctorFullName: string;
+	actNumber: string;
+	actDate: string;
+	linkedContractDocumentId: string;
+	servicePeriodStart: string;
+	servicePeriodEnd: string;
+	acceptedServicesSummary: string;
+	totalByActRub: number;
+	paidRub: number;
+	fiscalReceiptNumbers: string[];
+	linkedToSignedContract: true;
+	finalServiceScopeConfirmed: true;
+	fiscalReceiptsVerified: true;
+	patientAcceptedWorks: true;
+	patientClaimsText?: string | null | undefined;
+};
 
 export const treatmentCostEstimatePayloadSchema = z.object({
 	estimateNumber: z.string().trim().min(1).max(120),
@@ -398,11 +782,34 @@ export const treatmentCostEstimatePayloadSchema = z.object({
 	changesRequireUpdatedEstimate: z.literal(true),
 }).strict();
 
-export type TreatmentCostEstimatePayload = z.infer<
-	typeof treatmentCostEstimatePayloadSchema
->;
+export type TreatmentCostEstimatePayload = {
+	priceChangeRules: string;
+	signedAt: string;
+	estimateNumber: string;
+	estimateDate: string;
+	patientOrPayerFullName: string;
+	treatmentBasis: string;
+	serviceLines: {
+		serviceName: string;
+		quantity: number;
+		unitPriceRub: number;
+		discountRub: number;
+		totalRub: number;
+		toothOrArea?: string | null | undefined;
+	}[];
+	totalAmountRub: number;
+	estimateValidUntil: string;
+	excludedItems: string[];
+	paymentMilestoneNotes: string;
+	responsibleDoctorFullName: string;
+	patientUnderstandsPreliminaryEstimate: true;
+	serviceScopeMatchesTreatmentPlan: true;
+	estimateDoesNotReplaceContractOrFiscalReceipt: true;
+	changesRequireUpdatedEstimate: true;
+	responsibleAdminFullName?: string | null | undefined;
+};
 
-export const paymentInvoicePayloadSchema = z.object({
+export const paymentInvoicePayloadSchema: z.ZodType<PaymentInvoicePayload> = z.object({
 	invoiceNumber: z.string().trim().min(1).max(120),
 	invoiceDate: documentDateLikeStringSchema,
 	payerFullName: z.string().trim().min(1).max(240),
@@ -437,9 +844,34 @@ export const paymentInvoicePayloadSchema = z.object({
 	payerInformedInvoiceIsNotFiscalReceipt: z.literal(true),
 }).strict();
 
-export type PaymentInvoicePayload = z.infer<typeof paymentInvoicePayloadSchema>;
+export type PaymentInvoicePayload = {
+	paymentTerms: string;
+	serviceLines: {
+		serviceName: string;
+		quantity: number;
+		unitPriceRub: number;
+		discountRub: number;
+		totalRub: number;
+		toothOrArea?: string | null | undefined;
+	}[];
+	totalAmountRub: number;
+	invoiceNumber: string;
+	invoiceDate: string;
+	payerFullName: string;
+	paymentPurpose: string;
+	dueDate: string;
+	clinicBankDetails: string;
+	cashlessPaymentAllowed: boolean;
+	cashDeskPaymentAllowed: boolean;
+	clinicRequisitesVerified: true;
+	serviceScopeConfirmed: true;
+	payerInformedInvoiceIsNotFiscalReceipt: true;
+	payerPhone?: string | null | undefined;
+	payerEmail?: string | null | undefined;
+	qrPaymentPayload?: string | null | undefined;
+};
 
-export const paymentReceiptPayloadSchema = z
+export const paymentReceiptPayloadSchema: z.ZodType<PaymentReceiptPayload, z.ZodTypeDef, PaymentReceiptPayloadInput> = z
 	.object({
 		receiptNumber: z.string().trim().min(1).max(120),
 		receiptDate: documentDateLikeStringSchema,
@@ -525,7 +957,42 @@ export const paymentReceiptPayloadSchema = z
 		}
 	});
 
-export type PaymentReceiptPayload = z.infer<typeof paymentReceiptPayloadSchema>;
+export type PaymentReceiptPayload = {
+	fiscalReceiptNumbers: string[];
+	payerFullName: string;
+	paymentPurpose: string;
+	receiptNumber: string;
+	receiptDate: string;
+	selectedPaymentIds: string[];
+	totalPaidRub: number;
+	taxSupportRequested: boolean;
+	issuedByFullName: string;
+	paymentAndFiscalDataVerified: true;
+	payerIdentityVerified: true;
+	receiptDoesNotReplaceFiscalReceipt: true;
+	payerBirthDate?: string | null | undefined;
+	payerInn?: string | null | undefined;
+	payerIdentityDocument?: string | null | undefined;
+	payerRelationship?: string | null | undefined;
+};
+export type PaymentReceiptPayloadInput = {
+	fiscalReceiptNumbers: string[];
+	payerFullName: string;
+	paymentPurpose: string;
+	receiptNumber: string;
+	receiptDate: string;
+	selectedPaymentIds: string[];
+	totalPaidRub: number;
+	issuedByFullName: string;
+	paymentAndFiscalDataVerified: true;
+	payerIdentityVerified: true;
+	receiptDoesNotReplaceFiscalReceipt: true;
+	taxSupportRequested?: boolean | undefined;
+	payerBirthDate?: string | null | undefined;
+	payerInn?: string | null | undefined;
+	payerIdentityDocument?: string | null | undefined;
+	payerRelationship?: string | null | undefined;
+};
 
 export const installmentPaymentStatusSchema = z.enum([
 	"planned",

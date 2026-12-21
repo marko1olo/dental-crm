@@ -1,7 +1,16 @@
 import { z } from "zod";
-import { communicationChannelSchema, communicationDirectionSchema, communicationIntentSchema, communicationPrioritySchema, communicationStatusSchema, communicationTaskOutcomeSchema, communicationTaskWorkflowCodeSchema, staffRoleSchema } from "./aiAndEgiszSchemas.js";
+import {
+	communicationChannelSchema,
+	communicationDirectionSchema,
+	communicationIntentSchema,
+	communicationPrioritySchema,
+	communicationStatusSchema,
+	communicationTaskOutcomeSchema,
+	communicationTaskWorkflowCodeSchema,
+	staffRoleSchema,
+} from "./aiAndEgiszSchemas.js";
 
-export const communicationTaskSchema = z.object({
+export const communicationTaskSchema: z.ZodType<CommunicationTask, z.ZodTypeDef, CommunicationTaskInput> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	patientId: z.string().uuid(),
@@ -30,9 +39,60 @@ export const communicationTaskSchema = z.object({
 		.transform((v) => (v instanceof Date ? v.toISOString() : v)),
 }).strict();
 
-export type CommunicationTask = z.infer<typeof communicationTaskSchema>;
+export type CommunicationTask = {
+	id: string;
+	organizationId: string;
+	patientId: string;
+	appointmentId: string | null;
+	visitId: string | null;
+	documentId: string | null;
+	assignedRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	channel: "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk" | "max";
+	intent: "appointment_confirmation" | "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "imaging_review" | "general" | "lead_capture" | "callback_requested" | "transactional_reply";
+	status: "queued" | "scheduled" | "needs_call" | "sent" | "delivered" | "completed" | "failed" | "skipped";
+	priority: "low" | "normal" | "high" | "urgent";
+	dueAt: string;
+	title: string;
+	body: string;
+	lastEventAt: string | null;
+	createdAt: string;
+	workflowCode?: "telegram_tax_document_request" | "telegram_billing_document_request" | "telegram_medical_document_request"
+		| "telegram_patient_forms_request" | "telegram_care_extraction_request" | "telegram_care_implant_request"
+		| "telegram_care_filling_request" | "telegram_care_endo_request" | "telegram_care_surgery_request" | "telegram_care_anesthesia_request"
+		| "telegram_care_hygiene_request" | "telegram_care_prosthetics_request" | "telegram_care_orthodontics_request"
+		| "telegram_care_periodontology_request" | "telegram_appointment_reschedule_request" | "telegram_appointment_call_request"
+		| "telegram_contact_request" | null | undefined;
+	lastOutcome?: "callback_requested" | "no_answer" | "reschedule_requested" | "promised_payment" | "document_pickup" | null | undefined;
+};
+export type CommunicationTaskInput = {
+	id: string;
+	organizationId: string;
+	patientId: string;
+	appointmentId: string | null;
+	visitId: string | null;
+	documentId: string | null;
+	assignedRole: "owner" | "admin" | "head_doctor" | "manager" | "accountant" | "senior_admin" | "administrator" | "registrar" | "doctor"
+		| "senior_nurse" | "assistant" | "curator" | "call_center_operator" | "marketer" | "dental_technician";
+	channel: "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk" | "max";
+	intent: "appointment_confirmation" | "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "imaging_review" | "general" | "lead_capture" | "callback_requested" | "transactional_reply";
+	status: "queued" | "scheduled" | "needs_call" | "sent" | "delivered" | "completed" | "failed" | "skipped";
+	priority: "low" | "normal" | "high" | "urgent";
+	dueAt: string | Date;
+	title: string;
+	body: string;
+	createdAt: string | Date;
+	workflowCode?: "telegram_tax_document_request" | "telegram_billing_document_request" | "telegram_medical_document_request"
+		| "telegram_patient_forms_request" | "telegram_care_extraction_request" | "telegram_care_implant_request"
+		| "telegram_care_filling_request" | "telegram_care_endo_request" | "telegram_care_surgery_request" | "telegram_care_anesthesia_request"
+		| "telegram_care_hygiene_request" | "telegram_care_prosthetics_request" | "telegram_care_orthodontics_request"
+		| "telegram_care_periodontology_request" | "telegram_appointment_reschedule_request" | "telegram_appointment_call_request"
+		| "telegram_contact_request" | null | undefined;
+	lastOutcome?: "callback_requested" | "no_answer" | "reschedule_requested" | "promised_payment" | "document_pickup" | null | undefined;
+	lastEventAt?: string | Date | null | undefined;
+};
 
-export const communicationEventSchema = z.object({
+export const communicationEventSchema: z.ZodType<CommunicationEvent> = z.object({
 	id: z.string().uuid(),
 	organizationId: z.string().uuid(),
 	taskId: z.string().uuid().nullable(),
@@ -45,7 +105,18 @@ export const communicationEventSchema = z.object({
 	createdAt: z.string(),
 }).strict();
 
-export type CommunicationEvent = z.infer<typeof communicationEventSchema>;
+export type CommunicationEvent = {
+	id: string;
+	organizationId: string;
+	patientId: string;
+	channel: "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk" | "max";
+	status: "queued" | "scheduled" | "needs_call" | "sent" | "delivered" | "completed" | "failed" | "skipped";
+	message: string;
+	createdAt: string;
+	taskId: string | null;
+	actorUserId: string | null;
+	direction: "inbound" | "outbound";
+};
 
 export const denteTelegramBotModeSchema = z.enum([
 	"disabled",
@@ -100,7 +171,7 @@ export type DenteTelegramVisualCardKey = z.infer<
 	typeof denteTelegramVisualCardKeySchema
 >;
 
-export const denteTelegramVisualCardUrlsSchema = z
+export const denteTelegramVisualCardUrlsSchema: z.ZodType<DenteTelegramVisualCardUrls, z.ZodTypeDef, DenteTelegramVisualCardUrlsInput> = z
 	.object({
 		mainMenu: z.string().trim().max(500).nullable().default(null),
 		appointment: z.string().trim().max(500).nullable().default(null),
@@ -113,11 +184,28 @@ export const denteTelegramVisualCardUrlsSchema = z
 	})
 	.default({});
 
-export type DenteTelegramVisualCardUrls = z.infer<
-	typeof denteTelegramVisualCardUrlsSchema
->;
+export type DenteTelegramVisualCardUrls = {
+	mainMenu: string | null;
+	appointment: string | null;
+	documents: string | null;
+	tax: string | null;
+	billing: string | null;
+	care: string | null;
+	review: string | null;
+	staff: string | null;
+};
+export type DenteTelegramVisualCardUrlsInput = {
+	mainMenu?: string | null | undefined;
+	appointment?: string | null | undefined;
+	documents?: string | null | undefined;
+	tax?: string | null | undefined;
+	billing?: string | null | undefined;
+	care?: string | null | undefined;
+	review?: string | null | undefined;
+	staff?: string | null | undefined;
+} | undefined;
 
-export const denteTelegramPostVisitCheckupDelayHoursByTopicSchema = z
+export const denteTelegramPostVisitCheckupDelayHoursByTopicSchema: z.ZodType<DenteTelegramPostVisitCheckupDelayHoursByTopic, z.ZodTypeDef, DenteTelegramPostVisitCheckupDelayHoursByTopicInput> = z
 	.object({
 		extraction: z.number().int().min(1).max(720).default(24),
 		implantation: z.number().int().min(1).max(720).default(24),
@@ -135,11 +223,40 @@ export const denteTelegramPostVisitCheckupDelayHoursByTopicSchema = z
 	})
 	.default({});
 
-export type DenteTelegramPostVisitCheckupDelayHoursByTopic = z.infer<
-	typeof denteTelegramPostVisitCheckupDelayHoursByTopicSchema
->;
+export type DenteTelegramPostVisitCheckupDelayHoursByTopic = {
+	extraction: number;
+	implantation: number;
+	surgery_aftercare: number;
+	fixation_aftercare: number;
+	filling_restoration: number;
+	endo: number;
+	surgery: number;
+	local_anesthesia: number;
+	hygiene: number;
+	prosthetics: number;
+	orthodontics: number;
+	periodontology: number;
+	other: number;
+};
+export type DenteTelegramPostVisitCheckupDelayHoursByTopicInput = {
+	extraction?: number | undefined;
+	implantation?: number | undefined;
+	surgery_aftercare?: number | undefined;
+	fixation_aftercare?: number | undefined;
+	filling_restoration?: number | undefined;
+	endo?: number | undefined;
+	surgery?: number | undefined;
+	local_anesthesia?: number | undefined;
+	hygiene?: number | undefined;
+	prosthetics?: number | undefined;
+	orthodontics?: number | undefined;
+	periodontology?: number | undefined;
+	other?: number | undefined;
+} | undefined;
 
-export const telegramBotUsernameSchema = z
+export type TelegramBotUsername = string;
+
+export const telegramBotUsernameSchema: z.ZodType<TelegramBotUsername> = z
 	.string()
 	.trim()
 	.max(33)
@@ -180,7 +297,7 @@ export type DenteTelegramBotSettings = z.infer<
 	typeof denteTelegramBotSettingsSchema
 >;
 
-export const updateDenteTelegramBotSettingsSchema =
+export const updateDenteTelegramBotSettingsSchema: z.ZodType<UpdateDenteTelegramBotSettingsInput, z.ZodTypeDef, UpdateDenteTelegramBotSettingsInputInput> =
 	denteTelegramBotSettingsSchema
 		.omit({ version: true, organizationId: true, updatedAt: true })
 		.partial()
@@ -190,9 +307,100 @@ export const updateDenteTelegramBotSettingsSchema =
 			updatedAt: z.string().optional(),
 		});
 
-export type UpdateDenteTelegramBotSettingsInput = z.infer<
-	typeof updateDenteTelegramBotSettingsSchema
->;
+export type UpdateDenteTelegramBotSettingsInput = {
+	organizationId?: string | undefined;
+	version?: 1 | undefined;
+	mode?: "disabled" | "shared_dente_bot" | "clinic_owned_bot" | undefined;
+	botUsername?: string | null | undefined;
+	ownBotUsername?: string | null | undefined;
+	webhookBaseUrl?: string | null | undefined;
+	patientPortalBaseUrl?: string | null | undefined;
+	welcomeImageUrl?: string | null | undefined;
+	visualCardUrls?: {
+		mainMenu: string | null;
+		appointment: string | null;
+		documents: string | null;
+		tax: string | null;
+		billing: string | null;
+		care: string | null;
+		review: string | null;
+		staff: string | null;
+	} | undefined;
+	clinicReviewUrl?: string | null | undefined;
+	clinicMapsUrl?: string | null | undefined;
+	enabledFeatures?: ("appointment_confirmation" | "appointment_reminders" | "patient_linking" | "pre_visit_intake" | "document_ready_notice"
+		| "tax_document_request" | "payment_reminders" | "post_visit_instructions" | "recalls" | "review_requests" | "staff_daily_digest"
+		| "staff_task_alerts" | "callback_requests" | "voice_note_intake" | "secure_portal_links")[] | undefined;
+	patientLinkTokenTtlMinutes?: number | undefined;
+	appointmentReminderLeadTimesHours?: number[] | undefined;
+	reviewRequestDelayHours?: number | undefined;
+	postVisitCheckupDelayHoursByTopic?: {
+		extraction: number;
+		implantation: number;
+		surgery_aftercare: number;
+		fixation_aftercare: number;
+		filling_restoration: number;
+		endo: number;
+		surgery: number;
+		local_anesthesia: number;
+		hygiene: number;
+		prosthetics: number;
+		orthodontics: number;
+		periodontology: number;
+		other: number;
+	} | undefined;
+	allowVoiceIntake?: boolean | undefined;
+	staffEscalationChannel?: string | null | undefined;
+	privacyMode?: "no_phi_by_default" | "limited_admin_only" | "consented_phi_templates" | undefined;
+	updatedAt?: string | undefined;
+};
+export type UpdateDenteTelegramBotSettingsInputInput = {
+	organizationId?: string | undefined;
+	version?: 1 | undefined;
+	mode?: "disabled" | "shared_dente_bot" | "clinic_owned_bot" | undefined;
+	botUsername?: string | null | undefined;
+	ownBotUsername?: string | null | undefined;
+	webhookBaseUrl?: string | null | undefined;
+	patientPortalBaseUrl?: string | null | undefined;
+	welcomeImageUrl?: string | null | undefined;
+	visualCardUrls?: {
+		mainMenu?: string | null | undefined;
+		appointment?: string | null | undefined;
+		documents?: string | null | undefined;
+		tax?: string | null | undefined;
+		billing?: string | null | undefined;
+		care?: string | null | undefined;
+		review?: string | null | undefined;
+		staff?: string | null | undefined;
+	} | undefined;
+	clinicReviewUrl?: string | null | undefined;
+	clinicMapsUrl?: string | null | undefined;
+	enabledFeatures?: ("appointment_confirmation" | "appointment_reminders" | "patient_linking" | "pre_visit_intake" | "document_ready_notice"
+		| "tax_document_request" | "payment_reminders" | "post_visit_instructions" | "recalls" | "review_requests" | "staff_daily_digest"
+		| "staff_task_alerts" | "callback_requests" | "voice_note_intake" | "secure_portal_links")[] | undefined;
+	patientLinkTokenTtlMinutes?: number | undefined;
+	appointmentReminderLeadTimesHours?: number[] | undefined;
+	reviewRequestDelayHours?: number | undefined;
+	postVisitCheckupDelayHoursByTopic?: {
+		extraction?: number | undefined;
+		implantation?: number | undefined;
+		surgery_aftercare?: number | undefined;
+		fixation_aftercare?: number | undefined;
+		filling_restoration?: number | undefined;
+		endo?: number | undefined;
+		surgery?: number | undefined;
+		local_anesthesia?: number | undefined;
+		hygiene?: number | undefined;
+		prosthetics?: number | undefined;
+		orthodontics?: number | undefined;
+		periodontology?: number | undefined;
+		other?: number | undefined;
+	} | undefined;
+	allowVoiceIntake?: boolean | undefined;
+	staffEscalationChannel?: string | null | undefined;
+	privacyMode?: "no_phi_by_default" | "limited_admin_only" | "consented_phi_templates" | undefined;
+	updatedAt?: string | undefined;
+};
 
 export const denteTelegramSubjectTypeSchema = z.enum(["patient", "staff"]);
 
@@ -242,7 +450,7 @@ export type DenteTelegramLinkCodePublic = z.infer<
 	typeof denteTelegramLinkCodePublicSchema
 >;
 
-export const denteTelegramLinkCodeListResponseSchema = z.object({
+export const denteTelegramLinkCodeListResponseSchema: z.ZodType<DenteTelegramLinkCodeListResponse, z.ZodTypeDef, DenteTelegramLinkCodeListResponseInput> = z.object({
 	totalCount: z.number().int().nonnegative(),
 	filteredCount: z.number().int().nonnegative(),
 	limit: z.number().int().positive(),
@@ -255,11 +463,58 @@ export const denteTelegramLinkCodeListResponseSchema = z.object({
 	linkCodes: z.array(denteTelegramLinkCodePublicSchema),
 }).strict();
 
-export type DenteTelegramLinkCodeListResponse = z.infer<
-	typeof denteTelegramLinkCodeListResponseSchema
->;
+export type DenteTelegramLinkCodeListResponse = {
+	totalCount: number;
+	filteredCount: number;
+	limit: number;
+	cursor: string | null;
+	nextCursor: string | null;
+	pendingCount: number;
+	usedCount: number;
+	expiredCount: number;
+	revokedCount: number;
+	linkCodes: {
+		id: string;
+		organizationId: string;
+		status: "pending" | "used" | "expired" | "revoked";
+		createdAt: string;
+		clinicId: string | null;
+		botConfigId: string;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		codeLast4: string;
+		expiresAt: string;
+		usedAt: string | null;
+		createdByUserId: string | null;
+	}[];
+};
+export type DenteTelegramLinkCodeListResponseInput = {
+	totalCount: number;
+	filteredCount: number;
+	limit: number;
+	cursor: string | null;
+	nextCursor: string | null;
+	pendingCount: number;
+	usedCount: number;
+	expiredCount: number;
+	revokedCount: number;
+	linkCodes: {
+		id: string;
+		organizationId: string;
+		status: "pending" | "used" | "expired" | "revoked";
+		createdAt: string;
+		clinicId: string | null;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		codeLast4: string;
+		expiresAt: string;
+		usedAt: string | null;
+		createdByUserId: string | null;
+		botConfigId?: string | undefined;
+	}[];
+};
 
-export const createDenteTelegramLinkCodeSchema = z.object({
+export const createDenteTelegramLinkCodeSchema: z.ZodType<CreateDenteTelegramLinkCodeInput> = z.object({
 	organizationId: z.string().uuid().optional(),
 	subjectType: denteTelegramSubjectTypeSchema,
 	subjectId: z.string().uuid(),
@@ -269,11 +524,17 @@ export const createDenteTelegramLinkCodeSchema = z.object({
 	createdByUserId: z.string().uuid().nullable().optional(),
 }).strict();
 
-export type CreateDenteTelegramLinkCodeInput = z.infer<
-	typeof createDenteTelegramLinkCodeSchema
->;
+export type CreateDenteTelegramLinkCodeInput = {
+	subjectType: "staff" | "patient";
+	subjectId: string;
+	organizationId?: string | undefined;
+	clinicId?: string | null | undefined;
+	botConfigId?: string | undefined;
+	createdByUserId?: string | null | undefined;
+	ttlMinutes?: number | undefined;
+};
 
-export const denteTelegramLinkCodeCreatedSchema =
+export const denteTelegramLinkCodeCreatedSchema: z.ZodType<DenteTelegramLinkCodeCreated, z.ZodTypeDef, DenteTelegramLinkCodeCreatedInput> =
 	denteTelegramLinkCodePublicSchema.extend({
 		code: z.string().min(8).max(64),
 		deepLink: z.string().url().nullable(),
@@ -281,9 +542,42 @@ export const denteTelegramLinkCodeCreatedSchema =
 		shareText: z.string().min(1).max(500),
 	});
 
-export type DenteTelegramLinkCodeCreated = z.infer<
-	typeof denteTelegramLinkCodeCreatedSchema
->;
+export type DenteTelegramLinkCodeCreated = {
+	id: string;
+	organizationId: string;
+	status: "pending" | "used" | "expired" | "revoked";
+	code: string;
+	createdAt: string;
+	clinicId: string | null;
+	botConfigId: string;
+	subjectType: "staff" | "patient";
+	subjectId: string;
+	codeLast4: string;
+	expiresAt: string;
+	usedAt: string | null;
+	createdByUserId: string | null;
+	deepLink: string | null;
+	qrSvg: string | null;
+	shareText: string;
+};
+export type DenteTelegramLinkCodeCreatedInput = {
+	id: string;
+	organizationId: string;
+	status: "pending" | "used" | "expired" | "revoked";
+	code: string;
+	createdAt: string;
+	clinicId: string | null;
+	subjectType: "staff" | "patient";
+	subjectId: string;
+	codeLast4: string;
+	expiresAt: string;
+	usedAt: string | null;
+	createdByUserId: string | null;
+	deepLink: string | null;
+	qrSvg: string | null;
+	shareText: string;
+	botConfigId?: string | undefined;
+};
 
 export const denteTelegramChatLinkSchema = z.object({
 	id: z.string().uuid(),
@@ -303,14 +597,39 @@ export const denteTelegramChatLinkSchema = z.object({
 
 export type DenteTelegramChatLink = z.infer<typeof denteTelegramChatLinkSchema>;
 
-export const denteTelegramChatLinkPublicSchema =
+export const denteTelegramChatLinkPublicSchema: z.ZodType<DenteTelegramChatLinkPublic, z.ZodTypeDef, DenteTelegramChatLinkPublicInput> =
 	denteTelegramChatLinkSchema.omit({ chatTransportRef: true });
 
-export type DenteTelegramChatLinkPublic = z.infer<
-	typeof denteTelegramChatLinkPublicSchema
->;
+export type DenteTelegramChatLinkPublic = {
+	id: string;
+	organizationId: string;
+	status: "revoked" | "active";
+	clinicId: string | null;
+	botConfigId: string;
+	subjectType: "staff" | "patient";
+	subjectId: string;
+	chatFingerprint: string;
+	linkedAt: string;
+	revokedAt: string | null;
+	lastUpdateAt: string;
+	chatIdLast4?: string | null | undefined;
+};
+export type DenteTelegramChatLinkPublicInput = {
+	id: string;
+	organizationId: string;
+	status: "revoked" | "active";
+	clinicId: string | null;
+	subjectType: "staff" | "patient";
+	subjectId: string;
+	chatFingerprint: string;
+	linkedAt: string;
+	revokedAt: string | null;
+	lastUpdateAt: string;
+	botConfigId?: string | undefined;
+	chatIdLast4?: string | null | undefined;
+};
 
-export const denteTelegramChatLinkListResponseSchema = z.object({
+export const denteTelegramChatLinkListResponseSchema: z.ZodType<DenteTelegramChatLinkListResponse, z.ZodTypeDef, DenteTelegramChatLinkListResponseInput> = z.object({
 	totalCount: z.number().int().nonnegative(),
 	filteredCount: z.number().int().nonnegative(),
 	limit: z.number().int().positive(),
@@ -321,9 +640,52 @@ export const denteTelegramChatLinkListResponseSchema = z.object({
 	chatLinks: z.array(denteTelegramChatLinkPublicSchema),
 }).strict();
 
-export type DenteTelegramChatLinkListResponse = z.infer<
-	typeof denteTelegramChatLinkListResponseSchema
->;
+export type DenteTelegramChatLinkListResponse = {
+	totalCount: number;
+	filteredCount: number;
+	limit: number;
+	cursor: string | null;
+	nextCursor: string | null;
+	revokedCount: number;
+	activeCount: number;
+	chatLinks: {
+		id: string;
+		organizationId: string;
+		status: "revoked" | "active";
+		clinicId: string | null;
+		botConfigId: string;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		chatFingerprint: string;
+		linkedAt: string;
+		revokedAt: string | null;
+		lastUpdateAt: string;
+		chatIdLast4?: string | null | undefined;
+	}[];
+};
+export type DenteTelegramChatLinkListResponseInput = {
+	totalCount: number;
+	filteredCount: number;
+	limit: number;
+	cursor: string | null;
+	nextCursor: string | null;
+	revokedCount: number;
+	activeCount: number;
+	chatLinks: {
+		id: string;
+		organizationId: string;
+		status: "revoked" | "active";
+		clinicId: string | null;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		chatFingerprint: string;
+		linkedAt: string;
+		revokedAt: string | null;
+		lastUpdateAt: string;
+		botConfigId?: string | undefined;
+		chatIdLast4?: string | null | undefined;
+	}[];
+};
 
 export const denteTelegramTemplateKindSchema = z.enum([
 	"appointment_reminder",
@@ -353,7 +715,7 @@ export type DenteTelegramAppointmentCallbackAction = z.infer<
 	typeof denteTelegramAppointmentCallbackActionSchema
 >;
 
-export const denteTelegramAppointmentCallbackResultSchema = z.object({
+export const denteTelegramAppointmentCallbackResultSchema: z.ZodType<DenteTelegramAppointmentCallbackResult> = z.object({
 	ok: z.boolean(),
 	action: z.enum([
 		"telegram_appointment_confirmed",
@@ -368,9 +730,15 @@ export const denteTelegramAppointmentCallbackResultSchema = z.object({
 	warnings: z.array(z.string()),
 }).strict();
 
-export type DenteTelegramAppointmentCallbackResult = z.infer<
-	typeof denteTelegramAppointmentCallbackResultSchema
->;
+export type DenteTelegramAppointmentCallbackResult = {
+	appointmentId: string | null;
+	taskId: string | null;
+	ok: boolean;
+	action: "telegram_appointment_confirmed" | "telegram_appointment_reschedule_requested" | "telegram_callback_requested" | "telegram_callback_rejected";
+	eventId: string | null;
+	replyText: string;
+	warnings: string[];
+};
 
 export const denteTelegramMessageClassificationSchema = z.enum([
 	"no_phi",
@@ -382,7 +750,7 @@ export type DenteTelegramMessageClassification = z.infer<
 	typeof denteTelegramMessageClassificationSchema
 >;
 
-export const denteTelegramMessagePreviewRequestSchema = z.object({
+export const denteTelegramMessagePreviewRequestSchema: z.ZodType<DenteTelegramMessagePreviewRequest, z.ZodTypeDef, DenteTelegramMessagePreviewRequestInput> = z.object({
 	templateKind: denteTelegramTemplateKindSchema,
 	patientId: z.string().uuid().optional(),
 	staffId: z.string().uuid().optional(),
@@ -392,11 +760,30 @@ export const denteTelegramMessagePreviewRequestSchema = z.object({
 	includePhi: z.boolean().default(false),
 }).strict();
 
-export type DenteTelegramMessagePreviewRequest = z.infer<
-	typeof denteTelegramMessagePreviewRequestSchema
->;
+export type DenteTelegramMessagePreviewRequest = {
+	templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+		| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+		| "post_visit_checkup" | "recall_notice" | "review_request";
+	includePhi: boolean;
+	patientId?: string | undefined;
+	appointmentId?: string | undefined;
+	documentId?: string | undefined;
+	taskId?: string | undefined;
+	staffId?: string | undefined;
+};
+export type DenteTelegramMessagePreviewRequestInput = {
+	templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+		| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+		| "post_visit_checkup" | "recall_notice" | "review_request";
+	patientId?: string | undefined;
+	appointmentId?: string | undefined;
+	documentId?: string | undefined;
+	taskId?: string | undefined;
+	staffId?: string | undefined;
+	includePhi?: boolean | undefined;
+};
 
-export const denteTelegramMessagePreviewSchema = z.object({
+export const denteTelegramMessagePreviewSchema: z.ZodType<DenteTelegramMessagePreview, z.ZodTypeDef, DenteTelegramMessagePreviewInput> = z.object({
 	templateKind: denteTelegramTemplateKindSchema,
 	classification: denteTelegramMessageClassificationSchema,
 	allowedByDefault: z.boolean(),
@@ -408,9 +795,32 @@ export const denteTelegramMessagePreviewSchema = z.object({
 	blockedReason: z.string().nullable(),
 }).strict();
 
-export type DenteTelegramMessagePreview = z.infer<
-	typeof denteTelegramMessagePreviewSchema
->;
+export type DenteTelegramMessagePreview = {
+	warnings: string[];
+	templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+		| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+		| "post_visit_checkup" | "recall_notice" | "review_request";
+	classification: "no_phi" | "limited_admin" | "phi_requires_consent";
+	allowedByDefault: boolean;
+	text: string;
+	replyMarkup: Record<string, unknown> | null;
+	photoUrl: string | null;
+	variablesUsed: string[];
+	blockedReason: string | null;
+};
+export type DenteTelegramMessagePreviewInput = {
+	warnings: string[];
+	templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+		| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+		| "post_visit_checkup" | "recall_notice" | "review_request";
+	classification: "no_phi" | "limited_admin" | "phi_requires_consent";
+	allowedByDefault: boolean;
+	text: string;
+	replyMarkup: Record<string, unknown> | null;
+	variablesUsed: string[];
+	blockedReason: string | null;
+	photoUrl?: string | null | undefined;
+};
 
 export const denteTelegramOutboxDeliveryStatusSchema = z.enum([
 	"ready",
@@ -424,7 +834,7 @@ export type DenteTelegramOutboxDeliveryStatus = z.infer<
 	typeof denteTelegramOutboxDeliveryStatusSchema
 >;
 
-export const denteTelegramOutboxItemSchema = z.object({
+export const denteTelegramOutboxItemSchema: z.ZodType<DenteTelegramOutboxItem, z.ZodTypeDef, DenteTelegramOutboxItemInput> = z.object({
 	id: z.string(),
 	organizationId: z.string().uuid(),
 	taskId: z.string().uuid().nullable(),
@@ -456,11 +866,52 @@ export const denteTelegramOutboxItemSchema = z.object({
 	]),
 }).strict();
 
-export type DenteTelegramOutboxItem = z.infer<
-	typeof denteTelegramOutboxItemSchema
->;
+export type DenteTelegramOutboxItem = {
+	id: string;
+	organizationId: string;
+	patientId: string | null;
+	appointmentId: string | null;
+	title: string;
+	taskId: string | null;
+	subjectType: "staff" | "patient";
+	subjectId: string;
+	warnings: string[];
+	templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+		| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+		| "post_visit_checkup" | "recall_notice" | "review_request";
+	replyMarkup: Record<string, unknown> | null;
+	photoUrl: string | null;
+	blockedReason: string | null;
+	chatLinkId: string | null;
+	deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+	scheduledAt: string;
+	previewText: string;
+	source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+};
+export type DenteTelegramOutboxItemInput = {
+	id: string;
+	organizationId: string;
+	patientId: string | null;
+	appointmentId: string | null;
+	title: string;
+	taskId: string | null;
+	subjectType: "staff" | "patient";
+	subjectId: string;
+	warnings: string[];
+	templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+		| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+		| "post_visit_checkup" | "recall_notice" | "review_request";
+	replyMarkup: Record<string, unknown> | null;
+	blockedReason: string | null;
+	chatLinkId: string | null;
+	deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+	scheduledAt: string;
+	previewText: string;
+	source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+	photoUrl?: string | null | undefined;
+};
 
-export const denteTelegramOutboxResponseSchema = z.object({
+export const denteTelegramOutboxResponseSchema: z.ZodType<DenteTelegramOutboxResponse, z.ZodTypeDef, DenteTelegramOutboxResponseInput> = z.object({
 	generatedAt: z.string(),
 	mode: denteTelegramBotModeSchema,
 	transportReady: z.boolean(),
@@ -477,18 +928,88 @@ export const denteTelegramOutboxResponseSchema = z.object({
 	warnings: z.array(z.string()),
 }).strict();
 
-export type DenteTelegramOutboxResponse = z.infer<
-	typeof denteTelegramOutboxResponseSchema
->;
+export type DenteTelegramOutboxResponse = {
+	mode: "disabled" | "shared_dente_bot" | "clinic_owned_bot";
+	totalCount: number;
+	filteredCount: number;
+	limit: number;
+	cursor: string | null;
+	nextCursor: string | null;
+	warnings: string[];
+	generatedAt: string;
+	transportReady: boolean;
+	readyCount: number;
+	dueCount: number;
+	notDueCount: number;
+	blockedCount: number;
+	items: {
+		id: string;
+		organizationId: string;
+		patientId: string | null;
+		appointmentId: string | null;
+		title: string;
+		taskId: string | null;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		warnings: string[];
+		templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+			| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+			| "post_visit_checkup" | "recall_notice" | "review_request";
+		replyMarkup: Record<string, unknown> | null;
+		photoUrl: string | null;
+		blockedReason: string | null;
+		chatLinkId: string | null;
+		deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+		scheduledAt: string;
+		previewText: string;
+		source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+	}[];
+};
+export type DenteTelegramOutboxResponseInput = {
+	mode: "disabled" | "shared_dente_bot" | "clinic_owned_bot";
+	totalCount: number;
+	filteredCount: number;
+	limit: number;
+	cursor: string | null;
+	nextCursor: string | null;
+	warnings: string[];
+	generatedAt: string;
+	transportReady: boolean;
+	readyCount: number;
+	dueCount: number;
+	notDueCount: number;
+	blockedCount: number;
+	items: {
+		id: string;
+		organizationId: string;
+		patientId: string | null;
+		appointmentId: string | null;
+		title: string;
+		taskId: string | null;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		warnings: string[];
+		templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+			| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+			| "post_visit_checkup" | "recall_notice" | "review_request";
+		replyMarkup: Record<string, unknown> | null;
+		blockedReason: string | null;
+		chatLinkId: string | null;
+		deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+		scheduledAt: string;
+		previewText: string;
+		source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+		photoUrl?: string | null | undefined;
+	}[];
+};
 
-export const denteTelegramOutboxSendRequestSchema = z.object({
+export const denteTelegramOutboxSendRequestSchema: z.ZodType<DenteTelegramOutboxSendRequest, z.ZodTypeDef, DenteTelegramOutboxSendRequestInput> = z.object({
 	dryRun: z.boolean().default(false),
 	clientMutationId: z.string().min(1).max(120).nullable().optional(),
 }).strict();
 
-export type DenteTelegramOutboxSendRequest = z.infer<
-	typeof denteTelegramOutboxSendRequestSchema
->;
+export type DenteTelegramOutboxSendRequest = { dryRun: boolean; clientMutationId?: string | null | undefined; };
+export type DenteTelegramOutboxSendRequestInput = { dryRun?: boolean | undefined; clientMutationId?: string | null | undefined; };
 
 export const denteTelegramOutboxSendStatusSchema = z.enum([
 	"sent",
@@ -501,7 +1022,7 @@ export type DenteTelegramOutboxSendStatus = z.infer<
 	typeof denteTelegramOutboxSendStatusSchema
 >;
 
-export const denteTelegramOutboxSendResponseSchema = z.object({
+export const denteTelegramOutboxSendResponseSchema: z.ZodType<DenteTelegramOutboxSendResponse, z.ZodTypeDef, DenteTelegramOutboxSendResponseInput> = z.object({
 	status: denteTelegramOutboxSendStatusSchema,
 	outboxItem: denteTelegramOutboxItemSchema.nullable(),
 	taskId: z.string().uuid().nullable(),
@@ -513,11 +1034,72 @@ export const denteTelegramOutboxSendResponseSchema = z.object({
 	blockedReason: z.string().nullable(),
 }).strict();
 
-export type DenteTelegramOutboxSendResponse = z.infer<
-	typeof denteTelegramOutboxSendResponseSchema
->;
+export type DenteTelegramOutboxSendResponse = {
+	status: "sent" | "failed" | "dry_run" | "blocked";
+	taskId: string | null;
+	eventId: string | null;
+	warnings: string[];
+	blockedReason: string | null;
+	clientMutationId: string | null;
+	outboxItem: {
+		id: string;
+		organizationId: string;
+		patientId: string | null;
+		appointmentId: string | null;
+		title: string;
+		taskId: string | null;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		warnings: string[];
+		templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+			| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+			| "post_visit_checkup" | "recall_notice" | "review_request";
+		replyMarkup: Record<string, unknown> | null;
+		photoUrl: string | null;
+		blockedReason: string | null;
+		chatLinkId: string | null;
+		deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+		scheduledAt: string;
+		previewText: string;
+		source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+	} | null;
+	telegramMessageId: number | null;
+	retryAfterSeconds: number | null;
+};
+export type DenteTelegramOutboxSendResponseInput = {
+	status: "sent" | "failed" | "dry_run" | "blocked";
+	taskId: string | null;
+	eventId: string | null;
+	warnings: string[];
+	blockedReason: string | null;
+	clientMutationId: string | null;
+	outboxItem: {
+		id: string;
+		organizationId: string;
+		patientId: string | null;
+		appointmentId: string | null;
+		title: string;
+		taskId: string | null;
+		subjectType: "staff" | "patient";
+		subjectId: string;
+		warnings: string[];
+		templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+			| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+			| "post_visit_checkup" | "recall_notice" | "review_request";
+		replyMarkup: Record<string, unknown> | null;
+		blockedReason: string | null;
+		chatLinkId: string | null;
+		deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+		scheduledAt: string;
+		previewText: string;
+		source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+		photoUrl?: string | null | undefined;
+	} | null;
+	telegramMessageId: number | null;
+	retryAfterSeconds?: number | null | undefined;
+};
 
-export const denteTelegramOutboxSendDueResponseSchema = z.object({
+export const denteTelegramOutboxSendDueResponseSchema: z.ZodType<DenteTelegramOutboxSendDueResponse, z.ZodTypeDef, DenteTelegramOutboxSendDueResponseInput> = z.object({
 	ok: z.boolean(),
 	dryRun: z.boolean(),
 	requestedLimit: z.number().int().positive(),
@@ -543,9 +1125,108 @@ export const denteTelegramOutboxSendDueResponseSchema = z.object({
 	),
 }).strict();
 
-export type DenteTelegramOutboxSendDueResponse = z.infer<
-	typeof denteTelegramOutboxSendDueResponseSchema
->;
+export type DenteTelegramOutboxSendDueResponse = {
+	ok: boolean;
+	dueCount: number;
+	notDueCount: number;
+	blockedCount: number;
+	dryRun: boolean;
+	requestedLimit: number;
+	attemptedCount: number;
+	sentCount: number;
+	dryRunCount: number;
+	failedCount: number;
+	results: {
+		itemId: string;
+		statusCode: number;
+		result: {
+			status: "sent" | "failed" | "dry_run" | "blocked";
+			taskId: string | null;
+			eventId: string | null;
+			warnings: string[];
+			blockedReason: string | null;
+			clientMutationId: string | null;
+			outboxItem: {
+				id: string;
+				organizationId: string;
+				patientId: string | null;
+				appointmentId: string | null;
+				title: string;
+				taskId: string | null;
+				subjectType: "staff" | "patient";
+				subjectId: string;
+				warnings: string[];
+				templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+					| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+					| "post_visit_checkup" | "recall_notice" | "review_request";
+				replyMarkup: Record<string, unknown> | null;
+				photoUrl: string | null;
+				blockedReason: string | null;
+				chatLinkId: string | null;
+				deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+				scheduledAt: string;
+				previewText: string;
+				source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+			} | null;
+			telegramMessageId: number | null;
+			retryAfterSeconds: number | null;
+		} | {
+			message: string;
+			error: string;
+		};
+	}[];
+};
+export type DenteTelegramOutboxSendDueResponseInput = {
+	ok: boolean;
+	dueCount: number;
+	notDueCount: number;
+	blockedCount: number;
+	dryRun: boolean;
+	requestedLimit: number;
+	attemptedCount: number;
+	sentCount: number;
+	dryRunCount: number;
+	failedCount: number;
+	results: {
+		itemId: string;
+		statusCode: number;
+		result: {
+			status: "sent" | "failed" | "dry_run" | "blocked";
+			taskId: string | null;
+			eventId: string | null;
+			warnings: string[];
+			blockedReason: string | null;
+			clientMutationId: string | null;
+			outboxItem: {
+				id: string;
+				organizationId: string;
+				patientId: string | null;
+				appointmentId: string | null;
+				title: string;
+				taskId: string | null;
+				subjectType: "staff" | "patient";
+				subjectId: string;
+				warnings: string[];
+				templateKind: "appointment_confirmation" | "document_ready_notice" | "staff_daily_digest" | "appointment_reminder"
+					| "payment_reminder_notice" | "tax_document_request_status" | "callback_request_received" | "post_visit_instruction_link"
+					| "post_visit_checkup" | "recall_notice" | "review_request";
+				replyMarkup: Record<string, unknown> | null;
+				blockedReason: string | null;
+				chatLinkId: string | null;
+				deliveryStatus: "disabled" | "ready" | "needs_chat_link" | "blocked_by_policy" | "transport_not_ready";
+				scheduledAt: string;
+				previewText: string;
+				source: "payment_reminder" | "post_visit_instruction" | "recall" | "document_ready" | "tax_document_request" | "appointment_reminder" | "post_visit_checkup" | "review_request" | "communication_task" | "staff_digest";
+				photoUrl?: string | null | undefined;
+			} | null;
+			telegramMessageId: number | null;
+			retryAfterSeconds?: number | null | undefined;
+		} | {
+			message: string;
+			error: string;
+		};
+	}[];
+};
 
 /**
  * Статусы массовой коммуникационной рассылки (PG enum `communication_campaign_status`).

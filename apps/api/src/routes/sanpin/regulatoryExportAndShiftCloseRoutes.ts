@@ -45,16 +45,7 @@ export function registerSanpinRegulatoryExportAndShiftCloseRoutes(app: FastifyIn
 			handleGetSanpinRegister({ tx, organizationId, request, reply }),
 	});
 
-	// 3. Закрытие смены и фиксация комплекта журналов
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/registers/sanpin",
-		permission: "inventory.write",
-		authOptions: SANPIN_AUTH_OPTIONS,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handlePostSanpinShiftClose,
-	});
+	// 3. Закрытие смены и фиксация комплекта журналов (канонический URL; 2FP-алиас POST /api/registers/sanpin удалён)
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/registers/sanpin/shift-close",

@@ -45,11 +45,29 @@ export const installmentPaymentSchedulePayloadSchema = z.object({
 	changesRequireWrittenAgreement: z.literal(true),
 }).strict();
 
-export type InstallmentPaymentSchedulePayload = z.infer<
-	typeof installmentPaymentSchedulePayloadSchema
->;
+export type InstallmentPaymentSchedulePayload = {
+	scheduleNumber: string;
+	scheduleDate: string;
+	baseDocumentTitle: string;
+	payerFullName: string;
+	totalAmountRub: number;
+	prepaidAmountRub: number;
+	remainingAmountRub: number;
+	installments: {
+		label: string;
+		dueDate: string;
+		amountRub: number;
+		status: "planned" | "paid" | "overdue" | "rescheduled" | "cancelled";
+	}[];
+	latePaymentPolicy: string;
+	paymentMethodNotes: string;
+	responsibleStaffFullName: string;
+	patientAcceptedSchedule: true;
+	scheduleDoesNotReplaceFiscalReceipt: true;
+	changesRequireWrittenAgreement: true;
+};
 
-export const minorLegalRepresentativeConsentPayloadSchema = z.object({
+export const minorLegalRepresentativeConsentPayloadSchema: z.ZodType<MinorLegalRepresentativeConsentPayload> = z.object({
 	representativeFullName: z.string().trim().min(1).max(240),
 	representativeRelationship: z.string().trim().min(1).max(160),
 	representativeIdentityDocument: z.string().trim().min(1).max(240),
@@ -73,11 +91,28 @@ export const minorLegalRepresentativeConsentPayloadSchema = z.object({
 	ageAppropriateExplanationGiven: z.literal(true),
 }).strict();
 
-export type MinorLegalRepresentativeConsentPayload = z.infer<
-	typeof minorLegalRepresentativeConsentPayloadSchema
->;
+export type MinorLegalRepresentativeConsentPayload = {
+	representativeFullName: string;
+	representativeRelationship: string;
+	representativeIdentityDocument: string;
+	authorityDocument: string;
+	minorFullName: string;
+	minorBirthDate: string;
+	interventionScope: string;
+	diagnosisOrIndication: string;
+	explainedRisks: string[];
+	alternativesExplained: string[];
+	doctorFullName: string;
+	signedAt: string;
+	representativeIdentityVerified: true;
+	representativeAuthorityVerified: true;
+	informedConsentExplained: true;
+	medicalRecordConsentStored: true;
+	ageAppropriateExplanationGiven: true;
+	representativePhone?: string | null | undefined;
+};
 
-export const warrantyServiceMemoPayloadSchema = z.object({
+export const warrantyServiceMemoPayloadSchema: z.ZodType<WarrantyServiceMemoPayload> = z.object({
 	serviceOrWorkName: z.string().trim().min(1).max(500),
 	completedAt: documentDateLikeStringSchema,
 	teethOrArea: z.string().trim().min(1).max(240),
@@ -101,9 +136,23 @@ export const warrantyServiceMemoPayloadSchema = z.object({
 	patientUnderstandsControlVisits: z.literal(true),
 }).strict();
 
-export type WarrantyServiceMemoPayload = z.infer<
-	typeof warrantyServiceMemoPayloadSchema
->;
+export type WarrantyServiceMemoPayload = {
+	doctorFullName: string;
+	serviceOrWorkName: string;
+	completedAt: string;
+	teethOrArea: string;
+	materialsOrSystems: string;
+	warrantyPeriod: string;
+	controlVisitSchedule: string;
+	patientObligations: string[];
+	excludedRiskFactors: string[];
+	urgentContactReasons: string[];
+	linkedActOrContract: string;
+	issuedAt: string;
+	localWarrantyPolicyApplied: true;
+	patientReceivedAftercare: true;
+	patientUnderstandsControlVisits: true;
+};
 
 export const taxDeductionApplicationRelationshipSchema = z.enum([
 	"self",
@@ -139,7 +188,9 @@ export type TaxDeductionApplicationDeliveryChannel = z.infer<
 	typeof taxDeductionApplicationDeliveryChannelSchema
 >;
 
-export const taxDateLikeStringSchema = z
+export type TaxDateLikeString = string;
+
+export const taxDateLikeStringSchema: z.ZodType<TaxDateLikeString> = z
 	.string()
 	.trim()
 	.min(1)
@@ -149,7 +200,7 @@ export const taxDateLikeStringSchema = z
 		"Укажите дату в формате ГГГГ-ММ-ДД или ДД.ММ.ГГГГ.",
 	);
 
-export const taxDeductionApplicationPayloadSchema = z
+export const taxDeductionApplicationPayloadSchema: z.ZodType<TaxDeductionApplicationPayload, z.ZodTypeDef, TaxDeductionApplicationPayloadInput> = z
 	.object({
 		taxpayerFullName: z.string().trim().min(1).max(240),
 		taxpayerInn: z
@@ -235,19 +286,44 @@ export const taxDeductionApplicationPayloadSchema = z
 		}
 	});
 
-export type TaxDeductionApplicationPayload = z.infer<
-	typeof taxDeductionApplicationPayloadSchema
->;
+export type TaxDeductionApplicationPayload = {
+	taxpayerFullName: string;
+	taxpayerInn: string;
+	taxpayerBirthDate: string;
+	taxpayerIdentityDocument: string;
+	relationshipToPatient: "self" | "spouse" | "parent" | "child" | "ward";
+	requestedTaxYear: number;
+	requestedForm: "knd_1151156" | "legacy_2021_2023";
+	selectedPaymentIds: string[];
+	deliveryChannel: "paper" | "pdf" | "secure_link" | "email" | "portal" | "other";
+	contactForReadyDocument: string;
+	requestedAt: string;
+	duplicateWarningAccepted: true;
+	applicantAuthorityDocument?: string | null | undefined;
+};
+export type TaxDeductionApplicationPayloadInput = {
+	taxpayerFullName: string;
+	taxpayerInn: string;
+	taxpayerBirthDate: string;
+	taxpayerIdentityDocument: string;
+	relationshipToPatient: "self" | "spouse" | "parent" | "child" | "ward";
+	requestedTaxYear: number;
+	requestedForm: "knd_1151156" | "legacy_2021_2023";
+	deliveryChannel: "paper" | "pdf" | "secure_link" | "email" | "portal" | "other";
+	contactForReadyDocument: string;
+	requestedAt: string;
+	duplicateWarningAccepted: true;
+	selectedPaymentIds?: string[] | undefined;
+	applicantAuthorityDocument?: string | null | undefined;
+};
 
-export const taxPaymentSelectionPayloadSchema = z
+export const taxPaymentSelectionPayloadSchema: z.ZodType<TaxPaymentSelectionPayload> = z
 	.object({
 		selectedPaymentIds: z.array(z.string().uuid()).min(1).max(200),
 	})
 	.strict();
 
-export type TaxPaymentSelectionPayload = z.infer<
-	typeof taxPaymentSelectionPayloadSchema
->;
+export type TaxPaymentSelectionPayload = { selectedPaymentIds: string[]; };
 
 export const anesthesiaDoseRowSchema = z.object({
 	time: z.string().trim().min(1).max(40),
@@ -300,7 +376,12 @@ export const clinicalToothStatusSchema = z.enum([
 
 export type ClinicalToothStatus = z.infer<typeof clinicalToothStatusSchema>;
 
-export const canonicalClinicalToothStatusSchema =
+export type CanonicalClinicalToothStatus = "Healthy" | "Caries" | "Pulpitis" | "Periodontitis" | "Filled" | "Crown" | "Planned_Crown" | "Implant" | "Planned_Implant" | "Missing" | "Retained" | "Root";
+export type CanonicalClinicalToothStatusInput = "planned" | "other" | "Healthy" | "Caries" | "Pulpitis" | "Periodontitis" | "Filled"
+	| "Crown" | "Planned_Crown" | "Implant" | "Planned_Implant" | "Missing" | "Retained" | "Root" | "sound" | "watch" | "caries"
+	| "pulpitis_periodontitis" | "periodontal" | "prosthetic" | "implant" | "orthodontic" | "extraction" | "missing" | "completed";
+
+export const canonicalClinicalToothStatusSchema: z.ZodType<CanonicalClinicalToothStatus, z.ZodTypeDef, CanonicalClinicalToothStatusInput> =
 	clinicalToothStatusSchema.transform((status) =>
 		toCanonicalToothState(status),
 	);
@@ -344,7 +425,23 @@ export const clinicalToothRowSchema = z.preprocess(
 
 export type ClinicalToothRow = z.infer<typeof clinicalToothRowSchema>;
 
-export const clinicalToothRowsSchema = z
+export type ClinicalToothRows = {
+	status: "planned" | "other" | "Healthy" | "Caries" | "Pulpitis" | "Periodontitis" | "Filled" | "Crown" | "Planned_Crown" | "Implant"
+		| "Planned_Implant" | "Missing" | "Retained" | "Root" | "sound" | "watch" | "caries" | "pulpitis_periodontitis" | "periodontal"
+		| "prosthetic" | "implant" | "orthodontic" | "extraction" | "missing" | "completed";
+	toothOrArea: string;
+	surfaces: ("occlusal" | "mesial" | "distal" | "buccal" | "lingual" | "palatal" | "incisal" | "root" | "implant_site" | "not_applicable")[];
+	visualRegionNote: string;
+	indication: string;
+	plannedAction: string;
+	prognosis?: string | null | undefined;
+	periodontalStatus?: string | null | undefined;
+	implantOrProstheticNotes?: string | null | undefined;
+	orthodonticNotes?: string | null | undefined;
+}[];
+export type ClinicalToothRowsInput = unknown[];
+
+export const clinicalToothRowsSchema: z.ZodType<ClinicalToothRows, z.ZodTypeDef, ClinicalToothRowsInput> = z
 	.array(clinicalToothRowSchema)
 	.min(1)
 	.max(64);
@@ -375,36 +472,68 @@ export function isValidFdiToothNumber(value: unknown): value is number {
 	);
 }
 
-export const fdiToothNumberSchema = z
+export type FdiToothNumber = number;
+
+export const fdiToothNumberSchema: z.ZodType<FdiToothNumber> = z
 	.number()
 	.int()
 	.refine((value) => VALID_FDI_TOOTH_NUMBERS.has(value), {
 		message: FDI_TOOTH_NUMBER_MESSAGE,
 	});
 
-export const prescriptionMedicationRowSchema = z.object({
+export const prescriptionMedicationRowSchema: z.ZodType<PrescriptionMedicationRow> = z.object({
 	medication: z.string().trim().min(1).max(160),
 	dosage: z.string().trim().min(1).max(160),
 	instructions: z.string().trim().min(1).max(300),
 	duration: z.string().trim().min(1).max(120),
 }).strict();
 
-export type PrescriptionMedicationRow = z.infer<
-	typeof prescriptionMedicationRowSchema
->;
+export type PrescriptionMedicationRow = { medication: string; dosage: string; instructions: string; duration: string; };
 
-export const prescriptionMedicationPayloadSchema = z.object({
+export const prescriptionMedicationPayloadSchema: z.ZodType<PrescriptionMedicationPayload, z.ZodTypeDef, PrescriptionMedicationPayloadInput> = z.object({
 	clinicalToothRows: clinicalToothRowsSchema,
 	medications: z.array(prescriptionMedicationRowSchema).min(1).max(10),
 	safetyNotes: z.array(z.string().trim().min(1).max(240)).min(1).max(8),
 	urgentContactReason: z.string().trim().min(1).max(300),
 }).strict();
 
-export type PrescriptionMedicationPayload = z.infer<
-	typeof prescriptionMedicationPayloadSchema
->;
+export type PrescriptionMedicationPayload = {
+	clinicalToothRows: {
+		status: "planned" | "other" | "Healthy" | "Caries" | "Pulpitis" | "Periodontitis" | "Filled" | "Crown" | "Planned_Crown" | "Implant"
+			| "Planned_Implant" | "Missing" | "Retained" | "Root" | "sound" | "watch" | "caries" | "pulpitis_periodontitis" | "periodontal"
+			| "prosthetic" | "implant" | "orthodontic" | "extraction" | "missing" | "completed";
+		toothOrArea: string;
+		surfaces: ("occlusal" | "mesial" | "distal" | "buccal" | "lingual" | "palatal" | "incisal" | "root" | "implant_site" | "not_applicable")[];
+		visualRegionNote: string;
+		indication: string;
+		plannedAction: string;
+		prognosis?: string | null | undefined;
+		periodontalStatus?: string | null | undefined;
+		implantOrProstheticNotes?: string | null | undefined;
+		orthodonticNotes?: string | null | undefined;
+	}[];
+	medications: {
+		medication: string;
+		dosage: string;
+		instructions: string;
+		duration: string;
+	}[];
+	safetyNotes: string[];
+	urgentContactReason: string;
+};
+export type PrescriptionMedicationPayloadInput = {
+	clinicalToothRows: unknown[];
+	medications: {
+		medication: string;
+		dosage: string;
+		instructions: string;
+		duration: string;
+	}[];
+	safetyNotes: string[];
+	urgentContactReason: string;
+};
 
-export const labWorkOrderPayloadSchema = z.object({
+export const labWorkOrderPayloadSchema: z.ZodType<LabWorkOrderPayload, z.ZodTypeDef, LabWorkOrderPayloadInput> = z.object({
 	clinicalToothRows: clinicalToothRowsSchema,
 	workType: z.string().trim().min(1).max(160),
 	teethOrArea: z.string().trim().min(1).max(160),
@@ -415,7 +544,39 @@ export const labWorkOrderPayloadSchema = z.object({
 	technicianNotes: z.string().trim().max(800).nullable().optional(),
 }).strict();
 
-export type LabWorkOrderPayload = z.infer<typeof labWorkOrderPayloadSchema>;
+export type LabWorkOrderPayload = {
+	teethOrArea: string;
+	clinicalToothRows: {
+		status: "planned" | "other" | "Healthy" | "Caries" | "Pulpitis" | "Periodontitis" | "Filled" | "Crown" | "Planned_Crown" | "Implant"
+			| "Planned_Implant" | "Missing" | "Retained" | "Root" | "sound" | "watch" | "caries" | "pulpitis_periodontitis" | "periodontal"
+			| "prosthetic" | "implant" | "orthodontic" | "extraction" | "missing" | "completed";
+		toothOrArea: string;
+		surfaces: ("occlusal" | "mesial" | "distal" | "buccal" | "lingual" | "palatal" | "incisal" | "root" | "implant_site" | "not_applicable")[];
+		visualRegionNote: string;
+		indication: string;
+		plannedAction: string;
+		prognosis?: string | null | undefined;
+		periodontalStatus?: string | null | undefined;
+		implantOrProstheticNotes?: string | null | undefined;
+		orthodonticNotes?: string | null | undefined;
+	}[];
+	workType: string;
+	material: string;
+	shade: string;
+	source: string;
+	deadline: string;
+	technicianNotes?: string | null | undefined;
+};
+export type LabWorkOrderPayloadInput = {
+	teethOrArea: string;
+	clinicalToothRows: unknown[];
+	workType: string;
+	material: string;
+	shade: string;
+	source: string;
+	deadline: string;
+	technicianNotes?: string | null | undefined;
+};
 
 // ─── SSOT RE-EXPORTS FROM CANONICAL LAB MODULE (MANDATE 8bf) ─────────────────
 export {

@@ -7,7 +7,8 @@
  * - При выходе восстанавливается боевая сессия врача.
  */
 
-import type { Appointment, StaffRole } from "@dental/shared";
+import { generateUuidV7, type Appointment, type StaffRole } from "@dental/shared";
+import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import {
 	DEMO_DOCTOR_1_ID,
 	DEMO_DOCTOR_ORTHOPEDIST_ID,
@@ -326,7 +327,10 @@ export function simulateDemoAppointmentStatusChange(
 					`/api/appointments/${encodeURIComponent(appointmentId)}/status`,
 					{
 						method: "PATCH",
-						headers: { "Content-Type": "application/json" },
+						headers: denteClinicalMutationHeaders({
+							"Content-Type": "application/json",
+							"Idempotency-Key": generateUuidV7(),
+						}),
 						body: JSON.stringify({ status: newStatus }),
 					},
 				);
@@ -372,7 +376,10 @@ export function simulateDemoToothClick(
 					`/api/patients/${encodeURIComponent(patientId)}/tooth-states/batch`,
 					{
 						method: "POST",
-						headers: { "Content-Type": "application/json" },
+						headers: denteClinicalMutationHeaders({
+							"Content-Type": "application/json",
+							"Idempotency-Key": generateUuidV7(),
+						}),
 						body: JSON.stringify({
 							toothNumbers: [toothNumber],
 							state: patch.state || "caries",
@@ -570,11 +577,10 @@ export function switchDemoRole(
 					try {
 						const res = await window.fetch("/api/demo/switch-role", {
 							method: "POST",
-							headers: {
+							headers: denteClinicalMutationHeaders({
 								"Content-Type": "application/json",
-								"x-dente-clinic-token": clinicToken,
-								"x-dente-staff-token": staffToken,
-							},
+								"Idempotency-Key": generateUuidV7(),
+							}),
 							body: JSON.stringify({ role: roleKey }),
 						});
 						if (!res.ok) {

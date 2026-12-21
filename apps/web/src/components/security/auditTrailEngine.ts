@@ -4,5 +4,5 @@
  * Сохраняет 100% обратную совместимость публичного API.
  */
 
-export * from './auditTrail';
-export type * from './auditTrail';
+export * from "./auditTrail/index";
+export type * from "./auditTrail/index";

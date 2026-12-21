@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ClinicalToothRows, ClinicalToothRowsInput } from "./installmentAndLabOrderSchemas.js";
 import { clinicalToothRowsSchema } from "./installmentAndLabOrderSchemas.js";
 import { documentDateLikeStringSchema } from "./speechProviderSchemas.js";
 import { nonNegativeMoneyRubSchema } from "../money.js";
@@ -100,7 +101,7 @@ export type PhotoVideoConsentMaterial = z.infer<
 	typeof photoVideoConsentMaterialSchema
 >;
 
-export const photoVideoConsentPayloadSchema = z.object({
+export const photoVideoConsentPayloadSchema: z.ZodType<PhotoVideoConsentPayload> = z.object({
 	clinicalRecordUse: z.literal(true),
 	labTransferAllowed: z.boolean(),
 	colleagueConsultationAllowed: z.boolean(),
@@ -113,9 +114,18 @@ export const photoVideoConsentPayloadSchema = z.object({
 	scopeNotes: z.string().trim().max(800).nullable().optional(),
 }).strict();
 
-export type PhotoVideoConsentPayload = z.infer<
-	typeof photoVideoConsentPayloadSchema
->;
+export type PhotoVideoConsentPayload = {
+	clinicalRecordUse: true;
+	labTransferAllowed: boolean;
+	colleagueConsultationAllowed: boolean;
+	educationUseAllowed: boolean;
+	marketingUseAllowed: boolean;
+	recognizablePublicationAllowed: boolean;
+	materials: ("intraoral_photo" | "face_photo" | "video" | "xray" | "cbct" | "scan" | "other")[];
+	anonymizationRequired: true;
+	revocationChannel: string;
+	scopeNotes?: string | null | undefined;
+};
 
 export const xrayCbctReferralStudyTypeSchema = z.enum([
 	"rvg",
@@ -150,7 +160,7 @@ export type XrayCbctReferralPregnancyStatus = z.infer<
 	typeof xrayCbctReferralPregnancyStatusSchema
 >;
 
-export const xrayCbctReferralPayloadSchema = z.object({
+export const xrayCbctReferralPayloadSchema: z.ZodType<XrayCbctReferralPayload, z.ZodTypeDef, XrayCbctReferralPayloadInput> = z.object({
 	studyType: xrayCbctReferralStudyTypeSchema,
 	clinicalToothRows: clinicalToothRowsSchema,
 	area: z.string().trim().min(1).max(200),
@@ -166,11 +176,38 @@ export const xrayCbctReferralPayloadSchema = z.object({
 	dueDate: z.string().trim().max(80).nullable().optional(),
 }).strict();
 
-export type XrayCbctReferralPayload = z.infer<
-	typeof xrayCbctReferralPayloadSchema
->;
+export type XrayCbctReferralPayload = {
+	studyType: "cbct" | "other" | "rvg" | "opg" | "trg" | "tmj" | "sinus" | "photo_protocol";
+	clinicalToothRows: ClinicalToothRows;
+	area: string;
+	clinicalQuestion: string;
+	indication: string;
+	pregnancyStatus: "unknown" | "not_applicable" | "denied" | "possible" | "confirmed";
+	safetyNotes: string;
+	priority: "routine" | "urgent";
+	includeDicomExport: boolean;
+	includeRadiologistReport: boolean;
+	requestedBy: string;
+	recipientClinic?: string | null | undefined;
+	dueDate?: string | null | undefined;
+};
+export type XrayCbctReferralPayloadInput = {
+	studyType: "cbct" | "other" | "rvg" | "opg" | "trg" | "tmj" | "sinus" | "photo_protocol";
+	clinicalToothRows: ClinicalToothRowsInput;
+	area: string;
+	clinicalQuestion: string;
+	indication: string;
+	pregnancyStatus: "unknown" | "not_applicable" | "denied" | "possible" | "confirmed";
+	safetyNotes: string;
+	priority: "routine" | "urgent";
+	includeDicomExport: boolean;
+	includeRadiologistReport: boolean;
+	requestedBy: string;
+	recipientClinic?: string | null | undefined;
+	dueDate?: string | null | undefined;
+};
 
-export const medicalDocumentReleaseReceiptPayloadSchema = z.object({
+export const medicalDocumentReleaseReceiptPayloadSchema: z.ZodType<MedicalDocumentReleaseReceiptPayload> = z.object({
 	sourceRequestDocumentId: z.string().uuid(),
 	recipientFullName: z.string().trim().min(1).max(240),
 	recipientIdentityDocument: z.string().trim().min(1).max(240),
@@ -192,11 +229,22 @@ export const medicalDocumentReleaseReceiptPayloadSchema = z.object({
 	thirdPartyDataChecked: z.literal(true),
 }).strict();
 
-export type MedicalDocumentReleaseReceiptPayload = z.infer<
-	typeof medicalDocumentReleaseReceiptPayloadSchema
->;
+export type MedicalDocumentReleaseReceiptPayload = {
+	sourceRequestDocumentId: string;
+	recipientFullName: string;
+	recipientIdentityDocument: string;
+	recipientAuthority: string;
+	releaseChannel: "other" | "paper" | "pdf" | "dicom_archive" | "secure_link" | "physical_media";
+	documentTypes: string[];
+	deliveredAt: string;
+	deliveryProtectionNote: string;
+	thirdPartyDataChecked: true;
+	periodStart?: string | null | undefined;
+	periodEnd?: string | null | undefined;
+	accessExpiresAt?: string | null | undefined;
+};
 
-export const medicalRecordExtractPayloadSchema = z.object({
+export const medicalRecordExtractPayloadSchema: z.ZodType<MedicalRecordExtractPayload, z.ZodTypeDef, MedicalRecordExtractPayloadInput> = z.object({
 	periodStart: z.string().trim().min(1).max(40),
 	periodEnd: z.string().trim().min(1).max(40),
 	sourceVisitIds: z.array(z.string().trim().min(1).max(120)).min(1).max(20),
@@ -214,13 +262,44 @@ export const medicalRecordExtractPayloadSchema = z.object({
 	thirdPartyDataChecked: z.literal(true),
 }).strict();
 
-export type MedicalRecordExtractPayload = z.infer<
-	typeof medicalRecordExtractPayloadSchema
->;
+export type MedicalRecordExtractPayload = {
+	clinicalToothRows: ClinicalToothRows;
+	recipientFullName: string;
+	recipientAuthority: string;
+	periodStart: string;
+	periodEnd: string;
+	thirdPartyDataChecked: true;
+	sourceVisitIds: string[];
+	complaintAndAnamnesis: string;
+	objectiveStatus: string;
+	diagnosis: string;
+	treatmentProvided: string;
+	recommendations: string;
+	doctorFullName: string;
+	issuedAt: string;
+	preparedFromSignedMedicalRecords: true;
+};
+export type MedicalRecordExtractPayloadInput = {
+	clinicalToothRows: ClinicalToothRowsInput;
+	recipientFullName: string;
+	recipientAuthority: string;
+	periodStart: string;
+	periodEnd: string;
+	thirdPartyDataChecked: true;
+	sourceVisitIds: string[];
+	complaintAndAnamnesis: string;
+	objectiveStatus: string;
+	diagnosis: string;
+	treatmentProvided: string;
+	recommendations: string;
+	doctorFullName: string;
+	issuedAt: string;
+	preparedFromSignedMedicalRecords: true;
+};
 
 export type OutpatientMedicalCard025uPayload = DentalMedicalCard043uPayload;
 
-export const structuredAnamnesisSchema = z.object({
+export const structuredAnamnesisSchema: z.ZodType<StructuredAnamnesis> = z.object({
 	narrative: z.string().trim().max(4000).nullable().optional(),
 	allergyStatus: z.string().trim().max(500).nullable().optional(),
 	currentMedications: z.string().trim().max(1000).nullable().optional(),
@@ -232,9 +311,19 @@ export const structuredAnamnesisSchema = z.object({
 	generalHealthNotes: z.string().trim().max(2000).nullable().optional(),
 }).strict();
 
-export type StructuredAnamnesis = z.infer<typeof structuredAnamnesisSchema>;
+export type StructuredAnamnesis = {
+	pregnancyStatus?: string | null | undefined;
+	narrative?: string | null | undefined;
+	allergyStatus?: string | null | undefined;
+	currentMedications?: string | null | undefined;
+	chronicDiseases?: string | null | undefined;
+	anticoagulants?: string | null | undefined;
+	infectiousDiseases?: string | null | undefined;
+	pastDentalHistory?: string | null | undefined;
+	generalHealthNotes?: string | null | undefined;
+};
 
-export const dentalMedicalCard043uOrganizationSchema = z.object({
+export const dentalMedicalCard043uOrganizationSchema: z.ZodType<DentalMedicalCard043uOrganization> = z.object({
 	fullName: z.string().trim().min(1).max(240),
 	shortName: z.string().trim().max(160).nullable(),
 	address: z.string().trim().max(240).nullable(),
@@ -246,11 +335,19 @@ export const dentalMedicalCard043uOrganizationSchema = z.object({
 	licenseAuthority: z.string().trim().max(240).nullable(),
 }).strict();
 
-export type DentalMedicalCard043uOrganization = z.infer<
-	typeof dentalMedicalCard043uOrganizationSchema
->;
+export type DentalMedicalCard043uOrganization = {
+	fullName: string;
+	shortName: string | null;
+	address: string | null;
+	phone: string | null;
+	ogrn: string | null;
+	inn: string | null;
+	licenseNumber: string | null;
+	licenseIssueDate: string | null;
+	licenseAuthority: string | null;
+};
 
-export const dentalMedicalCard043uPatientSchema = z.object({
+export const dentalMedicalCard043uPatientSchema: z.ZodType<DentalMedicalCard043uPatient> = z.object({
 	fullName: z.string().trim().min(1).max(160),
 	birthDate: z.string().trim().max(32).nullable(),
 	sex: z.string().trim().max(32).nullable(),
@@ -261,19 +358,24 @@ export const dentalMedicalCard043uPatientSchema = z.object({
 	medicalCardNumber: z.string().trim().max(64).nullable(),
 }).strict();
 
-export type DentalMedicalCard043uPatient = z.infer<
-	typeof dentalMedicalCard043uPatientSchema
->;
+export type DentalMedicalCard043uPatient = {
+	fullName: string;
+	address: string | null;
+	phone: string | null;
+	birthDate: string | null;
+	sex: string | null;
+	documentSeriesNumber: string | null;
+	snils: string | null;
+	medicalCardNumber: string | null;
+};
 
-export const dentalMedicalCard043uDoctorSchema = z.object({
+export const dentalMedicalCard043uDoctorSchema: z.ZodType<DentalMedicalCard043uDoctor> = z.object({
 	fullName: z.string().trim().min(1).max(160),
 	specialty: z.string().trim().max(120).nullable(),
 	position: z.string().trim().max(120).nullable(),
 }).strict();
 
-export type DentalMedicalCard043uDoctor = z.infer<
-	typeof dentalMedicalCard043uDoctorSchema
->;
+export type DentalMedicalCard043uDoctor = { fullName: string; specialty: string | null; position: string | null; };
 
 export const dentalMedicalCard043uPayloadSchema = z.object({
 	formNumber: z.literal("043/у"),
@@ -309,6 +411,9 @@ export const dentalMedicalCard043uPayloadSchema = z.object({
 export type DentalMedicalCard043uPayload = z.infer<
 	typeof dentalMedicalCard043uPayloadSchema
 >;
+export type DentalMedicalCard043uPayloadInput = z.input<
+	typeof dentalMedicalCard043uPayloadSchema
+>;
 
 export const medicalRecordCopyRequestFormatSchema = z.enum([
 	"paper",
@@ -323,7 +428,7 @@ export type MedicalRecordCopyRequestFormat = z.infer<
 	typeof medicalRecordCopyRequestFormatSchema
 >;
 
-export const medicalRecordCopyRequestPayloadSchema = z.object({
+export const medicalRecordCopyRequestPayloadSchema: z.ZodType<MedicalRecordCopyRequestPayload> = z.object({
 	requestedDocumentTypes: z
 		.array(z.string().trim().min(1).max(180))
 		.min(1)
@@ -348,9 +453,22 @@ export const medicalRecordCopyRequestPayloadSchema = z.object({
 	thirdPartyDataExclusionAcknowledged: z.literal(true),
 }).strict();
 
-export type MedicalRecordCopyRequestPayload = z.infer<
-	typeof medicalRecordCopyRequestPayloadSchema
->;
+export type MedicalRecordCopyRequestPayload = {
+	recipientFullName: string;
+	recipientIdentityDocument: string;
+	recipientAuthority: string;
+	requestedDocumentTypes: string[];
+	requestedFormat: "other" | "paper" | "pdf" | "dicom_archive" | "secure_link" | "physical_media";
+	requestedAt: string;
+	contactForDelivery: string;
+	includeDicomSourceData: boolean;
+	identityVerified: true;
+	thirdPartyDataExclusionAcknowledged: true;
+	periodStart?: string | null | undefined;
+	periodEnd?: string | null | undefined;
+	representativeAuthorityDocument?: string | null | undefined;
+	specialInstructions?: string | null | undefined;
+};
 
 export const postVisitCareTopicSchema = z.enum([
 	"extraction",
@@ -372,7 +490,7 @@ export const postVisitCareTopicSchema = z.enum([
 
 export type PostVisitCareTopic = z.infer<typeof postVisitCareTopicSchema>;
 
-export const postVisitRecommendationsPayloadSchema = z.object({
+export const postVisitRecommendationsPayloadSchema: z.ZodType<PostVisitRecommendationsPayload> = z.object({
 	careTopic: postVisitCareTopicSchema,
 	procedureName: z.string().trim().min(1).max(500),
 	toothOrArea: z.string().trim().min(1).max(240),
@@ -404,11 +522,28 @@ export const postVisitRecommendationsPayloadSchema = z.object({
 	safeForTelegramSending: z.literal(true),
 }).strict();
 
-export type PostVisitRecommendationsPayload = z.infer<
-	typeof postVisitRecommendationsPayloadSchema
->;
+export type PostVisitRecommendationsPayload = {
+	doctorFullName: string;
+	careTopic: "other" | "extraction" | "implantation" | "surgery_aftercare" | "fixation_aftercare" | "filling_restoration" | "endo"
+		| "surgery" | "local_anesthesia" | "hygiene" | "prosthetics" | "orthodontics" | "periodontology" | "whitening" | "retention";
+	procedureName: string;
+	toothOrArea: string;
+	performedAt: string;
+	allowedAfter: string[];
+	temporaryRestrictions: string[];
+	medicationAndRinsePlan: string[];
+	hygieneInstructions: string[];
+	nutritionInstructions: string[];
+	urgentWarningSigns: string[];
+	clinicContactInstruction: string;
+	telegramSummary: string;
+	patientReceivedPrintedCopy: true;
+	patientUnderstandsUrgentSigns: true;
+	safeForTelegramSending: true;
+	plannedFollowUpAt?: string | null | undefined;
+};
 
-export const treatmentPlanPayloadSchema = z.object({
+export const treatmentPlanPayloadSchema: z.ZodType<TreatmentPlanPayload, z.ZodTypeDef, TreatmentPlanPayloadInput> = z.object({
 	clinicalReason: z.string().trim().min(1).max(700),
 	diagnosisSummary: z.string().trim().min(1).max(700),
 	teethOrArea: z.string().trim().min(1).max(240),
@@ -450,7 +585,60 @@ export const treatmentPlanPayloadSchema = z.object({
 	customHygieneTextOverride: z.string().trim().max(4000).nullable().optional(),
 }).strict();
 
-export type TreatmentPlanPayload = z.infer<typeof treatmentPlanPayloadSchema>;
+export type TreatmentPlanPayload = {
+	clinicalToothRows: ClinicalToothRows;
+	clinicalReason: string;
+	diagnosisSummary: string;
+	teethOrArea: string;
+	treatmentGoals: string[];
+	plannedStages: {
+		stageName: string;
+		plannedServices: string;
+		plannedTiming: string;
+		clinicalNotes?: string | null | undefined;
+		estimatedAmountRub?: number | null | undefined;
+	}[];
+	estimatedTotalRub: number;
+	alternatives: string[];
+	risksAndLimitations: string[];
+	plannedAt: string;
+	patientQuestionsAnswered: true;
+	planRequiresSeparateConsent: true;
+	planRequiresNewApprovalOnChange: true;
+	doctorFullName?: string | null | undefined;
+	prognosisAndLimits?: string | null | undefined;
+	controlPlan?: string | null | undefined;
+	patientFriendlyExplanation?: string | null | undefined;
+	patientHygieneAdvice?: string | null | undefined;
+	customHygieneTextOverride?: string | null | undefined;
+};
+export type TreatmentPlanPayloadInput = {
+	clinicalToothRows: ClinicalToothRowsInput;
+	clinicalReason: string;
+	diagnosisSummary: string;
+	teethOrArea: string;
+	treatmentGoals: string[];
+	plannedStages: {
+		stageName: string;
+		plannedServices: string;
+		plannedTiming: string;
+		clinicalNotes?: string | null | undefined;
+		estimatedAmountRub?: number | null | undefined;
+	}[];
+	estimatedTotalRub: number;
+	alternatives: string[];
+	risksAndLimitations: string[];
+	plannedAt: string;
+	patientQuestionsAnswered: true;
+	planRequiresSeparateConsent: true;
+	planRequiresNewApprovalOnChange: true;
+	doctorFullName?: string | null | undefined;
+	prognosisAndLimits?: string | null | undefined;
+	controlPlan?: string | null | undefined;
+	patientFriendlyExplanation?: string | null | undefined;
+	patientHygieneAdvice?: string | null | undefined;
+	customHygieneTextOverride?: string | null | undefined;
+};
 
 export const treatmentPlanAcceptanceVariantSchema = z.enum([
 	"urgent",
@@ -503,11 +691,58 @@ export const treatmentPlanAcceptancePayloadSchema = z.object({
 	revisionRequiresNewApproval: z.literal(true),
 }).strict();
 
-export type TreatmentPlanAcceptancePayload = z.infer<
-	typeof treatmentPlanAcceptancePayloadSchema
->;
+export type TreatmentPlanAcceptancePayload = {
+	clinicalToothRows: ClinicalToothRows;
+	doctorFullName: string;
+	diagnosisSummary: string;
+	teethOrArea: string;
+	estimatedTotalRub: number;
+	risksAndLimitations: string[];
+	patientQuestionsAnswered: true;
+	selectedVariant: "other" | "urgent" | "standard" | "optimal" | "staged" | "maintenance";
+	clinicalGoal: string;
+	acceptedStages: {
+		stageName: string;
+		plannedServices: string;
+		plannedTiming: string;
+		estimatedAmountRub?: number | null | undefined;
+	}[];
+	estimateValidUntil: string;
+	paymentTerms: string;
+	rejectedAlternatives: string[];
+	warrantyAndControlTerms: string;
+	acceptedAt: string;
+	patientUnderstandsAlternatives: true;
+	patientUnderstandsCostMayChange: true;
+	revisionRequiresNewApproval: true;
+};
+export type TreatmentPlanAcceptancePayloadInput = {
+	clinicalToothRows: ClinicalToothRowsInput;
+	doctorFullName: string;
+	diagnosisSummary: string;
+	teethOrArea: string;
+	estimatedTotalRub: number;
+	risksAndLimitations: string[];
+	patientQuestionsAnswered: true;
+	selectedVariant: "other" | "urgent" | "standard" | "optimal" | "staged" | "maintenance";
+	clinicalGoal: string;
+	acceptedStages: {
+		stageName: string;
+		plannedServices: string;
+		plannedTiming: string;
+		estimatedAmountRub?: number | null | undefined;
+	}[];
+	estimateValidUntil: string;
+	paymentTerms: string;
+	rejectedAlternatives: string[];
+	warrantyAndControlTerms: string;
+	acceptedAt: string;
+	patientUnderstandsAlternatives: true;
+	patientUnderstandsCostMayChange: true;
+	revisionRequiresNewApproval: true;
+};
 
-export const visitAttendanceCertificatePayloadSchema = z.object({
+export const visitAttendanceCertificatePayloadSchema: z.ZodType<VisitAttendanceCertificatePayload> = z.object({
 	attendedAtStart: documentDateLikeStringSchema,
 	attendedAtEnd: documentDateLikeStringSchema,
 	purpose: z.string().trim().min(1).max(240),
@@ -519,9 +754,17 @@ export const visitAttendanceCertificatePayloadSchema = z.object({
 	notSickLeaveAcknowledged: z.literal(true),
 }).strict();
 
-export type VisitAttendanceCertificatePayload = z.infer<
-	typeof visitAttendanceCertificatePayloadSchema
->;
+export type VisitAttendanceCertificatePayload = {
+	issuedAt: string;
+	attendedAtStart: string;
+	attendedAtEnd: string;
+	purpose: string;
+	signedByFullName: string;
+	signedByRole: string;
+	diagnosisDisclosureExcluded: true;
+	notSickLeaveAcknowledged: true;
+	recipientOrganization?: string | null | undefined;
+};
 
 export const paymentRefundCorrectionActionSchema = z.enum([
 	"full_refund",

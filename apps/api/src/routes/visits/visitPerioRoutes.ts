@@ -241,14 +241,4 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 		handler: async ({ principal, organizationId, tx, req, reply }) =>
 			postHandler(principal, organizationId, tx, req, reply),
 	});
-
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/visits/:visitId/perio",
-		permission: "clinical.write",
-		idempotency: "optional_header",
-		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, tx, req, reply }) =>
-			postHandler(principal, organizationId, tx, req, reply),
-	});
 }

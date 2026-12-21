@@ -1,6 +1,6 @@
 import type React from "react";
 import "./warrantyPassport.css";
-import type { CompletedTreatmentStage, WarrantyPassportModalProps } from "./warrantyPassport";
+import type { CompletedTreatmentStage, WarrantyPassportModalProps } from "./warrantyPassport/index";
 import {
 	detectCategoryFromServiceTitle,
 	mapCompletedStagesToWarrantyItems,
@@ -9,7 +9,7 @@ import {
 	WarrantyItemsStep,
 	WarrantyPreviewPrint,
 	WarrantySignatureStep,
-} from "./warrantyPassport";
+} from "./warrantyPassport/index";
 import { WarrantyModalTabs } from "./warrantyPassport/modalParts/WarrantyModalTabs";
 import { WarrantyModalFooter } from "./warrantyPassport/modalParts/WarrantyModalFooter";
 import { ResponsiveModalSurface } from "../ui";

@@ -142,7 +142,7 @@ export function loadDocumentPaymentSelectionStore(
 		}
 		return { version: 1, selections };
 	} catch (error) {
-		logger.error("Failed to load signature draft", error);
+		logger.error("Failed to load document payment selection store", error);
 		// Document payment selection is local operator convenience; read failures are safe to ignore.
 		return emptyDocumentPaymentSelectionStore();
 	}
