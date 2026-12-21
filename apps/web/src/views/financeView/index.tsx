@@ -15,7 +15,8 @@ import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqAp
 import { FinanceToolbarMenu } from "../../components/finance/toolbar/FinanceToolbarMenu";
 import { CashShiftJournalView } from "../../components/shift/CashShiftJournalView";
 import type { FinanceViewComponentProps } from "./types";
-import { useFinanceView } from "./useFinanceView";
+import { resolveActiveClinicQueryOrgId } from "../../lib/query/index.js";
+import { clearPendingCheckoutStorage, useFinanceView } from "./useFinanceView";
 
 export function FinanceView(rawProps?: FinanceViewComponentProps) {
 	const s = useFinanceView(rawProps);
@@ -35,14 +36,16 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 			? "cashbox"
 			: activeTab;
 
+	const activeOrgId =
+		s.dashboard?.clinicSettings?.profile?.organizationId?.trim() ||
+		resolveActiveClinicQueryOrgId();
+
 	return (
 		<div className="finance-panel border-0 bg-transparent p-0 shadow-none pb-32 max-sm:pb-48 max-w-full min-w-0 overflow-x-hidden" id="finance">
 			<FinanceOperationsToolbar
 				pendingCheckout={s.pendingCheckout}
 				onResetPendingCheckout={() => {
-					sessionStorage.removeItem("dente_pending_checkout");
-					localStorage.removeItem("dente_pending_checkout");
-					s.setPendingCheckout(null);
+					clearPendingCheckoutStorage(s.setPendingCheckout, () => {}, activeOrgId);
 				}}
 				effectivePatient={s.effectivePatient}
 				effectiveBillingSummary={s.effectiveBillingSummary}
@@ -117,8 +120,11 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 				<div className="pt-2">
 					<CashShiftJournalView
 						clinicName={s.dashboard?.clinicSettings?.profile?.clinicName ?? s.dashboard?.clinicName}
+						clinicInn={s.dashboard?.clinicSettings?.profile?.inn ?? undefined}
+						clinicAddress={s.dashboard?.clinicSettings?.profile?.address ?? undefined}
+						clinicTimezone={s.dashboard?.clinicSettings?.profile?.timezone ?? undefined}
 						cashierFullName={s.paymentFiscalCashierName}
-						onOpenShiftCloseModal={() => s.handleCloseShift()}
+						onOpenShiftCloseModal={() => s.setIsCashShiftOpen(true)}
 						onOpenNewShift={() => s.handleOpenShift()}
 					/>
 				</div>

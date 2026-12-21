@@ -170,6 +170,9 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 
 	const [activeTab, setActiveTab] = useState<CashRegisterStudioTab>(normalizedTab);
 	const [isShiftActive, setIsShiftActive] = useState<boolean>(initialShiftOpen);
+	useEffect(() => {
+		setIsShiftActive(initialShiftOpen);
+	}, [initialShiftOpen]);
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [isCopied, setIsCopied] = useState<boolean>(false);

@@ -13,10 +13,11 @@
  */
 
 import { kopecksToRub, rubToKopecks } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 
 export type ShiftStatus = "open" | "closed" | "suspended";
 export type TenderType = "cash" | "card" | "sbp" | "deposit";
-export type OfdDeliveryStatus = "delivered" | "pending" | "error";
+export type OfdDeliveryStatus = "delivered" | "pending" | "error" | "not_fiscalized";
 
 export interface TenderRevenueKopecks {
 	readonly cashKopecks: number;
@@ -47,6 +48,10 @@ export interface CashShiftRecord {
 	readonly cashierId: string;
 	readonly cashierFullName: string;
 	readonly clinicLegalName: string;
+	readonly clinicAddress?: string | undefined;
+	readonly clinicInn?: string | undefined;
+	readonly kktSerialNumber?: string | undefined;
+	readonly fnSerialNumber?: string | undefined;
 	readonly cashboxModel: string;
 	readonly initialChangeFundKopecks: number;
 	readonly revenue: TenderRevenueKopecks;
@@ -128,16 +133,23 @@ export function calculateEncashmentKopecks(
 	return Math.max(0, countedCashKopecks - Math.max(0, retainedChangeFundKopecks));
 }
 
+export function formatOfdDeliveryStatusRu(status: OfdDeliveryStatus): string {
+	if (status === "delivered") return "Доставлен в ОФД ✓";
+	if (status === "error") return "Ошибка передачи в ОФД";
+	if (status === "not_fiscalized") return "Не фискализировано";
+	return "Ожидает подтверждения ОФД";
+}
+
 /**
  * Synthesizes a clean Z-Report printable contract from a closed shift.
  */
 export function buildZReportPrintData(shift: CashShiftRecord): ZReportPrintData {
 	return {
 		clinicLegalName: shift.clinicLegalName,
-		clinicAddress: "г. Москва, ул. Стоматологическая, д. 12, корп. 1",
-		inn: "7701234567",
-		kktSerialNumber: "0010670001234567",
-		fnSerialNumber: "9960440300123456",
+		clinicAddress: shift.clinicAddress?.trim() ?? "",
+		inn: shift.clinicInn?.trim() ?? "",
+		kktSerialNumber: shift.kktSerialNumber?.trim() ?? "",
+		fnSerialNumber: shift.fnSerialNumber?.trim() ?? "",
 		shiftNumber: shift.shiftNumber,
 		zReportNumber: shift.zReportNumber || `Z-${shift.shiftNumber}`,
 		cashierFullName: shift.cashierFullName,
@@ -153,11 +165,8 @@ export function buildZReportPrintData(shift: CashShiftRecord): ZReportPrintData 
 		cashInDrawerClosingRub: kopecksToRub(
 			shift.countedCashKopecks - shift.encashmentKopecks,
 		),
-		ofdStatusRu:
-			shift.ofdStatus === "delivered"
-				? "Доставлен в ОФД ✓"
-				: "Ожидает подтверждения",
-		isFiscalized: true,
+		ofdStatusRu: formatOfdDeliveryStatusRu(shift.ofdStatus),
+		isFiscalized: shift.ofdStatus === "delivered",
 	};
 }
 

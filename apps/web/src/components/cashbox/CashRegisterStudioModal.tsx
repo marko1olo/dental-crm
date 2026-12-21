@@ -105,14 +105,23 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 
 	const state = useCashRegisterStudioState(props);
 
+	const isValidShiftNumber =
+		typeof shiftNumber === "number" && Number.isFinite(shiftNumber) && shiftNumber > 0;
+	const subtitle = state.isShiftActive
+		? isValidShiftNumber
+			? `Смена №${shiftNumber} активна · ${cashierFullName}`
+			: `Смена активна · ${cashierFullName}`
+		: `Смена закрыта · ${cashierFullName}`;
+
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={state.handleClose}
 			title={title}
-			subtitle={state.isShiftActive ? `Смена №${shiftNumber} активна · ${cashierFullName}` : `Смена закрыта · ${cashierFullName}`}
+			subtitle={subtitle}
 			size="xl"
 			mobilePresentation="bottom-sheet"
+			initialFocus="surface"
 			testId={containerTestId}
 			footer={
 				<CashRegisterStudioFooter
@@ -133,7 +142,6 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 			}
 		>
 			<div className="space-y-2">
-				<div tabIndex={-1} autoFocus className="sr-only outline-none" aria-hidden="true" />
 				<CashRegisterStudioHeader
 					isShiftActive={state.isShiftActive}
 					shiftNumber={shiftNumber}

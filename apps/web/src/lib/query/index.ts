@@ -79,6 +79,7 @@ export {
 export {
 	buildPatientsKeysetEndpoint,
 	fetchPatientsKeysetPage,
+	hydratePatientsFromKeysetItems,
 	mergeUniquePatientsById,
 	patientRecordSchema,
 	patientsKeysetEnvelopeSchema,

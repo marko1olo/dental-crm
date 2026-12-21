@@ -34,6 +34,7 @@ export function usePatientWhatsappSend({ patientId, patientPhone, patientName }:
 	const nameHint = (patientName ?? "").trim() || "Пациент";
 	const phoneHint = (patientPhone ?? "").trim();
 	const clinicName = dashboard?.clinicSettings?.profile?.clinicName || "клиника DENTE";
+	const clinicAddress = dashboard?.clinicSettings?.profile?.address ?? null;
 
 	const cleanPhone = useMemo(() => {
 		const raw = (patientPhone ?? "").replace(/\D/g, "");
@@ -46,10 +47,10 @@ export function usePatientWhatsappSend({ patientId, patientPhone, patientName }:
 	}, [pid, dashboard?.appointments, dashboard?.clinicSettings?.staff, dashboard?.todayIso]);
 
 	const applyTemplate = useCallback((type: WhatsappTemplateType) => {
-		const text = getWhatsappTemplateText(type, { nameHint, clinicName, upcomingAppointment });
+		const text = getWhatsappTemplateText(type, { nameHint, clinicName, clinicAddress, upcomingAppointment });
 		setMessage(text); setError(null); setLastOk(null);
 		showToast("Шаблон сообщения применён", "info");
-	}, [clinicName, nameHint, upcomingAppointment]);
+	}, [clinicAddress, clinicName, nameHint, upcomingAppointment]);
 
 	const send = useCallback(async () => {
 		const id = (patientId ?? "").trim();

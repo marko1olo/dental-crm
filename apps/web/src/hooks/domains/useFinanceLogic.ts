@@ -115,15 +115,15 @@ export function useFinanceLogic({
 		setPaymentFeedback,
 	} = useDocumentStore(useShallow((s) => ({ paymentAmount: s.paymentAmount, setPaymentAmount: s.setPaymentAmount, paymentMethod: s.paymentMethod, setPaymentMethod: s.setPaymentMethod, paymentFiscalReceiptNumber: s.paymentFiscalReceiptNumber, setPaymentFiscalReceiptNumber: s.setPaymentFiscalReceiptNumber, paymentFiscalReceiptIssuedAt: s.paymentFiscalReceiptIssuedAt, setPaymentFiscalReceiptIssuedAt: s.setPaymentFiscalReceiptIssuedAt, paymentFiscalFn: s.paymentFiscalFn, setPaymentFiscalFn: s.setPaymentFiscalFn, paymentFiscalFd: s.paymentFiscalFd, setPaymentFiscalFd: s.setPaymentFiscalFd, paymentFiscalFpd: s.paymentFiscalFpd, setPaymentFiscalFpd: s.setPaymentFiscalFpd, paymentFiscalCashierName: s.paymentFiscalCashierName, setPaymentFiscalCashierName: s.setPaymentFiscalCashierName, paymentFiscalReceiptUrl: s.paymentFiscalReceiptUrl, setPaymentFiscalReceiptUrl: s.setPaymentFiscalReceiptUrl, paymentPayerFullName: s.paymentPayerFullName, setPaymentPayerFullName: s.setPaymentPayerFullName, paymentPayerInn: s.paymentPayerInn, setPaymentPayerInn: s.setPaymentPayerInn, paymentPayerBirthDate: s.paymentPayerBirthDate, setPaymentPayerBirthDate: s.setPaymentPayerBirthDate, paymentPayerIdentityDocument: s.paymentPayerIdentityDocument, setPaymentPayerIdentityDocument: s.setPaymentPayerIdentityDocument, paymentPayerRelationship: s.paymentPayerRelationship, setPaymentPayerRelationship: s.setPaymentPayerRelationship, paymentTaxDeductionCode: s.paymentTaxDeductionCode, setPaymentTaxDeductionCode: s.setPaymentTaxDeductionCode, paymentFeedback: s.paymentFeedback, setPaymentFeedback: s.setPaymentFeedback })));
 
-	async function recordPayment() {
+	async function recordPayment(): Promise<boolean> {
 		setPaymentFeedback("");
 		if (isPaymentSaving) {
 			setError("Дождитесь завершения текущей записи оплаты.");
-			return;
+			return false;
 		}
 		if (!documentPatient || !dashboard) {
 			setError("Выберите пациента, за которого принимаете оплату.");
-			return;
+			return false;
 		}
 
 		const amountRub = normalizeRubAmountInput(paymentAmount);
@@ -132,7 +132,7 @@ export function useFinanceLogic({
 			setError(
 				`Сумма оплаты: ${amountMissingStep ?? "укажите сумму больше нуля"}.`,
 			);
-			return;
+			return false;
 		}
 		const paymentPayerName = paymentPayerFullName.trim();
 		const explicitPayerInn = paymentPayerInn.trim();
@@ -150,7 +150,7 @@ export function useFinanceLogic({
 			!/^https?:\/\/\S+$/i.test(explicitFiscalReceiptUrl)
 		) {
 			setError("Ссылка ОФД должна начинаться с http:// или https://");
-			return;
+			return false;
 		}
 		const patientIsPayer =
 			(!paymentPayerName || paymentPayerName === documentPatient.fullName) &&
@@ -208,7 +208,7 @@ export function useFinanceLogic({
 			});
 			if (!response.ok) {
 				setError(await responseErrorMessage(response, "Оплата не записана"));
-				return;
+				return false;
 			}
 			paymentMutationIdRef.current = null;
 			StaffActionAuditService.logPaymentReceive({
@@ -237,6 +237,7 @@ export function useFinanceLogic({
 				`Оплата ${money(amountRub)} записана для ${documentPatient.fullName}. Фискальные и налоговые поля очищены для следующего платежа.`,
 			);
 			setError(null);
+			return true;
 		} catch (paymentError) {
 			const isOfflineOrNetwork =
 				(typeof navigator !== "undefined" && !navigator.onLine) ||
@@ -319,6 +320,7 @@ export function useFinanceLogic({
 					`Оплата ${money(amountRub)} зафиксирована локально. Чек поставлен в очередь фискализации и будет отправлен в ОФД при восстановлении сети.`,
 				);
 				setError(null);
+				return true;
 			} else {
 				showToast(
 					actionFailureToast(
@@ -330,6 +332,7 @@ export function useFinanceLogic({
 				setError(
 					operatorWorkflowFailureMessage("Оплата не записана", paymentError),
 				);
+				return false;
 			}
 		} finally {
 			setIsPaymentSaving(false);

@@ -62,12 +62,12 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 			<MobileShiftCockpit
 				isShiftOpen={isShiftOpen}
 				onToggleShift={onToggleShift}
-				shiftNumber={meta?.shiftNumber ?? 104}
+				shiftNumber={meta?.shiftNumber}
 				doctorId={activeDoctorId}
 				doctorName={activeDoctorFullName}
-				doctorSpecialty={meta?.activeDoctor?.specialty || "Стоматолог-терапевт"}
+				doctorSpecialty={meta?.activeDoctor?.specialty}
 				cabinetName={cabinetName}
-				shiftOpenedAtIso={meta?.shiftOpenedAt || `${todayIso}T08:30:00.000Z`}
+				shiftOpenedAtIso={meta?.shiftOpenedAt}
 				totalAppointmentsCount={shiftStats.totalAppointments}
 				completedCount={shiftStats.completedCount}
 				inChairCount={shiftStats.inProgressCount}

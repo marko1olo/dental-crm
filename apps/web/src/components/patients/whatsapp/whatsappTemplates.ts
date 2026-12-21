@@ -13,12 +13,15 @@ export interface WhatsappUpcomingAppointment {
 export interface WhatsappTemplateContext {
 	nameHint: string;
 	clinicName: string;
+	clinicAddress?: string | null | undefined;
+	directionsNote?: string | null | undefined;
+	mapUrl?: string | null | undefined;
 	upcomingAppointment?: WhatsappUpcomingAppointment | null | undefined;
 }
 
 export function getWhatsappTemplateText(
 	type: WhatsappTemplateType,
-	{ nameHint, clinicName, upcomingAppointment }: WhatsappTemplateContext,
+	{ nameHint, clinicName, clinicAddress, directionsNote, mapUrl, upcomingAppointment }: WhatsappTemplateContext,
 ): string {
 	const doctor = upcomingAppointment?.doctorName || "лечащему врачу";
 	const dateStr = upcomingAppointment
@@ -48,7 +51,23 @@ export function getWhatsappTemplateText(
 			return `Здравствуйте, ${nameHint}! Вам назначен диагностический 3D-снимок (КТ / ОПТГ). Исследование занимает 2 минуты, подготовка не требуется. Ждём вас в рентген-кабинете ${clinicName}!`;
 		case "treatment_plan":
 			return `Здравствуйте, ${nameHint}! Ваш индивидуальный план лечения и сметы подготовлены доктором. Вы можете ознакомиться с ними в клинике ${clinicName} или личном кабинете.`;
-		case "route":
-			return `Здравствуйте, ${nameHint}! Маршрут до клиники ${clinicName}: ул. Ленина, д. 10. Вход со двора, бесплатная парковка перед шлагбаумом. Схема проезда: https://dente.clinic/contacts`;
+		case "route": {
+			const addr = clinicAddress?.trim() || "";
+			const directions = directionsNote?.trim() || "";
+			const map = mapUrl?.trim() || "";
+			if (!addr && !directions && !map) {
+				return `Здравствуйте, ${nameHint}! Вы записаны в клинику ${clinicName}. Адрес и схему проезда уточните, пожалуйста, в ответном сообщении — администратор сразу подскажет, как добраться.`;
+			}
+			const parts: string[] = [
+				`Здравствуйте, ${nameHint}! Маршрут до клиники ${clinicName}${addr ? `: ${addr}` : ""}.`,
+			];
+			if (directions) {
+				parts.push(directions.endsWith(".") ? directions : `${directions}.`);
+			}
+			if (map) {
+				parts.push(`Схема проезда: ${map}`);
+			}
+			return parts.join(" ");
+		}
 	}
 }

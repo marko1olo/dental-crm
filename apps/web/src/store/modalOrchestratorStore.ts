@@ -15,12 +15,14 @@ import { onClinicEvent, emitClinicEvent } from "../lib/clinicEventBus.js";
 import {
 	clearStudioFromBrowserUrl,
 	EXTRA_URL_PARAMS_TO_CLEAR,
+	extractPatientIdFromLocation,
 	parseTopLevelSurface,
 	resolveClinicRoute,
 } from "../router/routeResolver.js";
 import { hasLocationToken, isCbctDirectActive } from "../appModules/appRoutingHelpers.js";
 import { usePatientStore } from "./patientStore.js";
 import { useAppStore } from "./appStore.js";
+import { useActivePatientWorkspaceStore } from "./useActivePatientWorkspaceStore.js";
 import { useUiSurfaceStore } from "./uiSurfaceStore.js";
 
 export interface LoyaltyModalContext {
@@ -213,11 +215,14 @@ export function resolveModalSurfaceFromLocation(
 	}
 
 	const studio = resolveClinicRoute(rawSearch, rawHash).studio;
+	const urlPatientId = extractPatientIdFromLocation(rawSearch, rawHash);
 	if (studio) return studio;
 
-	if (isCbctDirectActive(rawSearch, rawHash)) return { kind: "cbct_direct" };
+	if (isCbctDirectActive(rawSearch, rawHash)) {
+		return { kind: "cbct_direct", ...(urlPatientId ? { patientId: urlPatientId } : {}) };
+	}
 	if (hasLocationToken(rawSearch, rawHash, ["ct-selector", "ct_selector"])) {
-		return { kind: "ct_selector" };
+		return { kind: "ct_selector", ...(urlPatientId ? { patientId: urlPatientId } : {}) };
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["egisz-certificates", "certificates"])) {
 		const params = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch);
@@ -230,10 +235,10 @@ export function resolveModalSurfaceFromLocation(
 		return { kind: "egisz_remd" };
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["visiograph", "rvg", "direct-rvg"])) {
-		return { kind: "rvg_capture" };
+		return { kind: "rvg_capture", ...(urlPatientId ? { patientId: urlPatientId } : {}) };
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["imaging-export"])) {
-		return { kind: "imaging_export" };
+		return { kind: "imaging_export", ...(urlPatientId ? { patientId: urlPatientId } : {}) };
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["lab-create"])) {
 		return { kind: "lab_order" };
@@ -242,7 +247,7 @@ export function resolveModalSurfaceFromLocation(
 		return { kind: "tooth_context" };
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["tasks", "clinical-tasks"])) {
-		return { kind: "clinical_tasks" };
+		return { kind: "clinical_tasks", ...(urlPatientId ? { patientId: urlPatientId } : {}) };
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["doctor-portal", "mobile-shift"])) {
 		return { kind: "doctor_mobile_shift" };
@@ -389,11 +394,31 @@ export const useModalOrchestratorStore = create<ModalOrchestratorStore>((set, ge
 	syncFromLocation: () => {
 		if (typeof window === "undefined") return;
 		const locSig = currentLocationSignature();
+		const urlPatientId = extractPatientIdFromLocation(
+			window.location.search ?? "",
+			window.location.hash ?? "",
+		);
+		if (urlPatientId) {
+			if (usePatientStore.getState().selectedPatientId !== urlPatientId) {
+				usePatientStore.getState().setSelectedPatientId(urlPatientId);
+			}
+			if (useAppStore.getState().activePatientId !== urlPatientId) {
+				useAppStore.getState().setActivePatientId(urlPatientId);
+			}
+			if (useActivePatientWorkspaceStore.getState().activePatientId !== urlPatientId) {
+				useActivePatientWorkspaceStore.getState().setActivePatientId(urlPatientId);
+			}
+		}
 		const surface = resolveModalSurfaceFromLocation(window.location.search, window.location.hash);
 		if (surface) {
+			const surfacePatientId =
+				"patientId" in surface && typeof surface.patientId === "string"
+					? surface.patientId
+					: urlPatientId;
 			set((prev) => ({
 				active: surface,
 				backStack: [],
+				boundPatientId: surfacePatientId ?? prev.boundPatientId,
 				draftResetNonce: prev.draftResetNonce + 1,
 				openedFromLocation: true,
 				openedAtLocation: locSig,
@@ -457,4 +482,19 @@ onClinicEvent("ui:close-modals", () => {
 
 onClinicEvent("ui:close-all-surfaces", () => {
 	useModalOrchestratorStore.getState().closeAll();
+});
+
+onClinicEvent("patient:open-recalls-hub", (detail) => {
+	const store = useModalOrchestratorStore.getState();
+	if (store.active?.kind === "recalls") {
+		return;
+	}
+	const patientId =
+		detail && typeof detail === "object" && "patientId" in detail && typeof detail.patientId === "string" && detail.patientId.trim()
+			? detail.patientId.trim()
+			: undefined;
+	store.open({
+		kind: "recalls",
+		...(patientId ? { patientId } : {}),
+	});
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import type { Dashboard, Payment } from "@dental/shared";
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
@@ -24,6 +24,41 @@ import {
 	withdrawCashFromCashboxApi,
 } from "../../../components/shift/cashShiftService";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { useAppStore } from "../../../store/appStore";
+
+export function buildCashShiftStorageKey(
+	baseKey: string,
+	orgId: string,
+	branchId?: string | null,
+): string {
+	const safeOrg = (orgId || "").trim() || "unscoped";
+	const safeBranch = (branchId || "").trim() || "default";
+	return `${baseKey}:${safeOrg}:${safeBranch}`;
+}
+
+function readScopedCashDeltaRub(orgId: string, branchId?: string | null): number {
+	const savedKop = safeLocalStorageGetItem(buildCashShiftStorageKey("dente_cash_shift_delta_kop", orgId, branchId));
+	if (savedKop) {
+		const parsed = Number.parseInt(savedKop, 10);
+		if (Number.isFinite(parsed)) return kopecksToRubles(parsed);
+	}
+	const saved = safeLocalStorageGetItem(buildCashShiftStorageKey("dente_cash_shift_delta", orgId, branchId));
+	if (!saved) return 0;
+	const normalized = saved.replace(/\s+/g, "").replace(",", ".");
+	const numeric = Number(normalized);
+	if (!Number.isFinite(numeric)) return 0;
+	return kopecksToRubles(rublesToKopecks(numeric));
+}
+
+function readScopedShiftNumber(orgId: string, branchId?: string | null): number {
+	const saved = safeLocalStorageGetItem(buildCashShiftStorageKey("dente_cash_shift_number", orgId, branchId));
+	const parsed = saved ? Number.parseInt(saved, 10) : 1;
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function readScopedShiftOpen(orgId: string, branchId?: string | null): boolean {
+	return safeLocalStorageGetItem(buildCashShiftStorageKey("dente_cash_shift_open", orgId, branchId)) === "true";
+}
 
 interface ServerCashBoxItem {
 	readonly id: string;
@@ -122,6 +157,12 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		onOpenShift: propsOnOpenShift,
 	} = params;
 	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const activeBranchId = useAppStore((s) => s.activeClinicId) ?? "default";
+	const scopeKey = `${activeOrgId}:${activeBranchId}`;
+	const openStorageKey = buildCashShiftStorageKey("dente_cash_shift_open", activeOrgId, activeBranchId);
+	const numberStorageKey = buildCashShiftStorageKey("dente_cash_shift_number", activeOrgId, activeBranchId);
+	const deltaKopStorageKey = buildCashShiftStorageKey("dente_cash_shift_delta_kop", activeOrgId, activeBranchId);
+	const deltaStorageKey = buildCashShiftStorageKey("dente_cash_shift_delta", activeOrgId, activeBranchId);
 	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
 	const shiftGenericSchema = z.record(z.string(), z.unknown());
 
@@ -142,24 +183,9 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		errorTitle: "Не удалось закрыть смену",
 	});
 
-	const [isShiftOpen, setIsShiftOpen] = useState<boolean>(() => {
-		const saved = safeLocalStorageGetItem("dente_cash_shift_open");
-		return saved === "true";
-	});
-	const [shiftNumber, setShiftNumber] = useState<number>(() => {
-		const saved = safeLocalStorageGetItem("dente_cash_shift_number");
-		const parsed = saved ? Number.parseInt(saved, 10) : 1;
-		return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
-	});
-	const [manualCashDeltaRub, setManualCashDeltaRub] = useState<number>(() => {
-		const savedKop = safeLocalStorageGetItem("dente_cash_shift_delta_kop");
-		if (savedKop) {
-			const parsed = Number.parseInt(savedKop, 10);
-			if (Number.isFinite(parsed)) return kopecksToRubles(parsed);
-		}
-		const saved = safeLocalStorageGetItem("dente_cash_shift_delta");
-		return saved ? kopecksToRubles(rublesToKopecks(Number(saved) || 0)) : 0;
-	});
+	const [isShiftOpen, setIsShiftOpen] = useState<boolean>(() => readScopedShiftOpen(activeOrgId, activeBranchId));
+	const [shiftNumber, setShiftNumber] = useState<number>(() => readScopedShiftNumber(activeOrgId, activeBranchId));
+	const [manualCashDeltaRub, setManualCashDeltaRub] = useState<number>(() => readScopedCashDeltaRub(activeOrgId, activeBranchId));
 	const [serverCashBoxBalanceRub, setServerCashBoxBalanceRub] = useState<number | null>(null);
 	const [serverShiftSnapshot, setServerShiftSnapshot] = useState<{
 		hasOpenShift: boolean;
@@ -174,6 +200,18 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		netRevenueRub: number;
 	} | null>(null);
 	const [isLocalBalanceFallback, setIsLocalBalanceFallback] = useState<boolean>(false);
+
+	const prevScopeKeyRef = useRef<string>(scopeKey);
+	useEffect(() => {
+		if (prevScopeKeyRef.current === scopeKey) return;
+		prevScopeKeyRef.current = scopeKey;
+		setIsShiftOpen(readScopedShiftOpen(activeOrgId, activeBranchId));
+		setShiftNumber(readScopedShiftNumber(activeOrgId, activeBranchId));
+		setManualCashDeltaRub(readScopedCashDeltaRub(activeOrgId, activeBranchId));
+		setServerCashBoxBalanceRub(null);
+		setServerShiftSnapshot(null);
+		setIsLocalBalanceFallback(false);
+	}, [scopeKey, activeOrgId, activeBranchId]);
 
 	const cashBoxQuery = useClinicQuery({
 		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, "cash-box"),
@@ -231,12 +269,12 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		if (!shiftObj) return;
 		const openOnServer = shiftObj.hasOpenShift === true;
 		setIsShiftOpen(openOnServer);
-		safeLocalStorageSetItem("dente_cash_shift_open", openOnServer ? "true" : "false");
+		safeLocalStorageSetItem(openStorageKey, openOnServer ? "true" : "false");
 		if (openOnServer) {
 			const parsedShiftNumber = readNumericField(shiftObj, "shiftNumber");
 			if (parsedShiftNumber > 0) {
 				setShiftNumber(parsedShiftNumber);
-				safeLocalStorageSetItem("dente_cash_shift_number", String(parsedShiftNumber));
+				safeLocalStorageSetItem(numberStorageKey, String(parsedShiftNumber));
 			}
 			setServerShiftSnapshot({
 				hasOpenShift: true,
@@ -264,7 +302,7 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				netRevenueRub: 0,
 			});
 		}
-	}, [shiftQuery.data]);
+	}, [shiftQuery.data, openStorageKey, numberStorageKey]);
 
 	const fetchServerCashBoxBalance = useCallback(async () => {
 		await Promise.all([refetchCashBox(), refetchShift()]);
@@ -310,14 +348,24 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const startingBalanceRub = serverShiftSnapshot?.startingBalanceRub ?? 0;
 
 	const handleOpenShift = useCallback(async () => {
+		let serverShiftNumber: number | undefined;
 		if (propsOnOpenShift) {
 			await propsOnOpenShift();
 		} else {
 			try {
-				await openShiftMutation.mutateAsync({
-					cashierFullName: paymentFiscalCashierName || undefined,
+				const openResponse = await openShiftMutation.mutateAsync({
+					cashierFullName: paymentFiscalCashierName?.trim() || undefined,
 					openedAt: new Date().toISOString(),
 				});
+				if (openResponse && typeof openResponse === "object") {
+					const directNum = readNumericField(openResponse, "shiftNumber");
+					const nested = Reflect.get(openResponse, "data");
+					const nestedNum = nested && typeof nested === "object" ? readNumericField(nested, "shiftNumber") : 0;
+					const resolvedNum = directNum > 0 ? directNum : nestedNum > 0 ? nestedNum : 0;
+					if (resolvedNum > 0) {
+						serverShiftNumber = resolvedNum;
+					}
+				}
 			} catch (err: unknown) {
 				clientLogger.warn("[useFinanceCashShift] Failed to open shift", err, { module: "Finance" });
 				showToast(err instanceof Error ? err.message : "Не удалось открыть смену", "error");
@@ -325,13 +373,14 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			}
 		}
 		setIsShiftOpen(true);
-		safeLocalStorageSetItem("dente_cash_shift_open", "true");
-		const nextShift = shiftNumber + 1;
-		setShiftNumber(nextShift);
-		safeLocalStorageSetItem("dente_cash_shift_number", String(nextShift));
+		safeLocalStorageSetItem(openStorageKey, "true");
+		if (serverShiftNumber !== undefined) {
+			setShiftNumber(serverShiftNumber);
+			safeLocalStorageSetItem(numberStorageKey, String(serverShiftNumber));
+		}
 		void invalidateDomains(["billing", "invoices"]);
 		void fetchServerCashBoxBalance();
-	}, [propsOnOpenShift, openShiftMutation, paymentFiscalCashierName, shiftNumber, invalidateDomains, fetchServerCashBoxBalance]);
+	}, [propsOnOpenShift, openShiftMutation, paymentFiscalCashierName, openStorageKey, numberStorageKey, invalidateDomains, fetchServerCashBoxBalance]);
 
 	const handleCloseShift = useCallback(async () => {
 		if (propsOnCloseShift) {
@@ -355,15 +404,15 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			}
 		}
 		setIsShiftOpen(false);
-		safeLocalStorageSetItem("dente_cash_shift_open", "false");
+		safeLocalStorageSetItem(openStorageKey, "false");
 		setManualCashDeltaRub(0);
 		setServerCashBoxBalanceRub(null);
 		setServerShiftSnapshot(null);
-		safeLocalStorageRemoveItem("dente_cash_shift_delta");
-		safeLocalStorageRemoveItem("dente_cash_shift_delta_kop");
+		safeLocalStorageRemoveItem(deltaStorageKey);
+		safeLocalStorageRemoveItem(deltaKopStorageKey);
 		void invalidateDomains(["billing", "invoices"]);
 		void fetchServerCashBoxBalance();
-	}, [propsOnCloseShift, closeShiftMutation, paymentFiscalCashierName, shiftNumber, invalidateDomains, fetchServerCashBoxBalance, dashboard?.clinicSettings?.profile?.timezone]);
+	}, [propsOnCloseShift, closeShiftMutation, paymentFiscalCashierName, shiftNumber, openStorageKey, deltaStorageKey, deltaKopStorageKey, invalidateDomains, fetchServerCashBoxBalance, dashboard?.clinicSettings?.profile?.timezone]);
 
 	const handleCashIn = useCallback(
 		async (amountRub: number, basis: string, typeAlias?: string) => {
@@ -386,13 +435,13 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) + rublesToKopecks(amountRub);
 				const next = kopecksToRubles(nextKop);
-				safeLocalStorageSetItem("dente_cash_shift_delta_kop", String(nextKop));
+				safeLocalStorageSetItem(deltaKopStorageKey, String(nextKop));
 				return next;
 			});
 			void invalidateDomains(["billing"]);
 			void fetchServerCashBoxBalance();
 		},
-		[propsOnCashIn, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
+		[propsOnCashIn, paymentFiscalCashierName, deltaKopStorageKey, invalidateDomains, fetchServerCashBoxBalance],
 	);
 
 	const handleCashOut = useCallback(
@@ -426,19 +475,19 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) - rublesToKopecks(amountRub);
 				const next = kopecksToRubles(nextKop);
-				safeLocalStorageSetItem("dente_cash_shift_delta_kop", String(nextKop));
+				safeLocalStorageSetItem(deltaKopStorageKey, String(nextKop));
 				return next;
 			});
 			void invalidateDomains(["billing"]);
 			void fetchServerCashBoxBalance();
 		},
-		[propsOnCashOut, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
+		[propsOnCashOut, paymentFiscalCashierName, deltaKopStorageKey, invalidateDomains, fetchServerCashBoxBalance],
 	);
 
 	const handlePrintXReport = useCallback(async () => {
 		try {
 			await printFiscalXReportApi(
-				paymentFiscalCashierName || "Кассир-администратор",
+				paymentFiscalCashierName?.trim() || undefined,
 				shiftNumber,
 			);
 		} catch (err: unknown) {

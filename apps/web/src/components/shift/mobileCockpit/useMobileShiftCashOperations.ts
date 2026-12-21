@@ -17,7 +17,7 @@ export interface UseMobileShiftCashOperationsParams {
 
 export function useMobileShiftCashOperations({
 	cashInDrawerRub,
-	shiftNumber = 1,
+	shiftNumber,
 	setIsCashInSheetOpen,
 	setIsCashOutSheetOpen,
 }: UseMobileShiftCashOperationsParams) {
@@ -76,7 +76,7 @@ export function useMobileShiftCashOperations({
 					"Idempotency-Key": generateUuidV7(),
 				}),
 				body: JSON.stringify({
-					shiftNumber,
+					...(shiftNumber !== undefined ? { shiftNumber } : {}),
 					force: true,
 				}),
 			});

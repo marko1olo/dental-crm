@@ -1,24 +1,63 @@
 /**
  * apps/web/src/components/shift/studio/ShiftZReportPreview.tsx
  *
- * Fiscal Z-Report Preview Component (54-FZ Compliant & Clinical Language).
+ * Fiscal Z-Report Preview Component (clinical cashier language).
  * Renders clinic legal identity, fiscal identifiers, and tender revenue tallies.
  */
 
 import React from "react";
 import {
+	AlertTriangle,
 	CheckCircle2,
+	Clock,
 	FileText,
 	Printer,
-	QrCode,
 	ShieldCheck,
 } from "lucide-react";
 import { DenteButton } from "../../ui";
 import {
 	type CashShiftRecord,
+	type OfdDeliveryStatus,
 	buildZReportPrintData,
-	formatKopecksToRub,
 } from "../shiftCatalogData";
+
+function getOfdDisplayMeta(status: OfdDeliveryStatus): {
+	readonly shortLabel: string;
+	readonly footerLabel: string;
+	readonly className: string;
+	readonly icon: "delivered" | "pending" | "error" | "none";
+} {
+	if (status === "delivered") {
+		return {
+			shortLabel: "ОФД: Доставлен ✓",
+			footerLabel: "Смена закрыта • Z-отчёт принят ОФД",
+			className: "text-emerald-600 dark:text-emerald-400",
+			icon: "delivered",
+		};
+	}
+	if (status === "error") {
+		return {
+			shortLabel: "ОФД: Ошибка отправки",
+			footerLabel: "Ошибка передачи Z-отчёта в ОФД — повторите отправку",
+			className: "text-[var(--danger)]",
+			icon: "error",
+		};
+	}
+	if (status === "not_fiscalized") {
+		return {
+			shortLabel: "Не фискализировано",
+			footerLabel: "Документ сформирован без передачи в ОФД",
+			className: "text-[var(--muted)]",
+			icon: "none",
+		};
+	}
+	return {
+		shortLabel: "ОФД: Ожидает",
+		footerLabel: "Z-отчёт ожидает подтверждения от ОФД",
+		className: "text-amber-600 dark:text-amber-400",
+		icon: "pending",
+	};
+}
 
 export interface ShiftZReportPreviewProps {
 	readonly shift: CashShiftRecord;
@@ -30,6 +69,7 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 	onPrint,
 }) => {
 	const zData = buildZReportPrintData(shift);
+	const ofdMeta = getOfdDisplayMeta(shift.ofdStatus);
 
 	return (
 		<div className="shift-card space-y-3" data-testid="shift-z-report-preview">
@@ -39,9 +79,18 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 					Предпросмотр фискального Z-отчёта (Кассовый чек закрытия)
 				</span>
 				<div className="flex items-center gap-2">
-					<span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-						<ShieldCheck className="w-3.5 h-3.5" />
-						ОФД: Доставлен ✓
+					<span
+						className={`inline-flex items-center gap-1 text-[11px] font-semibold ${ofdMeta.className}`}
+						data-testid="z-report-ofd-status"
+					>
+						{ofdMeta.icon === "delivered" ? (
+							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+						) : ofdMeta.icon === "error" ? (
+							<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+						) : (
+							<Clock className="w-3.5 h-3.5 shrink-0" />
+						)}
+						{ofdMeta.shortLabel}
 					</span>
 					{onPrint && (
 						<DenteButton
@@ -63,12 +112,14 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 				{/* Clinic Header */}
 				<div className="text-center border-b border-dashed border-[var(--line)] pb-2 space-y-0.5">
 					<div className="font-bold text-xs">{zData.clinicLegalName}</div>
-					<div className="text-[10px] text-[var(--muted)]">{zData.clinicAddress}</div>
 					<div className="text-[10px] text-[var(--muted)]">
-						ИНН: {zData.inn} • Кассир: {zData.cashierFullName}
+						{zData.clinicAddress || "Адрес не задан"}
 					</div>
 					<div className="text-[10px] text-[var(--muted)]">
-						ККТ: {zData.kktSerialNumber} • ФН: {zData.fnSerialNumber}
+						ИНН: {zData.inn || "Не задано"} • Кассир: {zData.cashierFullName}
+					</div>
+					<div className="text-[10px] text-[var(--muted)]">
+						ККТ: {zData.kktSerialNumber || "Не задано"} • ФН: {zData.fnSerialNumber || "Не задано"}
 					</div>
 				</div>
 
@@ -117,9 +168,15 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 				</div>
 
 				{/* Fiscal Seal Stamp */}
-				<div className="pt-2 text-center text-[10px] text-emerald-700 dark:text-emerald-400 font-sans flex items-center justify-center gap-1.5">
-					<CheckCircle2 className="w-3.5 h-3.5" />
-					<span>Смена закрыта • Z-отчёт с гашением принят ОФД</span>
+				<div className={`pt-2 text-center text-[10px] font-sans flex items-center justify-center gap-1.5 ${ofdMeta.className}`}>
+					{ofdMeta.icon === "delivered" ? (
+						<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+					) : ofdMeta.icon === "error" ? (
+						<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+					) : (
+						<Clock className="w-3.5 h-3.5 shrink-0" />
+					)}
+					<span>{ofdMeta.footerLabel}</span>
 				</div>
 			</div>
 		</div>

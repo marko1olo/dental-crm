@@ -17,7 +17,8 @@ import { useFinanceCashShift } from "./hooks/useFinanceCashShift.js";
 import { useFinanceTransactionsData } from "./hooks/useFinanceTransactionsData.js";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../../router/hashRouteBus";
-import { useClinicDomainInvalidation } from "../../lib/query/index.js";
+import { useClinicDomainInvalidation, resolveActiveClinicQueryOrgId } from "../../lib/query/index.js";
+import { clearScopedPendingCheckout, readScopedPendingCheckout } from "./hooks/useFinancePendingCheckoutAndPayment.js";
 
 export interface PendingInvoiceSummary {
 	readonly id: string;
@@ -65,11 +66,9 @@ export function parsePendingInvoicesPayload(raw: unknown): PendingInvoiceSummary
 export function clearPendingCheckoutStorage(
 	setPendingCheckout: (value: PendingCheckout | null) => void,
 	setLocalPaymentAmount: (value: string) => void,
+	orgId?: string | null,
 ) {
-	if (typeof window !== "undefined") {
-		window.sessionStorage?.removeItem("dente_pending_checkout");
-		window.localStorage?.removeItem("dente_pending_checkout");
-	}
+	clearScopedPendingCheckout(orgId);
 	setPendingCheckout(null);
 	setLocalPaymentAmount("");
 }
@@ -175,28 +174,24 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 	const createDocumentProp = props.onCreateDocument ? { onCreateDocument: props.onCreateDocument } : {};
 	const modals = useFinanceModalsNavigation();
 
-	const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(() => {
-		if (typeof window === "undefined") return null;
-		try {
-			const raw = sessionStorage.getItem("dente_pending_checkout") || localStorage.getItem("dente_pending_checkout");
-			return raw ? JSON.parse(raw) : null;
-		} catch (err) {
-			clientLogger.warn("[FinanceView] Не удалось прочитать dente_pending_checkout", err, { module: "Finance" });
-			return null;
-		}
-	});
+	const activeOrgId =
+		dashboard?.clinicSettings?.profile?.organizationId?.trim() ||
+		resolveActiveClinicQueryOrgId();
+
+	const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(() =>
+		readScopedPendingCheckout(activeOrgId),
+	);
+
+	useEffect(() => {
+		setPendingCheckout(readScopedPendingCheckout(activeOrgId));
+	}, [activeOrgId]);
 
 	useEffect(() => {
 		const syncPendingCheckout = () => {
-			try {
-				const raw = sessionStorage.getItem("dente_pending_checkout") || localStorage.getItem("dente_pending_checkout");
-				if (raw) {
-					const parsed = JSON.parse(raw);
-					setPendingCheckout(parsed);
-					if (parsed?.autoOpen) modals.setIsSplitPaymentOpen(true);
-				}
-			} catch (err) {
-				clientLogger.warn("[FinanceView] Ошибка парсинга pending checkout", err, { module: "Finance" });
+			const parsed = readScopedPendingCheckout(activeOrgId);
+			if (parsed) {
+				setPendingCheckout(parsed);
+				if (parsed.autoOpen) modals.setIsSplitPaymentOpen(true);
 			}
 		};
 		const unsubClinicEv_0 = onClinicEvent("pending-checkout:ready", () => { syncPendingCheckout(); });
@@ -210,7 +205,7 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 			unsubClinicEv_0();
 			unsubRoute();
 		};
-	}, [modals.setIsSplitPaymentOpen]);
+	}, [activeOrgId, modals.setIsSplitPaymentOpen]);
 
 	const effectiveBillingSummary = useMemo(
 		() => resolveEffectiveBillingSummary({ pendingCheckout, billingSummary }),
@@ -336,9 +331,13 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 	}, [effectivePatient, logicContext, props]);
 
 	const handleRecordPayment = useCallback(async () => {
-		await onRecordPayment();
-		clearPendingCheckoutStorage(setPendingCheckout, setLocalPaymentAmount);
-	}, [onRecordPayment]);
+		const succeeded = await onRecordPayment();
+		if (succeeded !== true) {
+			return false;
+		}
+		clearPendingCheckoutStorage(setPendingCheckout, setLocalPaymentAmount, activeOrgId);
+		return true;
+	}, [activeOrgId, onRecordPayment]);
 
 	const cashShift = useFinanceCashShift({
 		activePayments,

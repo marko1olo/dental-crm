@@ -331,7 +331,7 @@ export async function toggleCashboxShiftApi(action: "open" | "close", cashierFul
 }
 
 export async function printFiscalXReportApi(
-	cashierFullName: string,
+	cashierFullName?: string | undefined,
 	shiftNumber?: number | undefined,
 ): Promise<void> {
 	const headers = denteClinicalMutationHeaders({
@@ -342,7 +342,7 @@ export async function printFiscalXReportApi(
 		method: "POST",
 		headers,
 		body: JSON.stringify({
-			cashierFullName,
+			...(cashierFullName?.trim() ? { cashierFullName: cashierFullName.trim() } : {}),
 			...(shiftNumber !== undefined ? { shiftNumber } : {}),
 		}),
 	});

@@ -8,11 +8,13 @@ export function useMobileShiftCockpit(props: MobileShiftCockpitProps) {
 		isShiftOpen,
 		shiftOpenedAtIso,
 		appointments = [],
-		shiftNumber = 1,
+		shiftNumber,
 		cashInDrawerRub = 0,
 	} = props;
 
-	const [elapsedTimeDisplay, setElapsedTimeDisplay] = useState<string>("05ч 42м");
+	const [elapsedTimeDisplay, setElapsedTimeDisplay] = useState<string>(() =>
+		isShiftOpen ? "Смена открыта" : "Смена закрыта",
+	);
 
 	useEffect(() => {
 		const calculateElapsed = () => {
@@ -20,11 +22,16 @@ export function useMobileShiftCockpit(props: MobileShiftCockpitProps) {
 				setElapsedTimeDisplay("Смена закрыта");
 				return;
 			}
-			const now = Date.now();
-			const startTime = shiftOpenedAtIso
-				? new Date(shiftOpenedAtIso).getTime()
-				: now - (5 * 3600 + 42 * 60) * 1000;
-			const diffSeconds = Math.max(0, Math.floor((now - startTime) / 1000));
+			if (!shiftOpenedAtIso) {
+				setElapsedTimeDisplay("Смена открыта");
+				return;
+			}
+			const startTime = new Date(shiftOpenedAtIso).getTime();
+			if (Number.isNaN(startTime)) {
+				setElapsedTimeDisplay("Смена открыта");
+				return;
+			}
+			const diffSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
 			const hours = Math.floor(diffSeconds / 3600);
 			const minutes = Math.floor((diffSeconds % 3600) / 60);
 			setElapsedTimeDisplay(`${String(hours).padStart(2, "0")}ч ${String(minutes).padStart(2, "0")}м`);

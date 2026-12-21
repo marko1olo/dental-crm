@@ -9,13 +9,67 @@ import {
 } from "../useFinanceView.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
+import { resolveActiveClinicQueryOrgId } from "../../../lib/query/index.js";
+
+const PENDING_CHECKOUT_BASE_KEY = "dente_pending_checkout";
+
+export function buildPendingCheckoutStorageKey(orgId?: string | null): string {
+	const safeOrg = (orgId ?? "").trim();
+	return safeOrg ? `${PENDING_CHECKOUT_BASE_KEY}:${safeOrg}` : PENDING_CHECKOUT_BASE_KEY;
+}
+
+export function readScopedPendingCheckout(orgId?: string | null): PendingCheckout | null {
+	if (typeof window === "undefined") return null;
+	const safeOrg = (orgId ?? "").trim();
+	const scopedKey = buildPendingCheckoutStorageKey(safeOrg);
+	try {
+		const scopedRaw =
+			window.sessionStorage?.getItem(scopedKey) ||
+			window.localStorage?.getItem(scopedKey);
+		const legacyRaw =
+			scopedKey !== PENDING_CHECKOUT_BASE_KEY
+				? window.sessionStorage?.getItem(PENDING_CHECKOUT_BASE_KEY) ||
+					window.localStorage?.getItem(PENDING_CHECKOUT_BASE_KEY)
+				: null;
+		const raw = scopedRaw || legacyRaw;
+		if (!raw) return null;
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object") return null;
+		const parsedOrgId = Reflect.get(parsed, "organizationId");
+		if (
+			typeof parsedOrgId === "string" &&
+			parsedOrgId.trim() &&
+			safeOrg &&
+			parsedOrgId.trim() !== safeOrg
+		) {
+			return null;
+		}
+		return parsed as PendingCheckout;
+	} catch (err) {
+		clientLogger.warn("[FinancePendingCheckout] Не удалось прочитать dente_pending_checkout", err, {
+			module: "Finance",
+		});
+		return null;
+	}
+}
+
+export function clearScopedPendingCheckout(orgId?: string | null): void {
+	if (typeof window === "undefined") return;
+	const scopedKey = buildPendingCheckoutStorageKey(orgId);
+	window.sessionStorage?.removeItem(scopedKey);
+	window.localStorage?.removeItem(scopedKey);
+	if (scopedKey !== PENDING_CHECKOUT_BASE_KEY) {
+		window.sessionStorage?.removeItem(PENDING_CHECKOUT_BASE_KEY);
+		window.localStorage?.removeItem(PENDING_CHECKOUT_BASE_KEY);
+	}
+}
 
 export interface UseFinancePendingCheckoutAndPaymentParams {
 	readonly billingSummary: Dashboard["billingSummary"] | null;
 	readonly dashboard?: Dashboard | undefined;
 	readonly documentPatient: Patient | null;
 	readonly paymentAmount?: string | undefined;
-	readonly onRecordPayment: () => void | Promise<void>;
+	readonly onRecordPayment: () => boolean | void | Promise<boolean | void>;
 	readonly setPaymentAmount?: ((val: string) => void) | undefined;
 	readonly setSelectedPatientId?: ((id: string) => void) | undefined;
 	readonly activePatient?: Patient | null | undefined;
@@ -42,38 +96,26 @@ export function useFinancePendingCheckoutAndPayment(params: UseFinancePendingChe
 		onOpenSplitPayment,
 	} = params;
 
-	const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(() => {
-		if (typeof window === "undefined") return null;
-		try {
-			const raw =
-				sessionStorage.getItem("dente_pending_checkout") ||
-				localStorage.getItem("dente_pending_checkout");
-			return raw ? JSON.parse(raw) : null;
-		} catch (err) {
-			clientLogger.warn("[FinancePendingCheckout] Не удалось прочитать dente_pending_checkout", err, {
-				module: "Finance",
-			});
-			return null;
-		}
-	});
+	const activeOrgId =
+		dashboard?.clinicSettings?.profile?.organizationId?.trim() ||
+		resolveActiveClinicQueryOrgId();
+
+	const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(() =>
+		readScopedPendingCheckout(activeOrgId),
+	);
+
+	useEffect(() => {
+		setPendingCheckout(readScopedPendingCheckout(activeOrgId));
+	}, [activeOrgId]);
 
 	useEffect(() => {
 		const syncPendingCheckout = () => {
-			try {
-				const raw =
-					sessionStorage.getItem("dente_pending_checkout") ||
-					localStorage.getItem("dente_pending_checkout");
-				if (raw) {
-					const parsed = JSON.parse(raw);
-					setPendingCheckout(parsed);
-					if (parsed?.autoOpen && onOpenSplitPayment) {
-						onOpenSplitPayment();
-					}
+			const parsed = readScopedPendingCheckout(activeOrgId);
+			if (parsed) {
+				setPendingCheckout(parsed);
+				if (parsed.autoOpen && onOpenSplitPayment) {
+					onOpenSplitPayment();
 				}
-			} catch (err) {
-				clientLogger.warn("[FinancePendingCheckout] Ошибка парсинга pending checkout", err, {
-					module: "Finance",
-				});
 			}
 		};
 		const unsubClinicEv_0 = onClinicEvent("pending-checkout:ready", () => { syncPendingCheckout(); });
@@ -87,7 +129,7 @@ export function useFinancePendingCheckoutAndPayment(params: UseFinancePendingChe
 			unsubClinicEv_0();
 			unsubRoute();
 		};
-	}, [onOpenSplitPayment]);
+	}, [activeOrgId, onOpenSplitPayment]);
 
 	const effectiveBillingSummary = useMemo(
 		() => resolveEffectiveBillingSummary({ pendingCheckout, billingSummary }),
@@ -170,14 +212,15 @@ export function useFinancePendingCheckoutAndPayment(params: UseFinancePendingChe
 	}, [effectivePatient, propsSelectedPatientId, setSelectedPatientId]);
 
 	const handleRecordPayment = useCallback(async () => {
-		await onRecordPayment();
-		if (typeof window !== "undefined") {
-			sessionStorage.removeItem("dente_pending_checkout");
-			localStorage.removeItem("dente_pending_checkout");
+		const succeeded = await onRecordPayment();
+		if (succeeded !== true) {
+			return false;
 		}
+		clearScopedPendingCheckout(activeOrgId);
 		setPendingCheckout(null);
 		setLocalPaymentAmount("");
-	}, [onRecordPayment]);
+		return true;
+	}, [activeOrgId, onRecordPayment]);
 
 	return {
 		effectiveBillingSummary,

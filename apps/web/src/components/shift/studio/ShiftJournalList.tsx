@@ -75,10 +75,20 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 									className={`text-[10px] font-semibold ${
 										shift.ofdStatus === "delivered"
 											? "text-emerald-600"
-											: "text-[var(--muted)]"
+											: shift.ofdStatus === "error"
+												? "text-[var(--danger)]"
+												: shift.ofdStatus === "not_fiscalized"
+													? "text-[var(--muted)]"
+													: "text-amber-600 dark:text-amber-400"
 									}`}
 								>
-									{shift.ofdStatus === "delivered" ? "ОФД: Доставлен ✓" : "ОФД: Ожидает"}
+									{shift.ofdStatus === "delivered"
+										? "ОФД: Доставлен ✓"
+										: shift.ofdStatus === "error"
+											? "ОФД: Ошибка"
+											: shift.ofdStatus === "not_fiscalized"
+												? "Не фискализировано"
+												: "ОФД: Ожидает"}
 								</span>
 							</div>
 							<div className="text-[11px] text-[var(--muted)] mt-0.5">

@@ -31,7 +31,7 @@ import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { usePatientStore } from "./store/patientStore";
 import {
 	clinicQueryKeys,
-	mergeUniquePatientsById,
+	hydratePatientsFromKeysetItems,
 	resolveActiveClinicQueryOrgId,
 	useClinicDomainInvalidation,
 	usePatientsKeysetQuery,
@@ -251,29 +251,20 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			if (!prev) {
 				return prev;
 			}
-			const existingById = new Map(prev.patients.map((patient) => [patient.id, patient]));
-			const hydratedItems = items.flatMap((entry) => {
-				const existing = existingById.get(entry.id);
-				return existing
-					? [{ ...existing, ...entry, updatedAt: entry.updatedAt ?? existing.updatedAt }]
-					: [];
-			});
-			if (hydratedItems.length === 0) {
-				return prev;
-			}
-			const hasNewData = hydratedItems.some((item) => {
-				const prevItem = existingById.get(item.id);
-				return prevItem?.updatedAt !== item.updatedAt;
-			});
-			if (!hasNewData) {
+			const nextPatients = hydratePatientsFromKeysetItems(
+				prev.patients,
+				items,
+				prev.clinicSettings?.profile?.organizationId ?? activeOrgId,
+			);
+			if (nextPatients === prev.patients) {
 				return prev;
 			}
 			return {
 				...prev,
-				patients: mergeUniquePatientsById(prev.patients, hydratedItems),
+				patients: nextPatients,
 			};
 		});
-	}, [patientsKeysetQuery.data, logicContext]);
+	}, [patientsKeysetQuery.data, logicContext, activeOrgId]);
 
 	useEffect(() => {
 		return onClinicEvent("patient:open-photo-protocol", (detail) => {

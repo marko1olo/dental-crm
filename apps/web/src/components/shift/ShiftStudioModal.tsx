@@ -20,6 +20,7 @@ import { Calendar, CheckCircle2, FileText, Layers, RefreshCw, ShieldCheck, X } f
 import { generateUuidV7, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { fetchCashboxShiftsRaw } from "./cashShiftService";
 import { DenteButton, DenteSegmented } from "../ui";
@@ -45,6 +46,10 @@ export interface ShiftStudioModalProps {
 	readonly onClose: () => void;
 	readonly initialTab?: "current" | "closing" | "journal" | undefined;
 	readonly initialShift?: CashShiftRecord | undefined;
+	readonly clinicAddress?: string | undefined;
+	readonly clinicInn?: string | undefined;
+	readonly kktSerialNumber?: string | undefined;
+	readonly fnSerialNumber?: string | undefined;
 	readonly onShiftClosed?: ((zReportData: ReturnType<typeof buildZReportPrintData>) => void) | undefined;
 }
 
@@ -111,7 +116,7 @@ interface ApiJournalShiftRow {
 	incomeElectronicRub?: number;
 	incomeSbpRub?: number;
 	advanceOffsetRub?: number;
-	ofdStatus?: "delivered" | "pending";
+	ofdStatus?: "delivered" | "pending" | "error" | "not_fiscalized";
 	zReportNumber?: string | null;
 }
 
@@ -120,14 +125,46 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 	onClose,
 	initialTab = "current",
 	initialShift,
+	clinicAddress,
+	clinicInn,
+	kktSerialNumber,
+	fnSerialNumber,
 	onShiftClosed,
 }) => {
 	const titleId = useId();
 	const isDemo = isDemoShowcaseMode();
-	const resolvedDefaultShift = useMemo(
-		() => initialShift ?? (isDemo ? ACTIVE_SHIFT_PRESET : createEmptyLiveShift()),
-		[initialShift, isDemo],
+	const clinicProfile = useAppStore((s) => s.dashboard?.clinicSettings?.profile);
+	const resolvedClinicMeta = useMemo(
+		() => ({
+			clinicLegalName: clinicProfile?.legalName?.trim() || clinicProfile?.clinicName?.trim() || undefined,
+			clinicAddress: clinicAddress?.trim() || clinicProfile?.address?.trim() || undefined,
+			clinicInn: clinicInn?.trim() || clinicProfile?.inn?.trim() || undefined,
+			kktSerialNumber: kktSerialNumber?.trim() || undefined,
+			fnSerialNumber: fnSerialNumber?.trim() || undefined,
+		}),
+		[clinicProfile?.legalName, clinicProfile?.clinicName, clinicProfile?.address, clinicProfile?.inn, clinicAddress, clinicInn, kktSerialNumber, fnSerialNumber],
 	);
+	const resolvedDefaultShift = useMemo<CashShiftRecord>(() => {
+		const base = initialShift ?? (isDemo ? ACTIVE_SHIFT_PRESET : createEmptyLiveShift());
+		return {
+			...base,
+			...(resolvedClinicMeta.clinicLegalName && !initialShift?.clinicLegalName && !isDemo
+				? { clinicLegalName: resolvedClinicMeta.clinicLegalName }
+				: {}),
+			...(resolvedClinicMeta.clinicAddress && !base.clinicAddress
+				? { clinicAddress: resolvedClinicMeta.clinicAddress }
+				: {}),
+			...(resolvedClinicMeta.clinicInn && !base.clinicInn
+				? { clinicInn: resolvedClinicMeta.clinicInn }
+				: {}),
+			...(resolvedClinicMeta.kktSerialNumber && !base.kktSerialNumber
+				? { kktSerialNumber: resolvedClinicMeta.kktSerialNumber }
+				: {}),
+			...(resolvedClinicMeta.fnSerialNumber && !base.fnSerialNumber
+				? { fnSerialNumber: resolvedClinicMeta.fnSerialNumber }
+				: {}),
+		};
+	}, [initialShift, isDemo, resolvedClinicMeta]);
 	const [activeTab, setActiveTab] = useState<"current" | "closing" | "journal">(initialTab);
 	const [currentShift, setCurrentShift] = useState<CashShiftRecord>(resolvedDefaultShift);
 	const [shiftsJournal, setShiftsJournal] = useState<readonly CashShiftRecord[]>(() =>
@@ -424,18 +461,42 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 				responseData?.kktReportData?.zReportNumber ||
 				baseClosedRecord.zReportNumber;
 			const resolvedOfdStatus: CashShiftRecord["ofdStatus"] =
-				responseData?.ofdStatus === "delivered" || Boolean(responseData?.kktReportData?.fiscalDocNumber)
-					? "delivered"
-					: "pending";
+				responseData?.ofdStatus === "error"
+					? "error"
+					: responseData?.ofdStatus === "not_fiscalized"
+						? "not_fiscalized"
+						: responseData?.ofdStatus === "delivered" || Boolean(responseData?.kktReportData?.fiscalDocNumber)
+							? "delivered"
+							: "pending";
 			const closedRecord: CashShiftRecord = {
 				...baseClosedRecord,
+				...(resolvedClinicMeta.clinicAddress && !baseClosedRecord.clinicAddress
+					? { clinicAddress: resolvedClinicMeta.clinicAddress }
+					: {}),
+				...(resolvedClinicMeta.clinicInn && !baseClosedRecord.clinicInn
+					? { clinicInn: resolvedClinicMeta.clinicInn }
+					: {}),
+				...(resolvedClinicMeta.kktSerialNumber && !baseClosedRecord.kktSerialNumber
+					? { kktSerialNumber: resolvedClinicMeta.kktSerialNumber }
+					: {}),
+				...(resolvedClinicMeta.fnSerialNumber && !baseClosedRecord.fnSerialNumber
+					? { fnSerialNumber: resolvedClinicMeta.fnSerialNumber }
+					: {}),
 				zReportNumber: resolvedZReport,
 				ofdStatus: resolvedOfdStatus,
 			};
 
 			setCurrentShift(closedRecord);
 			setShiftsJournal((prev) => [closedRecord, ...prev.filter((s) => s.id !== closedRecord.id)]);
-			setSuccessNotice(`Смена №${currentShift.shiftNumber} успешно закрыта! Z-отчёт ${closedRecord.zReportNumber} сформирован.`);
+			const statusSuffix =
+				closedRecord.ofdStatus === "delivered"
+					? "Z-отчёт принят ОФД."
+					: closedRecord.ofdStatus === "error"
+						? "Внимание: ошибка передачи Z-отчёта в ОФД."
+						: closedRecord.ofdStatus === "not_fiscalized"
+							? "Z-отчёт сформирован без фискализации."
+							: "Z-отчёт ожидает подтверждения ОФД.";
+			setSuccessNotice(`Смена №${currentShift.shiftNumber} закрыта. ${statusSuffix}`);
 			onShiftClosed?.(buildZReportPrintData(closedRecord));
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Не удалось закрыть кассовую смену";

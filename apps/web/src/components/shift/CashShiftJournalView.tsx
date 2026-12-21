@@ -11,9 +11,11 @@
  * - Sweet Spot size: 280-350 lines.
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
+	AlertTriangle,
 	CheckCircle2,
+	Clock,
 	Printer,
 	RefreshCw,
 	Layers,
@@ -21,6 +23,7 @@ import {
 	Plus,
 } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchCashboxShiftsRaw } from "./cashShiftService";
 import {
@@ -32,6 +35,8 @@ import {
 	DenteVirtualTable,
 	ResponsiveModalSurface,
 } from "../ui";
+
+export type CashShiftOfdStatus = "delivered" | "pending" | "error" | "not_fiscalized";
 
 export interface CashShiftItem {
 	id: string;
@@ -48,7 +53,7 @@ export interface CashShiftItem {
 	incomeElectronicRub: number;
 	incomeSbpRub: number;
 	advanceOffsetRub: number;
-	ofdStatus: "delivered" | "pending";
+	ofdStatus: CashShiftOfdStatus;
 	zReportNumber?: string | null;
 }
 
@@ -56,10 +61,64 @@ export interface CashShiftJournalViewProps {
 	readonly clinicName?: string | undefined;
 	readonly clinicInn?: string | undefined;
 	readonly clinicAddress?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly cashierFullName?: string | undefined;
 	readonly initialShifts?: CashShiftItem[] | undefined;
+	readonly initialLoadError?: string | null | undefined;
 	readonly onOpenShiftCloseModal?: ((shiftNumber?: number) => void) | undefined;
 	readonly onOpenNewShift?: (() => void) | undefined;
+}
+
+function getJournalOfdMeta(status: CashShiftOfdStatus): {
+	readonly label: string;
+	readonly printLabel: string;
+	readonly className: string;
+	readonly icon: "delivered" | "pending" | "error" | "none";
+} {
+	if (status === "delivered") {
+		return {
+			label: "ОФД: Доставлен ✓",
+			printLabel: "Смена закрыта · Z-отчёт передан в ОФД",
+			className: "text-[var(--success-ink)]",
+			icon: "delivered",
+		};
+	}
+	if (status === "error") {
+		return {
+			label: "ОФД: Ошибка",
+			printLabel: "Ошибка передачи Z-отчёта в ОФД",
+			className: "text-[var(--danger)]",
+			icon: "error",
+		};
+	}
+	if (status === "not_fiscalized") {
+		return {
+			label: "Не фискализировано",
+			printLabel: "Сформирован без передачи в ОФД",
+			className: "text-[var(--ink-muted)]",
+			icon: "none",
+		};
+	}
+	return {
+		label: "ОФД: Ожидает",
+		printLabel: "Z-отчёт ожидает подтверждения ОФД",
+		className: "text-amber-600 dark:text-amber-400",
+		icon: "pending",
+	};
+}
+
+function formatShiftClock(iso: string, timeZone?: string): string {
+	const dt = new Date(iso);
+	if (Number.isNaN(dt.getTime())) return "—";
+	try {
+		return dt.toLocaleTimeString("ru-RU", {
+			hour: "2-digit",
+			minute: "2-digit",
+			...(timeZone ? { timeZone } : {}),
+		});
+	} catch {
+		return dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+	}
 }
 
 const DEFAULT_EMPTY_SHIFTS: CashShiftItem[] = [];
@@ -68,12 +127,15 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 	clinicName = "Стоматологическая клиника",
 	clinicInn,
 	clinicAddress,
+	clinicTimezone,
 	cashierFullName = "Администратор / Кассир",
 	initialShifts = DEFAULT_EMPTY_SHIFTS,
+	initialLoadError = null,
 	onOpenShiftCloseModal,
 	onOpenNewShift,
 }) => {
 	const [shifts, setShifts] = useState<CashShiftItem[]>(initialShifts);
+	const [loadError, setLoadError] = useState<string | null>(initialLoadError);
 	const [filterStatus, setFilterStatus] = useState<"all" | "open" | "closed">("all");
 	const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 	const [activeShiftForPrint, setActiveShiftForPrint] = useState<{
@@ -89,13 +151,21 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 		return true;
 	});
 
-	const handleRefresh = async () => {
+	const handleRefresh = useCallback(async () => {
 		if (isRefreshing) return;
 		setIsRefreshing(true);
+		setLoadError(null);
 		try {
 			const res = await fetchCashboxShiftsRaw();
 			if (!res.ok) {
 				clientLogger.warn("[CashShiftJournalView] Ошибка загрузки смен", { status: res.status }, { module: "Shift" });
+				const message =
+					res.status === 403
+						? "Недостаточно прав для просмотра журнала кассовых смен."
+						: res.status === 401
+							? "Сессия истекла. Войдите снова, чтобы открыть журнал смен."
+							: "Не удалось загрузить журнал кассовых смен. Попробуйте повторить запрос.";
+				setLoadError(message);
 				return;
 			}
 			const json: unknown = await res.json();
@@ -107,22 +177,28 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 							? json.shifts
 							: null
 					: null;
-			if (list) {
-				setShifts(
-					list.filter(
-						(item): item is CashShiftItem =>
-							Boolean(item) && typeof item === "object" && "id" in item && "shiftNumber" in item,
-					),
-				);
+			if (!list) {
+				setLoadError("Сервер вернул неожиданный формат журнала смен. Повторите загрузку.");
+				return;
 			}
+			const validRows = list.filter(
+				(item): item is CashShiftItem =>
+					Boolean(item) && typeof item === "object" && "id" in item && "shiftNumber" in item,
+			);
+			setShifts(validRows);
+			setLoadError(null);
 		} catch (err) {
 			clientLogger.warn("[CashShiftJournalView] Не удалось обновить журнал смен", err, { module: "Shift" });
+			setLoadError("Нет связи с сервером кассы. Проверьте подключение и повторите попытку.");
 		} finally {
-			setTimeout(() => setIsRefreshing(false), 300);
+			setIsRefreshing(false);
 		}
-	};
+	}, [isRefreshing]);
 
 	useEffect(() => {
+		if (isDemoShowcaseMode() && initialShifts.length > 0) {
+			return;
+		}
 		void handleRefresh();
 	}, []);
 
@@ -203,6 +279,21 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 				</span>
 			</div>
 
+			{loadError && shifts.length > 0 && (
+				<div
+					className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-xs text-[var(--danger)]"
+					data-testid="cash-shifts-error-banner"
+				>
+					<span className="inline-flex items-center gap-1.5">
+						<AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+						<span>{loadError}</span>
+					</span>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={handleRefresh}>
+						Повторить
+					</DenteButton>
+				</div>
+			)}
+
 			{/* Table & Mobile Cards via UI Kit */}
 			<DenteVirtualTable
 				rows={filteredShifts}
@@ -211,16 +302,29 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 				containerHeightPx={460}
 				ariaLabel="Журнал кассовых смен"
 				emptyState={
-					<div data-testid="cash-shifts-empty-state">
-						<DenteEmptyState
-							icon={<Layers className="w-10 h-10 stroke-1" />}
-							title="Кассовые смены ещё не открывались"
-							description="После открытия первой кассовой смены здесь появится журнал операций, сверка Z-отчётов и статус передачи в ОФД."
-							actionLabel={onOpenNewShift ? "Открыть новую смену" : undefined}
-							actionIcon={<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />}
-							onAction={onOpenNewShift}
-						/>
-					</div>
+					loadError ? (
+						<div data-testid="cash-shifts-error-state">
+							<DenteEmptyState
+								icon={<AlertTriangle className="w-10 h-10 stroke-1 text-[var(--danger)]" />}
+								title="Не удалось загрузить журнал смен"
+								description={loadError}
+								actionLabel="Повторить"
+								actionIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
+								onAction={handleRefresh}
+							/>
+						</div>
+					) : (
+						<div data-testid="cash-shifts-empty-state">
+							<DenteEmptyState
+								icon={<Layers className="w-10 h-10 stroke-1" />}
+								title="Кассовые смены ещё не открывались"
+								description="После открытия первой кассовой смены здесь появится журнал операций, сверка Z-отчётов и статус передачи в ОФД."
+								actionLabel={onOpenNewShift ? "Открыть новую смену" : undefined}
+								actionIcon={<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />}
+								onAction={onOpenNewShift}
+							/>
+						</div>
+					)
 				}
 				columns={[
 					{
@@ -244,10 +348,10 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 						header: "Время",
 						render: (shift) => (
 							<div className="text-[var(--ink-muted)] font-mono tabular-nums text-xs">
-								<div>{new Date(shift.openedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</div>
+								<div>{formatShiftClock(shift.openedAt, clinicTimezone)}</div>
 								{shift.closedAt && (
 									<div className="opacity-80">
-										до {new Date(shift.closedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+										до {formatShiftClock(shift.closedAt, clinicTimezone)}
 									</div>
 								)}
 							</div>
@@ -286,18 +390,21 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 						key: "ofd",
 						header: "ОФД",
 						align: "center",
-						render: (shift) => (
-							<span
-								className={`inline-flex items-center gap-1 font-medium text-xs ${
-									shift.ofdStatus === "delivered"
-										? "text-[var(--success-ink)]"
-										: "text-[var(--ink-muted)]"
-								}`}
-							>
-								<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-								{shift.ofdStatus === "delivered" ? "ОФД: Доставлен ✓" : "ОФД: Ожидает"}
-							</span>
-						),
+						render: (shift) => {
+							const ofdMeta = getJournalOfdMeta(shift.ofdStatus);
+							return (
+								<span className={`inline-flex items-center gap-1 font-medium text-xs ${ofdMeta.className}`}>
+									{ofdMeta.icon === "delivered" ? (
+										<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+									) : ofdMeta.icon === "error" ? (
+										<AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+									) : (
+										<Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+									)}
+									{ofdMeta.label}
+								</span>
+							);
+						},
 					},
 					{
 						key: "actions",
@@ -332,8 +439,8 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 						<div className="text-xs text-[var(--ink-muted)] space-y-0.5">
 							<div>Кассир: {shift.cashierName}</div>
 							<div className="font-mono tabular-nums">
-								Открыта: {new Date(shift.openedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
-								{shift.closedAt && ` · Закрыта: ${new Date(shift.closedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`}
+								Открыта: {formatShiftClock(shift.openedAt, clinicTimezone)}
+								{shift.closedAt && ` · Закрыта: ${formatShiftClock(shift.closedAt, clinicTimezone)}`}
 							</div>
 						</div>
 
@@ -353,10 +460,21 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 						</div>
 
 						<div className="flex items-center justify-between pt-2 gap-2">
-							<span className="text-xs text-[var(--success-ink)] font-medium inline-flex items-center gap-1">
-								<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-								ОФД: Доставлен
-							</span>
+							{(() => {
+								const ofdMeta = getJournalOfdMeta(shift.ofdStatus);
+								return (
+									<span className={`text-xs font-medium inline-flex items-center gap-1 ${ofdMeta.className}`}>
+										{ofdMeta.icon === "delivered" ? (
+											<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										) : ofdMeta.icon === "error" ? (
+											<AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										) : (
+											<Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										)}
+										{ofdMeta.label}
+									</span>
+								);
+							})()}
 
 							<DenteButton
 								type="button"
@@ -423,9 +541,9 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 								</div>
 
 								<div className="flex justify-between text-xs text-slate-600">
-									<span>Открыта: {new Date(activeShiftForPrint.shift.openedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
+									<span>Открыта: {formatShiftClock(activeShiftForPrint.shift.openedAt, clinicTimezone)}</span>
 									{activeShiftForPrint.shift.closedAt && (
-										<span>Закрыта: {new Date(activeShiftForPrint.shift.closedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
+										<span>Закрыта: {formatShiftClock(activeShiftForPrint.shift.closedAt, clinicTimezone)}</span>
 									)}
 								</div>
 
@@ -457,14 +575,29 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 									<span className="font-mono tabular-nums">{activeShiftForPrint.shift.startBalanceRub.toLocaleString("ru-RU")} ₽</span>
 								</div>
 
-								<div className="pt-2 text-center text-xs text-emerald-700 flex items-center justify-center gap-1">
-									<CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
-									<span>
-										{activeShiftForPrint.type === "Z"
-											? "Смена закрыта · Z-отчёт передан в ОФД"
-											: "Промежуточный срез · Смена открыта"}
-									</span>
-								</div>
+								{(() => {
+									const ofdMeta = getJournalOfdMeta(activeShiftForPrint.shift.ofdStatus);
+									return (
+										<div className={`pt-2 text-center text-xs flex items-center justify-center gap-1 ${activeShiftForPrint.type === "Z" ? ofdMeta.className : "text-slate-600"}`}>
+											{activeShiftForPrint.type === "Z" ? (
+												ofdMeta.icon === "delivered" ? (
+													<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+												) : ofdMeta.icon === "error" ? (
+													<AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+												) : (
+													<Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+												)
+											) : (
+												<Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+											)}
+											<span>
+												{activeShiftForPrint.type === "Z"
+													? ofdMeta.printLabel
+													: "Промежуточный срез · Смена открыта"}
+											</span>
+										</div>
+									);
+								})()}
 							</div>
 					</div>
 				</ResponsiveModalSurface>

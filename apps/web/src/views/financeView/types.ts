@@ -77,7 +77,7 @@ export type FinanceViewProps = {
 	onGoToPrices: () => void;
 	onGoToVisit: () => void;
 	onOpenShift?: () => void | Promise<void>;
-	onRecordPayment: () => void;
+	onRecordPayment: () => boolean | void | Promise<boolean | void>;
 	paymentAmount: string;
 	paymentFeedback: string;
 	paymentFiscalCashierName: string;
@@ -127,7 +127,7 @@ export type FinanceViewProps = {
 	patientBillingSummary?: Dashboard["billingSummary"] | null;
 	patientClinicalRuleEvaluations?: ClinicalRuleEvaluation[];
 	patientClinicalRuleSummary?: Dashboard["clinicalRuleSummary"];
-	recordPayment?: () => void | Promise<void>;
+	recordPayment?: () => boolean | void | Promise<boolean | void>;
 	paymentFiscalReceiptLabelForUi?: (payment: Pick<Payment, "id" | "fiscalReceiptNumber" | "fiscalReceipt">) => string;
 	setSettingsTab?: (tab: string) => void;
 };

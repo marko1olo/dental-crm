@@ -7,14 +7,36 @@ import { showToast } from "../../components/GlobalToast";
 import { CashboxQuickCard } from "./CashboxQuickCard";
 import type { FinanceViewState } from "./useFinanceView";
 
-function readNumericProp(target: object | null, key: string): number {
-	if (!target) return 0;
+function readOptionalNumericProp(target: object | null, key: string): number | undefined {
+	if (!target) return undefined;
 	const value: unknown = Reflect.get(target, key);
-	return typeof value === "number" && Number.isFinite(value) ? value : 0;
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+function readNumericProp(target: object | null, key: string): number {
+	return readOptionalNumericProp(target, key) ?? 0;
+}
+
+export type FinanceCashboxSectionState = Pick<
+	FinanceViewState,
+	| "effectivePatient"
+	| "documentPatient"
+	| "activePatient"
+	| "paymentAmount"
+	| "effectiveBillingSummary"
+	| "isShiftOpen"
+	| "shiftNumber"
+	| "handleOpenShift"
+	| "handleCloseShift"
+	| "handlePrintXReport"
+	| "paymentFiscalCashierName"
+	| "dashboard"
+	| "setPaymentAmount"
+	| "loadDashboard"
+>;
+
 export interface FinanceCashboxSectionProps {
-	readonly s: FinanceViewState;
+	readonly s: FinanceCashboxSectionState;
 }
 
 export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.JSX.Element {
@@ -22,8 +44,8 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 	const [isLoyaltyModalOpen, setIsLoyaltyModalOpen] = useState(false);
 
 	const patient = s.effectivePatient ?? s.documentPatient ?? s.activePatient ?? null;
-	const patientDepositRub = readNumericProp(patient, "depositRub");
-	const patientFamilyBalanceRub = readNumericProp(patient, "familyBalanceRub");
+	const patientDepositRub = readOptionalNumericProp(patient, "depositRub");
+	const patientFamilyBalanceRub = readOptionalNumericProp(patient, "familyBalanceRub");
 	const patientLoyaltyPoints = readNumericProp(patient, "loyaltyPointsBalance");
 	const summaryAmount = Number(s.paymentAmount) > 0 ? Number(s.paymentAmount) : (s.effectiveBillingSummary?.totalDueRub ?? 0);
 	const patientName: string | null = patient?.fullName ?? null;
@@ -82,8 +104,13 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 					patientId={patient?.id || undefined}
 					patientName={patientName || undefined}
 					patientPhone={patient?.phone || undefined}
-					patientDepositKopecks={rublesToKopecks(patientDepositRub)}
-					patientFamilyBalanceKopecks={rublesToKopecks(patientFamilyBalanceRub)}
+					patientDepositKopecks={patientDepositRub !== undefined ? rublesToKopecks(patientDepositRub) : undefined}
+					patientFamilyBalanceKopecks={patientFamilyBalanceRub !== undefined ? rublesToKopecks(patientFamilyBalanceRub) : undefined}
+					isShiftOpen={s.isShiftOpen}
+					shiftNumber={s.shiftNumber}
+					onOpenShiftAction={s.handleOpenShift}
+					onCloseShiftAction={s.handleCloseShift}
+					onPrintXReportAction={s.handlePrintXReport}
 					cashierFullName={s.paymentFiscalCashierName || undefined}
 					clinicLegalName={s.dashboard?.clinicSettings?.profile?.legalName ?? s.dashboard?.clinicSettings?.profile?.clinicName ?? s.dashboard?.clinicName ?? undefined}
 					onClose={() => setIsPaymentModalOpen(false)}
