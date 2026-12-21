@@ -17,7 +17,11 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 	cabinetName,
 	shiftStats,
 	isOffline,
-}) => (
+}) => {
+	const isGenericDoctorLabel = /врач|не\s+назнач/i.test(cleanDocName);
+	const doctorDisplayTitle = isGenericDoctorLabel ? cleanDocName : `Д-р ${cleanDocName}`;
+
+	return (
 	<div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
 		<div
 			style={{
@@ -38,7 +42,7 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 
 		<div style={{ display: "flex", alignItems: "center", gap: "7px", minWidth: 0, flexWrap: "wrap" }}>
 			<h3 style={{ margin: 0, fontSize: "13px", fontWeight: 700, color: "var(--ink)", lineHeight: 1.25, whiteSpace: "nowrap" }}>
-				Д-р {cleanDocName} · {cabinetName}
+				{doctorDisplayTitle} · {cabinetName}
 			</h3>
 
 			<span
@@ -79,4 +83,5 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 			)}
 		</div>
 	</div>
-);
+	);
+};

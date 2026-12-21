@@ -20,7 +20,7 @@ export const PatientWhatsappSendPanel: React.FC<PatientWhatsappSendPanelProps> =
 
 	return (
 		<section
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 shadow-2xs"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 pb-4 shadow-2xs"
 			data-testid="patient-whatsapp-send-panel"
 			aria-label="Сообщение пациенту"
 		>

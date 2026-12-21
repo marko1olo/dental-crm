@@ -16,6 +16,7 @@ export interface MobileShiftCockpitUIProps extends MobileShiftCockpitProps {
 }
 
 export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
+	isShiftOpen,
 	totalAppointmentsCount = 6,
 	completedCount = 4,
 	inChairCount = 1,
@@ -61,6 +62,7 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 				onOpenCashCheckout={showPaymentTab ? onOpenCashCheckout : undefined}
 				onOpenSchedule={onOpenSchedule}
 				showPaymentTab={showPaymentTab}
+				hideEmptyState={embeddedInCockpit && Boolean(isShiftOpen) && totalAppointmentsCount === 0}
 			/>
 		</div>
 	);

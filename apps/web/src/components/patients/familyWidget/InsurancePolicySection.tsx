@@ -72,7 +72,9 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 				</div>
 			) : (
 				<div className="flex flex-wrap items-center justify-between gap-2 mt-0.5">
-					<span className="font-mono text-xs text-[var(--ink)] min-w-0 break-all">{policy || "Нет полиса ДМС / ОМС"}</span>
+					<span className={policy ? "font-mono tabular-nums text-xs text-[var(--ink)] min-w-0 break-all" : "text-xs text-[var(--ink-muted)] min-w-0"}>
+						{policy || "Нет полиса ДМС / ОМС"}
+					</span>
 					<DenteButton
 						type="button"
 						variant="secondary"

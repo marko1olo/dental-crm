@@ -82,7 +82,12 @@ export function WorkspaceTopBarActions({
 	);
 	const doctorTodaySummary = doctorTodayEarningsQuery.summary;
 
-	const isScheduleView = effectiveView === "schedule";
+	const hashView =
+		typeof window !== "undefined"
+			? window.location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]?.toLowerCase() ?? ""
+			: "";
+	const isScheduleView =
+		String(effectiveView) === "schedule" || hashView === "schedule";
 
 	return (
 		<div className="top-actions">
@@ -94,6 +99,8 @@ export function WorkspaceTopBarActions({
 				className={`border-[var(--teal-border)] bg-[var(--teal-surface)] text-[var(--accent-text)] hover:bg-[var(--teal-soft)] hover:border-[var(--primary)] max-sm:px-0 max-sm:min-w-[44px] max-sm:gap-0 px-3 sm:px-3.5 ${isScheduleView ? "hidden" : ""}`}
 				style={isScheduleView ? { display: "none" } : undefined}
 				data-hidden={isScheduleView ? "true" : undefined}
+				aria-hidden={isScheduleView ? true : undefined}
+				tabIndex={isScheduleView ? -1 : undefined}
 				type="button"
 				id="topbar-booking-action-btn"
 				data-tour="schedule-booking"

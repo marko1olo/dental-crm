@@ -83,10 +83,10 @@ export function GlobalToastView({
 	if (!toast) return null;
 
 	const desktopPositionClass = isCopilotOpen
-		? "md:bottom-6 md:left-6 md:right-auto md:top-auto"
+		? "md:bottom-4 md:left-6 md:right-auto md:top-auto"
 		: isModalOpen
 			? "sm:top-4 sm:left-1/2 sm:-translate-x-1/2 sm:bottom-auto sm:right-auto"
-			: "md:bottom-[88px] md:right-6 md:top-auto";
+			: "md:bottom-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:top-auto";
 	const mobilePositionClass = isModalOpen
 		? "max-md:top-[max(8px,env(safe-area-inset-top,8px))] max-md:bottom-auto max-md:inset-x-3"
 		: "max-md:top-auto max-md:bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px)+12px)] max-md:inset-x-3";

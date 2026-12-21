@@ -17,11 +17,18 @@ export interface AppointmentTrackGridLinesProps {
   controller: AppointmentTrackController;
 }
 
-function isNearActiveTimeLabel(slotHour: string, activeMinutes: number | null): boolean {
-  if (activeMinutes === null) return false;
+function isNearActiveTimeLabel(
+  slotHour: string,
+  activeMinutes: number | null,
+  gridStep: number,
+  baseSlotHeightPx: number,
+): boolean {
+  if (activeMinutes === null || gridStep <= 0) return false;
   const [hStr, mStr] = slotHour.split(":");
   const slotMin = Number.parseInt(hStr || "0", 10) * 60 + Number.parseInt(mStr || "0", 10);
-  return Math.abs(slotMin - activeMinutes) <= 10;
+  const minuteDiff = Math.abs(slotMin - activeMinutes);
+  const pixelDistance = (minuteDiff / gridStep) * baseSlotHeightPx;
+  return minuteDiff <= 12 || (minuteDiff <= 16 && pixelDistance < 28);
 }
 
 function renderTimeAxisCell(
@@ -34,7 +41,8 @@ function renderTimeAxisCell(
   const isWholeHour = hour.endsWith(":00");
   const isHalfHour = hour.endsWith(":30");
   const showVisibleLabel =
-    (isWholeHour || (gridStep <= 30 && isHalfHour)) && !isNearActiveTimeLabel(hour, activeMinutes);
+    (isWholeHour || (gridStep <= 30 && isHalfHour)) &&
+    !isNearActiveTimeLabel(hour, activeMinutes, gridStep, baseSlotHeightPx);
 
   return (
     <div

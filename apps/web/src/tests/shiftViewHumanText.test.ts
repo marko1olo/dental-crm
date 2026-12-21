@@ -58,7 +58,13 @@ describe("ShiftView & PatientCockpit: live Russian clinical language & rendering
 		const htmlHigh = renderToStaticMarkup(
 			React.createElement(PatientCockpitInsightPanel, { activePatientInsight: insightHigh }),
 		);
-		assert.ok(htmlHigh.includes(patientInsightRiskLabels.high));
+		assert.ok(htmlHigh.includes("Срочно"), "Insight risk badge must render in Sentence case (Срочно)");
+		const htmlWatch = renderToStaticMarkup(
+			React.createElement(PatientCockpitInsightPanel, {
+				activePatientInsight: { ...insightHigh, riskLevel: "watch" },
+			}),
+		);
+		assert.ok(htmlWatch.includes("Контроль"), "Insight watch badge must render in Sentence case (Контроль)");
 		assert.ok(htmlHigh.includes("Связаться по оплате и плану лечения"));
 		assert.ok(htmlHigh.includes("Долг"));
 		assert.ok(htmlHigh.includes("на связь"));

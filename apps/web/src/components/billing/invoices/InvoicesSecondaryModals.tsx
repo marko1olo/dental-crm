@@ -54,11 +54,11 @@ export const InvoicesSecondaryModals: React.FC<InvoicesSecondaryModalsProps> = (
 					cashBoxId={refundInvoice.cashBoxId} originalPaymentId={refundInvoice.originalPaymentId}
 					services={(refundInvoice.items || []).map((it) => ({
 						id: it.id, name: it.name, code: it.code || "", toothNumber: undefined,
-						priceRub: it.priceRub, quantity: it.quantity, doctorName: refundInvoice.doctorName, commissionPct: 30,
+						priceRub: it.priceRub, quantity: it.quantity, doctorName: refundInvoice.doctorName, commissionPct: undefined,
 					}))}
 					onRefundSuccess={(res) => {
 						setRefundInvoice(null);
-						showToast(`Возврат по счету ${refundInvoice.number} на сумму ${res.totalRefundRub} ₽ успешно проведен, чек возврата сформирован`, "success");
+						showToast(`Возврат по счету ${refundInvoice.number} на сумму ${res.totalRefundRub} ₽ проведен, чек возврата сформирован`, "success");
 					}}
 				/>
 			)}

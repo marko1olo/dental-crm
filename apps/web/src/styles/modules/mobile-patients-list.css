@@ -94,7 +94,7 @@
 	flex: 1 1 0%;
 	flex-wrap: nowrap;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	min-width: 0;
 	max-width: 100%;
 	overflow-x: auto;
@@ -111,12 +111,12 @@
 .mobile-filter-chip {
 	height: 44px;
 	min-height: 44px;
-	padding: 0 11px;
+	padding: 0 9px;
 	border-radius: 9999px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	color: var(--ink);
-	font-size: 12px;
+	font-size: 11.5px;
 	font-weight: 500;
 	display: inline-flex;
 	align-items: center;

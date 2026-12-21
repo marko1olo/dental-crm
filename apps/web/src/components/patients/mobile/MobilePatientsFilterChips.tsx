@@ -28,11 +28,11 @@ export function MobilePatientsFilterChips({
 	onOpenTactileSearch,
 }: MobilePatientsFilterChipsProps) {
 	const chipCls =
-		"mobile-filter-chip rounded-full px-3 text-xs gap-1.5 min-h-[44px] h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5";
+		"mobile-filter-chip rounded-full px-2.5 text-[11.5px] gap-1 min-h-[44px] h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1";
 
 	return (
-		<div className="flex items-center gap-1.5 w-full min-w-0 max-w-full overflow-hidden" role="group" aria-label="Фильтры пациентов">
-			<div className="mobile-patients-chips-scroller flex-1 min-w-0 pr-1">
+		<div className="flex items-center gap-1 w-full min-w-0 max-w-full overflow-hidden" role="group" aria-label="Фильтры пациентов">
+			<div className="mobile-patients-chips-scroller flex-1 min-w-0 pr-0.5">
 				<DenteButton
 					type="button"
 					variant="secondary"

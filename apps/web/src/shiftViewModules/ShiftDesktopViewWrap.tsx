@@ -38,7 +38,7 @@ export interface ShiftDesktopViewWrapProps {
 }
 
 export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => (
-	<div className="shift-view-scroll-container min-w-0" data-testid="shift-view-desktop">
+	<div className="shift-view-scroll-container min-w-0 pb-6" data-testid="shift-view-desktop">
 		<ShiftViewMetricsHeader
 			doctorName={p.activeDoctorFullName}
 			cabinetName={p.cabinetName}

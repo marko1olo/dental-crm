@@ -33,7 +33,7 @@ export function ScheduleGridFooter({
   onToggleInspector,
 }: ScheduleGridFooterProps) {
   return (
-    <div className="px-3 py-1 bg-[var(--paper-soft)] border-t border-[var(--line)] flex flex-nowrap items-center justify-between gap-2 text-xs text-[var(--muted)] overflow-hidden">
+    <div className="px-3 py-1 rounded-b-[15px] bg-[var(--paper-soft)] border-t border-[var(--line)] flex flex-nowrap items-center justify-between gap-2 text-xs text-[var(--muted)] overflow-hidden">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
         {dailyTally.totalAppointmentsCount > 0 ? (
           <>

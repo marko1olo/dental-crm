@@ -62,7 +62,7 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 		});
 
 	return (
-	<div className="shift-cockpit-split-grid grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] has-[>[data-testid='shift-right-column']:empty]:lg:grid-cols-1 gap-4 mt-3" style={{ alignItems: "start" }}>
+	<div className="shift-cockpit-split-grid grid grid-cols-1 lg:grid-cols-[minmax(0,1.85fr)_minmax(280px,0.95fr)] has-[>[data-testid='shift-right-column']:empty]:lg:grid-cols-1 gap-4 mt-3 pb-2" style={{ alignItems: "start" }}>
 		<div className="space-y-4 min-w-0" data-testid="shift-left-column">
 			<ShiftViewChairStatusCard
 				isShiftOpen={p.isShiftOpen}

@@ -23,6 +23,10 @@ export const PatientCockpitInsightPanel: React.FC<PatientCockpitInsightPanelProp
 
 	const isHigh = activePatientInsight.riskLevel === "high";
 	const isWatch = activePatientInsight.riskLevel === "watch";
+	const rawRiskLabel = patientInsightRiskLabels[activePatientInsight.riskLevel] ?? "";
+	const riskLabel = rawRiskLabel
+		? `${rawRiskLabel.charAt(0).toUpperCase()}${rawRiskLabel.slice(1)}`
+		: "";
 
 	return (
 		<div
@@ -43,7 +47,7 @@ export const PatientCockpitInsightPanel: React.FC<PatientCockpitInsightPanelProp
 						flexShrink: 0,
 					}}
 				>
-					{patientInsightRiskLabels[activePatientInsight.riskLevel]}
+					{riskLabel}
 				</span>
 				<strong style={{ fontSize: "12.5px", color: "var(--ink)", wordBreak: "break-word", lineHeight: 1.3 }}>
 					{activePatientInsight.nextBestAction}

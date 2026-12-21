@@ -16,6 +16,7 @@ export interface MobileShiftQueueSectionProps {
 	readonly onOpenCashCheckout?: ((id: string) => void) | undefined;
 	readonly onOpenSchedule?: (() => void) | undefined;
 	readonly showPaymentTab?: boolean | undefined;
+	readonly hideEmptyState?: boolean | undefined;
 }
 
 export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = ({
@@ -30,7 +31,12 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 	onOpenCashCheckout,
 	onOpenSchedule,
 	showPaymentTab = false,
+	hideEmptyState = false,
 }) => {
+	if (totalAppointmentsCount === 0 && hideEmptyState) {
+		return null;
+	}
+
 	const tabs = [
 		{ id: "all" as const, label: `Все (${totalAppointmentsCount})` },
 		{ id: "in_chair" as const, label: `В кресле (${inChairCount})` },

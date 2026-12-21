@@ -47,7 +47,7 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
     <div
       key={chair.id}
       className="px-3 pb-2 pt-1.5 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-between gap-1.5 relative overflow-visible bg-[var(--paper-soft)] select-none"
-      style={{ borderTop: `3px solid ${chairAccentColor}` }}
+      style={{ borderTop: `2px solid color-mix(in srgb, ${chairAccentColor} 45%, var(--line))` }}
       data-testid={`chair-header-${chair.id}`}
       data-chair-palette={chairPalette.nameRu}
     >

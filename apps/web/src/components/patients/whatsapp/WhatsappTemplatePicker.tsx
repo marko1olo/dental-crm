@@ -44,14 +44,16 @@ export function WhatsappTemplatePicker({
 				Быстрые шаблоны:
 			</span>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-				{templates.map((tpl) => (
+				{templates.map((tpl, idx) => {
+					const isOrphanLast = templates.length % 2 === 1 && idx === templates.length - 1;
+					return (
 					<DenteButton
 						key={tpl.type}
 						type="button"
 						variant="secondary"
 						size="md"
 						onClick={() => onApplyTemplate(tpl.type)}
-						className="max-sm:min-h-[44px] h-auto min-w-0 px-3 py-1.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary)] text-xs font-semibold text-left flex-col items-start justify-center gap-0.5"
+						className={`max-sm:min-h-[44px] h-auto min-w-0 px-3 py-1.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary)] text-xs font-semibold text-left flex-col items-start justify-center gap-0.5 ${isOrphanLast ? "sm:col-span-2" : ""}`}
 					>
 						<span className="flex items-center gap-1.5 min-w-0">
 							{tpl.icon}
@@ -61,7 +63,8 @@ export function WhatsappTemplatePicker({
 							{tpl.subtitle}
 						</span>
 					</DenteButton>
-				))}
+					);
+				})}
 			</div>
 		</div>
 	);
