@@ -7,6 +7,7 @@ import {
 	checkBaselineDiff,
 	checkCssCommentBalance,
 	checkDenteButtonIconChildren,
+	checkDirtyDraftClobber,
 	checkGateCeilingInflation,
 	checkLowModalZIndexCss,
 	checkOrphanProdModulesAndDuplicates,
@@ -1412,4 +1413,314 @@ test("Wave 2 guard 6: ANTI_BLIND_LOW_MODAL_ZINDEX_CSS blocks z-index <= 55 on mo
 	assert.match(coaching, /DenteButton ИКОНКА/);
 	assert.match(coaching, /СЛОИ МОДАЛОК/);
 	assert.match(coaching, /LOW-SPEC GPU/);
+});
+
+test("Structural bypass fixes: codeOnly handles mixed quotes & inline block comments, and /* ok */ code lines are NOT skipped", () => {
+	// 1. Mixed quote bypass: double quote inside single-quoted string must NOT hide trailing `as any`
+	const mixedQuoteLine = `const a = 'x"'; const b = payload as any; const c = "y';`;
+	assert.ok(codeOnly(mixedQuoteLine).includes("as any"), "codeOnly must preserve code after mixed quotes");
+	assert.ok(
+		hits("apps/api/src/svc.ts", mixedQuoteLine).includes("ANTI_BLIND_AS_ANY"),
+		"Must catch `as any` hidden between single-quoted double quote and closing quote",
+	);
+
+	// 2. Inline block comment prefix bypass: `/* ok */ const x = y as any;` must NOT be treated as pure comment line
+	assert.ok(
+		hits("apps/api/src/svc.ts", "/* ok */ const x = payload as any;").includes("ANTI_BLIND_AS_ANY"),
+		"Must catch violation on a line starting with a closed /* ... */ comment",
+	);
+	assert.ok(
+		hits("apps/web/src/styles/a.css", "/* override */ .btn { color: red !important; }").includes("ANTI_BLIND_IMPORTANT_CSS"),
+		"Must catch !important after inline /* ... */ comment",
+	);
+
+	// 3. True negative: pure comment lines and block comment openers remain skipped
+	assert.deepEqual(hits("apps/api/src/svc.ts", "/* just a comment */"), []);
+	assert.deepEqual(hits("apps/api/src/svc.ts", "/** JSDoc opener with as any mention"), []);
+	assert.deepEqual(hits("apps/api/src/svc.ts", "// const x = y as any;"), []);
+
+	// 4. Inline comment inside .catch() arrow body must be stripped by codeOnly so swallowed promise is caught
+	assert.ok(
+		hits("apps/api/src/svc.ts", "save().catch(() => /* ignore */ null);").includes("ANTI_BLIND_SWALLOWED_PROMISE"),
+		"Inline comment inside .catch(() => /* ignore */ null) must NOT bypass swallowed-promise check",
+	);
+});
+
+test("Hardening 1: ANTI_BLIND_FAKE_LOCAL_SIGN catches local setIsSigned(true) / signed = true without API/crypto verification", () => {
+	// True positive: direct setIsSigned(true) with no API/crypto verification
+	assert.ok(
+		hits("apps/web/src/components/rx/PrescriptionCard.tsx", "const handleSign = () => { setIsSigned(true); };").includes(
+			"ANTI_BLIND_FAKE_LOCAL_SIGN",
+		),
+	);
+	// Bypass attempt: multiline handleSign + inline /* ok */ comment
+	const bypassMulti = [
+		"diff --git a/apps/web/src/components/rx/PrescriptionCard.tsx b/apps/web/src/components/rx/PrescriptionCard.tsx",
+		"--- a/apps/web/src/components/rx/PrescriptionCard.tsx",
+		"+++ b/apps/web/src/components/rx/PrescriptionCard.tsx",
+		"@@ -10,0 +10,3 @@",
+		"+const onSignClick = () => {",
+		"+  /* local preview */ setSigned(true);",
+		"+};",
+	].join("\n");
+	assert.ok(
+		analyzeDiff(bypassMulti, { readFileText: () => "const onSignClick = () => {\n  setSigned(true);\n};" }).some(
+			(v) => v.pattern.rule === "ANTI_BLIND_FAKE_LOCAL_SIGN",
+		),
+	);
+	// True negative: guarded by verified API response (`res.ok`) or `isVerifiedDigitalSignature`
+	const verifiedFile = [
+		"async function handleSign() {",
+		"  const res = await signDocument(docId);",
+		"  if (!res.ok) return;",
+		"  setIsSigned(true);",
+		"}",
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(
+			diffWith("apps/web/src/components/rx/PrescriptionCard.tsx", "  setIsSigned(true);").replace("@@ -1,0 +1,1 @@", "@@ -4,0 +4,1 @@"),
+			{ readFileText: () => verifiedFile },
+		),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/rx/PrescriptionCard.test.tsx", "setIsSigned(true);"),
+		[],
+	);
+});
+
+test("Hardening 2: ANTI_BLIND_DIRTY_DRAFT_CLOBBER catches unguarded setEdited*/setDraft* in useEffect while sparing isDirty and close-reset", () => {
+	// True positive: useEffect overwriting draft on prop update without isDirty guard
+	const badEffect = [
+		"diff --git a/apps/web/src/components/emr/NoteEditor.tsx b/apps/web/src/components/emr/NoteEditor.tsx",
+		"--- a/apps/web/src/components/emr/NoteEditor.tsx",
+		"+++ b/apps/web/src/components/emr/NoteEditor.tsx",
+		"@@ -20,0 +20,3 @@",
+		"+useEffect(() => {",
+		"+  setEditedText(record.text);",
+		"+}, [record]);",
+	].join("\n");
+	const badHits = checkDirtyDraftClobber(badEffect);
+	assert.equal(badHits.length, 1);
+	assert.equal(badHits[0].pattern.rule, "ANTI_BLIND_DIRTY_DRAFT_CLOBBER");
+
+	// Bypass attempt: nested helper call inside useEffect with inline comment
+	const bypassEffect = [
+		"diff --git a/apps/web/src/components/emr/NoteEditor.tsx b/apps/web/src/components/emr/NoteEditor.tsx",
+		"--- a/apps/web/src/components/emr/NoteEditor.tsx",
+		"+++ b/apps/web/src/components/emr/NoteEditor.tsx",
+		"@@ -25,0 +25,4 @@",
+		"+/* sync */ useEffect(() => {",
+		"+  if (record) {",
+		"+    setDraftFields(buildDraft(record));",
+		"+  }",
+		"+}, [record]);",
+	].join("\n");
+	assert.equal(checkDirtyDraftClobber(bypassEffect).length, 1);
+
+	// True negative 1: guarded by isDirty / isProtocolDirty
+	const guardedEffect = [
+		"diff --git a/apps/web/src/components/emr/NoteEditor.tsx b/apps/web/src/components/emr/NoteEditor.tsx",
+		"--- a/apps/web/src/components/emr/NoteEditor.tsx",
+		"+++ b/apps/web/src/components/emr/NoteEditor.tsx",
+		"@@ -30,0 +30,4 @@",
+		"+useEffect(() => {",
+		"+  if (isDirty) return;",
+		"+  setEditedText(record.text);",
+		"+}, [record, isDirty]);",
+	].join("\n");
+	assert.deepEqual(checkDirtyDraftClobber(guardedEffect), []);
+
+	// True negative 2: Zero-Leak Draft reset on drawer close (QuarantineResolverDrawer.tsx:47 pattern)
+	const closeResetEffect = [
+		"diff --git a/apps/web/src/components/settings/Drawer.tsx b/apps/web/src/components/settings/Drawer.tsx",
+		"--- a/apps/web/src/components/settings/Drawer.tsx",
+		"+++ b/apps/web/src/components/settings/Drawer.tsx",
+		"@@ -47,0 +47,5 @@",
+		"+useEffect(() => {",
+		"+  if (!open) {",
+		"+    setDraftFields({});",
+		"+  }",
+		"+}, [open]);",
+	].join("\n");
+	assert.deepEqual(checkDirtyDraftClobber(closeResetEffect), []);
+});
+
+test("Hardening 3: ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT catches useState<...Tooth...>(36), radiology Зуб #48, and D3 · 35 Н·см", () => {
+	// True positive: real regression class from useImplantWorkspaceState.ts
+	assert.ok(
+		hits("apps/web/src/components/radiology/mpr/useImplantWorkspaceState.ts", "const [tooth, setTooth] = useState<EdentulousToothFdi>(36);").includes(
+			"ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/radiology/ImplantHud.tsx", "<span>Зуб #48</span>").includes(
+			"ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
+		),
+	);
+	// Bypass attempt: string tooth code or inline comment prefix or bone+torque combo outside radiology
+	assert.ok(
+		hits("apps/web/src/components/radiology/ImplantHud.tsx", '/* default */ const [t, setT] = useState<ToothFdi>("48");').includes(
+			"ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/surgery/Card.tsx", 'const summary = "D3 · 35 Н·см";').includes(
+			"ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
+		),
+	);
+	// True negative: null default, type declaration, demo folder, and bare label outside radiology
+	assert.deepEqual(
+		hits("apps/web/src/components/radiology/mpr/useImplantWorkspaceState.ts", "const [tooth, setTooth] = useState<EdentulousToothFdi | null>(null);"),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/demo/demoModeModules/implant.ts", "const [tooth, setTooth] = useState<EdentulousToothFdi>(36);"),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/patients/HistoryLabel.tsx", "<span>Зуб #48</span>"),
+		[],
+	);
+});
+
+test("Hardening 4: ANTI_BLIND_SILENT_CATCH_PROMISE_VOID catches .catch(() => false / [] / void 0 / { return null })", () => {
+	// True positive
+	assert.ok(
+		hits("apps/web/src/services/save.ts", "void saveRecord(data).catch(() => false);").includes(
+			"ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
+		),
+	);
+	assert.ok(
+		hits("apps/api/src/routes/list.ts", "loadItems().catch(() => []);").includes(
+			"ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
+		),
+	);
+	// Bypass attempts: block return, void 0, void err, inline comment inside arrow
+	assert.ok(
+		hits("apps/api/src/routes/save.ts", "save().catch((err) => { return null; });").includes(
+			"ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
+		),
+	);
+	assert.ok(
+		hits("apps/api/src/routes/save.ts", "save().catch((e) => { void e; });").includes(
+			"ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
+		),
+	);
+	assert.ok(
+		hits("apps/api/src/routes/save.ts", "save().catch(() => /* ignore */ void 0);").includes(
+			"ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
+		),
+	);
+	// True negative: logged error handler and explicit fs.access existence probe
+	assert.deepEqual(
+		hits("apps/web/src/services/save.ts", "void saveRecord(data).catch((err) => { clientLogger.warn('save failed', err); });"),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/api/src/lib/fs.ts", "const exists = await fs.access(filePath).then(() => true).catch(() => false);"),
+		[],
+	);
+});
+
+test("Hardening 5: ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR catches raw HTTP/SQL codes in UI sinks while sparing predicates/loggers", () => {
+	// True positive
+	assert.ok(
+		hits("apps/web/src/components/upload/Uploader.tsx", 'toast.error("HTTP 413: слишком большой файл");').includes(
+			"ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/billing/Pay.tsx", 'setError("Ошибка сервера: HTTP 500");').includes(
+			"ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR",
+		),
+	);
+	// Bypass attempts: object property errorMessage/message and inline comment prefix
+	assert.ok(
+		hits("apps/web/src/components/billing/Pay.tsx", '/* api */ showError({ message: "SQLSTATE 23505" });').includes(
+			"ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/billing/Pay.tsx", 'setErrorMsg(`Error 404 for ${id}`);').includes(
+			"ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR",
+		),
+	);
+	// True negative: humanize predicates, logger calls, clean Russian message
+	assert.deepEqual(
+		hits("apps/web/src/components/common/humanizeRussianError.ts", 'if (msg.includes("ECONNREFUSED")) setError("Нет связи с сервером");'),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/hooks/useFinanceLogic.ts", 'if (paymentError.message.startsWith("HTTP 502")) return retry();'),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/upload/Uploader.tsx", 'clientLogger.warn("HTTP 413 upload rejected");'),
+		[],
+	);
+	assert.deepEqual(
+		hits("apps/web/src/components/upload/Uploader.tsx", 'toast.error("Файл слишком большой — загрузите снимок до 20 МБ.");'),
+		[],
+	);
+});
+
+test("Hardening 6: Test sabotage rules catch skipIf/runIf, literal/string tautologies, and TODO: fix test comments", () => {
+	// True positives
+	assert.ok(hits("apps/api/src/a.test.ts", "it.skipIf(isCi)('runs', () => {});").includes("ANTI_BLIND_TEST_SKIP"));
+	assert.ok(hits("apps/api/src/a.test.ts", "test.runIf(false)('runs', () => {});").includes("ANTI_BLIND_TEST_SKIP"));
+	assert.ok(hits("apps/api/src/a.test.ts", "expect(42).toBe(42);").includes("ANTI_GOODHART_TAUTOLOGY"));
+	assert.ok(hits("apps/api/src/a.test.ts", "assert.strictEqual(1, 1);").includes("ANTI_GOODHART_TAUTOLOGY"));
+	assert.ok(hits("apps/api/src/a.test.ts", 'assert.equal("ok", "ok");').includes("ANTI_GOODHART_STRING_TAUTOLOGY"));
+	assert.ok(hits("apps/api/src/a.test.ts", "// TODO: fix test after refactor").includes("ANTI_BLIND_TEST_SKIP_COMMENT"));
+	assert.ok(hits("apps/api/src/a.test.ts", "// FIXME: broken test").includes("ANTI_BLIND_TEST_SKIP_COMMENT"));
+
+	// Bypass attempt: inline comment before tautology
+	assert.ok(hits("apps/api/src/a.test.ts", '/* ok */ expect("done").toEqual("done");').includes("ANTI_GOODHART_STRING_TAUTOLOGY"));
+
+	// True negative: comparing two DISTINCT string literals (must NOT false-positive after codeOnly!)
+	assert.deepEqual(hits("apps/api/src/a.test.ts", 'assert.equal("foo", "bar");'), []);
+	assert.deepEqual(hits("apps/api/src/a.test.ts", 'expect(result).toBe("ok");'), []);
+	assert.deepEqual(hits("apps/api/src/a.test.ts", "assert.equal(calcTotal(10, 5), 15);"), []);
+});
+
+test("Hardening 7: ANTI_BLIND_Z_INDEX_OUT_OF_RANGE catches Tailwind z-[300+] and inline zIndex: 300+ in TSX/JS", () => {
+	// True positives
+	assert.ok(
+		hits("apps/web/src/components/modals/BadModal.tsx", '<div className="fixed inset-0 z-[9999]">').includes(
+			"ANTI_BLIND_Z_INDEX_OUT_OF_RANGE",
+		),
+	);
+	assert.ok(
+		hits("apps/web/src/components/modals/BadModal.tsx", '<div style={{ zIndex: 1000 }}>').includes(
+			"ANTI_BLIND_Z_INDEX_OUT_OF_RANGE",
+		),
+	);
+	// Bypass attempt: important prefix !z-[999] and inline comment prefix
+	assert.ok(
+		hits("apps/web/src/components/modals/BadModal.tsx", '/* top */ <div className="!z-[999]">').includes(
+			"ANTI_BLIND_Z_INDEX_OUT_OF_RANGE",
+		),
+	);
+	// True negatives: scale 20..200 and CSS var tokens and tests
+	assert.deepEqual(hits("apps/web/src/components/modals/GoodModal.tsx", '<div className="fixed inset-0 z-[200]">'), []);
+	assert.deepEqual(hits("apps/web/src/components/modals/GoodModal.tsx", '<div className="z-[var(--z-studio)]">'), []);
+	assert.deepEqual(hits("apps/web/src/components/modals/GoodModal.tsx", '<div style={{ zIndex: 110 }}>'), []);
+	assert.deepEqual(hits("apps/web/src/components/modals/GoodModal.test.tsx", '<div className="z-[9999]">'), []);
+
+	// Coaching message covers all 7 hardened rules
+	const coaching = buildAdaptiveDiffCoaching([
+		{ pattern: { gateKey: "SECURITY_AND_MED_REDLINES", rule: "ANTI_BLIND_FAKE_LOCAL_SIGN" } },
+		{ pattern: { gateKey: "TYPESCRIPT_COMPILER", rule: "ANTI_BLIND_DIRTY_DRAFT_CLOBBER" } },
+		{ pattern: { gateKey: "MOCK_DEFAULTS", rule: "ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT" } },
+		{ pattern: { gateKey: "TYPESCRIPT_COMPILER", rule: "ANTI_BLIND_SILENT_CATCH_PROMISE_VOID" } },
+		{ pattern: { gateKey: "UI_COPY_AND_BUTTON_PURITY", rule: "ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR" } },
+		{ pattern: { gateKey: "UI_XRAY_LAYOUT", rule: "ANTI_BLIND_Z_INDEX_OUT_OF_RANGE" } },
+	]).join("\n");
+	assert.match(coaching, /ЧЕСТНАЯ ПОДПИСЬ/);
+	assert.match(coaching, /ZERO-LEAK DRAFT/);
+	assert.match(coaching, /БЕЗ ФАНТОМНЫХ ЗУБОВ/);
+	assert.match(coaching, /БЕЗ ТИХИХ `\.catch\(\)`/);
+	assert.match(coaching, /ОШИБКИ БЕЗ ТЕХКОДОВ/);
+	assert.match(coaching, /ШКАЛА Z-INDEX/);
 });

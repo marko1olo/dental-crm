@@ -91,7 +91,7 @@ export const COPY_RULES = [
 		id: "raw_tech_error_leak",
 		severity: "error",
 		scope: "ui",
-		re: /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|validation\s+error:|idempotency\s+key\s+already\s+used|speech\s+api\s+error:\s*not-allowed|\[object\s+Object\]|\bECONNREFUSED\b|\bTypeError:|\bSyntaxError:|\bNaN\s*₽)/i,
+		re: /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key\s+already\s+used|speech\s+api\s+error:\s*not-allowed|\[object\s+Object\]|\bECONNREFUSED\b|\bTypeError:|\bSyntaxError:|\bNaN\s*₽)/i,
 		fix: "Пиши ошибку по формуле: что не вышло + что с данными + что сделать дальше (+ кнопка «Повторить»).",
 	},
 	{
@@ -135,8 +135,8 @@ export const COPY_RULES = [
 	{
 		id: "demon_word_and_filler",
 		severity: "warn",
-		// Skip "к данным клиники" / "по данным КЛКТ" / "персональных данных"
-		re: /(?:(?<![а-яё])(?:данн(?:ый|ая|ое|ого|ому|ой)|(?<!(?:к|по)\s)данным(?!\s+(?:клиники|КЛКТ|пациента|снимк|рентген|анализ|осмотр|отч[её]т|баз[ые]|таблиц)))\s+[а-яё]+|следует\s+отметить|важно\s+понимать|стоит\s+отметить|в\s+наши\s+дни|в\s+современном\s+мире|на\s+сегодняшний\s+день|в\s+настоящее\s+время|как\s+известно|мягко\s+говоря|честно\s+говоря|представляет\s+собой|служит\s+для|(?<![а-яё])(?:мониторит|эскалиру|нивелиру|имплементиру|коммунициру)[а-яё]*)/i,
+		// Skip noun "данным" ("к данным клиники" / "по данным КЛКТ" / "адресным данным пациентов" / "персональных данных")
+		re: /(?:(?<![а-яё])(?:данн(?:ый|ая|ое|ого|ому|ой)|(?<!(?:к|по|адресным|персональным|контактным|медицинским|уч[её]тным|плат[её]жным|финансовым|служебным|биометрическим|налоговым|паспортным)\s)данным(?!\s+(?:клиники|КЛКТ|пациента|пациентов|снимк|рентген|анализ|осмотр|отч[её]т|баз[ые]|таблиц)))\s+[а-яё]+|следует\s+отметить|важно\s+понимать|стоит\s+отметить|в\s+наши\s+дни|в\s+современном\s+мире|на\s+сегодняшний\s+день|в\s+настоящее\s+время|как\s+известно|мягко\s+говоря|честно\s+говоря|представляет\s+собой|служит\s+для|(?<![а-яё])(?:мониторит|эскалиру|нивелиру|имплементиру|коммунициру)[а-яё]*)/i,
 		fix: "Убери «данный/вводный мусор/паразиты времени/заумь» — скажи проще и точнее.",
 	},
 	{
@@ -150,7 +150,7 @@ export const COPY_RULES = [
 		id: "empty_superlative_or_cliche",
 		severity: "warn",
 		// Note: "под ключ" intentionally ALLOWED in dental pricing bundles ("Имплантат под ключ" = honest all-inclusive price)
-		re: /(?:динамично\s+развивающ(?:аяся|ейся)|высококвалифицированн(?:ые|ых)\s+специалист|индивидуальный\s+подход(?:\s+к\s+каждому)?|уникальн(?:ое|ый|ые)\s+(?:предложение|решение|оборудование)|передов(?:ое|ым|ых)\s+оборудовани|команда\s+профессионалов|широкий\s+спектр|высококачественн[а-яё]+|максимально\s+эффективн[а-яё]+|целиком\s+и\s+полностью|сплошь\s+и\s+рядом|на\s+любой\s+вкус|верой\s+и\s+правдой|успешно\s+(?:сохран|выполн|отправл|загруж|обновл|создан|удал[её]н|заверш[её]н)[а-яё]*)/i,
+		re: /(?:динамично\s+развивающ(?:аяся|ейся)|высококвалифицированн(?:ые|ых)\s+специалист|индивидуальный\s+подход(?:\s+к\s+каждому)?|уникальн(?:ое|ый|ые)\s+(?:предложение|решение|оборудование)|передов(?:ое|ым|ых)\s+оборудовани|команда\s+профессионалов|широкий\s+спектр|высококачественн[а-яё]+|максимально\s+эффективн[а-яё]+|целиком\s+и\s+полностью|сплошь\s+и\s+рядом|на\s+любой\s+вкус|верой\s+и\s+правдой|(?<![а-яё])успешно\s+(?!прошл|прижив|справил|леч|заверш[а-яё]+\s+курс|перенос|работает|поддержива)[а-яё]{4,}(?:ен|ён|ан|ян|т|л)(?:а|о|ы|и|ый|ая|ое|ые)?(?![а-яё]))/i,
 		fix: "Замени пустую оценку или «успешно» конкретным фактом, числом, материалом или результатом («Сохранили карту»).",
 	},
 	{
@@ -189,6 +189,28 @@ export const COPY_RULES = [
 		fix: "Пиши по «деятельной заботе»: что не вышло, сохранились ли данные и какое конкретное действие сделать (или добавь кнопку «Повторить»).",
 	},
 	{
+		id: "booster_and_hype_ad",
+		severity: "warn",
+		scope: "ui",
+		// From Ilyakhov pp. 72-75, 82-84: boosters (усилители) & hollow hype adjectives (навязанные оценки / рекламные штампы)
+		re: /(?:(?<![а-яё])(?:абсолютно\s+(?:бесплатн|кажд|нов|точн|уверен|любо|вс[её])|совершенно\s+(?:бесплатн|секретн|нов|очевидн)|максимально\s+(?:выгодн|качественн|удобн|быстр|прост|точн|комфортн|полн)|очень\s+(?:качественн|выгодн|быстр|удобн)|крайне\s+(?:важн|внимательн|выгодн|удобн)|гарантированно\s+(?:высок|низк|экономит|быстр)|невероятно\s+(?:низк|высок|прост|удобн)|с\s+полной\s+уверенностью|настоящи[ей]\s+профессионал|по\s+цене\s+чашки\s+кофе|воплотим\s+мечту|на\s+(?:самый\s+)?взыскательн\w+\s+вкус|профессионал\w*\s+своего\s+дела|команда\s+единомышленников|дружн\w+\s+коллектив|амбициозн\w+\s+цел|ключ\s+к\s+успеху|не\s+останавливаться\s+на\s+достигнутом|нацелен\w*\s+на\s+результат|решаем\s+задачи\s+вашего\s+бизнеса|новейш\w+\s+(?:технологи|оборудован|методи|аппарат|систем)|передов\w+\s+(?:технологи|методи|аппарат|систем)|безупречн[а-яё]*|беспрецедентн[а-яё]*|сногсшибательн[а-яё]*|фееричн[а-яё]*|феноменальн[а-яё]*|потрясающ[а-яё]*|фантастическ[а-яё]*|эксклюзивн\w+\s+(?:предложен|услови|подход|сервис|пакет|цен)|прорывн\w+\s+(?:технологи|решени|метод|подход)|революционн\w+\s+(?:технологи|решени|метод|подход)|ультрасовременн[а-яё]*|идеальн\w+\s+(?:решени|улыбк|результат|вариант|сочетани))(?![а-яё]))/i,
+		fix: "Убери усилитель и пустую оценку («абсолютно бесплатно», «максимально удобно», «новейшее оборудование», «безупречный» ) — дай факт, число, марку или срок.",
+	},
+	{
+		id: "chancery_cliche_extended",
+		severity: "warn",
+		// From Ilyakhov pp. 176-177 (канцелярит & отглагольные костыли)
+		re: /(?:(?<![а-яё])(?:вышеуказанн[а-яё]*|вышесказанн[а-яё]*|нижесказанн[а-яё]*|ниженазванн[а-яё]*|за\s+неимением|имеет\s+место|мероприяти[яй]\s+по\s+[а-яё]+|наложить\s+запрет|незамедлительно|доводи[мт]\s+до\s+сведения|оказыва(?:ть|ет|ют|ем)\s+(?:помощь|поддержку|содействие|воздействие)|по\s+истечении\s+[а-яё]+|по\s+прибытии|принима(?:ть|ет|ют|ем)\s+(?:участие|меры)|принять\s+к\s+исполнению|проведена\s+работа\s+по|просьба\s+обеспечить|предоставля(?:ет|ют|ем|ть)\s+возможность|да[её]т\s+возможность|имеется\s+возможность|позволяет\s+осуществлять|в\s+наличии\s+имеются|в\s+надлежащем\s+порядке|в\s+указанный\s+срок|в\s+целях\s+[а-яё]+|равно\s+как\s+и|так\s+сказать|как\s+показывает\s+практика|в\s+конечном\s+итоге|в\s+последнее\s+время|в\s+общих\s+чертах|явля(?:ется|ются)\s+(?:обязательным|необходимым|основным|важным|ключевым|основанием|частью|гарантией)|следует\s+учитывать|важно\s+помнить|стоит\s+подчеркнуть|как\s+правило,\s|настоящим\s+[а-яё]+)(?![а-яё]))/i,
+		fix: "Убери канцелярский костыль («предоставляет возможность» → «помогает/можно», «является обязательным» → «обязателен», «незамедлительно» → «сразу», «в целях» → «чтобы»).",
+	},
+	{
+		id: "smarty_jargon_extended",
+		severity: "warn",
+		// From Ilyakhov pp. 52-53 (заумь вместо простых русских слов)
+		re: /(?:(?<![а-яё])(?:апеллир(?:овать|ует|уют)|девиаци[яию]|дестабилизир(?:овать|ует)|дискутир(?:овать|ует)|конкретизир(?:овать|ует|уйте)|комфортабельн[а-яё]+|незамедлительн[а-яё]+|паритетн[а-яё]+|полемизир(?:овать|ует)|превалир(?:ует|уют|овать)|систематизир(?:овать|ует)|тривиальн[а-яё]+|эксплицитн[а-яё]+|информировани[еяю]|удостоверять|ликвидаци[яию]\s+(?:проблем|ошиб|задолж|сбо)|трансформаци[яию]\s+(?:бизнес|процесс|клиник)|авансировани[еяю]|завуалированн[а-яё]+|конъюнктур[аые]|имплементаци[яию])(?![а-яё]))/i,
+		fix: "Замени заумное слово простым русским («уточнить», «удобный», «сразу», «преобладать», «упорядочить», «простой», «предоплата», «скрытый», «внедрение»).",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,
@@ -209,16 +231,21 @@ const VISIBLE_PROP_KEYS = new Set([
 	"errorMessage", "successMessage", "message", "emptyText", "emptyDescription",
 	"emptyTitle", "emptySubtitle", "confirmLabel", "actionLabel", "cancelLabel",
 	"ctaLabel", "buttonLabel", "placeholder", "tooltip", "hint", "caption",
-	"warning", "fallbackMessage", "patientFriendlyExplanation", "toastMessage",
-	"notificationText", "advice", "recommendation", "text", "body", "heading",
+	"warning", "fallbackMessage", "patientFriendlyExplanation", "explanationRu",
+	"clinicalRationale", "patientExplanation", "welcomeMessage", "greeting",
+	"greetingText", "statusMessage", "statusText", "confirmationText",
+	"toastMessage", "notificationText", "advice", "recommendation", "text",
+	"body", "heading", "summary", "details", "note", "tip", "tagline",
+	"headline", "subheadline", "promoText", "ctaText", "instructions", "memoText",
 	"titleRu", "subtitleRu", "labelRu", "descriptionRu", "summaryRu", "messageRu",
 	"warningRu", "errorRu", "headingRu", "remediationHintRu", "shortLabelRu",
+	"noteRu", "reasonRu", "hintRu", "tipRu", "actionRu", "tooltipRu",
 ]);
 
 const USER_CALL_RE = /(?:toast|showToast|showError|showWarning|showInfo|notify|alert|confirm|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner|setWarning|setHint|setSagaError|setMarkingError|reply(?:\.[a-z]+\([^)]*\))?\.send)/i;
 const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION|RU|TEXT|PROMPT|COPY|NOTICE|BANNER|DESC|DESCRIPTION)$/i;
 const LOGGER_CALL_RE = /(?:console\.(?:log|warn|error|info|debug)|logger\.|clientLogger\.|request\.log\.|fastify\.log\.)/i;
-const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error)/i;
+const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error)/i;
 
 function isInsideLoggerOrNewError(node) {
 	let cur = node.parent;
@@ -306,6 +333,25 @@ export function scanUiAst(relPath, content) {
 			// API routes and shared Zod/storage helpers legitimately mention UUID / indexeddb as technical keys; still enforce real UI leaks and Russian prose slop.
 			if ((isApiRoute || isSharedSchemaOrStorage) && rule.id === "extra_ui_jargon_or_code" && !/(?:1\s+(?:клик|тап)|SOAP|3-[Tt]ier|Celeron-Ready|modeFit|ПСО|043-1\/[уУ]|003\/[уУ])/.test(clean)) continue;
 			if (rule.id === "dishonest_medical_promise" && /\(0\s*₽\)/.test(clean)) continue;
+			if (rule.id === "smarty_jargon") {
+				const residual = clean
+					.replace(/нивелировани[еяюем]/gi, (m) => (/(?:дуг[аиу]|деротаци|выравнивани|NiTi)/i.test(clean) ? "" : m))
+					.replace(/(?:стеклоиономер[а-яё]*\s+модифицированн[а-яё]*|модифицированн[а-яё]*\s+полимерами\s+стеклоиономер[а-яё]*)/gi, "")
+					.replace(/информирова(?:ть|ни[еяю])/gi, (m) => (isLegal || /(?:информирование\s+пациента|информирование:\s*родители|фиксации\s+и\s+информирования|информировать\s+врача)/i.test(clean) ? "" : m))
+					.replace(/\s+/g, " ")
+					.trim();
+				if (!rule.re.test(residual)) continue;
+			}
+			if (rule.id === "smarty_jargon_extended") {
+				const residualExt = clean
+					.replace(/информировани[еяю]/gi, (m) => (isLegal || /(?:информирование\s+пациента|информирование:\s*родители|фиксации\s+и\s+информирования)/i.test(clean) ? "" : m))
+					.replace(/девиаци[яию]/gi, (m) => (/(?:сустав|открывание\s+рта|влево|вправо|внчс|крепитаци)/i.test(clean) ? "" : m))
+					.replace(/\s+/g, " ")
+					.trim();
+				if (!rule.re.test(residualExt)) continue;
+			}
+			if (rule.id === "chancery_cliche_extended" && (isLegal || /PublicConsentSignPage|TreatmentPlanContract/i.test(norm))) continue;
+			if (rule.id === "smarty_jargon_extended" && isLegal) continue;
 			if (rule.id === "weak_button_or_empty_state" && !allowExactShort) continue;
 			if (rule.re.test(clean)) {
 				const line = lineOf(pos);

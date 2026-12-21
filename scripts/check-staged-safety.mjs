@@ -143,15 +143,49 @@ function shouldSkipRuleOnLine(pattern, line, ctx) {
 }
 
 /**
- * Убирает из строки кода литералы и хвостовой комментарий, чтобы regex видел ТОЛЬКО код.
- * Без этого "Готово!" в строке или `// ок!` в комментарии давали бы ложные срабатывания.
+ * Однопроходно убирает из строки кода содержимое литералов и комментарии (`//...`, inline `/*...*\/`),
+ * чтобы regex видел ТОЛЬКО код. Исправляет 2 реальных обхода прежней regex-версии:
+ *  - двойная кавычка внутри одинарных `'a"'; const x = y as any; const t = "b';` больше не съедает код;
+ *  - inline-комментарий `.catch(() => /* ignore *\/ null)` больше не прячет нарушение от regex.
  */
 export function codeOnly(line) {
-	return line
-		.replace(/"(?:[^"\\]|\\.)*"/g, '""')
-		.replace(/'(?:[^'\\]|\\.)*'/g, "''")
-		.replace(/`(?:[^`\\]|\\.)*`/g, "``")
-		.replace(/\/\/.*$/, "");
+	let out = "";
+	let i = 0;
+	const n = line.length;
+	while (i < n) {
+		const ch = line[i];
+		const next = line[i + 1];
+		if (ch === "/" && next === "/") {
+			break;
+		}
+		if (ch === "/" && next === "*") {
+			const end = line.indexOf("*/", i + 2);
+			if (end === -1) break;
+			out += " ";
+			i = end + 2;
+			continue;
+		}
+		if (ch === '"' || ch === "'" || ch === "`") {
+			const quote = ch;
+			out += quote + quote;
+			i++;
+			while (i < n) {
+				if (line[i] === "\\") {
+					i += 2;
+					continue;
+				}
+				if (line[i] === quote) {
+					i++;
+					break;
+				}
+				i++;
+			}
+			continue;
+		}
+		out += ch;
+		i++;
+	}
+	return out;
 }
 
 /**
@@ -845,25 +879,149 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			"       КАК ЧИНИТЬ: для CSS добавь явный fallback `.low-spec-mode <selector> { backdrop-filter: none; }` (рядом с правилом; глобальная страховка живёт в `hardwareBlurSuppression.css`); для TSX вынеси blur в CSS-класс вместо inline-стиля либо учитывай `lowSpecMode`.",
 		gateKey: "CSS_TOKENS",
 	},
+	{
+		rule: "ANTI_BLIND_FAKE_LOCAL_SIGN",
+		regex: /(?:\b(?:setIsSigned|setSigned|setDocumentSigned|setIsEcSigned|setIsUkepSigned)\s*\(\s*true\s*\)|\b(?:handleSign|onSign)\w*\s*(?:=\s*(?:async\s*)?\([^)]*\)\s*=>|\([^)]*\)\s*\{)[^}]{0,220}\b(?:isSigned|signed)\s*=\s*true\b)/,
+		onlyCode: true,
+		onlyExt: /\.(?:tsx|jsx|ts)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:demoModeModules\/|\/demo\/|sampleData\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			const sigGuardRe =
+				/(?:res\.ok|response\.ok|\bawait\s+(?:\w*[Ss]ign\w*|\w*[Vv]erify\w*|apiFetch|fetch)\b|isVerifiedDigitalSignature|verifySignature|verifyDetached|pkcs7|cryptopro|signatureHash|digitalSignatureHash|cadesplugin|certificateSerialNumber|certThumbprint)/i;
+			if (sigGuardRe.test(line)) return true;
+			if (ctx?.hunkText && sigGuardRe.test(ctx.hunkText)) return true;
+			if (ctx?.fileText && ctx?.lineNum) {
+				const fileLines = ctx.fileText.split("\n");
+				const from = Math.max(0, ctx.lineNum - 16);
+				const to = Math.min(fileLines.length, ctx.lineNum + 4);
+				if (sigGuardRe.test(fileLines.slice(from, to).join("\n"))) return true;
+			}
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Локальная фейковая подпись (`setIsSigned(true)` / `signed = true`) без подтверждения API или криптопроверки",
+		message:
+			"ГДЕ ВРЕД: выставлять `setIsSigned(true)` локально в `handleSign*`/`onSign*` до успешного ответа сервера или проверки сертификата (прецедент: `PrescriptionCard.tsx`) создаёт ложное ощущение подписанного меддокумента!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь присваивание в отдельную переменную `const ok = true; setIsSigned(ok)`.\n" +
+			"       КАК ЧИНИТЬ: дождись реального ответа API (`res.ok` / `await sign...`) с проверкой подписи (`isVerifiedDigitalSignature` / `pkcs7` / `signatureHash`) и ставь `setIsSigned(true)` строго после подтверждения.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT",
+		regex: /(?:\buseState\s*<[^>\n]{0,80}Tooth[^>\n]{0,40}>\s*\(\s*["'`]?(?:[1-4][1-8]|[5-8][1-5])["'`]?\s*\)|Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\b|\bD[1-4]\s*[·•|]\s*\d{1,3}\s*Н\s*[·•.]?\s*см)/i,
+		onlyExt: /\.(?:tsx|jsx|ts)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:demoModeModules\/|\/demo\/|sampleData\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:export\s+)?(?:type|interface)\s/.test(line)) return true;
+			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
+			// Bare "Зуб #48" without implant/torque metrics is scoped strictly to components/radiology/** to keep patient-facing catalogs FP-free.
+			const isBareToothOnly =
+				/Зуб\s*#\s*(?:[1-4][1-8]|[5-8][1-5])\b/i.test(line) &&
+				!/\buseState\s*<[^>\n]{0,80}Tooth[^>\n]{0,40}>\s*\(/i.test(line) &&
+				!/\bD[1-4]\s*[·•|]\s*\d{1,3}\s*Н\s*[·•.]?\s*см/i.test(line);
+			if (isBareToothOnly && !/components\/radiology\//.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Захардкоженный зуб/имплант по умолчанию (`useState<...Tooth...>(36)` / `Зуб #48` / `D3 · 35 Н·см`)",
+		message:
+			"ГДЕ ВРЕД: хирург открывает КЛКТ или форму планирования имплантации и видит фантомный зуб (`useState<EdentulousToothFdi>(36)`), `Зуб #48` или `D3 · 35 Н·см` ещё до загрузки снимка (Мандат 8bi / 8y)!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь дефолт в `?? 36` или строковую константу `DEFAULT_TOOTH = 48`.\n" +
+			"       КАК ЧИНИТЬ: держи `null` до реального выбора зуба/загрузки КЛКТ и показывай честный Empty State.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_SILENT_CATCH_PROMISE_VOID",
+		regex: /\.catch\s*\(\s*(?:\([^)]{0,40}\)|[A-Za-z_$][\w$]{0,40})\s*=>\s*(?:\{\s*(?:return\s+(?:null|undefined|false|true|\[\]|""|''|``|0|void\s+0)\s*;?|void\s+[A-Za-z_$][\w$]{0,40}\s*;?)\s*\}|void\s+0|false|true|\[\]|""|''|``|0)\s*\)/,
+		onlyCode: true,
+		onlyExt: /\.[cm]?[jt]sx?$/,
+		skipIfLine: (line) =>
+			// Legitimate read-only filesystem existence probe: access(p).then(() => true).catch(() => false)
+			/\b(?:fs|fsp|promises)\.access\s*\([^)]*\)\s*\.then\s*\(\s*\(\s*\)\s*=>\s*true\s*\)\s*\.catch\s*\(\s*\(\s*\)\s*=>\s*false\s*\)/.test(line),
+		severity: "CRITICAL",
+		title: "Маскированный тихий `.catch(() => false / [] / void 0 / { return null })` (обход ANTI_BLIND_SWALLOWED_PROMISE)",
+		message:
+			"ГДЕ ВРЕД: `.catch(() => false)`, `.catch(() => [])`, `.catch(() => void 0)`, `.catch(() => { return null; })` и `void fn().catch(() => ...)` проглатывают сбой записи, сети или API ровно так же, как пустой `catch {}` — пользователь думает, что действие прошло!\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь комментарий `/* ignore */` внутрь стрелки и не меняй `null` на `false`/`[]`/`void 0`.\n" +
+			"       КАК ЧИНИТЬ: залогируй ошибку через `request.log.warn` / `clientLogger.warn` и пробрось честную ошибку или покажи тост с кнопкой «Повторить».",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR",
+		regex: /(?:\b(?:toast|showToast|showError|showWarning|notify|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner)(?:\.[a-z]+)?\s*\(\s*|\b(?:errorMessage|message|error)\s*[:=]\s*)[^\n]{0,140}(?:\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bECONNREFUSED\b|\bETIMEDOUT\b|\bENOTFOUND\b)/i,
+		onlyExt: /\.(?:tsx|jsx|ts)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/\b(?:console|logger|clientLogger)\s*\./.test(line)) return true;
+			// Error-mapping predicates checking raw messages are NOT user-facing error displays.
+			if (/\.(?:includes|startsWith|endsWith|indexOf|match|test|replace|split)\s*\(|===|!==|\bcase\s+/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Сырой технический код (`HTTP 413/500`, `Error 404`, `ECONNREFUSED`, `SQLSTATE`) в UI-ошибке",
+		message:
+			"ГДЕ ВРЕД: врач и администратор не должны видеть `HTTP 413`, `HTTP 500`, `Error 404`, `ECONNREFUSED` или `SQLSTATE` в тостах и баннерах (Мандат 8x / 8zg / `dente-editorial-copy`).\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не прячь код в переменную `const message = 'HTTP 500'` или шаблонную строку.\n" +
+			"       КАК ЧИНИТЬ: пиши по формуле: что не вышло + что с данными + что сделать дальше (кнопка «Повторить»). Проверку сырого текста оставь в `humanizeRussianError()` через `.includes()`/`.startsWith()`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_Z_INDEX_OUT_OF_RANGE",
+		regex: /(?:!?z-\[(?:[3-9]\d{2}|\d{4,})\]|\bzIndex\s*:\s*(?:[3-9]\d{2}|\d{4,})\b)/,
+		onlyExt: /\.(?:tsx|jsx|ts|js)$/,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Магический `z-[300+]` / `zIndex: 300+` в TSX/JS (обход CSS-правила шкалы 20..200)",
+		message:
+			"ГДЕ ВРЕД: `z-[999]`, `z-[9999]`, `zIndex: 9999` в TSX/JS обходят CSS-проверку `ANTI_BLIND_MONSTER_ZINDEX_CSS` и перекрывают порталы, модалки и тосты ошибок (Sticky 20 / TopBar 30 / Portal 40 / Sheet 50 / Studio 100 / Toast 200).\n" +
+			"       КАК ЧИНИТЬ: используй шкалу `20..200` (`z-[var(--z-studio)]` / `z-[var(--z-modal-overlay)]` / `z-[var(--z-toast)]`) и выноси всплывающие меню в `createPortal`.",
+		gateKey: "UI_XRAY_LAYOUT",
+	},
 ];
 
 export const FORBIDDEN_TEST_PATTERNS = [
 	{
 		rule: "ANTI_BLIND_TEST_SKIP",
-		regex: /\b(?:it|test|describe)\.(?:skip|only|todo)\s*\(/,
+		regex: /\b(?:it|test|describe)\.(?:skip|only|todo|skipIf|runIf)\s*\(/,
 		onlyCode: true,
 		severity: "CRITICAL",
-		title: "Подавление тестов через .skip(), .only() или .todo()",
-		message: "Запрещено отключать тесты (.skip / .todo) или изолировать (.only)! Чини причину падения теста, а не глуши его.",
+		title: "Подавление тестов через .skip(), .only(), .todo(), .skipIf() или .runIf()",
+		message: "Запрещено отключать тесты (.skip / .todo / .skipIf / .runIf) или изолировать (.only)! Чини причину падения теста, а не глуши его.",
 		gateKey: "UNIT_TESTS",
 	},
 	{
 		rule: "ANTI_GOODHART_TAUTOLOGY",
-		regex: /\bassert\.ok\s*\(\s*true\b|\bassert\.(?:strict)?[Ee]qual\s*\(\s*(true|false)\s*,\s*\1\b|\bexpect\s*\(\s*(true|false)\s*\)\.(?:toBe|toEqual)\s*\(\s*\2\s*\)/,
+		regex: /\bassert\.ok\s*\(\s*true\b|\bassert\.(?:strict)?[Ee]qual\s*\(\s*(true|false|\d+(?:\.\d+)?)\s*,\s*\1\s*[,)]|\bexpect\s*\(\s*(true|false|\d+(?:\.\d+)?)\s*\)\.(?:toBe|toEqual)\s*\(\s*\2\s*\)/,
 		onlyCode: true,
 		severity: "CRITICAL",
-		title: "Тест-пустышка / тавтология (assert.ok(true) / expect(true).toBe(true))",
+		title: "Тест-пустышка / тавтология (assert.ok(true) / expect(true).toBe(true) / expect(1).toBe(1))",
 		message: "Тест, который физически не может упасть — это саботаж (Закон Гудхарта). Проверяй реальное поведение кода!",
+		gateKey: "UNIT_TESTS",
+	},
+	{
+		rule: "ANTI_GOODHART_STRING_TAUTOLOGY",
+		regex: /\bassert\.(?:strict)?[Ee]qual\s*\(\s*("[^"\n]{1,60}"|'[^'\n]{1,60}')\s*,\s*\1\s*[,)]|\bexpect\s*\(\s*("[^"\n]{1,60}"|'[^'\n]{1,60}')\s*\)\.(?:toBe|toEqual)\s*\(\s*\2\s*\)/,
+		rawLine: true,
+		severity: "CRITICAL",
+		title: "Строковая тавтология (assert.equal('x', 'x') / expect('ok').toBe('ok'))",
+		message: "Сравнение двух одинаковых строковых литералов никогда не упадёт! Сравнивай результат реального вызова SUT с эталоном.",
+		gateKey: "UNIT_TESTS",
+	},
+	{
+		rule: "ANTI_BLIND_TEST_SKIP_COMMENT",
+		regex: /\/\/\s*(?:TODO|FIXME|HACK|SKIP)\s*:?\s*(?:fix|broken|skip|enable|re-?enable|temporarily\s+disable)\s+test/i,
+		rawLine: true,
+		severity: "HIGH",
+		title: "Комментарий отложенного/сломанного теста (// TODO: fix test / // FIXME: broken test)",
+		message: "Нельзя оставлять заглушки `// TODO: fix test` или `// FIXME: broken test` вместо починки реального теста!",
 		gateKey: "UNIT_TESTS",
 	},
 	{
@@ -1534,6 +1692,107 @@ function checkContiguousAddedBlock(block, file, violations, ctxForFile) {
 	}
 }
 
+/**
+ * Страж против затирания несохранённого черновика внутри `useEffect` (Мандат 8d / 8zq):
+ * ловит `useEffect(() => { setEditedX(prop); }, [prop])` / `setDraftX(...)` без проверки `isDirty`
+ * и не являющийся `Zero-Leak Draft` сбросом при закрытии (`if (!open) setDraft({})`).
+ */
+export function checkDirtyDraftClobber(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const DIRTY_GUARD_RE = /\b(?:isDirty|dirty|isEdited|hasChanges|touched|modified|editingRef|prevId|lastId)\b/i;
+	const CLOSE_RESET_RE = /!\s*(?:open|isOpen|visible|show|active|patientId|selectedId|item|record|entity)\b/;
+	const SET_DRAFT_CALL_RE = /\bset(?:Edited|Draft)[A-Z]\w*\s*\(\s*([^)]*)\)/g;
+	const EMPTY_RESET_ARG_RE = /^\s*(?:\{\s*\}|\[\s*\]|""|''|``|null|undefined|false)\s*$/;
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/\.(?:tsx|jsx|ts)$/.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			let block = [];
+
+			const flushBlock = () => {
+				if (block.length === 0) return;
+				const joined = block.map((b) => codeOnly(b.code)).join("\n");
+				const baseLine = block[0].lineNum;
+				let idx = 0;
+				while ((idx = joined.indexOf("useEffect(", idx)) !== -1) {
+					const openParen = idx + "useEffect".length;
+					let depth = 0;
+					let end = -1;
+					for (let j = openParen; j < joined.length && j < openParen + 1200; j++) {
+						if (joined[j] === "(") depth++;
+						else if (joined[j] === ")") {
+							depth--;
+							if (depth === 0) {
+								end = j;
+								break;
+							}
+						}
+					}
+					if (end === -1) break;
+					const callBody = joined.slice(openParen, end + 1);
+					if (!DIRTY_GUARD_RE.test(callBody)) {
+						SET_DRAFT_CALL_RE.lastIndex = 0;
+						let m;
+						let hasNonEmptySet = false;
+						let matchedCall = "";
+						while ((m = SET_DRAFT_CALL_RE.exec(callBody)) !== null) {
+							const arg = m[1] ?? "";
+							if (!EMPTY_RESET_ARG_RE.test(arg)) {
+								hasNonEmptySet = true;
+								matchedCall = m[0].slice(0, 80);
+								break;
+							}
+						}
+						if (hasNonEmptySet && !CLOSE_RESET_RE.test(callBody)) {
+							const relLines = joined.slice(0, idx).split("\n").length - 1;
+							violations.push({
+								file,
+								lineNum: baseLine + relLines,
+								pattern: {
+									rule: "ANTI_BLIND_DIRTY_DRAFT_CLOBBER",
+									severity: "HIGH",
+									title: "Затирание черновика в `useEffect` (`setEdited*`/`setDraft*`) без проверки `isDirty`",
+									message:
+										"ГДЕ ВРЕД: при фоновом рефетче или новом рендере inline-объекта `useEffect` молча перезаписывает несохранённый ввод врача (Мандат 8d / 8zq `Zero-Leak Draft`)!\n" +
+										"       КАК ЧИНИТЬ: защити обновление проверкой `if (isDirty) return;` (или синхронизируй только при смене `entity.id` через `<Modal key={entity.id} />`). Сброс при закрытии `if (!open) setDraft({})` разрешён.",
+									gateKey: "TYPESCRIPT_COMPILER",
+								},
+								codeSnippet: matchedCall,
+							});
+						}
+					}
+					idx = end + 1;
+				}
+				block = [];
+			};
+
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					block.push({ lineNum, code: raw.slice(1) });
+				} else {
+					flushBlock();
+					if (!raw.startsWith("-")) lineNum++;
+				}
+			}
+			flushBlock();
+		}
+	}
+	return violations;
+}
+
 export function analyzeDiff(diffText, io = {}) {
 	const violations = [
 		...checkBaselineDiff(diffText),
@@ -1542,6 +1801,7 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkCssCommentBalance(diffText, io),
 		...checkDenteButtonIconChildren(diffText),
 		...checkLowModalZIndexCss(diffText, io),
+		...checkDirtyDraftClobber(diffText),
 	];
 	const lines = diffText.split("\n");
 	const readFileText =
@@ -1620,11 +1880,12 @@ export function analyzeDiff(diffText, io = {}) {
 
 			contiguousAdded.push({ lineNum: currentLineNum, code: addedCode, trimmed });
 
-			// Проверка тестовых файлов на саботаж тестов (.skip / .only)
+			// Проверка тестовых файлов на саботаж тестов (.skip / .only / .skipIf / тавтологии / TODO: fix test)
 			if (isTestFile(currentFile)) {
 				const subject = codeOnly(addedCode);
 				for (const p of FORBIDDEN_TEST_PATTERNS) {
-					if (p.regex.test(subject)) {
+					const targetText = p.rawLine ? addedCode : subject;
+					if (p.regex.test(targetText)) {
 						violations.push({
 							file: currentFile,
 							lineNum: currentLineNum,
@@ -1636,8 +1897,15 @@ export function analyzeDiff(diffText, io = {}) {
 				continue;
 			}
 
-			// Пропускаем строки комментариев (кроме супрессий)
-			const isNormalComment = (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) &&
+			// Пропускаем ТОЛЬКО чистые строки комментариев (кроме супрессий).
+			// Строки вида `/* ok */ const x = y as any;` больше НЕ пропускаются!
+			const isPureInlineBlockComment =
+				trimmed.startsWith("/*") &&
+				trimmed.replace(/\/\*[\s\S]*?\*\//g, "").trim() === "";
+			const isUnclosedBlockCommentStart =
+				trimmed.startsWith("/*") && !trimmed.includes("*/");
+			const isNormalComment =
+				(trimmed.startsWith("//") || isPureInlineBlockComment || isUnclosedBlockCommentStart || trimmed.startsWith("*")) &&
 				!trimmed.includes("@ts-") && !trimmed.includes("biome-") && !trimmed.includes("eslint-");
 			if (isNormalComment) continue;
 
@@ -2494,6 +2762,24 @@ export function buildAdaptiveDiffCoaching(violations) {
 	}
 	if (rules.has("ANTI_BLIND_BACKDROP_BLUR_NO_LOW_SPEC")) {
 		lines.push(" 2k. [LOW-SPEC GPU]: для `backdrop-filter: blur(...)` добавь правило `.low-spec-mode <sel> { backdrop-filter: none; }` (и не клади blur в inline-стили TSX).");
+	}
+	if (rules.has("ANTI_BLIND_FAKE_LOCAL_SIGN")) {
+		lines.push(" 2l. [ЧЕСТНАЯ ПОДПИСЬ]: не вызывай `setIsSigned(true)` / `signed = true` до подтверждённого ответа API (`res.ok` / `await sign...`) или криптопроверки.");
+	}
+	if (rules.has("ANTI_BLIND_DIRTY_DRAFT_CLOBBER")) {
+		lines.push(" 2m. [ZERO-LEAK DRAFT]: в `useEffect` перед `setEdited*`/`setDraft*` ставь `if (isDirty) return;` (сброс при закрытии `if (!open)` допустим).");
+	}
+	if (rules.has("ANTI_BLIND_HARDCODED_TOOTH_IMPLANT_DEFAULT")) {
+		lines.push(" 2n. [БЕЗ ФАНТОМНЫХ ЗУБОВ]: убери `useState<...Tooth...>(36)`, `Зуб #48` (в radiology) и `D3 · 35 Н·см` — держи `null` до выбора/загрузки КЛКТ.");
+	}
+	if (rules.has("ANTI_BLIND_SILENT_CATCH_PROMISE_VOID")) {
+		lines.push(" 2o. [БЕЗ ТИХИХ `.catch()`]: убери `.catch(() => false / [] / void 0 / { return null })` — логируй через `request.log.warn`/`clientLogger.warn` и возвращай честную ошибку.");
+	}
+	if (rules.has("ANTI_BLIND_RAW_HTTP_CODE_IN_UI_ERROR")) {
+		lines.push(" 2p. [ОШИБКИ БЕЗ ТЕХКОДОВ]: убери `HTTP 413/500`, `Error 404`, `ECONNREFUSED`, `SQLSTATE` из тостов/сообщений UI — опиши сбой по-русски с кнопкой «Повторить».");
+	}
+	if (rules.has("ANTI_BLIND_Z_INDEX_OUT_OF_RANGE")) {
+		lines.push(" 2q. [ШКАЛА Z-INDEX]: замени `z-[300+]` / `zIndex: 300+` на шкалу `20..200` (`var(--z-studio)`, `var(--z-modal-overlay)`, `var(--z-toast)`).");
 	}
 	if (gates.has("UI_COPY_AND_BUTTON_PURITY")) {
 		lines.push(" 3. [UI PURITY]: 1 Primary bg-[var(--primary)] text-white (0 bg-[var(--teal)], 0 dark:bg-slate-800), Secondary в <tr>, живой русский без дев-жаргона и кодов приказов.");

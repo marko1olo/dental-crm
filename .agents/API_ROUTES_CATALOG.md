@@ -11,12 +11,12 @@
 
 Этот документ представляет собой исчерпывающий архитектурный реестр всех HTTP и WebSocket маршрутов сервера Fastify (`apps/api/src/server.ts`), входящих параметров, Zod-валидации, ролевого доступа (RBAC) и связанных таблиц PostgreSQL Drizzle ORM.
 
-<!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 api_routes=1472 non_api_routes=136 route_files=1196 openapi_paths=1429 openapi_ops=1651 factories_total=1699 tenant_query=503 tenant_mutation=623 stream=309 public=225 webhook=39 uncalled_internal=442 multi_callers=323 dynamic_fetch=16 -->
+<!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 api_routes=1469 non_api_routes=136 route_files=1196 openapi_paths=1416 openapi_ops=1634 factories_total=1696 tenant_query=501 tenant_mutation=623 stream=308 public=225 webhook=39 uncalled_internal=433 multi_callers=323 dynamic_fetch=16 -->
 
 > ⚠️ **Живой инструментальный срез маршрутов (сверка `2026-12-20`, `scripts/check-route-callers.mjs` + `apps/api/openapi.generated.json`):**
-> - **Статический разбор сервера (`check-route-callers.mjs`):** **`1 472`** маршрута `/api/...` (`136` маршрутов вне `/api`), **`1 196`** файлов в `apps/api/src/routes/**/*.ts` (`1 197` файлов сервера), **`442`** ключа в `KNOWN_DEAD_ROUTES` (`uncalled_internal=442`, внешних вебхуков/портала: `109`), `323` маршрута с несколькими реализациями вызова, `16` динамических `fetch(url)`.
-> - **OpenAPI SSOT (`apps/api/openapi.generated.json`):** **`1 429`** уникальных путей / **`1 651`** HTTP-операций (`npm run openapi:generate`).
-> - **Фабрики маршрутов (`routeFactories`):** **`1 699`** вызовов (`defineTenantQuery`: `503`, `defineTenantMutation`: `623`, `defineStreamRoute`: `309`, `definePublicRoute`: `225`, `defineWebhookRoute`: `39`).
+> - **Статический разбор сервера (`check-route-callers.mjs`):** **`1 469`** маршрутов `/api/...` (`136` маршрутов вне `/api`), **`1 196`** файлов в `apps/api/src/routes/**/*.ts` (`1 197` файлов сервера), **`433`** внутренних маршрута без вызывающего (`uncalled_internal=433`; в `KNOWN_DEAD_ROUTES` числятся 6 уже закрытых ключей до чистки пирами), `323` маршрута с несколькими реализациями вызова, `16` динамических `fetch(url)`.
+> - **OpenAPI SSOT (`apps/api/openapi.generated.json`):** **`1 416`** уникальных путей / **`1 634`** HTTP-операций (`npm run openapi:generate`).
+> - **Фабрики маршрутов (`routeFactories`):** **`1 696`** вызовов (`defineTenantQuery`: `501`, `defineTenantMutation`: `623`, `defineStreamRoute`: `308`, `definePublicRoute`: `225`, `defineWebhookRoute`: `39`).
 > - **Важно:** ручные доменные таблицы ниже — историческая архитектурная карта (архивный срез `771` маршрутов от `2026-09-04`, в таблицах ~640 путей; **28 legacy-ссылок `file:///`** указывают на уже декомпозированные старые монолиты вроде `routes/ai.ts`, `routes/copilot.ts`, `routes/billing.ts`, `routes/lab.ts`, `routes/telephony.ts`, `routes/sterilization.ts`, часть колонок «файл:строка» устарела). **Единственный источник истины по URL, методам и схемам — `apps/api/openapi.generated.json` и `npm run check:route-callers`**.
 > - **Закон об отсутствии моков:** все боевые маршруты подключены к реальным обработчикам и таблицам PG18.
 
@@ -74,7 +74,7 @@
 
 ---
 
-## 📊 Историческая сводная таблица по доменам API (архивный срез `771` маршрутов — актуальный SSOT: `1 472` `/api` маршрута / `1 429` OpenAPI paths в шапке)
+## 📊 Историческая сводная таблица по доменам API (архивный срез `771` маршрутов — актуальный SSOT: `1 469` `/api` маршрутов / `1 416` OpenAPI paths в шапке)
 
 | Домен API | Кол-во маршрутов | Основные обработчики | Ключевые таблицы БД |
 | :--- | :---: | :--- | :--- |

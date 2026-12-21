@@ -9,8 +9,9 @@ import { scanMarkdown, scanUiAst } from "../check-copy-slop.mjs";
 
 const linterPath = resolve(import.meta.dirname, "..", "check-copy-slop.mjs");
 
-test("scanUiAst catches ALL 11 slop rules across JSX, attrs, ternaries, template literals, and toasts", () => {
+test("scanUiAst catches ALL 13 slop rules across JSX, attrs, ternaries, template literals, constants, and toasts", () => {
 	const src = `
+		const EMPTY_TEXT = "Нет данных";
 		export function BadPanel({ ok, amount, item }: { ok: boolean; amount: number; item: string }) {
 			const onSave = () => {
 				toast.error(\`failed to fetch \${item}\`);
@@ -19,13 +20,20 @@ test("scanUiAst catches ALL 11 slop rules across JSX, attrs, ternaries, template
 			return (
 				<div>
 					<button title={ok ? "Осуществить запись" : "Нет"} actionLabel={ok ? "Ок" : "Отмена"}>Конечно! Рад помочь</button>
+					<button>Кликните сюда</button>
 					<p>Уважаемый клиент! Заказ был выполнен. ФФД 1.2</p>
-					<p>Вы уверены, что хотите удалить?</p>
+					<p>Вы точно хотите удалить?</p>
+					<p>Дневник приёма (SOAP)</p>
+					<p>{"SOAP"}</p>
+					<p>Web Audio API • Celeron-Ready • 3-Tier</p>
+					<p>ИИ поставил диагноз кариес</p>
+					<p>Loading...</p>
+					<p>Выполняется расчёт ставок НДС</p>
 					<p>{\`Необходимо провести осмотр \${item}\`}</p>
 					<label>Не отправлять напоминания без согласия пациента</label>
 					<p>Данный материал следует отметить как уникальный решение</p>
 					<p>Высококвалифицированные специалисты</p>
-					<span>Ничего не найдено</span>
+					<span>{EMPTY_TEXT}</span>
 					<p>Ошибка: [object Object]</p>
 				</div>
 			);
@@ -40,6 +48,8 @@ test("scanUiAst catches ALL 11 slop rules across JSX, attrs, ternaries, template
 		"hostile_patient_tone",
 		"raw_tech_error_leak",
 		"extra_ui_jargon_or_code",
+		"ai_medical_diagnosis_claim",
+		"raw_english_ui_leak",
 		"verbal_noun_chain",
 		"double_negation_toggle",
 		"demon_word_and_filler",
@@ -48,6 +58,36 @@ test("scanUiAst catches ALL 11 slop rules across JSX, attrs, ternaries, template
 	]) {
 		assert.ok(rules.has(expected), `missing expected rule: ${expected} (got: ${[...rules].join(", ")})`);
 	}
+	assert.ok(
+		hits.some((h) => h.snippet === "SOAP" && h.rule === "extra_ui_jargon_or_code"),
+		"must catch standalone pure-ASCII 'SOAP' in JSX",
+	);
+	assert.ok(
+		hits.some((h) => h.snippet === "Нет данных" && h.rule === "weak_button_or_empty_state"),
+		"must catch weak copy inside const EMPTY_TEXT",
+	);
+	assert.ok(
+		hits.some((h) => h.snippet.includes("Кликните сюда") && h.rule === "bureaucratic_chancery"),
+		"must catch 'Кликните сюда'",
+	);
+	assert.ok(
+		hits.some((h) => h.snippet.includes("Выполняется расчёт") && h.rule === "verbal_noun_chain"),
+		"must catch passive 'Выполняется расчёт'",
+	);
+
+	// Fallback || and .join() template message slop (caught from Telegram familyAndChurnManager.ts)
+	const tgSrc = `
+		export function buildInvite(fullName: string) {
+			const firstName = fullName.split(" ")[0] || "Уважаемый пациент";
+			return [
+				\`Здравствуйте, \${firstName}!\`,
+				\`Нажмите кнопку ниже, чтобы выбрать время в 1 тап:\`,
+			].join("\\n");
+		}
+	`;
+	const tgHits = scanUiAst("apps/api/src/services/telegram/invite.ts", tgSrc);
+	assert.ok(tgHits.some((h) => h.rule === "hostile_patient_tone"), "must catch bare 'Уважаемый пациент' fallback");
+	assert.ok(tgHits.some((h) => h.rule === "extra_ui_jargon_or_code"), "must catch 'в 1 тап' inside .join() template");
 });
 
 test("scanUiAst keeps ZERO false positives on dental terminology, logs, legal contracts, React Query, and scripts", () => {
@@ -85,6 +125,21 @@ test("scanUiAst keeps ZERO false positives on dental terminology, logs, legal co
 		"must exempt legal contract templates",
 	);
 	assert.equal(
+		scanUiAst("apps/web/src/components/documents/professionalA4/ConsentSheetPage2.tsx", `<p>Я обязуюсь воздержаться от еды во избежание травматического прикусывания.</p>`).length,
+		0,
+		"must exempt legal informed consent sheets",
+	);
+	assert.equal(
+		scanUiAst("apps/web/src/components/settings/WhatsappSetup.tsx", `<p>Подключите Meta Cloud API и вставьте HTTP API Token. Телефон: +7 (___) ___-__-__</p>`).length,
+		0,
+		"must NOT false-positive on Meta Cloud API setup or phone mask",
+	);
+	assert.equal(
+		scanUiAst("apps/web/src/components/NetErr.tsx", `clientLogger.warn("Loading... Network error");`).length,
+		0,
+		"must skip clientLogger.warn calls",
+	);
+	assert.equal(
 		scanUiAst("scripts/some-lint.mjs", `toast.error("ФФД 1.2 failed to fetch");`).length,
 		0,
 		"must skip UI-scope rules in scripts/",
@@ -93,6 +148,68 @@ test("scanUiAst keeps ZERO false positives on dental terminology, logs, legal co
 		scanUiAst("apps/api/src/ai/harness/systemPromptBuilder.ts", `return { text: "Уважаемый клиент! Запрещено" };`).length,
 		0,
 		"must exempt hostile_patient_tone inside systemPromptBuilder meta-rules",
+	);
+	assert.equal(
+		scanUiAst("apps/api/src/ai/eval/suiteC_safetyAndZeroJargon.ts", `const BAD = ["LLM|RAG|UUID|SOAP"];`).length,
+		0,
+		"must exempt AI eval meta-suites that list banned jargon",
+	);
+	assert.equal(
+		scanUiAst("apps/api/src/routes/demo.ts", `const msg = "Доступ к адресным данным пациентов ограничен";`).length,
+		0,
+		"must NOT false-positive on noun 'адресным данным'",
+	);
+	assert.equal(
+		scanUiAst("apps/web/src/components/orthodontics/Ortho.tsx", `<p>Нивелирование дугами NiTi</p>`).length,
+		0,
+		"must NOT false-positive on orthodontic leveling",
+	);
+	assert.equal(
+		scanUiAst("apps/web/src/components/orthopedics/Cement.tsx", `<p>Модифицированный полимерами стеклоиономерный цемент</p>`).length,
+		0,
+		"must NOT false-positive on RMGIC dental material",
+	);
+	assert.ok(
+		scanUiAst("apps/web/src/components/BadJargon.tsx", `<p>Данный пациент может модифицировать тариф, чтобы мы нивелировали сбой и информировали об акции.</p>`).length >= 2,
+		"must STILL catch bureaucratic 'данный', 'модифицировать', 'нивелировали', and casual 'информировали'",
+	);
+	// Wave-2 & Wave-3 Ilyakhov hardening tests
+	const wave2Hits = scanUiAst(
+		"apps/web/src/components/HypeCard.tsx",
+		`export const c = { explanationRu: "Безупречная улыбка и абсолютно бесплатно!", clinicalRationale: "Предоставляет возможность избежать сбоя.", description: "Запись успешно зафиксирована и привязана." };`,
+	);
+	const wave2Rules = new Set(wave2Hits.map((h) => h.rule));
+	assert.ok(wave2Rules.has("booster_and_hype_ad"), "must catch booster & hype inside explanationRu");
+	assert.ok(wave2Rules.has("chancery_cliche_extended"), "must catch chancery_cliche_extended inside clinicalRationale");
+	assert.ok(wave2Rules.has("empty_superlative_or_cliche"), "must catch 'успешно зафиксирована' participle");
+	assert.equal(
+		scanUiAst("apps/web/src/components/gnathology/Tmj.tsx", `<p>Девиация влево при открывании рта</p>`).length,
+		0,
+		"must NOT false-positive on anatomical TMJ deviation",
+	);
+	assert.ok(
+		scanUiAst("apps/web/src/components/finance/Split.tsx", `<p>Паритетное разделение расходов</p>`).some((h) => h.rule === "smarty_jargon_extended"),
+		"must catch 'паритетное' smarty jargon",
+	);
+	// Wave-4 raw HTTP/SQL technical error codes in user-facing UI sinks
+	for (const leak of [
+		`toast.error("HTTP 413: файл слишком большой");`,
+		`setError("Ошибка HTTP 500 при сохранении");`,
+		`showToast("Error 404");`,
+		`setError("SQLSTATE 23505");`,
+		`showError("ETIMEDOUT upstream");`,
+		`toast.error("ENOTFOUND api.local");`,
+	]) {
+		const leakHits = scanUiAst("apps/web/src/components/Err.tsx", leak);
+		assert.ok(
+			leakHits.some((h) => h.rule === "raw_tech_error_leak"),
+			`must catch raw tech error leak: ${leak}, got ${JSON.stringify(leakHits)}`,
+		);
+	}
+	assert.equal(
+		scanUiAst("apps/web/src/components/Err.tsx", `logger.warn("HTTP 500 SQLSTATE 23505 ETIMEDOUT");`).length,
+		0,
+		"must skip logger.warn calls containing raw HTTP/SQL codes",
 	);
 });
 
@@ -115,12 +232,14 @@ test("scanMarkdown catches prose slop while ignoring code spans, fences, and bad
 	assert.equal(scanMarkdown(".agents/skills/dente-editorial-copy/SKILL.md", "Конечно! Осуществить запись.").length, 0);
 });
 
-test("CLI enforces exit code 1 on bad file and exit code 0 on clean file", () => {
+test("CLI enforces exit code 1 on bad file, --strict on warn-only file, --list filtering, and exit code 0 on clean file", () => {
 	const dir = mkdtempSync(join(tmpdir(), "dente-copy-slop-"));
 	try {
 		const badFile = join(dir, "bad.tsx");
+		const warnFile = join(dir, "warn.tsx");
 		const cleanFile = join(dir, "clean.tsx");
-		writeFileSync(badFile, `export const A = () => <p>Уважаемый клиент! ФФД 1.2</p>;\n`, "utf8");
+		writeFileSync(badFile, `export const A = () => <p>Уважаемый клиент! ФФД 1.2 SOAP</p>;\n`, "utf8");
+		writeFileSync(warnFile, `export const W = () => <button>ОК</button>;\n`, "utf8");
 		writeFileSync(cleanFile, `export const B = () => <p>Ждём вас завтра в 14:30. Имплантат под ключ.</p>;\n`, "utf8");
 
 		let badExit = 0;
@@ -130,6 +249,29 @@ test("CLI enforces exit code 1 on bad file and exit code 0 on clean file", () =>
 			badExit = e.status ?? 1;
 		}
 		assert.equal(badExit, 1, "CLI must exit 1 on bad file");
+
+		const warnOkOut = execFileSync(process.execPath, [linterPath, warnFile], { encoding: "utf8" });
+		assert.match(warnOkOut, /errors=0 \| warns=1/);
+
+		let warnStrictExit = 0;
+		try {
+			execFileSync(process.execPath, [linterPath, "--strict", warnFile], { encoding: "utf8" });
+		} catch (e) {
+			warnStrictExit = e.status ?? 1;
+		}
+		assert.equal(warnStrictExit, 1, "CLI --strict must exit 1 on warn-only file");
+
+		let listExit = 0;
+		let listOut = "";
+		try {
+			execFileSync(process.execPath, [linterPath, "--list", "extra_ui_jargon_or_code", badFile], { encoding: "utf8" });
+		} catch (e) {
+			listExit = e.status ?? 1;
+			listOut = e.stdout || "";
+		}
+		assert.equal(listExit, 1, "--list on error rule must still exit 1");
+		assert.match(listOut, /\[extra_ui_jargon_or_code\]/);
+		assert.doesNotMatch(listOut, /\[hostile_patient_tone\]/);
 
 		const cleanOut = execFileSync(process.execPath, [linterPath, cleanFile], { encoding: "utf8" });
 		assert.match(cleanOut, /errors=0/);
