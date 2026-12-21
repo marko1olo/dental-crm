@@ -44,7 +44,10 @@ import type {
 	IngestDicomResult,
 	PatientBindingResult,
 } from "./types.js";
-import { assertRequiredDicomUids } from "../dicomIngestMetadataParser.js";
+import {
+	assertRequiredDicomUids,
+	hasRequiredDicomUids,
+} from "../dicomIngestMetadataParser.js";
 
 export class DicomStudyIngestService {
 	private async resolvePatientBindingForIngest(
@@ -648,10 +651,9 @@ export class DicomStudyIngestService {
 
 		try {
 			const meta = parseDicomIngestBuffer(prefix, { untilTag: "x7fe00010" });
-			// Мандат 8bi: срез принимается только с реальными DICOM UID (никакой синтетики «generated.*»)
-			if (meta.sopInstanceUid && meta.studyInstanceUid && meta.seriesInstanceUid) {
-				// Приведение обосновано: все три UID проверены условием выше (рантайм-гарантия)
-				return { filePath, fileSizeBytes: st.size, metadata: meta as DicomIngestMetadataWithRequiredUids };
+			// Срез принимается только с реальными DICOM UID (никакой синтетики «generated.*»)
+			if (hasRequiredDicomUids(meta)) {
+				return { filePath, fileSizeBytes: st.size, metadata: meta };
 			}
 		} catch (prefixErr) {
 			dicomIngestLogger.warn(
@@ -662,7 +664,7 @@ export class DicomStudyIngestService {
 
 		const extendedPrefix = await readFilePrefixAsync(filePath, 512 * 1024);
 		const metadata = parseDicomIngestBuffer(extendedPrefix);
-		if (!metadata.sopInstanceUid || !metadata.studyInstanceUid || !metadata.seriesInstanceUid) {
+		if (!hasRequiredDicomUids(metadata)) {
 			// Честный отказ: файл без StudyInstanceUID/SOPInstanceUID не получает выдуманной идентичности,
 			// пропускается и уходит в ручную привязку (список пропущенных возвращается в результате батча)
 			dicomIngestLogger.warn(
@@ -670,8 +672,7 @@ export class DicomStudyIngestService {
 			);
 			return null;
 		}
-		// Приведение обосновано: отсутствие UID отсечено проверкой выше (рантайм-гарантия)
-		return { filePath, fileSizeBytes: st.size, metadata: metadata as DicomIngestMetadataWithRequiredUids };
+		return { filePath, fileSizeBytes: st.size, metadata };
 	}
 
 	/**

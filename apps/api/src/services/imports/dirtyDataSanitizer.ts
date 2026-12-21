@@ -14,7 +14,6 @@ import { repairMojibakeText } from "../../text/repairMojibake.js";
 import { parseCsv } from "./csvParser.js";
 import { Dental4WindowsXmlParser } from "./d4wParser.js";
 import {
-	DIRTY_DATA_HAZARD_KINDS,
 	type DirtyDataHazardKind,
 	type ParsedDirtyMoneyResult,
 	type SanitizationWarning,
@@ -239,10 +238,22 @@ const FALLBACK_DOCTOR_LABEL = "Архивный специалист (из пе�
 const MAX_WARNINGS_IN_REPORT = 500;
 
 function createEmptyHazardCounts(): Record<DirtyDataHazardKind, number> {
-	return Object.fromEntries(DIRTY_DATA_HAZARD_KINDS.map((k) => [k, 0])) as Record<
-		DirtyDataHazardKind,
-		number
-	>;
+	return {
+		encoding_corrupted: 0,
+		invalid_phone: 0,
+		secondary_phone_extracted: 0,
+		invalid_birth_date: 0,
+		duplicate_patient_merged: 0,
+		invalid_money_amount: 0,
+		migrated_advance_tagged: 0,
+		invalid_email: 0,
+		dirty_full_name: 0,
+		dangling_doctor_ref: 0,
+		negative_price: 0,
+		duplicate_price_item: 0,
+		invalid_tooth_number: 0,
+		truncated_notes: 0,
+	};
 }
 
 function addWarning(

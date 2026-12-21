@@ -317,11 +317,12 @@ export async function executePaymentFiscalSaga(params: {
 			.limit(1);
 
 		if (existingJob && existingJob.state === "FISCAL_CONFIRMED") {
+			const emptyTlvTags: readonly Ffd12OrderedTlvEntry[] = [];
 			return {
 				replayed: true as const,
 				job: existingJob,
 				receiptPayload: null,
-				tlvTags: [] as readonly Ffd12OrderedTlvEntry[],
+				tlvTags: emptyTlvTags,
 				shiftGuard: evaluateFnShift24hMine27Guard({
 					shiftOpenedAt: params.input.shiftOpenedAt ?? existingJob.shiftOpenedAt,
 				}),

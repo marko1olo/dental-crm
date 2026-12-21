@@ -1,12 +1,14 @@
-import type {
-	FieldConflictDetail,
-	MutationVector,
-	SyncMutationEnvelope,
-	SyncMutationResult,
-	SyncMutationStatus,
-	SyncPushBatchRequest,
-	SyncPushBatchResponse,
+import {
+	type FieldConflictDetail,
+	type MutationVector,
+	type SyncMutationEnvelope,
+	type SyncMutationResult,
+	type SyncMutationStatus,
+	type SyncPushBatchRequest,
+	type SyncPushBatchResponse,
+	mutationVectorSchema,
 } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 
 export type {
 	FieldConflictDetail,
@@ -188,5 +190,28 @@ export function toEntityRecord(entity: unknown): Record<string, unknown> | null 
  */
 export function ensureEntityRecord(entity: unknown): Record<string, unknown> {
 	return toEntityRecord(entity) ?? {};
+}
+
+/**
+ * Safely validates and normalizes a JSONB mutation vector without blind type casts.
+ */
+export function toMutationVector(value: unknown): MutationVector {
+	if (!isPlainRecord(value)) return {};
+	const parsed = mutationVectorSchema.safeParse(value);
+	if (parsed.success) return parsed.data;
+	const out: MutationVector = {};
+	for (const [k, v] of Object.entries(value)) {
+		if (isPlainRecord(v) && typeof v.updatedAt === "string") {
+			out[k] = {
+				updatedAt: v.updatedAt,
+				...(typeof v.version === "number" && Number.isInteger(v.version) && v.version >= 0
+					? { version: v.version }
+					: {}),
+				...(typeof v.authorId === "string" ? { authorId: v.authorId } : {}),
+				...(typeof v.clientId === "string" ? { clientId: v.clientId } : {}),
+			};
+		}
+	}
+	return out;
 }
 

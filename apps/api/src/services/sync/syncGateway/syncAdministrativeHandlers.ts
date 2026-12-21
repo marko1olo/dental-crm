@@ -1,12 +1,11 @@
 import crypto from "node:crypto";
 import {
-	type FieldConflictDetail,
-	type MutationVector,
 	type PatientAdministrativeProfile,
 	type SyncMutationEnvelope,
 	type SyncMutationStatus,
 	assertIntegerKopecks,
 	parseKopecks,
+	patientAdministrativeProfileBaseSchema,
 	updatePatientAdministrativeProfileSchema,
 } from "@dental/shared";
 import { type SQL, and, eq, gt, lt, ne, notInArray, or, sql } from "drizzle-orm";
@@ -35,11 +34,36 @@ import {
 	type SyncProcessOptions,
 	ensureEntityRecord,
 	toEntityRecord,
+	toMutationVector,
 } from "./types.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isValidUuid(val: unknown): val is string {
 	return typeof val === "string" && UUID_REGEX.test(val);
+}
+
+type SyncAppointmentStatus =
+	| "planned"
+	| "confirmed"
+	| "arrived"
+	| "in_treatment"
+	| "completed"
+	| "cancelled"
+	| "no_show";
+
+function normalizeAppointmentStatus(raw: unknown): SyncAppointmentStatus {
+	switch (raw) {
+		case "planned":
+		case "confirmed":
+		case "arrived":
+		case "in_treatment":
+		case "completed":
+		case "cancelled":
+		case "no_show":
+			return raw;
+		default:
+			return "planned";
+	}
 }
 
 function isFastifyBaseLogger(logger: SyncProcessOptions["logger"]): logger is FastifyBaseLogger {
@@ -513,7 +537,7 @@ export class SyncAdministrativeHandlers {
 			)
 			.limit(1);
 
-		const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+		const serverVector = toMutationVector(vectorRow?.vectorJson);
 
 		const mergeResult = performFieldLevelCrdtMerge({
 			entityKind: "patient",
@@ -659,7 +683,7 @@ export class SyncAdministrativeHandlers {
 			)
 			.limit(1);
 
-		const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+		const serverVector = toMutationVector(vectorRow?.vectorJson);
 
 		const incomingStatus = mutation.payload.status
 			? String(mutation.payload.status)
@@ -835,26 +859,8 @@ export class SyncAdministrativeHandlers {
 				? new Date(String(p.endsAt))
 				: new Date(startsAt.getTime() + 30 * 60000);
 
-			const validStatuses = new Set([
-				"planned",
-				"confirmed",
-				"arrived",
-				"in_treatment",
-				"completed",
-				"cancelled",
-				"no_show",
-			]);
 			const rawStatus = String(p.status || "planned");
-			const appointmentState = (
-				validStatuses.has(rawStatus) ? rawStatus : "planned"
-			) as
-				| "planned"
-				| "confirmed"
-				| "arrived"
-				| "in_treatment"
-				| "completed"
-				| "cancelled"
-				| "no_show";
+			const appointmentState = normalizeAppointmentStatus(rawStatus);
 
 			const appointmentId = isValidUuid(mutation.entityId)
 				? mutation.entityId
@@ -936,19 +942,7 @@ export class SyncAdministrativeHandlers {
 			"status" in merged && merged.status
 				? String(merged.status)
 				: String(serverAppointment.status);
-		const nextStatus = (
-			[
-				"planned",
-				"confirmed",
-				"arrived",
-				"in_treatment",
-				"completed",
-				"cancelled",
-				"no_show",
-			].includes(rawStat)
-				? rawStat
-				: "planned"
-		) as "planned";
+		const nextStatus = normalizeAppointmentStatus(rawStat);
 		const nextStartsAt =
 			"startsAt" in merged && merged.startsAt
 				? new Date(String(merged.startsAt))
@@ -1097,7 +1091,7 @@ export class SyncAdministrativeHandlers {
 			)
 			.limit(1);
 
-		const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+		const serverVector = toMutationVector(vectorRow?.vectorJson);
 
 		const mergeResult = performFieldLevelCrdtMerge({
 			entityKind: "patient_administrative_profile",
@@ -1121,7 +1115,23 @@ export class SyncAdministrativeHandlers {
 		for (const envKey of envelopeKeys) {
 			delete nextProfileRaw[envKey];
 		}
-		const nextProfile = nextProfileRaw as Partial<PatientAdministrativeProfile>;
+		const mergedProfileParsed = patientAdministrativeProfileBaseSchema
+			.partial()
+			.strip()
+			.safeParse(nextProfileRaw);
+		if (!mergedProfileParsed.success) {
+			throw new Error(
+				`Invalid merged patient_administrative_profile: ${mergedProfileParsed.error.issues
+					.map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
+					.join("; ")}`,
+			);
+		}
+		const nextProfile: Partial<PatientAdministrativeProfile> = {};
+		for (const key of Object.keys(mergedProfileParsed.data)) {
+			if (Object.prototype.hasOwnProperty.call(nextProfileRaw, key)) {
+				Reflect.set(nextProfile, key, Reflect.get(mergedProfileParsed.data, key));
+			}
+		}
 
 		const [updated] = await tx
 			.update(patients)

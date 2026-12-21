@@ -4,6 +4,7 @@ import {
 	type SyncMutationResult,
 	type SyncPushBatchRequest,
 	parseIdempotencyKey,
+	syncMutationEntityKindSchema,
 } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
@@ -314,6 +315,10 @@ export class SyncQueueManager {
 		const { tx, organizationId, entityKind, entityId } = params;
 		const normalizedKind =
 			entityKind === "patient_administrative_profile" ? "patient" : entityKind;
+		const parsedKind = syncMutationEntityKindSchema.safeParse(normalizedKind);
+		if (!parsedKind.success) {
+			return null;
+		}
 		const [tomb] = await tx
 			.select({
 				entityKind: syncTombstones.entityKind,
@@ -326,7 +331,7 @@ export class SyncQueueManager {
 			.where(
 				and(
 					eq(syncTombstones.organizationId, organizationId),
-					eq(syncTombstones.entityKind, normalizedKind as SyncMutationEnvelope["entityKind"]),
+					eq(syncTombstones.entityKind, parsedKind.data),
 					eq(syncTombstones.entityId, entityId),
 				),
 			)

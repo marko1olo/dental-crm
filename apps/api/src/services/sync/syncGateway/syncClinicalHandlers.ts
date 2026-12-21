@@ -1,7 +1,6 @@
 import {
 	type FieldConflictDetail,
 	HLC_MAX_DRIFT_MS,
-	type MutationVector,
 	type SyncMutationEnvelope,
 	type SyncMutationStatus,
 	assertIntegerKopecks,
@@ -32,11 +31,23 @@ import {
 	type EntityMutationHandlerResult,
 	ensureEntityRecord,
 	toEntityRecord,
+	toMutationVector,
 } from "./types.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isValidUuid(val: unknown): boolean {
 	return typeof val === "string" && UUID_REGEX.test(val);
+}
+
+function normalizeVisitStatus(raw: unknown): "draft" | "signed" | "voided" {
+	switch (raw) {
+		case "signed":
+		case "voided":
+		case "draft":
+			return raw;
+		default:
+			return "draft";
+	}
 }
 
 /**
@@ -77,7 +88,7 @@ export class SyncClinicalHandlers {
 				)
 				.limit(1);
 
-			const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+			const serverVector = toMutationVector(vectorRow?.vectorJson);
 
 			const mergeResult = performFieldLevelCrdtMerge({
 				entityKind: "visit_diary",
@@ -220,7 +231,7 @@ export class SyncClinicalHandlers {
 			)
 			.limit(1);
 
-		const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+		const serverVector = toMutationVector(vectorRow?.vectorJson);
 
 		const mergeResult = performFieldLevelCrdtMerge({
 			entityKind: "visit",
@@ -256,7 +267,7 @@ export class SyncClinicalHandlers {
 					organizationId,
 					patientId: validPatientId,
 					appointmentId: validAppointmentId,
-					status: (p.status as "draft" | "signed" | "voided") || "draft",
+					status: normalizeVisitStatus(p.status),
 					complaint: p.complaint ? String(p.complaint) : null,
 					anamnesis: p.anamnesis ? String(p.anamnesis) : null,
 					objectiveStatus: p.objectiveStatus ? String(p.objectiveStatus) : null,
@@ -405,7 +416,7 @@ export class SyncClinicalHandlers {
 			)
 			.limit(1);
 
-		const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+		const serverVector = toMutationVector(vectorRow?.vectorJson);
 		const allConflicts: FieldConflictDetail[] = [];
 		const mergedFields: string[] = [];
 		const updatedTeethStates: Record<string, unknown>[] = [];
@@ -606,7 +617,7 @@ export class SyncClinicalHandlers {
 			)
 			.limit(1);
 
-		const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+		const serverVector = toMutationVector(vectorRow?.vectorJson);
 
 		const mergeResult = performFieldLevelCrdtMerge({
 			entityKind: "treatment_item",
@@ -640,26 +651,20 @@ export class SyncClinicalHandlers {
 			return BigInt(fallbackKopecks);
 		};
 
-		const validItemStatuses = new Set([
-			"proposed",
-			"approved",
-			"in_progress",
-			"completed",
-			"cancelled",
-		]);
 		const normalizeItemStatus = (
 			raw: unknown,
 			fallback: "proposed" | "approved" | "in_progress" | "completed" | "cancelled",
-		) => {
-			const str = typeof raw === "string" ? raw : "";
-			return (
-				validItemStatuses.has(str) ? str : fallback
-			) as
-				| "proposed"
-				| "approved"
-				| "in_progress"
-				| "completed"
-				| "cancelled";
+		): "proposed" | "approved" | "in_progress" | "completed" | "cancelled" => {
+			switch (raw) {
+				case "proposed":
+				case "approved":
+				case "in_progress":
+				case "completed":
+				case "cancelled":
+					return raw;
+				default:
+					return fallback;
+			}
 		};
 
 		const merged = mergeResult.mergedEntity;
@@ -889,7 +894,7 @@ export class SyncClinicalHandlers {
 			)
 			.limit(1);
 
-		const serverVector = (vectorRow?.vectorJson as MutationVector) || {};
+		const serverVector = toMutationVector(vectorRow?.vectorJson);
 
 		const mergeResult = performFieldLevelCrdtMerge({
 			entityKind: "clinical_task",
@@ -907,20 +912,19 @@ export class SyncClinicalHandlers {
 			authorUserId: authorUserId || mutation.authorUserId,
 		});
 
-		const validTaskStatuses = new Set([
-			"pending",
-			"in_progress",
-			"completed",
-			"cancelled",
-		]);
 		const normalizeTaskStatus = (
 			raw: unknown,
 			fallback: "pending" | "in_progress" | "completed" | "cancelled",
-		) => {
-			const str = typeof raw === "string" ? raw : "";
-			return (
-				validTaskStatuses.has(str) ? str : fallback
-			) as "pending" | "in_progress" | "completed" | "cancelled";
+		): "pending" | "in_progress" | "completed" | "cancelled" => {
+			switch (raw) {
+				case "pending":
+				case "in_progress":
+				case "completed":
+				case "cancelled":
+					return raw;
+				default:
+					return fallback;
+			}
 		};
 
 		const merged = mergeResult.mergedEntity;

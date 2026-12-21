@@ -81,27 +81,27 @@ type PaymentMethodDb =
 	| "certificate"
 	| "other";
 
-const VALID_PAYMENT_METHODS: ReadonlySet<string> = new Set<PaymentMethodDb>([
-	"cash",
-	"card",
-	"bank_transfer",
-	"online",
-	"insurance",
-	"family_wallet",
-	"split",
-	"certificate",
-	"other",
-]);
-
 function normalizePaymentMethod(raw: unknown): PaymentMethodDb {
 	if (typeof raw !== "string") return "card";
 	const lower = raw.trim().toLowerCase();
-	if (lower === "sbp") return "online";
-	if (lower === "deposit") return "family_wallet";
-	if (VALID_PAYMENT_METHODS.has(lower)) {
-		return lower as PaymentMethodDb;
+	switch (lower) {
+		case "sbp":
+			return "online";
+		case "deposit":
+			return "family_wallet";
+		case "cash":
+		case "card":
+		case "bank_transfer":
+		case "online":
+		case "insurance":
+		case "family_wallet":
+		case "split":
+		case "certificate":
+		case "other":
+			return lower;
+		default:
+			return "card";
 	}
-	return "card";
 }
 
 function extractSurfacesFromFacets(facets: Record<string, string | null>): string[] {

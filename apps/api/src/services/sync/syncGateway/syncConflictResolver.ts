@@ -7,8 +7,11 @@ import {
 	clampIsoWithHlc,
 	mergeFieldLevelCrdt,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { APPOINTMENT_STATUS_RANK } from "./constants.js";
 import type { OdontogramParsedTooth } from "./types.js";
+
+const logger = createApiLogger("syncConflictResolver");
 
 /**
  * Result of resolving appointment status progression conflicts.
@@ -195,6 +198,10 @@ const CANONICAL_SURFACES = [
 	"cusp",
 ] as const;
 
+const CANONICAL_SURFACE_ORDER = new Map<string, number>(
+	CANONICAL_SURFACES.map((surface, idx) => [surface, idx]),
+);
+
 /**
  * Normalizes tooth surface designations into a unique canonical array.
  */
@@ -213,7 +220,11 @@ export function normalizeSurfaces(raw: unknown): string[] {
 				if (Array.isArray(parsed)) {
 					list = parsed.map((item) => String(item ?? "").trim().toLowerCase()).filter(Boolean);
 				}
-			} catch {
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err) },
+					"Failed to parse tooth surfaces JSON array; falling back to delimited split",
+				);
 				list = trimmed
 					.replace(/[\[\]"']/g, "")
 					.split(",")
@@ -235,11 +246,11 @@ export function normalizeSurfaces(raw: unknown): string[] {
 	}
 
 	return Array.from(uniqueSet).sort((a, b) => {
-		const idxA = CANONICAL_SURFACES.indexOf(a as (typeof CANONICAL_SURFACES)[number]);
-		const idxB = CANONICAL_SURFACES.indexOf(b as (typeof CANONICAL_SURFACES)[number]);
-		if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-		if (idxA !== -1) return -1;
-		if (idxB !== -1) return 1;
+		const idxA = CANONICAL_SURFACE_ORDER.get(a);
+		const idxB = CANONICAL_SURFACE_ORDER.get(b);
+		if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+		if (idxA !== undefined) return -1;
+		if (idxB !== undefined) return 1;
 		return a.localeCompare(b);
 	});
 }

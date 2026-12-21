@@ -22,6 +22,16 @@ export type DicomIngestMetadataWithRequiredUids = DicomIngestMetadata & {
 	sopInstanceUid: string;
 };
 
+export function hasRequiredDicomUids(
+	metadata: DicomIngestMetadata,
+): metadata is DicomIngestMetadataWithRequiredUids {
+	return Boolean(
+		metadata.studyInstanceUid &&
+			metadata.seriesInstanceUid &&
+			metadata.sopInstanceUid,
+	);
+}
+
 /**
  * Мандат 8bi (Анти-Враньё I/O): громкий отказ ингеста при отсутствующих DICOM UID.
  * Синтетические «generated.*» UID запрещены: они не конформны формату DICOM (рвут сверку
