@@ -6,12 +6,15 @@
  * - POST /api/shifts/send-shift-summary: Dispatches doctor shift summary report.
  */
 
+import { formatDateRu } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
 } from "../../core/routeFactories.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { sendTelegramTextMessage } from "../../telegramTransport.js";
 import {
 	configuredBotToken,
@@ -112,7 +115,11 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 
 			const doctorFullName = parsed.data.doctorFullName || "Лечащий врач";
 			const shiftDateLabel =
-				parsed.data.shiftDateLabel || new Date().toLocaleDateString("ru-RU");
+				parsed.data.shiftDateLabel ||
+				formatDateRu(
+					new Date(),
+					(await clinicTimeZone(orgId)) ?? DEFAULT_CLINIC_TIMEZONE,
+				);
 			const totalRevenueRub = parsed.data.totalRevenueRub ?? 0;
 			const calculatedPayoutRub = parsed.data.calculatedPayoutRub ?? 0;
 			const completedCount = parsed.data.completedCount ?? 0;

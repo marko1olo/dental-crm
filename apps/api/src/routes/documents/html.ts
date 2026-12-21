@@ -1,3 +1,5 @@
+import { formatDateRu } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
@@ -7,6 +9,7 @@ import {
 } from "../../db/documentQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	escapeHtml,
 	renderDocumentHtml,
@@ -43,13 +46,14 @@ function injectVoidWatermarkIntoHtml(
 	html: string,
 	reason?: string | null,
 	voidedAt?: string | null,
+	clinicTz: string = DEFAULT_CLINIC_TIMEZONE,
 ): string {
 	const safeReason = reason?.trim() ? escapeHtml(reason.trim()) : "";
 	const reasonStr = safeReason ? ` Причина: ${safeReason}.` : "";
 	const parsedVoidDate = voidedAt ? new Date(voidedAt) : null;
 	const dateStr =
 		parsedVoidDate && !Number.isNaN(parsedVoidDate.getTime())
-			? ` Дата аннулирования: ${escapeHtml(parsedVoidDate.toLocaleDateString("ru-RU"))}.`
+			? ` Дата аннулирования: ${escapeHtml(formatDateRu(parsedVoidDate, clinicTz))}.`
 			: "";
 	const bannerHtml = `
 <div id="dente-void-banner" style="position: sticky; top: 0; left: 0; width: 100%; background: #fee2e2; border-bottom: 2px solid #ef4444; color: #991b1b; text-align: center; padding: 12px 16px; font-weight: 700; font-size: 15px; z-index: 99999; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; box-sizing: border-box;">
@@ -102,7 +106,7 @@ export async function register(app: FastifyInstance) {
 				specialties: identity.specialties ?? null,
 			});
 
-			const readOutcome = await withTenantReadCtx(orgId, async () => {
+			const readOutcome = await withTenantReadCtx(orgId, async (tx) => {
 				const document = await getDocumentById(orgId, id);
 				if (!document) {
 					return { status: 404 as const, body: apiError("Документ не найден") };
@@ -146,6 +150,10 @@ export async function register(app: FastifyInstance) {
 				const renderContext = requiresIssued
 					? null
 					: await resolveDocumentRenderContext(orgId, document.patientId, request.log);
+				const voidClinicTz =
+					document.status === "voided" && document.voidedAt
+						? ((await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
+						: DEFAULT_CLINIC_TIMEZONE;
 
 				return {
 					status: 200 as const,
@@ -153,6 +161,7 @@ export async function register(app: FastifyInstance) {
 					patient,
 					requiresIssued,
 					renderContext,
+					voidClinicTz,
 				};
 			});
 
@@ -160,7 +169,7 @@ export async function register(app: FastifyInstance) {
 				return reply.code(readOutcome.status).send(readOutcome.body);
 			}
 
-			const { document, patient, requiresIssued, renderContext } = readOutcome;
+			const { document, patient, requiresIssued, renderContext, voidClinicTz } = readOutcome;
 
 			// 152-ФЗ / 323-ФЗ: Аудит просмотра медицинского документа (строго вне READ ONLY TX)
 			await auditMedicalAccessFromRequest(request, {
@@ -199,6 +208,7 @@ export async function register(app: FastifyInstance) {
 						renderedHtml,
 						document.voidAttestation?.reasonText || null,
 						document.voidedAt,
+						voidClinicTz,
 					);
 				}
 				return reply
@@ -207,8 +217,13 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const requestHost = request.headers.host ?? "127.0.0.1:4100";
+			const rawProto = request.headers["x-forwarded-proto"];
 			const requestProto =
-				(request.headers["x-forwarded-proto"] as string) ?? "http";
+				typeof rawProto === "string" && rawProto.trim()
+					? rawProto
+					: Array.isArray(rawProto) && typeof rawProto[0] === "string" && rawProto[0].trim()
+						? rawProto[0]
+						: "http";
 			const origin = `${requestProto}://${requestHost}`;
 
 			let rendered = applySignatureStampIfSigned(
@@ -223,6 +238,7 @@ export async function register(app: FastifyInstance) {
 					rendered,
 					document.voidAttestation?.reasonText || null,
 					document.voidedAt,
+					voidClinicTz,
 				);
 			}
 

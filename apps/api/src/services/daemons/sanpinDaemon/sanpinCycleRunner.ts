@@ -10,11 +10,14 @@ import {
 	STERILIZATION_PACKAGING_TYPES,
 	type SterilizationPackagingType,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { desc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { sterilizationLogs, users } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
+import { formatShiftDateInClinicTz } from "./inventoryDeductionRunner.js";
 import {
 	PACKAGING_TYPE_RU_MAP,
 	type KraftPackEvaluationInput,
@@ -39,6 +42,7 @@ export function evaluateKraftPackShelfLife(
 	record: KraftPackEvaluationInput,
 	now: Date = new Date(),
 	warningWindowDays = 3,
+	clinicTz: string = DEFAULT_CLINIC_TIMEZONE,
 ): SanpinSterilizationAlertItem | null {
 	if (record.status === "failed" || record.status === "quarantined") {
 		return null;
@@ -98,11 +102,14 @@ export function evaluateKraftPackShelfLife(
 		: "";
 	const autoclaveInfo = record.deviceName || record.autoclaveId || "Автоклав";
 
+	const sterilizationDateStr = formatShiftDateInClinicTz(sterilizationDate, clinicTz);
+	const expiryDateStr = formatShiftDateInClinicTz(expiryDate, clinicTz);
+
 	const message = isExpired
 		? isUnpacked
-			? `🔴 КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности неупакованного инструмента${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDate.toLocaleDateString("ru-RU")} (${elapsedDays} сут. назад, норматив 0 суток — только текущая смена). Стерильность утрачена, использование запрещено!`
-			: `🔴 КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности крафт-пакета${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDate.toLocaleDateString("ru-RU")} (${elapsedDays} сут. назад, лимит ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток). Истек ${expiryDate.toLocaleDateString("ru-RU")}. Стерильность утрачена, использование запрещено!`
-		: `🟡 ВНИМАНИЕ САНПИН 3.3686-21: Срок годности крафт-пакета${barcodeInfo}${descInfo} истекает через ${remainingDays} дн. (${expiryDate.toLocaleDateString("ru-RU")}). Стерилизован ${sterilizationDate.toLocaleDateString("ru-RU")} в ${autoclaveInfo}. Приближение к нормативному лимиту ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток.`;
+			? `🔴 КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности неупакованного инструмента${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, норматив 0 суток — только текущая смена). Стерильность утрачена, использование запрещено!`
+			: `🔴 КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности крафт-пакета${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, лимит ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток). Истек ${expiryDateStr}. Стерильность утрачена, использование запрещено!`
+		: `🟡 ВНИМАНИЕ САНПИН 3.3686-21: Срок годности крафт-пакета${barcodeInfo}${descInfo} истекает через ${remainingDays} дн. (${expiryDateStr}). Стерилизован ${sterilizationDateStr} в ${autoclaveInfo}. Приближение к нормативному лимиту ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток.`;
 
 	return {
 		id: `sanpin_alert_${record.id}`,
@@ -153,9 +160,13 @@ export async function runSanpinSterilizationAudit(options?: SanpinSterilizationA
 		const now = options?.now ?? new Date();
 		const warningWindowDays = options?.warningWindowDays ?? 3;
 
-		// Retrieve sterilization logs
-		const fetchRecordsForOrg = async (tx: TenantDb, scopeOrgId: string) =>
-			tx
+		// Retrieve sterilization logs and clinic timezone per organization
+		const fetchRecordsForOrg = async (tx: TenantDb, scopeOrgId: string) => {
+			const orgTz =
+				options?.timezone?.trim() ||
+				(await clinicTimeZone(scopeOrgId, tx)) ||
+				DEFAULT_CLINIC_TIMEZONE;
+			const orgRecords = await tx
 				.select({
 					id: sterilizationLogs.id,
 					organizationId: sterilizationLogs.organizationId,
@@ -180,25 +191,36 @@ export async function runSanpinSterilizationAudit(options?: SanpinSterilizationA
 					desc(sterilizationLogs.timestamp),
 					desc(sterilizationLogs.createdAt),
 				);
+			return { records: orgRecords, orgTz };
+		};
 
 		const scopedOrgId = options?.organizationId;
-		const records = scopedOrgId
-			? await withTenantReadCtx(scopedOrgId, (tx) =>
-					fetchRecordsForOrg(tx, scopedOrgId),
-				)
+		const orgBundles = scopedOrgId
+			? [
+					await withTenantReadCtx(scopedOrgId, (tx) =>
+						fetchRecordsForOrg(tx, scopedOrgId),
+					),
+				]
 			: (
 					await forEachActiveOrganization(
 						async (orgId, tx) => fetchRecordsForOrg(tx, orgId),
 						{ mode: "read_only" },
 					)
-				).flatMap((entry) => entry.result);
+				).map((entry) => entry.result);
 
 		const alerts: SanpinSterilizationAlertItem[] = [];
 
-		for (const record of records) {
-			const alert = evaluateKraftPackShelfLife(record, now, warningWindowDays);
-			if (alert) {
-				alerts.push(alert);
+		for (const bundle of orgBundles) {
+			for (const record of bundle.records) {
+				const alert = evaluateKraftPackShelfLife(
+					record,
+					now,
+					warningWindowDays,
+					bundle.orgTz,
+				);
+				if (alert) {
+					alerts.push(alert);
+				}
 			}
 		}
 

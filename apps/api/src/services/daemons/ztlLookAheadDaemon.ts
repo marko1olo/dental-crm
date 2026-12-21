@@ -13,10 +13,13 @@
  * - Same Day / Morning of shift (hoursUntil <= 4): Critical alert to avert patient chair collision.
  */
 
+import { formatDateTimeRu } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { appointments, labOrders, patients, users } from "../../db/schema.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 
 const logger = createApiLogger("ztlLookAheadDaemon");
@@ -88,6 +91,7 @@ export async function runZtlLookAheadScan(options?: {
 	organizationId?: string | undefined;
 	lookAheadHours?: number | undefined;
 	now?: Date | undefined;
+	timezone?: string | undefined;
 }): Promise<ZtlLookAheadAlert[]> {
 	try {
 		const now = options?.now ?? new Date();
@@ -109,11 +113,17 @@ export async function runZtlLookAheadScan(options?: {
 			? [targetOrgId]
 			: await listActiveOrganizationIds();
 
+		const orgTzByOrg = new Map<string, string>();
 		const upcomingAppointments = (
 			await Promise.all(
 				orgIdsToScan.map((orgId) =>
-					withTenantReadCtx(orgId, (tx) =>
-						tx
+					withTenantReadCtx(orgId, async (tx) => {
+						const orgTz =
+							options?.timezone?.trim() ||
+							(await clinicTimeZone(orgId, tx)) ||
+							DEFAULT_CLINIC_TIMEZONE;
+						orgTzByOrg.set(orgId, orgTz);
+						return tx
 							.select({
 								appointmentId: appointments.id,
 								organizationId: appointments.organizationId,
@@ -130,8 +140,8 @@ export async function runZtlLookAheadScan(options?: {
 							.from(appointments)
 							.leftJoin(patients, eq(appointments.patientId, patients.id))
 							.leftJoin(users, eq(appointments.doctorUserId, users.id))
-							.where(and(...conditions, eq(appointments.organizationId, orgId))),
-					),
+							.where(and(...conditions, eq(appointments.organizationId, orgId)));
+					}),
 				),
 			)
 		).flat();
@@ -212,7 +222,11 @@ export async function runZtlLookAheadScan(options?: {
 				Math.round((appt.startsAt.getTime() - now.getTime()) / (1000 * 60 * 60)),
 			);
 
-			const timeFormatted = `${appt.startsAt.toLocaleDateString("ru-RU")} ${appt.startsAt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+			const orgTz =
+				orgTzByOrg.get(appt.organizationId) ??
+				options?.timezone ??
+				DEFAULT_CLINIC_TIMEZONE;
+			const timeFormatted = formatDateTimeRu(appt.startsAt, orgTz);
 
 			for (const order of orders) {
 				const statusRu = LAB_ORDER_STATUS_RU_MAP[order.status] ?? order.status;

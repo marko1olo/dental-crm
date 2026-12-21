@@ -1,5 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import type { Appointment } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { createAppointmentInDb } from "../../../db/appointmentsQuery.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import {
@@ -140,12 +145,23 @@ export async function handleBookAppointment(
 			};
 		}
 
-		// 3. Определяем кресло
+		// 3. Определяем кресло и часовой пояс клиники
 		const [chairRow] = await tx
 			.select({ id: chairs.id })
 			.from(chairs)
 			.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)))
 			.limit(1);
+
+		const [clinicMeta] = await tx
+			.select({ timezone: clinics.timezone, address: clinics.address })
+			.from(clinics)
+			.where(eq(clinics.organizationId, orgId))
+			.limit(1);
+
+		const rawClinicTz = clinicMeta?.timezone?.trim() ?? "";
+		const clinicTz = isValidIanaTimeZone(rawClinicTz)
+			? rawClinicTz
+			: DEFAULT_CLINIC_TIMEZONE;
 
 		return {
 			ok: true as const,
@@ -155,6 +171,8 @@ export async function handleBookAppointment(
 			startDate,
 			endDate,
 			chairId: chairRow?.id || null,
+			clinicTz,
+			clinicAddress: clinicMeta?.address?.trim() || "",
 		};
 	});
 
@@ -162,7 +180,16 @@ export async function handleBookAppointment(
 		return preflight.response;
 	}
 
-	const { patient, selectedDoctorId, doctorName, startDate, endDate, chairId } = preflight;
+	const {
+		patient,
+		selectedDoctorId,
+		doctorName,
+		startDate,
+		endDate,
+		chairId,
+		clinicTz,
+		clinicAddress: preflightClinicAddress,
+	} = preflight;
 
 	// 4. Создаем запись через канонический SSOT createAppointmentInDb
 	let createdAppt: Appointment | undefined;
@@ -204,27 +231,25 @@ export async function handleBookAppointment(
 
 	// 5. Если запрошено авто-подтверждение в чат пациенту
 	if (sendConfirmationToChat) {
-		const formattedDate = startDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long", weekday: "short" });
-		const formattedTime = startDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+		const formattedDate = startDate.toLocaleDateString("ru-RU", {
+			day: "numeric",
+			month: "long",
+			weekday: "short",
+			timeZone: clinicTz,
+		});
+		const formattedTime = formatInClinicTz(startDate, clinicTz, "HH:mm");
 
-		const clinicAddress = await withTenantReadCtx(orgId, async (tx) => {
-			const [clinic] = await tx
-				.select({ name: clinics.name, address: clinics.address })
-				.from(clinics)
-				.where(eq(clinics.organizationId, orgId))
-				.limit(1);
-
-			let addr = clinic?.address?.trim();
-			if (!addr) {
+		let clinicAddress = preflightClinicAddress;
+		if (!clinicAddress) {
+			clinicAddress = await withTenantReadCtx(orgId, async (tx) => {
 				const [org] = await tx
 					.select({ name: organizations.name, legalAddress: organizations.legalAddress })
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.limit(1);
-				addr = org?.legalAddress?.trim();
-			}
-			return addr;
-		});
+				return org?.legalAddress?.trim() || "";
+			});
+		}
 
 		const addressLine = clinicAddress ? `\nАдрес: ${clinicAddress}` : "";
 		const confirmText = `Здравствуйте, ${patient.fullName}! Вы успешно записаны на приём в клинику.\n\nДата: ${formattedDate}\nВремя: ${formattedTime}\nВрач: ${doctorName}\nПричина: ${reason}${addressLine}\n\nЕсли потребуется перенести или отменить визит, ответьте в этот чат.`;
@@ -244,6 +269,6 @@ export async function handleBookAppointment(
 	return {
 		ok: true,
 		appointmentId: createdAppt.id,
-		message: `Записали на ${new Date(startsAt).toLocaleString("ru-RU")}`,
+		message: `Записали на ${formatInClinicTz(startDate, clinicTz, "DD.MM.YYYY HH:mm")}`,
 	};
 }

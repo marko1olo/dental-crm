@@ -8,6 +8,7 @@
  * 4. Prepares a structured Generative UI card for reception with top candidates and 1-click SMS/WhatsApp booking proposal.
  */
 
+import { formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -191,9 +192,12 @@ export async function triggerSmartGapFiller(
 				};
 			});
 
-		const timeFormatted = `${appt.startsAt.toLocaleDateString("ru-RU", { timeZone: effectiveTimeZone })} в ${appt.startsAt.toLocaleTimeString("ru-RU", { timeZone: effectiveTimeZone, hour: "2-digit", minute: "2-digit" })}`;
+		const safeTimeZone = isValidIanaTimeZone(effectiveTimeZone)
+			? effectiveTimeZone
+			: DEFAULT_CLINIC_TIME_ZONE;
+		const timeFormatted = `${formatInClinicTz(appt.startsAt, safeTimeZone, "DD.MM.YYYY")} в ${formatInClinicTz(appt.startsAt, safeTimeZone, "HH:mm")}`;
 
-		const localSlot = utcToLocalWallTime(appt.startsAt, effectiveTimeZone);
+		const localSlot = utcToLocalWallTime(appt.startsAt, safeTimeZone);
 		const slotStartMinute = localSlot.hours * 60 + localSlot.minutes;
 		const slotWeekday = localSlot.weekday;
 

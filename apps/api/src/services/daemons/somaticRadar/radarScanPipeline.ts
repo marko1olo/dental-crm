@@ -1,6 +1,14 @@
-import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { formatDateRu } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicDayBoundsUtc,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { and, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { listActiveOrganizationIds } from "../../../db/tenantIterator.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import {
 	appointments,
 	electronicPrescriptionItems,
@@ -35,16 +43,11 @@ export async function runSomaticRadarScan(options?: {
 	organizationId?: string | undefined;
 	targetDate?: Date | undefined;
 	now?: Date | undefined;
+	timezone?: string | undefined;
 }): Promise<SomaticRadarAlert[]> {
 	try {
 		const now = options?.now ?? new Date();
 		const targetDate = options?.targetDate ?? now;
-
-		// Shift boundary: today 00:00:00 to 23:59:59
-		const dayStart = new Date(targetDate);
-		dayStart.setHours(0, 0, 0, 0);
-		const dayEnd = new Date(targetDate);
-		dayEnd.setHours(23, 59, 59, 999);
 		const lookbackStart = new Date(now.getTime() - VISITS_LOOKBACK_DAYS * 86_400_000);
 
 		const orgIdFilter = options?.organizationId;
@@ -54,10 +57,23 @@ export async function runSomaticRadarScan(options?: {
 			: await listActiveOrganizationIds();
 
 		const runScanForOrg = async (tx: TenantDb, scopeOrgId: string) => {
+			// Shift boundary: clinic calendar day [startUtc, endUtc) in IANA timezone
+			const rawTz =
+				options?.timezone?.trim() ||
+				(await clinicTimeZone(scopeOrgId, tx)) ||
+				DEFAULT_CLINIC_TIMEZONE;
+			const orgTz = isValidIanaTimeZone(rawTz)
+				? rawTz
+				: DEFAULT_CLINIC_TIMEZONE;
+			const { startUtc, endUtc } = getClinicDayBoundsUtc(
+				getClinicTodayYmd(orgTz, targetDate),
+				orgTz,
+			);
+
 			const apptConditions = [
 				eq(appointments.organizationId, scopeOrgId),
-				gte(appointments.startsAt, dayStart),
-				lte(appointments.startsAt, dayEnd),
+				gte(appointments.startsAt, startUtc),
+				lt(appointments.startsAt, endUtc),
 				or(
 					eq(appointments.status, "planned"),
 					eq(appointments.status, "confirmed"),
@@ -318,16 +334,25 @@ export async function runSomaticRadarShiftSummary(options?: {
 	organizationId?: string | undefined;
 	targetDate?: Date | undefined;
 	now?: Date | undefined;
+	timezone?: string | undefined;
 }): Promise<SomaticRadarPreShiftSummary[]> {
 	try {
 		const now = options?.now ?? new Date();
 		const targetDate = options?.targetDate ?? now;
-		const scanArgs: { organizationId?: string; targetDate?: Date; now?: Date } = {
+		const scanArgs: {
+			organizationId?: string;
+			targetDate?: Date;
+			now?: Date;
+			timezone?: string;
+		} = {
 			targetDate,
 			now,
 		};
 		if (options?.organizationId) {
 			scanArgs.organizationId = options.organizationId;
+		}
+		if (options?.timezone !== undefined) {
+			scanArgs.timezone = options.timezone;
 		}
 		const alerts = await runSomaticRadarScan(scanArgs);
 
@@ -362,10 +387,15 @@ export async function runSomaticRadarShiftSummary(options?: {
 				else warnings++;
 			}
 
+			const orgTz =
+				options?.timezone?.trim() ||
+				(await clinicTimeZone(orgId)) ||
+				DEFAULT_CLINIC_TIMEZONE;
+
 			summaries.push({
 				id: `somatic_summary_${orgId}_${Date.now()}`,
 				organizationId: orgId,
-				shiftDate: targetDate.toLocaleDateString("ru-RU"),
+				shiftDate: formatDateRu(targetDate, orgTz),
 				totalAppointmentsScanned: orgAlerts.length,
 				totalPatientsWithRisk: uniquePatients.size,
 				criticalThreatsCount: critical,

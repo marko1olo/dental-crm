@@ -4,11 +4,27 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { calculateAge } from "@dental/shared";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { generatedDocuments, patientRelationships, patients } from "../../db/schema.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { ensurePatientInOrganization } from "../odontogram/planHelpers.js";
+
+function formatPediatricIssueDateRu(instant: Date, clinicTz: string): string {
+	const safeTz = isValidIanaTimeZone(clinicTz) ? clinicTz : DEFAULT_CLINIC_TIMEZONE;
+	return instant.toLocaleDateString("ru-RU", {
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+		timeZone: safeTz,
+	});
+}
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PEDIATRIC_AUTH = { allowAdminSecretBypass: true } as const;
@@ -130,6 +146,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					)
 					.orderBy(desc(generatedDocuments.createdAt));
 
+			const orgTz =
+				dbDocs.length > 0
+					? ((await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
+					: DEFAULT_CLINIC_TIMEZONE;
 			const mappedFromDb: BraveryDiplomaRecord[] = dbDocs.map((doc) => {
 				let payload: Partial<BraveryDiplomaRecord> = {};
 				if (doc.payloadJson) {
@@ -149,7 +169,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					clinicName: payload.clinicName ?? "DENTE",
 					awardReasonRu: payload.awardReasonRu ?? "За выдающееся мужество в кресле стоматолога!",
 					awardedDateIso: payload.awardedDateIso ?? doc.createdAt?.toISOString() ?? new Date().toISOString(),
-					issueDateRu: payload.issueDateRu ?? new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
+					issueDateRu: payload.issueDateRu ?? formatPediatricIssueDateRu(doc.createdAt ?? new Date(), orgTz),
 					createdAt: doc.createdAt?.toISOString() ?? new Date().toISOString(),
 				};
 			});
@@ -179,9 +199,11 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			if (!parsed.success) return reply.code(400).send({ error: "ValidationFailed", issues: parsed.error.issues });
 
 			const now = new Date();
+			const rawTz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
+			const orgTz = isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
 			const entropy = randomUUID().replace(/-/g, "").substring(0, 6).toUpperCase();
-			const diplomaNumber = `ДИПЛОМ-ГЕРОЙ-${now.getFullYear()}-${entropy}`;
-			const issueDateRu = now.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+			const diplomaNumber = `ДИПЛОМ-ГЕРОЙ-${getClinicWallClockParts(now, orgTz).year}-${entropy}`;
+			const issueDateRu = formatPediatricIssueDateRu(now, orgTz);
 			const diplomaId = randomUUID();
 
 			try {
@@ -267,6 +289,10 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					)
 					.orderBy(desc(generatedDocuments.createdAt));
 
+			const orgTz =
+				dbDocs.length > 0
+					? ((await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
+					: DEFAULT_CLINIC_TIMEZONE;
 			const mappedFromDb: ParentMemoRecord[] = dbDocs.map((doc) => {
 				let payload: Partial<ParentMemoRecord> = {};
 				if (doc.payloadJson) {
@@ -297,7 +323,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					...(payload.customNotes !== undefined ? { customNotes: payload.customNotes } : {}),
 					memoText: payload.memoText ?? "",
 					issuedDateIso: payload.issuedDateIso ?? doc.createdAt?.toISOString() ?? new Date().toISOString(),
-					issueDateRu: payload.issueDateRu ?? new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
+					issueDateRu: payload.issueDateRu ?? formatPediatricIssueDateRu(doc.createdAt ?? new Date(), orgTz),
 					createdAt: doc.createdAt?.toISOString() ?? new Date().toISOString(),
 				};
 			});
@@ -327,9 +353,11 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			if (!parsed.success) return reply.code(400).send({ error: "ValidationFailed", issues: parsed.error.issues });
 
 			const now = new Date();
+			const rawTz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
+			const orgTz = isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
 			const entropy = randomUUID().replace(/-/g, "").substring(0, 6).toUpperCase();
-			const memoNumber = `ПАМЯТКА-РОДИТЕЛЯМ-${now.getFullYear()}-${entropy}`;
-			const issueDateRu = now.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+			const memoNumber = `ПАМЯТКА-РОДИТЕЛЯМ-${getClinicWallClockParts(now, orgTz).year}-${entropy}`;
+			const issueDateRu = formatPediatricIssueDateRu(now, orgTz);
 			const memoId = randomUUID();
 
 			try {

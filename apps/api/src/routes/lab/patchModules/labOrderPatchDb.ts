@@ -1,9 +1,15 @@
 import crypto from "node:crypto";
-import { CANONICAL_PG_LAB_STATUSES, mapStageToCanonicalPgStatus } from "@dental/shared";
+import {
+	CANONICAL_PG_LAB_STATUSES,
+	formatDateRu,
+	mapStageToCanonicalPgStatus,
+} from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { labItems, labOrderEvents, labOrders } from "../../../db/schema.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
 import {
 	generateLabGuestPortalToken,
@@ -12,11 +18,13 @@ import {
 import { mapStageOrStatusToMilestone } from "../types.js";
 import type { LabOrderPatchBody } from "./labOrderPatchSchema.js";
 
-const VALID_LAB_ORDER_STATUSES = new Set<string>(CANONICAL_PG_LAB_STATUSES);
+const VALID_LAB_ORDER_STATUSES: ReadonlyMap<string, LabOrderStatus> = new Map(
+	CANONICAL_PG_LAB_STATUSES.map((status) => [status, status]),
+);
 
 function toLabOrderStatus(status: string): LabOrderStatus | null {
 	const canonical = mapStageToCanonicalPgStatus(status);
-	return VALID_LAB_ORDER_STATUSES.has(canonical) ? (canonical as LabOrderStatus) : null;
+	return VALID_LAB_ORDER_STATUSES.get(canonical) ?? null;
 }
 
 export type PatchDbResult =
@@ -177,7 +185,8 @@ export async function executeLabOrderPatchTx(
 		]);
 
 		// В исходном наряде только дописываем в clinicalNotes аудит-запись о рекламации, НЕ меняя статус и финансовые суммы
-		const origAuditNote = `[Гарантия]: создана переделка ${satelliteOrderNumber} (${now.toLocaleDateString("ru-RU")})`;
+		const resolvedTz = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
+		const origAuditNote = `[Гарантия]: создана переделка ${satelliteOrderNumber} (${formatDateRu(now, resolvedTz)})`;
 		const updatedOrigNotes = currentOrder.clinicalNotes
 			? `${currentOrder.clinicalNotes}\n${origAuditNote}`
 			: origAuditNote;
@@ -239,7 +248,8 @@ export async function executeLabOrderPatchTx(
 	if (body.clinicalNotes !== undefined) {
 		updatedClinicalNotes = body.clinicalNotes;
 	} else if (body.notes && body.notes.trim()) {
-		const notePrefix = `[${now.toLocaleDateString("ru-RU")}]: `;
+		const resolvedTz = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
+		const notePrefix = `[${formatDateRu(now, resolvedTz)}]: `;
 		updatedClinicalNotes = updatedClinicalNotes
 			? `${updatedClinicalNotes}\n${notePrefix}${body.notes.trim()}`
 			: `${notePrefix}${body.notes.trim()}`;

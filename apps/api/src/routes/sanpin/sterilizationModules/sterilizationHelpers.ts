@@ -5,7 +5,7 @@
  * Мандат 8b: строго <= 130 строк (потолок поднят в коммите S-1/S-2/S-3, досье R17).
  */
 
-import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import { formatDateKeyInTimeZone, formatDateRu, resolveValidIanaTimeZone } from "@dental/shared";
 import type {
 	AutoProvisionSterilizationLogParams,
 	EvaluateSterilizationLinkOptions,
@@ -78,7 +78,7 @@ export function evaluateSterilizationLogForLinking(
 			return {
 				allowed: true,
 				isExpired: true,
-				emergencyLogNote: `[Мягкий допуск по экстренным показаниям (СанПиН 3.3686-21 п. 3632, ${now.toLocaleDateString("ru-RU")})]`,
+				emergencyLogNote: `[Мягкий допуск по экстренным показаниям (СанПиН 3.3686-21 п. 3632, ${formatDateRu(now, options.timeZone)})]`,
 			};
 		}
 		return {
@@ -119,6 +119,6 @@ export function buildUnsealKraftPackageResponse(
 		status: "unsealed" as const,
 		sanpinVerified: true,
 		message:
-			"Крафт-пакет успешно вскрыт. Материалы готовы к приёму.",
+			"Крафт-пакет вскрыт. Материалы готовы к приёму.",
 	};
 }

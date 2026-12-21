@@ -4,7 +4,12 @@
  * Полная ACID-транзакционность и идемпотентность (Мандаты 8d, 8zp, 8bo).
  */
 
-import { CANONICAL_PG_LAB_STATUSES, mapStageToCanonicalPgStatus } from "@dental/shared";
+import {
+	CANONICAL_PG_LAB_STATUSES,
+	formatDateRu,
+	mapStageToCanonicalPgStatus,
+} from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -13,6 +18,7 @@ import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
@@ -174,7 +180,8 @@ export async function batchPatchLabOrdersHandler(
 				if (eligibleIds.length > 0 && canonicalTarget) {
 					const now = new Date();
 					const noteTrimmed = (notes ?? "Пакетная сдача наряда ЗТЛ курьеру").trim();
-					const prefixedNote = `[${now.toLocaleDateString("ru-RU")}]: ${noteTrimmed}`;
+					const orgTz = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
+					const prefixedNote = `[${formatDateRu(now, orgTz)}]: ${noteTrimmed}`;
 					const isInstalledOrCompleted =
 						canonicalTarget === "completed" ||
 						effectiveStage === "installed" ||

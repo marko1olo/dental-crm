@@ -6,7 +6,12 @@
  * Provides timer orchestration, interval loop, and start/stop lifecycle management.
  */
 
-import { runExpensiveMaterialsInventoryAudit } from "./inventoryDeductionRunner.js";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
+import {
+	formatShiftDateInClinicTz,
+	runExpensiveMaterialsInventoryAudit,
+} from "./inventoryDeductionRunner.js";
 import { runSanpinSterilizationAudit } from "./sanpinCycleRunner.js";
 import { sanpinLogger, setSanpinDaemonLogger } from "./logger.js";
 import { backgroundTaskGovernor } from "../../../lib/backgroundTaskGovernor.js";
@@ -37,11 +42,14 @@ export async function runSanpinAndInventoryAudit(
 			organizationId?: string;
 			now?: Date;
 			warningWindowDays?: number;
+			timezone?: string;
 		} = {};
 		if (orgId) sanpinOptions.organizationId = orgId;
 		sanpinOptions.now = now;
 		if (options?.warningWindowDays !== undefined)
 			sanpinOptions.warningWindowDays = options.warningWindowDays;
+		if (options?.timezone !== undefined)
+			sanpinOptions.timezone = options.timezone;
 
 		const sanpinAlerts = await runSanpinSterilizationAudit(sanpinOptions);
 
@@ -133,10 +141,15 @@ export async function runSanpinAndInventoryAudit(
 			const discrepantCount = distinctDiscrepantVisits.size;
 			const reconciledCount = Math.max(0, totalSurgicalActs - discrepantCount);
 
+			const orgTz =
+				options?.timezone?.trim() ||
+				(await clinicTimeZone(targetOrgId)) ||
+				DEFAULT_CLINIC_TIMEZONE;
+
 			digests.push({
 				id: `sanpin_inv_digest_${targetOrgId}_${now.getTime()}`,
 				organizationId: targetOrgId,
-				scanDate: now.toLocaleDateString("ru-RU"),
+				scanDate: formatShiftDateInClinicTz(now, orgTz),
 				scanTimestamp: now.toISOString(),
 				summary: {
 					totalKraftPacksChecked: data.sanpin.length,

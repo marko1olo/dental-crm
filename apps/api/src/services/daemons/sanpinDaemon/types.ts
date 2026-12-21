@@ -196,6 +196,7 @@ export interface SanpinSterilizationAuditOptions {
 	organizationId?: string | undefined;
 	now?: Date | undefined;
 	warningWindowDays?: number | undefined;
+	timezone?: string | undefined;
 }
 
 export interface ExpensiveMaterialsInventoryAuditOptions {
@@ -209,6 +210,7 @@ export interface SanpinAndInventoryAuditOptions {
 	now?: Date | undefined;
 	lookbackHours?: number | undefined;
 	warningWindowDays?: number | undefined;
+	timezone?: string | undefined;
 }
 
 export interface SanpinDaemonSchedulerConfig {

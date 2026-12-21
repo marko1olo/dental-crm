@@ -14,10 +14,17 @@
  * - Saves the generated draft into `visits.draftAutosave` for 1-click review and signing.
  */
 
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { formatDateRu, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicDayBoundsUtc,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import { and, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
 	appointments,
 	patients,
@@ -194,26 +201,17 @@ export function draftSoapFromNomenclatureServices(
 export async function runEmrSaviorScan(options?: {
 	organizationId?: string | undefined;
 	targetDate?: Date | undefined;
+	timezone?: string | undefined;
 }): Promise<EmrSaviorDraftAlert[]> {
 	try {
 		const now = options?.targetDate ?? new Date();
-		const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-		const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-
-		// Find visits created or updated today that have no complaint/summary/protocol text
-		const conditions = [
-			gte(visits.createdAt, startOfDay),
-			lte(visits.createdAt, endOfDay),
-			or(
-				isNull(visits.doctorSummary),
-				eq(visits.doctorSummary, ""),
-			),
-		];
 
 		const targetOrgId = options?.organizationId;
 		const orgIdsToScan = targetOrgId
 			? [targetOrgId]
 			: await listActiveOrganizationIds();
+
+		const orgTzByOrg = new Map<string, string>();
 
 		const unwrittenVisits: Array<{
 			visitId: string;
@@ -243,6 +241,20 @@ export async function runEmrSaviorScan(options?: {
 
 		for (const orgId of orgIdsToScan) {
 			await withTenantReadCtx(orgId, async (tx) => {
+				const rawTz =
+					options?.timezone?.trim() ||
+					(await clinicTimeZone(orgId, tx)) ||
+					DEFAULT_CLINIC_TIMEZONE;
+				const orgTz = isValidIanaTimeZone(rawTz)
+					? rawTz
+					: DEFAULT_CLINIC_TIMEZONE;
+				orgTzByOrg.set(orgId, orgTz);
+				const { startUtc, endUtc } = getClinicDayBoundsUtc(
+					getClinicTodayYmd(orgTz, now),
+					orgTz,
+				);
+
+				// Find visits created on the clinic's calendar day with no complaint/summary/protocol text
 				const orgVisits = await tx
 					.select({
 						visitId: visits.id,
@@ -258,7 +270,17 @@ export async function runEmrSaviorScan(options?: {
 					.leftJoin(patients, eq(visits.patientId, patients.id))
 					.leftJoin(appointments, eq(visits.appointmentId, appointments.id))
 					.leftJoin(users, eq(appointments.doctorUserId, users.id))
-					.where(and(...conditions, eq(visits.organizationId, orgId)));
+					.where(
+						and(
+							eq(visits.organizationId, orgId),
+							gte(visits.createdAt, startUtc),
+							lt(visits.createdAt, endUtc),
+							or(
+								isNull(visits.doctorSummary),
+								eq(visits.doctorSummary, ""),
+							),
+						),
+					);
 
 				if (orgVisits.length === 0) return;
 				unwrittenVisits.push(...orgVisits);
@@ -411,7 +433,10 @@ export async function runEmrSaviorScan(options?: {
 				patientFullName,
 				doctorId: v.doctorUserId ?? null,
 				doctorName,
-				visitDate: now.toLocaleDateString("ru-RU"),
+				visitDate: formatDateRu(
+					now,
+					orgTzByOrg.get(v.organizationId) ?? DEFAULT_CLINIC_TIMEZONE,
+				),
 				billedServices: billedItems,
 				totalBilledRub: kopecksToRubles(totalBilledKopecks),
 				generatedSoapDraft: soapDraft,

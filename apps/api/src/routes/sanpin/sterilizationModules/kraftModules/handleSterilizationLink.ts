@@ -1,6 +1,8 @@
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../../db/rls.js";
 import { sterilizationLogs, visitDiaries } from "../../../../db/schema.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import {
@@ -79,8 +81,13 @@ export async function handleSterilizationLink({
 		});
 	}
 
+	const isEmergency = linkParsed.data.isEmergencyAdmission === true;
+	const evalTz = isEmergency
+		? ((await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
+		: undefined;
 	const evaluation = evaluateSterilizationLogForLinking(log, new Date(), {
-		isEmergencyAdmission: linkParsed.data.isEmergencyAdmission === true,
+		isEmergencyAdmission: isEmergency,
+		timeZone: evalTz,
 	});
 	// S-2 (досье R17): брак, карантин или просрочка без экстренных показаний
 	// жёстко блокируют привязку лотка к визиту.

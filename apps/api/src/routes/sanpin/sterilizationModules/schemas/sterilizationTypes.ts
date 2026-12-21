@@ -37,6 +37,7 @@ export interface EvaluateSterilizationLogInput {
  */
 export interface EvaluateSterilizationLinkOptions {
 	isEmergencyAdmission?: boolean;
+	timeZone?: string | null | undefined;
 }
 
 export interface EvaluateSterilizationLogResult {
