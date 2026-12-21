@@ -11,7 +11,12 @@ import { triggerBinaryDownload } from "../radiologyDicomExporter";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { encodeMeshToBinaryStl, extractBoneSurfaceMesh } from "./cbctBoneMeshStl";
 import { Nifti1IoError, classifyNiftiFileName, parseNifti1Volume, serializeVolumeToNifti1 } from "./cbctNiftiIo";
-import { checkSegmentedToothQuality, segmentToothAndAxis } from "./cbctToothAxisSegmentation";
+import {
+	checkSegmentedToothQuality,
+	classifySegmentedStructureKind,
+	segmentToothAndAxis,
+	type SegmentedStructureKind,
+} from "./cbctToothAxisSegmentation";
 import { TMJ_BILATERAL_FOV_THRESHOLD_MM, analyzeTmjCondyle } from "./cbctTmjCondyleMath";
 import { alignCbctHeadMidline } from "./cbctHeadMidlineAlign";
 import { alignScanMeshToCt, parseScanMeshBuffer } from "./cbctScanMeshLoader";
@@ -395,12 +400,45 @@ export function runHeadMidlineCheck(
 	};
 }
 
+/**
+ * Resolves study-level dentine HU and cancellous bone contact thresholds from the existing
+ * Gaussian-smoothed histogram SSOT (`computeAutoCameraWindowLevel`) for Oraxis `2.2 × dentineHu`
+ * metal exclusion and `classifySegmentedStructureKind`.
+ * Avoids `computeAdaptiveTissueLevels().teeth` (p92 above bone), which gets pulled up to metal
+ * on small or implant-dominated volumes and would blind metal detection.
+ */
+function resolveStudyDentineHu(volume: CbctVoxelVolume): {
+	readonly dentineHu: number | undefined;
+	readonly boneThresholdHu: number | undefined;
+} {
+	const levels = computeAutoCameraWindowLevel(volume);
+	if (!levels) {
+		return { dentineHu: undefined, boneThresholdHu: undefined };
+	}
+	// Interpolate toward the enamel anchor (~1400-1500 HU on calibrated HU scans,
+	// yielding ~3060-3210 HU at 2.2x) so dense enamel (~2950 HU on demo_cbct) is not
+	// rejected as metal while restorations/implants (3600-4000 HU) and uncalibrated
+	// [0..4095] Carestream/Vatech metal remain cleanly separated.
+	const dentineEstimate = Math.round(
+		levels.boneThresholdHu + (levels.enamelThresholdHu - levels.boneThresholdHu) * 0.85,
+	);
+	const dentineHu = Number.isFinite(dentineEstimate) && dentineEstimate > 0 ? dentineEstimate : undefined;
+	const rawBoneThreshold = levels.isUncalibratedGreyscale
+		? levels.boneThresholdHu
+		: Math.min(levels.calibration.cancellousBoneThresholdHu, levels.boneThresholdHu);
+	const boneThresholdHu = Number.isFinite(rawBoneThreshold) ? rawBoneThreshold : undefined;
+	return { dentineHu, boneThresholdHu };
+}
+
 export interface ToothAxisCheckSuccess {
 	readonly ok: true;
 	readonly lengthMm: number;
 	readonly tiltFromVerticalDeg: number;
 	readonly hasMetalArtifact: boolean;
+	readonly structureKind: SegmentedStructureKind;
+	readonly structureHintRu?: string | undefined;
 	readonly qualityWarningRu?: string | undefined;
+	readonly hasUnusualTilt?: boolean | undefined;
 	readonly titleRu: string;
 	readonly detailRu: string;
 }
@@ -416,8 +454,19 @@ export function runToothAxisCheck(
 		readonly volumeKey?: string | null | undefined;
 		readonly signal?: AbortSignal | undefined;
 		readonly toothFdi?: number | string | null | undefined;
+		readonly dentineHu?: number | null | undefined;
+		readonly archNormal?: Point3D | null | undefined;
+		readonly expectedUpVector?: Point3D | null | undefined;
+		readonly crownDirection?: "+z" | "-z" | undefined;
 	},
 ): ToothAxisCheckResult {
+	if (options?.signal?.aborted) {
+		return {
+			ok: false,
+			code: "ABORTED",
+			messageRu: "Расчёт оси зуба отменён.",
+		};
+	}
 	if (!isValidVolumeData(volume)) {
 		return {
 			ok: false,
@@ -427,11 +476,38 @@ export function runToothAxisCheck(
 	}
 
 	const target = getEffectiveCrosshairMm(volume, crosshairMm, options?.volumeKey);
+	const histogramLevels =
+		options?.dentineHu !== undefined &&
+		options?.dentineHu !== null &&
+		Number.isFinite(options.dentineHu) &&
+		options.dentineHu > 0
+			? { dentineHu: options.dentineHu, boneThresholdHu: undefined }
+			: resolveStudyDentineHu(volume);
+
 	const res = segmentToothAndAxis(volume, target.point, {
 		signal: options?.signal,
 		excludeMetalGlare: true,
+		...(histogramLevels.dentineHu !== undefined ? { dentineHu: histogramLevels.dentineHu } : {}),
+		...(options?.crownDirection !== undefined ? { crownDirection: options.crownDirection } : {}),
 	});
 	if (!res.ok) {
+		if (res.code === "SEED_IN_METAL" && !options?.signal?.aborted) {
+			const structure = classifySegmentedStructureKind(volume, target.point, {
+				...(histogramLevels.dentineHu !== undefined ? { dentineHu: histogramLevels.dentineHu } : {}),
+				...(histogramLevels.boneThresholdHu !== undefined
+					? { boneThresholdHu: histogramLevels.boneThresholdHu }
+					: {}),
+				...(options?.crownDirection !== undefined ? { crownDirection: options.crownDirection } : {}),
+				signal: options?.signal,
+			});
+			if (structure.hintRu && structure.confidence > 0) {
+				return {
+					ok: false,
+					code: res.code,
+					messageRu: structure.hintRu,
+				};
+			}
+		}
 		const messageRu =
 			res.code === "SEED_BELOW_TOOTH_HU"
 				? "В точке курсора мягкая ткань или воздух. Переведите перекрестье на корень или коронку зуба."
@@ -445,14 +521,38 @@ export function runToothAxisCheck(
 		return { ok: false, code: res.code, messageRu };
 	}
 
+	const structure = classifySegmentedStructureKind(volume, target.point, {
+		...(histogramLevels.dentineHu !== undefined ? { dentineHu: histogramLevels.dentineHu } : {}),
+		...(histogramLevels.boneThresholdHu !== undefined
+			? { boneThresholdHu: histogramLevels.boneThresholdHu }
+			: {}),
+		...(options?.crownDirection !== undefined ? { crownDirection: options.crownDirection } : {}),
+		signal: options?.signal,
+	});
+	if (options?.signal?.aborted) {
+		return {
+			ok: false,
+			code: "ABORTED",
+			messageRu: "Расчёт оси зуба отменён.",
+		};
+	}
+
+	const structureHintRu = structure.hintRu ?? undefined;
 	const baseDetail = `Длина ${formatMmRu(res.lengthMm)} · наклон ${formatDegRu(res.tiltFromVerticalDeg)}${
 		target.source === "center" ? " (расчёт по центру объёма — наведите курсор на зуб)" : ""
 	}`;
 	const metalWarning = res.hasMetalArtifact
 		? " Рядом есть металл: блики учтены при расчёте, проверьте контур коронки и корня на срезах."
 		: "";
+	const structureNote = structureHintRu ? ` ${structureHintRu}` : "";
 
-	const quality = checkSegmentedToothQuality(res, options?.toothFdi);
+	const quality = checkSegmentedToothQuality(res, options?.toothFdi, {
+		...(options?.archNormal !== undefined ? { archNormal: options.archNormal } : {}),
+		...(options?.expectedUpVector !== undefined
+			? { expectedUpVector: options.expectedUpVector }
+			: {}),
+	});
+	const hasUnusualTilt = quality.flags.includes("unusual_tilt");
 	const qualityNote = quality.warningRu ? ` ${quality.warningRu}` : "";
 
 	return {
@@ -460,9 +560,12 @@ export function runToothAxisCheck(
 		lengthMm: res.lengthMm,
 		tiltFromVerticalDeg: res.tiltFromVerticalDeg,
 		hasMetalArtifact: res.hasMetalArtifact,
+		structureKind: structure.kind,
+		...(structureHintRu ? { structureHintRu } : {}),
 		...(quality.warningRu ? { qualityWarningRu: quality.warningRu } : {}),
+		...(hasUnusualTilt ? { hasUnusualTilt: true } : {}),
 		titleRu: `Ось зуба: ${formatMmRu(res.lengthMm)}, наклон ${formatDegRu(res.tiltFromVerticalDeg)}`,
-		detailRu: `${baseDetail}.${metalWarning}${qualityNote}`,
+		detailRu: `${baseDetail}.${metalWarning}${structureNote}${qualityNote}`,
 	};
 }
 

@@ -325,7 +325,7 @@ describe("cbctTools3DActions real engine wiring", () => {
 		assert.equal(metalSeed.ok, false);
 		if (!metalSeed.ok) {
 			assert.equal(metalSeed.code, "SEED_IN_METAL");
-			assert.ok(metalSeed.messageRu.includes("металл"));
+			assert.ok(metalSeed.messageRu.length > 0);
 		}
 
 		const disposedVol: CbctVoxelVolume = { ...toothVol, isDisposed: true };
@@ -359,6 +359,122 @@ describe("cbctTools3DActions real engine wiring", () => {
 			assert.ok(fdiChecked.qualityWarningRu?.includes("короче"));
 			assert.ok(fdiChecked.detailRu.includes(fdiChecked.qualityWarningRu ?? ""));
 			assert.equal(/диагноз|перелом|кариес|периодонтит|аденти/i.test(fdiChecked.qualityWarningRu ?? ""), false);
+		}
+	});
+
+	it("wires adaptive dentineHu (2.2x), structure classification (implant/pontic/natural), and unusual_tilt (62 deg) with zero noise for normal teeth", () => {
+		const spacing = { x: 0.4, y: 0.4, z: 0.5 };
+		const origin = { x: -10, y: -10, z: -12 };
+		const diagPattern = /диагноз|перелом|кариес|периодонтит|пульпит|киста|гранул[её]м|резорбци|аденти|ретенц|дистопи/i;
+
+		// 1. Adaptive 2.2 × dentineHu: 2200 HU crown is excluded when dentineHu=900 (threshold 1980 HU),
+		// yet stays inside tooth contour when dentineHu=1500 (threshold 3300 HU).
+		const adaptiveVol = makeVolume("adaptive-vol", 50, 40, 48, spacing, { x: -10, y: -8, z: -12 }, (wx, wy, wz) => {
+			if (Math.abs(wz) <= 8.0 && Math.hypot(wx, wy) <= 2.2) return 1400;
+			if (wx >= 2.0 && wx <= 7.0 && Math.abs(wy) <= 2.4 && wz >= 2.0 && wz <= 8.0) return 2200;
+			return -200;
+		});
+		const lowThreshold = runToothAxisCheck(adaptiveVol, { x: 0, y: 0, z: 0 }, { dentineHu: 900 });
+		const highThreshold = runToothAxisCheck(adaptiveVol, { x: 0, y: 0, z: 0 }, { dentineHu: 1500 });
+		assert.equal(lowThreshold.ok, true);
+		assert.equal(highThreshold.ok, true);
+		if (lowThreshold.ok && highThreshold.ok) {
+			assert.equal(lowThreshold.hasMetalArtifact, true);
+			assert.equal(highThreshold.hasMetalArtifact, false);
+		}
+
+		// 2. Implant cylinder in bone -> calm review hint without MINE-10 diagnoses
+		const implantVol = makeVolume("implant-vol", 50, 50, 48, spacing, origin, (wx, wy, wz) => {
+			if (Math.hypot(wx, wy) <= 2.0 && wz >= -6.0 && wz <= 4.0) return 4000;
+			if (wz <= 4.0 && Math.abs(wx) <= 8.0 && Math.abs(wy) <= 8.0) return 500;
+			return -950;
+		});
+		const implantCheck = runToothAxisCheck(implantVol, { x: 0, y: 0, z: -1.0 });
+		assert.equal(implantCheck.ok, false);
+		if (!implantCheck.ok) {
+			assert.equal(implantCheck.code, "SEED_IN_METAL");
+			assert.ok(implantCheck.messageRu.includes("имплантат"), `Expected implant hint, got: ${implantCheck.messageRu}`);
+			assert.equal(diagPattern.test(implantCheck.messageRu), false);
+		}
+
+		// Empty air seed on implant volume stays safe
+		const airSeed = runToothAxisCheck(implantVol, { x: -8, y: -8, z: 8 });
+		assert.equal(airSeed.ok, false);
+		if (!airSeed.ok) assert.equal(airSeed.code, "SEED_BELOW_TOOTH_HU");
+
+		// 3. Suspended pontic crown over air -> structureKind="pontic" and calm hint
+		const ponticVol = makeVolume("pontic-vol", 50, 50, 48, spacing, origin, (wx, wy, wz) => {
+			if (Math.hypot(wx, wy) <= 3.6 && wz >= 2.0 && wz <= 9.0) return 1800;
+			if (wz <= -2.0) return 500;
+			return -950;
+		});
+		const ponticCheck = runToothAxisCheck(ponticVol, { x: 0, y: 0, z: 5.5 });
+		assert.equal(ponticCheck.ok, true);
+		if (ponticCheck.ok) {
+			assert.equal(ponticCheck.structureKind, "pontic");
+			assert.ok(ponticCheck.structureHintRu?.includes("Коронка без корня"));
+			assert.ok(ponticCheck.detailRu.includes(ponticCheck.structureHintRu ?? ""));
+			assert.equal(diagPattern.test(ponticCheck.structureHintRu ?? ""), false);
+		}
+
+		// 4. Normal natural tooth rooted in bone -> zero noise (no structureHintRu, no qualityWarningRu, no metal)
+		const naturalVol = makeVolume("natural-vol", 50, 50, 56, spacing, { x: -10, y: -10, z: -14 }, (wx, wy, wz) => {
+			const r = Math.hypot(wx, wy);
+			if (r <= 2.6 && wz >= -11.0 && wz <= 9.0) return wz >= 1.0 ? 2100 : 1400;
+			if (wz <= 0.0 && r > 3.0) return 450;
+			if (wz <= 0.0 && r > 2.6) return 40;
+			return -950;
+		});
+		const naturalCheck = runToothAxisCheck(naturalVol, { x: 0, y: 0, z: 0 });
+		assert.equal(naturalCheck.ok, true);
+		if (naturalCheck.ok) {
+			assert.equal(naturalCheck.structureKind, "natural");
+			assert.equal(naturalCheck.structureHintRu, undefined);
+			assert.equal(naturalCheck.qualityWarningRu, undefined);
+			assert.equal(naturalCheck.hasUnusualTilt, undefined);
+			assert.equal(naturalCheck.hasMetalArtifact, false);
+		}
+
+		// 5. Tilted tooth (62°) triggers unusual_tilt hint without MINE-10 diagnosis
+		const rad62 = (62 * Math.PI) / 180;
+		const sin62 = Math.sin(rad62);
+		const cos62 = Math.cos(rad62);
+		const tiltedVol = makeVolume("tilted-vol", 56, 40, 48, { x: 0.4, y: 0.4, z: 0.5 }, { x: -11.2, y: -8, z: -12 }, (wx, wy, wz) => {
+			const along = wx * sin62 + wz * cos62;
+			const perp = wx * cos62 - wz * sin62;
+			if (Math.abs(along) <= 8.0 && Math.hypot(perp, wy) <= 2.2) return 1450;
+			return -950;
+		});
+		const tiltedCheck = runToothAxisCheck(tiltedVol, { x: 0, y: 0, z: 0 }, { archNormal: { x: 0, y: 0, z: 1 } });
+		assert.equal(tiltedCheck.ok, true);
+		if (tiltedCheck.ok) {
+			assert.equal(tiltedCheck.hasUnusualTilt, true);
+			assert.ok(tiltedCheck.qualityWarningRu?.includes("Зуб лежит необычно"));
+			assert.ok(tiltedCheck.detailRu.includes("Зуб лежит необычно"));
+			assert.equal(diagPattern.test(tiltedCheck.qualityWarningRu ?? ""), false);
+		}
+
+		// 6. Uncalibrated Carestream/Vatech [0..4095] volume resolves adaptive 2.2×dentineHu automatically
+		const rawVatechVol = makeVolume(
+			"raw-vatech",
+			30,
+			30,
+			40,
+			{ x: 0.5, y: 0.5, z: 0.5 },
+			{ x: -7.5, y: -7.5, z: -10 },
+			(wx, wy, wz) => {
+				if (Math.hypot(wx, wy) <= 2.2 && wz >= -6 && wz <= 6) {
+					return wz >= 4.5 ? 4000 : 2200;
+				}
+				return wz < 0 ? 1000 : 100;
+			},
+			false,
+		);
+		const rawVatechCheck = runToothAxisCheck(rawVatechVol, { x: 0, y: 0, z: 0 });
+		assert.equal(rawVatechCheck.ok, true);
+		if (rawVatechCheck.ok) {
+			assert.equal(rawVatechCheck.hasMetalArtifact, true);
+			assert.ok(rawVatechCheck.detailRu.includes("металл"));
 		}
 	});
 

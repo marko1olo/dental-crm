@@ -338,14 +338,22 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				return {
 					ok: false,
 					tone: res.code === "ABORTED" || res.code === "INVALID_VOLUME" ? "info" : "warning",
-					titleRu: res.code === "ABORTED" ? "Расчёт отменён" : "Ось зуба не найдена",
+					titleRu:
+						res.code === "ABORTED"
+							? "Расчёт отменён"
+							: res.code === "SEED_IN_METAL"
+								? "Обнаружен металл"
+								: "Ось зуба не найдена",
 					detailRu: res.messageRu,
 					retryable: res.code !== "ABORTED" && res.code !== "INVALID_VOLUME",
 				};
 			}
+			const hasNotice = Boolean(
+				res.hasMetalArtifact || res.qualityWarningRu || res.structureHintRu || res.hasUnusualTilt,
+			);
 			return {
 				ok: true,
-				tone: res.hasMetalArtifact || res.qualityWarningRu ? "warning" : "success",
+				tone: hasNotice ? "warning" : "success",
 				titleRu: res.titleRu,
 				detailRu: res.detailRu,
 			};
