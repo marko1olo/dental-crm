@@ -102,8 +102,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		await app?.close();
 	});
 
-	it("1.1 POST /api/fiscal/validate — Pre-flight validation with Minzdrav 804n code and DataMatrix marking", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.1 POST /api/fiscal/validate — Pre-flight validation with Minzdrav 804n code and DataMatrix marking", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 		const payload = {
 			patientId: PATIENT_ID,
 			operationType: "income",
@@ -161,8 +161,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.ok(body.compiledReceipt.items[0].tag2000_markingPayload);
 	});
 
-	it("1.2 POST /api/fiscal/validate — Rejects unbalanced split tender sum", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.2 POST /api/fiscal/validate — Rejects unbalanced split tender sum", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 		const payload = {
 			patientId: PATIENT_ID,
 			customerContact: "+79991112233",
@@ -194,8 +194,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.equal(body.error, "ValidationError");
 	});
 
-	it("1.3 POST /api/fiscal/receipts — Issues and queues Advance / Prepayment receipt", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.3 POST /api/fiscal/receipts — Issues and queues Advance / Prepayment receipt", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 
 		const payload = {
 			patientId: PATIENT_ID,
@@ -258,8 +258,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.equal(queueItem.receiptType, "income");
 	});
 
-	it("1.4 POST /api/fiscal/receipts — Issues Final Settlement with Advance Offset (Зачет аванса, признак 4)", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.4 POST /api/fiscal/receipts — Issues Final Settlement with Advance Offset (Зачет аванса, признак 4)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 
 		const payload = {
 			patientId: PATIENT_ID,
@@ -307,8 +307,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.equal(body.compiledReceipt.taxDeductionCategory, "2");
 	});
 
-	it("1.5 POST /api/fiscal/refund — Issues 54-FZ Return Receipt (Возврат прихода, признак 2)", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.5 POST /api/fiscal/refund — Issues 54-FZ Return Receipt (Возврат прихода, признак 2)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 
 		const paymentId = fixtureUuid(NAMESPACE, 99);
 		await withFixtureTenant(ORG_ID, async (tx) => {
@@ -367,8 +367,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.ok(body.refundQueueId);
 	});
 
-	it("1.6 GET /api/fiscal/queue & POST /api/fiscal/queue/retry-all — Buffer Queue Management", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.6 GET /api/fiscal/queue & POST /api/fiscal/queue/retry-all — Buffer Queue Management", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 
 		// Fetch queue
 		const getRes = await app.inject({
@@ -401,8 +401,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.equal(retryBody.success, true);
 	});
 
-	it("1.7 POST /api/fiscal/receipts — Issues 54-FZ Correction Receipt (Чек коррекции, Теги 1173, 1178, 1179)", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.7 POST /api/fiscal/receipts — Issues 54-FZ Correction Receipt (Чек коррекции, Теги 1173, 1178, 1179)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 
 		const correctionPayload = {
 			patientId: PATIENT_ID,
@@ -451,8 +451,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.ok(body.fiscalDocumentNumber);
 	});
 
-	it("1.8 POST /api/fiscal/refund — Proportional Multi-Tender Partial Refund (Наличные + СБП/Электронные)", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	it("1.8 POST /api/fiscal/refund — Proportional Multi-Tender Partial Refund (Наличные + СБП/Электронные)", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для fiscalReceiptRoutes");
 
 		const paymentId = fixtureUuid(NAMESPACE, 98);
 		// Original split: 2000 cash + 3000 sbp = 5000 rub

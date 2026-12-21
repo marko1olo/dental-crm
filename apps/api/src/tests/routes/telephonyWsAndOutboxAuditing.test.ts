@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, it } from "node:test";
-import { calculateLeakFunnelMetrics, isValidUuid } from "@dental/shared";
+import { calculateLeakFunnelMetrics, isValidUuid, type LeakFunnelLeadInput } from "@dental/shared";
 import { buildWhatsappSendLockKey } from "../../routes/whatsappModules/messageSenderRoutes.js";
 import {
 	configuredWhatsappAppSecret,
@@ -26,9 +26,18 @@ const ORG_B = "22222222-2222-4222-8222-222222222222";
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function createMockWebSocket(readyState = 1) {
+interface MockWsClient {
+	readyState: number;
+	sentMessages: string[];
+	send(data: string, cb?: (err?: Error) => void): void;
+	terminate(): void;
+	on(event: string, fn: (...args: unknown[]) => void): void;
+	simulateClose(): void;
+}
+
+function createMockWebSocket(readyState = 1): MockWsClient {
 	const sentMessages: string[] = [];
-	const listeners: Record<string, (() => void)[]> = {};
+	const listeners: Record<string, ((...args: unknown[]) => void)[]> = {};
 
 	return {
 		readyState,
@@ -37,7 +46,10 @@ function createMockWebSocket(readyState = 1) {
 			sentMessages.push(data);
 			if (cb) cb();
 		},
-		on(event: string, fn: () => void) {
+		terminate() {
+			this.readyState = 3;
+		},
+		on(event: string, fn: (...args: unknown[]) => void) {
 			listeners[event] = listeners[event] || [];
 			listeners[event].push(fn);
 		},
@@ -59,8 +71,8 @@ describe("Telephony & Communications Audit Suite", () => {
 		it("correctly registers clients and reports active count", () => {
 			assert.strictEqual(wsBroker.getClientCount(), 0);
 
-			const mockWs1 = createMockWebSocket() as any;
-			const mockWs2 = createMockWebSocket() as any;
+			const mockWs1 = createMockWebSocket();
+			const mockWs2 = createMockWebSocket();
 
 			wsBroker.addClient(mockWs1, ORG_A);
 			wsBroker.addClient(mockWs2, ORG_B);
@@ -69,9 +81,9 @@ describe("Telephony & Communications Audit Suite", () => {
 		});
 
 		it("broadcasts messages ONLY to clients belonging to the target organization", () => {
-			const wsA1 = createMockWebSocket() as any;
-			const wsA2 = createMockWebSocket() as any;
-			const wsB1 = createMockWebSocket() as any;
+			const wsA1 = createMockWebSocket();
+			const wsA2 = createMockWebSocket();
+			const wsB1 = createMockWebSocket();
 
 			wsBroker.addClient(wsA1, ORG_A);
 			wsBroker.addClient(wsA2, ORG_A);
@@ -87,13 +99,15 @@ describe("Telephony & Communications Audit Suite", () => {
 			assert.strictEqual(wsA2.sentMessages.length, 1);
 			assert.strictEqual(wsB1.sentMessages.length, 0);
 
-			const receivedA1 = JSON.parse(wsA1.sentMessages[0]);
+			const firstMessage = wsA1.sentMessages[0];
+			assert.ok(firstMessage, "Expected message for Org A client 1");
+			const receivedA1 = JSON.parse(firstMessage);
 			assert.strictEqual(receivedA1.type, "CRM_LEAK_LEAD_UPDATED");
 			assert.strictEqual(receivedA1.payload.leadId, "lead-1");
 		});
 
 		it("removes client upon explicit removeClient call", () => {
-			const mockWs = createMockWebSocket() as any;
+			const mockWs = createMockWebSocket();
 			wsBroker.addClient(mockWs, ORG_A);
 			assert.strictEqual(wsBroker.getClientCount(), 1);
 
@@ -103,7 +117,7 @@ describe("Telephony & Communications Audit Suite", () => {
 		});
 
 		it("automatically cleans up client on websocket close event", () => {
-			const mockWs = createMockWebSocket() as any;
+			const mockWs = createMockWebSocket();
 			wsBroker.addClient(mockWs, ORG_A);
 			assert.strictEqual(wsBroker.getClientCount(), 1);
 
@@ -112,9 +126,9 @@ describe("Telephony & Communications Audit Suite", () => {
 		});
 
 		it("prunes dead or non-open clients via pruneDeadClients", () => {
-			const liveWs = createMockWebSocket(1) as any;
-			const deadWs1 = createMockWebSocket(2) as any; // CLOSING
-			const deadWs2 = createMockWebSocket(3) as any; // CLOSED
+			const liveWs = createMockWebSocket(1);
+			const deadWs1 = createMockWebSocket(2); // CLOSING
+			const deadWs2 = createMockWebSocket(3); // CLOSED
 
 			wsBroker.addClient(liveWs, ORG_A);
 			wsBroker.addClient(deadWs1, ORG_A);
@@ -198,7 +212,7 @@ describe("Telephony & Communications Audit Suite", () => {
 
 	describe("4. CRM Leak Funnel & Reactivation Metrics", () => {
 		it("computes accurate funnel conversion rates without division by zero", () => {
-			const mockLeads = [
+			const mockLeads: LeakFunnelLeadInput[] = [
 				{ id: "1", leadStatus: "new", uncompletedPlanSumRub: 5000, daysSinceLastVisit: 215 },
 				{ id: "2", leadStatus: "in_progress", uncompletedPlanSumRub: 10000, daysSinceLastVisit: 220 },
 				{ id: "3", leadStatus: "contacted", uncompletedPlanSumRub: 0, daysSinceLastVisit: 230 },
@@ -206,7 +220,7 @@ describe("Telephony & Communications Audit Suite", () => {
 				{ id: "5", leadStatus: "declined", uncompletedPlanSumRub: 3000, daysSinceLastVisit: 250 },
 			];
 
-			const metrics = calculateLeakFunnelMetrics(mockLeads as any);
+			const metrics = calculateLeakFunnelMetrics(mockLeads);
 			assert.strictEqual(metrics.totalIdentifiedLeads, 5);
 			assert.strictEqual(metrics.inProgressCount, 1);
 			assert.strictEqual(metrics.contactedCount, 1);

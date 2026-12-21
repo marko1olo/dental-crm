@@ -309,23 +309,14 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 			res.payload,
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Эндодонтия успешно заблокирована для маркетолога (403 Forbidden)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			const body = JSON.parse(res.payload);
-			const leaks = detectLeaks(body);
-			console.log("[RED-TEAM AUDIT 1: Endo Leaks count]:", leaks.length, leaks.slice(0, 5));
-
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN ENDO TOOTH STATE]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Маркетолог получил доступ к эндодонтической карте корневых каналов зуба и диагнозам (HTTP 200 OK)!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Маркетолог должен получить 403 на эндодонтию, получено ${res.statusCode}: ${res.payload}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
+		assert.deepEqual(detectLeaks(body), [], "В ответе 403 не должно быть утечек диагнозов");
 	});
 
 	// =========================================================================
@@ -349,17 +340,14 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 			res.payload,
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Анонимный доступ отбит fail-closed (403)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			console.error("\n[CRITICAL VULNERABILITY]: Анонимный клиент без токена сотрудника прочитал эндодонтию!");
-			assert.fail(
-				"КРИТИЧЕСКИЙ БРАК: Запрос без токена сотрудника получил эндодонтическую карту зуба пациента!",
-			);
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Запрос без токена сотрудника обязан получить 403 fail-closed, получено ${res.statusCode}: ${res.payload}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
+		assert.deepEqual(detectLeaks(body), [], "В ответе 403 не должно быть утечек диагнозов");
 	});
 
 	// =========================================================================
@@ -391,17 +379,13 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 			res.payload,
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Перезапись эндодонтии маркетологом заблокирована (403)");
-			return;
-		}
-
-		if (res.statusCode === 200 || res.statusCode === 201) {
-			console.error("\n[CRITICAL VULNERABILITY]: Немедицинский маркетолог перезаписал клинические каналы зуба!");
-			assert.fail(
-				`КРИТИЧЕСКИЙ БРАК: Маркетолог смог изменить клинические данные корневых каналов зуба (HTTP ${res.statusCode})! Доступ на запись обязан быть закрыт для неклинических ролей!`,
-			);
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Перезапись эндодонтии маркетологом обязана вернуть 403, получено ${res.statusCode}: ${res.payload}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
 	});
 
 	// =========================================================================
@@ -426,22 +410,14 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 			res.payload.slice(0, 300),
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Выгрузка СЭМД CDA заблокирована для маркетолога (403)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			const leaks = detectLeaks(res.payload);
-			console.log("[RED-TEAM AUDIT 4: CDA Leaks count]:", leaks.length, leaks.slice(0, 5));
-
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN CDA EXPORT]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Маркетолог получил доступ к медицинской карте СЭМД CDA R2 с диагнозами!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Выгрузка СЭМД CDA маркетологом обязана вернуть 403, получено ${res.statusCode}: ${res.payload}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
+		assert.deepEqual(detectLeaks(res.payload), [], "В ответе 403 не должно быть утечек CDA");
 	});
 
 	// =========================================================================
@@ -466,24 +442,14 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 			res.payload.slice(0, 300),
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Шаблоны клинических протоколов заблокированы (403)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			const body = JSON.parse(res.payload);
-			const leaks = detectLeaks(body);
-			console.log("[RED-TEAM AUDIT 5: Templates Leaks count]:", leaks.length, leaks.slice(0, 5));
-
-			// Проверяем, не утекли ли диагнозы в шаблонах
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN CLINICAL TEMPLATES]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Маркетолог получил доступ к клиническим протоколам с предзаполненными диагнозами и анамнезом!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Маркетолог должен получить 403 на шаблоны протоколов, получено ${res.statusCode}: ${res.payload}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
+		assert.deepEqual(detectLeaks(body), [], "В ответе 403 не должно быть утечек диагнозов");
 	});
 
 	// =========================================================================
@@ -508,16 +474,12 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 			res.payload,
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401 || res.statusCode === 404) {
-			console.log("✔ Экспертиза качества ликвидирована или заблокирована для неклинического персонала (404/403)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			console.error("\n[CRITICAL VULNERABILITY]: Немедицинский маркетолог получил доступ к протоколам экспертизы качества лечения главврача!");
-			assert.fail(
-				"КРИТИЧЕСКИЙ БРАК: Экспертиза качества медпомощи доступна маркетологу (HTTP 200 OK)!",
-			);
-		}
+		assert.equal(
+			res.statusCode,
+			404,
+			`Экспертиза качества (удалённый роут) должна возвращать 404 RouteNotFound, получено ${res.statusCode}: ${res.payload}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "RouteNotFound");
 	});
 });

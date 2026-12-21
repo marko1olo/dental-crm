@@ -139,7 +139,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 	});
 
 	it("1. POST /api/v1/inventory/batch-writeoff выполняет списание с мягким овердрафтом при нулевом остатке", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		// Списываем 2 композита (было 5 -> останется 3) и 1 адгезив (было 0 -> останется -1, Soft Negative Overdraft)
 		const res = await app.inject({
@@ -188,7 +188,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 	});
 
 	it("2. POST /api/inventory/batch-writeoff dual-route parity", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "POST",
@@ -205,7 +205,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 	});
 
 	it("3. PATCH /api/v1/inventory/items/:itemId частичное обновление полей без передачи name", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "PATCH",
@@ -228,7 +228,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 	});
 
 	it("4. PATCH /api/inventory/:orgId/items/:itemId alias parity", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "PATCH",
@@ -245,7 +245,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 	});
 
 	it("5. POST /api/inventory/:orgId создает позицию с поддержкой unit (мл, шт, упак) и purchasePriceKopecks", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "POST",
@@ -274,7 +274,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 	});
 
 	it("6. PUT /api/inventory/:orgId/:itemId обновляет unit и purchasePriceKopecks", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "PUT",
@@ -300,7 +300,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 	});
 
 	it("7. PATCH /api/inventory/:orgId/items/:itemId обновляет unit на 'шт' и purchasePriceKopecks", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "PATCH",

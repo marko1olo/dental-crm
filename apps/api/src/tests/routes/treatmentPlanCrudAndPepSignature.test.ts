@@ -98,7 +98,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("1. POST /api/treatment-plans creates structured treatment plan with stages and items", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
 
 		const response = await app.inject({
 			method: "POST",
@@ -157,7 +157,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("2. PATCH /api/treatment-plans/:id/stages/:stageId updates stage status and progress", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
 
 		// 1. Сначала создаем план
 		const createRes = await app.inject({
@@ -202,7 +202,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("3. POST /api/treatment-plans/:id/sign-pep request_code and confirm flow", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
 
 		// 1. Создаем план
 		const createRes = await app.inject({
@@ -281,7 +281,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("4. GET /api/treatment-plans lists plans with patientId filter and organization isolation", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
 
 		const listRes = await app.inject({
 			method: "GET",
@@ -298,7 +298,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("5. PATCH /api/treatment-plans/:id updates plan fields", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
 
 		const createRes = await app.inject({
 			method: "POST",
@@ -338,7 +338,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("6. POST /api/treatment-plans/:id/approve marks plan as Approved", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
 
 		const createRes = await app.inject({
 			method: "POST",
@@ -376,7 +376,7 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 	});
 
 	test("7. PATCH /api/treatment-plans/:id/status updates status directly", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для treatmentPlanCrudAndPepSignature");
 
 		const createRes = await app.inject({
 			method: "POST",

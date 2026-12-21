@@ -1,6 +1,6 @@
 import assert from "node:assert";
-import { afterEach, beforeEach, describe, mock, test } from "node:test";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import { afterEach, describe, test } from "node:test";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import {
 	configuredClinicalAccessSecret,
 	configuredClinicalMutationSecret,
@@ -18,15 +18,66 @@ import {
 } from "../accessGuard.js";
 import { signToken } from "../utils/cryptoHelper.js";
 
-function createTestReply(): {
-	reply: FastifyReply;
-	sendMock: ReturnType<typeof mock.fn>;
-	codeMock: ReturnType<typeof mock.fn>;
-} {
-	const sendMock = mock.fn();
-	const codeMock = mock.fn((_code: number) => ({ send: sendMock }));
-	const reply = { code: codeMock } as unknown as FastifyReply;
-	return { reply, sendMock, codeMock };
+type TestHeaders = Record<string, string | string[] | undefined>;
+
+async function runGuard(
+	headers: TestHeaders,
+	guard: (request: FastifyRequest, reply: FastifyReply) => Promise<boolean>,
+	rawHeaderOverrides?: TestHeaders,
+): Promise<{ result: boolean; statusCode: number | null; body: unknown }> {
+	const app = Fastify();
+	let result = false;
+	app.get("/probe", async (request, reply) => {
+		if (rawHeaderOverrides) {
+			for (const [key, value] of Object.entries(rawHeaderOverrides)) {
+				request.headers[key] = value;
+			}
+		}
+		result = await guard(request, reply);
+		if (!reply.sent) {
+			return reply.code(204).send();
+		}
+	});
+	const cleanHeaders: Record<string, string | string[]> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		if (value !== undefined) cleanHeaders[key] = value;
+	}
+	try {
+		const response = await app.inject({
+			method: "GET",
+			url: "/probe",
+			headers: cleanHeaders,
+		});
+		if (response.statusCode === 204) {
+			return { result, statusCode: null, body: undefined };
+		}
+		return {
+			result,
+			statusCode: response.statusCode,
+			body: response.body ? response.json() : undefined,
+		};
+	} finally {
+		await app.close();
+	}
+}
+
+async function runResolveOrg(headers: TestHeaders): Promise<string | null> {
+	const app = Fastify();
+	let orgId: string | null = null;
+	app.get("/probe", async (request, reply) => {
+		orgId = await resolveOrganizationId(request);
+		return reply.code(204).send();
+	});
+	const cleanHeaders: Record<string, string | string[]> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		if (value !== undefined) cleanHeaders[key] = value;
+	}
+	try {
+		await app.inject({ method: "GET", url: "/probe", headers: cleanHeaders });
+		return orgId;
+	} finally {
+		await app.close();
+	}
 }
 
 describe("accessGuard", () => {
@@ -35,26 +86,10 @@ describe("accessGuard", () => {
 	const WRONG_SECRET =
 		process.env.TEST_WRONG_SECRET || `wrong-admin-secret-${Date.now()}`;
 
-	let mockRequest: Partial<FastifyRequest>;
-	let mockReply: FastifyReply;
-	let sendMock: ReturnType<typeof mock.fn>;
-	let codeMock: ReturnType<typeof mock.fn>;
-
 	const originalEnv = { ...process.env };
-
-	beforeEach(() => {
-		const created = createTestReply();
-		sendMock = created.sendMock;
-		codeMock = created.codeMock;
-		mockReply = created.reply;
-		mockRequest = {
-			headers: {},
-		};
-	});
 
 	afterEach(() => {
 		process.env = { ...originalEnv };
-		mock.restoreAll();
 	});
 
 	describe("configuredClinicalAccessSecret", () => {
@@ -97,13 +132,10 @@ describe("accessGuard", () => {
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
 
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 503);
-			assert.deepStrictEqual(sendMock.mock.calls[0]?.arguments[0], {
+			const res = await runGuard({}, requireClinicalMutationAccess);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 503);
+			assert.deepStrictEqual(res.body, {
 				error: "ClinicalAdminSecretMissing",
 				message:
 					"На сервере не задан секрет администратора клиники для изменения защищенных данных.",
@@ -116,12 +148,9 @@ describe("accessGuard", () => {
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, true);
-			assert.strictEqual(codeMock.mock.calls.length, 0);
+			const res = await runGuard({}, requireClinicalMutationAccess);
+			assert.strictEqual(res.result, true);
+			assert.strictEqual(res.statusCode, null);
 		});
 
 		test("missing admin secret, unguarded allowed but env is production -> 503", async () => {
@@ -129,23 +158,17 @@ describe("accessGuard", () => {
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 503);
+			const res = await runGuard({}, requireClinicalMutationAccess);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 503);
 		});
 
 		test("secret configured, missing header -> 403", async () => {
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 403);
-			assert.deepStrictEqual(sendMock.mock.calls[0]?.arguments[0], {
+			const res = await runGuard({}, requireClinicalMutationAccess);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 403);
+			assert.deepStrictEqual(res.body, {
 				error: "ClinicalAdminSecretRequired",
 				message:
 					"Нужен действующий секрет администратора клиники для изменения защищенных данных.",
@@ -155,49 +178,49 @@ describe("accessGuard", () => {
 
 		test("secret configured, incorrect header -> 403", async () => {
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
-			mockRequest.headers = { [denteAdminSecretHeader]: WRONG_SECRET };
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
+			const res = await runGuard(
+				{ [denteAdminSecretHeader]: WRONG_SECRET },
+				requireClinicalMutationAccess,
 			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 403);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 403);
 		});
 
 		test("secret configured, correct header -> true", async () => {
-			// Use dynamic secret to satisfy code health checks
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
-			mockRequest.headers = { [denteAdminSecretHeader]: MOCK_SECRET };
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
+			const res = await runGuard(
+				{ [denteAdminSecretHeader]: MOCK_SECRET },
+				requireClinicalMutationAccess,
 			);
-			assert.strictEqual(result, true);
-			assert.strictEqual(codeMock.mock.calls.length, 0);
+			assert.strictEqual(res.result, true);
+			assert.strictEqual(res.statusCode, null);
 		});
 
 		test("secret configured with spaces, correct header -> true", async () => {
-			// Use dynamic secret to satisfy code health checks
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = ` ${MOCK_SECRET} `;
-			mockRequest.headers = { [denteAdminSecretHeader]: MOCK_SECRET };
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
+			const res = await runGuard(
+				{ [denteAdminSecretHeader]: MOCK_SECRET },
+				requireClinicalMutationAccess,
 			);
-			assert.strictEqual(result, true);
+			assert.strictEqual(res.result, true);
 		});
 
-		test("secret configured, array header -> true", async () => {
-			// Use dynamic secret to satisfy code health checks
+		test("secret configured, array header -> true (and comma-joined HTTP header -> 403)", async () => {
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
-			mockRequest.headers = {
-				[denteAdminSecretHeader]: [MOCK_SECRET, "other"],
-			};
-			const result = await requireClinicalMutationAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
+			const arrayRes = await runGuard(
+				{},
+				requireClinicalMutationAccess,
+				{ [denteAdminSecretHeader]: [MOCK_SECRET, "other"] },
 			);
-			assert.strictEqual(result, true);
+			assert.strictEqual(arrayRes.result, true);
+			assert.strictEqual(arrayRes.statusCode, null);
+
+			const joinedRes = await runGuard(
+				{ [denteAdminSecretHeader]: [MOCK_SECRET, "other"] },
+				requireClinicalMutationAccess,
+			);
+			assert.strictEqual(joinedRes.result, false);
+			assert.strictEqual(joinedRes.statusCode, 403);
 		});
 	});
 
@@ -207,13 +230,10 @@ describe("accessGuard", () => {
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 
-			const result = await requireClinicalReadAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 503);
-			assert.deepStrictEqual(sendMock.mock.calls[0]?.arguments[0], {
+			const res = await runGuard({}, requireClinicalReadAccess);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 503);
+			assert.deepStrictEqual(res.body, {
 				error: "ClinicalReadSecretMissing",
 				message:
 					"На сервере не задан секрет администратора клиники для просмотра защищенных данных.",
@@ -226,12 +246,9 @@ describe("accessGuard", () => {
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 
-			const result = await requireClinicalReadAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, true);
-			assert.strictEqual(codeMock.mock.calls.length, 0);
+			const res = await runGuard({}, requireClinicalReadAccess);
+			assert.strictEqual(res.result, true);
+			assert.strictEqual(res.statusCode, null);
 		});
 
 		test("missing admin secret, unguarded allowed but env is production -> 503", async () => {
@@ -239,24 +256,18 @@ describe("accessGuard", () => {
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 
-			const result = await requireClinicalReadAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 503);
+			const res = await runGuard({}, requireClinicalReadAccess);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 503);
 		});
 
 		test("secret configured, missing header -> 403", async () => {
 			process.env.DENTE_CLINICAL_ADMIN_SECRET =
 				process.env.TEST_SECRET || `test-secret-${Date.now()}`;
-			const result = await requireClinicalReadAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
-			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 403);
-			assert.deepStrictEqual(sendMock.mock.calls[0]?.arguments[0], {
+			const res = await runGuard({}, requireClinicalReadAccess);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 403);
+			assert.deepStrictEqual(res.body, {
 				error: "ClinicalReadSecretRequired",
 				message:
 					"Нужен действующий секрет администратора клиники для просмотра защищенных данных.",
@@ -266,48 +277,26 @@ describe("accessGuard", () => {
 
 		test("secret configured, incorrect header -> 403", async () => {
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
-			mockRequest.headers = { [denteAdminSecretHeader]: WRONG_SECRET };
-			const result = await requireClinicalReadAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
+			const res = await runGuard(
+				{ [denteAdminSecretHeader]: WRONG_SECRET },
+				requireClinicalReadAccess,
 			);
-			assert.strictEqual(result, false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 403);
+			assert.strictEqual(res.result, false);
+			assert.strictEqual(res.statusCode, 403);
 		});
 
 		test("secret configured, correct header -> true", async () => {
-			// Use dynamic secret to satisfy code health checks
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
-			mockRequest.headers = { [denteAdminSecretHeader]: MOCK_SECRET };
-			const result = await requireClinicalReadAccess(
-				mockRequest as FastifyRequest,
-				mockReply as FastifyReply,
+			const res = await runGuard(
+				{ [denteAdminSecretHeader]: MOCK_SECRET },
+				requireClinicalReadAccess,
 			);
-			assert.strictEqual(result, true);
-			assert.strictEqual(codeMock.mock.calls.length, 0);
+			assert.strictEqual(res.result, true);
+			assert.strictEqual(res.statusCode, null);
 		});
 	});
 
-	/**
-	 * Режим обхода: НАЗВАННЫЙ, а не «любой кроме production».
-	 *
-	 * Прежде условие обхода было записано как `process.env.NODE_ENV !== "production"`.
-	 * Оно ИСТИННО, когда NODE_ENV не задан вовсе, поэтому безопасность по умолчанию
-	 * была перевёрнута: защищало не наличие запрета, а наличие правильно выставленной
-	 * настройки. Пустое окружение — типовое состояние настоящего развёртывания:
-	 * `apps/api/package.json` объявляет `"start": "node dist/server.js"` и NODE_ENV
-	 * не задаёт, ни один Dockerfile тоже.
-	 *
-	 * Случаи `test` и `production` выше были закрыты и раньше. Здесь проверяются
-	 * режимы, на которых старый код пускал без секрета администратора: незаданный,
-	 * пустой и незнакомый по имени.
-	 */
 	describe("режим обхода определяется по имени, а не по «не production»", () => {
-		/**
-		 * Прогоняет оба гейта при заданном NODE_ENV. Секрет администратора НЕ задан,
-		 * ОБА флага обхода выставлены — то есть обход разрешён настолько, насколько
-		 * это вообще возможно, и остаётся только вопрос режима.
-		 */
 		async function gateDecisionsFor(nodeEnv: string | undefined) {
 			if (nodeEnv === undefined) delete process.env.NODE_ENV;
 			else process.env.NODE_ENV = nodeEnv;
@@ -315,22 +304,12 @@ describe("accessGuard", () => {
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 
+			const mutationRes = await runGuard({}, requireClinicalMutationAccess);
+			const readRes = await runGuard({}, requireClinicalReadAccess);
 			const codes: number[] = [];
-			const reply = {
-				code: (value: number) => {
-					codes.push(value);
-					return { send: () => {} };
-				},
-			};
-			const mutation = await requireClinicalMutationAccess(
-				{ headers: {} } as FastifyRequest,
-				reply as unknown as FastifyReply,
-			);
-			const read = await requireClinicalReadAccess(
-				{ headers: {} } as FastifyRequest,
-				reply as unknown as FastifyReply,
-			);
-			return { mutation, read, codes };
+			if (mutationRes.statusCode !== null) codes.push(mutationRes.statusCode);
+			if (readRes.statusCode !== null) codes.push(readRes.statusCode);
+			return { mutation: mutationRes.result, read: readRes.result, codes };
 		}
 
 		test("незаданный NODE_ENV не даёт обхода даже с выставленными флагами", async () => {
@@ -408,44 +387,19 @@ describe("accessGuard", () => {
 			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 
-			const codes: number[] = [];
-			const reply = {
-				code: (value: number) => {
-					codes.push(value);
-					return { send: () => {} };
-				},
-			};
+			const readRes = await runGuard({}, requireClinicalReadAccess);
+			const mutationRes = await runGuard({}, requireClinicalMutationAccess);
 
+			assert.strictEqual(readRes.result, true);
 			assert.strictEqual(
-				await requireClinicalReadAccess(
-					{ headers: {} } as FastifyRequest,
-					reply as unknown as FastifyReply,
-				),
-				true,
-			);
-			assert.strictEqual(
-				await requireClinicalMutationAccess(
-					{ headers: {} } as FastifyRequest,
-					reply as unknown as FastifyReply,
-				),
+				mutationRes.result,
 				false,
 				"флаг чтения не должен открывать изменение защищённых данных",
 			);
-			assert.deepStrictEqual(codes, [503]);
+			assert.strictEqual(mutationRes.statusCode, 503);
 		});
 	});
 
-	/**
-	 * Тот же предикат, но проверенный НАПРЯМУЮ, а не через клинические гейты.
-	 *
-	 * ЗАЧЕМ ОТДЕЛЬНО. Проверки выше идут через requireClinicalReadAccess и
-	 * requireClinicalMutationAccess, то есть привязаны к двум флагам клинических
-	 * данных. Обход же нужен и другим участкам — снимкам, расписанию, настройкам,
-	 * панели Telegram, — и там условие до сих пор записано пятой копией
-	 * `NODE_ENV !== "production"`. Эти проверки закрепляют контракт самой
-	 * экспортируемой функции, чтобы участку было на что переписываться и чтобы
-	 * условие нельзя было ослабить незаметно для тестов.
-	 */
 	describe("unguardedBypassAllowed — предикат обхода сам по себе", () => {
 		const PROBE_FLAG = "DENTE_TEST_PROBE_ALLOW_UNGUARDED";
 
@@ -486,10 +440,6 @@ describe("accessGuard", () => {
 			assert.strictEqual(namedDevelopmentModeActive(), false);
 		});
 
-		/**
-		 * Направление отказа: ошибка в имени флага должна ЗАКРЫВАТЬ доступ.
-		 * Неизвестная переменная читается как undefined, условие ложно.
-		 */
 		test("неизвестное имя флага закрывает доступ, а не открывает", () => {
 			process.env.NODE_ENV = "development";
 			assert.strictEqual(
@@ -537,21 +487,26 @@ describe("accessGuard", () => {
 			process.env.NODE_ENV = "test";
 			process.env.DENTE_DEMO_SHOWCASE = "true";
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
+			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 
-			const demoClinicReq = {
-				headers: { "x-dente-clinic-token": "demo-showcase-token-org1" },
-			} as unknown as FastifyRequest;
-			const demoStaffReq = {
-				headers: { "x-dente-staff-token": "demo-showcase-staff-token-owner" },
-			} as unknown as FastifyRequest;
-			const unrelatedReq = {
-				headers: { "x-dente-clinic-token": "real-invalid-token" },
-			} as unknown as FastifyRequest;
+			const demoClinic = await runGuard(
+				{ "x-dente-clinic-token": "demo-showcase-token-org1" },
+				requireClinicalMutationAccess,
+			);
+			const demoStaff = await runGuard(
+				{ "x-dente-staff-token": "demo-showcase-staff-token-owner" },
+				requireClinicalReadAccess,
+			);
+			const unrelated = await runGuard(
+				{ "x-dente-clinic-token": "real-invalid-token" },
+				requireClinicalMutationAccess,
+			);
 
-			assert.strictEqual(await requireClinicalMutationAccess(demoClinicReq, mockReply), true);
-			assert.strictEqual(await requireClinicalReadAccess(demoStaffReq, mockReply), true);
-			assert.strictEqual(await requireClinicalMutationAccess(unrelatedReq, mockReply), false);
-			assert.strictEqual(codeMock.mock.calls[0]?.arguments[0], 503);
+			assert.strictEqual(demoClinic.result, true);
+			assert.strictEqual(demoStaff.result, true);
+			assert.strictEqual(unrelated.result, false);
+			assert.strictEqual(unrelated.statusCode, 503);
 		});
 	});
 
@@ -565,26 +520,23 @@ describe("accessGuard", () => {
 			const orgId = "11111111-1111-4111-8111-111111111111";
 			const clinicToken = signToken({ organizationId: orgId, role: "owner" }, secret);
 			const staffToken = signToken({ organizationId: orgId, userId: "user-1", role: "doctor" }, secret);
+			const bothHeaders: TestHeaders = {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+			};
 
-			const reqWithBoth = {
-				headers: {
-					"x-dente-clinic-token": clinicToken,
-					"x-dente-staff-token": staffToken,
-				},
-			} as unknown as FastifyRequest;
+			assert.strictEqual((await runGuard(bothHeaders, requireClinicalMutationAccess)).result, true);
+			assert.strictEqual((await runGuard(bothHeaders, requireClinicalReadAccess)).result, true);
+			assert.strictEqual(await runResolveOrg(bothHeaders), orgId);
 
-			assert.strictEqual(await requireClinicalMutationAccess(reqWithBoth, mockReply), true);
-			assert.strictEqual(await requireClinicalReadAccess(reqWithBoth, mockReply), true);
-			assert.strictEqual(await resolveOrganizationId(reqWithBoth), orgId);
-
-			const anonymousReq = { headers: {} } as unknown as FastifyRequest;
-			assert.strictEqual(await resolveOrganizationId(anonymousReq), null);
+			assert.strictEqual(await runResolveOrg({}), null);
 
 			const clinicNoRoleToken = signToken({ organizationId: orgId }, secret);
-			const reqMissingRoleAndUser = {
-				headers: { "x-dente-clinic-token": clinicNoRoleToken },
-			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireClinicalMutationAccess(reqMissingRoleAndUser, mockReply), false);
+			const missingRoleRes = await runGuard(
+				{ "x-dente-clinic-token": clinicNoRoleToken },
+				requireClinicalMutationAccess,
+			);
+			assert.strictEqual(missingRoleRes.result, false);
 		});
 
 		test("configuredSuperadminSecret prefers DENTE_SUPERADMIN_SECRET and falls back to clinical secret", () => {
@@ -601,57 +553,52 @@ describe("accessGuard", () => {
 			process.env.DENTE_SUPERADMIN_SECRET = "super-secret-xyz";
 			delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
 
-			const okHeaderReq = {
-				headers: { "x-dente-superadmin-secret": "super-secret-xyz" },
-			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireSuperadmin(okHeaderReq, mockReply), true);
+			const okHeader = await runGuard(
+				{ "x-dente-superadmin-secret": "super-secret-xyz" },
+				requireSuperadmin,
+			);
+			assert.strictEqual(okHeader.result, true);
 
-			const badHeaderReq = {
-				headers: { "x-dente-superadmin-secret": "wrong" },
-			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireSuperadmin(badHeaderReq, mockReply), false);
-			assert.strictEqual(codeMock.mock.calls.at(-1)?.arguments[0], 403);
+			const badHeader = await runGuard(
+				{ "x-dente-superadmin-secret": "wrong" },
+				requireSuperadmin,
+			);
+			assert.strictEqual(badHeader.result, false);
+			assert.strictEqual(badHeader.statusCode, 403);
 
 			const authSecret = requireAuthTokenSecret();
 			const orgId = "11111111-1111-4111-8111-111111111111";
-			const ownerReq = {
-				headers: {
-					"x-dente-clinic-token": signToken({ organizationId: orgId }, authSecret),
-					"x-dente-staff-token": signToken({ organizationId: orgId, userId: "u1", role: "owner" }, authSecret),
-				},
-			} as unknown as FastifyRequest;
+			const ownerHeaders: TestHeaders = {
+				"x-dente-clinic-token": signToken({ organizationId: orgId }, authSecret),
+				"x-dente-staff-token": signToken({ organizationId: orgId, userId: "u1", role: "owner" }, authSecret),
+			};
 			// Explicit DENTE_SUPERADMIN_SECRET set -> clinic owner is NOT superadmin
-			assert.strictEqual(await requireSuperadmin(ownerReq, mockReply), false);
-			assert.strictEqual(codeMock.mock.calls.at(-1)?.arguments[0], 403);
+			const ownerWithSecret = await runGuard(ownerHeaders, requireSuperadmin);
+			assert.strictEqual(ownerWithSecret.result, false);
+			assert.strictEqual(ownerWithSecret.statusCode, 403);
 
 			// Without explicit DENTE_SUPERADMIN_SECRET -> clinic owner STILL gets 403 (escalation closed)
 			delete process.env.DENTE_SUPERADMIN_SECRET;
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = MOCK_SECRET;
-			const ownerReqFresh = {
-				headers: {
-					"x-dente-clinic-token": signToken({ organizationId: orgId }, authSecret),
-					"x-dente-staff-token": signToken({ organizationId: orgId, userId: "u1", role: "owner" }, authSecret),
-				},
-			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireSuperadmin(ownerReqFresh, mockReply), false);
-			assert.strictEqual(codeMock.mock.calls.at(-1)?.arguments[0], 403);
+			const ownerWithoutSuperSecret = await runGuard(ownerHeaders, requireSuperadmin);
+			assert.strictEqual(ownerWithoutSuperSecret.result, false);
+			assert.strictEqual(ownerWithoutSuperSecret.statusCode, 403);
 
 			// Explicit superadmin role passes without secret header
-			const superadminReq = {
-				headers: {
-					"x-dente-clinic-token": signToken({ organizationId: orgId }, authSecret),
-					"x-dente-staff-token": signToken({ organizationId: orgId, userId: "u-sa", role: "superadmin" }, authSecret),
-				},
-			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireSuperadmin(superadminReq, mockReply), true);
+			const superadminHeaders: TestHeaders = {
+				"x-dente-clinic-token": signToken({ organizationId: orgId }, authSecret),
+				"x-dente-staff-token": signToken({ organizationId: orgId, userId: "u-sa", role: "superadmin" }, authSecret),
+			};
+			assert.strictEqual((await runGuard(superadminHeaders, requireSuperadmin)).result, true);
 
 			// Missing secrets & unguarded off -> 503; unguarded on in test -> true
 			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
-			assert.strictEqual(await requireSuperadmin({ headers: {} } as unknown as FastifyRequest, mockReply), false);
-			assert.strictEqual(codeMock.mock.calls.at(-1)?.arguments[0], 503);
+			const missingSecret = await runGuard({}, requireSuperadmin);
+			assert.strictEqual(missingSecret.result, false);
+			assert.strictEqual(missingSecret.statusCode, 503);
 
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-			assert.strictEqual(await requireSuperadmin({ headers: {} } as unknown as FastifyRequest, mockReply), true);
+			assert.strictEqual((await runGuard({}, requireSuperadmin)).result, true);
 		});
 
 		test("requireNonDoctorAccess blocks role doctor with 403 DoctorsNotAllowed and delegates non-doctors", async () => {
@@ -660,22 +607,24 @@ describe("accessGuard", () => {
 			const secret = requireAuthTokenSecret();
 			const orgId = "11111111-1111-4111-8111-111111111111";
 
-			const doctorReq = {
-				headers: {
+			const doctorRes = await runGuard(
+				{
 					"x-dente-clinic-token": signToken({ organizationId: orgId }, secret),
 					"x-dente-staff-token": signToken({ organizationId: orgId, userId: "d1", role: "doctor" }, secret),
 				},
-			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireNonDoctorAccess(doctorReq, mockReply, "billing"), false);
-			assert.strictEqual(codeMock.mock.calls.at(-1)?.arguments[0], 403);
+				(req, reply) => requireNonDoctorAccess(req, reply, "billing"),
+			);
+			assert.strictEqual(doctorRes.result, false);
+			assert.strictEqual(doctorRes.statusCode, 403);
 
-			const adminReq = {
-				headers: {
+			const adminRes = await runGuard(
+				{
 					"x-dente-clinic-token": signToken({ organizationId: orgId }, secret),
 					"x-dente-staff-token": signToken({ organizationId: orgId, userId: "a1", role: "administrator" }, secret),
 				},
-			} as unknown as FastifyRequest;
-			assert.strictEqual(await requireNonDoctorAccess(adminReq, mockReply, "billing"), true);
+				(req, reply) => requireNonDoctorAccess(req, reply, "billing"),
+			);
+			assert.strictEqual(adminRes.result, true);
 		});
 	});
 });

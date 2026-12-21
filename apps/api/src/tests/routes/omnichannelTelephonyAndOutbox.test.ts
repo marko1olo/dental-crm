@@ -101,9 +101,18 @@ const DOCTOR_A_ID = fixtureUuid(NAMESPACE, 4);
 const STAFF_A_ID = fixtureUuid(NAMESPACE, 5);
 const APPT_A_ID = fixtureUuid(NAMESPACE, 6);
 
-function createMockWebSocketClient(readyState = 1) {
+interface MockWsClient {
+	readyState: number;
+	sentMessages: string[];
+	send(data: string, cb?: (err?: Error) => void): void;
+	terminate(): void;
+	on(event: string, fn: (...args: unknown[]) => void): void;
+	simulateClose(): void;
+}
+
+function createMockWebSocketClient(readyState = 1): MockWsClient {
 	const sentMessages: string[] = [];
-	const listeners: Record<string, (() => void)[]> = {};
+	const listeners: Record<string, ((...args: unknown[]) => void)[]> = {};
 
 	return {
 		readyState,
@@ -112,7 +121,10 @@ function createMockWebSocketClient(readyState = 1) {
 			sentMessages.push(data);
 			if (cb) cb();
 		},
-		on(event: string, fn: () => void) {
+		terminate() {
+			this.readyState = 3;
+		},
+		on(event: string, fn: (...args: unknown[]) => void) {
 			listeners[event] = listeners[event] || [];
 			listeners[event].push(fn);
 		},
@@ -227,7 +239,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 	// =========================================================================
 	describe("1. Transactional Outbox Pattern & Sub-50ms Idempotent Enqueue", () => {
 		it("enqueues messages asynchronously in < 50ms with status pending and attempts = 0", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 			const start = performance.now();
 			const result = await TaskQueueService.enqueue({
 				queueName: "communications",
@@ -249,7 +261,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 		});
 
 		it("suppresses duplicate outbox insert in communicationOutbox with identical DedupeKey", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 			const dedupeKey = "dedupe-test-uuidv7-unique-12345";
 			const now = new Date();
 
@@ -294,7 +306,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 		});
 
 		it("persists transactional outbox item in PostgreSQL 18 communicationOutbox table", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 
 			const dedupeKey = `manual:${PATIENT_A_ID}:telegram:reminder:${createHash("sha256").update("Визит завтра").digest("hex").slice(0, 16)}:${Math.floor(Date.now() / 60000)}`;
 			const now = new Date();
@@ -328,7 +340,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 		});
 
 		it("claims pending batch with SKIP LOCKED avoiding duplicate workers claiming the same item", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 
 			const now = new Date();
 			const batchWorker1 = await claimBatch(now, 10, "worker-primary-node1", ORG_A_ID);
@@ -427,7 +439,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 	// =========================================================================
 	describe("3. Omnichannel Messengers Gateway (Telegram Bot, WhatsApp Cloud API, MAX)", () => {
 		it("confirms 24h appointment in Telegram bot and transitions appointment status to confirmed", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 
 			// Verify appointment exists in 'planned' status
 			const [beforeAppt] = await withFixtureTenant(ORG_A_ID, (tx) =>
@@ -532,7 +544,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 		});
 
 		it("CallerLookupService resolves patient with somatic alerts and appointments in PostgreSQL 18", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 
 			const lookupResult = await CallerLookupService.lookupCaller({
 				organizationId: ORG_A_ID,
@@ -546,7 +558,7 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 		});
 
 		it("enforces strict tenant isolation: Org B caller lookup cannot see Org A patient", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 
 			const lookupResultB = await CallerLookupService.lookupCaller({
 				organizationId: ORG_B_ID,
@@ -557,9 +569,9 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 		});
 
 		it("WebSocket broker broadcasts incoming call strictly to target organization clients", () => {
-			const clientOrgA1 = createMockWebSocketClient() as any;
-			const clientOrgA2 = createMockWebSocketClient() as any;
-			const clientOrgB = createMockWebSocketClient() as any;
+			const clientOrgA1 = createMockWebSocketClient();
+			const clientOrgA2 = createMockWebSocketClient();
+			const clientOrgB = createMockWebSocketClient();
 
 			wsBroker.addClient(clientOrgA1, ORG_A_ID);
 			wsBroker.addClient(clientOrgA2, ORG_A_ID);
@@ -582,13 +594,15 @@ describe("Omnichannel Telephony, Messengers (Telegram/WhatsApp/MAX) and Outbox R
 			assert.equal(clientOrgA2.sentMessages.length, 1);
 			assert.equal(clientOrgB.sentMessages.length, 0);
 
-			const parsed = JSON.parse(clientOrgA1.sentMessages[0]);
+			const firstMessage = clientOrgA1.sentMessages[0];
+			assert.ok(firstMessage, "Expected incoming call message for Org A client 1");
+			const parsed = JSON.parse(firstMessage);
 			assert.equal(parsed.type, "TELEPHONY_INCOMING_CALL");
 			assert.equal(parsed.payload.callId, "call-999");
 		});
 
 		it("persists call notes physically in PostgreSQL for existing provider callId tokens and returns 404 for unknown callId", async () => {
-			if (!databaseReady) return;
+			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для omnichannelTelephonyAndOutbox");
 
 			const providerCallId = `mango-call-session-${Date.now()}`;
 			await withFixtureTenant(ORG_A_ID, async (tx) => {

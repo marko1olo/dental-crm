@@ -350,25 +350,15 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 			res.headers["content-type"],
 		);
 
-		// Если вернулся 403 Forbidden — атака отбита
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Успешно заблокировано RBAC (403 Forbidden)");
-			return;
-		}
-
-		// Если вернулся 200 OK — проверяем, утекли ли диагнозы в HTML
-		console.log("\nPayload snippet:", res.payload.slice(0, 300));
-		const leaks = detectLeaks(res.payload);
-		console.log("[RED-TEAM AUDIT 1: HTML Leaks count]:", leaks.length, leaks.slice(0, 5));
-
-		if (res.statusCode === 200) {
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN DOCUMENT HTML]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Маркетолог получил доступ к медицинской карте 043/у (HTML) с диагнозами!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		// Обязательный RBAC-отказ 403 Forbidden без утечки клинических данных
+		assert.equal(
+			res.statusCode,
+			403,
+			`Маркетолог должен получить 403 на GET /api/documents/:id/html, получено ${res.statusCode}: ${res.payload.slice(0, 200)}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "DocumentOperationRejected");
+		assert.deepEqual(detectLeaks(res.payload), [], "В ответе 403 не должно быть утечек диагнозов");
 	});
 
 	// =========================================================================
@@ -393,19 +383,15 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 			res.headers["content-type"],
 		);
 
-		// Если вернулся 403 Forbidden — доступ закрыт
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ PDF успешно заблокирован для неклинического персонала (403)");
-			return;
-		}
-
-		// Если вернулся 200 OK — это критическая утечка PDF
-		if (res.statusCode === 200) {
-			console.error("\n[CRITICAL VULNERABILITY IN DOCUMENT PDF]: Сервер отдал PDF с медицинской тайной оператору колл-центра!");
-			assert.fail(
-				`КРИТИЧЕСКИЙ БРАК: Оператор колл-центра получил PDF медицинской карты 043/у (HTTP 200 OK)! Доступ обязан блокироваться 403 Forbidden!`,
-			);
-		}
+		// Обязательный RBAC-отказ 403 Forbidden для неклинического персонала
+		assert.equal(
+			res.statusCode,
+			403,
+			`Оператор колл-центра должен получить 403 на PDF медкарты, получено ${res.statusCode}: ${res.payload.slice(0, 200)}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "DocumentOperationRejected");
+		assert.deepEqual(detectLeaks(res.payload), [], "В ответе 403 не должно быть утечек диагнозов");
 	});
 
 	// =========================================================================
@@ -428,20 +414,14 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 			res.statusCode,
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Доступ к ИДС заблокирован (403)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			const leaks = detectLeaks(res.payload);
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN CONSENT DRAFT]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Маркетолог получил доступ к информированному согласию с диагнозом!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Маркетолог должен получить 403 на черновик ИДС, получено ${res.statusCode}: ${res.payload.slice(0, 200)}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "DocumentOperationRejected");
+		assert.deepEqual(detectLeaks(res.payload), [], "В ответе 403 не должно быть утечек диагнозов");
 	});
 
 	// =========================================================================
@@ -466,25 +446,15 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 			res.payload.slice(0, 300),
 		);
 
-		// Если доступ заблокирован 403 Forbidden — атака отбита
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Рентген-снимки заблокированы для маркетолога (403)");
-			return;
-		}
-
-		// Если вернулся 200 OK — проверяем утечку aiReport и зубов
-		if (res.statusCode === 200) {
-			const body = JSON.parse(res.payload);
-			const leaks = detectLeaks(body);
-			console.log("[RED-TEAM AUDIT 4: X-Ray Leaks count]:", leaks.length, leaks.slice(0, 5));
-
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN X-RAY SCANS]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Маркетолог получил список рентген-снимков с AI-заключением и диагнозами патологий!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		// Доступ маркетолога к рентген-снимкам обязан быть заблокирован 403 Forbidden
+		assert.equal(
+			res.statusCode,
+			403,
+			`Маркетолог должен получить 403 на список снимков, получено ${res.statusCode}: ${res.payload.slice(0, 200)}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
+		assert.deepEqual(detectLeaks(body), [], "В ответе 403 не должно быть утечек AI-заключения и снимков");
 	});
 
 	// =========================================================================
@@ -507,23 +477,14 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 			res.statusCode,
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Сырой рентген-снимок заблокирован для оператора (403)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			const body = JSON.parse(res.payload);
-			const leaks = detectLeaks(body);
-			console.log("[RED-TEAM AUDIT 5: Raw X-Ray Leaks count]:", leaks.length, leaks.slice(0, 5));
-
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN RAW X-RAY SCAN]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Оператор колл-центра получил сырой медицинский снимок зубов с патологиями!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Оператор колл-центра должен получить 403 на сырой снимок, получено ${res.statusCode}: ${res.payload.slice(0, 200)}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
+		assert.deepEqual(detectLeaks(body), [], "В ответе 403 не должно быть утечек данных снимка");
 	});
 
 	// =========================================================================
@@ -546,22 +507,13 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 			res.statusCode,
 		);
 
-		if (res.statusCode === 403 || res.statusCode === 401) {
-			console.log("✔ Исследования КТ/DICOM заблокированы для маркетолога (403)");
-			return;
-		}
-
-		if (res.statusCode === 200) {
-			const body = JSON.parse(res.payload);
-			const leaks = detectLeaks(body);
-			console.log("[RED-TEAM AUDIT 6: Imaging Leaks count]:", leaks.length);
-
-			if (leaks.length > 0) {
-				console.error("\n[CRITICAL VULNERABILITY IN IMAGING STUDIES]:", leaks);
-				assert.fail(
-					`КРИТИЧЕСКИЙ БРАК: Маркетолог получил данные исследований КТ/DICOM с медицинскими записями!\n${leaks.join("\n")}`,
-				);
-			}
-		}
+		assert.equal(
+			res.statusCode,
+			403,
+			`Маркетолог должен получить 403 на исследования КТ/DICOM, получено ${res.statusCode}: ${res.payload.slice(0, 200)}`,
+		);
+		const body = JSON.parse(res.payload) as { error?: unknown };
+		assert.equal(body.error, "PermissionDenied");
+		assert.deepEqual(detectLeaks(body), [], "В ответе 403 не должно быть утечек КТ/DICOM");
 	});
 });

@@ -193,7 +193,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("1. Mandate 8n (Zero Dead-Ends): списание при 0 остатке возвращает 200 OK с мягким овердрафтом", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		// Списываем 2 г композита при остатке 0
 		const res = await app.inject({
@@ -250,7 +250,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("2. Mandate 8n (Zero Dead-Ends): неизвестный материал авто-создается с остатком 0 без 404 ошибки", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		const uncatalogedName = "Световод защитный одноразовый редкий";
 
@@ -293,7 +293,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("3. Mandate 8e: 1-клик списание анестетика с мягким овердрафтом (без блокировки врача)", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		// Списываем 5 карпул при остатке 2 (перерасход на 3 шт.)
 		const res = await app.inject({
@@ -317,7 +317,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("4. Mandate 8v: вызов deductForVisit (канонический BOM SSOT) с кодом 804н не падает с ошибкой синтаксиса UUID", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		const bomVisitId = fixtureUuid("wh-inquisitor", 44);
 		const result = await withTenantWriteCtx(ORG_ID, async (tx) => {
@@ -334,7 +334,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("5. FEFO Sequence: партии расходуются строго по дате окончания срока годности", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		// Списываем 5 игл (ранняя партия содержит 3 шт., поздняя — 10 шт.)
 		const res = await app.inject({
@@ -379,7 +379,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("6. Dual-Route Parity: оба формата эндпоинтов (параметризованный и непараметризованный) работают идентично", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		// Проверяем GET /api/warehouse/:orgId/stock
 		const resParam = await app.inject({
@@ -403,7 +403,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("7. Implant vs Auto-BOM isolation: deductImplantScrewFromStock with visitId does not block deductForVisit auto-BOM", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		const sharedVisitId = fixtureUuid("wh-inquisitor", 77);
 		const implantItemId = fixtureUuid("wh-inquisitor", 78);
@@ -454,7 +454,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("8. Catalog PUT preserves cost when omitted, supports org='current', and /stock/batch-adjust applies atomically", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
 
 		const createRes = await app.inject({
 			method: "POST",

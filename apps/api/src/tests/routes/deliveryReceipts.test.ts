@@ -305,8 +305,8 @@ describe("применение квитанций к очереди", () => {
 		process.env = originalEnv;
 	});
 
-	test("без секрета вызов отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("без секрета вызов отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		const response = await app.inject({
 			method: "POST",
@@ -316,8 +316,8 @@ describe("применение квитанций к очереди", () => {
 		assert.equal(response.statusCode, 401, response.body);
 	});
 
-	test("неверный секрет отклоняется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("неверный секрет отклоняется", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		const response = await app.inject({
 			method: "POST",
@@ -332,8 +332,8 @@ describe("применение квитанций к очереди", () => {
 		assert.equal(response.statusCode, 401, response.body);
 	});
 
-	test("доставка переводит сообщение в delivered и ставит время", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("доставка переводит сообщение в delivered и ставит время", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		const response = await app.inject({
 			method: "POST",
@@ -363,8 +363,8 @@ describe("применение квитанций к очереди", () => {
 		);
 	});
 
-	test("поздняя квитанция об ошибке не отменяет доставку", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("поздняя квитанция об ошибке не отменяет доставку", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		// Порядок запросов от провайдера не гарантирован: «не доставлено» может
 		// прийти после «доставлено», и понижать статус нельзя.
@@ -391,8 +391,8 @@ describe("применение квитанций к очереди", () => {
 		);
 	});
 
-	test("отменённое сообщение квитанция не оживляет", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("отменённое сообщение квитанция не оживляет", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		const response = await app.inject({
 			method: "POST",
@@ -413,8 +413,8 @@ describe("применение квитанций к очереди", () => {
 		assert.equal(row?.status, "cancelled");
 	});
 
-	test("SMSC методом GET помечает недоставку", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("SMSC методом GET помечает недоставку", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		const response = await app.inject({
 			method: "GET",
@@ -437,8 +437,8 @@ describe("применение квитанций к очереди", () => {
 		);
 	});
 
-	test("неизвестный идентификатор считается несопоставленным", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("неизвестный идентификатор считается несопоставленным", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		const response = await app.inject({
 			method: "POST",
@@ -452,8 +452,8 @@ describe("применение квитанций к очереди", () => {
 		assert.equal(body.delivered, 0);
 	});
 
-	test("пустой запрос не считается сбоем", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("пустой запрос не считается сбоем", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 должна быть доступна для deliveryReceipts");
 
 		// Иначе шлюз будет повторять запрос, в котором нечего разбирать.
 		const response = await app.inject({

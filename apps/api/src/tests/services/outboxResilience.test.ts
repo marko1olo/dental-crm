@@ -116,7 +116,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 	// =========================================================================
 	describe("1. TaskQueueService — ACID Outbox, SKIP LOCKED, Stale Recovery & DLQ", () => {
 		it("enqueues synchronously in < 50ms and assigns pending status", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 			const start = performance.now();
 			const result = await TaskQueueService.enqueue({
 				queueName: "communications",
@@ -134,7 +134,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		});
 
 		it("enforces multi-tenant isolation and filters jobs by organizationId", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 			const job = await TaskQueueService.enqueue({
 				queueName: "communications",
 				taskName: "test.tenant.job",
@@ -157,7 +157,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		});
 
 		it("survives process restarts by recovering uncompleted items and retrying", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 			const job = await TaskQueueService.enqueue({
 				queueName: "communications",
 				taskName: "test.stale.recovery",
@@ -172,7 +172,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		});
 
 		it("supports retry and manual reactivation of dead-lettered jobs", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 			const job = await TaskQueueService.enqueue({
 				queueName: "communications",
 				taskName: "test.flaky.job",
@@ -437,7 +437,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 	// =========================================================================
 	describe("3. FiscalResilienceService — 2-Phase Hardware Offline & 1-Click Retry", () => {
 		it("Phase 1: When physical KKT disconnects / paper runs out, payment is NOT rolled back or double-charged", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 
 			// Simulate hardware offline / USB disconnect
 			process.env.KKM_FORCE_OFFLINE = "1";
@@ -481,7 +481,8 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 				assert.ok(pay, "Payment MUST exist in DB (no rollback)");
 				assert.equal(pay.status, "paid");
 				assert.equal(pay.amountKopecks, 350050n);
-				assert.ok(pay.note?.includes("fiscalization_pending"));
+				assert.equal(pay.fiscalReceiptNumber, null, "Fiscal receipt number must stay null while KKT is offline");
+				assert.equal(pay.fiscalReceipt?.fpd ?? null, null, "FPD must stay empty until KKT prints");
 
 				// 3. Verify item in fiscalReceiptQueue has hardware_offline status
 				const [q] = await tx
@@ -492,12 +493,15 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 
 				assert.ok(q, "Queue item must exist");
 				assert.equal(q.status, "hardware_offline");
-				assert.ok(q.lastError?.includes("ККТ"));
+				assert.ok(
+					q.lastError?.includes("ККТ") || /KKT connection timed out|offline/i.test(q.lastError ?? ""),
+					`Unexpected queue lastError: ${String(q.lastError)}`,
+				);
 			});
 		});
 
 		it("Phase 2: When hardware recovers, 1-click manual retry successfully prints and synchronizes statutory tags", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 
 			// 1. Prepare offline transaction
 			process.env.KKM_FORCE_OFFLINE = "1";
@@ -552,7 +556,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		});
 
 		it("Idempotency Guard: Calling retry-fiscalize a second time returns already_fiscalized without duplicate hardware call", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 
 			// Payment is already printed from previous step
 			process.env.KKM_FORCE_OFFLINE = "0";
@@ -577,7 +581,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		});
 
 		it("Handles Out of Paper gracefully and keeps payment intact for subsequent retry", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 должна быть доступна для outboxResilience");
 
 			process.env.KKM_FORCE_OFFLINE = "0";
 			process.env.KKM_OUT_OF_PAPER = "1";

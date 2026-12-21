@@ -117,8 +117,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
-	test("сумма мельче копейки отклоняется на входе (400)", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("сумма мельче копейки отклоняется на входе (400)", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		const refused = await createOrder({
 			patientId: PATIENT_ID,
@@ -157,8 +157,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		);
 	});
 
-	test("цена с копейками принимается и лежит в базе до копейки", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("цена с копейками принимается и лежит в базе до копейки", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		const saved = await createOrder({
 			patientId: PATIENT_ID,
@@ -188,8 +188,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		assert.equal(saved.json.priceRub, 1500.5);
 	});
 
-	test("SEV-1: заказ ЗТЛ с patientPriceKopecks сохраняет точную цену для пациента в price_kopecks (не 0 ₽)", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("SEV-1: заказ ЗТЛ с patientPriceKopecks сохраняет точную цену для пациента в price_kopecks (не 0 ₽)", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		const created = await createOrder({
 			patientId: PATIENT_ID,
@@ -250,8 +250,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		assert.equal(putJson.priceRub, 29000);
 	});
 
-	test("отрицательная цена отклоняется", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("отрицательная цена отклоняется", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		const refused = await createOrder({
 			patientId: PATIENT_ID,
@@ -264,8 +264,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		);
 	});
 
-	test("PUT наряд с isLockedInstalled=true блокируется (409 locked_installed), при гарантии разблокируется", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("PUT наряд с isLockedInstalled=true блокируется (409 locked_installed), при гарантии разблокируется", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		// 1. Создаем наряд
 		const created = await createOrder({
@@ -335,8 +335,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		assert.equal(checkRow.rows[0]?.status, "refitting", "Статус должен перейти в refitting");
 	});
 
-	test("PATCH наряда с isLockedInstalled=true разрешен для клинических заметок врача (Мандат 8e Автономия)", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("PATCH наряда с isLockedInstalled=true разрешен для клинических заметок врача (Мандат 8e Автономия)", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		// 1. Создаем наряд
 		const created = await createOrder({
@@ -387,8 +387,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		assert.ok(patchJson.order.labComments?.includes("Отличная анатомия"));
 	});
 
-	test("гарантийный паспорт наряда возвращает динамическое имя лаборатории из БД, а не хардкод", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("гарантийный паспорт наряда возвращает динамическое имя лаборатории из БД, а не хардкод", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		// 1. Создаем наряд с конкретным именем лаборатории
 		const created = await createOrder({
@@ -432,8 +432,8 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		assert.notEqual(passportJson.passport.technicianLabName, "Цифровая зуботехническая лаборатория CAD/CAM");
 	});
 
-	test("Мандат 8e: гарантийный паспорт наряда доступен в режиме черновика (isDraft=true) для незавершенных нарядов без 409 ошибки", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("Мандат 8e: гарантийный паспорт наряда доступен в режиме черновика (isDraft=true) для незавершенных нарядов без 409 ошибки", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
 
 		// 1. Создаем наряд со статусом in_progress (в производстве)
 		const created = await createOrder({

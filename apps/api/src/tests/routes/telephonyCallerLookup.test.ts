@@ -141,7 +141,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("2. Successfully resolves caller via /api/telephony/lookup HTTP route", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		const response = await app.inject({
 			method: "GET",
@@ -174,7 +174,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("3. Resolves caller via canonical /api/telephony/lookup with 8-prefix phone", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		const response = await app.inject({
 			method: "GET",
@@ -192,7 +192,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("4. Enforces strict tenant isolation: Org B cannot find Org A patient", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		const staffTokenB = signToken(
 			{
@@ -218,7 +218,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("5. Resolves caller by 7-digit local phone number suffix (E.164 and urban numbers)", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		// Patient phone is +79998881122. Incoming call is 7-digit urban suffix 8881122
 		const response = await app.inject({
@@ -237,7 +237,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("6. Returns familyMembers when multiple relatives share the same phone", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		await withFixtureTenant(ORG_A_ID, async () => {
 			await db.insert(patients).values({
@@ -263,7 +263,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("7. Resolves caller via /api/telephony/lookup-caller backward compatibility alias", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		const response = await app.inject({
 			method: "GET",
@@ -301,7 +301,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("9. resolveWebhookOrgId verifies routeOrgId existence in organizations table", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		const targetPhone = normalizePhoneNumber("+79991234567");
 
@@ -316,7 +316,7 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	test("10. resolveWebhookOrgId prevents collision when multiple organizations share a phone", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
 
 		const sharedPhone = "+74959998877";
 		const normSharedPhone = normalizePhoneNumber(sharedPhone);
