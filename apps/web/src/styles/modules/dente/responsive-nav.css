@@ -38,9 +38,9 @@
 		padding-right: max(12px, calc(8px + env(safe-area-inset-right, 0px))) !important;
 		flex-wrap: nowrap !important;
 		gap: 8px !important;
-		height: calc(52px + env(safe-area-inset-top, 0px)) !important;
-		min-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
-		max-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+		height: calc(48px + env(safe-area-inset-top, 0px));
+		min-height: calc(48px + env(safe-area-inset-top, 0px));
+		max-height: calc(48px + env(safe-area-inset-top, 0px));
 		align-items: center !important;
 		justify-content: space-between !important;
 		background: color-mix(in srgb, var(--paper-strong, var(--paper)) 88%, transparent) !important;

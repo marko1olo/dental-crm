@@ -9,6 +9,9 @@
 		max-width: 100vw !important;
 		margin-left: -12px !important;
 		margin-right: -12px !important;
+		height: calc(48px + env(safe-area-inset-top, 0px));
+		min-height: calc(48px + env(safe-area-inset-top, 0px));
+		max-height: calc(48px + env(safe-area-inset-top, 0px));
 	}
 
 	.patients-header {

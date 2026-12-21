@@ -89,3 +89,8 @@
 	max-width: 100vw;
 	box-sizing: border-box;
 }
+
+/* LAN QR Connection Modal portal backdrop sits above standard modals (100) and popovers (150), below omnibar (170) and toast (200) */
+[data-testid="lan-qr-connection-modal-backdrop"] {
+	z-index: 160;
+}
