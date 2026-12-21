@@ -211,6 +211,28 @@ export const CbctV33dMultiImplantSubpanel: React.FC<
 				jaw,
 				implants,
 			});
+			const singleFixture = protocol === "single_implant" ? implants[0] : undefined;
+			if (singleFixture && implants.length === 1) {
+				const dx = singleFixture.apexMm[0] - singleFixture.platformMm[0];
+				const dy = singleFixture.apexMm[1] - singleFixture.platformMm[1];
+				const dz = Math.abs(singleFixture.apexMm[2] - singleFixture.platformMm[2]);
+				const radialMm = Math.hypot(dx, dy);
+				const computedTiltDeg =
+					dz > 0.001 ? Math.min(45, Math.max(-45, (Math.atan2(radialMm, dz) * 180) / Math.PI)) : 0;
+				const singleRes = await radiology3dApiClient.runSingleImplantCritic({
+					studyId,
+					...(patientId ? { patientId } : {}),
+					toothFdi: String(singleFixture.toothFdi),
+					modality: "cbct_implant",
+					implantDiameterMm: Math.min(8, Math.max(2, singleFixture.diameterMm)),
+					implantLengthMm: Math.min(18, Math.max(4, singleFixture.lengthMm)),
+					plannedTiltDeg: Number(computedTiltDeg.toFixed(1)),
+					sliceCollageBase64: collage.collageImageBase64,
+					sliceMimeType: "image/png",
+				});
+				setCriticReport(singleRes);
+				return;
+			}
 			const res = await radiology3dApiClient.runMultiImplantCritic({
 				imagingStudyId: studyId,
 				...(patientId ? { patientId } : {}),

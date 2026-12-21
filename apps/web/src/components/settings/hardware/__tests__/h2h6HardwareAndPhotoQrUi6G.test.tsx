@@ -8,9 +8,15 @@ import { triggerWorkstationSelfHeal } from "../../../../hooks/useHardwareSetting
 import { WorkstationPassportAndSelfHealCard } from "../WorkstationPassportAndSelfHealCard.js";
 import {
 	fetchDicomAeRoutes,
+	fetchDicomServerStatus,
 	importExternalCtSeries,
 	saveDicomAeRoutes,
 	scanExternalCtDirectory,
+	scanHotFolderBridgeNow,
+	startDicomServer,
+	startHotFolderBridge,
+	stopDicomServer,
+	stopHotFolderBridge,
 } from "../imaging/dicomAndCtApi.js";
 import { DicomAeRoutesCard } from "../imaging/DicomAeRoutesCard.js";
 import { ExternalCtMediaImportCard } from "../imaging/ExternalCtMediaImportCard.js";
@@ -332,6 +338,102 @@ describe("Wave H2-Delta -> H6 Hardware, Photo QR, Payment Saga & Autoclave UI (6
 
 				const healHdr = seenHeaders.find((h) => h.url === "/api/hardware/self-heal");
 				assert.ok(healHdr?.idempotencyKey, "Self-heal request must send Idempotency-Key");
+			},
+		);
+
+		// Verify DICOM receiver & hot-folder bridge API controls (status + start/stop/scan-now + Idempotency-Key + 409/403 error propagation)
+		const controlHeaders: Array<{ method: string | undefined; url: string; idempotencyKey: string | undefined }> = [];
+		let serverRunning = false;
+		let bridgeWatching = false;
+		await withMockApiServer(
+			(req, _bodyText, res) => {
+				const url = req.url || "";
+				controlHeaders.push({
+					method: req.method,
+					url,
+					idempotencyKey:
+						typeof req.headers["idempotency-key"] === "string"
+							? req.headers["idempotency-key"]
+							: undefined,
+				});
+				res.setHeader("Content-Type", "application/json");
+				if (req.method === "GET" && url === "/api/radiology/dicom/server/status") {
+					res.statusCode = 200;
+					res.end(
+						JSON.stringify({
+							success: true,
+							scpServer: { isRunning: serverRunning, port: 11112, calledAeTitle: "DENTE_PACS", receivedStudiesCount: 4 },
+							vatechBridge: { isWatching: bridgeWatching, watchedDirectory: "incoming", totalFilesDetected: 2, totalFilesIngested: 1 },
+						}),
+					);
+					return;
+				}
+				if (req.method === "POST" && url === "/api/radiology/dicom/server/start") {
+					serverRunning = true;
+					res.statusCode = 200;
+					res.end(JSON.stringify({ success: true, status: { isRunning: true, port: 11112, calledAeTitle: "DENTE_PACS", receivedStudiesCount: 4 } }));
+					return;
+				}
+				if (req.method === "POST" && url === "/api/radiology/dicom/server/stop") {
+					serverRunning = false;
+					res.statusCode = 200;
+					res.end(JSON.stringify({ success: true, status: { isRunning: false, port: 11112, calledAeTitle: "DENTE_PACS", receivedStudiesCount: 4 } }));
+					return;
+				}
+				if (req.method === "POST" && url === "/api/radiology/dicom/bridge/start") {
+					bridgeWatching = true;
+					res.statusCode = 200;
+					res.end(JSON.stringify({ success: true, status: { isWatching: true, watchedDirectory: "incoming", totalFilesDetected: 2, totalFilesIngested: 1 } }));
+					return;
+				}
+				if (req.method === "POST" && url === "/api/radiology/dicom/bridge/stop") {
+					bridgeWatching = false;
+					res.statusCode = 200;
+					res.end(JSON.stringify({ success: true, status: { isWatching: false, watchedDirectory: "incoming", totalFilesDetected: 2, totalFilesIngested: 1 } }));
+					return;
+				}
+				if (req.method === "POST" && url === "/api/radiology/dicom/bridge/scan-now") {
+					res.statusCode = 200;
+					res.end(JSON.stringify({ success: true, scannedCount: 3, message: "Найдено 3 файла", status: { isWatching: bridgeWatching, watchedDirectory: "incoming", totalFilesDetected: 5, totalFilesIngested: 4 } }));
+					return;
+				}
+				res.statusCode = 404;
+				res.end(JSON.stringify({ error: "NotFound" }));
+			},
+			async () => {
+				const initial = await fetchDicomServerStatus();
+				assert.equal(initial?.isRunning, false);
+				assert.equal(initial?.bridge?.isWatching, false);
+
+				const started = await startDicomServer();
+				assert.equal(started.isRunning, true);
+				const stopped = await stopDicomServer();
+				assert.equal(stopped.isRunning, false);
+
+				const bStarted = await startHotFolderBridge({ watchDirectory: "incoming" });
+				assert.equal(bStarted.isWatching, true);
+				const bScan = await scanHotFolderBridgeNow();
+				assert.equal(bScan.scannedCount, 3);
+				assert.equal(bScan.status?.totalFilesIngested, 4);
+				const bStopped = await stopHotFolderBridge();
+				assert.equal(bStopped.isWatching, false);
+
+				for (const entry of controlHeaders.filter((h) => h.method === "POST")) {
+					assert.ok(entry.idempotencyKey, `POST ${entry.url} must send Idempotency-Key`);
+				}
+			},
+		);
+
+		// Verify 403/409 error propagation (never swallow errors)
+		await withMockApiServer(
+			(_req, _body, res) => {
+				res.setHeader("Content-Type", "application/json");
+				res.statusCode = 409;
+				res.end(JSON.stringify({ error: "TenantSingletonConflict", message: "Служба уже запущена для другой организации." }));
+			},
+			async () => {
+				await assert.rejects(() => startDicomServer(), /другой организации/);
+				await assert.rejects(() => startHotFolderBridge(), /другой организации/);
 			},
 		);
 

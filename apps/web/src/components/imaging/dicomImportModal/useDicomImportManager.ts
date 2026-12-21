@@ -10,7 +10,11 @@ import {
 	dismissDicomDaemonStudyApi,
 	fetchDicomDaemonPendingApi,
 	fetchDicomDaemonStatusApi,
+	startDicomDaemonApi,
+	stopDicomDaemonApi,
 	triggerDicomDaemonScanNowApi,
+	updateDicomDaemonConfigApi,
+	type DicomDaemonConfigInput,
 } from "../../../services/imagingApi";
 import type { PendingStudyItem, DicomImportTabType, DicomDaemonStatus } from "./types";
 
@@ -20,6 +24,8 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 	const [daemonStatus, setDaemonStatus] = useState<DicomDaemonStatus | null>(null);
 	const [isLoading, setIsLoading] = useState<boolean>(true);
 	const [isScanning, setIsScanning] = useState<boolean>(false);
+	const [isTogglingDaemon, setIsTogglingDaemon] = useState<boolean>(false);
+	const [isSavingConfig, setIsSavingConfig] = useState<boolean>(false);
 	const [actionPendingId, setActionPendingId] = useState<string | null>(null);
 	const loadAbortRef = useRef<AbortController | null>(null);
 
@@ -115,8 +121,54 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 		}
 	};
 
+	const handleToggleDaemon = async () => {
+		const isRunning = Boolean(daemonStatus?.isRunning);
+		try {
+			setIsTogglingDaemon(true);
+			const res = isRunning ? await stopDicomDaemonApi() : await startDicomDaemonApi();
+			if (res.status) {
+				setDaemonStatus(res.status);
+			}
+			showToast(
+				res.message || (isRunning ? "Автопоиск снимков КТ остановлен" : "Автопоиск снимков КТ запущен"),
+				"success",
+			);
+			await loadData();
+		} catch (err: unknown) {
+			clientLogger.warn("[useDicomImportManager] Toggle daemon failed", err);
+			showToast(
+				err instanceof Error ? err.message : "Не удалось изменить состояние службы автопоиска КТ",
+				"error",
+			);
+		} finally {
+			setIsTogglingDaemon(false);
+		}
+	};
+
+	const handleSaveDaemonConfig = async (config: DicomDaemonConfigInput) => {
+		try {
+			setIsSavingConfig(true);
+			const res = await updateDicomDaemonConfigApi(config);
+			if (res.status) {
+				setDaemonStatus(res.status);
+			}
+			showToast(res.message || "Настройки автопоиска снимков КТ сохранены", "success");
+			await loadData();
+		} catch (err: unknown) {
+			clientLogger.warn("[useDicomImportManager] Save daemon config failed", err);
+			showToast(
+				err instanceof Error ? err.message : "Не удалось сохранить настройки автопоиска КТ",
+				"error",
+			);
+		} finally {
+			setIsSavingConfig(false);
+		}
+	};
+
 	return {
 		activeTab, setActiveTab, studies, daemonStatus, isLoading, isScanning,
-		actionPendingId, handleScanNow, handleBindPatient, handleDismiss,
+		isTogglingDaemon, isSavingConfig, actionPendingId,
+		handleScanNow, handleBindPatient, handleDismiss,
+		handleToggleDaemon, handleSaveDaemonConfig,
 	};
 }

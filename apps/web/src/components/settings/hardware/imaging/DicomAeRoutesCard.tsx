@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, RefreshCw, Save, Trash2, Radio } from "lucide-react";
+import { FolderSearch, Play, Plus, Radio, RefreshCw, Save, Square, Trash2 } from "lucide-react";
 import type {
 	DicomAeRouteUpsertInput,
 	DicomAutoBindPolicy,
@@ -24,6 +24,11 @@ import {
 	fetchDicomServerStatus,
 	fetchWorkstationOptions,
 	saveDicomAeRoutes,
+	scanHotFolderBridgeNow,
+	startDicomServer,
+	startHotFolderBridge,
+	stopDicomServer,
+	stopHotFolderBridge,
 	type DicomServerStatusSummary,
 	type WorkstationOption,
 } from "./dicomAndCtApi";
@@ -61,6 +66,9 @@ export const DicomAeRoutesCard: React.FC = () => {
 	const [serverStatus, setServerStatus] = useState<DicomServerStatusSummary | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSaving, setIsSaving] = useState(false);
+	const [isTogglingServer, setIsTogglingServer] = useState(false);
+	const [isTogglingBridge, setIsTogglingBridge] = useState(false);
+	const [isScanningBridge, setIsScanningBridge] = useState(false);
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -176,6 +184,70 @@ export const DicomAeRoutesCard: React.FC = () => {
 		}
 	};
 
+	const handleToggleServer = async () => {
+		const isRunning = Boolean(serverStatus?.isRunning);
+		setIsTogglingServer(true);
+		setErrorMessage(null);
+		try {
+			const next = isRunning ? await stopDicomServer() : await startDicomServer();
+			setServerStatus((prev) => ({
+				...next,
+				...(prev?.bridge ? { bridge: prev.bridge } : {}),
+			}));
+			showToast(
+				isRunning ? "Сетевой приёмник снимков остановлен" : `Сетевой приёмник снимков запущен на порту ${next.port}`,
+				"success",
+			);
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось переключить состояние приёмника снимков";
+			clientLogger.warn("[DicomAeRoutesCard] Toggle server failed", err, { module: "HardwareImaging" });
+			setErrorMessage(msg);
+			showToast(msg, "error");
+		} finally {
+			setIsTogglingServer(false);
+		}
+	};
+
+	const handleToggleBridge = async () => {
+		const isWatching = Boolean(serverStatus?.bridge?.isWatching);
+		setIsTogglingBridge(true);
+		setErrorMessage(null);
+		try {
+			const nextBridge = isWatching ? await stopHotFolderBridge() : await startHotFolderBridge();
+			setServerStatus((prev) => (prev ? { ...prev, bridge: nextBridge } : prev));
+			showToast(
+				isWatching ? "Наблюдение за папкой снимков остановлено" : "Наблюдение за папкой снимков запущено",
+				"success",
+			);
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось переключить наблюдение за папкой снимков";
+			clientLogger.warn("[DicomAeRoutesCard] Toggle bridge failed", err, { module: "HardwareImaging" });
+			setErrorMessage(msg);
+			showToast(msg, "error");
+		} finally {
+			setIsTogglingBridge(false);
+		}
+	};
+
+	const handleScanBridgeNow = async () => {
+		setIsScanningBridge(true);
+		setErrorMessage(null);
+		try {
+			const res = await scanHotFolderBridgeNow();
+			if (res.status) {
+				setServerStatus((prev) => (prev ? { ...prev, bridge: res.status } : prev));
+			}
+			showToast(res.message || `Проверка завершена: найдено файлов ${res.scannedCount}`, "success");
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось проверить папку снимков";
+			clientLogger.warn("[DicomAeRoutesCard] Bridge scan-now failed", err, { module: "HardwareImaging" });
+			setErrorMessage(msg);
+			showToast(msg, "error");
+		} finally {
+			setIsScanningBridge(false);
+		}
+	};
+
 	const workstationSelectOptions = [
 		{ value: "", label: "Любое рабочее место клиники" },
 		...workstations.map((w) => ({
@@ -192,11 +264,29 @@ export const DicomAeRoutesCard: React.FC = () => {
 			headerActions={
 				<div className="flex items-center gap-2 flex-wrap">
 					{serverStatus ? (
-						<DenteBadge tone={serverStatus.isRunning ? "success" : "neutral"}>
-							{serverStatus.isRunning
-								? `Приёмник активен · Порт ${serverStatus.port}`
-								: `Порт ${serverStatus.port} · Остановлен`}
-						</DenteBadge>
+						<div className="flex items-center gap-1.5 flex-wrap">
+							<DenteBadge tone={serverStatus.isRunning ? "success" : "neutral"}>
+								{serverStatus.isRunning
+									? `Приёмник активен · Порт ${serverStatus.port}`
+									: `Порт ${serverStatus.port} · Остановлен`}
+							</DenteBadge>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isTogglingServer}
+								onClick={() => void handleToggleServer()}
+								leftIcon={
+									serverStatus.isRunning
+										? <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										: <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+								}
+								className="max-md:min-h-[44px]"
+								data-testid="btn-toggle-dicom-server"
+							>
+								<span>{serverStatus.isRunning ? "Остановить" : "Запустить"}</span>
+							</DenteButton>
+						</div>
 					) : null}
 					{routes.length > 0 && (
 						<DenteButton
@@ -238,6 +328,54 @@ export const DicomAeRoutesCard: React.FC = () => {
 						actionLabel="Повторить"
 						onAction={() => void loadAll()}
 					/>
+				) : null}
+
+				{serverStatus?.bridge ? (
+					<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between gap-3 flex-wrap">
+						<div className="flex items-center gap-2 min-w-0">
+							<FolderSearch className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+							<div className="min-w-0">
+								<div className="text-xs font-semibold text-[var(--ink)]">
+									Папка автоприёма снимков
+								</div>
+								<div className="text-xs text-[var(--ink-muted)] truncate">
+									{serverStatus.bridge.isWatching
+										? `Активно${serverStatus.bridge.watchedDirectory ? ` · ${serverStatus.bridge.watchedDirectory}` : ""}`
+										: "Наблюдение остановлено"}
+								</div>
+							</div>
+						</div>
+						<div className="flex items-center gap-2 flex-wrap">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isScanningBridge}
+								onClick={() => void handleScanBridgeNow()}
+								leftIcon={<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isScanningBridge ? "animate-spin" : ""}`} aria-hidden="true" />}
+								className="max-md:min-h-[44px]"
+								data-testid="btn-scan-hot-folder-bridge"
+							>
+								<span>Проверить папку</span>
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isTogglingBridge}
+								onClick={() => void handleToggleBridge()}
+								leftIcon={
+									serverStatus.bridge.isWatching
+										? <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										: <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+								}
+								className="max-md:min-h-[44px]"
+								data-testid="btn-toggle-hot-folder-bridge"
+							>
+								<span>{serverStatus.bridge.isWatching ? "Остановить" : "Запустить"}</span>
+							</DenteButton>
+						</div>
+					</div>
 				) : null}
 
 				{isLoading ? (

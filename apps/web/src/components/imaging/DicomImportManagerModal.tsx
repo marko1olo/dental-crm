@@ -24,7 +24,9 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 }) => {
 	const {
 		activeTab, setActiveTab, studies, daemonStatus, isLoading, isScanning,
-		actionPendingId, handleScanNow, handleBindPatient, handleDismiss,
+		isTogglingDaemon, isSavingConfig, actionPendingId,
+		handleScanNow, handleBindPatient, handleDismiss,
+		handleToggleDaemon, handleSaveDaemonConfig,
 	} = useDicomImportManager(isOpen, onStudyBound);
 
 	const pendingStudies = studies.filter((s) => s.bindingStatus === "pending_review");
@@ -76,7 +78,13 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 				) : activeTab === "unassigned" ? (
 					<DicomStudiesList mode="unassigned" studies={unassignedStudies} actionPendingId={actionPendingId} onBind={handleBindPatient} onDismiss={handleDismiss} />
 				) : (
-					<DicomImportSettingsTab daemonStatus={daemonStatus} />
+					<DicomImportSettingsTab
+						daemonStatus={daemonStatus}
+						isTogglingDaemon={isTogglingDaemon}
+						isSavingConfig={isSavingConfig}
+						onToggleDaemon={() => void handleToggleDaemon()}
+						onSaveConfig={(config) => void handleSaveDaemonConfig(config)}
+					/>
 				)}
 			</div>
 			</div>

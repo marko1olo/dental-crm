@@ -25,7 +25,11 @@ export interface PendingStudyItem {
 
 export interface DicomDaemonStatus {
 	isRunning?: boolean | undefined;
+	enabled?: boolean | undefined;
+	autoUnpack?: boolean | undefined;
+	pollIntervalMinutes?: number | undefined;
 	activeRoots?: string[] | undefined;
+	watchPaths?: string[] | undefined;
 	autoBoundCount?: number | undefined;
 	pendingReviewCount?: number | undefined;
 	unassignedCount?: number | undefined;

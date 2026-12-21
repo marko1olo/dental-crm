@@ -382,9 +382,24 @@ export async function fetchScanMeshBufferApi(
 
 export interface DicomDaemonStatusResponse extends DicomDaemonStatus {
 	readonly enabled?: boolean | undefined;
+	readonly autoUnpack?: boolean | undefined;
+	readonly pollIntervalMinutes?: number | undefined;
 	readonly watchPaths?: string[] | undefined;
 	readonly lastScanDurationMs?: number | undefined;
 	readonly totalDiscoveredFolders?: number | undefined;
+}
+
+export interface DicomDaemonConfigInput {
+	readonly watchPaths?: readonly string[] | undefined;
+	readonly pollIntervalMinutes?: number | undefined;
+	readonly autoUnpack?: boolean | undefined;
+	readonly enabled?: boolean | undefined;
+}
+
+export interface DicomDaemonActionResponse {
+	readonly success: boolean;
+	readonly message?: string | undefined;
+	readonly status: DicomDaemonStatusResponse | null;
 }
 
 function parseDicomDaemonStatus(raw: unknown): DicomDaemonStatusResponse | null {
@@ -392,7 +407,9 @@ function parseDicomDaemonStatus(raw: unknown): DicomDaemonStatusResponse | null 
 	if (typeof raw.isRunning !== "boolean") return null;
 	const activeRoots = Array.isArray(raw.activeRoots)
 		? raw.activeRoots.filter((item): item is string => typeof item === "string")
-		: [];
+		: Array.isArray(raw.scannedDirectories)
+			? raw.scannedDirectories.filter((item): item is string => typeof item === "string")
+			: [];
 	const watchPaths = Array.isArray(raw.watchPaths)
 		? raw.watchPaths.filter((item): item is string => typeof item === "string")
 		: undefined;
@@ -404,6 +421,10 @@ function parseDicomDaemonStatus(raw: unknown): DicomDaemonStatusResponse | null 
 		pendingReviewCount: typeof raw.pendingReviewCount === "number" ? raw.pendingReviewCount : 0,
 		unassignedCount: typeof raw.unassignedCount === "number" ? raw.unassignedCount : 0,
 		...(typeof raw.enabled === "boolean" ? { enabled: raw.enabled } : {}),
+		...(typeof raw.autoUnpack === "boolean" ? { autoUnpack: raw.autoUnpack } : {}),
+		...(typeof raw.pollIntervalMinutes === "number" && Number.isFinite(raw.pollIntervalMinutes)
+			? { pollIntervalMinutes: raw.pollIntervalMinutes }
+			: {}),
 		...(watchPaths ? { watchPaths } : {}),
 		...(typeof raw.lastScanDurationMs === "number" ? { lastScanDurationMs: raw.lastScanDurationMs } : {}),
 		...(typeof raw.totalDiscoveredFolders === "number" ? { totalDiscoveredFolders: raw.totalDiscoveredFolders } : {}),
@@ -472,6 +493,82 @@ export async function fetchDicomDaemonPendingApi(
 		: [];
 	const count = typeof obj.count === "number" ? obj.count : pendingStudies.length;
 	return { pendingStudies, count };
+}
+
+export async function startDicomDaemonApi(
+	options?: ImagingRequestOptions,
+): Promise<DicomDaemonActionResponse> {
+	const res = await fetch("/api/imaging/daemon/start", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось запустить автопоиск снимков КТ");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || obj.success === false) {
+		const msg = readOptionalStringProp(obj, "message") ?? "Не удалось запустить автопоиск снимков КТ";
+		throw new HttpResponseError(msg, res.status);
+	}
+	return {
+		success: true,
+		message: readOptionalStringProp(obj, "message"),
+		status: parseDicomDaemonStatus(obj.status),
+	};
+}
+
+export async function stopDicomDaemonApi(
+	options?: ImagingRequestOptions,
+): Promise<DicomDaemonActionResponse> {
+	const res = await fetch("/api/imaging/daemon/stop", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось остановить автопоиск снимков КТ");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || obj.success === false) {
+		const msg = readOptionalStringProp(obj, "message") ?? "Не удалось остановить автопоиск снимков КТ";
+		throw new HttpResponseError(msg, res.status);
+	}
+	return {
+		success: true,
+		message: readOptionalStringProp(obj, "message"),
+		status: parseDicomDaemonStatus(obj.status),
+	};
+}
+
+export async function updateDicomDaemonConfigApi(
+	config: DicomDaemonConfigInput,
+	options?: ImagingRequestOptions,
+): Promise<DicomDaemonActionResponse> {
+	const bodyPayload: Record<string, unknown> = {};
+	if (config.watchPaths !== undefined) bodyPayload.watchPaths = [...config.watchPaths];
+	if (config.pollIntervalMinutes !== undefined) bodyPayload.pollIntervalMinutes = config.pollIntervalMinutes;
+	if (config.autoUnpack !== undefined) bodyPayload.autoUnpack = config.autoUnpack;
+	if (config.enabled !== undefined) bodyPayload.enabled = config.enabled;
+
+	const res = await fetch("/api/imaging/daemon/config", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(bodyPayload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось сохранить настройки автопоиска КТ");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || obj.success === false) {
+		const msg = readOptionalStringProp(obj, "message") ?? "Не удалось сохранить настройки автопоиска КТ";
+		throw new HttpResponseError(msg, res.status);
+	}
+	return {
+		success: true,
+		message: readOptionalStringProp(obj, "message"),
+		status: parseDicomDaemonStatus(obj.status),
+	};
 }
 
 export async function triggerDicomDaemonScanNowApi(

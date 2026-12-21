@@ -1,6 +1,7 @@
 import {
 	generateUuidV7,
 	type CbctEndoCriticRequestInput,
+	type CbctImplantCriticRequest,
 	type CbctMultiImplantCriticRequestInput,
 	type CbctMultiImplantPlanUpsertInput,
 	type CbctSinusGbrAssessRequestInput,
@@ -228,6 +229,49 @@ function parseDigitalPlanSummary(raw: unknown): DigitalPlanSummaryResponse {
 	};
 }
 
+function parseSingleImplantCriticVerdict(raw: unknown): V33dCriticVerdictResponse {
+	const rec = isJsonRecord(raw) ? raw : {};
+	const verdictRec = isJsonRecord(rec["verdict"]) ? rec["verdict"] : {};
+	const levelRaw = verdictRec["verdict"];
+	const overallStatus: "clear" | "attention" | "caution" =
+		levelRaw === "critical_proximity"
+			? "caution"
+			: levelRaw === "caution"
+				? "attention"
+				: "clear";
+	const rawCaution = Array.isArray(verdictRec["cautionPointsRu"])
+		? verdictRec["cautionPointsRu"]
+		: [];
+	const toothFdi = readString(verdictRec, "toothFdi");
+	const confidence =
+		typeof verdictRec["confidenceScore"] === "number"
+			? Math.round(verdictRec["confidenceScore"] * 100)
+			: 0;
+	const observations = rawCaution
+		.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+		.map((findingRu) => ({
+			regionLabel: toothFdi ? `Зуб ${toothFdi}` : "Зона имплантации",
+			severity: overallStatus === "clear" ? ("info" as const) : overallStatus,
+			findingRu,
+			confidencePct: confidence,
+		}));
+	return {
+		findingId: typeof rec["findingId"] === "string" ? rec["findingId"] : null,
+		studyId: readString(rec, "studyId"),
+		privacyMode: readString(rec, "privacyMode"),
+		degradedFallback: Boolean(rec["degradedFallback"]),
+		degradedReasonRu: typeof rec["degradedReasonRu"] === "string" ? rec["degradedReasonRu"] : null,
+		isAdvisoryOnly: true,
+		advisoryDisclaimer: readString(verdictRec, "clinicalDisclaimerRu"),
+		verdict: {
+			overallStatus,
+			summaryRu: readString(verdictRec, "summaryRu"),
+			observations,
+			nextChecksRu: rawCaution.filter((x): x is string => typeof x === "string"),
+		},
+	};
+}
+
 export const radiology3dApiClient = {
 	getDigitalPlan(studyId: string) {
 		return requestJson<DigitalPlanSummaryResponse>(
@@ -289,6 +333,13 @@ export const radiology3dApiClient = {
 			"/api/imaging/cbct/sinus-gbr-critic",
 			{ method: "POST", body: payload, withIdempotency: true },
 			parseCriticVerdict,
+		);
+	},
+	runSingleImplantCritic(payload: CbctImplantCriticRequest) {
+		return requestJson<V33dCriticVerdictResponse>(
+			"/api/imaging/cbct/implant-critic",
+			{ method: "POST", body: payload, withIdempotency: true },
+			parseSingleImplantCriticVerdict,
 		);
 	},
 	runMultiImplantCritic(payload: CbctMultiImplantCriticRequestInput) {

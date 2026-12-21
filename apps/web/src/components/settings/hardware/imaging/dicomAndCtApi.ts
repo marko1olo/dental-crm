@@ -17,6 +17,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export interface WorkstationOption {
 	readonly id: string;
@@ -25,11 +26,19 @@ export interface WorkstationOption {
 	readonly nodeRole: string;
 }
 
+export interface DicomBridgeStatusSummary {
+	readonly isWatching: boolean;
+	readonly watchedDirectory: string | null;
+	readonly totalFilesDetected: number;
+	readonly totalFilesIngested: number;
+}
+
 export interface DicomServerStatusSummary {
 	readonly isRunning: boolean;
 	readonly port: number;
 	readonly calledAeTitle: string;
 	readonly receivedStudiesCount: number;
+	readonly bridge?: DicomBridgeStatusSummary | undefined;
 }
 
 export interface PatientSelectOption {
@@ -185,13 +194,48 @@ export async function fetchWorkstationOptions(
 	return parsed.data.workstations;
 }
 
+function parseScpServerSummary(raw: unknown): DicomServerStatusSummary | null {
+	if (!isPlainRecord(raw)) return null;
+	return {
+		isRunning: Boolean(raw.isRunning),
+		port: typeof raw.port === "number" && Number.isFinite(raw.port) ? raw.port : 11112,
+		calledAeTitle:
+			typeof raw.calledAeTitle === "string" && raw.calledAeTitle
+				? raw.calledAeTitle
+				: "DENTE_PACS",
+		receivedStudiesCount:
+			typeof raw.receivedStudiesCount === "number" ? raw.receivedStudiesCount : 0,
+	};
+}
+
+function parseBridgeSummary(raw: unknown): DicomBridgeStatusSummary | undefined {
+	if (!isPlainRecord(raw)) return undefined;
+	return {
+		isWatching: Boolean(raw.isWatching),
+		watchedDirectory: typeof raw.watchedDirectory === "string" ? raw.watchedDirectory : null,
+		totalFilesDetected:
+			typeof raw.totalFilesDetected === "number" && Number.isFinite(raw.totalFilesDetected)
+				? raw.totalFilesDetected
+				: 0,
+		totalFilesIngested:
+			typeof raw.totalFilesIngested === "number" && Number.isFinite(raw.totalFilesIngested)
+				? raw.totalFilesIngested
+				: 0,
+	};
+}
+
 export async function fetchDicomServerStatus(
 	fetchImpl: typeof fetch = fetch,
+	signal?: AbortSignal,
 ): Promise<DicomServerStatusSummary | null> {
 	const res = await fetchImpl("/api/radiology/dicom/server/status", {
 		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(signal !== undefined ? { signal } : {}),
 	});
 	if (!res.ok) {
+		clientLogger.warn("[dicomAndCtApi] Failed to fetch DICOM receiver status", {
+			status: res.status,
+		});
 		return null;
 	}
 	const raw: unknown = await res.json();
@@ -199,16 +243,167 @@ export async function fetchDicomServerStatus(
 	if (!isPlainRecord(unwrapped) || !isPlainRecord(unwrapped.scpServer)) {
 		return null;
 	}
-	const scp = unwrapped.scpServer;
+	const scp = parseScpServerSummary(unwrapped.scpServer);
+	if (!scp) return null;
+	const bridge = parseBridgeSummary(unwrapped.vatechBridge);
+	return bridge ? { ...scp, bridge } : scp;
+}
+
+export async function startDicomServer(
+	input: { readonly port?: number | undefined } = {},
+	fetchImpl: typeof fetch = fetch,
+	signal?: AbortSignal,
+): Promise<DicomServerStatusSummary> {
+	const res = await fetchImpl("/api/radiology/dicom/server/start", {
+		method: "POST",
+		headers: {
+			...denteClinicalMutationHeaders({
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(input.port !== undefined ? { port: input.port } : {}),
+		...(signal !== undefined ? { signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(
+			await readApiErrorMessage(res, "Не удалось запустить сетевой приёмник снимков"),
+		);
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = isPlainRecord(unwrapped) ? parseScpServerSummary(unwrapped.status) : null;
+	if (!parsed) {
+		throw new Error("Некорректный ответ сервера после запуска приёмника снимков");
+	}
+	return parsed;
+}
+
+export async function stopDicomServer(
+	fetchImpl: typeof fetch = fetch,
+	signal?: AbortSignal,
+): Promise<DicomServerStatusSummary> {
+	const res = await fetchImpl("/api/radiology/dicom/server/stop", {
+		method: "POST",
+		headers: {
+			...denteClinicalMutationHeaders({
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({}),
+		...(signal !== undefined ? { signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(
+			await readApiErrorMessage(res, "Не удалось остановить сетевой приёмник снимков"),
+		);
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = isPlainRecord(unwrapped) ? parseScpServerSummary(unwrapped.status) : null;
+	if (!parsed) {
+		throw new Error("Некорректный ответ сервера после остановки приёмника снимков");
+	}
+	return parsed;
+}
+
+export async function startHotFolderBridge(
+	input: { readonly watchDirectory?: string | undefined } = {},
+	fetchImpl: typeof fetch = fetch,
+	signal?: AbortSignal,
+): Promise<DicomBridgeStatusSummary> {
+	const trimmedDir = input.watchDirectory?.trim();
+	const res = await fetchImpl("/api/radiology/dicom/bridge/start", {
+		method: "POST",
+		headers: {
+			...denteClinicalMutationHeaders({
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(trimmedDir ? { watchDirectory: trimmedDir } : {}),
+		...(signal !== undefined ? { signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(
+			await readApiErrorMessage(res, "Не удалось запустить наблюдение за папкой снимков"),
+		);
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = isPlainRecord(unwrapped) ? parseBridgeSummary(unwrapped.status) : undefined;
+	if (!parsed) {
+		throw new Error("Некорректный ответ сервера после запуска наблюдения за папкой");
+	}
+	return parsed;
+}
+
+export async function stopHotFolderBridge(
+	fetchImpl: typeof fetch = fetch,
+	signal?: AbortSignal,
+): Promise<DicomBridgeStatusSummary> {
+	const res = await fetchImpl("/api/radiology/dicom/bridge/stop", {
+		method: "POST",
+		headers: {
+			...denteClinicalMutationHeaders({
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({}),
+		...(signal !== undefined ? { signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(
+			await readApiErrorMessage(res, "Не удалось остановить наблюдение за папкой снимков"),
+		);
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = isPlainRecord(unwrapped) ? parseBridgeSummary(unwrapped.status) : undefined;
+	if (!parsed) {
+		throw new Error("Некорректный ответ сервера после остановки наблюдения за папкой");
+	}
+	return parsed;
+}
+
+export async function scanHotFolderBridgeNow(
+	input: { readonly directoryPath?: string | undefined } = {},
+	fetchImpl: typeof fetch = fetch,
+	signal?: AbortSignal,
+): Promise<{
+	readonly scannedCount: number;
+	readonly message?: string | undefined;
+	readonly status?: DicomBridgeStatusSummary | undefined;
+}> {
+	const trimmedDir = input.directoryPath?.trim();
+	const res = await fetchImpl("/api/radiology/dicom/bridge/scan-now", {
+		method: "POST",
+		headers: {
+			...denteClinicalMutationHeaders({
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(trimmedDir ? { directoryPath: trimmedDir } : {}),
+		...(signal !== undefined ? { signal } : {}),
+	});
+	if (!res.ok) {
+		throw new Error(
+			await readApiErrorMessage(res, "Не удалось проверить папку снимков"),
+		);
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const rec = isPlainRecord(unwrapped) ? unwrapped : {};
 	return {
-		isRunning: Boolean(scp.isRunning),
-		port: typeof scp.port === "number" && Number.isFinite(scp.port) ? scp.port : 11112,
-		calledAeTitle:
-			typeof scp.calledAeTitle === "string" && scp.calledAeTitle
-				? scp.calledAeTitle
-				: "DENTE_PACS",
-		receivedStudiesCount:
-			typeof scp.receivedStudiesCount === "number" ? scp.receivedStudiesCount : 0,
+		scannedCount:
+			typeof rec.scannedCount === "number" && Number.isFinite(rec.scannedCount)
+				? rec.scannedCount
+				: 0,
+		message: typeof rec.message === "string" ? rec.message : undefined,
+		status: parseBridgeSummary(rec.status),
 	};
 }
 
@@ -287,7 +482,10 @@ export async function importExternalCtSeries(
 					);
 				}
 			}
-		} catch {
+		} catch (parseErr: unknown) {
+			clientLogger.warn("[dicomAndCtApi] Failed to parse 4xx/5xx error JSON", parseErr, {
+				status: res.status,
+			});
 			message = await readApiErrorMessage(res, message);
 		}
 		const err: ExternalCtImportError = Object.assign(new Error(message), {
