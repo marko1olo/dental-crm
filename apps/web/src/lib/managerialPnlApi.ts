@@ -4,7 +4,15 @@
 
 import type { ManagerialPnlReport } from "@dental/shared";
 import { z } from "zod";
-import { handleApiResponse, parseJsonEnvelope } from "./apiResponseHandler.js";
+import {
+	bigintKopecksJsonSchema,
+	buildCleanReadHeaders,
+	buildOptionalQuerySuffix,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "../services/emrApi.js";
+import { HttpResponseError, handleApiResponse, parseJsonEnvelope } from "./apiResponseHandler.js";
 import {
 	denteAdminSecretHeaderName,
 	denteClinicalReadHeaders,
@@ -209,4 +217,282 @@ export async function fetchFinanceReconciliationIntegrity(
 		ledgerIntegrityReportSchema,
 		"Не удалось проверить целостность финансового учёта",
 	);
+}
+
+export const supplyEdoOperatorSchema = z.enum([
+	"diadoc",
+	"sbis",
+	"manual",
+	"other",
+]);
+
+export const supplyPurchaseOrderStatusSchema = z.enum([
+	"suggested",
+	"draft",
+	"sent",
+	"partially_received",
+	"received",
+	"cancelled",
+]);
+
+export const supplySupplierSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		name: z.string(),
+		inn: z.string().nullable(),
+		kpp: z.string().nullable(),
+		edoOperator: supplyEdoOperatorSchema,
+		edoBoxId: z.string().nullable(),
+		leadTimeDays: z.number().int(),
+		paymentTermsDays: z.number().int(),
+		phone: z.string().nullable(),
+		email: z.string().nullable(),
+		isActive: z.boolean(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const supplySuppliersResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.array(supplySupplierSchema),
+	})
+	.passthrough();
+
+export const purchaseOrderItemSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		purchaseOrderId: z.string(),
+		inventoryItemId: z.string(),
+		supplierSku: z.string().nullable(),
+		itemTitle: z.string(),
+		orderedPacks: z.number(),
+		packMultiplier: z.number(),
+		orderedBaseUnits: z.number().int(),
+		receivedBaseUnits: z.number().int(),
+		unitCostKopecks: bigintKopecksJsonSchema,
+		lineTotalKopecks: bigintKopecksJsonSchema,
+		createdAt: z.string(),
+	})
+	.passthrough();
+
+export const supplyPurchaseOrderSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		clinicId: z.string().nullable(),
+		supplierId: z.string(),
+		orderNumber: z.string(),
+		status: supplyPurchaseOrderStatusSchema,
+		totalKopecks: bigintKopecksJsonSchema,
+		edoUpdNumber: z.string().nullable(),
+		edoUpdDate: z.string().nullable(),
+		edoXmlSha256: z.string().nullable(),
+		notes: z.string().nullable(),
+		createdByUserId: z.string().nullable(),
+		receivedAt: z.string().nullable(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+		items: z.array(purchaseOrderItemSchema),
+	})
+	.passthrough();
+
+export const supplyPurchaseOrdersResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.array(supplyPurchaseOrderSchema),
+	})
+	.passthrough();
+
+export const procurementForecastItemSchema = z
+	.object({
+		inventoryItemId: z.string(),
+		inventoryItemName: z.string(),
+		sku: z.string().nullable(),
+		unit: z.string(),
+		currentStock: z.number(),
+		criticalThreshold: z.number(),
+		avgDailyUsage30d: z.number(),
+		upcomingBom14d: z.number(),
+		leadTimeDays: z.number().int(),
+		reorderPointUnits: z.number(),
+		deficitBaseUnits: z.number(),
+		suggestedOrderPacks: z.number(),
+		suggestedOrderBaseUnits: z.number(),
+		preferredSupplierId: z.string().nullable(),
+		preferredSupplierName: z.string().nullable(),
+		preferredSupplierSku: z.string().nullable(),
+		packMultiplier: z.number(),
+		estimatedUnitCostKopecks: bigintKopecksJsonSchema,
+		estimatedLineTotalKopecks: bigintKopecksJsonSchema,
+	})
+	.passthrough();
+
+export const procurementForecastDataSchema = z
+	.object({
+		generatedAtIso: z.string(),
+		items: z.array(procurementForecastItemSchema),
+	})
+	.passthrough();
+
+export const procurementForecastResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: procurementForecastDataSchema,
+	})
+	.passthrough();
+
+export type SupplySupplier = z.infer<typeof supplySupplierSchema>;
+export type SupplyPurchaseOrderStatus = z.infer<
+	typeof supplyPurchaseOrderStatusSchema
+>;
+export type SupplyPurchaseOrder = z.infer<typeof supplyPurchaseOrderSchema>;
+export type SupplyPurchaseOrderItem = z.infer<typeof purchaseOrderItemSchema>;
+export type ProcurementForecastItem = z.infer<
+	typeof procurementForecastItemSchema
+>;
+export type ProcurementForecastData = z.infer<
+	typeof procurementForecastDataSchema
+>;
+
+export interface SupplyPurchaseOrdersQuery {
+	readonly status?: SupplyPurchaseOrderStatus | undefined;
+	readonly clinicId?: string | undefined;
+	readonly supplierId?: string | undefined;
+	readonly limit?: number | undefined;
+}
+
+export interface ProcurementForecastQuery {
+	readonly clinicId?: string | undefined;
+	readonly supplierId?: string | undefined;
+	readonly onlyDeficit?: boolean | undefined;
+	readonly limit?: number | undefined;
+}
+
+function fallbackSuppliersError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"списка поставщиков",
+		"Поставщики не найдены.",
+	);
+}
+
+function fallbackPurchaseOrdersError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"заказов поставщикам",
+		"Заказы поставщикам не найдены.",
+	);
+}
+
+function fallbackForecastError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"прогноза закупок",
+		"Позиции для расчёта прогноза закупок не найдены.",
+	);
+}
+
+export async function fetchSupplySuppliersApi(
+	options?: ReadApiRequestOptions,
+): Promise<SupplySupplier[]> {
+	const res = await fetch("/api/supply/suppliers", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		supplySuppliersResponseSchema,
+		"managerialPnlApi",
+		"списка поставщиков",
+		fallbackSuppliersError,
+	);
+	return parsed.data;
+}
+
+export async function fetchSupplyPurchaseOrdersApi(
+	query?: SupplyPurchaseOrdersQuery,
+	options?: ReadApiRequestOptions,
+): Promise<SupplyPurchaseOrder[]> {
+	const search = new URLSearchParams();
+	if (query?.status !== undefined) {
+		search.set("status", query.status);
+	}
+	if (query?.clinicId !== undefined && query.clinicId.trim().length > 0) {
+		search.set("clinicId", query.clinicId.trim());
+	}
+	if (query?.supplierId !== undefined && query.supplierId.trim().length > 0) {
+		search.set("supplierId", query.supplierId.trim());
+	}
+	if (query?.limit !== undefined) {
+		if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 200) {
+			throw new HttpResponseError(
+				"Ограничение списка заказов должно быть целым числом от 1 до 200.",
+				400,
+			);
+		}
+		search.set("limit", String(query.limit));
+	}
+	const suffix = buildOptionalQuerySuffix(search);
+
+	const res = await fetch(`/api/supply/purchase-orders${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		supplyPurchaseOrdersResponseSchema,
+		"managerialPnlApi",
+		"заказов поставщикам",
+		fallbackPurchaseOrdersError,
+	);
+	return parsed.data;
+}
+
+export async function fetchSupplyProcurementForecastApi(
+	query?: ProcurementForecastQuery,
+	options?: ReadApiRequestOptions,
+): Promise<ProcurementForecastData> {
+	const search = new URLSearchParams();
+	if (query?.clinicId !== undefined && query.clinicId.trim().length > 0) {
+		search.set("clinicId", query.clinicId.trim());
+	}
+	if (query?.supplierId !== undefined && query.supplierId.trim().length > 0) {
+		search.set("supplierId", query.supplierId.trim());
+	}
+	if (query?.onlyDeficit !== undefined) {
+		search.set("onlyDeficit", query.onlyDeficit ? "true" : "false");
+	}
+	if (query?.limit !== undefined) {
+		if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 500) {
+			throw new HttpResponseError(
+				"Ограничение прогноза закупок должно быть целым числом от 1 до 500.",
+				400,
+			);
+		}
+		search.set("limit", String(query.limit));
+	}
+	const suffix = buildOptionalQuerySuffix(search);
+
+	const res = await fetch(`/api/supply/procurement/forecast${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		procurementForecastResponseSchema,
+		"managerialPnlApi",
+		"прогноза закупок",
+		fallbackForecastError,
+	);
+	return parsed.data;
 }

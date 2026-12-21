@@ -2,6 +2,7 @@
  * treatmentPlansApi.ts — Канонический HTTP-клиент планов лечения, ПЭП-подписи, смет, гарантий и 3-тарифного синтеза (W12A SSOT).
  */
 
+import { z } from "zod";
 import {
 	synthesize3TierPlanResponseSchema,
 	threeTierSynthesizeRequestSchema,
@@ -15,10 +16,15 @@ import {
 } from "../lib/apiResponseHandler";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
+	bigintKopecksJsonSchema,
+	buildCleanReadHeaders,
 	buildClinicalMutationHeaders,
 	buildClinicalReadHeaders,
+	buildStandardReadErrorMessage,
 	type ClinicalRequestOptions,
 	ensureClinicalResponseOk,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
 	readClinicalJsonStrict,
 } from "./emrApi";
 import {
@@ -381,3 +387,198 @@ export async function sendTreatmentPlanTelegramFollowupApi(
 }
 
 export { buildClinicalReadHeaders };
+
+export const labOrderItemSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		labOrderId: z.string(),
+		toothFdi: z.number().int(),
+		restorationType: z.string(),
+		material: z.string(),
+		shadeSystem: z.string(),
+		shadeFinal: z.string(),
+		shadeStump: z.string().nullable(),
+		shadeGingiva: z.string().nullable(),
+		translucencyLevel: z.string().nullable(),
+		cementGapMicrons: z.number().int().nullable(),
+		extraMarginGapMicrons: z.number().int().nullable(),
+		minimalThicknessMm: z.string().nullable(),
+		implantSystem: z.string().nullable(),
+		implantPlatformDiameterMm: z.string().nullable(),
+		tiBaseHeightMm: z.string().nullable(),
+		priceKopecks: bigintKopecksJsonSchema,
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const labOrderItemsResponseSchema = z
+	.object({
+		items: z.array(labOrderItemSchema),
+	})
+	.passthrough();
+
+export const labOrderEventSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		labOrderId: z.string(),
+		milestone: z.string(),
+		actorType: z.string(),
+		actorId: z.string().nullable(),
+		actorName: z.string(),
+		notes: z.string().nullable(),
+		barcodeScanned: z.string().nullable(),
+		photoUrls: z.unknown(),
+		cadPreviewGlbUrl: z.string().nullable(),
+		createdAt: z.string(),
+	})
+	.passthrough();
+
+export const labOrderEventsResponseSchema = z
+	.object({
+		events: z.array(labOrderEventSchema),
+	})
+	.passthrough();
+
+export const labScanDownloadUrlResponseSchema = z
+	.object({
+		success: z.literal(true),
+		isDirectS3: z.boolean(),
+		downloadUrl: z.string().min(1),
+		storageKey: z.string().min(1),
+		expiresAt: z.string(),
+		expiresInSeconds: z.number().int().positive(),
+		provider: z.enum(["s3_direct", "direct_storage_fallback", "mock_fallback"]),
+	})
+	.passthrough();
+
+export type LabOrderItem = z.infer<typeof labOrderItemSchema>;
+export type LabOrderEvent = z.infer<typeof labOrderEventSchema>;
+export type LabScanDownloadUrlResponse = z.infer<
+	typeof labScanDownloadUrlResponseSchema
+>;
+
+export interface LabScanDownloadUrlParams {
+	readonly storageKey: string;
+	readonly expiresInSeconds?: number | undefined;
+}
+
+function fallbackLabItemsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"позиций наряда лаборатории",
+		"Наряд зуботехнической лаборатории не найден.",
+	);
+}
+
+function fallbackLabEventsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"истории этапов наряда лаборатории",
+		"Наряд зуботехнической лаборатории не найден.",
+	);
+}
+
+function fallbackLabScanDownloadError(status: number): string {
+	if (status === 403) {
+		return "Доступ к файлу скана другого наряда или клиники запрещён.";
+	}
+	return buildStandardReadErrorMessage(
+		status,
+		"ссылки на скачивание скана",
+		"Заказ-наряд лаборатории или файл скана не найден.",
+	);
+}
+
+export async function fetchLabOrderItemsApi(
+	orderId: string,
+	options?: ReadApiRequestOptions,
+): Promise<LabOrderItem[]> {
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(orderId)}/items`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		labOrderItemsResponseSchema,
+		"treatmentPlansApi",
+		"позиций наряда лаборатории",
+		fallbackLabItemsError,
+	);
+	return parsed.items;
+}
+
+export async function fetchLabOrderEventsApi(
+	orderId: string,
+	options?: ReadApiRequestOptions,
+): Promise<LabOrderEvent[]> {
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(orderId)}/events`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		labOrderEventsResponseSchema,
+		"treatmentPlansApi",
+		"истории этапов наряда лаборатории",
+		fallbackLabEventsError,
+	);
+	return parsed.events;
+}
+
+export async function fetchLabScanDownloadUrlApi(
+	orderId: string,
+	params: LabScanDownloadUrlParams,
+	options?: ReadApiRequestOptions,
+): Promise<LabScanDownloadUrlResponse> {
+	const storageKey = params.storageKey.trim();
+	if (storageKey.length === 0) {
+		throw new HttpResponseError(
+			"Укажите ключ файла скана перед получением ссылки на скачивание.",
+			400,
+		);
+	}
+	const search = new URLSearchParams();
+	search.set("storageKey", storageKey);
+	if (params.expiresInSeconds !== undefined) {
+		if (
+			!Number.isInteger(params.expiresInSeconds) ||
+			params.expiresInSeconds <= 0
+		) {
+			throw new HttpResponseError(
+				"Срок действия ссылки на скан должен быть положительным целым числом секунд.",
+				400,
+			);
+		}
+		search.set("expiresInSeconds", String(params.expiresInSeconds));
+	}
+
+	const res = await fetch(
+		`/api/lab/orders/${encodeURIComponent(orderId)}/scans/download-url?${search.toString()}`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	return readAndValidateJsonResponse(
+		res,
+		labScanDownloadUrlResponseSchema,
+		"treatmentPlansApi",
+		"ссылки на скачивание скана",
+		fallbackLabScanDownloadError,
+	);
+}

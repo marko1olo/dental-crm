@@ -37,6 +37,13 @@ import {
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";
+import {
+	buildCleanReadHeaders,
+	buildOptionalQuerySuffix,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "../../../services/emrApi";
 
 export type AiUndoConflictCode =
 	| "UndoStateDiverged"
@@ -283,5 +290,148 @@ export async function submitRadiologyAiFeedback(
 		res,
 		radiologyFeedbackCalibrationSchema,
 		"Не удалось сохранить отметку по снимку",
+	);
+}
+
+export const agentToolsResponseSchema = z
+	.object({
+		tools: z.array(z.unknown()),
+		count: z.number().int().nonnegative(),
+		runtimeMode: z.enum([
+			"web_browser",
+			"desktop_native",
+			"android_capacitor",
+			"chairside_tablet",
+			"mobile_tablet",
+		]),
+	})
+	.passthrough();
+
+export type AgentToolsResponse = z.infer<typeof agentToolsResponseSchema>;
+
+function fallbackAgentToolsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"списка инструментов ассистента",
+		"Список инструментов ассистента не найден.",
+	);
+}
+
+export async function fetchAgentToolsApi(
+	options?: ReadApiRequestOptions,
+): Promise<AgentToolsResponse> {
+	const res = await fetch("/api/agent/tools", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		agentToolsResponseSchema,
+		"v2v5AiBrainApi",
+		"списка инструментов ассистента",
+		fallbackAgentToolsError,
+	);
+}
+
+export interface AgentProactivePendingQuery {
+	readonly patientId?: string | undefined;
+	readonly visitId?: string | undefined;
+}
+
+export const agentProactiveAlertActionSchema = z
+	.object({
+		id: z.string(),
+		label: z.string(),
+		kind: z.enum(["primary", "secondary", "danger"]),
+		prompt: z.string().optional(),
+		actionType: z.string().optional(),
+		payload: z.record(z.unknown()).optional(),
+	})
+	.passthrough();
+
+export const agentProactiveAlertSchema = z
+	.object({
+		id: z.string(),
+		urgency: z.enum(["CRITICAL", "URGENT", "NORMAL"]),
+		title: z.string(),
+		subtitle: z.string().optional(),
+		description: z.string(),
+		timestamp: z.string(),
+		patientId: z.string().nullable().optional(),
+		patientName: z.string().nullable().optional(),
+		patientPhone: z.string().nullable().optional(),
+		category: z.string(),
+		actions: z.array(agentProactiveAlertActionSchema),
+	})
+	.passthrough();
+
+export const agentHitlCardSchema = z
+	.object({
+		approvalId: z.string(),
+		patientId: z.string(),
+		patientName: z.string(),
+		phone: z.string().nullable().optional(),
+		intent: z.string(),
+		urgency: z.string(),
+		incomingSnippet: z.string(),
+		draftReply: z.string(),
+		channel: z.string(),
+		confidenceScore: z.number(),
+		actionPrompt: z.string().optional(),
+		category: z.string(),
+		metadata: z.record(z.unknown()),
+		createdAt: z.string(),
+	})
+	.passthrough();
+
+export const agentProactivePendingResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		alerts: z.array(agentProactiveAlertSchema),
+		hitlCards: z.array(agentHitlCardSchema),
+	})
+	.passthrough();
+
+export type AgentProactiveAlert = z.infer<typeof agentProactiveAlertSchema>;
+export type AgentHitlCard = z.infer<typeof agentHitlCardSchema>;
+export type AgentProactivePendingResponse = z.infer<
+	typeof agentProactivePendingResponseSchema
+>;
+
+function fallbackProactivePendingError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"ожидающих подтверждения уведомлений ассистента",
+		"Уведомления для подтверждения не найдены.",
+	);
+}
+
+/**
+ * Загружает ожидающие подтверждения уведомления и карточки ассистента (`GET /api/agent/proactive/pending`).
+ * Сервер требует личный токен сотрудника (`allowClinicTokenWithoutStaff: false`).
+ */
+export async function fetchAgentProactivePendingApi(
+	query?: AgentProactivePendingQuery,
+	options?: ReadApiRequestOptions,
+): Promise<AgentProactivePendingResponse> {
+	const params = new URLSearchParams();
+	if (query?.patientId?.trim()) params.set("patientId", query.patientId.trim());
+	if (query?.visitId?.trim()) params.set("visitId", query.visitId.trim());
+	const suffix = buildOptionalQuerySuffix(params);
+
+	const res = await fetch(`/api/agent/proactive/pending${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		agentProactivePendingResponseSchema,
+		"v2v5AiBrainApi",
+		"ожидающих подтверждения уведомлений ассистента",
+		fallbackProactivePendingError,
 	);
 }

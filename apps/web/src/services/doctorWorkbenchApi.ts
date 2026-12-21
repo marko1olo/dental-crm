@@ -9,6 +9,7 @@
  * - Network/HTTP errors propagate with readable messages via `readApiErrorMessage`.
  */
 
+import { z } from "zod";
 import {
 	generateUuidV7,
 	type CashAdvanceAllocationPolicy,
@@ -17,6 +18,12 @@ import {
 	type RawAppointmentInput,
 	type TreatmentPlanPayload,
 } from "@dental/shared";
+import {
+	buildCleanReadHeaders,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "./emrApi";
 import {
 	HttpResponseError,
 	isPlainRecord,
@@ -362,5 +369,101 @@ export async function personalizePostVisitApi(
 		res,
 		isPostVisitPersonalizedResult,
 		"Не удалось собрать памятку после приёма",
+	);
+}
+
+export const scheduleWorkplaceSchema = z
+	.object({
+		id: z.string(),
+		name: z.string(),
+		clinicId: z.string(),
+		isActive: z.boolean(),
+		equipment: z.string().nullable(),
+		specializations: z.string().nullable(),
+		workingHours: z.unknown(),
+	})
+	.passthrough();
+
+export const scheduleWorkplacesResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		workplaces: z.array(scheduleWorkplaceSchema),
+		count: z.number().int().nonnegative(),
+		isSoloPractice: z.boolean(),
+		primaryWorkplaceId: z.string().nullable(),
+	})
+	.passthrough();
+
+export type ScheduleWorkplace = z.infer<typeof scheduleWorkplaceSchema>;
+export type ScheduleWorkplacesResponse = z.infer<
+	typeof scheduleWorkplacesResponseSchema
+>;
+
+function fallbackWorkplacesError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"списка кабинетов и кресел",
+		"Рабочие места клиники не найдены.",
+	);
+}
+
+export async function fetchScheduleWorkplacesApi(
+	options?: ReadApiRequestOptions,
+): Promise<ScheduleWorkplacesResponse> {
+	const res = await fetch("/api/schedule/workplaces", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		scheduleWorkplacesResponseSchema,
+		"doctorWorkbenchApi",
+		"списка кабинетов и кресел",
+		fallbackWorkplacesError,
+	);
+}
+
+export const taskPresetSchema = z
+	.object({
+		id: z.string(),
+		title: z.string(),
+		label: z.string(),
+		description: z.string(),
+		taskType: z.string(),
+		slaDays: z.number().int().nonnegative(),
+		priority: z.enum(["normal", "high", "urgent"]),
+		hint: z.string(),
+	})
+	.passthrough();
+
+export const taskPresetsListSchema = z.array(taskPresetSchema);
+
+export type TaskPresetItem = z.infer<typeof taskPresetSchema>;
+
+function fallbackTaskPresetsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"шаблонов задач клиники",
+		"Шаблоны задач не найдены.",
+	);
+}
+
+export async function fetchTaskPresetsApi(
+	options?: ReadApiRequestOptions,
+): Promise<TaskPresetItem[]> {
+	const res = await fetch("/api/tasks/presets", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		taskPresetsListSchema,
+		"doctorWorkbenchApi",
+		"шаблонов задач клиники",
+		fallbackTaskPresetsError,
 	);
 }

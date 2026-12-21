@@ -26,6 +26,13 @@ import {
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
+import {
+	bigintKopecksJsonSchema,
+	buildCleanReadHeaders,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "./emrApi";
 
 export interface SettingsRequestOptions {
 	readonly headers?: Readonly<Record<string, string>> | undefined;
@@ -673,5 +680,92 @@ export async function fetchBackupListApi(
 	throw new SettingsApiError(
 		"Не удалось загрузить список резервных копий. Неожиданный формат ответа сервера.",
 		res.status,
+	);
+}
+
+export const staffExtendedProfileSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		fullName: z.string(),
+		role: z.string(),
+		specialties: z.array(z.string()),
+		phone: z.string().nullable(),
+		email: z.string().nullable(),
+		active: z.boolean(),
+		baseSalaryRub: z.number(),
+		baseSalaryKopecks: bigintKopecksJsonSchema,
+		commissionPct: z.number(),
+		canSignMedicalRecords: z.boolean(),
+		canManageMoney: z.boolean(),
+		hasPinCode: z.boolean(),
+		hasPassword: z.boolean(),
+		isSessionActive: z.boolean(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const staffExtendedListSchema = z.array(staffExtendedProfileSchema);
+
+export type StaffExtendedProfileDto = z.infer<typeof staffExtendedProfileSchema>;
+
+function fallbackStaffExtendedError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"списка сотрудников клиники",
+		"Список сотрудников клиники не найден.",
+	);
+}
+
+export async function fetchStaffExtendedApi(
+	options?: ReadApiRequestOptions,
+): Promise<StaffExtendedProfileDto[]> {
+	const res = await fetch("/api/staff/extended", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		staffExtendedListSchema,
+		"settingsApi",
+		"списка сотрудников клиники",
+		fallbackStaffExtendedError,
+	);
+}
+
+function fallbackStaffProfileError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"карточки сотрудника",
+		"Сотрудник не найден в этой клинике.",
+	);
+}
+
+export async function fetchStaffProfileApi(
+	staffId: string,
+	options?: ReadApiRequestOptions,
+): Promise<StaffExtendedProfileDto> {
+	const trimmedStaffId = staffId.trim();
+	if (!trimmedStaffId) {
+		throw new HttpResponseError("Укажите идентификатор сотрудника.", 400);
+	}
+	const res = await fetch(
+		`/api/staff/${encodeURIComponent(trimmedStaffId)}/profile`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	return readAndValidateJsonResponse(
+		res,
+		staffExtendedProfileSchema,
+		"settingsApi",
+		"карточки сотрудника",
+		fallbackStaffProfileError,
 	);
 }

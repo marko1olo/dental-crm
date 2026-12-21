@@ -7,14 +7,18 @@
  * - Строгая проверка `res.ok`, безопасный JSON-разбор и `HttpResponseError` без немых `.catch(() => null/[])`.
  */
 
+import { z } from "zod";
 import { generateUuidV7 } from "@dental/shared";
+import { operatorReadableErrorDetail } from "../helpers/workflowErrors";
 import {
 	HttpResponseError,
 	isPlainRecord,
 	readApiErrorMessage,
+	readApiErrorPayload,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
+	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
@@ -179,4 +183,365 @@ export async function patchPatientEmrRecordApi(
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	return readClinicalJsonStrict(res, "Не удалось сохранить медицинскую карту", "emrApi");
+}
+
+const EXTRA_RAW_ERROR_TOKEN_RE =
+	/\b(?:HTTP\s*\d{3}|SQLSTATE|SQL|UUID|ECONNREFUSED|InternalServerError)\b|\b\d{2,3}-ФЗ\b|\b\d{3}н\b|\b\d{3}\/у\b|ФФД\s*\d/i;
+
+export const bigintKopecksJsonSchema = z.union([
+	z.number().int(),
+	z.string().regex(/^-?\d+$/),
+]);
+
+export type BigintKopecksJson = z.infer<typeof bigintKopecksJsonSchema>;
+
+export interface ReadApiRequestOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+export function buildCleanReadHeaders(
+	extraHeaders: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	const cleaned: Record<string, string> = {};
+	if (extraHeaders) {
+		for (const [key, value] of Object.entries(extraHeaders)) {
+			if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+			cleaned[key] = value;
+		}
+	}
+	const headers = denteClinicalReadHeaders({
+		Accept: "application/json",
+		...cleaned,
+	});
+	const finalHeaders: Record<string, string> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		const lower = key.toLowerCase();
+		if (lower === denteAdminSecretHeaderName || lower === "content-type") continue;
+		finalHeaders[key] = value;
+	}
+	return finalHeaders;
+}
+
+export function buildStandardReadErrorMessage(
+	status: number,
+	entityGenitiveRu: string,
+	notFoundMessage: string,
+): string {
+	switch (status) {
+		case 400:
+			return `Проверьте параметры перед загрузкой ${entityGenitiveRu}.`;
+		case 401:
+			return `Войдите в систему, чтобы открыть ${entityGenitiveRu}.`;
+		case 403:
+			return `Недостаточно прав, чтобы просмотреть ${entityGenitiveRu}.`;
+		case 404:
+			return notFoundMessage;
+		case 409:
+			return `Данные обновились во время загрузки ${entityGenitiveRu}. Обновите экран и попробуйте снова.`;
+		case 422:
+			return `Сервер не принял параметры для загрузки ${entityGenitiveRu}. Проверьте фильтр.`;
+		case 429:
+			return "Слишком много обращений. Подождите немного и попробуйте снова.";
+		default:
+			if (status >= 500) {
+				return `Не удалось загрузить ${entityGenitiveRu} из-за сбоя сервера. Повторите попытку позже.`;
+			}
+			return `Не удалось загрузить ${entityGenitiveRu}. Повторите попытку.`;
+	}
+}
+
+export async function buildCleanReadHttpError(
+	res: Response,
+	fallbackErrorFactory: (status: number) => string,
+): Promise<HttpResponseError> {
+	const payload = await readApiErrorPayload(res);
+	const fallback = fallbackErrorFactory(res.status);
+	if (isPlainRecord(payload) && typeof payload.message === "string") {
+		const safeDetail = operatorReadableErrorDetail(payload.message);
+		if (safeDetail && !EXTRA_RAW_ERROR_TOKEN_RE.test(safeDetail)) {
+			return new HttpResponseError(safeDetail, res.status);
+		}
+	}
+	return new HttpResponseError(fallback, res.status);
+}
+
+export async function readAndValidateJsonResponse<T>(
+	res: Response,
+	schema: z.ZodType<T>,
+	logPrefix: string,
+	entityGenitiveRu: string,
+	fallbackErrorFactory: (status: number) => string,
+): Promise<T> {
+	if (!res.ok) {
+		throw await buildCleanReadHttpError(res, fallbackErrorFactory);
+	}
+
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn(
+			`[${logPrefix}] Сервер вернул некорректный JSON при загрузке ${entityGenitiveRu}`,
+			err,
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			`Не удалось прочитать ${entityGenitiveRu}: сервер вернул повреждённый ответ.`,
+			res.status,
+		);
+	}
+
+	const parsed = schema.safeParse(raw);
+	if (!parsed.success) {
+		clientLogger.warn(
+			`[${logPrefix}] Ответ при загрузке ${entityGenitiveRu} не прошёл проверку структуры`,
+			{ status: res.status },
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			`Не удалось прочитать ${entityGenitiveRu}: неожиданный формат ответа сервера.`,
+			res.status,
+		);
+	}
+
+	return parsed.data;
+}
+
+export function buildOptionalQuerySuffix(params: URLSearchParams): string {
+	const qs = params.toString();
+	return qs.length > 0 ? `?${qs}` : "";
+}
+
+export const patientArchiveReasonSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		code: z.string(),
+		name: z.string(),
+		description: z.string().nullable(),
+		legalBasis: z.string(),
+		isBookingBlocked: z.boolean(),
+		requiresDocumentation: z.boolean(),
+		isDefault: z.boolean(),
+		isActive: z.boolean(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const patientArchiveReasonsResponseSchema = z
+	.object({
+		success: z.literal(true),
+		reasons: z.array(patientArchiveReasonSchema),
+	})
+	.passthrough();
+
+export type PatientArchiveReason = z.infer<typeof patientArchiveReasonSchema>;
+
+function fallbackArchiveReasonsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"справочника причин архивации",
+		"Справочник причин архивации не найден.",
+	);
+}
+
+export async function fetchPatientArchiveReasonsApi(
+	options?: ReadApiRequestOptions,
+): Promise<PatientArchiveReason[]> {
+	const res = await fetch("/api/patients/archive-reasons", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		patientArchiveReasonsResponseSchema,
+		"emrApi",
+		"справочника причин архивации",
+		fallbackArchiveReasonsError,
+	);
+	return parsed.reasons;
+}
+
+export interface OutpatientVerifyQueueQuery {
+	readonly status?: "draft" | "review" | "approved" | "rejected" | undefined;
+	readonly doctorId?: string | undefined;
+	readonly patientId?: string | undefined;
+	readonly limit?: number | undefined;
+	readonly cursor?: string | undefined;
+}
+
+export const outpatientVerifyQueueItemSchema = z
+	.object({
+		id: z.string(),
+		visitId: z.string(),
+		patientId: z.string(),
+		patientFullName: z.string(),
+		doctorId: z.string(),
+		doctorFullName: z.string(),
+		cmoUserId: z.string().nullable(),
+		status: z.string(),
+		rejectionReason: z.string().nullable(),
+		submittedAt: z.string().nullable(),
+		verifiedAt: z.string().nullable(),
+		editableDeadline: z.string(),
+		visitComplaint: z.string().nullable(),
+		visitDiagnosis: z.string().nullable(),
+		visitStatus: z.string(),
+		isEditableDeadlineExpired: z.boolean(),
+		doctorAccess: z.string(),
+		canDoctorEdit: z.boolean(),
+	})
+	.passthrough();
+
+export const outpatientVerifyQueueResponseSchema = z
+	.object({
+		count: z.number().int().nonnegative(),
+		queue: z.array(outpatientVerifyQueueItemSchema),
+		advisoryNotice: z.string(),
+	})
+	.passthrough();
+
+export type OutpatientVerifyQueueItem = z.infer<typeof outpatientVerifyQueueItemSchema>;
+export type OutpatientVerifyQueueResponse = z.infer<typeof outpatientVerifyQueueResponseSchema>;
+
+function fallbackVerifyQueueError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"очереди проверки медкарт",
+		"Записи очереди проверки медкарт не найдены.",
+	);
+}
+
+export async function fetchOutpatientVerifyQueueApi(
+	query?: OutpatientVerifyQueueQuery,
+	options?: ReadApiRequestOptions,
+): Promise<OutpatientVerifyQueueResponse> {
+	const params = new URLSearchParams();
+	if (query?.status) params.set("status", query.status);
+	if (query?.doctorId?.trim()) params.set("doctorId", query.doctorId.trim());
+	if (query?.patientId?.trim()) params.set("patientId", query.patientId.trim());
+	if (query?.limit !== undefined) {
+		if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 200) {
+			throw new HttpResponseError(
+				"Размер выборки очереди проверки должен быть от 1 до 200 записей.",
+				400,
+			);
+		}
+		params.set("limit", String(query.limit));
+	}
+	if (query?.cursor?.trim()) params.set("cursor", query.cursor.trim());
+	const suffix = buildOptionalQuerySuffix(params);
+
+	const res = await fetch(`/api/outpatient/verify${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		outpatientVerifyQueueResponseSchema,
+		"emrApi",
+		"очереди проверки медкарт",
+		fallbackVerifyQueueError,
+	);
+}
+
+export const outpatientVisitLockStatusSchema = z
+	.object({
+		visitId: z.string(),
+		hasVerificationRecord: z.boolean(),
+		isLocked: z.boolean(),
+		isDeadlineExpired: z.boolean().optional(),
+		status: z.string(),
+		editableDeadline: z.string().nullable(),
+		canEdit: z.boolean(),
+		rejectionReason: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+export type OutpatientVisitLockStatus = z.infer<typeof outpatientVisitLockStatusSchema>;
+
+function fallbackVisitLockStatusError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"статуса редактирования приёма",
+		"Статус редактирования для выбранного приёма не найден.",
+	);
+}
+
+export async function fetchOutpatientVisitLockStatusApi(
+	visitId: string,
+	options?: ReadApiRequestOptions,
+): Promise<OutpatientVisitLockStatus> {
+	const trimmedVisitId = visitId.trim();
+	if (!trimmedVisitId) {
+		throw new HttpResponseError("Укажите идентификатор приёма.", 400);
+	}
+	const res = await fetch(
+		`/api/outpatient/verify/visit/${encodeURIComponent(trimmedVisitId)}/lock-status`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	return readAndValidateJsonResponse(
+		res,
+		outpatientVisitLockStatusSchema,
+		"emrApi",
+		"статуса редактирования приёма",
+		fallbackVisitLockStatusError,
+	);
+}
+
+export const catalogToothEntrySchema = z
+	.object({
+		id: z.union([z.number().int(), z.string()]),
+		code: z.string(),
+		type: z.string(),
+		isChild: z.boolean().optional(),
+		order: z.number().int().optional(),
+	})
+	.passthrough();
+
+export const catalogTeethResponseSchema = z
+	.object({
+		count: z.number().int().nonnegative(),
+		teeth: z.array(catalogToothEntrySchema),
+	})
+	.passthrough();
+
+export type CatalogToothEntry = z.infer<typeof catalogToothEntrySchema>;
+export type CatalogTeethResponse = z.infer<typeof catalogTeethResponseSchema>;
+
+function fallbackCatalogTeethError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"справочника зубов",
+		"Справочник зубов не найден.",
+	);
+}
+
+export async function fetchCatalogTeethApi(
+	options?: ReadApiRequestOptions,
+): Promise<CatalogTeethResponse> {
+	const res = await fetch("/api/catalogs/teeth", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		catalogTeethResponseSchema,
+		"emrApi",
+		"справочника зубов",
+		fallbackCatalogTeethError,
+	);
 }

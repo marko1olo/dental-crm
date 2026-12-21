@@ -8,12 +8,19 @@
  * - Строгая проверка `res.ok`, `unwrapApiEnvelope` + Zod/type-guard валидация без слепых `as T`.
  */
 
+import { z } from "zod";
 import {
 	generatedDocumentSchema,
 	generateUuidV7,
 	type CreateDocumentInput,
 	type GeneratedDocument,
 } from "@dental/shared";
+import {
+	buildCleanReadHeaders,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "./emrApi";
 import type { JsonMutationResult } from "../components/documents/services/documentsApiClient";
 import {
 	HttpResponseError,
@@ -185,4 +192,126 @@ export async function createClinicDocumentResult(
 		raw,
 		errorMessage: null,
 	};
+}
+
+export const documentTemplateVariableSchema = z
+	.object({
+		token: z.string(),
+		domain: z.string(),
+		name: z.string(),
+		description: z.string(),
+		exampleValue: z.string(),
+		resolverPath: z.string(),
+		createdAt: z.string().optional(),
+		updatedAt: z.string().optional(),
+	})
+	.passthrough();
+
+export const documentTemplateVariableDomainSchema = z
+	.object({
+		domain: z.string(),
+		count: z.number().int().nonnegative(),
+		variables: z.array(documentTemplateVariableSchema),
+	})
+	.passthrough();
+
+export const documentTemplateVariablesResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		totalCount: z.number().int().nonnegative(),
+		domains: z.array(documentTemplateVariableDomainSchema),
+		variables: z.array(documentTemplateVariableSchema),
+	})
+	.passthrough();
+
+export type DocumentTemplateVariable = z.infer<
+	typeof documentTemplateVariableSchema
+>;
+export type DocumentTemplateVariableDomain = z.infer<
+	typeof documentTemplateVariableDomainSchema
+>;
+export type DocumentTemplateVariablesResponse = z.infer<
+	typeof documentTemplateVariablesResponseSchema
+>;
+
+function fallbackTemplateVariablesError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"справочника полей шаблонов документов",
+		"Справочник полей для шаблонов документов не найден.",
+	);
+}
+
+export async function fetchDocumentTemplateVariablesApi(
+	options?: ReadApiRequestOptions,
+): Promise<DocumentTemplateVariablesResponse> {
+	const res = await fetch("/api/document-templates/variables", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		documentTemplateVariablesResponseSchema,
+		"documentsApi",
+		"справочника полей шаблонов документов",
+		fallbackTemplateVariablesError,
+	);
+}
+
+export const documentTemplateDetailSchema = z
+	.object({
+		id: z.string(),
+		name: z.string().optional(),
+		systemAlias: z.string().nullable().optional(),
+		categoryId: z.number().int().nullable().optional(),
+		categoryName: z.string().optional(),
+		externalTemplateId: z.number().int().nullable().optional(),
+		stomxId: z.number().int().nullable().optional(),
+	})
+	.passthrough();
+
+export const documentTemplateDetailResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		template: documentTemplateDetailSchema,
+	})
+	.passthrough();
+
+export type DocumentTemplateDetail = z.infer<typeof documentTemplateDetailSchema>;
+
+function fallbackDocumentTemplateByIdError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"шаблона документа",
+		"Выбранный шаблон документа не найден в библиотеке клиники.",
+	);
+}
+
+export async function fetchDocumentTemplateByIdApi(
+	templateId: string,
+	options?: ReadApiRequestOptions,
+): Promise<DocumentTemplateDetail> {
+	const trimmedTemplateId = templateId.trim();
+	if (!trimmedTemplateId) {
+		throw new HttpResponseError("Укажите идентификатор шаблона документа.", 400);
+	}
+	const res = await fetch(
+		`/api/document-templates/${encodeURIComponent(trimmedTemplateId)}`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		documentTemplateDetailResponseSchema,
+		"documentsApi",
+		"шаблона документа",
+		fallbackDocumentTemplateByIdError,
+	);
+	return parsed.template;
 }

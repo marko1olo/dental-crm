@@ -378,6 +378,38 @@ export function applyApiFieldErrors(
 	return true;
 }
 
+const RAW_TECH_LEAK_RE =
+	/\b(?:HTTP\s*\d{3}|SQLSTATE|SQL|UUID|ECONNREFUSED|InternalServerError)\b/i;
+
+/**
+ * Strips raw technical error leaks from server messages before surfacing them in the UI.
+ */
+export function sanitizeServerErrorMessage(
+	candidate: string | null | undefined,
+	fallback: string,
+): string {
+	if (typeof candidate !== "string") return fallback;
+	const trimmed = candidate.trim();
+	if (trimmed.length === 0 || RAW_TECH_LEAK_RE.test(trimmed)) {
+		return fallback;
+	}
+	return trimmed;
+}
+
+/**
+ * Extracts a clean, user-facing server error message from a parsed error payload,
+ * falling back when missing or containing raw technical tokens.
+ */
+export function extractCleanServerErrorMessage(
+	payload: unknown,
+	fallback: string,
+): string {
+	if (isPlainRecord(payload) && typeof payload.message === "string") {
+		return sanitizeServerErrorMessage(payload.message, fallback);
+	}
+	return fallback;
+}
+
 export async function readApiErrorPayload(res: Response): Promise<unknown> {
 	try {
 		const text = await res.text();

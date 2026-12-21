@@ -8,6 +8,7 @@ import { generateUuidV7, formatKopecksToRub, kopecksToRubles, calculatePercentDi
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { fetchPatientBalanceApi } from "../../../services/cashboxApi.js";
 import {
 	type CashboxTenderType,
 	type ClientPayerType,
@@ -74,8 +75,52 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const initialCardSumKopecks = useMemo(() => toKopecksBigInt(propCardSumKopecks), [propCardSumKopecks]);
 	const initialSbpSumKopecks = useMemo(() => toKopecksBigInt(propSbpSumKopecks), [propSbpSumKopecks]);
 	const initialAdvanceSumKopecks = useMemo(() => toKopecksBigInt(propAdvanceSumKopecks), [propAdvanceSumKopecks]);
-	const patientDepositKopecks = useMemo(() => toKopecksBigInt(propPatientDepositKopecks), [propPatientDepositKopecks]);
-	const patientFamilyBalanceKopecks = useMemo(() => toKopecksBigInt(propPatientFamilyBalanceKopecks), [propPatientFamilyBalanceKopecks]);
+	const [loadedPatientBalance, setLoadedPatientBalance] = useState<{
+		readonly patientId: string;
+		readonly personalAdvanceKopecks: bigint;
+		readonly familyAvailableKopecks: bigint;
+	} | null>(null);
+
+	useEffect(() => {
+		if (!isOpen || typeof fetch !== "function" || !propPatientId || propPatientId === "pat-walkin") return;
+		if (propPatientDepositKopecks !== undefined && propPatientFamilyBalanceKopecks !== undefined) return;
+		const controller = new AbortController();
+		void fetchPatientBalanceApi(propPatientId, { signal: controller.signal })
+			.then((balance) => {
+				if (controller.signal.aborted) return;
+				setLoadedPatientBalance({
+					patientId: propPatientId,
+					personalAdvanceKopecks: BigInt(balance.personalAdvanceKopecks),
+					familyAvailableKopecks: BigInt(balance.familyWallet.availableToPatientKopecks),
+				});
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[useCashRegisterStudioState] Не удалось загрузить баланс аванса пациента", err, { module: "Cashbox" });
+			});
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen, propPatientId, propPatientDepositKopecks, propPatientFamilyBalanceKopecks]);
+
+	const patientDepositKopecks = useMemo(
+		() =>
+			propPatientDepositKopecks !== undefined
+				? toKopecksBigInt(propPatientDepositKopecks)
+				: loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
+					? loadedPatientBalance.personalAdvanceKopecks
+					: 0n,
+		[propPatientDepositKopecks, loadedPatientBalance, propPatientId],
+	);
+	const patientFamilyBalanceKopecks = useMemo(
+		() =>
+			propPatientFamilyBalanceKopecks !== undefined
+				? toKopecksBigInt(propPatientFamilyBalanceKopecks)
+				: loadedPatientBalance && loadedPatientBalance.patientId === propPatientId
+					? loadedPatientBalance.familyAvailableKopecks
+					: 0n,
+		[propPatientFamilyBalanceKopecks, loadedPatientBalance, propPatientId],
+	);
 
 	const [clinicFiscalMeta, setClinicFiscalMeta] = useState<{ kktRegNumber: string; ofdName: string } | null>(null);
 	const [fiscalMetaError, setFiscalMetaError] = useState<string | null>(null);
@@ -399,7 +444,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 					patientId: props.patientId, invoiceId: props.invoiceId, visitId: effectiveVisitId,
 					effectiveTotalKopecks, installmentMonths, clientMutationId,
 				});
-				showToast(`Договор рассрочки ${contract?.contractNumber || ""} на ${installmentMonths} мес. успешно оформлен`, "success");
+				showToast(`Договор рассрочки ${contract?.contractNumber || ""} на ${installmentMonths} мес. оформлен`, "success");
 				notifyPaymentSuccess({
 					success: true, amountKopecks: Number(effectiveTotalKopecks),
 					effectiveTotalRub: kopecksToRubles(Number(effectiveTotalKopecks)),
@@ -473,7 +518,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 				if (openFn) await openFn();
 				else await toggleCashboxShiftApi("open", cashierFullName);
 				setIsShiftActive(true);
-				showToast(`Кассовая смена №${shiftNumber} успешно открыта`, "success");
+				showToast(`Кассовая смена №${shiftNumber} открыта`, "success");
 			}
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Ошибка при изменении статуса кассовой смены", "error");

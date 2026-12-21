@@ -38,6 +38,12 @@ import {
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "./logging/clientLogger";
+import {
+	buildCleanReadHeaders,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "./emrApi";
 
 export interface PatientsRequestOptions {
 	readonly headers?: HeadersInit | undefined;
@@ -1198,5 +1204,56 @@ export async function fetchFamilyGroupsApi(
 			400: "Проверьте строку поиска семейных групп.",
 			403: "Недостаточно прав для просмотра семейных счетов.",
 		},
+	);
+}
+
+export const patientTaskTicketSchema = z
+	.object({
+		id: z.string(),
+		patientId: z.string(),
+		assignedToId: z.string().nullable(),
+		title: z.string(),
+		description: z.string().nullable(),
+		status: z.enum(["pending", "in_progress", "completed", "cancelled"]),
+		priority: z.string(),
+		createdAt: z.string(),
+	})
+	.passthrough();
+
+export const patientTaskTicketsListSchema = z.array(patientTaskTicketSchema);
+
+export type PatientTaskTicketDto = z.infer<typeof patientTaskTicketSchema>;
+
+function fallbackPatientTicketsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"списка задач по карте пациента",
+		"Пациент не найден или список задач недоступен.",
+	);
+}
+
+export async function fetchPatientTicketsApi(
+	patientId: string,
+	options?: ReadApiRequestOptions,
+): Promise<PatientTaskTicketDto[]> {
+	const trimmedPatientId = patientId.trim();
+	if (!trimmedPatientId) {
+		throw new HttpResponseError("Укажите идентификатор пациента.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/tickets`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	return readAndValidateJsonResponse(
+		res,
+		patientTaskTicketsListSchema,
+		"patientsApi",
+		"списка задач по карте пациента",
+		fallbackPatientTicketsError,
 	);
 }

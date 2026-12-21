@@ -24,6 +24,12 @@ import {
 } from "../pricelistCatalogData";
 import { printPricelistA4 } from "../../settings/pricesTab/pricesExportPrintHelpers";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchPricelistCategoriesApi,
+	fetchServiceBomApi,
+	type PricelistCategory,
+	type ServiceBomDetails,
+} from "../../../services/pricelistApi";
 import { showToast as showGlobalToast } from "../../GlobalToast";
 import { escapeCsvCell, kopecksToRubles, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
@@ -193,6 +199,71 @@ export function usePricelistStudioState({
 	const [inlinePriceInput, setInlinePriceInput] = useState("");
 	const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 	const [editingItem, setEditingItem] = useState<PricelistStudioItem | null>(null);
+	const [backendCategories, setBackendCategories] = useState<readonly PricelistCategory[]>([]);
+	const [activeServiceBom, setActiveServiceBom] = useState<ServiceBomDetails | null>(null);
+	const [isBomLoading, setIsBomLoading] = useState(false);
+	const [bomError, setBomError] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (!isOpen || typeof fetch !== "function") return;
+		const controller = new AbortController();
+		void fetchPricelistCategoriesApi({ signal: controller.signal })
+			.then((categories) => {
+				if (controller.signal.aborted) return;
+				setBackendCategories(categories);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[PricelistStudioModal] Не удалось загрузить категории услуг", err, {
+					module: "usePricelistStudioState",
+				});
+			});
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen]);
+
+	useEffect(() => {
+		if (!isOpen || !isDrawerOpen || !editingItem || typeof fetch !== "function") {
+			setActiveServiceBom(null);
+			setBomError(null);
+			setIsBomLoading(false);
+			return;
+		}
+		if (
+			editingItem.id.startsWith("srv-") ||
+			editingItem.id.startsWith("imp-") ||
+			editingItem.id.startsWith("bundle-")
+		) {
+			setActiveServiceBom(null);
+			setBomError(null);
+			setIsBomLoading(false);
+			return;
+		}
+		const controller = new AbortController();
+		setIsBomLoading(true);
+		setBomError(null);
+		void fetchServiceBomApi(editingItem.id, { signal: controller.signal })
+			.then((bom) => {
+				if (controller.signal.aborted) return;
+				setActiveServiceBom(bom);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				const msg = err instanceof Error ? err.message : "Не удалось загрузить техкарту материалов.";
+				setActiveServiceBom(null);
+				setBomError(msg);
+				clientLogger.warn("[PricelistStudioModal] Не удалось загрузить техкарту услуги", err, {
+					module: "usePricelistStudioState",
+				});
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setIsBomLoading(false);
+			});
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen, isDrawerOpen, editingItem]);
 	const [formCode, setFormCode] = useState("");
 	const [formTitle, setFormTitle] = useState("");
 	const [formCategory, setFormCategory] = useState<PricelistCategoryKey>("therapy");
@@ -519,6 +590,10 @@ export function usePricelistStudioState({
 		isDrawerOpen,
 		setIsDrawerOpen,
 		editingItem,
+		backendCategories,
+		activeServiceBom,
+		isBomLoading,
+		bomError,
 		formCode,
 		setFormCode,
 		formTitle,

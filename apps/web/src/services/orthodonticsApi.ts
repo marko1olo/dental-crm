@@ -2,14 +2,20 @@
  * orthodonticsApi.ts — Канонический HTTP-клиент ортодонтической студии, ТРГ и домашнего фотоконтроля (W12A SSOT).
  */
 
+import { z } from "zod";
 import { generateUuidV7 } from "@dental/shared";
 import { HttpResponseError, isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
+	bigintKopecksJsonSchema,
+	buildCleanReadHeaders,
 	buildClinicalMutationHeaders,
 	buildClinicalReadHeaders,
+	buildStandardReadErrorMessage,
 	type ClinicalRequestOptions,
 	ensureClinicalResponseOk,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
 	readClinicalJsonStrict,
 } from "./emrApi";
 
@@ -210,4 +216,206 @@ export async function fetchPatientOrthoProgressApi(
 	const raw = await readClinicalJsonStrict(res, "Не удалось загрузить ортодонтический прогресс", "orthodonticsApi");
 	const unwrapped = unwrapApiEnvelope(raw);
 	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+}
+
+export const cephAnalysisRecordSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		patientId: z.string(),
+		visitId: z.string().nullable(),
+		studyId: z.string().nullable(),
+		method: z.enum(["steiner", "ricketts", "bjork", "mcnamara"]),
+		stage: z.enum([
+			"diagnostic",
+			"mid_treatment",
+			"retention",
+			"post_treatment",
+		]),
+		rulerMmPerPx: z.string().nullable(),
+		landmarksJson: z.record(z.string(), z.unknown()),
+		measurementsJson: z.record(z.string(), z.unknown()),
+		superpositionBaselineId: z.string().nullable(),
+		aiCriticFindingId: z.string().nullable(),
+		advisoryNotesJson: z.array(z.unknown()),
+		doctorVerifiedAt: z.string().nullable(),
+		doctorVerifiedBy: z.string().nullable(),
+		notes: z.string().nullable(),
+		createdBy: z.string().nullable(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const cephAnalysesListResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.array(cephAnalysisRecordSchema),
+	})
+	.passthrough();
+
+export const orthoActivationRecordSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		patientId: z.string(),
+		courseId: z.string().nullable(),
+		visitId: z.string().nullable(),
+		performedByUserId: z.string().nullable(),
+		arch: z.enum(["upper", "lower", "both"]),
+		activationDate: z.string(),
+		upperWireSpec: z.string().nullable(),
+		lowerWireSpec: z.string().nullable(),
+		alignerStepNumber: z.number().int().nullable(),
+		elasticsConfig: z.string().nullable(),
+		iprPerformedJson: z.array(z.unknown()),
+		iprTotalMm: z.string(),
+		iprSoftWarning: z.boolean(),
+		attachmentsJson: z.array(z.unknown()),
+		tadPositionsFdi: z.array(z.string()),
+		retentionPlan: z.string().nullable(),
+		milestoneFeeKopecks: bigintKopecksJsonSchema,
+		consumablesWrittenOff: z.boolean(),
+		nextActivationDueAt: z.string().nullable(),
+		notes: z.string().nullable(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const orthoActivationsListResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.array(orthoActivationRecordSchema),
+	})
+	.passthrough();
+
+export const orthoTimelapseExportRecordSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		patientId: z.string(),
+		courseId: z.string().nullable(),
+		audienceScope: z.enum(["patient_private", "clinic_portfolio_public"]),
+		consentSignatureId: z.string().nullable(),
+		consentRevokedAt: z.string().nullable(),
+		eyeBlurApplied: z.boolean(),
+		cropPreset: z.enum([
+			"intraoral_occlusal",
+			"smile_macro",
+			"full_face_blurred",
+		]),
+		frameIdsJson: z.array(z.unknown()),
+		exportFormat: z.enum(["mp4", "gif", "collage_png"]),
+		storageKey: z.string().nullable(),
+		createdBy: z.string().nullable(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const orthoTimelapseListResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.array(orthoTimelapseExportRecordSchema),
+	})
+	.passthrough();
+
+export type CephAnalysisRecord = z.infer<typeof cephAnalysisRecordSchema>;
+export type OrthoActivationRecord = z.infer<typeof orthoActivationRecordSchema>;
+export type OrthoTimelapseExportRecord = z.infer<
+	typeof orthoTimelapseExportRecordSchema
+>;
+
+function fallbackCephAnalysesError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"расчётов ТРГ пациента",
+		"Пациент не найден.",
+	);
+}
+
+function fallbackOrthoActivationsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"журнала активаций пациента",
+		"Пациент не найден.",
+	);
+}
+
+function fallbackOrthoTimelapseError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"таймлапсов пациента",
+		"Пациент не найден.",
+	);
+}
+
+export async function fetchPatientCephAnalysesApi(
+	patientId: string,
+	options?: ReadApiRequestOptions,
+): Promise<CephAnalysisRecord[]> {
+	const res = await fetch(
+		`/api/orthodontics/${encodeURIComponent(patientId)}/ceph-analyses`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		cephAnalysesListResponseSchema,
+		"orthodonticsApi",
+		"расчётов ТРГ пациента",
+		fallbackCephAnalysesError,
+	);
+	return parsed.data;
+}
+
+export async function fetchPatientOrthoActivationsApi(
+	patientId: string,
+	options?: ReadApiRequestOptions,
+): Promise<OrthoActivationRecord[]> {
+	const res = await fetch(
+		`/api/orthodontics/${encodeURIComponent(patientId)}/activations`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		orthoActivationsListResponseSchema,
+		"orthodonticsApi",
+		"журнала активаций пациента",
+		fallbackOrthoActivationsError,
+	);
+	return parsed.data;
+}
+
+export async function fetchPatientOrthoTimelapseApi(
+	patientId: string,
+	options?: ReadApiRequestOptions,
+): Promise<OrthoTimelapseExportRecord[]> {
+	const res = await fetch(
+		`/api/orthodontics/${encodeURIComponent(patientId)}/timelapse`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		orthoTimelapseListResponseSchema,
+		"orthodonticsApi",
+		"таймлапсов пациента",
+		fallbackOrthoTimelapseError,
+	);
+	return parsed.data;
 }

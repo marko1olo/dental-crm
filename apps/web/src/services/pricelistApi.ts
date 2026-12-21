@@ -1,0 +1,404 @@
+/**
+ * pricelistApi.ts — Typed HTTP client for pricelist categories and service material tech cards (BOM).
+ *
+ * Canonical routes:
+ * - GET /api/pricelist/:serviceId/bom
+ * - GET /api/pricelist/categories
+ *
+ * Invariants:
+ * - Auth strictly uses `denteClinicalReadHeaders` (`staffToken || clinicToken`).
+ * - Forbidden `x-dente-admin-secret` header is always stripped.
+ * - Inline template literals inside `fetch(...)` keep route-caller topology accurate.
+ * - Clean clinical Russian errors with zero raw HTTP/SQL/UUID leaks.
+ */
+
+import { z } from "zod";
+import {
+	HttpResponseError,
+	extractCleanServerErrorMessage,
+	parseContentDispositionFilename,
+	readApiErrorPayload,
+} from "../lib/apiResponseHandler";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
+import {
+	bigintKopecksJsonSchema,
+	buildCleanReadHeaders,
+	buildCleanReadHttpError,
+	buildOptionalQuerySuffix,
+	buildStandardReadErrorMessage,
+	type ReadApiRequestOptions,
+} from "./emrApi";
+import { clientLogger } from "./logging/clientLogger";
+
+export const serviceBomItemSchema = z
+	.object({
+		id: z.string().optional(),
+		inventoryItemId: z.string(),
+		materialName: z.string().optional(),
+		quantity: z.number(),
+		unit: z.string().optional(),
+		isMdlpRequired: z.boolean().optional(),
+		notes: z.string().nullable().optional(),
+		costRub: z.number().optional(),
+	})
+	.passthrough();
+
+export const serviceBomDetailsSchema = z
+	.object({
+		serviceId: z.string(),
+		techCardId: z.string().optional(),
+		title: z.string(),
+		status: z.string(),
+		description: z.string().nullable().optional(),
+		items: z.array(serviceBomItemSchema),
+		totalMaterialsCostRub: z.number(),
+	})
+	.passthrough();
+
+export const serviceBomResponseSchema = z
+	.object({
+		success: z.literal(true),
+		bom: serviceBomDetailsSchema,
+	})
+	.passthrough();
+
+export const pricelistCategorySchema = z
+	.object({
+		id: z.string(),
+		label: z.string(),
+		shortLabel: z.string(),
+		statutoryCodePrefix: z.string(),
+		specialty: z.string(),
+		description: z.string(),
+	})
+	.passthrough();
+
+export const pricelistCategoriesResponseSchema = z
+	.object({
+		success: z.literal(true),
+		categories: z.array(pricelistCategorySchema),
+	})
+	.passthrough();
+
+export type ServiceBomItem = z.infer<typeof serviceBomItemSchema>;
+export type ServiceBomDetails = z.infer<typeof serviceBomDetailsSchema>;
+export type PricelistCategory = z.infer<typeof pricelistCategorySchema>;
+
+export interface PricelistRequestOptions {
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+function stripForbiddenAdminSecret(
+	headers: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	if (!headers) return {};
+	const clean: Record<string, string> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[key] = value;
+	}
+	return clean;
+}
+
+function defaultServiceBomError(status: number): string {
+	switch (status) {
+		case 400:
+			return "Проверьте выбранную услугу перед загрузкой техкарты материалов.";
+		case 401:
+			return "Требуется вход в систему для просмотра техкарты материалов.";
+		case 403:
+			return "Недостаточно прав для просмотра техкарты материалов.";
+		case 404:
+			return "Услуга не найдена в прейскуранте клиники.";
+		case 409:
+			return "Конфликт данных при чтении техкарты материалов. Обновите прейскурант.";
+		case 422:
+			return "Сервер отклонил запрос техкарты материалов. Проверьте услугу.";
+		case 429:
+			return "Слишком много запросов. Подождите немного и повторите попытку.";
+		default:
+			if (status >= 500) {
+				return "Не удалось загрузить техкарту материалов из-за сбоя сервера. Повторите попытку позже.";
+			}
+			return "Не удалось загрузить техкарту материалов. Повторите попытку.";
+	}
+}
+
+function defaultCategoriesError(status: number): string {
+	switch (status) {
+		case 400:
+			return "Не удалось загрузить категории услуг: проверьте параметры запроса.";
+		case 401:
+			return "Требуется вход в систему для просмотра категорий услуг.";
+		case 403:
+			return "Недостаточно прав для просмотра категорий услуг.";
+		case 404:
+			return "Справочник категорий услуг не найден.";
+		case 409:
+			return "Конфликт данных при чтении категорий услуг. Обновите страницу.";
+		case 422:
+			return "Сервер отклонил запрос категорий услуг. Повторите попытку.";
+		case 429:
+			return "Слишком много запросов. Подождите немного и повторите попытку.";
+		default:
+			if (status >= 500) {
+				return "Не удалось загрузить категории услуг из-за сбоя сервера. Повторите попытку позже.";
+			}
+			return "Не удалось загрузить категории услуг. Повторите попытку.";
+	}
+}
+
+async function buildCleanPricelistError(
+	res: Response,
+	fallbackFactory: (status: number) => string,
+): Promise<HttpResponseError> {
+	const payload = await readApiErrorPayload(res);
+	const fallback = fallbackFactory(res.status);
+	return new HttpResponseError(
+		extractCleanServerErrorMessage(payload, fallback),
+		res.status,
+	);
+}
+
+export async function fetchServiceBomApi(
+	serviceId: string,
+	options?: PricelistRequestOptions,
+): Promise<ServiceBomDetails> {
+	const res = await fetch(
+		`/api/pricelist/${encodeURIComponent(serviceId)}/bom`,
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({
+				Accept: "application/json",
+				...stripForbiddenAdminSecret(options?.headers),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+
+	if (!res.ok) {
+		throw await buildCleanPricelistError(res, defaultServiceBomError);
+	}
+
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[pricelistApi] Сервер вернул некорректный JSON для техкарты материалов",
+			err,
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			"Не удалось прочитать техкарту материалов: некорректный ответ сервера.",
+			res.status,
+		);
+	}
+
+	const parsed = serviceBomResponseSchema.safeParse(raw);
+	if (!parsed.success) {
+		clientLogger.warn(
+			"[pricelistApi] Ответ техкарты материалов не прошёл проверку структуры",
+			{ status: res.status },
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			"Не удалось прочитать техкарту материалов: неожиданный формат ответа сервера.",
+			res.status,
+		);
+	}
+
+	return parsed.data.bom;
+}
+
+export async function fetchPricelistCategoriesApi(
+	options?: PricelistRequestOptions,
+): Promise<PricelistCategory[]> {
+	const res = await fetch("/api/pricelist/categories", {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripForbiddenAdminSecret(options?.headers),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	if (!res.ok) {
+		throw await buildCleanPricelistError(res, defaultCategoriesError);
+	}
+
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[pricelistApi] Сервер вернул некорректный JSON для категорий услуг",
+			err,
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			"Не удалось прочитать категории услуг: некорректный ответ сервера.",
+			res.status,
+		);
+	}
+
+	const parsed = pricelistCategoriesResponseSchema.safeParse(raw);
+	if (!parsed.success) {
+		clientLogger.warn(
+			"[pricelistApi] Ответ категорий услуг не прошёл проверку структуры",
+			{ status: res.status },
+			{ module: "Network" },
+		);
+		throw new HttpResponseError(
+			"Не удалось прочитать категории услуг: неожиданный формат ответа сервера.",
+			res.status,
+		);
+	}
+
+	return parsed.data.categories;
+}
+
+export interface PricelistExportQuery {
+	readonly format?: "csv" | "json" | undefined;
+	readonly category?: string | undefined;
+	readonly activeOnly?: boolean | undefined;
+}
+
+export const pricelistExportItemSchema = z
+	.object({
+		priceKopecks: bigintKopecksJsonSchema.optional(),
+	})
+	.passthrough();
+
+export const pricelistExportJsonResponseSchema = z
+	.object({
+		success: z.literal(true),
+		organizationId: z.string(),
+		totalCount: z.number().int().nonnegative(),
+		exportedAt: z.string(),
+		items: z.array(pricelistExportItemSchema),
+	})
+	.passthrough();
+
+export type PricelistExportJsonResponse = z.infer<
+	typeof pricelistExportJsonResponseSchema
+>;
+
+export type PricelistExportResult =
+	| {
+			readonly format: "csv";
+			readonly contentType: string;
+			readonly filename: string;
+			readonly csvText: string;
+	  }
+	| {
+			readonly format: "json";
+			readonly contentType: string;
+			readonly filename: string;
+			readonly data: PricelistExportJsonResponse;
+	  };
+
+function fallbackPricelistExportError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"выгрузки прейскуранта",
+		"Прейскурант для выгрузки не найден.",
+	);
+}
+
+export async function exportPricelistApi(
+	query?: PricelistExportQuery,
+	options?: ReadApiRequestOptions,
+): Promise<PricelistExportResult> {
+	const format: "csv" | "json" = query?.format ?? "csv";
+	const params = new URLSearchParams();
+	if (query?.format) params.set("format", query.format);
+	if (query?.category?.trim() && query.category.trim() !== "all") {
+		params.set("category", query.category.trim());
+	}
+	if (query?.activeOnly !== undefined) {
+		params.set("activeOnly", String(query.activeOnly));
+	}
+	const suffix = buildOptionalQuerySuffix(params);
+
+	const res = await fetch(`/api/pricelist/export${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders({
+			Accept: format === "json" ? "application/json" : "text/csv, application/json",
+			...(options?.headers ?? {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	if (!res.ok) {
+		throw await buildCleanReadHttpError(res, fallbackPricelistExportError);
+	}
+
+	const rawContentType = res.headers.get("content-type") ?? "";
+	const contentType = rawContentType.toLowerCase();
+	const defaultName = format === "json" ? "dente_pricelist.json" : "dente_pricelist.csv";
+	const filename = parseContentDispositionFilename(
+		res.headers.get("content-disposition"),
+		defaultName,
+	);
+
+	if (format === "json") {
+		if (!contentType.includes("application/json")) {
+			throw new HttpResponseError(
+				"Не удалось выгрузить прейскурант: сервер вернул неожиданный формат ответа.",
+				res.status,
+			);
+		}
+		let raw: unknown;
+		try {
+			raw = await res.json();
+		} catch (err: unknown) {
+			clientLogger.warn(
+				"[pricelistApi] Сервер вернул некорректный JSON при выгрузке прейскуранта",
+				err,
+				{ module: "Network" },
+			);
+			throw new HttpResponseError(
+				"Не удалось прочитать выгрузку прейскуранта: сервер вернул повреждённый ответ.",
+				res.status,
+			);
+		}
+		const parsed = pricelistExportJsonResponseSchema.safeParse(raw);
+		if (!parsed.success) {
+			clientLogger.warn(
+				"[pricelistApi] Выгрузка прейскуранта не прошла проверку структуры",
+				{ status: res.status },
+				{ module: "Network" },
+			);
+			throw new HttpResponseError(
+				"Не удалось прочитать выгрузку прейскуранта: неожиданный формат ответа сервера.",
+				res.status,
+			);
+		}
+		return {
+			format: "json",
+			contentType: rawContentType,
+			filename,
+			data: parsed.data,
+		};
+	}
+
+	if (!contentType.includes("text/csv") && !contentType.includes("text/plain")) {
+		throw new HttpResponseError(
+			"Не удалось выгрузить прейскурант: сервер вернул неожиданный формат таблицы.",
+			res.status,
+		);
+	}
+
+	const csvText = await res.text();
+	return {
+		format: "csv",
+		contentType: rawContentType,
+		filename,
+		csvText,
+	};
+}

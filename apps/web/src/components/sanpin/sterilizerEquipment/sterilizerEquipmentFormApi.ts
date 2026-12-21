@@ -16,7 +16,14 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders.js";
+import { z } from "zod";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import {
+	buildCleanReadHeaders,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "../../../services/emrApi.js";
 import type { SterilizerFormData } from "./types.js";
 
 export interface SterilizerApiRequestOptions {
@@ -220,7 +227,7 @@ export async function submitSterilizerData(
 		} else {
 			await createSterilizerEquipmentApi(payload);
 		}
-		showToast(`Данные аппарата «${formData.name}» успешно сохранены`, "success");
+		showToast(`Данные аппарата «${formData.name}» сохранены`, "success");
 		return true;
 	} catch (err: unknown) {
 		if (err instanceof HttpResponseError) {
@@ -251,4 +258,105 @@ export async function submitSterilizerStatusChange(
 		showToast("Сетевая ошибка", "error");
 		return false;
 	}
+}
+
+export const sterilizationDailyTestSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		autoclaveId: z.string().nullable().optional(),
+		testType: z.string(),
+		cycleTemperatureCelsius: z.union([z.string(), z.number()]).nullable().optional(),
+		cyclePressureBar: z.union([z.string(), z.number()]).nullable().optional(),
+		vacuumLeakRateMbarPerMin: z.union([z.string(), z.number()]).nullable().optional(),
+		colorChangeVerified: z.boolean(),
+		testResult: z.string(),
+		operatorId: z.string().nullable().optional(),
+		operatorName: z.string().nullable().optional(),
+		notes: z.string().nullable().optional(),
+		timestamp: z.string(),
+		createdAt: z.string(),
+	})
+	.passthrough();
+
+export const sterilizationDailyTestsListSchema = z.array(sterilizationDailyTestSchema);
+
+export type SterilizationDailyTestDto = z.infer<typeof sterilizationDailyTestSchema>;
+
+function fallbackDailyTestsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"ежедневных тестов автоклавов",
+		"Ежедневные тесты автоклавов не найдены.",
+	);
+}
+
+export async function fetchSterilizationDailyTestsApi(
+	options?: ReadApiRequestOptions,
+): Promise<SterilizationDailyTestDto[]> {
+	const res = await fetch("/api/sanpin/sterilization/daily-tests", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		sterilizationDailyTestsListSchema,
+		"sterilizerEquipmentFormApi",
+		"ежедневных тестов автоклавов",
+		fallbackDailyTestsError,
+	);
+}
+
+export const temperatureHumidityEquipmentSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		equipmentType: z.string(),
+		name: z.string(),
+		location: z.string(),
+		meterDeviceName: z.string(),
+		meterSerialNumber: z.string().nullable().optional(),
+		verificationExpiryDate: z.string().nullable().optional(),
+		targetTempMinCelsius: z.number(),
+		targetTempMaxCelsius: z.number(),
+		targetHumidityMinPercent: z.number().nullable().optional(),
+		targetHumidityMaxPercent: z.number().nullable().optional(),
+		isActive: z.boolean(),
+	})
+	.passthrough();
+
+export const temperatureHumidityEquipmentsListSchema = z.array(
+	temperatureHumidityEquipmentSchema,
+);
+
+export type TemperatureHumidityEquipmentDto = z.infer<
+	typeof temperatureHumidityEquipmentSchema
+>;
+
+function fallbackTempEquipmentsError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"списка приборов контроля температуры и влажности",
+		"Приборы контроля температуры и влажности не найдены.",
+	);
+}
+
+export async function fetchTemperatureHumidityEquipmentsApi(
+	options?: ReadApiRequestOptions,
+): Promise<TemperatureHumidityEquipmentDto[]> {
+	const res = await fetch("/api/registers/temperature-humidity/equipments", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		temperatureHumidityEquipmentsListSchema,
+		"sterilizerEquipmentFormApi",
+		"списка приборов контроля температуры и влажности",
+		fallbackTempEquipmentsError,
+	);
 }

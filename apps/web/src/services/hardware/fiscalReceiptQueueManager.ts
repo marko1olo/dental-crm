@@ -11,11 +11,19 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
+import { HttpResponseError } from "../../lib/apiResponseHandler.js";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage.js";
+import {
+	buildCleanReadHeaders,
+	buildOptionalQuerySuffix,
+	buildStandardReadErrorMessage,
+	readAndValidateJsonResponse,
+	type ReadApiRequestOptions,
+} from "../emrApi.js";
 import type {
 	FiscalReceiptPrintPayload,
 	FiscalReceiptPrintResult,
@@ -515,3 +523,107 @@ export class FiscalReceiptQueueManager {
 
 // Auto-hydrate pending offline fiscal receipts from persistent storage on module load
 FiscalReceiptQueueManager.loadFromStorage();
+
+export const fiscalQueueFilterStatusSchema = z.enum([
+	"pending_print",
+	"hardware_offline",
+	"offline_pending",
+	"printed",
+	"failed",
+	"dead_letter",
+	"all",
+]);
+
+export const fiscalQueueItemStatusSchema = z.enum([
+	"pending_print",
+	"printing",
+	"printed",
+	"hardware_offline",
+	"offline_pending",
+	"dead_letter",
+	"failed",
+]);
+
+export const fiscalQueueItemSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string(),
+		paymentId: z.string().nullable(),
+		visitId: z.string().nullable(),
+		workstationId: z.string().nullable(),
+		fiscalProvider: z.string(),
+		externalRequestId: z.string().nullable(),
+		nextRetryAt: z.string(),
+		markingValidationJson: z.record(z.string(), z.unknown()).nullable(),
+		clientMutationId: z.string().nullable(),
+		receiptType: z.string(),
+		status: fiscalQueueItemStatusSchema,
+		payloadJson: z.unknown(),
+		retryCount: z.number().int().nonnegative(),
+		lastError: z.string().nullable(),
+		printedAt: z.string().nullable(),
+		createdAt: z.string(),
+		updatedAt: z.string(),
+	})
+	.passthrough();
+
+export const fiscalQueueResponseSchema = z
+	.object({
+		items: z.array(fiscalQueueItemSchema),
+		total: z.number().int().nonnegative(),
+	})
+	.passthrough();
+
+export type FiscalQueueFilterStatus = z.infer<
+	typeof fiscalQueueFilterStatusSchema
+>;
+export type FiscalQueueItemStatus = z.infer<typeof fiscalQueueItemStatusSchema>;
+export type FiscalQueueItem = z.infer<typeof fiscalQueueItemSchema>;
+export type FiscalQueueResponse = z.infer<typeof fiscalQueueResponseSchema>;
+
+export interface FiscalQueueQuery {
+	readonly status?: FiscalQueueFilterStatus | undefined;
+	readonly limit?: number | undefined;
+}
+
+function fallbackFiscalQueueError(status: number): string {
+	return buildStandardReadErrorMessage(
+		status,
+		"очереди кассовых чеков",
+		"Очередь кассовых чеков не найдена.",
+	);
+}
+
+export async function fetchFiscalQueueApi(
+	query?: FiscalQueueQuery,
+	options?: ReadApiRequestOptions,
+): Promise<FiscalQueueResponse> {
+	const search = new URLSearchParams();
+	if (query?.status !== undefined) {
+		search.set("status", query.status);
+	}
+	if (query?.limit !== undefined) {
+		if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 100) {
+			throw new HttpResponseError(
+				"Ограничение очереди чеков должно быть целым числом от 1 до 100.",
+				400,
+			);
+		}
+		search.set("limit", String(query.limit));
+	}
+	const suffix = buildOptionalQuerySuffix(search);
+
+	const res = await fetch(`/api/fiscal/queue${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+
+	return readAndValidateJsonResponse(
+		res,
+		fiscalQueueResponseSchema,
+		"fiscalReceiptQueueManager",
+		"очереди кассовых чеков",
+		fallbackFiscalQueueError,
+	);
+}
