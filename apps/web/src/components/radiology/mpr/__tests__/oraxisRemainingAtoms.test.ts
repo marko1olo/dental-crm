@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	calibrateTrgByRulerPoints,
+	detectTrgRulerTicks,
 	trgDistanceMm,
 	trgMmToPixel,
 	trgPixelToMm,
@@ -380,5 +381,161 @@ describe("cbctHumanErrorMessages (Oraxis oxwords.pyd atom)", () => {
 		const desc = describeImagingIoErrorRu(wrapped);
 		assert.equal(desc.code, "NOT_FOUND_OR_DISCONNECTED");
 		assertNoDevJargon(desc.titleRu, desc.hintRu);
+	});
+});
+
+describe("detectTrgRulerTicks (Oraxis trgimage.pyd ticks parity)", () => {
+	function makeGrayRulerImage(
+		width: number,
+		height: number,
+		bg: number,
+		tickColor: number,
+		stepPx: number,
+		rowCenter: number,
+		startX: number,
+		endX: number,
+	): Uint8Array {
+		const data = new Uint8Array(width * height).fill(bg);
+		for (let x = startX; x <= endX; x += stepPx) {
+			for (let dx = 0; dx < 1; dx++) {
+				const px = Math.round(x) + dx;
+				if (px < 0 || px >= width) continue;
+				for (let y = rowCenter - 8; y <= rowCenter + 8; y++) {
+					if (y >= 0 && y < height) {
+						data[y * width + px] = tickColor;
+					}
+				}
+			}
+		}
+		return data;
+	}
+
+	it("1. detects dark ticks spaced 10 px apart on a bright background", () => {
+		const width = 200;
+		const height = 80;
+		const data = makeGrayRulerImage(width, height, 225, 25, 10, 40, 20, 170);
+		const res = detectTrgRulerTicks(
+			{ width, height, data, channels: 1 },
+			{ x: 15, y: 40 },
+			{ x: 175, y: 40 },
+		);
+		assert.equal(res.ok, true);
+		if (!res.ok) return;
+		assert.ok(Math.abs(res.tickStepPx - 10) <= 0.5, `expected step ~10, got ${res.tickStepPx}`);
+		assert.ok(res.tickCount >= 5, `expected >= 5 ticks, got ${res.tickCount}`);
+		assert.ok(res.residualMaxRatio <= 0.25);
+		assert.ok(res.confidence01 > 0.5 && res.confidence01 <= 1);
+	});
+
+	it("2. detects light ticks spaced 10 px apart on a dark RGBA diagonal image", () => {
+		const width = 220;
+		const height = 220;
+		const rgba = new Uint8ClampedArray(width * height * 4);
+		for (let i = 0; i < width * height; i++) {
+			rgba[i * 4] = 30;
+			rgba[i * 4 + 1] = 30;
+			rgba[i * 4 + 2] = 30;
+			rgba[i * 4 + 3] = 255;
+		}
+		// Draw perpendicular bright tick marks every 10 px along 36.87 deg line (3-4-5 triangle)
+		const startX = 30;
+		const startY = 40;
+		const ux = 0.8;
+		const uy = 0.6;
+		const nx = -uy;
+		const ny = ux;
+		for (let s = 10; s <= 150; s += 10) {
+			for (let t = -8; t <= 8; t += 0.5) {
+				const px = Math.round(startX + ux * s + nx * t);
+				const py = Math.round(startY + uy * s + ny * t);
+				if (px >= 0 && px < width && py >= 0 && py < height) {
+					const off = (py * width + px) * 4;
+					rgba[off] = 240;
+					rgba[off + 1] = 240;
+					rgba[off + 2] = 240;
+				}
+			}
+		}
+
+		const res = detectTrgRulerTicks(
+			{ width, height, data: rgba, channels: 4 },
+			{ x: startX, y: startY },
+			{ x: startX + ux * 160, y: startY + uy * 160 },
+		);
+		assert.equal(res.ok, true);
+		if (!res.ok) return;
+		assert.ok(Math.abs(res.tickStepPx - 10) <= 0.5, `expected diagonal step ~10, got ${res.tickStepPx}`);
+		assert.ok(res.tickCount >= 5, `expected >= 5 ticks, got ${res.tickCount}`);
+		assert.ok(res.residualMaxRatio <= 0.25);
+	});
+
+	it("3. detects ticks on 16-bit Uint16Array TRG buffer using percentile stretch", () => {
+		const width = 200;
+		const height = 80;
+		const data = new Uint16Array(width * height).fill(42000);
+		for (let x = 20; x <= 176; x += 12) {
+			for (let y = 32; y <= 48; y++) {
+				data[y * width + x] = 4000;
+			}
+		}
+		const res = detectTrgRulerTicks(
+			{ width, height, data, channels: 1 },
+			{ x: 14, y: 40 },
+			{ x: 182, y: 40 },
+		);
+		assert.equal(res.ok, true);
+		if (!res.ok) return;
+		assert.ok(Math.abs(res.tickStepPx - 12) <= 0.5, `expected step ~12, got ${res.tickStepPx}`);
+		assert.ok(res.tickCount >= 5);
+	});
+
+	it("4. rejects short segment (< 20 px), noisy image, flat image, and invalid buffers", () => {
+		const width = 200;
+		const height = 80;
+		const clean = makeGrayRulerImage(width, height, 225, 25, 10, 40, 20, 170);
+
+		const shortSeg = detectTrgRulerTicks(
+			{ width, height, data: clean, channels: 1 },
+			{ x: 20, y: 40 },
+			{ x: 35, y: 40 }, // 15 px < 20 px
+		);
+		assert.equal(shortSeg.ok, false);
+		if (!shortSeg.ok) assert.ok(shortSeg.reasonRu.includes("20"));
+
+		// Deterministic pseudo-random noise without periodic ticks
+		const noisy = new Uint8Array(width * height);
+		let seed = 123456789;
+		for (let i = 0; i < noisy.length; i++) {
+			seed = (seed * 1664525 + 1013904223) >>> 0;
+			noisy[i] = 100 + ((seed >>> 24) % 50);
+		}
+		const noiseRes = detectTrgRulerTicks(
+			{ width, height, data: noisy, channels: 1 },
+			{ x: 15, y: 40 },
+			{ x: 180, y: 40 },
+		);
+		assert.equal(noiseRes.ok, false);
+
+		const flat = new Uint8Array(width * height).fill(128);
+		const flatRes = detectTrgRulerTicks(
+			{ width, height, data: flat, channels: 1 },
+			{ x: 15, y: 40 },
+			{ x: 180, y: 40 },
+		);
+		assert.equal(flatRes.ok, false);
+
+		const badCoords = detectTrgRulerTicks(
+			{ width, height, data: clean, channels: 1 },
+			{ x: Number.NaN, y: 40 },
+			{ x: 180, y: 40 },
+		);
+		assert.equal(badCoords.ok, false);
+
+		const truncated = detectTrgRulerTicks(
+			{ width, height, data: new Uint8Array(100), channels: 1 },
+			{ x: 15, y: 40 },
+			{ x: 180, y: 40 },
+		);
+		assert.equal(truncated.ok, false);
 	});
 });

@@ -17,7 +17,10 @@ import { DenteFileDropzone } from "../ui/DenteFileDropzone";
 import { showToast } from "../GlobalToast";
 import { resolveOcclusalPlane } from "./cephalometric/cephalometricEngine";
 import {
+	TRG_MAX_MM_PER_PIXEL,
+	TRG_MIN_MM_PER_PIXEL,
 	calibrateTrgByRulerPoints,
+	detectTrgRulerTicks,
 	validateTrgImageSuitability,
 } from "../radiology/cephModal/trgImageCalibration";
 import {
@@ -124,6 +127,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 }) => {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
+	const imgRef = useRef<HTMLImageElement>(null);
 
 	const [draggingKey, setDraggingKey] = useState<string | null>(null);
 	const [zoom, setZoom] = useState<number>(1);
@@ -146,8 +150,17 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 	const [calibPoint2, setCalibPoint2] = useState<PointCoord>({ x: 453, y: 700 }); // ~333px = 50mm
 	const [calibDistanceMm, setCalibDistanceMm] = useState<number>(50);
 	const [calibErrorRu, setCalibErrorRu] = useState<string | null>(null);
+	const [detectedTicks, setDetectedTicks] = useState<{
+		readonly tickStepPx: number;
+		readonly tickCount: number;
+		readonly confidence01: number;
+	} | null>(null);
 	const [draggingCalib, setDraggingCalib] = useState<"p1" | "p2" | null>(null);
 	const activeObjectUrlRef = useRef<string | null>(null);
+
+	useEffect(() => {
+		setDetectedTicks(null);
+	}, [imageUrl]);
 
 	useEffect(() => {
 		return () => {
@@ -183,10 +196,98 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 			return;
 		}
 		setCalibErrorRu(null);
+		setDetectedTicks(null);
 		if (onScaleChange) {
 			onScaleChange(Math.round(check.mmPerPixel * 10000) / 10000);
 		}
 		showToast(check.summaryRu, "success");
+		setIsCalibrating(false);
+	};
+
+	const handleDetectRulerTicks = () => {
+		const img = imgRef.current;
+		if (!img || !img.naturalWidth || !img.naturalHeight) {
+			const msg = "Сначала дождитесь загрузки снимка ТРГ.";
+			setDetectedTicks(null);
+			setCalibErrorRu(msg);
+			showToast(msg, "warning");
+			return;
+		}
+		const pad = 16;
+		const cropX = Math.max(0, Math.floor(Math.min(calibPoint1.x, calibPoint2.x) - pad));
+		const cropY = Math.max(0, Math.floor(Math.min(calibPoint1.y, calibPoint2.y) - pad));
+		const cropRight = Math.min(img.naturalWidth, Math.ceil(Math.max(calibPoint1.x, calibPoint2.x) + pad));
+		const cropBottom = Math.min(img.naturalHeight, Math.ceil(Math.max(calibPoint1.y, calibPoint2.y) + pad));
+		const cropW = cropRight - cropX;
+		const cropH = cropBottom - cropY;
+		if (cropW < 2 || cropH < 2) {
+			const msg = "Переместите точки линейки внутрь снимка и попробуйте снова.";
+			setDetectedTicks(null);
+			setCalibErrorRu(msg);
+			showToast(msg, "warning");
+			return;
+		}
+
+		const canvas = document.createElement("canvas");
+		canvas.width = cropW;
+		canvas.height = cropH;
+		const ctx = canvas.getContext("2d", { willReadFrequently: true });
+		if (!ctx) {
+			const msg = "Не удалось прочитать область линейки. Настройте масштаб вручную по двум точкам.";
+			setDetectedTicks(null);
+			setCalibErrorRu(msg);
+			showToast(msg, "warning");
+			return;
+		}
+
+		let imageData: ImageData;
+		try {
+			ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+			imageData = ctx.getImageData(0, 0, cropW, cropH);
+		} catch (err: unknown) {
+			logger.warn("[CephalometricCanvas] Unable to read ruler region pixels", err);
+			const msg = "Не удалось прочитать пиксели линейки. Загрузите снимок файлом с диска или укажите масштаб вручную.";
+			setDetectedTicks(null);
+			setCalibErrorRu(msg);
+			showToast(msg, "warning");
+			return;
+		}
+
+		const res = detectTrgRulerTicks(
+			{ width: cropW, height: cropH, data: imageData.data, channels: 4 },
+			{ x: calibPoint1.x - cropX, y: calibPoint1.y - cropY },
+			{ x: calibPoint2.x - cropX, y: calibPoint2.y - cropY },
+		);
+		if (!res.ok) {
+			setDetectedTicks(null);
+			setCalibErrorRu(res.reasonRu);
+			showToast(res.reasonRu, "warning");
+			return;
+		}
+
+		setCalibErrorRu(null);
+		setDetectedTicks({
+			tickStepPx: res.tickStepPx,
+			tickCount: res.tickCount,
+			confidence01: res.confidence01,
+		});
+		const stepLabel = res.tickStepPx.toFixed(1).replace(".", ",");
+		showToast(`Найдено ${res.tickCount} делений · шаг ${stepLabel} пикс.`, "success");
+	};
+
+	const handleApplyDetectedTickAs1Mm = () => {
+		if (!detectedTicks || !Number.isFinite(detectedTicks.tickStepPx) || detectedTicks.tickStepPx <= 0) return;
+		const mmPerPx = 1 / detectedTicks.tickStepPx;
+		if (!Number.isFinite(mmPerPx) || mmPerPx < TRG_MIN_MM_PER_PIXEL || mmPerPx > TRG_MAX_MM_PER_PIXEL) {
+			setCalibErrorRu("Шаг между делениями выходит за допустимый масштаб снимка. Сверьте цену деления линейки.");
+			return;
+		}
+		setCalibErrorRu(null);
+		const rounded = Math.round(mmPerPx * 10000) / 10000;
+		if (onScaleChange) {
+			onScaleChange(rounded);
+		}
+		showToast(`Масштаб: ${rounded.toFixed(3).replace(".", ",")} мм/пикс. (1 деление = 1 мм)`, "success");
 		setIsCalibrating(false);
 	};
 
@@ -505,6 +606,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 					>
 						{/* Изображение рентгенограммы ТРГ */}
 						<img
+							ref={imgRef}
 							src={imageUrl}
 							alt="Боковая телерентгенограмма (ТРГ)"
 							className="absolute inset-0 w-full h-full object-contain pointer-events-none block"
@@ -841,6 +943,29 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 					<div className="font-mono tabular-nums px-1 text-slate-300">
 						{calibPixelDist.toFixed(1)} пикс. → <strong className="text-[#5eead4]">{calculatedScale !== undefined && Number.isFinite(calculatedScale) && calculatedScale > 0 ? `${calculatedScale.toFixed(4)} мм/пикс.` : "—"}</strong>
 					</div>
+					{detectedTicks && (
+						<div
+							role="status"
+							data-testid="ceph-ruler-ticks-result"
+							className="w-full flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2a394a] bg-[#162230] px-2.5 py-1.5 text-[11px] text-slate-200"
+						>
+							<span>
+								Найдено {detectedTicks.tickCount} делений · шаг {detectedTicks.tickStepPx.toFixed(1).replace(".", ",")} пикс.
+							</span>
+							{1 / detectedTicks.tickStepPx >= TRG_MIN_MM_PER_PIXEL && 1 / detectedTicks.tickStepPx <= TRG_MAX_MM_PER_PIXEL && (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									data-testid="ceph-apply-tick-1mm-btn"
+									onClick={handleApplyDetectedTickAs1Mm}
+									className="h-7 min-h-0 px-2 rounded-md text-[11px] !bg-[#0e1620] !border-[#2a394a] !text-[#5eead4]"
+								>
+									Задать как 1 мм
+								</DenteButton>
+							)}
+						</div>
+					)}
 					{calibErrorRu && (
 						<div
 							role="status"
@@ -851,6 +976,17 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 						</div>
 					)}
 					<div className="flex items-center gap-1.5 ml-auto">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							data-testid="ceph-detect-ruler-ticks-btn"
+							onClick={handleDetectRulerTicks}
+							className="h-8 min-h-0 px-2.5 rounded-lg !bg-[#162230] !border-[#2a394a] !text-slate-200 hover:!text-white"
+							title="Найти повторяющиеся риски вдоль проведённого отрезка линейки"
+						>
+							Найти деления
+						</DenteButton>
 						<DenteButton
 							type="button"
 							variant="primary"
@@ -864,7 +1000,11 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 							type="button"
 							variant="secondary"
 							size="sm"
-							onClick={() => setIsCalibrating(false)}
+							onClick={() => {
+								setIsCalibrating(false);
+								setDetectedTicks(null);
+								setCalibErrorRu(null);
+							}}
 							className={`h-8 min-h-0 px-2.5 rounded-lg ${
 								darkroom
 									? "!bg-[#162230] !border-[#2a394a] !text-slate-200"
