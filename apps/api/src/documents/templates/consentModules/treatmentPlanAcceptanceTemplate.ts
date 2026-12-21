@@ -38,7 +38,7 @@ export function fallbackTreatmentPlanAcceptance(document: GeneratedDocument): st
       ${row("Клиническая цель", "заполнить врачом: санация, восстановление функции, эстетика, подготовка к протезированию/имплантации")}
       ${row("Зубы/область", "заполнить по FDI или сегментам")}
       ${row("Ориентировочная стоимость", rub(document.totalAmountRub))}
-      ${row("Срок действия сметы", "указать локальным правилом клиники")}
+      ${row("Срок действия сметы", "указать по правилам клиники")}
     </table>
     <h2>Пациенту объяснено</h2>
     ${checkList([
@@ -46,7 +46,7 @@ export function fallbackTreatmentPlanAcceptance(document: GeneratedDocument): st
 			"альтернативные варианты: наблюдение, терапия, хирургия, ортопедия, ортодонтия, имплантация или отказ",
 			"что стоимость меняется при новых клинических данных, КТ/снимках, осложнениях или изменении выбранных материалов",
 			"какие варианты пациент отклонил и чем это может повлиять на прогноз",
-			"гарантийные условия, ограничения и необходимость контрольных посещений",
+			"гарантийные условия, ограничения и необходимость контрольных осмотров",
 		])}
     <h2>Отклоненные или отложенные варианты</h2>
     <p>______________________________________________________________________________</p>
@@ -55,9 +55,7 @@ export function fallbackTreatmentPlanAcceptance(document: GeneratedDocument): st
 }
 
 export function treatmentPlanAcceptance(document: GeneratedDocument): string {
-	const payload = document.payload?.treatmentPlanAcceptance as
-		| TreatmentPlanAcceptancePayload
-		| undefined;
+	const payload = document.payload?.treatmentPlanAcceptance;
 	if (!payload) {
 		return fallbackTreatmentPlanAcceptance(document);
 	}

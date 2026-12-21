@@ -1,6 +1,5 @@
 import {
 	type GeneratedDocument,
-	type MinorLegalRepresentativeConsentPayload,
 	type Patient,
 } from "@dental/shared";
 import {
@@ -25,14 +24,11 @@ export function minorLegalRepresentativeConsent(
 	document: GeneratedDocument,
 	patient: Patient,
 ): string {
-	const payload = document.payload?.minorLegalRepresentativeConsent as
-		| MinorLegalRepresentativeConsentPayload
-		| undefined;
+	const payload = document.payload?.minorLegalRepresentativeConsent;
 	if (payload) {
 		return `<h2>Согласие законного представителя несовершеннолетнего</h2>
       <div class="notice">
-        Документ фиксирует согласие законного представителя на конкретное стоматологическое вмешательство.
-        Основание: информирование о целях, методах, рисках, альтернативах и предполагаемом результате медицинской помощи.
+        Законный представитель подтверждает согласие на указанное стоматологическое вмешательство после разъяснения целей, методов, рисков, альтернатив и ожидаемого результата.
       </div>
       <table>
         ${row("Несовершеннолетний пациент", `${payload.minorFullName}, дата рождения: ${payload.minorBirthDate}`)}
@@ -72,7 +68,7 @@ export function minorLegalRepresentativeConsent(
 			"полномочия представителя подтверждены",
 			"анамнез ребенка заполнен отдельно: аллергии, лекарства, хронические заболевания, прививки/инфекции по необходимости",
 			"представитель получил объяснение плана лечения, рисков, альтернатив и стоимости",
-			"при необходимости ребенок получил понятное возрасту объяснение процедуры",
+			"ребенку объяснили процедуру по возрасту и состоянию",
 		])}
     ${signatureBlock("Законный представитель", "Администратор/врач")}`;
 }

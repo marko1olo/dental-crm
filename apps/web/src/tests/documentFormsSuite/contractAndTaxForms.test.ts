@@ -22,6 +22,7 @@ import { PersonalDataProcessingConsentForm } from "../../components/documents/fo
 import { PhotoVideoConsentForm } from "../../components/documents/forms/PhotoVideoConsentForm";
 import { ProcedureSpecificConsentForm } from "../../components/documents/forms/ProcedureSpecificConsentForm";
 import { TaxDeductionApplicationForm } from "../../components/documents/forms/TaxDeductionApplicationForm";
+import { DenteSelect } from "../../components/ui/DenteSelect";
 import { DocumentFormSwitch } from "../../components/documents/tabs/DocumentFormSwitch";
 import { AppLogicProvider, type AppLogicContextType } from "../../contexts/AppLogicContext";
 import { DocumentsView } from "../../DocumentsView";
@@ -230,16 +231,56 @@ describe("формы договоров, счетов и налоговых вы
 		);
 		assert.ok(html.includes("Заявление на налоговую справку"));
 		assert.ok(html.includes("Заявитель / налогоплательщик"));
-		for (const option of [
-			...taxApplicationRelationshipOptions,
-			...taxApplicationFormOptions,
-			...taxApplicationDeliveryChannelOptions,
-		]) {
+		assert.equal(
+			(html.match(/aria-haspopup="listbox"/g) ?? []).length,
+			3,
+			"три выпадающих списка формы должны использовать DenteSelect listbox",
+		);
+		assert.ok(
+			taxApplicationRelationshipOptions.some((o) => o.label === "Супруг / супруга"),
+			"в справочнике родства должен быть вариант «Супруг / супруга»",
+		);
+		// DenteSelect renders only the active option label in closed SSR state;
+		// verify each real dictionary wires into the form triggers and renders every option label.
+		for (const [options, name] of [
+			[taxApplicationRelationshipOptions, "родства"],
+			[taxApplicationFormOptions, "формы"],
+			[taxApplicationDeliveryChannelOptions, "канала выдачи"],
+		] as const) {
 			assert.ok(
-				html.includes(option.label),
-				`в заявлении нет варианта «${option.label}»`,
+				options.some((option) => html.includes(option.label)),
+				`активный вариант ${name} из справочника не отображается в форме`,
 			);
+			for (const option of options) {
+				const selectHtml = renderForm(
+					createElement(DenteSelect, {
+						options,
+						value: option.value,
+						onChange: () => {},
+					}),
+				);
+				assert.ok(
+					selectHtml.includes(option.label),
+					`в DenteSelect не отображается вариант ${name} «${option.label}»`,
+				);
+			}
 		}
+		const customHtml = renderForm(
+			createElement(TaxDeductionApplicationForm, {
+				relationshipOptions: taxApplicationRelationshipOptions.map((o) =>
+					o.value === "self" ? { ...o, label: "Проверка живого справочника" } : o,
+				),
+				formOptions: taxApplicationFormOptions,
+				deliveryChannelOptions: taxApplicationDeliveryChannelOptions,
+				normalizeRelationship: normalizedTaxApplicationRelationshipSelect,
+				normalizeForm: normalizedTaxApplicationForm,
+				normalizeDeliveryChannel: normalizedTaxApplicationDeliveryChannel,
+			}),
+		);
+		assert.ok(
+			customHtml.includes("Проверка живого справочника"),
+			"форма должна брать подписи из переданного справочника, а не из заглушки",
+		);
 		assert.ok(
 			html.includes("Перед выдачей будет проверен дубль по тем же расходам"),
 		);
