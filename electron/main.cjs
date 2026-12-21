@@ -192,6 +192,7 @@ async function createWindow() {
 		workstationConfig,
 		startHwAgentOnThinClient: true,
 		argv: process.argv,
+		...(typeof app?.isPackaged === "boolean" ? { isPackaged: app.isPackaged } : {}),
 		onProgress: (progressPayload) => {
 			broadcastToRenderer("dente:startup-progress", progressPayload);
 		},
@@ -245,7 +246,13 @@ async function createWindow() {
 	const postUpdateStatus = await lifecycle.verifyPostUpdateHealthOrRecover({
 		userDataDir,
 		apiBaseUrl: loopback.apiBaseUrl,
-		startManagedBackend: () => ensureEmbeddedBackendStarted({ userDataDir, runtimeConfigPath, argv: process.argv }),
+		startManagedBackend: () =>
+			ensureEmbeddedBackendStarted({
+				userDataDir,
+				runtimeConfigPath,
+				argv: process.argv,
+				...(typeof app?.isPackaged === "boolean" ? { isPackaged: app.isPackaged } : {}),
+			}),
 	});
 	if (postUpdateStatus.status === "verified_ok" || postUpdateStatus.status === "rolled_back") {
 		broadcastToRenderer("dente:update-status", postUpdateStatus);

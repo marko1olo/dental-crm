@@ -8,10 +8,12 @@ const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
 const {
+	PLATFORM_ENV_KEYS_TO_SCRUB,
 	loadSealedAiKeysForServerEnv,
 	resolveAiGatewayEnvDefaults,
 	resolveDesktopAppDataDir,
 	resolveDesktopSttModelsDir,
+	scrubPlatformProviderEnvKeys,
 } = require("./aiSecretsAndConnectivityBridge.cjs");
 const {
 	ensureTargetDatabaseExists,
@@ -36,6 +38,26 @@ const { isThinClientRole } = require("./workstationIdentityBridge.cjs");
 
 const logger = createDesktopLogger("ManagedProcessLifecycle");
 const DEFAULT_API_STARTUP_TIMEOUT_MS = 45_000;
+
+function resolveIsPackagedMode(options = {}) {
+	if (typeof options.isPackaged === "boolean") {
+		return options.isPackaged;
+	}
+	if (typeof options.isDev === "boolean") {
+		return !options.isDev;
+	}
+	try {
+		const electronMod = require("electron");
+		if (typeof electronMod?.app?.isPackaged === "boolean") {
+			return electronMod.app.isPackaged;
+		}
+	} catch (err) {
+		logger.debug("electron.app.isPackaged unavailable outside Electron runtime", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	return String(process.env.NODE_ENV || "").trim().toLowerCase() === "production";
+}
 
 async function ensureManagedPostgresStarted(options = {}, ctx) {
 	const effectiveRole =
@@ -273,12 +295,39 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 	const aiGatewayEnv = resolveAiGatewayEnvDefaults({
 		aiGatewayUrl: options.aiGatewayUrl ?? runtimeConfig.aiGatewayUrl,
 		allowDirectFallback: options.allowDirectFallback ?? runtimeConfig.allowDirectAiFallback,
-		env: process.env,
+		env: options.env ? { ...process.env, ...options.env } : process.env,
 	});
+	const isPackagedMode = resolveIsPackagedMode(options);
+	const allowDirectFallback = aiGatewayEnv.DENTE_AI_ALLOW_DIRECT_FALLBACK === "1";
+
+	// In packaged/production builds, scrub inherited platform provider keys from process.env
+	// unless direct fallback is explicitly enabled. User-entered DPAPI BYOK keys (sealedAiEnv)
+	// remain layered on top below. Dev mode intentionally preserves process.env keys for local testing.
+	let baseEnv;
+	if (isPackagedMode && !allowDirectFallback) {
+		const scrubbed = scrubPlatformProviderEnvKeys(process.env);
+		baseEnv = scrubbed.env;
+		if (scrubbed.scrubbedKeys.length > 0) {
+			logger.info("Scrubbed inherited AI provider env keys from packaged API child process", {
+				scrubbedKeys: scrubbed.scrubbedKeys,
+			});
+		}
+	} else {
+		baseEnv = { ...process.env };
+		const preservedKeys = Object.keys(baseEnv).filter((key) =>
+			PLATFORM_ENV_KEYS_TO_SCRUB.has(key.toUpperCase()),
+		);
+		if (preservedKeys.length > 0) {
+			logger.debug("Preserved AI provider env keys for child API process", {
+				reason: allowDirectFallback ? "allow_direct_fallback_enabled" : "dev_mode",
+				preservedKeys,
+			});
+		}
+	}
 
 	const { memoryProfile } = ctx.configureMemoryGovernor(options);
 	const childEnv = {
-		...process.env,
+		...baseEnv,
 		ELECTRON_RUN_AS_NODE: "1",
 		DENTE_NODE_ROLE: nodeRole,
 		API_HOST: resolvedApiHost,
@@ -467,6 +516,7 @@ async function stopManagedServicesLifecycle(ctx) {
 
 module.exports = {
 	DEFAULT_API_STARTUP_TIMEOUT_MS,
+	resolveIsPackagedMode,
 	ensureManagedPostgresStarted,
 	ensureManagedApiStarted,
 	stopManagedServicesLifecycle,

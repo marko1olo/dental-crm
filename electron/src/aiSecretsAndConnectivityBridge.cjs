@@ -30,7 +30,41 @@ const PROVIDER_ENV_VAR_MAP = {
 	gigachat: "GIGACHAT_API_KEY",
 };
 
-const PLATFORM_ENV_KEYS_TO_SCRUB = new Set(Object.values(PROVIDER_ENV_VAR_MAP));
+const EXTRA_PLATFORM_ENV_KEYS_TO_SCRUB = [
+	"YANDEX_FOLDER_ID",
+	"YANDEX_IAM_TOKEN",
+	"YANDEX_OAUTH_TOKEN",
+	"SALUTESPEECH_API_KEY",
+	"SBER_SALUTESPEECH_AUTH_KEY",
+	"DEEPGRAM_API_KEY",
+	"CLOUDFLARE_API_TOKEN",
+	"DENTAL_SPEECH_POLISH_API_KEY",
+];
+
+const PLATFORM_ENV_KEYS_TO_SCRUB = new Set([
+	...Object.values(PROVIDER_ENV_VAR_MAP),
+	...EXTRA_PLATFORM_ENV_KEYS_TO_SCRUB,
+]);
+
+/**
+ * Removes inherited platform AI/STT provider env vars without mutating sourceEnv.
+ * Matches case-insensitively to prevent Windows lowercase env key leaks when spread into plain objects.
+ */
+function scrubPlatformProviderEnvKeys(sourceEnv = process.env) {
+	const env = {};
+	const scrubbedKeys = [];
+	if (!sourceEnv || typeof sourceEnv !== "object") {
+		return { env, scrubbedKeys };
+	}
+	for (const [key, value] of Object.entries(sourceEnv)) {
+		if (PLATFORM_ENV_KEYS_TO_SCRUB.has(key.toUpperCase())) {
+			scrubbedKeys.push(key);
+			continue;
+		}
+		env[key] = value;
+	}
+	return { env, scrubbedKeys };
+}
 
 function isDirectByokFallbackAllowed(options = {}) {
 	const raw =
@@ -387,6 +421,7 @@ function createOnlineManifestSyncWatcher(options = {}) {
 module.exports = {
 	AI_KEYS_FILE_NAME,
 	PLATFORM_ENV_KEYS_TO_SCRUB,
+	scrubPlatformProviderEnvKeys,
 	isDirectByokFallbackAllowed,
 	resolveAiGatewayEnvDefaults,
 	scrubSecretLikeText,

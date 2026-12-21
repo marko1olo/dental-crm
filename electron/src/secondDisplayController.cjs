@@ -55,7 +55,10 @@ function getAvailableDisplaysSafe(electronScreen) {
 			bounds: d.bounds,
 			isPrimary: primary ? d.id === primary.id : false,
 		}));
-	} catch {
+	} catch (err) {
+		logger.warn("Failed to enumerate available displays", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return [];
 	}
 }

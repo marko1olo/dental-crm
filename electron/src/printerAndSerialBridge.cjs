@@ -456,8 +456,11 @@ async function printRawSpoolerBytes(
 	} finally {
 		try {
 			if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
-		} catch {
-			// Best effort temp cleanup
+		} catch (unlinkErr) {
+			logger.debug("Failed to remove temporary RAW print spool file", {
+				tempFile,
+				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+			});
 		}
 	}
 }

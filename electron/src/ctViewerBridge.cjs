@@ -139,8 +139,10 @@ async function extractCtZipForExternalViewer(zipPath) {
 				finished = true;
 				try {
 					zipfile.close();
-				} catch {
-					// Already closed by yauzl
+				} catch (closeErr) {
+					logger.debug("CT ZIP handle already closed", {
+						error: closeErr instanceof Error ? closeErr.message : String(closeErr),
+					});
 				}
 				if (err) reject(err);
 				else resolve();

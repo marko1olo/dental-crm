@@ -172,8 +172,11 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 		try {
 			if (fs.existsSync(eFilePath)) fs.unlinkSync(eFilePath);
 			if (fs.existsSync(pFilePath)) fs.unlinkSync(pFilePath);
-		} catch {
-			// Best effort cleanup before invoking sb_pilot
+		} catch (cleanupErr) {
+			logger.warn("Failed to remove stale sb_pilot result file before transaction", {
+				workDir,
+				error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+			});
 		}
 
 		const execFn = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
@@ -358,7 +361,11 @@ async function executeTbankSmartPosCommand(command, config = {}) {
 		let parsed = {};
 		try {
 			parsed = JSON.parse(res.body || "{}");
-		} catch {
+		} catch (parseErr) {
+			logger.warn("Failed to parse T-Bank SmartPOS JSON response", {
+				statusCode: res.statusCode,
+				error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+			});
 			parsed = {};
 		}
 		const approved = res.statusCode < 400 && parsed.approved === true;
