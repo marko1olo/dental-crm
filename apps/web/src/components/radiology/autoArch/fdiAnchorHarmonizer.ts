@@ -1,6 +1,12 @@
 /**
  * DENTE CRM — CBCT FDI Dental Arch Anchor Fitting & Harmonization
  * Standards: DICOM Part 3, FDI Two-Digit Notation (11..48), Mandate 8b (<= 120 lines).
+ *
+ * Uses Oraxis CT 0.4.9 (`core/arch.pyd`: `_smooth`, `_front_fade`) masked Gaussian smoothing
+ * and raised-cosine anterior attenuation:
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Vladislav Fisenko, Yuri Ponyk)
+ * License SHA-256: af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5
  */
 
 import {
@@ -8,6 +14,7 @@ import {
 	DEFAULT_MANDIBULAR_ARCH_ANCHORS,
 	DEFAULT_MAXILLARY_ARCH_ANCHORS,
 } from "../dentalCurveEngine";
+import { applyFrontArchFade, smoothMasked1D } from "../archSpline/cbctArchCatmullRomSpline";
 import type { CbctHuCalibrationResult } from "../cbctAutoArchTypes";
 import { sampleMipHUContinuous } from "../cbctAutoArchTypes";
 import type { MipSlabRef } from "./polarRayTracer";
@@ -239,11 +246,34 @@ export function detectDentalArchCentroids(
 		}
 	}
 
-	// 1D Gaussian Smoothing
+	// Masked 1D Gaussian Smoothing (Oraxis `_smooth`) + raised-cosine front-arch fade (`_front_fade`):
+	// prevents missing distal 7-8 molar rays from pulling arch ends inward, while damping incisor jitter.
+	const rawSignalMask = detailedRays.map((dr, i) => {
+		if (dr.hasBoneSignal) return true;
+		if (allowSymmetry && jawCenter.archSpanXMm >= 44) {
+			const oppIdx = lastSpecIdx - i;
+			if (detailedRays[oppIdx]?.hasBoneSignal) return true;
+		}
+		return false;
+	});
+	const hasAnyValidMask = rawSignalMask.some(Boolean);
+	const smoothMask = hasAnyValidMask ? rawSignalMask : symRadii.map(() => true);
+	const maskedBase = smoothMasked1D(symRadii, smoothMask, 0.72);
+	const maskedFront = allowSymmetry && jawCenter.archSpanXMm >= 44
+		? smoothMasked1D(symRadii, smoothMask, 1.8)
+		: maskedBase;
 	const smoothedRadii = symRadii.map((cur, i) => {
-		const prev = symRadii[Math.max(0, i - 1)] ?? cur;
-		const next = symRadii[Math.min(symRadii.length - 1, i + 1)] ?? cur;
-		return 0.2 * prev + 0.6 * cur + 0.2 * next;
+		const baseVal = Number.isFinite(maskedBase[i]) ? (maskedBase[i] ?? cur) : cur;
+		if (!allowSymmetry || jawCenter.archSpanXMm < 44) {
+			return baseVal;
+		}
+		const spec = specs[i];
+		const distFromMidlineMm = spec ? Math.abs(baseVal * Math.cos(spec.angleRad)) : 30;
+		const fade = applyFrontArchFade(distFromMidlineMm, 10, 30);
+		if (fade <= 0) return baseVal;
+		const frontVal = Number.isFinite(maskedFront[i]) ? (maskedFront[i] ?? baseVal) : baseVal;
+		const blend = 0.65 * fade;
+		return baseVal * (1 - blend) + frontVal * blend;
 	});
 
 	const marginMm = 1.5;
@@ -304,12 +334,14 @@ export function detectDentalArchCentroids(
 				let bestX = posX;
 				let bestY = posY;
 				const rayAngle = spec.angleRad;
-				for (let dr = -10.0; dr <= 10.0; dr += 0.5) {
+				const isAnteriorBilateral = allowSymmetry && jawCenter.archSpanXMm >= 44 && i >= 6 && i <= 9;
+				const maxVoidSearchMm = isAnteriorBilateral ? 3.5 : 10.0;
+				for (let dr = -maxVoidSearchMm; dr <= maxVoidSearchMm; dr += 0.5) {
 					const cx = posX - dr * Math.cos(rayAngle);
 					const cy = posY + jawCenter.anteriorSignY * dr * Math.sin(rayAngle);
 					if (cx < jawCenter.fovMinX + 1 || cx > jawCenter.fovMaxX - 1 || cy < jawCenter.fovMinY + 1 || cy > jawCenter.fovMaxY - 1) continue;
 					const rawSample = sampleMipHUContinuous(mip, cx, cy);
-					if (rawSample <= -450) continue;
+					if (rawSample <= -450 || rawSample >= titaniumGuardHu) continue;
 					const capped = Math.min(rawSample, metalCap);
 					const score = (capped >= 150 ? 600 : 100) + Math.min(400, capped) - Math.abs(dr) * 35;
 					if (score > bestInFovScore || (score === bestInFovScore && Math.abs(dr) < bestDist)) {

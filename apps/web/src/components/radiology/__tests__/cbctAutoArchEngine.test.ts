@@ -7,6 +7,9 @@ import {
 	sampleMipHUContinuous,
 	detectDentalArchCentroids,
 	autoDetectDentalArch,
+	smoothMasked1D,
+	applyFrontArchFade,
+	sampleCentripetalCatmullRomArch,
 } from "../cbctAutoArchEngine";
 import { buildArchAngleSpecs } from "../autoArch/fdiAnchorHarmonizer";
 import {
@@ -428,6 +431,205 @@ describe("CBCT Auto-Arch Mathematical Engine Suite", () => {
 				assert.equal(run1.splinePointsMm[i]!.x, run2.splinePointsMm[i]!.x);
 				assert.equal(run1.splinePointsMm[i]!.y, run2.splinePointsMm[i]!.y);
 			}
+		});
+	});
+
+	describe("6. Oraxis MIT Arch Port: smoothMasked1D, applyFrontArchFade & Centripetal Catmull-Rom", () => {
+		it("smoothMasked1D preserves distal 7-8 molar edges without pulling toward zero/center", () => {
+			assert.deepEqual(smoothMasked1D([], [], 1.0), []);
+
+			const distalMissing = smoothMasked1D(
+				[30, 30, 30, 0, 0],
+				[true, true, true, false, false],
+				1.2,
+			);
+			for (const val of distalMissing) {
+				assert.ok(Math.abs(val - 30) < 1e-6, `Masked edge must stay at 30 without zero pull, got ${val}`);
+			}
+
+			// Interior NaN / Infinity gap masked out cleanly
+			const withGap = smoothMasked1D(
+				[28, 28, Number.NaN, Number.POSITIVE_INFINITY, 28, 28],
+				[true, true, true, true, true, true],
+				1.5,
+			);
+			for (const val of withGap) {
+				assert.ok(Number.isFinite(val) && Math.abs(val - 28) < 1e-6, `Expected 28 across NaN/Inf gap, got ${val}`);
+			}
+
+			// All-masked returns NaN cleanly (den <= 0.001 guard)
+			const allInvalid = smoothMasked1D([10, 20, 30], [false, false, false], 1.0);
+			for (const val of allInvalid) {
+				assert.equal(Number.isNaN(val), true);
+			}
+
+			// Non-positive sigma falls back to masked identity
+			const sigmaZero = smoothMasked1D([12, 24, 36], [true, false, true], 0);
+			assert.equal(sigmaZero[0], 12);
+			assert.equal(Number.isNaN(sigmaZero[1]), true);
+			assert.equal(sigmaZero[2], 36);
+		});
+
+		it("applyFrontArchFade produces symmetric raised-cosine decay across 10..30 mm", () => {
+			assert.equal(applyFrontArchFade(0), 1);
+			assert.equal(applyFrontArchFade(10), 1);
+			assert.equal(applyFrontArchFade(-8), 1);
+			assert.equal(applyFrontArchFade(30), 0);
+			assert.equal(applyFrontArchFade(45), 0);
+			assert.equal(applyFrontArchFade(-35), 0);
+			assert.ok(Math.abs(applyFrontArchFade(20) - 0.5) < 1e-9);
+			assert.ok(applyFrontArchFade(15) > applyFrontArchFade(20));
+			assert.ok(applyFrontArchFade(20) > applyFrontArchFade(25));
+			assert.equal(applyFrontArchFade(Number.NaN), 0);
+			assert.equal(applyFrontArchFade(Number.POSITIVE_INFINITY), 0);
+			assert.equal(applyFrontArchFade(5, 20, 10), 1);
+			assert.equal(applyFrontArchFade(25, 20, 10), 0);
+		});
+
+		it("sampleCentripetalCatmullRomArch avoids loops/overshoot on narrow V-arch and handles duplicate/NaN points", () => {
+			const vPts = [
+				{ x: -28, y: 0 },
+				{ x: -22, y: -26 },
+				{ x: -5, y: -52 },
+				{ x: -0.6, y: -56.5 },
+				{ x: 0.6, y: -56.5 },
+				{ x: 5, y: -52 },
+				{ x: 22, y: -26 },
+				{ x: 28, y: 0 },
+			];
+			const vSpline = sampleCentripetalCatmullRomArch(vPts, 12, 0.5);
+			assert.ok(vSpline.length > 50);
+
+			let maxCurv = 0;
+			for (let i = 1; i < vSpline.length - 1; i++) {
+				const a = vSpline[i - 1]!;
+				const b = vSpline[i]!;
+				const c = vSpline[i + 1]!;
+				const lab = Math.hypot(b.x - a.x, b.y - a.y);
+				const lbc = Math.hypot(c.x - b.x, c.y - b.y);
+				const lac = Math.hypot(c.x - a.x, c.y - a.y);
+				if (lab < 1e-4 || lbc < 1e-4 || lac < 1e-4) continue;
+				const area2 = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+				const k = area2 / (lab * lbc * lac);
+				if (k > maxCurv) maxCurv = k;
+			}
+			assert.ok(maxCurv < 2.0, `Centripetal V-arch curvature must stay low (< 2.0), got ${maxCurv.toFixed(4)}`);
+
+			const apexY = Math.min(...vSpline.map((p) => p.y));
+			assert.ok(-56.5 - apexY < 0.25, `Centripetal V-arch overshoot must stay < 0.25 mm, got ${(-56.5 - apexY).toFixed(3)} mm`);
+
+			// Self-intersection check
+			const segIntersect = (
+				a: { x: number; y: number },
+				b: { x: number; y: number },
+				c: { x: number; y: number },
+				d: { x: number; y: number },
+			): boolean => {
+				const o = (p: { x: number; y: number }, q: { x: number; y: number }, r: { x: number; y: number }) =>
+					(q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+				return o(a, b, c) * o(a, b, d) < -1e-9 && o(c, d, a) * o(c, d, b) < -1e-9;
+			};
+			for (let i = 0; i < vSpline.length - 1; i++) {
+				for (let j = i + 2; j < vSpline.length - 1; j++) {
+					assert.equal(
+						segIntersect(vSpline[i]!, vSpline[i + 1]!, vSpline[j]!, vSpline[j + 1]!),
+						false,
+						`Self-intersection detected between segments ${i} and ${j}`,
+					);
+				}
+			}
+
+			// Duplicate & near-coincident points (dt === 0 guard) + NaN/Infinity inputs
+			const degenerates = sampleCentripetalCatmullRomArch([
+				{ x: Number.NaN, y: 0 },
+				{ x: 0, y: 0 },
+				{ x: 0, y: 0 },
+				{ x: 1e-8, y: -1e-8 },
+				{ x: 10, y: 5 },
+				{ x: 10, y: 5 },
+				{ x: Number.POSITIVE_INFINITY, y: 3 },
+				{ x: 20, y: 0 },
+			], 6, 0.5);
+			assert.ok(degenerates.length >= 12);
+			for (const p of degenerates) {
+				assert.equal(Number.isFinite(p.x), true);
+				assert.equal(Number.isFinite(p.y), true);
+			}
+
+			// Custom chordal alpha & NaN alpha fallback
+			const chordal = sampleCentripetalCatmullRomArch(
+				[{ x: 0, y: 0 }, { x: 10, y: -10 }, { x: 20, y: 0 }],
+				4,
+				0.75,
+			);
+			const fallbackAlpha = sampleCentripetalCatmullRomArch(
+				[{ x: 0, y: 0 }, { x: 10, y: -10 }, { x: 20, y: 0 }],
+				4,
+				Number.NaN,
+			);
+			assert.equal(chordal.length, 9);
+			assert.equal(fallbackAlpha.length, 9);
+			assert.deepEqual(sampleCentripetalCatmullRomArch([]), []);
+			assert.deepEqual(sampleCentripetalCatmullRomArch([{ x: 3.126, y: -4.5 }]), [{ x: 3.13, y: -4.5 }]);
+			assert.equal(sampleCentripetalCatmullRomArch([{ x: 0, y: 0 }, { x: 10, y: 0 }], 4).length, 5);
+		});
+
+		it("damps severe frontal metal spike (7000 HU on 41) without bending distal molar ends", () => {
+			const volume = createEmptyCbctVolume(180, 180, 60, 0.5, -1000);
+			(volume as { originMm: { x: number; y: number; z: number } }).originMm = { x: -45, y: -75, z: -15 };
+			const data = volume.data!;
+			const sliceVox = 180 * 180;
+
+			for (const a of DEFAULT_MANDIBULAR_ARCH_ANCHORS) {
+				let y = a.positionMm.y;
+				let hu = 2800;
+				if (a.toothFdi === "41") {
+					y -= 4.5;
+					hu = 7000;
+				}
+				if (a.toothFdi === "31") {
+					y += 2.5;
+				}
+				const vox = worldMmToVoxel({ x: a.positionMm.x, y, z: -10 }, volume);
+				for (let dz = -1; dz <= 1; dz++) {
+					for (let dy = -2; dy <= 2; dy++) {
+						for (let dx = -2; dx <= 2; dx++) {
+							const x = vox.x + dx;
+							const yy = vox.y + dy;
+							const z = vox.z + dz;
+							if (x >= 0 && x < 180 && yy >= 0 && yy < 180 && z >= 0 && z < 60) {
+								data[z * sliceVox + yy * 180 + x] = hu;
+							}
+						}
+					}
+				}
+			}
+
+			const curve = autoDetectDentalArch(volume, "mandible");
+			const a41 = curve.anchors.find((a) => a.toothFdi === "41")!;
+			const a31 = curve.anchors.find((a) => a.toothFdi === "31")!;
+			const a48 = curve.anchors.find((a) => a.toothFdi === "48")!;
+			const a38 = curve.anchors.find((a) => a.toothFdi === "38")!;
+
+			const frontDeltaY = Math.abs(a41.positionMm.y - a31.positionMm.y);
+			assert.ok(frontDeltaY < 2.5, `Frontal metal spike must be damped (< 2.5 mm delta), got ${frontDeltaY.toFixed(2)} mm`);
+			assert.ok(Math.abs(a48.positionMm.x - -28) < 2.0, `Right molar end 48 must not pull inward, got x=${a48.positionMm.x}`);
+			assert.ok(Math.abs(a38.positionMm.x - 28) < 2.0, `Left molar end 38 must not pull inward, got x=${a38.positionMm.x}`);
+
+			let maxCurv = 0;
+			for (let i = 1; i < curve.splinePointsMm.length - 1; i++) {
+				const a = curve.splinePointsMm[i - 1]!;
+				const b = curve.splinePointsMm[i]!;
+				const c = curve.splinePointsMm[i + 1]!;
+				const lab = Math.hypot(b.x - a.x, b.y - a.y);
+				const lbc = Math.hypot(c.x - b.x, c.y - b.y);
+				const lac = Math.hypot(c.x - a.x, c.y - a.y);
+				if (lab < 1e-4 || lbc < 1e-4 || lac < 1e-4) continue;
+				const area2 = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+				const k = area2 / (lab * lbc * lac);
+				if (k > maxCurv) maxCurv = k;
+			}
+			assert.ok(maxCurv < 0.3, `Spline maxCurvature must stay smooth (< 0.3), got ${maxCurv.toFixed(4)}`);
 		});
 	});
 });

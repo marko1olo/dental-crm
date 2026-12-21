@@ -8,7 +8,19 @@
  * 3. "square_u" (wide square/U-shaped arch)
  * 4. "edentulous_atrophic" (0 teeth / severe alveolar ridge atrophy: 2-tier ridge fallback
  *    + posterior cervical spine filter y > 0.72 * H + 7..9 cubic B-spline control points)
+ *
+ * Re-exports Oraxis CT 0.4.9 arch smoothing helpers (`smoothMasked1D`, `applyFrontArchFade`,
+ * `sampleCentripetalCatmullRomArch`):
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Vladislav Fisenko, Yuri Ponyk)
+ * License SHA-256: af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5
  */
+
+export {
+	smoothMasked1D,
+	applyFrontArchFade,
+	sampleCentripetalCatmullRomArch,
+} from "./archSpline/cbctArchCatmullRomSpline";
 
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import type { Point2D } from "./cbctCaliperNerveMath";

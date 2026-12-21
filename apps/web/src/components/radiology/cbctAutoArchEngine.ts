@@ -2,6 +2,11 @@
  * DENTE CRM — CBCT Auto-Arch Mathematical Engine (Facade)
  * Standards: DICOM Part 3, Misch CE, Buser, FDI Two-Digit Notation (11..48)
  * Mandate 8b: Декомпозиция монолитов (строго <= 120 строк).
+ *
+ * Re-exports Oraxis CT 0.4.9 (`core/arch.pyd`) smoothing & centripetal Catmull-Rom helpers:
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Vladislav Fisenko, Yuri Ponyk)
+ * License SHA-256: af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5
  */
 
 import type { CbctVoxelVolume } from "./cbctMprMath";
@@ -41,6 +46,9 @@ export {
 	detectAutoArchSplineV2,
 	classifyArchFormGeometry4,
 	sampleCubicBSplineArch,
+	sampleCentripetalCatmullRomArch,
+	smoothMasked1D,
+	applyFrontArchFade,
 	extractSpineFilteredRidgeControlPoints,
 	type ArchFormGeometry4,
 	type AutoArchSplineV2Result,
