@@ -16,7 +16,7 @@
 	justify-content: center;
 	padding: 16px;
 	box-sizing: border-box;
-	max-height: none !important;
+	max-height: none;
 	height: 100vh;
 	width: 100vw;
 }
@@ -168,35 +168,35 @@
 
 /* 3.1 Кнопки хирургических экспресс-протоколов (быстрый выбор) */
 .implant-preset-btn {
-	height: auto !important;
-	min-height: 60px !important;
-	padding: 10px 12px !important;
-	display: flex !important;
-	flex-direction: column !important;
-	justify-content: center !important;
-	align-items: flex-start !important;
-	gap: 4px !important;
-	white-space: normal !important;
-	line-height: 1.3 !important;
-	box-sizing: border-box !important;
-	text-align: left !important;
-	border-radius: 12px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	cursor: pointer !important;
-	transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+	height: auto;
+	min-height: 60px;
+	padding: 10px 12px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 4px;
+	white-space: normal;
+	line-height: 1.3;
+	box-sizing: border-box;
+	text-align: left;
+	border-radius: 12px;
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
+	cursor: pointer;
+	transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .implant-preset-btn:hover {
-	border-color: var(--primary) !important;
-	background: var(--paper-soft) !important;
+	border-color: var(--primary);
+	background: var(--paper-soft);
 }
 
 .implant-preset-btn.active,
 .implant-preset-btn-standard {
-	border-color: var(--primary) !important;
-	box-shadow: 0 0 0 1px var(--primary) !important;
+	border-color: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary);
 }
 
 /* 4. Тулбар брендов и системы */
@@ -277,42 +277,42 @@
 /* 7. APPLE HIG MOBILE BOTTOM SHEET (Экраны <= 768px, 390x844) */
 @media (max-width: 768px) {
 	.implant-passport-modal-backdrop {
-		position: fixed !important;
-		inset: 0 !important;
-		top: 0 !important;
-		left: 0 !important;
-		right: 0 !important;
-		bottom: 0 !important;
-		width: 100vw !important;
-		height: 100vh !important;
-		height: 100dvh !important;
-		max-height: none !important;
-		display: flex !important;
-		flex-direction: column !important;
-		justify-content: flex-end !important;
-		align-items: stretch !important;
-		padding: 0 !important;
-		overflow: hidden !important;
-		z-index: 100 !important;
+		position: fixed;
+		inset: 0;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		width: 100vw;
+		height: 100vh;
+		height: 100dvh;
+		max-height: none;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		align-items: stretch;
+		padding: 0;
+		overflow: hidden;
+		z-index: 100;
 	}
 
 	.implant-passport-card-container {
-		width: 100vw !important;
-		max-width: 100vw !important;
+		width: 100vw;
+		max-width: 100vw;
 		height: auto;
-		max-height: 90vh !important;
-		max-height: 90dvh !important;
-		border-radius: 24px 24px 0 0 !important;
-		border-bottom: none !important;
-		border-left: none !important;
-		border-right: none !important;
-		box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4) !important;
+		max-height: 90vh;
+		max-height: 90dvh;
+		border-radius: 24px 24px 0 0;
+		border-bottom: none;
+		border-left: none;
+		border-right: none;
+		box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4);
 		animation: implantSheetSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 		overflow: hidden;
-		margin: 0 !important;
-		display: flex !important;
-		flex-direction: column !important;
-		min-height: 0 !important;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
 	}
 
 	@keyframes implantSheetSlideUp {
@@ -368,7 +368,7 @@
 
 	.implant-btn-text-hide-mobile,
 	.implant-desktop-only {
-		display: none !important;
+		display: none;
 	}
 
 	.implant-passport-content {

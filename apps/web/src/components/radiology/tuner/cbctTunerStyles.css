@@ -91,19 +91,19 @@
 .cbct-dark-cockpit input[type="range"],
 [data-cbct-cockpit="true"] input[type="range"],
 [data-testid="cbct-tuner-playground"] input[type="range"] {
-	-webkit-appearance: none !important;
-	appearance: none !important;
-	width: 100% !important;
-	background: transparent !important;
-	background-color: transparent !important;
-	border: none !important;
-	outline: none !important;
-	margin: 0 !important;
-	padding: 0 !important;
-	cursor: pointer !important;
-	min-height: 44px !important;
-	height: 44px !important;
-	touch-action: pan-y !important;
+	-webkit-appearance: none;
+	appearance: none;
+	width: 100%;
+	background: transparent;
+	background-color: transparent;
+	border: none;
+	outline: none;
+	margin: 0;
+	padding: 0;
+	cursor: pointer;
+	min-height: 44px;
+	height: 44px;
+	touch-action: pan-y;
 }
 
 /* --- WebKit / Blink (Chrome, Safari, Edge, Android WebView) Track --- */
@@ -112,14 +112,14 @@
 .cbct-dark-cockpit input[type="range"]::-webkit-slider-runnable-track,
 [data-cbct-cockpit="true"] input[type="range"]::-webkit-slider-runnable-track,
 [data-testid="cbct-tuner-playground"] input[type="range"]::-webkit-slider-runnable-track {
-	width: 100% !important;
-	height: 6px !important;
-	background: #18181b !important;
-	border: 1px solid #27272a !important;
-	border-radius: 3px !important;
-	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7) !important;
-	cursor: pointer !important;
-	transition: background-color 0.15s ease, border-color 0.15s ease !important;
+	width: 100%;
+	height: 6px;
+	background: #18181b;
+	border: 1px solid #27272a;
+	border-radius: 3px;
+	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 /* --- Firefox (Gecko) Track --- */
@@ -128,14 +128,14 @@
 .cbct-dark-cockpit input[type="range"]::-moz-range-track,
 [data-cbct-cockpit="true"] input[type="range"]::-moz-range-track,
 [data-testid="cbct-tuner-playground"] input[type="range"]::-moz-range-track {
-	width: 100% !important;
-	height: 6px !important;
-	background: #18181b !important;
-	border: 1px solid #27272a !important;
-	border-radius: 3px !important;
-	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7) !important;
-	cursor: pointer !important;
-	transition: background-color 0.15s ease, border-color 0.15s ease !important;
+	width: 100%;
+	height: 6px;
+	background: #18181b;
+	border: 1px solid #27272a;
+	border-radius: 3px;
+	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 /* --- WebKit / Blink Base Thumb (Cyan 400 default) --- */
@@ -144,17 +144,17 @@
 .cbct-dark-cockpit input[type="range"]::-webkit-slider-thumb,
 [data-cbct-cockpit="true"] input[type="range"]::-webkit-slider-thumb,
 [data-testid="cbct-tuner-playground"] input[type="range"]::-webkit-slider-thumb {
-	-webkit-appearance: none !important;
-	appearance: none !important;
-	height: 18px !important;
-	width: 18px !important;
-	border-radius: 50% !important;
-	background: #22d3ee !important;
-	border: 2px solid #083344 !important;
-	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
-	cursor: pointer !important;
-	margin-top: -6px !important; /* Центрирование: (6px трек - 18px thumb) / 2 = -6px */
-	transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease !important;
+	-webkit-appearance: none;
+	appearance: none;
+	height: 18px;
+	width: 18px;
+	border-radius: 50%;
+	background: #22d3ee;
+	border: 2px solid #083344;
+	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
+	cursor: pointer;
+	margin-top: -6px; /* Центрирование: (6px трек - 18px thumb) / 2 = -6px */
+	transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
 }
 
 /* --- Firefox Base Thumb --- */
@@ -164,110 +164,110 @@
 [data-cbct-cockpit="true"] input[type="range"]::-moz-range-thumb,
 [data-testid="cbct-tuner-playground"] input[type="range"]::-moz-range-thumb,
 [data-testid="cbct-studio-modal"] input[type="range"]::-moz-range-thumb {
-	height: 18px !important;
-	width: 18px !important;
-	border-radius: 50% !important;
-	background: #22d3ee !important;
-	border: 2px solid #083344 !important;
-	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
-	cursor: pointer !important;
-	transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease !important;
+	height: 18px;
+	width: 18px;
+	border-radius: 50%;
+	background: #22d3ee;
+	border: 2px solid #083344;
+	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
+	cursor: pointer;
+	transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
 }
 
 /* ── 4. COLOR ACCENTS FOR CLINICAL METRICS ────────────────── */
 /* Cyan (Z-Slice, Window Width, Window Level) */
 .cbct-slider--cyan::-webkit-slider-thumb {
-	background: #22d3ee !important;
-	border-color: #083344 !important;
-	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #22d3ee;
+	border-color: #083344;
+	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .cbct-slider--cyan::-moz-range-thumb {
-	background: #22d3ee !important;
-	border-color: #083344 !important;
-	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #22d3ee;
+	border-color: #083344;
+	box-shadow: 0 0 10px rgba(6, 182, 212, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 /* Amber (Gamma) */
 .cbct-slider--amber::-webkit-slider-thumb {
-	background: #fbbf24 !important;
-	border-color: #451a03 !important;
-	box-shadow: 0 0 10px rgba(245, 158, 11, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #fbbf24;
+	border-color: #451a03;
+	box-shadow: 0 0 10px rgba(245, 158, 11, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .cbct-slider--amber::-moz-range-thumb {
-	background: #fbbf24 !important;
-	border-color: #451a03 !important;
-	box-shadow: 0 0 10px rgba(245, 158, 11, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #fbbf24;
+	border-color: #451a03;
+	box-shadow: 0 0 10px rgba(245, 158, 11, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 /* Emerald (Soft-Knee Enamel Ceiling) */
 .cbct-slider--emerald::-webkit-slider-thumb {
-	background: #34d399 !important;
-	border-color: #064e3b !important;
-	box-shadow: 0 0 10px rgba(16, 185, 129, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #34d399;
+	border-color: #064e3b;
+	box-shadow: 0 0 10px rgba(16, 185, 129, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .cbct-slider--emerald::-moz-range-thumb {
-	background: #34d399 !important;
-	border-color: #064e3b !important;
-	box-shadow: 0 0 10px rgba(16, 185, 129, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #34d399;
+	border-color: #064e3b;
+	box-shadow: 0 0 10px rgba(16, 185, 129, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 /* Blue (Air Cutoff HU) */
 .cbct-slider--blue::-webkit-slider-thumb {
-	background: #60a5fa !important;
-	border-color: #172554 !important;
-	box-shadow: 0 0 10px rgba(59, 130, 246, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #60a5fa;
+	border-color: #172554;
+	box-shadow: 0 0 10px rgba(59, 130, 246, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .cbct-slider--blue::-moz-range-thumb {
-	background: #60a5fa !important;
-	border-color: #172554 !important;
-	box-shadow: 0 0 10px rgba(59, 130, 246, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #60a5fa;
+	border-color: #172554;
+	box-shadow: 0 0 10px rgba(59, 130, 246, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 /* Purple (Thickness & Slab) */
 .cbct-slider--purple::-webkit-slider-thumb {
-	background: #c084fc !important;
-	border-color: #3b0764 !important;
-	box-shadow: 0 0 10px rgba(168, 85, 247, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #c084fc;
+	border-color: #3b0764;
+	box-shadow: 0 0 10px rgba(168, 85, 247, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .cbct-slider--purple::-moz-range-thumb {
-	background: #c084fc !important;
-	border-color: #3b0764 !important;
-	box-shadow: 0 0 10px rgba(168, 85, 247, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #c084fc;
+	border-color: #3b0764;
+	box-shadow: 0 0 10px rgba(168, 85, 247, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 /* Teal (Doctor CBCT Defaults) */
 .cbct-slider--teal::-webkit-slider-thumb {
-	background: #2dd4bf !important;
-	border-color: #042f2e !important;
-	box-shadow: 0 0 10px rgba(20, 184, 166, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #2dd4bf;
+	border-color: #042f2e;
+	box-shadow: 0 0 10px rgba(20, 184, 166, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .cbct-slider--teal::-moz-range-thumb {
-	background: #2dd4bf !important;
-	border-color: #042f2e !important;
-	box-shadow: 0 0 10px rgba(20, 184, 166, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+	background: #2dd4bf;
+	border-color: #042f2e;
+	box-shadow: 0 0 10px rgba(20, 184, 166, 0.6), 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 /* ── 5. HOVER & ACTIVE TOUCH STATES ───────────────────────── */
 .cbct-slider:hover::-webkit-slider-thumb,
 .cbct-mpr-range-slider:hover::-webkit-slider-thumb,
 .cbct-dark-cockpit input[type="range"]:hover::-webkit-slider-thumb {
-	transform: scale(1.15) !important;
+	transform: scale(1.15);
 }
 
 .cbct-slider:active::-webkit-slider-thumb,
 .cbct-mpr-range-slider:active::-webkit-slider-thumb,
 .cbct-dark-cockpit input[type="range"]:active::-webkit-slider-thumb {
-	transform: scale(1.25) !important;
+	transform: scale(1.25);
 }
 
 .cbct-slider:hover::-moz-range-thumb,
 .cbct-mpr-range-slider:hover::-moz-range-thumb,
 .cbct-dark-cockpit input[type="range"]:hover::-moz-range-thumb {
-	transform: scale(1.15) !important;
+	transform: scale(1.15);
 }
 
 .cbct-slider:active::-moz-range-thumb,
 .cbct-mpr-range-slider:active::-moz-range-thumb,
 .cbct-dark-cockpit input[type="range"]:active::-moz-range-thumb {
-	transform: scale(1.25) !important;
+	transform: scale(1.25);
 }

@@ -52,53 +52,42 @@
 }
 
 .topbar-selectors {
-	display: flex !important;
-	align-items: center !important;
-	gap: 8px !important;
-	flex-shrink: 0 !important;
-	margin-right: 8px !important;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+	margin-right: 8px;
 }
 
 /* -------------------------------------------------------------------------
-   3. THE SINGLE-FOCUS LAW: EXACTLY ONE PRIMARY CTA IN TOPBAR (+ Запись)
-   Strictly single primary action with accent fill.
-   All neighboring controls are secondary/ghost buttons with uniform 32px height.
+   3. TOPBAR RIGHT ISLAND ACTIONS
+   Booking button uses calm Secondary/Soft-Accent DenteButton (h-9 / 36px PC, >=44px mobile)
+   so each workspace view retains strictly 1 Primary CTA.
    ------------------------------------------------------------------------- */
 .topbar .top-actions {
-	display: flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	flex-shrink: 0 !important;
-	min-width: max-content !important;
-	margin-left: auto !important;
-	position: relative !important;
-}
-
-@media (max-width: 1680px) {
-	.topbar .top-actions .doctor-shift-cockpit-button,
-	.topbar .top-actions #topbar-copilot-btn,
-	.topbar .top-actions .topbar-copilot-button,
-	.topbar .top-actions #topbar-doctor-quest-btn,
-	.topbar .top-actions [data-testid="topbar-doctor-quest-chip"] {
-		display: none !important;
-	}
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	min-width: max-content;
+	margin-left: auto;
+	position: relative;
 }
 
 .topbar .top-actions .primary-button {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	padding: 0 14px !important;
-	border-radius: 8px !important;
-	font-size: 12px !important;
-	font-weight: 700 !important;
-	flex-shrink: 0 !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	white-space: nowrap !important;
-	box-shadow: 0 2px 8px -2px var(--teal-ring, rgba(13, 148, 136, 0.4)) !important;
-	margin: 0 !important;
+	height: 36px;
+	min-height: 36px;
+	padding: 0 14px;
+	border-radius: 8px;
+	font-size: 13px;
+	font-weight: 600;
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+	box-sizing: border-box;
+	margin: 0;
 }
 
 .topbar .top-actions .primary-button.hidden,
@@ -110,137 +99,135 @@
 }
 
 /* -------------------------------------------------------------------------
-   4. COPILOT / CLINICAL AI ASSISTANT (✨ ДЕНТА) — CALM SECONDARY BUTTON
-   Neutralized: no neon glow, no carnival mint background competing for focus.
-   Strict secondary styling with 32px height, 8px radius, var(--paper) background.
+   4. COPILOT / CLINICAL AI ASSISTANT — CALM SECONDARY BUTTON
    ------------------------------------------------------------------------- */
 #topbar-copilot-btn.topbar-copilot-button,
 .topbar .topbar-copilot-button {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	border-radius: 8px !important;
-	background-color: var(--paper) !important;
-	border: 1px solid var(--line) !important;
-	color: var(--ink) !important;
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-	padding: 0 10px !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	flex-shrink: 0 !important;
-	transition: all 0.15s ease !important;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	border-radius: 8px;
+	background-color: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	padding: 0 10px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 #topbar-copilot-btn.topbar-copilot-button:hover,
 .topbar .topbar-copilot-button:hover {
-	background-color: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
-	color: var(--teal) !important;
+	background-color: var(--paper-soft);
+	border-color: var(--line-strong);
+	color: var(--teal);
 }
 
 #topbar-copilot-btn .animate-pulse {
-	animation: none !important;
+	animation: none;
 }
 
 /* -------------------------------------------------------------------------
-   5. THEME QUICK ACCESS WIDGET IN TOPBAR (Свет / Тьма)
-   Strict 32px height, 8px radius, 1px solid var(--line), var(--paper) background.
+   5. THEME QUICK ACCESS WIDGET IN TOPBAR
    ------------------------------------------------------------------------- */
 .topbar .theme-topbar-control {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	border-radius: 8px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	padding: 0 10px !important;
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-	flex-shrink: 0 !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	transition: all 0.15s ease !important;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
+	padding: 0 10px;
+	font-size: 12px;
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .topbar .theme-topbar-control:hover {
-	background: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }
 
 /* -------------------------------------------------------------------------
-   6. WORKSPACE ACTIONS IN TOPBAR (Поиск, Голос, Справка)
-   Segmented buttons: strictly 32px height, 8px radius, uniform borders.
+   6. WORKSPACE ACTIONS IN TOPBAR
    ------------------------------------------------------------------------- */
 .topbar .dnt-actions-mount--header {
-	flex-shrink: 0 !important;
-	display: flex !important;
-	align-items: center !important;
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
 }
 
 .topbar .dnt-actions[data-placement="header"] .dnt-actions__bar {
-	display: flex !important;
-	align-items: center !important;
-	gap: 8px !important;
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 .topbar .dnt-actions[data-placement="header"] .dnt-actions__control {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	padding: 0 10px !important;
-	border-radius: 8px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-	flex-shrink: 0 !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	transition: all 0.15s ease !important;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	padding: 0 10px;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .topbar .dnt-actions[data-placement="header"] .dnt-actions__control:hover {
-	background: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
-	color: var(--ink) !important;
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
+	color: var(--ink);
 }
 
 /* -------------------------------------------------------------------------
-   7. ROLE SWITCHER IN TOPBAR (Владелец / Врач / Администратор)
-   Strict 32px height, 8px radius, var(--paper) background.
+   7. ROLE SWITCHER IN TOPBAR
    ------------------------------------------------------------------------- */
 .topbar .workspace-role-switcher summary {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	border-radius: 8px !important;
-	padding: 0 10px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-	cursor: pointer !important;
-	box-sizing: border-box !important;
-	transition: all 0.15s ease !important;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	border-radius: 8px;
+	padding: 0 10px;
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 600;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	cursor: pointer;
+	box-sizing: border-box;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .topbar .workspace-role-switcher summary:hover {
-	background: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }
 
 /* -------------------------------------------------------------------------
@@ -258,77 +245,73 @@
    8b. MOBILE NOTIFICATIONS SLOT (Apple HIG Header: Brand Left, Alerts Right)
    ------------------------------------------------------------------------- */
 .topbar .topbar-mobile-actions {
-	display: none !important;
+	display: none;
 }
 
 @media (max-width: 768px) {
 	.topbar .topbar-mobile-actions {
-		display: inline-flex !important;
+		display: inline-flex;
 	}
 }
 
 /* -------------------------------------------------------------------------
-   9. RECENT PATIENTS DROPDOWN (Clock 0)
-   Strict 32px height, 8px radius.
+   9. RECENT PATIENTS DROPDOWN
    ------------------------------------------------------------------------- */
 .topbar .recent-patients-header-dropdown summary {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	border-radius: 8px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	padding: 0 8px !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 4px !important;
-	flex-shrink: 0 !important;
-	box-sizing: border-box !important;
-	transition: all 0.15s ease !important;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 600;
+	padding: 0 8px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .topbar .recent-patients-header-dropdown summary:hover {
-	background: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }
 
 /* -------------------------------------------------------------------------
-   10. CLINIC CONTROL PILL (АТС, 54-ФЗ, БД)
-   Strict 32px height, 8px radius, var(--paper) background.
-   No capsule 9999px border-radius! Clean component uniformity.
+   10. CLINIC CONTROL PILL
    ------------------------------------------------------------------------- */
 .topbar .dnt-clinic-control-pill {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	border-radius: 8px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	font-size: 11px !important;
-	font-weight: 600 !important;
-	padding: 0 8px !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	flex-shrink: 0 !important;
-	box-sizing: border-box !important;
-	transition: all 0.15s ease !important;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 11px;
+	font-weight: 600;
+	padding: 0 8px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .topbar .dnt-clinic-control-pill:hover {
-	background: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
 }
 
 /* -------------------------------------------------------------------------
-   11. SECONDARY ACTION BUTTONS IN TOP ACTIONS (Прием, Смена, Замок)
-   Uniform 32px height, 8px radius.
+   11. SECONDARY ACTION BUTTONS IN TOP ACTIONS
    ------------------------------------------------------------------------- */
 .topbar .top-actions .secondary-button,
 .topbar .top-actions .daily-top-button,
@@ -350,11 +333,11 @@
 	gap: 6px;
 	flex-shrink: 0;
 	box-sizing: border-box;
-	transition: all 0.15s ease;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .topbar .workspace-role-switcher.hidden {
-	display: none !important;
+	display: none;
 }
 
 @media (max-width: 768px) {
@@ -373,8 +356,18 @@
 .topbar .top-actions .daily-top-button:hover:not(:disabled),
 .topbar .top-actions .doctor-shift-cockpit-button:hover:not(:disabled),
 .topbar .top-actions .compact-top-button:hover:not(:disabled) {
-	background: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
-	color: var(--teal) !important;
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
+	color: var(--teal);
+}
+
+@media (max-width: 1680px) {
+	.topbar .top-actions .doctor-shift-cockpit-button,
+	.topbar .top-actions #topbar-copilot-btn,
+	.topbar .top-actions .topbar-copilot-button,
+	.topbar .top-actions #topbar-doctor-quest-btn,
+	.topbar .top-actions [data-testid="topbar-doctor-quest-chip"] {
+		display: none;
+	}
 }
 
