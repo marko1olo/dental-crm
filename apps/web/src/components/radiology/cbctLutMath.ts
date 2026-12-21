@@ -792,7 +792,7 @@ export function saveDoctorCbctSettings(
 }
 
 /**
- * Resets doctor CBCT default settings back to canonical standard (4025 HU / 525 HU, Bilinear).
+ * Resets doctor CBCT default settings back to canonical standard (2600 HU / 720 HU, Catmull-Rom).
  */
 export function resetDoctorCbctSettings(): DoctorCbctDefaultSettings {
 	if (typeof window !== "undefined") {

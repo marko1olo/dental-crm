@@ -1,5 +1,6 @@
 import { Scan, X } from "lucide-react";
 import React from "react";
+import { CANONICAL_CBCT_SETTINGS } from "../../radiology/cbctLutMath";
 import { DenteButton } from "../../ui";
 
 interface DoctorCbctModalHeaderProps {
@@ -24,11 +25,11 @@ export function DoctorCbctModalHeader({
 						<span>Интерактивный тюнер КЛКТ</span>
 						{isCanonical ? (
 							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/40">
-								Канон (4025/525)
+								{`Канон (${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel})`}
 							</span>
 						) : (
 							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40">
-								Персональный профиль
+								Личный профиль
 							</span>
 						)}
 					</h3>
@@ -44,9 +45,8 @@ export function DoctorCbctModalHeader({
 				onClick={onClose}
 				className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				aria-label="Закрыть окно тюнера"
-			>
-				<X size={18} className="shrink-0" />
-			</DenteButton>
+				leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+			/>
 		</div>
 	);
 }

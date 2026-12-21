@@ -1,5 +1,6 @@
 import { Sliders, Sparkles } from "lucide-react";
 import React from "react";
+import { CANONICAL_CBCT_SETTINGS } from "../../radiology/cbctLutMath";
 import { DenteSlider } from "../../ui";
 
 interface DoctorCbctWindowSlidersProps {
@@ -27,7 +28,7 @@ export function DoctorCbctWindowSliders({
 					</label>
 					<div className="flex items-center gap-2">
 						<span className="text-xs font-mono font-bold text-teal-300">{windowWidth} HU</span>
-						<span className="text-[10px] text-slate-500">(базово: 4025)</span>
+						<span className="text-[10px] text-slate-500">{`(базово: ${CANONICAL_CBCT_SETTINGS.windowWidth})`}</span>
 					</div>
 				</div>
 				<DenteSlider
@@ -53,7 +54,7 @@ export function DoctorCbctWindowSliders({
 					</label>
 					<div className="flex items-center gap-2">
 						<span className="text-xs font-mono font-bold text-teal-300">{windowLevel} HU</span>
-						<span className="text-[10px] text-slate-500">(базово: 525)</span>
+						<span className="text-[10px] text-slate-500">{`(базово: ${CANONICAL_CBCT_SETTINGS.windowLevel})`}</span>
 					</div>
 				</div>
 				<DenteSlider
@@ -79,7 +80,7 @@ export function DoctorCbctWindowSliders({
 					</label>
 					<div className="flex items-center gap-2">
 						<span className="text-xs font-mono font-bold text-teal-300">{gamma.toFixed(2)}</span>
-						<span className="text-[10px] text-slate-500">(базово: 1.50)</span>
+						<span className="text-[10px] text-slate-500">{`(базово: ${CANONICAL_CBCT_SETTINGS.gamma.toFixed(2)})`}</span>
 					</div>
 				</div>
 				<DenteSlider

@@ -32,7 +32,9 @@ export function useDoctorCbctModalState(
 	const [airCutoffHU, setAirCutoffHU] = useState<number>(initialDefaults.airCutoffHU);
 	const [mprThicknessMm, setMprThicknessMm] = useState<number>(initialDefaults.mprThicknessMm);
 	const [panoThicknessMm, setPanoThicknessMm] = useState<number>(initialDefaults.panoThicknessMm);
-	const [interpolationMethod, setInterpolationMethod] = useState<CbctInterpolationMethod>(() => initialDefaults.interpolationMethod ?? "bilinear");
+	const [interpolationMethod, setInterpolationMethod] = useState<CbctInterpolationMethod>(
+		() => initialDefaults.interpolationMethod ?? CANONICAL_CBCT_SETTINGS.interpolationMethod ?? "catmull_rom",
+	);
 
 	const [previewTab, setPreviewTab] = useState<"axial" | "pano">("axial");
 	const [sliceZIndex, setSliceZIndex] = useState<number>(156);
@@ -47,7 +49,7 @@ export function useDoctorCbctModalState(
 			const c = loadDoctorCbctSettings();
 			setWindowWidth(c.windowWidth); setWindowLevel(c.windowLevel); setGamma(c.gamma);
 			setAirCutoffHU(c.airCutoffHU); setMprThicknessMm(c.mprThicknessMm); setPanoThicknessMm(c.panoThicknessMm);
-			setInterpolationMethod(c.interpolationMethod ?? "bilinear");
+			setInterpolationMethod(c.interpolationMethod ?? CANONICAL_CBCT_SETTINGS.interpolationMethod ?? "catmull_rom");
 		}
 	}, [isOpen]);
 
@@ -100,8 +102,11 @@ export function useDoctorCbctModalState(
 		const canon = resetDoctorCbctSettings();
 		setWindowWidth(canon.windowWidth); setWindowLevel(canon.windowLevel); setGamma(canon.gamma);
 		setAirCutoffHU(canon.airCutoffHU); setMprThicknessMm(canon.mprThicknessMm); setPanoThicknessMm(canon.panoThicknessMm);
-		setInterpolationMethod(canon.interpolationMethod ?? "bilinear");
-		showToast("Сброшено на канонический стандарт КЛКТ (4025 HU / 525 HU)", "info");
+		setInterpolationMethod(canon.interpolationMethod ?? CANONICAL_CBCT_SETTINGS.interpolationMethod ?? "catmull_rom");
+		showToast(
+			`Сброшено на канонический стандарт КЛКТ (${canon.windowWidth} HU / ${canon.windowLevel} HU)`,
+			"info",
+		);
 	}, []);
 
 	return {

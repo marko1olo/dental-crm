@@ -28,6 +28,7 @@ const basePatient: Patient = {
 	gender: "female",
 	birthDate: "1990-05-10",
 	balanceRub: 15000,
+	balanceKopecks: 1500000,
 	administrativeProfile: null,
 	createdAt: "2026-01-01T00:00:00.000Z",
 	updatedAt: "2026-01-01T00:00:00.000Z",
@@ -72,6 +73,12 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 		);
 		assert.ok(html.includes("family-wallet-inline-view"));
 		assert.ok(html.includes("Иванова Мария Петровна") || html.includes("Семья"));
+		assert.strictEqual(html.includes("!max-h-none"), false, "Inline wallet must not use Tailwind important modifier");
+		assert.strictEqual(html.includes("!border-0"), false, "Inline wallet must not use Tailwind important modifier");
+		assert.strictEqual(html.includes("!rounded-none"), false, "Inline wallet must not use Tailwind important modifier");
+		assert.strictEqual(html.includes("!shadow-none"), false, "Inline wallet must not use Tailwind important modifier");
+		assert.ok(html.includes("Семейный депозит"), "Inline wallet keeps accessible region label");
+		assert.ok(html.includes("Общий счёт семьи без комиссии"), "Inline wallet keeps footer actions bar");
 	});
 
 	it("renders PatientFamilyAndInsuranceWidget with positive, negative, and zero balance badges", () => {
@@ -115,6 +122,7 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 				item: {
 					patient: { ...basePatient, balanceRub: 4500 },
 					score: 100,
+					matchedBy: "name",
 					fullNameHighlights: [{ text: basePatient.fullName, isMatch: true }],
 					phoneHighlights: [],
 				},
@@ -131,6 +139,7 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 				item: {
 					patient: { ...basePatient, balanceRub: -2000 },
 					score: 90,
+					matchedBy: "name",
 					fullNameHighlights: [{ text: basePatient.fullName, isMatch: false }],
 					phoneHighlights: [],
 				},

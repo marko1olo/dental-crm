@@ -13,6 +13,7 @@ import {
 	type FamilyMemberItem,
 	type FamilyWalletModalProps,
 	FamilyWalletModalFooterActions,
+	FamilyWalletModalHeader,
 	FamilyWalletModalView,
 	type FamilyWalletTab,
 	useFamilyWalletLogic,
@@ -34,14 +35,35 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 
 		if (props.inline) {
 			return (
-				<div className={`family-wallet-inline-view mt-3 border border-[var(--line)] rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-xs ${className}`}>
+				<div
+					data-testid="family-wallet-modal"
+					role="region"
+					aria-label="Семейный депозит"
+					className={`family-wallet-inline-view mt-3 border border-[var(--line)] rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-xs flex flex-col text-[var(--ink)] ${className}`}
+				>
+					<FamilyWalletModalHeader
+						familyData={logic.familyData}
+						patientName={patientName}
+						inline={true}
+						onClose={onClose}
+					/>
 					<FamilyWalletModalView
 						logic={logic}
 						patientId={patientId}
 						patientName={patientName}
 						inline={true}
-						className="!max-h-none !border-0 !rounded-none !shadow-none"
+						hostedInModalSurface={true}
 					/>
+					<div className="px-4 py-3 border-t border-[var(--line)] bg-[var(--paper-soft)]">
+						<FamilyWalletModalFooterActions
+							activeTab={logic.activeTab}
+							savingPermissions={logic.savingPermissions}
+							inline={true}
+							onNavigateTab={logic.setActiveTab}
+							onSavePermissions={logic.handleSavePermissions}
+							onClose={onClose}
+						/>
+					</div>
 				</div>
 			);
 		}

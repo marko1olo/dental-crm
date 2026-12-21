@@ -1,5 +1,6 @@
 import { RotateCcw, Scan, Sliders } from "lucide-react";
 import React from "react";
+import { CANONICAL_CBCT_SETTINGS } from "../../radiology/cbctLutMath";
 import { DenteButton } from "../../ui";
 
 interface DoctorCbctCardHeaderProps {
@@ -26,11 +27,11 @@ export function DoctorCbctCardHeader({
 						</h4>
 						{isCanonical ? (
 							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-								Канон (4025/525)
+								{`Канон (${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel})`}
 							</span>
 						) : (
 							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border border-cyan-500/30">
-								Персональный дефолт
+								Личный профиль
 							</span>
 						)}
 					</div>
@@ -49,7 +50,7 @@ export function DoctorCbctCardHeader({
 						title="Сбросить все параметры на канон"
 						leftIcon={<RotateCcw size={13} className="shrink-0" />}
 					>
-						<span>Сброс на канон</span>
+						<span>Сбросить настройки</span>
 					</DenteButton>
 				)}
 

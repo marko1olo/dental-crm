@@ -1,7 +1,4 @@
-import type {
-	CbctInterpolationMethod,
-	DoctorCbctDefaultSettings,
-} from "../../radiology/cbctLutMath";
+import { CANONICAL_CBCT_SETTINGS } from "../../radiology/cbctLutMath";
 
 export interface DoctorCbctCardProps {
 	readonly onOpenTuner?: () => void;
@@ -20,12 +17,12 @@ export interface CbctPresetQuickItem {
 export const CBCT_QUICK_TISSUE_PRESETS: readonly CbctPresetQuickItem[] = [
 	{
 		title: "Канон DENTE",
-		subtitle: "4025 / 525 HU",
+		subtitle: `${CANONICAL_CBCT_SETTINGS.windowWidth} / ${CANONICAL_CBCT_SETTINGS.windowLevel} HU`,
 		colorClass: "text-teal-400",
-		ww: 4025,
-		wl: 525,
-		gamma: 1.5,
-		air: -500,
+		ww: CANONICAL_CBCT_SETTINGS.windowWidth,
+		wl: CANONICAL_CBCT_SETTINGS.windowLevel,
+		gamma: CANONICAL_CBCT_SETTINGS.gamma,
+		air: CANONICAL_CBCT_SETTINGS.airCutoffHU,
 	},
 	{
 		title: "Костная ткань",

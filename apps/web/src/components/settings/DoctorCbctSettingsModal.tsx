@@ -6,7 +6,10 @@
  */
 
 import React from "react";
-import type { DoctorCbctDefaultSettings } from "../radiology/cbctLutMath";
+import {
+	CANONICAL_CBCT_SETTINGS,
+	type DoctorCbctDefaultSettings,
+} from "../radiology/cbctLutMath";
 import { DenteBadge, ResponsiveModalSurface } from "../ui";
 import { DoctorCbctModalFooter } from "./cbct/DoctorCbctModalFooter";
 import { DoctorCbctPreviewCanvas } from "./cbct/DoctorCbctPreviewCanvas";
@@ -33,7 +36,9 @@ export function DoctorCbctSettingsModal({ isOpen, onClose, onSaved }: DoctorCbct
 			testId="doctor-cbct-settings-modal"
 			headerActions={
 				<DenteBadge tone={s.isCanonical ? "success" : "accent"}>
-					{s.isCanonical ? "Канон (4025/525)" : "Персональный профиль"}
+					{s.isCanonical
+						? `Канон (${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel})`
+						: "Личный профиль"}
 				</DenteBadge>
 			}
 			footer={

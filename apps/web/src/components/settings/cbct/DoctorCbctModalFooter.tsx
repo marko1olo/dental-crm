@@ -1,5 +1,6 @@
 import { Check, RotateCcw } from "lucide-react";
 import React from "react";
+import { CANONICAL_CBCT_SETTINGS } from "../../radiology/cbctLutMath";
 import { DenteButton } from "../../ui";
 
 interface DoctorCbctModalFooterProps {
@@ -20,10 +21,10 @@ export function DoctorCbctModalFooter({
 					variant="secondary"
 					onClick={onResetCanonical}
 					className="px-3 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-xs font-semibold gap-1.5"
-					title="Сбросить все параметры на канон (4025 HU / 525 HU)"
+					title={`Сбросить параметры на канон (${CANONICAL_CBCT_SETTINGS.windowWidth} HU / ${CANONICAL_CBCT_SETTINGS.windowLevel} HU)`}
 					leftIcon={<RotateCcw size={14} className="shrink-0" />}
 				>
-					<span>Сбросить на канон (4025/525)</span>
+					<span>{`Сбросить на канон (${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel})`}</span>
 				</DenteButton>
 			</div>
 
@@ -42,7 +43,7 @@ export function DoctorCbctModalFooter({
 					className="px-5 rounded-xl text-xs font-bold gap-1.5 shadow-sm"
 					leftIcon={<Check size={14} className="stroke-[3] shrink-0" />}
 				>
-					<span>Сохранить как мой дефолт</span>
+					<span>Сохранить по умолчанию</span>
 				</DenteButton>
 			</div>
 		</div>
