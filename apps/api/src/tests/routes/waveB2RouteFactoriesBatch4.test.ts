@@ -246,7 +246,7 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 			{ method: "POST", url: "/api/marketing/promos" },
 			{ method: "GET", url: `/api/referrals/my-code/${PATIENT_A_ID}` },
 			{ method: "POST", url: "/api/ingestion/extract" },
-			{ method: "POST", url: "/api/imaging/local-offline/register" },
+			{ method: "POST", url: "/api/imaging/upload" },
 			{ method: "GET", url: "/api/communications/templates" },
 			{ method: "GET", url: "/api/imaging/studies" },
 		];

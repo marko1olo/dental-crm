@@ -22,6 +22,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
+	clinics,
 	communicationEvents,
 	fiscalReceiptQueue,
 	imagingStudies,
@@ -34,6 +35,7 @@ import { registerFiscalReceiptRoutes } from "../../routes/fiscal/fiscalReceiptRo
 import { registerImagingRoutes } from "../../routes/imaging.js";
 import { telephonyRoutes } from "../../routes/telephony/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { deletePublicRouteIndex, upsertPublicRouteIndex } from "../../security/publicRouteIndex.js";
 import { LocalPacsStorageService } from "../../services/imaging/localPacsStorageService.js";
 import {
 	FiscalQueueRetryWorker,
@@ -54,14 +56,20 @@ const ORG_B_ID = fixtureUuid(NAMESPACE, 2);
 const PATIENT_A_ID = fixtureUuid(NAMESPACE, 10);
 const PATIENT_B_ID = fixtureUuid(NAMESPACE, 20);
 const USER_A_ID = fixtureUuid(NAMESPACE, 30);
+const DOCTOR_A_ID = fixtureUuid(NAMESPACE, 31);
 const USER_B_ID = fixtureUuid(NAMESPACE, 40);
+const DOCTOR_B_ID = fixtureUuid(NAMESPACE, 41);
 
 describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, WebRTC SIP)", () => {
 	let app: FastifyInstance;
 	let clinicTokenA: string;
 	let staffTokenA: string;
+	let doctorTokenA: string;
 	let clinicTokenB: string;
 	let staffTokenB: string;
+	let doctorTokenB: string;
+	let uploadedStudyId = "";
+	let uploadedRelativePath = "";
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -71,6 +79,9 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 		process.env.TELEPHONY_WEBHOOK_SECRET = "test-webhook-secret-xyz";
 
 		app = createTenantTestApp();
+		app.addContentTypeParser("application/dicom", (_req, payload, done) => {
+			done(null, payload);
+		});
 		await registerBillingRoutes(app);
 		await registerFiscalReceiptRoutes(app);
 		await registerImagingRoutes(app);
@@ -82,10 +93,18 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			{ organizationId: ORG_A_ID, userId: USER_A_ID, role: "admin" },
 			authTokenSecret(),
 		);
+		doctorTokenA = signToken(
+			{ organizationId: ORG_A_ID, userId: DOCTOR_A_ID, role: "doctor" },
+			authTokenSecret(),
+		);
 
 		clinicTokenB = signToken({ organizationId: ORG_B_ID }, authTokenSecret());
 		staffTokenB = signToken(
 			{ organizationId: ORG_B_ID, userId: USER_B_ID, role: "admin" },
+			authTokenSecret(),
+		);
+		doctorTokenB = signToken(
+			{ organizationId: ORG_B_ID, userId: DOCTOR_B_ID, role: "doctor" },
 			authTokenSecret(),
 		);
 
@@ -93,46 +112,82 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 
 		// Seed Org A
 		await withFixtureTenant(ORG_A_ID, async () => {
-			await db.insert(organizations).values({
-				id: ORG_A_ID,
-				name: "Стоматология ДЕНТЕ Локальная",
-				inn: "7701999888",
-			});
-			await db.insert(users).values({
-				id: USER_A_ID,
-				organizationId: ORG_A_ID,
-				fullName: "Администратор Клиники А",
-				role: "admin",
-				isActive: true,
-			});
-			await db.insert(patients).values({
-				id: PATIENT_A_ID,
-				organizationId: ORG_A_ID,
-				fullName: "Смирнов Алексей Владимирович",
-				phone: "+79261234567",
-			});
+			await db
+				.insert(organizations)
+				.values({
+					id: ORG_A_ID,
+					name: "Стоматология ДЕНТЕ Локальная",
+					inn: "7701999888",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values([
+					{
+						id: USER_A_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Администратор Клиники А",
+						role: "admin",
+						isActive: true,
+					},
+					{
+						id: DOCTOR_A_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Врач Клиники А",
+						role: "doctor",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: PATIENT_A_ID,
+					organizationId: ORG_A_ID,
+					fullName: "Смирнов Алексей Владимирович",
+					phone: "+79261234567",
+				})
+				.onConflictDoNothing();
 		});
 
 		// Seed Org B
 		await withFixtureTenant(ORG_B_ID, async () => {
-			await db.insert(organizations).values({
-				id: ORG_B_ID,
-				name: "Стоматология Ортодент",
-				inn: "7702999888",
-			});
-			await db.insert(users).values({
-				id: USER_B_ID,
-				organizationId: ORG_B_ID,
-				fullName: "Администратор Клиники Б",
-				role: "admin",
-				isActive: true,
-			});
-			await db.insert(patients).values({
-				id: PATIENT_B_ID,
-				organizationId: ORG_B_ID,
-				fullName: "Кузнецова Ольга Павловна",
-				phone: "+79267654321",
-			});
+			await db
+				.insert(organizations)
+				.values({
+					id: ORG_B_ID,
+					name: "Стоматология Ортодент",
+					inn: "7702999888",
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values([
+					{
+						id: USER_B_ID,
+						organizationId: ORG_B_ID,
+						fullName: "Администратор Клиники Б",
+						role: "admin",
+						isActive: true,
+					},
+					{
+						id: DOCTOR_B_ID,
+						organizationId: ORG_B_ID,
+						fullName: "Врач Клиники Б",
+						role: "doctor",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: PATIENT_B_ID,
+					organizationId: ORG_B_ID,
+					fullName: "Кузнецова Ольга Павловна",
+					phone: "+79267654321",
+				})
+				.onConflictDoNothing();
 		});
 	});
 
@@ -143,6 +198,9 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 		delete process.env.KKM_OUT_OF_PAPER;
 		delete process.env.PBX_FORCE_OFFLINE;
 		FiscalQueueRetryWorker.stopAutoRetryLoop();
+		if (uploadedRelativePath) {
+			await LocalPacsStorageService.deleteTenantFile(ORG_A_ID, uploadedRelativePath);
+		}
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		await app.close();
 	});
@@ -317,122 +375,154 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 	// 2. LOCAL RADIOLOGY & PACS/DICOM OFFLINE AVAILABILITY
 	// =========================================================================
 
-	it("2.1 POST /api/imaging/local-offline/register registers multi-gigabyte CBCT scan with local_offline_available: true", async () => {
-		const localDicomPath = `C:\\ProgramData\\DenteDental\\${ORG_A_ID}\\2026-08\\study-cbct-patientA.dcm`;
+	it("2.1 POST /api/imaging/upload streams valid DICOM scan into tenant PACS storage and rejects invalid magic bytes", async () => {
+		const dicomBuffer = Buffer.alloc(256);
+		dicomBuffer.write("DICM", 128, "latin1");
+		dicomBuffer.write("CBCT-TEST-SLICE", 140, "utf-8");
+
+		const badRes = await app.inject({
+			method: "POST",
+			url: `/api/imaging/upload?patientId=${PATIENT_A_ID}&kind=cbct&filename=spoof.dcm`,
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": doctorTokenA,
+				"content-type": "application/dicom",
+			},
+			payload: Buffer.from("NOT_A_VALID_DICOM_STREAM_PAYLOAD"),
+		});
+		assert.equal(badRes.statusCode, 400);
+		assert.equal(badRes.json().error, "InvalidMagicBytes");
+
+		const badPatientRes = await app.inject({
+			method: "POST",
+			url: "/api/imaging/upload?patientId=not-a-uuid&kind=cbct&filename=cbct.dcm",
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": doctorTokenA,
+				"content-type": "application/dicom",
+			},
+			payload: dicomBuffer,
+		});
+		assert.equal(badPatientRes.statusCode, 400);
 
 		const response = await app.inject({
 			method: "POST",
-			url: "/api/imaging/local-offline/register",
+			url: `/api/imaging/upload?patientId=${PATIENT_A_ID}&kind=cbct&title=${encodeURIComponent("КЛКТ верхней и нижней челюсти 3D")}&filename=study-cbct-patientA.dcm`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": staffTokenA,
+				"x-dente-staff-token": doctorTokenA,
 				"idempotency-key": "00000000-0000-7000-8000-000000000103",
+				"content-type": "application/dicom",
 			},
-			payload: {
-				clientMutationId: "00000000-0000-7000-8000-000000000103",
-				patientId: PATIENT_A_ID,
-				kind: "cbct",
-				title: "КЛКТ верхней и нижней челюсти 3D",
-				localFilePath: localDicomPath,
-				fileSizeBytes: 1024 * 1024 * 750, // 750 MB volume
-				dicomStudyUid: "1.2.643.5.1.13.1.20260822.9812401",
-				dicomSeriesUid: "1.2.643.5.1.13.1.20260822.9812401.1",
-				region: "MAXILLA_MANDIBLE",
-				localThumbnailDataUri: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD...",
-			},
+			payload: dicomBuffer,
 		});
 
 		assert.equal(response.statusCode, 201);
 		const json = response.json();
 		assert.equal(json.success, true);
-		assert.equal(json.localOfflineAvailable, true);
-		assert.equal(json.canStartConsultationImmediately, true);
-		assert.equal(json.cloudSyncStatus, "local_only");
-		assert.ok(json.studyId);
-		assert.equal(json.diagnostics.fileSizeMb, 750);
-		assert.equal(json.diagnostics.isMultiGigabyteScan, true);
+		assert.ok(json.study?.id);
+		assert.equal(json.file?.detectedFormat, "dicom");
+		assert.equal(json.file?.fileSizeBytes, 256);
+		assert.match(String(json.file?.sha256 ?? ""), /^[a-f0-9]{64}$/);
+		uploadedStudyId = String(json.study.id);
+		uploadedRelativePath = String(json.file.relativePath ?? "");
 
-		// Verify study in DB is immediately available
+		// Verify study in DB is persisted with normalized tenant storage path
 		const [study] = await withFixtureTenant(ORG_A_ID, async () => {
 			return await db
 				.select()
 				.from(imagingStudies)
-				.where(and(eq(imagingStudies.id, json.studyId), eq(imagingStudies.organizationId, ORG_A_ID)));
+				.where(and(eq(imagingStudies.id, uploadedStudyId), eq(imagingStudies.organizationId, ORG_A_ID)));
 		});
 		assert.ok(study);
-		assert.equal(study.status, "available");
-		assert.equal(study.storagePath, `uploads/dicom/${ORG_A_ID}/study-cbct-patientA.dcm`);
+		assert.equal(study.patientId, PATIENT_A_ID);
+		assert.equal(study.storagePath, uploadedRelativePath);
+		assert.ok(study.storagePath?.startsWith(`uploads/pacs/${ORG_A_ID}/`));
 	});
 
-	it("2.2 GET /api/imaging/local-offline/studies/:id provides immediate consultation access without cloud latency", async () => {
-		const listRes = await withFixtureTenant(ORG_A_ID, async () => {
-			return await db
-				.select({ id: imagingStudies.id })
-				.from(imagingStudies)
-				.where(eq(imagingStudies.organizationId, ORG_A_ID))
-				.limit(1);
-		});
-		assert.ok(listRes[0]);
-		const studyId = listRes[0].id;
+	it("2.2 GET /api/imaging/studies/:id and /file serve local study with tenant isolation and clinical RBAC", async () => {
+		assert.ok(uploadedStudyId, "Expected study uploaded in 2.1");
 
-		const response = await app.inject({
+		// Non-clinical system admin cannot read clinical studies
+		const adminForbidden = await app.inject({
 			method: "GET",
-			url: `/api/imaging/local-offline/studies/${studyId}`,
+			url: `/api/imaging/studies/${uploadedStudyId}`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
 			},
 		});
+		assert.equal(adminForbidden.statusCode, 403);
 
+		// Cross-tenant doctor cannot read ORG_A study
+		const crossTenantRes = await app.inject({
+			method: "GET",
+			url: `/api/imaging/studies/${uploadedStudyId}`,
+			headers: {
+				"x-dente-clinic-token": clinicTokenB,
+				"x-dente-staff-token": doctorTokenB,
+			},
+		});
+		assert.equal(crossTenantRes.statusCode, 404);
+
+		// Owning doctor reads metadata and raw DICOM stream
+		const response = await app.inject({
+			method: "GET",
+			url: `/api/imaging/studies/${uploadedStudyId}`,
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": doctorTokenA,
+			},
+		});
 		assert.equal(response.statusCode, 200);
-		const json = response.json();
-		assert.equal(json.success, true);
-		assert.equal(json.study.localOfflineAvailable, true);
-		assert.equal(json.study.canStartConsultationImmediately, true);
-		assert.ok(json.study.localFilePath);
+		const studyJson = response.json();
+		assert.equal(studyJson.id, uploadedStudyId);
+		assert.equal(studyJson.patientId, PATIENT_A_ID);
+		assert.equal(studyJson.storagePath, uploadedRelativePath);
+
+		const fileRes = await app.inject({
+			method: "GET",
+			url: `/api/imaging/studies/${uploadedStudyId}/file?raw=true`,
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": doctorTokenA,
+			},
+		});
+		assert.equal(fileRes.statusCode, 200);
+		assert.equal(fileRes.rawPayload.length, 256);
+		assert.equal(fileRes.rawPayload.subarray(128, 132).toString("latin1"), "DICM");
 	});
 
-	it("2.3 POST /api/imaging/local-offline/sync-queue enqueues background cloud sync without blocking UI", async () => {
-		const listRes = await withFixtureTenant(ORG_A_ID, async () => {
-			return await db
-				.select({ id: imagingStudies.id })
-				.from(imagingStudies)
-				.where(eq(imagingStudies.organizationId, ORG_A_ID))
-				.limit(1);
-		});
-		const firstStudy = listRes[0];
-		assert.ok(firstStudy, "Expected at least one imaging study in tenant");
-		const studyId = firstStudy.id;
-
-		const response = await app.inject({
-			method: "POST",
-			url: "/api/imaging/local-offline/sync-queue",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
-			},
-			payload: { studyId },
-		});
-
-		assert.equal(response.statusCode, 200);
-		const json = response.json();
-		assert.equal(json.queued, true);
-		assert.equal(json.syncStatus, "sync_queued");
-
-		// Check sync status route
-		const statusRes = await app.inject({
+	it("2.3 GET /api/imaging/studies lists tenant scans and removed local-offline routes return 404", async () => {
+		const listRes = await app.inject({
 			method: "GET",
-			url: "/api/imaging/local-offline/sync-status",
+			url: `/api/imaging/studies?patientId=${PATIENT_A_ID}`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
+				"x-dente-staff-token": doctorTokenA,
 			},
 		});
-		assert.equal(statusRes.statusCode, 200);
-		assert.ok(statusRes.json().items.length >= 1);
+		assert.equal(listRes.statusCode, 200);
+		const items = listRes.json();
+		assert.ok(Array.isArray(items) && items.some((item: { id?: string }) => item.id === uploadedStudyId));
+
+		const deadRoutes: Array<{ method: "GET" | "POST"; url: string }> = [
+			{ method: "POST", url: "/api/imaging/local-offline/register" },
+			{ method: "GET", url: `/api/imaging/local-offline/studies/${uploadedStudyId}` },
+			{ method: "POST", url: "/api/imaging/local-offline/sync-queue" },
+			{ method: "GET", url: "/api/imaging/local-offline/sync-status" },
+		];
+		for (const route of deadRoutes) {
+			const res = await app.inject({
+				method: route.method,
+				url: route.url,
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": doctorTokenA,
+				},
+			});
+			assert.equal(res.statusCode, 404, `Expected removed dead route ${route.method} ${route.url} to return 404`);
+		}
 	});
 
 	// =========================================================================
@@ -515,53 +605,115 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 	});
 
 	it("3.4 POST /api/telephony/sip/failover seamlessly toggles to cloud fallback when local PBX is down", async () => {
-		// Force failover
-		const failoverRes = await app.inject({
-			method: "POST",
-			url: "/api/telephony/sip/failover",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000304",
-			},
-			payload: { forceCloudFallback: true },
+		const webhookClinicId = fixtureUuid(NAMESPACE, 50);
+		const webhookDidPhone = "+74950001122";
+		const webhookDidKey = "4950001122";
+		const unknownDidPhone = "+74990009981";
+
+		// Seed clinic DID strictly for ORG_A_ID so S62-D5 resolves tenant from DID, not path :organizationId
+		await deletePublicRouteIndex("clinic_phone", webhookDidKey, ORG_A_ID);
+		await withFixtureTenant(ORG_A_ID, async (tx) => {
+			await tx
+				.insert(clinics)
+				.values({
+					id: webhookClinicId,
+					organizationId: ORG_A_ID,
+					name: "Филиал Телефония А",
+					phone: webhookDidPhone,
+				})
+				.onConflictDoNothing();
+		});
+		await upsertPublicRouteIndex({
+			kind: "clinic_phone",
+			rawToken: webhookDidKey,
+			organizationId: ORG_A_ID,
+			resourceId: webhookClinicId,
 		});
 
-		assert.equal(failoverRes.statusCode, 200);
-		const failoverJson = failoverRes.json();
-		assert.equal(failoverJson.failoverActive, true);
-		assert.equal(failoverJson.status.activeMode, "cloud_webhooks");
-		assert.equal(failoverJson.status.localPbxOnline, false);
-		assert.ok(failoverJson.status.fallbackReason);
+		try {
+			// Force failover
+			const failoverRes = await app.inject({
+				method: "POST",
+				url: "/api/telephony/sip/failover",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": staffTokenA,
+					"idempotency-key": "00000000-0000-7000-8000-000000000304",
+				},
+				payload: { forceCloudFallback: true },
+			});
 
-		// Cloud webhook incoming call continues to work seamlessly during failover
-		const cloudWebhookRes = await app.inject({
-			method: "POST",
-			url: `/api/telephony/${ORG_A_ID}/webhook`,
-			headers: {
-				"x-dente-webhook-secret": "test-webhook-secret-xyz",
-			},
-			payload: {
-				event: "ringing",
-				from: "+79261234567",
-				to: "+74950001122",
-				call_id: `cloud-call-${Date.now()}`,
-			},
-		});
-		assert.equal(cloudWebhookRes.statusCode, 200);
-		assert.equal(cloudWebhookRes.json().success, true);
-		assert.equal(cloudWebhookRes.json().patientId, PATIENT_A_ID);
+			assert.equal(failoverRes.statusCode, 200);
+			const failoverJson = failoverRes.json();
+			assert.equal(failoverJson.failoverActive, true);
+			assert.equal(failoverJson.status.activeMode, "cloud_webhooks");
+			assert.equal(failoverJson.status.localPbxOnline, false);
+			assert.ok(failoverJson.status.fallbackReason);
 
-		// Restore failover back to normal
-		await app.inject({
-			method: "POST",
-			url: "/api/telephony/sip/failover",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000305",
-			},
-			payload: { forceCloudFallback: false },
-		});
+			// Unknown/foreign DID must be rejected with 404 (S62-D5: path :organizationId is never trusted pre-auth)
+			const unknownDidRes = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${ORG_A_ID}/webhook`,
+				headers: {
+					"x-dente-webhook-secret": "test-webhook-secret-xyz",
+				},
+				payload: {
+					event: "ringing",
+					from: "+79261234567",
+					to: unknownDidPhone,
+					call_id: `cloud-unknown-did-${Date.now()}`,
+				},
+			});
+			assert.equal(unknownDidRes.statusCode, 404);
+			assert.equal(unknownDidRes.json().error, "OrganizationNotFound");
+
+			// Seeded DID paired with a different path :organizationId must be rejected with 403 TenantMismatch
+			const mismatchPathRes = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${ORG_B_ID}/webhook`,
+				headers: {
+					"x-dente-webhook-secret": "test-webhook-secret-xyz",
+				},
+				payload: {
+					event: "ringing",
+					from: "+79261234567",
+					to: webhookDidPhone,
+					call_id: `cloud-mismatch-${Date.now()}`,
+				},
+			});
+			assert.equal(mismatchPathRes.statusCode, 403);
+			assert.equal(mismatchPathRes.json().error, "TenantMismatch");
+
+			// Cloud webhook incoming call continues to work seamlessly during failover
+			const cloudWebhookRes = await app.inject({
+				method: "POST",
+				url: `/api/telephony/${ORG_A_ID}/webhook`,
+				headers: {
+					"x-dente-webhook-secret": "test-webhook-secret-xyz",
+				},
+				payload: {
+					event: "ringing",
+					from: "+79261234567",
+					to: webhookDidPhone,
+					call_id: `cloud-call-${Date.now()}`,
+				},
+			});
+			assert.equal(cloudWebhookRes.statusCode, 200);
+			assert.equal(cloudWebhookRes.json().success, true);
+			assert.equal(cloudWebhookRes.json().patientId, PATIENT_A_ID);
+		} finally {
+			await deletePublicRouteIndex("clinic_phone", webhookDidKey, ORG_A_ID);
+			// Restore failover back to normal
+			await app.inject({
+				method: "POST",
+				url: "/api/telephony/sip/failover",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": staffTokenA,
+					"idempotency-key": "00000000-0000-7000-8000-000000000305",
+				},
+				payload: { forceCloudFallback: false },
+			});
+		}
 	});
 });

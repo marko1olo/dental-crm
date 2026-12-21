@@ -12,7 +12,7 @@
  *    - P-DATA-TF (C-ECHO-RQ -> C-ECHO-RSP SUCCESS 0x0000)
  *    - P-DATA-TF (C-STORE-RQ + Data Set -> C-STORE-RSP SUCCESS 0x0000)
  *    - A-RELEASE-RQ -> A-RELEASE-RP (чистое закрытие соединения)
- * 6. Маршруты Fastify (/api/radiology/dicom/server/status, /api/radiology/dicom/server/ingest).
+ * 6. Маршруты Fastify (/api/radiology/dicom/server/status, /api/radiology/dicom/server/start).
  */
 
 import assert from "node:assert";

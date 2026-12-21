@@ -2,7 +2,6 @@ import { open, readFile, unlink } from "node:fs/promises";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ImagingStudyKind } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { patients, xrayScans } from "../../db/schema.js";
@@ -78,12 +77,6 @@ function readHeaderString(
 	return "";
 }
 
-const studyIdParamsSchema = z
-	.object({
-		studyId: z.string().trim().min(1),
-	})
-	.strict();
-
 export function normalizeImagingStudyKind(raw: string | undefined): ImagingStudyKind {
 	const val = (raw || "").toLowerCase().trim();
 	if (val === "opg" || val === "optg" || val === "panoramic") return "opg";
@@ -95,135 +88,14 @@ export function normalizeImagingStudyKind(raw: string | undefined): ImagingStudy
 	return "other";
 }
 
-const registerLocalStudyBodySchema = z
-	.object({
-		patientId: z.string().uuid("Идентификатор пациента должен быть валидным UUID"),
-		visitId: z.string().uuid().optional().nullable(),
-		doctorId: z.string().uuid().optional().nullable(),
-		kind: z
-			.enum([
-				"ct",
-				"cbct",
-				"optg",
-				"opg",
-				"rvg",
-				"periapical",
-				"bitewing",
-				"panoramic",
-				"cephalometric",
-				"photo_intraoral",
-				"photo_extraoral",
-				"other",
-			])
-			.default("cbct"),
-		title: z.string().trim().min(1, "Название снимка обязательно").max(200).optional(),
-		toothCode: z.string().trim().max(50).optional().nullable(),
-		region: z.string().trim().max(100).optional().nullable(),
-		localFilePath: z.string().trim().min(1, "Путь к локальному файлу снимка обязателен"),
-		fileSizeBytes: z.number().int().nonnegative().optional(),
-		dicomStudyUid: z.string().trim().max(128).optional().nullable(),
-		dicomSeriesUid: z.string().trim().max(128).optional().nullable(),
-		dicomSopInstanceUid: z.string().trim().max(128).optional().nullable(),
-		localThumbnailDataUri: z.string().trim().optional().nullable(),
-		clientMutationId: z.string().min(1).max(128).optional(),
-	})
-	.strict();
-
 export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 	const sensorAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
 		allowAdminSecretBypass: true,
 	};
-	const sensorReadPermission = {
-		anyOf: ["clinical.read", "workstation.read"],
-	} as const;
 	const sensorWritePermission = {
 		anyOf: ["clinical.write", "workstation.write"],
 	} as const;
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/imaging/local-offline/register",
-		permission: sensorWritePermission,
-		authOptions: sensorAuthOptions,
-		handler: async ({ organizationId, runReadTx, request, reply }) => {
-			if (!organizationId) {
-				return reply.status(401).send({ error: "Unauthorized" });
-			}
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.status(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
-			const parseResult = registerLocalStudyBodySchema.safeParse(request.body);
-			if (!parseResult.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parseResult.error.issues[0]?.message || "Ошибка валидации параметров снимка",
-					issues: parseResult.error.issues,
-				});
-			}
-			const data = parseResult.data;
-
-			const [patient] = await runReadTx((tx) =>
-				tx
-					.select({ id: patients.id })
-					.from(patients)
-					.where(and(eq(patients.organizationId, organizationId), eq(patients.id, data.patientId)))
-					.limit(1),
-			);
-			if (!patient) {
-				return reply.status(404).send({
-					error: "PatientNotFound",
-					message: "Пациент не найден в организации клиники",
-				});
-			}
-
-			// Security: Validate file path within tenant storage jail or sanitized local workstation scan path
-			try {
-				LocalPacsStorageService.validateAndResolveLocalFilePath(organizationId, data.localFilePath);
-			} catch (err) {
-				if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
-					return reply.status(403).send({
-						error: "ImagingStorageAccessDenied",
-						message: err.message,
-					});
-				}
-				return reply.status(400).send({
-					error: "InvalidPath",
-					message: err instanceof Error ? err.message : "Недопустимый путь к файлу снимка",
-				});
-			}
-
-			const result = await LocalPacsStorageService.registerLocalRadiologyScan({
-				organizationId,
-				patientId: data.patientId,
-				visitId: data.visitId,
-				doctorId: data.doctorId || undefined,
-				kind: normalizeImagingStudyKind(data.kind),
-				title: data.title || `Снимок ${data.kind.toUpperCase()}`,
-				toothCode: data.toothCode,
-				region: data.region,
-				localFilePath: data.localFilePath,
-				fileSizeBytes: data.fileSizeBytes,
-				dicomStudyUid: data.dicomStudyUid || undefined,
-				dicomSeriesUid: data.dicomSeriesUid || undefined,
-				dicomSopInstanceUid: data.dicomSopInstanceUid || undefined,
-				localThumbnailDataUri: data.localThumbnailDataUri || undefined,
-			});
-
-			return reply.status(201).send({
-				success: true,
-				...result,
-			});
-		},
-	});
 
 	/**
 	 * POST /api/imaging/upload
@@ -490,118 +362,6 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 					message: "Ошибка при сохранении снимка.",
 				});
 			}
-		},
-	});
-
-	/**
-	 * GET /api/imaging/local-offline/studies/:studyId
-	 * Retrieves local radiology study state for doctor consultation.
-	 */
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/imaging/local-offline/studies/:studyId",
-		permission: sensorReadPermission,
-		authOptions: sensorAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
-			if (!organizationId) {
-				return reply.status(401).send({ error: "Unauthorized" });
-			}
-			const paramsParsed = studyIdParamsSchema.safeParse(request.params ?? {});
-			const studyId = paramsParsed.success ? paramsParsed.data.studyId : "";
-			if (!isValidUuid(studyId)) {
-				return reply.status(400).send({
-					error: "InvalidStudyId",
-					message: "Некорректный UUID снимка.",
-				});
-			}
-			const study = await LocalPacsStorageService.getLocalStudyForConsultation(
-				organizationId,
-				studyId,
-			);
-
-			if (!study) {
-				return reply.status(404).send({
-					error: "ImagingStudyNotFound",
-					message: "Локальный снимок не найден в базе данных клиники",
-				});
-			}
-
-			return reply.status(200).send({
-				success: true,
-				study,
-			});
-		},
-	});
-
-	/**
-	 * POST /api/imaging/local-offline/sync-queue
-	 * Queues background asynchronous cloud sync for large CBCT scans without blocking consultation.
-	 */
-	const syncQueueBodySchema = z
-		.object({
-			studyId: z.string().uuid("Некорректный UUID снимка"),
-		})
-		.strict();
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/imaging/local-offline/sync-queue",
-		permission: sensorWritePermission,
-		authOptions: sensorAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
-			if (!organizationId) {
-				return reply.status(401).send({ error: "Unauthorized" });
-			}
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.status(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
-			const parsedBody = syncQueueBodySchema.safeParse(request.body);
-			if (!parsedBody.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parsedBody.error.issues[0]?.message || "Необходимо указать корректный UUID studyId",
-				});
-			}
-			const { studyId } = parsedBody.data;
-
-			const result = await LocalPacsStorageService.queueCloudSync(
-				studyId,
-				organizationId,
-			);
-
-			return reply.status(200).send(result);
-		},
-	});
-
-	/**
-	 * GET /api/imaging/local-offline/sync-status
-	 * Returns queue of local studies and their cloud sync status.
-	 */
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/imaging/local-offline/sync-status",
-		permission: sensorReadPermission,
-		authOptions: sensorAuthOptions,
-		handler: async ({ organizationId, reply }) => {
-			if (!organizationId) {
-				return reply.status(401).send({ error: "Unauthorized" });
-			}
-			const pending = await LocalPacsStorageService.listPendingSyncs(organizationId);
-
-			return reply.status(200).send({
-				success: true,
-				organizationId,
-				items: pending,
-				total: pending.length,
-			});
 		},
 	});
 

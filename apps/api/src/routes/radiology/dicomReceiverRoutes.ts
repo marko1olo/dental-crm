@@ -20,7 +20,6 @@ import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/loca
 import {
 	ExternalCtPatientMismatchError,
 	dicomCStoreScpServer,
-	dicomStudyIngestService,
 	importExternalCtMedia,
 	listDicomAeRoutes,
 	scanExternalCtMedia,
@@ -239,73 +238,6 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 			return reply.code(500).send({
 				error: "DicomServerStopError",
 				message: "Ошибка при остановке DICOM SCP сервера.",
-			});
-		}
-		},
-	});
-
-	/**
-	 * POST /api/radiology/dicom/server/ingest
-	 * Прямая загрузка буфера DICOM-исследования (Base64 или бинарный поток).
-	 */
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/radiology/dicom/server/ingest",
-		permission: RADIOLOGY_ADMIN_PERM,
-		authOptions: RADIOLOGY_AUTH,
-		bodyLimit: 34 * 1024 * 1024,
-		handler: async ({ organizationId, request, reply }) => {
-		const idempotencyKey = extractIdempotencyKey(request);
-		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "InvalidIdempotencyKey",
-				message: "Некорректный заголовок Idempotency-Key (ожидается UUID RFC 9562)",
-			});
-		}
-		if (idempotencyKey) {
-			reply.header("Idempotency-Key", idempotencyKey);
-		}
-
-		const bodySchema = z
-			.object({
-				dicomBase64: z.string().min(132, "Минимальный размер Base64 DICOM — 132 байта").max(32 * 1024 * 1024),
-				visitId: z.string().uuid().optional().nullable(),
-				doctorId: z.string().uuid().optional().nullable(),
-				toothCode: z.string().optional().nullable(),
-				sourceName: z.string().optional(),
-			})
-			.strict();
-
-		const parsed = bodySchema.safeParse(request.body);
-		if (!parsed.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный payload для ручного DICOM-инжеста.",
-				details: parsed.error.issues,
-			});
-		}
-
-		try {
-			const buffer = Buffer.from(parsed.data.dicomBase64, "base64");
-			const result = await dicomStudyIngestService.ingestBuffer(buffer, {
-				organizationId,
-				visitId: parsed.data.visitId,
-				doctorId: parsed.data.doctorId,
-				toothCode: parsed.data.toothCode,
-				sourceKind: "manual_upload",
-				sourceName: parsed.data.sourceName ?? "Manual DICOM Ingest API",
-			});
-
-			return reply.code(201).send({
-				success: true,
-				message: `Исследование импортировано (${result.modality}, ${result.patientFullName ?? "Пациент не указан"}).`,
-				result,
-			});
-		} catch (err) {
-			request.log.error({ err }, "Failed to ingest DICOM buffer");
-			return reply.code(500).send({
-				error: "DicomIngestError",
-				message: "Сбой импорта DICOM-исследования.",
 			});
 		}
 		},
