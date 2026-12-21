@@ -14,6 +14,8 @@ import { DenteButton } from "../../ui";
 import { CephQualityAndWhatIfPanel } from "./CephQualityAndWhatIfPanel";
 import { BilateralCephTable } from "./BilateralCephTable";
 import type { BilateralCephLandmarkMap } from "./bilateralCephTableMath";
+import type { CephContourLandmarkAssessment } from "./cephContourAutoAlign";
+import type { LandmarkKey } from "../../orthodontics/cephalometricMath";
 
 export interface CephMeasurementTableProps {
 	readonly analysis: CephalometricAnalysisResult;
@@ -21,6 +23,8 @@ export interface CephMeasurementTableProps {
 	readonly rightLandmarks?: BilateralCephLandmarkMap | undefined;
 	readonly leftLandmarks?: BilateralCephLandmarkMap | undefined;
 	readonly scaleMmPerPixel?: number | undefined;
+	readonly contourAssessments?: Readonly<Partial<Record<LandmarkKey, CephContourLandmarkAssessment>>> | null | undefined;
+	readonly contourDraftNoticeRu?: string | null | undefined;
 	readonly onApplyPreset: (preset: LandmarkMap, label: string) => void;
 	readonly onResetLandmarks: () => void;
 	readonly onNavigateToReport: () => void;
@@ -32,6 +36,8 @@ export function CephMeasurementTable({
 	rightLandmarks,
 	leftLandmarks,
 	scaleMmPerPixel,
+	contourAssessments,
+	contourDraftNoticeRu,
 	onApplyPreset,
 	onResetLandmarks,
 	onNavigateToReport,
@@ -107,6 +113,8 @@ export function CephMeasurementTable({
 			<CephQualityAndWhatIfPanel
 				landmarks={landmarks}
 				scaleMmPerPixel={scaleMmPerPixel}
+				contourAssessments={contourAssessments}
+				contourDraftNoticeRu={contourDraftNoticeRu}
 			/>
 
 			<BilateralCephTable

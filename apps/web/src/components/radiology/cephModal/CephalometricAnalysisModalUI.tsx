@@ -78,6 +78,11 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 		isAllPlaced,
 		placedPercent,
 		handleRunAiAutoPlacement,
+		isContourAligning,
+		contourAssessments,
+		contourDoubtKeys,
+		contourDraftNoticeRu,
+		handleRunContourDraftPlacement,
 		handleLandmarkChange,
 		handleRemoveLandmark,
 		handleApplyPreset,
@@ -288,6 +293,10 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 									detectedBackend={detectedBackend}
 									onRunAiAutoPlacement={handleRunAiAutoPlacement}
 									isAiInferring={isAiInferring}
+									onRunContourDraftPlacement={handleRunContourDraftPlacement}
+									isContourAligning={isContourAligning}
+									contourDraftNoticeRu={contourDraftNoticeRu}
+									contourDoubtCount={contourDoubtKeys.length}
 									placedPercent={placedPercent}
 									isAllPlaced={isAllPlaced}
 									onApplyPreset={handleApplyPreset}
@@ -325,6 +334,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 								rightLandmarks={rightLandmarks ?? (initialImageSide === "right" ? landmarks : undefined)}
 								leftLandmarks={leftLandmarks ?? (initialImageSide === "left" ? landmarks : undefined)}
 								scaleMmPerPixel={scaleMmPerPixel}
+								contourAssessments={contourAssessments}
+								contourDraftNoticeRu={contourDraftNoticeRu}
 								onApplyPreset={handleApplyPreset}
 								onResetLandmarks={handleResetLandmarks}
 								onNavigateToReport={() => { setActiveTab("report"); setMobileView("report"); }}

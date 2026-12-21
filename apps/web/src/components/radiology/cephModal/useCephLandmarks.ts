@@ -43,6 +43,11 @@ import type {
 } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { resolveValidTrgScaleMmPerPixel } from "./trgImageCalibration";
+import {
+	DRAFT_PLACEMENT_NOTICE_RU,
+	runContourDraftAutoAlignFromImageUrl,
+	type CephContourLandmarkAssessment,
+} from "./cephContourAutoAlign";
 
 function resolveInitialCephScale(
 	explicitScale: number | undefined,
@@ -99,6 +104,18 @@ export function useCephLandmarks({
 	const [activeTargetKey, setActiveTargetKey] = useState<LandmarkKey | null>(
 		() => (initialImageUrl || latestSavedStudy?.imageUrl) ? "S" : null,
 	);
+	const manualLandmarkKeysRef = useRef<Set<LandmarkKey>>(
+		new Set(
+			latestSavedStudy?.landmarks
+				? (Object.keys(latestSavedStudy.landmarks) as LandmarkKey[])
+				: [],
+		),
+	);
+	const [isContourAligning, setIsContourAligning] = useState<boolean>(false);
+	const [contourAssessments, setContourAssessments] = useState<
+		Partial<Record<LandmarkKey, CephContourLandmarkAssessment>> | null
+	>(null);
+	const [contourDraftNoticeRu, setContourDraftNoticeRu] = useState<string | null>(null);
 
 	const isImageLoaded = Boolean(imageUrl);
 	const [filterMode, setFilterMode] = useState<XrayFilterMode>("normal");
@@ -168,11 +185,19 @@ export function useCephLandmarks({
 			const localStudy = patientId ? loadLatestCephalometricStudy(patientId) : null;
 			setImageUrl(initialImageUrl ?? localStudy?.imageUrl ?? null);
 			setLandmarks(localStudy?.landmarks ?? {});
+			manualLandmarkKeysRef.current = new Set(
+				localStudy?.landmarks ? (Object.keys(localStudy.landmarks) as LandmarkKey[]) : [],
+			);
+			setContourAssessments(null);
+			setContourDraftNoticeRu(null);
 			setScaleMmPerPixel(resolveInitialCephScale(initialScaleMmPerPixel, initialImageUrl, localStudy));
 			return;
 		}
 		if (imageChanged) {
 			setImageUrl(initialImageUrl ?? latestSavedStudy?.imageUrl ?? null);
+			manualLandmarkKeysRef.current = new Set();
+			setContourAssessments(null);
+			setContourDraftNoticeRu(null);
 		}
 		if (imageChanged || scaleChanged) {
 			setScaleMmPerPixel(resolveInitialCephScale(initialScaleMmPerPixel, initialImageUrl, latestSavedStudy));
@@ -262,8 +287,96 @@ export function useCephLandmarks({
 	const isAllPlaced = analysis.placedCount === CEPHALOMETRIC_LANDMARKS.length;
 	const placedPercent = Math.round((analysis.placedCount / analysis.totalCount) * 100);
 
+	const contourDoubtKeys = useMemo<readonly LandmarkKey[]>(() => {
+		if (!contourAssessments) return [];
+		const out: LandmarkKey[] = [];
+		for (const def of CEPHALOMETRIC_LANDMARKS) {
+			if (contourAssessments[def.key]?.doubt) {
+				out.push(def.key);
+			}
+		}
+		return out;
+	}, [contourAssessments]);
+
+	const handleRunContourDraftPlacement = useCallback(async () => {
+		if (!imageUrl) {
+			showToast(
+				"Загрузите снимок ТРГ, чтобы выполнить черновую расстановку по контуру.",
+				"warning",
+			);
+			return;
+		}
+		setIsContourAligning(true);
+		try {
+			const validScale = resolveValidTrgScaleMmPerPixel(scaleMmPerPixel);
+			const result = await runContourDraftAutoAlignFromImageUrl(imageUrl, {
+				existingLandmarks: landmarks,
+				lockedKeys: manualLandmarkKeysRef.current,
+				overwriteExisting: false,
+				...(validScale !== undefined ? { scaleMmPerPixel: validScale } : {}),
+			});
+			if (!result.ok) {
+				showToast(result.messageRu, "warning");
+				return;
+			}
+			setLandmarks((prev) => {
+				const merged: LandmarkMap = { ...result.landmarks };
+				for (const lockedKey of manualLandmarkKeysRef.current) {
+					const existing = prev[lockedKey];
+					if (existing) {
+						merged[lockedKey] = existing;
+					}
+				}
+				return merged;
+			});
+			setContourAssessments(result.assessments);
+			setContourDraftNoticeRu(result.noticeRu);
+			setActiveTargetKey(null);
+			void SoundFeedbackService.getInstance().playActionSuccess();
+			if (result.draftPlacedCount === 0) {
+				showToast(
+					"Все ориентиры уже отмечены вручную — существующие точки не изменены.",
+					"info",
+				);
+			} else if (result.doubtfulKeys.length > 0) {
+				showToast(
+					`${DRAFT_PLACEMENT_NOTICE_RU} (сомнительных: ${result.doubtfulKeys.length}).`,
+					"info",
+				);
+			} else {
+				showToast(DRAFT_PLACEMENT_NOTICE_RU, "success");
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[CephModal] Contour draft placement failed", err, {
+				module: "CephModal",
+			});
+			showToast(
+				"Не удалось выполнить черновую расстановку по контуру. Текущие точки не изменены — попробуйте снова.",
+				"error",
+			);
+		} finally {
+			setIsContourAligning(false);
+		}
+	}, [imageUrl, landmarks, scaleMmPerPixel]);
+
 	const handleLandmarkChange = useCallback((key: LandmarkKey, point: Point2D) => {
+		manualLandmarkKeysRef.current.add(key);
 		setLandmarks((prev) => ({ ...prev, [key]: point }));
+		setContourAssessments((prev) => {
+			const current = prev?.[key];
+			if (!prev || !current) return prev;
+			return {
+				...prev,
+				[key]: {
+					...current,
+					point,
+					source: "manual",
+					doubt: false,
+					doubtCodes: [],
+					doubtReasonsRu: [],
+				},
+			};
+		});
 		void SoundFeedbackService.getInstance().playActionSuccess();
 		const currentIndex = CEPHALOMETRIC_LANDMARKS.findIndex((l) => l.key === key);
 		if (currentIndex !== -1) {
@@ -277,7 +390,14 @@ export function useCephLandmarks({
 	}, [landmarks]);
 
 	const handleRemoveLandmark = useCallback((key: LandmarkKey) => {
+		manualLandmarkKeysRef.current.delete(key);
 		setLandmarks((prev) => {
+			const next = { ...prev };
+			delete next[key];
+			return next;
+		});
+		setContourAssessments((prev) => {
+			if (!prev || !prev[key]) return prev;
 			const next = { ...prev };
 			delete next[key];
 			return next;
@@ -339,6 +459,9 @@ export function useCephLandmarks({
 				showToast("Снимок ТРГ не загружен. Пресет применен к координатам, прикрепите снимок пациента.", "info");
 			}
 		}
+		manualLandmarkKeysRef.current.clear();
+		setContourAssessments(null);
+		setContourDraftNoticeRu(null);
 		setLandmarks(preset);
 		setActiveTargetKey(null);
 		showToast(`Применен пресет: ${label}`, "success");
@@ -346,6 +469,9 @@ export function useCephLandmarks({
 	}, [imageUrl, patientId]);
 
 	const handleResetLandmarks = useCallback(() => {
+		manualLandmarkKeysRef.current.clear();
+		setContourAssessments(null);
+		setContourDraftNoticeRu(null);
 		setLandmarks({});
 		setActiveTargetKey(null);
 		showToast("Разметка ориентиров сброшена", "info");
@@ -594,6 +720,11 @@ export function useCephLandmarks({
 		isAllPlaced,
 		placedPercent,
 		handleRunAiAutoPlacement,
+		isContourAligning,
+		contourAssessments,
+		contourDoubtKeys,
+		contourDraftNoticeRu,
+		handleRunContourDraftPlacement,
 		handleLandmarkChange,
 		handleRemoveLandmark,
 		handleApplyPreset,

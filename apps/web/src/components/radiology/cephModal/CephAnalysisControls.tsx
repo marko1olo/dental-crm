@@ -2,6 +2,7 @@ import {
 	ArrowRight,
 	Check,
 	Save,
+	ScanLine,
 	Zap,
 } from "lucide-react";
 import React from "react";
@@ -81,6 +82,10 @@ export interface CephTab1GuidanceControlsProps {
 	readonly detectedBackend: CephBackendInfo | null;
 	readonly onRunAiAutoPlacement: () => void;
 	readonly isAiInferring: boolean;
+	readonly onRunContourDraftPlacement?: (() => void) | undefined;
+	readonly isContourAligning?: boolean | undefined;
+	readonly contourDraftNoticeRu?: string | null | undefined;
+	readonly contourDoubtCount?: number | undefined;
 	readonly placedPercent: number;
 	readonly isAllPlaced: boolean;
 	readonly onApplyPreset: (preset: LandmarkMap, label: string) => void;
@@ -101,6 +106,10 @@ export function CephTab1TopControls({
 	detectedBackend,
 	onRunAiAutoPlacement,
 	isAiInferring,
+	onRunContourDraftPlacement,
+	isContourAligning = false,
+	contourDraftNoticeRu = null,
+	contourDoubtCount = 0,
 	placedPercent,
 	isAllPlaced,
 	onApplyPreset,
@@ -122,11 +131,32 @@ export function CephTab1TopControls({
 						<Zap size={14} className="text-amber-400 fill-amber-400 shrink-0" />
 						<span className="font-extrabold">Анатомический шаблон (норма I класса)</span>
 					</div>
-					<p className="text-[11px] text-[var(--ink-muted)] m-0 mt-1 truncate">
-						{aiStats ? `✓ Калибровка: ${aiStats.placedCount} ориентиров расставлено` : "Калиброванная расстановка 16 анатомических точек для боковой ТРГ"}
+					<p className="text-[11px] text-[var(--ink-muted)] m-0 mt-1 break-words">
+						{contourDraftNoticeRu
+							? `${contourDraftNoticeRu}${contourDoubtCount > 0 ? ` · сомнительных: ${contourDoubtCount}` : ""}`
+							: aiStats
+								? `✓ Калибровка: ${aiStats.placedCount} ориентиров расставлено`
+								: "Калиброванная расстановка 16 анатомических точек для боковой ТРГ"}
 					</p>
 				</div>
-				<div className="flex items-center gap-1.5 shrink-0">
+				<div className="flex flex-wrap items-center gap-1.5 shrink-0">
+					{onRunContourDraftPlacement && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={onRunContourDraftPlacement}
+							disabled={false}
+							aria-busy={isContourAligning}
+							data-testid="ceph-contour-draft-btn"
+							className={`px-3 text-xs font-medium ${
+								isContourAligning ? "animate-pulse cursor-wait" : ""
+							}`}
+							title="Построить черновые точки по контуру снимка, не затирая ручные отметки"
+							leftIcon={<ScanLine className="w-4 h-4 shrink-0 text-current" />}
+						>
+							<span>{isContourAligning ? "Идёт расстановка" : "Черновая расстановка"}</span>
+						</DenteButton>
+					)}
 					<DenteButton
 						type="button"
 						variant="secondary"

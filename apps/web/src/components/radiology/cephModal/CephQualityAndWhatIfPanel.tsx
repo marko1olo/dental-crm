@@ -5,7 +5,8 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, RotateCcw } from "lucide-react";
-import type { LandmarkMap } from "../../orthodontics/cephalometricMath";
+import type { LandmarkKey, LandmarkMap } from "../../orthodontics/cephalometricMath";
+import type { CephContourLandmarkAssessment } from "./cephContourAutoAlign";
 import { DenteButton } from "../../ui";
 import {
 	computeCephWhatIfShift,
@@ -22,6 +23,8 @@ export interface CephQualityAndWhatIfPanelProps {
 	readonly scaleMmPerPixel?: number | undefined;
 	readonly imageWidth?: number | undefined;
 	readonly imageHeight?: number | undefined;
+	readonly contourAssessments?: Readonly<Partial<Record<LandmarkKey, CephContourLandmarkAssessment>>> | null | undefined;
+	readonly contourDraftNoticeRu?: string | null | undefined;
 }
 
 function formatMetricDelta(label: string, unit: string, metric: CephMetricDelta): string {
@@ -36,22 +39,43 @@ export function CephQualityAndWhatIfPanel({
 	scaleMmPerPixel,
 	imageWidth = 0,
 	imageHeight = 0,
+	contourAssessments = null,
+	contourDraftNoticeRu = null,
 }: CephQualityAndWhatIfPanelProps) {
 	const [shiftAMm, setShiftAMm] = useState(0);
 	const [shiftMandibleMm, setShiftMandibleMm] = useState(0);
 	const [shiftU1Mm, setShiftU1Mm] = useState(0);
 	const [shiftL1Mm, setShiftL1Mm] = useState(0);
 
-	const doubts = useMemo(
-		() =>
-			evaluateCephLandmarkDoubts(
-				landmarks,
-				imageWidth,
-				imageHeight,
-				scaleMmPerPixel !== undefined ? { scaleMmPerPixel } : undefined,
-			),
-		[landmarks, imageWidth, imageHeight, scaleMmPerPixel],
-	);
+	const doubts = useMemo(() => {
+		const qa = evaluateCephLandmarkDoubts(
+			landmarks,
+			imageWidth,
+			imageHeight,
+			scaleMmPerPixel !== undefined ? { scaleMmPerPixel } : undefined,
+		);
+		if (!contourAssessments) return qa;
+		const seen = new Set(qa.map((item) => `${item.key}:${item.code}`));
+		const merged: Array<{ readonly key: string; readonly code: string; readonly messageRu: string }> = [...qa];
+		for (const assessment of Object.values(contourAssessments)) {
+			if (!assessment || !assessment.doubt) continue;
+			for (let idx = 0; idx < assessment.doubtCodes.length; idx++) {
+				const code = assessment.doubtCodes[idx] ?? "low_contour_contrast";
+				const dedupKey = `${assessment.key}:${code}`;
+				if (seen.has(dedupKey)) continue;
+				seen.add(dedupKey);
+				const reason =
+					assessment.doubtReasonsRu[idx] ??
+					"Низкий контраст контура рядом с точкой — проверьте положение вручную.";
+				merged.push({
+					key: assessment.key,
+					code,
+					messageRu: `${assessment.key}: ${reason}`,
+				});
+			}
+		}
+		return merged;
+	}, [landmarks, imageWidth, imageHeight, scaleMmPerPixel, contourAssessments]);
 
 	const hasAnyShift =
 		shiftAMm !== 0 || shiftMandibleMm !== 0 || shiftU1Mm !== 0 || shiftL1Mm !== 0;
@@ -128,6 +152,15 @@ export function CephQualityAndWhatIfPanel({
 
 	return (
 		<div className="mb-4 flex flex-col gap-2.5" data-testid="ceph-qa-and-shift-panel">
+			{contourDraftNoticeRu && (
+				<div
+					className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink-muted)]"
+					role="status"
+					data-testid="ceph-contour-draft-notice"
+				>
+					{contourDraftNoticeRu}
+				</div>
+			)}
 			{doubts.length > 0 && (
 				<div
 					className="rounded-xl border border-[var(--warning-line)] bg-[var(--warning-soft)] p-3 flex flex-col gap-1.5"
