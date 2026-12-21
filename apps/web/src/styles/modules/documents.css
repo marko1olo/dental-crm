@@ -8,8 +8,6 @@
 @import "../documentStyles/documentsCatalogLayout.css";
 @import "../documentStyles/documentsNavTabs.css";
 @import "../documentStyles/documentsPatientBanner.css";
-@import "../documentStyles/documentsPrimaryIntake.css";
-@import "../documentStyles/documentsIntakeButtons.css";
 @import "../documentStyles/documentsScenarios.css";
 @import "../documentStyles/documentsScenarioCards.css";
 @import "../documentStyles/documentsSearch.css";
@@ -17,8 +15,6 @@
 @import "../documentStyles/documentsFactory.css";
 @import "../documentStyles/documentsFactoryButtons.css";
 @import "../documentStyles/documentsPayloadCard.css";
-@import "../documentStyles/documentsItemCard.css";
 @import "../documentStyles/documentsActionsBar.css";
 @import "../documentStyles/documentsActionsMobile.css";
-@import "../documentStyles/documentsUploadDropzone.css";
 @import "../documentStyles/documentsMobileHub.css";

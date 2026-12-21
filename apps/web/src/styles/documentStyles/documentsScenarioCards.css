@@ -5,56 +5,56 @@
  */
 
 .document-scenario-card {
-	display: flex !important;
-	flex-direction: row !important;
-	align-items: center !important;
-	justify-content: space-between !important;
-	gap: 8px !important;
-	height: 38px !important;
-	min-height: 38px !important;
-	padding: 0 10px !important;
-	background: var(--paper-soft) !important;
-	border: 1px solid var(--line) !important;
-	border-radius: 8px !important;
-	cursor: pointer !important;
-	transition: all 0.15s ease !important;
-	font-family: inherit !important;
-	color: var(--ink) !important;
-	box-sizing: border-box !important;
-	text-decoration: none !important;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	height: 38px;
+	min-height: 38px;
+	padding: 0 10px;
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	cursor: pointer;
+	transition: all 0.15s ease;
+	font-family: inherit;
+	color: var(--ink);
+	box-sizing: border-box;
+	text-decoration: none;
 }
 
 .document-scenario-card:hover {
-	border-color: var(--teal) !important;
-	background: var(--teal-surface) !important;
-	transform: translateY(-1px) !important;
-	box-shadow: 0 1px 4px rgba(13, 148, 136, 0.12) !important;
+	border-color: var(--teal);
+	background: var(--teal-surface);
+	transform: translateY(-1px);
+	box-shadow: 0 1px 4px rgba(13, 148, 136, 0.12);
 }
 
 .document-scenario-left {
-	display: flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	min-width: 0 !important;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
 }
 
 .document-scenario-title {
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	color: var(--ink) !important;
-	white-space: nowrap !important;
-	overflow: hidden !important;
-	text-overflow: ellipsis !important;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .document-scenario-badge {
-	font-size: 10.5px !important;
-	font-weight: 600 !important;
-	padding: 1px 6px !important;
-	border-radius: 5px !important;
-	background: var(--paper) !important;
-	border: 1px solid var(--line) !important;
-	color: var(--muted) !important;
-	white-space: nowrap !important;
-	flex-shrink: 0 !important;
+	font-size: 10.5px;
+	font-weight: 600;
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: var(--paper);
+	border: 1px solid var(--line);
+	color: var(--muted);
+	white-space: nowrap;
+	flex-shrink: 0;
 }

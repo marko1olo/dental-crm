@@ -416,7 +416,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 						</div>
 						<div className="loyalty-card">
 							<div className="loyalty-card-title"><span>Номиналы сертификатов в клинике</span></div>
-							<p className="loyalty-toggle-desc mb-2">Оформление продажи сертификата через кассу клиники или прямой API-выпуск.</p>
+							<p className="loyalty-toggle-desc mb-2">Оформление продажи сертификата через кассу клиники или прямой выпуск.</p>
 							<div className="flex flex-col gap-2">
 								{GIFT_CERTIFICATE_CATALOG.filter((c) => !c.isCustomNominal).slice(0, 4).map((c) => (
 									<div key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper)] rounded-lg border border-[var(--line)]">

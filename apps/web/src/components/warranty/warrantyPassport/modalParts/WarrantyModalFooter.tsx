@@ -73,7 +73,7 @@ export const WarrantyModalFooter: React.FC<WarrantyModalFooterProps> = ({
 					<DenteButton
 						variant="primary"
 						size="md"
-						className="warranty-btn-primary dente-btn-primary max-md:w-full"
+						className="max-md:w-full"
 						onClick={onIssueStandardOneClick}
 						data-testid="btn-standard-warranty-1click"
 						title="Стандартная гарантия: Терапия 1 год, Ортопедия 2 года, Импланты 5 лет — сохранение и печать"

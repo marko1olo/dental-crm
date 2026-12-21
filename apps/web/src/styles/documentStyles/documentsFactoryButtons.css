@@ -5,58 +5,58 @@
  */
 
 .document-factory-create-btn {
-	height: 34px !important;
-	min-height: 34px !important;
-	padding: 0 14px !important;
-	border-radius: 8px !important;
-	background: var(--teal) !important;
-	color: #ffffff !important;
-	border: 1px solid var(--teal) !important;
-	font-weight: 600 !important;
-	font-size: 12.5px !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	justify-content: center !important;
-	gap: 6px !important;
-	cursor: pointer !important;
-	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25) !important;
-	transition: all 0.15s ease !important;
-	white-space: nowrap !important;
-	user-select: none !important;
+	height: 34px;
+	min-height: 34px;
+	padding: 0 14px;
+	border-radius: 8px;
+	background: var(--teal);
+	color: #ffffff;
+	border: 1px solid var(--teal);
+	font-weight: 600;
+	font-size: 12.5px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	cursor: pointer;
+	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
+	transition: all 0.15s ease;
+	white-space: nowrap;
+	user-select: none;
 }
 
 .document-factory-create-btn:hover:not(:disabled) {
-	background: var(--teal-dark) !important;
-	border-color: var(--teal-dark) !important;
-	transform: translateY(-1px) !important;
-	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.3) !important;
+	background: var(--teal-dark);
+	border-color: var(--teal-dark);
+	transform: translateY(-1px);
+	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.3);
 }
 
 .document-factory-create-btn:disabled {
-	opacity: 0.6 !important;
-	cursor: not-allowed !important;
+	opacity: 0.6;
+	cursor: not-allowed;
 }
 
 .document-factory .primary-button {
-	height: 34px !important;
-	min-height: 34px !important;
-	border-radius: 8px !important;
-	padding: 0 14px !important;
-	background: var(--teal) !important;
-	color: #ffffff !important;
-	border: 1px solid var(--teal) !important;
-	font-weight: 600 !important;
-	font-size: 12.5px !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	gap: 6px !important;
-	cursor: pointer !important;
-	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25) !important;
-	transition: all 0.15s ease !important;
+	height: 34px;
+	min-height: 34px;
+	border-radius: 8px;
+	padding: 0 14px;
+	background: var(--teal);
+	color: #ffffff;
+	border: 1px solid var(--teal);
+	font-weight: 600;
+	font-size: 12.5px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
+	transition: all 0.15s ease;
 }
 
 .document-factory .primary-button:hover:not(:disabled) {
-	background: var(--teal-dark) !important;
-	border-color: var(--teal-dark) !important;
-	transform: translateY(-1px) !important;
+	background: var(--teal-dark);
+	border-color: var(--teal-dark);
+	transform: translateY(-1px);
 }

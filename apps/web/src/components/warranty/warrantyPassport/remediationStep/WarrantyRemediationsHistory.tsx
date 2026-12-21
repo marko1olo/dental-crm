@@ -50,10 +50,10 @@ export const WarrantyRemediationsHistory: React.FC<WarrantyRemediationsHistoryPr
 								variant="secondary"
 								size="sm"
 								onClick={() => onPrintRemediationAct(rem)}
-								title="Распечатать отдельный Акт устранения дефекта (0 ₽)"
+								title="Распечатать отдельный акт устранения дефекта (0 ₽)"
 								leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
 							>
-								Печать Акта (0 ₽)
+								Печать акта (0 ₽)
 							</DenteButton>
 						</div>
 					</div>

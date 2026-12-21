@@ -38,7 +38,6 @@ import {
 	useDmsStudioState,
 } from "./studio/index.js";
 import { DenteBadge, DenteButton, DenteSegmented, ResponsiveModalSurface } from "../ui";
-import "./insurance.css";
 
 export interface DmsStudioModalProps {
 	readonly isOpen: boolean;
@@ -168,7 +167,7 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 						variant="primary"
 						size="md"
 						onClick={handleApplySplit}
-						className="dms-primary-cta dente-btn-primary max-md:w-full"
+						className="max-md:w-full"
 						leftIcon={<Check className="w-4 h-4" strokeWidth={1.75} />}
 					>
 						{isSplitApproved ? "Сплит утвержден в кассе" : "Утвердить ДМС-сплит"}

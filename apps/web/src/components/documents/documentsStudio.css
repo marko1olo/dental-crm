@@ -98,18 +98,6 @@
 	text-overflow: ellipsis;
 }
 
-.dente-docs-header-badge {
-	font-size: 12px;
-	padding: 2px 8px;
-	border-radius: 9999px;
-	background: rgba(13, 148, 136, 0.15);
-	color: var(--teal-dark, #0f766e);
-	font-weight: 500;
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-}
-
 .dente-docs-header-actions {
 	display: flex;
 	align-items: center;
@@ -172,27 +160,6 @@
 .dente-btn-secondary:hover {
 	background: var(--paper-soft, #f1f5f9);
 	border-color: var(--line-strong, #94a3b8);
-}
-
-.dente-btn-close {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 44px;
-	height: 44px;
-	min-width: 44px;
-	min-height: 44px;
-	color: var(--ink-muted, #64748b);
-	background: transparent;
-	border: 0;
-	border-radius: 10px;
-	cursor: pointer;
-	transition: background 0.15s ease, color 0.15s ease;
-}
-
-.dente-btn-close:hover {
-	background: var(--paper-soft, #f1f5f9);
-	color: var(--ink, #0f172a);
 }
 
 /* ==========================================================================
@@ -336,9 +303,7 @@
 }
 
 .dark .dente-docs-package-card.is-active .dente-docs-package-badge,
-[data-theme="dark"] .dente-docs-package-card.is-active .dente-docs-package-badge,
-.dark .dente-docs-header-badge,
-[data-theme="dark"] .dente-docs-header-badge {
+[data-theme="dark"] .dente-docs-package-card.is-active .dente-docs-package-badge {
 	background: rgba(13, 148, 136, 0.24);
 	color: #a7f3d0;
 }
@@ -489,17 +454,17 @@
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .font-semibold,
 [data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .font-semibold {
-	color: var(--ink, #f8fafc) !important;
+	color: var(--ink, #f8fafc);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-600,
 [data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-600 {
-	color: var(--ink, #cbd5e1) !important;
+	color: var(--ink, #cbd5e1);
 }
 
 .dark .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-400,
 [data-theme="dark"] .dente-a4-paper-sheet:not([data-preserve-white="true"]) .dente-a4-sheet-footer .text-slate-400 {
-	color: var(--ink-muted, #94a3b8) !important;
+	color: var(--ink-muted, #94a3b8);
 }
 
 /* ==========================================================================
@@ -556,8 +521,8 @@
 	margin-left: auto;
 }
 
-.dente-docs-mobile-more-btn {
-	display: none !important;
+.dente-docs-footer-secondary-actions .dente-docs-mobile-more-btn {
+	display: none;
 }
 
 /* ==========================================================================
@@ -604,9 +569,8 @@
 	}
 
 	.dente-docs-studio-header .dente-btn-secondary,
-	.dente-docs-studio-header .dente-docs-header-badge,
 	.dente-docs-studio-header .dente-docs-header-actions > button:not([aria-label="Закрыть"]) {
-		display: none !important;
+		display: none;
 	}
 
 	.dente-docs-footer-bar {
@@ -629,15 +593,15 @@
 		padding: 0;
 	}
 
-	.dente-docs-desktop-only-action,
-	.dente-docs-cancel-btn {
-		display: none !important;
+	.dente-docs-footer-secondary-actions .dente-docs-desktop-only-action,
+	.dente-docs-footer-bar .dente-docs-cancel-btn {
+		display: none;
 	}
 
-	.dente-docs-mobile-more-btn {
-		display: inline-flex !important;
-		flex: 0 0 auto !important;
-		padding: 0 12px !important;
+	.dente-docs-footer-secondary-actions .dente-docs-mobile-more-btn {
+		display: inline-flex;
+		flex: 0 0 auto;
+		padding: 0 12px;
 	}
 
 	.dente-docs-footer-secondary-actions .dente-btn-secondary,

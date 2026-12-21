@@ -12,36 +12,36 @@
 	.documents-panel .panel-heading button,
 	.documents-panel .panel-heading .secondary-button,
 	.documents-panel .panel-heading .text-button {
-		min-height: 40px !important;
-		height: 40px !important;
-		padding: 0 14px !important;
+		min-height: 40px;
+		height: 40px;
+		padding: 0 14px;
 	}
 
 	.document-intake-quick-print-btn {
-		min-height: 40px !important;
-		height: 40px !important;
+		min-height: 40px;
+		height: 40px;
 	}
 
 	.document-nav-tab-btn {
-		height: 38px !important;
-		min-height: 38px !important;
-		padding: 0 10px !important;
-		font-size: 12px !important;
+		height: 38px;
+		min-height: 38px;
+		padding: 0 10px;
+		font-size: 12px;
 	}
 
 	.document-filter-chip {
-		height: 34px !important;
-		min-height: 34px !important;
-		padding: 0 12px !important;
-		font-size: 12.5px !important;
+		height: 34px;
+		min-height: 34px;
+		padding: 0 12px;
+		font-size: 12.5px;
 	}
 
 	.document-search-input {
-		height: 38px !important;
+		height: 38px;
 	}
 
 	.document-registry-kind-select {
-		height: 38px !important;
+		height: 38px;
 	}
 }
 
