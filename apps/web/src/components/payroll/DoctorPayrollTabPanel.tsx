@@ -6,13 +6,18 @@
 import React, { useMemo, useState } from "react";
 import { FileSpreadsheet, Printer, Send } from "lucide-react";
 import {
+	formatDateKeyInTimeZone,
 	generateUuidV7,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
+	todayDateKeyInTimeZone,
 	type CashAdvanceAllocationPolicy,
 	type IdentSalaryModel,
 } from "@dental/shared";
-import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { isPlainRecord, readApiErrorMessage, sanitizeServerErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { useAppStore } from "../../store/appStore";
 import {
 	DenteBadge,
 	DenteButton,
@@ -73,6 +78,34 @@ const ADVANCE_POLICY_OPTIONS = [
 	{ value: "doctor_first", label: "Сначала врач" },
 	{ value: "proportional", label: "Пропорционально" },
 ] as const;
+
+export const DEFAULT_DOCTOR_ADVANCE_RUB = 5000;
+
+export function resolvePayrollExpenseDate(
+	clinicTimezone?: string | null,
+	now: Date = new Date(),
+): string {
+	const storeState = useAppStore.getState();
+	const candidate =
+		(typeof clinicTimezone === "string" && clinicTimezone.trim()) ||
+		storeState.clinicProfileDraft?.timezone ||
+		storeState.dashboard?.clinicSettings?.profile?.timezone ||
+		"Europe/Moscow";
+	const tz = resolveValidIanaTimeZone(candidate, "Europe/Moscow");
+	return formatDateKeyInTimeZone(now, tz) || todayDateKeyInTimeZone(tz, now);
+}
+
+export function resolveAdvancePayAmountRub(advanceRub: number): number | null {
+	if (!Number.isFinite(advanceRub) || advanceRub < 0) return null;
+	if (advanceRub === 0) return DEFAULT_DOCTOR_ADVANCE_RUB;
+	return kopecksToRubles(rublesToKopecks(advanceRub));
+}
+
+export async function readAdvanceExpenseErrorMessage(res: Response): Promise<string> {
+	const fallback = "Не удалось оформить аванс — касса отклонила операцию";
+	const raw = await readApiErrorMessage(res, fallback);
+	return sanitizeServerErrorMessage(raw, fallback);
+}
 
 export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	doctor,
@@ -150,13 +183,18 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	);
 
 	const handlePayAdvance = async () => {
-		const advanceIncrement = 5000;
-		setFeedbackMsg("Оформление аванса в кассе клиники...");
+		const advanceIncrement = resolveAdvancePayAmountRub(advanceRub);
+		if (advanceIncrement === null || advanceIncrement <= 0) {
+			setFeedbackMsg("Укажите корректную сумму аванса в рублях.");
+			return;
+		}
+		const amountLabel = advanceIncrement.toLocaleString("ru-RU");
+		const amountKopecks = rublesToKopecks(advanceIncrement);
+		setFeedbackMsg("Оформляем аванс в кассе клиники");
 		if (!isDemo) {
 			try {
 				const idempotencyKey = generateUuidV7();
-				const nowLocal = new Date();
-				const localExpenseDate = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, "0")}-${String(nowLocal.getDate()).padStart(2, "0")}`;
+				const clinicExpenseDate = resolvePayrollExpenseDate();
 				const res = await fetch("/api/expenses", {
 					method: "POST",
 					headers: denteClinicalMutationHeaders({
@@ -166,21 +204,29 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					}),
 					body: JSON.stringify({
 						category: "salaries",
-						amountKopecks: rublesToKopecks(advanceIncrement),
-						expenseDate: localExpenseDate,
+						amountKopecks,
+						expenseDate: clinicExpenseDate,
 						description: `Аванс врачу: ${doctor.name}`,
 						paymentMethod: "cash",
 					}),
 				});
-				if (!res.ok) throw new Error("Касса отклонила операцию");
-				setAdvanceRub((v) => v + advanceIncrement);
-				setFeedbackMsg("Аванс +5 000 ₽ выдан врачу по РКО");
+				if (!res.ok) {
+					const serverMsg = await readAdvanceExpenseErrorMessage(res);
+					throw new Error(serverMsg);
+				}
+				setAdvanceRub(advanceIncrement);
+				setFeedbackMsg(`Аванс ${amountLabel} ₽ выдан врачу по РКО`);
 			} catch (err: unknown) {
-				setFeedbackMsg(`Ошибка: ${err instanceof Error ? err.message : "Касса отклонила операцию"}. Аванс не выдан.`);
+				const rawMsg = err instanceof Error ? err.message : "";
+				const safeMsg = sanitizeServerErrorMessage(
+					rawMsg,
+					"Не удалось оформить аванс — касса отклонила операцию",
+				);
+				setFeedbackMsg(`${safeMsg}. Аванс не выдан.`);
 			}
 		} else {
-			setAdvanceRub((v) => v + advanceIncrement);
-			setFeedbackMsg("Аванс +5 000 ₽ начислен врачу (демо-режим)");
+			setAdvanceRub(advanceIncrement);
+			setFeedbackMsg(`Аванс ${amountLabel} ₽ учтён врачу (демо-режим)`);
 		}
 		setTimeout(() => setFeedbackMsg(null), 4000);
 	};

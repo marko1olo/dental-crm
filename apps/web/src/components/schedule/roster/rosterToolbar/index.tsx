@@ -21,6 +21,7 @@ import {
 	type DoctorChairRosterTemplateId,
 } from "../doctorShiftRosterPresets";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
+import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type {
 	DoctorRosterToolbarProps,
@@ -37,6 +38,22 @@ export * from "./types";
 export * from "./RosterDateNavigation";
 export * from "./RosterFilterBar";
 export * from "./RosterTemplateActions";
+
+export function resolveRosterTemplateTarget(params: {
+	selectedChairKey: string;
+	allChairs: readonly RosterChairOption[];
+	cabinets?: readonly { readonly id: string }[] | undefined;
+}): { cabinetId: string; chairId: string } | null {
+	const [activeCabId, activeChairId] = params.selectedChairKey.includes(":::")
+		? params.selectedChairKey.split(":::")
+		: [params.allChairs[0]?.cabinetId, params.allChairs[0]?.chairId];
+	const targetCabId = activeCabId?.trim() || params.cabinets?.[0]?.id?.trim() || "";
+	const targetChairId = activeChairId?.trim() || params.allChairs[0]?.chairId?.trim() || "";
+	if (!targetCabId || !targetChairId) {
+		return null;
+	}
+	return { cabinetId: targetCabId, chairId: targetChairId };
+}
 
 export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.memo(
 	function DoctorRosterToolbar({
@@ -138,12 +155,16 @@ export const DoctorRosterToolbar: React.FC<DoctorRosterToolbarProps> = React.mem
 				if (!onApplyDoctorChairWeeklyTemplate) return;
 				const activeDoc = doctors.find((d) => d.id === selectedDoctorId) || doctors[0];
 				if (!activeDoc) return;
-				const [activeCabId, activeChairId] = selectedChairKey.includes(":::")
-					? selectedChairKey.split(":::")
-					: [allChairs[0]?.cabinetId, allChairs[0]?.chairId];
-				const targetCabId = activeCabId || cabinets?.[0]?.id || "cab-1";
-				const targetChairId = activeChairId || allChairs[0]?.chairId || "chair-1";
-				onApplyDoctorChairWeeklyTemplate(activeDoc.id, targetChairId, targetCabId, templateId);
+				const target = resolveRosterTemplateTarget({
+					selectedChairKey,
+					allChairs,
+					cabinets,
+				});
+				if (!target) {
+					showToast("Сначала добавьте кабинет и кресло в настройках расписания", "warning");
+					return;
+				}
+				onApplyDoctorChairWeeklyTemplate(activeDoc.id, target.chairId, target.cabinetId, templateId);
 			},
 			[onApplyDoctorChairWeeklyTemplate, doctors, selectedDoctorId, selectedChairKey, allChairs, cabinets],
 		);

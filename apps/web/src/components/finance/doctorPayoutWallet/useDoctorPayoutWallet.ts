@@ -4,6 +4,7 @@
  */
 
 import { useMemo, useState } from "react";
+import { kopecksAdd, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import type { DoctorPayoutRow, DoctorPayoutReport } from "./types.js";
 import { DEMO_SHOWCASE_DOCTOR, DEMO_SHOWCASE_SOLO_DOCTOR } from "./demoShowcaseData.js";
@@ -42,9 +43,13 @@ export function useDoctorPayoutWallet(report: DoctorPayoutReport | null) {
 
 	const totalWithheld = useMemo(() => {
 		if (!currentDoctor) return 0;
-		const lab = currentDoctor.withheldLabRub ?? 0;
-		const mat = currentDoctor.withheldMaterialRub ?? 0;
-		return lab + mat;
+		const labKop = rublesToKopecks(
+			Number.isFinite(currentDoctor.withheldLabRub) ? (currentDoctor.withheldLabRub ?? 0) : 0,
+		);
+		const matKop = rublesToKopecks(
+			Number.isFinite(currentDoctor.withheldMaterialRub) ? (currentDoctor.withheldMaterialRub ?? 0) : 0,
+		);
+		return kopecksToRubles(kopecksAdd(labKop, matKop));
 	}, [currentDoctor]);
 
 	return {

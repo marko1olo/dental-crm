@@ -1,38 +1,29 @@
 /**
  * @file apps/web/src/helpers/remainingHelpers.ts
- * @description Canonical auth and initial preferences helper.
+ * @description Legacy compatibility shim delegating auth headers to SSOT `lib/denteRequestHeaders.ts`
+ * (strictly no raw `x-dente-admin-secret` forwarding).
  */
 
 import {
 	defaultUiPreferences,
 	type UiPreferences,
 } from "../constants/uiPreferencesConstants";
-import { readDenteClinicToken } from "../lib/safeLocalStorage";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
 
 export const initialUiPreferences: UiPreferences = defaultUiPreferences;
 
 export const auth = {
 	denteClinicalReadHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
-	): Record<string, string> => {
-		const token = readDenteClinicToken();
-		const headers: Record<string, string> = { ...customHeaders };
-		if (token) headers["x-dente-clinic-token"] = token;
-		if (adminSecret) headers["x-dente-admin-secret"] = adminSecret;
-		return headers;
-	},
+	): Record<string, string> => denteClinicalReadHeaders(customHeaders),
 	denteClinicalMutationHeaders: (
 		customHeaders: Record<string, string> = {},
-		adminSecret?: string,
-	): Record<string, string> => {
-		const token = readDenteClinicToken();
-		const headers: Record<string, string> = {
+	): Record<string, string> =>
+		denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
 			...customHeaders,
-		};
-		if (token) headers["x-dente-clinic-token"] = token;
-		if (adminSecret) headers["x-dente-admin-secret"] = adminSecret;
-		return headers;
-	},
+		}),
 };

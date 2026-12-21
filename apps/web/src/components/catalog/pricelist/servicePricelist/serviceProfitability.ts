@@ -8,7 +8,13 @@ import type {
 	PriceTierKind,
 	ServicePricelistItem,
 } from "../servicePricelistPresets";
-import { rublesToKopecks } from "@dental/shared";
+import {
+	kopecksAdd,
+	kopecksSub,
+	kopecksToRubles,
+	calculateKopecksSharePercent,
+	rublesToKopecks,
+} from "@dental/shared";
 import { calculateTierPrice } from "./tierPricing";
 import type { ProfitabilityLevel, ServiceProfitability } from "./types";
 
@@ -16,35 +22,44 @@ export function calculateServiceProfitability(
 	item: ServicePricelistItem,
 	tier: PriceTierKind = "standard",
 ): ServiceProfitability {
-	const sellingPriceRub = calculateTierPrice(
+	const rawSellingPriceRub = calculateTierPrice(
 		item.basePriceRub,
 		tier,
 		item.tierPrices?.[tier],
 	);
-	const materialCostRub = Math.max(0, item.materialCostRub ?? 0);
-	const labCostRub = Math.max(0, item.labCostRub ?? 0);
-	const totalCostRub = materialCostRub + labCostRub;
-	const grossProfitRub = sellingPriceRub - totalCostRub;
-	const grossProfitKopecks = rublesToKopecks(grossProfitRub);
+	const sellingPriceKopecks = rublesToKopecks(
+		Number.isFinite(rawSellingPriceRub) ? Math.max(0, rawSellingPriceRub) : 0,
+	);
+	const rawMaterialCostRub = item.materialCostRub ?? 0;
+	const materialCostKopecks = rublesToKopecks(
+		Number.isFinite(rawMaterialCostRub) ? Math.max(0, rawMaterialCostRub) : 0,
+	);
+	const rawLabCostRub = item.labCostRub ?? 0;
+	const labCostKopecks = rublesToKopecks(
+		Number.isFinite(rawLabCostRub) ? Math.max(0, rawLabCostRub) : 0,
+	);
+	const totalCostKopecks = kopecksAdd(materialCostKopecks, labCostKopecks);
+	const grossProfitKopecks = kopecksSub(sellingPriceKopecks, totalCostKopecks);
 
-	const rawMargin =
-		sellingPriceRub > 0 && Number.isFinite(sellingPriceRub) && Number.isFinite(grossProfitRub)
-			? (grossProfitRub / sellingPriceRub) * 100
-			: 0;
-	const marginPercent = Number.isFinite(rawMargin)
-		? Math.round(rawMargin * 10) / 10
-		: 0;
+	const sellingPriceRub = kopecksToRubles(sellingPriceKopecks);
+	const materialCostRub = kopecksToRubles(materialCostKopecks);
+	const labCostRub = kopecksToRubles(labCostKopecks);
+	const totalCostRub = kopecksToRubles(totalCostKopecks);
+	const grossProfitRub = kopecksToRubles(grossProfitKopecks);
 
-	const rawMarkup =
-		totalCostRub > 0 && Number.isFinite(totalCostRub) && Number.isFinite(grossProfitRub)
-			? (grossProfitRub / totalCostRub) * 100
-			: 0;
-	const markupPercent = Number.isFinite(rawMarkup)
-		? Math.round(rawMarkup * 10) / 10
-		: 0;
+	const marginPercent = calculateKopecksSharePercent(
+		grossProfitKopecks,
+		sellingPriceKopecks,
+		1,
+	);
+	const markupPercent = calculateKopecksSharePercent(
+		grossProfitKopecks,
+		totalCostKopecks,
+		1,
+	);
 
 	let level: ProfitabilityLevel = "loss";
-	if (grossProfitRub <= 0) {
+	if (grossProfitKopecks <= 0) {
 		level = "loss";
 	} else if (marginPercent >= 70) {
 		level = "high";

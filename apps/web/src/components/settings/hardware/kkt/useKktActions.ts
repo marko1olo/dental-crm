@@ -14,6 +14,49 @@ interface KktOptions {
 	isEmulatorMode: boolean;
 }
 
+export interface KktPrintFeedbackOutcome {
+	readonly receipt: TestReceiptResult;
+	readonly toastMessage: string;
+	readonly toastType: "success" | "warning";
+}
+
+export function buildLiveKktPrintFeedback(
+	printRes: {
+		readonly fiscalDocNum?: string | undefined;
+		readonly fiscalSign?: string | undefined;
+		readonly qrString?: string | undefined;
+	},
+	totalRub: number,
+	timestamp: string,
+): KktPrintFeedbackOutcome {
+	const rawDocNum = printRes.fiscalDocNum?.trim() || "";
+	const rawFpd = printRes.fiscalSign?.trim() || "";
+	const hasDocNum = rawDocNum.length > 0;
+	const hasFpd = rawFpd.length > 0;
+	const fiscalMissing = !hasDocNum || !hasFpd;
+	const receipt: TestReceiptResult = {
+		docNum: hasDocNum ? rawDocNum : null,
+		fpd: hasFpd ? rawFpd : null,
+		qrString: printRes.qrString?.trim() || "",
+		totalRub,
+		timestamp,
+		fiscalMissing,
+	};
+	if (fiscalMissing) {
+		return {
+			receipt,
+			toastMessage:
+				"Принтер принял задание, но не вернул номер чека и фискальный признак — проверьте бумажный чек или ленту ОФД.",
+			toastType: "warning",
+		};
+	}
+	return {
+		receipt,
+		toastMessage: `Фискальный чек №${rawDocNum} напечатан на ККТ`,
+		toastType: "success",
+	};
+}
+
 export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }: KktOptions) {
 	const [healthStatus, setHealthStatus] = useState<KktDeviceHealthStatus | null>(null);
 	const [isChecking, setIsChecking] = useState(false);
@@ -80,12 +123,13 @@ export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }:
 				totalRub: 10.0, cashRub: 10.0,
 			});
 			if (printRes.success) {
-				const rec: TestReceiptResult = {
-					docNum: printRes.fiscalDocNum || "00001", fpd: printRes.fiscalSign || "123456789",
-					qrString: printRes.qrString || "", totalRub: 10.0, timestamp: new Date().toLocaleTimeString("ru-RU"),
-				};
-				setLastReceipt(rec);
-				showToast(`Фискальный чек №${rec.docNum} успешно напечатан на ККТ`, "success");
+				const outcome = buildLiveKktPrintFeedback(
+					printRes,
+					10.0,
+					new Date().toLocaleTimeString("ru-RU"),
+				);
+				setLastReceipt(outcome.receipt);
+				showToast(outcome.toastMessage, outcome.toastType);
 			} else {
 				recordKktComDisconnect({
 					portHint: String(port),
@@ -105,7 +149,7 @@ export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }:
 	const handleResetCircuitBreaker = () => {
 		KktLanPrinterService.resetCircuitBreaker();
 		setCircuitTelemetry(KktLanPrinterService.getCircuitBreakerTelemetry());
-		showToast("Circuit Breaker ККТ сброшен (статус CLOSED)", "info");
+		showToast("Подключение к кассовому аппарату сброшено, можно повторить печать", "info");
 	};
 
 	return {

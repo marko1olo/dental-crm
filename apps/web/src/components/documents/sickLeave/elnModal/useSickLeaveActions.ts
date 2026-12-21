@@ -28,7 +28,7 @@ export function useSickLeaveActions({
 	onApplyToDiary
 }: UseSickLeaveActionsParams) {
 	const [isCopiedDiary, setIsCopiedDiary] = useState<boolean>(false);
-	const [isSfrSent, setIsSfrSent] = useState<boolean>(false);
+	const isSfrSent = false;
 	const copyResetTimerRef = useRef<number | null>(null);
 
 	useEffect(() => {
@@ -78,7 +78,7 @@ export function useSickLeaveActions({
 		if (isDraft) {
 			showToast("В дневник приёма вставлен черновик ЭЛН (требуется завершить оформление)", "info");
 		} else {
-			showToast("Запись об ЭЛН успешно вставлена в дневник приёма", "success");
+			showToast("Запись об ЭЛН вставлена в дневник приёма", "success");
 		}
 		onClose();
 	};
@@ -93,9 +93,10 @@ export function useSickLeaveActions({
 	};
 
 	const handleSendSfr = () => {
-		setIsSfrSent(true);
-		showToast("Листок нетрудоспособности зарегистрирован", "success");
-		setTimeout(() => setIsSfrSent(false), 3000);
+		showToast(
+			"Интеграция с СФР пока не подключена — сохраните документ и передайте его через кабинет страхователя.",
+			"info",
+		);
 	};
 
 	return {
