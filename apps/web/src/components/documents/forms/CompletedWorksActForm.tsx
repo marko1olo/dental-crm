@@ -72,8 +72,7 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 				<div>
 					<h3>Акт выполненных работ</h3>
 					<p>
-						Финальное подтверждение фактически оказанных услуг, оплаты, чеков
-						и претензий пациента.
+						Подтверждает выполненные услуги, оплату, чеки и замечания пациента.
 					</p>
 				</div>
 				<details className="document-manual-override">
@@ -93,7 +92,7 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 							}}
 						>
 							<Edit3 size={13} aria-hidden="true" />
-							Ручная корректировка полей (развернуть)
+							Изменить поля вручную
 						</span>
 					</summary>
 					<div
@@ -150,8 +149,7 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 								}}
 							/>
 							<small>
-								Акт можно выдать только после конкретного выданного договора по
-								этому пациенту и визиту.
+								Акт можно оформить только после выданного договора по этому пациенту и визиту.
 							</small>
 						</div>
 						<div className="document-payload-row">
@@ -283,7 +281,7 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 						<DenteCheckbox
 							containerClassName="document-payload-checkbox"
 							checked={completedActAccepted}
-							label="Пациент принял работы, замечания внесены до подписания"
+							label="Пациент принял работы; замечания записаны до подписи"
 							onCheckedChange={(checked) => setCompletedActAccepted(checked)}
 						/>
 					</div>

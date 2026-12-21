@@ -46,7 +46,7 @@ export const VisitAttendanceFields: React.FC<VisitAttendanceFieldsProps> = React
 					label="Куда предъявляется"
 					value={attendanceRecipientOrganization}
 					onChange={(e) => setAttendanceRecipientOrganization(e.target.value)}
-					placeholder="работа, учеба, страховая или по месту требования"
+					placeholder="работа, учёба, страховая или другое место"
 				/>
 				<div className="document-payload-row">
 					<DenteInput
@@ -69,13 +69,13 @@ export const VisitAttendanceFields: React.FC<VisitAttendanceFieldsProps> = React
 				<DenteCheckbox
 					containerClassName="document-payload-checkbox"
 					checked={attendanceDiagnosisDisclosureExcluded}
-					label="Диагноз, план лечения, снимки и стоимость не раскрываются"
+					label="Без диагноза, плана лечения, снимков и стоимости"
 					onCheckedChange={(checked) => setAttendanceDiagnosisDisclosureExcluded(checked)}
 				/>
 				<DenteCheckbox
 					containerClassName="document-payload-checkbox"
 					checked={attendanceNotSickLeaveAcknowledged}
-					label="Справка не заменяет листок нетрудоспособности"
+					label="Справка не заменяет больничный (листок нетрудоспособности)"
 					onCheckedChange={(checked) => setAttendanceNotSickLeaveAcknowledged(checked)}
 				/>
 			</div>

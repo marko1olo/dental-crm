@@ -188,7 +188,7 @@ export const PaymentInvoiceDocumentForm = React.memo(
 					label="QR/платежная строка"
 					value={paymentInvoiceQrPayload}
 					onChange={(event) => setPaymentInvoiceQrPayload(event.target.value)}
-					placeholder="необязательно: данные СБП или платежная ссылка"
+					placeholder="ссылка на оплату или данные СБП (необязательно)"
 					rows={2}
 				/>
 				<p className="small">

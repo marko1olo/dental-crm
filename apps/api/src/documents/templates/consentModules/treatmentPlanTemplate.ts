@@ -1,6 +1,5 @@
 import {
 	type GeneratedDocument,
-	type TreatmentPlanPayload,
 	renderGraphicalDentalFormulaHtml,
 } from "@dental/shared";
 import {
@@ -17,9 +16,7 @@ import {
 } from "../signatureRenderUtils.js";
 
 export function treatmentPlan(document: GeneratedDocument): string {
-	const payload = document.payload?.treatmentPlan as
-		| TreatmentPlanPayload
-		| undefined;
+	const payload = document.payload?.treatmentPlan;
 	if (payload) {
 		const stageRows = payload.plannedStages
 			.map(
@@ -31,7 +28,7 @@ export function treatmentPlan(document: GeneratedDocument): string {
 			.join("");
 		return `<h2>Клинический план лечения</h2>
     <div class="notice">
-      План лечения фиксирует клиническую логику, этапы, альтернативы и ориентировочную стоимость. Перед вмешательством нужны информированное согласие и, при изменении объема, новое согласование.
+      План описывает этапы лечения, альтернативы и ориентировочную стоимость. Перед началом процедур мы подпишем информированное согласие, а если объём работ изменится — согласуем новый план.
     </div>
     <table>
       ${row("Повод обращения", payload.clinicalReason)}
@@ -63,14 +60,14 @@ export function treatmentPlan(document: GeneratedDocument): string {
     ${checkList([
 			"пациент получил ответы на вопросы по плану лечения",
 			"план лечения не заменяет отдельное информированное согласие перед вмешательством",
-			"при изменении диагноза, объема, материалов, сроков или стоимости план требует нового согласования",
+			"если изменятся диагноз, объём работ, материалы, сроки или сумма — мы согласуем план заново",
 		])}
     ${signatureBlock("Пациент ознакомлен", signatureParty("Врач", payload.doctorFullName))}`;
 	}
 
 	return `<h2>Клинический план</h2>
     <table>
-      ${row("Повод обращения", "заполнить из приема/диктовки")}
+      ${row("Повод обращения", "заполнить из приёма или диктовки")}
       ${row("Диагноз/предварительное заключение", "заполняет врач после осмотра и диагностики")}
       ${row("План лечения", document.title)}
       ${row("Ориентировочная стоимость", rub(document.totalAmountRub))}
@@ -83,6 +80,6 @@ export function treatmentPlan(document: GeneratedDocument): string {
 			"контрольный осмотр и рекомендации",
 			"альтернативный план и отказанные варианты зафиксированы",
 		])}
-    <p class="small">План лечения не является подписанной медицинской записью до проверки врачом.</p>
+    <p class="small">План не действует как подписанная запись медкарты, пока его не проверит врач.</p>
     ${signatureBlock("Пациент ознакомлен", "Врач")}`;
 }

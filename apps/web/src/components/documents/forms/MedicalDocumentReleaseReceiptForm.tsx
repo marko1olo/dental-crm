@@ -91,8 +91,7 @@ export const MedicalDocumentReleaseReceiptForm: React.FC<
 			<div>
 				<h3>Выдача меддокументов</h3>
 				<p>
-					Только по конкретному уже выданному запросу пациента или
-					представителя.
+					Оформляется только по выданному запросу пациента или его представителя.
 				</p>
 			</div>
 			<details className="document-manual-override">
@@ -112,7 +111,7 @@ export const MedicalDocumentReleaseReceiptForm: React.FC<
 						}}
 					>
 						<Edit3 size={13} aria-hidden="true" />
-						Ручная корректировка полей (развернуть)
+						Изменить поля вручную
 					</span>
 				</summary>
 				<div
@@ -138,9 +137,7 @@ export const MedicalDocumentReleaseReceiptForm: React.FC<
 							onChange={(value) => setReleaseSourceRequestDocumentId(value)}
 						/>
 						<small>
-							Сначала создайте и выдайте документ «Запрос на копии
-							медицинской документации». Расписка будет привязана к
-							выбранному запросу.
+							Сначала создайте и выдайте «Запрос на копии медицинской документации» — расписка привяжется к нему.
 						</small>
 					</div>
 					<DenteInput
@@ -211,7 +208,7 @@ export const MedicalDocumentReleaseReceiptForm: React.FC<
 					<DenteCheckbox
 						containerClassName="document-payload-checkbox"
 						checked={releaseThirdPartyDataChecked}
-						label="Лишние данные третьих лиц исключены"
+						label="Данные третьих лиц исключены"
 						onCheckedChange={(checked) => setReleaseThirdPartyDataChecked(checked)}
 					/>
 				</div>

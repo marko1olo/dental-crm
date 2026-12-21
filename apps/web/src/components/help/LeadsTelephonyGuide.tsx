@@ -126,8 +126,8 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 						</span>
 					</div>
 					<div className="text-[var(--muted)] text-[11px] mt-1 leading-relaxed">
-						Интегрированный модуль входящих обращений клиники: моментальное определение звонящего пациента,
-						автокарточка нового лида и 4-колоночный канбан для записи на консультацию без потери входящих заявок.
+						Когда звонит пациент, на экране сразу появляется его имя или кнопка создания новой карточки.
+						Все заявки с телефона, сайта и мессенджеров попадают в одну воронку — их удобно довести до записи.
 					</div>
 				</div>
 			</div>
@@ -172,7 +172,7 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 							<div className="flex items-center gap-1.5 text-[11px] truncate">
 								<span className="font-bold text-[var(--ink)]">Входящий вызов:</span>
 								<span className="font-semibold text-rose-700 dark:text-rose-300">+7 (912) 345-67-89</span>
-								<span className="text-[10px] text-[var(--muted)] hidden sm:inline">• Смирнова Е.А. (Медкарта найдена)</span>
+								<span className="text-[10px] text-[var(--muted)] hidden sm:inline">• Смирнова Е.А. (Карта найдена)</span>
 							</div>
 						</div>
 
@@ -359,7 +359,7 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 						<div>
 							<div className="flex items-center justify-between pb-1.5 border-b border-[var(--line)] text-[11px]">
 								<span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-									<span>4. Дошли (Приём)</span>
+									<span>4. На приёме</span>
 								</span>
 								<span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
 									{leads.filter((l) => l.stage === "arrived").length}
@@ -425,22 +425,33 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 				)}
 			</div>
 
-			{/* 1. Зачем нужен этот раздел */}
-			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-1.5">
-				<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
-					<Sparkles size={14} className="text-rose-500" />
-					<span>Зачем нужен этот раздел</span>
+			{/* 1. Зачем и когда применять */}
+			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+				<div className="space-y-1">
+					<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
+						<Sparkles size={14} className="text-rose-500" />
+						<span>Зачем</span>
+					</div>
+					<p className="text-[var(--muted)] text-[11px] leading-relaxed">
+						Не терять ни одной заявки с телефона, сайта и мессенджеров.
+						Администратор видит имя звонящего до ответа и сразу открывает карту или создаёт новую.
+					</p>
 				</div>
-				<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-					Ни одна заявка с сайта или звонок не теряются.
-					Администратор видит имя звонящего ещё до ответа, сразу открывает карту или записывает нового пациента.
-				</p>
+				<div className="space-y-1">
+					<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
+						<Clock size={14} className="text-rose-500" />
+						<span>Когда применять</span>
+					</div>
+					<p className="text-[var(--muted)] text-[11px] leading-relaxed">
+						При любом входящем или пропущенном звонке, заявке с сайта и новом сообщении из мессенджера.
+					</p>
+				</div>
 			</div>
 
-			{/* 2. Пошаговая инструкция */}
+			{/* 2. Шаги 1-2-3 */}
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2.5">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
-					<span>Пошаговая инструкция для администратора</span>
+					<span>Шаги 1–2–3 для администратора</span>
 					<span className="text-[10px] text-[var(--muted)]">Обработка звонка</span>
 				</div>
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -449,10 +460,10 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 							<span className="w-5 h-5 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-[10px] font-bold shrink-0">
 								1
 							</span>
-							<span>Всплытие входящего звонка</span>
+							<span>Примите звонок</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							При звонке на экране появляется компактная плашка с именем пациента или кнопкой «Создать карточку» для нового номера.
+							Откройте плашку с именем пациента. Если номер новый — нажмите «Создать карточку» и запишите имя и жалобу.
 						</p>
 					</div>
 
@@ -461,10 +472,10 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 							<span className="w-5 h-5 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-[10px] font-bold shrink-0">
 								2
 							</span>
-							<span>Квалификация в канбане</span>
+							<span>Проведите по воронке</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
-							Обращение автоматически попадает в колонку «Новые». Перемещайте карточку в «Квалифицированные» или «Консультация».
+							Новое обращение попадает в «Новые». После разговора перенесите карточку в «Квалификация» или «Консультация».
 						</p>
 					</div>
 
@@ -473,12 +484,47 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 							<span className="w-5 h-5 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-[10px] font-bold shrink-0">
 								3
 							</span>
-							<span>Быстрая запись</span>
+							<span>Запишите на приём</span>
 						</div>
 						<p className="text-[var(--muted)] text-[11px] leading-relaxed">
 							Нажмите «Записать на приём» в карточке звонка — откроется расписание с уже подставленным пациентом.
 						</p>
 					</div>
+				</div>
+			</div>
+
+			{/* 3. Красные флаги, кто отвечает, где фиксировать */}
+			<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+				<div className="p-3 rounded-lg bg-[var(--paper)] border border-rose-500/30 space-y-1.5">
+					<div className="font-semibold text-xs text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+						<PhoneForwarded size={14} />
+						<span>Красные флаги</span>
+					</div>
+					<ul className="text-[11px] text-[var(--muted)] space-y-1 leading-relaxed">
+						<li>• Острая боль или отёк — найдите окно сегодня и предупредите врача.</li>
+						<li>• Пропущенный звонок — перезвоните в течение 15 минут.</li>
+						<li>• Повторный номер — сначала проверьте поиск, не плодите дубль карты.</li>
+					</ul>
+				</div>
+
+				<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-1.5">
+					<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
+						<UserCheck size={14} className="text-rose-500" />
+						<span>Кто отвечает</span>
+					</div>
+					<p className="text-[11px] text-[var(--muted)] leading-relaxed">
+						Администратор ресепшена или оператор колл-центра. Врачу звонки видны только в режиме соло-практики.
+					</p>
+				</div>
+
+				<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-1.5">
+					<div className="font-semibold text-xs text-[var(--ink)] flex items-center gap-1.5">
+						<UserPlus size={14} className="text-rose-500" />
+						<span>Где фиксировать</span>
+					</div>
+					<p className="text-[11px] text-[var(--muted)] leading-relaxed">
+						Жалобу и итог разговора — в карточке лида, время визита — в расписании, причину отказа — при закрытии заявки.
+					</p>
 				</div>
 			</div>
 
@@ -534,7 +580,7 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 						<span>Интерактивный тренажёр: Звонки и воронка лидов</span>
 					</div>
 					<p className="text-[11px] text-rose-700/80 dark:text-rose-300/80">
-						Отработайте приём звонка, создание карточки пациента и запись на консультацию за 15 секунд.
+						Отработайте приём звонка, создание карточки пациента и запись на консультацию.
 					</p>
 				</div>
 				<DenteButton
