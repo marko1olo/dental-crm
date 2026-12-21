@@ -29,8 +29,10 @@ import {
 	evaluateTrgFov,
 	formatRuNumber,
 	isValidTrgVolume,
+	releaseTrgScratchBuffers,
 	type TrgDisplayMode,
 	type TrgProjectionFrame,
+	type TrgRenderPreset,
 	type TrgViewId,
 } from "./cbctTrgProjection";
 import { printTrgReportA4, type TrgReportFrameEntry } from "./cbctTrgPrintReport";
@@ -52,6 +54,27 @@ const DISPLAY_MODES: readonly DenteSegmentedOption<TrgDisplayMode>[] = [
 	{ value: "right", label: "Правая", testId: "cbct-trg-mode-right" },
 	{ value: "left", label: "Левая", testId: "cbct-trg-mode-left" },
 	{ value: "ap", label: "Прямая", testId: "cbct-trg-mode-ap" },
+];
+
+const RENDER_PRESETS: readonly DenteSegmentedOption<TrgRenderPreset>[] = [
+	{
+		value: "balanced",
+		label: "Баланс",
+		title: "Сбалансированный профиль: кость, корни и контур профиля",
+		testId: "cbct-trg-preset-balanced",
+	},
+	{
+		value: "bone",
+		label: "Кость",
+		title: "Кость и корни: повышенный контраст кортикальных контуров",
+		testId: "cbct-trg-preset-bone",
+	},
+	{
+		value: "soft_profile",
+		label: "Профиль",
+		title: "Мягкий профиль: выделение контура носа и губ",
+		testId: "cbct-trg-preset-soft-profile",
+	},
 ];
 
 interface TrgCanvasViewportProps {
@@ -84,6 +107,12 @@ const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) =>
 		imgData.data.set(frame.rgba);
 		ctx.putImageData(imgData, 0, 0);
 	}, [frame]);
+
+	useEffect(() => {
+		return () => {
+			imageDataRef.current = null;
+		};
+	}, []);
 
 	if (!frame) {
 		return (
@@ -150,7 +179,7 @@ const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) =>
 
 			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1 border-t border-white/10 bg-[#0b1015] text-[11px] text-slate-400">
 				<span className="truncate">{frame.slabRangeLabelRu}</span>
-				<span className="font-mono shrink-0">
+				<span className="font-mono tabular-nums shrink-0">
 					{formatRuNumber(frame.physicalWidthMm, 0)}×{formatRuNumber(frame.physicalHeightMm, 0)} мм
 				</span>
 			</div>
@@ -170,6 +199,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 	const tiltSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const [density, setDensity] = useState<number>(1.0);
 	const [gamma, setGamma] = useState<number>(1.0);
+	const [renderPreset, setRenderPreset] = useState<TrgRenderPreset>("balanced");
 	const [zoom, setZoom] = useState<number>(1.0);
 	const [realignNonce, setRealignNonce] = useState<number>(0);
 	const [noticeRu, setNoticeRu] = useState<string | null>(null);
@@ -180,6 +210,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 				clearTimeout(tiltSettleTimerRef.current);
 				tiltSettleTimerRef.current = null;
 			}
+			releaseTrgScratchBuffers();
 		};
 	}, []);
 
@@ -211,6 +242,9 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 		return alignTrgHeadMidline(volume);
 	}, [volume, realignNonce]);
 
+	const autoPitchDeg = alignment.pitchSource === "occlusal_plane" ? alignment.pitchDeg : 0;
+	const effectiveTiltDeg = Math.max(-20, Math.min(20, autoPitchDeg + tiltDeg));
+
 	const fovEval = useMemo(() => evaluateTrgFov(volume), [volume]);
 
 	const activeViews: readonly TrgViewId[] = useMemo(() => {
@@ -232,10 +266,10 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 			midlineXMm: alignment.midlineXMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
-			tiltDeg,
+			tiltDeg: effectiveTiltDeg,
 			...rawResolutionOpts,
 		});
-	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, isTiltPreviewActive]);
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, effectiveTiltDeg, isTiltPreviewActive]);
 
 	const leftRaw = useMemo(() => {
 		if (!hasVolume || !volume) return null;
@@ -245,10 +279,10 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 			midlineXMm: alignment.midlineXMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
-			tiltDeg,
+			tiltDeg: effectiveTiltDeg,
 			...rawResolutionOpts,
 		});
-	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, isTiltPreviewActive]);
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, effectiveTiltDeg, isTiltPreviewActive]);
 
 	const apRaw = useMemo(() => {
 		if (!hasVolume || !volume) return null;
@@ -258,23 +292,23 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 			midlineXMm: alignment.midlineXMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
-			tiltDeg,
+			tiltDeg: effectiveTiltDeg,
 			...rawResolutionOpts,
 		});
-	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, isTiltPreviewActive]);
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, effectiveTiltDeg, isTiltPreviewActive]);
 
-	// Фаза 2: мгновенный 2D tone-mapping по 2048-точечному LUT (<0.2 ms при движении density/gamma)
+	// Фаза 2: мгновенный 2D tone-mapping по 2048-точечному LUT (без повторной 3D-трассировки)
 	const rightFrame = useMemo(
-		() => (rightRaw ? applyTrgToneMapping(rightRaw, { density, gamma }) : null),
-		[rightRaw, density, gamma],
+		() => (rightRaw ? applyTrgToneMapping(rightRaw, { density, gamma, preset: renderPreset }) : null),
+		[rightRaw, density, gamma, renderPreset],
 	);
 	const leftFrame = useMemo(
-		() => (leftRaw ? applyTrgToneMapping(leftRaw, { density, gamma }) : null),
-		[leftRaw, density, gamma],
+		() => (leftRaw ? applyTrgToneMapping(leftRaw, { density, gamma, preset: renderPreset }) : null),
+		[leftRaw, density, gamma, renderPreset],
 	);
 	const apFrame = useMemo(
-		() => (apRaw ? applyTrgToneMapping(apRaw, { density, gamma }) : null),
-		[apRaw, density, gamma],
+		() => (apRaw ? applyTrgToneMapping(apRaw, { density, gamma, preset: renderPreset }) : null),
+		[apRaw, density, gamma, renderPreset],
 	);
 
 	const handleAutoDensity = useCallback(() => {
@@ -282,14 +316,14 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 		const res = computeTrgAutoDensity(volume, {
 			view: targetView,
 			midlineXMm: alignment.midlineXMm,
-			tiltDeg,
+			tiltDeg: effectiveTiltDeg,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
 		});
 		setDensity(res.density);
 		setGamma(res.gamma);
 		setNoticeRu(res.summaryRu);
-	}, [volume, displayMode, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg]);
+	}, [volume, displayMode, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, effectiveTiltDeg]);
 
 	const handleFit = useCallback(() => {
 		settleTiltPreview();
@@ -319,9 +353,10 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 			midlineXMm: alignment.midlineXMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
-			tiltDeg,
+			tiltDeg: effectiveTiltDeg,
 			density,
 			gamma,
+			preset: renderPreset,
 		});
 		const dataUrl = encodeTrgFrameToPngDataUrl(built);
 		if (!built || !dataUrl) {
@@ -333,7 +368,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 			scaleMmPerPixel: built.scaleMmPerPixelX,
 			view: built.view,
 		});
-	}, [hasVolume, volume, onOpenCephalometry, displayMode, rightFrame, leftFrame, apFrame, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+	}, [hasVolume, volume, onOpenCephalometry, displayMode, rightFrame, leftFrame, apFrame, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, effectiveTiltDeg, density, gamma, renderPreset]);
 
 	const handlePrintReport = useCallback(() => {
 		if (!hasVolume || !volume) {
@@ -349,9 +384,10 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 				midlineXMm: alignment.midlineXMm,
 				yawDeg: alignment.yawDeg,
 				rollDeg: alignment.rollDeg,
-				tiltDeg,
+				tiltDeg: effectiveTiltDeg,
 				density,
 				gamma,
+				preset: renderPreset,
 			});
 			const dataUrl = encodeTrgFrameToPngDataUrl(frame);
 			if (frame && dataUrl) {
@@ -370,13 +406,13 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 			halfDiscrepancyMm: alignment.halfDiscrepancyMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
-			tiltDeg,
+			tiltDeg: effectiveTiltDeg,
 			density,
 			fovNoteRu: fovEval?.isLimited ? fovEval.bannerRu : null,
 			frames: entries,
 		});
 		setNoticeRu(result.messageRu);
-	}, [hasVolume, volume, displayMode, rightFrame, leftFrame, apFrame, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, alignment.halfDiscrepancyMm, tiltDeg, density, gamma, patientDisplayName, fovEval]);
+	}, [hasVolume, volume, displayMode, rightFrame, leftFrame, apFrame, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, alignment.halfDiscrepancyMm, effectiveTiltDeg, density, gamma, renderPreset, patientDisplayName, fovEval]);
 
 	if (!hasVolume) {
 		return (
@@ -446,11 +482,11 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 
 			{/* Правая панель управления (<= 300px, спокойный клинический русский без дев-сленга) */}
 			<aside
-				className="w-full md:w-[292px] shrink-0 flex flex-col border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--paper-strong)] overflow-y-auto"
+				className="w-full md:w-[300px] shrink-0 flex flex-col border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--paper-strong)] overflow-y-auto"
 				data-testid="cbct-trg-control-panel"
 			>
-				<div className="p-3 flex flex-col gap-3 flex-1">
-					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 flex flex-col gap-2">
+				<div className="p-2.5 flex flex-col gap-3 flex-1">
+					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5 flex flex-col gap-2">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
 							<Crosshair className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Положение головы</span>
@@ -462,7 +498,11 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 							{alignment.summaryRu}
 						</div>
 						{alignment.ok && (
-							<div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+							<div
+								className={`grid gap-1.5 text-[11px] font-mono tabular-nums ${
+									alignment.pitchSource === "occlusal_plane" ? "grid-cols-2" : "grid-cols-3"
+								}`}
+							>
 								<div className="rounded-md bg-[var(--paper-soft)] border border-[var(--line)] px-2 py-1 text-center">
 									<div className="text-[var(--ink-muted)] font-sans text-[10px]">Разброс</div>
 									<div className="font-semibold text-[var(--ink)]">{formatRuNumber(alignment.halfDiscrepancyMm, 1)} мм</div>
@@ -475,6 +515,15 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 									<div className="text-[var(--ink-muted)] font-sans text-[10px]">Крен</div>
 									<div className="font-semibold text-[var(--ink)]">{formatRuNumber(alignment.rollDeg, 1)}°</div>
 								</div>
+								{alignment.pitchSource === "occlusal_plane" && (
+									<div
+										className="rounded-md bg-[var(--paper-soft)] border border-[var(--line)] px-2 py-1 text-center"
+										data-testid="cbct-trg-kpi-pitch"
+									>
+										<div className="text-[var(--ink-muted)] font-sans text-[10px]">Наклон</div>
+										<div className="font-semibold text-[var(--ink)]">{formatRuNumber(alignment.pitchDeg, 1)}°</div>
+									</div>
+								)}
 							</div>
 						)}
 						<DenteButton
@@ -490,10 +539,22 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 						</DenteButton>
 					</div>
 
-					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 flex flex-col gap-3">
+					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-2.5 flex flex-col gap-3">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
 							<SlidersHorizontal className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Настройка снимка</span>
+						</div>
+
+						<div className="flex flex-col gap-1" data-testid="cbct-trg-preset-segmented">
+							<span className="text-xs text-[var(--ink-2)]">Профиль отображения</span>
+							<DenteSegmented
+								options={RENDER_PRESETS}
+								value={renderPreset}
+								onChange={setRenderPreset}
+								size="sm"
+								fullWidth
+								ariaLabel="Профиль отображения ТРГ"
+							/>
 						</div>
 
 						<div
@@ -506,7 +567,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 						>
 							<div className="flex items-center justify-between text-xs">
 								<span className="text-[var(--ink-2)]">Наклон</span>
-								<span className="font-mono text-[var(--ink)]">{formatRuNumber(tiltDeg, 1)}°</span>
+								<span className="font-mono tabular-nums text-[var(--ink)]">{formatRuNumber(tiltDeg, 1)}°</span>
 							</div>
 							<DenteSlider
 								min={-20}
@@ -522,7 +583,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 						<div className="flex flex-col gap-1">
 							<div className="flex items-center justify-between text-xs">
 								<span className="text-[var(--ink-2)]">Плотность</span>
-								<span className="font-mono text-[var(--ink)]">{formatRuNumber(density, 2)}</span>
+								<span className="font-mono tabular-nums text-[var(--ink)]">{formatRuNumber(density, 2)}</span>
 							</div>
 							<DenteSlider
 								min={0.3}

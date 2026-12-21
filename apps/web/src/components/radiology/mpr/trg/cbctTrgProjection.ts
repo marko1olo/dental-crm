@@ -12,9 +12,23 @@
  */
 
 import type { CbctVoxelVolume } from "../../cbctMprMath";
-import { alignCbctHeadMidline } from "../cbctHeadMidlineAlign";
+import {
+	alignCbctHeadMidline,
+	type HeadMidlinePitchSource,
+} from "../cbctHeadMidlineAlign";
 import { evaluateCbctFov, type CbctFovReport } from "../cbctFovAwareness";
 import { calibrateVolumeFromCbct } from "../../cbctAutoArchTypes";
+import {
+	getOrBuildTrgTransferLut,
+	lookupTrgAttenuationHu,
+	postProcessTrgRawIntensity,
+	releaseTrgPostProcessScratchBuffers,
+	resolveTrgPresetConfig,
+	type TrgPresetToneConfig,
+	type TrgRenderPreset,
+} from "./trgPostProcess";
+
+export type { TrgRenderPreset } from "./trgPostProcess";
 
 export type TrgViewId = "right" | "left" | "ap";
 export type TrgDisplayMode = "dual" | "right" | "left" | "ap";
@@ -42,6 +56,8 @@ export interface TrgToneMappingOptions {
 	readonly density?: number | undefined;
 	/** Гамма-кривая яркости [0.4..2.4]. */
 	readonly gamma?: number | undefined;
+	/** Профиль отображения ТРГ (по умолчанию `"balanced"`). */
+	readonly preset?: TrgRenderPreset | undefined;
 }
 
 export interface TrgProjectionOptions extends TrgRawProjectionOptions, TrgToneMappingOptions {}
@@ -109,6 +125,8 @@ export interface TrgMidlineAlignmentReport {
 	readonly centerZMm: number;
 	readonly yawDeg: number;
 	readonly rollDeg: number;
+	readonly pitchDeg: number;
+	readonly pitchSource: HeadMidlinePitchSource;
 	readonly symmetryScore: number;
 	/** Реальное расхождение костных центроидов правой и левой половин (мм). */
 	readonly halfDiscrepancyMm: number;
@@ -130,13 +148,11 @@ export interface TrgFovEvaluation {
 }
 
 const DEFAULT_MAX_OUTPUT_DIM = 320;
-const DEFAULT_RAY_SAMPLES_CAP = 96;
-const MAX_ATTENUATION_PER_VOXEL = 4.2;
+const DEFAULT_RAY_SAMPLES_CAP = 136;
 const TRG_MAX_SCRATCH_PIXELS = 640 * 640;
 const TRG_TONE_LUT_SIZE = 2048;
-const TRG_MAX_TONE_LUT_CACHE = 8;
+const TRG_MAX_TONE_LUT_CACHE = 16;
 const TRG_OCC_SHIFT = 3; // 8×8×8 voxel blocks for Empty-Space Skipping
-const TRG_AIR_CUTOFF_HU = -980;
 const TRG_MAX_OCC_SHIFTS_PER_VOL = 4;
 
 interface TrgOccupancyGrid {
@@ -159,7 +175,7 @@ interface TrgOccupancyGrid {
 }
 
 let trgRawIntensityScratch: Float32Array | null = null;
-const trgToneLutCache = new Map<number, Uint8Array>();
+const trgToneLutCache = new Map<string, Uint8Array>();
 let trgOccupancyCache = new WeakMap<Int16Array, Map<number, TrgOccupancyGrid>>();
 
 function getOrBuildTrgOccupancyGrid(
@@ -168,8 +184,9 @@ function getOrBuildTrgOccupancyGrid(
 	height: number,
 	depth: number,
 	shiftHu: number,
+	airCutoffHu: number,
 ): TrgOccupancyGrid {
-	const shiftKey = Math.round(shiftHu * 100);
+	const shiftKey = Math.round(shiftHu * 100) * 10000 + Math.round(airCutoffHu + 1024);
 	let byShift = trgOccupancyCache.get(data);
 	if (byShift) {
 		const cached = byShift.get(shiftKey);
@@ -183,7 +200,7 @@ function getOrBuildTrgOccupancyGrid(
 	const bzCount = (depth + 7) >> TRG_OCC_SHIFT;
 	const bSliceSize = bxCount * byCount;
 	const blocks = new Uint8Array(bSliceSize * bzCount);
-	const airRawThreshold = TRG_AIR_CUTOFF_HU - shiftHu;
+	const airRawThreshold = airCutoffHu - shiftHu;
 	const sliceSize = width * height;
 
 	let minX = width;
@@ -294,21 +311,68 @@ function acquireTrgRawIntensityScratch(totalPixels: number): Float32Array {
 	return new Float32Array(totalPixels);
 }
 
-const TRG_LATERAL_FILM_K = 2.15;
-const TRG_AP_FILM_K = 1.0;
-const TRG_AP_REF_SCALE = 1.05;
-const TRG_AP_GAMMA_SCALE = 0.78;
+const TRG_MIN_LATERAL_REF = 0.55;
+const TRG_MIN_AP_REF = 0.88;
+const TRG_AP_REF_SCALE = 1.06;
+const TRG_AP_GAMMA_SCALE = 0.94;
 
-function getTrgToneLut(invGamma: number, filmK = TRG_LATERAL_FILM_K): Uint8Array {
-	const key = Math.round(invGamma * 1000) * 1000 + Math.round(filmK * 100);
+function smoothstep01(t: number): number {
+	const c = clamp(t, 0, 1);
+	return c * c * (3 - 2 * c);
+}
+
+/**
+ * Film characteristic LUT with:
+ * - soft-tissue aluminum wedge toe (lateral only) so nose tip / lips stay readable at ~30-55/255
+ *   without lifting pure background air (0 stays strictly 0) or washing out maxillary sinuses;
+ * - smooth Reinhard highlight roll-off shoulder above `shoulderStart` so Pog/Me, molar cusps,
+ *   and AP nasal septum retain cortical/trabecular gradation with ~0% flat-white clipping.
+ */
+function getTrgToneLut(
+	invGamma: number,
+	presetCfg: TrgPresetToneConfig,
+	isAp: boolean,
+): Uint8Array {
+	const filmK = isAp ? presetCfg.filmKAp : presetCfg.filmKLat;
+	const key = `${presetCfg.id}:${isAp ? "ap" : "lat"}:${Math.round(invGamma * 1000)}`;
 	const cached = trgToneLutCache.get(key);
 	if (cached) return cached;
 	const lut = new Uint8Array(TRG_TONE_LUT_SIZE + 1);
 	const invNormFilm = 1 / (1 - Math.exp(-filmK));
+	const sh = isAp ? presetCfg.shoulderStartAp : presetCfg.shoulderStart;
+	const shMax = isAp ? presetCfg.shoulderMaxOutAp : presetCfg.shoulderMaxOut;
+	const headroom = Math.max(0.05, shMax - sh);
+	const wedgeBoost = isAp ? 0 : presetCfg.wedgeToeBoost;
+	const wedgeKnee = presetCfg.wedgeToeKnee;
+	const apDarkDeepen = isAp ? presetCfg.apDarkDeepen : 0;
+	// Domain spans [0..1.65] so high bone/enamel peaks past whiteAnchor roll off smoothly instead of clipping
+	const lutDomainMax = 1.65;
+
 	for (let i = 0; i <= TRG_TONE_LUT_SIZE; i++) {
-		const linear = i / TRG_TONE_LUT_SIZE;
-		const normFilm = clamp((1 - Math.exp(-linear * filmK)) * invNormFilm, 0, 1);
-		lut[i] = Math.round(normFilm ** invGamma * 255);
+		if (i === 0) {
+			lut[0] = 0;
+			continue;
+		}
+		const norm = (i / TRG_TONE_LUT_SIZE) * lutDomainMax;
+		let t = (1 - Math.exp(-norm * filmK)) * invNormFilm;
+		// Aluminum soft-tissue wedge: boosts ONLY thin outer nose/lip rays, fades cleanly before bone/sinus
+		if (wedgeBoost > 0 && norm < wedgeKnee) {
+			const onset = smoothstep01((norm - 0.004) / 0.020);
+			const fade = 1 - smoothstep01(norm / wedgeKnee);
+			t += wedgeBoost * onset * fade;
+		} else if (apDarkDeepen > 0 && t < 0.48) {
+			// Gentle AP toe deepening keeps nasal fossae and maxillary sinuses dark without lifting outer air
+			const u = t / 0.48;
+			const invU = 1 - u;
+			t *= 1 - apDarkDeepen * invU * invU;
+		}
+		// Apply gamma before highlight shoulder so shoulder always prevents flat 255 blowout
+		let mapped = clamp(t, 0, 2.5) ** invGamma;
+		if (mapped > sh) {
+			const excess = mapped - sh;
+			mapped = sh + (excess * headroom) / (excess + headroom * 0.85);
+		}
+		lut[i] = Math.round(clamp(mapped, 0, shMax) * 255);
 	}
 	if (trgToneLutCache.size >= TRG_MAX_TONE_LUT_CACHE) {
 		const oldest = trgToneLutCache.keys().next().value;
@@ -326,10 +390,15 @@ export function releaseTrgScratchBuffers(): void {
 	trgRawIntensityScratch = null;
 	trgToneLutCache.clear();
 	trgOccupancyCache = new WeakMap<Int16Array, Map<number, TrgOccupancyGrid>>();
+	releaseTrgPostProcessScratchBuffers();
 }
 
 function clamp(value: number, min: number, max: number): number {
 	return value < min ? min : value > max ? max : value;
+}
+
+function clampFinite(value: number | undefined, min: number, max: number, fallback: number): number {
+	return value !== undefined && Number.isFinite(value) ? clamp(value, min, max) : fallback;
 }
 
 function roundTo(value: number, digits = 1): number {
@@ -467,8 +536,8 @@ export function buildTrgScaleBar(
 }
 
 /**
- * Трилинейная выборка ослабления рентгеновских лучей с учётом сдвига калибровки.
- * Возвращает 0 вне границ объёма и для воздуха <= -1000 HU.
+ * Трилинейная выборка нелинейного ослабления рентгеновских лучей по предвычисленной LUT `w(HU)`.
+ * Возвращает 0 вне границ объёма и для воздуха <= `airCutoffHu`.
  */
 function sampleAttenuationTrilinear(
 	data: Int16Array,
@@ -479,6 +548,8 @@ function sampleAttenuationTrilinear(
 	vy: number,
 	vz: number,
 	shiftHu: number,
+	attLut: Float32Array,
+	airCutoffHu: number,
 ): number {
 	if (vx < 0 || vx > width - 1 || vy < 0 || vy > height - 1 || vz < 0 || vz > depth - 1) {
 		return 0;
@@ -516,9 +587,8 @@ function sampleAttenuationTrilinear(
 	const c0 = c00 + fy * (c10 - c00);
 	const c1 = c01 + fy * (c11 - c01);
 	const hu = c0 + fz * (c1 - c0) + shiftHu;
-	if (hu <= -980) return 0;
-	const att = (hu + 1000) * 0.001;
-	return att > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : att;
+	if (hu <= airCutoffHu) return 0;
+	return lookupTrgAttenuationHu(attLut, hu);
 }
 
 function resolveViewMeta(view: TrgViewId, midlineXMm: number): {
@@ -690,6 +760,8 @@ export function alignTrgHeadMidline(
 			centerZMm: 0,
 			yawDeg: 0,
 			rollDeg: 0,
+			pitchDeg: 0,
+			pitchSource: "none",
 			symmetryScore: 0,
 			halfDiscrepancyMm: 0,
 			isNearZeroDiscrepancy: true,
@@ -718,6 +790,8 @@ export function alignTrgHeadMidline(
 			centerZMm: roundTo(bounds.centerZ, 2),
 			yawDeg: 0,
 			rollDeg: 0,
+			pitchDeg: 0,
+			pitchSource: "none",
 			symmetryScore: 0,
 			halfDiscrepancyMm: fallbackDiscrepancy,
 			isNearZeroDiscrepancy: fallbackDiscrepancy <= 1.0,
@@ -734,6 +808,14 @@ export function alignTrgHeadMidline(
 		aligned.rollDeg,
 		shiftHu,
 	);
+	const pitchSource: HeadMidlinePitchSource =
+		aligned.pitchSource === "occlusal_plane" ? "occlusal_plane" : "none";
+	const pitchDeg =
+		pitchSource === "occlusal_plane" &&
+		typeof aligned.pitchDeg === "number" &&
+		Number.isFinite(aligned.pitchDeg)
+			? roundTo(aligned.pitchDeg, 1)
+			: 0;
 	const isNearZeroDiscrepancy = halfDiscrepancyMm <= 1.0 && aligned.isNearZeroTilt;
 
 	return {
@@ -743,12 +825,16 @@ export function alignTrgHeadMidline(
 		centerZMm: roundTo(bounds.centerZ, 2),
 		yawDeg: aligned.yawDeg,
 		rollDeg: aligned.rollDeg,
+		pitchDeg,
+		pitchSource,
 		symmetryScore: aligned.symmetryScore,
 		halfDiscrepancyMm,
 		isNearZeroDiscrepancy,
 		summaryRu: isNearZeroDiscrepancy
 			? `Голова выровнена · расхождение ${formatRuNumber(halfDiscrepancyMm, 1)} мм`
-			: `Расхождение половин ${formatRuNumber(halfDiscrepancyMm, 1)} мм · поворот ${formatRuNumber(aligned.yawDeg, 1)}° · крен ${formatRuNumber(aligned.rollDeg, 1)}°`,
+			: pitchSource === "occlusal_plane"
+				? `Расхождение ${formatRuNumber(halfDiscrepancyMm, 1)} мм · поворот ${formatRuNumber(aligned.yawDeg, 1)}° · крен ${formatRuNumber(aligned.rollDeg, 1)}° · наклон ${formatRuNumber(pitchDeg, 1)}°`
+				: `Расхождение половин ${formatRuNumber(halfDiscrepancyMm, 1)} мм · поворот ${formatRuNumber(aligned.yawDeg, 1)}° · крен ${formatRuNumber(aligned.rollDeg, 1)}°`,
 	};
 }
 
@@ -787,11 +873,11 @@ function computeCbctTrgRawProjection(
 			? options.calibrationShiftHu
 			: resolveTrgCalibrationShiftHu(volume);
 
-	const tiltDeg = clamp(options.tiltDeg ?? 0, -20, 20);
-	const yawDeg = clamp(options.yawDeg ?? 0, -20, 20);
-	const rollDeg = clamp(options.rollDeg ?? 0, -20, 20);
-	const maxDim = Math.round(clamp(options.maxOutputDim ?? DEFAULT_MAX_OUTPUT_DIM, 32, 640));
-	const rayCap = Math.round(clamp(options.raySamplesCap ?? DEFAULT_RAY_SAMPLES_CAP, 12, 256));
+	const tiltDeg = clampFinite(options.tiltDeg, -20, 20, 0);
+	const yawDeg = clampFinite(options.yawDeg, -20, 20, 0);
+	const rollDeg = clampFinite(options.rollDeg, -20, 20, 0);
+	const maxDim = Math.round(clampFinite(options.maxOutputDim, 32, 640, DEFAULT_MAX_OUTPUT_DIM));
+	const rayCap = Math.round(clampFinite(options.raySamplesCap, 12, 256, DEFAULT_RAY_SAMPLES_CAP));
 
 	const isLateral = options.view === "right" || options.view === "left";
 	const physicalWidthMm = isLateral ? bounds.sizeY : bounds.sizeX;
@@ -849,7 +935,12 @@ function computeCbctTrgRawProjection(
 
 	const sliceSize = width * height;
 	const hasFullBuffer = data.length >= depth * sliceSize;
-	const occ = hasFullBuffer ? getOrBuildTrgOccupancyGrid(data, width, height, depth, shiftHu) : null;
+	const transfer = getOrBuildTrgTransferLut(data, { width, height, depth }, shiftHu);
+	const attLut = transfer.lut;
+	const airCutoffHu = transfer.airCutoffHu;
+	const occ = hasFullBuffer
+		? getOrBuildTrgOccupancyGrid(data, width, height, depth, shiftHu, airCutoffHu)
+		: null;
 
 	if (occ?.isEmpty) {
 		const meta = resolveViewMeta(options.view, midlineXMm);
@@ -1035,7 +1126,6 @@ function computeCbctTrgRawProjection(
 						const r11 = z1Off + y1 * width;
 						const bzyOff = bzOff + (y0 >> TRG_OCC_SHIFT) * occBxCount;
 						let sumAtt = 0;
-						let peakAtt = 0;
 
 						if (exactZ) {
 							for (let s = firstValidS; s <= lastValidS; s++) {
@@ -1050,11 +1140,8 @@ function computeCbctTrgRawProjection(
 								const c00 = c000 + fx * (c100 - c000);
 								const c10 = c010 + fx * (c110 - c010);
 								const hu = c00 + fy * (c10 - c00) + shiftHu;
-								if (hu > TRG_AIR_CUTOFF_HU) {
-									const rawAtt = (hu + 1000) * 0.001;
-									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
-									sumAtt += att;
-									if (att > peakAtt) peakAtt = att;
+								if (hu > airCutoffHu) {
+									sumAtt += lookupTrgAttenuationHu(attLut, hu);
 								}
 							}
 						} else {
@@ -1078,17 +1165,14 @@ function computeCbctTrgRawProjection(
 								const c0 = c00 + fy * (c10 - c00);
 								const c1 = c01 + fy * (c11 - c01);
 								const hu = c0 + fz * (c1 - c0) + shiftHu;
-								if (hu > TRG_AIR_CUTOFF_HU) {
-									const rawAtt = (hu + 1000) * 0.001;
-									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
-									sumAtt += att;
-									if (att > peakAtt) peakAtt = att;
+								if (hu > airCutoffHu) {
+									sumAtt += lookupTrgAttenuationHu(attLut, hu);
 								}
 							}
 						}
 
 						if (sumAtt > 0) {
-							const combined = sumAtt * integralFactor + peakAtt * 0.22;
+							const combined = sumAtt * integralFactor;
 							rawIntensity[rowOffset + col] = combined;
 							if (combined > maxRaw) maxRaw = combined;
 						} else {
@@ -1116,7 +1200,6 @@ function computeCbctTrgRawProjection(
 						const z1x1 = z1Off + x1;
 						const bzxOff = bzOff + (x0 >> TRG_OCC_SHIFT);
 						let sumAtt = 0;
-						let peakAtt = 0;
 
 						if (exactZ) {
 							for (let s = firstValidS; s <= lastValidS; s++) {
@@ -1132,11 +1215,8 @@ function computeCbctTrgRawProjection(
 								const c00 = c000 + fx * (c100 - c000);
 								const c10 = c010 + fx * (c110 - c010);
 								const hu = c00 + fy * (c10 - c00) + shiftHu;
-								if (hu > TRG_AIR_CUTOFF_HU) {
-									const rawAtt = (hu + 1000) * 0.001;
-									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
-									sumAtt += att;
-									if (att > peakAtt) peakAtt = att;
+								if (hu > airCutoffHu) {
+									sumAtt += lookupTrgAttenuationHu(attLut, hu);
 								}
 							}
 						} else {
@@ -1161,17 +1241,14 @@ function computeCbctTrgRawProjection(
 								const c0 = c00 + fy * (c10 - c00);
 								const c1 = c01 + fy * (c11 - c01);
 								const hu = c0 + fz * (c1 - c0) + shiftHu;
-								if (hu > TRG_AIR_CUTOFF_HU) {
-									const rawAtt = (hu + 1000) * 0.001;
-									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
-									sumAtt += att;
-									if (att > peakAtt) peakAtt = att;
+								if (hu > airCutoffHu) {
+									sumAtt += lookupTrgAttenuationHu(attLut, hu);
 								}
 							}
 						}
 
 						if (sumAtt > 0) {
-							const combined = sumAtt * integralFactor + peakAtt * 0.22;
+							const combined = sumAtt * integralFactor;
 							rawIntensity[rowOffset + col] = combined;
 							if (combined > maxRaw) maxRaw = combined;
 						} else {
@@ -1204,7 +1281,6 @@ function computeCbctTrgRawProjection(
 				let vy = colBaseVy;
 				let vz = colBaseVz;
 				let sumAtt = 0;
-				let peakAtt = 0;
 				let insideCount = 0;
 
 				// Analytic conservative ray-box clip against occupied voxel bounds
@@ -1320,11 +1396,8 @@ function computeCbctTrgRawProjection(
 								const c0 = c00 + fy * (c10 - c00);
 								const c1 = c01 + fy * (c11 - c01);
 								const hu = c0 + fz * (c1 - c0) + shiftHu;
-								if (hu > TRG_AIR_CUTOFF_HU) {
-									const rawAtt = (hu + 1000) * 0.001;
-									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
-									sumAtt += att;
-									if (att > peakAtt) peakAtt = att;
+								if (hu > airCutoffHu) {
+									sumAtt += lookupTrgAttenuationHu(attLut, hu);
 								}
 								vx += stepVx;
 								vy += stepVy;
@@ -1384,11 +1457,8 @@ function computeCbctTrgRawProjection(
 									const c0 = c00 + fy * (c10 - c00);
 									const c1 = c01 + fy * (c11 - c01);
 									const hu = c0 + fz * (c1 - c0) + shiftHu;
-									if (hu > TRG_AIR_CUTOFF_HU) {
-										const rawAtt = (hu + 1000) * 0.001;
-										const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
-										sumAtt += att;
-										if (att > peakAtt) peakAtt = att;
+									if (hu > airCutoffHu) {
+										sumAtt += lookupTrgAttenuationHu(attLut, hu);
 									}
 								}
 								vx += stepVx;
@@ -1399,9 +1469,18 @@ function computeCbctTrgRawProjection(
 					} else {
 						for (let s = sStart; s <= sEnd; s++) {
 							if (vx >= 0 && vx <= maxVx && vy >= 0 && vy <= maxVy && vz >= 0 && vz <= maxVz) {
-								const att = sampleAttenuationTrilinear(data, width, height, depth, vx, vy, vz, shiftHu);
-								sumAtt += att;
-								if (att > peakAtt) peakAtt = att;
+								sumAtt += sampleAttenuationTrilinear(
+									data,
+									width,
+									height,
+									depth,
+									vx,
+									vy,
+									vz,
+									shiftHu,
+									attLut,
+									airCutoffHu,
+								);
 								insideCount++;
 							}
 							vx += stepVx;
@@ -1412,9 +1491,9 @@ function computeCbctTrgRawProjection(
 				}
 
 				if (insideCount > 0 && sumAtt > 0) {
-					// Закон Бера–Ламберта: физический интеграл ослабления ∫μ(s)·ds с шагом rayStepMm (мм)
-					// + мягкая контурная кортикальная составляющая для читаемости границ кости.
-					const combined = sumAtt * integralFactor + peakAtt * 0.22;
+					// Чистый закон Бера–Ламберта: физический интеграл нелинейного ослабления ∫w(μ(s))·ds
+					// без шумной MIP-примеси (исключает белые кляксы от квантового шума и металла).
+					const combined = sumAtt * integralFactor;
 					rawIntensity[rowOffset + col] = combined;
 					if (combined > maxRaw) maxRaw = combined;
 				} else {
@@ -1457,46 +1536,85 @@ function computeCbctTrgRawProjection(
 }
 
 /**
- * Фаза 2 (мгновенная, `<0.2 ms`): применяет `density` и `gamma` к кэшированному
- * `TrgRawProjectionFrame` через 2048-точечный LUT без повторного 3D raymarch.
+ * Фаза 2 (быстрая 2D-обработка + LUT): выполняет мягкий edge-preserving денойз,
+ * halo-ограниченный unsharp mask и перцентильную автоэкспозицию `p2..p98`
+ * поверх scratch-буферов (НЕ мутируя `rawFrame.rawIntensity`).
  */
 export function applyTrgToneMapping(
 	rawFrame: TrgRawProjectionFrame,
 	options?: TrgToneMappingOptions,
 ): TrgProjectionFrame {
-	const density = clamp(options?.density ?? 1.0, 0.25, 2.5);
-	const gamma = clamp(options?.gamma ?? 1.0, 0.4, 2.4);
+	const density = clampFinite(options?.density, 0.25, 2.5, 1.0);
+	const gamma = clampFinite(options?.gamma, 0.4, 2.4, 1.0);
 	const { widthPx, heightPx, rawIntensity, maxRaw } = rawFrame;
 	const totalPixels = widthPx * heightPx;
 
 	const rgba = new Uint8ClampedArray(totalPixels * 4);
-	// Физическая опорная шкала: при отсутствии сигнала кадр честно остаётся тёмным (0).
-	// Для AP-проекции (двойная толщина черепа: зубы + нёбо + позвоночник) применяем
-	// более мягкий наклон плёночной кривой, чтобы центр зубного ряда не уходил в засвет при density = 1.0.
+	const useUint32 = rgba.byteOffset % 4 === 0;
+	const rgba32 = useUint32 ? new Uint32Array(rgba.buffer, rgba.byteOffset, totalPixels) : null;
+	if (rgba32) {
+		rgba32.fill(0xff000000);
+	} else {
+		for (let i = 0; i < totalPixels; i++) {
+			rgba[i * 4 + 3] = 255;
+		}
+	}
+
+	if (totalPixels <= 0 || maxRaw <= 0) {
+		return {
+			view: rawFrame.view,
+			titleRu: rawFrame.titleRu,
+			shortTitleRu: rawFrame.shortTitleRu,
+			widthPx,
+			heightPx,
+			physicalWidthMm: rawFrame.physicalWidthMm,
+			physicalHeightMm: rawFrame.physicalHeightMm,
+			scaleMmPerPixelX: rawFrame.scaleMmPerPixelX,
+			scaleMmPerPixelY: rawFrame.scaleMmPerPixelY,
+			scaleBar: rawFrame.scaleBar,
+			rgba,
+			meanBrightness: 0,
+			maxBrightness: 0,
+			nonZeroPixels: 0,
+			orientation: rawFrame.orientation,
+			slabRangeLabelRu: rawFrame.slabRangeLabelRu,
+			isAnisotropicCorrected: rawFrame.isAnisotropicCorrected,
+		};
+	}
+
+	const processed = postProcessTrgRawIntensity(rawIntensity, widthPx, heightPx, maxRaw, {
+		view: rawFrame.view,
+		preset: options?.preset,
+	});
+	const procData = processed.data;
+
+	// Перцентильная автоэкспозиция `p98/p995` с физическим минимумом шкалы:
+	// - сохраняет строгую монотонность `air < water < bone` на однородных фантомах;
+	// - чистый воздух остаётся строго 0 (blackFloor = 0), не съедая тонкий профиль носа/губ;
+	// - верхний предел не зависит от `maxVal`, поэтому одиночный металл/коронка не ломают экспозицию.
 	const isAp = rawFrame.view === "ap";
-	const maxRefCap = isAp ? 6.4 : 3.2;
-	const baseRef = Math.max(1.15, maxRaw > 0 ? Math.min(maxRefCap, maxRaw * 0.96) : 1.15);
-	const refNorm = isAp ? baseRef * TRG_AP_REF_SCALE : baseRef;
+	const presetCfg = resolveTrgPresetConfig(options?.preset);
+	const minRef = isAp ? TRG_MIN_AP_REF : TRG_MIN_LATERAL_REF;
+	const whiteAnchor = processed.tissuePixelCount >= 32
+		? Math.max(processed.p98 * 1.24, processed.p995 * 1.12)
+		: processed.maxVal;
+	const baseRef = Math.max(minRef, whiteAnchor);
+	const refSpan = Math.max(minRef * 0.6, baseRef * (isAp ? TRG_AP_REF_SCALE : 1.0));
 	const effectiveGamma = isAp ? gamma * TRG_AP_GAMMA_SCALE : gamma;
 	const invGamma = 1 / effectiveGamma;
-	const filmK = isAp ? TRG_AP_FILM_K : TRG_LATERAL_FILM_K;
-	const toneLut = getTrgToneLut(invGamma, filmK);
-	const linearToLut = (density / refNorm) * TRG_TONE_LUT_SIZE;
+	const toneLut = getTrgToneLut(invGamma, presetCfg, isAp);
+	const lutDomainScale = 1 / 1.65;
+	const linearToLut = (density / refSpan) * lutDomainScale * TRG_TONE_LUT_SIZE;
+	const airZeroGuard = Math.max(1e-5, processed.maxVal * 0.002);
 
 	let brightnessSum = 0;
 	let maxBrightness = 0;
 	let nonZeroPixels = 0;
 
-	const useUint32 = rgba.byteOffset % 4 === 0;
-	const rgba32 = useUint32 ? new Uint32Array(rgba.buffer, rgba.byteOffset, totalPixels) : null;
-	if (rgba32) {
-		rgba32.fill(0xff000000);
-	}
-
 	for (let i = 0; i < totalPixels; i++) {
-		const raw = rawIntensity[i] ?? 0;
+		const raw = procData[i] ?? 0;
 		let gray = 0;
-		if (raw > 0) {
+		if (raw > airZeroGuard) {
 			const lutPos = raw * linearToLut;
 			const lutIdx = lutPos >= TRG_TONE_LUT_SIZE ? TRG_TONE_LUT_SIZE : (lutPos + 0.5) | 0;
 			gray = toneLut[lutIdx] ?? 0;
@@ -1551,6 +1669,7 @@ export function buildCbctTrgProjection(
 	return applyTrgToneMapping(raw, {
 		density: options.density,
 		gamma: options.gamma,
+		preset: options.preset,
 	});
 }
 

@@ -23,6 +23,14 @@ import {
 	evaluateTrgFov,
 	releaseTrgScratchBuffers,
 } from "../cbctTrgProjection";
+import {
+	TRG_LUT_LENGTH,
+	getDefaultTrgTransferLut,
+	getOrBuildTrgTransferLut,
+	lookupTrgAttenuationHu,
+	postProcessTrgRawIntensity,
+	releaseTrgPostProcessScratchBuffers,
+} from "../trgPostProcess";
 import { buildTrgPrintReportHtml, printTrgReportA4 } from "../cbctTrgPrintReport";
 import { CbctTrgFromCtWorkspace } from "../CbctTrgFromCtWorkspace";
 
@@ -346,6 +354,10 @@ describe("CBCT TRG from CT — real orthographic projections & midline alignment
 			'data-testid="cbct-trg-viewport-left"',
 			'data-testid="cbct-trg-scale-bar-right"',
 			'data-testid="cbct-trg-scale-bar-left"',
+			'data-testid="cbct-trg-preset-segmented"',
+			"Баланс",
+			"Кость",
+			"Профиль",
 			"Две стороны",
 			"Правая",
 			"Левая",
@@ -468,6 +480,8 @@ describe("CBCT TRG from CT — real orthographic projections & midline alignment
 			const alignment = alignTrgHeadMidline(volume);
 			assert.ok(Number.isFinite(alignment.midlineXMm));
 			assert.ok(Number.isFinite(alignment.halfDiscrepancyMm) && alignment.halfDiscrepancyMm >= 0);
+			assert.ok(alignment.pitchSource === "occlusal_plane" || alignment.pitchSource === "none");
+			assert.ok(Number.isFinite(alignment.pitchDeg));
 
 			const right = buildCbctTrgProjection(volume, {
 				view: "right",
@@ -593,4 +607,352 @@ describe("CBCT TRG from CT — real orthographic projections & midline alignment
 		assert.ok(rRawAfter);
 		assert.deepEqual(rRawAfter.rawIntensity, rRaw.rawIntensity);
 	});
+
+	it("11. Enforces Beer-Lambert physical monotonicity (air < water < bone) and guards NaN/Infinity options without poisoning LUT cache", () => {
+		const airVol = createEmptyVolume(32, 32, 24, { x: 1, y: 1, z: 1 });
+		const waterVol = createEmptyVolume(32, 32, 24, { x: 1, y: 1, z: 1 });
+		fillBoxHU(waterVol, [-8, 8], [-8, 8], [-6, 6], 0);
+		const boneVol = createEmptyVolume(32, 32, 24, { x: 1, y: 1, z: 1 });
+		fillBoxHU(boneVol, [-8, 8], [-8, 8], [-6, 6], 1200);
+
+		const airRaw = buildCbctTrgRawProjection(airVol, { view: "right", midlineXMm: 0, maxOutputDim: 48 });
+		const waterRaw = buildCbctTrgRawProjection(waterVol, { view: "right", midlineXMm: 0, maxOutputDim: 48 });
+		const boneRaw = buildCbctTrgRawProjection(boneVol, { view: "right", midlineXMm: 0, maxOutputDim: 48 });
+		assert.ok(airRaw && waterRaw && boneRaw);
+		assert.equal(airRaw.maxRaw, 0);
+		assert.ok(waterRaw.maxRaw > airRaw.maxRaw);
+		assert.ok(boneRaw.maxRaw > waterRaw.maxRaw);
+
+		const airFrame = applyTrgToneMapping(airRaw, { density: 1.0, gamma: 1.0 });
+		const waterFrame = applyTrgToneMapping(waterRaw, { density: 1.0, gamma: 1.0 });
+		const boneFrame = applyTrgToneMapping(boneRaw, { density: 1.0, gamma: 1.0 });
+		assert.ok(airFrame.meanBrightness < waterFrame.meanBrightness);
+		assert.ok(waterFrame.meanBrightness < boneFrame.meanBrightness);
+
+		// NaN / Infinity inputs fall back to defaults instead of blanking frame or poisoning LUT cache
+		const nanTone = applyTrgToneMapping(boneRaw, { density: Number.NaN, gamma: Number.NaN });
+		const infTone = applyTrgToneMapping(boneRaw, {
+			density: Number.POSITIVE_INFINITY,
+			gamma: Number.NEGATIVE_INFINITY,
+		});
+		assert.deepEqual(nanTone.rgba, boneFrame.rgba);
+		assert.deepEqual(infTone.rgba, boneFrame.rgba);
+		assert.ok(Number.isFinite(nanTone.meanBrightness) && nanTone.meanBrightness > 0);
+
+		const nanTilt = buildCbctTrgProjection(boneVol, {
+			view: "right",
+			midlineXMm: 0,
+			maxOutputDim: 48,
+			tiltDeg: Number.NaN,
+			yawDeg: Number.POSITIVE_INFINITY,
+			rollDeg: Number.NEGATIVE_INFINITY,
+			density: Number.NaN,
+			gamma: Number.NaN,
+		});
+		assert.ok(nanTilt);
+		assert.deepEqual(nanTilt.rgba, boneFrame.rgba);
+
+		// Repeated call with identical density/gamma returns deterministic bit-identical output
+		const boneRepeat = applyTrgToneMapping(boneRaw, { density: 1.0, gamma: 1.0 });
+		assert.deepEqual(boneRepeat.rgba, boneFrame.rgba);
+	});
+
+	it("12. Nonlinear polychromatic HU LUT is monotone, zeros air noise, suppresses soft tissue vs bone, and caps metal", () => {
+		const def = getDefaultTrgTransferLut();
+		assert.equal(def.lut.length, TRG_LUT_LENGTH);
+		assert.equal(lookupTrgAttenuationHu(def.lut, -1000), 0);
+		assert.equal(lookupTrgAttenuationHu(def.lut, -750), 0);
+		assert.equal(lookupTrgAttenuationHu(def.lut, -5000), 0);
+
+		for (let i = 1; i < def.lut.length; i++) {
+			const prev = def.lut[i - 1] ?? 0;
+			const cur = def.lut[i] ?? 0;
+			assert.ok(Number.isFinite(cur) && cur >= prev - 1e-6, `LUT must be non-decreasing at index ${i}: ${prev} > ${cur}`);
+		}
+
+		const wWater = lookupTrgAttenuationHu(def.lut, 0);
+		const wBone = lookupTrgAttenuationHu(def.lut, 1200);
+		const wEnamel = lookupTrgAttenuationHu(def.lut, 2200);
+		const wMetal = lookupTrgAttenuationHu(def.lut, 3800);
+		const wExtreme = lookupTrgAttenuationHu(def.lut, 9000);
+
+		assert.ok(wWater > 0.05 && wWater < 0.3, `Expected gentle soft-tissue weight at 0 HU, got ${wWater}`);
+		assert.ok(wBone / wWater >= 6, `Bone must outweigh soft tissue by >=6x, got ${(wBone / wWater).toFixed(2)}x`);
+		assert.ok(wEnamel >= wBone);
+		assert.ok(wMetal >= wEnamel && wMetal <= 2.9, `Expected soft metal ceiling <= 2.9, got ${wMetal}`);
+		assert.equal(wExtreme, wMetal);
+
+		// Adaptive LUT on bimodal skull-like distribution keeps air cutoff strictly below soft tissue
+		const sampleVol = new Int16Array(64 * 64 * 8);
+		for (let i = 0; i < sampleVol.length; i++) {
+			const mod = i % 20;
+			sampleVol[i] = mod < 9 ? -980 + mod * 12 : mod < 16 ? -40 + (mod - 9) * 18 : mod < 19 ? 900 + (mod - 16) * 200 : 2850;
+		}
+		const adapted = getOrBuildTrgTransferLut(sampleVol, { width: 64, height: 64, depth: 8 }, 0);
+		assert.ok(adapted.airCutoffHu <= -560 && adapted.airCutoffHu >= -700);
+		assert.equal(lookupTrgAttenuationHu(adapted.lut, adapted.airCutoffHu), 0);
+		assert.ok(lookupTrgAttenuationHu(adapted.lut, 1200) > lookupTrgAttenuationHu(adapted.lut, 0) * 5);
+
+		// Releasing post-process scratch buffers preserves deterministic lookup results
+		releaseTrgPostProcessScratchBuffers();
+		const adaptedAgain = getOrBuildTrgTransferLut(sampleVol, { width: 64, height: 64, depth: 8 }, 0);
+		assert.deepEqual(adaptedAgain.lut, adapted.lut);
+	});
+
+	it("13. 2D post-processing reduces flat quantum noise without mutating input, preserves zero background, and resists metal spikes", () => {
+		const w = 32;
+		const h = 32;
+		const src = new Float32Array(w * h);
+		for (let y = 0; y < h; y++) {
+			for (let x = 0; x < w; x++) {
+				// Pure black border air (x < 6)
+				if (x < 6) {
+					src[y * w + x] = 0;
+				} else if (x < 20) {
+					// Noisy soft-tissue slab around 0.40
+					const noise = ((x * 37 + y * 17) % 11 - 5) * 0.008;
+					src[y * w + x] = 0.4 + noise;
+				} else {
+					// High-contrast cortical bone edge at x = 20
+					src[y * w + x] = 1.85;
+				}
+			}
+		}
+		const snapshot = new Float32Array(src);
+		const res = postProcessTrgRawIntensity(src, w, h, 1.85, { view: "right" });
+		assert.deepEqual(src, snapshot, "postProcessTrgRawIntensity must never mutate input rawIntensity");
+		assert.ok(res.tissuePixelCount > 100);
+
+		// Pure black outer air must stay strictly zero (zero bleed/halo)
+		for (let y = 2; y < h - 2; y++) {
+			for (let x = 0; x < 5; x++) {
+				assert.equal(res.data[y * w + x], 0, `Air pixel (${x},${y}) must remain strictly 0`);
+			}
+		}
+
+		// Measure flat-patch noise std inside soft tissue (x in 8..16, y in 6..25)
+		const patchStd = (buf: Float32Array): number => {
+			let sum = 0;
+			let sumSq = 0;
+			let n = 0;
+			for (let y = 6; y <= 25; y++) {
+				for (let x = 8; x <= 16; x++) {
+					const v = buf[y * w + x] ?? 0;
+					sum += v;
+					sumSq += v * v;
+					n++;
+				}
+			}
+			const mean = sum / n;
+			return Math.sqrt(Math.max(0, sumSq / n - mean * mean));
+		};
+		const stdBefore = patchStd(src);
+		const stdAfter = patchStd(res.data);
+		assert.ok(stdAfter < stdBefore, `Expected edge-preserving denoise to reduce flat std (${stdAfter.toFixed(5)} vs ${stdBefore.toFixed(5)})`);
+
+		// Bone edge jump between x=19 and x=20 must remain sharp (no blur collapse)
+		const edgeDiffBefore = (src[16 * w + 20] ?? 0) - (src[16 * w + 19] ?? 0);
+		const edgeDiffAfter = (res.data[16 * w + 20] ?? 0) - (res.data[16 * w + 19] ?? 0);
+		assert.ok(edgeDiffAfter >= edgeDiffBefore * 0.95, `Expected cortical edge sharpness preserved (${edgeDiffAfter.toFixed(3)} vs ${edgeDiffBefore.toFixed(3)})`);
+
+		// Tiny / empty input safety (zero NaN/Infinity)
+		const zeroRes = postProcessTrgRawIntensity(new Float32Array(16), 4, 4, 0, { view: "right" });
+		assert.equal(zeroRes.maxVal, 0);
+		assert.equal(zeroRes.tissuePixelCount, 0);
+
+		// Percentile auto-exposure resists a single extreme metal crown spike
+		const cleanVol = createEmptyVolume(48, 48, 32, { x: 1, y: 1, z: 1 });
+		fillBoxHU(cleanVol, [-14, 14], [-14, 14], [-10, 10], 1100);
+		const metalVol = createEmptyVolume(48, 48, 32, { x: 1, y: 1, z: 1 });
+		fillBoxHU(metalVol, [-14, 14], [-14, 14], [-10, 10], 1100);
+		fillBoxHU(metalVol, [-2, 2], [-2, 2], [-1, 1], 3095);
+
+		const cleanFrame = buildCbctTrgProjection(cleanVol, { view: "right", midlineXMm: 0, maxOutputDim: 64 });
+		const metalFrame = buildCbctTrgProjection(metalVol, { view: "right", midlineXMm: 0, maxOutputDim: 64 });
+		assert.ok(cleanFrame && metalFrame);
+		assert.ok(
+			Math.abs(cleanFrame.meanBrightness - metalFrame.meanBrightness) < 12,
+			`Single metal spike must not collapse frame exposure (${cleanFrame.meanBrightness} vs ${metalFrame.meanBrightness})`,
+		);
+		assert.ok(Number.isFinite(metalFrame.meanBrightness));
+
+		releaseTrgScratchBuffers();
+		const repeatFrame = buildCbctTrgProjection(cleanVol, { view: "right", midlineXMm: 0, maxOutputDim: 64 });
+		assert.ok(repeatFrame);
+		assert.deepEqual(repeatFrame.rgba, cleanFrame.rgba);
+	});
+
+	it("14. Soft-tissue wedge (Oraxis skin boundary) & presets preserve pitch-black air, lift thin facial skin, and roll off highlights without clipping", () => {
+		// Head-like lateral phantom: pure air (-1000), thin anterior nose/lip skin (-40), thick bone core (1300..2600)
+		const phantom = createEmptyVolume(64, 64, 40, { x: 1, y: 1, z: 1 });
+		fillBoxHU(phantom, [-20, 20], [-20, 8], [-12, 12], 1300);
+		fillBoxHU(phantom, [-10, 10], [-8, 4], [-5, 5], 2600);
+		// Thin anterior soft-tissue "nose/lip" slab extending forward into air
+		fillBoxHU(phantom, [-6, 6], [10, 18], [-8, 8], -40);
+
+		const raw = buildCbctTrgRawProjection(phantom, { view: "right", midlineXMm: 0, maxOutputDim: 96 });
+		assert.ok(raw);
+
+		const fSoft = applyTrgToneMapping(raw, { density: 1.0, gamma: 1.0, preset: "soft_profile" });
+		const fBal = applyTrgToneMapping(raw, { density: 1.0, gamma: 1.0, preset: "balanced" });
+		const fBone = applyTrgToneMapping(raw, { density: 1.0, gamma: 1.0, preset: "bone" });
+
+		// Sample anterior thin skin slab and far outer air pixel
+		const sampleMean = (frame: typeof fBal, x0: number, x1: number, y0: number, y1: number): number => {
+			let sum = 0;
+			let n = 0;
+			for (let y = y0; y <= y1; y++) {
+				for (let x = x0; x <= x1; x++) {
+					sum += frame.rgba[(y * frame.widthPx + x) * 4] ?? 0;
+					n++;
+				}
+			}
+			return n > 0 ? sum / n : 0;
+		};
+		// Note: lateral right maps anterior (+Y? or -Y?) — find pixels where raw is thin soft tissue (3%..12% of maxRaw)
+		const thinMean = (frame: typeof fBal): number => {
+			let sum = 0;
+			let n = 0;
+			for (let i = 0; i < raw.rawIntensity.length; i++) {
+				const r = raw.rawIntensity[i] ?? 0;
+				if (r > raw.maxRaw * 0.03 && r < raw.maxRaw * 0.12) {
+					sum += frame.rgba[i * 4] ?? 0;
+					n++;
+				}
+			}
+			return n > 0 ? sum / n : 0;
+		};
+		const airLeak = (frame: typeof fBal): number => {
+			let leak = 0;
+			for (let i = 0; i < raw.rawIntensity.length; i++) {
+				if ((raw.rawIntensity[i] ?? 0) === 0 && (frame.rgba[i * 4] ?? 0) > 0) leak++;
+			}
+			return leak;
+		};
+
+		const skinSoft = thinMean(fSoft);
+		const skinBal = thinMean(fBal);
+		const skinBone = thinMean(fBone);
+		assert.ok(skinBal >= 22, `Balanced preset must keep thin facial skin clearly visible (>=22), got ${skinBal.toFixed(1)}`);
+		assert.ok(skinSoft > skinBal && skinBal > skinBone, `Expected preset skin ordering soft_profile (${skinSoft.toFixed(1)}) > balanced (${skinBal.toFixed(1)}) > bone (${skinBone.toFixed(1)})`);
+
+		// Pure air stays strictly 0 across all presets and outer corners are pitch black
+		assert.equal(airLeak(fSoft), 0);
+		assert.equal(airLeak(fBal), 0);
+		assert.equal(airLeak(fBone), 0);
+		assert.equal(sampleMean(fBal, 0, 3, 0, 3), 0);
+
+		// Smooth Reinhard shoulder keeps extreme bone/enamel strictly below 250 (0% flat white clip)
+		for (const frame of [fSoft, fBal, fBone]) {
+			assert.ok(frame.maxBrightness < 252, `Expected soft highlight roll-off (<252), got ${frame.maxBrightness} for preset`);
+			let clipped = 0;
+			for (let i = 0; i < frame.rgba.length; i += 4) {
+				if ((frame.rgba[i] ?? 0) >= 250) clipped++;
+			}
+			assert.equal(clipped, 0, `Expected 0 flat-white (>=250) clipped pixels, got ${clipped}`);
+		}
+		assert.ok(fBone.maxBrightness >= fBal.maxBrightness && fBal.maxBrightness >= fSoft.maxBrightness);
+	});
+
+	it(
+		"15. AP R3 tames ANS glare, suppresses vertical banding, keeps outerAirLeak=0 & clip=0, and differentiates presets cleanly",
+		{ timeout: 35000 },
+		async () => {
+			// Synthetic vertical-stripe test: destriping must attenuate a realistic persistent narrow
+			// vertical stripe sharply without mutating input or leaking into pure outer air.
+			const sw = 64;
+			const sh = 64;
+			const striped = new Float32Array(sw * sh);
+			for (let y = 0; y < sh; y++) {
+				for (let x = 0; x < sw; x++) {
+					if (x < 6) {
+						striped[y * sw + x] = 0;
+					} else {
+						// Broad soft-to-bone gradient gives a realistic anatomical span (~0.60)
+						const base = x < 18 ? 0.25 : x >= 52 ? 0.85 : 0.55;
+						const stripe = x >= 28 && x <= 30 ? 0.045 : 0;
+						striped[y * sw + x] = base + stripe;
+					}
+				}
+			}
+			const stripeSnapshot = new Float32Array(striped);
+			const destriped = postProcessTrgRawIntensity(striped, sw, sh, 0.90, { view: "ap", preset: "balanced" });
+			assert.deepEqual(striped, stripeSnapshot, "AP post-process must not mutate input rawIntensity");
+			for (let y = 2; y < sh - 2; y++) {
+				assert.equal(destriped.data[y * sw + 2], 0, "Outer air must remain strictly zero after AP destriping");
+			}
+			const stripePeakBefore = (striped[32 * sw + 29] ?? 0) - (striped[32 * sw + 20] ?? 0);
+			const stripePeakAfter = (destriped.data[32 * sw + 29] ?? 0) - (destriped.data[32 * sw + 20] ?? 0);
+			assert.ok(
+				stripePeakAfter < stripePeakBefore * 0.50,
+				`Expected AP destriping to attenuate narrow vertical stripe >50% (${stripePeakBefore.toFixed(4)} -> ${stripePeakAfter.toFixed(4)})`,
+			);
+
+			// Real demo_cbct AP R3 validation across all 3 presets
+			const testDir = path.dirname(fileURLToPath(import.meta.url));
+			const candidates = [
+				path.resolve(testDir, "../../../../../../../api/data/radiology/demo_cbct"),
+				path.resolve(testDir, "../../../../../../public/radiology/demo_cbct"),
+			];
+			const demoDir = candidates.find((d) => fs.existsSync(path.join(d, "manifest.json")));
+			assert.ok(demoDir, "Real demo_cbct manifest must exist");
+			const slices = readManifestSlices(path.join(demoDir, "manifest.json"));
+			assert.ok(slices && slices.length >= 20);
+			const items = slices.map((name) => {
+				const buf = fs.readFileSync(path.join(demoDir, name));
+				return {
+					buffer: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+					fileName: name,
+				};
+			});
+			const volume = await buildVolumeFromDicomBuffers(items);
+			const alignment = alignTrgHeadMidline(volume);
+			const apRaw = buildCbctTrgRawProjection(volume, {
+				view: "ap",
+				midlineXMm: alignment.midlineXMm,
+				yawDeg: alignment.yawDeg,
+				rollDeg: alignment.rollDeg,
+				maxOutputDim: 320,
+			});
+			assert.ok(apRaw);
+
+			const fBal = applyTrgToneMapping(apRaw, { density: 1.0, gamma: 1.0, preset: "balanced" });
+			const fBone = applyTrgToneMapping(apRaw, { density: 1.0, gamma: 1.0, preset: "bone" });
+			const fSoft = applyTrgToneMapping(apRaw, { density: 1.0, gamma: 1.0, preset: "soft_profile" });
+
+			const zeroGuard = apRaw.maxRaw * 0.002;
+			for (const [label, frame] of [
+				["balanced", fBal],
+				["bone", fBone],
+				["soft_profile", fSoft],
+			] as const) {
+				let airLeak = 0;
+				let clipped = 0;
+				for (let i = 0; i < apRaw.rawIntensity.length; i++) {
+					const g = frame.rgba[i * 4] ?? 0;
+					if ((apRaw.rawIntensity[i] ?? 0) <= zeroGuard && g > 2) airLeak++;
+					if (g >= 250) clipped++;
+				}
+				assert.equal(airLeak, 0, `Expected 0 outer air leak for AP preset ${label}, got ${airLeak}`);
+				assert.equal(clipped, 0, `Expected 0 clipped (>=250) pixels for AP preset ${label}, got ${clipped}`);
+			}
+
+			// ANS ROI hotspot must stay well below R2's 225 glare
+			let ansMax = 0;
+			for (let y = 10; y < 55; y++) {
+				for (let x = 140; x < 195; x++) {
+					const g = fBal.rgba[(y * fBal.widthPx + x) * 4] ?? 0;
+					if (g > ansMax) ansMax = g;
+				}
+			}
+			assert.ok(ansMax <= 212, `Expected AP R3 ANS hotspot <= 212 (down from R2 225), got ${ansMax}`);
+			assert.ok(fBone.maxBrightness >= fBal.maxBrightness && fBal.maxBrightness >= fSoft.maxBrightness);
+			assert.notDeepEqual(fBone.rgba, fSoft.rgba, "AP presets must produce distinct tone-mapped frames");
+
+			// Scratch buffer cleanup preserves exact determinism
+			releaseTrgScratchBuffers();
+			const fBalRepeat = applyTrgToneMapping(apRaw, { density: 1.0, gamma: 1.0, preset: "balanced" });
+			assert.deepEqual(fBalRepeat.rgba, fBal.rgba);
+		},
+	);
 });
