@@ -27,6 +27,38 @@ const PUBLISHED_ATTACHMENT_URLS = [
 	"/api/patients/00000000-0000-4000-8000-000000000001/photo",
 ] as const;
 
+import {
+	fetchAuthedApiFileObjectUrl,
+	downloadAuthedApiFile,
+	type AuthedApiFileDeps,
+} from "../lib/authedApiFile.js";
+
+function makeFakeFetch(
+	handler: (input: RequestInfo | URL) => { ok: boolean; status: number; bodyText?: string },
+): typeof fetch {
+	const impl = async (input: RequestInfo | URL): Promise<Response> => {
+		const res = handler(input);
+		return new Response(res.bodyText ?? "", { status: res.status });
+	};
+	return Object.assign(impl, { preconnect: () => {} });
+}
+
+function makeAnchorHost(onClick: (href: string, download: string) => void): Pick<Document, "createElement" | "body"> {
+	const anchor = {
+		href: "",
+		download: "",
+		click() {
+			onClick(this.href, this.download);
+		},
+		remove() {},
+	};
+	const host = {
+		createElement: () => anchor,
+		body: { appendChild: () => {} },
+	};
+	return host as Pick<Document, "createElement" | "body">;
+}
+
 describe("файлы защищённого API доходят до экрана только через fetch с токеном", () => {
 	it("адрес, который сервер публикует в поле url, требует токен кабинета", async () => {
 		const { shouldAttachApiAuth } = await import("../lib/apiAuthFetch.js");
@@ -43,43 +75,38 @@ describe("файлы защищённого API доходят до экрана
 	});
 
 	it("клиент просит у сервера ровно тот адрес и превращает ответ в объектный адрес", async () => {
-		const { fetchAuthedApiFileObjectUrl } = await import(
-			"../lib/authedApiFile.js"
-		);
 		const published = PUBLISHED_ATTACHMENT_URLS[0];
 		const asked: string[] = [];
+		const blobs: string[] = [];
 
-		const objectUrl = await fetchAuthedApiFileObjectUrl(published, {
-			fetchImpl: (async (input: RequestInfo | URL) => {
+		const deps: AuthedApiFileDeps = {
+			fetchImpl: makeFakeFetch((input) => {
 				asked.push(String(input));
-				return {
-					ok: true,
-					status: 200,
-					blob: async () => "снимок-как-блоб",
-				} as unknown as Response;
-			}) as typeof fetch,
-			createObjectUrl: (blob) => `blob:proof/${String(blob)}`,
+				return { ok: true, status: 200, bodyText: "снимок-как-блоб" };
+			}),
+			createObjectUrl: (blob) => {
+				const tag = `blob:proof/${blob.size}`;
+				blobs.push(tag);
+				return tag;
+			},
 			revokeObjectUrl: () => {},
-		});
+		};
+		const objectUrl = await fetchAuthedApiFileObjectUrl(published, deps);
 
 		assert.deepEqual(asked, [published]);
-		assert.equal(objectUrl, "blob:proof/снимок-как-блоб");
+		assert.equal(blobs.length, 1);
+		assert.equal(objectUrl, blobs[0]);
 	});
 
 	it("отказ сервера превращается в русский текст, а не в тихую битую картинку", async () => {
-		const { AUTHED_API_FILE_FAILURE, fetchAuthedApiFileObjectUrl } =
-			await import("../lib/authedApiFile.js");
+		const { AUTHED_API_FILE_FAILURE } = await import("../lib/authedApiFile.js");
 
 		await assert.rejects(
 			() =>
 				fetchAuthedApiFileObjectUrl(
 					"/api/attachments/00000000-0000-4000-8000-000000000001/download",
 					{
-						fetchImpl: (async () =>
-							({
-								ok: false,
-								status: 401,
-							}) as unknown as Response) as typeof fetch,
+						fetchImpl: makeFakeFetch(() => ({ ok: false, status: 401 })),
 						createObjectUrl: () => "blob:не-должно-случиться",
 						revokeObjectUrl: () => {},
 					},
@@ -92,37 +119,21 @@ describe("файлы защищённого API доходят до экрана
 	});
 
 	it("скачивание акта сверки идёт через fetch и клик по объектному адресу", async () => {
-		const { downloadAuthedApiFile } = await import("../lib/authedApiFile.js");
 		const asked: string[] = [];
 		const clicked: Array<{ href: string; download: string }> = [];
-		const anchor = {
-			href: "",
-			download: "",
-			click() {
-				clicked.push({ href: this.href, download: this.download });
-			},
-			remove() {},
-		};
 
 		const objectUrl = await downloadAuthedApiFile(
 			PUBLISHED_ATTACHMENT_URLS[1],
 			"акт-сверки.csv",
 			{
-				fetchImpl: (async (input: RequestInfo | URL) => {
+				fetchImpl: makeFakeFetch((input) => {
 					asked.push(String(input));
-					return {
-						ok: true,
-						status: 200,
-						blob: async () => "csv",
-					} as unknown as Response;
-				}) as typeof fetch,
+					return { ok: true, status: 200, bodyText: "csv" };
+				}),
 				createObjectUrl: () => "blob:proof/csv",
 				revokeObjectUrl: () => {},
 			},
-			{
-				createElement: () => anchor as unknown as HTMLAnchorElement,
-				body: { appendChild: () => {} },
-			} as unknown as Pick<Document, "createElement" | "body">,
+			makeAnchorHost((href, download) => clicked.push({ href, download })),
 		);
 
 		assert.deepEqual(asked, [PUBLISHED_ATTACHMENT_URLS[1]]);
@@ -133,7 +144,6 @@ describe("файлы защищённого API доходят до экрана
 	});
 
 	it("повторная загрузка акта сверки при 500 отклоняется без клика по ссылке", async () => {
-		const { downloadAuthedApiFile } = await import("../lib/authedApiFile.js");
 		let clicked = false;
 		await assert.rejects(
 			() =>
@@ -141,26 +151,13 @@ describe("файлы защищённого API доходят до экрана
 					PUBLISHED_ATTACHMENT_URLS[1],
 					"акт-сверки.csv",
 					{
-						fetchImpl: (async () =>
-							({
-								ok: false,
-								status: 500,
-							}) as unknown as Response) as typeof fetch,
+						fetchImpl: makeFakeFetch(() => ({ ok: false, status: 500 })),
 						createObjectUrl: () => "blob:fail",
 						revokeObjectUrl: () => {},
 					},
-					{
-						createElement: () =>
-							({
-								href: "",
-								download: "",
-								click() {
-									clicked = true;
-								},
-								remove() {},
-							}) as unknown as HTMLAnchorElement,
-						body: { appendChild: () => {} },
-					} as unknown as Pick<Document, "createElement" | "body">,
+					makeAnchorHost(() => {
+						clicked = true;
+					}),
 				),
 		);
 		assert.equal(clicked, false);

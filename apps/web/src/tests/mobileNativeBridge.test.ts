@@ -48,6 +48,80 @@ import {
 import { callKitBridge } from "../services/telephony/CallKitBridge";
 import { hardwarePrinter } from "../services/hardware/HardwarePrinter";
 
+function swapGlobalProp(key: PropertyKey, value: unknown): () => void {
+	const prev = Object.getOwnPropertyDescriptor(globalThis, key);
+	Object.defineProperty(globalThis, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+	return () => {
+		if (prev) {
+			Object.defineProperty(globalThis, key, prev);
+		} else {
+			Reflect.deleteProperty(globalThis, key);
+		}
+	};
+}
+
+function swapObjectProp(target: object, key: PropertyKey, value: unknown): () => void {
+	const prev = Object.getOwnPropertyDescriptor(target, key);
+	Object.defineProperty(target, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+	return () => {
+		if (prev) {
+			Object.defineProperty(target, key, prev);
+		} else {
+			Reflect.deleteProperty(target, key);
+		}
+	};
+}
+
+type TouchPointLike = { clientX: number; clientY: number };
+type TouchEventLike = { touches?: TouchPointLike[]; changedTouches?: TouchPointLike[] };
+type TouchHandlerLike = (event: TouchEventLike) => void;
+
+class MockAudioContext {
+	public currentTime = 0;
+	public destination: object = {};
+	private readonly onStart: () => void;
+	private readonly onFrequency: (freq: number) => void;
+
+	constructor(onStart: () => void, onFrequency: (freq: number) => void) {
+		this.onStart = onStart;
+		this.onFrequency = onFrequency;
+	}
+
+	public createOscillator() {
+		return {
+			type: "sine",
+			frequency: {
+				setValueAtTime: (freq: number) => {
+					this.onFrequency(freq);
+				},
+			},
+			connect: () => {},
+			start: () => {
+				this.onStart();
+			},
+			stop: () => {},
+		};
+	}
+
+	public createGain() {
+		return {
+			gain: {
+				setValueAtTime: () => {},
+				exponentialRampToValueAtTime: () => {},
+			},
+			connect: () => {},
+		};
+	}
+}
+
 test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 	await t.test("parseGs1DataMatrix correctly parses standard Russian MDLP / Chestny ZNAK codes", () => {
 		// Example standard GS1 DataMatrix code with FNC1:
@@ -119,10 +193,9 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			shareFile: async () => ({ success: true }),
 		};
 
-		const original = (globalThis as any).window;
-		(globalThis as any).window = {
+		const restoreWindow = swapGlobalProp("window", {
 			denteMobileNative: mockHapticApi,
-		};
+		});
 
 		try {
 			triggerHaptic("light");
@@ -132,7 +205,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 
 			assert.deepEqual(receivedHaptics, ["light", "success", "warning", "error"]);
 		} finally {
-			(globalThis as any).window = original;
+			restoreWindow();
 		}
 	});
 
@@ -203,10 +276,9 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 		};
 
 		// Inject mock bridge
-		const original = (globalThis as any).window;
-		(globalThis as any).window = {
+		const restoreWindow = swapGlobalProp("window", {
 			denteMobileNative: mockNativeApi,
-		};
+		});
 
 		try {
 			assert.equal(isMobileApp(), true);
@@ -227,7 +299,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			const afterDelete = await getSecureToken("auth_pin");
 			assert.equal(afterDelete.value, undefined);
 		} finally {
-			(globalThis as any).window = original;
+			restoreWindow();
 		}
 	});
 
@@ -329,10 +401,9 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			shareFile: async () => ({ success: true }),
 		};
 
-		const original = (globalThis as any).window;
-		(globalThis as any).window = {
+		const restoreWindow = swapGlobalProp("window", {
 			denteMobileNative: mockNativeWithFallback,
-		};
+		});
 
 		try {
 			const res = await authenticateBiometricStaff();
@@ -342,7 +413,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			assert.equal(res.fallbackRequired, true);
 			assert.equal(res.fallbackReason, "user_fallback");
 		} finally {
-			(globalThis as any).window = original;
+			restoreWindow();
 		}
 	});
 
@@ -405,54 +476,51 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 		let swipeLeftFired = false;
 		let swipeRightFired = false;
 
-		const mockListeners: Record<string, ((e: any) => void) | undefined> = {};
+		const mockListeners: Record<string, TouchHandlerLike | undefined> = {};
 		const mockElement = {
-			addEventListener: (event: string, handler: (e: any) => void) => {
+			addEventListener: (event: string, handler: TouchHandlerLike) => {
 				mockListeners[event] = handler;
 			},
-			removeEventListener: (event: string, handler: (e: any) => void) => {
+			removeEventListener: (event: string, _handler: TouchHandlerLike) => {
 				delete mockListeners[event];
 			},
-		} as unknown as HTMLElement;
+		};
 
-		const unsubscribe = registerSafeSwipeGesture(mockElement, {
-			minDistancePx: 48,
-			onSwipeLeft: () => {
-				swipeLeftFired = true;
+		const unsubscribe: () => void = Reflect.apply(registerSafeSwipeGesture, undefined, [
+			mockElement,
+			{
+				minDistancePx: 48,
+				onSwipeLeft: () => {
+					swipeLeftFired = true;
+				},
+				onSwipeRight: () => {
+					swipeRightFired = true;
+				},
 			},
-			onSwipeRight: () => {
-				swipeRightFired = true;
-			},
-		});
+		]);
 
 		// 1. Simulate fast right swipe (> 48px, deltaX +60, deltaY 5)
-		const touchStart = mockListeners["touchstart"] as ((e: unknown) => void) | undefined;
-		const touchEnd = mockListeners["touchend"] as ((e: unknown) => void) | undefined;
-		if (touchStart) {
-			touchStart({
-				touches: [{ clientX: 100, clientY: 200 }],
-			});
-		}
-		if (touchEnd) {
-			touchEnd({
-				changedTouches: [{ clientX: 165, clientY: 205 }],
-			});
-		}
+		const touchStart = mockListeners.touchstart;
+		const touchEnd = mockListeners.touchend;
+		assert.ok(touchStart, "touchstart listener must be registered");
+		assert.ok(touchEnd, "touchend listener must be registered");
+		touchStart({
+			touches: [{ clientX: 100, clientY: 200 }],
+		});
+		touchEnd({
+			changedTouches: [{ clientX: 165, clientY: 205 }],
+		});
 		assert.equal(swipeRightFired, true);
 		assert.equal(swipeLeftFired, false);
 
 		// 2. Simulate tiny micro-drag (< 48px, e.g. finger jitter) -> should NOT fire
 		swipeRightFired = false;
-		if (touchStart) {
-			touchStart({
-				touches: [{ clientX: 100, clientY: 200 }],
-			});
-		}
-		if (touchEnd) {
-			touchEnd({
-				changedTouches: [{ clientX: 115, clientY: 202 }],
-			});
-		}
+		touchStart({
+			touches: [{ clientX: 100, clientY: 200 }],
+		});
+		touchEnd({
+			changedTouches: [{ clientX: 115, clientY: 202 }],
+		});
 		assert.equal(swipeRightFired, false);
 		assert.equal(swipeLeftFired, false);
 
@@ -481,35 +549,22 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 		// 4. In simulated Web Audio environment
 		let oscillatorStarted = false;
 		let oscillatorFreq = 0;
-		const mockAudioContext = function (this: any) {
-			this.currentTime = 0;
-			this.destination = {};
-			this.createOscillator = () => ({
-				type: "sine",
-				frequency: {
-					setValueAtTime: (freq: number) => {
+		class TestAudioContext extends MockAudioContext {
+			constructor() {
+				super(
+					() => {
+						oscillatorStarted = true;
+					},
+					(freq) => {
 						oscillatorFreq = freq;
 					},
-				},
-				connect: () => {},
-				start: () => {
-					oscillatorStarted = true;
-				},
-				stop: () => {},
-			});
-			this.createGain = () => ({
-				gain: {
-					setValueAtTime: () => {},
-					exponentialRampToValueAtTime: () => {},
-				},
-				connect: () => {},
-			});
-		};
+				);
+			}
+		}
 
-		const originalWindow = (globalThis as any).window;
-		(globalThis as any).window = {
-			AudioContext: mockAudioContext,
-		};
+		const restoreWindow = swapGlobalProp("window", {
+			AudioContext: TestAudioContext,
+		});
 
 		try {
 			// Scan success tone (880 Hz)
@@ -526,54 +581,66 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			const errorSuccess = playClinicalAudioFeedback("error");
 			assert.equal(errorSuccess, true);
 		} finally {
-			(globalThis as any).window = originalWindow;
+			restoreWindow();
 		}
 	});
 
 	await t.test("isNativePlatform and getMobilePlatform correctly identify Capacitor vs Web PWA", () => {
 		// 1. Web PWA default
-		const origWin = (globalThis as any).window;
-		(globalThis as any).window = undefined;
-		assert.equal(isNativePlatform(), false);
-		assert.equal(getMobilePlatform(), "web");
+		const restoreWindow = swapGlobalProp("window", undefined);
+		try {
+			assert.equal(isNativePlatform(), false);
+			assert.equal(getMobilePlatform(), "web");
 
-		// 2. Simulated Android Capacitor .APK
-		(globalThis as any).window = {
-			Capacitor: {
-				isNativePlatform: () => true,
-				getPlatform: () => "android",
-			},
-		};
-		assert.equal(isNativePlatform(), true);
-		assert.equal(isMobileApp(), true);
-		assert.equal(getMobilePlatform(), "android");
+			// 2. Simulated Android Capacitor .APK
+			Object.defineProperty(globalThis, "window", {
+				value: {
+					Capacitor: {
+						isNativePlatform: () => true,
+						getPlatform: () => "android",
+					},
+				},
+				configurable: true,
+				writable: true,
+			});
+			assert.equal(isNativePlatform(), true);
+			assert.equal(isMobileApp(), true);
+			assert.equal(getMobilePlatform(), "android");
 
-		// 3. Simulated iOS / iPadOS Capacitor App
-		(globalThis as any).window = {
-			Capacitor: {
-				isNativePlatform: () => true,
-				getPlatform: () => "ios",
-			},
-		};
-		assert.equal(isNativePlatform(), true);
-		assert.equal(getMobilePlatform(), "ios");
+			// 3. Simulated iOS / iPadOS Capacitor App
+			Object.defineProperty(globalThis, "window", {
+				value: {
+					Capacitor: {
+						isNativePlatform: () => true,
+						getPlatform: () => "ios",
+					},
+				},
+				configurable: true,
+				writable: true,
+			});
+			assert.equal(isNativePlatform(), true);
+			assert.equal(getMobilePlatform(), "ios");
 
-		// 4. Injected custom native bridge
-		(globalThis as any).window = {
-			denteMobileNative: {
-				isMobileApp: true,
-				platform: "android",
-				appVersion: "1.2.0",
-			},
-		};
-		assert.equal(isNativePlatform(), true);
-		assert.equal(getMobilePlatform(), "android");
-
-		(globalThis as any).window = origWin;
+			// 4. Injected custom native bridge
+			Object.defineProperty(globalThis, "window", {
+				value: {
+					denteMobileNative: {
+						isMobileApp: true,
+						platform: "android",
+						appVersion: "1.2.0",
+					},
+				},
+				configurable: true,
+				writable: true,
+			});
+			assert.equal(isNativePlatform(), true);
+			assert.equal(getMobilePlatform(), "android");
+		} finally {
+			restoreWindow();
+		}
 	});
 
 	await t.test("FCM Push Notifications & Android Channels initialize and trigger background wake-up", async () => {
-		const origWin = (globalThis as any).window;
 		const createdChannels: string[] = [];
 		const registeredListeners: string[] = [];
 		let pushRegistrationCalled = false;
@@ -587,7 +654,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			register: async () => {
 				pushRegistrationCalled = true;
 			},
-			addListener: (event: string, callback: (data: any) => void) => {
+			addListener: (event: string, callback: (data: { value: string }) => void) => {
 				registeredListeners.push(event);
 				if (event === "registration") {
 					setTimeout(() => callback({ value: "fcm_token_doctor_ipad_2026" }), 10);
@@ -596,7 +663,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			},
 		};
 
-		(globalThis as any).window = {
+		const restoreWindow = swapGlobalProp("window", {
 			Capacitor: {
 				isNativePlatform: () => true,
 				getPlatform: () => "android",
@@ -605,7 +672,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 				},
 			},
 			dispatchEvent: () => true,
-		};
+		});
 
 		try {
 			const initRes = await initMobilePushNotifications({
@@ -630,14 +697,11 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 				});
 			});
 		} finally {
-			(globalThis as any).window = origWin;
+			restoreWindow();
 		}
 	});
 
 	await t.test("Screen Wake Lock API prevents iPad screen dimming in dental operatory", async () => {
-		const origWin = (globalThis as any).window;
-		const origNav = (globalThis as any).navigator;
-
 		let lockRequested = false;
 		let lockReleased = false;
 
@@ -654,8 +718,8 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			},
 		};
 
-		(globalThis as any).window = {};
-		(globalThis.navigator as any).wakeLock = mockWakeLock;
+		const restoreWindow = swapGlobalProp("window", {});
+		const restoreWakeLock = swapObjectProp(globalThis.navigator, "wakeLock", mockWakeLock);
 
 		try {
 			assert.equal(isScreenWakeLockActive(), false);
@@ -669,16 +733,15 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			assert.equal(lockReleased, true);
 			assert.equal(isScreenWakeLockActive(), false);
 		} finally {
-			(globalThis as any).window = origWin;
-			delete (globalThis.navigator as any).wakeLock;
+			restoreWakeLock();
+			restoreWindow();
 		}
 	});
 
 	await t.test("App Badge counter updates safely on mobile and web", async () => {
-		const origWin = (globalThis as any).window;
 		let badgeCount = 0;
 
-		(globalThis as any).window = {
+		const restoreWindow = swapGlobalProp("window", {
 			Capacitor: {
 				isNativePlatform: () => true,
 				Plugins: {
@@ -692,7 +755,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 					},
 				},
 			},
-		};
+		});
 
 		try {
 			await setAppBadgeCount(5);
@@ -700,7 +763,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			await clearAppBadgeCount();
 			assert.equal(badgeCount, 0);
 		} finally {
-			(globalThis as any).window = origWin;
+			restoreWindow();
 		}
 	});
 
@@ -748,8 +811,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 		let displayedUuid = "";
 		let nativeCallEnded = false;
 
-		const origWin = (globalThis as any).window;
-		(globalThis as any).window = {
+		const restoreWindow = swapGlobalProp("window", {
 			RNCallKeep: {
 				setup: async () => {},
 				displayIncomingCall: (uuid: string) => {
@@ -770,7 +832,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 				isNativePlatform: () => true,
 				getPlatform: () => "ios",
 			},
-		};
+		});
 
 		try {
 			assert.equal(callKitBridge.isSupported(), true);
@@ -782,7 +844,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 				phone: "+7 (999) 555-44-33",
 				patientName: "Кузнецова Ольга Ивановна",
 				patientId: "pat-9901",
-				timestamp: new Date().toISOString(),
+				timestamp: new Date("2026-12-15T10:00:00.000Z").toISOString(),
 			});
 
 			assert.equal(nativeCallDisplayed, true);
@@ -802,7 +864,7 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 			assert.equal(nativeCallEnded, true);
 			assert.equal(callKitBridge.getActiveCallId(), null);
 		} finally {
-			(globalThis as any).window = origWin;
+			restoreWindow();
 		}
 	});
 });

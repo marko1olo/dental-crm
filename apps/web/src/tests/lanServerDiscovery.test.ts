@@ -36,10 +36,29 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 		key: () => null,
 	};
 
-	globalThis.window = {
-		location: { hostname: "dente-server.local", origin: "http://dente-server.local:4100" },
-		dispatchEvent: () => true,
-	} as unknown as Window & typeof globalThis;
+	Object.defineProperty(globalThis, "window", {
+		value: {
+			location: { hostname: "dente-server.local", origin: "http://dente-server.local:4100" },
+			dispatchEvent: () => true,
+		},
+		configurable: true,
+		writable: true,
+	});
+
+	function setMockFetch(fn: (...args: unknown[]) => unknown): void {
+		Object.defineProperty(globalThis, "fetch", {
+			value: fn,
+			configurable: true,
+			writable: true,
+		});
+	}
+
+	function makeJsonResponse(body: unknown, status = 200): Response {
+		return new Response(JSON.stringify(body), {
+			status,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
 
 	t.afterEach(() => {
 		resetApiToCloud();
@@ -60,24 +79,20 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 
 	await t.test("2. probeCandidateServer: correctly parses /api/health/discovery payload", async () => {
 		// Mock fetch
-		globalThis.fetch = (async (url: string) => {
-			if (url.includes("/api/health/discovery")) {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
-						serverName: "DENTE Dental CRM Server",
-						serverId: "clinic-server-uuid-001",
-						apiPort: 4100,
-						hostname: "dente-server.local",
-						lanAddresses: ["192.168.1.150"],
-						version: "0.1.0",
-						status: "online",
-					}),
-				};
+		setMockFetch(async (url: unknown) => {
+			if (String(url).includes("/api/health/discovery")) {
+				return makeJsonResponse({
+					serverName: "DENTE Dental CRM Server",
+					serverId: "clinic-server-uuid-001",
+					apiPort: 4100,
+					hostname: "dente-server.local",
+					lanAddresses: ["192.168.1.150"],
+					version: "0.1.0",
+					status: "online",
+				});
 			}
-			return { ok: false, status: 404 };
-		}) as unknown as typeof fetch;
+			return makeJsonResponse({}, 404);
+		});
 
 		const result = await probeCandidateServer("http://dente-server.local:4100", 1000);
 		assert.ok(result);
@@ -89,32 +104,28 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 	});
 
 	await t.test("3. probeCandidateServer: safely returns null on connection failure", async () => {
-		globalThis.fetch = (async () => {
+		setMockFetch(async () => {
 			throw new Error("Connection refused (ECONNREFUSED)");
-		}) as unknown as typeof fetch;
+		});
 
 		const result = await probeCandidateServer("http://192.168.1.99:4100", 200);
 		assert.equal(result, null);
 	});
 
 	await t.test("4. discoverLocalClinicServer: probes candidates and selects healthy server", async () => {
-		globalThis.fetch = (async (url: string) => {
-			if (url.includes("127.0.0.1:4100")) {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
-						serverName: "DENTE Local Test Server",
-						serverId: "local-01",
-						apiPort: 4100,
-						hostname: "localhost",
-						lanAddresses: ["127.0.0.1"],
-						status: "online",
-					}),
-				};
+		setMockFetch(async (url: unknown) => {
+			if (String(url).includes("127.0.0.1:4100")) {
+				return makeJsonResponse({
+					serverName: "DENTE Local Test Server",
+					serverId: "local-01",
+					apiPort: 4100,
+					hostname: "localhost",
+					lanAddresses: ["127.0.0.1"],
+					status: "online",
+				});
 			}
 			throw new Error("Timeout");
-		}) as unknown as typeof fetch;
+		});
 
 		const server = await discoverLocalClinicServer({ forceRefresh: true });
 		assert.ok(server);
@@ -136,24 +147,20 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 	});
 
 	await t.test("6. switchApiToLocalLanServer: automatically discovers and activates failover", async () => {
-		globalThis.fetch = (async (url: string) => {
-			if (url.includes("dente.local:4443")) {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
-						serverName: "DENTE Clinic LAN Server",
-						serverId: "clinic-main",
-						apiPort: 4100,
-						httpsPort: 4443,
-						hostname: "dente.local",
-						lanAddresses: ["192.168.1.100"],
-						status: "online",
-					}),
-				};
+		setMockFetch(async (url: unknown) => {
+			if (String(url).includes("dente.local:4443")) {
+				return makeJsonResponse({
+					serverName: "DENTE Clinic LAN Server",
+					serverId: "clinic-main",
+					apiPort: 4100,
+					httpsPort: 4443,
+					hostname: "dente.local",
+					lanAddresses: ["192.168.1.100"],
+					status: "online",
+				});
 			}
 			throw new Error("Unreachable");
-		}) as unknown as typeof fetch;
+		});
 
 		const success = await switchApiToLocalLanServer();
 		assert.equal(success, true);
@@ -163,7 +170,7 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 
 	await t.test("7. createLanFailoverFetch: transparently reroutes cloud requests to local server when WAN is down", async () => {
 		let callCount = 0;
-		const mockBaseFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const mockBaseFetch: typeof fetch = async (input: RequestInfo | URL, _init?: RequestInit) => {
 			callCount++;
 			const url = String(input);
 			if (url.startsWith("/api/patients") && callCount === 1) {
@@ -171,32 +178,24 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 				throw new TypeError("Failed to fetch (Cloud WAN Offline)");
 			}
 			if (url.includes("/api/health/discovery")) {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
-						serverName: "DENTE Local Microserver",
-						serverId: "lan-micro-01",
-						apiPort: 4100,
-						httpsPort: 4443,
-						hostname: "dente.local",
-						lanAddresses: ["192.168.1.200"],
-						status: "online",
-					}),
-				};
+				return makeJsonResponse({
+					serverName: "DENTE Local Microserver",
+					serverId: "lan-micro-01",
+					apiPort: 4100,
+					httpsPort: 4443,
+					hostname: "dente.local",
+					lanAddresses: ["192.168.1.200"],
+					status: "online",
+				});
 			}
 			if (url.startsWith("https://dente.local:4443/api/patients")) {
-				return {
-					ok: true,
-					status: 200,
-					json: async () => ({
-						success: true,
-						patients: [{ id: "pat-1", fullName: "Иванов Иван" }],
-					}),
-				};
+				return makeJsonResponse({
+					success: true,
+					patients: [{ id: "pat-1", fullName: "Иванов Иван" }],
+				});
 			}
-			return { ok: false, status: 404 };
-		}) as unknown as typeof fetch;
+			return makeJsonResponse({}, 404);
+		};
 
 		const resilientFetch = createLanFailoverFetch(mockBaseFetch);
 		const response = await resilientFetch("/api/patients", { method: "GET" });
@@ -230,14 +229,17 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 	});
 
 	await t.test("10. Fast non-blocking subnet probe: respects 300ms timeout via AbortSignal", async () => {
-		globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) => {
+		setMockFetch((_url: unknown, init?: unknown) => {
 			return new Promise((resolve, reject) => {
-				const signal = init?.signal;
+				const signal =
+					typeof init === "object" && init !== null
+						? (Reflect.get(init, "signal") as AbortSignal | undefined)
+						: undefined;
 				if (signal?.aborted) {
 					return reject(new DOMException("The operation was aborted", "AbortError"));
 				}
 				const timer = setTimeout(() => {
-					resolve({ ok: false, status: 504 });
+					resolve(makeJsonResponse({}, 504));
 				}, 1000);
 
 				signal?.addEventListener("abort", () => {
@@ -245,7 +247,7 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 					reject(new DOMException("The operation was aborted", "AbortError"));
 				});
 			});
-		}) as unknown as typeof fetch;
+		});
 
 		const startTime = Date.now();
 		const result = await probeCandidateServer("http://192.168.1.254:4100", 100);

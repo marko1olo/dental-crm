@@ -39,6 +39,22 @@ import {
 	startQuestTrack,
 } from "../components/workspace/ClinicalQuestTourEngine";
 
+function swapWindowWithStorage(storage: Storage): () => void {
+	const prev = Object.getOwnPropertyDescriptor(globalThis, "window");
+	Object.defineProperty(globalThis, "window", {
+		value: { localStorage: storage },
+		configurable: true,
+		writable: true,
+	});
+	return () => {
+		if (prev) {
+			Object.defineProperty(globalThis, "window", prev);
+		} else {
+			Reflect.deleteProperty(globalThis, "window");
+		}
+	};
+}
+
 test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", async (t) => {
 	await t.test("1. Multi-Track Catalog contains all 14 clinical role tracks (12 clinic roles + solo_doctor + imaging_diagnostics)", () => {
 		assert.strictEqual(CLINICAL_QUEST_TRACKS.length, 14, "Must define 14 clinical quest tracks");
@@ -203,10 +219,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			length: storageMap.size,
 		};
 
-		const originalWindow = (globalThis as unknown as { window?: { localStorage?: Storage } }).window;
-		(globalThis as unknown as { window: { localStorage: Storage } }).window = {
-			localStorage: mockStorage,
-		};
+		const restoreWindow = swapWindowWithStorage(mockStorage);
 
 		try {
 			// Initially default state
@@ -259,11 +272,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			assert.strictEqual(reset.isDismissedPermanently, false);
 			assert.strictEqual(reset.tracksProgress.solo_doctor.completed, false);
 		} finally {
-			if (originalWindow) {
-				(globalThis as unknown as { window?: { localStorage?: Storage } }).window = originalWindow;
-			} else {
-				delete (globalThis as unknown as { window?: unknown }).window;
-			}
+			restoreWindow();
 		}
 	});
 
@@ -284,10 +293,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			length: storageMap.size,
 		};
 
-		const originalWindow = (globalThis as unknown as { window?: { localStorage?: Storage } }).window;
-		(globalThis as unknown as { window: { localStorage: Storage } }).window = {
-			localStorage: mockStorage,
-		};
+		const restoreWindow = swapWindowWithStorage(mockStorage);
 
 		try {
 			const loaded = loadQuestProgress();
@@ -295,11 +301,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			assert.strictEqual(loaded.isTourActive, false);
 			assert.strictEqual(loaded.tracksProgress.solo_doctor.completed, true);
 		} finally {
-			if (originalWindow) {
-				(globalThis as unknown as { window?: { localStorage?: Storage } }).window = originalWindow;
-			} else {
-				delete (globalThis as unknown as { window?: unknown }).window;
-			}
+			restoreWindow();
 		}
 	});
 
@@ -322,10 +324,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			length: storageMap.size,
 		};
 
-		const originalWindow = (globalThis as unknown as { window?: { localStorage?: Storage } }).window;
-		(globalThis as unknown as { window: { localStorage: Storage } }).window = {
-			localStorage: mockStorage,
-		};
+		const restoreWindow = swapWindowWithStorage(mockStorage);
 
 		try {
 			// Set up state where solo_doctor has progress
@@ -346,11 +345,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			assert.strictEqual(resetSolo.completedStepIds.includes("schedule_1click"), false);
 			assert.strictEqual(resetSolo.completedStepIds.includes("odontogram_formula"), false);
 		} finally {
-			if (originalWindow) {
-				(globalThis as unknown as { window?: { localStorage?: Storage } }).window = originalWindow;
-			} else {
-				delete (globalThis as unknown as { window?: unknown }).window;
-			}
+			restoreWindow();
 		}
 	});
 
@@ -406,10 +401,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			length: storageMap.size,
 		};
 
-		const originalWindow = (globalThis as unknown as { window?: { localStorage?: Storage } }).window;
-		(globalThis as unknown as { window: { localStorage: Storage } }).window = {
-			localStorage: mockStorage,
-		};
+		const restoreWindow = swapWindowWithStorage(mockStorage);
 
 		try {
 			// Doctor starts quest track
@@ -443,11 +435,7 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 			const explicitlyReset = startQuestTrack("solo_doctor", { reset: true });
 			assert.strictEqual(explicitlyReset.currentStepIndex, 0, "Explicit reset must start from step 0");
 		} finally {
-			if (originalWindow) {
-				(globalThis as unknown as { window?: { localStorage?: Storage } }).window = originalWindow;
-			} else {
-				delete (globalThis as unknown as { window?: unknown }).window;
-			}
+			restoreWindow();
 		}
 	});
 });

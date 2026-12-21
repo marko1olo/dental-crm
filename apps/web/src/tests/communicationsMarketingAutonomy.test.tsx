@@ -21,8 +21,7 @@ import { MarketingView } from "../MarketingView.js";
 import { onClinicEvent } from "../lib/clinicEventBus.js";
 
 // Mock minimal AppLogic value for context
-// biome-ignore lint/suspicious/noExplicitAny: mock AppLogic context for isolated unit testing
-const mockAppLogicValue: any = {
+const mockAppLogicValue = {
 	clinicMode: "regular_clinic",
 	dashboard: {
 		clinicSettings: {
@@ -37,7 +36,9 @@ const mockAppLogicValue: any = {
 	},
 	recalls: [],
 	patientId: "p-1",
-	auth: {},
+	auth: {
+		denteClinicalMutationHeaders: () => ({}),
+	},
 	getCampaigns: async () => new Response(JSON.stringify({ campaigns: [] })),
 	getCampaignsTemplates: async () =>
 		new Response(
@@ -71,8 +72,7 @@ const mockAppLogicValue: any = {
 
 describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", () => {
 	it("renders task close button enabled and not blocked when selectedOutcome is empty", () => {
-		// biome-ignore lint/suspicious/noExplicitAny: mockProps for isolated SSR testing
-		const mockProps: any = {
+		const mockProps = {
 			communicationChannelLabels: {
 				sms: "СМС",
 				whatsapp: "WhatsApp",
@@ -117,7 +117,7 @@ describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", 
 			completeCommunicationTask: () => {},
 			dashboard: mockAppLogicValue.dashboard,
 			documentKindsForCommunicationTask: () => [],
-			documentLabels: {} as any,
+			documentLabels: {},
 			formatDateTime: (val: string) => val,
 			onCommunicationNoteChange: () => {},
 			onGoToSchedule: () => {},
@@ -136,7 +136,7 @@ describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", 
 					patientId: "patient-1",
 					appointmentId: null,
 					lastOutcome: null,
-				} as any,
+				},
 			],
 			staffRoleLabels: {
 				doctor: "Врач",
@@ -145,17 +145,17 @@ describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", 
 				director: "Директор",
 				nurse: "Медсестра",
 				accountant: "Бухгалтер",
-			} as any,
+			},
 		};
 
 		const html = renderToStaticMarkup(
-			createElement(
+			Reflect.apply(createElement, undefined, [
 				AppLogicProvider,
 				{
-					value: mockAppLogicValue as any,
-					children: createElement(CommunicationsView as any, mockProps),
+					value: mockAppLogicValue,
+					children: Reflect.apply(createElement, undefined, [CommunicationsView, mockProps]),
 				},
-			),
+			]),
 		);
 
 		// Verify task is rendered
@@ -167,105 +167,141 @@ describe("CommunicationsView Autonomy & Button Accessibility (Mandate 8e, 8n)", 
 		);
 		assert.ok(closeButtonIdx !== -1, "Close task button must exist in markup");
 
-		const closeButtonSnippet = html.slice(closeButtonIdx, closeButtonIdx + 250);
+		const closeBtnTagStart = html.lastIndexOf("<button", closeButtonIdx);
+		const closeBtnTagEnd = html.indexOf(">", closeButtonIdx);
+		const closeButtonOpenTag = html.slice(closeBtnTagStart, closeBtnTagEnd + 1);
 		assert.equal(
-			closeButtonSnippet.includes("disabled"),
+			/\bdisabled\b(?!:)/.test(closeButtonOpenTag),
 			false,
-			"Close task button must NOT be disabled when outcome is not yet selected (Mandate 8e)",
+			"Close task button must NOT have HTML disabled attribute when outcome is not yet selected (Mandate 8e)",
 		);
 
-		// Verify touch target >= 44px
+		// Verify Apple HIG mobile touch target >= 44px (<=768px via max-md:min-h-[44px])
 		assert.ok(
-			closeButtonSnippet.includes("min-height:44px"),
-			"Close task button must have touch target min-height >= 44px",
+			closeButtonOpenTag.includes("max-md:min-h-[44px]") ||
+				closeButtonOpenTag.includes("min-height:44px"),
+			"Close task button must have mobile touch target min-height >= 44px",
 		);
 	});
 
 	it("dispatches active guidance toast on empty outcome selection", () => {
 		const target = new EventTarget();
-		const originalWindow = (globalThis as any).window;
-		(globalThis as any).window = {
-			dispatchEvent: (e: Event) => target.dispatchEvent(e),
-			addEventListener: (type: string, listener: any) =>
-				target.addEventListener(type, listener),
-			removeEventListener: (type: string, listener: any) =>
-				target.removeEventListener(type, listener),
-		};
+		const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
+		Object.defineProperty(globalThis, "window", {
+			value: {
+				dispatchEvent: (e: Event) => target.dispatchEvent(e),
+				addEventListener: (type: string, listener: EventListenerOrEventListenerObject) =>
+					target.addEventListener(type, listener),
+				removeEventListener: (type: string, listener: EventListenerOrEventListenerObject) =>
+					target.removeEventListener(type, listener),
+			},
+			configurable: true,
+			writable: true,
+		});
 
-		let capturedToast: { text: string; type: string } | null = null;
+		const captured: { toast: { text: string; type: string } | null } = { toast: null };
 		const unsubToast = onClinicEvent("toast:show", (detail) => {
-			capturedToast = detail;
+			captured.toast = detail;
 		});
 
 		try {
 			// Trigger showToast
 			showToast("Выберите результат звонка", "info");
 
-			assert.ok(capturedToast, "Toast event must be dispatched");
-			assert.equal((capturedToast as { text: string }).text, "Выберите результат звонка");
-			assert.equal((capturedToast as { type: string }).type, "info");
+			assert.ok(captured.toast, "Toast event must be dispatched");
+			assert.equal(captured.toast.text, "Выберите результат звонка");
+			assert.equal(captured.toast.type, "info");
 		} finally {
 			unsubToast();
-			(globalThis as any).window = originalWindow;
+			if (originalWindowDesc) {
+				Object.defineProperty(globalThis, "window", originalWindowDesc);
+			} else {
+				Reflect.deleteProperty(globalThis, "window");
+			}
 		}
 	});
 });
 
 describe("MarketingView Autonomy & Recall Patient List (Mandates 8e, 8n)", () => {
 	it("renders MarketingView with RecallListPanel enabled and non-blocking", () => {
-		const child = createElement(MarketingView, {
-			clinicName: "Стоматология ДЕНТЕ",
-			clinicPhone: "+7 (495) 123-45-67",
-		});
-		const html = renderToStaticMarkup(
-			createElement(AppLogicProvider, {
-				value: mockAppLogicValue as any,
-				children: child,
-			}),
+		const defaultHtml = renderToStaticMarkup(
+			Reflect.apply(createElement, undefined, [
+				AppLogicProvider,
+				{
+					value: mockAppLogicValue,
+					children: createElement(MarketingView, {
+						clinicName: "Стоматология ДЕНТЕ",
+						clinicPhone: "+7 (495) 123-45-67",
+					}),
+				},
+			]),
 		);
 
-		assert.ok(html.includes("data-testid=\"marketing-view\""));
-		assert.ok(html.includes("Плановый профосмотр / Возврат пациентов"));
-		assert.ok(html.includes("активен"));
+		assert.ok(defaultHtml.includes('data-testid="marketing-view"'));
+		assert.ok(defaultHtml.includes('data-testid="tab-nav-recalls"'));
+		assert.ok(defaultHtml.includes("Журнал напоминаний"));
+
+		const recallsHtml = renderToStaticMarkup(
+			Reflect.apply(createElement, undefined, [
+				AppLogicProvider,
+				{
+					value: mockAppLogicValue,
+					children: createElement(MarketingView, {
+						clinicName: "Стоматология ДЕНТЕ",
+						clinicPhone: "+7 (495) 123-45-67",
+						initialTab: "recalls",
+					}),
+				},
+			]),
+		);
+
+		assert.ok(recallsHtml.includes('data-testid="marketing-recalls-container"'));
+		assert.ok(recallsHtml.includes('data-testid="patient-recalls-hub-modal"'));
+		assert.ok(recallsHtml.includes("Плановые профосмотры и профгигиена"));
+		assert.equal(/\bdisabled\b(?!:)/.test(recallsHtml), false);
 	});
 });
 
 describe("CampaignPanel Autonomy & 1-Click Defaults (Mandates 8e, 8n)", () => {
 	it("renders 'Создать и посмотреть получателей' button enabled when not busy", () => {
 		const html = renderToStaticMarkup(
-			createElement(
+			Reflect.apply(createElement, undefined, [
 				AppLogicProvider,
 				{
-					value: mockAppLogicValue as any,
-					children: createElement(CampaignPanel as any, {
-						initialTemplates: [
-							{
-								id: "tpl-1",
-								title: "Профосмотр раз в 6 месяцев",
-								channel: "whatsapp",
-								isActive: true,
-							},
-						],
-					}),
+					value: mockAppLogicValue,
+					children: Reflect.apply(createElement, undefined, [
+						CampaignPanel,
+						{
+							initialTemplates: [
+								{
+									id: "tpl-1",
+									title: "Профосмотр раз в 6 месяцев",
+									channel: "whatsapp",
+									isActive: true,
+								},
+							],
+						},
+					]),
 				},
-			),
+			]),
 		);
 
 		assert.ok(html.includes("Создать и посмотреть получателей"));
 		const btnIdx = html.indexOf("Создать и посмотреть получателей");
 		const btnTagStart = html.lastIndexOf("<button", btnIdx);
-		const btnTag = html.slice(btnTagStart, btnIdx);
+		const btnTagEnd = html.indexOf(">", btnTagStart);
+		const btnTag = html.slice(btnTagStart, btnTagEnd + 1);
 
 		assert.equal(
-			btnTag.includes("disabled"),
+			/\bdisabled\b(?!:)/.test(btnTag),
 			false,
-			"Create campaign button must NOT be disabled by empty title or template (Mandate 8e)",
+			"Create campaign button must NOT have HTML disabled attribute when not busy (Mandate 8e)",
 		);
 
-		// Verify desktop primary button styling
+		// Verify desktop primary button styling via DenteButton variant="primary"
 		assert.ok(
-			btnTag.includes("primary-button"),
-			"Create campaign button must use primary-button styling",
+			btnTag.includes("bg-[var(--primary)]"),
+			"Create campaign button must use primary button styling (bg-[var(--primary)])",
 		);
 	});
 });

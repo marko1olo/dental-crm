@@ -31,7 +31,7 @@ describe("Chairside POS Checkout & Cashier Plan Sync Inquisitor", () => {
 
 	it("1. VisitSummaryModal renders prominent chairside POS block with rubles without kopeck drift", () => {
 		const html = renderToStaticMarkup(
-			createElement(
+			Reflect.apply(createElement, undefined, [
 				AppLogicProvider,
 				{
 					value: {
@@ -41,20 +41,20 @@ describe("Chairside POS Checkout & Cashier Plan Sync Inquisitor", () => {
 							activeVisit: { id: "visit-test-1", completedServices: [] },
 							clinicSettings: { legalName: "ООО «ДЕНТЕ»" },
 						},
-					} as any,
+					},
+					children: createElement(VisitSummaryModal, {
+						isOpen: true,
+						onClose: () => {},
+						patient: mockPatient,
+						diary: mockDiary,
+						doctorName: "Д-р Смирнова А.В.",
+						totalDueRub: 4500,
+						patientDepositRub: 5000,
+						isPaid: false,
+						defaultDocsDropupOpen: true,
+					}),
 				},
-				createElement(VisitSummaryModal, {
-					isOpen: true,
-					onClose: () => {},
-					patient: mockPatient,
-					diary: mockDiary,
-					doctorName: "Д-р Смирнова А.В.",
-					totalDueRub: 4500,
-					patientDepositRub: 5000,
-					isPaid: false,
-					defaultDocsDropupOpen: true,
-				}),
-			),
+			]),
 		);
 
 		// 1. Chairside POS block presence
@@ -80,7 +80,7 @@ describe("Chairside POS Checkout & Cashier Plan Sync Inquisitor", () => {
 
 	it("2. VisitSummaryModal renders paid state with issued receipt confirmation and zero bird language", () => {
 		const html = renderToStaticMarkup(
-			createElement(
+			Reflect.apply(createElement, undefined, [
 				AppLogicProvider,
 				{
 					value: {
@@ -89,19 +89,19 @@ describe("Chairside POS Checkout & Cashier Plan Sync Inquisitor", () => {
 							activeVisit: { id: "visit-test-1" },
 							clinicSettings: { legalName: "ООО «ДЕНТЕ»" },
 						},
-					} as any,
+					},
+					children: createElement(VisitSummaryModal, {
+						isOpen: true,
+						onClose: () => {},
+						patient: mockPatient,
+						diary: mockDiary,
+						doctorName: "Д-р Смирнова А.В.",
+						totalDueRub: 4500,
+						isPaid: true,
+						defaultDocsDropupOpen: true,
+					}),
 				},
-				createElement(VisitSummaryModal, {
-					isOpen: true,
-					onClose: () => {},
-					patient: mockPatient,
-					diary: mockDiary,
-					doctorName: "Д-р Смирнова А.В.",
-					totalDueRub: 4500,
-					isPaid: true,
-					defaultDocsDropupOpen: true,
-				}),
-			),
+			]),
 		);
 
 		assert.ok(html.includes("chairside-paid-badge"), "Renders chairside-paid-badge when paid");
@@ -209,29 +209,32 @@ describe("Chairside POS Checkout & Cashier Plan Sync Inquisitor", () => {
 
 	it("4. TreatmentPlanRoadmap maintains pure clinical language without bureaucratic codes", () => {
 		const html = renderToStaticMarkup(
-			createElement(TreatmentPlanRoadmap, {
-				stages: [
-					{
-						stageNumber: 1,
-						stageKind: "stage_1_therapy" as any,
-						title: "Терапевтический этап",
-						subtitle: "Лечение кариеса",
-						items: [
-							{
-								id: "it-1",
-								code804n: "A16.07.002",
-								name: "Восстановление зуба",
-								priceRub: 3500,
-								quantity: 1,
-								isCompleted: true,
-							} as any,
-						],
-						totalRub: 3500,
-						totalKopecks: 350000 as any,
-						status: "completed",
-					} as any,
-				],
-			}),
+			Reflect.apply(createElement, undefined, [
+				TreatmentPlanRoadmap,
+				{
+					stages: [
+						{
+							stageNumber: 1,
+							stageKind: "stage_1_therapy",
+							title: "Терапевтический этап",
+							subtitle: "Лечение кариеса",
+							items: [
+								{
+									id: "it-1",
+									code804n: "A16.07.002",
+									name: "Восстановление зуба",
+									priceRub: 3500,
+									quantity: 1,
+									isCompleted: true,
+								},
+							],
+							totalRub: 3500,
+							totalKopecks: 350000,
+							status: "completed",
+						},
+					],
+				},
+			]),
 		);
 
 		assert.ok(html.includes("✓ ОПЛАЧЕНО 100%"), "Completed standard stage shows ✓ ОПЛАЧЕНО 100%");

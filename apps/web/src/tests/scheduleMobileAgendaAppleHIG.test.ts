@@ -1,88 +1,160 @@
-import { describe, it, expect } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { extractToothBadge } from "../components/schedule/mobile/ScheduleMobileAgendaView";
-import type { Appointment } from "@dental/shared";
+import type { Appointment, Patient } from "@dental/shared";
+import type { ScheduleMobileTimelineRowProps } from "../components/schedule/mobile/ScheduleMobileTimelineRow";
+
+function makeAppt(overrides: Partial<Appointment> & Pick<Appointment, "id" | "status" | "startsAt" | "endsAt">): Appointment {
+  return {
+    organizationId: "org-1",
+    patientId: "pat-1",
+    doctorUserId: null,
+    chairId: null,
+    reason: "",
+    comment: "",
+    ...overrides,
+  };
+}
+
+function makeDashboard(patients: Array<Pick<Patient, "id" | "fullName">>): ScheduleMobileTimelineRowProps["dashboard"] {
+  const minimalPatients: Patient[] = patients.map((p) => ({
+    id: p.id,
+    organizationId: "org-1",
+    status: "active",
+    fullName: p.fullName,
+    birthDate: null,
+    gender: null,
+    phone: "",
+    email: null,
+    notes: "",
+    administrativeProfile: null,
+    balanceRub: 0,
+    balanceKopecks: 0,
+    createdAt: "2026-10-15T00:00:00Z",
+    updatedAt: "2026-10-15T00:00:00Z",
+  }));
+  return {
+    patients: minimalPatients,
+    clinicSettings: { chairs: [], staff: [] },
+  };
+}
+
+const APPOINTMENT_LABELS: Record<Appointment["status"], string> = {
+  planned: "Запланирован",
+  confirmed: "Подтверждён",
+  arrived: "Пришёл",
+  in_treatment: "В кресле",
+  completed: "Завершен",
+  cancelled: "Отменён",
+  no_show: "Не явился",
+};
 
 describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
   it("extracts tooth badge from toothNumber field", () => {
-    const appt = {
-      id: "a-1",
-      toothNumber: "24",
-      status: "planned",
-      startsAt: "2026-10-15T09:00:00Z",
-      endsAt: "2026-10-15T10:00:00Z",
-    } as unknown as Appointment;
+    const appt = Object.assign(
+      makeAppt({
+        id: "a-1",
+        status: "planned",
+        startsAt: "2026-10-15T09:00:00Z",
+        endsAt: "2026-10-15T10:00:00Z",
+      }),
+      { toothNumber: "24" },
+    );
 
     const badge = extractToothBadge(appt);
-    expect(badge).toBe("Зуб 24");
+    assert.equal(badge, "Зуб 24");
   });
 
   it("extracts tooth badge from labOrder toothFdi", () => {
-    const appt = {
-      id: "a-2",
-      status: "in_treatment",
-      startsAt: "2026-10-15T10:30:00Z",
-      endsAt: "2026-10-15T11:45:00Z",
-      labOrder: { toothFdi: "16" },
-    } as unknown as Appointment;
+    const appt = Object.assign(
+      makeAppt({
+        id: "a-2",
+        status: "in_treatment",
+        startsAt: "2026-10-15T10:30:00Z",
+        endsAt: "2026-10-15T11:45:00Z",
+      }),
+      { labOrder: { toothFdi: "16" } },
+    );
 
     const badge = extractToothBadge(appt);
-    expect(badge).toBe("Зуб 16");
+    assert.equal(badge, "Зуб 16");
   });
 
   it("extracts tooth badge from reason text with Russian tooth mention", () => {
-    const appt = {
+    const appt = makeAppt({
       id: "a-3",
       status: "arrived",
       reason: "Лечение глубокого кариеса зуба 36",
       startsAt: "2026-10-15T12:00:00Z",
       endsAt: "2026-10-15T13:00:00Z",
-    } as unknown as Appointment;
+    });
 
     const badge = extractToothBadge(appt);
-    expect(badge).toBe("Зуб 36");
+    assert.equal(badge, "Зуб 36");
   });
 
-  it("extracts tooth badge from dotted notation like 2.4", () => {
-    const appt = {
-      id: "a-4",
-      status: "completed",
-      serviceTitle: "Эндодонтия 2.4",
-      startsAt: "2026-10-15T14:00:00Z",
-      endsAt: "2026-10-15T15:00:00Z",
-    } as unknown as Appointment;
+  it("extracts normalized tooth badge from dotted notation like 2.4", () => {
+    const appt = Object.assign(
+      makeAppt({
+        id: "a-4",
+        status: "completed",
+        startsAt: "2026-10-15T14:00:00Z",
+        endsAt: "2026-10-15T15:00:00Z",
+      }),
+      { serviceTitle: "Эндодонтия 2.4" },
+    );
 
     const badge = extractToothBadge(appt);
-    expect(badge).toBe("Зуб 2.4");
+    assert.equal(badge, "Зуб 24");
+  });
+
+  it("rejects non-dental dotted decimals (time, measurements, pH, versions, implants)", () => {
+    const nonDentalReasons = [
+      "Приём перенесён на 12.30",
+      "Разрез 1.5 мм",
+      "Орошение раствором рН 7.4",
+      "Анестезия pH 7.4 буфер",
+      "Инфильтрация 1.7 мл",
+      "Версия протокола 2.4.1",
+      "Имплант 4.5x10",
+    ];
+    for (const [idx, reason] of nonDentalReasons.entries()) {
+      const appt = makeAppt({
+        id: `a-neg-${idx}`,
+        status: "planned",
+        reason,
+        startsAt: "2026-10-15T14:00:00Z",
+        endsAt: "2026-10-15T15:00:00Z",
+      });
+      assert.equal(extractToothBadge(appt), null, `Must not treat "${reason}" as a tooth`);
+    }
   });
 
   it("returns null when no tooth is referenced in appointment", () => {
-    const appt = {
+    const appt = makeAppt({
       id: "a-5",
       status: "planned",
       reason: "Первичная консультация и КТ",
       startsAt: "2026-10-15T16:00:00Z",
       endsAt: "2026-10-15T16:30:00Z",
-    } as unknown as Appointment;
+    });
 
     const badge = extractToothBadge(appt);
-    expect(badge).toBeNull();
+    assert.equal(badge, null);
   });
 
-  it("renders 1-tap 'В кресло' CTA on planned appointment timeline row", async () => {
+  it("renders 1-tap 'Прибыл' CTA on planned appointment timeline row", async () => {
     const React = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { ScheduleMobileTimelineRow } = await import("../components/schedule/mobile/ScheduleMobileTimelineRow");
 
-    const appt = {
+    const appt = makeAppt({
       id: "a-planned-1",
-      organizationId: "org-1",
-      patientId: "pat-1",
       status: "planned",
       startsAt: "2026-10-15T09:00:00Z",
       endsAt: "2026-10-15T09:30:00Z",
       reason: "Консультация",
-      comment: "",
-    } as unknown as Appointment;
+    });
 
     const html = renderToStaticMarkup(
       React.createElement(ScheduleMobileTimelineRow, {
@@ -96,18 +168,15 @@ describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
         effectiveDateKey: "2026-10-15",
         selectedDoctorId: null,
         selectedChairId: null,
-        dashboard: {
-          patients: [{ id: "pat-1", fullName: "Кузнецов Петр" }],
-          clinicSettings: { chairs: [], staff: [] },
-        } as any,
+        dashboard: makeDashboard([{ id: "pat-1", fullName: "Кузнецов Петр" }]),
         patientName: () => "Кузнецов Петр",
-        appointmentLabels: { planned: "Запланирован" } as any,
+        appointmentLabels: APPOINTMENT_LABELS,
         onSelectMobileAppt: () => {},
       })
     );
 
-    expect(html).toContain('data-testid="mobile-chair-btn-a-planned-1"');
-    expect(html).toContain("В кресло");
+    assert.ok(html.includes('data-testid="mobile-chair-btn-a-planned-1"'));
+    assert.ok(html.includes("Прибыл"));
   });
 
   it("renders 1-tap 'В приём' CTA on in_treatment appointment timeline row", async () => {
@@ -115,16 +184,13 @@ describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { ScheduleMobileTimelineRow } = await import("../components/schedule/mobile/ScheduleMobileTimelineRow");
 
-    const appt = {
+    const appt = makeAppt({
       id: "a-treatment-1",
-      organizationId: "org-1",
-      patientId: "pat-1",
       status: "in_treatment",
       startsAt: "2026-10-15T10:00:00Z",
       endsAt: "2026-10-15T11:00:00Z",
       reason: "Лечение пульпита",
-      comment: "",
-    } as unknown as Appointment;
+    });
 
     const html = renderToStaticMarkup(
       React.createElement(ScheduleMobileTimelineRow, {
@@ -138,35 +204,29 @@ describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
         effectiveDateKey: "2026-10-15",
         selectedDoctorId: null,
         selectedChairId: null,
-        dashboard: {
-          patients: [{ id: "pat-1", fullName: "Кузнецов Петр" }],
-          clinicSettings: { chairs: [], staff: [] },
-        } as any,
+        dashboard: makeDashboard([{ id: "pat-1", fullName: "Кузнецов Петр" }]),
         patientName: () => "Кузнецов Петр",
-        appointmentLabels: { in_treatment: "В кресле" } as any,
+        appointmentLabels: APPOINTMENT_LABELS,
         onSelectMobileAppt: () => {},
       })
     );
 
-    expect(html).toContain('data-testid="mobile-chair-btn-a-treatment-1"');
-    expect(html).toContain("В приём");
+    assert.ok(html.includes('data-testid="mobile-chair-btn-a-treatment-1"'));
+    assert.ok(html.includes("В приём"));
   });
 
-  it("renders 1-tap 'Чек' CTA on completed appointment timeline row", async () => {
+  it("renders 1-tap 'К оплате' CTA on completed appointment timeline row", async () => {
     const React = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { ScheduleMobileTimelineRow } = await import("../components/schedule/mobile/ScheduleMobileTimelineRow");
 
-    const appt = {
+    const appt = makeAppt({
       id: "a-completed-1",
-      organizationId: "org-1",
-      patientId: "pat-1",
       status: "completed",
       startsAt: "2026-10-15T11:00:00Z",
       endsAt: "2026-10-15T12:00:00Z",
       reason: "Установка пломбы",
-      comment: "",
-    } as unknown as Appointment;
+    });
 
     const html = renderToStaticMarkup(
       React.createElement(ScheduleMobileTimelineRow, {
@@ -180,18 +240,15 @@ describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
         effectiveDateKey: "2026-10-15",
         selectedDoctorId: null,
         selectedChairId: null,
-        dashboard: {
-          patients: [{ id: "pat-1", fullName: "Кузнецов Петр" }],
-          clinicSettings: { chairs: [], staff: [] },
-        } as any,
+        dashboard: makeDashboard([{ id: "pat-1", fullName: "Кузнецов Петр" }]),
         patientName: () => "Кузнецов Петр",
-        appointmentLabels: { completed: "Завершен" } as any,
+        appointmentLabels: APPOINTMENT_LABELS,
         onSelectMobileAppt: () => {},
       })
     );
 
-    expect(html).toContain('data-testid="mobile-pay-btn-a-completed-1"');
-    expect(html).toContain("Чек");
+    assert.ok(html.includes('data-testid="mobile-pay-btn-a-completed-1"'));
+    assert.ok(html.includes("К оплате"));
   });
 
   it("renders floating bottom bar with '+ Записать визит' CTA conforming to Apple HIG", async () => {
@@ -206,8 +263,8 @@ describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
       })
     );
 
-    expect(html).toContain('data-testid="schedule-mobile-add-btn"');
-    expect(html).toContain("+ Записать визит");
-    expect(html).toContain("schedule-mobile-primary-action-btn");
+    assert.ok(html.includes('data-testid="schedule-mobile-add-btn"'));
+    assert.ok(html.includes("+ Записать визит"));
+    assert.ok(html.includes("schedule-mobile-primary-action-btn"));
   });
 });

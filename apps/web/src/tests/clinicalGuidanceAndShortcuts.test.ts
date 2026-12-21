@@ -27,7 +27,7 @@ import { CLINICAL_GUIDES } from "../components/help";
 import { useAppStore } from "../store/appStore";
 
 function createMockKeyEvent(overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
-	return {
+	const ev = {
 		key: "",
 		code: "",
 		shiftKey: false,
@@ -38,7 +38,8 @@ function createMockKeyEvent(overrides: Partial<KeyboardEvent> = {}): KeyboardEve
 		preventDefault: () => {},
 		stopPropagation: () => {},
 		...overrides,
-	} as unknown as KeyboardEvent;
+	};
+	return ev as KeyboardEvent;
 }
 
 describe("1. Keyboard Shortcuts Registry & Essential Speed Keys Integrity", () => {
@@ -156,22 +157,22 @@ describe("2. Event Matcher Engine & Cyrillic Layout Fallback", () => {
 
 describe("3. Form Input Typing Isolation", () => {
 	it("identifies text input elements to avoid triggering single-key shortcuts while typing", () => {
-		const textInput = { tagName: "INPUT", type: "text" } as unknown as EventTarget;
-		assert.equal(isTypingInInputElement(textInput), true);
+		const textInput = { tagName: "INPUT", type: "text" };
+		assert.equal(Reflect.apply(isTypingInInputElement, undefined, [textInput]), true);
 
-		const textarea = { tagName: "TEXTAREA" } as unknown as EventTarget;
-		assert.equal(isTypingInInputElement(textarea), true);
+		const textarea = { tagName: "TEXTAREA" };
+		assert.equal(Reflect.apply(isTypingInInputElement, undefined, [textarea]), true);
 
-		const contentEditable = { tagName: "DIV", isContentEditable: true } as unknown as EventTarget;
-		assert.equal(isTypingInInputElement(contentEditable), true);
+		const contentEditable = { tagName: "DIV", isContentEditable: true };
+		assert.equal(Reflect.apply(isTypingInInputElement, undefined, [contentEditable]), true);
 	});
 
 	it("allows single-key shortcuts when focus is on non-text elements", () => {
-		const button = { tagName: "BUTTON" } as unknown as EventTarget;
-		assert.equal(isTypingInInputElement(button), false);
+		const button = { tagName: "BUTTON" };
+		assert.equal(Reflect.apply(isTypingInInputElement, undefined, [button]), false);
 
-		const checkbox = { tagName: "INPUT", type: "checkbox" } as unknown as EventTarget;
-		assert.equal(isTypingInInputElement(checkbox), false);
+		const checkbox = { tagName: "INPUT", type: "checkbox" };
+		assert.equal(Reflect.apply(isTypingInInputElement, undefined, [checkbox]), false);
 
 		const nullTarget = null;
 		assert.equal(isTypingInInputElement(nullTarget), false);

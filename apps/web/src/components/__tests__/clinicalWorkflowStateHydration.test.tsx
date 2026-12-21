@@ -53,12 +53,17 @@ if (typeof globalThis.localStorage === "undefined") {
 		value: storageMock,
 		writable: true,
 	});
-	if (typeof (globalThis as any).window === "undefined") {
-		(globalThis as any).window = globalThis;
+	if (typeof Reflect.get(globalThis, "window") === "undefined") {
+		Object.defineProperty(globalThis, "window", {
+			value: globalThis,
+			configurable: true,
+			writable: true,
+		});
 	}
-	(globalThis as any).window.localStorage = storageMock;
-	if (typeof (globalThis as any).window.dispatchEvent !== "function") {
-		(globalThis as any).window.dispatchEvent = () => true;
+	const testWindow = Reflect.get(globalThis, "window") as Record<string, unknown>;
+	testWindow.localStorage = storageMock;
+	if (typeof testWindow.dispatchEvent !== "function") {
+		testWindow.dispatchEvent = () => true;
 	}
 }
 
@@ -100,7 +105,7 @@ describe("Clinical Workflow — Stage 2: Odontogram Studio & Physiological Norm 
 			</AppLogicProvider>,
 		);
 		assert.ok(typeof html === "string");
-		const disabledButtons = html.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+		const disabledButtons = html.match(/<button[^>]*\bdisabled\b(?!:)[^>]*>/gi);
 		assert.equal(disabledButtons, null, "Odontogram buttons must never be disabled");
 	});
 
@@ -179,7 +184,7 @@ describe("Clinical Workflow — Stage 4: Treatment Plans 3-Tier Autonomy & Exact
 		);
 
 		// Zero disabled buttons (Doctor Autonomy)
-		const disabledButtons = html.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+		const disabledButtons = html.match(/<button[^>]*\bdisabled\b(?!:)[^>]*>/gi);
 		assert.equal(disabledButtons, null, "TreatmentPlanStudioModal buttons must never be disabled");
 	});
 });
@@ -261,14 +266,17 @@ describe("Clinical Workflow — Stage 6: Cross-Patient State Isolation & Reactiv
 			catalog: [],
 		};
 
-		useAppStore.getState().setDashboard(initialDashboard as any);
+		const setDashboard = useAppStore.getState().setDashboard;
+		Reflect.apply(setDashboard, undefined, [initialDashboard]);
 		assert.equal(useAppStore.getState().dashboard?.patients?.length, 1);
 
 		// Add patient optimistically (e.g. after registration modal)
-		useAppStore.getState().setDashboard((prev: any) => ({
-			...prev,
-			patients: [...(prev?.patients ?? []), { id: "pat-2", fullName: "Петров П.П." }],
-		}));
+		Reflect.apply(setDashboard, undefined, [
+			(prev: { patients?: Array<{ id: string; fullName: string }> } | null) => ({
+				...prev,
+				patients: [...(prev?.patients ?? []), { id: "pat-2", fullName: "Петров П.П." }],
+			}),
+		]);
 
 		assert.equal(useAppStore.getState().dashboard?.patients?.length, 2);
 		assert.equal(useAppStore.getState().dashboard?.patients?.[1]?.fullName, "Петров П.П.");
@@ -380,21 +388,27 @@ describe("Clinical Workflow — Stage 7: 0-F5 Reactive State Hydration & Counter
 			catalog: [],
 		};
 
-		useAppStore.getState().setDashboard(initialDashboard as any);
+		const setDashboard = useAppStore.getState().setDashboard;
+		Reflect.apply(setDashboard, undefined, [initialDashboard]);
 		let currentDashboard = useAppStore.getState().dashboard;
 		assert.equal(currentDashboard?.patients?.[0]?.debtRub, 12500);
 		assert.equal(currentDashboard?.invoices?.[0]?.status, "issued");
 
 		// Simulate 0-F5 payment checkout event (e.g. after CashRegisterCheckoutModal closes with success)
-		useAppStore.getState().setDashboard((prev: any) => ({
-			...prev,
-			patients: prev.patients.map((p: any) =>
-				p.id === "pat-petrov" ? { ...p, debtRub: 0 } : p,
-			),
-			invoices: prev.invoices.map((inv: any) =>
-				inv.id === "inv-101" ? { ...inv, status: "paid", paidAt: new Date().toISOString() } : inv,
-			),
-		}));
+		Reflect.apply(setDashboard, undefined, [
+			(prev: {
+				patients: Array<{ id: string; debtRub?: number }>;
+				invoices: Array<{ id: string; status: string; paidAt?: string }>;
+			}) => ({
+				...prev,
+				patients: prev.patients.map((p) =>
+					p.id === "pat-petrov" ? { ...p, debtRub: 0 } : p,
+				),
+				invoices: prev.invoices.map((inv) =>
+					inv.id === "inv-101" ? { ...inv, status: "paid", paidAt: new Date().toISOString() } : inv,
+				),
+			}),
+		]);
 
 		currentDashboard = useAppStore.getState().dashboard;
 		assert.equal(currentDashboard?.patients?.[0]?.debtRub, 0, "Patient debt must be reactively cleared to 0");

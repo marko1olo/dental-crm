@@ -10,11 +10,35 @@ export interface MockDomNode {
 	[key: string]: unknown;
 }
 
+type MockEventPayload = { type: string; [k: string]: unknown };
+type MockListener = (ev: MockEventPayload) => void;
+
+interface MockDocument {
+	nodeType: number;
+	createElement: (tag?: string) => MockDomNode;
+	createElementNS: (_ns: string, tag: string) => MockDomNode;
+	createTextNode: (t: string) => { nodeType: number; textContent: string; style: Record<string, string> };
+	createComment: () => { nodeType: number };
+	addEventListener: () => void;
+	removeEventListener: () => void;
+	dispatchEvent: () => boolean;
+	documentElement: MockDomNode;
+	body: MockDomNode;
+	defaultView?: unknown;
+}
+
+function getReactProps(node: MockDomNode): Record<string, unknown> | null {
+	const key = Object.keys(node).find((k) => k.startsWith("__reactProps$"));
+	if (!key) return null;
+	const props: unknown = Reflect.get(node, key);
+	return typeof props === "object" && props !== null ? (props as Record<string, unknown>) : null;
+}
+
 export function setupMockDom() {
-	let doc: any;
+	let doc: MockDocument;
 	function createEl(tag = "div"): MockDomNode {
 		const children: MockDomNode[] = [];
-		const listeners: Record<string, EventListener[]> = {};
+		const listeners: Record<string, MockListener[]> = {};
 		const attrs: Record<string, string> = {};
 		let text = "";
 		const el: MockDomNode = {
@@ -25,9 +49,9 @@ export function setupMockDom() {
 			appendChild: (c) => { children.push(c); c.parentNode = el; return c; },
 			removeChild: (c) => { const i = children.indexOf(c); if (i >= 0) children.splice(i, 1); return c; },
 			insertBefore: (c, b) => { const i = b ? children.indexOf(b) : -1; if (i >= 0) children.splice(i, 0, c); else children.push(c); c.parentNode = el; return c; },
-			addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn); },
-			removeEventListener: (t, fn) => { if (listeners[t]) listeners[t] = listeners[t].filter((l) => l !== fn); },
-			dispatchEvent: (ev) => { for (const fn of listeners[ev.type] || []) fn(ev as any); return true; },
+			addEventListener: (t: string, fn: MockListener) => { (listeners[t] = listeners[t] || []).push(fn); },
+			removeEventListener: (t: string, fn: MockListener) => { if (listeners[t]) listeners[t] = listeners[t].filter((l) => l !== fn); },
+			dispatchEvent: (ev) => { for (const fn of listeners[ev.type] || []) fn(ev); return true; },
 			getAttribute: (n) => n === "class" ? el.className : attrs[n] || null,
 			setAttribute: (n, v) => { attrs[n] = v; if (n === "class") el.className = v; if (n.startsWith("data-")) el.dataset[n.slice(5)] = v; },
 			hasAttribute: (n) => n in attrs || (n === "class" && Boolean(el.className)),
@@ -49,11 +73,17 @@ export function setupMockDom() {
 		location: { href: "http://localhost:5173", search: "" },
 		HTMLIFrameElement: class {}, HTMLElement: class {}, Element: class {}, Node: class {},
 	};
-	(doc as any).defaultView = win;
-	const g = globalThis as any;
-	g.document = doc; g.window = win; g.HTMLIFrameElement = win.HTMLIFrameElement;
-	g.HTMLElement = win.HTMLElement; g.Element = win.Element; g.Node = win.Node;
-	g.IS_REACT_ACT_ENVIRONMENT = true;
+	doc.defaultView = win;
+	const assignGlobal = (key: string, value: unknown) => {
+		Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+	};
+	assignGlobal("document", doc);
+	assignGlobal("window", win);
+	assignGlobal("HTMLIFrameElement", win.HTMLIFrameElement);
+	assignGlobal("HTMLElement", win.HTMLElement);
+	assignGlobal("Element", win.Element);
+	assignGlobal("Node", win.Node);
+	assignGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 	return { doc, win };
 }
 
@@ -68,20 +98,19 @@ export function findNodeByTestId(node: MockDomNode | null, testId: string): Mock
 }
 export function isNodeDisabled(node: MockDomNode): boolean {
 	if (Boolean(node.disabled) || (node.getAttribute?.("disabled") !== null && node.getAttribute?.("disabled") !== "false")) return true;
-	const key = Object.keys(node).find((k) => k.startsWith("__reactProps$"));
-	return Boolean(key && (node as any)[key]?.disabled);
+	return Boolean(getReactProps(node)?.disabled);
 }
 
 export async function clickNode(node: MockDomNode) {
 	await act(async () => {
-		const key = Object.keys(node).find((k) => k.startsWith("__reactProps$"));
-		if (key && typeof (node as any)[key]?.onClick === "function") await (node as any)[key].onClick({ type: "click", preventDefault: () => {} });
+		const onClick = getReactProps(node)?.onClick;
+		if (typeof onClick === "function") await Reflect.apply(onClick, undefined, [{ type: "click", preventDefault: () => {} }]);
 		let p = node.parentNode;
 		while (p) {
 			if (p.tagName === "FORM") {
-				const fKey = Object.keys(p).find((k) => k.startsWith("__reactProps$"));
-				if (fKey && typeof (p as any)[fKey]?.onSubmit === "function") {
-					await (p as any)[fKey].onSubmit({ type: "submit", preventDefault: () => {} });
+				const onSubmit = getReactProps(p)?.onSubmit;
+				if (typeof onSubmit === "function") {
+					await Reflect.apply(onSubmit, undefined, [{ type: "submit", preventDefault: () => {} }]);
 					return;
 				}
 			}
@@ -94,9 +123,9 @@ export async function clickNode(node: MockDomNode) {
 export async function changeInputValue(node: MockDomNode, value: string) {
 	await act(async () => {
 		node.value = value;
-		const key = Object.keys(node).find((k) => k.startsWith("__reactProps$"));
-		if (key && typeof (node as any)[key]?.onChange === "function") {
-			(node as any)[key].onChange({ target: { value }, currentTarget: { value } });
+		const onChange = getReactProps(node)?.onChange;
+		if (typeof onChange === "function") {
+			Reflect.apply(onChange, undefined, [{ target: { value }, currentTarget: { value } }]);
 		}
 	});
 }

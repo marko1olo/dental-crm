@@ -22,6 +22,10 @@ import {
 	removeOfflineMutation,
 } from "../services/offline/offlineStorage";
 
+function readProp(obj: unknown, key: string): unknown {
+	return typeof obj === "object" && obj !== null ? Reflect.get(obj, key) : undefined;
+}
+
 describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 	const originalFetch = globalThis.fetch;
 	const originalNavigator = globalThis.navigator;
@@ -79,34 +83,44 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 				items: [{ name: "Профгигиена", priceKopecks: 300000, quantity: 1 }],
 			});
 
-			let dispatchedPayloads: any[] = [];
+			const dispatchedPayloads: Array<Record<string, unknown>> = [];
 			let idempotencyHeader: string | null = null;
 			globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
 				const urlStr = String(url);
 				if (urlStr.includes("/api/sync/gateway")) {
-					const reqBody = JSON.parse(String(init?.body));
-					idempotencyHeader = (init?.headers as Record<string, string>)?.["Idempotency-Key"] || null;
-					const mutations = Array.isArray(reqBody?.mutations) ? reqBody.mutations : [];
+					const reqBody: unknown = JSON.parse(String(init?.body));
+					const headers = init?.headers;
+					idempotencyHeader =
+						headers && typeof headers === "object"
+							? String(Reflect.get(headers, "Idempotency-Key") ?? "") || null
+							: null;
+					const rawMutations = readProp(reqBody, "mutations");
+					const mutations = Array.isArray(rawMutations) ? rawMutations : [];
 					for (const mut of mutations) {
-						if (mut.entityKind === "payment") dispatchedPayloads.push(mut.payload);
+						if (readProp(mut, "entityKind") === "payment") {
+							const p = readProp(mut, "payload");
+							if (p && typeof p === "object") {
+								dispatchedPayloads.push(p as Record<string, unknown>);
+							}
+						}
 					}
 					return new Response(
 						JSON.stringify({
-							syncBatchId: reqBody.syncBatchId,
+							syncBatchId: readProp(reqBody, "syncBatchId"),
 							processedCount: mutations.length,
 							appliedCount: mutations.length,
 							duplicateCount: 0,
 							mergedCount: 0,
 							rejectedCount: 0,
-							results: mutations.map((m: any) => ({
-								mutationId: m.mutationId,
-								idempotencyKey: m.idempotencyKey,
+							results: mutations.map((m: unknown) => ({
+								mutationId: readProp(m, "mutationId"),
+								idempotencyKey: readProp(m, "idempotencyKey"),
 								status: "applied",
-								entityKind: m.entityKind,
-								entityId: m.entityId,
-								appliedAt: new Date().toISOString(),
+								entityKind: readProp(m, "entityKind"),
+								entityId: readProp(m, "entityId"),
+								appliedAt: new Date("2026-12-15T10:00:00.000Z").toISOString(),
 							})),
-							serverTime: new Date().toISOString(),
+							serverTime: new Date("2026-12-15T10:00:00.000Z").toISOString(),
 						}),
 						{
 							status: 200,
@@ -143,19 +157,21 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 			assert.equal(res, false, "Should return false indicating offline queuing");
 
 			const mutations = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
-			const found = mutations.find((m) => (m.payload as any)?.patientId === "pat-test-uuid-456");
+			const found = mutations.find((m) => readProp(m.payload, "patientId") === "pat-test-uuid-456");
 			assert.ok(found, "Tooth state mutation must be recorded in offline Outbox");
-			assert.deepEqual((found?.payload as any)?.toothNumbers, [16, 17]);
-			assert.equal((found?.payload as any)?.state, "Caries");
-			assert.deepEqual((found?.payload as any)?.surfaces, ["O", "M"]);
+			assert.deepEqual(readProp(found.payload, "toothNumbers"), [16, 17]);
+			assert.equal(readProp(found.payload, "state"), "Caries");
+			assert.deepEqual(readProp(found.payload, "surfaces"), ["O", "M"]);
 		});
 
 		it("flushes Outbox mutations to /api/patients/:patientId/tooth-states/batch upon network recovery", async () => {
-			let serverReceivedPayload: any = null;
+			let serverReceivedPayload: Record<string, unknown> | null = null;
 			globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
 				const urlStr = String(url);
 				if (urlStr.includes("/tooth-states/batch") || urlStr.includes("/api/odontogram/tooth-state")) {
-					serverReceivedPayload = JSON.parse(String(init?.body));
+					const parsed: unknown = JSON.parse(String(init?.body));
+					serverReceivedPayload =
+						parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
 					return new Response(JSON.stringify({ success: true }), {
 						status: 200,
 						headers: { "Content-Type": "application/json" },
@@ -169,7 +185,7 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 			assert.ok(serverReceivedPayload, "Server must receive tooth payload");
 			assert.equal("patientId" in serverReceivedPayload, false, "Batch JSON body must not include redundant patientId");
 			assert.equal("toothNumber" in serverReceivedPayload, false, "Batch JSON body must not include redundant toothNumber");
-			assert.deepEqual(serverReceivedPayload.toothNumbers, [16, 17]);
+			assert.deepEqual(readProp(serverReceivedPayload, "toothNumbers"), [16, 17]);
 		});
 
 		it("rejects HTTP 4xx validation errors without offline outbox enqueue and omits patientId/toothNumber on live send", async () => {
@@ -193,30 +209,25 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 
 			const patientId = "pat-4xx-strict-check";
 			const before = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
-			const beforeCount = before.filter((m) => (m.payload as any)?.patientId === patientId).length;
+			const beforeCount = before.filter((m) => readProp(m.payload, "patientId") === patientId).length;
 
 			const ok = await sendToothStatesBatch(patientId, [11, 12], "Caries", ["O"]);
 			assert.equal(ok, false, "HTTP 400 must return false");
 			assert.ok(sentBody, "Request body must be dispatched");
 			assert.equal("patientId" in sentBody, false, "Body must omit patientId");
 			assert.equal("toothNumber" in sentBody, false, "Body must omit toothNumber");
-			assert.deepEqual(sentBody.toothNumbers, [11, 12]);
+			assert.deepEqual(readProp(sentBody, "toothNumbers"), [11, 12]);
 
 			const after = await getPendingOfflineMutations({ entityType: "ODONTOGRAM_STATUS" });
-			const afterCount = after.filter((m) => (m.payload as any)?.patientId === patientId).length;
+			const afterCount = after.filter((m) => readProp(m.payload, "patientId") === patientId).length;
 			assert.equal(afterCount, beforeCount, "Deterministic HTTP 400 MUST NOT enqueue into offline outbox");
 		});
 	});
 
 	describe("3. [OFF-03] Fiscal Operations DTO Harmonization", () => {
 		it("normalizes nested fiscal payload into valid createFiscalReceiptPayloadSchema format", async () => {
-			let dispatchedPayload: any = null;
-			let dispatchedHeaders: any = null;
-
-			globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
+			globalThis.fetch = async (url: RequestInfo | URL) => {
 				if (String(url).includes("/api/cashbox/payments")) {
-					dispatchedPayload = JSON.parse(String(init?.body));
-					dispatchedHeaders = init?.headers;
 					return new Response(
 						JSON.stringify({
 							success: true,
@@ -289,8 +300,8 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 			const mutation = await enqueueOfflineAppointment("CREATE_APPOINTMENT", apptData);
 
 			assert.ok(mutation.mutationId);
-			assert.equal((mutation.payload as any).patientName, "Сидоров Иван");
-			assert.equal((mutation.payload as any).isOfflineCreated, true);
+			assert.equal(readProp(mutation.payload, "patientName"), "Сидоров Иван");
+			assert.equal(readProp(mutation.payload, "isOfflineCreated"), true);
 
 			const pending = await getPendingAppointmentMutations();
 			const found = pending.find((p) => p.appointment.id === apptId);
@@ -315,36 +326,46 @@ describe("Red Team Offline Resilience Suite [OFF-01, OFF-02, OFF-03]", () => {
 			});
 
 			let dispatchedUrl: string | null = null;
-			let dispatchedAppts: any[] = [];
+			const dispatchedAppts: Array<Record<string, unknown>> = [];
 			let idempotencyHeader: string | null = null;
 
 			globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
 				const urlStr = String(url);
 				if (urlStr.includes("/api/sync/gateway")) {
 					dispatchedUrl = urlStr;
-					const reqBody = JSON.parse(String(init?.body));
-					idempotencyHeader = (init?.headers as any)?.["Idempotency-Key"] || null;
-					const mutations = Array.isArray(reqBody?.mutations) ? reqBody.mutations : [];
+					const reqBody: unknown = JSON.parse(String(init?.body));
+					const headers = init?.headers;
+					idempotencyHeader =
+						headers && typeof headers === "object"
+							? String(Reflect.get(headers, "Idempotency-Key") ?? "") || null
+							: null;
+					const rawMutations = readProp(reqBody, "mutations");
+					const mutations = Array.isArray(rawMutations) ? rawMutations : [];
 					for (const mut of mutations) {
-						if (mut.entityKind === "appointment") dispatchedAppts.push(mut.payload);
+						if (readProp(mut, "entityKind") === "appointment") {
+							const p = readProp(mut, "payload");
+							if (p && typeof p === "object") {
+								dispatchedAppts.push(p as Record<string, unknown>);
+							}
+						}
 					}
 					return new Response(
 						JSON.stringify({
-							syncBatchId: reqBody.syncBatchId,
+							syncBatchId: readProp(reqBody, "syncBatchId"),
 							processedCount: mutations.length,
 							appliedCount: mutations.length,
 							duplicateCount: 0,
 							mergedCount: 0,
 							rejectedCount: 0,
-							results: mutations.map((m: any) => ({
-								mutationId: m.mutationId,
-								idempotencyKey: m.idempotencyKey,
+							results: mutations.map((m: unknown) => ({
+								mutationId: readProp(m, "mutationId"),
+								idempotencyKey: readProp(m, "idempotencyKey"),
 								status: "applied",
-								entityKind: m.entityKind,
-								entityId: m.entityId,
-								appliedAt: new Date().toISOString(),
+								entityKind: readProp(m, "entityKind"),
+								entityId: readProp(m, "entityId"),
+								appliedAt: new Date("2026-12-15T10:00:00.000Z").toISOString(),
 							})),
-							serverTime: new Date().toISOString(),
+							serverTime: new Date("2026-12-15T10:00:00.000Z").toISOString(),
 						}),
 						{
 							status: 200,

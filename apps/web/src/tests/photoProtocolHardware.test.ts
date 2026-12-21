@@ -224,8 +224,16 @@ class MockIDBDatabase {
 
 describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 	let mockDb: MockIDBDatabase;
-	const originalWindow = (globalThis as unknown as { window?: unknown }).window;
+	const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
 	const originalFetch = globalThis.fetch;
+
+	const setMockWindow = (value: unknown): void => {
+		Object.defineProperty(globalThis, "window", {
+			value,
+			configurable: true,
+			writable: true,
+		});
+	};
 
 	beforeEach(() => {
 		mockDb = new MockIDBDatabase();
@@ -233,7 +241,7 @@ describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 		resetMediaDbConnection();
 		clearModalBackStack();
 
-		(globalThis as unknown as { window: unknown }).window = {
+		setMockWindow({
 			innerWidth: 1024,
 			indexedDB: {
 				open: (_name: string, _version: number) => {
@@ -254,11 +262,15 @@ describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 			dispatchEvent: () => true,
 			addEventListener: () => {},
 			removeEventListener: () => {},
-		};
+		});
 	});
 
 	afterEach(() => {
-		(globalThis as unknown as { window: unknown }).window = originalWindow;
+		if (originalWindowDesc) {
+			Object.defineProperty(globalThis, "window", originalWindowDesc);
+		} else {
+			Reflect.deleteProperty(globalThis, "window");
+		}
 		globalThis.fetch = originalFetch;
 		clearMemoryMediaStorage();
 		clearModalBackStack();
@@ -379,17 +391,17 @@ describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 	// ═════════════════════════════════════════════════════════════════════════
 	describe("2. Mobile Tablet Camera & Capacitor Bridge Ergonomics", () => {
 		it("detects device form factor: Doctor Tablet vs Mobile Phone vs Desktop", () => {
-			(globalThis as unknown as { window: { innerWidth: number } }).window = { innerWidth: 1024 };
+			setMockWindow({ innerWidth: 1024 });
 			assert.strictEqual(isTabletDevice(), true);
 			assert.strictEqual(isMobileSmartphone(), false);
 			assert.strictEqual(getDeviceFormFactor(), "tablet");
 
-			(globalThis as unknown as { window: { innerWidth: number } }).window = { innerWidth: 375 };
+			setMockWindow({ innerWidth: 375 });
 			assert.strictEqual(isTabletDevice(), false);
 			assert.strictEqual(isMobileSmartphone(), true);
 			assert.strictEqual(getDeviceFormFactor(), "phone");
 
-			(globalThis as unknown as { window: { innerWidth: number } }).window = { innerWidth: 1600 };
+			setMockWindow({ innerWidth: 1600 });
 			assert.strictEqual(isTabletDevice(), false);
 			assert.strictEqual(isMobileSmartphone(), false);
 			assert.strictEqual(getDeviceFormFactor(), "desktop");
@@ -543,7 +555,7 @@ describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 			assert.strictEqual(pendingBefore.length, 2);
 
 			let uploadsPerformed = 0;
-			const mockUploadFetch = async (): Promise<Response> => {
+			const mockUploadFetch: typeof fetch = async (): Promise<Response> => {
 				uploadsPerformed++;
 				return new Response(
 					JSON.stringify({ success: true, remoteUrl: `/uploads/synced_${uploadsPerformed}.jpg` }),
@@ -553,7 +565,7 @@ describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 
 			const drainResult = await drainMediaSyncQueue({
 				batchSize: 2,
-				fetchImpl: mockUploadFetch as unknown as typeof fetch,
+				fetchImpl: mockUploadFetch,
 			});
 
 			assert.strictEqual(drainResult.totalQueued, 2);
@@ -751,21 +763,34 @@ describe("Offline PWA, Capacitor Camera & Hardware Telemetry Suite", () => {
 				receivedScanEvent = evt;
 			});
 
-			const dispatched = VisiographPacsWatcherService.dispatchScanEvent({
+			// Without thumbnailDataUri, previewReady must honestly remain false (no fake preview URI)
+			const dispatchedNoPreview = VisiographPacsWatcherService.dispatchScanEvent({
 				filePath: "C:\\DentalImages\\Incoming\\tooth_46_root_apex.dcm",
 				fileName: "tooth_46_root_apex.dcm",
 				fileSize: 1024 * 768,
 			});
 
-			assert.strictEqual(dispatched.patientId, "patient-active-043");
-			assert.strictEqual(dispatched.toothCode, "46");
-			assert.strictEqual(dispatched.modality, "IO");
-			assert.strictEqual(dispatched.previewReady, true);
-			assert.ok(dispatched.thumbnailDataUri?.startsWith("data:image/png;base64,"));
+			assert.strictEqual(dispatchedNoPreview.patientId, "patient-active-043");
+			assert.strictEqual(dispatchedNoPreview.toothCode, "46");
+			assert.strictEqual(dispatchedNoPreview.modality, "IO");
+			assert.strictEqual(dispatchedNoPreview.previewReady, false);
+			assert.strictEqual(dispatchedNoPreview.thumbnailDataUri, undefined);
 			assert.ok(receivedScanEvent);
 
+			// With a real data URI thumbnail, previewReady must be true and preserve the URI
+			const realThumb = "data:image/png;base64,iVBORw0KGgo=";
+			const dispatchedWithPreview = VisiographPacsWatcherService.dispatchScanEvent({
+				filePath: "C:\\DentalImages\\Incoming\\tooth_46_root_apex.dcm",
+				fileName: "tooth_46_root_apex.dcm",
+				fileSize: 1024 * 768,
+				thumbnailDataUri: realThumb,
+			});
+
+			assert.strictEqual(dispatchedWithPreview.previewReady, true);
+			assert.strictEqual(dispatchedWithPreview.thumbnailDataUri, realThumb);
+
 			const history = VisiographPacsWatcherService.getRecentScans();
-			assert.strictEqual(history.length, 1);
+			assert.strictEqual(history.length, 2);
 			assert.strictEqual(history[0]?.fileName, "tooth_46_root_apex.dcm");
 
 			unsub();

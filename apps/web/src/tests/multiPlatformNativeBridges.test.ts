@@ -95,6 +95,18 @@ import {
 import { clearHardwareProfileCache } from "../lib/hardwareCapabilities";
 
 
+function restoreGlobalDesc(key: PropertyKey, desc: PropertyDescriptor | undefined): void {
+	if (desc) {
+		Object.defineProperty(globalThis, key, desc);
+	} else {
+		Reflect.deleteProperty(globalThis, key);
+	}
+}
+
+function readRecordString(value: unknown, key: string): unknown {
+	return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+}
+
 test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 	await t.test("Default environment detects web_pwa when no native wrappers present", () => {
 		assert.equal(isDesktopApp(), false);
@@ -215,11 +227,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			const unwatchRes = await unwatchDesktopDicomFolder("C:\\DenteDICOM\\Incoming");
 			assert.equal(unwatchRes.success, true);
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -269,11 +277,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(bioResult.authenticated, true);
 			assert.equal(bioResult.biometryType, "fingerprint");
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -332,11 +336,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(res.errorCategory, "usb_disconnected");
 			assert.ok(res.userFriendlyMessageRu?.includes("Визиограф отключен, проверьте USB-кабель"));
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -402,11 +402,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			const kioskOff = await toggleDesktopKioskMode(false);
 			assert.equal(kioskOff.isKiosk, false);
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -429,7 +425,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		assert.equal(isUsbHidScanBurst(humanTyping, 35, 3), false);
 
 		// 2. Test USB HID Detector with simulated DataMatrix scan
-		const capturedEvents: any[] = [];
+		const capturedEvents: unknown[] = [];
 		const detector = createUsbHidScannerDetector({
 			maxInterKeyDelayMs: 35,
 			minBarcodeLength: 10,
@@ -522,11 +518,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(installRes.success, true);
 			assert.ok(installRes.message?.includes("Перезапуск"));
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -610,11 +602,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		assert.equal(isWebApp(), false);
 
 		// Restore globals
-		if (originalWindowDesc) {
-			Object.defineProperty(globalThis, "window", originalWindowDesc);
-		} else {
-			delete (globalThis as any).window;
-		}
+		restoreGlobalDesc("window", originalWindowDesc);
 	});
 
 	await t.test("Desktop Hotkeys: F5 reload protection, Ctrl+S quick save, Ctrl+P print", async () => {
@@ -639,21 +627,21 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		};
 
 		// Mock EventTarget
-		const listeners: Record<string, ((e: any) => void)[]> = {};
-		const mockTarget = {
-			addEventListener: (type: string, fn: (e: any) => void) => {
-				if (!listeners[type]) listeners[type] = [];
-				listeners[type]!.push(fn);
+		const mockTarget = new EventTarget();
+		let keydownListenerCount = 0;
+		const trackedTarget: EventTarget = Object.assign(mockTarget, {
+			addEventListener: (...args: Parameters<EventTarget["addEventListener"]>) => {
+				if (args[0] === "keydown") keydownListenerCount += 1;
+				return EventTarget.prototype.addEventListener.apply(mockTarget, args);
 			},
-			removeEventListener: (type: string, fn: (e: any) => void) => {
-				if (listeners[type]) {
-					listeners[type] = listeners[type]!.filter((l) => l !== fn);
-				}
+			removeEventListener: (...args: Parameters<EventTarget["removeEventListener"]>) => {
+				if (args[0] === "keydown") keydownListenerCount = Math.max(0, keydownListenerCount - 1);
+				return EventTarget.prototype.removeEventListener.apply(mockTarget, args);
 			},
-		};
+		});
 
 		const unregister = registerDesktopHotkeys(handlers, {
-			target: mockTarget as unknown as EventTarget,
+			target: trackedTarget,
 			preventF5Reload: true,
 		});
 
@@ -667,7 +655,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		}) => {
 			let defaultPrevented = false;
 			let stopped = false;
-			const event = {
+			const event = Object.assign(new Event("keydown", { cancelable: true }), {
 				...options,
 				preventDefault: () => {
 					defaultPrevented = true;
@@ -675,10 +663,8 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 				stopPropagation: () => {
 					stopped = true;
 				},
-			};
-			for (const fn of listeners["keydown"] || []) {
-				fn(event);
-			}
+			});
+			trackedTarget.dispatchEvent(event);
 			return { defaultPrevented, stopped };
 		};
 
@@ -710,7 +696,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 
 		// Cleanup initial listener
 		unregister();
-		assert.equal(listeners["keydown"]?.length ?? 0, 0);
+		assert.equal(keydownListenerCount, 0);
 
 		// Test 6: Complete F1-F12 Doctor Shortcuts (F6, F7, F8, F10, F12)
 		let rulesOpened = false;
@@ -725,7 +711,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			onF8TreatmentPlan: () => { treatmentPlanOpened = true; },
 			onF10Documents: () => { documentsOpened = true; },
 			onF12PrintDiary: () => { diaryPrinted = true; },
-		}, { target: mockTarget as unknown as EventTarget });
+		}, { target: trackedTarget });
 
 		const f6Res = emitKey({ key: "F6", code: "F6" });
 		assert.equal(f6Res.defaultPrevented, true);
@@ -748,7 +734,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		assert.equal(diaryPrinted, true);
 
 		unregisterFKeys();
-		assert.equal(listeners["keydown"]?.length ?? 0, 0);
+		assert.equal(keydownListenerCount, 0);
 	});
 
 	await t.test("Offline-First Clinical Operations: Form 043/u, Prescriptions 107-1/у, 54-FZ Cashier, and Appointments without blocking screen", async () => {
@@ -762,7 +748,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 
 		const loaded043 = await loadForm043Draft("pat-offline-1");
 		assert.ok(loaded043);
-		assert.equal((loaded043.data as any).diagnosisIcd10, "K04.0");
+		assert.equal(readRecordString(loaded043.data, "diagnosisIcd10"), "K04.0");
 
 		const mut043 = await enqueueCard043Mutation({
 			patientId: "pat-offline-1",
@@ -802,7 +788,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 
 		const loadedReceipt = await loadCashReceiptDraft("rcpt-offline-1");
 		assert.ok(loadedReceipt);
-		assert.equal((loadedReceipt.data as any).totalKopecks, 450000);
+		assert.equal(readRecordString(loadedReceipt.data, "totalKopecks"), 450000);
 
 		const mutReceipt = await enqueueCashReceiptMutation({
 			patientId: "pat-offline-1",
@@ -870,21 +856,21 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		// 3. Verify data was persisted to storage and is immediately loadable
 		const loadedDraft = await loadForm043Draft("teardown-pat-1");
 		assert.ok(loadedDraft);
-		assert.equal((loadedDraft.data as any).diagnosis, "K04.0");
+		assert.equal(readRecordString(loadedDraft.data, "diagnosis"), "K04.0");
 	});
 
 	await t.test("Desktop & PWA Native Spooler Document Printing (Zero Tab Popups)", async () => {
 		const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
 
 		let nativePrintCalled = false;
-		let nativePrintOptions: any = null;
+		let nativePrintOptions: Record<string, unknown> | null = null;
 
 		// Simulated Desktop Environment with printDocumentSilent
 		Object.defineProperty(globalThis, "window", {
 			value: {
 				denteDesktopNative: {
 					isDesktop: true,
-					printDocumentSilent: async (opts: any) => {
+					printDocumentSilent: async (opts: Record<string, unknown>) => {
 						nativePrintCalled = true;
 						nativePrintOptions = opts;
 						return { success: true };
@@ -908,7 +894,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		assert.equal(res.success, true);
 		assert.equal(res.method, "desktop_silent");
 		assert.equal(nativePrintCalled, true);
-		assert.equal(nativePrintOptions?.printerName, "HP LaserJet Pro P1102");
+		assert.equal(readRecordString(nativePrintOptions, "printerName"), "HP LaserJet Pro P1102");
 
 		// 1b. Direct printDesktopA4DocumentSilent call
 		const a4SilentRes = await printDesktopA4DocumentSilent({
@@ -917,8 +903,8 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		});
 		assert.equal(a4SilentRes.success, true);
 		assert.equal(a4SilentRes.method, "desktop_silent");
-		assert.equal(nativePrintOptions?.silent, true);
-		assert.equal(nativePrintOptions?.printerName, "Epson L3150");
+		assert.equal(readRecordString(nativePrintOptions, "silent"), true);
+		assert.equal(readRecordString(nativePrintOptions, "printerName"), "Epson L3150");
 
 		// 2. High-level printA4Document with silent: true in Desktop mode
 		const a4Res = await printA4Document("<h1>Договор на оказание медицинских услуг</h1>", {
@@ -946,11 +932,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		unregisterMobileBg();
 
 		// Restore globals
-		if (originalWindowDesc) {
-			Object.defineProperty(globalThis, "window", originalWindowDesc);
-		} else {
-			delete (globalThis as any).window;
-		}
+		restoreGlobalDesc("window", originalWindowDesc);
 	});
 
 	await t.test("Outbox Sync Heartbeat & Network Reconnection Resilience", async () => {
@@ -997,11 +979,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(res.method, "mobile_native");
 			assert.deepEqual(printedBytes, [0x1b, 0x40, 0x0a]);
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -1144,11 +1122,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(serialSentData, "05");
 			assert.equal(cmdRes.responseHex, "06");
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -1178,11 +1152,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(getAdaptivePollingIntervalMs(30000), 75000); // 2.5x scaling
 		} finally {
 			clearHardwareProfileCache();
-			if (originalNavDesc) {
-				Object.defineProperty(globalThis, "navigator", originalNavDesc);
-			} else {
-				delete (globalThis as any).navigator;
-			}
+			restoreGlobalDesc("navigator", originalNavDesc);
 		}
 	});
 
@@ -1212,11 +1182,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(getAdaptivePollingIntervalMs(30000), 30000);
 		} finally {
 			clearHardwareProfileCache();
-			if (originalNavDesc) {
-				Object.defineProperty(globalThis, "navigator", originalNavDesc);
-			} else {
-				delete (globalThis as any).navigator;
-			}
+			restoreGlobalDesc("navigator", originalNavDesc);
 		}
 	});
 
@@ -1244,11 +1210,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(getAdaptivePollingIntervalMs(6000), 9000);
 		} finally {
 			clearHardwareProfileCache();
-			if (originalNavDesc) {
-				Object.defineProperty(globalThis, "navigator", originalNavDesc);
-			} else {
-				delete (globalThis as any).navigator;
-			}
+			restoreGlobalDesc("navigator", originalNavDesc);
 		}
 	});
 
@@ -1298,11 +1260,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(classList.has("low-spec-mode"), false);
 			assert.equal(classList.has("low-spec-perf"), false);
 		} finally {
-			if (originalDocDesc) {
-				Object.defineProperty(globalThis, "document", originalDocDesc);
-			} else {
-				delete (globalThis as any).document;
-			}
+			restoreGlobalDesc("document", originalDocDesc);
 		}
 	});
 
@@ -1414,11 +1372,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(effectiveZStep, 1.0);
 		} finally {
 			clearHardwareProfileCache();
-			if (originalNavDesc) {
-				Object.defineProperty(globalThis, "navigator", originalNavDesc);
-			} else {
-				delete (globalThis as any).navigator;
-			}
+			restoreGlobalDesc("navigator", originalNavDesc);
 		}
 
 		clearHardwareProfileCache();
@@ -1464,11 +1418,7 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 			assert.equal(effectiveZStep, 0.5);
 		} finally {
 			clearHardwareProfileCache();
-			if (originalNavDesc) {
-				Object.defineProperty(globalThis, "navigator", originalNavDesc);
-			} else {
-				delete (globalThis as any).navigator;
-			}
+			restoreGlobalDesc("navigator", originalNavDesc);
 		}
 	});
 });

@@ -57,6 +57,7 @@ class MockIDBRequest {
 	error: Error | null = null;
 	onsuccess: (() => void) | null = null;
 	onerror: (() => void) | null = null;
+	onupgradeneeded: ((event: { target: MockIDBRequest; oldVersion: number; newVersion: number }) => void) | null = null;
 }
 
 class MockIDBObjectStore {
@@ -182,9 +183,9 @@ class MockIDBFactory {
 				this.databases.set(name, db);
 			}
 
-			if (isNew && (req as any).onupgradeneeded) {
-				(req as any).result = db;
-				(req as any).onupgradeneeded({
+			if (isNew && req.onupgradeneeded) {
+				req.result = db;
+				req.onupgradeneeded({
 					target: req,
 					oldVersion: 0,
 					newVersion: version ?? 1,
@@ -251,33 +252,43 @@ const mockIndexedDb = {
 	},
 };
 
-const windowEventListeners = new Map<string, Set<(e: any) => void>>();
+interface MockStorageEvent {
+	type?: string;
+	key?: string;
+	newValue?: string | null;
+}
+
+const windowEventListeners = new Map<string, Set<(e: MockStorageEvent) => void>>();
 const mockWindow = {
 	localStorage: mockLocalStorage,
 	indexedDB: mockIndexedDb,
-	addEventListener: (type: string, listener: (e: any) => void) => {
+	addEventListener: (type: string, listener: (e: MockStorageEvent) => void) => {
 		if (!windowEventListeners.has(type)) {
 			windowEventListeners.set(type, new Set());
 		}
-		windowEventListeners.get(type)!.add(listener);
+		windowEventListeners.get(type)?.add(listener);
 	},
-	removeEventListener: (type: string, listener: (e: any) => void) => {
+	removeEventListener: (type: string, listener: (e: MockStorageEvent) => void) => {
 		windowEventListeners.get(type)?.delete(listener);
 	},
-	dispatchEvent: (e: any) => {
-		const listeners = windowEventListeners.get(e.type);
+	dispatchEvent: (e: MockStorageEvent) => {
+		const listeners = e.type ? windowEventListeners.get(e.type) : undefined;
 		if (listeners) {
 			for (const l of listeners) {
-				try {
-					l(e);
-				} catch {
-					// ignore
-				}
+				l(e);
 			}
 		}
 		return true;
 	},
 };
+
+function setGlobalProperty(key: PropertyKey, value: unknown): void {
+	Object.defineProperty(globalThis, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+}
 
 describe("DENTE CRM — Cross-Tab Synchronization & Stale Snapshot Housekeeping", () => {
 	beforeEach(() => {
@@ -289,9 +300,9 @@ describe("DENTE CRM — Cross-Tab Synchronization & Stale Snapshot Housekeeping"
 
 		localStorageMap.clear();
 		windowEventListeners.clear();
-		(globalThis as any).window = mockWindow;
-		(globalThis as any).localStorage = mockLocalStorage;
-		(globalThis as any).indexedDB = mockIndexedDb;
+		setGlobalProperty("window", mockWindow);
+		setGlobalProperty("localStorage", mockLocalStorage);
+		setGlobalProperty("indexedDB", mockIndexedDb);
 		clearAllClinicalCache();
 		resetOfflineDbConnection();
 		resetCrossTabSyncForTesting();
@@ -311,7 +322,7 @@ describe("DENTE CRM — Cross-Tab Synchronization & Stale Snapshot Housekeeping"
 		const currentTabId = getCrossTabInstanceId();
 		assert.ok(currentTabId.startsWith("tab-"), "Instance ID must be assigned");
 
-		const receivedEvents: any[] = [];
+		const receivedEvents: Array<{ visitId: string; status: string; patientName?: string }> = [];
 		const unsubscribe = onCrossTabVisitStatusChange((payload) => {
 			receivedEvents.push(payload);
 		});
@@ -385,7 +396,7 @@ describe("DENTE CRM — Cross-Tab Synchronization & Stale Snapshot Housekeeping"
 	});
 
 	test("2. Patient balance update broadcasts across tabs with zero drift", async () => {
-		const receivedBalances: any[] = [];
+		const receivedBalances: Array<{ patientId: string; deltaRub: number; balanceRub: number }> = [];
 		const unsubscribe = onCrossTabPatientBalanceChange((payload) => {
 			receivedBalances.push(payload);
 		});
@@ -422,7 +433,7 @@ describe("DENTE CRM — Cross-Tab Synchronization & Stale Snapshot Housekeeping"
 	});
 
 	test("3. Clinical entity updates (visit draft autosave) dispatch correctly", async () => {
-		const receivedEntities: any[] = [];
+		const receivedEntities: Array<{ entityType: string; entityId: string }> = [];
 		const unsubscribe = onCrossTabClinicalEntityChange((payload) => {
 			receivedEntities.push(payload);
 		});
@@ -571,8 +582,12 @@ describe("DENTE CRM — Cross-Tab Synchronization & Stale Snapshot Housekeeping"
 			uncommittedDraft,
 			"Uncommitted dirty draft MUST NEVER be deleted by housekeeping (Mandate 8n)",
 		);
+		const draftData =
+			typeof uncommittedDraft?.data === "object" && uncommittedDraft.data !== null
+				? Reflect.get(uncommittedDraft.data, "complaint")
+				: undefined;
 		assert.equal(
-			(uncommittedDraft?.data as any)?.complaint,
+			draftData,
 			"Острая ноющая боль",
 			"Doctor keystrokes must remain intact",
 		);

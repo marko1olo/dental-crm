@@ -112,48 +112,51 @@ describe("GridAppointmentCard — Memoization & Content-Visibility Performance (
 
 		// 1. Unhovered card: should NOT render heavy hover preview DOM
 		const unhoveredHtml = renderToString(
-			React.createElement(GridAppointmentCard, {
-				appointment: mockAppointment,
-				chair: { id: "chair-1", name: "Кабинет 1" },
-				effectiveChairs: [{ id: "chair-1", name: "Кабинет 1" }],
-				doctors: [{ id: "doc-1", fullName: "Д-р Смирнов А. В." }],
-				patientLookupMap: new Map([["pat-1", mockDashboard.patients[0]]]),
-				staffLookupMap: new Map([["doc-1", mockDashboard.clinicSettings.staff[0]]]),
-				collisionMap: new Map(),
-				patientNameFn: () => "Сидоров Алексей Петрович",
-				dashboard: mockDashboard as any,
-				timezone: "Europe/Moscow",
-				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: {
-					planned: "Запланирован",
-					confirmed: "Подтвержден",
-					arrived: "Пришел",
-					in_treatment: "В кресле",
-					completed: "Завершен",
-					cancelled: "Отменен",
-					no_show: "Не явился",
+			Reflect.apply(React.createElement, undefined, [
+				GridAppointmentCard,
+				{
+					appointment: mockAppointment,
+					chair: { id: "chair-1", name: "Кабинет 1" },
+					effectiveChairs: [{ id: "chair-1", name: "Кабинет 1" }],
+					doctors: [{ id: "doc-1", fullName: "Д-р Смирнов А. В." }],
+					patientLookupMap: new Map([["pat-1", mockDashboard.patients[0]]]),
+					staffLookupMap: new Map([["doc-1", mockDashboard.clinicSettings.staff[0]]]),
+					collisionMap: new Map(),
+					patientNameFn: () => "Сидоров Алексей Петрович",
+					dashboard: mockDashboard,
+					timezone: "Europe/Moscow",
+					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
+					appointmentLabels: {
+						planned: "Запланирован",
+						confirmed: "Подтвержден",
+						arrived: "Пришел",
+						in_treatment: "В кресле",
+						completed: "Завершен",
+						cancelled: "Отменен",
+						no_show: "Не явился",
+					},
+					isHovered: false,
+					isStatusPickerOpen: false,
+					isMenuOpen: false,
+					isNearBottom: false,
+					isNearRightEdge: false,
+					onAppointmentClick: () => {},
+					onSelectMobileAppt: () => {},
+					onQuickStatusChange: () => {},
+					onAdjustDuration: () => {},
+					onShiftLateness: () => {},
+					onReassignChair: () => {},
+					onReassignDoctor: () => {},
+					onFreeSlotToWaitlist: () => {},
+					onMouseEnter: () => {},
+					onMouseLeave: () => {},
+					onKeepHovered: () => {},
+					onToggleStatusPicker: () => {},
+					onToggleMenu: () => {},
+					onCloseStatusPicker: () => {},
+					onCloseMenu: () => {},
 				},
-				isHovered: false,
-				isStatusPickerOpen: false,
-				isMenuOpen: false,
-				isNearBottom: false,
-				isNearRightEdge: false,
-				onAppointmentClick: () => {},
-				onSelectMobileAppt: () => {},
-				onQuickStatusChange: () => {},
-				onAdjustDuration: () => {},
-				onShiftLateness: () => {},
-				onReassignChair: () => {},
-				onReassignDoctor: () => {},
-				onFreeSlotToWaitlist: () => {},
-				onMouseEnter: () => {},
-				onMouseLeave: () => {},
-				onKeepHovered: () => {},
-				onToggleStatusPicker: () => {},
-				onToggleMenu: () => {},
-				onCloseStatusPicker: () => {},
-				onCloseMenu: () => {},
-			}),
+			]),
 		);
 
 		assert.ok(unhoveredHtml.includes("content-visibility:auto"), "Карточка должна содержать CSS-свойство content-visibility:auto");
@@ -170,48 +173,51 @@ describe("GridAppointmentCard — Memoization & Content-Visibility Performance (
 
 		// 2. Hovered card: renders Hover HUD
 		const hoveredHtml = renderToString(
-			React.createElement(GridAppointmentCard, {
-				appointment: mockAppointment,
-				chair: { id: "chair-1", name: "Кабинет 1" },
-				effectiveChairs: [{ id: "chair-1", name: "Кабинет 1" }],
-				doctors: [{ id: "doc-1", fullName: "Д-р Смирнов А. В." }],
-				patientLookupMap: new Map([["pat-1", mockDashboard.patients[0]]]),
-				staffLookupMap: new Map([["doc-1", mockDashboard.clinicSettings.staff[0]]]),
-				collisionMap: new Map(),
-				patientNameFn: () => "Сидоров Алексей Петрович",
-				dashboard: mockDashboard as any,
-				timezone: "Europe/Moscow",
-				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
-				appointmentLabels: {
-					planned: "Запланирован",
-					confirmed: "Подтвержден",
-					arrived: "Пришел",
-					in_treatment: "В кресле",
-					completed: "Завершен",
-					cancelled: "Отменен",
-					no_show: "Не явился",
+			Reflect.apply(React.createElement, undefined, [
+				GridAppointmentCard,
+				{
+					appointment: mockAppointment,
+					chair: { id: "chair-1", name: "Кабинет 1" },
+					effectiveChairs: [{ id: "chair-1", name: "Кабинет 1" }],
+					doctors: [{ id: "doc-1", fullName: "Д-р Смирнов А. В." }],
+					patientLookupMap: new Map([["pat-1", mockDashboard.patients[0]]]),
+					staffLookupMap: new Map([["doc-1", mockDashboard.clinicSettings.staff[0]]]),
+					collisionMap: new Map(),
+					patientNameFn: () => "Сидоров Алексей Петрович",
+					dashboard: mockDashboard,
+					timezone: "Europe/Moscow",
+					toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
+					appointmentLabels: {
+						planned: "Запланирован",
+						confirmed: "Подтвержден",
+						arrived: "Пришел",
+						in_treatment: "В кресле",
+						completed: "Завершен",
+						cancelled: "Отменен",
+						no_show: "Не явился",
+					},
+					isHovered: true,
+					isStatusPickerOpen: false,
+					isMenuOpen: false,
+					isNearBottom: false,
+					isNearRightEdge: false,
+					onAppointmentClick: () => {},
+					onSelectMobileAppt: () => {},
+					onQuickStatusChange: () => {},
+					onAdjustDuration: () => {},
+					onShiftLateness: () => {},
+					onReassignChair: () => {},
+					onReassignDoctor: () => {},
+					onFreeSlotToWaitlist: () => {},
+					onMouseEnter: () => {},
+					onMouseLeave: () => {},
+					onKeepHovered: () => {},
+					onToggleStatusPicker: () => {},
+					onToggleMenu: () => {},
+					onCloseStatusPicker: () => {},
+					onCloseMenu: () => {},
 				},
-				isHovered: true,
-				isStatusPickerOpen: false,
-				isMenuOpen: false,
-				isNearBottom: false,
-				isNearRightEdge: false,
-				onAppointmentClick: () => {},
-				onSelectMobileAppt: () => {},
-				onQuickStatusChange: () => {},
-				onAdjustDuration: () => {},
-				onShiftLateness: () => {},
-				onReassignChair: () => {},
-				onReassignDoctor: () => {},
-				onFreeSlotToWaitlist: () => {},
-				onMouseEnter: () => {},
-				onMouseLeave: () => {},
-				onKeepHovered: () => {},
-				onToggleStatusPicker: () => {},
-				onToggleMenu: () => {},
-				onCloseStatusPicker: () => {},
-				onCloseMenu: () => {},
-			}),
+			]),
 		);
 
 		assert.ok(hoveredHtml.includes("schedule-grid-patient-hover-preview"), "Наведенная карточка должна отображать Hover HUD");
@@ -365,36 +371,40 @@ describe("lowSpecHddOptimizer — Виртуализация реестра до
 });
 
 describe("lowSpecHddOptimizer — Платформенные адаптеры (Electron, WebView2, Capacitor, PWA)", () => {
-	const originalWindow = globalThis.window;
+	const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
+
+	const setMockWindow = (value: Record<string, unknown>): void => {
+		Object.defineProperty(globalThis, "window", {
+			value,
+			configurable: true,
+			writable: true,
+		});
+	};
 
 	afterEach(() => {
-		if (originalWindow !== undefined) {
-			globalThis.window = originalWindow;
+		if (originalWindowDesc) {
+			Object.defineProperty(globalThis, "window", originalWindowDesc);
 		} else {
-			delete (globalThis as { window?: unknown }).window;
+			Reflect.deleteProperty(globalThis, "window");
 		}
 	});
 
 	it("распознает Microsoft Edge WebView2 и __DENTE_DESKTOP__ флаги как Standalone Desktop (.EXE)", () => {
-		globalThis.window = {
-			chrome: { webview: {} },
-		} as unknown as Window & typeof globalThis;
+		setMockWindow({ chrome: { webview: {} } });
 		assert.strictEqual(isDesktopApp(), true);
 		assert.strictEqual(isDesktopExecutable(), true);
 		assert.strictEqual(detectOmniEnvironment(), "desktop_exe");
 
-		globalThis.window = {
-			__DENTE_DESKTOP__: true,
-		} as unknown as Window & typeof globalThis;
+		setMockWindow({ __DENTE_DESKTOP__: true });
 		assert.strictEqual(isDesktopApp(), true);
 		assert.strictEqual(isDesktopExecutable(), true);
 	});
 
 	it("распознает Capacitor / Android native bridge и считывает безопасные зоны (safe area insets)", () => {
-		globalThis.window = {
+		setMockWindow({
 			denteSafeArea: { top: 44, bottom: 34, left: 0, right: 0 },
 			Capacitor: { isNativePlatform: () => true },
-		} as unknown as Window & typeof globalThis;
+		});
 
 		const insets = getSafeAreaInsets();
 		assert.strictEqual(insets.top, 44);
@@ -404,7 +414,7 @@ describe("lowSpecHddOptimizer — Платформенные адаптеры (E
 	});
 
 	it("распознает PWA режим при автономном отображении (display-mode: standalone)", () => {
-		globalThis.window = {
+		setMockWindow({
 			matchMedia: (query: string) => ({
 				matches: query.includes("display-mode: standalone"),
 				media: query,
@@ -415,7 +425,7 @@ describe("lowSpecHddOptimizer — Платформенные адаптеры (E
 				removeEventListener: () => {},
 				dispatchEvent: () => true,
 			}),
-		} as unknown as Window & typeof globalThis;
+		});
 
 		assert.strictEqual(isStandalonePwa(), true);
 		assert.strictEqual(detectOmniEnvironment(), "pwa_standalone");
@@ -425,7 +435,7 @@ describe("lowSpecHddOptimizer — Платформенные адаптеры (E
 		let nativePrintCalled = false;
 		let receivedSilentParam: boolean | undefined;
 
-		globalThis.window = {
+		setMockWindow({
 			denteDesktopNative: {
 				printDocumentSilent: async (params: { silent?: boolean }) => {
 					nativePrintCalled = true;
@@ -433,7 +443,7 @@ describe("lowSpecHddOptimizer — Платформенные адаптеры (E
 					return { success: true };
 				},
 			},
-		} as unknown as Window & typeof globalThis;
+		});
 
 		const res = await printDesktopA4DocumentSilent({
 			htmlContent: "<p>Наряд ЗТЛ-1</p>",

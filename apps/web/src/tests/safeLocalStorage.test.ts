@@ -24,6 +24,31 @@ import {
 	readPatientToken,
 } from "../lib/safeLocalStorage.js";
 
+type MockIdbCallback = (() => void) | null;
+
+interface MockIdbRequest<T = unknown> {
+	result?: T;
+	onsuccess: MockIdbCallback;
+	onerror: MockIdbCallback;
+	onupgradeneeded?: MockIdbCallback;
+}
+
+function swapProperty(target: object, key: PropertyKey, value: unknown): () => void {
+	const prev = Object.getOwnPropertyDescriptor(target, key);
+	Object.defineProperty(target, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+	return () => {
+		if (prev) {
+			Object.defineProperty(target, key, prev);
+		} else {
+			Reflect.deleteProperty(target, key);
+		}
+	};
+}
+
 describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () => {
 	beforeEach(() => {
 		clearInMemoryStorageCache();
@@ -83,30 +108,30 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 								put: (val: Record<string, unknown>) => {
 									const key = String(val[mockStoreData.keyPath]);
 									mockStoreData.records.set(key, val);
-									const putReq = { onsuccess: null as any, onerror: null as any };
+									const putReq: MockIdbRequest = { onsuccess: null, onerror: null };
 									queueMicrotask(() => putReq.onsuccess?.());
 									return putReq;
 								},
 								get: (key: string) => {
-									const getReq = {
+									const getReq: MockIdbRequest<unknown> = {
 										result: mockStoreData.records.get(key) ?? null,
-										onsuccess: null as any,
-										onerror: null as any,
+										onsuccess: null,
+										onerror: null,
 									};
 									queueMicrotask(() => getReq.onsuccess?.());
 									return getReq;
 								},
 								delete: (key: string) => {
 									mockStoreData.records.delete(key);
-									const delReq = { onsuccess: null as any, onerror: null as any };
+									const delReq: MockIdbRequest = { onsuccess: null, onerror: null };
 									queueMicrotask(() => delReq.onsuccess?.());
 									return delReq;
 								},
 								getAll: () => {
-									const allReq = {
+									const allReq: MockIdbRequest<unknown[]> = {
 										result: Array.from(mockStoreData.records.values()),
-										onsuccess: null as any,
-										onerror: null as any,
+										onsuccess: null,
+										onerror: null,
 									};
 									queueMicrotask(() => allReq.onsuccess?.());
 									return allReq;
@@ -114,9 +139,9 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 							}),
 						}),
 					},
-					onsuccess: null as any,
-					onerror: null as any,
-					onupgradeneeded: null as any,
+					onsuccess: null as MockIdbCallback,
+					onerror: null as MockIdbCallback,
+					onupgradeneeded: null as MockIdbCallback,
 				};
 				queueMicrotask(() => {
 					req.onupgradeneeded?.();
@@ -126,17 +151,17 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 			},
 		};
 
-		(globalThis as any).indexedDB = mockIdb;
-		if (typeof window !== "undefined") {
-			(window as any).indexedDB = mockIdb;
-		}
+		const restoreGlobalIdb = swapProperty(globalThis, "indexedDB", mockIdb);
+		const restoreWindowIdb =
+			typeof window !== "undefined" ? swapProperty(window, "indexedDB", mockIdb) : null;
 
 		const mockLocalStorage = {
 			getItem: (_k: string) => null,
 			setItem: (_k: string, _v: string) => {
-				const err = new Error("QuotaExceededError: DOM Exception 22");
-				err.name = "QuotaExceededError";
-				(err as any).code = 22;
+				const err = Object.assign(new Error("QuotaExceededError: DOM Exception 22"), {
+					name: "QuotaExceededError",
+					code: 22,
+				});
 				throw err;
 			},
 			removeItem: (_k: string) => {},
@@ -145,12 +170,9 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 			clear: () => {},
 		};
 
-		const prevGlobalStorage = (globalThis as any).localStorage;
-		const prevWindowStorage = typeof window !== "undefined" ? (window as any).localStorage : undefined;
-		(globalThis as any).localStorage = mockLocalStorage;
-		if (typeof window !== "undefined") {
-			(window as any).localStorage = mockLocalStorage;
-		}
+		const restoreGlobalStorage = swapProperty(globalThis, "localStorage", mockLocalStorage);
+		const restoreWindowStorage =
+			typeof window !== "undefined" ? swapProperty(window, "localStorage", mockLocalStorage) : null;
 
 		try {
 			const success = safeLocalStorageSetItem("heavy_clinical_field", "huge_payload_value", true);
@@ -163,9 +185,9 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 
 			// Clear in-memory cache to simulate fresh session / tab restart
 			clearInMemoryStorageCache();
-			(globalThis as any).indexedDB = mockIdb;
+			Object.defineProperty(globalThis, "indexedDB", { value: mockIdb, configurable: true, writable: true });
 			if (typeof window !== "undefined") {
-				(window as any).indexedDB = mockIdb;
+				Object.defineProperty(window, "indexedDB", { value: mockIdb, configurable: true, writable: true });
 			}
 
 			// In-memory cache is empty now; safeLocalStorageGetItemAsync reads from IndexedDB fallback
@@ -177,9 +199,9 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 
 			// Test hydrateLocalStorageFromIdbFallback
 			clearInMemoryStorageCache();
-			(globalThis as any).indexedDB = mockIdb;
+			Object.defineProperty(globalThis, "indexedDB", { value: mockIdb, configurable: true, writable: true });
 			if (typeof window !== "undefined") {
-				(window as any).indexedDB = mockIdb;
+				Object.defineProperty(window, "indexedDB", { value: mockIdb, configurable: true, writable: true });
 			}
 
 			const hydratedCount = await hydrateLocalStorageFromIdbFallback();
@@ -191,14 +213,10 @@ describe("safeLocalStorage — In-Memory Caching & Debounced Disk Writes", () =>
 			await new Promise((r) => setTimeout(r, 20));
 			assert.strictEqual(safeLocalStorageGetItem("heavy_clinical_field"), null);
 		} finally {
-			(globalThis as any).localStorage = prevGlobalStorage;
-			if (typeof window !== "undefined") {
-				(window as any).localStorage = prevWindowStorage;
-			}
-			delete (globalThis as any).indexedDB;
-			if (typeof window !== "undefined") {
-				delete (window as any).indexedDB;
-			}
+			restoreGlobalStorage();
+			restoreWindowStorage?.();
+			restoreGlobalIdb();
+			restoreWindowIdb?.();
 		}
 	});
 

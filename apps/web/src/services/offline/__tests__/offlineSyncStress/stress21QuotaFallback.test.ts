@@ -29,17 +29,24 @@ describe("STRESS 21: IndexedDB QuotaExceededError fallback", () => {
 			toothNumber: 11 + i, state: "Caries", clinicalNotes: `Зуб ${11 + i}`.repeat(50),
 		}));
 
-		const prevIndexedDb = (globalThis as any).indexedDB;
-		(globalThis as any).indexedDB = {
-			open: () => {
-				const req = new EventTarget() as any;
-				setTimeout(() => {
-					req.error = new DOMException("The quota has been exceeded.", "QuotaExceededError");
-					if (typeof req.onerror === "function") req.onerror(new Event("error"));
-				}, 10);
-				return req;
+		const prevIndexedDb: unknown = Reflect.get(globalThis, "indexedDB");
+		Object.defineProperty(globalThis, "indexedDB", {
+			value: {
+				open: () => {
+					const req = Object.assign(new EventTarget(), {
+						error: null as DOMException | null,
+						onerror: null as ((ev: Event) => void) | null,
+					});
+					setTimeout(() => {
+						req.error = new DOMException("The quota has been exceeded.", "QuotaExceededError");
+						if (typeof req.onerror === "function") req.onerror(new Event("error"));
+					}, 10);
+					return req;
+				},
 			},
-		};
+			configurable: true,
+			writable: true,
+		});
 		resetOfflineDbConnection();
 
 		try {
@@ -56,17 +63,26 @@ describe("STRESS 21: IndexedDB QuotaExceededError fallback", () => {
 
 			const loadedDiary = await loadForm043Draft(patientId);
 			assert.ok(loadedDiary);
-			assert.strictEqual((loadedDiary.data as any).treatmentDone, heavyDiary.treatmentDone);
+			const diaryData =
+				typeof loadedDiary.data === "object" && loadedDiary.data !== null
+					? Reflect.get(loadedDiary.data, "treatmentDone")
+					: undefined;
+			assert.strictEqual(diaryData, heavyDiary.treatmentDone);
 
 			const loadedOdonto = await loadOdontogramDraft(patientId);
 			assert.ok(loadedOdonto);
-			assert.strictEqual((loadedOdonto.data as any[]).length, 32);
+			assert.ok(Array.isArray(loadedOdonto.data));
+			assert.strictEqual(loadedOdonto.data.length, 32);
 
 			await deleteForm043Draft(patientId);
 			await deleteOdontogramDraft(patientId);
 			assert.strictEqual(await loadForm043Draft(patientId), null);
 		} finally {
-			(globalThis as any).indexedDB = prevIndexedDb;
+			Object.defineProperty(globalThis, "indexedDB", {
+				value: prevIndexedDb,
+				configurable: true,
+				writable: true,
+			});
 			resetOfflineDbConnection();
 		}
 	});

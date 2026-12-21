@@ -39,12 +39,17 @@ if (typeof globalThis.localStorage === "undefined") {
 		value: storageMock,
 		writable: true,
 	});
-	if (typeof (globalThis as any).window === "undefined") {
-		(globalThis as any).window = globalThis;
+	if (typeof Reflect.get(globalThis, "window") === "undefined") {
+		Object.defineProperty(globalThis, "window", {
+			value: globalThis,
+			configurable: true,
+			writable: true,
+		});
 	}
-	(globalThis as any).window.localStorage = storageMock;
-	if (typeof (globalThis as any).window.dispatchEvent !== "function") {
-		(globalThis as any).window.dispatchEvent = () => true;
+	const testWindow = Reflect.get(globalThis, "window") as Record<string, unknown>;
+	testWindow.localStorage = storageMock;
+	if (typeof testWindow.dispatchEvent !== "function") {
+		testWindow.dispatchEvent = () => true;
 	}
 }
 
@@ -350,7 +355,8 @@ describe("useAppStore Behavioral Tests — Reactive Hydration & Dashboard State 
 		};
 
 		// Simulate API response hydration
-		useAppStore.getState().setDashboard(mockClinicDashboard as any);
+		const setDashboard = useAppStore.getState().setDashboard;
+		Reflect.apply(setDashboard, undefined, [mockClinicDashboard]);
 
 		const current = useAppStore.getState().dashboard;
 		assert.ok(current !== null, "Dashboard must be hydrated");
@@ -358,20 +364,22 @@ describe("useAppStore Behavioral Tests — Reactive Hydration & Dashboard State 
 		assert.equal(current?.patients?.[0]?.fullName, "Семенов Петр Алексеевич");
 
 		// Functional updater: optimistic addition of a new appointment
-		useAppStore.getState().setDashboard((prev: any) => ({
-			...prev,
-			appointments: [
-				...(prev?.appointments ?? []),
-				{
-					id: "appt-new",
-					patientId: "pat-1",
-					doctorId: "doc-1",
-					chairId: "chair-1",
-					startTime: "2026-11-06T10:00:00Z",
-					status: "confirmed",
-				},
-			],
-		}));
+		Reflect.apply(setDashboard, undefined, [
+			(prev: { appointments?: Array<{ id: string }> } | null) => ({
+				...prev,
+				appointments: [
+					...(prev?.appointments ?? []),
+					{
+						id: "appt-new",
+						patientId: "pat-1",
+						doctorId: "doc-1",
+						chairId: "chair-1",
+						startTime: "2026-11-06T10:00:00Z",
+						status: "confirmed",
+					},
+				],
+			}),
+		]);
 
 		const updated = useAppStore.getState().dashboard;
 		assert.equal(updated?.appointments?.length, 1);

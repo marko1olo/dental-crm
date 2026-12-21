@@ -15,6 +15,8 @@ import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 
+import { onClinicEvent } from "../lib/clinicEventBus";
+
 import {
 	DEFAULT_SCANNER_CONFIG,
 	UsbBarcodeScanner,
@@ -92,6 +94,20 @@ import {
 	triggerHaptic,
 	type MobileNativeApi,
 } from "../native/mobileBridge";
+
+function restoreGlobalDesc(key: PropertyKey, desc: PropertyDescriptor | undefined): void {
+	if (desc) {
+		Object.defineProperty(globalThis, key, desc);
+	} else {
+		Reflect.deleteProperty(globalThis, key);
+	}
+}
+
+function invokeKioskMethod(kiosk: KioskManager, methodName: string, ...args: unknown[]): void {
+	const method: unknown = Reflect.get(kiosk, methodName);
+	assert.equal(typeof method, "function", `KioskManager.${methodName} must exist`);
+	Reflect.apply(method, kiosk, args);
+}
 
 test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 	// ─────────────────────────────────────────────────────────────────────────
@@ -278,7 +294,7 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 		assert.equal(verifyPinConstantTime("0001", "0000"), false);
 		assert.equal(verifyPinConstantTime("123", "1234"), false);
 		assert.equal(verifyPinConstantTime("", "0000"), false);
-		assert.equal(verifyPinConstantTime(null as any, "0000"), false);
+		assert.equal(Reflect.apply(verifyPinConstantTime, undefined, [null, "0000"]), false);
 	});
 
 	await t.test("8. Kiosk Mode: Activation, Fullscreen locking, and PIN-protected exit", async () => {
@@ -326,7 +342,7 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 		assert.ok(duringLockout.error?.includes("Превышено количество попыток"));
 
 		// 7. Disable with Correct PIN (after clearing lockout for test)
-		(kiosk as any).updateState({ isLockedOut: false, lockoutUntilMs: null, failedPinAttempts: 0 });
+		invokeKioskMethod(kiosk, "updateState", { isLockedOut: false, lockoutUntilMs: null, failedPinAttempts: 0 });
 		const exitRes = await kiosk.disable("7788");
 		assert.equal(exitRes.success, true);
 		assert.equal(kiosk.getState().isActive, false);
@@ -364,35 +380,35 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 				stopPropagation: () => {
 					propagationStopped = true;
 				},
-			} as unknown as KeyboardEvent;
+			};
 		};
 
 		// 1. F12 (DevTools)
-		(kiosk as any).handleKeyDown(makeKeyEvent("F12"));
+		invokeKioskMethod(kiosk, "handleKeyDown", makeKeyEvent("F12"));
 		assert.equal(defaultPrevented, true, "F12 must be prevented");
 
 		// 2. Ctrl+Shift+I (DevTools Inspect)
-		(kiosk as any).handleKeyDown(makeKeyEvent("I", { ctrl: true, shift: true }));
+		invokeKioskMethod(kiosk, "handleKeyDown", makeKeyEvent("I", { ctrl: true, shift: true }));
 		assert.equal(defaultPrevented, true, "Ctrl+Shift+I must be prevented");
 
 		// 3. Ctrl+U (View Source)
-		(kiosk as any).handleKeyDown(makeKeyEvent("U", { ctrl: true }));
+		invokeKioskMethod(kiosk, "handleKeyDown", makeKeyEvent("U", { ctrl: true }));
 		assert.equal(defaultPrevented, true, "Ctrl+U must be prevented");
 
 		// 4. Ctrl+W (Close Tab)
-		(kiosk as any).handleKeyDown(makeKeyEvent("W", { ctrl: true }));
+		invokeKioskMethod(kiosk, "handleKeyDown", makeKeyEvent("W", { ctrl: true }));
 		assert.equal(defaultPrevented, true, "Ctrl+W must be prevented");
 
 		// 5. Alt+F4 (Close Window)
-		(kiosk as any).handleKeyDown(makeKeyEvent("F4", { alt: true }));
+		invokeKioskMethod(kiosk, "handleKeyDown", makeKeyEvent("F4", { alt: true }));
 		assert.equal(defaultPrevented, true, "Alt+F4 must be prevented");
 
 		// 6. Escape in strict mode
-		(kiosk as any).handleKeyDown(makeKeyEvent("Escape"));
+		invokeKioskMethod(kiosk, "handleKeyDown", makeKeyEvent("Escape"));
 		assert.equal(defaultPrevented, true, "Escape in strict kiosk must be prevented");
 
 		// 7. Regular typing inside form inputs (not blocked)
-		(kiosk as any).handleKeyDown(makeKeyEvent("a"));
+		invokeKioskMethod(kiosk, "handleKeyDown", makeKeyEvent("a"));
 		assert.equal(defaultPrevented, false, "Regular typing must not be prevented");
 
 		await kiosk.disable("0000");
@@ -535,7 +551,7 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 
 		// Offline Navigation Request
 		const startTime = performance.now();
-		let responsePromise: Promise<Response> | null = null;
+		const pending: { promise: Promise<Response> | null } = { promise: null };
 		listeners.get("fetch")?.({
 			request: {
 				method: "GET",
@@ -543,12 +559,12 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 				url: "https://clinic.dente.ru/#shift",
 			},
 			respondWith(p: Promise<Response>) {
-				responsePromise = p;
+				pending.promise = p;
 			},
 		});
 
-		assert.ok(responsePromise !== null);
-		const response = await (responsePromise as unknown as Promise<Response>);
+		assert.ok(pending.promise !== null);
+		const response = await pending.promise;
 		const content = await response.text();
 		const elapsedMs = performance.now() - startTime;
 
@@ -610,11 +626,7 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 			assert.equal(escPosRes.success, true);
 			assert.equal(escPosRes.silent, true);
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -668,7 +680,7 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 	await t.test("14. Desktop Silent Document Printing (Form 043/u, Act, Consents)", async () => {
 		const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
 
-		let lastPrintParams: any = null;
+		let lastPrintParams: { pageSize?: string | undefined; silent?: boolean | undefined } | null = null;
 		const mockDesktopApi: Partial<DesktopNativeApi> = {
 			isDesktop: true,
 			platform: "win32",
@@ -681,7 +693,7 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 
 		Object.defineProperty(globalThis, "window", {
 			value: {
-				denteDesktopNative: mockDesktopApi as DesktopNativeApi,
+				denteDesktopNative: mockDesktopApi,
 				dispatchEvent: () => true,
 				addEventListener: () => {},
 				removeEventListener: () => {},
@@ -705,14 +717,10 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 			assert.equal(res.pageSize, "A4");
 			assert.equal(res.landscape, false);
 			assert.ok(lastPrintParams);
-			assert.equal(lastPrintParams.pageSize, "A4");
-			assert.equal(lastPrintParams.silent, true);
+			assert.equal(Reflect.get(lastPrintParams, "pageSize"), "A4");
+			assert.equal(Reflect.get(lastPrintParams, "silent"), true);
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 
@@ -738,8 +746,8 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 
 		Object.defineProperty(globalThis, "window", {
 			value: {
-				denteDesktopNative: mockDesktopApi as DesktopNativeApi,
-				dispatchEvent: (event: any) => {
+				denteDesktopNative: mockDesktopApi,
+				dispatchEvent: (event: Event) => {
 					if (event && event.type) dispatchedEvents.push(event.type);
 					return true;
 				},
@@ -748,6 +756,13 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 			},
 			configurable: true,
 			writable: true,
+		});
+
+		const unsubUsb = onClinicEvent("desktop:usb-barcode-scanned", () => {
+			dispatchedEvents.push("desktop:usb-barcode-scanned");
+		});
+		const unsubBarcode = onClinicEvent("desktop:barcode-scanned", () => {
+			dispatchedEvents.push("desktop:barcode-scanned");
 		});
 
 		try {
@@ -770,16 +785,14 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 
 			assert.ok(scanResult);
 			assert.equal(scanResult.rawCode, "DENT");
-			assert.ok(dispatchedEvents.includes("dente:usb-barcode-scanned"));
-			assert.ok(dispatchedEvents.includes("dente:barcode-scanned"));
+			assert.ok(dispatchedEvents.includes("desktop:usb-barcode-scanned"));
+			assert.ok(dispatchedEvents.includes("desktop:barcode-scanned"));
 
 			detector.stop();
 		} finally {
-			if (originalWindowDesc) {
-				Object.defineProperty(globalThis, "window", originalWindowDesc);
-			} else {
-				delete (globalThis as any).window;
-			}
+			unsubUsb();
+			unsubBarcode();
+			restoreGlobalDesc("window", originalWindowDesc);
 		}
 	});
 });

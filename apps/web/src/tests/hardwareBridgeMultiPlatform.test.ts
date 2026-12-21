@@ -69,6 +69,14 @@ import {
 	isHardwareScanBurst,
 } from "../services/hardware/index.js";
 
+function setTestWindow(value: unknown): void {
+	Object.defineProperty(globalThis, "window", {
+		value,
+		configurable: true,
+		writable: true,
+	});
+}
+
 describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 	const originalWindow = globalThis.window;
 
@@ -93,32 +101,32 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 		assert.equal(detectUniversalRuntime(), "web_browser");
 
 		// 2. Desktop Windows (.EXE)
-		(globalThis as unknown as { window: unknown }).window = {
+		setTestWindow({
 			denteDesktopNative: {
 				isDesktop: true,
 				platform: "win32",
 				version: "0.1.0",
 			},
-		};
+		});
 		assert.equal(isDesktopApp(), true);
 		assert.equal(detectRuntimePlatform(), "desktop_win");
 		assert.equal(detectUniversalRuntime(), "desktop_exe");
 
 		// 3. Mobile Android (.APK)
-		(globalThis as unknown as { window: unknown }).window = {
+		setTestWindow({
 			Capacitor: {
 				isNativePlatform: () => true,
 				getPlatform: () => "android",
 			},
-		};
+		});
 		assert.equal(detectRuntimePlatform(), "mobile_android");
 		assert.equal(detectUniversalRuntime(), "android_apk");
 
 		// 4. Standalone PWA Window
-		(globalThis as unknown as { window: unknown }).window = {
+		setTestWindow({
 			__DENTE_PWA__: true,
 			matchMedia: (q: string) => ({ matches: q.includes("standalone") }),
-		};
+		});
 		assert.equal(detectUniversalRuntime(), "pwa_standalone");
 	});
 
@@ -613,7 +621,12 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 		const reloaded = FiscalReceiptQueueManager.getPendingItems();
 		assert.equal(reloaded.length, 1);
 		assert.equal(reloaded[0]?.id, item.id);
-		assert.equal((reloaded[0]?.payload as any).totalAmount ?? reloaded[0]?.payload.totalRub, 2500);
+		const reloadedPayload = reloaded[0]?.payload;
+		const totalAmount =
+			reloadedPayload && typeof reloadedPayload === "object"
+				? Reflect.get(reloadedPayload, "totalAmount")
+				: undefined;
+		assert.equal(totalAmount ?? reloaded[0]?.payload.totalRub, 2500);
 
 		// Clear queue completely removes storage
 		FiscalReceiptQueueManager.clearQueue();
@@ -633,7 +646,7 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 			  }
 			| undefined;
 
-		(globalThis as unknown as { window: unknown }).window = {
+		setTestWindow({
 			denteDesktopNative: {
 				isDesktop: true,
 				platform: "win32",
@@ -651,7 +664,7 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 					return { success: true };
 				},
 			},
-		};
+		});
 
 		// 1. Test direct printDesktopA4DocumentSilent
 		const directRes = await printDesktopA4DocumentSilent({
@@ -674,14 +687,15 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 		assert.equal(universalRes.success, true);
 		assert.equal(universalRes.method, "desktop_silent");
 		assert.equal(nativePrintCalled, true);
-		assert.equal((nativePrintParams as any)?.silent, true);
+		assert.ok(nativePrintParams, "Expected native print params to be captured");
+		assert.equal(Reflect.get(nativePrintParams, "silent"), true);
 	});
 
 	it("14. CT / CBCT Desktop Native Bridge & Web/PWA multi-monitor popout fallback", async () => {
 		// --- Part A: Web / PWA fallback (window.denteDesktopNative is undefined) ---
 		let openedUrl = "";
 		let openedFeatures = "";
-		(globalThis as unknown as { window: unknown }).window = {
+		setTestWindow({
 			open: (url: string, name: string, features: string) => {
 				openedUrl = url;
 				openedFeatures = features;
@@ -689,9 +703,9 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 					closed: false,
 					name,
 					focus: () => {},
-				} as unknown as Window;
+				};
 			},
-		};
+		});
 
 		// 1. Web detectInstalledCtViewers guarantees DENTE CBCT Studio (Mandate Zero Dead-Ends)
 		const webViewers = await detectInstalledCtViewers();
@@ -735,7 +749,7 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 		let nativeScanCalledWith: unknown = null;
 		let nativePopoutCalledWith: unknown = null;
 
-		(globalThis as unknown as { window: unknown }).window = {
+		setTestWindow({
 			denteDesktopNative: {
 				isDesktop: true,
 				platform: "win32",
@@ -758,11 +772,11 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 						isDefault: false,
 					},
 				],
-				launchExternalCtViewer: async (p) => {
+				launchExternalCtViewer: async (p: unknown) => {
 					nativeLaunchCalledWith = p;
 					return { success: true, pid: 4567, viewerName: "PicassoViewer.exe" };
 				},
-				scanDownloadsForCt: async (opts): Promise<RecentDownloadsCtItem[]> => {
+				scanDownloadsForCt: async (opts: unknown): Promise<RecentDownloadsCtItem[]> => {
 					nativeScanCalledWith = opts;
 					return [
 						{
@@ -775,7 +789,7 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 						},
 					];
 				},
-				openCbctPopoutWindow: async (p) => {
+				openCbctPopoutWindow: async (p: unknown) => {
 					nativePopoutCalledWith = p;
 					return {
 						success: true,
@@ -785,7 +799,7 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 					};
 				},
 			},
-		};
+		});
 
 		// 6. Desktop detectInstalledCtViewers
 		const desktopViewers = await detectInstalledCtViewers();

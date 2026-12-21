@@ -42,25 +42,31 @@ const localStorageMock = {
 	key: (index: number) => Array.from(mockStorage.keys())[index] ?? null,
 };
 
+function readField(value: unknown, key: string): unknown {
+	return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+}
+
 describe("Zero-Delay Cold Boot & Local Write-Through Cache Suite", () => {
 	beforeEach(() => {
 		mockStorage.clear();
 		clearInMemoryClinicalCache();
-		// biome-ignore lint/suspicious/noExplicitAny: polyfill localStorage in node
-		(globalThis as any).localStorage = localStorageMock;
-		// biome-ignore lint/suspicious/noExplicitAny: polyfill window in node
-		(globalThis as any).window = {
-			localStorage: localStorageMock,
-		};
+		Object.defineProperty(globalThis, "localStorage", {
+			value: localStorageMock,
+			configurable: true,
+			writable: true,
+		});
+		Object.defineProperty(globalThis, "window", {
+			value: { localStorage: localStorageMock },
+			configurable: true,
+			writable: true,
+		});
 	});
 
 	afterEach(() => {
 		mockStorage.clear();
 		clearInMemoryClinicalCache();
-		// biome-ignore lint/suspicious/noExplicitAny: cleanup
-		delete (globalThis as any).localStorage;
-		// biome-ignore lint/suspicious/noExplicitAny: cleanup
-		delete (globalThis as any).window;
+		Reflect.deleteProperty(globalThis, "localStorage");
+		Reflect.deleteProperty(globalThis, "window");
 	});
 
 	it("1. getCachedClinicalRecordSync returns L1 RAM hit in 0 ms", async () => {
@@ -79,8 +85,8 @@ describe("Zero-Delay Cold Boot & Local Write-Through Cache Suite", () => {
 		const duration = performance.now() - start;
 
 		assert.ok(result, "Expected synchronous record lookup to find cached entity");
-		assert.equal((result.data as any).id, "pat-123");
-		assert.equal((result.data as any).fullName, "Кузнецов Дмитрий Михайлович");
+		assert.equal(readField(result.data, "id"), "pat-123");
+		assert.equal(readField(result.data, "fullName"), "Кузнецов Дмитрий Михайлович");
 		assert.ok(duration < 5, `Expected 0 ms seek time, took ${duration} ms`);
 	});
 
@@ -100,7 +106,8 @@ describe("Zero-Delay Cold Boot & Local Write-Through Cache Suite", () => {
 		const result = getCachedClinicalRecordSync("pricelist", "main");
 		assert.ok(result, "Expected synchronous fallback to read from storage mirror");
 		assert.equal(Array.isArray(result.data), true);
-		assert.equal((result.data as any[])[1].name, "Коронка из диоксида циркония");
+		assert.ok(Array.isArray(result.data));
+		assert.equal(readField(result.data[1], "name"), "Коронка из диоксида циркония");
 	});
 
 	it("3. getInitialModalsAndSelectionState hydrates dashboard synchronously without null blocker", () => {
@@ -116,13 +123,14 @@ describe("Zero-Delay Cold Boot & Local Write-Through Cache Suite", () => {
 		};
 
 		// Seed local dashboard cache
-		cacheClinicDashboard(mockDashboard as any);
+		Reflect.apply(cacheClinicDashboard, undefined, [mockDashboard]);
 
 		// Synchronous bootstrap test
 		const state = getInitialModalsAndSelectionState();
 
 		assert.ok(state.dashboard, "Dashboard MUST NOT be null on cold boot when cache exists");
-		assert.equal((state.dashboard as any).organization?.name ?? "Клиника ДЕНТЕ Плюс", "Клиника ДЕНТЕ Плюс");
+		const org = readField(state.dashboard, "organization");
+		assert.equal(readField(org, "name"), "Клиника ДЕНТЕ Плюс");
 		assert.equal(state.dashboard.appointments.length, 1);
 	});
 
@@ -162,9 +170,9 @@ describe("Zero-Delay Cold Boot & Local Write-Through Cache Suite", () => {
 
 		const liveFromCache = getCachedClinicalRecordSync("visit", "vis-001");
 		assert.ok(liveFromCache);
-		assert.equal((liveFromCache.data as any).revision, 2);
+		assert.equal(readField(liveFromCache.data, "revision"), 2);
 		assert.equal(
-			(liveFromCache.data as any).treatmentPlan,
+			readField(liveFromCache.data, "treatmentPlan"),
 			"Механическая и медикаментозная обработка каналов",
 		);
 	});

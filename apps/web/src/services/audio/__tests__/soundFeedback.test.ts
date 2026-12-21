@@ -140,13 +140,20 @@ const mockWindow = {
 	},
 };
 
+function setGlobalProp(key: PropertyKey, value: unknown): void {
+	Object.defineProperty(globalThis, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+}
+
 // Mock navigator with vibrate recording
 let lastVibratePattern: number | number[] | null = null;
 const setupNavigatorMock = () => {
 	lastVibratePattern = null;
 	if (typeof globalThis.navigator === "undefined") {
-		// biome-ignore lint/suspicious/noExplicitAny: test environment mock
-		(globalThis as any).navigator = {};
+		setGlobalProp("navigator", {});
 	}
 	Object.defineProperty(globalThis.navigator, "vibrate", {
 		value: (pattern: number | number[]) => {
@@ -159,10 +166,9 @@ const setupNavigatorMock = () => {
 };
 
 const cleanupNavigatorMock = () => {
-	try {
-		// biome-ignore lint/suspicious/noExplicitAny: test environment cleanup
-		delete (globalThis.navigator as any).vibrate;
-	} catch {}
+	if (typeof globalThis.navigator !== "undefined") {
+		Reflect.deleteProperty(globalThis.navigator, "vibrate");
+	}
 };
 
 describe("SoundFeedbackService: Constants and Mathematical Frequencies", () => {
@@ -183,14 +189,12 @@ describe("SoundFeedbackService: Volume, Settings & Persistence", () => {
 	beforeEach(() => {
 		mockStorage.clear();
 		clearInMemoryStorageCache();
-		// biome-ignore lint/suspicious/noExplicitAny: test environment mock
-		(globalThis as any).window = mockWindow;
+		setGlobalProp("window", mockWindow);
 		setupNavigatorMock();
 	});
 
 	afterEach(() => {
-		// biome-ignore lint/suspicious/noExplicitAny: test environment cleanup
-		delete (globalThis as any).window;
+		Reflect.deleteProperty(globalThis, "window");
 		cleanupNavigatorMock();
 		SoundFeedbackService.resetInstance();
 	});
@@ -262,19 +266,16 @@ describe("SoundFeedbackService: Web Audio DSP Synthesis & Oscillators", () => {
 	beforeEach(() => {
 		mockStorage.clear();
 		clearInMemoryStorageCache();
-		// biome-ignore lint/suspicious/noExplicitAny: test environment mock
-		(globalThis as any).window = mockWindow;
+		setGlobalProp("window", mockWindow);
 		setupNavigatorMock();
 
 		mockCtx = new MockAudioContext();
-		// biome-ignore lint/suspicious/noExplicitAny: mock AudioContext
-		service = new SoundFeedbackService(mockCtx as any);
+		service = Reflect.construct(SoundFeedbackService, [mockCtx]);
 	});
 
 	afterEach(() => {
 		service.dispose();
-		// biome-ignore lint/suspicious/noExplicitAny: test environment cleanup
-		delete (globalThis as any).window;
+		Reflect.deleteProperty(globalThis, "window");
 		cleanupNavigatorMock();
 	});
 

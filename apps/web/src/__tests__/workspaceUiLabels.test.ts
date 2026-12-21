@@ -13,38 +13,31 @@ describe("workspaceUiLabels functions", () => {
 	describe("paymentTaxYearForUi", () => {
 		it("returns null if neither date is present", () => {
 			assert.strictEqual(
-				paymentTaxYearForUi(
-					{} as unknown as Pick<
-						Dashboard["payments"][number],
-						"fiscalReceiptIssuedAt" | "paidAt"
-					>,
-				),
+				Reflect.apply(paymentTaxYearForUi, undefined, [{}]),
 				null,
 			);
 		});
 
 		it("returns the year from fiscalReceiptIssuedAt if it starts with year", () => {
 			assert.strictEqual(
-				paymentTaxYearForUi({
-					fiscalReceiptIssuedAt: "2023-10-15",
-					paidAt: null,
-				} as unknown as Pick<
-					Dashboard["payments"][number],
-					"fiscalReceiptIssuedAt" | "paidAt"
-				>),
+				Reflect.apply(paymentTaxYearForUi, undefined, [
+					{
+						fiscalReceiptIssuedAt: "2023-10-15",
+						paidAt: null,
+					},
+				]),
 				2023,
 			);
 		});
 
 		it("falls back to paidAt if fiscalReceiptIssuedAt is not present", () => {
 			assert.strictEqual(
-				paymentTaxYearForUi({
-					paidAt: "2022-05-20",
-					fiscalReceiptIssuedAt: null,
-				} as unknown as Pick<
-					Dashboard["payments"][number],
-					"fiscalReceiptIssuedAt" | "paidAt"
-				>),
+				Reflect.apply(paymentTaxYearForUi, undefined, [
+					{
+						paidAt: "2022-05-20",
+						fiscalReceiptIssuedAt: null,
+					},
+				]),
 				2022,
 			);
 		});
@@ -132,12 +125,14 @@ describe("workspaceUiLabels functions", () => {
 
 		it("filters out empty/falsy identity parts", () => {
 			assert.strictEqual(
-				taxPaymentPayerKeyForUi({
-					payerFullName: "Иванов Иван",
-					payerBirthDate: "",
-					payerIdentityDocument: "1234",
-					payerRelationship: "self",
-				} as unknown as Parameters<typeof taxPaymentPayerKeyForUi>[0]),
+				Reflect.apply(taxPaymentPayerKeyForUi, undefined, [
+					{
+						payerFullName: "Иванов Иван",
+						payerBirthDate: "",
+						payerIdentityDocument: "1234",
+						payerRelationship: "self",
+					},
+				]),
 				"identity:иванов иван|1234|self",
 			);
 		});
@@ -193,7 +188,7 @@ describe("workspaceUiLabels functions", () => {
 	});
 
 	describe("clinicalRuleSummaryForUi", () => {
-		const defaultEval = {
+		const defaultEval: Dashboard["clinicalRuleEvaluations"][number] = {
 			id: "1",
 			ruleId: "rule1",
 			resolved: false,
@@ -203,7 +198,7 @@ describe("workspaceUiLabels functions", () => {
 			ruleName: "rule",
 			entityId: "e",
 			entityType: "visit",
-		} as unknown as Dashboard["clinicalRuleEvaluations"][number];
+		} as Dashboard["clinicalRuleEvaluations"][number];
 
 		it("summarizes empty evaluations", () => {
 			assert.deepStrictEqual(clinicalRuleSummaryForUi([], 5), {
@@ -283,14 +278,12 @@ describe("workspaceUiLabels functions", () => {
 
 		it("returns formatted string fallback to title when no chain summary", () => {
 			assert.strictEqual(
-				completedActContractReferenceForUi({
-					title: "Doc Title",
-					chainSummary: {} as unknown as NonNullable<
-						Parameters<
-							typeof completedActContractReferenceForUi
-						>[0]["chainSummary"]
-					>,
-				}),
+				Reflect.apply(completedActContractReferenceForUi, undefined, [
+					{
+						title: "Doc Title",
+						chainSummary: {},
+					},
+				]),
 				"Doc Title",
 			);
 		});

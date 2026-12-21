@@ -25,7 +25,7 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 
 	afterEach(() => {
 		LanP2PDispatcher.resetInstanceForTesting();
-		delete (globalThis as unknown as { BroadcastChannel?: unknown }).BroadcastChannel;
+		Reflect.deleteProperty(globalThis, "BroadcastChannel");
 	});
 
 
@@ -41,7 +41,7 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 				this.name = name;
 			}
 
-			public postMessage(data: any) {
+			public postMessage(data: unknown) {
 				// Relay to other instances
 				for (const l of listeners) {
 					if (l !== this.onmessage && this.onmessage) {
@@ -52,12 +52,17 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 			}
 
 			public close() {
-				const idx = listeners.indexOf(this.onmessage!);
+				if (!this.onmessage) return;
+				const idx = listeners.indexOf(this.onmessage);
 				if (idx >= 0) listeners.splice(idx, 1);
 			}
 		}
 
-		(globalThis as any).BroadcastChannel = MockBroadcastChannel;
+		Object.defineProperty(globalThis, "BroadcastChannel", {
+			value: MockBroadcastChannel,
+			configurable: true,
+			writable: true,
+		});
 
 		// Dispatcher 1: Doctor Tablet in Cabinet 1
 		const tabletDispatcher = new LanP2PDispatcher({
@@ -75,12 +80,17 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 			organizationId: "org-p2p-test-1",
 		});
 
-		let receivedChairEvent: LanChairStatusEvent | null = null;
-		let receivedEnvelope: LanP2PMessage<LanChairStatusEvent> | null = null;
+		const received: {
+			chairEvent: LanChairStatusEvent | null;
+			envelope: LanP2PMessage<LanChairStatusEvent> | null;
+		} = {
+			chairEvent: null,
+			envelope: null,
+		};
 
 		receptionDispatcher.onChairStatusChange((event, envelope) => {
-			receivedChairEvent = event;
-			receivedEnvelope = envelope;
+			received.chairEvent = event;
+			received.envelope = envelope;
 		});
 
 		// Doctor tablet changes chair status
@@ -99,10 +109,10 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 		// Simulate arrival on reception dispatcher
 		receptionDispatcher.handleIncomingRawMessage(sentMessage, "broadcast_channel");
 
-		assert.ok(receivedChairEvent);
-		assert.equal((receivedChairEvent as any).status, "ready_for_sanitization");
-		assert.equal((receivedChairEvent as any).cabinetNumber, "Кабинет 1");
-		assert.equal((receivedEnvelope as any)?.senderNodeId, "tablet-cab-1");
+		assert.ok(received.chairEvent);
+		assert.equal(received.chairEvent.status, "ready_for_sanitization");
+		assert.equal(received.chairEvent.cabinetNumber, "Кабинет 1");
+		assert.equal(received.envelope?.senderNodeId, "tablet-cab-1");
 	});
 
 	it("2. Assistant CITO emergency call triggers high-priority alert across workstations", async () => {
@@ -120,10 +130,10 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 			organizationId: "org-cito-1",
 		});
 
-		let receivedCito: LanAssistantCitoEvent | null = null;
+		const received: { cito: LanAssistantCitoEvent | null } = { cito: null };
 
 		dispatcherB.onAssistantCitoCall((event) => {
-			receivedCito = event;
+			received.cito = event;
 		});
 
 		const citoMessage = await dispatcherA.broadcastAssistantCitoCall({
@@ -140,10 +150,10 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 
 		dispatcherB.handleIncomingRawMessage(citoMessage, "websocket");
 
-		assert.ok(receivedCito);
-		assert.equal((receivedCito as any).urgency, "cito_emergency");
-		assert.equal((receivedCito as any).cabinetNumber, 3);
-		assert.equal((receivedCito as any).reason, "anesthesia_aid");
+		assert.ok(received.cito);
+		assert.equal(received.cito.urgency, "cito_emergency");
+		assert.equal(received.cito.cabinetNumber, 3);
+		assert.equal(received.cito.reason, "anesthesia_aid");
 	});
 
 	it("3. Doctor transfers invoice to Reception Cashier desk instantly with kopeck precision", async () => {
@@ -161,10 +171,10 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 			organizationId: "org-cashier-1",
 		});
 
-		let receivedInvoice: LanInvoiceTransferEvent | null = null;
+		const received: { invoice: LanInvoiceTransferEvent | null } = { invoice: null };
 
 		cashierPC.onInvoiceTransferredToCashier((event) => {
-			receivedInvoice = event;
+			received.invoice = event;
 		});
 
 		const invoiceMsg = await doctorTablet.broadcastInvoiceToCashier({
@@ -194,11 +204,11 @@ describe("LanP2PDispatcher — Instantaneous Clinical P2P Messaging & Multi-Tran
 
 		cashierPC.handleIncomingRawMessage(invoiceMsg, "websocket");
 
-		assert.ok(receivedInvoice);
-		assert.equal((receivedInvoice as any).totalAmountRub, 6700);
-		assert.equal((receivedInvoice as any).patientName, "Соколова Марина Юрьевна");
-		assert.equal((receivedInvoice as any).status, "waiting_payment");
-		assert.equal((receivedInvoice as any).items.length, 2);
+		assert.ok(received.invoice);
+		assert.equal(received.invoice.totalAmountRub, 6700);
+		assert.equal(received.invoice.patientName, "Соколова Марина Юрьевна");
+		assert.equal(received.invoice.status, "waiting_payment");
+		assert.equal(received.invoice.items.length, 2);
 	});
 
 	it("4. Deduplication: message delivered simultaneously via BroadcastChannel & WebSocket is processed exactly once", async () => {

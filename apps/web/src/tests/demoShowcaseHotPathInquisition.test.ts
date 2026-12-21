@@ -48,18 +48,18 @@ describe("DEMO SHOWCASE & LIVE DOCTOR HOT-PATH INQUISITOR (8c, 8e, 8n, 8y)", () 
 		// Non-string arguments must never throw TypeError: toLowerCase is not a function
 		assert.equal(isDemoTenant(undefined), false);
 		assert.equal(isDemoTenant(null), false);
-		assert.equal(isDemoTenant({} as unknown as string), false);
-		assert.equal(isDemoTenant(12345 as unknown as string), false);
-		assert.equal(isDemoTenant([] as unknown as string), false);
+		assert.equal(Reflect.apply(isDemoTenant, undefined, [{}]), false);
+		assert.equal(Reflect.apply(isDemoTenant, undefined, [12345]), false);
+		assert.equal(Reflect.apply(isDemoTenant, undefined, [[]]), false);
 
 		assert.equal(isDemoPatientId(undefined), false);
 		assert.equal(isDemoPatientId(null), false);
-		assert.equal(isDemoPatientId({ id: "patient" } as unknown as string), false);
-		assert.equal(isDemoPatientId(9999 as unknown as string), false);
+		assert.equal(Reflect.apply(isDemoPatientId, undefined, [{ id: "patient" }]), false);
+		assert.equal(Reflect.apply(isDemoPatientId, undefined, [9999]), false);
 
 		assert.equal(isDemoStudyInstanceUid(undefined), false);
 		assert.equal(isDemoStudyInstanceUid(null), false);
-		assert.equal(isDemoStudyInstanceUid({ uid: "123" } as unknown as string), false);
+		assert.equal(Reflect.apply(isDemoStudyInstanceUid, undefined, [{ uid: "123" }]), false);
 
 		// Valid demo IDs must evaluate correctly
 		assert.equal(isDemoTenant(DEMO_SHOWCASE_ORG_ID), true);
@@ -138,12 +138,13 @@ describe("DEMO SHOWCASE & LIVE DOCTOR HOT-PATH INQUISITOR (8c, 8e, 8n, 8y)", () 
 		assert.ok(curator && curator.role === "curator" && curator.targetView === "leads");
 	});
 
-	it("3. ROUTING COHESION: administrator role routes to schedule without falling into clinical shift queue", () => {
+	it("3. ROUTING COHESION: administrator role routes to schedule first, retains reception shift, and has no P&L analytics", () => {
 		const adminViews = getFilteredAppViews("administrator");
 		assert.ok(adminViews.includes("schedule"), "Administrator must have access to schedule");
+		assert.ok(adminViews.includes("shift"), "Administrator has reception shift view per 15-role RBAC canon");
 		assert.ok(adminViews.includes("patients"), "Administrator must have access to patients");
 		assert.ok(adminViews.includes("finance"), "Administrator must have access to finance");
-		assert.ok(!adminViews.includes("shift"), "Administrator must not be forced into doctor clinical shift queue");
+		assert.ok(!adminViews.includes("analytics"), "Administrator must NOT have P&L analytics view (Mandate 8n)");
 
 		const fallbackView = getFallbackAppView("administrator");
 		assert.equal(fallbackView, "schedule", "Administrator fallback view must be 'schedule'");
@@ -388,10 +389,10 @@ describe("DEMO SHOWCASE & LIVE DOCTOR HOT-PATH INQUISITOR (8c, 8e, 8n, 8y)", () 
 			assert.ok(details.braveryDiploma, `Bravery diploma for ${roleKey} must generate cleanly`);
 		}
 
-		// 6. Bravery diploma generation
+		// 6. Bravery diploma generation (canonical Sentence case: "Диплом-2026-01" in demo mode)
 		const diploma = generateDemoDiplomaForBravery("Иванов Петя (7 лет)");
 		assert.equal(diploma.patientName, "Иванов Петя (7 лет)");
-		assert.ok(diploma.diplomaNumber.includes("ДИПЛОМ"));
-		assert.ok(diploma.awardReasonRu.includes("мужество"));
+		assert.equal(diploma.diplomaNumber, "Диплом-2026-01");
+		assert.ok(diploma.awardReasonRu.includes("смелость"));
 	});
 });

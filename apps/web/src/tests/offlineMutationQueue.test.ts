@@ -58,7 +58,15 @@ import {
 interface MockStoreData {
 	keyPath: string;
 	indexes: Map<string, string>;
-	records: Map<string, any>;
+	records: Map<string, Record<string, unknown>>;
+}
+
+interface MockIdbReq {
+	result?: unknown;
+	error?: unknown;
+	onsuccess?: (() => void) | null;
+	onerror?: (() => void) | null;
+	onupgradeneeded?: (() => void) | null;
 }
 
 class MockIDBTransaction {
@@ -66,7 +74,7 @@ class MockIDBTransaction {
 	mode: string;
 	activeRequests = 0;
 	oncomplete: (() => void) | null = null;
-	onerror: ((err?: any) => void) | null = null;
+	onerror: ((err?: unknown) => void) | null = null;
 
 	constructor(db: MockIDBDatabase, mode: string) {
 		this.db = db;
@@ -86,7 +94,7 @@ class MockIDBTransaction {
 		const store = this.db.stores.get(storeName);
 		if (!store) throw new Error(`Store ${storeName} not found`);
 
-		const wrap = (req: any, op: () => void) => {
+		const wrap = (req: MockIdbReq, op: () => void) => {
 			this.activeRequests++;
 			setTimeout(() => {
 				try {
@@ -103,22 +111,22 @@ class MockIDBTransaction {
 		};
 
 		return {
-			put: (value: any) => {
-				const key = value[store.keyPath];
-				const req: any = { result: key };
+			put: (value: Record<string, unknown>) => {
+				const key = String(value[store.keyPath]);
+				const req: MockIdbReq = { result: key };
 				return wrap(req, () => {
 					store.records.set(key, JSON.parse(JSON.stringify(value)));
 				});
 			},
 			get: (key: string) => {
-				const req: any = {};
+				const req: MockIdbReq = {};
 				return wrap(req, () => {
 					const record = store.records.get(key);
 					req.result = record ? JSON.parse(JSON.stringify(record)) : undefined;
 				});
 			},
 			getAll: () => {
-				const req: any = {};
+				const req: MockIdbReq = {};
 				return wrap(req, () => {
 					req.result = Array.from(store.records.values()).map((r) =>
 						JSON.parse(JSON.stringify(r)),
@@ -126,13 +134,13 @@ class MockIDBTransaction {
 				});
 			},
 			delete: (key: string) => {
-				const req: any = { result: undefined };
+				const req: MockIdbReq = { result: undefined };
 				return wrap(req, () => {
 					store.records.delete(key);
 				});
 			},
 			count: () => {
-				const req: any = {};
+				const req: MockIdbReq = {};
 				return wrap(req, () => {
 					req.result = store.records.size;
 				});
@@ -187,7 +195,7 @@ function setupMockIndexedDb() {
 
 	const mockIndexedDb = {
 		open: (name: string, version: number) => {
-			const req: any = {};
+			const req: MockIdbReq = {};
 			setTimeout(() => {
 				if (!currentDb || currentDb.version !== version) {
 					currentDb = new MockIDBDatabase(name, version);
@@ -246,7 +254,7 @@ describe("Offline Mutation Queue Engine (IndexedDB Outbox)", () => {
 		if (originalWindowDesc) {
 			Object.defineProperty(globalThis, "window", originalWindowDesc);
 		} else {
-			delete (globalThis as any).window;
+			Reflect.deleteProperty(globalThis, "window");
 		}
 	});
 
@@ -519,7 +527,7 @@ describe("Offline Queue LocalStorage Fallback (IndexedDB blocked / private brows
 		if (originalWindowDesc) {
 			Object.defineProperty(globalThis, "window", originalWindowDesc);
 		} else {
-			delete (globalThis as any).window;
+			Reflect.deleteProperty(globalThis, "window");
 		}
 	});
 
@@ -603,13 +611,13 @@ describe("Network Connectivity & RTT Monitor", () => {
 	afterEach(() => {
 		resetOfflineDbConnection();
 		if (originalWindowDesc) Object.defineProperty(globalThis, "window", originalWindowDesc);
-		else delete (globalThis as any).window;
+		else Reflect.deleteProperty(globalThis, "window");
 
 		if (originalNavigatorDesc) Object.defineProperty(globalThis, "navigator", originalNavigatorDesc);
-		else delete (globalThis as any).navigator;
+		else Reflect.deleteProperty(globalThis, "navigator");
 
 		if (originalFetchDesc) Object.defineProperty(globalThis, "fetch", originalFetchDesc);
-		else delete (globalThis as any).fetch;
+		else Reflect.deleteProperty(globalThis, "fetch");
 	});
 
 	test("1. isLocalOrLanHostname: classifies LAN and local addresses correctly", () => {
@@ -771,11 +779,14 @@ describe("Network Connectivity & RTT Monitor", () => {
 		assert.strictEqual(pendingBefore.length, 2);
 
 		let receivedBatchCount = 0;
-		const mockDrainFetch = async (
+		const mockDrainFetch: typeof fetch = async (
 			_url: string | URL | Request,
 			init?: RequestInit,
 		): Promise<Response> => {
-			const body = JSON.parse(String(init?.body || "{}"));
+			const body = JSON.parse(String(init?.body || "{}")) as {
+				syncBatchId?: string;
+				mutations: Array<{ mutationId: string; idempotencyKey: string; entityKind: string; entityId: string }>;
+			};
 			receivedBatchCount = body.mutations?.length || 0;
 
 			return new Response(
@@ -786,7 +797,7 @@ describe("Network Connectivity & RTT Monitor", () => {
 					duplicateCount: 0,
 					mergedCount: 0,
 					rejectedCount: 0,
-					results: body.mutations.map((m: any) => ({
+					results: body.mutations.map((m) => ({
 						mutationId: m.mutationId,
 						idempotencyKey: m.idempotencyKey,
 						status: "applied",
@@ -803,7 +814,7 @@ describe("Network Connectivity & RTT Monitor", () => {
 		// Drain on network recovery
 		const drainRes = await offlineSyncService.drainOutbox({
 			organizationId: "org-drain",
-			fetchImpl: mockDrainFetch as unknown as typeof fetch,
+			fetchImpl: mockDrainFetch,
 		});
 
 		assert.strictEqual(drainRes.appliedCount, 2);

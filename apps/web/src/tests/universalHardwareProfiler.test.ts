@@ -62,7 +62,7 @@ function createMockHtmlElement(): HTMLElement {
 	const attrs = new Map<string, string>();
 	const classes = new Set<string>();
 
-	return {
+	const el = {
 		setAttribute(name: string, val: string) {
 			attrs.set(name, String(val));
 		},
@@ -87,12 +87,13 @@ function createMockHtmlElement(): HTMLElement {
 			},
 		},
 		style: {},
-	} as unknown as HTMLElement;
+	};
+	return el as HTMLElement;
 }
 
 const originalNavigatorDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 
-function setMockNavigator(mock: any) {
+function setMockNavigator(mock: unknown) {
 	Object.defineProperty(globalThis, "navigator", {
 		value: mock,
 		configurable: true,
@@ -105,24 +106,32 @@ function restoreNavigator() {
 	if (originalNavigatorDesc) {
 		Object.defineProperty(globalThis, "navigator", originalNavigatorDesc);
 	} else {
-		delete (globalThis as any).navigator;
+		Reflect.deleteProperty(globalThis, "navigator");
 	}
 }
 
-function setMockWindow(mock: any) {
-	(globalThis as any).window = mock;
+function setMockWindow(mock: unknown) {
+	Object.defineProperty(globalThis, "window", {
+		value: mock,
+		configurable: true,
+		writable: true,
+	});
 }
 
 function restoreWindow() {
-	delete (globalThis as any).window;
+	Reflect.deleteProperty(globalThis, "window");
 }
 
-function setMockDocument(mock: any) {
-	(globalThis as any).document = mock;
+function setMockDocument(mock: unknown) {
+	Object.defineProperty(globalThis, "document", {
+		value: mock,
+		configurable: true,
+		writable: true,
+	});
 }
 
 function restoreDocument() {
-	delete (globalThis as any).document;
+	Reflect.deleteProperty(globalThis, "document");
 }
 
 describe("Universal Hardware Profiler — Inquisitor Unit Test Suite", () => {

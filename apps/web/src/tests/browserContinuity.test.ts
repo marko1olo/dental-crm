@@ -46,8 +46,7 @@ describe("inspectBrowserContinuity", () => {
 			if (originalWindowDescriptor) {
 				Object.defineProperty(globalThis, "window", originalWindowDescriptor);
 			} else {
-				// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-				delete (globalThis as any).window;
+				Reflect.deleteProperty(globalThis, "window");
 			}
 			if (originalNavigatorDescriptor) {
 				Object.defineProperty(
@@ -56,8 +55,7 @@ describe("inspectBrowserContinuity", () => {
 					originalNavigatorDescriptor,
 				);
 			} else {
-				// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-				delete (globalThis as any).navigator;
+				Reflect.deleteProperty(globalThis, "navigator");
 			}
 		}
 	});
@@ -107,8 +105,7 @@ describe("formatByteSize", () => {
 	test('returns "н/д" for non-numbers, null, and undefined', () => {
 		assert.strictEqual(formatByteSize(null), "н/д");
 		assert.strictEqual(formatByteSize(undefined), "н/д");
-		// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		assert.strictEqual(formatByteSize("100" as any), "н/д");
+		assert.strictEqual(Reflect.apply(formatByteSize, undefined, ["100"]), "н/д");
 	});
 
 	test('returns "н/д" for non-finite numbers', () => {
@@ -156,30 +153,39 @@ describe("formatByteSize", () => {
 });
 
 describe("browserIndexedDbWritable", () => {
-	const originalWindow = global.window;
+	const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+
+	const setMockWindow = (value: unknown): void => {
+		Object.defineProperty(globalThis, "window", {
+			value,
+			configurable: true,
+			writable: true,
+		});
+	};
 
 	afterEach(() => {
-		global.window = originalWindow;
+		if (originalWindowDescriptor) {
+			Object.defineProperty(globalThis, "window", originalWindowDescriptor);
+		} else {
+			Reflect.deleteProperty(globalThis, "window");
+		}
 	});
 
 	test("returns false when window is undefined", async () => {
-		// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		global.window = undefined as any;
+		setMockWindow(undefined);
 		assert.strictEqual(await browserIndexedDbWritable(), false);
 	});
 
 	test("returns false when indexedDB is not in window", async () => {
-		// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		global.window = {} as any;
+		setMockWindow({});
 		assert.strictEqual(await browserIndexedDbWritable(), false);
 	});
 
 	test("returns false when indexedDB open triggers onerror", async () => {
-		global.window = {
+		setMockWindow({
 			indexedDB: {
 				open: (_name: string, _version: number) => {
-					// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-					const request: any = {};
+					const request: { onerror?: (() => void) | null; error?: Error } = {};
 					setTimeout(() => {
 						if (request.onerror) {
 							request.error = new Error("Simulated IndexedDB error");
@@ -189,18 +195,19 @@ describe("browserIndexedDbWritable", () => {
 					return request;
 				},
 			},
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		} as any;
+		});
 
 		assert.strictEqual(await browserIndexedDbWritable(), false);
 	});
 
 	test("returns true when indexedDB operations succeed", async () => {
-		global.window = {
+		setMockWindow({
 			indexedDB: {
 				open: (_name: string, _version: number) => {
-					// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-					const request: any = {};
+					const request: {
+						onsuccess?: (() => void) | null;
+						result?: { close: () => void };
+					} = {};
 					setTimeout(() => {
 						if (request.onsuccess) {
 							request.result = {
@@ -213,8 +220,7 @@ describe("browserIndexedDbWritable", () => {
 				},
 				deleteDatabase: (_name: string) => {},
 			},
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		} as any;
+		});
 
 		const result = await browserIndexedDbWritable();
 		assert.strictEqual(result, true);

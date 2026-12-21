@@ -12,7 +12,54 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Appointment, Dashboard, Patient } from "@dental/shared";
+import type { Appointment, Patient } from "@dental/shared";
+import type { CompileRemindersOptions, TomorrowRemindersSummary } from "../components/schedule/tomorrowRemindersEngine/types";
+
+function makePatientFixture(
+	overrides: Partial<Patient> & Pick<Patient, "id" | "fullName" | "phone">,
+): Patient {
+	return {
+		organizationId: "org-test-1",
+		status: "active",
+		birthDate: null,
+		gender: null,
+		email: null,
+		notes: null,
+		administrativeProfile: null,
+		balanceRub: 0,
+		balanceKopecks: 0,
+		createdAt: "2026-08-26T00:00:00.000Z",
+		updatedAt: "2026-08-26T00:00:00.000Z",
+		...overrides,
+	};
+}
+
+function makeAppointmentFixture(
+	overrides: Partial<Appointment> & Pick<Appointment, "id" | "patientId" | "startsAt" | "endsAt" | "status">,
+): Appointment {
+	return {
+		organizationId: "org-test-1",
+		doctorUserId: null,
+		chairId: null,
+		reason: null,
+		comment: null,
+		...overrides,
+	};
+}
+
+function compileFixtureReminders(
+	dashboard: object,
+	targetDateIso?: string,
+	options?: CompileRemindersOptions,
+): TomorrowRemindersSummary {
+	const result: unknown = Reflect.apply(compileTomorrowReminders, undefined, [
+		dashboard,
+		targetDateIso,
+		options,
+	]);
+	assert.ok(result && typeof result === "object", "compileTomorrowReminders must return summary object");
+	return result as TomorrowRemindersSummary;
+}
 import {
 	buildAppointmentActionLinks,
 	buildSmsUrl,
@@ -31,7 +78,7 @@ import {
 describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => {
 	const mockTomorrowIso = "2026-08-27";
 
-	const mockDashboard: Dashboard = {
+	const mockDashboard = {
 		clinicSettings: {
 			profile: {
 				name: "Стоматологическая клиника «ДЕНТЕ Элит»",
@@ -61,31 +108,33 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 			],
 		},
 		patients: [
-			{
-				id: "pat-1",
-				fullName: "Смирнова Анна Сергеевна",
-				phone: "+7 (916) 111-22-33",
-				telegram: "anna_smirnova_tg",
-				allergies: "Аллергия на пенициллин",
-			} as unknown as Patient,
-			{
+			Object.assign(
+				makePatientFixture({
+					id: "pat-1",
+					fullName: "Смирнова Анна Сергеевна",
+					phone: "+7 (916) 111-22-33",
+					allergies: "Аллергия на пенициллин",
+				}),
+				{ telegram: "anna_smirnova_tg" },
+			),
+			makePatientFixture({
 				id: "pat-2",
 				fullName: "Кузнецов Дмитрий Павлович",
 				phone: "+7 (925) 222-33-44",
-			} as unknown as Patient,
-			{
+			}),
+			makePatientFixture({
 				id: "pat-3",
 				fullName: "Сидоров Олег Николаевич",
 				phone: null,
-			} as unknown as Patient,
-			{
+			}),
+			makePatientFixture({
 				id: "pat-4",
 				fullName: "Васильев Игорь Михайлович",
 				phone: "+7 (903) 555-66-77",
-			} as unknown as Patient,
+			}),
 		],
 		appointments: [
-			{
+			makeAppointmentFixture({
 				id: "appt-1",
 				patientId: "pat-1",
 				doctorUserId: "doc-1",
@@ -94,8 +143,8 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 				endsAt: "2026-08-27T11:00:00.000Z",
 				status: "planned",
 				reason: "Лечение пульпита 16 зуба",
-			} as unknown as Appointment,
-			{
+			}),
+			makeAppointmentFixture({
 				id: "appt-2",
 				patientId: "pat-2",
 				doctorUserId: "doc-2",
@@ -104,8 +153,8 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 				endsAt: "2026-08-27T15:30:00.000Z",
 				status: "confirmed",
 				reason: "Удаление ретинированного зуба 38 (хирургия)",
-			} as unknown as Appointment,
-			{
+			}),
+			makeAppointmentFixture({
 				id: "appt-3",
 				patientId: "pat-3",
 				doctorUserId: "doc-1",
@@ -114,8 +163,8 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 				endsAt: "2026-08-27T16:30:00.000Z",
 				status: "planned",
 				reason: "Консультация",
-			} as unknown as Appointment,
-			{
+			}),
+			makeAppointmentFixture({
 				id: "appt-4-cito",
 				patientId: "pat-4",
 				doctorUserId: "doc-2",
@@ -125,9 +174,9 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 				status: "planned",
 				reason: "CITO Острая боль в области зуба 46",
 				isCito: true,
-			} as unknown as Appointment,
+			}),
 		],
-	} as unknown as Dashboard;
+	};
 
 	// ── 1. MULTI-CHANNEL WATERFALL RESOLUTION ─────────────────────────────────
 
@@ -196,7 +245,7 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 
 	test("4.1. compileTomorrowReminders aggregates full reminder payload with clinical prep", () => {
 		const dayTime = new Date("2026-08-26T12:00:00+03:00");
-		const summary = compileTomorrowReminders(mockDashboard, mockTomorrowIso, {
+		const summary = compileFixtureReminders(mockDashboard, mockTomorrowIso, {
 			now: dayTime,
 			baseUrl: "https://clinic.dente.ru",
 		});
@@ -237,7 +286,7 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 
 	test("5.1. dispatchBatchReminders calls /api/schedule/tomorrow-reminders/dispatch with Idempotency-Key and respects quiet hours and contacts", async () => {
 		const nightTime = new Date("2026-08-26T23:00:00+03:00");
-		const summary = compileTomorrowReminders(mockDashboard, mockTomorrowIso, {
+		const summary = compileFixtureReminders(mockDashboard, mockTomorrowIso, {
 			now: nightTime,
 		});
 
@@ -283,7 +332,7 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 	});
 
 	test("5.2. dispatchBatchReminders never counts failed/non-OK responses as dispatched", async () => {
-		const summary = compileTomorrowReminders(mockDashboard, mockTomorrowIso);
+		const summary = compileFixtureReminders(mockDashboard, mockTomorrowIso);
 		const originalFetch = globalThis.fetch;
 		globalThis.fetch = (async () => {
 			return new Response(
@@ -306,7 +355,7 @@ describe("TOMORROW REMINDERS DISPATCHER & MULTI-CHANNEL WATERFALL SUITE", () => 
 	// ── 6. CLIPBOARD BUFFER FORMATTING ────────────────────────────────────────
 
 	test("6.1. formatAllRemindersClipboardBuffer builds complete multi-channel text for registrar", () => {
-		const summary = compileTomorrowReminders(mockDashboard, mockTomorrowIso);
+		const summary = compileFixtureReminders(mockDashboard, mockTomorrowIso);
 		const buffer = formatAllRemindersClipboardBuffer(summary);
 
 		assert.ok(buffer.includes("НАПОМИНАНИЯ НА"));

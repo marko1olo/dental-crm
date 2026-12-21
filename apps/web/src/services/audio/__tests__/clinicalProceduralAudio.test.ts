@@ -115,12 +115,17 @@ class MockAudioContext {
 		return gain;
 	}
 
-	createBiquadFilter(): any {
+	createBiquadFilter(): {
+		type: BiquadFilterType;
+		frequency: MockAudioParam;
+		Q: MockAudioParam;
+		connect: <T>(dst: T) => T;
+	} {
 		return {
 			type: "lowpass",
 			frequency: new MockAudioParam(1200),
 			Q: new MockAudioParam(1),
-			connect: (dst: any) => dst,
+			connect: <T>(dst: T) => dst,
 		};
 	}
 
@@ -146,32 +151,44 @@ const localStorageMock = {
 	clear: () => mockStorage.clear(),
 };
 
+function setGlobalProp(key: PropertyKey, value: unknown): void {
+	Object.defineProperty(globalThis, key, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+}
+
 function setupAudioEnv(): MockAudioContext {
 	mockStorage.clear();
 	clearInMemoryStorageCache();
 	const mockCtx = new MockAudioContext();
 
-	(globalThis as any).window = globalThis;
-	(globalThis as any).AudioContext = function () {
+	setGlobalProp("window", globalThis);
+	setGlobalProp("AudioContext", function () {
 		return mockCtx;
-	};
-	(globalThis as any).localStorage = localStorageMock;
-	(globalThis as any).dispatchEvent = () => true;
-	(globalThis as any).CustomEvent = class CustomEvent {
-		constructor(public type: string, public init?: any) {}
-	};
-	try {
+	});
+	setGlobalProp("localStorage", localStorageMock);
+	setGlobalProp("dispatchEvent", () => true);
+	setGlobalProp(
+		"CustomEvent",
+		class CustomEvent {
+			constructor(public type: string, public init?: unknown) {}
+		},
+	);
+	const navDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+	if (!navDesc || navDesc.configurable) {
 		Object.defineProperty(globalThis, "navigator", {
 			value: { vibrate: () => true },
 			configurable: true,
 			writable: true,
 		});
-	} catch {
-		try {
-			(globalThis.navigator as any).vibrate = () => true;
-		} catch {
-			// Ignore if read-only
-		}
+	} else if (typeof globalThis.navigator === "object" && globalThis.navigator !== null) {
+		Object.defineProperty(globalThis.navigator, "vibrate", {
+			value: () => true,
+			configurable: true,
+			writable: true,
+		});
 	}
 
 	ClinicalProceduralAudioEngine.resetInstance();

@@ -63,6 +63,15 @@ describe("Safari Audio Autoplay & Lazy Initialization Law", () => {
 });
 
 describe("Keyboard Ergonomics, Escape & Focus Trap (A11y)", () => {
+	function callTrapTabKey(
+		event: { key: string; shiftKey: boolean; preventDefault: () => void },
+		container: { querySelectorAll: () => unknown[]; contains: (el: unknown) => boolean },
+		activeElement: { focus?: () => void; offsetParent?: object } | null,
+	): boolean {
+		const res: unknown = Reflect.apply(trapTabKey, undefined, [event, container, activeElement]);
+		return Boolean(res);
+	}
+
 	test("trapTabKey — Игнорирует любые клавиши кроме Tab", () => {
 		let prevented = false;
 		const fakeEvent = {
@@ -77,9 +86,9 @@ describe("Keyboard Ergonomics, Escape & Focus Trap (A11y)", () => {
 		const mockContainer = {
 			querySelectorAll: () => [],
 			contains: () => true,
-		} as unknown as HTMLElement;
+		};
 
-		const trapped = trapTabKey(fakeEvent, mockContainer, null);
+		const trapped = callTrapTabKey(fakeEvent, mockContainer, null);
 		assert.equal(trapped, false);
 		assert.equal(prevented, false);
 	});
@@ -102,22 +111,22 @@ describe("Keyboard Ergonomics, Escape & Focus Trap (A11y)", () => {
 				firstFocused = true;
 			},
 			offsetParent: {},
-		} as unknown as HTMLElement;
+		};
 
 		const lastEl = {
 			focus: () => {
 				lastFocused = true;
 			},
 			offsetParent: {},
-		} as unknown as HTMLElement;
+		};
 
 		const mockContainer = {
 			querySelectorAll: () => [firstEl, lastEl],
 			contains: () => true,
-		} as unknown as HTMLElement;
+		};
 
 		// Активный элемент — последний -> Tab должен перевести фокус на первый
-		const trapped = trapTabKey(fakeEvent, mockContainer, lastEl);
+		const trapped = callTrapTabKey(fakeEvent, mockContainer, lastEl);
 		assert.equal(trapped, true);
 		assert.equal(prevented, true);
 		assert.equal(firstFocused, true);
@@ -142,22 +151,22 @@ describe("Keyboard Ergonomics, Escape & Focus Trap (A11y)", () => {
 				firstFocused = true;
 			},
 			offsetParent: {},
-		} as unknown as HTMLElement;
+		};
 
 		const lastEl = {
 			focus: () => {
 				lastFocused = true;
 			},
 			offsetParent: {},
-		} as unknown as HTMLElement;
+		};
 
 		const mockContainer = {
 			querySelectorAll: () => [firstEl, lastEl],
 			contains: () => true,
-		} as unknown as HTMLElement;
+		};
 
 		// Активный элемент — первый -> Shift+Tab должен перевести фокус на последний
-		const trapped = trapTabKey(fakeEvent, mockContainer, firstEl);
+		const trapped = callTrapTabKey(fakeEvent, mockContainer, firstEl);
 		assert.equal(trapped, true);
 		assert.equal(prevented, true);
 		assert.equal(lastFocused, true);
@@ -180,17 +189,17 @@ describe("Keyboard Ergonomics, Escape & Focus Trap (A11y)", () => {
 				firstFocused = true;
 			},
 			offsetParent: {},
-		} as unknown as HTMLElement;
+		};
 
-		const outsideEl = {} as HTMLElement;
+		const outsideEl = {};
 
 		const mockContainer = {
 			querySelectorAll: () => [firstEl],
-			contains: (el: any) => el === firstEl,
-		} as unknown as HTMLElement;
+			contains: (el: unknown) => el === firstEl,
+		};
 
 		// Активный элемент снаружи контейнера
-		const trapped = trapTabKey(fakeEvent, mockContainer, outsideEl);
+		const trapped = callTrapTabKey(fakeEvent, mockContainer, outsideEl);
 		assert.equal(trapped, true);
 		assert.equal(prevented, true);
 		assert.equal(firstFocused, true);

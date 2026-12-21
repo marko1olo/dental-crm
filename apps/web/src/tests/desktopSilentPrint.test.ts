@@ -22,10 +22,18 @@ import {
 	isTabletDevice,
 } from "../native/mobileBridge";
 
+function setMockWindow(value: Record<string, unknown>): void {
+	Object.defineProperty(globalThis, "window", {
+		value,
+		configurable: true,
+		writable: true,
+	});
+}
+
 test("Desktop Silent Thermal Printing & Multi-Platform Form Factors Suite", async (t) => {
 	t.afterEach(() => {
 		// Clean up window mock
-		delete (globalThis as { window?: unknown }).window;
+		Reflect.deleteProperty(globalThis, "window");
 	});
 
 	await t.test("1. listDesktopPrinters: enumerates printers and detects thermal models", async () => {
@@ -40,9 +48,7 @@ test("Desktop Silent Thermal Printing & Multi-Platform Form Factors Suite", asyn
 			],
 		};
 
-		globalThis.window = {
-			denteDesktopNative: mockNative as DesktopNativeApi,
-		} as unknown as Window & typeof globalThis;
+		setMockWindow({ denteDesktopNative: mockNative });
 
 		const printers = await listDesktopPrinters();
 		assert.equal(printers.length, 3);
@@ -70,9 +76,7 @@ test("Desktop Silent Thermal Printing & Multi-Platform Form Factors Suite", asyn
 			},
 		};
 
-		globalThis.window = {
-			denteDesktopNative: mockNative as DesktopNativeApi,
-		} as unknown as Window & typeof globalThis;
+		setMockWindow({ denteDesktopNative: mockNative });
 
 		const res = await printDesktopThermalLabel({
 			printerName: "Xprinter XP-365B (Thermal)",
@@ -100,9 +104,7 @@ test("Desktop Silent Thermal Printing & Multi-Platform Form Factors Suite", asyn
 			}),
 		};
 
-		globalThis.window = {
-			denteDesktopNative: mockNative as DesktopNativeApi,
-		} as unknown as Window & typeof globalThis;
+		setMockWindow({ denteDesktopNative: mockNative });
 
 		assert.equal(detectRuntimePlatform(), "desktop_win");
 
@@ -131,9 +133,7 @@ test("Desktop Silent Thermal Printing & Multi-Platform Form Factors Suite", asyn
 			}),
 		};
 
-		globalThis.window = {
-			denteDesktopNative: mockNative as DesktopNativeApi,
-		} as unknown as Window & typeof globalThis;
+		setMockWindow({ denteDesktopNative: mockNative });
 
 		const res = await dispatchEscPosReceiptPrint({
 			host: "192.168.1.200",
@@ -152,30 +152,30 @@ test("Desktop Silent Thermal Printing & Multi-Platform Form Factors Suite", asyn
 
 	await t.test("5. Device form factor detection: distinguishes tablet vs phone vs desktop", () => {
 		// Mock desktop viewport
-		globalThis.window = {
+		setMockWindow({
 			innerWidth: 1440,
 			navigator: { maxTouchPoints: 0 },
-		} as unknown as Window & typeof globalThis;
+		});
 
 		assert.equal(getDeviceFormFactor(), "desktop");
 		assert.equal(isTabletDevice(), false);
 		assert.equal(isMobileSmartphone(), false);
 
 		// Mock tablet viewport (e.g. iPad 1024x768 with touch)
-		globalThis.window = {
+		setMockWindow({
 			innerWidth: 1024,
 			navigator: { maxTouchPoints: 5 },
-		} as unknown as Window & typeof globalThis;
+		});
 
 		assert.equal(getDeviceFormFactor(), "tablet");
 		assert.equal(isTabletDevice(), true);
 		assert.equal(isMobileSmartphone(), false);
 
 		// Mock phone viewport (e.g. iPhone 390x844 with touch)
-		globalThis.window = {
+		setMockWindow({
 			innerWidth: 390,
 			navigator: { maxTouchPoints: 5 },
-		} as unknown as Window & typeof globalThis;
+		});
 
 		assert.equal(getDeviceFormFactor(), "phone");
 		assert.equal(isTabletDevice(), false);
