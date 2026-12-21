@@ -21,39 +21,41 @@ export function IntakeCockpitHeader({
 	onEmergencyIntake,
 }: IntakeCockpitHeaderProps) {
 	return (
-		<header className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs">
-			<div className="flex items-center gap-3">
-				<div className="w-11 h-11 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+		<header className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3 p-2.5 sm:p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs">
+			<div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+				<div className="hidden sm:flex w-11 h-11 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 items-center justify-center shrink-0">
 					<UserCheck size={24} />
 				</div>
-				<div>
+				<div className="min-w-0">
 					<div className="flex items-center gap-2">
-						<h1 className="m-0 text-base sm:text-lg font-bold text-[var(--ink)]">
-							Клинический приём пациентов
+						<h1 className="m-0 text-sm sm:text-lg font-bold text-[var(--ink)] leading-tight truncate">
+							Приём пациентов
 						</h1>
-						<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]">
+						<span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] shrink-0">
 							Медицинская карта
 						</span>
 					</div>
-					<p className="m-0 text-xs text-[var(--muted)]">
+					<p className="hidden sm:block m-0 text-xs text-[var(--muted)]">
 						{activeDoctor?.fullName
 							? `Дежурный врач: ${activeDoctor.fullName}`
-							: "Выберите пациента из очереди смены или найдите карту в архиве"}
+							: "Выберите пациента из очереди смены или найдите карту в картотеке"}
 					</p>
 				</div>
 			</div>
 
 			{/* Быстрые действия дежурного врача */}
-			<div className="flex items-center gap-2 flex-wrap">
+			<div className="flex items-center gap-2 flex-nowrap sm:flex-wrap w-full sm:w-auto">
 				{hasAppointments && (
 					<DenteButton
 						type="button"
 						variant="primary"
 						onClick={onStartNextInQueue}
 						id="btn-intake-start-next"
+						className="flex-1 sm:flex-initial max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs max-md:gap-1.5 whitespace-nowrap"
 						leftIcon={<Play className="w-4 h-4 shrink-0" fill="currentColor" />}
 					>
-						<span>Пригласить следующего</span>
+						<span className="hidden sm:inline">Пригласить следующего</span>
+						<span className="sm:hidden">Пригласить</span>
 					</DenteButton>
 				)}
 
@@ -61,27 +63,36 @@ export function IntakeCockpitHeader({
 					type="button"
 					variant="secondary"
 					onClick={onToggleChairsideTriage}
-					className={
+					className={`flex-1 sm:flex-initial max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs max-md:gap-1.5 whitespace-nowrap ${
 						isChairsideTriageOpen
 							? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
 							: ""
-					}
+					}`}
 					data-testid="btn-toggle-chairside-triage"
 					leftIcon={<HeartPulse className="w-4 h-4 shrink-0" />}
 				>
-					<span>{isChairsideTriageOpen ? "Скрыть триаж" : "Триаж: АД и аллергии"}</span>
+					<span className="hidden sm:inline">
+						{isChairsideTriageOpen ? "Скрыть триаж" : "Триаж: АД и аллергии"}
+					</span>
+					<span className="sm:hidden">
+						{isChairsideTriageOpen ? "Скрыть" : "Триаж"}
+					</span>
 				</DenteButton>
 
 				{onEmergencyIntake && (
 					<DenteButton
 						type="button"
-						variant="destructive-ghost"
+						variant={hasAppointments ? "destructive-ghost" : "primary"}
 						onClick={onEmergencyIntake}
-						className="border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20"
+						className={`flex-1 sm:flex-initial max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 max-md:text-xs max-md:gap-1.5 whitespace-nowrap ${
+							hasAppointments
+								? "border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20"
+								: ""
+						}`}
 						data-testid="btn-intake-cito-emergency"
 						leftIcon={<UserPlus className="w-4 h-4 shrink-0" />}
 					>
-						<span>Острая боль (CITO)</span>
+						<span>Острая боль</span>
 					</DenteButton>
 				)}
 			</div>

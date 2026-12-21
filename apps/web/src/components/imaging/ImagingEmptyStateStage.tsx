@@ -48,39 +48,38 @@ export function ImagingEmptyStateStage({
 
 	return (
 		<div
-			className={`imaging-empty-state-stage w-full h-full min-h-[460px] flex-1 flex flex-col items-center justify-center p-6 sm:p-10 rounded-xl border-2 transition-all select-none ${
+			className={`imaging-empty-state-stage w-full h-full min-h-[520px] flex-1 flex flex-col items-center justify-center px-6 py-12 sm:px-12 rounded-2xl border transition-colors select-none ${
 				isDragging
-					? "border-[var(--primary)] bg-[var(--primary-soft,rgba(13,148,136,0.1))] shadow-lg scale-[0.99]"
-					: "border-dashed border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--primary)]/50"
+					? "border-[var(--primary)] bg-[var(--primary-soft,rgba(13,148,136,0.1))] shadow-md"
+					: "border-dashed border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)]/50"
 			}`}
 			data-testid="imaging-empty-state-stage"
 			onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }}
 			onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }}
 			onDrop={handleDrop}
-			style={{ minHeight: "460px" }}
+			style={{ minHeight: "520px" }}
 		>
-			<div className="flex flex-col items-center max-w-md text-center gap-3.5">
-				<div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-xs">
+			<div className="flex flex-col items-center max-w-xl text-center gap-4">
+				<div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)]">
 					<Film className="w-8 h-8 text-[var(--primary)]" aria-hidden="true" />
 					<div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--primary)] text-white shadow-xs">
 						<Scan size={12} aria-hidden="true" />
 					</div>
 				</div>
 
-				<div className="space-y-1">
-					<h3 className="text-base sm:text-lg font-bold text-[var(--ink)] tracking-tight">
-						У выбранного пациента нет рентгеновских снимков
+				<div className="space-y-1.5">
+					<h3 className="text-lg font-bold text-[var(--ink)] tracking-tight">
+						{patientName ? "У пациента пока нет снимков" : "Пациент не выбран"}
 					</h3>
-					<p className="text-xs sm:text-sm text-[var(--ink-muted)] leading-relaxed">
+					<p className="text-sm text-[var(--ink-muted)] leading-relaxed max-w-md">
 						{patientName
-							? `В карте пациента «${patientName}» пока нет исследований.`
-							: "Выберите пациента в картотеке или загрузите снимок."}{" "}
-						Перетащите файл снимка (RVG, КТ, ОПТГ, DICOM, JPEG, PNG) на этот холст или нажмите кнопку загрузки.
+							? `В карте пациента «${patientName}» ещё нет исследований. Перетащите файл сюда или нажмите «Загрузить снимок».`
+							: "Выберите пациента в картотеке или загрузите снимок с компьютера — файлы прикрепятся к выбранной карте."}
 					</p>
 				</div>
 
 				{isUploading ? (
-					<div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xs">
+					<div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--paper-soft)]">
 						<div className="w-4 h-4 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin" />
 						<span className="text-xs font-semibold text-[var(--ink)]">{uploadStatus}</span>
 					</div>
@@ -93,8 +92,8 @@ export function ImagingEmptyStateStage({
 					/>
 				)}
 
-				<span className="text-[11px] text-[var(--ink-muted)] pt-1 font-mono">
-					Поддерживаются форматы: .DCM, .DICOM, .ZIP (КЛКТ), .PNG, .JPG, .HEIC, .RVG
+				<span className="text-xs text-[var(--ink-muted)] pt-1">
+					Подойдут рентген, КЛКТ-архивы (DICOM, ZIP) и фотографии.
 				</span>
 			</div>
 		</div>

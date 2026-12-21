@@ -82,7 +82,7 @@ export function VisitIntakeCockpit({
 
 	return (
 		<div
-			className="dente-intake-cockpit max-w-7xl mx-auto p-3 sm:p-5 flex flex-col gap-4 text-[var(--ink)]"
+			className="dente-intake-cockpit max-w-7xl mx-auto p-2.5 sm:p-5 max-md:pb-24 flex flex-col gap-2.5 sm:gap-4 text-[var(--ink)]"
 			data-testid="visit-intake-cockpit"
 		>
 			<IntakeCockpitHeader

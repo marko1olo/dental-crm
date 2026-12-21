@@ -118,8 +118,16 @@ export function FinancePlanningOverview({
         дефект. Разница именно в этом знаке, и охрана (tests/moneyUnknownNotZero)
         ловит только нулевой вариант.
       */}
+			{billingSummary === null && (
+				<div
+					className="sm:hidden px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)]"
+					data-testid="finance-summary-no-patient-mobile"
+				>
+					Выберите пациента, чтобы увидеть план, оплаты и остаток.
+				</div>
+			)}
 			<section
-				className="finance-summary-grid text-[var(--ink)] mb-2 sm:mb-4"
+				className={`finance-summary-grid text-[var(--ink)] mb-2 sm:mb-4 ${billingSummary === null ? "hidden sm:grid" : ""}`}
 				aria-label="Финансовая сводка"
 				data-testid="finance-planning"
 			>

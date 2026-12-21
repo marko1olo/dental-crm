@@ -50,11 +50,11 @@ export const FamilyMembersBalanceList: React.FC<FamilyMembersBalanceListProps> =
 				<div className="flex flex-col gap-2">
 					<div className="flex items-center justify-between">
 						<span className="text-xs font-bold text-[var(--ink)]">
-							Члены семьи ({membersList.length} чел.)
+							Участники семьи ({membersList.length})
 						</span>
 						<span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
 							<ShieldCheck className="w-3.5 h-3.5" />
-							0% комиссия клиники
+							Без комиссии
 						</span>
 					</div>
 
@@ -64,7 +64,7 @@ export const FamilyMembersBalanceList: React.FC<FamilyMembersBalanceListProps> =
 					>
 						{membersList.length === 0 ? (
 							<div className="p-4 text-center text-xs text-[var(--muted)]">
-								В семейной группе пока нет зарегистрированных участников.
+								В семейной группе пока нет участников. Добавьте родственника ниже.
 							</div>
 						) : (
 							membersList.map((member) => (

@@ -145,15 +145,15 @@ export function IntakeQueueAndSearchSection({
 	return (
 		<>
 			{/* Поиск пациента + KPI очереди */}
-			<div className="p-4 sm:p-5 border-b border-[var(--line)] bg-[var(--paper-soft)]/50">
-				<div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+			<div className="p-3 sm:p-5 border-b border-[var(--line)] bg-[var(--paper-soft)]/50">
+				<div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3 items-center">
 					<div className="lg:col-span-7">
 						<DenteInput
 							type="search"
 							leftIcon={<Search size={16} />}
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder="Быстрый поиск пациента по ФИО, телефону (+7...) или № карты..."
+							placeholder="Поиск по ФИО, телефону или карте"
 							className="min-h-[44px] text-sm"
 							data-testid="visit-intake-patient-search"
 						/>
@@ -198,7 +198,7 @@ export function IntakeQueueAndSearchSection({
 			</div>
 
 			{/* Двухколоночная сетка: 1. Очередь, 2. Картотека */}
-			<div className="p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-5">
+			<div className="p-3 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5">
 				<IntakeQueueListColumn
 					todayQueue={todayQueue}
 					queueFilter={queueFilter}

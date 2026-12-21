@@ -158,7 +158,7 @@ export function IntakeQueueListColumn({
 				</div>
 
 				<div
-					className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] self-start sm:self-auto"
+					className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] self-start sm:self-auto max-w-full overflow-x-auto"
 					role="tablist"
 				>
 					{(
@@ -180,7 +180,7 @@ export function IntakeQueueListColumn({
 								size="sm"
 								aria-selected={isActive}
 								onClick={() => setQueueFilter(tab.id)}
-								className={`h-7 px-3 ${
+								className={`h-7 px-3 whitespace-nowrap shrink-0 ${
 									isActive
 										? "bg-[var(--paper)] text-[var(--teal)] shadow-xs font-bold"
 										: "text-[var(--muted)] hover:text-[var(--ink)]"
@@ -200,8 +200,8 @@ export function IntakeQueueListColumn({
 						По выбранному фильтру записей в очереди нет
 					</div>
 					<p className="text-xs text-[var(--muted)] max-w-md mx-auto m-0">
-						Выберите пациента из картотеки справа для открытия приёма, либо
-						переключите фильтр очереди на «Все визиты».
+						Выберите пациента из картотеки, чтобы открыть приём, или
+						переключите фильтр на «Все визиты».
 					</p>
 				</div>
 			) : (

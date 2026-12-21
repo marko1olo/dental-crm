@@ -65,7 +65,7 @@ export function FinanceTabsNavBar({
 
 	return (
 		<div
-			className="finance-tabs-nav-bar mb-1.5 sm:mb-3 max-w-full flex items-center justify-between gap-1.5 sm:pb-2.5 sm:border-b sm:border-[var(--line)]"
+			className="finance-tabs-nav-bar mb-0 sm:mb-3 max-w-full flex items-center justify-between gap-1.5 sm:pb-2.5 sm:border-b sm:border-[var(--line)]"
 			data-tabs-count={options.length}
 		>
 			<DenteSegmented
@@ -75,7 +75,7 @@ export function FinanceTabsNavBar({
 				size="sm"
 				fullWidth={true}
 				ariaLabel="Вкладки финансового раздела"
-				className="finance-tabs-segmented flex-1 min-w-0 sm:flex-initial"
+				className="finance-tabs-segmented flex-1 min-w-0 sm:flex-initial max-md:p-0 max-md:gap-0"
 			/>
 			{mobileActionsSlot && <div className="sm:hidden shrink-0">{mobileActionsSlot}</div>}
 		</div>

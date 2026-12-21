@@ -23,19 +23,18 @@ export const FamilyPooledBalanceCard: React.FC<FamilyPooledBalanceCardProps> =
 		return (
 			<div
 				data-testid="family-wallet-pooled-balance"
-				className="p-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs"
+				className="pb-4 border-b border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
 			>
 				<div>
 					<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] font-medium">
 						<Wallet className="w-4 h-4 text-[var(--teal)]" />
-						<span>Общий семейный депозит:</span>
+						<span>Общий семейный депозит</span>
 					</div>
 					<div className="text-2xl font-black text-[var(--teal)] tracking-tight mt-1">
 						{money(familyBalanceNumeric)}
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 mt-0.5">
-						Доступен для оплаты процедур любого члена семьи без ограничений и
-						комиссий.
+						Подходит для оплаты процедур любого члена семьи без комиссии.
 					</p>
 				</div>
 

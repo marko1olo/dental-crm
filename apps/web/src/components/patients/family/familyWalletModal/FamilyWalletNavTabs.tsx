@@ -5,9 +5,7 @@
  */
 
 import {
-	ArrowDownRight,
 	FileText,
-	Plus,
 	RefreshCw,
 	Wallet,
 } from "lucide-react";
@@ -33,7 +31,7 @@ export const FamilyWalletNavTabs: React.FC<FamilyWalletNavTabsProps> =
 		const isInfoActive = activeTab === "info" || activeTab === "overview";
 
 		return (
-			<div className="flex flex-wrap items-center justify-between gap-2 shrink-0 px-3 pt-2 sm:px-4">
+			<div className="flex items-center gap-2 shrink-0 px-3 pt-2 sm:px-4">
 				{/* View tabs (read-only navigation) */}
 				<div
 					role="tablist"
@@ -52,7 +50,7 @@ export const FamilyWalletNavTabs: React.FC<FamilyWalletNavTabsProps> =
 						leftIcon={<Wallet className="w-3.5 h-3.5 shrink-0" />}
 					>
 						<span className="hidden sm:inline">Состав семьи</span>
-						<span className="sm:hidden inline">Инфо</span>
+						<span className="sm:hidden inline">Семья</span>
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -80,39 +78,9 @@ export const FamilyWalletNavTabs: React.FC<FamilyWalletNavTabsProps> =
 							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 						>
 							<span className="hidden sm:inline">Справки ФНС</span>
-							<span className="sm:hidden inline">ФНС 13%</span>
+							<span className="sm:hidden inline">Справки</span>
 						</DenteButton>
 					)}
-				</div>
-
-				{/* Financial mutation actions separated from view tabs */}
-				<div className="flex items-center gap-1.5 shrink-0">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						data-testid="tab-family-wallet-topup"
-						onClick={() => setActiveTab("topup")}
-						className={`min-h-[44px] sm:min-h-[34px] h-9 px-3 rounded-lg whitespace-nowrap ${
-							activeTab === "topup" ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text,var(--primary))]" : ""
-						}`}
-						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
-					>
-						<span>Пополнить</span>
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						data-testid="tab-family-wallet-spend"
-						onClick={() => setActiveTab("spend")}
-						className={`min-h-[44px] sm:min-h-[34px] h-9 px-3 rounded-lg whitespace-nowrap ${
-							activeTab === "spend" ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text,var(--primary))]" : ""
-						}`}
-						leftIcon={<ArrowDownRight className="w-3.5 h-3.5 shrink-0" />}
-					>
-						<span>Оплатить</span>
-					</DenteButton>
 				</div>
 			</div>
 		);

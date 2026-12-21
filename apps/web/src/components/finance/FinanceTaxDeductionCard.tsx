@@ -36,7 +36,7 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 				{displayValue}
 			</strong>
 			<p className="leading-relaxed text-[var(--muted)] m-0">
-				медицинские услуги, пригодные для справки
+				Услуги для справки в налоговую
 			</p>
 			{onOpenCertificateModal && (
 				<DenteButton

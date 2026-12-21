@@ -18,7 +18,7 @@ describe("FinanceTaxDeductionCard Component", () => {
 		assert.ok(html.includes("150"), "Should render 150k amount");
 		assert.ok(html.includes("pb-3"), "Should contain pb-3 safe bottom padding");
 		assert.ok(html.includes("leading-relaxed"), "Should contain leading-relaxed typography");
-		assert.ok(html.includes("медицинские услуги, пригодные для справки"), "Should render description");
+		assert.ok(html.includes("Услуги для справки в налоговую"), "Should render description");
 	});
 
 	it("renders fallback dash when amount is null", () => {
