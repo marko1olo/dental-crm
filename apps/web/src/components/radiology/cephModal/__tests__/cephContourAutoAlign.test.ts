@@ -20,6 +20,7 @@ import {
 	computeContourDraftLandmarks,
 	estimateCranialBaseFromContour,
 	extractSagittalBoneContourPoints,
+	resolveCephFacing,
 	toYDownScreenMmPoint,
 	unprojectFromSellaNasionBasis,
 	type CephPixelImageInput,
@@ -426,5 +427,71 @@ describe("cephContourAutoAlign: offline S->N contour draft placement", () => {
 		assert.equal(presetDraft.ok, true);
 		assert.ok(oraxisDraft.landmarks.Me && presetDraft.landmarks.Me);
 		assert.notDeepEqual(oraxisDraft.landmarks.Me, presetDraft.landmarks.Me);
+	});
+
+	it("facing='left' preserves Y-down anatomy (Me.y > N.y, Go.y > S.y, B.y > A.y, Pog.x < N.x) and exact round-trip", () => {
+		const sRight = { x: 625.2, y: 303.3 };
+		const nRight = { x: 956.1, y: 238.1 };
+		const frameW = 1200;
+		const frameH = 896;
+		// Mirror horizontally to simulate facing="left" lateral TRG
+		const sLeft = { x: frameW - sRight.x, y: sRight.y };
+		const nLeft = { x: frameW - nRight.x, y: nRight.y };
+
+		const leftDraft = computeContourDraftLandmarks({
+			frameWidth: frameW,
+			frameHeight: frameH,
+			sellaAnchor: sLeft,
+			nasionAnchor: nLeft,
+			facing: "left",
+		});
+		assert.equal(leftDraft.ok, true);
+		const { Me, Go, B, A, Pog, S, N } = leftDraft.landmarks;
+		assert.ok(Me && Go && B && A && Pog && S && N);
+
+		// Strict anatomical orientation checks — previously upside-down (Go/Me flew above skull!)
+		assert.ok(Me.y > N.y, `Expected Me.y (${Me.y}) > N.y (${N.y}) on facing="left"`);
+		assert.ok(Go.y > S.y, `Expected Go.y (${Go.y}) > S.y (${S.y}) on facing="left"`);
+		assert.ok(B.y > A.y, `Expected B.y (${B.y}) > A.y (${A.y}) on facing="left"`);
+		assert.ok(Pog.x < N.x, `Expected Pog.x (${Pog.x}) < N.x (${N.x}) on facing="left"`);
+
+		// Compare mirrored right vs left drafts: Y coordinates match within rounding, X mirrors to frameW - x
+		const rightDraft = computeContourDraftLandmarks({
+			frameWidth: frameW,
+			frameHeight: frameH,
+			sellaAnchor: sRight,
+			nasionAnchor: nRight,
+			facing: "right",
+		});
+		assert.equal(rightDraft.ok, true);
+		for (const key of ["Me", "Go", "A", "B", "Pog", "Po", "Or"] as const) {
+			const lPt = leftDraft.landmarks[key];
+			const rPt = rightDraft.landmarks[key];
+			assert.ok(lPt && rPt, `Missing ${key}`);
+			assert.ok(Math.abs(lPt.y - rPt.y) <= 1, `${key}.y mirrored mismatch: ${lPt.y} vs ${rPt.y}`);
+			assert.ok(Math.abs(lPt.x + rPt.x - frameW) <= 1, `${key}.x mirrored mismatch: ${lPt.x} + ${rPt.x} != ${frameW}`);
+		}
+
+		// Round-trip precision < 0.001 px for both right and left bases
+		const probes: readonly Vec2[] = [
+			[sLeft.x, sLeft.y],
+			[nLeft.x, nLeft.y],
+			[260, 720],
+			[610, 680],
+		];
+		for (const pt of probes) {
+			const proj = projectToSellaNasionBasis(pt, [sLeft.x, sLeft.y], [nLeft.x, nLeft.y]);
+			assert.ok(proj);
+			const rt = unprojectFromSellaNasionBasis(proj, [sLeft.x, sLeft.y], [nLeft.x, nLeft.y]);
+			assert.ok(rt);
+			assert.ok(Math.abs(rt[0] - pt[0]) < 0.001);
+			assert.ok(Math.abs(rt[1] - pt[1]) < 0.001);
+		}
+
+		// resolveCephFacing handles right/left/ap/undefined
+		assert.equal(resolveCephFacing("left"), "left");
+		assert.equal(resolveCephFacing("right"), "right");
+		assert.equal(resolveCephFacing("ap"), "right");
+		assert.equal(resolveCephFacing(undefined), "right");
 	});
 });

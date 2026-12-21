@@ -21,20 +21,29 @@ import {
 	CEPHA29_INPUT_SIZE,
 	CEPHA29_NUM_CHANNELS,
 	CEPHA29_STRIDE,
+	DEFAULT_AUTO_FLIP_CONF16_THRESHOLD,
+	DEFAULT_GO_VERTICAL_SCALE_MAX,
+	DEFAULT_GO_VERTICAL_SCALE_MIN,
 	DEFAULT_MEAN_CONF16_THRESHOLD,
 	DEFAULT_POINT_CONF_THRESHOLD,
+	chooseBestCepha29Pass,
 	computeMeanConfidence16,
 	decodeCepha29Heatmaps,
+	estimateVerticalFaceScaleKy,
 	flipRgbaHorizontal,
 	mirrorHorizontalCoord,
 	preprocessRgbaForCepha29,
 	reconcileCephLandmarksWithOraxisFallback,
+	runCepha29WithAutoFlip,
 	unflipLandmarksHorizontal,
 	type CephFacingDirection,
 	type CephHybridFallbackMode,
 	type CephHybridLandmarkSource,
 	type CephHybridPointMeta,
 	type CephLandmarkConfidences,
+	type Cepha29AutoFlipRunOptions,
+	type Cepha29AutoFlipRunResult,
+	type Cepha29PassResult,
 	type HorizontalFlipRgbaResult,
 	type ReconcileCephOptions,
 	type ReconciledCephLandmarksResult,
@@ -48,20 +57,29 @@ export {
 	CEPHA29_INPUT_SIZE,
 	CEPHA29_NUM_CHANNELS,
 	CEPHA29_STRIDE,
+	DEFAULT_AUTO_FLIP_CONF16_THRESHOLD,
+	DEFAULT_GO_VERTICAL_SCALE_MAX,
+	DEFAULT_GO_VERTICAL_SCALE_MIN,
 	DEFAULT_MEAN_CONF16_THRESHOLD,
 	DEFAULT_POINT_CONF_THRESHOLD,
+	chooseBestCepha29Pass,
 	computeMeanConfidence16,
 	decodeCepha29Heatmaps,
+	estimateVerticalFaceScaleKy,
 	flipRgbaHorizontal,
 	mirrorHorizontalCoord,
 	preprocessRgbaForCepha29,
 	reconcileCephLandmarksWithOraxisFallback,
+	runCepha29WithAutoFlip,
 	unflipLandmarksHorizontal,
 	type CephFacingDirection,
 	type CephHybridFallbackMode,
 	type CephHybridLandmarkSource,
 	type CephHybridPointMeta,
 	type CephLandmarkConfidences,
+	type Cepha29AutoFlipRunOptions,
+	type Cepha29AutoFlipRunResult,
+	type Cepha29PassResult,
 	type HorizontalFlipRgbaResult,
 	type ReconcileCephOptions,
 	type ReconciledCephLandmarksResult,
@@ -93,6 +111,8 @@ export interface CephAiRunOptions {
 	readonly backend?: CephAiBackendPreference | undefined;
 	readonly allowFallback?: boolean | undefined;
 	readonly facing?: CephFacingDirection | undefined;
+	readonly autoFlip?: boolean | undefined;
+	readonly autoFlipThreshold?: number | undefined;
 	readonly oraxisFallbackLandmarks?: LandmarkMap | undefined;
 	readonly pixelInput?: CephAiEngineInput | undefined;
 	readonly engineRunner?: ((tensorNchw: Float32Array, shape: readonly [1, 3, number, number]) => Promise<Float32Array>) | undefined;
@@ -111,14 +131,56 @@ export interface CephAiInferenceResult {
 	warningsRu?: readonly string[] | undefined;
 	meta?: Readonly<Partial<Record<LandmarkKey, CephHybridPointMeta>>> | undefined;
 	engineUnavailable?: boolean | undefined;
+	facingUsed?: CephFacingDirection | undefined;
+	autoFlipTriggered?: boolean | undefined;
+	passCount?: 1 | 2 | undefined;
+	goVerticalScaleKy?: number | undefined;
+}
+
+/**
+ * Честное клиническое название режима разметки ТРГ без технических шифров.
+ */
+export function resolveCephBackendDisplay(
+	backend: string | null | undefined,
+	fallbackUsed?: CephHybridFallbackMode | undefined,
+): { readonly badge: string; readonly label: string } {
+	if (backend === "hybrid_cepha29_oraxis") {
+		if (fallbackUsed === "partial_oraxis_point_fallback") {
+			return {
+				badge: "Анализ снимка (с правкой по шаблону)",
+				label: "Анализ снимка с частичной подстановкой по шаблону",
+			};
+		}
+		return {
+			badge: "Анализ снимка",
+			label: "Автоматический анализ снимка ТРГ",
+		};
+	}
+	if (backend === "oraxis_blind" || backend === "contour_draft") {
+		return {
+			badge: "Черновик по контуру",
+			label: "Черновая расстановка по контуру снимка",
+		};
+	}
+	if (backend === "template_norm" && fallbackUsed === "full_oraxis_low_conf") {
+		return {
+			badge: "Шаблон (нужна проверка)",
+			label: "Анатомический шаблон — низкий контраст снимка",
+		};
+	}
+	return {
+		badge: "Анатомический шаблон (Норма)",
+		label: "Анатомический усреднённый шаблон (Норма)",
+	};
 }
 
 export function detectOptimalCephBackend(_pref?: CephAiBackendPreference): CephBackendInfo {
+	const display = resolveCephBackendDisplay("template_norm");
 	return {
 		backend: "template_norm",
-		label: "Анатомический усредненный шаблон (Норма)",
-		labelRu: "Анатомический усредненный шаблон (Норма)",
-		badge: "Анатомический шаблон (Норма)",
+		label: display.label,
+		labelRu: display.label,
+		badge: display.badge,
 	};
 }
 
@@ -151,17 +213,51 @@ export const cephTemplateService = {
 			const { rgba, width, height } = options.pixelInput;
 			const facing: CephFacingDirection = options.facing ?? options.pixelInput.facing ?? "right";
 			const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-			const inputTensor = preprocessRgbaForCepha29(rgba, width, height, facing, CEPHA29_INPUT_SIZE);
-			const heatmaps = await options.engineRunner(
-				inputTensor,
-				[1, 3, CEPHA29_INPUT_SIZE, CEPHA29_INPUT_SIZE],
-			);
-			const decoded = decodeCepha29Heatmaps(heatmaps, width, height, { facing });
+			const shouldAutoFlip = options.autoFlip !== false;
+
+			let chosenLandmarks: LandmarkMap;
+			let chosenConfidences: CephLandmarkConfidences;
+			let facingUsed: CephFacingDirection = facing;
+			let autoFlipTriggered = false;
+			let passCount: 1 | 2 = 1;
+
+			if (shouldAutoFlip) {
+				const passResult = await runCepha29WithAutoFlip(
+					rgba,
+					width,
+					height,
+					options.engineRunner,
+					{
+						initialFacing: facing,
+						autoFlipThreshold: options.autoFlipThreshold,
+						targetSize: CEPHA29_INPUT_SIZE,
+					},
+				);
+				chosenLandmarks = passResult.landmarks;
+				chosenConfidences = passResult.confidences;
+				facingUsed = passResult.facing;
+				autoFlipTriggered = passResult.autoFlipTriggered;
+				passCount = passResult.passCount;
+			} else {
+				const inputTensor = preprocessRgbaForCepha29(rgba, width, height, facing, CEPHA29_INPUT_SIZE);
+				const heatmaps = await options.engineRunner(
+					inputTensor,
+					[1, 3, CEPHA29_INPUT_SIZE, CEPHA29_INPUT_SIZE],
+				);
+				const decoded = decodeCepha29Heatmaps(heatmaps, width, height, { facing });
+				chosenLandmarks = decoded.landmarks;
+				chosenConfidences = decoded.confidences;
+			}
+
 			const reconciled = reconcileCephLandmarksWithOraxisFallback(
-				decoded.landmarks,
-				decoded.confidences,
+				chosenLandmarks,
+				chosenConfidences,
 				fallbackLandmarks,
-				options.reconcileOptions,
+				{
+					frameWidth: width,
+					frameHeight: height,
+					...options.reconcileOptions,
+				},
 			);
 			const finishedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
 			const isFullFallback = reconciled.fallbackUsed === "full_oraxis_low_conf";
@@ -178,6 +274,12 @@ export const cephTemplateService = {
 				warningsRu: reconciled.warningsRu,
 				meta: reconciled.meta,
 				engineUnavailable: false,
+				facingUsed,
+				autoFlipTriggered,
+				passCount,
+				...(reconciled.goVerticalScaleKy !== undefined
+					? { goVerticalScaleKy: reconciled.goVerticalScaleKy }
+					: {}),
 			};
 		}
 

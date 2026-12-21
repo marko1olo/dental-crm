@@ -333,9 +333,16 @@ function resolveChannels(image: CephPixelImageInput): 1 | 3 | 4 | null {
 	return null;
 }
 
+export function resolveCephFacing(
+	side: "right" | "left" | "ap" | undefined,
+): "right" | "left" {
+	return side === "left" ? "left" : "right";
+}
+
 /**
  * Inverse of `projectToSellaNasionBasis`: maps a normalized `(s, t)` point in the
  * cranial-base frame (`S` at `(0, 0)`, `N` at `(1, 0)`, `+t` inferior) back to 2D image coordinates.
+ * Preserves Y-down orientation (`vy >= 0`) for both `facing="right"` and `facing="left"` (`ux < 0`).
  * Returns `null` for degenerate `S == N` or non-finite inputs (never produces `NaN`/`Infinity`).
  */
 export function unprojectFromSellaNasionBasis(
@@ -361,8 +368,9 @@ export function unprojectFromSellaNasionBasis(
 	}
 	const ux = snX / snLen;
 	const uy = snY / snLen;
-	const vx = -uy;
-	const vy = ux;
+	const sign = ux < 0 ? -1 : 1;
+	const vx = -uy * sign;
+	const vy = ux * sign;
 	const x = sella[0] + (basisPoint[0] * ux + basisPoint[1] * vx) * snLen;
 	const y = sella[1] + (basisPoint[0] * uy + basisPoint[1] * vy) * snLen;
 	if (!Number.isFinite(x) || !Number.isFinite(y)) {

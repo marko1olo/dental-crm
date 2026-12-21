@@ -18,8 +18,10 @@ import {
 import {
 	cephAiInferenceService,
 	detectOptimalCephBackend,
+	resolveCephBackendDisplay,
 	type CephAiBackendPreference,
 	type CephBackendInfo,
+	type CephHybridFallbackMode,
 } from "../../orthodontics/cephAiInferenceService";
 import {
 	calculateCephalometrics,
@@ -45,6 +47,7 @@ import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { resolveValidTrgScaleMmPerPixel } from "./trgImageCalibration";
 import {
 	DRAFT_PLACEMENT_NOTICE_RU,
+	resolveCephFacing,
 	runContourDraftAutoAlignFromImageUrl,
 	type CephContourLandmarkAssessment,
 } from "./cephContourAutoAlign";
@@ -70,6 +73,7 @@ export function useCephLandmarks({
 	patientName,
 	initialImageUrl,
 	initialScaleMmPerPixel,
+	initialImageSide,
 	initialTab,
 	onInsertToProtocol,
 	onApplyAnalysis,
@@ -190,6 +194,7 @@ export function useCephLandmarks({
 			);
 			setContourAssessments(null);
 			setContourDraftNoticeRu(null);
+			setLastRunBackend(null);
 			setScaleMmPerPixel(resolveInitialCephScale(initialScaleMmPerPixel, initialImageUrl, localStudy));
 			return;
 		}
@@ -198,6 +203,7 @@ export function useCephLandmarks({
 			manualLandmarkKeysRef.current = new Set();
 			setContourAssessments(null);
 			setContourDraftNoticeRu(null);
+			setLastRunBackend(null);
 		}
 		if (imageChanged || scaleChanged) {
 			setScaleMmPerPixel(resolveInitialCephScale(initialScaleMmPerPixel, initialImageUrl, latestSavedStudy));
@@ -217,19 +223,23 @@ export function useCephLandmarks({
 		return null;
 	});
 	const [detectedBackend, setDetectedBackend] = useState<CephBackendInfo | null>(null);
+	const [lastRunBackend, setLastRunBackend] = useState<{
+		readonly backend: string;
+		readonly fallbackUsed?: CephHybridFallbackMode | undefined;
+	} | null>(null);
 
 	useEffect(() => {
 		if (!isOpen) return;
 		setDetectedBackend(detectOptimalCephBackend(aiBackendPref));
 	}, [isOpen, aiBackendPref]);
 
-	const aiBackendBadge = useMemo(() => {
-		return "Анатомический шаблон (Норма)";
-	}, []);
+	const backendDisplay = useMemo(
+		() => resolveCephBackendDisplay(lastRunBackend?.backend ?? detectedBackend?.backend, lastRunBackend?.fallbackUsed),
+		[lastRunBackend, detectedBackend],
+	);
 
-	const aiBackendLabel = useMemo(() => {
-		return "Анатомический усредненный шаблон (Норма)";
-	}, []);
+	const aiBackendBadge = backendDisplay.badge;
+	const aiBackendLabel = backendDisplay.label;
 
 	const handleRunAiAutoPlacement = useCallback(async () => {
 		const isDemo = isDemoShowcaseMode() || isDemoPatientId(patientId || "");
@@ -255,9 +265,14 @@ export function useCephLandmarks({
 			const result = await cephAiInferenceService.runInference(targetUrl, {
 				backend: aiBackendPref,
 				allowFallback: isDemo,
+				facing: resolveCephFacing(initialImageSide),
 			});
 			setLandmarks(result.landmarks);
 			setActiveTargetKey(null);
+			setLastRunBackend({
+				backend: result.backend,
+				fallbackUsed: result.fallbackUsed,
+			});
 			const count = Object.keys(result.landmarks).length;
 			setAiStats({
 				latencyMs: result.latencyMs,
@@ -297,6 +312,13 @@ export function useCephLandmarks({
 						`Анализ снимка недоступен в этом браузере. Применён анатомический шаблон (${count} ориентиров) — проверьте точки по снимку.`,
 					"info",
 				);
+			} else if (result.backend === "hybrid_cepha29_oraxis") {
+				void SoundFeedbackService.getInstance().playActionSuccess();
+				const flipNote = result.autoFlipTriggered ? " Снимок автоматически отражён." : "";
+				showToast(
+					`Анализ снимка завершён: расставлено ${count} ориентиров.${flipNote} Проверьте точки на снимке.`,
+					"success",
+				);
 			} else {
 				void SoundFeedbackService.getInstance().playActionSuccess();
 				showToast(
@@ -315,7 +337,7 @@ export function useCephLandmarks({
 		} finally {
 			setIsAiInferring(false);
 		}
-	}, [imageUrl, aiBackendPref, patientId]);
+	}, [imageUrl, aiBackendPref, patientId, initialImageSide]);
 
 	const analysis = useMemo(
 		() => calculateCephalometrics(landmarks, resolveValidTrgScaleMmPerPixel(scaleMmPerPixel) ?? 0),
@@ -351,12 +373,14 @@ export function useCephLandmarks({
 				existingLandmarks: landmarks,
 				lockedKeys: manualLandmarkKeysRef.current,
 				overwriteExisting: false,
+				facing: resolveCephFacing(initialImageSide),
 				...(validScale !== undefined ? { scaleMmPerPixel: validScale } : {}),
 			});
 			if (!result.ok) {
 				showToast(result.messageRu, "warning");
 				return;
 			}
+			setLastRunBackend({ backend: "contour_draft" });
 			setLandmarks((prev) => {
 				const merged: LandmarkMap = { ...result.landmarks };
 				for (const lockedKey of manualLandmarkKeysRef.current) {
@@ -400,7 +424,7 @@ export function useCephLandmarks({
 		} finally {
 			setIsContourAligning(false);
 		}
-	}, [imageUrl, landmarks, scaleMmPerPixel]);
+	}, [imageUrl, landmarks, scaleMmPerPixel, initialImageSide]);
 
 	const handleLandmarkChange = useCallback((key: LandmarkKey, point: Point2D) => {
 		manualLandmarkKeysRef.current.add(key);
@@ -505,6 +529,7 @@ export function useCephLandmarks({
 		manualLandmarkKeysRef.current.clear();
 		setContourAssessments(null);
 		setContourDraftNoticeRu(null);
+		setLastRunBackend(null);
 		setLandmarks(preset);
 		setActiveTargetKey(null);
 		showToast(`Применен пресет: ${label}`, "success");
@@ -515,6 +540,7 @@ export function useCephLandmarks({
 		manualLandmarkKeysRef.current.clear();
 		setContourAssessments(null);
 		setContourDraftNoticeRu(null);
+		setLastRunBackend(null);
 		setLandmarks({});
 		setActiveTargetKey(null);
 		showToast("Разметка ориентиров сброшена", "info");

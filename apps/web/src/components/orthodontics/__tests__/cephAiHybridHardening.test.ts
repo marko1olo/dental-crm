@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import modelLicenseManifest from "../../../../../../MODEL_LICENSE_MANIFEST.json" with { type: "json" };
 import {
 	CEPHA29_CLINICAL_LANDMARK_CHANNELS,
 	CEPHA29_CORE_16_KEYS,
@@ -8,17 +9,28 @@ import {
 	CEPHA29_IMAGENET_STD,
 	CEPHA29_INPUT_SIZE,
 	CEPHA29_NUM_CHANNELS,
+	DEFAULT_AUTO_FLIP_CONF16_THRESHOLD,
+	DEFAULT_GO_VERTICAL_SCALE_MAX,
+	DEFAULT_GO_VERTICAL_SCALE_MIN,
+	chooseBestCepha29Pass,
 	computeMeanConfidence16,
 	decodeCepha29Heatmaps,
+	estimateVerticalFaceScaleKy,
 	flipRgbaHorizontal,
 	mirrorHorizontalCoord,
 	preprocessRgbaForCepha29,
 	reconcileCephLandmarksWithOraxisFallback,
+	runCepha29WithAutoFlip,
 	unflipLandmarksHorizontal,
 	type CephLandmarkConfidences,
 } from "../cephAiHybridMath";
-import { cephAiInferenceService } from "../cephAiInferenceService";
-import type { LandmarkKey, LandmarkMap } from "../cephalometric";
+import { cephAiInferenceService, resolveCephBackendDisplay } from "../cephAiInferenceService";
+import { calculateCephalometrics, type LandmarkKey, type LandmarkMap } from "../cephalometricMath";
+import {
+	ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS,
+	resolveCephFacing,
+	unprojectFromSellaNasionBasis,
+} from "../../radiology/cephModal/cephContourAutoAlign";
 
 function buildMockLandmarks(baseOffset: number): LandmarkMap {
 	const map: LandmarkMap = {};
@@ -329,5 +341,238 @@ describe("Cepha29 + Oraxis hybrid TRG inference hardening", () => {
 		assert.equal(unavailableRes.engineUnavailable, true);
 		assert.equal(unavailableRes.backend, "template_norm");
 		assert.ok((unavailableRes.warningsRu?.length ?? 0) > 0);
+	});
+
+	it("вертикальная подгонка Go (kY) на реальном образце удерживает FMA в пределах 3° (вместо скачка +6..+10°), а кламп [0.75, 1.35] защищает от выбросов", () => {
+		// Проверяем размер модели по отслеживаемому в git MODEL_LICENSE_MANIFEST.json (CI-safe)
+		const int8Entry = modelLicenseManifest.models.find((m) =>
+			m.path.endsWith("landmarks-cepha29.int8.onnx"),
+		);
+		assert.ok(int8Entry, "Ожидалась запись landmarks-cepha29.int8.onnx в MODEL_LICENSE_MANIFEST.json");
+		assert.equal(int8Entry.sizeBytes, 29745715);
+
+		// Координаты и уверенности из эталонного снимка 1200x896 (sample_trg_cephalogram.jpg)
+		const sampleValidation: Record<string, { x: number; y: number; confidence: number }> = {
+			S: { x: 625.2, y: 303.3, confidence: 0.994 },
+			N: { x: 956.1, y: 238.1, confidence: 0.936 },
+			A: { x: 974.9, y: 508.6, confidence: 0.914 },
+			B: { x: 956.5, y: 718.7, confidence: 0.95 },
+			Pog: { x: 962.7, y: 779.2, confidence: 0.943 },
+			Me: { x: 937.5, y: 812.0, confidence: 1.017 },
+			Gn: { x: 956.4, y: 798.1, confidence: 0.945 },
+			Go: { x: 606.1, y: 676.6, confidence: 0.929 },
+			ANS: { x: 987.4, y: 485.4, confidence: 0.959 },
+			PNS: { x: 725.0, y: 508.7, confidence: 0.95 },
+			Or: { x: 887.7, y: 377.9, confidence: 0.938 },
+			Po: { x: 506.2, y: 415.2, confidence: 0.954 },
+			U1t: { x: 993.8, y: 625.4, confidence: 0.93 },
+			U1a: { x: 943.7, y: 508.7, confidence: 0.993 },
+			L1t: { x: 975.2, y: 620.7, confidence: 0.965 },
+			L1a: { x: 931.1, y: 718.7, confidence: 0.961 },
+		};
+
+		const nnLandmarks: LandmarkMap = {};
+		const nnConfidences: CephLandmarkConfidences = {};
+		for (const key of CEPHA29_CORE_16_KEYS) {
+			const entry = sampleValidation[key];
+			assert.ok(entry, `Missing sample landmark ${key}`);
+			nnLandmarks[key] = { x: entry.x, y: entry.y };
+			nnConfidences[key] = key === "Go" ? 0.12 : entry.confidence;
+		}
+		assert.ok(nnLandmarks.S && nnLandmarks.N);
+
+		// Строим Oraxis-шаблон, заякоренный на реальные S -> N
+		const oraxisFallback: LandmarkMap = {};
+		for (const key of CEPHA29_CORE_16_KEYS) {
+			const normPt = ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS[key];
+			if (!normPt) continue;
+			const pt = unprojectFromSellaNasionBasis(
+				normPt,
+				[nnLandmarks.S.x, nnLandmarks.S.y],
+				[nnLandmarks.N.x, nnLandmarks.N.y],
+			);
+			if (pt) oraxisFallback[key] = { x: pt[0], y: pt[1] };
+		}
+
+		const rawFma = calculateCephalometrics(nnLandmarks, 0).measurements.find((m) => m.id === "FMA")?.value;
+		assert.ok(rawFma !== null && rawFma !== undefined);
+
+		const unscaledFma = calculateCephalometrics(
+			{ ...nnLandmarks, Go: oraxisFallback.Go },
+			0,
+		).measurements.find((m) => m.id === "FMA")?.value;
+		assert.ok(unscaledFma !== null && unscaledFma !== undefined);
+		assert.ok(unscaledFma - rawFma > 5, `Expected unscaled Oraxis Go to jump FMA >5°, got ${unscaledFma - rawFma}`);
+
+		const reconciled = reconcileCephLandmarksWithOraxisFallback(
+			nnLandmarks,
+			nnConfidences,
+			oraxisFallback,
+			{
+				frameWidth: 1200,
+				frameHeight: 896,
+			},
+		);
+		assert.equal(reconciled.fallbackUsed, "partial_oraxis_point_fallback");
+		assert.deepEqual(reconciled.replacedKeys, ["Go"]);
+		assert.ok(reconciled.goVerticalScaleKy !== undefined && reconciled.goVerticalScaleKy > 1.08);
+
+		const scaledFma = calculateCephalometrics(reconciled.landmarks, 0).measurements.find(
+			(m) => m.id === "FMA",
+		)?.value;
+		assert.ok(scaledFma !== null && scaledFma !== undefined);
+		assert.ok(
+			Math.abs(scaledFma - rawFma) < 3.0,
+			`Expected calibrated FMA (${scaledFma}) within 3° of raw (${rawFma})`,
+		);
+
+		// Клампы [0.75, 1.35] при экстремальных искажённых Me/Gn/Pog
+		const giantFace: LandmarkMap = {
+			...nnLandmarks,
+			Me: { x: 940, y: 1800 },
+			Gn: { x: 950, y: 1780 },
+			Pog: { x: 960, y: 1750 },
+		};
+		assert.equal(
+			estimateVerticalFaceScaleKy(giantFace, nnConfidences, oraxisFallback),
+			DEFAULT_GO_VERTICAL_SCALE_MAX,
+		);
+		const tinyFace: LandmarkMap = {
+			...nnLandmarks,
+			Me: { x: 940, y: 380 },
+			Gn: { x: 950, y: 375 },
+			Pog: { x: 960, y: 370 },
+		};
+		assert.equal(
+			estimateVerticalFaceScaleKy(tinyFace, nnConfidences, oraxisFallback),
+			DEFAULT_GO_VERTICAL_SCALE_MIN,
+		);
+
+		// Out-of-frame точки (как в кейсе 5 cbct_crop) помечаются doubt: true и предупреждением
+		const cropFallback: LandmarkMap = {
+			...oraxisFallback,
+			S: { x: 200, y: -45 },
+			N: { x: 420, y: -30 },
+		};
+		const cropRes = reconcileCephLandmarksWithOraxisFallback(
+			nnLandmarks,
+			buildUniformConfidences(0.15),
+			cropFallback,
+			{ frameWidth: 800, frameHeight: 600 },
+		);
+		assert.equal(cropRes.meta.S?.doubt, true);
+		assert.match(cropRes.meta.S?.reasonRu ?? "", /границы снимка/);
+		assert.ok(cropRes.warningsRu.some((w) => w.includes("вне видимой области")));
+	});
+
+	it("auto-flip (meanConf16 < 0.55): выбирает отражённый проход (0.212 -> 0.814) и не делает 2-й вызов при 0.814", async () => {
+		assert.equal(DEFAULT_AUTO_FLIP_CONF16_THRESHOLD, 0.55);
+
+		// Чистая функция chooseBestCepha29Pass
+		const lowPass = {
+			facing: "right" as const,
+			landmarks: buildMockLandmarks(10),
+			confidences: buildUniformConfidences(0.212),
+			meanConf16: 0.212,
+			wasFlipped: false,
+		};
+		const highPass = {
+			facing: "left" as const,
+			landmarks: buildMockLandmarks(50),
+			confidences: buildUniformConfidences(0.814),
+			meanConf16: 0.814,
+			wasFlipped: true,
+		};
+		const chosen = chooseBestCepha29Pass(lowPass, highPass);
+		assert.equal(chosen.autoFlipTriggered, true);
+		assert.equal(chosen.facing, "left");
+		assert.equal(chosen.meanConf16, 0.814);
+		assert.equal(chooseBestCepha29Pass(highPass, lowPass).autoFlipTriggered, false);
+		assert.equal(chooseBestCepha29Pass(lowPass, null).autoFlipTriggered, false);
+
+		const width = 40;
+		const height = 40;
+		const rgba = new Uint8ClampedArray(width * height * 4);
+		for (let y = 0; y < height; y++) {
+			for (let x = 0; x < width; x++) {
+				const val = x < 20 ? 0 : 255;
+				const idx = (y * width + x) * 4;
+				rgba[idx] = val;
+				rgba[idx + 1] = val;
+				rgba[idx + 2] = val;
+				rgba[idx + 3] = 255;
+			}
+		}
+
+		const makeHeatmaps = (conf: number) => {
+			const hmArea = CEPHA29_HEATMAP_SIZE * CEPHA29_HEATMAP_SIZE;
+			const hm = new Float32Array(CEPHA29_NUM_CHANNELS * hmArea);
+			for (const key of CEPHA29_CORE_16_KEYS) {
+				const ch = CEPHA29_CLINICAL_LANDMARK_CHANNELS[key];
+				if (ch !== undefined) {
+					hm[ch * hmArea + 48 * CEPHA29_HEATMAP_SIZE + 48] = conf;
+				}
+			}
+			return hm;
+		};
+
+		// Кейс 4: 1-й проход даёт 0.212 < 0.55 -> запускается отражённый (0.814) и выбирается он
+		let lowCalls = 0;
+		const flippedRes = await runCepha29WithAutoFlip(
+			rgba,
+			width,
+			height,
+			async (tensor) => {
+				lowCalls += 1;
+				// На 1-м проходе (right) левый край чёрный (<0), на отражённом (left) белый (>0)
+				const isFlippedInput = (tensor[0] ?? 0) > 0;
+				return makeHeatmaps(isFlippedInput ? 0.814 : 0.212);
+			},
+			{ initialFacing: "right", targetSize: 16 },
+		);
+		assert.equal(lowCalls, 2);
+		assert.equal(flippedRes.passCount, 2);
+		assert.equal(flippedRes.autoFlipTriggered, true);
+		assert.equal(flippedRes.facing, "left");
+		assert.ok(Math.abs(flippedRes.primaryMeanConf16 - 0.212) < 1e-4);
+		assert.ok(Math.abs((flippedRes.flippedMeanConf16 ?? 0) - 0.814) < 1e-4);
+
+		// Кейс 1: 1-й проход даёт 0.814 >= 0.55 -> 2-й проход НЕ вызывается (0 мс оверхеда)
+		let highCalls = 0;
+		const singleRes = await runCepha29WithAutoFlip(
+			rgba,
+			width,
+			height,
+			async () => {
+				highCalls += 1;
+				return makeHeatmaps(0.814);
+			},
+			{ initialFacing: "right", targetSize: 16 },
+		);
+		assert.equal(highCalls, 1);
+		assert.equal(singleRes.passCount, 1);
+		assert.equal(singleRes.autoFlipTriggered, false);
+		assert.equal(singleRes.flippedMeanConf16, null);
+
+		// Честный бейдж UI без дев-жаргона и проброс initialImageSide="left"
+		assert.equal(resolveCephFacing("left"), "left");
+		assert.equal(resolveCephFacing("right"), "right");
+		assert.equal(resolveCephFacing("ap"), "right");
+		for (const [backend, fb] of [
+			["hybrid_cepha29_oraxis", "none"],
+			["hybrid_cepha29_oraxis", "partial_oraxis_point_fallback"],
+			["oraxis_blind", undefined],
+			["template_norm", "full_oraxis_low_conf"],
+			["template_norm", "none"],
+		] as const) {
+			const display = resolveCephBackendDisplay(backend, fb);
+			assert.ok(display.badge.length > 0 && display.label.length > 0);
+			assert.doesNotMatch(`${display.badge} ${display.label}`, /\b(ONNX|LLM|UUID|API)\b/i);
+			assert.doesNotMatch(`${display.badge} ${display.label}`, /1\s*клик/i);
+		}
+		assert.notEqual(
+			resolveCephBackendDisplay("hybrid_cepha29_oraxis", "none").badge,
+			resolveCephBackendDisplay("template_norm", "none").badge,
+		);
 	});
 });

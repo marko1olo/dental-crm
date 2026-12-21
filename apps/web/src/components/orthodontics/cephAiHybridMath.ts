@@ -69,8 +69,35 @@ export const CEPHA29_CORE_16_KEYS: readonly LandmarkKey[] = [
 
 export const DEFAULT_MEAN_CONF16_THRESHOLD = 0.45;
 export const DEFAULT_POINT_CONF_THRESHOLD = 0.35;
+export const DEFAULT_AUTO_FLIP_CONF16_THRESHOLD = 0.55;
+export const DEFAULT_GO_VERTICAL_SCALE_MIN = 0.75;
+export const DEFAULT_GO_VERTICAL_SCALE_MAX = 1.35;
 
 export type CephFacingDirection = "right" | "left";
+
+export interface Cepha29PassResult {
+	readonly facing: CephFacingDirection;
+	readonly landmarks: LandmarkMap;
+	readonly confidences: CephLandmarkConfidences;
+	readonly meanConf16: number;
+	readonly wasFlipped: boolean;
+}
+
+export interface Cepha29AutoFlipRunOptions {
+	readonly initialFacing?: CephFacingDirection | undefined;
+	readonly autoFlipThreshold?: number | undefined;
+	readonly targetSize?: number | undefined;
+	readonly heatmapSize?: number | undefined;
+	readonly numChannels?: number | undefined;
+	readonly mirrorMode?: "continuous" | "pixel_index" | undefined;
+}
+
+export interface Cepha29AutoFlipRunResult extends Cepha29PassResult {
+	readonly passCount: 1 | 2;
+	readonly autoFlipTriggered: boolean;
+	readonly primaryMeanConf16: number;
+	readonly flippedMeanConf16: number | null;
+}
 
 export type CephHybridLandmarkSource = "cepha29" | "oraxis_template_fallback";
 
@@ -94,6 +121,8 @@ export interface ReconcileCephOptions {
 	readonly meanConfThreshold?: number | undefined;
 	readonly pointConfThreshold?: number | undefined;
 	readonly coreKeys?: readonly LandmarkKey[] | undefined;
+	readonly frameWidth?: number | undefined;
+	readonly frameHeight?: number | undefined;
 }
 
 export interface ReconciledCephLandmarksResult {
@@ -104,6 +133,7 @@ export interface ReconciledCephLandmarksResult {
 	readonly doubtfulKeys: readonly LandmarkKey[];
 	readonly meanConf16: number;
 	readonly warningsRu: readonly string[];
+	readonly goVerticalScaleKy?: number | undefined;
 }
 
 export interface HorizontalFlipRgbaResult {
@@ -386,6 +416,243 @@ export function computeMeanConfidence16(
 }
 
 /**
+ * Выбирает лучший из двух проходов (обычного и отражённого) по средней уверенности `meanConf16`.
+ * При равенстве сохраняет первичный проход, чтобы не вносить лишний разворот снимка.
+ */
+export function chooseBestCepha29Pass(
+	primaryPass: Cepha29PassResult,
+	flippedPass: Cepha29PassResult | null | undefined,
+): Cepha29PassResult & { readonly autoFlipTriggered: boolean } {
+	if (!flippedPass) {
+		return { ...primaryPass, autoFlipTriggered: false };
+	}
+	const primaryScore = Number.isFinite(primaryPass.meanConf16) ? primaryPass.meanConf16 : 0;
+	const flippedScore = Number.isFinite(flippedPass.meanConf16) ? flippedPass.meanConf16 : 0;
+	if (flippedScore > primaryScore) {
+		return { ...flippedPass, autoFlipTriggered: true };
+	}
+	return { ...primaryPass, autoFlipTriggered: false };
+}
+
+/**
+ * Выполняет проход `Cepha29` и только при `meanConf16 < 0.55` запускает второй
+ * (отражённый) проход, выбирая результат с более высокой уверенностью.
+ * На корректно ориентированных снимках (`meanConf16 >= 0.55`) оверхед равен нулю.
+ */
+export async function runCepha29WithAutoFlip(
+	rgba: Uint8ClampedArray | Uint8Array,
+	srcWidth: number,
+	srcHeight: number,
+	engineRunner: (tensorNchw: Float32Array, shape: readonly [1, 3, number, number]) => Promise<Float32Array>,
+	options?: Cepha29AutoFlipRunOptions,
+): Promise<Cepha29AutoFlipRunResult> {
+	const initialFacing: CephFacingDirection = options?.initialFacing ?? "right";
+	const threshold =
+		options?.autoFlipThreshold !== undefined && Number.isFinite(options.autoFlipThreshold)
+			? options.autoFlipThreshold
+			: DEFAULT_AUTO_FLIP_CONF16_THRESHOLD;
+	const targetSize = options?.targetSize ?? CEPHA29_INPUT_SIZE;
+
+	const runPass = async (facing: CephFacingDirection): Promise<Cepha29PassResult> => {
+		const tensor = preprocessRgbaForCepha29(rgba, srcWidth, srcHeight, facing, targetSize);
+		const heatmaps = await engineRunner(tensor, [1, 3, targetSize, targetSize]);
+		const decoded = decodeCepha29Heatmaps(heatmaps, srcWidth, srcHeight, {
+			facing,
+			heatmapSize: options?.heatmapSize,
+			numChannels: options?.numChannels,
+			mirrorMode: options?.mirrorMode,
+		});
+		const meanConf16 = computeMeanConfidence16(decoded.confidences);
+		return {
+			facing,
+			landmarks: decoded.landmarks,
+			confidences: decoded.confidences,
+			meanConf16,
+			wasFlipped: facing !== initialFacing,
+		};
+	};
+
+	const primaryPass = await runPass(initialFacing);
+	if (primaryPass.meanConf16 >= threshold) {
+		return {
+			...primaryPass,
+			passCount: 1,
+			autoFlipTriggered: false,
+			primaryMeanConf16: primaryPass.meanConf16,
+			flippedMeanConf16: null,
+		};
+	}
+
+	const oppositeFacing: CephFacingDirection = initialFacing === "left" ? "right" : "left";
+	const flippedPass = await runPass(oppositeFacing);
+	const best = chooseBestCepha29Pass(primaryPass, flippedPass);
+	return {
+		...best,
+		passCount: 2,
+		primaryMeanConf16: primaryPass.meanConf16,
+		flippedMeanConf16: flippedPass.meanConf16,
+	};
+}
+
+function projectToSnBasisYDown(pt: Point2D, sella: Point2D, nasion: Point2D): { s: number; t: number } | null {
+	const snX = nasion.x - sella.x;
+	const snY = nasion.y - sella.y;
+	const snLen = Math.hypot(snX, snY);
+	if (!Number.isFinite(snLen) || snLen < 1e-3) return null;
+	const ux = snX / snLen;
+	const uy = snY / snLen;
+	const sign = ux < 0 ? -1 : 1;
+	const vx = -uy * sign;
+	const vy = ux * sign;
+	const dx = pt.x - sella.x;
+	const dy = pt.y - sella.y;
+	const s = (dx * ux + dy * uy) / snLen;
+	const t = (dx * vx + dy * vy) / snLen;
+	if (!Number.isFinite(s) || !Number.isFinite(t)) return null;
+	return { s, t };
+}
+
+function unprojectFromSnBasisYDown(
+	basis: { s: number; t: number },
+	sella: Point2D,
+	nasion: Point2D,
+): Point2D | null {
+	const snX = nasion.x - sella.x;
+	const snY = nasion.y - sella.y;
+	const snLen = Math.hypot(snX, snY);
+	if (!Number.isFinite(snLen) || snLen < 1e-3) return null;
+	const ux = snX / snLen;
+	const uy = snY / snLen;
+	const sign = ux < 0 ? -1 : 1;
+	const vx = -uy * sign;
+	const vy = ux * sign;
+	const x = sella.x + (basis.s * ux + basis.t * vx) * snLen;
+	const y = sella.y + (basis.s * uy + basis.t * vy) * snLen;
+	if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+	return { x, y };
+}
+
+function median(values: readonly number[]): number | null {
+	if (values.length === 0) return null;
+	const sorted = [...values].sort((a, b) => a - b);
+	const mid = Math.floor(sorted.length / 2);
+	if (sorted.length % 2 === 1) {
+		return sorted[mid] ?? null;
+	}
+	const lo = sorted[mid - 1];
+	const hi = sorted[mid];
+	if (lo === undefined || hi === undefined) return null;
+	return (lo + hi) / 2;
+}
+
+const LOWER_FACE_VERTICAL_KEYS: readonly LandmarkKey[] = ["Me", "Gn", "Pog"];
+const SECONDARY_VERTICAL_KEYS: readonly LandmarkKey[] = ["B", "A", "Po", "Ar"];
+
+/**
+ * Оценивает вертикальный коэффициент лица `kY = t_actual / t_template` в Y-down базисе `S -> N`
+ * (предпочитает уверенные `Me`/`Gn`/`Pog`, затем `B`/`A`/`Po`/`Ar`) с клампом `[0.75, 1.35]`,
+ * чтобы подмена одного `Go` из шаблона не задирала угол нижней челюсти и не искажала FMA.
+ */
+export function estimateVerticalFaceScaleKy(
+	nnLandmarks: LandmarkMap,
+	nnConfidences: CephLandmarkConfidences,
+	oraxisFallbackLandmarks: LandmarkMap,
+	pointConfThreshold: number = DEFAULT_POINT_CONF_THRESHOLD,
+): number {
+	const nnS = nnLandmarks.S;
+	const nnN = nnLandmarks.N;
+	const fbS = oraxisFallbackLandmarks.S;
+	const fbN = oraxisFallbackLandmarks.N;
+	const sConf = nnConfidences.S;
+	const nConf = nnConfidences.N;
+	if (
+		!isFinitePoint(nnS) ||
+		!isFinitePoint(nnN) ||
+		!isFinitePoint(fbS) ||
+		!isFinitePoint(fbN) ||
+		!isValidConfidence(sConf) ||
+		sConf < pointConfThreshold ||
+		!isValidConfidence(nConf) ||
+		nConf < pointConfThreshold
+	) {
+		return 1;
+	}
+
+	const collectRatios = (keys: readonly LandmarkKey[]): number[] => {
+		const ratios: number[] = [];
+		for (const key of keys) {
+			const nnPt = nnLandmarks[key];
+			const fbPt = oraxisFallbackLandmarks[key];
+			const conf = nnConfidences[key];
+			if (
+				!isFinitePoint(nnPt) ||
+				!isFinitePoint(fbPt) ||
+				!isValidConfidence(conf) ||
+				conf < pointConfThreshold
+			) {
+				continue;
+			}
+			const nnProj = projectToSnBasisYDown(nnPt, nnS, nnN);
+			const fbProj = projectToSnBasisYDown(fbPt, fbS, fbN);
+			if (!nnProj || !fbProj || fbProj.t <= 0.05 || nnProj.t <= 0) continue;
+			const ratio = nnProj.t / fbProj.t;
+			if (Number.isFinite(ratio) && ratio > 0) {
+				ratios.push(ratio);
+			}
+		}
+		return ratios;
+	};
+
+	const primaryRatios = collectRatios(LOWER_FACE_VERTICAL_KEYS);
+	const chosen = primaryRatios.length > 0 ? primaryRatios : collectRatios(SECONDARY_VERTICAL_KEYS);
+	const med = median(chosen);
+	if (med === null || !Number.isFinite(med)) return 1;
+	return Math.min(DEFAULT_GO_VERTICAL_SCALE_MAX, Math.max(DEFAULT_GO_VERTICAL_SCALE_MIN, med));
+}
+
+function calibrateFallbackGoPoint(
+	fallbackGo: Point2D,
+	nnLandmarks: LandmarkMap,
+	oraxisFallbackLandmarks: LandmarkMap,
+	kY: number,
+): Point2D {
+	if (!Number.isFinite(kY) || Math.abs(kY - 1) < 1e-6) {
+		return { x: fallbackGo.x, y: fallbackGo.y };
+	}
+	const nnS = nnLandmarks.S;
+	const nnN = nnLandmarks.N;
+	const fbS = oraxisFallbackLandmarks.S;
+	const fbN = oraxisFallbackLandmarks.N;
+	if (!isFinitePoint(nnS) || !isFinitePoint(nnN) || !isFinitePoint(fbS) || !isFinitePoint(fbN)) {
+		return { x: fallbackGo.x, y: fallbackGo.y };
+	}
+	const goBasis = projectToSnBasisYDown(fallbackGo, fbS, fbN);
+	if (!goBasis) {
+		return { x: fallbackGo.x, y: fallbackGo.y };
+	}
+	const scaled = unprojectFromSnBasisYDown({ s: goBasis.s, t: goBasis.t * kY }, nnS, nnN);
+	return scaled ?? { x: fallbackGo.x, y: fallbackGo.y };
+}
+
+function isOutOfFrame(
+	pt: Point2D,
+	frameWidth: number | undefined,
+	frameHeight: number | undefined,
+): boolean {
+	if (
+		frameWidth === undefined ||
+		frameHeight === undefined ||
+		!Number.isFinite(frameWidth) ||
+		!Number.isFinite(frameHeight) ||
+		frameWidth <= 0 ||
+		frameHeight <= 0
+	) {
+		return false;
+	}
+	return pt.x < 0 || pt.y < 0 || pt.x >= frameWidth || pt.y >= frameHeight;
+}
+
+/**
  * Страховка автоматической разметки ТРГ шаблоном по основанию черепа `S -> N`:
  * - Если `meanConf16 < 0.45` (например, малый обзор КЛКТ без свода черепа или неконтрастный снимок):
  *   полностью отклоняет точки автоматического анализа и возвращает шаблон (`full_oraxis_low_conf`).
@@ -428,6 +695,10 @@ export function reconcileCephLandmarksWithOraxisFallback(
 	for (const rawKey of Object.keys(nnLandmarks)) pushUnique(rawKey as LandmarkKey);
 	for (const rawKey of Object.keys(oraxisFallbackLandmarks)) pushUnique(rawKey as LandmarkKey);
 
+	const frameWidth = options?.frameWidth;
+	const frameHeight = options?.frameHeight;
+	const outOfFrameKeys: LandmarkKey[] = [];
+
 	// Полный откат: низкая средняя уверенность (малый FOV без черепа / шумный снимок).
 	if (meanConf16 < meanConfThreshold) {
 		for (const key of orderedKeys) {
@@ -435,6 +706,8 @@ export function reconcileCephLandmarksWithOraxisFallback(
 			if (!isFinitePoint(fallbackPt)) continue;
 			const rawConf = nnConfidences[key];
 			const point: Point2D = { x: fallbackPt.x, y: fallbackPt.y };
+			const outOfFrame = isOutOfFrame(point, frameWidth, frameHeight);
+			if (outOfFrame) outOfFrameKeys.push(key);
 			merged[key] = point;
 			replacedKeys.push(key);
 			doubtfulKeys.push(key);
@@ -444,13 +717,20 @@ export function reconcileCephLandmarksWithOraxisFallback(
 				source: "oraxis_template_fallback",
 				confidence: isValidConfidence(rawConf) ? rawConf : null,
 				doubt: true,
-				reasonRu: "Недостаточное качество снимка для автоматического поиска — использован шаблон, проверьте точку вручную.",
+				reasonRu: outOfFrame
+					? `Ориентир ${key} выходит за границы снимка — проверьте область обзора и положение точки.`
+					: "Недостаточное качество снимка для автоматического поиска — использован шаблон, проверьте точку вручную.",
 			};
 		}
 
 		warningsRu.push(
 			"Снимок не подходит для надёжного автоматического анализа (малая область обзора или низкий контраст). Подставлен анатомический шаблон — проверьте все ориентиры вручную.",
 		);
+		if (outOfFrameKeys.length > 0) {
+			warningsRu.push(
+				`Ориентиры за пределами кадра (${outOfFrameKeys.join(", ")}) находятся вне видимой области снимка — проверьте их вручную.`,
+			);
+		}
 
 		return {
 			landmarks: merged,
@@ -463,7 +743,15 @@ export function reconcileCephLandmarksWithOraxisFallback(
 		};
 	}
 
-	// Частичная страховка: сохраняем уверенные точки, слабые (в т.ч. Go) или пропущенные заменяем шаблоном.
+	// Частичная страховка: сохраняем уверенные точки, слабые (в т.ч. Go с вертикальной подгонкой kY) заменяем шаблоном.
+	const goVerticalScaleKy = estimateVerticalFaceScaleKy(
+		nnLandmarks,
+		nnConfidences,
+		oraxisFallbackLandmarks,
+		pointConfThreshold,
+	);
+	let appliedGoVerticalScale = false;
+
 	for (const key of orderedKeys) {
 		const nnPt = nnLandmarks[key];
 		const fallbackPt = oraxisFallbackLandmarks[key];
@@ -473,22 +761,48 @@ export function reconcileCephLandmarksWithOraxisFallback(
 
 		if (isConfident) {
 			const point: Point2D = { x: nnPt.x, y: nnPt.y };
+			const outOfFrame = isOutOfFrame(point, frameWidth, frameHeight);
 			merged[key] = point;
-			meta[key] = {
-				key,
-				point,
-				source: "cepha29",
-				confidence: rawConf,
-				doubt: false,
-			};
+			if (outOfFrame) {
+				outOfFrameKeys.push(key);
+				doubtfulKeys.push(key);
+				meta[key] = {
+					key,
+					point,
+					source: "cepha29",
+					confidence: rawConf,
+					doubt: true,
+					reasonRu: `Ориентир ${key} выходит за границы снимка — проверьте область обзора и положение точки.`,
+				};
+			} else {
+				meta[key] = {
+					key,
+					point,
+					source: "cepha29",
+					confidence: rawConf,
+					doubt: false,
+				};
+			}
 			continue;
 		}
 
 		if (isFinitePoint(fallbackPt)) {
-			const point: Point2D = { x: fallbackPt.x, y: fallbackPt.y };
-			const reasonRu = !hasValidNn
-				? `Ориентир ${key} не найден при анализе снимка — подставлен по шаблону, проверьте вручную.`
-				: `Низкая уверенность для ориентира ${key} — подставлен по шаблону, проверьте вручную.`;
+			const isGoScaled = key === "Go" && Math.abs(goVerticalScaleKy - 1) >= 1e-6;
+			const point: Point2D = isGoScaled
+				? calibrateFallbackGoPoint(fallbackPt, nnLandmarks, oraxisFallbackLandmarks, goVerticalScaleKy)
+				: { x: fallbackPt.x, y: fallbackPt.y };
+			if (isGoScaled) appliedGoVerticalScale = true;
+			const outOfFrame = isOutOfFrame(point, frameWidth, frameHeight);
+			if (outOfFrame) outOfFrameKeys.push(key);
+			const reasonRu = outOfFrame
+				? `Ориентир ${key} выходит за границы снимка — проверьте область обзора и положение точки.`
+				: !hasValidNn
+					? isGoScaled
+						? `Ориентир ${key} не найден при анализе снимка — подставлен по шаблону с учётом высоты лица, проверьте вручную.`
+						: `Ориентир ${key} не найден при анализе снимка — подставлен по шаблону, проверьте вручную.`
+					: isGoScaled
+						? `Низкая уверенность для ориентира ${key} — подставлен по шаблону с учётом высоты лица, проверьте вручную.`
+						: `Низкая уверенность для ориентира ${key} — подставлен по шаблону, проверьте вручную.`;
 			merged[key] = point;
 			replacedKeys.push(key);
 			doubtfulKeys.push(key);
@@ -505,6 +819,8 @@ export function reconcileCephLandmarksWithOraxisFallback(
 
 		if (hasValidNn) {
 			const point: Point2D = { x: nnPt.x, y: nnPt.y };
+			const outOfFrame = isOutOfFrame(point, frameWidth, frameHeight);
+			if (outOfFrame) outOfFrameKeys.push(key);
 			merged[key] = point;
 			doubtfulKeys.push(key);
 			meta[key] = {
@@ -513,7 +829,9 @@ export function reconcileCephLandmarksWithOraxisFallback(
 				source: "cepha29",
 				confidence: isValidConfidence(rawConf) ? rawConf : null,
 				doubt: true,
-				reasonRu: `Низкая уверенность для ориентира ${key} — проверьте положение вручную.`,
+				reasonRu: outOfFrame
+					? `Ориентир ${key} выходит за границы снимка — проверьте область обзора и положение точки.`
+					: `Низкая уверенность для ориентира ${key} — проверьте положение вручную.`,
 			};
 		}
 	}
@@ -526,6 +844,11 @@ export function reconcileCephLandmarksWithOraxisFallback(
 			`Для ориентиров с низкой уверенностью (${replacedKeys.join(", ")}) подставлены значения из анатомического шаблона — проверьте их положение на снимке.`,
 		);
 	}
+	if (outOfFrameKeys.length > 0) {
+		warningsRu.push(
+			`Ориентиры за пределами кадра (${outOfFrameKeys.join(", ")}) находятся вне видимой области снимка — проверьте их вручную.`,
+		);
+	}
 
 	return {
 		landmarks: merged,
@@ -535,5 +858,6 @@ export function reconcileCephLandmarksWithOraxisFallback(
 		doubtfulKeys,
 		meanConf16,
 		warningsRu,
+		...(appliedGoVerticalScale ? { goVerticalScaleKy } : {}),
 	};
 }

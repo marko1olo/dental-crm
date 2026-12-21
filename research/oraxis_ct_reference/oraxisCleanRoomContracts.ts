@@ -126,9 +126,10 @@ export function projectToSellaNasionBasis(
 	}
 	const ux = snX / snLen;
 	const uy = snY / snLen;
-	// Перпендикуляр вниз (при Y вниз на экране поворот на +90°: (-uy, ux))
-	const vx = -uy;
-	const vy = ux;
+	// Перпендикуляр вниз к лицу (при Y вниз на экране сохраняем vy >= 0, в т.ч. для facing="left" где ux < 0)
+	const sign = ux < 0 ? -1 : 1;
+	const vx = -uy * sign;
+	const vy = ux * sign;
 	const dx = point[0] - sella[0];
 	const dy = point[1] - sella[1];
 	return [(dx * ux + dy * uy) / snLen, (dx * vx + dy * vy) / snLen];
