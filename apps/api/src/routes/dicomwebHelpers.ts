@@ -420,7 +420,12 @@ export function enforceClinicalDicomAccess(
 ): boolean {
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: identity.clinicalRole ?? null,
+		canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+		specialties: identity.specialties ?? null,
+		isMedicalWorker: identity.isMedicalWorker,
+	});
 	if (!evalAccess.hasClinicalAccess) {
 		reply.code(403).send({
 			error: "PermissionDenied",

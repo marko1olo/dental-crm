@@ -75,7 +75,11 @@ function createDicomReadCheck(protectedArea: string) {
 				return false;
 			}
 		}
-		const evalAccess = evaluateClinicalAccess(principal.role);
+		const evalAccess = evaluateClinicalAccess(principal.role, {
+			clinicalRole: principal.clinicalRole ?? null,
+			canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+			isMedicalWorker: principal.isMedicalWorker,
+		});
 		if (!evalAccess.hasClinicalAccess) {
 			reply.code(403).send({
 				error: "PermissionDenied",

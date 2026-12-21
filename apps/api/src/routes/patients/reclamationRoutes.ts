@@ -43,7 +43,11 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				if (patient.status === "archived") {
 					const staffRole =
 						principal?.authMode === "staff_token" ? principal.role : null;
-					const evalAccess = evaluateClinicalAccess(staffRole);
+					const evalAccess = evaluateClinicalAccess(staffRole, {
+						clinicalRole: principal?.clinicalRole ?? null,
+						canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+						isMedicalWorker: principal?.isMedicalWorker,
+					});
 					if (!evalAccess.hasClinicalAccess) {
 						return reply.code(403).send({
 							error: "PermissionDenied",

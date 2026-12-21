@@ -97,7 +97,11 @@ export function registerDiaryUpsertRoute(app: FastifyInstance): void {
 		},
 		permission: {
 			customCheck: (principal, _request, reply) => {
-				const evalAccess = evaluateClinicalAccess(principal.role);
+				const evalAccess = evaluateClinicalAccess(principal.role, {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				});
 				if (
 					!evalAccess.hasClinicalAccess &&
 					!unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS")

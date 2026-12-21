@@ -88,17 +88,14 @@ export async function registerOutpatientRoutes(app: FastifyInstance): Promise<vo
 		permission: {
 			customCheck: (principal, _request, reply) => {
 				const rawRole = principal.role ?? null;
-				const normalizedRole = rawRole?.trim().toLowerCase() ?? null;
-				const evalAccess = evaluateClinicalAccess(rawRole);
-				const isCmoOrLead =
-					normalizedRole === "owner" ||
-					normalizedRole === "admin" ||
-					normalizedRole === "chief_doctor" ||
-					normalizedRole === "chiefdoctor" ||
-					normalizedRole === "head_doctor";
+				const evalAccess = evaluateClinicalAccess(rawRole, {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				});
 				const allowUnguarded =
 					rawRole === null && unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS");
-				if (!evalAccess.hasClinicalAccess && !isCmoOrLead && !allowUnguarded) {
+				if (!evalAccess.hasClinicalAccess && !allowUnguarded) {
 					reply.code(403).send({
 						error: "PermissionDenied",
 						permission: "clinical.outpatient.verify",

@@ -19,8 +19,16 @@ function readStringField(obj: unknown, key: string): string | undefined {
 	return typeof val === "string" ? val : undefined;
 }
 
-function checkClinicalReadAccess(staffRole: string | null, reply: FastifyReply): boolean {
-	const evalAccess = evaluateClinicalAccess(staffRole);
+function checkClinicalReadAccess(
+	principal: TenantQueryContext["principal"],
+	reply: FastifyReply,
+): boolean {
+	const staffRole = principal.role ?? null;
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal.clinicalRole ?? null,
+		canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal.isMedicalWorker,
+	});
 	if (!evalAccess.hasClinicalAccess) {
 		reply.code(403).send({
 			error: "PermissionDenied",
@@ -42,7 +50,7 @@ export async function handleListPrescriptions({
 	reply,
 	afterRead,
 }: TenantQueryContext) {
-	if (!checkClinicalReadAccess(principal.role ?? null, reply)) return;
+	if (!checkClinicalReadAccess(principal, reply)) return;
 
 	const patientId = readStringField(request.query, "patientId");
 	const visitId = readStringField(request.query, "visitId");
@@ -91,7 +99,7 @@ export async function handleGetPrescriptionById({
 	reply,
 	afterRead,
 }: TenantQueryContext) {
-	if (!checkClinicalReadAccess(principal.role ?? null, reply)) return;
+	if (!checkClinicalReadAccess(principal, reply)) return;
 
 	const id = readStringField(request.params, "id") ?? "";
 	if (!UUID_PATTERN.test(id)) {

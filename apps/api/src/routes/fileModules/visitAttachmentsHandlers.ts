@@ -82,7 +82,11 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 
 				// 152-ФЗ / 323-ФЗ ст. 13: Вложения приёма (снимки, фото зубов) доступны только клиническому персоналу
 				const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",

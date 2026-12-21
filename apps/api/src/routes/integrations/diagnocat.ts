@@ -169,7 +169,12 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 	}: TenantQueryContext) => {
 		// 152-ФЗ / 323-ФЗ: Отчеты Clinical AI содержат врачебную тайну (AI-диагностику зубов)
 		const identity = getRequestIdentity(request);
-		const access = evaluateClinicalAccess(identity.role);
+		const access = evaluateClinicalAccess(identity.role, {
+			clinicalRole: identity.clinicalRole ?? null,
+			canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+			specialties: identity.specialties ?? null,
+			isMedicalWorker: identity.isMedicalWorker,
+		});
 		if (!access.hasClinicalAccess) {
 			return reply.code(403).send({
 				error: "PermissionDenied",

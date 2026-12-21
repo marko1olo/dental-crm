@@ -274,11 +274,16 @@ export async function loadTreatmentPlansForPatient(
 	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
 }
 
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import {
+	type ClinicalAccessExtra,
+	evaluateClinicalAccess,
+} from "../../security/medicalSecrecyWarden.js";
 
+// "owner" is intentionally excluded from unconditional bypass sets so an
+// investor-owner with isMedicalWorker: false is blocked by 152-ФЗ / 323-ФЗ ст. 13.
+// Owners with isMedicalWorker !== false are allowed via evaluateClinicalAccess.
 const PLAN_STAFF_READER_ROLES = new Set([
 	"admin",
-	"owner",
 	"director",
 	"administrator",
 	"receptionist",
@@ -288,24 +293,37 @@ const PLAN_STAFF_READER_ROLES = new Set([
 
 const PLAN_STAFF_WRITER_ROLES = new Set([
 	"admin",
-	"owner",
 	"director",
 	"curator",
 	"administrator",
 	"receptionist",
 ]);
 
-export function verifyPlanReadAccess(staffRole: string | null | undefined): { allowed: boolean; reason?: string } {
-	const evalAccess = evaluateClinicalAccess(staffRole);
-	if (evalAccess.hasClinicalAccess || (staffRole && PLAN_STAFF_READER_ROLES.has(staffRole))) {
+export function verifyPlanReadAccess(
+	staffRole: string | null | undefined,
+	extra?: ClinicalAccessExtra | undefined,
+): { allowed: boolean; reason?: string } {
+	const evalAccess = evaluateClinicalAccess(staffRole, extra);
+	const normalizedRole = staffRole?.trim().toLowerCase() ?? "";
+	if (normalizedRole === "owner" && extra?.isMedicalWorker === false) {
+		return { allowed: false, reason: evalAccess.reason };
+	}
+	if (evalAccess.hasClinicalAccess || (normalizedRole && PLAN_STAFF_READER_ROLES.has(normalizedRole))) {
 		return { allowed: true };
 	}
 	return { allowed: false, reason: evalAccess.reason };
 }
 
-export function verifyPlanWriteAccess(staffRole: string | null | undefined): { allowed: boolean; reason?: string } {
-	const evalAccess = evaluateClinicalAccess(staffRole);
-	if (evalAccess.hasClinicalAccess || (staffRole && PLAN_STAFF_WRITER_ROLES.has(staffRole))) {
+export function verifyPlanWriteAccess(
+	staffRole: string | null | undefined,
+	extra?: ClinicalAccessExtra | undefined,
+): { allowed: boolean; reason?: string } {
+	const evalAccess = evaluateClinicalAccess(staffRole, extra);
+	const normalizedRole = staffRole?.trim().toLowerCase() ?? "";
+	if (normalizedRole === "owner" && extra?.isMedicalWorker === false) {
+		return { allowed: false, reason: evalAccess.reason };
+	}
+	if (evalAccess.hasClinicalAccess || (normalizedRole && PLAN_STAFF_WRITER_ROLES.has(normalizedRole))) {
 		return { allowed: true };
 	}
 	return { allowed: false, reason: evalAccess.reason };

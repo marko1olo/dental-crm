@@ -559,7 +559,12 @@ export async function registerProdoctorovRouteEndpoints(
 			// 152-ФЗ / 323-ФЗ: журнал вебхуков МедФлекс содержит данные пациентов.
 			// Чтение — только клинический персонал, с аудитом доступа (канон diagnocat.ts).
 			const identity = getRequestIdentity(request);
-			const access = evaluateClinicalAccess(identity.role);
+			const access = evaluateClinicalAccess(identity.role, {
+				clinicalRole: identity.clinicalRole ?? null,
+				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+				specialties: identity.specialties ?? null,
+				isMedicalWorker: identity.isMedicalWorker,
+			});
 			if (!access.hasClinicalAccess) {
 				return reply.code(403).send({
 					error: "PermissionDenied",

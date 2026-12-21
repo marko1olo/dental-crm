@@ -64,7 +64,11 @@ export async function register(app: FastifyInstance) {
 			}
 			const input = repairMojibakeDeep(parsedInput.data);
 
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 			if (
 				clinicalDocKinds.has(input.kind) &&
 				!evalAccess.hasClinicalAccess &&

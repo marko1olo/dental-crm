@@ -90,7 +90,11 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			if (isMedicalSearch) {
 				const staffRole =
 					principal?.authMode === "staff_token" ? principal.role : null;
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "MedicalSearchForbidden",
@@ -329,6 +333,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					canSignMedicalRecords:
 						principal?.canSignMedicalRecords ??
 						(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
+					isMedicalWorker: principal?.isMedicalWorker,
 				});
 
 				if (evalAccess.hasClinicalAccess) {
@@ -360,6 +365,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 							canSignMedicalRecords:
 								principal?.canSignMedicalRecords ??
 								(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
+							isMedicalWorker: principal?.isMedicalWorker,
 						})
 					: { hasClinicalAccess: false, reason: "Анонимный запрос без роли медработника" };
 

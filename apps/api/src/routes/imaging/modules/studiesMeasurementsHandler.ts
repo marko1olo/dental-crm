@@ -27,8 +27,12 @@ const saveMeasurementsBodySchema = z.union([
 ]);
 
 export async function getMeasurementsHandler({ tx, principal, organizationId: orgId, request, reply }: StudiesQueryContext) {
-	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
-	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
+	const staffRole = principal?.role ?? request.user?.role ?? null;
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal?.clinicalRole ?? null,
+		canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal?.isMedicalWorker,
+	});
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied", permission: "clinical.imaging.read", role: staffRole,
@@ -49,8 +53,12 @@ export async function getMeasurementsHandler({ tx, principal, organizationId: or
 }
 
 export async function saveMeasurementsHandler({ tx, principal, organizationId: orgId, request, reply }: StudiesMutationContext) {
-	const staffRole = principal?.role ?? request.user?.role ?? (process.env.DENTAL_STATE_PERSISTENCE === "off" ? "doctor" : null);
-	const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
+	const staffRole = principal?.role ?? request.user?.role ?? null;
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal?.clinicalRole ?? null,
+		canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal?.isMedicalWorker,
+	});
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied", permission: "clinical.imaging.write", role: staffRole,

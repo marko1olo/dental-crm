@@ -214,7 +214,11 @@ export async function registerTemplateAndSettingsRoutes(app: FastifyInstance) {
 				const staffRole = principal.userId
 					? principal.role
 					: (request.user?.role ?? null);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",

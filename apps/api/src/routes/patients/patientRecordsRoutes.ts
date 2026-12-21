@@ -51,7 +51,11 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 					// 152-ФЗ / 323-ФЗ ст. 13: Проверка прав доступа к медзаписям
 					const staffRole =
 						principal?.authMode === "staff_token" ? principal.role : null;
-					const evalAccess = evaluateClinicalAccess(staffRole);
+					const evalAccess = evaluateClinicalAccess(staffRole, {
+						clinicalRole: principal?.clinicalRole ?? null,
+						canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+						isMedicalWorker: principal?.isMedicalWorker,
+					});
 
 					if (!evalAccess.hasClinicalAccess) {
 						afterRead(async () => {

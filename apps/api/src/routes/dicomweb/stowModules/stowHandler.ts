@@ -38,7 +38,14 @@ export async function handleDicomwebStow(
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
-	if (!evaluateClinicalAccess(staffRole).hasClinicalAccess) {
+	if (
+		!evaluateClinicalAccess(staffRole, {
+			clinicalRole: identity.clinicalRole ?? null,
+			canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+			specialties: identity.specialties ?? null,
+			isMedicalWorker: identity.isMedicalWorker,
+		}).hasClinicalAccess
+	) {
 		return reply.code(403).send({
 			error: "PermissionDenied", permission: "clinical.dicom.store", role: staffRole,
 			message: "Сохранение КТ / DICOM снимка разрешено только клиническому персоналу.",

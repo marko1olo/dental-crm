@@ -19,7 +19,11 @@ export function registerLogsListRoute(app: FastifyInstance): void {
 		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
 		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
 			const staffRole = principal.role ?? null;
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal.clinicalRole ?? null,
+				canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal.isMedicalWorker,
+			});
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
 					error: "PermissionDenied",

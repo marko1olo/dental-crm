@@ -28,7 +28,11 @@ export async function handleDiaryVisitGet({
 	const { visitId } = parsedVisitParams.data;
 
 	const staffRole = principal.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal.clinicalRole ?? null,
+		canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal.isMedicalWorker,
+	});
 	if (!evalAccess.hasClinicalAccess) {
 		afterRead(() =>
 			auditMedicalAccessFromRequest(req, {

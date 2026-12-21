@@ -60,7 +60,11 @@ async function handleGetPatientAttachments(ctx: {
 		// 152-ФЗ / 323-ФЗ ст. 13: Защита вложений архивированного пациента
 		if (patient.status === "archived") {
 			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
 					error: "PermissionDenied",
@@ -161,7 +165,11 @@ async function handlePostPatientAttachments(ctx: {
 		// 152-ФЗ / 323-ФЗ: Защита от модификации вложений архивированного пациента
 		if (patient.status === "archived") {
 			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
 					error: "PermissionDenied",

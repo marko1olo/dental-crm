@@ -70,7 +70,11 @@ export function registerFileUploadRoutes(app: FastifyInstance) {
 
 			// 152-ФЗ / 323-ФЗ ст. 13: Защита при скачивании вложений
 			const staffRole = principal?.userId ? principal.role : (request.user?.role ?? null);
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 
 			// Если вложение привязано к приёму — это медицинские фото/снимки лечебного процесса
 			if (attachment.visitId && !evalAccess.hasClinicalAccess) {

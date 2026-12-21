@@ -60,7 +60,12 @@ export async function handleUpsertPatientTreatmentPlan(
 
 	const identity = getRequestIdentity(request);
 	const staffRole = identity.role ?? request.user?.role ?? null;
-	const access = verifyPlanWriteAccess(staffRole);
+	const access = verifyPlanWriteAccess(staffRole, {
+		clinicalRole: identity.clinicalRole ?? null,
+		canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+		specialties: identity.specialties ?? null,
+		isMedicalWorker: identity.isMedicalWorker,
+	});
 	if (!access.allowed) {
 		return reply.code(403).send({
 			error: "PermissionDenied",

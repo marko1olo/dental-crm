@@ -183,7 +183,12 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 			const identity = getRequestIdentity(req);
 			const staffRole = identity.role ?? req.user?.role ?? null;
 			if (staffRole) {
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: identity.clinicalRole ?? null,
+					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+					specialties: identity.specialties ?? null,
+					isMedicalWorker: identity.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -226,7 +231,12 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 			const identity = getRequestIdentity(req);
 			const staffRole = identity.role ?? req.user?.role ?? null;
 			if (staffRole) {
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: identity.clinicalRole ?? null,
+					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+					specialties: identity.specialties ?? null,
+					isMedicalWorker: identity.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",

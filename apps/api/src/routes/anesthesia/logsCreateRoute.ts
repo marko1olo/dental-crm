@@ -27,7 +27,11 @@ const ANESTHESIA_AUTH = {
 export function registerLogsCreateRoute(app: FastifyInstance): void {
 	const createLogHandler = async ({ organizationId: orgId, principal, tx, request, reply }: TenantMutationContext) => {
 		const staffRole = principal.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
+		const evalAccess = evaluateClinicalAccess(staffRole, {
+			clinicalRole: principal.clinicalRole ?? null,
+			canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+			isMedicalWorker: principal.isMedicalWorker,
+		});
 		if (!evalAccess.hasClinicalAccess) {
 			return reply.code(403).send({ error: "PermissionDenied", permission: "clinical.anesthesia.write", role: staffRole, message: `Отказ в создании протокола: ${evalAccess.reason}` });
 		}
