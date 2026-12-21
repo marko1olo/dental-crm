@@ -35,6 +35,7 @@
  */
 
 import type { PanelSubject } from "../../lib/panelStateText";
+import { logger } from "../../utils/logger";
 import { isPlainRecord } from "../../utils/typeGuards";
 
 /** Профиль сотрудника в том виде, в каком его показывает вкладка. */
@@ -105,7 +106,8 @@ export function parseProfilePayload(
 	let payload: unknown;
 	try {
 		payload = rawBody.trim().length > 0 ? JSON.parse(rawBody) : null;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[мой профиль] ответ сервера не является корректным JSON", { status, err });
 		return { ok: false, status };
 	}
 	const user = asRecord(asRecord(payload)?.user);

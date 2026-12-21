@@ -27,6 +27,7 @@ import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
+import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteCheckbox, DenteSelect, DenteSwitch } from "../ui";
 
@@ -66,7 +67,8 @@ export function loadReminderCadenceSettings(): ReminderCadenceSettings {
 	try {
 		const parsed = JSON.parse(raw);
 		return { ...DEFAULT_REMINDER_CADENCE, ...parsed };
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[ReminderCadence] Не удалось разобрать сохранённые настройки напоминаний", err);
 		return DEFAULT_REMINDER_CADENCE;
 	}
 }

@@ -14,6 +14,7 @@ import {
 	type ModelUnavailableReason,
 } from "@dental/shared";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	AiPrivacyBlockedError,
 	isRfOrLocalAiTarget,
@@ -21,6 +22,8 @@ import {
 	type AiPrivacyMode,
 } from "./privacy/aiPrivacyFirewall.js";
 import { AiByokKeyRequiredError } from "./privacy/aiQuotaService.js";
+
+const logger = createApiLogger("modelManifestV2");
 
 export const modelManifestSlotSchema = z
 	.object({
@@ -212,8 +215,12 @@ export function verifyModelManifestV2Signature(
 		}
 		const payloadBytes = Buffer.from(canonicalManifestPayload({ ...manifest }), "utf8");
 		return verify(null, payloadBytes, pubKey, sigBytes);
-	} catch {
+	} catch (err: unknown) {
 		// Fail closed on malformed keys/signatures
+		logger.warn(
+			{ err: safeLogError(err) },
+			"Model manifest v2 signature verification failed closed on malformed key or signature",
+		);
 		return false;
 	}
 }
@@ -913,7 +920,11 @@ export async function executeSealedAiGatewayRequestWithClockCalibration(
 		}
 	} catch (parseErr: unknown) {
 		// Non-JSON 401 body cannot carry CLOCK_SKEW_EXCEEDED payload
-		isClockSkewError = Boolean(parseErr && false);
+		logger.warn(
+			{ err: safeLogError(parseErr) },
+			"Failed to parse 401 response body from Sealed AI Gateway while checking CLOCK_SKEW_EXCEEDED",
+		);
+		isClockSkewError = false;
 	}
 
 	if (!isClockSkewError || !serverNowIso) {

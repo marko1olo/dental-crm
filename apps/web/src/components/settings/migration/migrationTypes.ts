@@ -5,6 +5,8 @@
  * Mandate 8b: Строго <= 800 строк.
  */
 
+import { logger } from "../../../utils/logger";
+
 export interface ApiError {
 	error: { code: string; message: string; details: Record<string, unknown> };
 }
@@ -239,7 +241,11 @@ export async function readResponse<T>(
 	let parsed: unknown = null;
 	try {
 		parsed = text ? JSON.parse(text) : null;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[миграция] ответ сервера не является корректным JSON", {
+			status: response.status,
+			err,
+		});
 		return {
 			ok: false,
 			code: "BadResponse",

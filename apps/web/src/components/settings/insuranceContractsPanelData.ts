@@ -40,6 +40,7 @@
  */
 
 import type { PanelSubject } from "../../lib/panelStateText";
+import { logger } from "../../utils/logger";
 import { isPlainRecord } from "../../utils/typeGuards";
 
 /** Договор ДМС в том виде, в каком его показывает панель. */
@@ -190,7 +191,8 @@ export function parseInsuranceContractsPayload(
 	let payload: unknown;
 	try {
 		payload = JSON.parse(trimmed);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[договоры ДМС] ответ сервера не является корректным JSON", { status, err });
 		return { ok: false, status };
 	}
 	if (!Array.isArray(payload)) {

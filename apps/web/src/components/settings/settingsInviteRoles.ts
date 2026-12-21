@@ -49,6 +49,7 @@ import {
 	ROLE_METADATA_REGISTRY,
 	type StaffRole,
 } from "@dental/shared";
+import { logger } from "../../utils/logger";
 import { isPlainRecord } from "../../utils/typeGuards";
 
 import { staffRoleLabels } from "../../workspaceUiLabels";
@@ -163,7 +164,8 @@ export function parseInviteCreationPayload(
 	let payload: unknown = null;
 	try {
 		payload = rawBody.trim().length > 0 ? JSON.parse(rawBody) : null;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[приглашение] ответ сервера не является корректным JSON", { status, err });
 		payload = null;
 	}
 	const record = asRecord(payload);
@@ -227,7 +229,8 @@ export function parseStaffMutationPayload(
 	let payload: unknown = null;
 	try {
 		payload = rawBody.trim().length > 0 ? JSON.parse(rawBody) : null;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[сотрудники] ответ сервера не является корректным JSON", { status, err });
 		payload = null;
 	}
 	return { ok: false, status, message: textOrNull(asRecord(payload)?.message) };

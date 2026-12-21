@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import type { Chair, StaffMember } from "@dental/shared";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 import { useAppStore } from "../../store/appStore";
+import { logger } from "../../utils/logger";
 import { isPlainRecord } from "../../utils/typeGuards";
 import { loadUiPreferences, saveUiPreferences } from "../../utils/preferencesUtils";
 import { showToast } from "../GlobalToast";
@@ -119,9 +120,17 @@ export function SettingsClinicTab({
 		const saved = safeLocalStorageGetItem("dente_auth_art_settings");
 		if (saved) {
 			try {
-				const parsed = JSON.parse(saved);
-				return { enabled: parsed.enabled !== false, pack: parsed.pack || "nature", dynamicByTimeOfDay: parsed.dynamicByTimeOfDay !== false };
-			} catch { /* fallback */ }
+				const parsed: unknown = JSON.parse(saved);
+				if (isPlainRecord(parsed)) {
+					return {
+						enabled: parsed.enabled !== false,
+						pack: typeof parsed.pack === "string" && parsed.pack.trim().length > 0 ? parsed.pack : "nature",
+						dynamicByTimeOfDay: parsed.dynamicByTimeOfDay !== false,
+					};
+				}
+			} catch (err: unknown) {
+				logger.warn("[SettingsClinicTab] Не удалось разобрать сохранённые настройки оформления", err);
+			}
 		}
 		return { enabled: true, pack: "nature", dynamicByTimeOfDay: true };
 	});

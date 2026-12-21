@@ -164,16 +164,15 @@ export interface ColdBackfillQueueListItem {
 }
 
 function isAllowedRemoteUrl(rawUrl: string): boolean {
-	try {
-		const parsed = new URL(rawUrl);
-		return (
-			parsed.protocol === "https:" ||
-			parsed.protocol === "http:" ||
-			parsed.protocol === "coldvol:"
-		);
-	} catch {
+	if (!URL.canParse(rawUrl)) {
 		return false;
 	}
+	const parsed = new URL(rawUrl);
+	return (
+		parsed.protocol === "https:" ||
+		parsed.protocol === "http:" ||
+		parsed.protocol === "coldvol:"
+	);
 }
 
 export function encryptColdMediaDescriptor(

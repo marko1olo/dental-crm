@@ -30,6 +30,8 @@ import { withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 import * as schema from "./schema.js";
 import { getClinicSettingsFromDb } from "./settingsQuery.js";
 
+const logger = createApiLogger("documentQuery");
+
 function documentSnapshotPath(documentId: string): string {
 	const dir = path.join(process.cwd(), ".dente-data", "documents");
 	if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -87,7 +89,23 @@ export async function readIssuedDocumentSnapshot(
 	let html: string;
 	try {
 		html = await readFile(snapshotPath, "utf8");
-	} catch {
+	} catch (err: unknown) {
+		const isMissing =
+			typeof err === "object" &&
+			err !== null &&
+			"code" in err &&
+			err.code === "ENOENT";
+		if (isMissing) {
+			logger.debug(
+				{ documentId: document.id, snapshotPath },
+				"Issued document snapshot file not found on disk",
+			);
+		} else {
+			logger.warn(
+				{ err: safeLogError(err), documentId: document.id, snapshotPath },
+				"Failed to read issued document snapshot file",
+			);
+		}
 		return null;
 	}
 	const actualHash = createHash("sha256").update(html, "utf8").digest("hex");
@@ -96,8 +114,6 @@ export async function readIssuedDocumentSnapshot(
 }
 
 import { recordAuditEvent } from "../audit.js";
-
-const logger = createApiLogger("documentQuery");
 
 const lenientDocumentPayloadSchema = documentPayloadSchema.passthrough();
 const lenientTaxPaymentSnapshotSchema = taxPaymentSnapshotSchema

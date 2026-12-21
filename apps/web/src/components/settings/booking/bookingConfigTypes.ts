@@ -1,4 +1,5 @@
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { logger } from "../../../utils/logger";
 
 export interface PublicBookingWidgetConfig {
 	onlyDoctorsWithActiveShifts: boolean;
@@ -33,7 +34,8 @@ export function loadBookingConfig(): PublicBookingWidgetConfig {
 	if (!raw) return DEFAULT_BOOKING_CONFIG;
 	try {
 		return { ...DEFAULT_BOOKING_CONFIG, ...JSON.parse(raw) };
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[bookingConfig] Не удалось разобрать сохранённые настройки виджета записи", err);
 		return DEFAULT_BOOKING_CONFIG;
 	}
 }
