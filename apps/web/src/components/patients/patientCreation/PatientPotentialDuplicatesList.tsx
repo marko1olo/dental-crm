@@ -24,7 +24,7 @@ export function PatientPotentialDuplicatesList({
 				<div className="space-y-0.5">
 					<p className="font-bold m-0">Похожий пациент уже зарегистрирован:</p>
 					<p className="m-0 text-[var(--muted)]">
-						Во избежание дублирования карт вы можете открыть существующую карту:
+						Чтобы не создавать дубль, откройте существующую карту:
 					</p>
 				</div>
 			</div>

@@ -173,7 +173,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				setDefectType("Скол пломбы / реставрации");
 				setProposedAction("Гарантийная переделка (0 ₽)");
 				setIsCreateFormOpen(false);
-				showToast("Рекламация успешно зафиксирована в медицинской карте", "success", 4000);
+				showToast("Рекламация зафиксирована в медицинской карте", "success", 4000);
 			} catch (err: unknown) {
 				const message = err instanceof Error ? err.message : "Ошибка при сохранении рекламации";
 				showToast(message, "error", 5000);

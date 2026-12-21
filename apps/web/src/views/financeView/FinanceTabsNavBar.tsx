@@ -28,6 +28,7 @@ export function FinanceTabsNavBar({
 	const effectiveRole = userRole ?? selectedWorkspaceRole;
 	const isCompactScreen = useIsMobile(640);
 	const showPayrollTab =
+		!isSoloDoctor &&
 		(hasPayrollModule || isDemoShowcaseMode()) &&
 		canViewAllDoctorPayrolls(effectiveRole);
 	const showClearingTab = !isSoloDoctor && isMultiBranch;
@@ -63,14 +64,18 @@ export function FinanceTabsNavBar({
 	];
 
 	return (
-		<div className="finance-tabs-nav-bar mb-1.5 sm:mb-3 max-w-full flex items-center justify-between gap-1.5 sm:pb-2.5 sm:border-b sm:border-[var(--line)]">
+		<div
+			className="finance-tabs-nav-bar mb-1.5 sm:mb-3 max-w-full flex items-center justify-between gap-1.5 sm:pb-2.5 sm:border-b sm:border-[var(--line)]"
+			data-tabs-count={options.length}
+		>
 			<DenteSegmented
 				options={options}
 				value={activeTab}
 				onChange={onSelectTab}
 				size="sm"
+				fullWidth={true}
 				ariaLabel="Вкладки финансового раздела"
-				className="flex-1 sm:flex-initial"
+				className="finance-tabs-segmented flex-1 min-w-0 sm:flex-initial"
 			/>
 			{mobileActionsSlot && <div className="sm:hidden shrink-0">{mobileActionsSlot}</div>}
 		</div>

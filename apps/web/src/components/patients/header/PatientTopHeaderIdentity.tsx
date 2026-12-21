@@ -48,7 +48,7 @@ export function PatientTopHeaderIdentity({
 			<div className="min-w-0 flex-1 flex flex-col gap-0.5">
 				<div className="flex items-center gap-2 flex-wrap min-w-0">
 					<h2
-						className="text-[20px] font-bold text-[var(--ink)] leading-tight tracking-tight break-words whitespace-normal max-w-full"
+						className="text-[17px] font-bold text-[var(--ink)] leading-tight tracking-tight break-words whitespace-normal max-w-full"
 						title={fullName}
 					>
 						{fullName}
@@ -88,12 +88,11 @@ export function PatientTopHeaderIdentity({
 									variant="ghost"
 									size="sm"
 									onClick={handleCopyPhone}
-									className="w-7 h-7 min-w-[28px] min-h-[28px] p-0 text-[var(--muted)] hover:text-[var(--primary)] shrink-0"
+									className="w-7 h-7 min-w-0 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--primary)] shrink-0"
 									title="Скопировать телефон"
 									aria-label="Скопировать телефон"
-								>
-									<Copy size={13} aria-hidden="true" />
-								</DenteButton>
+									leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
+								/>
 							</span>
 						</>
 					)}

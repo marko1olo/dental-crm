@@ -1,5 +1,6 @@
 import type { Dashboard, Payment, PaymentMethod } from "@dental/shared";
 import { FinancePlanningOverview } from "../../FinancePlanning";
+import { FinanceShiftChannelsStrip } from "./FinanceShiftChannelsStrip";
 import type { TreatmentPlanScenario } from "./types.js";
 
 export interface FinanceSummaryCardsProps {
@@ -24,17 +25,25 @@ export function FinanceSummaryCards({
 	scenarios,
 	strategyLabels,
 	onOpenTaxCertificateModal,
+	dayPayments,
+	methodLabels,
 }: FinanceSummaryCardsProps) {
 	return (
-		<FinancePlanningOverview
-			activePaymentsCount={activePaymentsCount}
-			billingSummary={billingSummary}
-			money={money}
-			onGoToVisit={onGoToVisit}
-			priorityLabels={priorityLabels}
-			scenarios={scenarios}
-			strategyLabels={strategyLabels}
-			onOpenTaxCertificateModal={onOpenTaxCertificateModal}
-		/>
+		<>
+			<FinanceShiftChannelsStrip
+				dayPayments={dayPayments}
+				methodLabels={methodLabels}
+			/>
+			<FinancePlanningOverview
+				activePaymentsCount={activePaymentsCount}
+				billingSummary={billingSummary}
+				money={money}
+				onGoToVisit={onGoToVisit}
+				priorityLabels={priorityLabels}
+				scenarios={scenarios}
+				strategyLabels={strategyLabels}
+				onOpenTaxCertificateModal={onOpenTaxCertificateModal}
+			/>
+		</>
 	);
 }

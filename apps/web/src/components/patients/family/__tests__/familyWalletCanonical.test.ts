@@ -82,7 +82,7 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 			}),
 		);
 		assert.ok(positiveHtml.includes('data-testid="patient-family-and-insurance-widget"'));
-		assert.ok(positiveHtml.includes("Финансы, семейный счёт и страхование ДМС/ОМС"));
+		assert.ok(positiveHtml.includes("Финансы и семейный счёт"));
 		assert.match(positiveHtml, /\+12[\s\u00A0]?500\s?₽/);
 
 		const debtHtml = renderToStaticMarkup(

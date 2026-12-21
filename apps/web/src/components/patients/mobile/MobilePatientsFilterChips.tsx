@@ -28,11 +28,11 @@ export function MobilePatientsFilterChips({
 	onOpenTactileSearch,
 }: MobilePatientsFilterChipsProps) {
 	const chipCls =
-		"mobile-filter-chip !rounded-full !px-1.5 !text-[11px] !gap-1 !min-h-[44px] !h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1";
+		"mobile-filter-chip rounded-full px-3 text-xs gap-1.5 min-h-[44px] h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5";
 
 	return (
-		<div className="flex items-center gap-1.5 w-full min-w-0" role="group" aria-label="Фильтры пациентов">
-			<div className="mobile-patients-chips-scroller flex-1 min-w-0">
+		<div className="flex items-center gap-1.5 w-full min-w-0 max-w-full overflow-hidden" role="group" aria-label="Фильтры пациентов">
+			<div className="mobile-patients-chips-scroller flex-1 min-w-0 pr-1">
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -94,16 +94,16 @@ export function MobilePatientsFilterChips({
 					aria-pressed={showLostPatientsOnly}
 					data-testid="mobile-chip-lost"
 				>
-					<span>{isLoadingLost ? "Загрузка..." : "Потерянные"}</span>
+					<span>{isLoadingLost ? "Загружаем" : "Потерянные"}</span>
 				</DenteButton>
 			</div>
 
-			<div className="shrink-0 pb-1">
+			<div className="shrink-0 pl-0.5">
 				<DenteButton
 					type="button"
 					variant="secondary"
 					size="sm"
-					className="mobile-filter-chip mobile-filter-chip-matrix !rounded-full !w-11 !min-w-[44px] !h-11 !min-h-[44px] !px-0 shrink-0"
+					className="mobile-filter-chip mobile-filter-chip-matrix rounded-full shrink-0"
 					onClick={() => {
 						triggerHaptic("light");
 						onOpenTactileSearch();

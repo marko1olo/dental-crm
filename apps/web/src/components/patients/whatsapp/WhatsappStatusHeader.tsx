@@ -15,7 +15,6 @@ interface WhatsappStatusHeaderProps {
 
 export function WhatsappStatusHeader({
 	phoneHint,
-	nameHint,
 	error,
 	lastOk,
 	channel,
@@ -23,18 +22,16 @@ export function WhatsappStatusHeader({
 }: WhatsappStatusHeaderProps) {
 	return (
 		<>
-			<div className="mb-3">
-				<div className="flex items-center justify-between gap-2 flex-wrap">
-					<h3 className="text-sm font-semibold text-[var(--ink)] tracking-wide flex items-center gap-1.5">
-						<MessageSquare size={16} className="text-[var(--primary)]" />
-						<span>
-							Сообщение пациенту ({channel === "whatsapp" ? "WhatsApp" : channel === "max" ? "MAX" : "Telegram"})
-						</span>
+			<div className="mb-2.5 pb-2 border-b border-[var(--line-subtle)]">
+				<div className="flex items-center justify-between gap-2 flex-nowrap">
+					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0 truncate m-0">
+						<MessageSquare size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<span className="truncate">Сообщение пациенту</span>
 					</h3>
-					<div className="flex items-center gap-2 flex-wrap">
+					<div className="flex items-center gap-2 shrink-0">
 						{/* Omnichannel Channel Selector (Apple HIG Segmented Control) */}
 						<div
-							className="inline-flex items-center p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-xs shrink-0"
+							className="inline-flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] shrink-0"
 							role="radiogroup"
 							aria-label="Канал связи с пациентом"
 						>
@@ -43,7 +40,7 @@ export function WhatsappStatusHeader({
 								variant="ghost"
 								size="sm"
 								onClick={() => onChannelChange("whatsapp")}
-								className={`max-sm:min-h-[44px] rounded-lg whitespace-nowrap ${
+								className={`max-sm:min-h-[44px] h-7 px-2 rounded-md whitespace-nowrap text-xs ${
 									channel === "whatsapp"
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -60,7 +57,7 @@ export function WhatsappStatusHeader({
 								variant="ghost"
 								size="sm"
 								onClick={() => onChannelChange("telegram")}
-								className={`max-sm:min-h-[44px] rounded-lg whitespace-nowrap ${
+								className={`max-sm:min-h-[44px] h-7 px-2 rounded-md whitespace-nowrap text-xs ${
 									channel === "telegram"
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -77,7 +74,7 @@ export function WhatsappStatusHeader({
 								variant="ghost"
 								size="sm"
 								onClick={() => onChannelChange("max")}
-								className={`max-sm:min-h-[44px] rounded-lg whitespace-nowrap ${
+								className={`max-sm:min-h-[44px] h-7 px-2 rounded-md whitespace-nowrap text-xs ${
 									channel === "max"
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -90,17 +87,15 @@ export function WhatsappStatusHeader({
 								<span>MAX</span>
 							</DenteButton>
 						</div>
-
-						{phoneHint && (
-							<span className="text-xs font-mono font-medium text-[var(--success-ink)] bg-[var(--success-soft)] px-2.5 py-1 rounded-lg border border-[var(--success-line)] whitespace-nowrap shrink-0">
-								{formatPhoneDisplay(phoneHint)}
-							</span>
-						)}
 					</div>
 				</div>
-				<p className="text-xs text-[var(--muted)] mt-1 leading-relaxed">
-					Быстрая отправка уведомления пациенту{nameHint ? ` (${nameHint})` : ""}: подставляются ФИО, лечащий врач и параметры записи.
-				</p>
+				{phoneHint && (
+					<div className="mt-1 flex items-center gap-2 text-xs text-[var(--muted)]">
+						<span className="font-mono tabular-nums">{formatPhoneDisplay(phoneHint)}</span>
+						<span aria-hidden="true">·</span>
+						<span>подставим ФИО, врача и время визита</span>
+					</div>
+				)}
 			</div>
 
 			{error ? (

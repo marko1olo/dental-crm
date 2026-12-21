@@ -374,7 +374,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 					canSpendFamilyWallet: canSpend,
 				});
 
-				showToast("Член семьи успешно добавлен", "success");
+				showToast("Член семьи добавлен", "success");
 				await loadFamilyDetails();
 				props.onFamilyDataChanged?.();
 				if (typeof window !== "undefined") {

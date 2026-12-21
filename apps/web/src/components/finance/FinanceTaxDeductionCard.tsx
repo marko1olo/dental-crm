@@ -1,4 +1,5 @@
 import React from "react";
+import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { DenteButton } from "../ui";
 
 export interface FinanceTaxDeductionCardProps {
@@ -14,7 +15,7 @@ export interface FinanceTaxDeductionCardProps {
  */
 export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = ({
 	taxDeductionEligibleRub = null,
-	money = (val) => (val !== null ? `${val.toLocaleString("ru-RU")} ₽` : "—"),
+	money = (val) => (val !== null ? formatKopecksToRub(rublesToKopecks(val)) : "—"),
 	className = "",
 	onOpenCertificateModal,
 }) => {
@@ -23,16 +24,18 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 			? money(taxDeductionEligibleRub)
 			: "—";
 
+	const isZero = taxDeductionEligibleRub === 0;
+
 	return (
 		<article
-			className={`finance-tax-deduction-card pb-3 flex flex-col justify-between gap-1.5 min-w-0 overflow-hidden ${className}`.trim()}
+			className={`finance-tax-deduction-card pb-3 min-w-0 overflow-hidden ${className}`.trim()}
 			data-testid="finance-tax-deduction-card"
 		>
-			<div className="finance-tax-card-header flex items-baseline justify-between gap-2 min-w-0 flex-wrap">
-				<span className="text-xs font-bold text-[var(--muted)] shrink-0">Вычет</span>
-				<strong className="font-mono tracking-tight tabular-nums text-[var(--ink)] whitespace-nowrap">{displayValue}</strong>
-			</div>
-			<p className="sr-only leading-relaxed text-xs text-[var(--muted)] m-0">
+			<span>Вычет</span>
+			<strong className={`dente-money font-mono tabular-nums text-left whitespace-nowrap ${isZero ? "text-[var(--ink-muted)]" : "text-[var(--ink)]"}`}>
+				{displayValue}
+			</strong>
+			<p className="leading-relaxed text-[var(--muted)] m-0">
 				медицинские услуги, пригодные для справки
 			</p>
 			{onOpenCertificateModal && (
@@ -42,7 +45,7 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 					size="sm"
 					fullWidth
 					onClick={onOpenCertificateModal}
-					className="finance-tax-cert-btn"
+					className="finance-tax-cert-btn mt-1.5"
 				>
 					Справка ФНС
 				</DenteButton>

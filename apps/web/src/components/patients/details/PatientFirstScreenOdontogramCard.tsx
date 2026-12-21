@@ -142,7 +142,7 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 
 	return (
 		<section
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-4 max-sm:mb-28 space-y-1.5 sm:space-y-2.5 shadow-2xs"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-3 max-sm:mb-28 space-y-1.5 shadow-2xs"
 			data-testid="patient-first-screen-odontogram-card"
 			aria-label="Обзор зубной формулы пациента"
 		>

@@ -18,16 +18,9 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 	onOpenLoyaltyModal,
 	onOpenPaymentModal,
 }) => {
-	const isCompactScreen = useIsMobile(640);
 	const isMediumOrSmaller = useIsMobile(768);
 	const isZeroDue = summaryAmount <= 0;
-	const paymentCtaLabel = isZeroDue
-		? isCompactScreen
-			? "Внести аванс"
-			: "Внести аванс / Пробить чек"
-		: isCompactScreen
-			? "Оплатить и чек"
-			: "Принять оплату и выбить чек";
+	const paymentCtaLabel = "Принять оплату";
 
 	return (
 		<div className="payment-quick-card mb-3 sm:mb-4 p-3 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-sm">
@@ -41,7 +34,7 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 						{patientName ? (
 							isZeroDue ? (
 								<>
-									Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> · Долг 0 ₽ · Можно внести аванс на депозит
+									Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> · Задолженности нет · Приём оплаты или аванса
 								</>
 							) : (
 								<>
@@ -71,9 +64,9 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 						size="md"
 						onClick={onOpenPaymentModal}
 						clinicalAutonomy
-						className="whitespace-nowrap flex-1 sm:flex-initial"
+						className="whitespace-nowrap flex-1 sm:flex-initial max-sm:min-h-[44px] max-sm:h-11"
 						data-testid="btn-open-cashbox-payment-modal"
-						title={isZeroDue ? "Внести аванс на депозит или пробить чек" : "Принять оплату от пациента"}
+						title="Принять оплату или внести аванс от пациента"
 					>
 						{paymentCtaLabel}
 					</DenteButton>

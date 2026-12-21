@@ -20,9 +20,9 @@ export const PatientWhatsappSendPanel: React.FC<PatientWhatsappSendPanelProps> =
 
 	return (
 		<section
-			className="rounded-2xl border border-emerald-500/25 bg-[var(--paper)] p-4 shadow-sm"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 shadow-2xs"
 			data-testid="patient-whatsapp-send-panel"
-			aria-label="Отправить сообщение в WhatsApp"
+			aria-label="Сообщение пациенту"
 		>
 			<WhatsappStatusHeader
 				phoneHint={state.phoneHint}

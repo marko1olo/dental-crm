@@ -33,9 +33,9 @@ html.dark #payment-amount-input,
 [data-theme="night"] #payment-amount-input,
 .dark #payment-amount-input,
 body.dark-mode #payment-amount-input {
-	background: var(--paper-strong, #1e293b) !important;
-	color: var(--ink, #f8fafc) !important;
-	border-color: var(--glass-border, rgba(255, 255, 255, 0.12)) !important;
+	background: var(--paper-strong, #1e293b);
+	color: var(--ink, #f8fafc);
+	border-color: var(--glass-border, rgba(255, 255, 255, 0.12));
 }
 
 .payment-capture .smart-field input {

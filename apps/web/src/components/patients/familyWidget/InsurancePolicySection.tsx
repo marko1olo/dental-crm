@@ -31,7 +31,7 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 	};
 
 	return (
-		<div className="flex flex-col gap-2 p-2.5 rounded-lg bg-[var(--paper-soft)] min-w-0 overflow-hidden">
+		<div className="flex flex-col gap-2 py-2.5 last:pb-0 min-w-0">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<span className="flex items-center gap-1.5 font-semibold text-xs text-[var(--ink)] whitespace-nowrap">
 					<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />

@@ -34,14 +34,16 @@ export function FinanceToolbarLeft({
 			)}
 			<DenteButton
 				type="button"
-				variant={isCashShiftOpen ? "secondary" : "ghost"}
+				variant="secondary"
 				size="sm"
 				onClick={onToggleCashShift}
-				className={
-					isCashShiftOpen
-						? "bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal-text,var(--primary))] border-[var(--primary)]/25"
-						: ""
-				}
+				className={`rounded-full px-2.5 h-7 min-h-[28px] text-xs font-medium shrink-0 ${
+					isShiftOpen
+						? "bg-[var(--ok-bg,rgba(16,185,129,0.12))] text-[var(--ok-fg,#047857)] border-[var(--ok-fg,#10b981)]/30"
+						: isCashShiftOpen
+							? "bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal-text,var(--primary))] border-[var(--primary)]/30"
+							: "bg-[var(--paper-soft)] text-[var(--ink-2)] border-[var(--line)]"
+				}`}
 				title={
 					isCashShiftOpen
 						? "Скрыть панель кассовой смены"
@@ -51,8 +53,8 @@ export function FinanceToolbarLeft({
 				data-testid="btn-toggle-cash-shift"
 			>
 				<span
-					className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-						isShiftOpen ? "bg-emerald-500" : "bg-[var(--ink-muted)]"
+					className={`w-2 h-2 rounded-full shrink-0 ${
+						isShiftOpen ? "bg-emerald-500" : "bg-[var(--muted)]"
 					}`}
 					aria-hidden="true"
 				/>

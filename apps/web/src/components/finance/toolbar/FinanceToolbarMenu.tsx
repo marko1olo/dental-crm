@@ -114,7 +114,7 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 				<DenteFileDropzone
 					accept=".txt,.csv"
 					disabled={isUploading}
-					label={isUploading ? "Обработка файла выписки..." : "Перетащите файл выписки 1С (.txt, .csv) или нажмите для выбора"}
+					label={isUploading ? "Читаем выписку" : "Перетащите файл выписки 1С (.txt, .csv) или нажмите для выбора"}
 					hint="Платежи автоматически сопоставятся по счетам клиники"
 					onFilesSelected={(files) => void handleUploadBankStatementFiles(files)}
 				/>

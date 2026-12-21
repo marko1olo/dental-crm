@@ -61,12 +61,11 @@ export const PatientHeaderContactRow: React.FC<PatientHeaderContactRowProps> = (
 						variant="ghost"
 						size="sm"
 						onClick={handleCopyPhone}
-						className="w-7 h-7 min-w-[28px] min-h-[28px] p-0 text-[var(--muted)] hover:text-[var(--ink)] shrink-0"
+						className="!w-7 !h-7 !min-w-0 !min-h-0 !p-0 text-[var(--muted)] hover:text-[var(--ink)] shrink-0"
 						title="Скопировать телефон"
 						aria-label="Скопировать телефон"
-					>
-						<Copy size={12} aria-hidden="true" />
-					</DenteButton>
+						leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
+					/>
 				</span>
 			) : (
 				<span className="italic shrink-0">Телефон не указан</span>

@@ -24,6 +24,7 @@ type FinanceLedgerProps = {
 	treatmentItems: TreatmentPlanItem[];
 	treatmentStatusLabels: Record<TreatmentPlanItem["status"], string>;
 	onCreateDocument?: (kind: string) => void;
+	onOpenTaxCertificate?: (() => void) | undefined;
 	canGoToVisit?: boolean | undefined;
 };
 
@@ -41,6 +42,7 @@ export function FinanceLedger({
 	treatmentItems = [],
 	treatmentStatusLabels,
 	onCreateDocument,
+	onOpenTaxCertificate,
 	canGoToVisit = true,
 }: FinanceLedgerProps) {
 	const safeTreatmentItems = treatmentItems || [];
@@ -57,6 +59,54 @@ export function FinanceLedger({
 		() => new Map(safeDocuments.map((document) => [document.id, document])),
 		[safeDocuments],
 	);
+
+	const handleTaxCertificate = onOpenTaxCertificate
+		?? (onCreateDocument ? () => onCreateDocument("tax_deduction_certificate") : undefined);
+
+	if (safeTreatmentItems.length === 0 && safePayments.length === 0) {
+		return (
+			<section
+				className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+				aria-label="План лечения и платежи"
+				data-testid="finance-combined-empty-state"
+			>
+				<div className="flex items-start sm:items-center gap-3 min-w-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center shrink-0">
+						<ClipboardList className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+					</div>
+					<div className="min-w-0">
+						<div className="text-sm font-semibold text-[var(--ink)]">
+							Позиций плана и платежей пока нет
+						</div>
+						<p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-snug">
+							{canGoToVisit
+								? "Добавьте услуги на приёме или примите оплату выше — все операции появятся здесь."
+								: "Позиции появятся после назначения услуг врачом, а оплаты — после приёма выше."}
+						</p>
+					</div>
+				</div>
+				<div className="flex items-center gap-2 shrink-0 flex-wrap">
+					{handleTaxCertificate && (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							type="button"
+							title="Оформить справку ФНС для налогового вычета"
+							onClick={handleTaxCertificate}
+							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						>
+							Справка ФНС
+						</DenteButton>
+					)}
+					{canGoToVisit && (
+						<DenteButton variant="secondary" size="sm" type="button" onClick={onGoToVisit}>
+							Открыть приём
+						</DenteButton>
+					)}
+				</div>
+			</section>
+		);
+	}
 
 	return (
 		<div className="finance-split max-w-full min-w-0 overflow-x-hidden">
@@ -97,7 +147,7 @@ export function FinanceLedger({
 											{treatmentStatusLabels[item.status]}
 										</p>
 									</div>
-									<strong className="font-mono tabular-nums text-right">
+									<strong className="dente-money font-mono tabular-nums text-right">
 										{money(total)}
 									</strong>
 								</article>
@@ -129,16 +179,16 @@ export function FinanceLedger({
 							{safePayments.length}
 						</span>
 					</div>
-					{onCreateDocument && safePayments.some((p) => p.taxDeductionCode) && (
+					{(handleTaxCertificate && (onOpenTaxCertificate || safePayments.some((p) => p.taxDeductionCode))) && (
 						<DenteButton
 							variant="secondary"
 							size="sm"
 							type="button"
-							title="Сгенерировать справку ИФНС для налогового вычета"
-							onClick={() => onCreateDocument("tax_deduction_certificate")}
+							title="Сформировать справку ФНС для налогового вычета"
+							onClick={handleTaxCertificate}
 							leftIcon={<FileText className="w-3.5 h-3.5" aria-hidden="true" />}
 						>
-							Справка ИФНС
+							Справка ФНС
 						</DenteButton>
 					)}
 				</div>
@@ -162,13 +212,13 @@ export function FinanceLedger({
 									<p>
 										{payment.paidAt
 											? formatDateTime(payment.paidAt)
-											: "ожидает оплаты"}{" "}
-										· чек {paymentFiscalReceiptLabel(payment)} · код{" "}
-										{payment.taxDeductionCode ?? "не выбран"} ·{" "}
-										{payment.note ?? "без примечания"}
+											: "ожидает оплаты"}
+										{paymentFiscalReceiptLabel(payment) ? ` · чек ${paymentFiscalReceiptLabel(payment)}` : ""}
+										{payment.taxDeductionCode ? ` · код ${payment.taxDeductionCode}` : ""}
+										{payment.note ? ` · ${payment.note}` : ""}
 									</p>
 								</div>
-								<strong className="font-mono tabular-nums text-right">
+								<strong className="dente-money font-mono tabular-nums text-right">
 									{money(payment.amountRub)}
 								</strong>
 							</article>
@@ -178,17 +228,8 @@ export function FinanceLedger({
 					<article className="finance-empty-state">
 						<CreditCard aria-hidden="true" />
 						<p>
-							Платежей по текущему пациенту пока нет. Примите оплату выше, и она
-							появится здесь с чеком, кодом вычета и примечанием.
+							Платежей по этому пациенту пока нет. Примите оплату выше — она отобразится здесь.
 						</p>
-						<DenteButton
-							variant="secondary"
-							size="md"
-							type="button"
-							onClick={onFocusPaymentCapture}
-						>
-							К оплате
-						</DenteButton>
 					</article>
 				)}
 			</section>

@@ -1,4 +1,4 @@
-import type { Patient } from "@dental/shared";
+import type { Patient } from "@dental/shared/patients";
 import type { FindPotentialDuplicatesCriteria, PotentialDuplicateItem } from "./types";
 import { highlightSearchMatches } from "./fuzzyScoring";
 import { scoreNameDuplicate, scorePhoneDuplicate, isBirthDateMatch } from "./duplicateScorer";

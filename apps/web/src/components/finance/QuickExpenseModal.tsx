@@ -137,7 +137,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 				periodicity: "one_time",
 			});
 
-			showToast("Расход успешно внесен в кассу и P&L", "success");
+			showToast("Расход внесен в кассу и P&L", "success");
 			onSuccess?.();
 			onClose();
 		} catch (err: unknown) {

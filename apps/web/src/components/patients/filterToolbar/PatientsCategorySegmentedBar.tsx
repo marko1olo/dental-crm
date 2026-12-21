@@ -14,7 +14,7 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 	counts,
 }) => {
 	const getItemClass = (isSelected: boolean) =>
-		`dente-segmented-item h-8 min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap ${
+		`dente-segmented-item h-8 min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap tabular-nums ${
 			isSelected
 				? "active bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/30 shadow-xs font-bold"
 				: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-semibold"
@@ -22,7 +22,7 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 
 	return (
 		<div
-			className="dente-segmented-bar inline-flex items-center shrink-0 p-0.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-0.5 select-none"
+			className="dente-segmented-bar inline-flex items-center shrink-0 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-0.5 select-none"
 			role="tablist"
 			aria-label="Фильтры картотеки пациентов"
 			data-testid="patients-category-segmented-bar"
@@ -82,7 +82,7 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 				onClick={() => onCategoryFilterChange("debt")}
 				data-testid="patient-filter-debt"
 			>
-				Должники {counts.countDebt > 0 ? `(${counts.countDebt})` : ""}
+				С долгом {counts.countDebt > 0 ? `(${counts.countDebt})` : ""}
 			</DenteButton>
 
 			<DenteButton

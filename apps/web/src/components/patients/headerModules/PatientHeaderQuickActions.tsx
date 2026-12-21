@@ -70,9 +70,8 @@ export const PatientHeaderQuickActions: React.FC<PatientHeaderQuickActionsProps>
 					aria-expanded={isMenuOpen}
 					aria-haspopup="true"
 					data-testid="header-actions-menu-btn"
-				>
-					<MoreHorizontal size={16} />
-				</DenteButton>
+					leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" />}
+				/>
 				{isMenuOpen && (
 					<PatientHeaderActionsMenu resolvedPatient={resolvedPatient} fullName={fullName} phone={phone} clinicLegalName={clinicLegalName} onOpenAnamnesis={onOpenAnamnesis} onEditPatient={onEditPatient} onOpenFamilyWallet={onOpenFamilyWallet} onClose={() => setIsMenuOpen(false)} />
 				)}

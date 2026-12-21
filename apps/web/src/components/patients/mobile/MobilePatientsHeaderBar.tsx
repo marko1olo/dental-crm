@@ -19,6 +19,7 @@ export interface MobilePatientsHeaderBarProps {
 	readonly isLoadingLost?: boolean | undefined;
 	readonly onOpenTactileSearch: () => void;
 	readonly onCreatePatient: () => void;
+	readonly showCreateAction?: boolean | undefined;
 }
 
 export function MobilePatientsHeaderBar({
@@ -35,44 +36,62 @@ export function MobilePatientsHeaderBar({
 	isLoadingLost = false,
 	onOpenTactileSearch,
 	onCreatePatient,
+	showCreateAction = true,
 }: MobilePatientsHeaderBarProps) {
 	return (
-		<div className="mobile-patients-header-bar">
-			<div className="mobile-patients-search-row">
-				<div className="mobile-patients-search-input-wrap">
-					<DenteInput
-						type="search"
-						className="mobile-patients-search-input"
-						value={query}
-						onChange={(e) => onQueryChange(e.target.value)}
-						placeholder="Поиск"
-						aria-label="Поиск пациента"
-						data-testid="mobile-patients-search-input"
-						leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}
-						rightSlot={
-							query ? (
-								<DenteButton
-									type="button"
-									variant="ghost"
-									size="sm"
-									className="mobile-patients-search-clear !w-8 !h-8 !min-w-[32px] !min-h-[32px] !p-0 !rounded-full"
-									onClick={() => {
-										triggerHaptic("light");
-										onClearQuery();
-									}}
-									aria-label="Очистить поиск"
-									data-testid="mobile-patients-search-clear"
-									leftIcon={<X className="w-4 h-4 shrink-0" aria-hidden="true" />}
-								/>
-							) : undefined
-						}
-					/>
+		<>
+			<div className="mobile-patients-header-bar">
+				<div className="mobile-patients-search-row">
+					<div className="mobile-patients-search-input-wrap w-full">
+						<DenteInput
+							type="search"
+							containerClassName="w-full min-w-0"
+							className="mobile-patients-search-input"
+							value={query}
+							onChange={(e) => onQueryChange(e.target.value)}
+							placeholder="Поиск по ФИО или телефону"
+							aria-label="Поиск пациента"
+							data-testid="mobile-patients-search-input"
+							leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							rightSlot={
+								query ? (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										className="mobile-patients-search-clear w-11 h-11 min-w-[44px] min-h-[44px] p-0 rounded-full"
+										onClick={() => {
+											triggerHaptic("light");
+											onClearQuery();
+										}}
+										aria-label="Очистить поиск"
+										data-testid="mobile-patients-search-clear"
+										leftIcon={<X className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									/>
+								) : undefined
+							}
+						/>
+					</div>
 				</div>
 
+				<MobilePatientsFilterChips
+					activeFilter={activeFilter}
+					onSelectFilter={onSelectFilter}
+					countAll={countAll}
+					countAllergy={countAllergy}
+					countDebt={countDebt}
+					showLostPatientsOnly={showLostPatientsOnly}
+					onToggleLostPatients={onToggleLostPatients}
+					isLoadingLost={isLoadingLost}
+					onOpenTactileSearch={onOpenTactileSearch}
+				/>
+			</div>
+
+			{showCreateAction && (
 				<DenteButton
 					type="button"
 					variant="primary"
-					className="mobile-patients-fab"
+					className="mobile-patients-fab shadow-md"
 					onClick={() => {
 						triggerHaptic("medium");
 						onCreatePatient();
@@ -83,19 +102,7 @@ export function MobilePatientsHeaderBar({
 				>
 					<span>Новый пациент</span>
 				</DenteButton>
-			</div>
-
-			<MobilePatientsFilterChips
-				activeFilter={activeFilter}
-				onSelectFilter={onSelectFilter}
-				countAll={countAll}
-				countAllergy={countAllergy}
-				countDebt={countDebt}
-				showLostPatientsOnly={showLostPatientsOnly}
-				onToggleLostPatients={onToggleLostPatients}
-				isLoadingLost={isLoadingLost}
-				onOpenTactileSearch={onOpenTactileSearch}
-			/>
-		</div>
+			)}
+		</>
 	);
 }

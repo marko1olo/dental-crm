@@ -27,14 +27,14 @@ export function PatientFamilyAndInsuranceWidget({
 
 	return (
 		<div
-			className="patient-family-insurance-widget flex flex-col gap-2 p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink)] my-2"
+			className="patient-family-insurance-widget flex flex-col p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink)] shadow-2xs"
 			data-testid="patient-family-and-insurance-widget"
 		>
-			<div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2 flex-wrap">
-				<div className="flex items-center gap-2">
+			<div className="flex items-center justify-between gap-2 border-b border-[var(--line-subtle)] pb-2.5 flex-nowrap">
+				<div className="flex items-center gap-2 min-w-0">
 					<CreditCard className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
-					<span className="font-semibold text-xs text-[var(--ink)]">
-						Финансы, семейный счёт и страхование ДМС/ОМС
+					<span className="font-semibold text-sm text-[var(--ink)] truncate">
+						Финансы и семейный счёт
 					</span>
 				</div>
 				<DenteButton
@@ -45,6 +45,7 @@ export function PatientFamilyAndInsuranceWidget({
 					leftIcon={<Receipt className="w-3.5 h-3.5 text-[var(--success-ink)] shrink-0" aria-hidden="true" />}
 					data-testid="patient-card-finance-btn"
 					title="Перейти к счетам и кассе"
+					className="shrink-0"
 				>
 					<span>Касса и оплата</span>
 					{patientBalance !== 0 && (
@@ -64,7 +65,7 @@ export function PatientFamilyAndInsuranceWidget({
 				</DenteButton>
 			</div>
 
-			<div className="grid grid-cols-1 gap-2.5 pt-1">
+			<div className="divide-y divide-[var(--line-subtle)]">
 				<FamilyWalletSection
 					familyData={familyData}
 					isLoadingFamily={isLoadingFamily}

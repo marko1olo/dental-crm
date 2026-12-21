@@ -51,6 +51,14 @@ export function MobilePatientsGroupedList({
 		return patients;
 	}, [patients, activeFilter, patientInsightById]);
 
+	const showCreateFab =
+		displayItems.length > 0 ||
+		query.trim().length > 0 ||
+		activeFilter !== "all" ||
+		showLostPatientsOnly;
+	const hasActiveFilter =
+		Boolean(query.trim()) || activeFilter !== "all" || showLostPatientsOnly;
+
 	return (
 		<div className="mobile-patients-container" data-testid="mobile-patients-container">
 			<MobilePatientsHeaderBar
@@ -67,6 +75,7 @@ export function MobilePatientsGroupedList({
 				isLoadingLost={isLoadingLost}
 				onOpenTactileSearch={onOpenTactileSearch}
 				onCreatePatient={onCreatePatient}
+				showCreateAction={showCreateFab}
 			/>
 
 			{displayItems.length > 0 ? (
@@ -85,14 +94,33 @@ export function MobilePatientsGroupedList({
 			) : (
 				<div className="mobile-patients-empty-wrap">
 					<EmptyState
-						icon={!query.trim() ? <Users size={32} /> : <Search size={28} />}
-						title={!query.trim() ? "В картотеке пока нет пациентов" : "Пациент не найден"}
-						description={!query.trim() ? "Зарегистрируйте первого пациента кнопкой сверху." : `По запросу «${query.trim()}» ничего не найдено.`}
-						action={query.trim() ? (
-							<DenteButton type="button" variant="secondary" onClick={() => { triggerHaptic("light"); onClearQuery(); }}>
-								Сбросить поиск
+						icon={!hasActiveFilter ? <Users size={32} /> : <Search size={28} />}
+						title={!hasActiveFilter ? "В картотеке пока нет пациентов" : "Пациент не найден"}
+						description={
+							!hasActiveFilter
+								? "Создайте первую карту пациента, чтобы вести записи, план лечения и оплаты."
+								: query.trim()
+									? `По запросу «${query.trim()}» совпадений нет. Проверьте опечатку или сбросьте поиск.`
+									: "По выбранному фильтру пациентов нет. Сбросьте фильтр, чтобы увидеть всю картотеку."
+						}
+						action={hasActiveFilter ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								onClick={() => {
+									triggerHaptic("light");
+									if (query.trim()) onClearQuery();
+									if (activeFilter !== "all") setActiveFilter("all");
+									if (showLostPatientsOnly && onToggleLostPatients) onToggleLostPatients();
+								}}
+							>
+								{query.trim() ? "Сбросить поиск" : "Сбросить фильтр"}
 							</DenteButton>
-						) : undefined}
+						) : (
+							<DenteButton type="button" variant="primary" onClick={() => { triggerHaptic("medium"); onCreatePatient(); }}>
+								Новый пациент
+							</DenteButton>
+						)}
 					/>
 				</div>
 			)}

@@ -392,7 +392,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 				if (isOffline) {
 					showToast("ККТ временно офлайн: чек возврата поставлен в серверную очередь ОФД", "warning");
 				} else {
-					showToast(`Чек возврата «Возврат прихода» №${finalDocNumber || "б/н"} успешно фискализирован!`, "success");
+					showToast(`Чек возврата «Возврат прихода» №${finalDocNumber || "б/н"} фискализирован`, "success");
 				}
 				StaffActionAuditService.logPaymentRefund({
 					patientId,

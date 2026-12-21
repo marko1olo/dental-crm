@@ -116,7 +116,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 					value={formatPhoneNumber(patient.phone)}
 					copyText={patient.phone}
 					label="Телефон пациента"
-					className="text-xs text-[var(--muted)]"
+					className="text-xs font-mono tabular-nums text-[var(--muted)]"
 					testId={`patient-phone-copy-${patient.id}`}
 				/>
 			) : (
@@ -125,11 +125,11 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 			{patient.notes && patient.notes.length <= 42 && (
 				<p className="break-words text-xs text-[var(--muted)] opacity-75 mt-0.5" title={patient.notes}>{patient.notes}</p>
 			)}
-			{(insight && (riskDistinguishes || nextActionDistinguishes || insight.balanceDueRub || patient.status === "archived")) || patient.status === "archived" ? (
+			{(insight && (riskDistinguishes || nextActionDistinguishes || insight.balanceDueRub || patient.status === "archived")) || patient.status === "archived" || patient.balanceRub > 0 ? (
 				<div className="patient-row-meta">
 					{patient.status === "archived" && (
 						<span className="patient-risk-label" style={{ backgroundColor: "var(--bad-bg, rgba(239, 68, 68, 0.15))", color: "var(--bad-fg, var(--danger))", borderColor: "var(--bad-border, rgba(239, 68, 68, 0.3))" }}>
-							Черный список / Архив
+							В архиве
 						</span>
 					)}
 					{riskDistinguishes && patientInsightRiskLabels && (
@@ -141,7 +141,17 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 						</strong>
 					)}
 					{insight?.balanceDueRub ? (
-						<span className="patient-row-chip shrink-0">{money(insight.balanceDueRub)}</span>
+						<span className="patient-row-chip dente-money font-mono tabular-nums shrink-0" data-testid={`patient-row-debt-${patient.id}`}>
+							Долг {money(insight.balanceDueRub)}
+						</span>
+					) : patient.balanceRub > 0 ? (
+						<span
+							className="patient-row-chip dente-money font-mono tabular-nums shrink-0"
+							style={{ backgroundColor: "var(--ok-bg, rgba(21, 128, 61, 0.1))", color: "var(--ok-fg, #15803d)" }}
+							data-testid={`patient-row-advance-${patient.id}`}
+						>
+							Аванс +{money(patient.balanceRub)}
+						</span>
 					) : null}
 				</div>
 			) : null}

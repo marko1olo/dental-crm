@@ -25,7 +25,7 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 			<div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3 text-emerald-800 dark:text-emerald-300">
 				<CheckCircle2 className="w-6 h-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
 				<div>
-					<div className="font-bold text-sm">Возврат успешно проведен в кассе!</div>
+					<div className="font-bold text-sm">Возврат проведен в кассе!</div>
 					<div className="text-xs opacity-90">
 						Чек «Возврат прихода» поставлен в фискальную очередь ОФД. Комиссия врача удержана.
 					</div>

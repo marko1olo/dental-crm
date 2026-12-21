@@ -26,7 +26,7 @@ export function FinanceToolbarActions({
 				<DenteButton
 					variant="secondary"
 					size="sm"
-					className="bg-[var(--teal-surface,rgba(13,148,136,0.08))] text-[var(--teal-strong,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border-[var(--teal,#0d9488)]/30 hover:bg-[var(--teal-surface,rgba(13,148,136,0.15))]"
+					className="bg-[var(--teal-surface,rgba(13,148,136,0.08))] text-[var(--primary-text,var(--primary))] border-[var(--primary)]/30 hover:bg-[var(--teal-surface,rgba(13,148,136,0.15))]"
 					type="button"
 					onClick={onPayDebtQuick}
 					title={`Быстрая оплата остатка долга: ${money(billingSummary.totalDueRub)}`}
@@ -35,10 +35,10 @@ export function FinanceToolbarActions({
 					data-tour="cashier-pay"
 				>
 					<CreditCard className="w-3.5 h-3.5 shrink-0" />
-					<span className="truncate hidden sm:inline">
+					<span className="truncate hidden sm:inline dente-money font-mono tabular-nums">
 						Оплатить долг ({money(billingSummary.totalDueRub)})
 					</span>
-					<span className="truncate sm:hidden">
+					<span className="truncate sm:hidden dente-money font-mono tabular-nums">
 						{money(billingSummary.totalDueRub)}
 					</span>
 				</DenteButton>

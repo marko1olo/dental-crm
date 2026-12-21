@@ -216,7 +216,7 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 				? `1C_CommerceML_${startDateIso}_${endDateIso}.xml`
 				: `1C_Export_${actNumber.replace(/[^a-zA-Z0-9_-]/g, "_")}_${docDate}.xml`;
 		triggerXmlDownload(generatedXml, filename);
-		showToast(`Файл выгрузки 1С:Предприятие (${filename}) успешно сформирован и скачан!`, "success", 5000);
+		showToast(`Файл выгрузки 1С:Предприятие (${filename}) сформировали и скачали`, "success", 5000);
 	};
 
 	return {

@@ -297,7 +297,7 @@ describe("Cashier Studio & Fiscal Checkout SSOT Suite (Native node:test)", () =>
 		const primaryMatches = html.match(/cashier-primary-cta/g);
 		assert.ok(primaryMatches !== null, "Primary CTA class must be present");
 		assert.equal(primaryMatches.length, 1, "Exactly ONE Primary CTA button allowed on visible context");
-		assert.ok(html.includes("Провести оплату и напечатать чек"));
+		assert.ok(html.includes("Оплатить и напечатать чек"));
 	});
 
 	// ТЕСТ 14: 0 disabled кнопок (Мандат 8e Автономия врача и кассира)

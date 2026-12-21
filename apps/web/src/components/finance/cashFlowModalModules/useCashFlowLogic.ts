@@ -167,7 +167,7 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 					);
 				}
 				showToast(
-					`Перевод ${formatMoneyRu(amount)} между кассами успешно выполнен`,
+					`Перевели ${formatMoneyRu(amount)} между кассами`,
 					"success",
 					3500,
 				);
@@ -189,7 +189,7 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 						? ` (Кассовый чек: ${getFfd1054Label(item.ffdTag1054)})`
 						: " (Нефискально)";
 				showToast(
-					`Внесение ${formatMoneyRu(amount)} успешно зафиксировано${ffdLabel}`,
+					`Внесение ${formatMoneyRu(amount)} зафиксировано${ffdLabel}`,
 					"success",
 					3500,
 				);
@@ -209,7 +209,7 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 						? ` (Кассовый чек: ${getFfd1054Label(item.ffdTag1054)})`
 						: " (Нефискально)";
 				showToast(
-					`Изъятие ${formatMoneyRu(amount)} успешно зафиксировано${ffdLabel}`,
+					`Изъятие ${formatMoneyRu(amount)} зафиксировано${ffdLabel}`,
 					"success",
 					3500,
 				);

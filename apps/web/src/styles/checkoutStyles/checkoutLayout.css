@@ -98,3 +98,45 @@ html.dark .payment-capture h3,
 	line-height: 1.15;
 	margin: 0;
 }
+
+/* Proportional sans-serif tabular numerals keep ₽ tightly kerned (no monospace NBSP gap) */
+.finance-panel .dente-money,
+.finance-summary-grid .dente-money,
+.payment-quick-card .dente-money {
+	font-family: var(--font-sans, "Inter", system-ui, -apple-system, sans-serif);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+	.finance-panel {
+		gap: 8px;
+		padding-top: 0;
+	}
+
+	.finance-tabs-nav-bar {
+		margin-top: -2px;
+	}
+
+	.finance-tabs-nav-bar .dente-segmented-bar {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		width: 100%;
+		padding: 2px;
+		gap: 2px;
+	}
+
+	.finance-tabs-nav-bar[data-tabs-count="2"] .dente-segmented-bar {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.finance-tabs-nav-bar[data-tabs-count="4"] .dente-segmented-bar {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.finance-tabs-nav-bar .dente-segmented-bar [role="tab"] {
+		width: 100%;
+		min-width: 0;
+		padding-left: 6px;
+		padding-right: 6px;
+	}
+}

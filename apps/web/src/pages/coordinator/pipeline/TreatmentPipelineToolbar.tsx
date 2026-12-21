@@ -46,9 +46,8 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 						onClick={onDismissDropoutMessage}
 						title="Скрыть уведомление"
 						aria-label="Скрыть уведомление"
-					>
-						<X className="w-4 h-4" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 			)}
 

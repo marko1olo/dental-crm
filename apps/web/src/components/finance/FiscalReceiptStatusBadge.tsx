@@ -53,7 +53,7 @@ export const FiscalReceiptStatusBadge: React.FC<FiscalReceiptStatusBadgeProps> =
 			labelRu: "Фискализирован в ОФД",
 			bgClass: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30",
 			icon: CheckCircle2,
-			title: "Кассовый чек успешно передан в ОФД и зарегистрирован в налоговой",
+			title: "Кассовый чек передан в ОФД и зарегистрирован в налоговой",
 		},
 		pending: {
 			labelRu: "В очереди ОФД",

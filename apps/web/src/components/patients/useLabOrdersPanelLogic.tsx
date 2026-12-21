@@ -359,7 +359,7 @@ export function useLabOrdersPanelLogic(patientId?: string) {
 					stage: "correction_remake",
 					notes: reason?.trim() ? `Рекламация в ЗТЛ (0 ₽): ${reason.trim()}` : "Рекламация: гарантийная переделка конструкции в ЗТЛ (0 ₽)",
 				});
-				showToast("Рекламация успешно направлена в ЗТЛ (статус: переделка / refitting)", "warning");
+				showToast("Рекламация направили в ЗТЛ (переделка)", "warning");
 				void fetchOrders();
 			} catch (err: unknown) {
 				clientLogger.warn("[useLabOrdersPanelLogic] Сбой отправки рекламации в ЗТЛ", err, { module: "Lab" });

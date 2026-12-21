@@ -117,7 +117,7 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 						>
 							<span className="flex items-center gap-2 min-w-0">
 								<UserX size={14} aria-hidden="true" className="shrink-0" />
-								<span>{isLoadingLost ? "Загрузка..." : "Потерянные пациенты"}</span>
+								<span>{isLoadingLost ? "Загружаем список" : "Потерянные пациенты"}</span>
 							</span>
 						</DenteButton>
 					</div>
@@ -128,11 +128,11 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 			<DenteButton
 				type="button"
 				variant="primary"
-				className="patients-new-patient-btn shrink-0 min-w-0 text-xs sm:text-[13px] px-3.5 gap-1.5 whitespace-nowrap"
+				className="patients-new-patient-btn shrink-0 min-w-0 h-9 px-3.5 rounded-lg text-sm font-medium gap-2 whitespace-nowrap"
 				onClick={onOpenCreatePatient}
 				title="Зарегистрировать нового пациента"
 				data-testid="open-create-patient-modal-btn"
-				leftIcon={<Plus size={15} aria-hidden="true" className="shrink-0" />}
+				leftIcon={<Plus size={16} aria-hidden="true" className="shrink-0" />}
 			>
 				<span className="whitespace-nowrap">Новый пациент</span>
 			</DenteButton>

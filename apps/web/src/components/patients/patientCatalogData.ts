@@ -180,7 +180,7 @@ export function transferFamilyBalance(params: {
 
 	return {
 		success: true,
-		message: `Оплата ${formatKopecksToRub(amountKopecks)} успешно списана с баланса: ${payer.fullName}`,
+		message: `Оплата ${formatKopecksToRub(amountKopecks)} списана с баланса: ${payer.fullName}`,
 		updatedMembers: updated,
 	};
 }

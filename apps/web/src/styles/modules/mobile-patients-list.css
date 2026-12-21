@@ -7,7 +7,7 @@
 	max-width: 100vw;
 	overflow-x: clip;
 	box-sizing: border-box;
-	padding-bottom: 96px;
+	padding-bottom: calc(var(--mobile-bottom-nav-h, 68px) + env(safe-area-inset-bottom, 0px) + 76px);
 }
 
 /* Compact Header Bar (Search + Horizontal Chips <= 100px total) */
@@ -15,10 +15,14 @@
 	position: static;
 	background: transparent;
 	border-bottom: 1px solid var(--line-subtle);
-	padding: 4px 8px;
+	padding: 6px 8px;
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 6px;
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+	overflow: hidden;
 }
 
 .mobile-patients-search-row {
@@ -69,9 +73,11 @@
 
 .mobile-patients-search-clear {
 	position: absolute;
-	right: 6px;
-	width: 32px;
-	height: 32px;
+	right: 0;
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -85,16 +91,17 @@
 /* Single horizontal scroll strip for mobile filter pills without clipping or body overflow-x */
 .mobile-patients-chips-scroller {
 	display: flex;
+	flex: 1 1 0%;
 	flex-wrap: nowrap;
 	align-items: center;
-	gap: 4px;
+	gap: 6px;
 	min-width: 0;
 	max-width: 100%;
 	overflow-x: auto;
 	overflow-y: hidden;
 	scrollbar-width: none;
 	-webkit-overflow-scrolling: touch;
-	padding-bottom: 4px;
+	padding-bottom: 0;
 }
 
 .mobile-patients-chips-scroller::-webkit-scrollbar {
@@ -104,16 +111,16 @@
 .mobile-filter-chip {
 	height: 44px;
 	min-height: 44px;
-	padding: 0 7px;
+	padding: 0 11px;
 	border-radius: 9999px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	color: var(--ink);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 500;
 	display: inline-flex;
 	align-items: center;
-	gap: 3px;
+	gap: 4px;
 	white-space: nowrap;
 	flex-shrink: 0;
 	cursor: pointer;
@@ -150,6 +157,16 @@
 	border-color: var(--line);
 	color: var(--ink);
 	background: var(--paper-soft);
+	width: 44px;
+	min-width: 44px;
+	max-width: 44px;
+	height: 44px;
+	min-height: 44px;
+	padding: 0;
+	gap: 0;
+	flex: 0 0 44px;
+	justify-content: center;
+	box-sizing: border-box;
 }
 
 /* Grouped Inset Card Container */
@@ -281,6 +298,20 @@
 	line-height: 1.2;
 }
 
+.mobile-patient-advance-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	font-size: 11px;
+	font-weight: 600;
+	padding: 2px 7px;
+	border-radius: 6px;
+	background: var(--ok-bg, rgba(21, 128, 61, 0.12));
+	color: var(--ok-fg, #15803d);
+	border: 1px solid rgba(21, 128, 61, 0.28);
+	line-height: 1.2;
+}
+
 .mobile-patient-archive-chip {
 	display: inline-flex;
 	align-items: center;
@@ -373,16 +404,19 @@
 	display: none;
 }
 
-/* Inline Header Primary CTA (Zero fixed FAB stack collision with AI FAB) */
+/* Thumb Zone Floating Primary CTA (above mobile bottom nav, hidden in empty state) */
 .mobile-patients-fab {
-	position: static;
+	position: fixed;
+	right: 12px;
+	bottom: calc(var(--mobile-bottom-nav-h, 68px) + env(safe-area-inset-bottom, 0px) + 12px);
+	z-index: 35;
 	height: 44px;
 	min-height: 44px;
-	padding: 0 12px;
+	padding: 0 16px;
 	border-radius: 12px;
 	background: var(--primary);
 	color: #ffffff;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 600;
 	display: inline-flex;
 	align-items: center;

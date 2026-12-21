@@ -177,10 +177,10 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
       triggerXmlDownload(xml, filename);
 
       setIsExported(true);
-      showToast(`Файл выгрузки 1С:Предприятие (${filename}) успешно сформирован и скачан!`, 'success', 5000);
+      showToast(`Файл выгрузки 1С (${filename}) готов и скачан`, 'success', 5000);
       setTimeout(() => setIsExported(false), 4000);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Неизвестная ошибка';
+      const msg = err instanceof Error ? err.message : 'Проверьте данные акта и повторите выгрузку';
       showToast(`Ошибка формирования XML для 1С: ${msg}`, 'error');
     } finally {
       setIsExporting(false);

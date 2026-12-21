@@ -2,7 +2,7 @@
  * patientSearchEngine.ts — Layer 2: Движок быстрого поиска пациентов с ранжированием и нормализацией.
  */
 
-import type { Patient } from "@dental/shared";
+import type { Patient } from "@dental/shared/patients";
 import type { PatientSearchableFields, PatientSearchResultItem } from "./types";
 import { scorePatientSearch, highlightSearchMatches } from "./fuzzyScoring";
 import { extractPatientCardNumbers, extractPatientPhones } from "./stringNormalizers";

@@ -23,6 +23,7 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const canShowPayroll =
+		!isSoloDoctor &&
 		(hasPayrollModule || isDemoShowcaseMode()) &&
 		canViewAllDoctorPayrolls(selectedWorkspaceRole);
 	const canShowClearing = !isSoloDoctor && isMultiBranch;

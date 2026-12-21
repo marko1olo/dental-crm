@@ -56,7 +56,7 @@ function MenuItemBtn({ onClick, icon, label, testId, isDanger }: {
 			variant="ghost"
 			size="sm"
 			onClick={onClick}
-			className={`!w-full !justify-start !px-2.5 !py-1.5 text-xs ${textCls}`}
+			className={`w-full justify-start px-2.5 py-1.5 text-xs ${textCls}`}
 			role="menuitem"
 			data-testid={testId}
 		>
@@ -103,7 +103,7 @@ export function FinanceToolbarMenuItems(
 				<MenuItemBtn
 					onClick={wrap(p.onOpenAccountingExport)}
 					icon={<FileSpreadsheet className="w-4 h-4 shrink-0 text-current" />}
-					label="Экспорт в 1С (CommerceML)"
+					label="Выгрузка в 1С"
 					testId="menuitem-accounting-export"
 				/>
 			)}
@@ -114,7 +114,7 @@ export function FinanceToolbarMenuItems(
 						p.onCloseFinanceOptions();
 					}}
 					icon={<UploadCloud className="w-4 h-4 shrink-0 text-current" />}
-					label="Выписка 1С (Загрузка)"
+					label="Загрузить выписку 1С"
 					testId="menuitem-upload-bank-statement"
 				/>
 			)}
@@ -131,7 +131,7 @@ export function FinanceToolbarMenuItems(
 				<MenuItemBtn onClick={wrap(p.onOpenCashFlow)} icon={<ArrowLeftRight className="w-4 h-4 shrink-0 text-current" />} label="Кассовый ордер и перевод" testId="menuitem-cash-flow" />
 			)}
 			{p.onOpenSplitPayment && (
-				<MenuItemBtn onClick={wrap(p.onOpenSplitPayment)} icon={<Coins className="w-4 h-4 shrink-0 text-current" />} label="Сплит-оплата (Разделить чек)" testId="menuitem-split-payment" />
+				<MenuItemBtn onClick={wrap(p.onOpenSplitPayment)} icon={<Coins className="w-4 h-4 shrink-0 text-current" />} label="Смешанная оплата" testId="menuitem-split-payment" />
 			)}
 			{p.onOpenFamilyBilling && (
 				<MenuItemBtn onClick={wrap(p.onOpenFamilyBilling)} icon={<Users className="w-4 h-4 shrink-0 text-current" />} label="Семейный баланс" testId="menuitem-family-billing" />

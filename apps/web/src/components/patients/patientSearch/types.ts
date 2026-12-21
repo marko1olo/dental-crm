@@ -2,7 +2,7 @@
  * types.ts — Layer 0: Типы и контракты подсистемы нечеткого поиска и слияния пациентов.
  */
 
-import type { Patient } from "@dental/shared";
+import type { Patient } from "@dental/shared/patients";
 
 export interface PatientSearchableFields {
 	fullName?: string | null | undefined;

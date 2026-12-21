@@ -1,4 +1,4 @@
-import type { Patient } from "@dental/shared";
+import type { Patient } from "@dental/shared/patients";
 import { normalizeCyrillicText, normalizePhoneToNational } from "./stringNormalizers";
 import { isFuzzyNameMatch } from "./fuzzyScoring";
 

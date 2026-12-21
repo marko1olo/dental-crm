@@ -20,6 +20,9 @@ export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProp
 	const canGoToVisit = allowedViews.includes("visit");
 	const canManagePrices = allowedViews.includes("settings");
 
+	const services = s.dashboard?.serviceCatalog ?? [];
+	const hasPatient = Boolean(s.effectivePatient?.id || s.documentPatient?.id);
+
 	return (
 		<>
 			<FinanceTransactionsTable
@@ -31,25 +34,18 @@ export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProp
 				onFocusPaymentCapture={s.focusPaymentCapture}
 				onGoToVisit={s.onGoToVisit}
 				canGoToVisit={canGoToVisit}
+				onOpenTaxCertificate={() => s.setIsTaxModalOpen(true)}
 				paymentFiscalReceiptLabel={s.paymentFiscalReceiptLabel}
 				paymentMethodLabels={s.paymentMethodLabels}
 				payments={s.activePayments ?? []}
-				serviceCatalog={s.dashboard?.serviceCatalog ?? []}
+				serviceCatalog={services}
 				treatmentItems={s.activeTreatmentPlanItems ?? []}
 				treatmentStatusLabels={s.treatmentStatusLabels}
 			/>
 
-			<div className={`mt-4 grid gap-3 items-start ${(s.effectivePatient?.id || s.documentPatient?.id) ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
-				<ServiceCatalogStrip
-					categoryLabels={s.serviceCategoryLabels}
-					money={s.money}
-					onGoToPrices={s.onGoToPrices}
-					services={s.dashboard?.serviceCatalog ?? []}
-					canManagePrices={canManagePrices}
-				/>
-
-				{(s.effectivePatient?.id || s.documentPatient?.id) && (
-					<div>
+			<div className={`mt-3 grid gap-3 items-start ${hasPatient && services.length > 0 ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
+				{hasPatient && (
+					<div className={services.length > 0 ? "lg:order-2" : ""}>
 						<FamilyWalletModal
 							isOpen={true}
 							onClose={() => {}}
@@ -60,6 +56,16 @@ export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProp
 						/>
 					</div>
 				)}
+
+				<div className={hasPatient && services.length > 0 ? "lg:order-1" : ""}>
+					<ServiceCatalogStrip
+						categoryLabels={s.serviceCategoryLabels}
+						money={s.money}
+						onGoToPrices={s.onGoToPrices}
+						services={services}
+						canManagePrices={canManagePrices}
+					/>
+				</div>
 			</div>
 		</>
 	);

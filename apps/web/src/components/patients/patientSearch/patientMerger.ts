@@ -1,4 +1,5 @@
-import { kopecksToRubles, patientAdministrativeProfileSchema, rublesToKopecks, type Patient } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared/money";
+import { patientAdministrativeProfileSchema, type Patient } from "@dental/shared/patients";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { MergedPatientResult } from "./types";
 import type { PatientClinicalSafetyProfile } from "../safetyMath";

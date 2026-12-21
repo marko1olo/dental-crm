@@ -125,7 +125,7 @@ export function FinancePlanningOverview({
 			>
 				<article>
 					<span>План лечения</span>
-					<strong>
+					<strong className={`dente-money font-mono tabular-nums text-left ${billingSummary && billingSummary.totalPlannedRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
 						{billingSummary ? money(billingSummary.totalPlannedRub) : "—"}
 					</strong>
 					<p>
@@ -140,17 +140,17 @@ export function FinancePlanningOverview({
 				</article>
 				<article>
 					<span>Оплачено</span>
-					<strong>
+					<strong className={`dente-money font-mono tabular-nums text-left ${billingSummary && billingSummary.totalPaidRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
 						{billingSummary ? money(billingSummary.totalPaidRub) : "—"}
 					</strong>
 					<p>
 						{billingSummary ? (
 							<>
 								<span className="sm:hidden">
-									{ruCount(activePaymentsCount, ["платеж", "платежа", "платежей"])}
+									{ruCount(activePaymentsCount, ["платёж", "платежа", "платежей"])}
 								</span>
 								<span className="hidden sm:inline">
-									{ruCount(activePaymentsCount, ["платеж", "платежа", "платежей"])} по текущему пациенту
+									{ruCount(activePaymentsCount, ["платёж", "платежа", "платежей"])} по текущему пациенту
 								</span>
 							</>
 						) : (
@@ -164,7 +164,7 @@ export function FinancePlanningOverview({
 					}
 				>
 					<span>Остаток</span>
-					<strong>
+					<strong className={`dente-money font-mono tabular-nums text-left ${billingSummary && billingSummary.totalDueRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
 						{billingSummary ? money(billingSummary.totalDueRub) : "—"}
 					</strong>
 					<p>
@@ -176,7 +176,6 @@ export function FinancePlanningOverview({
 				<FinanceTaxDeductionCard
 					taxDeductionEligibleRub={billingSummary ? billingSummary.taxDeductionEligibleRub : null}
 					money={money}
-					onOpenCertificateModal={onOpenTaxCertificateModal}
 				/>
 			</section>
 
@@ -276,34 +275,41 @@ export function ServiceCatalogStrip({
 }: ServiceCatalogStripProps) {
 	const visibleServices = (services ?? []).slice(0, 6);
 
+	if (visibleServices.length === 0) {
+		return (
+			<section
+				className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3.5 py-2.5 text-xs text-[var(--muted)]"
+				aria-label="Каталог услуг"
+			>
+				<div className="flex items-center gap-2 min-w-0">
+					<ClipboardList className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+					<span className="min-w-0">
+						{canManagePrices
+							? "Прайс-лист пока не заполнен — добавьте услуги, чтобы суммы подставлялись автоматически."
+							: "Прайс-лист пока не заполнен. Настроить его может руководитель в разделе «Настройки»."}
+					</span>
+				</div>
+				{canManagePrices && (
+					<DenteButton variant="secondary" size="sm" type="button" onClick={onGoToPrices} className="shrink-0">
+						Открыть прайс
+					</DenteButton>
+				)}
+			</section>
+		);
+	}
+
 	return (
 		<section className="service-catalog-strip" aria-label="Каталог услуг">
-			{visibleServices.length ? (
-				visibleServices.map((service) => (
-					<article key={service.id}>
-						<span>{service.code}</span>
-						<strong>{service.title}</strong>
-						<p>
-							{categoryLabels[service.category]} · {money(service.basePriceRub)}{" "}
-							· {service.durationMinutes} мин
-						</p>
-					</article>
-				))
-			) : (
-				<article className="finance-empty-state col-span-full">
-					<ClipboardList aria-hidden="true" />
+			{visibleServices.map((service) => (
+				<article key={service.id}>
+					<span>{service.code}</span>
+					<strong>{service.title}</strong>
 					<p>
-						{canManagePrices
-							? "Каталог услуг пуст. Заполните прайс в настройках, чтобы план лечения и оплаты не требовали ручных сумм."
-							: "Каталог услуг пока не заполнен. Настроить прейскурант может руководитель клиники в разделе «Настройки»."}
+						{categoryLabels[service.category]} · {money(service.basePriceRub)}{" "}
+						· {service.durationMinutes} мин
 					</p>
-					{canManagePrices && (
-						<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={onGoToPrices}>
-							Открыть прайс
-						</DenteButton>
-					)}
 				</article>
-			)}
+			))}
 		</section>
 	);
 }

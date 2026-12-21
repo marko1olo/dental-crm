@@ -70,7 +70,7 @@ export function MobilePatientCardItem({
 					)}
 				</div>
 				{somatic && !allergen && <div className="mobile-patient-notes-snippet" title={somatic}>{somatic}</div>}
-				{(allergen || debt > 0 || patient.status === "archived") && (
+				{(allergen || debt > 0 || patient.balanceRub > 0 || patient.status === "archived") && (
 					<div className="mobile-patient-badges-row">
 						{allergen && (
 							<span className="mobile-patient-allergy-chip" title={`Аллергия: ${allergen}`}>
@@ -79,12 +79,16 @@ export function MobilePatientCardItem({
 							</span>
 						)}
 						{debt > 0 && (
-							<span className="mobile-patient-debt-chip" title={`Задолженность: ${money(debt)}`}>
-								<span aria-hidden="true">⚡</span>
+							<span className="mobile-patient-debt-chip dente-money font-mono tabular-nums" title={`Задолженность: ${money(debt)}`}>
 								<span>Долг: {money(debt)}</span>
 							</span>
 						)}
-						{patient.status === "archived" && <span className="mobile-patient-archive-chip">Архив</span>}
+						{debt === 0 && patient.balanceRub > 0 && (
+							<span className="mobile-patient-advance-chip dente-money font-mono tabular-nums" title={`Аванс: ${money(patient.balanceRub)}`}>
+								<span>Аванс: +{money(patient.balanceRub)}</span>
+							</span>
+						)}
+						{patient.status === "archived" && <span className="mobile-patient-archive-chip">В архиве</span>}
 					</div>
 				)}
 			</div>
