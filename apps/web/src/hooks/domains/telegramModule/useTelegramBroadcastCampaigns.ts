@@ -1,20 +1,18 @@
-import type {
-	DenteTelegramOutboxResponse,
-	DenteTelegramOutboxSendDueResponse,
-	DenteTelegramOutboxSendResponse,
-} from "@dental/shared";
 import {
 	operatorWorkflowFailureMessage,
-	responseErrorMessage,
 	telegramHumanMessage,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
 import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { useClinicDomainInvalidation } from "../../../lib/query/index";
+import {
+	fetchTelegramOutboxApi,
+	sendDueTelegramOutboxApi,
+	sendTelegramOutboxItemApi,
+} from "../../../services/telegramApi";
 import { useAppStore } from "../../../store/appStore";
 import { useSettingsStore } from "../../../store/settingsStore";
-import { fetchWithHandling } from "../../../utils/networkUtils";
 import type {
 	UseTelegramBroadcastCampaignsOptions,
 	UseTelegramBroadcastCampaignsResult,
@@ -56,15 +54,7 @@ export function useTelegramBroadcastCampaigns({
 			const outboxParams = telegramOutboxRequestParams(
 				telegramOutbox.nextCursor,
 			);
-			const response = await fetchWithHandling(
-				`/api/telegram/outbox?${outboxParams.toString()}`,
-				{ cache: "no-store", headers },
-			);
-			if (!response.ok)
-				throw new Error(
-					await responseErrorMessage(response, "Очередь Telegram"),
-				);
-			const nextPage = (await response.json()) as DenteTelegramOutboxResponse;
+			const nextPage = await fetchTelegramOutboxApi(outboxParams, headers);
 			setTelegramOutbox((current) => {
 				if (!current) return nextPage;
 				const knownIds = new Set(current.items.map((item) => item.id));
@@ -106,27 +96,17 @@ export function useTelegramBroadcastCampaigns({
 				typeof crypto !== "undefined" && "randomUUID" in crypto
 					? crypto.randomUUID()
 					: `telegram-send-${Date.now()}`;
-			const response = await fetchWithHandling(
-				`/api/telegram/outbox/${encodeURIComponent(itemId)}/send${telegramOutboxActionQueryString()}`,
+			const result = await sendTelegramOutboxItemApi(
+				itemId,
+				telegramOutboxActionQueryString(),
 				{
-					method: "POST",
-					headers: telegramControlPlaneHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify({
-						dryRun: false,
-						clientMutationId: mutationId,
-					}),
+					dryRun: false,
+					clientMutationId: mutationId,
 				},
+				telegramControlPlaneHeaders({
+					"Content-Type": "application/json",
+				}),
 			);
-			if (!response.ok)
-				throw new Error(
-					await responseErrorMessage(
-						response,
-						"Сообщение Telegram не отправлено",
-					),
-				);
-			const result = (await response.json()) as DenteTelegramOutboxSendResponse;
 			if (result.status === "blocked" || result.status === "failed") {
 				const warning = result.warnings?.[0]
 					? telegramHumanMessage(result.warnings?.[0])
@@ -171,25 +151,13 @@ export function useTelegramBroadcastCampaigns({
 		}
 		setIsTelegramSendingDue(true);
 		try {
-			const response = await fetchWithHandling(
-				`/api/telegram/outbox/send-due${telegramOutboxActionQueryString()}`,
-				{
-					method: "POST",
-					headers: telegramControlPlaneHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify({ dryRun: false, limit: 25 }),
-				},
+			const result = await sendDueTelegramOutboxApi(
+				telegramOutboxActionQueryString(),
+				{ dryRun: false, limit: 25 },
+				telegramControlPlaneHeaders({
+					"Content-Type": "application/json",
+				}),
 			);
-			if (!response.ok)
-				throw new Error(
-					await responseErrorMessage(
-						response,
-						"Готовые Telegram-сообщения не отправлены",
-					),
-				);
-			const result =
-				(await response.json()) as DenteTelegramOutboxSendDueResponse;
 			await loadTelegramControlPlane({ silent: true });
 			if (result.sentCount > 0) await invalidateDomains(["patients", "schedule"]);
 			setError(

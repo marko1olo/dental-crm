@@ -122,28 +122,6 @@ export function registerTelegramSettingsRoutes(
 		},
 	};
 	definePublicRoute(app, {
-		method: "GET",
-		path: "/api/settings/telegram",
-		handler: async ({ request, reply }) => {
-			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const identity = getRequestIdentity(request);
-			if (identity.organizationId) {
-				const loaded = await loadTelegramBotSettingsFromDatabase(
-					identity.organizationId,
-				);
-				if (loaded) {
-					applyLoadedTelegramBotSettings(loaded);
-					return await buildStatus(identity.organizationId);
-				}
-				if (resolveTelegramRuntimeContext(identity.organizationId).ok) {
-					return await buildStatus(identity.organizationId);
-				}
-			}
-			return await buildStatus();
-		},
-	});
-
-	definePublicRoute(app, {
 		method: "PUT",
 		path: "/api/settings/telegram",
 		schema: telegramMutationSchema,
@@ -689,7 +667,7 @@ export function registerTelegramBillingRoutes(
 
 			return reply.code(200).send({
 				success: true,
-				message: `Тарифный план успешно изменен на ${updated.plan.nameRu}`,
+				message: `Тарифный план изменен на ${updated.plan.nameRu}`,
 				usage: updated,
 			});
 		},

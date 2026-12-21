@@ -8,7 +8,7 @@ import { onTenantTxCommit } from "../../db/rls.js";
 import { crmLeads, crmLeadStageHistory } from "../../db/schema.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../services/websocketBroker.js";
-import { leadSchema, patchLeadSchema, serializeLeadRow } from "./types.js";
+import { patchLeadSchema, serializeLeadRow } from "./types.js";
 
 function buildLeadUpdatePayload(
 	data: z.infer<typeof patchLeadSchema>,
@@ -184,51 +184,6 @@ export function registerLeadCrudRoutes(app: FastifyInstance): void {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Нет данных для обновления лида.",
-				});
-			}
-
-			return applyLeadUpdate({
-				tx,
-				principal,
-				reply,
-				organizationId,
-				id,
-				idempotencyKey,
-				data: parsed.data,
-			});
-		},
-	});
-
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/leads/:id",
-		permission: leadMutationPermission,
-		authOptions: leadAuthOptions,
-		idempotency: "optional_header",
-		execute: async ({
-			tx,
-			principal,
-			organizationId,
-			idempotencyKey,
-			request: req,
-			reply,
-		}) => {
-			if (rejectMalformedIdempotencyHeader(req, reply, idempotencyKey)) {
-				return;
-			}
-			const paramsParsed = leadIdParamsSchema.safeParse(req.params ?? {});
-			if (!paramsParsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректный идентификатор лида.",
-				});
-			}
-			const { id } = paramsParsed.data;
-			const parsed = leadSchema.safeParse(req.body);
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Проверьте поля лида: нужно непустое имя.",
 				});
 			}
 

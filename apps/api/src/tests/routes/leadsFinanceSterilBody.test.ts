@@ -163,8 +163,8 @@ describe("leads + finance_family + sterilization — body guards (AUTH-first; in
 		assert.equal(r.json.error, "ValidationError");
 	});
 
-	test("PUT /api/leads/:id null body → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("PUT", `/api/leads/${LEAD_ID}`, {
+	test("PATCH /api/leads/:id null body → 400 ValidationError ≠ 500", async () => {
+		const r = await inject("PATCH", `/api/leads/${LEAD_ID}`, {
 			rawPayload: "null",
 		});
 		assert.equal(r.statusCode, 400, r.body);

@@ -188,13 +188,14 @@ test("live repository topology indexes web, electron, android, cloud-relay, bin,
 		"bin/clinic-lan-node.mjs lan-mesh references must be captured",
 	);
 	assert.ok(
-		client.references.some(
-			(r) =>
-				!r.fromTest &&
-				r.file.startsWith("packages/n8n-nodes-dente/") &&
-				r.path === "/api/acquiring/payments",
+		client.calls.some(
+			(c) =>
+				!c.fromTest &&
+				c.file.startsWith("packages/n8n-nodes-dente/") &&
+				c.method === "POST" &&
+				c.path === "/api/acquiring/payments",
 		),
-		"packages/n8n-nodes-dente callers must be captured",
+		"packages/n8n-nodes-dente callers must be captured as typed calls",
 	);
 
 	// Unresolved production fetches tightened <= 16 and 0 unparsed methods
@@ -462,14 +463,14 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	// BOY-SCOUT CONTRACT (8bf / 05C / ЧАСТЬ 16):
 	// 1. НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
 	// 2. Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
-	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (283) вниз.
+	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (241) вниз.
 	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (323) движется только вниз!
 	const deadSet = loadKnownDeadRoutes();
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 283,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 283, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 241,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 241, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(

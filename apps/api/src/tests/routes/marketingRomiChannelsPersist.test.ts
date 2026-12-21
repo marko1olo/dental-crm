@@ -123,16 +123,16 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 		assert.equal(resetBody.channels.length, 10);
 	});
 
-	test("4. GET & POST /api/marketing/campaigns persists campaigns with exact integer kopecks", async () => {
+	test("4. GET /api/marketing/romi-channels & POST /api/marketing/campaigns persists campaigns with exact integer kopecks", async () => {
 		const getRes = await app.inject({
 			method: "GET",
-			url: "/api/marketing/campaigns",
+			url: "/api/marketing/romi-channels",
 			headers: ORG_HEADERS,
 		});
 		assert.equal(getRes.statusCode, 200);
 		const getBody = getRes.json();
 		assert.equal(getBody.success, true);
-		assert.ok(Array.isArray(getBody.campaigns));
+		assert.ok(Array.isArray(getBody.channels));
 
 		// Update spentKopecks & revenueKopecks via /api/marketing/campaigns
 		const payload = [

@@ -375,3 +375,30 @@ export async function fetchCadStreamObjectUrl(params: {
 		sha256,
 	};
 }
+
+/**
+ * Запуск сканирования и сохранения предупреждений по срокам готовности работ ЗТЛ.
+ */
+export async function scanLabExchangeSlaAlertsApi(
+	windowHours = 24,
+	options?: { readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+): Promise<z.infer<typeof labSlaAlertsResponseSchema>> {
+	if (!Number.isInteger(windowHours) || windowHours < 1 || windowHours > 168) {
+		throw new HttpResponseError("Окно проверки сроков должно быть от 1 до 168 часов.", 400);
+	}
+	const res = await fetch(resolveApiUrl("/api/lab-exchange/sla-alerts/scan"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify({ windowHours }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return parseJsonEnvelope(
+		res,
+		labSlaAlertsResponseSchema,
+		"Не удалось обновить предупреждения по срокам лаборатории",
+	);
+}

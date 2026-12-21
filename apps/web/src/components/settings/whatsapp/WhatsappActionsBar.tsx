@@ -90,9 +90,8 @@ export function WhatsappActionsBar({
 					disabled={loading}
 					aria-label="Обновить данные"
 					title="Обновить"
-				>
-					<RefreshCw size={14} />
-				</DenteButton>
+					leftIcon={<RefreshCw className="w-4 h-4 shrink-0 text-current" />}
+				/>
 
 				<DenteButton
 					type="button"

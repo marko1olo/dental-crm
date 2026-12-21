@@ -17,13 +17,17 @@ import {
 } from "@dental/shared";
 import { z } from "zod";
 import {
+	buildExportHttpError,
 	HttpResponseError,
 	isPlainRecord,
+	parseContentDispositionFilename,
 	parseJsonEnvelope,
 	readApiErrorMessage,
 	unwrapApiEnvelope,
+	type ExportStreamResult,
 } from "../lib/apiResponseHandler";
 import {
+	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
@@ -36,6 +40,19 @@ function apiPath(path: string): string {
 export interface CommunicationsRequestOptions {
 	readonly signal?: AbortSignal | undefined;
 	readonly idempotencyKey?: string | undefined;
+	readonly headers?: Readonly<Record<string, string>> | undefined;
+}
+
+function stripCommAdminSecret(
+	extra?: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+	if (!extra) return {};
+	const clean: Record<string, string> = {};
+	for (const [k, v] of Object.entries(extra)) {
+		if (k.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[k] = v;
+	}
+	return clean;
 }
 
 export async function updateAppointmentStatusFromTaskApi(
@@ -816,5 +833,261 @@ export async function saveTelephonyCallTranscriptApi(
 		res,
 		genericCommObjectSchema,
 		"Некорректный ответ сохранения расшифровки звонка",
+	);
+}
+
+// ─── WhatsApp WABA, Templates Sync, Bot ZIP Export & Messenger Bridges ──────
+
+const whatsappWabaConnectResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		connected: z.literal(true),
+		id: z.string(),
+		message: z.string(),
+	})
+	.passthrough();
+
+const whatsappTemplatesSyncResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z.array(z.record(z.string(), z.unknown())),
+		count: z.number().int().nonnegative(),
+		syncedAt: z.string(),
+		wabaConnected: z.boolean(),
+	})
+	.passthrough();
+
+export async function fetchWhatsappWabaStatusApi(
+	options?: CommunicationsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(apiPath("/api/whatsapp/waba/status"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripCommAdminSecret(options?.headers),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось получить статус подключения WhatsApp");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericCommObjectSchema,
+		"Некорректный ответ статуса WhatsApp",
+	);
+}
+
+export async function connectWhatsappWabaApi(
+	payload: {
+		readonly phoneNumberId: string;
+		readonly accessToken: string;
+		readonly wabaAccountId?: string | null | undefined;
+		readonly webhookVerifyToken?: string | null | undefined;
+	},
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof whatsappWabaConnectResponseSchema>> {
+	const phoneNumberId = payload.phoneNumberId.trim();
+	const accessToken = payload.accessToken.trim();
+	if (!phoneNumberId || !accessToken) {
+		throw new HttpResponseError("Укажите идентификатор номера и ключ доступа WhatsApp.", 400);
+	}
+	const res = await fetch(apiPath("/api/whatsapp/waba/connect"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...stripCommAdminSecret(options?.headers),
+		}),
+		body: JSON.stringify({
+			phoneNumberId,
+			accessToken,
+			...(payload.wabaAccountId !== undefined ? { wabaAccountId: payload.wabaAccountId } : {}),
+			...(payload.webhookVerifyToken !== undefined
+				? { webhookVerifyToken: payload.webhookVerifyToken }
+				: {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось сохранить подключение WhatsApp");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		whatsappWabaConnectResponseSchema,
+		"Некорректный ответ подключения WhatsApp",
+	);
+}
+
+export async function syncWhatsappTemplatesApi(
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof whatsappTemplatesSyncResponseSchema>> {
+	const res = await fetch(apiPath("/api/whatsapp/templates/sync"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...stripCommAdminSecret(options?.headers),
+		}),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось синхронизировать шаблоны WhatsApp");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		whatsappTemplatesSyncResponseSchema,
+		"Некорректный ответ синхронизации шаблонов WhatsApp",
+	);
+}
+
+export async function exportBotSourceZipStreamApi(
+	botId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<ExportStreamResult> {
+	const trimmedBotId = botId.trim();
+	if (!trimmedBotId) {
+		throw new HttpResponseError("Укажите идентификатор бота.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/bots/${encodeURIComponent(trimmedBotId)}/export-zip`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({
+				Accept: "application/zip",
+				...stripCommAdminSecret(options?.headers),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		throw await buildExportHttpError(
+			res,
+			"архива бота",
+			"Не удалось выгрузить архив бота",
+		);
+	}
+	const contentType = res.headers.get("content-type") ?? "application/zip";
+	const filename = parseContentDispositionFilename(
+		res.headers.get("content-disposition"),
+		"dente-bot-bundle.zip",
+	);
+	return {
+		stream: res.body,
+		filename,
+		contentType,
+		response: res,
+	};
+}
+
+export type MessengerBridgeProvider = "wazzup24" | "radist" | "pact" | "green_api" | string;
+
+export async function probeMessengerBridgeApi(
+	provider: MessengerBridgeProvider,
+	options?: CommunicationsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedProvider = provider.trim();
+	if (!trimmedProvider) {
+		throw new HttpResponseError("Укажите провайдера мессенджер-шлюза.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/communications/bridges/${encodeURIComponent(trimmedProvider)}/probe`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+				...stripCommAdminSecret(options?.headers),
+			}),
+			body: JSON.stringify({}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось проверить соединение с мессенджер-шлюзом");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericCommObjectSchema,
+		"Некорректный ответ проверки мессенджер-шлюза",
+	);
+}
+
+export interface SendViaMessengerBridgePayload {
+	readonly recipient: string;
+	readonly text?: string | undefined;
+	readonly mediaUrl?: string | undefined;
+	readonly fileName?: string | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly channel?: string | undefined;
+	readonly scope?: "service" | "marketing" | undefined;
+	readonly isCampaignOrBulk?: boolean | undefined;
+	readonly enforceQuietHoursForService?: boolean | undefined;
+	readonly requireExplicitMessengerConsent?: boolean | undefined;
+	readonly templateId?: string | undefined;
+	readonly templateValues?: readonly string[] | undefined;
+}
+
+export async function sendViaMessengerBridgeApi(
+	provider: MessengerBridgeProvider,
+	payload: SendViaMessengerBridgePayload,
+	options?: CommunicationsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedProvider = provider.trim();
+	const recipient = payload.recipient.trim();
+	if (!trimmedProvider || !recipient) {
+		throw new HttpResponseError("Укажите провайдера и получателя сообщения.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/communications/bridges/${encodeURIComponent(trimmedProvider)}/send`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+				...stripCommAdminSecret(options?.headers),
+			}),
+			body: JSON.stringify({
+				recipient,
+				...(payload.text !== undefined ? { text: payload.text } : {}),
+				...(payload.mediaUrl !== undefined ? { mediaUrl: payload.mediaUrl } : {}),
+				...(payload.fileName !== undefined ? { fileName: payload.fileName } : {}),
+				...(payload.patientId !== undefined ? { patientId: payload.patientId } : {}),
+				...(payload.channel !== undefined ? { channel: payload.channel } : {}),
+				...(payload.scope !== undefined ? { scope: payload.scope } : {}),
+				...(payload.isCampaignOrBulk !== undefined
+					? { isCampaignOrBulk: payload.isCampaignOrBulk }
+					: {}),
+				...(payload.enforceQuietHoursForService !== undefined
+					? { enforceQuietHoursForService: payload.enforceQuietHoursForService }
+					: {}),
+				...(payload.requireExplicitMessengerConsent !== undefined
+					? { requireExplicitMessengerConsent: payload.requireExplicitMessengerConsent }
+					: {}),
+				...(payload.templateId !== undefined ? { templateId: payload.templateId } : {}),
+				...(payload.templateValues !== undefined
+					? { templateValues: [...payload.templateValues] }
+					: {}),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось отправить сообщение через шлюз");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericCommObjectSchema,
+		"Некорректный ответ отправки сообщения через шлюз",
 	);
 }

@@ -1235,6 +1235,22 @@ function matchParamRef(expr, paramRefsByName, localUrlFns, localVarExprs, depth 
 			matchParamRef(cur.whenFalse, paramRefsByName, localUrlFns, localVarExprs, depth + 1)
 		);
 	}
+	if (
+		ts.isTemplateExpression(cur) &&
+		cur.head.text === "" &&
+		cur.templateSpans.length === 2 &&
+		cur.templateSpans[0].literal.text === "" &&
+		cur.templateSpans[1].literal.text === ""
+	) {
+		const tailRef = matchParamRef(
+			cur.templateSpans[1].expression,
+			paramRefsByName,
+			localUrlFns,
+			localVarExprs,
+			depth + 1,
+		);
+		if (tailRef) return tailRef;
+	}
 	return null;
 }
 
@@ -2379,6 +2395,16 @@ export function clientUsageIn(
 					ts.isFunctionDeclaration(node) && node.name
 						? node.name.text
 						: assignedFnName;
+				if (
+					ts.isMethodDeclaration(node) &&
+					ts.isIdentifier(node.name) &&
+					node.name.text === "fetch" &&
+					node.parameters.length > 0 &&
+					ts.isIdentifier(node.parameters[0].name)
+				) {
+					nextWrapperParams = new Set(activeWrapperParams);
+					nextWrapperParams.add(node.parameters[0].name.text);
+				}
 				if (fnName && localWrappers.has(fnName)) {
 					const w = localWrappers.get(fnName);
 					const pNode = node.parameters[w.urlParam.index];

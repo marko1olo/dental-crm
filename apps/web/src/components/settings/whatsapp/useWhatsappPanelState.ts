@@ -2,9 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
-	settingsMutateVoid,
 	settingsRequestRawResult,
 } from "../../../services/settingsApi.js";
+import {
+	disconnectWhatsappQrSession,
+	fetchWhatsappQrStatusRaw,
+	startWhatsappQrSessionRaw,
+} from "../../../features/settings-onboarding/sections/integrations/integrationsApi.js";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui";
 import type { GatewayMode, QrProvider, WabaTestResult } from "./types.js";
@@ -61,7 +65,7 @@ export function useWhatsappPanelState({
 		async (force = false) => {
 			setIsQrLoading(true);
 			try {
-				const res = await settingsRequestRawResult("POST", "/api/whatsapp/qr/session/start", {
+				const res = await startWhatsappQrSessionRaw({
 					phone: isPairingCodeMode ? phoneInput : null,
 					forceRefresh: force,
 				});
@@ -90,7 +94,7 @@ export function useWhatsappPanelState({
 	// Проверка статуса QR-сессии
 	const fetchQrStatus = useCallback(async () => {
 		try {
-			const res = await settingsRequestRawResult("GET", "/api/whatsapp/qr/session/status");
+			const res = await fetchWhatsappQrStatusRaw();
 			if (res.ok && isPlainRecord(res.data)) {
 				const data = res.data;
 				if (data.status === "authenticated" && typeof data.connectedPhone === "string") {
@@ -132,7 +136,7 @@ export function useWhatsappPanelState({
 
 	const handleDisconnectQr = useCallback(async () => {
 		try {
-			await settingsMutateVoid("POST", "/api/whatsapp/qr/session/disconnect");
+			await disconnectWhatsappQrSession();
 			setConnectedPhone(null);
 			setDeviceModel(null);
 			showToast("Рабочий телефон отвязан от клиники", "info");

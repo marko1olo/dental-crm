@@ -92,14 +92,4 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 		handler: async ({ organizationId, params, request, reply }) =>
 			createPatientFromLeadHandler(organizationId, params.id, request, reply),
 	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/leads/:id/convert-to-patient",
-		permission: LEAD_CONVERSION_PERMISSION,
-		authOptions: LEAD_CONVERSION_AUTH,
-		idempotency: "optional_header",
-		paramsSchema: leadIdParamsSchema,
-		handler: async ({ organizationId, params, request, reply }) =>
-			createPatientFromLeadHandler(organizationId, params.id, request, reply),
-	});
 }

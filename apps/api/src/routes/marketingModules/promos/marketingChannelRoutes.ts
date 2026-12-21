@@ -207,33 +207,6 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 	});
 
 	/**
-	 * GET /api/marketing/campaigns
-	 * Алиас эндпоинта рекламных кампаний клиники с фактическими расходами и выручкой в копейках из PostgreSQL 18.
-	 */
-	defineTenantQuery(app, {
-		path: "/api/marketing/campaigns",
-		permission: { customCheck: checkMarketingChannelReadPermission },
-		authOptions: marketingAuthOptions,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			try {
-				const { channels } = await readOrSeedOrganizationRomiChannels(orgId, tx);
-				return reply.code(200).send({
-					success: true,
-					organizationId: orgId,
-					campaigns: channels,
-					channels,
-				});
-			} catch (err) {
-				request.log.error({ err }, "[Marketing] Failed to load marketing campaigns from DB");
-				return reply.code(500).send({
-					error: "InternalServerError",
-					message: "Не удалось загрузить рекламные кампании из базы данных",
-				});
-			}
-		},
-	});
-
-	/**
 	 * POST /api/marketing/campaigns
 	 * Сохраняет рекламные кампании/каналы клиники в PostgreSQL 18 с целочисленными копейками (BIGINT).
 	 */

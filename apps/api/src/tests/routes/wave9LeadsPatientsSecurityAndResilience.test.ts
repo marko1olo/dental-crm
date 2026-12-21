@@ -223,7 +223,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		});
 		assert.equal(badUuidRes.statusCode, 400);
 
-		// Create & PUT updates expectedRevenueKopecks cleanly
+		// Create & PATCH updates expectedRevenueKopecks cleanly
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/leads",
@@ -233,13 +233,13 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(createRes.statusCode, 200);
 		const created = createRes.json() as { id: string };
 
-		const putRes = await app.inject({
-			method: "PUT",
+		const patchRes = await app.inject({
+			method: "PATCH",
 			url: `/api/leads/${created.id}`,
 			headers: staffHeaders(),
 			payload: { name: "Имплантация тест", expectedRevenue: 25000.5 },
 		});
-		assert.equal(putRes.statusCode, 200);
+		assert.equal(patchRes.statusCode, 200);
 
 		const [row] = await withFixtureTenant(ORG_ID, (tx) =>
 			tx.select().from(crmLeads).where(eq(crmLeads.id, created.id)),

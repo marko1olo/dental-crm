@@ -1,19 +1,22 @@
 import type {
-	DenteTelegramChatLinkListResponse,
-	DenteTelegramLinkCodeCreated,
-	DenteTelegramLinkCodeListResponse,
 	DenteTelegramMessagePreview,
 } from "@dental/shared";
 import {
 	operatorWorkflowFailureMessage,
-	responseErrorMessage,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
 import { copyToClinicClipboard } from "../../../components/ui/CopyableValue";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import {
+	createTelegramLinkCodeApi,
+	fetchTelegramChatLinksApi,
+	fetchTelegramLinkCodesApi,
+	previewTelegramMessageApi,
+	revokeTelegramChatLinkApi,
+} from "../../../services/telegramApi";
 import { useAppStore } from "../../../store/appStore";
 import { useSettingsStore } from "../../../store/settingsStore";
-import { fetchWithHandling } from "../../../utils/networkUtils";
 import type {
 	UseTelegramPatientNotificationsOptions,
 	UseTelegramPatientNotificationsResult,
@@ -80,14 +83,7 @@ export function useTelegramPatientNotifications({
 			const params = telegramLinkCodeLedgerRequestParams(
 				telegramLinkCodeLedger.nextCursor,
 			);
-			const response = await fetchWithHandling(
-				`/api/telegram/link-codes?${params.toString()}`,
-				{ cache: "no-store", headers },
-			);
-			if (!response.ok)
-				throw new Error(await responseErrorMessage(response, "Коды Telegram"));
-			const nextPage =
-				(await response.json()) as DenteTelegramLinkCodeListResponse;
+			const nextPage = await fetchTelegramLinkCodesApi(params, headers);
 			const knownIds = new Set(telegramLinkCodes.map((code) => code.id));
 			const linkCodes = [
 				...telegramLinkCodes,
@@ -99,7 +95,7 @@ export function useTelegramPatientNotifications({
 			showToast(
 				actionFailureToast(
 					"Коды Telegram не загрузились",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);
@@ -126,16 +122,7 @@ export function useTelegramPatientNotifications({
 			const params = telegramChatLinkLedgerRequestParams(
 				telegramChatLinkLedger.nextCursor,
 			);
-			const response = await fetchWithHandling(
-				`/api/telegram/chat-links?${params.toString()}`,
-				{ cache: "no-store", headers },
-			);
-			if (!response.ok)
-				throw new Error(
-					await responseErrorMessage(response, "Связанные Telegram-чаты"),
-				);
-			const nextPage =
-				(await response.json()) as DenteTelegramChatLinkListResponse;
+			const nextPage = await fetchTelegramChatLinksApi(params, headers);
 			const knownIds = new Set(telegramChatLinks.map((link) => link.id));
 			const chatLinks = [
 				...telegramChatLinks,
@@ -147,7 +134,7 @@ export function useTelegramPatientNotifications({
 			showToast(
 				actionFailureToast(
 					"Связанные Telegram-чаты не загрузились",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);
@@ -188,12 +175,8 @@ export function useTelegramPatientNotifications({
 		setIsTelegramLinkCreating(true);
 		setTelegramLinkActionState(null);
 		try {
-			const response = await fetchWithHandling("/api/telegram/link-codes", {
-				method: "POST",
-				headers: telegramControlPlaneHeaders({
-					"Content-Type": "application/json",
-				}),
-				body: JSON.stringify({
+			const created = await createTelegramLinkCodeApi(
+				{
 					organizationId: dashboard?.clinicSettings?.profile?.organizationId,
 					subjectType: telegramLinkSubjectType,
 					subjectId,
@@ -204,22 +187,19 @@ export function useTelegramPatientNotifications({
 							: undefined,
 					ttlMinutes: parseTelegramLinkTtlMinutes(),
 					createdByUserId: activeDoctor?.id ?? null,
+				},
+				telegramControlPlaneHeaders({
+					"Content-Type": "application/json",
 				}),
-			});
-			if (!response.ok)
-				throw new Error(
-					await responseErrorMessage(response, "Telegram-код не создан"),
-				);
-			setTelegramLinkCode(
-				(await response.json()) as DenteTelegramLinkCodeCreated,
 			);
+			setTelegramLinkCode(created);
 			await loadTelegramControlPlane({ silent: true });
 			setError(null);
 		} catch (telegramError) {
 			showToast(
 				actionFailureToast(
 					"Telegram-код не создан",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);
@@ -288,24 +268,18 @@ export function useTelegramPatientNotifications({
 		}
 		setTelegramRevokingLinkId(linkId);
 		try {
-			const response = await fetchWithHandling(
-				`/api/telegram/chat-links/${encodeURIComponent(linkId)}/revoke${telegramOutboxActionQueryString()}`,
-				{
-					method: "POST",
-					headers: telegramControlPlaneHeaders(),
-				},
+			await revokeTelegramChatLinkApi(
+				linkId,
+				telegramOutboxActionQueryString(),
+				telegramControlPlaneHeaders(),
 			);
-			if (!response.ok)
-				throw new Error(
-					await responseErrorMessage(response, "Связка Telegram не отозвана"),
-				);
 			await loadTelegramControlPlane({ silent: true });
 			setError(null);
 		} catch (telegramError) {
 			showToast(
 				actionFailureToast(
 					"Связка Telegram не отозвана",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);
@@ -338,38 +312,26 @@ export function useTelegramPatientNotifications({
 		}
 		setIsTelegramLoading(true);
 		try {
-			const response = await fetchWithHandling(
-				`/api/telegram/messages/preview${telegramOutboxActionQueryString()}`,
+			const preview = await previewTelegramMessageApi(
+				telegramOutboxActionQueryString(),
 				{
-					method: "POST",
-					headers: telegramControlPlaneHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify({
-						templateKind,
-						patientId: isStaffPreview ? undefined : activePatient?.id,
-						staffId: isStaffPreview ? staffId : undefined,
-						appointmentId: isStaffPreview ? undefined : activeAppointment?.id,
-						includePhi: false,
-					}),
+					templateKind,
+					patientId: isStaffPreview ? undefined : activePatient?.id,
+					staffId: isStaffPreview ? staffId : undefined,
+					appointmentId: isStaffPreview ? undefined : activeAppointment?.id,
+					includePhi: false,
 				},
+				telegramControlPlaneHeaders({
+					"Content-Type": "application/json",
+				}),
 			);
-			if (!response.ok)
-				throw new Error(
-					await responseErrorMessage(
-						response,
-						"Предпросмотр Telegram не создан",
-					),
-				);
-			setTelegramPreview(
-				(await response.json()) as DenteTelegramMessagePreview,
-			);
+			setTelegramPreview(preview);
 			setError(null);
 		} catch (telegramError) {
 			showToast(
 				actionFailureToast(
 					"Предпросмотр Telegram не создан",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);

@@ -503,3 +503,274 @@ export async function exportLeadsStream(
 		response: res,
 	};
 }
+
+// ─── Online booking funnel, reports, persisted ROMI & leads analytics ───────
+
+const genericMarketingRecordSchema = z.record(z.string(), z.unknown());
+
+const persistedRomiChannelsResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		organizationId: z.string().optional(),
+		channels: z.array(advertisingChannelInputSchema),
+	})
+	.passthrough();
+
+const leadStageHistoryListSchema = z.array(z.record(z.string(), z.unknown()));
+
+function buildMarketingPeriodQuery(params?: {
+	readonly period?: string | undefined;
+	readonly from?: string | undefined;
+	readonly to?: string | undefined;
+	readonly limit?: number | undefined;
+}): string {
+	const sp = new URLSearchParams();
+	if (params?.period?.trim()) sp.set("period", params.period.trim());
+	if (params?.from?.trim()) sp.set("from", params.from.trim());
+	if (params?.to?.trim()) sp.set("to", params.to.trim());
+	if (params?.limit !== undefined) sp.set("limit", String(params.limit));
+	const qs = sp.toString();
+	return qs ? `?${qs}` : "";
+}
+
+export async function fetchMarketingOnlineBookingFunnelApi(
+	params?: {
+		readonly period?: string | undefined;
+		readonly from?: string | undefined;
+		readonly to?: string | undefined;
+		readonly limit?: number | undefined;
+	},
+	options?: MarketingRequestOptions,
+): Promise<Record<string, unknown>> {
+	const qs = buildMarketingPeriodQuery(params);
+	const res = await fetch(apiPath(`/api/marketing/online-booking/funnel${qs}`), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripForbiddenAdminHeader(options?.extraHeaders),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить воронку онлайн-записи");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericMarketingRecordSchema,
+		"Некорректный ответ воронки онлайн-записи",
+	);
+}
+
+export async function fetchMarketingReportsApi(
+	params?: {
+		readonly period?: string | undefined;
+		readonly from?: string | undefined;
+		readonly to?: string | undefined;
+	},
+	options?: MarketingRequestOptions,
+): Promise<Record<string, unknown>> {
+	const qs = buildMarketingPeriodQuery(params);
+	const res = await fetch(apiPath(`/api/marketing/reports${qs}`), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripForbiddenAdminHeader(options?.extraHeaders),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить отчёты по маркетингу");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericMarketingRecordSchema,
+		"Некорректный ответ отчётов по маркетингу",
+	);
+}
+
+export async function fetchMarketingRomiChannelsPersistedApi(
+	options?: MarketingRequestOptions,
+): Promise<AdvertisingChannelInput[]> {
+	const res = await fetch(apiPath("/api/marketing/romi-channels"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripForbiddenAdminHeader(options?.extraHeaders),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить рекламные каналы");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(
+		res,
+		persistedRomiChannelsResponseSchema,
+		"Некорректный ответ рекламных каналов",
+	);
+	return parsed.channels;
+}
+
+export async function saveMarketingRomiChannelsPersistedApi(
+	channels: readonly AdvertisingChannelInput[],
+	options?: MarketingRequestOptions,
+): Promise<AdvertisingChannelInput[]> {
+	const res = await fetch(apiPath("/api/marketing/romi-channels"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...stripForbiddenAdminHeader(options?.extraHeaders),
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify({ channels }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось сохранить рекламные каналы");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(
+		res,
+		persistedRomiChannelsResponseSchema,
+		"Некорректный ответ сохранения рекламных каналов",
+	);
+	return parsed.channels;
+}
+
+export async function resetMarketingRomiChannelsPersistedApi(
+	options?: MarketingRequestOptions,
+): Promise<AdvertisingChannelInput[]> {
+	const res = await fetch(apiPath("/api/marketing/romi-channels/reset"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			...stripForbiddenAdminHeader(options?.extraHeaders),
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось сбросить настройки рекламных каналов");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(
+		res,
+		persistedRomiChannelsResponseSchema,
+		"Некорректный ответ сброса рекламных каналов",
+	);
+	return parsed.channels;
+}
+
+export async function fetchLeadPipelineMetricsApi(
+	options?: MarketingRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(apiPath("/api/leads/pipeline-metrics"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripForbiddenAdminHeader(options?.extraHeaders),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить показатели воронки обращений");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericMarketingRecordSchema,
+		"Некорректный ответ показателей воронки обращений",
+	);
+}
+
+export async function fetchLeadStageHistoryApi(
+	leadId: string,
+	options?: MarketingRequestOptions,
+): Promise<Array<Record<string, unknown>>> {
+	const trimmedId = leadId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор обращения.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/leads/${encodeURIComponent(trimmedId)}/stage-history`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({
+				Accept: "application/json",
+				...stripForbiddenAdminHeader(options?.extraHeaders),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить историю этапов обращения");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		leadStageHistoryListSchema,
+		"Некорректный ответ истории этапов обращения",
+	);
+}
+
+export interface TransitionLeadStagePayload {
+	readonly toStage: string;
+	readonly notes?: string | null | undefined;
+	readonly priority?: string | undefined;
+	readonly clinicalTags?: readonly string[] | undefined;
+	readonly assignedDoctorId?: string | null | undefined;
+	readonly reason?: string | null | undefined;
+	readonly dropReason?: string | null | undefined;
+}
+
+export async function transitionLeadStageApi(
+	leadId: string,
+	payload: TransitionLeadStagePayload,
+	options?: MarketingRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = leadId.trim();
+	const toStage = payload.toStage.trim();
+	if (!trimmedId || !toStage) {
+		throw new HttpResponseError("Укажите обращение и целевой этап.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/leads/${encodeURIComponent(trimmedId)}/stage`),
+		{
+			method: "PATCH",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				...stripForbiddenAdminHeader(options?.extraHeaders),
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			body: JSON.stringify({
+				toStage,
+				...(payload.notes !== undefined ? { notes: payload.notes } : {}),
+				...(payload.priority !== undefined ? { priority: payload.priority } : {}),
+				...(payload.clinicalTags !== undefined
+					? { clinicalTags: [...payload.clinicalTags] }
+					: {}),
+				...(payload.assignedDoctorId !== undefined
+					? { assignedDoctorId: payload.assignedDoctorId }
+					: {}),
+				...(payload.reason !== undefined ? { reason: payload.reason } : {}),
+				...(payload.dropReason !== undefined ? { dropReason: payload.dropReason } : {}),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось перевести обращение на выбранный этап");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericMarketingRecordSchema,
+		"Некорректный ответ смены этапа обращения",
+	);
+}

@@ -471,48 +471,6 @@ export function registerTelegramStatusRoutes(
 
 	definePublicRoute(app, {
 		method: "GET",
-		path: "/api/telegram/status/:organizationId",
-		handler: async ({ request, reply }) => {
-			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;
-			const parsedParams = z.object({ organizationId: z.string().uuid() }).passthrough().safeParse(request.params);
-			const reqParams = parsedParams.success ? parsedParams.data : { organizationId: "" };
-			const identity = getRequestIdentity(request);
-			// Обязательная аутентификация ДО резолва organizationId из пути (S62 D2):
-			// иначе вызывающий, прошедший контроль по admin-secret/demo без
-			// verified-identity, зондировал статус ботов произвольных организаций.
-			if (!identity.verified || !identity.organizationId) {
-				return reply.code(401).send({
-					error: "TelegramStatusUnauthorized",
-					message: "Статус Telegram конкретной организации доступен только аутентифицированному персоналу.",
-				});
-			}
-			if (reqParams.organizationId !== identity.organizationId) {
-				return reply.code(403).send({
-					error: "TelegramCrossTenantDenied",
-					message: "Запрещён доступ к статусу Telegram другой организации.",
-				});
-			}
-			const loaded = await loadTelegramBotSettingsFromDatabase(
-				reqParams.organizationId,
-			);
-			if (loaded) {
-				applyLoadedTelegramBotSettings(loaded);
-			}
-			const runtimeResult = resolveTelegramRuntimeContext(
-				reqParams.organizationId,
-			);
-			if (!runtimeResult.ok) {
-				return reply.code(runtimeResult.statusCode).send({
-					error: runtimeResult.error,
-					message: runtimeResult.message,
-				});
-			}
-			return await buildStatus(reqParams.organizationId);
-		},
-	});
-
-	definePublicRoute(app, {
-		method: "GET",
 		path: "/api/telegram/status/:organizationId/:botConfigId",
 		handler: async ({ request, reply }) => {
 			if (!(await runControlPlanePreHandler(telegramControlPlaneRouteOptions, request, reply))) return;

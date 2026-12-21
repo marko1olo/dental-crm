@@ -335,7 +335,7 @@ describe("RED TEAM CORE REALISM INQUISITION: REAL DB EXECUTION (POSTGRESQL 18)",
 		it("3.3. Converts CRM lead to real patient in PostgreSQL in 1 click", async () => {
 			const res = await app.inject({
 				method: "POST",
-				url: `/api/leads/${createdLeadId}/convert-to-patient`,
+				url: `/api/leads/${createdLeadId}/create-patient`,
 				headers: headersA,
 				payload: {},
 			});

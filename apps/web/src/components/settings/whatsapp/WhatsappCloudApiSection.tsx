@@ -117,9 +117,8 @@ export function WhatsappCloudApiSection({
 						onClick={onCopyWebhook}
 						aria-label="Скопировать webhook URL"
 						title="Скопировать"
-					>
-						<Copy size={14} />
-					</DenteButton>
+						leftIcon={<Copy className="w-4 h-4 shrink-0 text-current" />}
+					/>
 					<a
 						href="https://developers.facebook.com/docs/whatsapp/cloud-api/guides/set-up-webhooks"
 						target="_blank"
