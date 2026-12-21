@@ -7,6 +7,12 @@
  *   и `normalizeSagittalContourToSellaNasion` из `research/oraxis_ct_reference/oraxisCleanRoomContracts.ts`.
  * - Переиспользует `evaluateCephLandmarkDoubts` из `./cephQualityAndWhatIf`
  *   и `CLASS_I_NORMAL_LANDMARKS_PRESET` из `../../orthodontics/cephalometricMath`.
+ * - Выделение профиля кожи и мягкотканных ориентиров (`extractSoftTissueProfileCurve`,
+ *   `detectSoftTissueProfileLandmarks`) адаптировано из Oraxis CT `core/cephoutline.pyd`:
+ *   SPDX-License-Identifier: MIT | Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Oraxis).
+ *   Source: Oraxis CT 0.4.9 (license SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5).
+ *   Full license: research/oraxis_ct_reference/ORAXIS_MIT_LICENSE.txt
+ *   Spec: research/oraxis_ct_reference/extracted_specs/ceph_outline_classic_spec.md
  * - Чистая математика (Собель + пространственное прореживание <= 400 точек под 4 ГБ ОЗУ):
  *   без внешних весов, без `setTimeout`, без `any`, без `!`, без тихих `catch`.
  * - Не затирает точки, уже поставленные или сдвинутые врачом вручную.
@@ -133,12 +139,98 @@ export type CephContourAutoAlignResult =
 			readonly doubtfulKeys: readonly LandmarkKey[];
 			readonly qaDoubts: readonly CephLandmarkDoubt[];
 			readonly noticeRu: string;
+			readonly softTissueProfile?: SoftTissueProfileCurveResult | undefined;
+			readonly softTissueLandmarks?: SoftTissueProfileLandmarks | undefined;
+			readonly softTissueAppliedKeys?: readonly SoftTissueLandmarkMapKey[] | undefined;
 	  }
 	| {
 			readonly ok: false;
 			readonly code: CephContourAutoAlignErrorCode;
 			readonly messageRu: string;
 	  };
+
+/** Soft-tissue landmark keys present in canonical SSOT `LandmarkKey`. */
+export type SoftTissueLandmarkMapKey = "Prn" | "Ls" | "Li" | "Pog_prime";
+
+/** All 7 primary soft-tissue profile landmarks extracted per MIT Oraxis `cephoutline.soft_points`. */
+export type SoftTissueProfileLandmarkKey =
+	| "Prn"
+	| "Sn"
+	| "Ls"
+	| "Li"
+	| "Pog_prime"
+	| "Ns"
+	| "Sm";
+
+export interface SoftTissueProfileSegment {
+	readonly startY: number;
+	readonly endY: number;
+	readonly points: readonly Point2D[];
+}
+
+export interface SoftTissueProfileOptions {
+	/** Optional explicit background air level (in the same unit scale as `grayscale`). */
+	readonly airSoftLevel?: number | undefined;
+	/** Optional explicit soft-tissue level (in the same unit scale as `grayscale`). */
+	readonly softLevel?: number | undefined;
+	/** Optional direct threshold override (bypasses `bg + 0.15 * (tissue - bg)`). */
+	readonly threshold?: number | undefined;
+	/** Median filter window width along Y (odd integer, default 7 per Oraxis spec). */
+	readonly medianWindow?: number | undefined;
+	/** Gaussian smoothing sigma along Y (default 3.0 per Oraxis spec). */
+	readonly gaussianSigma?: number | undefined;
+	/** Break threshold `|Δx| > gapThresholdPx` for continuous segments (default 4 per Oraxis spec). */
+	readonly segmentGapPx?: number | undefined;
+	/** Apply 1-iteration 4-connected morphological opening before extracting the edge (default true). */
+	readonly binaryOpening?: boolean | undefined;
+}
+
+export interface SoftTissueProfileCurveResult {
+	readonly width: number;
+	readonly height: number;
+	readonly facing: "right" | "left";
+	/** Smoothed anterior skin X coordinate per row `y` (`NaN` where no silhouette exists). */
+	readonly xByRow: Float64Array;
+	/** Raw binary-opening edge X coordinate before median/Gaussian filtering (`NaN` where absent). */
+	readonly rawXByRow: Float64Array;
+	readonly segments: readonly SoftTissueProfileSegment[];
+	readonly validCount: number;
+	readonly minValidY: number | null;
+	readonly maxValidY: number | null;
+	readonly backgroundLevel: number;
+	readonly tissueLevel: number;
+	readonly threshold: number;
+	readonly anteriorBorderClipRatio: number;
+	readonly isAnteriorCropped: boolean;
+	readonly isUsable: boolean;
+	readonly doubtReasonRu: string | null;
+}
+
+export interface SoftTissueBoneAnchors {
+	readonly S?: Point2D | undefined;
+	readonly N?: Point2D | undefined;
+	readonly ANS?: Point2D | undefined;
+	readonly A?: Point2D | undefined;
+	readonly U1t?: Point2D | undefined;
+	readonly B?: Point2D | undefined;
+	readonly Pog?: Point2D | undefined;
+	readonly Me?: Point2D | undefined;
+	readonly scaleMmPerPixel?: number | undefined;
+}
+
+export interface SoftTissueProfileLandmarks {
+	readonly Prn: Point2D | null;
+	readonly Sn: Point2D | null;
+	readonly Ls: Point2D | null;
+	readonly Li: Point2D | null;
+	readonly Pog_prime: Point2D | null;
+	readonly Ns: Point2D | null;
+	readonly Sm: Point2D | null;
+	readonly detectedCount: number;
+	readonly isUsable: boolean;
+	readonly doubt: boolean;
+	readonly doubtReasonsRu: readonly string[];
+}
 
 interface WorkingGrayscaleGrid {
 	readonly width: number;
@@ -697,6 +789,1017 @@ function scalePoint(pt: Point2D, sx: number, sy: number, maxW: number, maxH: num
 	};
 }
 
+// ============================================================================
+// MIT Oraxis `core/cephoutline.pyd` — Soft-tissue skin profile & 7 landmarks
+// SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk
+// Source: Oraxis CT 0.4.9 (SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
+// ============================================================================
+
+const SOFT_PROFILE_THRESHOLD_FACTOR = 0.15;
+const SOFT_PROFILE_DEFAULT_MEDIAN_WINDOW = 7;
+const SOFT_PROFILE_DEFAULT_GAUSS_SIGMA = 3.0;
+const SOFT_PROFILE_SN_GAUSS_SIGMA = 1.5;
+const SOFT_PROFILE_SN_SLOPE_RATIO = 0.6;
+const SOFT_PROFILE_MIN_VALID_ROWS_FOR_GAUSS = 5;
+const SOFT_PROFILE_MIN_WINDOW_POINTS = 3;
+const SOFT_PROFILE_DEFAULT_SEGMENT_GAP_PX = 4;
+const SOFT_PROFILE_NAN_SENTINEL = -999;
+const SOFT_PROFILE_SENTINEL_CUTOFF = -900;
+const SOFT_PROFILE_BORDER_CLIP_LIMIT = 0.35;
+const SOFT_PROFILE_KEYS_IN_LANDMARK_MAP: readonly SoftTissueLandmarkMapKey[] = [
+	"Prn",
+	"Ls",
+	"Li",
+	"Pog_prime",
+];
+
+function computeMedianFromSorted(values: number[]): number {
+	const n = values.length;
+	if (n === 0) return 0;
+	values.sort((a, b) => a - b);
+	const mid = Math.floor(n / 2);
+	if (n % 2 === 1) return values[mid] ?? 0;
+	return ((values[mid - 1] ?? 0) + (values[mid] ?? 0)) * 0.5;
+}
+
+function computeHistogramQuantile(
+	bins: Uint32Array,
+	total: number,
+	minVal: number,
+	maxVal: number,
+	q: number,
+): number {
+	if (total <= 0) return minVal;
+	const target = clamp(Math.floor(total * q), 0, total - 1);
+	let cumulative = 0;
+	const binCount = bins.length;
+	const span = maxVal - minVal;
+	for (let i = 0; i < binCount; i++) {
+		cumulative += bins[i] ?? 0;
+		if (cumulative > target) {
+			return minVal + ((i + 0.5) / binCount) * span;
+		}
+	}
+	return maxVal;
+}
+
+function buildGaussianKernel1D(sigma: number): Float64Array {
+	const safeSigma = Math.max(0.25, sigma);
+	const radius = Math.max(1, Math.ceil(safeSigma * 4));
+	const size = radius * 2 + 1;
+	const kernel = new Float64Array(size);
+	const invTwoSigmaSq = 1 / (2 * safeSigma * safeSigma);
+	let sum = 0;
+	for (let i = -radius; i <= radius; i++) {
+		const w = Math.exp(-(i * i) * invTwoSigmaSq);
+		kernel[i + radius] = w;
+		sum += w;
+	}
+	const norm = sum > 0 ? 1 / sum : 1;
+	for (let i = 0; i < size; i++) {
+		kernel[i] = (kernel[i] ?? 0) * norm;
+	}
+	return kernel;
+}
+
+function applyCrossBinaryOpening1(
+	sil: Uint8Array,
+	width: number,
+	height: number,
+): Uint8Array {
+	const size = width * height;
+	const eroded = new Uint8Array(size);
+	for (let y = 1; y < height - 1; y++) {
+		const row = y * width;
+		const rowUp = row - width;
+		const rowDn = row + width;
+		for (let x = 1; x < width - 1; x++) {
+			const idx = row + x;
+			if (
+				(sil[idx] ?? 0) === 1 &&
+				(sil[idx - 1] ?? 0) === 1 &&
+				(sil[idx + 1] ?? 0) === 1 &&
+				(sil[rowUp + x] ?? 0) === 1 &&
+				(sil[rowDn + x] ?? 0) === 1
+			) {
+				eroded[idx] = 1;
+			}
+		}
+	}
+
+	const opened = new Uint8Array(size);
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		for (let x = 0; x < width; x++) {
+			const idx = row + x;
+			if (
+				(eroded[idx] ?? 0) === 1 ||
+				(x > 0 && (eroded[idx - 1] ?? 0) === 1) ||
+				(x < width - 1 && (eroded[idx + 1] ?? 0) === 1) ||
+				(y > 0 && (eroded[idx - width] ?? 0) === 1) ||
+				(y < height - 1 && (eroded[idx + width] ?? 0) === 1)
+			) {
+				opened[idx] = 1;
+			}
+		}
+	}
+	return opened;
+}
+
+function medianFilter1DWithSentinel(src: Float64Array, windowSize: number): Float64Array {
+	const n = src.length;
+	const out = new Float64Array(n);
+	if (n === 0) return out;
+	const oddSize = Math.max(3, Math.floor(windowSize) | 1);
+	const half = Math.floor(oddSize / 2);
+	const buf = new Array<number>(oddSize);
+
+	for (let i = 0; i < n; i++) {
+		for (let k = -half; k <= half; k++) {
+			const idx = clamp(i + k, 0, n - 1);
+			const v = src[idx] ?? Number.NaN;
+			buf[k + half] = Number.isFinite(v) ? v : SOFT_PROFILE_NAN_SENTINEL;
+		}
+		buf.sort((a, b) => a - b);
+		const med = buf[half] ?? SOFT_PROFILE_NAN_SENTINEL;
+		out[i] = med < SOFT_PROFILE_SENTINEL_CUTOFF ? Number.NaN : med;
+	}
+	return out;
+}
+
+function normalizedGaussianFilter1D(src: Float64Array, sigma: number): Float64Array {
+	const n = src.length;
+	const out = new Float64Array(n);
+	out.fill(Number.NaN);
+
+	let validCount = 0;
+	for (let i = 0; i < n; i++) {
+		if (Number.isFinite(src[i] ?? Number.NaN)) validCount += 1;
+	}
+	if (validCount <= SOFT_PROFILE_MIN_VALID_ROWS_FOR_GAUSS) {
+		out.set(src);
+		return out;
+	}
+
+	const kernel = buildGaussianKernel1D(sigma);
+	const radius = (kernel.length - 1) >> 1;
+
+	for (let i = 0; i < n; i++) {
+		const center = src[i] ?? Number.NaN;
+		if (!Number.isFinite(center)) continue;
+		let num = 0;
+		let den = 0;
+		for (let k = -radius; k <= radius; k++) {
+			const idx = clamp(i + k, 0, n - 1);
+			const val = src[idx] ?? Number.NaN;
+			if (!Number.isFinite(val)) continue;
+			const w = kernel[k + radius] ?? 0;
+			num += w * val;
+			den += w;
+		}
+		out[i] = num / Math.max(den, 1e-6);
+	}
+	return out;
+}
+
+function createEmptySoftTissueCurve(
+	width: number,
+	height: number,
+	facing: "right" | "left",
+	reasonRu: string,
+	bg = 0,
+	tissue = 0,
+	threshold = 0,
+): SoftTissueProfileCurveResult {
+	const safeW = Number.isInteger(width) && width > 0 ? width : 0;
+	const safeH = Number.isInteger(height) && height > 0 ? height : 0;
+	const xByRow = new Float64Array(safeH);
+	const rawXByRow = new Float64Array(safeH);
+	xByRow.fill(Number.NaN);
+	rawXByRow.fill(Number.NaN);
+	return {
+		width: safeW,
+		height: safeH,
+		facing,
+		xByRow,
+		rawXByRow,
+		segments: [],
+		validCount: 0,
+		minValidY: null,
+		maxValidY: null,
+		backgroundLevel: bg,
+		tissueLevel: tissue,
+		threshold,
+		anteriorBorderClipRatio: 1,
+		isAnteriorCropped: false,
+		isUsable: false,
+		doubtReasonRu: reasonRu,
+	};
+}
+
+/**
+ * Extracts the smoothed 1D anterior skin-profile curve from a 2D grayscale lateral radiograph.
+ * Mirrors MIT Oraxis `core/cephoutline.pyd` (`_silhouette` + `profile`):
+ *   - adaptive air/skin threshold `bg + 0.15 * (tissue - bg)`
+ *   - 1-iteration morphological opening against isolated air spikes
+ *   - per-row anterior hit (`facing="right"` scans right-to-left; `facing="left"` scans left-to-right)
+ *   - median filter (width 7) with `-999`/`< -900` NaN sentinel protection
+ *   - validity-masked normalized Gaussian smoothing (`sigma = 3.0`, `num / max(den, 1e-6)`)
+ */
+export function extractSoftTissueProfileCurve(
+	grayscale: ArrayLike<number>,
+	width: number,
+	height: number,
+	facing: "right" | "left" = "right",
+	options?: SoftTissueProfileOptions,
+): SoftTissueProfileCurveResult {
+	if (
+		!Number.isInteger(width) ||
+		!Number.isInteger(height) ||
+		width < 3 ||
+		height < 3 ||
+		grayscale.length < width * height
+	) {
+		return createEmptySoftTissueCurve(
+			width,
+			height,
+			facing,
+			"Недостаточный размер изображения для выделения профиля мягких тканей.",
+		);
+	}
+
+	const count = width * height;
+	let minVal = Number.POSITIVE_INFINITY;
+	let maxVal = Number.NEGATIVE_INFINITY;
+	let finiteCount = 0;
+
+	for (let i = 0; i < count; i++) {
+		const v = grayscale[i] ?? Number.NaN;
+		if (!Number.isFinite(v)) continue;
+		finiteCount += 1;
+		if (v < minVal) minVal = v;
+		if (v > maxVal) maxVal = v;
+	}
+
+	const range = maxVal - minVal;
+	if (finiteCount < 9 || !Number.isFinite(range) || range < 1e-3) {
+		return createEmptySoftTissueCurve(
+			width,
+			height,
+			facing,
+			"На снимке не найден чёткий профиль мягких тканей — проверьте точки вручную.",
+			Number.isFinite(minVal) ? minVal : 0,
+			Number.isFinite(maxVal) ? maxVal : 0,
+			Number.isFinite(minVal) ? minVal : 0,
+		);
+	}
+
+	// Build 256-bin histogram for O(N) robust quantiles (safe for 4 GB RAM).
+	const binCount = 256;
+	const bins = new Uint32Array(binCount);
+	const invRange = (binCount - 1) / range;
+	for (let i = 0; i < count; i++) {
+		const v = grayscale[i] ?? Number.NaN;
+		if (!Number.isFinite(v)) continue;
+		const b = clamp(Math.floor((v - minVal) * invRange), 0, binCount - 1);
+		bins[b] = (bins[b] ?? 0) + 1;
+	}
+
+	// Sample the anterior outer strip (skipping 2px frame border when wide enough) for air background & noise MAD.
+	const borderSkip = width > 12 ? 2 : 0;
+	const stripW = clamp(Math.floor(width * 0.08), 2, Math.max(2, Math.floor((width - borderSkip * 2) * 0.2)));
+	const stripXStart = facing === "right" ? Math.max(0, width - borderSkip - stripW) : borderSkip;
+	const stripXEnd = facing === "right" ? Math.max(stripXStart + 1, width - borderSkip) : Math.min(width, borderSkip + stripW);
+	const stripStepY = Math.max(1, Math.floor(height / 120));
+	const stripSamples: number[] = [];
+	for (let y = 0; y < height; y += stripStepY) {
+		const row = y * width;
+		for (let x = stripXStart; x < stripXEnd; x++) {
+			const v = grayscale[row + x] ?? Number.NaN;
+			if (Number.isFinite(v)) stripSamples.push(v);
+		}
+	}
+
+	const globalBg = computeHistogramQuantile(bins, finiteCount, minVal, maxVal, 0.1);
+	const sortedStrip = [...stripSamples].sort((a, b) => a - b);
+	const stripBg = sortedStrip.length >= 6 ? percentile(sortedStrip, 0.25) : globalBg;
+	const bg =
+		options?.airSoftLevel !== undefined && Number.isFinite(options.airSoftLevel)
+			? options.airSoftLevel
+			: Math.min(globalBg, stripBg);
+
+	let airNoiseMad = 0;
+	if (sortedStrip.length >= 6) {
+		const stripMed = computeMedianFromSorted(sortedStrip);
+		const absDevs: number[] = [];
+		for (const v of sortedStrip) {
+			if (v <= stripMed + range * 0.2) {
+				absDevs.push(Math.abs(v - stripMed));
+			}
+		}
+		if (absDevs.length >= 4) {
+			airNoiseMad = computeMedianFromSorted(absDevs) * 1.4826;
+		}
+	}
+
+	let tissue =
+		options?.softLevel !== undefined && Number.isFinite(options.softLevel)
+			? options.softLevel
+			: 0;
+	if (!(options?.softLevel !== undefined && Number.isFinite(options.softLevel))) {
+		const fgFloor = bg + Math.max(range * 0.06, airNoiseMad * 2.5);
+		const fgBinStart = clamp(Math.ceil((fgFloor - minVal) * invRange), 0, binCount - 1);
+		let fgTotal = 0;
+		for (let b = fgBinStart; b < binCount; b++) {
+			fgTotal += bins[b] ?? 0;
+		}
+		if (fgTotal > 0) {
+			// Lower-quartile foreground captures soft skin intensity even when bright cortical bone dominates peak brightness.
+			const target = Math.floor(fgTotal * 0.25);
+			let cum = 0;
+			let found = maxVal;
+			for (let b = fgBinStart; b < binCount; b++) {
+				cum += bins[b] ?? 0;
+				if (cum > target) {
+					found = minVal + ((b + 0.5) / binCount) * range;
+					break;
+				}
+			}
+			tissue = Math.max(found, bg);
+		} else {
+			tissue = bg;
+		}
+	}
+
+	const rawThreshold = bg + SOFT_PROFILE_THRESHOLD_FACTOR * (tissue - bg);
+	const threshold =
+		options?.threshold !== undefined && Number.isFinite(options.threshold)
+			? options.threshold
+			: Math.max(rawThreshold, bg + airNoiseMad * 3.0);
+
+	const tissueContrast = tissue - bg;
+	if (
+		options?.threshold === undefined &&
+		(!Number.isFinite(tissueContrast) || tissueContrast < Math.max(range * 0.08, airNoiseMad * 2.5))
+	) {
+		return createEmptySoftTissueCurve(
+			width,
+			height,
+			facing,
+			"На снимке не найден чёткий профиль мягких тканей — проверьте точки вручную.",
+			bg,
+			tissue,
+			threshold,
+		);
+	}
+
+	const rawSil = new Uint8Array(count);
+	for (let i = 0; i < count; i++) {
+		const v = grayscale[i] ?? Number.NaN;
+		if (Number.isFinite(v) && v > threshold) {
+			rawSil[i] = 1;
+		}
+	}
+
+	const sil = options?.binaryOpening === false ? rawSil : applyCrossBinaryOpening1(rawSil, width, height);
+
+	const rawXByRow = new Float64Array(height);
+	rawXByRow.fill(Number.NaN);
+	let rawValid = 0;
+
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		let hitX = -1;
+		if (facing === "right") {
+			for (let x = width - 1; x >= 0; x--) {
+				if ((sil[row + x] ?? 0) === 1) {
+					hitX = x;
+					break;
+				}
+			}
+		} else {
+			for (let x = 0; x < width; x++) {
+				if ((sil[row + x] ?? 0) === 1) {
+					hitX = x;
+					break;
+				}
+			}
+		}
+		if (hitX >= 0) {
+			rawXByRow[y] = hitX;
+			rawValid += 1;
+		}
+	}
+
+	if (rawValid <= SOFT_PROFILE_MIN_VALID_ROWS_FOR_GAUSS) {
+		return createEmptySoftTissueCurve(
+			width,
+			height,
+			facing,
+			"На снимке не найден чёткий профиль мягких тканей — проверьте точки вручную.",
+			bg,
+			tissue,
+			threshold,
+		);
+	}
+
+	const medianWindow = options?.medianWindow ?? SOFT_PROFILE_DEFAULT_MEDIAN_WINDOW;
+	const gaussianSigma = options?.gaussianSigma ?? SOFT_PROFILE_DEFAULT_GAUSS_SIGMA;
+	const medianed = medianFilter1DWithSentinel(rawXByRow, medianWindow);
+	const xByRow = normalizedGaussianFilter1D(medianed, gaussianSigma);
+
+	const segmentGapPx =
+		options?.segmentGapPx !== undefined && Number.isFinite(options.segmentGapPx) && options.segmentGapPx > 0
+			? options.segmentGapPx
+			: SOFT_PROFILE_DEFAULT_SEGMENT_GAP_PX;
+
+	const segments: SoftTissueProfileSegment[] = [];
+	let currentPts: Point2D[] = [];
+	let currentStartY = 0;
+	let prevY = -1;
+	let prevX = Number.NaN;
+	let validCount = 0;
+	let borderHitCount = 0;
+	let minValidY: number | null = null;
+	let maxValidY: number | null = null;
+
+	const flushSegment = () => {
+		if (currentPts.length > 0) {
+			segments.push({
+				startY: currentStartY,
+				endY: prevY,
+				points: currentPts,
+			});
+			currentPts = [];
+		}
+	};
+
+	for (let y = 0; y < height; y++) {
+		const xv = xByRow[y] ?? Number.NaN;
+		if (!Number.isFinite(xv)) {
+			flushSegment();
+			prevY = -1;
+			prevX = Number.NaN;
+			continue;
+		}
+		validCount += 1;
+		if (minValidY === null) minValidY = y;
+		maxValidY = y;
+		const distFromAnteriorEdge = facing === "right" ? width - 1 - xv : xv;
+		if (distFromAnteriorEdge <= 1.0) {
+			borderHitCount += 1;
+		}
+		if (prevY >= 0 && (y - prevY > 1 || Math.abs(xv - prevX) > segmentGapPx)) {
+			flushSegment();
+		}
+		if (currentPts.length === 0) currentStartY = y;
+		currentPts.push({ x: xv, y });
+		prevY = y;
+		prevX = xv;
+	}
+	flushSegment();
+
+	const anteriorBorderClipRatio = validCount > 0 ? borderHitCount / validCount : 1;
+	const isAnteriorCropped = anteriorBorderClipRatio > SOFT_PROFILE_BORDER_CLIP_LIMIT;
+	const isUsable = validCount >= 12 && !isAnteriorCropped;
+	const doubtReasonRu = !isUsable
+		? isAnteriorCropped
+			? "Край профиля уходит за границу снимка — уточните положение носа, губ и подбородка вручную."
+			: "На снимке не найден чёткий профиль мягких тканей — проверьте точки вручную."
+		: null;
+
+	return {
+		width,
+		height,
+		facing,
+		xByRow,
+		rawXByRow,
+		segments,
+		validCount,
+		minValidY,
+		maxValidY,
+		backgroundLevel: bg,
+		tissueLevel: tissue,
+		threshold,
+		anteriorBorderClipRatio,
+		isAnteriorCropped,
+		isUsable,
+		doubtReasonRu,
+	};
+}
+
+function anteriorCoord(x: number, width: number, facing: "right" | "left"): number {
+	return facing === "right" ? x : width - 1 - x;
+}
+
+function findProfileExtreme(
+	curve: SoftTissueProfileCurveResult,
+	yLo: number,
+	yHi: number,
+	mode: "max_anterior" | "min_anterior",
+	facing: "right" | "left",
+): Point2D | null {
+	const rLo = clamp(Math.round(Math.min(yLo, yHi)), 0, curve.height - 1);
+	const rHi = clamp(Math.round(Math.max(yLo, yHi)), 0, curve.height - 1);
+	if (rHi - rLo + 1 < SOFT_PROFILE_MIN_WINDOW_POINTS) return null;
+
+	let valid = 0;
+	let bestPt: Point2D | null = null;
+	let bestAnt = mode === "max_anterior" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
+
+	for (let y = rLo; y <= rHi; y++) {
+		const xv = curve.xByRow[y] ?? Number.NaN;
+		if (!Number.isFinite(xv)) continue;
+		valid += 1;
+		const ant = anteriorCoord(xv, curve.width, facing);
+		const isBetter = mode === "max_anterior" ? ant > bestAnt : ant < bestAnt;
+		if (isBetter) {
+			bestAnt = ant;
+			bestPt = { x: xv, y };
+		}
+	}
+	return valid >= SOFT_PROFILE_MIN_WINDOW_POINTS ? bestPt : null;
+}
+
+function findDeepestConcavity(
+	curve: SoftTissueProfileCurveResult,
+	p: Point2D,
+	q: Point2D,
+	facing: "right" | "left",
+): Point2D | null {
+	const dx = q.x - p.x;
+	const dy = q.y - p.y;
+	const chordLen = Math.hypot(dx, dy);
+	if (!Number.isFinite(chordLen) || chordLen < 1e-9) return null;
+
+	// Unit normal pointing posteriorly (opposite facing direction).
+	const antSign = facing === "right" ? 1 : -1;
+	let nx = -dy / chordLen;
+	let ny = dx / chordLen;
+	if (nx * antSign > 0) {
+		nx = -nx;
+		ny = -ny;
+	}
+
+	const rLo = clamp(Math.ceil(Math.min(p.y, q.y)), 0, curve.height - 1);
+	const rHi = clamp(Math.floor(Math.max(p.y, q.y)), 0, curve.height - 1);
+	if (rHi - rLo + 1 < SOFT_PROFILE_MIN_WINDOW_POINTS) return null;
+
+	let valid = 0;
+	let bestPt: Point2D | null = null;
+	let bestDepth = Number.NEGATIVE_INFINITY;
+
+	for (let y = rLo; y <= rHi; y++) {
+		const xv = curve.xByRow[y] ?? Number.NaN;
+		if (!Number.isFinite(xv)) continue;
+		valid += 1;
+		const depth = (xv - p.x) * nx + (y - p.y) * ny;
+		if (depth > bestDepth) {
+			bestDepth = depth;
+			bestPt = { x: xv, y };
+		}
+	}
+	return valid >= SOFT_PROFILE_MIN_WINDOW_POINTS ? bestPt : null;
+}
+
+function detectSubnasaleByInflection(
+	curve: SoftTissueProfileCurveResult,
+	yLo: number,
+	yHi: number,
+	facing: "right" | "left",
+): Point2D | null {
+	const rLo = clamp(Math.round(Math.min(yLo, yHi)), 0, curve.height - 1);
+	const rHi = clamp(Math.round(Math.max(yLo, yHi)), 0, curve.height - 1);
+	const len = rHi - rLo + 1;
+	if (len < SOFT_PROFILE_MIN_WINDOW_POINTS) return null;
+
+	const slice = new Float64Array(len);
+	let validCount = 0;
+	for (let i = 0; i < len; i++) {
+		const xv = curve.xByRow[rLo + i] ?? Number.NaN;
+		slice[i] = xv;
+		if (Number.isFinite(xv)) validCount += 1;
+	}
+	if (validCount < SOFT_PROFILE_MIN_WINDOW_POINTS) return null;
+
+	const smooth =
+		validCount > SOFT_PROFILE_MIN_VALID_ROWS_FOR_GAUSS
+			? normalizedGaussianFilter1D(slice, SOFT_PROFILE_SN_GAUSS_SIGMA)
+			: slice;
+
+	const g1 = new Float64Array(len);
+	g1.fill(Number.NaN);
+	let maxAbsG1 = 0;
+
+	for (let i = 0; i < len; i++) {
+		const cur = smooth[i] ?? Number.NaN;
+		if (!Number.isFinite(cur)) continue;
+		const prev = i > 0 ? (smooth[i - 1] ?? Number.NaN) : Number.NaN;
+		const next = i < len - 1 ? (smooth[i + 1] ?? Number.NaN) : Number.NaN;
+		let deriv = Number.NaN;
+		if (Number.isFinite(prev) && Number.isFinite(next)) {
+			deriv = (next - prev) * 0.5;
+		} else if (Number.isFinite(next)) {
+			deriv = next - cur;
+		} else if (Number.isFinite(prev)) {
+			deriv = cur - prev;
+		}
+		if (Number.isFinite(deriv)) {
+			g1[i] = deriv;
+			const absD = Math.abs(deriv);
+			if (absD > maxAbsG1) maxAbsG1 = absD;
+		}
+	}
+
+	// Exact Oraxis `cephoutline.soft_points` gentle-slope threshold: |g1| <= 0.6 * max(|g1|).
+	const slopeLimit = maxAbsG1 * SOFT_PROFILE_SN_SLOPE_RATIO;
+	let bestPt: Point2D | null = null;
+	let bestAnt = Number.POSITIVE_INFINITY;
+
+	for (let i = 0; i < len; i++) {
+		const xv = smooth[i] ?? Number.NaN;
+		const d = g1[i] ?? Number.NaN;
+		if (!Number.isFinite(xv) || !Number.isFinite(d)) continue;
+		if (maxAbsG1 > 1e-6 && Math.abs(d) > slopeLimit) continue;
+		const ant = anteriorCoord(xv, curve.width, facing);
+		if (ant < bestAnt) {
+			bestAnt = ant;
+			bestPt = { x: curve.xByRow[rLo + i] ?? xv, y: rLo + i };
+		}
+	}
+
+	return bestPt ?? findProfileExtreme(curve, rLo, rHi, "min_anterior", facing);
+}
+
+function estimatePixelsPerMm(
+	boneAnchors: SoftTissueBoneAnchors,
+	frameHeight: number,
+): number {
+	if (
+		boneAnchors.scaleMmPerPixel !== undefined &&
+		Number.isFinite(boneAnchors.scaleMmPerPixel) &&
+		boneAnchors.scaleMmPerPixel > 0
+	) {
+		return clamp(1 / boneAnchors.scaleMmPerPixel, 0.4, 25);
+	}
+	if (isFinitePoint(boneAnchors.S) && isFinitePoint(boneAnchors.N)) {
+		const snPx = distance(boneAnchors.S, boneAnchors.N);
+		if (Number.isFinite(snPx) && snPx >= MIN_CRANIAL_BASE_LENGTH_PX) {
+			// Adult cranial base S-N averages ~70 mm.
+			return clamp(snPx / 70, 0.4, 25);
+		}
+	}
+	if (isFinitePoint(boneAnchors.N) && isFinitePoint(boneAnchors.Me)) {
+		const nMePx = distance(boneAnchors.N, boneAnchors.Me);
+		if (Number.isFinite(nMePx) && nMePx >= 20) {
+			// Anterior facial height N-Me averages ~120 mm.
+			return clamp(nMePx / 120, 0.4, 25);
+		}
+	}
+	return clamp(frameHeight / 240, 0.4, 25);
+}
+
+function isProfilePointPlausible(
+	pt: Point2D | null,
+	curve: SoftTissueProfileCurveResult,
+	facing: "right" | "left",
+	boneRef: Point2D | undefined,
+	snLenPx: number,
+	allowEdge = false,
+): pt is Point2D {
+	if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return false;
+	if (pt.x < 0 || pt.x >= curve.width || pt.y < 0 || pt.y >= curve.height) return false;
+	if (!allowEdge) {
+		const distFromAnterior = facing === "right" ? curve.width - 1 - pt.x : pt.x;
+		if (distFromAnterior <= 1.0) return false;
+	}
+	if (isFinitePoint(boneRef) && Number.isFinite(snLenPx) && snLenPx >= MIN_CRANIAL_BASE_LENGTH_PX) {
+		const ptAnt = anteriorCoord(pt.x, curve.width, facing);
+		const refAnt = anteriorCoord(boneRef.x, curve.width, facing);
+		const deltaAnt = ptAnt - refAnt;
+		// Wide envelopes accommodate severe Class II/III profiles while rejecting background/headrest hits.
+		if (deltaAnt < -0.55 * snLenPx || deltaAnt > 0.95 * snLenPx) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function findNearestValidProfilePoint(
+	curve: SoftTissueProfileCurveResult,
+	targetY: number,
+): Point2D | null {
+	const r = clamp(Math.round(targetY), 0, curve.height - 1);
+	for (let d = 0; d < curve.height; d++) {
+		const y1 = r + d;
+		if (y1 < curve.height) {
+			const x1 = curve.xByRow[y1] ?? Number.NaN;
+			if (Number.isFinite(x1)) return { x: x1, y: y1 };
+		}
+		if (d > 0) {
+			const y2 = r - d;
+			if (y2 >= 0) {
+				const x2 = curve.xByRow[y2] ?? Number.NaN;
+				if (Number.isFinite(x2)) return { x: x2, y: y2 };
+			}
+		}
+	}
+	return null;
+}
+
+function buildUnusableSoftTissueLandmarks(reasonRu: string): SoftTissueProfileLandmarks {
+	return {
+		Prn: null,
+		Sn: null,
+		Ls: null,
+		Li: null,
+		Pog_prime: null,
+		Ns: null,
+		Sm: null,
+		detectedCount: 0,
+		isUsable: false,
+		doubt: true,
+		doubtReasonsRu: [reasonRu],
+	};
+}
+
+/**
+ * Detects the 7 primary soft-tissue profile landmarks (`Prn`, `Sn`, `Ls`, `Li`, `Pog'`, `Ns`, `Sm`)
+ * purely from the geometry of the 1D smoothed skin curve and skeletal anchors.
+ * Returns `isUsable: false` / `doubt: true` whenever fewer than 3 coherent points are found or
+ * the profile is clipped against the image edge (never fabricates coordinates on blank/cropped frames).
+ */
+export function detectSoftTissueProfileLandmarks(
+	curve: SoftTissueProfileCurveResult,
+	boneAnchors: SoftTissueBoneAnchors,
+	facing: "right" | "left" = curve.facing,
+): SoftTissueProfileLandmarks {
+	if (!curve.isUsable || curve.validCount < 12) {
+		return buildUnusableSoftTissueLandmarks(
+			curve.doubtReasonRu ??
+				"На снимке не найден чёткий профиль мягких тканей — проверьте точки вручную.",
+		);
+	}
+
+	const N = isFinitePoint(boneAnchors.N) ? boneAnchors.N : undefined;
+	const S = isFinitePoint(boneAnchors.S) ? boneAnchors.S : undefined;
+	const ANS = isFinitePoint(boneAnchors.ANS) ? boneAnchors.ANS : undefined;
+	const A = isFinitePoint(boneAnchors.A) ? boneAnchors.A : undefined;
+	const U1t = isFinitePoint(boneAnchors.U1t) ? boneAnchors.U1t : undefined;
+	const B = isFinitePoint(boneAnchors.B) ? boneAnchors.B : undefined;
+	const Pog = isFinitePoint(boneAnchors.Pog) ? boneAnchors.Pog : undefined;
+	const Me = isFinitePoint(boneAnchors.Me) ? boneAnchors.Me : undefined;
+
+	if (!N && !ANS && !A && !Pog) {
+		return buildUnusableSoftTissueLandmarks(
+			"Недостаточно костных ориентиров для сопоставления профиля мягких тканей.",
+		);
+	}
+
+	const pxPerMm = estimatePixelsPerMm(boneAnchors, curve.height);
+	const mm = (val: number) => val * pxPerMm;
+	const snLenPx = S && N ? distance(S, N) : mm(70);
+
+	// Reject cbct_crop frames missing the forehead/nasal region above maxilla.
+	const minY = curve.minValidY;
+	const maxY = curve.maxValidY;
+	if (minY === null || maxY === null || maxY - minY < mm(25)) {
+		return buildUnusableSoftTissueLandmarks(
+			"Поле снимка обрезано — профиль мягких тканей слишком короткий для автопосадки.",
+		);
+	}
+
+	// Verify profile has real anatomical relief (not a straight vertical crop edge or flat rectangle).
+	let minAnt = Number.POSITIVE_INFINITY;
+	let maxAnt = Number.NEGATIVE_INFINITY;
+	const reliefLo = clamp(Math.round(N ? N.y : minY), 0, curve.height - 1);
+	const reliefHi = clamp(Math.round(Me ? Me.y : maxY), 0, curve.height - 1);
+	for (let y = reliefLo; y <= reliefHi; y++) {
+		const xv = curve.xByRow[y] ?? Number.NaN;
+		if (!Number.isFinite(xv)) continue;
+		const ant = anteriorCoord(xv, curve.width, facing);
+		if (ant < minAnt) minAnt = ant;
+		if (ant > maxAnt) maxAnt = ant;
+	}
+	if (!Number.isFinite(maxAnt - minAnt) || maxAnt - minAnt < mm(3)) {
+		return buildUnusableSoftTissueLandmarks(
+			"Профиль мягких тканей не имеет выраженного рельефа — проверьте точки вручную.",
+		);
+	}
+
+	const doubtReasonsRu: string[] = [];
+
+	// 1. Prn (nose tip): maximum anterior protrusion between N + 15 mm and ANS + 5 mm.
+	let prn: Point2D | null = null;
+	if (N && (ANS || A)) {
+		const ansY = (ANS ?? A ?? N).y;
+		const noseSpan = ansY - N.y;
+		const prnLo = N.y + Math.min(mm(15), Math.max(mm(3), noseSpan * 0.35));
+		const prnHi = ansY + mm(5);
+		const candidate =
+			minY <= prnLo + mm(10)
+				? findProfileExtreme(curve, prnLo, prnHi, "max_anterior", facing)
+				: null;
+		if (isProfilePointPlausible(candidate, curve, facing, ANS ?? A ?? N, snLenPx)) {
+			prn = candidate;
+		}
+	}
+
+	// 2. Sn (initial subnasale inflection between Prn and U1t, |g1| <= 0.6 * max(|g1|)).
+	let sn: Point2D | null = null;
+	const u1tY = U1t ? U1t.y : A ? A.y + mm(10) : ANS ? ANS.y + mm(18) : null;
+	if (prn && u1tY !== null && u1tY > prn.y + mm(5)) {
+		const cand = detectSubnasaleByInflection(curve, prn.y + mm(2), u1tY, facing);
+		if (isProfilePointPlausible(cand, curve, facing, ANS ?? A ?? N, snLenPx)) {
+			sn = cand;
+		}
+	}
+
+	// 3. Ls (upper lip): maximum anterior protrusion below Sn (never on the descending nose flank).
+	let ls: Point2D | null = null;
+	if ((sn || prn) && u1tY !== null) {
+		const fallbackSubnasale =
+			!sn && prn ? findProfileExtreme(curve, prn.y + mm(2), u1tY, "min_anterior", facing) : null;
+		const subnasaleRef = sn ?? fallbackSubnasale;
+		const baseTopY = subnasaleRef
+			? subnasaleRef.y + mm(2)
+			: (prn ? prn.y + mm(12) : u1tY - mm(18));
+		const lsHi = Math.max(baseTopY + mm(6), u1tY + mm(3));
+		const cappedHi = B ? Math.min(lsHi, B.y - mm(4)) : lsHi;
+		if (cappedHi > baseTopY + 2) {
+			const cand = findProfileExtreme(curve, baseTopY, cappedHi, "max_anterior", facing);
+			if (isProfilePointPlausible(cand, curve, facing, A ?? U1t ?? ANS, snLenPx)) {
+				ls = cand;
+			}
+		}
+	}
+
+	// 4. Sn refinement: most posterior point between Prn and Ls (with 5 mm offset clamped safely).
+	if (prn && ls && ls.y - prn.y >= 6) {
+		const pad = Math.min(mm(5), (ls.y - prn.y) * 0.15);
+		const refined = findProfileExtreme(curve, prn.y + pad, ls.y - pad, "min_anterior", facing);
+		if (isProfilePointPlausible(refined, curve, facing, ANS ?? A ?? N, snLenPx)) {
+			sn = refined;
+		}
+	}
+
+	// 5. Li (lower lip): find interlabial cleft (stomion) below Ls first so severe Class II upper lips
+	// do not pull Li onto the descending upper-lip flank.
+	let li: Point2D | null = null;
+	const lowerRefY = B ? B.y : Pog ? Pog.y - mm(8) : null;
+	if (u1tY !== null && lowerRefY !== null) {
+		let liLo = ls ? Math.max(ls.y + mm(4), u1tY - mm(5)) : u1tY - mm(4);
+		if (ls) {
+			const cleftHi = Math.min(lowerRefY - mm(4), Math.max(u1tY + mm(6), ls.y + mm(18)));
+			if (cleftHi > ls.y + mm(3)) {
+				const stomion = findProfileExtreme(curve, ls.y + mm(2), cleftHi, "min_anterior", facing);
+				if (stomion && stomion.y > ls.y) {
+					liLo = Math.max(stomion.y + 1, ls.y + mm(4));
+				}
+			}
+		}
+		const liHi = lowerRefY + mm(4);
+		if (liHi > liLo + 2) {
+			const cand = findProfileExtreme(curve, liLo, liHi, "max_anterior", facing);
+			if (isProfilePointPlausible(cand, curve, facing, B ?? Pog ?? U1t, snLenPx)) {
+				li = cand;
+			}
+		}
+	}
+
+	// 6. Pog' (soft-tissue pogonion / Oraxis `Pos`): step past the mentolabial fold below Li so
+	// protruding lower lips do not hijack the chin peak on Class II/retrusive chins.
+	let pogPrime: Point2D | null = null;
+	if (Pog || Me || B) {
+		const pogY = Pog ? Pog.y : Me ? Me.y - mm(12) : (B ? B.y + mm(15) : 0);
+		const meY = Me ? Me.y : pogY + mm(12);
+		let posLo = li
+			? Math.max(li.y + mm(8), pogY - mm(8))
+			: B
+				? Math.max(B.y + mm(5), pogY - mm(8))
+				: pogY - mm(8);
+		if (li) {
+			const foldHi = Math.min(pogY + mm(2), Math.max(B ? B.y + mm(10) : pogY, li.y + mm(22)));
+			if (foldHi > li.y + mm(4)) {
+				const fold = findProfileExtreme(curve, li.y + mm(2), foldHi, "min_anterior", facing);
+				if (fold && fold.y > li.y) {
+					posLo = Math.max(posLo, fold.y + 1);
+				}
+			}
+		}
+		const posHi = Math.max(
+			posLo + mm(6),
+			Math.min(maxY, Math.max(meY + mm(10), pogY + mm(16))),
+		);
+		const cand = findProfileExtreme(curve, posLo, posHi, "max_anterior", facing);
+		if (isProfilePointPlausible(cand, curve, facing, Pog ?? B ?? Me, snLenPx)) {
+			pogPrime = cand;
+		}
+	}
+
+	// 7. Ns (soft-tissue nasion): deepest concavity around N above Prn (<= 14 mm from N when possible).
+	let ns: Point2D | null = null;
+	if (N && minY <= N.y + mm(6)) {
+		const nsLo = clamp(N.y - mm(16), minY, curve.height - 1);
+		const nsHi = clamp(
+			prn ? Math.min(N.y + mm(16), prn.y - mm(10)) : N.y + mm(16),
+			0,
+			curve.height - 1,
+		);
+		if (nsHi - nsLo >= mm(6)) {
+			const topAnchor = findNearestValidProfilePoint(curve, nsLo);
+			const botAnchor = findNearestValidProfilePoint(curve, nsHi);
+			let cand: Point2D | null = null;
+			if (topAnchor && botAnchor && botAnchor.y > topAnchor.y + 4) {
+				cand = findDeepestConcavity(curve, topAnchor, botAnchor, facing);
+			}
+			if (!cand) {
+				cand = findProfileExtreme(curve, nsLo, nsHi, "min_anterior", facing);
+			}
+			if (isProfilePointPlausible(cand, curve, facing, N, snLenPx)) {
+				const distMm = distance(cand, N) / pxPerMm;
+				const antOffsetMm = (anteriorCoord(cand.x, curve.width, facing) - anteriorCoord(N.x, curve.width, facing)) / pxPerMm;
+				if (distMm <= 16 && antOffsetMm >= -1 && antOffsetMm <= 18) {
+					ns = cand;
+				}
+			}
+		}
+	}
+
+	// 8. Sm (mentolabial fold): deepest concavity relative to chord Li -> Pog'.
+	let sm: Point2D | null = null;
+	if (li && pogPrime && pogPrime.y > li.y + 4) {
+		const cand = findDeepestConcavity(curve, li, pogPrime, facing);
+		if (isProfilePointPlausible(cand, curve, facing, B ?? Pog, snLenPx)) {
+			sm = cand;
+		}
+	}
+
+	// Vertical monotonicity check (discard any inverted point rather than outputting impossible anatomy).
+	if (prn && sn && sn.y <= prn.y) sn = null;
+	if (sn && ls && ls.y <= sn.y) ls = null;
+	if (ls && li && li.y <= ls.y) li = null;
+	if (li && pogPrime && pogPrime.y <= li.y) pogPrime = null;
+	if (sm && ((li && sm.y <= li.y) || (pogPrime && sm.y >= pogPrime.y))) sm = null;
+
+	const detectedCount = [prn, sn, ls, li, pogPrime, ns, sm].filter((p) => p !== null).length;
+	const isUsable = detectedCount >= SOFT_PROFILE_MIN_WINDOW_POINTS;
+	if (!isUsable) {
+		doubtReasonsRu.push(
+			"Удалось определить менее трёх ориентиров профиля — оставлена шаблонная расстановка.",
+		);
+	}
+	if (!prn) {
+		doubtReasonsRu.push("Не удалось надёжно определить кончик носа (Prn) на профиле кожи.");
+	}
+	if (!pogPrime) {
+		doubtReasonsRu.push("Не удалось надёжно определить кожный погонион (Pog') на профиле кожи.");
+	}
+
+	return {
+		Prn: prn,
+		Sn: sn,
+		Ls: ls,
+		Li: li,
+		Pog_prime: pogPrime,
+		Ns: ns,
+		Sm: sm,
+		detectedCount,
+		isUsable,
+		doubt: !isUsable || detectedCount < 5,
+		doubtReasonsRu,
+	};
+}
+
+function scaleOptionalPoint(
+	pt: Point2D | null,
+	sx: number,
+	sy: number,
+	maxW: number,
+	maxH: number,
+): Point2D | null {
+	return pt ? scalePoint(pt, sx, sy, maxW, maxH) : null;
+}
+
+function scaleSoftTissueLandmarks(
+	soft: SoftTissueProfileLandmarks,
+	sx: number,
+	sy: number,
+	maxW: number,
+	maxH: number,
+): SoftTissueProfileLandmarks {
+	return {
+		...soft,
+		Prn: scaleOptionalPoint(soft.Prn, sx, sy, maxW, maxH),
+		Sn: scaleOptionalPoint(soft.Sn, sx, sy, maxW, maxH),
+		Ls: scaleOptionalPoint(soft.Ls, sx, sy, maxW, maxH),
+		Li: scaleOptionalPoint(soft.Li, sx, sy, maxW, maxH),
+		Pog_prime: scaleOptionalPoint(soft.Pog_prime, sx, sy, maxW, maxH),
+		Ns: scaleOptionalPoint(soft.Ns, sx, sy, maxW, maxH),
+		Sm: scaleOptionalPoint(soft.Sm, sx, sy, maxW, maxH),
+	};
+}
+
 /**
  * Computes deterministic draft cephalometric landmark placement anchored on `S -> N`
  * and verified against local Sobel contour contrast + SSOT `evaluateCephLandmarkDoubts`.
@@ -888,6 +1991,50 @@ export function computeContourDraftLandmarks(
 		if (wasClamped) clampedKeys.add(key);
 	}
 
+	// MIT Oraxis `cephoutline.soft_points`: refine soft-tissue landmarks directly on the real 1D skin curve
+	// so Class II/III profiles and prominent noses do not stay anchored to the Class I template projection.
+	let softTissueProfile: SoftTissueProfileCurveResult | undefined;
+	let softTissueLandmarksFrame: SoftTissueProfileLandmarks | undefined;
+	const softTissueAppliedKeys: SoftTissueLandmarkMapKey[] = [];
+
+	if (grid && grid.maxGradMag > 1e-4 && options.snapToContour !== false) {
+		softTissueProfile = extractSoftTissueProfileCurve(grid.lum01, grid.width, grid.height, facing);
+		const sxToGrid = grid.width / frameWidth;
+		const syToGrid = grid.height / frameHeight;
+		const toGridPt = (pt: Point2D | undefined): Point2D | undefined =>
+			pt ? { x: pt.x * sxToGrid, y: pt.y * syToGrid } : undefined;
+		const gridBoneAnchors: SoftTissueBoneAnchors = {
+			S: toGridPt(landmarks.S),
+			N: toGridPt(landmarks.N),
+			ANS: toGridPt(landmarks.ANS),
+			A: toGridPt(landmarks.A),
+			U1t: toGridPt(landmarks.U1t),
+			B: toGridPt(landmarks.B),
+			Pog: toGridPt(landmarks.Pog),
+			Me: toGridPt(landmarks.Me),
+			...(options.scaleMmPerPixel !== undefined
+				? { scaleMmPerPixel: options.scaleMmPerPixel * (frameWidth / grid.width) }
+				: {}),
+		};
+		const detectedSoft = detectSoftTissueProfileLandmarks(softTissueProfile, gridBoneAnchors, facing);
+		const sxFromGrid = frameWidth / grid.width;
+		const syFromGrid = frameHeight / grid.height;
+		softTissueLandmarksFrame = scaleSoftTissueLandmarks(detectedSoft, sxFromGrid, syFromGrid, maxX, maxY);
+
+		if (detectedSoft.isUsable) {
+			for (const softKey of SOFT_PROFILE_KEYS_IN_LANDMARK_MAP) {
+				if (sourceByKey.get(softKey) === "manual") continue;
+				const detectedPt = softTissueLandmarksFrame[softKey];
+				if (!detectedPt) continue;
+				landmarks[softKey] = detectedPt;
+				clampedKeys.delete(softKey);
+				const peak = sampleLocalEdgePeak(grid, detectedPt, checkRadiusPx);
+				edgeStrengthByKey.set(softKey, peak.strength01);
+				softTissueAppliedKeys.push(softKey);
+			}
+		}
+	}
+
 	const qaDoubts = evaluateCephLandmarkDoubts(
 		landmarks,
 		frameWidth,
@@ -1020,6 +2167,16 @@ export function computeContourDraftLandmarks(
 		doubtfulKeys,
 		qaDoubts,
 		noticeRu: DRAFT_PLACEMENT_NOTICE_RU,
+		...(softTissueProfile !== undefined ? { softTissueProfile } : {}),
+		...(softTissueLandmarksFrame !== undefined
+			? {
+					softTissueLandmarks:
+						sxOut === 1 && syOut === 1
+							? softTissueLandmarksFrame
+							: scaleSoftTissueLandmarks(softTissueLandmarksFrame, sxOut, syOut, outMaxX, outMaxY),
+			  }
+			: {}),
+		...(softTissueAppliedKeys.length > 0 ? { softTissueAppliedKeys } : {}),
 	};
 }
 
