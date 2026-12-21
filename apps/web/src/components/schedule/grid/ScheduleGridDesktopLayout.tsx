@@ -259,13 +259,13 @@ export function ScheduleGridDesktopLayout({
   }, [interactions.gridContainerRef, appointments.length, timeSlots.length, dateKey]);
 
   return (
-    <div className="space-y-1.5 sm:space-y-2">
+    <div className="flex-1 min-h-0 flex flex-col gap-0">
       <ScheduleGridCompatibilityTriggers
         handleOpenAddChair={duty.handleOpenAddChair}
         setIsQuickAddDoctorOpen={duty.setIsQuickAddDoctorOpen}
       />
 
-      <div className="flex flex-row items-stretch gap-2 w-full min-w-0">
+      <div className="flex-1 min-h-0 flex flex-row items-stretch gap-0 w-full min-w-0">
         {isCockpitOpen && (
           <ScheduleCockpitLeftPanel
             isOpen={isCockpitOpen}
@@ -282,8 +282,8 @@ export function ScheduleGridDesktopLayout({
         <div
           ref={interactions.gridContainerRef}
           onDragOver={handleGridDragOver}
-          className="schedule-grid-container flex-1 min-w-0 overflow-x-auto overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-xs select-none"
-          style={{ maxHeight: "calc(100vh - 112px)", overflowY: "auto" }}
+          className="schedule-grid-container flex-1 min-w-0 min-h-0 overflow-x-auto overflow-y-auto rounded-none border-0 bg-[var(--paper)] select-none"
+          style={{ overflowY: "auto" }}
           data-testid="schedule-grid-view"
           role="region"
           aria-label="Сетка расписания по креслам и времени"
