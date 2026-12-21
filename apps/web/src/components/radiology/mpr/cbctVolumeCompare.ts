@@ -1,14 +1,23 @@
 /**
- * cbctVolumeCompare.ts — Rigid 3D CBCT Registration (ICP), Field-of-View Overlap (`in_field`),
- * and 2D Signed Distance Map engine for "before / after" bone comparison.
+ * cbctVolumeCompare.ts — Rigid 3D CBCT Registration (ICP + Huber IRLS / Point-to-Plane),
+ * Field-of-View Overlap (`in_field`), compatibility checks (`checks`), and 2D Signed Distance Map
+ * engine for "before / after" bone comparison.
  *
- * Parity with Oraxis CT `cmp3d.pyd` + `register.pyd`:
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Владислав Фисенко, Юрий Понык (разработчики программ Oraxis)
+ * Source reference: Oraxis CT 0.4.9 (`cmp3d.pyd`, `compare.pyd`, `register.pyd`, `cmpteeth.pyd`),
+ * license SHA-256: `af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5`.
+ * Full MIT notice with decompilation permission: `research/oraxis_ct_reference/ORAXIS_MIT_LICENSE.txt`.
+ *
  * - `sampleBoneSurfacePoints`: deterministic memory-bounded bone boundary sampling (<= 4000 pts).
- * - `computeRigidRegistrationIcp`: trimmed Point-to-Point ICP using Horn's exact unit-quaternion
- *   closed-form solver (guaranteed proper rotation `det(R) = +1`, zero reflection flips) + KD-tree.
- * - `evaluateCompareOverlap`: checks physical FOV overlap & edge proximity (`in_field`),
- *   emitting calm Russian clinical warnings when shared bone is insufficient or near the scan edge.
+ * - `computeRigidRegistrationIcp`: Huber/MAD (`1.4826`) IRLS ICP using Horn's exact unit-quaternion
+ *   solver (`det(R) = +1`), optional normal consistency (`dot(R*N2, N1) > 0.3`) + linearized
+ *   point-to-plane 6-DoF Gauss-Newton refinement, `||Δt|| < 0.005 mm` convergence, and `AbortSignal`.
+ * - `evaluateVolumeCompareChecks`: non-blocking compatibility warnings (name/sex/birth mismatch,
+ *   inverted dates, duplicate series, `< 18` years skull growth, `spacing_ratio > 1.6`).
+ * - `evaluateCompareOverlap`: checks physical FOV overlap & edge proximity (`in_field`).
  * - `computeSignedDistanceMapSlice`: exact 2D Euclidean SDF difference map (mm) + RMSE.
+ * - `computeToothMovementDelta`: 3D crown/apex shift, tilt, and `sure: spread < 0.5 mm` confidence.
  */
 
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
@@ -17,7 +26,15 @@ export const DEFAULT_COMPARE_BONE_THRESHOLD_HU = 400;
 export const HARD_MAX_SURFACE_POINTS = 4000;
 export const DEFAULT_ICP_MAX_ITERATIONS = 40;
 export const DEFAULT_ICP_TOLERANCE_MM = 1e-3;
+export const DEFAULT_ICP_TRANSLATION_CONVERGENCE_MM = 0.005;
 export const DEFAULT_ICP_TRIM_FRACTION = 0.8;
+export const HUBER_MAD_SCALE = 1.4826;
+export const DEFAULT_HUBER_K = 1.5;
+export const DEFAULT_ICP_NORMAL_MIN_DOT = 0.3;
+export const MAX_COMPARE_SPACING_RATIO = 1.6;
+export const GROWTH_WARNING_AGE_YEARS = 18;
+export const TOOTH_MOVEMENT_SURE_SPREAD_MM = 0.5;
+export const THIN_BONE_WALL_MM = 1.5;
 
 /** Row-major 4×4 rigid transform matrix: `[m00, m01, m02, tx, m10, m11, m12, ty, m20, m21, m22, tz, 0, 0, 0, 1]`. */
 export type RigidMatrix4x4 = readonly [
@@ -34,6 +51,18 @@ export interface IcpRegistrationOptions {
 	readonly maxCorrespondenceDistMm?: number | undefined;
 	readonly initialTransform?: RigidMatrix4x4 | undefined;
 	readonly initializeByCentroid?: boolean | undefined;
+	/** Взвешивание Huber IRLS + масштаб MAD (`1.4826`) для подавления выбросов (по умолчанию `true`). */
+	readonly useHuberIrls?: boolean | undefined;
+	/** Безразмерный коэффициент порога Huber `huberK * (1.4826 * MAD)` (по умолчанию `1.5`). */
+	readonly huberK?: number | undefined;
+	/** Порог согласованности нормалей `dot(R*N2, N1) > normalMinDot` (по умолчанию `0.3`). */
+	readonly normalMinDot?: number | undefined;
+	/** Опциональные единичные нормали поверхности `fixedPts` (той же длины). */
+	readonly fixedNormals?: readonly Point3D[] | undefined;
+	/** Опциональные единичные нормали поверхности `movingPts` (той же длины). */
+	readonly movingNormals?: readonly Point3D[] | undefined;
+	/** Сигнал отмены для долгих вычислений на слабых ПК. */
+	readonly signal?: AbortSignal | undefined;
 }
 
 export interface IcpRegistrationResult {
@@ -49,6 +78,32 @@ export interface IcpRegistrationResult {
 	readonly rotationDeg: number;
 	readonly translationMm: Point3D;
 	readonly warningRu: string | null;
+	readonly aborted?: boolean | undefined;
+	readonly weightedRmseMm?: number | undefined;
+}
+
+export interface VolumeCompareMeta {
+	readonly patientName?: string | null | undefined;
+	readonly patientSex?: string | null | undefined;
+	readonly birthDate?: string | null | undefined;
+	readonly studyDate?: string | null | undefined;
+	readonly seriesUid?: string | null | undefined;
+	readonly spacingMm?: { readonly x: number; readonly y: number; readonly z: number } | null | undefined;
+}
+
+export type VolumeCompareCheckCode =
+	| "duplicate_series"
+	| "patient_name_mismatch"
+	| "patient_sex_mismatch"
+	| "birth_date_mismatch"
+	| "study_date_inverted"
+	| "patient_under_18_growth"
+	| "spacing_ratio_high";
+
+export interface VolumeCompareCheckWarning {
+	readonly code: VolumeCompareCheckCode;
+	readonly severity: "warn" | "info";
+	readonly messageRu: string;
 }
 
 export interface CompareOverlapOptions {
@@ -263,12 +318,201 @@ export function sampleBoneSurfacePoints(
 	return result;
 }
 
+// ─── Compatibility Checks (`compare.checks` port, non-blocking) ──────────────
+
+const IGNORED_PATIENT_NAMES = new Set([
+	"",
+	"без имени",
+	"anonymous",
+	"anon",
+	"unknown",
+	"неизвестен",
+	"неизвестно",
+	"no name",
+]);
+
+interface ParsedCalendarDate {
+	readonly year: number;
+	readonly month: number;
+	readonly day: number;
+}
+
+function normalizePatientName(raw: string | null | undefined): string {
+	if (!raw) return "";
+	return raw
+		.trim()
+		.toLowerCase()
+		.replace(/\^+/g, " ")
+		.replace(/\s+/g, " ");
+}
+
+function normalizePatientSex(raw: string | null | undefined): "M" | "F" | null {
+	if (!raw) return null;
+	const token = raw.trim().toUpperCase();
+	if (token === "M" || token === "М" || token === "MALE") return "M";
+	if (token === "F" || token === "Ж" || token === "FEMALE") return "F";
+	return null;
+}
+
+function parseCalendarDate(raw: string | null | undefined): ParsedCalendarDate | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(trimmed);
+	const separated = compact ? null : /^(\d{4})[-./](\d{2})[-./](\d{2})(?:$|[T\s])/.exec(trimmed);
+	const match = compact ?? separated;
+	if (!match) return null;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
+	if (year < 1850 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+	const check = new Date(Date.UTC(year, month - 1, day));
+	if (
+		check.getUTCFullYear() !== year ||
+		check.getUTCMonth() !== month - 1 ||
+		check.getUTCDate() !== day
+	) {
+		return null;
+	}
+	return { year, month, day };
+}
+
+function compareCalendarDates(a: ParsedCalendarDate, b: ParsedCalendarDate): number {
+	if (a.year !== b.year) return a.year - b.year;
+	if (a.month !== b.month) return a.month - b.month;
+	return a.day - b.day;
+}
+
+function computeAgeYears(birth: ParsedCalendarDate, ref: ParsedCalendarDate): number | null {
+	let age = ref.year - birth.year;
+	if (ref.month < birth.month || (ref.month === birth.month && ref.day < birth.day)) {
+		age -= 1;
+	}
+	if (!Number.isFinite(age) || age < 0 || age >= 120) return null;
+	return age;
+}
+
+function computeMaxSpacingRatio(
+	a: VolumeCompareMeta["spacingMm"],
+	b: VolumeCompareMeta["spacingMm"],
+): number {
+	if (!a || !b) return 1;
+	let maxRatio = 1;
+	const pairs: readonly [number, number][] = [
+		[a.x, b.x],
+		[a.y, b.y],
+		[a.z, b.z],
+	];
+	for (const [va, vb] of pairs) {
+		if (!Number.isFinite(va) || !Number.isFinite(vb) || va <= 0 || vb <= 0) continue;
+		const ratio = va >= vb ? va / vb : vb / va;
+		if (ratio > maxRatio) maxRatio = ratio;
+	}
+	return maxRatio;
+}
+
+/**
+ * Checks compatibility between two CBCT scans ("before / after") without blocking the doctor.
+ * Returns an empty array for a valid adult pair with compatible voxel spacing.
+ */
+export function evaluateVolumeCompareChecks(
+	beforeMeta: VolumeCompareMeta | null | undefined,
+	afterMeta: VolumeCompareMeta | null | undefined,
+): VolumeCompareCheckWarning[] {
+	if (!beforeMeta || !afterMeta) return [];
+	const warnings: VolumeCompareCheckWarning[] = [];
+
+	const beforeUid = beforeMeta.seriesUid?.trim() ?? "";
+	const afterUid = afterMeta.seriesUid?.trim() ?? "";
+	if (beforeUid.length > 0 && afterUid.length > 0 && beforeUid === afterUid) {
+		warnings.push({
+			code: "duplicate_series",
+			severity: "warn",
+			messageRu: "Выбрано одно и то же исследование КЛКТ — сравниваются одинаковые снимки.",
+		});
+	}
+
+	const nameBefore = normalizePatientName(beforeMeta.patientName);
+	const nameAfter = normalizePatientName(afterMeta.patientName);
+	if (
+		!IGNORED_PATIENT_NAMES.has(nameBefore) &&
+		!IGNORED_PATIENT_NAMES.has(nameAfter) &&
+		nameBefore !== nameAfter
+	) {
+		warnings.push({
+			code: "patient_name_mismatch",
+			severity: "warn",
+			messageRu: "ФИО пациента на двух КЛКТ различается — сверьте карту перед сравнением.",
+		});
+	}
+
+	const sexBefore = normalizePatientSex(beforeMeta.patientSex);
+	const sexAfter = normalizePatientSex(afterMeta.patientSex);
+	if (sexBefore !== null && sexAfter !== null && sexBefore !== sexAfter) {
+		warnings.push({
+			code: "patient_sex_mismatch",
+			severity: "warn",
+			messageRu: "В двух КЛКТ указан разный пол пациента — проверьте, что выбраны снимки одного человека.",
+		});
+	}
+
+	const birthBefore = parseCalendarDate(beforeMeta.birthDate);
+	const birthAfter = parseCalendarDate(afterMeta.birthDate);
+	if (birthBefore && birthAfter && compareCalendarDates(birthBefore, birthAfter) !== 0) {
+		warnings.push({
+			code: "birth_date_mismatch",
+			severity: "warn",
+			messageRu: "В двух КЛКТ указана разная дата рождения — проверьте, что снимки принадлежат одному пациенту.",
+		});
+	}
+
+	const studyBefore = parseCalendarDate(beforeMeta.studyDate);
+	const studyAfter = parseCalendarDate(afterMeta.studyDate);
+	if (studyBefore && studyAfter && compareCalendarDates(studyAfter, studyBefore) < 0) {
+		warnings.push({
+			code: "study_date_inverted",
+			severity: "warn",
+			messageRu: "Вторая КЛКТ снята раньше первой — направления сдвигов и изменения кости могут быть перевёрнуты.",
+		});
+	}
+
+	const birthForAge = birthBefore ?? birthAfter;
+	const refForAge =
+		studyBefore && studyAfter
+			? compareCalendarDates(studyBefore, studyAfter) <= 0
+				? studyBefore
+				: studyAfter
+			: (studyBefore ?? studyAfter);
+	if (birthForAge && refForAge) {
+		const age = computeAgeYears(birthForAge, refForAge);
+		if (age !== null && age < GROWTH_WARNING_AGE_YEARS) {
+			warnings.push({
+				code: "patient_under_18_growth",
+				severity: "info",
+				messageRu: "Пациенту меньше 18 лет — основание черепа ещё растёт, учитывайте это при оценке динамики.",
+			});
+		}
+	}
+
+	const spacingRatio = computeMaxSpacingRatio(beforeMeta.spacingMm, afterMeta.spacingMm);
+	if (spacingRatio > MAX_COMPARE_SPACING_RATIO) {
+		warnings.push({
+			code: "spacing_ratio_high",
+			severity: "info",
+			messageRu: "Шаг снимка на двух КЛКТ различается более чем в 1,6 раза — мелкие костные стенки могут отображаться с разной резкостью.",
+		});
+	}
+
+	return warnings;
+}
+
 // ─── Flat Typed-Array 3D KD-Tree with in-place quickselect (O(N log N), 0 slice) ─
 
 interface FlatKdTree {
 	readonly xs: Float64Array;
 	readonly ys: Float64Array;
 	readonly zs: Float64Array;
+	readonly origIdx: Int32Array;
 	readonly count: number;
 }
 
@@ -276,26 +520,38 @@ interface FlatKdBest {
 	x: number;
 	y: number;
 	z: number;
+	origIdx: number;
 	distSq: number;
 }
 
-function swapKdPoint(xs: Float64Array, ys: Float64Array, zs: Float64Array, i: number, j: number): void {
+function swapKdPoint(
+	xs: Float64Array,
+	ys: Float64Array,
+	zs: Float64Array,
+	origIdx: Int32Array,
+	i: number,
+	j: number,
+): void {
 	if (i === j) return;
 	const tx = xs[i] ?? 0;
 	const ty = ys[i] ?? 0;
 	const tz = zs[i] ?? 0;
+	const ti = origIdx[i] ?? 0;
 	xs[i] = xs[j] ?? 0;
 	ys[i] = ys[j] ?? 0;
 	zs[i] = zs[j] ?? 0;
+	origIdx[i] = origIdx[j] ?? 0;
 	xs[j] = tx;
 	ys[j] = ty;
 	zs[j] = tz;
+	origIdx[j] = ti;
 }
 
 function quickSelectKd(
 	xs: Float64Array,
 	ys: Float64Array,
 	zs: Float64Array,
+	origIdx: Int32Array,
 	left: number,
 	right: number,
 	k: number,
@@ -306,9 +562,9 @@ function quickSelectKd(
 	while (lo < hi) {
 		const mid = (lo + hi) >>> 1;
 		// Median-of-three pivot selection prevents worst-case O(N^2) on sorted dental arches
-		if ((axisArr[mid] ?? 0) < (axisArr[lo] ?? 0)) swapKdPoint(xs, ys, zs, lo, mid);
-		if ((axisArr[hi] ?? 0) < (axisArr[lo] ?? 0)) swapKdPoint(xs, ys, zs, lo, hi);
-		if ((axisArr[hi] ?? 0) < (axisArr[mid] ?? 0)) swapKdPoint(xs, ys, zs, mid, hi);
+		if ((axisArr[mid] ?? 0) < (axisArr[lo] ?? 0)) swapKdPoint(xs, ys, zs, origIdx, lo, mid);
+		if ((axisArr[hi] ?? 0) < (axisArr[lo] ?? 0)) swapKdPoint(xs, ys, zs, origIdx, lo, hi);
+		if ((axisArr[hi] ?? 0) < (axisArr[mid] ?? 0)) swapKdPoint(xs, ys, zs, origIdx, mid, hi);
 		const pivot = axisArr[mid] ?? 0;
 
 		let i = lo;
@@ -317,7 +573,7 @@ function quickSelectKd(
 			while ((axisArr[i] ?? 0) < pivot) i++;
 			while ((axisArr[j] ?? 0) > pivot) j--;
 			if (i <= j) {
-				swapKdPoint(xs, ys, zs, i, j);
+				swapKdPoint(xs, ys, zs, origIdx, i, j);
 				i++;
 				j--;
 			}
@@ -333,6 +589,7 @@ function buildFlatKdRange(
 	xs: Float64Array,
 	ys: Float64Array,
 	zs: Float64Array,
+	origIdx: Int32Array,
 	lo: number,
 	hi: number,
 	depth: number,
@@ -341,9 +598,9 @@ function buildFlatKdRange(
 	const mid = (lo + hi) >>> 1;
 	const axis = depth % 3;
 	const axisArr = axis === 0 ? xs : axis === 1 ? ys : zs;
-	quickSelectKd(xs, ys, zs, lo, hi - 1, mid, axisArr);
-	buildFlatKdRange(xs, ys, zs, lo, mid, depth + 1);
-	buildFlatKdRange(xs, ys, zs, mid + 1, hi, depth + 1);
+	quickSelectKd(xs, ys, zs, origIdx, lo, hi - 1, mid, axisArr);
+	buildFlatKdRange(xs, ys, zs, origIdx, lo, mid, depth + 1);
+	buildFlatKdRange(xs, ys, zs, origIdx, mid + 1, hi, depth + 1);
 }
 
 function buildFlatKdTree(points: readonly Point3D[]): FlatKdTree {
@@ -351,20 +608,23 @@ function buildFlatKdTree(points: readonly Point3D[]): FlatKdTree {
 	const xs = new Float64Array(count);
 	const ys = new Float64Array(count);
 	const zs = new Float64Array(count);
+	const origIdx = new Int32Array(count);
 	for (let i = 0; i < count; i++) {
 		const p = points[i];
 		xs[i] = p ? p.x : 0;
 		ys[i] = p ? p.y : 0;
 		zs[i] = p ? p.z : 0;
+		origIdx[i] = i;
 	}
-	buildFlatKdRange(xs, ys, zs, 0, count, 0);
-	return { xs, ys, zs, count };
+	buildFlatKdRange(xs, ys, zs, origIdx, 0, count, 0);
+	return { xs, ys, zs, origIdx, count };
 }
 
 function findNearestFlatKdIterative(
 	xs: Float64Array,
 	ys: Float64Array,
 	zs: Float64Array,
+	origIdx: Int32Array,
 	count: number,
 	qx: number,
 	qy: number,
@@ -379,6 +639,7 @@ function findNearestFlatKdIterative(
 	let bestX = 0;
 	let bestY = 0;
 	let bestZ = 0;
+	let bestOrigIdx = 0;
 
 	let sp = 0;
 	stackLo[0] = 0;
@@ -408,6 +669,7 @@ function findNearestFlatKdIterative(
 					bestX = px;
 					bestY = py;
 					bestZ = pz;
+					bestOrigIdx = origIdx[i] ?? 0;
 				}
 			}
 			continue;
@@ -427,6 +689,7 @@ function findNearestFlatKdIterative(
 			bestX = px;
 			bestY = py;
 			bestZ = pz;
+			bestOrigIdx = origIdx[mid] ?? 0;
 		}
 
 		const axis = depth % 3;
@@ -468,6 +731,7 @@ function findNearestFlatKdIterative(
 	best.x = bestX;
 	best.y = bestY;
 	best.z = bestZ;
+	best.origIdx = bestOrigIdx;
 }
 
 function quickSelectOrderByDist(
@@ -587,7 +851,7 @@ function jacobiSymmetric4x4MaxEigenvector(matrix: number[]): [number, number, nu
 	return [qw / norm, qx / norm, qy / norm, qz / norm];
 }
 
-function solveRigidTransformHornFlat(
+function solveRigidTransformHornWeightedFlat(
 	srcX: Float64Array,
 	srcY: Float64Array,
 	srcZ: Float64Array,
@@ -595,12 +859,14 @@ function solveRigidTransformHornFlat(
 	dstY: Float64Array,
 	dstZ: Float64Array,
 	orderIdx: Int32Array,
+	weights: Float64Array | null,
 	n: number,
 ): RigidMatrix4x4 {
 	if (n < 3) {
 		return createIdentityMatrix4x4();
 	}
 
+	let sumW = 0;
 	let csx = 0;
 	let csy = 0;
 	let csz = 0;
@@ -609,20 +875,26 @@ function solveRigidTransformHornFlat(
 	let cdz = 0;
 	for (let k = 0; k < n; k++) {
 		const idx = orderIdx[k] ?? 0;
-		csx += srcX[idx] ?? 0;
-		csy += srcY[idx] ?? 0;
-		csz += srcZ[idx] ?? 0;
-		cdx += dstX[idx] ?? 0;
-		cdy += dstY[idx] ?? 0;
-		cdz += dstZ[idx] ?? 0;
+		const w = weights ? (weights[idx] ?? 0) : 1;
+		if (w <= 0) continue;
+		sumW += w;
+		csx += w * (srcX[idx] ?? 0);
+		csy += w * (srcY[idx] ?? 0);
+		csz += w * (srcZ[idx] ?? 0);
+		cdx += w * (dstX[idx] ?? 0);
+		cdy += w * (dstY[idx] ?? 0);
+		cdz += w * (dstZ[idx] ?? 0);
 	}
-	const invN = 1 / n;
-	csx *= invN;
-	csy *= invN;
-	csz *= invN;
-	cdx *= invN;
-	cdy *= invN;
-	cdz *= invN;
+	if (sumW <= 1e-12) {
+		return createIdentityMatrix4x4();
+	}
+	const invW = 1 / sumW;
+	csx *= invW;
+	csy *= invW;
+	csz *= invW;
+	cdx *= invW;
+	cdy *= invW;
+	cdz *= invW;
 
 	let sxx = 0;
 	let sxy = 0;
@@ -636,6 +908,8 @@ function solveRigidTransformHornFlat(
 
 	for (let k = 0; k < n; k++) {
 		const idx = orderIdx[k] ?? 0;
+		const w = weights ? (weights[idx] ?? 0) : 1;
+		if (w <= 0) continue;
 		const sx = (srcX[idx] ?? 0) - csx;
 		const sy = (srcY[idx] ?? 0) - csy;
 		const sz = (srcZ[idx] ?? 0) - csz;
@@ -643,15 +917,15 @@ function solveRigidTransformHornFlat(
 		const dy = (dstY[idx] ?? 0) - cdy;
 		const dz = (dstZ[idx] ?? 0) - cdz;
 
-		sxx += sx * dx;
-		sxy += sx * dy;
-		sxz += sx * dz;
-		syx += sy * dx;
-		syy += sy * dy;
-		syz += sy * dz;
-		szx += sz * dx;
-		szy += sz * dy;
-		szz += sz * dz;
+		sxx += w * sx * dx;
+		sxy += w * sx * dy;
+		sxz += w * sx * dz;
+		syx += w * sy * dx;
+		syy += w * sy * dy;
+		syz += w * sy * dz;
+		szx += w * sz * dx;
+		szy += w * sz * dy;
+		szz += w * sz * dz;
 	}
 
 	const nMat = [
@@ -683,6 +957,183 @@ function solveRigidTransformHornFlat(
 		r20, r21, r22, tz,
 		0, 0, 0, 1,
 	];
+}
+
+function rodriguesRigidMatrix(wx: number, wy: number, wz: number, tx: number, ty: number, tz: number): RigidMatrix4x4 {
+	const theta = Math.hypot(wx, wy, wz);
+	if (theta < 1e-12) {
+		return [
+			1, 0, 0, tx,
+			0, 1, 0, ty,
+			0, 0, 1, tz,
+			0, 0, 0, 1,
+		];
+	}
+	const invT = 1 / theta;
+	const kx = wx * invT;
+	const ky = wy * invT;
+	const kz = wz * invT;
+	const s = Math.sin(theta);
+	const c = 1 - Math.cos(theta);
+	// R = I + sin(theta)*K + (1-cos(theta))*K^2 (guaranteed det(R) = +1)
+	const kxy = kx * ky;
+	const kxz = kx * kz;
+	const kyz = ky * kz;
+	return [
+		1 - c * (ky * ky + kz * kz), c * kxy - s * kz, c * kxz + s * ky, tx,
+		c * kxy + s * kz, 1 - c * (kx * kx + kz * kz), c * kyz - s * kx, ty,
+		c * kxz - s * ky, c * kyz + s * kx, 1 - c * (kx * kx + ky * ky), tz,
+		0, 0, 0, 1,
+	];
+}
+
+function solveLinear6x6Gaussian(aMat: Float64Array, bVec: Float64Array, out: Float64Array): boolean {
+	// Partial-pivoting Gaussian elimination on reused 6x6 scratch copy
+	const m = new Float64Array(aMat);
+	const r = new Float64Array(bVec);
+	for (let col = 0; col < 6; col++) {
+		let pivotRow = col;
+		let maxAbs = Math.abs(m[col * 6 + col] ?? 0);
+		for (let row = col + 1; row < 6; row++) {
+			const val = Math.abs(m[row * 6 + col] ?? 0);
+			if (val > maxAbs) {
+				maxAbs = val;
+				pivotRow = row;
+			}
+		}
+		if (maxAbs < 1e-12 || !Number.isFinite(maxAbs)) return false;
+		if (pivotRow !== col) {
+			for (let k = col; k < 6; k++) {
+				const tmp = m[col * 6 + k] ?? 0;
+				m[col * 6 + k] = m[pivotRow * 6 + k] ?? 0;
+				m[pivotRow * 6 + k] = tmp;
+			}
+			const tmpB = r[col] ?? 0;
+			r[col] = r[pivotRow] ?? 0;
+			r[pivotRow] = tmpB;
+		}
+		const diag = m[col * 6 + col] ?? 0;
+		for (let row = col + 1; row < 6; row++) {
+			const factor = (m[row * 6 + col] ?? 0) / diag;
+			if (factor === 0) continue;
+			m[row * 6 + col] = 0;
+			for (let k = col + 1; k < 6; k++) {
+				m[row * 6 + k] = (m[row * 6 + k] ?? 0) - factor * (m[col * 6 + k] ?? 0);
+			}
+			r[row] = (r[row] ?? 0) - factor * (r[col] ?? 0);
+		}
+	}
+	for (let row = 5; row >= 0; row--) {
+		let sum = r[row] ?? 0;
+		for (let k = row + 1; k < 6; k++) {
+			sum -= (m[row * 6 + k] ?? 0) * (out[k] ?? 0);
+		}
+		const diag = m[row * 6 + row] ?? 0;
+		if (Math.abs(diag) < 1e-12) return false;
+		const val = sum / diag;
+		if (!Number.isFinite(val)) return false;
+		out[row] = val;
+	}
+	return true;
+}
+
+function solvePointToPlaneGaussNewtonStep(
+	srcX: Float64Array,
+	srcY: Float64Array,
+	srcZ: Float64Array,
+	dstX: Float64Array,
+	dstY: Float64Array,
+	dstZ: Float64Array,
+	nrmX: Float64Array,
+	nrmY: Float64Array,
+	nrmZ: Float64Array,
+	orderIdx: Int32Array,
+	weights: Float64Array,
+	n: number,
+	jtj: Float64Array,
+	jtr: Float64Array,
+	sol: Float64Array,
+): RigidMatrix4x4 | null {
+	jtj.fill(0);
+	jtr.fill(0);
+	let activeCount = 0;
+	for (let k = 0; k < n; k++) {
+		const idx = orderIdx[k] ?? 0;
+		const w = weights[idx] ?? 0;
+		if (w <= 0) continue;
+		const px = srcX[idx] ?? 0;
+		const py = srcY[idx] ?? 0;
+		const pz = srcZ[idx] ?? 0;
+		const nx = nrmX[idx] ?? 0;
+		const ny = nrmY[idx] ?? 0;
+		const nz = nrmZ[idx] ?? 0;
+		const res = (px - (dstX[idx] ?? 0)) * nx + (py - (dstY[idx] ?? 0)) * ny + (pz - (dstZ[idx] ?? 0)) * nz;
+		// Jacobian row: [p x n, n]
+		const j0 = py * nz - pz * ny;
+		const j1 = pz * nx - px * nz;
+		const j2 = px * ny - py * nx;
+		const j = [j0, j1, j2, nx, ny, nz];
+		for (let r = 0; r < 6; r++) {
+			const wr = w * (j[r] ?? 0);
+			jtr[r] = (jtr[r] ?? 0) - wr * res;
+			const rowOff = r * 6;
+			for (let c = r; c < 6; c++) {
+				jtj[rowOff + c] = (jtj[rowOff + c] ?? 0) + wr * (j[c] ?? 0);
+			}
+		}
+		activeCount++;
+	}
+	if (activeCount < 6) return null;
+	// Symmetrize & add Levenberg-Marquardt damping (`diag * 1e-3 + I * 1e-9` from cmp3d.fit)
+	for (let r = 0; r < 6; r++) {
+		jtj[r * 6 + r] = (jtj[r * 6 + r] ?? 0) * 1.001 + 1e-9;
+		for (let c = r + 1; c < 6; c++) {
+			jtj[c * 6 + r] = jtj[r * 6 + c] ?? 0;
+		}
+	}
+	if (!solveLinear6x6Gaussian(jtj, jtr, sol)) return null;
+	const wx = sol[0] ?? 0;
+	const wy = sol[1] ?? 0;
+	const wz = sol[2] ?? 0;
+	const tx = sol[3] ?? 0;
+	const ty = sol[4] ?? 0;
+	const tz = sol[5] ?? 0;
+	const wNorm = Math.hypot(wx, wy, wz);
+	const tNorm = Math.hypot(tx, ty, tz);
+	if (wNorm > 0.35 || tNorm > 15) return null;
+	return rodriguesRigidMatrix(wx, wy, wz, tx, ty, tz);
+}
+
+function computeMedianFromScratch(buf: Float64Array, count: number): number {
+	if (count <= 0) return 0;
+	const slice = buf.subarray(0, count);
+	slice.sort();
+	const mid = count >>> 1;
+	return count % 2 === 1 ? (slice[mid] ?? 0) : ((slice[mid - 1] ?? 0) + (slice[mid] ?? 0)) * 0.5;
+}
+
+function filterFinitePointsAndNormals(
+	points: readonly Point3D[],
+	normals?: readonly Point3D[] | undefined,
+): { points: Point3D[]; normals: Point3D[] | null } {
+	const hasMatchingNormals = normals !== undefined && normals.length === points.length;
+	const outPts: Point3D[] = [];
+	const outNrm: Point3D[] | null = hasMatchingNormals ? [] : null;
+	for (let i = 0; i < points.length; i++) {
+		const p = points[i];
+		if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
+		if (hasMatchingNormals && outNrm) {
+			const n = normals[i];
+			if (!n || !Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
+			const len = Math.hypot(n.x, n.y, n.z);
+			if (len < 1e-9) continue;
+			outPts.push(p);
+			outNrm.push({ x: n.x / len, y: n.y / len, z: n.z / len });
+		} else {
+			outPts.push(p);
+		}
+	}
+	return { points: outPts, normals: outNrm };
 }
 
 function computeMedianCentroid(pts: readonly Point3D[]): Point3D {
@@ -738,38 +1189,77 @@ function arePointsDegenerateOrCollinear(pts: readonly Point3D[]): boolean {
 	return maxCross < 1e-5;
 }
 
+function makeFailedIcpResult(
+	transform4x4: RigidMatrix4x4,
+	warningRu: string,
+	aborted?: boolean | undefined,
+	inlierCount = 0,
+	iterations = 0,
+): IcpRegistrationResult {
+	return {
+		ok: false,
+		transform4x4,
+		rmseMm: Number.POSITIVE_INFINITY,
+		meanErrorMm: Number.POSITIVE_INFINITY,
+		maxInlierErrorMm: Number.POSITIVE_INFINITY,
+		inlierCount,
+		iterations,
+		converged: false,
+		determinant: computeRotationDeterminant(transform4x4),
+		rotationDeg: rotationAngleDegFromMatrix(transform4x4),
+		translationMm: { x: transform4x4[3], y: transform4x4[7], z: transform4x4[11] },
+		warningRu,
+		...(aborted !== undefined ? { aborted } : {}),
+	};
+}
+
 /**
  * Computes rigid 3D registration aligning `movingPts` onto `fixedPts` using
- * Trimmed Point-to-Point ICP with Horn's unit-quaternion solver (`det(R) = +1`).
+ * Huber/MAD IRLS Horn-quaternion ICP (`det(R) = +1`), with optional normal consistency
+ * filtering (`dot(R*N2, N1) > 0.3`) and point-to-plane Gauss-Newton refinement.
  */
 export function computeRigidRegistrationIcp(
-	fixedPts: readonly Point3D[],
-	movingPts: readonly Point3D[],
+	fixedPtsRaw: readonly Point3D[],
+	movingPtsRaw: readonly Point3D[],
 	options?: IcpRegistrationOptions,
 ): IcpRegistrationResult {
+	if (options?.signal?.aborted) {
+		return makeFailedIcpResult(
+			options.initialTransform ?? createIdentityMatrix4x4(),
+			"Совмещение КЛКТ отменено.",
+			true,
+		);
+	}
+
+	const fixedClean = filterFinitePointsAndNormals(fixedPtsRaw, options?.fixedNormals);
+	const movingClean = filterFinitePointsAndNormals(movingPtsRaw, options?.movingNormals);
+	const fixedPts = fixedClean.points;
+	const movingPts = movingClean.points;
+
 	if (fixedPts.length < 3 || movingPts.length < 3 || arePointsDegenerateOrCollinear(fixedPts) || arePointsDegenerateOrCollinear(movingPts)) {
-		return {
-			ok: false,
-			transform4x4: createIdentityMatrix4x4(),
-			rmseMm: Number.POSITIVE_INFINITY,
-			meanErrorMm: Number.POSITIVE_INFINITY,
-			maxInlierErrorMm: Number.POSITIVE_INFINITY,
-			inlierCount: 0,
-			iterations: 0,
-			converged: false,
-			determinant: 1,
-			rotationDeg: 0,
-			translationMm: { x: 0, y: 0, z: 0 },
-			warningRu: "Общей кости на двух КТ слишком мало для надёжного совмещения.",
-		};
+		return makeFailedIcpResult(
+			createIdentityMatrix4x4(),
+			"Общей кости на двух КТ слишком мало для надёжного совмещения.",
+		);
 	}
 
 	const maxIterations = Math.max(1, Math.min(200, Math.floor(options?.maxIterations ?? DEFAULT_ICP_MAX_ITERATIONS)));
-	const toleranceMm =
+	const explicitTol =
 		options?.toleranceMm !== undefined && Number.isFinite(options.toleranceMm) && options.toleranceMm > 0
 			? options.toleranceMm
-			: DEFAULT_ICP_TOLERANCE_MM;
+			: undefined;
+	const toleranceMm = explicitTol ?? DEFAULT_ICP_TOLERANCE_MM;
+	const transConvMm = explicitTol ?? DEFAULT_ICP_TRANSLATION_CONVERGENCE_MM;
 	const trimFraction = Math.max(0.2, Math.min(1, options?.trimFraction ?? DEFAULT_ICP_TRIM_FRACTION));
+	const useHuberIrls = options?.useHuberIrls ?? true;
+	const huberK =
+		options?.huberK !== undefined && Number.isFinite(options.huberK) && options.huberK > 0
+			? options.huberK
+			: DEFAULT_HUBER_K;
+	const normalMinDot =
+		options?.normalMinDot !== undefined && Number.isFinite(options.normalMinDot)
+			? Math.max(-1, Math.min(0.99, options.normalMinDot))
+			: DEFAULT_ICP_NORMAL_MIN_DOT;
 	const maxDistSq =
 		options?.maxCorrespondenceDistMm !== undefined &&
 		Number.isFinite(options.maxCorrespondenceDistMm) &&
@@ -777,16 +1267,29 @@ export function computeRigidRegistrationIcp(
 			? options.maxCorrespondenceDistMm * options.maxCorrespondenceDistMm
 			: Number.POSITIVE_INFINITY;
 
+	const useNormals = fixedClean.normals !== null && movingClean.normals !== null;
+	const fixedNormals = fixedClean.normals;
+	const movingNormals = movingClean.normals;
+
 	const tree = buildFlatKdTree(fixedPts);
 	const movCount = movingPts.length;
 	const movX = new Float64Array(movCount);
 	const movY = new Float64Array(movCount);
 	const movZ = new Float64Array(movCount);
+	const movNX = useNormals ? new Float64Array(movCount) : null;
+	const movNY = useNormals ? new Float64Array(movCount) : null;
+	const movNZ = useNormals ? new Float64Array(movCount) : null;
 	for (let i = 0; i < movCount; i++) {
 		const mp = movingPts[i];
 		movX[i] = mp ? mp.x : 0;
 		movY[i] = mp ? mp.y : 0;
 		movZ[i] = mp ? mp.z : 0;
+		if (useNormals && movingNormals && movNX && movNY && movNZ) {
+			const mn = movingNormals[i];
+			movNX[i] = mn ? mn.x : 0;
+			movNY[i] = mn ? mn.y : 0;
+			movNZ[i] = mn ? mn.z : 0;
+		}
 	}
 
 	// Reused scratch buffers across all ICP iterations & primary/fallback runs (zero per-point GC)
@@ -796,18 +1299,27 @@ export function computeRigidRegistrationIcp(
 	const dstX = new Float64Array(movCount);
 	const dstY = new Float64Array(movCount);
 	const dstZ = new Float64Array(movCount);
+	const dstNX = useNormals ? new Float64Array(movCount) : null;
+	const dstNY = useNormals ? new Float64Array(movCount) : null;
+	const dstNZ = useNormals ? new Float64Array(movCount) : null;
 	const distSqBuf = new Float64Array(movCount);
+	const absResScratch = new Float64Array(movCount);
+	const weightsBuf = new Float64Array(movCount);
 	const orderIdx = new Int32Array(movCount);
 	const stackLo = new Int32Array(64);
 	const stackHi = new Int32Array(64);
 	const stackDepth = new Int32Array(64);
 	const stackMinDistSq = new Float64Array(64);
-	const best: FlatKdBest = { x: 0, y: 0, z: 0, distSq: Number.POSITIVE_INFINITY };
+	const jtj = new Float64Array(36);
+	const jtr = new Float64Array(6);
+	const gnSol = new Float64Array(6);
+	const best: FlatKdBest = { x: 0, y: 0, z: 0, origIdx: 0, distSq: Number.POSITIVE_INFINITY };
 
 	const runIcpFrom = (initTransform: RigidMatrix4x4): IcpRegistrationResult => {
 		let transform: RigidMatrix4x4 = initTransform;
 		let prevRmse = Number.POSITIVE_INFINITY;
 		let lastRmse = Number.POSITIVE_INFINITY;
+		let lastWeightedRmse = Number.POSITIVE_INFINITY;
 		let lastMean = Number.POSITIVE_INFINITY;
 		let lastMax = 0;
 		let lastInlierCount = 0;
@@ -815,6 +1327,9 @@ export function computeRigidRegistrationIcp(
 		let iterations = 0;
 
 		for (let iter = 1; iter <= maxIterations; iter++) {
+			if (options?.signal?.aborted) {
+				return makeFailedIcpResult(transform, "Совмещение КЛКТ отменено.", true, lastInlierCount, iterations);
+			}
 			iterations = iter;
 			const m0 = transform[0];
 			const m1 = transform[1];
@@ -842,6 +1357,7 @@ export function computeRigidRegistrationIcp(
 					tree.xs,
 					tree.ys,
 					tree.zs,
+					tree.origIdx,
 					tree.count,
 					qx,
 					qy,
@@ -852,34 +1368,43 @@ export function computeRigidRegistrationIcp(
 					stackDepth,
 					stackMinDistSq,
 				);
-				if (best.distSq <= maxDistSq) {
-					srcX[pairCount] = qx;
-					srcY[pairCount] = qy;
-					srcZ[pairCount] = qz;
-					dstX[pairCount] = best.x;
-					dstY[pairCount] = best.y;
-					dstZ[pairCount] = best.z;
-					distSqBuf[pairCount] = best.distSq;
-					orderIdx[pairCount] = pairCount;
-					pairCount++;
+				if (best.distSq > maxDistSq) continue;
+
+				if (useNormals && fixedNormals && movNX && movNY && movNZ && dstNX && dstNY && dstNZ) {
+					const fn = fixedNormals[best.origIdx];
+					if (!fn) continue;
+					const mnx = movNX[i] ?? 0;
+					const mny = movNY[i] ?? 0;
+					const mnz = movNZ[i] ?? 0;
+					const rnx = m0 * mnx + m1 * mny + m2 * mnz;
+					const rny = m4 * mnx + m5 * mny + m6 * mnz;
+					const rnz = m8 * mnx + m9 * mny + m10 * mnz;
+					const dot = rnx * fn.x + rny * fn.y + rnz * fn.z;
+					if (dot <= normalMinDot) continue;
+					dstNX[pairCount] = fn.x;
+					dstNY[pairCount] = fn.y;
+					dstNZ[pairCount] = fn.z;
 				}
+
+				srcX[pairCount] = qx;
+				srcY[pairCount] = qy;
+				srcZ[pairCount] = qz;
+				dstX[pairCount] = best.x;
+				dstY[pairCount] = best.y;
+				dstZ[pairCount] = best.z;
+				distSqBuf[pairCount] = best.distSq;
+				orderIdx[pairCount] = pairCount;
+				pairCount++;
 			}
 
 			if (pairCount < 3) {
-				return {
-					ok: false,
-					transform4x4: transform,
-					rmseMm: Number.POSITIVE_INFINITY,
-					meanErrorMm: Number.POSITIVE_INFINITY,
-					maxInlierErrorMm: Number.POSITIVE_INFINITY,
-					inlierCount: pairCount,
+				return makeFailedIcpResult(
+					transform,
+					"Общей кости на двух КТ слишком мало для надёжного совмещения.",
+					false,
+					pairCount,
 					iterations,
-					converged: false,
-					determinant: computeRotationDeterminant(transform),
-					rotationDeg: rotationAngleDegFromMatrix(transform),
-					translationMm: { x: transform[3], y: transform[7], z: transform[11] },
-					warningRu: "Общей кости на двух КТ слишком мало для надёжного совмещения.",
-				};
+				);
 			}
 
 			// Coarse-to-fine annealing: early iterations keep outer lever-arm points so rotation locks in before trimming outliers
@@ -890,26 +1415,104 @@ export function computeRigidRegistrationIcp(
 				quickSelectOrderByDist(orderIdx, distSqBuf, pairCount, keepCount - 1);
 			}
 
+			let activeWeights: Float64Array | null = null;
 			let sumSq = 0;
 			let sumAbs = 0;
 			let maxErr = 0;
-			for (let k = 0; k < keepCount; k++) {
-				const idx = orderIdx[k] ?? 0;
-				const dSq = distSqBuf[idx] ?? 0;
-				sumSq += dSq;
-				const d = Math.sqrt(dSq);
-				sumAbs += d;
-				if (d > maxErr) maxErr = d;
+			let wSumSq = 0;
+			let wTotal = 0;
+			let inlierCount = 0;
+
+			if (useHuberIrls) {
+				for (let k = 0; k < keepCount; k++) {
+					const idx = orderIdx[k] ?? 0;
+					absResScratch[k] = Math.sqrt(distSqBuf[idx] ?? 0);
+				}
+				const medR = computeMedianFromScratch(absResScratch, keepCount);
+				const scale = Math.max(HUBER_MAD_SCALE * medR, 1e-6);
+				const huberThresh = huberK * scale;
+				// MAD hard-reject far outliers after coarse lock-in so 20% gross outliers get zero pull
+				const hardCut = coarsePhase ? Number.POSITIVE_INFINITY : 2.5 * Math.max(medR, 0.15);
+
+				for (let k = 0; k < keepCount; k++) {
+					const idx = orderIdx[k] ?? 0;
+					const dSq = distSqBuf[idx] ?? 0;
+					const d = Math.sqrt(dSq);
+					if (d > hardCut) {
+						weightsBuf[idx] = 0;
+						continue;
+					}
+					const w = d > 1e-6 ? Math.min(1.0, huberThresh / d) : 1.0;
+					weightsBuf[idx] = w;
+					wSumSq += w * dSq;
+					wTotal += w;
+					sumSq += dSq;
+					sumAbs += d;
+					if (d > maxErr) maxErr = d;
+					inlierCount++;
+				}
+
+				if (inlierCount < 3 || wTotal <= 1e-12) {
+					// Fall back to unweighted trimmed set when MAD collapses under extreme noise
+					wSumSq = 0;
+					wTotal = 0;
+					sumSq = 0;
+					sumAbs = 0;
+					maxErr = 0;
+					inlierCount = keepCount;
+					for (let k = 0; k < keepCount; k++) {
+						const idx = orderIdx[k] ?? 0;
+						weightsBuf[idx] = 1;
+						const dSq = distSqBuf[idx] ?? 0;
+						const d = Math.sqrt(dSq);
+						sumSq += dSq;
+						sumAbs += d;
+						wSumSq += dSq;
+						wTotal += 1;
+						if (d > maxErr) maxErr = d;
+					}
+				}
+				activeWeights = weightsBuf;
+			} else {
+				inlierCount = keepCount;
+				for (let k = 0; k < keepCount; k++) {
+					const idx = orderIdx[k] ?? 0;
+					const dSq = distSqBuf[idx] ?? 0;
+					sumSq += dSq;
+					const d = Math.sqrt(dSq);
+					sumAbs += d;
+					if (d > maxErr) maxErr = d;
+				}
+				wSumSq = sumSq;
+				wTotal = keepCount;
 			}
 
-			const rmse = Math.sqrt(sumSq / keepCount);
-			const mean = sumAbs / keepCount;
+			const rmse = Math.sqrt(sumSq / inlierCount);
+			const wRmse = wTotal > 0 ? Math.sqrt(wSumSq / wTotal) : rmse;
+			const mean = sumAbs / inlierCount;
 			lastRmse = rmse;
+			lastWeightedRmse = wRmse;
 			lastMean = mean;
 			lastMax = maxErr;
-			lastInlierCount = keepCount;
+			lastInlierCount = inlierCount;
 
-			const delta = solveRigidTransformHornFlat(srcX, srcY, srcZ, dstX, dstY, dstZ, orderIdx, keepCount);
+			let delta: RigidMatrix4x4 | null = null;
+			if (useNormals && !coarsePhase && dstNX && dstNY && dstNZ && activeWeights) {
+				delta = solvePointToPlaneGaussNewtonStep(
+					srcX, srcY, srcZ,
+					dstX, dstY, dstZ,
+					dstNX, dstNY, dstNZ,
+					orderIdx, activeWeights, keepCount,
+					jtj, jtr, gnSol,
+				);
+			}
+			if (!delta) {
+				delta = solveRigidTransformHornWeightedFlat(
+					srcX, srcY, srcZ,
+					dstX, dstY, dstZ,
+					orderIdx, activeWeights, keepCount,
+				);
+			}
 			transform = multiplyRigidMatrices4x4(delta, transform);
 
 			const deltaTrans = Math.hypot(delta[3], delta[7], delta[11]);
@@ -917,7 +1520,7 @@ export function computeRigidRegistrationIcp(
 			if (
 				!coarsePhase &&
 				Math.abs(prevRmse - rmse) < toleranceMm &&
-				deltaTrans < toleranceMm &&
+				deltaTrans < transConvMm &&
 				deltaAngle < 0.01
 			) {
 				converged = true;
@@ -947,6 +1550,8 @@ export function computeRigidRegistrationIcp(
 			rotationDeg: rotationAngleDegFromMatrix(transform),
 			translationMm: { x: transform[3], y: transform[7], z: transform[11] },
 			warningRu,
+			aborted: false,
+			weightedRmseMm: lastWeightedRmse,
 		};
 	};
 
@@ -968,7 +1573,7 @@ export function computeRigidRegistrationIcp(
 	];
 	const primary = runIcpFrom(centroidInit);
 	// Guard against row-slip local minima on symmetric dental arches
-	if (primary.rmseMm > 0.25) {
+	if (!primary.aborted && primary.rmseMm > 0.25) {
 		const fallback = runIcpFrom(identity);
 		if (fallback.ok && fallback.rmseMm < primary.rmseMm) {
 			return fallback;
@@ -1412,6 +2017,16 @@ export interface ToothAxisPoseMm {
 	readonly longAxisUnit: ToothVec3Mm;
 }
 
+/** Дополнительные параметры надёжности оценки сдвига зуба (`compare.tooth`). */
+export interface ToothMovementDeltaOptions {
+	/** Внешний разброс (мм), например по повторным локальным совмещениям зуба. */
+	readonly spreadMm?: number | undefined;
+	/** Повторные оценки вектора смещения коронки (мм) для LOO/MAD-отсева выбросов и расчёта `spreadMm`. */
+	readonly candidateCrownDeltasMm?: readonly ToothVec3Mm[] | undefined;
+	/** Порог надёжности `sure` (по умолчанию `0.5` мм). */
+	readonly sureSpreadThresholdMm?: number | undefined;
+}
+
 /** Сводка 3D-смещения и наклона отдельного зуба между двумя КТ («До → После»). */
 export interface ToothMovementDeltaResult {
 	readonly toothFdi: number;
@@ -1420,26 +2035,136 @@ export interface ToothMovementDeltaResult {
 	readonly crownDeltaMm: ToothVec3Mm;
 	readonly apexDeltaMm: ToothVec3Mm;
 	readonly tipTorqueAngleDeg: number;
+	/** Разброс (мм) по оценкам положения или LOO-кандидатам. */
+	readonly spreadMm?: number | undefined;
+	/** Надёжно ли измерение по порогу `spread < 0.5 мм` (из Oraxis `compare.tooth`). */
+	readonly sure?: boolean | undefined;
+	/** Число отсеянных выбросов среди повторных замеров. */
+	readonly outliersFilteredCount?: number | undefined;
 }
 
 function roundTo2(value: number): number {
 	return Number.isFinite(value) ? Number(value.toFixed(2)) : 0;
 }
 
+function isFiniteVec3(v: ToothVec3Mm): boolean {
+	return Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]);
+}
+
+function filterToothDeltaCandidatesRobust(candidates: readonly ToothVec3Mm[]): {
+	delta: ToothVec3Mm;
+	spreadMm: number;
+	outliersFilteredCount: number;
+} | null {
+	const valid = candidates.filter(isFiniteVec3);
+	if (valid.length < 2) return null;
+
+	const xs = valid.map((c) => c[0]).sort((a, b) => a - b);
+	const ys = valid.map((c) => c[1]).sort((a, b) => a - b);
+	const zs = valid.map((c) => c[2]).sort((a, b) => a - b);
+	const mid = valid.length >>> 1;
+	const medX = valid.length % 2 === 1 ? (xs[mid] ?? 0) : ((xs[mid - 1] ?? 0) + (xs[mid] ?? 0)) * 0.5;
+	const medY = valid.length % 2 === 1 ? (ys[mid] ?? 0) : ((ys[mid - 1] ?? 0) + (ys[mid] ?? 0)) * 0.5;
+	const medZ = valid.length % 2 === 1 ? (zs[mid] ?? 0) : ((zs[mid - 1] ?? 0) + (zs[mid] ?? 0)) * 0.5;
+
+	const dists = valid.map((c) => Math.hypot(c[0] - medX, c[1] - medY, c[2] - medZ));
+	const sortedDists = dists.slice().sort((a, b) => a - b);
+	const medDist = sortedDists.length % 2 === 1
+		? (sortedDists[mid] ?? 0)
+		: ((sortedDists[mid - 1] ?? 0) + (sortedDists[mid] ?? 0)) * 0.5;
+	const cutoff = valid.length >= 4 ? 2.5 * Math.max(medDist, 0.05) : Number.POSITIVE_INFINITY;
+
+	const inliers: ToothVec3Mm[] = [];
+	for (let i = 0; i < valid.length; i++) {
+		const c = valid[i];
+		const d = dists[i] ?? 0;
+		if (c && d <= cutoff) inliers.push(c);
+	}
+	const kept = inliers.length >= 2 ? inliers : valid;
+
+	let sx = 0;
+	let sy = 0;
+	let sz = 0;
+	for (const c of kept) {
+		sx += c[0];
+		sy += c[1];
+		sz += c[2];
+	}
+	const mx = sx / kept.length;
+	const my = sy / kept.length;
+	const mz = sz / kept.length;
+	let maxSpread = 0;
+	for (const c of kept) {
+		const d = Math.hypot(c[0] - mx, c[1] - my, c[2] - mz);
+		if (d > maxSpread) maxSpread = d;
+	}
+
+	return {
+		delta: [mx, my, mz],
+		spreadMm: maxSpread,
+		outliersFilteredCount: valid.length - kept.length,
+	};
+}
+
 /**
  * Рассчитывает смещение коронки, апекса (мм) и изменение угла наклона (°)
  * отдельного зуба между двумя совмещёнными исследованиями КЛКТ.
+ * При передаче `options` также оценивает `sure: spread < 0.5 мм` (из Oraxis `compare.tooth`).
  */
 export function computeToothMovementDelta(
 	before: ToothAxisPoseMm,
 	after: ToothAxisPoseMm,
+	options?: ToothMovementDeltaOptions,
 ): ToothMovementDeltaResult {
-	const cdx = after.crownCenterMm[0] - before.crownCenterMm[0];
-	const cdy = after.crownCenterMm[1] - before.crownCenterMm[1];
-	const cdz = after.crownCenterMm[2] - before.crownCenterMm[2];
+	let cdx = after.crownCenterMm[0] - before.crownCenterMm[0];
+	let cdy = after.crownCenterMm[1] - before.crownCenterMm[1];
+	let cdz = after.crownCenterMm[2] - before.crownCenterMm[2];
 	const adx = after.apexMm[0] - before.apexMm[0];
 	const ady = after.apexMm[1] - before.apexMm[1];
 	const adz = after.apexMm[2] - before.apexMm[2];
+
+	const inputsFinite =
+		isFiniteVec3(before.crownCenterMm) &&
+		isFiniteVec3(after.crownCenterMm) &&
+		isFiniteVec3(before.apexMm) &&
+		isFiniteVec3(after.apexMm) &&
+		isFiniteVec3(before.longAxisUnit) &&
+		isFiniteVec3(after.longAxisUnit);
+
+	const sureThreshold =
+		options?.sureSpreadThresholdMm !== undefined &&
+		Number.isFinite(options.sureSpreadThresholdMm) &&
+		options.sureSpreadThresholdMm > 0
+			? options.sureSpreadThresholdMm
+			: TOOTH_MOVEMENT_SURE_SPREAD_MM;
+
+	let spreadMm: number | undefined;
+	let sure: boolean | undefined;
+	let outliersFilteredCount: number | undefined;
+
+	if (options?.candidateCrownDeltasMm && options.candidateCrownDeltasMm.length >= 2) {
+		const filtered = filterToothDeltaCandidatesRobust(options.candidateCrownDeltasMm);
+		if (filtered) {
+			cdx = filtered.delta[0];
+			cdy = filtered.delta[1];
+			cdz = filtered.delta[2];
+			spreadMm = roundTo2(filtered.spreadMm);
+			sure = inputsFinite && filtered.spreadMm < sureThreshold;
+			outliersFilteredCount = filtered.outliersFilteredCount;
+		}
+	}
+
+	if (options?.spreadMm !== undefined) {
+		const rawSpread = options.spreadMm;
+		if (Number.isFinite(rawSpread) && rawSpread >= 0) {
+			spreadMm = roundTo2(rawSpread);
+			sure = inputsFinite && rawSpread < sureThreshold;
+		} else {
+			sure = false;
+		}
+	} else if (!inputsFinite) {
+		sure = false;
+	}
 
 	const dot =
 		before.longAxisUnit[0] * after.longAxisUnit[0] +
@@ -1459,6 +2184,9 @@ export function computeToothMovementDelta(
 		crownDeltaMm: [roundTo2(cdx), roundTo2(cdy), roundTo2(cdz)],
 		apexDeltaMm: [roundTo2(adx), roundTo2(ady), roundTo2(adz)],
 		tipTorqueAngleDeg: roundTo2((Math.acos(cosTheta) * 180) / Math.PI),
+		...(spreadMm !== undefined ? { spreadMm } : {}),
+		...(sure !== undefined ? { sure } : {}),
+		...(outliersFilteredCount !== undefined ? { outliersFilteredCount } : {}),
 	};
 }
 
@@ -1469,10 +2197,12 @@ export function formatToothMovementDeltaRu(delta: ToothMovementDeltaResult): str
 	const crown = delta.crownShiftMm.toFixed(1).replace(".", ",");
 	const apex = delta.apexShiftMm.toFixed(1).replace(".", ",");
 	const angle = delta.tipTorqueAngleDeg.toFixed(1).replace(".", ",");
+	const uncertaintySuffix =
+		delta.sure === false ? " — низкая точность, перепроверьте на срезах" : "";
 	const isNegligible =
 		delta.crownShiftMm < 0.1 && delta.apexShiftMm < 0.1 && delta.tipTorqueAngleDeg < 0.5;
 	if (isNegligible) {
-		return `Зуб ${delta.toothFdi}: без заметного смещения (коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°).`;
+		return `Зуб ${delta.toothFdi}: без заметного смещения (коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°)${uncertaintySuffix}.`;
 	}
-	return `Зуб ${delta.toothFdi}: коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°.`;
+	return `Зуб ${delta.toothFdi}: коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°${uncertaintySuffix}.`;
 }

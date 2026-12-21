@@ -17,12 +17,17 @@ import {
 } from "../cbctNiftiIo";
 import {
 	HARD_MAX_SURFACE_POINTS,
+	MAX_COMPARE_SPACING_RATIO,
+	TOOTH_MOVEMENT_SURE_SPREAD_MM,
 	applyTransformToPoint,
 	computeRigidRegistrationIcp,
 	computeRotationDeterminant,
 	computeSignedDistanceMapSlice,
+	computeToothMovementDelta,
 	createIdentityMatrix4x4,
 	evaluateCompareOverlap,
+	evaluateVolumeCompareChecks,
+	formatToothMovementDeltaRu,
 	invertRigidMatrix4x4,
 	rotationAngleDegFromMatrix,
 	sampleBoneSurfacePoints,
@@ -543,5 +548,287 @@ describe("CBCT-W6: NIfTI-1 I/O & Rigid ICP Volume Compare", () => {
 		const shiftedMap = computeSignedDistanceMapSlice(fixed, fixed, shiftedTransform, spacing);
 		assert.ok(shiftedMap.inFieldFraction < 1);
 		assert.ok(Number.isNaN(shiftedMap.signedDistancesMm[0]));
+	});
+
+	it("Huber/MAD IRLS drastically outperforms unweighted Horn ICP under 20% gross outliers", () => {
+		const fixedPts: Point3D[] = [];
+		for (let i = -15; i <= 15; i++) {
+			const t = i / 15;
+			for (let j = 0; j < 6; j++) {
+				const x = t * 26;
+				const y = -0.03 * x * x + 18 + (j - 2.5) * 2.0;
+				const z = j * 2.8 + Math.sin(t * 2.2) * 4.0;
+				fixedPts.push({ x, y, z });
+			}
+		}
+
+		const trueTransform = makeAxisAngleRigidMatrix(
+			{ x: 0.15, y: -0.25, z: 0.95 },
+			10.0,
+			{ x: 2.8, y: -1.6, z: 3.2 },
+		);
+		const invTrue = invertRigidMatrix4x4(trueTransform);
+
+		// Inject exactly 20% gross outliers (every 5th point shifted by +14, -11, +9 mm)
+		const movingPts: Point3D[] = fixedPts.map((pt, idx) => {
+			const base = applyTransformToPoint(invTrue, pt);
+			if (idx % 5 === 0) {
+				return { x: base.x + 14.0, y: base.y - 11.0, z: base.z + 9.0 };
+			}
+			return base;
+		});
+
+		const unweighted = computeRigidRegistrationIcp(fixedPts, movingPts, {
+			maxIterations: 60,
+			trimFraction: 1.0,
+			useHuberIrls: false,
+		});
+		const huber = computeRigidRegistrationIcp(fixedPts, movingPts, {
+			maxIterations: 60,
+			trimFraction: 1.0,
+			useHuberIrls: true,
+			huberK: 1.5,
+		});
+
+		const errTransUnweighted = Math.hypot(
+			unweighted.translationMm.x - 2.8,
+			unweighted.translationMm.y - -1.6,
+			unweighted.translationMm.z - 3.2,
+		);
+		const errTransHuber = Math.hypot(
+			huber.translationMm.x - 2.8,
+			huber.translationMm.y - -1.6,
+			huber.translationMm.z - 3.2,
+		);
+
+		assert.equal(huber.ok, true);
+		assert.ok(Math.abs(huber.determinant - 1) < 1e-4);
+		assert.ok(
+			errTransUnweighted > 0.8,
+			`Expected unweighted LSQ/Horn ICP to degrade on 20% outliers, got ${errTransUnweighted.toFixed(3)} mm`,
+		);
+		assert.ok(
+			errTransHuber < 0.2,
+			`Expected Huber/MAD IRLS translation error < 0.2 mm, got ${errTransHuber.toFixed(3)} mm`,
+		);
+		assert.ok(
+			errTransHuber < errTransUnweighted * 0.25,
+			`Expected Huber IRLS (${errTransHuber.toFixed(3)}) to beat unweighted (${errTransUnweighted.toFixed(3)}) by >4x`,
+		);
+		assert.ok(huber.rmseMm < unweighted.rmseMm * 0.25);
+
+		console.log(
+			JSON.stringify({
+				check: "huber_vs_unweighted_20pct_outliers",
+				unweightedRmseMm: Number(unweighted.rmseMm.toFixed(4)),
+				unweightedTransErrMm: Number(errTransUnweighted.toFixed(4)),
+				huberRmseMm: Number(huber.rmseMm.toFixed(4)),
+				huberTransErrMm: Number(errTransHuber.toFixed(4)),
+				huberWeightedRmseMm: Number((huber.weightedRmseMm ?? 0).toFixed(4)),
+				huberInliers: huber.inlierCount,
+				totalPoints: movingPts.length,
+			}),
+		);
+	});
+
+	it("filters incompatible normals (dot <= 0.3), runs point-to-plane refinement, and honors AbortSignal & NaN", () => {
+		const fixedPts: Point3D[] = [];
+		const fixedNormals: Point3D[] = [];
+		for (let i = -8; i <= 8; i++) {
+			for (let j = -4; j <= 4; j++) {
+				const x = i * 2.5;
+				const y = 18 - 0.025 * x * x;
+				const z = j * 3.0;
+				const nx = 0.05 * x;
+				const ny = 1;
+				const nz = 0;
+				const len = Math.hypot(nx, ny, nz);
+				fixedPts.push({ x, y, z });
+				fixedNormals.push({ x: nx / len, y: ny / len, z: nz / len });
+			}
+		}
+
+		const trueT = makeAxisAngleRigidMatrix({ x: 0, y: 0, z: 1 }, 5.0, { x: 1.5, y: -1.0, z: 0.8 });
+		const invT = invertRigidMatrix4x4(trueT);
+		const movingPts = fixedPts.map((p) => applyTransformToPoint(invT, p));
+		const movingNormals = fixedNormals.map((n) => ({
+			x: invT[0] * n.x + invT[1] * n.y + invT[2] * n.z,
+			y: invT[4] * n.x + invT[5] * n.y + invT[6] * n.z,
+			z: invT[8] * n.x + invT[9] * n.y + invT[10] * n.z,
+		}));
+
+		const p2p = computeRigidRegistrationIcp(fixedPts, movingPts, {
+			fixedNormals,
+			movingNormals,
+			normalMinDot: 0.3,
+			maxIterations: 40,
+			useHuberIrls: true,
+		});
+		assert.equal(p2p.ok, true);
+		assert.ok(p2p.rmseMm < 0.15, `Expected point-to-plane rmseMm < 0.15, got ${p2p.rmseMm}`);
+		assert.ok(Math.abs(p2p.determinant - 1) < 1e-4);
+
+		// Opposing normals (dot = -1 <= 0.3) must be rejected cleanly
+		const flippedNormals = movingNormals.map((n) => ({ x: -n.x, y: -n.y, z: -n.z }));
+		const rejected = computeRigidRegistrationIcp(fixedPts, movingPts, {
+			fixedNormals,
+			movingNormals: flippedNormals,
+			initialTransform: trueT,
+			normalMinDot: 0.3,
+		});
+		assert.equal(rejected.ok, false);
+
+		// Pre-aborted AbortSignal exits immediately without computing transform
+		const controller = new AbortController();
+		controller.abort();
+		const abortedRes = computeRigidRegistrationIcp(fixedPts, movingPts, { signal: controller.signal });
+		assert.equal(abortedRes.ok, false);
+		assert.equal(abortedRes.aborted, true);
+		assert.ok(abortedRes.warningRu?.includes("отменено"));
+
+		// NaN / Infinity points are filtered out safely (never producing NaN matrix)
+		const noisyMoving = [
+			{ x: Number.NaN, y: 1, z: 2 },
+			{ x: 1, y: Number.POSITIVE_INFINITY, z: 2 },
+			...movingPts,
+		];
+		const nanSafe = computeRigidRegistrationIcp(fixedPts, noisyMoving, { maxIterations: 30 });
+		assert.equal(nanSafe.ok, true);
+		assert.ok(nanSafe.transform4x4.every((v) => Number.isFinite(v)));
+
+		const allNan = computeRigidRegistrationIcp(
+			[{ x: Number.NaN, y: 0, z: 0 }, { x: 0, y: Number.NaN, z: 0 }, { x: 0, y: 0, z: Number.NaN }],
+			fixedPts,
+		);
+		assert.equal(allNan.ok, false);
+	});
+
+	it("evaluates non-blocking compatibility warnings via evaluateVolumeCompareChecks", () => {
+		const validPair = evaluateVolumeCompareChecks(
+			{
+				patientName: "Иванов^Иван  Иванович",
+				patientSex: "M",
+				birthDate: "1990-05-12",
+				studyDate: "2025-01-10",
+				seriesUid: "1.2.3.4.1",
+				spacingMm: { x: 0.25, y: 0.25, z: 0.25 },
+			},
+			{
+				patientName: "иванов иван иванович",
+				patientSex: "М",
+				birthDate: "19900512",
+				studyDate: "20250615",
+				seriesUid: "1.2.3.4.2",
+				spacingMm: { x: 0.25, y: 0.25, z: 0.25 * MAX_COMPARE_SPACING_RATIO },
+			},
+		);
+		assert.deepEqual(validPair, []);
+
+		// Anonymous / placeholder names must not raise mismatch warnings
+		const anonPair = evaluateVolumeCompareChecks(
+			{ patientName: "Anonymous", studyDate: "2025-01-01" },
+			{ patientName: "Без имени", studyDate: "2025-02-01" },
+		);
+		assert.deepEqual(anonPair, []);
+
+		// Duplicate series UID
+		const dup = evaluateVolumeCompareChecks(
+			{ seriesUid: "1.2.840.113619.1" },
+			{ seriesUid: "1.2.840.113619.1" },
+		);
+		assert.deepEqual(dup.map((w) => w.code), ["duplicate_series"]);
+
+		// Name, sex, birth mismatch + inverted dates + spacing ratio > 1.6
+		const multi = evaluateVolumeCompareChecks(
+			{
+				patientName: "Петров Пётр",
+				patientSex: "M",
+				birthDate: "1985-03-10",
+				studyDate: "2025-08-01",
+				spacingMm: { x: 0.2, y: 0.2, z: 0.2 },
+			},
+			{
+				patientName: "Сидорова Анна",
+				patientSex: "F",
+				birthDate: "1992-07-20",
+				studyDate: "2025-01-01",
+				spacingMm: { x: 0.4, y: 0.2, z: 0.2 },
+			},
+		);
+		const codes = multi.map((w) => w.code);
+		assert.ok(codes.includes("patient_name_mismatch"));
+		assert.ok(codes.includes("patient_sex_mismatch"));
+		assert.ok(codes.includes("birth_date_mismatch"));
+		assert.ok(codes.includes("study_date_inverted"));
+		assert.ok(codes.includes("spacing_ratio_high"));
+
+		// Minor < 18 triggers skull growth warning; exactly 18 does not
+		const minor = evaluateVolumeCompareChecks(
+			{ birthDate: "2010-06-15", studyDate: "2025-06-14" },
+			{ birthDate: "2010-06-15", studyDate: "2025-12-01" },
+		);
+		assert.deepEqual(minor.map((w) => w.code), ["patient_under_18_growth"]);
+
+		const adultBoundary = evaluateVolumeCompareChecks(
+			{ birthDate: "2007-06-15", studyDate: "2025-06-15" },
+			{ birthDate: "2007-06-15", studyDate: "2025-12-01" },
+		);
+		assert.deepEqual(adultBoundary, []);
+
+		// Invalid calendar date (2024-02-30) never crashes or emits phantom age warning
+		const badDate = evaluateVolumeCompareChecks(
+			{ birthDate: "2024-02-30", studyDate: "2025-01-01" },
+			{ birthDate: "2024-02-30", studyDate: "2025-02-01" },
+		);
+		assert.deepEqual(badDate, []);
+	});
+
+	it("evaluates tooth movement confidence (sure: spread < 0.5 mm) and robust LOO outlier filtering", () => {
+		const before = {
+			toothFdi: 13,
+			crownCenterMm: [0, 0, 10] as const,
+			apexMm: [0, 0, 0] as const,
+			longAxisUnit: [0, 0, 1] as const,
+		};
+		const after = {
+			toothFdi: 13,
+			crownCenterMm: [1.5, 0, 10] as const,
+			apexMm: [0.5, 0, 0] as const,
+			longAxisUnit: [0, 0, 1] as const,
+		};
+
+		const confident = computeToothMovementDelta(before, after, { spreadMm: 0.25 });
+		assert.equal(confident.sure, true);
+		assert.equal(confident.spreadMm, 0.25);
+		assert.ok(!formatToothMovementDeltaRu(confident).includes("низкая точность"));
+
+		// Strict boundary: spread === 0.5 mm is NOT sure (< 0.5)
+		const boundary = computeToothMovementDelta(before, after, {
+			spreadMm: TOOTH_MOVEMENT_SURE_SPREAD_MM,
+		});
+		assert.equal(boundary.sure, false);
+		assert.ok(formatToothMovementDeltaRu(boundary).includes("низкая точность"));
+
+		// Candidate LOO/MAD filter rejects 1 gross outlier out of 5 repeated estimates
+		const robust = computeToothMovementDelta(before, after, {
+			candidateCrownDeltasMm: [
+				[1.5, 0.0, 0.0],
+				[1.55, 0.05, 0.0],
+				[1.48, -0.04, 0.0],
+				[1.52, 0.02, -0.02],
+				[8.5, -6.0, 4.0], // gross outlier
+			],
+		});
+		assert.equal(robust.sure, true);
+		assert.equal(robust.outliersFilteredCount, 1);
+		assert.ok(Math.abs(robust.crownDeltaMm[0] - 1.51) < 0.05);
+		assert.ok((robust.spreadMm ?? 99) < 0.2);
+
+		// NaN input produces sure: false honestly
+		const nanDelta = computeToothMovementDelta(
+			{ ...before, crownCenterMm: [Number.NaN, 0, 10] },
+			after,
+		);
+		assert.equal(nanDelta.sure, false);
 	});
 });
