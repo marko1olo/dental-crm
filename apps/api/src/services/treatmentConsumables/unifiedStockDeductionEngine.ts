@@ -36,7 +36,8 @@ export async function executeUnifiedStockDeduction(
 		return { success: true, isOverdraft: false, deductedItems: [], warnings: [], message: "Нет позиций для списания." };
 	}
 
-	const sortedIds = resolved.map((r) => r.item.id).sort();
+	const sortedResolved = [...resolved].sort((a, b) => a.item.id.localeCompare(b.item.id));
+	const sortedIds = Array.from(new Set(sortedResolved.map((r) => r.item.id)));
 	const lockedRows = await tx
 		.select()
 		.from(inventoryItems)
@@ -45,16 +46,20 @@ export async function executeUnifiedStockDeduction(
 		.for("update");
 
 	const lockedMap = new Map(lockedRows.map((r) => [r.id, r]));
+	const runningStockById = new Map<string, number>();
+	for (const row of lockedRows) {
+		const parsed = Number(row.stockQuantity ?? row.currentQty ?? 0);
+		runningStockById.set(row.id, Number.isFinite(parsed) ? parsed : 0);
+	}
 	const deductedItems: UnifiedDeductedItemRecord[] = [];
 	const warnings: string[] = [];
 	let hasOverdraft = false;
 
-	for (const target of resolved) {
+	for (const target of sortedResolved) {
 		const inv = lockedMap.get(target.item.id);
 		if (!inv) continue;
 
-		const currentStock = Number(inv.stockQuantity ?? inv.currentQty ?? 0);
-		const baseStock = Number.isFinite(currentStock) ? currentStock : 0;
+		const baseStock = runningStockById.get(inv.id) ?? 0;
 		const deductQty = Number(target.qty);
 		if (!Number.isFinite(deductQty) || deductQty <= 0) {
 			continue;
@@ -78,6 +83,7 @@ export async function executeUnifiedStockDeduction(
 		});
 
 		const remainingStock = Number((baseStock - safeDeductQty).toFixed(4));
+		runningStockById.set(inv.id, remainingStock);
 		const isOverdraft = fefoRes.isOverdraft || Boolean(fefoRes.isNegativeStock);
 		if (isOverdraft) {
 			hasOverdraft = true;

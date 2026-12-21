@@ -6,7 +6,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { calculateDoctorPeriodPayroll, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { doctorPayrollStatements, payments, users } from "../../db/schema.js";
 import { requirePayoutAccess } from "../billingRoutes/payoutAccessService.js";
 import {
@@ -33,6 +33,7 @@ import {
 export async function closeSettlementHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalTx?: TenantDb | undefined,
 ) {
 	const payoutAccess = await requirePayoutAccess(request, reply);
 	if (!payoutAccess) return;
@@ -111,7 +112,7 @@ export async function closeSettlementHandler(
 		})[] = [];
 		let totalClosedAppts = 0;
 
-		await withTenantWriteCtx(orgId, async (tx) => {
+		const runBatchClose = async (tx: TenantDb) => {
 			const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
 				body.periodStart,
@@ -222,7 +223,12 @@ export async function closeSettlementHandler(
 				}
 				totalClosedAppts += res.closedAppointmentsCount;
 			}
-		});
+		};
+		if (externalTx) {
+			await runBatchClose(externalTx);
+		} else {
+			await withTenantWriteCtx(orgId, runBatchClose);
+		}
 
 		return reply.send({
 			ok: true,
@@ -235,7 +241,13 @@ export async function closeSettlementHandler(
 		});
 	}
 
-	const resolvedDocId = await resolveDoctorUserUuid(orgId, body.doctorId, payoutAccess.userId ?? undefined);
+	const resolvedDocId = await resolveDoctorUserUuid(
+		orgId,
+		body.doctorId,
+		payoutAccess.userId ?? undefined,
+		request.log,
+		externalTx,
+	);
 	if (!resolvedDocId) {
 		return reply.code(404).send({ error: "DoctorNotFoundError", message: "Врач не найден" });
 	}
@@ -261,7 +273,7 @@ export async function closeSettlementHandler(
 			? rublesToKopecks(body.netPayoutRub)
 			: undefined;
 
-	const responsePayload = await withTenantWriteCtx(orgId, async (tx) => {
+	const runSingleClose = async (tx: TenantDb) => {
 		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 		const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
 			body.periodStart,
@@ -445,7 +457,10 @@ export async function closeSettlementHandler(
 				? "Акт сверки смены успешно подтвержден врачом"
 				: "Расчетный период успешно зафиксирован в PostgreSQL и РКО",
 		};
-	});
+	};
+	const responsePayload = externalTx
+		? await runSingleClose(externalTx)
+		: await withTenantWriteCtx(orgId, runSingleClose);
 
 	return reply.send(responsePayload);
 }
@@ -455,6 +470,7 @@ export async function reopenSettlementHandler(
 	reply: FastifyReply,
 	preResolvedPayoutAccess?: NonNullable<Awaited<ReturnType<typeof requirePayoutAccess>>>,
 	preExtractedIdempotencyKey?: string | null,
+	externalTx?: TenantDb | undefined,
 ) {
 	const rawKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"];
 	const idempotencyKey =
@@ -498,13 +514,19 @@ export async function reopenSettlementHandler(
 		});
 	}
 	const body = parsed.data;
-	const resolvedDocId = await resolveDoctorUserUuid(orgId, body.doctorId, payoutAccess.userId ?? undefined);
+	const resolvedDocId = await resolveDoctorUserUuid(
+		orgId,
+		body.doctorId,
+		payoutAccess.userId ?? undefined,
+		request.log,
+		externalTx,
+	);
 	if (!resolvedDocId) {
 		return reply.code(404).send({ error: "DoctorNotFoundError", message: "Врач не найден" });
 	}
 	const periodKey = computePayrollPeriodKey(body.periodStart, body.periodEnd);
 
-	const reopened = await reopenSettlementPeriodInDb(orgId, resolvedDocId, periodKey);
+	const reopened = await reopenSettlementPeriodInDb(orgId, resolvedDocId, periodKey, externalTx);
 	if (!reopened) {
 		return reply.code(404).send({
 			error: "SettlementNotFound",

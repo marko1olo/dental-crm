@@ -148,7 +148,8 @@ export async function lockAndValidateRefundTargets(
 		}
 		linkedPayment = p;
 
-		// Защита от Over-Refund по исходному платежу через метаданные очереди и детерминированный маркер [ref:<paymentId>]
+		// Защита от Over-Refund по исходному платежу через реляционный parentPaymentId,
+		// метаданные очереди и legacy-маркер [ref:<paymentId>]
 		const paymentRefTag = `[ref:${linkedPayment.id}]`;
 		const [taggedRefunds, fiscalLinkedRefunds] = await Promise.all([
 			tx
@@ -161,7 +162,10 @@ export async function lockAndValidateRefundTargets(
 					and(
 						eq(payments.organizationId, orgId),
 						sql`${payments.amountKopecks} < 0`,
-						sql`strpos(coalesce(${payments.note}, ''), ${paymentRefTag}) > 0`,
+						or(
+							eq(payments.parentPaymentId, linkedPayment.id),
+							sql`strpos(coalesce(${payments.note}, ''), ${paymentRefTag}) > 0`,
+						),
 					),
 				),
 			tx
@@ -207,12 +211,12 @@ export async function lockAndValidateRefundTargets(
 				: rawOrigPaidKop - prevRefundKop;
 
 		if (BigInt(refundKop) > availableToRefundKop) {
-			const safeAvail = availableToRefundKop > 0n ? Number(availableToRefundKop) : 0;
+			const safeAvailBig = availableToRefundKop > 0n ? availableToRefundKop : 0n;
 			return {
 				ok: false,
 				failure: {
 					kind: "over_refund_forbidden",
-					availableRub: kopecksToNumericString(safeAvail),
+					availableRub: kopecksToNumericString(safeAvailBig),
 					requestedRub: kopecksToNumericString(refundKop),
 				},
 			};
@@ -241,6 +245,10 @@ export async function lockAndValidateRefundTargets(
 		} else {
 			linkedInvoice = inv;
 
+			const invoiceLinkCond = or(
+				eq(payments.documentId, linkedInvoice.id),
+				eq(payments.invoiceId, linkedInvoice.id),
+			);
 			const [paidRows, refundRows] = await Promise.all([
 				tx
 					.select()
@@ -248,7 +256,7 @@ export async function lockAndValidateRefundTargets(
 					.where(
 						and(
 							eq(payments.organizationId, orgId),
-							eq(payments.documentId, linkedInvoice.id),
+							invoiceLinkCond,
 							or(
 								eq(payments.status, "paid"),
 								and(
@@ -268,7 +276,7 @@ export async function lockAndValidateRefundTargets(
 					.where(
 						and(
 							eq(payments.organizationId, orgId),
-							eq(payments.documentId, linkedInvoice.id),
+							invoiceLinkCond,
 							or(
 								sql`${payments.amountKopecks} < 0`,
 								and(
@@ -306,12 +314,12 @@ export async function lockAndValidateRefundTargets(
 			const availableToRefundKop = invoiceCapKop - prevRefundKop;
 
 			if (BigInt(refundKop) > availableToRefundKop) {
-				const safeAvail = availableToRefundKop > 0n ? Number(availableToRefundKop) : 0;
+				const safeAvailBig = availableToRefundKop > 0n ? availableToRefundKop : 0n;
 				return {
 					ok: false,
 					failure: {
 						kind: "over_refund_forbidden",
-						availableRub: kopecksToNumericString(safeAvail),
+						availableRub: kopecksToNumericString(safeAvailBig),
 						requestedRub: kopecksToNumericString(refundKop),
 					},
 				};

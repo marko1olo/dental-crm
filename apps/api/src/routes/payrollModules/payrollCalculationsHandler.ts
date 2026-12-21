@@ -6,7 +6,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { calculateDoctorPeriodPayroll, rublesToKopecks } from "@dental/shared";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { roleHasPermission } from "../../security/permissions.js";
@@ -34,6 +34,7 @@ import {
 export async function handleGetDoctorsList(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalTx?: TenantDb | undefined,
 ) {
 	const identity = getRequestIdentity(request);
 	if (!identity.organizationId) {
@@ -44,7 +45,7 @@ export async function handleGetDoctorsList(
 	}
 	const orgId = identity.organizationId;
 
-	const doctors = await fetchActiveDoctorProfiles(orgId);
+	const doctors = await fetchActiveDoctorProfiles(orgId, externalTx);
 	const hasFullPayrollAccess = identity.role ? roleHasPermission(identity.role, "payroll.read") : false;
 	const hasOwnPayrollAccess = identity.role ? roleHasPermission(identity.role, "payroll.read.own") : false;
 
@@ -67,6 +68,7 @@ export async function handleGetDoctorsList(
 export async function getPayrollCalculationsHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalTx?: TenantDb | undefined,
 ) {
 	const payoutAccess = await requirePayoutAccess(request, reply);
 	if (!payoutAccess) return;
@@ -109,7 +111,7 @@ export async function getPayrollCalculationsHandler(
 	const manualCarryOverKop = q.carryOverDebtKopecks !== undefined ? Math.max(0, Number(q.carryOverDebtKopecks) || 0) : undefined;
 
 	if (rawDocId === "all") {
-		const consolidated = await withTenantReadCtx(orgId, async (tx) => {
+		const runAll = async (tx: TenantDb) => {
 			const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 			const fromStr =
 				q.from ||
@@ -132,6 +134,10 @@ export async function getPayrollCalculationsHandler(
 			let totalClinicMaterialKop = 0;
 			let totalClinicNetBaseKop = 0;
 			let totalClinicAccruedKop = 0;
+			let totalClinicChairRentalKop = 0;
+			let totalClinicNdflKop = 0;
+			let totalClinicPriorDebtDeductedKop = 0;
+			let totalClinicNegativeCarryOverKop = 0;
 			let totalClinicPayoutKop = 0;
 
 			const doctorSummaries: Record<string, unknown> = {};
@@ -200,6 +206,10 @@ export async function getPayrollCalculationsHandler(
 				totalClinicMaterialKop += payrollResult.totalMaterialDeductionsKop;
 				totalClinicNetBaseKop += payrollResult.totalNetBaseKop;
 				totalClinicAccruedKop += payrollResult.grossPayoutBeforeTaxKop;
+				totalClinicChairRentalKop += payrollResult.chairRentalKop || 0;
+				totalClinicNdflKop += payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
+				totalClinicPriorDebtDeductedKop += payrollResult.priorDebtDeductedKop ?? 0;
+				totalClinicNegativeCarryOverKop += payrollResult.negativeCarryOverKop ?? 0;
 				totalClinicPayoutKop += (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
 
 				const isDocPaidRko = Boolean(statements.length > 0 && statements[0]?.isFinalized);
@@ -248,9 +258,11 @@ export async function getPayrollCalculationsHandler(
 					totalMaterialCostKopecks: totalClinicMaterialKop,
 					totalNetBaseKopecks: totalClinicNetBaseKop,
 					doctorAccruedKopecks: totalClinicAccruedKop,
-					chairRentalKopecks: 0,
+					chairRentalKopecks: totalClinicChairRentalKop,
 					advanceKopecks: 0,
-					ndfl13TaxKopecks: 0,
+					ndfl13TaxKopecks: totalClinicNdflKop,
+					priorDebtDeductedKopecks: totalClinicPriorDebtDeductedKop,
+					negativeCarryOverKopecks: totalClinicNegativeCarryOverKop,
 					payoutKopecks: totalClinicPayoutKop,
 					payoutStatus: clinicPayoutStatus,
 					rkoNumber: null,
@@ -261,17 +273,26 @@ export async function getPayrollCalculationsHandler(
 				orders: allOrders,
 				closedPeriods: allClosedPeriods,
 			};
-		});
+		};
+		const consolidated = externalTx
+			? await runAll(externalTx)
+			: await withTenantReadCtx(orgId, runAll);
 
 		return reply.send(consolidated);
 	}
 
-	const resolvedDocId = await resolveDoctorUserUuid(orgId, rawDocId, payoutAccess.userId ?? undefined);
+	const resolvedDocId = await resolveDoctorUserUuid(
+		orgId,
+		rawDocId,
+		payoutAccess.userId ?? undefined,
+		request.log,
+		externalTx,
+	);
 	if (!resolvedDocId) {
 		return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден" });
 	}
 
-	const singleDoctorPayload = await withTenantReadCtx(orgId, async (tx) => {
+	const runSingle = async (tx: TenantDb) => {
 		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 		const fromStr =
 			q.from ||
@@ -399,7 +420,10 @@ export async function getPayrollCalculationsHandler(
 			orders,
 			closedPeriods,
 		};
-	});
+	};
+	const singleDoctorPayload = externalTx
+		? await runSingle(externalTx)
+		: await withTenantReadCtx(orgId, runSingle);
 
 	return reply.send(singleDoctorPayload);
 }

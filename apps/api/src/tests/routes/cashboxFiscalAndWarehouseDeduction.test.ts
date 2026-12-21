@@ -19,6 +19,7 @@ import type { FastifyInstance } from "fastify";
 import {
 	calculateMultiTenderAllocation,
 	distributeDiscountProportionally,
+	generateUuidV7,
 	kopecksToRubles,
 	splitKopecks,
 	toExactKopecks,
@@ -381,7 +382,7 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 	test("2. Soft Negative Stock: Automatic background deduction with 0 initial stock never blocks doctor (Mandate 8aa)", async () => {
 		// Тест складского списания по визиту VISIT_2_OVERDRAFT_ID
 		// У позиции ITEM_COMPOSITE_ZERO_ID остаток был 0.000
-		const deductMutationId = `stock-deduct-${Date.now()}`;
+		const deductMutationId = generateUuidV7();
 		const response = await app.inject({
 			method: "POST",
 			url: `/api/treatment-consumables/${ORG_ID}/deduct/visit`,

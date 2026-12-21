@@ -1,7 +1,7 @@
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	ensureClinicalStaffAccess,
 	requireClinicalReadContext,
@@ -23,6 +23,7 @@ const doctorTodaySummaryQuerySchema = z
 export async function handleGetDoctorTodaySummary(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalTx?: TenantDb | undefined,
 ): Promise<void> {
 	const context = await requireClinicalReadContext(
 		request,
@@ -59,6 +60,7 @@ export async function handleGetDoctorTodaySummary(
 			q.doctorId,
 			context.userId,
 			request.log,
+			externalTx,
 		);
 		if (targetCheck && targetCheck !== context.userId) {
 			return reply.code(403).send({
@@ -73,6 +75,7 @@ export async function handleGetDoctorTodaySummary(
 		requestedDocId,
 		context.userId,
 		request.log,
+		externalTx,
 	);
 	if (!resolvedDocId) {
 		return reply.send({
@@ -87,7 +90,7 @@ export async function handleGetDoctorTodaySummary(
 		});
 	}
 
-	const { summary } = await withTenantReadCtx(orgId, async (tx) => {
+	const runSummary = async (tx: TenantDb) => {
 		const dateIso =
 			explicitDateIso ??
 			todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx)));
@@ -97,7 +100,10 @@ export async function handleGetDoctorTodaySummary(
 			doctorId: resolvedDocId,
 			dateIso,
 		});
-	});
+	};
+	const { summary } = externalTx
+		? await runSummary(externalTx)
+		: await withTenantReadCtx(orgId, runSummary);
 
 	return reply.send({
 		success: true,

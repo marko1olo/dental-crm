@@ -79,7 +79,7 @@ export async function selectActiveBatchesForFefo(
 		.select()
 		.from(stockBatches)
 		.where(and(...batchConditions))
-		.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt))
+		.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt), asc(stockBatches.id))
 		.for("update");
 }
 
@@ -105,7 +105,7 @@ export async function findNextActiveBatchInfo(
 				gt(sql`CAST(${stockBatches.remainingQty} AS numeric)`, 0),
 			),
 		)
-		.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt))
+		.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt), asc(stockBatches.id))
 		.limit(1);
 
 	return nextActiveBatch ?? null;

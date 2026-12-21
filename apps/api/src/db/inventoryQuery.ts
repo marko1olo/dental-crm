@@ -351,9 +351,8 @@ export const inventoryQuery = {
 				)
 				.$dynamic();
 
-			if (options.limit && options.limit > 0) {
-				query = query.limit(options.limit);
-			}
+			const safeLimit = Math.min(Math.max(1, options.limit ?? 1000), 5000);
+			query = query.limit(safeLimit);
 
 			return query;
 		};
@@ -399,7 +398,8 @@ export const inventoryQuery = {
 						lte(stockBatches.expirationDate, targetIso),
 					),
 				)
-				.orderBy(asc(stockBatches.expirationDate));
+				.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.id))
+				.limit(2000);
 		};
 		return executor ? run(executor) : withTenantReadCtx(organizationId, run);
 	},
@@ -714,9 +714,8 @@ export const inventoryQuery = {
 				.orderBy(desc(inventoryTransactions.createdAt), desc(inventoryTransactions.id))
 				.$dynamic();
 
-			if (options.limit && options.limit > 0) {
-				query = query.limit(options.limit);
-			}
+			const safeLimit = Math.min(Math.max(1, options.limit ?? 1000), 5000);
+			query = query.limit(safeLimit);
 
 			return query;
 		};

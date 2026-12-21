@@ -8,7 +8,7 @@ import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
-import { db } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { idempotencyKeys } from "../../db/schema/idempotency.js";
 import { registerPayrollRoutes } from "../../routes/payroll.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
@@ -346,17 +346,19 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 
 		assert.equal(res.statusCode, 400);
 		const data = JSON.parse(res.body);
-		assert.equal(data.error, "IdempotencyKeyRequired");
+		assert.equal(data.error, "InvalidIdempotencyKey");
 		assert.ok(data.message.includes("Idempotency-Key"));
 	});
 
 	test("12. DEF-PAYROLL-10: Idempotency in_flight conflict returns 409 Retry-After: 1", async () => {
 		const idemKey = generateUuidV7();
-		await db.insert(idempotencyKeys).values({
-			clinicId: ORG_ID,
-			key: idemKey,
-			status: "in_flight",
-			lockedAt: new Date(),
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx.insert(idempotencyKeys).values({
+				clinicId: ORG_ID,
+				key: idemKey,
+				status: "in_flight",
+				lockedAt: new Date(),
+			});
 		});
 
 		const res = await app.inject({
@@ -380,7 +382,9 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 		assert.equal(data.error, "Conflict");
 
 		// Clean up
-		await db.delete(idempotencyKeys).where(eq(idempotencyKeys.key, idemKey));
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.key, idemKey));
+		});
 	});
 
 	test("13. DEF-PAYROLL-11: BOLA-защита: врач со scope own не может закрыть чужую ведомость даже при совпадении doctorId=solo-doctor", async () => {

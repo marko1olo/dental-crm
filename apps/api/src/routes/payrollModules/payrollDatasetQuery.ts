@@ -122,7 +122,13 @@ export async function fetchDoctorPayrollDataset(params: {
 			.from(payments)
 			.leftJoin(
 				patientInvoices,
-				and(eq(payments.documentId, patientInvoices.id), eq(patientInvoices.organizationId, orgId)),
+				and(
+					or(
+						eq(payments.documentId, patientInvoices.id),
+						eq(payments.invoiceId, patientInvoices.id),
+					),
+					eq(patientInvoices.organizationId, orgId),
+				),
 			)
 			.leftJoin(
 				visits,
@@ -169,7 +175,13 @@ export async function fetchDoctorPayrollDataset(params: {
 			.from(payments)
 			.leftJoin(
 				patientInvoices,
-				and(eq(payments.documentId, patientInvoices.id), eq(patientInvoices.organizationId, orgId)),
+				and(
+					or(
+						eq(payments.documentId, patientInvoices.id),
+						eq(payments.invoiceId, patientInvoices.id),
+					),
+					eq(patientInvoices.organizationId, orgId),
+				),
 			)
 			.leftJoin(
 				visits,
@@ -279,7 +291,7 @@ export async function fetchDoctorPayrollDataset(params: {
 					or(
 						sql`EXISTS (SELECT 1 FROM ${patientAbonementUsages} WHERE ${patientAbonementUsages.visitId} = ${visits.id} AND ${patientAbonementUsages.organizationId} = ${orgId} AND ${patientAbonementUsages.doctorUserId} = ${resolvedDocId} AND ${patientAbonementUsages.isReversed} = false)`,
 						sql`EXISTS (SELECT 1 FROM ${treatmentItems} JOIN ${treatmentPlans} ON ${treatmentItems.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE ${treatmentItems.visitId} = ${visits.id} AND ${treatmentItems.organizationId} = ${orgId} AND ${treatmentPlans.doctorId} = ${resolvedDocId} AND ${isNotSandboxTreatmentItemSql()})`,
-						sql`EXISTS (SELECT 1 FROM ${payments} LEFT JOIN ${patientInvoices} ON ${payments.documentId} = ${patientInvoices.id} AND ${patientInvoices.organizationId} = ${orgId} LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id}) AND ${payments.organizationId} = ${orgId} AND ${isIncomePaymentRowSql()} AND ${isNotSandboxPaymentSql()} AND ${payments.paidAt} >= ${fromDate} AND ${payments.paidAt} <= ${toDate} AND ${treatmentPlans.doctorId} = ${resolvedDocId})`,
+						sql`EXISTS (SELECT 1 FROM ${payments} LEFT JOIN ${patientInvoices} ON (${payments.documentId} = ${patientInvoices.id} OR ${payments.invoiceId} = ${patientInvoices.id}) AND ${patientInvoices.organizationId} = ${orgId} LEFT JOIN ${treatmentPlans} ON ${patientInvoices.treatmentPlanId} = ${treatmentPlans.id} AND ${treatmentPlans.organizationId} = ${orgId} WHERE (${payments.visitId} = ${visits.id} OR ${patientInvoices.visitId} = ${visits.id}) AND ${payments.organizationId} = ${orgId} AND ${isIncomePaymentRowSql()} AND ${isNotSandboxPaymentSql()} AND ${payments.paidAt} >= ${fromDate} AND ${payments.paidAt} <= ${toDate} AND ${treatmentPlans.doctorId} = ${resolvedDocId})`,
 					),
 				),
 			);
@@ -337,7 +349,13 @@ export async function fetchDoctorPayrollDataset(params: {
 				.from(payments)
 				.leftJoin(
 					patientInvoices,
-					and(eq(payments.documentId, patientInvoices.id), eq(patientInvoices.organizationId, orgId)),
+					and(
+						or(
+							eq(payments.documentId, patientInvoices.id),
+							eq(payments.invoiceId, patientInvoices.id),
+						),
+						eq(patientInvoices.organizationId, orgId),
+					),
 				)
 				.where(
 					and(
@@ -485,8 +503,8 @@ export async function fetchDoctorPayrollDataset(params: {
 			const currentExactKey = `${fromStr.slice(0, 10)}..${toStr.slice(0, 10)}`;
 			const closedRanges: { start: number; end: number }[] = [];
 			const sortedClosed = [...closedStatements].sort((a, b) => {
-				const endA = parseClosedPeriodRange(a.period)?.end.getTime() ?? new Date(a.createdAt).getTime();
-				const endB = parseClosedPeriodRange(b.period)?.end.getTime() ?? new Date(b.createdAt).getTime();
+				const endA = parseClosedPeriodRange(a.period, clinicTimeZone)?.end.getTime() ?? new Date(a.createdAt).getTime();
+				const endB = parseClosedPeriodRange(b.period, clinicTimeZone)?.end.getTime() ?? new Date(b.createdAt).getTime();
 				if (endB !== endA) return endB - endA;
 				return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 			});
@@ -496,7 +514,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				if (cs.period === currentMonthKey || cs.period === currentExactKey) {
 					continue;
 				}
-				const parsed = parseClosedPeriodRange(cs.period);
+				const parsed = parseClosedPeriodRange(cs.period, clinicTimeZone);
 				if (
 					!foundLatestPrior &&
 					parsed &&

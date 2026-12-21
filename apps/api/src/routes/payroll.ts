@@ -40,7 +40,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 				message: "Не указан идентификатор организации",
 			},
 		},
-		handler: ({ request, reply }) => handleGetDoctorsList(request, reply),
+		handler: ({ tx, request, reply }) => handleGetDoctorsList(request, reply, tx),
 	});
 
 	defineTenantQuery(app, {
@@ -48,7 +48,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/v1/payroll/calculations",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
-		handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply),
+		handler: ({ tx, request, reply }) => getPayrollCalculationsHandler(request, reply, tx),
 	});
 
 	defineTenantMutation(app, {
@@ -57,7 +57,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
-		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
+		handler: ({ tx, request, reply }) => closeSettlementHandler(request, reply, tx),
 	});
 	defineTenantMutation(app, {
 		method: "POST",
@@ -65,7 +65,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
-		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
+		handler: ({ tx, request, reply }) => closeSettlementHandler(request, reply, tx),
 	});
 
 	const reopenPaths = [
@@ -81,14 +81,14 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 			permission: "payroll.read",
 			authOptions: { requireStaffToken: true },
 			idempotency: "optional_header",
-			handler: async ({ idempotencyKey, request, reply }) => {
+			handler: async ({ tx, idempotencyKey, request, reply }) => {
 				const payoutAccess = await requirePayoutAccess(request, reply);
 				if (!payoutAccess) return;
 				const organizationId = payoutAccess.organizationId;
 				if (!organizationId) {
 					return reply.code(403).send({ error: "TenantContextRequired", message: "Требуется контекст организации" });
 				}
-				return reopenSettlementHandler(request, reply, payoutAccess, idempotencyKey);
+				return reopenSettlementHandler(request, reply, payoutAccess, idempotencyKey, tx);
 			},
 		});
 	}
@@ -99,7 +99,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		path: "/api/doctor/my-earnings",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
-		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
+		handler: ({ tx, request, reply }) => handleGetDoctorMyEarnings(request, reply, tx),
 	});
 
 	// Живой счётчик заработка врача за смену (Doctor Today Earnings Hook)
@@ -111,7 +111,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: ({ request, reply }) => handleGetDoctorTodaySummary(request, reply),
+		handler: ({ tx, request, reply }) => handleGetDoctorTodaySummary(request, reply, tx),
 	});
 }
 

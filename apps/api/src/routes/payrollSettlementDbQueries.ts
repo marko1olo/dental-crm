@@ -85,6 +85,7 @@ export async function resolveDoctorUserUuid(
 	doctorIdOrSolo: string,
 	fallbackUserId?: string | null,
 	logger?: FastifyBaseLogger | undefined,
+	externalTx?: TenantDb | undefined,
 ): Promise<string | null> {
 	const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(doctorIdOrSolo);
 	const targetId = (isUuid && doctorIdOrSolo !== "solo-doctor")
@@ -95,19 +96,22 @@ export async function resolveDoctorUserUuid(
 		return null;
 	}
 
+	const queryUser = async (tx: TenantDb) =>
+		tx
+			.select({ id: users.id })
+			.from(users)
+			.where(
+				and(
+					eq(users.id, targetId),
+					eq(users.organizationId, orgId),
+				),
+			)
+			.limit(1);
+
 	try {
-		const docUser = await withTenantReadCtx(orgId, async (tx) => {
-			return await tx
-				.select({ id: users.id })
-				.from(users)
-				.where(
-					and(
-						eq(users.id, targetId),
-						eq(users.organizationId, orgId),
-					),
-				)
-				.limit(1);
-		});
+		const docUser = externalTx
+			? await queryUser(externalTx)
+			: await withTenantReadCtx(orgId, queryUser);
 		return docUser[0]?.id ?? null;
 	} catch (err) {
 		const log = logger ?? createApiLogger("payroll");
@@ -441,8 +445,13 @@ export async function closeSettlementPeriodInDb(
 	return await withTenantWriteCtx(organizationId, executeWithTx);
 }
 
-export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string, periodKey: string) {
-	return await withTenantWriteCtx(orgId, async (tx) => {
+export async function reopenSettlementPeriodInDb(
+	orgId: string,
+	doctorId: string,
+	periodKey: string,
+	externalTx?: TenantDb | undefined,
+) {
+	const executeReopen = async (tx: TenantDb) => {
 		await assertAccountingPeriodOpen(tx, orgId, periodKey);
 
 		// Защита от гонок и параллельного переоткрытия: атомарная блокировка FOR UPDATE (Мандат 8bo)
@@ -600,5 +609,8 @@ export async function reopenSettlementPeriodInDb(orgId: string, doctorId: string
 		}
 
 		return statement;
-	});
+	};
+	return externalTx
+		? await executeReopen(externalTx)
+		: await withTenantWriteCtx(orgId, executeReopen);
 }

@@ -6,7 +6,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { withTenantReadCtx } from "../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import { doctorCommissions, pricelistDoctorPayrolls, users } from "../db/schema.js";
 import {
 	basisPointsFromPercent,
@@ -62,6 +62,7 @@ function addDaysToIsoDate(isoDate: string, deltaDays: number): string {
 export async function handleGetDoctorMyEarnings(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalTx?: TenantDb | undefined,
 ): Promise<void> {
 	const payoutAccess = await requirePayoutAccess(request, reply);
 	if (!payoutAccess) return;
@@ -79,7 +80,13 @@ export async function handleGetDoctorMyEarnings(
 	let rawDocId = q.doctorId || payoutAccess.userId || "";
 
 	if (payoutAccess.scope === "own") {
-		const resolvedTargetId = await resolveDoctorUserUuid(orgId, rawDocId, payoutAccess.userId);
+		const resolvedTargetId = await resolveDoctorUserUuid(
+			orgId,
+			rawDocId,
+			payoutAccess.userId,
+			request.log,
+			externalTx,
+		);
 		if (resolvedTargetId && resolvedTargetId !== payoutAccess.userId) {
 			return reply.code(403).send({
 				error: "PermissionDenied",
@@ -91,19 +98,18 @@ export async function handleGetDoctorMyEarnings(
 		rawDocId = payoutAccess.userId;
 	}
 
-	const resolvedDocId = await resolveDoctorUserUuid(orgId, rawDocId, payoutAccess.userId ?? undefined);
+	const resolvedDocId = await resolveDoctorUserUuid(
+		orgId,
+		rawDocId,
+		payoutAccess.userId ?? undefined,
+		request.log,
+		externalTx,
+	);
 	if (!resolvedDocId) {
 		return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден" });
 	}
 
-	const {
-		fromStr,
-		toStr,
-		docUser,
-		commRecords,
-		pricelistRows,
-		dataset: { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop },
-	} = await withTenantReadCtx(orgId, async (tx) => {
+	const loadEarnings = async (tx: TenantDb) => {
 		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
 		let resolvedFromStr: string;
 		let resolvedToStr: string;
@@ -195,7 +201,18 @@ export async function handleGetDoctorMyEarnings(
 			pricelistRows: prRows,
 			dataset,
 		};
-	});
+	};
+
+	const {
+		fromStr,
+		toStr,
+		docUser,
+		commRecords,
+		pricelistRows,
+		dataset: { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop },
+	} = externalTx
+		? await loadEarnings(externalTx)
+		: await withTenantReadCtx(orgId, loadEarnings);
 
 	const doctorName = docUser?.fullName || "Врач-стоматолог";
 	const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]

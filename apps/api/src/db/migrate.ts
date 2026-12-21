@@ -49,6 +49,24 @@ export function assertExistingDbCanRollForward(maxLedgerNum: number, hasCanonica
 	}
 }
 
+/**
+ * Fail-fast guard after archive catch-up (S1-03):
+ * Even when ledger >= 0204, if drizzle/_archive is missing or incomplete so catch-up
+ * failed to reach SQUASHED_THRESHOLD (0314), never mark 0000_canonical_baseline.sql
+ * as synced silently — that would leave missing tables/columns from 0205..0314.
+ */
+export function assertArchiveCatchUpComplete(
+	maxLedgerNum: number,
+	hasCanonicalBaseline: boolean,
+	isBaselineMarkOnly: boolean,
+): void {
+	if (!hasCanonicalBaseline && !isBaselineMarkOnly && maxLedgerNum < SQUASHED_THRESHOLD) {
+		throw new Error(
+			`[migrate:dual-mode] Catch-up миграций из drizzle/_archive не довёл существующую БД до #${SQUASHED_THRESHOLD} (текущий head: #${maxLedgerNum}) и канонический baseline (${CANONICAL_BASELINE_FILE}) отсутствует. Пометка baseline без недостающих миграций заблокирована во избежание дыр в схеме. Убедитесь, что каталог drizzle/_archive содержит миграции до #${SQUASHED_THRESHOLD}, и повторите db:migrate.`,
+		);
+	}
+}
+
 export interface MigrationFile {
 	name: string;
 	sql: string;
@@ -343,6 +361,12 @@ export async function runMigrations(
 					maxLedgerNum = maxAppliedMigrationNumber(ledger);
 				}
 			}
+
+			assertArchiveCatchUpComplete(
+				maxLedgerNum,
+				ledger.has(CANONICAL_BASELINE_FILE),
+				options.baseline === true,
+			);
 
 			if (!ledger.has(CANONICAL_BASELINE_FILE)) {
 				modeUsed = "existing-compatible";

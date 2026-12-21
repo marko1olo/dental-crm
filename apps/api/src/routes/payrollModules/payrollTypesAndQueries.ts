@@ -160,17 +160,36 @@ export function getTreatmentItemGrossKopecks(t: {
 	return 0;
 }
 
-export function parseClosedPeriodRange(periodStr: string): { start: Date; end: Date } | null {
+export function parseClosedPeriodRange(
+	periodStr: string,
+	timeZone?: string | null,
+): { start: Date; end: Date } | null {
 	if (/^\d{4}-\d{2}$/.test(periodStr)) {
 		const parts = periodStr.split("-");
 		const year = Number(parts[0]);
 		const month = Number(parts[1]);
+		if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+			return null;
+		}
+		const lastDay = String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0");
+		const startIso = `${parts[0]}-${parts[1]}-01`;
+		const endIso = `${parts[0]}-${parts[1]}-${lastDay}`;
+		if (timeZone && timeZone.trim().length > 0) {
+			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(startIso, endIso, timeZone);
+			return { start: fromDate, end: toDate };
+		}
 		const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
 		const end = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
 		return { start, end };
 	}
 	if (/^\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/.test(periodStr)) {
 		const [s, e] = periodStr.split("..");
+		if (s && e && timeZone && timeZone.trim().length > 0) {
+			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(s, e, timeZone);
+			if (!Number.isNaN(fromDate.getTime()) && !Number.isNaN(toDate.getTime())) {
+				return { start: fromDate, end: toDate };
+			}
+		}
 		const start = new Date(`${s}T00:00:00.000Z`);
 		const end = new Date(`${e}T23:59:59.999Z`);
 		if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {

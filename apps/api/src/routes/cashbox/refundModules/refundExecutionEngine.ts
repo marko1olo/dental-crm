@@ -482,19 +482,23 @@ export async function executeCashRefundTransaction(
 
 		// До подтверждения от ККТ номер ФД строго null
 		const refundReceiptNumber = null;
-		const refundMethod = isDepositRefund
+		const isFamilyWalletRefund =
+			isDepositRefund && linkedPayment?.method === "family_wallet";
+		const refundMethod = isFamilyWalletRefund
 			? "family_wallet"
-			: method === "sbp" || (!method && (effectivePayment?.method === "online" || targetBox.type === "sbp"))
-				? "online"
-				: method === "bank_transfer"
-					? "bank_transfer"
-					: method === "card"
-						? "card"
-						: method === "cash"
-							? "cash"
-							: targetBox.isCashless
-								? "card"
-								: effectivePayment?.method || "cash";
+			: isDepositRefund
+				? "other"
+				: method === "sbp" || (!method && (effectivePayment?.method === "online" || targetBox.type === "sbp"))
+					? "online"
+					: method === "bank_transfer"
+						? "bank_transfer"
+						: method === "card"
+							? "card"
+							: method === "cash"
+								? "cash"
+								: targetBox.isCashless
+									? "card"
+									: effectivePayment?.method || "cash";
 		const isCashlessOfd =
 			targetBox.isCashless ||
 			method === "card" ||
@@ -525,6 +529,8 @@ export async function executeCashRefundTransaction(
 					fiscalReceiptIssuedAt: null,
 					fiscalReceipt: {
 						operationType: "income_return",
+						...(isFamilyWalletRefund ? { isFamilyWallet: true } : {}),
+						...(isDepositRefund && !isFamilyWalletRefund ? { isPersonalAdvanceRefund: true } : {}),
 						...(refundedItemIds && refundedItemIds.length > 0 ? { refundedItemIds: [...refundedItemIds] } : {}),
 					},
 					payerFullName: effectivePayment?.payerFullName ?? null,
@@ -610,6 +616,7 @@ export async function executeCashRefundTransaction(
 
 		// При полном возврате по исходному платежу переводим его в status = "refunded" с пометкой refundedInPlace,
 		// чтобы леджер/отчёты по потоку учитывали ровно отрицательную контр-строку без двойного списания.
+		let isFullPaymentRefund = false;
 		if (effectivePayment && effectivePayment.status !== "refunded") {
 			const origFlow = classifyPaymentFlowRecord(effectivePayment, "ledger");
 			const origKop = origFlow.absKopecks;
@@ -641,6 +648,7 @@ export async function executeCashRefundTransaction(
 					cumulativeRefundKop = BigInt(refundKop);
 				}
 				if (cumulativeRefundKop >= origKop) {
+					isFullPaymentRefund = true;
 					await tx
 						.update(payments)
 						.set({
@@ -671,7 +679,10 @@ export async function executeCashRefundTransaction(
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
-						eq(payments.documentId, linkedInvoice.id),
+						or(
+							eq(payments.documentId, linkedInvoice.id),
+							eq(payments.invoiceId, linkedInvoice.id),
+						),
 					),
 				);
 			let totalPaidKop = 0n;
@@ -708,7 +719,7 @@ export async function executeCashRefundTransaction(
 					visitId: linkedPayment?.visitId || linkedInvoice.visitId || null,
 				});
 			}
-		} else if (linkedPayment?.visitId) {
+		} else if (linkedPayment?.visitId && isFullPaymentRefund) {
 			didFullItemRevert = true;
 			await revertTreatmentItemsOnFullRefundTx(tx, orgId, {
 				visitId: linkedPayment.visitId,

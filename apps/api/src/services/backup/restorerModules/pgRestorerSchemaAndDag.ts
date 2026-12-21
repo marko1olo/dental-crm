@@ -275,7 +275,14 @@ export async function clearExistingTenantDataReverseOrder(
 			}
 		}
 	} finally {
-		await pgClient.query("SELECT set_config('app.dente_dr_restore', 'off', true)");
+		try {
+			await pgClient.query("SELECT set_config('app.dente_dr_restore', 'off', true)");
+		} catch (resetErr: unknown) {
+			restorerLogger.debug(
+				{ err: safeLogError(resetErr), expectedOrganizationId },
+				"Не удалось сбросить app.dente_dr_restore в finally (транзакция уже в состоянии ошибки)",
+			);
+		}
 	}
 }
 
