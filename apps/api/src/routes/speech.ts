@@ -524,28 +524,28 @@ const SPEECH_WRITE_PERMISSION = {
 const SPEECH_AUTH_OPTIONS = { allowClinicTokenWithoutStaff: true } as const;
 
 export async function registerSpeechRoutes(app: FastifyInstance) {
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/speech/status",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
 		handler: async () => handleSpeechStatus(),
 	});
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/speech/gateway-health",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
 		handler: async () => handleSpeechGatewayHealth(),
 	});
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/speech/providers/runtime",
 		permission: SPEECH_READ_PERMISSION,
 		authOptions: SPEECH_AUTH_OPTIONS,
 		handler: async () => handleSpeechProvidersRuntime(),
 	});
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/speech/recording-strategy",
 		permission: SPEECH_READ_PERMISSION,

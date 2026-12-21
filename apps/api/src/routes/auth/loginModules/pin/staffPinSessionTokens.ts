@@ -122,7 +122,7 @@ export function handleDemoRoleSwitch(params: {
 }): StaffAuthSuccessResult | null {
 	const { orgId, targetRole, targetUserId } = params;
 
-	if (!demoLoginAllowed() && orgId !== DEMO_SHOWCASE_ORG_ID) {
+	if (!demoLoginAllowed() || orgId !== DEMO_SHOWCASE_ORG_ID) {
 		return null;
 	}
 

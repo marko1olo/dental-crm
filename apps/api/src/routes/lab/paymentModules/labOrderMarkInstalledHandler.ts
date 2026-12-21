@@ -48,9 +48,8 @@ export async function labOrderMarkInstalledHandler(
 			reply,
 			{ anyOf: ["finance.write", "clinical.write"] },
 			{
-				allowClinicTokenWithoutStaff: true,
-				allowAdminSecretBypass: true,
 				requireStaffToken: true,
+				allowClinicTokenWithoutStaff: false,
 			},
 		);
 		if (!principal) return reply;

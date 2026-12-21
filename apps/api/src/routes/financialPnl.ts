@@ -134,7 +134,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowAdminSecretBypass: true,
 			allowClinicTokenWithoutStaff: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request: req, reply }) => {
 			const parsed = pnlQuerySchema.safeParse(req.query);

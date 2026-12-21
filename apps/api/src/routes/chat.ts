@@ -28,7 +28,6 @@ const CHAT_AUTH = {
 
 const CHAT_READ_AUTH = {
 	...CHAT_AUTH,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 export async function registerChatRoutes(app: FastifyInstance) {

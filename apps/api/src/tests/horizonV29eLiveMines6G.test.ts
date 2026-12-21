@@ -218,6 +218,7 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 			(err: unknown) => err instanceof AiByokKeyRequiredError && err.statusCode === 402,
 		);
 
+		await setSettingNoClear("ai.privacy.compliance_mode", "anonymized_cloud");
 		await setSettingNoClear("ai.llm.routing_mode", "custom_byok");
 		await setSettingNoClear("ai.llm.monthly_token_budget", 100_000);
 		let platformKeyUsed = false;

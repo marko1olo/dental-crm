@@ -10,7 +10,6 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../core/routeFactories.js";
-import { unguardedBypassAllowed } from "../security/bypass.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 import {
 	getTeethCatalogHandler,
@@ -23,14 +22,13 @@ import { handleGetOutpatientTemplates } from "./outpatient/outpatientTemplatesHa
 import { getVerifyQueueHandler } from "./outpatient/outpatientVerifyQueueHandler.js";
 import { updateVerificationStatusHandler } from "./outpatient/outpatientVerifyStatusHandler.js";
 
-const OUTPATIENT_AUTH = {
+const OUTPATIENT_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
-const OUTPATIENT_READ_AUTH = {
-	...OUTPATIENT_AUTH,
-	allowUnverifiedHeaderRead: true,
+const OUTPATIENT_MUTATION_AUTH = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export async function registerOutpatientRoutes(app: FastifyInstance): Promise<void> {
@@ -93,9 +91,7 @@ export async function registerOutpatientRoutes(app: FastifyInstance): Promise<vo
 					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
 					isMedicalWorker: principal.isMedicalWorker,
 				});
-				const allowUnguarded =
-					rawRole === null && unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS");
-				if (!evalAccess.hasClinicalAccess && !allowUnguarded) {
+				if (!evalAccess.hasClinicalAccess) {
 					reply.code(403).send({
 						error: "PermissionDenied",
 						permission: "clinical.outpatient.verify",
@@ -107,7 +103,7 @@ export async function registerOutpatientRoutes(app: FastifyInstance): Promise<vo
 				return true;
 			},
 		},
-		authOptions: OUTPATIENT_AUTH,
+		authOptions: OUTPATIENT_MUTATION_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async (ctx) => updateVerificationStatusHandler(ctx),
 	});

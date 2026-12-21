@@ -20,7 +20,6 @@ export async function registerCohortRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowAdminSecretBypass: true,
 			allowClinicTokenWithoutStaff: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {

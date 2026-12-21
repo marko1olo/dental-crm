@@ -225,7 +225,6 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const [config] = await tx
@@ -365,7 +364,6 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const [config] = await tx

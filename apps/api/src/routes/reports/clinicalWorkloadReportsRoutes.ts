@@ -17,7 +17,6 @@ import { withTenantReportScope } from "./reportsShared.js";
 const REPORT_ANALYTICS_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 export async function registerClinicalWorkloadReportsRoutes(app: FastifyInstance) {

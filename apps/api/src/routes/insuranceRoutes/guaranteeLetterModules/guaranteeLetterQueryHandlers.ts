@@ -23,7 +23,6 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: false,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		query: async ({ tx, principal, request, reply }) => {
 			const orgId = principal.organizationId;
@@ -75,7 +74,6 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: false,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		paramsSchema: guaranteeLetterParamsSchema,
 		validationErrorCode: "ValidationError",

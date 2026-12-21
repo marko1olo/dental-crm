@@ -294,7 +294,6 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 			missingAuthMessage: CLINIC_UNKNOWN_LOAD_MESSAGE,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {

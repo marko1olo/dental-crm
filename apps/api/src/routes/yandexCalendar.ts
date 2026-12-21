@@ -304,7 +304,6 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 		permission: "schedule.read",
 		authOptions: {
 			requireStaffToken: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ request, reply }) => {
 			try {
@@ -405,7 +404,6 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 		permission: "schedule.read",
 		authOptions: {
 			requireStaffToken: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {
@@ -521,7 +519,6 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 		permission: "schedule.read",
 		authOptions: {
 			requireStaffToken: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		paramsSchema: doctorIdOptionalParamsSchema,
 		handler: async ({ tx, principal, organizationId: orgId, params, request, reply }) => {

@@ -10,7 +10,7 @@ import {
 	modelManifestSyncRequestSchema,
 	onDeviceSttDownloadRequestSchema,
 } from "@dental/shared";
-import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
+import { defineStreamRoute } from "../core/routeFactories.js";
 import {
 	getLiveModelAvailabilityReport,
 	getSanitizedActiveModelManifest,
@@ -27,7 +27,7 @@ import {
 export async function registerAiModelsSyncRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/ai/models/availability",
 		permission: "agent.read",
@@ -42,7 +42,7 @@ export async function registerAiModelsSyncRoutes(
 		},
 	});
 
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/ai/model-manifest",
 		permission: "agent.read",
@@ -94,7 +94,7 @@ export async function registerAiModelsSyncRoutes(
 		},
 	});
 
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/speech/on-device/status",
 		permission: "agent.read",

@@ -43,12 +43,10 @@ function sendAiRecognitionScopeError(
 
 const AI_RECOGNITION_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const AI_RECOGNITION_READ_AUTH = {
 	...AI_RECOGNITION_AUTH,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 export async function registerRecognitionRoutes(app: FastifyInstance): Promise<void> {

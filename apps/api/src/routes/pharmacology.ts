@@ -303,7 +303,6 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		paramsSchema: prescriptionPatientParamsSchema,
 		handler: async ({ tx, organizationId: orgId, params, reply }) => {

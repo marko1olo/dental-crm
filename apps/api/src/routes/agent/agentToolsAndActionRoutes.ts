@@ -6,7 +6,7 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
 import {
 	getDentalTools,
@@ -65,7 +65,7 @@ export async function registerAgentToolsAndActionRoutes(
 	server: FastifyInstance,
 ): Promise<void> {
 	// ─── GET /api/agent/tools ──────────────────────────────────────────────────
-	defineTenantQuery(server, {
+	defineStreamRoute(server, {
 		method: "GET",
 		path: "/api/agent/tools",
 		permission: "agent.read",

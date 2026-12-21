@@ -188,7 +188,6 @@ const MARKETING_WRITE_AUTH = {
 
 const MARKETING_READ_AUTH = {
 	...MARKETING_WRITE_AUTH,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 export async function registerMarketingRoutes(app: FastifyInstance) {

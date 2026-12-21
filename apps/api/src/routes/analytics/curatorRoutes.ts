@@ -22,7 +22,6 @@ export async function registerCuratorRoutes(app: FastifyInstance) {
 		},
 		authOptions: {
 			...CURATOR_AUTH_OPTIONS,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			try {

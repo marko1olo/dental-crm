@@ -539,7 +539,6 @@ export async function registerMdlpRoutes(
 	const mdlpReadAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
 		allowAdminSecretBypass: true,
-		allowUnverifiedHeaderRead: true,
 	} as const;
 	const mdlpWriteAuthOptions = {
 		allowClinicTokenWithoutStaff: true,

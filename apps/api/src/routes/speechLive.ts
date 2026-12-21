@@ -45,7 +45,11 @@ import {
 import { getProviderKeyPoolSummary } from "../speech/keyPool.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { authTokenSecret } from "../security/authSecret.js";
-import { getRequestIdentity, resolveIdentityFromTokens } from "../security/identity.js";
+import {
+	getRequestIdentity,
+	isStaffSessionActive,
+	resolveIdentityFromTokens,
+} from "../security/identity.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
@@ -86,6 +90,7 @@ interface VerifiedWsSession {
 	readonly organizationId: string;
 	readonly userId: string | null;
 	readonly role: string;
+	readonly sessionId?: string | null | undefined;
 }
 
 const WS_TICKET_TTL_SECONDS = 60;
@@ -120,6 +125,7 @@ function verifySpeechWsTicket(ticket: unknown): VerifiedWsSession | null {
 		organizationId: payload.organizationId,
 		userId: typeof payload.userId === "string" ? payload.userId : null,
 		role: typeof payload.role === "string" ? payload.role : "staff",
+		sessionId: typeof payload.sessionId === "string" ? payload.sessionId : null,
 	};
 }
 
@@ -149,6 +155,7 @@ function resolveInitialWsSession(request: FastifyRequest): VerifiedWsSession | n
 			organizationId: identity.organizationId,
 			userId: identity.userId,
 			role: identity.role ?? "staff",
+			sessionId: identity.sessionId,
 		};
 	}
 
@@ -222,7 +229,11 @@ export async function registerSpeechLiveRoutes(
 		reply,
 	}: {
 		organizationId: string | null;
-		principal: { userId: string | null; role: string } | null;
+		principal: {
+			userId: string | null;
+			role: string;
+			sessionId?: string | null | undefined;
+		} | null;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
@@ -317,6 +328,7 @@ export async function registerSpeechLiveRoutes(
 				organizationId,
 				userId: principal?.userId ?? null,
 				role: principal?.role ?? "staff",
+				...(principal?.sessionId ? { sessionId: principal.sessionId } : {}),
 			},
 			secret,
 			WS_TICKET_TTL_SECONDS,
@@ -425,6 +437,19 @@ export async function registerSpeechLiveRoutes(
 			) => {
 				if (bridge || bridgeStarting || clientClosed) return;
 				bridgeStarting = true;
+				if (session.userId) {
+					const staffSessionActive = await isStaffSessionActive(
+						request,
+						session.organizationId,
+						session.userId,
+						session.sessionId ?? null,
+					);
+					if (!staffSessionActive) {
+						bridgeStarting = false;
+						rejectUnauthorized("revoked_staff_session");
+						return;
+					}
+				}
 				const specialty = overrides?.specialty ?? baseSpecialty;
 				const sampleRate = overrides?.sampleRate ?? baseSampleRate;
 				const customTerms = overrides?.customTerms ?? baseCustomTerms;
@@ -697,6 +722,7 @@ export async function registerSpeechLiveRoutes(
 									organizationId: tokenIdentity.organizationId,
 									userId: tokenIdentity.userId,
 									role: tokenIdentity.role ?? "staff",
+									sessionId: tokenIdentity.sessionId,
 								};
 							}
 						}

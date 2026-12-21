@@ -1,11 +1,12 @@
 import {
+	canManageStaffAuthority,
 	checkStaffDuplicates,
 	evaluatePasswordEntropy,
 	type StaffMemberSearchCandidate,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineTenantQuery } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
 import { assembleStaffProfile, extractHrProfile } from "./staffHelpers.js";
 import { evaluatePasswordBodySchema, staffCandidateSchema } from "./staffSchemas.js";
@@ -19,14 +20,17 @@ const STAFF_QUERY_PERMISSION = {
 
 const STAFF_QUERY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
-	allowUnverifiedHeaderRead: true,
 	missingAuthCode: "Unauthorized",
 } as const;
 
 const STAFF_QUERY_POST_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	missingAuthCode: "Unauthorized",
+} as const;
+
+const STAFF_SESSIONS_READ_AUTH = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 	missingAuthCode: "Unauthorized",
 } as const;
 
@@ -197,7 +201,7 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 	/**
 	 * POST /api/staff/evaluate-password — Оценка энтропии и стойкости пароля
 	 */
-	defineTenantQuery(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/staff/evaluate-password",
 		permission: STAFF_QUERY_PERMISSION,
@@ -223,8 +227,8 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/staff/:staffId/sessions",
 		permission: STAFF_QUERY_PERMISSION,
-		authOptions: STAFF_QUERY_READ_AUTH,
-		handler: async ({ organizationId: orgId, tx, request, reply }) => {
+		authOptions: STAFF_SESSIONS_READ_AUTH,
+		handler: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const rawStaffId =
 				typeof request.params === "object" && request.params !== null && "staffId" in request.params
 					? Reflect.get(request.params, "staffId")
@@ -235,6 +239,17 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 				return {
 					error: "ValidationError",
 					message: "Некорректный идентификатор сотрудника.",
+				};
+			}
+
+			const isSelf = principal.userId === staffId;
+			const canInspectOthers =
+				principal.role === "owner" || canManageStaffAuthority(principal.role);
+			if (!isSelf && !canInspectOthers) {
+				reply.code(403);
+				return {
+					error: "PermissionDenied",
+					message: "Просмотр активных сессий других сотрудников доступен только руководителю.",
 				};
 			}
 
@@ -278,14 +293,6 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 						eq(schema.singleSessionEnforcements.organizationId, orgId),
 					),
 				);
-
-			if (!user) {
-				reply.code(404);
-				return {
-					error: "StaffNotFound",
-					message: "Сотрудник не найден.",
-				};
-			}
 
 			const activeSessions: StaffSessionTelemetry[] = liveEnforcements.map((s) => ({
 				sessionId: s.activeSessionToken || s.id,

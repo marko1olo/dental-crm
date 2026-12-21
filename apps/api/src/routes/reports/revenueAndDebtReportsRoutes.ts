@@ -25,7 +25,6 @@ import {
 const EXECUTIVE_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const executivePermission = {

@@ -41,7 +41,6 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 	const bundleAuthRead = {
 		allowClinicTokenWithoutStaff: true,
 		allowAdminSecretBypass: true,
-		allowUnverifiedHeaderRead: true,
 	} as const;
 
 	const bundleAuthWrite = {

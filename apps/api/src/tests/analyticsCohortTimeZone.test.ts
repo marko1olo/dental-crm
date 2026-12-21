@@ -5,9 +5,12 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { clinics, organizations, patients, payments } from "../db/schema.js";
 import { RU_MONTHS, registerAnalyticsRoutes } from "../routes/analytics.js";
+import { authTokenSecret } from "../security/authSecret.js";
+import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
 import { runBiAnalyticsAggregation } from "../scripts/cronAnalyticsWorker.js";
 import { computeBiAnalyticsSnapshots } from "../services/biAnalyticsWorker.js";
 import { currentMonthPeriod } from "../services/reports/managerReports.js";
+import { signToken } from "../utils/cryptoHelper.js";
 import { withFixtureTenant } from "./support/fixtureOrganizations.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
@@ -52,7 +55,13 @@ const UNKNOWN_ZONE = "Europe/Nowhereland";
 /** Пояс, к которому фикстура возвращается: тот же, что у фикстур отчётов. */
 const RESTORED_ZONE = "Europe/Moscow";
 
-const ORG_HEADERS = { "x-organization-id": ORG_ID };
+const ORG_HEADERS = {
+	[CLINIC_TOKEN_HEADER]: signToken(
+		{ organizationId: ORG_ID },
+		authTokenSecret(),
+		3600,
+	),
+};
 const REVENUE_RUB = 12_345;
 
 function isMissingDatabase(error: unknown): boolean {

@@ -305,6 +305,10 @@ export class AgentRouterClient {
 
 		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
 		const ownsGuard = !params.preparedGuard;
+		const guardBaseUrl =
+			rfProviderKind && !params.baseUrl && !params.enforceSealedRelay
+				? undefined
+				: effectiveBaseUrl;
 		const guard =
 			params.preparedGuard ??
 			(await this.prepareGuardFn({
@@ -312,7 +316,7 @@ export class AgentRouterClient {
 				userId: params.userId,
 				provider: params.provider ?? rfProviderKind ?? undefined,
 				model: targetModel,
-				baseUrl: effectiveBaseUrl,
+				baseUrl: guardBaseUrl,
 				feature: params.feature,
 				privacyModeOverride: params.privacyMode,
 				isByok: params.isByok || hasByokKey,
@@ -713,6 +717,10 @@ export class AgentRouterClient {
 
 		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
 		const ownsGuard = !params.preparedGuard;
+		const guardBaseUrl =
+			rfProviderKind && !params.baseUrl && !params.enforceSealedRelay
+				? undefined
+				: effectiveBaseUrl;
 		const guard =
 			params.preparedGuard ??
 			(await this.prepareGuardFn({
@@ -720,7 +728,7 @@ export class AgentRouterClient {
 				userId: params.userId,
 				provider: params.provider ?? rfProviderKind ?? undefined,
 				model: targetModel,
-				baseUrl: effectiveBaseUrl,
+				baseUrl: guardBaseUrl,
 				feature: params.feature,
 				privacyModeOverride: params.privacyMode,
 				isByok: params.isByok || hasByokKey,

@@ -18,6 +18,7 @@ const DADATA_ADDRESS_PERMISSION = {
 			const evalAccess = evaluateClinicalAccess(staffRole, {
 				clinicalRole: principal.clinicalRole ?? null,
 				canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal.isMedicalWorker,
 			});
 			if (!evalAccess.hasClinicalAccess) {
 				reply.code(403).send({
@@ -45,8 +46,6 @@ export async function registerDadataLandingIntegrationRoutes(app: FastifyInstanc
 		permission: DADATA_ADDRESS_PERMISSION,
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ organizationId, tx, request, reply }) => {
 			try {
@@ -97,8 +96,6 @@ export async function registerDadataLandingIntegrationRoutes(app: FastifyInstanc
 		permission: DADATA_ADDRESS_PERMISSION,
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ organizationId, tx, request, reply }) => {
 			try {

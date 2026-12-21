@@ -31,9 +31,8 @@ export async function labOrderPayHandler(
 			reply,
 			{ anyOf: ["finance.write", "clinical.write"] },
 			{
-				allowClinicTokenWithoutStaff: true,
-				allowAdminSecretBypass: true,
 				requireStaffToken: true,
+				allowClinicTokenWithoutStaff: false,
 			},
 		);
 		if (!principal) return reply;
@@ -114,7 +113,7 @@ export async function labOrderPayHandler(
 	}
 
 	const payloadData = {
-		message: `Оплата наряда ЗТЛ на сумму ${kopecksToNumericString(Number(result.operation.amountKopecks ?? 0))} ₽ успешно проведена по статье 11.`,
+		message: `Оплата наряда ЗТЛ на сумму ${kopecksToNumericString(Number(result.operation.amountKopecks ?? 0))} ₽ проведена по статье 11.`,
 		cashOperation: {
 			...result.operation,
 			amountKopecks: result.amountKopecks,

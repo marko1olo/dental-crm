@@ -289,7 +289,6 @@ async function handlePostPatientAttachments(ctx: {
 const PATIENT_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const PATIENT_WRITE_AUTH_OPTIONS = {

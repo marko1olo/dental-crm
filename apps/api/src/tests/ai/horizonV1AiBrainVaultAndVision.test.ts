@@ -71,6 +71,7 @@ import {
 	selectProviderKey,
 } from "../../speech/keyPool.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
 
 describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters & Vision", () => {
 	const orgId = "71717171-7171-4171-8171-717171717171";
@@ -150,28 +151,7 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 	after(async () => {
 		mock.restoreAll();
 		await server.close();
-		await withSuperuserBypass(async (tx) => {
-			await tx
-				.delete(radiologyAiFindings)
-				.where(eq(radiologyAiFindings.organizationId, orgId));
-			await tx
-				.delete(imagingAnnotations)
-				.where(eq(imagingAnnotations.organizationId, orgId));
-			await tx
-				.delete(imagingStudies)
-				.where(eq(imagingStudies.organizationId, orgId));
-			await tx.delete(patients).where(eq(patients.organizationId, orgId));
-			await tx
-				.delete(doctorPreferences)
-				.where(eq(doctorPreferences.organizationId, orgId));
-			await tx
-				.delete(clinicEncryptedSecrets)
-				.where(eq(clinicEncryptedSecrets.organizationId, orgId));
-			await tx.delete(users).where(eq(users.organizationId, orgId));
-			await tx
-				.delete(organizations)
-				.where(inArray(organizations.id, [orgId]));
-		});
+		await purgeFixtureOrganizations([orgId]);
 	});
 
 	it("1. Reversible 152-ФЗ scrubbing for known/short patient names, YYYY-MM-DD DOB & SSE split restoration", async () => {

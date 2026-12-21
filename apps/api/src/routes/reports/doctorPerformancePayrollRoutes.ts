@@ -36,7 +36,6 @@ export type DoctorPayrollReportQuery = z.infer<typeof doctorPayrollReportQuerySc
 const REPORT_ANALYTICS_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 export async function registerDoctorPerformancePayrollRoutes(app: FastifyInstance) {

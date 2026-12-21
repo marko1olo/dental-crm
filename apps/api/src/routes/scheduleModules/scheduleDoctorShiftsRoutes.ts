@@ -98,7 +98,6 @@ const SCHEDULE_SHIFT_WRITE_AUTH = {
 
 const SCHEDULE_SHIFT_READ_AUTH = {
 	...SCHEDULE_SHIFT_WRITE_AUTH,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const SCHEDULE_SHIFT_READ_PERMISSION = {

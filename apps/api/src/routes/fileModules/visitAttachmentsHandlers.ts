@@ -44,7 +44,6 @@ export function registerVisitAttachmentsRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		paramsSchema: visitAttachmentParamsSchema,
 		handler: async ({ organizationId, principal, runReadTx, params, request, reply }) => {

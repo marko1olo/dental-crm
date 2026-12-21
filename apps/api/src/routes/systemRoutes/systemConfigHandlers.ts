@@ -46,7 +46,6 @@ export function registerSystemConfigRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async () => buildLocalBridgeUsePlans(),
 	});

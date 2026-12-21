@@ -25,7 +25,10 @@ import {
 } from "../../services/reports/managerReports/timezone.js";
 import { resolveSealedAiGatewayRoute } from "../modelManifestV2.js";
 import { estimateAiCostKopecks, recordAiUsage } from "./../privacy/aiQuotaService.js";
-import { resolveClinicAiPrivacyPolicy } from "./../privacy/aiPrivacyFirewall.js";
+import {
+	AiPrivacyBlockedError,
+	resolveClinicAiPrivacyPolicy,
+} from "./../privacy/aiPrivacyFirewall.js";
 
 export class ScheduledTaskValidationError extends Error {
 	readonly statusCode: number;
@@ -513,12 +516,17 @@ export async function executeScheduledTaskNow(input: {
 	// Gate 4: Execute analysis STRICTLY outside any PG transaction
 	try {
 		const privacy = await resolveClinicAiPrivacyPolicy(input.organizationId);
+		if (privacy.privacyMode === "disabled") {
+			throw new AiPrivacyBlockedError(
+				"AI_PRIVACY_DISABLED",
+				"Выполнение фоновой ИИ-задачи заблокировано политикой клиники (режим: disabled).",
+				"disabled",
+				"scheduled_task",
+			);
+		}
 		const route = resolveSealedAiGatewayRoute({
 			slot: "chairside_fast",
-			privacyMode:
-				privacy.privacyMode === "disabled"
-					? "anonymized_cloud"
-					: privacy.privacyMode,
+			privacyMode: privacy.privacyMode,
 			routingMode: privacy.routingMode,
 		});
 

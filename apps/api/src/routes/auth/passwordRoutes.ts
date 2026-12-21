@@ -10,6 +10,7 @@ import {
 import {
 	ADMIN_ROLES,
 	getRequestIdentity,
+	isStaffSessionActive,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
 import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
@@ -52,7 +53,8 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			const rawBody = authBodyRecord(request.body);
 
 			const identity = getRequestIdentity(request);
-			const isOrgAdmin =
+			const isOrgAdminCandidate =
+				identity.verified &&
 				!!identity.organizationId &&
 				!!identity.userId &&
 				ADMIN_ROLES.some(
@@ -63,6 +65,25 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			const hasValidSetupKey =
 				!!setupKey &&
 				timingSafeSecretEqual(authAdminKeyFromRecord(rawBody), setupKey);
+
+			let isOrgAdmin = false;
+			if (isOrgAdminCandidate && identity.organizationId && identity.userId) {
+				const sessionActive = await isStaffSessionActive(
+					request,
+					identity.organizationId,
+					identity.userId,
+					identity.sessionId,
+				);
+				if (sessionActive) {
+					isOrgAdmin = true;
+				} else if (!hasValidSetupKey) {
+					return reply.code(401).send({
+						error: "invalid_session",
+						message:
+							"Выполнен вход с другого устройства. Текущая сессия завершена.",
+					});
+				}
+			}
 
 			if (!isOrgAdmin && !hasValidSetupKey) {
 				await authFailureDelay();
@@ -171,7 +192,8 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			const rawBody = authBodyRecord(request.body);
 
 			const identity = getRequestIdentity(request);
-			const isOrgAdmin =
+			const isOrgAdminCandidate =
+				identity.verified &&
 				!!identity.organizationId &&
 				!!identity.userId &&
 				ADMIN_ROLES.some(
@@ -182,6 +204,25 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			const hasValidSetupKey =
 				!!setupKey &&
 				timingSafeSecretEqual(authAdminKeyFromRecord(rawBody), setupKey);
+
+			let isOrgAdmin = false;
+			if (isOrgAdminCandidate && identity.organizationId && identity.userId) {
+				const sessionActive = await isStaffSessionActive(
+					request,
+					identity.organizationId,
+					identity.userId,
+					identity.sessionId,
+				);
+				if (sessionActive) {
+					isOrgAdmin = true;
+				} else if (!hasValidSetupKey) {
+					return reply.code(401).send({
+						error: "invalid_session",
+						message:
+							"Выполнен вход с другого устройства. Текущая сессия завершена.",
+					});
+				}
+			}
 
 			if (!isOrgAdmin && !hasValidSetupKey) {
 				await authFailureDelay();
@@ -424,7 +465,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				});
 			});
 
-			return reply.send({ ok: true, message: "Пароль успешно изменен." });
+			return reply.send({ ok: true, message: "Пароль изменен." });
 		},
 	});
 
@@ -534,7 +575,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				});
 			});
 
-			return reply.send({ ok: true, message: "PIN-код успешно изменен." });
+			return reply.send({ ok: true, message: "PIN-код изменен." });
 		},
 	});
 }

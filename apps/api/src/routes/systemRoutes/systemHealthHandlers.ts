@@ -394,8 +394,6 @@ export function registerSystemHealthRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.read", "settings.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async () => buildLocalBridgeReadiness(),
 	});

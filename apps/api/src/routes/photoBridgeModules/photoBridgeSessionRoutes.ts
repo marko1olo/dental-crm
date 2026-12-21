@@ -224,7 +224,6 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ organizationId: orgId, request, reply }) => {
 			const paramParse = tokenParamSchema.safeParse(request.params);

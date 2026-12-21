@@ -147,12 +147,14 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		byKey.set(row.settingKey, row.valueJson);
 	}
 
+	// Fail-closed 152-FZ default (S3-09): unconfigured clinics stay strictly in RF/local contour
+	// until an owner explicitly opts into anonymized_cloud.
 	let privacyMode: AiPrivacyMode =
-		effectiveOverride ?? envDefault ?? "anonymized_cloud";
+		effectiveOverride ?? envDefault ?? "rf_only";
 	if (!effectiveOverride) {
 		const canonical = normalizeAiPrivacyMode(byKey.get("ai.privacy.compliance_mode"));
 		const legacy = normalizeAiPrivacyMode(byKey.get("clinic.aiPrivacyMode"));
-		privacyMode = canonical ?? legacy ?? envDefault ?? "anonymized_cloud";
+		privacyMode = canonical ?? legacy ?? envDefault ?? "rf_only";
 	}
 
 	let maskPatientPhi = true;
@@ -171,8 +173,10 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		routingMode = "custom_byok";
 	}
 
+	// Raw audio cannot be text-pseudonymized before leaving RF; default to on-device local STT
+	// and never recommend foreign gemini_live under rf_only/disabled.
 	let preferredSttProvider: ResolvedAiPrivacyPolicy["preferredSttProvider"] =
-		"gemini_live";
+		"whisper_local";
 	const sttRaw = byKey.get("ai.voice.stt_provider");
 	if (
 		sttRaw === "gemini_live" ||
@@ -181,6 +185,12 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		sttRaw === "browser_fallback"
 	) {
 		preferredSttProvider = sttRaw;
+	}
+	if (
+		(privacyMode === "rf_only" || privacyMode === "disabled") &&
+		preferredSttProvider === "gemini_live"
+	) {
+		preferredSttProvider = "whisper_local";
 	}
 
 	return {
@@ -215,12 +225,12 @@ export async function resolveClinicAiPrivacyPolicy(
 	}
 
 	const privacyMode: AiPrivacyMode =
-		effectiveOverride ?? envDefault ?? "anonymized_cloud";
+		effectiveOverride ?? envDefault ?? "rf_only";
 	return {
 		privacyMode,
 		maskPatientPhi: true,
 		routingMode: ctx?.isByok ? "custom_byok" : "server_managed",
-		preferredSttProvider: "gemini_live",
+		preferredSttProvider: "whisper_local",
 	};
 }
 

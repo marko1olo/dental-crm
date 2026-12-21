@@ -6,9 +6,10 @@
  */
 
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { verifyActiveStaffSession } from "../../../security/identity.js";
+import { verifyTokenWithKeyRing } from "../../../security/keyRing.js";
 import { resetRateLimit } from "../../../security/rateLimit.js";
-import { verifyToken } from "../../../utils/cryptoHelper.js";
-import { authFailureDelay, demoLoginAllowed, parseAuthPayload, TOKEN_SECRET } from "../tokenHelpers.js";
+import { authFailureDelay, demoLoginAllowed, parseAuthPayload } from "../tokenHelpers.js";
 import {
 	getStaffPinRateLimitKey,
 	recordStaffPinFailure,
@@ -140,15 +141,32 @@ export async function handleStaffSwitchRole(
 		if (demoResult) return reply.send(demoResult);
 	}
 
-	const staffPayload = verifyToken(staffToken, TOKEN_SECRET());
-	if (!staffPayload || staffPayload.organizationId !== orgId) {
+	const staffPayload = verifyTokenWithKeyRing(staffToken);
+	const callerUserId =
+		staffPayload && typeof staffPayload.userId === "string"
+			? staffPayload.userId
+			: null;
+	if (!staffPayload || staffPayload.organizationId !== orgId || !callerUserId) {
 		return reply.code(401).send({
 			error: "InvalidSession",
 			message: "Сессия сотрудника недействительна.",
 		});
 	}
 
-	const activeUserId = targetUserId || (staffPayload.userId as string);
+	const callerSessionId =
+		typeof staffPayload.sessionId === "string" ? staffPayload.sessionId : null;
+	const callerSessionActive = await verifyActiveStaffSession(
+		request,
+		reply,
+		orgId,
+		callerUserId,
+		callerSessionId,
+	);
+	if (!callerSessionActive) {
+		return;
+	}
+
+	const activeUserId = targetUserId || callerUserId;
 	const dbUser = await findStaffUserById(orgId, activeUserId, request.log);
 	if (!dbUser) {
 		return reply.code(404).send({
@@ -157,7 +175,6 @@ export async function handleStaffSwitchRole(
 		});
 	}
 
-	const callerUserId = typeof staffPayload.userId === "string" ? staffPayload.userId : null;
 	const validation = await validateRoleSwitchPin({
 		orgId,
 		dbUser,

@@ -49,7 +49,6 @@ export const dropoutRecallBodySchema = z.object({
 const TREATMENT_PLAN_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const TREATMENT_PLAN_WRITE_PERMISSION = {

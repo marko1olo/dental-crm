@@ -27,7 +27,6 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ request, reply, runReadTx, runWriteTx }) => {
 			// БЫЛО: без токена orgId молча становился "00000000-...-0001", и любой

@@ -311,6 +311,7 @@ export async function runLocalSpeechBridgeProbe(
 		() => controller.abort(),
 		localSpeechProbeTimeoutMs(),
 	);
+	timeout.unref();
 	const startedAt = Date.now();
 	try {
 		const response = await fetch(url, {

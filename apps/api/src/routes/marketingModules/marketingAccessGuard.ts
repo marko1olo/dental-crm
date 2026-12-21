@@ -86,7 +86,6 @@ export async function requireMarketingReadAccess(
 		{
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 	);
 	return principal?.organizationId ?? null;

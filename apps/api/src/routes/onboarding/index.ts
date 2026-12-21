@@ -49,7 +49,6 @@ const ONBOARDING_AUTH = {
 
 const ONBOARDING_READ_AUTH = {
 	...ONBOARDING_AUTH,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const ONBOARDING_READ_PERMISSION = {

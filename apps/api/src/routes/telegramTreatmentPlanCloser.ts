@@ -64,7 +64,6 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 

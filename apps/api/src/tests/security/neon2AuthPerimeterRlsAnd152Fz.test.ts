@@ -1,0 +1,704 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, describe, it } from "node:test";
+import { eq, sql } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import {
+	AiPrivacyBlockedError,
+	AiPrivacySession,
+	resolveClinicAiPrivacyPolicy,
+	runWithAiPrivacyContext,
+} from "../../ai/privacy/index.js";
+import { AgentRouterClient } from "../../ai/router/agentRouterCore.js";
+import {
+	withSuperuserBypass,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../db/rls.js";
+import {
+	clinics,
+	organizations,
+	outpatientVerifications,
+	patients,
+	users,
+	visits,
+} from "../../db/schema.js";
+import { registerAgentRoutes } from "../../routes/agentRoutes.js";
+import { registerAiModelsSyncRoutes } from "../../routes/aiModelsSyncRoutes.js";
+import { registerAnalyticsRoutes } from "../../routes/analytics.js";
+import { registerAuthRoutes } from "../../routes/auth.js";
+import { handleDemoRoleSwitch } from "../../routes/auth/loginModules/pin/staffPinSessionTokens.js";
+import { registerFinancialPnlRoutes } from "../../routes/financialPnl.js";
+import { registerDadataLandingIntegrationRoutes } from "../../routes/integrations/dadataLandingIntegrationRoutes.js";
+import { registerDiagnocatRoutes } from "../../routes/integrations/diagnocat.js";
+import { registerOutpatientRoutes } from "../../routes/outpatient.js";
+import { registerSpeechRoutes } from "../../routes/speech.js";
+import { registerStaffRoutes } from "../../routes/staff.js";
+import { registerRecognitionRoutes } from "../../routes/ai/recognitionRoutes.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { DEMO_SHOWCASE_ORG_ID } from "../../services/demo/deepDemoSeeder.js";
+import { issueStaffSession, revokeAllStaffSessionsForUser } from "../../security/staffSessionService.js";
+import { transcribeGeminiBatch } from "../../speech/geminiBatchTranscribe.js";
+import { hashCredential, signToken } from "../../utils/cryptoHelper.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
+
+const NS = `neon2-auth-rls-152fz-${randomUUID()}`;
+const ORG_A = fixtureUuid(NS, 1);
+const ORG_B = fixtureUuid(NS, 2);
+
+const OWNER_SOLO_A = fixtureUuid(NS, 11);
+const OWNER_INVESTOR_A = fixtureUuid(NS, 12);
+const DOCTOR_A = fixtureUuid(NS, 13);
+const REGISTRAR_A = fixtureUuid(NS, 14);
+const OWNER_B = fixtureUuid(NS, 15);
+
+const PATIENT_A = fixtureUuid(NS, 21);
+const PATIENT_B = fixtureUuid(NS, 22);
+const VISIT_A = fixtureUuid(NS, 31);
+const VERIF_A = fixtureUuid(NS, 41);
+
+const memoryResponseSchema = z.object({
+	memoryFacts: z.array(z.unknown()),
+});
+const onDeviceStatusSchema = z.object({
+	ok: z.literal(true),
+	status: z.object({
+		models: z.array(z.unknown()),
+	}),
+});
+const gatewayHealthSchema = z.object({
+	providers: z.array(z.unknown()),
+});
+
+function clinicHeaders(orgId: string): Record<string, string> {
+	return {
+		[CLINIC_TOKEN_HEADER]: signToken(
+			{ organizationId: orgId, type: "clinic" },
+			authTokenSecret(),
+			3600,
+		),
+	};
+}
+
+describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocation, BOLA/RBAC & 152-FZ S3-09", () => {
+	let app: FastifyInstance;
+	const origEnv = { ...process.env };
+
+	let soloOwnerTokenA = "";
+	let investorOwnerTokenA = "";
+	let doctorTokenA = "";
+	let registrarTokenA = "";
+	let ownerTokenB = "";
+
+	before(async () => {
+		process.env.AUTH_SECRET = "neon2-redteam-auth-secret-32-chars-minimum";
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
+		delete process.env.DENTE_AI_PRIVACY_MODE;
+		delete process.env.GEMINI_API_KEY;
+		delete process.env.GOOGLE_SPEECH_API_KEY;
+		delete process.env.GROQ_API_KEY;
+		delete process.env.OPENAI_API_KEY;
+		resetAuthSecretCacheForTests();
+		invalidateStaffSessionCache();
+
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+
+		const pinHash = await hashCredential("1234");
+		const passHash = await hashCredential("StrongPass123!");
+
+		await withSuperuserBypass(async (tx) => {
+			await tx
+				.insert(organizations)
+				.values([
+					{
+						id: ORG_A,
+						name: "Neon-2 Clinic A",
+						clinicMode: "small_clinic",
+						passwordHash: passHash,
+					},
+					{
+						id: ORG_B,
+						name: "Neon-2 Clinic B",
+						clinicMode: "small_clinic",
+						passwordHash: passHash,
+					},
+				])
+				.onConflictDoNothing();
+		});
+
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.insert(clinics)
+				.values({
+					organizationId: ORG_A,
+					name: "Филиал A",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: OWNER_SOLO_A,
+						organizationId: ORG_A,
+						fullName: "Владелец-Врач Соло",
+						role: "owner",
+						isActive: true,
+						pinCodeHash: pinHash,
+					},
+					{
+						id: OWNER_INVESTOR_A,
+						organizationId: ORG_A,
+						fullName: "Владелец-Инвестор Немедик",
+						role: "owner",
+						isActive: true,
+						pinCodeHash: pinHash,
+					},
+					{
+						id: DOCTOR_A,
+						organizationId: ORG_A,
+						fullName: "Врач Терапевт А",
+						role: "doctor",
+						isActive: true,
+						pinCodeHash: pinHash,
+					},
+					{
+						id: REGISTRAR_A,
+						organizationId: ORG_A,
+						fullName: "Регистратор А",
+						role: "registrar",
+						isActive: true,
+						pinCodeHash: pinHash,
+					},
+				])
+				.onConflictDoNothing();
+
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_A,
+					organizationId: ORG_A,
+					fullName: "Иванов Сергей Петрович",
+					phone: "+7 (999) 123-45-67",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(visits)
+				.values({
+					id: VISIT_A,
+					organizationId: ORG_A,
+					patientId: PATIENT_A,
+					status: "draft",
+					complaint: "Боль в зубе 36",
+					diagnosis: "K04.0",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(outpatientVerifications)
+				.values({
+					id: VERIF_A,
+					organizationId: ORG_A,
+					visitId: VISIT_A,
+					patientId: PATIENT_A,
+					doctorId: DOCTOR_A,
+					status: "review",
+					editableDeadline: new Date(Date.now() + 86_400_000),
+					submittedAt: new Date(),
+				})
+				.onConflictDoNothing();
+		});
+
+		await withTenantWriteCtx(ORG_B, async (tx) => {
+			await tx
+				.insert(clinics)
+				.values({
+					organizationId: ORG_B,
+					name: "Филиал B",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(users)
+				.values({
+					id: OWNER_B,
+					organizationId: ORG_B,
+					fullName: "Владелец B",
+					role: "owner",
+					isActive: true,
+					pinCodeHash: pinHash,
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_B,
+					organizationId: ORG_B,
+					fullName: "Секретный Пациент Клиники B",
+					phone: "+7 (900) 555-66-77",
+				})
+				.onConflictDoNothing();
+		});
+
+		soloOwnerTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: OWNER_SOLO_A,
+					fullName: "Владелец-Врач Соло",
+					role: "owner",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+
+		investorOwnerTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: OWNER_INVESTOR_A,
+					fullName: "Владелец-Инвестор Немедик",
+					role: "owner",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+				},
+			})
+		).staffToken;
+
+		doctorTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: DOCTOR_A,
+					fullName: "Врач Терапевт А",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+
+		registrarTokenA = (
+			await issueStaffSession({
+				organizationId: ORG_A,
+				user: {
+					id: REGISTRAR_A,
+					fullName: "Регистратор А",
+					role: "registrar",
+					isMedicalWorker: false,
+				},
+			})
+		).staffToken;
+
+		ownerTokenB = (
+			await issueStaffSession({
+				organizationId: ORG_B,
+				user: {
+					id: OWNER_B,
+					fullName: "Владелец B",
+					role: "owner",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+
+		app = await createIdempotentTenantTestApp();
+		await registerAuthRoutes(app);
+		await registerSpeechRoutes(app);
+		await registerAiModelsSyncRoutes(app);
+		await registerAgentRoutes(app);
+		await registerOutpatientRoutes(app);
+		await registerStaffRoutes(app);
+		await registerDadataLandingIntegrationRoutes(app);
+		await registerDiagnocatRoutes(app);
+		await registerRecognitionRoutes(app);
+		await registerAnalyticsRoutes(app);
+		await registerFinancialPnlRoutes(app);
+		await app.ready();
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await app.close();
+		process.env = origEnv;
+		resetAuthSecretCacheForTests();
+		invalidateStaffSessionCache();
+	});
+
+	it("1. Zero-503 Diagnostics: /api/speech/gateway-health, /api/speech/on-device/status, /api/agent/memory return 200 on clean clinic without cloud keys and 401 without token", async () => {
+		const validHeaders = {
+			...clinicHeaders(ORG_A),
+			[STAFF_TOKEN_HEADER]: soloOwnerTokenA,
+		};
+
+		// Authenticated -> 200 (never 503 even with zero cloud keys & empty memory)
+		const gwRes = await app.inject({
+			method: "GET",
+			url: "/api/speech/gateway-health",
+			headers: validHeaders,
+		});
+		assert.equal(gwRes.statusCode, 200, gwRes.body);
+		gatewayHealthSchema.parse(gwRes.json());
+
+		const sttRes = await app.inject({
+			method: "GET",
+			url: "/api/speech/on-device/status",
+			headers: validHeaders,
+		});
+		assert.equal(sttRes.statusCode, 200, sttRes.body);
+		onDeviceStatusSchema.parse(sttRes.json());
+
+		const memRes = await app.inject({
+			method: "GET",
+			url: "/api/agent/memory",
+			headers: validHeaders,
+		});
+		assert.equal(memRes.statusCode, 200, memRes.body);
+		const memBody = memoryResponseSchema.parse(memRes.json());
+		assert.deepEqual(memBody.memoryFacts, []);
+
+		// Burst concurrency (15 parallel requests > pg.Pool max:10) proves diagnostic routes do not starve PG18 pool
+		const burstResponses = await Promise.all(
+			Array.from({ length: 15 }, (_, idx) =>
+				app.inject({
+					method: "GET",
+					url:
+						idx % 3 === 0
+							? "/api/speech/gateway-health"
+							: idx % 3 === 1
+								? "/api/speech/on-device/status"
+								: "/api/agent/memory",
+					headers: validHeaders,
+				}),
+			),
+		);
+		for (const res of burstResponses) {
+			assert.equal(res.statusCode, 200, `Unexpected status in burst: ${res.statusCode} ${res.body}`);
+		}
+
+		// Unauthenticated -> 401 on all three
+		for (const url of [
+			"/api/speech/gateway-health",
+			"/api/speech/on-device/status",
+			"/api/agent/memory",
+		]) {
+			const unauth = await app.inject({ method: "GET", url });
+			assert.equal(unauth.statusCode, 401, `Unauth ${url} -> ${unauth.statusCode}`);
+		}
+	});
+
+	it("2. Zero-Bypass Perimeter: unsigned x-organization-id / x-staff-role headers get 401; solo_doctor owner keeps access while non-medical owner gets 403 on medical secrecy", async () => {
+		const unsignedHeaders = {
+			[ORGANIZATION_HEADER]: ORG_A,
+			"x-staff-role": "owner",
+		};
+
+		for (const url of [
+			"/api/analytics/dashboard",
+			"/api/reports/pnl",
+			"/api/integrations/dadata-addresses",
+			`/api/clinical-ai/reports/${PATIENT_A}`,
+			"/api/ai/recognition-jobs",
+			"/api/outpatient/verify",
+			`/api/staff/${DOCTOR_A}/sessions`,
+		]) {
+			const res = await app.inject({
+				method: "GET",
+				url,
+				headers: unsignedHeaders,
+			});
+			assert.equal(res.statusCode, 401, `Unsigned header GET ${url} -> ${res.statusCode}: ${res.body}`);
+		}
+
+		// solo_doctor (owner with isMedicalWorker=true) retains full clinical access
+		const soloPut = await app.inject({
+			method: "PUT",
+			url: `/api/outpatient/verify/${VERIF_A}/status`,
+			headers: {
+				...clinicHeaders(ORG_A),
+				[STAFF_TOKEN_HEADER]: soloOwnerTokenA,
+				"idempotency-key": randomUUID(),
+			},
+			payload: { status: "approved" },
+		});
+		assert.equal(soloPut.statusCode, 200, soloPut.body);
+
+		// solo_doctor clinicToken-only read on analytics/dashboard still works
+		const soloClinicDash = await app.inject({
+			method: "GET",
+			url: "/api/analytics/dashboard",
+			headers: clinicHeaders(ORG_A),
+		});
+		assert.equal(soloClinicDash.statusCode, 200, soloClinicDash.body);
+
+		// Non-medical investor owner (isMedicalWorker=false) MUST get 403 on medical secrecy
+		const investorVerify = await app.inject({
+			method: "PUT",
+			url: `/api/outpatient/verify/${VERIF_A}/status`,
+			headers: {
+				...clinicHeaders(ORG_A),
+				[STAFF_TOKEN_HEADER]: investorOwnerTokenA,
+				"idempotency-key": randomUUID(),
+			},
+			payload: { status: "approved" },
+		});
+		assert.equal(investorVerify.statusCode, 403, investorVerify.body);
+
+		const investorDadata = await app.inject({
+			method: "GET",
+			url: "/api/integrations/dadata-addresses",
+			headers: {
+				...clinicHeaders(ORG_A),
+				[STAFF_TOKEN_HEADER]: investorOwnerTokenA,
+			},
+		});
+		assert.equal(investorDadata.statusCode, 403, investorDadata.body);
+
+		// Doctor cannot inspect another staff member's live sessions; registrar/doctor blocked from PnL
+		const docOtherSessions = await app.inject({
+			method: "GET",
+			url: `/api/staff/${OWNER_SOLO_A}/sessions`,
+			headers: {
+				...clinicHeaders(ORG_A),
+				[STAFF_TOKEN_HEADER]: doctorTokenA,
+			},
+		});
+		assert.equal(docOtherSessions.statusCode, 403, docOtherSessions.body);
+
+		for (const [label, tok] of [
+			["doctor", doctorTokenA],
+			["registrar", registrarTokenA],
+		] as const) {
+			const pnlRes = await app.inject({
+				method: "GET",
+				url: "/api/reports/pnl",
+				headers: {
+					...clinicHeaders(ORG_A),
+					[STAFF_TOKEN_HEADER]: tok,
+				},
+			});
+			assert.equal(pnlRes.statusCode, 403, `${label} GET /api/reports/pnl -> ${pnlRes.statusCode}: ${pnlRes.body}`);
+		}
+	});
+
+	it("3. Instant Session Revocation (0 cache window): revoked token fails immediately on /api/agent/memory, /api/auth/staff/switch-role, /api/auth/clinic/set-password & /api/auth/staff/set-pin; production demo switch blocked", async () => {
+		// Warm BoundedTtlMap cache with a valid request first
+		const freshSession = await issueStaffSession({
+			organizationId: ORG_A,
+			user: {
+				id: OWNER_SOLO_A,
+				fullName: "Владелец-Врач Соло",
+				role: "owner",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		const warmHeaders = {
+			...clinicHeaders(ORG_A),
+			[STAFF_TOKEN_HEADER]: freshSession.staffToken,
+		};
+		const beforeRevoke = await app.inject({
+			method: "GET",
+			url: "/api/agent/memory",
+			headers: warmHeaders,
+		});
+		assert.equal(beforeRevoke.statusCode, 200, beforeRevoke.body);
+
+		// Revoke inside an explicit outer tenant TX to test post-commit cache invalidation
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await revokeAllStaffSessionsForUser({
+				organizationId: ORG_A,
+				userId: OWNER_SOLO_A,
+				reason: "redteam_instant_revoke_test",
+				tx,
+			});
+		});
+
+		// Immediately rejected (0 cache window!) across protected & auth routes
+		const afterRevokeMem = await app.inject({
+			method: "GET",
+			url: "/api/agent/memory",
+			headers: warmHeaders,
+		});
+		assert.equal(afterRevokeMem.statusCode, 401, afterRevokeMem.body);
+
+		const afterRevokeSwitch = await app.inject({
+			method: "POST",
+			url: "/api/auth/staff/switch-role",
+			headers: { ...warmHeaders, "idempotency-key": randomUUID() },
+			payload: { targetRole: "owner", targetUserId: OWNER_SOLO_A },
+		});
+		assert.equal(afterRevokeSwitch.statusCode, 401, afterRevokeSwitch.body);
+
+		const afterRevokeClinicPass = await app.inject({
+			method: "POST",
+			url: "/api/auth/clinic/set-password",
+			headers: { ...warmHeaders, "idempotency-key": randomUUID() },
+			payload: { newPassword: "HijackedPassword999!" },
+		});
+		assert.equal(afterRevokeClinicPass.statusCode, 401, afterRevokeClinicPass.body);
+
+		const afterRevokeSetPin = await app.inject({
+			method: "POST",
+			url: "/api/auth/staff/set-pin",
+			headers: { ...warmHeaders, "idempotency-key": randomUUID() },
+			payload: { userId: DOCTOR_A, newPin: "9999" },
+		});
+		assert.equal(afterRevokeSetPin.statusCode, 401, afterRevokeSetPin.body);
+
+		// Production guard on handleDemoRoleSwitch: even DEMO_SHOWCASE_ORG_ID must return null in production
+		const prevNodeEnv = process.env.NODE_ENV;
+		const prevAllowDemo = process.env.DENTE_ALLOW_DEMO_LOGIN;
+		try {
+			process.env.NODE_ENV = "production";
+			delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+			const prodDemoRes = handleDemoRoleSwitch({
+				orgId: DEMO_SHOWCASE_ORG_ID,
+				targetRole: "owner",
+			});
+			assert.equal(prodDemoRes, null, "handleDemoRoleSwitch must return null in production even for DEMO_SHOWCASE_ORG_ID");
+		} finally {
+			process.env.NODE_ENV = prevNodeEnv;
+			if (prevAllowDemo === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+			else process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllowDemo;
+		}
+	});
+
+	it("4. Cross-Tenant BOLA/FORCE RLS: Org B token with Org A resource IDs & forged x-organization-id header sees ZERO Org A rows", async () => {
+		const orgBWithForgedHeader = {
+			...clinicHeaders(ORG_B),
+			[STAFF_TOKEN_HEADER]: ownerTokenB,
+			[ORGANIZATION_HEADER]: ORG_A,
+		};
+
+		// Attempting to approve Org A verification using Org B token -> 404 (not found in Org B RLS scope)
+		const crossVerify = await app.inject({
+			method: "PUT",
+			url: `/api/outpatient/verify/${VERIF_A}/status`,
+			headers: { ...orgBWithForgedHeader, "idempotency-key": randomUUID() },
+			payload: { status: "approved" },
+		});
+		assert.equal(crossVerify.statusCode, 404, crossVerify.body);
+
+		// Attempting to read Org A staff profile with Org B token -> 404
+		const crossStaff = await app.inject({
+			method: "GET",
+			url: `/api/staff/${DOCTOR_A}/profile`,
+			headers: orgBWithForgedHeader,
+		});
+		assert.equal(crossStaff.statusCode, 404, crossStaff.body);
+
+		// Direct PG18 FORCE RLS check under non-superuser role (`dente_rls_tester`):
+		// Org B tenant TX with NO organization_id WHERE clause MUST see 0 rows of Org A patient.
+		const leakedPatients = await withTenantReadCtx(ORG_B, async (tx) => {
+			await tx.execute(sql.raw("SET LOCAL ROLE dente_rls_tester"));
+			return tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(eq(patients.id, PATIENT_A));
+		});
+		assert.equal(leakedPatients.length, 0);
+	});
+
+	it("5. 152-FZ S3-09 Fail-Closed Default & PII Scrubbing: clean clinic defaults to rf_only + whisper_local, blocks foreign LLM/STT, and scrubs all PII before wire", async () => {
+		// Unconfigured clinic MUST default to fail-closed rf_only + local STT (NOT anonymized_cloud / gemini_live)
+		const defaultPolicy = await resolveClinicAiPrivacyPolicy(ORG_A);
+		assert.equal(defaultPolicy.privacyMode, "rf_only");
+		assert.equal(defaultPolicy.preferredSttProvider, "whisper_local");
+
+		// Foreign cloud STT (Gemini Batch) MUST be blocked by default on unconfigured clinic
+		let foreignNetworkHit = false;
+		const prevFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			foreignNetworkHit = true;
+			return new Response("{}", { status: 200 });
+		}) as typeof fetch;
+		try {
+			await assert.rejects(
+				() =>
+					transcribeGeminiBatch({
+						audio: Buffer.from("RIFFtest-voice-pii"),
+						apiKey: "fake-google-key",
+						organizationId: ORG_A,
+						userId: DOCTOR_A,
+					}),
+				(err: unknown) =>
+					err instanceof AiPrivacyBlockedError &&
+					err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+			);
+			assert.equal(foreignNetworkHit, false);
+
+			// Foreign cloud LLM MUST also be blocked by default
+			const foreignLlm = new AgentRouterClient({
+				apiKeys: ["fake-openai-key"],
+				baseUrl: "https://api.openai.com/v1",
+				defaultModel: "gpt-4o-mini",
+				fetchFn: async () => {
+					foreignNetworkHit = true;
+					return new Response("{}", { status: 200 });
+				},
+			});
+			await assert.rejects(
+				() =>
+					foreignLlm.createChatCompletion({
+						organizationId: ORG_A,
+						messages: [{ role: "user", content: "Пациент Иванов Сергей Петрович +79991234567" }],
+					}),
+				(err: unknown) =>
+					err instanceof AiPrivacyBlockedError &&
+					err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+			);
+			assert.equal(foreignNetworkHit, false);
+		} finally {
+			globalThis.fetch = prevFetch;
+		}
+
+		// Explicit anonymized_cloud session scrubs FIO, phone, SNILS, passport, DOB, email completely
+		const piiText =
+			"Пациент Иванов Сергей Петрович, д.р. 14.05.1985, тел. +7 (999) 123-45-67, СНИЛС 123-456-789 01, паспорт 4510 123456, email ivanov@clinic-test.ru, зуб 36 K02.1";
+		const session = new AiPrivacySession("anonymized_cloud", true);
+		session.registerKnownNames(["Иванов Сергей Петрович"]);
+		const scrubbed = session.sanitizeText(piiText);
+		for (const secret of [
+			"Иванов",
+			"Сергей",
+			"14.05.1985",
+			"999",
+			"123-456-789",
+			"4510 123456",
+			"ivanov@clinic-test.ru",
+		]) {
+			assert.equal(
+				scrubbed.includes(secret),
+				false,
+				`PII fragment "${secret}" leaked in scrubbed text: ${scrubbed}`,
+			);
+		}
+		assert.ok(scrubbed.includes("36") && scrubbed.includes("K02.1"));
+		const restored = session.restoreText(scrubbed);
+		assert.ok(restored.includes("Иванов Сергей Петрович"));
+		assert.ok(restored.includes("+7 (999) 123-45-67"));
+
+		// Verify runWithAiPrivacyContext propagates explicit override when clinic opts in
+		const explicitPolicy = await runWithAiPrivacyContext(
+			{ organizationId: ORG_A, privacyMode: "anonymized_cloud" },
+			() => resolveClinicAiPrivacyPolicy(ORG_A),
+		);
+		assert.equal(explicitPolicy.privacyMode, "anonymized_cloud");
+	});
+});

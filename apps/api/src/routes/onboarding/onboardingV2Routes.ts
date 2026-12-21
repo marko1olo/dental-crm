@@ -64,7 +64,6 @@ const V2_AUTH = {
 
 const V2_READ_AUTH = {
 	...V2_AUTH,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const V2_ADMIN_READ_PERMISSION = {

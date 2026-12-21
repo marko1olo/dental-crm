@@ -10,7 +10,10 @@ import {
 	treatmentPlans,
 } from "../db/schema.js";
 import { registerAnalyticsRoutes } from "../routes/analytics.js";
+import { authTokenSecret } from "../security/authSecret.js";
+import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
 import { buildPlanFunnel } from "../services/biAnalyticsWorker.js";
+import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -76,8 +79,20 @@ const PATIENT_ID = fixtureUuid(NAMESPACE, 2);
 const OTHER_ORG_ID = fixtureUuid(NAMESPACE, 3);
 const OTHER_PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 
-const ORG_HEADERS = { "x-organization-id": ORG_ID };
-const OTHER_ORG_HEADERS = { "x-organization-id": OTHER_ORG_ID };
+const ORG_HEADERS = {
+	[CLINIC_TOKEN_HEADER]: signToken(
+		{ organizationId: ORG_ID },
+		authTokenSecret(),
+		3600,
+	),
+};
+const OTHER_ORG_HEADERS = {
+	[CLINIC_TOKEN_HEADER]: signToken(
+		{ organizationId: OTHER_ORG_ID },
+		authTokenSecret(),
+		3600,
+	),
+};
 
 /**
  * Планы, посеянные текущей датой. Ключи — значения `treatment_plan_status`
@@ -149,13 +164,15 @@ interface FunnelStage {
 
 /** Значения перечисления `treatment_plan_status` из живой базы. */
 async function liveEnumLabels(): Promise<string[]> {
-	const rows = await db.execute<{ enumlabel: string }>(sql`
-		SELECT e.enumlabel
-		FROM pg_type AS t
-		JOIN pg_enum AS e ON e.enumtypid = t.oid
-		WHERE t.typname = 'treatment_plan_status'
-		ORDER BY e.enumsortorder
-	`);
+	const rows = await withFixtureTenant(ORG_ID, async () =>
+		db.execute<{ enumlabel: string }>(sql`
+			SELECT e.enumlabel
+			FROM pg_type AS t
+			JOIN pg_enum AS e ON e.enumtypid = t.oid
+			WHERE t.typname = 'treatment_plan_status'
+			ORDER BY e.enumsortorder
+		`),
+	);
 	return rows.rows.map((row: { enumlabel: string }) => row.enumlabel);
 }
 

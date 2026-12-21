@@ -8,7 +8,13 @@
 import crypto from "node:crypto";
 import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import {
+	onTenantTxCommit,
+	type TenantDb,
+	withSavepoint,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../db/rls.js";
 import { auditEvents, staffSessions, users } from "../db/schema.js";
 import { revokePushSubscriptionsForStaffUser } from "../services/whitelabel/webPushService.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
@@ -148,11 +154,13 @@ export async function issueStaffSession(
 
 	if (input.tx) {
 		await persist(input.tx);
+		onTenantTxCommit(() => {
+			invalidateStaffSessionCache(input.user.id, input.organizationId);
+		});
 	} else {
 		await withTenantWriteCtx(input.organizationId, persist);
+		invalidateStaffSessionCache(input.user.id, input.organizationId);
 	}
-
-	invalidateStaffSessionCache(input.user.id, input.organizationId);
 
 	return {
 		staffToken: token,
@@ -278,16 +286,25 @@ export async function revokeStaffSession(
 		return updatedCount;
 	};
 
-	const revokedCount = input.tx
-		? await run(input.tx)
-		: await withTenantWriteCtx(input.organizationId, run);
-
-	invalidateStaffSessionCache(input.userId, input.organizationId);
-	const wsDisconnected = wsBroker.disconnectUser(
-		input.organizationId,
-		input.userId,
-		input.reason,
-	);
+	let revokedCount = 0;
+	let wsDisconnected = 0;
+	if (input.tx) {
+		revokedCount = await run(input.tx);
+		// Post-commit invalidation eliminates the READ COMMITTED race where a concurrent
+		// request refills staffSessionCache before the outer transaction commits.
+		onTenantTxCommit(() => {
+			invalidateStaffSessionCache(input.userId, input.organizationId);
+			wsBroker.disconnectUser(input.organizationId, input.userId, input.reason);
+		});
+	} else {
+		revokedCount = await withTenantWriteCtx(input.organizationId, run);
+		invalidateStaffSessionCache(input.userId, input.organizationId);
+		wsDisconnected = wsBroker.disconnectUser(
+			input.organizationId,
+			input.userId,
+			input.reason,
+		);
+	}
 
 	return { revokedCount, wsDisconnected };
 }
@@ -371,14 +388,23 @@ export async function revokeAllStaffSessionsForUser(
 		return updated.length;
 	};
 
-	const revokedCount = input.tx
-		? await run(input.tx)
-		: await withTenantWriteCtx(input.organizationId, run);
-
-	invalidateStaffSessionCache(input.userId, input.organizationId);
-	const wsDisconnected = input.exceptSessionId
-		? 0
-		: wsBroker.disconnectUser(input.organizationId, input.userId, input.reason);
+	let revokedCount = 0;
+	let wsDisconnected = 0;
+	if (input.tx) {
+		revokedCount = await run(input.tx);
+		onTenantTxCommit(() => {
+			invalidateStaffSessionCache(input.userId, input.organizationId);
+			if (!input.exceptSessionId) {
+				wsBroker.disconnectUser(input.organizationId, input.userId, input.reason);
+			}
+		});
+	} else {
+		revokedCount = await withTenantWriteCtx(input.organizationId, run);
+		invalidateStaffSessionCache(input.userId, input.organizationId);
+		wsDisconnected = input.exceptSessionId
+			? 0
+			: wsBroker.disconnectUser(input.organizationId, input.userId, input.reason);
+	}
 
 	return { revokedCount, wsDisconnected };
 }
