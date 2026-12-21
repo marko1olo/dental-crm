@@ -136,7 +136,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 		a.download = `Dente_Appointment_${apt.dateIso.slice(0, 10)}.ics`;
 		a.click();
 		URL.revokeObjectURL(url);
-		onShowToast?.("Файл iCal (.ics) успешно сформирован");
+		onShowToast?.("Файл iCal (.ics) сформирован");
 	}, [onShowToast]);
 
 	const handleExportGoogle = useCallback((apt: PatientAppointment) => {
@@ -161,7 +161,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 		setCancellingAptId(null);
 		setCancellationNote("");
 		onCancelAppointment?.(aptId, fullReason);
-		onShowToast?.("Запись на приём успешно отменена");
+		onShowToast?.("Запись на приём отменена");
 	}, [selectedReason, cancellationNote, onCancelAppointment, onShowToast]);
 
 	const formatFullDateRu = (dateIso: string) => formatRussianDateIso(dateIso);
@@ -233,6 +233,17 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 						const yandexMapsUrl = apt.clinicAddressRu || apt.clinicName
 							? `https://yandex.ru/maps/?text=${encodeURIComponent(apt.clinicAddressRu || apt.clinicName)}`
 							: null;
+						const mapsLink = yandexMapsUrl ? (
+							<a
+								href={yandexMapsUrl}
+								target="_blank"
+								rel="noreferrer"
+								className="text-[var(--pc-accent-text,var(--primary))] underline font-medium max-md:inline-flex max-md:items-center max-md:min-h-[44px] max-md:px-2 max-md:-mx-2 max-md:rounded-lg"
+								title="Открыть маршрут в Яндекс.Картах"
+							>
+								На карте
+							</a>
+						) : null;
 
 						return (
 							<article
@@ -268,21 +279,14 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 									<div style={{ display: "flex", alignItems: "flex-start", gap: "6px", fontSize: "0.8125rem", color: "var(--ink-muted)" }}>
 										<MapPin size={14} style={{ color: "var(--primary)", flexShrink: 0, marginTop: "2px" }} />
 										<div className="flex flex-col gap-0.5 min-w-0">
-											<span>{[apt.clinicName, apt.roomNumber].filter(Boolean).join(" • ")}</span>
+											<span className="flex flex-wrap items-center gap-x-2">
+												<span>{[apt.clinicName, apt.roomNumber].filter(Boolean).join(" • ")}</span>
+												{!apt.clinicAddressRu && mapsLink}
+											</span>
 											{apt.clinicAddressRu && (
 												<span className="flex flex-wrap items-center gap-x-2">
 													<span>{apt.clinicAddressRu}</span>
-													{yandexMapsUrl && (
-														<a
-															href={yandexMapsUrl}
-															target="_blank"
-															rel="noreferrer"
-															className="text-[var(--pc-accent-text,var(--primary))] underline font-medium max-md:inline-flex max-md:items-center max-md:min-h-[44px] max-md:px-2 max-md:-mx-2 max-md:rounded-lg"
-															title="Открыть маршрут в Яндекс.Картах"
-														>
-															На карте
-														</a>
-													)}
+													{mapsLink}
 												</span>
 											)}
 										</div>

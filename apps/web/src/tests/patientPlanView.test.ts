@@ -87,10 +87,18 @@ describe("Patient Treatment Plan - Interactive Dental Health & Sanitation Index"
 		const expectedPercent = Math.round(((index.healthyCount + index.missingOrImplantCount) / 32) * 100);
 		assert.equal(index.sanitationPercent, expectedPercent);
 
-		// Formatted exact string check: «Индекс санации: X% • Вылечено Y зубов • Требуют внимания Z зубов»
+		// Formatted exact string check with grammatical Russian pluralization
 		assert.ok(index.formattedIndexRu.startsWith(`Индекс санации: ${index.sanitationPercent}%`));
 		assert.ok(index.formattedIndexRu.includes(`Вылечено ${index.healthyCount} зубов`));
-		assert.ok(index.formattedIndexRu.includes(`Требуют внимания ${index.needsTreatmentCount} зубов`));
+		assert.ok(index.formattedIndexRu.includes(`Импл./замещ.: ${index.missingOrImplantCount}`));
+		assert.ok(index.formattedIndexRu.includes(`Требуют внимания ${index.needsTreatmentCount} зуба`));
+
+		// Singular agreement check (1 tooth -> "Требует внимания 1 зуб")
+		const oneNeedsTeeth: PatientToothInfo[] = DEFAULT_PATIENT_TEETH.map((t) =>
+			t.fdiCode === "26" ? { ...t, status: "needs_treatment" } : { ...t, status: "healthy" },
+		);
+		const oneNeedsIndex = calculateDentalHealthIndex(oneNeedsTeeth);
+		assert.ok(oneNeedsIndex.formattedIndexRu.includes("Требует внимания 1 зуб"));
 	});
 
 	it("evaluates 100% sanitized mouth correctly with excellent badge status", () => {

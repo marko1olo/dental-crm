@@ -536,7 +536,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			assert.strictEqual(result.ok, true);
 			assertSavedIntakeBytesAndSha256(result.savedPath, mockJpegBuffer);
 
-			assert.ok(result.responseScreen.text.includes("Фотография успешно получена"));
+			assert.ok(result.responseScreen.text.includes("Фотография получена"));
 			assert.ok(result.responseScreen.text.includes("152-ФЗ / 323-ФЗ"));
 		});
 
@@ -561,7 +561,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			});
 
 			assert.strictEqual(result.ok, false);
-			assert.ok(result.responseScreen.text.includes("не удалось загрузить снимок"));
+			assert.ok(result.responseScreen.text.includes("Не удалось загрузить снимок"));
 		});
 	});
 

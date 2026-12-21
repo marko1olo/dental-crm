@@ -1,4 +1,4 @@
-import { useCallback, type MutableRefObject } from "react";
+import { useCallback, useRef, type MutableRefObject } from "react";
 import { dentalSpecialtySchema, generateUuidV7, type DentalSpecialty, type VisitDraftAutosave } from "@dental/shared";
 import type { VisitNoteForm } from "../../../AppHelpers";
 import { queuePendingVisitSave, visitNoteDraftFromForm } from "../../../AppHelpers";
@@ -7,7 +7,7 @@ import { mergeClinical043DiariesNonDestructive } from "../../../services/sync/co
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
 import { broadcastClinicalEntityChange } from "../../../services/storage";
-import { fetchWithHandling } from "../../../utils/networkUtils";
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
 import type { SaveSyncState } from "./visitSaveTypes.js";
 
@@ -54,10 +54,11 @@ function isVisitDraftAutosave(val: unknown): val is VisitDraftAutosave {
 }
 
 function extractServerDraftFromResponse(raw: unknown): VisitDraftAutosave | null {
-	if (typeof raw !== "object" || raw === null || !("serverDraft" in raw)) {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (typeof unwrapped !== "object" || unwrapped === null || !("serverDraft" in unwrapped)) {
 		return null;
 	}
-	return isVisitDraftAutosave(raw.serverDraft) ? raw.serverDraft : null;
+	return isVisitDraftAutosave(unwrapped.serverDraft) ? unwrapped.serverDraft : null;
 }
 
 export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
@@ -68,11 +69,13 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 		setLastServerDraftSavedAt, onSaveSuccess, onSaveError,
 	} = params;
 
+	const missingVisitIdsRef = useRef<Set<string>>(new Set());
+
 	return useCallback(
 		async (opts?: { silent?: boolean; force?: boolean }): Promise<{ success: boolean; error?: string; reason?: string }> => {
 			const form = currentFormRef.current;
 			const tr = currentTranscriptRef.current;
-			if (!canSave) return { success: false, reason: "locked", error: "Сохранение заблокировано" };
+			if (!canSave) return { success: false, reason: "locked", error: "Карта закрыта для правок — сохранение недоступно" };
 
 			const signature = computeSignature(form, tr);
 			if (!opts?.force && signature === lastSavedSignatureRef.current) return { success: true };
@@ -86,7 +89,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 			const hasValidVisitUuid = typeof effectiveVisitId === "string" && UUID_PATTERN.test(effectiveVisitId.trim());
 			const hasValidPatientUuid = typeof effectivePatientId === "string" && UUID_PATTERN.test(effectivePatientId.trim());
 			const clientSavedAt = new Date().toISOString();
-			const draftPayload = form ? visitNoteDraftFromForm(form, ["Автосохранение врача solo. Дневник приёма зафиксирован."]) : null;
+			const draftPayload = form ? visitNoteDraftFromForm(form, ["Автосохранение дневника приёма."]) : null;
 
 			setSaveState("saving");
 			setServerDraftSyncState("saving");
@@ -124,19 +127,19 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 				if (isMountedRef.current) setHasUnsavedChanges(computeSignature(currentFormRef.current, currentTranscriptRef.current) !== signature);
 			};
 
-			if (!isOnline || !hasValidPatientUuid || !hasValidVisitUuid) {
+			if (!isOnline || !hasValidPatientUuid || !hasValidVisitUuid || missingVisitIdsRef.current.has(effectiveVisitId)) {
 				try { await queueSave(); return { success: true }; }
 				catch (e) {
 					logger.warn("[useVisitSaveExecutor] Failed to enqueue offline visit save:", e);
 					setSaveState("error");
 					setServerDraftSyncState("error");
-					return { success: false, error: "Не удалось сохранить локально" };
+					return { success: false, error: "Не удалось сохранить черновик на этом устройстве. Повторите сохранение или оставьте вкладку открытой." };
 				}
 			}
 
 			try {
 				const idempotencyKey = generateUuidV7();
-				const response = await fetchWithHandling(`/api/visits/${effectiveVisitId}/draft/autosave`, {
+				const response = await fetch(`/api/visits/${effectiveVisitId}/draft/autosave`, {
 					method: "PUT",
 					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
@@ -157,7 +160,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 					let serverConflictDraft: VisitDraftAutosave | null = null;
 					try {
 						const rawConflict: unknown = await response.json();
-						serverConflictDraft = extractServerDraftFromResponse(rawConflict);
+						serverConflictDraft = extractServerDraftFromResponse(unwrapApiEnvelope(rawConflict));
 					} catch (parseErr) {
 						logger.warn("[useVisitSaveExecutor] Failed to parse 409 conflict JSON:", parseErr);
 					}
@@ -193,15 +196,32 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 							treatmentPlan: String(mergedDiary.treatment || currentFormRef.current.treatmentPlan || ""),
 						};
 
-						showToast("Черновик объединён с серверной версией (3-Way Merge)", "info", 3500);
+						showToast("Черновик объединили с версией на сервере — ваши правки сохранены", "info", 3500);
 						return { success: true };
+					}
+				}
+
+				if (response.status === 404) {
+					// Visit row does not exist yet on server (e.g. only an appointment exists):
+					// cache locally and stop repeating 404 requests for this ID until a real visit is created.
+					if (missingVisitIdsRef.current.size > 50) {
+						missingVisitIdsRef.current.clear();
+					}
+					missingVisitIdsRef.current.add(effectiveVisitId);
+					logger.warn("[useVisitSaveExecutor] Visit not found on server (404), keeping draft locally:", effectiveVisitId);
+					try { await queueSave(); return { success: true, reason: "visit_not_found_queued" }; }
+					catch (queueErr) {
+						logger.warn("[useVisitSaveExecutor] Failed to enqueue local draft after 404:", queueErr);
+						if (isMountedRef.current) setSaveState("error");
+						setServerDraftSyncState("error");
+						return { success: false, error: "Не удалось сохранить черновик на этом устройстве. Проверьте свободное место и повторите попытку." };
 					}
 				}
 
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
 				const rawResult: unknown = await response.json();
-				const serverDraft = extractServerDraftFromResponse(rawResult);
+				const serverDraft = extractServerDraftFromResponse(unwrapApiEnvelope(rawResult));
 				const savedAtIso = serverDraft?.serverSavedAt ?? clientSavedAt;
 				lastSavedSignatureRef.current = signature;
 				if (isMountedRef.current) {
@@ -222,12 +242,14 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 				}
 				return { success: true };
 			} catch (syncError) {
+				logger.warn("[useVisitSaveExecutor] Failed to sync visit draft, queuing locally:", syncError);
 				try { await queueSave(); return { success: true }; }
 				catch (queueErr) {
+					logger.warn("[useVisitSaveExecutor] Failed to enqueue local draft after sync error:", queueErr);
 					if (isMountedRef.current) setSaveState("error");
 					setServerDraftSyncState("error"); onSaveError?.(syncError);
-					if (!opts?.silent && !silent) showToast("Не удалось сохранить черновик визита. Проверьте соединение.", "error", 4000);
-					return { success: false, error: "Ошибка сохранения" };
+					if (!opts?.silent && !silent) showToast("Не удалось сохранить черновик: нет связи с сервером. Данные остались в окне — проверьте сеть и нажмите «Повторить».", "error", 4000);
+					return { success: false, error: "Не удалось сохранить черновик — нет связи с сервером. Данные остались в окне." };
 				}
 			}
 		},

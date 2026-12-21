@@ -227,7 +227,7 @@ describe("Telegram Treatment Plan Closer: Installment Calculator & Patient Scree
 		it("generates installment submitted confirmation screen", () => {
 			const screen = TelegramTreatmentPlanCloserService.getInstallmentSubmittedScreen(samplePlan, 12, "lead-123");
 
-			assert.ok(screen.text.includes("Заявка на рассрочку успешно принята!"));
+			assert.ok(screen.text.includes("Заявка на рассрочку принята"));
 			assert.ok(screen.text.includes("207 000 ₽"));
 			assert.ok(screen.text.includes("12 месяцев"));
 			assert.ok(screen.text.includes("17 250 ₽/мес"));

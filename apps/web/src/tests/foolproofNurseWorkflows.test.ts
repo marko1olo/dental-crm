@@ -287,7 +287,7 @@ describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", ()
 			const err = new Error("TypeError: Failed to fetch");
 			const humanized = humanizeRussianError(err);
 
-			assert.equal(humanized.titleRu, "Временная потеря связи с сервером клиники");
+			assert.equal(humanized.titleRu, "Нет связи с сервером клиники");
 			assert.ok(humanized.actionAdviceRu.includes("черновике"));
 			assert.ok(!humanized.titleRu.includes("fetch"));
 			assert.ok(!humanized.titleRu.includes("TypeError"));
@@ -305,8 +305,8 @@ describe("FOOLPROOF & SENIOR NURSE UX SIMPLIFIER («БАБУШКА-PROOF»)", ()
 			const err = new Error("HTTP 409: Doctor schedule slot overlap conflict");
 			const humanized = humanizeRussianError(err);
 
-			assert.equal(humanized.titleRu, "Выбранное время уже занято");
-			assert.ok(humanized.actionAdviceRu.includes("свободное время"));
+			assert.equal(humanized.titleRu, "Это время уже занято");
+			assert.ok(humanized.actionAdviceRu.includes("свободное окно"));
 		});
 
 		it("Переводит истекшую сессию (401 Unauthorized) в приглашение ввести PIN-код", () => {
