@@ -666,6 +666,13 @@
       "when": 1798919000000,
       "tag": "0350_fix_restrictive_only_rls_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798920000000,
+      "tag": "0351_fix_0320_bypass_rls_policies",
+      "breakpoints": true
     }
   ]
 }
