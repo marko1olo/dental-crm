@@ -45,6 +45,15 @@ export const CBCT_VOXEL_THRESHOLDS_MM = {
 	fineDiagnosticMaxMm: 0.3,
 } as const;
 
+export const CBCT_QUALITY_THRESHOLDS = {
+	/** Slice spacing anisotropy ratio (dz > ratio * max(dx, dy)) when dz > anisotropyMinDzMm. */
+	anisotropyRatio: 1.5,
+	/** Minimum Z step (mm) before anisotropy warning is triggered. */
+	anisotropyMinDzMm: 0.5,
+	/** 2D width/height ratio above which a single-slice image resembles a panoramic OPG instead of lateral TRG. */
+	opgAspectRatio: 1.7,
+} as const;
+
 export type CbctVoxelQualityLevel = "normal" | "fine_limited" | "coarse";
 
 export interface CbctVoxelQualityReport {
@@ -52,6 +61,8 @@ export interface CbctVoxelQualityReport {
 	readonly level: CbctVoxelQualityLevel;
 	readonly isCoarseVoxel: boolean;
 	readonly isGeneralVoxelCoarse: boolean;
+	readonly isAnisotropic: boolean;
+	readonly anisotropyWarningRu: string | null;
 	readonly warningRu: string | null;
 }
 
@@ -62,6 +73,10 @@ export interface CbctFovReport {
 	readonly isSmallFov: boolean;
 	readonly limitedModuleLabelsRu: readonly string[];
 	readonly voxel: CbctVoxelQualityReport;
+	readonly isUnsupportedModality: boolean;
+	readonly isWide2dImage: boolean;
+	readonly modalityWarningRu: string | null;
+	readonly aspectWarningRu: string | null;
 	readonly modules: Readonly<Record<CbctFovModuleId, CbctModuleFovStatus>>;
 }
 
@@ -74,6 +89,12 @@ export interface CbctPhysicalSizeLike {
 export interface CbctFovInput {
 	readonly physicalSizeMm: CbctPhysicalSizeLike;
 	readonly spacingMm?: CbctPhysicalSizeLike | undefined;
+	readonly dimensions?: {
+		readonly width: number;
+		readonly height: number;
+		readonly depth: number;
+	} | undefined;
+	readonly modality?: string | null | undefined;
 }
 
 export interface CbctVolumeMetaInput {
@@ -129,25 +150,37 @@ export function evaluateCbctVoxelSpacing(
 			level: "normal",
 			isCoarseVoxel: false,
 			isGeneralVoxelCoarse: false,
+			isAnisotropic: false,
+			anisotropyWarningRu: null,
 			warningRu: null,
 		};
 	}
-	const maxVoxelMm = Math.max(
-		sanitizePositive(spacingMm.x),
-		sanitizePositive(spacingMm.y),
-		sanitizePositive(spacingMm.z),
-	);
+	const sx = sanitizePositive(spacingMm.x);
+	const sy = sanitizePositive(spacingMm.y);
+	const sz = sanitizePositive(spacingMm.z);
+	const maxVoxelMm = Math.max(sx, sy, sz);
 	if (maxVoxelMm <= 0) {
 		return {
 			maxVoxelMm: null,
 			level: "normal",
 			isCoarseVoxel: false,
 			isGeneralVoxelCoarse: false,
+			isAnisotropic: false,
+			anisotropyWarningRu: null,
 			warningRu: null,
 		};
 	}
 
 	const eps = 1e-6;
+	const inplaneMm = Math.max(sx, sy);
+	const isAnisotropic =
+		inplaneMm > 0 &&
+		sz > CBCT_QUALITY_THRESHOLDS.anisotropyMinDzMm + eps &&
+		sz > CBCT_QUALITY_THRESHOLDS.anisotropyRatio * inplaneMm + eps;
+	const anisotropyWarningRu = isAnisotropic
+		? `Шаг между срезами (${formatRuCompactDecimal(sz, 2)} мм) сильно больше шага в срезе (${formatRuCompactDecimal(inplaneMm, 2)} мм): косые срезы, панорама и 3D могут выглядеть ступенчатыми.`
+		: null;
+
 	const isGeneralVoxelCoarse = maxVoxelMm > CBCT_VOXEL_THRESHOLDS_MM.generalMaxMm + eps;
 	const isCoarseVoxel = maxVoxelMm > CBCT_VOXEL_THRESHOLDS_MM.fineDiagnosticMaxMm + eps;
 	if (!isCoarseVoxel) {
@@ -156,18 +189,23 @@ export function evaluateCbctVoxelSpacing(
 			level: "normal",
 			isCoarseVoxel: false,
 			isGeneralVoxelCoarse: false,
-			warningRu: null,
+			isAnisotropic,
+			anisotropyWarningRu,
+			warningRu: anisotropyWarningRu,
 		};
 	}
 
 	const sizeStr = formatRuCompactDecimal(maxVoxelMm, 2);
 	if (isGeneralVoxelCoarse) {
+		const coarseWarning = `Крупный воксель (${sizeStr} мм): для оценки канала нерва и ВНЧС рекомендуется до 0,3 мм, для общего КЛКТ — до 0,4 мм.`;
 		return {
 			maxVoxelMm,
 			level: "coarse",
 			isCoarseVoxel: true,
 			isGeneralVoxelCoarse: true,
-			warningRu: `Крупный воксель (${sizeStr} мм): для оценки канала нерва и ВНЧС рекомендуется до 0,3 мм, для общего КЛКТ — до 0,4 мм.`,
+			isAnisotropic,
+			anisotropyWarningRu,
+			warningRu: anisotropyWarningRu ? `${coarseWarning} ${anisotropyWarningRu}` : coarseWarning,
 		};
 	}
 
@@ -176,6 +214,8 @@ export function evaluateCbctVoxelSpacing(
 		level: "fine_limited",
 		isCoarseVoxel: true,
 		isGeneralVoxelCoarse: false,
+		isAnisotropic,
+		anisotropyWarningRu,
 		warningRu: `Крупный воксель (${sizeStr} мм): для оценки канала нерва, эндодонтии и ВНЧС рекомендуется до 0,3 мм.`,
 	};
 }
@@ -193,6 +233,32 @@ export function evaluateCbctFov(
 	const widthMm = sanitizePositive(size.x);
 	const depthMm = sanitizePositive(size.y);
 	const heightMm = sanitizePositive(size.z);
+
+	const normalizedModality =
+		hasVolumeShape && typeof volumeOrSize.modality === "string"
+			? volumeOrSize.modality.trim().toUpperCase()
+			: "";
+	const isUnsupportedModality = normalizedModality === "MR";
+	const modalityWarningRu = isUnsupportedModality
+		? "Открыт снимок МРТ. Программа рассчитана на КЛКТ и КТ — плотность и костные пороги могут отображаться неточно."
+		: null;
+
+	const dims = hasVolumeShape ? volumeOrSize.dimensions : undefined;
+	const isWide2dImage = Boolean(
+		dims &&
+			Number.isFinite(dims.width) &&
+			Number.isFinite(dims.height) &&
+			Number.isFinite(dims.depth) &&
+			dims.depth > 0 &&
+			dims.depth <= 1 &&
+			dims.width > 0 &&
+			dims.height > 0 &&
+			dims.width / dims.height > CBCT_QUALITY_THRESHOLDS.opgAspectRatio + 1e-6,
+	);
+	const aspectWarningRu =
+		isWide2dImage && dims
+			? `Снимок вытянут по ширине (${formatRuDecimal(dims.width / dims.height, 1)}:1), как ортопантомограмма. Для боковой ТРГ нужен снимок в боковой проекции.`
+			: null;
 
 	const implantSmall = heightMm < CBCT_FOV_THRESHOLDS_MM.implantMinHeightMm;
 	const panoramicSmall = widthMm < CBCT_FOV_THRESHOLDS_MM.panoramicMinWidthMm;
@@ -308,6 +374,10 @@ export function evaluateCbctFov(
 		isSmallFov: limitedModuleLabelsRu.length > 0 || implantSmall,
 		limitedModuleLabelsRu,
 		voxel,
+		isUnsupportedModality,
+		isWide2dImage,
+		modalityWarningRu,
+		aspectWarningRu,
 		modules,
 	};
 }
@@ -343,6 +413,12 @@ export function formatSmallFovSummaryBanner(report: CbctFovReport | null | undef
 			parts.push(`Область КТ ${w}×${d}×${h} мм недостаточна для разделов: ${report.limitedModuleLabelsRu.join(", ")}.`);
 		}
 	}
+	if (report.modalityWarningRu) {
+		parts.push(report.modalityWarningRu);
+	}
+	if (report.aspectWarningRu) {
+		parts.push(report.aspectWarningRu);
+	}
 	if (report.voxel.warningRu) {
 		parts.push(report.voxel.warningRu);
 	}
@@ -367,8 +443,14 @@ export function resolveContextualCbctFovBanner(
 	} else if (studioMode === "tmj" && report.modules.tmj.isSmallFov && report.modules.tmj.warningRu) {
 		parts.push(report.modules.tmj.warningRu);
 	}
+	if (report.modalityWarningRu) {
+		parts.push(report.modalityWarningRu);
+	}
+	if (report.aspectWarningRu) {
+		parts.push(report.aspectWarningRu);
+	}
 	// In "trg" mode CbctTrgFromCtWorkspace already renders cbct-trg-fov-warning with exact WxDxH.
-	// In "diagnostic", "endo", and "volume3d" modes only global coarse-voxel warnings apply (0px noise).
+	// In "diagnostic", "endo", and "volume3d" modes only global quality warnings apply (0px noise).
 	if (report.voxel.warningRu) {
 		parts.push(report.voxel.warningRu);
 	}

@@ -135,6 +135,85 @@ describe("S16 negative: phone regex must not over-mask", () => {
 	});
 });
 
+describe("152-ФЗ email & local filesystem path masking (oxreport parity)", () => {
+	it("masks emails with dots, plus tags, Cyrillic local parts and Cyrillic domains", () => {
+		assert.equal(
+			sanitizeString("Связь: ivan.petrov+ct@clinic.ru"),
+			"Связь: [ПОЧТА_СКРЫТА]",
+		);
+		assert.equal(
+			sanitizeString("Почта врача: dr-smirnov@клиника.рф и иван.петров+1@почта.рф"),
+			"Почта врача: [ПОЧТА_СКРЫТА] и [ПОЧТА_СКРЫТА]",
+		);
+		assert.equal(hasLeak(sanitizeString("user.name+tag@example.org"), "example.org"), false);
+	});
+
+	it("masks Windows and POSIX local paths while preserving file extensions and hiding FIO", () => {
+		assert.equal(
+			sanitizeString("Ошибка: C:\\Users\\Иванов Иван\\KT\\scan.dcm не найден"),
+			"Ошибка: [ПУТЬ_СКРЫТ].dcm не найден",
+		);
+		assert.equal(
+			sanitizeString('Файл "C:\\Users\\Иванов Иван\\Мои снимки\\КТ Петров.dcm" повреждён'),
+			'Файл "[ПУТЬ_СКРЫТ].dcm" повреждён',
+		);
+		assert.equal(
+			sanitizeString("Открыт C:\\temp\\a.png и C:\\Users\\Иванов\\b.dcm"),
+			"Открыт [ПУТЬ_СКРЫТ].png и [ПУТЬ_СКРЫТ].dcm",
+		);
+		assert.equal(
+			sanitizeString("Архив /home/ivanov/scan.zip повреждён."),
+			"Архив [ПУТЬ_СКРЫТ].zip повреждён.",
+		);
+		assert.equal(
+			sanitizeString("Снимок /Users/Иванов Иван/Downloads/photo.png."),
+			"Снимок [ПУТЬ_СКРЫТ].png.",
+		);
+		assert.equal(
+			sanitizeString("Путь file:///C:/Users/Ivanov/ct.dcm"),
+			"Путь [ПУТЬ_СКРЫТ].dcm",
+		);
+		assert.equal(
+			sanitizeString("Каталог C:\\Users\\i.ivanov\\KT\\series"),
+			"Каталог [ПУТЬ_СКРЫТ]",
+		);
+		assert.equal(
+			sanitizeString("Сетевой путь \\\\nas-clinic\\scans\\Иванов Иван\\ct_01.dcm"),
+			"Сетевой путь [ПУТЬ_СКРЫТ].dcm",
+		);
+		assert.equal(
+			sanitizeString('Файл "\\\\nas-clinic\\share\\Петров Пётр\\архив.zip" не открывается'),
+			'Файл "[ПУТЬ_СКРЫТ].zip" не открывается',
+		);
+	});
+
+	it("does not trigger false positives on API paths, web URLs, or normal error strings", () => {
+		const samples = [
+			"/api/patients/create?token=[СКРЫТО]",
+			"https://crm.dente.ru/home/dashboard",
+			"https://api.dente.ru/integrations/egisz?clinic_id=org-01",
+			"TypeError: Cannot read properties of undefined",
+			"Invalid host foo@localhost",
+			"Check @mention in comment",
+		];
+		for (const sample of samples) {
+			assert.equal(sanitizeString(sample), sample, `"${sample}" must stay untouched`);
+		}
+	});
+
+	it("processes a 20 KB log line without email or paths in linear time (< 5 ms)", () => {
+		const longLine = "ok=true status=200 latency_ms=12 msg=heartbeat ".repeat(440);
+		assert.ok(longLine.length >= 20_000, `expected >= 20 KB, got ${longLine.length}`);
+		// Warm up regex engine once
+		sanitizeString("warmup=true");
+		const start = performance.now();
+		const out = sanitizeString(longLine);
+		const elapsedMs = performance.now() - start;
+		assert.equal(out, longLine);
+		assert.ok(elapsedMs < 5, `expected < 5 ms for 20 KB clean log, took ${elapsedMs.toFixed(2)} ms`);
+	});
+});
+
 function readProp(obj: unknown, key: string): unknown {
 	if (typeof obj !== "object" || obj === null) return undefined;
 	return Reflect.get(obj, key);

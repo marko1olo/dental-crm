@@ -803,7 +803,7 @@ export function decodeDicomSlicePixelData(params: DecodeDicomSlicePixelDataParam
 			targetBuf = buffer;
 		}
 		const startSearch = frameBytes ? 0 : Math.max(0, pixelDataByteOffset);
-		const jpegRes = decodeJpegLosslessSliceDetailed(targetBuf, startSearch);
+		const jpegRes = decodeJpegLosslessSliceDetailed(targetBuf, startSearch, { bitsAllocated });
 		if (!jpegRes.ok) {
 			return makeFailure(
 				"CORRUPT_PIXEL_DATA",

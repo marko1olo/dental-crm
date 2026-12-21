@@ -37,6 +37,46 @@ const PASSPORT_PATTERN = /\b\d{2}\s*\d{2}\s*\d{6}\b/g;
 const RF_PHONE_PATTERN = /(?<!\d)(?:\+7|8)[\s\-()]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)/g;
 const E164_PHONE_PATTERN = /(?<!\d)\+\d{9,15}(?!\d)/g;
 const SENSITIVE_URL_PARAM_PATTERN = /([?&](?:token|password|pass|secret|api[_\-]?key|auth[_\-]?token|session|sessionId|bearer|pin|snils|passport|dente_session_secret|diagnosis|diagnoses|mkb10|icd10|tooth|teeth|toothNumber|tooth_number|anamnesis|complaints|treatment_?plan)=)[^&#\s]+/gi;
+// 152-ФЗ: адреса электронной почты (включая кириллицу в local-part и домене).
+const EMAIL_PATTERN = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}(?![\p{L}\p{N}.-])/gu;
+// 152-ФЗ: локальные пути ФС (Windows C:\..., UNC \\server\share\..., POSIX /Users/..., /home/..., /Volumes/..., /mnt/..., /media/..., file:///..., ~/...).
+// Закавыченные пути допускают произвольные пробелы; незакавыченные допускают пробелы только в сегментах каталогов (до 3 пробелов на сегмент).
+const QUOTED_WINDOWS_PATH_PATTERN = /(["'])(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\[^\\/\s"'<>|]+[\\/][^\\/\s"'<>|]+[\\/])[^"'<>|\r\n:*?]+\1/g;
+const WINDOWS_PATH_PATTERN = /(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\[^\\/\s"'<>|]+[\\/][^\\/\s"'<>|]+[\\/])(?:[^\s"'<>|,;()\\:*?\/]+(?: [^\s"'<>|,;()\\:*?\/]+){0,3}[\\/])*[^\s"'<>|,;()\\:*?\/]+/g;
+const QUOTED_POSIX_PATH_PATTERN = /(["'])(?:file:\/\/\/|\/(?:Users|home|Volumes|mnt|media)\/|~\/)[^"'<>|\r\n]+\1/g;
+const POSIX_PATH_PATTERN = /(?<![A-Za-z0-9_./:-])(?:file:\/\/\/|\/(?:Users|home|Volumes|mnt|media)\/|~\/)(?:[^\s"'<>|,;()\\\/]+(?: [^\s"'<>|,;()\\\/]+){0,2}\/)*[^\s"'<>|,;()\\\/]+/g;
+const TRAILING_PATH_PUNCT_PATTERN = /[.,;:!?]+$/;
+const FILE_EXTENSION_PATTERN = /(\.[A-Za-z0-9]{1,8})$/;
+const LOCAL_PATH_HINT_PATTERN = /:\\|:\/|\\\\|\/(?:Users|home|Volumes|mnt|media)\/|file:\/\/\/|~\//;
+
+function maskFilePathPreservingExtension(rawPath: string): string {
+	const punctMatch = TRAILING_PATH_PUNCT_PATTERN.exec(rawPath);
+	const trailingPunct = punctMatch ? punctMatch[0] : "";
+	const core = trailingPunct ? rawPath.slice(0, -trailingPunct.length) : rawPath;
+	const lastSep = Math.max(core.lastIndexOf("\\"), core.lastIndexOf("/"));
+	const baseName = lastSep >= 0 ? core.slice(lastSep + 1) : core;
+	const extMatch = FILE_EXTENSION_PATTERN.exec(baseName);
+	const ext = extMatch ? extMatch[1] ?? "" : "";
+	return `[ПУТЬ_СКРЫТ]${ext}${trailingPunct}`;
+}
+
+function maskLocalFilePaths(value: string): string {
+	if (!LOCAL_PATH_HINT_PATTERN.test(value)) {
+		return value;
+	}
+	let result = value;
+	result = result.replace(QUOTED_WINDOWS_PATH_PATTERN, (match, quote: string) => {
+		const inner = match.slice(1, -1);
+		return `${quote}${maskFilePathPreservingExtension(inner)}${quote}`;
+	});
+	result = result.replace(QUOTED_POSIX_PATH_PATTERN, (match, quote: string) => {
+		const inner = match.slice(1, -1);
+		return `${quote}${maskFilePathPreservingExtension(inner)}${quote}`;
+	});
+	result = result.replace(WINDOWS_PATH_PATTERN, maskFilePathPreservingExtension);
+	result = result.replace(POSIX_PATH_PATTERN, maskFilePathPreservingExtension);
+	return result;
+}
 
 /**
  * Проверяет, является ли имя свойства чувствительным ключом (пароль, токен, карта, и т.д.)
@@ -109,6 +149,14 @@ export function sanitizeString(value: string): string {
 
 	// 10. Mask Tooth references in clinical text (e.g. "зуб 46", "зуба 36", "tooth 46", "tooth #11")
 	result = result.replace(/(?:зуб[а-я]*|tooth)\s*#?\s*([1-4][1-8]|[5-8][1-5]|\d{1,2})/gi, "[ЗУБ_СКРЫТ]");
+
+	// 11. Mask local filesystem paths (preserving file extension for debugging without leaking patient FIO)
+	result = maskLocalFilePaths(result);
+
+	// 12. Mask email addresses (including Cyrillic local parts and IDN domains)
+	if (result.includes("@")) {
+		result = result.replace(EMAIL_PATTERN, "[ПОЧТА_СКРЫТА]");
+	}
 
 	return result;
 }
