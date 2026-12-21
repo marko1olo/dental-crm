@@ -5,7 +5,7 @@ export const DEFAULT_CARIES_RECOMMENDATIONS: readonly CareRecommendationItem[] =
 		id: "caries_numbness_food",
 		icon: "ban",
 		title: "Не есть до окончания анестезии (1.5–2 часа)",
-		description: "Воздержитесь от приема пищи до восстановления чувствительности во избежание прикусывания щеки/губы.",
+		description: "Не ешьте, пока не вернётся чувствительность, чтобы не прикусить щеку или губу.",
 		category: "food",
 		badgeText: "Первые 2 часа",
 	},
@@ -56,7 +56,7 @@ export const CARIES_CARE_PRESET: CarePresetData = {
 	],
 	dietaryRules: ["Не принимать пищу до окончания действия анестезии (1.5–2 часа)"],
 	hygieneRules: ["Бережная чистка мягкой щеткой без травмирования десны"],
-	activityRestrictions: ["Ограничений по физической активности нет"],
+	activityRestrictions: ["Заниматься спортом и обычными делами можно сразу."],
 	nextVisitText: "Контрольный профилактический осмотр через 6 месяцев",
 };
 
@@ -69,7 +69,7 @@ export const ENDODONTICS_CARE_PRESET: CarePresetData = {
 			id: "endo_numbness",
 			icon: "ban",
 			title: "Не принимать пищу до отхода анестезии",
-			description: "Воздержитесь от еды 1.5–2 часа во избежание травмы слизистой.",
+			description: "Не ешьте 1,5–2 часа, пока не отойдёт заморозка — иначе легко прикусить щёку или губу.",
 			category: "food",
 		},
 		{
@@ -105,6 +105,6 @@ export const ENDODONTICS_CARE_PRESET: CarePresetData = {
 	],
 	dietaryRules: ["Исключить жевание на причинном зубе до завершения постоянной реставрации"],
 	hygieneRules: ["Стандартная гигиена полости рта дважды в день"],
-	activityRestrictions: ["Без существенных ограничений"],
+	activityRestrictions: ["Заниматься обычными делами можно сразу."],
 	nextVisitText: "Следующий этап лечения или постоянная реставрация через 5–14 дней",
 };

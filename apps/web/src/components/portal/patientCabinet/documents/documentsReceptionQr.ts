@@ -32,6 +32,6 @@ export function generateReceptionCheckinQrPayload(
 		cardNumber: data.cardNumber || "—",
 		fullName: data.fullName,
 		nextAppointment: nextAppt,
-		receptionInstructionsRu: "Покажите данный QR-код администратору клиники или поднесите к 2D-сканеру на стойке ресепшена для мгновенной регистрации прибытия на прием.",
+		receptionInstructionsRu: "Покажите этот QR-код администратору или поднесите экран к сканеру на ресепшене — так мы сразу отметим ваш приход.",
 	};
 }

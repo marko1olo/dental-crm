@@ -9,7 +9,7 @@ export const HYGIENE_CARE_PRESET: CarePresetData = {
 			id: "hyg_new_brush",
 			icon: "brush",
 			title: "Заменить зубную щетку на новую",
-			description: "Обязательно смените зубную щетку в день проведения профгигиены на новую средней жесткости.",
+			description: "В день чистки возьмите новую щётку средней жёсткости — на старой остаются бактерии.",
 			category: "hygiene",
 			badgeText: "Сегодня",
 		},
@@ -17,7 +17,7 @@ export const HYGIENE_CARE_PRESET: CarePresetData = {
 			id: "hyg_no_color",
 			icon: "ban",
 			title: "Воздержаться от красителей на 24 часа",
-			description: "Эмаль после полировки восприимчива к пигментам. Исключите чай, кофе, соки и курение на сутки.",
+			description: "После полировки эмаль быстрее впитывает цвет. На сутки лучше отказаться от кофе, чая, соков и курения.",
 			category: "food",
 		},
 		{

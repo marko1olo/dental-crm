@@ -222,13 +222,11 @@ export class TelegramReferralLoyaltyService {
 			if (normalizedScore === 5) {
 				// 5/5 — Высшая лояльность: направляем на внешние картографические сервисы
 				const replyMessage = [
-					`⭐️⭐️⭐️⭐️⭐️ <b>Огромное спасибо за высшую оценку!</b>`,
+					`⭐️⭐️⭐️⭐️⭐️ <b>Спасибо за высшую оценку!</b>`,
 					``,
-					`Мы невероятно рады, что ваш визит в ${clinicName} прошел комфортно и безболезненно. ` +
-					`Для нашей команды и доктора ${appt?.doctorName || ""} это лучшая награда!`,
+					`Рады, что визит в ${clinicName}${appt?.doctorName ? ` к доктору ${appt.doctorName}` : ""} прошёл спокойно и комфортно.`,
 					``,
-					`Пожалуйста, уделите 30 секунд и поделитесь вашим отзывом на Яндекс.Картах или 2ГИС — ` +
-					`это очень помогает новым пациентам найти хорошего стоматолога:`,
+					`Если у вас есть полминуты, поделитесь честным отзывом на Яндекс.Картах или 2ГИС — это помогает другим пациентам выбрать врача:`,
 				].join("\n");
 
 				return {
@@ -286,10 +284,9 @@ export class TelegramReferralLoyaltyService {
 			const replyMessage = [
 				`🙏 <b>Спасибо за вашу честную обратную связь!</b>`,
 				``,
-				`Нам очень жаль, если визит оставил какие-либо неприятные впечатления. В клинике ${clinicName} качество лечения и комфорт каждого пациента стоят на первом месте.`,
+				`Жаль, что визит прошёл не так, как вы ожидали. Нам важно разобраться и поправить ситуацию.`,
 				``,
-				`Мы уже передали ваш сигнал главному врачу и службе заботы о пациентах. ` +
-				`Управляющий свяжется с вами в течение 15 минут, чтобы во всем детально разобраться и помочь.`,
+				`Мы передали ваш отзыв главному врачу и службе заботы. Управляющий свяжется с вами в течение 15 минут.`,
 			].join("\n");
 
 			return {
@@ -365,8 +362,8 @@ export class TelegramReferralLoyaltyService {
 			});
 
 			const autoReplyText = isEmergency
-				? `🚨 СРОЧНО ПРИНЯТО: Жалоба на зуб #${complaint.toothNumber} («${complaint.symptom}»). Сигнал CITO передан дежурному врачу!`
-				: `✅ Ваша жалоба на зуб #${complaint.toothNumber} («${complaint.symptom}») зафиксирована в медицинской карте.`;
+				? `🚨 СРОЧНО: приняли жалобу по зубу #${complaint.toothNumber} («${complaint.symptom}»). Сразу передали дежурному врачу.`
+				: `✅ Получили жалобу по зубу #${complaint.toothNumber} («${complaint.symptom}») — передали врачу и добавили в карту.`;
 
 			return {
 				success: true,
@@ -451,7 +448,7 @@ export class TelegramReferralLoyaltyService {
 				return {
 					success: false,
 					appointmentId: "",
-					message: "Выбранное время уже занято. Пожалуйста, выберите другое время для записи.",
+					message: "Это время уже заняли. Выберите другой свободный слот.",
 				};
 			}
 
@@ -481,7 +478,7 @@ export class TelegramReferralLoyaltyService {
 
 			const dateParts = booking.date.split("-");
 			const formattedDate = dateParts.length === 3 ? `${dateParts[2]}.${dateParts[1]}.${dateParts[0]}` : booking.date;
-			const confirmationMessage = `✅ Вы успешно записаны на прием в DENTE!\n\n📅 Дата: ${formattedDate}\n⏰ Время: ${booking.time}`;
+			const confirmationMessage = `✅ Записали вас в DENTE.\n\n📅 Дата: ${formattedDate}\n⏰ Время: ${booking.time}`;
 
 			return {
 				success: true,

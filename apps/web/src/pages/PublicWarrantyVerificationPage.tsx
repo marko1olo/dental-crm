@@ -93,7 +93,7 @@ export function PublicWarrantyVerificationPage({
 	const fetchWarranty = async (certNum: string) => {
 		const trimmed = certNum.trim();
 		if (!trimmed) {
-			setError("Введите номер гарантийного сертификата (например, WAR-2026-00001)");
+			setError("Введите номер сертификата, например WAR-2026-00001.");
 			setCertificate(null);
 			setIsLoading(false);
 			return;
@@ -145,19 +145,19 @@ export function PublicWarrantyVerificationPage({
 				clientLogger.warn("[PublicWarrantyVerificationPage] Warranty lookup returned non-OK", {
 					status: res.status,
 				});
-				const fallback = `Гарантийный паспорт ${trimmed} не найден. Проверьте правильность введенного номера или отсканируйте актуальный QR-код.`;
+				const fallback = `Сертификат ${trimmed} не найден. Проверьте номер или отсканируйте QR-код на выданном паспорте.`;
 				setError(extractErrorMessageFromPayload(rawPayload, fallback, res.status));
 				setCertificate(null);
 			} else if (parsedCertificate) {
 				setCertificate(parsedCertificate);
 				setError(null);
 			} else {
-				setError("Не удалось получить данные сертификата.");
+				setError("Не удалось загрузить данные сертификата. Проверьте номер и нажмите «Повторить».");
 				setCertificate(null);
 			}
 		} catch (err) {
 			clientLogger.warn("[PublicWarrantyVerificationPage] Network error verifying warranty", err);
-			setError("Ошибка сети при проверке гарантийного сертификата. Повторите попытку позже.");
+			setError("Нет связи с сервером — не удалось проверить сертификат. Нажмите «Повторить».");
 			setCertificate(null);
 		} finally {
 			setIsLoading(false);
@@ -195,7 +195,7 @@ export function PublicWarrantyVerificationPage({
 							</span>
 						</h1>
 						<p className="text-xs text-[var(--ink-muted)]">
-							Публичная верификация стоматологических гарантий и сроков службы
+							Проверка гарантийных сертификатов и сроков службы
 						</p>
 					</div>
 				</div>
@@ -211,7 +211,7 @@ export function PublicWarrantyVerificationPage({
 							type="text"
 							value={inputCert}
 							onChange={(e) => setInputCert(e.target.value)}
-							placeholder="Номер сертификата (напр. WAR-2026-00001)..."
+							placeholder="Например, WAR-2026-00001"
 							style={{ border: "none", background: "transparent", padding: 0, boxShadow: "none", borderRadius: 0 }}
 							className="w-full min-w-0 text-sm font-mono font-bold text-[var(--ink)] focus:outline-hidden"
 							aria-label="Номер гарантийного сертификата"
@@ -233,7 +233,7 @@ export function PublicWarrantyVerificationPage({
 				<div className="w-full max-w-2xl p-12 rounded-2xl border border-[var(--line)] bg-[var(--paper)] flex flex-col items-center justify-center gap-3 shadow-xs">
 					<Loader2 size={32} className="text-[var(--primary)] animate-spin" />
 					<p className="text-sm font-semibold text-[var(--ink-muted)]">
-						Проверка цифрового сертификата в защищенном реестре...
+						Проверяем сертификат в реестре клиники
 					</p>
 				</div>
 			)}
@@ -244,7 +244,7 @@ export function PublicWarrantyVerificationPage({
 					<div className="flex items-start gap-3">
 						<AlertTriangle size={22} className="text-[var(--danger)] shrink-0 mt-0.5" />
 						<div>
-							<h3 className="text-sm font-bold">Сертификат не подтвержден</h3>
+							<h3 className="text-sm font-bold">Сертификат не найден</h3>
 							<p className="text-xs mt-1 text-[var(--danger)] leading-relaxed">
 								{error}
 							</p>
@@ -252,7 +252,7 @@ export function PublicWarrantyVerificationPage({
 					</div>
 					<div className="pt-2 text-xs text-[var(--ink-muted)] border-t border-[var(--danger)]/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 						<span>
-							Если вы только что вышли от врача, данные могут загружаться в течение 1–2 минут. При возникновении вопросов обратитесь в регистратуру клиники.
+							Если вы только что вышли от врача, данные могут появиться через 1–2 минуты. Если сертификат не находится, позвоните в регистратуру клиники.
 						</span>
 						{(activeCert || inputCert).trim() && (
 							<DenteButton
@@ -304,7 +304,7 @@ export function PublicWarrantyVerificationPage({
 									{certificate.status === "active"
 										? "Гарантия активна"
 										: certificate.status === "conditional"
-										? "Условная гарантия (требуется осмотр)"
+										? "Нужен осмотр для сохранения гарантии"
 										: "Гарантия приостановлена"}
 								</div>
 							</div>
@@ -399,13 +399,13 @@ export function PublicWarrantyVerificationPage({
 									<Clock size={16} className="text-[var(--warn-fg)] shrink-0" />
 									<div>
 										<span className="font-bold text-[var(--ink)]">
-											Следующий обязательный контрольный осмотр:
+											Следующий контрольный осмотр:
 										</span>{" "}
 										<strong className="text-[var(--ink)]">
 											до {formatDateRu(certificate.nextRecallDate)}
 										</strong>
 										<div className="text-xs text-[var(--warn-fg)] mt-0.5">
-											Осмотр и окклюзионный контроль бесплатны (0 ₽) в рамках гарантии.
+											Осмотр и проверка прикуса по гарантии бесплатны (0 ₽).
 										</div>
 									</div>
 								</div>
@@ -417,7 +417,7 @@ export function PublicWarrantyVerificationPage({
 					{certificate.items && certificate.items.length > 0 && (
 						<div className="p-5 rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-xs space-y-3">
 							<h3 className="text-xs font-semibold tracking-wider text-[var(--ink-muted)]">
-								Выполненные ортопедические конструкции:
+								На что действует гарантия:
 							</h3>
 							<div className="divide-y divide-[var(--line)]">
 								{certificate.items.map((it, idx) => (
@@ -450,7 +450,7 @@ export function PublicWarrantyVerificationPage({
 					<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink-muted)] flex items-center justify-between gap-2 flex-wrap">
 						<div className="flex items-center gap-1.5 font-mono">
 							<Check size={13} className="text-[var(--ok-fg)]" />
-							<span>ЭЦП SHA-256:</span>
+							<span>Код подлинности:</span>
 							<strong className="text-[var(--ink)]">
 								{certificate.integritySha256.slice(0, 16)}...{certificate.integritySha256.slice(-8)}
 							</strong>

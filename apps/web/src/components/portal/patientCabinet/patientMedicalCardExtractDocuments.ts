@@ -46,12 +46,12 @@ export function generateMedicalCardExtractHtml(
 	// Соматический статус и аллергологический анамнез
 	const somaticProfile = data.somaticRiskProfile;
 	const allergyInfo = somaticProfile?.hasLocalAnestheticsAllergy
-		? "Отягощен: аллергические реакции на местные анестетики"
-		: "Аллергологический анамнез не отягощен";
+		? "Есть реакция на местные анестетики"
+		: "Аллергии на лекарства не отмечены";
 	const cardioInfo = somaticProfile?.hasCardiovascularRisk
-		? "Контролируемый кардиоваскулярный риск"
-		: "Без выраженных соматических ограничений";
-	const somaticNotes = somaticProfile?.customNotes || "Жалобы и факторы риска оцениваются лечащим врачом на приёме.";
+		? "Есть особенности работы сердца и сосудов (под контролем)"
+		: "Хронических ограничений не отмечено";
+	const somaticNotes = somaticProfile?.customNotes || "Жалобы и факторы риска врач уточняет на каждом приёме.";
 
 	// Зубная формула: верхняя (18..11, 21..28) и нижняя (48..41, 31..38) челюсти
 	const upperTeethRight = [18, 17, 16, 15, 14, 13, 12, 11];
@@ -134,7 +134,7 @@ export function generateMedicalCardExtractHtml(
       </tr>`,
 					)
 					.join("")
-			: `<tr><td colspan="6" style="border: 1px solid #cbd5e1; padding: 10px; text-align: center; color: #64748b;">Выполненные медицинские вмешательства в электронной карте не зафиксированы.</td></tr>`;
+			: `<tr><td colspan="6" style="border: 1px solid #cbd5e1; padding: 10px; text-align: center; color: #64748b;">Выполненных процедур в электронной карте пока нет.</td></tr>`;
 
 	const consentDiagnoses = (data.consents || [])
 		.map((c) => c.diagnosisIcd)
@@ -152,7 +152,7 @@ export function generateMedicalCardExtractHtml(
 	const diagnosesHtml =
 		diagnosesList.length > 0
 			? `<ul class="icd-list">${diagnosesList.map((d) => `<li><span class="icd-code">${d}</span></li>`).join("")}</ul>`
-			: `<p style="font-size: 11px; color: #64748b; margin: 4px 0 12px;">Клинические диагнозы по МКБ-10 не зафиксированы.</p>`;
+			: `<p style="font-size: 11px; color: #64748b; margin: 4px 0 12px;">Диагнозы по МКБ-10 пока не указаны.</p>`;
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -250,7 +250,7 @@ export function generateMedicalCardExtractHtml(
       <tr>
         <td class="lbl">Лечащий врач:</td>
         <td class="val">${data.curatingDoctor}</td>
-        <td class="lbl">Дата первичного приема:</td>
+        <td class="lbl">Дата первого приёма:</td>
         <td class="val">${primaryVisitDate}</td>
       </tr>
     </table>
@@ -259,7 +259,7 @@ export function generateMedicalCardExtractHtml(
     <div class="section-title">2. Анамнез жизни и соматический статус</div>
     <div class="clinical-block">
       <div><strong>Аллергологический анамнез:</strong> ${allergyInfo}.</div>
-      <div style="margin-top: 4px;"><strong>Сопутствующие соматические патологии:</strong> ${cardioInfo}. ${somaticNotes}</div>
+      <div style="margin-top: 4px;"><strong>Сопутствующие особенности здоровья:</strong> ${cardioInfo}. ${somaticNotes}</div>
     </div>
 
     <!-- 3. ЗУБНАЯ ФОРМУЛА FDI 18..48 -->
@@ -286,13 +286,13 @@ export function generateMedicalCardExtractHtml(
     ${diagnosesHtml}
 
     <!-- 5. ПЕРЕЧЕНЬ ПРОВЕДЕННЫХ МЕДИЦИНСКИХ ВМЕШАТЕЛЬСТВ -->
-    <div class="section-title">5. Перечень проведенных процедур и операций</div>
+    <div class="section-title">5. Проведённые процедуры и операции</div>
     <table class="proc-table">
       <thead>
         <tr>
           <th style="width: 25px; text-align: center;">№</th>
           <th style="width: 85px;">Код услуги</th>
-          <th>Наименование медицинского вмешательства</th>
+          <th>Процедура</th>
           <th style="width: 60px; text-align: center;">Область</th>
           <th style="width: 95px;">Дата</th>
           <th style="width: 130px;">Врач</th>
@@ -306,9 +306,9 @@ export function generateMedicalCardExtractHtml(
     <!-- 6. ЗАКЛЮЧЕНИЕ И ЭПИКРИЗ -->
     <div class="section-title">6. Заключение и план контрольного наблюдения</div>
     <div class="clinical-block">
-      <div>${data.treatmentPlans[0] ? `Активный план лечения: ${data.treatmentPlans[0].titleRu} (выполнено ${data.treatmentPlans[0].progressPercent}%).` : "Состояние полости рта оценивается по результатам осмотра и проведённых процедур."}</div>
+      <div>${data.treatmentPlans[0] ? `Активный план лечения: ${data.treatmentPlans[0].titleRu} (выполнено ${data.treatmentPlans[0].progressPercent}%).` : "Состояние зубов и дёсен врач оценивает по осмотру и проведённым процедурам."}</div>
       <div style="margin-top: 4px; font-weight: 700; color: #0d9488;">
-        Рекомендовано: плановый контрольный осмотр и профессиональная гигиена через 6 месяцев.
+        Рекомендуем прийти на контрольный осмотр и профессиональную гигиену через 6 месяцев.
       </div>
     </div>
 
@@ -340,7 +340,7 @@ export function generateMedicalCardExtractHtml(
     <!-- ЮРИДИЧЕСКИЙ ПОДВАЛ -->
     <div class="legal-footer">
       Выписка выдана пациенту (законному представителю) на основании ч. 5 ст. 22 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в Российской Федерации».
-      ${doc.sha256 ? `<br>Цифровой отпечаток архива медицинской карты: <code>${doc.sha256}</code>` : ""}
+      ${doc.sha256 ? `<br>Код проверки подлинности выписки: <code>${doc.sha256}</code>` : ""}
     </div>
   </div>
 </body>
