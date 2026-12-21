@@ -12,6 +12,7 @@ import { DenteTextarea } from "../ui/DenteTextarea";
 import type { SurgeryScenarioType } from "./surgeryCatalogData";
 import { SurgeryPostOpMemoSection } from "./SurgeryPostOpMemoSection";
 import { ImplantPassportCard } from "../implants/ImplantPassportCard";
+import { PatientImplantPassportsPanel } from "./modules/PatientImplantPassportsPanel";
 import { SurgeryHubHeader } from "./modules/SurgeryHubHeader";
 import { SurgeryHubNavigation, type SurgeryHubTab } from "./modules/SurgeryHubNavigation";
 import { SurgeryProtocolSection } from "./SurgeryProtocolSection";
@@ -168,8 +169,13 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 							onPrint={state.handlePrintDocument}
 						/>
 					) : state.activeTab === "passport" && state.activeScenario === "implant" ? (
-						<div data-testid="surgery-passport-content">
+						<div className="space-y-3" data-testid="surgery-passport-content">
 							<ImplantPassportCard data={state.passportData} />
+							<PatientImplantPassportsPanel
+								key={state.effectivePatient.id || "unbound"}
+								patientId={state.effectivePatient.id}
+								defaultToothFdi={state.toothFdi}
+							/>
 						</div>
 					) : state.activeTab === "diary" ? (
 						<div className="flex flex-col gap-3 min-h-0" data-testid="surgery-diary-content">

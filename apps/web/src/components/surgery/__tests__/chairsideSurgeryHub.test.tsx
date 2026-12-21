@@ -247,16 +247,20 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 
 	it("13. surgeryHubApi throws explicit errors instead of silent fallbacks on !res.ok (404 returns null only for optional context)", async () => {
 		const origFetch = globalThis.fetch;
+		const samplePatientUuid = "01945000-0000-7000-8000-000000000101";
 		try {
 			globalThis.fetch = (async () => new Response(JSON.stringify({ error: "Access denied" }), { status: 403 })) as typeof fetch;
 			await assert.rejects(() => fetchSurgeryPricelist(), /HTTP 403/);
 			await assert.rejects(() => fetchSurgeryPatients(""), /HTTP 403/);
 			await assert.rejects(() => fetchSurgeryDoctors(), /HTTP 403/);
 			await assert.rejects(() => fetchSurgeryImplantStock(), /HTTP 403/);
-			await assert.rejects(() => fetchPatientImplantContext("p1", 46), /HTTP 403/);
+			await assert.rejects(
+				() => fetchPatientImplantContext(samplePatientUuid, 46),
+				(err: unknown) => err instanceof Error && /прав/i.test(err.message),
+			);
 
 			globalThis.fetch = (async () => new Response("", { status: 404 })) as typeof fetch;
-			const missingContext = await fetchPatientImplantContext("p1", 46);
+			const missingContext = await fetchPatientImplantContext(samplePatientUuid, 46);
 			assert.equal(missingContext, null);
 		} finally {
 			globalThis.fetch = origFetch;

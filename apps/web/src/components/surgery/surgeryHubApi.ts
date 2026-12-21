@@ -10,6 +10,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { fetchPatientImplantInstallationsRawApi } from "./clinicalImplantsPassportApi";
 import {
 	getSurgeryImplantSystems,
 	generateSystemSurgeryLot,
@@ -275,19 +276,9 @@ export async function fetchPatientImplantContext(
 	patientId: string,
 	toothFdi: number,
 ): Promise<HydratedPatientImplantData | null> {
-	const res = await fetch(`/api/clinical/implants/patient/${patientId}`, {
-		headers: denteClinicalReadHeaders(),
-	});
-	if (res.status === 404) return null;
-	if (!res.ok) {
-		clientLogger.warn("[surgeryHubApi] Ошибка загрузки данных имплантации пациента", { status: res.status, patientId }, { module: "surgeryHubApi" });
-		throw new Error(`Не удалось загрузить данные имплантатов пациента (HTTP ${res.status})`);
-	}
-	const rawBody: unknown = await res.json();
-	const body = isRecord(rawBody) && "data" in rawBody ? rawBody.data : rawBody;
-	if (!isRecord(body) || !Array.isArray(body.installations) || body.installations.length === 0) return null;
+	const installations = await fetchPatientImplantInstallationsRawApi(patientId);
+	if (!installations || installations.length === 0) return null;
 
-	const installations = body.installations.filter(isRecord);
 	const matched = installations.find((inst) => inst.toothNumberFdi === toothFdi) ?? installations[0];
 	if (!matched) return null;
 
@@ -529,3 +520,25 @@ export async function submitSurgeryToApi(params: {
 	const deductOk = typeof deductionObj?.success === "boolean" ? deductionObj.success : true;
 	return { ok: true, deductDeferred: !deductOk };
 }
+
+export {
+	computeDaysPostOp,
+	fetchPatientImplantInstallationsApi,
+	fetchPatientImplantPassportsApi,
+	getImplantPassportStatusLabel,
+	getMilestoneStatusLabel,
+	getMilestoneTypeLabel,
+	getStabilityStatusLabel,
+	recordImplantIsqApi,
+	scanInstallImplantApi,
+	type ImplantApiRequestOptions,
+	type ImplantCheckpointDto,
+	type ImplantIsqEvaluationDto,
+	type ImplantIsqMeasurementDto,
+	type ImplantPassportDto,
+	type ImplantPassportWithCheckpointsDto,
+	type PatientImplantInstallationSummary,
+	type RecordImplantIsqPayload,
+	type RecordImplantIsqResponse,
+	type ScanInstallImplantResponse,
+} from "./clinicalImplantsPassportApi";
