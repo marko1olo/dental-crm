@@ -17,6 +17,7 @@ import { renderToString } from "react-dom/server";
 import { CopilotStudioModal } from "../CopilotStudioModal";
 import { CopilotStudioTabContent } from "../studio/CopilotStudioTabContent";
 import { CopilotGlobalHost } from "../CopilotGlobalHost";
+import { DentaAssistantDrawer } from "../DentaAssistantDrawer";
 import { syncCopilotStudioBodyClasses } from "../studio/useCopilotStudioLifecycle";
 import { useCopilotStore } from "../../../store/copilotStore";
 import {
@@ -261,10 +262,21 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
       assert.equal(closedHtml, "", "При закрытых Studio и HUD хост не должен создавать DOM-шум");
 
       store.setIsStudioOpen(true);
-      const openHtml = renderToString(<CopilotGlobalHost />);
-      assert.ok(openHtml.includes('data-testid="copilot-workspace-panel"'), "При открытии в store должен монтироваться CopilotStudioModal");
-      assert.ok(openHtml.includes("Ассистент ДЕНТА"), "Открытая студия обязана отображать заголовок 'Ассистент ДЕНТА'");
-      assert.ok(openHtml.includes("Клинический диалог"), "Открытая студия обязана отображать вкладку 'Клинический диалог'");
+      const openLazyHostHtml = renderToString(<CopilotGlobalHost />);
+      assert.ok(
+        openLazyHostHtml.includes("<!--$?-->") ||
+          openLazyHostHtml.includes("<!--$!-->") ||
+          openLazyHostHtml.includes("<!--$-->") ||
+          openLazyHostHtml.includes('data-testid="copilot-workspace-panel"'),
+        "При открытии в store CopilotGlobalHost обязан активировать lazy-границу DentaAssistantDrawer",
+      );
+
+      const openDrawerHtml = renderToString(
+        <DentaAssistantDrawer isOpen={true} onClose={() => {}} />,
+      );
+      assert.ok(openDrawerHtml.includes('data-testid="copilot-workspace-panel"'), "Открытая студия обязана монтировать панель");
+      assert.ok(openDrawerHtml.includes("Ассистент ДЕНТА"), "Открытая студия обязана отображать заголовок 'Ассистент ДЕНТА'");
+      assert.ok(openDrawerHtml.includes("Клинический диалог"), "Открытая студия обязана отображать вкладку 'Клинический диалог'");
 
       syncCopilotStudioBodyClasses(true, classListAdapter);
       assert.ok(bodyClasses.has("copilot-studio-open"), "Открытие студии обязано выставлять класс copilot-studio-open на body");
@@ -274,9 +286,9 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
       (globalThis as { window: unknown }).window = { location: { search: "", hash: "#copilot" } };
       const hashRouteHtml = renderToString(<CopilotGlobalHost />);
       assert.equal(
-        hashRouteHtml.includes('data-testid="copilot-workspace-panel"'),
-        false,
-        "При маршруте #copilot под управлением ModalOrchestrator хост не должен монтировать дубликат CopilotStudioModal",
+        hashRouteHtml,
+        "",
+        "При маршруте #copilot под управлением ModalOrchestrator хост не должен монтировать дубликат или lazy-границу DentaAssistantDrawer",
       );
     } finally {
       React.useSyncExternalStore = origUseSyncExternalStore;

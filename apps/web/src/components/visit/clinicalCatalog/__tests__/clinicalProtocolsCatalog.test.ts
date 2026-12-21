@@ -1,17 +1,24 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { beforeAll, test } from "vitest";
 import { useVisitStore } from "../../../../store/visitStore.js";
 import {
 	ALL_CLINICAL_CHUNKS_1142,
 	GROUPED_CLINICAL_PROCEDURES,
 	SPECIALTY_CATEGORIES_META,
+	isClinicalProtocolsDataLoaded,
+	loadClinicalProtocolsData,
 	searchClinicalChunks,
 	searchGroupedProcedures,
 	buildProcedureVisitNotePatch,
 	buildChunkVisitNotePatch,
 } from "../clinicalProtocolsCatalog.js";
 
+beforeAll(async () => {
+	await loadClinicalProtocolsData();
+});
+
 test("Clinical Protocols 1142 Catalog - verifies total chunks and categories", () => {
+	assert.equal(isClinicalProtocolsDataLoaded(), true, "Catalog data must be loaded asynchronously before sync access");
 	assert.equal(ALL_CLINICAL_CHUNKS_1142.length, 1142, "Must contain exactly 1142 chunks");
 	
 	const totalMetaCount = SPECIALTY_CATEGORIES_META

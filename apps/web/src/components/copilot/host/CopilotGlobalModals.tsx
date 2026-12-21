@@ -1,9 +1,25 @@
-import React from 'react';
-import { ChairsideCopilotHUD } from '../ChairsideCopilotHUD';
-import { CopilotVoiceStenographer } from '../CopilotVoiceStenographer';
-import { ClinicalProtocolsCatalogModal } from '../../visit/clinicalCatalog/ClinicalProtocolsCatalogModal';
+import React, { Suspense } from 'react';
+import { lazyWithRetry } from '../../../lib/lazyWithRetry';
 import { useVisitStore } from '../../../store/visitStore';
-import type { VisitNoteFieldsPatch, SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsCatalog';
+import type { VisitNoteFieldsPatch, SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsTypes';
+
+const ChairsideCopilotHUD = lazyWithRetry(() =>
+  import('../ChairsideCopilotHUD').then((m) => ({
+    default: m.ChairsideCopilotHUD,
+  })),
+);
+
+const CopilotVoiceStenographer = lazyWithRetry(() =>
+  import('../CopilotVoiceStenographer').then((m) => ({
+    default: m.CopilotVoiceStenographer,
+  })),
+);
+
+const ClinicalProtocolsCatalogModal = lazyWithRetry(() =>
+  import('../../visit/clinicalCatalog/ClinicalProtocolsCatalogModal').then((m) => ({
+    default: m.ClinicalProtocolsCatalogModal,
+  })),
+);
 
 export interface CopilotGlobalModalsProps {
   isHudOpen: boolean;
@@ -36,8 +52,12 @@ export const CopilotGlobalModals: React.FC<CopilotGlobalModalsProps> = ({
   patientAllergies,
   activeTooth,
 }) => {
+  if (!isHudOpen && !isCatalogModalOpen && !isVoiceModalOpen) {
+    return null;
+  }
+
   return (
-    <>
+    <Suspense fallback={null}>
       {isHudOpen && (
         <ChairsideCopilotHUD
           initialOpen={true}
@@ -69,6 +89,6 @@ export const CopilotGlobalModals: React.FC<CopilotGlobalModalsProps> = ({
           patientName={patientName}
         />
       )}
-    </>
+    </Suspense>
   );
 };

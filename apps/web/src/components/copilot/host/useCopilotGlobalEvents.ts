@@ -3,7 +3,7 @@ import { useAppStore } from '../../../store/appStore';
 import { useCopilotStore } from '../../../store/copilotStore';
 import { subscribeClinicHashRoute } from '../../../router/hashRouteBus';
 import type { CopilotUiMessage, PendingConfirmation } from '../copilotTypes';
-import type { SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsCatalog';
+import type { SpecialtyCategoryKey } from '../../visit/clinicalCatalog/clinicalProtocolsTypes';
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import {
 	hotkeyScopeRegistry,

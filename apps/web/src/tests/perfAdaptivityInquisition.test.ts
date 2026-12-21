@@ -210,6 +210,58 @@ describe("Red Team Adaptivity Inquisitor — Comprehensive Verification", () => 
 			assert.equal(cancel, undefined, "Idle preload must be aborted on potato hardware");
 		});
 
+		it("scheduleClinicalHotModulesWarmup cancels idle/timeout warmup handles on cleanup", () => {
+			const cancelledIdleIds: number[] = [];
+			const clearedTimers: number[] = [];
+			let nextIdleId = 100;
+			let nextTimerId = 200;
+			const pendingIdleCallbacks = new Map<number, () => void>();
+			const pendingTimers = new Map<number, () => void>();
+
+			const prevWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
+			mockDoc.documentElement.setAttribute("data-ct-active", "false");
+			Object.defineProperty(globalThis, "window", {
+				configurable: true,
+				writable: true,
+				value: {
+					requestIdleCallback: (cb: () => void) => {
+						const id = nextIdleId++;
+						pendingIdleCallbacks.set(id, cb);
+						return id;
+					},
+					cancelIdleCallback: (id: number) => {
+						cancelledIdleIds.push(id);
+						pendingIdleCallbacks.delete(id);
+					},
+					setTimeout: (cb: () => void) => {
+						const id = nextTimerId++;
+						pendingTimers.set(id, cb);
+						return id;
+					},
+					clearTimeout: (id: number) => {
+						clearedTimers.push(id);
+						pendingTimers.delete(id);
+					},
+				},
+			});
+
+			try {
+				const cleanup = scheduleClinicalHotModulesWarmup();
+				assert.equal(typeof cleanup, "function");
+				cleanup?.();
+				assert.equal(cancelledIdleIds.includes(100), true, "Catalog requestIdleCallback handle must be cancelled on cleanup");
+				assert.equal(clearedTimers.includes(200), true, "Warmup timeout handle must be cleared on cleanup");
+				assert.equal(pendingIdleCallbacks.size, 0, "No idle callbacks should remain pending after cleanup");
+				assert.equal(pendingTimers.size, 0, "No timers should remain pending after cleanup");
+			} finally {
+				if (prevWindowDesc) {
+					Object.defineProperty(globalThis, "window", prevWindowDesc);
+				} else {
+					Reflect.deleteProperty(globalThis, "window");
+				}
+			}
+		});
+
 		it("scheduleClinicalHotModulesWarmup returns undefined immediately when CT is active", () => {
 			mockDoc.documentElement.setAttribute("data-ct-active", "true");
 			const cancel = scheduleClinicalHotModulesWarmup();

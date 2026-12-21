@@ -7,12 +7,12 @@
  * - TABOO OF THE CREATOR: Strictly preserve anesthesia dosage and pediatric teeth logic.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { findBestClinicalProtocol } from "../../visit/clinicalCatalog/clinicalProtocolsCatalog";
+import { findBestClinicalProtocolAsync } from "../../visit/clinicalCatalog/clinicalProtocolsCatalog";
 import type {
   ChairsideThoughtStep,
   ChairsideToothProposal,
@@ -69,7 +69,12 @@ export async function executeCopilotAgentRequest(
 
   const text = promptText.trim();
   const effectiveTooth = typeof activeTooth === "number" ? activeTooth : undefined;
-  const catalogMatch = findBestClinicalProtocol(text, effectiveTooth);
+  let catalogMatch = null;
+  try {
+    catalogMatch = await findBestClinicalProtocolAsync(text, effectiveTooth);
+  } catch (err) {
+    clientLogger.warn("[ChairsideCopilotHUD] Failed to load clinical protocols catalog:", err);
+  }
 
   let matchedProtocol: MatchedProtocolInfo | null = null;
   if (catalogMatch) {

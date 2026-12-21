@@ -8,7 +8,8 @@ import { ClinicalChunksGrid } from "./modalModules/ClinicalChunksGrid";
 import { ClinicalDiagnosesGrid } from "./modalModules/ClinicalDiagnosesGrid";
 import { ClinicalProceduresGrid } from "./modalModules/ClinicalProceduresGrid";
 import { useClinicalCatalogModalState } from "./modalModules/useClinicalCatalogModalState";
-import { ResponsiveModalSurface } from "../../ui";
+import { ResponsiveModalSurface } from "../../ui/ResponsiveModalSurface";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ClinicalProtocolsCatalogModalProps {
 	readonly isOpen: boolean;
@@ -56,7 +57,21 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 				)}
 
 				<div className="flex-1 overflow-y-auto p-3 sm:p-4" data-testid="protocols-catalog-list">
-					{state.viewMode === "procedures" && (
+					{state.isCatalogLoading && (
+						<div className="flex flex-col items-center justify-center py-12 gap-3 text-[var(--ink-muted)]" data-testid="protocols-catalog-loading">
+							<div className="w-6 h-6 rounded-full border-2 border-[var(--line)] border-t-[var(--primary)] animate-spin" aria-hidden="true" />
+							<p className="text-sm font-medium">Загрузка каталога клинических протоколов</p>
+						</div>
+					)}
+					{!state.isCatalogLoading && state.catalogLoadError && (
+						<div className="flex flex-col items-center justify-center py-12 gap-3 text-center" data-testid="protocols-catalog-error">
+							<p className="text-sm text-[var(--ink)]">{state.catalogLoadError}</p>
+							<DenteButton type="button" variant="secondary" size="sm" onClick={state.retryLoadCatalog}>
+								Повторить
+							</DenteButton>
+						</div>
+					)}
+					{!state.isCatalogLoading && !state.catalogLoadError && state.viewMode === "procedures" && (
 						<ClinicalProceduresGrid
 							filteredProcedures={state.filteredProcedures}
 							paginatedProcedures={state.paginatedProcedures}
@@ -69,7 +84,7 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 							pageSize={state.PAGE_SIZE}
 						/>
 					)}
-					{state.viewMode === "chunks" && (
+					{!state.isCatalogLoading && !state.catalogLoadError && state.viewMode === "chunks" && (
 						<ClinicalChunksGrid
 							filteredChunks={state.filteredChunks}
 							paginatedChunks={state.paginatedChunks}
@@ -79,7 +94,7 @@ export const ClinicalProtocolsCatalogModal: React.FC<ClinicalProtocolsCatalogMod
 							pageSize={state.PAGE_SIZE}
 						/>
 					)}
-					{state.viewMode === "diagnoses" && (
+					{!state.isCatalogLoading && !state.catalogLoadError && state.viewMode === "diagnoses" && (
 						<ClinicalDiagnosesGrid
 							filteredDiagnoses={state.filteredDiagnoses}
 							paginatedDiagnoses={state.paginatedDiagnoses}

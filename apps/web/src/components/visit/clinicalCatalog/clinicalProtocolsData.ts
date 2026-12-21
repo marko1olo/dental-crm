@@ -4,7 +4,6 @@
  * Каталог 1 142 клинических чанков и сгруппированных процедур СтАР.
  */
 
-import rawChunksData from "./protocols1142Data.json";
 import type {
 	ClinicalChunk1142,
 	GroupedClinicalProcedure,
@@ -12,8 +11,79 @@ import type {
 	SpecialtyCategoryMeta,
 } from "./clinicalProtocolsTypes";
 
-export const ALL_CLINICAL_CHUNKS_1142: readonly ClinicalChunk1142[] =
-	rawChunksData as readonly ClinicalChunk1142[];
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+function isClinicalChunkLike(value: unknown): boolean {
+	if (!isRecord(value)) return false;
+	return (
+		typeof value.id === "number" &&
+		typeof value.name === "string" &&
+		typeof value.categoryKey === "string" &&
+		typeof value.chunkType === "string" &&
+		typeof value.procedureName === "string" &&
+		typeof value.text === "string"
+	);
+}
+
+function isClinicalChunkArray(value: unknown): value is readonly ClinicalChunk1142[] {
+	if (!Array.isArray(value)) return false;
+	if (value.length === 0) return true;
+	return isClinicalChunkLike(value[0]) && isClinicalChunkLike(value[value.length - 1]);
+}
+
+export let ALL_CLINICAL_CHUNKS_1142: readonly ClinicalChunk1142[] = [];
+export let GROUPED_CLINICAL_PROCEDURES: readonly GroupedClinicalProcedure[] = [];
+
+let cachedLoadResult: {
+	readonly chunks: readonly ClinicalChunk1142[];
+	readonly grouped: readonly GroupedClinicalProcedure[];
+} | null = null;
+let pendingLoadPromise: Promise<{
+	readonly chunks: readonly ClinicalChunk1142[];
+	readonly grouped: readonly GroupedClinicalProcedure[];
+}> | null = null;
+
+export function isClinicalProtocolsDataLoaded(): boolean {
+	return cachedLoadResult !== null;
+}
+
+export function getLoadedClinicalChunks(): readonly ClinicalChunk1142[] {
+	return ALL_CLINICAL_CHUNKS_1142;
+}
+
+export function getLoadedGroupedProcedures(): readonly GroupedClinicalProcedure[] {
+	return GROUPED_CLINICAL_PROCEDURES;
+}
+
+export async function loadClinicalProtocolsData(): Promise<{
+	readonly chunks: readonly ClinicalChunk1142[];
+	readonly grouped: readonly GroupedClinicalProcedure[];
+}> {
+	if (cachedLoadResult) {
+		return cachedLoadResult;
+	}
+	if (!pendingLoadPromise) {
+		pendingLoadPromise = import("./protocols1142Data.json")
+			.then((mod) => {
+				const raw: unknown = "default" in mod ? mod.default : mod;
+				if (!isClinicalChunkArray(raw)) {
+					throw new Error("Некорректный формат каталога клинических протоколов");
+				}
+				const grouped = buildGroupedProcedures(raw);
+				ALL_CLINICAL_CHUNKS_1142 = raw;
+				GROUPED_CLINICAL_PROCEDURES = grouped;
+				cachedLoadResult = { chunks: raw, grouped };
+				return cachedLoadResult;
+			})
+			.catch((err) => {
+				pendingLoadPromise = null;
+				throw err;
+			});
+	}
+	return pendingLoadPromise;
+}
 
 export const SPECIALTY_CATEGORIES_META: readonly SpecialtyCategoryMeta[] = [
 	{ key: "all", label: "Все шаблоны и протоколы", shortLabel: "Все", count: 1142 },
@@ -41,7 +111,7 @@ function matchIcd10ForName(nameLower: string): string | undefined {
 	return undefined;
 }
 
-function buildGroupedProcedures(): GroupedClinicalProcedure[] {
+function buildGroupedProcedures(chunks: readonly ClinicalChunk1142[]): GroupedClinicalProcedure[] {
 	const map = new Map<string, {
 		procedureName: string;
 		categoryKey: SpecialtyCategoryKey;
@@ -55,7 +125,7 @@ function buildGroupedProcedures(): GroupedClinicalProcedure[] {
 		chunks: ClinicalChunk1142[];
 	}>();
 
-	for (const chunk of ALL_CLINICAL_CHUNKS_1142) {
+	for (const chunk of chunks) {
 		if (chunk.chunkType === "diagnosis") continue;
 		const normProcName = chunk.procedureName.trim();
 		const key = `${chunk.categoryKey}:${normProcName.toLowerCase()}`;
@@ -94,6 +164,3 @@ function buildGroupedProcedures(): GroupedClinicalProcedure[] {
 	}
 	return result;
 }
-
-export const GROUPED_CLINICAL_PROCEDURES: readonly GroupedClinicalProcedure[] =
-	buildGroupedProcedures();

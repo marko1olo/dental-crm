@@ -4,11 +4,14 @@ import {
 	type GroupedClinicalProcedure,
 	type SpecialtyCategoryKey,
 	type VisitNoteFieldsPatch,
+	isClinicalProtocolsDataLoaded,
+	loadClinicalProtocolsData,
 	searchClinicalChunks,
 	searchGroupedProcedures,
 	buildProcedureVisitNotePatch,
 	buildChunkVisitNotePatch,
 } from "../clinicalProtocolsCatalog";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export interface UseClinicalCatalogModalStateProps {
 	isOpen: boolean;
@@ -33,6 +36,37 @@ export function useClinicalCatalogModalState({
 	const [expandedProcedureId, setExpandedProcedureId] = useState<string | null>(null);
 	const [page, setPage] = useState<number>(1);
 	const PAGE_SIZE = 30;
+	const [isCatalogReady, setIsCatalogReady] = useState<boolean>(() => isClinicalProtocolsDataLoaded());
+	const [isCatalogLoading, setIsCatalogLoading] = useState<boolean>(false);
+	const [catalogLoadError, setCatalogLoadError] = useState<string | null>(null);
+	const [reloadAttempt, setReloadAttempt] = useState<number>(0);
+
+	const retryLoadCatalog = useCallback(() => {
+		setCatalogLoadError(null);
+		setReloadAttempt((prev) => prev + 1);
+	}, []);
+
+	useEffect(() => {
+		if (!isOpen || isCatalogReady) return;
+		let cancelled = false;
+		setIsCatalogLoading(true);
+		setCatalogLoadError(null);
+		void loadClinicalProtocolsData()
+			.then(() => {
+				if (cancelled) return;
+				setIsCatalogReady(true);
+				setIsCatalogLoading(false);
+			})
+			.catch((err: unknown) => {
+				if (cancelled) return;
+				clientLogger.warn("[ClinicalProtocolsCatalogModal] Failed to load protocols catalog:", err);
+				setCatalogLoadError("Не удалось загрузить каталог протоколов. Попробуйте повторить попытку.");
+				setIsCatalogLoading(false);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [isOpen, isCatalogReady, reloadAttempt]);
 
 	const tabsRef = useRef<HTMLDivElement>(null);
 	const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
@@ -72,9 +106,18 @@ export function useClinicalCatalogModalState({
 		tabsRef.current?.scrollBy({ left: direction === "left" ? -220 : 220, behavior: "smooth" });
 	}, []);
 
-	const filteredProcedures = useMemo(() => searchGroupedProcedures(searchQuery, activeCategory), [searchQuery, activeCategory]);
-	const filteredChunks = useMemo(() => searchClinicalChunks(searchQuery, activeCategory), [searchQuery, activeCategory]);
-	const filteredDiagnoses = useMemo(() => searchClinicalChunks(searchQuery, "icd10"), [searchQuery]);
+	const filteredProcedures = useMemo(
+		() => (isCatalogReady ? searchGroupedProcedures(searchQuery, activeCategory) : []),
+		[isCatalogReady, searchQuery, activeCategory],
+	);
+	const filteredChunks = useMemo(
+		() => (isCatalogReady ? searchClinicalChunks(searchQuery, activeCategory) : []),
+		[isCatalogReady, searchQuery, activeCategory],
+	);
+	const filteredDiagnoses = useMemo(
+		() => (isCatalogReady ? searchClinicalChunks(searchQuery, "icd10") : []),
+		[isCatalogReady, searchQuery],
+	);
 
 	const paginatedProcedures = useMemo(() => filteredProcedures.slice(0, page * PAGE_SIZE), [filteredProcedures, page]);
 	const paginatedChunks = useMemo(() => filteredChunks.slice(0, page * PAGE_SIZE), [filteredChunks, page]);
@@ -106,5 +149,6 @@ export function useClinicalCatalogModalState({
 		scrollTabs, filteredProcedures, filteredChunks, filteredDiagnoses,
 		paginatedProcedures, paginatedChunks, paginatedDiagnoses,
 		handleApplyFullProcedure, handleApplySingleChunk, handleApplyDiagnosis,
+		isCatalogReady, isCatalogLoading, catalogLoadError, retryLoadCatalog,
 	};
 }

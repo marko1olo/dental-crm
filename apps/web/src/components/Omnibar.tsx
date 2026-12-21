@@ -52,14 +52,16 @@ import { searchPatientsQuick } from "./patients/patientSearchFuzzy";
 import { DenteButton } from "./ui/DenteButton";
 import { DenteInput } from "./ui/DenteInput";
 import { ResponsiveModalSurface } from "./ui/ResponsiveModalSurface";
-import { WorkspaceActionsSlot } from "./workspaceActions/WorkspaceActions";
-import { workspaceActionsLabels } from "./workspaceActions/workspaceActionsLabels";
 import { useShallow } from "zustand/react/shallow";
 import { emitClinicEvent } from "../lib/clinicEventBus";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../router/hashRouteBus";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 
-export function Omnibar() {
+export interface OmnibarProps {
+	initialQuery?: string | undefined;
+}
+
+export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 	const {
 		isOmnibarOpen,
 		setOmnibarOpen,
@@ -72,8 +74,15 @@ export function Omnibar() {
 	const effectiveClinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode) ?? clinicMode;
 	const featureFlags = useWorkspaceProfile();
 	const isDemo = isDemoShowcaseMode();
-	const [query, setQuery] = useState("");
+	const [query, setQuery] = useState(initialQuery ?? "");
 	const [selectedIndex, setSelectedIndex] = useState(0);
+
+	useEffect(() => {
+		if (typeof initialQuery === "string") {
+			setQuery(initialQuery);
+			setSelectedIndex(0);
+		}
+	}, [initialQuery]);
 	const [remotePatients, setRemotePatients] = useState<Patient[]>([]);
 	const inputRef = useRef<HTMLInputElement>(null);
 
@@ -106,9 +115,13 @@ export function Omnibar() {
 		};
 		const unsubOmnibar = onClinicEvent("ui:open-omnibar", handleOpenHud);
 		const unsubCommandHud = onClinicEvent("ui:open-command-hud", handleOpenHud);
+		const unsubCommandHub = onClinicEvent("ui:open-command-hub", handleOpenHud);
+		const unsubCommandPalette = onClinicEvent("ui:open-command-palette", handleOpenHud);
 		return () => {
 			unsubOmnibar();
 			unsubCommandHud();
+			unsubCommandHub();
+			unsubCommandPalette();
 		};
 	}, [setOmnibarOpen]);
 
@@ -694,36 +707,6 @@ export function Omnibar() {
      шкале main.css. */
 	return (
 		<>
-			{/* Кнопка не снимается с экрана, когда окно поиска открыто, и не
-          выезжает анимацией. Она сегмент группы: исчезающий сегмент дёргал бы
-          всю строку топбара, а выезд снизу был жестом плавающего угла, которого
-          больше нет. Состояние читается с самой кнопки — `aria-expanded`
-          подсвечивает её, пока окно открыто. */}
-			<WorkspaceActionsSlot slot="search">
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					className="dnt-actions__control"
-					onClick={() => {
-						if (typeof window !== "undefined") {
-							emitClinicEvent("ui:open-command-hud");
-						}
-					}}
-					aria-expanded={isOmnibarOpen}
-					title={workspaceActionsLabels.search.title}
-					data-tour="reception-search"
-					leftIcon={<Search className="dnt-actions__control-icon" aria-hidden="true" />}
-				>
-					<span className="dnt-actions__control-text">
-						<span className="dnt-actions__control-label">
-							{workspaceActionsLabels.search.label}
-						</span>
-						<span className="dnt-actions__control-hint">
-							{workspaceActionsLabels.search.hint}
-						</span>
-					</span>
-				</DenteButton>
-			</WorkspaceActionsSlot>
 			<ResponsiveModalSurface
 				open={isOmnibarOpen}
 				onClose={handleCloseOmnibar}
@@ -793,8 +776,21 @@ export function Omnibar() {
 					{/* Results */}
 					<div className="flex-1 min-h-0 overflow-y-auto p-2 overscroll-contain">
 						{(filteredCommands ?? []).length === 0 ? (
-							<div className="p-8 text-center text-[var(--muted)]">
-								Ничего не найдено
+							<div className="p-8 text-center text-[var(--muted)] space-y-2">
+								<p>Команда или пациент не найдены</p>
+								{query && (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={() => {
+											setQuery("");
+											setSelectedIndex(0);
+										}}
+									>
+										Очистить поиск
+									</DenteButton>
+								)}
 							</div>
 						) : (
 							<div className="flex flex-col gap-1">

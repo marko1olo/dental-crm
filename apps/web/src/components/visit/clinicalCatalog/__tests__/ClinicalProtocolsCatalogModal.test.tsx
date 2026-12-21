@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
-import { describe, it  } from "vitest";
+import { beforeAll, describe, it } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ClinicalProtocolsCatalogModal } from "../ClinicalProtocolsCatalogModal.js";
+import { loadClinicalProtocolsData } from "../clinicalProtocolsCatalog.js";
+
+beforeAll(async () => {
+	await loadClinicalProtocolsData();
+});
 
 describe("ClinicalProtocolsCatalogModal - SSR & markup integrity", () => {
 	it("renders null when isOpen is false", () => {

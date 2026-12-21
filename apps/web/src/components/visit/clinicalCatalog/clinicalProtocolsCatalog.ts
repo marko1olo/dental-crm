@@ -19,6 +19,10 @@ export {
 	ALL_CLINICAL_CHUNKS_1142,
 	SPECIALTY_CATEGORIES_META,
 	GROUPED_CLINICAL_PROCEDURES,
+	isClinicalProtocolsDataLoaded,
+	getLoadedClinicalChunks,
+	getLoadedGroupedProcedures,
+	loadClinicalProtocolsData,
 } from "./clinicalProtocolsData";
 
 export {
@@ -35,4 +39,5 @@ export {
 
 export {
 	findBestClinicalProtocol,
+	findBestClinicalProtocolAsync,
 } from "./clinicalProtocolsMatcher";

@@ -1,9 +1,9 @@
-import React, { useState, useCallback } from 'react';
+import React, { Suspense, useState, useCallback, useEffect } from 'react';
 import { useCopilot } from './useCopilot';
-import { DentaAssistantDrawer } from './DentaAssistantDrawer';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { useCopilotContextSync } from './CopilotContextSync';
 import type { CopilotUiMessage, PendingConfirmation } from './copilotTypes';
-import type { VisitNoteFieldsPatch, SpecialtyCategoryKey } from '../visit/clinicalCatalog/clinicalProtocolsCatalog';
+import type { VisitNoteFieldsPatch, SpecialtyCategoryKey } from '../visit/clinicalCatalog/clinicalProtocolsTypes';
 import { useVisitStore } from '../../store/visitStore';
 import { useCopilotStore } from '../../store/copilotStore';
 import { useModalOrchestratorStore } from '../../store/modalOrchestratorStore';
@@ -12,6 +12,12 @@ import { useCopilotGlobalEvents } from './host/useCopilotGlobalEvents';
 import { CopilotGlobalModals } from './host/CopilotGlobalModals';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { useAppStore } from "../../store/appStore";
+
+const DentaAssistantDrawer = lazyWithRetry(() =>
+  import('./DentaAssistantDrawer').then((m) => ({
+    default: m.DentaAssistantDrawer,
+  })),
+);
 
 export const CopilotGlobalHost: React.FC = () => {
   const copilot = useCopilot();
@@ -34,6 +40,13 @@ export const CopilotGlobalHost: React.FC = () => {
     resolveClinicRoute(window.location?.search ?? '', window.location?.hash ?? '').studio?.kind === 'copilot';
   const isStudioActive = (copilot.isOpen || isStudioOpenStore) && orchestratedSurfaceKind !== 'copilot' && !isLocationCopilot;
   const isHudActive = isHudOpenStore && !isStudioActive && orchestratedSurfaceKind !== 'copilot' && !isLocationCopilot;
+  const [hasOpenedStudio, setHasOpenedStudio] = useState(isStudioActive);
+
+  useEffect(() => {
+    if (isStudioActive) {
+      setHasOpenedStudio(true);
+    }
+  }, [isStudioActive]);
 
   const handleOpenStudio = useCallback(() => { copilot.openDrawer(); expandToStudio(); }, [copilot, expandToStudio]);
   const handleCloseStudio = useCallback(() => { copilot.closeDrawer(); setIsStudioOpen(false); }, [copilot, setIsStudioOpen]);
@@ -108,17 +121,21 @@ export const CopilotGlobalHost: React.FC = () => {
 
   return (
     <>
-      <DentaAssistantDrawer
-        isOpen={isStudioActive}
-        onClose={handleCloseStudio}
-        activeTooth={effectiveActiveTooth}
-        patientId={effectivePatientId}
-        patientName={effectivePatientName}
-        initialTab={copilot.activeTab === 'pending' ? 'actions' : 'dialog'}
-        initialMessages={effectiveMessages && effectiveMessages.length > 0 ? effectiveMessages : undefined}
-        isThinking={customBusy || copilot.busy}
-        thoughtProcess={customPhase || copilot.phase || undefined}
-      />
+      {hasOpenedStudio || isStudioActive ? (
+        <Suspense fallback={null}>
+          <DentaAssistantDrawer
+            isOpen={isStudioActive}
+            onClose={handleCloseStudio}
+            activeTooth={effectiveActiveTooth}
+            patientId={effectivePatientId}
+            patientName={effectivePatientName}
+            initialTab={copilot.activeTab === 'pending' ? 'actions' : 'dialog'}
+            initialMessages={effectiveMessages && effectiveMessages.length > 0 ? effectiveMessages : undefined}
+            isThinking={customBusy || copilot.busy}
+            thoughtProcess={customPhase || copilot.phase || undefined}
+          />
+        </Suspense>
+      ) : null}
       <CopilotGlobalModals
         isHudOpen={isHudActive}
         closeHud={handleCloseHud}

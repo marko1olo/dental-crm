@@ -4,7 +4,10 @@
  * Интеллектуальный матчер клинических протоколов по запросу врача у кресла (<2мс).
  */
 
-import { GROUPED_CLINICAL_PROCEDURES } from "./clinicalProtocolsData";
+import {
+	GROUPED_CLINICAL_PROCEDURES,
+	loadClinicalProtocolsData,
+} from "./clinicalProtocolsData";
 import { buildProcedureVisitNotePatch, extractFdiToothFromText } from "./clinicalProtocolsPatches";
 import type {
 	ClinicalProtocolMatchResult,
@@ -99,4 +102,13 @@ export function findBestClinicalProtocol(
 		recommendedToothState,
 		alternatives: scored.length > 0 ? scored.slice(1, 4).map((s) => s.proc) : GROUPED_CLINICAL_PROCEDURES.slice(1, 4),
 	};
+}
+
+export async function findBestClinicalProtocolAsync(
+	rawQuery: string,
+	optionsOrTooth?: number | null | { specialty?: SpecialtyCategoryKey; toothNumber?: number | null; currentForm?: Record<string, unknown> },
+): Promise<ClinicalProtocolMatchResult | null> {
+	if (!rawQuery.trim()) return null;
+	await loadClinicalProtocolsData();
+	return findBestClinicalProtocol(rawQuery, optionsOrTooth);
 }

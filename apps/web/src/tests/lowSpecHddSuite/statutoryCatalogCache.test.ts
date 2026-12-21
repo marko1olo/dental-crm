@@ -215,6 +215,10 @@ describe("ClinicalProtocolsCatalogModal — Template Drawer DOM Chunking & Memor
 	it("ограничивает начальную выборку каталога 30 карточками процедур в DOM и рендерит кнопку 'Показать ещё'", async () => {
 		const React = await import("react");
 		const { renderToStaticMarkup } = await import("react-dom/server");
+		const { loadClinicalProtocolsData } = await import(
+			"../../components/visit/clinicalCatalog/clinicalProtocolsCatalog"
+		);
+		await loadClinicalProtocolsData();
 		const { ClinicalProtocolsCatalogModal } = await import(
 			"../../components/visit/clinicalCatalog/ClinicalProtocolsCatalogModal"
 		);

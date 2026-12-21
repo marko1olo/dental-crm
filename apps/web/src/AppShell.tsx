@@ -1,11 +1,11 @@
 import React, { Suspense, useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Search, Stethoscope } from "lucide-react";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
-import { Omnibar } from "./components/Omnibar";
-import { AuthArtBackground } from "./components/auth/AuthArtBackground";
-import { CopilotGlobalHost } from "./components/copilot/CopilotGlobalHost";
 import { ThemeBackground } from "./components/theme";
-import { emitClinicEvent } from "./lib/clinicEventBus";
+import { WorkspaceActionsSlot } from "./components/workspaceActions/WorkspaceActions";
+import { workspaceActionsLabels } from "./components/workspaceActions/workspaceActionsLabels";
+import { DenteButton } from "./components/ui/DenteButton";
+import { emitClinicEvent, onClinicEvent } from "./lib/clinicEventBus";
 import { isDemoShowcaseMode } from "./lib/demoMode";
 import { useRegisterHotkeys } from "./lib/hotkeys/HotkeyScopeRegistry";
 import { readDenteClinicToken, readDenteStaffToken } from "./lib/safeLocalStorage";
@@ -28,6 +28,16 @@ export { extractHashRouteToken, isStandalonePatientCardActive };
 
 const DentalWorkspace = lazyWithRetry(() =>
 	import("./App").then((m) => ({ default: m.App })),
+);
+
+const Omnibar = lazyWithRetry(() =>
+	import("./components/Omnibar").then((m) => ({ default: m.Omnibar })),
+);
+
+const CopilotGlobalHost = lazyWithRetry(() =>
+	import("./components/copilot/CopilotGlobalHost").then((m) => ({
+		default: m.CopilotGlobalHost,
+	})),
 );
 
 const DiagnosticDrawer = lazyWithRetry(() =>
@@ -79,6 +89,73 @@ function ThemeController() {
 	return null;
 }
 
+function OmnibarHost() {
+	const isOmnibarOpen = useAppStore((s) => s.isOmnibarOpen);
+	const [shouldMount, setShouldMount] = useState(isOmnibarOpen);
+	const [pendingQuery, setPendingQuery] = useState<string | undefined>(undefined);
+
+	useEffect(() => {
+		if (isOmnibarOpen) {
+			setShouldMount(true);
+		}
+	}, [isOmnibarOpen]);
+
+	useEffect(() => {
+		const openFromEvent = (detail: unknown) => {
+			if (detail && typeof detail === "object" && "query" in detail && typeof detail.query === "string") {
+				setPendingQuery(detail.query);
+			}
+			setShouldMount(true);
+			useAppStore.getState().setOmnibarOpen(true);
+		};
+		const unsubOmnibar = onClinicEvent("ui:open-omnibar", openFromEvent);
+		const unsubCommandHud = onClinicEvent("ui:open-command-hud", openFromEvent);
+		const unsubCommandHub = onClinicEvent("ui:open-command-hub", openFromEvent);
+		const unsubCommandPalette = onClinicEvent("ui:open-command-palette", openFromEvent);
+		return () => {
+			unsubOmnibar();
+			unsubCommandHud();
+			unsubCommandHub();
+			unsubCommandPalette();
+		};
+	}, []);
+
+	return (
+		<>
+			<WorkspaceActionsSlot slot="search">
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="dnt-actions__control"
+					onClick={() => {
+						setShouldMount(true);
+						useAppStore.getState().setOmnibarOpen(true);
+						emitClinicEvent("ui:open-command-hud");
+					}}
+					aria-expanded={isOmnibarOpen}
+					title={workspaceActionsLabels.search.title}
+					data-tour="reception-search"
+					leftIcon={<Search className="dnt-actions__control-icon" aria-hidden="true" />}
+				>
+					<span className="dnt-actions__control-text">
+						<span className="dnt-actions__control-label">
+							{workspaceActionsLabels.search.label}
+						</span>
+						<span className="dnt-actions__control-hint">
+							{workspaceActionsLabels.search.hint}
+						</span>
+					</span>
+				</DenteButton>
+			</WorkspaceActionsSlot>
+			{shouldMount ? (
+				<Suspense fallback={null}>
+					<Omnibar initialQuery={pendingQuery} />
+				</Suspense>
+			) : null}
+		</>
+	);
+}
+
 function GlobalKeyboardShortcuts() {
 	useRegisterHotkeys([
 		{
@@ -114,7 +191,6 @@ function GlobalKeyboardShortcuts() {
 }
 
 export function AppShell() {
-	const [isBootstrapped, setIsBootstrapped] = useState(false);
 	const [hasSessionAuth, setHasSessionAuth] = useState(() =>
 		Boolean(readDenteClinicToken() || readDenteStaffToken() || isDemoShowcaseMode()),
 	);
@@ -130,7 +206,6 @@ export function AppShell() {
 	);
 
 	useEffect(() => {
-		setIsBootstrapped(true);
 		const syncAuth = () => {
 			setHasSessionAuth(Boolean(readDenteClinicToken() || readDenteStaffToken() || isDemoShowcaseMode()));
 		};
@@ -142,10 +217,6 @@ export function AppShell() {
 		};
 	}, []);
 
-	if (!isBootstrapped) {
-		return null;
-	}
-
 	return (
 		<>
 			<ThemeController />
@@ -156,24 +227,19 @@ export function AppShell() {
 					hasActiveModalOverlay ? null : (
 						<div
 							data-testid="app-boot-splash"
-							className="relative min-h-screen w-full overflow-hidden bg-[var(--bg)] text-[var(--ink)] flex items-center justify-center p-6"
+							className="boot-state relative min-h-screen w-full overflow-hidden bg-[var(--bg,var(--paper))] text-[var(--ink)] flex flex-col items-center justify-center gap-3 p-6 text-center"
 						>
-							<AuthArtBackground surfaceVariant="boot_splash" overlayAlpha={0.3} />
-							<div className="relative z-10 w-full max-w-sm rounded-2xl border border-[var(--glass-border,var(--line))] bg-[var(--glass-panel,var(--paper-strong))] backdrop-blur-xl p-6 shadow-xl flex flex-col items-center text-center gap-3">
-								<div className="w-12 h-12 rounded-2xl bg-[var(--primary)] text-white flex items-center justify-center shadow-md">
-									<Sparkles className="w-6 h-6 shrink-0" aria-hidden="true" />
-								</div>
-								<div className="space-y-1">
-									<div className="text-lg font-semibold text-[var(--ink)] tracking-tight">
-										DENTE
-									</div>
-									<div className="text-sm text-[var(--ink-muted)] font-medium">
-										Подготовка рабочего места…
-									</div>
-								</div>
-								<div className="w-36 h-1 rounded-full bg-[var(--line)] overflow-hidden">
-									<div className="h-full w-1/2 rounded-full bg-[var(--primary)] animate-pulse" />
-								</div>
+							<div className="boot-logo-box w-14 h-14 rounded-[14px] bg-[var(--primary)] text-white flex items-center justify-center shadow-md">
+								<Stethoscope className="boot-logo w-7 h-7 shrink-0" aria-hidden="true" />
+							</div>
+							<div className="boot-title text-2xl font-extrabold text-[var(--ink)] tracking-tight">
+								DENTE
+							</div>
+							<div className="boot-subtitle text-sm text-[var(--ink-muted)] font-medium">
+								Подготовка рабочего места
+							</div>
+							<div className="w-36 h-1 rounded-full bg-[var(--line)] overflow-hidden">
+								<div className="h-full w-1/2 rounded-full bg-[var(--primary)] animate-pulse" />
 							</div>
 						</div>
 					)
@@ -181,13 +247,13 @@ export function AppShell() {
 			>
 				<DentalWorkspace />
 			</Suspense>
-			<ModalOrchestrator />
 			{hasSessionAuth ? (
-				<>
+				<Suspense fallback={null}>
 					<CopilotGlobalHost />
-					<Omnibar />
-				</>
+					<OmnibarHost />
+				</Suspense>
 			) : null}
+			<ModalOrchestrator />
 			<Suspense fallback={null}>
 				<DiagnosticDrawer />
 				<ClinicalGuidanceHost />
