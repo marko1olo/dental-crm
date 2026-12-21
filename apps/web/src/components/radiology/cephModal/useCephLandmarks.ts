@@ -264,14 +264,52 @@ export function useCephLandmarks({
 				placedCount: count,
 				isCalibratedFallback: result.isCalibratedFallback,
 			});
-			void SoundFeedbackService.getInstance().playActionSuccess();
-			showToast(
-				`✓ Применён анатомический шаблон нормы: ${count} ориентиров расставлены по I классу. Проверьте точки по снимку.`,
-				"success",
-			);
+			const firstWarning = result.warningsRu?.[0];
+			if (result.fallbackUsed === "full_oraxis_low_conf") {
+				setContourDraftNoticeRu(
+					firstWarning ??
+						"Качество или область обзора снимка не подходят для автоматического анализа — подставлен шаблон, проверьте все точки.",
+				);
+				showToast(
+					firstWarning ??
+						`Анализ снимка не прошёл проверку качества: подставлен анатомический шаблон (${count} ориентиров). Проверьте все точки вручную.`,
+					"warning",
+				);
+			} else if (result.fallbackUsed === "partial_oraxis_point_fallback") {
+				const replacedCount = result.replacedKeys?.length ?? 0;
+				setContourDraftNoticeRu(
+					firstWarning ??
+						`Часть ориентиров (${replacedCount}) подставлена по шаблону — проверьте их положение.`,
+				);
+				void SoundFeedbackService.getInstance().playActionSuccess();
+				showToast(
+					firstWarning ??
+						`Анализ снимка выполнен: ${count} ориентиров расставлены, из них ${replacedCount} подставлены по шаблону. Проверьте отмеченные точки.`,
+					"info",
+				);
+			} else if (result.engineUnavailable) {
+				setContourDraftNoticeRu(
+					firstWarning ??
+						"Анализ снимка недоступен в этом браузере — применён анатомический шаблон, проверьте точки вручную.",
+				);
+				showToast(
+					firstWarning ??
+						`Анализ снимка недоступен в этом браузере. Применён анатомический шаблон (${count} ориентиров) — проверьте точки по снимку.`,
+					"info",
+				);
+			} else {
+				void SoundFeedbackService.getInstance().playActionSuccess();
+				showToast(
+					`Применён анатомический шаблон нормы: ${count} ориентиров расставлены по I классу. Проверьте точки по снимку.`,
+					"success",
+				);
+			}
 		} catch (err) {
+			clientLogger.warn("[CephModal] Failed to apply cephalometric template or analysis", err, {
+				module: "CephModal",
+			});
 			showToast(
-				`Не удалось применить анатомический шаблон: ${err instanceof Error ? err.message : String(err)}`,
+				`Не удалось выполнить анализ снимка или применить шаблон: ${err instanceof Error ? err.message : String(err)}`,
 				"error",
 			);
 		} finally {

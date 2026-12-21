@@ -28,16 +28,33 @@ export {
 	type XrayFilterMode,
 } from "./CephalometricCanvas";
 export {
-	CephAnalysisModal,
-	CephalometricAnalysisModal,
-	type CephalometricAnalysisModalProps,
-} from "./CephAnalysisModal";
-export {
 	cephAiInferenceService,
 	detectOptimalCephBackend,
+	flipRgbaHorizontal,
+	mirrorHorizontalCoord,
+	unflipLandmarksHorizontal,
+	preprocessRgbaForCepha29,
+	decodeCepha29Heatmaps,
+	computeMeanConfidence16,
+	reconcileCephLandmarksWithOraxisFallback,
+	CEPHA29_INPUT_SIZE,
+	CEPHA29_HEATMAP_SIZE,
+	CEPHA29_NUM_CHANNELS,
+	CEPHA29_STRIDE,
+	CEPHA29_CORE_16_KEYS,
+	DEFAULT_MEAN_CONF16_THRESHOLD,
+	DEFAULT_POINT_CONF_THRESHOLD,
 	type CephAiBackendPreference,
 	type CephBackendInfo,
 	type CephAiInferenceResult,
+	type CephAiRunOptions,
+	type CephFacingDirection,
+	type CephHybridFallbackMode,
+	type CephHybridLandmarkSource,
+	type CephHybridPointMeta,
+	type CephLandmarkConfidences,
+	type ReconcileCephOptions,
+	type ReconciledCephLandmarksResult,
 } from "./cephAiInferenceService";
 export {
 	ANGLE_CLASS_OPTIONS,
