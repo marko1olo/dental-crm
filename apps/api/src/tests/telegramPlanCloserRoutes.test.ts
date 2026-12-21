@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it, mock } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import {
 	communicationOutbox,
 	crmLeads,
@@ -14,11 +13,16 @@ import {
 	users,
 } from "../db/schema.js";
 import { registerTelegramRoutes } from "../routes/telegram.js";
+import { updateDenteTelegramBotSettings } from "../routes/telegram/telegramCanonicalStore.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { TelegramTreatmentPlanCloserService } from "../services/telegram/TelegramTreatmentPlanCloserService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { encryptTelegramChatId } from "../utils/telegramChatRef.js";
-import { fixtureUuid, withFixtureTenant } from "./support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	isDatabaseUnavailable,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration", () => {
@@ -55,6 +59,11 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 		process.env.DENTAL_STATE_PERSISTENCE = "on";
 		process.env.DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY =
 			"1234567890123456789012345678901234567890123456789012345678901234";
+		updateDenteTelegramBotSettings({
+			organizationId: TEST_ORG_ID,
+			mode: "shared_dente_bot",
+			botUsername: "dente_closer_bot",
+		});
 
 		// Мокаем fetch для ответов Telegram Bot API
 		globalThis.fetch = async () =>
@@ -68,10 +77,14 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 		await app.ready();
 
 		try {
-			await db.execute(sql`SELECT 1`);
+			await withFixtureTenant(TEST_ORG_ID, (tx) => tx.execute(sql`SELECT 1`));
 			isDbAvailable = true;
-		} catch {
-			isDbAvailable = false;
+		} catch (err) {
+			if (isDatabaseUnavailable(err)) {
+				isDbAvailable = false;
+			} else {
+				throw err;
+			}
 		}
 
 		if (isDbAvailable) {
@@ -321,7 +334,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 
 			assert.strictEqual(res.handled, true);
 			assert.strictEqual(res.action, "closer_apply_installment");
-			assert.ok(res.screen?.text.includes("Заявка на рассрочку успешно принята!"));
+			assert.ok(res.screen?.text.includes("Заявка на рассрочку принята"));
 		});
 
 		it("handles closer:obj_fear and delivers reassuring clinical pain-free protocol", async () => {
@@ -365,9 +378,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			const response = await app.inject({
 				method: "GET",
 				url: `/api/telegram/treatment-plans/pending/${PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
-				headers: {
-					"x-organization-id": TEST_ORG_ID,
-				},
+				headers: signedHeadersFor(TEST_ORG_ID),
 			});
 
 			assert.strictEqual(response.statusCode, 200);
@@ -492,7 +503,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			const pendingRes = await app.inject({
 				method: "GET",
 				url: `/api/telegram/treatment-plans/pending/${PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
-				headers: { "x-organization-id": FOREIGN_ORG_ID },
+				headers: signedHeadersFor(FOREIGN_ORG_ID),
 			});
 			assert.strictEqual(pendingRes.statusCode, 200);
 			const pendingBody = JSON.parse(pendingRes.body);

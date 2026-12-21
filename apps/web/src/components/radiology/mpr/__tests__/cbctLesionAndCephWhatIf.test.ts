@@ -425,9 +425,9 @@ describe("Wave 16: honest shift toggle & prescription response narrowing", () =>
 	it("extractCreatedPrescription validates server payload and rejects null/primitives", () => {
 		assert.deepEqual(extractCreatedPrescription({ prescription: { id: "rx-1" } }), { id: "rx-1" });
 		assert.deepEqual(extractCreatedPrescription({ id: "rx-direct" }), { id: "rx-direct" });
-		assert.throws(() => extractCreatedPrescription(null), /некорректный ответ/i);
-		assert.throws(() => extractCreatedPrescription("oops"), /некорректный ответ/i);
-		assert.throws(() => extractCreatedPrescription({ prescription: null }), /не вернул созданный рецепт/i);
+		assert.throws(() => extractCreatedPrescription(null), /сервер ответил неверно/i);
+		assert.throws(() => extractCreatedPrescription("oops"), /сервер ответил неверно/i);
+		assert.throws(() => extractCreatedPrescription({ prescription: null }), /не вернул карточку/i);
 	});
 
 	it("resolveAgentTelephonyState safely guards unknown telephony presence strings", () => {

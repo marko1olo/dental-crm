@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 import { after, before, describe, it, test } from "node:test";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import {
 	appointments,
 	bonusTransactions,
@@ -35,7 +34,11 @@ import {
 	type WebAppBookingInput,
 } from "../services/telegram/TelegramReferralLoyaltyService.js";
 import { TelegramPostOpCarePipeline } from "../services/telegram/TelegramPostOpCarePipeline.js";
-import { fixtureUuid, withFixtureTenant } from "./support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	isDatabaseUnavailable,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 function makeInitDataString(
@@ -109,10 +112,14 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		await app.ready();
 
 		try {
-			await db.execute(sql`SELECT 1`);
+			await withFixtureTenant(TEST_ORG_ID, (tx) => tx.execute(sql`SELECT 1`));
 			isDbAvailable = true;
-		} catch {
-			isDbAvailable = false;
+		} catch (err) {
+			if (isDatabaseUnavailable(err)) {
+				isDbAvailable = false;
+			} else {
+				throw err;
+			}
 		}
 
 		if (isDbAvailable) {
@@ -444,7 +451,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		});
 
 		it("processes referral /start: credits +1000 ₽ to friend and +500 ₽ to referrer", async () => {
-			const refereeChatId = 77112233;
+			const refereeChatId = 770_000_000 + randomInt(1, 10_000_000);
 			const startPayload = `ref_${REFERRER_PATIENT_ID}`;
 
 			const res = await TelegramReferralLoyaltyService.processReferralStart(
@@ -865,13 +872,15 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 	// ========================================================================
 	describe("8. Telegram Bot Webhook Dispatch Integration", () => {
 		it("handles /start ref_... deep link in webhook and outputs webapp button", async () => {
+			const referralUpdateId = 887_000_000 + randomInt(1, 10_000_000);
+			const webhookChatId = 780_000_000 + randomInt(1, 10_000_000);
 			const updatePayload = {
-				update_id: 887701,
+				update_id: referralUpdateId,
 				message: {
 					message_id: 55441,
-					chat: { id: 770099, type: "private" },
+					chat: { id: webhookChatId, type: "private" },
 					from: {
-						id: 770099,
+						id: webhookChatId,
 						first_name: "Новый",
 						last_name: "Друг",
 						username: "new_friend_ref",
@@ -899,12 +908,14 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 		});
 
 		it("handles nps: callback query in webhook and responds with appropriate rating flow", async () => {
+			const npsUpdateId = 897_000_000 + randomInt(1, 10_000_000);
+			const npsChatId = 790_000_000 + randomInt(1, 10_000_000);
 			const updatePayload = {
-				update_id: 887702,
+				update_id: npsUpdateId,
 				callback_query: {
-					id: "cb_nps_9911",
-					chat: { id: 770099, type: "private" },
-					from: { id: 770099, first_name: "Пациент" },
+					id: `cb_nps_${npsUpdateId}`,
+					chat: { id: npsChatId, type: "private" },
+					from: { id: npsChatId, first_name: "Пациент" },
 					data: `nps:${APPT_NPS_ID}:5`,
 				},
 			};

@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db, endPool } from "../../db/client.js";
+import { endPool } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { EgiszOutboxDispatcher } from "../../services/egisz/EgiszOutboxDispatcher.js";
 import {
@@ -291,32 +291,42 @@ describe("EGISZ Outbox Atomic FOR UPDATE SKIP LOCKED Concurrency (PostgreSQL 18)
 			lockAcquired = resolve;
 		});
 
-		const holderPromise = db.transaction(async (tx) => {
-			await tx.execute(
-				sql`SELECT set_config('app.current_tenant', ${ORG_ID}, true), set_config('app.superuser_bypass', 'off', true)`,
-			);
-			await tx.execute(
-				sql`SELECT id FROM egisz_outbox WHERE id = ${lockedRowId}::uuid FOR UPDATE`,
-			);
-			lockAcquired();
-			await lockHeldPromise;
-		});
-
-		await lockAcquiredPromise;
 		try {
-			// While lockedRowId is row-locked in PostgreSQL, processPendingQueue MUST skip it immediately and process freeRowId
-			const res = await dispatcher.processPendingQueue(ORG_ID, 1);
-			assert.equal(res.processedCount, 1);
-			assert.equal(res.results[0]?.outboxId, freeRowId, "SKIP LOCKED must skip the locked row and pick freeRowId");
-		} finally {
-			releaseLock();
-			await holderPromise;
-		}
+			const holderPromise = withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.execute(
+					sql`SELECT id FROM egisz_outbox WHERE id = ${lockedRowId}::uuid FOR UPDATE`,
+				);
+				lockAcquired();
+				await lockHeldPromise;
+			});
 
-		// After holder releases lock, lockedRowId is claimed cleanly on the next run
-		const resAfter = await dispatcher.processPendingQueue(ORG_ID, 1);
-		assert.equal(resAfter.processedCount, 1);
-		assert.equal(resAfter.results[0]?.outboxId, lockedRowId);
+			await Promise.race([lockAcquiredPromise, holderPromise]);
+			try {
+				// While lockedRowId is row-locked in PostgreSQL, processPendingQueue MUST skip it immediately and process freeRowId
+				const res = await dispatcher.processPendingQueue(ORG_ID, 1);
+				assert.equal(res.processedCount, 1);
+				assert.equal(res.results[0]?.outboxId, freeRowId, "SKIP LOCKED must skip the locked row and pick freeRowId");
+			} finally {
+				releaseLock();
+				await holderPromise;
+			}
+
+			// After holder releases lock, lockedRowId is claimed cleanly on the next run
+			const resAfter = await dispatcher.processPendingQueue(ORG_ID, 1);
+			assert.equal(resAfter.processedCount, 1);
+			assert.equal(resAfter.results[0]?.outboxId, lockedRowId);
+		} finally {
+			await withFixtureTenant(ORG_ID, (tx) =>
+				tx
+					.delete(schema.egiszOutbox)
+					.where(
+						and(
+							eq(schema.egiszOutbox.organizationId, ORG_ID),
+							inArray(schema.egiszOutbox.id, [lockedRowId, freeRowId]),
+						),
+					),
+			);
+		}
 	});
 
 	it("3. Concurrent stale-lock recovery recovers stuck sending rows atomically without double-incrementing attempts", async (t) => {
