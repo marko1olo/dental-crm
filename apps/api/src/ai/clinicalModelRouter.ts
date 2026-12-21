@@ -24,6 +24,10 @@ import {
 	isRecordedModelUnavailable,
 	SEED_MODEL_MANIFEST_V2,
 } from "./modelManifestV2.js";
+import {
+	isDirectProviderFallbackAllowed,
+	resolveSealedGatewayBaseUrl,
+} from "./sealedGatewayTransport.js";
 
 export const SOTA_SMART_CASCADE: readonly string[] =
 	SEED_MODEL_MANIFEST_V2.slots.clinical_reasoning.models;
@@ -59,15 +63,7 @@ function resolveCascadeModel(
 	slotProvider?: string | undefined,
 ): { model: string; provider: string; baseUrl?: string; isFallback: boolean } {
 	const checkBanned =
-		isModelBannedFn ??
-		((m: string) => {
-			try {
-				return agentRouterClient.isModelBanned(m);
-			} catch (err: unknown) {
-				// Graceful fail-open if client singleton not yet initialized
-				return Boolean(err && false);
-			}
-		});
+		isModelBannedFn ?? ((m: string) => agentRouterClient.isModelBanned(m));
 
 	for (let i = 0; i < cascade.length; i++) {
 		const candidate = cascade[i];
@@ -108,9 +104,7 @@ function resolveManifestRelayBaseUrl(manifest: ReturnType<typeof getActiveModelM
 	const configured = process.env.DENTE_AI_GATEWAY_URL?.trim();
 	const relay = configured || manifest.sealedRelayBaseUrl?.trim();
 	if (!relay) {
-		throw new Error(
-			"AI_RELAY_ENFORCED: no Sealed Relay base URL configured (DENTE_AI_GATEWAY_URL / manifest.sealedRelayBaseUrl); direct model calls are refused (F27/MP-1).",
-		);
+		return resolveSealedGatewayBaseUrl();
 	}
 	return relay.replace(/\/+$/, "");
 }
@@ -267,7 +261,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		};
 	}
 
-	// 1.5. RF-Only Local / Sovereign Provider Cascade (152-ФЗ)
+	// 1.5. RF-Only Local / Sovereign Provider Cascade
 	if (effectivePrivacyMode === "rf_only") {
 		const localBaseUrl = process.env.LOCAL_LLM_BASE_URL?.trim();
 		const byokRfProvider =
@@ -286,20 +280,24 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 				: rfProvider === "gigachat"
 					? process.env.GIGACHAT_MODEL?.trim() || "GigaChat-Pro"
 					: process.env.YANDEX_GPT_MODEL?.trim() || "yandexgpt");
+		const isLocalRf = rfProvider === "ollama" || rfProvider === "local_ollama";
+		const directRfAllowed = isDirectProviderFallbackAllowed() || Boolean(byokRfProvider);
 		const rfBaseUrl =
 			params.rfBaseUrl ??
 			(byokRfProvider && byokBaseUrl ? byokBaseUrl : undefined) ??
-			(rfProvider === "ollama" || rfProvider === "local_ollama"
+			(isLocalRf
 				? localBaseUrl || "http://127.0.0.1:11434/v1"
-				: rfProvider === "gigachat"
-					? "https://gigachat.devices.sberbank.ru/api/v1"
-					: "https://llm.api.cloud.yandex.net/foundationModels/v1");
+				: directRfAllowed
+					? rfProvider === "gigachat"
+						? "https://gigachat.devices.sberbank.ru/api/v1"
+						: "https://llm.api.cloud.yandex.net/foundationModels/v1"
+					: resolveSealedGatewayBaseUrl({ privacyMode: "rf_only" }));
 		return {
 			model: rfModel,
 			tier: speedMode === "deep_reasoning" ? "clinical_reasoning" : "chairside_fast",
 			provider: rfProvider,
 			baseUrl: rfBaseUrl,
-			rationale: `Контур 152-ФЗ РФ/Локальный (${rfProvider}: ${rfModel})`,
+			rationale: `Локальный или российский контур (${rfProvider}: ${rfModel})`,
 		};
 	}
 

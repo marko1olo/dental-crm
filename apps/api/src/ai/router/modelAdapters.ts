@@ -826,12 +826,17 @@ export function resolveRequestEndpoint(
 	const accept = stream ? "text/event-stream" : "application/json";
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",
-		Authorization: `Bearer ${key}`,
 		Accept: accept,
 		"User-Agent": "opencode/1.18.25",
 	};
 
-	if (isGemini) {
+	if (key.trim().length > 0) {
+		headers.Authorization = `Bearer ${key}`;
+	}
+
+	// Never attach Google raw API key header when routing through an explicit relay/custom endpoint
+	// unless caller explicitly provided a key targeting direct Google API.
+	if (isGemini && key.trim().length > 0 && !honorExplicitBaseUrl) {
 		headers["x-goog-api-key"] = key;
 	}
 

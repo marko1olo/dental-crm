@@ -35,6 +35,14 @@ import {
 } from "../../lib/safeHttpJson.js";
 import { recordModelCallOutcome, getActiveModelManifestV2 } from "../modelManifestV2.js";
 import {
+	executeSealedGatewayRequest,
+	isDirectProviderFallbackAllowed,
+	isLocalOnlyTarget,
+	isSealedGatewayUrl,
+	resolveSealedGatewayBaseUrl,
+	splitGatewayUrlAndPath,
+} from "../sealedGatewayTransport.js";
+import {
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
 } from "../../lib/outboundCircuitBreaker.js";
@@ -199,31 +207,52 @@ export class AgentRouterClient {
 	 * and returns the manifest/env-configured Sealed Relay base URL. Throws (fail-closed)
 	 * on direct-model bypass attempts or missing relay configuration.
 	 */
-	private resolveEnforcedSealedRelayBaseUrl(targetModel: string): string {
+	private resolveEnforcedSealedRelayBaseUrl(
+		targetModel: string,
+		privacyMode?: AgentRouterChatParams["privacyMode"],
+		requireManifestModel = true,
+	): string {
 		const manifest = getActiveModelManifestV2();
-		const manifestModels = new Set(
-			Object.values(manifest.slots).flatMap((slot) => slot?.models ?? []),
-		);
-		if (!manifestModels.has(targetModel)) {
-			throw new Error(
-				`AI_RELAY_ENFORCED: model '${targetModel}' is not present in the active ModelManifestV2; direct model calls bypassing the Sealed Relay are refused (F27/MP-1).`,
+		if (requireManifestModel) {
+			const manifestModels = new Set(
+				Object.values(manifest.slots).flatMap((slot) => slot?.models ?? []),
 			);
+			if (!manifestModels.has(targetModel)) {
+				throw new Error(
+					`AI_RELAY_ENFORCED: model '${targetModel}' is not present in the active ModelManifestV2; direct model calls bypassing the Sealed Relay are refused.`,
+				);
+			}
 		}
-		const relayBaseUrl = (
-			process.env.DENTE_AI_GATEWAY_URL?.trim() ||
-			manifest.sealedRelayBaseUrl?.trim() ||
-			""
-		).replace(/\/+$/, "");
-		if (!relayBaseUrl) {
-			throw new Error(
-				"AI_RELAY_ENFORCED: no Sealed Relay base URL configured (DENTE_AI_GATEWAY_URL / manifest.sealedRelayBaseUrl); direct model calls are refused (F27/MP-1).",
-			);
-		}
+		const relayBaseUrl = resolveSealedGatewayBaseUrl({ privacyMode });
 		logger.debug(
 			{ targetModel, relayBaseUrl },
 			"[aiAgentRouterCore] Sealed Relay enforced for server-managed chat call",
 		);
 		return relayBaseUrl;
+	}
+
+	private shouldUseSealedRelay(
+		params: AgentRouterChatParams,
+		isAuthOptionalLocal: boolean,
+		rfProviderKind: ReturnType<typeof normalizeRfOrLocalChatProvider>,
+	): boolean {
+		const hasExplicitByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
+		if (params.isByok || hasExplicitByokKey || isAuthOptionalLocal) {
+			return false;
+		}
+		if (params.enforceSealedRelay === true) {
+			return true;
+		}
+		if (params.baseUrl && isSealedGatewayUrl(params.baseUrl)) {
+			return true;
+		}
+		if (params.baseUrl && isLocalOnlyTarget(params.provider ?? rfProviderKind, params.baseUrl)) {
+			return false;
+		}
+		if (isDirectProviderFallbackAllowed()) {
+			return false;
+		}
+		return true;
 	}
 
 	getKeys(): readonly string[] {
@@ -275,27 +304,40 @@ export class AgentRouterClient {
 			params.baseUrl,
 		);
 		const isAuthOptionalLocal = rfProviderKind === "ollama";
-		// F27/MP-1: server-managed copilot traffic must enter AI exclusively through
-		// the Sealed Relay with an active-manifest model. Direct provider endpoints
-		// (agentrouter.org, Google, Groq) are refused for this path.
-		if (params.enforceSealedRelay && !params.isByok && !params.apiKey) {
-			effectiveBaseUrl = this.resolveEnforcedSealedRelayBaseUrl(targetModel);
-		}
-		const effectiveKeys = params.apiKey
-			? [params.apiKey]
-			: isAuthOptionalLocal
-				? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
-				: this.hasExplicitApiKeys
-					? [...this.keyPool.getKeys()]
-					: resolveEffectiveKeys(
+		const useSealedRelay = this.shouldUseSealedRelay(
+			params,
+			isAuthOptionalLocal,
+			rfProviderKind,
+		);
+		const useDirectRfProvider = Boolean(rfProviderKind) && !useSealedRelay;
+		if (useSealedRelay) {
+			const requireManifestModel = params.enforceSealedRelay === true;
+			effectiveBaseUrl =
+				params.baseUrl && isSealedGatewayUrl(params.baseUrl) && !requireManifestModel
+					? params.baseUrl.replace(/\/+$/, "")
+					: this.resolveEnforcedSealedRelayBaseUrl(
 							targetModel,
-							this.keyPool.getKeys(),
-							params.provider,
-							params.baseUrl,
+							params.privacyMode,
+							requireManifestModel,
 						);
+		}
+		const effectiveKeys = useSealedRelay
+			? []
+			: params.apiKey
+				? [params.apiKey]
+				: isAuthOptionalLocal
+					? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
+					: this.hasExplicitApiKeys
+						? [...this.keyPool.getKeys()]
+						: resolveEffectiveKeys(
+								targetModel,
+								this.keyPool.getKeys(),
+								params.provider,
+								params.baseUrl,
+							);
 
 		const attemptsLimit =
-			params.apiKey || isAuthOptionalLocal
+			useSealedRelay || params.apiKey || isAuthOptionalLocal
 				? 1
 				: Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
@@ -306,7 +348,7 @@ export class AgentRouterClient {
 		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
 		const ownsGuard = !params.preparedGuard;
 		const guardBaseUrl =
-			rfProviderKind && !params.baseUrl && !params.enforceSealedRelay
+			useDirectRfProvider && !params.baseUrl
 				? undefined
 				: effectiveBaseUrl;
 		const guard =
@@ -340,7 +382,9 @@ export class AgentRouterClient {
 		try {
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
-			if (params.apiKey) {
+			if (useSealedRelay) {
+				key = "";
+			} else if (params.apiKey) {
 				key = params.apiKey;
 			} else if (isAuthOptionalLocal) {
 				key = effectiveKeys[0] ?? "ollama";
@@ -373,7 +417,7 @@ export class AgentRouterClient {
 			}
 
 			try {
-				if (rfProviderKind) {
+				if (useDirectRfProvider && rfProviderKind) {
 					const circuitKey = `llm:${rfProviderKind}`;
 					const rawRfResponse = await outboundCircuitBreakerRegistry.execute(
 						circuitKey,
@@ -433,19 +477,35 @@ export class AgentRouterClient {
 					effectiveBaseUrl,
 					key,
 					false,
-					// F27/MP-2: an explicit routing baseUrl (Sealed Relay or BYOK) must win even for gemini-*.
-					Boolean(params.baseUrl) ||
-						(params.enforceSealedRelay === true && !params.isByok && !params.apiKey),
+					useSealedRelay || Boolean(params.baseUrl),
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
-					() =>
-						this.fetchFn(endpoint.url, {
+					async () => {
+						if (useSealedRelay) {
+							const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(endpoint.url);
+							const sealedRes = await executeSealedGatewayRequest({
+								gatewayBaseUrl,
+								path,
+								method: "POST",
+								body,
+								contentType: "application/json",
+								privacyMode: guard.policy.privacyMode,
+								fetchFn: this.fetchFn,
+								signal: linkedSignal,
+								extraHeaders: {
+									Accept: endpoint.headers.Accept ?? "application/json",
+								},
+							});
+							return sealedRes.response;
+						}
+						return this.fetchFn(endpoint.url, {
 							method: "POST",
 							headers: endpoint.headers,
 							body,
 							signal: linkedSignal,
-						}),
+						});
+					},
 					{
 						requestTimeoutMs: timeoutMs,
 						signal: linkedSignal,
@@ -689,25 +749,40 @@ export class AgentRouterClient {
 			params.baseUrl,
 		);
 		const isAuthOptionalLocal = rfProviderKind === "ollama";
-		// F27/MP-1: same Sealed Relay enforcement as the non-streaming path.
-		if (params.enforceSealedRelay && !params.isByok && !params.apiKey) {
-			effectiveBaseUrl = this.resolveEnforcedSealedRelayBaseUrl(targetModel);
-		}
-		const effectiveKeys = params.apiKey
-			? [params.apiKey]
-			: isAuthOptionalLocal
-				? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
-				: this.hasExplicitApiKeys
-					? [...this.keyPool.getKeys()]
-					: resolveEffectiveKeys(
+		const useSealedRelay = this.shouldUseSealedRelay(
+			params,
+			isAuthOptionalLocal,
+			rfProviderKind,
+		);
+		const useDirectRfProvider = Boolean(rfProviderKind) && !useSealedRelay;
+		if (useSealedRelay) {
+			const requireManifestModel = params.enforceSealedRelay === true;
+			effectiveBaseUrl =
+				params.baseUrl && isSealedGatewayUrl(params.baseUrl) && !requireManifestModel
+					? params.baseUrl.replace(/\/+$/, "")
+					: this.resolveEnforcedSealedRelayBaseUrl(
 							targetModel,
-							this.keyPool.getKeys(),
-							params.provider,
-							params.baseUrl,
+							params.privacyMode,
+							requireManifestModel,
 						);
+		}
+		const effectiveKeys = useSealedRelay
+			? []
+			: params.apiKey
+				? [params.apiKey]
+				: isAuthOptionalLocal
+					? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
+					: this.hasExplicitApiKeys
+						? [...this.keyPool.getKeys()]
+						: resolveEffectiveKeys(
+								targetModel,
+								this.keyPool.getKeys(),
+								params.provider,
+								params.baseUrl,
+							);
 
 		const attemptsLimit =
-			params.apiKey || isAuthOptionalLocal
+			useSealedRelay || params.apiKey || isAuthOptionalLocal
 				? 1
 				: Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
@@ -718,7 +793,7 @@ export class AgentRouterClient {
 		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
 		const ownsGuard = !params.preparedGuard;
 		const guardBaseUrl =
-			rfProviderKind && !params.baseUrl && !params.enforceSealedRelay
+			useDirectRfProvider && !params.baseUrl
 				? undefined
 				: effectiveBaseUrl;
 		const guard =
@@ -754,7 +829,9 @@ export class AgentRouterClient {
 		try {
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
-			if (params.apiKey) {
+			if (useSealedRelay) {
+				key = "";
+			} else if (params.apiKey) {
 				key = params.apiKey;
 			} else if (isAuthOptionalLocal) {
 				key = effectiveKeys[0] ?? "ollama";
@@ -790,7 +867,7 @@ export class AgentRouterClient {
 			}
 
 			try {
-				if (rfProviderKind) {
+				if (useDirectRfProvider && rfProviderKind) {
 					const streamChunkRestorer = guard.session.createStreamingRestorer();
 					const streamCallbacks: AgentRouterStreamCallbacks = {
 						...(callbacks.onError ? { onError: callbacks.onError } : {}),
@@ -898,19 +975,35 @@ export class AgentRouterClient {
 					effectiveBaseUrl,
 					key,
 					true,
-					// F27/MP-2: an explicit routing baseUrl (Sealed Relay or BYOK) must win even for gemini-*.
-					Boolean(params.baseUrl) ||
-						(params.enforceSealedRelay === true && !params.isByok && !params.apiKey),
+					useSealedRelay || Boolean(params.baseUrl),
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
-					() =>
-						this.fetchFn(endpoint.url, {
+					async () => {
+						if (useSealedRelay) {
+							const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(endpoint.url);
+							const sealedRes = await executeSealedGatewayRequest({
+								gatewayBaseUrl,
+								path,
+								method: "POST",
+								body,
+								contentType: "application/json",
+								privacyMode: guard.policy.privacyMode,
+								fetchFn: this.fetchFn,
+								signal: linkedSignal,
+								extraHeaders: {
+									Accept: endpoint.headers.Accept ?? "text/event-stream",
+								},
+							});
+							return sealedRes.response;
+						}
+						return this.fetchFn(endpoint.url, {
 							method: "POST",
 							headers: endpoint.headers,
 							body,
 							signal: linkedSignal,
-						}),
+						});
+					},
 					{
 						requestTimeoutMs: timeoutMs,
 						signal: linkedSignal,

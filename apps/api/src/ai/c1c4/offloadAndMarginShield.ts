@@ -341,6 +341,8 @@ export async function offloadResearchTask(
 						model: route.model,
 						provider: route.provider,
 						...(route.baseUrl !== undefined ? { baseUrl: route.baseUrl } : {}),
+						enforceSealedRelay: !route.isByok,
+						manifestSlot: "chairside_fast",
 						privacyMode: guard.policy.privacyMode,
 						isByok: route.isByok,
 						feature: "subagent_offload",

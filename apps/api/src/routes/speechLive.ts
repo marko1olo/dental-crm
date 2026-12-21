@@ -43,6 +43,7 @@ import {
 	getDentalSpeechBiasingTerms,
 } from "../speech/dentalPrompt.js";
 import { getProviderKeyPoolSummary } from "../speech/keyPool.js";
+import { resolveSpeechGeminiLiveWsEndpoint } from "../speech/speechGatewayResolver.js";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import {
@@ -191,13 +192,15 @@ export async function registerSpeechLiveRoutes(
 			const proxyStatus = getNetworkShieldStatus();
 			const keyPool = getProviderKeyPoolSummary("google_speech");
 			const activeTerms = getDentalSpeechBiasingTerms("universal");
+			const liveRoute = resolveSpeechGeminiLiveWsEndpoint({
+				explicitEndpoint: process.env.GEMINI_BIDI_WS_ENDPOINT,
+			});
 
 			return {
 				ok: true,
 				provider: "gemini_transcribe_live",
-				endpoint:
-					process.env.GEMINI_BIDI_WS_ENDPOINT ||
-					"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+				endpoint: liveRoute.url,
+				routing: liveRoute.mode,
 				model:
 					process.env.GEMINI_BIDI_MODEL ||
 					"models/gemini-3.5-transcribe-live",
@@ -255,12 +258,14 @@ export async function registerSpeechLiveRoutes(
 			});
 		}
 
-		// Pre-flight 152-FZ privacy firewall & AI quota enforcement before issuing Live WS ticket.
-		const geminiEndpoint =
-			process.env.GEMINI_BIDI_WS_ENDPOINT ||
-			"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+		// Pre-flight privacy firewall & AI quota enforcement before issuing Live WS ticket.
 		const headerKey = request.headers["x-gemini-api-key"];
 		const hasByokKey = typeof headerKey === "string" && headerKey.trim().length > 0;
+		const liveRoute = resolveSpeechGeminiLiveWsEndpoint({
+			explicitEndpoint: process.env.GEMINI_BIDI_WS_ENDPOINT,
+			isByok: hasByokKey,
+		});
+		const geminiEndpoint = liveRoute.url;
 		try {
 			if (isValidPrivacyOrgUuid(organizationId)) {
 				await prepareAiOutboundGuard({
@@ -456,11 +461,14 @@ export async function registerSpeechLiveRoutes(
 				const model = overrides?.model ?? baseModel;
 				const effectiveModel =
 					model || process.env.GEMINI_BIDI_MODEL || "models/gemini-3.5-transcribe-live";
-				const geminiEndpoint =
-					process.env.GEMINI_BIDI_WS_ENDPOINT ||
-					"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+				const hasByokKey = Boolean(apiKey);
+				const liveRoute = resolveSpeechGeminiLiveWsEndpoint({
+					explicitEndpoint: process.env.GEMINI_BIDI_WS_ENDPOINT,
+					isByok: hasByokKey,
+				});
+				const geminiEndpoint = liveRoute.url;
 
-				// Enforce 152-FZ AiPrivacyFirewall + AI quota BEFORE initiating outbound Google WS.
+				// Enforce privacy firewall + AI quota BEFORE initiating outbound WS.
 				try {
 					if (isValidPrivacyOrgUuid(session.organizationId)) {
 						bridgeGuard = await prepareAiOutboundGuard({
@@ -470,8 +478,8 @@ export async function registerSpeechLiveRoutes(
 							model: effectiveModel,
 							baseUrl: geminiEndpoint,
 							feature: "speech_live_bidi",
-							isByok: Boolean(apiKey),
-							hasByokKey: Boolean(apiKey),
+							isByok: hasByokKey,
+							hasByokKey,
 							estimatedRequestedTokens: 500,
 							reserve: true,
 						});
@@ -527,9 +535,10 @@ export async function registerSpeechLiveRoutes(
 						specialty,
 						sampleRate,
 						route: "/api/speech/live",
+						gatewayMode: liveRoute.mode,
 						hasQueryKeyRejected: Boolean(query.key),
 					},
-					"[speechLive] Inbound client WebSocket connected to Gemini 3.5 Transcribe Live BiDi",
+					"[speechLive] Inbound client WebSocket connected to Gemini Live BiDi bridge",
 				);
 
 				const activeBridge = new GeminiBidiBridge({
@@ -537,7 +546,8 @@ export async function registerSpeechLiveRoutes(
 					sampleRate,
 					customTerms,
 					model,
-					apiKey,
+					endpoint: liveRoute.url,
+					...(hasByokKey && apiKey ? { apiKey } : {}),
 					organizationId: session.organizationId,
 					userId: session.userId,
 					skipOutboundGuard: true,

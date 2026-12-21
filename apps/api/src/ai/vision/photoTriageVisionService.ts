@@ -42,6 +42,12 @@ import {
 	type ProviderSlot,
 } from "./visionTypes.js";
 import { selectProviderKey } from "../../speech/keyPool.js";
+import {
+	executeSealedGatewayRequest,
+	isDirectProviderFallbackAllowed,
+	isSealedGatewayUrl,
+	resolveOutboundAiBaseUrl,
+} from "../sealedGatewayTransport.js";
 
 const logger = createApiLogger("photoTriageVisionService");
 const PHOTO_BRIDGE_QUEUE = "photo_bridge_session";
@@ -177,24 +183,36 @@ function buildVisionCandidateSlots(input: {
 		const isGroq = lower.includes("llama") || lower.includes("qwen");
 		const provider: TriageVisionCandidateSlot["provider"] =
 			decision.provider === "groq" || isGroq ? "groq" : "gemini";
-		const baseUrl =
-			decision.baseUrl ??
-			(provider === "groq" ? GROQ_BASE_URL : GEMINI_BASE_URL);
+		const resolvedBase = resolveOutboundAiBaseUrl({
+			provider,
+			requestedBaseUrl:
+				decision.baseUrl ??
+				(provider === "groq" ? GROQ_BASE_URL : GEMINI_BASE_URL),
+			privacyMode: input.privacyMode,
+			isByok: input.routingMode === "custom_byok",
+		});
 		slots.push({
 			provider,
 			model,
-			baseUrl,
+			baseUrl: resolvedBase.baseUrl,
 		});
 	}
 
 	if (slots.length === 0) {
-		slots.push({
-			provider: input.privacyMode === "rf_only" ? "gigachat" : "gemini",
-			model: decision.model,
-			baseUrl:
+		const fallbackProvider = input.privacyMode === "rf_only" ? "gigachat" : "gemini";
+		const resolvedFallback = resolveOutboundAiBaseUrl({
+			provider: fallbackProvider,
+			requestedBaseUrl:
 				input.privacyMode === "rf_only"
 					? decision.baseUrl
 					: decision.baseUrl ?? GEMINI_BASE_URL,
+			privacyMode: input.privacyMode,
+			isByok: input.routingMode === "custom_byok",
+		});
+		slots.push({
+			provider: fallbackProvider,
+			model: decision.model,
+			baseUrl: resolvedFallback.baseUrl,
 		});
 	}
 
@@ -222,37 +240,57 @@ async function callRfVisionChatEndpoint(input: {
 		feature: "photo_triage_vision",
 		privacyModeOverride: "rf_only",
 	});
-	const apiKey =
-		slot.provider === "ollama"
-			? "ollama"
-			: slot.provider === "yandexgpt"
-				? process.env.YANDEX_API_KEY?.trim() || ""
-				: process.env.GIGACHAT_API_KEY?.trim() || "";
-	if (slot.provider !== "ollama" && !apiKey) {
-		throw new Error(`RF vision key not configured for ${slot.provider}`);
-	}
-	const endpoint = `${slot.baseUrl.replace(/\/+$/, "")}/chat/completions`;
-	const resp = await fetch(endpoint, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-		},
-		body: JSON.stringify({
-			model: slot.model,
-			temperature: 0.1,
-			messages: [
-				{
-					role: "user",
-					content: [
-						{ type: "text", text: PHOTO_TRIAGE_SYSTEM_PROMPT },
-						{ type: "image_url", image_url: { url: imageDataUrl } },
-					],
-				},
-			],
-		}),
-		signal: AbortSignal.timeout(12_000),
+	const serializedBody = JSON.stringify({
+		model: slot.model,
+		temperature: 0.1,
+		messages: [
+			{
+				role: "user",
+				content: [
+					{ type: "text", text: PHOTO_TRIAGE_SYSTEM_PROMPT },
+					{ type: "image_url", image_url: { url: imageDataUrl } },
+				],
+			},
+		],
 	});
+	let resp: Response;
+	if (slot.provider !== "ollama" && isSealedGatewayUrl(slot.baseUrl)) {
+		const sealedRes = await executeSealedGatewayRequest({
+			gatewayBaseUrl: slot.baseUrl,
+			path: "/vision/triage",
+			method: "POST",
+			body: serializedBody,
+			contentType: "application/json",
+			privacyMode: "rf_only",
+			dataResidency: "rf_only",
+			signal: AbortSignal.timeout(12_000),
+		});
+		resp = sealedRes.response;
+	} else {
+		const apiKey =
+			slot.provider === "ollama"
+				? "ollama"
+				: slot.provider === "yandexgpt"
+					? process.env.YANDEX_API_KEY?.trim() || ""
+					: process.env.GIGACHAT_API_KEY?.trim() || "";
+		if (slot.provider !== "ollama" && !apiKey) {
+			throw new Error(`RF vision key not configured for ${slot.provider}`);
+		}
+		const authHeaderValue =
+			slot.provider === "yandexgpt"
+				? `Api-Key ${apiKey}`
+				: `Bearer ${apiKey}`;
+		const endpoint = `${slot.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+		resp = await fetch(endpoint, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				...(apiKey ? { Authorization: authHeaderValue } : {}),
+			},
+			body: serializedBody,
+			signal: AbortSignal.timeout(12_000),
+		});
+	}
 	if (!resp.ok) {
 		throw new VisionHttpError(`RF Vision HTTP ${resp.status}`, resp.status);
 	}
@@ -532,20 +570,31 @@ export async function runPhotoTriageVision(
 					organizationId: input.organizationId,
 				});
 			} else {
+				const isByok = policy.routingMode === "custom_byok";
+				const useSealedDefault =
+					!isByok &&
+					!isDirectProviderFallbackAllowed() &&
+					(slot.baseUrl ? isSealedGatewayUrl(slot.baseUrl) : true);
 				const visionSlot: ProviderSlot = {
 					provider: slot.provider,
 					model: slot.model,
 					baseUrl: slot.baseUrl,
+					isByok,
+					privacyMode: policy.privacyMode,
 				};
-				const explicitGroqKey =
-					slot.provider === "groq" ? process.env.GROQ_API_KEY?.trim() : undefined;
-				const keyCandidate =
-					explicitGroqKey ||
-					selectProviderKey(
-						slot.provider === "groq" ? "groq_whisper" : GEMINI_PROVIDER_ID,
-					)?.value;
-				if (!keyCandidate) {
-					continue;
+				let keyCandidate = "";
+				if (!useSealedDefault) {
+					const explicitGroqKey =
+						slot.provider === "groq" ? process.env.GROQ_API_KEY?.trim() : undefined;
+					keyCandidate =
+						explicitGroqKey ||
+						selectProviderKey(
+							slot.provider === "groq" ? "groq_whisper" : GEMINI_PROVIDER_ID,
+						)?.value ||
+						"";
+					if (!keyCandidate) {
+						continue;
+					}
 				}
 				rawVlmText = await callVisionModel(
 					visionSlot,
@@ -583,6 +632,9 @@ export async function runPhotoTriageVision(
 			warnings.push(
 				`Модель ${slot.model} не ответила при сортировке фото`,
 			);
+			if (statusCode === 429) {
+				break;
+			}
 		}
 	}
 

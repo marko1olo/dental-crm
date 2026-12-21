@@ -15,7 +15,7 @@ import {
 } from "./whisperCascade.js";
 
 const SPEECH_ENV_PATTERN =
-	/^(DENTAL_SPEECH_|DENTAL_WHISPER_|GROQ_|OPENAI_|CLOUDFLARE_|LOCAL_WHISPER_|WHISPER_CPP_|GOOGLE_|GEMINI_|GLOBAL_LLM_PROXY_URL|PROXY_URL|HTTPS_PROXY|HTTP_PROXY|LLM_PROXY|https_proxy|http_proxy)/;
+	/^(DENTAL_SPEECH_|DENTAL_WHISPER_|DENTE_AI_ALLOW_DIRECT_FALLBACK|DENTE_AI_GATEWAY_|GROQ_|OPENAI_|CLOUDFLARE_|LOCAL_WHISPER_|WHISPER_CPP_|GOOGLE_|GEMINI_|GLOBAL_LLM_PROXY_URL|PROXY_URL|HTTPS_PROXY|HTTP_PROXY|LLM_PROXY|https_proxy|http_proxy)/;
 
 describe("whisperCascade", () => {
 	let originalEnv: NodeJS.ProcessEnv;
@@ -107,7 +107,11 @@ describe("whisperCascade", () => {
 		});
 	});
 
-	describe("transcribeWhisperCascade execution", () => {
+	describe("transcribeWhisperCascade execution (Direct Fallback)", () => {
+		beforeEach(() => {
+			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+		});
+
 		it("succeeds on first provider (Google Gemini Batch) when Google key is present", async () => {
 			process.env.GOOGLE_API_KEY = "test-gemini-happy-key";
 

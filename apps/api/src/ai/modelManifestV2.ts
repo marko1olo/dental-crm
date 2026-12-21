@@ -725,11 +725,12 @@ export function resolveSealedAiGatewayRoute(
 				? "rf_clinical_vision"
 				: "rf_chairside_fast";
 		const rfSlot = manifest.slots[rfSlotKey] ?? SEED_MODEL_MANIFEST_V2.slots.rf_chairside_fast;
-		const rfRelay =
-			input.sealedGatewayUrlOverride?.trim() ||
-			process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
-			manifest.rfRelayBaseUrl ||
-			undefined;
+	const rfRelay =
+		input.sealedGatewayUrlOverride?.trim() ||
+		process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
+		process.env.DENTE_RF_GATEWAY_URL?.trim() ||
+		manifest.rfRelayBaseUrl ||
+		undefined;
 		const model =
 			rfSlot?.models.find((m) => !(input.isModelBanned?.(m) ?? false)) ??
 			rfSlot?.models[0] ??
@@ -768,6 +769,7 @@ export function resolveSealedAiGatewayRoute(
 	const configuredSealedRelay =
 		input.sealedGatewayUrlOverride?.trim() ||
 		process.env.DENTE_AI_GATEWAY_URL?.trim() ||
+		manifest.sealedRelayBaseUrl?.trim() ||
 		undefined;
 
 	return {

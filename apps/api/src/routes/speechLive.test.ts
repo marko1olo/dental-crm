@@ -38,7 +38,11 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			const body = response.json();
 			assert.equal(body.ok, true);
 			assert.equal(body.provider, "gemini_transcribe_live");
-			assert.ok(body.endpoint.includes("generativelanguage.googleapis.com"));
+			assert.equal(body.routing, "sealed_gateway");
+			assert.ok(
+				body.endpoint.endsWith("/ws/gemini-live"),
+				`Expected sealed gateway /ws/gemini-live endpoint, got: ${body.endpoint}`,
+			);
 			assert.ok(body.model.includes("gemini-3.5-transcribe-live"));
 			assert.ok(typeof body.proxy === "object");
 			assert.ok(typeof body.keyPool === "object");

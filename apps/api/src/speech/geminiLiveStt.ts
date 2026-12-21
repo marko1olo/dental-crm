@@ -8,6 +8,11 @@ import {
 } from "./dentalPrompt.js";
 import type { SpeechWebSocketLike } from "./geminiBidi/types.js";
 
+import {
+	buildSealedSpeechAuthHeaders,
+	resolveSpeechGeminiLiveWsEndpoint,
+} from "./speechGatewayResolver.js";
+
 const logger = createApiLogger("geminiLiveStt");
 import {
 	getProxyAgent,
@@ -286,12 +291,13 @@ export class GeminiLiveSession extends EventEmitter {
 	} | null = null;
 	private finishTimeoutTimer: NodeJS.Timeout | null = null;
 
+	private usingSealedGateway = false;
+
 	constructor(config: GeminiLiveSessionConfig = {}) {
 		super();
 		this.config = {
 			model: process.env.GEMINI_LIVE_STT_MODEL || DEFAULT_GEMINI_LIVE_MODEL,
-			endpoint:
-				process.env.GEMINI_LIVE_WS_ENDPOINT || DEFAULT_GEMINI_LIVE_WS_ENDPOINT,
+			endpoint: process.env.GEMINI_LIVE_WS_ENDPOINT,
 			sampleRate: DEFAULT_SAMPLE_RATE,
 			voiceName: DEFAULT_VOICE_NAME,
 			providerId: config.providerId || "google_speech",
@@ -307,15 +313,19 @@ export class GeminiLiveSession extends EventEmitter {
 		if (this.isClosed) {
 			throw new Error("Cannot connect a closed GeminiLiveSession");
 		}
-		const endpointStr =
-			this.config.endpoint || DEFAULT_GEMINI_LIVE_WS_ENDPOINT;
+		const isByok = Boolean(this.config.apiKey?.trim());
+		const route = resolveSpeechGeminiLiveWsEndpoint({
+			explicitEndpoint: this.config.endpoint,
+			isByok,
+		});
+		const endpointStr = route.url;
 		const orgId = resolveCurrentOrganizationId();
 		if (orgId && isValidPrivacyOrgUuid(orgId)) {
 			const policy = await resolveClinicAiPrivacyPolicy(orgId);
 			assertAiPrivacyAllowsOutbound(policy.privacyMode, "google", endpointStr);
 			await assertAiQuotaAvailable(orgId, {
-				isByok: Boolean(this.config.apiKey) || policy.routingMode === "custom_byok",
-				hasByokKey: Boolean(this.config.apiKey),
+				isByok: isByok || policy.routingMode === "custom_byok",
+				hasByokKey: isByok,
 				provider: "google",
 			});
 		} else {
@@ -335,37 +345,48 @@ export class GeminiLiveSession extends EventEmitter {
 
 	private async initiateConnection(): Promise<void> {
 		const provider = this.config.providerId || "google_speech";
+		const manualKey = this.config.apiKey?.trim() || undefined;
+		const route = resolveSpeechGeminiLiveWsEndpoint({
+			explicitEndpoint: this.config.endpoint,
+			isByok: Boolean(manualKey),
+		});
+		this.usingSealedGateway = route.usesSealedGateway;
 
-		let apiKey = this.config.apiKey;
-		if (!apiKey) {
-			const candidate = selectProviderKey(provider, this.triedFingerprints);
-			if (!candidate) {
-				const error = new Error(
-					`No available API keys in key pool for provider "${provider}" (tried ${this.triedFingerprints.size} keys)`,
-				);
-				this.emit("error", error);
-				throw error;
+		let apiKey = route.usesSealedGateway ? undefined : manualKey;
+		if (!route.usesSealedGateway) {
+			if (!apiKey) {
+				const candidate = selectProviderKey(provider, this.triedFingerprints);
+				if (!candidate) {
+					const error = new Error(
+						`No available API keys in key pool for provider "${provider}" (tried ${this.triedFingerprints.size} keys)`,
+					);
+					this.emit("error", error);
+					throw error;
+				}
+				this.currentKey = candidate;
+				apiKey = candidate.value;
+			} else if (!this.currentKey) {
+				this.currentKey = {
+					value: apiKey,
+					fingerprint: "manual_key",
+					source: "config.apiKey",
+					ordinal: 1,
+				};
 			}
-			this.currentKey = candidate;
-			apiKey = candidate.value;
-		} else if (!this.currentKey) {
-			this.currentKey = {
-				value: apiKey,
-				fingerprint: "manual_key",
-				source: "config.apiKey",
-				ordinal: 1,
-			};
+		} else {
+			this.currentKey = null;
 		}
 
-		const endpointUrl = new URL(
-			this.config.endpoint || DEFAULT_GEMINI_LIVE_WS_ENDPOINT,
-		);
-		endpointUrl.searchParams.set("key", apiKey);
+		const endpointUrl = new URL(route.url);
+		if (route.allowsQueryApiKey && apiKey) {
+			endpointUrl.searchParams.set("key", apiKey);
+		}
 
 		const wsAgent = getWsProxyAgent();
 		const wsOptions: ClientOptions = {
 			headers: {
 				"User-Agent": "Dente-Clinic-LiveSTT/1.0",
+				...buildSealedSpeechAuthHeaders(route),
 			},
 			...(wsAgent ? { agent: wsAgent } : {}),
 		};
@@ -540,6 +561,15 @@ export class GeminiLiveSession extends EventEmitter {
 		if (this.currentKey) {
 			recordProviderKeyFailure(provider, this.currentKey, error);
 			this.triedFingerprints.add(this.currentKey.fingerprint);
+		}
+
+		if (this.usingSealedGateway) {
+			this.emit("error", error);
+			if (this.finishDeferred) {
+				this.finishDeferred.reject(error);
+				this.finishDeferred = null;
+			}
+			return;
 		}
 
 		if (this.reconnectAttempts < this.maxRetries) {

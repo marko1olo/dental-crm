@@ -133,36 +133,46 @@ test("AgentRouterClient enforces clinical defaults: temperature 0.2 and max_toke
 		);
 	};
 
-	const client = new AgentRouterClient({
-		...unitGuardOptions(),
-		apiKeys: ["sk-key-test-abcde"],
-		fetchFn: mockFetch,
-	});
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
+		const client = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-key-test-abcde"],
+			fetchFn: mockFetch,
+		});
 
-	// Case 1: Default call without explicit temperature / max_tokens
-	const res = await client.createChatCompletion({
-		messages: [{ role: "user", content: "Привет" }],
-	});
+		// Case 1: Default call without explicit temperature / max_tokens
+		const res = await client.createChatCompletion({
+			messages: [{ role: "user", content: "Привет" }],
+		});
 
-	assert.equal(res.choices[0]?.message.content, "Клинический диагноз подтверждён.");
-	assert.equal(capturedAuth, "Bearer sk-key-test-abcde");
-	assert.equal(capturedBody.temperature, DEFAULT_CLINICAL_TEMPERATURE);
-	assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
-	assert.equal(capturedBody.model, DEFAULT_AGENTROUTER_MODEL);
+		assert.equal(res.choices[0]?.message.content, "Клинический диагноз подтверждён.");
+		assert.equal(capturedAuth, "Bearer sk-key-test-abcde");
+		assert.equal(capturedBody.temperature, DEFAULT_CLINICAL_TEMPERATURE);
+		assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
+		assert.equal(capturedBody.model, DEFAULT_AGENTROUTER_MODEL);
 
-	// Case 2: Attempting low max_tokens (e.g. 500) gets raised to MIN_REASONING_MAX_TOKENS (4096)
-	await client.createChatCompletion({
-		messages: [{ role: "user", content: "Короткий ответ" }],
-		max_tokens: 500,
-		temperature: 0.1,
-	});
+		// Case 2: Attempting low max_tokens (e.g. 500) gets raised to MIN_REASONING_MAX_TOKENS (4096)
+		await client.createChatCompletion({
+			messages: [{ role: "user", content: "Короткий ответ" }],
+			max_tokens: 500,
+			temperature: 0.1,
+		});
 
-	assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
-	assert.equal(capturedBody.temperature, 0.1);
+		assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
+		assert.equal(capturedBody.temperature, 0.1);
+	} finally {
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+	}
 });
 
 test("AgentRouterClient rotates keys automatically on HTTP 429 Rate Limit", async () => {
 	const calledKeys: string[] = [];
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
 
 	const mockFetch: typeof fetch = async (_url, init) => {
 		const auth = (init?.headers as Record<string, string>)?.Authorization || "";
@@ -222,6 +232,10 @@ test("AgentRouterClient rotates keys automatically on HTTP 429 Rate Limit", asyn
 	assert.equal(primaryHealth?.isAvailable, false);
 	assert.equal(primaryHealth?.failures, 1);
 	assert.equal(secondaryHealth?.isAvailable, true);
+	} finally {
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+	}
 });
 
 test("AgentRouterClient HTTP 402 Budget pool quota exhausted: bans MODEL for 1800s, NEVER bans API KEY", async () => {
@@ -324,18 +338,25 @@ test("AgentRouterClient rotates keys on HTTP 500 / 502 / 503 Server Errors", asy
 		);
 	};
 
-	const client = new AgentRouterClient({
-		...unitGuardOptions(),
-		apiKeys: ["sk-key-srv-1", "sk-key-srv-2"],
-		fetchFn: mockFetch,
-	});
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
+		const client = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-key-srv-1", "sk-key-srv-2"],
+			fetchFn: mockFetch,
+		});
 
-	const response = await client.createChatCompletion({
-		messages: [{ role: "user", content: "Проверка отказоустойчивости" }],
-	});
+		const response = await client.createChatCompletion({
+			messages: [{ role: "user", content: "Проверка отказоустойчивости" }],
+		});
 
-	assert.equal(response.choices[0]?.message.content, "Успех после 502");
-	assert.deepEqual(calledTokens, ["sk-key-srv-1", "sk-key-srv-2"]);
+		assert.equal(response.choices[0]?.message.content, "Успех после 502");
+		assert.deepEqual(calledTokens, ["sk-key-srv-1", "sk-key-srv-2"]);
+	} finally {
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+	}
 });
 
 test("AgentRouterClient createStreamingChatCompletion streams SSE chunks, reasoning deltas, and tool calls", async () => {
@@ -516,21 +537,28 @@ test("AgentRouterClient routes Gemini model call to Gemini endpoint with proper 
 		);
 	};
 
-	const client = new AgentRouterClient({
-		...unitGuardOptions(),
-		apiKeys: ["AIzaSyKeyForGemini77777"],
-		fetchFn: mockFetch,
-	});
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
+		const client = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["AIzaSyKeyForGemini77777"],
+			fetchFn: mockFetch,
+		});
 
-	const res = await client.createChatCompletion({
-		model: "gemini-2.5-flash",
-		messages: [{ role: "user", content: "Опиши зуб 2.6" }],
-	});
+		const res = await client.createChatCompletion({
+			model: "gemini-2.5-flash",
+			messages: [{ role: "user", content: "Опиши зуб 2.6" }],
+		});
 
-	assert.equal(calledUrl, `${DEFAULT_GEMINI_BASE_URL}/chat/completions`);
-	assert.equal(calledHeaders["x-goog-api-key"], "AIzaSyKeyForGemini77777");
-	assert.equal(calledHeaders.Authorization, "Bearer AIzaSyKeyForGemini77777");
-	assert.equal(res.choices[0]?.message.content, "Анализ снимка зуба 2.6: патологии периодонта не выявлено.");
+		assert.equal(calledUrl, `${DEFAULT_GEMINI_BASE_URL}/chat/completions`);
+		assert.equal(calledHeaders["x-goog-api-key"], "AIzaSyKeyForGemini77777");
+		assert.equal(calledHeaders.Authorization, "Bearer AIzaSyKeyForGemini77777");
+		assert.equal(res.choices[0]?.message.content, "Анализ снимка зуба 2.6: патологии периодонта не выявлено.");
+	} finally {
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+	}
 });
 
 test("maskKeysInText preserves error diagnostics while masking raw secrets (ROUTER-07)", () => {
@@ -584,12 +612,14 @@ test("AgentRouterClient connects and prioritizes GOOGLE_API_KEYS / GEMINI_API_KE
 	const prevGemini = process.env.GEMINI_API_KEYS;
 	const prevSingleGoogle = process.env.GOOGLE_API_KEY;
 	const prevSingleGemini = process.env.GEMINI_API_KEY;
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
 
 	try {
 		delete process.env.GOOGLE_API_KEY;
 		delete process.env.GEMINI_API_KEY;
 		delete process.env.GEMINI_API_KEYS;
 		process.env.GOOGLE_API_KEYS = "AIzaSyPoolGoogleKey111,AIzaSyPoolGoogleKey222";
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 
 		let usedHeaderKey = "";
 		const mockFetch: typeof fetch = async (_url, init) => {
@@ -639,5 +669,7 @@ test("AgentRouterClient connects and prioritizes GOOGLE_API_KEYS / GEMINI_API_KE
 		else process.env.GOOGLE_API_KEY = prevSingleGoogle;
 		if (prevSingleGemini === undefined) delete process.env.GEMINI_API_KEY;
 		else process.env.GEMINI_API_KEY = prevSingleGemini;
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
 	}
 });

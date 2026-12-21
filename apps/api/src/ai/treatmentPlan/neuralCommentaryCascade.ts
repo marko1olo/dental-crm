@@ -31,6 +31,11 @@ import {
 	isPlainRecord,
 	parseJsonStringSafe,
 } from "../../lib/safeHttpJson.js";
+import {
+	isDirectProviderFallbackAllowed,
+	isLocalOnlyTarget,
+	resolveSealedGatewayBaseUrl,
+} from "../sealedGatewayTransport.js";
 
 const logger = createApiLogger("neuralCommentaryCascade");
 
@@ -197,9 +202,39 @@ export function resolveNeuralCommentaryCascade(options?: {
 		options?.privacyMode ?? getActiveAiPrivacyContext()?.privacyMode;
 	const rfEntries = buildRfCommentaryEntries(env);
 	if (privacyMode === "rf_only") {
-		return rfEntries;
+		return rfEntries.map((entry) => {
+			if (
+				entry.provider === "ollama" ||
+				isLocalOnlyTarget(entry.provider, entry.baseUrl) ||
+				isDirectProviderFallbackAllowed(env)
+			) {
+				return entry;
+			}
+			return {
+				...entry,
+				baseUrl: resolveSealedGatewayBaseUrl({ privacyMode: "rf_only", env }),
+			};
+		});
 	}
-	return [...GLOBAL_AI_MODEL_CASCADE, ...rfEntries];
+	const directAllowed = isDirectProviderFallbackAllowed(env);
+	const globalEntries = directAllowed
+		? GLOBAL_AI_MODEL_CASCADE
+		: GLOBAL_AI_MODEL_CASCADE.map((entry) => ({
+				...entry,
+				baseUrl: resolveSealedGatewayBaseUrl({ privacyMode: "anonymized_cloud", env }),
+			}));
+	const mappedRfEntries = directAllowed
+		? rfEntries
+		: rfEntries.map((entry) => {
+				if (entry.provider === "ollama" || isLocalOnlyTarget(entry.provider, entry.baseUrl)) {
+					return entry;
+				}
+				return {
+					...entry,
+					baseUrl: resolveSealedGatewayBaseUrl({ privacyMode: "rf_only", env }),
+				};
+			});
+	return [...globalEntries, ...mappedRfEntries];
 }
 
 export function resolveCascadeEntryApiKey(
@@ -457,7 +492,7 @@ export async function callLlmJson(
 						model: providerInfo.model,
 						provider: providerInfo.provider,
 						baseUrl: providerInfo.baseUrl,
-						apiKey,
+						...(apiKey ? { apiKey } : {}),
 						temperature: 0.2,
 						response_format: { type: "json_object" },
 						feature: "treatment_plan_commentary",
@@ -603,9 +638,15 @@ export async function runNeuralCommentaryCascade(input: {
 	const attemptedProviders: NeuralCommentaryProvider[] = [];
 	const breaker = input.circuitBreaker ?? outboundCircuitBreakerRegistry;
 
+	const directAllowed = isDirectProviderFallbackAllowed(env);
 	for (const entry of cascade) {
-		const candidateApiKey = resolveCascadeEntryApiKey(entry, env);
-		if (!candidateApiKey) continue;
+		const isLocalEntry =
+			entry.provider === "ollama" || isLocalOnlyTarget(entry.provider, entry.baseUrl);
+		const useSealedDefault = !directAllowed && !isLocalEntry;
+		const candidateApiKey = useSealedDefault
+			? ""
+			: resolveCascadeEntryApiKey(entry, env);
+		if (!useSealedDefault && !candidateApiKey) continue;
 
 		if (breaker.getState(entry.circuitKey) === "OPEN") {
 			logger.warn(
@@ -625,7 +666,7 @@ export async function runNeuralCommentaryCascade(input: {
 				input.systemPrompt,
 				input.userPrompt,
 				entry,
-				candidateApiKey,
+				candidateApiKey ?? "",
 				input.knownPiiNames,
 				{
 					circuitBreaker: breaker,
@@ -641,9 +682,11 @@ export async function runNeuralCommentaryCascade(input: {
 				attemptedProviders,
 			};
 		} catch (llmError: unknown) {
+			const status = extractHttpStatusFromError(llmError);
 			if (
 				llmError instanceof AiPrivacyBlockedError ||
-				llmError instanceof AiQuotaExceededError
+				llmError instanceof AiQuotaExceededError ||
+				(useSealedDefault && status === 429)
 			) {
 				throw llmError;
 			}

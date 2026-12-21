@@ -26,6 +26,10 @@ import {
 	shouldTryNextProviderKey,
 	SpeechProviderRequestError,
 } from "./keyPool.js";
+import {
+	buildSealedSpeechAuthHeaders,
+	resolveSpeechGeminiBatchEndpoint,
+} from "./speechGatewayResolver.js";
 
 export interface GeminiWordTimestamp {
 	word: string;
@@ -452,7 +456,9 @@ export async function transcribeGeminiBatch(
 	}
 
 	const model = getGeminiBatchModel();
-	const privacyEndpoint = "https://generativelanguage.googleapis.com";
+	const isByok = Boolean(input.apiKey?.trim());
+	const route = resolveSpeechGeminiBatchEndpoint({ model, isByok });
+	const privacyEndpoint = route.url;
 	if (input.skipOutboundGuard !== true) {
 		const orgId = resolveCurrentOrganizationId(input.organizationId);
 		if (orgId && isValidPrivacyOrgUuid(orgId)) {
@@ -464,8 +470,8 @@ export async function transcribeGeminiBatch(
 					model,
 					baseUrl: privacyEndpoint,
 					feature: "speech_batch_transcribe",
-					isByok: Boolean(input.apiKey),
-					hasByokKey: Boolean(input.apiKey),
+					isByok,
+					hasByokKey: isByok,
 					estimatedRequestedTokens: 500,
 					reserve: true,
 				},
@@ -553,11 +559,76 @@ async function executeGeminiBatchRequest(
 		},
 	};
 
-	// Key pool rotation or direct API key execution
-	if (input.apiKey) {
-		const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${input.apiKey.trim()}`;
+	const isByok = Boolean(input.apiKey?.trim());
+	const route = resolveSpeechGeminiBatchEndpoint({ model, isByok });
+
+	// Default path: Sealed VPS Gateway (no provider key in query string or headers).
+	if (route.usesSealedGateway) {
 		const response = await fetchWithProviderTimeout(
-			endpoint,
+			route.url,
+			{
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					...buildSealedSpeechAuthHeaders(route),
+				},
+				body: JSON.stringify(requestBody),
+			},
+			timeoutMs,
+		);
+
+		const parsedJson = await parseResponseJsonSafe(response, {
+			logger,
+			provider: "Google Gemini Batch Transcribe",
+			model,
+			operation: "transcribe",
+		});
+		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+		if (!response.ok) {
+			throw providerHttpError(
+				response.status,
+				response.statusText,
+				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText) ||
+					(payload ? JSON.stringify(payload) : undefined),
+			);
+		}
+		if (parsedJson.parseFailed || !payload) {
+			throw new SpeechProviderRequestError(
+				"Google Gemini Batch Transcribe вернул некорректный JSON-ответ.",
+				{ statusCode: 502, retryable: true },
+			);
+		}
+
+		const candidateText = extractGeminiBatchCandidateText(payload);
+		if (!candidateText) {
+			throw new SpeechProviderRequestError(
+				`Google Gemini Batch Transcribe вернул пустой результат: ${JSON.stringify(payload)}`,
+				{ statusCode: 502, retryable: true },
+			);
+		}
+
+		const parsed = parseGeminiBatchResponse(candidateText, language);
+		return {
+			text: parsed.text,
+			language: parsed.language,
+			model,
+			durationMs: parsed.durationMs,
+			segments: parsed.segments,
+			words: parsed.words,
+			speakers: parsed.speakers,
+			confidence: parsed.confidence,
+			warnings: [],
+		};
+	}
+
+	// Direct BYOK or explicit fallback execution
+	if (input.apiKey) {
+		const directUrl = new URL(route.url);
+		if (route.allowsQueryApiKey) {
+			directUrl.searchParams.set("key", input.apiKey.trim());
+		}
+		const response = await fetchWithProviderTimeout(
+			directUrl.toString(),
 			{
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
@@ -610,7 +681,7 @@ async function executeGeminiBatchRequest(
 		};
 	}
 
-	// Zero-Downtime Key Pool
+	// Direct Key Pool rotation (only when direct fallback is explicitly enabled)
 	const triedFingerprints = new Set<string>();
 	const maxAttempts = Math.max(1, keyRetryLimit("google_speech"));
 	let lastError: unknown = null;
@@ -620,10 +691,13 @@ async function executeGeminiBatchRequest(
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
 
-		const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${keyCandidate.value}`;
+		const directUrl = new URL(route.url);
+		if (route.allowsQueryApiKey) {
+			directUrl.searchParams.set("key", keyCandidate.value);
+		}
 		try {
 			const response = await fetchWithProviderTimeout(
-				endpoint,
+				directUrl.toString(),
 				{
 					method: "POST",
 					headers: { "Content-Type": "application/json" },

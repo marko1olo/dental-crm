@@ -34,6 +34,11 @@ import {
 	shouldTryNextProviderKey,
 	SpeechProviderRequestError,
 } from "./keyPool.js";
+import {
+	buildSealedSpeechAuthHeaders,
+	isDirectSpeechFallbackAllowed,
+	resolveSpeechAudioTranscriptionsEndpoint,
+} from "./speechGatewayResolver.js";
 
 export type WhisperProviderId =
 	| "gemini_batch"
@@ -258,7 +263,63 @@ async function callGroqWhisper(
 	language: string,
 	prompt: string | null,
 	timeoutMs: number,
+	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	const model =
+		process.env.GROQ_WHISPER_MODEL?.trim() || "whisper-large-v3-turbo";
+	const route = resolveSpeechAudioTranscriptionsEndpoint({
+		provider: "groq_whisper",
+		isByok: options?.isByok,
+		privacyMode: options?.privacyMode,
+	});
+
+	if (route.usesSealedGateway) {
+		const form = new FormData();
+		form.append(
+			"file",
+			new Blob([new Uint8Array(audio)], { type: mimeType }),
+			fileNameForMime(mimeType),
+		);
+		form.append("model", model);
+		form.append("provider", "groq_whisper");
+		form.append("language", language);
+		form.append("response_format", "json");
+		if (prompt?.trim()) form.append("prompt", prompt.trim());
+
+		const response = await fetchWithProviderTimeout(
+			route.url,
+			{
+				method: "POST",
+				headers: buildSealedSpeechAuthHeaders(route),
+				body: form,
+			},
+			timeoutMs,
+		);
+		const parsedJson = await parseResponseJsonSafe(response, {
+			logger,
+			provider: "Groq Whisper",
+			operation: "transcribe",
+		});
+		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+		if (!response.ok) {
+			throw providerHttpError(
+				response.status,
+				response.statusText,
+				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+			);
+		}
+		if (parsedJson.parseFailed || !payload) {
+			throw new SpeechProviderRequestError(
+				"Groq Whisper returned invalid JSON response",
+				{ statusCode: 502, retryable: true },
+			);
+		}
+		return {
+			text: typeof payload.text === "string" ? payload.text.trim() : "",
+			confidence: null,
+		};
+	}
+
 	const triedFingerprints = new Set<string>();
 	const maxAttempts = Math.max(1, keyRetryLimit("groq_whisper"));
 	let lastError: unknown = null;
@@ -267,10 +328,6 @@ async function callGroqWhisper(
 		const keyCandidate = selectProviderKey("groq_whisper", triedFingerprints);
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
-
-		const model =
-			process.env.GROQ_WHISPER_MODEL?.trim() || "whisper-large-v3-turbo";
-		const endpoint = "https://api.groq.com/openai/v1/audio/transcriptions";
 
 		const form = new FormData();
 		form.append(
@@ -285,7 +342,7 @@ async function callGroqWhisper(
 
 		try {
 			const response = await fetchWithProviderTimeout(
-				endpoint,
+				route.url,
 				{
 					method: "POST",
 					headers: {
@@ -344,7 +401,62 @@ async function callOpenAiWhisper(
 	language: string,
 	prompt: string | null,
 	timeoutMs: number,
+	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	const model = process.env.OPENAI_STT_MODEL?.trim() || "whisper-1";
+	const route = resolveSpeechAudioTranscriptionsEndpoint({
+		provider: "openai_transcribe",
+		isByok: options?.isByok,
+		privacyMode: options?.privacyMode,
+	});
+
+	if (route.usesSealedGateway) {
+		const form = new FormData();
+		form.append(
+			"file",
+			new Blob([new Uint8Array(audio)], { type: mimeType }),
+			fileNameForMime(mimeType),
+		);
+		form.append("model", model);
+		form.append("provider", "openai_transcribe");
+		form.append("language", language);
+		form.append("response_format", "json");
+		if (prompt?.trim()) form.append("prompt", prompt.trim());
+
+		const response = await fetchWithProviderTimeout(
+			route.url,
+			{
+				method: "POST",
+				headers: buildSealedSpeechAuthHeaders(route),
+				body: form,
+			},
+			timeoutMs,
+		);
+		const parsedJson = await parseResponseJsonSafe(response, {
+			logger,
+			provider: "OpenAI Transcribe",
+			operation: "transcribe",
+		});
+		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+		if (!response.ok) {
+			throw providerHttpError(
+				response.status,
+				response.statusText,
+				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+			);
+		}
+		if (parsedJson.parseFailed || !payload) {
+			throw new SpeechProviderRequestError(
+				"OpenAI Transcribe returned invalid JSON response",
+				{ statusCode: 502, retryable: true },
+			);
+		}
+		return {
+			text: typeof payload.text === "string" ? payload.text.trim() : "",
+			confidence: null,
+		};
+	}
+
 	const triedFingerprints = new Set<string>();
 	const maxAttempts = Math.max(1, keyRetryLimit("openai_transcribe"));
 	let lastError: unknown = null;
@@ -356,9 +468,6 @@ async function callOpenAiWhisper(
 		);
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
-
-		const model = process.env.OPENAI_STT_MODEL?.trim() || "whisper-1";
-		const endpoint = "https://api.openai.com/v1/audio/transcriptions";
 
 		const form = new FormData();
 		form.append(
@@ -373,7 +482,7 @@ async function callOpenAiWhisper(
 
 		try {
 			const response = await fetchWithProviderTimeout(
-				endpoint,
+				route.url,
 				{
 					method: "POST",
 					headers: {
@@ -430,8 +539,66 @@ async function callCloudflareWhisper(
 	audio: Buffer,
 	mimeType: string,
 	timeoutMs: number,
+	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	const model = (
+		process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper"
+	).trim();
 	const accountId = cloudflareAccountId();
+	const route = resolveSpeechAudioTranscriptionsEndpoint({
+		provider: "cloudflare_whisper",
+		isByok: options?.isByok,
+		privacyMode: options?.privacyMode,
+		cloudflareAccountId: accountId,
+		cloudflareModel: model,
+	});
+
+	if (route.usesSealedGateway) {
+		const form = new FormData();
+		form.append(
+			"file",
+			new Blob([new Uint8Array(audio)], { type: mimeType }),
+			fileNameForMime(mimeType),
+		);
+		form.append("model", model);
+		form.append("provider", "cloudflare_whisper");
+		form.append("response_format", "json");
+
+		const response = await fetchWithProviderTimeout(
+			route.url,
+			{
+				method: "POST",
+				headers: buildSealedSpeechAuthHeaders(route),
+				body: form,
+			},
+			timeoutMs,
+		);
+		const parsedJson = await parseResponseJsonSafe(response, {
+			logger,
+			provider: "Cloudflare Workers AI Whisper",
+			operation: "transcribe",
+		});
+		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+		if (!response.ok || payload?.success === false) {
+			throw providerHttpError(
+				response.status,
+				response.statusText,
+				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+			);
+		}
+		if (parsedJson.parseFailed || !payload) {
+			throw new SpeechProviderRequestError(
+				"Cloudflare Workers AI Whisper returned invalid JSON response",
+				{ statusCode: 502, retryable: true },
+			);
+		}
+		const result = isPlainRecord(payload.result) ? payload.result : payload;
+		return {
+			text: typeof result.text === "string" ? result.text.trim() : "",
+			confidence: null,
+		};
+	}
+
 	if (!accountId) {
 		throw new SpeechProviderRequestError(
 			"Cloudflare Account ID is not configured.",
@@ -451,14 +618,9 @@ async function callCloudflareWhisper(
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
 
-		const model = (
-			process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper"
-		).trim();
-		const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`;
-
 		try {
 			const response = await fetchWithProviderTimeout(
-				endpoint,
+				route.url,
 				{
 					method: "POST",
 					headers: {
@@ -695,7 +857,12 @@ export async function transcribeWhisperCascade(
 			};
 
 			if (providerId === "gemini_batch") {
-				if (!input.preferredProviders?.includes("gemini_batch") && providerKeyCount("google_speech") === 0) {
+				const directAllowed = isByok || isDirectSpeechFallbackAllowed();
+				if (
+					directAllowed &&
+					!input.preferredProviders?.includes("gemini_batch") &&
+					providerKeyCount("google_speech") === 0
+				) {
 					continue;
 				}
 				result = await callGeminiBatchWhisper(
@@ -714,6 +881,7 @@ export async function transcribeWhisperCascade(
 					language,
 					prompt,
 					timeoutMs,
+					{ isByok, privacyMode },
 				);
 			} else if (providerId === "openai_transcribe") {
 				result = await callOpenAiWhisper(
@@ -722,9 +890,13 @@ export async function transcribeWhisperCascade(
 					language,
 					prompt,
 					timeoutMs,
+					{ isByok, privacyMode },
 				);
 			} else if (providerId === "cloudflare_whisper") {
-				result = await callCloudflareWhisper(audioBuf, mimeType, timeoutMs);
+				result = await callCloudflareWhisper(audioBuf, mimeType, timeoutMs, {
+					isByok,
+					privacyMode,
+				});
 			} else if (providerId === "local_whisper") {
 				result = await callLocalWhisper(
 					audioBuf,

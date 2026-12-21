@@ -25,6 +25,11 @@ import {
 	SpeechProviderRequestError,
 } from "../../speech/keyPool.js";
 import { isHallucinatedWhisperTranscript } from "../../speech/whisperCascade.js";
+import {
+	buildSealedSpeechAuthHeaders,
+	resolveSpeechAudioTranscriptionsEndpoint,
+} from "../../speech/speechGatewayResolver.js";
+import type { AiPrivacyMode } from "../../ai/privacy/index.js";
 
 const logger = createApiLogger("groqWhisperProvider");
 
@@ -41,6 +46,8 @@ export interface GroqWhisperOptions {
 	readonly timeoutMs?: number | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
 	readonly explicitApiKey?: string | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly privacyMode?: AiPrivacyMode | undefined;
 }
 
 export interface GroqWhisperResult {
@@ -108,16 +115,104 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 		}) ||
 		"Стоматологическая терминология DENTE, зубная формула FDI 11-48, коффердам, апекслокатор, Biodentine, Reciproc Blue, вертипреп / Vertiprep, BOPT.";
 
+	const explicitKey = options.explicitApiKey?.trim() || undefined;
+	const isByok = options.isByok ?? Boolean(explicitKey);
+	const route = resolveSpeechAudioTranscriptionsEndpoint({
+		provider: "groq_whisper",
+		isByok,
+		privacyMode: options.privacyMode,
+	});
+
+	if (route.usesSealedGateway) {
+		const form = new FormData();
+		form.append(
+			"file",
+			new Blob([new Uint8Array(audioBuf)], { type: mimeType }),
+			resolveAudioFileName(mimeType),
+		);
+		form.append("model", model);
+		form.append("provider", "groq_whisper");
+		form.append("language", language);
+		form.append("response_format", "json");
+		if (dentalPrompt) {
+			form.append("prompt", dentalPrompt);
+		}
+
+		const response = await fetchFn(
+			route.url,
+			{
+				method: "POST",
+				headers: buildSealedSpeechAuthHeaders(route),
+				body: form,
+			},
+			timeoutMs,
+		);
+		const parsedJson = await parseResponseJsonSafe(response, {
+			logger,
+			provider: "Groq Whisper",
+			operation: "transcribe",
+		});
+		const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
+		if (!response.ok) {
+			throw providerHttpError(
+				response.status,
+				response.statusText,
+				extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
+			);
+		}
+		if (parsedJson.parseFailed || !payload) {
+			throw new SpeechProviderRequestError(
+				"Groq Whisper returned invalid JSON response",
+				{ statusCode: 502, retryable: true },
+			);
+		}
+		const rawText = typeof payload.text === "string" ? payload.text.trim() : "";
+		if (!rawText) {
+			return {
+				text: "",
+				rawText: "",
+				confidence: null,
+				model,
+				corrections: [],
+				isSilent: true,
+				durationMs: Date.now() - startTime,
+			};
+		}
+		const hallucination = isHallucinatedWhisperTranscript(rawText);
+		if (hallucination.hallucinated) {
+			return {
+				text: "",
+				rawText,
+				confidence: null,
+				model,
+				corrections: [],
+				isSilent: true,
+				durationMs: Date.now() - startTime,
+			};
+		}
+		const postProcessed = postProcessDentalSpeech(rawText);
+		return {
+			text: postProcessed.text,
+			rawText,
+			confidence:
+				typeof payload.confidence === "number" ? payload.confidence : null,
+			model,
+			corrections: postProcessed.replacements,
+			isSilent: false,
+			durationMs: Date.now() - startTime,
+		};
+	}
+
 	const triedFingerprints = new Set<string>();
-	const maxAttempts = options.explicitApiKey
+	const maxAttempts = explicitKey
 		? 1
 		: Math.max(1, keyRetryLimit("groq_whisper"));
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt++) {
-		const keyCandidate = options.explicitApiKey
+		const keyCandidate = explicitKey
 			? {
-					value: options.explicitApiKey,
+					value: explicitKey,
 					fingerprint: "explicit",
 					source: "config" as const,
 					ordinal: 1,
@@ -142,7 +237,7 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 
 		try {
 			const response = await fetchFn(
-				GROQ_WHISPER_ENDPOINT,
+				route.url,
 				{
 					method: "POST",
 					headers: {

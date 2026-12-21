@@ -16,6 +16,7 @@ import {
 	sanitizeProviderErrorMessage,
 	speechProviderTimeoutMs,
 } from "./keyHashing.js";
+import { sanitizeUrlForLog } from "../speechGatewayResolver.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	isCircuitBreakerOpenError,
@@ -42,7 +43,7 @@ function resolveProviderCircuitKey(rawUrl: string): string {
 	try {
 		return `ai:${new URL(rawUrl).hostname}`;
 	} catch (err) {
-		logger.debug({ err: safeLogError(err), rawUrl }, "Failed to parse outbound URL for circuit key; using fallback");
+		logger.debug({ err: safeLogError(err), rawUrl: sanitizeUrlForLog(rawUrl) }, "Failed to parse outbound URL for circuit key; using fallback");
 		return "ai:provider";
 	}
 }
@@ -178,7 +179,7 @@ export function getProxyAgent(): Dispatcher | null {
 			}
 		} catch (err) {
 			logger.error(
-				{ err: safeLogError(err), proxyUrl },
+				{ err: safeLogError(err), proxyUrl: sanitizeUrlForLog(proxyUrl) },
 				"Failed to initialize ProxyAgent",
 			);
 		}

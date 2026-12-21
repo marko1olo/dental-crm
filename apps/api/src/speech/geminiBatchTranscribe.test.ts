@@ -347,8 +347,9 @@ describe("geminiBatchTranscribe", () => {
 		});
 	});
 
-	describe("Zero-Downtime Key Pool integration & rotation", () => {
+	describe("Zero-Downtime Key Pool integration & rotation (Direct Fallback)", () => {
 		it("rotates to backup key on 429 Rate Limit and succeeds", async () => {
+			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 			process.env.GOOGLE_API_KEYS = "primary_rate_limited_key,backup_working_key";
 			delete process.env.GOOGLE_API_KEY;
 			process.env.DENTAL_SPEECH_KEY_RETRY_LIMIT = "2";

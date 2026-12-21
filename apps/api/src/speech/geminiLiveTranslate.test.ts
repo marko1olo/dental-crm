@@ -51,7 +51,8 @@ describe("geminiLiveTranslate", () => {
 		process.env = originalEnv;
 	});
 
-	it("throws when no API key is provided and keyPool has no keys", async () => {
+	it("throws when no API key is provided and keyPool has no keys in direct fallback mode", async () => {
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 		const session = createGeminiLiveTranslateSession({
 			sourceLanguageCode: "ru",
 			targetLanguageCode: "en",

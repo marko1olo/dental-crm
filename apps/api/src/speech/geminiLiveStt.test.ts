@@ -438,7 +438,11 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 		});
 	});
 
-	describe("5. Zero-Downtime Key Pool Failover & Buffer Reconnection", () => {
+	describe("5. Zero-Downtime Key Pool Failover & Buffer Reconnection (Direct Fallback)", () => {
+		beforeEach(() => {
+			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+		});
+
 		it("should rotate API key and replay audio buffer on 429 quota error", async () => {
 			const sockets: MockWebSocket[] = [];
 

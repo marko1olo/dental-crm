@@ -31,7 +31,6 @@ import {
 } from "./audioStreamer.js";
 import { buildBidiSetupFrame } from "./dentalVocabulary.js";
 import {
-	DEFAULT_GEMINI_BIDI_ENDPOINT,
 	DEFAULT_GEMINI_BIDI_MODEL,
 	DEFAULT_MAX_BIDI_BUFFER_BYTES,
 	DEFAULT_SAMPLE_RATE,
@@ -39,6 +38,10 @@ import {
 	type GeminiBidiParsedMessage,
 	type SpeechWebSocketLike,
 } from "./types.js";
+import {
+	buildSealedSpeechAuthHeaders,
+	resolveSpeechGeminiLiveWsEndpoint,
+} from "../speechGatewayResolver.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("geminiBidiBridge");
@@ -201,6 +204,7 @@ export class GeminiBidiBridge extends EventEmitter {
 	private readonly streamer: BidiAudioStreamer;
 	private fullFinalizedText = "";
 	private currentInterimText = "";
+	private usingSealedGateway = false;
 
 	constructor(options: GeminiBidiBridgeOptions = {}) {
 		super();
@@ -213,8 +217,7 @@ export class GeminiBidiBridge extends EventEmitter {
 			endpoint:
 				options.endpoint ||
 				process.env.GEMINI_BIDI_WS_ENDPOINT ||
-				process.env.GEMINI_LIVE_WS_ENDPOINT ||
-				DEFAULT_GEMINI_BIDI_ENDPOINT,
+				process.env.GEMINI_LIVE_WS_ENDPOINT,
 			sampleRate: options.sampleRate || DEFAULT_SAMPLE_RATE,
 			providerId: options.providerId || "google_speech",
 			...options,
@@ -262,8 +265,14 @@ export class GeminiBidiBridge extends EventEmitter {
 		}
 
 		let preparedGuard: PreparedAiOutboundGuard | null = null;
+		const isByok = Boolean(this.options.apiKey?.trim());
+		const route = resolveSpeechGeminiLiveWsEndpoint({
+			explicitEndpoint: this.options.endpoint,
+			isByok,
+			privacyMode: this.options.privacyModeOverride,
+		});
 		if (this.options.skipOutboundGuard !== true) {
-			const endpointStr = this.options.endpoint || DEFAULT_GEMINI_BIDI_ENDPOINT;
+			const endpointStr = route.url;
 			const orgId = resolveCurrentOrganizationId(this.options.organizationId);
 			if (orgId && isValidPrivacyOrgUuid(orgId)) {
 				preparedGuard = await prepareAiOutboundGuard({
@@ -274,8 +283,8 @@ export class GeminiBidiBridge extends EventEmitter {
 					baseUrl: endpointStr,
 					feature: "speech_live_bidi",
 					privacyModeOverride: this.options.privacyModeOverride,
-					isByok: Boolean(this.options.apiKey),
-					hasByokKey: Boolean(this.options.apiKey),
+					isByok,
+					hasByokKey: isByok,
 					estimatedRequestedTokens: 500,
 					reserve: true,
 				});
@@ -305,32 +314,43 @@ export class GeminiBidiBridge extends EventEmitter {
 
 	private async initiateSocketConnection(): Promise<void> {
 		const provider = this.options.providerId || "google_speech";
+		const manualKey = this.options.apiKey?.trim() || undefined;
+		const route = resolveSpeechGeminiLiveWsEndpoint({
+			explicitEndpoint: this.options.endpoint,
+			isByok: Boolean(manualKey),
+			privacyMode: this.options.privacyModeOverride,
+		});
+		this.usingSealedGateway = route.usesSealedGateway;
 
-		let apiKey = this.options.apiKey;
-		if (!apiKey) {
-			const candidate = selectProviderKey(provider, this.triedFingerprints);
-			if (!candidate) {
-				const error = new Error(
-					`[GeminiBidiBridge] No available API keys in key pool for provider "${provider}" (tried ${this.triedFingerprints.size} keys)`,
-				);
-				this.safeEmitError(error);
-				throw error;
+		let apiKey = route.usesSealedGateway ? undefined : manualKey;
+		if (!route.usesSealedGateway) {
+			if (!apiKey) {
+				const candidate = selectProviderKey(provider, this.triedFingerprints);
+				if (!candidate) {
+					const error = new Error(
+						`[GeminiBidiBridge] No available API keys in key pool for provider "${provider}" (tried ${this.triedFingerprints.size} keys)`,
+					);
+					this.safeEmitError(error);
+					throw error;
+				}
+				this.currentKey = candidate;
+				apiKey = candidate.value;
+			} else if (!this.currentKey) {
+				this.currentKey = {
+					value: apiKey,
+					fingerprint: "manual_key",
+					source: "options.apiKey",
+					ordinal: 1,
+				};
 			}
-			this.currentKey = candidate;
-			apiKey = candidate.value;
-		} else if (!this.currentKey) {
-			this.currentKey = {
-				value: apiKey,
-				fingerprint: "manual_key",
-				source: "options.apiKey",
-				ordinal: 1,
-			};
+		} else {
+			this.currentKey = null;
 		}
 
-		const endpointUrl = new URL(
-			this.options.endpoint || DEFAULT_GEMINI_BIDI_ENDPOINT,
-		);
-		endpointUrl.searchParams.set("key", apiKey);
+		const endpointUrl = new URL(route.url);
+		if (route.allowsQueryApiKey && apiKey) {
+			endpointUrl.searchParams.set("key", apiKey);
+		}
 
 		// Resolve WebSocket agent via Network Shield (SOCKS5/HTTPS)
 		const wsAgent = getNetworkShieldWsAgent(this.options.proxyUrl);
@@ -338,6 +358,7 @@ export class GeminiBidiBridge extends EventEmitter {
 		const wsOptions: ClientOptions = {
 			headers: {
 				"User-Agent": "Dente-Clinic-BidiBridge/1.0",
+				...buildSealedSpeechAuthHeaders(route),
 			},
 			...(wsAgent ? { agent: wsAgent } : {}),
 		};
@@ -530,8 +551,8 @@ export class GeminiBidiBridge extends EventEmitter {
 			recordProviderKeyFailure(provider, this.currentKey, triggerError);
 		}
 
-		if (this.options.apiKey) {
-			// Manual static key — cannot rotate from pool
+		if (this.options.apiKey || this.usingSealedGateway) {
+			// Manual BYOK key or Sealed VPS Gateway — no local key pool rotation
 			this.safeEmitError(triggerError);
 			return;
 		}

@@ -25,6 +25,11 @@ import {
 	shouldTryNextProviderKey,
 	SpeechProviderRequestError,
 } from "../keyPool.js";
+import {
+	buildSealedSpeechAuthHeaders,
+	resolveSpeechAudioTranscriptionsEndpoint,
+	resolveSpeechGeminiBatchEndpoint,
+} from "../speechGatewayResolver.js";
 import { recordSpeechTranscriptionChunk } from "../storage.js";
 import { transcribeAssemblyAi } from "./assemblyAiClient.js";
 import {
@@ -99,6 +104,8 @@ export async function transcribeOpenAiCompatible(input: {
 	responseFormat?: "json" | "verbose_json";
 	prompt?: string | null;
 	timeoutMs?: number;
+	extraHeaders?: Record<string, string> | undefined;
+	providerHint?: string | undefined;
 }): Promise<ProviderTranscript> {
 	const form = new FormData();
 	form.append(
@@ -107,11 +114,12 @@ export async function transcribeOpenAiCompatible(input: {
 		fileNameForMime(input.mimeType),
 	);
 	form.append("model", input.model);
+	if (input.providerHint) form.append("provider", input.providerHint);
 	form.append("language", normalizeLanguage(input.language));
 	form.append("response_format", input.responseFormat ?? "json");
 	if (input.prompt?.trim()) form.append("prompt", input.prompt.trim());
 
-	const headers: Record<string, string> = {};
+	const headers: Record<string, string> = { ...(input.extraHeaders ?? {}) };
 	if (input.apiKey?.trim()) {
 		headers.Authorization = `Bearer ${input.apiKey.trim()}`;
 	}
@@ -211,15 +219,33 @@ export async function transcribeLocalWhisperBridge(input: {
 }
 
 export async function transcribeDeepgram(input: {
-	apiKey: string;
+	apiKey?: string | undefined;
 	audio: Buffer;
 	mimeType: string;
 	language: string;
 	specialty?: DentalSpecialty | null;
 	source?: SpeechChunkUploadInput["source"];
+	isByok?: boolean | undefined;
+	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 }): Promise<ProviderTranscript> {
 	const language = normalizeLanguage(input.language);
-	const url = new URL("https://api.deepgram.com/v1/listen");
+	const route = resolveSpeechAudioTranscriptionsEndpoint({
+		provider: "deepgram_streaming",
+		isByok: input.isByok,
+		privacyMode: input.privacyMode,
+	});
+	if (route.usesSealedGateway) {
+		return transcribeOpenAiCompatible({
+			endpoint: route.url,
+			model: process.env.DEEPGRAM_STT_MODEL ?? "nova-3",
+			providerHint: "deepgram_streaming",
+			audio: input.audio,
+			mimeType: input.mimeType,
+			language,
+			extraHeaders: buildSealedSpeechAuthHeaders(route),
+		});
+	}
+	const url = new URL(route.url);
 	url.searchParams.set("model", process.env.DEEPGRAM_STT_MODEL ?? "nova-3");
 	url.searchParams.set("language", language);
 	url.searchParams.set("smart_format", "true");
@@ -228,7 +254,7 @@ export async function transcribeDeepgram(input: {
 	const response = await fetchWithProviderTimeout(url, {
 		method: "POST",
 		headers: {
-			Authorization: `Token ${input.apiKey}`,
+			Authorization: `Token ${input.apiKey ?? ""}`,
 			"Content-Type": input.mimeType,
 		},
 		body: new Uint8Array(input.audio),
@@ -277,25 +303,45 @@ export async function transcribeDeepgram(input: {
 }
 
 export async function transcribeCloudflareWhisper(input: {
-	apiKey: string;
+	apiKey?: string | undefined;
 	audio: Buffer;
 	mimeType: string;
+	language?: string | undefined;
+	isByok?: boolean | undefined;
+	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 }): Promise<ProviderTranscript> {
 	const accountId = cloudflareAccountId();
+	const model = (
+		process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper"
+	).trim();
+	const route = resolveSpeechAudioTranscriptionsEndpoint({
+		provider: "cloudflare_whisper",
+		isByok: input.isByok,
+		privacyMode: input.privacyMode,
+		cloudflareAccountId: accountId,
+		cloudflareModel: model,
+	});
+	if (route.usesSealedGateway) {
+		return transcribeOpenAiCompatible({
+			endpoint: route.url,
+			model,
+			providerHint: "cloudflare_whisper",
+			audio: input.audio,
+			mimeType: input.mimeType,
+			language: input.language ?? "ru",
+			extraHeaders: buildSealedSpeechAuthHeaders(route),
+		});
+	}
 	if (!accountId) {
 		throw new Error(
 			"Cloudflare Workers AI Whisper не настроен полностью: заполните недостающий пункт в серверных настройках распознавания.",
 		);
 	}
 
-	const model = (
-		process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper"
-	).trim();
-	const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`;
-	const response = await fetchWithProviderTimeout(endpoint, {
+	const response = await fetchWithProviderTimeout(route.url, {
 		method: "POST",
 		headers: {
-			Authorization: `Bearer ${input.apiKey}`,
+			Authorization: `Bearer ${input.apiKey ?? ""}`,
 			"Content-Type": input.mimeType || "application/octet-stream",
 		},
 		body: new Uint8Array(input.audio),
@@ -329,23 +375,36 @@ export async function transcribeCloudflareWhisper(input: {
 }
 
 export async function transcribeGeminiMultimodal(input: {
-	apiKey: string;
+	apiKey?: string | undefined;
 	audio: Buffer;
 	mimeType: string;
 	language: string;
 	prompt?: string | null;
+	isByok?: boolean | undefined;
+	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 }): Promise<ProviderTranscript> {
 	const model = process.env.GOOGLE_SPEECH_MODEL ?? "gemini-3.6-flash";
-	const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${input.apiKey}`;
+	const route = resolveSpeechGeminiBatchEndpoint({
+		model,
+		isByok: input.isByok,
+		privacyMode: input.privacyMode,
+	});
+	const targetUrl = new URL(route.url);
+	if (route.allowsQueryApiKey && input.apiKey?.trim()) {
+		targetUrl.searchParams.set("key", input.apiKey.trim());
+	}
 
 	const baseMimeType = input.mimeType.split(";")[0] || "audio/webm";
 	const base64Audio = input.audio.toString("base64");
 
 	const textPrompt = `Transcribe the following audio accurately in ${input.language}. Do not add any conversational filler. ${input.prompt ?? ""}`;
 
-	const response = await fetchWithProviderTimeout(endpoint, {
+	const response = await fetchWithProviderTimeout(targetUrl.toString(), {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
+		headers: {
+			"Content-Type": "application/json",
+			...buildSealedSpeechAuthHeaders(route),
+		},
 		body: JSON.stringify({
 			contents: [
 				{
@@ -406,6 +465,8 @@ export async function transcribeWithProvider(input: {
 	specialty?: DentalSpecialty | null;
 	source?: SpeechChunkUploadInput["source"];
 	abortSignal?: AbortSignal;
+	isByok?: boolean | undefined;
+	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 	/** Канал для сообщений, которые обязаны дойти до врача даже на отказе распознавания. */
 	warnings: string[];
 }): Promise<ProviderTranscript> {
@@ -437,6 +498,82 @@ export async function transcribeWithProvider(input: {
 		};
 	}
 
+	if (
+		input.providerId === "groq_whisper" ||
+		input.providerId === "openai_transcribe" ||
+		input.providerId === "deepgram_streaming" ||
+		input.providerId === "cloudflare_whisper"
+	) {
+		const sealedAudioRoute = resolveSpeechAudioTranscriptionsEndpoint({
+			provider: input.providerId,
+			isByok: input.isByok,
+			privacyMode: input.privacyMode,
+		});
+		if (sealedAudioRoute.usesSealedGateway) {
+			const prompt =
+				input.providerId === "groq_whisper" || input.providerId === "openai_transcribe"
+					? buildDentalSttPrompt({
+							providerId: input.providerId,
+							specialty: input.specialty ?? null,
+							source: input.source ?? "visit",
+						})
+					: null;
+			const model =
+				input.providerId === "groq_whisper"
+					? (process.env.GROQ_STT_MODEL ?? "whisper-large-v3")
+					: input.providerId === "openai_transcribe"
+						? (process.env.OPENAI_STT_MODEL ?? "gpt-4o-mini-transcribe")
+						: input.providerId === "deepgram_streaming"
+							? (process.env.DEEPGRAM_STT_MODEL ?? "nova-3")
+							: (process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper").trim();
+			return transcribeOpenAiCompatible({
+				endpoint: sealedAudioRoute.url,
+				model,
+				providerHint: input.providerId,
+				audio: input.audio,
+				mimeType: input.mimeType,
+				language: input.language,
+				...(input.providerId === "groq_whisper" ? { responseFormat: "verbose_json" as const } : {}),
+				prompt,
+				extraHeaders: buildSealedSpeechAuthHeaders(sealedAudioRoute),
+			});
+		}
+	}
+
+	if (input.providerId === "google_speech" || input.providerId === "gemini_transcribe_live") {
+		const sealedGoogleRoute = resolveSpeechGeminiBatchEndpoint({
+			model: process.env.GOOGLE_SPEECH_MODEL ?? "gemini-3.6-flash",
+			isByok: input.isByok,
+			privacyMode: input.privacyMode,
+		});
+		if (sealedGoogleRoute.usesSealedGateway) {
+			if (input.providerId === "google_speech") {
+				const prompt = buildDentalSttPrompt({
+					providerId: "google_speech",
+					specialty: input.specialty ?? null,
+					source: input.source ?? "visit",
+				});
+				return transcribeGeminiMultimodal({
+					audio: input.audio,
+					mimeType: input.mimeType,
+					language: input.language,
+					prompt,
+					isByok: input.isByok,
+					privacyMode: input.privacyMode,
+				});
+			}
+			return transcribeWithGeminiLiveStt({
+				audio: input.audio,
+				mimeType: input.mimeType,
+				specialty: input.specialty ?? null,
+				language: input.language,
+				config: {
+					providerId: "gemini_transcribe_live",
+				},
+			});
+		}
+	}
+
 	if (!providerKeyCount(input.providerId)) {
 		throw new Error(
 			`Для ${providerLabels[input.providerId]} не настроен серверный доступ. До подключения врач может использовать локальный текст или браузерную диктовку.`,
@@ -466,8 +603,13 @@ export async function transcribeWithProvider(input: {
 					specialty: input.specialty ?? null,
 					source: input.source ?? "visit",
 				});
+				const groqRoute = resolveSpeechAudioTranscriptionsEndpoint({
+					provider: "groq_whisper",
+					isByok: true,
+					privacyMode: input.privacyMode,
+				});
 				result = await transcribeOpenAiCompatible({
-					endpoint: "https://api.groq.com/openai/v1/audio/transcriptions",
+					endpoint: groqRoute.url,
 					apiKey: keyCandidate.value,
 					model: process.env.GROQ_STT_MODEL ?? "whisper-large-v3",
 					audio: input.audio,
@@ -482,8 +624,13 @@ export async function transcribeWithProvider(input: {
 					specialty: input.specialty ?? null,
 					source: input.source ?? "visit",
 				});
+				const openaiRoute = resolveSpeechAudioTranscriptionsEndpoint({
+					provider: "openai_transcribe",
+					isByok: true,
+					privacyMode: input.privacyMode,
+				});
 				result = await transcribeOpenAiCompatible({
-					endpoint: "https://api.openai.com/v1/audio/transcriptions",
+					endpoint: openaiRoute.url,
 					apiKey: keyCandidate.value,
 					model: process.env.OPENAI_STT_MODEL ?? "gpt-4o-mini-transcribe",
 					audio: input.audio,
@@ -497,6 +644,8 @@ export async function transcribeWithProvider(input: {
 					audio: input.audio,
 					mimeType: input.mimeType,
 					language: input.language,
+					isByok: true,
+					privacyMode: input.privacyMode,
 				});
 			} else if (input.providerId === "assemblyai_async") {
 				result = await transcribeAssemblyAi({
@@ -511,6 +660,8 @@ export async function transcribeWithProvider(input: {
 					apiKey: keyCandidate.value,
 					audio: input.audio,
 					mimeType: input.mimeType,
+					isByok: true,
+					privacyMode: input.privacyMode,
 				});
 			} else if (input.providerId === "google_speech") {
 				const prompt = buildDentalSttPrompt({
@@ -524,6 +675,8 @@ export async function transcribeWithProvider(input: {
 					mimeType: input.mimeType,
 					language: input.language,
 					prompt,
+					isByok: true,
+					privacyMode: input.privacyMode,
 				});
 			} else if (input.providerId === "gemini_transcribe_live") {
 				result = await transcribeWithGeminiLiveStt({
@@ -812,6 +965,8 @@ export async function transcribeSpeechChunk(
 									language: input.language,
 									specialty: input.specialty ?? null,
 									source: input.source,
+									isByok: privacyPolicy.routingMode === "custom_byok",
+									privacyMode: privacyPolicy.privacyMode,
 									warnings,
 								});
 								usedProviderId = providerId;

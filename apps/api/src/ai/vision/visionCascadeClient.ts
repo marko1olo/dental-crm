@@ -25,6 +25,13 @@ import {
 	stripImageDataUrlMetadata,
 } from "../privacy/index.js";
 import { recordModelCallOutcome } from "../modelManifestV2.js";
+import {
+	executeSealedGatewayRequest,
+	isDirectProviderFallbackAllowed,
+	isLocalOnlyTarget,
+	resolveOutboundAiBaseUrl,
+	splitGatewayUrlAndPath,
+} from "../sealedGatewayTransport.js";
 
 const logger = createApiLogger("aiVisionCascadeClient");
 
@@ -91,14 +98,24 @@ export async function callVisionModel(
 	extraUserText?: string,
 	timeoutMs = 40_000,
 ): Promise<string> {
-	const baseUrl =
+	const requestedBaseUrl =
 		slot.baseUrl ?? (slot.provider === "groq" ? GROQ_BASE_URL : GEMINI_BASE_URL);
 	const guard = await prepareAiOutboundGuard({
 		provider: slot.provider === "groq" ? "groq" : "google",
 		model: slot.model,
-		baseUrl,
+		baseUrl: requestedBaseUrl,
 		feature: "vision_cascade",
+		privacyModeOverride: slot.privacyMode,
+		isByok: slot.isByok,
+		hasByokKey: Boolean(slot.isByok && apiKey.trim().length > 0),
 	});
+	const resolvedRoute = resolveOutboundAiBaseUrl({
+		provider: slot.provider,
+		requestedBaseUrl,
+		privacyMode: guard.policy.privacyMode,
+		isByok: guard.isByok,
+	});
+	const baseUrl = resolvedRoute.baseUrl;
 	const sanitizedPrompt = guard.session.sanitizeText(prompt);
 	const sanitizedExtra = extraUserText
 		? guard.session.sanitizeText(extraUserText)
@@ -120,18 +137,41 @@ export async function callVisionModel(
 		messages: [{ role: "user", content: userContent }],
 	};
 
-	const resp = await fetchWithProviderTimeout(
-		`${baseUrl}/chat/completions`,
-		{
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${apiKey}`,
+	const serializedBody = JSON.stringify(body);
+	const targetEndpointUrl = `${baseUrl}/chat/completions`;
+	let resp: Response;
+	if (resolvedRoute.usedSealedRelay) {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		try {
+			const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(targetEndpointUrl);
+			const sealedRes = await executeSealedGatewayRequest({
+				gatewayBaseUrl,
+				path,
+				method: "POST",
+				body: serializedBody,
+				contentType: "application/json",
+				privacyMode: guard.policy.privacyMode,
+				signal: controller.signal,
+			});
+			resp = sealedRes.response;
+		} finally {
+			clearTimeout(timer);
+		}
+	} else {
+		resp = await fetchWithProviderTimeout(
+			targetEndpointUrl,
+			{
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+				},
+				body: serializedBody,
 			},
-			body: JSON.stringify(body),
-		},
-		timeoutMs,
-	);
+			timeoutMs,
+		);
+	}
 
 	if (!resp.ok) {
 		const errText = await safeReadVisionErrorText(resp);
@@ -183,6 +223,76 @@ export async function runCascade(
 	for (let slotIdx = 0; slotIdx < slots.length; slotIdx++) {
 		const slot = slots[slotIdx];
 		if (!slot) continue;
+		const useSealedDefault =
+			!slot.isByok &&
+			!isDirectProviderFallbackAllowed() &&
+			!isLocalOnlyTarget(slot.provider, slot.baseUrl);
+		if (useSealedDefault) {
+			try {
+				logger.info(
+					{ slotIdx, provider: slot.provider, model: slot.model },
+					"Vision analysis pass attempt via sealed gateway",
+				);
+				const text = await callVisionModel(
+					slot,
+					"",
+					prompt,
+					imageBase64,
+					extraUserText,
+				);
+				if (text.length >= minLength) {
+					recordModelCallOutcome({
+						slot: "clinical_vision",
+						modelId: slot.model,
+						provider: slot.provider,
+						ok: true,
+						httpStatus: 200,
+						endpointUrl: slot.baseUrl,
+					});
+					return { text, slotIdx };
+				}
+				logger.warn(
+					{ textLength: text.length, minLength },
+					"Response too short, trying next provider slot",
+				);
+			} catch (err: unknown) {
+				const statusCode = err instanceof VisionHttpError ? err.statusCode : 0;
+				const nextSlot = slots[slotIdx + 1];
+				recordModelCallOutcome({
+					slot: "clinical_vision",
+					modelId: slot.model,
+					provider: slot.provider,
+					ok: false,
+					httpStatus:
+						err instanceof AiQuotaExceededError
+							? 402
+							: err instanceof AiPrivacyBlockedError
+								? 403
+								: statusCode || null,
+					reason:
+						err instanceof AiPrivacyBlockedError
+							? "rf_only_blocked"
+							: err instanceof AiQuotaExceededError
+								? "quota_exhausted_402"
+								: undefined,
+					detail: err instanceof Error ? err.message : String(err),
+					fallbackModelId: statusCode === 429 ? null : nextSlot?.model ?? null,
+					endpointUrl: slot.baseUrl,
+				});
+				if (
+					err instanceof AiPrivacyBlockedError ||
+					err instanceof AiQuotaExceededError ||
+					statusCode === 429
+				) {
+					throw err;
+				}
+				logger.warn(
+					{ err: safeLogError(err), provider: slot.provider, model: slot.model },
+					"Vision sealed gateway attempt failed",
+				);
+			}
+			continue;
+		}
 		const providerId =
 			slot.provider === "groq" ? GROQ_PROVIDER_ID : GEMINI_PROVIDER_ID;
 		const triedFingerprints = new Set<string>();

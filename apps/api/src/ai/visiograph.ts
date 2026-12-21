@@ -34,6 +34,11 @@ import {
 	parseJsonStringSafe,
 	parseResponseJsonSafe,
 } from "../lib/safeHttpJson.js";
+import {
+	executeSealedGatewayRequest,
+	isDirectProviderFallbackAllowed,
+	resolveSealedGatewayBaseUrl,
+} from "./sealedGatewayTransport.js";
 
 const logger = createApiLogger("aiVisiograph");
 
@@ -63,7 +68,79 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 	const timeoutMs = Number(process.env.DENTE_VISIOGRAPH_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
 	let usedSession: Awaited<ReturnType<typeof prepareAiOutboundGuard>>["session"] | null = null;
 
-	for (const provider of providers) {
+	if (!isDirectProviderFallbackAllowed()) {
+		const model = GEMINI_VISION_MODEL;
+		const gatewayBaseUrl = resolveSealedGatewayBaseUrl();
+		const guard = await prepareAiOutboundGuard({
+			provider: "google",
+			model,
+			baseUrl: gatewayBaseUrl,
+			feature: "visiograph",
+		});
+		usedSession = guard.session;
+
+		const requestBody = {
+			model,
+			temperature: 0,
+			response_format: { type: "json_object" },
+			messages: [
+				{ role: "system", content: guard.session.sanitizeText(visiographSystemPrompt) },
+				{
+					role: "user",
+					content: [
+						{ type: "text", text: "Проанализируй этот снимок." },
+						{ type: "image_url", image_url: { url: imagePayload } },
+					],
+				},
+			],
+		};
+
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		let response: Response;
+		try {
+			const sealedRes = await executeSealedGatewayRequest({
+				gatewayBaseUrl,
+				path: "/chat/completions",
+				method: "POST",
+				body: JSON.stringify(requestBody),
+				contentType: "application/json",
+				privacyMode: guard.policy.privacyMode,
+				signal: controller.signal,
+			});
+			response = sealedRes.response;
+		} finally {
+			clearTimeout(timer);
+		}
+
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`[${model}] API Error ${response.status}: ${text}`);
+		}
+
+		const parsedData = await parseResponseJsonSafe(response);
+		const dataRec = isPlainRecord(parsedData) ? parsedData : undefined;
+		const firstChoice = Array.isArray(dataRec?.choices) ? dataRec.choices[0] : undefined;
+		const firstMessage =
+			isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
+				? firstChoice.message
+				: undefined;
+		rawContent = typeof firstMessage?.content === "string" ? firstMessage.content : "";
+		if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
+
+		await recordAiUsage({
+			organizationId: guard.organizationId,
+			userId: guard.userId,
+			provider: guard.provider,
+			model,
+			feature: "visiograph",
+			privacyMode: guard.policy.privacyMode,
+			isByok: guard.isByok,
+			promptTokens: 500,
+			completionTokens: Math.ceil(rawContent.length / 4),
+		});
+	} else {
+		for (const provider of providers) {
 		const candidates = getProviderKeyCandidates(provider);
 		if (!candidates.length) continue;
 
@@ -147,6 +224,7 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 			}
 		}
 		if (rawContent) break;
+	}
 	}
 
 	if (!rawContent) {

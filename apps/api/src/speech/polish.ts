@@ -34,6 +34,10 @@ import {
 } from "../ai/router/rfProviderAdapters.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import {
+	isDirectSpeechFallbackAllowed,
+	resolveSpeechPolishBaseUrl,
+} from "./speechGatewayResolver.js";
 
 const logger = createApiLogger("speechPolish");
 
@@ -53,6 +57,7 @@ type SpeechPolishConfig = {
 	provider: SpeechPolishProvider;
 	providerLabel: string;
 	baseUrl: string | null;
+	usesSealedGateway: boolean;
 	explicitApiKey: string | null;
 	keyProviderId: SpeechGatewayProvider | null;
 	modelName: string | null;
@@ -97,15 +102,22 @@ function selectedPolishProvider(): SpeechPolishProvider {
 	return "none";
 }
 
-function baseUrlForProvider(provider: SpeechPolishProvider): string | null {
-	const explicitBaseUrl =
-		process.env.DENTAL_SPEECH_POLISH_BASE_URL?.trim().replace(/\/+$/, "");
-	if (explicitBaseUrl) return explicitBaseUrl;
-	if (provider === "openai") return "https://api.openai.com/v1";
-	if (provider === "groq") return "https://api.groq.com/openai/v1";
-	if (provider === "gemini")
-		return "https://generativelanguage.googleapis.com/v1beta/openai";
-	return null;
+function baseUrlForProvider(
+	provider: SpeechPolishProvider,
+	options?: {
+		readonly isByok?: boolean | undefined;
+		readonly privacyMode?: AiPrivacyMode | undefined;
+	},
+): { readonly url: string; readonly usesSealedGateway: boolean } | null {
+	const resolved = resolveSpeechPolishBaseUrl({
+		provider,
+		explicitBaseUrl: process.env.DENTAL_SPEECH_POLISH_BASE_URL,
+		isByok: options?.isByok,
+		privacyMode: options?.privacyMode,
+	});
+	return resolved
+		? { url: resolved.url, usesSealedGateway: resolved.usesSealedGateway }
+		: null;
 }
 
 function apiKeyForProvider(_provider: SpeechPolishProvider): string | null {
@@ -173,8 +185,12 @@ function speechPolishFailureReason(error: unknown): string {
 function createSpeechPolishConfig(): SpeechPolishConfig {
 	const requested = booleanFromEnv(process.env.DENTAL_SPEECH_NEURAL_POLISH);
 	const provider = selectedPolishProvider();
-	const baseUrl = baseUrlForProvider(provider);
 	const explicitApiKey = apiKeyForProvider(provider);
+	const resolvedBase = baseUrlForProvider(provider, {
+		isByok: Boolean(explicitApiKey),
+	});
+	const baseUrl = resolvedBase?.url ?? null;
+	const usesSealedGateway = resolvedBase?.usesSealedGateway ?? false;
 	const keyProviderId = keyProviderForPolishProvider(provider);
 	const modelName = modelForProvider(provider);
 	const maxTranscriptChars = numberFromEnv(
@@ -185,7 +201,9 @@ function createSpeechPolishConfig(): SpeechPolishConfig {
 		? getProviderKeyPoolSummary(keyProviderId)
 		: null;
 	const hasKey = Boolean(
-		explicitApiKey || (keyPool && keyPool.availableKeyCount > 0),
+		usesSealedGateway ||
+			explicitApiKey ||
+			(keyPool && keyPool.availableKeyCount > 0),
 	);
 	const warnings: string[] = [];
 
@@ -202,6 +220,10 @@ function createSpeechPolishConfig(): SpeechPolishConfig {
 			keyPool && keyPool.configuredKeyCount > 0
 				? "Дополнительная очистка диктовки запрошена, но все серверные доступы временно на паузе."
 				: "Дополнительная очистка диктовки запрошена, но серверный доступ не настроен.",
+		);
+	} else if (usesSealedGateway) {
+		warnings.push(
+			"Дополнительная очистка диктовки использует защищённый шлюз без передачи ключей клиенту.",
 		);
 	} else if (explicitApiKey) {
 		warnings.push(
@@ -222,6 +244,7 @@ function createSpeechPolishConfig(): SpeechPolishConfig {
 		provider,
 		providerLabel: polishProviderLabels[provider],
 		baseUrl,
+		usesSealedGateway,
 		explicitApiKey,
 		keyProviderId,
 		modelName,
@@ -386,7 +409,7 @@ async function callOpenAiCompatiblePolish(input: {
 	config: SpeechPolishConfig;
 	transcript: string;
 	specialty: DentalSpecialty;
-	apiKey: string;
+	apiKey?: string | undefined;
 	organizationId?: string | null | undefined;
 	userId?: string | null | undefined;
 }): Promise<{ normalizedTranscript: string; warnings: string[] }> {
@@ -394,6 +417,7 @@ async function callOpenAiCompatiblePolish(input: {
 		throw new Error("Дополнительная очистка диктовки не настроена.");
 	}
 
+	const isSealed = input.config.usesSealedGateway && !input.config.explicitApiKey;
 	let content = "";
 	try {
 		const completion = await agentRouterClient.createChatCompletion({
@@ -402,11 +426,15 @@ async function callOpenAiCompatiblePolish(input: {
 			model: input.config.modelName,
 			provider: input.config.provider,
 			baseUrl: input.config.baseUrl,
-			apiKey: input.apiKey,
+			...(isSealed
+				? { enforceSealedRelay: true, isByok: false }
+				: {
+						apiKey: input.apiKey,
+						isByok: Boolean(input.config.explicitApiKey),
+					}),
 			temperature: 0,
 			response_format: { type: "json_object" },
 			feature: "speech_polish",
-			isByok: Boolean(input.config.explicitApiKey),
 			timeoutMs: numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
 			messages: [
 				{
@@ -506,6 +534,7 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 					provider: rfTarget.provider,
 					providerLabel: polishProviderLabels[rfTarget.provider],
 					baseUrl: rfTarget.baseUrl,
+					usesSealedGateway: false,
 					explicitApiKey: rfTarget.apiKey,
 					keyProviderId: null,
 					modelName: rfTarget.model,
@@ -541,6 +570,12 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	// Попытка 1: Используем основную настроенную конфигурацию
 	try {
 		if (input.config.neuralEnabled) {
+			if (input.config.usesSealedGateway && !input.config.explicitApiKey) {
+				return await callOpenAiCompatiblePolish({
+					...input,
+					apiKey: undefined,
+				});
+			}
 			if (input.config.explicitApiKey) {
 				return await callOpenAiCompatiblePolish({
 					...input,
@@ -608,11 +643,42 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 		}
 
 		try {
-			const fallbackBaseUrl = baseUrlForProvider(fallback.provider);
+			const fallbackBase = baseUrlForProvider(fallback.provider, {
+				privacyMode: effectivePrivacyMode,
+			});
 			const fallbackKeyProviderId = keyProviderForPolishProvider(
 				fallback.provider,
 			);
-			if (!fallbackBaseUrl || !fallbackKeyProviderId) continue;
+			if (!fallbackBase) continue;
+
+			if (fallbackBase.usesSealedGateway) {
+				const fallbackConfig: SpeechPolishConfig = {
+					deterministicEnabled: true,
+					neuralEnabled: true,
+					provider: fallback.provider,
+					providerLabel: polishProviderLabels[fallback.provider],
+					baseUrl: fallbackBase.url,
+					usesSealedGateway: true,
+					explicitApiKey: null,
+					keyProviderId: fallbackKeyProviderId,
+					modelName: fallback.model,
+					maxTranscriptChars: input.config.maxTranscriptChars,
+					warnings: [],
+				};
+				const result = await callOpenAiCompatiblePolish({
+					config: fallbackConfig,
+					transcript: input.transcript,
+					specialty: input.specialty,
+					organizationId: input.organizationId,
+					userId: input.userId,
+				});
+				result.warnings.push(
+					`Текст очищен через резервную модель ${fallback.model} (${fallback.provider}).`,
+				);
+				return result;
+			}
+
+			if (!isDirectSpeechFallbackAllowed() || !fallbackKeyProviderId) continue;
 
 			const triedFingerprints = new Set<string>();
 			const keyCandidate = selectProviderKey(
@@ -632,7 +698,8 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 				neuralEnabled: true,
 				provider: fallback.provider,
 				providerLabel: polishProviderLabels[fallback.provider],
-				baseUrl: fallbackBaseUrl,
+				baseUrl: fallbackBase.url,
+				usesSealedGateway: false,
 				explicitApiKey: null,
 				keyProviderId: fallbackKeyProviderId,
 				modelName: fallback.model,

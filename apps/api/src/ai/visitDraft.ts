@@ -26,6 +26,10 @@ import {
 } from "./router/rfProviderAdapters.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { isPlainRecord, parseJsonStringSafe } from "../lib/safeHttpJson.js";
+import {
+	isDirectProviderFallbackAllowed,
+	resolveSealedGatewayBaseUrl,
+} from "./sealedGatewayTransport.js";
 
 const logger = createApiLogger("aiVisitDraft");
 
@@ -90,6 +94,17 @@ function baseUrlForProvider(provider: SpeechPolishProvider): string | null {
 	const explicitBaseUrl =
 		process.env.DENTAL_SPEECH_POLISH_BASE_URL?.trim().replace(/\/+$/, "");
 	if (explicitBaseUrl) return explicitBaseUrl;
+	const privacyMode = getActiveAiPrivacyContext()?.privacyMode;
+	if (!isDirectProviderFallbackAllowed() && privacyMode !== "disabled") {
+		if (provider === "yandexgpt" || provider === "gigachat") {
+			return resolveSealedGatewayBaseUrl({ privacyMode: "rf_only" });
+		}
+		if (provider === "openai" || provider === "groq" || provider === "gemini") {
+			return resolveSealedGatewayBaseUrl({
+				privacyMode: privacyMode === "rf_only" ? "rf_only" : undefined,
+			});
+		}
+	}
 	if (provider === "openai") return "https://api.openai.com/v1";
 	if (provider === "groq") return "https://api.groq.com/openai/v1";
 	if (provider === "gemini")
@@ -153,8 +168,9 @@ function createVisitDraftNeuralConfig(): VisitDraftNeuralConfig {
 	const keyPool = keyProviderId
 		? getProviderKeyPoolSummary(keyProviderId)
 		: null;
+	const useSealedDefault = !explicitApiKey && !isDirectProviderFallbackAllowed();
 	const hasKey = Boolean(
-		explicitApiKey || (keyPool && keyPool.availableKeyCount > 0),
+		useSealedDefault || explicitApiKey || (keyPool && keyPool.availableKeyCount > 0),
 	);
 
 	return {
@@ -202,7 +218,7 @@ async function callOpenAiCompatibleVisitDraft(input: {
 			model: input.config.modelName,
 			provider: input.config.provider,
 			baseUrl: input.config.baseUrl ?? undefined,
-			apiKey: input.apiKey,
+			...(input.apiKey ? { apiKey: input.apiKey } : {}),
 			temperature: 0.1,
 			response_format: { type: "json_object" },
 			feature: "visit_draft",
@@ -351,8 +367,16 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 	}
 
 	// Попытка 1: Используем основную настроенную конфигурацию
+	const useSealedDefault =
+		!input.config.explicitApiKey && !isDirectProviderFallbackAllowed();
 	try {
 		if (input.config.neuralEnabled) {
+			if (useSealedDefault) {
+				return await callOpenAiCompatibleVisitDraft({
+					...input,
+					apiKey: "",
+				});
+			}
 			if (input.config.explicitApiKey) {
 				return await callOpenAiCompatibleVisitDraft({
 					...input,
@@ -393,7 +417,8 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 	} catch (primaryError) {
 		if (
 			primaryError instanceof AiPrivacyBlockedError ||
-			primaryError instanceof AiQuotaExceededError
+			primaryError instanceof AiQuotaExceededError ||
+			(useSealedDefault && extractHttpStatusFromError(primaryError) === 429)
 		) {
 			throw primaryError;
 		}

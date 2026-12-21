@@ -352,6 +352,9 @@ export async function executeScheduledTaskNow(input: {
 		prompt: string;
 		model: string;
 		provider: string;
+		baseUrl?: string | undefined;
+		usedSealedRelay?: boolean | undefined;
+		enforceSealedRelay?: boolean | undefined;
 	}) => Promise<{ summaryRu: string; promptTokens: number; completionTokens: number }> | undefined;
 }): Promise<ScheduledTaskExecutionOutcome | null> {
 	const clinicTimezone =
@@ -539,6 +542,9 @@ export async function executeScheduledTaskNow(input: {
 				prompt: `${task.promptTemplate}\n\nСводка проверки: ${precheck.detailsSummaryRu}`,
 				model: route.model,
 				provider: route.provider,
+				baseUrl: route.baseUrl,
+				usedSealedRelay: route.usedSealedRelay,
+				enforceSealedRelay: !route.isByok,
 			});
 			if (execResult) {
 				summaryRu = execResult.summaryRu;

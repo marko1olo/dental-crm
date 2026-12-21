@@ -25,6 +25,10 @@ import type {
 	SpeechWebSocketConstructor,
 	SpeechWebSocketLike,
 } from "./geminiBidi/types.js";
+import {
+	buildSealedSpeechAuthHeaders,
+	resolveSpeechGeminiLiveWsEndpoint,
+} from "./speechGatewayResolver.js";
 
 const logger = createApiLogger("geminiLiveTranslate");
 
@@ -124,9 +128,14 @@ export class GeminiLiveTranslateSession {
 			return;
 		}
 
-		const privacyEndpoint =
-			this.options.wsEndpoint ||
-			"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+		const explicitApiKey = this.options.apiKey?.trim() || undefined;
+		const isByok = Boolean(explicitApiKey);
+		const route = resolveSpeechGeminiLiveWsEndpoint({
+			explicitEndpoint: this.options.wsEndpoint,
+			isByok,
+			privacyMode: this.options.privacyModeOverride,
+		});
+		const privacyEndpoint = route.url;
 		const orgId = resolveCurrentOrganizationId(this.options.organizationId);
 		let guard: PreparedAiOutboundGuard | null = null;
 		if (orgId && isValidPrivacyOrgUuid(orgId)) {
@@ -138,8 +147,8 @@ export class GeminiLiveTranslateSession {
 				baseUrl: privacyEndpoint,
 				feature: "speech_live_translate",
 				privacyModeOverride: this.options.privacyModeOverride,
-				isByok: Boolean(this.options.apiKey?.trim()),
-				hasByokKey: Boolean(this.options.apiKey?.trim()),
+				isByok,
+				hasByokKey: isByok,
 				estimatedRequestedTokens: 500,
 				reserve: true,
 			});
@@ -154,8 +163,8 @@ export class GeminiLiveTranslateSession {
 			}
 		}
 
-		let apiKey = this.options.apiKey?.trim();
-		if (!apiKey) {
+		let apiKey = route.usesSealedGateway ? undefined : explicitApiKey;
+		if (!route.usesSealedGateway && !apiKey) {
 			const candidate = selectProviderKey("google_speech");
 			if (!candidate) {
 				if (guard) {
@@ -172,13 +181,17 @@ export class GeminiLiveTranslateSession {
 			this.activeApiKey = apiKey;
 		}
 
-		const defaultWsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
-		const wsUrl = this.options.wsEndpoint || defaultWsUrl;
+		const wsTarget = new URL(route.url);
+		if (route.allowsQueryApiKey && apiKey) {
+			wsTarget.searchParams.set("key", apiKey);
+		}
+		const wsUrl = wsTarget.toString();
 
 		const wsAgent = getWsProxyAgent();
 		const wsOptions: ClientOptions = {
 			headers: {
 				"User-Agent": "Dente-Clinic-LiveTranslate/1.0",
+				...buildSealedSpeechAuthHeaders(route),
 			},
 			...(wsAgent ? { agent: wsAgent } : {}),
 		};

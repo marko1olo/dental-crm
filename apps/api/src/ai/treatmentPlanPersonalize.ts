@@ -22,6 +22,10 @@ import {
 } from "./router/rfProviderAdapters.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { isPlainRecord, parseJsonStringSafe } from "../lib/safeHttpJson.js";
+import {
+	isDirectProviderFallbackAllowed,
+	resolveSealedGatewayBaseUrl,
+} from "./sealedGatewayTransport.js";
 
 const logger = createApiLogger("treatmentPlanPersonalize");
 
@@ -243,6 +247,17 @@ export function baseUrlForProvider(
 	const explicitBaseUrl =
 		process.env.DENTAL_SPEECH_POLISH_BASE_URL?.trim().replace(/\/+$/, "");
 	if (explicitBaseUrl) return explicitBaseUrl;
+	const privacyMode = getActiveAiPrivacyContext()?.privacyMode;
+	if (!isDirectProviderFallbackAllowed() && privacyMode !== "disabled") {
+		if (provider === "yandexgpt" || provider === "gigachat") {
+			return resolveSealedGatewayBaseUrl({ privacyMode: "rf_only" });
+		}
+		if (provider === "openai" || provider === "groq" || provider === "gemini") {
+			return resolveSealedGatewayBaseUrl({
+				privacyMode: privacyMode === "rf_only" ? "rf_only" : undefined,
+			});
+		}
+	}
 	if (provider === "openai") return "https://api.openai.com/v1";
 	if (provider === "groq") return "https://api.groq.com/openai/v1";
 	if (provider === "gemini")
@@ -301,8 +316,9 @@ export function createAIPlanNeuralConfig(): AIPlanNeuralConfig {
 	const keyPool = keyProviderId
 		? getProviderKeyPoolSummary(keyProviderId)
 		: null;
+	const useSealedDefault = !explicitApiKey && !isDirectProviderFallbackAllowed();
 	const hasKey = Boolean(
-		explicitApiKey || (keyPool && keyPool.availableKeyCount > 0),
+		useSealedDefault || explicitApiKey || (keyPool && keyPool.availableKeyCount > 0),
 	);
 
 	return {
@@ -410,7 +426,7 @@ ${input.payload.plannedStages.map((s) => `  * ${s.stageName}: ${s.plannedService
 			model: input.config.modelName,
 			provider: input.config.provider,
 			baseUrl: input.config.baseUrl ?? undefined,
-			apiKey: input.apiKey,
+			...(input.apiKey ? { apiKey: input.apiKey } : {}),
 			temperature: 0.25,
 			response_format: { type: "json_object" },
 			feature: "treatment_plan_personalize",
@@ -560,8 +576,16 @@ export async function personalizeTreatmentPlan(
 		}
 	}
 
-	// Primary provider attempt with key pool
+	// Primary provider attempt
+	const useSealedDefault = !config.explicitApiKey && !isDirectProviderFallbackAllowed();
 	try {
+		if (useSealedDefault) {
+			return await callOpenAiCompatiblePlanPersonalize({
+				config,
+				payload,
+				apiKey: "",
+			});
+		}
 		if (config.explicitApiKey) {
 			return await callOpenAiCompatiblePlanPersonalize({
 				config,
@@ -603,7 +627,8 @@ export async function personalizeTreatmentPlan(
 	} catch (error) {
 		if (
 			error instanceof AiPrivacyBlockedError ||
-			error instanceof AiQuotaExceededError
+			error instanceof AiQuotaExceededError ||
+			(useSealedDefault && extractHttpStatusFromError(error) === 429)
 		) {
 			throw error;
 		}

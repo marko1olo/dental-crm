@@ -19,6 +19,8 @@ export type ProviderSlot = {
 	provider: "groq" | "gemini";
 	model: string;
 	baseUrl?: string | undefined;
+	isByok?: boolean | undefined;
+	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 };
 
 export interface NormalizedVisionBox {

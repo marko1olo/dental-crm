@@ -31,6 +31,12 @@ import {
 	stripImageDataUrlMetadata,
 } from "../../ai/privacy/index.js";
 import {
+	executeSealedGatewayRequest,
+	isDirectProviderFallbackAllowed,
+	resolveOutboundAiBaseUrl,
+	splitGatewayUrlAndPath,
+} from "../../ai/sealedGatewayTransport.js";
+import {
 	editionYearInsteadOfPrice,
 	looksLikeEditionYear,
 } from "./priceScanner.js";
@@ -630,6 +636,101 @@ export async function callGroqPricelist(
 	calendar: PricelistCalendar,
 ): Promise<{ items: DentalPricelistItem[]; droppedRows: number }> {
 	const modelName = groqPricelistModelName();
+	const useSealedDefault = !isDirectProviderFallbackAllowed();
+
+	if (useSealedDefault) {
+		const route = resolveOutboundAiBaseUrl({
+			provider: "groq",
+			requestedBaseUrl: "https://api.groq.com/openai/v1",
+			isByok: false,
+		});
+		const guard = await prepareAiOutboundGuard({
+			provider: "groq",
+			model: modelName,
+			baseUrl: route.baseUrl,
+			feature: "pricelist_ai_parser",
+		});
+		const sanitizedPromptText = guard.session.sanitizeText(
+			groqUserPrompt(request),
+		);
+		const content: Array<Record<string, unknown>> = [
+			{ type: "text", text: sanitizedPromptText },
+		];
+		if (request.imageBase64) {
+			content.push({
+				type: "image_url",
+				image_url: {
+					url: stripImageDataUrlMetadata(
+						`data:${request.imageMimeType};base64,${request.imageBase64}`,
+					),
+				},
+			});
+		}
+		const targetEndpointUrl = `${route.baseUrl}/chat/completions`;
+		const serializedBody = JSON.stringify({
+			model: modelName,
+			temperature: 0,
+			response_format: { type: "json_object" },
+			messages: [
+				{ role: "system", content: groqSystemPrompt() },
+				{ role: "user", content },
+			],
+		});
+		const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(targetEndpointUrl);
+		const sealedRes = await executeSealedGatewayRequest({
+			gatewayBaseUrl,
+			path,
+			method: "POST",
+			body: serializedBody,
+			contentType: "application/json",
+			privacyMode: guard.policy.privacyMode,
+		});
+		const response = sealedRes.response;
+		const jsonResult = await parseResponseJsonSafe(response, {
+			provider: "groq",
+			model: modelName,
+			operation: "callGroqPricelist",
+		});
+		const parsedPayload = groqChatPayloadSchema.safeParse(jsonResult.data);
+		const payload = parsedPayload.success ? parsedPayload.data : {};
+		if (!response.ok) {
+			const errMsg =
+				payload.error?.message ??
+				extractResponseErrorMessage(jsonResult.data, jsonResult.rawText);
+			throw providerHttpError(
+				response.status,
+				response.statusText,
+				errMsg,
+			);
+		}
+		const contentText = contentToString(
+			payload.choices?.[0]?.message?.content,
+		);
+		const parsed = safeParseJsonObject(contentText);
+		const rows = Array.isArray(parsed.items) ? parsed.items : [];
+		const parsedRows = pricelistItemsFromGroqRows(
+			rows,
+			request,
+			catalog,
+			calendar,
+		);
+		if (!parsedRows.items.length) {
+			throw new Error("Модель вернула ответ без распознанных позиций прайс-листа.");
+		}
+		await recordAiUsage({
+			organizationId: guard.organizationId,
+			userId: guard.userId,
+			provider: "groq",
+			model: modelName,
+			feature: "pricelist_ai_parser",
+			privacyMode: guard.policy.privacyMode,
+			isByok: false,
+			promptTokens: Math.ceil(sanitizedPromptText.length / 4),
+			completionTokens: Math.ceil(contentText.length / 4),
+		});
+		return guard.session.restoreUnknownValue(parsedRows);
+	}
+
 	const tried = new Set<string>();
 	const maxAttempts = keyRetryLimit(groqProviderId);
 	let lastError: unknown = null;
