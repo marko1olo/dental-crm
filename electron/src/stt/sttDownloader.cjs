@@ -17,6 +17,7 @@ const {
 	DEFAULT_STT_CATALOG,
 	assertPermissiveLicense,
 	getSttPackageById,
+	isPendingReleaseSha256,
 } = require("./sttCatalog.cjs");
 
 const logger = createDesktopLogger("SttDownloader");
@@ -125,6 +126,12 @@ class SttPackageDownloader {
 		if (!pkg) {
 			return { installed: false, valid: false, reason: "PACKAGE_NOT_FOUND", weightsPath: null, sizeBytes: 0 };
 		}
+		if (typeof pkg.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(pkg.sha256)) {
+			return { installed: false, valid: false, reason: "INVALID_EXPECTED_SHA256", weightsPath: null, sizeBytes: 0 };
+		}
+		if (isPendingReleaseSha256(pkg.sha256)) {
+			return { installed: false, valid: false, reason: "PENDING_RELEASE_SHA256", weightsPath: null, sizeBytes: 0 };
+		}
 		const { finalWeightsPath } = resolvePackagePaths(this.storageRoot, pkg);
 		try {
 			const st = await fsp.stat(finalWeightsPath);
@@ -198,6 +205,14 @@ class SttPackageDownloader {
 			throw new Error(`STT_PACKAGE_NOT_FOUND:${packId}`);
 		}
 		assertPermissiveLicense(pkg);
+		if (typeof pkg.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(pkg.sha256)) {
+			throw new Error(`STT_INVALID_SHA256:${packId}`);
+		}
+		if (isPendingReleaseSha256(pkg.sha256)) {
+			throw new Error(
+				`STT_SHA256_PENDING_RELEASE: Package '${packId}' does not have a signed release SHA-256 checksum yet.`,
+			);
+		}
 
 		if (this.activeDownloads.has(packId)) {
 			throw new Error(`STT_DOWNLOAD_ALREADY_ACTIVE:${packId}`);

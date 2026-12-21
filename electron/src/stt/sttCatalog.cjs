@@ -15,6 +15,13 @@ const path = require("node:path");
 
 const ALLOWED_MODEL_LICENSES = new Set(["Apache-2.0", "MIT", "BSD-3-Clause"]);
 
+// Synchronized with packages/shared/src/ai/modelManifestTypes.ts
+const PENDING_RELEASE_SHA256 = "0".repeat(64);
+
+function isPendingReleaseSha256(sha256) {
+	return typeof sha256 === "string" && /^0{64}$/.test(sha256.trim());
+}
+
 const DENTAL_HOTWORDS_RU_PATH = path.join(__dirname, "dentalHotwordsRu.txt");
 
 /**
@@ -34,7 +41,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/snakers4/silero-vad/resolve/master/src/silero_vad/data/silero_vad.onnx",
 		],
 		huggingFaceRepo: "snakers4/silero-vad",
-		sha256: "2b8f6e4a1c9d0f3e7b5a8d2c4e6f1a9b3c5d7e8f0a1b2c3d4e5f6a7b8c9d0e1f",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 2_320_000,
 		estimatedRamMb: 28,
 		minSystemRamGb: 4,
@@ -57,7 +64,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/ai-sage/GigaAM-v3/resolve/main/gigaam_v3_e2e_ctc_int8.onnx",
 		],
 		huggingFaceRepo: "ai-sage/GigaAM-v3",
-		sha256: "4e9a2c7d1f8b3e5a6c0d9f2b4a8e1c3d5f7a9b0c2d4e6f8a1b3c5d7e9f0a2b4c",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 241_172_480,
 		estimatedRamMb: 235,
 		minSystemRamGb: 4,
@@ -80,7 +87,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/ai-sage/GigaAM-v4-Zapformer/resolve/main/gigaam_v4_zapformer_int8.onnx",
 		],
 		huggingFaceRepo: "ai-sage/GigaAM-v4-Zapformer",
-		sha256: "7c1d3e5f9a2b4c6d8e0f1a3b5c7d9e2f4a6b8c0d1e3f5a7b9c2d4e6f8a0b1c3d",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 249_561_088,
 		estimatedRamMb: 245,
 		minSystemRamGb: 4,
@@ -103,7 +110,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/UsefulSensors/moonshine-v2-onnx/resolve/main/moonshine_v2_intl_int8.onnx",
 		],
 		huggingFaceRepo: "UsefulSensors/moonshine-v2-onnx",
-		sha256: "9f0e1d2c3b4a59687766554433221100ffeeddccbbaa99887766554433221100",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 220_200_960,
 		estimatedRamMb: 215,
 		minSystemRamGb: 4,
@@ -126,7 +133,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8/resolve/main/model.int8.onnx",
 		],
 		huggingFaceRepo: "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8",
-		sha256: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 214_958_080,
 		estimatedRamMb: 210,
 		minSystemRamGb: 4,
@@ -149,7 +156,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/encoder-model.int8.onnx",
 		],
 		huggingFaceRepo: "istupakov/parakeet-tdt-0.6b-v3-onnx",
-		sha256: "b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef012",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 566_231_040,
 		estimatedRamMb: 480,
 		minSystemRamGb: 8,
@@ -172,7 +179,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/nvidia/canary-1b-v2/resolve/main/canary-1b-v2.int8.onnx",
 		],
 		huggingFaceRepo: "nvidia/canary-1b-v2",
-		sha256: "d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0123456",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 618_659_840,
 		estimatedRamMb: 520,
 		minSystemRamGb: 8,
@@ -195,7 +202,7 @@ const DEFAULT_STT_CATALOG = Object.freeze([
 			"https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo-int8/resolve/main/turbo-encoder.int8.onnx",
 		],
 		huggingFaceRepo: "csukuangfj/sherpa-onnx-whisper-turbo-int8",
-		sha256: "c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01234",
+		sha256: PENDING_RELEASE_SHA256,
 		sizeBytes: 671_088_640,
 		estimatedRamMb: 580,
 		minSystemRamGb: 8,
@@ -271,8 +278,10 @@ module.exports = {
 	ALLOWED_MODEL_LICENSES,
 	DEFAULT_STT_CATALOG,
 	DENTAL_HOTWORDS_RU_PATH,
+	PENDING_RELEASE_SHA256,
 	assertPermissiveLicense,
 	getSttPackageById,
+	isPendingReleaseSha256,
 	loadDentalHotwords,
 	resolveSttCatalog,
 };

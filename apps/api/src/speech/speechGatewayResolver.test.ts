@@ -338,4 +338,114 @@ describe("08R Batch 4: Speech Sealed VPS Gateway Routing", () => {
 			"https://proxy.example.com:1080/path",
 		);
 	});
+
+	it("fails closed on privacyMode rf_only and disabled across WS, Batch, Audio and Polish resolvers", () => {
+		process.env.DENTE_AI_GATEWAY_URL = "https://vps.dentecrm.test/ai-gateway/v1";
+		process.env.DENTE_RF_AI_GATEWAY_URL = "https://rf.clinic.ru/rf-gateway/v1";
+
+		// anonymized_cloud routes through sealed gateway for Gemini WS & Batch
+		const liveCloud = resolveSpeechGeminiLiveWsEndpoint({ privacyMode: "anonymized_cloud" });
+		assert.equal(liveCloud.url, "wss://vps.dentecrm.test/ws/gemini-live");
+		assert.equal(liveCloud.usesSealedGateway, true);
+		const batchCloud = resolveSpeechGeminiBatchEndpoint({
+			model: "gemini-3.5-transcribe",
+			privacyMode: "anonymized_cloud",
+		});
+		assert.equal(
+			batchCloud.url,
+			"https://vps.dentecrm.test/ai-gateway/gemini/v1beta/models/gemini-3.5-transcribe:generateContent",
+		);
+		assert.equal(batchCloud.usesSealedGateway, true);
+
+		// rf_only MUST block Gemini Live WS & Gemini Batch even with isByok / allowDirectFallback / explicitEndpoint
+		for (const extra of [
+			{},
+			{ isByok: true },
+			{ allowDirectFallback: true },
+			{ explicitEndpoint: "wss://generativelanguage.googleapis.com/ws/live" },
+		]) {
+			assert.throws(
+				() => resolveSpeechGeminiLiveWsEndpoint({ privacyMode: "rf_only", ...extra }),
+				(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+			);
+		}
+		for (const extra of [{}, { isByok: true }, { allowDirectFallback: true }]) {
+			assert.throws(
+				() =>
+					resolveSpeechGeminiBatchEndpoint({
+						model: "gemini-3.5-transcribe",
+						privacyMode: "rf_only",
+						...extra,
+					}),
+				(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+			);
+		}
+
+		// rf_only MUST block direct foreign audio & polish calls
+		assert.throws(
+			() =>
+				resolveSpeechAudioTranscriptionsEndpoint({
+					provider: "groq_whisper",
+					privacyMode: "rf_only",
+					isByok: true,
+				}),
+			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+		);
+		assert.throws(
+			() =>
+				resolveSpeechPolishBaseUrl({
+					provider: "openai",
+					privacyMode: "rf_only",
+					isByok: true,
+				}),
+			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+		);
+		assert.throws(
+			() =>
+				resolveSpeechPolishBaseUrl({
+					provider: "custom",
+					explicitBaseUrl: "https://api.groq.com/openai/v1",
+					privacyMode: "rf_only",
+				}),
+			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
+		);
+
+		// rf_only server-managed audio & polish stay on /rf-gateway/v1
+		assert.equal(
+			resolveSpeechAudioTranscriptionsEndpoint({
+				provider: "groq_whisper",
+				privacyMode: "rf_only",
+			}).url,
+			"https://rf.clinic.ru/rf-gateway/v1/audio/transcriptions",
+		);
+		assert.equal(
+			resolveSpeechPolishBaseUrl({
+				provider: "yandexgpt",
+				privacyMode: "rf_only",
+			})?.url,
+			"https://rf.clinic.ru/rf-gateway/v1",
+		);
+
+		// disabled MUST fail closed across all 4 resolvers
+		assert.throws(
+			() => resolveSpeechGeminiLiveWsEndpoint({ privacyMode: "disabled" }),
+			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_DISABLED",
+		);
+		assert.throws(
+			() => resolveSpeechGeminiBatchEndpoint({ model: "gemini-3.5-transcribe", privacyMode: "disabled" }),
+			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_DISABLED",
+		);
+		assert.throws(
+			() =>
+				resolveSpeechAudioTranscriptionsEndpoint({
+					provider: "groq_whisper",
+					privacyMode: "disabled",
+				}),
+			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_DISABLED",
+		);
+		assert.throws(
+			() => resolveSpeechPolishBaseUrl({ provider: "openai", privacyMode: "disabled" }),
+			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_DISABLED",
+		);
+	});
 });

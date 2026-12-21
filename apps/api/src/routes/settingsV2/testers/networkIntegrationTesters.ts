@@ -1,5 +1,20 @@
 import type { ConnectionTestResult } from "@dental/shared";
+import {
+	AiPrivacyBlockedError,
+	isRfOrLocalAiTarget,
+	isRfOrLocalUrl,
+} from "../../../ai/privacy/aiPrivacyFirewall.js";
+import {
+	isDirectProviderFallbackAllowed,
+	resolveSealedGatewayBaseUrl,
+	resolveSealedGatewayCredentials,
+} from "../../../ai/sealedGatewayTransport.js";
 import { isPlainRecord, parseJsonStringSafe } from "../../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import {
+	buildSealedSpeechAuthHeaders,
+	parseGatewayBaseUrl,
+} from "../../../speech/speechGatewayResolver.js";
 import { isPrivateBridgeHost } from "../../systemRoutes/systemHealthHandlers.js";
 import {
 	buildTesterResult,
@@ -8,6 +23,8 @@ import {
 	readStringSetting,
 	type TesterExecutionContext,
 } from "./testerUtils.js";
+
+const logger = createApiLogger("networkIntegrationTesters");
 
 type MessengerProbeTarget =
 	| { readonly kind: "unconfigured"; readonly code: string; readonly summaryRu: string; readonly remediationHintRu?: string | undefined }
@@ -834,6 +851,172 @@ export async function runAcquiringTester(
 	});
 }
 
+function redactSecretsInText(text: string, secrets: readonly string[]): string {
+	let result = text;
+	for (const raw of secrets) {
+		const trimmed = raw.trim();
+		if (trimmed.length >= 4) {
+			result = result.split(trimmed).join("[redacted]");
+			const encoded = encodeURIComponent(trimmed);
+			if (encoded !== trimmed) {
+				result = result.split(encoded).join("[redacted]");
+			}
+		}
+	}
+	return result.replace(/([?&](?:key|token|api[_-]?key)=)[^&\s]+/gi, "$1[redacted]");
+}
+
+async function probeSealedGatewayHealth(params: {
+	readonly ctx: TesterExecutionContext;
+	readonly startedAtMs: number;
+	readonly privacyMode: "anonymized_cloud" | "rf_only";
+	readonly secretsToRedact: readonly string[];
+}): Promise<ConnectionTestResult> {
+	const { ctx, startedAtMs, privacyMode, secretsToRedact } = params;
+	const isRfOnly = privacyMode === "rf_only";
+	let gatewayBaseUrl: string;
+	try {
+		gatewayBaseUrl = resolveSealedGatewayBaseUrl({
+			privacyMode,
+			overrideUrl: ctx.overrides.endpointUrl,
+		});
+	} catch (err: unknown) {
+		if (err instanceof AiPrivacyBlockedError) {
+			return buildTesterResult({
+				ok: false,
+				status: "error",
+				startedAtMs,
+				code: err.code,
+				summaryRu: redactSecretsInText(err.message, secretsToRedact),
+				remediationHintRu: isRfOnly
+					? "В режиме хранения данных в РФ используйте защищённый шлюз РФ или локальный голосовой сервис."
+					: "Проверьте политику приватности и адрес защищённого шлюза.",
+			});
+		}
+		return buildTesterResult({
+			ok: false,
+			status: "not_configured",
+			startedAtMs,
+			code: isRfOnly ? "AI_GATEWAY_RF_NOT_CONFIGURED" : "AI_GATEWAY_NOT_CONFIGURED",
+			summaryRu: isRfOnly
+				? "Адрес защищённого шлюза РФ для ИИ и речи не настроен."
+				: "Адрес защищённого шлюза ИИ не настроен.",
+			remediationHintRu: isRfOnly
+				? "Настройте DENTE_RF_AI_GATEWAY_URL или добавьте ключ SpeechKit."
+				: "Настройте DENTE_AI_GATEWAY_URL в серверном окружении.",
+		});
+	}
+
+	const urlCheck = isBlockedMetadataOrLoopbackUrl(gatewayBaseUrl);
+	if (!urlCheck.valid || !urlCheck.url) {
+		return buildTesterResult({
+			ok: false,
+			status: "error",
+			startedAtMs,
+			code: "AI_GATEWAY_URL_INVALID",
+			summaryRu: redactSecretsInText(
+				urlCheck.reasonRu ?? "Некорректный адрес защищённого шлюза ИИ.",
+				secretsToRedact,
+			),
+		});
+	}
+
+	let origin: string;
+	let prefix: string;
+	try {
+		const parsed = parseGatewayBaseUrl(urlCheck.url.toString());
+		origin = parsed.origin;
+		prefix = parsed.prefix;
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId: ctx.organizationId },
+			"[networkIntegrationTesters] Failed to parse Sealed AI Gateway URL",
+		);
+		return buildTesterResult({
+			ok: false,
+			status: "error",
+			startedAtMs,
+			code: "AI_GATEWAY_URL_INVALID",
+			summaryRu: "Некорректный адрес защищённого шлюза ИИ.",
+		});
+	}
+
+	const readyUrl = new URL(`${origin}${prefix}/ready`);
+	const routeMode = isRfOnly ? "rf_gateway" : "sealed_gateway";
+	const headers = buildSealedSpeechAuthHeaders({
+		url: readyUrl.toString(),
+		mode: routeMode,
+		usesSealedGateway: true,
+		allowsQueryApiKey: false,
+		providerHost: readyUrl.hostname.toLowerCase(),
+	});
+	const circuitKey = `tester:${ctx.organizationId}:${isRfOnly ? "ai_gateway_rf" : "ai_gateway"}`;
+
+	let probe = await probeHttpEndpointWithTimeout({
+		circuitKey,
+		url: readyUrl,
+		headers,
+		fetchFn: ctx.fetchFn,
+	});
+	if (probe.ok && probe.statusCode === 404) {
+		const manifestUrl = new URL(`${origin}${prefix}/v1/manifest`);
+		probe = await probeHttpEndpointWithTimeout({
+			circuitKey,
+			url: manifestUrl,
+			headers,
+			fetchFn: ctx.fetchFn,
+		});
+	}
+
+	if (!probe.ok) {
+		return buildTesterResult({
+			ok: false,
+			status: probe.status,
+			startedAtMs,
+			code: probe.code,
+			endpointRedacted: probe.endpointRedacted,
+			summaryRu: redactSecretsInText(probe.reason, secretsToRedact),
+			remediationHintRu: isRfOnly
+				? "Проверьте доступность защищённого шлюза РФ и подключение клиники."
+				: "Проверьте интернет-соединение и доступность защищённого шлюза DENTE.",
+		});
+	}
+
+	const authError = probe.statusCode === 401 || probe.statusCode === 403;
+	const rateLimited = probe.statusCode === 429;
+	const ok = probe.statusCode >= 200 && probe.statusCode < 300;
+	return buildTesterResult({
+		ok,
+		status: ok ? "ok" : "error",
+		startedAtMs,
+		code: ok
+			? isRfOnly
+				? "AI_GATEWAY_RF_OK"
+				: "AI_GATEWAY_OK"
+			: authError
+				? "AI_GATEWAY_UNAUTHORIZED"
+				: rateLimited
+					? "AI_GATEWAY_RATE_LIMITED"
+					: "AI_GATEWAY_HTTP_ERROR",
+		httpStatus: probe.statusCode,
+		endpointRedacted: probe.endpointRedacted,
+		summaryRu: ok
+			? isRfOnly
+				? "Защищённый шлюз РФ доступен и готов к работе."
+				: "Защищённый шлюз ИИ и голосовой диктовки доступен."
+			: rateLimited
+				? "Превышен лимит запросов к шлюзу ИИ — повторите попытку позже."
+				: authError
+					? "Шлюз ИИ отклонил учётные данные клиники."
+					: `Шлюз ИИ ответил кодом ${probe.statusCode}.`,
+		remediationHintRu: ok
+			? undefined
+			: rateLimited
+				? "Подождите минуту и повторите проверку."
+				: "Проверьте настройки защищённого шлюза DENTE.",
+	});
+}
+
 export async function runAiVoiceTester(
 	ctx: TesterExecutionContext,
 ): Promise<ConnectionTestResult> {
@@ -856,15 +1039,26 @@ export async function runAiVoiceTester(
 	}
 
 	const sttProvider =
-		ctx.overrides.provider ??
-		readStringSetting(ctx.settings, "ai.voice.stt_provider", "gemini_live");
-	const geminiKey =
-		ctx.overrides.apiKey ||
-		ctx.secrets.get("ai.llm.gemini_api_key") ||
-		process.env.GEMINI_API_KEY?.trim() ||
-		"";
+		ctx.overrides.provider?.trim().toLowerCase() ||
+		readStringSetting(ctx.settings, "ai.voice.stt_provider", "gemini_live").toLowerCase();
+	const explicitByokKey = ctx.overrides.apiKey?.trim() || "";
+	const directFallbackAllowed = isDirectProviderFallbackAllowed();
 	const speechKitKey = ctx.secrets.get("ai.voice.speechkit_api_key") ?? "";
-	const groqKey = ctx.secrets.get("ai.llm.groq_api_key") ?? "";
+	const groqVaultKey = ctx.secrets.get("ai.llm.groq_api_key") ?? "";
+	const geminiVaultKey = ctx.secrets.get("ai.llm.gemini_api_key") ?? "";
+	const gatewayToken =
+		process.env.DENTE_AI_GATEWAY_TOKEN?.trim() ||
+		process.env.DENTE_SEALED_GATEWAY_TOKEN?.trim() ||
+		"";
+	const secretsToRedact = [
+		explicitByokKey,
+		speechKitKey,
+		groqVaultKey,
+		geminiVaultKey,
+		process.env.GEMINI_API_KEY?.trim() || "",
+		process.env.GROQ_API_KEY?.trim() || "",
+		gatewayToken,
+	];
 
 	if (sttProvider === "whisper_local") {
 		const whisperUrl =
@@ -904,7 +1098,7 @@ export async function runAiVoiceTester(
 				startedAtMs,
 				code: probe.code,
 				endpointRedacted: probe.endpointRedacted,
-				summaryRu: probe.reason,
+				summaryRu: redactSecretsInText(probe.reason, secretsToRedact),
 			});
 		}
 		const ok = probe.statusCode >= 200 && probe.statusCode < 300;
@@ -921,22 +1115,69 @@ export async function runAiVoiceTester(
 		});
 	}
 
+	if (complianceMode === "rf_only") {
+		const requestedProvider = ctx.overrides.provider?.trim().toLowerCase() || "";
+		if (
+			requestedProvider &&
+			!isRfOrLocalAiTarget(requestedProvider, ctx.overrides.endpointUrl)
+		) {
+			return buildTesterResult({
+				ok: false,
+				status: "error",
+				startedAtMs,
+				code: "AI_PRIVACY_RF_ONLY_BLOCKED",
+				summaryRu:
+					"В режиме хранения данных в РФ проверка зарубежного провайдера заблокирована.",
+				remediationHintRu:
+					"Выберите российский сервис распознавания речи, шлюз РФ или локальный модуль.",
+			});
+		}
+		if (ctx.overrides.endpointUrl?.trim() && !isRfOrLocalUrl(ctx.overrides.endpointUrl)) {
+			return buildTesterResult({
+				ok: false,
+				status: "error",
+				startedAtMs,
+				code: "AI_PRIVACY_RF_ONLY_BLOCKED",
+				summaryRu:
+					"В режиме хранения данных в РФ разрешён только маршрут /rf-gateway/v1 или локальный адрес клиники.",
+			});
+		}
+	}
+
 	if (sttProvider === "yandex_speechkit" || complianceMode === "rf_only") {
-		if (!speechKitKey) {
+		const hasExplicitRfGatewayConfig = Boolean(
+			ctx.overrides.endpointUrl?.trim() ||
+				process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
+				process.env.DENTE_RF_GATEWAY_URL?.trim() ||
+				resolveSealedGatewayCredentials(),
+		);
+		const effectiveSpeechKitKey = explicitByokKey || speechKitKey;
+		if (complianceMode === "rf_only" && !explicitByokKey && hasExplicitRfGatewayConfig) {
+			return probeSealedGatewayHealth({
+				ctx,
+				startedAtMs,
+				privacyMode: "rf_only",
+				secretsToRedact,
+			});
+		}
+		if (!effectiveSpeechKitKey) {
 			return buildTesterResult({
 				ok: false,
 				status: "not_configured",
 				startedAtMs,
 				code: "SPEECHKIT_KEY_MISSING",
 				summaryRu: "Ключ российского сервиса распознавания речи не задан.",
-				remediationHintRu: "Сохраните API-ключ SpeechKit в разделе ИИ и голосового ввода.",
+				remediationHintRu: "Сохраните ключ SpeechKit в разделе ИИ и голосового ввода.",
 			});
 		}
 		const probe = await probeHttpEndpointWithTimeout({
 			circuitKey: `tester:${ctx.organizationId}:speechkit`,
 			url: new URL("https://stt.api.cloud.yandex.net/stt/v3/recognizeFileAsync"),
 			method: "POST",
-			headers: { Authorization: `Api-Key ${speechKitKey}`, "Content-Type": "application/json" },
+			headers: {
+				Authorization: `Api-Key ${effectiveSpeechKitKey}`,
+				"Content-Type": "application/json",
+			},
 			body: "{}",
 			fetchFn: ctx.fetchFn,
 		});
@@ -947,25 +1188,86 @@ export async function runAiVoiceTester(
 				startedAtMs,
 				code: probe.code,
 				endpointRedacted: probe.endpointRedacted,
-				summaryRu: probe.reason,
+				summaryRu: redactSecretsInText(probe.reason, secretsToRedact),
 			});
 		}
 		const authError = probe.statusCode === 401 || probe.statusCode === 403;
-		const ok = !authError && probe.statusCode < 500;
+		const rateLimited = probe.statusCode === 429;
+		const ok = !authError && !rateLimited && probe.statusCode < 500;
 		return buildTesterResult({
 			ok,
 			status: ok ? "ok" : "error",
 			startedAtMs,
-			code: ok ? "SPEECHKIT_OK" : "SPEECHKIT_UNAUTHORIZED",
+			code: ok
+				? "SPEECHKIT_OK"
+				: rateLimited
+					? "SPEECHKIT_RATE_LIMITED"
+					: authError
+						? "SPEECHKIT_UNAUTHORIZED"
+						: "SPEECHKIT_HTTP_ERROR",
 			httpStatus: probe.statusCode,
 			endpointRedacted: probe.endpointRedacted,
 			summaryRu: ok
 				? "Сервис распознавания речи авторизован и отвечает."
-				: "Сервис распознавания речи отклонил ключ доступа.",
+				: rateLimited
+					? "Превышен лимит запросов к сервису распознавания речи — повторите позже."
+					: authError
+						? "Сервис распознавания речи отклонил ключ доступа."
+						: `Сервис распознавания речи ответил кодом ${probe.statusCode}.`,
 		});
 	}
 
+	const hasExplicitGatewayConfig = Boolean(
+		ctx.overrides.endpointUrl?.trim() ||
+			process.env.DENTE_AI_GATEWAY_URL?.trim() ||
+			gatewayToken ||
+			resolveSealedGatewayCredentials(),
+	);
+
+	// Server-managed path routes strictly through the Sealed VPS Gateway unless direct fallback is explicitly enabled.
+	if (!explicitByokKey && !directFallbackAllowed) {
+		if (!hasExplicitGatewayConfig) {
+			return buildTesterResult({
+				ok: false,
+				status: "not_configured",
+				startedAtMs,
+				code: "AI_KEY_NOT_CONFIGURED",
+				summaryRu: "Защищённый шлюз ИИ и голосовой диктовки не настроен.",
+				remediationHintRu:
+					"Укажите адрес шлюза DENTE_AI_GATEWAY_URL или добавьте собственный ключ доступа в разделе ИИ.",
+			});
+		}
+		return probeSealedGatewayHealth({
+			ctx,
+			startedAtMs,
+			privacyMode: "anonymized_cloud",
+			secretsToRedact,
+		});
+	}
+
+	const requestedDirectProvider = ctx.overrides.provider?.trim().toLowerCase() || "";
+	const geminiKey =
+		requestedDirectProvider === "groq"
+			? ""
+			: explicitByokKey ||
+				geminiVaultKey ||
+				(directFallbackAllowed ? process.env.GEMINI_API_KEY?.trim() || "" : "");
+	const groqKey =
+		requestedDirectProvider === "groq"
+			? explicitByokKey ||
+				groqVaultKey ||
+				(directFallbackAllowed ? process.env.GROQ_API_KEY?.trim() || "" : "")
+			: groqVaultKey || (directFallbackAllowed ? process.env.GROQ_API_KEY?.trim() || "" : "");
+
 	if (!geminiKey && !groqKey) {
+		if (hasExplicitGatewayConfig) {
+			return probeSealedGatewayHealth({
+				ctx,
+				startedAtMs,
+				privacyMode: "anonymized_cloud",
+				secretsToRedact,
+			});
+		}
 		return buildTesterResult({
 			ok: false,
 			status: "not_configured",
@@ -977,12 +1279,14 @@ export async function runAiVoiceTester(
 	}
 
 	const url = geminiKey
-		? new URL(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`)
+		? new URL("https://generativelanguage.googleapis.com/v1beta/models")
 		: new URL("https://api.groq.com/openai/v1/models");
 	const probe = await probeHttpEndpointWithTimeout({
 		circuitKey: `tester:${ctx.organizationId}:ai_voice`,
 		url,
-		...(geminiKey ? {} : { headers: { Authorization: `Bearer ${groqKey}` } }),
+		headers: geminiKey
+			? { "x-goog-api-key": geminiKey }
+			: { Authorization: `Bearer ${groqKey}` },
 		fetchFn: ctx.fetchFn,
 	});
 	if (!probe.ok) {
@@ -992,23 +1296,39 @@ export async function runAiVoiceTester(
 			startedAtMs,
 			code: probe.code,
 			endpointRedacted: probe.endpointRedacted,
-			summaryRu: probe.reason,
-			remediationHintRu: "Проверьте интернет-соединение и доступность облачного шлюза ИИ.",
+			summaryRu: redactSecretsInText(probe.reason, secretsToRedact),
+			remediationHintRu: "Проверьте интернет-соединение и доступность провайдера ИИ.",
 		});
 	}
 
+	const authError = probe.statusCode === 401 || probe.statusCode === 403;
+	const rateLimited = probe.statusCode === 429;
 	const ok = probe.statusCode >= 200 && probe.statusCode < 300;
 	return buildTesterResult({
 		ok,
 		status: ok ? "ok" : "error",
 		startedAtMs,
-		code: ok ? "AI_VOICE_OK" : "AI_VOICE_UNAUTHORIZED",
+		code: ok
+			? "AI_VOICE_OK"
+			: rateLimited
+				? "AI_VOICE_RATE_LIMITED"
+				: authError
+					? "AI_VOICE_UNAUTHORIZED"
+					: "AI_VOICE_HTTP_ERROR",
 		httpStatus: probe.statusCode,
 		endpointRedacted: probe.endpointRedacted,
 		summaryRu: ok
 			? "Ассистент и потоковое распознавание речи готовы к работе."
-			: `Провайдер ИИ отклонил запрос (HTTP ${probe.statusCode}).`,
-		remediationHintRu: ok ? undefined : "Проверьте актуальность ключа ИИ и квоту аккаунта.",
+			: rateLimited
+				? "Превышен лимит запросов к провайдеру ИИ — повторите попытку позже."
+				: authError
+					? `Провайдер ИИ отклонил ключ доступа (HTTP ${probe.statusCode}).`
+					: `Провайдер ИИ ответил кодом ${probe.statusCode}.`,
+		remediationHintRu: ok
+			? undefined
+			: rateLimited
+				? "Подождите минуту и повторите проверку."
+				: "Проверьте актуальность ключа ИИ и квоту аккаунта.",
 	});
 }
 

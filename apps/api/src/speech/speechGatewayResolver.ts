@@ -8,7 +8,7 @@
  */
 
 import { getActiveModelManifestV2 } from "../ai/modelManifestV2.js";
-import type { AiPrivacyMode } from "../ai/privacy/index.js";
+import { AiPrivacyBlockedError, type AiPrivacyMode } from "../ai/privacy/index.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("speechGatewayResolver");
@@ -142,6 +142,23 @@ export function resolveSpeechGeminiLiveWsEndpoint(options?: {
 	readonly privacyMode?: AiPrivacyMode | undefined;
 	readonly allowDirectFallback?: boolean | undefined;
 }): ResolvedSpeechEndpoint {
+	if (options?.privacyMode === "disabled") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_DISABLED",
+			"Внешние голосовые сервисы отключены политикой клиники.",
+			"disabled",
+			"gemini_live",
+		);
+	}
+	if (options?.privacyMode === "rf_only") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_RF_ONLY_BLOCKED",
+			"Потоковое распознавание Gemini Live недоступно в режиме хранения данных в РФ.",
+			"rf_only",
+			"gemini_live",
+		);
+	}
+
 	const explicit = options?.explicitEndpoint?.trim();
 	const directAllowed = shouldUseDirectEndpoint(options);
 
@@ -169,7 +186,7 @@ export function resolveSpeechGeminiLiveWsEndpoint(options?: {
 		};
 	}
 
-	const { baseUrl } = resolveBaseUrlForPrivacy("anonymized_cloud");
+	const { baseUrl } = resolveBaseUrlForPrivacy(options?.privacyMode);
 	const { wsOrigin, prefix } = parseGatewayBaseUrl(baseUrl);
 	const wsUrl = `${wsOrigin}${prefix}/ws/gemini-live`;
 	return {
@@ -187,6 +204,23 @@ export function resolveSpeechGeminiBatchEndpoint(options: {
 	readonly privacyMode?: AiPrivacyMode | undefined;
 	readonly allowDirectFallback?: boolean | undefined;
 }): ResolvedSpeechEndpoint {
+	if (options.privacyMode === "disabled") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_DISABLED",
+			"Внешние голосовые сервисы отключены политикой клиники.",
+			"disabled",
+			"gemini",
+		);
+	}
+	if (options.privacyMode === "rf_only") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_RF_ONLY_BLOCKED",
+			"Распознавание Gemini недоступно в режиме хранения данных в РФ.",
+			"rf_only",
+			"gemini",
+		);
+	}
+
 	const encodedModel = encodeURIComponent(options.model.trim());
 	if (shouldUseDirectEndpoint(options)) {
 		const directUrl = `${DIRECT_GEMINI_BATCH_BASE_URL}/${encodedModel}:generateContent`;
@@ -199,7 +233,7 @@ export function resolveSpeechGeminiBatchEndpoint(options: {
 		};
 	}
 
-	const { baseUrl } = resolveBaseUrlForPrivacy("anonymized_cloud");
+	const { baseUrl } = resolveBaseUrlForPrivacy(options.privacyMode);
 	const { origin, prefix } = parseGatewayBaseUrl(baseUrl);
 	const gatewayUrl = `${origin}${prefix}/ai-gateway/gemini/v1beta/models/${encodedModel}:generateContent`;
 	return {
@@ -225,7 +259,23 @@ export function resolveSpeechAudioTranscriptionsEndpoint(options: {
 	readonly cloudflareAccountId?: string | undefined;
 	readonly cloudflareModel?: string | undefined;
 }): ResolvedSpeechEndpoint {
+	if (options.privacyMode === "disabled") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_DISABLED",
+			"Внешние голосовые сервисы отключены политикой клиники.",
+			"disabled",
+			options.provider,
+		);
+	}
 	if (shouldUseDirectEndpoint(options)) {
+		if (options.privacyMode === "rf_only") {
+			throw new AiPrivacyBlockedError(
+				"AI_PRIVACY_RF_ONLY_BLOCKED",
+				`Прямой вызов провайдера "${options.provider}" запрещён в режиме хранения данных в РФ.`,
+				"rf_only",
+				options.provider,
+			);
+		}
 		if (options.provider === "groq_whisper") {
 			const url = `${DIRECT_GROQ_OPENAI_BASE_URL}/audio/transcriptions`;
 			return {
@@ -287,12 +337,28 @@ export function resolveSpeechPolishBaseUrl(options: {
 	readonly privacyMode?: AiPrivacyMode | undefined;
 	readonly allowDirectFallback?: boolean | undefined;
 }): ResolvedSpeechEndpoint | null {
+	if (options.privacyMode === "disabled") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_DISABLED",
+			"Внешние языковые сервисы отключены политикой клиники.",
+			"disabled",
+			options.provider,
+		);
+	}
 	const explicit = options.explicitBaseUrl?.trim().replace(/\/+$/, "");
 	if (explicit) {
 		const isDirectKnown =
 			explicit.includes("api.openai.com") ||
 			explicit.includes("api.groq.com") ||
 			explicit.includes("generativelanguage.googleapis.com");
+		if (isDirectKnown && options.privacyMode === "rf_only") {
+			throw new AiPrivacyBlockedError(
+				"AI_PRIVACY_RF_ONLY_BLOCKED",
+				`Прямой адрес "${safeHostname(explicit) ?? "unknown"}" запрещён в режиме хранения данных в РФ.`,
+				"rf_only",
+				options.provider,
+			);
+		}
 		const directAllowed = shouldUseDirectEndpoint(options);
 		if (!isDirectKnown || directAllowed) {
 			return {
@@ -313,6 +379,19 @@ export function resolveSpeechPolishBaseUrl(options: {
 		options.provider === "yandexgpt" ||
 		options.provider === "gigachat"
 	) {
+		if (
+			options.privacyMode === "rf_only" &&
+			(options.provider === "openai" ||
+				options.provider === "groq" ||
+				options.provider === "gemini")
+		) {
+			throw new AiPrivacyBlockedError(
+				"AI_PRIVACY_RF_ONLY_BLOCKED",
+				`Прямой вызов провайдера "${options.provider}" запрещён в режиме хранения данных в РФ.`,
+				"rf_only",
+				options.provider,
+			);
+		}
 		if (options.provider === "openai") {
 			return {
 				url: DIRECT_OPENAI_BASE_URL,

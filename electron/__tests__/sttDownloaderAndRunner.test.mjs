@@ -90,6 +90,71 @@ describe("W05 — Electron Offline STT OS (Hotwords, Catalog, Streaming Download
 				]),
 			/STT_DISALLOWED_LICENSE/,
 		);
+
+		// Default catalog must carry honest PENDING_RELEASE_SHA256 sentinel (0 synthetic hashes)
+		assert.equal(sttModule.PENDING_RELEASE_SHA256, "0".repeat(64));
+		assert.equal(sttModule.isPendingReleaseSha256(sttModule.PENDING_RELEASE_SHA256), true);
+		assert.equal(sttModule.isPendingReleaseSha256("a".repeat(64)), false);
+		for (const pkg of sttModule.DEFAULT_STT_CATALOG) {
+			assert.equal(
+				pkg.sha256,
+				sttModule.PENDING_RELEASE_SHA256,
+				`Expected PENDING_RELEASE_SHA256 for ${pkg.id}`,
+			);
+			assert.equal(sttModule.isPendingReleaseSha256(pkg.sha256), true);
+		}
+	});
+
+	it("1b. Fails closed on PENDING_RELEASE_SHA256 and malformed hashes without fetching or accepting disk files", async () => {
+		const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), "dente-stt-pending-"));
+		try {
+			let fetchCalls = 0;
+			const pendingPkg = sttModule.getSttPackageById("gigaam-v3-e2e-ctc-int8");
+			const { packDir, finalWeightsPath } = sttModule.resolvePackagePaths(tmpRoot, pendingPkg);
+			await fsp.mkdir(packDir, { recursive: true });
+			await fsp.writeFile(finalWeightsPath, Buffer.from("unsigned-weights", "utf8"));
+
+			const pendingDownloader = new sttModule.SttPackageDownloader({
+				storageRoot: tmpRoot,
+				catalog: sttModule.DEFAULT_STT_CATALOG,
+				fetchImpl: async () => {
+					fetchCalls += 1;
+					return new Response("should-not-be-fetched", { status: 200 });
+				},
+			});
+
+			const verifyPending = await pendingDownloader.verifyInstalledPackage("gigaam-v3-e2e-ctc-int8");
+			assert.equal(verifyPending.valid, false);
+			assert.equal(verifyPending.installed, false);
+			assert.equal(verifyPending.reason, "PENDING_RELEASE_SHA256");
+			assert.equal(verifyPending.weightsPath, null);
+
+			await assert.rejects(
+				() => pendingDownloader.downloadPackage("gigaam-v3-e2e-ctc-int8"),
+				/STT_SHA256_PENDING_RELEASE/,
+			);
+			assert.equal(fetchCalls, 0, "Pending release package must never trigger HTTP fetch");
+
+			const malformedCatalog = [{ ...pendingPkg, sha256: "not-a-valid-sha" }];
+			const malformedDownloader = new sttModule.SttPackageDownloader({
+				storageRoot: tmpRoot,
+				catalog: malformedCatalog,
+				fetchImpl: async () => {
+					fetchCalls += 1;
+					return new Response("should-not-be-fetched", { status: 200 });
+				},
+			});
+			const verifyBad = await malformedDownloader.verifyInstalledPackage("gigaam-v3-e2e-ctc-int8");
+			assert.equal(verifyBad.valid, false);
+			assert.equal(verifyBad.reason, "INVALID_EXPECTED_SHA256");
+			await assert.rejects(
+				() => malformedDownloader.downloadPackage("gigaam-v3-e2e-ctc-int8"),
+				/STT_INVALID_SHA256/,
+			);
+			assert.equal(fetchCalls, 0);
+		} finally {
+			await fsp.rm(tmpRoot, { recursive: true, force: true });
+		}
 	});
 
 	it("2. Streams download into .tmp, verifies SHA-256 before atomic rename, rejects 1-byte tamper, supports Range resume, and frees disk on delete", async () => {
