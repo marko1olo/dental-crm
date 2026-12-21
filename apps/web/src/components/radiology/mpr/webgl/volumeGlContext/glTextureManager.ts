@@ -5,7 +5,10 @@
 
 import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import type { CbctRenderingTier } from "@dental/shared";
-import { uploadVolumeTo3DTexture } from "../CbctVolumeGlTextures";
+import {
+	uploadVolumeTo3DTexture,
+	type WebGL2VolumeUploadContext,
+} from "../CbctVolumeGlTextures";
 import type { GlVolumeUploadDim } from "./types";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 
@@ -42,7 +45,7 @@ export function resolveMax3dTextureSize(
 }
 
 export function uploadCbctVolumeTexture(
-	gl: WebGL2RenderingContext,
+	gl: WebGL2VolumeUploadContext,
 	volume: CbctVoxelVolume,
 	options: {
 		max3dSize: number;

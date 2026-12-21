@@ -18,7 +18,7 @@ export interface SaveConsultationParams {
 	patientName?: string | undefined;
 	imageUrl?: string | null | undefined;
 	landmarks: LandmarkMap;
-	scaleMmPerPixel: number;
+	scaleMmPerPixel?: number | undefined;
 	analysis: CephalometricAnalysisResult;
 	isImageLoaded: boolean;
 	onInsertToProtocol?: ((text: string) => void) | undefined;
@@ -53,7 +53,7 @@ export function executeSaveConsultationWithoutCeph(params: SaveConsultationParam
 			patientName: patientName || undefined,
 			imageUrl: imageUrl ?? null,
 			landmarks,
-			scaleMmPerPixel,
+			...(scaleMmPerPixel !== undefined ? { scaleMmPerPixel } : {}),
 			analysis,
 			source: "manual",
 			backendUsed: "Предварительная консультация",
@@ -120,7 +120,7 @@ export interface OpenPopoutStudioParams {
 	patientName?: string | undefined;
 	imageUrl?: string | null | undefined;
 	landmarks: LandmarkMap;
-	scaleMmPerPixel: number;
+	scaleMmPerPixel?: number | undefined;
 	analysis: CephalometricAnalysisResult;
 	onClose: () => void;
 }
@@ -133,7 +133,7 @@ export function executeOpenPopoutStudio(params: OpenPopoutStudioParams): void {
 		...(patientName ? { patientName } : {}),
 		...(imageUrl ? { imageUrl } : {}),
 		landmarks,
-		scaleMmPerPixel,
+		...(scaleMmPerPixel !== undefined ? { scaleMmPerPixel } : {}),
 		analysis,
 	});
 

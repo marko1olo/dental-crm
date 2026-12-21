@@ -5,6 +5,8 @@
 
 export * from "./types";
 export * from "./cephQualityAndWhatIf";
+export * from "./bilateralCephTableMath";
+export * from "./BilateralCephTable";
 export * from "./useCephLandmarks";
 export * from "./CephLandmarkCanvas";
 export * from "./CephMeasurementTable";

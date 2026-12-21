@@ -33,7 +33,7 @@ function formatMetricDelta(label: string, unit: string, metric: CephMetricDelta)
 
 export function CephQualityAndWhatIfPanel({
 	landmarks,
-	scaleMmPerPixel = 0.15,
+	scaleMmPerPixel,
 	imageWidth = 0,
 	imageHeight = 0,
 }: CephQualityAndWhatIfPanelProps) {
@@ -43,7 +43,13 @@ export function CephQualityAndWhatIfPanel({
 	const [shiftL1Mm, setShiftL1Mm] = useState(0);
 
 	const doubts = useMemo(
-		() => evaluateCephLandmarkDoubts(landmarks, imageWidth, imageHeight, { scaleMmPerPixel }),
+		() =>
+			evaluateCephLandmarkDoubts(
+				landmarks,
+				imageWidth,
+				imageHeight,
+				scaleMmPerPixel !== undefined ? { scaleMmPerPixel } : undefined,
+			),
 		[landmarks, imageWidth, imageHeight, scaleMmPerPixel],
 	);
 

@@ -153,7 +153,7 @@ describe("CBCT voxel spacing awareness (0px noise on normal scans)", () => {
 			spacingMm: { x: 0.5, y: 0.5, z: 0.5 },
 		});
 		const combinedBanner = formatSmallFovSummaryBanner(smallAndCoarse);
-		assert.ok(combinedBanner?.includes("Область КТ 41,6×50 мм недостаточна для разделов:"));
+		assert.ok(combinedBanner?.includes("Область КТ 41,6×50×51,6 мм недостаточна для разделов:"));
 		assert.ok(combinedBanner?.includes("Крупный воксель (0,5 мм)"));
 
 		const demoTrgOnly = evaluateCbctFov({
@@ -162,7 +162,25 @@ describe("CBCT voxel spacing awareness (0px noise on normal scans)", () => {
 		});
 		assert.equal(
 			formatSmallFovSummaryBanner(demoTrgOnly),
-			"Область КТ 150×150 мм недостаточна для расчёта ТРГ.",
+			"Поле КТ 150×150×78 мм: высота ниже 110 мм для полного ТРГ. Просмотр доступен.",
+		);
+
+		const widthShortTrgOnly = evaluateCbctFov({
+			physicalSizeMm: { x: 100, y: 120, z: 120 },
+			spacingMm: { x: 0.25, y: 0.25, z: 0.25 },
+		});
+		assert.equal(
+			formatSmallFovSummaryBanner(widthShortTrgOnly),
+			"Поле КТ 100×120×120 мм: ширина ниже 110 мм для полного ТРГ. Просмотр доступен.",
+		);
+
+		const bothShortTrgOnly = evaluateCbctFov({
+			physicalSizeMm: { x: 100, y: 120, z: 90 },
+			spacingMm: { x: 0.25, y: 0.25, z: 0.25 },
+		});
+		assert.equal(
+			formatSmallFovSummaryBanner(bothShortTrgOnly),
+			"Поле КТ 100×120×90 мм: для полного ТРГ нужно от 110×110 мм. Просмотр доступен.",
 		);
 	});
 });

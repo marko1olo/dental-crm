@@ -183,7 +183,7 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		assert.equal(report.modules.ceph.available, false);
 
 		const banner = formatSmallFovSummaryBanner(report);
-		assert.equal(banner, "Область КТ 41,6×50 мм недостаточна для разделов: Панорама, ВНЧС, Дых. пути, ТРГ.");
+		assert.equal(banner, "Область КТ 41,6×50×51,6 мм недостаточна для разделов: Панорама, ВНЧС, Дых. пути, ТРГ.");
 		assert.equal(
 			formatCbctVolumeMetaRu(cs8100),
 			"277×333×344 · 0,15×0,15×0,15 мм · 41,6×50,0×51,6 мм",
@@ -310,6 +310,7 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		const statusHtml = renderToStaticMarkup(
 			React.createElement(CbctHotkeysStatusBar, {
 				activeViewport: "axial",
+				isHelpOpen: true,
 				onToggleHelp: () => {},
 				volume: {
 					id: "vol-cs8100",
@@ -332,6 +333,7 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		const bitDepthHtml = renderToStaticMarkup(
 			React.createElement(CbctHotkeysStatusBar, {
 				activeViewport: "axial",
+				isHelpOpen: true,
 				onToggleHelp: () => {},
 				volume: {
 					id: "vol-12bit",
@@ -350,6 +352,28 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 			}),
 		);
 		assert.ok(bitDepthHtml.includes("x 3,5  y -1,8  z 0,0 мм · плотность 1114 HU · 12 бит"));
+
+		const collapsedStatusHtml = renderToStaticMarkup(
+			React.createElement(CbctHotkeysStatusBar, {
+				activeViewport: "axial",
+				isHelpOpen: false,
+				onToggleHelp: () => {},
+				volume: {
+					id: "vol-cs8100",
+					dimensions: { width: 277, height: 333, depth: 344 },
+					spacingMm: { x: 0.15, y: 0.15, z: 0.15 },
+					originMm: { x: 0, y: 0, z: 0 },
+					physicalSizeMm: { x: 41.55, y: 49.95, z: 51.6 },
+					data: null,
+					minHU: -1000,
+					maxHU: 3000,
+					isDisposed: false,
+				},
+				cursorReadout: { xMm: 3.5, yMm: -1.8, zMm: 0, hu: 1114 },
+			}),
+		);
+		assert.equal(collapsedStatusHtml.includes('data-testid="cbct-status-volume-meta"'), false);
+		assert.equal(collapsedStatusHtml.includes('data-testid="cbct-status-cursor-readout"'), false);
 	});
 });
 

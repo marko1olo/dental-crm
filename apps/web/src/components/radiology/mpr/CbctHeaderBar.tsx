@@ -40,7 +40,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 				<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
 			</div>
 			<div className="shrink-0 flex items-center">
-				<CbctHeaderModeTabs studioMode={studioMode} onSelectStudioMode={handleSelectStudioMode} />
+				<CbctHeaderModeTabs studioMode={studioMode} onSelectStudioMode={handleSelectStudioMode} volume={volume} />
 			</div>
 
 			<div className="ml-auto shrink-0 flex items-center justify-end gap-1.5">

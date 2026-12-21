@@ -28,7 +28,7 @@ export interface CbctMprViewportsGridProps {
 	readonly mobileActiveTab: string;
 	readonly patientDisplayName?: string | undefined;
 	readonly patientId?: string | undefined;
-	readonly onSelectMobileTab?: ((tab: "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d") => void) | undefined;
+	readonly onSelectMobileTab?: ((tab: "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d" | "trg") => void) | undefined;
 	readonly onToggleSidebar?: (() => void) | undefined;
 	readonly hoveredViewport?: CbctViewportType | null | undefined;
 	readonly onHoverViewport?: ((v: CbctViewportType | null) => void) | undefined;
@@ -122,4 +122,9 @@ export interface CbctMprViewportsGridProps {
 	readonly panoTroughPreset?: "1mm" | "12mm" | "variable" | "25mm" | undefined;
 	readonly onSelectPanoTroughPreset?: ((preset: "1mm" | "12mm" | "variable" | "25mm") => void) | undefined;
 	readonly implantAxisProControls?: Partial<import("../workspaces/modules/implant/ImplantPoseControls.js").ImplantPoseControlsProps> | undefined;
+	readonly onOpenCephalometry?: ((payload: {
+		readonly imageUrl: string;
+		readonly scaleMmPerPixel: number;
+		readonly view: "right" | "left" | "ap";
+	}) => void) | undefined;
 }

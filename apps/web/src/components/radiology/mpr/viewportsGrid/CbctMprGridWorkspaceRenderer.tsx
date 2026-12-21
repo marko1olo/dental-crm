@@ -8,6 +8,7 @@ import {
 	type ViewportRenderers,
 } from "../workspaces";
 import { CbctVolume3DViewport } from "../CbctVolume3DViewport";
+import { CbctTrgFromCtWorkspace } from "../trg/CbctTrgFromCtWorkspace";
 import { CbctViewportOrientationLabels } from "../../CbctViewportHud";
 import type { CbctViewportType, MprPlane } from "../../cbctMprMath";
 import type { WorkspaceCommonProps } from "../workspaces/workspaceTypes";
@@ -124,10 +125,13 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 					{hasLoadedVolume && <CbctViewportOrientationLabels viewportType={type} />}
 					{props.renderViewportOverlays(type as CbctViewportType)}
 					{(type === "coronal" || type === "sagittal") && volume?.isProgressivePreview && !props.dicomLoadError && (
-						<div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">
-							<div className="rounded-lg border border-white/15 bg-black/75 px-3 py-1.5 text-center text-xs text-slate-200">
-								Дозагружаем объём ({Math.max(0, Math.min(100, Math.round(props.dicomProgress || 0)))}%)…
-							</div>
+						<div
+							data-testid={`cbct-progressive-viewport-badge-${type}`}
+							className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-md border border-white/15 bg-black/75 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-200"
+						>
+							{typeof volume.loadedSliceCount === "number" && volume.loadedSliceCount > 1
+								? `Загружено ${Math.max(0, Math.min(100, Math.round(props.dicomProgress || 0)))}%`
+								: `Дозагружаем объём (${Math.max(0, Math.min(100, Math.round(props.dicomProgress || 0)))}%)`}
 						</div>
 					)}
 					{type === "panoramic" && volume && (!archCurve || volume.isProgressivePreview) && (
@@ -261,6 +265,16 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 			<div className="flex-1 flex min-h-0 min-w-0 w-full h-full p-0.5 bg-[var(--paper-soft)]" data-testid="cbct-workspace-volume3d-root">
 				{renderers.renderVolume3D("flex-1 flex flex-col w-full h-full")}
 			</div>
+		);
+	}
+	if (studioMode === "trg") {
+		return (
+			<CbctTrgFromCtWorkspace
+				volume={volume}
+				patientDisplayName={patientDisplayName}
+				patientId={props.patientId}
+				onOpenCephalometry={props.onOpenCephalometry}
+			/>
 		);
 	}
 	if (studioMode === "endo") return <EndoWorkspace {...commonProps} activeToothFdi={props.activeToothFdi} />;

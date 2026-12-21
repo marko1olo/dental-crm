@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
-import { registerCbctAbortController } from "../cbctMemoryPurge";
+import {
+	detectIntelUhdOrLowSpecProfile,
+	registerCbctAbortController,
+} from "../cbctMemoryPurge";
 import { calibrateWlFromVolumeData } from "../cbctLutMath";
 import type { DentalArchCurve } from "../dentalCurveEngine";
 import {
@@ -63,6 +66,31 @@ function isAbortError(err: unknown): boolean {
 const DEMO_MANIFEST_TIMEOUT_MS = 15_000;
 const DEMO_SLICE_TIMEOUT_MS = 30_000;
 const DEMO_SLICE_MAX_RETRIES = 3;
+
+export interface ProgressiveVolumeUpdateCadence {
+	readonly minIntervalMs: number;
+	readonly minSlicesDelta: number;
+}
+
+export function resolveProgressiveUpdateCadence(isLowSpec: boolean): ProgressiveVolumeUpdateCadence {
+	return isLowSpec
+		? { minIntervalMs: 1400, minSlicesDelta: 96 }
+		: { minIntervalMs: 700, minSlicesDelta: 48 };
+}
+
+export function shouldPublishProgressiveVolumeUpdate(params: {
+	readonly decodedSliceCount: number;
+	readonly lastPublishedDecodedCount: number;
+	readonly totalSlices: number;
+	readonly elapsedMs: number;
+	readonly cadence: ProgressiveVolumeUpdateCadence;
+	readonly isAborted: boolean;
+}): boolean {
+	if (params.isAborted) return false;
+	if (params.decodedSliceCount >= params.totalSlices) return false;
+	if (params.decodedSliceCount - params.lastPublishedDecodedCount < params.cadence.minSlicesDelta) return false;
+	return params.elapsedMs >= params.cadence.minIntervalMs;
+}
 
 function parseRetryAfterMs(headerVal: string | null, fallbackMs: number): number {
 	if (!headerVal) return fallbackMs;
@@ -184,6 +212,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 	const folderInputRef = useRef<HTMLInputElement | null>(null);
 	const zipInputRef = useRef<HTMLInputElement | null>(null);
 	const activeLoadIdRef = useRef<number>(0);
+	const isMountedRef = useRef<boolean>(true);
 	const abortControllerRef = useRef<AbortController | null>(null);
 	const unregisterAbortRef = useRef<(() => void) | null>(null);
 	const lastRetryFnRef = useRef<(() => void) | null>(null);
@@ -215,7 +244,9 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 	}, [setVolume]);
 
 	useEffect(() => {
+		isMountedRef.current = true;
 		return () => {
+			isMountedRef.current = false;
 			if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) {
 				abortControllerRef.current.abort("cbct_dicom_loader_unmounted");
 			}
@@ -647,6 +678,8 @@ interface DemoCbctManifest {
 					defaultWindowWidth: 4400,
 					defaultWindowLevel: 1300,
 					isProgressivePreview: true,
+					progressiveRevision: 0,
+					loadedSliceCount: 1,
 					isDisposed: false,
 				};
 
@@ -663,7 +696,12 @@ interface DemoCbctManifest {
 
 				// If quick progressive mode requested via URL, stabilize immediately on central slice (Z=156)
 				if (totalSlices <= 3) {
-					const compactVol: CbctVoxelVolume = { ...previewVol, isProgressivePreview: false };
+					const compactVol: CbctVoxelVolume = {
+						...previewVol,
+						isProgressivePreview: false,
+						progressiveRevision: undefined,
+						loadedSliceCount: totalSlices,
+					};
 					setVolume(compactVol);
 					alignArchAndCrosshair(compactVol);
 					setLoadedSliceCount(totalSlices);
@@ -696,11 +734,18 @@ interface DemoCbctManifest {
 				const workerBridge = getSharedCbctWorkerBridge();
 				const CONCURRENCY = resolveAdaptiveDicomConcurrency();
 				const DECODE_CHUNK_SIZE = 16;
+				const progressiveCadence = resolveProgressiveUpdateCadence(
+					detectIntelUhdOrLowSpecProfile().tier === "low",
+				);
 				let loadedSlices = 1;
+				let decodedSliceCount = 1;
+				let lastPublishedDecodedCount = 1;
+				let progressiveRevision = 0;
+				let lastProgressivePublishMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 				let globalMinHU = centerStats.minHU;
 				let globalMaxHU = centerStats.maxHU;
 				let nextQueueCursor = 0;
-				let lastProgressUiMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+				let lastProgressUiMs = lastProgressivePublishMs;
 				const pendingDecodeQueue: Array<{ idx: number; ab: ArrayBuffer; header: ReturnType<typeof parseDicomSliceHeader> }> = [];
 				let decodeInFlight: Promise<void> = Promise.resolve();
 
@@ -756,8 +801,41 @@ interface DemoCbctManifest {
 							);
 							sliceValidFlags[res.sliceIndex] = 1;
 						}
+						decodedSliceCount += 1;
 						if (res.minHU < globalMinHU) globalMinHU = res.minHU;
 						if (res.maxHU > globalMaxHU) globalMaxHU = res.maxHU;
+					}
+					const nowPublishMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+					if (
+						shouldPublishProgressiveVolumeUpdate({
+							decodedSliceCount,
+							lastPublishedDecodedCount,
+							totalSlices,
+							elapsedMs: nowPublishMs - lastProgressivePublishMs,
+							cadence: progressiveCadence,
+							isAborted:
+								signal.aborted || !isMountedRef.current || currentLoadId !== activeLoadIdRef.current,
+						})
+					) {
+						lastPublishedDecodedCount = decodedSliceCount;
+						lastProgressivePublishMs = nowPublishMs;
+						progressiveRevision += 1;
+						const nextLoadedCount = decodedSliceCount;
+						const nextMinHU = globalMinHU;
+						const nextMaxHU = globalMaxHU;
+						const nextRev = progressiveRevision;
+						setVolume((prev) => {
+							if (!prev || prev.id !== previewVol.id || prev.isDisposed) return prev;
+							return {
+								...prev,
+								data: voxelData,
+								minHU: nextMinHU,
+								maxHU: nextMaxHU,
+								loadedSliceCount: nextLoadedCount,
+								progressiveRevision: nextRev,
+								isProgressivePreview: true,
+							};
+						});
 					}
 				};
 
@@ -800,7 +878,10 @@ interface DemoCbctManifest {
 							loadedSlices += 1;
 
 							const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
-							if (nowMs - lastProgressUiMs >= 140 || loadedSlices >= totalSlices) {
+							if (
+								isMountedRef.current &&
+								(nowMs - lastProgressUiMs >= 140 || loadedSlices >= totalSlices)
+							) {
 								lastProgressUiMs = nowMs;
 								const pct = 10 + Math.round((loadedSlices / totalSlices) * 88);
 								setLoadedSliceCount(loadedSlices);
@@ -893,6 +974,8 @@ interface DemoCbctManifest {
 					data: finalData,
 					minHU: globalMinHU,
 					maxHU: globalMaxHU,
+					loadedSliceCount: effectiveDepth,
+					progressiveRevision: undefined,
 					isProgressivePreview: false,
 				};
 

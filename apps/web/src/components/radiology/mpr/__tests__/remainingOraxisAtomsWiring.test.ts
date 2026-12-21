@@ -235,7 +235,7 @@ describe("Remaining Oraxis atoms live UI wiring", () => {
 		);
 	});
 
-	it("6. CbctEmptyVolumeDropzone advertises .nii/.nrrd/.mhd/.mha and preserves --bad-* error banner", () => {
+	it("6. CbctEmptyVolumeDropzone advertises .nii/.nrrd/.mhd/.mha and renders calm Darkroom error card", () => {
 		const noop = () => {};
 		const ref = { current: null };
 		const html = renderToStaticMarkup(
@@ -251,7 +251,8 @@ describe("Remaining Oraxis atoms live UI wiring", () => {
 		assert.ok(html.includes(".mhd"));
 		assert.ok(html.includes(".mha"));
 		assert.ok(html.includes("var(--bad-line)"));
-		assert.ok(html.includes("var(--bad-bg)"));
+		assert.ok(html.includes("var(--paper)"));
+		assert.equal(html.includes("bg-[var(--bad-bg)]"), false);
 		assert.equal(html.includes("cbct-empty-load-error-banner"), true);
 	});
 

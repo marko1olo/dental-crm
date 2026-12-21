@@ -455,7 +455,8 @@ describe("CBCT-W1C progressive load, concurrency, abort, and clinical status", (
 			}),
 		);
 		assert.ok(errHtml.includes("Не удалось загрузить исследование"));
-		assert.ok(errHtml.includes("HTTP 500 при загрузке среза 190"));
+		assert.equal(errHtml.includes("HTTP 500"), false);
+		assert.ok(errHtml.includes("Не удалось открыть файл исследования."));
 		assert.ok(errHtml.includes("Повторить"));
 	});
 });

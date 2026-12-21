@@ -223,11 +223,12 @@ export function useCbctStudioModalState({
 
 	const [crosshairMm, setCrosshairMm] = useState<Point3D>({ x: 0, y: 0, z: 0 });
 	const [obliqueAngles, setObliqueAngles] = useState<ObliqueRotationAngles>(DEFAULT_OBLIQUE_ROTATION);
-	const [mobileActiveTab, setMobileActiveTab] = useState<"axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d">(() => {
+	const [mobileActiveTab, setMobileActiveTab] = useState<"axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d" | "trg">(() => {
 		if (initialStudioMode === "panoramic") return "panoramic";
 		if (initialStudioMode === "implant") return "planner";
 		if (initialStudioMode === "endo") return "endo";
 		if (initialStudioMode === "volume3d") return "volume3d";
+		if (initialStudioMode === "trg") return "trg";
 		return "axial";
 	});
 

@@ -5,18 +5,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DenteButton } from "../../../ui";
 
-export type CbctMobileNavTab = "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d";
+export type CbctMobileNavTab = "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d" | "trg";
 
 export interface CbctMprGridMobileNavProps {
 	readonly mobileActiveTab: string;
 	readonly onSelectMobileTab?: ((tab: CbctMobileNavTab) => void) | undefined;
 	readonly isSidebarOpen?: boolean | undefined;
 	readonly onToggleSidebar?: (() => void) | undefined;
+	readonly isTrgFovLimited?: boolean | undefined;
 }
 
 export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 	mobileActiveTab,
 	onSelectMobileTab,
+	isTrgFovLimited = false,
 }) => {
 	const navRef = useRef<HTMLElement | null>(null);
 	const [hasMoreRight, setHasMoreRight] = useState(true);
@@ -43,6 +45,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 		{ id: "panoramic", label: "Панорама", fullLabel: "Панорама" },
 		{ id: "planner", label: "Имплантация", fullLabel: "Имплантация" },
 		{ id: "endo", label: "Эндо", fullLabel: "Эндодонтия" },
+		{ id: "trg", label: "ТРГ", fullLabel: "ТРГ из КТ" },
 	];
 
 	return (
@@ -75,6 +78,13 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 							}`}
 						>
 							{t.label}
+							{t.id === "trg" && isTrgFovLimited && (
+								<span
+									aria-hidden="true"
+									data-testid="cbct-mobile-tab-trg-fov-dot"
+									className="ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+								/>
+							)}
 						</DenteButton>
 					);
 				})}

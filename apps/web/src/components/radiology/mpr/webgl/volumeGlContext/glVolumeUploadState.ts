@@ -1,6 +1,7 @@
 import type { CbctVoxelVolume } from "../../../cbctMprMath";
 import type { CbctRenderingTier } from "@dental/shared";
 import type { GlVolumeUploadDim } from "./types";
+import type { WebGL2VolumeUploadContext } from "../CbctVolumeGlTextures";
 import { uploadCbctVolumeTexture } from "./glTextureManager";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 
@@ -15,9 +16,10 @@ export class GlVolumeUploadState {
 	public uploadedTier: CbctRenderingTier | null = null;
 	public uploadedTargetMaxDim: number | null = null;
 	public uploadedWasPreview: boolean | null = null;
+	public uploadedProgressiveRevision: number | null = null;
 
 	public upload(
-		gl: WebGL2RenderingContext,
+		gl: WebGL2VolumeUploadContext,
 		volume: CbctVoxelVolume,
 		contextLossCount: number,
 		options?: { forceReupload?: boolean; targetMaxDim?: number; tier?: CbctRenderingTier },
@@ -25,11 +27,13 @@ export class GlVolumeUploadState {
 		const tier = options?.tier ?? this.activeTier ?? undefined;
 		const targetMaxDim = options?.targetMaxDim ?? this.targetMaxDim ?? undefined;
 		const isPreview = Boolean(volume.isProgressivePreview);
+		const progressiveRev = volume.progressiveRevision ?? null;
 
 		if (
 			!options?.forceReupload &&
 			this.activeVolumeId === volume.id &&
 			this.uploadedWasPreview === isPreview &&
+			this.uploadedProgressiveRevision === progressiveRev &&
 			this.volumeTexture &&
 			this.uploadedTier === (tier ?? null) &&
 			this.uploadedTargetMaxDim === (targetMaxDim ?? null)
@@ -78,6 +82,7 @@ export class GlVolumeUploadState {
 		this.uploadedTier = tier ?? null;
 		this.uploadedTargetMaxDim = targetMaxDim ?? null;
 		this.uploadedWasPreview = isPreview;
+		this.uploadedProgressiveRevision = progressiveRev;
 		return true;
 	}
 
@@ -90,6 +95,7 @@ export class GlVolumeUploadState {
 		this.uploadedTier = null;
 		this.uploadedTargetMaxDim = null;
 		this.uploadedWasPreview = null;
+		this.uploadedProgressiveRevision = null;
 	}
 
 	public resetTextureOnly(): void {
@@ -100,5 +106,6 @@ export class GlVolumeUploadState {
 		this.uploadedTier = null;
 		this.uploadedTargetMaxDim = null;
 		this.uploadedWasPreview = null;
+		this.uploadedProgressiveRevision = null;
 	}
 }

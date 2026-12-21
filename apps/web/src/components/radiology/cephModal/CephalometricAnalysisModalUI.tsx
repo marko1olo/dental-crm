@@ -35,6 +35,9 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 		onClose,
 		patientName,
 		patientId,
+		initialImageSide,
+		rightLandmarks,
+		leftLandmarks,
 	} = props;
 
 	const {
@@ -319,6 +322,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 							<CephMeasurementTable
 								analysis={analysis}
 								landmarks={landmarks}
+								rightLandmarks={rightLandmarks ?? (initialImageSide === "right" ? landmarks : undefined)}
+								leftLandmarks={leftLandmarks ?? (initialImageSide === "left" ? landmarks : undefined)}
 								scaleMmPerPixel={scaleMmPerPixel}
 								onApplyPreset={handleApplyPreset}
 								onResetLandmarks={handleResetLandmarks}

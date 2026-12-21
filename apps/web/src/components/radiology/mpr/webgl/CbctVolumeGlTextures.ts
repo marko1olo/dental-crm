@@ -530,8 +530,52 @@ export interface UploadVolumeOptions {
  * Progressively downsamples 2x/4x/8x if dimensions exceed GPU limits, targetMaxDim, or allocation fails.
  * Guarantees zero out-of-memory crash on Potato / Low / Balanced tiers.
  */
+export type WebGL2VolumeUploadContext = Pick<
+	WebGL2RenderingContext,
+	| "TEXTURE0"
+	| "TEXTURE_3D"
+	| "TEXTURE_WRAP_S"
+	| "TEXTURE_WRAP_T"
+	| "TEXTURE_WRAP_R"
+	| "TEXTURE_MIN_FILTER"
+	| "TEXTURE_MAG_FILTER"
+	| "CLAMP_TO_EDGE"
+	| "NEAREST"
+	| "MAX_3D_TEXTURE_SIZE"
+	| "UNPACK_ROW_LENGTH"
+	| "UNPACK_IMAGE_HEIGHT"
+	| "UNPACK_SKIP_PIXELS"
+	| "UNPACK_SKIP_ROWS"
+	| "UNPACK_SKIP_IMAGES"
+	| "UNPACK_ALIGNMENT"
+	| "R16I"
+	| "RED_INTEGER"
+	| "SHORT"
+	| "isContextLost"
+	| "getParameter"
+	| "createTexture"
+	| "deleteTexture"
+	| "activeTexture"
+	| "bindTexture"
+	| "texParameteri"
+	| "pixelStorei"
+> & {
+	texImage3D(
+		target: GLenum,
+		level: GLint,
+		internalformat: GLint,
+		width: GLsizei,
+		height: GLsizei,
+		depth: GLsizei,
+		border: GLint,
+		format: GLenum,
+		type: GLenum,
+		srcData: ArrayBufferView | null,
+	): void;
+};
+
 export function uploadVolumeTo3DTexture(
-	gl: WebGL2RenderingContext,
+	gl: WebGL2VolumeUploadContext,
 	volume: CbctVoxelVolume,
 	max3dSizeOrOptions: number | UploadVolumeOptions = 2048,
 ): VolumeTextureUploadResult | null {

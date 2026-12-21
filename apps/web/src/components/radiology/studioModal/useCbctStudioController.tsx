@@ -205,6 +205,11 @@ export function useCbctStudioController({
 			state.setIsSidebarOpen(false);
 			state.setMaximizedViewport(null);
 			state.setMobileActiveTab("volume3d");
+		} else if (mode === "trg") {
+			state.setShowDentalArch(false);
+			state.setIsSidebarOpen(false);
+			state.setMaximizedViewport(null);
+			state.setMobileActiveTab("trg");
 		} else if (mode === "diagnostic") {
 			state.setShowDentalArch(false);
 			state.setIsSidebarOpen(false);

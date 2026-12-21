@@ -93,6 +93,8 @@ export interface CbctVoxelVolume {
 	readonly defaultWindowLevel?: number;
 	readonly isDisposed: boolean;
 	readonly isProgressivePreview?: boolean | undefined;
+	readonly progressiveRevision?: number | undefined;
+	readonly loadedSliceCount?: number | undefined;
 	readonly lodLevel?: number | undefined;
 	readonly imageOrientationPatient?: readonly number[] | undefined;
 	readonly gantryTiltDeg?: number | undefined;

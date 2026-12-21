@@ -5,7 +5,7 @@
 import React, { useMemo, useState } from "react";
 import { AlertCircle, Loader2, RotateCcw, X } from "lucide-react";
 import { DenteButton } from "../../ui";
-import { evaluateCbctFov, formatSmallFovSummaryBanner } from "./cbctFovAwareness";
+import { evaluateCbctFov, resolveContextualCbctFovBanner } from "./cbctFovAwareness";
 import type { CbctMprViewportsGridProps } from "./viewportsGrid/CbctMprGridProps";
 import { CbctMprGridMobileNav } from "./viewportsGrid/CbctMprGridMobileNav";
 import { CbctMprGridWorkspaceRenderer } from "./viewportsGrid/CbctMprGridWorkspaceRenderer";
@@ -22,13 +22,23 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 	} = props;
 
 	const [dismissedFovVolumeId, setDismissedFovVolumeId] = useState<string | null>(null);
-	const fovBanner = useMemo(() => {
-		if (!volume) return null;
-		return formatSmallFovSummaryBanner(evaluateCbctFov(volume));
-	}, [volume]);
-	const showFovBanner = Boolean(volume && fovBanner && dismissedFovVolumeId !== volume.id);
-
 	const isStreamingVolume = Boolean(volume && !dicomLoadError && (volume.isProgressivePreview || dicomLoadingStatus));
+	const isIncompletePreview = Boolean(volume && (volume.isProgressivePreview || (!dicomLoadError && dicomLoadingStatus)));
+	const fovReport = useMemo(() => {
+		if (!volume || isIncompletePreview) return null;
+		return evaluateCbctFov(volume);
+	}, [volume, isIncompletePreview]);
+	const fovBanner = useMemo(
+		() => resolveContextualCbctFovBanner(fovReport, props.studioMode),
+		[fovReport, props.studioMode],
+	);
+	const isTrgFovLimited = Boolean(!isIncompletePreview && fovReport?.modules.trg.isSmallFov);
+	const showFovBanner = Boolean(
+		volume &&
+			!isIncompletePreview &&
+			fovBanner &&
+			dismissedFovVolumeId !== volume.id,
+	);
 	const clampedProgress = Math.max(0, Math.min(100, Math.round(dicomProgress || 0)));
 	const compactMobileProgressLabel =
 		clampedProgress > 0 ? `Дозагрузка ${clampedProgress}%` : "Дозагрузка КТ";
@@ -40,6 +50,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 				onSelectMobileTab={onSelectMobileTab}
 				isSidebarOpen={props.isSidebarOpen}
 				onToggleSidebar={props.onToggleSidebar}
+				isTrgFovLimited={isTrgFovLimited}
 			/>
 			{showFovBanner && fovBanner && volume && (
 				<div
@@ -50,14 +61,14 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 				>
 					<span className="flex items-center gap-1.5 min-w-0">
 						<AlertCircle className="w-3.5 h-3.5 text-[var(--warning-ink,#b45309)] shrink-0" />
-						<span className="truncate">{fovBanner}</span>
+						<span className="min-w-0 leading-snug">{fovBanner}</span>
 					</span>
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						onClick={() => setDismissedFovVolumeId(volume.id)}
-						className="h-6 min-h-[24px] w-6 min-w-[24px] px-0 shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+						className="h-6 min-h-[24px] w-6 min-w-[24px] max-md:h-11 max-md:min-h-[44px] max-md:w-11 max-md:min-w-[44px] px-0 shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						title="Скрыть уведомление"
 						aria-label="Скрыть уведомление о размере поля КТ"
 						data-testid="cbct-small-fov-banner-dismiss"

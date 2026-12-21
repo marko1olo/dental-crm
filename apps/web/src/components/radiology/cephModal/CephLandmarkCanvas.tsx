@@ -35,8 +35,8 @@ export interface CephLandmarkCanvasProps {
 	readonly setShowPlanes: React.Dispatch<React.SetStateAction<boolean>>;
 	readonly showLabels: boolean;
 	readonly setShowLabels: React.Dispatch<React.SetStateAction<boolean>>;
-	readonly scaleMmPerPixel: number;
-	readonly setScaleMmPerPixel: (scale: number) => void;
+	readonly scaleMmPerPixel: number | undefined;
+	readonly setScaleMmPerPixel: (scale: number | undefined) => void;
 	readonly onLoadPreset: () => void;
 	readonly onResetLandmarks: () => void;
 	readonly onRunAiAutoPlacement: () => void;
@@ -104,6 +104,7 @@ export function CephLandmarkCanvas({
 					imageUrl={imageUrl}
 					onImageUpload={(url) => {
 						setImageUrl(url);
+						setScaleMmPerPixel(undefined);
 						if (Object.keys(landmarks).length === 0) setLandmarks(DEFAULT_CEPH_LANDMARKS_PRESET);
 						showToast("Снимок ТРГ загружен", "success");
 					}}

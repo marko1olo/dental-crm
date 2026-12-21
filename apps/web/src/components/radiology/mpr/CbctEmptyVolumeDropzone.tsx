@@ -9,6 +9,24 @@ import { AlertCircle, Box, FolderOpen, RotateCcw, Sparkles, X } from "lucide-rea
 import { DenteButton, DenteFileDropzone } from "../../ui";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { describeImagingIoErrorRu } from "./cbctHumanErrorMessages";
+
+const RAW_TECHNICAL_ERROR_RE =
+	/\bHTTP\s+\d{3}\b|Internal Server Error|Failed to fetch|NetworkError|\bstack\b|\berrno\b|\bE[A-Z]{4,}\b|TypeError|DOMException|AbortError/i;
+
+/** Ensures raw technical errors (e.g. HTTP 500, stack traces) never leak into the Darkroom error card. */
+export function sanitizeCbctLoadErrorDisplayRu(rawError: string): string {
+	const trimmed = rawError.trim();
+	if (!trimmed) {
+		const fallback = describeImagingIoErrorRu(new Error("unknown"));
+		return `${fallback.titleRu} ${fallback.hintRu}`.trim();
+	}
+	if (RAW_TECHNICAL_ERROR_RE.test(trimmed)) {
+		const desc = describeImagingIoErrorRu(new Error(trimmed));
+		return `${desc.titleRu} ${desc.hintRu}`.trim();
+	}
+	return trimmed;
+}
 
 interface DirectoryEntryHandle {
 	readonly kind: "file" | "directory";
@@ -169,19 +187,19 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 						<div
 							role="alert"
 							data-testid="cbct-empty-load-error-banner"
-							className="mb-4 max-md:mb-2.5 w-full max-w-md rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] px-4 py-3 max-md:px-3 max-md:py-2.5 text-left flex items-start gap-3"
+							className="mb-4 max-md:mb-2.5 w-full max-w-md rounded-xl border border-[var(--line)] border-l-2 border-l-[var(--bad-line)] bg-[var(--paper)] px-4 py-3 max-md:px-3 max-md:py-2.5 text-left flex items-start gap-3"
 						>
 							<AlertCircle className="w-4 h-4 text-[var(--bad-fg)] shrink-0 mt-0.5" />
 							<div className="min-w-0 flex-1">
 								<p className="text-sm font-semibold text-[var(--ink)]">Не удалось загрузить исследование</p>
-								<p className="text-xs text-[var(--ink-2)] mt-0.5 break-words">{dicomLoadError}</p>
+								<p className="text-xs text-[var(--ink-2)] mt-0.5 break-words">{sanitizeCbctLoadErrorDisplayRu(dicomLoadError)}</p>
 								{onRetryDicomLoad && (
 									<div className="mt-2.5 flex flex-wrap items-center gap-2">
 										<DenteButton
 											type="button"
 											variant="secondary"
 											onClick={onRetryDicomLoad}
-											className="h-9 max-md:h-11 px-3 rounded-lg max-md:rounded-xl text-xs font-medium gap-1.5"
+											className="h-9 max-md:min-h-[44px] max-md:h-11 px-3 rounded-lg max-md:rounded-xl text-xs font-medium gap-1.5"
 											data-testid="cbct-empty-load-retry-btn"
 											leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 										>

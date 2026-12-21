@@ -1,0 +1,532 @@
+/**
+ * CbctTrgFromCtWorkspace.tsx — Тёмное рабочее пространство «ТРГ из КТ».
+ *
+ * Режимы: Две стороны | Правая | Левая | Прямая.
+ * Показывает реальные ортографические проекции из `CbctVoxelVolume`,
+ * линейку 10 мм в углу каждого кадра, фактическое расхождение половин (мм)
+ * и правую панель управления с переходом в цефалометрию и печатью А4.
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	AlertCircle,
+	Crosshair,
+	Maximize2,
+	Printer,
+	RotateCcw,
+	SlidersHorizontal,
+	Sparkles,
+} from "lucide-react";
+import type { CbctVoxelVolume } from "../../cbctMprMath";
+import { DenteButton, DenteSegmented, DenteSlider, type DenteSegmentedOption } from "../../../ui";
+import {
+	alignTrgHeadMidline,
+	buildCbctTrgProjection,
+	computeTrgAutoDensity,
+	encodeTrgFrameToPngDataUrl,
+	evaluateTrgFov,
+	formatRuNumber,
+	isValidTrgVolume,
+	type TrgDisplayMode,
+	type TrgProjectionFrame,
+	type TrgViewId,
+} from "./cbctTrgProjection";
+import { printTrgReportA4, type TrgReportFrameEntry } from "./cbctTrgPrintReport";
+
+export interface CbctTrgFromCtWorkspaceProps {
+	readonly volume: CbctVoxelVolume | null;
+	readonly patientDisplayName?: string | undefined;
+	readonly patientId?: string | undefined;
+	readonly initialDisplayMode?: TrgDisplayMode | undefined;
+	readonly onOpenCephalometry?: ((payload: {
+		readonly imageUrl: string;
+		readonly scaleMmPerPixel: number;
+		readonly view: TrgViewId;
+	}) => void) | undefined;
+}
+
+const DISPLAY_MODES: readonly DenteSegmentedOption<TrgDisplayMode>[] = [
+	{ value: "dual", label: "Две стороны", testId: "cbct-trg-mode-dual" },
+	{ value: "right", label: "Правая", testId: "cbct-trg-mode-right" },
+	{ value: "left", label: "Левая", testId: "cbct-trg-mode-left" },
+	{ value: "ap", label: "Прямая", testId: "cbct-trg-mode-ap" },
+];
+
+interface TrgCanvasViewportProps {
+	readonly frame: TrgProjectionFrame | null;
+	readonly zoom: number;
+}
+
+const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) => {
+	const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		if (!canvas || !frame) return;
+		canvas.width = frame.widthPx;
+		canvas.height = frame.heightPx;
+		const ctx = canvas.getContext("2d");
+		if (!ctx || typeof ImageData === "undefined") return;
+		const safeCopy = new Uint8ClampedArray(frame.rgba);
+		ctx.putImageData(new ImageData(safeCopy, frame.widthPx, frame.heightPx), 0, 0);
+	}, [frame]);
+
+	if (!frame) {
+		return (
+			<div className="flex-1 flex items-center justify-center rounded-xl border border-white/10 bg-[#070a0d] text-xs text-slate-400 p-4 text-center">
+				Проекция формируется после загрузки объёма КТ
+			</div>
+		);
+	}
+
+	const scaleWidthPct = Math.max(
+		6,
+		Math.min(45, (frame.scaleBar.lengthPx / Math.max(1, frame.widthPx)) * 100),
+	);
+
+	return (
+		<section
+			className="flex-1 min-w-0 min-h-[220px] flex flex-col rounded-xl border border-white/10 bg-[#06090c] overflow-hidden"
+			data-testid={`cbct-trg-viewport-${frame.view}`}
+			aria-label={frame.titleRu}
+		>
+			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/10 bg-[#0e141a]">
+				<span className="text-xs font-semibold text-slate-100 truncate">{frame.titleRu}</span>
+				<span className="font-mono text-[11px] font-semibold text-teal-400 shrink-0">
+					{frame.orientation.sideBadgeRu}
+				</span>
+			</div>
+
+			<div className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden bg-black p-2">
+				<canvas
+					ref={canvasRef}
+					width={frame.widthPx}
+					height={frame.heightPx}
+					style={{ transform: zoom !== 1 ? `scale(${zoom})` : undefined }}
+					className="w-auto h-full max-w-full max-h-full object-contain transition-transform duration-150"
+					data-testid={`cbct-trg-canvas-${frame.view}`}
+				/>
+
+				<span className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+					{frame.orientation.top}
+				</span>
+				<span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+					{frame.orientation.bottom}
+				</span>
+				<span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+					{frame.orientation.left}
+				</span>
+				<span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-slate-950/75 font-mono text-[10px] font-semibold text-slate-200">
+					{frame.orientation.right}
+				</span>
+
+				{frame.scaleBar.lengthMm > 0 && (
+					<div
+						className="pointer-events-none absolute right-3 bottom-3 flex flex-col items-center gap-0.5"
+						style={{ width: `${scaleWidthPct.toFixed(1)}%`, minWidth: "42px" }}
+						data-testid={`cbct-trg-scale-bar-${frame.view}`}
+					>
+						<span className="font-mono text-[10px] font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] whitespace-nowrap">
+							{frame.scaleBar.labelRu}
+						</span>
+						<div className="w-full h-1.5 border-x border-b-2 border-white shadow-[0_1px_2px_rgba(0,0,0,0.85)]" />
+					</div>
+				)}
+			</div>
+
+			<div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1 border-t border-white/10 bg-[#0b1015] text-[11px] text-slate-400">
+				<span className="truncate">{frame.slabRangeLabelRu}</span>
+				<span className="font-mono shrink-0">
+					{formatRuNumber(frame.physicalWidthMm, 0)}×{formatRuNumber(frame.physicalHeightMm, 0)} мм
+				</span>
+			</div>
+		</section>
+	);
+};
+
+export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
+	volume,
+	patientDisplayName = "",
+	initialDisplayMode = "dual",
+	onOpenCephalometry,
+}) => {
+	const [displayMode, setDisplayMode] = useState<TrgDisplayMode>(initialDisplayMode);
+	const [tiltDeg, setTiltDeg] = useState<number>(0);
+	const [density, setDensity] = useState<number>(1.0);
+	const [gamma, setGamma] = useState<number>(1.0);
+	const [zoom, setZoom] = useState<number>(1.0);
+	const [realignNonce, setRealignNonce] = useState<number>(0);
+	const [noticeRu, setNoticeRu] = useState<string | null>(null);
+
+	const hasVolume = isValidTrgVolume(volume);
+
+	const alignment = useMemo(() => {
+		// realignNonce позволяет пользователю явно перезапустить выравнивание
+		void realignNonce;
+		return alignTrgHeadMidline(volume);
+	}, [volume, realignNonce]);
+
+	const fovEval = useMemo(() => evaluateTrgFov(volume), [volume]);
+
+	const activeViews: readonly TrgViewId[] = useMemo(() => {
+		if (displayMode === "dual") return ["right", "left"];
+		return [displayMode];
+	}, [displayMode]);
+
+	const rightFrame = useMemo(() => {
+		if (!hasVolume || !volume) return null;
+		if (!activeViews.includes("right")) return null;
+		return buildCbctTrgProjection(volume, {
+			view: "right",
+			midlineXMm: alignment.midlineXMm,
+			yawDeg: alignment.yawDeg,
+			rollDeg: alignment.rollDeg,
+			tiltDeg,
+			density,
+			gamma,
+		});
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+
+	const leftFrame = useMemo(() => {
+		if (!hasVolume || !volume) return null;
+		if (!activeViews.includes("left")) return null;
+		return buildCbctTrgProjection(volume, {
+			view: "left",
+			midlineXMm: alignment.midlineXMm,
+			yawDeg: alignment.yawDeg,
+			rollDeg: alignment.rollDeg,
+			tiltDeg,
+			density,
+			gamma,
+		});
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+
+	const apFrame = useMemo(() => {
+		if (!hasVolume || !volume) return null;
+		if (!activeViews.includes("ap")) return null;
+		return buildCbctTrgProjection(volume, {
+			view: "ap",
+			midlineXMm: alignment.midlineXMm,
+			yawDeg: alignment.yawDeg,
+			rollDeg: alignment.rollDeg,
+			tiltDeg,
+			density,
+			gamma,
+		});
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+
+	const handleAutoDensity = useCallback(() => {
+		const targetView: TrgViewId = displayMode === "left" ? "left" : displayMode === "ap" ? "ap" : "right";
+		const res = computeTrgAutoDensity(volume, {
+			view: targetView,
+			midlineXMm: alignment.midlineXMm,
+			tiltDeg,
+			yawDeg: alignment.yawDeg,
+			rollDeg: alignment.rollDeg,
+		});
+		setDensity(res.density);
+		setGamma(res.gamma);
+		setNoticeRu(res.summaryRu);
+	}, [volume, displayMode, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg]);
+
+	const handleFit = useCallback(() => {
+		setZoom(1.0);
+		setTiltDeg(0);
+		setNoticeRu("Масштаб и наклон сброшены.");
+	}, []);
+
+	const handleRealign = useCallback(() => {
+		setRealignNonce((n) => n + 1);
+		setTiltDeg(0);
+		setNoticeRu("Положение головы пересчитано по средней линии.");
+	}, []);
+
+	const handleOpenCeph = useCallback(() => {
+		if (!hasVolume || !volume || !onOpenCephalometry) return;
+		const preferredView: TrgViewId = displayMode === "left" ? "left" : displayMode === "ap" ? "ap" : "right";
+		const frame =
+			preferredView === "right"
+				? rightFrame
+				: preferredView === "left"
+					? leftFrame
+					: apFrame;
+		const built = frame ?? buildCbctTrgProjection(volume, {
+			view: preferredView,
+			midlineXMm: alignment.midlineXMm,
+			yawDeg: alignment.yawDeg,
+			rollDeg: alignment.rollDeg,
+			tiltDeg,
+			density,
+			gamma,
+		});
+		const dataUrl = encodeTrgFrameToPngDataUrl(built);
+		if (!built || !dataUrl) {
+			setNoticeRu("Не удалось подготовить снимок для цефалометрии. Повторите попытку.");
+			return;
+		}
+		onOpenCephalometry({
+			imageUrl: dataUrl,
+			scaleMmPerPixel: built.scaleMmPerPixelX,
+			view: built.view,
+		});
+	}, [hasVolume, volume, onOpenCephalometry, displayMode, rightFrame, leftFrame, apFrame, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+
+	const handlePrintReport = useCallback(() => {
+		if (!hasVolume || !volume) {
+			setNoticeRu("Сначала загрузите снимок КТ, чтобы сформировать отчёт ТРГ.");
+			return;
+		}
+		const targetViews: readonly TrgViewId[] = displayMode === "dual" ? ["right", "left", "ap"] : [displayMode];
+		const entries: TrgReportFrameEntry[] = [];
+		for (const v of targetViews) {
+			const existing = v === "right" ? rightFrame : v === "left" ? leftFrame : apFrame;
+			const frame = existing ?? buildCbctTrgProjection(volume, {
+				view: v,
+				midlineXMm: alignment.midlineXMm,
+				yawDeg: alignment.yawDeg,
+				rollDeg: alignment.rollDeg,
+				tiltDeg,
+				density,
+				gamma,
+			});
+			const dataUrl = encodeTrgFrameToPngDataUrl(frame);
+			if (frame && dataUrl) {
+				entries.push({
+					titleRu: frame.titleRu,
+					dataUrl,
+					scaleLabelRu: frame.scaleBar.labelRu,
+					scaleBarWidthPercent: (frame.scaleBar.lengthPx / Math.max(1, frame.widthPx)) * 100,
+					slabRangeLabelRu: frame.slabRangeLabelRu,
+					sideBadgeRu: frame.orientation.sideBadgeRu,
+				});
+			}
+		}
+		const result = printTrgReportA4({
+			patientName: patientDisplayName,
+			halfDiscrepancyMm: alignment.halfDiscrepancyMm,
+			yawDeg: alignment.yawDeg,
+			rollDeg: alignment.rollDeg,
+			tiltDeg,
+			density,
+			fovNoteRu: fovEval?.isLimited ? fovEval.bannerRu : null,
+			frames: entries,
+		});
+		setNoticeRu(result.messageRu);
+	}, [hasVolume, volume, displayMode, rightFrame, leftFrame, apFrame, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, alignment.halfDiscrepancyMm, tiltDeg, density, gamma, patientDisplayName, fovEval]);
+
+	if (!hasVolume) {
+		return (
+			<div
+				className="flex-1 flex flex-col items-center justify-center bg-[#0b0f12] text-slate-200 p-6 text-center gap-2"
+				data-testid="cbct-workspace-trg-empty"
+			>
+				<Crosshair className="w-8 h-8 text-teal-400" />
+				<h3 className="text-sm font-semibold">ТРГ из КТ пока недоступна</h3>
+				<p className="text-xs text-slate-400 max-w-sm">
+					Загрузите исследование КЛКТ, чтобы построить боковые и прямую проекции черепа с калиброванной линейкой 10 мм.
+				</p>
+			</div>
+		);
+	}
+
+	return (
+		<div
+			className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 w-full h-full bg-[#0b0f12] text-slate-100 overflow-x-clip overflow-y-auto md:overflow-hidden"
+			data-testid="cbct-workspace-trg-root"
+		>
+			{/* Левая основная зона проекций (>= 70% ширины на ПК) */}
+			<div className="flex-1 flex flex-col min-w-0 min-h-0 p-2 gap-2">
+				<div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+					<div data-testid="cbct-trg-mode-segmented" className="max-w-full overflow-x-auto">
+						<DenteSegmented
+							options={DISPLAY_MODES}
+							value={displayMode}
+							onChange={setDisplayMode}
+							size="sm"
+							ariaLabel="Режим проекции ТРГ"
+						/>
+					</div>
+
+					<span className="text-[11px] text-slate-400 hidden sm:inline">
+						Ортографическая суммарная проекция с выделением контуров кости
+					</span>
+				</div>
+
+				{fovEval?.isLimited && fovEval.bannerRu && (
+					<div
+						role="status"
+						data-testid="cbct-trg-fov-warning"
+						className="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-950/35 text-xs text-amber-200"
+					>
+						<AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+						<span>{fovEval.bannerRu}</span>
+					</div>
+				)}
+
+				<div
+					className={`flex-1 min-h-0 grid gap-2 ${
+						displayMode === "dual" ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"
+					}`}
+				>
+					{displayMode === "dual" && (
+						<>
+							<TrgCanvasViewport frame={rightFrame} zoom={zoom} />
+							<TrgCanvasViewport frame={leftFrame} zoom={zoom} />
+						</>
+					)}
+					{displayMode === "right" && <TrgCanvasViewport frame={rightFrame} zoom={zoom} />}
+					{displayMode === "left" && <TrgCanvasViewport frame={leftFrame} zoom={zoom} />}
+					{displayMode === "ap" && <TrgCanvasViewport frame={apFrame} zoom={zoom} />}
+				</div>
+			</div>
+
+			{/* Правая панель управления (<= 300px, спокойный клинический русский без дев-сленга) */}
+			<aside
+				className="w-full md:w-[292px] shrink-0 flex flex-col border-t md:border-t-0 md:border-l border-[var(--line)] bg-[var(--paper-strong)] overflow-y-auto"
+				data-testid="cbct-trg-control-panel"
+			>
+				<div className="p-3 flex flex-col gap-3 flex-1">
+					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 flex flex-col gap-2">
+						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+							<Crosshair className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<span>Положение головы</span>
+						</div>
+						<div
+							className="text-xs text-[var(--ink-2)] leading-relaxed"
+							data-testid="cbct-trg-alignment-summary"
+						>
+							{alignment.summaryRu}
+						</div>
+						{alignment.ok && (
+							<div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+								<div className="rounded-md bg-[var(--paper-soft)] border border-[var(--line)] px-2 py-1 text-center">
+									<div className="text-[var(--ink-muted)] font-sans text-[10px]">Разброс</div>
+									<div className="font-semibold text-[var(--ink)]">{formatRuNumber(alignment.halfDiscrepancyMm, 1)} мм</div>
+								</div>
+								<div className="rounded-md bg-[var(--paper-soft)] border border-[var(--line)] px-2 py-1 text-center">
+									<div className="text-[var(--ink-muted)] font-sans text-[10px]">Поворот</div>
+									<div className="font-semibold text-[var(--ink)]">{formatRuNumber(alignment.yawDeg, 1)}°</div>
+								</div>
+								<div className="rounded-md bg-[var(--paper-soft)] border border-[var(--line)] px-2 py-1 text-center">
+									<div className="text-[var(--ink-muted)] font-sans text-[10px]">Крен</div>
+									<div className="font-semibold text-[var(--ink)]">{formatRuNumber(alignment.rollDeg, 1)}°</div>
+								</div>
+							</div>
+						)}
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={handleRealign}
+							data-testid="cbct-trg-realign-btn"
+							className="w-full h-9 max-md:min-h-[44px] max-md:h-11"
+							leftIcon={<RotateCcw className="w-4 h-4 shrink-0" />}
+						>
+							<span>Выровнять заново</span>
+						</DenteButton>
+					</div>
+
+					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 flex flex-col gap-3">
+						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+							<SlidersHorizontal className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+							<span>Настройка снимка</span>
+						</div>
+
+						<div className="flex flex-col gap-1">
+							<div className="flex items-center justify-between text-xs">
+								<span className="text-[var(--ink-2)]">Наклон</span>
+								<span className="font-mono text-[var(--ink)]">{formatRuNumber(tiltDeg, 1)}°</span>
+							</div>
+							<DenteSlider
+								min={-20}
+								max={20}
+								step={0.5}
+								value={tiltDeg}
+								onChange={(v) => setTiltDeg(v)}
+								ariaLabel="Наклон проекции ТРГ"
+								testId="cbct-trg-tilt-slider"
+							/>
+						</div>
+
+						<div className="flex flex-col gap-1">
+							<div className="flex items-center justify-between text-xs">
+								<span className="text-[var(--ink-2)]">Плотность</span>
+								<span className="font-mono text-[var(--ink)]">{formatRuNumber(density, 2)}</span>
+							</div>
+							<DenteSlider
+								min={0.3}
+								max={2.4}
+								step={0.05}
+								value={density}
+								onChange={(v) => setDensity(v)}
+								ariaLabel="Плотность проекции ТРГ"
+								testId="cbct-trg-density-slider"
+							/>
+						</div>
+
+						<div className="grid grid-cols-2 gap-2">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={handleAutoDensity}
+								data-testid="cbct-trg-auto-density-btn"
+								className="h-9 max-md:min-h-[44px] max-md:h-11"
+								leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
+							>
+								<span>Автоплотность</span>
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={handleFit}
+								data-testid="cbct-trg-fit-btn"
+								className="h-9 max-md:min-h-[44px] max-md:h-11"
+								leftIcon={<Maximize2 className="w-4 h-4 shrink-0" />}
+							>
+								<span>Вписать</span>
+							</DenteButton>
+						</div>
+					</div>
+
+					{noticeRu && (
+						<div
+							role="status"
+							data-testid="cbct-trg-notice"
+							className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-2 text-xs text-[var(--ink-2)]"
+						>
+							{noticeRu}
+						</div>
+					)}
+				</div>
+
+				<div className="p-3 border-t border-[var(--line)] bg-[var(--paper-strong)] flex flex-col gap-2 shrink-0">
+					{onOpenCephalometry && (
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="md"
+							onClick={handleOpenCeph}
+							data-testid="cbct-trg-open-ceph-btn"
+							className="w-full h-9 max-md:min-h-[44px] max-md:h-11"
+						>
+							<span>Открыть расчёт ТРГ</span>
+						</DenteButton>
+					)}
+					<DenteButton
+						type="button"
+						variant={onOpenCephalometry ? "secondary" : "primary"}
+						size="md"
+						onClick={handlePrintReport}
+						data-testid="cbct-trg-print-report-btn"
+						className="w-full h-9 max-md:min-h-[44px] max-md:h-11"
+						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+					>
+						<span>Печать отчёта ТРГ</span>
+					</DenteButton>
+				</div>
+			</aside>
+		</div>
+	);
+};

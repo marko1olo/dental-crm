@@ -18,6 +18,8 @@ import { CbctRightSidebar } from "./mpr/CbctRightSidebar";
 import { CbctMprViewportsGrid } from "./mpr/CbctMprViewportsGrid";
 import { RadiologyConsultationSplit } from "./RadiologyConsultationSplit";
 import { DentalLabStudioModal } from "../lab/DentalLabStudioModal";
+import { lazyWithRetry } from "../../lib/lazyWithRetry";
+const LazyCephalometricAnalysisModal = lazyWithRetry(() => import("./CephalometricAnalysisModal"));
 import { DenteButton } from "../ui";
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import type { RadiologyStudy } from "./types.js";
@@ -25,6 +27,7 @@ import { useCbctStudioModalState } from "./studioModal/useCbctStudioModalState";
 import { useCbctStudioController } from "./studioModal/useCbctStudioController";
 import { useCbctDicomLoader } from "./mpr/useCbctDicomLoader";
 import { CbctEmptyVolumeDropzone } from "./mpr/CbctEmptyVolumeDropzone";
+import { resolveValidTrgScaleMmPerPixel } from "./cephModal/trgImageCalibration";
 import {
 	sliceStlMeshOnMprPlane,
 	type RegisteredStlMeshOverlay,
@@ -56,8 +59,54 @@ export function formatCbctMobileBottomBarSummary(params: {
 	readonly selectedLengthMm: number;
 	readonly displayBoneClass: string;
 	readonly displayTorque: string;
+	readonly volumeDimensions?: { readonly width: number; readonly height: number; readonly depth: number } | null | undefined;
+	readonly volumeSpacingMm?: { readonly x: number; readonly y: number; readonly z: number } | null | undefined;
+	readonly physicalSizeMm?: { readonly x: number; readonly y: number; readonly z: number } | null | undefined;
+	readonly crosshairZMm?: number | null | undefined;
+	readonly cursorHu?: number | null | undefined;
 }): CbctMobileBottomBarSummary {
 	const toothFdi = params.activeToothFdi?.trim() ?? "";
+	const dims = params.volumeDimensions;
+	const spacing = params.volumeSpacingMm;
+	const phys = params.physicalSizeMm;
+	const dimsLabel =
+		dims && spacing
+			? `${Math.round(dims.width)}×${Math.round(dims.height)}×${Math.round(dims.depth)} · ${spacing.z.toFixed(2).replace(".", ",")} мм`
+			: null;
+	const physLabel = phys
+		? `${Math.round(phys.x)}×${Math.round(phys.y)}×${Math.round(phys.z)} мм`
+		: null;
+
+	if (params.studioMode === "diagnostic") {
+		const zMm = params.crosshairZMm;
+		const zLabel =
+			typeof zMm === "number" && Number.isFinite(zMm)
+				? `MPR 3D · z ${(Math.abs(zMm) < 0.05 ? 0 : zMm).toFixed(1).replace(".", ",")} мм`
+				: "Обзор КЛКТ";
+		const huLabel =
+			typeof params.cursorHu === "number" && Number.isFinite(params.cursorHu)
+				? `Плотность ${Math.round(params.cursorHu)} HU`
+				: (dimsLabel ?? "Аксиальный, корональный, сагиттальный");
+		return {
+			primaryLabel: zLabel,
+			secondaryLabel: huLabel,
+		};
+	}
+
+	if (params.studioMode === "panoramic") {
+		return {
+			primaryLabel: "Панорама",
+			secondaryLabel: physLabel ?? dimsLabel ?? "Кривая зубной дуги",
+		};
+	}
+
+	if (params.studioMode === "volume3d") {
+		return {
+			primaryLabel: "3D-объём",
+			secondaryLabel: physLabel ?? dimsLabel ?? "Трёхмерная реконструкция",
+		};
+	}
+
 	const boneSummary =
 		params.displayBoneClass && params.displayBoneClass !== "—" && params.displayBoneClass !== "unmeasured"
 			? params.displayBoneClass
@@ -139,6 +188,11 @@ export const CbctMprImplantStudioModal: React.FC<
 	const { handleSelectStudioMode } = ctrl;
 	const [isHelpOpen, setIsHelpOpen] = useState(false);
 	const [stlOverlay, setStlOverlay] = useState<RegisteredStlMeshOverlay | null>(null);
+	const [cephLaunchPayload, setCephLaunchPayload] = useState<{
+		readonly imageUrl: string;
+		readonly scaleMmPerPixel: number;
+		readonly view: "right" | "left" | "ap";
+	} | null>(null);
 
 	const renderViewportOverlaysWithStl = (viewport: Parameters<typeof ctrl.renderViewportOverlays>[0]) => {
 		const baseOverlay = ctrl.renderViewportOverlays(viewport);
@@ -331,6 +385,7 @@ export const CbctMprImplantStudioModal: React.FC<
 				/>
 
 				<main className="flex-1 flex min-h-0 w-full overflow-hidden relative">
+					{studioMode !== "trg" && (
 					<CbctLeftToolDock
 						activeTool={state.activeTool}
 						onSelectTool={state.setActiveTool}
@@ -372,6 +427,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						}}
 						onAutoDetectArch={ctrl.handleAutoDetectArch}
 					/>
+					)}
 
 					<CbctMprViewportsGrid
 						isSidebarOpen={state.isSidebarOpen}
@@ -389,6 +445,8 @@ export const CbctMprImplantStudioModal: React.FC<
 								handleSelectStudioMode("endo");
 							} else if (tab === "volume3d" && studioMode !== "volume3d") {
 								handleSelectStudioMode("volume3d");
+							} else if (tab === "trg" && studioMode !== "trg") {
+								handleSelectStudioMode("trg");
 							} else if ((tab === "axial" || tab === "coronal" || tab === "sagittal") && studioMode !== "diagnostic" && studioMode !== "endo") {
 								handleSelectStudioMode("diagnostic");
 								state.setMobileActiveTab(tab);
@@ -516,8 +574,10 @@ export const CbctMprImplantStudioModal: React.FC<
 						panoTroughPreset={state.panoTroughPreset}
 						onSelectPanoTroughPreset={state.selectPanoTroughPreset}
 						implantAxisProControls={implantAxisProControls}
+						onOpenCephalometry={(payload) => setCephLaunchPayload(payload)}
 					/>
 
+					{studioMode !== "trg" && (
 					<CbctRightSidebar
 						isSidebarOpen={state.isSidebarOpen}
 						setIsSidebarOpen={state.setIsSidebarOpen}
@@ -596,14 +656,19 @@ export const CbctMprImplantStudioModal: React.FC<
 						onChangeCrosshairMm={state.setCrosshairMm}
 						onStlOverlayReady={setStlOverlay}
 					/>
+					)}
 				</main>
 
-				{shouldRenderCbctMobileBottomBar(state.volume, state.loadedSliceCount) && (
+				{studioMode !== "trg" && shouldRenderCbctMobileBottomBar(state.volume, state.loadedSliceCount) && (
 					<div
 						className="md:hidden shrink-0 px-3 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-[var(--line)] bg-[var(--paper-strong)] flex flex-col gap-2"
 						data-testid="cbct-mobile-bottom-bar"
 					>
 						{(() => {
+							const cursorHu =
+								state.volume && !state.volume.isDisposed
+									? sampleCbctCursorHU(state.crosshairMm, state.volume)
+									: null;
 							const summary = formatCbctMobileBottomBarSummary({
 								studioMode,
 								activeToothFdi: state.activeCrossSection?.nearestToothFdi,
@@ -612,6 +677,11 @@ export const CbctMprImplantStudioModal: React.FC<
 								selectedLengthMm: state.selectedLengthMm,
 								displayBoneClass: state.displayBoneClass,
 								displayTorque: state.displayTorque,
+								volumeDimensions: state.volume?.dimensions ?? null,
+								volumeSpacingMm: state.volume?.spacingMm ?? null,
+								physicalSizeMm: state.volume?.physicalSizeMm ?? null,
+								crosshairZMm: state.volume && !state.volume.isDisposed ? state.crosshairMm.z : null,
+								cursorHu,
 							});
 							return (
 								<div className="min-w-0 flex items-center justify-between gap-2 leading-tight">
@@ -639,11 +709,11 @@ export const CbctMprImplantStudioModal: React.FC<
 								type="button"
 								variant={!state.isSidebarOpen ? "primary" : "secondary"}
 								size="sm"
-								onClick={studioMode === "endo" ? ctrl.handleExportToEmr : (ctrl.handleExportCbctToFinance ?? ctrl.handleExportToPlan)}
+								onClick={studioMode === "implant" ? (ctrl.handleExportCbctToFinance ?? ctrl.handleExportToPlan) : ctrl.handleExportToEmr}
 								className="flex-1 [&.dente-ui-btn]:h-[52px] [&.dente-ui-btn]:min-h-[52px] [&.dente-ui-btn]:px-4 [&.dente-ui-btn]:text-sm [&.dente-ui-btn]:font-semibold"
 								data-testid="cbct-mobile-save-btn"
 							>
-								<span>{studioMode === "endo" ? "В карту" : "В смету"}</span>
+								<span>{studioMode === "implant" ? "В смету" : "В карту"}</span>
 							</DenteButton>
 						</div>
 					</div>
@@ -675,6 +745,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						(state.studioMode !== "panoramic" &&
 							state.studioMode !== "implant" &&
 							state.studioMode !== "endo" &&
+							state.studioMode !== "trg" &&
 							(state.activeViewport === "panoramic" || state.maximizedViewport === "panoramic"))
 					}
 				/>
@@ -703,6 +774,20 @@ export const CbctMprImplantStudioModal: React.FC<
 							onInsertProtocol={(note) => { effectiveApplyToDiary?.(note); }}
 						/>
 					</div>
+				)}
+
+				{cephLaunchPayload && (
+					<React.Suspense fallback={null}>
+						<LazyCephalometricAnalysisModal
+							isOpen={true}
+							onClose={() => setCephLaunchPayload(null)}
+							patientId={patientId ?? undefined}
+							patientName={patientName || state.patientDisplayName}
+							initialImageUrl={cephLaunchPayload.imageUrl}
+							initialScaleMmPerPixel={resolveValidTrgScaleMmPerPixel(cephLaunchPayload.scaleMmPerPixel)}
+							initialImageSide={cephLaunchPayload.view}
+						/>
+					</React.Suspense>
 				)}
 			</div>
 		</div>

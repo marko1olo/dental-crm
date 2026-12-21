@@ -42,6 +42,21 @@ import type {
 	CephMobileViewId,
 } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { resolveValidTrgScaleMmPerPixel } from "./trgImageCalibration";
+
+function resolveInitialCephScale(
+	explicitScale: number | undefined,
+	explicitImageUrl: string | undefined,
+	savedStudy: ReturnType<typeof loadLatestCephalometricStudy>,
+): number | undefined {
+	const validExplicit = resolveValidTrgScaleMmPerPixel(explicitScale);
+	if (validExplicit !== undefined) return validExplicit;
+	// Never inherit a previous study's scale onto a different uncalibrated image.
+	if (explicitImageUrl && explicitImageUrl !== savedStudy?.imageUrl) {
+		return undefined;
+	}
+	return resolveValidTrgScaleMmPerPixel(savedStudy?.scaleMmPerPixel);
+}
 
 export function useCephLandmarks({
 	isOpen,
@@ -49,6 +64,7 @@ export function useCephLandmarks({
 	patientId,
 	patientName,
 	initialImageUrl,
+	initialScaleMmPerPixel,
 	initialTab,
 	onInsertToProtocol,
 	onApplyAnalysis,
@@ -91,8 +107,9 @@ export function useCephLandmarks({
 	const [showPolygon, setShowPolygon] = useState<boolean>(true);
 	const [showPlanes, setShowPlanes] = useState<boolean>(true);
 	const [showLabels, setShowLabels] = useState<boolean>(true);
-	const [scaleMmPerPixel, setScaleMmPerPixel] = useState<number>(
-		() => latestSavedStudy?.scaleMmPerPixel ?? 0.15,
+	const validInitialScale = resolveValidTrgScaleMmPerPixel(initialScaleMmPerPixel);
+	const [scaleMmPerPixel, setScaleMmPerPixel] = useState<number | undefined>(() =>
+		resolveInitialCephScale(initialScaleMmPerPixel, initialImageUrl, latestSavedStudy),
 	);
 	const [isVoiceListening, setIsVoiceListening] = useState<boolean>(false);
 	const [voiceInterimText, setVoiceInterimText] = useState<string>("");
@@ -120,26 +137,47 @@ export function useCephLandmarks({
 			if (serverLandmarks && Object.keys(serverLandmarks).length > 0) {
 				setLandmarks((prev) => (Object.keys(prev).length === 0 ? serverLandmarks : prev));
 			}
-			if (serverStudy.scaleMmPerPixel) {
-				setScaleMmPerPixel(serverStudy.scaleMmPerPixel);
+			const serverScale = resolveValidTrgScaleMmPerPixel(serverStudy.scaleMmPerPixel);
+			const canApplyServerScale =
+				validInitialScale === undefined &&
+				(!initialImageUrl || serverStudy.imageUrl === initialImageUrl);
+			if (canApplyServerScale && serverScale !== undefined) {
+				setScaleMmPerPixel(serverScale);
 			}
 		});
 		return () => {
 			isCancelled = true;
 		};
-	}, [patientId, isOpen, imageUrl]);
+	}, [patientId, isOpen, imageUrl, initialImageUrl, validInitialScale]);
 
-	// DEF-ORTHO-SEV1-04 (Мандаты 8zq, 8bn): Сброс и перезагрузка состояния при смене patientId
+	// DEF-ORTHO-SEV1-04 (Мандаты 8zq, 8bn): Сброс и перезагрузка состояния при смене patientId / снимка / калибровки
 	const lastPatientIdRef = useRef<string | undefined>(patientId);
+	const lastInitialImageUrlRef = useRef<string | undefined>(initialImageUrl);
+	const lastInitialScaleRef = useRef<number | undefined>(validInitialScale);
 	useEffect(() => {
-		if (lastPatientIdRef.current !== patientId) {
-			lastPatientIdRef.current = patientId;
+		const patientChanged = lastPatientIdRef.current !== patientId;
+		const imageChanged = lastInitialImageUrlRef.current !== initialImageUrl;
+		const scaleChanged = lastInitialScaleRef.current !== validInitialScale;
+		if (!patientChanged && !imageChanged && !scaleChanged) return;
+
+		lastPatientIdRef.current = patientId;
+		lastInitialImageUrlRef.current = initialImageUrl;
+		lastInitialScaleRef.current = validInitialScale;
+
+		if (patientChanged) {
 			const localStudy = patientId ? loadLatestCephalometricStudy(patientId) : null;
 			setImageUrl(initialImageUrl ?? localStudy?.imageUrl ?? null);
 			setLandmarks(localStudy?.landmarks ?? {});
-			setScaleMmPerPixel(localStudy?.scaleMmPerPixel ?? 0.15);
+			setScaleMmPerPixel(resolveInitialCephScale(initialScaleMmPerPixel, initialImageUrl, localStudy));
+			return;
 		}
-	}, [patientId, initialImageUrl]);
+		if (imageChanged) {
+			setImageUrl(initialImageUrl ?? latestSavedStudy?.imageUrl ?? null);
+		}
+		if (imageChanged || scaleChanged) {
+			setScaleMmPerPixel(resolveInitialCephScale(initialScaleMmPerPixel, initialImageUrl, latestSavedStudy));
+		}
+	}, [patientId, initialImageUrl, initialScaleMmPerPixel, validInitialScale, latestSavedStudy]);
 
 	const [aiBackendPref, setAiBackendPref] = useState<CephAiBackendPreference>("auto");
 	const [isAiInferring, setIsAiInferring] = useState<boolean>(false);
@@ -216,7 +254,10 @@ export function useCephLandmarks({
 		}
 	}, [imageUrl, aiBackendPref, patientId]);
 
-	const analysis = useMemo(() => calculateCephalometrics(landmarks, scaleMmPerPixel), [landmarks, scaleMmPerPixel]);
+	const analysis = useMemo(
+		() => calculateCephalometrics(landmarks, resolveValidTrgScaleMmPerPixel(scaleMmPerPixel) ?? 0),
+		[landmarks, scaleMmPerPixel],
+	);
 	const activeLm = useMemo(() => (activeTargetKey ? CEPHALOMETRIC_LANDMARKS.find((l) => l.key === activeTargetKey) ?? null : null), [activeTargetKey]);
 	const isAllPlaced = analysis.placedCount === CEPHALOMETRIC_LANDMARKS.length;
 	const placedPercent = Math.round((analysis.placedCount / analysis.totalCount) * 100);
@@ -334,7 +375,7 @@ export function useCephLandmarks({
 				patientName,
 				imageUrl,
 				landmarks,
-				scaleMmPerPixel,
+				...(scaleMmPerPixel !== undefined ? { scaleMmPerPixel } : {}),
 				analysis,
 				source: aiStats ? "ai" : "manual",
 				backendUsed: aiStats?.isCalibratedFallback ? "Калиброванный шаблон" : aiBackendLabel,
@@ -375,7 +416,7 @@ export function useCephLandmarks({
 				patientName,
 				imageUrl,
 				landmarks,
-				scaleMmPerPixel,
+				...(scaleMmPerPixel !== undefined ? { scaleMmPerPixel } : {}),
 				analysis,
 				source: aiStats ? "ai" : "manual",
 				backendUsed: aiStats?.isCalibratedFallback ? "Калиброванный шаблон" : aiBackendLabel,
@@ -470,8 +511,9 @@ export function useCephLandmarks({
 					}
 				}
 				const rawScale = "scaleMmPerPixel" in msg.payload ? msg.payload.scaleMmPerPixel : undefined;
-				if (typeof rawScale === "number" && Number.isFinite(rawScale) && rawScale > 0) {
-					setScaleMmPerPixel(rawScale);
+				const validSyncScale = typeof rawScale === "number" ? resolveValidTrgScaleMmPerPixel(rawScale) : undefined;
+				if (validSyncScale !== undefined) {
+					setScaleMmPerPixel(validSyncScale);
 				}
 			} else if (msg.type === "CEPH_INSERT_TO_PROTOCOL" && msg.payload && typeof msg.payload === "object") {
 				const protocolText = "protocolText" in msg.payload ? msg.payload.protocolText : undefined;

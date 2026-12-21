@@ -82,7 +82,8 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 		studioMode === "panoramic" ||
 		studioMode === "endo" ||
 		studioMode === "implant" ||
-		studioMode === "tmj";
+		studioMode === "tmj" ||
+		studioMode === "trg";
 	const displayPlaneName =
 		studioMode === "volume3d" || isVolume3DActive
 			? "3D Объём"
@@ -92,72 +93,36 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 					? "Эндодонтия"
 					: studioMode === "implant"
 						? "Имплантация · 4 среза"
-						: studioMode === "tmj"
-							? "ВНЧС"
-							: activeMeta.planeNameRu;
+						: studioMode === "trg"
+							? "ТРГ из КТ"
+							: studioMode === "tmj"
+								? "ВНЧС"
+								: activeMeta.planeNameRu;
 
 	return (
 		<>
-			{/* Bottom compact status bar: desktop only (32px clean, single ? Hotkeys trigger) */}
-			<footer
-				className="hidden md:flex h-8 min-h-[32px] px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[11px] text-[var(--ink-2)] select-none w-full min-w-0 max-w-full leading-none"
+			{/* Compact 24px corner trigger: 0px wasted full-width height; full telemetry lives inside ? modal */}
+			<div
+				className={`hidden md:inline-flex absolute bottom-2 ${studioMode === "trg" ? "left-2" : "left-[52px]"} z-20 h-6 min-h-[24px] max-h-[24px] px-2 rounded-lg bg-[var(--paper-strong)]/85 border border-[var(--line)] shadow-sm items-center gap-1.5 text-[11px] text-[var(--ink-2)] select-none whitespace-nowrap leading-none`}
 				data-testid="cbct-hotkeys-status-bar"
 			>
-				{/* Left: Active Viewport Indicator */}
-				<div className="flex items-center gap-1.5 shrink-0">
-					<span
-						className="w-1.5 h-1.5 rounded-full shrink-0"
-						style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
-					/>
-					<span className="font-semibold text-[var(--ink)]">{displayPlaneName}</span>
-				</div>
+				<span
+					className="w-1.5 h-1.5 rounded-full shrink-0"
+					style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
+				/>
+				<span className="font-medium text-[var(--ink)]">{displayPlaneName}</span>
 
-				{/* Center: Live CBCT volume metadata & cursor coordinates */}
-				{(volumeMetaText || cursorText) && (
-					<div className="hidden lg:flex items-center gap-3 min-w-0 font-mono text-[11px] text-[var(--ink-2)] whitespace-nowrap">
-						{cursorText && (
-							<span className="text-[var(--ink)]" data-testid="cbct-status-cursor-readout">
-								{cursorText}
-							</span>
-						)}
-						{volumeMetaText && (
-							<span className="hidden xl:inline text-[var(--ink-2)]" data-testid="cbct-status-volume-meta">
-								{volumeMetaText}
-							</span>
-						)}
-					</div>
-				)}
-
-				{/* Right: Panel toggle + Single ? Hotkeys popover trigger */}
-				<div className="flex items-center gap-1.5 shrink-0">
-					{onTogglePanel && (
-						<DenteButton
-							variant="ghost"
-							size="sm"
-							onClick={onTogglePanel}
-							style={{ paddingInline: 8 }}
-							className="hidden xl:inline-flex [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] border border-[var(--line)] text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
-							title="Скрыть или показать правую панель планирования (P)"
-							data-testid="cbct-status-bar-panel-btn"
-						>
-							<span>{isPanelOpen ? "Скрыть панель" : "Панель"}</span>
-						</DenteButton>
-					)}
-
-					<DenteButton
-						variant="ghost"
-						size="sm"
-						onClick={onToggleHelp}
-						style={{ paddingInline: 8 }}
-						className="[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] rounded bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-[11px] font-medium gap-1 whitespace-nowrap shrink-0"
-						title="Показать справку горячих клавиш (? / F1)"
-						data-testid="cbct-status-bar-help-btn"
-						leftIcon={<HelpCircle className="w-3 h-3 text-[var(--primary)] shrink-0" />}
-					>
-						<span>Справка</span>
-					</DenteButton>
-				</div>
-			</footer>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={onToggleHelp}
+					className="[&.dente-ui-btn]:h-5 [&.dente-ui-btn]:min-h-[20px] [&.dente-ui-btn]:w-5 [&.dente-ui-btn]:min-w-[20px] [&.dente-ui-btn]:p-0 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
+					title="Справка и данные снимка (? / F1)"
+					aria-label="Справка горячих клавиш и данные снимка"
+					data-testid="cbct-status-bar-help-btn"
+					leftIcon={<HelpCircle className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+				/>
+			</div>
 
 			<ResponsiveModalSurface
 				open={Boolean(isHelpOpen)}
@@ -172,6 +137,21 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 					</span>
 				}
 			>
+				{(volumeMetaText || cursorText) && (
+					<div className="mb-3 p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1 text-[11px]">
+						<span className="font-semibold text-[var(--primary)]">Параметры снимка</span>
+						{cursorText && (
+							<span className="font-mono text-[var(--ink)]" data-testid="cbct-status-cursor-readout">
+								{cursorText}
+							</span>
+						)}
+						{volumeMetaText && (
+							<span className="font-mono text-[var(--ink-2)]" data-testid="cbct-status-volume-meta">
+								{volumeMetaText}
+							</span>
+						)}
+					</div>
+				)}
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					{/* Section 1: Slices */}
 					<div className="p-2.5 rounded bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-2">

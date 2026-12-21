@@ -202,6 +202,18 @@ function resolvePixelSpacing(
 }
 
 /**
+ * Returns a positive finite mm/pixel scale or `undefined` (never fabricates defaults like 0.15 or 1.0).
+ */
+export function resolveValidTrgScaleMmPerPixel(
+	value: number | null | undefined,
+): number | undefined {
+	if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+		return undefined;
+	}
+	return value;
+}
+
+/**
  * Checks whether a 2D lateral/frontal image is suitable for cephalometric calibration and analysis.
  */
 export function validateTrgImageSuitability(input: TrgImageCandidate): TrgImageValidationResult {

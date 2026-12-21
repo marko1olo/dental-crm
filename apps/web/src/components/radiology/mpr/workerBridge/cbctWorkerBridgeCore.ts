@@ -45,6 +45,7 @@ export class CbctWorkerBridge {
 	private dispatchEngine: SliceDispatchEngine;
 
 	private initializedVolumeId: string | null = null;
+	private initializedProgressiveRevision: number | null = null;
 	private activeVolume: CbctVoxelVolume | null = null;
 	private nextRequestId = 0;
 	private latestRequestedId = 0;
@@ -95,18 +96,27 @@ export class CbctWorkerBridge {
 		return this.activeVolume?.id ?? null;
 	}
 
+	private isVolumeInitialized(volume: CbctVoxelVolume): boolean {
+		return (
+			this.initializedVolumeId === volume.id &&
+			this.initializedProgressiveRevision === (volume.progressiveRevision ?? null)
+		);
+	}
+
 	/**
 	 * Registers a CBCT volume with the worker pool. Broadcasts to all workers so each has volume cached in memory.
 	 */
 	public initVolume(volume: CbctVoxelVolume): void {
 		this.activeVolume = volume;
+		const progressiveRev = volume.progressiveRevision ?? null;
 
 		if (this.isFallbackMode()) {
 			this.initializedVolumeId = volume.id;
+			this.initializedProgressiveRevision = progressiveRev;
 			return;
 		}
 
-		if (this.initializedVolumeId === volume.id) {
+		if (this.isVolumeInitialized(volume)) {
 			return; // Volume already cached in worker memory
 		}
 
@@ -140,6 +150,7 @@ export class CbctWorkerBridge {
 
 		this.poolManager.broadcast(initMsg);
 		this.initializedVolumeId = volume.id;
+		this.initializedProgressiveRevision = progressiveRev;
 	}
 
 	/**
@@ -235,7 +246,7 @@ export class CbctWorkerBridge {
 			return Promise.resolve(syncExtractSingleSlice(params));
 		}
 
-		if (this.initializedVolumeId !== params.volume.id) {
+		if (!this.isVolumeInitialized(params.volume)) {
 			this.initVolume(params.volume);
 		}
 
@@ -311,7 +322,7 @@ export class CbctWorkerBridge {
 			return Promise.resolve(syncExtractAllPlanes(params));
 		}
 
-		if (this.initializedVolumeId !== params.volume.id) {
+		if (!this.isVolumeInitialized(params.volume)) {
 			this.initVolume(params.volume);
 		}
 
@@ -438,7 +449,7 @@ export class CbctWorkerBridge {
 			return Promise.resolve(syncExtractCrossSectionSeries(params));
 		}
 
-		if (this.initializedVolumeId !== params.volume.id) {
+		if (!this.isVolumeInitialized(params.volume)) {
 			this.initVolume(params.volume);
 		}
 
@@ -544,6 +555,7 @@ export class CbctWorkerBridge {
 	public dispose(): void {
 		this.poolManager.dispose(this.initializedVolumeId);
 		this.initializedVolumeId = null;
+		this.initializedProgressiveRevision = null;
 		this.activeVolume = null;
 
 		this.dispatchEngine.failAllPending("CbctWorkerBridge disposed.");

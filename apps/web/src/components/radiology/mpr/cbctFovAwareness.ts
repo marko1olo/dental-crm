@@ -321,12 +321,53 @@ export function formatSmallFovSummaryBanner(report: CbctFovReport | null | undef
 	if (report.limitedModuleLabelsRu.length > 0) {
 		const w = formatRuCompactDecimal(report.widthMm, 1);
 		const d = formatRuCompactDecimal(report.depthMm, 1);
+		const h = formatRuCompactDecimal(report.heightMm, 1);
 		if (report.limitedModuleLabelsRu.length === 1 && report.limitedModuleLabelsRu[0] === "ТРГ") {
-			parts.push(`Область КТ ${w}×${d} мм недостаточна для расчёта ТРГ.`);
+			const widthShort = report.widthMm < CBCT_FOV_THRESHOLDS_MM.cephMinWidthMm;
+			const heightShort = report.heightMm < CBCT_FOV_THRESHOLDS_MM.cephMinHeightMm;
+			if (heightShort && !widthShort) {
+				parts.push(
+					`Поле КТ ${w}×${d}×${h} мм: высота ниже ${CBCT_FOV_THRESHOLDS_MM.cephMinHeightMm} мм для полного ТРГ. Просмотр доступен.`,
+				);
+			} else if (widthShort && !heightShort) {
+				parts.push(
+					`Поле КТ ${w}×${d}×${h} мм: ширина ниже ${CBCT_FOV_THRESHOLDS_MM.cephMinWidthMm} мм для полного ТРГ. Просмотр доступен.`,
+				);
+			} else {
+				parts.push(
+					`Поле КТ ${w}×${d}×${h} мм: для полного ТРГ нужно от ${CBCT_FOV_THRESHOLDS_MM.cephMinWidthMm}×${CBCT_FOV_THRESHOLDS_MM.cephMinHeightMm} мм. Просмотр доступен.`,
+				);
+			}
 		} else {
-			parts.push(`Область КТ ${w}×${d} мм недостаточна для разделов: ${report.limitedModuleLabelsRu.join(", ")}.`);
+			parts.push(`Область КТ ${w}×${d}×${h} мм недостаточна для разделов: ${report.limitedModuleLabelsRu.join(", ")}.`);
 		}
 	}
+	if (report.voxel.warningRu) {
+		parts.push(report.voxel.warningRu);
+	}
+	return parts.length > 0 ? parts.join(" ") : null;
+}
+
+/**
+ * Returns a calm Russian warning ONLY when it applies to the active studio mode
+ * (or global voxel spacing). Prevents unrelated module warnings (e.g. TRG) from
+ * wasting vertical space on MPR 3D when the doctor has not opened that module.
+ */
+export function resolveContextualCbctFovBanner(
+	report: CbctFovReport | null | undefined,
+	studioMode: string | undefined,
+): string | null {
+	if (!report) return null;
+	const parts: string[] = [];
+	if (studioMode === "implant" && report.modules.implant.isSmallFov && report.modules.implant.warningRu) {
+		parts.push(report.modules.implant.warningRu);
+	} else if (studioMode === "panoramic" && report.modules.panoramic.isSmallFov && report.modules.panoramic.warningRu) {
+		parts.push(report.modules.panoramic.warningRu);
+	} else if (studioMode === "tmj" && report.modules.tmj.isSmallFov && report.modules.tmj.warningRu) {
+		parts.push(report.modules.tmj.warningRu);
+	}
+	// In "trg" mode CbctTrgFromCtWorkspace already renders cbct-trg-fov-warning with exact WxDxH.
+	// In "diagnostic", "endo", and "volume3d" modes only global coarse-voxel warnings apply (0px noise).
 	if (report.voxel.warningRu) {
 		parts.push(report.voxel.warningRu);
 	}

@@ -12,10 +12,14 @@ import {
 import type { HeroCardId } from "./types";
 import { DenteButton } from "../../ui";
 import { CephQualityAndWhatIfPanel } from "./CephQualityAndWhatIfPanel";
+import { BilateralCephTable } from "./BilateralCephTable";
+import type { BilateralCephLandmarkMap } from "./bilateralCephTableMath";
 
 export interface CephMeasurementTableProps {
 	readonly analysis: CephalometricAnalysisResult;
 	readonly landmarks: LandmarkMap;
+	readonly rightLandmarks?: BilateralCephLandmarkMap | undefined;
+	readonly leftLandmarks?: BilateralCephLandmarkMap | undefined;
 	readonly scaleMmPerPixel?: number | undefined;
 	readonly onApplyPreset: (preset: LandmarkMap, label: string) => void;
 	readonly onResetLandmarks: () => void;
@@ -25,6 +29,8 @@ export interface CephMeasurementTableProps {
 export function CephMeasurementTable({
 	analysis,
 	landmarks,
+	rightLandmarks,
+	leftLandmarks,
 	scaleMmPerPixel,
 	onApplyPreset,
 	onResetLandmarks,
@@ -100,6 +106,13 @@ export function CephMeasurementTable({
 
 			<CephQualityAndWhatIfPanel
 				landmarks={landmarks}
+				scaleMmPerPixel={scaleMmPerPixel}
+			/>
+
+			<BilateralCephTable
+				landmarks={landmarks}
+				rightLandmarks={rightLandmarks}
+				leftLandmarks={leftLandmarks}
 				scaleMmPerPixel={scaleMmPerPixel}
 			/>
 
