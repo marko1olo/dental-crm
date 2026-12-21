@@ -2,16 +2,22 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
 import {
+	ADAPTIVE_METAL_MAX_HU,
+	ADAPTIVE_METAL_MIN_HU,
+	DEFAULT_TOOTH_METAL_HU,
 	ORAXIS_TEETH_ANTHROPOMETRY_MM,
 	TOOTH_QA_LENGTH_MAX_RATIO,
 	TOOTH_QA_LENGTH_MIN_RATIO,
+	TOOTH_QA_LYING_TILT_DEG,
 	TOOTH_QA_OVERLAP_THRESHOLD,
 	TOOTH_QA_WIDTH_MAX_RATIO,
 	TOOTH_QA_WIDTH_MIN_RATIO,
 	checkSegmentedToothQuality,
+	classifySegmentedStructureKind,
 	computeToothMaskOverlapFraction,
 	getFdiToothExpectedDimensions,
 	jacobiEigenSymmetric3x3,
+	resolveAdaptiveMetalThresholdHu,
 	segmentAdjacentTeethWatershed,
 	segmentToothAndAxis,
 } from "../cbctToothAxisSegmentation";
@@ -401,5 +407,203 @@ describe("CBCT-W6C: 3D Tooth Axis Segmentation, Metal Exclusion & Watershed", ()
 		const dupB = [1, 1, 2, 2, 9, 9]; // unique size 3, shared {1, 2} => 2/3
 		assert.equal(computeToothMaskOverlapFraction(dupA, dupB), 2 / 3);
 		assert.equal(computeToothMaskOverlapFraction([1, 2], [1, 2, 3, 4]), 1);
+	});
+
+	it("resolves adaptive metal threshold via 2.2 × dentineHu with [1800, 4500] clamp and explicit override", () => {
+		assert.equal(ADAPTIVE_METAL_MIN_HU, 1800);
+		assert.equal(ADAPTIVE_METAL_MAX_HU, 4500);
+		assert.equal(resolveAdaptiveMetalThresholdHu(900), 1980);
+		assert.equal(resolveAdaptiveMetalThresholdHu(1500), 3300);
+		assert.equal(resolveAdaptiveMetalThresholdHu(500), 1800);
+		assert.equal(resolveAdaptiveMetalThresholdHu(2500), 4500);
+		// Explicit override always takes precedence (even outside clamp range)
+		assert.equal(resolveAdaptiveMetalThresholdHu(900, 2750), 2750);
+		assert.equal(resolveAdaptiveMetalThresholdHu(500, 1200), 1200);
+		// Invalid / absent dentineHu falls back cleanly to legacy 3000 HU
+		assert.equal(resolveAdaptiveMetalThresholdHu(undefined, undefined), DEFAULT_TOOTH_METAL_HU);
+		assert.equal(resolveAdaptiveMetalThresholdHu(null, Number.NaN), DEFAULT_TOOTH_METAL_HU);
+		assert.equal(resolveAdaptiveMetalThresholdHu(0), DEFAULT_TOOTH_METAL_HU);
+		assert.equal(resolveAdaptiveMetalThresholdHu(-600), DEFAULT_TOOTH_METAL_HU);
+
+		// Verify live wiring into segmentToothAndAxis: a 2200 HU crown is excluded when dentineHu=900 (threshold 1980 HU),
+		// yet treated as tooth tissue when dentineHu=1500 (threshold 3300 HU).
+		const origin = { x: -10, y: -8, z: -12 };
+		const vol = makeVolume(50, 40, 48, { x: 0.4, y: 0.4, z: 0.5 }, origin, (wx, wy, wz) => {
+			if (Math.abs(wz) <= 8.0 && Math.hypot(wx, wy) <= 2.2) return 1400;
+			if (wx >= 2.0 && wx <= 7.0 && Math.abs(wy) <= 2.4 && wz >= 2.0 && wz <= 8.0) return 2200;
+			return -200;
+		});
+		const lowDose = segmentToothAndAxis(vol, { x: 0, y: 0, z: 0 }, { dentineHu: 900 });
+		const overExposed = segmentToothAndAxis(vol, { x: 0, y: 0, z: 0 }, { dentineHu: 1500 });
+		assert.equal(lowDose.ok, true);
+		assert.equal(overExposed.ok, true);
+		if (!lowDose.ok || !overExposed.ok) return;
+		assert.equal(lowDose.hasMetalArtifact, true);
+		assert.equal(overExposed.hasMetalArtifact, false);
+		assert.ok(overExposed.voxelCount > lowDose.voxelCount * 1.3);
+	});
+
+	it("flags unusual tooth tilt > 50° against archNormal/expectedUpVector with zero noise for normal teeth", () => {
+		assert.equal(TOOTH_QA_LYING_TILT_DEG, 50);
+		const dims38 = getFdiToothExpectedDimensions(38);
+		assert.ok(dims38);
+
+		const rad62 = (62 * Math.PI) / 180;
+		const impactedAxis: Point3D = { x: Math.sin(rad62), y: 0, z: Math.cos(rad62) };
+		const impacted = checkSegmentedToothQuality(
+			{
+				lengthMm: dims38.wholeLengthMm,
+				widthMm: dims38.widthMdMm,
+				thicknessMm: dims38.depthBlMm,
+				longAxisUnit: impactedAxis,
+				elongationRatio: 2.3,
+			},
+			38,
+			{ archNormal: { x: 0, y: 0, z: 1 } },
+		);
+		assert.equal(impacted.status, "warning");
+		assert.deepEqual(impacted.flags, ["unusual_tilt"]);
+		assert.ok(impacted.tiltAngleDeg !== null && Math.abs(impacted.tiltAngleDeg - 62) < 0.05);
+		assert.ok(impacted.warningRu?.includes("Зуб лежит необычно"));
+
+		// Normal 12° tooth produces zero warnings
+		const rad12 = (12 * Math.PI) / 180;
+		const normal = checkSegmentedToothQuality(
+			{
+				lengthMm: dims38.wholeLengthMm,
+				widthMm: dims38.widthMdMm,
+				thicknessMm: dims38.depthBlMm,
+				longAxisUnit: { x: Math.sin(rad12), y: 0, z: Math.cos(rad12) },
+				elongationRatio: 2.4,
+			},
+			38,
+			{ expectedUpVector: { x: 0, y: 0, z: 1 } },
+		);
+		assert.equal(normal.status, "ok");
+		assert.deepEqual(normal.flags, []);
+		assert.equal(normal.warningsRu.length, 0);
+		assert.equal(normal.warningRu, null);
+
+		// Exact 50° boundary passes without warning; 50.1° warns; non-elongated blob (< 1.3) suppresses unstable PCA tilt
+		const boundary50 = checkSegmentedToothQuality(
+			{ lengthMm: dims38.wholeLengthMm, widthMm: dims38.widthMdMm, thicknessMm: dims38.depthBlMm, tiltFromVerticalDeg: 50 },
+			38,
+		);
+		assert.equal(boundary50.status, "ok");
+		assert.equal(boundary50.warningRu, null);
+
+		const over50 = checkSegmentedToothQuality(
+			{ lengthMm: dims38.wholeLengthMm, widthMm: dims38.widthMdMm, thicknessMm: dims38.depthBlMm, tiltFromVerticalDeg: 50.1 },
+			38,
+		);
+		assert.equal(over50.status, "warning");
+		assert.deepEqual(over50.flags, ["unusual_tilt"]);
+
+		const roundBlob = checkSegmentedToothQuality(
+			{
+				lengthMm: dims38.wholeLengthMm,
+				widthMm: dims38.widthMdMm,
+				thicknessMm: dims38.depthBlMm,
+				longAxisUnit: impactedAxis,
+				elongationRatio: 1.15,
+			},
+			38,
+		);
+		assert.equal(roundBlob.status, "ok");
+		assert.equal(roundBlob.warningRu, null);
+
+		// Custom rotated archNormal: axis tilted 62° from +Z aligns directly with that archNormal -> 0 warnings
+		const alignedToTiltedArch = checkSegmentedToothQuality(
+			{
+				lengthMm: dims38.wholeLengthMm,
+				widthMm: dims38.widthMdMm,
+				thicknessMm: dims38.depthBlMm,
+				longAxisUnit: impactedAxis,
+				elongationRatio: 2.3,
+			},
+			38,
+			{ archNormal: { x: -impactedAxis.x, y: 0, z: -impactedAxis.z } },
+		);
+		assert.equal(alignedToTiltedArch.status, "ok");
+		assert.equal(alignedToTiltedArch.warningRu, null);
+
+		// MINE-10 check: zero diagnostic claims in tilt hint
+		const diagPattern = /диагноз|перелом|кариес|периодонтит|пульпит|киста|гранул[её]м|резорбци|аденти|ретенц|дистопи/i;
+		assert.equal(diagPattern.test(impacted.warningRu ?? ""), false, `Unexpected diagnostic text: ${impacted.warningRu}`);
+	});
+
+	it("classifies cylindrical metal fixture in bone as implant, suspended crown over air as pontic, and rooted tooth as natural", () => {
+		const spacing = { x: 0.4, y: 0.4, z: 0.5 };
+		const origin = { x: -10, y: -10, z: -12 };
+
+		// 1. Titanium implant cylinder (r=2.0mm, L=10mm, 4000 HU) embedded in cortical/trabecular bone (500 HU)
+		const implantVol = makeVolume(50, 50, 48, spacing, origin, (wx, wy, wz) => {
+			if (Math.hypot(wx, wy) <= 2.0 && wz >= -6.0 && wz <= 4.0) return 4000;
+			if (wz <= 4.0 && Math.abs(wx) <= 8.0 && Math.abs(wy) <= 8.0) return 500;
+			return -950;
+		});
+		const implantRes = classifySegmentedStructureKind(implantVol, { x: 0, y: 0, z: -1.0 });
+		assert.equal(implantRes.kind, "implant");
+		assert.ok(implantRes.metalVoxelFraction > 0.9);
+		assert.ok(implantRes.crossSectionCircularity > 0.8);
+		assert.ok(implantRes.boneContactFraction > 0.7);
+		assert.ok(implantRes.rootDepthMm >= 8.0);
+		assert.ok(implantRes.hintRu && implantRes.hintRu.includes("имплантат"));
+
+		// 2. Pontic crown (height=7mm, 1800 HU ceramic) suspended over air above ridge crest (bone at z <= -2)
+		const ponticVol = makeVolume(50, 50, 48, spacing, origin, (wx, wy, wz) => {
+			if (Math.hypot(wx, wy) <= 3.6 && wz >= 2.0 && wz <= 9.0) return 1800;
+			if (wz <= -2.0) return 500;
+			return -950;
+		});
+		const ponticRes = classifySegmentedStructureKind(ponticVol, { x: 0, y: 0, z: 5.5 });
+		assert.equal(ponticRes.kind, "pontic");
+		assert.equal(ponticRes.boneContactFraction, 0);
+		assert.equal(ponticRes.rootDepthMm, 0);
+		assert.ok(ponticRes.crownAirUnderneathFraction > 0.9);
+		assert.ok(ponticRes.hintRu && ponticRes.hintRu.includes("Коронка без корня"));
+
+		// 3. Natural tooth (20mm long, root in 450 HU bone with 0.4mm PDL gap, crown in air) -> "natural" with null hintRu
+		const naturalVol = makeVolume(50, 50, 56, spacing, { x: -10, y: -10, z: -14 }, (wx, wy, wz) => {
+			const r = Math.hypot(wx, wy);
+			if (r <= 2.6 && wz >= -11.0 && wz <= 9.0) return wz >= 1.0 ? 2100 : 1400;
+			if (wz <= 0.0 && r > 3.0) return 450; // thin 0.4mm soft-tissue PDL gap around root
+			if (wz <= 0.0 && r > 2.6) return 40;
+			return -950;
+		});
+		const naturalRes = classifySegmentedStructureKind(naturalVol, { x: 0, y: 0, z: 0 });
+		assert.equal(naturalRes.kind, "natural");
+		assert.equal(naturalRes.hintRu, null);
+		assert.ok(naturalRes.boneContactFraction > 0.5);
+
+		// 4. Flat metal plate in bone must NOT be misclassified as a cylindrical implant
+		const plateVol = makeVolume(50, 50, 48, spacing, origin, (wx, wy, wz) => {
+			if (Math.abs(wx) <= 5.0 && Math.abs(wy) <= 0.4 && wz >= -5.0 && wz <= 5.0) return 4000;
+			if (wz <= 4.0) return 500;
+			return -950;
+		});
+		const plateRes = classifySegmentedStructureKind(plateVol, { x: 0, y: 0, z: 0 });
+		assert.notEqual(plateRes.kind, "implant");
+
+		// 5. Metal pontic crown floating over air must classify as pontic, NOT implant
+		const metalPonticVol = makeVolume(50, 50, 48, spacing, origin, (wx, wy, wz) => {
+			if (Math.hypot(wx, wy) <= 3.2 && wz >= 2.5 && wz <= 9.5) return 4200;
+			if (wz <= -2.0) return 500;
+			return -950;
+		});
+		const metalPonticRes = classifySegmentedStructureKind(metalPonticVol, { x: 0, y: 0, z: 6.0 });
+		assert.equal(metalPonticRes.kind, "pontic");
+
+		// 6. Air seed / disposed volume / AbortSignal -> safe neutral fallback
+		assert.equal(classifySegmentedStructureKind(implantVol, { x: -8, y: -8, z: 8 }).confidence, 0);
+		assert.equal(classifySegmentedStructureKind({ ...implantVol, isDisposed: true }, { x: 0, y: 0, z: -1 }).confidence, 0);
+		const ac = new AbortController();
+		ac.abort();
+		assert.equal(classifySegmentedStructureKind(implantVol, { x: 0, y: 0, z: -1 }, { signal: ac.signal }).confidence, 0);
+
+		// MINE-10 check: zero diagnostic claims in structure hints
+		const diagPattern = /диагноз|перелом|кариес|периодонтит|пульпит|киста|гранул[её]м|резорбци|аденти/i;
+		assert.equal(diagPattern.test(implantRes.hintRu ?? ""), false);
+		assert.equal(diagPattern.test(ponticRes.hintRu ?? ""), false);
 	});
 });

@@ -24,15 +24,51 @@ import { computeMetalGlarePenaltyMap, type MetalGlarePenaltyMap } from "./cbctMe
 
 export const DEFAULT_TOOTH_MIN_HU = 600;
 export const DEFAULT_TOOTH_METAL_HU = 3000;
+/** Oraxis CT `teethaxes.pyd`: `METAL = 2.2` relative to study dentine HU. */
+export const ORAXIS_METAL_TO_DENTINE_RATIO = 2.2;
+export const ADAPTIVE_METAL_MIN_HU = 1800;
+export const ADAPTIVE_METAL_MAX_HU = 4500;
+export const DEFAULT_BONE_CONTACT_HU = 250;
 export const DEFAULT_TOOTH_HALF_EXTENT_MM: Point3D = { x: 10, y: 10, z: 14 };
 export const DEFAULT_TOOTH_MAX_VOXELS = 40_000;
 export const HARD_TOOTH_MAX_VOXELS = 200_000;
 export const DEFAULT_TOOTH_MIN_VOXELS = 12;
 
+/**
+ * Resolves the metal exclusion threshold (HU) using Oraxis CT's `METAL = 2.2 × dentineHu` rule:
+ * 1. Explicit finite `explicitMetalThresholdHu` always takes precedence.
+ * 2. Finite positive `dentineHu` (e.g. from `cbctHistogramLevels.ts`) scales by `2.2`, clamped to `[1800, 4500]` HU.
+ * 3. Otherwise falls back to `DEFAULT_TOOTH_METAL_HU` (`3000` HU).
+ */
+export function resolveAdaptiveMetalThresholdHu(
+	dentineHu?: number | null | undefined,
+	explicitMetalThresholdHu?: number | null | undefined,
+): number {
+	if (
+		explicitMetalThresholdHu !== null &&
+		explicitMetalThresholdHu !== undefined &&
+		Number.isFinite(explicitMetalThresholdHu)
+	) {
+		return explicitMetalThresholdHu;
+	}
+	if (
+		dentineHu !== null &&
+		dentineHu !== undefined &&
+		Number.isFinite(dentineHu) &&
+		dentineHu > 0
+	) {
+		const scaled = Math.round(dentineHu * ORAXIS_METAL_TO_DENTINE_RATIO);
+		return Math.max(ADAPTIVE_METAL_MIN_HU, Math.min(ADAPTIVE_METAL_MAX_HU, scaled));
+	}
+	return DEFAULT_TOOTH_METAL_HU;
+}
+
 export interface ToothSegmentationOptions {
 	/** Lower HU threshold for dentin/enamel (default 600 HU). */
 	readonly minToothHu?: number | undefined;
-	/** Upper HU threshold above which voxels are treated as metal artifact (default 3000 HU). */
+	/** Optional study dentine level (HU) for adaptive `2.2 × dentineHu` metal exclusion (clamped `[1800, 4500]`). */
+	readonly dentineHu?: number | undefined;
+	/** Upper HU threshold above which voxels are treated as metal artifact (overrides `dentineHu`; default 3000 HU). */
 	readonly metalThresholdHu?: number | undefined;
 	/** Local ROI half-extent in physical mm around seed (default ±10×10×14 mm). */
 	readonly roiHalfExtentMm?: Point3D | undefined;
@@ -268,10 +304,10 @@ function resolveThresholdConfig(options?: ToothSegmentationOptions) {
 		options?.minToothHu !== undefined && Number.isFinite(options.minToothHu)
 			? options.minToothHu
 			: DEFAULT_TOOTH_MIN_HU;
-	const metalThresholdHu =
-		options?.metalThresholdHu !== undefined && Number.isFinite(options.metalThresholdHu)
-			? options.metalThresholdHu
-			: DEFAULT_TOOTH_METAL_HU;
+	const metalThresholdHu = resolveAdaptiveMetalThresholdHu(
+		options?.dentineHu,
+		options?.metalThresholdHu,
+	);
 	const halfExtentMm: Point3D = {
 		x:
 			options?.roiHalfExtentMm && Number.isFinite(options.roiHalfExtentMm.x) && options.roiHalfExtentMm.x > 0
@@ -1132,6 +1168,21 @@ export const TOOTH_QA_GENERAL_MIN_LENGTH_MM = 8.0;
 export const TOOTH_QA_GENERAL_MAX_LENGTH_MM = 34.0;
 /** Mutual voxel/vertex overlap threshold above which adjacent tooth separation is flagged (`inside > 0.08`). */
 export const TOOTH_QA_OVERLAP_THRESHOLD = 0.08;
+/** Oraxis CT `cmpteeth.LYING = (50.0, 1.3)`: tilt angle threshold (deg) and minimum elongation for axis tilt QA. */
+export const TOOTH_QA_LYING_TILT_DEG = 50.0;
+export const TOOTH_QA_LYING_MIN_ELONGATION = 1.3;
+
+export const IMPLANT_MIN_METAL_FRACTION = 0.45;
+export const IMPLANT_MIN_ELONGATION = 1.3;
+export const IMPLANT_MIN_CIRCULARITY = 0.55;
+export const IMPLANT_MIN_BONE_CONTACT_FRACTION = 0.25;
+export const IMPLANT_MIN_INTRAOSSEOUS_MM = 3.0;
+export const PONTIC_MAX_LENGTH_MM = 14.0;
+export const PONTIC_MAX_BONE_CONTACT_FRACTION = 0.15;
+export const PONTIC_MAX_ROOT_DEPTH_MM = 2.5;
+export const DEFAULT_STRUCTURE_ROI_HALF_EXTENT_MM: Point3D = { x: 8, y: 8, z: 12 };
+const AIR_UNDERNEATH_MAX_HU = -300;
+const PDL_PROBE_MAX_DIST_MM = 1.1;
 
 export interface FdiToothExpectedDimensions {
 	readonly fdi: number;
@@ -1231,7 +1282,26 @@ export type ToothQualityFlag =
 	| "too_short"
 	| "too_long"
 	| "too_narrow"
-	| "too_wide";
+	| "too_wide"
+	| "unusual_tilt";
+
+export interface ToothQualityCheckInput {
+	readonly lengthMm: number;
+	readonly widthMm: number;
+	readonly thicknessMm: number;
+	readonly longAxisUnit?: Point3D | null | undefined;
+	readonly elongationRatio?: number | null | undefined;
+	readonly tiltFromVerticalDeg?: number | null | undefined;
+}
+
+export interface ToothQualityCheckOptions {
+	/** Expected occlusal/arch up-normal vector (default world +Z `{ x: 0, y: 0, z: 1 }`). */
+	readonly archNormal?: Point3D | null | undefined;
+	/** Alias for `archNormal` when caller supplies an explicit arch up-vector. */
+	readonly expectedUpVector?: Point3D | null | undefined;
+	/** Override tilt warning threshold in degrees (default `TOOTH_QA_LYING_TILT_DEG = 50.0`). */
+	readonly maxTiltDeg?: number | undefined;
+}
 
 export interface ToothQualityCheckResult {
 	readonly status: "ok" | "warning" | "invalid";
@@ -1241,19 +1311,59 @@ export interface ToothQualityCheckResult {
 	readonly lengthRatio: number | null;
 	readonly widthRatio: number | null;
 	readonly thicknessRatio: number | null;
+	readonly tiltAngleDeg: number | null;
 	readonly warningsRu: readonly string[];
 	readonly warningRu: string | null;
 }
 
+function normalizeUnitVector(vec: Point3D | null | undefined): Point3D | null {
+	if (!vec || !Number.isFinite(vec.x) || !Number.isFinite(vec.y) || !Number.isFinite(vec.z)) {
+		return null;
+	}
+	const len = Math.hypot(vec.x, vec.y, vec.z);
+	if (!Number.isFinite(len) || len < 1e-6) {
+		return null;
+	}
+	return { x: vec.x / len, y: vec.y / len, z: vec.z / len };
+}
+
+function resolveTiltAngleDeg(
+	segmented: ToothQualityCheckInput,
+	options?: ToothQualityCheckOptions | undefined,
+): number | null {
+	const customRef = normalizeUnitVector(options?.archNormal) ?? normalizeUnitVector(options?.expectedUpVector);
+	const axisUnit = normalizeUnitVector(segmented.longAxisUnit);
+	if (axisUnit) {
+		const ref = customRef ?? { x: 0, y: 0, z: 1 };
+		const absDot = Math.max(
+			0,
+			Math.min(1, Math.abs(axisUnit.x * ref.x + axisUnit.y * ref.y + axisUnit.z * ref.z)),
+		);
+		return (Math.acos(absDot) * 180) / Math.PI;
+	}
+	if (
+		!customRef &&
+		segmented.tiltFromVerticalDeg !== null &&
+		segmented.tiltFromVerticalDeg !== undefined &&
+		Number.isFinite(segmented.tiltFromVerticalDeg) &&
+		segmented.tiltFromVerticalDeg >= 0
+	) {
+		return Math.min(90, segmented.tiltFromVerticalDeg);
+	}
+	return null;
+}
+
 /**
- * Geometric QA check for a segmented tooth contour against Oraxis CT `teethseg.check` ratios:
+ * Geometric QA check for a segmented tooth contour against Oraxis CT `teethseg.check` & `cmpteeth.LYING`:
  * - When a valid permanent FDI code (11–48) is provided: length ratio `[0.74..1.30]`, width ratio `[0.50..1.60]`.
  * - Otherwise: broad physiological tooth length bounds `[8..34 mm]`.
+ * - When axis orientation is supplied (and elongation >= 1.3 or omitted): flags tilt > `50°` against `archNormal`/`expectedUpVector` (or +Z).
  * Returns calm Russian contour-review hints without diagnostic claims.
  */
 export function checkSegmentedToothQuality(
-	segmented: Pick<ToothAxisMetrics, "lengthMm" | "widthMm" | "thicknessMm"> | null | undefined,
+	segmented: ToothQualityCheckInput | null | undefined,
 	fdi?: number | string | null | undefined,
+	options?: ToothQualityCheckOptions | undefined,
 ): ToothQualityCheckResult {
 	const expected = getFdiToothExpectedDimensions(fdi);
 	if (
@@ -1274,6 +1384,7 @@ export function checkSegmentedToothQuality(
 			lengthRatio: null,
 			widthRatio: null,
 			thicknessRatio: null,
+			tiltAngleDeg: null,
 			warningsRu: [messageRu],
 			warningRu: messageRu,
 		};
@@ -1281,11 +1392,14 @@ export function checkSegmentedToothQuality(
 
 	const flags: ToothQualityFlag[] = [];
 	const warningsRu: string[] = [];
+	let lengthRatio: number | null = null;
+	let widthRatio: number | null = null;
+	let thicknessRatio: number | null = null;
 
 	if (expected) {
-		const lengthRatio = segmented.lengthMm / expected.wholeLengthMm;
-		const widthRatio = segmented.widthMm / expected.widthMdMm;
-		const thicknessRatio =
+		lengthRatio = segmented.lengthMm / expected.wholeLengthMm;
+		widthRatio = segmented.widthMm / expected.widthMdMm;
+		thicknessRatio =
 			segmented.thicknessMm > 0 ? segmented.thicknessMm / expected.depthBlMm : null;
 
 		if (lengthRatio < TOOTH_QA_LENGTH_MIN_RATIO) {
@@ -1303,38 +1417,488 @@ export function checkSegmentedToothQuality(
 			flags.push("too_wide");
 			warningsRu.push("Контур зуба толще обычного — возможно, в выделение попал соседний зуб.");
 		}
-
-		return {
-			status: flags.length > 0 ? "warning" : "ok",
-			flags,
-			fdi: expected.fdi,
-			usedExpectedDimensions: true,
-			lengthRatio,
-			widthRatio,
-			thicknessRatio,
-			warningsRu,
-			warningRu: warningsRu.length > 0 ? warningsRu.join(" ") : null,
-		};
+	} else {
+		if (segmented.lengthMm < TOOTH_QA_GENERAL_MIN_LENGTH_MM) {
+			flags.push("too_short");
+			warningsRu.push("Контур зуба короче обычного (меньше 8 мм) — проверьте границы на срезах.");
+		} else if (segmented.lengthMm > TOOTH_QA_GENERAL_MAX_LENGTH_MM) {
+			flags.push("too_long");
+			warningsRu.push("Контур зуба длиннее обычного (больше 34 мм) — возможно, захвачена кость или соседний зуб.");
+		}
 	}
 
-	if (segmented.lengthMm < TOOTH_QA_GENERAL_MIN_LENGTH_MM) {
-		flags.push("too_short");
-		warningsRu.push("Контур зуба короче обычного (меньше 8 мм) — проверьте границы на срезах.");
-	} else if (segmented.lengthMm > TOOTH_QA_GENERAL_MAX_LENGTH_MM) {
-		flags.push("too_long");
-		warningsRu.push("Контур зуба длиннее обычного (больше 34 мм) — возможно, захвачена кость или соседний зуб.");
+	const tiltAngleDeg = resolveTiltAngleDeg(segmented, options);
+	const maxTiltDeg =
+		options?.maxTiltDeg !== undefined &&
+		Number.isFinite(options.maxTiltDeg) &&
+		options.maxTiltDeg > 0 &&
+		options.maxTiltDeg < 90
+			? options.maxTiltDeg
+			: TOOTH_QA_LYING_TILT_DEG;
+	const hasSufficientElongation =
+		segmented.elongationRatio === null ||
+		segmented.elongationRatio === undefined ||
+		!Number.isFinite(segmented.elongationRatio) ||
+		segmented.elongationRatio >= TOOTH_QA_LYING_MIN_ELONGATION;
+	if (tiltAngleDeg !== null && hasSufficientElongation && tiltAngleDeg > maxTiltDeg) {
+		flags.push("unusual_tilt");
+		warningsRu.push("Зуб лежит необычно. Проверьте направление оси на срезах.");
 	}
 
 	return {
 		status: flags.length > 0 ? "warning" : "ok",
 		flags,
-		fdi: null,
-		usedExpectedDimensions: false,
-		lengthRatio: null,
-		widthRatio: null,
-		thicknessRatio: null,
+		fdi: expected?.fdi ?? null,
+		usedExpectedDimensions: expected !== null,
+		lengthRatio,
+		widthRatio,
+		thicknessRatio,
+		tiltAngleDeg,
 		warningsRu,
 		warningRu: warningsRu.length > 0 ? warningsRu.join(" ") : null,
+	};
+}
+
+export type SegmentedStructureKind = "natural" | "implant" | "pontic";
+
+export interface StructureKindClassificationOptions {
+	/** Lower HU threshold for tooth/crown material (default `DEFAULT_TOOTH_MIN_HU = 600`). */
+	readonly minToothHu?: number | undefined;
+	/** Lower HU threshold for surrounding alveolar bone (default `DEFAULT_BONE_CONTACT_HU = 250`). */
+	readonly boneThresholdHu?: number | undefined;
+	/** Optional study dentine HU for adaptive `2.2 × dentineHu` metal threshold. */
+	readonly dentineHu?: number | undefined;
+	/** Explicit metal HU override (takes precedence over `dentineHu`). */
+	readonly metalThresholdHu?: number | undefined;
+	/** Local ROI half-extent in mm (default `±8×8×12` mm). */
+	readonly roiHalfExtentMm?: Point3D | undefined;
+	/** Orientation from root/bone toward crown (`"+z"` lower jaw, `"-z"` upper jaw; default `"+z"`). */
+	readonly crownDirection?: "+z" | "-z" | undefined;
+	/** Minimum component voxels required for classification (default `12`). */
+	readonly minVoxels?: number | undefined;
+	/** Maximum component voxels visited in local ROI (default `40_000`, hard cap `200_000`). */
+	readonly maxVoxels?: number | undefined;
+	/** Cooperative cancellation signal. */
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface StructureKindClassification {
+	readonly kind: SegmentedStructureKind;
+	/** Confidence in `[0..1]`. */
+	readonly confidence: number;
+	readonly metalThresholdHuUsed: number;
+	readonly metalVoxelFraction: number;
+	readonly metalCoreVoxelCount: number;
+	readonly boneContactFraction: number;
+	readonly rootDepthMm: number;
+	readonly lengthMm: number;
+	readonly elongationRatio: number;
+	readonly crossSectionCircularity: number;
+	readonly crownAirUnderneathFraction: number;
+	readonly hintRu: string | null;
+}
+
+function clamp01(value: number): number {
+	if (!Number.isFinite(value)) return 0;
+	return Math.max(0, Math.min(1, value));
+}
+
+function emptyStructureClassification(metalThresholdHuUsed: number): StructureKindClassification {
+	return {
+		kind: "natural",
+		confidence: 0,
+		metalThresholdHuUsed,
+		metalVoxelFraction: 0,
+		metalCoreVoxelCount: 0,
+		boneContactFraction: 0,
+		rootDepthMm: 0,
+		lengthMm: 0,
+		elongationRatio: 1,
+		crossSectionCircularity: 0,
+		crownAirUnderneathFraction: 0,
+		hintRu: null,
+	};
+}
+
+/**
+ * Classifies a local ROI structure around `seedWorldMm` as `"implant"`, `"pontic"`, or `"natural"`
+ * using Oraxis CT `teethaxes.pyd` metal-to-dentine scaling (`2.2 × dentineHu`), PCA cylindricality,
+ * and apical alveolar bone contact inside a bounded local ROI (4 GB RAM safe).
+ * Emits calm Russian review hints without diagnostic claims (MINE-10).
+ */
+export function classifySegmentedStructureKind(
+	volume: CbctVoxelVolume | null | undefined,
+	seedWorldMm: Point3D,
+	options?: StructureKindClassificationOptions | undefined,
+): StructureKindClassification {
+	const metalThresholdHu = resolveAdaptiveMetalThresholdHu(
+		options?.dentineHu,
+		options?.metalThresholdHu,
+	);
+	if (options?.signal?.aborted) {
+		return emptyStructureClassification(metalThresholdHu);
+	}
+	const v = validateVolume(volume);
+	if (!v) {
+		return emptyStructureClassification(metalThresholdHu);
+	}
+	const seedVox = worldMmToVoxelRounded(v, seedWorldMm);
+	if (!seedVox) {
+		return emptyStructureClassification(metalThresholdHu);
+	}
+
+	const minToothHu =
+		options?.minToothHu !== undefined && Number.isFinite(options.minToothHu)
+			? options.minToothHu
+			: DEFAULT_TOOTH_MIN_HU;
+	const boneThresholdHu =
+		options?.boneThresholdHu !== undefined && Number.isFinite(options.boneThresholdHu)
+			? options.boneThresholdHu
+			: DEFAULT_BONE_CONTACT_HU;
+	const seedHU = v.data[seedVox.z * v.sliceStride + seedVox.y * v.width + seedVox.x] ?? -1024;
+	if (seedHU < minToothHu) {
+		return emptyStructureClassification(metalThresholdHu);
+	}
+
+	const halfExtentMm: Point3D = {
+		x:
+			options?.roiHalfExtentMm && Number.isFinite(options.roiHalfExtentMm.x) && options.roiHalfExtentMm.x > 0
+				? options.roiHalfExtentMm.x
+				: DEFAULT_STRUCTURE_ROI_HALF_EXTENT_MM.x,
+		y:
+			options?.roiHalfExtentMm && Number.isFinite(options.roiHalfExtentMm.y) && options.roiHalfExtentMm.y > 0
+				? options.roiHalfExtentMm.y
+				: DEFAULT_STRUCTURE_ROI_HALF_EXTENT_MM.y,
+		z:
+			options?.roiHalfExtentMm && Number.isFinite(options.roiHalfExtentMm.z) && options.roiHalfExtentMm.z > 0
+				? options.roiHalfExtentMm.z
+				: DEFAULT_STRUCTURE_ROI_HALF_EXTENT_MM.z,
+	};
+	const maxVoxels = Math.max(
+		16,
+		Math.min(HARD_TOOTH_MAX_VOXELS, Math.floor(options?.maxVoxels ?? DEFAULT_TOOTH_MAX_VOXELS)),
+	);
+	const minVoxels = Math.max(3, Math.floor(options?.minVoxels ?? DEFAULT_TOOTH_MIN_VOXELS));
+	const crownDirection: "+z" | "-z" = options?.crownDirection === "-z" ? "-z" : "+z";
+	const upSign = crownDirection === "-z" ? -1 : 1;
+
+	// If seed lies directly inside metal, isolate the metal fixture so dense cortical bone cannot merge in.
+	const seedIsMetal = seedHU >= metalThresholdHu;
+	const growthMinHu = seedIsMetal ? metalThresholdHu : minToothHu;
+
+	const roi = buildLocalRoi(v, [seedVox], halfExtentMm);
+	// state: 0 = unvisited, 1 = visited/outside, 2 = inside component
+	const state = new Uint8Array(roi.total);
+	const queue = new Int32Array(Math.min(roi.total, maxVoxels + 1));
+	const collected = new Int32Array(Math.min(roi.total, maxVoxels));
+	const seedLocal =
+		(seedVox.z - roi.z0) * roi.rSlice + (seedVox.y - roi.y0) * roi.rx + (seedVox.x - roi.x0);
+	state[seedLocal] = 2;
+	let head = 0;
+	let tail = 0;
+	let count = 0;
+	let metalCount = 0;
+	let visits = 0;
+	queue[tail++] = seedLocal;
+
+	while (head < tail && count < maxVoxels) {
+		if ((visits & 1023) === 0 && options?.signal?.aborted) {
+			return emptyStructureClassification(metalThresholdHu);
+		}
+		visits++;
+		const curLocal = queue[head++] ?? 0;
+		collected[count++] = curLocal;
+
+		const lz = Math.floor(curLocal / roi.rSlice);
+		const lrem = curLocal - lz * roi.rSlice;
+		const ly = Math.floor(lrem / roi.rx);
+		const lx = lrem - ly * roi.rx;
+		const gIdx = (roi.z0 + lz) * v.sliceStride + (roi.y0 + ly) * v.width + (roi.x0 + lx);
+		if ((v.data[gIdx] ?? -1024) >= metalThresholdHu) {
+			metalCount++;
+		}
+
+		for (const off of NEIGHBORS_6) {
+			const nlx = lx + off[0];
+			const nly = ly + off[1];
+			const nlz = lz + off[2];
+			if (nlx < 0 || nlx >= roi.rx || nly < 0 || nly >= roi.ry || nlz < 0 || nlz >= roi.rz) {
+				continue;
+			}
+			const nLocal = nlz * roi.rSlice + nly * roi.rx + nlx;
+			if ((state[nLocal] ?? 0) !== 0) continue;
+			const ngIdx = (roi.z0 + nlz) * v.sliceStride + (roi.y0 + nly) * v.width + (roi.x0 + nlx);
+			const hu = v.data[ngIdx] ?? -1024;
+			if (hu >= growthMinHu) {
+				if (tail < queue.length) {
+					state[nLocal] = 2;
+					queue[tail++] = nLocal;
+				}
+			} else {
+				state[nLocal] = 1;
+			}
+		}
+	}
+
+	if (count < minVoxels) {
+		return emptyStructureClassification(metalThresholdHu);
+	}
+
+	const metalVoxelFraction = metalCount / count;
+	const useMetalOnlyPca = !seedIsMetal && metalVoxelFraction >= IMPLANT_MIN_METAL_FRACTION && metalCount >= 3;
+
+	let sumX = 0;
+	let sumY = 0;
+	let sumZ = 0;
+	let pcaCount = 0;
+	for (let i = 0; i < count; i++) {
+		const localIdx = collected[i] ?? 0;
+		const lz = Math.floor(localIdx / roi.rSlice);
+		const lrem = localIdx - lz * roi.rSlice;
+		const ly = Math.floor(lrem / roi.rx);
+		const lx = lrem - ly * roi.rx;
+		if (useMetalOnlyPca) {
+			const gIdx = (roi.z0 + lz) * v.sliceStride + (roi.y0 + ly) * v.width + (roi.x0 + lx);
+			if ((v.data[gIdx] ?? -1024) < metalThresholdHu) continue;
+		}
+		sumX += v.ox + (roi.x0 + lx) * v.sx;
+		sumY += v.oy + (roi.y0 + ly) * v.sy;
+		sumZ += v.oz + (roi.z0 + lz) * v.sz;
+		pcaCount++;
+	}
+	if (pcaCount < 3) {
+		return emptyStructureClassification(metalThresholdHu);
+	}
+
+	const cx = sumX / pcaCount;
+	const cy = sumY / pcaCount;
+	const cz = sumZ / pcaCount;
+	let cxx = 0;
+	let cxy = 0;
+	let cxz = 0;
+	let cyy = 0;
+	let cyz = 0;
+	let czz = 0;
+	for (let i = 0; i < count; i++) {
+		const localIdx = collected[i] ?? 0;
+		const lz = Math.floor(localIdx / roi.rSlice);
+		const lrem = localIdx - lz * roi.rSlice;
+		const ly = Math.floor(lrem / roi.rx);
+		const lx = lrem - ly * roi.rx;
+		if (useMetalOnlyPca) {
+			const gIdx = (roi.z0 + lz) * v.sliceStride + (roi.y0 + ly) * v.width + (roi.x0 + lx);
+			if ((v.data[gIdx] ?? -1024) < metalThresholdHu) continue;
+		}
+		const dx = v.ox + (roi.x0 + lx) * v.sx - cx;
+		const dy = v.oy + (roi.y0 + ly) * v.sy - cy;
+		const dz = v.oz + (roi.z0 + lz) * v.sz - cz;
+		cxx += dx * dx;
+		cxy += dx * dy;
+		cxz += dx * dz;
+		cyy += dy * dy;
+		cyz += dy * dz;
+		czz += dz * dz;
+	}
+
+	const invN = 1 / pcaCount;
+	const { eigenvalues, eigenvectors } = jacobiEigenSymmetric3x3([
+		cxx * invN, cxy * invN, cxz * invN,
+		cxy * invN, cyy * invN, cyz * invN,
+		cxz * invN, cyz * invN, czz * invN,
+	]);
+	let axis = eigenvectors[0];
+	if (axis.z * upSign < 0) {
+		axis = { x: -axis.x, y: -axis.y, z: -axis.z };
+	}
+	const elongationRatio =
+		eigenvalues[1] > 1e-6 ? Math.sqrt(Math.max(0, eigenvalues[0]) / eigenvalues[1]) : 1;
+	const crossSectionCircularity =
+		eigenvalues[1] > 1e-6 ? clamp01(Math.max(0, eigenvalues[2]) / eigenvalues[1]) : 0;
+
+	let minP0 = Number.POSITIVE_INFINITY;
+	let maxP0 = Number.NEGATIVE_INFINITY;
+	for (let i = 0; i < count; i++) {
+		const localIdx = collected[i] ?? 0;
+		const lz = Math.floor(localIdx / roi.rSlice);
+		const lrem = localIdx - lz * roi.rSlice;
+		const ly = Math.floor(lrem / roi.rx);
+		const lx = lrem - ly * roi.rx;
+		const dx = v.ox + (roi.x0 + lx) * v.sx - cx;
+		const dy = v.oy + (roi.y0 + ly) * v.sy - cy;
+		const dz = v.oz + (roi.z0 + lz) * v.sz - cz;
+		const p0 = dx * axis.x + dy * axis.y + dz * axis.z;
+		if (p0 < minP0) minP0 = p0;
+		if (p0 > maxP0) maxP0 = p0;
+	}
+	const pad0 = Math.abs(axis.x) * v.sx + Math.abs(axis.y) * v.sy + Math.abs(axis.z) * v.sz;
+	const spanP0 = Math.max(1e-6, maxP0 - minP0);
+	const lengthMm = Math.max(0, spanP0 + pad0);
+
+	// Inspect boundary voxels for bone contact (fraction on apical/middle <= 60%, depth over full axial span).
+	let apicalBoundaryCount = 0;
+	let boneContactBoundaryCount = 0;
+	let anyBoneContactCount = 0;
+	let minBoneP0 = Number.POSITIVE_INFINITY;
+	let maxBoneP0 = Number.NEGATIVE_INFINITY;
+	let underFaceCount = 0;
+	let airUnderFaceCount = 0;
+
+	for (let i = 0; i < count; i++) {
+		const localIdx = collected[i] ?? 0;
+		const lz = Math.floor(localIdx / roi.rSlice);
+		const lrem = localIdx - lz * roi.rSlice;
+		const ly = Math.floor(lrem / roi.rx);
+		const lx = lrem - ly * roi.rx;
+		const gx = roi.x0 + lx;
+		const gy = roi.y0 + ly;
+		const gz = roi.z0 + lz;
+		const dx = v.ox + gx * v.sx - cx;
+		const dy = v.oy + gy * v.sy - cy;
+		const dz = v.oz + gz * v.sz - cz;
+		const p0 = dx * axis.x + dy * axis.y + dz * axis.z;
+		const projNorm = (p0 - minP0) / spanP0;
+
+		let isApicalBoundary = false;
+		let touchesBone = false;
+		for (const off of NEIGHBORS_6) {
+			const ngx = gx + off[0];
+			const ngy = gy + off[1];
+			const ngz = gz + off[2];
+			if (ngx < 0 || ngx >= v.width || ngy < 0 || ngy >= v.height || ngz < 0 || ngz >= v.depth) {
+				continue;
+			}
+			const insideRoi =
+				ngx >= roi.x0 && ngx <= roi.x1 &&
+				ngy >= roi.y0 && ngy <= roi.y1 &&
+				ngz >= roi.z0 && ngz <= roi.z1;
+			if (insideRoi) {
+				const nLocal = (ngz - roi.z0) * roi.rSlice + (ngy - roi.y0) * roi.rx + (ngx - roi.x0);
+				if ((state[nLocal] ?? 0) === 2) continue;
+			}
+
+			const hu1 = v.data[ngz * v.sliceStride + ngy * v.width + ngx] ?? -1024;
+			const isBoneNeighbor = hu1 >= boneThresholdHu && hu1 < growthMinHu;
+			let hitsBone = isBoneNeighbor;
+			if (!hitsBone && hu1 < boneThresholdHu) {
+				// Probe one extra step outward (<= 1.1 mm) to bridge a thin PDL gap around natural roots.
+				const stepMm = off[0] !== 0 ? v.sx : off[1] !== 0 ? v.sy : v.sz;
+				if (stepMm * 2 <= PDL_PROBE_MAX_DIST_MM) {
+					const n2x = gx + off[0] * 2;
+					const n2y = gy + off[1] * 2;
+					const n2z = gz + off[2] * 2;
+					if (n2x >= 0 && n2x < v.width && n2y >= 0 && n2y < v.height && n2z >= 0 && n2z < v.depth) {
+						const hu2 = v.data[n2z * v.sliceStride + n2y * v.width + n2x] ?? -1024;
+						if (hu2 >= boneThresholdHu && hu2 < growthMinHu) {
+							hitsBone = true;
+						}
+					}
+				}
+			}
+
+			if (hitsBone) {
+				touchesBone = true;
+			}
+			if (projNorm <= 0.6) {
+				isApicalBoundary = true;
+			}
+			if (projNorm <= 0.25 && off[2] * upSign < 0) {
+				underFaceCount++;
+				if (hu1 <= AIR_UNDERNEATH_MAX_HU) {
+					airUnderFaceCount++;
+				}
+			}
+		}
+
+		if (touchesBone) {
+			anyBoneContactCount++;
+			if (p0 < minBoneP0) minBoneP0 = p0;
+			if (p0 > maxBoneP0) maxBoneP0 = p0;
+		}
+		if (isApicalBoundary) {
+			apicalBoundaryCount++;
+			if (touchesBone) {
+				boneContactBoundaryCount++;
+			}
+		}
+	}
+
+	const boneContactFraction =
+		apicalBoundaryCount > 0 ? boneContactBoundaryCount / apicalBoundaryCount : 0;
+	const rootDepthMm =
+		anyBoneContactCount > 0 && Number.isFinite(minBoneP0) && Number.isFinite(maxBoneP0)
+			? Math.max(0, maxBoneP0 - minBoneP0 + pad0)
+			: 0;
+	const crownAirUnderneathFraction =
+		underFaceCount > 0 ? airUnderFaceCount / underFaceCount : 0;
+
+	const isImplant =
+		metalVoxelFraction >= IMPLANT_MIN_METAL_FRACTION &&
+		elongationRatio >= IMPLANT_MIN_ELONGATION &&
+		crossSectionCircularity >= IMPLANT_MIN_CIRCULARITY &&
+		boneContactFraction >= IMPLANT_MIN_BONE_CONTACT_FRACTION &&
+		rootDepthMm >= IMPLANT_MIN_INTRAOSSEOUS_MM;
+	if (isImplant) {
+		const confidence = clamp01(
+			0.55 +
+				0.15 * Math.min(1, (metalVoxelFraction - IMPLANT_MIN_METAL_FRACTION) / 0.45) +
+				0.15 * Math.min(1, (crossSectionCircularity - IMPLANT_MIN_CIRCULARITY) / 0.35) +
+				0.14 * Math.min(1, boneContactFraction),
+		);
+		return {
+			kind: "implant",
+			confidence,
+			metalThresholdHuUsed: metalThresholdHu,
+			metalVoxelFraction,
+			metalCoreVoxelCount: metalCount,
+			boneContactFraction,
+			rootDepthMm,
+			lengthMm,
+			elongationRatio,
+			crossSectionCircularity,
+			crownAirUnderneathFraction,
+			hintRu: "Плотный металлический цилиндр в кости, похожий на имплантат. Проверьте контур на срезах.",
+		};
+	}
+
+	const isPontic =
+		lengthMm <= PONTIC_MAX_LENGTH_MM &&
+		boneContactFraction <= PONTIC_MAX_BONE_CONTACT_FRACTION &&
+		rootDepthMm <= PONTIC_MAX_ROOT_DEPTH_MM;
+	if (isPontic) {
+		const confidence = clamp01(
+			0.55 +
+				0.2 * (1 - boneContactFraction / Math.max(0.01, PONTIC_MAX_BONE_CONTACT_FRACTION)) +
+				0.2 * crownAirUnderneathFraction,
+		);
+		return {
+			kind: "pontic",
+			confidence,
+			metalThresholdHuUsed: metalThresholdHu,
+			metalVoxelFraction,
+			metalCoreVoxelCount: metalCount,
+			boneContactFraction,
+			rootDepthMm,
+			lengthMm,
+			elongationRatio,
+			crossSectionCircularity,
+			crownAirUnderneathFraction,
+			hintRu: "Коронка без корня в кости, похожая на навесную часть протеза. Проверьте контур на срезах.",
+		};
+	}
+
+	return {
+		kind: "natural",
+		confidence: clamp01(0.5 + 0.35 * boneContactFraction - 0.25 * metalVoxelFraction),
+		metalThresholdHuUsed: metalThresholdHu,
+		metalVoxelFraction,
+		metalCoreVoxelCount: metalCount,
+		boneContactFraction,
+		rootDepthMm,
+		lengthMm,
+		elongationRatio,
+		crossSectionCircularity,
+		crownAirUnderneathFraction,
+		hintRu: null,
 	};
 }
 
