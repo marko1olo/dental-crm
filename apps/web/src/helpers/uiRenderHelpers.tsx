@@ -93,9 +93,8 @@ import {
 	type OnboardingStep,
 } from "./types";
 
+export { denteAdminSecretHeaderName } from "../lib/denteRequestHeaders";
 export { saveServerUiPreferences, uiPreferencesServerPath };
-
-export const denteAdminSecretHeaderName = "x-dente-admin-secret";
 
 export function onboardingLocalKey(
 	organizationId: string | null | undefined,

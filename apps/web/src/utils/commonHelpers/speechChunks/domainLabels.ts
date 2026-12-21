@@ -1,10 +1,8 @@
 import type {
-	AiJobKind,
 	Dashboard,
 	DocumentIngestionTarget,
 	ImportSourceKind,
 	InstallmentPaymentStatus,
-	ProcedureSpecificConsentProcedure,
 	SmartImportMode,
 } from "@dental/shared";
 import { countLabel } from "../../../lib/russianPlural.js";
@@ -115,49 +113,12 @@ export const installmentPaymentStatusAliases: Record<
 	cancelled: "cancelled",
 };
 
-export const procedureSpecificConsentProcedureOptions: Array<{
-	value: ProcedureSpecificConsentProcedure;
-	label: string;
-}> = [
-	{ value: "local_anesthesia", label: "Местная анестезия" },
-	{
-		value: "therapy_endo_restoration",
-		label: "Терапия, эндодонтия, реставрация",
-	},
-	{ value: "surgery_extraction", label: "Хирургия / удаление" },
-	{ value: "implantation_bone_graft", label: "Имплантация / костная пластика" },
-	{ value: "prosthetics", label: "Ортопедия" },
-	{ value: "orthodontics", label: "Ортодонтия" },
-	{ value: "hygiene_whitening", label: "Гигиена / отбеливание" },
-	{ value: "periodontology", label: "Пародонтология" },
-	{ value: "other", label: "Другая процедура" },
-];
-
-export const aiJobKindPreferenceValues: readonly AiJobKind[] = [
-	"voice_transcription",
-	"visit_note_draft",
-	"image_summary",
-	"document_draft",
-	"paper_ocr",
-];
-
-export const aiJobKindLabels: Record<AiJobKind, string> = {
-	voice_transcription: "диктовка врача",
-	visit_note_draft: "черновик приема",
-	image_summary: "описание снимка",
-	document_draft: "черновик документа",
-	paper_ocr: "разбор бумажного журнала",
-};
-
-export const workspaceScopeLabels: Record<
-	Dashboard["clinicSettings"]["workspaceProfiles"][number]["scope"],
-	string
-> = {
-	personal: "лично",
-	clinic: "клиника",
-	branch: "филиал",
-	network: "сеть",
-};
+export {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
+	procedureSpecificConsentProcedureOptions,
+	workspaceScopeLabels,
+} from "../../../constants/clinicalConstants";
 
 export const recommendedActionPriorityLabels: Record<
 	Dashboard["recommendedActions"][number]["priority"],

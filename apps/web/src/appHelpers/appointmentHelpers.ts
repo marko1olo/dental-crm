@@ -1,6 +1,5 @@
 import type {
 	AppointmentScheduleDraft,
-	AppointmentScheduleSaveState,
 	VisitLocalDraft,
 	VisitNoteField,
 	VisitNoteForm,
@@ -32,17 +31,11 @@ import {
 	formatTime,
 } from "../utils/dateTimeUtils";
 import {
-	localConvenienceRetentionMs,
 	localSavedAtFresh,
 	organizationScopedLocalStorageKey,
 } from "../utils/localStorageHelpers";
-import { postVisitCareTopicOptions } from "../workspaceStaticOptions";
 import {
 	appointmentLabels,
-	clinicalRuleActionLabels,
-	clinicalRuleSeverityLabels,
-	paymentMethodLabels,
-	recognitionTargetLabels,
 	serviceCategoryLabels,
 } from "../workspaceUiLabels";
 import {
@@ -51,14 +44,18 @@ import {
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
 import {
-	offlineDraftOrganizationKey,
 	sensitiveLocalDraftRetentionMs,
 	isRecordKey,
 	isOptionValue,
-	isNullableString,
 	WorkflowResponseError,
 } from "./uiFormatters.js";
+import {
+	isVisitNoteDraft,
+	isVisitNoteForm,
+} from "../utils/commonHelpers/visitDraft/visitDraftGuards.js";
 import { isPostVisitCareTopicPreference } from "./documentHelpers.js";
+
+export { isVisitNoteDraft, isVisitNoteForm };
 
 export {
 	defaultClinicalToothRowsText,
@@ -311,11 +308,11 @@ export function appointmentScheduleDraftFromAppointment(
 export function newAppointmentDraftFromDashboard(
 	dashboard: Dashboard,
 	preferences: {
-		selectedPatientId?: string | null;
-		selectedSpecialty?: DentalSpecialty;
-		scheduleDefaultDoctorUserId?: string | null;
-		scheduleDefaultAssistantUserId?: string | null;
-		scheduleDefaultChairId?: string | null;
+		selectedPatientId?: string | null | undefined;
+		selectedSpecialty?: DentalSpecialty | undefined;
+		scheduleDefaultDoctorUserId?: string | null | undefined;
+		scheduleDefaultAssistantUserId?: string | null | undefined;
+		scheduleDefaultChairId?: string | null | undefined;
 	} = {},
 ): AppointmentScheduleDraft {
 	const profile = dashboard?.clinicSettings?.profile;
@@ -515,10 +512,12 @@ export function appointmentScheduleMissingFields(
 	draft: AppointmentScheduleDraft,
 	clinicMode: Dashboard["clinicSettings"]["profile"]["mode"] | null | undefined,
 	staff: Dashboard["clinicSettings"]["staff"] | null | undefined,
-	resources?: {
-		chairs?: Dashboard["clinicSettings"]["chairs"] | null;
-		patients?: Dashboard["patients"] | null;
-	},
+	resources?:
+		| {
+				chairs?: Dashboard["clinicSettings"]["chairs"] | null | undefined;
+				patients?: Dashboard["patients"] | null | undefined;
+		  }
+		| undefined,
 ): string[] {
 	const missing: string[] = [];
 	const activeStaff = (staff || []).filter((member) => member.active);
@@ -554,13 +553,6 @@ export function appointmentScheduleMissingFields(
 	}
 	missing.push(...appointmentScheduleDateMissingSteps(draft));
 	return missing;
-}
-
-export function isVisitNoteForm(value: unknown): value is VisitNoteForm {
-	if (!isPlainRecord(value)) return false;
-	return visitNoteFieldDefinitions.every(
-		({ key }) => typeof value[key] === "string",
-	);
 }
 
 export function loadVisitLocalDraft(
@@ -618,21 +610,9 @@ export function saveVisitLocalDraft(
 	);
 }
 
-export function isVisitNoteDraft(value: unknown): value is VisitNoteDraft {
-	if (!isPlainRecord(value)) return false;
-	return (
-		isNullableString(value.complaint) &&
-		isNullableString(value.anamnesis) &&
-		isNullableString(value.objectiveStatus) &&
-		isNullableString(value.diagnosis) &&
-		isNullableString(value.treatmentPlan) &&
-		Array.isArray(value.warnings) &&
-		value.warnings.every((warning) => typeof warning === "string")
-	);
-}
-
 export function visitSaveReceiptText(
 	receipt: AcceptVisitDraftResponse["saveReceipt"],
+	timeZone = "Europe/Samara",
 ): string {
 	if (receipt.status === "duplicate") {
 		return `Повторная отправка распознана: дубль не создан, серверная версия ${receipt.serverRevision}.`;
@@ -640,7 +620,7 @@ export function visitSaveReceiptText(
 	if (receipt.warning) {
 		return `${receipt.warning} Серверная версия ${receipt.serverRevision}.`;
 	}
-	return `Сервер подтвердил сохранение ${formatTime(receipt.savedAt)}, версия карты ${receipt.serverRevision}.`;
+	return `Сервер подтвердил сохранение ${formatTime(receipt.savedAt, timeZone)}, версия карты ${receipt.serverRevision}.`;
 }
 
 export function buildOfflineVisitDraftFromTranscript(

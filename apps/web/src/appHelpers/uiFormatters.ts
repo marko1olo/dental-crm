@@ -1,51 +1,18 @@
-import type { CSSProperties } from "react";
 import type { UiLanguageOption } from "./types.js";
-import type {
-	UiLanguage,
-	Patient,
-	ClinicalToothRow,
-} from "@dental/shared";
-import {
-	formatDateTime,
-	formatShortDate,
-	formatTime,
-	fromDateTimeLocalValue,
-	isDateInputValue,
-	isDateTimeLocalInputValue,
-	isoDateLabel,
-	isValidDateParts,
-	minutesLabel,
-	normalizeClockTime,
-	shiftCalendarDay,
-	timeZoneDateParts,
-	timeZoneOffsetMinutes,
-	timeZoneOffsetSuffix,
-	toDateInputValue,
-	todayDateInputValue,
-	validClockTime,
-	weekdayFromDateInput,
-	addMinutesToClinicDateTimeLocal,
-	calendarDayInTimeZone,
-	dateInputValuePlusDays,
-} from "../utils/dateTimeUtils";
-import {
-	localConvenienceRetentionMs,
-	localSavedAtFresh,
-	organizationScopedLocalStorageKey,
-} from "../utils/localStorageHelpers";
+import type { UiLanguage } from "@dental/shared";
 import { money, moneyUnknownLabel } from "../utils/financeUtils";
 import { countLabel, pluralizeRu, pluralizeRussian } from "../lib/russianPlural.js";
 import {
+	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
-import { actionFailureToast } from "../lib/panelStateText";
 import {
-	readDenteClinicToken,
-	safeLocalStorageGetItem,
-	safeLocalStorageRemoveItem,
-	safeLocalStorageSetItem,
-} from "../lib/safeLocalStorage";
+	isNullableString,
+	isOptionValue,
+	isRecordKey,
+	isStringUnionValue,
+} from "../utils/typeGuards";
 import { logger } from "../utils/logger";
 
 export {
@@ -53,7 +20,7 @@ export {
 	toDateTimeLocalValue,
 } from "../utils/dateUtils";
 
-export const denteAdminSecretHeaderName = "x-dente-admin-secret";
+export { denteAdminSecretHeaderName };
 
 export const sensitiveLocalDraftRetentionMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -106,32 +73,12 @@ export const defaultUiLanguageOption: UiLanguageOption = {
 
 export const uiLanguageOptions: UiLanguageOption[] = [defaultUiLanguageOption];
 
-export function isRecordKey<T extends string>(
-	value: unknown,
-	record: Record<T, unknown>,
-): value is T {
-	return typeof value === "string" && Object.hasOwn(record, value);
-}
-
-export function isOptionValue<T extends string>(
-	value: unknown,
-	options: readonly { value: T }[],
-): value is T {
-	return (
-		typeof value === "string" &&
-		options.some((option) => option.value === value)
-	);
-}
-
-export function isStringUnionValue<T extends string>(
-	value: unknown,
-	allowedValues: readonly T[],
-): value is T {
-	return (
-		typeof value === "string" &&
-		allowedValues.some((allowedValue) => allowedValue === value)
-	);
-}
+export {
+	isNullableString,
+	isOptionValue,
+	isRecordKey,
+	isStringUnionValue,
+};
 
 export function isUiLanguage(value: unknown): value is UiLanguage {
 	return isRecordKey(value, uiLanguageLabels);
@@ -178,7 +125,11 @@ export async function responseErrorMessage(
 		return operatorDetail
 			? `${fallback}: ${operatorDetail}`
 			: `${fallback}: ${responseStatusFailureLabel(response)}`;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			"[uiFormatters] Failed to parse error response JSON:",
+			err,
+		);
 		return `${fallback}: ${responseStatusFailureLabel(response)}`;
 	}
 }
@@ -253,10 +204,6 @@ export const weekdayOptions = [
 	{ value: 6, label: "Сб" },
 	{ value: 0, label: "Вс" },
 ];
-
-export function isNullableString(value: unknown): value is string | null {
-	return value === null || typeof value === "string";
-}
 
 export function createLocalQueueId(): string {
 	if (typeof crypto !== "undefined") {

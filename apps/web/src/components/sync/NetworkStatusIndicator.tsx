@@ -427,6 +427,7 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 					{/* Quick Sync Button if mutations are pending and we are online */}
 					{isOnline && pendingMutationCount > 0 && !isSyncing && (
 						<DenteButton
+							type="button"
 							variant="ghost"
 							size="sm"
 							onClick={handleSyncClick}
@@ -434,9 +435,8 @@ export const NetworkStatusIndicator: React.FC<NetworkStatusIndicatorProps> = ({
 							aria-label="Синхронизировать сейчас"
 							data-testid="quick-sync-button"
 							title="Синхронизировать очередь прямо сейчас"
-						>
-							<RefreshCw className="w-3 h-3 text-current" />
-						</DenteButton>
+							leftIcon={<RefreshCw className="w-3 h-3 text-current" />}
+						/>
 					)}
 				</div>
 

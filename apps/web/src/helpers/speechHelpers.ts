@@ -197,20 +197,13 @@ export function appendSpeechTextWithoutDuplicateTail(
 	return `${cleanCurrent}\n${cleanNext}`;
 }
 
-export const aiJobKindPreferenceValues: readonly AiJobKind[] = [
-	"voice_transcription",
-	"visit_note_draft",
-	"image_summary",
-	"document_draft",
-	"paper_ocr",
-];
-
-export const aiJobKindLabels: Record<AiJobKind, string> = {
-	voice_transcription: "диктовка врача",
-	visit_note_draft: "черновик приема",
-	image_summary: "описание снимка",
-	document_draft: "черновик документа",
-	paper_ocr: "разбор бумажного журнала",
+import {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
+} from "../constants/clinicalConstants";
+export {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
 };
 
 export function isAiJobKind(value: unknown): value is AiJobKind {

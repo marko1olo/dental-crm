@@ -21,6 +21,7 @@ import type {
 	UiLanguage,
 } from "@dental/shared";
 import {
+	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
@@ -166,9 +167,7 @@ export const settingsTabs = [
 	{ id: "deep-clinical", title: "Автономия и ЭМК", group: "clinical" },
 ] as const;
 
-export { uiPreferencesServerPath };
-
-export const denteAdminSecretHeaderName = "x-dente-admin-secret";
+export { denteAdminSecretHeaderName, uiPreferencesServerPath };
 
 export const localConvenienceRetentionMs = 30 * 24 * 60 * 60 * 1000;
 

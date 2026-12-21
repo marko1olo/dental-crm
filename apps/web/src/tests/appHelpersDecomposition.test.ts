@@ -7,8 +7,16 @@ import * as ClinicProfileHelpers from "../appHelpers/clinicProfileHelpers.js";
 import * as DocumentHelpers from "../appHelpers/documentHelpers.js";
 import * as FinancialHelpers from "../appHelpers/financialHelpers.js";
 import * as ClinicalCalculations from "../helpers/clinicalCalculations.js";
+import * as DateHelpers from "../helpers/dateHelpers.js";
+import * as HelpersFinancial from "../helpers/financialHelpers.js";
+import * as StorageHelpers from "../helpers/storageHelpers.js";
+import * as UiRenderHelpers from "../helpers/uiRenderHelpers.js";
 import * as HelpersBarrel from "../helpers/index.js";
 import * as ImagingHelpers from "../appHelpers/imagingHelpers.js";
+import * as ImagingViewerHelpers from "../appHelpers/imagingModules/imagingViewerHelpers.js";
+import * as ClinicalConstants from "../constants/clinicalConstants.js";
+import * as UiPreferencesConstants from "../constants/uiPreferencesConstants.js";
+import * as VisitDraftConstants from "../utils/commonHelpers/visitDraft/constants.js";
 import * as ImagingMprHelpers from "../appHelpers/imagingMprHelpers.js";
 import * as PersistenceHelpers from "../appHelpers/persistenceHelpers.js";
 import * as PreferenceHelpers from "../appHelpers/preferenceHelpers.js";
@@ -22,6 +30,8 @@ import * as VisitDraftGuards from "../utils/commonHelpers/visitDraft/visitDraftG
 import * as DraftAnnotationTransformer from "../utils/commonHelpers/imagingDraft/draftAnnotationTransformer.js";
 import * as SpeechChunkGuards from "../utils/commonHelpers/speechChunks/speechChunkGuards.js";
 import { getErrorStatus, HttpResponseError } from "../lib/apiResponseHandler.js";
+import { denteAdminSecretHeaderName } from "../lib/denteRequestHeaders.js";
+import { calendarDayInTimeZone } from "../utils/dateTimeUtils.js";
 import type { DicomViewerToolStateBundleResponse } from "@dental/shared";
 
 describe("AppHelpers Decomposition: Module Identity & Export Parity", () => {
@@ -84,6 +94,112 @@ describe("AppHelpers Decomposition: Module Identity & Export Parity", () => {
 		assert.strictEqual(
 			ClinicalCalculations.isVisitNoteDraft,
 			VisitDraftGuards.isVisitNoteDraft,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteForm,
+			VisitDraftGuards.isVisitNoteForm,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteDraft,
+			VisitDraftGuards.isVisitNoteDraft,
+		);
+		assert.strictEqual(UiFormatters.isRecordKey, TypeGuards.isRecordKey);
+		assert.strictEqual(UiFormatters.isOptionValue, TypeGuards.isOptionValue);
+		assert.strictEqual(
+			UiFormatters.isStringUnionValue,
+			TypeGuards.isStringUnionValue,
+		);
+		assert.strictEqual(
+			UiFormatters.isNullableString,
+			TypeGuards.isNullableString,
+		);
+		assert.strictEqual(
+			UiFormatters.denteAdminSecretHeaderName,
+			denteAdminSecretHeaderName,
+		);
+		assert.strictEqual(
+			UiPreferencesConstants.denteAdminSecretHeaderName,
+			denteAdminSecretHeaderName,
+		);
+		assert.strictEqual(
+			UiRenderHelpers.denteAdminSecretHeaderName,
+			denteAdminSecretHeaderName,
+		);
+		assert.strictEqual(
+			DateHelpers.newAppointmentDraftFromDashboard,
+			AppointmentHelpers.newAppointmentDraftFromDashboard,
+		);
+		assert.strictEqual(
+			HelpersFinancial.visitSaveReceiptText,
+			AppointmentHelpers.visitSaveReceiptText,
+		);
+		assert.strictEqual(
+			StorageHelpers.loadVisitLocalDraft,
+			AppointmentHelpers.loadVisitLocalDraft,
+		);
+		assert.strictEqual(
+			VisitDraftConstants.smartImportModeLabels,
+			ImagingViewerHelpers.smartImportModeLabels,
+		);
+		assert.strictEqual(
+			VisitDraftConstants.importSourceLabels,
+			ImagingViewerHelpers.importSourceLabels,
+		);
+		assert.strictEqual(
+			VisitDraftConstants.ingestionTargetLabels,
+			ImagingViewerHelpers.ingestionTargetLabels,
+		);
+		assert.strictEqual(
+			VisitDraftConstants.aiJobKindPreferenceValues,
+			ClinicalConstants.aiJobKindPreferenceValues,
+		);
+		assert.strictEqual(
+			VisitDraftConstants.aiJobKindLabels,
+			ClinicalConstants.aiJobKindLabels,
+		);
+		assert.strictEqual(
+			PreferenceHelpers.isBooleanPreference,
+			TypeGuards.isBooleanPreference,
+		);
+		assert.strictEqual(
+			PreferenceHelpers.isBoundedPreferenceString,
+			TypeGuards.isBoundedPreferenceString,
+		);
+		assert.strictEqual(
+			PreferenceHelpers.isAiJobKind,
+			VisitDraftGuards.isAiJobKind,
+		);
+		assert.strictEqual(
+			PreferenceHelpers.isAiRecognitionTarget,
+			VisitDraftGuards.isAiRecognitionTarget,
+		);
+		assert.strictEqual(
+			ImagingHelpers.readFileAsDataUrl,
+			UiFormatters.readFileAsDataUrl,
+		);
+		assert.strictEqual(
+			ImagingHelpers.loadImageFromDataUrl,
+			UiFormatters.loadImageFromDataUrl,
+		);
+		assert.strictEqual(
+			ImagingHelpers.isImportSourceKind,
+			VisitDraftGuards.isImportSourceKind,
+		);
+		assert.strictEqual(
+			ImagingHelpers.isDocumentIngestionTarget,
+			VisitDraftGuards.isDocumentIngestionTarget,
+		);
+		assert.strictEqual(
+			ImagingHelpers.isImagingSourceKind,
+			VisitDraftGuards.isImagingSourceKind,
+		);
+		assert.strictEqual(
+			ImagingHelpers.isSmartImportMode,
+			VisitDraftGuards.isSmartImportMode,
+		);
+		assert.strictEqual(
+			ImagingHelpers.isImagingKindFilter,
+			VisitDraftGuards.isImagingKindFilter,
 		);
 		assert.strictEqual(
 			VisitDraft.isRecordKey,
@@ -557,5 +673,370 @@ describe("AppHelpers Decomposition: Functional Domain Tests", () => {
 		assert.strictEqual(normalizedChunk?.id, "c1");
 		assert.strictEqual(normalizedChunk?.source, "visit");
 		assert.strictEqual(normalizedChunk?.specialty, undefined);
+	});
+
+	test("AppointmentHelpers: VisitNoteForm/Draft edge cases, retries, breaks, dates, and clinicTimezone midnight", async () => {
+		// isVisitNoteForm via AppointmentHelpers SSOT re-export
+		assert.strictEqual(AppointmentHelpers.isVisitNoteForm(null), false);
+		assert.strictEqual(AppointmentHelpers.isVisitNoteForm(undefined), false);
+		assert.strictEqual(AppointmentHelpers.isVisitNoteForm("note"), false);
+		assert.strictEqual(AppointmentHelpers.isVisitNoteForm(123), false);
+		assert.strictEqual(AppointmentHelpers.isVisitNoteForm([]), false);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteForm({
+				complaint: "",
+				anamnesis: "",
+				objectiveStatus: "",
+				diagnosis: "",
+				treatmentPlan: "",
+			}),
+			true,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteForm({
+				complaint: "Боль",
+				anamnesis: null,
+				objectiveStatus: "Ок",
+				diagnosis: "K02.1",
+				treatmentPlan: "Пломба",
+			}),
+			false,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteForm({
+				complaint: "Боль",
+				anamnesis: "2 дня",
+				objectiveStatus: "Ок",
+				diagnosis: 42,
+				treatmentPlan: "Пломба",
+			}),
+			false,
+		);
+
+		// isVisitNoteDraft via AppointmentHelpers SSOT re-export
+		assert.strictEqual(AppointmentHelpers.isVisitNoteDraft(null), false);
+		assert.strictEqual(AppointmentHelpers.isVisitNoteDraft(undefined), false);
+		assert.strictEqual(AppointmentHelpers.isVisitNoteDraft("draft"), false);
+		assert.strictEqual(AppointmentHelpers.isVisitNoteDraft([]), false);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteDraft({
+				complaint: null,
+				anamnesis: null,
+				objectiveStatus: null,
+				diagnosis: null,
+				treatmentPlan: null,
+				warnings: [],
+			}),
+			true,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteDraft({
+				complaint: "Боль",
+				anamnesis: null,
+				objectiveStatus: "Ок",
+				diagnosis: null,
+				treatmentPlan: "План",
+			}),
+			false,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteDraft({
+				complaint: "Боль",
+				anamnesis: null,
+				objectiveStatus: "Ок",
+				diagnosis: null,
+				treatmentPlan: "План",
+				warnings: "не массив",
+			}),
+			false,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteDraft({
+				complaint: 123,
+				anamnesis: null,
+				objectiveStatus: "Ок",
+				diagnosis: null,
+				treatmentPlan: "План",
+				warnings: [],
+			}),
+			false,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isVisitNoteDraft({
+				complaint: "Боль",
+				anamnesis: undefined,
+				objectiveStatus: "Ок",
+				diagnosis: null,
+				treatmentPlan: "План",
+				warnings: [],
+			}),
+			false,
+		);
+
+		// Timezone midnight boundary: 2026-12-20T22:30:00Z is Dec 21 02:30 in UTC+4 and Dec 20 17:30 in UTC-5
+		const utcMidnightMoment = "2026-12-20T22:30:00.000Z";
+		assert.strictEqual(
+			calendarDayInTimeZone(new Date(utcMidnightMoment), "Europe/Samara"),
+			"2026-12-21",
+		);
+		assert.strictEqual(
+			calendarDayInTimeZone(new Date(utcMidnightMoment), "America/New_York"),
+			"2026-12-20",
+		);
+		assert.ok(
+			AppointmentHelpers.visitSaveReceiptText(
+				{
+					visitId: "visit-1",
+					status: "accepted",
+					serverRevision: 3,
+					savedAt: utcMidnightMoment,
+					warning: null,
+				},
+				"Europe/Samara",
+			).includes("02:30"),
+		);
+		assert.ok(
+			AppointmentHelpers.visitSaveReceiptText(
+				{
+					visitId: "visit-1",
+					status: "accepted",
+					serverRevision: 3,
+					savedAt: utcMidnightMoment,
+					warning: null,
+				},
+				"America/New_York",
+			).includes("17:30"),
+		);
+		assert.ok(
+			AppointmentHelpers.visitSaveReceiptText({
+				visitId: "visit-1",
+				status: "duplicate",
+				serverRevision: 7,
+				savedAt: utcMidnightMoment,
+				warning: null,
+			}).includes("дубль не создан"),
+		);
+		assert.ok(
+			AppointmentHelpers.visitSaveReceiptText({
+				visitId: "visit-1",
+				status: "accepted",
+				serverRevision: 4,
+				savedAt: utcMidnightMoment,
+				warning: "Сохранено с замечанием.",
+			}).includes("Сохранено с замечанием."),
+		);
+
+		// appointmentScheduleDateMissingSteps & exactOptionalPropertyTypes on missing fields
+		assert.deepStrictEqual(
+			AppointmentHelpers.appointmentScheduleDateMissingSteps({
+				patientId: "p1",
+				doctorUserId: "d1",
+				assistantUserId: "",
+				chairId: "c1",
+				status: "planned",
+				startsAt: "2026-12-20T10:00:00.000Z",
+				endsAt: "2026-12-20T10:30:00.000Z",
+				reason: "",
+				comment: "",
+			}),
+			[],
+		);
+		assert.ok(
+			AppointmentHelpers.appointmentScheduleDateMissingSteps({
+				patientId: "p1",
+				doctorUserId: "d1",
+				assistantUserId: "",
+				chairId: "c1",
+				status: "planned",
+				startsAt: "2026-12-20T10:30:00.000Z",
+				endsAt: "2026-12-20T10:30:00.000Z",
+				reason: "",
+				comment: "",
+			}).includes("окончание приема должно быть позже начала"),
+		);
+		assert.ok(
+			AppointmentHelpers.appointmentScheduleDateMissingSteps({
+				patientId: "p1",
+				doctorUserId: "d1",
+				assistantUserId: "",
+				chairId: "c1",
+				status: "planned",
+				startsAt: "not-a-date",
+				endsAt: "",
+				reason: "",
+				comment: "",
+			}).length >= 2,
+		);
+		assert.ok(
+			AppointmentHelpers.appointmentScheduleMissingFields(
+				{
+					patientId: "",
+					doctorUserId: "",
+					assistantUserId: "",
+					chairId: "",
+					status: "planned",
+					startsAt: "2026-12-20T10:00:00.000Z",
+					endsAt: "2026-12-20T10:30:00.000Z",
+					reason: "Осмотр",
+					comment: "",
+				},
+				"solo_doctor",
+				[],
+				{ chairs: undefined, patients: undefined },
+			).length >= 3,
+		);
+
+		// isTechnicalBreakAppointment
+		assert.strictEqual(AppointmentHelpers.isTechnicalBreakAppointment(null), false);
+		assert.strictEqual(AppointmentHelpers.isTechnicalBreakAppointment(undefined), false);
+		assert.strictEqual(
+			AppointmentHelpers.isTechnicalBreakAppointment({ reason: "Кариес", comment: "" }),
+			false,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isTechnicalBreakAppointment({ reason: "Обед", comment: "" }),
+			true,
+		);
+		assert.strictEqual(
+			AppointmentHelpers.isTechnicalBreakAppointment({ reason: "", comment: "Служебная блокировка" }),
+			true,
+		);
+
+		// acceptedVisitSaveFailureIsRetryable
+		for (const status of [0, 408, 429, 500, 503]) {
+			assert.strictEqual(
+				AppointmentHelpers.acceptedVisitSaveFailureIsRetryable(
+					new UiFormatters.WorkflowResponseError("err", status),
+				),
+				true,
+			);
+		}
+		for (const status of [400, 401, 403, 404, 409, 422]) {
+			assert.strictEqual(
+				AppointmentHelpers.acceptedVisitSaveFailureIsRetryable(
+					new UiFormatters.WorkflowResponseError("err", status),
+				),
+				false,
+			);
+		}
+		assert.strictEqual(
+			AppointmentHelpers.acceptedVisitSaveFailureIsRetryable(new Error("network")),
+			true,
+		);
+
+		// responseErrorMessage: invalid JSON falls back cleanly without throwing
+		const badJsonRes = new Response("{broken-json", { status: 500 });
+		assert.strictEqual(
+			await UiFormatters.responseErrorMessage(badJsonRes, "Не удалось сохранить"),
+			"Не удалось сохранить: сервер не смог выполнить действие",
+		);
+		const ruMsgRes = new Response(JSON.stringify({ message: "Время уже занято" }), {
+			status: 409,
+			headers: { "Content-Type": "application/json" },
+		});
+		assert.strictEqual(
+			await UiFormatters.responseErrorMessage(ruMsgRes, "Не удалось сохранить"),
+			"Не удалось сохранить: Время уже занято",
+		);
+		const techMsgRes = new Response(JSON.stringify({ message: ["TypeError", "x is undefined"].join(": ") }), {
+			status: 400,
+			headers: { "Content-Type": "application/json" },
+		});
+		assert.strictEqual(
+			await UiFormatters.responseErrorMessage(techMsgRes, "Не удалось сохранить"),
+			"Не удалось сохранить: сервер не принял данные",
+		);
+	});
+
+	test("Consolidated helpers: timezone, draft guards, storage negatives, and error status edge cases", () => {
+		assert.strictEqual(DateHelpers.isOnboardingStepPreference("intro"), true);
+		assert.strictEqual(DateHelpers.isOnboardingStepPreference("done"), true);
+		assert.strictEqual(DateHelpers.isOnboardingStepPreference("unknown"), false);
+		assert.strictEqual(DateHelpers.isOnboardingStepPreference(null), false);
+		assert.strictEqual(DateHelpers.isOnboardingStepPreference(42), false);
+
+		const utcMoment = "2026-12-20T22:30:00.000Z";
+		const receipt = {
+			visitId: "visit-ssot-1",
+			status: "accepted" as const,
+			serverRevision: 11,
+			savedAt: utcMoment,
+			warning: null,
+		};
+		assert.ok(HelpersFinancial.visitSaveReceiptText(receipt, "Europe/Samara").includes("02:30"));
+		assert.ok(HelpersFinancial.visitSaveReceiptText(receipt, "America/New_York").includes("17:30"));
+
+		assert.strictEqual(getErrorStatus({ status: Number.POSITIVE_INFINITY }), null);
+		assert.strictEqual(getErrorStatus({ status: Number.NEGATIVE_INFINITY }), null);
+		assert.strictEqual(getErrorStatus({ status: 503 }), 503);
+		assert.strictEqual(getErrorStatus(new HttpResponseError("timeout", 504)), 504);
+
+		// Without window, storage helpers fail safely to null / empty store
+		assert.strictEqual(StorageHelpers.loadVisitLocalDraft("v1", "org-1"), null);
+		assert.deepStrictEqual(HelpersFinancial.loadDocumentPaymentSelectionStore("org-1"), {
+			version: 1,
+			selections: {},
+		});
+
+		assert.strictEqual(StorageHelpers.normalizePersistenceHealth(null), null);
+		assert.strictEqual(StorageHelpers.normalizePersistenceHealth([]), null);
+		assert.strictEqual(StorageHelpers.normalizePersistenceHealth({ meta: [] }), null);
+		const parsedHealth = StorageHelpers.normalizePersistenceHealth({
+			meta: { enabled: true, filePath: "/var/db/state.json", exists: true, backupCount: 2 },
+		});
+		assert.strictEqual(parsedHealth?.enabled, true);
+		assert.strictEqual(parsedHealth?.backupCount, 2);
+
+		const nowIso = new Date().toISOString();
+		assert.strictEqual(StorageHelpers.normalizePendingVisitSave(null, "org-1"), null);
+		assert.strictEqual(StorageHelpers.normalizePendingVisitSave([], "org-1"), null);
+		assert.strictEqual(
+			StorageHelpers.normalizePendingVisitSave(
+				{
+					version: 2,
+					id: "s1",
+					organizationId: "org-1",
+					visitId: "v1",
+					queuedAt: nowIso,
+					draft: {
+						complaint: null,
+						anamnesis: null,
+						objectiveStatus: null,
+						diagnosis: null,
+						treatmentPlan: null,
+						warnings: [],
+					},
+					doctorSummary: null,
+					transcript: "",
+					selectedSpecialty: "therapist",
+				},
+				"org-1",
+			),
+			null,
+		);
+		const validPending = StorageHelpers.normalizePendingVisitSave(
+			{
+				version: 1,
+				id: "s1",
+				organizationId: "org-1",
+				visitId: "v1",
+				queuedAt: nowIso,
+				draft: {
+					complaint: "Боль",
+					anamnesis: null,
+					objectiveStatus: "Норма",
+					diagnosis: null,
+					treatmentPlan: "План",
+					warnings: [],
+				},
+				doctorSummary: null,
+				transcript: "диктовка",
+				selectedSpecialty: "therapist",
+			},
+			"org-1",
+		);
+		assert.strictEqual(validPending?.id, "s1");
+		assert.strictEqual(validPending?.organizationId, "org-1");
+		assert.strictEqual(validPending?.clientMutationId, "s1");
 	});
 });

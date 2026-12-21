@@ -28,20 +28,6 @@
   line-height: 1.4;
 }
 
-/* DDI Safety stamp */
-.copilot-rx-safety-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background-color: var(--teal-soft, #ccfbf1);
-  border: 1px solid var(--teal-surface, rgba(204, 251, 241, 0.5));
-  color: var(--teal-dark, #0f766e);
-  font-size: 12px;
-  font-weight: 600;
-}
-
 /* UKEP Signature block */
 .copilot-rx-ukep-stamp {
   padding: 10px 12px;

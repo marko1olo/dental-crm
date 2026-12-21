@@ -4,7 +4,6 @@
  */
 
 import {
-	type AcceptVisitDraftResponse,
 	type InstallmentPaymentStatus,
 	type PaymentMethod,
 	type PricelistSourceKind,
@@ -18,8 +17,9 @@ import {
 	pricelistSourceKindLabels,
 } from "../pricelistUiMeta";
 import {
-	formatTime,
-} from "../utils/dateTimeUtils";
+	isPlainRecord,
+	parseJsonRecord,
+} from "../utils/typeGuards";
 import {
 	localConvenienceRetentionMs,
 	localSavedAtFresh,
@@ -36,7 +36,6 @@ import {
 	isStringUnionValue,
 } from "./guardUtils";
 import {
-	type DocumentPaymentSelectionEntry,
 	type DocumentPaymentSelectionStore,
 	type PaymentRefundCorrectionAction,
 	type PaymentRefundCorrectionMethod,
@@ -96,30 +95,23 @@ export function loadDocumentPaymentSelectionStore(
 				? safeLocalStorageGetItem(documentPaymentSelectionStorageKey)
 				: null);
 		if (!raw) return emptyDocumentPaymentSelectionStore();
-		const parsed = JSON.parse(raw) as Partial<DocumentPaymentSelectionStore>;
+		const parsed = parseJsonRecord(raw);
 		if (
 			parsed?.version !== 1 ||
-			!parsed.selections ||
-			typeof parsed.selections !== "object"
+			!isPlainRecord(parsed.selections)
 		) {
 			return emptyDocumentPaymentSelectionStore();
 		}
 		const selections: DocumentPaymentSelectionStore["selections"] = {};
 		let pruned = false;
 		for (const [key, rawEntry] of Object.entries(parsed.selections)) {
-			if (
-				!key ||
-				key.length > 260 ||
-				!rawEntry ||
-				typeof rawEntry !== "object"
-			) {
+			if (!key || key.length > 260 || !isPlainRecord(rawEntry)) {
 				pruned = true;
 				continue;
 			}
-			const entry = rawEntry as Partial<DocumentPaymentSelectionEntry>;
 			const savedAt =
-				typeof entry.savedAt === "string" && entry.savedAt
-					? entry.savedAt
+				typeof rawEntry.savedAt === "string" && rawEntry.savedAt
+					? rawEntry.savedAt
 					: null;
 			if (
 				!savedAt ||
@@ -129,7 +121,7 @@ export function loadDocumentPaymentSelectionStore(
 				continue;
 			}
 			selections[key] = {
-				paymentIds: normalizedDocumentPaymentSelectionIds(entry.paymentIds),
+				paymentIds: normalizedDocumentPaymentSelectionIds(rawEntry.paymentIds),
 				savedAt,
 			};
 		}
@@ -275,7 +267,7 @@ export async function preparePricelistImage(file: File): Promise<{
 	mimeType: PricelistImageMimeType;
 	note: string;
 }> {
-	if (!pricelistImageMimeTypes.includes(file.type as PricelistImageMimeType)) {
+	if (!isStringUnionValue(file.type, pricelistImageMimeTypes)) {
 		throw new Error("Поддерживаются JPEG, PNG или WebP.");
 	}
 
@@ -316,14 +308,4 @@ export async function preparePricelistImage(file: File): Promise<{
 	);
 }
 
-export function visitSaveReceiptText(
-	receipt: AcceptVisitDraftResponse["saveReceipt"],
-): string {
-	if (receipt.status === "duplicate") {
-		return `Повторная отправка распознана: дубль не создан, серверная версия ${receipt.serverRevision}.`;
-	}
-	if (receipt.warning) {
-		return `${receipt.warning} Серверная версия ${receipt.serverRevision}.`;
-	}
-	return `Сервер подтвердил сохранение ${formatTime(receipt.savedAt)}, версия карты ${receipt.serverRevision}.`;
-}
+export { visitSaveReceiptText } from "../appHelpers/appointmentHelpers";

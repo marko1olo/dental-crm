@@ -17,6 +17,11 @@ import {
 	VadSilenceDetector,
 } from "../index";
 import * as facade from "../../speechChunkHelpers";
+import * as DomainLabels from "../domainLabels";
+import * as ClinicalConstants from "../../../../constants/clinicalConstants";
+import * as PreferenceHelpers from "../../../../appHelpers/preferenceHelpers";
+import * as ImagingDraftConstants from "../../imagingDraft/constants";
+import * as DocumentFormatters from "../../../../helpers/documentFormatters";
 
 test("PCM / Audio Conversion: Float32 <-> Int16 roundtrip and Base64 encoding", () => {
 	const floatData = new Float32Array([-1.0, -0.5, 0.0, 0.5, 1.0]);
@@ -179,4 +184,32 @@ test("Facade 100% Backward Compatibility: Re-exports intact", () => {
 	assert.strictEqual(facade.isSpeechTranscriptionSource("visit"), true);
 	assert.strictEqual(facade.normalizeSpeechTranscriptionSource("unknown"), "visit");
 	assert.strictEqual(facade.float32ToInt16Pcm(new Float32Array([0])).length, 1);
+});
+
+test("SSOT dictionary identity (zero TDZ): speechChunks, preferenceHelpers, imagingDraft, and documentFormatters share clinicalConstants", () => {
+	assert.strictEqual(DomainLabels.aiJobKindPreferenceValues, ClinicalConstants.aiJobKindPreferenceValues);
+	assert.strictEqual(DomainLabels.aiJobKindLabels, ClinicalConstants.aiJobKindLabels);
+	assert.strictEqual(DomainLabels.workspaceScopeLabels, ClinicalConstants.workspaceScopeLabels);
+	assert.strictEqual(
+		DomainLabels.procedureSpecificConsentProcedureOptions,
+		ClinicalConstants.procedureSpecificConsentProcedureOptions,
+	);
+	assert.strictEqual(facade.aiJobKindPreferenceValues, ClinicalConstants.aiJobKindPreferenceValues);
+	assert.strictEqual(facade.aiJobKindLabels, ClinicalConstants.aiJobKindLabels);
+	assert.strictEqual(facade.workspaceScopeLabels, ClinicalConstants.workspaceScopeLabels);
+	assert.strictEqual(PreferenceHelpers.workspaceScopeLabels, ClinicalConstants.workspaceScopeLabels);
+	assert.strictEqual(ImagingDraftConstants.workspaceScopeLabels, ClinicalConstants.workspaceScopeLabels);
+	assert.strictEqual(
+		DocumentFormatters.procedureSpecificConsentProcedureOptions,
+		ClinicalConstants.procedureSpecificConsentProcedureOptions,
+	);
+
+	// sedation MUST remain a recognized consent procedure in SSOT and normalizers
+	assert.strictEqual(
+		ClinicalConstants.procedureSpecificConsentProcedureOptions.some((opt) => opt.value === "sedation"),
+		true,
+	);
+	assert.strictEqual(DocumentFormatters.isProcedureSpecificConsentProcedurePreference("sedation"), true);
+	assert.strictEqual(DocumentFormatters.normalizedProcedureSpecificConsentProcedure("sedation"), "sedation");
+	assert.strictEqual(DocumentFormatters.isProcedureSpecificConsentProcedurePreference("unknown_proc"), false);
 });

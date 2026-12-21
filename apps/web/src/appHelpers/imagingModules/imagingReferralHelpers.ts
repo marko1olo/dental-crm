@@ -1,27 +1,19 @@
 import type {
-	DocumentIngestionTarget,
-	ImagingSourceKind,
-	ImagingStudyKind,
-	ImportSourceKind,
-	SmartImportMode,
 	XrayCbctReferralPregnancyStatus,
 	XrayCbctReferralPriority,
 	XrayCbctReferralStudyType,
 } from "@dental/shared";
 import {
-	imagingKindLabels,
-	imagingSourceLabels,
-} from "../../imagingUiLabels";
-import {
-	isRecordKey,
 	isOptionValue,
 	isStringUnionValue,
 } from "../uiFormatters.js";
-import {
-	importSourceLabels,
-	ingestionTargetLabels,
-	smartImportModeLabels,
-} from "./imagingViewerHelpers.js";
+export {
+	isDocumentIngestionTarget,
+	isImagingKindFilter,
+	isImagingSourceKind,
+	isImportSourceKind,
+	isSmartImportMode,
+} from "../../utils/commonHelpers/visitDraft/visitDraftGuards.js";
 
 export const xrayPriorityOptions: readonly XrayCbctReferralPriority[] = [
 	"routine",
@@ -52,32 +44,6 @@ export const xrayPregnancyStatusOptions: Array<{
 	{ value: "confirmed", label: "Подтверждена" },
 	{ value: "unknown", label: "Не уточнено" },
 ];
-
-export function isImportSourceKind(value: unknown): value is ImportSourceKind {
-	return isRecordKey(value, importSourceLabels);
-}
-
-export function isDocumentIngestionTarget(
-	value: unknown,
-): value is DocumentIngestionTarget {
-	return isRecordKey(value, ingestionTargetLabels);
-}
-
-export function isImagingSourceKind(
-	value: unknown,
-): value is ImagingSourceKind {
-	return isRecordKey(value, imagingSourceLabels);
-}
-
-export function isSmartImportMode(value: unknown): value is SmartImportMode {
-	return isRecordKey(value, smartImportModeLabels);
-}
-
-export function isImagingKindFilter(
-	value: unknown,
-): value is ImagingStudyKind | "all" {
-	return value === "all" || isRecordKey(value, imagingKindLabels);
-}
 
 export function normalizedXrayStudyType(
 	value: unknown,

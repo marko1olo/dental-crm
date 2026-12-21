@@ -18,12 +18,64 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { documentKindMetadata, type VoidDocumentInput } from "@dental/shared";
 import { AppLogicProvider, type AppLogicContextType } from "../contexts/AppLogicContext";
 import { documentSourceStatusClassNames } from "../workspaceUiLabels";
+import { DenteButton } from "../components/ui/DenteButton";
 import {
 	DEFAULT_VOID_REASON_TEXT,
 	DEFAULT_VOID_STAFF_NAME,
 	DEFAULT_VOID_STAFF_ROLE,
 	executeDocumentVoidAutonomy,
 } from "../components/documents/documentAutonomy";
+
+function extractOpeningTag(buttonHtml: string): string {
+	const match = buttonHtml.match(/^<button\b[^>]*>/);
+	return match?.[0] ?? "";
+}
+
+function parseHtmlAttributes(openingTag: string): Map<string, string | true> {
+	const attrs = new Map<string, string | true>();
+	const inner = openingTag.replace(/^<button\b/, "").replace(/\/?>$/, "");
+	const attrRegex =
+		/\s([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+	for (const match of inner.matchAll(attrRegex)) {
+		const name = match[1]?.toLowerCase();
+		if (!name) continue;
+		const value = match[2] ?? match[3] ?? match[4];
+		attrs.set(name, value === undefined ? true : value);
+	}
+	return attrs;
+}
+
+function hasHtmlDisabledAttribute(buttonHtml: string): boolean {
+	return parseHtmlAttributes(extractOpeningTag(buttonHtml)).has("disabled");
+}
+
+function hasTouchMinHeight(buttonHtml: string): boolean {
+	const openingTag = extractOpeningTag(buttonHtml);
+	return (
+		openingTag.includes("min-h-[44px]") ||
+		openingTag.includes("min-height:44px")
+	);
+}
+
+function getButtonTextContent(buttonHtml: string): string {
+	return buttonHtml
+		.replace(/^<button\b[^>]*>/, "")
+		.replace(/<\/button>$/, "")
+		.replace(/<[^>]*>/g, "")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+function findButtonByText(html: string, expectedText: string): string | null {
+	const buttonMatches = html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g);
+	for (const match of buttonMatches) {
+		const candidate = match[0];
+		if (getButtonTextContent(candidate) === expectedText) {
+			return candidate;
+		}
+	}
+	return null;
+}
 
 const { DocumentsView } = await import("../DocumentsView");
 
@@ -230,14 +282,18 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 		);
 		assert.ok(voidSectionMatch !== null);
 		const voidSectionHtml = voidSectionMatch?.[0] ?? "";
-		const buttonMatch = voidSectionHtml.match(
-			/<button[^>]*>[\s\S]*?Аннулировать с причиной[\s\S]*?<\/button>/,
+		const voidButton = findButtonByText(voidSectionHtml, "Аннулировать с причиной");
+		assert.ok(voidButton !== null, "Expected 'Аннулировать с причиной' button inside void section");
+		assert.equal(
+			hasHtmlDisabledAttribute(voidButton),
+			false,
+			"Primary void button must not carry HTML disabled attribute (Tailwind disabled:* classes are ignored)",
 		);
-		assert.ok(buttonMatch !== null);
-		const buttonTag = buttonMatch?.[0] ?? "";
-		assert.ok(buttonTag.includes("Аннулировать с причиной"));
-		assert.ok(!buttonTag.includes("disabled"));
-		assert.ok(buttonTag.includes("min-h-[44px]") || buttonTag.includes("min-height:44px"));
+		assert.notEqual(
+			parseHtmlAttributes(extractOpeningTag(voidButton)).get("aria-busy"),
+			"true",
+		);
+		assert.ok(hasTouchMinHeight(voidButton));
 	});
 
 	it("2. Void confirmation button marks aria-busy ONLY when documentVoidSaving is true", () => {
@@ -260,12 +316,13 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 		const voidSectionHtml = voidSectionMatch?.[0] ?? "";
 
 		assert.ok(voidSectionHtml.includes("Аннулирую документ"));
-		const buttonMatch = voidSectionHtml.match(
-			/<button[^>]*>[\s\S]*?Аннулирую документ[\s\S]*?<\/button>/,
+		const savingButton = findButtonByText(voidSectionHtml, "Аннулирую документ...");
+		assert.ok(savingButton !== null, "Expected 'Аннулирую документ...' button inside void section");
+		assert.equal(
+			parseHtmlAttributes(extractOpeningTag(savingButton)).get("aria-busy"),
+			"true",
 		);
-		assert.ok(buttonMatch !== null);
-		const buttonTag = buttonMatch?.[0] ?? "";
-		assert.ok(buttonTag.includes('aria-busy="true"') || buttonTag.includes("disabled"));
+		assert.equal(hasHtmlDisabledAttribute(savingButton), false);
 	});
 
 	it("3. Executing void auto-populates safe defaults and cancels document without bureaucratic dead-ends", async () => {
@@ -430,23 +487,49 @@ describe("Documents View Voiding Autonomy (Mandates 8e, 8k, 8n)", () => {
 			}),
 		);
 
-		// Secondary button has min-height: 44px
-		assert.match(
-			html,
-			/<button[^>]*(?:min-h-\[44px\]|min-height:44px)[^>]*>Вернуться<\/button>/,
-		);
+		// Secondary button has min-height: 44px (supports nested <span> inside DenteButton)
+		const backButton = findButtonByText(html, "Вернуться");
+		assert.ok(backButton !== null, "Expected 'Вернуться' button");
+		assert.ok(hasTouchMinHeight(backButton));
+		assert.equal(hasHtmlDisabledAttribute(backButton), false);
 
 		// Void confirm button has min-height: 44px
-		assert.match(
-			html,
-			/<button[^>]*(?:min-h-\[44px\]|min-height:44px)[^>]*>Аннулировать с причиной<\/button>/,
+		const voidButton = findButtonByText(html, "Аннулировать с причиной");
+		assert.ok(voidButton !== null, "Expected 'Аннулировать с причиной' button");
+		assert.ok(hasTouchMinHeight(voidButton));
+		assert.equal(hasHtmlDisabledAttribute(voidButton), false);
+
+		// Checkbox labels (DenteCheckbox) have mobile touch target min-height >= 44px
+		const checkboxLabelMatches = html.match(
+			/<label\b[^>]*(?:min-h-\[44px\]|min-height:44px)[^>]*>[\s\S]*?<input\b[^>]*type="checkbox"[^>]*>[\s\S]*?<\/label>/g,
+		);
+		assert.ok(checkboxLabelMatches !== null, "Expected 4 checkbox labels with 44px touch target");
+		assert.equal(checkboxLabelMatches.length, 4);
+	});
+
+	it("7. HTML disabled attribute guard distinguishes real disabled from Tailwind disabled:* classes and enforces Mandate 8e", () => {
+		const enabledSecondaryHtml = renderToStaticMarkup(
+			createElement(DenteButton, { variant: "secondary" }, "Вернуться"),
+		);
+		assert.equal(hasHtmlDisabledAttribute(enabledSecondaryHtml), false);
+		assert.ok(findButtonByText(enabledSecondaryHtml, "Вернуться") !== null);
+
+		const disabledSecondaryHtml = renderToStaticMarkup(
+			createElement(DenteButton, { variant: "secondary", disabled: true }, "Отмена"),
+		);
+		assert.equal(
+			hasHtmlDisabledAttribute(disabledSecondaryHtml),
+			true,
+			"Must catch a real HTML disabled attribute on secondary buttons",
 		);
 
-		// Checkbox labels have min-height: 44px
-		const checkboxLabelMatches = html.match(
-			/<label[^>]*style="[^"]*min-height:44px[^"]*"[^>]*>\s*<input[^>]*type="checkbox"/g,
+		const primaryWithDisabledPropHtml = renderToStaticMarkup(
+			createElement(DenteButton, { variant: "primary", disabled: true }, "Сохранить"),
 		);
-		assert.ok(checkboxLabelMatches !== null);
-		assert.equal(checkboxLabelMatches?.length, 4);
+		assert.equal(
+			hasHtmlDisabledAttribute(primaryWithDisabledPropHtml),
+			false,
+			"Mandate 8e: DenteButton primary CTA must remain unlocked even when disabled prop is passed",
+		);
 	});
 });

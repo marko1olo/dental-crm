@@ -7,7 +7,7 @@ import {
 	staffWorkingHoursFromSimpleDraft,
 } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
-import { parseJsonResponse } from "../../lib/apiResponseHandler";
+import { getErrorStatus, parseJsonResponse } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
 import {
 	clinicQueryKeys,
@@ -17,13 +17,6 @@ import {
 } from "../../lib/query/index";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
-
-function extractErrorStatus(err: unknown): number | null {
-	if (typeof err === "object" && err !== null && "status" in err && typeof err.status === "number") {
-		return err.status;
-	}
-	return null;
-}
 import { useVisitStore } from "../../store/visitStore";
 import { fetchWithHandling } from "../../utils/networkUtils";
 import { useShallow } from "zustand/react/shallow";
@@ -105,7 +98,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Сетевая ошибка при добавлении сотрудника",
-					extractErrorStatus(_error),
+					getErrorStatus(_error),
 				),
 				"error",
 			);
@@ -139,7 +132,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Не удалось обновить профиль сотрудника",
-					extractErrorStatus(error),
+					getErrorStatus(error),
 				),
 				"error",
 			);
@@ -176,7 +169,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Не удалось сменить режим клиники",
-					extractErrorStatus(error),
+					getErrorStatus(error),
 				),
 				"error",
 			);
@@ -235,7 +228,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Сотрудник не добавлен",
-					extractErrorStatus(staffError),
+					getErrorStatus(staffError),
 				),
 				"error",
 			);
@@ -297,7 +290,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Кресло не добавлено",
-					extractErrorStatus(chairError),
+					getErrorStatus(chairError),
 				),
 				"error",
 			);
@@ -331,7 +324,7 @@ export function useStaffSettingsLogic({
 					showToast(
 						actionFailureToast(
 							"Ошибка чтения ответа",
-							extractErrorStatus(err) ?? response.status,
+							getErrorStatus(err) ?? response.status,
 						),
 						"error",
 					);
@@ -348,7 +341,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Ошибка при удалении кресла",
-					extractErrorStatus(error),
+					getErrorStatus(error),
 				),
 				"error",
 			);
@@ -386,7 +379,7 @@ export function useStaffSettingsLogic({
 			showToast(
 				actionFailureToast(
 					"Не удалось найти реквизиты клиники по ИНН",
-					extractErrorStatus(error),
+					getErrorStatus(error),
 				),
 				"error",
 			);

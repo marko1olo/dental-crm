@@ -31,11 +31,11 @@ import {
 	logger,
 } from "../utils/logger";
 import {
-	parseJsonRecord,
-} from "../utils/typeGuards";
+	getErrorStatus,
+	isPlainRecord,
+} from "../lib/apiResponseHandler";
 import {
 	isVisitNoteDraft,
-	isVisitNoteForm,
 } from "./clinicalCalculations";
 import {
 	isNullableString,
@@ -127,49 +127,7 @@ export function localQueueOrganizationMatches(
 	);
 }
 
-export function loadVisitLocalDraft(
-	visitId: string,
-	organizationId: string | null | undefined = null,
-): VisitLocalDraft | null {
-	if (typeof window === "undefined") return null;
-	try {
-		const raw =
-			safeLocalStorageGetItem(visitLocalDraftKey(visitId, organizationId)) ??
-			(organizationId
-				? safeLocalStorageGetItem(visitLocalDraftKey(visitId))
-				: null);
-		if (!raw) return null;
-		const parsed = parseJsonRecord(raw);
-		if (
-			!parsed ||
-			parsed.version !== 1 ||
-			parsed.visitId !== visitId ||
-			typeof parsed.savedAt !== "string" ||
-			typeof parsed.transcript !== "string" ||
-			!isDentalSpecialty(parsed.selectedSpecialty) ||
-			!isVisitNoteForm(parsed.visitNoteForm)
-		) {
-			return null;
-		}
-		if (!localSavedAtFresh(parsed.savedAt, sensitiveLocalDraftRetentionMs)) {
-			safeLocalStorageRemoveItem(visitLocalDraftKey(visitId, organizationId));
-			if (organizationId)
-				safeLocalStorageRemoveItem(visitLocalDraftKey(visitId));
-			return null;
-		}
-		return {
-			version: 1,
-			visitId,
-			savedAt: parsed.savedAt,
-			transcript: parsed.transcript,
-			selectedSpecialty: parsed.selectedSpecialty,
-			visitNoteForm: parsed.visitNoteForm,
-		};
-	} catch (err: unknown) {
-		logger.warn("[storageHelpers] Failed to parse local visit draft:", err);
-		return null;
-	}
-}
+export { loadVisitLocalDraft } from "../appHelpers/appointmentHelpers";
 
 export function saveVisitLocalDraft(
 	draft: VisitLocalDraft,
@@ -210,8 +168,7 @@ export function normalizePendingVisitSave(
 	activeOrganizationId: string | null | undefined,
 	legacyOrganizationFallback: string | null | undefined = null,
 ): PendingVisitSave | null {
-	if (!value || typeof value !== "object") return null;
-	const candidate = value as Partial<PendingVisitSave>;
+	if (!isPlainRecord(value)) return null;
 	const {
 		id,
 		visitId,
@@ -220,12 +177,13 @@ export function normalizePendingVisitSave(
 		doctorSummary,
 		transcript,
 		selectedSpecialty,
-	} = candidate;
+	} = value;
 	const organizationId =
-		normalizedLocalOrganizationId(candidate.organizationId) ??
-		normalizedLocalOrganizationId(legacyOrganizationFallback);
+		normalizedLocalOrganizationId(
+			typeof value.organizationId === "string" ? value.organizationId : null,
+		) ?? normalizedLocalOrganizationId(legacyOrganizationFallback);
 	if (
-		candidate.version !== 1 ||
+		value.version !== 1 ||
 		typeof id !== "string" ||
 		!localQueueOrganizationMatches(organizationId, activeOrganizationId) ||
 		typeof visitId !== "string" ||
@@ -239,9 +197,9 @@ export function normalizePendingVisitSave(
 		return null;
 	}
 	const normalizedBaseRevision =
-		typeof candidate.baseRevision === "number" &&
-		Number.isInteger(candidate.baseRevision)
-			? candidate.baseRevision
+		typeof value.baseRevision === "number" &&
+		Number.isInteger(value.baseRevision)
+			? value.baseRevision
 			: null;
 	return {
 		version: 1,
@@ -249,8 +207,8 @@ export function normalizePendingVisitSave(
 		organizationId,
 		visitId,
 		clientMutationId:
-			typeof candidate.clientMutationId === "string"
-				? candidate.clientMutationId
+			typeof value.clientMutationId === "string"
+				? value.clientMutationId
 				: id,
 		baseRevision: normalizedBaseRevision,
 		queuedAt,
@@ -437,11 +395,10 @@ export async function migrateLocalDicomWorkbenchDraftFromLocalStorage(
 		organizationId,
 	).catch((err: unknown) => {
 		logger.error("[Dente] read draft error:", err);
-		const status = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения черновика DICOM",
-				typeof status === "number" ? status : null,
+				getErrorStatus(err),
 			),
 			"error",
 		);
@@ -520,10 +477,7 @@ export async function readPendingVisitSavesFromIndexedDb(
 	const queue: PendingVisitSave[] = [];
 	const staleIds: string[] = [];
 	for (const value of values) {
-		const candidate =
-			value && typeof value === "object"
-				? (value as Partial<PendingVisitSave>)
-				: {};
+		const candidate = isPlainRecord(value) ? value : {};
 		const normalized = normalizePendingVisitSave(
 			value,
 			normalizedOrganizationId,
@@ -533,8 +487,11 @@ export async function readPendingVisitSavesFromIndexedDb(
 			queue.push(normalized);
 		} else if (typeof candidate.id === "string") {
 			const itemOrganizationId =
-				normalizedLocalOrganizationId(candidate.organizationId) ??
-				normalizedOrganizationId;
+				normalizedLocalOrganizationId(
+					typeof candidate.organizationId === "string"
+						? candidate.organizationId
+						: null,
+				) ?? normalizedOrganizationId;
 			const stale =
 				typeof candidate.queuedAt === "string" &&
 				!localSavedAtFresh(candidate.queuedAt, sensitiveLocalDraftRetentionMs);
@@ -585,13 +542,13 @@ export async function savePendingVisitSavesToIndexedDb(
 		request.onsuccess = () => {
 			const existing = Array.isArray(request.result) ? request.result : [];
 			for (const value of existing) {
-				const candidate =
-					value && typeof value === "object"
-						? (value as Partial<PendingVisitSave>)
-						: {};
+				const candidate = isPlainRecord(value) ? value : {};
 				const itemOrganizationId =
-					normalizedLocalOrganizationId(candidate.organizationId) ??
-					normalizedOrganizationId;
+					normalizedLocalOrganizationId(
+						typeof candidate.organizationId === "string"
+							? candidate.organizationId
+							: null,
+					) ?? normalizedOrganizationId;
 				const stale =
 					typeof candidate.queuedAt === "string" &&
 					!localSavedAtFresh(
@@ -653,11 +610,10 @@ export async function migratePendingVisitSavesFromLocalStorage(
 		normalizedOrganizationId,
 	).catch((err: unknown) => {
 		logger.error("[Dente] read visit saves error:", err);
-		const status = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения очереди приёмов",
-				typeof status === "number" ? status : null,
+				getErrorStatus(err),
 			),
 			"error",
 		);
@@ -780,17 +736,15 @@ export function buildOfflineVisitDraftFromTranscript(
 export function normalizePersistenceHealth(
 	payload: unknown,
 ): PersistenceHealth | null {
-	if (!payload || typeof payload !== "object") return null;
-	const rawMeta = Reflect.get(payload, "meta");
-	const rawPersistence = Reflect.get(payload, "persistence");
-	const persistenceCandidate =
-		typeof rawMeta === "object" && rawMeta !== null
-			? rawMeta
-			: typeof rawPersistence === "object" && rawPersistence !== null
-				? rawPersistence
-				: null;
-	if (!persistenceCandidate) return null;
-	const persistence = persistenceCandidate as Partial<PersistenceHealth>;
+	if (!isPlainRecord(payload)) return null;
+	const rawMeta = payload.meta;
+	const rawPersistence = payload.persistence;
+	const persistence = isPlainRecord(rawMeta)
+		? rawMeta
+		: isPlainRecord(rawPersistence)
+			? rawPersistence
+			: null;
+	if (!persistence) return null;
 
 	return {
 		enabled: persistence.enabled === true,

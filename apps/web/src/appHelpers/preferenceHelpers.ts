@@ -2,31 +2,16 @@ import type {
 	OnboardingDismissalState,
 	OnboardingStep,
 } from "./types.js";
-import type { SettingsTabGroup } from "./clinicProfileHelpers.js";
 import {
-	type AiJobKind,
-	type AiRecognitionTarget,
-	type DocumentIngestionTarget,
-	type ImagingSourceKind,
-	type ImportSourceKind,
 	type OdontogramViewMode,
-	type SmartImportMode,
-	type UiLanguage,
-	type Dashboard,
 } from "@dental/shared";
 import {
 	defaultUiPreferences,
 	uiPreferencesStorageKey,
-	loadUiPreferences,
-	saveUiPreferences,
 	type UiPreferences,
 	type UiPreferencesInput,
 } from "../utils/preferencesUtils";
-import {
-	localConvenienceRetentionMs,
-	localSavedAtFresh,
-	organizationScopedLocalStorageKey,
-} from "../utils/localStorageHelpers";
+import { organizationScopedLocalStorageKey } from "../utils/localStorageHelpers";
 import { isPlainRecord } from "../lib/apiResponseHandler";
 import {
 	loadServerUiPreferences as loadServerUiPreferencesFromApi,
@@ -38,16 +23,20 @@ import {
 	isStaffRole,
 	isDentalSpecialty,
 } from "../utils/clinicProfileUtils";
-import { recognitionTargetLabels } from "../workspaceUiLabels";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../lib/safeLocalStorage";
 import {
-	offlineDraftOrganizationKey,
-	uiLanguageLabels,
+	isBooleanPreference,
+	isBoundedPreferenceString,
+} from "../utils/typeGuards";
+import {
+	isAiJobKind,
+	isAiRecognitionTarget,
+} from "../utils/commonHelpers/visitDraft/visitDraftGuards";
+import {
 	isUiLanguage,
-	isRecordKey,
 	isStringUnionValue,
 } from "./uiFormatters.js";
 import { isAppointmentStatusFilterPreference } from "./appointmentHelpers.js";
@@ -111,35 +100,18 @@ export const onboardingStepValues: readonly OnboardingStep[] = [
 	"done",
 ];
 
-export const aiJobKindPreferenceValues: readonly AiJobKind[] = [
-	"voice_transcription",
-	"visit_note_draft",
-	"image_summary",
-	"document_draft",
-	"paper_ocr",
-];
+export {
+	aiJobKindLabels,
+	aiJobKindPreferenceValues,
+	workspaceScopeLabels,
+} from "../constants/clinicalConstants";
 
-export const aiJobKindLabels: Record<AiJobKind, string> = {
-	voice_transcription: "диктовка врача",
-	visit_note_draft: "черновик приема",
-	image_summary: "описание снимка",
-	document_draft: "черновик документа",
-	paper_ocr: "разбор бумажного журнала",
+export {
+	isAiJobKind,
+	isAiRecognitionTarget,
+	isBooleanPreference,
+	isBoundedPreferenceString,
 };
-
-export function isAiJobKind(value: unknown): value is AiJobKind {
-	return isStringUnionValue(value, aiJobKindPreferenceValues);
-}
-
-export function isAiRecognitionTarget(
-	value: unknown,
-): value is AiRecognitionTarget {
-	return isRecordKey(value, recognitionTargetLabels);
-}
-
-export function isBooleanPreference(value: unknown): value is boolean {
-	return typeof value === "boolean";
-}
 
 export function isOdontogramViewModePreference(
 	value: unknown,
@@ -149,10 +121,6 @@ export function isOdontogramViewModePreference(
 		value === "compact_clinical" ||
 		value === "classic_gost"
 	);
-}
-
-export function isBoundedPreferenceString(value: unknown): value is string {
-	return typeof value === "string" && value.length <= 500;
 }
 
 export function isNullablePreferenceString(
@@ -608,16 +576,6 @@ export function saveOnboardingDismissed(
 	}
 	return state;
 }
-
-export const workspaceScopeLabels: Record<
-	Dashboard["clinicSettings"]["workspaceProfiles"][number]["scope"],
-	string
-> = {
-	personal: "лично",
-	clinic: "клиника",
-	branch: "филиал",
-	network: "сеть",
-};
 
 export const onboardingSteps: Array<{
 	id: OnboardingStep;

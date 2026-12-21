@@ -1,8 +1,11 @@
 import type {
-	PhotoVideoConsentMaterial,
 	PostVisitCareTopic,
 	ProcedureSpecificConsentProcedure,
 } from "@dental/shared";
+import {
+	photoVideoMaterialOptions,
+	procedureSpecificConsentProcedureOptions,
+} from "../../constants/clinicalConstants";
 import { defaultUiPreferences } from "../../utils/preferencesUtils";
 import { postVisitCareTopicOptions } from "../../workspaceStaticOptions";
 
@@ -14,34 +17,7 @@ export type MedicalDocumentReleaseChannel =
 	| "physical_media"
 	| "other";
 
-export const procedureSpecificConsentProcedureOptions: Array<{
-	value: ProcedureSpecificConsentProcedure;
-	label: string;
-}> = [
-	{ value: "local_anesthesia", label: "Местная анестезия" },
-	{ value: "therapy_endo_restoration", label: "Терапия, эндодонтия, реставрация" },
-	{ value: "sedation", label: "Седация (ЗАКС / в/в)" },
-	{ value: "surgery_extraction", label: "Хирургия / удаление" },
-	{ value: "implantation_bone_graft", label: "Имплантация / костная пластика" },
-	{ value: "prosthetics", label: "Ортопедия" },
-	{ value: "orthodontics", label: "Ортодонтия" },
-	{ value: "hygiene_whitening", label: "Гигиена / отбеливание" },
-	{ value: "periodontology", label: "Пародонтология" },
-	{ value: "other", label: "Другая процедура" },
-];
-
-export const photoVideoMaterialOptions: Array<{
-	value: PhotoVideoConsentMaterial;
-	label: string;
-}> = [
-	{ value: "intraoral_photo", label: "Внутриротовые фото" },
-	{ value: "face_photo", label: "Фото лица" },
-	{ value: "video", label: "Видео" },
-	{ value: "xray", label: "Рентген" },
-	{ value: "cbct", label: "КЛКТ/КТ" },
-	{ value: "scan", label: "Цифровые сканы" },
-	{ value: "other", label: "Иные материалы" },
-];
+export { photoVideoMaterialOptions, procedureSpecificConsentProcedureOptions };
 
 export const medicalDocumentReleaseChannelLabels: Record<
 	MedicalDocumentReleaseChannel,

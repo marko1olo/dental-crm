@@ -4,21 +4,14 @@ import type {
 	MprWorkbenchState,
 } from "./types.js";
 import type { MprProjection, MprWindowPreset } from "../imagingUiLabels";
-import type {
-	DicomSeriesPreviewGroup,
-	TaxDeductionApplicationForm,
-} from "@dental/shared";
+import type { DicomSeriesPreviewGroup } from "@dental/shared";
 import {
 	clampMprAxisDeg,
 	clampMprSlabMm,
 	clampMprSliceIndex,
 } from "../mprControlMath";
 import { localImagingFolderFingerprint } from "../utils/browserScanUtils";
-import {
-	localConvenienceRetentionMs,
-	localSavedAtFresh,
-	organizationScopedLocalStorageKey,
-} from "../utils/localStorageHelpers";
+import { localSavedAtFresh } from "../utils/localStorageHelpers";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
@@ -27,26 +20,17 @@ import {
 import { logger } from "../utils/logger";
 import { showToast } from "../components/GlobalToast";
 import { actionFailureToast } from "../lib/panelStateText";
-import { isPlainRecord } from "../lib/apiResponseHandler";
+import { getErrorStatus, isPlainRecord } from "../lib/apiResponseHandler";
 import {
 	offlineDraftOrganizationKey,
 	normalizedLocalOrganizationId,
 	sensitiveLocalDraftRetentionMs,
-	isOptionValue,
 } from "./uiFormatters.js";
-
-function extractErrorStatus(err: unknown): number | null {
-	if (typeof err === "object" && err !== null && "status" in err && typeof err.status === "number") {
-		return err.status;
-	}
-	return null;
-}
 import {
 	openSpeechChunkDb,
 	speechChunkIndexedDbAvailable,
 	mprWorkbenchDraftStoreName,
 } from "./speechHelpers.js";
-import { taxApplicationFormOptions } from "./documentHelpers.js";
 
 export const mprWorkbenchLocalStoragePrefix = "dental-crm:ct-mpr-workbench:";
 
@@ -263,7 +247,7 @@ export async function readLocalMprWorkbenchDraftFromIndexedDb(
 			showToast(
 				actionFailureToast(
 					"Не удалось удалить черновик MPR",
-					extractErrorStatus(err),
+					getErrorStatus(err),
 				),
 				"error",
 			);
@@ -348,7 +332,7 @@ export async function migrateLocalMprWorkbenchDraftFromLocalStorage(
 		showToast(
 			actionFailureToast(
 				"Ошибка чтения черновика MPR",
-				extractErrorStatus(err),
+				getErrorStatus(err),
 			),
 			"error",
 		);

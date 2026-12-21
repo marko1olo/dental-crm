@@ -4,7 +4,7 @@ import type {
 	LocalBridgeUsePlansResponse,
 } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
-import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 
 function isPersistenceIntegrityPayload(
 	value: unknown,
@@ -71,14 +71,6 @@ const ENTITY_CACHE_INVALIDATION_PATTERNS: Readonly<Record<string, readonly RegEx
 	clinical_rule: [/^\/api\/clinical\/rules/i],
 	clinical_rules: [/^\/api\/clinical\/rules/i],
 };
-
-function extractErrorStatus(error: unknown): number | null {
-	if (typeof error === "object" && error !== null && "status" in error) {
-		const candidate = Reflect.get(error, "status");
-		return typeof candidate === "number" ? candidate : null;
-	}
-	return null;
-}
 
 function invalidateCacheForClinicalEntity(event: ClinicalEntityChangedPayload): void {
 	const rawKind = (event.entityKind ?? event.entityType ?? "").trim().toLowerCase();
@@ -223,7 +215,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"Статус сохранности недоступен",
-							extractErrorStatus(healthError),
+							getErrorStatus(healthError),
 						),
 						"error",
 					);
@@ -267,7 +259,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"Проверка резервной копии не выполнена",
-							extractErrorStatus(verifyError),
+							getErrorStatus(verifyError),
 						),
 						"error",
 					);
@@ -320,7 +312,7 @@ export function useOfflineSyncLogic({
 			showToast(
 				actionFailureToast(
 					"Экспорт резервной копии не выполнен",
-					extractErrorStatus(exportError),
+					getErrorStatus(exportError),
 				),
 				"error",
 			);
@@ -346,7 +338,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"Ошибка выполнения операции",
-							extractErrorStatus(continuityError),
+							getErrorStatus(continuityError),
 						),
 						"error",
 					);
@@ -390,7 +382,7 @@ export function useOfflineSyncLogic({
 					showToast(
 						actionFailureToast(
 							"План локального модуля недоступен",
-							extractErrorStatus(planError),
+							getErrorStatus(planError),
 						),
 						"error",
 					);
@@ -427,7 +419,7 @@ export function useOfflineSyncLogic({
 			showToast(
 				actionFailureToast(
 					"Ошибка выполнения операции",
-					extractErrorStatus(storageError),
+					getErrorStatus(storageError),
 				),
 				"error",
 			);

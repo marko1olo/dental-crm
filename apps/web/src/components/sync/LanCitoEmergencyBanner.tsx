@@ -96,13 +96,13 @@ export const LanCitoEmergencyBanner: React.FC<LanCitoEmergencyBannerProps> = ({
 							)}
 
 							<DenteButton
+								type="button"
 								variant="secondary"
 								size="lg"
 								onClick={() => onDismiss(alert.alertId)}
 								aria-label="Скрыть экстренное оповещение"
-							>
-								<X className="w-4 h-4 shrink-0" />
-							</DenteButton>
+								leftIcon={<X className="w-4 h-4 shrink-0" />}
+							/>
 						</div>
 					</div>
 				);

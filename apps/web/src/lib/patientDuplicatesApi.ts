@@ -41,15 +41,9 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
-import { showToast } from "../components/GlobalToast";
-import { actionFailureToast } from "./panelStateText";
-
-function extractErrorStatus(err: unknown): number | null {
-	if (err && typeof err === "object" && "status" in err && typeof err.status === "number") {
-		return err.status;
-	}
-	return null;
-}
+import { z } from "zod";
+import { logger } from "../utils/logger";
+import { HttpResponseError, isPlainRecord } from "./apiResponseHandler";
 
 import type {
 	DuplicateCandidate,
@@ -75,42 +69,126 @@ export {
 
 export type RequestHeaders = Record<string, string>;
 
+const duplicateReasonSchema = z.enum([
+	"same_name_and_birth_date",
+	"same_name_birth_date_unknown",
+	"same_phone_and_surname",
+	"same_phone_only",
+	"same_email",
+	"same_snils",
+]) satisfies z.ZodType<DuplicateReason>;
+
+const duplicateSideSchema: z.ZodType<DuplicateSide> = z
+	.object({
+		patientId: z.string().min(1),
+		fullName: z.string(),
+		phone: z.string().nullable(),
+		birthDate: z.string().nullable(),
+		email: z.string().nullable(),
+		snils: z.string().nullable().optional(),
+	})
+	.transform((side): DuplicateSide => ({
+		patientId: side.patientId,
+		fullName: side.fullName,
+		phone: side.phone,
+		birthDate: side.birthDate,
+		email: side.email,
+		...(side.snils !== undefined ? { snils: side.snils } : {}),
+	}));
+
+const duplicateCandidateSchema: z.ZodType<DuplicateCandidate> = z.object({
+	leftPatientId: z.string().min(1),
+	leftName: z.string(),
+	left: duplicateSideSchema,
+	rightPatientId: z.string().min(1),
+	rightName: z.string(),
+	right: duplicateSideSchema,
+	reason: duplicateReasonSchema,
+	confidence: z.number().finite().min(0).max(1),
+	explanation: z.string(),
+	caution: z.string().nullable(),
+});
+
+const duplicateReportSchema: z.ZodType<DuplicateReport> = z.object({
+	candidates: z.array(duplicateCandidateSchema),
+	examinedPatients: z.number().int().nonnegative(),
+	dismissedPairs: z.number().int().nonnegative(),
+	note: z.string(),
+});
+
+const patientDuplicatesResponseSchema = z.object({
+	patientId: z.string().min(1),
+	candidates: z.array(duplicateCandidateSchema),
+});
+
+const mergeDuplicateResponseSchema = z.object({
+	summary: z.string().min(1),
+	success: z.literal(true).optional(),
+	ok: z.literal(true).optional(),
+});
+
+const dismissDuplicateResponseSchema = z.object({
+	message: z.string().min(1),
+	ok: z.literal(true).optional(),
+});
+
 /**
  * Ошибка сервера превращается в человеческую фразу. «Internal Server Error» на
  * экране администратора бесполезен: он не говорит, что делать.
  */
-async function readJson<T>(response: Response): Promise<T> {
+async function readJson<T>(
+	response: Response,
+	schema: z.ZodType<T>,
+	actionLabel: string,
+): Promise<T> {
 	let payload: unknown = null;
+	let parseError: unknown = null;
 	try {
 		payload = await response.json();
-	} catch (err) {
-		showToast(
-			actionFailureToast(
-				"Ошибка чтения данных",
-				extractErrorStatus(err) ?? response.status,
-			),
-			"error",
+	} catch (err: unknown) {
+		parseError = err;
+		logger.warn(
+			`[patientDuplicatesApi] Failed to parse response for ${actionLabel} (${response.status}):`,
+			err,
 		);
 	}
 	if (!response.ok) {
 		const message =
-			payload &&
-			typeof payload === "object" &&
-			"message" in payload &&
-			typeof payload.message === "string"
+			isPlainRecord(payload) &&
+			typeof payload.message === "string" &&
+			payload.message.trim().length > 0
 				? payload.message
 				: `Сервер ответил ${response.status}`;
-		throw new Error(message);
+		throw new HttpResponseError(message, response.status);
 	}
-	return payload as T;
+	if (parseError !== null) {
+		throw new HttpResponseError(
+			`Не удалось прочитать ответ сервера (${actionLabel}). Повторите попытку.`,
+			response.status,
+		);
+	}
+	const parsed = schema.safeParse(payload);
+	if (!parsed.success) {
+		logger.warn(
+			`[patientDuplicatesApi] Schema mismatch for ${actionLabel}:`,
+			parsed.error.issues,
+		);
+		throw new HttpResponseError(
+			`Ответ сервера (${actionLabel}) пришёл в неожиданном формате. Обновите страницу или повторите попытку.`,
+			response.status,
+		);
+	}
+	return parsed.data;
 }
 
 
 export async function fetchDuplicateReport(
 	headers: RequestHeaders,
 ): Promise<DuplicateReport> {
-	return readJson<DuplicateReport>(
+	return readJson(
 		await fetch("/api/patients/duplicates", { headers }),
+		duplicateReportSchema,
+		"список дублей",
 	);
 }
 
@@ -119,13 +197,12 @@ export async function fetchDuplicatesForPatient(
 	patientId: string,
 	headers: RequestHeaders,
 ): Promise<DuplicateCandidate[]> {
-	const payload = await readJson<{
-		patientId: string;
-		candidates: DuplicateCandidate[];
-	}>(
+	const payload = await readJson(
 		await fetch(`/api/patients/${encodeURIComponent(patientId)}/duplicates`, {
 			headers,
 		}),
+		patientDuplicatesResponseSchema,
+		"дубли карточки",
 	);
 	return payload.candidates;
 }
@@ -149,7 +226,7 @@ export async function mergeDuplicatePair(
 	};
 	if (input.reason) body.reason = input.reason;
 	const idempotencyKey = input.idempotencyKey ?? generateUuidV7();
-	return readJson<{ summary: string }>(
+	const result = await readJson(
 		await fetch("/api/patients/duplicates/merge", {
 			method: "POST",
 			headers: {
@@ -160,7 +237,10 @@ export async function mergeDuplicatePair(
 			},
 			body: JSON.stringify(body),
 		}),
+		mergeDuplicateResponseSchema,
+		"объединение карточек",
 	);
+	return { summary: result.summary };
 }
 
 /** «Это разные люди»: пара больше не предлагается. */
@@ -179,7 +259,7 @@ export async function dismissDuplicatePair(
 	};
 	if (input.reason) body.reason = input.reason;
 	const idempotencyKey = input.idempotencyKey ?? generateUuidV7();
-	return readJson<{ message: string }>(
+	const result = await readJson(
 		await fetch("/api/patients/duplicates/dismiss", {
 			method: "POST",
 			headers: {
@@ -190,7 +270,10 @@ export async function dismissDuplicatePair(
 			},
 			body: JSON.stringify(body),
 		}),
+		dismissDuplicateResponseSchema,
+		"отметка разных людей",
 	);
+	return { message: result.message };
 }
 
 /**

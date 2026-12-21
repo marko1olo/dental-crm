@@ -28,8 +28,21 @@ import {
 	isRecordKey,
 } from "./guardUtils";
 import {
+	importSourceLabels,
+	ingestionTargetLabels,
+} from "../appHelpers/imagingModules/imagingViewerHelpers";
+import {
+	procedureSpecificConsentProcedureOptions,
+} from "../constants/clinicalConstants";
+import {
 	type MedicalDocumentReleaseChannel,
 } from "./types";
+
+export {
+	importSourceLabels,
+	ingestionTargetLabels,
+	procedureSpecificConsentProcedureOptions,
+};
 
 export const documentVoidReasonLabels: Record<DocumentVoidReasonCode, string> =
 	{
@@ -42,46 +55,6 @@ export const documentVoidReasonLabels: Record<DocumentVoidReasonCode, string> =
 		payment_correction: "Коррекция оплаты или чека",
 		other: "Другая причина",
 	};
-
-export const importSourceLabels: Record<
-	ImportSourceKind,
-	{ title: string; detail: string }
-> = {
-	csv_text: {
-		title: "Таблица / Excel",
-		detail: "Копипаст таблицы или списка с разделителями.",
-	},
-	xlsx_copy: {
-		title: "Excel-вставка",
-		detail: "Строки из Excel или Google Sheets без ручной подготовки.",
-	},
-	mis_export: {
-		title: "Экспорт старой МИС",
-		detail:
-			"32top, IDENT, Cliniccards, Open Dental и другие форматы через адаптеры.",
-	},
-	image_ocr: {
-		title: "Фото журнала",
-		detail:
-			"OCR/vision распознает фото бумажного журнала, затем показывает предпросмотр.",
-	},
-	voice_dictation: {
-		title: "Диктовка",
-		detail: "Надиктовка администратора превращается в строки пациентов.",
-	},
-	free_text: {
-		title: "Свободный текст",
-		detail: "Умный разбор: ФИО, телефон, дата рождения, комментарий.",
-	},
-};
-
-export const ingestionTargetLabels: Record<DocumentIngestionTarget, string> = {
-	smart_import: "Умный импорт",
-	patients: "Пациенты",
-	imaging: "Снимки",
-	pricelist: "Прайс",
-	plain_text: "Текст",
-};
 
 export const documentIngestionQualityLabels: Record<
 	DocumentIngestionResponse["quality"]["extractionQuality"],
@@ -223,25 +196,6 @@ export function normalizeTaxApplicationRelationship(
 		return "ward";
 	return null;
 }
-
-export const procedureSpecificConsentProcedureOptions: Array<{
-	value: ProcedureSpecificConsentProcedure;
-	label: string;
-}> = [
-	{ value: "local_anesthesia", label: "Местная анестезия" },
-	{
-		value: "therapy_endo_restoration",
-		label: "Терапия, эндодонтия, реставрация",
-	},
-	{ value: "sedation", label: "Седация (ЗАКС / в/в)" },
-	{ value: "surgery_extraction", label: "Хирургия / удаление" },
-	{ value: "implantation_bone_graft", label: "Имплантация / костная пластика" },
-	{ value: "prosthetics", label: "Ортопедия" },
-	{ value: "orthodontics", label: "Ортодонтия" },
-	{ value: "hygiene_whitening", label: "Гигиена / отбеливание" },
-	{ value: "periodontology", label: "Пародонтология" },
-	{ value: "other", label: "Другая процедура" },
-];
 
 export const photoVideoMaterialOptions: Array<{
 	value: PhotoVideoConsentMaterial;

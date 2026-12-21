@@ -1,18 +1,8 @@
-import type {
-	ClinicProfileDraft,
-	ClinicProfileSaveState,
-	PatientAdministrativeProfileDraft,
-	PatientAdministrativeProfileSaveState,
-	PatientCoreDraft,
-	PatientCoreSaveState,
-	StaffScheduleDraft,
-	StaffScheduleSaveState,
-} from "./types.js";
+import type { PatientCoreDraft } from "./types.js";
 import {
 	CANONICAL_TOOTH_STATUS_ALIASES,
 	type CanonicalToothState,
 	type Dashboard,
-	type DentalSpecialty,
 	type Patient,
 	type UpdatePatientInput,
 } from "@dental/shared";
@@ -46,10 +36,6 @@ import {
 	staffWorkingHoursFromDraft,
 	staffWorkingHoursFromSimpleDraft,
 } from "../utils/clinicProfileUtils";
-import {
-	emptyPatientAdministrativeProfileDraft,
-	emptyPatientCoreDraft,
-} from "../utils/draftDefaults";
 import {
 	addMinutesToClinicDateTimeLocal,
 	calendarDayInTimeZone,
@@ -90,14 +76,10 @@ import {
 	viewFromHash,
 } from "../utils/routeUtils";
 import {
-	safeLocalStorageGetItem,
-	safeLocalStorageSetItem,
-} from "../lib/safeLocalStorage";
-import {
 	clinicalRuleActionLabels,
 	clinicalRuleSeverityLabels,
 } from "../workspaceUiLabels";
-import { offlineDraftOrganizationKey, isRecordKey } from "./uiFormatters.js";
+import { isRecordKey } from "./uiFormatters.js";
 
 export {
 	type SettingsTab,

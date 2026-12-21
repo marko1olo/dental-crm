@@ -5,15 +5,10 @@
 
 import {
 	type Appointment,
-	type ClinicProfile,
 	type CreateAppointmentInput,
 	type Dashboard,
-	type DentalSpecialty,
 	type UpdateAppointmentInput,
 } from "@dental/shared";
-import {
-	defaultAppointmentStartLocal,
-} from "../utils/clinicProfileUtils";
 import {
 	addMinutesToClinicDateTimeLocal,
 	fromDateTimeLocalValue,
@@ -32,6 +27,7 @@ import {
 } from "../workspaceUiLabels";
 import {
 	isRecordKey,
+	isStringUnionValue,
 } from "./guardUtils";
 import {
 	type AppointmentScheduleDraft,
@@ -58,10 +54,7 @@ export function isAppointmentStatusFilterPreference(
 export function isOnboardingStepPreference(
 	value: unknown,
 ): value is OnboardingStep {
-	return (
-		typeof value === "string" &&
-		onboardingStepValues.includes(value as OnboardingStep)
-	);
+	return isStringUnionValue(value, onboardingStepValues);
 }
 
 export function normalizedAppointmentStatus(
@@ -112,108 +105,6 @@ export function appointmentScheduleDraftFromAppointment(
 		endsAt: appointment.endsAt,
 		reason: appointment.reason ?? "",
 		comment: appointment.comment ?? "",
-	};
-}
-
-export function newAppointmentDraftFromDashboard(
-	dashboard: Dashboard,
-	preferences: {
-		selectedPatientId?: string | null;
-		selectedSpecialty?: DentalSpecialty;
-		scheduleDefaultDoctorUserId?: string | null;
-		scheduleDefaultAssistantUserId?: string | null;
-		scheduleDefaultChairId?: string | null;
-	} = {},
-): AppointmentScheduleDraft {
-	const profile: Partial<ClinicProfile> =
-		dashboard?.clinicSettings?.profile ?? {};
-	const staff = dashboard?.clinicSettings?.staff || [];
-	const chairs = dashboard?.clinicSettings?.chairs || [];
-	const patients = dashboard?.patients || [];
-	const timezone = profile?.timezone || "Europe/Samara";
-	const startsAtLocal = defaultAppointmentStartLocal(profile);
-	const endsAtLocal = addMinutesToClinicDateTimeLocal(
-		startsAtLocal,
-		profile?.defaultVisitMinutes || 45,
-		timezone,
-	);
-	const selectedSpecialty = preferences.selectedSpecialty ?? "universal";
-	const specialtyMatches = (specialties?: DentalSpecialty[]) =>
-		selectedSpecialty === "universal" ||
-		(Array.isArray(specialties) &&
-			(specialties.includes(selectedSpecialty) ||
-				specialties.includes("universal")));
-	const savedDoctor = preferences.scheduleDefaultDoctorUserId
-		? staff.find(
-				(member) =>
-					member.id === preferences.scheduleDefaultDoctorUserId &&
-					member.active &&
-					(member.role === "doctor" || member.role === "owner"),
-			)
-		: null;
-	const doctor =
-		savedDoctor ??
-		staff.find(
-			(member) =>
-				member.active &&
-				(member.role === "doctor" || member.role === "owner") &&
-				specialtyMatches(member.specialties),
-		) ??
-		staff.find(
-			(member) =>
-				member.active && (member.role === "doctor" || member.role === "owner"),
-		);
-	const savedAssistant =
-		profile?.mode === "solo_doctor" ||
-		!preferences.scheduleDefaultAssistantUserId
-			? null
-			: staff.find(
-					(member) =>
-						member.id === preferences.scheduleDefaultAssistantUserId &&
-						member.active &&
-						member.role === "assistant",
-				);
-	const assistant =
-		savedAssistant ??
-		staff.find((member) => member.active && member.role === "assistant");
-	const savedChair = preferences.scheduleDefaultChairId
-		? chairs.find(
-				(candidate) =>
-					candidate.id === preferences.scheduleDefaultChairId &&
-					candidate.active,
-			)
-		: null;
-	const chair =
-		savedChair ??
-		chairs.find(
-			(candidate) =>
-				candidate.active &&
-				(!candidate.specialization ||
-					selectedSpecialty === "universal" ||
-					candidate.specialization === selectedSpecialty),
-		) ??
-		chairs.find((candidate) => candidate.active);
-	const selectedPatient = preferences.selectedPatientId
-		? patients.find(
-				(candidate) =>
-					candidate.id === preferences.selectedPatientId &&
-					candidate.status === "active",
-			)
-		: null;
-	const patient =
-		selectedPatient ??
-		patients.find((candidate) => candidate.status === "active");
-	return {
-		patientId: patient?.id ?? "",
-		doctorUserId: doctor?.id ?? "",
-		assistantUserId:
-			profile.mode === "solo_doctor" ? "" : (assistant?.id ?? ""),
-		chairId: chair?.id ?? "",
-		status: "planned",
-		startsAt: fromDateTimeLocalValue(startsAtLocal, timezone),
-		endsAt: fromDateTimeLocalValue(endsAtLocal, timezone),
-		reason: "Первичная консультация",
-		comment: "",
 	};
 }
 
@@ -313,7 +204,10 @@ export function isTechnicalBreakAppointment(
 	);
 }
 
-export { appointmentScheduleMissingFields } from "../appHelpers/appointmentHelpers";
+export {
+	appointmentScheduleMissingFields,
+	newAppointmentDraftFromDashboard,
+} from "../appHelpers/appointmentHelpers";
 
 export const appointmentReadinessLabels: Record<
 	Dashboard["appointmentReadiness"][number]["state"],
