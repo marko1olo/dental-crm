@@ -1,17 +1,43 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import http from "node:http";
-import { afterEach, beforeEach, describe, test } from "node:test";
+import { sql } from "drizzle-orm";
+import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { getRequestIdentity } from "../security/identity.js";
 import { mdlpQueueService } from "../services/mdlp/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../tests/support/fixtureOrganizations.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { registerMdlpRoutes } from "./mdlp.js";
+
+function makeUniqueSerial(prefix: string): string {
+	const head = prefix.toUpperCase().slice(0, 4);
+	return `${head}${crypto.randomBytes(6).toString("hex").toUpperCase()}`.slice(0, 13);
+}
 
 describe("MDLP / Chestny Znak API Routes", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
-	const testOrgId = "11111111-2222-3333-4444-555555555555";
+	const testOrgId = fixtureUuid("mdlpRoutesTest", 1);
+	const testUserId = fixtureUuid("mdlpRoutesTest", 2);
+
+	before(async () => {
+		await purgeFixtureOrganizations([testOrgId]);
+		await withFixtureTenant(testOrgId, async (tx) => {
+			await tx.execute(
+				sql`INSERT INTO organizations (id, name) VALUES (${testOrgId}::uuid, 'MDLP Routes Fixture Clinic') ON CONFLICT (id) DO NOTHING`,
+			);
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([testOrgId]);
+	});
 
 	beforeEach(async () => {
 		process.env.NODE_ENV = "test";
@@ -22,7 +48,7 @@ describe("MDLP / Chestny Znak API Routes", () => {
 
 		clinicHeaders = {
 			"x-dente-clinic-token": signToken(
-				{ organizationId: testOrgId, role: "admin", userId: "00000000-1111-2222-3333-444444444444" },
+				{ organizationId: testOrgId, role: "admin", userId: testUserId },
 				authTokenSecret(),
 			),
 			"x-organization-id": testOrgId,
@@ -31,9 +57,8 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		app = Fastify();
 		app.addHook("onRequest", async (request) => {
 			const identity = getRequestIdentity(request);
-			const carrier = request as unknown as Record<string, unknown>;
 			if (identity?.organizationId) {
-				carrier.tenantId = identity.organizationId;
+				request.tenantId = identity.organizationId;
 			}
 		});
 
@@ -41,13 +66,16 @@ describe("MDLP / Chestny Znak API Routes", () => {
 	});
 
 	afterEach(async () => {
+		mdlpQueueService.clearQueue(testOrgId);
 		mdlpQueueService.setAllowInMemoryFallback(false);
 		await app.close();
 	});
 
 	test("POST /api/mdlp/scan parses valid Ultracain DataMatrix and registers item", async () => {
+		const gtin = "03664798000016";
+		const serial = makeUniqueSerial("SCAN");
 		const rawBarcode =
-			"0103664798000016211A2B3C4D5E6F7\x1d91ABCD\x1d92aBcDeFgHiJkLmNoPqRsTuVwXyZ123456789012345678";
+			`01${gtin}21${serial}\x1d91ABCD\x1d92aBcDeFgHiJkLmNoPqRsTuVwXyZ123456789012345678`;
 
 		const response = await app.inject({
 			method: "POST",
@@ -65,8 +93,8 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(json.isRegistered, true);
 		assert.strictEqual(json.isDisposed, false);
 		assert.strictEqual(json.status, "in_stock");
-		assert.strictEqual(json.parsed.gtin, "03664798000016");
-		assert.strictEqual(json.parsed.serialNumber, "1A2B3C4D5E6F7");
+		assert.strictEqual(json.parsed.gtin, gtin);
+		assert.strictEqual(json.parsed.serialNumber, serial);
 		assert.strictEqual(json.parsed.recognizedDrug?.id, "ultracain-ds-forte");
 		assert.strictEqual(json.item.tradeName, "Ультракаин® Д-С форте");
 	});
@@ -104,9 +132,12 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(response.statusCode, 400);
 	});
 
-	test("POST /api/mdlp/dispose records medical care write-off under Schema 10560", async () => {
+	test("POST /api/mdlp/dispose records medical care write-off under Schema 10560 and blocks double disposal", async () => {
+		const gtin = "03400930000038";
+		const serial = makeUniqueSerial("DISP");
+		const sgtin = `${gtin}${serial}`;
 		const rawBarcode =
-			"010340093000003821DISPOSE123456\x1d91KEYX\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
+			`01${gtin}21${serial}\x1d91KEYX\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
 
 		// 1. First scan the item
 		await app.inject({
@@ -132,14 +163,32 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(disposeRes.statusCode, 200);
 		const disposeJson = disposeRes.json();
 		assert.strictEqual(disposeJson.success, true);
-		assert.strictEqual(disposeJson.sgtin, "03400930000038DISPOSE123456");
+		assert.strictEqual(disposeJson.sgtin, sgtin);
 		assert.strictEqual(disposeJson.item.status, "disposed");
 		assert.strictEqual(
 			disposeJson.disposalDocument.withdrawalType,
 			13,
 		);
 		assert(disposeJson.disposalDocument.xmlContent.includes('<withdrawal action_id="10560">'));
-		assert(disposeJson.disposalDocument.xmlContent.includes("<sgtin>03400930000038DISPOSE123456</sgtin>"));
+		assert(disposeJson.disposalDocument.xmlContent.includes(`<sgtin>${sgtin}</sgtin>`));
+
+		// 3. Repeat disposal of the same SGTIN MUST be blocked with 400 DisposalError
+		const repeatDisposeRes = await app.inject({
+			method: "POST",
+			url: "/api/mdlp/dispose",
+			headers: clinicHeaders,
+			payload: {
+				rawBarcode,
+				series: "SER-2026-X",
+				costRub: 420.0,
+				reason: "Повторная попытка списания",
+			},
+		});
+		assert.strictEqual(repeatDisposeRes.statusCode, 400);
+		const repeatDisposeJson = repeatDisposeRes.json();
+		assert.strictEqual(repeatDisposeJson.error, "DisposalError");
+		assert.match(String(repeatDisposeJson.message), /Повторное выбытие заблокировано/);
+		assert.ok(String(repeatDisposeJson.message).includes(sgtin));
 	});
 
 	test("GET /api/mdlp/status returns honest gateway connection status without false online when unverified or unreachable", async () => {
@@ -236,10 +285,15 @@ describe("MDLP / Chestny Znak API Routes", () => {
 	});
 
 	test("MDLP Queue workflow: add, list, remove, batch dispose under Schema 10560", async () => {
+		const gtin1 = "03664798000016";
+		const serial1 = makeUniqueSerial("QUE1");
 		const raw1 =
-			"010366479800001621QUEUE00000001\x1d17280531\x1d10LOT1\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
+			`01${gtin1}21${serial1}\x1d17280531\x1d10LOT1\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
+		const gtin2 = "03400930000014";
+		const serial2 = makeUniqueSerial("QUE2");
 		const raw2 =
-			"010340093000001421QUEUE00000002\x1d17280531\x1d10LOT2\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
+			`01${gtin2}21${serial2}\x1d17280531\x1d10LOT2\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
+		const docNum = `BATCH-TEST-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
 		// 1. Add to queue
 		const addRes1 = await app.inject({
@@ -278,7 +332,7 @@ describe("MDLP / Chestny Znak API Routes", () => {
 			headers: clinicHeaders,
 			payload: {
 				useQueue: true,
-				docNum: "BATCH-TEST-01",
+				docNum,
 				docDate: "2026-08-25",
 			},
 		});
@@ -288,7 +342,7 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(batchJson.success, true);
 		assert.strictEqual(batchJson.disposedCount, 2);
 		assert.strictEqual(batchJson.disposalDocument.actionId, 10560);
-		assert(batchJson.disposalDocument.xmlContent.includes("<doc_num>BATCH-TEST-01</doc_num>"));
+		assert(batchJson.disposalDocument.xmlContent.includes(`<doc_num>${docNum}</doc_num>`));
 
 		// 4. Queue should now be empty
 		const emptyQueueRes = await app.inject({
@@ -300,8 +354,10 @@ describe("MDLP / Chestny Znak API Routes", () => {
 	});
 
 	test("POST /api/mdlp/disposal-act generates Senior Nurse Write-off Act", async () => {
+		const gtin = "03664798000016";
+		const serial = makeUniqueSerial("ACT1");
 		const raw =
-			"010366479800001621ACT0000000001\x1d17280531\x1d10LOT2026\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
+			`01${gtin}21${serial}\x1d17280531\x1d10LOT2026\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
 		await app.inject({
 			method: "POST",
 			url: "/api/mdlp/queue/add",
@@ -329,15 +385,18 @@ describe("MDLP / Chestny Znak API Routes", () => {
 	});
 
 	test("POST /api/mdlp/batch-disposal route alias performs identical batch disposal under Schema 10560", async () => {
+		const gtin = "03664798000016";
+		const serial = makeUniqueSerial("BDIS");
 		const raw =
-			"010366479800001621DISP000000001\x1d17280531\x1d10LOTX\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
+			`01${gtin}21${serial}\x1d17280531\x1d10LOTX\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
+		const docNum = `АКТ-ВЫБЫТИЕ-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 		const batchRes = await app.inject({
 			method: "POST",
 			url: "/api/mdlp/batch-disposal",
 			headers: clinicHeaders,
 			payload: {
 				items: [{ rawBarcode: raw, costRub: 450, reason: "Медицинское применение" }],
-				docNum: "АКТ-ВЫБЫТИЕ-2026-001",
+				docNum,
 				docDate: "2026-08-25",
 			},
 		});
