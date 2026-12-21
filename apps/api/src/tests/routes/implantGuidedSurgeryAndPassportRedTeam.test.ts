@@ -20,12 +20,15 @@ import {
 	warrantyCertificates,
 } from "../../db/schema.js";
 import { registerClinicalImplantRoutes } from "../../routes/clinicalImplants/index.js";
+import { registerIsqRoute } from "../../routes/clinicalImplants/isqRoute.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
+import { generateUuidV7 } from "@dental/shared";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -56,22 +59,9 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 			throw err;
 		}
 
-		await withFixtureTenant(ORG_ID, async (tx) => {
-			// Очистка предыдущего состояния фикстуры
-			await tx.delete(warrantyCertificates).where(eq(warrantyCertificates.organizationId, ORG_ID));
-			await tx.delete(patientImplantInstallations).where(eq(patientImplantInstallations.organizationId, ORG_ID));
-			await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID));
-			await tx.delete(syncIdempotencyRecords).where(eq(syncIdempotencyRecords.organizationId, ORG_ID));
-			await tx.delete(inventoryTransactions).where(eq(inventoryTransactions.organizationId, ORG_ID));
-			await tx.delete(inventoryItems).where(eq(inventoryItems.organizationId, ORG_ID));
-			await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
-			await tx.delete(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID));
-			await tx.delete(toothStates).where(eq(toothStates.organizationId, ORG_ID));
-			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-			await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
-			await tx.delete(patientInvoices).where(eq(patientInvoices.organizationId, ORG_ID));
-			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+		await purgeFixtureOrganizations([ORG_ID]);
 
+		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника DENTE Red Team Implantology",
@@ -141,8 +131,8 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		if (app) await app.close();
 	});
 
-	it("1. Сохраняет физические колонки паспорта и параметры навигационной хирургии без JSON-in-Text антипаттерна", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("1. Сохраняет физические колонки паспорта и параметры навигационной хирургии без JSON-in-Text антипаттерна", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 недоступен для интеграционного теста имплантации");
 
 		const diarySoap = "ДНЕВНИК ОПЕРАЦИИ:\nРазрез по гребню, фиксация шаблона SG-2026-T46, препарирование ложа фрезами с охлаждением 0.9% NaCl, установка имплантата с торком 40 Н·см.";
 		const idempKey = fixtureUuid(FIXTURE, 90);
@@ -233,8 +223,8 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		assert.equal(passport.notes, diarySoap, "Паспорт должен возвращать клиническую заметку врача");
 	});
 
-	it("2. Идемпотентность: повторный запрос с тем же Idempotency-Key не дублирует установку и списание", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("2. Идемпотентность: повторный запрос с тем же Idempotency-Key не дублирует установку и списание", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 недоступен для интеграционного теста имплантации");
 
 		const diarySoap = "ДНЕВНИК ОПЕРАЦИИ:\nРазрез по гребню, фиксация шаблона SG-2026-T46, препарирование ложа фрезами с охлаждением 0.9% NaCl, установка имплантата с торком 40 Н·см.";
 		const idempKey = fixtureUuid(FIXTURE, 90);
@@ -295,8 +285,8 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		assert.equal(countRows.length, 1, "В базе должна остаться ровно 1 запись об установке, дубликат исключен");
 	});
 
-	it("3. Создание гарантийного паспорта в ACID-транзакции установки и безопасный GET без скрытых мутаций", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("3. Создание гарантийного паспорта в ACID-транзакции установки и безопасный GET без скрытых мутаций", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 недоступен для интеграционного теста имплантации");
 
 		// Находим установку из предыдущего шага
 		const [installation] = await withFixtureTenant(ORG_ID, (tx) =>
@@ -354,8 +344,8 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		);
 	});
 
-	it("4. Контроль стабильности ISQ: запрет ложного хардкода 70 и точный расчет среднего", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("4. Контроль стабильности ISQ: запрет ложного хардкода 70 и точный расчет среднего", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 недоступен для интеграционного теста имплантации");
 
 		const [installation] = await withFixtureTenant(ORG_ID, (tx) =>
 			tx
@@ -412,5 +402,87 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		assert.equal(isqBody.success, true);
 		assert.equal(Number(isqBody.measurement.isqMean), 75, "Среднее значение ISQ должно быть строго (74 + 76) / 2 = 75.00");
 		assert.notEqual(isqBody.measurement.isqMean, "70", "Хардкод 70 исключен");
+	});
+
+	it("5. ISQ route требует Idempotency-Key (UUID) и отклоняет clinicToken без токена сотрудника", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 недоступен для интеграционного теста ISQ");
+
+		const [installation] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select({ id: patientImplantInstallations.id })
+				.from(patientImplantInstallations)
+				.where(
+					and(
+						eq(patientImplantInstallations.organizationId, ORG_ID),
+						eq(patientImplantInstallations.patientId, PATIENT_ID),
+					),
+				)
+				.limit(1),
+		);
+		assert.ok(installation, "Установка имплантата должна существовать");
+
+		const bareApp = createTenantTestApp();
+		registerIsqRoute(bareApp);
+		await bareApp.ready();
+		try {
+			// Без idempotencyPlugin: сам isqRoute обязан требовать заголовок Idempotency-Key
+			const missingKeyRes = await bareApp.inject({
+				method: "POST",
+				url: `/api/clinical/implants/${installation.id}/isq`,
+				headers: {
+					"x-dente-clinic-token": tokenDoctor,
+					"x-dente-staff-token": tokenDoctor,
+				},
+				body: { daysPostOp: 21, isqMesiodistal: 72, isqBuccolingual: 74 },
+			});
+			assert.equal(missingKeyRes.statusCode, 400, "Отсутствующий Idempotency-Key обязан возвращать 400");
+			assert.equal(missingKeyRes.json().error, "IdempotencyKeyRequired");
+
+			const badKeyRes = await bareApp.inject({
+				method: "POST",
+				url: `/api/clinical/implants/${installation.id}/isq`,
+				headers: {
+					"x-dente-clinic-token": tokenDoctor,
+					"x-dente-staff-token": tokenDoctor,
+					"Idempotency-Key": "not-a-valid-uuid",
+				},
+				body: { daysPostOp: 21, isqMesiodistal: 72, isqBuccolingual: 74 },
+			});
+			assert.equal(badKeyRes.statusCode, 400, "Не-UUID Idempotency-Key обязан возвращать 400");
+			assert.equal(badKeyRes.json().error, "InvalidIdempotencyKey");
+
+			const clinicOnlyToken = signToken(
+				{ organizationId: ORG_ID },
+				authTokenSecret(),
+				3600,
+			);
+			const clinicOnlyRes = await bareApp.inject({
+				method: "POST",
+				url: `/api/clinical/implants/${installation.id}/isq`,
+				headers: {
+					"x-dente-clinic-token": clinicOnlyToken,
+					"Idempotency-Key": generateUuidV7(),
+				},
+				body: { daysPostOp: 21, isqMesiodistal: 72, isqBuccolingual: 74 },
+			});
+			assert.equal(clinicOnlyRes.statusCode, 401, "clinicToken без staffToken обязан получать 401");
+			assert.equal(clinicOnlyRes.json().error, "StaffAuthRequired");
+
+			const validKey = generateUuidV7();
+			const okRes = await bareApp.inject({
+				method: "POST",
+				url: `/api/clinical/implants/${installation.id}/isq`,
+				headers: {
+					"x-dente-clinic-token": tokenDoctor,
+					"x-dente-staff-token": tokenDoctor,
+					"Idempotency-Key": validKey,
+				},
+				body: { daysPostOp: 21, isqMesiodistal: 72, isqBuccolingual: 74 },
+			});
+			assert.equal(okRes.statusCode, 201, `Ожидался 201 с валидным UUIDv7 ключом, получено ${okRes.statusCode}: ${okRes.body}`);
+			assert.equal(Number(okRes.json().measurement.isqMean), 73);
+		} finally {
+			await bareApp.close();
+		}
 	});
 });

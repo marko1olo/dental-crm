@@ -29,8 +29,8 @@ describe("отчёты руководителю: выручка и валида�
 		await teardownReportsContext(ctx);
 	});
 
-	test("в выручку идут только полученные деньги", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("в выручку идут только полученные деньги", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -49,8 +49,8 @@ describe("отчёты руководителю: выручка и валида�
 		assert.equal(body.points[0].payingPatients, 1);
 	});
 
-	test("детализация по месяцам сворачивает точки", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("детализация по месяцам сворачивает точки", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -70,8 +70,8 @@ describe("отчёты руководителю: выручка и валида�
 	 * поэтому календарную дату из поля <input type="date"> в мгновение превращал КЛИЕНТ.
 	 * Строка без смещения разбирается в поясе БРАУЗЕРА (9 часов разницы между Москвой и Камчаткой).
 	 */
-	test("календарная дата разрешается в поясе клиники, а не в поясе браузера", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("календарная дата разрешается в поясе клиники, а не в поясе браузера", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const FAR_ZONE = "Asia/Kamchatka";
 		const CALENDAR_DAY = "2026-05-01";
@@ -163,8 +163,8 @@ describe("отчёты руководителю: выручка и валида�
 		}
 	});
 
-	test("полный ISO со смещением принимается и границы не переразбираются", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("полный ISO со смещением принимается и границы не переразбираются", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -185,8 +185,8 @@ describe("отчёты руководителю: выручка и валида�
 		);
 	});
 
-	test("несуществующая календарная дата отклоняется, а не превращается в соседнюю", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("несуществующая календарная дата отклоняется, а не превращается в соседнюю", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		for (const broken of ["2026-02-30", "2026-13-01", "2026-05-00"]) {
 			const response = await app.inject({
@@ -198,8 +198,8 @@ describe("отчёты руководителю: выручка и валида�
 		}
 	});
 
-	test("слишком широкий период отклоняется, а не обрезается молча", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("слишком широкий период отклоняется, а не обрезается молча", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -210,8 +210,8 @@ describe("отчёты руководителю: выручка и валида�
 		assert.ok(JSON.parse(response.body).message.includes("длиннее"));
 	});
 
-	test("перевёрнутый период отклоняется", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("перевёрнутый период отклоняется", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -222,8 +222,8 @@ describe("отчёты руководителю: выручка и валида�
 		assert.ok(JSON.parse(response.body).message.includes("позже"));
 	});
 
-	test("данные чужой организации в отчёт не попадают", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("данные чужой организации в отчёт не попадают", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const otherOrgId = "dce70000-0000-4000-8000-0000000004ff";
 		const otherSecret = authTokenSecret();

@@ -30,8 +30,8 @@ describe("отчёты руководителю: продуктивность в
 		await teardownReportsContext(ctx);
 	});
 
-	test("по врачу считаются доли отмен и неявок, а маржа не выдумывается", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("по врачу считаются доли отмен и неявок, а маржа не выдумывается", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -58,8 +58,8 @@ describe("отчёты руководителю: продуктивность в
 		assert.equal(doctor.marginRub, null);
 	});
 
-	test("платёж без приёма не размазывается по врачам, а называется отдельно", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("платёж без приёма не размазывается по врачам, а называется отдельно", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const [orphanPayment] = await withFixtureTenant(ctx.orgId, async () =>
 			db
@@ -98,8 +98,8 @@ describe("отчёты руководителю: продуктивность в
 		});
 	});
 
-	test("услуги показывают назначенные суммы и оговаривают это", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("услуги показывают назначенные суммы и оговаривают это", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -124,8 +124,8 @@ describe("отчёты руководителю: продуктивность в
 		assert.equal(body.rows[0].title, "Гигиена");
 	});
 
-	test("финансовая сводка руководителя отдает честные типы оплат и наряды", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("финансовая сводка руководителя отдает честные типы оплат и наряды", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -145,8 +145,8 @@ describe("отчёты руководителю: продуктивность в
 		assert.ok(body.paymentBreakdown.deposit);
 	});
 
-	test("ведомость начисления зарплаты врачам считает Net Revenue в копейках", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("ведомость начисления зарплаты врачам считает Net Revenue в копейках", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",

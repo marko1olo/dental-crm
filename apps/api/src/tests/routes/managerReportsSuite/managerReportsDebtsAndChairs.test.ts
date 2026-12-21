@@ -31,8 +31,8 @@ describe("отчёты руководителю: дебиторка, переп�
 		await teardownReportsContext(ctx);
 	});
 
-	test("занятость кресла считается в минутах и от названной базы", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("занятость кресла считается в минутах и от названной базы", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -59,8 +59,8 @@ describe("отчёты руководителю: дебиторка, переп�
 		assert.ok(body.basis.note.includes("Отменённые"));
 	});
 
-	test("дебиторка считает долг как назначено минус оплачено", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("дебиторка считает долг как назначено минус оплачено", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -87,8 +87,8 @@ describe("отчёты руководителю: дебиторка, переп�
 	 * назначенного, пропадал из всех отчётов, продолжая уменьшать долг ВСЕЙ
 	 * клиники на главном экране (там одно вычитание по клинике).
 	 */
-	test("переплата названа отдельно, а долг от неё не поехал", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("переплата названа отдельно, а долг от неё не поехал", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const [prepayment] = await withFixtureTenant(ctx.orgId, async () =>
 			db
@@ -145,8 +145,8 @@ describe("отчёты руководителю: дебиторка, переп�
 		}
 	});
 
-	test("переплат нет — отчёт говорит это прямо, а не молчит", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("переплат нет — отчёт говорит это прямо, а не молчит", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -161,8 +161,8 @@ describe("отчёты руководителю: дебиторка, переп�
 		assert.ok(body.note.includes("Переплат нет"), body.note);
 	});
 
-	test("загрузка по дням недели и часам заполнена", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("загрузка по дням недели и часам заполнена", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -185,8 +185,8 @@ describe("отчёты руководителю: дебиторка, переп�
 		);
 	});
 
-	test("сводка собирает всё одним запросом", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("сводка собирает всё одним запросом", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",

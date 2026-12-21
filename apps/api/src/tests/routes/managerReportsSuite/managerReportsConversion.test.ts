@@ -28,8 +28,8 @@ describe("отчёты руководителю: воронка приемов, 
 		await teardownReportsContext(ctx);
 	});
 
-	test("воронка приёмов даёт потери и доли", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("воронка приёмов даёт потери и доли", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -48,8 +48,8 @@ describe("отчёты руководителю: воронка приемов, 
 		assert.equal(body.completionRate, 0.5);
 	});
 
-	test("первичный считается по первому приёму за всю историю, а не в периоде", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("первичный считается по первому приёму за всю историю, а не в периоде", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",
@@ -69,8 +69,8 @@ describe("отчёты руководителю: воронка приемов, 
 	/**
 	 * МЕСЯЦ ВОРОНКИ — КАЛЕНДАРНОЕ ПОНЯТИЕ ПОЯСА КЛИНИКИ, А НЕ ПОЯСА СЕССИИ БАЗЫ.
 	 */
-	test("месяц воронки берётся в поясе клиники, а не в поясе сессии базы", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("месяц воронки берётся в поясе клиники, а не в поясе сессии базы", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const FAR_ZONE = "Asia/Kamchatka";
 		const monthIn = (zone: string, at: Date): string => {
@@ -169,8 +169,8 @@ describe("отчёты руководителю: воронка приемов, 
 	/**
 	 * ПОЯС ЧИТАЕТСЯ И ТОГДА, КОГДА КЛИЕНТ ПРИСЛАЛ ОБЕ ГРАНИЦЫ ПЕРИОДА.
 	 */
-	test("месяц воронки берётся в поясе клиники и когда клиент прислал обе границы", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("месяц воронки берётся в поясе клиники и когда клиент прислал обе границы", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const FAR_ZONE = "Asia/Kamchatka";
 		const monthIn = (zone: string, at: Date): string => {
@@ -269,8 +269,8 @@ describe("отчёты руководителю: воронка приемов, 
 		}
 	});
 
-	test("эффект напоминаний: малая выборка помечена, а не выдана за вывод", async (context) => {
-		if (!ctx.databaseAvailable) return context.skip("база недоступна");
+	test("эффект напоминаний: малая выборка помечена, а не выдана за вывод", async () => {
+		assert.ok(ctx.databaseAvailable, "PostgreSQL 18 недоступен для теста отчётов");
 
 		const response = await app.inject({
 			method: "GET",

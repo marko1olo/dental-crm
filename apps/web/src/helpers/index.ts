@@ -19,7 +19,6 @@ export * from "./storageHelpers";
 export * from "./telegramHelpers";
 export * from "./speechHelpers";
 export * from "./uiRenderHelpers";
-export * from "./remainingHelpers";
 // Explicit re-exports to resolve wildcard collision between barrel modules (TS2308)
 export {
 	isDocumentIngestionTarget,

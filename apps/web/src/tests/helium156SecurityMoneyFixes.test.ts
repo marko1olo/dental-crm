@@ -18,7 +18,10 @@ import {
 import { KktReceiptFeedbackCard } from "../components/settings/hardware/kkt/KktReceiptFeedbackCard";
 import { KktLanPrinterService } from "../services/hardware/kktLanPrinter";
 import { resolveRosterTemplateTarget } from "../components/schedule/roster/rosterToolbar";
-import { auth as legacyRemainingAuth } from "../helpers/remainingHelpers";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
 import {
 	DEFAULT_DOCTOR_ADVANCE_RUB,
 	readAdvanceExpenseErrorMessage,
@@ -227,18 +230,18 @@ describe("Helium-156 Red Team Frontend Security & Money Fixes", () => {
 		);
 	});
 
-	it("4. remainingHelpers.auth delegates to SSOT headers and drops x-dente-admin-secret", () => {
+	it("4. denteRequestHeaders SSOT forwards staff/clinic tokens and never injects x-dente-admin-secret", () => {
 		safeLocalStorageSetItem("dente_clinic_token", "clinic-tok-1");
 		safeLocalStorageSetItem("dente_staff_token", "staff-tok-2");
 
-		const readHeaders = legacyRemainingAuth.denteClinicalReadHeaders({ "X-Custom": "1" });
+		const readHeaders = denteClinicalReadHeaders({ "X-Custom": "1" });
 		assert.equal(readHeaders["x-dente-clinic-token"], "clinic-tok-1");
 		assert.equal(readHeaders["x-dente-staff-token"], "staff-tok-2");
 		assert.equal(readHeaders.Authorization, "Bearer staff-tok-2");
 		assert.equal(readHeaders["x-dente-admin-secret"], undefined);
 		assert.equal(readHeaders["X-Custom"], "1");
 
-		const mutHeaders = legacyRemainingAuth.denteClinicalMutationHeaders();
+		const mutHeaders = denteClinicalMutationHeaders({ "Content-Type": "application/json" });
 		assert.equal(mutHeaders["Content-Type"], "application/json");
 		assert.equal(mutHeaders.Authorization, "Bearer staff-tok-2");
 		assert.equal(mutHeaders["x-dente-admin-secret"], undefined);

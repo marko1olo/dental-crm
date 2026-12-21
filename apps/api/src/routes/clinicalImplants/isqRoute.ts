@@ -14,8 +14,7 @@ export function registerIsqRoute(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/clinical/implants/:installationId/isq",
 		permission: "clinical.write",
-		authOptions: { allowAdminSecretBypass: true },
-		idempotency: "optional_header",
+		idempotency: "required_header",
 		handler: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole, {
