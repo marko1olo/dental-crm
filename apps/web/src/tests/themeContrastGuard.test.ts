@@ -81,9 +81,17 @@ function parseRules(css: string): Rule[] {
 function importedStylesheets(): string[] {
 	const entry = readFileSync(path.join(webSrc, "main.tsx"), "utf8");
 	const stylesRoot = path.join(webSrc, "styles");
-	const queue = [...entry.matchAll(/import\s+["']\.\/styles\/([^"'\r\n]+\.css)["']/g)]
-		.map((match) => match[1])
+	const queue = [
+		...entry.matchAll(
+			/import(?:\s*\(\s*["']\.\/styles\/([^"'\r\n]+\.css)["']\s*\)|\s+["']\.\/styles\/([^"'\r\n]+\.css)["'])/g,
+		),
+	]
+		.map((match) => match[1] ?? match[2])
 		.filter((file): file is string => Boolean(file));
+	assert.ok(
+		queue.length > 0,
+		"main.tsx должен импортировать хотя бы один stylesheet из ./styles/ (статически или через import())",
+	);
 	const allFiles: string[] = [];
 	const seen = new Set<string>();
 

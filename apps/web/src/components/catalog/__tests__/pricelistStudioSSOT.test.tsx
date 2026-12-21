@@ -192,7 +192,14 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 					onSubmit={() => {}}
 				/>,
 			);
-			assert.ok(html.includes("pricelist-drag-handle"), "Должен быть тактильный Drag Handle");
+			assert.ok(
+				html.includes('data-testid="price-item-edit-modal"'),
+				"Модалка должна рендериться через канонический ResponsiveModalSurface",
+			);
+			assert.ok(
+				html.includes("w-9 h-1.5 rounded-full") && html.includes("touch-pan-y"),
+				"Должен быть нативный мобильный Drag Handle (ResponsiveModalSurface, Apple HIG)",
+			);
 			assert.ok(html.includes("Новая услуга клиники"), "Заголовок новой услуги");
 			assert.ok(html.includes("Добавить услугу"), "Кнопка сохранения");
 			assert.ok(!/\sdisabled(?=[=\s>\/])/i.test(html), "Кнопка НИКОГДА не заблокирована (Мандат 8e)");

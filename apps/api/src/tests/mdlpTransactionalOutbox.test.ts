@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { after, before, describe, it } from "node:test";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
-import { db } from "../db/client.js";
+import {
+	withSuperuserBypass,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../db/rls.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { organizations } from "../db/schema/auth.js";
 import { mdlpOutboxTable } from "../db/schema/inventory/mdlpOutboxTable.js";
@@ -20,27 +24,46 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 	before(async () => {
 		// Убеждаемся, что тестовые организации существуют в БД
-		await db
-			.insert(organizations)
-			.values([
-				{
-					id: testOrg1,
-					name: "Тестовая Клиника 1 (Outbox)",
-				},
-				{
-					id: testOrg2,
-					name: "Тестовая Клиника 2 (Outbox)",
-				},
-			])
-			.onConflictDoNothing({ target: organizations.id });
+		await withSuperuserBypass(async (tx) => {
+			await tx
+				.insert(organizations)
+				.values([
+					{
+						id: testOrg1,
+						name: "Тестовая Клиника 1 (Outbox)",
+					},
+					{
+						id: testOrg2,
+						name: "Тестовая Клиника 2 (Outbox)",
+					},
+				])
+				.onConflictDoNothing({ target: organizations.id });
+		});
 	});
 
 	after(async () => {
 		// Очистка всех созданных во время тестов записей
 		if (createdOutboxIds.length > 0) {
-			await db
-				.delete(mdlpOutboxTable)
-				.where(inArray(mdlpOutboxTable.id, createdOutboxIds));
+			await withTenantWriteCtx(testOrg1, async (tx) => {
+				await tx
+					.delete(mdlpOutboxTable)
+					.where(
+						and(
+							eq(mdlpOutboxTable.organizationId, testOrg1),
+							inArray(mdlpOutboxTable.id, createdOutboxIds),
+						),
+					);
+			});
+			await withTenantWriteCtx(testOrg2, async (tx) => {
+				await tx
+					.delete(mdlpOutboxTable)
+					.where(
+						and(
+							eq(mdlpOutboxTable.organizationId, testOrg2),
+							inArray(mdlpOutboxTable.id, createdOutboxIds),
+						),
+					);
+			});
 		}
 	});
 
@@ -52,7 +75,7 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 		let outboxId: string | undefined;
 
-		await db.transaction(async (tx) => {
+		await withTenantWriteCtx(testOrg1, async (tx) => {
 			const res = await mdlpOutboxService.enqueueVisitOutbox(tx, {
 				organizationId: testOrg1,
 				visitId: testVisitId,
@@ -81,12 +104,15 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		);
 
 		assert.ok(outboxId);
-		createdOutboxIds.push(outboxId);
+		const resolvedOutboxId = outboxId;
+		createdOutboxIds.push(resolvedOutboxId);
 
-		const [saved] = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(eq(mdlpOutboxTable.id, outboxId));
+		const [saved] = await withTenantReadCtx(testOrg1, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, resolvedOutboxId)),
+		);
 
 		assert.ok(saved);
 		assert.strictEqual(saved.organizationId, testOrg1);
@@ -112,7 +138,7 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		const clientMutationId = "mut_123456789";
 
 		let firstOutboxId: string | undefined;
-		await db.transaction(async (tx) => {
+		await withTenantWriteCtx(testOrg1, async (tx) => {
 			const res1 = await mdlpOutboxService.enqueueVisitOutbox(tx, {
 				organizationId: testOrg1,
 				visitId: testVisitId,
@@ -135,7 +161,7 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		createdOutboxIds.push(firstOutboxId);
 
 		// Повторный вызов с тем же clientMutationId (повторный клик / сетевой ретрай)
-		await db.transaction(async (tx) => {
+		await withTenantWriteCtx(testOrg1, async (tx) => {
 			const res2 = await mdlpOutboxService.enqueueVisitOutbox(tx, {
 				organizationId: testOrg1,
 				visitId: testVisitId,
@@ -156,15 +182,17 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		});
 
 		// Проверяем, что в таблице ровно одна запись
-		const records = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(
-				eq(
-					mdlpOutboxTable.idempotencyKey,
-					`mdlp_outbox_visit_${testVisitId}_${clientMutationId}`,
+		const records = await withTenantReadCtx(testOrg1, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(
+					eq(
+						mdlpOutboxTable.idempotencyKey,
+						`mdlp_outbox_visit_${testVisitId}_${clientMutationId}`,
+					),
 				),
-			);
+		);
 
 		assert.strictEqual(records.length, 1);
 		assert.strictEqual(records[0]?.id, firstOutboxId);
@@ -175,34 +203,36 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		const id2 = generateUuidV7();
 		const past = new Date(Date.now() - 5000);
 
-		await db.insert(mdlpOutboxTable).values([
-			{
-				id: id1,
-				organizationId: testOrg1,
-				entityType: "visit",
-				entityId: generateUuidV7(),
-				documentType: "10560",
-				idempotencyKey: `test_batch_${id1}`,
-				payload: { action: "test" },
-				status: "pending",
-				attempts: 0,
-				maxAttempts: 5,
-				nextRetryAt: past,
-			},
-			{
-				id: id2,
-				organizationId: testOrg1,
-				entityType: "visit",
-				entityId: generateUuidV7(),
-				documentType: "10560",
-				idempotencyKey: `test_batch_${id2}`,
-				payload: { action: "test" },
-				status: "pending",
-				attempts: 0,
-				maxAttempts: 5,
-				nextRetryAt: past,
-			},
-		]);
+		await withTenantWriteCtx(testOrg1, (tx) =>
+			tx.insert(mdlpOutboxTable).values([
+				{
+					id: id1,
+					organizationId: testOrg1,
+					entityType: "visit",
+					entityId: generateUuidV7(),
+					documentType: "10560",
+					idempotencyKey: `test_batch_${id1}`,
+					payload: { action: "test" },
+					status: "pending",
+					attempts: 0,
+					maxAttempts: 5,
+					nextRetryAt: past,
+				},
+				{
+					id: id2,
+					organizationId: testOrg1,
+					entityType: "visit",
+					entityId: generateUuidV7(),
+					documentType: "10560",
+					idempotencyKey: `test_batch_${id2}`,
+					payload: { action: "test" },
+					status: "pending",
+					attempts: 0,
+					maxAttempts: 5,
+					nextRetryAt: past,
+				},
+			]),
+		);
 		createdOutboxIds.push(id1, id2);
 
 		// Воркер Alpha захватывает пачку
@@ -218,10 +248,12 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		assert.ok(fetchedIds.includes(id2));
 
 		// Проверяем статус в БД — записи переведены в 'in_flight'
-		const [saved1] = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(eq(mdlpOutboxTable.id, id1));
+		const [saved1] = await withTenantReadCtx(testOrg1, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, id1)),
+		);
 		assert.strictEqual(saved1?.status, "in_flight");
 		assert.strictEqual(saved1?.lockedBy, workerAlpha);
 		assert.ok(saved1?.lockedAt);
@@ -240,18 +272,20 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 	it("4. successfully completes outbox task and updates CRPT operation ID", async () => {
 		const taskId = generateUuidV7();
-		await db.insert(mdlpOutboxTable).values({
-			id: taskId,
-			organizationId: testOrg1,
-			entityType: "visit",
-			entityId: generateUuidV7(),
-			documentType: "10560",
-			idempotencyKey: `test_success_${taskId}`,
-			payload: { test: true },
-			status: "in_flight",
-			lockedAt: new Date(),
-			lockedBy: "worker_test",
-		});
+		await withTenantWriteCtx(testOrg1, (tx) =>
+			tx.insert(mdlpOutboxTable).values({
+				id: taskId,
+				organizationId: testOrg1,
+				entityType: "visit",
+				entityId: generateUuidV7(),
+				documentType: "10560",
+				idempotencyKey: `test_success_${taskId}`,
+				payload: { test: true },
+				status: "in_flight",
+				lockedAt: new Date(),
+				lockedBy: "worker_test",
+			}),
+		);
 		createdOutboxIds.push(taskId);
 
 		const crptOpId = `CRPT-SUCCESS-${Date.now()}`;
@@ -259,10 +293,12 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 		await mdlpOutboxService.markCompleted(taskId, crptOpId, crptResp);
 
-		const [updated] = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(eq(mdlpOutboxTable.id, taskId));
+		const [updated] = await withTenantReadCtx(testOrg1, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, taskId)),
+		);
 
 		assert.ok(updated);
 		assert.strictEqual(updated.status, "completed");
@@ -275,20 +311,22 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 	it("5. handles network failure with exponential backoff and jitter", async () => {
 		const taskId = generateUuidV7();
-		await db.insert(mdlpOutboxTable).values({
-			id: taskId,
-			organizationId: testOrg1,
-			entityType: "visit",
-			entityId: generateUuidV7(),
-			documentType: "10560",
-			idempotencyKey: `test_fail_${taskId}`,
-			payload: { test: true },
-			status: "in_flight",
-			attempts: 0,
-			maxAttempts: 5,
-			lockedAt: new Date(),
-			lockedBy: "worker_test",
-		});
+		await withTenantWriteCtx(testOrg1, (tx) =>
+			tx.insert(mdlpOutboxTable).values({
+				id: taskId,
+				organizationId: testOrg1,
+				entityType: "visit",
+				entityId: generateUuidV7(),
+				documentType: "10560",
+				idempotencyKey: `test_fail_${taskId}`,
+				payload: { test: true },
+				status: "in_flight",
+				attempts: 0,
+				maxAttempts: 5,
+				lockedAt: new Date(),
+				lockedBy: "worker_test",
+			}),
+		);
 		createdOutboxIds.push(taskId);
 
 		const errorMsg = "CRPT Gateway HTTP 503 Service Unavailable";
@@ -301,10 +339,12 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 		assert.strictEqual(outcome, "failed_retrying");
 
-		const [updated] = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(eq(mdlpOutboxTable.id, taskId));
+		const [updated] = await withTenantReadCtx(testOrg1, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, taskId)),
+		);
 
 		assert.ok(updated);
 		assert.strictEqual(updated.status, "pending");
@@ -323,20 +363,22 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 	it("6. escalates to DLQ after exceeding maxAttempts", async () => {
 		const taskId = generateUuidV7();
-		await db.insert(mdlpOutboxTable).values({
-			id: taskId,
-			organizationId: testOrg1,
-			entityType: "visit",
-			entityId: generateUuidV7(),
-			documentType: "10560",
-			idempotencyKey: `test_dlq_${taskId}`,
-			payload: { test: true },
-			status: "in_flight",
-			attempts: 4,
-			maxAttempts: 5,
-			lockedAt: new Date(),
-			lockedBy: "worker_test",
-		});
+		await withTenantWriteCtx(testOrg1, (tx) =>
+			tx.insert(mdlpOutboxTable).values({
+				id: taskId,
+				organizationId: testOrg1,
+				entityType: "visit",
+				entityId: generateUuidV7(),
+				documentType: "10560",
+				idempotencyKey: `test_dlq_${taskId}`,
+				payload: { test: true },
+				status: "in_flight",
+				attempts: 4,
+				maxAttempts: 5,
+				lockedAt: new Date(),
+				lockedBy: "worker_test",
+			}),
+		);
 		createdOutboxIds.push(taskId);
 
 		const errorMsg = "Fatal: Invalid digital crypto signature format";
@@ -349,10 +391,12 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 
 		assert.strictEqual(outcome, "escalated_to_dlq");
 
-		const [updated] = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(eq(mdlpOutboxTable.id, taskId));
+		const [updated] = await withTenantReadCtx(testOrg1, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, taskId)),
+		);
 
 		assert.ok(updated);
 		assert.strictEqual(updated.status, "dlq");
@@ -368,8 +412,8 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		const idOrg2 = generateUuidV7();
 		const past = new Date(Date.now() - 5000);
 
-		await db.insert(mdlpOutboxTable).values([
-			{
+		await withTenantWriteCtx(testOrg1, (tx) =>
+			tx.insert(mdlpOutboxTable).values({
 				id: idOrg1,
 				organizationId: testOrg1,
 				entityType: "visit",
@@ -379,8 +423,10 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 				payload: { org: "1" },
 				status: "pending",
 				nextRetryAt: past,
-			},
-			{
+			}),
+		);
+		await withTenantWriteCtx(testOrg2, (tx) =>
+			tx.insert(mdlpOutboxTable).values({
 				id: idOrg2,
 				organizationId: testOrg2,
 				entityType: "visit",
@@ -390,8 +436,8 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 				payload: { org: "2" },
 				status: "pending",
 				nextRetryAt: past,
-			},
-		]);
+			}),
+		);
 		createdOutboxIds.push(idOrg1, idOrg2);
 
 		// Запрос строго для testOrg1
@@ -406,10 +452,12 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		assert.strictEqual(idsInOrg1.includes(idOrg2), false);
 
 		// Проверяем, что задача testOrg2 осталась нетронутой в 'pending'
-		const [savedOrg2] = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(eq(mdlpOutboxTable.id, idOrg2));
+		const [savedOrg2] = await withTenantReadCtx(testOrg2, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, idOrg2)),
+		);
 		assert.strictEqual(savedOrg2?.status, "pending");
 		assert.strictEqual(savedOrg2?.lockedBy, null);
 	});
@@ -418,20 +466,22 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		const taskId = generateUuidV7();
 		const past = new Date(Date.now() - 5000);
 
-		await db.insert(mdlpOutboxTable).values({
-			id: taskId,
-			organizationId: testOrg1,
-			entityType: "visit",
-			entityId: generateUuidV7(),
-			documentType: "10560",
-			idempotencyKey: `test_daemon_${taskId}`,
-			payload: {
-				action: "daemon_test",
-				schemaDoc: { xmlContent: "<documents></documents>" },
-			},
-			status: "pending",
-			nextRetryAt: past,
-		});
+		await withTenantWriteCtx(testOrg1, (tx) =>
+			tx.insert(mdlpOutboxTable).values({
+				id: taskId,
+				organizationId: testOrg1,
+				entityType: "visit",
+				entityId: generateUuidV7(),
+				documentType: "10560",
+				idempotencyKey: `test_daemon_${taskId}`,
+				payload: {
+					action: "daemon_test",
+					schemaDoc: { xmlContent: "<documents></documents>" },
+				},
+				status: "pending",
+				nextRetryAt: past,
+			}),
+		);
 		createdOutboxIds.push(taskId);
 
 		let transportCalled = false;
@@ -460,10 +510,12 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		assert.ok(digest.processedCount >= 1);
 		assert.ok(digest.completedCount >= 1);
 
-		const [completedTask] = await db
-			.select()
-			.from(mdlpOutboxTable)
-			.where(eq(mdlpOutboxTable.id, taskId));
+		const [completedTask] = await withTenantReadCtx(testOrg1, (tx) =>
+			tx
+				.select()
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, taskId)),
+		);
 
 		assert.ok(completedTask);
 		assert.strictEqual(completedTask.status, "completed");
