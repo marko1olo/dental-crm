@@ -1,4 +1,10 @@
-import { dicomMetadataTags, type DicomHeaderMetadata } from "../imagingConstants.js";
+// SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk | Source: Oraxis CT 0.4.9 (installed copy, SHA-256 license af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
+
+import {
+	dicomMetadataTags,
+	type DicomHeaderMetadata,
+	type DicomPixelSpacingSource,
+} from "../imagingConstants.js";
 import {
 	normalizeDicomUid,
 	normalizeModality,
@@ -13,6 +19,49 @@ import {
 	readDicomUs,
 	walkDicomTags,
 } from "./dicomTagCoreReader.js";
+
+const PIXEL_SPACING_PRIORITY: Readonly<Record<DicomPixelSpacingSource, number>> = {
+	fallback_default: 0,
+	nominal_scanned_pixel_spacing: 1,
+	imager_pixel_spacing: 2,
+	pixel_spacing: 3,
+};
+
+const DEFAULT_FALLBACK_PIXEL_SPACING: [number, number] = [1.0, 1.0];
+
+const MISSING_PIXEL_SPACING_WARNING =
+	"Шаг пикселя не указан в метаданных снимка; принято значение по умолчанию 1.0 мм — размеры могут быть неточными.";
+
+function spacingSourceForTag(tagKey: string): DicomPixelSpacingSource | null {
+	if (tagKey === "00280030") return "pixel_spacing";
+	if (tagKey === "00181164") return "imager_pixel_spacing";
+	if (tagKey === "00182010") return "nominal_scanned_pixel_spacing";
+	return null;
+}
+
+function shouldReplaceSpacing(
+	currentSource: DicomPixelSpacingSource | undefined,
+	nextSource: DicomPixelSpacingSource,
+): boolean {
+	if (!currentSource) return true;
+	return PIXEL_SPACING_PRIORITY[nextSource] >= PIXEL_SPACING_PRIORITY[currentSource];
+}
+
+/**
+ * Reads PixelPaddingValue (0028,0120) as signed int16 ('h') when PixelRepresentation === 1,
+ * otherwise as unsigned uint16 ('H'), respecting DICOM endianness.
+ */
+export function readDicomPixelPaddingValue(
+	buffer: Buffer,
+	pixelRepresentation: number | null,
+	bigEndian: boolean,
+): number | null {
+	if (buffer.length < 2) return null;
+	if (pixelRepresentation === 1) {
+		return bigEndian ? buffer.readInt16BE(0) : buffer.readInt16LE(0);
+	}
+	return bigEndian ? buffer.readUInt16BE(0) : buffer.readUInt16LE(0);
+}
 
 export function emptyDicomHeaderMetadata(
 	warnings: string[] = [],
@@ -34,7 +83,11 @@ export function emptyDicomHeaderMetadata(
 		capturedAt: null,
 		tagsRead: 0,
 		transferSyntaxUid: null,
+		specificCharacterSet: null,
 		pixelSpacing: null,
+		pixelSpacingSource: undefined,
+		spacingFallbackUsed: false,
+		pixelPaddingValue: null,
 		sliceThickness: null,
 		warnings,
 	};
@@ -59,8 +112,27 @@ export function assignDicomHeaderValue(
 	metadata: DicomHeaderMetadata,
 	tagKey: string,
 	valueBuffer: Buffer,
+	specificCharacterSet?: string | null,
 ) {
-	const value = cleanDicomText(valueBuffer);
+	if (tagKey === "00080005") {
+		const rawCharset = valueBuffer
+			.toString("latin1")
+			.replace(/\0/g, "")
+			.trim();
+		metadata.specificCharacterSet = rawCharset || null;
+		return;
+	}
+
+	const spacingSource = spacingSourceForTag(tagKey);
+	if (spacingSource) {
+		const spacing = parseDicomPixelSpacing(valueBuffer);
+		if (spacing && shouldReplaceSpacing(metadata.pixelSpacingSource, spacingSource)) {
+			metadata.pixelSpacing = spacing;
+			metadata.pixelSpacingSource = spacingSource;
+			metadata.spacingFallbackUsed = false;
+		}
+		return;
+	}
 
 	if (tagKey === "00280010")
 		metadata.imageRows = parseDicomUnsignedInt(valueBuffer);
@@ -70,10 +142,7 @@ export function assignDicomHeaderValue(
 		metadata.bitsAllocated = parseDicomUnsignedInt(valueBuffer);
 	else if (tagKey === "00280002")
 		metadata.samplesPerPixel = parseDicomUnsignedInt(valueBuffer);
-	else if (tagKey === "00280030") {
-		const spacing = parseDicomPixelSpacing(valueBuffer);
-		if (spacing) metadata.pixelSpacing = spacing;
-	} else if (tagKey === "00180050") {
+	else if (tagKey === "00180050") {
 		const text = cleanDicomText(valueBuffer);
 		if (text) {
 			const num = Number.parseFloat(text.split(/[\\/]/)[0]?.trim() ?? "");
@@ -81,25 +150,31 @@ export function assignDicomHeaderValue(
 				metadata.sliceThickness = num;
 			}
 		}
-	} else if (value) {
-		if (tagKey === "00100010") metadata.patientName = value;
-		else if (tagKey === "00080060")
-			metadata.modality = normalizeModality(value);
-		else if (tagKey === "0020000d")
-			metadata.studyInstanceUid = normalizeDicomUid(value);
-		else if (tagKey === "0020000e")
-			metadata.seriesInstanceUid = normalizeDicomUid(value);
-		else if (tagKey === "00080018")
-			metadata.sopInstanceUid = normalizeDicomUid(value);
-		else if (tagKey === "00081030") metadata.studyDescription = value;
-		else if (tagKey === "0008103e") metadata.seriesDescription = value;
-		else if (tagKey === "00200013")
-			metadata.instanceNumber = parseInstanceNumber(value);
-		else if (
-			tagKey === "00080022" ||
-			(tagKey === "00080020" && !metadata.capturedAt)
-		) {
-			metadata.capturedAt = normalizeDicomDate(value);
+	} else {
+		const value = cleanDicomText(
+			valueBuffer,
+			specificCharacterSet ?? metadata.specificCharacterSet,
+		);
+		if (value) {
+			if (tagKey === "00100010") metadata.patientName = value;
+			else if (tagKey === "00080060")
+				metadata.modality = normalizeModality(value);
+			else if (tagKey === "0020000d")
+				metadata.studyInstanceUid = normalizeDicomUid(value);
+			else if (tagKey === "0020000e")
+				metadata.seriesInstanceUid = normalizeDicomUid(value);
+			else if (tagKey === "00080018")
+				metadata.sopInstanceUid = normalizeDicomUid(value);
+			else if (tagKey === "00081030") metadata.studyDescription = value;
+			else if (tagKey === "0008103e") metadata.seriesDescription = value;
+			else if (tagKey === "00200013")
+				metadata.instanceNumber = parseInstanceNumber(value);
+			else if (
+				tagKey === "00080022" ||
+				(tagKey === "00080020" && !metadata.capturedAt)
+			) {
+				metadata.capturedAt = normalizeDicomDate(value);
+			}
 		}
 	}
 	updateDicomEstimatedPixelBytes(metadata);
@@ -112,6 +187,12 @@ export function parseDicomHeader(buffer: Buffer): DicomHeaderMetadata {
 		]);
 
 	const metadata = emptyDicomHeaderMetadata();
+	let pixelRepresentation: number | null = null;
+	const pixelPaddingState: { value: Buffer | null; bigEndian: boolean } = {
+		value: null,
+		bigEndian: false,
+	};
+
 	walkDicomTags(
 		buffer,
 		{
@@ -131,13 +212,36 @@ export function parseDicomHeader(buffer: Buffer): DicomHeaderMetadata {
 				}
 			},
 		},
-		({ tagKey, value }) => {
-			if (dicomMetadataTags.has(tagKey)) {
-				assignDicomHeaderValue(metadata, tagKey, value);
+		({ tagKey, value, bigEndian }) => {
+			if (!dicomMetadataTags.has(tagKey)) return;
+			if (tagKey === "00280103") {
+				pixelRepresentation = readDicomUs(value, bigEndian);
 				metadata.tagsRead += 1;
+				return;
 			}
+			if (tagKey === "00280120") {
+				pixelPaddingState.value = value;
+				pixelPaddingState.bigEndian = bigEndian;
+				metadata.tagsRead += 1;
+				return;
+			}
+			assignDicomHeaderValue(metadata, tagKey, value, metadata.specificCharacterSet);
+			metadata.tagsRead += 1;
 		},
 	);
+
+	if (pixelPaddingState.value !== null) {
+		metadata.pixelPaddingValue = readDicomPixelPaddingValue(
+			pixelPaddingState.value,
+			pixelRepresentation,
+			pixelPaddingState.bigEndian,
+		);
+	}
+
+	if (!metadata.pixelSpacing) {
+		metadata.pixelSpacingSource = "fallback_default";
+		metadata.spacingFallbackUsed = true;
+	}
 
 	if (!metadata.tagsRead)
 		metadata.warnings.push(
@@ -158,6 +262,9 @@ export type DicomFirstFramePixelParse = {
 	windowCenter: number | null;
 	windowWidth: number | null;
 	pixelSpacing?: [number, number] | null | undefined;
+	pixelSpacingSource?: DicomPixelSpacingSource | undefined;
+	spacingFallbackUsed?: boolean | undefined;
+	pixelPaddingValue?: number | null | undefined;
 	sliceThickness?: number | null | undefined;
 	imageDataUrl: string | null;
 	width: number | null;
@@ -184,6 +291,9 @@ export interface DicomImageMetadata {
 	rescaleIntercept: number;
 	rescaleSlope: number;
 	pixelSpacing?: [number, number] | null | undefined;
+	pixelSpacingSource?: DicomPixelSpacingSource | undefined;
+	spacingFallbackUsed?: boolean | undefined;
+	pixelPaddingValue?: number | null | undefined;
 	sliceThickness?: number | null | undefined;
 	pixelDataOffset: number;
 	pixelDataLength: number;
@@ -205,6 +315,11 @@ export function extractDicomMetadata(
 	let windowCenter: number | null = null;
 	let windowWidth: number | null = null;
 	let pixelSpacing: [number, number] | null = null;
+	let pixelSpacingSource: DicomPixelSpacingSource | undefined;
+	const pixelPaddingState: { value: Buffer | null; bigEndian: boolean } = {
+		value: null,
+		bigEndian: false,
+	};
 	let sliceThickness: number | null = null;
 	let rescaleIntercept = 0;
 	let rescaleSlope = 1;
@@ -242,20 +357,46 @@ export function extractDicomMetadata(
 			else if (tagKey === "00280101") bitsStored = readDicomUs(value, bigEndian);
 			else if (tagKey === "00280103")
 				pixelRepresentation = readDicomUs(value, bigEndian);
+			else if (tagKey === "00280120") {
+				pixelPaddingState.value = value;
+				pixelPaddingState.bigEndian = bigEndian;
+			}
 			else if (tagKey === "00281050") windowCenter = readDicomDsNumber(value);
 			else if (tagKey === "00281051") windowWidth = readDicomDsNumber(value);
 			else if (tagKey === "00281052")
 				rescaleIntercept = readDicomDsNumber(value) ?? 0;
 			else if (tagKey === "00281053")
 				rescaleSlope = readDicomDsNumber(value) ?? 1;
-			else if (tagKey === "00280030") {
-				const spacing = parseDicomPixelSpacing(value);
-				if (spacing) pixelSpacing = spacing;
-			} else if (tagKey === "00180050") {
+			else if (tagKey === "00180050") {
 				sliceThickness = readDicomDsNumber(value);
+			} else {
+				const spacingSource = spacingSourceForTag(tagKey);
+				if (spacingSource) {
+					const spacing = parseDicomPixelSpacing(value);
+					if (spacing && shouldReplaceSpacing(pixelSpacingSource, spacingSource)) {
+						pixelSpacing = spacing;
+						pixelSpacingSource = spacingSource;
+					}
+				}
 			}
 		},
 	);
+
+	const pixelPaddingValue =
+		pixelPaddingState.value !== null
+			? readDicomPixelPaddingValue(
+					pixelPaddingState.value,
+					pixelRepresentation,
+					pixelPaddingState.bigEndian,
+				)
+			: null;
+
+	const spacingFallbackUsed = !pixelSpacing;
+	if (spacingFallbackUsed) {
+		pixelSpacing = [...DEFAULT_FALLBACK_PIXEL_SPACING];
+		pixelSpacingSource = "fallback_default";
+		warnings.push(MISSING_PIXEL_SPACING_WARNING);
+	}
 
 	return {
 		explicitVr: syntaxState.explicitVr,
@@ -273,6 +414,9 @@ export function extractDicomMetadata(
 		rescaleIntercept,
 		rescaleSlope,
 		pixelSpacing,
+		pixelSpacingSource,
+		spacingFallbackUsed,
+		pixelPaddingValue,
 		sliceThickness,
 		pixelDataOffset: isCompressed ? -1 : pixelDataOffset,
 		pixelDataLength: isCompressed ? 0 : pixelDataLength,
@@ -298,6 +442,9 @@ export function buildUnsupportedDicomResponse(
 		windowCenter: metadata.windowCenter,
 		windowWidth: metadata.windowWidth,
 		pixelSpacing: metadata.pixelSpacing ?? null,
+		pixelSpacingSource: metadata.pixelSpacingSource,
+		spacingFallbackUsed: metadata.spacingFallbackUsed,
+		pixelPaddingValue: metadata.pixelPaddingValue ?? null,
 		sliceThickness: metadata.sliceThickness ?? null,
 		imageDataUrl: null,
 		width: null,

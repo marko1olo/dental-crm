@@ -21,6 +21,9 @@ export {
 
 export {
 	cleanDicomText,
+	countRussianLetters,
+	decodeDicomTextBytes,
+	repairMojibakeCyrillicName,
 	normalizeDicomDate,
 	formatDicomDateToIso,
 	parseDicomUnsignedInt,
@@ -36,6 +39,7 @@ export {
 	assignDicomHeaderValue,
 	parseDicomHeader,
 	extractDicomMetadata,
+	readDicomPixelPaddingValue,
 	buildUnsupportedDicomResponse,
 	buildDicomPreviewRgba,
 	createDicomPixelSampler,

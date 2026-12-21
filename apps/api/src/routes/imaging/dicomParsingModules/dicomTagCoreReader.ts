@@ -1,4 +1,323 @@
+// SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk | Source: Oraxis CT 0.4.9 (installed copy, SHA-256 license af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
+
 import { normalizeDate } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { repairMojibakeText } from "../../../text/repairMojibake.js";
+
+const logger = createApiLogger("dicomTagCoreReader");
+
+const DICOM_CHARSETS: Readonly<Record<string, string>> = {
+	"ISO_IR 6": "ascii",
+	"ISO_IR 100": "latin1",
+	"ISO_IR 101": "iso-8859-2",
+	"ISO_IR 109": "iso-8859-3",
+	"ISO_IR 110": "iso-8859-4",
+	"ISO_IR 144": "iso-8859-5",
+	"ISO_IR 127": "iso-8859-6",
+	"ISO_IR 126": "iso-8859-7",
+	"ISO_IR 138": "iso-8859-8",
+	"ISO_IR 148": "iso-8859-9",
+	"ISO_IR 166": "windows-874",
+	"ISO_IR 13": "shift_jis",
+	"ISO_IR 192": "utf-8",
+	GB18030: "gb18030",
+	GBK: "gbk",
+	CP1251: "windows-1251",
+	"WINDOWS-1251": "windows-1251",
+	"ISO-8859-5": "iso-8859-5",
+	"UTF-8": "utf-8",
+	UTF8: "utf-8",
+	"LATIN-1": "latin1",
+	LATIN1: "latin1",
+};
+
+const ISO_2022_ESCAPE_RE = /\x1b[\x20-\x2f]+[\x40-\x7e]/g;
+const UNICODE_LETTER_RE = /\p{L}/u;
+
+const textDecoderCache = new Map<string, TextDecoder | null>();
+
+function getCachedTextDecoder(
+	encoding: string,
+	fatal: boolean,
+): TextDecoder | null {
+	const cacheKey = `${encoding}|${fatal ? "fatal" : "replace"}`;
+	const cached = textDecoderCache.get(cacheKey);
+	if (cached !== undefined) return cached;
+	try {
+		const decoder = new TextDecoder(encoding, { fatal });
+		textDecoderCache.set(cacheKey, decoder);
+		return decoder;
+	} catch (err: unknown) {
+		logger.debug(
+			{ err: safeLogError(err), encoding, fatal },
+			"TextDecoder encoding is unavailable for DICOM text decoding",
+		);
+		textDecoderCache.set(cacheKey, null);
+		return null;
+	}
+}
+
+function isCyrillicLetterCode(code: number): boolean {
+	return code >= 0x0400 && code <= 0x04ff && (code < 0x0482 || code > 0x0489);
+}
+
+/**
+ * Counts Cyrillic letters (U+0400..U+04FF, excluding combining marks/symbols).
+ */
+export function countRussianLetters(text: string): number {
+	let count = 0;
+	for (let i = 0; i < text.length; i += 1) {
+		const code = text.charCodeAt(i);
+		if (isCyrillicLetterCode(code)) {
+			count += 1;
+		}
+	}
+	return count;
+}
+
+function isPlausibleRussianText(text: string): boolean {
+	if (text.includes("\uFFFD")) return false;
+	let cyrillic = 0;
+	let alpha = 0;
+	for (let i = 0; i < text.length; i += 1) {
+		const code = text.charCodeAt(i);
+		if (isCyrillicLetterCode(code)) {
+			cyrillic += 1;
+			alpha += 1;
+		} else if (
+			(code >= 0x41 && code <= 0x5a) ||
+			(code >= 0x61 && code <= 0x7a)
+		) {
+			alpha += 1;
+		} else if (code > 0x7f) {
+			const ch = text[i];
+			if (ch !== undefined && UNICODE_LETTER_RE.test(ch)) {
+				alpha += 1;
+			}
+		}
+	}
+	return cyrillic >= 2 && cyrillic * 2 >= alpha;
+}
+
+function isAllAscii(bytes: Uint8Array): boolean {
+	for (let i = 0; i < bytes.length; i += 1) {
+		const byte = bytes[i];
+		if (byte !== undefined && byte >= 0x80) return false;
+	}
+	return true;
+}
+
+function containsByte(bytes: Uint8Array, target: number): boolean {
+	for (let i = 0; i < bytes.length; i += 1) {
+		if (bytes[i] === target) return true;
+	}
+	return false;
+}
+
+function stripIso2022Escapes(bytes: Buffer): Buffer {
+	if (!containsByte(bytes, 0x1b)) return bytes;
+	const stripped = bytes.toString("latin1").replace(ISO_2022_ESCAPE_RE, "");
+	return Buffer.from(stripped, "latin1");
+}
+
+function normalizeDicomCharset(specificCharacterSet?: string | null): string {
+	if (!specificCharacterSet) return "ascii";
+	const parts = specificCharacterSet.split("\\");
+	let fallback: string | null = null;
+	for (const rawPart of parts) {
+		const normalized = rawPart
+			.replace(/\0/g, "")
+			.trim()
+			.toUpperCase()
+			.replace("ISO 2022 IR", "ISO_IR")
+			.replace(/\s+/g, " ");
+		if (!normalized) continue;
+		const mapped = DICOM_CHARSETS[normalized];
+		if (!mapped) continue;
+		if (mapped !== "ascii") return mapped;
+		fallback = mapped;
+	}
+	return fallback ?? "ascii";
+}
+
+/**
+ * Strict RFC 3629 UTF-8 byte validator (zero-exception hot path for DICOM tags).
+ */
+function isValidUtf8Bytes(bytes: Uint8Array): boolean {
+	let i = 0;
+	const len = bytes.length;
+	while (i < len) {
+		const b0 = bytes[i];
+		if (b0 === undefined) break;
+		if (b0 < 0x80) {
+			i += 1;
+			continue;
+		}
+		if (b0 >= 0xc2 && b0 <= 0xdf) {
+			if (i + 1 >= len) return false;
+			const b1 = bytes[i + 1];
+			if (b1 === undefined || (b1 & 0xc0) !== 0x80) return false;
+			i += 2;
+			continue;
+		}
+		if (b0 >= 0xe0 && b0 <= 0xef) {
+			if (i + 2 >= len) return false;
+			const b1 = bytes[i + 1];
+			const b2 = bytes[i + 2];
+			if (
+				b1 === undefined ||
+				b2 === undefined ||
+				(b1 & 0xc0) !== 0x80 ||
+				(b2 & 0xc0) !== 0x80
+			) {
+				return false;
+			}
+			const cp = ((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f);
+			if (cp < 0x800 || (cp >= 0xd800 && cp <= 0xdfff)) return false;
+			i += 3;
+			continue;
+		}
+		if (b0 >= 0xf0 && b0 <= 0xf4) {
+			if (i + 3 >= len) return false;
+			const b1 = bytes[i + 1];
+			const b2 = bytes[i + 2];
+			const b3 = bytes[i + 3];
+			if (
+				b1 === undefined ||
+				b2 === undefined ||
+				b3 === undefined ||
+				(b1 & 0xc0) !== 0x80 ||
+				(b2 & 0xc0) !== 0x80 ||
+				(b3 & 0xc0) !== 0x80
+			) {
+				return false;
+			}
+			const cp =
+				((b0 & 0x07) << 18) |
+				((b1 & 0x3f) << 12) |
+				((b2 & 0x3f) << 6) |
+				(b3 & 0x3f);
+			if (cp < 0x10000 || cp > 0x10ffff) return false;
+			i += 4;
+			continue;
+		}
+		return false;
+	}
+	return true;
+}
+
+function decodeStrictUtf8(bytes: Uint8Array): string | null {
+	if (!isValidUtf8Bytes(bytes)) return null;
+	return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(
+		"utf8",
+	);
+}
+
+function decodeWithEncoding(bytes: Uint8Array, encoding: string): string | null {
+	if (encoding === "latin1") {
+		return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(
+			"latin1",
+		);
+	}
+	const decoder = getCachedTextDecoder(encoding, false);
+	if (!decoder) return null;
+	return decoder.decode(bytes);
+}
+
+/**
+ * Decodes raw DICOM text bytes respecting SpecificCharacterSet (0008,0005),
+ * ISO-2022 escape stripping, and UTF-8 / windows-1251 Cyrillic fallback.
+ */
+export function decodeDicomTextBytes(
+	rawBytes: Buffer,
+	specificCharacterSet?: string | null,
+): string {
+	if (rawBytes.length === 0) return "";
+	if (isAllAscii(rawBytes)) {
+		return rawBytes.toString("ascii");
+	}
+
+	const cleanedBytes = stripIso2022Escapes(rawBytes);
+	if (cleanedBytes.length === 0) return "";
+	if (isAllAscii(cleanedBytes)) {
+		return cleanedBytes.toString("ascii");
+	}
+
+	const enc = normalizeDicomCharset(specificCharacterSet);
+	if (enc === "ascii" || enc === "latin1") {
+		const utf8Candidate = decodeStrictUtf8(cleanedBytes);
+		if (utf8Candidate !== null) {
+			return utf8Candidate;
+		}
+		const cp1251Candidate = decodeWithEncoding(cleanedBytes, "windows-1251");
+		if (cp1251Candidate !== null && isPlausibleRussianText(cp1251Candidate)) {
+			return cp1251Candidate;
+		}
+		return cleanedBytes.toString("latin1");
+	}
+
+	const decoded = decodeWithEncoding(cleanedBytes, enc);
+	if (decoded !== null) return decoded;
+	return cleanedBytes.toString("latin1");
+}
+
+/**
+ * Repairs double-encoded Cyrillic DICOM strings (latin-1/cp1251 and UTF-8-as-latin1/cp1252).
+ * Accepts a repaired candidate strictly when it contains at least 2 Cyrillic letters
+ * and more Cyrillic letters than the original string.
+ */
+export function repairMojibakeCyrillicName(value: string): string {
+	if (!value) return value;
+
+	let hasHighByte = false;
+	let hasNonLatin1 = false;
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i);
+		if (code >= 0x80) hasHighByte = true;
+		if (code > 0xff) {
+			hasNonLatin1 = true;
+			break;
+		}
+	}
+	if (!hasHighByte) return value;
+
+	const originalCyr = countRussianLetters(value);
+
+	if (!hasNonLatin1) {
+		const raw = Buffer.from(value, "latin1");
+		const utf8Candidate = decodeStrictUtf8(raw);
+		if (utf8Candidate !== null && !utf8Candidate.includes("\uFFFD")) {
+			const utf8Cyr = countRussianLetters(utf8Candidate);
+			if (utf8Cyr >= 2 && utf8Cyr > originalCyr) {
+				return utf8Candidate;
+			}
+		}
+
+		const cp1251Candidate = decodeWithEncoding(raw, "windows-1251");
+		if (cp1251Candidate !== null && !cp1251Candidate.includes("\uFFFD")) {
+			const cp1251Cyr = countRussianLetters(cp1251Candidate);
+			if (
+				cp1251Cyr >= 2 &&
+				cp1251Cyr > originalCyr &&
+				isPlausibleRussianText(cp1251Candidate)
+			) {
+				return cp1251Candidate;
+			}
+		}
+		return value;
+	}
+
+	// Handle UTF-8-as-cp1252 mojibake where 0x98 is mapped to U+02DC (small tilde).
+	const cp1252Repaired = repairMojibakeText(value);
+	if (cp1252Repaired !== value && !cp1252Repaired.includes("\uFFFD")) {
+		const repairedCyr = countRussianLetters(cp1252Repaired);
+		if (repairedCyr >= 2 && repairedCyr > originalCyr) {
+			return cp1252Repaired;
+		}
+	}
+
+	return value;
+}
 
 const LONG_DICOM_VRS = new Set([
 	"OB",
@@ -19,9 +338,14 @@ export const uncompressedLittleEndianTransferSyntaxes = new Set([
 	"1.2.840.10008.1.2.1",
 ]);
 
-export function cleanDicomText(value: Buffer): string | null {
-	const text = value
-		.toString("latin1")
+export function cleanDicomText(
+	value: Buffer,
+	specificCharacterSet?: string | null,
+): string | null {
+	const decoded = repairMojibakeCyrillicName(
+		decodeDicomTextBytes(value, specificCharacterSet),
+	);
+	const text = decoded
 		.replace(/\0/g, "")
 		.replace(/\^/g, " ")
 		.replace(/\s+/g, " ")
@@ -63,10 +387,12 @@ export function formatDicomDateToIso(
 }
 
 export function parseDicomUnsignedInt(valueBuffer: Buffer): number | null {
-	const text = cleanDicomText(valueBuffer);
-	if (text) {
-		const parsedText = Number.parseInt(text, 10);
-		if (Number.isInteger(parsedText) && parsedText > 0) return parsedText;
+	if (isAllAscii(valueBuffer)) {
+		const text = cleanDicomText(valueBuffer);
+		if (text) {
+			const parsedText = Number.parseInt(text, 10);
+			if (Number.isInteger(parsedText) && parsedText > 0) return parsedText;
+		}
 	}
 	if (valueBuffer.length >= 2) {
 		const parsedBinary = valueBuffer.readUInt16LE(0);
@@ -124,7 +450,9 @@ export function parseDicomPixelSpacing(
 		p0 !== undefined &&
 		p1 !== undefined &&
 		Number.isFinite(p0) &&
-		Number.isFinite(p1)
+		Number.isFinite(p1) &&
+		p0 > 0 &&
+		p1 > 0
 	) {
 		return [p0, p1];
 	}

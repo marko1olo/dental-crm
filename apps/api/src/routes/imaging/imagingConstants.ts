@@ -73,6 +73,7 @@ export const dicomDiscoverySkipDirectoryNames = new Set([
 ]);
 
 export const dicomMetadataTags = new Set([
+	"00080005",
 	"00080018",
 	"00080020",
 	"00080022",
@@ -81,6 +82,8 @@ export const dicomMetadataTags = new Set([
 	"0008103e",
 	"00100010",
 	"00180050",
+	"00181164",
+	"00182010",
 	"0020000d",
 	"0020000e",
 	"00200013",
@@ -89,7 +92,15 @@ export const dicomMetadataTags = new Set([
 	"00280011",
 	"00280030",
 	"00280100",
+	"00280103",
+	"00280120",
 ]);
+
+export type DicomPixelSpacingSource =
+	| "pixel_spacing"
+	| "imager_pixel_spacing"
+	| "nominal_scanned_pixel_spacing"
+	| "fallback_default";
 
 export type DicomHeaderMetadata = {
 	patientName: string | null;
@@ -108,7 +119,11 @@ export type DicomHeaderMetadata = {
 	capturedAt: string | null;
 	tagsRead: number;
 	transferSyntaxUid: string | null;
+	specificCharacterSet?: string | null | undefined;
 	pixelSpacing?: [number, number] | null | undefined;
+	pixelSpacingSource?: DicomPixelSpacingSource | undefined;
+	spacingFallbackUsed?: boolean | undefined;
+	pixelPaddingValue?: number | null | undefined;
 	sliceThickness?: number | null | undefined;
 	warnings: string[];
 	isCompressed?: boolean;
