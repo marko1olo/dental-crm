@@ -420,13 +420,13 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload) });
 
 			if (!res.ok) {
-				let errorMessage = "Ошибка проведения накладной";
+				let errorMessage = "Не удалось провести накладную — данные остались в окне, попробуйте ещё раз";
 				try {
 					const errorJson: unknown = await res.json();
 					errorMessage = extractErrorMessageFromPayload(errorJson, errorMessage, res.status);
 				} catch (parseErr) {
 					clientLogger.warn("[InboundWaybillModal] Failed to parse error JSON", parseErr, { module: "Inventory" });
-					errorMessage = `Ошибка сервера (${res.status} ${res.statusText})`;
+					errorMessage = "Сервер не ответил понятным сообщением — данные остались в окне, попробуйте ещё раз";
 				}
 				clientLogger.warn("[InboundWaybillModal] Acceptance waybill rejected", { status: res.status }, { module: "Inventory" });
 				setErrorBanner(errorMessage);
@@ -445,7 +445,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			onClose();
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : String(err);
-			setErrorBanner(msg || "Ошибка проведения накладной");
+			setErrorBanner(msg || "Не удалось провести накладную — данные остались в окне, попробуйте ещё раз");
 		} finally {
 			setIsPosting(false);
 		}
@@ -456,7 +456,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			open={isOpen}
 			onClose={onClose}
 			title="Приходная накладная поставщика"
-			subtitle="Поступление материалов на склад и погашение овердрафта"
+			subtitle="Оприходуйте материалы на склад — остатки в минусе закроются сами"
 			size="xl"
 			testId="inbound-waybill-modal"
 			headerActions={<DenteBadge tone="accent">FEFO контроль</DenteBadge>}
@@ -499,7 +499,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 							data-testid="btn-post-acceptance-waybill"
 							data-cy="btn-post-inbound-invoice"
 						>
-							{isPosting ? "Проведение..." : "Оприходовать накладную"}
+							{isPosting ? "Проводим…" : "Оприходовать накладную"}
 						</DenteButton>
 					</div>
 				</div>
@@ -517,10 +517,10 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 					tone="warning"
 					message={
 						negativeItem
-							? `Зафиксирован дефицит у кресла (мягкий овердрафт: ${negativeItem.stockQuantity} ед.)`
+							? `Позиция ушла в минус у кресла (мягкий овердрафт: ${negativeItem.stockQuantity} ед.)`
 							: null
 					}
-					detail="Оприходование накладной покроет дефицит"
+					detail="Когда оприходуете накладную, минус закроется сам"
 				/>
 
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">

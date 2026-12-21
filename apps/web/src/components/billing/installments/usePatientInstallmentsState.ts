@@ -133,7 +133,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 				if (!res.ok) {
 					const errMsg = await readApiErrorMessage(
 						res,
-						"Не удалось загрузить список касс",
+						"Не удалось загрузить кассы — попробуйте открыть окно ещё раз",
 					);
 					clientLogger.warn(
 						"[usePatientInstallmentsState] Ошибка загрузки касс",
@@ -167,7 +167,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 					{ module: "Billing" },
 				);
 				if (!cancelled) {
-					showToast("Не удалось загрузить список касс (проверьте сеть)", "error");
+					showToast("Нет связи с сервером — не удалось загрузить кассы. Проверьте интернет и откройте окно снова.", "error");
 				}
 			}
 		};
@@ -184,7 +184,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 			return;
 		}
 		const target = itemId ? plan.schedule.find((s) => s.id === itemId) : plan.nextPaymentDueItem || plan.schedule.find((s) => s.paidKopecks < s.amountKopecks);
-		if (!target) { showToast("Все платежи по рассрочке уже оплачены!", "success"); return; }
+		if (!target) { showToast("Все платежи по рассрочке уже внесены", "success"); return; }
 		setSelectedPaymentItemId(target.id);
 		setCustomPayAmountRub(String(kopecksToRubles(target.amountKopecks - target.paidKopecks)));
 		setActiveSubView("quick_pay");
@@ -197,7 +197,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 		const enteredKop = customPayAmountRub ? rublesToKopecks(Math.max(1, Number(customPayAmountRub))) : (target.amountKopecks - target.paidKopecks);
 		try {
 			if (!isUuid(selectedPaymentItemId)) {
-				throw new Error("Оплата возможна только по сохранённому серверному договору рассрочки.");
+				throw new Error("Сначала сохраните договор рассрочки, чтобы принять по нему оплату.");
 			}
 			const cashBoxId = pickCashBoxIdForMethod(cashBoxes, selectedPaymentMethod);
 			const ok = await installmentsApi.payTranche(selectedPaymentItemId, {
@@ -205,7 +205,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 				...(cashBoxId ? { cashBoxId } : {}),
 			});
 			if (!ok) {
-				throw new Error("Не удалось зафиксировать оплату транша на сервере.");
+				throw new Error("Не удалось сохранить платёж — проверьте связь и нажмите «Оплатить» ещё раз.");
 			}
 			try {
 				const { updatedPlan, receipt } = recordInstallmentPayment({
@@ -213,18 +213,18 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 					paymentMethod: selectedPaymentMethod, paidAtIso: new Date().toISOString(),
 				});
 				setPlan(updatedPlan); setLastReceipt(receipt); onPlanUpdate?.(updatedPlan); setActiveSubView("schedule");
-				showToast(`Платеж ${receipt.formattedAmount} принят! Чек ${receipt.receiptNumber} сформирован.`, "success");
+				showToast(`Платёж ${receipt.formattedAmount} принят. Чек ${receipt.receiptNumber} сформирован.`, "success");
 			} catch (receiptErr) {
 				// S55 P1: без реквизитов реальной ККТ чек не выпускается — платёж
 				// на сервере зафиксирован, но синтетический чек не показываем.
 				if (receiptErr instanceof Error && receiptErr.message.startsWith("FISCAL_RECEIPT_NOT_ISSUED")) {
-					showToast("Платёж принят. Чек не выпущен: подключите кассу, чтобы напечатать его.", "success");
+					showToast("Платёж записали, но чек не вышел: подключите кассу и напечатайте его снова.", "success");
 					return;
 				}
 				throw receiptErr;
 			}
 		} catch (err) {
-			showToast(err instanceof Error ? err.message : "Ошибка проведения платежа", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось провести платёж — деньги не списаны, попробуйте ещё раз", "error");
 		}
 	};
 
@@ -239,7 +239,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 		const presetCfg = TREATMENT_INSTALLMENT_PRESETS[selectedPreset];
 
 		if (!isUuid(patientId)) {
-			showToast("Не выбран пациент для оформления договора рассрочки", "error");
+			showToast("Выберите пациента, чтобы оформить рассрочку", "error");
 			return;
 		}
 
@@ -257,12 +257,12 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 				setPlan(serverPlan);
 				onPlanUpdate?.(serverPlan);
 				setActiveSubView("schedule");
-				showToast(`Договор рассрочки ${serverPlan.contractNumber} оформлен!`, "success");
+				showToast(`Договор рассрочки ${serverPlan.contractNumber} оформлен`, "success");
 				return;
 			}
-			showToast("Ошибка сохранения договора рассрочки на сервере", "error");
+			showToast("Не удалось сохранить договор рассрочки — данные остались в форме, попробуйте ещё раз", "error");
 		} catch (err: unknown) {
-			const msg = err instanceof Error ? err.message : "Ошибка сохранения договора рассрочки";
+			const msg = err instanceof Error ? err.message : "Не удалось сохранить договор рассрочки — попробуйте ещё раз";
 			showToast(msg, "error");
 		}
 	};

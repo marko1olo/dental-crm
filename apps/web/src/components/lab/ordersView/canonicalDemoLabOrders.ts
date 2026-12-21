@@ -17,7 +17,7 @@ export const CANONICAL_DEMO_LAB_ORDERS: readonly DentalLabOrderData[] = [
 		currentStage: "completed",
 		dueDate: "2026-10-24T12:00:00.000Z",
 		priceRub: 24000,
-		clinicalNotes: "Зуб 2.6 Коронка ZrO2, цвет А2. Работа доставлена в клинику, ожидает примерки и фиксации.",
+		clinicalNotes: "Зуб 2.6, коронка ZrO2, цвет A2. Работа уже в клинике — ждёт примерки и установки.",
 		attachedImageUrl: "/models/mandible_scan_16.stl",
 	},
 	{
@@ -37,7 +37,7 @@ export const CANONICAL_DEMO_LAB_ORDERS: readonly DentalLabOrderData[] = [
 		dueDate: new Date(Date.now() - 86400000).toISOString(),
 		priceRub: 36000,
 		paidFromCashOperationId: "cash-op-demo-102",
-		clinicalNotes: "Коронки 21, 22. Работа готова в клинике, ожидает фиксации.",
+		clinicalNotes: "Коронки 21, 22. Работа уже в клинике — ждёт установки.",
 	},
 	{
 		id: "lab-demo-003",
@@ -56,7 +56,7 @@ export const CANONICAL_DEMO_LAB_ORDERS: readonly DentalLabOrderData[] = [
 		dueDate: new Date(Date.now() - 3 * 86400000).toISOString(),
 		priceRub: 18000,
 		isLockedInstalled: true,
-		clinicalNotes: "Коронка 46 сдана и зафиксирована во рту пациента.",
+		clinicalNotes: "Коронку 46 установили и сдали пациенту.",
 	},
 	{
 		id: "lab-demo-004",
@@ -75,6 +75,6 @@ export const CANONICAL_DEMO_LAB_ORDERS: readonly DentalLabOrderData[] = [
 		dueDate: new Date(Date.now() + 3 * 86400000).toISOString(),
 		priceRub: 0,
 		isWarrantyRework: true,
-		clinicalNotes: "Рекламация ЗТЛ: доработка по гарантии клиники (0 ₽ для пациента).",
+		clinicalNotes: "Переделка по гарантии клиники — для пациента 0 ₽.",
 	},
 ];

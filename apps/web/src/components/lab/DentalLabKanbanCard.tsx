@@ -81,7 +81,7 @@ export function getFittingUrgencyInfo(
 	const diffDays = Math.round((ymdToUtcDayMs(targetYmd) - ymdToUtcDayMs(todayYmd)) / 86_400_000);
 	const dateFormatted = formatRussianDate(rawDate);
 	if (diffDays < 0) return { text: `Примерка просрочена • ${dateFormatted}`, severity: "critical" };
-	if (diffDays === 0) return { text: `Примерка сегодня! • ${dateFormatted}`, severity: "critical" };
+	if (diffDays === 0) return { text: `Примерка сегодня • ${dateFormatted}`, severity: "critical" };
 	if (diffDays <= 3) return { text: `Примерка через ${diffDays} дн. • ${dateFormatted}`, severity: "warning" };
 	return { text: `Примерка через ${diffDays} дн. • ${dateFormatted}`, severity: "normal" };
 }
@@ -162,7 +162,7 @@ export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment 
 				<div className="ztl-card-delay-alert-box" style={{ background: "var(--amber-bg, #fef3c7)", border: "1px solid var(--amber-soft, #fde68a)", borderRadius: "8px", padding: "7px 9px", marginTop: "5px" }} data-testid={`ztl-card-delay-alert-${order.id}`}>
 					<div style={{ display: "flex", alignItems: "center", gap: "5px", color: "var(--amber-fg, #b45309)", fontWeight: 700, fontSize: "11px" }}>
 						<RotateCcw size={12} className="shrink-0 text-amber-600" />
-						<span className="truncate">{order.delayAlert?.alertMessageRu || "Задерживается лабораторией"}</span>
+						<span className="truncate">{order.delayAlert?.alertMessageRu || "Лаборатория задерживает заказ"}</span>
 					</div>
 					{onRescheduleAppointment && (
 						<DenteButton
@@ -199,7 +199,7 @@ export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment 
 						: `${(order.financials?.patientPriceTotalRub ?? order.priceRub ?? 0).toLocaleString("ru-RU")} ₽`}
 				</span>
 				<span style={{ color: "var(--muted, #64748b)", fontSize: "10.5px" }} className="shrink-0">
-					• Себест: {(order.isWarrantyRework ? (order.financials?.labCostTotalRub ?? order.totalLabCostRub ?? 0) : (order.financials?.labCostTotalRub ?? order.totalLabCostRub ?? 0)).toLocaleString("ru-RU")} ₽
+					• Себестоимость: {(order.isWarrantyRework ? (order.financials?.labCostTotalRub ?? order.totalLabCostRub ?? 0) : (order.financials?.labCostTotalRub ?? order.totalLabCostRub ?? 0)).toLocaleString("ru-RU")} ₽
 				</span>
 			</div>
 		</>
@@ -230,32 +230,32 @@ export function KanbanCardActions({
 	onRescheduleAppointment, onPartialDelivery,
 }: KanbanCardActionsProps) {
 	let advanceLabel = "Далее";
-	let advanceTitle = "Передвинуть на следующий статус";
+	let advanceTitle = "Перевести на следующий этап";
 	let AdvanceIcon = ChevronRight;
 
 	if (columnId === "draft") {
 		advanceLabel = "Отправить";
-		advanceTitle = "Отправить наряд-заказ и слепки в лабораторию";
+		advanceTitle = "Отправить заказ и слепки в лабораторию";
 		AdvanceIcon = Send;
 	} else if (columnId === "sent_to_lab") {
 		advanceLabel = "В работу";
-		advanceTitle = "Передать технику в работу";
+		advanceTitle = "Передать заказ технику в работу";
 		AdvanceIcon = Send;
 	} else if (columnId === "in_progress") {
 		advanceLabel = "На примерку";
-		advanceTitle = "Передать работу на клиническую примерку";
+		advanceTitle = "Отметить, что работа готова к примерке";
 		AdvanceIcon = Calendar;
 	} else if (columnId === "fitting_scheduled") {
 		advanceLabel = "В клинику";
-		advanceTitle = "Работа завершена и поступила в клинику";
+		advanceTitle = "Работа готова и пришла в клинику";
 		AdvanceIcon = Truck;
 	} else if (columnId === "ready_in_clinic") {
 		advanceLabel = "Зафиксировать";
-		advanceTitle = "Конструкция зафиксирована и установлена пациенту";
+		advanceTitle = "Отметить, что коронку установили пациенту";
 		AdvanceIcon = CheckCircle2;
 	} else if (columnId === "installed_completed") {
 		advanceLabel = "Сдано";
-		advanceTitle = "Работа зафиксирована и сдана";
+		advanceTitle = "Работа установлена и сдана пациенту";
 		AdvanceIcon = CheckCircle2;
 	}
 
@@ -267,7 +267,7 @@ export function KanbanCardActions({
 				size="sm"
 				className="ztl-btn-card-action ztl-btn-open min-h-[44px] sm:min-h-[30px]"
 				onClick={(e) => { e.stopPropagation(); onInspectOrder(order); }}
-				title="Открыть спецификацию наряда"
+				title="Открыть карточку заказа"
 				data-testid={`ztl-card-open-${order.id}`}
 				leftIcon={<Eye className="w-3.5 h-3.5" />}
 			>
@@ -294,8 +294,8 @@ export function KanbanCardActions({
 					size="sm"
 					className="icon-button ztl-btn-card-action min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] px-2"
 					onClick={(e) => { e.stopPropagation(); onToggleMenu(e); }}
-					title="Действия"
-					aria-label="Действия"
+					title="Другие действия"
+					aria-label="Другие действия"
 					aria-expanded={isMenuOpen}
 					data-testid={`ztl-card-menu-btn-${order.id}`}
 					leftIcon={<MoreHorizontal className="w-3.5 h-3.5" />}

@@ -45,10 +45,10 @@ export function useInventoryQuickWriteoff({
 			if (res.ok) {
 				const data = await res.json();
 				const hasWarn = (Array.isArray(data.warnings) && data.warnings.length > 0) || data.isOverdraft;
-				showToast(hasWarn ? "Требуется закупка: расход сверх остатка (мягкий овердрафт)" : "Базовый набор списан: СИЗ и расходники", hasWarn ? "warning" : "success");
+				showToast(hasWarn ? "Базовый набор списали в минус — стоит заказать материалы" : "Базовый набор списали: средства защиты и расходники", hasWarn ? "warning" : "success");
 				fetchItems();
-			} else showToast("Ошибка списания базового набора", "error");
-		} catch (e) { logger.error(e); showToast("Системная ошибка списания", "error"); }
+			} else showToast("Не удалось списать базовый набор — остатки не изменились, попробуйте ещё раз", "error");
+		} catch (e) { logger.error(e); showToast("Нет связи с сервером — базовый набор не списался. Проверьте интернет и повторите.", "error"); }
 		finally { isWritingOffStandardKitRef.current = false; setIsWritingOffStandardKit(false); }
 	};
 
@@ -65,10 +65,10 @@ export function useInventoryQuickWriteoff({
 			if (res.ok) {
 				const data = await res.json();
 				const hasWarn = (Array.isArray(data.warnings) && data.warnings.length > 0) || data.isOverdraft;
-				showToast(hasWarn ? "Требуется закупка: списание выполнено с дефицитом (мягкий овердрафт)" : `Пустые карпулы (${options?.carpulesCount ?? 1} шт) списаны`, hasWarn ? "warning" : "success");
+				showToast(hasWarn ? "Карпулы списали в минус — стоит заказать материалы" : `Пустые карпулы (${options?.carpulesCount ?? 1} шт.) списали`, hasWarn ? "warning" : "success");
 				fetchItems();
-			} else showToast("Ошибка списания карпул", "error");
-		} catch (e) { logger.error(e); showToast("Системная ошибка списания карпул", "error"); }
+			} else showToast("Не удалось списать карпулы — остатки не изменились, попробуйте ещё раз", "error");
+		} catch (e) { logger.error(e); showToast("Нет связи с сервером — карпулы не списались. Проверьте интернет и повторите.", "error"); }
 		finally { isWritingOffCarpulesRef.current = false; setIsWritingOffCarpules(false); }
 	};
 
@@ -90,10 +90,10 @@ export function useInventoryQuickWriteoff({
 			if (res.ok) {
 				const data = await res.json();
 				const hasWarn = data.isOverdraft || (Array.isArray(data.warnings) && data.warnings.length > 0);
-				showToast(hasWarn ? "Требуется закупка: набор стерилизации списан с мягким овердрафтом" : "Набор стерилизации успешно списан", hasWarn ? "warning" : "success");
+				showToast(hasWarn ? "Набор стерилизации списали в минус — стоит заказать материалы" : "Набор стерилизации списали", hasWarn ? "warning" : "success");
 				fetchItems();
-			} else showToast("Ошибка списания набора стерилизации", "error");
-		} catch (e) { logger.error(e); showToast("Системная ошибка стерилизации", "error"); }
+			} else showToast("Не удалось списать набор стерилизации — остатки не изменились, попробуйте ещё раз", "error");
+		} catch (e) { logger.error(e); showToast("Нет связи с сервером — набор стерилизации не списался. Проверьте интернет и повторите.", "error"); }
 		finally { isWritingOffSterilizationKitRef.current = false; setIsWritingOffSterilizationKit(false); }
 	};
 

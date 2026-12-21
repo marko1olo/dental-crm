@@ -51,14 +51,14 @@ export function useMaterialBomsMutations({
 					const successMsg =
 						isPlainRecord(unwrapped) && typeof unwrapped.message === "string"
 							? unwrapped.message
-							: "Типовые нормы расхода успешно добавлены";
+							: "Типовые нормы расхода добавили";
 					showToast(successMsg, "success");
 					await fetchAllRules();
 					return;
 				}
 				const serverErr = await readApiErrorMessage(
 					res,
-					"Не удалось добавить типовые нормы расхода на сервере",
+					"Не удалось добавить типовые нормы — текущие техкарты не изменились, попробуйте ещё раз",
 				);
 				clientLogger.warn(
 					"[useMaterialBomsMutations] Сервер отклонил сидирование техкарт",
@@ -85,7 +85,7 @@ export function useMaterialBomsMutations({
 				setRules(buildCanonicalFallbackBomRules());
 				showToast("Типовые нормы расхода добавлены (демо-режим)", "info");
 			} else {
-				showToast("Ошибка сети при загрузке типовых норм расхода", "error");
+				showToast("Нет связи с сервером — типовые нормы не загрузились. Текущие техкарты сохранены, попробуйте ещё раз.", "error");
 			}
 		} finally {
 			setIsSeeding(false);
@@ -98,7 +98,7 @@ export function useMaterialBomsMutations({
 
 		const qty = parseFloat(modalState.quantityToDeduct);
 		if (!Number.isFinite(qty) || qty <= 0) {
-			showToast("Введите корректное количество (> 0)", "error");
+			showToast("Укажите количество больше 0", "error");
 			return;
 		}
 
@@ -120,7 +120,7 @@ export function useMaterialBomsMutations({
 				setModalState(null);
 				await fetchAllRules();
 			} else {
-				const errMsg = await readApiErrorMessage(res, "Ошибка сохранения нормы");
+				const errMsg = await readApiErrorMessage(res, "Не удалось сохранить норму — форма осталась открытой, попробуйте ещё раз");
 				clientLogger.warn("[useMaterialBomsMutations] Ошибка сохранения нормы", { status: res.status, message: errMsg }, { module: "Inventory" });
 				showToast(errMsg, "error");
 			}
@@ -128,7 +128,7 @@ export function useMaterialBomsMutations({
 			clientLogger.error("[useMaterialBomsMutations] Ошибка сохранения нормы", e, {
 				module: "Inventory",
 			});
-			showToast("Ошибка сети при сохранении нормы расхода", "error");
+			showToast("Нет связи с сервером — норма не сохранилась. Проверьте интернет и нажмите «Сохранить» снова.", "error");
 		} finally {
 			setIsSaving(false);
 		}
@@ -148,7 +148,7 @@ export function useMaterialBomsMutations({
 				setConfirmDeleteId(null);
 				await fetchAllRules();
 			} else {
-				const errMsg = await readApiErrorMessage(res, "Ошибка удаления нормы");
+				const errMsg = await readApiErrorMessage(res, "Не удалось удалить норму — она осталась в списке, попробуйте ещё раз");
 				clientLogger.warn("[useMaterialBomsMutations] Ошибка удаления нормы", { status: res.status, message: errMsg }, { module: "Inventory" });
 				showToast(errMsg, "error");
 			}
@@ -156,7 +156,7 @@ export function useMaterialBomsMutations({
 			clientLogger.error("[useMaterialBomsMutations] Ошибка удаления нормы", e, {
 				module: "Inventory",
 			});
-			showToast("Ошибка сети при удалении нормы расхода", "error");
+			showToast("Нет связи с сервером — норма осталась в списке. Попробуйте удалить ещё раз.", "error");
 		}
 	};
 

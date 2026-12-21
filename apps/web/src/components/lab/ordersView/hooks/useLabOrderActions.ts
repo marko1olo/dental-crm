@@ -34,8 +34,8 @@ export function useLabOrderActions(
 				},
 				body: JSON.stringify(payload),
 			});
-			if (!res.ok) throw new Error("Ошибка обновления статуса");
-			showToast("Статус наряда ЗТЛ успешно обновлен", "success");
+			if (!res.ok) throw new Error("Не удалось обновить статус заказа — проверьте связь и нажмите кнопку ещё раз");
+			showToast("Статус заказа обновился", "success");
 			void fetchOrders();
 			if (typeof window !== "undefined") {
 				emitClinicEvent("lab:order-status-changed", { orderId, status: newStatus });
@@ -47,7 +47,7 @@ export function useLabOrderActions(
 				onOpenReadyPrompt({ id: orderId, status: newStatus });
 			}
 		} catch (err: unknown) {
-			showToast(err instanceof Error ? err.message : "Ошибка смены статуса", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось обновить статус заказа — попробуйте ещё раз", "error");
 		} finally {
 			inFlightSetRef.current.delete(lockKey);
 		}
@@ -61,7 +61,7 @@ export function useLabOrderActions(
 		try {
 			await executeLabPayFromCashbox(order, fetchOrders);
 		} catch (err: unknown) {
-			showToast(err instanceof Error ? err.message : "Не удалось оплатить наряд", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось оплатить заказ — проверьте кассу и попробуйте ещё раз", "error");
 		} finally {
 			inFlightSetRef.current.delete(lockKey);
 		}
@@ -82,8 +82,8 @@ export function useLabOrderActions(
 				},
 				body: JSON.stringify({}),
 			});
-			if (!res.ok) throw new Error("Ошибка фиксации установки конструкции");
-			showToast("Конструкция успешно сдана и зафиксирована во рту пациента", "success");
+			if (!res.ok) throw new Error("Не удалось отметить установку — проверьте связь и попробуйте ещё раз");
+			showToast("Работу отметили как установленную пациенту", "success");
 			if (typeof window !== "undefined") {
 				const teeth = order.selectedTeeth?.length ? order.selectedTeeth : String(order.toothFdi || "").split(/[\s,;-]+/).map(Number).filter((n) => n >= 11 && n <= 85);
 				for (const t of teeth) {
@@ -92,7 +92,7 @@ export function useLabOrderActions(
 			}
 			void fetchOrders();
 		} catch (err: unknown) {
-			showToast(err instanceof Error ? err.message : "Не удалось зафиксировать установку", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось отметить установку — заказ остался в прежнем статусе, попробуйте ещё раз", "error");
 		} finally {
 			inFlightSetRef.current.delete(lockKey);
 		}
@@ -112,12 +112,12 @@ export function useLabOrderActions(
 				},
 				body: JSON.stringify({ attachedImageUrl: url.trim() }),
 			});
-			if (!res.ok) throw new Error("Ошибка прикрепления файла");
-			showToast(is3DScanUrl(url) ? "3D-скан успешно прикреплен" : "Фото прикуса прикреплено", "success");
+			if (!res.ok) throw new Error("Не удалось прикрепить файл — проверьте формат и попробуйте ещё раз");
+			showToast(is3DScanUrl(url) ? "3D-скан прикрепили к заказу" : "Фото прикуса прикрепили к заказу", "success");
 			onCloseModal();
 			void fetchOrders();
 		} catch (err: unknown) {
-			showToast(err instanceof Error ? err.message : "Ошибка прикрепления", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось прикрепить файл — попробуйте ещё раз", "error");
 		} finally {
 			inFlightSetRef.current.delete(lockKey);
 		}
@@ -141,21 +141,21 @@ export function useLabOrderActions(
 					orderIds,
 					status: newStatus,
 					stage: newStatus,
-					notes: notes ?? "Пакетная сдача нарядов курьеру лаборатории",
+					notes: notes ?? "Передали заказы курьеру лаборатории",
 				}),
 			});
-			if (!res.ok) throw new Error("Ошибка пакетного обновления статуса");
+			if (!res.ok) throw new Error("Не удалось обновить статус выбранных заказов — проверьте связь и повторите");
 			const rawData: unknown = await res.json();
 			const unwrapped = unwrapApiEnvelope(rawData);
 			const dataRec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawData) ? rawData : null;
 			const updatedCount = typeof dataRec?.updatedCount === "number" ? dataRec.updatedCount : orderIds.length;
-			showToast(`Сдано курьеру нарядов: ${updatedCount}`, "success");
+			showToast(`Передали курьеру заказов: ${updatedCount}`, "success");
 			void fetchOrders();
 			if (typeof window !== "undefined") {
 				emitClinicEvent("lab:orders-batch-updated", { orderIds, status: newStatus });
 			}
 		} catch (err: unknown) {
-			showToast(err instanceof Error ? err.message : "Ошибка пакетного обновления", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось обновить выбранные заказы — повторите попытку", "error");
 		}
 	}, [fetchOrders]);
 

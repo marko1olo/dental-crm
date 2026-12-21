@@ -48,7 +48,7 @@ export function useInvoicesCashboxConfig(
 				cashierFullName: currentDoctorName,
 				containerTestId: "cash-register-modal",
 				submitButtonTestId: "btn-confirm-close-shift-z-report",
-				title: "Касса и чеки · Управление сменой и Z-отчёт",
+				title: "Касса · смена и Z-отчёт",
 			};
 		}
 
@@ -92,7 +92,7 @@ export function useInvoicesCashboxConfig(
 					showToast(
 						isDeferredInstallment
 							? `По счёту ${activePaymentInvoice.number} оформлена рассрочка`
-							: `Счет ${activePaymentInvoice.number} успешно закрыт`,
+							: `Счёт ${activePaymentInvoice.number} оплачен`,
 						"success",
 					);
 				},
@@ -129,7 +129,7 @@ export function useInvoicesCashboxConfig(
 						isOfflineQueued: isOffline,
 					});
 					setActiveSplitInvoice(null);
-					showToast(`Сплит-оплата по счету ${activeSplitInvoice.number} успешно проведена`, "success");
+					showToast(`Оплата частями по счёту ${activeSplitInvoice.number} прошла`, "success");
 				},
 			};
 		}
@@ -147,7 +147,7 @@ export function useInvoicesCashboxConfig(
 				totalDueKopecks: 0,
 				amountKopecks: 0,
 				onSuccess: () => {
-					showToast("Оплата успешно зафиксирована в кассе", "success");
+					showToast("Оплата записана в кассу", "success");
 				},
 			};
 		}

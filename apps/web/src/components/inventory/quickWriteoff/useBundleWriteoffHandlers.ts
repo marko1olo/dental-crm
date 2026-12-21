@@ -30,10 +30,10 @@ export function useBundleWriteoffHandlers(
 			if (res.ok) {
 				const data = await res.json();
 				const hasWarn = (Array.isArray(data.warnings) && data.warnings.length > 0) || data.isOverdraft;
-				showToast(hasWarn ? "Требуется закупка: расход смены списан с мягким овердрафтом" : `Расход смены успешно списан`, hasWarn ? "warning" : "success");
+				showToast(hasWarn ? "Расход смены списали в минус — стоит заказать материалы" : "Расход смены списали", hasWarn ? "warning" : "success");
 				fetchItems();
-			} else showToast(`Ошибка списания смены`, "error");
-		} catch (e) { logger.error(e); showToast("Ошибка расхода смены", "error"); }
+			} else showToast("Не удалось списать расход смены — остатки не изменились, попробуйте ещё раз", "error");
+		} catch (e) { logger.error(e); showToast("Нет связи с сервером — расход смены не списался. Проверьте интернет и повторите.", "error"); }
 		finally { isWritingOffShiftBundleRef.current = false; setIsWritingOffShiftBundle(false); }
 	};
 
@@ -49,10 +49,10 @@ export function useBundleWriteoffHandlers(
 			if (res.ok) {
 				const data = await res.json();
 				const hasWarn = (Array.isArray(data.warnings) && data.warnings.length > 0) || data.isOverdraft;
-				showToast(hasWarn ? "Требуется закупка: набор визита списан с мягким овердрафтом" : `Набор визита успешно списан`, hasWarn ? "warning" : "success");
+				showToast(hasWarn ? "Набор визита списали в минус — стоит заказать материалы" : "Набор визита списали", hasWarn ? "warning" : "success");
 				fetchItems();
-			} else showToast(`Ошибка списания набора визита`, "error");
-		} catch (e) { logger.error(e); showToast("Ошибка списания визита", "error"); }
+			} else showToast("Не удалось списать набор визита — остатки не изменились, попробуйте ещё раз", "error");
+		} catch (e) { logger.error(e); showToast("Нет связи с сервером — набор визита не списался. Проверьте интернет и повторите.", "error"); }
 		finally { isWritingOffVisitBundleRef.current = false; setIsWritingOffVisitBundle(false); }
 	};
 

@@ -58,7 +58,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		shortNameRu: "Коронка e.max Press",
 		categoryRu: "Несъемное протезирование",
 		descriptionRu:
-			"Высокоэстетичная цельнокерамическая реставрация из дисиликата лития с естественной опалесценцией и флюоресценцией.",
+			"Цельнокерамическая коронка из дисиликата лития — пропускает свет как живая эмаль.",
 		icon: "diamond",
 		defaultMaterialRu: "IPS e.max Press (Ivoclar Vivadent)",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.crown_emax.standardTurnaroundDays,
@@ -76,7 +76,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		shortNameRu: "Коронка ZrO₂ (Katana ML)",
 		categoryRu: "Несъемное протезирование",
 		descriptionRu:
-			"Анатомическая монолитная коронка из многослойного диоксида циркония с плавным градиентом прозрачности и прочностью > 1100 МПа.",
+			"Монолитная коронка из многослойного диоксида циркония с прозрачным режущим краем и прочностью > 1100 МПа.",
 		icon: "crown",
 		defaultMaterialRu: "Katana Zirconia HTML (Kuraray Noritake)",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
@@ -94,7 +94,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		shortNameRu: "Металлокерамика Co-Cr",
 		categoryRu: "Несъемное протезирование",
 		descriptionRu:
-			"Классическая металлокерамическая коронка на фрезерованном или литом кобальт-хромовом каркасе с послойной керамической облицовкой.",
+			"Металлокерамика на кобальт-хромовом каркасе с послойным нанесением керамики.",
 		icon: "shield",
 		defaultMaterialRu: "Co-Cr сплав Bego Wiron light + Noritake EX-3",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.standardTurnaroundDays,
@@ -112,7 +112,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		shortNameRu: "Временная PMMA",
 		categoryRu: "Временное протезирование",
 		descriptionRu:
-			"Высокоточная провизорная коронка из фрезерованного PMMA CAD/CAM или биосовместимого 3D-фотополимера для защиты препарированного зуба.",
+			"Временная коронка из фрезерованного PMMA или биосовместимого фотополимера — защищает обточенный зуб.",
 		icon: "clock",
 		defaultMaterialRu: "PMMA CAD/CAM фрезерованная / NextDent C&B",
 		standardTurnaroundWorkingDays: 2,
@@ -251,7 +251,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		stepIndex: 1,
 		nameRu: "Черновик",
 		shortTitleRu: "Черновик",
-		descriptionRu: "Наряд-заказ первично оформлен ортопедом, уточняются параметры слепка и оттенок.",
+		descriptionRu: "Врач оформляет черновик заказа и уточняет параметры слепка и оттенок.",
 		icon: "FileText",
 		badgeClass: "badge-slate",
 		colorHex: "#64748b",
@@ -261,7 +261,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		stepIndex: 2,
 		nameRu: "Отправлено в ЗТЛ",
 		shortTitleRu: "В лаборатории",
-		descriptionRu: "Слепки / цифровые сканы переданы курьеру и поступили в зуботехническую лабораторию.",
+		descriptionRu: "Слепки или цифровые сканы передали курьеру — заказ уже в лаборатории.",
 		icon: "Truck",
 		badgeClass: "badge-blue",
 		colorHex: "#3b82f6",
@@ -271,7 +271,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		stepIndex: 3,
 		nameRu: "В работе у техника",
 		shortTitleRu: "В работе ЗТЛ",
-		descriptionRu: "Конструкция находится в активном моделировании и производстве в лаборатории.",
+		descriptionRu: "Техник моделирует и изготавливает конструкцию в лаборатории.",
 		icon: "Layers",
 		badgeClass: "badge-indigo",
 		colorHex: "#8b5cf6",
@@ -281,7 +281,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		stepIndex: 4,
 		nameRu: "Примерка назначена",
 		shortTitleRu: "Примерка",
-		descriptionRu: "Работа изготовлена ЗТЛ, назначена дата клинической примерки или сдачи в расписании приема.",
+		descriptionRu: "Работа готова в лаборатории — назначили дату примерки или сдачи.",
 		icon: "Calendar",
 		badgeClass: "badge-amber",
 		colorHex: "#f59e0b",
@@ -291,7 +291,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		stepIndex: 5,
 		nameRu: "Готово в клинике",
 		shortTitleRu: "Готово в клинике",
-		descriptionRu: "Готовая работа доставлена курьером в клинику и ожидает визита пациента на фиксацию.",
+		descriptionRu: "Курьер привёз готовую работу в клинику — она ждёт пациента.",
 		icon: "PackageCheck",
 		badgeClass: "badge-teal",
 		colorHex: "#0d9488",
@@ -301,7 +301,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		stepIndex: 6,
 		nameRu: "Сдано пациенту",
 		shortTitleRu: "Сдано",
-		descriptionRu: "Ортопедическая конструкция окончательно зафиксирована в полости рта пациента, наряд закрыт.",
+		descriptionRu: "Конструкцию установили пациенту, заказ закрыт.",
 		icon: "CheckCircle2",
 		badgeClass: "badge-emerald",
 		colorHex: "#10b981",
@@ -311,7 +311,7 @@ export const LAB_WORKFLOW_STATUSES: Record<LabWorkflowStatus, LabWorkflowStatusD
 		stepIndex: 7,
 		nameRu: "Гарантийная переделка / рекламация",
 		shortTitleRu: "Переделка / Рекламация",
-		descriptionRu: "Работа направлена в ЗТЛ на гарантийную переделку или доработку.",
+		descriptionRu: "Работу отправили в лабораторию на гарантийную переделку или доработку.",
 		icon: "RotateCcw",
 		badgeClass: "badge-rose",
 		colorHex: "#f43f5e",
@@ -406,7 +406,7 @@ const IMPRESSION: LabTechnologicalStageDefinition = {
 	nameRu: "1. Скан/Слепок снят",
 	shortTitleRu: "Скан/Слепок снят",
 	departmentRu: "Клинический кабинет",
-	descriptionRu: "Снятие оттисков или интраоральное цифровое 3D-сканирование.",
+	descriptionRu: "Врач снимает оттиски или делает 3D-скан.",
 	icon: "scan",
 	colorToken: "var(--brand-500, #3b82f6)",
 };
@@ -418,7 +418,7 @@ const IN_LAB: LabTechnologicalStageDefinition = {
 	nameRu: "2. В лаборатории",
 	shortTitleRu: "В лаборатории",
 	departmentRu: "Зуботехническая лаборатория",
-	descriptionRu: "Изготовление ортопедической конструкции в лаборатории.",
+	descriptionRu: "Техник изготавливает конструкцию в лаборатории.",
 	icon: "settings",
 	colorToken: "var(--teal, #0d9488)",
 };
@@ -430,7 +430,7 @@ const READY_CLINIC: LabTechnologicalStageDefinition = {
 	nameRu: "3. Готово в клинике",
 	shortTitleRu: "Готово в клинике",
 	departmentRu: "Регистратура / Склад клиники",
-	descriptionRu: "Работа доставлена в клинику, готова к примерке или фиксации.",
+	descriptionRu: "Работа уже в клинике — готова к примерке или установке.",
 	icon: "truck",
 	colorToken: "var(--warn, #f59e0b)",
 };
@@ -442,7 +442,7 @@ const FITTING: LabTechnologicalStageDefinition = {
 	nameRu: "4. Примерка / Фиксация",
 	shortTitleRu: "Примерка / Фиксация",
 	departmentRu: "Клинический кабинет ортопеда",
-	descriptionRu: "Клиническая примерка и окончательная фиксация конструкции.",
+	descriptionRu: "Врач примеряет и устанавливает конструкцию.",
 	icon: "check",
 	colorToken: "var(--ok, #10b981)",
 };
@@ -668,9 +668,9 @@ export function checkLabDeadlineAndAlert(params: CheckLabDeadlineParams): LabDel
 			scheduledVisitDateIso: visitIso,
 			fittingDateIso: fittingIso,
 			appointmentId,
-			alertMessageRu: "Работа успешно зафиксирована в полости рта.",
-			detailedReasonRu: "Заказ завершен.",
-			recommendedActionRu: "Действий не требуется.",
+			alertMessageRu: "Работу установили пациенту.",
+			detailedReasonRu: "Заказ закрыт.",
+			recommendedActionRu: "Ничего делать не нужно.",
 		};
 	}
 
@@ -689,9 +689,9 @@ export function checkLabDeadlineAndAlert(params: CheckLabDeadlineParams): LabDel
 			scheduledVisitDateIso: visitIso,
 			fittingDateIso: fittingIso,
 			appointmentId,
-			alertMessageRu: `КРИТИЧЕСКИЙ КОНФЛИКТ: Готовность ЗТЛ (${expectedRu}) позже приема пациента (${visitRu}) на ${conflictDays} дн.!`,
-			detailedReasonRu: `Пациент записан на прием ${visitRu}, а готовность только ${expectedRu}.`,
-			recommendedActionRu: `Срочно свяжитесь с администратором для переноса визита на дату не ранее ${expectedRu}.`,
+			alertMessageRu: `КРИТИЧЕСКИЙ КОНФЛИКТ: работа будет готова ${expectedRu}, а приём уже ${visitRu} (не хватает ${conflictDays} дн.)`,
+			detailedReasonRu: `Пациент записан на ${visitRu}, но лаборатория сдаст заказ только ${expectedRu}.`,
+			recommendedActionRu: `Попросите администратора перенести визит на дату не раньше ${expectedRu} — нужен запас для переноса визита.`,
 		};
 	}
 
@@ -708,9 +708,9 @@ export function checkLabDeadlineAndAlert(params: CheckLabDeadlineParams): LabDel
 			scheduledVisitDateIso: visitIso,
 			fittingDateIso: fittingIso,
 			appointmentId,
-			alertMessageRu: `ПРОСРОЧЕНО ЗТЛ: Заказ задерживается на ${overdueDays} дн. (план был: ${expectedRu})!`,
-			detailedReasonRu: `Лаборатория не доставила конструкцию к нормативному сроку ${expectedRu}.`,
-			recommendedActionRu: "Свяжитесь с курьерской службой или лабораторией для выяснения времени доставки.",
+			alertMessageRu: `ПРОСРОЧЕНО ЗТЛ: задержка на ${overdueDays} дн. (ждали ${expectedRu})`,
+			detailedReasonRu: `Лаборатория не привезла работу к сроку ${expectedRu}.`,
+			recommendedActionRu: "Уточните у курьера или в лаборатории, когда доставят заказ.",
 		};
 	}
 
@@ -726,9 +726,9 @@ export function checkLabDeadlineAndAlert(params: CheckLabDeadlineParams): LabDel
 			scheduledVisitDateIso: visitIso,
 			fittingDateIso: fittingIso,
 			appointmentId,
-			alertMessageRu: `Сдача работы из ЗТЛ сегодня (${expectedRu})! Ожидается доставка курьером.`,
-			detailedReasonRu: "Заказ должен поступить в клинику сегодня. Проверьте приемку.",
-			recommendedActionRu: "Проконтролируйте приемку коробки с нарядом у администратора.",
+			alertMessageRu: `Сдача из лаборатории сегодня (${expectedRu}). Ждём курьера.`,
+			detailedReasonRu: "Заказ должен прийти в клинику сегодня — проверьте приёмку.",
+			recommendedActionRu: "Проверьте у администратора, пришла ли коробка с заказом.",
 		};
 	}
 
@@ -745,10 +745,10 @@ export function checkLabDeadlineAndAlert(params: CheckLabDeadlineParams): LabDel
 		fittingDateIso: fittingIso,
 		appointmentId,
 		alertMessageRu: isApproaching
-			? `Срок сдачи ЗТЛ через ${daysToLab} дн. (${expectedRu}).`
-			: `В графике. Срок готовности через ${daysToLab} дн. (${expectedRu}).`,
-		detailedReasonRu: "Производственный цикл ЗТЛ протекает штатно.",
-		recommendedActionRu: "Действий не требуется.",
+			? `Срок сдачи через ${daysToLab} дн. (${expectedRu}).`
+			: `В графике — готовность через ${daysToLab} дн. (${expectedRu}).`,
+		detailedReasonRu: "Лаборатория идёт по графику.",
+		recommendedActionRu: "Ничего делать не нужно.",
 	};
 }
 
