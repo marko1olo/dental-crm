@@ -9,6 +9,12 @@ export const MobileViewerMainSection: React.FC<{
 	props: MobileChairsideRadiologyViewerProps;
 	c: ReturnType<typeof useMobileRadiologyController>;
 }> = ({ props, c }) => {
+	const hasVisibleImage = Boolean(
+		props.selectedImagingStudy &&
+			props.effectivePreviewUrl &&
+			!props.previewLoadError,
+	);
+
 	return (
 		<>
 			<MobileGestureViewport
@@ -31,16 +37,21 @@ export const MobileViewerMainSection: React.FC<{
 				setRulerCurrent={c.setRulerCurrent}
 				setSavedRulerDistanceMm={c.setSavedRulerDistanceMm}
 				triggerHaptic={c.triggerHaptic}
+				onCycleZoom={c.handleCycleZoom}
 			/>
 
-			<MobileRadiologyCarousel
-				activeImagingStudies={props.activeImagingStudies}
-				selectedStudyId={props.selectedImagingStudy?.id}
-				onSelectStudy={props.onSelectStudy}
-				triggerHaptic={c.triggerHaptic}
-			/>
+			{hasVisibleImage && (
+				<>
+					<MobileRadiologyCarousel
+						activeImagingStudies={props.activeImagingStudies}
+						selectedStudyId={props.selectedImagingStudy?.id}
+						onSelectStudy={props.onSelectStudy}
+						triggerHaptic={c.triggerHaptic}
+					/>
 
-			<MobileViewerToolbarSection c={c} />
+					<MobileViewerToolbarSection c={c} />
+				</>
+			)}
 		</>
 	);
 };

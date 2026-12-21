@@ -11,7 +11,9 @@ import {
 	formatEndoCanalProtocolEntry,
 } from "../cbctCaliperNerveMath";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 
 export interface CbctEndoCanalHudProps {
 	readonly canal: EndoCanalMeasurement;
@@ -47,19 +49,18 @@ export const CbctEndoCanalHud: React.FC<CbctEndoCanalHudProps> = ({
 	const handleCopyToProtocol = useCallback(
 		(e: React.MouseEvent) => {
 			e.stopPropagation();
-			try {
-				if (typeof navigator !== "undefined" && navigator.clipboard) {
-					navigator.clipboard.writeText(protocolText).catch((err) => {
-						clientLogger.warn("[CbctEndoCanalHud] Clipboard write failed", err);
-					});
-				}
-			} catch (err) {
-				clientLogger.warn("[CbctEndoCanalHud] Clipboard API unavailable", err);
-			}
 			onCopyToProtocol?.(protocolText);
-			setCopied(true);
-			const timer = setTimeout(() => setCopied(false), 2200);
-			return () => clearTimeout(timer);
+			void copyToClinicClipboard(protocolText).then((ok) => {
+				if (ok) {
+					setCopied(true);
+					showToast("Замер канала скопирован в буфер обмена", "success");
+					setTimeout(() => setCopied(false), 2200);
+				} else {
+					setCopied(false);
+					clientLogger.warn("[CbctEndoCanalHud] Clipboard write failed");
+					showToast("Не удалось скопировать замер в буфер обмена", "warning");
+				}
+			});
 		},
 		[protocolText, onCopyToProtocol],
 	);

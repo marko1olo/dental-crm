@@ -232,7 +232,7 @@ export const CbctV33dMultiImplantSubpanel: React.FC<
 			setErrorMsg(
 				err instanceof Error
 					? err.message
-					: "Не удалось выполнить проверку комплексного плана.",
+					: "Не удалось проверить комплексный план.",
 			);
 		} finally {
 			setIsCritiquing(false);

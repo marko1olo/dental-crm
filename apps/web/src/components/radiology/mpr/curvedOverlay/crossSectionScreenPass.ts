@@ -1,5 +1,5 @@
 import type { CrossSectionOverlayParams } from "./types";
-import { slicePxToScreenPx } from "../../cbctMprMath";
+import { drawCalibratedMillimeterRulers, slicePxToScreenPx } from "../../cbctMprMath";
 import { crossSectionWorldMmToSlicePx } from "../../cbctCoordinateMath";
 import { drawScreenSpaceMeasurements } from "./screenSpaceMeasurements";
 
@@ -14,6 +14,30 @@ export function drawCrossSectionScreenPass(
 		selectedMeasurement, hoveredMeasurementHandle = null, draggingMeasurementHandle = null,
 	} = params;
 	const canvas = ctx.canvas;
+
+	const crossW = activeCrossSection.widthPx || canvas.width || 0;
+	const crossH = activeCrossSection.heightPx || canvas.height || 0;
+	const crossSpacingX = crossW > 0 && activeCrossSection.widthMm > 0 ? activeCrossSection.widthMm / crossW : 0;
+	const crossSpacingY = crossH > 0 && activeCrossSection.heightMm > 0 ? activeCrossSection.heightMm / crossH : 0;
+	const hasValidCrossScale =
+		crossW > 0 &&
+		crossH > 0 &&
+		Number.isFinite(crossSpacingX) && crossSpacingX > 0 &&
+		Number.isFinite(crossSpacingY) && crossSpacingY > 0;
+
+	if (hasValidCrossScale) {
+		drawCalibratedMillimeterRulers(ctx, {
+			widthPx: crossW,
+			heightPx: crossH,
+			pixelSpacingMmX: crossSpacingX,
+			pixelSpacingMmY: crossSpacingY,
+			showXAxis: false,
+			showYAxis: false,
+			showScaleBar: true,
+			invertColors,
+			transform,
+		});
+	}
 
 	if (worldResult.crossSectionClearanceMidPoint) {
 		const midScreen = slicePxToScreenPx(
@@ -57,18 +81,4 @@ export function drawCrossSectionScreenPass(
 		hoveredMeasurementHandle,
 		draggingMeasurementHandle,
 	);
-
-	ctx.save();
-	ctx.font = "bold 10px monospace";
-	ctx.textBaseline = "bottom";
-	const labelY = Math.max(14, canvas.height - 6);
-	ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
-	ctx.fillRect(5, labelY - 12, 14, 13);
-	ctx.fillRect(Math.max(22, canvas.width - 19), labelY - 12, 14, 13);
-	ctx.fillStyle = "#ffffff";
-	ctx.textAlign = "left";
-	ctx.fillText("B", 8, labelY);
-	ctx.textAlign = "right";
-	ctx.fillText("L", Math.max(33, canvas.width - 8), labelY);
-	ctx.restore();
 }

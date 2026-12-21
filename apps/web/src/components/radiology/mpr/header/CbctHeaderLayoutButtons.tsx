@@ -75,6 +75,7 @@ export const CbctHeaderLayoutButtons: React.FC<CbctHeaderLayoutButtonsProps> = (
 				onClick={onClose}
 				className="w-8 h-8 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-w-[44px] max-md:[&.dente-ui-btn]:min-h-[44px] px-0 hover:bg-[var(--danger)]/15 hover:text-[var(--danger)] shadow-none"
 				title="Закрыть 3D-просмотрщик"
+				aria-label="Закрыть 3D-просмотрщик"
 			>
 				<X className="w-4 h-4" />
 			</DenteButton>

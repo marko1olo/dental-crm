@@ -1,6 +1,7 @@
 import React from "react";
 import { ResponsiveModalSurface } from "../ui";
 import { showToast } from "../GlobalToast.js";
+import { copyToClinicClipboard } from "../ui/CopyableValue.js";
 import { EMPTY_TEETH_LIST, type RadiologyReferralModalProps } from "./radiologyReferralPrintTemplate.js";
 import {
 	RadiologyReferralHeader, RadiologyReferralFooter,
@@ -28,12 +29,12 @@ export const RadiologyReferralModal: React.FC<RadiologyReferralModalProps> = (pr
 	const docName = doctorName || "Лечащий врач";
 	const clinic = clinicName || "Стоматологическая клиника";
 
-	const handleCopyText = () => {
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard
-				.writeText(ctrl.referralSummary)
-				.then(() => showToast("Текст направления скопирован в буфер", "success", 2500))
-				.catch(() => showToast("Не удалось скопировать текст направления", "error"));
+	const handleCopyText = async () => {
+		const copied = await copyToClinicClipboard(ctrl.referralSummary);
+		if (copied) {
+			showToast("Текст направления скопирован в буфер", "success", 2500);
+		} else {
+			showToast("Не удалось скопировать текст направления", "error");
 		}
 	};
 

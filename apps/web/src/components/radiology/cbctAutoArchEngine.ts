@@ -198,13 +198,14 @@ export function autoDetectDentalArch(
 	const enamelMin = Math.max(1500, calibration.enamelThresholdHu);
 	const titaniumCoreMin = Math.max(3650, (calibration.metalArtifactThresholdHu || 3200) + 600);
 	for (const a of anchors) {
-		const rawAtAnchor = sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y) + calibration.shiftOffsetHu;
+		// mipSlab values are already shifted into calibrated HU by extractAxialMIPSlab
+		const rawAtAnchor = sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y);
 		const peakNearby = Math.max(
 			rawAtAnchor,
-			sampleMipHUContinuous(mipSlab, a.positionMm.x + 1.5, a.positionMm.y) + calibration.shiftOffsetHu,
-			sampleMipHUContinuous(mipSlab, a.positionMm.x - 1.5, a.positionMm.y) + calibration.shiftOffsetHu,
-			sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y + 1.5) + calibration.shiftOffsetHu,
-			sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y - 1.5) + calibration.shiftOffsetHu,
+			sampleMipHUContinuous(mipSlab, a.positionMm.x + 1.5, a.positionMm.y),
+			sampleMipHUContinuous(mipSlab, a.positionMm.x - 1.5, a.positionMm.y),
+			sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y + 1.5),
+			sampleMipHUContinuous(mipSlab, a.positionMm.x, a.positionMm.y - 1.5),
 		);
 		if (rawAtAnchor >= enamelMin && peakNearby < titaniumCoreMin) {
 			distributedCrownStations++;

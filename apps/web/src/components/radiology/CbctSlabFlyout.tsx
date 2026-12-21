@@ -51,10 +51,11 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 				<div className="grid grid-cols-2 gap-1">
 					{(
 						[
-							{ id: "single", label: "Срез 1 мм", testId: "cbct-slab-mode-single" },
-							{ id: "mip", label: "Плотный MIP", testId: "cbct-slab-mode-mip" },
-							{ id: "average", label: "Усреднённый", testId: "cbct-slab-mode-average" },
-							{ id: "minip", label: "Воздушный", testId: "cbct-slab-mode-minip" },
+							{ id: "single", label: "Срез 1 мм", testId: "cbct-slab-mode-single", span2: true },
+							{ id: "mip", label: "Плотный MIP", testId: "cbct-slab-mode-mip", span2: false },
+							{ id: "average", label: "Усреднённый", testId: "cbct-slab-mode-average", span2: false },
+							{ id: "minip", label: "Воздушный", testId: "cbct-slab-mode-minip", span2: false },
+							{ id: "sum", label: "Сумма", testId: "cbct-slab-mode-sum", span2: false },
 						] as const
 					).map((modeItem) => {
 						const active = normalizedSlabMode === modeItem.id;
@@ -65,6 +66,8 @@ export const CbctSlabFlyout: React.FC<CbctSlabFlyoutProps> = ({
 								size="sm"
 								onClick={() => onSelectSlabMode(modeItem.id)}
 								className={`h-auto px-2 py-1.5 max-md:py-2 rounded-lg text-xs font-medium border ${
+									modeItem.span2 ? "col-span-2" : ""
+								} ${
 									active
 										? "bg-[var(--primary)]/12 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
 										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border-[var(--line)]"

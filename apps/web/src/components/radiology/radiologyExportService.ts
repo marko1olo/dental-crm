@@ -9,6 +9,7 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { logger } from "../../utils/logger.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -395,15 +396,15 @@ export async function exportSnapshotToClinicalRecord(
 			};
 		}
 
-		const rawJson: unknown = await res.json();
+		const rawJson: unknown = unwrapApiEnvelope(await res.json());
 		const scanId =
-			rawJson && typeof rawJson === "object" && "id" in rawJson && typeof rawJson.id === "string"
+			isPlainRecord(rawJson) && typeof rawJson.id === "string"
 				? rawJson.id
 				: undefined;
 		return {
 			success: true,
 			scanId,
-			message: "Снимок и протокол лучевого обследования успешно прикреплены к медицинской карте пациента.",
+			message: "Снимок и протокол лучевого обследования прикреплены к медицинской карте пациента.",
 			protocol043Text: protocol043,
 		};
 	} catch (err) {

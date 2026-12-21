@@ -5,7 +5,7 @@
  */
 
 import React, { useCallback } from "react";
-import { Box, FolderOpen, RotateCcw, Sparkles } from "lucide-react";
+import { AlertCircle, Box, FolderOpen, RotateCcw, Sparkles, X } from "lucide-react";
 import { DenteButton, DenteFileDropzone } from "../../ui";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -45,11 +45,14 @@ export interface CbctEmptyVolumeDropzoneProps {
 	readonly loadingStatus?: string | null | undefined;
 	readonly dicomProgress?: number | undefined;
 	readonly progress?: number | undefined;
+	readonly dicomLoadError?: string | null | undefined;
 	readonly folderInputRef: React.RefObject<HTMLInputElement | null>;
 	readonly zipInputRef: React.RefObject<HTMLInputElement | null>;
 	readonly handleDicomFilesChange?: ((files: FileList | File[]) => void) | undefined;
 	readonly onFilesChange?: ((files: FileList | File[]) => void) | undefined;
 	readonly onLoadDemoVolume?: (() => void) | undefined;
+	readonly onAbortDicomLoad?: (() => void) | undefined;
+	readonly onRetryDicomLoad?: (() => void) | undefined;
 }
 
 export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = ({
@@ -57,13 +60,22 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 	loadingStatus,
 	dicomProgress,
 	progress,
+	dicomLoadError,
 	handleDicomFilesChange,
 	onFilesChange,
 	onLoadDemoVolume,
+	onAbortDicomLoad,
+	onRetryDicomLoad,
 }) => {
 	const effectiveStatus = loadingStatus !== undefined ? loadingStatus : (dicomLoadingStatus ?? null);
 	const effectiveProgress = progress !== undefined ? progress : (dicomProgress ?? 0);
 	const onFiles = onFilesChange ?? handleDicomFilesChange ?? (() => {});
+	const handleFilesDispatch = useCallback(
+		(files: FileList | File[]) => {
+			onFiles(files);
+		},
+		[onFiles],
+	);
 
 	const handlePickDicomDirectory = useCallback(async () => {
 		const win: unknown = typeof window !== "undefined" ? window : null;
@@ -79,7 +91,7 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 					const collected: File[] = [];
 					await collectFilesFromDirHandle(handle, collected);
 					if (collected.length > 0) {
-						onFiles(collected);
+						handleFilesDispatch(collected);
 					} else {
 						showToast("В выбранной папке не найдены файлы КТ", "info");
 					}
@@ -97,18 +109,18 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 				});
 			}
 		}
-		showToast("Перетащите папку DICOM прямо в область загрузки или выберите архив .ZIP / файлы .dcm", "info");
-	}, [onFiles]);
+		showToast("Перетащите папку со снимками в область загрузки или выберите файл исследования", "info");
+	}, [handleFilesDispatch]);
 
 	return (
 		<div
-			className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-[var(--paper-soft)] border border-dashed border-[var(--line)] rounded-xl m-2 select-none"
+			className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center max-md:justify-start p-6 max-md:p-3.5 max-md:pb-20 text-center bg-[var(--paper-soft)] border border-dashed border-[var(--line)] rounded-xl m-2 select-none"
 			data-testid="cbct-empty-volume-dropzone"
 			onDragOver={(e) => e.preventDefault()}
 			onDrop={(e) => {
 				e.preventDefault();
 				if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-					onFiles(e.dataTransfer.files);
+					handleFilesDispatch(e.dataTransfer.files);
 				}
 			}}
 		>
@@ -122,30 +134,91 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 					</h3>
 					<div className="w-64 h-2 bg-[var(--paper)] rounded-full overflow-hidden border border-[var(--line)]">
 						<div
-							className="h-full bg-[var(--primary)] transition-all duration-200"
-							style={{ width: `${Math.max(5, Math.min(100, effectiveProgress))}%` }}
+							className={`h-full bg-[var(--primary)] transition-all duration-200 ${effectiveProgress > 0 ? "" : "opacity-65"}`}
+							style={{
+								width: effectiveProgress > 0
+									? `${Math.max(5, Math.min(100, effectiveProgress))}%`
+									: "100%",
+							}}
 						/>
 					</div>
-					<span className="text-xs font-mono text-[var(--ink-muted)]">{effectiveProgress}%</span>
+					{effectiveProgress > 0 && (
+						<span className="text-xs font-mono text-[var(--ink-muted)]">{Math.round(effectiveProgress)}%</span>
+					)}
+					{onAbortDicomLoad && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={onAbortDicomLoad}
+							className="h-9 max-md:h-11 px-3.5 rounded-lg max-md:rounded-xl text-sm gap-1.5"
+							data-testid="cbct-empty-load-cancel-btn"
+							leftIcon={<X className="w-4 h-4 shrink-0" />}
+						>
+							<span>Отмена</span>
+						</DenteButton>
+					)}
 				</div>
 			) : (
 				<>
-					<div className="w-12 h-12 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] mb-3 shadow-xs">
-						<Box className="w-6 h-6" />
+					{dicomLoadError && (
+						<div
+							role="alert"
+							data-testid="cbct-empty-load-error-banner"
+							className="mb-4 max-md:mb-2.5 w-full max-w-md rounded-xl border border-[var(--bad-line)] bg-[var(--bad-bg)] px-4 py-3 max-md:px-3 max-md:py-2.5 text-left flex items-start gap-3"
+							style={{
+								backgroundColor: "var(--bad-bg, #241317)",
+								borderColor: "var(--bad-line, rgba(248, 113, 113, 0.5))",
+								color: "var(--ink, #f1f5f9)",
+							}}
+						>
+							<AlertCircle className="w-4 h-4 text-[var(--bad-fg)] shrink-0 mt-0.5" />
+							<div className="min-w-0 flex-1">
+								<p className="text-sm font-semibold text-[#f8fafc]">Не удалось загрузить исследование</p>
+								<p className="text-xs text-[#e2e8f0] mt-0.5 break-words">{dicomLoadError}</p>
+								<div className="mt-2.5 flex flex-wrap items-center gap-2">
+									{onRetryDicomLoad && (
+										<DenteButton
+											type="button"
+											variant="secondary"
+											onClick={onRetryDicomLoad}
+											className="h-9 max-md:h-11 px-3 rounded-lg max-md:rounded-xl text-xs font-medium gap-1.5"
+											data-testid="cbct-empty-load-retry-btn"
+											leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
+										>
+											<span>Повторить</span>
+										</DenteButton>
+									)}
+									<DenteButton
+										type="button"
+										variant="secondary"
+										onClick={() => void handlePickDicomDirectory()}
+										className="h-9 max-md:h-11 px-3 rounded-lg max-md:rounded-xl text-xs font-medium gap-1.5"
+										data-testid="cbct-empty-load-pick-folder-btn"
+										leftIcon={<FolderOpen className="w-3.5 h-3.5 shrink-0" />}
+									>
+										<span>Выбрать папку</span>
+									</DenteButton>
+								</div>
+							</div>
+						</div>
+					)}
+					<div className="w-12 h-12 max-md:w-10 max-md:h-10 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] mb-3 max-md:mb-2 shadow-xs shrink-0">
+						<Box className="w-6 h-6 max-md:w-5 max-md:h-5" />
 					</div>
 					<h3 className="text-base font-semibold text-[var(--ink)] mb-1">
 						Исследование КЛКТ не загружено
 					</h3>
-					<p className="text-sm text-[var(--ink-muted)] max-w-md mb-4">
-						Перетащите папку со срезами DICOM (.dcm) или архив .zip сюда, чтобы построить мультипланарную реконструкцию и план лечения.
+					<p className="text-sm max-md:text-xs text-[var(--ink-muted)] max-w-md mb-4 max-md:mb-3">
+						Перетащите папку со срезами или архив сюда, чтобы открыть 3D-исследование и построить план лечения.
 					</p>
-					<div className="w-full max-w-md mb-3">
+					<div className="w-full max-w-md mb-3 max-md:mb-2.5">
 						<DenteFileDropzone
-							accept=".zip,.rar,.7z,.dcm,.dicom,application/zip,application/x-zip-compressed,application/dicom"
+							accept=".zip,.rar,.7z,.dcm,.dicom,.nii,.nrrd,.mhd,.mha,.raw,application/zip,application/x-zip-compressed,application/dicom"
 							multiple
-							onFilesSelected={onFiles}
-							title="Файлы .dcm или архив .zip"
-							selectLabel="Архив .ZIP / файлы .DCM"
+							onFilesSelected={handleFilesDispatch}
+							title="Отдельные срезы, 3D-файл или архив"
+							description="Архивы, срезы и 3D-файлы (.nii, .nrrd, .mhd, .mha)"
+							selectLabel="Выбрать файлы"
 							testId="cbct-btn-select-zip-empty"
 						/>
 					</div>
@@ -155,10 +228,11 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 							variant="primary"
 							onClick={() => void handlePickDicomDirectory()}
 							className="h-9 max-md:h-11 px-4 rounded-lg max-md:rounded-xl font-medium text-sm gap-2 shadow-xs"
+							title="Выбрать папку со снимками (.dcm)"
 							data-testid="cbct-btn-select-folder-empty"
 							leftIcon={<FolderOpen className="w-4 h-4 shrink-0" />}
 						>
-							<span>Выбрать папку DICOM</span>
+							<span>Выбрать папку снимков</span>
 						</DenteButton>
 						{onLoadDemoVolume && (
 							<DenteButton

@@ -108,7 +108,7 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 			const msg =
 				err instanceof Error
 					? err.message
-					: "Не удалось выполнить проверку подключения";
+					: "Не удалось проверить подключение";
 			setRequestError(msg);
 			showToast(msg, "error");
 			onTestError?.(err instanceof Error ? err : new Error(msg));

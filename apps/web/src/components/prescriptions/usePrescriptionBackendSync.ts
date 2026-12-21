@@ -3,6 +3,7 @@
  */
 
 import { useCallback } from "react";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import type {
@@ -35,6 +36,19 @@ export interface PrescriptionBackendSyncParams {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function extractCreatedPrescription(res: unknown): unknown {
+	if (!isPlainRecord(res)) {
+		throw new Error("Сервер вернул некорректный ответ при сохранении рецепта");
+	}
+	if ("prescription" in res) {
+		if (res.prescription === null || res.prescription === undefined) {
+			throw new Error("Сервер не вернул созданный рецепт");
+		}
+		return res.prescription;
+	}
+	return res;
+}
 
 export function usePrescriptionBackendSync(p: PrescriptionBackendSyncParams) {
 	const persistPrescriptionToBackend = useCallback(async () => {
@@ -87,8 +101,11 @@ export function usePrescriptionBackendSync(p: PrescriptionBackendSyncParams) {
 				})),
 				ukepSignature: p.ukepSignature ?? null,
 			};
-			const res = await savePrescriptionToBackend(payload);
-			if (p.onPrescriptionCreated) p.onPrescriptionCreated(res.prescription);
+			const res: unknown = await savePrescriptionToBackend(payload);
+			const created = extractCreatedPrescription(res);
+			if (p.onPrescriptionCreated) {
+				p.onPrescriptionCreated(created);
+			}
 		} catch (e) {
 			clientLogger.warn("[PrescriptionCockpit] backend sync failed:", e);
 			showToast(

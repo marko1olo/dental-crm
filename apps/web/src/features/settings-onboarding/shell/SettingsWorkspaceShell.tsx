@@ -10,7 +10,7 @@ import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../../../router/hashRouteBus";
-import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
+import { hasExplicitSettingsTargetInHash, resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
 import { SettingsMoreActionsDropdown } from "../../../views/settingsView/SettingsMoreActionsDropdown.js";
 import type {
 	SettingsStaffUser,
@@ -110,7 +110,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	);
 	const [activeSubTab, setActiveSubTab] = useState<string>(initialRoute.subTab);
 	const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(
-		() => Boolean(initialRoute.focusKey) || initialRoute.section !== "clinic",
+		() => Boolean(initialRoute.focusKey) || hasExplicitSettingsTargetInHash(),
 	);
 	const [highlightedKey, setHighlightedKey] = useState<string | null>(
 		initialRoute.focusKey,

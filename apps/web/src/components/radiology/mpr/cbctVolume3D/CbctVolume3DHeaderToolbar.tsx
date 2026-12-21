@@ -414,9 +414,6 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							>
 								{implantCountMode === "quad" ? "4 опоры" : "1 опора"}
 							</span>
-							<span className="sr-only">
-								{implantCountMode === "quad" ? "4 импланта" : "1 имплант"}
-							</span>
 						</DenteButton>
 					</>
 				)}

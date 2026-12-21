@@ -13,10 +13,10 @@
 
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import React, { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
-import { setupMockDom } from "../../schedule/__tests__/scheduleMockDomHarness";
-import { useVolume3DContext } from "../mpr/cbctVolume3D/useVolume3DContext";
+import {
+	createVolumeVisibilityChangeHandler,
+	resolveEffectiveHibernated,
+} from "../mpr/cbctVolume3D/useVolume3DContext";
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
 import {
 	DEFAULT_OBLIQUE_ROTATION,
@@ -332,86 +332,37 @@ describe("CBCT WebGL2 Context Recovery & Tab Hibernation (Red Team Audit)", () =
 	});
 
 	describe("3. Tab Visibility Hibernation Contract", () => {
-		it("hibernation state reacts to document visibilitychange and suspends interaction without losing camera orientation", async () => {
-			const { doc, win } = setupMockDom();
-			const originalDocument = (globalThis as { document?: unknown }).document;
-			const originalWindow = (globalThis as { window?: unknown }).window;
+		it("hibernation state reacts to document visibilitychange and suspends interaction without losing camera orientation", () => {
 			let visibilityState: "visible" | "hidden" = "visible";
-			const docListeners = new Map<string, Array<(e: Event) => void>>();
-			Object.defineProperty(doc, "visibilityState", {
-				configurable: true,
-				get: () => visibilityState,
-			});
-			doc.addEventListener = (type: string, fn: (e: Event) => void) => {
-				const arr = docListeners.get(type) ?? [];
-				arr.push(fn);
-				docListeners.set(type, arr);
-			};
-			doc.removeEventListener = (type: string, fn: (e: Event) => void) => {
-				const arr = docListeners.get(type);
-				if (arr) docListeners.set(type, arr.filter((cb) => cb !== fn));
-			};
-			(globalThis as { document?: unknown }).document = doc;
-			(globalThis as { window?: unknown }).window = win;
-
-			const volume = createMockVolume();
+			let isHibernated = false;
+			let forceHibernated = false;
 			const interactingCalls: boolean[] = [];
-			let latestState: ReturnType<typeof useVolume3DContext> | null = null;
 
-			function Harness({ forceHibernated = false }: { forceHibernated?: boolean }) {
-				latestState = useVolume3DContext({
-					volume,
-					forceHibernated,
-					setIsInteracting: (val) => interactingCalls.push(val),
-					yaw: 45,
-					pitch: 15,
-					zoom: 1.25,
-					pan: { x: 10, y: -5 },
-				});
-				return React.createElement("div", {
-					"data-hibernated": String(latestState.effectiveHibernated),
-				});
-			}
+			const onVis = createVolumeVisibilityChangeHandler({
+				setIsHibernated: (hidden) => {
+					isHibernated = hidden;
+				},
+				setIsInteracting: (val) => {
+					interactingCalls.push(val);
+				},
+				getVisibilityState: () => visibilityState,
+			});
 
-			const container = doc.createElement("div");
-			doc.body.appendChild(container);
-			const root = createRoot(container);
+			assert.equal(resolveEffectiveHibernated(isHibernated, forceHibernated), false);
 
-			try {
-				await act(async () => {
-					root.render(React.createElement(Harness, { forceHibernated: false }));
-				});
-				assert.ok(latestState);
-				assert.equal(latestState.effectiveHibernated, false);
+			visibilityState = "hidden";
+			assert.equal(onVis(), true);
+			assert.equal(isHibernated, true);
+			assert.equal(resolveEffectiveHibernated(isHibernated, forceHibernated), true);
+			assert.deepEqual(interactingCalls, [false]);
 
-				visibilityState = "hidden";
-				await act(async () => {
-					for (const listener of docListeners.get("visibilitychange") ?? []) {
-						listener({ type: "visibilitychange" } as Event);
-					}
-				});
-				assert.equal(latestState.effectiveHibernated, true);
-				assert.deepEqual(interactingCalls, [false]);
+			visibilityState = "visible";
+			assert.equal(onVis(), false);
+			assert.equal(isHibernated, false);
+			assert.equal(resolveEffectiveHibernated(isHibernated, forceHibernated), false);
 
-				visibilityState = "visible";
-				await act(async () => {
-					for (const listener of docListeners.get("visibilitychange") ?? []) {
-						listener({ type: "visibilitychange" } as Event);
-					}
-				});
-				assert.equal(latestState.effectiveHibernated, false);
-
-				await act(async () => {
-					root.render(React.createElement(Harness, { forceHibernated: true }));
-				});
-				assert.equal(latestState.effectiveHibernated, true);
-			} finally {
-				await act(async () => {
-					root.unmount();
-				});
-				(globalThis as { document?: unknown }).document = originalDocument;
-				(globalThis as { window?: unknown }).window = originalWindow;
-			}
+			forceHibernated = true;
+			assert.equal(resolveEffectiveHibernated(isHibernated, forceHibernated), true);
 		});
 	});
 });

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { MobileAiAnalyzingModal } from "./MobileAiAnalyzingModal.js";
 import { MobileRulerBanner, MobileRulerSvg } from "./MobileRulerOverlay.js";
 import { MobileRvgPlaceholder } from "./MobileRvgPlaceholder.js";
@@ -29,11 +30,15 @@ export const MobileGestureViewport: React.FC<MobileGestureViewportProps> = (
 		setSavedRulerDistanceMm,
 		setRulerStart,
 		setRulerCurrent,
+		onCycleZoom,
 		onPickFiles,
 	} = props;
 
 	const { handleTouchStart, handleTouchMove, handleTouchEnd } =
 		useMobileGestureEvents(props);
+	const hasVisibleImage = Boolean(
+		selectedImagingStudy && effectivePreviewUrl && !previewLoadError,
+	);
 
 	return (
 		<main
@@ -44,12 +49,22 @@ export const MobileGestureViewport: React.FC<MobileGestureViewportProps> = (
 			onTouchMove={handleTouchMove}
 			onTouchEnd={handleTouchEnd}
 		>
-			<div
-				className="mobile-radiology-scale-badge"
-				data-testid="mobile-scale-hud"
-			>
-				{zoom.toFixed(1)}x {rotationDeg !== 0 ? `· ${rotationDeg}°` : ""}
-			</div>
+			{hasVisibleImage && (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={onCycleZoom}
+					className="mobile-radiology-scale-badge"
+					data-testid="btn-mobile-thumb-zoom"
+					aria-label="Переключить масштаб снимка"
+					title="Масштаб (нажмите для увеличения)"
+				>
+					<span data-testid="mobile-scale-hud">
+						{zoom.toFixed(1)}x {rotationDeg !== 0 ? `· ${rotationDeg}°` : ""}
+					</span>
+				</DenteButton>
+			)}
 
 			<MobileRulerBanner
 				isRulerActive={isRulerActive}

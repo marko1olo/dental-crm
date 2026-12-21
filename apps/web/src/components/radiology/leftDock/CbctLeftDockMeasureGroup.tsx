@@ -82,7 +82,7 @@ export const CbctLeftDockMeasureGroup: React.FC<CbctLeftDockMeasureGroupProps> =
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Crosshair className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[10.5px] leading-none font-mono font-medium">HU</span>
+						<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Кость</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>

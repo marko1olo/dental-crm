@@ -10,6 +10,7 @@ import type { StudioMode } from "../cbctStudioTypes";
 export interface CbctHeaderExportActionsProps {
 	readonly studioMode?: StudioMode | undefined;
 	readonly isSidebarOpen?: boolean | undefined;
+	readonly hasVolume?: boolean | undefined;
 	readonly handleExportToEmr: () => void;
 	readonly handleExportCbctToFinance?: (() => void) | undefined;
 	readonly handleExportPdfReport: () => void;
@@ -19,6 +20,7 @@ export interface CbctHeaderExportActionsProps {
 export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = ({
 	studioMode,
 	isSidebarOpen = false,
+	hasVolume = true,
 	handleExportToEmr,
 	handleExportCbctToFinance,
 	handleExportPdfReport,
@@ -27,7 +29,7 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 	const hideQuickExports = Boolean(isSidebarOpen) || studioMode === "implant" || studioMode === "endo";
 
 	return (
-		<div className="flex items-center gap-1.5 flex-shrink-0">
+		<div className="max-md:hidden flex items-center gap-1.5 flex-shrink-0">
 			<div className="max-sm:hidden flex items-center gap-1.5">
 				{onCopySnapshotToClipboard && (
 					<DenteButton
@@ -46,12 +48,12 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 				{!hideQuickExports && handleExportCbctToFinance && (
 					<DenteButton
 						type="button"
-						variant="secondary"
-						size="sm"
+						variant={hasVolume ? "primary" : "secondary"}
+						size={hasVolume ? "md" : "sm"}
 						onClick={handleExportCbctToFinance}
 						className="gap-1.5 shadow-none"
 						title="Добавить КЛКТ-исследование в смету приёма"
-						leftIcon={<Receipt className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Receipt className="w-3.5 h-3.5 text-current" />}
 					>
 						<span className="max-xl:hidden">В смету</span>
 					</DenteButton>
@@ -60,12 +62,12 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 				{!hideQuickExports && (
 					<DenteButton
 						type="button"
-						variant="secondary"
-						size="sm"
+						variant={hasVolume && !handleExportCbctToFinance ? "primary" : "secondary"}
+						size={hasVolume && !handleExportCbctToFinance ? "md" : "sm"}
 						onClick={handleExportToEmr}
 						className="gap-1.5 shadow-none"
 						title="Сохранить протокол в медицинскую карту приёма"
-						leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						leftIcon={<Sparkles className={`w-3.5 h-3.5 ${hasVolume && !handleExportCbctToFinance ? "text-current" : "text-[var(--primary)]"}`} />}
 					>
 						<span className="max-xl:hidden">В карту</span>
 					</DenteButton>
@@ -78,10 +80,10 @@ export const CbctHeaderExportActions: React.FC<CbctHeaderExportActionsProps> = (
 				size="sm"
 				onClick={handleExportPdfReport}
 				className="max-md:hidden px-2.5 font-medium gap-1.5 whitespace-nowrap text-[var(--ink)] shadow-none"
-				title="Сформировать печатный клинический отчет A4"
+				title="Сформировать печатный клинический отчёт А4"
 				leftIcon={<FileText className="w-3.5 h-3.5 text-current" />}
 			>
-				<span>Отчет A4</span>
+				<span>Отчёт А4</span>
 			</DenteButton>
 		</div>
 	);

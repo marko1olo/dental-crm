@@ -17,13 +17,15 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	DEFAULT_VIEWPORT_TRANSFORM,
 	applyColorMapAndSharpenRgba,
+	type CbctSliceQualityOptions,
 	type MprSliceExtractionResult,
 	type ViewportTransform,
 } from "../../cbctMprMath";
 import { resolveAdaptiveInterpolationMethod } from "../cbctAdaptiveSlicePipeline";
 import { CbctWorkerBridge, isStaleSliceRequestError } from "../cbctWorkerBridge";
-import { syncExtractAllPlanes } from "../workerBridge/syncFallbackReslice";
+import { syncExtractAllPlanes, syncExtractSingleSlice } from "../workerBridge/syncFallbackReslice";
 import { getSharedCbctGlContext } from "../webgl/CbctVolumeGlContext";
+import { resolveViewportWindow } from "../cbctStudioTypes";
 import type {
 	OrthogonalMprSliceRenderContext,
 	SliceOffscreenCacheRefs,
@@ -73,12 +75,41 @@ export function drawOffscreenToCanvas(
 	ctx.restore();
 }
 
+export interface Canvas2DPostProcessTarget {
+	getContext(contextId: "2d"): {
+		getImageData(sx: number, sy: number, sw: number, sh: number): { data: Uint8ClampedArray };
+		putImageData(imagedata: { data: Uint8ClampedArray }, dx: number, dy: number): void;
+	} | null;
+}
+
+export function applyPostProcessToCanvas2D(
+	offscreen: Canvas2DPostProcessTarget | null,
+	widthPx: number,
+	heightPx: number,
+	quality?: CbctSliceQualityOptions | undefined,
+): void {
+	if (!offscreen || widthPx < 3 || heightPx < 3) return;
+	const hasDenoise = (quality?.denoiseAmount ?? 0) > 0.01;
+	const hasMar = Boolean(quality?.metalArtifactReduction);
+	if (!hasDenoise && !hasMar) return;
+	const ctx = offscreen.getContext("2d");
+	if (!ctx) return;
+	const imgData = ctx.getImageData(0, 0, widthPx, heightPx);
+	// Gamma and invert are already applied by the WebGL2 shader — run only denoise/MAR here to avoid double transfer.
+	applyColorMapAndSharpenRgba(imgData.data, widthPx, heightPx, "grayscale", 0, {
+		denoiseAmount: quality?.denoiseAmount,
+		metalArtifactReduction: quality?.metalArtifactReduction,
+	});
+	ctx.putImageData(imgData, 0, 0);
+}
+
 export function updateOffscreenSlice(
 	offRef: React.MutableRefObject<HTMLCanvasElement | null>,
 	imgDataRef: React.MutableRefObject<ImageData | null>,
 	slice: MprSliceExtractionResult,
 	colorMap?: string | undefined,
 	sharpenAmount = 0,
+	quality?: CbctSliceQualityOptions | undefined,
 ): void {
 	if (typeof document === "undefined") return;
 	const { widthPx, heightPx } = slice.metadata;
@@ -97,7 +128,7 @@ export function updateOffscreenSlice(
 		imgDataRef.current = offCtx.createImageData(widthPx, heightPx);
 	}
 	imgDataRef.current.data.set(slice.data);
-	applyColorMapAndSharpenRgba(imgDataRef.current.data, widthPx, heightPx, colorMap, sharpenAmount);
+	applyColorMapAndSharpenRgba(imgDataRef.current.data, widthPx, heightPx, colorMap, sharpenAmount, quality);
 	offCtx.putImageData(imgDataRef.current, 0, 0);
 }
 
@@ -148,9 +179,11 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 		obliqueAngles,
 		windowWidth,
 		windowLevel,
+		viewportWindowOverrides,
 		invertColors,
 		colorMap,
 		sharpenAmount = 0,
+		quality,
 		slabMode,
 		slabThicknessMm,
 		doctorCbctDefaults,
@@ -179,6 +212,17 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 		isInteracting,
 	);
 
+	const axialWin = resolveViewportWindow("axial", windowWidth, windowLevel, viewportWindowOverrides);
+	const coronalWin = resolveViewportWindow("coronal", windowWidth, windowLevel, viewportWindowOverrides);
+	const sagittalWin = resolveViewportWindow("sagittal", windowWidth, windowLevel, viewportWindowOverrides);
+	const hasPerViewportWindow =
+		axialWin.ww !== coronalWin.ww ||
+		axialWin.wl !== coronalWin.wl ||
+		axialWin.ww !== sagittalWin.ww ||
+		axialWin.wl !== sagittalWin.wl ||
+		axialWin.ww !== windowWidth ||
+		axialWin.wl !== windowLevel;
+
 	// LAYER 1a (Hardware GPU WebGL2 Priority — < 0.5 ms instantaneous MPR rendering, CPU sleeps)
 	const glContext = getSharedCbctGlContext();
 	if (glContext.isAvailable()) {
@@ -192,30 +236,69 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 			sagittalOffscreenRef.current = document.createElement("canvas");
 		}
 
-		const glResult = glContext.renderAllPlanes(
-			volume,
-			crosshairMm,
-			obliqueAngles,
-			{
-				windowWidth,
-				windowLevel,
-				invert: invertColors,
-				slabMode,
-				slabThicknessMm,
-				interpolation: effectiveInterpolation,
-				gamma: 1.50,
-				useSoftKnee: false,
-				softKneeCeiling: 215.0,
-				airCutoffHU: -500.0,
-			},
-			{
-				axial: axialOffscreenRef.current,
-				coronal: coronalOffscreenRef.current,
-				sagittal: sagittalOffscreenRef.current,
-			},
-		);
+		const effectiveGamma = quality?.gamma !== undefined && Number.isFinite(quality.gamma) ? quality.gamma : 1.50;
+		const baseGlOptions = {
+			invert: invertColors,
+			slabMode,
+			slabThicknessMm,
+			interpolation: effectiveInterpolation,
+			gamma: effectiveGamma,
+			useSoftKnee: false,
+			softKneeCeiling: 215.0,
+			airCutoffHU: -500.0,
+		};
+		const glResult = hasPerViewportWindow
+			? (() => {
+					const axial = glContext.renderSlice(
+						volume,
+						"axial",
+						crosshairMm,
+						obliqueAngles,
+						{ ...baseGlOptions, windowWidth: axialWin.ww, windowLevel: axialWin.wl },
+						axialOffscreenRef.current,
+					);
+					const coronal = axial
+						? glContext.renderSlice(
+								volume,
+								"coronal",
+								crosshairMm,
+								obliqueAngles,
+								{ ...baseGlOptions, windowWidth: coronalWin.ww, windowLevel: coronalWin.wl },
+								coronalOffscreenRef.current,
+							)
+						: null;
+					const sagittal = coronal
+						? glContext.renderSlice(
+								volume,
+								"sagittal",
+								crosshairMm,
+								obliqueAngles,
+								{ ...baseGlOptions, windowWidth: sagittalWin.ww, windowLevel: sagittalWin.wl },
+								sagittalOffscreenRef.current,
+							)
+						: null;
+					return axial && coronal && sagittal ? { axial, coronal, sagittal } : null;
+				})()
+			: glContext.renderAllPlanes(
+					volume,
+					crosshairMm,
+					obliqueAngles,
+					{
+						windowWidth,
+						windowLevel,
+						...baseGlOptions,
+					},
+					{
+						axial: axialOffscreenRef.current,
+						coronal: coronalOffscreenRef.current,
+						sagittal: sagittalOffscreenRef.current,
+					},
+				);
 
 		if (glResult) {
+			applyPostProcessToCanvas2D(axialOffscreenRef.current, glResult.axial.widthPx, glResult.axial.heightPx, quality);
+			applyPostProcessToCanvas2D(coronalOffscreenRef.current, glResult.coronal.widthPx, glResult.coronal.heightPx, quality);
+			applyPostProcessToCanvas2D(sagittalOffscreenRef.current, glResult.sagittal.widthPx, glResult.sagittal.heightPx, quality);
 			const currentTransforms = transformsRef.current;
 			drawOffscreenToCanvas(
 				axialBaseCanvasRef.current,
@@ -249,6 +332,7 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 	const bridge = bridgeRef.current;
 	bridge.initVolume(volume);
 
+	const effectiveGamma = quality?.gamma !== undefined && Number.isFinite(quality.gamma) ? quality.gamma : 1.50;
 	const renderOptions = {
 		windowWidth,
 		windowLevel,
@@ -256,20 +340,29 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 		slabMode,
 		slabThicknessMm,
 		interpolation: effectiveInterpolation === "nearest" ? ("nearest" as const) : ("trilinear" as const),
-		gamma: 1.50,
+		gamma: effectiveGamma,
 		useSoftKnee: false,
 		softKneeCeiling: 215.0,
 		airCutoffHU: -500.0,
 	};
+
+	// Gamma and invert are already applied during slice extraction — pass only spatial filters to avoid double transfer.
+	const workerPostProcessQuality: CbctSliceQualityOptions | undefined =
+		quality && ((quality.denoiseAmount ?? 0) > 0.01 || quality.metalArtifactReduction)
+			? {
+					denoiseAmount: quality.denoiseAmount,
+					metalArtifactReduction: quality.metalArtifactReduction,
+				}
+			: undefined;
 
 	const paintSlices = (slices: {
 		axial: MprSliceExtractionResult;
 		coronal: MprSliceExtractionResult;
 		sagittal: MprSliceExtractionResult;
 	}) => {
-		updateOffscreenSlice(axialOffscreenRef, axialImgDataRef, slices.axial, colorMap, sharpenAmount);
-		updateOffscreenSlice(coronalOffscreenRef, coronalImgDataRef, slices.coronal, colorMap, sharpenAmount);
-		updateOffscreenSlice(sagittalOffscreenRef, sagittalImgDataRef, slices.sagittal, colorMap, sharpenAmount);
+		updateOffscreenSlice(axialOffscreenRef, axialImgDataRef, slices.axial, colorMap, sharpenAmount, workerPostProcessQuality);
+		updateOffscreenSlice(coronalOffscreenRef, coronalImgDataRef, slices.coronal, colorMap, sharpenAmount, workerPostProcessQuality);
+		updateOffscreenSlice(sagittalOffscreenRef, sagittalImgDataRef, slices.sagittal, colorMap, sharpenAmount, workerPostProcessQuality);
 
 		const currentTransforms = transformsRef.current;
 
@@ -299,13 +392,40 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 	// Cold-boot instant synchronous first frame while Web Worker clones volume & warms up
 	if (!axialOffscreenRef.current?.width && !bridge.isFallbackMode()) {
 		try {
-			const instantSlices = syncExtractAllPlanes({
-				volume,
-				crosshairMm,
-				obliqueAngles,
-				options: renderOptions,
-				requestId: reqId,
-			});
+			const instantSlices = hasPerViewportWindow
+				? {
+						axial: syncExtractSingleSlice({
+							volume,
+							plane: "axial",
+							crosshairMm,
+							obliqueAngles,
+							options: { ...renderOptions, windowWidth: axialWin.ww, windowLevel: axialWin.wl },
+							requestId: reqId,
+						}),
+						coronal: syncExtractSingleSlice({
+							volume,
+							plane: "coronal",
+							crosshairMm,
+							obliqueAngles,
+							options: { ...renderOptions, windowWidth: coronalWin.ww, windowLevel: coronalWin.wl },
+							requestId: reqId,
+						}),
+						sagittal: syncExtractSingleSlice({
+							volume,
+							plane: "sagittal",
+							crosshairMm,
+							obliqueAngles,
+							options: { ...renderOptions, windowWidth: sagittalWin.ww, windowLevel: sagittalWin.wl },
+							requestId: reqId,
+						}),
+					}
+				: syncExtractAllPlanes({
+						volume,
+						crosshairMm,
+						obliqueAngles,
+						options: renderOptions,
+						requestId: reqId,
+					});
 			paintSlices(instantSlices);
 		} catch (err) {
 			clientLogger.warn("[useCbctSliceRenderer] Instant first-frame sync fallback error", err, {
@@ -314,14 +434,39 @@ export function renderOrthogonalMprSlices(ctx: OrthogonalMprSliceRenderContext):
 		}
 	}
 
-	bridge
-		.renderAllPlanes({
-			volume,
-			crosshairMm,
-			obliqueAngles,
-			options: renderOptions,
-			requestId: reqId,
-		})
+	const slicePromise = hasPerViewportWindow
+		? Promise.all([
+				bridge.renderSlice({
+					volume,
+					plane: "axial",
+					crosshairMm,
+					obliqueAngles,
+					options: { ...renderOptions, windowWidth: axialWin.ww, windowLevel: axialWin.wl },
+				}),
+				bridge.renderSlice({
+					volume,
+					plane: "coronal",
+					crosshairMm,
+					obliqueAngles,
+					options: { ...renderOptions, windowWidth: coronalWin.ww, windowLevel: coronalWin.wl },
+				}),
+				bridge.renderSlice({
+					volume,
+					plane: "sagittal",
+					crosshairMm,
+					obliqueAngles,
+					options: { ...renderOptions, windowWidth: sagittalWin.ww, windowLevel: sagittalWin.wl },
+				}),
+			]).then(([axial, coronal, sagittal]) => ({ axial, coronal, sagittal }))
+		: bridge.renderAllPlanes({
+				volume,
+				crosshairMm,
+				obliqueAngles,
+				options: renderOptions,
+				requestId: reqId,
+			});
+
+	slicePromise
 		.then((slices) => {
 			if (reqId !== latestRenderReqIdRef.current || !isOpen) {
 				return;

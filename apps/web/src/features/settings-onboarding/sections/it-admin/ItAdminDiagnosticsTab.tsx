@@ -101,7 +101,7 @@ export const ItAdminDiagnosticsTab: React.FC<ItAdminDiagnosticsTabProps> = ({
 			const msg =
 				err instanceof Error
 					? err.message
-					: "Не удалось выполнить проверку восстановления";
+					: "Не удалось проверить восстановление";
 			showToast(msg, "error");
 		} finally {
 			setIsRunningDrill(false);

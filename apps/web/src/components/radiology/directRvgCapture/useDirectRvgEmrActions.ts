@@ -117,7 +117,7 @@ export function useDirectRvgEmrActions({
 		try {
 			const saveResult = await persistRvgScanToServer({ patientId, capturedImage, selectedTeeth, clinicalNotes });
 			if (!saveResult.success) {
-				showToast(`Ошибка сохранения снимка на сервере: ${saveResult.error || "Неизвестная ошибка"}`, "error");
+				showToast(`Не удалось сохранить снимок: ${saveResult.error || "проверьте связь и повторите — кадр остался на экране"}`, "error");
 				return;
 			}
 
@@ -221,7 +221,7 @@ export function useDirectRvgEmrActions({
 		if (onSaveToEmr) {
 			onSaveToEmr(studyRecord);
 		}
-		showToast(`Снимок зуба #${selectedTeeth.join(", ")} успешно прикреплен к плану лечения`, "success");
+		showToast(`Снимок зуба #${selectedTeeth.join(", ")} прикреплен к плану лечения`, "success");
 	}, [capturedImage, createStudyRecord, onSaveToEmr, selectedTeeth]);
 
 	// 1-Click Action 3: Export DICOM (.dcm) or Genuine Image

@@ -46,9 +46,15 @@ export function findOcclusalZPlane(
 	const profile = computeOcclusalDensityProfile(volume, 4, 4, cal);
 	if (profile.length === 0) return 0.0;
 
+	// Adaptive enamel integral threshold scaled to calibrated HU span (handles uncalibrated/shifted 12-14bit CT)
+	const enamelSpan = Math.max(300, cal.enamelThresholdHu - cal.corticalBoneThresholdHu);
+	const enamelIntegralFloor = cal.isShiftedRawScale
+		? Math.max(250, Math.round(enamelSpan * 0.55))
+		: Math.max(600, Math.round(enamelSpan * 0.9));
+
 	let minEnamelZ = Infinity, maxEnamelZ = -Infinity;
 	for (const p of profile) {
-		if (p.smoothedEnamel >= 1000) {
+		if (p.smoothedEnamel >= enamelIntegralFloor) {
 			if (p.zMm < minEnamelZ) minEnamelZ = p.zMm;
 			if (p.zMm > maxEnamelZ) maxEnamelZ = p.zMm;
 		}
@@ -116,7 +122,7 @@ export function findOcclusalZPlane(
 		for (const p of profile) {
 			if (p.smoothedEnamel > maxVal) { maxVal = p.smoothedEnamel; biteZ = p.zMm; }
 		}
-		if (maxVal >= 1000) {
+		if (maxVal >= enamelIntegralFloor) {
 			return scoreBitePlaneCandidates(volume, biteZ, jawType, cal);
 		}
 	}

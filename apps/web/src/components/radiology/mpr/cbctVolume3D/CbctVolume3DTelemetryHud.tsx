@@ -53,7 +53,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 							Область [{Math.round(volume.dimensions.width * volume.spacingMm.x)} × {Math.round(volume.dimensions.depth * volume.spacingMm.z)} мм]
 						</span>
 						<span
-							className={`${isMaximized ? "hidden md:inline" : "hidden"} text-white/70 font-mono text-[11px] whitespace-nowrap shrink-0`}
+							className={`${isMaximized ? "hidden md:inline" : "hidden"} text-[#cbd5e1] font-mono text-[11px] whitespace-nowrap shrink-0`}
 							data-testid="cbct-3d-axis-telemetry"
 						>
 							[{crosshairMm ? `${crosshairMm.x.toFixed(1)}, ${crosshairMm.y.toFixed(1)}, ${crosshairMm.z.toFixed(1)}` : "0.0, 0.0, 0.0"}]
@@ -63,7 +63,7 @@ export const CbctVolume3DTelemetryHud: React.FC<CbctVolume3DTelemetryHudProps> =
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0">
-				<span className="hidden md:inline text-white/70 text-[11px] whitespace-nowrap shrink-0">
+				<span className="hidden md:inline text-[#cbd5e1] text-[11px] whitespace-nowrap shrink-0">
 					{Math.round(yaw)}°/{Math.round(pitch)}°
 				</span>
 				{hasActiveClipping && (

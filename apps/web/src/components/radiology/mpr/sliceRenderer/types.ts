@@ -32,8 +32,9 @@ import type {
 	VirtualImplantSpec,
 } from "../../implantSafetyEngine";
 import type { CbctToolMode } from "../../CbctLeftToolDock";
+import type { CbctSliceQualityOptions } from "../../cbctColorizeFilter";
 import type { DoctorCbctDefaultSettings } from "../../cbctLutMath";
-import type { StudioMode, ViewLayoutMode } from "../cbctStudioTypes";
+import type { CbctViewportWindowOverrides, StudioMode, ViewLayoutMode } from "../cbctStudioTypes";
 import type { CbctWorkerBridge } from "../cbctWorkerBridge";
 
 export interface UseCbctSliceRendererParams {
@@ -44,9 +45,11 @@ export interface UseCbctSliceRendererParams {
 	notifySliceInteractionRef?: React.MutableRefObject<(() => void) | null>;
 	windowWidth: number;
 	windowLevel: number;
+	viewportWindowOverrides?: CbctViewportWindowOverrides | null | undefined;
 	invertColors: boolean;
 	colorMap?: string | undefined;
 	sharpenAmount?: number | undefined;
+	quality?: CbctSliceQualityOptions | undefined;
 	slabMode: SlabProjectionMode;
 	slabThicknessMm: number;
 	transforms: Record<CbctViewportType, ViewportTransform>;
@@ -137,9 +140,11 @@ export interface OrthogonalMprSliceRenderContext {
 	obliqueAngles: ObliqueRotationAngles;
 	windowWidth: number;
 	windowLevel: number;
+	viewportWindowOverrides?: CbctViewportWindowOverrides | null | undefined;
 	invertColors: boolean;
 	colorMap?: string | undefined;
 	sharpenAmount?: number | undefined;
+	quality?: CbctSliceQualityOptions | undefined;
 	slabMode: SlabProjectionMode;
 	slabThicknessMm: number;
 	doctorCbctDefaults: DoctorCbctDefaultSettings;
@@ -169,6 +174,7 @@ export interface PanoramicSliceRenderParams {
 	panoramicData: PanoramicReconstructionResult | null;
 	colorMap?: string | undefined;
 	sharpenAmount?: number | undefined;
+	quality?: CbctSliceQualityOptions | undefined;
 	transform: ViewportTransform | undefined;
 	panoBaseCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 	panoOffscreenRef: React.MutableRefObject<HTMLCanvasElement | null>;
@@ -184,6 +190,7 @@ export interface CrossSectionSliceRenderParams {
 	invertColors: boolean;
 	colorMap?: string | undefined;
 	sharpenAmount?: number | undefined;
+	quality?: CbctSliceQualityOptions | undefined;
 	slabMode: SlabProjectionMode;
 	slabThicknessMm: number;
 	doctorCbctDefaults: DoctorCbctDefaultSettings;

@@ -78,8 +78,11 @@ export function exportPdfImplantReport(params: ExportPdfReportParams): void {
 	});
 
 	openCbctReportPrintWindow(reportData, { tonerSaving: true });
+	const toothLabel = Number.isFinite(params.targetTooth) && params.targetTooth > 0
+		? `зуба #${params.targetTooth}`
+		: "не указанного зуба";
 	showToast(
-		`Протокол КЛКТ-планирования для зуба FDI #${params.targetTooth} сформирован для печати / PDF (A4)`,
+		`Протокол КЛКТ-планирования для ${toothLabel} сформирован для печати / PDF (A4)`,
 		"success",
 	);
 }

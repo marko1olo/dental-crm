@@ -17,8 +17,26 @@ import { get16BitLut } from "./cbctLutMath";
 
 
 /**
+ * Computes normalized Beer-Lambert X-ray attenuation Ray-Sum mapped into DICOM HU [-1000, 3071].
+ * Prevents Int16/Uint8 overflow on dense enamel/metal peaks while keeping ambient air at -1000 HU.
+ * Callers accumulate `clamp(hu + 1000, 0, 4000)` into `sumAttenuation`.
+ */
+export function computeSlabRaySumHU(sumAttenuation: number, sampleCount: number): number {
+	if (sampleCount <= 0 || sumAttenuation <= 0) return -1000;
+	if (!Number.isFinite(sumAttenuation) || !Number.isFinite(sampleCount)) return -1000;
+	if (sampleCount === 1) {
+		return Math.max(-1000, Math.min(3000, Math.round(sumAttenuation - 1000)));
+	}
+	const meanMu = sumAttenuation / (sampleCount * 4000);
+	const depthGain = 0.9 + 0.3 * Math.log2(Math.max(1, sampleCount));
+	const transmittance = Math.exp(-Math.max(0, meanMu) * depthGain);
+	const hu = Math.round(-1000 + 4000 * (1 - transmittance));
+	return Math.max(-1000, Math.min(3000, hu));
+}
+
+/**
  * Extracts a 2D orthogonal slice (Axial, Coronal, or Sagittal) from the 3D CBCT volume.
- * Supports Single Slice, MIP (Maximum Intensity Projection), MinIP, and Average IP.
+ * Supports Single Slice, MIP (Maximum Intensity Projection), MinIP, Average IP, and Ray-Sum.
  * Uses 16-bit Look-Up Table (LUT) caching for sub-millisecond contrast recoloring.
  */
 export function extractMprSlice(
@@ -125,12 +143,13 @@ export function extractMprSlice(
 			}
 		}
 	} else {
-		// Slab projection (MIP, MinIP, Average)
+		// Slab projection (MIP, MinIP, Average, Sum)
 		for (let row = 0; row < heightPx; row++) {
 			for (let col = 0; col < widthPx; col++) {
 				let maxHU = -32768;
 				let minHU = 32767;
 				let sumHU = 0;
+				let sumAttenuation = 0;
 				let count = 0;
 
 				for (let s = startSlice; s <= endSlice; s++) {
@@ -157,12 +176,15 @@ export function extractMprSlice(
 					if (hu > maxHU) maxHU = hu;
 					if (hu < minHU) minHU = hu;
 					sumHU += hu;
+					const clampedAtt = hu + 1000;
+					sumAttenuation += clampedAtt <= 0 ? 0 : clampedAtt >= 4000 ? 4000 : clampedAtt;
 					count++;
 				}
 
 				let finalHU = maxHU;
 				if (slabMode === "minip") finalHU = minHU;
 				else if (slabMode === "average") finalHU = count > 0 ? Math.round(sumHU / count) : minHU;
+				else if (slabMode === "sum") finalHU = computeSlabRaySumHU(sumAttenuation, count);
 
 				const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
 				const pIdx = (row * widthPx + col) * 4;

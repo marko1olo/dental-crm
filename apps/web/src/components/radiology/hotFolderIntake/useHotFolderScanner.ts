@@ -138,7 +138,7 @@ export function useHotFolderScanner({
 				setHotFolderItems((prev) => [newItem, ...prev]);
 				setSelectedItemId(newItem.id);
 				onTeethDetected?.(detectedTeeth);
-				showToast(`Файл ${file.name} успешно загружен и привязан (${detectedSensor})`, "success");
+				showToast(`Файл ${file.name} загружен и привязан (${detectedSensor})`, "success");
 			};
 
 			if (validation.format === "dicom") {

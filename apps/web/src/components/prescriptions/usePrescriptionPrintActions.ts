@@ -4,8 +4,10 @@
  */
 
 import { useCallback, useState } from "react";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { formatPatientPrescriptionMemo } from "./generator";
 import type { PrescriptionDrugItem } from "./PrescriptionPrintModal";
 import { printHtmlViaDetachedIframe } from "./prescriptionIframePrinter";
@@ -64,17 +66,18 @@ export function usePrescriptionPrintActions(p: PrescriptionPrintActionsParams) {
 		}));
 		const memoText = formatPatientPrescriptionMemo({
 			clinicName: p.clinic, clinicPhone: p.phone, patientName: p.patientName || "Пациент",
-			doctorName: p.docName, prescriptionDate: p.prescriptionDate || new Date().toISOString().slice(0, 10),
+			doctorName: p.docName, prescriptionDate: p.prescriptionDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 			medications: presets,
 		});
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(memoText).catch((err: unknown) => {
-				clientLogger.warn("[usePrescriptionPrintActions] Clipboard write failed", err);
-			});
-		}
-		setIsMemoCopied(true);
-		setTimeout(() => setIsMemoCopied(false), 2000);
-		showToast("Схема приёма лекарств скопирована для отправки пациенту в мессенджер", "success", 3000);
+		void copyToClinicClipboard(memoText).then((ok) => {
+			if (ok) {
+				setIsMemoCopied(true);
+				showToast("Схема приёма лекарств скопирована для отправки пациенту в мессенджер", "success", 3000);
+			} else {
+				clientLogger.warn("[usePrescriptionPrintActions] Clipboard copy failed");
+				showToast("Не удалось скопировать схему приёма лекарств", "warning", 3000);
+			}
+		});
 	}, [p]);
 
 	const handleInsertToDiary = useCallback((itemsToInsert?: PrescriptionDrugItem[]) => {

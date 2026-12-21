@@ -183,4 +183,28 @@ describe("MobileChairsideRadiologyViewer Decomposed Architecture & Ergonomics", 
 		assert.ok(html.includes("Иванов Иван Иванович"));
 		assert.ok(html.includes("Зуб #36"));
 	});
+
+	it("8. Hides 1.0x scale badge, bottom filter toolbar, and showcase button when patient has 0 studies", () => {
+		const emptyHtml = renderToString(
+			React.createElement(MobileChairsideRadiologyViewer, {
+				selectedImagingStudy: null,
+				activeImagingStudies: [],
+				activePatient: { id: "pat-empty", fullName: "Смирнова Екатерина Васильевна" },
+				onSelectStudy: () => {},
+				effectivePreviewUrl: null,
+				isPreviewLoading: false,
+				previewLoadError: false,
+				selectedStudyHasFile: false,
+				imagingKindLabels: {},
+				onCaptureCamera: () => {},
+				onPickFiles: () => {},
+			}),
+		);
+		assert.ok(emptyHtml.includes('data-testid="mobile-rvg-vector-placeholder"'));
+		assert.ok(emptyHtml.includes('data-testid="btn-mobile-attach-xray"'));
+		assert.equal(emptyHtml.includes('data-testid="mobile-scale-hud"'), false);
+		assert.equal(emptyHtml.includes('data-testid="mobile-radiology-thumb-bar"'), false);
+		assert.equal(emptyHtml.includes('data-testid="btn-open-mobile-showcase"'), false);
+		assert.equal(emptyHtml.includes("text-[10px]"), false);
+	});
 });

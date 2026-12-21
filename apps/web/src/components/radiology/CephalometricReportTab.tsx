@@ -201,10 +201,10 @@ export function CephalometricMeasurementsCategories({
 													? "Увеличен"
 													: m.status === "deviation_low"
 														? "Уменьшен"
-														: "Нет данных"
+														: "Не задано"
 											: missingKeys.length > 0
 												? `Ожидает: ${missingKeys.join(", ")}`
-												: "Нет данных"}
+												: "Нет точек"}
 									</span>
 								</div>
 							</div>

@@ -1,92 +1,97 @@
 /**
  * DENTE CRM — DIRECT RVG WORKSTATION APPLE HIG MOBILE TOUCH ERGONOMICS
- * Touch Target >= 44x44px, Natural Thumb Zone, Safe Area, 0px Drift. Mandate 8b (<=120 lines).
+ * Touch Target >= 44x44px, Natural Thumb Zone, Safe Area, 0px Overlap/Drift. Mandate 8b (<=120 lines).
  */
-@media (max-width: 768px) {
-	.rvg-close-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
-	.rvg-trigger-btn { min-height: 44px; height: 44px; padding: 0.5rem 1rem; border-radius: 0.5rem; }
-	.rvg-tool-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
-	.rvg-projection-btn { min-height: 44px; padding: 0.5rem 0.75rem; }
-	.rvg-action-btn-primary { min-height: 44px; height: 44px; padding: 0.5rem 1.25rem; border-radius: 0.5rem; }
-	.rvg-action-btn-secondary { min-height: 44px; height: 44px; padding: 0.5rem 1rem; border-radius: 0.5rem; }
+@media (max-width: 1280px) {
+	.rvg-badge-autotrigger { display: none; }
+	.rvg-sensor-model-chip { display: none; }
 }
 
 @media (max-width: 1024px) {
-	.rvg-capture-body { flex-direction: column; overflow-y: auto; overflow-x: clip; }
-	.rvg-controls-dock { width: 100%; max-width: 100%; border-left: none; border-top: 1px solid var(--line, #1e293b); }
-	.rvg-viewport-pane { min-height: 320px; }
+	.rvg-capture-body { flex-direction: column; flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: clip; padding-bottom: 1.5rem; }
+	.rvg-controls-dock { width: 100%; min-width: 0; max-width: 100%; border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.12); overflow-y: visible; padding-bottom: 2.5rem; }
+	.rvg-viewport-pane { flex: 0 0 auto; min-height: 260px; }
+}
+
+@media (max-width: 768px) {
+	.rvg-close-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+	.rvg-trigger-btn { min-height: 44px; height: 44px; padding: 0 0.875rem; border-radius: 0.75rem; }
+	.rvg-tool-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+	.rvg-projection-btn { min-height: 44px; padding: 0.5rem 0.75rem; }
+	.rvg-category-btn, .rvg-zone-btn { min-height: 44px; height: 44px; }
+	.rvg-action-btn-primary { min-height: 44px; height: 44px; padding: 0 1rem; border-radius: 0.75rem; }
+	.rvg-action-btn-secondary { min-height: 44px; height: 44px; padding: 0 0.875rem; border-radius: 0.75rem; }
+	.rvg-chip-btn { min-height: 44px; height: 44px; padding: 0 0.75rem; }
+	.rvg-fdi-quadrant { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem; padding: 0.375rem; overflow: visible; }
+	.rvg-fdi-quadrant--child { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+	.rvg-tooth-btn { width: 100%; min-width: 44px; height: 44px; min-height: 44px; font-size: 0.8125rem; border-radius: 0.5rem; }
+	.rvg-params-accordion-summary { min-height: 44px; }
 }
 
 @media (max-width: 640px) {
 	.rvg-capture-overlay {
-		position: fixed !important;
-		inset: 0 !important;
-		width: 100vw !important;
-		height: 100dvh !important;
-		max-height: 100dvh !important;
-		padding: 0 !important;
-		margin: 0 !important;
-		display: flex !important;
-		align-items: stretch !important;
-		justify-content: flex-start !important;
-		overflow: hidden !important;
+		position: fixed; inset: 0; width: 100vw;
+		height: 100dvh; max-height: 100dvh; padding: 0;
+		align-items: stretch; justify-content: flex-start; overflow: hidden;
 	}
 	.rvg-capture-modal {
-		width: 100vw !important;
-		height: 100dvh !important;
-		max-height: 100dvh !important;
-		border-radius: 0 !important;
-		border: none !important;
-		max-width: 100vw !important;
-		overflow-x: clip !important;
+		display: flex; flex-direction: column;
+		width: 100vw; height: 100dvh; max-height: 100dvh;
+		border-radius: 0; border: none; max-width: 100vw; overflow: hidden; overflow-x: clip;
 	}
 	.rvg-capture-header {
 		padding: max(0.5rem, env(safe-area-inset-top)) 0.75rem 0.5rem;
-		min-height: 48px; flex-wrap: wrap; gap: 0.375rem;
+		min-height: 56px; flex-wrap: nowrap; gap: 0.5rem; align-items: center;
 	}
-	.rvg-header-title-group { flex: 1 1 100%; min-width: 0; flex-shrink: 1; }
-	.rvg-header-titles { min-width: 0; flex: 1; }
-	.rvg-header-title { white-space: normal; flex-wrap: wrap; font-size: 0.875rem; }
-	.rvg-badge-autotrigger { font-size: 0.625rem; padding: 0.1rem 0.4rem; white-space: normal; }
-	.rvg-header-subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-	.rvg-sensor-status-banner {
-		width: 100%; flex-wrap: wrap !important; border-radius: 0.5rem; padding: 0.25rem 0.5rem; font-size: 0.6875rem;
-		white-space: normal !important; max-width: 100% !important;
+	.rvg-sensor-icon-box { width: 32px; height: 32px; }
+	.rvg-header-title-group { flex: 1 1 auto; min-width: 0; }
+	.rvg-header-title { font-size: 0.9375rem; white-space: nowrap; }
+	.rvg-header-subtitle {
+		font-size: 0.75rem; white-space: normal; overflow-wrap: anywhere;
+		display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+		overflow: hidden; text-overflow: clip; line-height: 1.25;
 	}
-	.rvg-status-badge {
-		white-space: normal !important;
+	/* Keep mobile header clean: title + [X]; sensor controls move into collapsed accordion */
+	.rvg-sensor-status-banner { display: none; }
+	.rvg-header-actions { width: auto; flex-shrink: 0; margin-left: 0; gap: 0; }
+	.rvg-header-actions .rvg-trigger-btn,
+	.rvg-header-actions [data-testid="rvg-upload-file-btn"] { display: none; }
+	.rvg-capture-body { position: relative; flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: clip; contain: layout paint; padding-bottom: 1rem; }
+	.rvg-viewport-pane { flex: 0 0 auto; min-height: 0; }
+	.rvg-viewport-top-toolbar { padding: 0.375rem 0.75rem; gap: 0.25rem; flex-wrap: nowrap; overflow-x: clip; }
+	.rvg-viewport-filters-slot { display: none; }
+	.rvg-toolbar-glass-cluster { width: 100%; max-width: 100%; flex-wrap: nowrap; justify-content: space-between; gap: 2px; padding: 4px 6px; }
+	.rvg-tool-btn--mobile-optional { display: none; }
+	.rvg-zoom-divider { display: none; }
+	.rvg-canvas-container { flex: 0 0 auto; min-height: 200px; padding: 0.25rem 0; }
+	.rvg-empty-sensor-state { padding: 0.75rem 1rem; }
+	.rvg-empty-sensor-state h3 { font-size: 0.9375rem; margin: 0 0 0.25rem 0; }
+	.rvg-empty-sensor-state p { font-size: 0.75rem; line-height: 1.35; margin: 0 0 0.625rem 0; }
+	.rvg-empty-btn-secondary, .rvg-empty-btn-demo { min-height: 44px; height: 44px; padding: 0 0.875rem; font-size: 0.8125rem; }
+	.rvg-hud-overlay { padding: 0.375rem 0.5rem; gap: 0.375rem; flex-wrap: wrap; }
+	.rvg-hud-card { font-size: 0.6875rem; }
+	.rvg-mobile-tools-accordion {
+		display: block; padding: 0.5rem 0.875rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+		background: #0d1418;
 	}
-	.rvg-header-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 0.375rem; }
-	.rvg-fdi-jaw-row { display: flex; flex-direction: column; gap: 0.375rem; }
+	.rvg-fdi-jaw-row { display: flex; flex-direction: column; gap: 0.5rem; }
 	.rvg-fdi-quadrant {
-		overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start;
-		-webkit-overflow-scrolling: touch; padding: 0.25rem; gap: 0.25rem;
+		display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem;
+		padding: 0.375rem; overflow: visible;
 	}
-	.rvg-tooth-btn { min-width: 36px; height: 38px; min-height: 38px; font-size: 0.75rem; border-radius: 0.375rem; flex-shrink: 0; }
-	.rvg-viewport-pane { min-height: 280px; }
-	.rvg-viewport-top-toolbar {
-		position: relative !important; top: auto !important; left: auto !important; right: auto !important;
-		padding: 0.25rem 0.5rem; overflow-x: auto; background: rgba(15, 23, 42, 0.95); pointer-events: auto !important;
+	.rvg-fdi-quadrant--child {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
 	}
-	.rvg-hud-overlay {
-		position: relative !important; bottom: auto !important; left: auto !important; right: auto !important;
-		padding: 0.25rem 0.5rem; gap: 0.25rem;
-	}
-	.rvg-empty-sensor-state { padding: 0.5rem !important; }
-	.rvg-empty-sensor-state h3 { font-size: 0.8125rem !important; line-height: 1.25 !important; margin: 0.25rem 0 !important; }
-	.rvg-empty-sensor-state p { font-size: 0.6875rem !important; line-height: 1.2 !important; margin: 0.25rem 0 !important; }
+	.rvg-tooth-btn { width: 100%; min-width: 44px; height: 44px; min-height: 44px; font-size: 0.8125rem; border-radius: 0.5rem; }
 	.rvg-capture-footer {
-		padding: 0.5rem 0.75rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-		gap: 0.375rem; flex-direction: column;
+		position: relative; z-index: 20; padding: 0.5rem 0.75rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+		gap: 0.375rem; flex-direction: column; align-items: stretch; flex-wrap: nowrap; flex-shrink: 0;
+		background: #0d1418;
 	}
-	.rvg-footer-actions-group {
-		width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem;
-	}
-	.rvg-action-btn-secondary {
-		width: 100%; min-height: 40px; height: 40px; font-size: 0.75rem; padding: 0.25rem 0.5rem;
-	}
-	.rvg-action-btn-primary {
-		grid-column: span 2; width: 100%; min-height: 48px; height: 48px; font-size: 0.875rem; order: 10;
-	}
-	.rvg-footer-left-info { width: 100%; text-align: center; justify-content: center; }
+	.rvg-footer-left-info { display: none; }
+	.rvg-footer-actions-group { width: 100%; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.rvg-footer-actions-group > .relative { flex: 1 1 calc(50% - 0.25rem); min-width: 0; }
+	.rvg-footer-actions-group > .relative > .rvg-action-btn-secondary { width: 100%; }
+	.rvg-action-btn-secondary { flex: 1 1 calc(50% - 0.25rem); min-width: 0; min-height: 44px; height: 44px; font-size: 0.8125rem; padding: 0 0.5rem; }
+	.rvg-action-btn-primary { flex: 1 1 100%; width: 100%; min-height: 44px; height: 44px; font-size: 0.9375rem; order: 10; }
 }

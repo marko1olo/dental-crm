@@ -36,6 +36,9 @@ export interface PolarRaySampleResult {
 	hasBoneSignal: boolean;
 	inFov: boolean;
 	peakHU: number;
+	isLowConfidence?: boolean | undefined;
+	confidenceScore?: number | undefined;
+	reasonRu?: string | undefined;
 }
 
 function clampVal(v: number, min: number, max: number): number {
@@ -311,13 +314,27 @@ export function rayTraceRidgeRadiusDetailed(
 	}
 
 	if (inFovSamples < 4 || maxHU < ridgeFloorHu) {
+		const reasonRu =
+			inFovSamples < 4
+				? "Луч выходит за пределы поля КТ"
+				: "Вдоль луча не найдена костная ткань";
 		return {
 			radius: Math.min(maxR, defaultR),
 			hasBoneSignal: false,
 			inFov: inFovSamples >= 4,
 			peakHU: maxHU,
+			isLowConfidence: true,
+			confidenceScore: 0,
+			reasonRu,
 		};
 	}
+
+	// Edge front_fade confidence penalty when ray only barely grazes the FOV or barely exceeds ridge floor
+	const fovCoverage = clampVal(inFovSamples / Math.max(8, (maxR - minR) * 0.6), 0, 1);
+	const snrScore = clampVal((maxHU - ridgeFloorHu) / Math.max(300, ridgeFloorHu * 1.5), 0, 1);
+	const confidenceScore = Number(clampVal(fovCoverage * 0.45 + snrScore * 0.55, 0, 1).toFixed(3));
+	const isLowConfidence = confidenceScore < 0.35;
+	const lowConfidenceReason = isLowConfidence ? "Низкая достоверность на границе поля КТ" : undefined;
 
 	// Use adaptive cortical/trabecular threshold anchored around 55% of ray peak
 	const rayThresh = Math.max(ridgeFloorHu, Math.min(950, maxHU * 0.55));
@@ -358,6 +375,9 @@ export function rayTraceRidgeRadiusDetailed(
 			hasBoneSignal: true,
 			inFov: true,
 			peakHU: maxHU,
+			isLowConfidence,
+			confidenceScore,
+			...(lowConfidenceReason !== undefined ? { reasonRu: lowConfidenceReason } : {}),
 		};
 	}
 
@@ -374,6 +394,9 @@ export function rayTraceRidgeRadiusDetailed(
 		hasBoneSignal: true,
 		inFov: true,
 		peakHU: maxHU,
+		isLowConfidence,
+		confidenceScore,
+		...(lowConfidenceReason !== undefined ? { reasonRu: lowConfidenceReason } : {}),
 	};
 }
 

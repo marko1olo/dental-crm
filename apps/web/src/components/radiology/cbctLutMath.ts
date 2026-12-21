@@ -93,6 +93,19 @@ export interface ClinicalRadiologyPreset {
 
 export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 	{
+		id: "full_range",
+		label: "Весь диапазон",
+		shortLabel: "Весь диапазон",
+		windowWidth: 4000,
+		windowLevel: 1000,
+		slabThicknessMm: 0.5,
+		slabMode: "single",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "ray_sum",
+		descriptionRu: "Полный диапазон плотностей от воздуха до плотной эмали (-1000..+3000 HU)",
+		testId: "cbct-preset-full-range",
+	},
+	{
 		id: "teeth",
 		label: "Зубы",
 		shortLabel: "Зубы",
@@ -156,6 +169,32 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		panoProjectionMode: "average",
 		descriptionRu: "Мягкие ткани, профиль слизистой и дыхательные пути",
 		testId: "cbct-preset-soft",
+	},
+	{
+		id: "airway",
+		label: "Дых. пути",
+		shortLabel: "Дых. пути",
+		windowWidth: 1000,
+		windowLevel: -500,
+		slabThicknessMm: 1.5,
+		slabMode: "average",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "average",
+		descriptionRu: "Дыхательные пути, глотка и воздушные пространства (-1000..0 HU)",
+		testId: "cbct-preset-airway",
+	},
+	{
+		id: "metal",
+		label: "Металл",
+		shortLabel: "Металл",
+		windowWidth: 2500,
+		windowLevel: 2750,
+		slabThicknessMm: 0.5,
+		slabMode: "single",
+		panoThicknessMm: 12.0,
+		panoProjectionMode: "ray_sum",
+		descriptionRu: "Имплантаты, коронки и штифты без засвета (+1500..+4000 HU)",
+		testId: "cbct-preset-metal",
 	},
 	{
 		id: "mip",
@@ -480,11 +519,14 @@ export {
 } from "./cbctColorizeFilter";
 
 export type CbctSettingsDefaultPresetId =
+	| "full_range"
 	| "teeth"
 	| "bone"
 	| "endo"
 	| "sinus"
 	| "soft"
+	| "airway"
+	| "metal"
 	| "mip"
 	| "standard";
 
@@ -544,11 +586,14 @@ function resolveValidCrossSectionStep(val: unknown): CbctSettingsCrossSectionSte
 
 function resolveValidPreset(val: unknown): CbctSettingsDefaultPresetId {
 	if (
+		val === "full_range" ||
 		val === "teeth" ||
 		val === "bone" ||
 		val === "endo" ||
 		val === "sinus" ||
 		val === "soft" ||
+		val === "airway" ||
+		val === "metal" ||
 		val === "mip" ||
 		val === "standard"
 	) {

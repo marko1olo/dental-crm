@@ -164,8 +164,8 @@ export const PROJECTION_TYPES: Array<{
 	},
 	{
 		id: "bitewing",
-		label: "Интерпроксимальный (Bite-wing)",
-		shortLabel: "Bite-wing",
+		label: "Прикусной",
+		shortLabel: "Прикусной",
 		description: "",
 		typicalExposureSec: 0.09,
 	},

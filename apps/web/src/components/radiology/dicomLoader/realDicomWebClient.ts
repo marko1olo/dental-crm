@@ -2,11 +2,19 @@
  * realDicomWebClient.ts — Загрузка серий КЛКТ из PACS через DICOMweb WADO-RS (Мандат 8b).
  */
 
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { CbctWorkerBridge } from "../mpr/cbctWorkerBridge";
 import type { DicomStreamingUploadTarget, DicomVolumeIngestionOptions } from "./realDicomTypes";
+import {
+	createDicomAbortError,
+	formatLoadedMegabytesRu,
+	readResponseArrayBufferWithProgress,
+	resolveAdaptiveDicomConcurrency,
+	throwIfDicomAborted,
+} from "./realDicomTypes";
 import { buildVolumeFromDicomBuffers } from "./realDicomVoxelIngestion";
 
 function getViteApiUrl(): string {
@@ -43,20 +51,30 @@ export async function buildVolumeFromDicomweb(
 		enableProgressiveLOD?: boolean;
 		gpuUploadTarget?: DicomStreamingUploadTarget | null;
 		concurrency?: number;
+		signal?: AbortSignal | undefined;
+		fetchFn?: typeof fetch | undefined;
+		skipCorruptSlices?: boolean | undefined;
 	},
 ): Promise<CbctVoxelVolume> {
 	const onProgress = options?.onProgress;
-	onProgress?.(5, "Запрос метаданных серии из PACS WADO-RS...");
+	const callerSignal = options?.signal;
+	const fetchImpl = options?.fetchFn ?? fetch;
+	throwIfDicomAborted(callerSignal);
+
+	onProgress?.(5, "Читаем данные исследования…");
 	const apiBase = (options?.baseUrl ?? getViteApiUrl()).replace(/\/+$/, "");
 	const defaultAuth = getDenteAuthHeaders();
 	const headers: Record<string, string> = { ...defaultAuth, ...(options?.headers ?? {}) };
 
 	const metaUrl = `${apiBase}/api/dicomweb/studies/${encodeURIComponent(studyUid)}/series/${encodeURIComponent(seriesUid)}/metadata`;
-	const metaRes = await fetch(metaUrl, { headers: { Accept: "application/dicom+json", ...headers } });
-	if (!metaRes.ok) throw new Error(`PACS WADO-RS metadata request failed: HTTP ${metaRes.status}`);
+	const metaRes = await fetchImpl(metaUrl, {
+		headers: { Accept: "application/dicom+json", ...headers },
+		...(callerSignal ? { signal: callerSignal } : {}),
+	});
+	if (!metaRes.ok) throw new Error(`Не удалось получить данные исследования (HTTP ${metaRes.status})`);
 
-	const rawMetaJson: unknown = await metaRes.json();
-	if (!Array.isArray(rawMetaJson) || rawMetaJson.length === 0) throw new Error("В серии PACS не найдено снимков DICOM");
+	const rawMetaJson: unknown = unwrapApiEnvelope(await metaRes.json());
+	if (!Array.isArray(rawMetaJson) || rawMetaJson.length === 0) throw new Error("В исследовании не найдено снимков КЛКТ");
 
 	const validEntries: Array<{ sopUid: string; index: number }> = [];
 	for (let i = 0; i < rawMetaJson.length; i++) {
@@ -71,38 +89,107 @@ export async function buildVolumeFromDicomweb(
 			validEntries.push({ sopUid: sopUidCandidate, index: i });
 		}
 	}
-	if (validEntries.length === 0) throw new Error("В серии PACS не найдено снимков DICOM");
+	if (validEntries.length === 0) throw new Error("В исследовании не найдено снимков КЛКТ");
 
 	const total = validEntries.length;
-	const concurrency = options?.concurrency && options.concurrency > 0 ? options.concurrency : 8;
-	const items: Array<{ buffer: ArrayBuffer; fileName: string }> = new Array(total);
-	let downloadedCount = 0;
+	const concurrency = resolveAdaptiveDicomConcurrency(options?.concurrency);
+	const items: Array<{ buffer: ArrayBuffer; fileName: string } | undefined> = new Array(total);
+	let completedCount = 0;
+	let loadedSuccessCount = 0;
+	let failedCount = 0;
 	let currentIndex = 0;
+	let lastProgressUiMs = 0;
+
+	const poolController = new AbortController();
+	const abortPool = () => poolController.abort(createDicomAbortError());
+	callerSignal?.addEventListener("abort", abortPool, { once: true });
 
 	const workerCount = Math.min(concurrency, total);
 	const workers = Array.from({ length: workerCount }, async () => {
-		while (currentIndex < total) {
+		while (true) {
+			throwIfDicomAborted(poolController.signal);
 			const taskIndex = currentIndex++;
+			if (taskIndex >= total) return;
 			const entry = validEntries[taskIndex];
 			if (!entry) continue;
 			const frameUrl = `${apiBase}/api/dicomweb/studies/${encodeURIComponent(studyUid)}/series/${encodeURIComponent(seriesUid)}/instances/${encodeURIComponent(entry.sopUid)}`;
-			const frameRes = await fetch(frameUrl, { headers: { Accept: "application/dicom", ...headers } });
-			if (!frameRes.ok) throw new Error(`PACS download failed (${entry.sopUid}): HTTP ${frameRes.status}`);
-			items[taskIndex] = { buffer: await frameRes.arrayBuffer(), fileName: `${entry.sopUid}.dcm` };
-			downloadedCount++;
-			if (downloadedCount % 5 === 0 || downloadedCount === total) {
-				onProgress?.(10 + Math.round((downloadedCount / total) * 35), `Загрузка DICOM кадров (${downloadedCount}/${total})...`);
+			try {
+				const frameRes = await fetchImpl(frameUrl, {
+					headers: { Accept: "application/dicom", ...headers },
+					signal: poolController.signal,
+				});
+				if (!frameRes.ok) {
+					throw new Error(`Ошибка загрузки среза (${entry.sopUid}): HTTP ${frameRes.status}`);
+				}
+				const buf = await readResponseArrayBufferWithProgress(frameRes, {
+					signal: poolController.signal,
+					...(total === 1
+						? {
+								onBytesProgress: (loadedBytes, totalBytes) => {
+									if (totalBytes && totalBytes > 0) {
+										const pct = 10 + Math.round((loadedBytes / totalBytes) * 35);
+										onProgress?.(pct, `Загружаем снимок: ${pct}% (${formatLoadedMegabytesRu(loadedBytes)})`);
+									} else {
+										onProgress?.(0, `Загружаем снимок: ${formatLoadedMegabytesRu(loadedBytes)}…`);
+									}
+								},
+						  }
+						: {}),
+				});
+				items[taskIndex] = { buffer: buf, fileName: `${entry.sopUid}.dcm` };
+				loadedSuccessCount++;
+			} catch (sliceErr: unknown) {
+				if (poolController.signal.aborted || (sliceErr instanceof Error && sliceErr.name === "AbortError")) {
+					throw sliceErr;
+				}
+				if (options?.skipCorruptSlices) {
+					failedCount++;
+					clientLogger.warn("[realDicomWebClient] Slice download failed and skipped", sliceErr, {
+						sopUid: entry.sopUid,
+					});
+				} else {
+					abortPool();
+					throw sliceErr;
+				}
+			} finally {
+				completedCount++;
+			}
+
+			if (total > 1) {
+				const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+				if (nowMs - lastProgressUiMs >= 60 || completedCount === total || total <= 32) {
+					lastProgressUiMs = nowMs;
+					const pct = 10 + Math.round((completedCount / total) * 35);
+					onProgress?.(pct, `Загружаем срезы: ${completedCount} из ${total} · ${pct}%`);
+				}
 			}
 		}
 	});
 
-	await Promise.all(workers);
+	try {
+		await Promise.all(workers);
+	} finally {
+		callerSignal?.removeEventListener("abort", abortPool);
+	}
+
+	const readyItems = items.filter((item): item is { buffer: ArrayBuffer; fileName: string } => item !== undefined);
+	if (readyItems.length === 0) {
+		throw new Error(
+			failedCount > 0
+				? "Не удалось загрузить ни одного среза КЛКТ — проверьте соединение с сервером."
+				: "В исследовании не найдено снимков КЛКТ",
+		);
+	}
+
 	const ingestionOptions: DicomVolumeIngestionOptions = {
-		onProgress,
+		onProgress: onProgress
+			? (subPct, msg) => onProgress(45 + Math.round(subPct * 0.55), msg)
+			: undefined,
 		onProgressiveVolumeReady: options?.onProgressiveVolumeReady,
 		workerBridge: options?.workerBridge,
 		enableProgressiveLOD: options?.enableProgressiveLOD,
 		gpuUploadTarget: options?.gpuUploadTarget,
+		...(callerSignal ? { signal: callerSignal } : {}),
 	};
-	return buildVolumeFromDicomBuffers(items, ingestionOptions);
+	return buildVolumeFromDicomBuffers(readyItems, ingestionOptions);
 }

@@ -4,9 +4,68 @@
  */
 
 import React, { useMemo } from "react";
-import { type CbctViewportType, getViewportOrientationLabels } from "./cbctMprMath";
+import { type CbctViewportType, type ViewportOrientationLabels, getViewportOrientationLabels } from "./cbctMprMath";
 import { OrientationCube3D } from "./hud/OrientationCube3D";
 import { ViewportTopRightControls } from "./hud/ViewportTopRightControls";
+
+export interface CbctViewportOrientationLabelsProps {
+	readonly viewportType: CbctViewportType;
+	readonly labels?: ViewportOrientationLabels | undefined;
+}
+
+/**
+ * Renders the 4 radiological anatomical orientation letters (A/P/R/L, S/I/R/L, S/I/A/P, S/I/B/L)
+ * pinned cleanly to viewport edges without duplicating headers, cubes, or corner controls.
+ */
+export const CbctViewportOrientationLabels: React.FC<CbctViewportOrientationLabelsProps> = ({
+	viewportType,
+	labels: providedLabels,
+}) => {
+	const labels = useMemo(
+		() => providedLabels ?? getViewportOrientationLabels(viewportType),
+		[providedLabels, viewportType],
+	);
+	const leftOffsetClass = viewportType === "panoramic" ? "left-8" : "left-2.5";
+	const badgeClass =
+		"font-mono font-bold text-[11px] leading-none text-zinc-100 bg-slate-950/70 px-1.5 py-0.5 rounded drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none select-none";
+
+	return (
+		<div
+			className="absolute inset-0 pointer-events-none z-20 select-none"
+			data-testid={`cbct-viewport-orientation-${viewportType}`}
+			aria-hidden="true"
+		>
+			<div
+				className={`absolute top-2.5 left-1/2 -translate-x-1/2 ${badgeClass}`}
+				title={labels.topTooltipRu}
+				data-testid={`cbct-orient-${viewportType}-top`}
+			>
+				{labels.top}
+			</div>
+			<div
+				className={`absolute bottom-2.5 left-1/2 -translate-x-1/2 ${badgeClass}`}
+				title={labels.bottomTooltipRu}
+				data-testid={`cbct-orient-${viewportType}-bottom`}
+			>
+				{labels.bottom}
+			</div>
+			<div
+				className={`absolute ${leftOffsetClass} top-1/2 -translate-y-1/2 ${badgeClass}`}
+				title={labels.leftTooltipRu}
+				data-testid={`cbct-orient-${viewportType}-left`}
+			>
+				{labels.left}
+			</div>
+			<div
+				className={`absolute right-2.5 top-1/2 -translate-y-1/2 ${badgeClass}`}
+				title={labels.rightTooltipRu}
+				data-testid={`cbct-orient-${viewportType}-right`}
+			>
+				{labels.right}
+			</div>
+		</div>
+	);
+};
 
 export interface CbctViewportHudProps {
 	readonly viewportType: CbctViewportType;
@@ -69,7 +128,9 @@ export const CbctViewportHud: React.FC<CbctViewportHudProps> = ({
 						</span>
 					)}
 					{viewportType !== "panoramic" && slabMode !== "single" && slabThicknessMm > 1 && (
-						<span className="text-[11px] font-mono font-semibold pl-0.5" style={{ color: labels.planeColor }}>MIP {slabThicknessMm} мм</span>
+						<span className="text-[11px] font-mono font-semibold pl-0.5" style={{ color: labels.planeColor }}>
+							{slabMode === "sum" ? "Сумма" : slabMode === "minip" ? "MinIP" : slabMode === "average" ? "Средн." : "MIP"} {slabThicknessMm} мм
+						</span>
 					)}
 				</div>
 			</div>
@@ -82,10 +143,7 @@ export const CbctViewportHud: React.FC<CbctViewportHudProps> = ({
 			/>
 
 			{/* 3. FOUR ANATOMICAL DIRECTION INDICATORS */}
-			<div className="absolute top-2 left-1/2 -translate-x-1/2 font-mono font-bold text-[11px] text-zinc-400/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none z-10 select-none" title={labels.topTooltipRu}>{labels.top}</div>
-			<div className="absolute bottom-2 left-1/2 -translate-x-1/2 font-mono font-bold text-[11px] text-zinc-400/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none z-10 select-none" title={labels.bottomTooltipRu}>{labels.bottom}</div>
-			<div className={`absolute ${viewportType === "panoramic" ? "left-8" : "left-2"} top-1/2 -translate-y-1/2 font-mono font-bold text-[11px] text-zinc-400/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none z-10 select-none`} title={labels.leftTooltipRu}>{labels.left}</div>
-			<div className="absolute right-2 top-1/2 -translate-y-1/2 font-mono font-bold text-[11px] text-zinc-400/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] pointer-events-none z-10 select-none" title={labels.rightTooltipRu}>{labels.right}</div>
+			<CbctViewportOrientationLabels viewportType={viewportType} labels={labels} />
 
 			{/* 4. BOTTOM-RIGHT 3D ORIENTATION COMPASS & TELEMETRY */}
 			<div className="absolute bottom-2 right-2 pointer-events-none z-20 flex items-end gap-1.5 select-none">

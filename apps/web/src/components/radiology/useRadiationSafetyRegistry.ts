@@ -2,8 +2,12 @@ import {
 	calculateAnnualRadiationDose,
 	DEFAULT_EFFECTIVE_DOSES_MSV,
 	type DentalRadiologyStudyType,
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
+import { useAppStore } from "../../store/appStore.js";
 import type { RadiationSafetyRecord } from "./radiationSafetyTypes.js";
 import { readOptionalStringProp } from "../../utils/typeGuards.js";
 import { fetchImagingStudiesApi } from "../../services/imagingApi.js";
@@ -13,7 +17,12 @@ export function useRadiationSafetyRegistry(
 	initialRecords: RadiationSafetyRecord[] = [],
 	patientId?: string | undefined,
 ) {
-	const currentYear = new Date().getFullYear();
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
+	const currentYear = Number(todayYmd.slice(0, 4));
 	const [records, setRecords] = useState<RadiationSafetyRecord[]>(() => initialRecords);
 	const doseAssessment = useMemo(
 		() => calculateAnnualRadiationDose(records, currentYear),
@@ -62,7 +71,10 @@ export function useRadiationSafetyRegistry(
 						const sourceName = readOptionalStringProp(s, "sourceName");
 						return {
 							id: s.id || crypto.randomUUID(),
-							studyDate: typeof s.capturedAt === "string" ? s.capturedAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
+							studyDate:
+								typeof s.capturedAt === "string"
+									? formatDateKeyInTimeZone(s.capturedAt, resolvedTz) || todayYmd
+									: todayYmd,
 							studyType,
 							anatomicalArea: region || (toothCodeStr ? `Зуб #${toothCodeStr}` : "Челюстно-лицевая область"),
 							apparatusName: sourceName || "Цифровой аппарат DENTE",
@@ -91,14 +103,14 @@ export function useRadiationSafetyRegistry(
 			active = false;
 			controller.abort();
 		};
-	}, [patientId]);
+	}, [patientId, resolvedTz, todayYmd]);
 
 	const handleAddStudy = (type: DentalRadiologyStudyType, area: string) => {
 		const standardMsv = DEFAULT_EFFECTIVE_DOSES_MSV[type] ?? 0.003;
 		setRecords((prev) => [
 			{
 				id: `dose-${Date.now()}`,
-				studyDate: new Date().toISOString().slice(0, 10),
+				studyDate: todayYmd,
 				studyType: type,
 				anatomicalArea: area,
 				apparatusName: "Цифровой радиовизиограф",

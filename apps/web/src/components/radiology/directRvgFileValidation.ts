@@ -15,6 +15,7 @@ export {
 	createDicomSecondaryCaptureFile,
 	triggerBinaryDownload,
 };
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { parseDicomSliceHeader } from "./realDicomVolumeLoader";
 import type { RadiologyStudy } from "./types";
@@ -356,7 +357,7 @@ export function exportDirectRvgImageOrDicom({
 	if (dicomBytes && dicomBytes.length > 0) {
 		triggerBinaryDownload(dicomBytes, exportInfo.filename, exportInfo.mimeType);
 		showToast(
-			`Файл цифрового снимка DICOM Part 10 (.dcm) для зуба ${selectedTeeth.join(", ")} успешно экспортирован`,
+			`Файл цифрового снимка DICOM Part 10 (.dcm) для зуба ${selectedTeeth.join(", ")} экспортирован`,
 			"success",
 		);
 	} else {
@@ -368,7 +369,7 @@ export function exportDirectRvgImageOrDicom({
 		document.body.removeChild(link);
 		const extLabel = exportInfo.filename.split(".").pop()?.toUpperCase() || "IMAGE";
 		showToast(
-			`Файл цифрового снимка (${extLabel}) для зуба ${selectedTeeth.join(", ")} успешно экспортирован`,
+			`Файл цифрового снимка (${extLabel}) для зуба ${selectedTeeth.join(", ")} экспортирован`,
 			"success",
 		);
 	}
@@ -475,7 +476,7 @@ export async function persistRvgScanToServer({
 
 		let data: unknown = {};
 		try {
-			data = await response.json();
+			data = unwrapApiEnvelope(await response.json());
 		} catch (parseErr) {
 			clientLogger.warn("[directRvgFileValidation] Failed to parse response JSON:", parseErr);
 		}

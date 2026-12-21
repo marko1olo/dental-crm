@@ -18,7 +18,7 @@ interface CbctV33dGuideSubpanelProps {
 	readonly studyId?: string | undefined;
 	readonly studyTitle: string;
 	readonly patientId?: string | undefined;
-	readonly boneClass: "D1" | "D2" | "D3" | "D4";
+	readonly boneClass?: "D1" | "D2" | "D3" | "D4" | undefined;
 	readonly multiImplantPlanId?: string | undefined;
 	readonly stlRegistrationId?: string | undefined;
 	readonly registrationMatrix4x4?: readonly number[] | undefined;

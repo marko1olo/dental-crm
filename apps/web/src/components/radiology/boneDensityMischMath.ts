@@ -12,7 +12,7 @@
  * 1. 3-Zone HU sampling (Coronal crest 20%, Trabecular core 60%, Apical engagement 20%).
  * 2. Specialized drilling sequence rules (Under-drilling for D4, Cortical Tap for D1).
  * 3. Primary stability ISQ prediction & immediate loading eligibility.
- * 4. Form 043/u surgery diary clinical text formatting.
+ * 4. Medical record surgery diary clinical text formatting.
  */
 
 export type MischBoneClass = "D1" | "D2" | "D3" | "D4" | "D5" | "unmeasured";
@@ -66,6 +66,14 @@ export interface ImplantSiteDrillingStep {
 
 // ─── MISCH THRESHOLD CONSTANTS ───────────────────────────────────────────────
 
+export const MISCH_EXPECTED_TORQUE_NCM = {
+	D1: 50,
+	D2: 40,
+	D3: 30,
+	D4: 20,
+	D5: 15,
+} as const;
+
 export const MISCH_HU_THRESHOLDS = {
 	D1_MIN: 1250,
 	D2_MIN: 850,
@@ -118,15 +126,15 @@ export function analyzeMischBoneQuality(
 			anatomicalLocationRu: "Не определено без томограммы",
 			tactileFeelRu: "Оценка плотности кости по КЛКТ не проводилась",
 			vascularityLevel: "moderate",
-			recommendedDrillingRpm: "Стандартный протокол производителя (800–1000 RPM)",
+			recommendedDrillingRpm: "Плотность не измерялась (загрузите КЛКТ)",
 			underdrillingRecommended: false,
 			underdrillingMm: 0,
 			corticalTapRequired: false,
 			countersinkRequired: false,
-			estimatedInsertionTorqueNcm: { minNcm: 30, maxNcm: 40, expectedNcm: 35 },
-			estimatedIsqScore: { minIsq: 65, maxIsq: 75, expectedIsq: 70 },
+			estimatedInsertionTorqueNcm: { minNcm: 0, maxNcm: 0, expectedNcm: 0 },
+			estimatedIsqScore: { minIsq: 0, maxIsq: 0, expectedIsq: 0 },
 			isImmediateLoadingEligible: false,
-			healingPeriodWeeks: 12,
+			healingPeriodWeeks: 0,
 			clinicalDrillingRecommendation: "Плотность не измерена (требуется КЛКТ для выбора протокола сверления)",
 			finalDrillDiameterMm: Math.max(2.0, Number((implantDiameterMm - 0.2).toFixed(1))),
 			clinicalAdvice: [
@@ -150,11 +158,11 @@ export function analyzeMischBoneQuality(
 				underdrillingMm: 0,
 				corticalTapRequired: true,
 				countersinkRequired: true,
-				estimatedInsertionTorqueNcm: { minNcm: 45, maxNcm: 65, expectedNcm: 50 },
+				estimatedInsertionTorqueNcm: { minNcm: 45, maxNcm: 65, expectedNcm: MISCH_EXPECTED_TORQUE_NCM.D1 },
 				estimatedIsqScore: { minIsq: 75, maxIsq: 85, expectedIsq: 80 },
 				isImmediateLoadingEligible: true,
 				healingPeriodWeeks: 12,
-				clinicalDrillingRecommendation: `D1 (> 1250 HU): кортикальный метчик (Bone Tap) Ø${implantDiameterMm.toFixed(1)} мм, пониженные обороты (400–600 RPM), торк 50 Н·см`,
+				clinicalDrillingRecommendation: formatMischDrillingRecommendation("D1", implantDiameterMm),
 				finalDrillDiameterMm: implantDiameterMm,
 				clinicalAdvice: [
 					"Обязательно использование кортикального метчика (Bone Tap) на всю длину имплантата во избежание микропереломов и заклинивания.",
@@ -176,11 +184,11 @@ export function analyzeMischBoneQuality(
 				underdrillingMm: 0,
 				corticalTapRequired: sampling.coronalCrestalHU > 1200,
 				countersinkRequired: true,
-				estimatedInsertionTorqueNcm: { minNcm: 35, maxNcm: 45, expectedNcm: 40 },
+				estimatedInsertionTorqueNcm: { minNcm: 35, maxNcm: 45, expectedNcm: MISCH_EXPECTED_TORQUE_NCM.D2 },
 				estimatedIsqScore: { minIsq: 70, maxIsq: 80, expectedIsq: 75 },
 				isImmediateLoadingEligible: true,
 				healingPeriodWeeks: 10,
-				clinicalDrillingRecommendation: `D2 (850–1250 HU): стандартное препарирование, финальная фреза Ø ${finalDrill.toFixed(1)} мм, торк 40 Н·см`,
+				clinicalDrillingRecommendation: formatMischDrillingRecommendation("D2", implantDiameterMm),
 				finalDrillDiameterMm: finalDrill,
 				clinicalAdvice: [
 					"Золотой стандарт для дентальной имплантации: идеальный баланс механической фиксации и микрососудистого русла.",
@@ -203,11 +211,11 @@ export function analyzeMischBoneQuality(
 				underdrillingMm: 0,
 				corticalTapRequired: false,
 				countersinkRequired: false,
-				estimatedInsertionTorqueNcm: { minNcm: 25, maxNcm: 35, expectedNcm: 30 },
+				estimatedInsertionTorqueNcm: { minNcm: 25, maxNcm: 35, expectedNcm: MISCH_EXPECTED_TORQUE_NCM.D3 },
 				estimatedIsqScore: { minIsq: 62, maxIsq: 72, expectedIsq: 67 },
 				isImmediateLoadingEligible: false,
 				healingPeriodWeeks: 12,
-				clinicalDrillingRecommendation: `D3 (350–850 HU): стандартное препарирование, финальная фреза Ø ${finalDrill.toFixed(1)} мм, торк 35 Н·см`,
+				clinicalDrillingRecommendation: formatMischDrillingRecommendation("D3", implantDiameterMm),
 				finalDrillDiameterMm: finalDrill,
 				clinicalAdvice: [
 					"Рекомендуется щадящее сверление без кортикального метчика.",
@@ -231,11 +239,11 @@ export function analyzeMischBoneQuality(
 				underdrillingMm: underStepMm,
 				corticalTapRequired: false,
 				countersinkRequired: false,
-				estimatedInsertionTorqueNcm: { minNcm: 15, maxNcm: 25, expectedNcm: 20 },
+				estimatedInsertionTorqueNcm: { minNcm: 15, maxNcm: 25, expectedNcm: MISCH_EXPECTED_TORQUE_NCM.D4 },
 				estimatedIsqScore: { minIsq: 50, maxIsq: 62, expectedIsq: 56 },
 				isImmediateLoadingEligible: false,
 				healingPeriodWeeks: 16,
-				clinicalDrillingRecommendation: `D4 (< 350 HU): бикортикальная фиксация, недопрепарирование ложа на 1 шаг (финальная фреза Ø ${finalDrill.toFixed(1)} мм), торк 20–25 Н·см`,
+				clinicalDrillingRecommendation: formatMischDrillingRecommendation("D4", implantDiameterMm),
 				finalDrillDiameterMm: finalDrill,
 				clinicalAdvice: [
 					"Недопрепарирование (Under-Drilling): завершайте сверление на 1-2 шага меньше номинального диаметра имплантата.",
@@ -259,11 +267,11 @@ export function analyzeMischBoneQuality(
 				underdrillingMm: 1.2,
 				corticalTapRequired: false,
 				countersinkRequired: false,
-				estimatedInsertionTorqueNcm: { minNcm: 10, maxNcm: 20, expectedNcm: 15 },
+				estimatedInsertionTorqueNcm: { minNcm: 10, maxNcm: 20, expectedNcm: MISCH_EXPECTED_TORQUE_NCM.D5 },
 				estimatedIsqScore: { minIsq: 40, maxIsq: 52, expectedIsq: 46 },
 				isImmediateLoadingEligible: false,
 				healingPeriodWeeks: 24,
-				clinicalDrillingRecommendation: `D5 (< 150 HU): выраженный дефицит, бикортикальная фиксация, недопрепарирование ложа на 1.2 мм, остеотомы (конденсация)`,
+				clinicalDrillingRecommendation: formatMischDrillingRecommendation("D5", implantDiameterMm),
 				finalDrillDiameterMm: finalDrill,
 				clinicalAdvice: [
 					"Необходима предварительная костная пластика (GBR/НКР) или применение имплантатов с прогрессивным шагом резьбы (BLX / NobelActive).",
@@ -283,18 +291,20 @@ export function formatMischDrillingRecommendation(
 	mischClass: MischBoneClass,
 	implantDiameterMm = 4.0,
 ): string {
+	const standardFinalDrill = Math.max(2.0, Number((implantDiameterMm - 0.2).toFixed(1)));
 	const underStepMm = implantDiameterMm >= 4.0 ? 0.8 : 0.5;
+	const softBoneFinalDrill = Math.max(2.0, Number((implantDiameterMm - underStepMm).toFixed(1)));
 	switch (mischClass) {
 		case "D1":
-			return `D1 (> 1250 HU): кортикальный метчик (Bone Tap) Ø${implantDiameterMm.toFixed(1)} мм, пониженные обороты (400–600 RPM), торк 50 Н·см`;
+			return `D1 (> 1250 HU): кортикальный метчик (Bone Tap) Ø${implantDiameterMm.toFixed(1)} мм, пониженные обороты (400–600 RPM), торк ${MISCH_EXPECTED_TORQUE_NCM.D1} Н·см`;
 		case "D2":
-			return `D2 (850–1250 HU): стандартное препарирование, финальная фреза Ø ${(implantDiameterMm - 0.2).toFixed(1)} мм, торк 40 Н·см`;
+			return `D2 (850–1250 HU): стандартное препарирование, финальная фреза Ø ${standardFinalDrill.toFixed(1)} мм, торк ${MISCH_EXPECTED_TORQUE_NCM.D2} Н·см`;
 		case "D3":
-			return `D3 (350–850 HU): стандартное препарирование, финальная фреза Ø ${(implantDiameterMm - 0.2).toFixed(1)} мм, торк 35 Н·см`;
+			return `D3 (350–850 HU): стандартное препарирование, финальная фреза Ø ${standardFinalDrill.toFixed(1)} мм, торк ${MISCH_EXPECTED_TORQUE_NCM.D3} Н·см`;
 		case "D4":
-			return `D4 (< 350 HU): бикортикальная фиксация, недопрепарирование ложа на 1 шаг (финальная фреза Ø ${(implantDiameterMm - underStepMm).toFixed(1)} мм), торк 20–25 Н·см`;
+			return `D4 (< 350 HU): бикортикальная фиксация, недопрепарирование ложа на 1 шаг (финальная фреза Ø ${softBoneFinalDrill.toFixed(1)} мм), торк ${MISCH_EXPECTED_TORQUE_NCM.D4} Н·см`;
 		case "D5":
-			return `D5 (< 150 HU): выраженный дефицит, бикортикальная фиксация, недопрепарирование ложа на 1.2 мм, остеотомы (конденсация)`;
+			return `D5 (< 150 HU): выраженный дефицит, бикортикальная фиксация, недопрепарирование ложа на 1.2 мм, остеотомы (конденсация), торк ${MISCH_EXPECTED_TORQUE_NCM.D5} Н·см`;
 		default:
 			return "Плотность не измерена (требуется КЛКТ для расчета протокола сверления)";
 	}

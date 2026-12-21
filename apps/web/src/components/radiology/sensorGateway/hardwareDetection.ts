@@ -6,12 +6,30 @@
  * Honest status: isDetected: false when physical hardware is not present.
  */
 
-import type { SensorDetectionResult, SensorConnectionStatus } from "./types";
+import type {
+	SensorConnectionStatus,
+	SensorDetectionResult,
+	SensorIntakeProtocol,
+} from "./types";
 import { UNIVERSAL_SENSOR_CATALOG } from "./sensorCatalogs";
 import { lookupSensorByUsbVidPid, NON_CONFLICTING_USB_POLICY } from "./twainAndUsbDrivers";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
+
+function normalizeIntakeProtocol(value: unknown): SensorIntakeProtocol {
+	switch (value) {
+		case "twain_dsm":
+		case "hot_folder":
+		case "usb_direct":
+		case "dicom_cstore":
+		case "hybrid":
+			return value;
+		default:
+			return "hot_folder";
+	}
+}
 
 function pickCatalogModel(id?: string) {
 	const found = id ? UNIVERSAL_SENSOR_CATALOG.find((s) => s.id === id) : undefined;
@@ -73,8 +91,14 @@ export async function autoDetectConnectedSensor(): Promise<SensorDetectionResult
 				signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(500) : null,
 			});
 			if (resp.ok) {
-				const data = await resp.json();
-				if (data?.isDetected && data.sensorModelId && data.sensorModelId !== "none") {
+				const data = unwrapApiEnvelope(await resp.json());
+				if (
+					isPlainRecord(data) &&
+					Boolean(data.isDetected) &&
+					typeof data.sensorModelId === "string" &&
+					data.sensorModelId.length > 0 &&
+					data.sensorModelId !== "none"
+				) {
 					const model = pickCatalogModel(data.sensorModelId);
 					if (model) {
 						return {
@@ -83,15 +107,23 @@ export async function autoDetectConnectedSensor(): Promise<SensorDetectionResult
 							sensorModelName: model.name,
 							brand: model.brand,
 							brandName: model.brandName,
-							intakeChannel: data.intakeChannel || "hot_folder",
+							intakeChannel: normalizeIntakeProtocol(data.intakeChannel),
 							calibratedPixelSpacingMm: model.pixelSpacing,
 							calibratedResolution: model.resolution,
-							statusMessage: data.statusMessage || `Ожидание снимка (Hot Folder / Автоподхват) — Обнаружен сенсор: ${model.name}`,
-							details: data.details || `Шлюз оборудования: ${model.name}. ${NON_CONFLICTING_USB_POLICY.notice}`,
+							statusMessage:
+								typeof data.statusMessage === "string" && data.statusMessage.trim()
+									? data.statusMessage
+									: `Ожидание снимка (Hot Folder / Автоподхват) — Обнаружен сенсор: ${model.name}`,
+							details:
+								typeof data.details === "string" && data.details.trim()
+									? data.details
+									: `Шлюз оборудования: ${model.name}. ${NON_CONFLICTING_USB_POLICY.notice}`,
 							nonConflictingNotice: NON_CONFLICTING_USB_POLICY.notice,
 						};
 					}
 				}
+			} else {
+				logger.debug("[hardwareDetection] Sensor status probe returned non-OK status", { status: resp.status });
 			}
 		}
 	} catch (netErr) {
@@ -205,20 +237,25 @@ export async function testSensorConnection(sensorModelId: string): Promise<Senso
 				signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(500) : null,
 			});
 			if (resp.ok) {
-				const data = await resp.json();
-				if (data?.connected) {
+				const data = unwrapApiEnvelope(await resp.json());
+				if (isPlainRecord(data) && Boolean(data.connected)) {
 					return {
 						isReady: true,
-						statusText: data.statusMessage || `Статус: Сенсор ${sensor.name} готов к экспозиции`,
+						statusText:
+							typeof data.statusMessage === "string" && data.statusMessage.trim()
+								? data.statusMessage
+								: `Статус: Сенсор ${sensor.name} готов к экспозиции`,
 						latencyMs: Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0)),
 						timestampIso: new Date().toISOString(),
 						calibratedPixelSpacingMm: sensor.pixelSpacing,
 						calibratedResolution: sensor.resolution,
 						bitDepth: sensor.bitDepth,
-						intakeChannel: data.intakeChannel || "hot_folder",
+						intakeChannel: normalizeIntakeProtocol(data.intakeChannel),
 						nonConflictingNotice: NON_CONFLICTING_USB_POLICY.notice,
 					};
 				}
+			} else {
+				logger.debug("[hardwareDetection] Hardware status check returned non-OK status", { status: resp.status });
 			}
 		}
 	} catch (netErr) {

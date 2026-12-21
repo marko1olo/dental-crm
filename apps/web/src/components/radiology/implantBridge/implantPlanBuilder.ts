@@ -45,7 +45,7 @@ export function buildImplantTreatmentPlanItem(params: CtImplantBridgeParams): Tr
 	const clinicalRationale =
 		`КЛКТ-замеры (FDI #${params.toothFdi}): гребень ${ridgeHStr}, ` +
 		`${ridgeWStr}. Плотность кости: ${params.mischClass ?? "не измерялась"} ` +
-		`(${params.meanHU !== null ? `${params.meanHU} HU` : "D3"}). ${nerveStatus}. ` +
+		`(${params.meanHU !== null ? `${params.meanHU} HU` : "плотность не измерялась"}). ${nerveStatus}. ` +
 		`Торк фиксации: ${params.recommendedTorqueNcm}.`;
 
 	return {

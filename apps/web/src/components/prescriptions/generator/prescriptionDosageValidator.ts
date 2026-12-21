@@ -31,7 +31,7 @@ export function validatePrescriptionDosage(params: DosageValidationParams): Dosa
 	}
 
 	if (calc.isContraindicated || (calc.warningRu && /противопоказан/i.test(calc.warningRu))) {
-		const reason = calc.contraindicationReason || calc.warningRu || "Препарат противопоказан для данной возрастной группы пациента.";
+		const reason = calc.contraindicationReason || calc.warningRu || "Препарат противопоказан для этой возрастной группы.";
 		errors.push(reason);
 		return {
 			isValid: false,

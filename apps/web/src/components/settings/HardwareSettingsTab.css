@@ -11,29 +11,17 @@
 	color: var(--ink);
 }
 
-.hw-studio-domain-tabs {
+.hw-cockpit-bar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
-	border-bottom: 1px solid var(--line);
-	padding-bottom: 8px;
-	overflow-x: auto;
-	scroll-snap-type: x mandatory;
-	scrollbar-width: none;
-	-webkit-overflow-scrolling: touch;
-}
-
-.hw-studio-domain-tabs::-webkit-scrollbar {
-	display: none;
-}
-
-.hw-studio-domain-tabs .hw-studio-category-tab {
-	min-height: 34px;
-	padding: 0 12px;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 10px 14px;
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
+	border-radius: 8px;
 	font-size: 12px;
-	font-weight: 600;
-	flex-shrink: 0;
-	scroll-snap-align: start;
 }
 
 /* 1-Row Dense Clinical Toolbar (32-36px) per Mandates 8d & 8p */
@@ -59,10 +47,6 @@
 	flex: 1 1 auto;
 	min-width: 0;
 	flex-wrap: wrap;
-}
-
-.hw-studio-toolbar-left::-webkit-scrollbar {
-	display: none;
 }
 
 .hw-studio-category-tab {
@@ -520,36 +504,14 @@
 	}
 
 	.hw-cockpit-bar {
-		padding: 8px 10px !important;
-		gap: 6px !important;
+		padding: 8px 10px;
+		gap: 6px;
 	}
 
 	.hw-cockpit-bar .hw-btn-compact {
 		min-height: 44px;
 		height: 44px;
 		padding: 0 12px;
-		gap: 8px;
-	}
-
-	.hw-studio-domain-tabs {
-		order: -1;
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 6px;
-		overflow-x: visible;
-		padding-bottom: 4px;
-	}
-
-	.hw-studio-domain-tabs .hw-studio-category-tab {
-		width: 100%;
-		min-height: 44px;
-		height: 44px;
-		padding: 0 12px;
-		font-size: 13px;
-		white-space: nowrap;
-		text-align: left;
-		justify-content: flex-start;
 		gap: 8px;
 	}
 

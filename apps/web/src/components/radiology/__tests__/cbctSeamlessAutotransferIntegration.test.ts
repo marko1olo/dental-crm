@@ -366,4 +366,127 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 		assert.equal(parsed[0]?.toothNumber, 36);
 		assert.equal(parsed[0]?.sliceUrl, mockSliceUrl);
 	});
+
+	it("8. Export handlers never fabricate #46, D3, or HU when activeCrossSection is null and HU is unmeasured", () => {
+		const labDraft = executeExportToLab({
+			patientId: "patient-unmeasured",
+			patientDisplayName: "Тест Без КТ",
+			isAnonymized: false,
+			activeCrossSection: null,
+			currentImplantSpec: mockImplantSpec,
+			currentImplantPose: {
+				entryPoint: { x: 0, y: 2 },
+				angulationDeg: 0,
+				implantSpec: mockImplantSpec,
+			},
+			currentCanal: null,
+			effectiveRidgeHeightMm: null,
+			effectiveRidgeWidthMm: null,
+			implantAngulationDeg: 0,
+			displayBoneClass: "—",
+			displayMeanHU: null,
+			displayNerveClearanceMm: null,
+			displayTorque: "—",
+			displayDrillingProtocol: "Плотность не измерялась (загрузите КЛКТ)",
+			nerveAuditResult: {
+				distanceToCanalCenterMm: 0,
+				netClearanceToCanalWallMm: 0,
+				netClearanceToSafetyCorridorMm: 0,
+				safetyStatus: "unmeasured",
+				isDangerous: false,
+				isWarning: false,
+				shouldTriggerAudioAlarm: false,
+				closestImplantPoint: { x: 0, y: 0 },
+				closestNervePoint: { x: 0, y: 0 },
+				clinicalMessageRu: "Канал не размечен",
+			},
+			huSamplingResult: {
+				coronalCrestalHU: 0,
+				trabecularCoreHU: 0,
+				apicalBaseHU: 0,
+				overallMeanHU: 0,
+				status: "unmeasured",
+			},
+			mischClassification: {
+				mischClass: "unmeasured",
+				classNameRu: "Плотность не измерена (требуется КЛКТ)",
+				anatomicalLocationRu: "Не определено без томограммы",
+				tactileFeelRu: "Оценка плотности кости по КЛКТ не проводилась",
+				vascularityLevel: "moderate",
+				recommendedDrillingRpm: "Плотность не измерялась (загрузите КЛКТ)",
+				underdrillingRecommended: false,
+				underdrillingMm: 0,
+				corticalTapRequired: false,
+				countersinkRequired: false,
+				estimatedInsertionTorqueNcm: { minNcm: 0, maxNcm: 0, expectedNcm: 0 },
+				estimatedIsqScore: { minIsq: 0, maxIsq: 0, expectedIsq: 0 },
+				isImmediateLoadingEligible: false,
+				healingPeriodWeeks: 0,
+				clinicalAdvice: [],
+				clinicalDrillingRecommendation: "Плотность не измерена",
+				finalDrillDiameterMm: 3.8,
+			},
+		});
+		assert.equal(labDraft.toothFdi, "");
+		assert.deepEqual(labDraft.selectedTeeth, []);
+		assert.equal(labDraft.clinicalNotes.includes("#46"), false);
+		assert.equal(labDraft.clinicalNotes.includes("D3"), false);
+		assert.equal(labDraft.clinicalNotes.includes("0 HU"), false);
+		assert.ok(labDraft.clinicalNotes.includes("зуб не указан"));
+		assert.ok(labDraft.clinicalNotes.includes("не измерялась"));
+
+		executeExportToPlan({
+			patientId: "patient-unmeasured-plan",
+			patientDisplayName: "Тест Без КТ",
+			activeCrossSection: null,
+			effectiveRidgeHeightMm: null,
+			effectiveRidgeWidthMm: null,
+			currentImplantSpec: mockImplantSpec,
+			implantAngulationDeg: 0,
+			displayBoneClass: "—",
+			displayMeanHU: null,
+			displayNerveClearanceMm: null,
+			displayTorque: "—",
+			displayDrillingProtocol: "Плотность не измерялась (загрузите КЛКТ)",
+			nerveAuditResult: {
+				distanceToCanalCenterMm: 0,
+				netClearanceToCanalWallMm: 0,
+				netClearanceToSafetyCorridorMm: 0,
+				safetyStatus: "unmeasured",
+				isDangerous: false,
+				isWarning: false,
+				shouldTriggerAudioAlarm: false,
+				closestImplantPoint: { x: 0, y: 0 },
+				closestNervePoint: { x: 0, y: 0 },
+				clinicalMessageRu: "Канал не размечен",
+			},
+			huSamplingResult: {
+				coronalCrestalHU: 0,
+				trabecularCoreHU: 0,
+				apicalBaseHU: 0,
+				overallMeanHU: 0,
+				status: "unmeasured",
+			},
+			mischClassification: {
+				mischClass: "unmeasured",
+				classNameRu: "Плотность не измерена (требуется КЛКТ)",
+				anatomicalLocationRu: "Не определено без томограммы",
+				tactileFeelRu: "Оценка плотности кости по КЛКТ не проводилась",
+				vascularityLevel: "moderate",
+				recommendedDrillingRpm: "Плотность не измерялась (загрузите КЛКТ)",
+				underdrillingRecommended: false,
+				underdrillingMm: 0,
+				corticalTapRequired: false,
+				countersinkRequired: false,
+				estimatedInsertionTorqueNcm: { minNcm: 0, maxNcm: 0, expectedNcm: 0 },
+				estimatedIsqScore: { minIsq: 0, maxIsq: 0, expectedIsq: 0 },
+				isImmediateLoadingEligible: false,
+				healingPeriodWeeks: 0,
+				clinicalAdvice: [],
+				clinicalDrillingRecommendation: "Плотность не измерена",
+				finalDrillDiameterMm: 3.8,
+			},
+		});
+		assert.equal(localStorage.getItem("dente_patient_treatment_plan_attachments_patient-unmeasured-plan"), null);
+	});
 });

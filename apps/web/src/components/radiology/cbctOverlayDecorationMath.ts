@@ -165,9 +165,46 @@ export interface RulerDrawingOptions {
 	} | undefined;
 }
 
+const SCALE_BAR_CANDIDATES_MM = [1, 2, 5, 10, 20, 50] as const;
+
+/**
+ * Selects a standard radiological scale bar length (1, 2, 5, 10, 20, 50 mm)
+ * so the bar fits cleanly inside the bottom-left corner without colliding
+ * with center orientation labels or bottom-right telemetry HUD.
+ * Returns 0 when physical calibration is invalid.
+ */
+export function selectScaleBarLengthMm(pxPerMmX: number, widthPx: number): number {
+	if (!Number.isFinite(pxPerMmX) || pxPerMmX <= 0 || !Number.isFinite(widthPx) || widthPx <= 0) {
+		return 0;
+	}
+	const minBarPx = 20;
+	const maxBarPx = Math.min(110, Math.max(24, widthPx * 0.28));
+	const preferredMm = 10;
+	const preferredPx = preferredMm * pxPerMmX;
+
+	if (preferredPx >= minBarPx && preferredPx <= maxBarPx) {
+		return preferredMm;
+	}
+	if (preferredPx > maxBarPx) {
+		for (const candidateMm of [5, 2, 1] as const) {
+			if (candidateMm * pxPerMmX <= maxBarPx) {
+				return candidateMm;
+			}
+		}
+		return 1;
+	}
+	for (const candidateMm of [20, 50] as const) {
+		const candidatePx = candidateMm * pxPerMmX;
+		if (candidatePx >= minBarPx && candidatePx <= maxBarPx) {
+			return candidateMm;
+		}
+	}
+	return SCALE_BAR_CANDIDATES_MM.includes(preferredMm) ? preferredMm : 10;
+}
+
 /**
  * Draws precision calibrated millimeter rulers (1 mm minor ticks, 5 mm medium ticks, 10 mm major ticks + labels)
- * and a 10 mm scale reference bar onto the 2D canvas in 1:1 screen vector space (Zero-aliasing under zoom).
+ * and an adaptive calibrated scale reference bar (1/2/5/10/20/50 mm) onto the 2D canvas in 1:1 slice vector space.
  * Supports WCAG AAA contrast inverting (Negative LUT X-Ray mode).
  */
 export function drawCalibratedMillimeterRulers(
@@ -187,11 +224,18 @@ export function drawCalibratedMillimeterRulers(
 		transform,
 	} = options;
 
-	if (pixelSpacingMmX <= 0 || pixelSpacingMmY <= 0) return;
+	if (
+		!Number.isFinite(widthPx) || widthPx <= 0 ||
+		!Number.isFinite(heightPx) || heightPx <= 0 ||
+		!Number.isFinite(pixelSpacingMmX) || pixelSpacingMmX <= 0 ||
+		!Number.isFinite(pixelSpacingMmY) || pixelSpacingMmY <= 0
+	) {
+		return;
+	}
 
-	const zoom = transform?.zoom ?? 1.0;
-	const panX = transform?.panX ?? 0.0;
-	const panY = transform?.panY ?? 0.0;
+	const zoom = Number.isFinite(transform?.zoom) && (transform?.zoom ?? 0) > 0 ? (transform?.zoom ?? 1.0) : 1.0;
+	const panX = Number.isFinite(transform?.panX) ? (transform?.panX ?? 0.0) : 0.0;
+	const panY = Number.isFinite(transform?.panY) ? (transform?.panY ?? 0.0) : 0.0;
 
 	const pxPerMmX = (1.0 / pixelSpacingMmX) * zoom;
 	const pxPerMmY = (1.0 / pixelSpacingMmY) * zoom;
@@ -338,48 +382,53 @@ export function drawCalibratedMillimeterRulers(
 		}
 	}
 
-	// 4. Calibrated Scale Legend Bar (10 mm) in bottom corner (Dense dark pad rgba(15, 23, 42, 0.92) with 1px border)
-	if (showScaleBar) {
-		const barWidthPx = 10.0 * pxPerMmX;
-		const barX = options.scaleBarOffsetX ?? 14;
-		const barY = heightPx - (options.scaleBarOffsetY ?? 14);
+	// 4. Calibrated Scale Legend Bar (adaptive 1/2/5/10/20/50 mm) in bottom-left corner
+	if (showScaleBar && widthPx >= 120 && heightPx >= 48) {
+		const scaleBarMm = selectScaleBarLengthMm(pxPerMmX, widthPx);
+		if (scaleBarMm > 0) {
+			const barWidthPx = scaleBarMm * pxPerMmX;
+			const barX = options.scaleBarOffsetX ?? 14;
+			const barY = heightPx - (options.scaleBarOffsetY ?? 14);
+			const padW = Math.max(barWidthPx + 14, 54);
+			const padH = 22;
+			const label = `${scaleBarMm} мм`;
 
-		ctx.save();
-		const padW = Math.max(barWidthPx + 14, 54);
-		const padH = 22;
-		ctx.fillStyle = scaleBarBg;
-		ctx.fillRect(barX - 7, barY - 17, padW, padH);
+			// Skip drawing only if it would collide with the center bottom orientation label on ultra-narrow canvases
+			if (barX - 7 + padW <= widthPx * 0.48) {
+				ctx.save();
+				ctx.fillStyle = scaleBarBg;
+				ctx.fillRect(barX - 7, barY - 17, padW, padH);
 
-		ctx.strokeStyle = invertColors ? "rgba(9, 9, 11, 0.35)" : "rgba(6, 182, 212, 0.8)";
-		ctx.lineWidth = 1.2;
-		ctx.strokeRect(barX - 7, barY - 17, padW, padH);
+				ctx.strokeStyle = invertColors ? "rgba(9, 9, 11, 0.35)" : "rgba(6, 182, 212, 0.8)";
+				ctx.lineWidth = 1.2;
+				ctx.strokeRect(barX - 7, barY - 17, padW, padH);
 
-		if (invertColors) {
-			ctx.shadowColor = haloColor;
-			ctx.shadowBlur = 2;
+				ctx.shadowColor = haloColor;
+				ctx.shadowBlur = 2;
+
+				ctx.strokeStyle = majorColor;
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				ctx.moveTo(barX, barY - 4);
+				ctx.lineTo(barX, barY);
+				ctx.lineTo(barX + barWidthPx, barY);
+				ctx.lineTo(barX + barWidthPx, barY - 4);
+				ctx.stroke();
+
+				ctx.font = "bold 11px monospace";
+				if (invertColors && typeof ctx.strokeText === "function") {
+					ctx.strokeStyle = haloColor;
+					ctx.lineWidth = 2.0;
+					ctx.textAlign = "center";
+					ctx.strokeText(label, barX + barWidthPx / 2, barY - 14);
+				}
+
+				ctx.fillStyle = textColor;
+				ctx.textAlign = "center";
+				ctx.fillText(label, barX + barWidthPx / 2, barY - 14);
+				ctx.restore();
+			}
 		}
-
-		ctx.strokeStyle = majorColor;
-		ctx.lineWidth = 1.5;
-		ctx.beginPath();
-		ctx.moveTo(barX, barY - 4);
-		ctx.lineTo(barX, barY);
-		ctx.lineTo(barX + barWidthPx, barY);
-		ctx.lineTo(barX + barWidthPx, barY - 4);
-		ctx.stroke();
-
-		ctx.font = "bold 11px monospace";
-		if (invertColors && typeof ctx.strokeText === "function") {
-			ctx.strokeStyle = haloColor;
-			ctx.lineWidth = 2.0;
-			ctx.textAlign = "center";
-			ctx.strokeText("10 mm", barX + barWidthPx / 2, barY - 14);
-		}
-
-		ctx.fillStyle = textColor;
-		ctx.textAlign = "center";
-		ctx.fillText("10 mm", barX + barWidthPx / 2, barY - 14);
-		ctx.restore();
 	}
 
 	ctx.restore();

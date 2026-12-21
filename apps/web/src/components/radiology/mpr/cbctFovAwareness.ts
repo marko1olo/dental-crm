@@ -352,22 +352,110 @@ export function formatCbctVolumeMetaRu(volume: CbctVolumeMetaInput | null | unde
 	return `${dims} · ${spacing} · ${fov}`;
 }
 
+export interface CbctCursorVolumeLike {
+	readonly dimensions: {
+		readonly width: number;
+		readonly height: number;
+		readonly depth: number;
+	};
+	readonly spacingMm: {
+		readonly x: number;
+		readonly y: number;
+		readonly z: number;
+	};
+	readonly originMm: {
+		readonly x: number;
+		readonly y: number;
+		readonly z: number;
+	};
+	readonly data: Int16Array | null;
+	readonly isDisposed?: boolean | undefined;
+	readonly isCalibrated?: boolean | undefined;
+	readonly rescaleSlope?: number | undefined;
+	readonly rescaleIntercept?: number | undefined;
+	readonly bitsStored?: number | undefined;
+	readonly bitsAllocated?: number | undefined;
+}
+
 /**
- * Formats live cursor physical coordinates (mm) and optional Hounsfield density readout.
- * Example: `"x 3,5  y -1,8  z 0,0 мм · плотность 1114 HU"`
+ * Resolves real DICOM bit depth from volume metadata, or `null` when unavailable.
+ */
+export function resolveCbctVolumeBitDepth(
+	volume: Pick<CbctCursorVolumeLike, "bitsStored" | "bitsAllocated"> | null | undefined,
+): number | null {
+	if (!volume) return null;
+	if (typeof volume.bitsStored === "number" && Number.isFinite(volume.bitsStored) && volume.bitsStored > 0 && volume.bitsStored <= 32) {
+		return Math.round(volume.bitsStored);
+	}
+	if (typeof volume.bitsAllocated === "number" && Number.isFinite(volume.bitsAllocated) && volume.bitsAllocated > 0 && volume.bitsAllocated <= 32) {
+		return Math.round(volume.bitsAllocated);
+	}
+	return null;
+}
+
+/**
+ * Samples calibrated Hounsfield density (HU) strictly under the cursor in physical mm.
+ * Returns `null` when the volume is unloaded/disposed or the cursor lies outside volume bounds.
+ */
+export function sampleCbctCursorHU(
+	worldMm: CbctPhysicalSizeLike | null | undefined,
+	volume: CbctCursorVolumeLike | null | undefined,
+): number | null {
+	if (!worldMm || !volume || volume.isDisposed || !volume.data) return null;
+	if (!Number.isFinite(worldMm.x) || !Number.isFinite(worldMm.y) || !Number.isFinite(worldMm.z)) return null;
+	const { width, height, depth } = volume.dimensions;
+	const { x: sx, y: sy, z: sz } = volume.spacingMm;
+	const { x: ox, y: oy, z: oz } = volume.originMm;
+	if (
+		!Number.isFinite(width) || !Number.isFinite(height) || !Number.isFinite(depth) ||
+		width <= 0 || height <= 0 || depth <= 0 ||
+		!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(sz) ||
+		sx <= 0 || sy <= 0 || sz <= 0 ||
+		!Number.isFinite(ox) || !Number.isFinite(oy) || !Number.isFinite(oz)
+	) {
+		return null;
+	}
+	const vx = Math.round((worldMm.x - ox) / sx);
+	const vy = Math.round((worldMm.y - oy) / sy);
+	const vz = Math.round((worldMm.z - oz) / sz);
+	if (vx < 0 || vx >= width || vy < 0 || vy >= height || vz < 0 || vz >= depth) {
+		return null;
+	}
+	const idx = vz * (width * height) + vy * width + vx;
+	const raw = volume.data[idx];
+	if (raw === undefined || !Number.isFinite(raw)) return null;
+	if (volume.isCalibrated === false) {
+		const slope = typeof volume.rescaleSlope === "number" && Number.isFinite(volume.rescaleSlope) ? volume.rescaleSlope : 1;
+		const intercept = typeof volume.rescaleIntercept === "number" && Number.isFinite(volume.rescaleIntercept) ? volume.rescaleIntercept : 0;
+		const calibrated = raw * slope + intercept;
+		if (!Number.isFinite(calibrated)) return null;
+		return Math.max(-32768, Math.min(32767, Math.round(calibrated)));
+	}
+	return Math.max(-32768, Math.min(32767, Math.round(raw)));
+}
+
+/**
+ * Formats live cursor physical coordinates (mm), optional Hounsfield density readout, and optional bit depth.
+ * Example: `"x 3,5  y -1,8  z 0,0 мм · плотность 1114 HU · 16 бит"`
  */
 export function formatCbctCursorReadoutRu(
 	xMm: number,
 	yMm: number,
 	zMm: number,
 	hu?: number | null | undefined,
+	bitDepth?: number | null | undefined,
 ): string | null {
 	if (!Number.isFinite(xMm) || !Number.isFinite(yMm) || !Number.isFinite(zMm)) {
 		return null;
 	}
-	const base = `x ${formatRuDecimal(xMm, 1)}  y ${formatRuDecimal(yMm, 1)}  z ${formatRuDecimal(zMm, 1)} мм`;
+	const parts: string[] = [
+		`x ${formatRuDecimal(xMm, 1)}  y ${formatRuDecimal(yMm, 1)}  z ${formatRuDecimal(zMm, 1)} мм`,
+	];
 	if (typeof hu === "number" && Number.isFinite(hu)) {
-		return `${base} · плотность ${Math.round(hu)} HU`;
+		parts.push(`плотность ${Math.round(hu)} HU`);
 	}
-	return base;
+	if (typeof bitDepth === "number" && Number.isFinite(bitDepth) && bitDepth > 0 && bitDepth <= 32) {
+		parts.push(`${Math.round(bitDepth)} бит`);
+	}
+	return parts.join(" · ");
 }

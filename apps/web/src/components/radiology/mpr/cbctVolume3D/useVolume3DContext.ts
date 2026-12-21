@@ -48,6 +48,35 @@ export interface UseVolume3DContextParams {
 		| undefined;
 }
 
+export function resolveEffectiveHibernated(
+	isHibernated: boolean,
+	forceHibernated?: boolean | undefined,
+): boolean {
+	return isHibernated || Boolean(forceHibernated);
+}
+
+export function createVolumeVisibilityChangeHandler({
+	setIsHibernated,
+	setIsInteracting,
+	getVisibilityState,
+}: {
+	readonly setIsHibernated: (hidden: boolean) => void;
+	readonly setIsInteracting: (interacting: boolean) => void;
+	readonly getVisibilityState?: (() => string | undefined) | undefined;
+}): () => boolean {
+	return () => {
+		const visibility = getVisibilityState
+			? getVisibilityState()
+			: typeof document !== "undefined"
+				? document.visibilityState
+				: undefined;
+		const hidden = visibility === "hidden";
+		setIsHibernated(hidden);
+		if (hidden) setIsInteracting(false);
+		return hidden;
+	};
+}
+
 export function useVolume3DContext({
 	volume,
 	forceHibernated = false,
@@ -77,7 +106,7 @@ export function useVolume3DContext({
 	const [contextRecoveryCount, setContextRecoveryCount] = useState(0);
 	const [canvasDims, setCanvasDims] = useState({ width: 0, height: 0 });
 	const [isGpuActive, setIsGpuActive] = useState(false);
-	const effectiveHibernated = isHibernated || Boolean(forceHibernated);
+	const effectiveHibernated = resolveEffectiveHibernated(isHibernated, forceHibernated);
 	const lowSpecProfile = detectIntelUhdOrLowSpecProfile({
 		max3DTextureSize: hwCapsRef.current?.max3DTextureSize,
 	});
@@ -114,12 +143,10 @@ export function useVolume3DContext({
 	}, []);
 
 	useEffect(() => {
-		const onVis = () => {
-			const hidden =
-				typeof document !== "undefined" && document.visibilityState === "hidden";
-			setIsHibernated(hidden);
-			if (hidden) setIsInteracting(false);
-		};
+		const onVis = createVolumeVisibilityChangeHandler({
+			setIsHibernated,
+			setIsInteracting,
+		});
 		if (typeof document !== "undefined") {
 			document.addEventListener("visibilitychange", onVis);
 		}
@@ -197,6 +224,13 @@ export function useVolume3DContext({
 				glStateRef.current = null;
 				loseCtx?.loseContext();
 			}
+			// Release 2D/WebGL backing buffers immediately on 4 GB RAM workstations
+			for (const c of [canvas, canvas2dRef.current, overlayCanvasRef.current]) {
+				if (c) {
+					c.width = 0;
+					c.height = 0;
+				}
+			}
 			webGlContextLeaseManager.releaseLease("cbct-volume-3d");
 		};
 	}, []);
@@ -213,7 +247,7 @@ export function useVolume3DContext({
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 		ctx.clearRect(0, 0, width, height);
-		if (volume) {
+		if (volume && !volume.isDisposed && !volume.isProgressivePreview) {
 			renderVolume3DVectorOverlay(ctx, {
 				volume,
 				yaw,

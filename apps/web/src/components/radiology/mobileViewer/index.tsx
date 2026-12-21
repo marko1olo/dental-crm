@@ -42,9 +42,13 @@ export const MobileChairsideRadiologyViewer: React.FC<
 		imagingKindLabels,
 	);
 
+	const hasVisibleImage = Boolean(
+		selectedImagingStudy && effectivePreviewUrl && !props.previewLoadError,
+	);
+
 	return (
 		<div
-			className="mobile-radiology-container"
+			className={`mobile-radiology-container ${hasVisibleImage ? "" : "mobile-radiology-container--empty"}`}
 			data-radiology-darkroom="true"
 			data-testid="mobile-chairside-radiology-container"
 		>

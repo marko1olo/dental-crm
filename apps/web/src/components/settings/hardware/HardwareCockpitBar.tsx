@@ -25,18 +25,6 @@ export function HardwareCockpitBar({ onTestHotFolder, hotFolderStatus }: Props) 
 		<div
 			className="hw-cockpit-bar"
 			data-testid="hardware-cockpit-bar"
-			style={{
-				display: "flex",
-				flexWrap: "wrap",
-				alignItems: "center",
-				justifyContent: "space-between",
-				gap: "10px",
-				padding: "10px 14px",
-				background: "var(--paper-soft)",
-				border: "1px solid var(--line)",
-				borderRadius: "8px",
-				fontSize: "12px",
-			}}
 		>
 			<CockpitVramBadge metrics={metrics} />
 			<CockpitActionButtons

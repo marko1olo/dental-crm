@@ -12,6 +12,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctViewportType } from "../cbctMprMath";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
@@ -245,17 +246,17 @@ export function useCbctClipboardSnapshot({
 					return true;
 				}
 
-				// Fallback: If clipboard.write is unavailable, try to copy Data URL or prompt download
+				// Fallback: If clipboard.write is unavailable, try to copy Data URL
 				const dataUrl = composite.toDataURL("image/png");
-				if (navigator.clipboard && navigator.clipboard.writeText) {
-					await navigator.clipboard.writeText(dataUrl);
+				const textCopied = await copyToClinicClipboard(dataUrl);
+				if (textCopied) {
 					showToast("Ссылка на снимок скопирована в буфер обмена", "success", 3500);
 					setLastCopiedAt(Date.now());
 					return true;
 				}
 
-				showToast("Снимок скопирован в буфер (готов для WhatsApp/Telegram)", "success", 4000);
-				return true;
+				showToast("Не удалось скопировать снимок в буфер обмена", "error");
+				return false;
 			} catch (err) {
 				clientLogger.error("[useCbctClipboardSnapshot] Failed to copy frame to clipboard", err, {
 					module: "useCbctClipboardSnapshot",

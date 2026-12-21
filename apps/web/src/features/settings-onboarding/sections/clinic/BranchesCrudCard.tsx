@@ -339,8 +339,18 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 
 			{branchesQuery.isLoading ? (
 				<div className="text-xs text-[var(--ink-muted)] py-4">
-					Загрузка филиалов...
+					Загружаем филиалы…
 				</div>
+			) : branchesQuery.isError ? (
+				<DenteEmptyState
+					compact
+					className="border-0 bg-transparent py-3"
+					icon={<Building2 className="w-7 h-7" />}
+					title="Не удалось загрузить филиалы"
+					description="Проверьте соединение с сервером и попробуйте обновить список."
+					actionLabel="Повторить"
+					onAction={() => void branchesQuery.refetch()}
+				/>
 			) : branches.length === 0 ? (
 				<DenteEmptyState
 					compact

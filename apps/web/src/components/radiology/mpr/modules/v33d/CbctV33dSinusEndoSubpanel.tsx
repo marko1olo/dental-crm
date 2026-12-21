@@ -331,7 +331,7 @@ export const CbctV33dEndoSubpanel: React.FC<CbctV33dEndoSubpanelProps> = ({
 	}, [rootOptions, rootLabel]);
 
 	const collage = useMemo(() => {
-		if (!volume?.data) return null;
+		if (!volume?.data || !Number.isFinite(activeToothFdi) || activeToothFdi <= 0) return null;
 		return buildEndoCriticCollage({
 			volume,
 			toothFdi: activeToothFdi,
@@ -340,7 +340,12 @@ export const CbctV33dEndoSubpanel: React.FC<CbctV33dEndoSubpanelProps> = ({
 		});
 	}, [volume, activeToothFdi, rootLabel, crosshairMm]);
 
+	const hasSelectedTooth = Number.isFinite(activeToothFdi) && activeToothFdi > 0;
 	const handleRunEndoCritic = async () => {
+		if (!hasSelectedTooth) {
+			setErrorMsg("Выберите зуб на срезе перед разбором корня.");
+			return;
+		}
 		if (!collage || !studyId) {
 			setErrorMsg("Загрузите КЛКТ-исследование для разбора корня.");
 			return;
@@ -383,12 +388,16 @@ export const CbctV33dEndoSubpanel: React.FC<CbctV33dEndoSubpanelProps> = ({
 				<div className="flex items-center justify-between text-xs">
 					<span className="text-[var(--ink-muted)]">Исследуемый зуб</span>
 					<span className="font-mono font-semibold text-[var(--ink)]">
-						#{activeToothFdi}
+						{hasSelectedTooth ? `#${activeToothFdi}` : "Не выбран"}
 					</span>
 				</div>
 			)}
 
-			{rootOptions.length > 1 ? (
+			{!hasSelectedTooth ? (
+				<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-1.5 text-xs text-[var(--ink-muted)]">
+					Выберите зуб на срезе для разбора корневых каналов.
+				</div>
+			) : rootOptions.length > 1 ? (
 				<DenteSegmented<EndoRootLabel>
 					size="sm"
 					fullWidth

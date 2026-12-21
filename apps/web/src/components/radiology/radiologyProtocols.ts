@@ -25,6 +25,7 @@ import { showToast } from "../GlobalToast.js";
 import { useVisitStore } from "../../store/visitStore.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import { copyToClinicClipboard } from "../ui/CopyableValue.js";
 
 export * from "./radiologyCatalogData.js";
 
@@ -160,18 +161,12 @@ export function applyRadiologyProtocolToDiary(
 	}
 
 	// 4. Копирование в буфер обмена для внешних МИС
-	if (
-		params.copyToClipboard !== false &&
-		typeof navigator !== "undefined" &&
-		navigator.clipboard?.writeText
-	) {
-		void (async () => {
-			try {
-				await navigator.clipboard.writeText(statement);
-			} catch (err) {
-				clientLogger.warn("[radiologyProtocols] Clipboard write failed", err);
+	if (params.copyToClipboard !== false) {
+		void copyToClinicClipboard(statement).then((copied) => {
+			if (!copied) {
+				clientLogger.warn("[radiologyProtocols] Clipboard write failed");
 			}
-		})();
+		});
 	}
 
 	// 5. Тактильное уведомление врача

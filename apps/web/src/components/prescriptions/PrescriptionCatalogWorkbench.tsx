@@ -196,9 +196,8 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 											onClick={() => onRemoveDrug(drug.id)}
 											className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 bg-transparent border-0 rounded-lg text-[var(--muted)] hover:text-red-500"
 											aria-label={`Удалить ${drug.tradeName}`}
-										>
-											<Trash2 className="w-4 h-4" />
-										</DenteButton>
+											leftIcon={<Trash2 className="w-4 h-4 shrink-0 text-current" />}
+										/>
 									</div>
 								);
 							})}

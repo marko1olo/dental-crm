@@ -56,7 +56,7 @@ describe("Sovereign Scale Presets (Частный кабинет / Станда�
 		assert.equal(solo.title, "Частный кабинет / Соло-врач");
 		assert.ok(solo.chairsCountText.includes("1 кресло"));
 		assert.ok(
-			solo.features.some((f) => f.includes("«✓ Соматически здоров»")),
+			solo.features.some((f) => f.includes("«Соматически здоров»")),
 			"Solo doctor must feature 1-tap norm default",
 		);
 		assert.ok(

@@ -49,7 +49,7 @@ describe("Mandate 8n: Scale Sovereignty Presets Specification", () => {
 		assert.ok(solo.chairsCountText.includes("1 кресло"));
 		assert.ok(solo.recommendationText.includes("субаренде"));
 		assert.ok(solo.features.some((f) => f.includes("FDI")));
-		assert.ok(solo.features.some((f) => f.includes("«✓ Соматически здоров»")));
+		assert.ok(solo.features.some((f) => f.includes("«Соматически здоров»")));
 		assert.ok(solo.features.some((f) => f.includes("Экспресс-касса")));
 		assert.ok(solo.features.some((f) => f.includes("склад")));
 	});

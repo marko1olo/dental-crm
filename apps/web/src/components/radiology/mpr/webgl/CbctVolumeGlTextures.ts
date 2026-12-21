@@ -385,6 +385,7 @@ export function computeGlSliceCoordinates(
 	if (slabMode === "mip") slabModeCode = 1;
 	else if (slabMode === "minip") slabModeCode = 2;
 	else if (slabMode === "average") slabModeCode = 3;
+	else if (slabMode === "sum") slabModeCode = 4;
 
 	return { widthPx, heightPx, pixelSpacingX, pixelSpacingY, sliceOrigin, axisU, axisV, axisNorm, slabModeCode, slabSteps };
 }
@@ -436,6 +437,7 @@ export function computeGlCrossSectionCoordinates(
 	if (slabMode === "mip") slabModeCode = 1;
 	else if (slabMode === "minip") slabModeCode = 2;
 	else if (slabMode === "average") slabModeCode = 3;
+	else if (slabMode === "sum") slabModeCode = 4;
 
 	return { widthPx, heightPx, pixelSpacingX, pixelSpacingY, sliceOrigin, axisU, axisV, axisNorm, slabModeCode, slabSteps };
 }

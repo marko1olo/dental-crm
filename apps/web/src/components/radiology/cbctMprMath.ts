@@ -42,7 +42,7 @@ import {
 
 export type MprPlane = "axial" | "coronal" | "sagittal";
 export type CbctViewportType = "axial" | "coronal" | "sagittal" | "panoramic" | "cross_section";
-export type SlabProjectionMode = "single" | "mip" | "minip" | "average";
+export type SlabProjectionMode = "single" | "mip" | "minip" | "average" | "sum";
 export type { Point2D, Point3D, CbctAngleMeasurement, MeasurementHandleHit, MeasurementObjectHit, CbctMeasurementRuler, CbctProbeMarker };
 export {
 	CRISP_OVERLAY_PAD_BG,
@@ -86,6 +86,8 @@ export interface CbctVoxelVolume {
 	readonly maxHU: number;
 	readonly rescaleSlope?: number;
 	readonly rescaleIntercept?: number;
+	readonly bitsStored?: number | undefined;
+	readonly bitsAllocated?: number | undefined;
 	readonly isCalibrated?: boolean | undefined;
 	readonly defaultWindowWidth?: number;
 	readonly defaultWindowLevel?: number;

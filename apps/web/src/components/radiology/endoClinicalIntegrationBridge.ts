@@ -28,6 +28,7 @@ import {
 	generateEndoCanalsTable043,
 	generateUuidV7,
 	getIsoEndoColorInfo,
+	kopecksToRubles,
 } from "@dental/shared";
 import type { EndoCompassClinicalData, EndoCanalSummaryItem } from "./mpr/workspaces/EndoCompassPanel";
 import type { TreatmentPlanItem } from "../treatment-plans/types";
@@ -256,9 +257,9 @@ export function buildEndoTreatmentPlanSuite(
 		clinicalRationale: `Восстановление коронковой герметичности зуба #${toothFdi} после эндодонтического доступа`,
 	});
 
-	// ROT-030: итог считается в целых копейках через money.ts, рубли — производные.
+	// ROT-030: итог считается в целых копейках через money.ts, рубли — производные без потери копеек.
 	const totalPriceKopecks = BigInt(items.reduce((acc, it) => acc + rubPriceToKopecks(it.priceRub), 0));
-	const totalPriceRub = Number(totalPriceKopecks / 100n);
+	const totalPriceRub = kopecksToRubles(totalPriceKopecks);
 
 	return {
 		toothNumber: toothFdi,

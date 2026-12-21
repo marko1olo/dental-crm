@@ -3,7 +3,7 @@
  * Mandate 8b: Модульность, строго < 200 строк.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	type CbctVoxelVolume,
 	type Point3D,
@@ -60,7 +60,12 @@ import {
 	type StudioMode,
 	type ViewLayoutMode,
 	type NerveCanalSide,
+	type CbctWindowScope,
+	type CbctViewportWindowOverrides,
+	applyScopedWindowChange,
 	getDefaultViewportTransforms,
+	resolveEffectiveWindowScope,
+	resolveViewportWindow,
 } from "../mpr/cbctStudioTypes";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../utils/demoModeEngine.js";
 import { loadDoctorCbctSettings } from "../cbctLutMath";
@@ -68,6 +73,43 @@ import type { ArchControlDisplayMode } from "../archSpline/cbctArchManipulatorRe
 import { useImplantAxisProState } from "./useImplantAxisProState";
 
 export type PanoTroughPreset = "1mm" | "12mm" | "variable" | "25mm";
+
+export interface DualNerveCanalsState {
+	readonly activeNerveSide: NerveCanalSide;
+	readonly rightNervePoints: Point3D[];
+	readonly leftNervePoints: Point3D[];
+}
+
+export function createInitialDualNerveCanalsState(
+	initialNervePoints?: readonly Point3D[] | undefined,
+): DualNerveCanalsState {
+	return {
+		activeNerveSide: "right",
+		rightNervePoints: initialNervePoints ? [...initialNervePoints] : [],
+		leftNervePoints: [],
+	};
+}
+
+export function getActiveSideNervePoints(state: DualNerveCanalsState): Point3D[] {
+	return state.activeNerveSide === "right" ? state.rightNervePoints : state.leftNervePoints;
+}
+
+export function updateDualNerveCanalPoints(
+	state: DualNerveCanalsState,
+	action: React.SetStateAction<Point3D[]>,
+): DualNerveCanalsState {
+	const current = getActiveSideNervePoints(state);
+	const resolved = typeof action === "function" ? action(current) : action;
+	return state.activeNerveSide === "right"
+		? { ...state, rightNervePoints: resolved }
+		: { ...state, leftNervePoints: resolved };
+}
+
+export function computeDualNerveTotalLengthMm(points: readonly Point3D[]): number {
+	const mutablePoints = [...points];
+	const interpolated = mutablePoints.length < 2 ? mutablePoints : interpolateNerveSpline3D(mutablePoints, 12);
+	return interpolated.length < 2 ? 0 : calculateSplineLength3DMm(interpolated);
+}
 
 export interface UseCbctStudioModalStateProps {
 	readonly initialStudioMode?: StudioMode | undefined;
@@ -128,14 +170,55 @@ export function useCbctStudioModalState({
 	const [activePreset, setActivePreset] = useState<string>(() => doctorDefaults.defaultPreset ?? "teeth");
 	const [windowWidth, setWindowWidth] = useState<number>(() => doctorDefaults.windowWidth);
 	const [windowLevel, setWindowLevel] = useState<number>(() => doctorDefaults.windowLevel);
+	const [windowScope, setWindowScope] = useState<CbctWindowScope>("all");
+	const [viewportWindowOverrides, setViewportWindowOverrides] = useState<CbctViewportWindowOverrides | null>(null);
+	const isAltHeldRef = useRef<boolean>(false);
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "Alt" || e.altKey) isAltHeldRef.current = true;
+		};
+		const onKeyUp = (e: KeyboardEvent) => {
+			if (e.key === "Alt" || !e.altKey) isAltHeldRef.current = false;
+		};
+		const onBlur = () => {
+			isAltHeldRef.current = false;
+		};
+		window.addEventListener("keydown", onKeyDown);
+		window.addEventListener("keyup", onKeyUp);
+		window.addEventListener("blur", onBlur);
+		return () => {
+			window.removeEventListener("keydown", onKeyDown);
+			window.removeEventListener("keyup", onKeyUp);
+			window.removeEventListener("blur", onBlur);
+			isAltHeldRef.current = false;
+		};
+	}, []);
+	const prevVolumeIdRef = useRef<string | null>(volume?.id ?? null);
+	useEffect(() => {
+		const nextId = volume?.id ?? null;
+		if (prevVolumeIdRef.current !== nextId) {
+			prevVolumeIdRef.current = nextId;
+			setWindowScope("all");
+			setViewportWindowOverrides(null);
+		}
+	}, [volume?.id]);
 	const [colorMap, setColorMap] = useState<string>(() => doctorDefaults.colorMap ?? "grayscale");
 	const [sharpenAmount, setSharpenAmount] = useState<number>(() => doctorDefaults.sharpenAmount ?? 0.25);
+	const [gamma, setGamma] = useState<number>(() => {
+		const raw = doctorDefaults.gamma;
+		return Number.isFinite(raw) ? Math.max(0.4, Math.min(2.4, raw)) : 1.05;
+	});
+	const [denoiseAmount, setDenoiseAmount] = useState<number>(0);
+	const [metalArtifactReduction, setMetalArtifactReduction] = useState<boolean>(false);
 	const [invertColors, setInvertColors] = useState<boolean>(false);
 	const [slabMode, setSlabMode] = useState<SlabProjectionMode>("single");
 	const [slabThicknessMm, setSlabThicknessMm] = useState<number>(() => doctorDefaults.mprThicknessMm);
 	const [panoThicknessMm, setPanoThicknessMm] = useState<number>(() => doctorDefaults.panoThicknessMm);
 	const [panoProjectionMode, setPanoProjectionMode] = useState<string>("average");
-	const [loadedSliceCount, setLoadedSliceCount] = useState<number>(0);
+	const [loadedSliceCount, setLoadedSliceCount] = useState<number>(() =>
+		volume && !volume.isDisposed && volume.data && !volume.isProgressivePreview ? volume.dimensions.depth : 0,
+	);
 	const [patientDisplayName, setPatientDisplayName] = useState<string>(patientName || "3D КЛКТ исследование");
 
 	const [crosshairMm, setCrosshairMm] = useState<Point3D>({ x: 0, y: 0, z: 0 });
@@ -187,12 +270,26 @@ export function useCbctStudioModalState({
 	const [implantEntryXOffsetMm, setImplantEntryXOffsetMm] = useState<number>(0.0);
 	const [implantEntryDepthMm, setImplantEntryDepthMm] = useState<number>(2.0);
 	const [implantAngulationDeg, setImplantAngulationDeg] = useState<number>(0.0);
-	const [activeNerveSide, setActiveNerveSide] = useState<NerveCanalSide>("right");
-	const [rightNervePoints, setRightNervePoints] = useState<Point3D[]>(() => (initialNervePoints ? [...initialNervePoints] : []));
-	const [leftNervePoints, setLeftNervePoints] = useState<Point3D[]>([]);
+	const [activeNerveSide, setActiveNerveSide] = useState<NerveCanalSide>(
+		() => createInitialDualNerveCanalsState(initialNervePoints).activeNerveSide,
+	);
+	const [rightNervePoints, setRightNervePoints] = useState<Point3D[]>(
+		() => createInitialDualNerveCanalsState(initialNervePoints).rightNervePoints,
+	);
+	const [leftNervePoints, setLeftNervePoints] = useState<Point3D[]>(
+		() => createInitialDualNerveCanalsState(initialNervePoints).leftNervePoints,
+	);
 	const [selectedNerveNodeIdx, setSelectedNerveNodeIdx] = useState<number | null>(null);
 
-	const nervePoints = useMemo(() => (activeNerveSide === "right" ? rightNervePoints : leftNervePoints), [activeNerveSide, rightNervePoints, leftNervePoints]);
+	const nervePoints = useMemo(
+		() =>
+			getActiveSideNervePoints({
+				activeNerveSide,
+				rightNervePoints,
+				leftNervePoints,
+			}),
+		[activeNerveSide, rightNervePoints, leftNervePoints],
+	);
 	const setNervePoints = useCallback((action: React.SetStateAction<Point3D[]>) => {
 		if (activeNerveSide === "right") setRightNervePoints(action);
 		else setLeftNervePoints(action);
@@ -217,6 +314,74 @@ export function useCbctStudioModalState({
 	const [draggingMeasurementHandle, setDraggingMeasurementHandle] = useState<MeasurementHandleDragDescriptor | null>(null);
 	const [transforms, setTransforms] = useState<Record<CbctViewportType, ViewportTransform>>(getDefaultViewportTransforms);
 
+	const changeWindowScope = useCallback((nextScope: CbctWindowScope) => {
+		setWindowScope(nextScope);
+		if (nextScope === "all") {
+			setViewportWindowOverrides(null);
+		}
+	}, []);
+
+	const isActiveViewportOrthogonal =
+		activeViewport === "axial" ||
+		activeViewport === "coronal" ||
+		activeViewport === "sagittal";
+
+	const activeResolvedWindow = useMemo(
+		() =>
+			isActiveViewportOrthogonal
+				? resolveViewportWindow(activeViewport, windowWidth, windowLevel, viewportWindowOverrides)
+				: { ww: windowWidth, wl: windowLevel },
+		[isActiveViewportOrthogonal, activeViewport, windowWidth, windowLevel, viewportWindowOverrides],
+	);
+
+	const setScopedWindowWidth: React.Dispatch<React.SetStateAction<number>> = useCallback((action) => {
+		const effectiveScope = resolveEffectiveWindowScope(windowScope, isAltHeldRef.current);
+		if (
+			effectiveScope === "active" &&
+			(activeViewport === "axial" || activeViewport === "coronal" || activeViewport === "sagittal")
+		) {
+			setViewportWindowOverrides((prev) => {
+				const current = resolveViewportWindow(activeViewport, windowWidth, windowLevel, prev);
+				const nextWw = typeof action === "function" ? action(current.ww) : action;
+				return applyScopedWindowChange({
+					scope: "active",
+					activeViewport,
+					baseWw: windowWidth,
+					baseWl: windowLevel,
+					overrides: prev,
+					nextWw,
+				}).overrides;
+			});
+			return;
+		}
+		setViewportWindowOverrides(null);
+		setWindowWidth(action);
+	}, [windowScope, activeViewport, windowWidth, windowLevel]);
+
+	const setScopedWindowLevel: React.Dispatch<React.SetStateAction<number>> = useCallback((action) => {
+		const effectiveScope = resolveEffectiveWindowScope(windowScope, isAltHeldRef.current);
+		if (
+			effectiveScope === "active" &&
+			(activeViewport === "axial" || activeViewport === "coronal" || activeViewport === "sagittal")
+		) {
+			setViewportWindowOverrides((prev) => {
+				const current = resolveViewportWindow(activeViewport, windowWidth, windowLevel, prev);
+				const nextWl = typeof action === "function" ? action(current.wl) : action;
+				return applyScopedWindowChange({
+					scope: "active",
+					activeViewport,
+					baseWw: windowWidth,
+					baseWl: windowLevel,
+					overrides: prev,
+					nextWl,
+				}).overrides;
+			});
+			return;
+		}
+		setViewportWindowOverrides(null);
+		setWindowLevel(action);
+	}, [windowScope, activeViewport, windowWidth, windowLevel]);
+
 	const axialBaseCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const axialOverlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
 	const coronalBaseCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -231,7 +396,7 @@ export function useCbctStudioModalState({
 	const currentVoxel = useMemo(() => volume ? worldMmToVoxel(crosshairMm, volume) : { x: 0, y: 0, z: 0 }, [volume, crosshairMm]);
 	const sampledVoxelHU = useMemo(() => volume ? sampleVoxelHU(currentVoxel.x, currentVoxel.y, currentVoxel.z, volume) : 0, [volume, currentVoxel]);
 	const interpolatedNerve3D = useMemo(() => nervePoints.length < 2 ? nervePoints : interpolateNerveSpline3D(nervePoints, 12), [nervePoints]);
-	const nerveTotalLengthMm = useMemo(() => interpolatedNerve3D.length < 2 ? 0 : calculateSplineLength3DMm(interpolatedNerve3D), [interpolatedNerve3D]);
+	const nerveTotalLengthMm = useMemo(() => computeDualNerveTotalLengthMm(nervePoints), [nervePoints]);
 
 	const currentImplantSpec: VirtualImplantSpec = useMemo(() => {
 		const match = STANDARD_IMPLANT_CATALOG.find(
@@ -265,12 +430,15 @@ export function useCbctStudioModalState({
 	const currentImplantPose: CrossSectionImplantPose = useMemo(() => {
 		const entry = { x: implantEntryXOffsetMm, y: implantEntryDepthMm };
 		const apex = calculateApexCoordinates(entry, implantAngulationDeg, currentImplantSpec.lengthMm);
+		const parsedToothFdi = activeCrossSection?.nearestToothFdi
+			? Number.parseInt(activeCrossSection.nearestToothFdi, 10)
+			: Number.NaN;
 		return {
 			implantSpec: currentImplantSpec,
 			entryPoint: entry,
 			apexPoint: apex,
 			angulationDeg: implantAngulationDeg,
-			targetToothFdi: Number.parseInt(activeCrossSection?.nearestToothFdi ?? "46", 10) || 46,
+			...(Number.isFinite(parsedToothFdi) && parsedToothFdi > 0 ? { targetToothFdi: parsedToothFdi } : {}),
 		};
 	}, [currentImplantSpec, implantEntryXOffsetMm, implantEntryDepthMm, implantAngulationDeg, activeCrossSection]);
 
@@ -324,16 +492,31 @@ export function useCbctStudioModalState({
 		return computeLiveImplantTelemetry(implantTarget, volume, markers, []);
 	}, [implant3DWorld, currentImplantPose, volume, interpolatedNerve3D]);
 
-	const displayBoneClass = liveImplantTelemetry?.boneClass ?? (huSamplingResult.status === "measured" ? mischClassification.mischClass : "D3");
-	const displayMeanHU = liveImplantTelemetry?.meanHU ?? (huSamplingResult.status === "measured" ? huSamplingResult.overallMeanHU : null);
-	const displayTorque = liveImplantTelemetry?.recommendedTorqueNcm && liveImplantTelemetry.recommendedTorqueNcm !== "—"
-		? liveImplantTelemetry.recommendedTorqueNcm
-		: `${mischClassification.estimatedInsertionTorqueNcm.expectedNcm} Н·см`;
+	const hasVolumeReady = Boolean(volume && !volume.isDisposed && volume.data && loadedSliceCount > 0);
+	const isBoneMeasured =
+		hasVolumeReady &&
+		(Boolean(liveImplantTelemetry?.boneDensity.isMeasured && liveImplantTelemetry.boneClass) ||
+			(huSamplingResult.status === "measured" && mischClassification.mischClass !== "unmeasured"));
+	const displayBoneClass = !isBoneMeasured
+		? "—"
+		: (liveImplantTelemetry?.boneClass ?? mischClassification.mischClass);
+	const displayMeanHU = !isBoneMeasured
+		? null
+		: (liveImplantTelemetry?.meanHU ?? (huSamplingResult.status === "measured" ? huSamplingResult.overallMeanHU : null));
+	const displayTorque = !isBoneMeasured
+		? "—"
+		: liveImplantTelemetry?.recommendedTorqueNcm && liveImplantTelemetry.recommendedTorqueNcm !== "—"
+			? liveImplantTelemetry.recommendedTorqueNcm
+			: mischClassification.estimatedInsertionTorqueNcm.expectedNcm > 0
+				? `${mischClassification.estimatedInsertionTorqueNcm.expectedNcm} Н·см`
+				: "—";
 	// Never display a fabricated nerve clearance when the mandibular canal has not been traced
 	const displayNerveClearanceMm = interpolatedNerve3D.length >= 2
 		? (liveImplantTelemetry?.nerveClearanceMm ?? (nerveAuditResult.safetyStatus !== "unmeasured" ? nerveAuditResult.netClearanceToCanalWallMm : null))
 		: null;
-	const displayDrillingProtocol = liveImplantTelemetry?.drillingProtocol ?? mischClassification.recommendedDrillingRpm;
+	const displayDrillingProtocol = !isBoneMeasured
+		? "Плотность не измерялась (загрузите КЛКТ)"
+		: (liveImplantTelemetry?.drillingProtocol ?? mischClassification.recommendedDrillingRpm);
 
 	// Switching focal trough thickness preserves pan & zoom (preserveViewportTransform: true)
 	const selectPanoTroughPreset = useCallback((preset: PanoTroughPreset) => {
@@ -405,8 +588,16 @@ export function useCbctStudioModalState({
 		activePreset, setActivePreset,
 		windowWidth, setWindowWidth,
 		windowLevel, setWindowLevel,
+		windowScope, setWindowScope, changeWindowScope,
+		viewportWindowOverrides, setViewportWindowOverrides,
+		activeWindowWidth: activeResolvedWindow.ww,
+		activeWindowLevel: activeResolvedWindow.wl,
+		setScopedWindowWidth, setScopedWindowLevel,
 		colorMap, setColorMap,
 		sharpenAmount, setSharpenAmount,
+		gamma, setGamma,
+		denoiseAmount, setDenoiseAmount,
+		metalArtifactReduction, setMetalArtifactReduction,
 		invertColors, setInvertColors,
 		slabMode, setSlabMode,
 		slabThicknessMm, setSlabThicknessMm,

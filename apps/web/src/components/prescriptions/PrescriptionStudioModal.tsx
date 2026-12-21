@@ -12,6 +12,7 @@ import { AlertTriangle, Clock, FileText, ShieldCheck, Sparkles } from "lucide-re
 import { DenteButton } from "../ui/DenteButton";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
+import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import {
 	CANONICAL_DENTAL_DRUGS,
 	PATIENT_CARE_RECOMMENDATIONS,
@@ -110,6 +111,7 @@ export interface PrescriptionStudioModalProps {
 	readonly clinicPhone?: string | undefined;
 	readonly clinicOgrn?: string | undefined;
 	readonly clinicInn?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly medicalLicenseNumber?: string | undefined;
 	readonly doctorSnils?: string | undefined;
 	readonly diary?: {
@@ -131,12 +133,13 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 	onClose,
 	patient,
 	patientName: propPatientName,
-	doctorName = "Д-р Соколов А. В.",
-	doctorSpecialty = "Врач-стоматолог-терапевт",
-	clinicName = "Стоматологическая клиника «ДЕНТЕ»",
-	clinicAddress = "г. Москва, ул. Большая Полянка, д. 28, стр. 1",
-	clinicPhone = "+7 (495) 215-55-40",
-	clinicOgrn = "ОГРН 1157746123456",
+	doctorName: propDoctorName,
+	doctorSpecialty: propDoctorSpecialty,
+	clinicName: propClinicName,
+	clinicAddress: propClinicAddress,
+	clinicPhone: propClinicPhone,
+	clinicOgrn: propClinicOgrn,
+	clinicTimezone,
 	diary,
 	allergies: propAllergies,
 	initialSelectedDrugIds,
@@ -145,9 +148,25 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 	onSave,
 	disablePortal = false,
 }) => {
-	const patientName = patient?.fullName || patient?.name || propPatientName || "Иванова Мария Сергеевна";
-	const patientCard = patient?.medicalCardNumber || patient?.cardNumber || "К-4821";
-	const patientBirthDate = patient?.birthDate || "1988-04-12";
+	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
+	const brandingClinicAddress = useDocumentBrandingStore((s) => s.clinicAddress);
+	const brandingClinicPhone = useDocumentBrandingStore((s) => s.clinicPhone);
+	const brandingClinicOgrn = useDocumentBrandingStore((s) => s.clinicOgrn);
+
+	const clinicName = (propClinicName ?? brandingClinicName ?? "").trim();
+	const clinicAddress = (propClinicAddress ?? brandingClinicAddress ?? "").trim();
+	const clinicPhone = (propClinicPhone ?? brandingClinicPhone ?? "").trim();
+	const rawOgrn = (propClinicOgrn ?? brandingClinicOgrn ?? "").trim();
+	const clinicOgrn = rawOgrn
+		? (/^огрн/i.test(rawOgrn) ? rawOgrn : `ОГРН ${rawOgrn}`)
+		: "";
+	const rawDoctorName = (propDoctorName ?? "").trim();
+	const doctorName = /^лечащий врач$/i.test(rawDoctorName) ? "" : rawDoctorName;
+	const doctorSpecialty = (propDoctorSpecialty ?? "").trim();
+
+	const patientName = (patient?.fullName || patient?.name || propPatientName || "").trim();
+	const patientCard = (patient?.medicalCardNumber || patient?.cardNumber || "").trim();
+	const patientBirthDate = (patient?.birthDate || "").trim();
 
 	const rawAllergies = patient?.allergies || propAllergies || [];
 	const allergiesList: string[] = useMemo(() => {
@@ -271,6 +290,7 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 			subtitle={modalSubtitle}
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
+			initialFocus="surface"
 			testId="prescription-modal"
 			disablePortal={disablePortal}
 			footer={
@@ -280,6 +300,7 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 					isMemoCopied={isMemoCopied}
 					onCopySoap={handleCopySoap}
 					isSoapCopied={isSoapCopied}
+					onCancel={handleClose}
 					onIssueAndSubmit={handleIssueAndSubmit}
 				/>
 			}
@@ -290,15 +311,21 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 				data-modal="prescription-modal"
 				id="prescription-modal"
 			>
-				{/* Form Type Switcher Strip */}
-				<div className="flex items-center justify-between gap-2 pb-2 shrink-0 flex-wrap">
-					<div className="rx-form-switcher" role="group" aria-label="Тип бланка">
+				{/* Desktop Form Type Segmented Control (hidden on mobile to avoid double tab stack; shown inside A5 preview tab on mobile) */}
+				<div className="hidden md:flex items-center justify-between gap-2 pb-1 shrink-0 flex-wrap">
+					<div
+						className="rx-form-switcher p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]"
+						role="tablist"
+						aria-label="Тип бланка"
+					>
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
+							role="tab"
+							aria-selected={formType === "standard"}
 							onClick={() => setFormType("standard")}
-							className={`rx-form-switch-btn h-auto ${formType === "standard" ? "active" : ""}`}
+							className={`rx-form-switch-btn h-8 rounded-lg ${formType === "standard" ? "active" : ""}`}
 						>
 							Стандартный рецепт
 						</DenteButton>
@@ -306,8 +333,10 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 							type="button"
 							variant="ghost"
 							size="sm"
+							role="tab"
+							aria-selected={formType === "special"}
 							onClick={() => setFormType("special")}
-							className={`rx-form-switch-btn h-auto ${formType === "special" ? "active" : ""}`}
+							className={`rx-form-switch-btn h-8 rounded-lg ${formType === "special" ? "active" : ""}`}
 						>
 							Специальный бланк
 						</DenteButton>
@@ -333,16 +362,22 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 					</div>
 				)}
 
-				{/* Mobile Segmented Tab Bar */}
+				{/* Single Canonical Mobile Segmented Tab Bar */}
 				<div className="rx-mobile-tabs">
-					<div className="rx-mobile-tabs-grid">
+					<div
+						className="rx-mobile-tabs-grid p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]"
+						role="tablist"
+						aria-label="Раздел рецептурной студии"
+					>
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="md"
+							role="tab"
+							aria-selected={mobileTab === "catalog"}
 							onClick={() => setMobileTab("catalog")}
 							leftIcon={<Sparkles className="w-4 h-4" />}
-							className={`rx-mobile-tab-btn min-h-[44px] [&>span]:overflow-visible ${mobileTab === "catalog" ? "active" : ""}`}
+							className={`rx-mobile-tab-btn max-md:min-h-[44px] [&>span]:overflow-visible ${mobileTab === "catalog" ? "active" : ""}`}
 						>
 							Каталог ({selectedDrugs.length})
 						</DenteButton>
@@ -350,11 +385,13 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 							type="button"
 							variant="ghost"
 							size="md"
+							role="tab"
+							aria-selected={mobileTab === "preview"}
 							onClick={() => setMobileTab("preview")}
 							leftIcon={<FileText className="w-4 h-4" />}
-							className={`rx-mobile-tab-btn min-h-[44px] [&>span]:overflow-visible ${mobileTab === "preview" ? "active" : ""}`}
+							className={`rx-mobile-tab-btn max-md:min-h-[44px] [&>span]:overflow-visible ${mobileTab === "preview" ? "active" : ""}`}
 						>
-							Памятка
+							Бланк А5
 						</DenteButton>
 					</div>
 				</div>
@@ -387,10 +424,42 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 
 					{/* Right: Patient Care Memo + A5 Sheet Preview */}
 					<div className={`rx-workbench-right ${mobileTab === "catalog" ? "hidden-mobile" : ""}`}>
+						{/* Mobile-only Form Type Segmented inside Preview tab (no double tab stack on first screen) */}
+						<div className="md:hidden">
+							<div
+								className="rx-form-switcher w-full grid grid-cols-2 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]"
+								role="tablist"
+								aria-label="Тип бланка"
+							>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									role="tab"
+									aria-selected={formType === "standard"}
+									onClick={() => setFormType("standard")}
+									className={`rx-form-switch-btn max-md:min-h-[44px] ${formType === "standard" ? "active" : ""}`}
+								>
+									Стандартный
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									role="tab"
+									aria-selected={formType === "special"}
+									onClick={() => setFormType("special")}
+									className={`rx-form-switch-btn max-md:min-h-[44px] ${formType === "special" ? "active" : ""}`}
+								>
+									Специальный
+								</DenteButton>
+							</div>
+						</div>
+
 						<div className="rx-care-card" data-testid="patient-prescription-memo-card">
 							<div className="rx-care-title">
-								<Clock className="w-4 h-4 text-[var(--rx-teal)]" />
-								<span>Рекомендации пациенту по уходу:</span>
+								<Clock className="w-4 h-4 text-[var(--primary)] shrink-0" />
+								<span>Рекомендации пациенту по уходу</span>
 							</div>
 							<ul className="rx-care-list">
 								{PATIENT_CARE_RECOMMENDATIONS.map((rec, idx) => (
@@ -400,12 +469,13 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 						</div>
 
 						<div className="flex-1 min-h-0">
-							<div className="flex items-center justify-between mb-2">
-								<span className="text-xs font-bold text-[var(--rx-ink-muted)]">
+							<div className="flex items-center justify-between mb-2 gap-2">
+								<span className="text-xs font-semibold text-[var(--rx-ink-muted)]">
 									Предпросмотр бланка А5
 								</span>
-								<span className="text-[11px] text-[var(--rx-ink-muted)] flex items-center gap-1 font-mono">
-									<ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Электронный рецепт
+								<span className="text-xs text-[var(--rx-ink-muted)] inline-flex items-center gap-1.5">
+									<ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-hidden="true" />
+									<span>Электронный рецепт</span>
 								</span>
 							</div>
 							<PrescriptionPrintSheet
@@ -415,6 +485,7 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 								clinicAddress={clinicAddress}
 								clinicPhone={clinicPhone}
 								clinicOgrn={clinicOgrn}
+								clinicTimezone={clinicTimezone}
 								patientName={patientName}
 								patientBirthDate={patientBirthDate}
 								medicalCardNumber={patientCard}
@@ -422,7 +493,6 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 								doctorSpecialty={doctorSpecialty}
 								items={selectedDrugs}
 								isMemoMode={false}
-								className="shadow-md"
 							/>
 						</div>
 					</div>

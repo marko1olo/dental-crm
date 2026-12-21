@@ -254,6 +254,11 @@ export function drawSagittalMprOverlay(
 	ctx.restore();
 
 	// PASS 2: SCREEN-SPACE
+	const hasValidScale =
+		!volume.isDisposed &&
+		Boolean(volume.data) &&
+		Number.isFinite(metadata.pixelSpacingX) && metadata.pixelSpacingX > 0 &&
+		Number.isFinite(metadata.pixelSpacingY) && metadata.pixelSpacingY > 0;
 	drawCalibratedMillimeterRulers(ctx, {
 		widthPx: metadata.widthPx,
 		heightPx: metadata.heightPx,
@@ -261,7 +266,7 @@ export function drawSagittalMprOverlay(
 		pixelSpacingMmY: metadata.pixelSpacingY,
 		showXAxis: Boolean(showEdgeRulers),
 		showYAxis: Boolean(showEdgeRulers),
-		showScaleBar: false,
+		showScaleBar: hasValidScale,
 		invertColors,
 		transform,
 	});

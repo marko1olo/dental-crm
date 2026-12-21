@@ -6,7 +6,9 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
 import {
 	CANONICAL_DENTAL_DRUGS,
 	findDrugById,
@@ -55,12 +57,12 @@ export interface UsePrescriptionWorkspaceStateParams {
 export function usePrescriptionWorkspaceState({
 	patient,
 	patientName: propPatientName,
-	doctorName = "Д-р Соколов А. В.",
-	doctorSpecialty = "Врач-стоматолог-терапевт",
-	clinicName = "Стоматологическая клиника «ДЕНТЕ»",
-	clinicAddress = "г. Москва, ул. Большая Полянка, д. 28, стр. 1",
-	clinicPhone = "+7 (495) 215-55-40",
-	clinicOgrn = "ОГРН 1157746123456",
+	doctorName: propDoctorName,
+	doctorSpecialty: propDoctorSpecialty,
+	clinicName: propClinicName,
+	clinicAddress: propClinicAddress,
+	clinicPhone: propClinicPhone,
+	clinicOgrn: propClinicOgrn,
 	diary,
 	allergies,
 	initialSelectedDrugIds,
@@ -69,11 +71,21 @@ export function usePrescriptionWorkspaceState({
 	onSave,
 	onClose,
 }: UsePrescriptionWorkspaceStateParams) {
-	const patientName =
-		propPatientName || patient?.fullName || patient?.name || "Иванова Мария Сергеевна";
-	const patientCard =
-		patient?.cardNumber || patient?.medicalCardNumber || "К-4821";
-	const patientBirthDate = patient?.birthDate || "1988-04-12";
+	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
+	const brandingClinicAddress = useDocumentBrandingStore((s) => s.clinicAddress);
+	const brandingClinicPhone = useDocumentBrandingStore((s) => s.clinicPhone);
+	const brandingClinicOgrn = useDocumentBrandingStore((s) => s.clinicOgrn);
+
+	const clinicName = (propClinicName ?? brandingClinicName ?? "").trim();
+	const clinicAddress = (propClinicAddress ?? brandingClinicAddress ?? "").trim();
+	const clinicPhone = (propClinicPhone ?? brandingClinicPhone ?? "").trim();
+	const clinicOgrn = (propClinicOgrn ?? brandingClinicOgrn ?? "").trim();
+	const doctorName = (propDoctorName ?? "").trim();
+	const doctorSpecialty = (propDoctorSpecialty ?? "").trim();
+
+	const patientName = (propPatientName || patient?.fullName || patient?.name || "").trim();
+	const patientCard = (patient?.cardNumber || patient?.medicalCardNumber || "").trim();
+	const patientBirthDate = (patient?.birthDate || "").trim();
 
 	const [formType, setFormType] = useState<"standard" | "special">("standard");
 	const [mobileTab, setMobileTab] = useState<"catalog" | "preview">("catalog");
@@ -170,15 +182,17 @@ export function usePrescriptionWorkspaceState({
 			doctorName,
 			medications: memoMeds,
 		});
-		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			navigator.clipboard.writeText(memo);
-		}
-		showToast(
-			"Схема приёма лекарств скопирована для отправки пациенту в мессенджер",
-			"success",
-		);
-		setIsMemoCopied(true);
-		setTimeout(() => setIsMemoCopied(false), 3000);
+		void copyToClinicClipboard(memo).then((ok) => {
+			if (ok) {
+				showToast(
+					"Схема приёма лекарств скопирована для отправки пациенту в мессенджер",
+					"success",
+				);
+				setIsMemoCopied(true);
+			} else {
+				showToast("Не удалось скопировать схему приёма лекарств", "warning");
+			}
+		});
 	}, [clinicName, clinicPhone, patientName, doctorName, selectedDrugs]);
 
 	const handlePrint = useCallback(() => {
@@ -234,7 +248,7 @@ export function usePrescriptionWorkspaceState({
 			if (onSave) onSave(res);
 			setIsInsertedToDiary(true);
 			showToast(
-				"Рецепт успешно выписан и внесен в медицинскую карту приёма",
+				"Рецепт выписан и внесен в медицинскую карту приёма",
 				"success",
 			);
 			setTimeout(() => {

@@ -1,6 +1,10 @@
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { readOptionalStringProp } from "../../utils/typeGuards";
 
 export interface PrescriptionItemPayload {
 	catalogDrugId?: string | null;
@@ -46,25 +50,20 @@ export async function savePrescriptionToBackend(
 	});
 
 	if (!res.ok) {
-		let errMessage: string | undefined;
+		let errMessage = `Не удалось сохранить назначение (${res.status} ${res.statusText})`;
 		try {
 			const errJson: unknown = await res.json();
-			errMessage =
-				readOptionalStringProp(errJson, "message") ||
-				readOptionalStringProp(errJson, "error");
+			errMessage = extractErrorMessageFromPayload(errJson, errMessage, res.status);
 		} catch (parseErr) {
 			clientLogger.warn("[prescriptionApiClient] savePrescription error JSON parse failed", {
 				status: res.status,
 				error: String(parseErr),
 			});
 		}
-		const errMsg =
-			errMessage ||
-			`Не удалось сохранить рецепт (${res.status} ${res.statusText})`;
-		throw new Error(errMsg);
+		throw new Error(errMessage);
 	}
 
-	return await res.json();
+	return unwrapApiEnvelope(await res.json());
 }
 
 export async function fetchPatientPrescriptions(patientId: string) {
@@ -76,24 +75,22 @@ export async function fetchPatientPrescriptions(patientId: string) {
 		},
 	);
 	if (!res.ok) {
-		let errMessage: string | undefined;
+		let errMessage = `Не удалось загрузить назначения (${res.status} ${res.statusText})`;
 		try {
 			const errJson: unknown = await res.json();
-			errMessage =
-				readOptionalStringProp(errJson, "message") ||
-				readOptionalStringProp(errJson, "error");
+			errMessage = extractErrorMessageFromPayload(errJson, errMessage, res.status);
 		} catch (parseErr) {
 			clientLogger.warn("[prescriptionApiClient] fetchPatientPrescriptions error JSON parse failed", {
 				status: res.status,
 				error: String(parseErr),
 			});
 		}
-		throw new Error(
-			errMessage || `Не удалось загрузить рецепты (${res.status} ${res.statusText})`,
-		);
+		throw new Error(errMessage);
 	}
-	const data = await res.json();
-	return data.prescriptions || [];
+	const data: unknown = unwrapApiEnvelope(await res.json());
+	if (Array.isArray(data)) return data;
+	if (isPlainRecord(data) && Array.isArray(data.prescriptions)) return data.prescriptions;
+	return [];
 }
 
 export async function signPrescriptionOnBackend(
@@ -122,12 +119,10 @@ export async function signPrescriptionOnBackend(
 	);
 
 	if (!res.ok) {
-		let errMessage: string | undefined;
+		let errMessage = "Ошибка сохранения подписи УКЭП";
 		try {
 			const errJson: unknown = await res.json();
-			errMessage =
-				readOptionalStringProp(errJson, "message") ||
-				readOptionalStringProp(errJson, "error");
+			errMessage = extractErrorMessageFromPayload(errJson, errMessage, res.status);
 		} catch (parseErr) {
 			clientLogger.warn("[prescriptionApiClient] sign-ukep error JSON parse failed", {
 				prescriptionId,
@@ -135,10 +130,8 @@ export async function signPrescriptionOnBackend(
 				error: String(parseErr),
 			});
 		}
-		throw new Error(
-			errMessage || "Ошибка сохранения подписи УКЭП",
-		);
+		throw new Error(errMessage);
 	}
 
-	return await res.json();
+	return unwrapApiEnvelope(await res.json());
 }

@@ -3,7 +3,7 @@
  */
 
 import type React from "react";
-import type { CbctViewportType, CbctVoxelVolume, SlabProjectionMode } from "../../cbctMprMath";
+import type { CbctViewportType, CbctVoxelVolume, Point3D, SlabProjectionMode } from "../../cbctMprMath";
 import type { StudioMode, ViewLayoutMode } from "../cbctStudioTypes";
 
 export interface CbctHeaderBarProps {
@@ -47,10 +47,19 @@ export interface CbctHeaderBarProps {
 	readonly isUnsharpActive?: boolean | undefined;
 	readonly onToggleUnsharp?: (() => void) | undefined;
 	readonly sharpenAmount?: number | undefined;
+	readonly onChangeSharpenAmount?: ((amount: number) => void) | undefined;
+	readonly gamma?: number | undefined;
+	readonly onChangeGamma?: ((g: number) => void) | undefined;
+	readonly denoiseAmount?: number | undefined;
+	readonly onChangeDenoiseAmount?: ((amount: number) => void) | undefined;
+	readonly metalArtifactReduction?: boolean | undefined;
+	readonly onToggleMetalArtifactReduction?: ((next: boolean) => void) | undefined;
 	readonly windowWidth?: number | undefined;
 	readonly onChangeWindowWidth?: ((w: number) => void) | undefined;
 	readonly windowLevel?: number | undefined;
 	readonly onChangeWindowLevel?: ((l: number) => void) | undefined;
+	readonly windowScope?: "all" | "active" | undefined;
+	readonly onChangeWindowScope?: ((scope: "all" | "active") => void) | undefined;
 	readonly slabThicknessMm?: number | undefined;
 	readonly onChangeSlabThicknessMm?: ((th: number) => void) | undefined;
 	readonly slabMode?: SlabProjectionMode | undefined;
@@ -64,4 +73,5 @@ export interface CbctHeaderBarProps {
 	readonly isStandaloneWindow?: boolean | undefined;
 	readonly studyId?: string | undefined;
 	readonly patientId?: string | undefined;
+	readonly crosshairMm?: Point3D | null | undefined;
 }

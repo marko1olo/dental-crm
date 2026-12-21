@@ -61,6 +61,9 @@ export function useCbctStudioLifecycle({
 		if (state.volume) {
 			state.setVolume(null);
 		}
+		state.setLoadedSliceCount(0);
+		state.setWindowScope("all");
+		state.setViewportWindowOverrides(null);
 		onClose();
 	}, [state, onClose, initialVolume, modalContainerRef]);
 
@@ -68,6 +71,9 @@ export function useCbctStudioLifecycle({
 	latestVolumeRef.current = state.volume;
 	const setVolumeRef = useRef(state.setVolume);
 	setVolumeRef.current = state.setVolume;
+
+	const setLoadedSliceCountRef = useRef(state.setLoadedSliceCount);
+	setLoadedSliceCountRef.current = state.setLoadedSliceCount;
 
 	useEffect(() => {
 		if (!isOpen) {
@@ -78,6 +84,7 @@ export function useCbctStudioLifecycle({
 				preserveVolume: Boolean(initialVolume && vol === initialVolume),
 			});
 			if (vol) setVolumeRef.current(null);
+			setLoadedSliceCountRef.current(0);
 		}
 		return () => {
 			const vol = latestVolumeRef.current;

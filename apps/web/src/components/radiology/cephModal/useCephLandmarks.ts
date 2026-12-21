@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showToast } from "../../GlobalToast";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { SoundFeedbackService } from "../../../services/audio/SoundFeedbackService";
 import { UnifiedAudioClient, parseDentalVoiceSpeech } from "../../../services/voice";
@@ -340,7 +341,7 @@ export function useCephLandmarks({
 				isCalibratedFallback: aiStats?.isCalibratedFallback,
 			});
 			void SoundFeedbackService.getInstance().playActionSuccess();
-			showToast(`Анализ ТРГ успешно зафиксирован в ЭМК пациента (ID: ${record.id})`, "success");
+			showToast(`Анализ ТРГ зафиксирован в ЭМК пациента (ID: ${record.id})`, "success");
 		} catch (err) {
 			showToast(`Ошибка сохранения в ЭМК: ${err instanceof Error ? err.message : String(err)}`, "error");
 		}
@@ -413,7 +414,7 @@ export function useCephLandmarks({
 		if (emrSaveFailed) {
 			showToast("Протокол ТРГ вставлен в карту визита, но не удалось сохранить исследование в ЭМК", "warning");
 		} else {
-			showToast("Протокол ТРГ успешно вставлен в медицинскую карту!", "success");
+			showToast("Протокол ТРГ вставлен в медицинскую карту", "success");
 		}
 		onClose();
 	};
@@ -483,16 +484,17 @@ export function useCephLandmarks({
 	}, [isOpen, onInsertToProtocol]);
 
 	const handleCopyText = async () => {
-		try {
-			await navigator.clipboard.writeText(currentEffectiveProtocolText);
-			setCopied(true);
-			showToast("Протокол скопирован в буфер обмена", "success");
-			if (copyTimerRef.current) {
-				clearTimeout(copyTimerRef.current);
-			}
-			copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
-		} catch {
+		const copied = await copyToClinicClipboard(currentEffectiveProtocolText);
+		if (!copied) {
+			setCopied(false);
 			showToast("Не удалось скопировать текст", "error");
+			return;
+		}
+		setCopied(true);
+		showToast("Протокол скопирован в буфер обмена", "success");
+		if (copyTimerRef.current) {
+			clearTimeout(copyTimerRef.current);
+			copyTimerRef.current = null;
 		}
 	};
 

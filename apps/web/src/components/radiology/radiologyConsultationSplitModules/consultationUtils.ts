@@ -3,21 +3,21 @@
  * Directed Acyclic Graph (DAG): Layer 1 (Pure utility functions, 0 side effects)
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import type { BoneDimensionPoint } from "../cbctComparisonMath.js";
 
 /**
  * Formats date/time for consultation history or notes
  */
-export function formatConsultationTimestamp(dateOrIso?: string | Date | number): string {
+export function formatConsultationTimestamp(dateOrIso?: string | Date | number, clinicTimezone?: string): string {
+	const tzCandidate = clinicTimezone?.trim();
+	const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
 	if (!dateOrIso) {
-		const now = new Date();
-		const pad = (n: number) => String(n).padStart(2, "0");
-		return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+		return formatInClinicTz(new Date(), tz, "HH:mm");
 	}
 	const d = typeof dateOrIso === "string" || typeof dateOrIso === "number" ? new Date(dateOrIso) : dateOrIso;
 	if (Number.isNaN(d.getTime())) return "12:00";
-	const pad = (n: number) => String(n).padStart(2, "0");
-	return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+	return formatInClinicTz(d, tz, "HH:mm");
 }
 
 /**

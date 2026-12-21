@@ -135,7 +135,8 @@ export function traceSingleArcPointsMm(
 	const metalCap = Math.min(3500, Math.max(2800, calibration?.metalArtifactThresholdHu ?? 2800));
 	const titaniumCoreHu = Math.max(3650, (calibration?.metalArtifactThresholdHu ?? 3200) + 600);
 	const ridgeFloorHu = Math.max(240, calibration?.cancellousBoneThresholdHu ?? 320);
-	const marginMm = 1.5;
+	const minFovSpanMm = Math.min(jawCenter.fovMaxX - jawCenter.fovMinX, jawCenter.fovMaxY - jawCenter.fovMinY);
+	const marginMm = minFovSpanMm <= 50 ? 0.5 : 1.5;
 
 	const sLo = axis.sMin - 8.0;
 	const sHi = axis.sMax + 8.0;

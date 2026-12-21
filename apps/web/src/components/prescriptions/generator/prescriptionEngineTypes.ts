@@ -91,6 +91,7 @@ export interface PatientPrescriptionMemoParams {
 	doctorName?: string;
 	doctorFullName?: string;
 	prescriptionDate?: string | undefined;
+	clinicTimezone?: string | undefined;
 	medications: readonly (
 		| DentalMedicationPreset
 		| {

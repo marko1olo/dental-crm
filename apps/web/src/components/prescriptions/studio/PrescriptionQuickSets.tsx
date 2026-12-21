@@ -7,6 +7,7 @@
  */
 
 import React from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import {
 	CLINICAL_FAST_SETS,
@@ -21,7 +22,7 @@ export interface PrescriptionQuickSetsProps {
 }
 
 export const PrescriptionQuickSets: React.FC<PrescriptionQuickSetsProps> = ({
-	quickSets = CLINICAL_FAST_SETS.slice(0, 5),
+	quickSets = CLINICAL_FAST_SETS,
 	onSelectFastSet,
 	hasPenicillinAllergy,
 	hasNsaidAllergy,
@@ -31,18 +32,26 @@ export const PrescriptionQuickSets: React.FC<PrescriptionQuickSetsProps> = ({
 	return (
 		<div>
 			<div className="rx-section-header">
-				<span>Экспресс-пакеты назначений</span>
+				<span>Готовые клинические схемы</span>
 				<DenteButton
 					type="button"
-					variant="ghost"
+					variant="secondary"
 					size="sm"
 					onClick={() => setShowMobileSets((prev) => !prev)}
-					className="sm:hidden h-auto min-h-[46px] px-2 text-xs font-semibold text-[var(--primary)]"
+					rightIcon={
+						showMobileSets ? (
+							<ChevronUp className="w-4 h-4 shrink-0 text-current" />
+						) : (
+							<ChevronDown className="w-4 h-4 shrink-0 text-current" />
+						)
+					}
+					className="sm:hidden min-h-[44px] h-11 px-3 text-xs font-semibold rounded-xl"
+					data-testid="rx-mobile-quick-sets-toggle"
 				>
 					{showMobileSets ? "Скрыть схемы" : `Готовые схемы (${quickSets.length})`}
 				</DenteButton>
-				<span className="hidden sm:inline text-[11px] text-[var(--rx-teal)] font-normal normal-case">
-					Готовые схемы РФ
+				<span className="hidden sm:inline text-xs text-[var(--rx-ink-muted)] font-normal">
+					{quickSets.length} типовых схем
 				</span>
 			</div>
 			<div className={showMobileSets ? "" : "hidden sm:block"}>
@@ -57,12 +66,13 @@ export const PrescriptionQuickSets: React.FC<PrescriptionQuickSetsProps> = ({
 							type="button"
 							variant="ghost"
 							size="md"
+							multiline
 							onClick={() => onSelectFastSet(set)}
-							className="rx-express-card min-h-[44px] h-auto flex-col items-stretch text-left [&>span]:flex [&>span]:flex-col [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full"
+							className="rx-express-card max-md:min-h-[44px] min-h-[72px] h-auto flex-col items-stretch text-left"
 							data-testid={isSetConflicting ? `preset-allergy-badge-${set.id}` : undefined}
 						>
-							<div className="rx-express-card-title">{set.label}</div>
-							<div className="rx-express-card-desc hidden sm:block whitespace-normal">{set.desc}</div>
+							<div className="rx-express-card-title whitespace-normal break-words leading-snug line-clamp-2">{set.label}</div>
+							<div className="rx-express-card-desc hidden sm:block whitespace-normal break-words">{set.desc}</div>
 						</DenteButton>
 					);
 				})}

@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { DentalArchCurve } from "../dentalCurveEngine";
@@ -174,18 +175,41 @@ export function useCbctTunerData(initialPatientId = "zakharov", enabled = true) 
 			}
 
 			// Fallback: If binary endpoint fails, try demo_cbct manifest
+			clientLogger.warn("[CbctTunerData] Binary CBCT endpoint returned non-OK status", {
+				patientId,
+				status: res.status,
+			});
 			setLoadStatus("Загрузка через манифест демо КТ...");
 			const manifestRes = await fetch("/radiology/demo_cbct/manifest.json");
 			if (manifestRes.ok) {
-				const manifest = await manifestRes.json();
-				const sliceNames = manifest.slices as string[];
-				const midIdx = Math.floor(sliceNames.length / 2);
-				const midRes = await fetch(`/radiology/demo_cbct/${sliceNames[midIdx]}`);
-				if (midRes.ok) {
-					// Fallback minimal preview
-					setLoadStatus(null);
-					setIsLoading(false);
+				const manifest: unknown = unwrapApiEnvelope(await manifestRes.json());
+				const sliceNames =
+					isPlainRecord(manifest) && Array.isArray(manifest.slices)
+						? manifest.slices.filter((name): name is string => typeof name === "string" && name.length > 0)
+						: [];
+				if (sliceNames.length > 0) {
+					const midIdx = Math.floor(sliceNames.length / 2);
+					const midSliceName = sliceNames[midIdx];
+					if (midSliceName) {
+						const midRes = await fetch(`/radiology/demo_cbct/${midSliceName}`);
+						if (midRes.ok) {
+							// Fallback minimal preview
+							setLoadStatus(null);
+							setIsLoading(false);
+						} else {
+							clientLogger.warn("[CbctTunerData] Demo CBCT mid slice request failed", {
+								status: midRes.status,
+								slice: midSliceName,
+							});
+						}
+					}
+				} else {
+					clientLogger.warn("[CbctTunerData] Demo CBCT manifest has no valid slices");
 				}
+			} else {
+				clientLogger.warn("[CbctTunerData] Demo CBCT manifest request failed", {
+					status: manifestRes.status,
+				});
 			}
 		} catch (err: unknown) {
 			clientLogger.error("[CbctTunerData] Failed to load volume", err, { module: "CbctTunerData" });

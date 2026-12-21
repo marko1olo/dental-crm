@@ -168,7 +168,7 @@ export interface CbctLeftToolDockProps {
 	/** Callback when tool is selected */
 	readonly onSelectTool: (tool: CbctToolMode) => void;
 
-	/** Current slab projection mode ('single' | 'mip' | 'average' | 'minip') */
+	/** Current slab projection mode ('single' | 'mip' | 'average' | 'minip' | 'sum') */
 	readonly slabMode?: SlabProjectionMode | string | undefined;
 	/** Callback when slab projection mode is selected */
 	readonly onSelectSlabMode?: ((mode: SlabProjectionMode) => void) | undefined;
@@ -193,6 +193,16 @@ export interface CbctLeftToolDockProps {
 	/** Callback when Sharpening Amount changes */
 	readonly onChangeSharpenAmount?: ((amount: number) => void) | undefined;
 
+	/** Slice display gamma curve (0.4 .. 2.4, default 1.05) */
+	readonly gamma?: number | undefined;
+	readonly onChangeGamma?: ((gamma: number) => void) | undefined;
+	/** Edge-preserving 3x3 denoising strength (0.0 .. 1.0) */
+	readonly denoiseAmount?: number | undefined;
+	readonly onChangeDenoiseAmount?: ((amount: number) => void) | undefined;
+	/** Reduces bright metal beam-hardening bloom & adjacent dark streak bands */
+	readonly metalArtifactReduction?: boolean | undefined;
+	readonly onToggleMetalArtifactReduction?: ((next: boolean) => void) | undefined;
+
 	/** 1-Click Reset all axes rotation, zoom, and pan */
 	readonly onResetAll?: (() => void) | undefined;
 	/** 1-Click Reset view (zoom, pan, rotation) */
@@ -208,6 +218,9 @@ export interface CbctLeftToolDockProps {
 	readonly windowLevel?: number | undefined;
 	readonly onChangeWindowWidth?: ((val: number) => void) | undefined;
 	readonly onChangeWindowLevel?: ((val: number) => void) | undefined;
+	/** Scope for Window/Level adjustments ('all' synchronized vs 'active' viewport only) */
+	readonly windowScope?: "all" | "active" | undefined;
+	readonly onChangeWindowScope?: ((scope: "all" | "active") => void) | undefined;
 	/** Open CBCT Settings Drawer */
 	readonly onOpenSettings?: (() => void) | undefined;
 

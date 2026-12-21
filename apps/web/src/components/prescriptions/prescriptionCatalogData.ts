@@ -478,9 +478,9 @@ export function formatMessengerPatientMemo(params: {
 	for (const care of PATIENT_CARE_RECOMMENDATIONS.slice(0, 3)) {
 		lines.push(`• ${care}`);
 	}
-	const phone = params.clinicPhone || "+7 (495) 000-00-00";
+	const phone = params.clinicPhone?.trim() || "";
 	lines.push("");
-	lines.push(`При вопросах звоните в клинику: ${phone}`);
+	lines.push(phone ? `При вопросах звоните в клинику: ${phone}` : "При вопросах свяжитесь с клиникой.");
 	return lines.join("\n");
 }
 

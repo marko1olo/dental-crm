@@ -138,7 +138,7 @@ export function RadiologyModuleToolbar({
 								<span>Консультация (Сплит)</span>
 							</DenteButton>
 							<DenteButton variant="ghost" size="sm" onClick={() => { onOpenReportStudio(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-report-studio" leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}>
-								<span>Отчет и печать</span>
+								<span>Отчёт и печать</span>
 							</DenteButton>
 							<DenteButton variant="ghost" size="sm" onClick={() => { onOpenRvgCapture(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-rvg-capture" leftIcon={<Camera className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}>
 								<span>Снимок с датчика</span>

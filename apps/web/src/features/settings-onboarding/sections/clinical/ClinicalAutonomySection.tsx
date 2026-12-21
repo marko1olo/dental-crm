@@ -444,9 +444,8 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 									size="sm"
 									onClick={() => handleRemovePackageItem(item.id)}
 									aria-label={`Удалить ${item.name}`}
-								>
-									<Trash2 className="w-3.5 h-3.5 shrink-0" />
-								</DenteButton>
+									leftIcon={<Trash2 className="w-4 h-4 shrink-0 text-current" />}
+								/>
 							</div>
 						))}
 					</div>

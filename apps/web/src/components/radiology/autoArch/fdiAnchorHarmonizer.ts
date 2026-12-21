@@ -25,8 +25,34 @@ export interface DetectArchCentroidsOptions {
 	isSmallFov?: boolean;
 }
 
+export interface ArchAngleSpec {
+	readonly fdi: string;
+	readonly angleRad: number;
+	readonly isRight: boolean;
+}
+
+export function buildArchAngleSpecs(
+	angleDegs: readonly number[],
+	fdiList: readonly string[],
+): ArchAngleSpec[] {
+	const count = Math.min(angleDegs.length, fdiList.length);
+	const half = Math.floor(count / 2);
+	const specs: ArchAngleSpec[] = [];
+	for (let i = 0; i < count; i++) {
+		const deg = angleDegs[i];
+		const fdi = fdiList[i]?.trim();
+		if (deg === undefined || !fdi) continue;
+		specs.push({
+			fdi,
+			angleRad: (deg * Math.PI) / 180,
+			isRight: i < half,
+		});
+	}
+	return specs;
+}
+
 /**
- * Detects anatomical dental arch centroids via polar ray casting and fits 16 FDI anchors.
+ * Detects anatomical dental arch centroids via polar ray casting and fits FDI anchors.
  * Avoids forced bilateral symmetry for hemi-jaws, small FOVs, and true asymmetric dentitions.
  */
 export function detectDentalArchCentroids(
@@ -45,11 +71,9 @@ export function detectDentalArchCentroids(
 			: 1.0;
 
 	const fallbackAnchor = defaultAnchors[0];
-	const specs = ANGLE_DEGS.map((deg, i) => ({
-		fdi: fdiList[i] ?? "46",
-		angleRad: (deg * Math.PI) / 180,
-		isRight: i < 8,
-	}));
+	const specs = buildArchAngleSpecs(ANGLE_DEGS, fdiList);
+	const lastSpecIdx = Math.max(0, specs.length - 1);
+	const halfSpecCount = Math.floor(specs.length / 2);
 
 	if (jawCenter.pcaAxis) {
 		const singleArcPts = traceSingleArcPointsMm(mip, jawCenter, specs.length, options?.calibration);
@@ -141,7 +165,7 @@ export function detectDentalArchCentroids(
 	if (allowSymmetry && jawCenter.archSpanXMm >= 44) {
 		for (let i = 0; i < rawRadii.length; i++) {
 			if (detailedRays[i]?.hasBoneSignal) continue;
-			const oppIdx = 15 - i;
+			const oppIdx = lastSpecIdx - i;
 			if (detailedRays[oppIdx]?.hasBoneSignal) {
 				const oppR = detailedRays[oppIdx]?.radius ?? rawRadii[i] ?? 40;
 				const curR = rawRadii[i] ?? oppR;
@@ -199,18 +223,18 @@ export function detectDentalArchCentroids(
 
 	const symRadii = [...medRadii];
 	if (allowSymmetry) {
-		for (let i = 0; i < 8; i++) {
+		for (let i = 0; i < halfSpecCount; i++) {
 			const hitR = detailedRays[i]?.hasBoneSignal;
-			const hitL = detailedRays[15 - i]?.hasBoneSignal;
+			const hitL = detailedRays[lastSpecIdx - i]?.hasBoneSignal;
 			if (!hitR || !hitL) continue;
 			const rR = medRadii[i] ?? 40;
-			const rL = medRadii[15 - i] ?? 40;
+			const rL = medRadii[lastSpecIdx - i] ?? 40;
 			const asym = Math.abs(rR - rL);
 			// Preserve genuine skeletal/crossbite asymmetry (> 10mm) without warping the real arch
 			if (asym <= 10.0) {
 				const rMean = 0.5 * (rR + rL);
 				symRadii[i] = 0.9 * rR + 0.1 * rMean;
-				symRadii[15 - i] = 0.9 * rL + 0.1 * rMean;
+				symRadii[lastSpecIdx - i] = 0.9 * rL + 0.1 * rMean;
 			}
 		}
 	}
@@ -248,9 +272,9 @@ export function detectDentalArchCentroids(
 			if (firstHit !== undefined && lastHit !== undefined && inBoundsIdx.length >= 2) {
 				const minHit = firstHit;
 				const maxHit = lastHit;
-				const mappedIdx = minHit + (i / 15) * (maxHit - minHit);
+				const mappedIdx = lastSpecIdx > 0 ? minHit + (i / lastSpecIdx) * (maxHit - minHit) : minHit;
 				const lo = Math.floor(mappedIdx);
-				const hi = Math.min(15, lo + 1);
+				const hi = Math.min(lastSpecIdx, lo + 1);
 				const frac = mappedIdx - lo;
 				const rLo = smoothedRadii[lo] ?? r;
 				const rHi = smoothedRadii[hi] ?? rLo;
@@ -309,7 +333,7 @@ export function detectDentalArchCentroids(
 					const cy = posY + jawCenter.anteriorSignY * dr * Math.sin(rayAngle);
 					if (cx < jawCenter.fovMinX + 1 || cx > jawCenter.fovMaxX - 1 || cy < jawCenter.fovMinY + 1 || cy > jawCenter.fovMaxY - 1) continue;
 					const rawSample = sampleMipHUContinuous(mip, cx, cy);
-					if (rawSample + (options?.calibration?.shiftOffsetHu ?? 0) >= titaniumGuardHu) continue;
+					if (rawSample >= titaniumGuardHu) continue;
 					const hu = Math.min(rawSample, metalCap);
 					if (hu >= boneFloorHu) {
 						const score = hu - Math.abs(dr) * 60;
@@ -328,7 +352,7 @@ export function detectDentalArchCentroids(
 							const cy = posY + dy;
 							if (cx < jawCenter.fovMinX + 1 || cx > jawCenter.fovMaxX - 1 || cy < jawCenter.fovMinY + 1 || cy > jawCenter.fovMaxY - 1) continue;
 							const rawSample = sampleMipHUContinuous(mip, cx, cy);
-							if (rawSample + (options?.calibration?.shiftOffsetHu ?? 0) >= titaniumGuardHu) continue;
+							if (rawSample >= titaniumGuardHu) continue;
 							const hu = Math.min(rawSample, metalCap);
 							if (hu >= boneFloorHu) {
 								const score = hu - Math.hypot(dx, dy) * 80;

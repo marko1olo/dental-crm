@@ -53,6 +53,19 @@ function renderTabIcon(tabId: CopilotStudioTab) {
   return <BookOpen size={13} className="shrink-0" />;
 }
 
+function formatShortPatientName(rawName: string | null | undefined): string {
+  const cleaned = (rawName ?? "").trim();
+  if (!cleaned) return "Пациент не выбран";
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    const surname = parts[0] ?? cleaned;
+    const firstInitial = parts[1]?.[0] ? ` ${parts[1][0]}.` : "";
+    const patronymicInitial = parts[2]?.[0] ? ` ${parts[2][0]}.` : "";
+    return `${surname}${firstInitial}${patronymicInitial}`;
+  }
+  return cleaned;
+}
+
 export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProps> = ({
   ctxSnapshot,
   activeTab,
@@ -68,8 +81,8 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 }) => {
   const tabOptions: DenteSegmentedOption<CopilotStudioTab>[] = TAB_ITEMS.map((tab) => ({
     value: tab.id,
-    label: tab.full,
-    shortLabel: tab.short,
+    label: tab.short,
+    title: tab.full,
     icon: renderTabIcon(tab.id),
   }));
   const modeOptions: DenteSegmentedOption<CopilotInteractionMode>[] = [
@@ -77,17 +90,31 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
     { value: "chat", label: "Чат", icon: <MessageSquare size={12} className="shrink-0" /> },
   ];
 
+  const mobilePatientShortName = formatShortPatientName(ctxSnapshot.patientName);
+  const mobilePatientSubtitle = [
+    mobilePatientShortName,
+    ctxSnapshot.activeTooth ? `Зуб ${ctxSnapshot.activeTooth}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const mobilePatientFullTitle = [
+    ctxSnapshot.patientName || "Пациент не выбран",
+    ctxSnapshot.activeTooth ? `Зуб ${ctxSnapshot.activeTooth}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <>
-      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-2.5 pb-1">
-        <div className="copilot-studio-drag-handle w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
+      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-1 pb-0.5 shrink-0">
+        <div className="copilot-studio-drag-handle w-9 h-1 touch-none rounded-full bg-[var(--line)]" />
       </div>
 
       <div
         role="region"
         aria-label="Заголовок кабинета ассистента"
         className={[
-          "copilot-studio-header px-3 sm:px-6 py-2 sm:py-2.5 border-b border-[var(--line)]",
+          "copilot-studio-header px-2.5 sm:px-6 py-0 sm:py-2.5 border-b border-[var(--line)]",
           "flex items-center justify-between gap-2 shrink-0",
         ].join(" ")}
       >
@@ -96,7 +123,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             className={[
               "copilot-studio-icon-badge w-8 h-8 rounded-lg bg-[var(--primary-soft)]",
               "border border-[var(--primary)]/25 flex items-center justify-center",
-              "text-[var(--primary)] shrink-0",
+              "text-[var(--primary)] shrink-0 max-md:hidden",
             ].join(" ")}
           >
             <Sparkles size={16} />
@@ -104,14 +131,25 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
           <div className="copilot-studio-title-box min-w-0 flex-1">
             <div className="copilot-studio-title-row flex items-center gap-1.5">
               <h2 className="copilot-studio-heading text-sm font-bold tracking-tight text-[var(--ink)] whitespace-nowrap">
-                Ассистент ДЕНТА
+                <span className="hidden md:inline">Ассистент ДЕНТА</span>
+                <span className="md:hidden">Ассистент</span>
               </h2>
               <span
-                className="copilot-pulse-dot w-2 h-2 rounded-full bg-[var(--success)] animate-pulse shrink-0"
-                title="Ассистент готов"
-              />
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-2,var(--muted))] shrink-0"
+                data-testid="copilot-status-badge"
+                title="Ассистент готов к работе"
+              >
+                <span className="copilot-pulse-dot w-2 h-2 rounded-full bg-[var(--success)] shrink-0" aria-hidden="true" />
+                <span>Готов</span>
+              </span>
             </div>
-            <div className="copilot-studio-submeta hidden sm:flex items-center gap-1 text-xs text-[var(--muted)]">
+            <div
+              className="md:hidden text-[11px] text-[var(--ink-2,var(--muted))] whitespace-nowrap leading-tight"
+              title={mobilePatientFullTitle}
+            >
+              {mobilePatientSubtitle}
+            </div>
+            <div className="copilot-studio-submeta hidden md:flex items-center gap-1 text-xs text-[var(--muted)]">
               <span className="text-xs text-[var(--muted)] font-medium whitespace-nowrap">
                 Клинический ассистент врача
               </span>
@@ -120,12 +158,28 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {!hideNavigationTabs && onInteractionModeChange && (
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => onInteractionModeChange(interactionMode === "agent" ? "chat" : "agent")}
+              data-testid="copilot-mobile-mode-toggle"
+              className="md:hidden h-11 min-h-[44px] px-2.5 text-xs font-semibold shrink-0"
+              title="Переключить режим: Агент или Чат"
+              aria-label={`Режим: ${interactionMode === "agent" ? "Агент" : "Чат"}`}
+              leftIcon={interactionMode === "agent" ? <Bot size={14} className="shrink-0" /> : <MessageSquare size={14} className="shrink-0" />}
+            >
+              <span>{interactionMode === "agent" ? "Агент" : "Чат"}</span>
+            </DenteButton>
+          )}
           <DenteButton
             type="button"
             variant="secondary"
             size="md"
             onClick={onOpenHistory}
             data-testid="copilot-history-trigger"
+            className="max-md:hidden"
             title="История диалогов"
             aria-label="История диалогов"
             leftIcon={<MessageSquare size={15} />}
@@ -174,28 +228,29 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             activeView={ctxSnapshot.activeViewLabel}
             allergies={ctxSnapshot.allergies ?? null}
             compact
+            className="hidden md:flex"
           />
 
-          <div className="copilot-tabs-segmented-wrapper px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 space-y-1.5 sm:space-y-2">
-            <DenteSegmented
-              options={tabOptions}
-              value={activeTab}
-              onChange={setActiveTab}
-              fullWidth
-              ariaLabel="Вкладки кабинета ассистента ДЕНТА"
-              className="copilot-tabs-segmented"
-            />
+          <div className="copilot-tabs-segmented-wrapper px-2.5 sm:px-4 py-0 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 flex items-center gap-2.5">
+            <div className="flex-1 min-w-0">
+              <DenteSegmented
+                options={tabOptions}
+                value={activeTab}
+                onChange={setActiveTab}
+                fullWidth
+                ariaLabel="Вкладки кабинета ассистента ДЕНТА"
+                className="copilot-tabs-segmented"
+              />
+            </div>
             {onInteractionModeChange && (
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div data-testid="denta-interaction-mode-toggle" className="w-full md:w-auto shrink-0">
-                  <DenteSegmented
-                    options={modeOptions}
-                    value={interactionMode}
-                    onChange={onInteractionModeChange}
-                    ariaLabel="Режим работы ассистента"
-                    className="copilot-mode-segmented max-md:w-full max-md:[&_[role=tab]]:flex-1 max-md:[&_[role=tab]]:min-h-[46px] max-md:[&_[role=tab]]:h-[46px] max-md:[&_[role=tab]]:px-3"
-                  />
-                </div>
+              <div data-testid="denta-interaction-mode-toggle" className="hidden md:block shrink-0">
+                <DenteSegmented
+                  options={modeOptions}
+                  value={interactionMode}
+                  onChange={onInteractionModeChange}
+                  ariaLabel="Режим работы ассистента"
+                  className="copilot-mode-segmented"
+                />
               </div>
             )}
           </div>

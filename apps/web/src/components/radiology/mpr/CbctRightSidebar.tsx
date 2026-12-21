@@ -11,7 +11,12 @@ import { CbctSidebarImplantSafetyPanel } from "./sidebar/CbctSidebarImplantSafet
 import { CbctInitialScoutPanel } from "./sidebar/CbctInitialScoutPanel";
 import { CbctV33dDigitalLabPanel } from "./modules/v33d/CbctV33dDigitalLabPanel";
 import { CbctV33dEndoSubpanel } from "./modules/v33d/CbctV33dSinusEndoSubpanel";
+import { CbctLesionVolumeCard } from "./CbctLesionVolumeCard";
+import { CbctAirwayVolumeCard } from "./CbctAirwayVolumeCard";
+import { evaluateCbctVoxelSpacing } from "./cbctFovAwareness";
 import { CbctNerveSidebarSection } from "./CbctNerveSidebarSection";
+import { traceMandibularCanalAutoPath } from "./cbctNerveAutoPath";
+import { publishCbctCrosshairSnapshot } from "./cbctTools3DActions";
 import { ImplantPoseControls } from "./workspaces/modules/implant/ImplantPoseControls";
 import { IMPLANT_BRANDS } from "./workspaces/modules/implant/implantWorkspaceTypes";
 import { auditSurgicalSleeveCollisions } from "../implantCorticalAndSleeveEngine";
@@ -36,6 +41,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		typeof window !== "undefined" ? window.innerWidth < 768 : false,
 	);
 	const [isLabAccordionOpen, setIsLabAccordionOpen] = useState<boolean>(false);
+	const [nerveAutoTraceNoticeRu, setNerveAutoTraceNoticeRu] = useState<string | null>(null);
+	const nerveTraceAbortRef = useRef<AbortController | null>(null);
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -98,8 +105,96 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		handleExportToFinance,
 	} = props;
 
-	const syncedToothFdiStr = activeCrossSection?.nearestToothFdi || (studioMode === "endo" ? "36" : "48");
-	const syncedToothFdiNum = Number.parseInt(syncedToothFdiStr, 10) || (studioMode === "endo" ? 36 : 48);
+	const crosshairBridgeKey = volume?.id ?? studyId ?? null;
+	useEffect(() => {
+		publishCbctCrosshairSnapshot(crosshairBridgeKey, crosshairMm ?? null);
+		return () => {
+			publishCbctCrosshairSnapshot(crosshairBridgeKey, null);
+		};
+	}, [crosshairBridgeKey, crosshairMm]);
+
+	const activeVolumeKey = volume?.id ?? "";
+	useEffect(() => {
+		setNerveAutoTraceNoticeRu(null);
+		return () => {
+			if (nerveTraceAbortRef.current && !nerveTraceAbortRef.current.signal.aborted) {
+				nerveTraceAbortRef.current.abort();
+			}
+			nerveTraceAbortRef.current = null;
+		};
+	}, [patientId, activeVolumeKey]);
+
+	const handleAutoTraceNerveCanal = useCallback(() => {
+		if (!volume || !volume.data || volume.isDisposed) {
+			setNerveAutoTraceNoticeRu("Объём КТ ещё загружается или недоступен.");
+			return;
+		}
+		if (nervePoints.length < 2) {
+			setNerveAutoTraceNoticeRu("Сначала отметьте 2 точки: ментальное и нижнечелюстное отверстия.");
+			return;
+		}
+		const startMm = nervePoints[0];
+		const endMm = nervePoints[nervePoints.length - 1];
+		if (!startMm || !endMm) {
+			setNerveAutoTraceNoticeRu("Не хватает опорных точек для построения канала.");
+			return;
+		}
+		if (nerveTraceAbortRef.current && !nerveTraceAbortRef.current.signal.aborted) {
+			nerveTraceAbortRef.current.abort();
+		}
+		const controller = new AbortController();
+		nerveTraceAbortRef.current = controller;
+
+		const result = traceMandibularCanalAutoPath({
+			volume,
+			startMm,
+			endMm,
+			signal: controller.signal,
+		});
+		if (nerveTraceAbortRef.current === controller) {
+			nerveTraceAbortRef.current = null;
+		}
+		if (!result.ok) {
+			if (result.aborted) return;
+			setNerveAutoTraceNoticeRu(result.reasonRu);
+			return;
+		}
+		const lenRu = result.rawPathLengthMm.toFixed(1).replace(".", ",");
+		const voxelReport = evaluateCbctVoxelSpacing(volume.spacingMm);
+		const coarseNote = voxelReport.isCoarseVoxel ? " Крупный воксель — сверьте трассу на срезах." : "";
+		setNervePoints(result.pointsMm);
+		setSelectedNerveNodeIdx(null);
+		setNerveAutoTraceNoticeRu(
+			result.confidence >= 0.65
+				? `Канал построен (${lenRu} мм). Проверьте узлы на срезах.${coarseNote}`
+				: `Трасса построена с низкой уверенностью (${lenRu} мм) — поправьте узлы вручную.${coarseNote}`,
+		);
+	}, [volume, nervePoints, setNervePoints, setSelectedNerveNodeIdx]);
+
+	const handleSwitchNerveSideWithClear = useMemo(
+		() =>
+			onSwitchNerveSide
+				? (side: "right" | "left") => {
+						setNerveAutoTraceNoticeRu(null);
+						onSwitchNerveSide(side);
+					}
+				: undefined,
+		[onSwitchNerveSide],
+	);
+
+	const hasVolumeReady = Boolean(volume && !volume.isDisposed);
+	const syncedToothFdiStr = activeCrossSection?.nearestToothFdi?.trim() || "";
+	const parsedSyncedToothFdi = syncedToothFdiStr ? Number.parseInt(syncedToothFdiStr, 10) : Number.NaN;
+	const syncedToothFdiNum = Number.isFinite(parsedSyncedToothFdi) && parsedSyncedToothFdi > 0 ? parsedSyncedToothFdi : null;
+	const boneSummaryLabel = hasVolumeReady && displayBoneClass && displayBoneClass !== "—" && displayBoneClass !== "unmeasured"
+		? displayBoneClass
+		: "Плотность не измерялась";
+	const torqueShortLabel = hasVolumeReady ? (displayTorque.split(" (")[0]?.trim() || "") : "";
+	const hasMeasuredTorque = Boolean(torqueShortLabel && torqueShortLabel !== "—" && torqueShortLabel !== "Не измерялось");
+	const resolvedBoneClassForGuide: "D1" | "D2" | "D3" | "D4" | undefined =
+		hasVolumeReady && (displayBoneClass === "D1" || displayBoneClass === "D2" || displayBoneClass === "D3" || displayBoneClass === "D4")
+			? displayBoneClass
+			: undefined;
 
 	const plannedImplants = implantAxisProControls?.plannedImplants ?? [];
 	const activeImplantId = implantAxisProControls?.activeImplantId ?? null;
@@ -219,11 +314,20 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				volume={volume}
 				studyId={studyId}
 				patientId={patientId}
-				activeToothFdi={syncedToothFdiNum}
+				activeToothFdi={syncedToothFdiNum ?? 0}
 				crosshairMm={crosshairMm ?? { x: 0, y: 0, z: 0 }}
 				onJumpCrosshairMm={onChangeCrosshairMm}
 				hideToothHeader={false}
 				hidePrimaryButton={false}
+			/>
+			<CbctLesionVolumeCard
+				volume={volume}
+				crosshairMm={crosshairMm}
+				patientId={patientId}
+			/>
+			<CbctAirwayVolumeCard
+				volume={volume}
+				patientId={patientId}
 			/>
 		</div>
 	) : (
@@ -236,8 +340,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				>
 					<span className="font-mono font-semibold text-[var(--ink)] truncate">
 						{plannedImplants.length >= 2
-							? `#${syncedToothFdiNum} · ${plannedImplants.length} оп.`
-							: `#${syncedToothFdiNum} · Ø${matchedDiam.toFixed(1)}×${matchedLen.toFixed(1)}`}
+							? `${syncedToothFdiNum !== null ? `#${syncedToothFdiNum}` : "Зуб не выбран"} · ${plannedImplants.length} оп.`
+							: `${syncedToothFdiNum !== null ? `#${syncedToothFdiNum}` : "Зуб не выбран"} · Ø${matchedDiam.toFixed(1)}×${matchedLen.toFixed(1)}`}
 					</span>
 					<DenteButton
 						type="button"
@@ -295,8 +399,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 								);
 							})
 						) : (
-							<span className="inline-flex items-center rounded-md border border-[var(--primary)] bg-[var(--primary)]/15 px-2 py-1 text-[11px] font-semibold text-[var(--ink)]">
-								#{syncedToothFdiNum}
+							<span className="inline-flex items-center rounded-md border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1 text-[11px] font-medium text-[var(--ink-muted)]">
+								{syncedToothFdiNum !== null ? `#${syncedToothFdiNum}` : "Зуб не выбран"}
 							</span>
 						)}
 
@@ -354,7 +458,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 					<DenteSelect
 						label="Зуб"
 						testId="cbct-sidebar-tooth-select"
-						value={String(syncedToothFdiNum)}
+						value={syncedToothFdiNum !== null ? String(syncedToothFdiNum) : ""}
+						placeholder="Не выбран"
 						onChange={(val) => {
 							const parsed = Number.parseInt(val, 10);
 							if (Number.isFinite(parsed)) handleSelectTooth(parsed);
@@ -417,7 +522,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 					data-testid="cbct-sidebar-clinical-summary"
 				>
 					<span className="font-mono text-[var(--ink)] whitespace-nowrap">
-						{displayBoneClass} · {displayTorque.split(" (")[0]}
+						{hasMeasuredTorque ? `${boneSummaryLabel} · ${torqueShortLabel}` : boneSummaryLabel}
 					</span>
 					{hasMeasuredNerve ? (
 						<span
@@ -491,12 +596,15 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 
 					<CbctNerveSidebarSection
 						activeSide={activeNerveSide}
-						onSwitchSide={onSwitchNerveSide}
+						onSwitchSide={handleSwitchNerveSideWithClear}
 						nervePoints={nervePoints}
 						setNervePoints={setNervePoints}
 						nerveTotalLengthMm={nerveTotalLengthMm}
 						selectedNerveNodeIdx={selectedNerveNodeIdx}
 						setSelectedNerveNodeIdx={setSelectedNerveNodeIdx}
+						onAutoTraceCanal={handleAutoTraceNerveCanal}
+						autoTraceNoticeRu={nerveAutoTraceNoticeRu}
+						onShowToast={(msg) => setNerveAutoTraceNoticeRu(msg)}
 					/>
 
 					<CbctSidebarRidgeCaliperPanel
@@ -511,10 +619,15 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 						patientId={patientId}
 						archCurve={archCurve}
 						jawType={jawType}
-						activeToothFdi={syncedToothFdiStr}
+						activeToothFdi={syncedToothFdiStr || undefined}
 						onApplyArchCurve={onApplyArchCurve}
 						onSelectTooth={handleSelectTooth}
 						isPrimaryAction={false}
+					/>
+
+					<CbctAirwayVolumeCard
+						volume={volume}
+						patientId={patientId}
 					/>
 				</div>
 			</details>
@@ -538,17 +651,9 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 						studyId={studyId}
 						patientId={patientId}
 						jawType={jawType ?? "mandible"}
-						activeToothFdi={syncedToothFdiNum}
+						activeToothFdi={syncedToothFdiNum ?? 0}
 						crosshairMm={crosshairMm ?? { x: 0, y: 0, z: 0 }}
-						boneClass={
-							displayBoneClass.startsWith("D1")
-								? "D1"
-								: displayBoneClass.startsWith("D3")
-									? "D3"
-									: displayBoneClass.startsWith("D4")
-										? "D4"
-										: "D2"
-						}
+						boneClass={resolvedBoneClassForGuide}
 						selectedBrand={selectedBrand}
 						selectedDiameterMm={selectedDiameterMm}
 						selectedLengthMm={selectedLengthMm}
@@ -573,7 +678,11 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 			<MobileBottomSheet
 				isOpen={isSidebarOpen}
 				onClose={() => setIsSidebarOpen(false)}
-				title={isEndoMode ? `Эндодонтия · Зуб #${syncedToothFdiNum}` : "План имплантации"}
+				title={
+					isEndoMode
+						? (syncedToothFdiNum !== null ? `Эндодонтия · Зуб #${syncedToothFdiNum}` : "Эндодонтия")
+						: "План имплантации"
+				}
 				testId="cbct-mobile-analysis-sheet"
 				footer={
 					<DenteButton
@@ -643,8 +752,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 							size="sm"
 							onClick={handleExportPdfReport}
 							className="h-9 px-2 shrink-0"
-							title="Отчет А4"
-							aria-label="Отчет А4"
+							title="Отчёт А4"
+							aria-label="Отчёт А4"
 							data-testid="cbct-sidebar-ghost-a4-btn"
 						>
 							<Printer className="w-4 h-4 shrink-0" />
@@ -678,8 +787,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 							size="sm"
 							onClick={handleExportPdfReport}
 							className="h-9 px-2 shrink-0"
-							title="Отчет А4"
-							aria-label="Отчет А4"
+							title="Отчёт А4"
+							aria-label="Отчёт А4"
 							data-testid="cbct-sidebar-ghost-a4-btn"
 						>
 							<Printer className="w-4 h-4 shrink-0" />

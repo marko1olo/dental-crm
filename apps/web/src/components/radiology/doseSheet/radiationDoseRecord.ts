@@ -1,5 +1,30 @@
+import {
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
+import { useAppStore } from "../../../store/appStore.js";
 import { getStatutoryDosePreset } from "./radiationDosePresets.js";
 import type { DoseRecord } from "./types.js";
+
+function resolveRadiologyDoseTz(clinicTimezone?: string | null): string {
+	const storeState = useAppStore.getState();
+	return resolveValidIanaTimeZone(
+		clinicTimezone ??
+			storeState.clinicProfileDraft?.timezone ??
+			storeState.dashboard?.clinicSettings?.profile?.timezone,
+		"Europe/Moscow",
+	);
+}
+
+export function resolveDoseYearInClinicTz(
+	clinicTimezone?: string | null,
+	instant: Date = new Date(),
+): number {
+	return Number(
+		formatDateKeyInTimeZone(instant, resolveRadiologyDoseTz(clinicTimezone)).slice(0, 4),
+	);
+}
 
 export function extractYear(dateStr: string, fallbackYear: number): number {
 	if (!dateStr) return fallbackYear;
@@ -14,6 +39,7 @@ export function extractYear(dateStr: string, fallbackYear: number): number {
 export function normalizeDoseRecord(
 	record: Partial<DoseRecord>,
 	index = 0,
+	clinicTimezone?: string | null,
 ): DoseRecord {
 	const preset = getStatutoryDosePreset(
 		record.modalityId || "visiography_intraoral",
@@ -34,7 +60,7 @@ export function normalizeDoseRecord(
 			? Number(record.effectiveDoseMsv.toFixed(4))
 			: Number((effectiveDoseMicrosv / 1000).toFixed(4));
 
-	const nowIso = new Date().toISOString().slice(0, 10);
+	const nowIso = todayDateKeyInTimeZone(resolveRadiologyDoseTz(clinicTimezone));
 
 	return {
 		id: record.id || `dose-rec-${Date.now()}-${index}`,

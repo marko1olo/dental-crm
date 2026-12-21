@@ -11,6 +11,7 @@ import {
 	type LandmarkMap,
 } from "../../orthodontics/cephalometricMath";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 
 export interface SaveConsultationParams {
 	patientId?: string | undefined;
@@ -99,13 +100,13 @@ export function executeSaveConsultationWithoutCeph(params: SaveConsultationParam
 			});
 		}
 	}
-	if (navigator?.clipboard?.writeText) {
-		navigator.clipboard.writeText(consultationText).catch((clipErr) => {
-			clientLogger.warn("[CephModal] Error copying consultation text to clipboard", clipErr, {
+	void copyToClinicClipboard(consultationText).then((copied) => {
+		if (!copied) {
+			clientLogger.warn("[CephModal] Clipboard copy consultation text failed", {
 				module: "CephModal",
 			});
-		});
-	}
+		}
+	});
 	if (emrSaveFailed) {
 		showToast("Консультация добавлена в визит, но не удалось сохранить запись в ЭМК", "warning");
 	} else {

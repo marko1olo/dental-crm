@@ -359,6 +359,8 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 			// Zero-falsification of IAN nerve clearance: never claim safe if unmeasured
 			assert.match(rationale, /Канал не размечен/);
 			assert.equal(rationale.includes("норма безопасности соблюдена"), false);
+			assert.equal(rationale.includes("D3"), false, "Must never fabricate D3 when meanHU is null");
+			assert.match(rationale, /плотность не измерялась/);
 		});
 
 		it("buildImplantDiarySoapEntry displays honest unmeasured text without claiming intact canal", () => {

@@ -8,6 +8,7 @@ import { RADIOLOGY_STANDARD_PROTOCOLS, applyRadiologyProtocolToForm043 } from ".
 import { useVisitStore } from "../../../../store/visitStore.js";
 import { usePatientStore } from "../../../../store/patientStore.js";
 import { showToast } from "../../../GlobalToast.js";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue.js";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders.js";
 import type { RadiologyFilmstripItem } from "../../RadiologyFilmstripDock.js";
 import type { RadiologyStudy } from "../../types.js";
@@ -68,13 +69,13 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 		}
 
 		p.onInsertToProtocol?.(statement);
-		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(statement).catch((clipErr) => {
-				clientLogger.warn("[SensorViewerExport] Не удалось скопировать заключение в буфер обмена", clipErr, {
+		void copyToClinicClipboard(statement).then((copied) => {
+			if (!copied) {
+				clientLogger.warn("[SensorViewerExport] Не удалось скопировать заключение в буфер обмена", {
 					module: "SensorViewerExport",
 				});
-			});
-		}
+			}
+		});
 
 		setIsNormaApplied(true);
 		showToast(`Заключение «Норма» внесено в медицинскую карту${targetTooth}`, "success");
@@ -181,7 +182,7 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 				patientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientId),
 			);
 			if (!hasValidUuid) {
-				showToast(`Снимок «${file.name}» успешно открыт`, "info");
+				showToast(`Снимок «${file.name}» открыт`, "info");
 				return;
 			}
 
@@ -228,7 +229,7 @@ export function useSensorViewerExportProtocol(p: UseSensorViewerExportProtocolPr
 				p.onSelectStudy?.(persistedStudy);
 				showToast(`Снимок «${file.name}» сохранен в хранилище клиники`, "success");
 			} else {
-				showToast(`Снимок «${file.name}» успешно открыт`, "info");
+				showToast(`Снимок «${file.name}» открыт`, "info");
 			}
 		} catch (uploadErr) {
 			clientLogger.warn("[SensorViewerExport] Ошибка сохранения снимка на сервере", uploadErr, {

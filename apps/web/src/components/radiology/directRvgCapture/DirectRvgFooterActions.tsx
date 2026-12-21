@@ -6,6 +6,8 @@ export const DirectRvgFooterActions: React.FC<DirectRvgFooterActionsProps> = ({
 	selectedTeeth,
 	calculatedDoseMicrosv,
 	isSaving,
+	hasImage,
+	onClose,
 	onExportDicom,
 	onSendToLab,
 	onSaveToEmr,
@@ -18,6 +20,8 @@ export const DirectRvgFooterActions: React.FC<DirectRvgFooterActionsProps> = ({
 			selectedTeeth={selectedTeeth}
 			calculatedDoseMicrosv={calculatedDoseMicrosv}
 			isSaving={isSaving}
+			hasImage={hasImage}
+			onClose={onClose}
 			onExportDicom={onExportDicom}
 			onSendToLab={onSendToLab}
 			onSaveToEmr={onSaveToEmr}

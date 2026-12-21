@@ -18,7 +18,12 @@ import {
 } from "lucide-react";
 import React from "react";
 import { CBCT_HOTKEY_DEFINITIONS, type CbctNavViewport } from "./useCbctKeyboardShortcuts";
-import { getViewportOrientationLabels } from "./cbctMprMath";
+import { getViewportOrientationLabels, type CbctVoxelVolume } from "./cbctMprMath";
+import {
+	formatCbctCursorReadoutRu,
+	formatCbctVolumeMetaRu,
+	resolveCbctVolumeBitDepth,
+} from "./mpr/cbctFovAwareness";
 import type { StudioMode } from "./mpr/cbctStudioTypes";
 import { DenteButton, ResponsiveModalSurface } from "../ui";
 
@@ -34,6 +39,14 @@ export interface CbctHotkeysStatusBarProps {
 	readonly isClearView?: boolean;
 	readonly isVolume3DActive?: boolean | undefined;
 	readonly studioMode?: StudioMode | undefined;
+	readonly volume?: CbctVoxelVolume | null | undefined;
+	readonly cursorReadout?: {
+		readonly xMm: number;
+		readonly yMm: number;
+		readonly zMm: number;
+		readonly hu?: number | null | undefined;
+		readonly bitDepth?: number | null | undefined;
+	} | null | undefined;
 }
 
 export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
@@ -48,8 +61,21 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 	isClearView = false,
 	isVolume3DActive = false,
 	studioMode,
+	volume,
+	cursorReadout,
 }) => {
 	const activeMeta = getViewportOrientationLabels(activeViewport);
+	const volumeMetaText = volume ? formatCbctVolumeMetaRu(volume) : "";
+	const resolvedBitDepth = cursorReadout?.bitDepth ?? resolveCbctVolumeBitDepth(volume);
+	const cursorText = cursorReadout
+		? formatCbctCursorReadoutRu(
+				cursorReadout.xMm,
+				cursorReadout.yMm,
+				cursorReadout.zMm,
+				cursorReadout.hu,
+				resolvedBitDepth,
+			)
+		: null;
 	const isTealMode =
 		isVolume3DActive ||
 		studioMode === "volume3d" ||
@@ -74,7 +100,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 		<>
 			{/* Bottom compact status bar: desktop only (32px clean, single ? Hotkeys trigger) */}
 			<footer
-				className="hidden md:flex h-8 min-h-[32px] px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[11px] text-[var(--ink-muted)] select-none w-full min-w-0 max-w-full leading-none"
+				className="hidden md:flex h-8 min-h-[32px] px-2.5 bg-[var(--paper-soft)] border-t border-[var(--line)] items-center justify-between shrink-0 gap-2 overflow-hidden text-[11px] text-[var(--ink-2)] select-none w-full min-w-0 max-w-full leading-none"
 				data-testid="cbct-hotkeys-status-bar"
 			>
 				{/* Left: Active Viewport Indicator */}
@@ -85,6 +111,22 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 					/>
 					<span className="font-semibold text-[var(--ink)]">{displayPlaneName}</span>
 				</div>
+
+				{/* Center: Live CBCT volume metadata & cursor coordinates */}
+				{(volumeMetaText || cursorText) && (
+					<div className="hidden lg:flex items-center gap-3 min-w-0 font-mono text-[11px] text-[var(--ink-2)] whitespace-nowrap">
+						{cursorText && (
+							<span className="text-[var(--ink)]" data-testid="cbct-status-cursor-readout">
+								{cursorText}
+							</span>
+						)}
+						{volumeMetaText && (
+							<span className="hidden xl:inline text-[var(--ink-2)]" data-testid="cbct-status-volume-meta">
+								{volumeMetaText}
+							</span>
+						)}
+					</div>
+				)}
 
 				{/* Right: Panel toggle + Single ? Hotkeys popover trigger */}
 				<div className="flex items-center gap-1.5 shrink-0">
@@ -121,7 +163,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 				open={Boolean(isHelpOpen)}
 				onClose={onToggleHelp}
 				title="Горячие клавиши и управление КЛКТ"
-				subtitle="16-bit DICOM"
+				subtitle={resolvedBitDepth ? `${resolvedBitDepth}-bit DICOM` : "DICOM"}
 				size="lg"
 				testId="cbct-hotkeys-modal"
 				footer={

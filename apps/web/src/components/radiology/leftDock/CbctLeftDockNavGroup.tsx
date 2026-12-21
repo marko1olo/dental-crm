@@ -55,7 +55,7 @@ export const CbctLeftDockNavGroup: React.FC<CbctLeftDockNavGroupProps> = ({
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Sliders className="w-3.5 h-3.5 shrink-0" />
-						<span className="text-[10.5px] leading-none font-medium">W/L</span>
+						<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Яркость</span>
 					</span>
 				</DenteButton>
 			</DockTooltip>

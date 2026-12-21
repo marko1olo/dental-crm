@@ -10,7 +10,7 @@ import { warmRadiologyPriceCache } from "./radiologyPriceSource";
  * Canonical test assertions & SSOT contracts:
  * data-testid="btn-open-referral-modal" | data-testid="btn-open-3d-cbct-studio"
  * data-testid="btn-open-dicom-viewer" | data-testid="btn-open-rvg-capture" | data-testid="btn-open-dose-sheet"
- * data-testid="btn-open-report-studio" | Отчет и печать | data-testid="btn-hub-report-studio"
+ * data-testid="btn-open-report-studio" | Отчёт и печать | data-testid="btn-hub-report-studio"
  * RADIOLOGY_STANDARD_PROTOCOLS.map -> data-testid={`btn-protocol-${proto.id}`}
  * showReferralModal && show3dStudioModal && <RadiologyReportStudioModal <RadiationSafetyRegistryModal
  * Архив доз | Архив лучевой нагрузки (для проверок) | в медицинскую карту

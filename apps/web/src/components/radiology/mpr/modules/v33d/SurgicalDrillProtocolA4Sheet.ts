@@ -24,9 +24,10 @@ function escapeHtml(text: string): string {
 }
 
 function resolveAdaptiveDrillSequence(
-	boneClass: "D1" | "D2" | "D3" | "D4",
+	boneClass: "D1" | "D2" | "D3" | "D4" | undefined,
 	diameterMm: number,
 ): string {
+	if (!boneClass) return "Последовательность фрез уточняется после измерения плотности по КЛКТ";
 	const finalD = Math.max(2.0, diameterMm - (boneClass === "D4" ? 0.6 : boneClass === "D3" ? 0.4 : 0.2));
 	const base = `Пилот Ø2.0 → Промежут. Ø${Math.max(2.4, diameterMm - 1.0).toFixed(1)} → Финиш Ø${finalD.toFixed(1)}`;
 	if (boneClass === "D1") return `${base} → Кортикальный метчик`;
@@ -37,7 +38,8 @@ function resolveAdaptiveDrillSequence(
 export function buildSurgicalDrillProtocolA4Html(
 	params: SurgicalDrillSheetParams,
 ): string {
-	const boneClass = params.boneClass ?? "D2";
+	const boneClass = params.boneClass;
+	const boneClassLabel = boneClass ?? "Не измерялся";
 	const generatedDate = new Date().toLocaleDateString("ru-RU");
 
 	const rowsHtml = params.implants
@@ -91,7 +93,7 @@ export function buildSurgicalDrillProtocolA4Html(
 	</div>
 
 	<div class="summary">
-		<div class="card"><div class="lbl">Тип кости (адаптация)</div><div class="val">${escapeHtml(boneClass)}</div></div>
+		<div class="card"><div class="lbl">Тип кости (адаптация)</div><div class="val">${escapeHtml(boneClassLabel)}</div></div>
 		<div class="card"><div class="lbl">Передне-заднее плечо опоры</div><div class="val">${params.biomechanics.apSpreadMm.toFixed(1)} мм</div></div>
 		<div class="card"><div class="lbl">Консоль (Л / П)</div><div class="val">${params.biomechanics.cantileverLeftMm.toFixed(1)} / ${params.biomechanics.cantileverRightMm.toFixed(1)} мм</div></div>
 		<div class="card"><div class="lbl">Мин. зазор втулок</div><div class="val">${params.biomechanics.minSleeveClearanceMm.toFixed(2)} мм</div></div>

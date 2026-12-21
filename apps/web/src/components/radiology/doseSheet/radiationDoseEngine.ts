@@ -2,7 +2,7 @@ import {
 	RADIATION_SAFETY_LIMITS_MSV,
 	RADIATION_ZONE_DEFINITIONS,
 } from "./radiationDosePresets.js";
-import { extractYear, normalizeDoseRecord } from "./radiationDoseRecord.js";
+import { extractYear, normalizeDoseRecord, resolveDoseYearInClinicTz } from "./radiationDoseRecord.js";
 import type { DoseRecord, DoseSummary, RadiationSafetyZone } from "./types.js";
 
 export * from "./radiationDoseCompliance.js";
@@ -13,7 +13,7 @@ export * from "./types.js";
 
 export function calculatePatientCumulativeDose(
 	records: readonly Partial<DoseRecord>[],
-	targetYear: number = new Date().getFullYear(),
+	targetYear: number = resolveDoseYearInClinicTz(),
 ): DoseSummary {
 	const normalized = records.map((r, i) => normalizeDoseRecord(r, i));
 	let annualMicrosv = 0;

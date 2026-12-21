@@ -75,7 +75,7 @@ export function useRadiologyExportConsultationController({
 			if (onSaveSnapshot) {
 				onSaveSnapshot(snapshotDataUrl);
 			}
-			showToast("Снимок консультации (Сплит) успешно сохранён в карту пациента", "success");
+			showToast("Снимок консультации сохранён в карту пациента", "success");
 		} else {
 			showToast("Не удалось сформировать снимок экрана", "error");
 		}

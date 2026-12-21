@@ -379,31 +379,33 @@ export function drawVolume3DOverlay(
 		ctx.arc(pApex.screenX, pApex.screenY, 2.0, 0, Math.PI * 2);
 		ctx.fill();
 
-		// 3.6 Tooth position label badge (#46, #47, etc.)
-		const toothLabel = imp.targetToothFdi ? `#${imp.targetToothFdi}` : `#${46 + impIdx}`;
-		ctx.font = "bold 9px monospace";
-		const badgeW = ctx.measureText(toothLabel).width;
-		const badgeX = pEntry.screenX - badgeW / 2 - 3;
-		const badgeY = pEntry.screenY - 14;
+		// 3.6 Tooth position label badge (only when tooth FDI is known)
+		const toothLabel = imp.targetToothFdi ? `#${imp.targetToothFdi}` : "";
+		if (toothLabel) {
+			ctx.font = "bold 9px monospace";
+			const badgeW = ctx.measureText(toothLabel).width;
+			const badgeX = pEntry.screenX - badgeW / 2 - 3;
+			const badgeY = pEntry.screenY - 14;
 
-		ctx.fillStyle = "rgba(9, 9, 11, 0.85)";
-		ctx.strokeStyle = "#0ea5e9";
-		ctx.lineWidth = 1;
-		ctx.beginPath();
-		if (typeof ctx.roundRect === "function") {
-			ctx.roundRect(badgeX, badgeY, badgeW + 6, 12, 2);
-		} else {
-			ctx.rect(badgeX, badgeY, badgeW + 6, 12);
+			ctx.fillStyle = "rgba(9, 9, 11, 0.85)";
+			ctx.strokeStyle = "#0ea5e9";
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			if (typeof ctx.roundRect === "function") {
+				ctx.roundRect(badgeX, badgeY, badgeW + 6, 12, 2);
+			} else {
+				ctx.rect(badgeX, badgeY, badgeW + 6, 12);
+			}
+			ctx.fill();
+			ctx.stroke();
+
+			ctx.fillStyle = "#38bdf8";
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			ctx.fillText(toothLabel, pEntry.screenX, badgeY + 6);
+
+			occupiedBadgeRects.push({ x: badgeX, y: badgeY, w: badgeW + 6, h: 12 });
 		}
-		ctx.fill();
-		ctx.stroke();
-
-		ctx.fillStyle = "#38bdf8";
-		ctx.textAlign = "center";
-		ctx.textBaseline = "middle";
-		ctx.fillText(toothLabel, pEntry.screenX, badgeY + 6);
-
-		occupiedBadgeRects.push({ x: badgeX, y: badgeY, w: badgeW + 6, h: 12 });
 
 		ctx.restore();
 	}

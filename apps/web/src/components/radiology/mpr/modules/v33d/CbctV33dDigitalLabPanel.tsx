@@ -67,7 +67,7 @@ export const CbctV33dDigitalLabPanel: React.FC<
 	jawType,
 	activeToothFdi,
 	crosshairMm,
-	boneClass = "D2",
+	boneClass,
 	selectedBrand = "universal",
 	selectedDiameterMm = 4.0,
 	selectedLengthMm = 11.5,

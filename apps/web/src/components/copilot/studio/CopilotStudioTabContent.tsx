@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import type { AiUndoLedgerItemSummary } from "@dental/shared";
+import type { AiUndoLedgerItemSummary } from "@dental/shared/ai";
 import type {
   ActiveDiff,
   AiSpeedMode,

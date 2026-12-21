@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 import { formatRadiationDose } from "../radiologyMath.js";
 import {
@@ -42,10 +44,16 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 	const currentGoal: CbctDiagnosticGoal = resolveRequiredProtocol(CBCT_DIAGNOSTIC_GOALS, selectedGoalId, "Цели диагностики");
 	const currentPartner: CbctReferralPartner = resolveRequiredProtocol(CBCT_REFERRAL_PARTNERS, selectedPartnerId, "Партнеры КЛКТ");
 
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
+	const todayYmd = todayDateKeyInTimeZone(resolvedTz);
+	const currentYear = todayYmd.slice(0, 4);
+
 	useEffect(() => {
 		if (!p.isOpen) return;
-		const curYear = new Date().getFullYear();
-		setReferralNumber(`НАПР-КЛКТ-${curYear}-${Date.now().toString(36).toUpperCase().slice(-4)}`);
+		setReferralNumber(`НАПР-КЛКТ-${currentYear}-${Date.now().toString(36).toUpperCase().slice(-4)}`);
 		if (p.initialTeeth && p.initialTeeth.length > 0) {
 			setSelectedTeeth(p.initialTeeth);
 			setCustomTeethInput(p.initialTeeth.join(", "));
@@ -53,7 +61,7 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 		const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); };
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [p.isOpen, p.onClose, p.initialTeeth]);
+	}, [p.isOpen, p.onClose, p.initialTeeth, currentYear]);
 
 	const handleApplyExpressPreset = (pr: ClinicalExpressPreset) => {
 		setSelectedFovId(pr.fovId); setSelectedGoalId(pr.goalId); setDiagnosisIcd10(pr.icd);
@@ -74,7 +82,7 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 	});
 
 	const barcodeSvg = generateReferralBarcodeSvg(referralNumber, 240, 48);
-	const qrPayloadData = `CT-REF:${referralNumber}|CLINIC:${p.clinicName || "Клиника"}|PATIENT:${p.patient?.fullName || "Пациент"}|FOV:${currentFov.fovDimensions}|TEETH:${targetTeethDisplay}|GOAL:${currentGoal.titleRu}|DATE:${new Date().toISOString().slice(0, 10)}`;
+	const qrPayloadData = `CT-REF:${referralNumber}|CLINIC:${p.clinicName || "Клиника"}|PATIENT:${p.patient?.fullName || "Пациент"}|FOV:${currentFov.fovDimensions}|TEETH:${targetTeethDisplay}|GOAL:${currentGoal.titleRu}|DATE:${todayYmd}`;
 	const qrCodeSvg = generateReferralQrCodeSvg(qrPayloadData, 96);
 
 	const handleInsertToDiary = () => {

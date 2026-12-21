@@ -81,13 +81,15 @@ describe("Universal Sensor Hardware & Telemetry Suite", () => {
 					onAutoDetectSensor: () => {},
 					onTestSensorConnection: () => {},
 					onOpenCatalog: () => {},
+					onClose: () => {},
 				}),
 			);
 			assert.ok(headerHtml.includes('data-testid="btn-rvg-auto-detect-sensor"'));
 			assert.ok(headerHtml.includes('data-testid="btn-rvg-test-connection"'));
 			assert.ok(headerHtml.includes('data-testid="btn-rvg-open-catalog"'));
 			assert.ok(headerHtml.includes('data-testid="rvg-non-conflicting-badge"'));
-			assert.ok(headerHtml.includes('data-testid="rvg-coexistence-hint"'));
+			assert.ok(headerHtml.includes("Автоприём с датчика"));
+			assert.ok(headerHtml.includes("rvg-close-btn px-0 shrink-0"));
 
 			const modalHtml = renderToString(
 				React.createElement(DirectRvgCaptureModal, {
@@ -96,9 +98,10 @@ describe("Universal Sensor Hardware & Telemetry Suite", () => {
 					patientName: "Тест Пациент",
 				}),
 			);
-			assert.ok(modalHtml.includes("Ожидание снимка (Hot Folder / Автоподхват)"));
-			assert.ok(modalHtml.includes('data-testid="rvg-coexistence-hint"'));
-			assert.ok(modalHtml.includes("Работает параллельно с ПО оборудования"));
+			assert.equal(modalHtml.includes("Hot Folder"), false);
+			assert.ok(modalHtml.includes("папки приёма") || modalHtml.includes("папку приёма"));
+			assert.ok(modalHtml.includes('data-testid="rvg-non-conflicting-badge"'));
+			assert.ok(modalHtml.includes("без конфликта с ПО визиографа"));
 		});
 
 		it("renders UniversalSensorCatalogModal & HardwareSettingsTab cleanly", () => {

@@ -421,7 +421,7 @@ describe("Red Team Inquisition: Doctor Autonomy (Mandate 8e)", () => {
 		);
 
 		assert.ok(html.includes('data-testid="prescription-print-modal"'));
-		assert.ok(html.includes("Лечащий врач"));
+		assert.equal(html.includes("Лечащий врач"), false, "Empty doctorName must not print fake hardcoded placeholder");
 		assert.ok(html.includes("Стоматологическая клиника"));
 	});
 

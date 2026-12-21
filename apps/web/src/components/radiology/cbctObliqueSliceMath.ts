@@ -22,6 +22,7 @@ import {
 	worldMmToSlicePx,
 } from "./cbctCoordinateMath";
 import { get16BitLut } from "./cbctLutMath";
+import { computeSlabRaySumHU } from "./cbctOrthogonalSliceMath";
 import {
 	type ObliqueRotationAngles,
 	DEFAULT_OBLIQUE_ROTATION,
@@ -354,6 +355,7 @@ export function extractObliqueMprSlice(
 				let maxHU = -32768;
 				let minHU = 32767;
 				let sumHU = 0;
+				let sumAttenuation = 0;
 				let count = 0;
 
 				let vx = baseColVx + startS_vx;
@@ -410,6 +412,8 @@ export function extractObliqueMprSlice(
 					if (hu > maxHU) maxHU = hu;
 					if (hu < minHU) minHU = hu;
 					sumHU += hu;
+					const clampedAtt = hu + 1000;
+					sumAttenuation += clampedAtt <= 0 ? 0 : clampedAtt >= 4000 ? 4000 : clampedAtt;
 					count++;
 
 					vx += stepS_vx;
@@ -420,6 +424,7 @@ export function extractObliqueMprSlice(
 				let finalHU = maxHU;
 				if (slabMode === "minip") finalHU = minHU;
 				else if (slabMode === "average") finalHU = count > 0 ? Math.round(sumHU / count) : minHU;
+				else if (slabMode === "sum") finalHU = computeSlabRaySumHU(sumAttenuation, count);
 
 				const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
 

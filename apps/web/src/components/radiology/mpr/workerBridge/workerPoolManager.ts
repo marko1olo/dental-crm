@@ -81,9 +81,18 @@ export class WorkerPoolManager {
 		};
 
 		worker.onerror = (err: ErrorEvent) => {
-			clientLogger.error("[CbctWorkerBridge] Worker error encountered", err.message, {
-				module: "CbctWorkerBridge",
-			});
+			if (typeof err.preventDefault === "function") {
+				err.preventDefault();
+			}
+			if (this.forceFallback) {
+				return;
+			}
+			const detail = err.message || err.filename || "worker load or runtime error";
+			clientLogger.warn(
+				"[CbctWorkerBridge] Worker error encountered, falling back to main-thread rendering",
+				detail,
+				{ module: "CbctWorkerBridge" },
+			);
 			this.onError(err);
 		};
 	}

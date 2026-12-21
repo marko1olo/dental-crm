@@ -40,6 +40,7 @@ import {
 } from "./sliceOverlayDrawer";
 import {
 	drawOffscreenToCanvas,
+	applyPostProcessToCanvas2D,
 	redrawViewportTransformsFromOffscreen,
 	releaseSliceOffscreenCaches,
 	renderOrthogonalMprSlices,
@@ -91,9 +92,11 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		obliqueAngles,
 		windowWidth,
 		windowLevel,
+		viewportWindowOverrides,
 		invertColors,
 		colorMap,
 		sharpenAmount,
+		quality,
 		slabMode,
 		slabThicknessMm,
 		transforms,
@@ -296,6 +299,13 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		};
 	}, [isOpen, disposeAdaptiveInteraction]);
 
+	const effectiveQuality = {
+		gamma: quality?.gamma ?? doctorCbctDefaults.gamma,
+		...(quality?.denoiseAmount !== undefined ? { denoiseAmount: quality.denoiseAmount } : {}),
+		...(quality?.metalArtifactReduction !== undefined ? { metalArtifactReduction: quality.metalArtifactReduction } : {}),
+		...(quality?.invert !== undefined ? { invert: quality.invert } : {}),
+	};
+
 	// LAYER 1a: HARDWARE GPU WEBGL2 (PRIORITY) & ASYNCHRONOUS WEB WORKER (FALLBACK) MPR SLICE EXTRACTION
 	useEffect(() => {
 		if (!volume || !isOpen || isTabHiddenRef.current) return;
@@ -319,9 +329,11 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 				obliqueAngles,
 				windowWidth,
 				windowLevel,
+				viewportWindowOverrides,
 				invertColors,
 				colorMap: colorMap ?? doctorCbctDefaults.colorMap,
 				sharpenAmount: sharpenAmount ?? doctorCbctDefaults.sharpenAmount ?? 0,
+				quality: effectiveQuality,
 				slabMode,
 				slabThicknessMm,
 				doctorCbctDefaults,
@@ -354,10 +366,11 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 			}
 		};
 	}, [
-		isOpen, crosshairMm, obliqueAngles, windowWidth, windowLevel, invertColors,
+		isOpen, crosshairMm, obliqueAngles, windowWidth, windowLevel, viewportWindowOverrides, invertColors,
 		colorMap, sharpenAmount, slabMode, slabThicknessMm,
+		quality?.gamma, quality?.denoiseAmount, quality?.metalArtifactReduction, quality?.invert,
 		axialBaseCanvasRef, coronalBaseCanvasRef, sagittalBaseCanvasRef, forceSliceRenderTick,
-		doctorCbctDefaults.interpolationMethod, doctorCbctDefaults.colorMap, doctorCbctDefaults.sharpenAmount,
+		doctorCbctDefaults.interpolationMethod, doctorCbctDefaults.colorMap, doctorCbctDefaults.sharpenAmount, doctorCbctDefaults.gamma,
 	]);
 
 	// LAYER 1b: FAST ZERO-GC VIEWPORT PAN & ZOOM REDRAW (60 FPS) & WORKSPACE SWITCH TRANSFERS
@@ -396,6 +409,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 			panoramicData,
 			colorMap: colorMap ?? doctorCbctDefaults.colorMap,
 			sharpenAmount: sharpenAmount ?? doctorCbctDefaults.sharpenAmount ?? 0,
+			quality: effectiveQuality,
 			transform: transforms.panoramic,
 			panoBaseCanvasRef,
 			panoOffscreenRef,
@@ -408,8 +422,13 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		panoramicData,
 		colorMap,
 		sharpenAmount,
+		quality?.gamma,
+		quality?.denoiseAmount,
+		quality?.metalArtifactReduction,
+		quality?.invert,
 		doctorCbctDefaults.colorMap,
 		doctorCbctDefaults.sharpenAmount,
+		doctorCbctDefaults.gamma,
 		transforms.panoramic,
 		panoBaseCanvasRef,
 	]);
@@ -425,6 +444,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 			invertColors,
 			colorMap: colorMap ?? doctorCbctDefaults.colorMap,
 			sharpenAmount: sharpenAmount ?? doctorCbctDefaults.sharpenAmount ?? 0,
+			quality: effectiveQuality,
 			slabMode,
 			slabThicknessMm,
 			doctorCbctDefaults,
@@ -444,6 +464,10 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		invertColors,
 		colorMap,
 		sharpenAmount,
+		quality?.gamma,
+		quality?.denoiseAmount,
+		quality?.metalArtifactReduction,
+		quality?.invert,
 		slabMode,
 		slabThicknessMm,
 		transforms.cross_section,
@@ -452,6 +476,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 		doctorCbctDefaults.interpolationMethod,
 		doctorCbctDefaults.colorMap,
 		doctorCbctDefaults.sharpenAmount,
+		doctorCbctDefaults.gamma,
 	]);
 
 	// LAYER 2: OVERLAY VECTOR RENDERING

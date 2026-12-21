@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getTissueNameFromHU } from "./cbctMprMath";
 import { CbctHotkeysStatusBar } from "./CbctHotkeysStatusBar";
+import { resolveCbctVolumeBitDepth, sampleCbctCursorHU } from "./mpr/cbctFovAwareness";
 import { CbctLeftToolDock } from "./CbctLeftToolDock";
 import {
 	type StudioMode,
@@ -34,6 +35,69 @@ import "./tuner/cbctTunerStyles.css";
 export type { StudioMode, ViewLayoutMode, CbctMprImplantStudioModalProps };
 export { DEFAULT_IAN_NERVE_POINTS, formatNerveNodesPlural, ROTATE_CURSOR, getTissueNameFromHU };
 export { useCbctDicomLoader, CbctEmptyVolumeDropzone };
+
+export interface CbctMobileBottomBarSummary {
+	readonly primaryLabel: string;
+	readonly secondaryLabel: string;
+}
+
+export function shouldRenderCbctMobileBottomBar(
+	volume: CbctVoxelVolume | null | undefined,
+	loadedSliceCount: number,
+): boolean {
+	return Boolean(volume && !volume.isDisposed && volume.data && loadedSliceCount > 0);
+}
+
+export function formatCbctMobileBottomBarSummary(params: {
+	readonly studioMode: StudioMode;
+	readonly activeToothFdi?: string | null | undefined;
+	readonly plannedImplantCount: number;
+	readonly selectedDiameterMm: number;
+	readonly selectedLengthMm: number;
+	readonly displayBoneClass: string;
+	readonly displayTorque: string;
+}): CbctMobileBottomBarSummary {
+	const toothFdi = params.activeToothFdi?.trim() ?? "";
+	const boneSummary =
+		params.displayBoneClass && params.displayBoneClass !== "—" && params.displayBoneClass !== "unmeasured"
+			? params.displayBoneClass
+			: "Плотность не измерялась";
+	const torqueShort = params.displayTorque.split(" (")[0]?.trim() ?? "";
+	const hasTorque = Boolean(torqueShort && torqueShort !== "—" && torqueShort !== "Не измерялось");
+	const metricsLine = hasTorque ? `${boneSummary} · ${torqueShort}` : boneSummary;
+
+	if (params.studioMode === "endo") {
+		return {
+			primaryLabel: toothFdi ? `Зуб #${toothFdi} · Эндо` : "Зуб не выбран · Эндо",
+			secondaryLabel: "Корневые каналы",
+		};
+	}
+
+	if (params.plannedImplantCount >= 2) {
+		return {
+			primaryLabel: toothFdi
+				? `Зуб #${toothFdi} · Ø${params.selectedDiameterMm.toFixed(1)}×${params.selectedLengthMm.toFixed(1)}`
+				: `${params.plannedImplantCount} опоры · Имплантация`,
+			secondaryLabel: `${params.plannedImplantCount} опоры · ${boneSummary}`,
+		};
+	}
+
+	if (!toothFdi && params.plannedImplantCount === 0) {
+		const secondaryWithContext =
+			boneSummary === "Плотность не измерялась"
+				? metricsLine
+				: `Кость в точке: ${metricsLine}`;
+		return {
+			primaryLabel: "Имплантат не выбран",
+			secondaryLabel: secondaryWithContext,
+		};
+	}
+
+	return {
+		primaryLabel: `${toothFdi ? `Зуб #${toothFdi}` : "Опора"} · Ø${params.selectedDiameterMm.toFixed(1)}×${params.selectedLengthMm.toFixed(1)}`,
+		secondaryLabel: metricsLine,
+	};
+}
 
 export const CbctMprImplantStudioModal: React.FC<
 	CbctMprImplantStudioModalProps & {
@@ -165,7 +229,7 @@ export const CbctMprImplantStudioModal: React.FC<
 		canRedo: state.canRedoImplant,
 		onUndo: () => { state.undoImplantAction(); },
 		onRedo: () => { state.redoImplantAction(); },
-		safetyHalo: state.safetyHaloResult,
+		...(state.safetyHaloResult ? { safetyHalo: state.safetyHaloResult } : {}),
 		positionCriticReport: state.positionCriticReport,
 		onRunPositionCritic: () => { state.runImplantPositionCritic(); },
 		onApplyGhostCorrection: () => { state.applyGhostPositionCorrection(); },
@@ -203,6 +267,7 @@ export const CbctMprImplantStudioModal: React.FC<
 					resolvedPatientName={state.patientDisplayName}
 					loadedSliceCount={state.loadedSliceCount}
 					volume={state.volume}
+					crosshairMm={state.volume && !state.volume.isDisposed ? state.crosshairMm : null}
 					studioMode={state.studioMode}
 					handleSelectStudioMode={ctrl.handleSelectStudioMode}
 					handleExportToEmr={ctrl.handleExportToEmr}
@@ -240,11 +305,20 @@ export const CbctMprImplantStudioModal: React.FC<
 					onChangeCrossSectionStepMm={state.setCrossSectionStepMm}
 					isUnsharpActive={state.isUnsharpActive}
 					onToggleUnsharp={ctrl.handleToggleUnsharp}
-					sharpenAmount={state.isUnsharpActive ? 0.18 : 0.0}
-					windowWidth={state.windowWidth}
-					onChangeWindowWidth={state.setWindowWidth}
-					windowLevel={state.windowLevel}
-					onChangeWindowLevel={state.setWindowLevel}
+					sharpenAmount={state.sharpenAmount}
+					onChangeSharpenAmount={ctrl.handleChangeSharpenAmount}
+					gamma={state.gamma}
+					onChangeGamma={state.setGamma}
+					denoiseAmount={state.denoiseAmount}
+					onChangeDenoiseAmount={state.setDenoiseAmount}
+					metalArtifactReduction={state.metalArtifactReduction}
+					onToggleMetalArtifactReduction={state.setMetalArtifactReduction}
+					windowWidth={state.activeWindowWidth}
+					onChangeWindowWidth={state.setScopedWindowWidth}
+					windowLevel={state.activeWindowLevel}
+					onChangeWindowLevel={state.setScopedWindowLevel}
+					windowScope={state.windowScope}
+					onChangeWindowScope={state.changeWindowScope}
 					slabThicknessMm={state.slabThicknessMm}
 					onChangeSlabThicknessMm={state.setSlabThicknessMm}
 					slabMode={state.slabMode}
@@ -266,16 +340,24 @@ export const CbctMprImplantStudioModal: React.FC<
 						onSelectColorMap={(m) => ctrl.handleChangeColorMap(m)}
 						sharpenAmount={state.sharpenAmount}
 						onChangeSharpenAmount={ctrl.handleChangeSharpenAmount}
+						gamma={state.gamma}
+						onChangeGamma={state.setGamma}
+						denoiseAmount={state.denoiseAmount}
+						onChangeDenoiseAmount={state.setDenoiseAmount}
+						metalArtifactReduction={state.metalArtifactReduction}
+						onToggleMetalArtifactReduction={state.setMetalArtifactReduction}
 						slabMode={state.slabMode}
 						onSelectSlabMode={state.setSlabMode}
 						slabThicknessMm={state.slabThicknessMm}
 						onChangeSlabThicknessMm={state.setSlabThicknessMm}
 						invertColors={state.invertColors}
 						onToggleInvertColors={() => state.setInvertColors((prev) => !prev)}
-						windowWidth={state.windowWidth}
-						windowLevel={state.windowLevel}
-						onChangeWindowWidth={state.setWindowWidth}
-						onChangeWindowLevel={state.setWindowLevel}
+						windowWidth={state.activeWindowWidth}
+						windowLevel={state.activeWindowLevel}
+						onChangeWindowWidth={state.setScopedWindowWidth}
+						onChangeWindowLevel={state.setScopedWindowLevel}
+						windowScope={state.windowScope}
+						onChangeWindowScope={state.changeWindowScope}
 						onOpenSettings={() => state.setIsSettingsOpen(true)}
 						onOpenDicomFolder={() => ctrl.dicomLoader.folderInputRef.current?.click()}
 						onResetAll={ctrl.handleResetAll}
@@ -315,7 +397,9 @@ export const CbctMprImplantStudioModal: React.FC<
 						volume={state.volume}
 						dicomLoadingStatus={ctrl.dicomLoader.dicomLoadingStatus}
 						dicomProgress={ctrl.dicomLoader.dicomProgress}
+						dicomLoadError={ctrl.dicomLoader.dicomLoadError}
 						onAbortDicomLoad={ctrl.dicomLoader.abortLoad}
+						onRetryDicomLoad={ctrl.dicomLoader.retryLastLoad}
 						maximizedViewport={state.maximizedViewport}
 						viewLayout={state.viewLayout}
 						studioMode={studioMode}
@@ -514,51 +598,72 @@ export const CbctMprImplantStudioModal: React.FC<
 					/>
 				</main>
 
-				<div
-					className="md:hidden shrink-0 px-3 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-[var(--line)] bg-[var(--paper-strong)] flex flex-col gap-2"
-					data-testid="cbct-mobile-bottom-bar"
-				>
-					<div className="min-w-0 flex items-center justify-between gap-2 leading-tight">
-						<span className="text-xs font-semibold text-[var(--ink)] truncate">
-							{studioMode === "endo"
-								? `Зуб #${state.activeCrossSection?.nearestToothFdi || "36"} · Эндо`
-								: `Зуб #${state.activeCrossSection?.nearestToothFdi || "48"} · Ø${state.selectedDiameterMm.toFixed(1)}×${state.selectedLengthMm.toFixed(1)}`}
-						</span>
-						<span className="text-[11px] text-[var(--ink-muted)] truncate">
-							{studioMode === "endo"
-								? "Корневые каналы"
-								: state.plannedImplants.length >= 2
-									? `${state.plannedImplants.length} опоры · ${state.displayBoneClass}`
-									: `${state.displayBoneClass} · ${state.displayTorque.split(" (")[0]}`}
-						</span>
+				{shouldRenderCbctMobileBottomBar(state.volume, state.loadedSliceCount) && (
+					<div
+						className="md:hidden shrink-0 px-3 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-[var(--line)] bg-[var(--paper-strong)] flex flex-col gap-2"
+						data-testid="cbct-mobile-bottom-bar"
+					>
+						{(() => {
+							const summary = formatCbctMobileBottomBarSummary({
+								studioMode,
+								activeToothFdi: state.activeCrossSection?.nearestToothFdi,
+								plannedImplantCount: state.plannedImplants.length,
+								selectedDiameterMm: state.selectedDiameterMm,
+								selectedLengthMm: state.selectedLengthMm,
+								displayBoneClass: state.displayBoneClass,
+								displayTorque: state.displayTorque,
+							});
+							return (
+								<div className="min-w-0 flex items-center justify-between gap-2 leading-tight">
+									<span className="text-xs font-semibold text-[var(--ink)] truncate">
+										{summary.primaryLabel}
+									</span>
+									<span className="text-[11px] font-medium text-[var(--ink-2)] truncate">
+										{summary.secondaryLabel}
+									</span>
+								</div>
+							);
+						})()}
+						<div className="flex items-center gap-2 w-full">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => state.setIsSidebarOpen(true)}
+								className="[&.dente-ui-btn]:h-11 [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:px-3.5 shrink-0"
+								data-testid="cbct-mobile-open-panel-btn"
+							>
+								<span>Настроить</span>
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant={!state.isSidebarOpen ? "primary" : "secondary"}
+								size="sm"
+								onClick={studioMode === "endo" ? ctrl.handleExportToEmr : (ctrl.handleExportCbctToFinance ?? ctrl.handleExportToPlan)}
+								className="flex-1 [&.dente-ui-btn]:h-[52px] [&.dente-ui-btn]:min-h-[52px] [&.dente-ui-btn]:px-4 [&.dente-ui-btn]:text-sm [&.dente-ui-btn]:font-semibold"
+								data-testid="cbct-mobile-save-btn"
+							>
+								<span>{studioMode === "endo" ? "В карту" : "В смету"}</span>
+							</DenteButton>
+						</div>
 					</div>
-					<div className="flex items-center gap-2 w-full">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={() => state.setIsSidebarOpen(true)}
-							className="[&.dente-ui-btn]:h-11 [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:px-3.5 shrink-0"
-							data-testid="cbct-mobile-open-panel-btn"
-						>
-							<span>Настроить</span>
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="primary"
-							size="sm"
-							onClick={studioMode === "endo" ? ctrl.handleExportToEmr : (ctrl.handleExportCbctToFinance ?? ctrl.handleExportToPlan)}
-							className="flex-1 [&.dente-ui-btn]:h-[52px] [&.dente-ui-btn]:min-h-[52px] [&.dente-ui-btn]:px-4 [&.dente-ui-btn]:text-sm [&.dente-ui-btn]:font-semibold"
-							data-testid="cbct-mobile-save-btn"
-						>
-							<span>{studioMode === "endo" ? "В карту" : "В смету"}</span>
-						</DenteButton>
-					</div>
-				</div>
+				)}
 
 				<CbctHotkeysStatusBar
 					activeViewport={state.activeViewport}
 					studioMode={state.studioMode}
+					volume={state.volume}
+					cursorReadout={
+						state.volume && !state.volume.isDisposed
+							? {
+									xMm: state.crosshairMm.x,
+									yMm: state.crosshairMm.y,
+									zMm: state.crosshairMm.z,
+									hu: sampleCbctCursorHU(state.crosshairMm, state.volume),
+									bitDepth: resolveCbctVolumeBitDepth(state.volume),
+								}
+							: null
+					}
 					isHelpOpen={isHelpOpen}
 					onToggleHelp={() => setIsHelpOpen((prev) => !prev)}
 					isPanelOpen={state.isSidebarOpen}

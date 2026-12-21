@@ -319,6 +319,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 							<CephMeasurementTable
 								analysis={analysis}
 								landmarks={landmarks}
+								scaleMmPerPixel={scaleMmPerPixel}
 								onApplyPreset={handleApplyPreset}
 								onResetLandmarks={handleResetLandmarks}
 								onNavigateToReport={() => { setActiveTab("report"); setMobileView("report"); }}

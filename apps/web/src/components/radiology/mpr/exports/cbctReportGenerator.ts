@@ -68,33 +68,43 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
 		onOpenLabOrder,
 	} = params;
 
-	const targetTooth = Number.parseInt(activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
-	const isMaxilla = targetTooth < 30;
+	const parsedTooth = activeCrossSection?.nearestToothFdi
+		? Number.parseInt(activeCrossSection.nearestToothFdi, 10)
+		: Number.NaN;
+	const hasTooth = Number.isFinite(parsedTooth) && parsedTooth > 0;
+	const targetTooth = hasTooth ? parsedTooth : 0;
+	const toothLabelText = hasTooth ? `зуб #${targetTooth}` : "зуб не указан";
+	const isMaxilla = hasTooth && targetTooth < 30;
 	const effectivePatientId = patientId || "cbct-patient";
 	const sliceDataUrl = captureSliceFromDOMOrRef(crossSectionCanvasRef);
 
 	const hStr = typeof effectiveRidgeHeightMm === "number" ? `H=${effectiveRidgeHeightMm.toFixed(1)} мм` : "H: —";
 	const wStr = typeof effectiveRidgeWidthMm === "number" ? `W=${effectiveRidgeWidthMm.toFixed(1)} мм` : "W: —";
 	const nerveStr = displayNerveClearanceMm !== null ? `${displayNerveClearanceMm.toFixed(1)} мм` : "не определена";
-	const meanHU = Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU);
+	const hasMeanHu = displayMeanHU !== null && Number.isFinite(displayMeanHU);
+	const densitySummary = hasMeanHu
+		? `${displayBoneClass && displayBoneClass !== "—" ? `${displayBoneClass} ` : ""}(${Math.round(displayMeanHU)} HU)`
+		: (huSamplingResult.status === "measured"
+				? `${displayBoneClass && displayBoneClass !== "—" ? `${displayBoneClass} ` : ""}(${Math.round(huSamplingResult.overallMeanHU)} HU)`
+				: "не измерялась");
 
 	const clinicalNotes =
-		`3D КЛКТ-планирование навигационного хирургического шаблона (зуб #${targetTooth}):\n` +
+		`3D КЛКТ-планирование навигационного хирургического шаблона (${toothLabelText}):\n` +
 		`• Имплантационная система: ${currentImplantSpec.brandName} (Ø${currentImplantSpec.diameterMm} × ${currentImplantSpec.lengthMm} мм, угол наклона: ${implantAngulationDeg.toFixed(1)}°)\n` +
 		`• Костный гребень: ${hStr}, ${wStr}\n` +
-		`• Плотность костной ткани: Misch ${displayBoneClass} (${meanHU} HU)\n` +
+		`• Плотность костной ткани: ${densitySummary}\n` +
 		`• Безопасный зазор до IAN / синуса: ${nerveStr}\n` +
 		`• Хирургический протокол: ${mischClassification?.clinicalDrillingRecommendation || displayDrillingProtocol}\n` +
 		`• Ожидаемый торк: ${displayTorque}`;
 
 	const labDraft: DentalLabOrderData = {
-		id: `lab-cbct-guide-${targetTooth}-${Date.now()}`,
+		id: `lab-cbct-guide-${hasTooth ? targetTooth : "unassigned"}-${Date.now()}`,
 		patientId: effectivePatientId,
 		patientName: patientDisplayName,
 		doctorId: study?.doctorId ?? null,
 		doctorName: study?.doctorName ?? null,
-		toothFdi: String(targetTooth),
-		selectedTeeth: [targetTooth],
+		toothFdi: hasTooth ? String(targetTooth) : "",
+		selectedTeeth: hasTooth ? [targetTooth] : [],
 		jawScope: isMaxilla ? "upper" : "lower",
 		constructionType: "surgical_guide",
 		material: "Биосовместимый фотополимер (Surgical Guide 3D Resin)",
@@ -124,7 +134,7 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
 	}
 
 	showToast(
-		`Наряд ЗТЛ на хирургический навигационный шаблон (зуб #${targetTooth}) сформирован с КЛКТ-данными и срезом!`,
+		`Наряд ЗТЛ на хирургический навигационный шаблон (${toothLabelText}) сформирован с КЛКТ-данными и срезом!`,
 		"success",
 		4500,
 	);
@@ -136,7 +146,10 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
  * Generates printable PDF implant report with Misch bone density and alveolar caliper measurements.
  */
 export function executeExportPdfReport(params: CbctReportGeneratorParams): void {
-	const targetTooth = Number.parseInt(params.activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const parsedTooth = params.activeCrossSection?.nearestToothFdi
+		? Number.parseInt(params.activeCrossSection.nearestToothFdi, 10)
+		: Number.NaN;
+	const targetTooth = Number.isFinite(parsedTooth) && parsedTooth > 0 ? parsedTooth : 0;
 	exportPdfImplantReport({
 		targetTooth,
 		currentImplantPose: params.currentImplantPose,
@@ -165,7 +178,10 @@ export async function executeExport300DpiSnapshot(
 		return;
 	}
 
-	const targetTooth = Number.parseInt(params.activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const parsedTooth = params.activeCrossSection?.nearestToothFdi
+		? Number.parseInt(params.activeCrossSection.nearestToothFdi, 10)
+		: Number.NaN;
+	const targetTooth = Number.isFinite(parsedTooth) && parsedTooth > 0 ? parsedTooth : 0;
 	const spacing = 0.4;
 	const dataUrl = await exportCleanViewportSnapshot(canvas, title, spacing, {
 		patientName: params.isAnonymized ? "АНОНИМИЗИРОВАН (152-ФЗ)" : params.patientDisplayName,
@@ -180,11 +196,11 @@ export async function executeExport300DpiSnapshot(
 	if (typeof window !== "undefined" && typeof document !== "undefined") {
 		const link = document.createElement("a");
 		link.href = dataUrl;
-		link.download = `CBCT_Snapshot_300DPI_${params.isAnonymized ? "ANONYMIZED" : params.patientDisplayName.replace(/\s+/g, "_")}_FDI${targetTooth}.png`;
+		link.download = `CBCT_Snapshot_300DPI_${params.isAnonymized ? "ANONYMIZED" : params.patientDisplayName.replace(/\s+/g, "_")}_${targetTooth > 0 ? `FDI${targetTooth}` : "no_tooth"}.png`;
 		document.body.appendChild(link);
 		link.click();
 		document.body.removeChild(link);
 	}
 
-	showToast("Снимок высокого разрешения (300 DPI) успешно сохранен", "success");
+	showToast("Снимок 300 DPI сохранён", "success");
 }

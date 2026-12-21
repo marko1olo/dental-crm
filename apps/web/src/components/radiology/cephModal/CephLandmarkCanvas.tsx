@@ -105,7 +105,7 @@ export function CephLandmarkCanvas({
 					onImageUpload={(url) => {
 						setImageUrl(url);
 						if (Object.keys(landmarks).length === 0) setLandmarks(DEFAULT_CEPH_LANDMARKS_PRESET);
-						showToast("Снимок ТРГ успешно загружен", "success");
+						showToast("Снимок ТРГ загружен", "success");
 					}}
 					filterMode={filterMode}
 					onFilterModeChange={setFilterMode}

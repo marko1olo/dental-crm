@@ -26,5 +26,6 @@ export interface MobileGestureViewportProps {
 	setRulerCurrent: (pt: { x: number; y: number } | null) => void;
 	setSavedRulerDistanceMm: (dist: number | null) => void;
 	triggerHaptic: () => void;
+	onCycleZoom?: (() => void) | undefined;
 	onPickFiles?: (() => void) | undefined;
 }

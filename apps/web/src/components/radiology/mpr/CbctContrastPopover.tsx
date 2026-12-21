@@ -5,7 +5,8 @@ import {
 	type SlabProjectionMode,
 } from "../cbctMprMath";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
-import { DenteButton, DenteSlider } from "../../ui";
+import { DenteButton, DenteCheckbox, DenteSlider } from "../../ui";
+import { CbctWlScopeToggle } from "../CbctLeftToolDock";
 
 export interface CbctContrastPopoverProps {
 	readonly isOpen?: boolean | undefined;
@@ -16,6 +17,8 @@ export interface CbctContrastPopoverProps {
 	readonly onChangeWindowWidth?: ((w: number) => void) | undefined;
 	readonly windowLevel: number;
 	readonly onChangeWindowLevel?: ((l: number) => void) | undefined;
+	readonly windowScope?: "all" | "active" | undefined;
+	readonly onChangeWindowScope?: ((scope: "all" | "active") => void) | undefined;
 	readonly slabThicknessMm: number;
 	readonly onChangeSlabThicknessMm?: ((th: number) => void) | undefined;
 	readonly slabMode: SlabProjectionMode;
@@ -24,7 +27,57 @@ export interface CbctContrastPopoverProps {
 	readonly onChangePanoThicknessMm?: ((th: number) => void) | undefined;
 	readonly isUnsharpActive?: boolean | undefined;
 	readonly onToggleUnsharp?: (() => void) | undefined;
+	readonly gamma?: number | undefined;
+	readonly onChangeGamma?: ((g: number) => void) | undefined;
+	readonly denoiseAmount?: number | undefined;
+	readonly onChangeDenoiseAmount?: ((amount: number) => void) | undefined;
+	readonly sharpenAmount?: number | undefined;
+	readonly onChangeSharpenAmount?: ((amount: number) => void) | undefined;
+	readonly metalArtifactReduction?: boolean | undefined;
+	readonly onToggleMetalArtifactReduction?: ((next: boolean) => void) | undefined;
 }
+
+export function formatSlabModeLabel(mode: SlabProjectionMode): string {
+	switch (mode) {
+		case "single":
+			return "Тонкий";
+		case "average":
+			return "Мягкий";
+		case "sum":
+			return "Сумма";
+		case "minip":
+			return "Воздушный";
+		case "mip":
+			return "MIP";
+	}
+}
+
+const SLAB_MODE_OPTIONS: ReadonlyArray<{
+	readonly id: SlabProjectionMode;
+	readonly label: string;
+	readonly title: string;
+}> = [
+	{
+		id: "single",
+		label: "Тонкий",
+		title: "Одиночный тонкий чистый срез без наслоений",
+	},
+	{
+		id: "average",
+		label: "Интеграл",
+		title: "Рентгеновский интеграл плотностей (Average IP)",
+	},
+	{
+		id: "mip",
+		label: "MIP",
+		title: "Максимальная интенсивность (только для костных ориентиров)",
+	},
+	{
+		id: "sum",
+		label: "Сумма",
+		title: "Рентгеновская суммация плотностей вдоль толстого слоя",
+	},
+];
 
 export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 	isOpen = true,
@@ -35,6 +88,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 	onChangeWindowWidth,
 	windowLevel,
 	onChangeWindowLevel,
+	windowScope = "all",
+	onChangeWindowScope,
 	slabThicknessMm,
 	onChangeSlabThicknessMm,
 	slabMode,
@@ -43,6 +98,14 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 	onChangePanoThicknessMm,
 	isUnsharpActive: _isUnsharpActive,
 	onToggleUnsharp: _onToggleUnsharp,
+	gamma = 1.0,
+	onChangeGamma,
+	denoiseAmount = 0,
+	onChangeDenoiseAmount,
+	sharpenAmount = 0,
+	onChangeSharpenAmount,
+	metalArtifactReduction = false,
+	onToggleMetalArtifactReduction,
 }) => {
 	if (!isOpen) return null;
 	const handleSelectPreset = onSelectPreset ?? onSelectClinicalPreset;
@@ -55,7 +118,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			<div className="flex items-center justify-between text-xs font-bold text-[var(--primary)] border-b border-[var(--line)] pb-1.5">
 				<span className="flex items-center gap-1.5">
 					<Sliders className="w-3.5 h-3.5 text-[var(--primary)]" />
-					Настройка КЛКТ (W/L)
+					Настройка яркости и контраста
 				</span>
 				<div className="flex items-center gap-2">
 					<DenteButton
@@ -79,17 +142,21 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={() => {
-							onSelectClinicalPreset?.("standard");
+							handleSelectPreset?.("standard");
 							onChangeWindowWidth?.(4025);
 							onChangeWindowLevel?.(525);
 							onChangeSlabThicknessMm?.(1.0);
 							onChangeSlabMode?.("single");
 							onChangePanoThicknessMm?.(1.0);
+							onChangeGamma?.(1.0);
+							onChangeDenoiseAmount?.(0);
+							onChangeSharpenAmount?.(0);
+							onToggleMetalArtifactReduction?.(false);
 						}}
 						className="h-auto px-1.5 py-0.5 text-[10px] text-[var(--text-muted)] hover:text-[var(--primary)] underline"
-						title="Сбросить на базовые значения (W:4025, L:525, 1.0 мм)"
+						title="Сбросить настройки яркости и контраста к стандартным"
 					>
-						Сброс (4025/525)
+						Сбросить
 					</DenteButton>
 				</div>
 			</div>
@@ -105,7 +172,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							activePresetId === pr.id ||
 							(Math.abs(windowWidth - pr.windowWidth) <= 50 &&
 								Math.abs(windowLevel - pr.windowLevel) <= 30);
-						const modeRu = pr.slabMode === "single" ? "Тонкий" : pr.slabMode === "average" ? "Мягкий" : "MIP";
+						const modeRu = formatSlabModeLabel(pr.slabMode);
 						return (
 							<DenteButton
 								key={pr.id}
@@ -113,7 +180,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={() => {
-									onSelectClinicalPreset?.(pr.id);
+									handleSelectPreset?.(pr.id);
 									onChangeWindowWidth?.(pr.windowWidth);
 									onChangeWindowLevel?.(pr.windowLevel);
 									onChangeSlabThicknessMm?.(pr.slabThicknessMm);
@@ -142,7 +209,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			{onChangeSlabThicknessMm && (
 				<div className="flex flex-col gap-1">
 					<div className="flex justify-between items-center text-[10px] font-semibold text-[var(--text-muted)]">
-						<span>Толщина среза (MPR / Slab)</span>
+						<span>Толщина среза</span>
 						<span className="font-mono text-[var(--primary)]">
 							{slabThicknessMm} мм
 						</span>
@@ -176,7 +243,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 			{/* Слайдер слоя ОПТГ панорамы */}
 			{onChangePanoThicknessMm && (
 				<DenteSlider
-					label="Слой ОПТГ (Focal Trough)"
+					label="Слой панорамы"
 					min={1.0}
 					max={16.0}
 					step={0.5}
@@ -197,24 +264,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						Режим рендеринга среза
 					</span>
 					<div className="flex flex-wrap gap-1.5">
-						{[
-							{
-								id: "single",
-								label: "Тонкий",
-								title: "Одиночный тонкий чистый срез без наслоений",
-							},
-							{
-								id: "average",
-								label: "Интеграл",
-								title: "Рентгеновский интеграл плотностей (Average IP)",
-							},
-							{
-								id: "mip",
-								label: "MIP",
-								title:
-									"Максимальная интенсивность (только для костных ориентиров)",
-							},
-						].map((m) => {
+						{SLAB_MODE_OPTIONS.map((m) => {
 							const isCur = slabMode === m.id;
 							return (
 								<DenteButton
@@ -222,7 +272,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 									type="button"
 									variant="ghost"
 									size="sm"
-									onClick={() => onChangeSlabMode(m.id as SlabProjectionMode)}
+									onClick={() => onChangeSlabMode(m.id)}
 									className={`flex-1 h-7 min-h-0 py-1 px-2 rounded text-center text-xs font-medium border shrink-0 ${
 										isCur
 											? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 shadow-xs font-semibold"
@@ -241,8 +291,14 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 
 			{/* Слайдеры Window Width / Window Level */}
 			<div className="flex flex-col gap-2 pt-1 border-t border-[var(--line)]">
+				{onChangeWindowScope && (
+					<CbctWlScopeToggle
+						windowScope={windowScope}
+						onChangeWindowScope={onChangeWindowScope}
+					/>
+				)}
 				<DenteSlider
-					label="Контраст (ширина окна W)"
+					label="Контраст (ширина окна)"
 					min={400}
 					max={6000}
 					step={50}
@@ -254,9 +310,9 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 				/>
 
 				<DenteSlider
-					label="Яркость (уровень окна L)"
-					min={-200}
-					max={1500}
+					label="Яркость (уровень окна)"
+					min={-1000}
+					max={3000}
 					step={25}
 					value={windowLevel}
 					unit="HU"
@@ -265,6 +321,71 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					testId="cbct-header-slider-wl"
 				/>
 			</div>
+
+			{(onChangeGamma || onChangeDenoiseAmount || onChangeSharpenAmount || onToggleMetalArtifactReduction || _onToggleUnsharp) && (
+				<div className="flex flex-col gap-2 pt-1.5 border-t border-[var(--line)]">
+					<span className="text-[10px] font-semibold text-[var(--text-muted)]">
+						Качество среза
+					</span>
+					{onChangeGamma && (
+						<DenteSlider
+							label="Гамма"
+							min={0.4}
+							max={2.4}
+							step={0.05}
+							value={gamma}
+							formatValue={(val) => val.toFixed(2).replace(".", ",")}
+							onChange={onChangeGamma}
+							showMinMax
+							testId="cbct-header-slider-gamma"
+						/>
+					)}
+					{onChangeDenoiseAmount && (
+						<DenteSlider
+							label="Шумоподавление"
+							min={0}
+							max={1}
+							step={0.05}
+							value={denoiseAmount}
+							unit="%"
+							formatValue={(val) => String(Math.round(val * 100))}
+							onChange={onChangeDenoiseAmount}
+							showMinMax
+							testId="cbct-header-slider-denoise"
+						/>
+					)}
+					{onChangeSharpenAmount && (
+						<DenteSlider
+							label="Резкость"
+							min={0}
+							max={1}
+							step={0.05}
+							value={sharpenAmount}
+							unit="%"
+							formatValue={(val) => String(Math.round(val * 100))}
+							onChange={onChangeSharpenAmount}
+							showMinMax
+							testId="cbct-header-slider-sharpen"
+						/>
+					)}
+					{onToggleMetalArtifactReduction && (
+						<DenteCheckbox
+							checked={metalArtifactReduction}
+							onCheckedChange={onToggleMetalArtifactReduction}
+							label="Меньше полос от металла"
+							data-testid="cbct-header-toggle-metal-reduction"
+						/>
+					)}
+					{!onChangeSharpenAmount && _onToggleUnsharp && (
+						<DenteCheckbox
+							checked={Boolean(_isUnsharpActive)}
+							onCheckedChange={() => _onToggleUnsharp()}
+							label="Повысить резкость"
+							data-testid="cbct-header-toggle-unsharp"
+						/>
+					)}
+				</div>
+			)}
 		</div>
 	);
 };

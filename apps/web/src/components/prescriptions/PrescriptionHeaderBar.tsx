@@ -91,9 +91,8 @@ export const PrescriptionHeaderBar: React.FC<PrescriptionHeaderBarProps> = ({
 					onClick={onClose}
 					className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть"
-				>
-					<X className="w-5 h-5" />
-				</DenteButton>
+					leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 		</header>
 	);

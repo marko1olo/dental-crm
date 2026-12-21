@@ -39,89 +39,89 @@ export const DirectRvgViewportToolbar: React.FC<DirectRvgViewportToolbarProps> =
 					variant="ghost"
 					size="sm"
 					onClick={onZoomIn}
-					className="icon-button rvg-tool-btn px-0"
+					className="rvg-tool-btn"
 					title="Увеличить (+)"
+					aria-label="Увеличить"
 					data-testid="rvg-zoom-in-btn"
-				>
-					<Plus className="w-4 h-4" />
-				</DenteButton>
+					leftIcon={<Plus className="w-4 h-4 shrink-0" />}
+				/>
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					onClick={onZoomOut}
-					className="icon-button rvg-tool-btn px-0"
+					className="rvg-tool-btn"
 					title="Уменьшить (-)"
+					aria-label="Уменьшить"
 					data-testid="rvg-zoom-out-btn"
-				>
-					<Minus className="w-4 h-4" />
-				</DenteButton>
-				<span className="text-[11px] font-mono font-bold text-slate-300 px-1">
+					leftIcon={<Minus className="w-4 h-4 shrink-0" />}
+				/>
+				<span className="text-[11px] font-mono font-bold text-slate-300 px-1 min-w-[36px] text-center shrink-0">
 					{Math.round(zoom * 100)}%
 				</span>
-				<div className="w-[1px] h-4 bg-slate-700 mx-0.5" />
+				<div className="rvg-zoom-divider" aria-hidden="true" />
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					onClick={onRotateCcw ?? onRotate}
-					className="icon-button rvg-tool-btn px-0"
-					title="Повернуть на 90° против часовой (CCW)"
+					className="rvg-tool-btn rvg-tool-btn--mobile-optional"
+					title="Повернуть на 90° против часовой"
+					aria-label="Повернуть против часовой"
 					data-testid="rvg-rotate-ccw-btn"
-				>
-					<RotateCcw className="w-4 h-4" />
-				</DenteButton>
+					leftIcon={<RotateCcw className="w-4 h-4 shrink-0" />}
+				/>
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					onClick={onRotate}
-					className="icon-button rvg-tool-btn px-0"
-					title="Повернуть на 90° по часовой (CW / R)"
+					className="rvg-tool-btn"
+					title="Повернуть на 90° по часовой (R)"
+					aria-label="Повернуть по часовой"
 					data-testid="rvg-rotate-btn"
-				>
-					<RotateCw className="w-4 h-4" />
-				</DenteButton>
+					leftIcon={<RotateCw className="w-4 h-4 shrink-0" />}
+				/>
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					onClick={onToggleFlipH}
-					className={`icon-button rvg-tool-btn px-0 ${flipH ? "active" : ""}`}
-					title="Отразить по горизонтали (Mirror X)"
+					className={`rvg-tool-btn ${flipH ? "active" : ""}`}
+					title="Отразить по горизонтали"
+					aria-label="Отразить по горизонтали"
 					data-testid="rvg-flip-btn"
-				>
-					<FlipHorizontal className="w-4 h-4" />
-				</DenteButton>
+					leftIcon={<FlipHorizontal className="w-4 h-4 shrink-0" />}
+				/>
 				{onToggleFlipV && (
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						onClick={onToggleFlipV}
-						className={`icon-button rvg-tool-btn px-0 ${flipV ? "active" : ""}`}
-						title="Отразить по вертикали (Mirror Y)"
+						className={`rvg-tool-btn rvg-tool-btn--mobile-optional ${flipV ? "active" : ""}`}
+						title="Отразить по вертикали"
+						aria-label="Отразить по вертикали"
 						data-testid="rvg-flip-v-btn"
-					>
-						<FlipVertical className="w-4 h-4" />
-					</DenteButton>
+						leftIcon={<FlipVertical className="w-4 h-4 shrink-0" />}
+					/>
 				)}
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					onClick={onResetTransform}
-					className="icon-button rvg-tool-btn px-0"
+					className="rvg-tool-btn"
 					title="Сбросить масштаб и положение (0)"
+					aria-label="Сбросить масштаб"
 					data-testid="rvg-reset-transform-btn"
-				>
-					<Maximize2 className="w-4 h-4" />
-				</DenteButton>
+					leftIcon={<Maximize2 className="w-4 h-4 shrink-0" />}
+				/>
 			</div>
 
-			{/* Center / Right: 1-Row Hick's Law Filters Toolbar Slot */}
+			{/* Center / Right: 1-Row Filters Toolbar Slot */}
 			{extraSlot && (
-				<div className="pointer-events-auto flex items-center">
+				<div className="rvg-viewport-filters-slot pointer-events-auto flex items-center flex-wrap min-w-0 max-w-full justify-end">
 					{extraSlot}
 				</div>
 			)}

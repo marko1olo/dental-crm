@@ -31,6 +31,7 @@ export interface DirectRvgSensorTelemetryHeaderProps {
 	readonly onOpenCatalog?: (() => void) | undefined;
 	readonly isDetectingSensor?: boolean | undefined;
 	readonly sensorStatusMessage?: string | undefined;
+	readonly hasImage?: boolean | undefined;
 }
 
 /**
@@ -44,6 +45,16 @@ export interface DirectRvgSensorTelemetryHeaderProps {
  *
  * Governed by Mandate 8e (Doctor Autonomy) and Mandate 8zd (Rebuild Rotten Seeds Law).
  */
+function formatHeaderCardLabel(rawCard?: string): string {
+	const trimmed = rawCard?.trim() ?? "";
+	if (!trimmed || trimmed === "Карта не выбрана") return "";
+	const withoutPrefix = trimmed.replace(/^ЭМК\s*№?\s*/i, "").replace(/^043\/[уy]-?/i, "").trim();
+	// Suppress raw UUID / 8-hex-char internal ID prefixes from visible clinic header
+	if (/^[0-9a-f]{8}(?:-[0-9a-f-]{4,})?$/i.test(withoutPrefix)) return "";
+	if (trimmed.startsWith("ЭМК")) return trimmed;
+	return `Карта №${withoutPrefix}`;
+}
+
 export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHeaderProps> = ({
 	modalId,
 	patientName,
@@ -63,48 +74,53 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 	onOpenCatalog,
 	isDetectingSensor,
 	sensorStatusMessage,
+	hasImage = true,
 }) => {
 	const currentSensor = availableSensors.find((s) => s.id === selectedSensorModel) || availableSensors[0];
 	const isSensorDetected = selectedSensorModel && selectedSensorModel !== "none" && sensorStatus !== "not_detected";
 	const sensorDisplayName = currentSensor?.name
 		? (currentSensor.name.split("(")[0]?.trim() || "Визиограф RVG")
 		: "Визиограф RVG";
-	const formattedCard = (!patientCardNumber || patientCardNumber === "Карта не выбрана")
-		? "—"
-		: patientCardNumber.startsWith("ЭМК №")
-			? patientCardNumber
-			: patientCardNumber.startsWith("043/") || patientCardNumber.startsWith("043/у-")
-				? `ЭМК №${patientCardNumber.replace(/^043\/[уy]-?/, "")}`
-				: `ЭМК №${patientCardNumber}`;
+	const formattedCard = formatHeaderCardLabel(patientCardNumber);
+	const displayPatient = patientName?.trim() || "Пациент";
+	const rawDoctor = doctorName?.trim() ?? "";
+	const displayDoctor = rawDoctor && rawDoctor !== "—" && rawDoctor !== "Лечащий врач" ? rawDoctor : "";
+	const subtitleTitle = [
+		displayPatient,
+		formattedCard,
+		displayDoctor ? `Врач: ${displayDoctor}` : "",
+	].filter(Boolean).join(" · ");
 
 	return (
 		<div className="rvg-capture-header">
 			{/* Left: Modality Title & Patient Meta */}
 			<div className="rvg-header-title-group">
 				<div className="rvg-sensor-icon-box">
-					<Camera className="w-5 h-5 text-teal-500 dark:text-teal-400" />
+					<Camera className="w-5 h-5 text-teal-400" />
 				</div>
 				<div className="rvg-header-titles">
 					<h2 id={modalId ? `${modalId}-title` : undefined} className="rvg-header-title">
 						<span>Прицельный снимок</span>
 						<span
 							className="rvg-badge-autotrigger"
-							title="Ожидание снимка (Hot Folder / Автоподхват) · Auto-Trigger / USB · Hot Folder / TWAIN (Бесконфликтно)"
+							title="Ожидание снимка в папке приёма · без конфликта с ПО визиографа"
 							data-testid="rvg-non-conflicting-badge"
 						>
-							Автозахват с датчика визиографа (USB)
+							Автоприём с датчика
 						</span>
 					</h2>
 					<p
 						className="rvg-header-subtitle"
-						title={`${patientName ?? "Пациент"} · ${formattedCard} · Врач: ${doctorName ?? ""}`}
+						title={subtitleTitle}
 					>
-						{patientName ?? "Пациент"} · {formattedCard} · Врач: {doctorName ?? "—"}
+						{displayPatient}
+						{formattedCard ? <span className="max-sm:hidden"> · {formattedCard}</span> : null}
+						{displayDoctor ? <span className="max-sm:hidden"> · Врач: {displayDoctor}</span> : null}
 					</p>
 				</div>
 			</div>
 
-			{/* Center: Quiet Equipment Telemetry Banner */}
+			{/* Center: Quiet Equipment Telemetry Banner (single status SSOT) */}
 			<div
 				className={`rvg-sensor-status-banner rvg-status-${sensorStatus} ${!isSensorDetected ? "rvg-status-not_detected" : ""}`}
 				data-testid="rvg-sensor-status-banner"
@@ -112,40 +128,31 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 				<div
 					className="rvg-sensor-status-state"
 					data-testid="rvg-sensor-health-chip"
-					title={sensorStatusMessage || (isSensorDetected ? "Датчик готов (Auto-Trigger)" : "Датчик не обнаружен")}
+					title={sensorStatusMessage || (isSensorDetected ? "Датчик готов" : "Датчик не подключён")}
 				>
 					<div className="rvg-status-indicator-dot" />
 					<span className="rvg-status-badge">
 						{isSensorDetected ? (
 							<>
 								{availableSensors.length > 1 ? "" : `${sensorDisplayName} — `}
-								{sensorStatus === "ready" && (sensorStatusMessage || "Датчик готов (Auto-Trigger)")}
+								{sensorStatus === "ready" && (sensorStatusMessage || "Датчик готов")}
 								{sensorStatus === "acquiring" && `Получение данных (${acquisitionProgress}%)`}
 								{sensorStatus === "captured" && "Кадр получен"}
 							</>
 						) : (
-							<span title={sensorStatusMessage || "Датчик не обнаружен"}>Датчик не обнаружен</span>
+							<span title={sensorStatusMessage || "Датчик не подключён"}>Датчик не подключён</span>
 						)}
 					</span>
 				</div>
 
-				{/* Non-conflicting coexistence hint */}
-				<div
-					className="text-[11px] text-teal-600/90 dark:text-teal-400/90 font-medium px-2 py-0.5 rounded bg-teal-500/10 border border-teal-500/20 whitespace-nowrap hidden lg:block"
-					title="Работает параллельно с ПО оборудования: Горячая папка захвата (Hot Folder) / Внешние программы захвата (без конфликта за USB)"
-					data-testid="rvg-coexistence-hint"
-				>
-					Параллельно с внешними программами захвата (без конфликта за USB)
-				</div>
-
 				{/* Discreet sensor model select dropdown */}
 				{availableSensors.length > 1 && (
-					<div className="rvg-telemetry-chip min-w-[170px]" title="Модель активного датчика">
-						<HardDrive className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400 shrink-0" />
+					<div className="rvg-telemetry-chip rvg-sensor-model-chip" title="Модель активного датчика">
+						<HardDrive className="w-3.5 h-3.5 text-teal-400 shrink-0" />
 						<DenteSelect
 							value={selectedSensorModel}
 							options={[
-								{ value: "none", label: "[ Не выбран / Автопоиск ]" },
+								{ value: "none", label: "Автопоиск" },
 								...availableSensors.map((sensor) => ({
 									value: sensor.id,
 									label: sensor.name,
@@ -166,11 +173,11 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 							variant="ghost"
 							size="sm"
 							onClick={onAutoDetectSensor}
-							className="rvg-chip-btn"
+							className="rvg-chip-btn shrink-0"
 							data-testid="btn-rvg-auto-detect-sensor"
-							title="Автоматический поиск подключенного USB/IP датчика"
+							title="Найти подключённый датчик"
 						>
-							{isDetectingSensor ? "Поиск..." : "Авто-детект"}
+							{isDetectingSensor ? "Поиск" : "Найти"}
 						</DenteButton>
 					)}
 					{onTestSensorConnection && (
@@ -179,11 +186,11 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 							variant="ghost"
 							size="sm"
 							onClick={onTestSensorConnection}
-							className="rvg-chip-btn"
+							className="rvg-chip-btn shrink-0"
 							data-testid="btn-rvg-test-connection"
-							title="Проверить отклик и калибровку датчика"
+							title="Проверить связь и калибровку датчика"
 						>
-							Проверить связь
+							Проверить
 						</DenteButton>
 					)}
 					{onOpenCatalog && (
@@ -192,9 +199,9 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 							variant="ghost"
 							size="sm"
 							onClick={onOpenCatalog}
-							className="rvg-chip-btn"
+							className="rvg-chip-btn shrink-0"
 							data-testid="btn-rvg-open-catalog"
-							title="Каталог 30+ моделей визиографов"
+							title="Каталог моделей визиографов"
 						>
 							Каталог
 						</DenteButton>
@@ -202,56 +209,59 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 				</div>
 			</div>
 
-			{/* Right: Actions (Trigger, Upload, Close) */}
+			{/* Right: Actions (hidden while empty canvas already shows Capture/Upload; pinned Close always visible) */}
 			<div className="rvg-header-actions">
-				{/* Hardware Capture Trigger Button */}
-				<DenteButton
-					type="button"
-					variant="primary"
-					size="sm"
-					onClick={onTriggerCapture}
-					className="rvg-trigger-btn"
-					data-testid="rvg-trigger-exposure-btn"
-					title={
-						sensorStatus === "acquiring"
-							? "Идет передача кадра с датчика..."
-							: "Мгновенный захват с датчика (Space)"
-					}
-					leftIcon={<Zap className="w-3.5 h-3.5 fill-current" />}
-				>
-					<span>
-						{sensorStatus === "acquiring" ? "Экспонирование..." : "Захват (Space)"}
-					</span>
-				</DenteButton>
-
-				{/* Disk Upload Button */}
-				{uploadAction ?? (
+				{hasImage && (
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
-						onClick={onUploadClick}
-						className="rvg-trigger-btn rvg-trigger-btn-secondary"
-						data-testid="rvg-upload-file-btn"
-						title="Загрузить снимок с диска (DICOM, TIFF, PNG, JPG)"
-						leftIcon={<UploadCloud className="w-3.5 h-3.5 text-[var(--muted)]" />}
+						onClick={onTriggerCapture}
+						className="rvg-trigger-btn shrink-0"
+						data-testid="rvg-trigger-exposure-btn"
+						title={
+							sensorStatus === "acquiring"
+								? "Идёт передача кадра с датчика"
+								: "Захват с датчика (клавиша пробел)"
+						}
+						leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<span>Загрузить</span>
+						<span>
+							{sensorStatus === "acquiring" ? "Передача" : "Захват"}
+						</span>
 					</DenteButton>
 				)}
 
-				{/* Close Button */}
+				{/* Disk Upload Button (or hidden file input when empty canvas shows its own button) */}
+				{hasImage
+					? (uploadAction ?? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onUploadClick}
+							className="rvg-trigger-btn shrink-0"
+							data-testid="rvg-upload-file-btn"
+							title="Загрузить снимок с диска (DICOM, TIFF, PNG, JPG)"
+							leftIcon={<UploadCloud className="w-3.5 h-3.5 shrink-0" />}
+						>
+							<span>Загрузить</span>
+						</DenteButton>
+					))
+					: uploadAction}
+
+				{/* Close Button — strictly shrink-0 so it never clips outside header */}
 				{onClose && (
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						onClick={onClose}
-						className="rvg-close-btn px-0"
+						className="rvg-close-btn px-0 shrink-0"
 						aria-label="Закрыть окно захвата"
 						data-testid="rvg-modal-close-btn"
 					>
-						<X className="w-4 h-4" />
+						<X className="w-4 h-4 shrink-0" />
 					</DenteButton>
 				)}
 			</div>

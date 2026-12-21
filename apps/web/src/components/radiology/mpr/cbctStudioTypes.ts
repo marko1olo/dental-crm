@@ -160,6 +160,73 @@ export interface CbctStandaloneStudioViewProps {
 	readonly onClose?: (() => void) | undefined;
 }
 
+export type CbctWindowScope = "all" | "active";
+export type CbctOrthogonalPlane = "axial" | "coronal" | "sagittal";
+
+export interface CbctViewportWindow {
+	readonly ww: number;
+	readonly wl: number;
+}
+
+export type CbctViewportWindowOverrides = Partial<Record<CbctOrthogonalPlane, CbctViewportWindow>>;
+
+export function resolveEffectiveWindowScope(
+	baseScope: CbctWindowScope,
+	altKeyHeld: boolean,
+): CbctWindowScope {
+	return altKeyHeld ? (baseScope === "all" ? "active" : "all") : baseScope;
+}
+
+export function resolveViewportWindow(
+	plane: CbctOrthogonalPlane,
+	baseWw: number,
+	baseWl: number,
+	overrides?: CbctViewportWindowOverrides | null | undefined,
+): CbctViewportWindow {
+	const ov = overrides?.[plane];
+	if (ov && Number.isFinite(ov.ww) && Number.isFinite(ov.wl)) {
+		return { ww: ov.ww, wl: ov.wl };
+	}
+	return { ww: baseWw, wl: baseWl };
+}
+
+export function applyScopedWindowChange(params: {
+	readonly scope: CbctWindowScope;
+	readonly activeViewport: CbctViewportType;
+	readonly baseWw: number;
+	readonly baseWl: number;
+	readonly overrides: CbctViewportWindowOverrides | null;
+	readonly nextWw?: number | undefined;
+	readonly nextWl?: number | undefined;
+}): {
+	readonly windowWidth: number;
+	readonly windowLevel: number;
+	readonly overrides: CbctViewportWindowOverrides | null;
+} {
+	const { scope, activeViewport, baseWw, baseWl, overrides, nextWw, nextWl } = params;
+	const isOrthogonal =
+		activeViewport === "axial" ||
+		activeViewport === "coronal" ||
+		activeViewport === "sagittal";
+	if (scope === "active" && isOrthogonal) {
+		const current = resolveViewportWindow(activeViewport, baseWw, baseWl, overrides);
+		const updated: CbctViewportWindow = {
+			ww: nextWw !== undefined && Number.isFinite(nextWw) ? nextWw : current.ww,
+			wl: nextWl !== undefined && Number.isFinite(nextWl) ? nextWl : current.wl,
+		};
+		return {
+			windowWidth: baseWw,
+			windowLevel: baseWl,
+			overrides: { ...(overrides ?? {}), [activeViewport]: updated },
+		};
+	}
+	return {
+		windowWidth: nextWw !== undefined && Number.isFinite(nextWw) ? nextWw : baseWw,
+		windowLevel: nextWl !== undefined && Number.isFinite(nextWl) ? nextWl : baseWl,
+		overrides: null,
+	};
+}
+
 export function getDefaultViewportTransforms(): Record<CbctViewportType, ViewportTransform> {
 	return {
 		axial: { ...DEFAULT_VIEWPORT_TRANSFORM },

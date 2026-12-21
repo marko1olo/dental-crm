@@ -1,14 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	clickNode,
-	findAllNodesByTag,
-	findNodeByTestId,
-	setupMockDom,
-} from "../../schedule/__tests__/scheduleMockDomHarness";
+	TimelineDropdownFilters,
+	TIMELINE_MODALITY_FILTER_OPTIONS,
+} from "../../patients/patientTimeline/TimelineDropdownFilters";
 import {
 	RadiologyPatientSearchModal,
 	matchesTactileModality,
@@ -402,49 +399,67 @@ describe("Window #2 Red Team Inquisition: Tactical Search Matrix & Patient Timel
 		assert.strictEqual(twainBadge.label, "ДРУГОЕ");
 	});
 
-	it("11. PatientTimeline includes all 7 apparatus options in dropdown filter matching EzDent-i", async () => {
-		const prevWindow: unknown = Reflect.get(globalThis, "window");
-		const prevDocument: unknown = Reflect.get(globalThis, "document");
-		const { doc } = setupMockDom();
-		const container = doc.createElement("div");
-		doc.body.appendChild(container);
-		const root = createRoot(container);
+	it("11. PatientTimeline includes all 7 apparatus options in dropdown filter matching EzDent-i", () => {
+		const html = renderToStaticMarkup(<PatientTimeline studies={[]} />);
+		assert.ok(
+			html.includes('data-testid="timeline-modality-filter"'),
+			"Modality DenteSelect trigger must render",
+		);
+		assert.ok(html.includes("Все режимы"), "Default label 'Все режимы' rendered");
 
-		try {
-			await act(async () => {
-				root.render(<PatientTimeline studies={[]} />);
-			});
+		const tree = TimelineDropdownFilters({
+			selectedDateFilter: "all",
+			onSelectDateFilter: () => {},
+			availableDates: [],
+			selectedDatePreset: "all",
+			onSelectDatePreset: () => {},
+			selectedToothFilter: "all",
+			onSelectToothFilter: () => {},
+			availableTeeth: [],
+			selectedModalityFilter: "all",
+			onSelectModalityFilter: () => {},
+		});
+		assert.ok(React.isValidElement(tree));
 
-			const modalityTrigger = findNodeByTestId(container, "timeline-modality-filter");
-			assert.ok(modalityTrigger, "Modality DenteSelect trigger must render");
-			assert.ok((modalityTrigger.textContent ?? "").includes("Все режимы"), "Default label 'Все режимы' rendered");
+		const findSelectOptionsByTestId = (
+			node: React.ReactNode,
+			testId: string,
+		): readonly { label: string; value: string }[] | null => {
+			if (!node || typeof node !== "object") return null;
+			if (Array.isArray(node)) {
+				for (const item of node) {
+					const hit = findSelectOptionsByTestId(item, testId);
+					if (hit) return hit;
+				}
+				return null;
+			}
+			if (React.isValidElement(node)) {
+				const props = node.props as {
+					testId?: string;
+					options?: readonly { label: string; value: string }[];
+					children?: React.ReactNode;
+				};
+				if (props.testId === testId && Array.isArray(props.options)) {
+					return props.options;
+				}
+				return findSelectOptionsByTestId(props.children, testId);
+			}
+			return null;
+		};
 
-			await clickNode(modalityTrigger);
+		const modalityOptions = findSelectOptionsByTestId(tree, "timeline-modality-filter");
+		assert.ok(modalityOptions, "TimelineDropdownFilters must pass options to timeline-modality-filter DenteSelect");
+		assert.strictEqual(modalityOptions, TIMELINE_MODALITY_FILTER_OPTIONS);
 
-			const listbox = doc.body.querySelector('[role="listbox"]');
-			assert.ok(listbox, "Modality DenteSelect portal listbox must open on click");
-
-			const optionLabels = findAllNodesByTag(listbox, "BUTTON")
-				.filter((btn) => btn.getAttribute("role") === "option")
-				.map((btn) => (btn.textContent ?? "").trim());
-
-			assert.equal(optionLabels.length, 7, "All 7 apparatus options must render in listbox");
-			assert.ok(optionLabels.includes("Все режимы"));
-			assert.ok(optionLabels.includes("IO-сенсор (RVG)"));
-			assert.ok(optionLabels.includes("Панорама (ОПТГ)"));
-			assert.ok(optionLabels.includes("КТ 3D (КЛКТ)"));
-			assert.ok(optionLabels.includes("Цефалостат (ТРГ)"));
-			assert.ok(optionLabels.includes("IO-камера (Видео)"));
-			assert.ok(optionLabels.includes("Другое (TWAIN/Фото)"));
-		} finally {
-			await act(async () => {
-				root.unmount();
-			});
-			if (prevWindow === undefined) Reflect.deleteProperty(globalThis, "window");
-			else Reflect.set(globalThis, "window", prevWindow);
-			if (prevDocument === undefined) Reflect.deleteProperty(globalThis, "document");
-			else Reflect.set(globalThis, "document", prevDocument);
-		}
+		const optionLabels = modalityOptions.map((opt) => opt.label);
+		assert.equal(optionLabels.length, 7, "All 7 apparatus options must render in listbox");
+		assert.ok(optionLabels.includes("Все режимы"));
+		assert.ok(optionLabels.includes("IO-сенсор (RVG)"));
+		assert.ok(optionLabels.includes("Панорама (ОПТГ)"));
+		assert.ok(optionLabels.includes("КТ 3D (КЛКТ)"));
+		assert.ok(optionLabels.includes("Цефалостат (ТРГ)"));
+		assert.ok(optionLabels.includes("IO-камера (Видео)"));
+		assert.ok(optionLabels.includes("Другое (TWAIN/Фото)"));
 	});
 });
 

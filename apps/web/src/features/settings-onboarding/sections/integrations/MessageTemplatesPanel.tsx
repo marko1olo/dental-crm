@@ -238,9 +238,8 @@ export const MessageTemplatesPanel: React.FC = () => {
 											aria-label={`Удалить шаблон ${tpl.title}`}
 											onClick={() => void handleDelete(tpl.id)}
 											className="max-sm:min-h-[44px]"
-										>
-											<Trash2 className="w-4 h-4" aria-hidden="true" />
-										</DenteButton>
+											leftIcon={<Trash2 className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+										/>
 									</div>
 								);
 							})

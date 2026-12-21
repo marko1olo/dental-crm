@@ -6,7 +6,7 @@
  * Mandate 8e: Doctor Autonomy (1-click reset, bilateral switching, node adjustment).
  */
 
-import { Info, RotateCcw, Trash2 } from "lucide-react";
+import { Info, RotateCcw, Route, Trash2 } from "lucide-react";
 import React from "react";
 import type { Point3D } from "../cbctMprMath.js";
 import { formatNerveStepStatus } from "./cbctNerveHitTest.js";
@@ -24,6 +24,8 @@ export interface CbctNerveSidebarSectionProps {
 	readonly nerveTotalLengthMm: number;
 	readonly selectedNerveNodeIdx: number | null;
 	readonly setSelectedNerveNodeIdx: (idx: number | null) => void;
+	readonly onAutoTraceCanal?: (() => void) | undefined;
+	readonly autoTraceNoticeRu?: string | null | undefined;
 	readonly onShowToast?: (msg: string, type: "info" | "success" | "error") => void;
 }
 
@@ -35,6 +37,8 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 	nerveTotalLengthMm,
 	selectedNerveNodeIdx,
 	setSelectedNerveNodeIdx,
+	onAutoTraceCanal,
+	autoTraceNoticeRu,
 	onShowToast,
 }) => {
 	const stepInfo = formatNerveStepStatus(
@@ -172,7 +176,6 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					onClick={handleDeleteNode}
 					className="py-1.5 px-2 bg-[var(--paper)] hover:bg-[var(--danger-soft,rgba(239,68,68,0.1))] text-[var(--danger)] border-[var(--line)] text-[11px] font-medium gap-1 min-h-[36px] max-md:min-h-[44px] shadow-none"
 					data-testid="cbct-delete-nerve-node-btn"
-					disabled={selectedNerveNodeIdx === null}
 					title="Удалить выбранный или последний узел (Backspace)"
 					leftIcon={<Trash2 className="w-3.5 h-3.5 mr-1" />}
 				>
@@ -186,13 +189,37 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					onClick={handleResetTrace}
 					className="py-1.5 px-2 bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border-[var(--line)] text-[11px] font-medium gap-1 min-h-[36px] max-md:min-h-[44px] shadow-none"
 					data-testid="cbct-reset-nerve-trace-btn"
-					disabled={nervePoints.length === 0}
 					title="Очистить все точки канала нерва"
 					leftIcon={<RotateCcw className="w-3.5 h-3.5 mr-1 text-[var(--ink-muted)]" />}
 				>
 					<span>Сброс трассы</span>
 				</DenteButton>
 			</div>
+
+			{onAutoTraceCanal && (
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onAutoTraceCanal}
+					className="w-full py-1.5 px-2.5 bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border-[var(--line)] text-[11px] font-medium gap-1.5 min-h-[36px] max-md:min-h-[44px] shadow-none"
+					data-testid="cbct-auto-trace-nerve-btn"
+					title="Построить трассу канала по 2 отмеченным точкам"
+					leftIcon={<Route className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+				>
+					<span>Построить канал</span>
+				</DenteButton>
+			)}
+
+			{autoTraceNoticeRu ? (
+				<div
+					className="text-[11px] leading-snug text-[var(--ink-muted)] bg-[var(--paper)] px-2.5 py-1.5 rounded-lg border border-[var(--line)]"
+					role="status"
+					data-testid="cbct-auto-trace-notice"
+				>
+					{autoTraceNoticeRu}
+				</div>
+			) : null}
 
 			<div className="text-[10px] text-[var(--ink-muted)] leading-tight flex items-center gap-1">
 				<Info className="w-3 h-3 text-[var(--primary)] shrink-0" />

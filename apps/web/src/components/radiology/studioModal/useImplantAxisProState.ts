@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { showToast } from "../../GlobalToast";
 import {
 	alignImplantsParallelToReference,
 	buildImplantCentricRadialBasis,
@@ -42,6 +43,41 @@ export interface UseImplantAxisProStateParams {
 	readonly setObliqueAngles: React.Dispatch<React.SetStateAction<ObliqueRotationAngles>>;
 }
 
+export interface CreatePlannedImplantAtSiteParams {
+	readonly activeCrossSection: CrossSectionSliceData | null;
+	readonly activePlannedImplant: PlannedImplant3D | null;
+	readonly plannedImplants: readonly PlannedImplant3D[];
+	readonly onMissingTooth?: (() => void) | undefined;
+	readonly nowIso?: string | undefined;
+}
+
+export function parseNearestToothFdi(raw: string | null | undefined): number | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!/^\d{2}$/.test(trimmed)) return null;
+	const parsed = Number.parseInt(trimmed, 10);
+	if (!Number.isInteger(parsed) || parsed < 11 || parsed > 85) return null;
+	return parsed;
+}
+
+export function createPlannedImplantAtSite(params: CreatePlannedImplantAtSiteParams): PlannedImplant3D | null {
+	const { activeCrossSection, activePlannedImplant, plannedImplants, onMissingTooth, nowIso } = params;
+	if (plannedImplants.length >= MAX_PLANNED_IMPLANTS_PER_CASE) return null;
+	const toothFdi = parseNearestToothFdi(activeCrossSection?.nearestToothFdi);
+	if (toothFdi === null || !activePlannedImplant) {
+		onMissingTooth?.();
+		return null;
+	}
+	const newId = `imp-${toothFdi}-${plannedImplants.length + 1}`;
+	return {
+		...activePlannedImplant,
+		id: newId,
+		toothFdi,
+		label: `#${toothFdi} · Ø${activePlannedImplant.diameterMm.toFixed(1)}×${activePlannedImplant.lengthMm.toFixed(1)}`,
+		updatedAtIso: nowIso ?? new Date().toISOString(),
+	};
+}
+
 export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 	const {
 		activeCrossSection,
@@ -71,16 +107,35 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 	const historyRef = useRef<ImplantAxisHistoryState>(createImplantHistoryState([]));
 	const [historyVersion, setHistoryVersion] = useState<number>(0);
 
-	const activePlannedImplant: PlannedImplant3D = useMemo(() => {
-		const center = activeCrossSection?.centerPointMm ?? { x: 0, y: 0, z: 0 };
+	const activePlannedImplant: PlannedImplant3D | null = useMemo(() => {
+		const selectedExisting = activeImplantId
+			? plannedImplants.find((imp) => imp.id === activeImplantId)
+			: undefined;
+		const parsedCrossSectionToothFdi = parseNearestToothFdi(activeCrossSection?.nearestToothFdi);
+		const toothFdi = parsedCrossSectionToothFdi ?? selectedExisting?.toothFdi ?? null;
+		if (toothFdi === null) return null;
+
+		const center = activeCrossSection?.centerPointMm ?? {
+			x: selectedExisting?.platformWorldMm[0] ?? 0,
+			y: selectedExisting?.platformWorldMm[1] ?? 0,
+			z: selectedExisting?.platformWorldMm[2] ?? 0,
+		};
 		const normal = activeCrossSection?.normalVector2D ?? { x: 0, y: -1 };
 		const tangent = activeCrossSection?.tangentVector2D ?? { x: 1, y: 0 };
 		const crestZ = jawType === "maxilla" ? center.z + 2.0 : center.z - 2.0;
-		const platformWorldMm: [number, number, number] = [
-			Number((center.x + normal.x * implantEntryXOffsetMm).toFixed(3)),
-			Number((center.y + normal.y * implantEntryXOffsetMm).toFixed(3)),
-			Number((crestZ - implantEntryDepthMm).toFixed(3)),
-		];
+		const platformWorldMm: [number, number, number] = activeCrossSection
+			? [
+					Number((center.x + normal.x * implantEntryXOffsetMm).toFixed(3)),
+					Number((center.y + normal.y * implantEntryXOffsetMm).toFixed(3)),
+					Number((crestZ - implantEntryDepthMm).toFixed(3)),
+			  ]
+			: selectedExisting
+				? [
+						selectedExisting.platformWorldMm[0],
+						selectedExisting.platformWorldMm[1],
+						selectedExisting.platformWorldMm[2],
+				  ]
+				: [0, 0, 0];
 		const axisUnit3D = computeAxisUnitFromAngles({
 			tangent2D: tangent,
 			normal2D: normal,
@@ -88,7 +143,6 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 			mesioDistalDeg: implantMesioDistalDeg,
 			apicalSignZ: jawType === "maxilla" ? 1 : -1,
 		});
-		const toothFdi = Number.parseInt(activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
 		return {
 			id: activeImplantId ?? `imp-${toothFdi}`,
 			toothFdi,
@@ -112,6 +166,7 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 	}, [
 		activeCrossSection,
 		activeImplantId,
+		plannedImplants,
 		currentImplantSpec,
 		implantEntryXOffsetMm,
 		implantEntryDepthMm,
@@ -123,7 +178,8 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 		abutmentAzimuthDeg,
 	]);
 
-	const safetyHaloResult: ImplantSafetyHaloResult = useMemo(() => {
+	const safetyHaloResult: ImplantSafetyHaloResult | null = useMemo(() => {
+		if (!activePlannedImplant) return null;
 		const nerveSplineMm = interpolatedNerve3D.map((p): [number, number, number] => [p.x, p.y, p.z]);
 		return evaluatePlannedImplantSafetyHalo({
 			implant: activePlannedImplant,
@@ -135,6 +191,15 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 
 	const commitHistorySnapshot = useCallback(
 		(nextImplants: PlannedImplant3D[] = plannedImplants, nextActiveId: string | null = activeImplantId) => {
+			if (!activePlannedImplant) {
+				if (nextImplants.length === 0) return;
+				historyRef.current = pushImplantHistorySnapshot(historyRef.current, {
+					implants: nextImplants,
+					activeImplantId: nextActiveId ?? nextImplants[0]?.id ?? null,
+				});
+				setHistoryVersion((v) => v + 1);
+				return;
+			}
 			const synced = nextImplants.some((imp) => imp.id === activePlannedImplant.id)
 				? nextImplants.map((imp) => (imp.id === activePlannedImplant.id ? activePlannedImplant : imp))
 				: [...nextImplants, activePlannedImplant];
@@ -180,19 +245,21 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 	}, [applySnapshotToPose]);
 
 	const addPlannedImplantAtSite = useCallback(() => {
-		if (plannedImplants.length >= MAX_PLANNED_IMPLANTS_PER_CASE) return null;
-		const newId = `imp-${activePlannedImplant.toothFdi}-${plannedImplants.length + 1}`;
-		const created: PlannedImplant3D = {
-			...activePlannedImplant,
-			id: newId,
-			updatedAtIso: new Date().toISOString(),
-		};
+		const created = createPlannedImplantAtSite({
+			activeCrossSection,
+			activePlannedImplant,
+			plannedImplants,
+			onMissingTooth: () => {
+				showToast("Выберите зуб на дуге, чтобы добавить опору.", "info");
+			},
+		});
+		if (!created) return null;
 		const next = [...plannedImplants, created];
 		setPlannedImplants(next);
-		setActiveImplantId(newId);
-		commitHistorySnapshot(next, newId);
+		setActiveImplantId(created.id);
+		commitHistorySnapshot(next, created.id);
 		return created;
-	}, [plannedImplants, activePlannedImplant, commitHistorySnapshot]);
+	}, [activeCrossSection, plannedImplants, activePlannedImplant, commitHistorySnapshot]);
 
 	const selectPlannedImplant = useCallback(
 		(id: string) => {
@@ -230,9 +297,9 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 	);
 
 	const alignPlannedImplantsParallel = useCallback(() => {
-		const baseList = plannedImplants.length > 0 ? plannedImplants : [activePlannedImplant];
+		const baseList = plannedImplants.length > 0 ? plannedImplants : (activePlannedImplant ? [activePlannedImplant] : []);
 		const refId = activeImplantId ?? baseList[0]?.id;
-		if (!refId) return [];
+		if (!refId || baseList.length === 0) return [];
 		const aligned = alignImplantsParallelToReference(baseList, refId);
 		setPlannedImplants(aligned);
 		commitHistorySnapshot(aligned, refId);
@@ -240,9 +307,13 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 	}, [plannedImplants, activePlannedImplant, activeImplantId, commitHistorySnapshot]);
 
 	const toggleImplantCentricLock = useCallback(() => {
+		if (implantViewFocusMode === "arch_normal" && !activePlannedImplant) {
+			showToast("Выберите зуб на дуге, чтобы зафиксировать вид на опоре.", "info");
+			return;
+		}
 		setImplantViewFocusMode((prev) => {
 			const next: ImplantViewFocusMode = prev === "arch_normal" ? "implant_centric_360" : "arch_normal";
-			if (next === "implant_centric_360") {
+			if (next === "implant_centric_360" && activePlannedImplant) {
 				const basis = buildImplantCentricRadialBasis(
 					activePlannedImplant.platformWorldMm,
 					activePlannedImplant.axisUnit3D,
@@ -257,7 +328,7 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 			}
 			return next;
 		});
-	}, [activePlannedImplant, radialSpinDeg, setObliqueAngles]);
+	}, [implantViewFocusMode, activePlannedImplant, radialSpinDeg, setObliqueAngles]);
 
 	const updateRadialSpinDeg = useCallback(
 		(nextDeg: number) => {
@@ -286,6 +357,11 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 	}, [activeCrossSection, jawType]);
 
 	const runImplantPositionCritic = useCallback(() => {
+		if (!activePlannedImplant || !safetyHaloResult) {
+			setPositionCriticReport(null);
+			showToast("Выберите зуб на дуге, чтобы проверить позицию опоры.", "info");
+			return null;
+		}
 		const outsideRidgePenaltyMm = activeMorphometry && !activeMorphometry.isDetected ? 4.5 : 0;
 		const report = evaluateImplantAxisPosition({
 			implant: activePlannedImplant,
@@ -314,6 +390,10 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 
 	useEffect(() => {
 		if (positionCriticReport === null) return;
+		if (!activePlannedImplant || !safetyHaloResult) {
+			setPositionCriticReport(null);
+			return;
+		}
 		const outsideRidgePenaltyMm = activeMorphometry && !activeMorphometry.isDetected ? 4.5 : 0;
 		const refreshed = evaluateImplantAxisPosition({
 			implant: activePlannedImplant,
@@ -353,7 +433,7 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 		setImplantAngulationDeg(ghost.suggestedBuccoLingualDeg);
 		setImplantMesioDistalDeg(ghost.suggestedMesioDistalDeg);
 		setAbutmentAngleDeg(ghost.suggestedAbutmentAngleDeg);
-		if (safetyHaloResult.breachFlags.nerveBreach) {
+		if (safetyHaloResult?.breachFlags.nerveBreach) {
 			setImplantEntryDepthMm((d) => Math.max(0, Number((d - 1.5).toFixed(1))));
 		}
 		if (Math.abs(implantEntryXOffsetMm) > 0.4) {
@@ -365,7 +445,7 @@ export function useImplantAxisProState(params: UseImplantAxisProStateParams) {
 		positionCriticReport,
 		commitHistorySnapshot,
 		setImplantAngulationDeg,
-		safetyHaloResult.breachFlags.nerveBreach,
+		safetyHaloResult?.breachFlags.nerveBreach,
 		setImplantEntryDepthMm,
 		implantEntryXOffsetMm,
 		setImplantEntryXOffsetMm,

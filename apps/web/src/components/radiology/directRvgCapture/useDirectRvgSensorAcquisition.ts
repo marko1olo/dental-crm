@@ -53,8 +53,8 @@ export function useDirectRvgSensorAcquisition({
 	const [isDetectingSensor, setIsDetectingSensor] = useState<boolean>(false);
 	const [sensorHealthStatus, setSensorHealthStatus] = useState<string>(
 		isDemo
-			? "Ожидание снимка (Hot Folder / Автоподхват) — Vatech EzSensor HD"
-			: "Датчик не обнаружен (подключите USB-визиограф или выберите сетевую папку)"
+			? "Ожидание снимка (папка приёма) — Vatech EzSensor HD"
+			: "Датчик не подключён — подключите USB-визиограф или выберите папку приёма снимков"
 	);
 	const [capturedImage, setCapturedImage] = useState<string>(defaultImage);
 	const [isCatalogOpen, setIsCatalogOpen] = useState<boolean>(false);
@@ -134,8 +134,8 @@ export function useDirectRvgSensorAcquisition({
 			}
 		} catch {
 			setSensorStatus("not_detected");
-			setSensorHealthStatus("Датчик не обнаружен. Проверьте USB или сетевую папку (Hot Folder)");
-			showToast("Датчик не обнаружен", "info");
+			setSensorHealthStatus("Датчик не подключён. Проверьте USB или папку приёма снимков");
+			showToast("Датчик не подключён", "info");
 		} finally {
 			setIsDetectingSensor(false);
 		}
@@ -188,7 +188,7 @@ export function useDirectRvgSensorAcquisition({
 			setAcquisitionProgress(100);
 			setCapturedImage(initialImageUrl);
 			onCaptureReady?.(initialImageUrl);
-			showToast("Снимок успешно получен с датчика RVG", "success");
+			showToast("Снимок получен с датчика RVG", "success");
 			return;
 		}
 		if (isDemo) {
@@ -232,7 +232,7 @@ export function useDirectRvgSensorAcquisition({
 				if (res.clinicalNote) {
 					onClinicalNoteDetected?.(res.clinicalNote);
 				}
-				showToast(`Снимок ${file.name} успешно загружен`, "success");
+				showToast(`Снимок ${file.name} загружен`, "success");
 				return true;
 			} catch {
 				showToast(`Ошибка чтения файла: ${file.name}`, "error");

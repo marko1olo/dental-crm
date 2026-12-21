@@ -14,12 +14,21 @@ export function drawPanoramicScreenPass(
 		selectedMeasurement = null, hoveredMeasurementHandle = null, draggingMeasurementHandle = null,
 	} = params;
 
+	const panoSpacingX = activePano.widthPx > 0 ? archCurve.totalArcLengthMm / activePano.widthPx : 0;
+	const panoSpacingY = activePano.heightPx > 0 ? (activePano.heightMm ?? 74.0) / activePano.heightPx : 0;
+	const hasValidPanoScale =
+		Boolean(params.volume && !params.volume.isDisposed && params.volume.data) &&
+		activePano.widthPx > 0 &&
+		activePano.heightPx > 0 &&
+		Number.isFinite(panoSpacingX) && panoSpacingX > 0 &&
+		Number.isFinite(panoSpacingY) && panoSpacingY > 0;
+
 	drawCalibratedMillimeterRulers(ctx, {
 		widthPx: activePano.widthPx,
 		heightPx: activePano.heightPx,
-		pixelSpacingMmX: archCurve.totalArcLengthMm / activePano.widthPx,
-		pixelSpacingMmY: (activePano.heightMm ?? 74.0) / activePano.heightPx,
-		showScaleBar: false,
+		pixelSpacingMmX: panoSpacingX,
+		pixelSpacingMmY: panoSpacingY,
+		showScaleBar: hasValidPanoScale,
 		invertColors,
 		transform,
 	});

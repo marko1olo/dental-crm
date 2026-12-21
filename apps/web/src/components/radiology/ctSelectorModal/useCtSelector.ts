@@ -307,7 +307,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 					return;
 				}
 
-				showToast(`Успешно загружено ${imageIds.length} срезов КТ`, "success");
+				showToast(`Загрузили ${imageIds.length} срезов КТ`, "success");
 				const meta = {
 					id: `import-${Date.now()}`,
 					title: `КТ: ${files[0]?.name || "Импортированная серия"} (${imageIds.length} срезов)`,

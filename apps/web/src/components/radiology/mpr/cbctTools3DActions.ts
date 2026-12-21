@@ -1,0 +1,665 @@
+/**
+ * cbctTools3DActions.ts — Чистые адаптеры запуска 3D-движков КЛКТ для CbctTools3DMenu.
+ *
+ * Без дублирования математики: 100% вызовов идут в готовые модули `mpr/*`.
+ * Без ПДн в экспортируемых STL/NIfTI заголовках и именах файлов.
+ * Без тихих catch, слепых кастов и новых setTimeout для ObjectURL (переиспользуется triggerBinaryDownload).
+ */
+
+import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
+import { triggerBinaryDownload } from "../radiologyDicomExporter";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { encodeMeshToBinaryStl, extractBoneSurfaceMesh } from "./cbctBoneMeshStl";
+import { Nifti1IoError, classifyNiftiFileName, parseNifti1Volume, serializeVolumeToNifti1 } from "./cbctNiftiIo";
+import { segmentToothAndAxis } from "./cbctToothAxisSegmentation";
+import { TMJ_BILATERAL_FOV_THRESHOLD_MM, analyzeTmjCondyle } from "./cbctTmjCondyleMath";
+import { alignCbctHeadMidline } from "./cbctHeadMidlineAlign";
+import { alignScanMeshToCt, parseScanMeshBuffer } from "./cbctScanMeshLoader";
+import {
+	computeRigidRegistrationIcp,
+	evaluateCompareOverlap,
+	sampleBoneSurfacePoints,
+} from "./cbctVolumeCompare";
+import { computeAutoCameraWindowLevel } from "./cbctHistogramLevels";
+
+export const MAX_CROSSHAIR_SNAPSHOT_ENTRIES = 16;
+
+const latestCrosshairByKey = new Map<string, Point3D>();
+
+/**
+ * Publishes the active MPR crosshair point so sibling controls inside the same CBCT studio
+ * (e.g. header 3D menu) read live cursor coordinates without prop-drilling through frozen hosts.
+ */
+export function publishCbctCrosshairSnapshot(
+	key: string | null | undefined,
+	point: Point3D | null | undefined,
+): void {
+	if (!key) return;
+	if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z)) {
+		latestCrosshairByKey.delete(key);
+		return;
+	}
+	if (!latestCrosshairByKey.has(key) && latestCrosshairByKey.size >= MAX_CROSSHAIR_SNAPSHOT_ENTRIES) {
+		const oldestKey = latestCrosshairByKey.keys().next().value;
+		if (oldestKey !== undefined) {
+			latestCrosshairByKey.delete(oldestKey);
+		}
+	}
+	latestCrosshairByKey.set(key, { x: point.x, y: point.y, z: point.z });
+}
+
+export function getCbctCrosshairSnapshot(key: string | null | undefined): Point3D | null {
+	if (!key) return null;
+	return latestCrosshairByKey.get(key) ?? null;
+}
+
+export interface EffectiveCrosshairResolution {
+	readonly point: Point3D;
+	readonly source: "prop" | "cursor" | "center";
+}
+
+function isValidVolumeData(volume: CbctVoxelVolume | null | undefined): volume is CbctVoxelVolume {
+	return Boolean(
+		volume &&
+			volume.data &&
+			!volume.isDisposed &&
+			volume.dimensions.width > 0 &&
+			volume.dimensions.height > 0 &&
+			volume.dimensions.depth > 0,
+	);
+}
+
+export function getVolumeCenterMm(volume: CbctVoxelVolume): Point3D {
+	return {
+		x: volume.originMm.x + (volume.dimensions.width * volume.spacingMm.x) * 0.5,
+		y: volume.originMm.y + (volume.dimensions.height * volume.spacingMm.y) * 0.5,
+		z: volume.originMm.z + (volume.dimensions.depth * volume.spacingMm.z) * 0.5,
+	};
+}
+
+export function getEffectiveCrosshairMm(
+	volume: CbctVoxelVolume,
+	propCrosshair?: Point3D | null | undefined,
+	volumeKey?: string | null | undefined,
+): EffectiveCrosshairResolution {
+	if (
+		propCrosshair &&
+		Number.isFinite(propCrosshair.x) &&
+		Number.isFinite(propCrosshair.y) &&
+		Number.isFinite(propCrosshair.z)
+	) {
+		return { point: propCrosshair, source: "prop" };
+	}
+	const cached = getCbctCrosshairSnapshot(volumeKey ?? volume.id);
+	if (cached) {
+		return { point: cached, source: "cursor" };
+	}
+	return { point: getVolumeCenterMm(volume), source: "center" };
+}
+
+export function formatBytesRu(byteLength: number): string {
+	if (!Number.isFinite(byteLength) || byteLength <= 0) return "0 КБ";
+	const megabytes = byteLength / (1024 * 1024);
+	if (megabytes >= 1) {
+		return `${megabytes.toFixed(2).replace(".", ",")} МБ`;
+	}
+	const kilobytes = Math.max(1, Math.round(byteLength / 1024));
+	return `${kilobytes} КБ`;
+}
+
+function formatDegRu(deg: number): string {
+	const safe = Number.isFinite(deg) ? Math.abs(deg) < 0.05 ? 0 : deg : 0;
+	return `${safe.toFixed(1).replace(".", ",")}°`;
+}
+
+function formatMmRu(mm: number): string {
+	const safe = Number.isFinite(mm) ? mm : 0;
+	return `${safe.toFixed(1).replace(".", ",")} мм`;
+}
+
+function sanitizeExportStem(raw: string | null | undefined, fallback: string): string {
+	const safe = (raw ?? "")
+		.toLowerCase()
+		.replace(/[^a-z0-9_-]+/g, "_")
+		.replace(/^_+|_+$/g, "")
+		.slice(0, 32);
+	return safe.length > 0 ? safe : fallback;
+}
+
+export function downloadCbctBinaryArtifact(
+	buffer: ArrayBuffer,
+	filename: string,
+	mimeType: string,
+): void {
+	triggerBinaryDownload(new Blob([buffer], { type: mimeType }), filename, mimeType);
+}
+
+export type CbctToolResultTone = "success" | "info" | "warning" | "error";
+
+export interface CbctToolFeedback {
+	readonly ok: boolean;
+	readonly tone: CbctToolResultTone;
+	readonly titleRu: string;
+	readonly detailRu: string;
+	readonly retryable?: boolean | undefined;
+}
+
+export interface BoneStlExportSuccess {
+	readonly ok: true;
+	readonly buffer: ArrayBuffer;
+	readonly filename: string;
+	readonly triangleCount: number;
+	readonly byteLength: number;
+	readonly sizeLabelRu: string;
+	readonly durationMs: number;
+	readonly headerAscii: string;
+	readonly summaryRu: string;
+}
+
+export type BoneStlExportResult =
+	| BoneStlExportSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+export function runBoneStlExport(
+	volume: CbctVoxelVolume | null | undefined,
+	studyId?: string | null | undefined,
+): BoneStlExportResult {
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			messageRu: "Сначала загрузите снимок КТ, чтобы подготовить 3D-модель для печати.",
+		};
+	}
+
+	const meshRes = extractBoneSurfaceMesh(volume);
+	if (!meshRes.ok) {
+		return {
+			ok: false,
+			code: meshRes.code,
+			messageRu:
+				meshRes.code === "NO_SURFACE_VOXELS"
+					? "Не удалось выделить костную поверхность на этом снимке. Проверьте яркость или выберите другое исследование."
+					: meshRes.messageRu,
+		};
+	}
+
+	const stlRes = encodeMeshToBinaryStl(meshRes.mesh, "DENTE CRM 3D Bone Model");
+	if (!stlRes.ok) {
+		return { ok: false, code: stlRes.code, messageRu: stlRes.messageRu };
+	}
+
+	const sizeLabelRu = formatBytesRu(stlRes.byteLength);
+	const stem = sanitizeExportStem(studyId, "cbct");
+	return {
+		ok: true,
+		buffer: stlRes.buffer,
+		filename: `dente_3d_bone_${stem}.stl`,
+		triangleCount: stlRes.triangleCount,
+		byteLength: stlRes.byteLength,
+		sizeLabelRu,
+		durationMs: meshRes.durationMs,
+		headerAscii: stlRes.headerAscii,
+		summaryRu: `Модель готова: ${stlRes.triangleCount.toLocaleString("ru-RU")} треуг. · ${sizeLabelRu}`,
+	};
+}
+
+export interface NiftiExportSuccess {
+	readonly ok: true;
+	readonly buffer: ArrayBuffer;
+	readonly filename: string;
+	readonly byteLength: number;
+	readonly sizeLabelRu: string;
+	readonly summaryRu: string;
+}
+
+export type NiftiExportResult =
+	| NiftiExportSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+export function runNiftiVolumeExport(
+	volume: CbctVoxelVolume | null | undefined,
+	studyId?: string | null | undefined,
+): NiftiExportResult {
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			messageRu: "Сначала загрузите снимок КТ, чтобы выгрузить 3D-объём.",
+		};
+	}
+
+	try {
+		const buffer = serializeVolumeToNifti1(volume);
+		const sizeLabelRu = formatBytesRu(buffer.byteLength);
+		const stem = sanitizeExportStem(studyId, "cbct");
+		return {
+			ok: true,
+			buffer,
+			filename: `dente_volume_${stem}.nii`,
+			byteLength: buffer.byteLength,
+			sizeLabelRu,
+			summaryRu: `Обезличенный 3D-объём готов: ${sizeLabelRu}`,
+		};
+	} catch (err: unknown) {
+		if (err instanceof Nifti1IoError) {
+			clientLogger.warn("[cbctTools3DActions] NIfTI export failed", { code: err.code, message: err.message });
+			return {
+				ok: false,
+				code: err.code,
+				messageRu: "Не удалось выгрузить 3D-объём. Проверьте, что исследование полностью загружено.",
+			};
+		}
+		clientLogger.warn("[cbctTools3DActions] Unexpected volume export error", err);
+		return {
+			ok: false,
+			code: "EXPORT_ERROR",
+			messageRu: "Не удалось подготовить файл 3D-объёма. Попробуйте ещё раз.",
+		};
+	}
+}
+
+export interface HeadMidlineCheckSuccess {
+	readonly ok: true;
+	readonly yawDeg: number;
+	readonly rollDeg: number;
+	readonly isLevel: boolean;
+	readonly titleRu: string;
+	readonly detailRu: string;
+}
+
+export type HeadMidlineCheckResult =
+	| HeadMidlineCheckSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+export function runHeadMidlineCheck(
+	volume: CbctVoxelVolume | null | undefined,
+): HeadMidlineCheckResult {
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			messageRu: "Сначала загрузите снимок КТ, чтобы проверить положение головы.",
+		};
+	}
+
+	const res = alignCbctHeadMidline({ volume });
+	if (!res.ok) {
+		return {
+			ok: false,
+			code: res.code,
+			messageRu:
+				res.code === "INSUFFICIENT_BONE_FOR_MIDLINE"
+					? "Мало кости на КТ, чтобы найти среднюю линию."
+					: "Не удалось проверить положение головы. Проверьте загрузку снимка.",
+		};
+	}
+
+	const isLevel = Math.abs(res.yawDeg) < 2 && Math.abs(res.rollDeg) < 2;
+	return {
+		ok: true,
+		yawDeg: res.yawDeg,
+		rollDeg: res.rollDeg,
+		isLevel,
+		titleRu: isLevel
+			? "Положение головы ровное"
+			: `Наклон: поворот ${formatDegRu(res.yawDeg)}, крен ${formatDegRu(res.rollDeg)}`,
+		detailRu: isLevel
+			? `Отклонения в норме: поворот ${formatDegRu(res.yawDeg)}, крен ${formatDegRu(res.rollDeg)}.`
+			: "Учитывайте угол съёмки при оценке симметрии дуги и суставов.",
+	};
+}
+
+export interface ToothAxisCheckSuccess {
+	readonly ok: true;
+	readonly lengthMm: number;
+	readonly tiltFromVerticalDeg: number;
+	readonly hasMetalArtifact: boolean;
+	readonly titleRu: string;
+	readonly detailRu: string;
+}
+
+export type ToothAxisCheckResult =
+	| ToothAxisCheckSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+export function runToothAxisCheck(
+	volume: CbctVoxelVolume | null | undefined,
+	crosshairMm?: Point3D | null | undefined,
+	options?: { readonly volumeKey?: string | null | undefined; readonly signal?: AbortSignal | undefined },
+): ToothAxisCheckResult {
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			messageRu: "Сначала загрузите снимок КТ, чтобы измерить ось зуба.",
+		};
+	}
+
+	const target = getEffectiveCrosshairMm(volume, crosshairMm, options?.volumeKey);
+	const res = segmentToothAndAxis(volume, target.point, {
+		signal: options?.signal,
+	});
+	if (!res.ok) {
+		const messageRu =
+			res.code === "SEED_BELOW_TOOTH_HU"
+				? "В точке курсора мягкая ткань или воздух. Переведите перекрестье на корень или коронку зуба."
+				: res.code === "SEED_IN_METAL"
+					? "Точка попала в металл (коронку, штифт или имплантат). Сдвиньте перекрестье в ткань зуба."
+					: res.code === "TOO_FEW_VOXELS"
+						? "В этой точке недостаточно ткани зуба для расчёта оси. Выберите центр корня."
+						: res.code === "ABORTED"
+							? "Расчёт оси зуба отменён."
+							: res.messageRu;
+		return { ok: false, code: res.code, messageRu };
+	}
+
+	const baseDetail = `Длина ${formatMmRu(res.lengthMm)} · наклон ${formatDegRu(res.tiltFromVerticalDeg)}${
+		target.source === "center" ? " (расчёт по центру объёма — наведите курсор на зуб)" : ""
+	}`;
+	const metalWarning = res.hasMetalArtifact
+		? " Рядом есть металл — проверьте контур коронки и корня на срезах."
+		: "";
+
+	return {
+		ok: true,
+		lengthMm: res.lengthMm,
+		tiltFromVerticalDeg: res.tiltFromVerticalDeg,
+		hasMetalArtifact: res.hasMetalArtifact,
+		titleRu: `Ось зуба: ${formatMmRu(res.lengthMm)}, наклон ${formatDegRu(res.tiltFromVerticalDeg)}`,
+		detailRu: `${baseDetail}.${metalWarning}`,
+	};
+}
+
+export interface TmjCondyleCheckSuccess {
+	readonly ok: true;
+	readonly ajsMm: number | null;
+	readonly sjsMm: number | null;
+	readonly pjsMm: number | null;
+	readonly titleRu: string;
+	readonly detailRu: string;
+}
+
+export type TmjCondyleCheckResult =
+	| TmjCondyleCheckSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+function formatGapMm(value: number | null): string {
+	return value === null ? "не определена" : formatMmRu(value);
+}
+
+export function runTmjCondyleCheck(
+	volume: CbctVoxelVolume | null | undefined,
+	crosshairMm?: Point3D | null | undefined,
+	volumeKey?: string | null | undefined,
+): TmjCondyleCheckResult {
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			messageRu: "Сначала загрузите снимок КТ для оценки сустава ВНЧС.",
+		};
+	}
+
+	const target = getEffectiveCrosshairMm(volume, crosshairMm, volumeKey);
+	const res = analyzeTmjCondyle({ volume, seedMm: target.point });
+	if (!res.ok) {
+		const messageRu =
+			res.code === "TMJ_OUT_OF_FOV"
+				? `Поле этого снимка слишком мало для оценки сустава ВНЧС (нужно от ${TMJ_BILATERAL_FOV_THRESHOLD_MM.widthMm}×${TMJ_BILATERAL_FOV_THRESHOLD_MM.heightMm} мм).`
+				: res.code === "SEED_NOT_IN_BONE"
+					? "Переведите перекрестье внутрь головки сустава и повторите расчёт."
+					: res.reasonRu;
+		return { ok: false, code: res.code, messageRu };
+	}
+
+	const gapsText = `Передняя: ${formatGapMm(res.ajsMm)} · Верхняя: ${formatGapMm(res.sjsMm)} · Задняя: ${formatGapMm(res.pjsMm)}`;
+	return {
+		ok: true,
+		ajsMm: res.ajsMm,
+		sjsMm: res.sjsMm,
+		pjsMm: res.pjsMm,
+		titleRu: "Щели сустава ВНЧС",
+		detailRu: target.source === "center"
+			? `${gapsText}. Наведите курсор на головку сустава для точного замера.`
+			: gapsText,
+	};
+}
+
+export interface ScanMeshImportSuccess {
+	readonly ok: true;
+	readonly triangleCount: number;
+	readonly formatLabelRu: string;
+	readonly alignmentRmseMm: number | null;
+	readonly alignedWithCt: boolean;
+	readonly titleRu: string;
+	readonly detailRu: string;
+}
+
+export type ScanMeshImportResult =
+	| ScanMeshImportSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+export function runScanMeshImport(
+	buffer: ArrayBuffer,
+	volume: CbctVoxelVolume | null | undefined,
+): ScanMeshImportResult {
+	const parsed = parseScanMeshBuffer(buffer);
+	if (!parsed.ok) {
+		return { ok: false, code: parsed.code, messageRu: parsed.messageRu };
+	}
+
+	const formatLabelRu = parsed.mesh.format.startsWith("ply") ? "PLY" : "STL";
+	const triText = `${parsed.mesh.triangleCount.toLocaleString("ru-RU")} треуг.`;
+
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: true,
+			triangleCount: parsed.mesh.triangleCount,
+			formatLabelRu,
+			alignmentRmseMm: null,
+			alignedWithCt: false,
+			titleRu: `Скан открыт (${formatLabelRu})`,
+			detailRu: `${triText}. Загрузите снимок КТ, чтобы автоматически совместить скан с челюстью.`,
+		};
+	}
+
+	const alignment = alignScanMeshToCt(volume, parsed.mesh);
+	if (!alignment.ok) {
+		return {
+			ok: true,
+			triangleCount: parsed.mesh.triangleCount,
+			formatLabelRu,
+			alignmentRmseMm: null,
+			alignedWithCt: false,
+			titleRu: `Скан открыт (${formatLabelRu}), но не совмещён`,
+			detailRu: `${triText}. ${alignment.warningRu ?? "Не удалось точно совместить скан с поверхностью кости."}`,
+		};
+	}
+
+	return {
+		ok: true,
+		triangleCount: parsed.mesh.triangleCount,
+		formatLabelRu,
+		alignmentRmseMm: alignment.rmseMm,
+		alignedWithCt: true,
+		titleRu: `Скан совмещён с КТ (${formatLabelRu})`,
+		detailRu: `${triText} · точность ${formatMmRu(alignment.rmseMm)}.`,
+	};
+}
+
+export interface AutoContrastPresetSuccess {
+	readonly ok: true;
+	readonly windowWidth: number;
+	readonly windowLevel: number;
+	readonly isUncalibratedGreyscale: boolean;
+	readonly titleRu: string;
+	readonly detailRu: string;
+}
+
+export type AutoContrastPresetResult =
+	| AutoContrastPresetSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+export function runAutoContrastPreset(
+	volume: CbctVoxelVolume | null | undefined,
+): AutoContrastPresetResult {
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			messageRu: "Сначала загрузите снимок КТ, чтобы подобрать контраст.",
+		};
+	}
+
+	const levels = computeAutoCameraWindowLevel(volume);
+	if (!levels) {
+		return {
+			ok: false,
+			code: "HISTOGRAM_UNAVAILABLE",
+			messageRu: "Не удалось рассчитать контраст по этому снимку. Настройте яркость вручную.",
+		};
+	}
+
+	return {
+		ok: true,
+		windowWidth: levels.recommendedWindowWidth,
+		windowLevel: levels.recommendedWindowLevel,
+		isUncalibratedGreyscale: levels.isUncalibratedGreyscale,
+		titleRu: "Как в аппарате",
+		detailRu: levels.isUncalibratedGreyscale
+			? `Применены уровни по снимку (${levels.recommendedWindowWidth} / ${levels.recommendedWindowLevel}).`
+			: `Ширина ${levels.recommendedWindowWidth}, уровень ${levels.recommendedWindowLevel}.`,
+	};
+}
+
+export interface CompareVolumesResultSuccess {
+	readonly ok: true;
+	readonly rmseMm: number;
+	readonly rotationDeg: number;
+	readonly translationMm: number;
+	readonly inField: boolean;
+	readonly overlapPercent: number;
+	readonly warningRu: string | null;
+	readonly titleRu: string;
+	readonly detailRu: string;
+}
+
+export type CompareVolumesResult =
+	| CompareVolumesResultSuccess
+	| { readonly ok: false; readonly code: string; readonly messageRu: string };
+
+export function runCompareVolumesCheck(
+	baseVolume: CbctVoxelVolume | null | undefined,
+	secondVolume: CbctVoxelVolume | null | undefined,
+): CompareVolumesResult {
+	if (!isValidVolumeData(baseVolume)) {
+		return {
+			ok: false,
+			code: "INVALID_BASE_VOLUME",
+			messageRu: "Сначала загрузите основной снимок КТ, чтобы сравнить исследования.",
+		};
+	}
+	if (!isValidVolumeData(secondVolume)) {
+		return {
+			ok: false,
+			code: "INVALID_SECOND_VOLUME",
+			messageRu: "Выберите второй файл КТ для сравнения «до и после».",
+		};
+	}
+
+	const fixedPts = sampleBoneSurfacePoints(baseVolume);
+	const movingPts = sampleBoneSurfacePoints(secondVolume);
+	const icp = computeRigidRegistrationIcp(fixedPts, movingPts);
+	if (!icp.ok) {
+		return {
+			ok: false,
+			code: "ALIGNMENT_FAILED",
+			messageRu: icp.warningRu ?? "Не удалось совместить два снимка. Проверьте, что снята одна и та же область.",
+		};
+	}
+
+	const overlap = evaluateCompareOverlap(baseVolume, secondVolume, icp.transform4x4);
+	const shiftMm = Math.hypot(icp.translationMm.x, icp.translationMm.y, icp.translationMm.z);
+	const overlapPercent = Math.round(overlap.overlapRatioMin * 100);
+	const warningRu = overlap.warningRu ?? icp.warningRu ?? null;
+	const detailBase = `Точность совмещения ${formatMmRu(icp.rmseMm)} · смещение ${formatMmRu(shiftMm)} · поворот ${formatDegRu(icp.rotationDeg)} · общая зона ${overlapPercent}%.`;
+
+	return {
+		ok: true,
+		rmseMm: icp.rmseMm,
+		rotationDeg: icp.rotationDeg,
+		translationMm: shiftMm,
+		inField: overlap.inField,
+		overlapPercent,
+		warningRu,
+		titleRu: overlap.inField
+			? "Снимки «до и после» совмещены"
+			: "Снимки совмещены с неполным перекрытием",
+		detailRu: warningRu ? `${detailBase} ${warningRu}` : detailBase,
+	};
+}
+
+export const MAX_COMPARE_VOLUME_BYTES = 160 * 1024 * 1024;
+
+export function runCompareVolumeBuffer(
+	baseVolume: CbctVoxelVolume | null | undefined,
+	buffer: ArrayBuffer,
+	fileName: string,
+): CompareVolumesResult {
+	if (!isValidVolumeData(baseVolume)) {
+		return {
+			ok: false,
+			code: "INVALID_BASE_VOLUME",
+			messageRu: "Сначала загрузите основной снимок КТ, чтобы сравнить исследования.",
+		};
+	}
+	if (buffer.byteLength === 0) {
+		return {
+			ok: false,
+			code: "EMPTY_FILE",
+			messageRu: "Выбранный файл исследования пуст. Выгрузите КТ ещё раз.",
+		};
+	}
+	if (buffer.byteLength > MAX_COMPARE_VOLUME_BYTES) {
+		return {
+			ok: false,
+			code: "FILE_TOO_LARGE",
+			messageRu: "Файл слишком большой для быстрого сравнения в браузере (максимум 160 МБ).",
+		};
+	}
+	const kind = classifyNiftiFileName(fileName);
+	if (kind === "nifti_gzip") {
+		return {
+			ok: false,
+			code: "COMPRESSED_UNSUPPORTED",
+			messageRu: "Распакуйте архив .nii.gz в обычный файл .nii и выберите его снова.",
+		};
+	}
+	if (kind !== "nifti") {
+		return {
+			ok: false,
+			code: "UNSUPPORTED_FORMAT",
+			messageRu: "Выберите обезличенный файл 3D-объёма (.nii), выгруженный из этой студии.",
+		};
+	}
+	try {
+		const secondVolume = parseNifti1Volume(buffer);
+		return runCompareVolumesCheck(baseVolume, secondVolume);
+	} catch (err: unknown) {
+		if (err instanceof Nifti1IoError) {
+			clientLogger.warn("[cbctTools3DActions] Compare volume parse failed", { code: err.code, message: err.message });
+			return {
+				ok: false,
+				code: err.code,
+				messageRu: "Не удалось прочитать второй снимок. Проверьте, что файл не повреждён.",
+			};
+		}
+		clientLogger.warn("[cbctTools3DActions] Unexpected compare volume error", err);
+		return {
+			ok: false,
+			code: "COMPARE_ERROR",
+			messageRu: "Не удалось сравнить снимки. Попробуйте выбрать файл ещё раз.",
+		};
+	}
+}

@@ -1,10 +1,16 @@
 /**
- * realDicomZipLoader.ts — Асинхронная потоковая распаковка ZIP-архивов и серий DICOM (Мандат 8b <= 120 строк).
+ * realDicomZipLoader.ts — Асинхронная потоковая распаковка ZIP-архивов и серий DICOM.
  */
 
 import * as fflate from "fflate";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import type { CbctVoxelVolume } from "../cbctMprMath";
-import { type DicomVolumeIngestionOptions, yieldToEventLoop } from "./realDicomTypes";
+import {
+	type DicomVolumeIngestionOptions,
+	resolveAdaptiveDicomConcurrency,
+	throwIfDicomAborted,
+	yieldToEventLoop,
+} from "./realDicomTypes";
 import { buildVolumeFromDicomBuffers } from "./realDicomVoxelIngestion";
 
 export async function buildVolumeFromDicomFiles(
@@ -13,24 +19,51 @@ export async function buildVolumeFromDicomFiles(
 ): Promise<CbctVoxelVolume> {
 	if (!files || files.length === 0) throw new Error("Не передано ни одного файла DICOM для загрузки");
 	const onProgress = typeof options === "function" ? options : options?.onProgress;
-	const concurrency = typeof options === "object" && options?.concurrency && options.concurrency > 0 ? options.concurrency : 10;
+	const signal = typeof options === "object" ? options?.signal : undefined;
+	throwIfDicomAborted(signal);
+	const concurrency = resolveAdaptiveDicomConcurrency(
+		typeof options === "object" ? options?.concurrency : undefined,
+	);
 	const total = files.length;
 	const items: Array<{ buffer: ArrayBuffer; fileName: string }> = new Array(total);
+	let nextCursor = 0;
+	let completed = 0;
+	let lastUiMs = 0;
 
-	for (let i = 0; i < total; i += concurrency) {
-		const chunk = files.slice(i, i + concurrency);
-		const bufs = await Promise.all(chunk.map((f) => f.arrayBuffer()));
-		for (let j = 0; j < bufs.length; j++) {
-			const buf = bufs[j];
-			const fileItem = chunk[j];
-			if (buf && fileItem) {
-				items[i + j] = { buffer: buf, fileName: fileItem.name };
+	const workers = Array.from({ length: Math.min(concurrency, total) }, async () => {
+		while (true) {
+			throwIfDicomAborted(signal);
+			const idx = nextCursor++;
+			if (idx >= total) return;
+			const fileItem = files[idx];
+			if (!fileItem) continue;
+			const buf = await fileItem.arrayBuffer();
+			throwIfDicomAborted(signal);
+			items[idx] = { buffer: buf, fileName: fileItem.name };
+			completed++;
+			const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+			if (nowMs - lastUiMs >= 60 || completed === total || total <= 16) {
+				lastUiMs = nowMs;
+				const pct = Math.round((completed / total) * 35);
+				onProgress?.(pct, `Читаем срезы КЛКТ: ${completed} из ${total} · ${pct}%`);
 			}
 		}
-		if (onProgress) onProgress(Math.round(((i + chunk.length) / total) * 35), `Параллельное чтение срезов КТ (${i + chunk.length}/${total})...`);
-		await yieldToEventLoop();
+	});
+	await Promise.all(workers);
+	const chainedOptions: DicomVolumeIngestionOptions = {};
+	if (typeof options === "object" && isPlainRecord(options)) {
+		if (options.onSliceDecoded !== undefined) chainedOptions.onSliceDecoded = options.onSliceDecoded;
+		if (options.onProgressiveVolumeReady !== undefined) chainedOptions.onProgressiveVolumeReady = options.onProgressiveVolumeReady;
+		if (options.gpuUploadTarget !== undefined) chainedOptions.gpuUploadTarget = options.gpuUploadTarget;
+		if (options.concurrency !== undefined) chainedOptions.concurrency = options.concurrency;
+		if (options.workerBridge !== undefined) chainedOptions.workerBridge = options.workerBridge;
+		if (options.enableProgressiveLOD !== undefined) chainedOptions.enableProgressiveLOD = options.enableProgressiveLOD;
+		if (options.signal !== undefined) chainedOptions.signal = options.signal;
 	}
-	return buildVolumeFromDicomBuffers(items, options);
+	if (onProgress) {
+		chainedOptions.onProgress = (subPct, msg) => onProgress(Math.round(35 + subPct * 0.65), msg);
+	}
+	return buildVolumeFromDicomBuffers(items, chainedOptions);
 }
 
 function isDicomEntry(name: string): boolean {
@@ -43,7 +76,9 @@ export async function buildVolumeFromDicomZip(
 	options?: ((percent: number, message: string) => void) | DicomVolumeIngestionOptions,
 ): Promise<CbctVoxelVolume> {
 	const onProgress = typeof options === "function" ? options : options?.onProgress;
-	onProgress?.(2, "Подготовка асинхронного потока распаковки КТ...");
+	const signal = typeof options === "object" ? options?.signal : undefined;
+	throwIfDicomAborted(signal);
+	onProgress?.(2, "Распаковка архива КТ…");
 
 	const zipBytes = new Uint8Array(zipBuffer);
 	const totalBytes = zipBytes.length;
@@ -62,10 +97,11 @@ export async function buildVolumeFromDicomZip(
 			activeFiles++;
 			let chunks: Uint8Array[] = [];
 			file.ondata = (err: fflate.FlateError | null, chunk: Uint8Array, final: boolean) => {
+				if (signal?.aborted) { activeFiles--; chunks = []; reject(err ?? new Error("Загрузка исследования отменена")); return; }
 				if (err) { activeFiles--; reject(err); return; }
 				if (chunk?.length) chunks.push(chunk);
 				if (final) {
-					let totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+					const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
 					const u8 = new Uint8Array(totalLen);
 					let offset = 0;
 					for (const c of chunks) { u8.set(c, offset); offset += c.length; }
@@ -81,9 +117,11 @@ export async function buildVolumeFromDicomZip(
 		const CHUNK_SIZE = 2 * 1024 * 1024;
 		(async () => {
 			for (let offset = 0; offset < totalBytes; offset += CHUNK_SIZE) {
+				throwIfDicomAborted(signal);
 				const end = Math.min(offset + CHUNK_SIZE, totalBytes);
 				unzipper.push(zipBytes.subarray(offset, end), end >= totalBytes);
-				if (onProgress) onProgress(Math.round(5 + (offset / totalBytes) * 30), `Распаковка архива КТ (${Math.round((offset / totalBytes) * 100)}%, срезов: ${items.length})...`);
+				const pct = Math.round(5 + (end / Math.max(1, totalBytes)) * 30);
+				onProgress?.(pct, `Распаковка архива КТ: ${pct}% (срезов: ${items.length})`);
 				await yieldToEventLoop();
 			}
 			streamEnded = true;

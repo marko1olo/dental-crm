@@ -110,11 +110,12 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 		};
 	}, []);
 
-	const parsedToothFdi = (() => {
+	const parsedToothFdi = ((): number | null => {
 		const fallbackAnchor = archCurve?.anchors?.[Math.floor((archCurve.anchors.length || 1) / 2)]?.toothFdi;
-		const fallbackFdi = activeToothFdi ? String(activeToothFdi) : (fallbackAnchor ?? String(doctorDefaults.defaultToothFdi ?? 36));
-		const raw = typeof activeToothFdi === "number" ? activeToothFdi : Number.parseInt(String(fallbackFdi), 10);
-		return Number.isFinite(raw) && raw >= 11 && raw <= 85 ? raw : 36;
+		const candidate = activeToothFdi ? String(activeToothFdi) : fallbackAnchor;
+		if (!candidate) return null;
+		const raw = typeof activeToothFdi === "number" ? activeToothFdi : Number.parseInt(String(candidate), 10);
+		return Number.isFinite(raw) && raw >= 11 && raw <= 85 ? raw : null;
 	})();
 
 	const handleRunInitialScout = useCallback(async () => {
@@ -270,6 +271,10 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 
 	const handleRunBackgroundSlicer = useCallback(async () => {
 		if (!volume || volume.isDisposed || !archCurve) return;
+		if (parsedToothFdi === null) {
+			setErrorNoticeRu("Выберите зуб на срезе перед нарезкой поперечных срезов.");
+			return;
+		}
 		abortRef.current?.abort();
 		const controller = new AbortController();
 		abortRef.current = controller;
@@ -458,7 +463,9 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 			{/* Фоновая нарезка поперечных срезов (4/6/9/12/16) */}
 			<div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--line)]">
 				<div className="flex items-center justify-between text-[11px]">
-					<span className="font-semibold text-[var(--ink)]">Нарезка гребня (#{parsedToothFdi})</span>
+					<span className="font-semibold text-[var(--ink)]">
+						{parsedToothFdi !== null ? `Нарезка гребня (#${parsedToothFdi})` : "Нарезка гребня"}
+					</span>
 					<span className="font-mono text-[10px] text-[var(--ink-muted)]">{sliceCount} ср. · {stepMm} мм</span>
 				</div>
 
@@ -508,12 +515,18 @@ export const CbctInitialScoutPanel: React.FC<CbctInitialScoutPanelProps> = ({
 					type="button"
 					variant="secondary"
 					size="sm"
-					disabled={!volume || !archCurve || isRunningSlicer}
+					disabled={!volume || !archCurve || parsedToothFdi === null || isRunningSlicer}
 					onClick={() => { void handleRunBackgroundSlicer(); }}
 					className="w-full h-8 max-md:h-11 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)] text-xs font-medium gap-1.5"
 					data-testid="cbct-run-bg-slicer-btn"
 				>
-					<span>{isRunningSlicer ? "Нарезка срезов..." : `Нарезать ${sliceCount} срезов для #${parsedToothFdi}`}</span>
+					<span>
+						{isRunningSlicer
+							? "Нарезка срезов..."
+							: parsedToothFdi !== null
+								? `Нарезать ${sliceCount} срезов для #${parsedToothFdi}`
+								: `Нарезать ${sliceCount} срезов`}
+					</span>
 				</DenteButton>
 
 				{slicerProposal && (

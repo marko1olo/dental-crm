@@ -341,6 +341,11 @@ export function drawAxialMprOverlay(
 	ctx.restore();
 
 	// PASS 2: SCREEN-SPACE 1:1 VECTOR SPACE
+	const hasValidScale =
+		!volume.isDisposed &&
+		Boolean(volume.data) &&
+		Number.isFinite(metadata.pixelSpacingX) && metadata.pixelSpacingX > 0 &&
+		Number.isFinite(metadata.pixelSpacingY) && metadata.pixelSpacingY > 0;
 	drawCalibratedMillimeterRulers(ctx, {
 		widthPx: metadata.widthPx,
 		heightPx: metadata.heightPx,
@@ -348,7 +353,7 @@ export function drawAxialMprOverlay(
 		pixelSpacingMmY: metadata.pixelSpacingY,
 		showXAxis: Boolean(showEdgeRulers),
 		showYAxis: Boolean(showEdgeRulers),
-		showScaleBar: false,
+		showScaleBar: hasValidScale,
 		invertColors,
 		transform,
 	});

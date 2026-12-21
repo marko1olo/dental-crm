@@ -7,7 +7,10 @@
  * - DICOM Part 10 Explicit VR Little Endian byte stream purity.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+
 export interface DicomMetadataInput {
+	clinicTimezone?: string | undefined;
 	anonymize?: boolean | undefined;
 	patientId?: string | undefined;
 	patientFullName?: string | undefined;
@@ -260,8 +263,11 @@ export function createDicomSecondaryCaptureFile(
 	const sopClassUid = "1.2.840.10008.5.1.4.1.1.7";
 
 	const now = new Date();
-	const studyDateStr = meta.studyDate || `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-	const studyTimeStr = meta.studyTime || `${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}${String(now.getSeconds()).padStart(2, "0")}`;
+	const tzCandidate = meta.clinicTimezone?.trim();
+	const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
+	const wall = getClinicWallClockParts(now, tz);
+	const studyDateStr = meta.studyDate || `${String(wall.year).padStart(4, "0")}${String(wall.month).padStart(2, "0")}${String(wall.day).padStart(2, "0")}`;
+	const studyTimeStr = meta.studyTime || `${String(wall.hour).padStart(2, "0")}${String(wall.minute).padStart(2, "0")}${String(wall.second).padStart(2, "0")}`;
 
 	const isAnon = Boolean(meta.anonymize);
 	const patientNameLatin = isAnon ? "ANONYMIZED^PATIENT" : transliterateCyrillicToLatin(meta.patientFullName || "UNKNOWN^PATIENT");

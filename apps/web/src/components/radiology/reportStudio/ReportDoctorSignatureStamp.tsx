@@ -5,6 +5,8 @@
 
 import React from "react";
 import { ShieldCheck } from "lucide-react";
+import { useAppStore } from "../../../store/appStore.js";
+import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
 
 export interface ReportDoctorSignatureStampProps {
 	doctorName: string;
@@ -30,13 +32,26 @@ function formatDoctorSignatureInitials(fullName: string): string {
 export const ReportDoctorSignatureStamp: React.FC<ReportDoctorSignatureStampProps> = ({
 	doctorName,
 	doctorRole = "Врач-стоматолог терапевт / рентгенолог",
-	clinicName = "СТОМАТОЛОГИЯ DENTE",
-	clinicLicense = "ЛО-77-01-019842",
+	clinicName,
+	clinicLicense,
 	showHandwrittenPreview = true,
 	isElectronicSigned = false,
 	electronicCertThumbprint,
 	electronicSignedAt,
 }) => {
+	const storeProfile = useAppStore(
+		(s) => s.clinicProfileDraft ?? s.dashboard?.clinicSettings?.profile,
+	);
+	const isDemo = isDemoShowcaseMode();
+	const resolvedClinicName =
+		clinicName?.trim() ||
+		storeProfile?.legalName?.trim() ||
+		storeProfile?.clinicName?.trim() ||
+		(isDemo ? "Стоматологическая клиника" : "Клиника");
+	const resolvedClinicLicense =
+		clinicLicense?.trim() ||
+		storeProfile?.medicalLicenseNumber?.trim() ||
+		"";
 	const resolvedDoctorName = doctorName.trim() || "Дежурный врач-рентгенолог";
 	const shortSignature = formatDoctorSignatureInitials(resolvedDoctorName);
 
@@ -107,9 +122,11 @@ export const ReportDoctorSignatureStamp: React.FC<ReportDoctorSignatureStampProp
 
 				{/* Real Clinical Rubber Stamp */}
 				<div className="radiology-clinic-stamp" aria-hidden="true">
-					<div className="radiology-stamp-top">{clinicName}</div>
+					<div className="radiology-stamp-top">{resolvedClinicName}</div>
 					<div className="radiology-stamp-center">ДЛЯ ДОКУМЕНТОВ</div>
-					<div className="radiology-stamp-bottom">{clinicLicense}</div>
+					{resolvedClinicLicense ? (
+						<div className="radiology-stamp-bottom">{resolvedClinicLicense}</div>
+					) : null}
 				</div>
 			</div>
 		</footer>

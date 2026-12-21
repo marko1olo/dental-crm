@@ -56,7 +56,12 @@ export const CbctSidebarImplantSafetyPanel: React.FC<CbctSidebarImplantSafetyPan
 				<div className="text-right">
 					<div className="text-[10px] text-[var(--ink-muted)]">Кость / Торк</div>
 					<div className="text-xs font-semibold text-[var(--ink)]">
-						{displayBoneClass} ({displayMeanHU ?? 480} HU) · {displayTorque}
+						{displayMeanHU !== null && Number.isFinite(displayMeanHU)
+							? `${displayBoneClass} (${Math.round(displayMeanHU)} HU)`
+							: displayBoneClass !== "—" && displayBoneClass !== "unmeasured"
+								? displayBoneClass
+								: "Плотность не измерялась"}
+						{displayTorque && displayTorque !== "—" && displayTorque !== "Не измерялось" ? ` · ${displayTorque}` : ""}
 					</div>
 				</div>
 			</div>

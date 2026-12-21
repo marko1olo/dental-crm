@@ -72,7 +72,14 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 		crossSectionCanvasRef,
 	} = params;
 
-	const targetTooth = Number.parseInt(activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const parsedTooth = activeCrossSection?.nearestToothFdi
+		? Number.parseInt(activeCrossSection.nearestToothFdi, 10)
+		: Number.NaN;
+	if (!Number.isFinite(parsedTooth) || parsedTooth <= 0) {
+		showToast("Выберите зуб на срезе перед добавлением имплантата в план лечения", "warning");
+		return;
+	}
+	const targetTooth = parsedTooth;
 	const isMaxilla = targetTooth < 30;
 	const anatomyLabel = isMaxilla ? "пазухи" : "канала IAN";
 	const nerveStatus =
@@ -90,7 +97,11 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 
 	const clinicalRationale =
 		`КЛКТ-планирование (зуб #${targetTooth}): гребень ${ridgeHStr}, ${ridgeWStr}. ` +
-		`Плотность кости: Misch ${displayBoneClass} (гребень ${Math.round(huSamplingResult.coronalCrestalHU)} HU, тело ${Math.round(huSamplingResult.trabecularCoreHU)} HU, апекс ${Math.round(huSamplingResult.apicalBaseHU)} HU, среднее ${Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU)} HU). ` +
+		(displayMeanHU !== null && Number.isFinite(displayMeanHU)
+			? `Плотность кости: Misch ${displayBoneClass} (${Math.round(displayMeanHU)} HU). `
+			: huSamplingResult.status === "measured"
+				? `Плотность кости: Misch ${displayBoneClass} (гребень ${Math.round(huSamplingResult.coronalCrestalHU)} HU, тело ${Math.round(huSamplingResult.trabecularCoreHU)} HU, апекс ${Math.round(huSamplingResult.apicalBaseHU)} HU, среднее ${Math.round(huSamplingResult.overallMeanHU)} HU). `
+				: "Плотность кости: не измерялась. ") +
 		`${nerveStatus}. Протокол: ${mischClassification?.clinicalDrillingRecommendation || displayDrillingProtocol}. Ожидаемый торк: ${displayTorque}.`;
 
 	const sliceDataUrl = captureSliceFromDOMOrRef(crossSectionCanvasRef);
@@ -175,7 +186,14 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
  * Exports implant parameters as a drafted slot into appointment scheduling.
  */
 export function executeExportToSchedule(params: CbctTreatmentPlanExportParams): void {
-	const targetTooth = Number.parseInt(params.activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const parsedTooth = params.activeCrossSection?.nearestToothFdi
+		? Number.parseInt(params.activeCrossSection.nearestToothFdi, 10)
+		: Number.NaN;
+	if (!Number.isFinite(parsedTooth) || parsedTooth <= 0) {
+		showToast("Выберите зуб на срезе перед созданием черновика записи", "warning");
+		return;
+	}
+	const targetTooth = parsedTooth;
 	exportImplantToScheduleDraft({
 		patientId: params.patientId,
 		patientName: params.patientDisplayName,
@@ -218,10 +236,23 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 		onApplyToDiary,
 	} = params;
 
-	const targetTooth = Number.parseInt(activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const parsedTooth = activeCrossSection?.nearestToothFdi
+		? Number.parseInt(activeCrossSection.nearestToothFdi, 10)
+		: Number.NaN;
+	if (!Number.isFinite(parsedTooth) || parsedTooth <= 0) {
+		showToast("Выберите зуб на срезе перед сохранением протокола в медкарту", "warning");
+		return;
+	}
+	const targetTooth = parsedTooth;
 	const effectivePatientId = patientId || "cbct-patient";
 	const sliceDataUrl = captureSliceFromDOMOrRef(crossSectionCanvasRef);
 
+	const measuredMeanHu =
+		displayMeanHU !== null && Number.isFinite(displayMeanHU)
+			? Math.round(displayMeanHU)
+			: huSamplingResult.status === "measured"
+				? Math.round(huSamplingResult.overallMeanHU)
+				: null;
 	if (sliceDataUrl && typeof window !== "undefined") {
 		try {
 			const emrAttachment = {
@@ -237,7 +268,7 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 				capturedAt: new Date().toISOString(),
 				effectiveDoseMicrosv: 15,
 				status: "available",
-				notes: `Плотность Misch ${displayBoneClass} (${Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU)} HU), зазор до канала: ${displayNerveClearanceMm ?? "—"} мм`,
+				notes: `Плотность ${measuredMeanHu !== null ? `${displayBoneClass} (${measuredMeanHu} HU)` : "не измерялась"}, зазор до канала: ${displayNerveClearanceMm ?? "—"} мм`,
 			};
 
 			const storageKey = `dente_patient_emr_attachments_${effectivePatientId}`;
@@ -271,8 +302,8 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 			ridgeWidthMm: effectiveRidgeWidthMm,
 			ridgeW2Mm: activeCaliper?.crestWidthMm ?? effectiveRidgeWidthMm,
 			ridgeW6Mm: activeCaliper?.midWidthMm ?? null,
-			mischClass: displayBoneClass,
-			meanHU: Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU),
+			mischClass: measuredMeanHu !== null ? displayBoneClass : null,
+			meanHU: measuredMeanHu,
 			nerveClearanceMm: displayNerveClearanceMm,
 			recommendedTorqueNcm: displayTorque,
 			drillingProtocol: mischClassification?.clinicalDrillingRecommendation || displayDrillingProtocol,
@@ -283,7 +314,7 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 	);
 
 	showToast(
-		`Клинический протокол и срез КЛКТ высокого разрешения успешно сохранены в медицинскую карту пациента ${patientDisplayName}!`,
+		`Протокол и срез КЛКТ сохранены в медкарту пациента ${patientDisplayName}`,
 		"success",
 		4500,
 	);
@@ -300,7 +331,14 @@ export function executeExportCbctToFinance(params: {
 	readonly effectiveRidgeWidthMm: number | null;
 	readonly doctorName?: string | undefined;
 }): void {
-	const targetTooth = Number.parseInt(params.activeCrossSection?.nearestToothFdi ?? "46", 10) || 46;
+	const parsedTooth = params.activeCrossSection?.nearestToothFdi
+		? Number.parseInt(params.activeCrossSection.nearestToothFdi, 10)
+		: Number.NaN;
+	if (!Number.isFinite(parsedTooth) || parsedTooth <= 0) {
+		showToast("Выберите зуб на срезе перед добавлением позиции в смету", "warning");
+		return;
+	}
+	const targetTooth = parsedTooth;
 	addCbctSurgicalToVisitFinance({
 		patientId: params.patientId,
 		toothFdi: targetTooth,

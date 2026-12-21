@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { printA4Document } from "../../lib/hardwarePrinting/a4DocumentPrinter";
@@ -11,12 +12,10 @@ import {
 	DirectRvgToothAssigner,
 	DirectRvgFooterActions,
 } from "./directRvgCapture";
+import { RvgFiltersToolbar, DEFAULT_RVG_FILTERS } from "./RvgFiltersToolbar";
 import { UniversalSensorCatalogModal } from "./UniversalSensorGateway";
-
-if (typeof document !== "undefined") {
-	import("./rvgCapture.css");
-	import("./rvgCaptureControls.css");
-}
+import { DenteButton, DenteSelect } from "../ui";
+import "./rvgCapture.css";
 
 // 100% Transparent AST Public Exports Parity
 export * from "./directRvgTypes";
@@ -53,6 +52,14 @@ export * from "./directRvgCapture";
  */
 export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (props) => {
 	const logic = useDirectRvgCapture(props);
+	const [isMobileToolsOpen, setIsMobileToolsOpen] = useState(false);
+
+	useEffect(() => {
+		if (!props.isOpen) {
+			setIsMobileToolsOpen(false);
+		}
+	}, [props.isOpen]);
+
 	if (!props.isOpen) return null;
 
 	const modalContent = (
@@ -64,12 +71,13 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 					</filter>
 				</defs>
 			</svg>
-			<div className="rvg-capture-modal" data-testid="direct-rvg-capture-modal">
+			<div className="rvg-capture-modal" data-theme="dark" style={{ colorScheme: "dark" }} data-testid="direct-rvg-capture-modal">
 				<DirectRvgDeviceSelector
-					modalId={logic.modalId} patientName={props.patientName || "Пациент"} patientCardNumber={props.patientCardNumber || ""} doctorName={props.doctorName || "Лечащий врач"} onClose={props.onClose}
+					modalId={logic.modalId} patientName={props.patientName || "Пациент"} patientCardNumber={props.patientCardNumber || ""} doctorName={props.doctorName?.trim() || ""} onClose={props.onClose}
 					sensorStatus={logic.sensorStatus} acquisitionProgress={logic.acquisitionProgress} selectedSensorModel={logic.selectedSensorModel} onSelectSensorModel={logic.setSelectedSensorModel} availableSensors={logic.availableSensors}
 					onTriggerCapture={logic.handleTriggerCapture} onAutoDetectSensor={logic.handleAutoDetectSensor} onTestSensorConnection={logic.handleTestSensorConnection} isDetectingSensor={logic.isDetectingSensor} sensorStatusMessage={logic.sensorHealthStatus}
 					fileInputRef={logic.fileInputRef} onFileInputChange={logic.handleFileInputChange} onProcessFile={logic.handleProcessFile} onOpenCatalog={logic.handleOpenCatalog}
+					hasImage={Boolean(logic.capturedImage)}
 				/>
 				<div className="rvg-capture-body">
 					<DirectRvgViewport
@@ -77,10 +85,107 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 						panZoom={logic.panZoom} filters={logic.filters} onFiltersChange={logic.setFilters} activePresetId={logic.activePresetId} onSelectPresetId={logic.setActivePresetId} isSplitCompare={logic.isSplitCompare} onToggleSplitCompare={logic.setIsSplitCompare}
 						canvasRef={logic.canvasRef} isWebGL={logic.isWebGL} isDragOver={logic.isDragOver} onViewportDragOver={logic.handleViewportDragOver} onViewportDragLeave={logic.handleViewportDragLeave} onViewportDrop={logic.handleViewportDrop}
 						onTriggerCapture={logic.handleTriggerCapture} onUploadClick={() => {
+							if (logic.fileInputRef.current) {
+								logic.fileInputRef.current.click();
+								return;
+							}
 							const input = typeof document !== "undefined" ? document.querySelector<HTMLInputElement>('[data-testid="rvg-file-input"] input[type="file"]') : null;
 							input?.click();
 						}} onLoadDemo={logic.handleLoadDemo} isDemo={logic.isDemo} cssFilterStyle={logic.cssFilterStyle}
+						calibratedPixelSpacingMm={logic.calibratedPixelSpacingMm}
 					/>
+					<div
+						className="rvg-mobile-tools-accordion"
+						data-testid="rvg-mobile-tools-accordion"
+						data-open={isMobileToolsOpen ? "true" : "false"}
+					>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							multiline
+							onClick={() => setIsMobileToolsOpen((prev) => !prev)}
+							aria-expanded={isMobileToolsOpen}
+							data-testid="rvg-mobile-tools-toggle"
+							className="rvg-mobile-tools-summary flex items-center justify-between gap-2 min-h-[44px] h-11 px-0 text-xs font-semibold text-teal-300 hover:bg-transparent"
+						>
+							<span className="inline-flex items-center justify-between gap-2 w-full">
+								<span className="inline-flex items-center gap-2">
+									<SlidersHorizontal className="w-4 h-4 shrink-0" />
+									<span>Фильтры и датчик</span>
+								</span>
+								<span className="inline-flex items-center gap-1 text-xs font-normal text-slate-400">
+									<span>{logic.sensorStatus === "not_detected" ? "Датчик не подключён" : "Настроить"}</span>
+									<ChevronDown className="w-3.5 h-3.5 shrink-0 rvg-params-chevron" />
+								</span>
+							</span>
+						</DenteButton>
+						{isMobileToolsOpen && (
+							<div className="pt-2.5 flex flex-col gap-3" data-testid="rvg-mobile-tools-content">
+								<div className="flex flex-col gap-2">
+									<DenteSelect
+										value={logic.selectedSensorModel}
+										options={[
+											{ value: "none", label: "Автопоиск" },
+											...logic.availableSensors.map((sensor) => ({
+												value: sensor.id,
+												label: sensor.name,
+											})),
+										]}
+										onChange={logic.setSelectedSensorModel}
+										testId="rvg-mobile-sensor-select"
+										ariaLabel="Выбор модели датчика"
+									/>
+									<div className="grid grid-cols-3 gap-2">
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => void logic.handleAutoDetectSensor()}
+											className="min-h-[44px]"
+											data-testid="rvg-mobile-auto-detect-btn"
+										>
+											{logic.isDetectingSensor ? "Поиск" : "Найти"}
+										</DenteButton>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => void logic.handleTestSensorConnection()}
+											className="min-h-[44px]"
+											data-testid="rvg-mobile-test-btn"
+										>
+											Проверить
+										</DenteButton>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={logic.handleOpenCatalog}
+											className="min-h-[44px]"
+											data-testid="rvg-mobile-catalog-btn"
+										>
+											Каталог
+										</DenteButton>
+									</div>
+								</div>
+								<RvgFiltersToolbar
+									filters={logic.filters}
+									onChange={logic.setFilters}
+									activePresetId={logic.activePresetId}
+									onSelectPreset={(p) => logic.setActivePresetId(p.id)}
+									isSplitCompare={logic.isSplitCompare}
+									onToggleSplitCompare={logic.setIsSplitCompare}
+									onReset={() => {
+										logic.setFilters(DEFAULT_RVG_FILTERS);
+										logic.setActivePresetId("standard");
+									}}
+									layout="dock"
+								/>
+							</div>
+						)}
+					</div>
 					<DirectRvgToothAssigner
 						selectedTeeth={logic.selectedTeeth} onToothToggle={logic.handleToothToggle} onSelectTeeth={logic.setSelectedTeeth} primaryTooth={logic.primaryTooth} primaryToothName={logic.primaryToothName}
 						projectionType={logic.projectionType} onSelectProjectionType={logic.handleSelectProjectionType} patientCategory={logic.patientCategory} onChangePatientCategory={logic.setPatientCategory}
@@ -94,14 +199,19 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 				</div>
 				<DirectRvgFooterActions
 					selectedTeeth={logic.selectedTeeth} calculatedDoseMicrosv={logic.calculatedDoseMicrosv} isSaving={logic.isSaving}
+					hasImage={Boolean(logic.capturedImage)}
+					onClose={props.onClose}
 					onExportDicom={logic.handleExportDicom} onSendToLab={logic.handleSendToLab} onSaveToEmr={logic.handleSaveToEmr} onSendToPlan={logic.handleSendToPlan} onRetake={logic.handleTriggerCapture}
 					onPrintReport={() => {
 						const safeEsc = (v: string) =>
 							v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+						const doctorLine = props.doctorName?.trim()
+							? `<p style="margin:4px 0;"><strong>Врач:</strong> ${safeEsc(props.doctorName.trim())}</p>`
+							: "";
 						const html = `<div style="font-family:sans-serif;padding:24px;max-width:760px;margin:0 auto;">
 							<h2 style="margin:0 0 8px 0;">Протокол прицельной рентгенографии (RVG)</h2>
 							<p style="margin:4px 0;"><strong>Пациент:</strong> ${safeEsc(props.patientName || "Пациент")}</p>
-							<p style="margin:4px 0;"><strong>Врач:</strong> ${safeEsc(props.doctorName || "Лечащий врач")}</p>
+							${doctorLine}
 							<p style="margin:4px 0;"><strong>Зубы (FDI):</strong> ${safeEsc(logic.selectedTeeth.join(", ") || "—")} | <strong>Доза:</strong> ${logic.calculatedDoseMicrosv} мкЗв</p>
 							${logic.clinicalNotes ? `<p style="margin:8px 0;"><strong>Примечание:</strong> ${safeEsc(logic.clinicalNotes)}</p>` : ""}
 							${logic.capturedImage ? `<div style="margin-top:16px;"><img src="${safeEsc(logic.capturedImage)}" alt="Рентген-снимок" style="max-width:100%;max-height:480px;border:1px solid #ccc;border-radius:8px;" /></div>` : ""}

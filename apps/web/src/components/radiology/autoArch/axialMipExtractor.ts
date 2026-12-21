@@ -97,10 +97,19 @@ export function extractAxialMIPSlab(
 	}
 
 	const shiftOffsetHu = options?.calibration?.shiftOffsetHu ?? 0;
-	const suppressMetal = options?.suppressMetalArtifacts === true;
+	const explicitSuppress = options?.suppressMetalArtifacts;
+	const suppressMetal = explicitSuppress !== false;
+	// Implicit default suppresses true metal/titanium spikes (>3500 HU) without wiping dense tooth enamel (2800-3200 HU);
+	// explicit suppressMetalArtifacts:true or metalThresholdHu uses the tighter threshold requested by the caller.
+	const calibratedMetalHu = options?.calibration?.metalArtifactThresholdHu;
 	const metalThresholdHu =
-		options?.metalThresholdHu ?? options?.calibration?.metalArtifactThresholdHu ?? 2800;
-	const maxClipHu = suppressMetal ? metalThresholdHu : 3500;
+		options?.metalThresholdHu ??
+		(explicitSuppress === true
+			? (calibratedMetalHu ?? 2800)
+			: Math.max(3500, calibratedMetalHu !== undefined ? calibratedMetalHu + 700 : 3500));
+	const maxClipHu = explicitSuppress === true ? metalThresholdHu : 3500;
+	const residualStreakFloorHu =
+		explicitSuppress === true ? metalThresholdHu * 0.9 : metalThresholdHu * 0.98;
 
 	const originZ = volume.originMm.z;
 	const spacingZ = volume.spacingMm.z || 0.25;
@@ -172,7 +181,7 @@ export function extractAxialMIPSlab(
 			const row = y * width;
 			for (let x = 1; x < width - 1; x++) {
 				const c = copy[row + x] ?? -1000;
-				if (c >= metalThresholdHu * 0.9) {
+				if (c >= residualStreakFloorHu) {
 					const neighbors = [
 						copy[(y - 1) * width + (x - 1)] ?? c, copy[(y - 1) * width + x] ?? c, copy[(y - 1) * width + (x + 1)] ?? c,
 						copy[row + (x - 1)] ?? c, c, copy[row + (x + 1)] ?? c,

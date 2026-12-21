@@ -1,4 +1,4 @@
-import { extractYear, normalizeDoseRecord } from "./radiationDoseRecord.js";
+import { extractYear, normalizeDoseRecord, resolveDoseYearInClinicTz } from "./radiationDoseRecord.js";
 import type { DoseRecord } from "./types.js";
 
 export interface DoseSheetHtmlOptions {
@@ -27,7 +27,7 @@ export function generateDoseSheetHtml(
 	const clinicName = options.clinicName || 'ООО "Денте Клиник"';
 	const patientName = options.patientFullName || "Пациент";
 	const cardNum = options.medicalCardNumber || "МК-0001";
-	const reportingYear = options.reportingYear || new Date().getFullYear();
+	const reportingYear = options.reportingYear || resolveDoseYearInClinicTz();
 
 	const normalized = records.map((r, i) => normalizeDoseRecord(r, i));
 	let totalMsv = 0;

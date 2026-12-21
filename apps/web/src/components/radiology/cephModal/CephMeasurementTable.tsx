@@ -11,10 +11,12 @@ import {
 } from "../CephalometricReportTab";
 import type { HeroCardId } from "./types";
 import { DenteButton } from "../../ui";
+import { CephQualityAndWhatIfPanel } from "./CephQualityAndWhatIfPanel";
 
 export interface CephMeasurementTableProps {
 	readonly analysis: CephalometricAnalysisResult;
 	readonly landmarks: LandmarkMap;
+	readonly scaleMmPerPixel?: number | undefined;
 	readonly onApplyPreset: (preset: LandmarkMap, label: string) => void;
 	readonly onResetLandmarks: () => void;
 	readonly onNavigateToReport: () => void;
@@ -23,6 +25,7 @@ export interface CephMeasurementTableProps {
 export function CephMeasurementTable({
 	analysis,
 	landmarks,
+	scaleMmPerPixel,
 	onApplyPreset,
 	onResetLandmarks,
 	onNavigateToReport,
@@ -57,7 +60,7 @@ export function CephMeasurementTable({
 							{id === "ANB" ? (meas.status === "normal" ? "Класс I" : meas.status === "deviation_high" ? "Класс II" : "Класс III") : id === "1-NA" || id === "1-NB" ? (meas.status === "normal" ? "Норма" : meas.status === "deviation_high" ? "Протрузия" : "Ретрузия") : (meas.status === "normal" ? "Норма" : meas.status === "deviation_high" ? "Увеличен" : "Уменьшен")}
 						</span>
 					) : (
-						<span className="text-[9px] font-medium text-[var(--warning-ink)] truncate block">{missing.length > 0 ? `Ждёт: ${missing.join(",")}` : "Нет данных"}</span>
+						<span className="text-[9px] font-medium text-[var(--warning-ink)] truncate block">{missing.length > 0 ? `Ждёт: ${missing.join(",")}` : "Нет точек"}</span>
 					)}
 				</div>
 			</>
@@ -94,6 +97,11 @@ export function CephMeasurementTable({
 					{renderHeroCard("1-NB", "1-NB", "25° / 4мм")}
 				</div>
 			</div>
+
+			<CephQualityAndWhatIfPanel
+				landmarks={landmarks}
+				scaleMmPerPixel={scaleMmPerPixel}
+			/>
 
 			<CephalometricMeasurementsCategories analysis={analysis} landmarks={landmarks} />
 

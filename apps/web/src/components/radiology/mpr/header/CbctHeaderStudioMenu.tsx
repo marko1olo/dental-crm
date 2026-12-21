@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { MoreHorizontal, RotateCcw, Ruler, Spline } from "lucide-react";
+import { Box, MoreHorizontal, RotateCcw, Ruler, Spline } from "lucide-react";
 import { DenteButton } from "../../../ui";
 
 export interface CbctHeaderStudioMenuProps {
@@ -19,6 +19,7 @@ export interface CbctHeaderStudioMenuProps {
 	readonly archControlMode?: "magnetic_5" | "full_16" | undefined;
 	readonly onToggleArchControlMode?: (() => void) | undefined;
 	readonly handleAlignOcclusalHorizon?: (() => void) | undefined;
+	readonly onOpenTools3D?: (() => void) | undefined;
 }
 
 export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
@@ -34,6 +35,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 	archControlMode,
 	onToggleArchControlMode,
 	handleAlignOcclusalHorizon,
+	onOpenTools3D,
 }) => {
 	return (
 		<div className="relative" ref={studioMenuRef}>
@@ -50,6 +52,22 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 
 			{isStudioMenuOpen && (
 				<div className="absolute right-0 top-10 z-50 w-56 rounded-xl bg-[var(--paper-strong)] border border-[var(--line)] p-1.5 shadow-xl text-xs flex flex-col gap-1">
+					{onOpenTools3D && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								setIsStudioMenuOpen(false);
+								onOpenTools3D();
+							}}
+							className="md:hidden w-full justify-start gap-2 px-2.5 py-1.5 max-md:min-h-[44px] text-left text-[var(--text)] hover:bg-[var(--paper)]"
+							data-testid="cbct-mobile-menu-tools-3d-btn"
+							leftIcon={<Box className="w-4 h-4 text-[var(--primary)]" />}
+						>
+							<span>Инструменты 3D</span>
+						</DenteButton>
+					)}
 					<DenteButton
 						type="button"
 						variant="ghost"

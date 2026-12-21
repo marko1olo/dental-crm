@@ -28,14 +28,14 @@ export const MobileRvgPlaceholder: React.FC<{
 				)}
 			</div>
 			<div className="text-sm font-bold text-[var(--ink)] leading-snug">
-				{isEmptyState ? "У выбранного пациента нет рентгеновских снимков" : (study?.title || "Интраоральный RVG снимок")}
+				{isEmptyState ? "У выбранного пациента нет снимков" : (study?.title || "Прицельный снимок")}
 			</div>
 			<div className="text-xs text-[var(--muted)]">
 				{isEmptyState
-					? "Загрузите снимок (DICOM, RVG, ОПТГ) или сделайте снимок с камеры."
+					? "Загрузите снимок с устройства или сделайте фото с камеры."
 					: hasFile
 						? "Снимок готов к просмотру"
-						: "Файл визиографа не прикреплен к карточке"}
+						: "Файл снимка ещё не прикреплён к карточке"}
 			</div>
 			<DenteButton
 				type="button"

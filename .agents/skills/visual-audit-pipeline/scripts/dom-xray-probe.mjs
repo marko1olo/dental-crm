@@ -698,10 +698,39 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
-	// 7. Overlapping interactive buttons / FAB collision detection
+	// 7. Overlapping interactive buttons / FAB collision detection (clipped to scroll containers)
+	const getClippedHitRect = (el, rect) => {
+		let left = rect.left;
+		let top = rect.top;
+		let right = rect.right;
+		let bottom = rect.bottom;
+		let cur = el.parentElement;
+		while (cur && cur !== document.body) {
+			const cs = window.getComputedStyle(cur);
+			const clipsX = cs.overflowX === "auto" || cs.overflowX === "scroll" || cs.overflowX === "hidden" || cs.overflowX === "clip";
+			const clipsY = cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.overflowY === "hidden" || cs.overflowY === "clip";
+			if (clipsX || clipsY) {
+				const cr = cur.getBoundingClientRect();
+				if (clipsX) {
+					left = Math.max(left, cr.left);
+					right = Math.min(right, cr.right);
+				}
+				if (clipsY) {
+					top = Math.max(top, cr.top);
+					bottom = Math.min(bottom, cr.bottom);
+				}
+				if (right <= left || bottom <= top) return null;
+			}
+			cur = cur.parentElement;
+		}
+		return { left, top, right, bottom };
+	};
 	const overlappingControls = [];
 	const fabOverlaps = [];
-	const buttonControls = visibleControls.filter((c) => c.el.tagName.toLowerCase() === "button" || c.el.getAttribute("role") === "button");
+	const buttonControls = visibleControls
+		.filter((c) => c.el.tagName.toLowerCase() === "button" || c.el.getAttribute("role") === "button")
+		.map((c) => ({ ...c, clippedRect: getClippedHitRect(c.el, c.rect) }))
+		.filter((c) => c.clippedRect !== null);
 	for (let i = 0; i < buttonControls.length; i++) {
 		for (let j = i + 1; j < buttonControls.length; j++) {
 			const a = buttonControls[i];
@@ -711,8 +740,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			const aOverlayMenu = a.el.closest(".dente-popover-panel, [role='menu'], [role='listbox']");
 			const bOverlayMenu = b.el.closest(".dente-popover-panel, [role='menu'], [role='listbox']");
 			if (aOverlayMenu !== bOverlayMenu && (aOverlayMenu || bOverlayMenu)) continue;
-			const overlapX = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
-			const overlapY = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+			const overlapX = Math.min(a.clippedRect.right, b.clippedRect.right) - Math.max(a.clippedRect.left, b.clippedRect.left);
+			const overlapY = Math.min(a.clippedRect.bottom, b.clippedRect.bottom) - Math.max(a.clippedRect.top, b.clippedRect.top);
 			if (overlapX > 3 && overlapY > 3) {
 				const entry = {
 					first: a.text.slice(0, 35) || shortSelector(a.el),

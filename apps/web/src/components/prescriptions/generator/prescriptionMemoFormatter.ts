@@ -3,16 +3,19 @@
  * DENTE Dental CRM (Mandate 8b <= 120 lines).
  */
 
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import type { PatientPrescriptionMemoParams } from "./prescriptionEngineTypes";
 
 export function formatPatientPrescriptionMemo(
 	params: PatientPrescriptionMemoParams,
 ): string {
-	const { clinicName, clinicPhone, prescriptionDate, medications } = params;
+	const { clinicName, clinicPhone, prescriptionDate, clinicTimezone, medications } = params;
 
 	const patient = params.patientName || params.patientFullName || "";
 	const doctor = params.doctorName || params.doctorFullName || "";
-	const dateStr = prescriptionDate || new Date().toLocaleDateString("ru-RU");
+	const dateStr =
+		prescriptionDate ||
+		formatInClinicTz(new Date(), clinicTimezone || DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
 
 	const medsList = medications.map((med, idx) => {
 		const tradeName =

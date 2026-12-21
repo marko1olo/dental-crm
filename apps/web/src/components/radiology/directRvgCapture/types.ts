@@ -75,7 +75,8 @@ export interface DirectRvgDeviceSelectorProps {
 	sensorStatusMessage: string;
 	fileInputRef: React.RefObject<HTMLInputElement | null>;
 	onFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-	onOpenCatalog?: () => void;
+	onOpenCatalog?: (() => void) | undefined;
+	hasImage?: boolean | undefined;
 }
 
 export interface DirectRvgViewportProps {
@@ -103,6 +104,7 @@ export interface DirectRvgViewportProps {
 	onLoadDemo: () => void;
 	isDemo: boolean;
 	cssFilterStyle: string;
+	calibratedPixelSpacingMm?: number | undefined;
 }
 
 export interface DirectRvgToothAssignerProps {
@@ -130,12 +132,14 @@ export interface DirectRvgFooterActionsProps {
 	selectedTeeth: string[];
 	calculatedDoseMicrosv: number;
 	isSaving: boolean;
+	hasImage?: boolean | undefined;
+	onClose?: (() => void) | undefined;
 	onExportDicom: () => void;
 	onSendToLab: () => void;
 	onSaveToEmr: () => void;
 	onSendToPlan: () => void;
 	onRetake: () => void;
-	onPrintReport?: () => void;
+	onPrintReport?: (() => void) | undefined;
 }
 
 export interface DirectRvgCaptureState {

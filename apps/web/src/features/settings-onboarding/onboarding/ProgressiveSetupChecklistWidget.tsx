@@ -115,7 +115,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 					}
 					title={`Запуск клиники: ${completedCount} из ${totalCount}`}
 					aria-label={`Запуск клиники: ${completedCount} из ${totalCount}`}
-					leftIcon={<Rocket className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					leftIcon={<Rocket className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 					rightIcon={
 						!collapsed ? (
 							<ChevronRight className="setup-checklist-chevron w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
@@ -135,7 +135,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
-					<Rocket className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<Rocket className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
 					<span className="text-sm font-semibold text-[var(--ink)]">
 						Запуск клиники: {completedCount} из {totalCount}
 					</span>
@@ -166,9 +166,8 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 						aria-label="Скрыть подсказку запуска"
 						title="Скрыть навсегда"
 						data-testid="setup-checklist-dismiss-btn"
-					>
-						<X className="w-4 h-4 shrink-0" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 			</div>
 

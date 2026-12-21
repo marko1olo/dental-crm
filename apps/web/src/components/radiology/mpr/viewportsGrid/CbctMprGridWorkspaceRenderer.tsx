@@ -8,6 +8,7 @@ import {
 	type ViewportRenderers,
 } from "../workspaces";
 import { CbctVolume3DViewport } from "../CbctVolume3DViewport";
+import { CbctViewportOrientationLabels } from "../../CbctViewportHud";
 import type { CbctViewportType, MprPlane } from "../../cbctMprMath";
 import type { WorkspaceCommonProps } from "../workspaces/workspaceTypes";
 
@@ -39,6 +40,15 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 		windowLevel,
 		viewLayout = "quad_view",
 	} = props;
+
+	const hasLoadedVolume = Boolean(
+		volume &&
+		!volume.isDisposed &&
+		volume.data &&
+		volume.dimensions.width > 0 &&
+		volume.dimensions.height > 0 &&
+		volume.dimensions.depth > 0,
+	);
 
 	const renderViewport = (
 		type: "axial" | "coronal" | "sagittal" | "panoramic" | "cross_section",
@@ -111,6 +121,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 						}}
 						className="absolute inset-0 w-full h-full object-contain z-10 touch-none"
 					/>
+					{hasLoadedVolume && <CbctViewportOrientationLabels viewportType={type} />}
 					{props.renderViewportOverlays(type as CbctViewportType)}
 					{(type === "coronal" || type === "sagittal") && volume?.isProgressivePreview && (
 						<div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">

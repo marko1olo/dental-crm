@@ -12,8 +12,8 @@ export const ImplantWorkspace: React.FC<ImplantWorkspaceProps> = (props) => {
 		onChangeCrossSectionIdx, crossSectionStepMm = 2.0, onChangeCrossSectionStepMm,
 		jawType = "mandible", handleSelectTooth, selectedBrand = "osstem", onSelectBrand,
 		selectedDiameterMm = 4.0, onSelectDiameterMm, selectedLengthMm = 10.0, onSelectLengthMm,
-		displayBoneClass = "D3", displayMeanHU = 480, displayTorque = "35 Н·см",
-		displayNerveClearanceMm = null, displayDrillingProtocol = "Сверление 800 об/мин",
+		displayBoneClass = "—", displayMeanHU = null, displayTorque = "—",
+		displayNerveClearanceMm = null, displayDrillingProtocol = "Плотность не измерялась (загрузите КЛКТ)",
 		nerveSafetyStatus = "safe", handleExportToEmr, handleExportToPlan,
 		windowWidth = 4025, windowLevel = 525, activeCrossSection,
 	} = props;
@@ -56,7 +56,9 @@ export const ImplantWorkspace: React.FC<ImplantWorkspaceProps> = (props) => {
 					displayMeanHU, displayTorque, displayNerveClearanceMm, displayDrillingProtocol, isNerveDanger, isNerveWarning,
 					ridgeWidths: state.ridgeWidths, edentulousTooth: state.edentulousTooth, setEdentulousTooth: state.setEdentulousTooth,
 					activeCrossSection, isEditing043: state.isEditing043, setIsEditing043: state.setIsEditing043,
-					edited043Text: state.edited043Text, setEdited043Text: state.setEdited043Text, edentulousData: state.edentulousData,
+					edited043Text: state.edited043Text, setEdited043Text: state.setEdited043Text,
+					isProtocolDirty: state.isProtocolDirty, onResetProtocolDraft: state.resetProtocolDraft,
+					edentulousData: state.edentulousData,
 					resolvedPatient: state.resolvedPatient,
 					axisProControls: props.implantAxisProControls,
 				}}

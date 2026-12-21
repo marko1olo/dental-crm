@@ -40,37 +40,41 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 				aria-label="Открыть список всех снимков пациента"
 				title="Все снимки пациента"
 			>
-				<span className="w-2 h-2 rounded-full bg-[#14b8a6] animate-pulse shrink-0" />
+				<span className={`w-2 h-2 rounded-full shrink-0 ${activeStudiesCount > 0 ? "bg-[#14b8a6]" : "bg-[#64748b]"}`} />
 				<span>Снимки</span>
-				<span className="px-1.5 py-0.2 rounded-full bg-[#1b2b27] text-[#99f6e4] font-mono text-[10px] font-bold shrink-0">
+				<span className="px-1.5 py-0.5 rounded-full bg-[#1b2b27] text-[#99f6e4] font-mono text-xs font-bold shrink-0">
 					{activeStudiesCount}
 				</span>
 			</DenteButton>
 
 			<div className="mobile-radiology-topbar-title min-w-0 flex-1 px-1 overflow-hidden">
-				<div className="flex items-center justify-center">
-					<span
-						className="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-[#142925] text-[#99f6e4] border border-[#22453e] truncate"
-						title={toothBadge}
-					>
-						{toothBadge}
-					</span>
-				</div>
+				{activeStudiesCount > 0 && toothBadge && (
+					<div className="flex items-center justify-center">
+						<span
+							className="px-2.5 py-0.5 rounded-full text-xs font-bold font-mono bg-[#142925] text-[#99f6e4] border border-[#22453e] truncate"
+							title={toothBadge}
+						>
+							{toothBadge}
+						</span>
+					</div>
+				)}
 			</div>
 
 			<div className="flex items-center gap-1.5 shrink-0">
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					onClick={onOpenShowcase}
-					data-testid="btn-open-mobile-showcase"
-					className="mobile-radiology-showcase-btn rounded-xl font-semibold bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#f1f5f9] gap-1 px-2.5 h-10 shadow-none"
-					title="Режим демонстрации пациенту (До/После и протокол приёма)"
-					leftIcon={<FileText size={14} className="text-[#5eead4] shrink-0" />}
-				>
-					<span className="text-xs font-medium">Пациенту</span>
-				</DenteButton>
+				{activeStudiesCount > 0 && (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={onOpenShowcase}
+						data-testid="btn-open-mobile-showcase"
+						className="mobile-radiology-showcase-btn rounded-xl font-semibold bg-[#141c19] hover:bg-[#1c2623] border-[#293732] text-[#f1f5f9] gap-1 px-2.5 h-10 shadow-none"
+						title="Режим демонстрации пациенту (До/После и протокол приёма)"
+						leftIcon={<FileText size={14} className="text-[#5eead4] shrink-0" />}
+					>
+						<span className="text-xs font-medium">Пациенту</span>
+					</DenteButton>
+				)}
 
 				<DenteButton
 					type="button"

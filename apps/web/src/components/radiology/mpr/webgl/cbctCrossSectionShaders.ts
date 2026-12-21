@@ -50,7 +50,7 @@ uniform vec3 u_axisNorm;        // UVW step along arch tangent T (for slab thick
 uniform float u_windowWidth;
 uniform float u_windowLevel;
 uniform bool u_invert;
-uniform int u_slabMode;         // 0 = single, 1 = mip, 2 = minip, 3 = average
+uniform int u_slabMode;         // 0 = single, 1 = mip, 2 = minip, 3 = average, 4 = sum
 uniform int u_slabSteps;        // Number of slab integration steps
 uniform bool u_trilinear;       // true = sub-voxel trilinear, false = nearest neighbor
 uniform int u_colorMap;        // 0 = grayscale, 1 = bone density (Misch D1-D4), 2 = endo, 3 = inverted
@@ -149,6 +149,26 @@ void main() {
             }
         }
         finalHU = validCount > 0 ? minHU : -1000.0;
+    } else if (u_slabMode == 4) {
+        // Slab Ray-Sum along arch tangent T: normalized Beer-Lambert attenuation sum mapped to [-1000, 3071] HU
+        float sumAtt = 0.0;
+        int count = 0;
+        for (int s = -halfSteps; s <= halfSteps; s++) {
+            vec3 p = baseUvw + float(s) * u_axisNorm;
+            float hu = sampleHU(p);
+            sumAtt += clamp(hu + 1000.0, 0.0, 4000.0);
+            count++;
+        }
+        if (count == 1) {
+            finalHU = clamp(sumAtt - 1000.0, -1000.0, 3000.0);
+        } else if (count > 0 && sumAtt > 0.0) {
+            float meanMu = sumAtt / (float(count) * 4000.0);
+            float depthGain = 0.9 + 0.3 * log2(max(1.0, float(count)));
+            float transmittance = exp(-max(0.0, meanMu) * depthGain);
+            finalHU = clamp(-1000.0 + 4000.0 * (1.0 - transmittance), -1000.0, 3000.0);
+        } else {
+            finalHU = -1000.0;
+        }
     } else {
         // Slab Average IP along arch tangent T
         float sumHU = 0.0;

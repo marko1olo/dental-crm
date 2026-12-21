@@ -94,7 +94,7 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
 						}`}
 						data-testid="btn-mobile-toggle-clahe"
 					>
-						CLAHE четкость
+						Чёткость деталей
 					</DenteButton>
 				</div>
 			</div>

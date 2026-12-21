@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showToast } from "../../../GlobalToast";
+import { copyToClinicClipboard } from "../../../ui/CopyableValue.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { reconstructPanoramicView } from "../../dentalCurveEngine";
 import {
@@ -114,12 +115,16 @@ export function useCbctTunerPlaygroundState(initialPatientId = "zakharov") {
 
 	const handleCopyParams = useCallback(() => {
 		const text = formatTunerParamString(params);
-		if (navigator.clipboard) {
-			navigator.clipboard.writeText(text).then(() => {
+		void copyToClinicClipboard(text).then((copied) => {
+			if (copied) {
 				setCopiedFeedback(true);
+				showToast("Параметры визуализации скопированы в буфер", "success");
 				setTimeout(() => setCopiedFeedback(false), 2000);
-			});
-		}
+			} else {
+				setCopiedFeedback(false);
+				showToast("Не удалось скопировать параметры в буфер обмена", "warning");
+			}
+		});
 	}, [params]);
 
 	const handleAttachToVisit = useCallback(() => {

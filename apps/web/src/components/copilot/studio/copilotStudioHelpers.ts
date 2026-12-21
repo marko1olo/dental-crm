@@ -3,7 +3,7 @@
  * and canonical tool execution for CopilotStudioModal (Mandates 8b, 8be, 8bm, 8bo).
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders, hasClinicalAuthToken } from "../../../lib/denteRequestHeaders";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";

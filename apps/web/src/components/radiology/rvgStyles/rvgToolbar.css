@@ -3,73 +3,84 @@
  * Toolbars, Sensor Status, Trigger Buttons & Overlays. Mandate 8b (<=120 lines).
  */
 .rvg-viewport-top-toolbar {
-	position: absolute; top: 0.75rem; left: 0.75rem; right: 0.75rem; z-index: 20;
-	display: flex; align-items: center; justify-content: space-between; pointer-events: none; gap: 0.5rem;
+	flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+	gap: 0.5rem; padding: 0.5rem 0.75rem; background: #0d1418;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08); min-width: 0; flex-wrap: wrap;
 }
 .rvg-toolbar-glass-cluster {
-	display: flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.4rem;
-	background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(12px);
-	border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 0.5rem; pointer-events: auto;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+	display: flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.3rem; flex-shrink: 0;
+	background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 0.5rem; pointer-events: auto;
 }
+.rvg-zoom-divider { width: 1px; height: 16px; background: rgba(255, 255, 255, 0.18); margin: 0 2px; flex-shrink: 0; }
 .rvg-tool-btn {
-	display: flex; align-items: center; justify-content: center; width: 28px; height: 28px;
-	min-width: 28px; min-height: 28px; border-radius: 0.25rem; background: transparent;
-	border: 1px solid transparent; color: #94a3b8; cursor: pointer; transition: all 0.15s ease;
+	display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+	min-width: 32px; min-height: 32px; padding: 0; border-radius: 0.375rem; background: transparent;
+	border: 1px solid transparent; color: #cbd5e1; cursor: pointer; transition: all 0.15s ease; flex-shrink: 0;
 }
 .rvg-tool-btn:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
 .rvg-tool-btn.active {
-	background: var(--teal, #0d9488); color: #ffffff; border-color: var(--teal, #0d9488);
-	box-shadow: 0 0 8px rgba(13, 148, 136, 0.4);
+	background: rgba(13, 148, 136, 0.22); color: #5eead4; border-color: #14b8a6;
 }
 .rvg-sensor-status-banner {
-	display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.625rem;
-	background: var(--paper-soft, rgba(15, 23, 42, 0.95)); border: 1px solid var(--line, #334155);
-	border-radius: 9999px; font-size: 0.75rem; flex-shrink: 0; white-space: nowrap;
+	display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem;
+	background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 9999px; font-size: 0.75rem; flex: 0 1 auto; min-width: 0; white-space: nowrap;
 }
-.rvg-diagnostics-actions { display: flex; align-items: center; gap: 0.25rem; border-left: 1px solid var(--line, #334155); padding-left: 0.375rem; flex-shrink: 0; }
+.rvg-sensor-model-chip { min-width: 170px; max-width: 240px; flex: 0 0 auto; }
+.rvg-diagnostics-actions {
+	display: flex; align-items: center; gap: 0.25rem;
+	border-left: 1px solid rgba(255, 255, 255, 0.14); padding-left: 0.375rem; flex-shrink: 0;
+}
 .rvg-chip-btn {
-	font-size: 0.6875rem; font-weight: 600; padding: 0.125rem 0.375rem; border-radius: 0.375rem;
-	background: var(--paper, #0f172a); color: var(--muted, #94a3b8) !important;
-	border: 1px solid var(--line, #334155); cursor: pointer; white-space: nowrap; transition: all 0.15s ease;
+	font-size: 0.75rem; font-weight: 600; height: 32px; min-height: 32px; padding: 0 0.625rem;
+	border-radius: 0.375rem; background: rgba(255, 255, 255, 0.05); color: #e2e8f0;
+	border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer; white-space: nowrap; transition: all 0.15s ease;
 }
-.rvg-chip-btn:hover { color: var(--teal, #14b8a6) !important; border-color: var(--teal, #14b8a6); background: var(--teal-soft, rgba(20, 184, 166, 0.1)); }
-.rvg-sensor-status-state { display: flex; align-items: center; gap: 0.5rem; }
+.rvg-chip-btn:hover { color: #ffffff; border-color: #14b8a6; background: rgba(13, 148, 136, 0.2); }
+.rvg-sensor-status-state { display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
 .rvg-status-indicator-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .rvg-status-ready .rvg-status-indicator-dot { background: #10b981; box-shadow: 0 0 8px #10b981; animation: rvgPulseDot 1.5s infinite ease-in-out; }
 .rvg-status-acquiring .rvg-status-indicator-dot { background: #06b6d4; box-shadow: 0 0 8px #06b6d4; animation: rvgPulseAcquiring 0.8s infinite ease-in-out; }
 .rvg-status-captured .rvg-status-indicator-dot { background: #14b8a6; box-shadow: 0 0 6px #14b8a6; }
-.rvg-status-not_detected .rvg-status-indicator-dot { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.4); animation: none; }
+.rvg-status-not_detected .rvg-status-indicator-dot { background: #f59e0b; animation: none; }
 @keyframes rvgPulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.2); } }
 @keyframes rvgPulseAcquiring { 0%, 100% { opacity: 1; transform: scale(1.3); } 50% { opacity: 0.4; transform: scale(0.9); } }
-.rvg-status-badge { font-size: 0.75rem; font-weight: 600; color: var(--ink, #ffffff); letter-spacing: 0.01em; }
+.rvg-status-badge { font-size: 0.75rem; font-weight: 600; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; }
 .rvg-telemetry-chip {
-	display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.4rem;
-	background: var(--paper, rgba(255, 255, 255, 0.05)); border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+	display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.35rem;
+	background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
 	border-radius: 0.375rem; font-size: 0.75rem;
 }
 .rvg-trigger-btn {
-	display: inline-flex; align-items: center; gap: 0.375rem; min-height: 32px; height: 32px;
-	padding: 0.25rem 0.75rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 700;
-	background: var(--teal, #0d9488); color: #ffffff; border: none; cursor: pointer; transition: all 0.15s ease;
-	box-shadow: 0 2px 6px rgba(13, 148, 136, 0.3);
+	display: inline-flex; align-items: center; gap: 0.375rem; min-height: 36px; height: 36px;
+	padding: 0 0.75rem; border-radius: 0.5rem; font-size: 0.75rem; font-weight: 600;
+	background: rgba(255, 255, 255, 0.06); color: #f1f5f9; border: 1px solid rgba(255, 255, 255, 0.18);
+	cursor: pointer; transition: background-color 0.15s ease; white-space: nowrap;
 }
-.rvg-trigger-btn:hover { opacity: 0.92; transform: translateY(-1px); }
-.rvg-trigger-btn:active { transform: translateY(0); }
-.rvg-trigger-btn-secondary {
-	background: var(--paper-soft, rgba(255, 255, 255, 0.08)); border: 1px solid var(--line, rgba(255, 255, 255, 0.15));
-	color: var(--ink, #e2e8f0); box-shadow: none;
+.rvg-trigger-btn:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; border-color: rgba(255, 255, 255, 0.3); }
+.rvg-header-dropzone { display: inline-flex; align-items: center; }
+.rvg-header-dropzone [data-testid="rvg-file-input"] {
+	padding: 0; border-style: solid; border-color: rgba(255, 255, 255, 0.18);
+	background: rgba(255, 255, 255, 0.06); border-radius: 0.5rem; height: 36px; min-height: 36px;
 }
-.rvg-trigger-btn-secondary:hover { background: var(--teal-soft, rgba(20, 184, 166, 0.2)); border-color: var(--teal, #14b8a6); color: var(--ink, #ffffff); }
+.rvg-header-dropzone [data-testid="rvg-file-input"]:hover {
+	background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3);
+}
+.rvg-header-dropzone [data-testid="rvg-file-input"] .dente-ui-btn {
+	height: 34px; min-height: 34px; padding: 0 0.75rem; color: #f1f5f9; font-size: 0.75rem; font-weight: 600;
+}
+.rvg-header-dropzone [data-testid="rvg-file-input"] .dente-ui-btn svg { color: #e2e8f0; }
 .rvg-badge-autotrigger {
-	font-size: 0.6875rem; font-family: var(--font-mono, monospace); font-weight: 600; padding: 0.125rem 0.5rem;
-	border-radius: 9999px; background: var(--teal-soft, rgba(13, 148, 136, 0.15)); color: var(--teal, #14b8a6) !important;
-	border: 1px solid var(--line, rgba(20, 184, 166, 0.3)); white-space: nowrap; flex-shrink: 0;
+	font-size: 0.6875rem; font-weight: 600; padding: 0.125rem 0.5rem;
+	border-radius: 9999px; background: rgba(13, 148, 136, 0.18); color: #5eead4;
+	border: 1px solid rgba(45, 212, 191, 0.3); white-space: nowrap; flex-shrink: 0;
 }
 .rvg-acquiring-overlay {
-	position: absolute; inset: 0; z-index: 30; background: rgba(9, 13, 22, 0.88); backdrop-filter: blur(4px);
-	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; color: #2dd4bf;
+	position: absolute; inset: 0; z-index: 30; background: rgba(11, 17, 20, 0.92); backdrop-filter: blur(4px);
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; color: #5eead4;
 }
+.low-spec-mode .rvg-acquiring-overlay { backdrop-filter: none; }
 .rvg-scanner-beam {
 	width: 100%; height: 3px; background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
 	box-shadow: 0 0 15px #2dd4bf; animation: rvgScanMove 1.5s infinite ease-in-out;
@@ -77,24 +88,21 @@
 @keyframes rvgScanMove { 0% { transform: translateY(-80px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(80px); opacity: 0; } }
 .rvg-drop-overlay {
 	position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column;
-	align-items: center; justify-content: center; gap: 0.75rem; background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(4px);
+	align-items: center; justify-content: center; gap: 0.75rem; background: rgba(11, 17, 20, 0.94); backdrop-filter: blur(4px);
 }
-.rvg-empty-btn-primary {
-	display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem;
-	background: #0d9488; color: #ffffff !important; font-size: 0.75rem; font-weight: 600; border: 1px solid #14b8a6;
-	cursor: pointer; box-shadow: 0 4px 14px rgba(13, 148, 136, 0.4); transition: all 0.15s ease;
-}
-.rvg-empty-btn-primary:hover { background: #14b8a6; transform: translateY(-1px); }
+.low-spec-mode .rvg-drop-overlay { backdrop-filter: none; }
 .rvg-empty-btn-secondary {
-	display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem;
-	background: rgba(30, 41, 59, 0.9); color: #e2e8f0 !important; font-size: 0.75rem; font-weight: 600;
-	border: 1px solid rgba(255, 255, 255, 0.15); cursor: pointer; transition: all 0.15s ease;
+	display: inline-flex; align-items: center; gap: 0.5rem; min-height: 36px; height: 36px; padding: 0 1rem;
+	border-radius: 0.5rem; background: rgba(255, 255, 255, 0.08); color: #f8fafc;
+	font-size: 0.8125rem; font-weight: 500; border: 1px solid rgba(255, 255, 255, 0.18); cursor: pointer;
+	transition: background-color 0.15s ease; white-space: nowrap;
 }
-.rvg-empty-btn-secondary:hover { background: rgba(51, 65, 85, 0.9); color: #ffffff !important; border-color: rgba(255, 255, 255, 0.25); }
+.rvg-empty-btn-secondary:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; border-color: rgba(255, 255, 255, 0.3); }
 .rvg-empty-btn-demo {
-	display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; border-radius: 0.5rem;
-	background: rgba(15, 23, 42, 0.6); color: #94a3b8 !important; font-size: 0.75rem; font-weight: 500;
-	border: 1px dashed rgba(148, 163, 184, 0.3); cursor: pointer; transition: all 0.15s ease;
+	display: inline-flex; align-items: center; gap: 0.5rem; min-height: 36px; height: 36px; padding: 0 0.875rem;
+	border-radius: 0.5rem; background: rgba(255, 255, 255, 0.04); color: #cbd5e1;
+	font-size: 0.8125rem; font-weight: 500; border: 1px solid rgba(255, 255, 255, 0.2); cursor: pointer;
+	transition: background-color 0.15s ease; white-space: nowrap;
 }
-.rvg-empty-btn-demo:hover { background: rgba(30, 41, 59, 0.8); color: #38bdf8 !important; border-color: rgba(56, 189, 248, 0.5); }
+.rvg-empty-btn-demo:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
 .rvg-filters-toolbar { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }

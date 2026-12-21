@@ -3,33 +3,93 @@
  */
 
 import { solveDicomAffineGeometry } from "@dental/shared/radiology";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import { buildVolumeFromMultiFrameDicom, isMultiFrameDicom } from "../dicomMultiFrameLoader";
-import { decodeSliceVoxels, parseDicomSliceHeader, isEncapsulatedTransferSyntax, type DicomSliceEntry } from "../dicomSliceHeaderParser";
-import { decodeJpegLosslessSliceBuffer } from "./realDicomJpegDecoder";
+import { generateProgressiveLodVolume } from "../dicomProgressiveLod";
+import {
+	decodeSliceVoxels,
+	DICOM_TRANSFER_SYNTAX,
+	isEncapsulatedTransferSyntax,
+	parseDicomSliceHeader,
+	type DicomSliceEntry,
+} from "../dicomSliceHeaderParser";
+import {
+	decodeDicomSlicePixelData,
+	decodeDicomSlicePixelDataAsync,
+	DicomTransferSyntaxError,
+	maybeInflateDeflatedDicomPart10,
+} from "./dicomTransferSyntaxCodec";
 import { organizeAndFilterDicomSlices } from "./realDicomSliceOrganizer";
-import { uploadSliceTo3dTexture, yieldToEventLoop, type DicomVolumeIngestionOptions } from "./realDicomTypes";
+import {
+	throwIfDicomAborted,
+	uploadSliceTo3dTexture,
+	yieldToEventLoop,
+	type DicomVolumeIngestionOptions,
+} from "./realDicomTypes";
 
-function extractRawSlice(buf: ArrayBuffer, offset: number, count: number, isSigned: boolean, uid?: string): Int16Array | Uint16Array {
-	if ((uid && isEncapsulatedTransferSyntax(uid)) || buf.byteLength < offset + count * 2) {
-		const dec = decodeJpegLosslessSliceBuffer(buf);
-		return dec && dec.length === count ? dec : new Uint16Array(count);
+function needsAsyncWasmOrDeflate(transferSyntaxUid?: string): boolean {
+	const uid = (transferSyntaxUid ?? "").trim();
+	if (!uid) return false;
+	return (
+		uid !== DICOM_TRANSFER_SYNTAX.IMPLICIT_VR_LITTLE_ENDIAN &&
+		uid !== DICOM_TRANSFER_SYNTAX.EXPLICIT_VR_LITTLE_ENDIAN &&
+		uid !== DICOM_TRANSFER_SYNTAX.EXPLICIT_VR_BIG_ENDIAN &&
+		uid !== DICOM_TRANSFER_SYNTAX.RLE_LOSSLESS &&
+		uid !== DICOM_TRANSFER_SYNTAX.JPEG_LOSSLESS_14_FIRST_ORDER &&
+		uid !== DICOM_TRANSFER_SYNTAX.JPEG_LOSSLESS_14
+	);
+}
+
+function unwrapOrThrowSliceDecode(
+	entry: DicomSliceEntry,
+	decoded: ReturnType<typeof decodeDicomSlicePixelData>,
+): Int16Array | Uint16Array {
+	if (!decoded.ok) {
+		clientLogger.warn("[realDicomVoxelIngestion] Slice decode blocked", {
+			fileName: entry.fileName,
+			code: decoded.code,
+			transferSyntaxUid: decoded.transferSyntaxUid,
+			labelRu: decoded.labelRu,
+		});
+		throw new DicomTransferSyntaxError(decoded);
 	}
-	if (offset % 2 === 0 && buf.byteLength >= offset + count * 2) {
-		return isSigned ? new Int16Array(buf, offset, count) : new Uint16Array(buf, offset, count);
+	return decoded.pixels;
+}
+
+async function decodeValidatedSliceAsync(entry: DicomSliceEntry): Promise<Int16Array | Uint16Array> {
+	if (!entry.buffer) {
+		throw new Error(`Отсутствует буфер среза ${entry.fileName}`);
 	}
-	const copy = buf.slice(offset, offset + count * 2);
-	return isSigned ? new Int16Array(copy) : new Uint16Array(copy);
+	const params = {
+		buffer: entry.buffer,
+		rows: entry.header.rows,
+		cols: entry.header.cols,
+		bitsAllocated: entry.header.bitsAllocated,
+		pixelRepresentation: entry.header.pixelRepresentation,
+		pixelDataByteOffset: entry.header.pixelDataByteOffset,
+		pixelDataByteLength: entry.header.pixelDataByteLength,
+		transferSyntaxUid: entry.header.transferSyntaxUid,
+	};
+	if (!needsAsyncWasmOrDeflate(entry.header.transferSyntaxUid)) {
+		return unwrapOrThrowSliceDecode(entry, decodeDicomSlicePixelData(params));
+	}
+	const decoded = await decodeDicomSlicePixelDataAsync(params);
+	return unwrapOrThrowSliceDecode(entry, decoded);
 }
 
 export async function buildVolumeFromDicomBuffers(
 	items: Array<{ buffer: ArrayBuffer; fileName?: string | undefined }>,
 	options?: ((percent: number, message: string) => void) | DicomVolumeIngestionOptions,
 ): Promise<CbctVoxelVolume> {
-	if (!items || items.length === 0) throw new Error("Не передано ни одного буфера DICOM");
+	if (!items || items.length === 0) throw new Error("Не передано ни одного файла исследования");
 	const onProgress = typeof options === "function" ? options : options?.onProgress;
 	const onSliceDecoded = typeof options === "object" ? options?.onSliceDecoded : undefined;
+	const onProgressiveVolumeReady = typeof options === "object" ? options?.onProgressiveVolumeReady : undefined;
+	const enableProgressiveLOD = typeof options === "object" ? Boolean(options?.enableProgressiveLOD) : false;
 	const gpuTarget = typeof options === "object" ? options?.gpuUploadTarget : undefined;
+	const signal = typeof options === "object" ? options?.signal : undefined;
+	throwIfDicomAborted(signal);
 	const firstItem = items[0];
 	if (items.length === 1 && firstItem && isMultiFrameDicom(firstItem.buffer)) return buildVolumeFromMultiFrameDicom(firstItem.buffer, options);
 	const multiFrameCandidates = items.filter((it) => isMultiFrameDicom(it.buffer));
@@ -38,22 +98,39 @@ export async function buildVolumeFromDicomBuffers(
 		return buildVolumeFromMultiFrameDicom(primaryMf.buffer, options);
 	}
 
-	onProgress?.(5, `Чтение заголовков ${items.length} срезов КЛКТ...`);
+	onProgress?.(5, `Читаем заголовки: 0 из ${items.length} · 5%`);
 	const rawEntries: DicomSliceEntry[] = [];
+	let lastYieldMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 	for (let i = 0; i < items.length; i++) {
+		throwIfDicomAborted(signal);
 		const item = items[i];
 		if (!item) continue;
-		const buf = item.buffer;
-		rawEntries.push({ header: parseDicomSliceHeader(buf), buffer: buf, fileName: item.fileName || `slice_${i}.dcm` });
-		if (i % 15 === 0 || i === items.length - 1) {
-			onProgress?.(5 + Math.round((i / items.length) * 35), `Прочитано ${i + 1} из ${items.length}...`);
-			await yieldToEventLoop();
+		let buf = item.buffer;
+		let header = parseDicomSliceHeader(buf);
+		if (header.transferSyntaxUid === DICOM_TRANSFER_SYNTAX.DEFLATED_EXPLICIT_VR_LITTLE_ENDIAN) {
+			const inflated = await maybeInflateDeflatedDicomPart10(buf);
+			if (inflated.failure) {
+				throw new DicomTransferSyntaxError(inflated.failure);
+			}
+			buf = inflated.buffer;
+			header = parseDicomSliceHeader(buf);
+		}
+		rawEntries.push({ header, buffer: buf, fileName: item.fileName || `slice_${i}.dcm` });
+		const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+		if (nowMs - lastYieldMs >= 16 || i === items.length - 1) {
+			const pct = 5 + Math.round(((i + 1) / items.length) * 35);
+			onProgress?.(pct, `Читаем заголовки: ${i + 1} из ${items.length} · ${pct}%`);
+			if (nowMs - lastYieldMs >= 16) {
+				lastYieldMs = nowMs;
+				await yieldToEventLoop();
+			}
 		}
 	}
 
+	throwIfDicomAborted(signal);
 	const { validSlices, computedSpacingZ } = organizeAndFilterDicomSlices(rawEntries);
 	const refSlice = validSlices[0];
-	if (!refSlice) throw new Error("Не найдено валидных срезов DICOM");
+	if (!refSlice) throw new Error("Не найдено валидных срезов КЛКТ");
 	const ref = refSlice.header;
 	const width = ref.cols; const height = ref.rows; const depth = validSlices.length;
 	const sliceVoxelCount = width * height; const voxelData = new Int16Array(sliceVoxelCount * depth);
@@ -67,23 +144,70 @@ export async function buildVolumeFromDicomBuffers(
 	const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
 	const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
 
+	if (
+		enableProgressiveLOD &&
+		onProgressiveVolumeReady &&
+		depth >= 4 &&
+		!isEncapsulatedTransferSyntax(ref.transferSyntaxUid ?? "")
+	) {
+		try {
+			const preview = generateProgressiveLodVolume(validSlices, ref, computedSpacingZ, flipX, flipY);
+			onProgressiveVolumeReady(preview);
+		} catch (lodErr: unknown) {
+			clientLogger.warn("[realDicomVoxelIngestion] Progressive LOD preview failed", lodErr, {
+				module: "realDicomVoxelIngestion",
+			});
+		}
+	}
+
+	lastYieldMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 	for (let z = 0; z < depth; z++) {
+		throwIfDicomAborted(signal);
 		const entry = validSlices[z];
 		if (!entry || !entry.buffer) continue;
 		const baseIdx = z * sliceVoxelCount;
-		const rawSlice = extractRawSlice(entry.buffer, entry.header.pixelDataByteOffset, sliceVoxelCount, isSigned, entry.header.transferSyntaxUid);
+		const rawSlice = await decodeValidatedSliceAsync(entry);
+		const sliceHeader = entry.header;
+		const sliceBitsStored = sliceHeader.bitsStored || bitsStored;
+		const sliceIsSigned = sliceHeader.pixelRepresentation === 1;
+		const sliceSlope = sliceHeader.rescaleSlope || slope;
+		const sliceIntercept = sliceHeader.rescaleIntercept ?? intercept;
+		const sliceIsLinearInt = sliceSlope === 1.0 && Number.isInteger(sliceIntercept);
+		const sliceMask = sliceBitsStored < 16 ? (1 << sliceBitsStored) - 1 : 0xffff;
+		const sliceSignBit = sliceBitsStored < 16 ? 1 << (sliceBitsStored - 1) : 0x8000;
+		const sliceSignExt = sliceBitsStored < 16 ? 1 << sliceBitsStored : 0x10000;
 		const { minHU: localMin, maxHU: localMax } = decodeSliceVoxels({
-			rawSlice, voxelData, baseIdx, sliceVoxelCount, width, height, bitsStored, isSigned,
-			isLinearInteger, intIntercept, slope, intercept, mask, signBit, signExt, flipX, flipY,
+			rawSlice,
+			voxelData,
+			baseIdx,
+			sliceVoxelCount,
+			width,
+			height,
+			bitsStored: sliceBitsStored,
+			isSigned: sliceIsSigned,
+			isLinearInteger: sliceIsLinearInt,
+			intIntercept: sliceIntercept | 0,
+			slope: sliceSlope,
+			intercept: sliceIntercept,
+			mask: sliceMask,
+			signBit: sliceSignBit,
+			signExt: sliceSignExt,
+			flipX,
+			flipY,
 		});
 		if (localMin < minVoxelHU) minVoxelHU = localMin;
 		if (localMax > maxVoxelHU) maxVoxelHU = localMax;
 		if (gpuTarget?.gl && gpuTarget.texture) uploadSliceTo3dTexture(gpuTarget.gl, z, width, height, voxelData.subarray(baseIdx, baseIdx + sliceVoxelCount));
 		onSliceDecoded?.(z, depth, voxelData.subarray(baseIdx, baseIdx + sliceVoxelCount));
 		entry.buffer = null;
-		if (z % 15 === 0 || z === depth - 1) {
-			onProgress?.(45 + Math.round((z / depth) * 50), `Копирование слоя ${z + 1}/${depth} в VRAM...`);
-			await yieldToEventLoop();
+		const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+		if (nowMs - lastYieldMs >= 16 || z === depth - 1) {
+			const pct = 45 + Math.round(((z + 1) / depth) * 50);
+			onProgress?.(pct, `Собираем 3D-объём: ${z + 1} из ${depth} · ${pct}%`);
+			if (nowMs - lastYieldMs >= 16) {
+				lastYieldMs = nowMs;
+				await yieldToEventLoop();
+			}
 		}
 	}
 
@@ -110,6 +234,8 @@ export async function buildVolumeFromDicomBuffers(
 		physicalSizeMm: { x: pw, y: ph, z: pd },
 		data: voxelData, minHU: minVoxelHU, maxHU: maxVoxelHU,
 		rescaleSlope: ref.rescaleSlope, rescaleIntercept: ref.rescaleIntercept,
+		bitsStored: ref.bitsStored > 0 && ref.bitsStored <= 32 ? ref.bitsStored : undefined,
+		bitsAllocated: ref.bitsAllocated > 0 && ref.bitsAllocated <= 32 ? ref.bitsAllocated : undefined,
 		defaultWindowWidth: ref.windowWidth > 0 ? ref.windowWidth : 4400,
 		defaultWindowLevel: ref.windowCenter !== 0 ? ref.windowCenter : 1300,
 		imageOrientationPatient: ref.imageOrientationPatient,

@@ -163,7 +163,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
                 onSendMessage();
               }
             }}
-            placeholder="Запрос или диктовка..."
+            placeholder="Запрос или голос"
             aria-label="Запрос ассистенту"
             containerClassName="flex-1 min-w-0"
             className="copilot-text-input h-11 min-h-[44px] rounded-xl text-xs"
@@ -172,12 +172,15 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
           <DenteButton
             type="button"
             variant="primary"
-            size="lg"
+            size="md"
             onClick={() => onSendMessage()}
-            className="copilot-icon-btn w-11 px-0 shadow-sm shrink-0"
+            className="dente-btn-primary copilot-send-btn h-9 px-3.5 max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent shrink-0"
+            data-testid="assistant-send-btn"
             aria-label="Отправить запрос"
-            leftIcon={<Send size={16} />}
-          />
+            leftIcon={<Send size={15} className="text-white shrink-0" />}
+          >
+            Отправить
+          </DenteButton>
         </div>
       </div>
     </>

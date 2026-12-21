@@ -207,7 +207,7 @@ export function useHotFolderEmrDispatcher({
 			);
 		} else {
 			showToast(
-				`Снимок (${activeItem.filename}) успешно прикреплен к медицинской карте пациента ${patientName}!`,
+				`Снимок (${activeItem.filename}) прикрепили к медкарте пациента ${patientName}`,
 				"success",
 			);
 		}

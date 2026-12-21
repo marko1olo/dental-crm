@@ -28,10 +28,48 @@ export const DICOM_TRANSFER_SYNTAX = {
   JPEG_LOSSLESS_14: "1.2.840.10008.1.2.4.57",
   JPEG_LOSSLESS_14_FIRST_ORDER: "1.2.840.10008.1.2.4.70",
   JPEG_LS_LOSSLESS: "1.2.840.10008.1.2.4.80",
+  JPEG_LS_NEAR_LOSSLESS: "1.2.840.10008.1.2.4.81",
   JPEG_2000_LOSSLESS_ONLY: "1.2.840.10008.1.2.4.90",
   JPEG_2000: "1.2.840.10008.1.2.4.91",
+  HTJ2K_LOSSLESS: "1.2.840.10008.1.2.4.201",
+  HTJ2K_LOSSLESS_RPCL: "1.2.840.10008.1.2.4.202",
+  HTJ2K: "1.2.840.10008.1.2.4.203",
   RLE_LOSSLESS: "1.2.840.10008.1.2.5",
 } as const;
+
+export function findDicomMetaEndOffset(buffer: ArrayBuffer): number | null {
+  if (buffer.byteLength < 140) return null;
+  const u8 = new Uint8Array(buffer);
+  if (u8[128] !== 0x44 || u8[129] !== 0x49 || u8[130] !== 0x43 || u8[131] !== 0x4d) {
+    return null;
+  }
+  const view = new DataView(buffer);
+  let cursor = 132;
+  let sawGroup0002 = false;
+  while (cursor + 8 <= buffer.byteLength) {
+    const group = view.getUint16(cursor, true);
+    if (group !== 0x0002) {
+      return sawGroup0002 ? cursor : null;
+    }
+    sawGroup0002 = true;
+    const c0 = view.getUint8(cursor + 4);
+    const c1 = view.getUint8(cursor + 5);
+    const vr = String.fromCharCode(c0, c1);
+    const isLong =
+      vr === "OB" || vr === "OW" || vr === "OF" || vr === "OD" || vr === "OL" ||
+      vr === "OV" || vr === "SV" || vr === "UV" || vr === "SQ" || vr === "UC" ||
+      vr === "UR" || vr === "UT" || vr === "UN";
+    if (isLong) {
+      if (cursor + 12 > buffer.byteLength) return null;
+      const len = view.getUint32(cursor + 8, true);
+      cursor += 12 + len;
+    } else {
+      const len = view.getUint16(cursor + 6, true);
+      cursor += 8 + len;
+    }
+  }
+  return sawGroup0002 ? cursor : null;
+}
 
 export function isValidTransferSyntax(syntaxUid: string): boolean {
   const validValues: readonly string[] = Object.values(DICOM_TRANSFER_SYNTAX);
@@ -391,19 +429,19 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
       }
     } else if (group === 0x0028 && element === 0x0010) {
       // Rows
-      rows = view.getUint16(tagValOff, true);
+      if (tagValOff + 2 <= byteLength) rows = view.getUint16(tagValOff, true);
     } else if (group === 0x0028 && element === 0x0011) {
       // Cols
-      cols = view.getUint16(tagValOff, true);
+      if (tagValOff + 2 <= byteLength) cols = view.getUint16(tagValOff, true);
     } else if (group === 0x0028 && element === 0x0100) {
       // BitsAllocated
-      bitsAllocated = view.getUint16(tagValOff, true);
+      if (tagValOff + 2 <= byteLength) bitsAllocated = view.getUint16(tagValOff, true);
     } else if (group === 0x0028 && element === 0x0101) {
       // BitsStored
-      bitsStored = view.getUint16(tagValOff, true);
+      if (tagValOff + 2 <= byteLength) bitsStored = view.getUint16(tagValOff, true);
     } else if (group === 0x0028 && element === 0x0103) {
       // PixelRepresentation
-      pixelRepresentation = view.getUint16(tagValOff, true);
+      if (tagValOff + 2 <= byteLength) pixelRepresentation = view.getUint16(tagValOff, true);
     } else if (group === 0x0028 && element === 0x0030) {
       // PixelSpacing
       if (tagLen > 0 && tagValOff + tagLen <= byteLength) {
@@ -472,7 +510,14 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
 
   const bytesPerPixel = bitsAllocated === 8 ? 1 : 2;
   const expectedRawBytes = rows * cols * bytesPerPixel * numberOfFrames;
-  if (pixelDataOffset === -1 || pixelDataOffset + expectedRawBytes > byteLength) {
+  const isEncapsulated =
+    typeof transferSyntaxUid === "string" && isEncapsulatedTransferSyntax(transferSyntaxUid);
+  if (isEncapsulated && pixelDataOffset !== -1) {
+    pixelDataLength =
+      pixelDataLength === 0xffffffff || pixelDataOffset + pixelDataLength > byteLength
+        ? Math.max(0, byteLength - pixelDataOffset)
+        : pixelDataLength;
+  } else if (pixelDataOffset === -1 || pixelDataOffset + expectedRawBytes > byteLength) {
     if (byteLength >= expectedRawBytes) {
       pixelDataOffset = byteLength - expectedRawBytes;
       pixelDataLength = expectedRawBytes;

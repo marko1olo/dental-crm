@@ -97,34 +97,19 @@ export const DirectRvgProjectionSelector: React.FC<DirectRvgProjectionSelectorPr
 				</div>
 			</div>
 
-			{/* 3. Sensor Auto-Trigger Telemetry Status Banner (Friction-Killer Law) */}
-			{isDetected ? (
+			{/* 3. Sensor readiness note (shown only when connected — no 3x duplicate of disconnected status) */}
+			{isDetected && (
 				<div
-					className="flex items-center gap-2 p-2 rounded-lg bg-teal-500/10 border border-teal-500/25 text-teal-700 dark:text-teal-300"
+					className="flex items-center gap-2 p-2 rounded-lg bg-teal-500/10 border border-teal-500/25 text-teal-200"
 					data-testid="rvg-auto-trigger-status"
 				>
-					<Activity className="w-4 h-4 text-teal-500 dark:text-teal-400 shrink-0" />
-					<div className="min-w-0 flex-1 flex items-center justify-between">
-						<span className="text-xs font-semibold">
-							Датчик подключен · Ожидание снимка
+					<Activity className="w-4 h-4 text-teal-400 shrink-0" />
+					<div className="min-w-0 flex-1 flex items-center justify-between gap-2">
+						<span className="text-xs font-medium truncate">
+							Ожидание снимка из папки приёма
 						</span>
-						<span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-600 dark:text-teal-300 font-mono font-bold">
-							АВТОПОДЖИГ
-						</span>
-					</div>
-				</div>
-			) : (
-				<div
-					className="flex items-center gap-2 p-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300"
-					data-testid="rvg-auto-trigger-status"
-				>
-					<Activity className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
-					<div className="min-w-0 flex-1 flex items-center justify-between">
-						<span className="text-xs font-semibold">
-							Датчик не обнаружен · Ожидание USB
-						</span>
-						<span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 font-mono font-bold">
-							ОФЛАЙН
+						<span className="text-[11px] px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-200 font-semibold shrink-0">
+							Готов
 						</span>
 					</div>
 				</div>

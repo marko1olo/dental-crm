@@ -19,15 +19,15 @@ export function usePrescriptionContextStrings(
 		clinicPhone,
 		clinicOgrn,
 		clinicInn,
-		medicalLicenseNumber = "ЛО41-01137-77/00368421",
+		medicalLicenseNumber = "",
 	} = props;
 
 	return {
 		patientName: patient?.fullName || patientNameProp || "",
 		patientBirth: patient?.birthDate || "",
 		patientCard: patient?.medicalCardNumber || patient?.cardNumber || "",
-		docName: doctorName || "Лечащий врач",
-		docSpecialty: doctorSpecialty || "Врач-стоматолог",
+		docName: doctorName || "",
+		docSpecialty: doctorSpecialty || "",
 		docSnils: doctorSnils || "",
 		clinic: clinicName || "Стоматологическая клиника",
 		address: clinicAddress || "",

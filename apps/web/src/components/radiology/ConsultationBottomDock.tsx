@@ -112,7 +112,7 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 							className="flex flex-col items-center justify-center w-full h-full text-slate-500 text-[11px] gap-1 px-4 text-center"
 						>
 							<Scan size={18} className="text-slate-600 mb-0.5" />
-							<span>Снимков визиографа по данному пациенту не найдено</span>
+							<span>Снимков визиографа у этого пациента пока нет</span>
 							<span className="text-[10px] text-slate-600">
 								Загрузите снимок или захватите кадр с датчика визиографа
 							</span>

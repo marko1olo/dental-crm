@@ -32,6 +32,12 @@ import {
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	hasAlternateCbctVolumeFile,
+	loadAlternateCbctVolumeFromFiles,
+} from "./cbctAltVolumeLoader";
+import { Nifti1IoError } from "./cbctNiftiIo";
+import { VolumeMetaNrrdError } from "./cbctMetaNrrdIo";
 
 export interface UseCbctDicomLoaderParams {
 	jawType: "mandible" | "maxilla";
@@ -52,6 +58,47 @@ function isAbortError(err: unknown): boolean {
 		return err.name === "AbortError";
 	}
 	return false;
+}
+
+const DEMO_MANIFEST_TIMEOUT_MS = 15_000;
+const DEMO_SLICE_TIMEOUT_MS = 30_000;
+
+async function fetchWithTimeout(
+	url: string,
+	outerSignal: AbortSignal,
+	timeoutMs: number,
+): Promise<Response> {
+	const timeoutCtrl = new AbortController();
+	let timedOut = false;
+	const onOuterAbort = () => {
+		if (!timeoutCtrl.signal.aborted) {
+			timeoutCtrl.abort(outerSignal.reason);
+		}
+	};
+	if (outerSignal.aborted) {
+		timeoutCtrl.abort(outerSignal.reason);
+	} else {
+		outerSignal.addEventListener("abort", onOuterAbort, { once: true });
+	}
+	const timerId = setTimeout(() => {
+		timedOut = true;
+		const timeoutErr = new Error("Request timeout while loading CBCT study");
+		timeoutErr.name = "TimeoutError";
+		timeoutCtrl.abort(timeoutErr);
+	}, timeoutMs);
+	try {
+		return await fetch(url, { signal: timeoutCtrl.signal });
+	} catch (err: unknown) {
+		if (timedOut && !outerSignal.aborted) {
+			const timeoutErr = new Error("Request timeout while loading CBCT study");
+			timeoutErr.name = "TimeoutError";
+			throw timeoutErr;
+		}
+		throw err;
+	} finally {
+		clearTimeout(timerId);
+		outerSignal.removeEventListener("abort", onOuterAbort);
+	}
 }
 
 /** Formats any CBCT/DICOM load error into calm clinical Russian without raw dev tokens. */
@@ -208,9 +255,52 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					clientLogger.warn("[useCbctDicomLoader] Archive CBCT load failed", err, { module: "useCbctDicomLoader" });
 					const errMsg = formatCbctLoadErrorRu(err);
 					setDicomLoadError(errMsg);
-					showToast(errMsg, "error");
 				}
 				return;
+			}
+
+			if (hasAlternateCbctVolumeFile(fileArray)) {
+				setDicomLoadingStatus("Читаем 3D-объём исследования…");
+				setDicomProgress(15);
+				try {
+					const altResult = await loadAlternateCbctVolumeFromFiles(fileArray, {
+						id: `cbct-alt-${currentLoadId}`,
+						patientName: resolvedPatientName,
+						signal,
+					});
+					if (!altResult.handled) {
+						setDicomLoadingStatus(null);
+						setDicomProgress(0);
+					} else {
+						if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
+						const vol = altResult.volume;
+						setVolume(vol);
+						setLoadedSliceCount(vol.dimensions.depth);
+						setPatientDisplayName(resolvedPatientName);
+						const wlAlt = calibrateWlFromVolumeData(vol.data, vol.defaultWindowWidth ?? 2600, vol.defaultWindowLevel ?? 720);
+						setWindowWidth(wlAlt.windowWidth);
+						setWindowLevel(wlAlt.windowLevel);
+						alignArchAndCrosshair(vol);
+						setDicomLoadingStatus(null);
+						setDicomProgress(100);
+						showToast(`Исследование загружено (${altResult.formatLabel}): ${vol.dimensions.depth} срезов`, "success");
+						return;
+					}
+				} catch (err: unknown) {
+					if (currentLoadId !== activeLoadIdRef.current) return;
+					setDicomLoadingStatus(null);
+					setDicomProgress(0);
+					if (signal.aborted || isAbortError(err)) return;
+					clientLogger.warn("[useCbctDicomLoader] Alternate 3D volume load failed", err, {
+						module: "useCbctDicomLoader",
+					});
+					const errMsg =
+						err instanceof Nifti1IoError || err instanceof VolumeMetaNrrdError
+							? err.message
+							: formatCbctLoadErrorRu(err);
+					setDicomLoadError(errMsg);
+					return;
+				}
 			}
 
 			const dcmFiles = fileArray.filter(
@@ -220,7 +310,6 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 			if (dcmFiles.length === 0) {
 				const emptyMsg = formatInsufficientSlicesErrorRu(0, 2);
 				setDicomLoadError(emptyMsg);
-				showToast(emptyMsg, "error");
 				return;
 			}
 
@@ -259,7 +348,6 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				clientLogger.warn("[useCbctDicomLoader] Local files CBCT load failed", err, { module: "useCbctDicomLoader" });
 				const msg = formatCbctLoadErrorRu(err);
 				setDicomLoadError(msg);
-				showToast(msg, "error");
 			}
 		},
 		[alignArchAndCrosshair, beginAbortableLoad, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
@@ -307,7 +395,6 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				clientLogger.warn("[useCbctDicomLoader] Study stream CBCT load failed", err, { module: "useCbctDicomLoader" });
 				const msg = formatCbctLoadErrorRu(err);
 				setDicomLoadError(msg);
-				showToast(msg, "error");
 			}
 		},
 		[alignArchAndCrosshair, beginAbortableLoad, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],
@@ -360,7 +447,7 @@ interface DemoCbctManifest {
 			let manifest: DemoCbctManifest | null = null;
 
 			try {
-				const res = await fetch("/radiology/demo_cbct/manifest.json", { signal });
+				const res = await fetchWithTimeout("/radiology/demo_cbct/manifest.json", signal, DEMO_MANIFEST_TIMEOUT_MS);
 				if (res.ok) {
 					const data: unknown = await res.json();
 					if (
@@ -393,6 +480,10 @@ interface DemoCbctManifest {
 					}
 				}
 			} catch (err: unknown) {
+				if (signal.aborted || demoLoadId !== activeLoadIdRef.current) return;
+				if (err instanceof Error && err.name === "TimeoutError") {
+					throw err;
+				}
 				clientLogger.debug("[useCbctDicomLoader] demo manifest fetch failed, falling back to single slice", err, {
 					module: "useCbctDicomLoader",
 				});
@@ -420,7 +511,7 @@ interface DemoCbctManifest {
 					? centerSliceName
 					: `/radiology/demo_cbct/${centerSliceName}`;
 
-				const centerRes = await fetch(centerUrl, { signal });
+				const centerRes = await fetchWithTimeout(centerUrl, signal, DEMO_SLICE_TIMEOUT_MS);
 				if (!centerRes.ok) throw new Error(`Не удалось загрузить центральный срез: ${centerRes.statusText}`);
 				const centerBuf = await centerRes.arrayBuffer();
 
@@ -502,6 +593,8 @@ interface DemoCbctManifest {
 					maxHU: centerStats.maxHU,
 					rescaleSlope: centerHeader.rescaleSlope,
 					rescaleIntercept: centerHeader.rescaleIntercept,
+					bitsStored,
+					bitsAllocated: centerHeader.bitsAllocated > 0 && centerHeader.bitsAllocated <= 32 ? centerHeader.bitsAllocated : undefined,
 					defaultWindowWidth: 4400,
 					defaultWindowLevel: 1300,
 					isProgressivePreview: true,
@@ -773,7 +866,7 @@ interface DemoCbctManifest {
 			if (demoLoadId !== activeLoadIdRef.current) return;
 			setDicomLoadingStatus("Загружаем резервный снимок КЛКТ…");
 			setDicomProgress(20);
-			const fallbackRes = await fetch("/radiology/kavo_op300_cbct_slice.dcm", { signal });
+			const fallbackRes = await fetchWithTimeout("/radiology/kavo_op300_cbct_slice.dcm", signal, DEMO_SLICE_TIMEOUT_MS);
 			if (demoLoadId !== activeLoadIdRef.current) return;
 			if (!fallbackRes.ok) {
 				throw new Error(`Не удалось загрузить демо-файл: ${fallbackRes.statusText}`);
@@ -791,7 +884,6 @@ interface DemoCbctManifest {
 			clientLogger.warn("[useCbctDicomLoader] Demo CBCT load failed", err, { module: "useCbctDicomLoader" });
 			const msg = formatCbctLoadErrorRu(err);
 			setDicomLoadError(msg);
-			showToast(msg, "error");
 		}
 	}, [
 		alignArchAndCrosshair,
@@ -926,7 +1018,6 @@ interface DemoCbctManifest {
 				clientLogger.warn("[useCbctDicomLoader] Image IDs CBCT load failed", err, { module: "useCbctDicomLoader" });
 				const msg = formatCbctLoadErrorRu(err);
 				setDicomLoadError(msg);
-				showToast(msg, "error");
 			}
 		},
 		[alignArchAndCrosshair, beginAbortableLoad, handleProgressiveVolumeReady, resolvedPatientName, setLoadedSliceCount, setPatientDisplayName, setVolume, setWindowLevel, setWindowWidth],

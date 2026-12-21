@@ -248,6 +248,163 @@ async function applyTheme(page, theme) {
 	await wait(350);
 }
 
+async function waitForTargetContentReady(page, target, vp) {
+	if (target.id === "073") {
+		try {
+			await page.waitForFunction(
+				(isMobile) => {
+					const modal = document.querySelector('[data-testid="cbct-studio-modal"]');
+					if (!modal) return false;
+					if (/Загрузка рабочего экрана/i.test(document.body?.innerText || "")) return false;
+					if (modal.querySelector('[data-testid="cbct-empty-volume-dropzone"]')) {
+						return true;
+					}
+					if (modal.getAttribute("data-volume-ready") !== "true") return false;
+					const text = modal.innerText || "";
+					if (/Читаем данные исследования|Дозагружаем объём|Ожидаем 3D-объём|Загрузка рабочего экрана/i.test(text)) {
+						return false;
+					}
+					const canvases = Array.from(modal.querySelectorAll("canvas")).filter((c) => {
+						const st = window.getComputedStyle(c);
+						if (st.display === "none" || st.visibility === "hidden") return false;
+						const r = c.getBoundingClientRect();
+						return r.width > 80 && r.height > 80 && c.width > 80 && c.height > 80;
+					});
+					let painted = 0;
+					for (const canvas of canvases) {
+						try {
+							const ctx2d = canvas.getContext("2d");
+							if (ctx2d) {
+								const data = ctx2d.getImageData(0, 0, canvas.width, canvas.height).data;
+								const step = Math.max(4, Math.floor((canvas.width * canvas.height) / 600)) * 4;
+								let hits = 0;
+								for (let i = 0; i < data.length; i += step) {
+									if ((data[i + 3] ?? 0) > 16 && Math.max(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > 16) {
+										hits++;
+										if (hits >= 4) break;
+									}
+								}
+								if (hits >= 4) painted++;
+							} else {
+								const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+								if (gl) {
+									const px = new Uint8Array(4);
+									let hits = 0;
+									for (let fy = 0.25; fy <= 0.76 && hits < 3; fy += 0.25) {
+										for (let fx = 0.25; fx <= 0.76 && hits < 3; fx += 0.25) {
+											gl.readPixels(Math.floor(canvas.width * fx), Math.floor(canvas.height * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+											if ((px[3] ?? 0) > 16 && Math.max(px[0] ?? 0, px[1] ?? 0, px[2] ?? 0) > 16) hits++;
+										}
+									}
+									if (hits >= 1) painted++;
+								}
+							}
+						} catch {
+							// Skip unreadable canvas
+						}
+					}
+					return painted >= (isMobile ? 1 : 3);
+				},
+				vp.mobile,
+				{ timeout: 40000, polling: 250 },
+			);
+			await wait(500);
+		} catch (err) {
+			process.stderr.write(`[WARN] CBCT 312/312 readiness wait timed out for 073 (${vp.mobile ? "mobile" : "desktop"}): ${err?.message || err}\n`);
+		}
+		return;
+	}
+
+	if (target.id === "006") {
+		try {
+			await page.waitForFunction(
+				() => {
+					const btn = document.querySelector('[data-testid="btn-open-cashbox-payment-modal"]');
+					if (!btn) return false;
+					const st = window.getComputedStyle(btn);
+					if (st.display === "none" || st.visibility === "hidden") return false;
+					const r = btn.getBoundingClientRect();
+					if (r.width <= 0 || r.height <= 0) return false;
+					const visiblePulse = Array.from(document.querySelectorAll(".animate-pulse")).some((el) => {
+						const es = window.getComputedStyle(el);
+						if (es.display === "none" || es.visibility === "hidden") return false;
+						const er = el.getBoundingClientRect();
+						return er.width > 80 && er.height > 20;
+					});
+					return !visiblePulse;
+				},
+				null,
+				{ timeout: 20000, polling: 200 },
+			);
+			await wait(300);
+		} catch (err) {
+			process.stderr.write(`[WARN] Finance readiness wait timed out for 006: ${err?.message || err}\n`);
+		}
+		return;
+	}
+
+	if (target.id === "050") {
+		try {
+			await page.waitForFunction(
+				() => {
+					const modal = document.querySelector('[data-testid="prescription-modal"]');
+					if (!modal) return false;
+					const st = window.getComputedStyle(modal);
+					return st.visibility !== "hidden" && Number.parseFloat(st.opacity || "1") >= 0.99;
+				},
+				null,
+				{ timeout: 10000, polling: 100 },
+			);
+			await wait(250);
+		} catch (err) {
+			process.stderr.write(`[WARN] Prescription modal settle wait timed out for 050: ${err?.message || err}\n`);
+		}
+		return;
+	}
+
+	const isSettingsTarget = target.domain === "settings" || (target.id >= "015" && target.id <= "020");
+	const isImagingTarget = target.id === "009";
+	if (isSettingsTarget || isImagingTarget) {
+		const rootSel = isSettingsTarget
+			? ".workspace.view-settings, .settings-zone, [data-testid='settings-view']"
+			: ".workspace.view-imaging, .imaging-panel";
+		try {
+			await page.waitForFunction(
+				({ sel, checkImaging, checkBranches }) => {
+					const container = document.querySelector(sel);
+					if (!container) return false;
+					if (container.querySelector('[data-testid="clinical-view-skeleton"]')) return false;
+					const txt = (container.innerText || "").trim();
+					if (/Загружаем раздел/i.test(txt)) return false;
+					if (checkBranches && /Загружаем филиалы|Загрузка филиалов/i.test(txt)) return false;
+					const visiblePulse = Array.from(container.querySelectorAll(".animate-pulse")).some((el) => {
+						const st = window.getComputedStyle(el);
+						if (st.display === "none" || st.visibility === "hidden") return false;
+						const r = el.getBoundingClientRect();
+						return r.width > 80 && r.height > 20;
+					});
+					if (visiblePulse) return false;
+					if (checkImaging) {
+						const hasEmpty = Boolean(container.querySelector('[data-testid="imaging-empty-workspace"]'));
+						const hasMobile = Boolean(container.querySelector('[data-testid="mobile-radiology-container"], .mobile-radiology-container'));
+						const hasUploadBtn = Array.from(container.querySelectorAll("button")).some((b) =>
+							/Загрузить снимок|Сделать снимок|Открыть снимок/i.test(b.textContent || ""),
+						);
+						if (hasEmpty || hasMobile || hasUploadBtn) return true;
+					}
+					const interactiveCount = container.querySelectorAll("input, select, textarea, button").length;
+					return interactiveCount >= 2 && txt.length >= 50;
+				},
+				{ sel: rootSel, checkImaging: isImagingTarget, checkBranches: target.id === "015" },
+				{ timeout: 20000, polling: 200 },
+			);
+			await wait(300);
+		} catch (err) {
+			process.stderr.write(`[WARN] Lazy view content wait timed out for ${target.id}: ${err?.message || err}\n`);
+		}
+	}
+}
+
 async function runTrigger(page, trigger) {
 	if (!trigger) return;
 	if (trigger.type === "hotkey") {
@@ -498,29 +655,37 @@ async function main() {
 
 							const url = buildTargetUrl(target, auth);
 							await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
-							await page.waitForFunction(() => {
-								const boot = document.querySelector(".boot-state, .boot-screen, .app-loading-state");
-								const visibleBoot = boot && window.getComputedStyle(boot).display !== "none";
+							const hydrationCheck = () => {
+								const boot = document.querySelector(".boot-state, .boot-screen, .app-loading-state, [data-testid='app-boot-splash']");
+								const visibleBoot = boot && window.getComputedStyle(boot).display !== "none" && window.getComputedStyle(boot).visibility !== "hidden";
+								if (visibleBoot) return false;
 								const content = document.querySelector("section.workspace, main, [role='dialog'], .auth-hub-card");
 								if (!content) return false;
 								const txt = (content.innerText || "").trim();
-								return !visibleBoot && txt.length > 15 && !/(Загрузка системы|Загрузка клинического|Загрузка рабочего места|Подготовка модулей|Открытие модуля|Сервер отвечает дольше обычного)/i.test(txt);
-							}, null, { timeout: 22000 }).catch((err) => {
+								return txt.length > 15 && !/(Загрузка системы|Загрузка клинического|Загрузка рабочего места|Загрузка рабочей смены|Загрузка рабочего экрана|Загружаем раздел|Подготовка рабочего места|Подготовка модулей|Открытие модуля|Сервер отвечает дольше обычного)/i.test(txt);
+							};
+							try {
+								await page.waitForFunction(hydrationCheck, null, { timeout: 35000 });
+							} catch (err) {
+								if (attempt < 2) {
+									throw new Error(`Hydration timeout (splash still visible): ${err?.message || err}`);
+								}
 								console.warn(`[capture] Hydration wait fallback for ${target.id} (${vpKey}/${theme}): ${err?.message || err}`);
-							});
+							}
 							if (target.waitFor) {
 								await waitForOptionalSelector(page, target.waitFor, 3000);
 							}
 							await wait(500);
 							await applyTheme(page, theme);
 							await runTrigger(page, target.trigger);
+							await waitForTargetContentReady(page, target, vp);
 							await page.evaluate(async () => {
 								if (document.fonts?.ready) await document.fonts.ready;
 								await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 							});
 							await wait(350);
 
-							const buffer = await page.screenshot({ fullPage: false });
+							const buffer = await page.screenshot({ fullPage: false, animations: "disabled" });
 							writeFileSync(pngPath, buffer);
 
 							const md5 = crypto.createHash("md5").update(buffer).digest("hex");
@@ -580,7 +745,7 @@ async function main() {
 							captured = true;
 						} catch (err) {
 							lastErr = err;
-							const transient = /Execution context was destroyed|Timeout|net::ERR_ABORTED/i.test(String(err?.message || err));
+							const transient = /Execution context was destroyed|Timeout|Hydration timeout|net::ERR_ABORTED/i.test(String(err?.message || err));
 							if (attempt < 2 && transient) {
 								process.stderr.write(`↻ RETRY ${baseName} (attempt ${attempt}): ${err.message}\n`);
 							}

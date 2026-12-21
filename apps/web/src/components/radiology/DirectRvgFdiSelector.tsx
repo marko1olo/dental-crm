@@ -47,7 +47,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 			<div className="rvg-section-header">
 				<span className="rvg-section-header-title">
 					<Grid className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400" />
-					Зубная формула ({activeCategory === "adult" ? "FDI 11–48" : "FDI 51–85"})
+					Зубная формула ({activeCategory === "adult" ? "11–48" : "51–85"})
 				</span>
 				<span className="font-mono text-xs text-teal-600 dark:text-teal-400 font-bold px-1.5 py-0.5 rounded bg-teal-500/10 border border-teal-500/20">
 					{selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "—"}
@@ -62,7 +62,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 					size="sm"
 					onClick={() => handleCategoryChange("adult")}
 					className={`rvg-category-btn ${activeCategory === "adult" ? "active" : ""}`}
-					title="Постоянный прикус взрослого пациента (FDI 11–48)"
+					title="Постоянный прикус взрослого пациента (11–48)"
 					data-testid="rvg-category-adult"
 					leftIcon={<User className="w-3.5 h-3.5" />}
 				>
@@ -74,7 +74,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 					size="sm"
 					onClick={() => handleCategoryChange("child")}
 					className={`rvg-category-btn ${activeCategory === "child" ? "active" : ""}`}
-					title="Сменный и молочный прикус ребенка (FDI 51–85)"
+					title="Сменный и молочный прикус ребёнка (51–85)"
 					data-testid="rvg-category-child"
 					leftIcon={<Baby className="w-3.5 h-3.5" />}
 				>
@@ -162,7 +162,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 					<>
 						{/* Child Upper Jaw: Quadrant 5 | Quadrant 6 */}
 						<div className="rvg-fdi-jaw-row">
-							<div className="rvg-fdi-quadrant">
+							<div className="rvg-fdi-quadrant rvg-fdi-quadrant--child">
 								{CHILD_FDI_TEETH.quadrant5.map((tooth) => (
 									<DenteButton
 										key={tooth}
@@ -178,7 +178,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 									</DenteButton>
 								))}
 							</div>
-							<div className="rvg-fdi-quadrant">
+							<div className="rvg-fdi-quadrant rvg-fdi-quadrant--child">
 								{CHILD_FDI_TEETH.quadrant6.map((tooth) => (
 									<DenteButton
 										key={tooth}
@@ -198,7 +198,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 
 						{/* Child Lower Jaw: Quadrant 8 | Quadrant 7 */}
 						<div className="rvg-fdi-jaw-row">
-							<div className="rvg-fdi-quadrant">
+							<div className="rvg-fdi-quadrant rvg-fdi-quadrant--child">
 								{CHILD_FDI_TEETH.quadrant8.map((tooth) => (
 									<DenteButton
 										key={tooth}
@@ -214,7 +214,7 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 									</DenteButton>
 								))}
 							</div>
-							<div className="rvg-fdi-quadrant">
+							<div className="rvg-fdi-quadrant rvg-fdi-quadrant--child">
 								{CHILD_FDI_TEETH.quadrant7.map((tooth) => (
 									<DenteButton
 										key={tooth}
@@ -238,14 +238,18 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 				<div className="rvg-selected-tooth-badge min-w-0">
 					<span className="truncate">
 						{isBitewing
-							? `Интерпроксимальный (Bite-wing): зубы ${selectedTeeth.join(", ")}`
+							? `Прикусной: зубы ${selectedTeeth.join(", ")}`
 							: isMulti
 								? `Выбрано зубов: ${selectedTeeth.join(", ")}`
-								: primaryToothName}
+								: selectedTeeth.length > 0
+									? primaryToothName
+									: "Зуб не выбран"}
 					</span>
-					<span className="text-[11px] font-mono shrink-0 ml-1.5 opacity-80">
-						FDI #{primaryTooth}
-					</span>
+					{selectedTeeth.length > 0 ? (
+						<span className="text-[11px] font-mono shrink-0 ml-1.5 opacity-80">
+							№ {primaryTooth}
+						</span>
+					) : null}
 				</div>
 			</div>
 		</div>

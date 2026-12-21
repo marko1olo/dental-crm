@@ -388,4 +388,121 @@ describe("Wave V3-3D WebGL2 Shared Engine, OPFS Two-Tier Store & Collage Engines
 		assert.ok(endoHtml.includes("cbct-v33d-endo-panel"), "Endo studio mode renders Endo subpanel in right console");
 		assert.ok(endoHtml.includes("Сохранить в карту"), "Endo studio mode shows medical record CTA");
 	});
+
+	// ─── 11. Zero-phantom honesty when volume=null or activeCrossSection=null / unmeasured HU ──
+	it("6. CbctRightSidebar never renders phantom #48/#46/#36, D3, or 35 Н·см when volume is null or HU is unmeasured", async () => {
+		const { CbctRightSidebar } = await import("../mpr/CbctRightSidebar");
+		const refNull = { current: null };
+		const unmeasuredProps = {
+			isSidebarOpen: true,
+			setIsSidebarOpen: () => {},
+			mobileActiveTab: "planner",
+			activeCrossSection: null,
+			activeCrossSectionIdx: 0,
+			setActiveCrossSectionIdx: () => {},
+			crossSections: [],
+			studioMode: "implant" as const,
+			setStudioMode: () => {},
+			implantAngulationDeg: 0,
+			setImplantAngulationDeg: () => {},
+			volume: null,
+			handleToggleMaximize: () => {},
+			crossSectionBaseCanvasRef: refNull,
+			crossSectionOverlayCanvasRef: refNull,
+			handleCrossSectionMouseDown: () => {},
+			handleCrossSectionMouseMove: () => {},
+			handleCrossSectionMouseUp: () => {},
+			dragImplantPart: null,
+			hoveredImplantPart: null,
+			handleFullResetViewport: () => {},
+			maximizedViewport: null,
+			windowWidth: 2000,
+			windowLevel: 400,
+			renderViewportOverlays: () => null,
+			sampledVoxelHU: 0,
+			handleSelectTooth: () => {},
+			implant3DWorld: null,
+			nerveAuditResult: {
+				isDangerous: false,
+				isWarning: false,
+				netClearanceToCanalWallMm: 0,
+				clinicalMessageRu: "Канал не размечен",
+			},
+			huSamplingResult: {
+				coronalCrestalHU: 0,
+				trabecularCoreHU: 0,
+				apicalBaseHU: 0,
+				overallMeanHU: 0,
+				status: "unmeasured" as const,
+			},
+			currentImplantSpec: {
+				id: "uni-40-10",
+				brand: "osstem" as const,
+				brandName: "Универсальный",
+				lineName: "Стандарт",
+				diameterMm: 4.0,
+				apexDiameterMm: 3.4,
+				lengthMm: 10.0,
+				platformDiameterMm: 4.0,
+				articleNumber: "UNI-4010",
+				priceKopecks: 1500000,
+			},
+			nervePoints: [],
+			setNervePoints: () => {},
+			nerveTotalLengthMm: 0,
+			selectedNerveNodeIdx: null,
+			setSelectedNerveNodeIdx: () => {},
+			displayBoneClass: "—",
+			displayMeanHU: null,
+			displayTorque: "—",
+			displayNerveClearanceMm: null,
+			displayDrillingProtocol: "Плотность не измерялась (загрузите КЛКТ)",
+			selectedBrand: "osstem" as const,
+			setSelectedBrand: () => {},
+			selectedDiameterMm: 4.0,
+			setSelectedDiameterMm: () => {},
+			selectedLengthMm: 10.0,
+			setSelectedLengthMm: () => {},
+			implantEntryXOffsetMm: 0,
+			setImplantEntryXOffsetMm: () => {},
+			setImplantEntryDepthMm: () => {},
+			interpolatedNerve3DCount: 0,
+			handleExportToEmr: () => {},
+			handleExportPdfReport: () => {},
+			handleExportToPlan: () => {},
+			handleExportToSchedule: () => {},
+			handleExportToFinance: () => {},
+		};
+		const stripComments = (s: string) => s.replace(/<!--.*?-->/g, "");
+		const stripSelectOptions = (s: string) => s.replace(/<option[\s\S]*?<\/option>/g, "");
+		const implantHtml = stripSelectOptions(stripComments(renderToString(React.createElement(CbctRightSidebar, unmeasuredProps))));
+		assert.ok(implantHtml.includes("Зуб не выбран"));
+		assert.ok(implantHtml.includes("Плотность не измерялась"));
+		for (const phantom of ["#48", "#46", "#36", "D3", "35 Н·см", "480 HU"]) {
+			assert.equal(implantHtml.includes(phantom), false, `Implant sidebar leaked phantom "${phantom}" without volume/HU`);
+		}
+
+		const endoHtml = stripSelectOptions(stripComments(renderToString(React.createElement(CbctRightSidebar, { ...unmeasuredProps, studioMode: "endo" }))));
+		assert.ok(endoHtml.includes("Не выбран"));
+		for (const phantom of ["#48", "#46", "#36", "D3", "35 Н·см"]) {
+			assert.equal(endoHtml.includes(phantom), false, `Endo sidebar leaked phantom "${phantom}" without volume/tooth`);
+		}
+
+		const { CbctMprImplantStudioModal } = await import("../CbctMprImplantStudioModal");
+		const modalHtml = stripComments(
+			renderToString(
+				React.createElement(CbctMprImplantStudioModal, {
+					isOpen: true,
+					onClose: () => {},
+					initialVolume: null,
+					initialStudioMode: "implant",
+					initialSidebarOpen: false,
+				}),
+			),
+		);
+		assert.equal(modalHtml.includes('data-testid="cbct-mobile-bottom-bar"'), false, "Mobile bottom bar must be hidden when volume is null");
+		for (const phantom of ["#48", "#46", "#36", "D3 ·", "35 Н·см", "Ø4.0×10.0"]) {
+			assert.equal(modalHtml.includes(phantom), false, `Empty CBCT modal leaked phantom "${phantom}" before volume load`);
+		}
+	});
 });

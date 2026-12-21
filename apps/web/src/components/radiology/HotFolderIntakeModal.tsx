@@ -8,11 +8,11 @@ import { HotFolderImageCanvas } from "./HotFolderImageCanvas";
 import {
 	HotFolderDirectoryConfig, HotFolderIncomingQueueList,
 	HotFolderIntakeFooterActions, HotFolderPatientMatcher, useHotFolderIntakeLogic,
-} from "./hotFolderIntake";
+} from "./hotFolderIntake/index";
 if (typeof document !== "undefined") { import("./hotFolderIntake.css"); }
 
 export * from "./hotFolderTypes";
-export * from "./hotFolderIntake";
+export * from "./hotFolderIntake/index";
 // Architectural invariant: В папке пока нет новых снимков (Honest empty state when folder contains 0 files)
 
 export const HotFolderIntakeModal: React.FC<HotFolderIntakeModalProps> = ({
@@ -41,7 +41,7 @@ export const HotFolderIntakeModal: React.FC<HotFolderIntakeModalProps> = ({
 					if (file) {
 						e.preventDefault();
 						logic.handleDropFile(file);
-						showToast("Снимок успешно вставлен из буфера обмена (Ctrl+V)", "success");
+						showToast("Снимок вставлен из буфера обмена (Ctrl+V)", "success");
 						break;
 					}
 				}

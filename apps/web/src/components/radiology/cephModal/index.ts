@@ -4,9 +4,11 @@
  */
 
 export * from "./types";
+export * from "./cephQualityAndWhatIf";
 export * from "./useCephLandmarks";
 export * from "./CephLandmarkCanvas";
 export * from "./CephMeasurementTable";
+export * from "./CephQualityAndWhatIfPanel";
 export * from "./CephAnalysisControls";
 export * from "./CephalometricAnalysisModalUI";
 export {

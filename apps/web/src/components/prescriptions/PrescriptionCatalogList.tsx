@@ -143,11 +143,10 @@ export const PrescriptionCatalogList: React.FC<
 						variant="ghost"
 						size="sm"
 						onClick={() => onSearchQueryChange("")}
-						className="dente-search-clear h-auto min-h-0 px-1 border-0 bg-transparent"
+						className="dente-search-clear !h-auto !w-auto !min-w-0 !min-h-0 px-1 border-0 bg-transparent"
 						aria-label="Очистить поиск"
-					>
-						<X className="w-3.5 h-3.5" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				)}
 			</div>
 

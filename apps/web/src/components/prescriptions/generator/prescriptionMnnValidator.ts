@@ -47,7 +47,7 @@ export function validateDentalMnn(query: string): DentalMnnValidationResult {
 			matchedMnn: { ...found, key: found.id },
 			normalizedQuery: cleaned,
 			isTradeName,
-			messageRu: `Препарат верифицирован по МНН: ${found.mnnRu} (${found.mnnLatin}). Группа: ${found.categoryLabelRu}.`,
+			messageRu: `Препарат проверен по МНН: ${found.mnnRu} (${found.mnnLatin}). Группа: ${found.categoryLabelRu}.`,
 			warning: isTradeName
 				? `Внимание: указано торговое наименование «${query}». В официальном рецептурном бланке препарат выписывается по действующему веществу (МНН): «${found.mnnRu}».`
 				: undefined,

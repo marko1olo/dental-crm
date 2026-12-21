@@ -13,7 +13,15 @@ import {
 	type PatientSearchCandidate,
 	StudyPatientBindStudyPreview,
 } from "./bindModal/StudyPatientBindStudyPreview";
-import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import {
+	extractErrorMessageFromPayload,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler";
+
+function isPatientSearchCandidate(item: unknown): item is PatientSearchCandidate {
+	return isPlainRecord(item) && typeof item.id === "string" && typeof item.fullName === "string";
+}
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import {
 	DEMO_FALLBACK_PATIENTS,
@@ -103,13 +111,14 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 			if (seq !== searchSeqRef.current) return;
 
 			if (res.ok) {
-				const data = await res.json();
+				const rawData: unknown = unwrapApiEnvelope(await res.json());
 				if (seq !== searchSeqRef.current) return;
-				const items: PatientSearchCandidate[] = Array.isArray(data)
-					? data
-					: Array.isArray(data?.items)
-						? data.items
+				const rawItems = Array.isArray(rawData)
+					? rawData
+					: isPlainRecord(rawData) && Array.isArray(rawData.items)
+						? rawData.items
 						: [];
+				const items: PatientSearchCandidate[] = rawItems.filter(isPatientSearchCandidate);
 				if (items.length > 0 || !isDemoShowcaseMode()) {
 					setSearchResults(items);
 				} else {
@@ -120,6 +129,9 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 					);
 				}
 			} else {
+				clientLogger.warn("[StudyPatientBindControlModal] Patient search returned non-OK status", {
+					status: res.status,
+				});
 				if (isDemoShowcaseMode()) {
 					setSearchResults(
 						DEMO_FALLBACK_PATIENTS.filter(
@@ -134,6 +146,7 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 			if (err instanceof Error && err.name === "AbortError") return;
 			if (isPlainRecord(err) && err.name === "AbortError") return;
 			if (seq !== searchSeqRef.current) return;
+			clientLogger.warn("[StudyPatientBindControlModal] Patient search failed", err);
 			if (isDemoShowcaseMode()) {
 				setSearchResults(
 					DEMO_FALLBACK_PATIENTS.filter(
@@ -173,7 +186,7 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 			if (res.ok) {
 				const json: unknown = await res.json();
 				const updated = unwrapApiEnvelope(json);
-				showToast(`Исследование успешно привязано: ${selectedPatient?.fullName || currentPatientName}`, "success");
+				showToast(`Исследование привязано: ${selectedPatient?.fullName || currentPatientName}`, "success");
 				if (onStudyUpdated && isPlainRecord(updated) && typeof updated.id === "string") {
 					onStudyUpdated({
 						...study,
@@ -186,9 +199,7 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 				let errMsg = "Ошибка при привязке исследования";
 				try {
 					const errData: unknown = await res.json();
-					if (isPlainRecord(errData) && typeof errData.message === "string" && errData.message) {
-						errMsg = errData.message;
-					}
+					errMsg = extractErrorMessageFromPayload(errData, errMsg, res.status);
 				} catch (parseErr) {
 					clientLogger.warn("[StudyPatientBindControlModal] Non-JSON bind error response", parseErr);
 				}
@@ -243,9 +254,7 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 				let errMsg = "Ошибка при отвязке исследования";
 				try {
 					const errData: unknown = await res.json();
-					if (isPlainRecord(errData) && typeof errData.message === "string" && errData.message) {
-						errMsg = errData.message;
-					}
+					errMsg = extractErrorMessageFromPayload(errData, errMsg, res.status);
 				} catch (parseErr) {
 					clientLogger.warn("[StudyPatientBindControlModal] Non-JSON unbind error response", parseErr);
 				}

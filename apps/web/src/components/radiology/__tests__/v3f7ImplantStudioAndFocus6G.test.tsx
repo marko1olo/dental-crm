@@ -22,6 +22,7 @@ import { ImplantPoseControls } from "../mpr/workspaces/modules/implant/ImplantPo
 import { ImplantWorkspaceTopBar } from "../mpr/workspaces/modules/implant/ImplantWorkspaceTopBar";
 import { CrossSectionCard } from "../mpr/workspaces/implant/grid/CrossSectionCard";
 import { CbctMprGridMobileNav } from "../mpr/viewportsGrid/CbctMprGridMobileNav";
+import { createPlannedImplantAtSite, parseNearestToothFdi } from "../studioModal/useImplantAxisProState";
 import { PanoramicWorkspace } from "../mpr/workspaces/PanoramicWorkspace";
 import { PanoramicCrossSectionToolbar } from "../mpr/workspaces/panoramicGrid/PanoramicCrossSectionToolbar";
 import type { UseCbctCurvedViewportHandlersParams } from "../mpr/curvedViewport/types";
@@ -454,10 +455,10 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 				onCopySnapshotToClipboard: () => {},
 			}),
 		);
-		assert.equal(implantHeaderHtml.includes("bg-[var(--primary)]"), false, "Отчет A4 must stay secondary in implant mode so only + В план и смету is primary");
+		assert.equal(implantHeaderHtml.includes("bg-[var(--primary)]"), false, "Отчёт А4 must stay secondary in implant mode so only + В план и смету is primary");
 		assert.equal(implantHeaderHtml.includes("В смету"), false, "Header must omit duplicate В смету in implant mode");
 		assert.equal(implantHeaderHtml.includes("В карту"), false, "Header must omit duplicate В карту in implant mode");
-		assert.ok(implantHeaderHtml.includes("Отчет A4"));
+		assert.ok(implantHeaderHtml.includes("Отчёт А4"));
 
 		const panoHeaderHtml = renderToString(
 			React.createElement(CbctHeaderExportActions, {
@@ -468,9 +469,57 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 				onCopySnapshotToClipboard: () => {},
 			}),
 		);
-		assert.equal(panoHeaderHtml.includes("bg-[var(--primary)]"), false, "Отчет A4 stays secondary across studio tabs so Primary CTA is never duplicated");
+		assert.equal(
+			(panoHeaderHtml.match(/data-variant="primary"/g) ?? []).length ||
+				(panoHeaderHtml.match(/bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\] text-white/g) ?? []).length,
+			1,
+			"Desktop header must expose strictly 1 Primary CTA when sidebar is closed",
+		);
 		assert.ok(panoHeaderHtml.includes("В смету"));
 		assert.ok(panoHeaderHtml.includes("В карту"));
+		const panoWithoutFinanceHtml = renderToString(
+			React.createElement(CbctHeaderExportActions, {
+				studioMode: "panoramic",
+				handleExportToEmr: () => {},
+				handleExportPdfReport: () => {},
+				onCopySnapshotToClipboard: () => {},
+			}),
+		);
+		assert.equal(
+			(panoWithoutFinanceHtml.match(/data-variant="primary"/g) ?? []).length ||
+				(panoWithoutFinanceHtml.match(/bg-\[var\(--primary\)\] hover:bg-\[var\(--primary-hover\)\] text-white/g) ?? []).length,
+			1,
+			"Fallback primary action must stay strictly 1 (В карту) when finance callback is absent",
+		);
+		const emptyVolumeHeaderHtml = renderToString(
+			React.createElement(CbctHeaderExportActions, {
+				studioMode: "diagnostic",
+				hasVolume: false,
+				handleExportToEmr: () => {},
+				handleExportCbctToFinance: () => {},
+				handleExportPdfReport: () => {},
+				onCopySnapshotToClipboard: () => {},
+			}),
+		);
+		assert.equal(
+			(emptyVolumeHeaderHtml.match(/data-variant="primary"/g) ?? []).length,
+			0,
+			"Header must keep export actions secondary when no volume is loaded so empty dropzone stays the sole Primary CTA",
+		);
+		const emptyVolumeNoFinanceHtml = renderToString(
+			React.createElement(CbctHeaderExportActions, {
+				studioMode: "diagnostic",
+				hasVolume: false,
+				handleExportToEmr: () => {},
+				handleExportPdfReport: () => {},
+				onCopySnapshotToClipboard: () => {},
+			}),
+		);
+		assert.equal(
+			(emptyVolumeNoFinanceHtml.match(/data-variant="primary"/g) ?? []).length,
+			0,
+			"Fallback В карту action must also stay secondary when no volume is loaded",
+		);
 
 		const toolbarHtml = renderToString(
 			React.createElement(PanoramicCrossSectionToolbar, {
@@ -509,7 +558,14 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 			}),
 		);
 		assert.ok(navHtmlPano.includes('data-testid="cbct-mobile-tab-panoramic"'));
+		assert.ok(navHtmlPano.includes('data-testid="cbct-mobile-nav-strip"'));
+		assert.ok(navHtmlPano.includes('data-testid="cbct-mobile-nav-scroll-fade"'));
+		assert.ok(navHtmlPano.includes('aria-label="Панорама (ОПТГ)"'));
+		assert.ok(navHtmlPano.includes('min-height:44px'));
+		assert.equal(navHtmlPano.includes("..."), false, "Mobile nav tabs must not truncate with ellipsis");
+		assert.ok(navHtmlPano.includes("overflow-x-auto"));
 		assert.ok(navHtmlPano.includes('aria-pressed="true"'));
+		assert.equal(navHtmlPano.includes("grid-cols-4"), false, "Mobile nav must use single horizontal segmented strip instead of 2-row grid");
 
 		const makeWorkspaceProps = (tab: "panoramic" | "axial") => ({
 			volume: null,
@@ -579,5 +635,82 @@ describe("V3-F7 Implant Studio Drag Invariance, Anatomical Focus & Clean UI 6G S
 			assert.equal(Array.isArray(unwrapped["occlusionMatrix"]), true);
 			assert.equal(Array.isArray(unwrapped["files"]), true);
 		}
+	});
+
+	it("8. Never creates a phantom #46 implant when activeCrossSection or nearestToothFdi is missing/invalid", () => {
+		assert.equal(parseNearestToothFdi(null), null);
+		assert.equal(parseNearestToothFdi(undefined), null);
+		assert.equal(parseNearestToothFdi(""), null);
+		assert.equal(parseNearestToothFdi("   "), null);
+		assert.equal(parseNearestToothFdi("0"), null);
+		assert.equal(parseNearestToothFdi("9"), null);
+		assert.equal(parseNearestToothFdi("99"), null);
+		assert.equal(parseNearestToothFdi("abc"), null);
+		assert.equal(parseNearestToothFdi("36"), 36);
+		assert.equal(parseNearestToothFdi(" 14 "), 14);
+
+		const baseImplant = {
+			id: "imp-36",
+			toothFdi: 36,
+			specId: "uni-40-10",
+			label: "#36 · Ø4.0×10.0",
+			diameterMm: 4.0,
+			lengthMm: 10.0,
+			platformWorldMm: [10, -20, -6] as [number, number, number],
+			axisUnit3D: [0, 0, -1] as [number, number, number],
+			buccoLingualDeg: 0,
+			mesioDistalDeg: 0,
+			prosthetic: {
+				showVirtualCrown: true,
+				crownHeightMm: 8.5,
+				screwChannelExtensionMm: 16,
+				abutmentAngleDeg: 0 as const,
+				abutmentAzimuthDeg: 0,
+				collarHeightMm: 2.0,
+			},
+		};
+
+		let missingToothCalls = 0;
+		const noSliceResult = createPlannedImplantAtSite({
+			activeCrossSection: null,
+			activePlannedImplant: baseImplant,
+			plannedImplants: [],
+			onMissingTooth: () => { missingToothCalls += 1; },
+		});
+		assert.equal(noSliceResult, null);
+		assert.equal(missingToothCalls, 1);
+
+		const emptyFdiSlice = { ...makeFakeCrossSection(), nearestToothFdi: "" };
+		const emptyFdiResult = createPlannedImplantAtSite({
+			activeCrossSection: emptyFdiSlice,
+			activePlannedImplant: baseImplant,
+			plannedImplants: [],
+			onMissingTooth: () => { missingToothCalls += 1; },
+		});
+		assert.equal(emptyFdiResult, null);
+		assert.equal(missingToothCalls, 2);
+
+		const invalidFdiSlice = { ...makeFakeCrossSection(), nearestToothFdi: "0" };
+		const invalidFdiResult = createPlannedImplantAtSite({
+			activeCrossSection: invalidFdiSlice,
+			activePlannedImplant: baseImplant,
+			plannedImplants: [],
+			onMissingTooth: () => { missingToothCalls += 1; },
+		});
+		assert.equal(invalidFdiResult, null);
+		assert.equal(missingToothCalls, 3);
+
+		const validSlice = { ...makeFakeCrossSection(), nearestToothFdi: "36" };
+		const created = createPlannedImplantAtSite({
+			activeCrossSection: validSlice,
+			activePlannedImplant: baseImplant,
+			plannedImplants: [],
+			onMissingTooth: () => { missingToothCalls += 1; },
+			nowIso: "2026-12-20T00:00:00.000Z",
+		});
+		assert.ok(created);
+		assert.equal(created.toothFdi, 36);
+		assert.equal(created.id, "imp-36-1");
+		assert.equal(missingToothCalls, 3);
 	});
 });

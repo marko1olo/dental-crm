@@ -16,7 +16,7 @@ import { exportEndoToDiary, exportEndoToTreatmentPlan } from "../endoClinicalInt
 import { getEndoClinicalDataForTooth } from "../mpr/workspaces/endoCanalPipeline";
 import { useCbctStudioExports } from "../mpr/useCbctStudioExports";
 import type { StudioMode } from "../mpr/cbctStudioTypes";
-import { getDefaultViewportTransforms } from "../mpr/cbctStudioTypes";
+import { getDefaultViewportTransforms, resolveViewportWindow } from "../mpr/cbctStudioTypes";
 import { CbctNerveTracingHud } from "../CbctNerveTracingHud";
 import { useCbctSliceRenderer } from "../mpr/useCbctSliceRenderer";
 import { useCbctInteractionHandlers } from "../mpr/useCbctInteractionHandlers";
@@ -253,11 +253,16 @@ export function useCbctStudioController({
 		state.setSelectedMeasurement(null);
 		state.setWindowWidth(4400);
 		state.setWindowLevel(1300);
+		state.setWindowScope("all");
+		state.setViewportWindowOverrides(null);
 		state.setSlabMode("single");
 		state.setSlabThicknessMm(1.0);
 		state.setPanoThicknessMm(3.0);
 		state.setPanoProjectionMode("ray_sum");
 		state.setActivePreset("standard");
+		state.setGamma(Math.max(0.4, Math.min(2.4, state.doctorDefaults.gamma ?? 1.05)));
+		state.setDenoiseAmount(0);
+		state.setMetalArtifactReduction(false);
 		showToast("Виджеты и проекции КТ сброшены", "info");
 	}, [state]);
 
@@ -277,8 +282,8 @@ export function useCbctStudioController({
 	}, [state]);
 
 	const handleSelectQuickWlPreset = useCallback((preset: { windowWidth: number; windowLevel: number }) => {
-		state.setWindowWidth(preset.windowWidth);
-		state.setWindowLevel(preset.windowLevel);
+		state.setScopedWindowWidth(preset.windowWidth);
+		state.setScopedWindowLevel(preset.windowLevel);
 	}, [state]);
 
 	const dicomLoader = useCbctDicomLoader({
@@ -329,10 +334,10 @@ export function useCbctStudioController({
 		setObliqueAngles: state.setObliqueAngles,
 		activeTool: state.activeTool,
 		studioMode: state.studioMode,
-		windowWidth: state.windowWidth,
-		setWindowWidth: state.setWindowWidth,
-		windowLevel: state.windowLevel,
-		setWindowLevel: state.setWindowLevel,
+		windowWidth: state.activeWindowWidth,
+		setWindowWidth: state.setScopedWindowWidth,
+		windowLevel: state.activeWindowLevel,
+		setWindowLevel: state.setScopedWindowLevel,
 		transforms: state.transforms,
 		setTransforms: state.setTransforms,
 		rulers: state.rulers,
@@ -398,9 +403,15 @@ export function useCbctStudioController({
 		obliqueAngles: state.obliqueAngles,
 		windowWidth: state.windowWidth,
 		windowLevel: state.windowLevel,
+		viewportWindowOverrides: state.viewportWindowOverrides,
 		invertColors: state.invertColors,
 		colorMap: state.colorMap,
 		sharpenAmount: state.sharpenAmount,
+		quality: {
+			gamma: state.gamma,
+			denoiseAmount: state.denoiseAmount,
+			metalArtifactReduction: state.metalArtifactReduction,
+		},
 		slabMode: state.slabMode,
 		slabThicknessMm: state.slabThicknessMm,
 		transforms: state.transforms,
@@ -451,7 +462,7 @@ export function useCbctStudioController({
 			abutmentAngleDeg: state.abutmentAngleDeg,
 			mesioDistalDeg: state.implantMesioDistalDeg,
 		},
-		ghostCorrection: state.positionCriticReport?.ghostCorrection
+		ghostCorrection: state.positionCriticReport?.ghostCorrection && state.activePlannedImplant
 			? {
 					buccoLingualDeg: state.positionCriticReport.ghostCorrection.suggestedBuccoLingualDeg,
 					mesioDistalDeg: state.positionCriticReport.ghostCorrection.suggestedMesioDistalDeg,
@@ -498,6 +509,9 @@ export function useCbctStudioController({
 	const handleApplyDoctorSettings = useCallback((saved: DoctorCbctDefaultSettings) => {
 		state.setWindowWidth(saved.windowWidth);
 		state.setWindowLevel(saved.windowLevel);
+		if (typeof saved.gamma === "number" && Number.isFinite(saved.gamma)) {
+			state.setGamma(Math.max(0.4, Math.min(2.4, saved.gamma)));
+		}
 		if (saved.colorMap) handleChangeColorMap(saved.colorMap);
 		if (typeof saved.sharpenAmount === "number") handleChangeSharpenAmount(saved.sharpenAmount);
 		if (saved.defaultPreset) state.setActivePreset(saved.defaultPreset);
@@ -511,8 +525,14 @@ export function useCbctStudioController({
 		state.setActivePreset(p);
 		const clinical = CLINICAL_RADIOLOGY_PRESETS.find((pr) => pr.id === p);
 		if (clinical) {
-			state.setWindowWidth(clinical.windowWidth);
-			state.setWindowLevel(clinical.windowLevel);
+			if (state.windowScope === "active") {
+				state.setScopedWindowWidth(clinical.windowWidth);
+				state.setScopedWindowLevel(clinical.windowLevel);
+			} else {
+				state.setViewportWindowOverrides(null);
+				state.setWindowWidth(clinical.windowWidth);
+				state.setWindowLevel(clinical.windowLevel);
+			}
 			state.setSlabThicknessMm(clinical.slabThicknessMm);
 			state.setSlabMode(clinical.slabMode);
 			state.setPanoThicknessMm(clinical.panoThicknessMm);
@@ -523,8 +543,8 @@ export function useCbctStudioController({
 		}
 		const preset = CBCT_HOUNSFIELD_PRESETS.find((pr) => pr.id === p);
 		if (preset) {
-			state.setWindowWidth(preset.windowWidth);
-			state.setWindowLevel(preset.windowLevel);
+			state.setScopedWindowWidth(preset.windowWidth);
+			state.setScopedWindowLevel(preset.windowLevel);
 		}
 	}, [state, handleChangeSharpenAmount]);
 
@@ -659,16 +679,27 @@ export function useCbctStudioController({
 	const renderViewportOverlays = useCallback((viewport: CbctViewportType) => {
 		if (viewport !== state.activeViewport) return null;
 		const presetLabel = CLINICAL_RADIOLOGY_PRESETS.find((p) => p.id === state.activePreset)?.shortLabel ?? state.activePreset;
+		const isOrthogonal = viewport === "axial" || viewport === "coronal" || viewport === "sagittal";
+		const hudWin = isOrthogonal
+			? resolveViewportWindow(viewport, state.windowWidth, state.windowLevel, state.viewportWindowOverrides)
+			: { ww: state.windowWidth, wl: state.windowLevel };
+		const hasViewportOverride = Boolean(isOrthogonal && state.viewportWindowOverrides?.[viewport]);
 		return (
 			<>
 				<div
 					className="absolute bottom-1.5 right-1.5 z-20 pointer-events-none px-1.5 py-0.5 rounded bg-black/70 border border-white/15 text-[11px] font-mono text-zinc-200 flex items-center gap-1.5 tabular-nums"
 					data-testid="cbct-active-wl-hud"
+					title={`Ширина ${hudWin.ww} · Уровень ${hudWin.wl}`}
 				>
 					<span className="text-sky-300 font-semibold">{presetLabel}</span>
-					<span className="text-zinc-500">•</span>
-					<span>W:{state.windowWidth}</span>
-					<span>L:{state.windowLevel}</span>
+					<span className="text-zinc-500">·</span>
+					<span>Окно {hudWin.ww} / {hudWin.wl}</span>
+					{hasViewportOverride && (
+						<>
+							<span className="text-zinc-500">·</span>
+							<span className="text-amber-300 font-sans">Это окно</span>
+						</>
+					)}
 				</div>
 				<CbctNerveTracingHud
 					activeTool={state.activeTool}

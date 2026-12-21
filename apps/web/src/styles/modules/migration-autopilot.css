@@ -110,10 +110,10 @@
 	justify-self: start;
 }
 
-.migration-autopilot-result {
-	background: #0f2b2c;
-}
-
+/* ==========================================================================
+   MIGRATION AUTOPILOT LAYOUT & TOKENIZED SURFACES (Mandates 8e, 8n, HIG)
+   Legacy dark #0f2b2c/#dff7f4 overrides removed; single var(--paper) SSOT.
+   ========================================================================== */
 .migration-autopilot-summary {
 	display: grid;
 	gap: 8px;
@@ -123,39 +123,32 @@
 .migration-autopilot-summary article,
 .migration-autopilot-operator-packet,
 .migration-autopilot-script,
-.migration-autopilot-clinic {
-	background: rgba(119, 215, 199, 0.08);
-	border: 1px solid rgba(119, 215, 199, 0.22);
-	border-left: 3px solid #d8b866;
-	border-radius: 8px;
+.migration-autopilot-clinic,
+.migration-dry-run-summary,
+.migration-triage-queue,
+.migration-source-workup-lanes article {
+	background: var(--paper-soft, #f8fafc);
+	border: 1px solid var(--line, #e2e8f0);
+	border-left: 3px solid var(--primary, #0d9488);
+	border-radius: 10px;
 	display: grid;
 	gap: 6px;
 	min-width: 0;
-	padding: 9px;
+	padding: 10px 12px;
 }
 
-.migration-autopilot-operator-packet {
-	background: rgba(255, 248, 221, 0.06);
-	gap: 10px;
-}
-
+.migration-autopilot-operator-packet,
 .migration-autopilot-script {
-	background: rgba(216, 184, 102, 0.09);
 	gap: 10px;
 }
 
-.migration-operator-score {
+.migration-operator-score,
+.migration-triage-head,
+.migration-triage-grid,
+.migration-triage-item {
 	display: grid;
-	gap: 4px;
-}
-
-.migration-dry-run-summary {
-	background: rgba(255, 255, 255, 0.08);
-	border: 1px solid rgba(255, 248, 221, 0.2);
-	border-radius: 8px;
-	display: grid;
-	gap: 6px;
-	padding: 10px;
+	gap: 5px;
+	min-width: 0;
 }
 
 .migration-dry-run-summary > div {
@@ -166,19 +159,17 @@
 	min-width: 0;
 }
 
-.migration-dry-run-summary p {
-	color: #dff7f4;
-	font-size: 12px;
-	font-weight: 800;
-	line-height: 1.35;
+.migration-dry-run-summary p,
+.migration-source-workup-lanes p {
 	margin: 0;
+	line-height: 1.35;
 	overflow-wrap: anywhere;
 }
 
 .migration-primary-action {
 	align-items: flex-start;
-	border-bottom: 1px solid rgba(255, 248, 221, 0.2);
-	border-top: 1px solid rgba(255, 248, 221, 0.2);
+	border-bottom: 1px solid var(--line, #e2e8f0);
+	border-top: 1px solid var(--line, #e2e8f0);
 	display: flex;
 	gap: 10px;
 	justify-content: space-between;
@@ -196,50 +187,20 @@
 	justify-content: flex-end;
 }
 
-.migration-triage-queue {
-	background: rgba(255, 248, 221, 0.08);
-	border: 1px solid rgba(255, 248, 221, 0.2);
-	border-radius: 8px;
-	display: grid;
-	gap: 8px;
-	padding: 10px;
-}
-
-.migration-triage-head,
-.migration-triage-grid,
 .migration-triage-item {
-	display: grid;
-	gap: 5px;
-	min-width: 0;
-}
-
-.migration-triage-item {
-	background: rgba(0, 0, 0, 0.16);
-	border-left: 3px solid rgba(216, 184, 102, 0.82);
+	background: var(--paper, #ffffff);
+	border-left: 3px solid var(--warning, #d97706);
 	border-radius: 6px;
 	padding: 8px;
 }
 
 .migration-triage-item.status-blocked {
-	border-left-color: #f08a72;
-}
-
-.migration-triage-item.status-needs_bridge,
-.migration-triage-item.status-needs_export {
-	border-left-color: #d8b866;
+	border-left-color: var(--danger, #dc2626);
 }
 
 .migration-technical-boundary {
-	border-top: 1px solid rgba(183, 213, 209, 0.14);
+	border-top: 1px solid var(--line, #e2e8f0);
 	padding-top: 6px;
-}
-
-.migration-technical-boundary summary {
-	color: #b7d5d1;
-	cursor: pointer;
-	font-size: 12px;
-	font-weight: 800;
-	line-height: 1.35;
 }
 
 .migration-technical-boundary div {
@@ -248,68 +209,10 @@
 	padding-top: 6px;
 }
 
-.migration-autopilot-summary strong,
-.migration-autopilot-summary span,
-.migration-autopilot-summary small,
-.migration-autopilot-operator-packet strong,
-.migration-autopilot-operator-packet span,
-.migration-autopilot-operator-packet small,
-.migration-autopilot-script strong,
-.migration-autopilot-script span,
-.migration-autopilot-script small,
-.migration-autopilot-clinic strong,
-.migration-autopilot-clinic span,
-.migration-triage-queue strong,
-.migration-triage-queue span,
-.migration-triage-queue small {
-	color: #dff7f4;
-	font-size: 12px;
-	font-weight: 800;
-	line-height: 1.35;
-	overflow-wrap: anywhere;
-}
-
-.migration-autopilot-summary strong,
-.migration-autopilot-operator-packet strong,
-.migration-autopilot-script strong,
-.migration-autopilot-clinic strong,
-.migration-triage-queue strong {
-	color: #fff8dd;
-	font-size: 13px;
-}
-
 .migration-source-workup-lanes {
 	display: grid;
 	gap: 8px;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.migration-source-workup-lanes article {
-	background: rgba(255, 255, 255, 0.06);
-	border: 1px solid rgba(183, 213, 209, 0.2);
-	border-left: 3px solid #d8b866;
-	border-radius: 8px;
-	display: grid;
-	gap: 6px;
-	min-width: 0;
-	padding: 9px;
-}
-
-.migration-source-workup-lanes strong,
-.migration-source-workup-lanes p,
-.migration-source-workup-lanes span,
-.migration-source-workup-lanes small {
-	color: #dff7f4;
-	font-size: 12px;
-	font-weight: 800;
-	line-height: 1.35;
-	margin: 0;
-	overflow-wrap: anywhere;
-}
-
-.migration-source-workup-lanes strong {
-	color: #fff8dd;
-	font-size: 13px;
 }
 
 .migration-source-artifact-list {
@@ -319,21 +222,14 @@
 }
 
 .migration-source-artifact-list span {
-	background: rgba(216, 184, 102, 0.12);
-	border: 1px solid rgba(216, 184, 102, 0.24);
 	border-radius: 999px;
-	color: #fff8dd;
 	font-size: 12px;
-	font-weight: 900;
 	line-height: 1.25;
 	max-width: 100%;
 	overflow-wrap: anywhere;
 	padding: 5px 8px;
 }
 
-/* ==========================================================================
-   MIGRATION AUTOPILOT RED TEAM ERGONOMICS & APPLE HIG ADAPTIVE (Mandates 8e, 8n, HIG)
-   ========================================================================== */
 .migration-autopilot-result {
 	background: var(--paper, #ffffff);
 	border: 1px solid var(--line, #e2e8f0);

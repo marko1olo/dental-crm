@@ -56,9 +56,9 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 	});
 
 	describe("2. Slab Projection Modes & Thickness Constraints (1..30 mm)", () => {
-		it("renders CbctSlabFlyout with all 4 standard slab projection modes and active highlight", () => {
-			const modes: SlabProjectionMode[] = ["single", "mip", "minip", "average"];
-			assert.equal(modes.length, 4);
+		it("renders CbctSlabFlyout with all 5 standard slab projection modes and active highlight", () => {
+			const modes: SlabProjectionMode[] = ["single", "mip", "minip", "average", "sum"];
+			assert.equal(modes.length, 5);
 
 			const html = renderToStaticMarkup(
 				React.createElement(CbctSlabFlyout, {
@@ -74,6 +74,7 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 			assert.equal(html.includes("Плотный MIP"), true);
 			assert.equal(html.includes("Усреднённый"), true);
 			assert.equal(html.includes("Воздушный"), true);
+			assert.equal(html.includes("Сумма"), true);
 			assert.equal(html.includes("5.0 мм"), true);
 		});
 

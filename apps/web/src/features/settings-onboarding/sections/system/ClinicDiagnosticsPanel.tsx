@@ -688,7 +688,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 			const msg =
 				err instanceof Error
 					? err.message
-					: "Не удалось выполнить проверку и восстановление служб";
+					: "Не удалось проверить и восстановить службы";
 			clientLogger.warn("[ClinicDiagnosticsPanel] Self-heal failed", err, {
 				module: "ClinicDiagnosticsPanel",
 			});

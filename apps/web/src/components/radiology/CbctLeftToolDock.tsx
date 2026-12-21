@@ -18,11 +18,65 @@ import { CbctLeftDockNavGroup } from "./leftDock/CbctLeftDockNavGroup";
 import { CbctLeftDockMeasureGroup } from "./leftDock/CbctLeftDockMeasureGroup";
 import { CbctLeftDockFilterGroup } from "./leftDock/CbctLeftDockFilterGroup";
 import { CbctLeftDockActionsGroup } from "./leftDock/CbctLeftDockActionsGroup";
-import { DenteButton, DenteSelect, DenteSlider } from "../ui";
+import { DenteButton, DenteCheckbox, DenteSelect, DenteSlider } from "../ui";
 
 export * from "./CbctColormapFlyout";
 
-const QUICK_WL_PRESET_IDS = ["teeth", "bone", "sinus", "endo", "soft", "mip"] as const;
+const QUICK_WL_PRESET_IDS = [
+	"full_range",
+	"bone",
+	"teeth",
+	"soft",
+	"airway",
+	"metal",
+	"sinus",
+	"endo",
+	"mip",
+] as const;
+
+export interface CbctWlScopeToggleProps {
+	readonly windowScope: "all" | "active";
+	readonly onChangeWindowScope: (scope: "all" | "active") => void;
+}
+
+export const CbctWlScopeToggle: React.FC<CbctWlScopeToggleProps> = ({
+	windowScope,
+	onChangeWindowScope,
+}) => (
+	<div
+		role="group"
+		aria-label="Применение контраста к окнам"
+		data-testid="cbct-wl-scope-segmented"
+		className="grid grid-cols-2 gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]"
+	>
+		{(
+			[
+				{ id: "all", label: "Все окна", testId: "cbct-wl-scope-all" },
+				{ id: "active", label: "Это окно", testId: "cbct-wl-scope-active" },
+			] as const
+		).map((item) => {
+			const active = windowScope === item.id;
+			return (
+				<DenteButton
+					key={item.id}
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={() => onChangeWindowScope(item.id)}
+					aria-pressed={active}
+					data-testid={item.testId}
+					className={`h-7 min-h-[28px] px-2 rounded-lg text-[11px] font-medium whitespace-nowrap ${
+						active
+							? "bg-[var(--primary-soft)] text-[var(--ink)] border border-[var(--primary)]/60 font-semibold shadow-xs"
+							: "text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent"
+					}`}
+				>
+					{item.label}
+				</DenteButton>
+			);
+		})}
+	</div>
+);
 
 export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	activeTool,
@@ -37,6 +91,12 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	onSelectColorMap,
 	sharpenAmount = 0,
 	onChangeSharpenAmount,
+	gamma = 1.05,
+	onChangeGamma,
+	denoiseAmount = 0,
+	onChangeDenoiseAmount,
+	metalArtifactReduction = false,
+	onToggleMetalArtifactReduction,
 	onResetView,
 	invertColors,
 	onToggleInvertColors,
@@ -47,6 +107,8 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	windowLevel = 720,
 	onChangeWindowWidth,
 	onChangeWindowLevel,
+	windowScope = "all",
+	onChangeWindowScope,
 	onOpenSettings,
 	className = "",
 }) => {
@@ -56,7 +118,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 			? (CBCT_COLORMAP_PRESETS[colorMap]?.id ?? "grayscale")
 			: (colorMap as CbctColorMapMode);
 	const normalizedSlab: SlabProjectionMode =
-		slabMode === "mip" || slabMode === "minip" || slabMode === "average"
+		slabMode === "mip" || slabMode === "minip" || slabMode === "average" || slabMode === "sum"
 			? slabMode
 			: "single";
 	const wlPresets = QUICK_WL_PRESET_IDS
@@ -68,16 +130,16 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 			className={`hidden md:flex w-[76px] bg-[#0b100e] border-r border-[#1f2926] flex-col items-center select-none flex-shrink-0 z-20 relative ${className}`}
 			data-testid="cbct-left-tool-dock"
 		>
-			<div className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center py-1 gap-0.5">
+			<div className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center py-2 gap-1">
 				<CbctLeftDockNavGroup
 					activeTool={activeTool}
 					onSelectTool={onSelectTool}
 					isWlMenuOpen={openFlyout === "wl"}
 					onToggleWlMenu={() => setOpenFlyout((prev) => (prev === "wl" ? null : "wl"))}
 				/>
-				<div className="w-8 h-px bg-[var(--line)] shrink-0 my-0.5" />
+				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
 				<CbctLeftDockMeasureGroup activeTool={activeTool} onSelectTool={onSelectTool} />
-				<div className="w-8 h-px bg-[var(--line)] shrink-0 my-0.5" />
+				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
 				<CbctLeftDockFilterGroup
 					onToggleColormapMenu={() => setOpenFlyout((prev) => (prev === "colormap" ? null : "colormap"))}
 					isColormapOpen={openFlyout === "colormap"}
@@ -89,7 +151,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 					invertColors={invertColors}
 					onToggleInvertColors={onToggleInvertColors}
 				/>
-				<div className="w-8 h-px bg-[var(--line)] shrink-0 my-0.5" />
+				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
 				<CbctLeftDockActionsGroup
 					showDentalArch={showDentalArch}
 					onToggleDentalArch={onToggleDentalArch}
@@ -104,7 +166,7 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 					role="dialog"
 					aria-label="Окно контраста и пресеты"
 					data-testid="cbct-wl-flyout"
-					className="absolute left-full top-2 ml-2 z-50 w-64 bg-[var(--paper-strong)] border border-[var(--line)] shadow-xl rounded-xl p-3 text-[var(--ink)] flex flex-col gap-2.5"
+					className="absolute left-full top-2 ml-2 z-50 w-72 max-h-[calc(100vh-120px)] overflow-y-auto bg-[var(--paper-strong)] border border-[var(--line)] shadow-xl rounded-xl p-3 text-[var(--ink)] flex flex-col gap-2.5"
 				>
 					<div className="flex items-center justify-between pb-1.5 border-b border-[var(--line)]">
 						<span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
@@ -156,10 +218,17 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 						}))}
 					/>
 
+					{onChangeWindowScope && (
+						<CbctWlScopeToggle
+							windowScope={windowScope}
+							onChangeWindowScope={onChangeWindowScope}
+						/>
+					)}
+
 					<DenteSlider
 						label="Яркость (L)"
 						min={-1000}
-						max={2500}
+						max={3000}
 						step={10}
 						value={windowLevel}
 						formatValue={(val) => String(Math.round(val))}
@@ -177,6 +246,49 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 						onChange={(val) => onChangeWindowWidth?.(val)}
 						testId="cbct-wl-flyout-slider-w"
 					/>
+
+					{(onChangeGamma || onChangeDenoiseAmount || onToggleMetalArtifactReduction) && (
+						<div className="flex flex-col gap-2 pt-1.5 border-t border-[var(--line)]">
+							<span className="text-[10px] font-semibold text-[var(--ink-muted)]">
+								Качество среза
+							</span>
+							{onChangeGamma && (
+								<DenteSlider
+									label="Гамма"
+									min={0.4}
+									max={2.4}
+									step={0.05}
+									value={gamma}
+									formatValue={(val) => val.toFixed(2).replace(".", ",")}
+									onChange={onChangeGamma}
+									showMinMax
+									testId="cbct-wl-flyout-slider-gamma"
+								/>
+							)}
+							{onChangeDenoiseAmount && (
+								<DenteSlider
+									label="Шумоподавление"
+									min={0}
+									max={1}
+									step={0.05}
+									value={denoiseAmount}
+									unit="%"
+									formatValue={(val) => String(Math.round(val * 100))}
+									onChange={onChangeDenoiseAmount}
+									showMinMax
+									testId="cbct-wl-flyout-slider-denoise"
+								/>
+							)}
+							{onToggleMetalArtifactReduction && (
+								<DenteCheckbox
+									checked={metalArtifactReduction}
+									onCheckedChange={onToggleMetalArtifactReduction}
+									label="Меньше полос от металла"
+									data-testid="cbct-wl-flyout-toggle-metal-reduction"
+								/>
+							)}
+						</div>
+					)}
 
 					<div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[var(--line)]">
 						{onToggleInvertColors && (

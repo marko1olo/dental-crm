@@ -68,6 +68,8 @@ function createMockCanvasContext() {
 		setLineDash: (segments: number[]) => calls.push({ method: "setLineDash", args: [segments] }),
 		fillText: () => calls.push({ method: "fillText", args: [] }),
 		strokeText: () => calls.push({ method: "strokeText", args: [] }),
+		fillRect: () => calls.push({ method: "fillRect", args: [] }),
+		strokeRect: () => calls.push({ method: "strokeRect", args: [] }),
 		measureText: () => ({ width: 40 }),
 		roundRect: () => calls.push({ method: "roundRect", args: [] }),
 		clearRect: () => calls.push({ method: "clearRect", args: [] }),

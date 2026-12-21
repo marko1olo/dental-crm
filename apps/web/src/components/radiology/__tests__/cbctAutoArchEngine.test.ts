@@ -8,6 +8,7 @@ import {
 	detectDentalArchCentroids,
 	autoDetectDentalArch,
 } from "../cbctAutoArchEngine";
+import { buildArchAngleSpecs } from "../autoArch/fdiAnchorHarmonizer";
 import {
 	createEmptyCbctVolume,
 	type CbctVoxelVolume,
@@ -207,6 +208,15 @@ describe("CBCT Auto-Arch Mathematical Engine Suite", () => {
 			for (let i = 0; i < 16; i++) {
 				assert.equal(anchors[i]!.toothFdi, expectedFdis[i]);
 			}
+		});
+
+		it("never fabricates phantom '46' anchors when fdiList is shorter than angles or contains empty entries", () => {
+			const angles = [0, 15, 30, 45, 60, 75, 90, 105];
+			const shortFdis = ["48", "47", "", "31", "32"];
+			const specs = buildArchAngleSpecs(angles, shortFdis);
+			assert.equal(specs.length, 4);
+			assert.deepEqual(specs.map((s) => s.fdi), ["48", "47", "31", "32"]);
+			assert.equal(specs.some((s) => s.fdi === "46"), false);
 		});
 	});
 

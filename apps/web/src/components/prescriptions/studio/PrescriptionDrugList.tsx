@@ -87,9 +87,8 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 									className="rx-remove-btn min-h-[44px]"
 									aria-label={`Удалить ${drug.tradeName}`}
 									title="Удалить препарат"
-								>
-									<X className="w-4 h-4" />
-								</DenteButton>
+									leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+								/>
 							</div>
 						))}
 					</div>
@@ -176,6 +175,7 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 							type="button"
 							variant="ghost"
 							size="md"
+							multiline
 							onClick={() => onToggleDrug(drug.id)}
 							className={`rx-drug-card h-auto justify-between text-left ${isSelected ? "selected" : ""}`}
 							data-testid={isConflicting ? `drug-allergy-badge-${drug.id}` : undefined}

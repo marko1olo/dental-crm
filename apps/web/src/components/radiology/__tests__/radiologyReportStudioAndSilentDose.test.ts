@@ -83,6 +83,6 @@ describe("Window #5: EzDent-i Report Studio & Silent Dose Sheet Runtime Gate", (
 			moduleHtml.includes('data-testid="btn-open-report-studio"') ||
 				moduleHtml.includes('data-testid="btn-hub-report-studio"'),
 		);
-		assert.ok(moduleHtml.includes("Отчет и печать"));
+		assert.ok(moduleHtml.includes("Отчёт и печать"));
 	});
 });

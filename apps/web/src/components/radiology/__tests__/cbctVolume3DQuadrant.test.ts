@@ -24,6 +24,7 @@ import {
 	CBCT_VOLUME_3D_PRESETS,
 	computeVolume3DRotationMatrix,
 	CbctVolume3DViewport,
+	deriveActive3DImplants,
 	intersectRayAABB,
 	DEFAULT_VOLUME_3D_CLIPPING_BOX,
 	isPointInsideClippingBox,
@@ -146,10 +147,41 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 			assert.ok(html.includes("48 × 40 мм"));
 		});
 
-		it("CbctVolume3DViewport renders interactive controls, HUD, maximize and MAR controls via SSR", () => {
-			const html = renderToStaticMarkup(
+		it("shows honest awaiting banner and zero floating implants when volume is null or progressive preview", () => {
+			const emptyHtml = renderToStaticMarkup(
 				React.createElement(CbctVolume3DViewport, {
 					volume: null,
+					forceHibernated: true,
+				}),
+			);
+			assert.ok(emptyHtml.includes('data-testid="cbct-volume-3d-awaiting-banner"'));
+			assert.ok(emptyHtml.includes("Ожидаем 3D-объём"));
+			assert.strictEqual(emptyHtml.includes('data-testid="cbct-volume-3d-preset-trigger"'), false, "Ghost 3D toolbar must stay hidden while volume is null");
+
+			const previewVol = { ...makeTestVolume(32, 32, 16, 0.4), isProgressivePreview: true };
+			const previewHtml = renderToStaticMarkup(
+				React.createElement(CbctVolume3DViewport, {
+					volume: previewVol,
+					forceHibernated: true,
+				}),
+			);
+			assert.ok(previewHtml.includes('data-testid="cbct-volume-3d-awaiting-banner"'));
+			assert.strictEqual(previewHtml.includes('data-testid="cbct-volume-3d-preset-trigger"'), false, "Ghost 3D toolbar must stay hidden while volume is progressive preview");
+			assert.equal(
+				deriveActive3DImplants({ volume: previewVol, implantCountMode: "quad" }).length,
+				0,
+				"Must not synthesize floating quad implants before full 3D volume is ready",
+			);
+			assert.equal(
+				deriveActive3DImplants({ volume: null, implantCountMode: "quad" }).length,
+				0,
+			);
+		});
+
+		it("CbctVolume3DViewport renders interactive controls, HUD, maximize and MAR controls via SSR when 3D volume is ready", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(CbctVolume3DViewport, {
+					volume: makeTestVolume(120, 120, 100, 0.4),
 					forceHibernated: true,
 					onToggleMaximize: () => {},
 				}),
@@ -169,10 +201,10 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 	});
 
 	describe("4. CbctVolume3DViewport Switcher Slot & Orientation Controls", () => {
-		it("renders custom 4th quadrant switcher slot when passed", () => {
+		it("renders custom 4th quadrant switcher slot when 3D volume is ready", () => {
 			const html = renderToStaticMarkup(
 				React.createElement(CbctVolume3DViewport, {
-					volume: null,
+					volume: makeTestVolume(120, 120, 100, 0.4),
 					forceHibernated: true,
 					switcherSlot: React.createElement(
 						"button",
@@ -445,12 +477,14 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 			assert.ok(CBCT_VOLUME_3D_FRAGMENT_SHADER.includes("implantBlendNorm"));
 		});
 
-		it("CbctVolume3DViewport renders 4 implants / 1 implant toggle button in SSR UI", () => {
+		it("CbctVolume3DViewport renders 4 implants / 1 implant toggle button in SSR UI without glued text", () => {
 			const html = renderToStaticMarkup(
-				React.createElement(CbctVolume3DViewport, { volume: null, forceHibernated: true }),
+				React.createElement(CbctVolume3DViewport, { volume: makeTestVolume(120, 120, 100, 0.4), forceHibernated: true }),
 			);
 			assert.ok(html.includes('data-testid="cbct-volume-3d-implant-toggle"'));
-			assert.ok(html.includes("4 импланта"));
+			assert.ok(html.includes('aria-label="4 импланта"'));
+			assert.ok(html.includes("4 опоры"));
+			assert.strictEqual(html.includes("4 опоры4 импланта"), false);
 		});
 	});
 
@@ -537,7 +571,7 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 
 		it("CbctVolume3DViewport renders MAR toggle button and bottom HUD telemetry indicator via SSR", () => {
 			const html = renderToStaticMarkup(
-				React.createElement(CbctVolume3DViewport, { volume: null, forceHibernated: true }),
+				React.createElement(CbctVolume3DViewport, { volume: makeTestVolume(120, 120, 100, 0.4), forceHibernated: true }),
 			);
 			assert.ok(html.includes('data-testid="cbct-volume-3d-mar-toggle"'));
 			assert.ok(html.includes('data-testid="cbct-hud-mar-status"'));

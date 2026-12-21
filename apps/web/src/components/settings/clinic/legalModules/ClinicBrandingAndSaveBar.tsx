@@ -68,12 +68,15 @@ export const ClinicBrandingAndSaveBar: React.FC<ClinicBrandingAndSaveBarProps> =
 							: "Изменения вступают в силу в договорах и чеках после сохранения"}
 				</span>
 				<DenteButton
-					variant="secondary"
-					clinicalAutonomy={false}
+					variant="primary"
+					clinicalAutonomy={true}
 					type="button"
 					data-testid="btn-save-clinic-profile"
-					onClick={() => void saveClinicProfileFromDraft()}
-					disabled={clinicProfileSaveState === "saving"}
+					loading={clinicProfileSaveState === "saving"}
+					onClick={() => {
+						if (clinicProfileSaveState === "saving") return;
+						void saveClinicProfileFromDraft();
+					}}
 					leftIcon={<ShieldCheck aria-hidden="true" size={16} className="w-4 h-4 shrink-0" />}
 				>
 					<span>{clinicProfileSaveState === "saving" ? "Сохраняю…" : "Сохранить реквизиты"}</span>

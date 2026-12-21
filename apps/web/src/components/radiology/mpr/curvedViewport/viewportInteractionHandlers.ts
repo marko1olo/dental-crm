@@ -372,7 +372,7 @@ export function traceMandibularNerveSeedsAsync(
 		.then((marchResult) => {
 			setNervePoints(marchResult.controlPoints as Point3D[]);
 			showToast(
-				`Канал IAN успешно сегментирован (Fast Marching 2-Seed Vatech Web Worker): 3D-длина ${marchResult.totalLengthMm} мм (${marchResult.controlPoints.length} узлов за ${marchResult.executionTimeMs} мс)`,
+				`Канал IAN сегментирован (Fast Marching 2-Seed Vatech Web Worker): 3D-длина ${marchResult.totalLengthMm} мм (${marchResult.controlPoints.length} узлов за ${marchResult.executionTimeMs} мс)`,
 				"success",
 			);
 		})

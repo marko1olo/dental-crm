@@ -4,6 +4,8 @@
 
 export * from "./dicomLoader/realDicomTypes";
 export * from "./dicomLoader/realDicomJpegDecoder";
+export * from "./dicomLoader/dicomTransferSyntaxCodec";
+export * from "./dicomLoader/dicomWasmCodecLoader";
 export * from "./dicomLoader/realDicomSliceOrganizer";
 export * from "./dicomLoader/realDicomVoxelIngestion";
 export * from "./dicomLoader/realDicomZipLoader";

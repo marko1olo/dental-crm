@@ -46,7 +46,7 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		patientId = "",
 		patientName = "Пациент",
 		patientCardNumber = "",
-		doctorName = "Лечащий врач",
+		doctorName = "",
 		initialToothFdi = "16",
 		initialImageUrl,
 		onSaveToEmr,
@@ -122,7 +122,7 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 			const conclusionText = data.summary?.trim() || data.report?.trim() || `Зуб #${primaryTooth}: визуальный разбор выполнен.`;
 			const aiSummary = `[Визуальное описание]: Зуб #${primaryTooth}. ${conclusionText}`;
 			setClinicalNotes((prev) => (prev.trim() ? `${prev.trim()}\n${aiSummary}` : aiSummary));
-			showToast("ИИ-анализ снимка успешно выполнен", "success");
+			showToast("Анализ снимка выполнен", "success");
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Не удалось выполнить ИИ-анализ снимка";
 			showToast(`Ошибка анализа: ${msg}`, "error");
@@ -153,18 +153,6 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		},
 	});
 
-	// Zero-Leak Draft Reset: clear stale RVG state when patient changes or modal closes (Mandate 8bn/8zq)
-	const { setCapturedImage: resetSensorImage, setSensorStatus: resetSensorStatus } = sensorAcq;
-	useEffect(() => {
-		if (!isOpen) {
-			setClinicalNotes("");
-			setActivePresetId("standard");
-			setIsSplitCompare(false);
-			resetSensorImage(initialImageUrl ?? "");
-			resetSensorStatus(isDemo ? "ready" : "not_detected");
-		}
-	}, [isOpen, patientId, initialImageUrl, isDemo, resetSensorImage, resetSensorStatus]);
-
 	// Viewport & Image Filters
 	const [filters, setFilters] = useState<RvgFilterValues>(DEFAULT_RVG_FILTERS);
 	const [activePresetId, setActivePresetId] = useState<string>("standard");
@@ -175,6 +163,25 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const { isWebGL } = useRvgGlCanvas(canvasRef, sensorAcq.capturedImage, filters);
 
+	// Zero-Leak Draft Reset: clear stale RVG state when patient changes or modal closes (Mandate 8bn/8zq)
+	const { setCapturedImage: resetSensorImage, setSensorStatus: resetSensorStatus } = sensorAcq;
+	const panZoomResetRef = useRef(panZoom.handleResetTransform);
+	panZoomResetRef.current = panZoom.handleResetTransform;
+	useEffect(() => {
+		if (!isOpen) {
+			setClinicalNotes("");
+			setActivePresetId("standard");
+			setIsSplitCompare(false);
+			setFilters(DEFAULT_RVG_FILTERS);
+			setProjectionType("periapical");
+			setAnatomicalZone("molar");
+			setPatientCategory("adult");
+			panZoomResetRef.current();
+			resetSensorImage(initialImageUrl ?? "");
+			resetSensorStatus(isDemo ? "ready" : "not_detected");
+		}
+	}, [isOpen, patientId, initialImageUrl, isDemo, resetSensorImage, resetSensorStatus]);
+
 	// Standard calibrated effective dose in µSv (quiet telemetry)
 	const calculatedDoseMicrosv = useMemo(() => {
 		const zoneMult = anatomicalZone === "molar" ? 1.2 : anatomicalZone === "premolar" ? 1.0 : 0.8;
@@ -184,6 +191,12 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 
 	const primaryTooth = selectedTeeth[0] || "16";
 	const primaryToothName = FDI_TOOTH_NAMES[primaryTooth] || `Зуб ${primaryTooth}`;
+	const calibratedPixelSpacingMm = useMemo(() => {
+		if (!sensorAcq.selectedSensorModel || sensorAcq.selectedSensorModel === "none" || sensorAcq.sensorStatus === "not_detected") {
+			return undefined;
+		}
+		return sensorAcq.availableSensors.find((s) => s.id === sensorAcq.selectedSensorModel)?.pixelSpacing;
+	}, [sensorAcq.selectedSensorModel, sensorAcq.sensorStatus, sensorAcq.availableSensors]);
 
 	// EMR & Export Actions Sub-hook
 	const emrActions = useDirectRvgEmrActions({
@@ -268,7 +281,7 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 					if (file) {
 						e.preventDefault();
 						void sensorAcq.handleProcessFile(file);
-						showToast("Снимок успешно вставлен из буфера обмена (Ctrl+V)", "success");
+						showToast("Снимок вставлен из буфера обмена", "success");
 						break;
 					}
 				}
@@ -357,5 +370,6 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		handleTriggerAiAnalysis,
 		isAnalyzingAi,
 		cssFilterStyle,
+		calibratedPixelSpacingMm,
 	};
 }

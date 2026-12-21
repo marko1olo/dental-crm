@@ -359,6 +359,29 @@ export function resolveLegacyTabToSettingsTarget(tabOrSection: string): Settings
 	return { section: "clinic", subTab: "general" };
 }
 
+export function hasExplicitSettingsTargetInHash(hashOverride?: string): boolean {
+	const rawHash =
+		hashOverride !== undefined
+			? hashOverride
+			: typeof window === "undefined"
+				? ""
+				: window.location.hash;
+	const clean = rawHash.replace(/^#\/?/, "");
+	const [pathPart = "", queryPart = ""] = clean.split("?");
+	const parts = pathPart.split("/").filter(Boolean);
+	const params = new URLSearchParams(queryPart);
+	const firstSegment = (parts[0] ?? "").toLowerCase();
+	if (parts[1]) return true;
+	if (params.get("subTab")?.trim() || params.get("tab")?.trim() || params.get("focus")?.trim()) {
+		return true;
+	}
+	if (firstSegment === "pricelist" || firstSegment === "prices") return true;
+	if (firstSegment && firstSegment !== "settings" && firstSegment in LEGACY_HASH_TO_SETTINGS_TARGET) {
+		return true;
+	}
+	return false;
+}
+
 export function resolveSettingsRouteFromHash(hashOverride?: string): SettingsRouteResolution {
 	const rawHash =
 		hashOverride !== undefined

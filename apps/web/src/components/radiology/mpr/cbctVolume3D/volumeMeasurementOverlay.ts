@@ -27,7 +27,7 @@ export function deriveActive3DImplants({
 	implant3DWorld,
 	implantCountMode,
 }: DeriveImplantsParams): Volume3DImplantParam[] {
-	if (!volume) return [];
+	if (!volume || volume.isDisposed || volume.isProgressivePreview) return [];
 	let worldList: readonly Implant3DWorldProjection[] = [];
 	if (implants3DWorld && implants3DWorld.length > 0) {
 		worldList = implants3DWorld;

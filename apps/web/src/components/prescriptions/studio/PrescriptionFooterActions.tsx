@@ -17,6 +17,7 @@ export interface PrescriptionFooterActionsProps {
 	readonly isMemoCopied: boolean;
 	readonly onCopySoap: () => void;
 	readonly isSoapCopied: boolean;
+	readonly onCancel?: (() => void) | undefined;
 	readonly onIssueAndSubmit: () => void;
 	readonly primaryCtaLabel?: string;
 }
@@ -28,21 +29,22 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 	isMemoCopied,
 	onCopySoap,
 	isSoapCopied,
+	onCancel,
 	onIssueAndSubmit,
 	primaryCtaLabel = "Выписать рецепт и рекомендации",
 }) => {
 	const handlePrintMemo = onPrintMemo || onPrint;
 
 	return (
-		<footer className="rx-footer-bar" data-testid="prescription-footer-bar">
+		<footer className="rx-footer-bar relative z-10 shrink-0" data-testid="prescription-footer-bar">
 			<div className="rx-footer-left-actions">
 				<DenteButton
 					type="button"
 					variant="secondary"
 					size="md"
 					onClick={onPrint}
-					leftIcon={<Printer className="w-4 h-4" />}
-					className="rx-secondary-btn min-h-[44px]"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+					className="rx-secondary-btn h-9 max-md:h-11 max-md:min-h-[44px]"
 					data-testid="print-prescription-btn"
 					title="Печать рецептурного бланка"
 				>
@@ -55,8 +57,8 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					variant="secondary"
 					size="md"
 					onClick={handlePrintMemo}
-					leftIcon={<FileText className="w-4 h-4" />}
-					className="rx-secondary-btn min-h-[44px]"
+					leftIcon={<FileText className="w-4 h-4 shrink-0" />}
+					className="rx-secondary-btn h-9 max-md:h-11 max-md:min-h-[44px]"
 					data-testid="print-patient-memo-btn"
 					title="Печать памятки для пациента"
 				>
@@ -69,8 +71,8 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					variant="secondary"
 					size="md"
 					onClick={onCopyPatientMemo}
-					leftIcon={isMemoCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-					className="rx-secondary-btn min-h-[44px] [&>span]:overflow-visible"
+					leftIcon={isMemoCopied ? <Check className="w-4 h-4 shrink-0 text-emerald-500" /> : <Copy className="w-4 h-4 shrink-0" />}
+					className="rx-secondary-btn h-9 max-md:h-11 max-md:min-h-[44px] [&>span]:overflow-visible"
 					data-testid="med-rx-copy-patient-btn"
 					title="Скопировать схему приёма и памятку для отправки пациенту в WhatsApp/Telegram"
 				>
@@ -83,8 +85,8 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					variant="secondary"
 					size="md"
 					onClick={onCopySoap}
-					leftIcon={isSoapCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <FileText className="w-4 h-4" />}
-					className="rx-secondary-btn min-h-[44px]"
+					leftIcon={isSoapCopied ? <Check className="w-4 h-4 shrink-0 text-emerald-500" /> : <FileText className="w-4 h-4 shrink-0" />}
+					className="rx-secondary-btn h-9 max-md:h-11 max-md:min-h-[44px]"
 					data-testid="insert-to-diary-btn"
 					id="med-rx-insert-diary-btn"
 					title="Вставить назначения в дневник приёма"
@@ -95,17 +97,30 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 			</div>
 
 			<div className="rx-footer-right-actions">
-				{/* РОVНО ОДНА PRIMARY CTA КНОПКА var(--primary) — МАНДАТ 8am & 8e */}
+				{onCancel && (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={onCancel}
+						className="rx-secondary-btn h-9 max-md:h-11 max-md:min-h-[44px]"
+						data-testid="prescription-cancel-btn"
+					>
+						<span>Отмена</span>
+					</DenteButton>
+				)}
+				{/* Single primary action button using var(--primary) */}
 				<DenteButton
 					type="button"
 					variant="primary"
-					size="lg"
+					size="md"
 					onClick={onIssueAndSubmit}
-					leftIcon={<Check className="w-5 h-5" />}
-					className="rx-primary-cta-btn min-h-[44px]"
+					leftIcon={<Check className="w-4 h-4 shrink-0" />}
+					className="dente-btn-primary rx-primary-cta-btn h-9 min-h-[36px] max-md:h-12 max-md:min-h-[48px]"
 					data-testid="med-rx-issue-btn"
 				>
-					{primaryCtaLabel}
+					<span className="hidden sm:inline">{primaryCtaLabel}</span>
+					<span className="sm:hidden">Выписать рецепт</span>
 				</DenteButton>
 			</div>
 		</footer>

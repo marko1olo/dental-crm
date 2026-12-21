@@ -1,107 +1,62 @@
 /**
- * DENTE CRM — DIRECT RVG WORKSTATION HIGH-CONTRAST DARK THEME
- * Deep Radiologist Canvas, Hounsfield Bone Density Contrast, WCAG 4.5:1. Mandate 8b (<=120 lines).
+ * DENTE CRM — DIRECT RVG WORKSTATION HIGH-CONTRAST DARKROOM THEME
+ * Permanent dark scene in BOTH Light and Dark app themes (contrast >= 7:1). Mandate 8b (<=120 lines).
  */
+.rvg-capture-overlay[data-radiology-darkroom="true"],
+.rvg-capture-modal[data-theme="dark"],
 .rvg-capture-modal {
-	--paper: #0b1120;
-	--paper-soft: #0f172a;
-	--paper-strong: #1e293b;
+	--paper: #0d1418;
+	--paper-soft: #111b20;
+	--paper-strong: #0b1114;
+	--paper-deep: #0b1114;
 	--ink: #f8fafc;
+	--ink-2: #e2e8f0;
+	--ink-muted: #94a3b8;
 	--muted: #94a3b8;
-	--line: rgba(255, 255, 255, 0.12);
+	--line: rgba(255, 255, 255, 0.14);
 	--line-strong: rgba(255, 255, 255, 0.24);
+	--primary: #0f766e;
+	--primary-hover: #115e59;
+	color-scheme: dark;
 }
-.rvg-viewport-pane {
-	background: var(--paper-deep, #050811);
-	box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.9);
+.rvg-capture-modal .rvg-viewport-pane,
+.rvg-capture-modal .rvg-canvas-container {
+	background: #0b1114;
+	background-image: none;
+	box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.55);
 }
 .rvg-render-canvas {
 	background: #000000;
-	box-shadow: 0 12px 48px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08);
+	box-shadow: 0 12px 48px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
-.rvg-empty-sensor-state {
-	color: #ffffff !important;
-}
+.rvg-empty-sensor-state { color: #f8fafc; }
 .rvg-empty-sensor-state h3 {
-	color: #ffffff !important;
-	font-size: 1.0625rem;
-	font-weight: 700;
-	margin-bottom: 0.5rem;
-	letter-spacing: -0.01em;
+	color: #f8fafc; font-size: 1rem; font-weight: 700;
+	margin: 0 0 0.375rem 0; letter-spacing: -0.01em;
 }
 .rvg-empty-sensor-state p {
-	color: #cbd5e1 !important;
-	font-size: 0.8125rem;
-	line-height: 1.5;
-	max-width: 440px;
-	margin-bottom: 1.25rem;
+	color: #cbd5e1; font-size: 0.8125rem; line-height: 1.5;
+	max-width: 440px; margin: 0 0 1rem 0;
 }
-.rvg-hud-card {
-	background: var(--paper-soft, rgba(11, 17, 32, 0.92));
-	border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
-	color: var(--ink, #f1f5f9);
-}
-.rvg-toolbar-glass-cluster {
-	background: var(--paper-soft, rgba(11, 17, 32, 0.92));
-	border: 1px solid var(--line, rgba(255, 255, 255, 0.18));
-}
-.rvg-tool-btn {
-	color: #cbd5e1;
-}
-.rvg-tool-btn:hover {
-	background: rgba(255, 255, 255, 0.16);
-	color: #ffffff;
-}
-.rvg-tool-btn.active {
-	background: var(--primary);
-	color: #ffffff;
-	border-color: var(--primary);
-}
-.rvg-sensor-status-banner {
-	background: var(--paper-soft, rgba(15, 23, 42, 0.96));
-	border-color: var(--line, rgba(255, 255, 255, 0.12));
-}
-.rvg-status-badge {
-	color: #f8fafc;
-}
-.rvg-controls-dock {
-	background: var(--paper, #0b1120);
-	border-left-color: var(--line, rgba(255, 255, 255, 0.12));
-	color: var(--ink, #f8fafc);
-}
-.rvg-section-header {
-	color: #ffffff;
-}
-.rvg-tooth-btn {
-	background: rgba(255, 255, 255, 0.08);
-	border-color: rgba(255, 255, 255, 0.15);
-	color: #f1f5f9;
-}
-.rvg-tooth-btn:hover {
-	background: rgba(20, 184, 166, 0.25);
-	color: #ffffff;
-	border-color: var(--primary);
-}
+.rvg-hud-card { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #f1f5f9; }
+.rvg-toolbar-glass-cluster { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.14); }
+.rvg-tool-btn { color: #cbd5e1; }
+.rvg-tool-btn:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+.rvg-tool-btn.active { background: rgba(13, 148, 136, 0.22); color: #5eead4; border-color: #14b8a6; }
+.rvg-sensor-status-banner { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); }
+.rvg-status-badge { color: #f8fafc; }
+.rvg-controls-dock { background: #0d1418; border-left-color: rgba(255, 255, 255, 0.12); color: #f8fafc; }
+.rvg-section-header { color: #f8fafc; }
+.rvg-tooth-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); color: #f1f5f9; }
+.rvg-tooth-btn:hover { background: rgba(13, 148, 136, 0.24); color: #ffffff; border-color: #14b8a6; }
+.rvg-tooth-btn.selected { background: rgba(13, 148, 136, 0.22); border-color: #14b8a6; color: #f8fafc; }
 .rvg-category-btn,
 .rvg-zone-btn,
-.rvg-projection-btn {
-	background: rgba(255, 255, 255, 0.05);
-	border-color: var(--line, rgba(255, 255, 255, 0.12));
-	color: var(--ink, #e2e8f0);
-}
+.rvg-projection-btn { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); color: #e2e8f0; }
 .rvg-category-btn:hover,
 .rvg-zone-btn:hover,
-.rvg-projection-btn:hover {
-	background: rgba(255, 255, 255, 0.1);
-	border-color: var(--primary);
-	color: #ffffff;
-}
-.rvg-capture-modal .rvg-projection-btn.active {
-	background: rgba(13, 148, 136, 0.28);
-	border-color: var(--teal, #14b8a6);
-	color: #ffffff;
-}
-.rvg-capture-footer {
-	background: var(--paper, #070b14);
-	border-top-color: var(--line, rgba(255, 255, 255, 0.12));
-}
+.rvg-projection-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: #14b8a6; color: #ffffff; }
+.rvg-capture-modal .rvg-category-btn.active,
+.rvg-capture-modal .rvg-zone-btn.active,
+.rvg-capture-modal .rvg-projection-btn.active { background: rgba(13, 148, 136, 0.2); border-color: #14b8a6; color: #f8fafc; }
+.rvg-capture-footer { background: #0d1418; border-top-color: rgba(255, 255, 255, 0.12); }
