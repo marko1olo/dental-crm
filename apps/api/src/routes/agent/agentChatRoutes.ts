@@ -205,6 +205,44 @@ export function normalizeIncomingBody(
 	return b;
 }
 
+function toAgentRouterMessages(
+	messages: z.infer<typeof chatMessageSchema>[],
+): AgentRouterChatMessage[] {
+	return messages.map((msg) => {
+		const mapped: AgentRouterChatMessage = {
+			role: msg.role,
+		};
+		if (msg.content !== undefined) mapped.content = msg.content;
+		if (msg.name !== undefined) mapped.name = msg.name;
+		if (msg.tool_call_id !== undefined) mapped.tool_call_id = msg.tool_call_id;
+		if (msg.tool_calls && msg.tool_calls.length > 0) {
+			const toolCalls = msg.tool_calls.flatMap((tc) => {
+				if (
+					typeof tc.id !== "string" ||
+					tc.type !== "function" ||
+					!tc.function ||
+					typeof tc.function.name !== "string" ||
+					typeof tc.function.arguments !== "string"
+				) {
+					return [];
+				}
+				return [
+					{
+						id: tc.id,
+						type: "function" as const,
+						function: {
+							name: tc.function.name,
+							arguments: tc.function.arguments,
+						},
+					},
+				];
+			});
+			if (toolCalls.length > 0) mapped.tool_calls = toolCalls;
+		}
+		return mapped;
+	});
+}
+
 function extractMemoryFactStrings(rawFacts: unknown): string[] | undefined {
 	if (!Array.isArray(rawFacts) || rawFacts.length === 0) return undefined;
 	const facts: string[] = [];
@@ -535,7 +573,7 @@ export async function registerAgentChatRoutes(
 				doctorId,
 				sessionId: effectiveSessionId,
 				patientId: body.patientId,
-				incomingMessages: body.messages as AgentRouterChatMessage[],
+				incomingMessages: toAgentRouterMessages(body.messages),
 				logger: request.log,
 				runReadTx,
 			});

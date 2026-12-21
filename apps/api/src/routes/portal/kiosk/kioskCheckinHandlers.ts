@@ -26,7 +26,6 @@ import { checkKioskRateLimit, maskPatientName } from "./kioskRateLimiter.js";
 import {
 	type KioskAppointmentRecord,
 	type KioskPatientRecord,
-	type SelfCheckinBody,
 	createEmergencyAppointment,
 	createFirstTimeAppointment,
 	getDoctorAndCabinetInfo,
@@ -44,7 +43,7 @@ function toPlainRecord(value: unknown): Record<string, unknown> | null {
 }
 
 export async function handleKioskCheckinRequest(
-	request: FastifyRequest<{ Body: SelfCheckinBody }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	isEmergencyOverride = false,
 ) {

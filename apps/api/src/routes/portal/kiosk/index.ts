@@ -8,7 +8,6 @@
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../../core/routeFactories.js";
 import { handleKioskCheckinRequest } from "./kioskCheckinHandlers.js";
-import type { SelfCheckinBody } from "./kioskPatientLookupHandlers.js";
 
 export {
 	kioskIpRequestCounts,
@@ -38,32 +37,20 @@ export async function registerPortalKioskRoutes(server: FastifyInstance): Promis
 		method: "POST",
 		path: "/self-checkin",
 		handler: async ({ request, reply }) =>
-			handleKioskCheckinRequest(
-				request as Parameters<typeof handleKioskCheckinRequest>[0],
-				reply,
-				false,
-			),
+			handleKioskCheckinRequest(request, reply, false),
 	});
 
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/kiosk/checkin",
 		handler: async ({ request, reply }) =>
-			handleKioskCheckinRequest(
-				request as Parameters<typeof handleKioskCheckinRequest>[0],
-				reply,
-				false,
-			),
+			handleKioskCheckinRequest(request, reply, false),
 	});
 
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/kiosk/emergency-checkin",
 		handler: async ({ request, reply }) =>
-			handleKioskCheckinRequest(
-				request as Parameters<typeof handleKioskCheckinRequest>[0],
-				reply,
-				true,
-			),
+			handleKioskCheckinRequest(request, reply, true),
 	});
 }

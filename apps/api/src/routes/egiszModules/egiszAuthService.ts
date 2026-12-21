@@ -177,11 +177,23 @@ export interface VerifyDoctorFrmrParams {
  * Если профиль не заполнен, возвращает структурированный статус [Требуется заполнение профиля врача]
  * без паники и без блокировки приёма врача у кресла (Мандаты 8e, 8v).
  */
+export interface FrmrDbReader {
+	select(): {
+		from(table: typeof users): {
+			where(condition: unknown): {
+				limit(count: number):
+					| PromiseLike<Array<typeof users.$inferSelect>>
+					| Array<typeof users.$inferSelect>;
+			};
+		};
+	};
+}
+
 export async function verifyDoctorFrmrProfile(
-	dbInstance: unknown = defaultDb,
+	dbInstance: FrmrDbReader = defaultDb,
 	params: VerifyDoctorFrmrParams = {},
 ): Promise<FrmrAccessVerificationResult> {
-	const activeDb = (dbInstance || defaultDb) as typeof defaultDb;
+	const activeDb = dbInstance ?? defaultDb;
 	const { doctorId, snils: rawSnils, organizationId } = params;
 
 	let doctorRecord: typeof users.$inferSelect | undefined;
@@ -264,7 +276,7 @@ export async function verifyDoctorFrmrProfile(
 
 	// 6. Проверка клинической специализации
 	const specialties = Array.isArray(doctorRecord.specialties)
-		? (doctorRecord.specialties as string[])
+		? doctorRecord.specialties.filter((s): s is string => typeof s === "string")
 		: typeof doctorRecord.specialties === "string"
 			? [doctorRecord.specialties]
 			: [];

@@ -79,10 +79,36 @@ export {
 /**
  * Обработчик получения списка записей расписания с фильтрацией по дате/периоду/врачу/пациенту.
  */
+function readQueryStringField(raw: unknown, key: string): string | undefined {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+	const value: unknown = Reflect.get(raw, key);
+	return typeof value === "string" ? value : undefined;
+}
+
+function readAppointmentQuery(raw: unknown): AppointmentQueryParams {
+	const period = readQueryStringField(raw, "period");
+	const doctorId = readQueryStringField(raw, "doctorId");
+	const date = readQueryStringField(raw, "date");
+	const patientId = readQueryStringField(raw, "patientId");
+	return {
+		...(period !== undefined ? { period } : {}),
+		...(doctorId !== undefined ? { doctorId } : {}),
+		...(date !== undefined ? { date } : {}),
+		...(patientId !== undefined ? { patientId } : {}),
+	};
+}
+
+function readAppointmentOptionalIdParams(raw: unknown): AppointmentOptionalIdParams {
+	const appointmentId = readQueryStringField(raw, "appointmentId");
+	const id = readQueryStringField(raw, "id");
+	return {
+		...(appointmentId !== undefined ? { appointmentId } : {}),
+		...(id !== undefined ? { id } : {}),
+	};
+}
+
 export async function handleGetAppointments(
-	request: FastifyRequest<{
-		Querystring: AppointmentQueryParams;
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	externalCtx?: {
 		organizationId: string;
@@ -95,7 +121,7 @@ export async function handleGetAppointments(
 	if (!context) return reply;
 	const orgId = context.organizationId;
 
-	const { period, doctorId, date, patientId } = request.query ?? {};
+	const { period, doctorId, date, patientId } = readAppointmentQuery(request.query);
 
 	const conditions = [eq(appointments.organizationId, orgId)];
 	if (doctorId) {
@@ -242,9 +268,7 @@ export async function handleGetAppointments(
  * Обработчик получения одиночной записи по идентификатору.
  */
 export async function handleGetAppointmentById(
-	request: FastifyRequest<{
-		Params: AppointmentOptionalIdParams;
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	externalCtx?: { organizationId: string; tx: TenantDb },
 ) {
@@ -252,7 +276,7 @@ export async function handleGetAppointmentById(
 	if (!auth) return reply;
 	const orgId = auth.organizationId;
 
-	const { appointmentId, id } = request.params ?? {};
+	const { appointmentId, id } = readAppointmentOptionalIdParams(request.params);
 	const targetId = appointmentId || id;
 	if (!targetId || !APPOINTMENT_ID_UUID_PATTERN.test(targetId)) {
 		return reply.code(400).send({

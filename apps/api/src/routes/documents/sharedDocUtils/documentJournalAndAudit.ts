@@ -184,10 +184,10 @@ export async function resolveDocumentRenderContext(
 	logger?: FastifyBaseLogger | undefined,
 ): Promise<DocumentRenderContext> {
 	try {
-		return (await getDocumentRenderContextFromDb(
+		return await getDocumentRenderContextFromDb(
 			organizationId,
 			patientId,
-		)) as DocumentRenderContext;
+		);
 	} catch (error) {
 		logger?.error({ err: error }, "[documents] Не удалось собрать контекст рендеринга");
 		return {};

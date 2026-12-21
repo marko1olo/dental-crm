@@ -258,7 +258,22 @@ export function normalizePostVisitCheckupDelayHoursByTopic(
 	};
 	if (!values) return defaults;
 	const result = { ...defaults };
-	for (const key of Object.keys(defaults) as Array<keyof typeof defaults>) {
+	const topicKeys: ReadonlyArray<keyof typeof defaults> = [
+		"extraction",
+		"implantation",
+		"filling_restoration",
+		"endo",
+		"surgery",
+		"local_anesthesia",
+		"hygiene",
+		"prosthetics",
+		"orthodontics",
+		"periodontology",
+		"other",
+		"surgery_aftercare",
+		"fixation_aftercare",
+	];
+	for (const key of topicKeys) {
 		const val = values[key];
 		if (typeof val === "number" && Number.isFinite(val) && val >= 1 && val <= 720) {
 			result[key] = Math.floor(val);
@@ -296,14 +311,10 @@ export function configuredTelegramBotConfigId(): string {
 
 export function normalizeDenteTelegramBotScopedLedgers(): void {
 	const fallbackBotConfigId = configuredTelegramBotConfigId();
-	for (const linkCode of denteTelegramLinkCodes as Array<
-		DenteTelegramLinkCode & { botConfigId?: string | null }
-	>) {
+	for (const linkCode of denteTelegramLinkCodes) {
 		linkCode.botConfigId = linkCode.botConfigId ?? fallbackBotConfigId;
 	}
-	for (const chatLink of denteTelegramChatLinks as Array<
-		DenteTelegramChatLink & { botConfigId?: string | null }
-	>) {
+	for (const chatLink of denteTelegramChatLinks) {
 		chatLink.botConfigId = chatLink.botConfigId ?? fallbackBotConfigId;
 	}
 }

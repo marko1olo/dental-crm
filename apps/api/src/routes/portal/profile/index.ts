@@ -9,7 +9,7 @@ import { definePublicRoute } from "../../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { clinics, organizations } from "../../../db/schema.js";
 import { extractPortalPatient } from "../portalAuthStore.js";
-import { healthQuestionnaireBodySchema, type HealthQuestionnaireBody } from "../types.js";
+import { healthQuestionnaireBodySchema } from "../types.js";
 import { fetchPatientAppointmentsAndDoctors } from "./portalProfileAppointments.js";
 import {
 	fetchPatientMedicalRecords,
@@ -142,7 +142,7 @@ export async function registerPortalPatientProfileRoutes(server: FastifyInstance
 				};
 			}
 
-			const body = parsed.data as HealthQuestionnaireBody;
+			const body = parsed.data;
 			return withTenantWriteCtx(auth.organizationId, async (tx) => {
 				const result = await saveSomaticHealthQuestionnaire(auth.patientId, auth.organizationId, body, tx);
 				if (!result) {

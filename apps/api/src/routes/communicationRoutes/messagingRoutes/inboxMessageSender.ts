@@ -17,6 +17,22 @@ import type { SendMessageBody } from "../types.js";
 
 const logger = createApiLogger("inboxMessageSender");
 
+function resolveCommunicationIntentCode(raw: string | undefined): CommunicationIntentCode {
+	switch (raw) {
+		case "appointment_confirmation":
+		case "payment_reminder":
+		case "post_visit_instruction":
+		case "recall":
+		case "document_ready":
+		case "imaging_review":
+		case "general":
+		case "transactional_reply":
+			return raw;
+		default:
+			return "general";
+	}
+}
+
 export async function processSendMessage(
 	orgId: string,
 	patientId: string,
@@ -58,9 +74,10 @@ export async function processSendMessage(
 	}
 
 	// 1. Проверяем наличие адреса получателя (телефон, email, telegram chatId, MAX)
+	const resolvedChannelCode: CommunicationChannelCode = resolvedChannel;
 	const recipient = await resolveRecipientAddress(
 		orgId,
-		resolvedChannel as CommunicationChannelCode,
+		resolvedChannelCode,
 		patientId,
 	);
 
@@ -72,8 +89,7 @@ export async function processSendMessage(
 	const dedupeKey =
 		idempotencyKey ||
 		`inbox:${orgId}:${patientId}:${resolvedChannel}:${contentHash}`;
-	const intentCode: CommunicationIntentCode =
-		(data.intent as CommunicationIntentCode) || "general";
+	const intentCode: CommunicationIntentCode = resolveCommunicationIntentCode(data.intent);
 
 	let duplicateEvent: { id: string; createdAt: Date | null } | undefined;
 	let enqueueRes: EnqueueMessageResult | undefined;
@@ -143,7 +159,7 @@ export async function processSendMessage(
 			{
 				organizationId: orgId,
 				patientId,
-				channel: resolvedChannel as CommunicationChannelCode,
+				channel: resolvedChannelCode,
 				intent: intentCode,
 				scope: "service",
 				recipientAddress: recipient.address,

@@ -24,7 +24,7 @@ import {
 	fetchTargetIntercomChannels,
 } from "./appointmentsQueryRoutes.js";
 import { ARRIVAL_INTERCOM_CHANNEL_SLUGS } from "./appointmentsSchemas.js";
-import type { AppointmentIdParams, DbClientOrTransaction } from "./types.js";
+import type { DbClientOrTransaction } from "./types.js";
 
 export async function dispatchPatientArrivedIntercom(
 	tx: DbClientOrTransaction = db,
@@ -303,7 +303,7 @@ export async function applyAppointmentStatusTransitions(
 export function registerAppointmentStatusRoutes(
 	app: FastifyInstance,
 	statusHandler: (
-		request: FastifyRequest<{ Params: AppointmentIdParams }>,
+		request: FastifyRequest,
 		reply: FastifyReply,
 		externalCtx?: { organizationId: string; tx: TenantDb },
 	) => Promise<unknown>,
@@ -321,10 +321,6 @@ export function registerAppointmentStatusRoutes(
 		authOptions,
 		idempotency: "optional_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
-			statusHandler(
-				request as FastifyRequest<{ Params: AppointmentIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
+			statusHandler(request, reply, { organizationId, tx }),
 	});
 }

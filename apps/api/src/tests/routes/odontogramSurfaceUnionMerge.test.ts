@@ -1,20 +1,99 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
+import { and, eq } from "drizzle-orm";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { organizations, patients, toothStates, users } from "../../db/schema/index.js";
+import { registerOdontogramRoutes } from "../../routes/odontogram.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	areToothStatesSurfaceMergeable,
-	isCariesState,
-	isFillingState,
 	normalizeSurfaces,
 } from "../../services/sync/syncGateway/syncConflictResolver.js";
-import { registerOdontogramRoutes } from "../../routes/odontogram.js";
-import { createTenantTestApp } from "../support/tenantTestApp.js";
-import { db } from "../../db/client.js";
-import { toothStates, toothStateHistory, patients, organizations, users } from "../../db/schema/index.js";
-import { eq, and } from "drizzle-orm";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
+
+const TEST_ORG_ID = fixtureUuid("odontogramSurfaceUnionMerge", 1);
+const TEST_PATIENT_ID = fixtureUuid("odontogramSurfaceUnionMerge", 2);
+const TEST_USER_ID = fixtureUuid("odontogramSurfaceUnionMerge", 3);
+
+function createOdontogramHeaders(): Record<string, string> {
+	const secret = authTokenSecret();
+	const clinicToken = signToken({ organizationId: TEST_ORG_ID }, secret);
+	const staffToken = signToken(
+		{
+			organizationId: TEST_ORG_ID,
+			userId: TEST_USER_ID,
+			role: "doctor",
+			clinicalRole: "dentist",
+			canSignMedicalRecords: true,
+		},
+		secret,
+	);
+	return {
+		"x-dente-clinic-token": clinicToken,
+		"x-dente-staff-token": staffToken,
+		"content-type": "application/json",
+	};
+}
+
+async function deleteToothState(toothNumber: number): Promise<void> {
+	await withTenantWriteCtx(TEST_ORG_ID, async (tx) => {
+		await tx
+			.delete(toothStates)
+			.where(
+				and(
+					eq(toothStates.organizationId, TEST_ORG_ID),
+					eq(toothStates.patientId, TEST_PATIENT_ID),
+					eq(toothStates.toothNumber, toothNumber),
+				),
+			);
+	});
+}
 
 describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition", () => {
+	before(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: TEST_ORG_ID,
+					name: "Dente Test Clinic",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(users)
+				.values({
+					id: TEST_USER_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Доктор Тест",
+					role: "doctor",
+					passwordHash: "hash123",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(patients)
+				.values({
+					id: TEST_PATIENT_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Тестовый Пациент Одонтограмма",
+					phone: "+79990001122",
+				})
+				.onConflictDoNothing();
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+	});
+
 	it("1. areToothStatesSurfaceMergeable taxonomy contracts", () => {
 		assert.equal(areToothStatesSurfaceMergeable("Caries", "Filled"), true);
 		assert.equal(areToothStatesSurfaceMergeable("caries", "filling"), true);
@@ -40,69 +119,10 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 		await registerOdontogramRoutes(app);
 		await app.ready();
 
-		const testOrgId = "00000000-0000-0000-0000-000000000001";
-		const testPatientId = "11111111-1111-1111-1111-111111111111";
-		const testUserId = "22222222-2222-2222-2222-222222222222";
-
-		// Ensure test organization, user and patient exist in DB
-		await db
-			.insert(organizations)
-			.values({
-				id: testOrgId,
-				name: "Dente Test Clinic",
-			})
-			.onConflictDoNothing();
-
-		await db
-			.insert(users)
-			.values({
-				id: testUserId,
-				organizationId: testOrgId,
-				fullName: "Доктор Тест",
-				role: "doctor",
-				passwordHash: "hash123",
-			})
-			.onConflictDoNothing();
-
-		await db
-			.insert(patients)
-			.values({
-				id: testPatientId,
-				organizationId: testOrgId,
-				fullName: "Тестовый Пациент Одонтограмма",
-				phone: "+79990001122",
-			})
-			.onConflictDoNothing();
-
-		const secret = authTokenSecret();
-		const clinicToken = signToken({ organizationId: testOrgId }, secret);
-		const staffToken = signToken(
-			{
-				organizationId: testOrgId,
-				userId: testUserId,
-				role: "doctor",
-				clinicalRole: "dentist",
-				canSignMedicalRecords: true,
-			},
-			secret,
-		);
-
-		const headers = {
-			"x-dente-clinic-token": clinicToken,
-			"x-dente-staff-token": staffToken,
-			"content-type": "application/json",
-		};
+		const headers = createOdontogramHeaders();
 
 		// Clean up tooth 46 state for idempotent test run
-		await db
-			.delete(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, testOrgId),
-					eq(toothStates.patientId, testPatientId),
-					eq(toothStates.toothNumber, 46),
-				),
-			);
+		await deleteToothState(46);
 
 		// Step A: Initial filling on mesial surface (M)
 		const step1Res = await app.inject({
@@ -110,7 +130,7 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 			url: "/api/odontogram/status",
 			headers,
 			payload: {
-				patientId: testPatientId,
+				patientId: TEST_PATIENT_ID,
 				toothNumber: 46,
 				state: "Filled",
 				surfaces: ["mesial"],
@@ -131,7 +151,7 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 			url: "/api/odontogram/status",
 			headers,
 			payload: {
-				patientId: testPatientId,
+				patientId: TEST_PATIENT_ID,
 				toothNumber: 46,
 				state: "Caries",
 				surfaces: ["occlusal"],
@@ -161,7 +181,7 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 			url: "/api/odontogram/status",
 			headers,
 			payload: {
-				patientId: testPatientId,
+				patientId: TEST_PATIENT_ID,
 				toothNumber: 46,
 				state: "Caries",
 				surfaces: ["mesial"],
@@ -177,15 +197,7 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 		assert.equal(tooth46AfterStep3.clinicalData.compositeCondition, "defective");
 
 		// Clean up
-		await db
-			.delete(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, testOrgId),
-					eq(toothStates.patientId, testPatientId),
-					eq(toothStates.toothNumber, 46),
-				),
-			);
+		await deleteToothState(46);
 
 		await app.close();
 	});
@@ -195,28 +207,7 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 		await registerOdontogramRoutes(app);
 		await app.ready();
 
-		const testOrgId = "00000000-0000-0000-0000-000000000001";
-		const testPatientId = "11111111-1111-1111-1111-111111111111";
-		const testUserId = "22222222-2222-2222-2222-222222222222";
-
-		const secret = authTokenSecret();
-		const clinicToken = signToken({ organizationId: testOrgId }, secret);
-		const staffToken = signToken(
-			{
-				organizationId: testOrgId,
-				userId: testUserId,
-				role: "doctor",
-				clinicalRole: "dentist",
-				canSignMedicalRecords: true,
-			},
-			secret,
-		);
-
-		const headers = {
-			"x-dente-clinic-token": clinicToken,
-			"x-dente-staff-token": staffToken,
-			"content-type": "application/json",
-		};
+		const headers = createOdontogramHeaders();
 
 		// Mutate pediatric molar 54
 		const pedRes = await app.inject({
@@ -224,7 +215,7 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 			url: "/api/odontogram/status",
 			headers,
 			payload: {
-				patientId: testPatientId,
+				patientId: TEST_PATIENT_ID,
 				toothNumber: 54,
 				state: "Caries",
 				surfaces: ["occlusal"],
@@ -241,15 +232,7 @@ describe("Domain 27: Odontogram MODBL Surface Union Merge & Pediatric Dentition"
 		assert.deepEqual(tooth54.surfaces, ["occlusal"]);
 
 		// Clean up
-		await db
-			.delete(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, testOrgId),
-					eq(toothStates.patientId, testPatientId),
-					eq(toothStates.toothNumber, 54),
-				),
-			);
+		await deleteToothState(54);
 
 		await app.close();
 	});

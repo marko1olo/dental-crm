@@ -318,44 +318,79 @@ export function generateFnsFileNameAndId(
 	);
 }
 
-type ExtendedClinicProfile = Partial<ClinicProfile> & {
-	signatoryName?: string | null;
-	directorName?: string | null;
-	signatorySnils?: string | null;
-	licenseNumber?: string | null;
-	medicalLicenseNumber?: string | null;
-	licenseDate?: string | null;
-	medicalLicenseIssuedAt?: string | null;
-};
+interface TaxReceiptLineItem {
+	name?: string | undefined;
+	amountRub?: number | undefined;
+	amountKopecks?: number | bigint | undefined;
+	code804n?: string | undefined;
+	category?: string | undefined;
+}
 
-type ExtendedTaxPayment = Partial<Payment> & {
-	code1AmountKopecks?: number | bigint;
-	code2AmountKopecks?: number | bigint;
-	code1AmountRub?: number;
-	code2AmountRub?: number;
-	items?: Array<{
-		name?: string;
-		amountRub?: number;
-		amountKopecks?: number | bigint;
-		code804n?: string;
-		category?: string;
-	}>;
-	fiscalReceipt?: {
-		items?: Array<{
-			name?: string;
-			amountRub?: number;
-			amountKopecks?: number | bigint;
-			code804n?: string;
-			category?: string;
-		}>;
-	} | null;
-	amountKopecks?: number | bigint;
-	amount?: number | string;
-	serviceName?: string;
-	note?: string;
-	code804n?: string;
-	payerSnils?: string | null;
-};
+function readOptionalStringProp(obj: object, key: string): string | null | undefined {
+	const value: unknown = Reflect.get(obj, key);
+	if (typeof value === "string" || value === null || value === undefined) return value;
+	return undefined;
+}
+
+function readOptionalBigIntKopecks(
+	obj: object,
+	kopecksKey: string,
+	rubKey?: string,
+	fallbackKey?: string,
+): bigint | undefined {
+	const rawKopecks: unknown = Reflect.get(obj, kopecksKey);
+	if (typeof rawKopecks === "bigint") return rawKopecks;
+	if (typeof rawKopecks === "number" && Number.isFinite(rawKopecks)) {
+		return BigInt(Math.round(rawKopecks));
+	}
+	if (rubKey) {
+		const rawRub: unknown = Reflect.get(obj, rubKey);
+		if (typeof rawRub === "number" || typeof rawRub === "string") {
+			return BigInt(parseKopecks(rawRub));
+		}
+	}
+	if (fallbackKey) {
+		const rawFallback: unknown = Reflect.get(obj, fallbackKey);
+		if (typeof rawFallback === "number" || typeof rawFallback === "string") {
+			return BigInt(parseKopecks(rawFallback));
+		}
+	}
+	return undefined;
+}
+
+function parseTaxReceiptLineItems(raw: unknown): TaxReceiptLineItem[] {
+	if (!Array.isArray(raw)) return [];
+	const items: TaxReceiptLineItem[] = [];
+	for (const entry of raw) {
+		if (typeof entry !== "object" || entry === null) continue;
+		const name: unknown = Reflect.get(entry, "name");
+		const amountRub: unknown = Reflect.get(entry, "amountRub");
+		const amountKopecks: unknown = Reflect.get(entry, "amountKopecks");
+		const code804n: unknown = Reflect.get(entry, "code804n");
+		const category: unknown = Reflect.get(entry, "category");
+		items.push({
+			name: typeof name === "string" ? name : undefined,
+			amountRub: typeof amountRub === "number" ? amountRub : undefined,
+			amountKopecks:
+				typeof amountKopecks === "bigint" || typeof amountKopecks === "number"
+					? amountKopecks
+					: undefined,
+			code804n: typeof code804n === "string" ? code804n : undefined,
+			category: typeof category === "string" ? category : undefined,
+		});
+	}
+	return items;
+}
+
+function readTaxPaymentItems(payment: Payment): TaxReceiptLineItem[] {
+	const directItems = parseTaxReceiptLineItems(Reflect.get(payment, "items"));
+	if (directItems.length > 0) return directItems;
+	const receipt: unknown = Reflect.get(payment, "fiscalReceipt");
+	if (typeof receipt === "object" && receipt !== null) {
+		return parseTaxReceiptLineItems(Reflect.get(receipt, "items"));
+	}
+	return [];
+}
 
 function cleanString(str?: string | null): string | undefined {
 	if (!str) return undefined;
@@ -448,9 +483,9 @@ export function buildKnd1151156Xml(
 		};
 	}
 
-	const clinicProfileAny = context.clinicProfile as ExtendedClinicProfile;
+	const clinicProfile = context.clinicProfile;
 
-	const clinicInn = cleanDigits(clinicProfileAny.inn);
+	const clinicInn = cleanDigits(clinicProfile.inn);
 	if (clinicInn.length !== 10 && clinicInn.length !== 12) {
 		return {
 			ok: false,
@@ -613,36 +648,21 @@ export function buildKnd1151156Xml(
 
 	for (const p of scopedPayments) {
 		if (isRetailOrNonMedicalPayment(p)) continue;
-		const pAny = p as ExtendedTaxPayment;
 
 		const rawAmountKopBi =
-			typeof pAny.amountKopecks === "bigint"
-				? pAny.amountKopecks
-				: typeof pAny.amountKopecks === "number"
-					? BigInt(Math.round(pAny.amountKopecks))
-					: pAny.amountRub != null
-						? BigInt(parseKopecks(pAny.amountRub))
-						: pAny.amount != null
-							? BigInt(parseKopecks(pAny.amount))
-							: 0n;
+			readOptionalBigIntKopecks(p, "amountKopecks", "amountRub", "amount") ?? 0n;
 
-		const c1ExplicitBi: bigint | undefined =
-			typeof pAny.code1AmountKopecks === "bigint"
-				? pAny.code1AmountKopecks
-				: typeof pAny.code1AmountKopecks === "number"
-					? BigInt(Math.round(pAny.code1AmountKopecks))
-					: pAny.code1AmountRub != null
-						? BigInt(parseKopecks(pAny.code1AmountRub))
-						: undefined;
-		const c2ExplicitBi: bigint | undefined =
-			typeof pAny.code2AmountKopecks === "bigint"
-				? pAny.code2AmountKopecks
-				: typeof pAny.code2AmountKopecks === "number"
-					? BigInt(Math.round(pAny.code2AmountKopecks))
-					: pAny.code2AmountRub != null
-						? BigInt(parseKopecks(pAny.code2AmountRub))
-						: undefined;
-		const items = pAny.items || pAny.fiscalReceipt?.items || [];
+		const c1ExplicitBi = readOptionalBigIntKopecks(
+			p,
+			"code1AmountKopecks",
+			"code1AmountRub",
+		);
+		const c2ExplicitBi = readOptionalBigIntKopecks(
+			p,
+			"code2AmountKopecks",
+			"code2AmountRub",
+		);
+		const items = readTaxPaymentItems(p);
 
 		if (rawAmountKopBi <= 0n) continue;
 
@@ -710,9 +730,12 @@ export function buildKnd1151156Xml(
 				code2KopecksBi += medCode2Kop;
 			}
 		} else if (
-			pAny.taxDeductionCode === "2" ||
-			(!pAny.taxDeductionCode &&
-				resolveTaxDeductionCategoryShared(pAny.code804n, pAny.serviceName) === "2")
+			p.taxDeductionCode === "2" ||
+			(!p.taxDeductionCode &&
+				resolveTaxDeductionCategoryShared(
+					readOptionalStringProp(p, "code804n") ?? undefined,
+					readOptionalStringProp(p, "serviceName") ?? undefined,
+				) === "2")
 		) {
 			code2KopecksBi += rawAmountKopBi;
 		} else {
@@ -732,8 +755,8 @@ export function buildKnd1151156Xml(
 		};
 	}
 
-	const clinicKpp = cleanDigits(clinicProfileAny.kpp) || undefined;
-	const clinicOgrn = cleanDigits(clinicProfileAny.ogrn) || undefined;
+	const clinicKpp = cleanDigits(clinicProfile.kpp) || undefined;
+	const clinicOgrn = cleanDigits(clinicProfile.ogrn) || undefined;
 	if (!clinicOgrn || (clinicOgrn.length !== 13 && clinicOgrn.length !== 15)) {
 		return {
 			ok: false,
@@ -742,7 +765,7 @@ export function buildKnd1151156Xml(
 		};
 	}
 
-	const clinicLegalName = cleanString(clinicProfileAny.legalName) || cleanString(clinicProfileAny.clinicName);
+	const clinicLegalName = cleanString(clinicProfile.legalName) || cleanString(clinicProfile.clinicName);
 	if (!clinicLegalName) {
 		return {
 			ok: false,
@@ -751,7 +774,9 @@ export function buildKnd1151156Xml(
 		};
 	}
 
-	const clinicDirector = cleanString(clinicProfileAny.signatoryName) || cleanString(clinicProfileAny.directorName);
+	const clinicDirector =
+		cleanString(clinicProfile.signatoryName) ||
+		cleanString(readOptionalStringProp(clinicProfile, "directorName"));
 	if (!clinicDirector) {
 		return {
 			ok: false,
@@ -760,10 +785,18 @@ export function buildKnd1151156Xml(
 		};
 	}
 
-	const clinicLicenseNumber = cleanString(clinicProfileAny.licenseNumber) || cleanString(clinicProfileAny.medicalLicenseNumber);
-	const clinicLicenseDate = cleanString(clinicProfileAny.licenseDate) || cleanString(clinicProfileAny.medicalLicenseIssuedAt);
-
-	const firstPaymentAny = firstPayment as ExtendedTaxPayment | undefined;
+	const clinicLicenseNumber =
+		cleanString(readOptionalStringProp(clinicProfile, "licenseNumber")) ||
+		cleanString(clinicProfile.medicalLicenseNumber);
+	const clinicLicenseDate =
+		cleanString(readOptionalStringProp(clinicProfile, "licenseDate")) ||
+		cleanString(clinicProfile.medicalLicenseIssuedAt);
+	const clinicSignatorySnils = cleanString(
+		readOptionalStringProp(clinicProfile, "signatorySnils"),
+	);
+	const firstPaymentPayerSnils = cleanString(
+		readOptionalStringProp(firstPayment, "payerSnils"),
+	);
 
 	const certificateKind = context.certificateKind ?? "1";
 	const correctionNumber =
@@ -788,7 +821,7 @@ export function buildKnd1151156Xml(
 					? parseFio(clinicDirector || clinicLegalName)
 					: undefined,
 			directorName: clinicDirector,
-			directorSnils: cleanString(clinicProfileAny.signatorySnils),
+			directorSnils: clinicSignatorySnils,
 			license: clinicLicenseNumber
 				? {
 						number: clinicLicenseNumber,
@@ -801,7 +834,7 @@ export function buildKnd1151156Xml(
 			inn: payerInn,
 			birthDate: payerBirthDate,
 			identityDocument: payerIdentity,
-			snils: cleanString(firstPaymentAny?.payerSnils),
+			snils: firstPaymentPayerSnils,
 		},
 		patient: {
 			patientKinshipCode: kinshipCode,
@@ -817,7 +850,7 @@ export function buildKnd1151156Xml(
 		signatory: {
 			signatoryRole: "1",
 			fullName: parseFio(clinicDirector),
-			snils: cleanString(clinicProfileAny.signatorySnils),
+			snils: clinicSignatorySnils,
 		},
 	};
 

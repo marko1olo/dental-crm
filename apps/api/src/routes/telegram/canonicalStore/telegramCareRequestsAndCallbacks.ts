@@ -476,7 +476,7 @@ export async function buildDenteTelegramLinkedScheduleReply(
 			minute: "2-digit",
 			timeZone,
 		});
-		const label = appointmentStatusLabelForTelegram(appt.status as AppointmentStatus);
+		const label = appointmentStatusLabelForTelegram(appt.status);
 		return `${idx + 1}. ${when} — ${label}`;
 	});
 
@@ -495,19 +495,24 @@ export async function buildDenteTelegramLinkedScheduleReply(
 	};
 }
 
+const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+	planned: "запланирован",
+	confirmed: "подтвержден",
+	arrived: "пациент прибыл",
+	in_treatment: "идет прием",
+	completed: "завершен",
+	cancelled: "отменен",
+	no_show: "неявка",
+};
+
+function isAppointmentStatus(value: string): value is AppointmentStatus {
+	return Object.hasOwn(APPOINTMENT_STATUS_LABELS, value);
+}
+
 export function appointmentStatusLabelForTelegram(
-	status: AppointmentStatus,
+	status: AppointmentStatus | string,
 ): string {
-	const labels: Record<AppointmentStatus, string> = {
-		planned: "запланирован",
-		confirmed: "подтвержден",
-		arrived: "пациент прибыл",
-		in_treatment: "идет прием",
-		completed: "завершен",
-		cancelled: "отменен",
-		no_show: "неявка",
-	};
-	return labels[status] ?? status;
+	return isAppointmentStatus(status) ? APPOINTMENT_STATUS_LABELS[status] : status;
 }
 
 function resolvedTelegramCallbackSecret(): string | null {

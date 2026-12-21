@@ -509,19 +509,16 @@ export async function calculateAvailableSlots(
 			let endMin = 20 * 60; // 20:00 local clinic time
 
 			if (Array.isArray(doctor.workingHours)) {
-				interface DoctorWorkingHourDay {
-					weekday?: number;
-					enabled?: boolean;
-					start?: string;
-					end?: string;
-				}
-				const hoursList = doctor.workingHours as DoctorWorkingHourDay[];
-				const dayConf = hoursList.find(
-					(d) => d && typeof d === "object" && d.weekday === dayOfWeek,
+				const dayConf = doctor.workingHours.find(
+					(d): d is Record<string, unknown> =>
+						typeof d === "object" &&
+						d !== null &&
+						!Array.isArray(d) &&
+						Reflect.get(d, "weekday") === dayOfWeek,
 				);
 				if (dayConf) {
 					enabled = Boolean(dayConf.enabled);
-					if (dayConf.start && typeof dayConf.start === "string") {
+					if (typeof dayConf.start === "string" && dayConf.start) {
 						const parts = dayConf.start.split(":").map(Number);
 						const h = parts[0];
 						const m = parts[1];
@@ -529,7 +526,7 @@ export async function calculateAvailableSlots(
 							startMin = h * 60 + m;
 						}
 					}
-					if (dayConf.end && typeof dayConf.end === "string") {
+					if (typeof dayConf.end === "string" && dayConf.end) {
 						const parts = dayConf.end.split(":").map(Number);
 						const h = parts[0];
 						const m = parts[1];

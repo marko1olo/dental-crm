@@ -61,15 +61,10 @@ import {
 	registerAppointmentStatusRoutes,
 } from "./appointmentsStatusRoutes.js";
 import {
-	AppointmentStatusTransitionError,
 	InvalidAppointmentStatusError,
 	assertAppointmentStatusTransition,
+	AppointmentStatusTransitionError,
 } from "./appointmentStatusTransitions.js";
-import type {
-	AppointmentIdParams,
-	AppointmentOptionalIdParams,
-	AppointmentQueryParams,
-} from "./types.js";
 
 function schedulePostCommitRecallSync(
 	request: FastifyRequest,
@@ -333,15 +328,20 @@ export const createAppointmentHandler = async (
 	);
 };
 
+function readAppointmentIdFromParams(raw: unknown): string | undefined {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+	const appointmentId: unknown = Reflect.get(raw, "appointmentId");
+	if (typeof appointmentId === "string" && appointmentId.length > 0) return appointmentId;
+	const id: unknown = Reflect.get(raw, "id");
+	return typeof id === "string" && id.length > 0 ? id : undefined;
+}
+
 export const updateAppointmentHandler = async (
-	request: FastifyRequest<{
-		Params: AppointmentOptionalIdParams;
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	externalCtx?: { organizationId: string; tx: TenantDb },
 ) => {
-	const params = request.params;
-	const appointmentId = params?.appointmentId || params?.id;
+	const appointmentId = readAppointmentIdFromParams(request.params);
 	if (!appointmentId || !APPOINTMENT_ID_UUID_PATTERN.test(appointmentId)) {
 		return reply.code(400).send({
 			code: "AppointmentValidationError",
@@ -651,9 +651,7 @@ export const updateAppointmentHandler = async (
 };
 
 export const createNextStageAppointmentHandler = async (
-	request: FastifyRequest<{
-		Params: AppointmentOptionalIdParams;
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	externalCtx?: { organizationId: string; tx: TenantDb },
 ) => {
@@ -676,8 +674,7 @@ export const createNextStageAppointmentHandler = async (
 		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
 
 	const runWrite = async (tx: TenantDb): Promise<NextStageOutcome> => {
-		const params = request.params;
-		const appointmentId = params?.appointmentId || params?.id;
+		const appointmentId = readAppointmentIdFromParams(request.params);
 		if (!appointmentId || !APPOINTMENT_ID_UUID_PATTERN.test(appointmentId)) {
 			return { kind: "missing_parent_id" as const };
 		}
@@ -872,11 +869,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		permission: "schedule.read",
 		authOptions,
 		handler: async ({ principal, organizationId, tx, request, reply }) =>
-			handleGetAppointments(
-				request as FastifyRequest<{ Querystring: AppointmentQueryParams }>,
-				reply,
-				{ organizationId, tx, principal },
-			),
+			handleGetAppointments(request, reply, { organizationId, tx, principal }),
 	});
 	defineTenantQuery(app, {
 		method: "GET",
@@ -892,11 +885,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		permission: "schedule.read",
 		authOptions,
 		handler: async ({ organizationId, tx, request, reply }) =>
-			handleGetAppointmentById(
-				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
+			handleGetAppointmentById(request, reply, { organizationId, tx }),
 	});
 
 	defineTenantMutation(app, {
@@ -915,11 +904,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		authOptions,
 		idempotency: "optional_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
-			createNextStageAppointmentHandler(
-				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
+			createNextStageAppointmentHandler(request, reply, { organizationId, tx }),
 	});
 	defineTenantMutation(app, {
 		method: "PATCH",
@@ -928,11 +913,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		authOptions,
 		idempotency: "optional_header",
 		handler: async ({ organizationId, tx, request, reply }) =>
-			updateAppointmentHandler(
-				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
-				reply,
-				{ organizationId, tx },
-			),
+			updateAppointmentHandler(request, reply, { organizationId, tx }),
 	});
 
 	registerAppointmentStatusRoutes(app, updateAppointmentHandler);

@@ -25,18 +25,23 @@ const INVENTORY_WRITE_AUTH = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const stockAdjustParamsSchema = z.object({
+	organizationId: z.string().optional(),
+	itemId: z.string().default(""),
+});
+
 async function handleStockAdjustment(
 	tx: TenantDb,
 	resolvedOrgId: string,
-	request: FastifyRequest<{
-		Params: { organizationId?: string; itemId: string };
-		Body: { adjustment: number };
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	explicitOrgId?: string,
 ) {
-	const organizationId = explicitOrgId ?? request.params.organizationId ?? resolvedOrgId;
-	if (!isValidUuid(organizationId) || !isValidUuid(request.params.itemId)) {
+	const parsedParams = stockAdjustParamsSchema.safeParse(request.params ?? {});
+	const paramOrgId = parsedParams.success ? parsedParams.data.organizationId : undefined;
+	const itemId = parsedParams.success ? parsedParams.data.itemId : "";
+	const organizationId = explicitOrgId ?? paramOrgId ?? resolvedOrgId;
+	if (!isValidUuid(organizationId) || !isValidUuid(itemId)) {
 		return reply.status(400).send({
 			error: "ValidationError",
 			message: "Некорректный UUID организации или материала",
@@ -45,8 +50,6 @@ async function handleStockAdjustment(
 	if (resolvedOrgId !== organizationId) {
 		return reply.code(403).send({ error: "Forbidden" });
 	}
-
-	const { itemId } = request.params;
 
 	const parsedStock = inventoryStockBodySchema.safeParse(request.body);
 	if (!parsedStock.success) {
@@ -452,11 +455,9 @@ export const stockLedgerRoutes: FastifyPluginAsync = async (
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
-			const typedReq = request as FastifyRequest<{
-				Params: { organizationId?: string; itemId: string };
-				Body: { adjustment: number };
-			}>;
-			return handleStockAdjustment(tx, organizationId, typedReq, reply, typedReq.params.organizationId);
+			const parsedParams = stockAdjustParamsSchema.safeParse(request.params ?? {});
+			const paramOrgId = parsedParams.success ? parsedParams.data.organizationId : undefined;
+			return handleStockAdjustment(tx, organizationId, request, reply, paramOrgId);
 		},
 	});
 
@@ -467,12 +468,7 @@ export const stockLedgerRoutes: FastifyPluginAsync = async (
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => {
-			const typedReq = request as FastifyRequest<{
-				Params: { organizationId?: string; itemId: string };
-				Body: { adjustment: number };
-			}>;
-			return handleStockAdjustment(tx, organizationId, typedReq, reply);
-		},
+		handler: async ({ tx, organizationId, request, reply }) =>
+			handleStockAdjustment(tx, organizationId, request, reply),
 	});
 };

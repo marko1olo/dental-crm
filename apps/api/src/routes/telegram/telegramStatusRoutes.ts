@@ -362,14 +362,16 @@ export function registerTelegramStatusRoutes(
 			const { presetId, botToken, webhookUrl, secretToken, organizationId: requestedOrgId } =
 				parsed.data;
 
-			const targetPresetId = presetId as TelegramBotPresetId;
-			if (!(targetPresetId in TELEGRAM_BOT_PRESETS)) {
+			const isKnownPreset = (value: string): value is TelegramBotPresetId =>
+				Object.hasOwn(TELEGRAM_BOT_PRESETS, value);
+			if (!isKnownPreset(presetId)) {
 				return reply.code(400).send({
 					ok: false,
 					error: "InvalidPreset",
 					message: `Неизвестный архетип бота: ${presetId}. Доступные: ${Object.keys(TELEGRAM_BOT_PRESETS).join(", ")}.`,
 				});
 			}
+			const targetPresetId: TelegramBotPresetId = presetId;
 
 			const identity = getRequestIdentity(request);
 			if (
