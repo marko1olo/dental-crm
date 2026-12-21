@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { estimatePediatricWeightKg, type FranklRating, type ResorptionStagePercent } from "@dental/shared";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	fetchPediatricPresetsApi,
+	isAbortError,
+	mergePediatricPresetsWithServer,
+} from "../../../services/pediatric/pediatricApi";
 import type { PediatricDentitionMode, ToothClinicalFinding } from "../PediatricTeethChart";
 import { DEFAULT_LEGAL_REPRESENTATIVE, DEFAULT_PEDIATRIC_SOMATIC_NORM, type LegalRepresentativeData, type PediatricSomaticStatus } from "../PediatricSomaticAndLegalRep";
 import type { PediatricAnesthesiaCalculationResult } from "../PediatricAnesthesiaCalculator";
@@ -80,9 +85,26 @@ export function usePediatricWidgetState(props: VisitPediatricProtocolWidgetProps
 	const [sedation, setSedation] = useState<PediatricSedationState>(DEFAULT_SEDATION_STATE);
 	const [isDiplomaModalOpen, setIsDiplomaModalOpen] = useState<boolean>(false);
 	const [activePresetId, setActivePresetId] = useState<PediatricProtocolId>("caries_primary");
+	const [protocolPresets, setProtocolPresets] = useState<readonly PediatricProtocolDefinition[]>(PEDIATRIC_PROTOCOL_PRESETS);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		fetchPediatricPresetsApi(controller.signal)
+			.then((remotePresets) => {
+				if (controller.signal.aborted || remotePresets.length === 0) return;
+				setProtocolPresets((prev) => mergePediatricPresetsWithServer(prev, remotePresets));
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted || isAbortError(err)) return;
+				clientLogger.warn("Could not refresh pediatric presets catalog", err, { module: "usePediatricWidgetState" });
+			});
+		return () => {
+			controller.abort();
+		};
+	}, []);
 
 	const isInvasiveProtocol = useMemo(() => ["caries_primary", "pulpotomy_primary", "extraction_primary_exfoliation", "standard_crown"].includes(activePresetId), [activePresetId]);
-	const activePreset = useMemo<PediatricProtocolDefinition>(() => PEDIATRIC_PROTOCOL_PRESETS.find((p) => p.id === activePresetId) ?? PEDIATRIC_PROTOCOL_PRESETS[0], [activePresetId]);
+	const activePreset = useMemo<PediatricProtocolDefinition>(() => protocolPresets.find((p) => p.id === activePresetId) ?? PEDIATRIC_PROTOCOL_PRESETS[0], [protocolPresets, activePresetId]);
 
 	const [franklRating, setFranklRating] = useState<FranklRating>(initialFranklRating);
 	const activeFrankl = useMemo<FranklExpressItem>(() => FRANKL_EXPRESS_ITEMS.find((f) => f.rating === franklRating) ?? FRANKL_EXPRESS_ITEMS[2], [franklRating]);
@@ -108,7 +130,7 @@ export function usePediatricWidgetState(props: VisitPediatricProtocolWidgetProps
 		representative, setRepresentative, representativeText, setRepresentativeText,
 		anesthesiaCalculation, setAnesthesiaCalculation, anesthesiaText, setAnesthesiaText,
 		sedation, setSedation, isDiplomaModalOpen, setIsDiplomaModalOpen,
-		activePresetId, setActivePresetId, isInvasiveProtocol, activePreset,
+		protocolPresets, activePresetId, setActivePresetId, isInvasiveProtocol, activePreset,
 		franklRating, setFranklRating, activeFrankl,
 		selectedSurfaces, setSelectedSurfaces, selectedMaterial, setSelectedMaterial,
 		showDetailsAccordion, setShowDetailsAccordion, isMemoModalOpen, setIsMemoModalOpen,

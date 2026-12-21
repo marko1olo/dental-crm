@@ -367,4 +367,76 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 		assert.ok(typeof body.diploma.patientAgeYears === "number", "Возраст должен быть вычислен из birthDate");
 		assert.ok(body.diploma.patientAgeYears >= 7, "Пациент с birthDate 2018 должен быть не моложе 7 лет");
 	});
+
+	it("8. Safely handles malformed payloadJson in generatedDocuments and returns 404 for unknown patient UUID", async () => {
+		assert.equal(dbAvailable, true, "PostgreSQL 18 is required for pediatricRoutes integration test #8");
+
+		const unknownPatientId = "01950000-0000-7000-8000-999999999999";
+		const res404 = await app.inject({
+			method: "GET",
+			url: `/api/patients/${unknownPatientId}/pediatric/parent-memo`,
+			headers: { "x-dente-staff-token": tokenDoctor },
+		});
+		assert.equal(res404.statusCode, 404);
+
+		const badDiplomaId = "01950000-0000-7000-8000-0000000000d1";
+		const badMemoId = "01950000-0000-7000-8000-0000000000d2";
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(generatedDocuments).values([
+				{
+					id: badDiplomaId,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					kind: "bravery_diploma",
+					status: "issued",
+					title: "Диплом за храбрость",
+					payloadJson: JSON.stringify({ patientName: 12345, patientAgeYears: "invalid" }),
+				},
+				{
+					id: badMemoId,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					kind: "parent_memo",
+					status: "issued",
+					title: "Памятка родителям",
+					payloadJson: "{not-valid-json",
+				},
+			]).onConflictDoNothing();
+		});
+
+		try {
+			const dipRes = await app.inject({
+				method: "GET",
+				url: `/api/patients/${PATIENT_ID}/pediatric/bravery-diploma`,
+				headers: { "x-dente-staff-token": tokenDoctor },
+			});
+			assert.equal(dipRes.statusCode, 200);
+			const dipBody = JSON.parse(dipRes.body);
+			const badDip = dipBody.diplomas.find((d: { id: string }) => d.id === badDiplomaId);
+			assert.ok(badDip, "Malformed diploma row must still be safely mapped with defaults");
+			assert.equal(badDip.patientName, "Юный пациент");
+			assert.equal(badDip.patientAgeYears, undefined);
+
+			const memoRes = await app.inject({
+				method: "GET",
+				url: `/api/patients/${PATIENT_ID}/pediatric/parent-memo`,
+				headers: { "x-dente-staff-token": tokenDoctor },
+			});
+			assert.equal(memoRes.statusCode, 200);
+			const memoBody = JSON.parse(memoRes.body);
+			const badMemo = memoBody.memos.find((m: { id: string }) => m.id === badMemoId);
+			assert.ok(badMemo, "Broken JSON memo row must still be safely mapped with defaults");
+			assert.equal(badMemo.patientName, "Юный пациент");
+			assert.equal(badMemo.memoText, "");
+		} finally {
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.delete(generatedDocuments).where(
+					and(eq(generatedDocuments.organizationId, ORG_ID), eq(generatedDocuments.id, badDiplomaId)),
+				);
+				await tx.delete(generatedDocuments).where(
+					and(eq(generatedDocuments.organizationId, ORG_ID), eq(generatedDocuments.id, badMemoId)),
+				);
+			});
+		}
+	});
 });

@@ -26,6 +26,7 @@ export const PediatricProtocolWidgetContent: React.FC<VisitPediatricProtocolWidg
 			<PediatricWidgetHeaderSection state={state} actions={actions} props={props} />
 
 			<PediatricTreatmentSteps
+				presets={state.protocolPresets}
 				activePreset={state.activePreset}
 				activePresetId={state.activePresetId}
 				onSelectPreset={actions.handleSelectPreset}

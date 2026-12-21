@@ -18,6 +18,7 @@ import type {
 } from "./types";
 
 export interface PediatricTreatmentStepsProps {
+	readonly presets?: readonly PediatricProtocolDefinition[] | undefined;
 	readonly activePreset: PediatricProtocolDefinition;
 	readonly activePresetId: PediatricProtocolId;
 	readonly onSelectPreset: (preset: PediatricProtocolDefinition) => void;
@@ -44,6 +45,7 @@ export interface PediatricTreatmentStepsProps {
 }
 
 export const PediatricTreatmentSteps: React.FC<PediatricTreatmentStepsProps> = ({
+	presets,
 	activePreset,
 	activePresetId,
 	onSelectPreset,
@@ -71,6 +73,7 @@ export const PediatricTreatmentSteps: React.FC<PediatricTreatmentStepsProps> = (
 	return (
 		<div className="space-y-4">
 			<PediatricTreatmentPresetsGrid
+				presets={presets}
 				activePresetId={activePresetId}
 				onSelectPreset={onSelectPreset}
 				isInvasiveProtocol={isInvasiveProtocol}

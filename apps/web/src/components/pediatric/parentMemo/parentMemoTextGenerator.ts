@@ -10,7 +10,7 @@ export interface GenerateParentMemoTextParams {
 	readonly doctorName: string;
 	readonly frankl: FranklRating;
 	readonly hasPulpotomy: boolean;
-	readonly pulpotomyTooth: number;
+	readonly pulpotomyTooth: number | undefined;
 	readonly hasFissureSealing: boolean;
 	readonly parsedFissureTeeth: readonly number[];
 	readonly hasSilvering: boolean;
@@ -44,7 +44,7 @@ export function buildParentMemoText({
 		clinicName,
 		doctorName,
 		franklRating: frankl,
-		pulpotomy: hasPulpotomy ? { toothNumber: pulpotomyTooth } : undefined,
+		pulpotomy: hasPulpotomy && pulpotomyTooth !== undefined ? { toothNumber: pulpotomyTooth } : undefined,
 		fissureSealing: hasFissureSealing
 			? { teethNumbers: parsedFissureTeeth.length > 0 ? [...parsedFissureTeeth] : [16, 26, 36, 46] }
 			: undefined,

@@ -77,6 +77,39 @@ export interface ParentMemoRecord {
 	createdAt: string;
 }
 
+const storedBraveryDiplomaPayloadSchema = z.object({
+	diplomaNumber: z.string().optional(),
+	patientName: z.string().optional(),
+	patientAgeYears: z.number().int().min(1).max(18).optional(),
+	doctorName: z.string().optional(),
+	clinicName: z.string().optional(),
+	awardReasonRu: z.string().optional(),
+	awardedDateIso: z.string().optional(),
+	issueDateRu: z.string().optional(),
+});
+
+const storedParentMemoPayloadSchema = z.object({
+	memoNumber: z.string().optional(),
+	patientName: z.string().optional(),
+	patientPhone: z.string().optional(),
+	patientAgeYears: z.number().int().min(1).max(18).optional(),
+	doctorName: z.string().optional(),
+	clinicName: z.string().optional(),
+	clinicPhone: z.string().optional(),
+	franklRating: z.number().int().min(1).max(4).optional(),
+	hasAnesthesia: z.boolean().optional(),
+	hasPulpotomy: z.boolean().optional(),
+	pulpotomyTooth: z.number().int().optional(),
+	hasFissureSealing: z.boolean().optional(),
+	fissureTeeth: z.string().optional(),
+	hasSilvering: z.boolean().optional(),
+	silveringTeeth: z.string().optional(),
+	customNotes: z.string().optional(),
+	memoText: z.string().optional(),
+	issuedDateIso: z.string().optional(),
+	issueDateRu: z.string().optional(),
+});
+
 const issueDiplomaSchema = z.object({
 	patientName: z.string().min(1).optional(),
 	patientAgeYears: z.number().int().min(1).max(18).optional(),
@@ -151,10 +184,16 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					? ((await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
 					: DEFAULT_CLINIC_TIMEZONE;
 			const mappedFromDb: BraveryDiplomaRecord[] = dbDocs.map((doc) => {
-				let payload: Partial<BraveryDiplomaRecord> = {};
+				let payload: z.infer<typeof storedBraveryDiplomaPayloadSchema> = {};
 				if (doc.payloadJson) {
 					try {
-						payload = JSON.parse(doc.payloadJson);
+						const rawParsed: unknown = JSON.parse(doc.payloadJson);
+						const checked = storedBraveryDiplomaPayloadSchema.safeParse(rawParsed);
+						if (checked.success) {
+							payload = checked.data;
+						} else {
+							request.log.warn({ issues: checked.error.issues, docId: doc.id }, "Bravery diploma payloadJson failed schema check");
+						}
 					} catch (parseErr) {
 						request.log.warn({ parseErr, docId: doc.id }, "Failed to parse bravery diploma payloadJson");
 					}
@@ -164,7 +203,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					patientId: doc.patientId,
 					diplomaNumber: payload.diplomaNumber ?? `ДИПЛОМ-ГЕРОЙ-${doc.id.slice(0, 8).toUpperCase()}`,
 					patientName: payload.patientName ?? "Юный пациент",
-					patientAgeYears: payload.patientAgeYears,
+					...(payload.patientAgeYears !== undefined ? { patientAgeYears: payload.patientAgeYears } : {}),
 					doctorName: payload.doctorName ?? "Врач-стоматолог",
 					clinicName: payload.clinicName ?? "DENTE",
 					awardReasonRu: payload.awardReasonRu ?? "За выдающееся мужество в кресле стоматолога!",
@@ -234,7 +273,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					patientId,
 					diplomaNumber,
 					patientName: effectivePatientName,
-					patientAgeYears: effectiveAge,
+					...(effectiveAge !== undefined ? { patientAgeYears: effectiveAge } : {}),
 					doctorName: parsed.data.doctorName,
 					clinicName: parsed.data.clinicName,
 					awardReasonRu: parsed.data.awardReasonRu,
@@ -294,10 +333,16 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					? ((await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
 					: DEFAULT_CLINIC_TIMEZONE;
 			const mappedFromDb: ParentMemoRecord[] = dbDocs.map((doc) => {
-				let payload: Partial<ParentMemoRecord> = {};
+				let payload: z.infer<typeof storedParentMemoPayloadSchema> = {};
 				if (doc.payloadJson) {
 					try {
-						payload = JSON.parse(doc.payloadJson);
+						const rawParsed: unknown = JSON.parse(doc.payloadJson);
+						const checked = storedParentMemoPayloadSchema.safeParse(rawParsed);
+						if (checked.success) {
+							payload = checked.data;
+						} else {
+							request.log.warn({ issues: checked.error.issues, docId: doc.id }, "Parent memo payloadJson failed schema check");
+						}
 					} catch (parseErr) {
 						request.log.warn({ parseErr, docId: doc.id }, "Failed to parse parent memo payloadJson");
 					}
@@ -664,7 +709,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					patientId,
 					relatedPatientId,
 					fullName: parsed.data.fullName,
-					phone: parsed.data.phone ?? undefined,
+					...(parsed.data.phone !== undefined ? { phone: parsed.data.phone } : {}),
 					role: parsed.data.role,
 					relationshipType,
 					consentSigned: parsed.data.consentSigned,

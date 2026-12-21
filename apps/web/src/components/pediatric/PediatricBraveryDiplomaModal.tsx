@@ -1,9 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Crown, MessageCircle, Printer, Rocket, Send, Sparkles } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
 import { DenteButton, DenteInput, DenteTextarea, ResponsiveModalSurface, copyToClinicClipboard } from "../ui";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	fetchBraveryDiplomasApi,
+	formatPediatricApiError,
+	isAbortError,
+	isIgnorableHydrationStatus,
+	saveBraveryDiplomaApi,
+	type BraveryDiplomaRecordDto,
+} from "../../services/pediatric/pediatricApi";
 import { showToast } from "../GlobalToast";
 import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { resolveBraveryDiplomaRequisites } from "../../utils/pediatric/braveryDiplomaGenerator";
@@ -73,70 +80,140 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 	const [themeId, setThemeId] = useState<BraveryDiplomaThemeId>(DEFAULT_DIPLOMA_THEME_ID);
 	const [praisePresetId, setPraisePresetId] = useState<BraveryPraisePresetId | null>(DEFAULT_DIPLOMA_PRAISE_ID);
 	const [praiseText, setPraiseText] = useState<string>(defaultPraise);
+	const [savedDiploma, setSavedDiploma] = useState<BraveryDiplomaRecordDto | null>(null);
+	const [hydrateError, setHydrateError] = useState<string | null>(null);
+	const [hydrateAttempt, setHydrateAttempt] = useState<number>(0);
+	const heroEditedRef = useRef<boolean>(false);
+	const praiseEditedRef = useRef<boolean>(false);
+	const trimmedPatientId = patientId?.trim() ?? "";
+
+	const resetDraft = useCallback(() => {
+		heroEditedRef.current = false;
+		praiseEditedRef.current = false;
+		setHasEditedHeroName(false);
+		setHeroName(stripHeroPrefix(patientName?.trim() || resolved.patientName || "Юный пациент"));
+		setThemeId(DEFAULT_DIPLOMA_THEME_ID);
+		setPraisePresetId(DEFAULT_DIPLOMA_PRAISE_ID);
+		setPraiseText(defaultPraise);
+		setSavedDiploma(null);
+		setHydrateError(null);
+	}, [patientName, resolved.patientName, defaultPraise]);
+
+	const handleClose = useCallback(() => {
+		resetDraft();
+		onClose();
+	}, [resetDraft, onClose]);
 
 	useEffect(() => {
 		if (!isOpen) {
-			setHasEditedHeroName(false);
-			setThemeId(DEFAULT_DIPLOMA_THEME_ID);
-			setPraisePresetId(DEFAULT_DIPLOMA_PRAISE_ID);
-			setPraiseText(defaultPraise);
+			resetDraft();
 			return;
 		}
-		if (!hasEditedHeroName) {
+		if (!hasEditedHeroName && !heroEditedRef.current) {
 			const nextHero = stripHeroPrefix(patientName?.trim() || resolved.patientName || "Юный пациент");
 			setHeroName(nextHero);
 		}
-	}, [isOpen, patientName, resolved.patientName, hasEditedHeroName, defaultPraise]);
+	}, [isOpen, patientName, resolved.patientName, hasEditedHeroName, resetDraft]);
+
+	const prevPatientIdRef = useRef<string>(trimmedPatientId);
+	useEffect(() => {
+		if (prevPatientIdRef.current !== trimmedPatientId) {
+			prevPatientIdRef.current = trimmedPatientId;
+			resetDraft();
+		}
+	}, [trimmedPatientId, resetDraft]);
+
+	useEffect(() => {
+		if (!isOpen || !trimmedPatientId) return;
+		const controller = new AbortController();
+		setHydrateError(null);
+
+		fetchBraveryDiplomasApi(trimmedPatientId, controller.signal)
+			.then((diplomas) => {
+				if (controller.signal.aborted) return;
+				const latest = diplomas[0];
+				if (!latest) {
+					setSavedDiploma(null);
+					return;
+				}
+				setSavedDiploma(latest);
+				if (!heroEditedRef.current && latest.patientName.trim()) {
+					setHeroName(stripHeroPrefix(latest.patientName));
+				}
+				if (!praiseEditedRef.current && latest.awardReasonRu.trim()) {
+					setPraiseText(latest.awardReasonRu);
+					const matchedPreset = BRAVERY_PRAISE_PRESETS.find((item) => item.text === latest.awardReasonRu);
+					setPraisePresetId(matchedPreset?.id ?? null);
+				}
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted || isAbortError(err) || isIgnorableHydrationStatus(err)) {
+					return;
+				}
+				clientLogger.warn("[diploma] Failed to hydrate saved bravery diplomas", err, { module: "PediatricBraveryDiplomaModal" });
+				setHydrateError(
+					formatPediatricApiError(
+						err,
+						"Не удалось загрузить прошлый диплом. Можно оформить новый или повторить попытку.",
+					),
+				);
+			});
+
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen, trimmedPatientId, hydrateAttempt]);
 
 	const cleanHeroName = stripHeroPrefix(heroName) || "Юный пациент";
 	const activeTheme = getBraveryDiplomaTheme(themeId);
+	const effectiveDiplomaNumber = savedDiploma?.diplomaNumber || resolved.diplomaNumber;
 
 	const handleSelectPraisePreset = useCallback((presetId: BraveryPraisePresetId) => {
 		const preset = BRAVERY_PRAISE_PRESETS.find((item) => item.id === presetId);
 		if (!preset) return;
+		praiseEditedRef.current = true;
 		setPraisePresetId(presetId);
 		setPraiseText(preset.text);
 	}, []);
 
 	const persistBraveryDiploma = useCallback(async () => {
-		if (!patientId || !patientId.trim()) return;
+		if (!trimmedPatientId) return;
 		const idempotencyKey = generateUuidV7();
 		try {
-			const res = await fetch(`/api/patients/${encodeURIComponent(patientId.trim())}/pediatric/bravery-diploma`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": idempotencyKey,
-				}),
-				credentials: "include",
-				body: JSON.stringify({
+			const persisted = await saveBraveryDiplomaApi(
+				trimmedPatientId,
+				{
 					patientName: cleanHeroName,
 					patientAgeYears,
 					doctorName: effectiveDoctorName,
 					clinicName: effectiveClinicName,
 					awardReasonRu: praiseText.trim() || defaultPraise,
 					awardedDateIso: new Date().toISOString(),
-				}),
-			});
-			if (!res.ok) {
-				clientLogger.warn("[diploma] Server returned error saving bravery diploma", { status: res.status }, { module: "PediatricBraveryDiplomaModal" });
-				showToast("Диплом напечатан локально (сервер временно недоступен)", "info");
-			}
-		} catch (err) {
+				},
+				idempotencyKey,
+			);
+			setSavedDiploma(persisted);
+		} catch (err: unknown) {
 			clientLogger.warn("[diploma] Failed to persist bravery diploma", err, { module: "PediatricBraveryDiplomaModal" });
-			showToast("Диплом напечатан локально (сервер временно недоступен)", "info");
+			showToast(
+				formatPediatricApiError(
+					err,
+					"Не удалось сохранить диплом на сервере. Копия осталась в окне — можно напечатать или повторить.",
+				),
+				"warning",
+			);
 		}
-	}, [patientId, cleanHeroName, patientAgeYears, effectiveDoctorName, effectiveClinicName, praiseText, defaultPraise]);
+	}, [trimmedPatientId, cleanHeroName, patientAgeYears, effectiveDoctorName, effectiveClinicName, praiseText, defaultPraise]);
 
 	const diplomaSummaryText = useMemo(() => {
 		const dativeName = declineRussianChildNameToDative(cleanHeroName);
 		return [
-			`Диплом за храбрость № ${resolved.diplomaNumber}`,
+			`Диплом за храбрость № ${effectiveDiplomaNumber}`,
 			`Вручается ${dativeName} (${activeTheme.badgeRu})`,
 			praiseText.trim() || defaultPraise,
 			`${effectiveDoctorName} • ${effectiveClinicName} • ${effectiveDate}`,
 		].join("\n");
-	}, [resolved.diplomaNumber, cleanHeroName, activeTheme.badgeRu, praiseText, defaultPraise, effectiveDoctorName, effectiveClinicName, effectiveDate]);
+	}, [effectiveDiplomaNumber, cleanHeroName, activeTheme.badgeRu, praiseText, defaultPraise, effectiveDoctorName, effectiveClinicName, effectiveDate]);
 
 	const handleCopyDiplomaText = useCallback(() => {
 		void copyToClinicClipboard(diplomaSummaryText).then((ok) => {
@@ -178,7 +255,7 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 			effectiveDate,
 			visitDate: effectiveDate,
 			praiseText: praiseText.trim() || defaultPraise,
-			diplomaNumber: resolved.diplomaNumber,
+			diplomaNumber: effectiveDiplomaNumber,
 			themeId,
 		});
 	}, [
@@ -190,7 +267,7 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 		effectiveDate,
 		praiseText,
 		defaultPraise,
-		resolved.diplomaNumber,
+		effectiveDiplomaNumber,
 		themeId,
 	]);
 
@@ -211,7 +288,7 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
-			onClose={onClose}
+			onClose={handleClose}
 			title="Диплом за храбрость"
 			subtitle="Праздничный именной сертификат ребёнку после приёма"
 			size="xl"
@@ -222,7 +299,7 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 					<DenteButton
 						variant="secondary"
 						size="md"
-						onClick={onClose}
+						onClick={handleClose}
 						className="shrink-0"
 						data-testid="btn-modal-cancel-diploma"
 					>
@@ -254,23 +331,50 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 						praiseText={praiseText.trim() || defaultPraise}
 						doctorName={effectiveDoctorName}
 						effectiveDate={effectiveDate}
-						diplomaNumber={resolved.diplomaNumber}
+						diplomaNumber={effectiveDiplomaNumber}
 						themeId={themeId}
 					/>
 				</div>
 
 				{/* Compact lazy-doctor controls (left on desktop, below preview on mobile) */}
 				<div className="order-2 lg:order-1 min-w-0 flex flex-col gap-3.5 pb-2">
+					{hydrateError && (
+						<div
+							role="alert"
+							data-testid="diploma-hydrate-error"
+							className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink-2)]"
+						>
+							<span className="min-w-0 flex-1">{hydrateError}</span>
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={() => setHydrateAttempt((prev) => prev + 1)}
+								data-testid="diploma-hydrate-retry-btn"
+							>
+								Повторить
+							</DenteButton>
+						</div>
+					)}
+					{savedDiploma && !hydrateError && (
+						<p
+							data-testid="diploma-last-saved-info"
+							className="text-xs leading-4 text-[var(--ink-2)]"
+						>
+							Последний диплом выдан: {savedDiploma.issueDateRu}
+						</p>
+					)}
 					<div className="order-2 lg:order-1">
 						<DenteInput
 							id="diploma-hero-input"
 							label="Имя ребёнка"
 							value={heroName}
 							onChange={(e) => {
+								heroEditedRef.current = true;
 								setHasEditedHeroName(true);
 								setHeroName(e.target.value);
 							}}
 							onClear={() => {
+								heroEditedRef.current = true;
 								setHasEditedHeroName(true);
 								setHeroName("");
 							}}
@@ -343,6 +447,7 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 							rows={3}
 							value={praiseText}
 							onChange={(e) => {
+								praiseEditedRef.current = true;
 								setPraisePresetId(null);
 								setPraiseText(e.target.value);
 							}}

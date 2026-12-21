@@ -11,8 +11,8 @@ interface PediatricParentMemoFormProps {
 	readonly setHasAnesthesia: (v: boolean) => void;
 	readonly hasPulpotomy: boolean;
 	readonly setHasPulpotomy: (v: boolean) => void;
-	readonly pulpotomyTooth: number;
-	readonly setPulpotomyTooth: (t: number) => void;
+	readonly pulpotomyTooth: number | undefined;
+	readonly setPulpotomyTooth: (t: number | undefined) => void;
 	readonly hasFissureSealing: boolean;
 	readonly setHasFissureSealing: (v: boolean) => void;
 	readonly fissureTeeth: string;
@@ -65,7 +65,7 @@ export const PediatricParentMemoForm: React.FC<PediatricParentMemoFormProps> = (
 					data-testid="memo-checkbox-anesthesia"
 				/>
 				<DenteCheckbox
-					label={`Пульпотомия / Лечение пульпита (зуб ${pulpotomyTooth})`}
+					label={pulpotomyTooth !== undefined ? `Пульпотомия / Лечение пульпита (зуб ${pulpotomyTooth})` : "Пульпотомия / Лечение пульпита"}
 					checked={hasPulpotomy}
 					onChange={(e) => setHasPulpotomy(e.target.checked)}
 					data-testid="memo-checkbox-pulpotomy"

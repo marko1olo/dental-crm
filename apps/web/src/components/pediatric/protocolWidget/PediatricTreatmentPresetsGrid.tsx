@@ -5,6 +5,7 @@ import { PEDIATRIC_PROTOCOL_PRESETS } from "./constants";
 import type { PediatricProtocolDefinition, PediatricProtocolId } from "./types";
 
 interface PediatricTreatmentPresetsGridProps {
+	readonly presets?: readonly PediatricProtocolDefinition[] | undefined;
 	readonly activePresetId: PediatricProtocolId;
 	readonly onSelectPreset: (preset: PediatricProtocolDefinition) => void;
 	readonly isInvasiveProtocol: boolean;
@@ -13,6 +14,7 @@ interface PediatricTreatmentPresetsGridProps {
 }
 
 export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGridProps> = ({
+	presets = PEDIATRIC_PROTOCOL_PRESETS,
 	activePresetId,
 	onSelectPreset,
 	isInvasiveProtocol,
@@ -49,7 +51,7 @@ export const PediatricTreatmentPresetsGrid: React.FC<PediatricTreatmentPresetsGr
 					Клинические протоколы у кресла:
 				</div>
 				<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-					{PEDIATRIC_PROTOCOL_PRESETS.map((preset) => {
+					{presets.map((preset) => {
 						const isCurrent = activePresetId === preset.id;
 						const PresetIcon = preset.icon;
 						return (
