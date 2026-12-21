@@ -6,7 +6,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { egiszLogs, egiszOutbox } from "../../../db/schema.js";
 import { appendEgiszAuditLog } from "../EgiszAuditService.js";
 import type { OiisGatewayClient } from "../OiisGatewayClient.js";
@@ -27,38 +27,49 @@ export async function syncPendingStatuses(
 ): Promise<number> {
 	let updatedCount = 0;
 
-	// 1. Sync egisz_outbox items in 'sending' state (read under tenant RLS)
-	const sendingOutboxRows = organizationId
-		? await withTenantReadCtx(organizationId, async (tx) =>
+	// 1. Sync egisz_outbox items in 'sending' state (1-query peek -> read under tenant RLS)
+	let sendingOutboxRows: Array<typeof egiszOutbox.$inferSelect>;
+	if (organizationId) {
+		sendingOutboxRows = await withTenantReadCtx(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(egiszOutbox)
+				.where(
+					and(
+						eq(egiszOutbox.organizationId, organizationId),
+						eq(egiszOutbox.status, "sending"),
+					),
+				)
+				.limit(50),
+		);
+	} else {
+		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const rows = await tx
+				.selectDistinct({ organizationId: egiszOutbox.organizationId })
+				.from(egiszOutbox)
+				.where(eq(egiszOutbox.status, "sending"))
+				.limit(50);
+			return rows.map((r) => r.organizationId);
+		});
+		const collected: Array<typeof egiszOutbox.$inferSelect> = [];
+		for (const orgId of candidateOrgIds) {
+			if (collected.length >= 50) break;
+			const rows = await withTenantReadCtx(orgId, (tx) =>
 				tx
 					.select()
 					.from(egiszOutbox)
 					.where(
 						and(
-							eq(egiszOutbox.organizationId, organizationId),
+							eq(egiszOutbox.organizationId, orgId),
 							eq(egiszOutbox.status, "sending"),
 						),
 					)
-					.limit(50),
-			)
-		: (
-				await forEachActiveOrganization(
-					async (orgId, tx) =>
-						tx
-							.select()
-							.from(egiszOutbox)
-							.where(
-								and(
-									eq(egiszOutbox.organizationId, orgId),
-									eq(egiszOutbox.status, "sending"),
-								),
-							)
-							.limit(50),
-					{ mode: "read_only" },
-				)
-			)
-				.flatMap((entry) => entry.result)
-				.slice(0, 50);
+					.limit(50 - collected.length),
+			);
+			collected.push(...rows);
+		}
+		sendingOutboxRows = collected;
+	}
 
 	for (const row of sendingOutboxRows) {
 		if (!row.remdTransactionId) continue;
@@ -179,38 +190,49 @@ export async function syncPendingStatuses(
 		}
 	}
 
-	// 2. Sync legacy egisz_logs in 'Sent' state
-	const sentLogs = organizationId
-		? await withTenantReadCtx(organizationId, async (tx) =>
+	// 2. Sync legacy egisz_logs in 'Sent' state (1-query peek -> read under tenant RLS)
+	let sentLogs: Array<typeof egiszLogs.$inferSelect>;
+	if (organizationId) {
+		sentLogs = await withTenantReadCtx(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(egiszLogs)
+				.where(
+					and(
+						eq(egiszLogs.organizationId, organizationId),
+						eq(egiszLogs.status, "Sent"),
+					),
+				)
+				.limit(50),
+		);
+	} else {
+		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const rows = await tx
+				.selectDistinct({ organizationId: egiszLogs.organizationId })
+				.from(egiszLogs)
+				.where(eq(egiszLogs.status, "Sent"))
+				.limit(50);
+			return rows.map((r) => r.organizationId);
+		});
+		const collected: Array<typeof egiszLogs.$inferSelect> = [];
+		for (const orgId of candidateOrgIds) {
+			if (collected.length >= 50) break;
+			const rows = await withTenantReadCtx(orgId, (tx) =>
 				tx
 					.select()
 					.from(egiszLogs)
 					.where(
 						and(
-							eq(egiszLogs.organizationId, organizationId),
+							eq(egiszLogs.organizationId, orgId),
 							eq(egiszLogs.status, "Sent"),
 						),
 					)
-					.limit(50),
-			)
-		: (
-				await forEachActiveOrganization(
-					async (orgId, tx) =>
-						tx
-							.select()
-							.from(egiszLogs)
-							.where(
-								and(
-									eq(egiszLogs.organizationId, orgId),
-									eq(egiszLogs.status, "Sent"),
-								),
-							)
-							.limit(50),
-					{ mode: "read_only" },
-				)
-			)
-				.flatMap((entry) => entry.result)
-				.slice(0, 50);
+					.limit(50 - collected.length),
+			);
+			collected.push(...rows);
+		}
+		sentLogs = collected;
+	}
 
 	for (const log of sentLogs) {
 		if (!log.transactionId) continue;

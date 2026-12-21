@@ -11,7 +11,7 @@ import {
 } from "@dental/shared";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { clinics, mdlpItems } from "../../db/schema.js";
 import { mdlpOutboxTable } from "../../db/schema/inventory/mdlpOutboxTable.js";
 import { isTrainingSandboxRecordInTx } from "../finance/trainingSandboxIsolation.js";
@@ -407,6 +407,23 @@ export class MdlpOutboxService {
 		};
 	}
 
+	private async resolveOutboxOrganizationId(
+		id: string,
+		organizationId?: string | undefined,
+	): Promise<string | null> {
+		if (organizationId && organizationId.trim().length > 0) {
+			return organizationId;
+		}
+		return withCrossTenantInfra(async (tx) => {
+			const [row] = await tx
+				.select({ organizationId: mdlpOutboxTable.organizationId })
+				.from(mdlpOutboxTable)
+				.where(eq(mdlpOutboxTable.id, id))
+				.limit(1);
+			return row?.organizationId ?? null;
+		});
+	}
+
 	/**
 	 * Выборка пачки заданий для фонового демона с пессимистической блокировкой
 	 * FOR UPDATE SKIP LOCKED для предотвращения гонок между несколькими процессами/воркерами.
@@ -416,6 +433,7 @@ export class MdlpOutboxService {
 		workerId = `worker_${process.pid}_${Math.random().toString(36).slice(2, 7)}`,
 		organizationId?: string | undefined,
 	): Promise<MdlpOutboxRecord[]> {
+		if (limit <= 0) return [];
 		const now = new Date();
 
 		const runForOrg = async (
@@ -487,15 +505,42 @@ export class MdlpOutboxService {
 				runForOrg(tx, organizationId, limit),
 			);
 		}
+		// Lightweight 1-query peek over (status, next_retry_at) index so idle workers
+		// never fan out into O(N_orgs) empty READ WRITE transactions every tick.
+		const peekLimit = Math.max(16, Math.min(limit * 2, 100));
+		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const pendingRows = await tx
+				.select({ organizationId: mdlpOutboxTable.organizationId })
+				.from(mdlpOutboxTable)
+				.where(
+					and(
+						eq(mdlpOutboxTable.status, "pending"),
+						lte(mdlpOutboxTable.nextRetryAt, now),
+					),
+				)
+				.orderBy(asc(mdlpOutboxTable.nextRetryAt), asc(mdlpOutboxTable.id))
+				.limit(peekLimit);
+
+			const seen = new Set<string>();
+			const ordered: string[] = [];
+			for (const row of pendingRows) {
+				if (!seen.has(row.organizationId)) {
+					seen.add(row.organizationId);
+					ordered.push(row.organizationId);
+				}
+			}
+			return ordered;
+		});
+		if (candidateOrgIds.length === 0) return [];
+
 		const collected: MdlpOutboxRecord[] = [];
-		await forEachActiveOrganization(
-			async (orgId, tx) => {
-				if (collected.length >= limit) return;
-				const rows = await runForOrg(tx, orgId, limit - collected.length);
-				collected.push(...rows);
-			},
-			{ mode: "read_write", shouldStop: () => collected.length >= limit },
-		);
+		for (const orgId of candidateOrgIds) {
+			if (collected.length >= limit) break;
+			const rows = await withTenantWriteCtx(orgId, (tx) =>
+				runForOrg(tx, orgId, limit - collected.length),
+			);
+			collected.push(...rows);
+		}
 		return collected;
 	}
 
@@ -508,8 +553,11 @@ export class MdlpOutboxService {
 		crptResponsePayload?: Record<string, unknown> | undefined,
 		organizationId?: string | undefined,
 	): Promise<void> {
+		const targetOrgId = await this.resolveOutboxOrganizationId(id, organizationId);
+		if (!targetOrgId) return;
+
 		const now = new Date();
-		const runUpdateForOrg = async (tx: DbExecutor, scopeOrgId: string) =>
+		await withTenantWriteCtx(targetOrgId, (tx) =>
 			tx
 				.update(mdlpOutboxTable)
 				.set({
@@ -524,24 +572,11 @@ export class MdlpOutboxService {
 				.where(
 					and(
 						eq(mdlpOutboxTable.id, id),
-						eq(mdlpOutboxTable.organizationId, scopeOrgId),
+						eq(mdlpOutboxTable.organizationId, targetOrgId),
 					),
 				)
-				.returning({ id: mdlpOutboxTable.id });
-
-		if (organizationId) {
-			await withTenantWriteCtx(organizationId, (tx) => runUpdateForOrg(tx, organizationId));
-		} else {
-			let updated = false;
-			await forEachActiveOrganization(
-				async (orgId, tx) => {
-					if (updated) return;
-					const rows = await runUpdateForOrg(tx, orgId);
-					if (rows.length > 0) updated = true;
-				},
-				{ mode: "read_write", shouldStop: () => updated },
-			);
-		}
+				.returning({ id: mdlpOutboxTable.id }),
+		);
 	}
 
 	/**
@@ -552,8 +587,11 @@ export class MdlpOutboxService {
 		holdReason: string,
 		organizationId?: string | undefined,
 	): Promise<void> {
+		const targetOrgId = await this.resolveOutboxOrganizationId(id, organizationId);
+		if (!targetOrgId) return;
+
 		const now = new Date();
-		const runUpdateForOrg = async (tx: DbExecutor, scopeOrgId: string) =>
+		await withTenantWriteCtx(targetOrgId, (tx) =>
 			tx
 				.update(mdlpOutboxTable)
 				.set({
@@ -566,23 +604,10 @@ export class MdlpOutboxService {
 				.where(
 					and(
 						eq(mdlpOutboxTable.id, id),
-						eq(mdlpOutboxTable.organizationId, scopeOrgId),
+						eq(mdlpOutboxTable.organizationId, targetOrgId),
 					),
 				)
-				.returning({ id: mdlpOutboxTable.id });
-
-		if (organizationId) {
-			await withTenantWriteCtx(organizationId, (tx) => runUpdateForOrg(tx, organizationId));
-			return;
-		}
-		let updated = false;
-		await forEachActiveOrganization(
-			async (orgId, tx) => {
-				if (updated) return;
-				const rows = await runUpdateForOrg(tx, orgId);
-				if (rows.length > 0) updated = true;
-			},
-			{ mode: "read_write", shouldStop: () => updated },
+				.returning({ id: mdlpOutboxTable.id }),
 		);
 	}
 
@@ -599,39 +624,28 @@ export class MdlpOutboxService {
 	): Promise<"failed_retrying" | "escalated_to_dlq"> {
 		const newAttempts = currentAttempts + 1;
 		const now = new Date();
+		const targetOrgId = await this.resolveOutboxOrganizationId(id, organizationId);
 
 		if (newAttempts >= maxAttempts) {
-			// Превышен лимит попыток -> эскалация в DLQ для старшей медсестры
-			const runDlqForOrg = async (tx: DbExecutor, scopeOrgId: string) =>
-				tx
-					.update(mdlpOutboxTable)
-					.set({
-						status: "dlq",
-						attempts: newAttempts,
-						lastError: `[ESCALATED TO DLQ] ${errorMessage}`,
-						lockedAt: null,
-						lockedBy: null,
-						updatedAt: now,
-					})
-					.where(
-						and(
-							eq(mdlpOutboxTable.id, id),
-							eq(mdlpOutboxTable.organizationId, scopeOrgId),
-						),
-					)
-					.returning({ id: mdlpOutboxTable.id });
-
-			if (organizationId) {
-				await withTenantWriteCtx(organizationId, (tx) => runDlqForOrg(tx, organizationId));
-			} else {
-				let updated = false;
-				await forEachActiveOrganization(
-					async (orgId, tx) => {
-						if (updated) return;
-						const rows = await runDlqForOrg(tx, orgId);
-						if (rows.length > 0) updated = true;
-					},
-					{ mode: "read_write", shouldStop: () => updated },
+			if (targetOrgId) {
+				await withTenantWriteCtx(targetOrgId, (tx) =>
+					tx
+						.update(mdlpOutboxTable)
+						.set({
+							status: "dlq",
+							attempts: newAttempts,
+							lastError: `[ESCALATED TO DLQ] ${errorMessage}`,
+							lockedAt: null,
+							lockedBy: null,
+							updatedAt: now,
+						})
+						.where(
+							and(
+								eq(mdlpOutboxTable.id, id),
+								eq(mdlpOutboxTable.organizationId, targetOrgId),
+							),
+						)
+						.returning({ id: mdlpOutboxTable.id }),
 				);
 			}
 
@@ -645,41 +659,29 @@ export class MdlpOutboxService {
 		const backoffSeconds =
 			Math.min(3600, 10 * Math.pow(2, newAttempts)) + Math.floor(Math.random() * 5);
 
-		const runRetryForOrg = async (tx: DbExecutor, scopeOrgId: string) => {
-			const attemptNow = new Date();
-			const nextRetryAt = new Date(attemptNow.getTime() + backoffSeconds * 1000);
-			return tx
-				.update(mdlpOutboxTable)
-				.set({
-					status: "pending",
-					attempts: newAttempts,
-					nextRetryAt,
-					lastError: errorMessage,
-					lockedAt: null,
-					lockedBy: null,
-					updatedAt: attemptNow,
-				})
-				.where(
-					and(
-						eq(mdlpOutboxTable.id, id),
-						eq(mdlpOutboxTable.organizationId, scopeOrgId),
-					),
-				)
-				.returning({ id: mdlpOutboxTable.id });
-		};
-
-		if (organizationId) {
-			await withTenantWriteCtx(organizationId, (tx) => runRetryForOrg(tx, organizationId));
-		} else {
-			let updated = false;
-			await forEachActiveOrganization(
-				async (orgId, tx) => {
-					if (updated) return;
-					const rows = await runRetryForOrg(tx, orgId);
-					if (rows.length > 0) updated = true;
-				},
-				{ mode: "read_write", shouldStop: () => updated },
-			);
+		if (targetOrgId) {
+			await withTenantWriteCtx(targetOrgId, async (tx) => {
+				const attemptNow = new Date();
+				const nextRetryAt = new Date(attemptNow.getTime() + backoffSeconds * 1000);
+				return tx
+					.update(mdlpOutboxTable)
+					.set({
+						status: "pending",
+						attempts: newAttempts,
+						nextRetryAt,
+						lastError: errorMessage,
+						lockedAt: null,
+						lockedBy: null,
+						updatedAt: attemptNow,
+					})
+					.where(
+						and(
+							eq(mdlpOutboxTable.id, id),
+							eq(mdlpOutboxTable.organizationId, targetOrgId),
+						),
+					)
+					.returning({ id: mdlpOutboxTable.id });
+			});
 		}
 
 		mdlpLogger.warn(

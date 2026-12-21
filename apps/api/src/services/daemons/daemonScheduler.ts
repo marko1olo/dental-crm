@@ -679,11 +679,18 @@ export class DaemonScheduler {
 			maxCandidates?: number | undefined;
 		},
 	): Promise<GapFillerAlert | null> {
+		const resolvedOrgId = options?.organizationId?.trim() || this.options.organizationId?.trim();
+		if (!resolvedOrgId) {
+			defaultDaemonLogger.warn(
+				{ cancelledAppointmentId },
+				"[DaemonScheduler] triggerGapFiller skipped: organizationId is required",
+			);
+			return null;
+		}
 		const args: {
-			organizationId?: string | undefined;
+			organizationId: string;
 			maxCandidates?: number | undefined;
-		} = {};
-		if (options?.organizationId) args.organizationId = options.organizationId;
+		} = { organizationId: resolvedOrgId };
 		if (options?.maxCandidates !== undefined) {
 			args.maxCandidates = options.maxCandidates;
 		}

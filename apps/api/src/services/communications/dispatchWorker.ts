@@ -11,9 +11,9 @@
  * машине разработчика фоновые отправки не нужны.
  */
 
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { communicationTasks } from "../../db/schema.js";
 import { processInboundEvents } from "../messengerIngestion.js";
 import { purgeExpiredActionCodes } from "./appointmentActionLinks.js";
@@ -119,9 +119,28 @@ export async function dispatchDueCareTasks(
 	let queued = 0;
 
 	try {
+		// Lightweight 1-query DISTINCT peek so idle workers never scan O(N_orgs) with RW transactions.
+		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const rows = await tx
+				.selectDistinct({ organizationId: communicationTasks.organizationId })
+				.from(communicationTasks)
+				.where(
+					and(
+						eq(communicationTasks.status, "scheduled"),
+						lte(communicationTasks.dueAt, now),
+					),
+				)
+				.limit(50);
+			return rows.map((r) => r.organizationId);
+		});
+		if (candidateOrgIds.length === 0) {
+			return { queued, problems };
+		}
+
 		const claimedTasks: Array<typeof communicationTasks.$inferSelect> = [];
-		await forEachActiveOrganization(
-			async (orgId, tx) => {
+		for (const orgId of candidateOrgIds) {
+			if (claimedTasks.length >= 50) break;
+			await withTenantWriteCtx(orgId, async (tx) => {
 				if (claimedTasks.length >= 50) return;
 				if (!(await isAutopilotMasterEnabled(orgId, { tx }))) return;
 				const due = await tx
@@ -155,9 +174,20 @@ export async function dispatchDueCareTasks(
 					);
 
 				claimedTasks.push(...due);
-			},
-			{ mode: "read_write" },
-		);
+			});
+		}
+
+		// Claimed tasks are already persisted with status='queued' and lastEventAt=now;
+		// batch only failed transitions per organization (1 UPDATE ... FROM (VALUES ...) per org).
+		const failedByOrg = new Map<string, Array<{ id: string; reason: string }>>();
+		const recordFailure = (orgId: string, id: string, reason: string) => {
+			let list = failedByOrg.get(orgId);
+			if (!list) {
+				list = [];
+				failedByOrg.set(orgId, list);
+			}
+			list.push({ id, reason });
+		};
 
 		for (const task of claimedTasks) {
 			try {
@@ -176,54 +206,38 @@ export async function dispatchDueCareTasks(
 
 				if (res.ok) {
 					queued++;
-					await withTenantWriteCtx(task.organizationId, async (tx) => {
-						await tx
-							.update(communicationTasks)
-							.set({ status: "queued", lastEventAt: new Date() })
-							.where(
-								and(
-									eq(communicationTasks.id, task.id),
-									eq(communicationTasks.organizationId, task.organizationId),
-								),
-							);
-					});
 				} else {
 					problems.push(`Task ${task.id}: ${res.reason}`);
-					await withTenantWriteCtx(task.organizationId, async (tx) => {
-						await tx
-							.update(communicationTasks)
-							.set({
-								status: "failed",
-								lastErrorMessage: res.reason,
-								lastEventAt: new Date(),
-							})
-							.where(
-								and(
-									eq(communicationTasks.id, task.id),
-									eq(communicationTasks.organizationId, task.organizationId),
-								),
-							);
-					});
+					recordFailure(task.organizationId, task.id, res.reason);
 				}
 			} catch (taskErr) {
 				const errMsg = taskErr instanceof Error ? taskErr.message : String(taskErr);
 				problems.push(`Task ${task.id}: ${errMsg}`);
-				await withTenantWriteCtx(task.organizationId, async (tx) => {
-					await tx
-						.update(communicationTasks)
-						.set({
-							status: "failed",
-							lastErrorMessage: errMsg,
-							lastEventAt: new Date(),
-						})
-						.where(
-							and(
-								eq(communicationTasks.id, task.id),
-								eq(communicationTasks.organizationId, task.organizationId),
-							),
-						);
-				});
+				recordFailure(task.organizationId, task.id, errMsg);
 			}
+		}
+
+		const failureUpdatedAt = new Date();
+		for (const [orgId, failedEntries] of failedByOrg.entries()) {
+			if (failedEntries.length === 0) continue;
+			const valuesSql = sql.join(
+				failedEntries.map(
+					(entry) => sql`(${entry.id}::uuid, ${entry.reason}::text)`,
+				),
+				sql`, `,
+			);
+			await withTenantWriteCtx(orgId, async (tx) => {
+				await tx.execute(sql`
+					UPDATE communication_tasks AS ct
+					SET
+						status = 'failed',
+						last_error_message = v.reason,
+						last_event_at = ${failureUpdatedAt}
+					FROM (VALUES ${valuesSql}) AS v(id, reason)
+					WHERE ct.id = v.id
+						AND ct.organization_id = ${orgId}::uuid
+				`);
+			});
 		}
 	} catch (err) {
 		problems.push(err instanceof Error ? err.message : String(err));

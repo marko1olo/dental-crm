@@ -11,7 +11,6 @@
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
-import { findInActiveOrganizations } from "../../db/tenantIterator.js";
 import {
 	appointmentWaitlists,
 	appointments,
@@ -64,18 +63,26 @@ export interface GapFillerAlert {
  */
 export async function triggerSmartGapFiller(
 	cancelledAppointmentId: string,
-	options?: {
-		organizationId?: string | undefined;
+	options: {
+		organizationId: string;
 		maxCandidates?: number | undefined;
 		timezone?: string | undefined;
 		excludePatientId?: string | undefined;
 	},
 ): Promise<GapFillerAlert | null> {
 	try {
-		const maxCandidates = options?.maxCandidates ?? 3;
+		const scopedOrgId = options.organizationId?.trim();
+		if (!scopedOrgId) {
+			logger.warn(
+				{ cancelledAppointmentId },
+				"Skipped gap filler analysis: organizationId is required",
+			);
+			return null;
+		}
+		const maxCandidates = options.maxCandidates ?? 3;
 
-		// 1. Fetch details of the cancelled appointment
-		const selectAppointment = async (tx: TenantDb, scopeOrgId: string) => {
+		// 1. Fetch details of the cancelled appointment strictly under tenant RLS
+		const appt = await withTenantReadCtx(scopedOrgId, async (tx: TenantDb) => {
 			const [row] = await tx
 				.select({
 					id: appointments.id,
@@ -91,21 +98,12 @@ export async function triggerSmartGapFiller(
 				.where(
 					and(
 						eq(appointments.id, cancelledAppointmentId),
-						eq(appointments.organizationId, scopeOrgId),
+						eq(appointments.organizationId, scopedOrgId),
 					),
 				)
 				.limit(1);
 			return row ?? null;
-		};
-
-		const scopedOrgId = options?.organizationId;
-		const appt = scopedOrgId
-			? await withTenantReadCtx(scopedOrgId, (tx) =>
-					selectAppointment(tx, scopedOrgId),
-				)
-			: await findInActiveOrganizations((orgId, tx) =>
-					selectAppointment(tx, orgId),
-				);
+		});
 
 		if (!appt) {
 			return null;

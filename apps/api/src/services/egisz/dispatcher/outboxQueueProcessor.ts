@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import {
 	egiszOutbox,
 	type EgiszOutboxItem,
@@ -304,10 +304,27 @@ export class EgiszOutboxDispatcher {
 				recoverStaleForOrg(tx, organizationId),
 			);
 		} else {
-			await forEachActiveOrganization(
-				async (orgId, tx) => recoverStaleForOrg(tx, orgId),
-				{ mode: "read_write" },
-			);
+			// Lightweight 1-query DISTINCT peek so idle workers never open O(N_orgs) RW transactions.
+			const staleOrgIds = await withCrossTenantInfra(async (tx) => {
+				const rows = await tx
+					.selectDistinct({ organizationId: egiszOutbox.organizationId })
+					.from(egiszOutbox)
+					.where(
+						and(
+							eq(egiszOutbox.status, "sending"),
+							sql`${egiszOutbox.remdTransactionId} IS NULL`,
+							or(
+								lte(egiszOutbox.lockedAt, staleThreshold),
+								sql`${egiszOutbox.lockedAt} IS NULL`,
+							),
+						),
+					)
+					.limit(50);
+				return rows.map((r) => r.organizationId);
+			});
+			for (const orgId of staleOrgIds) {
+				await withTenantWriteCtx(orgId, (tx) => recoverStaleForOrg(tx, orgId));
+			}
 		}
 
 		// 2. Atomic batch claim: SELECT ... FOR UPDATE SKIP LOCKED + UPDATE status='sending' in one ACID transaction
@@ -368,19 +385,30 @@ export class EgiszOutboxDispatcher {
 				claimBatchForOrg(tx, organizationId, limit),
 			);
 		} else {
+			// Lightweight 1-query DISTINCT peek over (status, next_attempt_at) index.
+			const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+				const rows = await tx
+					.selectDistinct({ organizationId: egiszOutbox.organizationId })
+					.from(egiszOutbox)
+					.where(
+						and(
+							inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
+							or(isNull(egiszOutbox.nextAttemptAt), lte(egiszOutbox.nextAttemptAt, claimNow)),
+							sql`${egiszOutbox.attempts} < ${egiszOutbox.maxAttempts}`,
+							isNotSandboxEgiszOutboxSql(),
+						),
+					)
+					.limit(50);
+				return rows.map((r) => r.organizationId);
+			});
 			const collected: EgiszOutboxItem[] = [];
-			await forEachActiveOrganization(
-				async (orgId, tx) => {
-					if (collected.length >= limit) return;
-					const rows = await claimBatchForOrg(
-						tx,
-						orgId,
-						limit - collected.length,
-					);
-					collected.push(...rows);
-				},
-				{ mode: "read_write", shouldStop: () => collected.length >= limit },
-			);
+			for (const orgId of candidateOrgIds) {
+				if (collected.length >= limit) break;
+				const rows = await withTenantWriteCtx(orgId, (tx) =>
+					claimBatchForOrg(tx, orgId, limit - collected.length),
+				);
+				collected.push(...rows);
+			}
 			claimedOutboxRows = collected;
 		}
 
