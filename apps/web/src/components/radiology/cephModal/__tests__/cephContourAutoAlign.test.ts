@@ -18,6 +18,7 @@ import {
 	ORAXIS_CEPH_TEMPLATE_SN_PROPORTIONS,
 	ORAXIS_NORMALIZED_SKULL_CONTOUR_SN,
 	computeContourDraftLandmarks,
+	detectCephFacingFromWorkingLum01,
 	detectSoftTissueProfileLandmarks,
 	estimateCranialBaseFromContour,
 	extractSagittalBoneContourPoints,
@@ -901,5 +902,126 @@ describe("cephContourAutoAlign: offline S->N contour draft placement", () => {
 		assert.equal(shortCropSoft.doubt, true);
 		assert.equal(shortCropSoft.Prn, null);
 		assert.equal(shortCropSoft.Ns, null);
+	});
+
+	it("ignores disconnected film-edge glare strips & X-ray text markers and auto-detects true facing direction", () => {
+		const width = 240;
+		const height = 180;
+		const makeGrid = (facing: "right" | "left", addGlareAndMarkers: boolean) => {
+			const lum = new Float32Array(width * height);
+			const rgba = new Uint8ClampedArray(width * height * 4);
+			for (let y = 10; y < height - 6; y++) {
+				// Cranium wider posteriorly in upper half; jaw/nose protruding anteriorly in lower half.
+				const t = (y - 10) / (height - 16);
+				const backX = 28 + (t > 0.5 ? (t - 0.5) * 48 : 0);
+				let frontX = 165;
+				if (t < 0.3) frontX = 164 + t * 18; // forehead
+				else if (t < 0.42) frontX = 170 - (t - 0.3) * 70; // nasion dip
+				else if (t < 0.56) frontX = 162 + (t - 0.42) * 240; // nose bridge -> Prn
+				else if (t < 0.64) frontX = 196 - (t - 0.56) * 250; // nose base -> Sn
+				else if (t < 0.72) frontX = 176 + (t - 0.64) * 160; // upper lip -> Ls
+				else if (t < 0.77) frontX = 189 - (t - 0.72) * 220; // stomion
+				else if (t < 0.84) frontX = 178 + (t - 0.77) * 120; // lower lip -> Li
+				else if (t < 0.90) frontX = 186 - (t - 0.84) * 180; // mentolabial fold -> Sm
+				else frontX = 175 + (t - 0.90) * 120; // chin -> Pog'
+
+				for (let x = 0; x < width; x++) {
+					const cx = facing === "right" ? x : width - 1 - x;
+					const val = cx >= backX && cx <= frontX ? (cx <= frontX - 8 ? 0.78 : 0.25) : 0.0;
+					lum[y * width + x] = val;
+					const u8 = Math.round(val * 255);
+					const b = (y * width + x) * 4;
+					rgba[b] = u8;
+					rgba[b + 1] = u8;
+					rgba[b + 2] = u8;
+					rgba[b + 3] = 255;
+				}
+			}
+
+			if (addGlareAndMarkers) {
+				// Simulate 5px vertical film-edge glare strip + bright "L / ID" marker block in anterior lower corner.
+				for (let y = 0; y < height; y++) {
+					for (let dx = 0; dx < 5; dx++) {
+						const gx = facing === "right" ? width - 1 - dx : dx;
+						const b = (y * width + gx) * 4;
+						lum[y * width + gx] = 0.22;
+						rgba[b] = 56;
+						rgba[b + 1] = 56;
+						rgba[b + 2] = 56;
+					}
+				}
+				for (let y = height - 42; y < height - 10; y++) {
+					for (let dx = 10; dx < 28; dx++) {
+						const mx = facing === "right" ? width - 1 - dx : dx;
+						const b = (y * width + mx) * 4;
+						lum[y * width + mx] = 0.95;
+						rgba[b] = 242;
+						rgba[b + 1] = 242;
+						rgba[b + 2] = 242;
+					}
+				}
+			}
+			return { lum, rgba };
+		};
+
+		// 1. Film-edge glare + text marker must NOT cause false isAnteriorCropped=true or pull Prn onto the border.
+		const rightGlare = makeGrid("right", true);
+		const curveR = extractSoftTissueProfileCurve(rightGlare.lum, width, height, "right");
+		assert.equal(curveR.isAnteriorCropped, false);
+		assert.equal(curveR.isUsable, true);
+		for (let y = 20; y < height - 15; y++) {
+			const xv = curveR.xByRow[y];
+			if (xv !== undefined && Number.isFinite(xv)) {
+				assert.ok(xv < 210, `Expected profile x (${xv.toFixed(1)}) off glare edge at y=${y}`);
+			}
+		}
+
+		// 2. Auto-detect facing must override wrong caller hint for both right- and left-facing radiographs.
+		assert.equal(detectCephFacingFromWorkingLum01(rightGlare.lum, width, height, "left"), "right");
+		const leftGlare = makeGrid("left", true);
+		assert.equal(detectCephFacingFromWorkingLum01(leftGlare.lum, width, height, "right"), "left");
+
+		// 3. Full pipeline with wrong facing="left" on a right-facing radiograph detects right & places nose tip on real face.
+		const autoR = computeContourDraftLandmarks({
+			image: { width, height, data: rightGlare.rgba, channels: 4 },
+			frameWidth: width,
+			frameHeight: height,
+			facing: "left",
+		});
+		assert.equal(autoR.ok, true);
+		assert.equal(autoR.softTissueProfile?.facing, "right");
+		assert.equal(autoR.softTissueProfile?.isAnteriorCropped, false);
+		assert.ok((autoR.softTissueLandmarks?.detectedCount ?? 0) >= 5);
+		assert.ok(autoR.landmarks.Prn && autoR.landmarks.Prn.x > 180 && autoR.landmarks.Prn.x < 208);
+
+		// 4. Genuine left-facing radiograph with wrong facing="right" detects left & places Prn on the left side.
+		const autoL = computeContourDraftLandmarks({
+			image: { width, height, data: leftGlare.rgba, channels: 4 },
+			frameWidth: width,
+			frameHeight: height,
+			facing: "right",
+		});
+		assert.equal(autoL.ok, true);
+		assert.equal(autoL.softTissueProfile?.facing, "left");
+		assert.ok((autoL.softTissueLandmarks?.detectedCount ?? 0) >= 5);
+		assert.ok(autoL.landmarks.Prn && autoL.landmarks.Prn.x > 30 && autoL.landmarks.Prn.x < 60);
+
+		// 5. Cropped-FOV CBCT case: posterior cranium touches left edge, anterior face faces open air on right.
+		const cbctLum = new Float32Array(width * height);
+		for (let y = 0; y < height; y++) {
+			for (let x = 0; x < 185; x++) {
+				cbctLum[y * width + x] = 0.5;
+			}
+		}
+		assert.equal(detectCephFacingFromWorkingLum01(cbctLum, width, height, "left"), "right");
+
+		// 6. Mirrored CBCT crop: posterior cranium touches right edge -> detected left.
+		const cbctLumLeft = new Float32Array(width * height);
+		for (let y = 0; y < height; y++) {
+			for (let x = 55; x < width; x++) {
+				cbctLumLeft[y * width + x] = 0.5;
+			}
+		}
+		assert.equal(detectCephFacingFromWorkingLum01(cbctLumLeft, width, height, "right"), "left");
 	});
 });

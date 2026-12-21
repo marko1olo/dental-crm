@@ -104,6 +104,8 @@ export interface CephContourAutoAlignOptions {
 	readonly sellaAnchor?: Point2D | undefined;
 	readonly nasionAnchor?: Point2D | undefined;
 	readonly facing?: "right" | "left" | undefined;
+	/** Automatically verify lateral facing direction from the pixel buffer (default true unless explicit S->N anchors dictate it). */
+	readonly autoDetectFacing?: boolean | undefined;
 	readonly scaleMmPerPixel?: number | undefined;
 	readonly lowContrastThreshold?: number | undefined;
 	readonly maxContourPoints?: number | undefined;
@@ -906,6 +908,234 @@ function applyCrossBinaryOpening1(
 	return opened;
 }
 
+/**
+ * Retains only the largest 4-connected foreground component in-place using
+ * two-pass horizontal-run Union-Find (O(N), ~64 KB even at 1200x896).
+ * Eliminates disconnected film-edge glare strips, X-ray text markers (L / ID),
+ * metal positioning rods, and isolated dust spikes without hardcoded margins.
+ */
+function keepLargestConnectedComponentInPlace(
+	sil: Uint8Array,
+	width: number,
+	height: number,
+): Uint8Array {
+	const count = width * height;
+	if (count === 0) return sil;
+
+	const runRow: number[] = [];
+	const runX0: number[] = [];
+	const runX1: number[] = [];
+	const parent: number[] = [];
+	const compSize: number[] = [];
+
+	const findRoot = (idx: number): number => {
+		let r = idx;
+		while ((parent[r] ?? r) !== r) {
+			r = parent[r] ?? r;
+		}
+		let cur = idx;
+		while ((parent[cur] ?? cur) !== r) {
+			const nxt = parent[cur] ?? cur;
+			parent[cur] = r;
+			cur = nxt;
+		}
+		return r;
+	};
+
+	const unionRuns = (a: number, b: number): void => {
+		const ra = findRoot(a);
+		const rb = findRoot(b);
+		if (ra === rb) return;
+		const sa = compSize[ra] ?? 0;
+		const sb = compSize[rb] ?? 0;
+		if (sa >= sb) {
+			parent[rb] = ra;
+			compSize[ra] = sa + sb;
+		} else {
+			parent[ra] = rb;
+			compSize[rb] = sa + sb;
+		}
+	};
+
+	let prevStart = 0;
+	let prevEnd = 0;
+
+	for (let y = 0; y < height; y++) {
+		const rowOffset = y * width;
+		const curStart = runRow.length;
+		let x = 0;
+		while (x < width) {
+			while (x < width && (sil[rowOffset + x] ?? 0) === 0) x += 1;
+			if (x >= width) break;
+			const x0 = x;
+			while (x < width && (sil[rowOffset + x] ?? 0) === 1) x += 1;
+			const x1 = x - 1;
+			const id = runRow.length;
+			runRow.push(y);
+			runX0.push(x0);
+			runX1.push(x1);
+			parent.push(id);
+			compSize.push(x1 - x0 + 1);
+		}
+		const curEnd = runRow.length;
+
+		// Two-pointer 4-connected interval overlap sweep against previous row.
+		let pIdx = prevStart;
+		for (let cIdx = curStart; cIdx < curEnd; cIdx++) {
+			const cx0 = runX0[cIdx] ?? 0;
+			const cx1 = runX1[cIdx] ?? 0;
+			while (pIdx < prevEnd && (runX1[pIdx] ?? 0) < cx0) {
+				pIdx += 1;
+			}
+			let scan = pIdx;
+			while (scan < prevEnd) {
+				const px0 = runX0[scan] ?? 0;
+				const px1 = runX1[scan] ?? 0;
+				if (px0 > cx1) break;
+				unionRuns(scan, cIdx);
+				if (px1 < cx1) {
+					scan += 1;
+					pIdx = scan;
+				} else {
+					if (px1 === cx1) {
+						pIdx = scan + 1;
+					}
+					break;
+				}
+			}
+		}
+
+		prevStart = curStart;
+		prevEnd = curEnd;
+	}
+
+	const totalRuns = runRow.length;
+	if (totalRuns === 0) return sil;
+
+	let bestRoot = -1;
+	let bestArea = -1;
+	for (let i = 0; i < totalRuns; i++) {
+		if ((parent[i] ?? i) !== i) continue;
+		const area = compSize[i] ?? 0;
+		if (area > bestArea) {
+			bestArea = area;
+			bestRoot = i;
+		}
+	}
+
+	// Fast path: single component already covers the entire mask.
+	if (totalRuns === 1) return sil;
+	let rootsCount = 0;
+	for (let i = 0; i < totalRuns; i++) {
+		if ((parent[i] ?? i) === i) rootsCount += 1;
+		if (rootsCount > 1) break;
+	}
+	if (rootsCount <= 1) return sil;
+
+	sil.fill(0);
+	for (let i = 0; i < totalRuns; i++) {
+		if (findRoot(i) !== bestRoot) continue;
+		const rowOffset = (runRow[i] ?? 0) * width;
+		const x0 = runX0[i] ?? 0;
+		const x1 = runX1[i] ?? 0;
+		sil.fill(1, rowOffset + x0, rowOffset + x1 + 1);
+	}
+	return sil;
+}
+
+/**
+ * Infers actual lateral facing direction (`"right"` | `"left"`) from a compact working grid
+ * using the largest connected head silhouette so film-edge glare and text markers cannot skew it.
+ * Falls back to `fallbackFacing` when the silhouette is symmetric or ambiguous (e.g. flat-back fixtures).
+ */
+export function detectCephFacingFromWorkingLum01(
+	lum01: ArrayLike<number>,
+	width: number,
+	height: number,
+	fallbackFacing: "right" | "left" = "right",
+): "right" | "left" {
+	const count = width * height;
+	if (width < 6 || height < 6 || lum01.length < count) return fallbackFacing;
+
+	const mask = new Uint8Array(count);
+	let fgCount = 0;
+	for (let i = 0; i < count; i++) {
+		if ((lum01[i] ?? 0) > 0.12) {
+			mask[i] = 1;
+			fgCount += 1;
+		}
+	}
+	if (fgCount < Math.max(24, count * 0.05)) return fallbackFacing;
+
+	keepLargestConnectedComponentInPlace(mask, width, height);
+
+	let leftTouch = 0;
+	let rightTouch = 0;
+	let leftRows = 0;
+	let rightRows = 0;
+	let upMass = 0;
+	let upX = 0;
+	let loMass = 0;
+	let loX = 0;
+	const invW = width > 1 ? 1 / (width - 1) : 1;
+	const splitY = height * 0.45;
+
+	for (let y = 0; y < height; y++) {
+		const row = y * width;
+		let hl = -1;
+		let hr = -1;
+		for (let x = 0; x < width; x++) {
+			if ((mask[row + x] ?? 0) === 1) {
+				hl = x;
+				break;
+			}
+		}
+		if (hl < 0) continue;
+		for (let x = width - 1; x >= 0; x--) {
+			if ((mask[row + x] ?? 0) === 1) {
+				hr = x;
+				break;
+			}
+		}
+		leftRows += 1;
+		rightRows += 1;
+		if (hl <= 2) leftTouch += 1;
+		if (width - 1 - hr <= 2) rightTouch += 1;
+
+		const isUpper = y < splitY;
+		for (let x = hl; x <= hr; x++) {
+			const idx = row + x;
+			if ((mask[idx] ?? 0) === 0) continue;
+			const v = lum01[idx] ?? 0;
+			const nx = x * invW - 0.5;
+			if (isUpper) {
+				upMass += v;
+				upX += v * nx;
+			} else {
+				loMass += v;
+				loX += v * nx;
+			}
+		}
+	}
+
+	if (leftRows >= 6 && rightRows >= 6) {
+		const lTouchRatio = leftTouch / leftRows;
+		const rTouchRatio = rightTouch / rightRows;
+		// Tight/cropped FOV (e.g. CBCT-derived TRG): posterior cranium/neck hits frame border, anterior face looks into open air.
+		if (lTouchRatio - rTouchRatio >= 0.4) return "right";
+		if (rTouchRatio - lTouchRatio >= 0.4) return "left";
+	}
+
+	if (upMass > 1e-3 && loMass > 1e-3) {
+		// Full-head lateral radiograph: jaws/face (lower half) shift anteriorly relative to posterior occiput/cranium (upper half).
+		const loMinusUp = loX / loMass - upX / upMass;
+		if (loMinusUp >= 0.035) return "right";
+		if (loMinusUp <= -0.035) return "left";
+	}
+
+	return fallbackFacing;
+}
+
 function medianFilter1DWithSentinel(src: Float64Array, windowSize: number): Float64Array {
 	const n = src.length;
 	const out = new Float64Array(n);
@@ -1161,7 +1391,8 @@ export function extractSoftTissueProfileCurve(
 		}
 	}
 
-	const sil = options?.binaryOpening === false ? rawSil : applyCrossBinaryOpening1(rawSil, width, height);
+	const opened = options?.binaryOpening === false ? rawSil : applyCrossBinaryOpening1(rawSil, width, height);
+	const sil = keepLargestConnectedComponentInPlace(opened, width, height);
 
 	const rawXByRow = new Float64Array(height);
 	rawXByRow.fill(Number.NaN);
@@ -1307,9 +1538,69 @@ function findProfileExtreme(
 	let bestPt: Point2D | null = null;
 	let bestAnt = mode === "max_anterior" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
 
+	// Build a conservative border-flare mask for top/bottom rows connected straight to anterior frame edge
+	// (or monotonically flaring toward the anterior border within 4% of width — catches CBCT circular rim haze).
+	const edgeNearThreshold = Math.max(1.5, curve.width * 0.04);
+	const isFlareRow = (rowY: number): boolean => {
+		const xv = curve.xByRow[rowY] ?? Number.NaN;
+		if (!Number.isFinite(xv)) return false;
+		const distFromAnterior = facing === "right" ? curve.width - 1 - xv : xv;
+		return distFromAnterior <= 1.0;
+	};
+	const isEdgeRampSeed = (rowY: number): boolean => {
+		const xv = curve.xByRow[rowY] ?? Number.NaN;
+		if (!Number.isFinite(xv)) return false;
+		const distFromAnterior = facing === "right" ? curve.width - 1 - xv : xv;
+		return distFromAnterior <= edgeNearThreshold;
+	};
+	let topFlareEnd = -1;
+	const maxTopFlareScan = Math.min(curve.height - 1, Math.floor(curve.height * 0.25));
+	for (let y = 0; y <= maxTopFlareScan; y++) {
+		if (!isFlareRow(y) && !(y <= 2 && isEdgeRampSeed(y))) continue;
+		// Walk down until the curve detaches away from the border ramp.
+		let end = y;
+		while (end + 1 < curve.height) {
+			const curX = curve.xByRow[end] ?? Number.NaN;
+			const nxtX = curve.xByRow[end + 1] ?? Number.NaN;
+			if (!Number.isFinite(curX) || !Number.isFinite(nxtX)) break;
+			const curAnt = anteriorCoord(curX, curve.width, facing);
+			const nxtAnt = anteriorCoord(nxtX, curve.width, facing);
+			if (isFlareRow(end + 1) || nxtAnt < curAnt - 0.15) {
+				end += 1;
+				continue;
+			}
+			break;
+		}
+		topFlareEnd = Math.max(topFlareEnd, end);
+		break;
+	}
+	let botFlareStart = curve.height;
+	const minBotFlareScan = Math.max(0, Math.floor(curve.height * 0.75));
+	for (let y = curve.height - 1; y >= minBotFlareScan; y--) {
+		if (!isFlareRow(y) && !(y >= curve.height - 3 && isEdgeRampSeed(y))) continue;
+		let start = y;
+		while (start - 1 >= 0) {
+			const curX = curve.xByRow[start] ?? Number.NaN;
+			const prvX = curve.xByRow[start - 1] ?? Number.NaN;
+			if (!Number.isFinite(curX) || !Number.isFinite(prvX)) break;
+			const curAnt = anteriorCoord(curX, curve.width, facing);
+			const prvAnt = anteriorCoord(prvX, curve.width, facing);
+			if (isFlareRow(start - 1) || prvAnt < curAnt - 0.15) {
+				start -= 1;
+				continue;
+			}
+			break;
+		}
+		botFlareStart = Math.min(botFlareStart, start);
+		break;
+	}
+
 	for (let y = rLo; y <= rHi; y++) {
 		const xv = curve.xByRow[y] ?? Number.NaN;
 		if (!Number.isFinite(xv)) continue;
+		if (mode === "max_anterior" && (y <= topFlareEnd || y >= botFlareStart || isFlareRow(y))) {
+			continue;
+		}
 		valid += 1;
 		const ant = anteriorCoord(xv, curve.width, facing);
 		const isBetter = mode === "max_anterior" ? ant > bestAnt : ant < bestAnt;
@@ -1318,7 +1609,9 @@ function findProfileExtreme(
 			bestPt = { x: xv, y };
 		}
 	}
-	return valid >= SOFT_PROFILE_MIN_WINDOW_POINTS ? bestPt : null;
+	if (valid >= SOFT_PROFILE_MIN_WINDOW_POINTS && bestPt) return bestPt;
+	// Fallback only when every row inside the window sits in a flare ramp (never fabricate off-edge).
+	return null;
 }
 
 function findDeepestConcavity(
@@ -1605,99 +1898,7 @@ export function detectSoftTissueProfileLandmarks(
 		}
 	}
 
-	// 2. Sn (initial subnasale inflection between Prn and U1t, |g1| <= 0.6 * max(|g1|)).
-	let sn: Point2D | null = null;
-	const u1tY = U1t ? U1t.y : A ? A.y + mm(10) : ANS ? ANS.y + mm(18) : null;
-	if (prn && u1tY !== null && u1tY > prn.y + mm(5)) {
-		const cand = detectSubnasaleByInflection(curve, prn.y + mm(2), u1tY, facing);
-		if (isProfilePointPlausible(cand, curve, facing, ANS ?? A ?? N, snLenPx)) {
-			sn = cand;
-		}
-	}
-
-	// 3. Ls (upper lip): maximum anterior protrusion below Sn (never on the descending nose flank).
-	let ls: Point2D | null = null;
-	if ((sn || prn) && u1tY !== null) {
-		const fallbackSubnasale =
-			!sn && prn ? findProfileExtreme(curve, prn.y + mm(2), u1tY, "min_anterior", facing) : null;
-		const subnasaleRef = sn ?? fallbackSubnasale;
-		const baseTopY = subnasaleRef
-			? subnasaleRef.y + mm(2)
-			: (prn ? prn.y + mm(12) : u1tY - mm(18));
-		const lsHi = Math.max(baseTopY + mm(6), u1tY + mm(3));
-		const cappedHi = B ? Math.min(lsHi, B.y - mm(4)) : lsHi;
-		if (cappedHi > baseTopY + 2) {
-			const cand = findProfileExtreme(curve, baseTopY, cappedHi, "max_anterior", facing);
-			if (isProfilePointPlausible(cand, curve, facing, A ?? U1t ?? ANS, snLenPx)) {
-				ls = cand;
-			}
-		}
-	}
-
-	// 4. Sn refinement: most posterior point between Prn and Ls (with 5 mm offset clamped safely).
-	if (prn && ls && ls.y - prn.y >= 6) {
-		const pad = Math.min(mm(5), (ls.y - prn.y) * 0.15);
-		const refined = findProfileExtreme(curve, prn.y + pad, ls.y - pad, "min_anterior", facing);
-		if (isProfilePointPlausible(refined, curve, facing, ANS ?? A ?? N, snLenPx)) {
-			sn = refined;
-		}
-	}
-
-	// 5. Li (lower lip): find interlabial cleft (stomion) below Ls first so severe Class II upper lips
-	// do not pull Li onto the descending upper-lip flank.
-	let li: Point2D | null = null;
-	const lowerRefY = B ? B.y : Pog ? Pog.y - mm(8) : null;
-	if (u1tY !== null && lowerRefY !== null) {
-		let liLo = ls ? Math.max(ls.y + mm(4), u1tY - mm(5)) : u1tY - mm(4);
-		if (ls) {
-			const cleftHi = Math.min(lowerRefY - mm(4), Math.max(u1tY + mm(6), ls.y + mm(18)));
-			if (cleftHi > ls.y + mm(3)) {
-				const stomion = findProfileExtreme(curve, ls.y + mm(2), cleftHi, "min_anterior", facing);
-				if (stomion && stomion.y > ls.y) {
-					liLo = Math.max(stomion.y + 1, ls.y + mm(4));
-				}
-			}
-		}
-		const liHi = lowerRefY + mm(4);
-		if (liHi > liLo + 2) {
-			const cand = findProfileExtreme(curve, liLo, liHi, "max_anterior", facing);
-			if (isProfilePointPlausible(cand, curve, facing, B ?? Pog ?? U1t, snLenPx)) {
-				li = cand;
-			}
-		}
-	}
-
-	// 6. Pog' (soft-tissue pogonion / Oraxis `Pos`): step past the mentolabial fold below Li so
-	// protruding lower lips do not hijack the chin peak on Class II/retrusive chins.
-	let pogPrime: Point2D | null = null;
-	if (Pog || Me || B) {
-		const pogY = Pog ? Pog.y : Me ? Me.y - mm(12) : (B ? B.y + mm(15) : 0);
-		const meY = Me ? Me.y : pogY + mm(12);
-		let posLo = li
-			? Math.max(li.y + mm(8), pogY - mm(8))
-			: B
-				? Math.max(B.y + mm(5), pogY - mm(8))
-				: pogY - mm(8);
-		if (li) {
-			const foldHi = Math.min(pogY + mm(2), Math.max(B ? B.y + mm(10) : pogY, li.y + mm(22)));
-			if (foldHi > li.y + mm(4)) {
-				const fold = findProfileExtreme(curve, li.y + mm(2), foldHi, "min_anterior", facing);
-				if (fold && fold.y > li.y) {
-					posLo = Math.max(posLo, fold.y + 1);
-				}
-			}
-		}
-		const posHi = Math.max(
-			posLo + mm(6),
-			Math.min(maxY, Math.max(meY + mm(10), pogY + mm(16))),
-		);
-		const cand = findProfileExtreme(curve, posLo, posHi, "max_anterior", facing);
-		if (isProfilePointPlausible(cand, curve, facing, Pog ?? B ?? Me, snLenPx)) {
-			pogPrime = cand;
-		}
-	}
-
-	// 7. Ns (soft-tissue nasion): deepest concavity around N above Prn (<= 14 mm from N when possible).
+	// 1b. Early Ns (soft-tissue nasion): allows nose-height calibration when auto-estimated Pog/Me clamp to bottom edge.
 	let ns: Point2D | null = null;
 	if (N && minY <= N.y + mm(6)) {
 		const nsLo = clamp(N.y - mm(16), minY, curve.height - 1);
@@ -1723,6 +1924,126 @@ export function detectSoftTissueProfileLandmarks(
 					ns = cand;
 				}
 			}
+		}
+	}
+
+	// If auto-estimated skeletal anchors clipped at the bottom frame edge (common on unanchored radiographs),
+	// calibrate lower facial vertical windows from the real detected nose height (Ns -> Prn) instead of clamped U1t/Pog.
+	const boneBottomClamped =
+		(Pog !== undefined && Pog.y >= curve.height - 2) ||
+		(Me !== undefined && Me.y >= curve.height - 2);
+	const noseHeightPx = ns && prn ? prn.y - ns.y : 0;
+	const useNoseHeightAnchors =
+		boneBottomClamped &&
+		ns !== null &&
+		prn !== null &&
+		noseHeightPx >= mm(15) &&
+		maxY - prn.y >= noseHeightPx * 1.2;
+
+	const effectivePxPerMm = useNoseHeightAnchors ? clamp(noseHeightPx / 50, 0.4, 25) : pxPerMm;
+	const effMm = (val: number) => val * effectivePxPerMm;
+	const effU1tY = useNoseHeightAnchors && prn
+		? prn.y + noseHeightPx * 0.65
+		: U1t ? U1t.y : A ? A.y + mm(10) : ANS ? ANS.y + mm(18) : null;
+	const effBRefY = useNoseHeightAnchors && prn
+		? prn.y + noseHeightPx * 1.15
+		: B ? B.y : null;
+	const effPogRefY = useNoseHeightAnchors && prn
+		? prn.y + noseHeightPx * 1.58
+		: Pog ? Pog.y : null;
+	const effMeRefY = useNoseHeightAnchors && prn
+		? prn.y + noseHeightPx * 1.80
+		: Me ? Me.y : null;
+
+	// 2. Sn (initial subnasale inflection between Prn and U1t, |g1| <= 0.6 * max(|g1|)).
+	let sn: Point2D | null = null;
+	const u1tY = effU1tY;
+	if (prn && u1tY !== null && u1tY > prn.y + effMm(5)) {
+		const cand = detectSubnasaleByInflection(curve, prn.y + effMm(2), u1tY, facing);
+		if (isProfilePointPlausible(cand, curve, facing, ANS ?? A ?? N, snLenPx)) {
+			sn = cand;
+		}
+	}
+
+	// 3. Ls (upper lip): maximum anterior protrusion below Sn (never on the descending nose flank).
+	let ls: Point2D | null = null;
+	if ((sn || prn) && u1tY !== null) {
+		const fallbackSubnasale =
+			!sn && prn ? findProfileExtreme(curve, prn.y + effMm(2), u1tY, "min_anterior", facing) : null;
+		const subnasaleRef = sn ?? fallbackSubnasale;
+		const baseTopY = subnasaleRef
+			? subnasaleRef.y + effMm(2)
+			: (prn ? prn.y + effMm(12) : u1tY - effMm(18));
+		const lsHi = Math.max(baseTopY + effMm(6), u1tY + effMm(3));
+		const cappedHi = effBRefY !== null ? Math.min(lsHi, effBRefY - effMm(4)) : lsHi;
+		if (cappedHi > baseTopY + 2) {
+			const cand = findProfileExtreme(curve, baseTopY, cappedHi, "max_anterior", facing);
+			if (isProfilePointPlausible(cand, curve, facing, A ?? U1t ?? ANS, snLenPx)) {
+				ls = cand;
+			}
+		}
+	}
+
+	// 4. Sn refinement: most posterior point between Prn and Ls (with 5 mm offset clamped safely).
+	if (prn && ls && ls.y - prn.y >= 6) {
+		const pad = Math.min(effMm(5), (ls.y - prn.y) * 0.15);
+		const refined = findProfileExtreme(curve, prn.y + pad, ls.y - pad, "min_anterior", facing);
+		if (isProfilePointPlausible(refined, curve, facing, ANS ?? A ?? N, snLenPx)) {
+			sn = refined;
+		}
+	}
+
+	// 5. Li (lower lip): find interlabial cleft (stomion) below Ls first so severe Class II upper lips
+	// do not pull Li onto the descending upper-lip flank.
+	let li: Point2D | null = null;
+	const lowerRefY = effBRefY !== null ? effBRefY : effPogRefY !== null ? effPogRefY - effMm(8) : null;
+	if (u1tY !== null && lowerRefY !== null) {
+		let liLo = ls ? Math.max(ls.y + effMm(4), u1tY - effMm(5)) : u1tY - effMm(4);
+		if (ls) {
+			const cleftHi = Math.min(lowerRefY - effMm(4), Math.max(u1tY + effMm(6), ls.y + effMm(18)));
+			if (cleftHi > ls.y + effMm(3)) {
+				const stomion = findProfileExtreme(curve, ls.y + effMm(2), cleftHi, "min_anterior", facing);
+				if (stomion && stomion.y > ls.y) {
+					liLo = Math.max(stomion.y + 1, ls.y + effMm(4));
+				}
+			}
+		}
+		const liHi = lowerRefY + effMm(4);
+		if (liHi > liLo + 2) {
+			const cand = findProfileExtreme(curve, liLo, liHi, "max_anterior", facing);
+			if (isProfilePointPlausible(cand, curve, facing, B ?? Pog ?? U1t, snLenPx)) {
+				li = cand;
+			}
+		}
+	}
+
+	// 6. Pog' (soft-tissue pogonion / Oraxis `Pos`): step past the mentolabial fold below Li so
+	// protruding lower lips do not hijack the chin peak on Class II/retrusive chins.
+	let pogPrime: Point2D | null = null;
+	if (effPogRefY !== null || effMeRefY !== null || effBRefY !== null) {
+		const pogY = effPogRefY !== null ? effPogRefY : effMeRefY !== null ? effMeRefY - effMm(12) : (effBRefY !== null ? effBRefY + effMm(15) : 0);
+		const meY = effMeRefY !== null ? effMeRefY : pogY + effMm(12);
+		let posLo = li
+			? Math.max(li.y + effMm(8), pogY - effMm(8))
+			: effBRefY !== null
+				? Math.max(effBRefY + effMm(5), pogY - effMm(8))
+				: pogY - effMm(8);
+		if (li) {
+			const foldHi = Math.min(pogY + effMm(2), Math.max(effBRefY !== null ? effBRefY + effMm(10) : pogY, li.y + effMm(22)));
+			if (foldHi > li.y + effMm(4)) {
+				const fold = findProfileExtreme(curve, li.y + effMm(2), foldHi, "min_anterior", facing);
+				if (fold && fold.y > li.y) {
+					posLo = Math.max(posLo, fold.y + 1);
+				}
+			}
+		}
+		const posHi = Math.max(
+			posLo + effMm(6),
+			Math.min(maxY, Math.max(meY + effMm(10), pogY + effMm(16))),
+		);
+		const cand = findProfileExtreme(curve, posLo, posHi, "max_anterior", facing);
+		if (isProfilePointPlausible(cand, curve, facing, Pog ?? B ?? Me, snLenPx)) {
+			pogPrime = cand;
 		}
 	}
 
@@ -1827,7 +2148,7 @@ export function computeContourDraftLandmarks(
 
 	const maxX = Math.max(0, Math.floor(frameWidth) - 1);
 	const maxY = Math.max(0, Math.floor(frameHeight) - 1);
-	const facing = options.facing ?? "right";
+	const requestedFacing = options.facing ?? "right";
 	const overwriteExisting = options.overwriteExisting === true;
 	const existing = options.existingLandmarks ?? {};
 	const locked = options.lockedKeys;
@@ -1847,6 +2168,19 @@ export function computeContourDraftLandmarks(
 	const candidateN = options.nasionAnchor ?? existing.N;
 	const hasAnyExplicitAnchor = candidateS !== undefined || candidateN !== undefined;
 	const hasBothExplicitAnchors = candidateS !== undefined && candidateN !== undefined;
+
+	// Resolve true facing direction: explicit S->N vector wins unconditionally; otherwise verify from the compact working grid.
+	const facing: "right" | "left" =
+		hasBothExplicitAnchors &&
+		isFinitePoint(candidateS) &&
+		isFinitePoint(candidateN) &&
+		Math.abs(candidateN.x - candidateS.x) >= 1
+			? candidateN.x < candidateS.x
+				? "left"
+				: "right"
+			: grid && options.autoDetectFacing !== false
+				? detectCephFacingFromWorkingLum01(grid.lum01, grid.width, grid.height, requestedFacing)
+				: requestedFacing;
 
 	let sella: Point2D | null = null;
 	let nasion: Point2D | null = null;
