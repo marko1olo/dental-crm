@@ -13,6 +13,12 @@ import {
 	transliterateRuToEn,
 } from "./translitUtils.js";
 
+/** MANDATE.md §4 canonical binding thresholds & conflict penalty. */
+export const FIO_AUTO_BIND_MIN_CONFIDENCE = 92;
+export const FIO_PENDING_REVIEW_MIN_CONFIDENCE = 60;
+export const FIO_BIRTH_YEAR_CONFLICT_PENALTY = -45;
+export const FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE = 50;
+
 /**
  * Вычисление расстояния Левенштейна
  */
@@ -263,7 +269,7 @@ export function evaluateBirthDateScore(
 	// Конфликт дат рождения (разные годы, разница > 1 года)
 	if (Math.abs(dNorm.year - pNorm.year) > 1) {
 		return {
-			bonus: -40,
+			bonus: FIO_BIRTH_YEAR_CONFLICT_PENALTY,
 			conflict: true,
 			explanation: `Конфликт года рождения: DICOM ${dNorm.year} vs Пациент ${pNorm.year}`,
 		};
@@ -321,7 +327,7 @@ export function calculateMatchScore(
 
 	// При конфликте даты рождения блокируем автопривязку
 	if (birthDateEval.conflict) {
-		totalScore = Math.min(totalScore, 50);
+		totalScore = Math.min(totalScore, FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE);
 	}
 
 	// Ограничиваем диапазон 0..100
@@ -330,11 +336,11 @@ export function calculateMatchScore(
 	let status: BindingStatus = "unassigned";
 	let matchMethod = "fio_similarity";
 
-	if (totalScore >= 90) {
+	if (totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
 		status = "auto_bound";
 		matchMethod =
 			birthDateEval.bonus > 0 ? "fio_and_birthdate_exact" : "fio_high_confidence";
-	} else if (totalScore >= 60) {
+	} else if (totalScore >= FIO_PENDING_REVIEW_MIN_CONFIDENCE) {
 		status = "pending_review";
 		matchMethod = "fio_partial_match";
 	} else {

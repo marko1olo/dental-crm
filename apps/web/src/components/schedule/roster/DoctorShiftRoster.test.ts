@@ -26,6 +26,7 @@ import {
 	type StaffMember,
 } from "./doctorShiftRosterPresets";
 import { DoctorShiftRosterModal } from "./DoctorShiftRosterModal";
+import { buildBreakMinuteOptions } from "./DoctorShiftDrawer";
 
 describe("DoctorShiftRoster — Time & Shift Duration Arithmetic", () => {
 	it("parses time strings to minutes and converts back correctly", () => {
@@ -52,6 +53,25 @@ describe("DoctorShiftRoster — Time & Shift Duration Arithmetic", () => {
 		// 8 hours total minus 1 hour lunch = 7.0 hours
 		assert.equal(durationHours, 7.0);
 		assert.equal(nightHours, 0);
+
+		assert.equal(calculateShiftDurationHours("08:30", "14:30", 0).durationHours, 6.0);
+		assert.equal(calculateShiftDurationHours("08:30", "14:30", 30).durationHours, 5.5);
+		assert.equal(calculateShiftDurationHours("08:30", "14:30", 45).durationHours, 5.25);
+		assert.equal(calculateShiftDurationHours("08:30", "14:30", 20).durationHours, 5.67);
+	});
+
+	it("builds break minute options with standard presets and preserves custom template values", () => {
+		const standard = buildBreakMinuteOptions(30);
+		assert.deepEqual(
+			standard.map((o) => o.value),
+			["0", "15", "30", "45", "60"],
+		);
+		const withCustom = buildBreakMinuteOptions(20);
+		assert.deepEqual(
+			withCustom.map((o) => o.value),
+			["0", "15", "20", "30", "45", "60"],
+		);
+		assert.equal(withCustom.find((o) => o.value === "20")?.label, "20 мин");
 	});
 
 	it("accurately computes night hours (22:00 to 06:00 per TK RF Article 96) for overnight shifts", () => {
@@ -504,7 +524,44 @@ describe("DoctorShiftRosterModal — Component Rendering", () => {
 		assert.ok(html.includes("14:30"));
 		assert.ok(html.includes("Только терапия"));
 
+		// Break duration select (DF-BUG-03b)
+		assert.ok(html.includes("Перерыв"));
+		assert.ok(html.includes('data-testid="shift-break-minutes-select"'));
+		assert.ok(html.includes("Без перерыва"));
+
 		// Zero inline styles in drawer form fields
 		assert.ok(!html.includes('style="width:100%'), "Must not have raw inline styles on drawer form fields");
+	});
+
+	it("renders custom breakMinutes from shift template inside DoctorShiftDrawer select", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(DoctorShiftRosterModal, {
+				isOpen: true,
+				onClose: () => {},
+				clinicName: 'ООО "Денте Клиник"',
+				initialEditingShift: {
+					id: "test-shift-custom-break",
+					doctorId: DEFAULT_CLINIC_STAFF[0]?.id || "doc-1",
+					doctorName: "Иванов И.И.",
+					doctorRole: "therapist",
+					assistantId: null,
+					assistantName: null,
+					cabinetId: "cab-1",
+					chairId: "chair-1a",
+					dateIso: "2026-08-24",
+					archetypeId: "morning_shift",
+					startTime: "08:30",
+					endTime: "14:30",
+					durationHours: 5.67,
+					breakMinutes: 20,
+					isNight: false,
+					nightHours: 0,
+					status: "scheduled",
+				},
+			}),
+		);
+
+		assert.ok(html.includes('data-testid="shift-break-minutes-select"'));
+		assert.ok(html.includes("20 мин"));
 	});
 });

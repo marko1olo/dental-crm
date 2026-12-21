@@ -46,6 +46,36 @@ function toShiftArchetypeId(value: string): ShiftArchetypeId {
 	}
 }
 
+const BASE_BREAK_MINUTE_OPTIONS = [
+	{ value: "0", label: "Без перерыва" },
+	{ value: "15", label: "15 мин" },
+	{ value: "30", label: "30 мин" },
+	{ value: "45", label: "45 мин" },
+	{ value: "60", label: "60 мин" },
+] as const;
+
+export function buildBreakMinuteOptions(
+	currentBreakMinutes: number | undefined,
+): Array<{ value: string; label: string }> {
+	const options = BASE_BREAK_MINUTE_OPTIONS.map((opt) => ({
+		value: opt.value,
+		label: opt.label,
+	}));
+	if (
+		typeof currentBreakMinutes === "number" &&
+		Number.isFinite(currentBreakMinutes) &&
+		currentBreakMinutes > 0 &&
+		!options.some((opt) => opt.value === String(currentBreakMinutes))
+	) {
+		options.push({
+			value: String(currentBreakMinutes),
+			label: `${currentBreakMinutes} мин`,
+		});
+		options.sort((a, b) => Number(a.value) - Number(b.value));
+	}
+	return options;
+}
+
 export interface DoctorShiftDrawerProps {
 	editingShift: Partial<DoctorShift> | null;
 	isNewShift: boolean;
@@ -121,6 +151,17 @@ export function DoctorShiftDrawer({
 		[],
 	);
 
+	const currentBreakMinutes =
+		typeof editingShift?.breakMinutes === "number" &&
+		Number.isFinite(editingShift.breakMinutes) &&
+		editingShift.breakMinutes >= 0
+			? editingShift.breakMinutes
+			: 0;
+	const breakMinuteOptions = useMemo(
+		() => buildBreakMinuteOptions(currentBreakMinutes),
+		[currentBreakMinutes],
+	);
+
 	if (!editingShift) return null;
 
 	const handleSave = () => {
@@ -166,7 +207,7 @@ export function DoctorShiftDrawer({
 		const { durationHours, nightHours } = calculateShiftDurationHours(
 			editingShift.startTime || "08:30",
 			editingShift.endTime || "14:30",
-			editingShift.breakMinutes || 0,
+			currentBreakMinutes,
 		);
 
 		const asst = editingShift.assistantId
@@ -190,7 +231,7 @@ export function DoctorShiftDrawer({
 			startTime: editingShift.startTime || "08:30",
 			endTime: editingShift.endTime || "14:30",
 			durationHours,
-			breakMinutes: editingShift.breakMinutes || 0,
+			breakMinutes: currentBreakMinutes,
 			isNight: editingShift.isNight || false,
 			nightHours,
 			...(editingShift.customNotes
@@ -341,7 +382,7 @@ export function DoctorShiftDrawer({
 					/>
 				</div>
 
-				<div className="grid grid-cols-2 gap-3">
+				<div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
 					<DenteDateInput
 						mode="time"
 						label="Начало смены"
@@ -364,6 +405,34 @@ export function DoctorShiftDrawer({
 							}))
 						}
 					/>
+					<div className="col-span-2 sm:col-span-1">
+						<DenteSelect
+							label="Перерыв"
+							value={String(currentBreakMinutes)}
+							onChange={(val) => {
+								const parsed = Number.parseInt(val, 10);
+								const nextBreak =
+									Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+								onChangeEditingShift((prev) => {
+									if (!prev) return null;
+									const { durationHours, nightHours } =
+										calculateShiftDurationHours(
+											prev.startTime || "08:30",
+											prev.endTime || "14:30",
+											nextBreak,
+										);
+									return {
+										...prev,
+										breakMinutes: nextBreak,
+										durationHours,
+										nightHours,
+									};
+								});
+							}}
+							options={breakMinuteOptions}
+							testId="shift-break-minutes-select"
+						/>
+					</div>
 				</div>
 
 				<DenteInput

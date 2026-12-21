@@ -661,6 +661,19 @@ export async function scanExternalCtMedia(
 	};
 }
 
+export function normalizeExternalCtBindingStatus(
+	rawStatus: string,
+): ExternalCtImportResult["bindingStatus"] {
+	switch (rawStatus) {
+		case "auto_bound":
+		case "pending_review":
+		case "ambiguous":
+			return rawStatus;
+		default:
+			return "unassigned";
+	}
+}
+
 export class ExternalCtPatientMismatchError extends Error {
 	public readonly candidates: readonly ExternalCtPatientCandidate[];
 	constructor(message: string, candidates: readonly ExternalCtPatientCandidate[]) {
@@ -761,10 +774,9 @@ export async function importExternalCtMedia(
 		}
 	}
 
-	const normalizedBindingStatus: ExternalCtImportResult["bindingStatus"] =
-		ingestRes.bindingStatus === "auto_bound" || ingestRes.bindingStatus === "ambiguous"
-			? ingestRes.bindingStatus
-			: "unassigned";
+	const normalizedBindingStatus = normalizeExternalCtBindingStatus(
+		ingestRes.bindingStatus,
+	);
 
 	return {
 		studyId: ingestRes.studyId,

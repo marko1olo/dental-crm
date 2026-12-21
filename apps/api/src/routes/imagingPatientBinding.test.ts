@@ -7,6 +7,7 @@ import {
 	compareFioTokens,
 	evaluateBirthDateScore,
 	levenshteinDistance,
+	matchPatientForDicom,
 	matchSingleWord,
 	normalizeBirthDate,
 	stringSimilarity,
@@ -15,6 +16,7 @@ import {
 	transliterateRuToEn,
 	calculateMatchScore,
 } from "./imaging/patientFioBindingEngine.js";
+import { evaluatePatientMatchCandidates } from "./imaging/fioBinding/bindingOrchestrator.js";
 import { registerStudiesRoutes } from "./imaging/studiesRoutes.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { authTokenSecret } from "../security/authSecret.js";
@@ -153,7 +155,7 @@ test("evaluateBirthDateScore: начисляет бонус при совпад�
 
 	// Конфликт (разные годы)
 	const conflict = evaluateBirthDateScore("19850412", "1960-05-15");
-	assert.strictEqual(conflict.bonus, -40);
+	assert.strictEqual(conflict.bonus, -45);
 	assert.strictEqual(conflict.conflict, true);
 });
 
@@ -173,7 +175,7 @@ test("calculateMatchScore: скоринг и статусы (auto_bound, pending
 		},
 	);
 	assert.strictEqual(matchAuto.status, "auto_bound");
-	assert.ok(matchAuto.confidence >= 90);
+	assert.ok(matchAuto.confidence >= 92);
 
 	// 2. pending_review: частичное совпадение (только фамилия Amirova)
 	const matchReview = calculateMatchScore(
@@ -187,9 +189,9 @@ test("calculateMatchScore: скоринг и статусы (auto_bound, pending
 		},
 	);
 	assert.strictEqual(matchReview.status, "pending_review");
-	assert.ok(matchReview.confidence >= 60 && matchReview.confidence < 90);
+	assert.ok(matchReview.confidence >= 60 && matchReview.confidence < 92);
 
-	// 3. unassigned: конфликт года рождения блокирует автопривязку
+	// 3. unassigned: конфликт года рождения блокирует автопривязку (-45 и cap <= 50)
 	const matchConflict = calculateMatchScore(
 		{
 			dicomPatientName: "Zakharov^Ivan",
@@ -202,6 +204,7 @@ test("calculateMatchScore: скоринг и статусы (auto_bound, pending
 		},
 	);
 	assert.strictEqual(matchConflict.status, "unassigned");
+	assert.strictEqual(matchConflict.rawScore, 55);
 	assert.ok(matchConflict.confidence <= 50);
 
 	// 4. auto_bound: совпадение по UUID PatientID
@@ -532,5 +535,60 @@ test("POST /api/imaging/studies/auto-bind-scan: пакетный запуск а
 	assert.strictEqual(data.results[0].patientId, PATIENT_ID);
 	assert.strictEqual(data.results[0].patientFullName, "Захаров Иван");
 	assert.strictEqual(data.results[0].status, "auto_bound");
-	assert.ok(data.results[0].confidence >= 90);
+	assert.ok(data.results[0].confidence >= 92);
+});
+
+test("calculateMatchScore: жёсткая граница MANDATE §4 — 91% (pending_review) vs 92% (auto_bound)", () => {
+	// 2 токена: фамилия 100% + имя 9/11 (2 правки на длине 11) -> Math.round((1 + 9/11)/2 * 100) = 91
+	const score91 = calculateMatchScore(
+		{ dicomPatientName: "Petrov^Konstantinq" },
+		{ id: PATIENT_ID, fullName: "Petrov Konstantixw", birthDate: null },
+	);
+	// 2 токена: фамилия 100% + имя 5/6 (1 правка на длине 6) -> Math.round((1 + 5/6)/2 * 100) = 92
+	const score92 = calculateMatchScore(
+		{ dicomPatientName: "Petrov^Viktor" },
+		{ id: PATIENT_ID, fullName: "Petrov Viktar", birthDate: null },
+	);
+	assert.strictEqual(score91.confidence, 91, `Expected 91%, got ${score91.confidence}`);
+	assert.strictEqual(score91.status, "pending_review");
+	assert.strictEqual(score92.confidence, 92, `Expected 92%, got ${score92.confidence}`);
+	assert.strictEqual(score92.status, "auto_bound");
+});
+
+test("evaluatePatientMatchCandidates: коллизия и разруливание гомонимов при пороге >= 92%", () => {
+	// 1. Два полных тёзки без даты рождения -> homonym_collision_pending_review
+	const collision = evaluatePatientMatchCandidates(
+		{ dicomPatientName: "Ivanov^Ivan", dicomBirthDate: null },
+		[
+			{ id: "11111111-1111-4111-8111-111111111111", fullName: "Иванов Иван", birthDate: null, mergedIntoPatientId: null },
+			{ id: "22222222-2222-4222-8222-222222222222", fullName: "Иванов Иван", birthDate: null, mergedIntoPatientId: null },
+		],
+		"Ivanov Ivan",
+	);
+	assert.strictEqual(collision.status, "pending_review");
+	assert.strictEqual(collision.matchMethod, "homonym_collision_pending_review");
+
+	// 2. Разруливание тёзок по точной дате рождения -> auto_bound
+	const disambiguated = evaluatePatientMatchCandidates(
+		{ dicomPatientName: "Ivanov^Ivan", dicomBirthDate: "19850412" },
+		[
+			{ id: "11111111-1111-4111-8111-111111111111", fullName: "Иванов Иван", birthDate: null, mergedIntoPatientId: null },
+			{ id: "22222222-2222-4222-8222-222222222222", fullName: "Иванов Иван", birthDate: "1985-04-12", mergedIntoPatientId: null },
+		],
+		"Ivanov Ivan",
+	);
+	assert.strictEqual(disambiguated.status, "auto_bound");
+	assert.strictEqual(disambiguated.patientId, "22222222-2222-4222-8222-222222222222");
+
+	// 3. Кандидат с 91% не проходит порог автопривязки >= 92%
+	const belowThreshold = evaluatePatientMatchCandidates(
+		{ dicomPatientName: "Petrov^Konstantinq", dicomBirthDate: null },
+		[
+			{ id: "33333333-3333-4333-8333-333333333333", fullName: "Petrov Konstantixw", birthDate: null, mergedIntoPatientId: null },
+		],
+		"Petrov Konstantinq",
+	);
+	assert.strictEqual(belowThreshold.confidence, 91);
+	assert.strictEqual(belowThreshold.status, "pending_review");
+	assert.strictEqual(belowThreshold.matchMethod, "fio_partial_match");
 });

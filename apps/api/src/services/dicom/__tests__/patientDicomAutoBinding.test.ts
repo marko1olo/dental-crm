@@ -111,7 +111,7 @@ describe("2. Дата рождения и разрешение коллизий 
 		assert.deepStrictEqual(normalizeBirthDate(""), { fullIso: null, year: null });
 	});
 
-	it("evaluateBirthDateScore дает +30 при точном совпадении, +15 при совпадении года и -40 при конфликте", () => {
+	it("evaluateBirthDateScore дает +30 при точном совпадении, +15 при совпадении года и -45 при конфликте", () => {
 		// Точное совпадение
 		const exact = evaluateBirthDateScore("19850412", "1985-04-12");
 		assert.strictEqual(exact.bonus, 30);
@@ -124,7 +124,7 @@ describe("2. Дата рождения и разрешение коллизий 
 
 		// Полный конфликт (разные годы)
 		const conflict = evaluateBirthDateScore("19850412", "1992-08-24");
-		assert.strictEqual(conflict.bonus, -40);
+		assert.strictEqual(conflict.bonus, -45);
 		assert.strictEqual(conflict.conflict, true);
 
 		// Дата отсутствует у одного из участников
@@ -165,7 +165,8 @@ describe("2. Дата рождения и разрешение коллизий 
 		);
 
 		assert.notStrictEqual(match.status, "auto_bound");
-		assert.ok(match.confidence < 75);
+		assert.strictEqual(match.rawScore, 55);
+		assert.ok(match.confidence <= 50);
 	});
 });
 

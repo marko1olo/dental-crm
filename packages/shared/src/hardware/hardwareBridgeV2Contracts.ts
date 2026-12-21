@@ -137,7 +137,11 @@ export interface ExternalCtImportResult {
 	readonly importedInstancesCount: number;
 	readonly skippedExecutableFilesCount: number;
 	readonly patientId: string | null;
-	readonly bindingStatus: "auto_bound" | "ambiguous" | "unassigned";
+	readonly bindingStatus:
+		| "auto_bound"
+		| "pending_review"
+		| "ambiguous"
+		| "unassigned";
 	readonly previewThumbPath: string | null;
 	readonly previewViewPath: string | null;
 }

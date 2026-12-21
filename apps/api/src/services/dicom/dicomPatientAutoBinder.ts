@@ -4,11 +4,13 @@
  */
 
 import type { DicomAutoBindPolicy } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { matchPatientForDicom } from "../../routes/imaging/patientFioBindingEngine.js";
+import { resolveClinicTimeZone } from "../../routes/payrollModules/payrollTypesAndQueries.js";
 import {
 	formatStudyDimensions,
 	formatStudyVoxelSpacing,
@@ -204,10 +206,18 @@ export async function resolveOrAutoCreatePatientForDicom(
 
 		// 3. Авто-создание карточки пациента при прямом приеме с аппарата
 		if (autoCreateDraftIfNotFound && (patientFullName || patientChartNumber)) {
+			const trimmedPatientName = patientFullName?.trim() ?? "";
 			const generatedFullName =
-				patientFullName && patientFullName.trim().length > 0
-					? patientFullName.trim()
-					: `Пациент карты ${patientChartNumber ?? new Date().toLocaleDateString("ru-RU")}`;
+				trimmedPatientName.length > 0
+					? trimmedPatientName
+					: `Пациент карты ${
+							patientChartNumber ??
+							formatInClinicTz(
+								new Date(),
+								await resolveClinicTimeZone(tx, organizationId),
+								"DD.MM.YYYY",
+							)
+						}`;
 
 			const adminProfile = (patientChartNumber || patientSex) ? {
 				chartNumber: patientChartNumber ?? null,

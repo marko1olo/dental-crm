@@ -1,6 +1,6 @@
 /**
  * @file bindingOrchestrator.ts
- * @description Candidate lookup in PostgreSQL 18, confident (>90%) auto-binding,
+ * @description Candidate lookup in PostgreSQL 18, confident (>=92%) auto-binding,
  * homonym disambiguation, and batch study scanning for DICOM/CBCT imaging.
  */
 
@@ -8,7 +8,10 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, type TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
-import { calculateMatchScore } from "./fioMatcher.js";
+import {
+	calculateMatchScore,
+	FIO_AUTO_BIND_MIN_CONFIDENCE,
+} from "./fioMatcher.js";
 import { cleanDicomName } from "./translitUtils.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
 import type {
@@ -17,6 +20,103 @@ import type {
 	PatientFioBindingResult,
 	ScoredMatch,
 } from "./types.js";
+
+export interface PatientCandidateRecord {
+	readonly id: string;
+	readonly fullName: string;
+	readonly birthDate: string | null;
+	readonly mergedIntoPatientId: string | null;
+}
+
+export function evaluatePatientMatchCandidates(
+	dicomData: {
+		dicomPatientName?: string | null | undefined;
+		dicomPatientId?: string | null | undefined;
+		dicomBirthDate?: string | null | undefined;
+	},
+	allPatients: readonly PatientCandidateRecord[],
+	cleanedName: string,
+): PatientFioBindingResult {
+	if (allPatients.length === 0) {
+		return {
+			patientId: null,
+			patientFullName: null,
+			confidence: 0,
+			status: "unassigned",
+			matchMethod: "empty_patient_directory",
+			matchDetails: "В клинике нет зарегистрированных пациентов",
+		};
+	}
+
+	const candidates: ScoredMatch[] = [];
+
+	for (const p of allPatients) {
+		const targetId = p.mergedIntoPatientId ?? p.id;
+		const scored = calculateMatchScore(dicomData, {
+			id: targetId,
+			fullName: p.fullName,
+			birthDate: p.birthDate,
+		});
+
+		if (scored.confidence >= 50) {
+			candidates.push(scored);
+		}
+	}
+
+	candidates.sort((a, b) => {
+		if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
+		if (b.exactBirthDateMatch !== a.exactBirthDateMatch) {
+			return b.exactBirthDateMatch ? 1 : -1;
+		}
+		return b.confidence - a.confidence;
+	});
+
+	const [bestCandidate, secondCandidate] = candidates;
+	if (!bestCandidate) {
+		return {
+			patientId: null,
+			patientFullName: null,
+			confidence: 0,
+			status: "unassigned",
+			matchMethod: "no_matching_candidate",
+			matchDetails: `Пациент с именем "${cleanedName}" не найден среди пациентов клиники`,
+		};
+	}
+
+	if (secondCandidate) {
+		const isDisambiguatedByBirthDate =
+			bestCandidate.exactBirthDateMatch &&
+			!secondCandidate.exactBirthDateMatch &&
+			bestCandidate.confidence >= FIO_AUTO_BIND_MIN_CONFIDENCE;
+
+		if (
+			!isDisambiguatedByBirthDate &&
+			bestCandidate.confidence >= FIO_AUTO_BIND_MIN_CONFIDENCE &&
+			bestCandidate.confidence - secondCandidate.confidence < 8
+		) {
+			return {
+				patientId: bestCandidate.patientId,
+				patientFullName: bestCandidate.patientFullName,
+				confidence: bestCandidate.confidence,
+				status: "pending_review",
+				matchMethod: "homonym_collision_pending_review",
+				matchDetails: `Найдено несколько похожих пациентов (${bestCandidate.patientFullName} и ${secondCandidate.patientFullName}). Требуется подтверждение врача.`,
+				candidates: candidates.slice(0, 5),
+			};
+		}
+	}
+
+	return {
+		patientId:
+			bestCandidate.status === "unassigned" ? null : bestCandidate.patientId,
+		patientFullName: bestCandidate.patientFullName,
+		confidence: bestCandidate.confidence,
+		status: bestCandidate.status,
+		matchMethod: bestCandidate.matchMethod,
+		matchDetails: bestCandidate.matchDetails,
+		candidates: candidates.slice(0, 5),
+	};
+}
 
 /**
  * Поиск наиболее подходящего пациента для исследования DICOM в рамках организации
@@ -122,88 +222,7 @@ export async function matchPatientForDicom(
 			.from(schema.patients)
 			.where(eq(schema.patients.organizationId, organizationId));
 
-		if (allPatients.length === 0) {
-			return {
-				patientId: null,
-				patientFullName: null,
-				confidence: 0,
-				status: "unassigned",
-				matchMethod: "empty_patient_directory",
-				matchDetails: "В клинике нет зарегистрированных пациентов",
-			};
-		}
-
-		// 3. Вычисление скоров для всех кандидатов
-		const candidates: ScoredMatch[] = [];
-
-		for (const p of allPatients) {
-			const targetId = p.mergedIntoPatientId ?? p.id;
-			const scored = calculateMatchScore(dicomData, {
-				id: targetId,
-				fullName: p.fullName,
-				birthDate: p.birthDate,
-			});
-
-			if (scored.confidence >= 50) {
-				candidates.push(scored);
-			}
-		}
-
-		// Сортировка кандидатов по убыванию rawScore и точного соответствия даты рождения
-		candidates.sort((a, b) => {
-			if (b.rawScore !== a.rawScore) return b.rawScore - a.rawScore;
-			if (b.exactBirthDateMatch !== a.exactBirthDateMatch) {
-				return b.exactBirthDateMatch ? 1 : -1;
-			}
-			return b.confidence - a.confidence;
-		});
-
-		const [bestCandidate, secondCandidate] = candidates;
-		if (!bestCandidate) {
-			return {
-				patientId: null,
-				patientFullName: null,
-				confidence: 0,
-				status: "unassigned",
-				matchMethod: "no_matching_candidate",
-				matchDetails: `Пациент с именем "${cleanedName}" не найден среди пациентов клиники`,
-			};
-		}
-
-		// Разруливание полных тезок (гомонимов) по дате рождения:
-		if (secondCandidate) {
-			const isDisambiguatedByBirthDate =
-				bestCandidate.exactBirthDateMatch &&
-				!secondCandidate.exactBirthDateMatch &&
-				bestCandidate.confidence >= 90;
-
-			if (
-				!isDisambiguatedByBirthDate &&
-				bestCandidate.confidence >= 90 &&
-				bestCandidate.confidence - secondCandidate.confidence < 8
-			) {
-				return {
-					patientId: bestCandidate.patientId,
-					patientFullName: bestCandidate.patientFullName,
-					confidence: bestCandidate.confidence,
-					status: "pending_review",
-					matchMethod: "homonym_collision_pending_review",
-					matchDetails: `Найдено несколько похожих пациентов (${bestCandidate.patientFullName} и ${secondCandidate.patientFullName}). Требуется подтверждение врача.`,
-					candidates: candidates.slice(0, 5),
-				};
-			}
-		}
-
-		return {
-			patientId:
-				bestCandidate.status === "unassigned" ? null : bestCandidate.patientId,
-			patientFullName: bestCandidate.patientFullName,
-			confidence: bestCandidate.confidence,
-			status: bestCandidate.status,
-			matchMethod: bestCandidate.matchMethod,
-			matchDetails: bestCandidate.matchDetails,
-			candidates: candidates.slice(0, 5),
-		};
+		return evaluatePatientMatchCandidates(dicomData, allPatients, cleanedName);
 	};
 
 	if (targetDb !== db) {

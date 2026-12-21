@@ -115,7 +115,7 @@ const externalCtImportResultSchema = z.object({
 	importedInstancesCount: z.number(),
 	skippedExecutableFilesCount: z.number(),
 	patientId: z.string().nullable(),
-	bindingStatus: z.enum(["auto_bound", "ambiguous", "unassigned"]),
+	bindingStatus: z.enum(["auto_bound", "pending_review", "ambiguous", "unassigned"]),
 	previewThumbPath: z.string().nullable(),
 	previewViewPath: z.string().nullable(),
 });

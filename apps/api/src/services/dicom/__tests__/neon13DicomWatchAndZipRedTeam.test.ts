@@ -18,6 +18,7 @@ import zlib from "node:zlib";
 import { afterEach, describe, it } from "node:test";
 import {
 	isUnsafeZipEntryPath,
+	normalizeExternalCtBindingStatus,
 	scanExternalCtMedia,
 	validateExternalCtRootPath,
 } from "../externalCtMediaService.js";
@@ -285,5 +286,13 @@ describe("Neon-13 API DICOM Red-Team: externalCtMediaService, HotFolderWatchCont
 		controller.scheduleCandidate(hotDir, "ct_growing_duplicate.dcm", handler);
 		await new Promise((r) => setTimeout(r, 180));
 		assert.equal(handledPaths.length, 1, "Identical SHA-256 duplicate must be skipped");
+	});
+
+	it("4. normalizeExternalCtBindingStatus preserves pending_review instead of overwriting to unassigned", () => {
+		assert.equal(normalizeExternalCtBindingStatus("auto_bound"), "auto_bound");
+		assert.equal(normalizeExternalCtBindingStatus("pending_review"), "pending_review");
+		assert.equal(normalizeExternalCtBindingStatus("ambiguous"), "ambiguous");
+		assert.equal(normalizeExternalCtBindingStatus("unassigned"), "unassigned");
+		assert.equal(normalizeExternalCtBindingStatus("unknown_legacy"), "unassigned");
 	});
 });
