@@ -21,20 +21,30 @@ describe("publicAssetsRoutes (/api/models/* and /api/radiology/*)", () => {
 		}
 	});
 
-	it("1. Streams models_manifest.json (200), .dcm/.jpg (200/206), and blocks .onnx weights (403 MINE-11)", async () => {
+	it("1. Returns honest 404 when detoxed OPG manifest is absent (MINE-11), streams .dcm/.jpg (200/206), and blocks .onnx weights (403 MINE-11)", async () => {
 		const app = Fastify();
 		appsToClose.push(app);
 		await registerPublicAssetsRoutes(app);
 
+		// MINE-11 license detox removed AGPL/proprietary OPG ONNX weights and models/ dir;
+		// route must fail honestly with 404 and clean JSON (no 500, no ENOENT/path leak).
 		const manifestRes = await app.inject({
 			method: "GET",
 			url: "/api/models/opg/models_manifest.json",
 		});
-		assert.equal(manifestRes.statusCode, 200);
+		assert.equal(manifestRes.statusCode, 404);
 		assert.match(String(manifestRes.headers["content-type"]), /^application\/json/);
-		assert.equal(manifestRes.headers["accept-ranges"], "bytes");
-		const parsed = JSON.parse(manifestRes.body) as { models?: Record<string, unknown> };
-		assert.ok(parsed.models && typeof parsed.models === "object", "manifest must contain models map");
+		const manifestErr = JSON.parse(manifestRes.body) as { error?: string; message?: string };
+		assert.ok(
+			manifestErr.error === "AssetDirectoryNotFound" || manifestErr.error === "AssetNotFound",
+			`Unexpected manifest 404 error code: ${String(manifestErr.error)}`,
+		);
+		assert.ok(
+			typeof manifestErr.message === "string" &&
+				!manifestErr.message.includes("ENOENT") &&
+				!manifestErr.message.includes("apps/api"),
+			"404 error message must not leak ENOENT or server filesystem paths",
+		);
 
 		// Stream DICOM slice full (200) and partial (206 Range)
 		const dataRoot = resolveApiDataRoot();
@@ -126,7 +136,7 @@ describe("publicAssetsRoutes (/api/models/* and /api/radiology/*)", () => {
 
 		const badRangeRes = await app.inject({
 			method: "GET",
-			url: "/api/models/opg/models_manifest.json",
+			url: "/api/radiology/kavo_op300_cbct_slice.dcm",
 			headers: { range: "bytes=999999999-" },
 		});
 		assert.equal(badRangeRes.statusCode, 416);

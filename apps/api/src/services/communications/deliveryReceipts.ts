@@ -22,7 +22,7 @@
 import { and, asc, inArray, sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { communicationOutbox } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
@@ -337,29 +337,29 @@ export async function applyReceipts(
 	 * 42501, потому что дизъюнкта обхода в `WITH CHECK` нет.
 	 */
 	const receiptIds = [...byId.keys()];
-	const orgRowBatches = await forEachActiveOrganization(
-		async (orgId, tx) =>
-			tx
-				.select({
-					id: communicationOutbox.id,
-					organizationId: communicationOutbox.organizationId,
-					status: communicationOutbox.status,
-					providerMessageId: communicationOutbox.providerMessageId,
-				})
-				.from(communicationOutbox)
-				.where(
-					and(
-						eq(communicationOutbox.organizationId, orgId),
-						sql`${communicationOutbox.providerMessageId} is not null`,
-						inArray(communicationOutbox.providerMessageId, receiptIds),
-						// Провайдер знает только об отправленных сообщениях.
-						inArray(communicationOutbox.status, ["sent", "delivered"]),
-					),
-				)
-				.orderBy(asc(communicationOutbox.id)),
-		{ mode: "read_only" },
+	// Single pre-tenant lookup via the canonical cross-tenant door:
+	// iterating every organization sequentially turns one webhook callback
+	// into O(N_orgs) SQL round-trips (6s+ at 6k orgs -> timeout/pool starvation).
+	// All UPDATEs below remain strictly scoped under withTenantWriteCtx(orgId).
+	const rows = await withCrossTenantInfra(async (tx) =>
+		tx
+			.select({
+				id: communicationOutbox.id,
+				organizationId: communicationOutbox.organizationId,
+				status: communicationOutbox.status,
+				providerMessageId: communicationOutbox.providerMessageId,
+			})
+			.from(communicationOutbox)
+			.where(
+				and(
+					sql`${communicationOutbox.providerMessageId} is not null`,
+					inArray(communicationOutbox.providerMessageId, receiptIds),
+					// Провайдер знает только об отправленных сообщениях.
+					inArray(communicationOutbox.status, ["sent", "delivered"]),
+				),
+			)
+			.orderBy(asc(communicationOutbox.id)),
 	);
-	const rows = orgRowBatches.flatMap((entry) => entry.result);
 
 	const matchedIds = new Set(
 		rows

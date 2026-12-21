@@ -110,9 +110,22 @@ describe("Frontend Ergonomics & Layout Defects Remediation", () => {
       pediaHtml.includes("Сроки смены</span>") && pediaHtml.includes("Cariogram</span>"),
       "Pediatric modal tabs must include compact mobile labels 'Сроки смены' and 'Cariogram'",
     );
+    // Verify non-overlapping flex layout contract of ResponsiveModalSurface:
+    // footer is a shrink-0 flex sibling below flex-1 min-h-0 overflow-y-auto body,
+    // so sticky/fixed pb-28 clearance hack is unnecessary and must not reappear.
     assert.ok(
-      pediaHtml.includes("padding-bottom: 112px") || pediaHtml.includes("padding-bottom:112px") || pediaHtml.includes("pb-28"),
-      "Pediatric modal scroll body must have 112px / pb-28 bottom padding to clear sticky footer",
+      pediaHtml.includes("flex flex-col overflow-hidden"),
+      "Pediatric modal root dialog must constrain height via flex-col overflow-hidden",
+    );
+    assert.ok(
+      pediaHtml.includes('data-dente-modal-body="true"') &&
+        pediaHtml.includes("flex-1 min-h-0") &&
+        pediaHtml.includes("overflow-y-auto"),
+      "Pediatric modal scroll body must be a flexible scrolling region (flex-1 min-h-0 overflow-y-auto)",
+    );
+    assert.ok(
+      pediaHtml.includes("modal-footer") && pediaHtml.includes("shrink-0"),
+      "Pediatric modal footer must be a non-shrinking flex sibling (shrink-0) rather than an overlapping overlay",
     );
 
     // 2. OneCExportButton
