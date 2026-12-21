@@ -124,11 +124,25 @@ function isCallHistoryPayload(value: unknown): value is { calls?: unknown } {
 	return isPlainRecord(value);
 }
 
-export async function fetchCallHistoryAction(set: SetState, get: GetState): Promise<void> {
+export async function fetchCallHistoryAction(
+	set: SetState,
+	get: GetState,
+	options?: { readonly signal?: AbortSignal | undefined },
+): Promise<void> {
+	const headers = denteClinicalReadHeaders();
+	const authHeader = headers.Authorization ?? headers.authorization;
+	if (typeof authHeader !== "string" || authHeader.trim().length === 0) {
+		return;
+	}
 	try {
 		const res = await fetch("/api/telephony/calls?limit=50", {
-			headers: denteClinicalReadHeaders(),
+			headers,
+			...(options?.signal ? { signal: options.signal } : {}),
 		});
+		if (res.status === 401) {
+			logger.debug("[telephonyStore] Call history request skipped: session unauthorized");
+			return;
+		}
 		const payload = await parseJsonResponse(
 			res,
 			isCallHistoryPayload,
@@ -170,7 +184,13 @@ export async function fetchCallHistoryAction(set: SetState, get: GetState): Prom
 			);
 			set({ callHistory: [...unsynced, ...mapped].slice(0, 50) });
 		}
-	} catch (err) {
+	} catch (err: unknown) {
+		if (
+			options?.signal?.aborted ||
+			(err instanceof Error && (err.name === "AbortError" || err.name === "CanceledError"))
+		) {
+			return;
+		}
 		logger.warn("[telephonyStore] Failed to fetch call history:", err);
 	}
 }

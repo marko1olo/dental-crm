@@ -193,8 +193,87 @@ export interface UseLabOrdersDataParams {
 	readonly onOpenOrderFromEvent?: (draft: DentalLabOrderData) => void;
 }
 
+export interface LabOrdersFetchResult {
+	readonly orders: DentalLabOrderData[];
+	readonly usedDemoFallback: boolean;
+	readonly error: string | null;
+}
+
+export async function fetchLabOrdersList(options?: {
+	readonly fetchImpl?: typeof fetch | undefined;
+	readonly headers?: Record<string, string> | undefined;
+	readonly timeoutMs?: number | undefined;
+}): Promise<LabOrdersFetchResult> {
+	const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+	const headers = options?.headers ?? denteClinicalReadHeaders();
+	const timeoutMs = options?.timeoutMs ?? 8000;
+	const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+	const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+	try {
+		let res: Response;
+		try {
+			res = await fetchFn("/api/lab/orders", {
+				headers,
+				...(controller ? { signal: controller.signal } : {}),
+			});
+		} finally {
+			if (timeoutId) clearTimeout(timeoutId);
+		}
+		if (!res.ok) {
+			if (isDemoShowcaseMode()) {
+				return {
+					orders: [...CANONICAL_DEMO_LAB_ORDERS],
+					usedDemoFallback: true,
+					error: null,
+				};
+			}
+			clientLogger.warn("[useLabOrdersData] Failed to load lab orders", { status: res.status }, { module: "DentalLab" });
+			throw new Error("Не удалось загрузить наряды лаборатории. Повторите попытку.");
+		}
+		const rawData: unknown = await res.json();
+		const unwrapped = unwrapApiEnvelope(rawData);
+		const rawList: unknown[] = Array.isArray(unwrapped)
+			? unwrapped
+			: isPlainRecord(rawData) && Array.isArray(rawData.orders)
+				? rawData.orders
+				: [];
+		const list = rawList
+			.map((item) => toDentalLabOrderData(item))
+			.filter((item): item is DentalLabOrderData => item !== null);
+		if (list.length === 0 && isDemoShowcaseMode()) {
+			return {
+				orders: [...CANONICAL_DEMO_LAB_ORDERS],
+				usedDemoFallback: true,
+				error: null,
+			};
+		}
+		return { orders: list, usedDemoFallback: false, error: null };
+	} catch (err: unknown) {
+		if (isDemoShowcaseMode()) {
+			return {
+				orders: [...CANONICAL_DEMO_LAB_ORDERS],
+				usedDemoFallback: true,
+				error: null,
+			};
+		}
+		if (err instanceof Error && err.name === "AbortError") {
+			return {
+				orders: [],
+				usedDemoFallback: false,
+				error: "Сервер не ответил вовремя. Повторите загрузку нарядов.",
+			};
+		}
+		clientLogger.warn("[useLabOrdersData] Lab orders request failed", err, { module: "DentalLab" });
+		return {
+			orders: [],
+			usedDemoFallback: false,
+			error: err instanceof Error ? err.message : "Не удалось загрузить наряды лаборатории. Повторите попытку.",
+		};
+	}
+}
+
 export function useLabOrdersData({ initialOrders, onOrdersChanged, onOpenOrderFromEvent }: UseLabOrdersDataParams) {
-	const isDemo = isDemoShowcaseMode() || (typeof window !== "undefined" && window.location.search.includes("demo=true"));
+	const isDemo = isDemoShowcaseMode();
 	const [orders, setOrders] = useState<DentalLabOrderData[]>(() =>
 		initialOrders ? [...initialOrders] : isDemo ? [...CANONICAL_DEMO_LAB_ORDERS] : [],
 	);
@@ -209,49 +288,13 @@ export function useLabOrdersData({ initialOrders, onOrdersChanged, onOpenOrderFr
 				return current;
 			});
 			setError(null);
-			const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-			const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
-			let res: Response;
-			try {
-				res = await fetch("/api/lab/orders", {
-					headers: denteClinicalReadHeaders(),
-					...(controller ? { signal: controller.signal } : {}),
-				});
-			} finally {
-				if (timeoutId) clearTimeout(timeoutId);
-			}
-			if (!res.ok) {
-				if (isDemoShowcaseMode() || (typeof window !== "undefined" && window.location.search.includes("demo=true"))) {
-					setOrders([...CANONICAL_DEMO_LAB_ORDERS]);
-					onOrdersChanged?.(CANONICAL_DEMO_LAB_ORDERS);
-					return;
-				}
-				throw new Error(`Ошибка загрузки нарядов ЗТЛ: ${res.status}`);
-			}
-			const rawData: unknown = await res.json();
-			const unwrapped = unwrapApiEnvelope(rawData);
-			const rawList: unknown[] = Array.isArray(unwrapped)
-				? unwrapped
-				: isPlainRecord(rawData) && Array.isArray(rawData.orders)
-					? rawData.orders
-					: [];
-			const list = rawList
-				.map((item) => toDentalLabOrderData(item))
-				.filter((item): item is DentalLabOrderData => item !== null);
-			if (list.length === 0 && (isDemoShowcaseMode() || (typeof window !== "undefined" && window.location.search.includes("demo=true")))) {
-				setOrders([...CANONICAL_DEMO_LAB_ORDERS]);
-				onOrdersChanged?.(CANONICAL_DEMO_LAB_ORDERS);
+			const result = await fetchLabOrdersList();
+			if (result.error !== null) {
+				setError(result.error);
 				return;
 			}
-			setOrders(list);
-			onOrdersChanged?.(list);
-		} catch (err: unknown) {
-			if (isDemoShowcaseMode() || (typeof window !== "undefined" && window.location.search.includes("demo=true"))) {
-				setOrders([...CANONICAL_DEMO_LAB_ORDERS]);
-				onOrdersChanged?.(CANONICAL_DEMO_LAB_ORDERS);
-				return;
-			}
-			setError(err instanceof Error ? err.message : "Не удалось загрузить наряды ЗТЛ");
+			setOrders(result.orders);
+			onOrdersChanged?.(result.orders);
 		} finally {
 			setIsLoading(false);
 		}

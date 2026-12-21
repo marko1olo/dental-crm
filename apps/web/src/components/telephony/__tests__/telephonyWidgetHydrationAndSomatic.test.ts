@@ -6,6 +6,14 @@ import {
 	type PatientRecord,
 	useTelephonyStore,
 } from "../../../store/telephonyStore";
+import { fetchCallHistoryAction } from "../../../store/telephonyModules/telephonySlaAndLeadActions";
+import {
+	DENTE_STAFF_TOKEN_KEY,
+	resetInMemoryAuthTokens,
+	safeLocalStorageRemoveItem,
+	safeLocalStorageSetItem,
+} from "../../../lib/safeLocalStorage";
+import { logger } from "../../../utils/logger.js";
 
 interface PatientWithAllergies extends TelephonyPatientLike {
 	allergies?: string[];
@@ -54,12 +62,18 @@ test("Telephony - somatic alerts resolution (allergies & acute pain)", async () 
 test("Telephony - fetchCallHistory hydrates call log from backend endpoint", async () => {
 	const originalFetch = globalThis.fetch;
 	try {
+		resetInMemoryAuthTokens();
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-token-telephony");
 		useTelephonyStore.getState().clearHistory();
-		globalThis.fetch = (async (input: RequestInfo | URL) => {
+		let capturedAuthHeader: string | undefined;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 			if (
 				String(input).includes("/api/telephony/calls") ||
 				String(input).includes("/api/communications/telephony/calls")
 			) {
+				if (init?.headers && !Array.isArray(init.headers) && !(init.headers instanceof Headers)) {
+					capturedAuthHeader = init.headers.Authorization;
+				}
 				return new Response(
 					JSON.stringify({
 						success: true,
@@ -75,6 +89,7 @@ test("Telephony - fetchCallHistory hydrates call log from backend endpoint", asy
 		}) as typeof fetch;
 
 		await useTelephonyStore.getState().fetchCallHistory();
+		assert.strictEqual(capturedAuthHeader, "Bearer test-staff-token-telephony");
 		const history = useTelephonyStore.getState().callHistory;
 		assert.strictEqual(history.length, 2);
 		assert.strictEqual(history[0]?.id, "db-call-1");
@@ -83,6 +98,111 @@ test("Telephony - fetchCallHistory hydrates call log from backend endpoint", asy
 		assert.strictEqual(history[1]?.id, "db-call-2");
 		assert.strictEqual(history[1]?.status, "missed");
 	} finally {
+		resetInMemoryAuthTokens();
+		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
+		globalThis.fetch = originalFetch;
+	}
+});
+
+test("Telephony - fetchCallHistoryAction skips unauthenticated call without spamming 401", async () => {
+	const originalFetch = globalThis.fetch;
+	let fetchCalls = 0;
+	try {
+		resetInMemoryAuthTokens();
+		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
+		useTelephonyStore.getState().clearHistory();
+		globalThis.fetch = (async () => {
+			fetchCalls += 1;
+			return new Response(JSON.stringify({ calls: [] }), { status: 401 });
+		}) as typeof fetch;
+
+		await fetchCallHistoryAction(useTelephonyStore.setState, useTelephonyStore.getState);
+		assert.strictEqual(fetchCalls, 0, "Unauthenticated fetchCallHistory must perform 0 fetch calls");
+	} finally {
+		resetInMemoryAuthTokens();
+		globalThis.fetch = originalFetch;
+	}
+});
+
+test("Telephony - fetchCallHistoryAction preserves existing history and logs warning on 500", async (t) => {
+	const originalFetch = globalThis.fetch;
+	const warnMock = t.mock.method(logger, "warn", () => {});
+	try {
+		resetInMemoryAuthTokens();
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-token-500");
+		useTelephonyStore.setState({
+			callHistory: [
+				{
+					id: "existing-call-1",
+					callId: "existing-call-1",
+					phone: "+79990001122",
+					patientId: "pat-1",
+					patientName: "Иванов Пётр",
+					status: "answered",
+				},
+			],
+		});
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ message: "Database unavailable" }), {
+				status: 500,
+				headers: { "Content-Type": "application/json" },
+			})) as typeof fetch;
+
+		await fetchCallHistoryAction(useTelephonyStore.setState, useTelephonyStore.getState);
+		const history = useTelephonyStore.getState().callHistory;
+		assert.strictEqual(history.length, 1);
+		assert.strictEqual(history[0]?.id, "existing-call-1");
+		assert.strictEqual(warnMock.mock.callCount(), 1, "HTTP 500 must be logged via logger.warn");
+	} finally {
+		resetInMemoryAuthTokens();
+		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
+		globalThis.fetch = originalFetch;
+	}
+});
+
+test("Telephony - fetchCallHistoryAction ignores AbortError and 401 without warning spam", async (t) => {
+	const originalFetch = globalThis.fetch;
+	const warnMock = t.mock.method(logger, "warn", () => {});
+	try {
+		resetInMemoryAuthTokens();
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-token-abort");
+		useTelephonyStore.setState({
+			callHistory: [
+				{
+					id: "existing-call-2",
+					callId: "existing-call-2",
+					phone: "+79990001133",
+					patientId: null,
+					patientName: "Сидорова Анна",
+					status: "missed",
+				},
+			],
+		});
+		const controller = new AbortController();
+		globalThis.fetch = (async () => {
+			controller.abort();
+			const abortErr = new Error("The operation was aborted.");
+			abortErr.name = "AbortError";
+			throw abortErr;
+		}) as typeof fetch;
+
+		await fetchCallHistoryAction(useTelephonyStore.setState, useTelephonyStore.getState, {
+			signal: controller.signal,
+		});
+		assert.strictEqual(useTelephonyStore.getState().callHistory.length, 1);
+		assert.strictEqual(warnMock.mock.callCount(), 0, "AbortError must not log a warning");
+
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ error: "Unauthorized" }), {
+				status: 401,
+				headers: { "Content-Type": "application/json" },
+			})) as typeof fetch;
+		await fetchCallHistoryAction(useTelephonyStore.setState, useTelephonyStore.getState);
+		assert.strictEqual(useTelephonyStore.getState().callHistory.length, 1);
+		assert.strictEqual(warnMock.mock.callCount(), 0, "HTTP 401 must not spam logger.warn");
+	} finally {
+		resetInMemoryAuthTokens();
+		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 		globalThis.fetch = originalFetch;
 	}
 });
