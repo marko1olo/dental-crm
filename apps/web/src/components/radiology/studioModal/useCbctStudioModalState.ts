@@ -80,6 +80,21 @@ import type {
 
 export type PanoTroughPreset = "1mm" | "12mm" | "variable" | "25mm";
 
+/** Avoids colliding with fixed 1/12/25 mm presets so "variable" round-trips cleanly in localStorage. */
+export function resolveVariableTroughThicknessMm(optimalThicknessMm?: number | null | undefined): number {
+	if (
+		optimalThicknessMm === undefined ||
+		optimalThicknessMm === null ||
+		!Number.isFinite(optimalThicknessMm) ||
+		Math.abs(optimalThicknessMm - 1.0) <= 0.15 ||
+		Math.abs(optimalThicknessMm - 12.0) <= 0.25 ||
+		Math.abs(optimalThicknessMm - 25.0) <= 0.5
+	) {
+		return 14.0;
+	}
+	return optimalThicknessMm;
+}
+
 export interface DualNerveCanalsState {
 	readonly activeNerveSide: NerveCanalSide;
 	readonly rightNervePoints: Point3D[];
@@ -223,7 +238,7 @@ export function useCbctStudioModalState({
 	const [slabMode, setSlabMode] = useState<SlabProjectionMode>("single");
 	const [slabThicknessMm, setSlabThicknessMm] = useState<number>(() => doctorDefaults.mprThicknessMm);
 	const [panoThicknessMm, setPanoThicknessMm] = useState<number>(() => doctorDefaults.panoThicknessMm);
-	const [panoProjectionMode, setPanoProjectionMode] = useState<string>("ray_sum");
+	const [panoProjectionMode, setPanoProjectionMode] = useState<string>("film_opg");
 	const [loadedSliceCount, setLoadedSliceCount] = useState<number>(() =>
 		volume && !volume.isDisposed && volume.data && !volume.isProgressivePreview ? volume.dimensions.depth : 0,
 	);
@@ -537,7 +552,7 @@ export function useCbctStudioModalState({
 		if (preset === "1mm") setPanoThicknessMm(1.0);
 		else if (preset === "12mm") setPanoThicknessMm(12.0);
 		else if (preset === "25mm") setPanoThicknessMm(25.0);
-		else setPanoThicknessMm(archCurve.optimalTroughThicknessMm ?? 14.0);
+		else setPanoThicknessMm(resolveVariableTroughThicknessMm(archCurve.optimalTroughThicknessMm));
 	}, [archCurve.optimalTroughThicknessMm]);
 
 	const implantAxisPro = useImplantAxisProState({

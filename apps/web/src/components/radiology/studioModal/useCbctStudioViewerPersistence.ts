@@ -67,7 +67,7 @@ export function buildDefaultCbctViewerState(
 			: doctorDefaults.windowLevel;
 	const activeTab: PersistedCbctStudioTab = initialStudioMode ?? "diagnostic";
 	return {
-		panoProjectionMode: "ray_sum",
+		panoProjectionMode: "film_opg",
 		panoThicknessMm: doctorDefaults.panoThicknessMm,
 		slabThicknessMm: doctorDefaults.mprThicknessMm,
 		windowWidth: defaultWw,

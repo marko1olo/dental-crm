@@ -50,7 +50,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 		{ id: "coronal", label: "Корональный", fullLabel: "Корональный срез" },
 		{ id: "sagittal", label: "Сагиттальный", fullLabel: "Сагиттальный срез" },
 		{ id: "volume3d", label: "3D", fullLabel: "3D-объём" },
-		{ id: "panoramic", label: "Панорама", fullLabel: "Панорама" },
+		{ id: "panoramic", label: "Панорама", fullLabel: "Панорама (ОПТГ)" },
 		{ id: "planner", label: "Имплантация", fullLabel: "Имплантация" },
 		{ id: "endo", label: "Эндо", fullLabel: "Эндодонтия" },
 		{ id: "tmj", label: "ВНЧС", fullLabel: "ВНЧС — суставы" },

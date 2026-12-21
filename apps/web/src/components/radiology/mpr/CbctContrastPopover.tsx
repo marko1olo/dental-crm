@@ -245,7 +245,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 				<DenteSlider
 					label="Слой панорамы"
 					min={1.0}
-					max={16.0}
+					max={25.0}
 					step={0.5}
 					value={panoThicknessMm ?? 1.0}
 					unit="мм"
@@ -253,7 +253,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 					onChange={onChangePanoThicknessMm}
 					showMinMax
 					testId="cbct-header-slider-pano-thickness"
-					ariaLabel="Слой ОПТГ (1.0-16.0 мм)"
+					ariaLabel="Слой ОПТГ (1.0–25.0 мм)"
 				/>
 			)}
 

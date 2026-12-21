@@ -219,7 +219,7 @@ export function sanitizePersistedCbctViewerState(raw: PersistedCbctViewerState):
 	const normalizedMode = raw.panoProjectionMode.trim().toLowerCase();
 	const safeProjectionMode = ALLOWED_PANO_PROJECTION_MODES.has(normalizedMode)
 		? normalizedMode
-		: "ray_sum";
+		: "film_opg";
 	return {
 		panoProjectionMode: safeProjectionMode,
 		panoThicknessMm: Number(clampRange(raw.panoThicknessMm, 0.5, 30, 12).toFixed(1)),

@@ -28,6 +28,7 @@ import {
 	mapStudioModeToMobileTab,
 	resolvePanoTroughPresetFromThickness,
 } from "../../../studioModal/useCbctStudioViewerPersistence";
+import { resolveVariableTroughThicknessMm } from "../../../studioModal/useCbctStudioModalState";
 import { CANONICAL_CBCT_SETTINGS } from "../../../cbctLutMath";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 import { DenteSegmented } from "../../../../ui/DenteSegmented";
@@ -125,23 +126,25 @@ function collectDenteSegmentedProps(node: React.ReactNode): Array<{
 }
 
 describe("PanoramicWorkspace OPG mode switcher (Helium-155)", () => {
-	it("maps projection aliases cleanly and defaults to ray_sum (Обзор)", () => {
-		assert.equal(normalizePanoProjectionUiMode(undefined), "ray_sum");
-		assert.equal(normalizePanoProjectionUiMode(null), "ray_sum");
-		assert.equal(normalizePanoProjectionUiMode("ray_sum"), "ray_sum");
-		assert.equal(normalizePanoProjectionUiMode("film_opg"), "ray_sum");
-		assert.equal(normalizePanoProjectionUiMode("film"), "ray_sum");
-		assert.equal(normalizePanoProjectionUiMode("average"), "ray_sum");
+	it("maps projection aliases cleanly and defaults to film_opg (Обзор)", () => {
+		assert.equal(normalizePanoProjectionUiMode(undefined), "film_opg");
+		assert.equal(normalizePanoProjectionUiMode(null), "film_opg");
+		assert.equal(normalizePanoProjectionUiMode("ray_sum"), "film_opg");
+		assert.equal(normalizePanoProjectionUiMode("raysum"), "film_opg");
+		assert.equal(normalizePanoProjectionUiMode("film_opg"), "film_opg");
+		assert.equal(normalizePanoProjectionUiMode("film"), "film_opg");
+		assert.equal(normalizePanoProjectionUiMode("average"), "film_opg");
+		assert.equal(normalizePanoProjectionUiMode("blend"), "film_opg");
 		assert.equal(normalizePanoProjectionUiMode("slice"), "slice");
 		assert.equal(normalizePanoProjectionUiMode("single"), "slice");
 		assert.equal(normalizePanoProjectionUiMode("mip"), "mip");
 	});
 
-	it("renders DenteSegmented with Обзор / Срез / Контур, zero dev jargon, and mobile 44px targets", () => {
+	it("renders DenteSegmented with Обзор / Срез / Контур, clear trough select, zero dev jargon, and mobile 44px targets", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(
 				PanoramicWorkspace,
-				makePanoramicWorkspaceProps({ panoProjectionMode: "ray_sum", isUnsharpActive: true }),
+				makePanoramicWorkspaceProps({ panoProjectionMode: "film_opg", panoTroughPreset: "variable", isUnsharpActive: true }),
 			),
 		);
 		assert.ok(html.includes('data-testid="cbct-pano-projection-mode-switch"'));
@@ -153,6 +156,8 @@ describe("PanoramicWorkspace OPG mode switcher (Helium-155)", () => {
 		assert.ok(html.includes("Срез"));
 		assert.ok(html.includes("Контур"));
 		assert.ok(html.includes("Резкость"));
+		assert.ok(html.includes("Обе дуги 9–20 мм"));
+		assert.ok(html.includes("w-[164px]"));
 		assert.ok(html.includes("Не подходит для поиска скрытых кист"));
 		assert.match(html, /aria-selected="true"[^>]*data-testid="cbct-pano-mode-ray-sum"/);
 		assert.ok(html.includes("max-md:min-h-[44px]"));
@@ -176,10 +181,11 @@ describe("PanoramicWorkspace OPG mode switcher (Helium-155)", () => {
 		}
 	});
 
-	it("dispatches ray_sum, slice, and mip through real CbctPanoProjectionModeSwitch and DenteSegmented", () => {
+	it("dispatches film_opg, slice, and mip through real CbctPanoProjectionModeSwitch and DenteSegmented", () => {
 		const observed: string[] = [];
 		for (const [input, expectedSelectedTestId] of [
 			[undefined, "cbct-pano-mode-ray-sum"],
+			["ray_sum", "cbct-pano-mode-ray-sum"],
 			["film_opg", "cbct-pano-mode-ray-sum"],
 			["average", "cbct-pano-mode-ray-sum"],
 			["slice", "cbct-pano-mode-slice"],
@@ -214,8 +220,8 @@ describe("PanoramicWorkspace OPG mode switcher (Helium-155)", () => {
 			observed.push(opt.value);
 			seg.onChange(opt.value);
 		}
-		assert.deepEqual(observed, ["ray_sum", "slice", "mip"]);
-		assert.deepEqual(selectedValues, ["ray_sum", "slice", "mip"]);
+		assert.deepEqual(observed, ["film_opg", "slice", "mip"]);
+		assert.deepEqual(selectedValues, ["film_opg", "slice", "mip"]);
 	});
 });
 
@@ -436,7 +442,7 @@ describe("cbctViewerStateStorage persistence, isolation, LRU, and recovery", () 
 			isUnsharpActive: true,
 			activeTab: "panoramic",
 		});
-		assert.equal(sanitized.panoProjectionMode, "ray_sum");
+		assert.equal(sanitized.panoProjectionMode, "film_opg");
 		assert.equal(sanitized.panoThicknessMm, 30);
 		assert.equal(sanitized.slabThicknessMm, 0);
 		assert.equal(sanitized.windowWidth, 100);
@@ -444,7 +450,7 @@ describe("cbctViewerStateStorage persistence, isolation, LRU, and recovery", () 
 		assert.equal(sanitized.gamma, 2.4);
 
 		const defaults = buildDefaultCbctViewerState(CANONICAL_CBCT_SETTINGS);
-		assert.equal(defaults.panoProjectionMode, "ray_sum");
+		assert.equal(defaults.panoProjectionMode, "film_opg");
 		assert.equal(defaults.activeTab, "diagnostic");
 		assert.equal(mapStudioModeToMobileTab("implant"), "planner");
 		assert.equal(mapStudioModeToMobileTab("panoramic"), "panoramic");
@@ -453,5 +459,62 @@ describe("cbctViewerStateStorage persistence, isolation, LRU, and recovery", () 
 		assert.equal(resolvePanoTroughPresetFromThickness(12), "12mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(25), "25mm");
 		assert.equal(resolvePanoTroughPresetFromThickness(15), "variable");
+	});
+
+	it("keeps legacy saved ray_sum sidecar valid and maps it cleanly onto Обзор", () => {
+		const storage = createMemoryStorage();
+		const geom = makeGeometry("1.2.840.10008.legacy-ray-sum");
+		const legacyState: PersistedCbctViewerState = {
+			panoProjectionMode: "ray_sum",
+			panoThicknessMm: 15,
+			slabThicknessMm: 1.0,
+			windowWidth: 2600,
+			windowLevel: 720,
+			invertColors: false,
+			gamma: 1.12,
+			isUnsharpActive: true,
+			activeTab: "panoramic",
+		};
+		const saved = saveCbctViewerStateSidecar({
+			organizationId: "org-legacy",
+			geometry: geom,
+			state: legacyState,
+			storage,
+		});
+		assert.equal(saved.ok, true);
+
+		const loaded = loadCbctViewerStateSidecar({
+			organizationId: "org-legacy",
+			currentGeometry: geom,
+			storage,
+		});
+		assert.equal(loaded.status, "loaded");
+		assert.equal(loaded.state?.panoProjectionMode, "ray_sum");
+		assert.equal(loaded.state?.windowWidth, 2600);
+		assert.equal(loaded.state?.windowLevel, 720);
+		assert.equal(loaded.state?.gamma, 1.12);
+		assert.equal(loaded.state?.panoThicknessMm, 15);
+		assert.equal(loaded.state?.isUnsharpActive, true);
+		assert.equal(normalizePanoProjectionUiMode(loaded.state?.panoProjectionMode), "film_opg");
+		assert.equal(resolvePanoTroughPresetFromThickness(loaded.state?.panoThicknessMm ?? 12), "variable");
+
+		const html = renderToStaticMarkup(
+			React.createElement(
+				PanoramicWorkspace,
+				makePanoramicWorkspaceProps({
+					panoProjectionMode: loaded.state?.panoProjectionMode,
+					panoTroughPreset: resolvePanoTroughPresetFromThickness(loaded.state?.panoThicknessMm ?? 12),
+					isUnsharpActive: loaded.state?.isUnsharpActive,
+				}),
+			),
+		);
+		assert.match(html, /aria-selected="true"[^>]*data-testid="cbct-pano-mode-ray-sum"/);
+		assert.ok(html.includes("Обе дуги 9–20 мм"));
+		assert.equal(resolveVariableTroughThicknessMm(12), 14.0);
+		assert.equal(resolveVariableTroughThicknessMm(1), 14.0);
+		assert.equal(resolveVariableTroughThicknessMm(25), 14.0);
+		assert.equal(resolveVariableTroughThicknessMm(undefined), 14.0);
+		assert.equal(resolveVariableTroughThicknessMm(16.5), 16.5);
+		assert.equal(resolvePanoTroughPresetFromThickness(resolveVariableTroughThicknessMm(12)), "variable");
 	});
 });

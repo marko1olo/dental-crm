@@ -86,7 +86,7 @@ export interface ClinicalRadiologyPreset {
 	readonly slabThicknessMm: number;
 	readonly slabMode: "single" | "average" | "mip";
 	readonly panoThicknessMm: number;
-	readonly panoProjectionMode: "ray_sum" | "average" | "single" | "mip";
+	readonly panoProjectionMode: "film_opg" | "ray_sum" | "average" | "single" | "mip";
 	readonly descriptionRu: string;
 	readonly testId: string;
 }
@@ -101,7 +101,7 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		slabThicknessMm: 0.5,
 		slabMode: "single",
 		panoThicknessMm: 12.0,
-		panoProjectionMode: "ray_sum",
+		panoProjectionMode: "film_opg",
 		descriptionRu: "Полный диапазон плотностей от воздуха до плотной эмали (-1000..+3000 HU)",
 		testId: "cbct-preset-full-range",
 	},
@@ -114,7 +114,7 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		slabThicknessMm: 0.5,
 		slabMode: "single",
 		panoThicknessMm: 12.0,
-		panoProjectionMode: "ray_sum",
+		panoProjectionMode: "film_opg",
 		descriptionRu: "Сбалансированный контраст эмали, дентина, пульпы и корней зубов",
 		testId: "cbct-preset-teeth",
 	},
@@ -127,7 +127,7 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		slabThicknessMm: 0.5,
 		slabMode: "single",
 		panoThicknessMm: 12.0,
-		panoProjectionMode: "ray_sum",
+		panoProjectionMode: "film_opg",
 		descriptionRu: "Резкая кортикальная пластинка и трабекулы губчатой кости альвеолярного гребня",
 		testId: "cbct-preset-bone",
 	},
@@ -140,7 +140,7 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		slabThicknessMm: 0.0,
 		slabMode: "single",
 		panoThicknessMm: 4.0,
-		panoProjectionMode: "ray_sum",
+		panoProjectionMode: "film_opg",
 		descriptionRu: "Высококонтрастная детализация корневых каналов, щели периодонта и апексов",
 		testId: "cbct-preset-endo",
 	},
@@ -179,7 +179,7 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		slabThicknessMm: 0.5,
 		slabMode: "single",
 		panoThicknessMm: 12.0,
-		panoProjectionMode: "ray_sum",
+		panoProjectionMode: "film_opg",
 		descriptionRu: "Имплантаты, коронки и штифты без засвета (+1500..+4000 HU)",
 		testId: "cbct-preset-metal",
 	},

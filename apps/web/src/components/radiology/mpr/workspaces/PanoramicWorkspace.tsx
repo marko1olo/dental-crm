@@ -10,11 +10,11 @@ import {
 	type PanoCrossSectionSeriesConfig,
 } from "../panoramic/cbctCrossSectionSeriesMath";
 
-export type PanoProjectionUiMode = "ray_sum" | "slice" | "mip";
+export type PanoProjectionUiMode = "film_opg" | "slice" | "mip";
 
 export const PANO_PROJECTION_MODE_OPTIONS: readonly DenteSegmentedOption<PanoProjectionUiMode>[] = [
 	{
-		value: "ray_sum",
+		value: "film_opg",
 		label: "Обзор",
 		title: "Диагностический обзор с видимостью очагов и кист",
 		testId: "cbct-pano-mode-ray-sum",
@@ -36,8 +36,8 @@ export const PANO_PROJECTION_MODE_OPTIONS: readonly DenteSegmentedOption<PanoPro
 export function normalizePanoProjectionUiMode(rawMode?: string | null | undefined): PanoProjectionUiMode {
 	if (rawMode === "slice" || rawMode === "single") return "slice";
 	if (rawMode === "mip") return "mip";
-	// "ray_sum", "raysum", "film_opg", "film", "average", "blend", or unset -> "Обзор"
-	return "ray_sum";
+	// "ray_sum", "raysum", "film_opg", "film", "average", "blend", or unset -> "Обзор" (film_opg)
+	return "film_opg";
 }
 
 export interface CbctPanoProjectionModeSwitchProps {
@@ -109,7 +109,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 	onChangeSlabMode,
 	panoThicknessMm = 12.0,
 	onChangePanoThicknessMm,
-	panoProjectionMode = "ray_sum",
+	panoProjectionMode = "film_opg",
 	onChangePanoProjectionMode,
 	onSelectClinicalPreset,
 	activePresetId,
@@ -278,7 +278,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 					)}
 
 					{onSelectPanoTroughPreset && (
-						<div className="w-[106px] shrink-0" data-testid="cbct-pano-trough-presets">
+						<div className="w-[164px] shrink-0" data-testid="cbct-pano-trough-presets">
 							<DenteSelect
 								ariaLabel="Толщина фокального слоя ОПТГ"
 								testId="cbct-pano-trough-select"
@@ -290,10 +290,10 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 								}}
 								className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:h-11 max-md:[&>button]:min-h-[44px] [&>button]:px-2 [&>button]:text-[11px]"
 								options={[
-									{ value: "1mm", label: "Слой 1 мм" },
+									{ value: "1mm", label: "Тонкий 1 мм" },
 									{ value: "12mm", label: "Слой 12 мм" },
-									{ value: "variable", label: "Слой 9–20 мм" },
-									{ value: "25mm", label: "Слой 25 мм" },
+									{ value: "variable", label: "Обе дуги 9–20 мм" },
+									{ value: "25mm", label: "Широкий 25 мм" },
 								]}
 							/>
 						</div>

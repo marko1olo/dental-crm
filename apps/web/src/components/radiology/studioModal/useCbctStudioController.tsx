@@ -270,7 +270,7 @@ export function useCbctStudioController({
 		state.setSlabMode("single");
 		state.setSlabThicknessMm(1.0);
 		state.setPanoThicknessMm(3.0);
-		state.setPanoProjectionMode("ray_sum");
+		state.setPanoProjectionMode("film_opg");
 		state.setActivePreset("standard");
 		state.setGamma(Math.max(0.4, Math.min(2.4, state.doctorDefaults.gamma ?? 1.05)));
 		state.setDenoiseAmount(0);
