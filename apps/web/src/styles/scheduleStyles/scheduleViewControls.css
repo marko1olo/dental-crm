@@ -130,36 +130,3 @@ body:has([data-testid="schedule-mobile-agenda-view"]) #topbar-booking-action-btn
 	border: 1px solid var(--line) !important;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
-
-/* Desktop full-bleed schedule integration: remove outer workspace strips and #schedule double-box padding */
-@media (min-width: 841px) {
-	.app-shell.dente-redesign .workspace.view-schedule {
-		padding-inline: 0;
-		padding-bottom: 0;
-		max-width: none;
-		gap: 0;
-		overflow: hidden;
-	}
-
-	.app-shell.dente-redesign .workspace.view-schedule #schedule.schedule-panel {
-		flex: 1 1 0%;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		padding: 0;
-		margin: 0;
-		border: 0;
-		border-radius: 0;
-		box-shadow: none;
-		background: var(--paper);
-		width: 100%;
-		max-width: none;
-		overflow-x: hidden;
-		overflow-y: auto;
-	}
-
-	.app-shell.dente-redesign .workspace.view-schedule #schedule.schedule-panel > .schedule-grid-container,
-	.app-shell.dente-redesign .workspace.view-schedule #schedule.schedule-panel .schedule-grid-container {
-		border-radius: 0;
-	}
-}
