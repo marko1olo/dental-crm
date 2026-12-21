@@ -27,7 +27,7 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 			path,
 			permission: "clinical.read",
 			authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-			handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
+			handler: async ({ principal, organizationId: orgId, tx, request, reply, afterRead }) => {
 				const rawPatientId = readPatientRouteParam(request.params, "patientId");
 				if (!rawPatientId || !PATIENT_ID_UUID_PATTERN.test(rawPatientId.trim())) {
 					reply.code(400);
@@ -54,11 +54,13 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 					const evalAccess = evaluateClinicalAccess(staffRole);
 
 					if (!evalAccess.hasClinicalAccess) {
-						await auditMedicalAccessFromRequest(request, {
-							organizationId: orgId,
-							patientId,
-							action: "ACCESS_DENIED_MEDICAL_RECORDS",
-							diagnosis: "Отказ в доступе к медзаписям неклиническому сотруднику (152-ФЗ)",
+						afterRead(async () => {
+							await auditMedicalAccessFromRequest(request, {
+								organizationId: orgId,
+								patientId,
+								action: "ACCESS_DENIED_MEDICAL_RECORDS",
+								diagnosis: "Отказ в доступе к медзаписям неклиническому сотруднику (152-ФЗ)",
+							});
 						});
 						reply.code(403);
 						return {
@@ -69,10 +71,12 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 						};
 					}
 
-					await auditMedicalAccessFromRequest(request, {
-						organizationId: orgId,
-						patientId,
-						action: "VIEW_PATIENT_MEDICAL_RECORDS",
+					afterRead(async () => {
+						await auditMedicalAccessFromRequest(request, {
+							organizationId: orgId,
+							patientId,
+							action: "VIEW_PATIENT_MEDICAL_RECORDS",
+						});
 					});
 
 					const patientVisits = await tx

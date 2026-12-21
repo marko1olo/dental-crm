@@ -132,7 +132,26 @@ export function getCachedRoleMatrixOverrides(
  * Фиксирует аудит-событие попытки доступа (granted/denied) в audit_events.
  */
 function isFastifyRequest(value: unknown): value is FastifyRequest {
-	return typeof value === "object" && value !== null && "headers" in value && "method" in value;
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"headers" in value &&
+		typeof value.headers === "object" &&
+		value.headers !== null &&
+		"method" in value &&
+		typeof value.method === "string"
+	);
+}
+
+function isFastifyReply(value: unknown): value is FastifyReply {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"code" in value &&
+		typeof value.code === "function" &&
+		"send" in value &&
+		typeof value.send === "function"
+	);
 }
 
 export async function requirePermission(
@@ -159,7 +178,7 @@ export async function requirePermission(
 	let permission: Permission;
 
 	if (!isFastifyRequest(first)) {
-		if (typeof fourth !== "string" || isFastifyRequest(second) === false || typeof third === "string") {
+		if (typeof fourth !== "string" || !isFastifyRequest(second) || !isFastifyReply(third)) {
 			throw new TypeError("Invalid requirePermission(tx, request, reply, permission) arguments");
 		}
 		tx = first;
@@ -170,7 +189,7 @@ export async function requirePermission(
 		if (typeof third !== "string" || typeof fourth === "string") {
 			throw new TypeError("Invalid requirePermission(request, reply, permission, tx?) arguments");
 		}
-		if ("headers" in second) {
+		if (!isFastifyReply(second)) {
 			throw new TypeError("Invalid FastifyReply passed to requirePermission");
 		}
 		request = first;

@@ -165,6 +165,7 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		tx,
 		request,
 		reply,
+		afterRead,
 	}: TenantQueryContext) => {
 		// 152-ФЗ / 323-ФЗ: Отчеты Clinical AI содержат врачебную тайну (AI-диагностику зубов)
 		const identity = getRequestIdentity(request);
@@ -199,14 +200,16 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 			)
 			.orderBy(radiologyAiReports.createdAt);
 
-		await auditMedicalAccessFromRequest(request, {
-			organizationId,
-			patientId,
-			action: "VIEW_DIAGNOSIS",
-			metadata: {
-				resourceType: "clinical_ai_report",
-				justification: "Просмотр радиологического AI-отчета",
-			},
+		afterRead(async () => {
+			await auditMedicalAccessFromRequest(request, {
+				organizationId,
+				patientId,
+				action: "VIEW_DIAGNOSIS",
+				metadata: {
+					resourceType: "clinical_ai_report",
+					justification: "Просмотр радиологического AI-отчета",
+				},
+			});
 		});
 
 		return reply.send({ success: true, reports });

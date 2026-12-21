@@ -2,7 +2,7 @@
  * permissionChecks.ts — проверки прав ролей и формирование человекочитаемых отказов.
  */
 
-import { normalizeStaffRole, normalizeStaffRoleToCanonical, staffRoleSchema } from "@dental/shared";
+import { normalizeStaffRole, normalizeStaffRoleToCanonical } from "@dental/shared";
 import {
 	type Permission,
 	ROLE_PERMISSIONS,
@@ -262,18 +262,23 @@ const ASSIGNABLE_ROLES: ReadonlySet<string> = new Set<string>(
  */
 export function roleLabelsWithPermission(permission: Permission): string[] {
 	const labels: string[] = [];
+	const seen = new Set<string>();
 	for (const role of Object.keys(ROLE_PERMISSIONS)) {
 		if (!ASSIGNABLE_ROLES.has(role)) continue;
 		if (!ROLE_PERMISSIONS[role]?.includes(permission)) continue;
 		const label = ROLE_LABELS[role];
-		if (label) labels.push(label);
+		if (label && !seen.has(label)) {
+			seen.add(label);
+			labels.push(label);
+		}
 	}
 	return labels;
 }
 
-function joinRoleLabels(labels: readonly string[]): string {
-	if (labels.length <= 1) return labels[0] ?? "";
-	return `${labels.slice(0, -1).join(", ")} и ${labels[labels.length - 1]}`;
+export function joinRoleLabels(labels: readonly string[]): string {
+	const unique = Array.from(new Set(labels.filter((label) => label.length > 0)));
+	if (unique.length <= 1) return unique[0] ?? "";
+	return `${unique.slice(0, -1).join(", ")} и ${unique[unique.length - 1]}`;
 }
 
 /**
@@ -282,7 +287,7 @@ function joinRoleLabels(labels: readonly string[]): string {
  * иначе отказ выглядит обрывком чужого текста.
  */
 function capitalizeFirst(text: string): string {
-	return text.length === 0 ? text : text[0]?.toUpperCase() + text.slice(1);
+	return text.length === 0 ? text : (text[0] ?? "").toUpperCase() + text.slice(1);
 }
 
 /**

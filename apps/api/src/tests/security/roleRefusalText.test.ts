@@ -7,6 +7,7 @@ import { requireNonDoctorAccess } from "../../accessGuard.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	enforcePermissionWhenStaffKnown,
+	joinRoleLabels,
 	PERMISSIONS,
 	type Permission,
 	permissionRefusalMessage,
@@ -223,16 +224,60 @@ describe("текст отказа по роли доходит до челове
 			const expected = assignable.filter((role) =>
 				roleHasPermission(role, permission),
 			);
+			const expectedUniqueCount = new Set(
+				expected.map((role) =>
+					role === "lab_technician" ? "dental_technician" : role,
+				),
+			).size;
 			const labels = roleLabelsWithPermission(permission);
 			assert.equal(
+				new Set(labels).size,
 				labels.length,
-				expected.length,
-				`У права «${permission}» подписей ${labels.length}, а в матрице его имеют ${expected.length} назначаемых ролей: ${labels.join(", ")}`,
+				`У права «${permission}» повторяются подписи ролей: ${labels.join(", ")}`,
+			);
+			assert.equal(
+				labels.length,
+				expectedUniqueCount,
+				`У права «${permission}» уникальных подписей ${labels.length}, а в матрице его имеют ${expectedUniqueCount} различных назначаемых ролей: ${labels.join(", ")}`,
 			);
 			assert.ok(
 				!labels.some((label) => LATIN.test(label)),
 				`Среди подписей ролей есть латиница: ${labels.join(", ")}`,
 			);
+		}
+	});
+
+	test("синонимы lab_technician и dental_technician не дают дубль «зубной техник и зубной техник»", () => {
+		assert.equal(joinRoleLabels([]), "");
+		assert.equal(joinRoleLabels(["зубной техник"]), "зубной техник");
+		assert.equal(joinRoleLabels(["зубной техник", "зубной техник"]), "зубной техник");
+		assert.equal(
+			joinRoleLabels(["владелец клиники", "врач"]),
+			"владелец клиники и врач",
+		);
+		assert.equal(
+			joinRoleLabels(["владелец клиники", "главный врач", "зубной техник", "зубной техник"]),
+			"владелец клиники, главный врач и зубной техник",
+		);
+
+		for (const permission of ["clinical.read", "patients.read", "inventory.read", "payroll.read.own"] as const) {
+			const labels = roleLabelsWithPermission(permission);
+			assert.equal(
+				labels.filter((label) => label === "зубной техник").length,
+				1,
+				`У права «${permission}» подпись «зубной техник» должна встречаться ровно один раз: ${labels.join(", ")}`,
+			);
+		}
+
+		for (const role of ROLES_IN_MATRIX) {
+			for (const permission of missingPermissionsFor(role)) {
+				const message = permissionRefusalMessage(role, permission);
+				assert.ok(
+					!message.includes("зубной техник и зубной техник") &&
+						!message.includes("зубной техник, зубной техник"),
+					`В отказе роли «${role}» на праве «${permission}» обнаружен дубль «зубной техник»: ${message}`,
+				);
+			}
 		}
 	});
 
