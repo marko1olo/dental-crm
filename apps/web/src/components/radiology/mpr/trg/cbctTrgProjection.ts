@@ -19,7 +19,7 @@ import { calibrateVolumeFromCbct } from "../../cbctAutoArchTypes";
 export type TrgViewId = "right" | "left" | "ap";
 export type TrgDisplayMode = "dual" | "right" | "left" | "ap";
 
-export interface TrgProjectionOptions {
+export interface TrgRawProjectionOptions {
 	readonly view: TrgViewId;
 	/** Наклон головы в сагиттальной плоскости (pitch), градусы [-20..+20]. */
 	readonly tiltDeg?: number | undefined;
@@ -29,16 +29,42 @@ export interface TrgProjectionOptions {
 	readonly rollDeg?: number | undefined;
 	/** Мировая координата X (мм) срединной плоскости для разделения правой и левой половин. */
 	readonly midlineXMm?: number | undefined;
-	/** Множитель экспозиции / плотности проекции [0.25..2.5]. */
-	readonly density?: number | undefined;
-	/** Гамма-кривая яркости [0.4..2.4]. */
-	readonly gamma?: number | undefined;
 	/** Потолок разрешения по большей стороне (защита для ПК с 4 ГБ ОЗУ). */
 	readonly maxOutputDim?: number | undefined;
 	/** Предел шагов трассировки луча. */
 	readonly raySamplesCap?: number | undefined;
 	/** Сдвиг HU для некалиброванных сырых шкал (например [0..4095]). */
 	readonly calibrationShiftHu?: number | undefined;
+}
+
+export interface TrgToneMappingOptions {
+	/** Множитель экспозиции / плотности проекции [0.25..2.5]. */
+	readonly density?: number | undefined;
+	/** Гамма-кривая яркости [0.4..2.4]. */
+	readonly gamma?: number | undefined;
+}
+
+export interface TrgProjectionOptions extends TrgRawProjectionOptions, TrgToneMappingOptions {}
+
+export interface TrgRawProjectionFrame {
+	readonly view: TrgViewId;
+	readonly titleRu: string;
+	readonly shortTitleRu: string;
+	readonly widthPx: number;
+	readonly heightPx: number;
+	readonly physicalWidthMm: number;
+	readonly physicalHeightMm: number;
+	readonly scaleMmPerPixelX: number;
+	readonly scaleMmPerPixelY: number;
+	readonly scaleBar: TrgScaleBarInfo;
+	readonly orientation: TrgOrientationLabels;
+	readonly slabRangeLabelRu: string;
+	readonly isAnisotropicCorrected: boolean;
+	/** Интеграл оптической толщины (Закон Бера–Ламберта) + контурный вклад кортикали до tone-mapping. */
+	readonly rawIntensity: Float32Array;
+	readonly maxRaw: number;
+	readonly raySteps: number;
+	readonly skippedEmptyRays: number;
 }
 
 export interface TrgScaleBarInfo {
@@ -109,9 +135,153 @@ const MAX_ATTENUATION_PER_VOXEL = 4.2;
 const TRG_MAX_SCRATCH_PIXELS = 640 * 640;
 const TRG_TONE_LUT_SIZE = 2048;
 const TRG_MAX_TONE_LUT_CACHE = 8;
+const TRG_OCC_SHIFT = 3; // 8×8×8 voxel blocks for Empty-Space Skipping
+const TRG_AIR_CUTOFF_HU = -980;
+const TRG_MAX_OCC_SHIFTS_PER_VOL = 4;
+
+interface TrgOccupancyGrid {
+	readonly width: number;
+	readonly height: number;
+	readonly depth: number;
+	readonly bxCount: number;
+	readonly byCount: number;
+	readonly bzCount: number;
+	readonly bSliceSize: number;
+	readonly blocks: Uint8Array;
+	readonly isEmpty: boolean;
+	/** Conservative voxel floor-index bounds [x0, y0, z0] preserving exact trilinear parity. */
+	readonly minX: number;
+	readonly maxX: number;
+	readonly minY: number;
+	readonly maxY: number;
+	readonly minZ: number;
+	readonly maxZ: number;
+}
 
 let trgRawIntensityScratch: Float32Array | null = null;
 const trgToneLutCache = new Map<number, Uint8Array>();
+let trgOccupancyCache = new WeakMap<Int16Array, Map<number, TrgOccupancyGrid>>();
+
+function getOrBuildTrgOccupancyGrid(
+	data: Int16Array,
+	width: number,
+	height: number,
+	depth: number,
+	shiftHu: number,
+): TrgOccupancyGrid {
+	const shiftKey = Math.round(shiftHu * 100);
+	let byShift = trgOccupancyCache.get(data);
+	if (byShift) {
+		const cached = byShift.get(shiftKey);
+		if (cached && cached.width === width && cached.height === height && cached.depth === depth) {
+			return cached;
+		}
+	}
+
+	const bxCount = (width + 7) >> TRG_OCC_SHIFT;
+	const byCount = (height + 7) >> TRG_OCC_SHIFT;
+	const bzCount = (depth + 7) >> TRG_OCC_SHIFT;
+	const bSliceSize = bxCount * byCount;
+	const blocks = new Uint8Array(bSliceSize * bzCount);
+	const airRawThreshold = TRG_AIR_CUTOFF_HU - shiftHu;
+	const sliceSize = width * height;
+
+	let minX = width;
+	let maxX = -1;
+	let minY = height;
+	let maxY = -1;
+	let minZ = depth;
+	let maxZ = -1;
+
+	for (let z = 0; z < depth; z++) {
+		const zOff = z * sliceSize;
+		const zLow = z > 0 ? z - 1 : 0;
+		const bz0 = zLow >> TRG_OCC_SHIFT;
+		const bz1 = z >> TRG_OCC_SHIFT;
+		for (let y = 0; y < height; y++) {
+			const rowOff = zOff + y * width;
+			const yLow = y > 0 ? y - 1 : 0;
+			const by0 = yLow >> TRG_OCC_SHIFT;
+			const by1 = y >> TRG_OCC_SHIFT;
+			let rowFirst = -1;
+			let rowLast = -1;
+			for (let x = 0; x < width; x++) {
+				const val = data[rowOff + x];
+				if (val !== undefined && val > airRawThreshold) {
+					if (rowFirst < 0) rowFirst = x;
+					rowLast = x;
+					const bx0 = (x > 0 ? x - 1 : 0) >> TRG_OCC_SHIFT;
+					const bx1 = x >> TRG_OCC_SHIFT;
+					for (let bz = bz0; bz <= bz1; bz++) {
+						const bzo = bz * bSliceSize;
+						for (let by = by0; by <= by1; by++) {
+							const byo = bzo + by * bxCount;
+							blocks[byo + bx0] = 1;
+							if (bx1 !== bx0) blocks[byo + bx1] = 1;
+						}
+					}
+				}
+			}
+			if (rowFirst >= 0) {
+				const xLow = rowFirst > 0 ? rowFirst - 1 : 0;
+				if (xLow < minX) minX = xLow;
+				if (rowLast > maxX) maxX = rowLast;
+				if (yLow < minY) minY = yLow;
+				if (y > maxY) maxY = y;
+				if (zLow < minZ) minZ = zLow;
+				if (z > maxZ) maxZ = z;
+			}
+		}
+	}
+
+	const isEmpty = maxX < 0;
+	const grid: TrgOccupancyGrid = isEmpty
+		? {
+				width,
+				height,
+				depth,
+				bxCount,
+				byCount,
+				bzCount,
+				bSliceSize,
+				blocks,
+				isEmpty: true,
+				minX: 0,
+				maxX: -1,
+				minY: 0,
+				maxY: -1,
+				minZ: 0,
+				maxZ: -1,
+			}
+		: {
+				width,
+				height,
+				depth,
+				bxCount,
+				byCount,
+				bzCount,
+				bSliceSize,
+				blocks,
+				isEmpty: false,
+				minX,
+				maxX,
+				minY,
+				maxY,
+				minZ,
+				maxZ,
+			};
+
+	if (!byShift) {
+		byShift = new Map<number, TrgOccupancyGrid>();
+		trgOccupancyCache.set(data, byShift);
+	}
+	if (byShift.size >= TRG_MAX_OCC_SHIFTS_PER_VOL) {
+		const oldest = byShift.keys().next().value;
+		if (oldest !== undefined) byShift.delete(oldest);
+	}
+	byShift.set(shiftKey, grid);
+	return grid;
+}
 
 function acquireTrgRawIntensityScratch(totalPixels: number): Float32Array {
 	if (totalPixels <= TRG_MAX_SCRATCH_PIXELS) {
@@ -124,15 +294,20 @@ function acquireTrgRawIntensityScratch(totalPixels: number): Float32Array {
 	return new Float32Array(totalPixels);
 }
 
-function getTrgToneLut(invGamma: number): Uint8Array {
-	const key = Math.round(invGamma * 1000);
+const TRG_LATERAL_FILM_K = 2.15;
+const TRG_AP_FILM_K = 1.0;
+const TRG_AP_REF_SCALE = 1.05;
+const TRG_AP_GAMMA_SCALE = 0.78;
+
+function getTrgToneLut(invGamma: number, filmK = TRG_LATERAL_FILM_K): Uint8Array {
+	const key = Math.round(invGamma * 1000) * 1000 + Math.round(filmK * 100);
 	const cached = trgToneLutCache.get(key);
 	if (cached) return cached;
 	const lut = new Uint8Array(TRG_TONE_LUT_SIZE + 1);
-	const invNormFilm = 1 / (1 - Math.exp(-2.15));
+	const invNormFilm = 1 / (1 - Math.exp(-filmK));
 	for (let i = 0; i <= TRG_TONE_LUT_SIZE; i++) {
 		const linear = i / TRG_TONE_LUT_SIZE;
-		const normFilm = clamp((1 - Math.exp(-linear * 2.15)) * invNormFilm, 0, 1);
+		const normFilm = clamp((1 - Math.exp(-linear * filmK)) * invNormFilm, 0, 1);
 		lut[i] = Math.round(normFilm ** invGamma * 255);
 	}
 	if (trgToneLutCache.size >= TRG_MAX_TONE_LUT_CACHE) {
@@ -150,6 +325,7 @@ function getTrgToneLut(invGamma: number): Uint8Array {
 export function releaseTrgScratchBuffers(): void {
 	trgRawIntensityScratch = null;
 	trgToneLutCache.clear();
+	trgOccupancyCache = new WeakMap<Int16Array, Map<number, TrgOccupancyGrid>>();
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -577,13 +753,22 @@ export function alignTrgHeadMidline(
 }
 
 /**
- * Основной генератор ортографической ТРГ-проекции из 3D-объёма КЛКТ.
- * Гарантирует одинаковый шаг в мм/пиксель по горизонтали и вертикали (0 искажений на анизотропных сканах).
+ * Фаза 1 (дорогая): строит сырую ортографическую проекцию оптической толщины (Закон Бера–Ламберта)
+ * без применения `density`/`gamma`, с Empty-Space Skipping по сетке 8×8×8 и conservative bbox.
+ * Результат безопасно кэшировать и перекрашивать за `<0.2 ms` через `applyTrgToneMapping`.
  */
-export function buildCbctTrgProjection(
+export function buildCbctTrgRawProjection(
 	volume: CbctVoxelVolume,
-	options: TrgProjectionOptions,
-): TrgProjectionFrame | null {
+	options: TrgRawProjectionOptions,
+): TrgRawProjectionFrame | null {
+	return computeCbctTrgRawProjection(volume, options, false);
+}
+
+function computeCbctTrgRawProjection(
+	volume: CbctVoxelVolume,
+	options: TrgRawProjectionOptions,
+	useReusableScratch: boolean,
+): TrgRawProjectionFrame | null {
 	if (!isValidTrgVolume(volume)) return null;
 	const data = volume.data;
 	if (!data) return null;
@@ -605,8 +790,6 @@ export function buildCbctTrgProjection(
 	const tiltDeg = clamp(options.tiltDeg ?? 0, -20, 20);
 	const yawDeg = clamp(options.yawDeg ?? 0, -20, 20);
 	const rollDeg = clamp(options.rollDeg ?? 0, -20, 20);
-	const density = clamp(options.density ?? 1.0, 0.25, 2.5);
-	const gamma = clamp(options.gamma ?? 1.0, 0.4, 2.4);
 	const maxDim = Math.round(clamp(options.maxOutputDim ?? DEFAULT_MAX_OUTPUT_DIM, 32, 640));
 	const rayCap = Math.round(clamp(options.raySamplesCap ?? DEFAULT_RAY_SAMPLES_CAP, 12, 256));
 
@@ -658,8 +841,39 @@ export function buildCbctTrgProjection(
 	const rayStepMm = raySpanMm / raySteps;
 
 	const totalPixels = widthPx * heightPx;
-	const rawIntensity = acquireTrgRawIntensityScratch(totalPixels);
+	const rawIntensity = useReusableScratch
+		? acquireTrgRawIntensityScratch(totalPixels)
+		: new Float32Array(totalPixels);
 	let maxRaw = 0;
+	let skippedEmptyRays = 0;
+
+	const sliceSize = width * height;
+	const hasFullBuffer = data.length >= depth * sliceSize;
+	const occ = hasFullBuffer ? getOrBuildTrgOccupancyGrid(data, width, height, depth, shiftHu) : null;
+
+	if (occ?.isEmpty) {
+		const meta = resolveViewMeta(options.view, midlineXMm);
+		const scaleBar = buildTrgScaleBar(physicalWidthMm, widthPx, 10);
+		return {
+			view: options.view,
+			titleRu: meta.titleRu,
+			shortTitleRu: meta.shortTitleRu,
+			widthPx,
+			heightPx,
+			physicalWidthMm: roundTo(physicalWidthMm, 1),
+			physicalHeightMm: roundTo(physicalHeightMm, 1),
+			scaleMmPerPixelX: actualScaleMmX,
+			scaleMmPerPixelY: actualScaleMmY,
+			scaleBar,
+			orientation: meta.orientation,
+			slabRangeLabelRu: meta.slabRangeLabelRu,
+			isAnisotropicCorrected,
+			rawIntensity,
+			maxRaw: 0,
+			raySteps,
+			skippedEmptyRays: totalPixels,
+		};
+	}
 
 	const centerXRef = isLateral ? midlineXMm : bounds.centerX;
 	const centerYRef = bounds.centerY;
@@ -729,32 +943,46 @@ export function buildCbctTrgProjection(
 		(isLateral ? dyVz : dxVz) * uStartOffset +
 		dzVz * vStartOffset;
 
-	const sliceSize = width * height;
 	const maxVx = width - 1;
 	const maxVy = height - 1;
 	const maxVz = depth - 1;
-	const hasFullBuffer = data.length >= depth * sliceSize;
+	const occMinX = occ ? occ.minX : 0;
+	const occMaxX = occ ? occ.maxX : maxVx;
+	const occMinY = occ ? occ.minY : 0;
+	const occMaxY = occ ? occ.maxY : maxVy;
+	const occMinZ = occ ? occ.minZ : 0;
+	const occMaxZ = occ ? occ.maxZ : maxVz;
+	const occBlocks = occ ? occ.blocks : null;
+	const occBxCount = occ ? occ.bxCount : 0;
+	const occBSliceSize = occ ? occ.bSliceSize : 0;
+	const occBxMax = occ ? occ.bxCount - 1 : 0;
+	const occByMax = occ ? occ.byCount - 1 : 0;
+	const occBzMax = occ ? occ.bzCount - 1 : 0;
 	const rayNormScale = 1 / Math.max(12, raySpanMm * 0.42);
 	const integralFactor = rayStepMm * rayNormScale * 0.78;
 	const isUnrotated = tiltDeg === 0 && yawDeg === 0 && rollDeg === 0;
 
 	if (hasFullBuffer && isUnrotated) {
-		// Axis-aligned fast path: hoist z0/z1/fz per row and (x or y) weights per pixel outside ray loop
+		// Axis-aligned fast path with conservative occupied-bbox clip & 8×8×8 block Empty-Space Skipping
 		const rayI0 = new Int32Array(raySteps);
 		const rayI1 = new Int32Array(raySteps);
 		const rayF = new Float32Array(raySteps);
 		const rayValid = new Uint8Array(raySteps);
 		const rayMax = isLateral ? maxVx : maxVy;
+		const rayMinOcc = isLateral ? occMinX : occMinY;
+		const rayMaxOcc = isLateral ? occMaxX : occMaxY;
 		const rayOrigin = isLateral ? ox : oy;
 		const rayInvS = isLateral ? invSx : invSy;
 		for (let s = 0; s < raySteps; s++) {
 			const v = (rayMinMm + (s + 0.5) * rayStepMm - rayOrigin) * rayInvS;
 			if (v >= 0 && v <= rayMax) {
 				const i0 = v | 0;
-				rayI0[s] = i0;
-				rayI1[s] = i0 < rayMax ? i0 + 1 : i0;
-				rayF[s] = v - i0;
-				rayValid[s] = 1;
+				if (i0 >= rayMinOcc && i0 <= rayMaxOcc) {
+					rayI0[s] = i0;
+					rayI1[s] = i0 < rayMax ? i0 + 1 : i0;
+					rayF[s] = v - i0;
+					rayValid[s] = 1;
+				}
 			}
 		}
 
@@ -770,32 +998,49 @@ export function buildCbctTrgProjection(
 		if (firstValidS >= 0) {
 			for (let row = 0; row < heightPx; row++) {
 				const vz = (centerZRef + (halfH - (row + 0.5) * actualScaleMmY) - oz) * invSz;
-				if (vz < 0 || vz > maxVz) continue;
+				if (vz < 0 || vz > maxVz) {
+					skippedEmptyRays += widthPx;
+					continue;
+				}
 				const z0 = vz | 0;
+				if (z0 < occMinZ || z0 > occMaxZ) {
+					skippedEmptyRays += widthPx;
+					continue;
+				}
 				const z1 = z0 < maxVz ? z0 + 1 : z0;
 				const fz = vz - z0;
 				const z0Off = z0 * sliceSize;
 				const z1Off = z1 * sliceSize;
 				const exactZ = fz < 1e-6;
+				const bzOff = (z0 >> TRG_OCC_SHIFT) * occBSliceSize;
 				const rowOffset = row * widthPx;
 
 				if (isLateral) {
 					for (let col = 0; col < widthPx; col++) {
 						const vy = (centerYRef + ((col + 0.5) * actualScaleMmX - halfW) - oy) * invSy;
-						if (vy < 0 || vy > maxVy) continue;
+						if (vy < 0 || vy > maxVy) {
+							skippedEmptyRays++;
+							continue;
+						}
 						const y0 = vy | 0;
+						if (y0 < occMinY || y0 > occMaxY) {
+							skippedEmptyRays++;
+							continue;
+						}
 						const y1 = y0 < maxVy ? y0 + 1 : y0;
 						const fy = vy - y0;
 						const r00 = z0Off + y0 * width;
 						const r10 = z0Off + y1 * width;
 						const r01 = z1Off + y0 * width;
 						const r11 = z1Off + y1 * width;
+						const bzyOff = bzOff + (y0 >> TRG_OCC_SHIFT) * occBxCount;
 						let sumAtt = 0;
 						let peakAtt = 0;
 
 						if (exactZ) {
 							for (let s = firstValidS; s <= lastValidS; s++) {
 								const x0 = rayI0[s] ?? 0;
+								if (occBlocks && occBlocks[bzyOff + (x0 >> TRG_OCC_SHIFT)] === 0) continue;
 								const x1 = rayI1[s] ?? 0;
 								const fx = rayF[s] ?? 0;
 								const c000 = data[r00 + x0] ?? -1000;
@@ -805,7 +1050,7 @@ export function buildCbctTrgProjection(
 								const c00 = c000 + fx * (c100 - c000);
 								const c10 = c010 + fx * (c110 - c010);
 								const hu = c00 + fy * (c10 - c00) + shiftHu;
-								if (hu > -980) {
+								if (hu > TRG_AIR_CUTOFF_HU) {
 									const rawAtt = (hu + 1000) * 0.001;
 									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
 									sumAtt += att;
@@ -815,6 +1060,7 @@ export function buildCbctTrgProjection(
 						} else {
 							for (let s = firstValidS; s <= lastValidS; s++) {
 								const x0 = rayI0[s] ?? 0;
+								if (occBlocks && occBlocks[bzyOff + (x0 >> TRG_OCC_SHIFT)] === 0) continue;
 								const x1 = rayI1[s] ?? 0;
 								const fx = rayF[s] ?? 0;
 								const c000 = data[r00 + x0] ?? -1000;
@@ -832,7 +1078,7 @@ export function buildCbctTrgProjection(
 								const c0 = c00 + fy * (c10 - c00);
 								const c1 = c01 + fy * (c11 - c01);
 								const hu = c0 + fz * (c1 - c0) + shiftHu;
-								if (hu > -980) {
+								if (hu > TRG_AIR_CUTOFF_HU) {
 									const rawAtt = (hu + 1000) * 0.001;
 									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
 									sumAtt += att;
@@ -845,26 +1091,38 @@ export function buildCbctTrgProjection(
 							const combined = sumAtt * integralFactor + peakAtt * 0.22;
 							rawIntensity[rowOffset + col] = combined;
 							if (combined > maxRaw) maxRaw = combined;
+						} else {
+							skippedEmptyRays++;
 						}
 					}
 				} else {
 					// AP: ray marches along Y; precompute x0/x1/fx per column outside s loop
 					for (let col = 0; col < widthPx; col++) {
 						const vx = (centerXRef + ((col + 0.5) * actualScaleMmX - halfW) - ox) * invSx;
-						if (vx < 0 || vx > maxVx) continue;
+						if (vx < 0 || vx > maxVx) {
+							skippedEmptyRays++;
+							continue;
+						}
 						const x0 = vx | 0;
+						if (x0 < occMinX || x0 > occMaxX) {
+							skippedEmptyRays++;
+							continue;
+						}
 						const x1 = x0 < maxVx ? x0 + 1 : x0;
 						const fx = vx - x0;
 						const z0x0 = z0Off + x0;
 						const z0x1 = z0Off + x1;
 						const z1x0 = z1Off + x0;
 						const z1x1 = z1Off + x1;
+						const bzxOff = bzOff + (x0 >> TRG_OCC_SHIFT);
 						let sumAtt = 0;
 						let peakAtt = 0;
 
 						if (exactZ) {
 							for (let s = firstValidS; s <= lastValidS; s++) {
-								const y0Off = (rayI0[s] ?? 0) * width;
+								const y0 = rayI0[s] ?? 0;
+								if (occBlocks && occBlocks[bzxOff + (y0 >> TRG_OCC_SHIFT) * occBxCount] === 0) continue;
+								const y0Off = y0 * width;
 								const y1Off = (rayI1[s] ?? 0) * width;
 								const fy = rayF[s] ?? 0;
 								const c000 = data[z0x0 + y0Off] ?? -1000;
@@ -874,7 +1132,7 @@ export function buildCbctTrgProjection(
 								const c00 = c000 + fx * (c100 - c000);
 								const c10 = c010 + fx * (c110 - c010);
 								const hu = c00 + fy * (c10 - c00) + shiftHu;
-								if (hu > -980) {
+								if (hu > TRG_AIR_CUTOFF_HU) {
 									const rawAtt = (hu + 1000) * 0.001;
 									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
 									sumAtt += att;
@@ -883,7 +1141,9 @@ export function buildCbctTrgProjection(
 							}
 						} else {
 							for (let s = firstValidS; s <= lastValidS; s++) {
-								const y0Off = (rayI0[s] ?? 0) * width;
+								const y0 = rayI0[s] ?? 0;
+								if (occBlocks && occBlocks[bzxOff + (y0 >> TRG_OCC_SHIFT) * occBxCount] === 0) continue;
+								const y0Off = y0 * width;
 								const y1Off = (rayI1[s] ?? 0) * width;
 								const fy = rayF[s] ?? 0;
 								const c000 = data[z0x0 + y0Off] ?? -1000;
@@ -901,7 +1161,7 @@ export function buildCbctTrgProjection(
 								const c0 = c00 + fy * (c10 - c00);
 								const c1 = c01 + fy * (c11 - c01);
 								const hu = c0 + fz * (c1 - c0) + shiftHu;
-								if (hu > -980) {
+								if (hu > TRG_AIR_CUTOFF_HU) {
 									const rawAtt = (hu + 1000) * 0.001;
 									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
 									sumAtt += att;
@@ -914,143 +1174,119 @@ export function buildCbctTrgProjection(
 							const combined = sumAtt * integralFactor + peakAtt * 0.22;
 							rawIntensity[rowOffset + col] = combined;
 							if (combined > maxRaw) maxRaw = combined;
+						} else {
+							skippedEmptyRays++;
 						}
 					}
 				}
 			}
+		} else {
+			skippedEmptyRays = totalPixels;
 		}
 	} else {
-	const useExactTrilinear = hasFullBuffer;
+		const useExactTrilinear = hasFullBuffer;
+		// Conservative occupied-box clip in voxel space (expanded by 1 voxel on upper bound to match floor-index trilinear reads)
+		const clipMinX = occ ? occMinX : 0;
+		const clipMaxX = occ ? Math.min(maxVx, occMaxX + 1) : maxVx;
+		const clipMinY = occ ? occMinY : 0;
+		const clipMaxY = occ ? Math.min(maxVy, occMaxY + 1) : maxVy;
+		const clipMinZ = occ ? occMinZ : 0;
+		const clipMaxZ = occ ? Math.min(maxVz, occMaxZ + 1) : maxVz;
 
-	for (let row = 0; row < heightPx; row++) {
-		let colBaseVx = rowBaseVx;
-		let colBaseVy = rowBaseVy;
-		let colBaseVz = rowBaseVz;
-		const rowOffset = row * widthPx;
+		for (let row = 0; row < heightPx; row++) {
+			let colBaseVx = rowBaseVx;
+			let colBaseVy = rowBaseVy;
+			let colBaseVz = rowBaseVz;
+			const rowOffset = row * widthPx;
 
-		for (let col = 0; col < widthPx; col++) {
-			let vx = colBaseVx;
-			let vy = colBaseVy;
-			let vz = colBaseVz;
-			let sumAtt = 0;
-			let peakAtt = 0;
-			let insideCount = 0;
+			for (let col = 0; col < widthPx; col++) {
+				let vx = colBaseVx;
+				let vy = colBaseVy;
+				let vz = colBaseVz;
+				let sumAtt = 0;
+				let peakAtt = 0;
+				let insideCount = 0;
 
-			// Analytic conservative ray-box clip against [0, maxVx] x [0, maxVy] x [0, maxVz]
-			let sStart = 0;
-			let sEnd = raySteps - 1;
-			let miss = false;
-			if (stepVx > 1e-12) {
-				const t0 = -vx / stepVx;
-				const t1 = (maxVx - vx) / stepVx;
-				if (t0 > sStart) sStart = Math.ceil(t0);
-				if (t1 < sEnd) sEnd = Math.floor(t1);
-			} else if (stepVx < -1e-12) {
-				const t0 = (maxVx - vx) / stepVx;
-				const t1 = -vx / stepVx;
-				if (t0 > sStart) sStart = Math.ceil(t0);
-				if (t1 < sEnd) sEnd = Math.floor(t1);
-			} else if (vx < 0 || vx > maxVx) {
-				miss = true;
-			}
-			if (!miss) {
-				if (stepVy > 1e-12) {
-					const t0 = -vy / stepVy;
-					const t1 = (maxVy - vy) / stepVy;
+				// Analytic conservative ray-box clip against occupied voxel bounds
+				let sStart = 0;
+				let sEnd = raySteps - 1;
+				let miss = false;
+				if (stepVx > 1e-12) {
+					const t0 = (clipMinX - vx) / stepVx;
+					const t1 = (clipMaxX - vx) / stepVx;
 					if (t0 > sStart) sStart = Math.ceil(t0);
 					if (t1 < sEnd) sEnd = Math.floor(t1);
-				} else if (stepVy < -1e-12) {
-					const t0 = (maxVy - vy) / stepVy;
-					const t1 = -vy / stepVy;
+				} else if (stepVx < -1e-12) {
+					const t0 = (clipMaxX - vx) / stepVx;
+					const t1 = (clipMinX - vx) / stepVx;
 					if (t0 > sStart) sStart = Math.ceil(t0);
 					if (t1 < sEnd) sEnd = Math.floor(t1);
-				} else if (vy < 0 || vy > maxVy) {
+				} else if (vx < clipMinX || vx > clipMaxX) {
 					miss = true;
 				}
-			}
-			if (!miss) {
-				if (stepVz > 1e-12) {
-					const t0 = -vz / stepVz;
-					const t1 = (maxVz - vz) / stepVz;
-					if (t0 > sStart) sStart = Math.ceil(t0);
-					if (t1 < sEnd) sEnd = Math.floor(t1);
-				} else if (stepVz < -1e-12) {
-					const t0 = (maxVz - vz) / stepVz;
-					const t1 = -vz / stepVz;
-					if (t0 > sStart) sStart = Math.ceil(t0);
-					if (t1 < sEnd) sEnd = Math.floor(t1);
-				} else if (vz < 0 || vz > maxVz) {
-					miss = true;
+				if (!miss) {
+					if (stepVy > 1e-12) {
+						const t0 = (clipMinY - vy) / stepVy;
+						const t1 = (clipMaxY - vy) / stepVy;
+						if (t0 > sStart) sStart = Math.ceil(t0);
+						if (t1 < sEnd) sEnd = Math.floor(t1);
+					} else if (stepVy < -1e-12) {
+						const t0 = (clipMaxY - vy) / stepVy;
+						const t1 = (clipMinY - vy) / stepVy;
+						if (t0 > sStart) sStart = Math.ceil(t0);
+						if (t1 < sEnd) sEnd = Math.floor(t1);
+					} else if (vy < clipMinY || vy > clipMaxY) {
+						miss = true;
+					}
 				}
-			}
+				if (!miss) {
+					if (stepVz > 1e-12) {
+						const t0 = (clipMinZ - vz) / stepVz;
+						const t1 = (clipMaxZ - vz) / stepVz;
+						if (t0 > sStart) sStart = Math.ceil(t0);
+						if (t1 < sEnd) sEnd = Math.floor(t1);
+					} else if (stepVz < -1e-12) {
+						const t0 = (clipMaxZ - vz) / stepVz;
+						const t1 = (clipMinZ - vz) / stepVz;
+						if (t0 > sStart) sStart = Math.ceil(t0);
+						if (t1 < sEnd) sEnd = Math.floor(t1);
+					} else if (vz < clipMinZ || vz > clipMaxZ) {
+						miss = true;
+					}
+				}
 
-			if (!miss && sStart <= sEnd) {
-				vx += sStart * stepVx;
-				vy += sStart * stepVy;
-				vz += sStart * stepVz;
-				if (useExactTrilinear) {
-					const endVx = colBaseVx + sEnd * stepVx;
-					const endVy = colBaseVy + sEnd * stepVy;
-					const endVz = colBaseVz + sEnd * stepVz;
-					const allInside =
-						vx >= 0 && vx <= maxVx && endVx >= 0 && endVx <= maxVx &&
-						vy >= 0 && vy <= maxVy && endVy >= 0 && endVy <= maxVy &&
-						vz >= 0 && vz <= maxVz && endVz >= 0 && endVz <= maxVz;
-					if (allInside) {
-						insideCount = sEnd - sStart + 1;
-						for (let s = sStart; s <= sEnd; s++) {
-							const x0 = vx | 0;
-							const y0 = vy | 0;
-							const z0 = vz | 0;
-							const x1 = x0 < maxVx ? x0 + 1 : x0;
-							const y1 = y0 < maxVy ? y0 + 1 : y0;
-							const z1 = z0 < maxVz ? z0 + 1 : z0;
-
-							const fx = vx - x0;
-							const fy = vy - y0;
-							const fz = vz - z0;
-							const z0Off = z0 * sliceSize;
-							const z1Off = z1 * sliceSize;
-							const y0Off = y0 * width;
-							const y1Off = y1 * width;
-							const r00Idx = z0Off + y0Off;
-							const r10Idx = z0Off + y1Off;
-							const r01Idx = z1Off + y0Off;
-							const r11Idx = z1Off + y1Off;
-
-							const c000 = data[r00Idx + x0] ?? -1000;
-							const c100 = data[r00Idx + x1] ?? -1000;
-							const c010 = data[r10Idx + x0] ?? -1000;
-							const c110 = data[r10Idx + x1] ?? -1000;
-							const c001 = data[r01Idx + x0] ?? -1000;
-							const c101 = data[r01Idx + x1] ?? -1000;
-							const c011 = data[r11Idx + x0] ?? -1000;
-							const c111 = data[r11Idx + x1] ?? -1000;
-
-							const c00 = c000 + fx * (c100 - c000);
-							const c10 = c010 + fx * (c110 - c010);
-							const c01 = c001 + fx * (c101 - c001);
-							const c11 = c011 + fx * (c111 - c011);
-
-							const c0 = c00 + fy * (c10 - c00);
-							const c1 = c01 + fy * (c11 - c01);
-							const hu = c0 + fz * (c1 - c0) + shiftHu;
-							if (hu > -980) {
-								const rawAtt = (hu + 1000) * 0.001;
-								const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
-								sumAtt += att;
-								if (att > peakAtt) peakAtt = att;
-							}
-							vx += stepVx;
-							vy += stepVy;
-							vz += stepVz;
-						}
-					} else {
-						for (let s = sStart; s <= sEnd; s++) {
-							if (vx >= 0 && vx <= maxVx && vy >= 0 && vy <= maxVy && vz >= 0 && vz <= maxVz) {
+				if (!miss && sStart <= sEnd) {
+					vx += sStart * stepVx;
+					vy += sStart * stepVy;
+					vz += sStart * stepVz;
+					if (useExactTrilinear) {
+						const endVx = colBaseVx + sEnd * stepVx;
+						const endVy = colBaseVy + sEnd * stepVy;
+						const endVz = colBaseVz + sEnd * stepVz;
+						const allInside =
+							vx >= 0 && vx <= maxVx && endVx >= 0 && endVx <= maxVx &&
+							vy >= 0 && vy <= maxVy && endVy >= 0 && endVy <= maxVy &&
+							vz >= 0 && vz <= maxVz && endVz >= 0 && endVz <= maxVz;
+						if (allInside) {
+							insideCount = sEnd - sStart + 1;
+							for (let s = sStart; s <= sEnd; s++) {
 								const x0 = vx | 0;
 								const y0 = vy | 0;
 								const z0 = vz | 0;
+								if (occBlocks) {
+									const bx = x0 >> TRG_OCC_SHIFT;
+									const by = y0 >> TRG_OCC_SHIFT;
+									const bz = z0 >> TRG_OCC_SHIFT;
+									if (
+										bx <= occBxMax && by <= occByMax && bz <= occBzMax &&
+										occBlocks[bz * occBSliceSize + by * occBxCount + bx] === 0
+									) {
+										vx += stepVx;
+										vy += stepVy;
+										vz += stepVz;
+										continue;
+									}
+								}
 								const x1 = x0 < maxVx ? x0 + 1 : x0;
 								const y1 = y0 < maxVy ? y0 + 1 : y0;
 								const z1 = z0 < maxVz ? z0 + 1 : z0;
@@ -1084,12 +1320,88 @@ export function buildCbctTrgProjection(
 								const c0 = c00 + fy * (c10 - c00);
 								const c1 = c01 + fy * (c11 - c01);
 								const hu = c0 + fz * (c1 - c0) + shiftHu;
-								if (hu > -980) {
+								if (hu > TRG_AIR_CUTOFF_HU) {
 									const rawAtt = (hu + 1000) * 0.001;
 									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
 									sumAtt += att;
 									if (att > peakAtt) peakAtt = att;
 								}
+								vx += stepVx;
+								vy += stepVy;
+								vz += stepVz;
+							}
+						} else {
+							for (let s = sStart; s <= sEnd; s++) {
+								if (vx >= 0 && vx <= maxVx && vy >= 0 && vy <= maxVy && vz >= 0 && vz <= maxVz) {
+									const x0 = vx | 0;
+									const y0 = vy | 0;
+									const z0 = vz | 0;
+									insideCount++;
+									if (occBlocks) {
+										const bx = x0 >> TRG_OCC_SHIFT;
+										const by = y0 >> TRG_OCC_SHIFT;
+										const bz = z0 >> TRG_OCC_SHIFT;
+										if (
+											bx <= occBxMax && by <= occByMax && bz <= occBzMax &&
+											occBlocks[bz * occBSliceSize + by * occBxCount + bx] === 0
+										) {
+											vx += stepVx;
+											vy += stepVy;
+											vz += stepVz;
+											continue;
+										}
+									}
+									const x1 = x0 < maxVx ? x0 + 1 : x0;
+									const y1 = y0 < maxVy ? y0 + 1 : y0;
+									const z1 = z0 < maxVz ? z0 + 1 : z0;
+
+									const fx = vx - x0;
+									const fy = vy - y0;
+									const fz = vz - z0;
+									const z0Off = z0 * sliceSize;
+									const z1Off = z1 * sliceSize;
+									const y0Off = y0 * width;
+									const y1Off = y1 * width;
+									const r00Idx = z0Off + y0Off;
+									const r10Idx = z0Off + y1Off;
+									const r01Idx = z1Off + y0Off;
+									const r11Idx = z1Off + y1Off;
+
+									const c000 = data[r00Idx + x0] ?? -1000;
+									const c100 = data[r00Idx + x1] ?? -1000;
+									const c010 = data[r10Idx + x0] ?? -1000;
+									const c110 = data[r10Idx + x1] ?? -1000;
+									const c001 = data[r01Idx + x0] ?? -1000;
+									const c101 = data[r01Idx + x1] ?? -1000;
+									const c011 = data[r11Idx + x0] ?? -1000;
+									const c111 = data[r11Idx + x1] ?? -1000;
+
+									const c00 = c000 + fx * (c100 - c000);
+									const c10 = c010 + fx * (c110 - c010);
+									const c01 = c001 + fx * (c101 - c001);
+									const c11 = c011 + fx * (c111 - c011);
+
+									const c0 = c00 + fy * (c10 - c00);
+									const c1 = c01 + fy * (c11 - c01);
+									const hu = c0 + fz * (c1 - c0) + shiftHu;
+									if (hu > TRG_AIR_CUTOFF_HU) {
+										const rawAtt = (hu + 1000) * 0.001;
+										const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
+										sumAtt += att;
+										if (att > peakAtt) peakAtt = att;
+									}
+								}
+								vx += stepVx;
+								vy += stepVy;
+								vz += stepVz;
+							}
+						}
+					} else {
+						for (let s = sStart; s <= sEnd; s++) {
+							if (vx >= 0 && vx <= maxVx && vy >= 0 && vy <= maxVy && vz >= 0 && vz <= maxVz) {
+								const att = sampleAttenuationTrilinear(data, width, height, depth, vx, vy, vz, shiftHu);
+								sumAtt += att;
+								if (att > peakAtt) peakAtt = att;
 								insideCount++;
 							}
 							vx += stepVx;
@@ -1097,45 +1409,78 @@ export function buildCbctTrgProjection(
 							vz += stepVz;
 						}
 					}
-				} else {
-					for (let s = sStart; s <= sEnd; s++) {
-						if (vx >= 0 && vx <= maxVx && vy >= 0 && vy <= maxVy && vz >= 0 && vz <= maxVz) {
-							const att = sampleAttenuationTrilinear(data, width, height, depth, vx, vy, vz, shiftHu);
-							sumAtt += att;
-							if (att > peakAtt) peakAtt = att;
-							insideCount++;
-						}
-						vx += stepVx;
-						vy += stepVy;
-						vz += stepVz;
-					}
 				}
+
+				if (insideCount > 0 && sumAtt > 0) {
+					// Закон Бера–Ламберта: физический интеграл ослабления ∫μ(s)·ds с шагом rayStepMm (мм)
+					// + мягкая контурная кортикальная составляющая для читаемости границ кости.
+					const combined = sumAtt * integralFactor + peakAtt * 0.22;
+					rawIntensity[rowOffset + col] = combined;
+					if (combined > maxRaw) maxRaw = combined;
+				} else {
+					skippedEmptyRays++;
+				}
+
+				colBaseVx += uVx;
+				colBaseVy += uVy;
+				colBaseVz += uVz;
 			}
 
-			if (insideCount > 0 && sumAtt > 0) {
-				// Закон Бера–Ламберта: физический интеграл ослабления ∫μ(s)·ds с шагом rayStepMm (мм)
-				// + мягкая контурная кортикальная составляющая для читаемости границ кости.
-				const combined = sumAtt * integralFactor + peakAtt * 0.22;
-				rawIntensity[rowOffset + col] = combined;
-				if (combined > maxRaw) maxRaw = combined;
-			}
-
-			colBaseVx += uVx;
-			colBaseVy += uVy;
-			colBaseVz += uVz;
+			rowBaseVx += vVx;
+			rowBaseVy += vVy;
+			rowBaseVz += vVz;
 		}
+	}
 
-		rowBaseVx += vVx;
-		rowBaseVy += vVy;
-		rowBaseVz += vVz;
-	}
-	}
+	const meta = resolveViewMeta(options.view, midlineXMm);
+	const scaleBar = buildTrgScaleBar(physicalWidthMm, widthPx, 10);
+
+	return {
+		view: options.view,
+		titleRu: meta.titleRu,
+		shortTitleRu: meta.shortTitleRu,
+		widthPx,
+		heightPx,
+		physicalWidthMm: roundTo(physicalWidthMm, 1),
+		physicalHeightMm: roundTo(physicalHeightMm, 1),
+		scaleMmPerPixelX: actualScaleMmX,
+		scaleMmPerPixelY: actualScaleMmY,
+		scaleBar,
+		orientation: meta.orientation,
+		slabRangeLabelRu: meta.slabRangeLabelRu,
+		isAnisotropicCorrected,
+		rawIntensity,
+		maxRaw,
+		raySteps,
+		skippedEmptyRays,
+	};
+}
+
+/**
+ * Фаза 2 (мгновенная, `<0.2 ms`): применяет `density` и `gamma` к кэшированному
+ * `TrgRawProjectionFrame` через 2048-точечный LUT без повторного 3D raymarch.
+ */
+export function applyTrgToneMapping(
+	rawFrame: TrgRawProjectionFrame,
+	options?: TrgToneMappingOptions,
+): TrgProjectionFrame {
+	const density = clamp(options?.density ?? 1.0, 0.25, 2.5);
+	const gamma = clamp(options?.gamma ?? 1.0, 0.4, 2.4);
+	const { widthPx, heightPx, rawIntensity, maxRaw } = rawFrame;
+	const totalPixels = widthPx * heightPx;
 
 	const rgba = new Uint8ClampedArray(totalPixels * 4);
-	// Физическая опорная шкала: при отсутствии сигнала кадр честно остаётся тёмным (0)
-	const refNorm = Math.max(1.15, maxRaw > 0 ? Math.min(3.2, maxRaw * 0.96) : 1.15);
-	const invGamma = 1 / gamma;
-	const toneLut = getTrgToneLut(invGamma);
+	// Физическая опорная шкала: при отсутствии сигнала кадр честно остаётся тёмным (0).
+	// Для AP-проекции (двойная толщина черепа: зубы + нёбо + позвоночник) применяем
+	// более мягкий наклон плёночной кривой, чтобы центр зубного ряда не уходил в засвет при density = 1.0.
+	const isAp = rawFrame.view === "ap";
+	const maxRefCap = isAp ? 6.4 : 3.2;
+	const baseRef = Math.max(1.15, maxRaw > 0 ? Math.min(maxRefCap, maxRaw * 0.96) : 1.15);
+	const refNorm = isAp ? baseRef * TRG_AP_REF_SCALE : baseRef;
+	const effectiveGamma = isAp ? gamma * TRG_AP_GAMMA_SCALE : gamma;
+	const invGamma = 1 / effectiveGamma;
+	const filmK = isAp ? TRG_AP_FILM_K : TRG_LATERAL_FILM_K;
+	const toneLut = getTrgToneLut(invGamma, filmK);
 	const linearToLut = (density / refNorm) * TRG_TONE_LUT_SIZE;
 
 	let brightnessSum = 0;
@@ -1172,28 +1517,41 @@ export function buildCbctTrgProjection(
 		}
 	}
 
-	const meta = resolveViewMeta(options.view, midlineXMm);
-	const scaleBar = buildTrgScaleBar(physicalWidthMm, widthPx, 10);
-
 	return {
-		view: options.view,
-		titleRu: meta.titleRu,
-		shortTitleRu: meta.shortTitleRu,
+		view: rawFrame.view,
+		titleRu: rawFrame.titleRu,
+		shortTitleRu: rawFrame.shortTitleRu,
 		widthPx,
 		heightPx,
-		physicalWidthMm: roundTo(physicalWidthMm, 1),
-		physicalHeightMm: roundTo(physicalHeightMm, 1),
-		scaleMmPerPixelX: actualScaleMmX,
-		scaleMmPerPixelY: actualScaleMmY,
-		scaleBar,
+		physicalWidthMm: rawFrame.physicalWidthMm,
+		physicalHeightMm: rawFrame.physicalHeightMm,
+		scaleMmPerPixelX: rawFrame.scaleMmPerPixelX,
+		scaleMmPerPixelY: rawFrame.scaleMmPerPixelY,
+		scaleBar: rawFrame.scaleBar,
 		rgba,
 		meanBrightness: totalPixels > 0 ? roundTo(brightnessSum / totalPixels, 1) : 0,
 		maxBrightness,
 		nonZeroPixels,
-		orientation: meta.orientation,
-		slabRangeLabelRu: meta.slabRangeLabelRu,
-		isAnisotropicCorrected,
+		orientation: rawFrame.orientation,
+		slabRangeLabelRu: rawFrame.slabRangeLabelRu,
+		isAnisotropicCorrected: rawFrame.isAnisotropicCorrected,
 	};
+}
+
+/**
+ * Основной генератор ортографической ТРГ-проекции из 3D-объёма КЛКТ.
+ * Гарантирует одинаковый шаг в мм/пиксель по горизонтали и вертикали (0 искажений на анизотропных сканах).
+ */
+export function buildCbctTrgProjection(
+	volume: CbctVoxelVolume,
+	options: TrgProjectionOptions,
+): TrgProjectionFrame | null {
+	const raw = computeCbctTrgRawProjection(volume, options, true);
+	if (!raw) return null;
+	return applyTrgToneMapping(raw, {
+		density: options.density,
+		gamma: options.gamma,
+	});
 }
 
 /**

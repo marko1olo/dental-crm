@@ -15,10 +15,13 @@ import { CbctMprGridMobileNav } from "../../viewportsGrid/CbctMprGridMobileNav";
 import { CbctHotkeysStatusBar } from "../../../CbctHotkeysStatusBar";
 import {
 	alignTrgHeadMidline,
+	applyTrgToneMapping,
 	buildCbctTrgProjection,
+	buildCbctTrgRawProjection,
 	buildTrgScaleBar,
 	computeTrgAutoDensity,
 	evaluateTrgFov,
+	releaseTrgScratchBuffers,
 } from "../cbctTrgProjection";
 import { buildTrgPrintReportHtml, printTrgReportA4 } from "../cbctTrgPrintReport";
 import { CbctTrgFromCtWorkspace } from "../CbctTrgFromCtWorkspace";
@@ -498,6 +501,96 @@ describe("CBCT TRG from CT — real orthographic projections & midline alignment
 				midlineXMm: alignment.midlineXMm,
 			});
 			assert.ok(auto.density >= 0.45 && auto.density <= 2.2);
+
+			// AP exposure must preserve dynamic range in dental arch without blown-out saturation
+			const apFull = buildCbctTrgProjection(volume, {
+				view: "ap",
+				midlineXMm: alignment.midlineXMm,
+				yawDeg: alignment.yawDeg,
+				rollDeg: alignment.rollDeg,
+				density: 1.0,
+				gamma: 1.0,
+			});
+			assert.ok(apFull);
+			const tissueVals: number[] = [];
+			let saturated = 0;
+			for (let i = 0; i < apFull.rgba.length; i += 4) {
+				const v = apFull.rgba[i] ?? 0;
+				if (v > 8) {
+					tissueVals.push(v);
+					if (v >= 250) saturated++;
+				}
+			}
+			tissueVals.sort((a, b) => a - b);
+			const p50 = tissueVals[Math.floor(tissueVals.length * 0.5)] ?? 0;
+			const p90 = tissueVals[Math.floor(tissueVals.length * 0.9)] ?? 0;
+			const satPct = (100 * saturated) / Math.max(1, tissueVals.length);
+			assert.ok(satPct < 0.5, `Expected AP saturated (>=250) < 0.5%, got ${satPct.toFixed(2)}%`);
+			assert.ok(p90 - p50 >= 25, `Expected AP bone/teeth contrast p90-p50 >= 25, got ${p90 - p50} (p50=${p50}, p90=${p90})`);
 		},
 	);
+
+	it("10. Two-phase raw projection + LUT tone mapping matches buildCbctTrgProjection 1:1 and supports ESS", () => {
+		const vol = createEmptyVolume(64, 64, 48, { x: 0.8, y: 0.8, z: 0.8 });
+		fillBoxHU(vol, [-14, 14], [-14, 14], [-8, 8], 1250);
+
+		for (const view of ["right", "left", "ap"] as const) {
+			for (const angles of [
+				{ tiltDeg: 0, yawDeg: 0, rollDeg: 0 },
+				{ tiltDeg: 9.5, yawDeg: -5, rollDeg: 4 },
+			]) {
+				const raw = buildCbctTrgRawProjection(vol, {
+					view,
+					midlineXMm: 0,
+					maxOutputDim: 96,
+					...angles,
+				});
+				assert.ok(raw);
+				assert.ok(raw.maxRaw > 0);
+				assert.ok(raw.skippedEmptyRays > 0, `Expected ESS to skip empty air rays for ${view}`);
+
+				const rawSnapshot = new Float32Array(raw.rawIntensity);
+				const mapped = applyTrgToneMapping(raw, { density: 1.35, gamma: 1.2 });
+				const full = buildCbctTrgProjection(vol, {
+					view,
+					midlineXMm: 0,
+					maxOutputDim: 96,
+					density: 1.35,
+					gamma: 1.2,
+					...angles,
+				});
+				assert.ok(full);
+				assert.deepEqual(mapped.rgba, full.rgba, `1:1 parity mismatch for ${view} ${JSON.stringify(angles)}`);
+				assert.equal(mapped.meanBrightness, full.meanBrightness);
+				assert.equal(mapped.maxBrightness, full.maxBrightness);
+				assert.equal(mapped.nonZeroPixels, full.nonZeroPixels);
+
+				// Changing density/gamma must not mutate cached rawIntensity
+				const darker = applyTrgToneMapping(raw, { density: 0.55, gamma: 0.8 });
+				assert.deepEqual(raw.rawIntensity, rawSnapshot);
+				assert.ok(mapped.meanBrightness > darker.meanBrightness);
+			}
+		}
+
+		// Two simultaneous raw projections own independent buffers (safe for React useMemo caching)
+		const rRaw = buildCbctTrgRawProjection(vol, { view: "right", maxOutputDim: 64 });
+		const lRaw = buildCbctTrgRawProjection(vol, { view: "left", maxOutputDim: 64 });
+		assert.ok(rRaw && lRaw);
+		assert.notEqual(rRaw.rawIntensity.buffer, lRaw.rawIntensity.buffer);
+
+		// Pure-air volume skips every ray cleanly via occupancy cache
+		const airVol = createEmptyVolume(32, 32, 24, { x: 1, y: 1, z: 1 });
+		const airRaw = buildCbctTrgRawProjection(airVol, { view: "right", maxOutputDim: 48 });
+		assert.ok(airRaw);
+		assert.equal(airRaw.maxRaw, 0);
+		assert.equal(airRaw.skippedEmptyRays, airRaw.widthPx * airRaw.heightPx);
+		const airFrame = applyTrgToneMapping(airRaw, { density: 2.0, gamma: 0.6 });
+		assert.equal(airFrame.nonZeroPixels, 0);
+		assert.equal(airFrame.meanBrightness, 0);
+
+		releaseTrgScratchBuffers();
+		const rRawAfter = buildCbctTrgRawProjection(vol, { view: "right", maxOutputDim: 64 });
+		assert.ok(rRawAfter);
+		assert.deepEqual(rRawAfter.rawIntensity, rRaw.rawIntensity);
+	});
 });

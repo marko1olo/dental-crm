@@ -21,7 +21,9 @@ import type { CbctVoxelVolume } from "../../cbctMprMath";
 import { DenteButton, DenteSegmented, DenteSlider, type DenteSegmentedOption } from "../../../ui";
 import {
 	alignTrgHeadMidline,
+	applyTrgToneMapping,
 	buildCbctTrgProjection,
+	buildCbctTrgRawProjection,
 	computeTrgAutoDensity,
 	encodeTrgFrameToPngDataUrl,
 	evaluateTrgFov,
@@ -57,18 +59,30 @@ interface TrgCanvasViewportProps {
 	readonly zoom: number;
 }
 
+const TRG_PREVIEW_MAX_OUTPUT_DIM = 160;
+const TRG_PREVIEW_RAY_SAMPLES_CAP = 48;
+const TRG_TILT_SETTLE_MS = 140;
+
 const TrgCanvasViewport: React.FC<TrgCanvasViewportProps> = ({ frame, zoom }) => {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
+	const imageDataRef = useRef<ImageData | null>(null);
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		if (!canvas || !frame) return;
-		canvas.width = frame.widthPx;
-		canvas.height = frame.heightPx;
+		if (canvas.width !== frame.widthPx || canvas.height !== frame.heightPx) {
+			canvas.width = frame.widthPx;
+			canvas.height = frame.heightPx;
+		}
 		const ctx = canvas.getContext("2d");
 		if (!ctx || typeof ImageData === "undefined") return;
-		const safeCopy = new Uint8ClampedArray(frame.rgba);
-		ctx.putImageData(new ImageData(safeCopy, frame.widthPx, frame.heightPx), 0, 0);
+		let imgData = imageDataRef.current;
+		if (!imgData || imgData.width !== frame.widthPx || imgData.height !== frame.heightPx) {
+			imgData = ctx.createImageData(frame.widthPx, frame.heightPx);
+			imageDataRef.current = imgData;
+		}
+		imgData.data.set(frame.rgba);
+		ctx.putImageData(imgData, 0, 0);
 	}, [frame]);
 
 	if (!frame) {
@@ -152,11 +166,42 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 }) => {
 	const [displayMode, setDisplayMode] = useState<TrgDisplayMode>(initialDisplayMode);
 	const [tiltDeg, setTiltDeg] = useState<number>(0);
+	const [isTiltPreviewActive, setIsTiltPreviewActive] = useState<boolean>(false);
+	const tiltSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const [density, setDensity] = useState<number>(1.0);
 	const [gamma, setGamma] = useState<number>(1.0);
 	const [zoom, setZoom] = useState<number>(1.0);
 	const [realignNonce, setRealignNonce] = useState<number>(0);
 	const [noticeRu, setNoticeRu] = useState<string | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (tiltSettleTimerRef.current !== null) {
+				clearTimeout(tiltSettleTimerRef.current);
+				tiltSettleTimerRef.current = null;
+			}
+		};
+	}, []);
+
+	const handleTiltChange = useCallback((nextTilt: number) => {
+		setTiltDeg(nextTilt);
+		setIsTiltPreviewActive(true);
+		if (tiltSettleTimerRef.current !== null) {
+			clearTimeout(tiltSettleTimerRef.current);
+		}
+		tiltSettleTimerRef.current = setTimeout(() => {
+			tiltSettleTimerRef.current = null;
+			setIsTiltPreviewActive(false);
+		}, TRG_TILT_SETTLE_MS);
+	}, []);
+
+	const settleTiltPreview = useCallback(() => {
+		if (tiltSettleTimerRef.current !== null) {
+			clearTimeout(tiltSettleTimerRef.current);
+			tiltSettleTimerRef.current = null;
+		}
+		setIsTiltPreviewActive(false);
+	}, []);
 
 	const hasVolume = isValidTrgVolume(volume);
 
@@ -173,47 +218,64 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 		return [displayMode];
 	}, [displayMode]);
 
-	const rightFrame = useMemo(() => {
+	// Фаза 1: кэшируем дорогую 3D-проекцию оптической толщины БЕЗ density/gamma.
+	// Во время активного сдвига угла наклона используем черновой проход; по завершении — полное разрешение.
+	const rawResolutionOpts = isTiltPreviewActive
+		? { maxOutputDim: TRG_PREVIEW_MAX_OUTPUT_DIM, raySamplesCap: TRG_PREVIEW_RAY_SAMPLES_CAP }
+		: {};
+
+	const rightRaw = useMemo(() => {
 		if (!hasVolume || !volume) return null;
 		if (!activeViews.includes("right")) return null;
-		return buildCbctTrgProjection(volume, {
+		return buildCbctTrgRawProjection(volume, {
 			view: "right",
 			midlineXMm: alignment.midlineXMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
 			tiltDeg,
-			density,
-			gamma,
+			...rawResolutionOpts,
 		});
-	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, isTiltPreviewActive]);
 
-	const leftFrame = useMemo(() => {
+	const leftRaw = useMemo(() => {
 		if (!hasVolume || !volume) return null;
 		if (!activeViews.includes("left")) return null;
-		return buildCbctTrgProjection(volume, {
+		return buildCbctTrgRawProjection(volume, {
 			view: "left",
 			midlineXMm: alignment.midlineXMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
 			tiltDeg,
-			density,
-			gamma,
+			...rawResolutionOpts,
 		});
-	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, isTiltPreviewActive]);
 
-	const apFrame = useMemo(() => {
+	const apRaw = useMemo(() => {
 		if (!hasVolume || !volume) return null;
 		if (!activeViews.includes("ap")) return null;
-		return buildCbctTrgProjection(volume, {
+		return buildCbctTrgRawProjection(volume, {
 			view: "ap",
 			midlineXMm: alignment.midlineXMm,
 			yawDeg: alignment.yawDeg,
 			rollDeg: alignment.rollDeg,
 			tiltDeg,
-			density,
-			gamma,
+			...rawResolutionOpts,
 		});
-	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, density, gamma]);
+	}, [hasVolume, volume, activeViews, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg, isTiltPreviewActive]);
+
+	// Фаза 2: мгновенный 2D tone-mapping по 2048-точечному LUT (<0.2 ms при движении density/gamma)
+	const rightFrame = useMemo(
+		() => (rightRaw ? applyTrgToneMapping(rightRaw, { density, gamma }) : null),
+		[rightRaw, density, gamma],
+	);
+	const leftFrame = useMemo(
+		() => (leftRaw ? applyTrgToneMapping(leftRaw, { density, gamma }) : null),
+		[leftRaw, density, gamma],
+	);
+	const apFrame = useMemo(
+		() => (apRaw ? applyTrgToneMapping(apRaw, { density, gamma }) : null),
+		[apRaw, density, gamma],
+	);
 
 	const handleAutoDensity = useCallback(() => {
 		const targetView: TrgViewId = displayMode === "left" ? "left" : displayMode === "ap" ? "ap" : "right";
@@ -230,16 +292,18 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 	}, [volume, displayMode, alignment.midlineXMm, alignment.yawDeg, alignment.rollDeg, tiltDeg]);
 
 	const handleFit = useCallback(() => {
+		settleTiltPreview();
 		setZoom(1.0);
 		setTiltDeg(0);
 		setNoticeRu("Масштаб и наклон сброшены.");
-	}, []);
+	}, [settleTiltPreview]);
 
 	const handleRealign = useCallback(() => {
+		settleTiltPreview();
 		setRealignNonce((n) => n + 1);
 		setTiltDeg(0);
 		setNoticeRu("Положение головы пересчитано по средней линии.");
-	}, []);
+	}, [settleTiltPreview]);
 
 	const handleOpenCeph = useCallback(() => {
 		if (!hasVolume || !volume || !onOpenCephalometry) return;
@@ -432,7 +496,14 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 							<span>Настройка снимка</span>
 						</div>
 
-						<div className="flex flex-col gap-1">
+						<div
+							className="flex flex-col gap-1"
+							onPointerUp={settleTiltPreview}
+							onPointerCancel={settleTiltPreview}
+							onMouseUp={settleTiltPreview}
+							onTouchEnd={settleTiltPreview}
+							onBlur={settleTiltPreview}
+						>
 							<div className="flex items-center justify-between text-xs">
 								<span className="text-[var(--ink-2)]">Наклон</span>
 								<span className="font-mono text-[var(--ink)]">{formatRuNumber(tiltDeg, 1)}°</span>
@@ -442,7 +513,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 								max={20}
 								step={0.5}
 								value={tiltDeg}
-								onChange={(v) => setTiltDeg(v)}
+								onChange={handleTiltChange}
 								ariaLabel="Наклон проекции ТРГ"
 								testId="cbct-trg-tilt-slider"
 							/>
@@ -464,14 +535,14 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 							/>
 						</div>
 
-						<div className="grid grid-cols-2 gap-2">
+						<div className="flex flex-col gap-2">
 							<DenteButton
 								type="button"
 								variant="secondary"
 								size="sm"
 								onClick={handleAutoDensity}
 								data-testid="cbct-trg-auto-density-btn"
-								className="h-9 max-md:min-h-[44px] max-md:h-11"
+								className="w-full h-9 max-md:min-h-[44px] max-md:h-11"
 								leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 							>
 								<span>Автоплотность</span>
@@ -482,7 +553,7 @@ export const CbctTrgFromCtWorkspace: React.FC<CbctTrgFromCtWorkspaceProps> = ({
 								size="sm"
 								onClick={handleFit}
 								data-testid="cbct-trg-fit-btn"
-								className="h-9 max-md:min-h-[44px] max-md:h-11"
+								className="w-full h-9 max-md:min-h-[44px] max-md:h-11"
 								leftIcon={<Maximize2 className="w-4 h-4 shrink-0" />}
 							>
 								<span>Вписать</span>

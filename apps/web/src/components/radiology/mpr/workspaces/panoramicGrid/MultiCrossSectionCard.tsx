@@ -13,6 +13,7 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 	onClick,
 }) => {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
+	const imageDataRef = useRef<ImageData | null>(null);
 	const { slice, isCenter, labelMm } = item;
 
 	useEffect(() => {
@@ -28,7 +29,13 @@ export const MultiCrossSectionCard: React.FC<MultiCrossSectionCardProps> = ({
 			canvas.height = height;
 		}
 
-		const imgData = new ImageData(new Uint8ClampedArray(slice.pixelData), width, height);
+		let imgData = imageDataRef.current;
+		if (!imgData || imgData.width !== width || imgData.height !== height) {
+			imgData = ctx.createImageData(width, height);
+			imageDataRef.current = imgData;
+		}
+		if (slice.pixelData.length !== imgData.data.length) return;
+		imgData.data.set(slice.pixelData);
 		ctx.putImageData(imgData, 0, 0);
 
 		// Millimeter scale ruler on right edge (1 mm / 5 mm ticks)
