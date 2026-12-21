@@ -179,7 +179,7 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 			await dicomCStoreScpServer.start(parsed.data.port);
 			return reply.send({
 				success: true,
-				message: `DICOM C-STORE SCP сервер успешно запущен на порту ${dicomCStoreScpServer.getPort()}.`,
+				message: `DICOM C-STORE SCP сервер запущен на порту ${dicomCStoreScpServer.getPort()}.`,
 				status: sanitizeScpStatsForTenant(organizationId, dicomCStoreScpServer.getStats()),
 			});
 		} catch (err) {
@@ -298,7 +298,7 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 
 			return reply.code(201).send({
 				success: true,
-				message: `Исследование успешно импортировано (${result.modality}, ${result.patientFullName ?? "Пациент не указан"}).`,
+				message: `Исследование импортировано (${result.modality}, ${result.patientFullName ?? "Пациент не указан"}).`,
 				result,
 			});
 		} catch (err) {
@@ -372,7 +372,7 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 		}
 
 		try {
-			await vatechDirectBridgeService.start(sanitizedWatchDir);
+			await vatechDirectBridgeService.start(sanitizedWatchDir, orgId);
 			return reply.send({
 				success: true,
 				message: "Мониторинг папки аппаратов Vatech запущен.",
@@ -449,7 +449,19 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 		path: "/api/radiology/dicom/bridge/scan-now",
 		permission: RADIOLOGY_ADMIN_PERM,
 		authOptions: RADIOLOGY_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		handler: async ({ organizationId: orgId, principal, request, reply }) => {
+		if (!requireDicomServiceAdminAccess(principal, reply, "scan vatech bridge")) return;
+
+		const currentBridge = vatechDirectBridgeService.getStatus();
+		if (
+			currentBridge.defaultOrganizationId &&
+			currentBridge.defaultOrganizationId !== orgId
+		) {
+			return reply.code(409).send({
+				error: "TenantSingletonConflict",
+				message: "Мониторинг папки Vatech уже привязан к другой организации.",
+			});
+		}
 
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {

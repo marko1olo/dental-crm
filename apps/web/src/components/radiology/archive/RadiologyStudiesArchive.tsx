@@ -45,6 +45,8 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 		coldJobsByStudyId,
 		coldStatusByStudyId,
 		hydratingStudyIds,
+		isAutoBinding,
+		runAutoBindScans,
 		hydrateStudy,
 		refetchStudies,
 	} = useRadiologyArchiveLogic(initialStudies, initialLoading);
@@ -65,6 +67,10 @@ export const RadiologyStudiesArchive: React.FC<RadiologyStudiesArchiveProps> = (
 				setBindingFilter={setBindingFilter}
 				onUploadNew={onUploadNew}
 				onOpenTactileMatrix={onOpenTactileMatrix}
+				onAutoBindScans={() => {
+					void runAutoBindScans();
+				}}
+				isAutoBinding={isAutoBinding}
 			/>
 
 			<RadiologyArchiveTable

@@ -106,7 +106,10 @@ export class DicomCrawlerDaemon extends EventEmitter {
 		return getDefaultHot(platformOverride, homedirOverride);
 	}
 
-	public start(): void {
+	public start(organizationId?: string): void {
+		if (organizationId) {
+			this.config.defaultOrganizationId = organizationId;
+		}
 		if (this.intervalTimer) return;
 		this.config.enabled = true;
 
@@ -177,15 +180,21 @@ export class DicomCrawlerDaemon extends EventEmitter {
 		if (newConfig.autoUnpack !== undefined) {
 			this.config.autoUnpack = newConfig.autoUnpack;
 		}
+		if (newConfig.defaultOrganizationId !== undefined) {
+			this.config.defaultOrganizationId = newConfig.defaultOrganizationId;
+		}
 		if (newConfig.pollIntervalMinutes !== undefined) {
 			this.config.pollIntervalMinutes = Math.max(1, newConfig.pollIntervalMinutes);
 			if (this.isRunning()) {
+				const activeOrgId = this.config.defaultOrganizationId ?? undefined;
 				this.stop();
-				this.start();
+				this.start(activeOrgId);
 			}
 		}
 		if (newConfig.enabled !== undefined) {
-			if (newConfig.enabled && !this.isRunning()) this.start();
+			if (newConfig.enabled && !this.isRunning()) {
+				this.start(this.config.defaultOrganizationId ?? undefined);
+			}
 			if (!newConfig.enabled && this.isRunning()) this.stop();
 		}
 		return this.getStatus();
@@ -197,6 +206,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 			isScanning: this.isScanning,
 			enabled: this.config.enabled,
 			autoUnpack: this.config.autoUnpack,
+			defaultOrganizationId: this.config.defaultOrganizationId ?? null,
 			lastScanAt: this.lastScanAt ? this.lastScanAt.toISOString() : null,
 			lastScanDurationMs: this.lastScanDurationMs,
 			totalStudiesFound: this.registeredStudies.size,

@@ -90,6 +90,7 @@ export function resolveCStoreIngestBindingOptions(route: Pick<DicomAeRouteDto, "
  */
 export class DicomCStoreScpServer {
 	private server: net.Server | null = null;
+	private activeSockets = new Set<net.Socket>();
 	private isServerRunning = false;
 	private port: number;
 	private calledAeTitle: string;
@@ -155,8 +156,17 @@ export class DicomCStoreScpServer {
 	 */
 	async stop(): Promise<void> {
 		if (!this.server || !this.isServerRunning) {
+			for (const sock of this.activeSockets) {
+				sock.destroy();
+			}
+			this.activeSockets.clear();
 			return;
 		}
+
+		for (const sock of this.activeSockets) {
+			sock.destroy();
+		}
+		this.activeSockets.clear();
 
 		return new Promise<void>((resolve) => {
 			this.server?.close(() => {
@@ -337,6 +347,7 @@ export class DicomCStoreScpServer {
 	 * и потоковой записью C-STORE DataSet прямо во временный Part 10 файл на диске.
 	 */
 	private handleConnection(socket: net.Socket): void {
+		this.activeSockets.add(socket);
 		this.totalAssociations++;
 		this.activeAssociations++;
 		this.lastActivityAt = new Date();
@@ -772,6 +783,7 @@ export class DicomCStoreScpServer {
 		});
 
 		socket.on("close", () => {
+			this.activeSockets.delete(socket);
 			socketClosed = true;
 			void cleanupStoreSink(activeStoreSink);
 			activeStoreSink = null;

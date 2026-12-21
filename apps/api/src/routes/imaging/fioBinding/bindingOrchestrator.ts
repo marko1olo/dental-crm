@@ -4,7 +4,7 @@
  * homonym disambiguation, and batch study scanning for DICOM/CBCT imaging.
  */
 
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db, type TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
@@ -244,6 +244,9 @@ export async function autoBindUnassignedStudies(
 				kind: schema.imagingStudies.kind,
 				title: schema.imagingStudies.title,
 				patientId: schema.imagingStudies.patientId,
+				storagePath: schema.imagingStudies.storagePath,
+				toothCode: schema.imagingStudies.toothCode,
+				capturedAt: schema.imagingStudies.capturedAt,
 				dicomPatientName: schema.imagingStudies.dicomPatientName,
 				dicomPatientId: schema.imagingStudies.dicomPatientId,
 				dicomBirthDate: schema.imagingStudies.dicomBirthDate,
@@ -253,6 +256,7 @@ export async function autoBindUnassignedStudies(
 			.where(
 				and(
 					eq(schema.imagingStudies.organizationId, organizationId),
+					ne(schema.imagingStudies.status, "failed"),
 					or(
 						isNull(schema.imagingStudies.patientId),
 						inArray(schema.imagingStudies.bindingStatus, [
@@ -261,7 +265,8 @@ export async function autoBindUnassignedStudies(
 						]),
 					),
 				),
-			);
+			)
+			.limit(200);
 
 		const summary: AutoBindScanSummary = {
 			scanned: studies.length,
@@ -302,6 +307,47 @@ export async function autoBindUnassignedStudies(
 						),
 					);
 
+				const [existingXray] = await tx
+					.select({ id: schema.xrayScans.id })
+					.from(schema.xrayScans)
+					.where(
+						and(
+							eq(schema.xrayScans.id, study.id),
+							eq(schema.xrayScans.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+
+				if (existingXray) {
+					await tx
+						.update(schema.xrayScans)
+						.set({ patientId: assignedPatientId, updatedAt: new Date() })
+						.where(
+							and(
+								eq(schema.xrayScans.id, study.id),
+								eq(schema.xrayScans.organizationId, organizationId),
+							),
+						);
+				} else if (["periapical", "bitewing", "opg", "other"].includes(study.kind)) {
+					await tx
+						.insert(schema.xrayScans)
+						.values({
+							id: study.id,
+							organizationId,
+							patientId: assignedPatientId,
+							storagePath: study.storagePath ?? null,
+							fileUrl: `/api/imaging/studies/${study.id}/file`,
+							originalFilename: study.title,
+							mimeType: "image/jpeg",
+							kind: study.kind,
+							toothCode: study.toothCode ?? null,
+							notes: study.title,
+							status: "done",
+							capturedAt: study.capturedAt ? new Date(study.capturedAt) : new Date(),
+						})
+						.onConflictDoNothing();
+				}
+
 				await recordStudySanpinDose(
 					organizationId,
 					assignedPatientId,
@@ -315,10 +361,18 @@ export async function autoBindUnassignedStudies(
 				);
 			} else if (matchResult.status === "pending_review") {
 				summary.pendingReview++;
+				const isHomonymCollision =
+					matchResult.matchMethod === "homonym_collision_pending_review";
+				const pendingPatientId = isHomonymCollision
+					? study.patientId
+					: (assignedPatientId ?? study.patientId);
+				if (isHomonymCollision) {
+					assignedPatientId = study.patientId;
+				}
 				await tx
 					.update(schema.imagingStudies)
 					.set({
-						patientId: assignedPatientId ?? study.patientId,
+						patientId: pendingPatientId,
 						bindingStatus: "pending_review",
 						bindingConfidence: matchResult.confidence,
 						aiSummary: `Требует подтверждения врача: кандидат ${matchResult.patientFullName ?? "не определен"} (${matchResult.confidence}%). ${matchResult.matchDetails}`,

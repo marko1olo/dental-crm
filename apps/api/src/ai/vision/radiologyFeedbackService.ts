@@ -18,6 +18,14 @@ export interface RadiologyFeedbackStatsRow {
 	confirmed_count: number;
 }
 
+function readNumericStat(row: unknown, key: string, fallback: number): number {
+	if (row === null || typeof row !== "object") return fallback;
+	const value = Reflect.get(row, key);
+	if (typeof value === "number" && Number.isFinite(value)) return value;
+	const parsed = Number(value ?? fallback);
+	return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export async function recordRadiologyAiFeedback(
 	tx: TenantDb,
 	organizationId: string,
@@ -81,19 +89,10 @@ export async function recordRadiologyAiFeedback(
 			AND original_class = ${input.originalClass.trim()}
 	`);
 
-	const row = ((statsResult.rows ?? [])[0] ?? {}) as Partial<RadiologyFeedbackStatsRow>;
-	const totalSamples = Math.max(
-		1,
-		typeof row.total_count === "number" ? row.total_count : Number(row.total_count ?? 1),
-	);
-	const fpCount =
-		typeof row.false_positive_count === "number"
-			? row.false_positive_count
-			: Number(row.false_positive_count ?? 0);
-	const confirmedCount =
-		typeof row.confirmed_count === "number"
-			? row.confirmed_count
-			: Number(row.confirmed_count ?? 0);
+	const row: unknown = statsResult.rows?.[0];
+	const totalSamples = Math.max(1, readNumericStat(row, "total_count", 1));
+	const fpCount = readNumericStat(row, "false_positive_count", 0);
+	const confirmedCount = readNumericStat(row, "confirmed_count", 0);
 
 	const fpRate = Number((fpCount / totalSamples).toFixed(3));
 	// Calibration rule: raise threshold when false positives dominate, gently lower when confirmations dominate.

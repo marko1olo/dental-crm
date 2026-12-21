@@ -16,6 +16,7 @@ import {
 	fetchImagingStudiesApi,
 	fetchStudyColdStatusApi,
 	hydrateStudyMediaApi,
+	triggerAutoBindScansApi,
 } from "../../../../services/imagingApi";
 import { DEMO_ARCHIVE_STUDIES } from "../demoArchiveStudies";
 import type { ArchiveBindingFilter, ArchiveModalityFilter } from "./RadiologyArchiveTypes";
@@ -68,6 +69,7 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 	const [coldJobsByStudyId, setColdJobsByStudyId] = useState<Readonly<Record<string, ColdBackfillQueueItem>>>({});
 	const [coldStatusByStudyId, setColdStatusByStudyId] = useState<Readonly<Record<string, ColdStudyStatusDto>>>({});
 	const [hydratingStudyIds, setHydratingStudyIds] = useState<ReadonlySet<string>>(() => new Set());
+	const [isAutoBinding, setIsAutoBinding] = useState(false);
 
 	const refetchAbortRef = useRef<AbortController | null>(null);
 
@@ -205,6 +207,31 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 		[refreshStudyColdStatus, refetchStudies],
 	);
 
+	const runAutoBindScans = useCallback(async (): Promise<void> => {
+		if (isAutoBinding) return;
+		setIsAutoBinding(true);
+		try {
+			const summary = await triggerAutoBindScansApi();
+			if (summary.scanned === 0) {
+				showToast("Неразобранных снимков для привязки нет", "info");
+			} else {
+				showToast(
+					`Привязано: ${summary.autoBound}, на проверке: ${summary.pendingReview}, без совпадений: ${summary.unassigned}`,
+					summary.autoBound > 0 ? "success" : "info",
+				);
+			}
+			await refetchStudies();
+		} catch (err: unknown) {
+			const msg = err instanceof Error ? err.message : "Не удалось выполнить автопривязку снимков";
+			clientLogger.warn("[useRadiologyArchiveLogic] Auto-bind scans failed", err, {
+				module: "useRadiologyArchiveLogic",
+			});
+			showToast(msg, "error");
+		} finally {
+			setIsAutoBinding(false);
+		}
+	}, [isAutoBinding, refetchStudies]);
+
 	const filteredStudies = useMemo(() => {
 		return studies.filter((study) => {
 			if (searchQuery.trim()) {
@@ -248,6 +275,8 @@ export function useRadiologyArchiveLogic(initialStudies?: ImagingStudy[], initia
 		coldJobsByStudyId,
 		coldStatusByStudyId,
 		hydratingStudyIds,
+		isAutoBinding,
+		runAutoBindScans,
 		refreshStudyColdStatus,
 		hydrateStudy,
 		refetchStudies,

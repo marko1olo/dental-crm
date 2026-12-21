@@ -241,7 +241,7 @@ export class VatechDirectBridgeService {
 	/**
 	 * Запуск мониторинга каталога Vatech.
 	 */
-	async start(directoryToWatch?: string): Promise<void> {
+	async start(directoryToWatch?: string, organizationId?: string): Promise<void> {
 		if (this.isWatching) {
 			return;
 		}
@@ -250,7 +250,7 @@ export class VatechDirectBridgeService {
 		const candidateDir =
 			directoryToWatch ??
 			process.env.VATECH_WATCH_DIR?.trim() ??
-			path.resolve(process.cwd(), "uploads", "vatech_incoming");
+			path.resolve(process.cwd(), "uploads", "pacs", organizationId ?? "default", "vatech_incoming");
 
 		this.watchDirectory = candidateDir;
 
@@ -261,8 +261,10 @@ export class VatechDirectBridgeService {
 			throw new Error(`Каталог мониторинга Vatech не может быть символической ссылкой: ${candidateDir}`);
 		}
 
-		// Резолвинг организации по умолчанию: строго из конфигурации или опций (ноль слепого LIMIT 1 per 152-FZ)
-		if (!this.defaultOrganizationId && process.env.DICOM_DEFAULT_ORG_ID?.trim()) {
+		// Резолвинг организации по умолчанию: строго из аргумента/конфигурации (ноль слепого LIMIT 1 per 152-FZ)
+		if (organizationId) {
+			this.defaultOrganizationId = organizationId;
+		} else if (!this.defaultOrganizationId && process.env.DICOM_DEFAULT_ORG_ID?.trim()) {
 			this.defaultOrganizationId = process.env.DICOM_DEFAULT_ORG_ID.trim();
 		}
 

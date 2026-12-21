@@ -8,6 +8,7 @@ import {
 	defineTenantMutation,
 } from "../../core/routeFactories.js";
 import {
+	CriticPatientMismatchError,
 	CriticStudyNotFoundError,
 	runCbctImplantCritic,
 	type CbctImplantCriticDeps,
@@ -51,6 +52,12 @@ export async function registerCbctCriticAndFeedbackRoutes(
 				);
 				return reply.code(200).send(result);
 			} catch (err: unknown) {
+				if (err instanceof CriticPatientMismatchError) {
+					return reply.code(403).send({
+						error: "PatientStudyMismatch",
+						message: err.message,
+					});
+				}
 				if (err instanceof CriticStudyNotFoundError) {
 					return reply.code(404).send({
 						error: "ImagingStudyNotFound",

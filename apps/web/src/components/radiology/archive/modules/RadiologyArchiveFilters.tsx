@@ -12,6 +12,8 @@ export interface RadiologyArchiveFiltersProps {
 	readonly setBindingFilter: (b: ArchiveBindingFilter) => void;
 	readonly onUploadNew?: (() => void) | undefined;
 	readonly onOpenTactileMatrix?: (() => void) | undefined;
+	readonly onAutoBindScans?: (() => void) | undefined;
+	readonly isAutoBinding?: boolean | undefined;
 	readonly datePresetFilter?: string | undefined;
 	readonly setDatePresetFilter?: ((p: string) => void) | undefined;
 	readonly toothFilter?: string | undefined;
@@ -21,6 +23,7 @@ export interface RadiologyArchiveFiltersProps {
 export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = ({
 	searchQuery, setSearchQuery, modalityFilter, setModalityFilter,
 	bindingFilter, setBindingFilter, onUploadNew, onOpenTactileMatrix,
+	onAutoBindScans, isAutoBinding = false,
 	datePresetFilter = "all", setDatePresetFilter, toothFilter = "all", setToothFilter,
 }) => {
 	const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -133,14 +136,18 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 							</DenteButton>
 						</div>
 						<div className="flex items-center gap-1.5 shrink-0 sm:pl-2 sm:border-l sm:border-[var(--line)] sm:ml-auto">
-							<DenteButton
-								type="button" variant="secondary" size="sm" data-testid="btn-auto-bind-scan"
-								className="h-7 px-2.5 whitespace-nowrap"
-								title="Сопоставить неразобранные снимки по ФИО и дате рождения"
-								leftIcon={<Sparkles className="w-3 h-3 shrink-0" />}
-							>
-								<span>Автопривязка по ФИО</span>
-							</DenteButton>
+							{onAutoBindScans && (
+								<DenteButton
+									type="button" variant="secondary" size="sm" data-testid="btn-auto-bind-scan"
+									onClick={onAutoBindScans}
+									disabled={isAutoBinding}
+									className="h-7 px-2.5 whitespace-nowrap"
+									title="Сопоставить неразобранные снимки по ФИО и дате рождения"
+									leftIcon={<Sparkles className="w-3 h-3 shrink-0" />}
+								>
+									<span>{isAutoBinding ? "Сопоставляем" : "Автопривязка по ФИО"}</span>
+								</DenteButton>
+							)}
 							{onUploadNew && (
 								<DenteButton type="button" variant="secondary" size="sm" data-testid="btn-archive-upload-new" onClick={onUploadNew} className="h-7 px-2.5" leftIcon={<Plus className="w-3 h-3 shrink-0" />}>
 									<span>Загрузить</span>

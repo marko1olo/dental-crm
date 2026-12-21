@@ -141,7 +141,7 @@ export async function handleLaunchExternalViewer(
 	if (BLOCKED_SYSTEM_EXECUTABLES.has(baseName)) {
 		return reply.code(400).send({
 			success: false,
-			error: "Запуск системных командных процессоров и утилит ОС запрещён в целях безопасности.",
+			error: "Запуск системных командных процессоров и утилит ОС запрещён для безопасности.",
 			canFallbackToInternalStudio: true,
 		});
 	}

@@ -63,6 +63,14 @@ export class CriticStudyNotFoundError extends Error {
 	}
 }
 
+export class CriticPatientMismatchError extends Error {
+	readonly statusCode = 403;
+	constructor(message: string) {
+		super(message);
+		this.name = "CriticPatientMismatchError";
+	}
+}
+
 export function buildDeterministicGeometricVerdict(
 	req: CbctImplantCriticRequest,
 	confidenceScore = 0.68,
@@ -254,6 +262,19 @@ export async function runCbctImplantCritic(
 		throw new CriticStudyNotFoundError("Исследование КЛКТ не найдено в текущей клинике.");
 	}
 
+	if (
+		parsedReq.patientId !== undefined &&
+		parsedReq.patientId !== null &&
+		studyMeta.patientId !== null &&
+		parsedReq.patientId !== studyMeta.patientId
+	) {
+		throw new CriticPatientMismatchError(
+			"Указанный пациент не совпадает с владельцем исследования КЛКТ.",
+		);
+	}
+
+	const resolvedPatientId = studyMeta.patientId ?? parsedReq.patientId ?? null;
+
 	const policy = await resolveClinicAiPrivacyPolicy(
 		input.organizationId,
 		deps?.privacyModeOverride,
@@ -269,7 +290,7 @@ export async function runCbctImplantCritic(
 					.values({
 						organizationId: input.organizationId,
 						imagingStudyId: parsedReq.studyId,
-						patientId: parsedReq.patientId ?? studyMeta.patientId,
+						patientId: resolvedPatientId,
 						findingsJson: fallbackVerdict,
 						confidenceScore: fallbackVerdict.confidenceScore.toFixed(3),
 						source: "cbct_implant_critic",
@@ -473,7 +494,7 @@ export async function runCbctImplantCritic(
 			.values({
 				organizationId: input.organizationId,
 				imagingStudyId: parsedReq.studyId,
-				patientId: parsedReq.patientId ?? studyMeta.patientId,
+				patientId: resolvedPatientId,
 				findingsJson: finalVerdict,
 				confidenceScore: finalVerdict.confidenceScore.toFixed(3),
 				source: "cbct_implant_critic",

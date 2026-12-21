@@ -10,7 +10,7 @@
  */
 
 import * as crypto from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, openSync, readSync, closeSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -37,7 +37,7 @@ import type { DicomHeaderMetadata } from "./imagingConstants.js";
 
 const logger = createApiLogger("chunkedUploadRoutes");
 const MAX_CHUNK_BYTES = 64 * 1024 * 1024;
-const MAX_HEIC_DECODE_BYTES = 64 * 1024 * 1024;
+const MAX_HEIC_DECODE_BYTES = 32 * 1024 * 1024;
 const MAX_TOTAL_CHUNKS = 2048;
 const MAX_UPLOAD_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
 
@@ -133,7 +133,20 @@ function getSessionDir(organizationId: string, uploadId: string): string {
 async function persistSessionMetadata(session: ChunkUploadSession): Promise<void> {
 	const dir = getSessionDir(session.organizationId, session.uploadId);
 	await fs.mkdir(dir, { recursive: true });
-	await fs.writeFile(path.join(dir, "session.json"), JSON.stringify(session), "utf8");
+	const finalPath = path.join(dir, "session.json");
+	const tmpPath = path.join(dir, `session.json.tmp-${crypto.randomUUID().slice(0, 8)}`);
+	try {
+		await fs.writeFile(tmpPath, JSON.stringify(session), "utf8");
+		await fs.rename(tmpPath, finalPath);
+	} catch (err: unknown) {
+		await fs.unlink(tmpPath).catch((unlinkErr: unknown) => {
+			logger.warn(
+				{ err: unlinkErr, tmpPath, uploadId: session.uploadId },
+				"Failed to cleanup temp chunk upload session.json",
+			);
+		});
+		throw err;
+	}
 }
 
 async function loadSessionForTenant(
@@ -255,6 +268,13 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 		}
 
 		const data = parsed.data;
+		if (data.totalChunks * data.chunkSizeBytes < data.fileSizeBytes) {
+			return reply.status(400).send({
+				error: "ValidationError",
+				message: "Суммарная вместимость чанков меньше указанного размера файла.",
+			});
+		}
+
 		const [patient] = await runReadTx(async (tx) =>
 			tx
 				.select({ id: patients.id })
@@ -542,8 +562,16 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 		const sessionDir = getSessionDir(organizationId, uploadId);
 		const missingChunks: number[] = [];
 		for (let i = 0; i < session.totalChunks; i++) {
-			if (!existsSync(path.join(sessionDir, `part-${i}.bin`))) {
-				missingChunks.push(i);
+			try {
+				await fs.access(path.join(sessionDir, `part-${i}.bin`));
+			} catch (err: unknown) {
+				const code = typeof err === "object" && err !== null && "code" in err ? err.code : undefined;
+				if (code === "ENOENT") {
+					missingChunks.push(i);
+				} else {
+					request.log.warn({ err, uploadId, chunkIndex: i }, "Chunk part access check failed");
+					missingChunks.push(i);
+				}
 			}
 		}
 		if (missingChunks.length > 0) {
@@ -581,9 +609,12 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 			if (stored.detectedFormat === "dicom") {
 				try {
 					const headBuf = Buffer.alloc(Math.min(stored.fileSizeBytes, 65536));
-					const fd = openSync(stored.storagePath, "r");
-					readSync(fd, headBuf, 0, headBuf.length, 0);
-					closeSync(fd);
+					const fh = await fs.open(stored.storagePath, "r");
+					try {
+						await fh.read(headBuf, 0, headBuf.length, 0);
+					} finally {
+						await fh.close();
+					}
 					const parsed = parseDicomHeader(headBuf);
 					if (parsed.tagsRead > 0) {
 						dicomMetadata = parsed;
@@ -595,7 +626,7 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 				if (stored.fileSizeBytes > MAX_HEIC_DECODE_BYTES) {
 					request.log.warn(
 						{ fileName: session.fileName, fileSizeBytes: stored.fileSizeBytes, limitBytes: MAX_HEIC_DECODE_BYTES },
-						"Skipping server HEIC thumbnail decode because file exceeds 64 MB limit",
+						"Skipping server HEIC thumbnail decode because file exceeds 32 MB limit",
 					);
 				} else {
 					try {

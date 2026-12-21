@@ -329,7 +329,11 @@ export async function cbctTunerPatientsHandler({ principal, organizationId: orgI
 		});
 	} catch (err) {
 		request.log.warn({ err }, "Failed to list CBCT tuner patients");
-		return reply.send({ ok: true, patients: [] });
+		return reply.code(500).send({
+			ok: false,
+			error: "CbctPatientsQueryFailed",
+			message: "Не удалось загрузить список КТ-исследований. Повторите попытку.",
+		});
 	}
 }
 

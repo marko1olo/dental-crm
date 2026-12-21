@@ -600,6 +600,67 @@ export async function initImagingChunkUploadApi(
 	return { uploadId, uploadedChunks };
 }
 
+export async function fetchImagingChunkUploadStatusApi(
+	uploadId: string,
+	options?: ImagingRequestOptions,
+): Promise<{
+	readonly uploadId: string;
+	readonly totalChunks: number;
+	readonly uploadedChunks: number[];
+}> {
+	const res = await fetch(`/api/imaging/chunks/${encodeURIComponent(uploadId)}`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось получить статус загрузки снимка");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const data = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!data) {
+		throw new HttpResponseError("Некорректный ответ статуса загрузки снимка", res.status);
+	}
+	const resolvedUploadId = readOptionalStringProp(data, "uploadId") ?? uploadId;
+	const totalChunks = typeof data.totalChunks === "number" ? data.totalChunks : 0;
+	const uploadedChunks = Array.isArray(data.uploadedChunks)
+		? data.uploadedChunks.filter((idx): idx is number => typeof idx === "number")
+		: [];
+	return {
+		uploadId: resolvedUploadId,
+		totalChunks,
+		uploadedChunks,
+	};
+}
+
+export interface AutoBindScanSummaryDto {
+	readonly scanned: number;
+	readonly autoBound: number;
+	readonly pendingReview: number;
+	readonly unassigned: number;
+}
+
+export async function triggerAutoBindScansApi(
+	options?: ImagingRequestOptions,
+): Promise<AutoBindScanSummaryDto> {
+	const res = await fetch("/api/imaging/studies/auto-bind-scan", {
+		method: "POST",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось запустить автопривязку снимков");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const data = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!data) {
+		throw new HttpResponseError("Некорректный ответ автопривязки снимков", res.status);
+	}
+	return {
+		scanned: typeof data.scanned === "number" ? data.scanned : 0,
+		autoBound: typeof data.autoBound === "number" ? data.autoBound : 0,
+		pendingReview: typeof data.pendingReview === "number" ? data.pendingReview : 0,
+		unassigned: typeof data.unassigned === "number" ? data.unassigned : 0,
+	};
+}
+
 export async function uploadImagingChunkPartApi(
 	uploadId: string,
 	chunkIndex: number,

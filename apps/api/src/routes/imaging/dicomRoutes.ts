@@ -69,9 +69,17 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/status",
 		permission: DICOM_READ_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ reply }) => {
+		handler: async ({ organizationId, reply }) => {
 			const status = dicomCrawlerDaemon.getStatus();
-			return reply.send({ success: true, status });
+			const isOwnTenant =
+				!status.defaultOrganizationId || status.defaultOrganizationId === organizationId;
+			return reply.send({
+				success: true,
+				status: {
+					...status,
+					defaultOrganizationId: isOwnTenant ? status.defaultOrganizationId ?? null : null,
+				},
+			});
 		},
 	});
 
@@ -83,8 +91,20 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/start",
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ principal, request, reply }) => {
+		handler: async ({ organizationId, principal, request, reply }) => {
 			if (rejectDoctorImagingAction(principal, reply, "start dicom daemon")) return;
+
+			const currentStatus = dicomCrawlerDaemon.getStatus();
+			if (
+				currentStatus.isRunning &&
+				currentStatus.defaultOrganizationId &&
+				currentStatus.defaultOrganizationId !== organizationId
+			) {
+				return reply.code(409).send({
+					error: "TenantSingletonConflict",
+					message: "Служба автопоиска КТ уже запущена для другой организации.",
+				});
+			}
 
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -97,7 +117,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
-			dicomCrawlerDaemon.start();
+			dicomCrawlerDaemon.start(organizationId);
 			return reply.send({
 				success: true,
 				message: "Фоновый автопоиск КТ томографов запущен.",
@@ -114,8 +134,20 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/stop",
 		permission: { anyOf: ["workstation.write", "settings.write"] },
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ principal, request, reply }) => {
+		handler: async ({ organizationId, principal, request, reply }) => {
 			if (rejectDoctorImagingAction(principal, reply, "stop dicom daemon")) return;
+
+			const currentStatus = dicomCrawlerDaemon.getStatus();
+			if (
+				currentStatus.isRunning &&
+				currentStatus.defaultOrganizationId &&
+				currentStatus.defaultOrganizationId !== organizationId
+			) {
+				return reply.code(409).send({
+					error: "TenantSingletonConflict",
+					message: "Нельзя остановить службу автопоиска КТ другой организации.",
+				});
+			}
 
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -202,7 +234,20 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/config",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ organizationId, principal, request, reply }) => {
+		if (rejectDoctorImagingAction(principal, reply, "configure dicom daemon")) return;
+
+		const currentStatus = dicomCrawlerDaemon.getStatus();
+		if (
+			currentStatus.defaultOrganizationId &&
+			currentStatus.defaultOrganizationId !== organizationId
+		) {
+			return reply.code(409).send({
+				error: "TenantSingletonConflict",
+				message: "Служба автопоиска КТ уже настроена для другой организации.",
+			});
+		}
+
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 			return reply.code(400).send({
@@ -248,7 +293,12 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			}
 		}
 		if (parsed.data.autoUnpack !== undefined) updatePayload.autoUnpack = parsed.data.autoUnpack;
-		if (parsed.data.enabled !== undefined) updatePayload.enabled = parsed.data.enabled;
+		if (parsed.data.enabled !== undefined) {
+			updatePayload.enabled = parsed.data.enabled;
+			if (parsed.data.enabled) {
+				updatePayload.defaultOrganizationId = organizationId;
+			}
+		}
 		if (parsed.data.pollIntervalMinutes !== undefined) {
 			updatePayload.pollIntervalMinutes = parsed.data.pollIntervalMinutes;
 		} else if (parsed.data.pollIntervalMs !== undefined) {
@@ -402,7 +452,7 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 
 		return reply.send({
 			success: true,
-			message: `Исследование КТ успешно привязано к пациенту ${patient.fullName}.`,
+			message: `Исследование КТ привязано к пациенту ${patient.fullName}.`,
 			studyId,
 			patientId: patient.id,
 			patientFullName: patient.fullName,
