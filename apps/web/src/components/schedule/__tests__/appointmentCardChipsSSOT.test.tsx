@@ -61,7 +61,7 @@ function renderGridCard(params: {
 				confirmed: "Подтверждён",
 				arrived: "В холле",
 				in_treatment: "В кресле",
-				completed: "Завершён",
+				completed: "Готово",
 				cancelled: "Отменён",
 				no_show: "Не явился",
 			}}
@@ -136,7 +136,7 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 				staffMap,
 				false,
 			),
-			{ kind: "channel", label: "Яндекс Карты", title: "Источник записи: Яндекс Карты", tone: "info" },
+			{ kind: "channel", label: "Яндекс Карты", title: "Источник записи: Яндекс Карты", tone: "neutral" },
 		);
 		assert.deepEqual(
 			resolveAppointmentSourceBadge(
@@ -144,7 +144,7 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 				staffMap,
 				false,
 			),
-			{ kind: "channel", label: "Онлайн", title: "Источник записи: Онлайн", tone: "info" },
+			{ kind: "channel", label: "Онлайн", title: "Источник записи: Онлайн", tone: "neutral" },
 		);
 		assert.equal(
 			resolveAppointmentSourceBadge(
@@ -154,13 +154,18 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 			)?.label,
 			"Повторная",
 		);
-		assert.equal(
+		assert.deepEqual(
 			resolveAppointmentSourceBadge(
 				{ attributionReason: "frontdesk_rebooking_over_15m", attributedUserId: ADMIN_ID, attributedRole: "administrator", doctorUserId: DOCTOR_ID },
 				staffMap,
 				false,
-			)?.label,
-			"Волкова А.С.",
+			),
+			{
+				kind: "author",
+				label: "Зап.: Волкова",
+				title: "Автор записи: Волкова Анна Сергеевна",
+				tone: "neutral",
+			},
 		);
 		assert.equal(
 			resolveAppointmentSourceBadge(
@@ -216,6 +221,86 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		assert.ok(!html.includes("font-mono"), "must not mix font-mono with sans typography inside card");
 		assert.ok(html.includes(SCHEDULE_CARD_CONTROL_CLASS), "status and action controls share SSOT geometry");
 		assert.ok(html.includes(SCHEDULE_CARD_GHOST_ICON_CONTROL_CLASS), "menu trigger shares 28px rounded-lg geometry");
+		assert.ok(html.includes("h-5 px-1.5 text-[11px] leading-none gap-1 rounded-md"), "all chips use uniform DenteBadge size=sm geometry");
+		assert.ok(html.includes(`data-testid="appointment-debt-badge-${APPT_ID}"`), "renders debt chip");
+		assert.ok(!html.includes("bg-[var(--warn-bg)]"), "debt chip must use neutral tone instead of warning");
+		assert.ok(html.includes("items-center gap-1.5 min-w-0 flex-1 overflow-hidden"), "header aligns time, FIO, and chips on one midline");
+	});
+
+	it("separates allergy warning tone from neutral debt tone and strips verbose allergy prefix", () => {
+		const doc = createTestStaffMember({ id: DOCTOR_ID, fullName: "Орлов Алексей Викторович", role: "doctor" });
+		const pat = createTestPatient({
+			id: PATIENT_ID,
+			fullName: "Соколова Мария Ивановна",
+			allergies: "Лидокаин",
+			balanceRub: -3500,
+		});
+		const chair = createTestChair({ id: CHAIR_ID, name: "Кабинет 1" });
+		const appt = createTestAppointment({
+			id: APPT_ID,
+			patientId: PATIENT_ID,
+			doctorUserId: DOCTOR_ID,
+			chairId: CHAIR_ID,
+			status: "confirmed",
+			startsAt: "2026-12-21T10:00:00.000Z",
+			endsAt: "2026-12-21T11:00:00.000Z",
+			reason: "Лечение кариеса (36 зуб)",
+		});
+		const dashboard = createTestDashboard({
+			patients: [pat],
+			clinicSettings: {
+				staff: [doc],
+				chairs: [chair],
+				profile: { mode: "small_clinic", timezone: "Europe/Moscow" },
+			},
+		});
+
+		const html = renderGridCard({ appointment: appt, dashboard, patient: pat, exactCardHeightPx: 120 });
+		assert.ok(html.includes(">Лидокаин<"), "allergy chip displays allergen directly without verbose 'Внимание: ' prefix");
+		assert.ok(!html.includes("Внимание: Лидокаин"), "must not truncate allergen behind 'Внимание: '");
+		assert.ok(html.includes("bg-[var(--warn-bg)]"), "allergy chip uses quiet warning tone");
+		assert.ok(html.includes("bg-[var(--paper-soft)]"), "debt chip uses calm neutral tone");
+		assert.ok(!html.includes(`data-testid="appointment-cito-overbooking-badge"`), "non-urgent card has zero cito/danger chips");
+		assert.ok(html.includes(">Кариес<") && !html.includes("()"), "parenthesized tooth strips cleanly without empty parens");
+		assert.ok(html.includes(">36<"), "parenthesized tooth moves into tooth chip");
+	});
+
+	it("strips parenthesized FDI tooth forms cleanly without leaving brackets", () => {
+		const withWord = formatProcedureAndTeethDisplay(createTestAppointment({ reason: "Лечение кариеса (36 зуб)" }));
+		assert.equal(withWord.procedureLabel, "Лечение кариеса");
+		assert.deepEqual(withWord.nonDuplicateTeeth, ["36"]);
+
+		const bareNumber = formatProcedureAndTeethDisplay(createTestAppointment({ reason: "Лечение кариеса (24)" }));
+		assert.equal(bareNumber.procedureLabel, "Лечение кариеса");
+		assert.deepEqual(bareNumber.nonDuplicateTeeth, ["24"]);
+	});
+
+	it("omits dangling separator dot before doctor when procedure is empty (w07r parity)", () => {
+		const doc = createTestStaffMember({ id: DOCTOR_ID, fullName: "Орлов Алексей Викторович", role: "doctor" });
+		const pat = createTestPatient({ id: PATIENT_ID, fullName: "Иванов Петр" });
+		const chair = createTestChair({ id: CHAIR_ID, name: "Кабинет 1" });
+		const appt = createTestAppointment({
+			id: APPT_ID,
+			patientId: PATIENT_ID,
+			doctorUserId: DOCTOR_ID,
+			chairId: CHAIR_ID,
+			status: "planned",
+			startsAt: "2026-12-21T10:00:00.000Z",
+			endsAt: "2026-12-21T11:00:00.000Z",
+			reason: null,
+		});
+		const dashboard = createTestDashboard({
+			patients: [pat],
+			clinicSettings: {
+				staff: [doc],
+				chairs: [chair],
+				profile: { mode: "small_clinic", timezone: "Europe/Moscow" },
+			},
+		});
+		const html = renderGridCard({ appointment: appt, dashboard, patient: pat, exactCardHeightPx: 110 });
+		assert.ok(html.includes("60 мин"), "shows duration on non-tight card");
+		assert.ok(!html.includes("· Орлов А.В."), "no dangling dot before doctor when procedure is empty");
+		assert.ok(html.includes("Орлов А.В."), "still renders doctor name");
 	});
 
 	it("hides redundant doctor name and solo attribution in solo_doctor mode", () => {
@@ -279,5 +364,48 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		assert.ok(!html.includes(`data-testid="appointment-source-badge-${APPT_ID}"`), "tight card omits source chip");
 		assert.ok(html.includes("Осмотр"), "keeps compact procedure label");
 		assert.ok(html.includes(">24<"), "keeps tooth chip");
+	});
+
+	it("renders advance chip parity, hides comment on 122px card with signals row, and keeps comment on 164px card", () => {
+		const doc = createTestStaffMember({ id: DOCTOR_ID, fullName: "Соколов Алексей Викторович", role: "doctor" });
+		const patAdvance = createTestPatient({
+			id: PATIENT_ID,
+			fullName: "Смирнова Анна Сергеевна",
+			allergies: "Пенициллины (Амоксиклав)",
+			balanceRub: 15000,
+		});
+		const chair = createTestChair({ id: CHAIR_ID, name: "Кабинет 1" });
+		const commentText = "1-й этап завершён, требуется обтурация через 10 дней";
+		const appt90 = createTestAppointment({
+			id: APPT_ID,
+			patientId: PATIENT_ID,
+			doctorUserId: DOCTOR_ID,
+			chairId: CHAIR_ID,
+			status: "completed",
+			startsAt: "2026-12-21T09:00:00.000Z",
+			endsAt: "2026-12-21T10:30:00.000Z",
+			reason: "Эндодонтия зуба 46",
+			comment: commentText,
+		});
+		const dashboard = createTestDashboard({
+			patients: [patAdvance],
+			clinicSettings: {
+				staff: [doc],
+				chairs: [chair],
+				profile: { mode: "small_clinic", timezone: "Europe/Moscow" },
+			},
+		});
+
+		const html122 = renderGridCard({ appointment: appt90, dashboard, patient: patAdvance, exactCardHeightPx: 122 });
+		assert.ok(html122.includes(`data-testid="appointment-card-signals-row-${APPT_ID}"`), "122px card uses dedicated signals row");
+		assert.ok(html122.includes(`data-testid="appointment-allergy-badge-${APPT_ID}"`), "shows allergy chip");
+		assert.ok(html122.includes(`data-testid="appointment-advance-badge-${APPT_ID}"`), "shows advance chip on PC");
+		assert.ok(html122.includes("+15") && html122.includes("000 ₽"), "renders formatted advance sum");
+		assert.ok(!html122.includes(commentText), "hides clipped comment on 122px card with signals row");
+		assert.ok(html122.includes("py-2"), "applies balanced bottom padding on >=96px card");
+
+		const html164 = renderGridCard({ appointment: appt90, dashboard, patient: patAdvance, exactCardHeightPx: 164 });
+		assert.ok(html164.includes(commentText), "shows comment on 164px card with ample vertical room");
+		assert.ok(html164.includes(`data-testid="appointment-advance-badge-${APPT_ID}"`), "keeps advance chip on 164px card");
 	});
 });

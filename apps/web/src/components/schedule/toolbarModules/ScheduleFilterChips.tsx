@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Armchair, Users } from "lucide-react";
 import { getWorkplaceChairPalette } from "@dental/shared";
 import { DenteButton } from "../../ui";
@@ -53,11 +53,64 @@ export function ScheduleFilterChips({
 	daySummaryText,
 }: ScheduleFilterChipsProps) {
 	const showSeparateMyChairChip = hasMultipleChairs && displayChairs.length >= 4 && Boolean(myChair);
+	const scrollTrackRef = useRef<HTMLDivElement | null>(null);
+	const [scrollEdges, setScrollEdges] = useState<{ left: boolean; right: boolean }>({
+		left: false,
+		right: false,
+	});
+
+	const updateScrollEdges = useCallback(() => {
+		const el = scrollTrackRef.current;
+		if (!el) return;
+		const left = el.scrollLeft > 2;
+		const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
+		setScrollEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+	}, []);
+
+	useEffect(() => {
+		const el = scrollTrackRef.current;
+		if (!el) return;
+		updateScrollEdges();
+		const ro = typeof ResizeObserver === "function" ? new ResizeObserver(updateScrollEdges) : null;
+		ro?.observe(el);
+		window.addEventListener("resize", updateScrollEdges);
+		return () => {
+			ro?.disconnect();
+			window.removeEventListener("resize", updateScrollEdges);
+		};
+	}, [updateScrollEdges, displayChairs.length, activeDoctors.length, hasMultipleDoctors, activeFilterSummary]);
+
+	const scrollMaskStyle = useMemo<React.CSSProperties | undefined>(() => {
+		if (!scrollEdges.left && !scrollEdges.right) return undefined;
+		const leftStop = scrollEdges.left ? "transparent 0px, #000 20px" : "#000 0px";
+		const rightStop = scrollEdges.right ? "#000 calc(100% - 36px), transparent 100%" : "#000 100%";
+		const gradient = `linear-gradient(to right, ${leftStop}, ${rightStop})`;
+		return {
+			maskImage: gradient,
+			WebkitMaskImage: gradient,
+		};
+	}, [scrollEdges.left, scrollEdges.right]);
 
 	return (
 		<div
-			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center gap-1.5 flex-wrap whitespace-normal pt-1 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
+			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center justify-between gap-2 flex-nowrap overflow-hidden pt-1 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
 		>
+			<div className="relative flex-1 min-w-0 flex items-center">
+				<div
+					ref={scrollTrackRef}
+					data-testid="schedule-filter-chips-scroll-track"
+					className={`flex items-center gap-1.5 flex-nowrap overflow-x-auto dente-tabs-scroll min-w-0 flex-1 py-0.5 ${
+						scrollEdges.right ? "pr-6" : ""
+					}`}
+					style={scrollMaskStyle}
+					onScroll={updateScrollEdges}
+					onWheel={(e) => {
+						if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
+							e.currentTarget.scrollLeft += e.deltaY;
+							updateScrollEdges();
+						}
+					}}
+				>
 			{/* Чип «Все записи» (сброс фильтров) */}
 			<DenteButton
 				type="button"
@@ -178,28 +231,34 @@ export function ScheduleFilterChips({
 				);
 			})()}
 
-			{/* Кнопка быстрого добавления кресла «+ Кресло» */}
-			{hasMultipleChairs && (
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="sm"
-					onClick={onOpenAddChair}
-					className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-lg border border-dashed border-[var(--line)] min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
-					title="Добавить кресло в расписание"
-					aria-label="Добавить кресло в расписание"
-					data-testid="schedule-add-chair-btn"
-				>
-					+ Кресло
-				</DenteButton>
-			)}
-
 			{activeFilterSummary}
+				</div>
+			</div>
 
-			{daySummaryText && (
-				<span className="ml-auto hidden lg:inline-flex 2xl:hidden items-center text-xs font-medium text-[var(--muted)] tabular-nums select-none px-1.5 whitespace-nowrap">
-					{daySummaryText}
-				</span>
+			{/* Закреплённая правая зона: «+ Кресло» и счётчик дня (без переноса на 3-ю строку!) */}
+			{(hasMultipleChairs || daySummaryText) && (
+				<div className="flex items-center gap-2 shrink-0 pl-2 border-l border-[var(--line-subtle,var(--line))]/60">
+					{hasMultipleChairs && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={onOpenAddChair}
+							className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-lg border border-dashed border-[var(--line)] min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:h-[30px] bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+							title="Добавить кресло в расписание"
+							aria-label="Добавить кресло в расписание"
+							data-testid="schedule-add-chair-btn"
+						>
+							+ Кресло
+						</DenteButton>
+					)}
+
+					{daySummaryText && (
+						<span className="hidden lg:inline-flex 2xl:hidden items-center text-xs font-medium text-[var(--muted)] tabular-nums select-none px-1 whitespace-nowrap">
+							{daySummaryText}
+						</span>
+					)}
+				</div>
 			)}
 		</div>
 	);

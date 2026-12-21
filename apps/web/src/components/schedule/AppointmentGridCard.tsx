@@ -28,13 +28,11 @@ import {
 	getGridAppointmentCardContainerClasses,
 	formatCompactProcedureLabel,
 	formatProcedureAndTeethDisplay,
-	resolveAppointmentLabStatus,
 	calculateProportionalCardHeight,
 	sanitizeScheduleCardText,
 	isRedundantScheduleComment,
 	getNormalizedAppointmentStatusLabel,
 	buildLabOrderLookupMaps,
-	findLabOrderO1,
 } from "./appointmentCardHelpers";
 import { openVisitWithBackendSync } from "./appointmentCardActions/visitSyncHelper";
 import { GridAppointmentHoverHud } from "./GridAppointmentHoverHud";
@@ -45,6 +43,7 @@ import { AppointmentStatusMarker } from "./appointmentCardModules/AppointmentSta
 import { AppointmentQuickActionsMenu } from "./appointmentCardModules/AppointmentQuickActionsMenu";
 import { AppointmentCardWaitlistRecovery } from "./appointmentCardModules/AppointmentCardWaitlistRecovery";
 import {
+	AppointmentAdvanceChip,
 	AppointmentAllergyChip,
 	AppointmentCitoChip,
 	AppointmentDebtChip,
@@ -56,7 +55,6 @@ import {
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
-import { useLabSlaAlertsQuery } from "../lab/exchange/useLabExchangeApi";
 
 export * from "./appointmentCardHelpers";
 export * from "./appointmentCardModules/appointmentCardTypes";
@@ -131,23 +129,6 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		[labOrderLookupMap, labOrders],
 	);
 	const effectiveLabMap = labOrderLookupMap ?? fallbackLabMap;
-	const matchedLabOrder = effectiveLabMap
-		? findLabOrderO1(effectiveLabMap, a.id, readOptionalStringProp(a, "labOrderId"), a.patientId)
-		: undefined;
-	const labStatusInfo = resolveAppointmentLabStatus(a, matchedLabOrder);
-	const slaAlertsQuery = useLabSlaAlertsQuery(24, Boolean(a.patientId));
-	const matchedSlaAlert = useMemo(() => {
-		const alerts = slaAlertsQuery.data?.alerts;
-		if (!alerts || alerts.length === 0) return null;
-		return (
-			alerts.find(
-				(alert) =>
-					alert.appointmentId === a.id ||
-					(matchedLabOrder?.id && alert.labOrderId === matchedLabOrder.id),
-			) ?? null
-		);
-	}, [a.id, matchedLabOrder?.id, slaAlertsQuery.data?.alerts]);
-	void matchedSlaAlert;
 
 	const rawDuration = readCardProp(a, "durationMinutes");
 	const diffMs = Date.parse(a.endsAt) - Date.parse(a.startsAt);
@@ -173,11 +154,16 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const isTightCard = proportionalHeight <= 56;
 	const isMediumCard = proportionalHeight > 56 && proportionalHeight <= 90;
 	const hasDebt = typeof pBalance === "number" && Number.isFinite(pBalance) && pBalance < 0;
+	const hasAdvance = typeof pBalance === "number" && Number.isFinite(pBalance) && pBalance > 0;
+	const hasMetaSignals = Boolean(pAllergyAlert) || hasDebt || hasAdvance;
+	const hasSeparateSignalsRow = !isTightCard && !isCancelledOrNoShow && proportionalHeight >= 96 && hasMetaSignals;
 	const showComment =
 		Boolean(cleanComment) &&
 		!isCommentRedundant &&
 		!isCancelledOrNoShow &&
-		(exactCardHeightPx !== undefined ? exactCardHeightPx >= 116 : durationMin >= 55);
+		(hasSeparateSignalsRow
+			? (exactCardHeightPx !== undefined ? exactCardHeightPx >= 142 : durationMin >= 105)
+			: (exactCardHeightPx !== undefined ? exactCardHeightPx >= 116 : durationMin >= 55));
 
 	const cardContextMenuItems = useMemo((): DenteContextMenuItem[] => {
 		const pid = patObj?.id || a.patientId;
@@ -342,7 +328,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			data-density={densityMode || "unified"}
 			data-hovered={isHovered || isMenuOpen || isStatusPickerOpen ? "true" : undefined}
 			className={`appointment-card m-0 mb-0 w-full h-full text-left rounded-lg text-xs font-semibold hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)] dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] flex flex-col justify-start gap-1 transition-all duration-150 cursor-grab active:cursor-grabbing relative transform-gpu px-2.5 ${
-				isTightCard ? "py-1" : "py-1.5"
+				isTightCard ? "py-1" : proportionalHeight >= 96 ? "py-2" : "py-1.5"
 			} ${
 				isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible z-50" : "overflow-hidden z-10"
 			} ${getGridAppointmentCardContainerClasses(
@@ -393,41 +379,35 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			>
 				<div
 					className={`appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-col justify-start ${
-						isTightCard ? "gap-0.5" : isMediumCard ? "gap-1" : "gap-1.5"
+						isTightCard ? "gap-0.5" : isMediumCard || (hasSeparateSignalsRow && showComment) ? "gap-1" : "gap-1.5"
 					} select-none overflow-hidden`}
 					data-density={densityMode || "unified"}
 				>
-					{/* ROW 1 (UNIFORM ON ALL CARDS): Time + Patient FIO + Quiet Clinical Signals | Status Pill + Menu Trigger */}
+					{/* ROW 1 (CLEAN HEADER): Time + Patient FIO (+ urgent CITO only) | Status Pill + Menu Trigger */}
 					<div
 						className={`appointment-card-row-header flex items-center justify-between gap-2 w-full min-w-0 ${
 							isTightCard ? "min-h-[24px]" : "h-7"
 						}`}
 						data-testid={`appointment-card-header-${a.id}`}
 					>
-						<div className="flex items-baseline gap-2 min-w-0 flex-1 overflow-hidden">
+						<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
 							<span className="text-xs font-medium text-[var(--muted)] tracking-tight shrink-0 tabular-nums select-text">
 								{isTightCard ? aStart : (aEnd ? `${aStart}–${aEnd}` : aStart)}
 							</span>
 							<span
 								className="text-[13px] font-semibold text-[var(--ink)] truncate min-w-0 tracking-tight"
 								data-testid={`appointment-card-patient-row-${a.id}`}
-								title={pName}
+								title={rawName}
 							>
 								{(() => {
 									const parts = pName.trim().split(/\s+/);
-									if (parts.length >= 3 && pName.length > 22) {
+									if (parts.length >= 3 && pName.length > 26) {
 										return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
 									}
 									return pName;
 								})()}
 							</span>
 							{isCito && <AppointmentCitoChip />}
-							{pAllergyAlert && (
-								<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
-							)}
-							{hasDebt && typeof pBalance === "number" && (
-								<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
-							)}
 						</div>
 
 						<div className="flex items-center gap-1 min-w-0 shrink-0">
@@ -454,6 +434,24 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 						/>
 					) : (
 						<>
+							{/* Dedicated quiet clinical & finance signals row so header FIO and allergen never truncate */}
+							{hasSeparateSignalsRow && (
+								<div
+									className="appointment-card-row-signals flex items-center flex-wrap gap-1.5 w-full min-w-0"
+									data-testid={`appointment-card-signals-row-${a.id}`}
+								>
+									{pAllergyAlert && (
+										<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
+									)}
+									{hasAdvance && typeof pBalance === "number" && (
+										<AppointmentAdvanceChip balanceRub={pBalance} appointmentId={a.id} />
+									)}
+									{hasDebt && typeof pBalance === "number" && (
+										<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
+									)}
+								</div>
+							)}
+
 							{/* Optional clinical note only when card has ample vertical room (>=60m) */}
 							{showComment && cleanComment && (
 								<div className="text-xs text-[var(--muted)] font-normal truncate min-w-0" title={cleanComment}>
@@ -492,6 +490,12 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 										)}
 										{Boolean(a.treatmentPlanId) && (
 											<AppointmentPlanChip appointmentId={a.id} />
+										)}
+										{!hasSeparateSignalsRow && pAllergyAlert && (
+											<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
+										)}
+										{!hasSeparateSignalsRow && hasDebt && typeof pBalance === "number" && (
+											<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
 										)}
 										{!isTightCard && sourceBadge && (
 											<AppointmentSourceChip source={sourceBadge} appointmentId={a.id} />
