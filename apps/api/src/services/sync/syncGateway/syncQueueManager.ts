@@ -1,17 +1,49 @@
-import type { MutationVector, SyncMutationEnvelope, SyncMutationResult } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
-import type { TenantDb } from "../../../db/rls.js";
+import {
+	type MutationVector,
+	type SyncMutationEnvelope,
+	type SyncMutationResult,
+	type SyncPushBatchRequest,
+	parseIdempotencyKey,
+} from "@dental/shared";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
 	type SyncChangeLogEntityKind,
 	type SyncChangeLogOp,
+	type SystemBackgroundJob,
 	syncChangeLog,
 	syncDeviceWatermarks,
 	syncEntityVectors,
 	syncIdempotencyRecords,
 	syncTombstones,
+	systemBackgroundJobs,
 } from "../../../db/schema.js";
-import { sql } from "drizzle-orm";
+import { TaskQueueService } from "../../tasks/TaskQueueService.js";
 import type { SyncQueueItem, SyncQueueStats } from "./types.js";
+
+export const SYNC_QUEUE_NAME = "sync";
+
+export interface OrganizationSyncQueueHealth {
+	organizationId: string;
+	memoryBuffer: SyncQueueStats;
+	persistentJobs: {
+		pending: number;
+		processing: number;
+		completed: number;
+		failed: number;
+		deadLetter: number;
+		total: number;
+	};
+	recentIdempotencyRecordsCount: number;
+	activeEntityVectorsCount: number;
+	serverTime: string;
+}
+
+export interface ReplaySyncJobResult {
+	success: boolean;
+	job: SystemBackgroundJob;
+	message: string;
+}
 
 /**
  * Manages idempotent transaction logs, vector clocks, and offline queue buffer.
@@ -39,16 +71,40 @@ export class SyncQueueManager {
 	}): Promise<SyncMutationResult | null> {
 		const { tx, organizationId, mutation, calculatedHash, nowIso } = params;
 
-		const [existingIdempotency] = await tx
+		const parsedKey = parseIdempotencyKey(mutation.idempotencyKey);
+		const candidateKeys = Array.from(
+			new Set([
+				mutation.idempotencyKey,
+				parsedKey.uuid,
+				`${parsedKey.uuid}#${calculatedHash}`,
+			]),
+		);
+
+		let [existingIdempotency] = await tx
 			.select()
 			.from(syncIdempotencyRecords)
 			.where(
 				and(
 					eq(syncIdempotencyRecords.organizationId, organizationId),
-					eq(syncIdempotencyRecords.idempotencyKey, mutation.idempotencyKey),
+					inArray(syncIdempotencyRecords.idempotencyKey, candidateKeys),
 				),
 			)
 			.limit(1);
+
+		// Also catch raw UUIDv7 prefix collision when previous key was stored as `${uuid}#${oldHash}`
+		if (!existingIdempotency && parsedKey.uuid) {
+			const prefixMatches = await tx
+				.select()
+				.from(syncIdempotencyRecords)
+				.where(
+					and(
+						eq(syncIdempotencyRecords.organizationId, organizationId),
+						sql`${syncIdempotencyRecords.idempotencyKey} LIKE ${`${parsedKey.uuid}#%`}`,
+					),
+				)
+				.limit(1);
+			existingIdempotency = prefixMatches[0];
+		}
 
 		if (!existingIdempotency) {
 			return null;
@@ -254,7 +310,7 @@ export class SyncQueueManager {
 		organizationId: string;
 		entityKind: SyncMutationEnvelope["entityKind"] | string;
 		entityId: string;
-	}): Promise<{ entityKind: string; entityId: string; deletedAt: Date; reason: string | null } | null> {
+	}): Promise<{ entityKind: string; entityId: string; hlcTs: string | null; deletedAt: Date; reason: string | null } | null> {
 		const { tx, organizationId, entityKind, entityId } = params;
 		const normalizedKind =
 			entityKind === "patient_administrative_profile" ? "patient" : entityKind;
@@ -262,6 +318,7 @@ export class SyncQueueManager {
 			.select({
 				entityKind: syncTombstones.entityKind,
 				entityId: syncTombstones.entityId,
+				hlcTs: syncTombstones.hlcTs,
 				deletedAt: syncTombstones.deletedAt,
 				reason: syncTombstones.reason,
 			})
@@ -372,5 +429,154 @@ export class SyncQueueManager {
 			deadLetterCount: items.filter((q) => q.retryCount >= 5).length,
 			...(oldest !== undefined ? { oldestEnqueuedAt: oldest } : {}),
 		};
+	}
+
+	/**
+	 * Enqueues a synchronization batch into the persistent background task queue
+	 * for asynchronous durable processing with SKIP LOCKED row locking.
+	 */
+	public static async enqueueSyncBatchTask(params: {
+		organizationId: string;
+		batch: SyncPushBatchRequest;
+		authorUserId?: string | undefined;
+		maxRetries?: number | undefined;
+	}): Promise<SystemBackgroundJob> {
+		const { organizationId, batch, authorUserId, maxRetries = 3 } = params;
+
+		return await TaskQueueService.enqueue({
+			organizationId,
+			queueName: SYNC_QUEUE_NAME,
+			taskName: "sync.process_push_batch",
+			payload: {
+				syncBatchId: batch.syncBatchId,
+				clientId: batch.clientId,
+				sentAt: batch.sentAt,
+				mutationsCount: batch.mutations.length,
+				authorUserId,
+				batch,
+			},
+			maxRetries,
+			scheduledFor: new Date(),
+		});
+	}
+
+	/**
+	 * Inspects comprehensive sync queue health for a specific tenant organization.
+	 * Reuses caller-provided `tx` when invoked inside `defineTenantQuery` (zero nested PG pool checkouts).
+	 */
+	public static async getDetailedSyncQueueHealth(
+		organizationId: string,
+		existingTx?: TenantDb | undefined,
+	): Promise<OrganizationSyncQueueHealth> {
+		const memoryBuffer = this.getQueueStats(organizationId);
+
+		const runInTx = async (tx: TenantDb): Promise<OrganizationSyncQueueHealth> => {
+			const jobCounts = await tx
+				.select({
+					status: systemBackgroundJobs.status,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(systemBackgroundJobs)
+				.where(
+					and(
+						eq(systemBackgroundJobs.organizationId, organizationId),
+						eq(systemBackgroundJobs.queueName, SYNC_QUEUE_NAME),
+					),
+				)
+				.groupBy(systemBackgroundJobs.status);
+
+			const persistent = {
+				pending: 0,
+				processing: 0,
+				completed: 0,
+				failed: 0,
+				deadLetter: 0,
+				total: 0,
+			};
+
+			for (const row of jobCounts) {
+				const c = Number(row.count) || 0;
+				persistent.total += c;
+				if (row.status === "pending") persistent.pending += c;
+				else if (row.status === "processing") persistent.processing += c;
+				else if (row.status === "completed") persistent.completed += c;
+				else if (row.status === "failed") persistent.failed += c;
+				else if (row.status === "dead_letter") persistent.deadLetter += c;
+			}
+
+			const [idempotencyCountRow] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(syncIdempotencyRecords)
+				.where(eq(syncIdempotencyRecords.organizationId, organizationId));
+
+			const [vectorCountRow] = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(syncEntityVectors)
+				.where(eq(syncEntityVectors.organizationId, organizationId));
+
+			return {
+				organizationId,
+				memoryBuffer,
+				persistentJobs: persistent,
+				recentIdempotencyRecordsCount: Number(idempotencyCountRow?.count ?? 0),
+				activeEntityVectorsCount: Number(vectorCountRow?.count ?? 0),
+				serverTime: new Date().toISOString(),
+			};
+		};
+
+		if (existingTx) {
+			return await runInTx(existingTx);
+		}
+		return await withTenantReadCtx(organizationId, runInTx);
+	}
+
+	/**
+	 * Fetches dead-letter jobs for an organization to audit failures and unblock sync pipelines.
+	 */
+	public static async getDeadLetterSyncJobs(params: {
+		organizationId: string;
+		limit?: number | undefined;
+		cursor?: string | undefined;
+		tx?: TenantDb | undefined;
+	}): Promise<SystemBackgroundJob[]> {
+		return await TaskQueueService.listJobs({
+			organizationId: params.organizationId,
+			queueName: SYNC_QUEUE_NAME,
+			status: "dead_letter",
+			limit: params.limit ?? 50,
+			cursor: params.cursor,
+			tx: params.tx,
+		});
+	}
+
+	/**
+	 * Replays a failed or dead-letter sync task back into pending status.
+	 */
+	public static async replaySyncJob(
+		organizationId: string,
+		jobId: string,
+		existingTx?: TenantDb | undefined,
+	): Promise<ReplaySyncJobResult> {
+		const retried = await TaskQueueService.retryJob(jobId, organizationId, existingTx);
+		return {
+			success: true,
+			job: retried,
+			message: `Sync job ${jobId} successfully re-enqueued for organization ${organizationId}`,
+		};
+	}
+
+	/**
+	 * Recovers any stale sync tasks stuck in 'processing' state.
+	 */
+	public static async recoverStaleSyncTasks(
+		organizationId: string,
+		staleThresholdMs?: number | undefined,
+		existingTx?: TenantDb | undefined,
+	): Promise<{ recovered: number; deadLettered: number }> {
+		return await TaskQueueService.recoverStaleTasks({
+			organizationId,
+			staleThresholdMs,
+			tx: existingTx,
+		});
 	}
 }

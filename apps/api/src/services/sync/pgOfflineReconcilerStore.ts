@@ -17,7 +17,7 @@ import {
 	type TreatmentPlanMergeItem,
 	type VisitDiarySnapshot,
 } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	patientDrugAllergies,
@@ -271,6 +271,24 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 			]);
 			const status = readString(payload, "status") ?? "draft";
 
+			const [existingInvoice] = await this.tx
+				.select({ id: patientInvoices.id, status: patientInvoices.status })
+				.from(patientInvoices)
+				.where(
+					and(
+						eq(patientInvoices.organizationId, organizationId),
+						eq(patientInvoices.id, entityId),
+					),
+				)
+				.limit(1);
+			if (existingInvoice?.status === "paid" && status !== "paid") {
+				return { ok: false, reasonCode: "INVOICE_ALREADY_PAID" };
+			}
+
+			const invoiceSetWhere = and(
+				eq(patientInvoices.organizationId, organizationId),
+				ne(patientInvoices.status, "paid"),
+			);
 			const [row] = await this.tx
 				.insert(patientInvoices)
 				.values({
@@ -293,10 +311,14 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 						version: sql`${patientInvoices.version} + 1`,
 						updatedAt: new Date(),
 					},
+					...(invoiceSetWhere !== undefined ? { setWhere: invoiceSetWhere } : {}),
 				})
 				.returning({ id: patientInvoices.id });
 
-			const resolvedId = row?.id ?? entityId;
+			if (!row) {
+				return { ok: false, reasonCode: "INVOICE_CONFLICT_OR_TENANT_MISMATCH" };
+			}
+			const resolvedId = row.id;
 			await SyncQueueManager.recordSyncChangeLog({
 				tx: this.tx,
 				organizationId,
@@ -794,6 +816,7 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 						isSynced: true,
 						version: sql`${treatmentItems.version} + 1`,
 					},
+					setWhere: eq(treatmentItems.organizationId, organizationId),
 				});
 
 			await SyncQueueManager.recordSyncChangeLog({
@@ -906,5 +929,19 @@ export class PgOfflineReconcilerStore implements OfflineReconcilerStorePort {
 		});
 
 		return { ledgerEntryId: resolvedId };
+	}
+
+	public async hasActiveTombstone(
+		organizationId: string,
+		entityKind: OfflineReconcileEntityKind,
+		entityId: string,
+	): Promise<boolean> {
+		const tomb = await SyncQueueManager.findActiveTombstone({
+			tx: this.tx,
+			organizationId,
+			entityKind,
+			entityId,
+		});
+		return tomb !== null;
 	}
 }

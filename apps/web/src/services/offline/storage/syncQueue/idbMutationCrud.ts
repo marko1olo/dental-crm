@@ -1,9 +1,11 @@
 import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
+} from "@dental/shared/sync/hashing";
+import {
 	isTempOfflineId,
 	rewriteTempIdsDeep,
-} from "@dental/shared";
+} from "@dental/shared/sync/tempIdResolver";
 import { logger } from "../../../../utils/logger";
 import { MUTATIONS_STORE_NAME } from "../constants";
 import { inMemoryMutationsMap } from "../idbMemory";
@@ -75,7 +77,8 @@ export async function getOfflineMutationById(id: string): Promise<OfflineMutatio
 			req.onsuccess = () => res(req.result ?? null);
 			req.onerror = () => rej(req.error ?? new Error("Failed to get mutation"));
 		}));
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(`[OfflineStorage] getOfflineMutationById IDB read fell back to localStorage (${id}):`, err);
 		return getLocalStorageMutations().find((m) => m.mutationId === id) ?? null;
 	}
 }
@@ -92,9 +95,9 @@ function applyMutationStatusFields(
 	item.status = status;
 	if (status === "failed") {
 		item.retryCount = (item.retryCount || 0) + 1;
-		item.lastError = error || "Unknown error";
+		item.lastError = error || "Неизвестная ошибка синхронизации";
 	} else if (status === "quarantined") {
-		item.lastError = error || "Mutation quarantined";
+		item.lastError = error || "Операция отложена для проверки";
 		if (blockMeta?.blockedByMutationId !== undefined) {
 			item.blockedByMutationId = blockMeta.blockedByMutationId;
 		}
@@ -304,7 +307,8 @@ export async function deleteOfflineMutation(id: string): Promise<void> {
 			req.onsuccess = () => res();
 			req.onerror = () => rej(req.error);
 		}));
-	} catch {
+	} catch (err: unknown) {
+		logger.debug(`[OfflineStorage] deleteOfflineMutation IDB delete fell back to localStorage (${id}):`, err);
 		saveLocalStorageMutations(getLocalStorageMutations().filter((m) => m.mutationId !== id));
 	}
 }
@@ -320,15 +324,20 @@ export async function clearSyncedOfflineMutations(): Promise<number> {
 			const tx = db.transaction(MUTATIONS_STORE_NAME, "readwrite");
 			const store = tx.objectStore(MUTATIONS_STORE_NAME);
 			const req = store.getAll();
+			let removedCount = 0;
 			req.onsuccess = () => {
-				const all = (req.result as OfflineMutation[]) || [];
+				const all = Array.isArray(req.result) ? (req.result as OfflineMutation[]) : [];
 				const synced = all.filter((m) => m.status === "synced");
+				removedCount = synced.length;
 				for (const item of synced) store.delete(item.mutationId);
-				res(synced.length);
 			};
-			req.onerror = () => rej(req.error);
+			req.onerror = () => rej(req.error ?? new Error("Failed to read synced mutations"));
+			tx.oncomplete = () => res(removedCount);
+			tx.onerror = () => rej(tx.error ?? new Error("Failed to clear synced mutations"));
+			tx.onabort = () => rej(tx.error ?? new Error("Clear synced mutations transaction aborted"));
 		}));
-	} catch {
+	} catch (err: unknown) {
+		logger.debug("[OfflineStorage] clearSyncedOfflineMutations IDB clear fell back to localStorage:", err);
 		const list = getLocalStorageMutations();
 		const remaining = list.filter((m) => m.status !== "synced");
 		const removed = list.length - remaining.length;

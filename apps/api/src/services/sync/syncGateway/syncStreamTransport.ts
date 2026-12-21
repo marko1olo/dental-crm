@@ -370,17 +370,17 @@ export class SyncStreamTransport {
 			!isExplicitKeysetV1 &&
 			(explicitSinceSeq !== undefined || (sinceIso !== undefined && since.getTime() > 0));
 
-		return await withTenantReadCtx(organizationId, async (tx: TenantDb) => {
+		const runPullInTx = async (tx: TenantDb): Promise<SyncPullResult> => {
 			const serverTimeMs = Date.now();
 			const serverTime = new Date(serverTimeMs).toISOString();
 
 			const [maxSeqRow] = await tx
 				.select({
-					maxSeq: sql<number>`COALESCE(MAX(${syncChangeLog.seqId}), 0)::int`,
+					maxSeq: sql<string>`COALESCE(MAX(${syncChangeLog.seqId}), 0)::text`,
 				})
 				.from(syncChangeLog)
 				.where(eq(syncChangeLog.organizationId, organizationId));
-			const latestSeqId = Number(maxSeqRow?.maxSeq ?? 0);
+			const latestSeqId = Number.parseInt(maxSeqRow?.maxSeq ?? "0", 10) || 0;
 
 			if (useChangeLogMode) {
 				const logWhere =
@@ -766,6 +766,11 @@ export class SyncStreamTransport {
 				familyGroups: rawFamilyGroups,
 				dmsGuaranteeLetters: rawDmsLetters,
 			};
-		});
+		};
+
+		if (options?.tx) {
+			return await runPullInTx(options.tx);
+		}
+		return await withTenantReadCtx(organizationId, runPullInTx);
 	}
 }

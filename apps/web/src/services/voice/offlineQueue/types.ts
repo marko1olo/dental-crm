@@ -23,6 +23,7 @@ export interface OfflineTranscriptionContext {
 
 export interface PendingTranscriptionRecord {
 	id: string;
+	idempotencyKey?: string | undefined;
 	timestamp: number;
 	durationMs: number;
 	pcmChunks?: number[][] | Int16Array[] | string | undefined;
@@ -39,6 +40,7 @@ export interface PendingTranscriptionRecord {
 
 export interface EnqueueTranscriptionInput {
 	id?: string | undefined;
+	idempotencyKey?: string | undefined;
 	timestamp?: number | undefined;
 	durationMs?: number | undefined;
 	pcmChunks?: number[][] | Int16Array[] | string | undefined;

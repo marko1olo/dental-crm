@@ -85,13 +85,21 @@ function isCachedPatientCard(value: unknown): value is CachedPatientCard {
 }
 
 function trackPatientId(orgScope: string, patientId: string): number {
+	if (sqlitePatientsActiveOrgs.has(orgScope)) {
+		return SQLITE_SEARCH_ROUTING_THRESHOLD;
+	}
 	let set = knownPatientIdsByOrg.get(orgScope);
 	if (!set) {
 		set = new Set();
 		knownPatientIdsByOrg.set(orgScope, set);
 	}
 	set.add(patientId);
-	return set.size;
+	const count = set.size;
+	if (count >= SQLITE_SEARCH_ROUTING_THRESHOLD) {
+		sqlitePatientsActiveOrgs.add(orgScope);
+		knownPatientIdsByOrg.delete(orgScope);
+	}
+	return count;
 }
 
 async function getInitializedPatientsEngine(orgScope: string): Promise<SqliteSearchEngine> {

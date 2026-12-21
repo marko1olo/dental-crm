@@ -39,12 +39,33 @@ export interface BatchProcessOptions {
 	baseBackoffMs: number;
 	maxBackoffMs: number;
 	jitter: boolean;
+	timeoutMs?: number | undefined;
 	fetchImpl?: typeof fetch | undefined;
 	emit: (type: "progress" | "complete" | "conflict" | "error" | "slow_drain", data: unknown) => void;
 }
 
+const DEFAULT_SYNC_FETCH_TIMEOUT_MS = 30_000;
+
+function unrefTimerIfSupported(timer: ReturnType<typeof setTimeout>): void {
+	if (typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
+}
+
 export async function processBatchWithRetry(params: BatchProcessOptions): Promise<SyncBatchDrainResult> {
-	const { batch, clientId, gatewayUrl, headers, maxRetries, baseBackoffMs, maxBackoffMs, jitter, fetchImpl, emit } = params;
+	const {
+		batch,
+		clientId,
+		gatewayUrl,
+		headers,
+		maxRetries,
+		baseBackoffMs,
+		maxBackoffMs,
+		jitter,
+		timeoutMs = DEFAULT_SYNC_FETCH_TIMEOUT_MS,
+		fetchImpl,
+		emit,
+	} = params;
 	const result: SyncBatchDrainResult = {
 		processedCount: batch.length,
 		appliedCount: 0,
@@ -108,15 +129,24 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 	let slowTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
 		emit("slow_drain", { elapsedMs: 3000, batchSize: batch.length, message: "Идет сохранение... (3 сек) — продолжайте работу" });
 	}, 3000);
+	unrefTimerIfSupported(slowTimer);
 
 	const batchIdempotencyKey = generateUuidV7();
 	try {
 		for (let attempt = 0; attempt <= maxRetries; attempt++) {
+			let abortTimer: ReturnType<typeof setTimeout> | null = null;
 			try {
 				if (!fetchImpl) throw new Error("Fetch implementation is not available in environment");
+				const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+				if (controller && timeoutMs > 0) {
+					abortTimer = setTimeout(() => controller.abort(), timeoutMs);
+					unrefTimerIfSupported(abortTimer);
+				}
 				const res = await fetchImpl(gatewayUrl, {
-					method: "POST", headers: { "Content-Type": "application/json", "x-dente-sync-client": clientId, "Idempotency-Key": batchIdempotencyKey, ...headers },
+					method: "POST",
+					headers: { "Content-Type": "application/json", "x-dente-sync-client": clientId, "Idempotency-Key": batchIdempotencyKey, ...headers },
 					body: JSON.stringify({ syncBatchId: envelopes[0]?.mutationId, clientId, sentAt: nowIsoWithMs(), mutations: envelopes }),
+					...(controller ? { signal: controller.signal } : {}),
 				});
 				if (!res.ok) {
 					let errText = "";
@@ -148,10 +178,72 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 					break;
 				}
 				if (attempt < maxRetries) await new Promise((r) => setTimeout(r, calculateBackoffDelay(attempt, baseBackoffMs, maxBackoffMs, jitter)));
+			} finally {
+				if (abortTimer) {
+					clearTimeout(abortTimer);
+					abortTimer = null;
+				}
 			}
 		}
 	} finally {
 		if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+	}
+
+	// Poison-pill isolation: if a multi-item batch failed with permanent HTTP 400/404/409/422,
+	// isolate mutations 1-by-1 so valid clinical/payment mutations succeed while ONLY the poison pill is quarantined.
+	if (
+		!serverResponse &&
+		batch.length > 1 &&
+		lastError instanceof NonRetryableSyncHttpError &&
+		lastError.isQuarantinable
+	) {
+		logger.warn(
+			`[OfflineSyncService] Isolating poison-pill batch (${batch.length} items) after ${lastError.message}`,
+		);
+		const isolatedResult: SyncBatchDrainResult = {
+			processedCount: 0,
+			appliedCount: 0,
+			duplicateCount: 0,
+			mergedCount: 0,
+			rejectedCount: 0,
+			quarantinedCount: 0,
+			failedCount: 0,
+			conflicts: [],
+			errors: [],
+			resolvedTempIds: {},
+		};
+		for (const singleMut of batch) {
+			const singleRes = await processBatchWithRetry({
+				batch: [singleMut],
+				clientId,
+				gatewayUrl,
+				headers,
+				maxRetries,
+				baseBackoffMs,
+				maxBackoffMs,
+				jitter,
+				timeoutMs,
+				fetchImpl,
+				emit,
+			});
+			isolatedResult.processedCount += singleRes.processedCount;
+			isolatedResult.appliedCount += singleRes.appliedCount;
+			isolatedResult.duplicateCount += singleRes.duplicateCount;
+			isolatedResult.mergedCount += singleRes.mergedCount;
+			isolatedResult.rejectedCount += singleRes.rejectedCount;
+			isolatedResult.quarantinedCount = (isolatedResult.quarantinedCount ?? 0) + (singleRes.quarantinedCount ?? 0);
+			isolatedResult.failedCount += singleRes.failedCount;
+			isolatedResult.conflicts.push(...singleRes.conflicts);
+			isolatedResult.errors.push(...singleRes.errors);
+			if (singleRes.serverTime) isolatedResult.serverTime = singleRes.serverTime;
+			if (singleRes.resolvedTempIds) {
+				isolatedResult.resolvedTempIds = {
+					...(isolatedResult.resolvedTempIds ?? {}),
+					...singleRes.resolvedTempIds,
+				};
+			}
+		}
+		return isolatedResult;
 	}
 
 	await applyBatchResults({ batch, serverResponse, lastError, result, emit });
@@ -215,7 +307,9 @@ async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: 
 				const shouldQuarantine =
 					Boolean(mutRes.quarantineReasonCode) ||
 					isTempOfflineId(mut.entityId) ||
-					/400|409|422|validation|conflict|paid/i.test(errText);
+					/400|403|404|409|422|validation|conflict|paid|tombstone|deleted|tenant boundary|hash|collision|forbidden|not found|locked|unsupported|invalid or missing/i.test(
+						errText,
+					);
 				await updateOfflineMutationStatus(
 					mut.mutationId,
 					shouldQuarantine ? "quarantined" : "failed",

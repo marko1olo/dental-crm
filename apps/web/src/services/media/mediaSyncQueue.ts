@@ -8,7 +8,6 @@
  * - Уведомления об успешной синхронизации для одонтограммы
  */
 
-import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { uploadImagingScanChunked } from "../../components/imaging/upload/chunkedImagingUpload";
 import { logger } from "../../utils/logger";
@@ -38,6 +37,9 @@ export interface MediaQueueDrainResult {
 	errors: Array<{ mediaId: string; error: string }>;
 }
 
+const DEFAULT_MEDIA_MAX_RETRIES = 5;
+const MEDIA_UPLOAD_TIMEOUT_MS = 45_000;
+
 let isMediaSyncActive = false;
 
 /**
@@ -52,6 +54,7 @@ export function isMediaSyncInProgress(): boolean {
  */
 export async function getPendingMediaItems(
 	organizationId?: string,
+	maxRetries = DEFAULT_MEDIA_MAX_RETRIES,
 ): Promise<StoredMediaItem[]> {
 	try {
 		const db = await openMediaVaultDb();
@@ -73,7 +76,9 @@ export async function getPendingMediaItems(
 			pendingReq.onerror = () => reject(pendingReq.error);
 		});
 
-		let filtered = items;
+		let filtered = items.filter(
+			(it) => it.syncStatus === "pending" || (it.syncStatus === "failed" && (it.syncRetries ?? 0) < maxRetries),
+		);
 		if (organizationId) {
 			filtered = filtered.filter(
 				(it) => !it.organizationId || it.organizationId === organizationId,
@@ -156,16 +161,31 @@ export async function uploadSingleMediaItem(
 		formData.append("photoType", item.photoType);
 		if (item.organizationId) formData.append("organizationId", item.organizationId);
 
+		// Deterministic RFC 9562 UUIDv7 Idempotency-Key persisted in IndexedDB (`item.mediaId`)
 		const { "Content-Type": _omittedContentType, ...headers } = denteClinicalMutationHeaders({
-			"Idempotency-Key": generateUuidV7(),
+			"Idempotency-Key": item.mediaId,
 			"x-dente-media-sync": "1",
 		});
 
-		const response = await fetchFn(uploadUrl, {
-			method: "POST",
-			headers,
-			body: formData,
-		});
+		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+		const timeoutHandle = controller
+			? setTimeout(() => controller.abort(), MEDIA_UPLOAD_TIMEOUT_MS)
+			: null;
+		if (timeoutHandle && typeof timeoutHandle === "object" && "unref" in timeoutHandle && typeof timeoutHandle.unref === "function") {
+			timeoutHandle.unref();
+		}
+
+		let response: Response;
+		try {
+			response = await fetchFn(uploadUrl, {
+				method: "POST",
+				headers,
+				body: formData,
+				...(controller ? { signal: controller.signal } : {}),
+			});
+		} finally {
+			if (timeoutHandle) clearTimeout(timeoutHandle);
+		}
 
 		if (!response.ok) {
 			let errorText = "";
@@ -226,6 +246,7 @@ export async function drainMediaSyncQueue(
 	const {
 		organizationId,
 		batchSize = 10,
+		maxRetries = DEFAULT_MEDIA_MAX_RETRIES,
 		targetUploadUrl,
 		fetchImpl,
 		onProgress,
@@ -239,7 +260,7 @@ export async function drainMediaSyncQueue(
 	};
 
 	try {
-		const pendingItems = await getPendingMediaItems(organizationId);
+		const pendingItems = await getPendingMediaItems(organizationId, maxRetries);
 		result.totalQueued = pendingItems.length;
 
 		if (pendingItems.length === 0) {

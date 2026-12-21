@@ -2,13 +2,30 @@
  * offlineQueueNetworkSync.ts — Обработчик сетевой синхронизации с Speech API Fastify
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import type { PendingTranscriptionRecord } from "./types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VOICE_SYNC_FETCH_TIMEOUT_MS = 30_000;
+
+async function fetchWithAbortTimeout(url: string, init: RequestInit): Promise<Response> {
+	const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+	const timer = controller ? setTimeout(() => controller.abort(), VOICE_SYNC_FETCH_TIMEOUT_MS) : null;
+	if (timer && typeof timer === "object" && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
+	try {
+		return await fetch(url, {
+			...init,
+			...(controller ? { signal: controller.signal } : {}),
+		});
+	} finally {
+		if (timer) clearTimeout(timer);
+	}
+}
 
 function toCleanUuid(value?: string | null): string | null {
 	if (!value) return null;
@@ -31,9 +48,10 @@ export async function executeDefaultSyncHandler(
 		return { success: false, error: "fetch API is not available" };
 	}
 
+	const deterministicKey = record.idempotencyKey ?? generateUuidV7();
 	const headers: Record<string, string> = denteClinicalMutationHeaders({
 		"Content-Type": "application/json",
-		"Idempotency-Key": generateUuidV7(),
+		"Idempotency-Key": deterministicKey,
 	});
 
 	if (record.audioBase64) {
@@ -54,7 +72,7 @@ export async function executeDefaultSyncHandler(
 			language: "ru",
 		};
 
-		const response = await fetch(syncEndpoint, {
+		const response = await fetchWithAbortTimeout(syncEndpoint, {
 			method: "POST",
 			credentials: "include",
 			headers,
@@ -88,12 +106,12 @@ export async function executeDefaultSyncHandler(
 		};
 
 		try {
-			const response = await fetch("/api/speech/polish-transcript", {
+			const response = await fetchWithAbortTimeout("/api/speech/polish-transcript", {
 				method: "POST",
 				credentials: "include",
 				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
+					"Idempotency-Key": deterministicKey,
 				}),
 				body: JSON.stringify(polishPayload),
 			});

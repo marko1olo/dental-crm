@@ -10,6 +10,8 @@ export {
 	SyncQueueManager,
 	SyncSecurityEnforcer,
 	SyncStreamTransport,
+	SYNC_QUEUE_NAME,
+	registerSyncTaskHandlers,
 	APPOINTMENT_STATUS_RANK,
 	VALID_APPOINTMENT_STATUSES,
 	SYNC_COLLISION_CODES,

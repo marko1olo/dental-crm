@@ -99,6 +99,14 @@ export class ClinicalDraftAutosaveManager {
 					reject(err);
 				}
 			}, debounceMs);
+			if (
+				typeof entry.timer === "object" &&
+				entry.timer !== null &&
+				"unref" in entry.timer &&
+				typeof entry.timer.unref === "function"
+			) {
+				entry.timer.unref();
+			}
 
 			this.pendingEntries.set(draftKey, entry as AutosaveEntry<unknown>);
 		});

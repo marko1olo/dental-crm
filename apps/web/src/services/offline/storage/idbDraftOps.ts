@@ -22,6 +22,7 @@ import {
 } from "./idbLocalStorageFallback";
 import {
 	inMemoryDraftsMap,
+	registerOfflineMemoryResetter,
 	setBoundedInMemoryMap,
 } from "./idbMemory";
 import type {
@@ -37,6 +38,13 @@ interface PendingDraftFlush {
 
 const pendingDraftFlushesMap = new Map<string, PendingDraftFlush>();
 
+registerOfflineMemoryResetter(() => {
+	for (const entry of pendingDraftFlushesMap.values()) {
+		clearTimeout(entry.timer);
+	}
+	pendingDraftFlushesMap.clear();
+});
+
 /**
  * Принудительный сброс на диск (IndexedDB + LocalStorage) всех накопленных черновиков.
  */
@@ -48,6 +56,7 @@ export async function flushPendingOfflineDrafts(): Promise<void> {
 		clearTimeout(entry.timer);
 		toFlush.push(entry.draft);
 	}
+	pendingDraftFlushesMap.clear();
 	if (toFlush.length === 0) return;
 
 	if (!isIndexedDbAvailable()) {
@@ -167,6 +176,9 @@ export function saveOfflineDraftDebounced<T = unknown>(
 			saveLocalStorageDraft(draft);
 		}
 	}, effectiveDelay);
+	if (typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
 
 	pendingDraftFlushesMap.set(draftKey, {
 		draft: draft as OfflineDraft<unknown>,

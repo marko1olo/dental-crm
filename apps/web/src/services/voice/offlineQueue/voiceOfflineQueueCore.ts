@@ -2,6 +2,7 @@
  * voiceOfflineQueueCore.ts — Отказоустойчивая очередь диктовки в IndexedDB с in-memory фолбеком
  */
 
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import {
 	type EnqueueTranscriptionInput,
 	type OfflineTranscriptionStatus,
@@ -68,6 +69,7 @@ export class VoiceOfflineQueue {
 	public async enqueue(input: EnqueueTranscriptionInput): Promise<PendingTranscriptionRecord> {
 		const record: PendingTranscriptionRecord = {
 			id: input.id ?? `voice_off_${Date.now()}_${++this.queueSeq}`,
+			idempotencyKey: input.idempotencyKey ?? generateUuidV7(),
 			timestamp: input.timestamp ?? Date.now(),
 			durationMs: input.durationMs ?? 0,
 			pcmChunks: input.pcmChunks,

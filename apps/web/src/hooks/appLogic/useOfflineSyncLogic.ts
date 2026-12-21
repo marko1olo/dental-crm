@@ -101,6 +101,24 @@ function invalidateCacheForClinicalEntity(event: ClinicalEntityChangedPayload): 
 	}
 }
 
+const OFFLINE_LOGIC_FETCH_TIMEOUT_MS = 30_000;
+
+async function fetchWithTimeout(input: string, init: RequestInit): Promise<Response> {
+	const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+	const timer = controller ? setTimeout(() => controller.abort(), OFFLINE_LOGIC_FETCH_TIMEOUT_MS) : null;
+	if (timer && typeof timer === "object" && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
+	try {
+		return await fetch(input, {
+			...init,
+			...(controller ? { signal: controller.signal } : {}),
+		});
+	} finally {
+		if (timer) clearTimeout(timer);
+	}
+}
+
 interface OfflineSyncAuthContext {
 	readonly denteClinicalReadHeaders?: (
 		customHeaders?: Record<string, string>,
@@ -190,7 +208,7 @@ export function useOfflineSyncLogic({
 			options: { silent?: boolean; adminSecret?: string | undefined } = {},
 		) {
 			try {
-				const response = await fetch("/api/system/persistence/verify", {
+				const response = await fetchWithTimeout("/api/system/persistence/verify", {
 					cache: "no-store",
 					headers: auth?.denteClinicalReadHeaders
 						? auth.denteClinicalReadHeaders({}, options.adminSecret)
@@ -234,7 +252,7 @@ export function useOfflineSyncLogic({
 	const loadPersistenceIntegrity = useCallback(
 		async function loadPersistenceIntegrity(options: { silent?: boolean } = {}) {
 			try {
-				const response = await fetch("/api/system/persistence/verify", {
+				const response = await fetchWithTimeout("/api/system/persistence/verify", {
 					cache: "no-store",
 					headers: auth?.denteClinicalReadHeaders
 						? auth.denteClinicalReadHeaders()
@@ -282,7 +300,7 @@ export function useOfflineSyncLogic({
 		}
 		setIsPersistenceExporting(true);
 		try {
-			const response = await fetch("/api/system/persistence/export", {
+			const response = await fetchWithTimeout("/api/system/persistence/export", {
 				cache: "no-store",
 				headers: auth?.denteClinicalReadHeaders
 					? auth.denteClinicalReadHeaders()
@@ -300,12 +318,15 @@ export function useOfflineSyncLogic({
 				throw new Error("Сервер вернул пустой файл резервной копии.");
 			const url = URL.createObjectURL(blob);
 			const link = document.createElement("a");
-			link.href = url;
-			link.download = `dental-crm-state-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}.json`;
-			document.body.append(link);
-			link.click();
-			link.remove();
-			URL.revokeObjectURL(url);
+			try {
+				link.href = url;
+				link.download = `dental-crm-state-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "")}.json`;
+				document.body.append(link);
+				link.click();
+			} finally {
+				link.remove();
+				URL.revokeObjectURL(url);
+			}
 			await loadPersistenceIntegrity({ silent: true });
 			setError(null);
 		} catch (exportError) {
@@ -357,7 +378,7 @@ export function useOfflineSyncLogic({
 	const loadLocalBridgeUsePlans = useCallback(
 		async function loadLocalBridgeUsePlans(options: { silent?: boolean } = {}) {
 			try {
-				const response = await fetch("/api/system/local-bridges/use-plans", {
+				const response = await fetchWithTimeout("/api/system/local-bridges/use-plans", {
 					cache: "no-store",
 					headers: auth?.denteClinicalReadHeaders
 						? auth.denteClinicalReadHeaders()

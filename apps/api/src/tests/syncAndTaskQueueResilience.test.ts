@@ -22,7 +22,7 @@ import {
 	TaskQueueService,
 	calculateExponentialBackoffWithJitter,
 } from "../services/tasks/TaskQueueService.js";
-import { RouteSyncQueueManager } from "../routes/sync/syncQueueManager.js";
+import { SyncQueueManager } from "../services/sync/syncGateway/syncQueueManager.js";
 import { registerSyncRoutes } from "../routes/sync/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
@@ -69,7 +69,7 @@ describe("Sync Gateway & TaskQueue ACID Resilience Suite", () => {
 
 	after(async () => {
 		TaskQueueService.clearHandlers();
-		RouteSyncQueueManager.clearOfflineQueue();
+		SyncQueueManager.clearOfflineQueue();
 
 		// Cleanup jobs and organizations
 		try {
@@ -251,8 +251,8 @@ describe("Sync Gateway & TaskQueue ACID Resilience Suite", () => {
 	});
 
 	it("6. Administrative Endpoints: Inspect queue stats, DLQ items, replay, and vector audit", async () => {
-		// 1. Enqueue an async batch task via RouteSyncQueueManager
-		const syncJob = await RouteSyncQueueManager.enqueueSyncBatchTask({
+		// 1. Enqueue an async batch task via SyncQueueManager
+		const syncJob = await SyncQueueManager.enqueueSyncBatchTask({
 			organizationId: orgAId,
 			batch: {
 				syncBatchId: randomUUID(),

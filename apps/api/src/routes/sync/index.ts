@@ -10,10 +10,31 @@ import {
 } from "../../core/routeFactories.js";
 import { OfflineMergeReconcilerService } from "../../services/sync/offlineMergeReconcilerService.js";
 import { PgOfflineReconcilerStore } from "../../services/sync/pgOfflineReconcilerStore.js";
+import { SyncQueueManager } from "../../services/sync/syncGateway/syncQueueManager.js";
+import { SyncSecurityEnforcer } from "../../services/sync/syncGateway/syncSecurityEnforcer.js";
 import { SyncStreamTransport } from "../../services/sync/syncGateway/syncStreamTransport.js";
 import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
-import { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
-import { RouteSyncQueueManager } from "./syncQueueManager.js";
+import { SyncAdminRouteHandlers } from "./syncAdminRouteHandlers.js";
+
+function findCrossTenantPayloadOrgId(
+	authenticatedOrgId: string,
+	mutations: readonly { readonly payload: Record<string, unknown> }[],
+): string | null {
+	for (const mut of mutations) {
+		const rawOrgId =
+			mut.payload &&
+			typeof mut.payload === "object" &&
+			"organizationId" in mut.payload &&
+			mut.payload.organizationId !== undefined &&
+			mut.payload.organizationId !== null
+				? String(mut.payload.organizationId).trim()
+				: undefined;
+		if (rawOrgId && !SyncSecurityEnforcer.enforceTenantBoundary(authenticatedOrgId, rawOrgId)) {
+			return rawOrgId;
+		}
+	}
+	return null;
+}
 
 const syncReconcileMutationSchema = z
 	.object({
@@ -90,6 +111,18 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				});
 			}
 
+			const spoofedOrgId = findCrossTenantPayloadOrgId(organizationId, parsed.data.mutations);
+			if (spoofedOrgId) {
+				request.log.warn(
+					{ organizationId, spoofedOrgId, path: "/api/sync/gateway" },
+					"[SyncRoutes] Blocked cross-tenant BOLA sync push batch",
+				);
+				return reply.code(403).send({
+					error: "TenantBoundaryViolation",
+					message: "Доступ запрещён: организация в пакете синхронизации не совпадает с текущей клиникой.",
+				});
+			}
+
 			const result = await SyncGatewayService.processPushBatch(
 				organizationId,
 				parsed.data,
@@ -123,6 +156,18 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				});
 			}
 
+			const spoofedOrgId = findCrossTenantPayloadOrgId(organizationId, parsed.data.mutations);
+			if (spoofedOrgId) {
+				request.log.warn(
+					{ organizationId, spoofedOrgId, path: "/api/sync/reconcile" },
+					"[SyncRoutes] Blocked cross-tenant BOLA sync reconcile batch",
+				);
+				return reply.code(403).send({
+					error: "TenantBoundaryViolation",
+					message: "Доступ запрещён: организация в пакете реконсиляции не совпадает с текущей клиникой.",
+				});
+			}
+
 			const store = new PgOfflineReconcilerStore(tx, principal?.userId || undefined);
 			const reconciler = new OfflineMergeReconcilerService(store, request.log);
 			const report = await reconciler.reconcileBatch(organizationId, parsed.data.mutations);
@@ -140,7 +185,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		path: "/api/sync/pull",
 		permission: SYNC_READ_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = syncPullQuerySchema.safeParse(request.query ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -154,6 +199,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				limit: parsed.data.limit,
 				cursor: parsed.data.cursor,
 				sinceSeq: parsed.data.sinceSeq,
+				tx,
 			});
 			reply.header(SERVER_TIME_HEADER, String(result.serverTimeMs ?? Date.now()));
 			return reply.code(200).send(result);
@@ -165,7 +211,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		path: "/api/sync/pull",
 		permission: SYNC_READ_PERMISSION,
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = syncPullQuerySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -178,6 +224,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 				limit: parsed.data.limit,
 				cursor: parsed.data.cursor,
 				sinceSeq: parsed.data.sinceSeq,
+				tx,
 			});
 			reply.header(SERVER_TIME_HEADER, String(result.serverTimeMs ?? Date.now()));
 			return reply.code(200).send(result);
@@ -192,16 +239,16 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		path: "/api/sync/admin/queue/stats",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ organizationId, reply }) =>
-			SyncAdministrativeHandlers.getQueueStats(organizationId, reply),
+		handler: async ({ tx, organizationId, reply }) =>
+			SyncAdminRouteHandlers.getQueueStats(organizationId, reply, tx),
 	});
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sync/admin/dlq",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.getDeadLetterQueue(organizationId, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			SyncAdminRouteHandlers.getDeadLetterQueue(organizationId, request, reply, tx),
 	});
 	defineTenantMutation(app, {
 		method: "POST",
@@ -209,16 +256,16 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		permission: "settings.write",
 		authOptions: SYNC_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.replaySyncJob(organizationId, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			SyncAdminRouteHandlers.replaySyncJob(organizationId, request, reply, tx),
 	});
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sync/admin/vectors",
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.getEntityVectorsAudit(organizationId, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			SyncAdminRouteHandlers.getEntityVectorsAudit(organizationId, request, reply, tx),
 	});
 	defineTenantMutation(app, {
 		method: "POST",
@@ -226,11 +273,11 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		permission: "settings.write",
 		authOptions: SYNC_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.recoverStaleTasks(organizationId, request, reply),
+		handler: async ({ tx, organizationId, request, reply }) =>
+			SyncAdminRouteHandlers.recoverStaleTasks(organizationId, request, reply, tx),
 	});
 }
 
-export { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
-export { RouteSyncQueueManager } from "./syncQueueManager.js";
+export { SyncAdminRouteHandlers } from "./syncAdminRouteHandlers.js";
+export { SyncQueueManager };
 export default registerSyncRoutes;

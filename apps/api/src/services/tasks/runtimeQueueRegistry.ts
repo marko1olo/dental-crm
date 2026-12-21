@@ -1,4 +1,4 @@
-import { registerSyncTaskHandlers } from "../../routes/sync/syncQueueManager.js";
+import { registerSyncTaskHandlers } from "../sync/syncGateway/index.js";
 import { registerBookingHubTaskHandlers } from "../bookingHub/slotLeaseAndBookingService.js";
 import { registerRevenueTaskHandlers } from "../daemons/revenueTaskHandlers.js";
 import {

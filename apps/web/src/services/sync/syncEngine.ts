@@ -35,6 +35,7 @@ import type {
 const LAST_SYNC_TIMESTAMP_KEY = "dente_last_sync_timestamp";
 const LAST_SYNC_SEQ_KEY_PREFIX = "dente_last_sync_seq_v1:";
 const MAX_PULL_PAGES = 10;
+const PULL_FETCH_TIMEOUT_MS = 30_000;
 
 const syncTombstonePullItemSchema = z.object({
 	id: z.string().optional(),
@@ -414,13 +415,26 @@ export class SyncEngine {
 						const querySuffix = queryParams.toString();
 						const pullUrl = querySuffix ? `/api/sync/pull?${querySuffix}` : "/api/sync/pull";
 
-						const pullRes = await fetcher(pullUrl, {
-							method: "GET",
-							headers: getDenteAuthHeaders({
-								"Content-Type": "application/json",
-								...(mergedOpts.headers || {}),
-							}),
-						});
+						const pullController = typeof AbortController !== "undefined" ? new AbortController() : null;
+						const pullTimeout = pullController
+							? setTimeout(() => pullController.abort(), PULL_FETCH_TIMEOUT_MS)
+							: null;
+						if (pullTimeout && typeof pullTimeout === "object" && "unref" in pullTimeout && typeof pullTimeout.unref === "function") {
+							pullTimeout.unref();
+						}
+						let pullRes: Response;
+						try {
+							pullRes = await fetcher(pullUrl, {
+								method: "GET",
+								headers: getDenteAuthHeaders({
+									"Content-Type": "application/json",
+									...(mergedOpts.headers || {}),
+								}),
+								...(pullController ? { signal: pullController.signal } : {}),
+							});
+						} finally {
+							if (pullTimeout) clearTimeout(pullTimeout);
+						}
 
 						if (!pullRes.ok) {
 							logger.warn(`[SyncEngine] Delta pull returned HTTP ${pullRes.status}`);

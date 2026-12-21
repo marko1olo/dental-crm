@@ -2,6 +2,7 @@ import {
 	TempIdChainCoordinator,
 	generateUuidV7,
 	isTempOfflineId,
+	syncPushBatchRequestSchema,
 	type FieldConflictDetail,
 	type SyncMutationEnvelope,
 	type SyncMutationResult,
@@ -10,10 +11,11 @@ import {
 	type SyncPushBatchResponse,
 	type TempIdLinkedMutation,
 } from "@dental/shared";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import { syncChangeLog } from "../../../db/schema.js";
+import { TaskQueueService } from "../../tasks/TaskQueueService.js";
 import {
 	OfflineMergeReconcilerService,
 	type OfflineReconcileEntityKind,
@@ -353,14 +355,16 @@ export class SyncGatewayService {
 				await withSavepoint(tx, async (spTx) => {
 					const [seqRow] = await spTx
 						.select({
-							maxSeq: sql<number>`COALESCE(MAX(${syncChangeLog.seqId}), 0)::int`,
+							maxSeq: sql<string>`COALESCE(MAX(${syncChangeLog.seqId}), 0)::text`,
 						})
-						.from(syncChangeLog);
+						.from(syncChangeLog)
+						.where(eq(syncChangeLog.organizationId, organizationId));
+					const parsedMaxSeq = Number.parseInt(seqRow?.maxSeq ?? "0", 10);
 					await SyncQueueManager.upsertDeviceWatermark({
 						tx: spTx,
 						organizationId,
 						clientId: request.clientId,
-						lastSyncedSeqId: Number(seqRow?.maxSeq ?? 0),
+						lastSyncedSeqId: Number.isFinite(parsedMaxSeq) && parsedMaxSeq >= 0 ? parsedMaxSeq : 0,
 					});
 				});
 			}
@@ -448,6 +452,7 @@ export class SyncGatewayService {
 				entityKind: mutation.entityKind,
 				entityId: internalOpts?.originalEntityId ?? mutation.entityId,
 				appliedAt: nowIso,
+				quarantineReasonCode: "TENANT_BOUNDARY_VIOLATION",
 				error: `Tenant boundary violation: payload organizationId (${payloadOrgId}) does not match authenticated tenant (${organizationId})`,
 			};
 		}
@@ -501,7 +506,7 @@ export class SyncGatewayService {
 			}
 		}
 
-		// 2a. Tombstone Guard: Never silently resurrect deleted/archived entities or children of deleted patients
+		// 2a. Tombstone Guard: Never silently resurrect deleted/archived entities or children of deleted patients/visits
 		if (mutation.action !== "delete") {
 			const entityTombstone = await SyncQueueManager.findActiveTombstone({
 				tx,
@@ -515,19 +520,23 @@ export class SyncGatewayService {
 					idempotencyKey: mutation.idempotencyKey,
 					status: "rejected",
 					entityKind: mutation.entityKind,
-					entityId: mutation.entityId,
+					entityId: internalOpts?.originalEntityId ?? mutation.entityId,
 					appliedAt: nowIso,
+					quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
 					error: `Tombstone guard: ${mutation.entityKind} ${mutation.entityId} was deleted on server and cannot be resurrected`,
 				};
 			}
 
+			const mutationKindStr: string = mutation.entityKind;
 			const payloadPatientId =
 				mutation.payload &&
 				typeof mutation.payload === "object" &&
 				"patientId" in mutation.payload &&
 				typeof mutation.payload.patientId === "string"
 					? mutation.payload.patientId
-					: null;
+					: mutationKindStr === "odontogram_state" || mutationKindStr === "tooth_state"
+						? mutation.entityId
+						: null;
 			if (mutation.entityKind !== "patient" && payloadPatientId) {
 				const patientTombstone = await SyncQueueManager.findActiveTombstone({
 					tx,
@@ -541,9 +550,39 @@ export class SyncGatewayService {
 						idempotencyKey: mutation.idempotencyKey,
 						status: "rejected",
 						entityKind: mutation.entityKind,
-						entityId: mutation.entityId,
+						entityId: internalOpts?.originalEntityId ?? mutation.entityId,
 						appliedAt: nowIso,
+						quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
 						error: `Tombstone guard: patient ${payloadPatientId} was deleted on server; child mutation rejected`,
+					};
+				}
+			}
+
+			const payloadVisitId =
+				mutation.entityKind === "visit_diary" &&
+				mutation.payload &&
+				typeof mutation.payload === "object" &&
+				"visitId" in mutation.payload &&
+				typeof mutation.payload.visitId === "string"
+					? mutation.payload.visitId
+					: null;
+			if (payloadVisitId) {
+				const visitTombstone = await SyncQueueManager.findActiveTombstone({
+					tx,
+					organizationId,
+					entityKind: "visit",
+					entityId: payloadVisitId,
+				});
+				if (visitTombstone) {
+					return {
+						mutationId: mutation.mutationId,
+						idempotencyKey: mutation.idempotencyKey,
+						status: "rejected",
+						entityKind: mutation.entityKind,
+						entityId: internalOpts?.originalEntityId ?? mutation.entityId,
+						appliedAt: nowIso,
+						quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+						error: `Tombstone guard: visit ${payloadVisitId} was deleted on server; child diary mutation rejected`,
 					};
 				}
 			}
@@ -821,3 +860,45 @@ export class SyncGatewayService {
 		return await SyncStreamTransport.pullChanges(organizationId, sinceIso, options);
 	}
 }
+
+/**
+ * Registers the background task handler for durable sync push batch processing.
+ * Canonical SSOT registration in the service layer (eliminating route->service layer inversion).
+ */
+export function registerSyncTaskHandlers(): void {
+	TaskQueueService.registerHandler("sync.process_push_batch", async (ctx) => {
+		const rawPayload = ctx.job.payload;
+		const payloadRecord =
+			rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)
+				? rawPayload
+				: null;
+		const rawBatch = payloadRecord ? Reflect.get(payloadRecord, "batch") : undefined;
+		const parsedBatch = syncPushBatchRequestSchema.safeParse(rawBatch);
+		const rawAuthor = payloadRecord ? Reflect.get(payloadRecord, "authorUserId") : undefined;
+		const authorUserId = typeof rawAuthor === "string" ? rawAuthor : undefined;
+
+		if (!parsedBatch.success || !ctx.job.organizationId) {
+			throw new Error(
+				`Invalid sync batch payload or missing organizationId (jobId: ${ctx.job.id})`,
+			);
+		}
+
+		const logger = ctx.logger
+			? {
+					info: (obj: unknown, msg?: string) => ctx.logger?.info(msg ?? "", obj),
+					warn: (obj: unknown, msg?: string) => ctx.logger?.warn(msg ?? "", obj),
+					error: (obj: unknown, msg?: string) => ctx.logger?.error(msg ?? "", obj),
+				}
+			: undefined;
+
+		return await SyncGatewayService.processPushBatch(
+			ctx.job.organizationId,
+			parsedBatch.data,
+			authorUserId,
+			{ ...(logger !== undefined ? { logger } : {}) },
+		);
+	});
+}
+
+// Auto-register upon module load
+registerSyncTaskHandlers();

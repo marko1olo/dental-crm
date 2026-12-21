@@ -1,24 +1,27 @@
 /**
- * @file syncAdministrativeHandlers.ts
- * @description Administrative HTTP endpoints for Sync Gateway & Task Queue in DENTE CRM.
+ * @file syncAdminRouteHandlers.ts
+ * @description Administrative HTTP route handlers for Sync Gateway & Task Queue in DENTE CRM.
  * Covers queue health inspection, dead-letter queue (DLQ) audits, deterministic replay triggers,
  * CRDT entity vector version audits, and stale task crash recovery.
+ *
+ * Strictly reuses caller-provided tenant transaction (`tx: TenantDb`) from `routeFactories`
+ * to prevent nested `pg.Pool` checkout deadlocks under `LOW_SPEC` (`max: 5`).
  */
 
+import { syncMutationEntityKindSchema } from "@dental/shared";
+import { and, desc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { and, desc, eq } from "drizzle-orm";
 import {
 	buildDescTimestampIdKeysetCondition,
 	decodeTimestampIdCursor,
 } from "../../db/keysetPagination.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/rls.js";
 import {
 	syncEntityVectors,
 	syncIdempotencyRecords,
 } from "../../db/schema.js";
-import { RouteSyncQueueManager } from "./syncQueueManager.js";
-import { syncMutationEntityKindSchema } from "@dental/shared";
+import { SyncQueueManager } from "../../services/sync/syncGateway/syncQueueManager.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -50,7 +53,7 @@ const recoverStaleSchema = z
 	})
 	.strict();
 
-export class SyncAdministrativeHandlers {
+export class SyncAdminRouteHandlers {
 	/**
 	 * GET /api/sync/admin/queue/stats
 	 * Returns comprehensive sync queue telemetry, memory buffer counts, and persistent job status.
@@ -58,8 +61,9 @@ export class SyncAdministrativeHandlers {
 	public static async getQueueStats(
 		organizationId: string,
 		reply: FastifyReply,
+		tx: TenantDb,
 	): Promise<void> {
-		const health = await RouteSyncQueueManager.getDetailedSyncQueueHealth(organizationId);
+		const health = await SyncQueueManager.getDetailedSyncQueueHealth(organizationId, tx);
 		return reply.code(200).send(health);
 	}
 
@@ -71,6 +75,7 @@ export class SyncAdministrativeHandlers {
 		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
+		tx: TenantDb,
 	): Promise<void> {
 		const orgId = organizationId;
 
@@ -85,10 +90,11 @@ export class SyncAdministrativeHandlers {
 		const limit = queryParsed.data.limit ?? 50;
 		const cursor = queryParsed.data.cursor;
 
-		const deadLetterJobs = await RouteSyncQueueManager.getDeadLetterSyncJobs({
+		const deadLetterJobs = await SyncQueueManager.getDeadLetterSyncJobs({
 			organizationId: orgId,
 			limit,
 			cursor,
+			tx,
 		});
 
 		const rejectedCursorCond = buildDescTimestampIdKeysetCondition(
@@ -96,20 +102,18 @@ export class SyncAdministrativeHandlers {
 			syncIdempotencyRecords.id,
 			decodeTimestampIdCursor(cursor),
 		);
-		// Also fetch recent rejected idempotency records for complete audit
-		const rejectedRecords = await withTenantReadCtx(orgId, async (tx) => {
-			const conditions = [
-				eq(syncIdempotencyRecords.organizationId, orgId),
-				eq(syncIdempotencyRecords.action, "rejected"),
-			];
-			if (rejectedCursorCond) conditions.push(rejectedCursorCond);
-			return await tx
-				.select()
-				.from(syncIdempotencyRecords)
-				.where(and(...conditions))
-				.orderBy(desc(syncIdempotencyRecords.createdAt), desc(syncIdempotencyRecords.id))
-				.limit(limit);
-		});
+		const conditions = [
+			eq(syncIdempotencyRecords.organizationId, orgId),
+			eq(syncIdempotencyRecords.action, "rejected"),
+		];
+		if (rejectedCursorCond) conditions.push(rejectedCursorCond);
+
+		const rejectedRecords = await tx
+			.select()
+			.from(syncIdempotencyRecords)
+			.where(and(...conditions))
+			.orderBy(desc(syncIdempotencyRecords.createdAt), desc(syncIdempotencyRecords.id))
+			.limit(limit);
 
 		return reply.code(200).send({
 			organizationId: orgId,
@@ -127,6 +131,7 @@ export class SyncAdministrativeHandlers {
 		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
+		tx: TenantDb,
 	): Promise<void> {
 		const orgId = organizationId;
 
@@ -140,9 +145,10 @@ export class SyncAdministrativeHandlers {
 		}
 
 		try {
-			const result = await RouteSyncQueueManager.replaySyncJob(
+			const result = await SyncQueueManager.replaySyncJob(
 				orgId,
 				parsed.data.jobId,
+				tx,
 			);
 			return reply.code(200).send(result);
 		} catch (err) {
@@ -162,6 +168,7 @@ export class SyncAdministrativeHandlers {
 		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
+		tx: TenantDb,
 	): Promise<void> {
 		const orgId = organizationId;
 
@@ -178,30 +185,28 @@ export class SyncAdministrativeHandlers {
 		const entityKind = queryParsed.data.entityKind;
 		const entityId = queryParsed.data.entityId;
 
-		const vectors = await withTenantReadCtx(orgId, async (tx) => {
-			const conditions = [eq(syncEntityVectors.organizationId, orgId)];
-			if (entityKind) {
-				conditions.push(eq(syncEntityVectors.entityKind, entityKind));
-			}
-			if (entityId) {
-				conditions.push(eq(syncEntityVectors.entityId, entityId));
-			}
-			const cursorCond = buildDescTimestampIdKeysetCondition(
-				syncEntityVectors.updatedAt,
-				syncEntityVectors.id,
-				cursor,
-			);
-			if (cursorCond) {
-				conditions.push(cursorCond);
-			}
+		const conditions = [eq(syncEntityVectors.organizationId, orgId)];
+		if (entityKind) {
+			conditions.push(eq(syncEntityVectors.entityKind, entityKind));
+		}
+		if (entityId) {
+			conditions.push(eq(syncEntityVectors.entityId, entityId));
+		}
+		const cursorCond = buildDescTimestampIdKeysetCondition(
+			syncEntityVectors.updatedAt,
+			syncEntityVectors.id,
+			cursor,
+		);
+		if (cursorCond) {
+			conditions.push(cursorCond);
+		}
 
-			return await tx
-				.select()
-				.from(syncEntityVectors)
-				.where(and(...conditions))
-				.orderBy(desc(syncEntityVectors.updatedAt), desc(syncEntityVectors.id))
-				.limit(limit);
-		});
+		const vectors = await tx
+			.select()
+			.from(syncEntityVectors)
+			.where(and(...conditions))
+			.orderBy(desc(syncEntityVectors.updatedAt), desc(syncEntityVectors.id))
+			.limit(limit);
 
 		return reply.code(200).send({
 			organizationId: orgId,
@@ -218,6 +223,7 @@ export class SyncAdministrativeHandlers {
 		organizationId: string,
 		request: FastifyRequest,
 		reply: FastifyReply,
+		tx: TenantDb,
 	): Promise<void> {
 		const orgId = organizationId;
 
@@ -231,9 +237,10 @@ export class SyncAdministrativeHandlers {
 		}
 		const staleThresholdMs = parsed.data.staleThresholdMs;
 
-		const result = await RouteSyncQueueManager.recoverStaleSyncTasks(
+		const result = await SyncQueueManager.recoverStaleSyncTasks(
 			orgId,
 			staleThresholdMs,
+			tx,
 		);
 
 		return reply.code(200).send({

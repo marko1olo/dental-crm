@@ -151,23 +151,37 @@ export function downloadDenteFile(content: string, filename: string): void {
 }
 
 function browserBlobDownload(content: string, filename: string): void {
+	let url: string | null = null;
+	let anchor: HTMLAnchorElement | null = null;
 	try {
 		if (typeof document === "undefined") return;
 		const blob = new Blob([content], { type: "application/x-dente-backup;charset=utf-8" });
-		const url = URL.createObjectURL(blob);
-		const anchor = document.createElement("a");
+		url = URL.createObjectURL(blob);
+		anchor = document.createElement("a");
 		anchor.href = url;
 		anchor.download = filename;
 		anchor.style.display = "none";
 		document.body.appendChild(anchor);
 		anchor.click();
-		setTimeout(() => {
-			if (anchor.parentNode) {
-				document.body.removeChild(anchor);
+		const capturedUrl = url;
+		const capturedAnchor = anchor;
+		url = null;
+		const revokeTimer = setTimeout(() => {
+			if (capturedAnchor.parentNode) {
+				capturedAnchor.parentNode.removeChild(capturedAnchor);
 			}
-			URL.revokeObjectURL(url);
+			URL.revokeObjectURL(capturedUrl);
 		}, 2000);
+		if (typeof revokeTimer === "object" && revokeTimer !== null && "unref" in revokeTimer && typeof revokeTimer.unref === "function") {
+			revokeTimer.unref();
+		}
 	} catch (err) {
+		if (anchor?.parentNode) {
+			anchor.parentNode.removeChild(anchor);
+		}
+		if (url) {
+			URL.revokeObjectURL(url);
+		}
 		logger.error("[OfflineBackup] Failed to trigger browser file download", err);
 	}
 }

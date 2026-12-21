@@ -74,6 +74,19 @@ export type MeshEventListener = (event: {
 	data: unknown;
 }) => void;
 
+const MAX_KNOWN_MESH_PEERS = 64;
+const MESH_EXCHANGE_FETCH_TIMEOUT_MS = 10_000;
+
+function isMeshSyncExchangeResponse(value: unknown): value is MeshSyncExchangeResponse {
+	return (
+		isPlainRecord(value) &&
+		Array.isArray(value.results) &&
+		isPlainRecord(value.responderVectorClock) &&
+		typeof value.appliedMutationsCount === "number" &&
+		typeof value.mergedMutationsCount === "number"
+	);
+}
+
 export class LanMeshReplicationService {
 	private static instance: LanMeshReplicationService | null = null;
 
@@ -84,7 +97,6 @@ export class LanMeshReplicationService {
 	private knownPeers = new Map<string, LanMeshNode>();
 	private activeTier: SyncTierMode = "autonomous_offline";
 	private isReplicating = false;
-	private timerId: ReturnType<typeof setTimeout> | null = null;
 	private pollIntervalMs = 15000;
 	private listeners = new Set<MeshEventListener>();
 	private organizationId?: string;
@@ -180,6 +192,14 @@ export class LanMeshReplicationService {
 	 */
 	public registerPeerNode(node: LanMeshNode): void {
 		const existing = this.knownPeers.get(node.nodeId);
+		if (existing) {
+			this.knownPeers.delete(node.nodeId);
+		} else if (this.knownPeers.size >= MAX_KNOWN_MESH_PEERS) {
+			const oldestKey = this.knownPeers.keys().next().value;
+			if (oldestKey !== undefined) {
+				this.knownPeers.delete(oldestKey);
+			}
+		}
 		this.knownPeers.set(node.nodeId, {
 			...node,
 			lastSeenIso: new Date().toISOString(),
@@ -276,16 +296,35 @@ export class LanMeshReplicationService {
 
 			const targetUrl = `${targetPeer.baseUrl.replace(/\/+$/, "")}/api/sync/mesh/exchange`;
 
-			const res = await fetcher(targetUrl, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					"x-dente-mesh-sender": this.nodeId,
-					"x-dente-mesh-role": this.nodeRole,
-				},
-				body: JSON.stringify(requestPayload),
-			});
+			const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+			const timeoutHandle = controller
+				? setTimeout(() => controller.abort(), MESH_EXCHANGE_FETCH_TIMEOUT_MS)
+				: null;
+			if (
+				timeoutHandle &&
+				typeof timeoutHandle === "object" &&
+				"unref" in timeoutHandle &&
+				typeof timeoutHandle.unref === "function"
+			) {
+				timeoutHandle.unref();
+			}
+
+			let res: Response;
+			try {
+				res = await fetcher(targetUrl, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						"Idempotency-Key": requestPayload.exchangeId,
+						"x-dente-mesh-sender": this.nodeId,
+						"x-dente-mesh-role": this.nodeRole,
+					},
+					body: JSON.stringify(requestPayload),
+					...(controller ? { signal: controller.signal } : {}),
+				});
+			} finally {
+				if (timeoutHandle) clearTimeout(timeoutHandle);
+			}
 
 			if (!res.ok) {
 				logger.warn(
@@ -294,7 +333,14 @@ export class LanMeshReplicationService {
 				return null;
 			}
 
-			const responseData = (await res.json()) as MeshSyncExchangeResponse;
+			const rawResponse: unknown = await res.json();
+			if (!isMeshSyncExchangeResponse(rawResponse)) {
+				logger.warn(
+					`[LanMeshReplicationService] Invalid mesh exchange response shape from ${targetPeer.name}`,
+				);
+				return null;
+			}
+			const responseData = rawResponse;
 
 			// Update vector clock from peer response
 			this.localVectorClock = mergeVectorClocks(

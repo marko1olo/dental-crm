@@ -42,6 +42,7 @@ import {
 	type VisitDiarySectionConflict,
 	type VisitDiarySnapshot,
 } from "@dental/shared";
+import { SyncSecurityEnforcer } from "./syncGateway/syncSecurityEnforcer.js";
 import type { SyncLogger } from "./syncGateway/types.js";
 
 export type OfflineReconcileEntityKind =
@@ -164,6 +165,12 @@ export interface OfflineReconcilerStorePort {
 		readonly idempotencyKey: string;
 		readonly payload: Record<string, unknown>;
 	}): Promise<{ readonly ledgerEntryId: string }>;
+
+	hasActiveTombstone?(
+		organizationId: string,
+		entityKind: OfflineReconcileEntityKind,
+		entityId: string,
+	): Promise<boolean>;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -397,6 +404,59 @@ export class OfflineMergeReconcilerService {
 		mutation: OfflineReconcileMutation,
 		originalEntityId: string,
 	): Promise<OfflineReconcileItemResult> {
+		// 0. Strict Tenant Boundary check: never allow cross-tenant payload spoofing
+		const payloadOrgId = readOptionalStringField(mutation.payload, "organizationId");
+		if (!SyncSecurityEnforcer.enforceTenantBoundary(organizationId, payloadOrgId)) {
+			return {
+				mutationId: mutation.mutationId,
+				idempotencyKey: mutation.idempotencyKey,
+				entityKind: mutation.entityKind,
+				originalEntityId,
+				resolvedEntityId: mutation.entityId,
+				status: "quarantined",
+				quarantineReasonCode: "TENANT_BOUNDARY_VIOLATION",
+			};
+		}
+
+		// 0.5. Tombstone Guard: never resurrect deleted/archived records via stale offline reconcile push
+		if (mutation.action !== "delete" && typeof this.store.hasActiveTombstone === "function") {
+			const isTombstoned = await this.store.hasActiveTombstone(
+				organizationId,
+				mutation.entityKind,
+				mutation.entityId,
+			);
+			if (isTombstoned) {
+				return {
+					mutationId: mutation.mutationId,
+					idempotencyKey: mutation.idempotencyKey,
+					entityKind: mutation.entityKind,
+					originalEntityId,
+					resolvedEntityId: mutation.entityId,
+					status: "quarantined",
+					quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+				};
+			}
+			const payloadPatientId = readOptionalStringField(mutation.payload, "patientId");
+			if (mutation.entityKind !== "patient" && payloadPatientId) {
+				const isParentDeleted = await this.store.hasActiveTombstone(
+					organizationId,
+					"patient",
+					payloadPatientId,
+				);
+				if (isParentDeleted) {
+					return {
+						mutationId: mutation.mutationId,
+						idempotencyKey: mutation.idempotencyKey,
+						entityKind: mutation.entityKind,
+						originalEntityId,
+						resolvedEntityId: mutation.entityId,
+						status: "quarantined",
+						quarantineReasonCode: "ENTITY_DELETED_TOMBSTONE",
+					};
+				}
+			}
+		}
+
 		// 1. Financial ledger invariant: payments & refunds are strictly append-only by UUIDv7 Idempotency-Key
 		if (mutation.entityKind === "payment" || mutation.entityKind === "refund") {
 			return await this.reconcileFinancialAppend(

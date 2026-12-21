@@ -4,7 +4,6 @@ import { after, before, describe, test } from "node:test";
 import { computePayloadHash } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
-import { db } from "../db/client.js";
 import {
 	appointments,
 	chairs,
@@ -198,33 +197,33 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 		const bodyA = JSON.parse(resDocA.body);
 		assert.equal(bodyA.success, true);
 
-		// Step C: Verify Active Tooth State in DB follows LWW (remains 'Pulpitis')
-		const currentActiveState = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, ORG_ID),
-					eq(toothStates.patientId, PATIENT_1_ID),
-					eq(toothStates.toothNumber, toothNumber),
-				),
-			);
+		// Step C & D: Verify Active Tooth State (LWW) and Complete 043/u Audit History inside tenant TX
+		const { currentActiveState, history } = await withFixtureTenant(ORG_ID, async (tx) => {
+			const activeRows = await tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, ORG_ID),
+						eq(toothStates.patientId, PATIENT_1_ID),
+						eq(toothStates.toothNumber, toothNumber),
+					),
+				);
+			const histRows = await tx
+				.select()
+				.from(toothStateHistory)
+				.where(
+					and(
+						eq(toothStateHistory.organizationId, ORG_ID),
+						eq(toothStateHistory.patientId, PATIENT_1_ID),
+						eq(toothStateHistory.toothNumber, toothNumber),
+					),
+				);
+			return { currentActiveState: activeRows, history: histRows };
+		});
 
 		assert.equal(currentActiveState.length, 1, "Should have 1 active tooth state");
-		assert.equal(currentActiveState[0]!.state, "Pulpitis", "Active state must be 'Pulpitis' via LWW");
-
-		// Step D: Verify Complete 043/u Audit History (both transitions preserved)
-		const history = await db
-			.select()
-			.from(toothStateHistory)
-			.where(
-				and(
-					eq(toothStateHistory.organizationId, ORG_ID),
-					eq(toothStateHistory.patientId, PATIENT_1_ID),
-					eq(toothStateHistory.toothNumber, toothNumber),
-				),
-			);
-
+		assert.equal(currentActiveState[0]?.state, "Pulpitis", "Active state must be 'Pulpitis' via LWW");
 		assert.ok(history.length >= 2, "Audit history must contain both mutations without data loss");
 		const hasPulpitis = history.some((h) => h.newState === "Pulpitis");
 		const hasCaries = history.some((h) => h.newState === "Caries");
@@ -403,20 +402,22 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 		const pushBodyA = JSON.parse(pushResA.body);
 		assert.equal(pushBodyA.processedCount, 1);
 
-		// Verify active tooth 46 state remains 'Root_Canal_Treated'
-		const tooth46 = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, ORG_ID),
-					eq(toothStates.patientId, PATIENT_1_ID),
-					eq(toothStates.toothNumber, toothNumber),
+		// Verify active tooth 46 state remains 'Root_Canal_Treated' inside tenant TX
+		const tooth46 = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, ORG_ID),
+						eq(toothStates.patientId, PATIENT_1_ID),
+						eq(toothStates.toothNumber, toothNumber),
+					),
 				),
-			);
+		);
 
 		assert.equal(tooth46.length, 1);
-		assert.equal(tooth46[0]!.state, "Root_Canal_Treated", "LWW must keep newer state Root_Canal_Treated");
+		assert.equal(tooth46[0]?.state, "Root_Canal_Treated", "LWW must keep newer state Root_Canal_Treated");
 
 		// Pull changes via /api/sync/pull
 		const pullRes = await app.inject({

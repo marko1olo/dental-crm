@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { computePayloadHash, generateUuidV7 } from "@dental/shared";
+import { computePayloadHash, generateUuidV7, isUuidV7, parseIdempotencyKey } from "@dental/shared";
 import {
 	cachePatientCard,
 	clearSyncedOfflineMutations,
@@ -457,5 +457,118 @@ describe("Web Offline TempIdResolver FIFO Chain, Delta Pull (sinceSeq + tombston
 
 		const quarantinedList = await listQuarantinedOfflineMutations({ organizationId: orgId });
 		assert.equal(quarantinedList.length, 2);
+	});
+
+	it("3. Poison-pill HTTP 422 in a multi-item batch is isolated to quarantined while valid mutations before and after succeed with persisted UUIDv7 Idempotency-Key", async () => {
+		const orgId = "org-web-poison-422";
+		const validId1 = generateUuidV7(1_760_400_000_001);
+		const poisonId = generateUuidV7(1_760_400_000_002);
+		const validId2 = generateUuidV7(1_760_400_000_003);
+
+		const mutValid1 = await enqueueOfflineMutation({
+			entityType: "patient",
+			entityId: validId1,
+			action: "update",
+			payload: { fullName: "Валидный Первый" },
+			organizationId: orgId,
+		});
+		const mutPoison = await enqueueOfflineMutation({
+			entityType: "patient",
+			entityId: poisonId,
+			action: "update",
+			payload: { fullName: "POISON_422_TRIGGER" },
+			organizationId: orgId,
+		});
+		const mutValid2 = await enqueueOfflineMutation({
+			entityType: "patient",
+			entityId: validId2,
+			action: "update",
+			payload: { fullName: "Валидный Второй" },
+			organizationId: orgId,
+		});
+
+		// Verify UUIDv7 Idempotency-Key is generated and persisted in IDB BEFORE first send
+		for (const mut of [mutValid1, mutPoison, mutValid2]) {
+			const stored = await getOfflineMutationById(mut.mutationId);
+			assert.ok(stored?.idempotencyKey);
+			const parsed = parseIdempotencyKey(stored.idempotencyKey);
+			assert.equal(isUuidV7(parsed.uuid), true, "Persisted mutation Idempotency-Key must start with RFC 9562 UUIDv7");
+		}
+
+		const seenKeysByMutationId = new Map<string, string[]>();
+		const mockPoisonFetch: typeof fetch = async (_input, init) => {
+			const body = JSON.parse(String(init?.body || "{}")) as {
+				syncBatchId: string;
+				mutations: Array<{
+					mutationId: string;
+					idempotencyKey: string;
+					entityKind: string;
+					entityId: string;
+					payload: Record<string, unknown>;
+				}>;
+			};
+
+			for (const m of body.mutations) {
+				const list = seenKeysByMutationId.get(m.mutationId) ?? [];
+				list.push(m.idempotencyKey);
+				seenKeysByMutationId.set(m.mutationId, list);
+			}
+
+			// If poison mutation is present in the HTTP request, gateway returns HTTP 422 Unprocessable Entity
+			const hasPoison = body.mutations.some((m) => m.payload.fullName === "POISON_422_TRIGGER");
+			if (hasPoison) {
+				return new Response(
+					JSON.stringify({ error: "UnprocessableEntity", message: "422 Invalid clinical schema" }),
+					{ status: 422, headers: { "Content-Type": "application/json" } },
+				);
+			}
+
+			return new Response(
+				JSON.stringify({
+					syncBatchId: body.syncBatchId,
+					processedCount: body.mutations.length,
+					appliedCount: body.mutations.length,
+					duplicateCount: 0,
+					mergedCount: 0,
+					rejectedCount: 0,
+					results: body.mutations.map((m) => ({
+						mutationId: m.mutationId,
+						idempotencyKey: m.idempotencyKey,
+						status: "applied",
+						entityKind: m.entityKind,
+						entityId: m.entityId,
+						appliedAt: "2026-12-21T10:00:00.000Z",
+					})),
+					serverTime: "2026-12-21T10:00:00.000Z",
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		};
+
+		const drainRes = await offlineSyncService.drainOutbox({
+			organizationId: orgId,
+			batchSize: 10,
+			maxRetries: 2,
+			fetchImpl: mockPoisonFetch,
+		});
+
+		assert.equal(drainRes.appliedCount, 2, "Both valid mutations before and after the 422 poison pill must succeed");
+		assert.equal(drainRes.quarantinedCount, 1, "Only the poison-pill 422 mutation must be quarantined");
+
+		// Deterministic Idempotency-Key reused identically on batch vs isolated retry
+		for (const mut of [mutValid1, mutPoison, mutValid2]) {
+			const keys = seenKeysByMutationId.get(mut.mutationId) ?? [];
+			assert.ok(keys.length >= 2, `Expected batch + isolated send for ${mut.mutationId}`);
+			assert.equal(new Set(keys).size, 1, "Idempotency-Key must stay 100% identical across retries");
+			assert.equal(keys[0], mut.idempotencyKey);
+		}
+
+		// Queue is unblocked: 0 pending, 1 quarantined (poison pill only), valid mutations cleared
+		const pendingAfter = await getPendingOfflineMutations({ organizationId: orgId });
+		assert.equal(pendingAfter.length, 0);
+		const quarantinedAfter = await listQuarantinedOfflineMutations({ organizationId: orgId });
+		assert.equal(quarantinedAfter.length, 1);
+		assert.equal(quarantinedAfter[0]?.mutationId, mutPoison.mutationId);
+		assert.ok(quarantinedAfter[0]?.lastError?.includes("422"));
 	});
 });

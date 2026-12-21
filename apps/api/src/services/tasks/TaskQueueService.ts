@@ -39,7 +39,11 @@ function runScopedTaskTx<T>(
 	organizationId: string | null | undefined,
 	mode: "read" | "write",
 	fn: (tx: TenantDb) => Promise<T>,
+	existingTx?: TenantDb | undefined,
 ): Promise<T> {
+	if (existingTx) {
+		return fn(existingTx);
+	}
 	if (typeof organizationId === "string" && organizationId.trim().length > 0) {
 		return mode === "read"
 			? withTenantReadCtx(organizationId, fn)
@@ -110,6 +114,7 @@ export interface RecoverStaleOptions {
 	staleThresholdMs?: number | undefined;
 	organizationId?: string | null | undefined;
 	logger?: WorkerOptions["logger"] | undefined;
+	tx?: TenantDb | undefined;
 }
 
 const DEFAULT_BASE_DELAY_MS = 5000;
@@ -610,6 +615,9 @@ export class TaskQueueService {
 			return { recovered, deadLettered };
 		};
 
+		if (options.tx && targetOrgId !== undefined) {
+			return recoverForScope(options.tx, targetOrgId);
+		}
 		if (typeof targetOrgId === "string" && targetOrgId.trim().length > 0) {
 			return withTenantWriteCtx(targetOrgId, (tx) =>
 				recoverForScope(tx, targetOrgId),
@@ -703,6 +711,7 @@ export class TaskQueueService {
 	static async retryJob(
 		jobId: string,
 		organizationId?: string | undefined,
+		existingTx?: TenantDb | undefined,
 	): Promise<SystemBackgroundJob> {
 		return runScopedTaskTx(organizationId, "write", async (tx) => {
 			const conditions: SQL[] = [eq(systemBackgroundJobs.id, jobId)];
@@ -731,7 +740,7 @@ export class TaskQueueService {
 			}
 
 			return job;
-		});
+		}, existingTx);
 	}
 
 	/**
@@ -803,6 +812,7 @@ export class TaskQueueService {
 		status?: JobStatus | undefined;
 		limit?: number | undefined;
 		cursor?: string | undefined;
+		tx?: TenantDb | undefined;
 	}): Promise<SystemBackgroundJob[]> {
 		const conditions: (SQL | undefined)[] = [];
 
@@ -842,7 +852,7 @@ export class TaskQueueService {
 				.limit(params.limit ?? 50);
 
 			return await query;
-		});
+		}, params.tx);
 	}
 
 	/**

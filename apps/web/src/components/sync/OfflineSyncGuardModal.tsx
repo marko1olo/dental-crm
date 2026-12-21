@@ -22,12 +22,12 @@ import {
 	Wifi,
 	WifiOff,
 } from "lucide-react";
+import type { CrdtSyncSummary } from "@dental/shared";
 import {
-	type CrdtSyncSummary,
 	syncPushBatchRequestSchema,
 	type SyncPushBatchRequest,
 	type SyncPushBatchResponse,
-} from "@dental/shared";
+} from "@dental/shared/sync/types";
 import { useOfflineSync } from "../../hooks/useOfflineSync";
 import {
 	getOfflineQueueMetrics,
@@ -54,17 +54,13 @@ import {
 import { exportPatientOfflineBackupJson } from "../../pwa/patientOfflineStorage";
 import { useOfflineStore } from "../../store/offlineStore";
 import { showToast } from "../GlobalToast";
-import {
-	DenteBadge,
-	type DenteBadgeTone,
-	DenteButton,
-	DenteCard,
-	DenteEmptyState,
-	DenteSegmented,
-	type DenteSegmentedOption,
-	DenteStatusBanner,
-	ResponsiveModalSurface,
-} from "../ui";
+import { DenteBadge, type DenteBadgeTone } from "../ui/DenteBadge";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteCard } from "../ui/DenteCard";
+import { DenteEmptyState } from "../ui/DenteEmptyState";
+import { DenteSegmented, type DenteSegmentedOption } from "../ui/DenteSegmented";
+import { DenteStatusBanner } from "../ui/DenteStatusBanner";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import {
 	type ConflictDomainKind,
 	type ConflictResolutionPayload,
@@ -596,15 +592,20 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				type: "application/json",
 			});
 			const url = URL.createObjectURL(blob);
-			const now = new Date();
-			const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 			const anchor = document.createElement("a");
-			anchor.href = url;
-			anchor.download = `dente-offline-vault-${localDate}.json`;
-			document.body.appendChild(anchor);
-			anchor.click();
-			document.body.removeChild(anchor);
-			URL.revokeObjectURL(url);
+			try {
+				const now = new Date();
+				const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+				anchor.href = url;
+				anchor.download = `dente-offline-vault-${localDate}.json`;
+				document.body.appendChild(anchor);
+				anchor.click();
+			} finally {
+				if (anchor.parentNode) {
+					document.body.removeChild(anchor);
+				}
+				URL.revokeObjectURL(url);
+			}
 
 			showToast(
 				`Резервный слепок сохранён (${pendingMutations.length} записей в очереди и ${drafts.length} черновиков)`,

@@ -72,6 +72,14 @@ export function queueBatchedStorePut(params: {
 				batchedStoreTimeoutTimer = null;
 				void flushBatchedStoreWrites();
 			}, fallbackTimeout);
+			if (
+				typeof batchedStoreTimeoutTimer === "object" &&
+				batchedStoreTimeoutTimer !== null &&
+				"unref" in batchedStoreTimeoutTimer &&
+				typeof batchedStoreTimeoutTimer.unref === "function"
+			) {
+				batchedStoreTimeoutTimer.unref();
+			}
 		}
 	}
 }
@@ -149,6 +157,7 @@ export async function flushBatchedStoreWrites(): Promise<void> {
 }
 
 export function flushBatchedStoreWritesSyncToLocalStorage(): void {
+	cancelPendingBatchFlushTimer();
 	if (pendingBatchedStoreWrites.size === 0) return;
 	for (const itemsMap of pendingBatchedStoreWrites.values()) {
 		for (const item of itemsMap.values()) {

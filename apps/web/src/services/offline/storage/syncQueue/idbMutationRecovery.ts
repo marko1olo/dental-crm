@@ -22,7 +22,7 @@ export async function recoverStaleSyncingMutations(staleTimeoutMs = 60000): Prom
 			const store = tx.objectStore(MUTATIONS_STORE_NAME);
 			const req = store.getAll();
 			req.onsuccess = () => {
-				const all = (req.result as OfflineMutation[]) || [];
+				const all = Array.isArray(req.result) ? (req.result as OfflineMutation[]) : [];
 				for (const mut of all) {
 					if (mut.status === "syncing" && (now - (mut.timestampMs || 0) > staleTimeoutMs)) {
 						mut.status = "pending";
@@ -30,11 +30,14 @@ export async function recoverStaleSyncingMutations(staleTimeoutMs = 60000): Prom
 						recoveredCount++;
 					}
 				}
-				resolve();
 			};
-			req.onerror = () => reject(req.error);
+			req.onerror = () => reject(req.error ?? new Error("Failed to read stale mutations"));
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error ?? new Error("Failed to persist recovered mutations"));
+			tx.onabort = () => reject(tx.error ?? new Error("Recover stale mutations transaction aborted"));
 		}));
-	} catch (err) {
+	} catch (err: unknown) {
+		logger.debug("[OfflineStorage] recoverStaleSyncingMutations IDB fell back to localStorage:", err);
 		const list = getLocalStorageMutations();
 		let changed = false;
 		for (const m of list) {

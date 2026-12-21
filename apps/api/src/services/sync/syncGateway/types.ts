@@ -120,6 +120,7 @@ export interface SyncPullOptions {
 	limit?: number | undefined;
 	cursor?: string | undefined;
 	sinceSeq?: number | undefined;
+	tx?: TenantDb | undefined;
 }
 
 /**

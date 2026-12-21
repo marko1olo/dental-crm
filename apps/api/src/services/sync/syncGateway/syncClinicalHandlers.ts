@@ -377,6 +377,22 @@ export class SyncClinicalHandlers {
 			);
 		}
 
+		const [tenantPatient] = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, organizationId),
+					eq(patients.id, patientId),
+				),
+			)
+			.limit(1);
+		if (!tenantPatient) {
+			throw new Error(
+				`Patient ${patientId} not found in organization ${organizationId} for odontogram_state`,
+			);
+		}
+
 		const [vectorRow] = await tx
 			.select()
 			.from(syncEntityVectors)
@@ -468,7 +484,12 @@ export class SyncClinicalHandlers {
 							version: (serverTooth.version ?? 0) + 1,
 							isSynced: true,
 						})
-						.where(eq(toothStates.id, serverTooth.id))
+						.where(
+							and(
+								eq(toothStates.organizationId, organizationId),
+								eq(toothStates.id, serverTooth.id),
+							),
+						)
 						.returning();
 					updatedTeethStates.push(
 						toEntityRecord(updated) ?? {
@@ -766,7 +787,7 @@ export class SyncClinicalHandlers {
 				merged.unitPriceRub,
 				serverItem.unitPriceKopecks,
 			);
-			updateData.unitPriceKopecks = Number(unitK);
+			updateData.unitPriceKopecks = unitK;
 		}
 		if ("priceKopecks" in merged || "priceRub" in merged) {
 			const priceK = resolveKopecksValue(
@@ -774,7 +795,7 @@ export class SyncClinicalHandlers {
 				merged.priceRub,
 				serverItem.priceKopecks,
 			);
-			updateData.priceKopecks = Number(priceK);
+			updateData.priceKopecks = priceK;
 		}
 		if ("discountKopecks" in merged || "discountRub" in merged) {
 			const discK = resolveKopecksValue(
@@ -782,7 +803,7 @@ export class SyncClinicalHandlers {
 				merged.discountRub,
 				serverItem.discountKopecks,
 			);
-			updateData.discountKopecks = Number(discK);
+			updateData.discountKopecks = discK;
 		}
 
 		const [updated] = await tx

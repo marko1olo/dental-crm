@@ -6,8 +6,6 @@ import {
 	type SyncMutationEnvelope,
 	type SyncMutationStatus,
 	assertIntegerKopecks,
-	kopecksToNumericString,
-	kopecksToRubles,
 	parseKopecks,
 	updatePatientAdministrativeProfileSchema,
 } from "@dental/shared";
@@ -399,9 +397,6 @@ export class SyncAdministrativeHandlers {
 			totalPriceKopecks = BigInt(parseKopecks(fallbackRub));
 		}
 
-		const totalAmountRub = kopecksToRubles(totalPriceKopecks);
-		const totalRub = kopecksToNumericString(totalPriceKopecks);
-
 		const patientId = String(payload.patientId);
 		const treatmentPlanId = isValidUuid(payload.treatmentPlanId)
 			? String(payload.treatmentPlanId)
@@ -429,6 +424,17 @@ export class SyncAdministrativeHandlers {
 			: undefined;
 
 		if (existingInvoice) {
+			if (existingInvoice.status === "paid" && status !== "paid") {
+				return {
+					status: "rejected",
+					entity: {
+						...ensureEntityRecord(existingInvoice),
+						errorCode: "INVOICE_ALREADY_PAID",
+						error: "Cannot overwrite an already paid invoice from offline sync",
+					},
+				};
+			}
+
 			const [updated] = await tx
 				.update(patientInvoices)
 				.set({
