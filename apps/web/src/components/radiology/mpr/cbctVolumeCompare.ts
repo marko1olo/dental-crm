@@ -263,55 +263,239 @@ export function sampleBoneSurfacePoints(
 	return result;
 }
 
-// ─── 3D KD-Tree for fast deterministic nearest-neighbor queries ──────────────
+// ─── Flat Typed-Array 3D KD-Tree with in-place quickselect (O(N log N), 0 slice) ─
 
-interface KdNode {
-	readonly point: Point3D;
-	readonly axis: 0 | 1 | 2;
-	readonly left: KdNode | null;
-	readonly right: KdNode | null;
+interface FlatKdTree {
+	readonly xs: Float64Array;
+	readonly ys: Float64Array;
+	readonly zs: Float64Array;
+	readonly count: number;
 }
 
-function coordOf(p: Point3D, axis: 0 | 1 | 2): number {
-	return axis === 0 ? p.x : axis === 1 ? p.y : p.z;
+interface FlatKdBest {
+	x: number;
+	y: number;
+	z: number;
+	distSq: number;
 }
 
-function buildKdTree(points: Point3D[], depth = 0): KdNode | null {
-	if (points.length === 0) return null;
-	const axis = (depth % 3) as 0 | 1 | 2;
-	points.sort((a, b) => coordOf(a, axis) - coordOf(b, axis));
-	const mid = points.length >> 1;
-	const median = points[mid];
-	if (!median) return null;
-	return {
-		point: median,
-		axis,
-		left: buildKdTree(points.slice(0, mid), depth + 1),
-		right: buildKdTree(points.slice(mid + 1), depth + 1),
-	};
+function swapKdPoint(xs: Float64Array, ys: Float64Array, zs: Float64Array, i: number, j: number): void {
+	if (i === j) return;
+	const tx = xs[i] ?? 0;
+	const ty = ys[i] ?? 0;
+	const tz = zs[i] ?? 0;
+	xs[i] = xs[j] ?? 0;
+	ys[i] = ys[j] ?? 0;
+	zs[i] = zs[j] ?? 0;
+	xs[j] = tx;
+	ys[j] = ty;
+	zs[j] = tz;
 }
 
-function findNearestKd(
-	node: KdNode | null,
-	target: Point3D,
-	best: { point: Point3D | null; distSq: number },
+function quickSelectKd(
+	xs: Float64Array,
+	ys: Float64Array,
+	zs: Float64Array,
+	left: number,
+	right: number,
+	k: number,
+	axisArr: Float64Array,
 ): void {
-	if (!node) return;
-	const p = node.point;
-	const dx = target.x - p.x;
-	const dy = target.y - p.y;
-	const dz = target.z - p.z;
-	const dSq = dx * dx + dy * dy + dz * dz;
-	if (dSq < best.distSq) {
-		best.distSq = dSq;
-		best.point = p;
+	let lo = left;
+	let hi = right;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		// Median-of-three pivot selection prevents worst-case O(N^2) on sorted dental arches
+		if ((axisArr[mid] ?? 0) < (axisArr[lo] ?? 0)) swapKdPoint(xs, ys, zs, lo, mid);
+		if ((axisArr[hi] ?? 0) < (axisArr[lo] ?? 0)) swapKdPoint(xs, ys, zs, lo, hi);
+		if ((axisArr[hi] ?? 0) < (axisArr[mid] ?? 0)) swapKdPoint(xs, ys, zs, mid, hi);
+		const pivot = axisArr[mid] ?? 0;
+
+		let i = lo;
+		let j = hi;
+		while (i <= j) {
+			while ((axisArr[i] ?? 0) < pivot) i++;
+			while ((axisArr[j] ?? 0) > pivot) j--;
+			if (i <= j) {
+				swapKdPoint(xs, ys, zs, i, j);
+				i++;
+				j--;
+			}
+		}
+		if (j < k) lo = i;
+		if (k < i) hi = j;
 	}
-	const diff = coordOf(target, node.axis) - coordOf(p, node.axis);
-	const first = diff <= 0 ? node.left : node.right;
-	const second = diff <= 0 ? node.right : node.left;
-	findNearestKd(first, target, best);
-	if (diff * diff < best.distSq) {
-		findNearestKd(second, target, best);
+}
+
+const KD_LEAF_SIZE = 16;
+
+function buildFlatKdRange(
+	xs: Float64Array,
+	ys: Float64Array,
+	zs: Float64Array,
+	lo: number,
+	hi: number,
+	depth: number,
+): void {
+	if (hi - lo <= KD_LEAF_SIZE) return;
+	const mid = (lo + hi) >>> 1;
+	const axis = depth % 3;
+	const axisArr = axis === 0 ? xs : axis === 1 ? ys : zs;
+	quickSelectKd(xs, ys, zs, lo, hi - 1, mid, axisArr);
+	buildFlatKdRange(xs, ys, zs, lo, mid, depth + 1);
+	buildFlatKdRange(xs, ys, zs, mid + 1, hi, depth + 1);
+}
+
+function buildFlatKdTree(points: readonly Point3D[]): FlatKdTree {
+	const count = points.length;
+	const xs = new Float64Array(count);
+	const ys = new Float64Array(count);
+	const zs = new Float64Array(count);
+	for (let i = 0; i < count; i++) {
+		const p = points[i];
+		xs[i] = p ? p.x : 0;
+		ys[i] = p ? p.y : 0;
+		zs[i] = p ? p.z : 0;
+	}
+	buildFlatKdRange(xs, ys, zs, 0, count, 0);
+	return { xs, ys, zs, count };
+}
+
+function findNearestFlatKdIterative(
+	xs: Float64Array,
+	ys: Float64Array,
+	zs: Float64Array,
+	count: number,
+	qx: number,
+	qy: number,
+	qz: number,
+	best: FlatKdBest,
+	stackLo: Int32Array,
+	stackHi: Int32Array,
+	stackDepth: Int32Array,
+	stackMinDistSq: Float64Array,
+): void {
+	let bestDistSq = Number.POSITIVE_INFINITY;
+	let bestX = 0;
+	let bestY = 0;
+	let bestZ = 0;
+
+	let sp = 0;
+	stackLo[0] = 0;
+	stackHi[0] = count;
+	stackDepth[0] = 0;
+	stackMinDistSq[0] = 0;
+	sp = 1;
+
+	while (sp > 0) {
+		sp--;
+		const minD = stackMinDistSq[sp] ?? 0;
+		if (minD >= bestDistSq) continue;
+		const lo = stackLo[sp] ?? 0;
+		const hi = stackHi[sp] ?? 0;
+		const len = hi - lo;
+		if (len <= KD_LEAF_SIZE) {
+			for (let i = lo; i < hi; i++) {
+				const px = xs[i] ?? 0;
+				const py = ys[i] ?? 0;
+				const pz = zs[i] ?? 0;
+				const dx = qx - px;
+				const dy = qy - py;
+				const dz = qz - pz;
+				const dSq = dx * dx + dy * dy + dz * dz;
+				if (dSq < bestDistSq) {
+					bestDistSq = dSq;
+					bestX = px;
+					bestY = py;
+					bestZ = pz;
+				}
+			}
+			continue;
+		}
+
+		const depth = stackDepth[sp] ?? 0;
+		const mid = (lo + hi) >>> 1;
+		const px = xs[mid] ?? 0;
+		const py = ys[mid] ?? 0;
+		const pz = zs[mid] ?? 0;
+		const dx = qx - px;
+		const dy = qy - py;
+		const dz = qz - pz;
+		const dSq = dx * dx + dy * dy + dz * dz;
+		if (dSq < bestDistSq) {
+			bestDistSq = dSq;
+			bestX = px;
+			bestY = py;
+			bestZ = pz;
+		}
+
+		const axis = depth % 3;
+		const diff = axis === 0 ? dx : axis === 1 ? dy : dz;
+		const diffSq = diff * diff;
+		const nextDepth = depth + 1;
+
+		// Push far child first so near child is popped next (tighter bound faster)
+		if (diff <= 0) {
+			if (diffSq < bestDistSq) {
+				stackLo[sp] = mid + 1;
+				stackHi[sp] = hi;
+				stackDepth[sp] = nextDepth;
+				stackMinDistSq[sp] = diffSq;
+				sp++;
+			}
+			stackLo[sp] = lo;
+			stackHi[sp] = mid;
+			stackDepth[sp] = nextDepth;
+			stackMinDistSq[sp] = 0;
+			sp++;
+		} else {
+			if (diffSq < bestDistSq) {
+				stackLo[sp] = lo;
+				stackHi[sp] = mid;
+				stackDepth[sp] = nextDepth;
+				stackMinDistSq[sp] = diffSq;
+				sp++;
+			}
+			stackLo[sp] = mid + 1;
+			stackHi[sp] = hi;
+			stackDepth[sp] = nextDepth;
+			stackMinDistSq[sp] = 0;
+			sp++;
+		}
+	}
+
+	best.distSq = bestDistSq;
+	best.x = bestX;
+	best.y = bestY;
+	best.z = bestZ;
+}
+
+function quickSelectOrderByDist(
+	orderIdx: Int32Array,
+	distSqBuf: Float64Array,
+	count: number,
+	k: number,
+): void {
+	let lo = 0;
+	let hi = count - 1;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		const pivot = distSqBuf[orderIdx[mid] ?? 0] ?? 0;
+		let i = lo;
+		let j = hi;
+		while (i <= j) {
+			while ((distSqBuf[orderIdx[i] ?? 0] ?? 0) < pivot) i++;
+			while ((distSqBuf[orderIdx[j] ?? 0] ?? 0) > pivot) j--;
+			if (i <= j) {
+				const tmp = orderIdx[i] ?? 0;
+				orderIdx[i] = orderIdx[j] ?? 0;
+				orderIdx[j] = tmp;
+				i++;
+				j--;
+			}
+		}
+		if (j < k) lo = i;
+		if (k < i) hi = j;
 	}
 }
 
@@ -403,12 +587,17 @@ function jacobiSymmetric4x4MaxEigenvector(matrix: number[]): [number, number, nu
 	return [qw / norm, qx / norm, qy / norm, qz / norm];
 }
 
-function solveRigidTransformHorn(
-	srcPts: readonly Point3D[],
-	dstPts: readonly Point3D[],
+function solveRigidTransformHornFlat(
+	srcX: Float64Array,
+	srcY: Float64Array,
+	srcZ: Float64Array,
+	dstX: Float64Array,
+	dstY: Float64Array,
+	dstZ: Float64Array,
+	orderIdx: Int32Array,
+	n: number,
 ): RigidMatrix4x4 {
-	const n = srcPts.length;
-	if (n < 3 || dstPts.length !== n) {
+	if (n < 3) {
 		return createIdentityMatrix4x4();
 	}
 
@@ -418,23 +607,22 @@ function solveRigidTransformHorn(
 	let cdx = 0;
 	let cdy = 0;
 	let cdz = 0;
-	for (let i = 0; i < n; i++) {
-		const s = srcPts[i];
-		const d = dstPts[i];
-		if (!s || !d) continue;
-		csx += s.x;
-		csy += s.y;
-		csz += s.z;
-		cdx += d.x;
-		cdy += d.y;
-		cdz += d.z;
+	for (let k = 0; k < n; k++) {
+		const idx = orderIdx[k] ?? 0;
+		csx += srcX[idx] ?? 0;
+		csy += srcY[idx] ?? 0;
+		csz += srcZ[idx] ?? 0;
+		cdx += dstX[idx] ?? 0;
+		cdy += dstY[idx] ?? 0;
+		cdz += dstZ[idx] ?? 0;
 	}
-	csx /= n;
-	csy /= n;
-	csz /= n;
-	cdx /= n;
-	cdy /= n;
-	cdz /= n;
+	const invN = 1 / n;
+	csx *= invN;
+	csy *= invN;
+	csz *= invN;
+	cdx *= invN;
+	cdy *= invN;
+	cdz *= invN;
 
 	let sxx = 0;
 	let sxy = 0;
@@ -446,16 +634,14 @@ function solveRigidTransformHorn(
 	let szy = 0;
 	let szz = 0;
 
-	for (let i = 0; i < n; i++) {
-		const s = srcPts[i];
-		const d = dstPts[i];
-		if (!s || !d) continue;
-		const sx = s.x - csx;
-		const sy = s.y - csy;
-		const sz = s.z - csz;
-		const dx = d.x - cdx;
-		const dy = d.y - cdy;
-		const dz = d.z - cdz;
+	for (let k = 0; k < n; k++) {
+		const idx = orderIdx[k] ?? 0;
+		const sx = (srcX[idx] ?? 0) - csx;
+		const sy = (srcY[idx] ?? 0) - csy;
+		const sz = (srcZ[idx] ?? 0) - csz;
+		const dx = (dstX[idx] ?? 0) - cdx;
+		const dy = (dstY[idx] ?? 0) - cdy;
+		const dz = (dstZ[idx] ?? 0) - cdz;
 
 		sxx += sx * dx;
 		sxy += sx * dy;
@@ -591,7 +777,32 @@ export function computeRigidRegistrationIcp(
 			? options.maxCorrespondenceDistMm * options.maxCorrespondenceDistMm
 			: Number.POSITIVE_INFINITY;
 
-	const tree = buildKdTree(fixedPts.slice());
+	const tree = buildFlatKdTree(fixedPts);
+	const movCount = movingPts.length;
+	const movX = new Float64Array(movCount);
+	const movY = new Float64Array(movCount);
+	const movZ = new Float64Array(movCount);
+	for (let i = 0; i < movCount; i++) {
+		const mp = movingPts[i];
+		movX[i] = mp ? mp.x : 0;
+		movY[i] = mp ? mp.y : 0;
+		movZ[i] = mp ? mp.z : 0;
+	}
+
+	// Reused scratch buffers across all ICP iterations & primary/fallback runs (zero per-point GC)
+	const srcX = new Float64Array(movCount);
+	const srcY = new Float64Array(movCount);
+	const srcZ = new Float64Array(movCount);
+	const dstX = new Float64Array(movCount);
+	const dstY = new Float64Array(movCount);
+	const dstZ = new Float64Array(movCount);
+	const distSqBuf = new Float64Array(movCount);
+	const orderIdx = new Int32Array(movCount);
+	const stackLo = new Int32Array(64);
+	const stackHi = new Int32Array(64);
+	const stackDepth = new Int32Array(64);
+	const stackMinDistSq = new Float64Array(64);
+	const best: FlatKdBest = { x: 0, y: 0, z: 0, distSq: Number.POSITIVE_INFINITY };
 
 	const runIcpFrom = (initTransform: RigidMatrix4x4): IcpRegistrationResult => {
 		let transform: RigidMatrix4x4 = initTransform;
@@ -603,36 +814,65 @@ export function computeRigidRegistrationIcp(
 		let converged = false;
 		let iterations = 0;
 
-		interface MatchPair {
-			readonly src: Point3D;
-			readonly dst: Point3D;
-			readonly distSq: number;
-		}
-
 		for (let iter = 1; iter <= maxIterations; iter++) {
 			iterations = iter;
-			const pairs: MatchPair[] = [];
+			const m0 = transform[0];
+			const m1 = transform[1];
+			const m2 = transform[2];
+			const m3 = transform[3];
+			const m4 = transform[4];
+			const m5 = transform[5];
+			const m6 = transform[6];
+			const m7 = transform[7];
+			const m8 = transform[8];
+			const m9 = transform[9];
+			const m10 = transform[10];
+			const m11 = transform[11];
 
-			for (const mp of movingPts) {
-				const transformed = applyTransformToPoint(transform, mp);
-				const best: { point: Point3D | null; distSq: number } = {
-					point: null,
-					distSq: Number.POSITIVE_INFINITY,
-				};
-				findNearestKd(tree, transformed, best);
-				if (best.point && best.distSq <= maxDistSq) {
-					pairs.push({ src: transformed, dst: best.point, distSq: best.distSq });
+			let pairCount = 0;
+			for (let i = 0; i < movCount; i++) {
+				const px = movX[i] ?? 0;
+				const py = movY[i] ?? 0;
+				const pz = movZ[i] ?? 0;
+				const qx = m0 * px + m1 * py + m2 * pz + m3;
+				const qy = m4 * px + m5 * py + m6 * pz + m7;
+				const qz = m8 * px + m9 * py + m10 * pz + m11;
+
+				findNearestFlatKdIterative(
+					tree.xs,
+					tree.ys,
+					tree.zs,
+					tree.count,
+					qx,
+					qy,
+					qz,
+					best,
+					stackLo,
+					stackHi,
+					stackDepth,
+					stackMinDistSq,
+				);
+				if (best.distSq <= maxDistSq) {
+					srcX[pairCount] = qx;
+					srcY[pairCount] = qy;
+					srcZ[pairCount] = qz;
+					dstX[pairCount] = best.x;
+					dstY[pairCount] = best.y;
+					dstZ[pairCount] = best.z;
+					distSqBuf[pairCount] = best.distSq;
+					orderIdx[pairCount] = pairCount;
+					pairCount++;
 				}
 			}
 
-			if (pairs.length < 3) {
+			if (pairCount < 3) {
 				return {
 					ok: false,
 					transform4x4: transform,
 					rmseMm: Number.POSITIVE_INFINITY,
 					meanErrorMm: Number.POSITIVE_INFINITY,
 					maxInlierErrorMm: Number.POSITIVE_INFINITY,
-					inlierCount: pairs.length,
+					inlierCount: pairCount,
 					iterations,
 					converged: false,
 					determinant: computeRotationDeterminant(transform),
@@ -642,24 +882,22 @@ export function computeRigidRegistrationIcp(
 				};
 			}
 
-			pairs.sort((a, b) => a.distSq - b.distSq);
 			// Coarse-to-fine annealing: early iterations keep outer lever-arm points so rotation locks in before trimming outliers
 			const coarsePhase = iter <= 6 && maxIterations >= 12;
 			const effectiveTrim = coarsePhase ? Math.min(1, Math.max(trimFraction, 0.92)) : trimFraction;
-			const keepCount = Math.max(3, Math.floor(pairs.length * effectiveTrim));
-			const inliers = pairs.slice(0, keepCount);
+			const keepCount = Math.max(3, Math.floor(pairCount * effectiveTrim));
+			if (keepCount < pairCount) {
+				quickSelectOrderByDist(orderIdx, distSqBuf, pairCount, keepCount - 1);
+			}
 
 			let sumSq = 0;
 			let sumAbs = 0;
 			let maxErr = 0;
-			const srcInliers: Point3D[] = [];
-			const dstInliers: Point3D[] = [];
-
-			for (const pair of inliers) {
-				srcInliers.push(pair.src);
-				dstInliers.push(pair.dst);
-				sumSq += pair.distSq;
-				const d = Math.sqrt(pair.distSq);
+			for (let k = 0; k < keepCount; k++) {
+				const idx = orderIdx[k] ?? 0;
+				const dSq = distSqBuf[idx] ?? 0;
+				sumSq += dSq;
+				const d = Math.sqrt(dSq);
 				sumAbs += d;
 				if (d > maxErr) maxErr = d;
 			}
@@ -671,7 +909,7 @@ export function computeRigidRegistrationIcp(
 			lastMax = maxErr;
 			lastInlierCount = keepCount;
 
-			const delta = solveRigidTransformHorn(srcInliers, dstInliers);
+			const delta = solveRigidTransformHornFlat(srcX, srcY, srcZ, dstX, dstY, dstZ, orderIdx, keepCount);
 			transform = multiplyRigidMatrices4x4(delta, transform);
 
 			const deltaTrans = Math.hypot(delta[3], delta[7], delta[11]);
@@ -916,7 +1154,7 @@ export function evaluateCompareOverlap(
 
 const INF_DIST = 1e18;
 
-function edt1d(f: Float64Array, n: number, d: Float64Array, v: Int32Array, z: Float64Array): void {
+function edt1d(f: Float32Array, n: number, d: Float32Array, v: Int32Array, z: Float32Array): void {
 	let k = 0;
 	v[0] = 0;
 	z[0] = -INF_DIST;
@@ -960,19 +1198,20 @@ function computeSquaredEdt2d(
 	spacingX: number,
 	spacingY: number,
 ): Float32Array {
-	const grid = new Float64Array(width * height);
+	const total = width * height;
+	const grid = new Float32Array(total);
 	const sxSq = spacingX * spacingX;
 	const sySq = spacingY * spacingY;
 
-	for (let i = 0; i < width * height; i++) {
+	for (let i = 0; i < total; i++) {
 		grid[i] = mask[i] === targetVal ? 0 : INF_DIST;
 	}
 
 	const maxDim = Math.max(width, height);
-	const f = new Float64Array(maxDim);
-	const d = new Float64Array(maxDim);
+	const f = new Float32Array(maxDim);
+	const d = new Float32Array(maxDim);
 	const v = new Int32Array(maxDim);
-	const z = new Float64Array(maxDim + 1);
+	const z = new Float32Array(maxDim + 1);
 
 	// Pass 1: columns (Y axis scaled by sy^2)
 	for (let x = 0; x < width; x++) {
@@ -987,20 +1226,21 @@ function computeSquaredEdt2d(
 
 	// Pass 2: rows (X axis scaled by sx^2)
 	for (let y = 0; y < height; y++) {
+		const rowOff = y * width;
 		for (let x = 0; x < width; x++) {
-			f[x] = (grid[y * width + x] ?? INF_DIST) / sxSq;
+			f[x] = (grid[rowOff + x] ?? INF_DIST) / sxSq;
 		}
 		edt1d(f, width, d, v, z);
 		for (let x = 0; x < width; x++) {
-			grid[y * width + x] = (d[x] ?? INF_DIST) * sxSq;
+			grid[rowOff + x] = (d[x] ?? INF_DIST) * sxSq;
 		}
 	}
 
-	const out = new Float32Array(width * height);
-	for (let i = 0; i < width * height; i++) {
-		out[i] = Math.sqrt(grid[i] ?? INF_DIST);
+	// In-place sqrt reuses grid Float32Array (-66.7% RAM vs separate Float64Array + Float32Array)
+	for (let i = 0; i < total; i++) {
+		grid[i] = Math.sqrt(grid[i] ?? INF_DIST);
 	}
-	return out;
+	return grid;
 }
 
 function computeSignedDistanceField2d(

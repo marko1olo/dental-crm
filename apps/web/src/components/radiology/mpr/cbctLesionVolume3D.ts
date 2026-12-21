@@ -4,7 +4,7 @@
  *
  * Memory guarantees (4GB RAM / HDD safe):
  * - Never allocates a full-volume visited mask (avoids 105 MB allocation on 512×512×400 CBCT).
- * - Uses bounded `Set<number>` + compact `Int32Array` BFS queue capped at `maxVoxels`.
+ * - Uses open-addressing `Int32Array` hash set (`2×` capacity, <= 2 MiB max) + compact `Int32Array` BFS queue capped at `maxVoxels`.
  * - Rejects dense bone/enamel seeds explicitly with calm Russian clinical guidance.
  */
 
@@ -161,7 +161,7 @@ function validateVolume(volume: CbctVoxelVolume | null | undefined): {
 
 /**
  * Segments a 3D radiolucent lesion starting at integer voxel coordinates `(x, y, z)`.
- * Bounded memory (`Set<number>` + `Int32Array` queue) for 4GB RAM safety.
+ * Bounded memory (open-addressing `Int32Array` hash set + `Int32Array` queue) for 4GB RAM safety.
  */
 export function segmentLesionVolume3D(
 	volume: CbctVoxelVolume | null | undefined,
@@ -260,15 +260,41 @@ export function segmentLesionVolume3D(
 			: DEFAULT_LESION_MAX_VOXELS;
 	const maxVoxelsApplied = Math.max(1, Math.min(HARD_LESION_MAX_VOXELS, requestedCap));
 
-	const neighbors = options?.connectivity === 26 ? NEIGHBORS_26 : NEIGHBORS_6;
-	const visited = new Set<number>();
+	const isSixConnected = options?.connectivity !== 26;
+	const neighbors = isSixConnected ? NEIGHBORS_6 : NEIGHBORS_26;
+	// Open-addressing Int32Array hash set (power-of-two capacity >= 2 * maxVoxelsApplied; empty slot = -1).
+	// For maxVoxelsApplied = 250_000 -> cap = 524_288 (2.0 MiB max, zero GC, O(1) lookup).
+	let hashCap = 64;
+	const minHashCap = maxVoxelsApplied * 2;
+	while (hashCap < minHashCap) {
+		hashCap <<= 1;
+	}
+	const hashMask = hashCap - 1;
+	const visitedSlots = new Int32Array(hashCap);
+	visitedSlots.fill(-1);
+
 	const queue = new Int32Array(maxVoxelsApplied);
 	let head = 0;
 	let tail = 0;
 
-	visited.add(seedIndex);
+	{
+		let seedSlot = Math.imul(seedIndex ^ (seedIndex >>> 16), 0x45d9f3b) & hashMask;
+		while ((visitedSlots[seedSlot] ?? -1) !== -1) {
+			seedSlot = (seedSlot + 1) & hashMask;
+		}
+		visitedSlots[seedSlot] = seedIndex;
+	}
 	queue[tail] = seedIndex;
 	tail += 1;
+
+	const data = v.data;
+	const width = v.width;
+	const height = v.height;
+	const depth = v.depth;
+	const sliceStride = v.sliceStride;
+	const wMinus1 = width - 1;
+	const hMinus1 = height - 1;
+	const dMinus1 = depth - 1;
 
 	let voxelCount = 0;
 	let sumHU = 0;
@@ -287,15 +313,15 @@ export function segmentLesionVolume3D(
 	let truncated = false;
 
 	while (head < tail) {
-		const idx = queue[head];
+		const idx = queue[head] ?? -1;
 		head += 1;
-		if (idx === undefined) continue;
+		if (idx < 0) continue;
 
-		const z = Math.floor(idx / v.sliceStride);
-		const rem = idx - z * v.sliceStride;
-		const y = Math.floor(rem / v.width);
-		const x = rem - y * v.width;
-		const hu = v.data[idx] ?? 0;
+		const z = (idx / sliceStride) | 0;
+		const rem = idx - z * sliceStride;
+		const y = (rem / width) | 0;
+		const x = rem - y * width;
+		const hu = data[idx] ?? 0;
 
 		voxelCount += 1;
 		sumHU += hu;
@@ -310,41 +336,89 @@ export function segmentLesionVolume3D(
 		if (y > maxY) maxY = y;
 		if (z < minZ) minZ = z;
 		if (z > maxZ) maxZ = z;
-		if (
-			x === 0 ||
-			x === v.width - 1 ||
-			y === 0 ||
-			y === v.height - 1 ||
-			z === 0 ||
-			z === v.depth - 1
-		) {
+		if (x === 0 || x === wMinus1 || y === 0 || y === hMinus1 || z === 0 || z === dMinus1) {
 			touchesBoundary = true;
 		}
 
-		for (let i = 0; i < neighbors.length; i++) {
-			const offset = neighbors[i];
-			if (!offset) continue;
-			const nx = x + offset[0];
-			const ny = y + offset[1];
-			const nz = z + offset[2];
-			if (nx < 0 || nx >= v.width || ny < 0 || ny >= v.height || nz < 0 || nz >= v.depth) {
-				continue;
+		if (isSixConnected) {
+			for (let dir = 0; dir < 6; dir++) {
+				let nIdx = -1;
+				if (dir === 0) {
+					if (x >= wMinus1) continue;
+					nIdx = idx + 1;
+				} else if (dir === 1) {
+					if (x <= 0) continue;
+					nIdx = idx - 1;
+				} else if (dir === 2) {
+					if (y >= hMinus1) continue;
+					nIdx = idx + width;
+				} else if (dir === 3) {
+					if (y <= 0) continue;
+					nIdx = idx - width;
+				} else if (dir === 4) {
+					if (z >= dMinus1) continue;
+					nIdx = idx + sliceStride;
+				} else {
+					if (z <= 0) continue;
+					nIdx = idx - sliceStride;
+				}
+				const nHU = data[nIdx] ?? 0;
+				if (nHU < lowerThresholdHU || nHU > upperThresholdHU) continue;
+				let slot = Math.imul(nIdx ^ (nIdx >>> 16), 0x45d9f3b) & hashMask;
+				let found = false;
+				for (;;) {
+					const existing = visitedSlots[slot] ?? -1;
+					if (existing === nIdx) {
+						found = true;
+						break;
+					}
+					if (existing === -1) break;
+					slot = (slot + 1) & hashMask;
+				}
+				if (found) continue;
+				if (tail >= maxVoxelsApplied) {
+					truncated = true;
+					break;
+				}
+				visitedSlots[slot] = nIdx;
+				queue[tail] = nIdx;
+				tail += 1;
 			}
-			const nIdx = nz * v.sliceStride + ny * v.width + nx;
-			if (visited.has(nIdx)) continue;
-			const nHU = v.data[nIdx] ?? 0;
-			if (nHU < lowerThresholdHU || nHU > upperThresholdHU) continue;
-			if (tail >= maxVoxelsApplied) {
-				truncated = true;
-				break;
+			if (truncated) break;
+		} else {
+			for (let i = 0; i < neighbors.length; i++) {
+				const offset = neighbors[i];
+				if (!offset) continue;
+				const nx = x + offset[0];
+				const ny = y + offset[1];
+				const nz = z + offset[2];
+				if (nx < 0 || nx >= width || ny < 0 || ny >= height || nz < 0 || nz >= depth) {
+					continue;
+				}
+				const nIdx = nz * sliceStride + ny * width + nx;
+				const nHU = data[nIdx] ?? 0;
+				if (nHU < lowerThresholdHU || nHU > upperThresholdHU) continue;
+				let slot = Math.imul(nIdx ^ (nIdx >>> 16), 0x45d9f3b) & hashMask;
+				let found = false;
+				for (;;) {
+					const existing = visitedSlots[slot] ?? -1;
+					if (existing === nIdx) {
+						found = true;
+						break;
+					}
+					if (existing === -1) break;
+					slot = (slot + 1) & hashMask;
+				}
+				if (found) continue;
+				if (tail >= maxVoxelsApplied) {
+					truncated = true;
+					break;
+				}
+				visitedSlots[slot] = nIdx;
+				queue[tail] = nIdx;
+				tail += 1;
 			}
-			visited.add(nIdx);
-			queue[tail] = nIdx;
-			tail += 1;
-		}
-		if (truncated) {
-			// Finish draining already-enqueued voxels? No — stop cleanly at cap for bounded latency.
-			break;
+			if (truncated) break;
 		}
 	}
 

@@ -300,4 +300,82 @@ describe("CBCT Zero-Waste Performance & Scratch-Lifecycle Invariants", () => {
 		const report2 = disposeCbctViewportSession({ volume: vol });
 		assert.equal(report2.volumeDisposed, false);
 	});
+
+	it("7. CbctWorkerBridge lazily initializes only targeted workers on demand (no eager broadcast)", async () => {
+		const vol = createBonePhantom(16, 16, 8);
+		const initCalls: Array<{ workerIdx: number; byteLength: number }> = [];
+		const disposeCalls: Array<{ workerIdx: number; volumeId: string }> = [];
+		let workerCounter = 0;
+
+		const bridge = new CbctWorkerBridge({
+			poolSize: 4,
+			workerFactory: () => {
+				const idx = workerCounter++;
+				const mock = {
+					onmessage: null as ((ev: { data: import("../cbctSliceWorker").CbctWorkerOutboundMessage }) => void) | null,
+					onerror: null,
+					postMessage: (msg: import("../cbctSliceWorker").CbctWorkerInboundMessage) => {
+						if (msg.type === "INIT_VOLUME") {
+							initCalls.push({ workerIdx: idx, byteLength: msg.data.byteLength });
+						} else if (msg.type === "DISPOSE_VOLUME") {
+							disposeCalls.push({ workerIdx: idx, volumeId: msg.volumeId });
+						} else if (msg.type === "RENDER_SLICE" && mock.onmessage) {
+							queueMicrotask(() => {
+								mock.onmessage?.({
+									data: {
+										type: "SLICE_RENDERED",
+										requestId: msg.requestId,
+										volumeId: msg.volumeId,
+										plane: msg.plane,
+										pixelBuffer: new Uint8ClampedArray(64).buffer,
+										metadata: {
+											plane: msg.plane,
+											widthPx: 4,
+											heightPx: 4,
+											pixelSpacingMm: { x: 0.5, y: 0.5 },
+											originWorldMm: { x: 0, y: 0, z: 0 },
+											slabThicknessMm: 0.5,
+											slabMode: "single",
+											sliceThicknessMm: 0.5,
+											windowWidth: 2000,
+											windowLevel: 400,
+										},
+									},
+								});
+							});
+						}
+					},
+					terminate: () => {},
+				};
+				return mock;
+			},
+		});
+
+		// Registering volume must NOT eagerly clone to all 4 workers
+		bridge.initVolume(vol);
+		assert.equal(initCalls.length, 0, "initVolume must not eagerly broadcast INIT_VOLUME to idle workers");
+
+		// One single-plane CPU request initializes strictly 1 worker
+		await bridge.renderSlice({
+			volume: vol,
+			plane: "axial",
+			crosshairMm: { x: 0, y: 0, z: 0 },
+			obliqueAngles: DEFAULT_OBLIQUE_ROTATION,
+			options: { windowWidth: 2000, windowLevel: 400 },
+		});
+		assert.equal(initCalls.length, 1, "Single renderSlice must initialize exactly 1 worker");
+
+		// Second request hitting a different worker initializes that worker only once
+		await bridge.renderSlice({
+			volume: vol,
+			plane: "coronal",
+			crosshairMm: { x: 0, y: 0, z: 0 },
+			obliqueAngles: DEFAULT_OBLIQUE_ROTATION,
+			options: { windowWidth: 2000, windowLevel: 400 },
+		});
+		assert.equal(initCalls.length, 2, "Second distinct worker initializes lazily on demand");
+
+		bridge.dispose();
+		assert.equal(disposeCalls.length, 4);
+	});
 });

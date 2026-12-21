@@ -111,24 +111,23 @@ export interface BinaryStlEncodeFailure {
 
 export type BinaryStlEncodeResult = BinaryStlEncodeSuccess | BinaryStlEncodeFailure;
 
-// 8 corners of unit cube: bit 0 = x, bit 1 = y, bit 2 = z
-const CUBE_CORNERS: readonly (readonly [0 | 1, 0 | 1, 0 | 1])[] = [
-	[0, 0, 0],
-	[1, 0, 0],
-	[0, 1, 0],
-	[1, 1, 0],
-	[0, 0, 1],
-	[1, 0, 1],
-	[0, 1, 1],
-	[1, 1, 1],
-];
+// Flat 12-edge endpoint corner indices (bit 0 = x, bit 1 = y, bit 2 = z)
+const EDGE_A = new Uint8Array([0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3]);
+const EDGE_B = new Uint8Array([1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7]);
 
-// 12 edges of unit cube as corner-index pairs
-const CUBE_EDGES: readonly (readonly [number, number])[] = [
-	[0, 1], [2, 3], [4, 5], [6, 7], // X edges
-	[0, 2], [1, 3], [4, 6], [5, 7], // Y edges
-	[0, 4], [1, 5], [2, 6], [3, 7], // Z edges
-];
+function getMaskBit(mask: Uint8Array, idx: number): number {
+	return ((mask[idx >>> 3] ?? 0) >>> (idx & 7)) & 1;
+}
+
+function setMaskBit(mask: Uint8Array, idx: number): void {
+	const byteIdx = idx >>> 3;
+	mask[byteIdx] = (mask[byteIdx] ?? 0) | (1 << (idx & 7));
+}
+
+function clearMaskBit(mask: Uint8Array, idx: number): void {
+	const byteIdx = idx >>> 3;
+	mask[byteIdx] = (mask[byteIdx] ?? 0) & ~(1 << (idx & 7));
+}
 
 function nowMs(): number {
 	return typeof performance !== "undefined" && typeof performance.now === "function"
@@ -168,7 +167,8 @@ interface ComponentFilterSummary {
 
 /**
  * In-place 3D 6-connected component filter removing small floating dust specks.
- * Uses compact typed arrays (`Int32Array` label & BFS queue) — safe on 4 GB RAM.
+ * Operates directly on a compact bitset mask (`Uint8Array`, 1 bit/voxel) and skips
+ * `Int32Array` label allocation entirely when no filtering is needed.
  */
 function filterConnectedComponents(
 	mask: Uint8Array,
@@ -177,16 +177,25 @@ function filterConnectedComponents(
 	nz: number,
 	minComponentVoxels: number,
 	keepLargestK: number | null,
+	rawSolidCount: number,
 ): ComponentFilterSummary {
+	const needsKeepLargest = keepLargestK !== null && keepLargestK > 0;
+	if (!needsKeepLargest && minComponentVoxels <= 1) {
+		return {
+			keptVoxels: rawSolidCount,
+			removedVoxels: 0,
+			totalComponents: rawSolidCount > 0 ? 1 : 0,
+			keptComponents: rawSolidCount > 0 ? 1 : 0,
+		};
+	}
+
 	const total = nx * ny * nz;
 	const strideZ = nx * ny;
 	const labels = new Int32Array(total);
-	const queue = new Int32Array(Math.max(64, Math.min(total, 65_536)));
+	let activeQueue = new Int32Array(Math.max(64, Math.min(total, 65_536)));
 	const sizes: number[] = [0]; // 1-based component id -> voxel count
 	let nextLabel = 1;
 
-	// Growable queue helper for very large jaw components
-	let activeQueue = queue;
 	const ensureQueueCapacity = (needed: number): void => {
 		if (needed <= activeQueue.length) return;
 		const nextSize = Math.min(total, Math.max(needed, activeQueue.length * 2));
@@ -196,7 +205,11 @@ function filterConnectedComponents(
 	};
 
 	for (let idx = 0; idx < total; idx++) {
-		if (mask[idx] !== 1 || labels[idx] !== 0) continue;
+		if ((mask[idx >>> 3] ?? 0) === 0) {
+			idx |= 7;
+			continue;
+		}
+		if (getMaskBit(mask, idx) === 0 || (labels[idx] ?? 0) !== 0) continue;
 
 		const label = nextLabel++;
 		let head = 0;
@@ -206,14 +219,14 @@ function filterConnectedComponents(
 
 		while (head < tail) {
 			const cur = activeQueue[head++] ?? 0;
-			const z = Math.floor(cur / strideZ);
+			const z = (cur / strideZ) | 0;
 			const rem = cur - z * strideZ;
-			const y = Math.floor(rem / nx);
+			const y = (rem / nx) | 0;
 			const x = rem - y * nx;
 
 			if (x > 0) {
 				const nb = cur - 1;
-				if (mask[nb] === 1 && labels[nb] === 0) {
+				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
 					labels[nb] = label;
 					ensureQueueCapacity(tail + 1);
 					activeQueue[tail++] = nb;
@@ -221,7 +234,7 @@ function filterConnectedComponents(
 			}
 			if (x + 1 < nx) {
 				const nb = cur + 1;
-				if (mask[nb] === 1 && labels[nb] === 0) {
+				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
 					labels[nb] = label;
 					ensureQueueCapacity(tail + 1);
 					activeQueue[tail++] = nb;
@@ -229,7 +242,7 @@ function filterConnectedComponents(
 			}
 			if (y > 0) {
 				const nb = cur - nx;
-				if (mask[nb] === 1 && labels[nb] === 0) {
+				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
 					labels[nb] = label;
 					ensureQueueCapacity(tail + 1);
 					activeQueue[tail++] = nb;
@@ -237,7 +250,7 @@ function filterConnectedComponents(
 			}
 			if (y + 1 < ny) {
 				const nb = cur + nx;
-				if (mask[nb] === 1 && labels[nb] === 0) {
+				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
 					labels[nb] = label;
 					ensureQueueCapacity(tail + 1);
 					activeQueue[tail++] = nb;
@@ -245,7 +258,7 @@ function filterConnectedComponents(
 			}
 			if (z > 0) {
 				const nb = cur - strideZ;
-				if (mask[nb] === 1 && labels[nb] === 0) {
+				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
 					labels[nb] = label;
 					ensureQueueCapacity(tail + 1);
 					activeQueue[tail++] = nb;
@@ -253,7 +266,7 @@ function filterConnectedComponents(
 			}
 			if (z + 1 < nz) {
 				const nb = cur + strideZ;
-				if (mask[nb] === 1 && labels[nb] === 0) {
+				if (getMaskBit(mask, nb) === 1 && (labels[nb] ?? 0) === 0) {
 					labels[nb] = label;
 					ensureQueueCapacity(tail + 1);
 					activeQueue[tail++] = nb;
@@ -278,10 +291,9 @@ function filterConnectedComponents(
 	}
 	candidates.sort((a, b) => b.size - a.size);
 
-	const selected =
-		keepLargestK !== null && keepLargestK > 0
-			? candidates.slice(0, keepLargestK)
-			: candidates;
+	const selected = needsKeepLargest
+		? candidates.slice(0, keepLargestK)
+		: candidates;
 
 	const keepFlags = new Uint8Array(totalComponents + 1);
 	for (const comp of selected) {
@@ -291,12 +303,16 @@ function filterConnectedComponents(
 	let keptVoxels = 0;
 	let removedVoxels = 0;
 	for (let idx = 0; idx < total; idx++) {
-		if (mask[idx] !== 1) continue;
+		if ((mask[idx >>> 3] ?? 0) === 0) {
+			idx |= 7;
+			continue;
+		}
+		if (getMaskBit(mask, idx) === 0) continue;
 		const lbl = labels[idx] ?? 0;
 		if (keepFlags[lbl] === 1) {
 			keptVoxels++;
 		} else {
-			mask[idx] = 0;
+			clearMaskBit(mask, idx);
 			removedVoxels++;
 		}
 	}
@@ -336,9 +352,8 @@ function buildSurfaceNetsMeshForStride(
 	const padSliceStride = nx * ny;
 	const totalPadded = padSliceStride * nz;
 
-	const mask = new Uint8Array(totalPadded);
-	const huField = new Int16Array(totalPadded);
-	huField.fill(-1024);
+	// Compact bitset mask (1 bit/voxel -> -87.5% vs Uint8Array) and zero huField copy (-2 B/voxel)
+	const mask = new Uint8Array((totalPadded + 7) >>> 3);
 
 	let rawSolidCount = 0;
 	const src = volume.data;
@@ -351,12 +366,9 @@ function buildSurfaceNetsMeshForStride(
 			const srcYOff = srcZOff + oy * origW;
 			const dstYOff = dstZOff + (sy + 1) * nx;
 			for (let sx = 0; sx < subW; sx++) {
-				const ox = sx * stride;
-				const hu = src[srcYOff + ox] ?? -1024;
-				const dstIdx = dstYOff + (sx + 1);
-				huField[dstIdx] = hu;
+				const hu = src[srcYOff + sx * stride] ?? -1024;
 				if (hu >= thresholdHu) {
-					mask[dstIdx] = 1;
+					setMaskBit(mask, dstYOff + sx + 1);
 					rawSolidCount++;
 				}
 			}
@@ -379,6 +391,7 @@ function buildSurfaceNetsMeshForStride(
 		nz,
 		scaledMinComponent,
 		keepLargestK,
+		rawSolidCount,
 	);
 	if (filterInfo.keptVoxels === 0) {
 		return { status: "empty" };
@@ -392,12 +405,13 @@ function buildSurfaceNetsMeshForStride(
 	const stepZ = volume.spacingMm.z * stride;
 	const baseZMm = ozMm + zStart * volume.spacingMm.z;
 
-	// Step 1: Dual vertex per surface cell
+	// Step 1: Dual vertex per surface cell (growable typed Float32Array — zero boxed JS numbers)
 	const cellVertexIdx = new Int32Array(totalPadded);
 	cellVertexIdx.fill(-1);
-	const vertexCoords: number[] = [];
+	const initVertFloats = Math.max(1024, Math.min(262_144, filterInfo.keptVoxels)) * 3;
+	let vertBuf = new Float32Array(initVertFloats);
+	let vertFloatCount = 0;
 
-	const cornerMask = new Uint8Array(8);
 	const cornerHu = new Int16Array(8);
 
 	let minX = Number.POSITIVE_INFINITY;
@@ -407,21 +421,49 @@ function buildSurfaceNetsMeshForStride(
 	let minZ = Number.POSITIVE_INFINITY;
 	let maxZ = Number.NEGATIVE_INFINITY;
 
+	const readPaddedHu = (px: number, py: number, pz: number): number => {
+		if (px === 0 || py === 0 || pz === 0 || px > subW || py > subH || pz > subD) {
+			return -1024;
+		}
+		const oz = zStart + (pz - 1) * stride;
+		const oy = (py - 1) * stride;
+		const ox = (px - 1) * stride;
+		return src[oz * origSliceStride + oy * origW + ox] ?? -1024;
+	};
+
 	for (let z = 0; z < nz - 1; z++) {
 		const zOff = z * padSliceStride;
+		const zNextOff = zOff + padSliceStride;
 		for (let y = 0; y < ny - 1; y++) {
-			const yOff = zOff + y * nx;
+			const yOff0 = zOff + y * nx;
+			const yOff1 = yOff0 + nx;
+			const yOff2 = zNextOff + y * nx;
+			const yOff3 = yOff2 + nx;
 			for (let x = 0; x < nx - 1; x++) {
-				let solidCount = 0;
-				for (let c = 0; c < 8; c++) {
-					const offset = CUBE_CORNERS[c] ?? [0, 0, 0];
-					const cIdx = (z + offset[2]) * padSliceStride + (y + offset[1]) * nx + (x + offset[0]);
-					const m = mask[cIdx] ?? 0;
-					cornerMask[c] = m;
-					cornerHu[c] = huField[cIdx] ?? -1024;
-					solidCount += m;
-				}
+				const m0 = getMaskBit(mask, yOff0 + x);
+				const m1 = getMaskBit(mask, yOff0 + x + 1);
+				const m2 = getMaskBit(mask, yOff1 + x);
+				const m3 = getMaskBit(mask, yOff1 + x + 1);
+				const m4 = getMaskBit(mask, yOff2 + x);
+				const m5 = getMaskBit(mask, yOff2 + x + 1);
+				const m6 = getMaskBit(mask, yOff3 + x);
+				const m7 = getMaskBit(mask, yOff3 + x + 1);
+				const solidCount = m0 + m1 + m2 + m3 + m4 + m5 + m6 + m7;
 				if (solidCount === 0 || solidCount === 8) continue;
+
+				const cornerBits =
+					m0 | (m1 << 1) | (m2 << 2) | (m3 << 3) |
+					(m4 << 4) | (m5 << 5) | (m6 << 6) | (m7 << 7);
+
+				// Read HU directly from strided source volume only for surface cells (<5% of volume)
+				cornerHu[0] = readPaddedHu(x, y, z);
+				cornerHu[1] = readPaddedHu(x + 1, y, z);
+				cornerHu[2] = readPaddedHu(x, y + 1, z);
+				cornerHu[3] = readPaddedHu(x + 1, y + 1, z);
+				cornerHu[4] = readPaddedHu(x, y, z + 1);
+				cornerHu[5] = readPaddedHu(x + 1, y, z + 1);
+				cornerHu[6] = readPaddedHu(x, y + 1, z + 1);
+				cornerHu[7] = readPaddedHu(x + 1, y + 1, z + 1);
 
 				let sumX = 0;
 				let sumY = 0;
@@ -429,10 +471,9 @@ function buildSurfaceNetsMeshForStride(
 				let crossings = 0;
 
 				for (let e = 0; e < 12; e++) {
-					const edge = CUBE_EDGES[e] ?? [0, 1];
-					const a = edge[0];
-					const b = edge[1];
-					if ((cornerMask[a] ?? 0) === (cornerMask[b] ?? 0)) continue;
+					const a = EDGE_A[e] ?? 0;
+					const b = EDGE_B[e] ?? 1;
+					if (((cornerBits >>> a) & 1) === ((cornerBits >>> b) & 1)) continue;
 
 					const hA = cornerHu[a] ?? -1024;
 					const hB = cornerHu[b] ?? -1024;
@@ -440,11 +481,15 @@ function buildSurfaceNetsMeshForStride(
 					const tRaw = Math.abs(denom) > 1e-6 ? (thresholdHu - hA) / denom : 0.5;
 					const t = Math.max(0.05, Math.min(0.95, tRaw));
 
-					const cA = CUBE_CORNERS[a] ?? [0, 0, 0];
-					const cB = CUBE_CORNERS[b] ?? [0, 0, 0];
-					sumX += cA[0] + (cB[0] - cA[0]) * t;
-					sumY += cA[1] + (cB[1] - cA[1]) * t;
-					sumZ += cA[2] + (cB[2] - cA[2]) * t;
+					const ax = a & 1;
+					const ay = (a >>> 1) & 1;
+					const az = (a >>> 2) & 1;
+					const bx = b & 1;
+					const by = (b >>> 1) & 1;
+					const bz = (b >>> 2) & 1;
+					sumX += ax + (bx - ax) * t;
+					sumY += ay + (by - ay) * t;
+					sumZ += az + (bz - az) * t;
 					crossings++;
 				}
 
@@ -458,9 +503,17 @@ function buildSurfaceNetsMeshForStride(
 				const wy = oyMm + (localY - 1) * stepY;
 				const wz = baseZMm + (localZ - 1) * stepZ;
 
-				const vIdx = vertexCoords.length / 3;
-				cellVertexIdx[yOff + x] = vIdx;
-				vertexCoords.push(wx, wy, wz);
+				if (vertFloatCount + 3 > vertBuf.length) {
+					const grown = new Float32Array(vertBuf.length * 2);
+					grown.set(vertBuf);
+					vertBuf = grown;
+				}
+				const vIdx = vertFloatCount / 3;
+				cellVertexIdx[yOff0 + x] = vIdx;
+				vertBuf[vertFloatCount] = wx;
+				vertBuf[vertFloatCount + 1] = wy;
+				vertBuf[vertFloatCount + 2] = wz;
+				vertFloatCount += 3;
 
 				if (wx < minX) minX = wx;
 				if (wx > maxX) maxX = wx;
@@ -472,27 +525,32 @@ function buildSurfaceNetsMeshForStride(
 		}
 	}
 
-	const vertexCount = vertexCoords.length / 3;
+	const vertexCount = vertFloatCount / 3;
 	if (vertexCount < 3) {
 		return { status: "empty" };
 	}
 
-	// Step 2: Emit outward-oriented quads across every sign-changing interior edge
-	const triIndices: number[] = [];
-	const faceNormalsList: number[] = [];
+	// Step 2: Emit outward-oriented quads using growable typed buffers
+	const initTriCap = Math.min(maxTriangles, Math.max(512, vertexCount * 2));
+	let idxBuf = new Uint32Array(initTriCap * 3);
+	let normBuf = new Float32Array(initTriCap * 3);
+	let triElemCount = 0;
 	let signedVolume6 = 0;
 
 	const emitTriangle = (i0: number, i1: number, i2: number): boolean => {
 		if (i0 < 0 || i1 < 0 || i2 < 0) return true;
-		const v0x = vertexCoords[i0 * 3] ?? 0;
-		const v0y = vertexCoords[i0 * 3 + 1] ?? 0;
-		const v0z = vertexCoords[i0 * 3 + 2] ?? 0;
-		const v1x = vertexCoords[i1 * 3] ?? 0;
-		const v1y = vertexCoords[i1 * 3 + 1] ?? 0;
-		const v1z = vertexCoords[i1 * 3 + 2] ?? 0;
-		const v2x = vertexCoords[i2 * 3] ?? 0;
-		const v2y = vertexCoords[i2 * 3 + 1] ?? 0;
-		const v2z = vertexCoords[i2 * 3 + 2] ?? 0;
+		const b0 = i0 * 3;
+		const b1 = i1 * 3;
+		const b2 = i2 * 3;
+		const v0x = vertBuf[b0] ?? 0;
+		const v0y = vertBuf[b0 + 1] ?? 0;
+		const v0z = vertBuf[b0 + 2] ?? 0;
+		const v1x = vertBuf[b1] ?? 0;
+		const v1y = vertBuf[b1 + 1] ?? 0;
+		const v1z = vertBuf[b1 + 2] ?? 0;
+		const v2x = vertBuf[b2] ?? 0;
+		const v2y = vertBuf[b2 + 1] ?? 0;
+		const v2z = vertBuf[b2 + 2] ?? 0;
 
 		const e1x = v1x - v0x;
 		const e1y = v1y - v0y;
@@ -507,12 +565,28 @@ function buildSurfaceNetsMeshForStride(
 		const len = Math.hypot(nxVal, nyVal, nzVal);
 		if (len < 1e-9) return true; // skip degenerate sliver
 
-		if (triIndices.length / 3 + 1 > maxTriangles) {
+		if (triElemCount / 3 + 1 > maxTriangles) {
 			return false;
 		}
 
-		triIndices.push(i0, i1, i2);
-		faceNormalsList.push(nxVal / len, nyVal / len, nzVal / len);
+		if (triElemCount + 3 > idxBuf.length) {
+			const nextLen = Math.min(maxTriangles * 3, Math.max(triElemCount + 3, idxBuf.length * 2));
+			const grownIdx = new Uint32Array(nextLen);
+			grownIdx.set(idxBuf);
+			idxBuf = grownIdx;
+			const grownNorm = new Float32Array(nextLen);
+			grownNorm.set(normBuf);
+			normBuf = grownNorm;
+		}
+
+		idxBuf[triElemCount] = i0;
+		idxBuf[triElemCount + 1] = i1;
+		idxBuf[triElemCount + 2] = i2;
+		const invLen = 1 / len;
+		normBuf[triElemCount] = nxVal * invLen;
+		normBuf[triElemCount + 1] = nyVal * invLen;
+		normBuf[triElemCount + 2] = nzVal * invLen;
+		triElemCount += 3;
 
 		// Signed tetrahedron volume contribution relative to origin: v0 · (v1 × v2)
 		const cx = v1y * v2z - v1z * v2y;
@@ -532,16 +606,19 @@ function buildSurfaceNetsMeshForStride(
 	// X-aligned edges
 	for (let z = 1; z < nz - 1; z++) {
 		const zOff = z * padSliceStride;
+		const zPrevOff = zOff - padSliceStride;
 		for (let y = 1; y < ny - 1; y++) {
 			const yOff = zOff + y * nx;
+			const py0 = (y - 1) * nx;
+			const py1 = y * nx;
 			for (let x = 0; x < nx - 1; x++) {
-				const m0 = mask[yOff + x] ?? 0;
-				const m1 = mask[yOff + x + 1] ?? 0;
+				const m0 = getMaskBit(mask, yOff + x);
+				const m1 = getMaskBit(mask, yOff + x + 1);
 				if (m0 === m1) continue;
-				const c0 = cellVertexIdx[(z - 1) * padSliceStride + (y - 1) * nx + x] ?? -1;
-				const c1 = cellVertexIdx[(z - 1) * padSliceStride + y * nx + x] ?? -1;
-				const c2 = cellVertexIdx[zOff + y * nx + x] ?? -1;
-				const c3 = cellVertexIdx[zOff + (y - 1) * nx + x] ?? -1;
+				const c0 = cellVertexIdx[zPrevOff + py0 + x] ?? -1;
+				const c1 = cellVertexIdx[zPrevOff + py1 + x] ?? -1;
+				const c2 = cellVertexIdx[zOff + py1 + x] ?? -1;
+				const c3 = cellVertexIdx[zOff + py0 + x] ?? -1;
 				if (!emitQuad(c0, c1, c2, c3, m0 === 0)) {
 					return { status: "budget_exceeded" };
 				}
@@ -552,16 +629,18 @@ function buildSurfaceNetsMeshForStride(
 	// Y-aligned edges
 	for (let z = 1; z < nz - 1; z++) {
 		const zOff = z * padSliceStride;
+		const zPrevOff = zOff - padSliceStride;
 		for (let y = 0; y < ny - 1; y++) {
-			const yOff = zOff + y * nx;
+			const yRow = y * nx;
+			const yOff = zOff + yRow;
 			for (let x = 1; x < nx - 1; x++) {
-				const m0 = mask[yOff + x] ?? 0;
-				const m1 = mask[yOff + nx + x] ?? 0;
+				const m0 = getMaskBit(mask, yOff + x);
+				const m1 = getMaskBit(mask, yOff + nx + x);
 				if (m0 === m1) continue;
-				const c0 = cellVertexIdx[(z - 1) * padSliceStride + y * nx + (x - 1)] ?? -1;
-				const c1 = cellVertexIdx[zOff + y * nx + (x - 1)] ?? -1;
-				const c2 = cellVertexIdx[zOff + y * nx + x] ?? -1;
-				const c3 = cellVertexIdx[(z - 1) * padSliceStride + y * nx + x] ?? -1;
+				const c0 = cellVertexIdx[zPrevOff + yRow + x - 1] ?? -1;
+				const c1 = cellVertexIdx[yOff + x - 1] ?? -1;
+				const c2 = cellVertexIdx[yOff + x] ?? -1;
+				const c3 = cellVertexIdx[zPrevOff + yRow + x] ?? -1;
 				if (!emitQuad(c0, c1, c2, c3, m0 === 0)) {
 					return { status: "budget_exceeded" };
 				}
@@ -574,14 +653,15 @@ function buildSurfaceNetsMeshForStride(
 		const zOff = z * padSliceStride;
 		for (let y = 1; y < ny - 1; y++) {
 			const yOff = zOff + y * nx;
+			const yPrevOff = yOff - nx;
 			for (let x = 1; x < nx - 1; x++) {
-				const m0 = mask[yOff + x] ?? 0;
-				const m1 = mask[yOff + padSliceStride + x] ?? 0;
+				const m0 = getMaskBit(mask, yOff + x);
+				const m1 = getMaskBit(mask, yOff + padSliceStride + x);
 				if (m0 === m1) continue;
-				const c0 = cellVertexIdx[zOff + (y - 1) * nx + (x - 1)] ?? -1;
-				const c1 = cellVertexIdx[zOff + (y - 1) * nx + x] ?? -1;
-				const c2 = cellVertexIdx[zOff + y * nx + x] ?? -1;
-				const c3 = cellVertexIdx[zOff + y * nx + (x - 1)] ?? -1;
+				const c0 = cellVertexIdx[yPrevOff + x - 1] ?? -1;
+				const c1 = cellVertexIdx[yPrevOff + x] ?? -1;
+				const c2 = cellVertexIdx[yOff + x] ?? -1;
+				const c3 = cellVertexIdx[yOff + x - 1] ?? -1;
 				if (!emitQuad(c0, c1, c2, c3, m0 === 0)) {
 					return { status: "budget_exceeded" };
 				}
@@ -589,7 +669,7 @@ function buildSurfaceNetsMeshForStride(
 		}
 	}
 
-	const triangleCount = triIndices.length / 3;
+	const triangleCount = triElemCount / 3;
 	if (triangleCount === 0) {
 		return { status: "empty" };
 	}
@@ -597,9 +677,9 @@ function buildSurfaceNetsMeshForStride(
 	return {
 		status: "ok",
 		mesh: {
-			vertices: new Float32Array(vertexCoords),
-			indices: new Uint32Array(triIndices),
-			faceNormals: new Float32Array(faceNormalsList),
+			vertices: vertFloatCount === vertBuf.length ? vertBuf : vertBuf.slice(0, vertFloatCount),
+			indices: triElemCount === idxBuf.length ? idxBuf : idxBuf.slice(0, triElemCount),
+			faceNormals: triElemCount === normBuf.length ? normBuf : normBuf.slice(0, triElemCount),
 			vertexCount,
 			triangleCount,
 			strideUsed: stride,

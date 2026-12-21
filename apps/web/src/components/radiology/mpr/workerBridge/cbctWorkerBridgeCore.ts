@@ -30,6 +30,7 @@ import {
 	type WorkerRenderAllPlanesParams,
 	type WorkerRenderSliceParams,
 } from "./types";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { WorkerPoolManager } from "./workerPoolManager";
 import { SliceDispatchEngine } from "./sliceDispatchEngine";
 import {
@@ -47,6 +48,12 @@ export class CbctWorkerBridge {
 	private initializedVolumeId: string | null = null;
 	private initializedProgressiveRevision: number | null = null;
 	private activeVolume: CbctVoxelVolume | null = null;
+	private initializedWorkers = new Map<
+		Worker,
+		{ readonly volumeId: string; readonly progressiveRevision: number | null }
+	>();
+	private sharedVolumeKey: string | null = null;
+	private sharedVolumeData: Int16Array | null = null;
 	private nextRequestId = 0;
 	private latestRequestedId = 0;
 
@@ -81,8 +88,16 @@ export class CbctWorkerBridge {
 			(plane) => this.drainNextQueuedSlice(plane),
 			() => this.drainNextQueuedMulti(),
 			(volumeId) => {
+				for (const [worker, entry] of this.initializedWorkers) {
+					if (entry.volumeId === volumeId) {
+						this.initializedWorkers.delete(worker);
+					}
+				}
 				if (this.initializedVolumeId === volumeId) {
 					this.initializedVolumeId = null;
+					this.initializedProgressiveRevision = null;
+					this.sharedVolumeKey = null;
+					this.sharedVolumeData = null;
 				}
 			},
 		);
@@ -96,34 +111,67 @@ export class CbctWorkerBridge {
 		return this.activeVolume?.id ?? null;
 	}
 
-	private isVolumeInitialized(volume: CbctVoxelVolume): boolean {
+	private getVolumeKey(volume: CbctVoxelVolume): string {
+		return `${volume.id}::${volume.progressiveRevision ?? "base"}`;
+	}
+
+	private isWorkerInitializedForVolume(worker: Worker, volume: CbctVoxelVolume): boolean {
+		const entry = this.initializedWorkers.get(worker);
 		return (
-			this.initializedVolumeId === volume.id &&
-			this.initializedProgressiveRevision === (volume.progressiveRevision ?? null)
+			entry !== undefined &&
+			entry.volumeId === volume.id &&
+			entry.progressiveRevision === (volume.progressiveRevision ?? null)
 		);
 	}
 
 	/**
-	 * Registers a CBCT volume with the worker pool. Broadcasts to all workers so each has volume cached in memory.
+	 * Returns a zero-copy SharedArrayBuffer-backed Int16Array view when supported and
+	 * beneficial (multiple workers + crossOriginIsolated), or reuses volume.data directly.
 	 */
-	public initVolume(volume: CbctVoxelVolume): void {
-		this.activeVolume = volume;
+	private resolveWorkerVolumeData(volume: CbctVoxelVolume, data: Int16Array): Int16Array {
+		if (
+			typeof SharedArrayBuffer !== "undefined" &&
+			data.buffer instanceof SharedArrayBuffer
+		) {
+			return data;
+		}
+
+		const canUseSab =
+			typeof globalThis !== "undefined" &&
+			"crossOriginIsolated" in globalThis &&
+			globalThis.crossOriginIsolated === true &&
+			typeof SharedArrayBuffer !== "undefined";
+
+		if (canUseSab && this.getPoolSize() > 1) {
+			const key = this.getVolumeKey(volume);
+			if (this.sharedVolumeKey === key && this.sharedVolumeData !== null) {
+				return this.sharedVolumeData;
+			}
+			const sab = new SharedArrayBuffer(data.byteLength);
+			const sharedView = new Int16Array(sab);
+			sharedView.set(data);
+			this.sharedVolumeKey = key;
+			this.sharedVolumeData = sharedView;
+			return sharedView;
+		}
+
+		return data;
+	}
+
+	/**
+	 * Lazily initializes a single target worker with the volume ONLY when a CPU task
+	 * is actually dispatched to it (prevents eager N x 214 MiB structured cloning).
+	 */
+	private ensureWorkerInitialized(worker: Worker, volume: CbctVoxelVolume): void {
+		if (this.isFallbackMode() || !volume.data || volume.isDisposed) {
+			return;
+		}
+		if (this.isWorkerInitializedForVolume(worker, volume)) {
+			return;
+		}
+
 		const progressiveRev = volume.progressiveRevision ?? null;
-
-		if (this.isFallbackMode()) {
-			this.initializedVolumeId = volume.id;
-			this.initializedProgressiveRevision = progressiveRev;
-			return;
-		}
-
-		if (this.isVolumeInitialized(volume)) {
-			return; // Volume already cached in worker memory
-		}
-
-		if (!volume.data || volume.isDisposed) {
-			return;
-		}
-
+		const workerData = this.resolveWorkerVolumeData(volume, volume.data);
 		const initMsg: CbctWorkerInboundMessage = {
 			type: "INIT_VOLUME",
 			volumeId: volume.id,
@@ -145,10 +193,76 @@ export class CbctWorkerBridge {
 			...(volume.defaultWindowLevel !== undefined
 				? { defaultWindowLevel: volume.defaultWindowLevel }
 				: {}),
-			data: volume.data,
+			data: workerData,
 		};
 
-		this.poolManager.broadcast(initMsg);
+		try {
+			worker.postMessage(initMsg);
+			this.initializedWorkers.set(worker, {
+				volumeId: volume.id,
+				progressiveRevision: progressiveRev,
+			});
+			this.initializedVolumeId = volume.id;
+			this.initializedProgressiveRevision = progressiveRev;
+		} catch (err) {
+			clientLogger.debug("[CbctWorkerBridge] lazy INIT_VOLUME skipped for closed worker", err, {
+				module: "CbctWorkerBridge",
+			});
+		}
+	}
+
+	/**
+	 * Registers the active CBCT volume lazily without eagerly broadcasting 200+ MiB
+	 * clones to idle workers. Each worker receives INIT_VOLUME only on first real CPU request,
+	 * sharing a single SharedArrayBuffer when crossOriginIsolated is enabled.
+	 */
+	public initVolume(volume: CbctVoxelVolume): void {
+		const progressiveRev = volume.progressiveRevision ?? null;
+		const prevVolumeId = this.initializedVolumeId;
+		const changed =
+			prevVolumeId !== volume.id ||
+			this.initializedProgressiveRevision !== progressiveRev;
+
+		this.activeVolume = volume;
+
+		if (this.isFallbackMode()) {
+			this.initializedVolumeId = volume.id;
+			this.initializedProgressiveRevision = progressiveRev;
+			return;
+		}
+
+		if (!changed) {
+			return;
+		}
+
+		// Dispose previous volume only on workers that actually received it
+		if (prevVolumeId !== null && prevVolumeId !== volume.id) {
+			for (const [worker, entry] of this.initializedWorkers) {
+				if (entry.volumeId === prevVolumeId) {
+					try {
+						worker.postMessage({
+							type: "DISPOSE_VOLUME",
+							volumeId: prevVolumeId,
+						});
+					} catch (err) {
+						clientLogger.debug("[CbctWorkerBridge] DISPOSE_VOLUME skipped on volume switch", err, {
+							module: "CbctWorkerBridge",
+						});
+					}
+				}
+			}
+		}
+
+		this.initializedWorkers.clear();
+		this.sharedVolumeKey = null;
+		this.sharedVolumeData = null;
+
+		if (!volume.data || volume.isDisposed) {
+			this.initializedVolumeId = null;
+			this.initializedProgressiveRevision = null;
+			return;
+		}
+
 		this.initializedVolumeId = volume.id;
 		this.initializedProgressiveRevision = progressiveRev;
 	}
@@ -202,6 +316,7 @@ export class CbctWorkerBridge {
 			plane,
 			(reqId, params, existingPromise) => {
 				const worker = this.getNextWorker();
+				this.ensureWorkerInitialized(worker, params.volume);
 				this.dispatchEngine.dispatchSingleSlice(
 					reqId,
 					params,
@@ -217,6 +332,7 @@ export class CbctWorkerBridge {
 		this.dispatchEngine.drainNextQueuedMulti(
 			(reqId, params, existingPromise) => {
 				const worker = this.getNextWorker();
+				this.ensureWorkerInitialized(worker, params.volume);
 				this.dispatchEngine.dispatchMultiPlanes(
 					reqId,
 					params,
@@ -246,7 +362,7 @@ export class CbctWorkerBridge {
 			return Promise.resolve(syncExtractSingleSlice(params));
 		}
 
-		if (!this.isVolumeInitialized(params.volume)) {
+		if (this.initializedVolumeId !== params.volume.id || this.initializedProgressiveRevision !== (params.volume.progressiveRevision ?? null)) {
 			this.initVolume(params.volume);
 		}
 
@@ -296,6 +412,7 @@ export class CbctWorkerBridge {
 		}
 
 		const worker = this.getNextWorker();
+		this.ensureWorkerInitialized(worker, params.volume);
 		return this.dispatchEngine.dispatchSingleSlice(
 			reqId,
 			params,
@@ -322,7 +439,7 @@ export class CbctWorkerBridge {
 			return Promise.resolve(syncExtractAllPlanes(params));
 		}
 
-		if (!this.isVolumeInitialized(params.volume)) {
+		if (this.initializedVolumeId !== params.volume.id || this.initializedProgressiveRevision !== (params.volume.progressiveRevision ?? null)) {
 			this.initVolume(params.volume);
 		}
 
@@ -411,6 +528,7 @@ export class CbctWorkerBridge {
 		}
 
 		const worker = this.getNextWorker();
+		this.ensureWorkerInitialized(worker, params.volume);
 		return this.dispatchEngine.dispatchMultiPlanes(
 			reqId,
 			params,
@@ -449,7 +567,7 @@ export class CbctWorkerBridge {
 			return Promise.resolve(syncExtractCrossSectionSeries(params));
 		}
 
-		if (!this.isVolumeInitialized(params.volume)) {
+		if (this.initializedVolumeId !== params.volume.id || this.initializedProgressiveRevision !== (params.volume.progressiveRevision ?? null)) {
 			this.initVolume(params.volume);
 		}
 
@@ -468,7 +586,9 @@ export class CbctWorkerBridge {
 				options: params.options,
 			};
 
-			this.getNextWorker().postMessage(msg);
+			const worker = this.getNextWorker();
+			this.ensureWorkerInitialized(worker, params.volume);
+			worker.postMessage(msg);
 		});
 	}
 
@@ -557,7 +677,12 @@ export class CbctWorkerBridge {
 	 * Disposes worker thread pool, clears memory caches and terminates pending promises.
 	 */
 	public dispose(): void {
-		this.poolManager.dispose(this.initializedVolumeId);
+		const volumeToDispose =
+			this.initializedWorkers.size > 0 ? this.initializedVolumeId : null;
+		this.poolManager.dispose(volumeToDispose);
+		this.initializedWorkers.clear();
+		this.sharedVolumeKey = null;
+		this.sharedVolumeData = null;
 		this.initializedVolumeId = null;
 		this.initializedProgressiveRevision = null;
 		this.activeVolume = null;
