@@ -27,6 +27,24 @@ interface InboundRawPayload {
 	[key: string]: unknown;
 }
 
+function parseBotChannel(raw: string | null | undefined): BotChannel {
+	if (raw === "vk" || raw === "whatsapp" || raw === "max" || raw === "telegram") {
+		return raw;
+	}
+	return "telegram";
+}
+
+function toInboundRawPayload(raw: unknown): InboundRawPayload {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return {};
+	}
+	const out: InboundRawPayload = {};
+	for (const [key, value] of Object.entries(raw)) {
+		out[key] = value;
+	}
+	return out;
+}
+
 type ClinicPatientRecord = {
 	id: string;
 	fullName: string;
@@ -230,12 +248,12 @@ export async function fetchInboxConversations(
 	const patientChannelToExternalChatId = new Map<string, string>();
 
 	for (const evt of inboundEvents) {
-		const channel = (evt.channel as BotChannel) || "telegram";
+		const channel = parseBotChannel(evt.channel);
 		const senderId = evt.externalChatId;
 		const key = `${channel}:${senderId}`;
 
 		// Ищем пациента
-		const rawPayload = (evt.rawPayload as InboundRawPayload | null) || {};
+		const rawPayload = toInboundRawPayload(evt.rawPayload);
 		const rawSourceType = rawPayload.sourceType || rawPayload.sourceKind || rawPayload.provider;
 		let sourceBadge = "TG Бот";
 		let sourceType = "tg_bot";
@@ -334,7 +352,7 @@ export async function fetchInboxConversations(
 	// Учитываем также исходящие сообщения в последнем сообщении
 	for (const out of outboundEvents) {
 		if (!out.patientId) continue;
-		const channel = out.channel as BotChannel;
+		const channel = parseBotChannel(out.channel);
 		const p = patientMap.get(out.patientId);
 		if (!p) continue;
 

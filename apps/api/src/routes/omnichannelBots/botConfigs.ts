@@ -1,8 +1,11 @@
+import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
+	clinics,
 	denteMaxBotConfigs,
 	denteTelegramBotConfigs,
 	denteVkBotConfigs,
@@ -118,7 +121,7 @@ export async function getBotConfigsHandler({ tx, organizationId: orgId, reply }:
 
 /**
  * POST /api/bots/configs
- * Сохранение / обновление конфигурации бота любого канала в 2 клика с шифрованием AES-256-GCM.
+ * Сохранение и обновление конфигурации бота любого канала с шифрованием токенов AES-256-GCM.
  */
 export async function saveBotConfigHandler({ tx, organizationId: orgId, principal, request, reply }: TenantBotContext) {
 	if (principal.role === "doctor") {
@@ -509,24 +512,33 @@ export async function exportZipHandler({ organizationId: orgId, request, reply, 
 	if (!target) return;
 	const { botId, channel } = target;
 
-	let clinicName = "Клиника ДЕНТЕ";
-	const orgRecords = await runReadTx((tx) =>
-		tx
+	const { clinicName, clinicTimezone } = await runReadTx(async (tx) => {
+		const [orgRecord] = await tx
 			.select({ name: organizations.name })
 			.from(organizations)
 			.where(eq(organizations.id, orgId))
-			.limit(1),
-	);
+			.limit(1);
+		const [clinicRecord] = await tx
+			.select({ timezone: clinics.timezone })
+			.from(clinics)
+			.where(eq(clinics.organizationId, orgId))
+			.limit(1);
 
-	if (orgRecords.length > 0 && orgRecords[0]?.name) {
-		clinicName = orgRecords[0].name;
-	}
+		return {
+			clinicName: orgRecord?.name || "Клиника ДЕНТЕ",
+			clinicTimezone: resolveValidIanaTimeZone(
+				clinicRecord?.timezone,
+				DEFAULT_CLINIC_TIMEZONE,
+			),
+		};
+	});
 
 	const zipStream = BotSourceExporter.exportStandaloneBotPackageStream({
 		botId,
 		organizationId: orgId,
 		clinicName,
 		channel,
+		clinicTimezone,
 	});
 
 	reply.header("Content-Type", "application/zip");
