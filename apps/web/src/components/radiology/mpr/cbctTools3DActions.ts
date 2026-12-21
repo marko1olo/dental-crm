@@ -11,7 +11,7 @@ import { triggerBinaryDownload } from "../radiologyDicomExporter";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { encodeMeshToBinaryStl, extractBoneSurfaceMesh } from "./cbctBoneMeshStl";
 import { Nifti1IoError, classifyNiftiFileName, parseNifti1Volume, serializeVolumeToNifti1 } from "./cbctNiftiIo";
-import { segmentToothAndAxis } from "./cbctToothAxisSegmentation";
+import { checkSegmentedToothQuality, segmentToothAndAxis } from "./cbctToothAxisSegmentation";
 import { TMJ_BILATERAL_FOV_THRESHOLD_MM, analyzeTmjCondyle } from "./cbctTmjCondyleMath";
 import { alignCbctHeadMidline } from "./cbctHeadMidlineAlign";
 import { alignScanMeshToCt, parseScanMeshBuffer } from "./cbctScanMeshLoader";
@@ -398,6 +398,7 @@ export interface ToothAxisCheckSuccess {
 	readonly lengthMm: number;
 	readonly tiltFromVerticalDeg: number;
 	readonly hasMetalArtifact: boolean;
+	readonly qualityWarningRu?: string | undefined;
 	readonly titleRu: string;
 	readonly detailRu: string;
 }
@@ -409,7 +410,11 @@ export type ToothAxisCheckResult =
 export function runToothAxisCheck(
 	volume: CbctVoxelVolume | null | undefined,
 	crosshairMm?: Point3D | null | undefined,
-	options?: { readonly volumeKey?: string | null | undefined; readonly signal?: AbortSignal | undefined },
+	options?: {
+		readonly volumeKey?: string | null | undefined;
+		readonly signal?: AbortSignal | undefined;
+		readonly toothFdi?: number | string | null | undefined;
+	},
 ): ToothAxisCheckResult {
 	if (!isValidVolumeData(volume)) {
 		return {
@@ -445,13 +450,17 @@ export function runToothAxisCheck(
 		? " Рядом есть металл: блики учтены при расчёте, проверьте контур коронки и корня на срезах."
 		: "";
 
+	const quality = checkSegmentedToothQuality(res, options?.toothFdi);
+	const qualityNote = quality.warningRu ? ` ${quality.warningRu}` : "";
+
 	return {
 		ok: true,
 		lengthMm: res.lengthMm,
 		tiltFromVerticalDeg: res.tiltFromVerticalDeg,
 		hasMetalArtifact: res.hasMetalArtifact,
+		...(quality.warningRu ? { qualityWarningRu: quality.warningRu } : {}),
 		titleRu: `Ось зуба: ${formatMmRu(res.lengthMm)}, наклон ${formatDegRu(res.tiltFromVerticalDeg)}`,
-		detailRu: `${baseDetail}.${metalWarning}`,
+		detailRu: `${baseDetail}.${metalWarning}${qualityNote}`,
 	};
 }
 

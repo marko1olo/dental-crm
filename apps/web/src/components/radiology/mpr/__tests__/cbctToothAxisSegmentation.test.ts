@@ -2,6 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
 import {
+	ORAXIS_TEETH_ANTHROPOMETRY_MM,
+	TOOTH_QA_LENGTH_MAX_RATIO,
+	TOOTH_QA_LENGTH_MIN_RATIO,
+	TOOTH_QA_OVERLAP_THRESHOLD,
+	TOOTH_QA_WIDTH_MAX_RATIO,
+	TOOTH_QA_WIDTH_MIN_RATIO,
+	checkSegmentedToothQuality,
+	computeToothMaskOverlapFraction,
+	getFdiToothExpectedDimensions,
 	jacobiEigenSymmetric3x3,
 	segmentAdjacentTeethWatershed,
 	segmentToothAndAxis,
@@ -221,5 +230,176 @@ describe("CBCT-W6C: 3D Tooth Axis Segmentation, Metal Exclusion & Watershed", ()
 			eig.eigenvalues.map((e) => Math.round(e)),
 			[9, 4, 2],
 		);
+	});
+
+	it("returns exact Oraxis MIT anthropometry for all 32 permanent FDI codes and null for primary/invalid codes", () => {
+		const upperQuadrants = [1, 2] as const;
+		const lowerQuadrants = [3, 4] as const;
+		let validatedCount = 0;
+
+		for (const q of [...upperQuadrants, ...lowerQuadrants]) {
+			const expectedArch = q === 1 || q === 2 ? "upper" : "lower";
+			for (let t = 1; t <= 8; t++) {
+				const fdi = q * 10 + t;
+				const idx = t - 1;
+				const dims = getFdiToothExpectedDimensions(fdi);
+				assert.ok(dims, `Expected dimensions for FDI ${fdi}`);
+				validatedCount++;
+				assert.equal(dims.fdi, fdi);
+				assert.equal(dims.arch, expectedArch);
+				assert.equal(dims.quadrant, q);
+				assert.equal(dims.toothNumber, t);
+				assert.equal(dims.crownMm, ORAXIS_TEETH_ANTHROPOMETRY_MM.CROWN[expectedArch][idx]);
+				assert.equal(dims.rootMm, ORAXIS_TEETH_ANTHROPOMETRY_MM.ROOT[expectedArch][idx]);
+				assert.equal(dims.widthMdMm, ORAXIS_TEETH_ANTHROPOMETRY_MM.WIDE[expectedArch][idx]);
+				assert.equal(dims.depthBlMm, ORAXIS_TEETH_ANTHROPOMETRY_MM.DEEP[expectedArch][idx]);
+				assert.equal(dims.neckMdMm, ORAXIS_TEETH_ANTHROPOMETRY_MM.NECK[expectedArch][idx]);
+				assert.equal(dims.neckBlMm, ORAXIS_TEETH_ANTHROPOMETRY_MM.NECK_DEEP[expectedArch][idx]);
+				assert.equal(dims.wholeLengthMm, ORAXIS_TEETH_ANTHROPOMETRY_MM.WHOLE[expectedArch][idx]);
+				assert.equal(dims.missingPenalty, ORAXIS_TEETH_ANTHROPOMETRY_MM.MISSING[idx]);
+			}
+		}
+		assert.equal(validatedCount, 32);
+
+		// Spot-check upper vs lower and canine vs premolar distinctions + string formatting
+		const upperCanine = getFdiToothExpectedDimensions("#13");
+		const upperPremolar = getFdiToothExpectedDimensions(" 24 ");
+		const lowerMolar = getFdiToothExpectedDimensions(46);
+		const lowerWisdom = getFdiToothExpectedDimensions(38);
+		assert.ok(upperCanine && upperPremolar && lowerMolar && lowerWisdom);
+		assert.equal(upperCanine.wholeLengthMm, 26.4);
+		assert.equal(upperCanine.oneRootRangeMm, null);
+		assert.equal(upperPremolar.wholeLengthMm, 21.5);
+		assert.deepEqual(upperPremolar.oneRootRangeMm, [3.4, 3.6]);
+		assert.equal(lowerMolar.wholeLengthMm, 20.9);
+		assert.deepEqual(lowerMolar.oneRootRangeMm, [4.0, 6.6]);
+		assert.equal(lowerWisdom.missingPenalty, 0.3);
+
+		// Taper curve and primary/invalid exclusions
+		assert.equal(ORAXIS_TEETH_ANTHROPOMETRY_MM.TAPER.t.length, 7);
+		assert.equal(ORAXIS_TEETH_ANTHROPOMETRY_MM.TAPER.k.length, 7);
+		assert.equal(ORAXIS_TEETH_ANTHROPOMETRY_MM.TAPER.k[0], 1.0);
+		assert.equal(ORAXIS_TEETH_ANTHROPOMETRY_MM.TAPER.k[6], 0.08);
+
+		const invalidInputs: Array<number | string | null | undefined> = [
+			0, -11, 10, 19, 20, 29, 30, 39, 40, 49,
+			51, 55, 61, 65, 71, 75, 81, 85,
+			99, 11.5, Number.NaN, Number.POSITIVE_INFINITY,
+			"", "abc", "11abc", "#51", "99", null, undefined,
+		];
+		for (const bad of invalidInputs) {
+			assert.equal(getFdiToothExpectedDimensions(bad), null, `Expected null for invalid FDI ${String(bad)}`);
+		}
+	});
+
+	it("enforces exact Oraxis length [0.74..1.30] and width [0.50..1.60] QA boundaries without diagnostic claims", () => {
+		const dims16 = getFdiToothExpectedDimensions(16);
+		assert.ok(dims16);
+		const L = dims16.wholeLengthMm; // 20.1
+		const W = dims16.widthMdMm; // 10.0
+
+		// Exact inclusive boundaries must pass as "ok" with null warningRu
+		const exactMin = checkSegmentedToothQuality(
+			{ lengthMm: L * TOOTH_QA_LENGTH_MIN_RATIO, widthMm: W * TOOTH_QA_WIDTH_MIN_RATIO, thicknessMm: 10 },
+			16,
+		);
+		assert.equal(exactMin.status, "ok");
+		assert.equal(exactMin.warningRu, null);
+		assert.deepEqual(exactMin.flags, []);
+		assert.equal(exactMin.usedExpectedDimensions, true);
+
+		const exactMax = checkSegmentedToothQuality(
+			{ lengthMm: L * TOOTH_QA_LENGTH_MAX_RATIO, widthMm: W * TOOTH_QA_WIDTH_MAX_RATIO, thicknessMm: 10 },
+			16,
+		);
+		assert.equal(exactMax.status, "ok");
+		assert.equal(exactMax.warningRu, null);
+
+		// Slightly outside boundaries must warn
+		const tooShort = checkSegmentedToothQuality({ lengthMm: L * 0.739, widthMm: W, thicknessMm: 10 }, 16);
+		assert.equal(tooShort.status, "warning");
+		assert.deepEqual(tooShort.flags, ["too_short"]);
+		assert.ok(tooShort.warningRu?.includes("короче"));
+
+		const tooLong = checkSegmentedToothQuality({ lengthMm: L * 1.301, widthMm: W, thicknessMm: 10 }, 16);
+		assert.equal(tooLong.status, "warning");
+		assert.deepEqual(tooLong.flags, ["too_long"]);
+		assert.ok(tooLong.warningRu?.includes("длиннее"));
+
+		const tooNarrow = checkSegmentedToothQuality({ lengthMm: L, widthMm: W * 0.499, thicknessMm: 10 }, 16);
+		assert.equal(tooNarrow.status, "warning");
+		assert.deepEqual(tooNarrow.flags, ["too_narrow"]);
+		assert.ok(tooNarrow.warningRu?.includes("тоньше"));
+
+		const tooWide = checkSegmentedToothQuality({ lengthMm: L, widthMm: W * 1.601, thicknessMm: 10 }, 16);
+		assert.equal(tooWide.status, "warning");
+		assert.deepEqual(tooWide.flags, ["too_wide"]);
+		assert.ok(tooWide.warningRu?.includes("толще"));
+
+		// Fallback broad physiological bounds [8..34 mm] when FDI is omitted or primary
+		const genericOk = checkSegmentedToothQuality({ lengthMm: 8.0, widthMm: 5.0, thicknessMm: 5.0 });
+		assert.equal(genericOk.status, "ok");
+		assert.equal(genericOk.usedExpectedDimensions, false);
+		assert.equal(genericOk.warningRu, null);
+
+		const genericOkMax = checkSegmentedToothQuality({ lengthMm: 34.0, widthMm: 10.0, thicknessMm: 9.0 }, 51);
+		assert.equal(genericOkMax.status, "ok");
+		assert.equal(genericOkMax.fdi, null);
+		assert.equal(genericOkMax.warningRu, null);
+
+		const genericShort = checkSegmentedToothQuality({ lengthMm: 7.9, widthMm: 5.0, thicknessMm: 5.0 });
+		assert.equal(genericShort.status, "warning");
+		assert.deepEqual(genericShort.flags, ["too_short"]);
+
+		const genericLong = checkSegmentedToothQuality({ lengthMm: 34.1, widthMm: 5.0, thicknessMm: 5.0 });
+		assert.equal(genericLong.status, "warning");
+		assert.deepEqual(genericLong.flags, ["too_long"]);
+
+		// Invalid / NaN / negative metrics
+		for (const bad of [
+			null,
+			undefined,
+			{ lengthMm: Number.NaN, widthMm: 5, thicknessMm: 5 },
+			{ lengthMm: 0, widthMm: 5, thicknessMm: 5 },
+			{ lengthMm: -10, widthMm: 5, thicknessMm: 5 },
+			{ lengthMm: 20, widthMm: Number.POSITIVE_INFINITY, thicknessMm: 5 },
+			{ lengthMm: 20, widthMm: 5, thicknessMm: -1 },
+		]) {
+			const res = checkSegmentedToothQuality(bad, 16);
+			assert.equal(res.status, "invalid");
+			assert.deepEqual(res.flags, ["invalid_metrics"]);
+			assert.ok(res.warningRu && res.warningRu.length > 0);
+		}
+
+		// Zero diagnostic claims (MINE-10) in any emitted warning
+		const diagPattern = /диагноз|перелом|кариес|периодонтит|пульпит|киста|гранул[её]м|резорбци|аденти/i;
+		for (const sample of [tooShort, tooLong, tooNarrow, tooWide, genericShort, genericLong]) {
+			assert.equal(diagPattern.test(sample.warningRu ?? ""), false, `Unexpected diagnostic text: ${sample.warningRu}`);
+		}
+	});
+
+	it("computes deduplicated voxel mask overlap fraction around exact 0.08 threshold", () => {
+		assert.equal(TOOTH_QA_OVERLAP_THRESHOLD, 0.08);
+		assert.equal(computeToothMaskOverlapFraction([], [1, 2, 3]), 0);
+		assert.equal(computeToothMaskOverlapFraction([1, 2, 3], []), 0);
+		assert.equal(computeToothMaskOverlapFraction(null, [1, 2]), 0);
+		assert.equal(computeToothMaskOverlapFraction([Number.NaN, Number.POSITIVE_INFINITY], [1, 2]), 0);
+
+		const maskA = Int32Array.from({ length: 100 }, (_, i) => i);
+		const maskExact8 = Int32Array.from({ length: 100 }, (_, i) => (i < 8 ? i : 1000 + i));
+		const mask9 = Int32Array.from({ length: 100 }, (_, i) => (i < 9 ? i : 1000 + i));
+
+		const frac8 = computeToothMaskOverlapFraction(maskA, maskExact8);
+		const frac9 = computeToothMaskOverlapFraction(maskA, mask9);
+		assert.equal(frac8, 0.08);
+		assert.equal(frac8 > TOOTH_QA_OVERLAP_THRESHOLD, false);
+		assert.equal(frac9, 0.09);
+		assert.equal(frac9 > TOOTH_QA_OVERLAP_THRESHOLD, true);
+
+		// Duplicate indices must not inflate overlap beyond 1.0; denom is min(|A|, |B|)
+		const dupA = [1, 1, 1, 2, 3, 4]; // unique size 4
+		const dupB = [1, 1, 2, 2, 9, 9]; // unique size 3, shared {1, 2} => 2/3
+		assert.equal(computeToothMaskOverlapFraction(dupA, dupB), 2 / 3);
+		assert.equal(computeToothMaskOverlapFraction([1, 2], [1, 2, 3, 4]), 1);
 	});
 });

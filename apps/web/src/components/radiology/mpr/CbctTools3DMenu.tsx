@@ -345,7 +345,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 			}
 			return {
 				ok: true,
-				tone: res.hasMetalArtifact ? "warning" : "success",
+				tone: res.hasMetalArtifact || res.qualityWarningRu ? "warning" : "success",
 				titleRu: res.titleRu,
 				detailRu: res.detailRu,
 			};

@@ -203,13 +203,15 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		const lenRu = result.rawPathLengthMm.toFixed(1).replace(".", ",");
 		const voxelReport = evaluateCbctVoxelSpacing(volume.spacingMm);
 		const coarseNote = voxelReport.isCoarseVoxel ? " Крупный воксель — сверьте трассу на срезах." : "";
+		const trimmedWarning = result.warningRu?.trim().replace(/\.$/, "");
+		const noticeText = trimmedWarning
+			? `${trimmedWarning} (${lenRu} мм).${coarseNote}`
+			: result.lowConfidence || result.confidence < 0.65
+				? `Трасса построена с низкой уверенностью (${lenRu} мм) — поправьте узлы вручную.${coarseNote}`
+				: `Канал построен (${lenRu} мм). Проверьте узлы на срезах.${coarseNote}`;
 		setNervePoints(result.pointsMm);
 		setSelectedNerveNodeIdx(null);
-		setNerveAutoTraceNoticeRu(
-			result.confidence >= 0.65
-				? `Канал построен (${lenRu} мм). Проверьте узлы на срезах.${coarseNote}`
-				: `Трасса построена с низкой уверенностью (${lenRu} мм) — поправьте узлы вручную.${coarseNote}`,
-		);
+		setNerveAutoTraceNoticeRu(noticeText);
 	}, [volume, nervePoints, setNervePoints, setSelectedNerveNodeIdx]);
 
 	const handleSwitchNerveSideWithClear = useMemo(

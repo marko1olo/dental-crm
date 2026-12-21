@@ -351,6 +351,15 @@ describe("cbctTools3DActions real engine wiring", () => {
 			assert.equal(speckRes.code, "TOO_FEW_VOXELS");
 			assert.ok(speckRes.messageRu.length > 0);
 		}
+
+		// Quality QA wiring: 12mm cylinder checked against upper canine #13 (expected 26.4mm) flags too_short
+		const fdiChecked = runToothAxisCheck(toothVol, { x: 0, y: 0, z: 0 }, { toothFdi: 13 });
+		assert.equal(fdiChecked.ok, true);
+		if (fdiChecked.ok) {
+			assert.ok(fdiChecked.qualityWarningRu?.includes("короче"));
+			assert.ok(fdiChecked.detailRu.includes(fdiChecked.qualityWarningRu ?? ""));
+			assert.equal(/диагноз|перелом|кариес|периодонтит|аденти/i.test(fdiChecked.qualityWarningRu ?? ""), false);
+		}
 	});
 
 	it("enables metal-glare protection in runToothAxisCheck so nearby crown streaks do not skew axis", () => {

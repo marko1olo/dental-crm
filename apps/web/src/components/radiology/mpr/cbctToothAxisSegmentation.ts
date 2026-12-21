@@ -1065,3 +1065,316 @@ export function segmentAdjacentTeethWatershed(
 		warningsRu: Array.from(warningsSet),
 	};
 }
+
+// ─── Oraxis CT 0.4.9 MIT Anthropometry (1..8) & Segmentation QA (`teethaxes.pyd` / `teethseg.pyd`) ───
+// SPDX-License-Identifier: MIT | Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Vladislav Fisenko, Yuri Ponyk)
+// Source: Oraxis CT 0.4.9 (installed copy, license SHA-256 af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
+
+export type ToothArchKey = "upper" | "lower";
+
+/** Expected tooth dimensions (mm) indexed by tooth number 1..8 (array index 0..7). */
+export const ORAXIS_TEETH_ANTHROPOMETRY_MM = {
+	CROWN: {
+		upper: [10.5, 9.0, 10.0, 8.5, 8.5, 7.5, 7.0, 6.5] as const,
+		lower: [9.0, 9.5, 11.0, 8.5, 8.0, 7.5, 7.0, 7.0] as const,
+	},
+	ROOT: {
+		upper: [13.0, 13.0, 17.0, 14.0, 14.0, 13.0, 12.0, 11.0] as const,
+		lower: [12.5, 14.0, 16.0, 14.0, 14.5, 14.0, 13.0, 11.0] as const,
+	},
+	WIDE: {
+		upper: [8.5, 6.5, 7.5, 7.0, 7.0, 10.0, 9.0, 8.5] as const,
+		lower: [5.0, 5.5, 7.0, 7.0, 7.0, 11.0, 10.5, 10.0] as const,
+	},
+	DEEP: {
+		upper: [7.0, 6.0, 8.0, 9.0, 9.0, 11.0, 11.0, 10.0] as const,
+		lower: [6.0, 6.5, 7.5, 7.5, 8.0, 10.5, 10.0, 9.5] as const,
+	},
+	NECK: {
+		upper: [6.5, 5.0, 5.6, 5.0, 5.0, 8.0, 7.7, 7.0] as const,
+		lower: [3.6, 4.0, 5.5, 5.0, 5.2, 9.0, 8.5, 8.0] as const,
+	},
+	NECK_DEEP: {
+		upper: [6.0, 5.2, 7.2, 8.0, 8.0, 10.0, 10.0, 9.5] as const,
+		lower: [5.5, 5.8, 7.2, 6.8, 7.0, 9.0, 9.0, 9.0] as const,
+	},
+	WHOLE: {
+		upper: [23.6, 22.5, 26.4, 21.5, 21.2, 20.1, 20.0, 17.5] as const,
+		lower: [20.8, 22.1, 25.9, 22.4, 22.1, 20.9, 20.6, 18.2] as const,
+	},
+	ONE_ROOT: {
+		upper: {
+			4: [3.4, 3.6] as const,
+			5: [3.4, 3.6] as const,
+			6: [3.8, 4.6] as const,
+			7: [3.6, 4.2] as const,
+			8: [3.4, 3.8] as const,
+		} satisfies Partial<Record<number, readonly [number, number]>>,
+		lower: {
+			6: [4.0, 6.6] as const,
+			7: [3.8, 6.2] as const,
+			8: [3.8, 5.6] as const,
+		} satisfies Partial<Record<number, readonly [number, number]>>,
+	},
+	TAPER: {
+		t: [0, 0.25, 0.5, 0.75, 0.9, 0.97, 1.0] as const,
+		k: [1.0, 0.94, 0.83, 0.65, 0.46, 0.28, 0.08] as const,
+	},
+	/** DP penalty for skipping permanent tooth position 1..8 when numbering an arch. */
+	MISSING: [4.0, 2.5, 4.0, 2.0, 2.5, 3.0, 3.0, 0.3] as const,
+} as const;
+
+export const TOOTH_QA_LENGTH_MIN_RATIO = 0.74;
+export const TOOTH_QA_LENGTH_MAX_RATIO = 1.3;
+export const TOOTH_QA_WIDTH_MIN_RATIO = 0.5;
+export const TOOTH_QA_WIDTH_MAX_RATIO = 1.6;
+export const TOOTH_QA_GENERAL_MIN_LENGTH_MM = 8.0;
+export const TOOTH_QA_GENERAL_MAX_LENGTH_MM = 34.0;
+/** Mutual voxel/vertex overlap threshold above which adjacent tooth separation is flagged (`inside > 0.08`). */
+export const TOOTH_QA_OVERLAP_THRESHOLD = 0.08;
+
+export interface FdiToothExpectedDimensions {
+	readonly fdi: number;
+	readonly arch: ToothArchKey;
+	readonly quadrant: 1 | 2 | 3 | 4;
+	readonly toothNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+	readonly crownMm: number;
+	readonly rootMm: number;
+	readonly widthMdMm: number;
+	readonly depthBlMm: number;
+	readonly neckMdMm: number;
+	readonly neckBlMm: number;
+	readonly wholeLengthMm: number;
+	readonly oneRootRangeMm: readonly [number, number] | null;
+	readonly missingPenalty: number;
+}
+
+function parsePermanentFdiCode(raw: number | string | null | undefined): number | null {
+	if (raw === null || raw === undefined) return null;
+	let code: number;
+	if (typeof raw === "number") {
+		if (!Number.isInteger(raw)) return null;
+		code = raw;
+	} else if (typeof raw === "string") {
+		const match = /^\s*#?(\d{2})\s*$/.exec(raw);
+		if (!match?.[1]) return null;
+		code = Number.parseInt(match[1], 10);
+	} else {
+		return null;
+	}
+	const quadrant = Math.floor(code / 10);
+	const toothNumber = code % 10;
+	if (quadrant < 1 || quadrant > 4 || toothNumber < 1 || toothNumber > 8) {
+		return null;
+	}
+	return code;
+}
+
+/**
+ * Looks up Oraxis CT 0.4.9 MIT expected anatomical dimensions (mm) for permanent FDI teeth 11–48.
+ * Returns `null` for primary teeth (51–85), non-numeric strings, or out-of-range codes.
+ */
+export function getFdiToothExpectedDimensions(
+	fdi: number | string | null | undefined,
+): FdiToothExpectedDimensions | null {
+	const code = parsePermanentFdiCode(fdi);
+	if (code === null) return null;
+	const quadrant = Math.floor(code / 10) as 1 | 2 | 3 | 4;
+	const toothNumber = (code % 10) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+	const idx = toothNumber - 1;
+	const arch: ToothArchKey = quadrant === 1 || quadrant === 2 ? "upper" : "lower";
+
+	const crownMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.CROWN[arch][idx];
+	const rootMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.ROOT[arch][idx];
+	const widthMdMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.WIDE[arch][idx];
+	const depthBlMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.DEEP[arch][idx];
+	const neckMdMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.NECK[arch][idx];
+	const neckBlMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.NECK_DEEP[arch][idx];
+	const wholeLengthMm = ORAXIS_TEETH_ANTHROPOMETRY_MM.WHOLE[arch][idx];
+	const missingPenalty = ORAXIS_TEETH_ANTHROPOMETRY_MM.MISSING[idx];
+	if (
+		crownMm === undefined ||
+		rootMm === undefined ||
+		widthMdMm === undefined ||
+		depthBlMm === undefined ||
+		neckMdMm === undefined ||
+		neckBlMm === undefined ||
+		wholeLengthMm === undefined ||
+		missingPenalty === undefined
+	) {
+		return null;
+	}
+
+	const oneRootTable: Partial<Record<number, readonly [number, number]>> =
+		ORAXIS_TEETH_ANTHROPOMETRY_MM.ONE_ROOT[arch];
+	const oneRootRangeMm = oneRootTable[toothNumber] ?? null;
+
+	return {
+		fdi: code,
+		arch,
+		quadrant,
+		toothNumber,
+		crownMm,
+		rootMm,
+		widthMdMm,
+		depthBlMm,
+		neckMdMm,
+		neckBlMm,
+		wholeLengthMm,
+		oneRootRangeMm,
+		missingPenalty,
+	};
+}
+
+export type ToothQualityFlag =
+	| "invalid_metrics"
+	| "too_short"
+	| "too_long"
+	| "too_narrow"
+	| "too_wide";
+
+export interface ToothQualityCheckResult {
+	readonly status: "ok" | "warning" | "invalid";
+	readonly flags: readonly ToothQualityFlag[];
+	readonly fdi: number | null;
+	readonly usedExpectedDimensions: boolean;
+	readonly lengthRatio: number | null;
+	readonly widthRatio: number | null;
+	readonly thicknessRatio: number | null;
+	readonly warningsRu: readonly string[];
+	readonly warningRu: string | null;
+}
+
+/**
+ * Geometric QA check for a segmented tooth contour against Oraxis CT `teethseg.check` ratios:
+ * - When a valid permanent FDI code (11–48) is provided: length ratio `[0.74..1.30]`, width ratio `[0.50..1.60]`.
+ * - Otherwise: broad physiological tooth length bounds `[8..34 mm]`.
+ * Returns calm Russian contour-review hints without diagnostic claims.
+ */
+export function checkSegmentedToothQuality(
+	segmented: Pick<ToothAxisMetrics, "lengthMm" | "widthMm" | "thicknessMm"> | null | undefined,
+	fdi?: number | string | null | undefined,
+): ToothQualityCheckResult {
+	const expected = getFdiToothExpectedDimensions(fdi);
+	if (
+		!segmented ||
+		!Number.isFinite(segmented.lengthMm) ||
+		segmented.lengthMm <= 0 ||
+		!Number.isFinite(segmented.widthMm) ||
+		segmented.widthMm < 0 ||
+		!Number.isFinite(segmented.thicknessMm) ||
+		segmented.thicknessMm < 0
+	) {
+		const messageRu = "Не удалось оценить размеры контура зуба — повторите расчёт на срезах.";
+		return {
+			status: "invalid",
+			flags: ["invalid_metrics"],
+			fdi: expected?.fdi ?? null,
+			usedExpectedDimensions: expected !== null,
+			lengthRatio: null,
+			widthRatio: null,
+			thicknessRatio: null,
+			warningsRu: [messageRu],
+			warningRu: messageRu,
+		};
+	}
+
+	const flags: ToothQualityFlag[] = [];
+	const warningsRu: string[] = [];
+
+	if (expected) {
+		const lengthRatio = segmented.lengthMm / expected.wholeLengthMm;
+		const widthRatio = segmented.widthMm / expected.widthMdMm;
+		const thicknessRatio =
+			segmented.thicknessMm > 0 ? segmented.thicknessMm / expected.depthBlMm : null;
+
+		if (lengthRatio < TOOTH_QA_LENGTH_MIN_RATIO) {
+			flags.push("too_short");
+			warningsRu.push("Контур зуба короче обычного — проверьте границы коронки и верхушки корня на срезах.");
+		} else if (lengthRatio > TOOTH_QA_LENGTH_MAX_RATIO) {
+			flags.push("too_long");
+			warningsRu.push("Контур зуба длиннее обычного — возможно, захвачена кость или соседний зуб.");
+		}
+
+		if (widthRatio < TOOTH_QA_WIDTH_MIN_RATIO) {
+			flags.push("too_narrow");
+			warningsRu.push("Контур зуба тоньше обычного — проверьте порог выделения на срезах.");
+		} else if (widthRatio > TOOTH_QA_WIDTH_MAX_RATIO) {
+			flags.push("too_wide");
+			warningsRu.push("Контур зуба толще обычного — возможно, в выделение попал соседний зуб.");
+		}
+
+		return {
+			status: flags.length > 0 ? "warning" : "ok",
+			flags,
+			fdi: expected.fdi,
+			usedExpectedDimensions: true,
+			lengthRatio,
+			widthRatio,
+			thicknessRatio,
+			warningsRu,
+			warningRu: warningsRu.length > 0 ? warningsRu.join(" ") : null,
+		};
+	}
+
+	if (segmented.lengthMm < TOOTH_QA_GENERAL_MIN_LENGTH_MM) {
+		flags.push("too_short");
+		warningsRu.push("Контур зуба короче обычного (меньше 8 мм) — проверьте границы на срезах.");
+	} else if (segmented.lengthMm > TOOTH_QA_GENERAL_MAX_LENGTH_MM) {
+		flags.push("too_long");
+		warningsRu.push("Контур зуба длиннее обычного (больше 34 мм) — возможно, захвачена кость или соседний зуб.");
+	}
+
+	return {
+		status: flags.length > 0 ? "warning" : "ok",
+		flags,
+		fdi: null,
+		usedExpectedDimensions: false,
+		lengthRatio: null,
+		widthRatio: null,
+		thicknessRatio: null,
+		warningsRu,
+		warningRu: warningsRu.length > 0 ? warningsRu.join(" ") : null,
+	};
+}
+
+/**
+ * Computes mutual voxel overlap fraction `|A ∩ B| / min(|A|, |B|)` in `[0..1]`
+ * for two segmented tooth voxel-index lists (deduplicated, NaN-safe).
+ * Compare against `TOOTH_QA_OVERLAP_THRESHOLD` (`0.08`) to flag merged neighbors.
+ */
+export function computeToothMaskOverlapFraction(
+	maskA: Int32Array | readonly number[] | null | undefined,
+	maskB: Int32Array | readonly number[] | null | undefined,
+): number {
+	if (!maskA || !maskB || maskA.length === 0 || maskB.length === 0) {
+		return 0;
+	}
+	const setA = new Set<number>();
+	for (let i = 0; i < maskA.length; i++) {
+		const idx = maskA[i];
+		if (idx !== undefined && Number.isFinite(idx)) {
+			setA.add(idx);
+		}
+	}
+	if (setA.size === 0) return 0;
+
+	const setB = new Set<number>();
+	for (let i = 0; i < maskB.length; i++) {
+		const idx = maskB[i];
+		if (idx !== undefined && Number.isFinite(idx)) {
+			setB.add(idx);
+		}
+	}
+	if (setB.size === 0) return 0;
+
+	const smaller = setA.size <= setB.size ? setA : setB;
+	const larger = setA.size <= setB.size ? setB : setA;
+	let shared = 0;
+	for (const idx of smaller) {
+		if (larger.has(idx)) {
+			shared++;
+		}
+	}
+	return shared / smaller.size;
+}
