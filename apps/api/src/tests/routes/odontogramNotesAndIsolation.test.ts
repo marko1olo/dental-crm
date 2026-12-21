@@ -3,10 +3,9 @@ import { describe, it } from "node:test";
 import { registerOdontogramRoutes } from "../../routes/odontogram.js";
 import { registerPediatricDiplomaRoutes } from "../../routes/pediatric/pediatricDiplomaRoutes.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	toothStates,
-	toothStateHistory,
 	patients,
 	organizations,
 	users,
@@ -26,31 +25,33 @@ describe("Domain 27: Odontogram Doctor Notes Protection, UUID Stability & Braver
 		const testPatientId = "11111111-1111-1111-1111-111111111111";
 		const testUserId = "22222222-2222-2222-2222-222222222222";
 
-		await db
-			.insert(organizations)
-			.values({ id: testOrgId, name: "Dente Test Clinic" })
-			.onConflictDoNothing();
+		await withTenantWriteCtx(testOrgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: testOrgId, name: "Dente Test Clinic" })
+				.onConflictDoNothing();
 
-		await db
-			.insert(users)
-			.values({
-				id: testUserId,
-				organizationId: testOrgId,
-				fullName: "Доктор Хирург-Ортопед",
-				role: "doctor",
-				passwordHash: "hash123",
-			})
-			.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: testUserId,
+					organizationId: testOrgId,
+					fullName: "Доктор Хирург-Ортопед",
+					role: "doctor",
+					passwordHash: "hash123",
+				})
+				.onConflictDoNothing();
 
-		await db
-			.insert(patients)
-			.values({
-				id: testPatientId,
-				organizationId: testOrgId,
-				fullName: "Пациент с клиническими заметками",
-				phone: "+79998887766",
-			})
-			.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: testPatientId,
+					organizationId: testOrgId,
+					fullName: "Пациент с клиническими заметками",
+					phone: "+79998887766",
+				})
+				.onConflictDoNothing();
+		});
 
 		const secret = authTokenSecret();
 		const clinicToken = signToken({ organizationId: testOrgId }, secret);
@@ -72,15 +73,17 @@ describe("Domain 27: Odontogram Doctor Notes Protection, UUID Stability & Braver
 		};
 
 		// Clean up tooth 16 state
-		await db
-			.delete(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, testOrgId),
-					eq(toothStates.patientId, testPatientId),
-					eq(toothStates.toothNumber, 16),
-				),
-			);
+		await withTenantWriteCtx(testOrgId, async (tx) => {
+			await tx
+				.delete(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, testOrgId),
+						eq(toothStates.patientId, testPatientId),
+						eq(toothStates.toothNumber, 16),
+					),
+				);
+		});
 
 		const doctorText = "Кариес дентина в области медиальной фиссуры, термопроба положительна, перкуссия безболезненна";
 
@@ -107,16 +110,18 @@ describe("Domain 27: Odontogram Doctor Notes Protection, UUID Stability & Braver
 		assert.equal(t1.notes, doctorText, "Response must return clean doctor notes text, NOT JSON");
 
 		// Inspect DB record directly
-		const [dbRow1] = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, testOrgId),
-					eq(toothStates.patientId, testPatientId),
-					eq(toothStates.toothNumber, 16),
+		const [dbRow1] = await withTenantReadCtx(testOrgId, async (tx) =>
+			tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, testOrgId),
+						eq(toothStates.patientId, testPatientId),
+						eq(toothStates.toothNumber, 16),
+					),
 				),
-			);
+		);
 		assert.ok(dbRow1);
 		assert.equal(dbRow1.notes, doctorText, "DB column notes MUST contain clean text note, NOT JSON string");
 		assert.ok(dbRow1.clinicalData, "DB column clinical_data MUST store structured JSONB");
@@ -145,16 +150,18 @@ describe("Domain 27: Odontogram Doctor Notes Protection, UUID Stability & Braver
 		assert.deepEqual(t2.surfaces, ["mesial", "occlusal"]);
 
 		// Step 3: Verify UUID stability (DEF 2.3) — onConflictDoUpdate prevents ID regeneration!
-		const [dbRow2] = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, testOrgId),
-					eq(toothStates.patientId, testPatientId),
-					eq(toothStates.toothNumber, 16),
+		const [dbRow2] = await withTenantReadCtx(testOrgId, async (tx) =>
+			tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, testOrgId),
+						eq(toothStates.patientId, testPatientId),
+						eq(toothStates.toothNumber, 16),
+					),
 				),
-			);
+		);
 		assert.ok(dbRow2);
 		assert.equal(
 			dbRow2.id,
@@ -213,10 +220,17 @@ describe("Domain 27: Odontogram Doctor Notes Protection, UUID Stability & Braver
 		assert.ok(body.diploma.id);
 
 		// Verify record in PostgreSQL 18 generated_documents table
-		const [doc] = await db
-			.select()
-			.from(generatedDocuments)
-			.where(eq(generatedDocuments.id, body.diploma.id));
+		const [doc] = await withTenantReadCtx(testOrgId, async (tx) =>
+			tx
+				.select()
+				.from(generatedDocuments)
+				.where(
+					and(
+						eq(generatedDocuments.id, body.diploma.id),
+						eq(generatedDocuments.organizationId, testOrgId),
+					),
+				),
+		);
 
 		assert.ok(doc, "Diploma document must exist in generated_documents table");
 		assert.equal(

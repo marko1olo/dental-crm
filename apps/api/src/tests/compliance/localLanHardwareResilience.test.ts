@@ -149,6 +149,9 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 				})
 				.onConflictDoNothing();
 		});
+		// Clear any persisted failover flag left by an aborted prior run (append-only audit logs keep ORG_A_ID alive)
+		await TelephonyGatewayService.setForcedFailover(ORG_A_ID, false);
+		TelephonyGatewayService.clearForcedFailoverCache();
 
 		// Seed Org B
 		await withFixtureTenant(ORG_B_ID, async () => {
