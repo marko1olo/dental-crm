@@ -5,7 +5,11 @@
 
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import { disposeCbctVolume } from "./cbctVolumeLifecycleMath";
+import { releaseCbctFilterScratchBuffers } from "./cbctColorizeFilter";
+import { releaseTrgScratchBuffers } from "./mpr/trg/cbctTrgProjection";
+import { releaseGlReadPixelsScratch } from "./mpr/webgl/volumeGlContext/glRenderPipelines";
 import { disposeSharedCbctGlContext } from "./mpr/webgl/CbctVolumeGlContext";
+import { disposeSharedCbctWorkerBridge } from "./mpr/workerBridge/cbctWorkerBridgeCore";
 import { purgeWorkerVolumeCache } from "./mpr/sliceWorker/cbctWorkerVolumeLifecycle";
 import { teardownViewportCanvases } from "../../utils/viewportTeardownHelper";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -162,6 +166,9 @@ export function setDicomImageLoaderPurgeHook(hook: (() => void) | null): void {
 
 export function purgeDicomImageLoader(): { readonly workerVolumesCleared: number; readonly purgeSequence: number } {
 	const workerVolumesCleared = purgeWorkerVolumeCache();
+	releaseCbctFilterScratchBuffers();
+	releaseTrgScratchBuffers();
+	releaseGlReadPixelsScratch();
 	if (externalDicomCachePurgeHook) {
 		try {
 			externalDicomCachePurgeHook();
@@ -230,6 +237,7 @@ export function disposeCbctViewportSession(
 	disposeSharedCbctGlContext();
 
 	const revokedObjectUrls = revokeAllCbctObjectUrls();
+	disposeSharedCbctWorkerBridge();
 	const { workerVolumesCleared } = purgeDicomImageLoader();
 
 	if (options.terminateWorkers) {

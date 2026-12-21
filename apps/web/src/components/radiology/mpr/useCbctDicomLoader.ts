@@ -747,6 +747,7 @@ interface DemoCbctManifest {
 				let nextQueueCursor = 0;
 				let lastProgressUiMs = lastProgressivePublishMs;
 				const pendingDecodeQueue: Array<{ idx: number; ab: ArrayBuffer; header: ReturnType<typeof parseDicomSliceHeader> }> = [];
+				const headerByIdx = new Map<number, ReturnType<typeof parseDicomSliceHeader>>();
 				let decodeInFlight: Promise<void> = Promise.resolve();
 
 				const flushDecodeBatch = async (forceAll: boolean) => {
@@ -777,8 +778,12 @@ interface DemoCbctManifest {
 
 					let decodedBatch;
 					try {
-						decodedBatch = await workerBridge.decodeDicomSlices(tasks, false);
+						decodedBatch = await workerBridge.decodeDicomSlices(tasks, true);
 					} catch (workerErr: unknown) {
+						const canFallback = tasks.every((t) => t.buffer.byteLength > 0);
+						if (!canFallback) {
+							throw workerErr;
+						}
 						clientLogger.warn("[useCbctDicomLoader] Worker slice decode failed, using CPU fallback", workerErr, {
 							module: "useCbctDicomLoader",
 						});
@@ -786,7 +791,7 @@ interface DemoCbctManifest {
 					}
 					if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
 
-					const headerByIdx = new Map<number, ReturnType<typeof parseDicomSliceHeader>>();
+					headerByIdx.clear();
 					for (const item of validBatch) {
 						headerByIdx.set(item.idx, item.header);
 					}

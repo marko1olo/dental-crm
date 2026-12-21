@@ -94,9 +94,16 @@ export interface WorkerCrossSectionSeriesParams {
 	requestId?: number | undefined;
 }
 
+export interface CbctWorkerLike {
+	onmessage: ((ev: { data: CbctWorkerOutboundMessage }) => void) | null;
+	onerror: ((err: ErrorEvent) => void) | null;
+	postMessage(message: CbctWorkerInboundMessage, transfer?: Transferable[]): void;
+	terminate(): void;
+}
+
 export interface CbctWorkerBridgeOptions {
 	forceFallback?: boolean | undefined;
-	workerFactory?: (() => Worker) | undefined;
+	workerFactory?: (() => CbctWorkerLike) | undefined;
 	poolSize?: number | undefined;
 }
 

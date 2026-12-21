@@ -13,6 +13,14 @@ import type {
 } from "./cbctSliceWorkerTypes";
 import { cancelledRequestIds } from "./cbctWorkerVolumeLifecycle";
 
+function extractTransferableBuffer(view: Uint8ClampedArray): ArrayBuffer {
+	const rawBuf = view.buffer as ArrayBuffer;
+	if (view.byteOffset === 0 && view.byteLength === rawBuf.byteLength) {
+		return rawBuf;
+	}
+	return rawBuf.slice(view.byteOffset, view.byteOffset + view.byteLength);
+}
+
 export function handleRenderSlice(
 	msg: RenderSlicePayload,
 	postMessage: (resp: CbctWorkerOutboundMessage, transfer?: Transferable[]) => void,
@@ -30,11 +38,10 @@ export function handleRenderSlice(
 	}
 	try {
 		const slice = extractObliqueMprSlice(vol, msg.plane, msg.crosshairMm, msg.angles, msg.options);
-		const rawBuf = slice.data.buffer as ArrayBuffer;
-		const copyBuf = rawBuf.slice(slice.data.byteOffset, slice.data.byteOffset + slice.data.byteLength);
+		const pixelBuffer = extractTransferableBuffer(slice.data);
 		postMessage(
-			{ type: "SLICE_RENDERED", requestId: msg.requestId, volumeId: msg.volumeId, plane: msg.plane, metadata: slice.metadata, pixelBuffer: copyBuf },
-			[copyBuf],
+			{ type: "SLICE_RENDERED", requestId: msg.requestId, volumeId: msg.volumeId, plane: msg.plane, metadata: slice.metadata, pixelBuffer },
+			[pixelBuffer],
 		);
 	} catch (err) {
 		postMessage({ type: "ERROR", requestId: msg.requestId, volumeId: msg.volumeId, error: `Render failed: ${err instanceof Error ? err.message : String(err)}` });
@@ -60,9 +67,9 @@ export function handleRenderAllPlanes(
 		const ax = extractObliqueMprSlice(vol, "axial", msg.crosshairMm, msg.angles, msg.options);
 		const cor = extractObliqueMprSlice(vol, "coronal", msg.crosshairMm, msg.angles, msg.options);
 		const sag = extractObliqueMprSlice(vol, "sagittal", msg.crosshairMm, msg.angles, msg.options);
-		const bufAx = (ax.data.buffer as ArrayBuffer).slice(ax.data.byteOffset, ax.data.byteOffset + ax.data.byteLength);
-		const bufCor = (cor.data.buffer as ArrayBuffer).slice(cor.data.byteOffset, cor.data.byteOffset + cor.data.byteLength);
-		const bufSag = (sag.data.buffer as ArrayBuffer).slice(sag.data.byteOffset, sag.data.byteOffset + sag.data.byteLength);
+		const bufAx = extractTransferableBuffer(ax.data);
+		const bufCor = extractTransferableBuffer(cor.data);
+		const bufSag = extractTransferableBuffer(sag.data);
 		postMessage(
 			{
 				type: "ALL_PLANES_RENDERED",

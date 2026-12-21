@@ -9,6 +9,23 @@ import {
 } from "../CbctVolumeGlTextures";
 import type { GlSliceDrawResult, GlUniformLocations, GlVolumeUploadDim } from "./types";
 
+let readPixelsScratch: Uint8Array | null = null;
+const MAX_READPIXELS_SCRATCH_BYTES = 1024 * 1024 * 4;
+
+function acquireReadPixelsScratch(byteLen: number): Uint8Array {
+	if (byteLen <= MAX_READPIXELS_SCRATCH_BYTES) {
+		if (!readPixelsScratch || readPixelsScratch.byteLength < byteLen) {
+			readPixelsScratch = new Uint8Array(byteLen);
+		}
+		return readPixelsScratch.length === byteLen ? readPixelsScratch : readPixelsScratch.subarray(0, byteLen);
+	}
+	return new Uint8Array(byteLen);
+}
+
+export function releaseGlReadPixelsScratch(): void {
+	readPixelsScratch = null;
+}
+
 export function clearCanvasToBlack(gl: WebGL2RenderingContext): void {
 	if (typeof gl.clearColor === "function") gl.clearColor(0.0, 0.0, 0.0, 1.0);
 	if (typeof gl.clear === "function" && typeof gl.COLOR_BUFFER_BIT === "number") gl.clear(gl.COLOR_BUFFER_BIT);
@@ -87,10 +104,11 @@ export function dispatchSliceDrawPipeline(
 
 	let pixelData: Uint8ClampedArray | undefined;
 	if (readPixels) {
-		const raw = new Uint8Array(coords.widthPx * coords.heightPx * 4);
-		gl.readPixels(0, 0, coords.widthPx, coords.heightPx, gl.RGBA, gl.UNSIGNED_BYTE, raw);
-		pixelData = new Uint8ClampedArray(coords.widthPx * coords.heightPx * 4);
 		const rowBytes = coords.widthPx * 4;
+		const totalBytes = rowBytes * coords.heightPx;
+		const raw = acquireReadPixelsScratch(totalBytes);
+		gl.readPixels(0, 0, coords.widthPx, coords.heightPx, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+		pixelData = new Uint8ClampedArray(totalBytes);
 		for (let y = 0; y < coords.heightPx; y++) {
 			const srcY = coords.heightPx - 1 - y;
 			pixelData.set(raw.subarray(srcY * rowBytes, (srcY + 1) * rowBytes), y * rowBytes);

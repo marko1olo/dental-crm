@@ -39,13 +39,45 @@ export function handleDecodeDicomSlices(msg: DecodeDicomSlicesPayload, postMessa
 			const sliceData = new Int16Array(count);
 			let localMin = 32767; let localMax = -32768;
 
-			for (let y = 0; y < height; y++) {
-				const srcRow = (flipY ? height - 1 - y : y) * width; const dstRow = y * width;
-				for (let x = 0; x < width; x++) {
-					const raw = rawSlice[srcRow + (flipX ? width - 1 - x : x)] ?? 0;
-					const clamped = readRawVoxel(raw, bitsStored, mask, isSigned, signBit, signExt, isLin, intInt, slope, intercept);
-					sliceData[dstRow + x] = clamped;
-					if (clamped < localMin) localMin = clamped; if (clamped > localMax) localMax = clamped;
+			if (!flipX && !flipY) {
+				if (bitsStored >= 16 && isLin) {
+					for (let i = 0; i < count; i++) {
+						const val = ((rawSlice[i] ?? 0) + intInt) | 0;
+						const clamped = val < -32768 ? -32768 : val > 32767 ? 32767 : val;
+						sliceData[i] = clamped;
+						if (clamped < localMin) localMin = clamped;
+						if (clamped > localMax) localMax = clamped;
+					}
+				} else if (bitsStored >= 16) {
+					for (let i = 0; i < count; i++) {
+						let val = rawSlice[i] ?? 0;
+						if (isSigned) val = (val << 16) >> 16;
+						const hu = Math.round(val * slope + intercept);
+						const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+						sliceData[i] = clamped;
+						if (clamped < localMin) localMin = clamped;
+						if (clamped > localMax) localMax = clamped;
+					}
+				} else {
+					for (let i = 0; i < count; i++) {
+						let val = (rawSlice[i] ?? 0) & mask;
+						if (isSigned && (val & signBit) !== 0) val -= signExt;
+						const hu = isLin ? ((val + intInt) | 0) : Math.round(val * slope + intercept);
+						const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
+						sliceData[i] = clamped;
+						if (clamped < localMin) localMin = clamped;
+						if (clamped > localMax) localMax = clamped;
+					}
+				}
+			} else {
+				for (let y = 0; y < height; y++) {
+					const srcRow = (flipY ? height - 1 - y : y) * width; const dstRow = y * width;
+					for (let x = 0; x < width; x++) {
+						const raw = rawSlice[srcRow + (flipX ? width - 1 - x : x)] ?? 0;
+						const clamped = readRawVoxel(raw, bitsStored, mask, isSigned, signBit, signExt, isLin, intInt, slope, intercept);
+						sliceData[dstRow + x] = clamped;
+						if (clamped < localMin) localMin = clamped; if (clamped > localMax) localMax = clamped;
+					}
 				}
 			}
 			transferList.push(sliceData.buffer);

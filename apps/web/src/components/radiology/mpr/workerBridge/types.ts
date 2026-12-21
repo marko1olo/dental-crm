@@ -31,6 +31,7 @@ import {
 	type WorkerRenderAllPlanesParams,
 	type WorkerCrossSectionSeriesParams,
 	type CbctWorkerBridgeOptions,
+	type CbctWorkerLike,
 	type PendingSingleSlice,
 	type PendingMultiPlane,
 	type PendingSeriesRequest,
@@ -65,6 +66,7 @@ export type {
 	WorkerRenderAllPlanesParams,
 	WorkerCrossSectionSeriesParams,
 	CbctWorkerBridgeOptions,
+	CbctWorkerLike,
 	PendingSingleSlice,
 	PendingMultiPlane,
 	PendingSeriesRequest,
@@ -76,12 +78,12 @@ export type {
 
 export interface InFlightSingleTask {
 	requestId: number;
-	worker: Worker;
+	worker: CbctWorkerLike;
 	abortNotified?: boolean;
 }
 
 export interface InFlightMultiTask {
 	requestId: number;
-	worker: Worker;
+	worker: CbctWorkerLike;
 	abortNotified?: boolean;
 }

@@ -106,6 +106,51 @@ export interface TrgFovEvaluation {
 const DEFAULT_MAX_OUTPUT_DIM = 320;
 const DEFAULT_RAY_SAMPLES_CAP = 96;
 const MAX_ATTENUATION_PER_VOXEL = 4.2;
+const TRG_MAX_SCRATCH_PIXELS = 640 * 640;
+const TRG_TONE_LUT_SIZE = 2048;
+const TRG_MAX_TONE_LUT_CACHE = 8;
+
+let trgRawIntensityScratch: Float32Array | null = null;
+const trgToneLutCache = new Map<number, Uint8Array>();
+
+function acquireTrgRawIntensityScratch(totalPixels: number): Float32Array {
+	if (totalPixels <= TRG_MAX_SCRATCH_PIXELS) {
+		if (!trgRawIntensityScratch || trgRawIntensityScratch.length < totalPixels) {
+			trgRawIntensityScratch = new Float32Array(totalPixels);
+		}
+		trgRawIntensityScratch.fill(0, 0, totalPixels);
+		return trgRawIntensityScratch;
+	}
+	return new Float32Array(totalPixels);
+}
+
+function getTrgToneLut(invGamma: number): Uint8Array {
+	const key = Math.round(invGamma * 1000);
+	const cached = trgToneLutCache.get(key);
+	if (cached) return cached;
+	const lut = new Uint8Array(TRG_TONE_LUT_SIZE + 1);
+	const invNormFilm = 1 / (1 - Math.exp(-2.15));
+	for (let i = 0; i <= TRG_TONE_LUT_SIZE; i++) {
+		const linear = i / TRG_TONE_LUT_SIZE;
+		const normFilm = clamp((1 - Math.exp(-linear * 2.15)) * invNormFilm, 0, 1);
+		lut[i] = Math.round(normFilm ** invGamma * 255);
+	}
+	if (trgToneLutCache.size >= TRG_MAX_TONE_LUT_CACHE) {
+		const oldest = trgToneLutCache.keys().next().value;
+		if (oldest !== undefined) trgToneLutCache.delete(oldest);
+	}
+	trgToneLutCache.set(key, lut);
+	return lut;
+}
+
+/**
+ * Releases reusable scratch buffers and cached tone-mapping LUTs held by TRG projection.
+ * Safe to invoke multiple times; called automatically during CBCT session memory purge.
+ */
+export function releaseTrgScratchBuffers(): void {
+	trgRawIntensityScratch = null;
+	trgToneLutCache.clear();
+}
 
 function clamp(value: number, min: number, max: number): number {
 	return value < min ? min : value > max ? max : value;
@@ -298,39 +343,6 @@ function sampleAttenuationTrilinear(
 	if (hu <= -980) return 0;
 	const att = (hu + 1000) * 0.001;
 	return att > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : att;
-}
-
-/**
- * Поворот локального вектора `(dx, dy, dz)` на yaw (Z), roll (Y) и pitch/tilt (X)
- * для согласованной 3D-проекции головы в ортографической камере.
- */
-function rotateHeadOffset(
-	dx: number,
-	dy: number,
-	dz: number,
-	cosPitch: number,
-	sinPitch: number,
-	cosRoll: number,
-	sinRoll: number,
-	cosYaw: number,
-	sinYaw: number,
-): { readonly rx: number; readonly ry: number; readonly rz: number } {
-	// 1. Pitch (наклон вперёд/назад в сагиттальной плоскости Y-Z вокруг оси X)
-	const y1 = dy * cosPitch - dz * sinPitch;
-	const z1 = dy * sinPitch + dz * cosPitch;
-	const x1 = dx;
-
-	// 2. Roll (крен в корональной плоскости X-Z вокруг оси Y)
-	const x2 = x1 * cosRoll + z1 * sinRoll;
-	const z2 = -x1 * sinRoll + z1 * cosRoll;
-	const y2 = y1;
-
-	// 3. Yaw (поворот в аксиальной плоскости X-Y вокруг оси Z)
-	const rx = x2 * cosYaw - y2 * sinYaw;
-	const ry = x2 * sinYaw + y2 * cosYaw;
-	const rz = z2;
-
-	return { rx, ry, rz };
 }
 
 function resolveViewMeta(view: TrgViewId, midlineXMm: number): {
@@ -646,7 +658,7 @@ export function buildCbctTrgProjection(
 	const rayStepMm = raySpanMm / raySteps;
 
 	const totalPixels = widthPx * heightPx;
-	const rawIntensity = new Float32Array(totalPixels);
+	const rawIntensity = acquireTrgRawIntensityScratch(totalPixels);
 	let maxRaw = 0;
 
 	const centerXRef = isLateral ? midlineXMm : bounds.centerX;
@@ -655,87 +667,509 @@ export function buildCbctTrgProjection(
 	const halfW = physicalWidthMm * 0.5;
 	const halfH = physicalHeightMm * 0.5;
 
+	// Precompute 3x3 rotation matrix R = Rz(yaw) * Ry(roll) * Rx(pitch) scaled directly to voxel space
+	const r00 = cosYaw * cosRoll;
+	const r01 = cosYaw * sinRoll * sinPitch - sinYaw * cosPitch;
+	const r02 = cosYaw * sinRoll * cosPitch + sinYaw * sinPitch;
+	const r10 = sinYaw * cosRoll;
+	const r11 = sinYaw * sinRoll * sinPitch + cosYaw * cosPitch;
+	const r12 = sinYaw * sinRoll * cosPitch - cosYaw * sinPitch;
+	const r20 = -sinRoll;
+	const r21 = cosRoll * sinPitch;
+	const r22 = cosRoll * cosPitch;
+
+	// Voxel-space basis vectors: localDx = col0, localDy = col1, localDz = col2
+	const dxVx = r00 * invSx;
+	const dxVy = r10 * invSy;
+	const dxVz = r20 * invSz;
+	const dyVx = r01 * invSx;
+	const dyVy = r11 * invSy;
+	const dyVz = r21 * invSz;
+	const dzVx = r02 * invSx;
+	const dzVy = r12 * invSy;
+	const dzVz = r22 * invSz;
+
+	// Constant voxel-space origin & per-pixel / per-ray-step increments
+	const originVx = (centerXRef - ox) * invSx;
+	const originVy = (centerYRef - oy) * invSy;
+	const originVz = (centerZRef - oz) * invSz;
+
+	const uVx = (isLateral ? dyVx : dxVx) * actualScaleMmX;
+	const uVy = (isLateral ? dyVy : dxVy) * actualScaleMmX;
+	const uVz = (isLateral ? dyVz : dxVz) * actualScaleMmX;
+
+	const vVx = -dzVx * actualScaleMmY;
+	const vVy = -dzVy * actualScaleMmY;
+	const vVz = -dzVz * actualScaleMmY;
+
+	const rayLocal0 = rayMinMm + 0.5 * rayStepMm - rayCenterOffset;
+	const stepVx = (isLateral ? dxVx : dyVx) * rayStepMm;
+	const stepVy = (isLateral ? dxVy : dyVy) * rayStepMm;
+	const stepVz = (isLateral ? dxVz : dyVz) * rayStepMm;
+
+	const uStartOffset = 0.5 * actualScaleMmX - halfW;
+	const vStartOffset = halfH - 0.5 * actualScaleMmY;
+	const rStartVx = (isLateral ? dxVx : dyVx) * rayLocal0;
+	const rStartVy = (isLateral ? dxVy : dyVy) * rayLocal0;
+	const rStartVz = (isLateral ? dxVz : dyVz) * rayLocal0;
+
+	let rowBaseVx =
+		originVx +
+		rStartVx +
+		(isLateral ? dyVx : dxVx) * uStartOffset +
+		dzVx * vStartOffset;
+	let rowBaseVy =
+		originVy +
+		rStartVy +
+		(isLateral ? dyVy : dxVy) * uStartOffset +
+		dzVy * vStartOffset;
+	let rowBaseVz =
+		originVz +
+		rStartVz +
+		(isLateral ? dyVz : dxVz) * uStartOffset +
+		dzVz * vStartOffset;
+
+	const sliceSize = width * height;
+	const maxVx = width - 1;
+	const maxVy = height - 1;
+	const maxVz = depth - 1;
+	const hasFullBuffer = data.length >= depth * sliceSize;
+	const rayNormScale = 1 / Math.max(12, raySpanMm * 0.42);
+	const integralFactor = rayStepMm * rayNormScale * 0.78;
+	const isUnrotated = tiltDeg === 0 && yawDeg === 0 && rollDeg === 0;
+
+	if (hasFullBuffer && isUnrotated) {
+		// Axis-aligned fast path: hoist z0/z1/fz per row and (x or y) weights per pixel outside ray loop
+		const rayI0 = new Int32Array(raySteps);
+		const rayI1 = new Int32Array(raySteps);
+		const rayF = new Float32Array(raySteps);
+		const rayValid = new Uint8Array(raySteps);
+		const rayMax = isLateral ? maxVx : maxVy;
+		const rayOrigin = isLateral ? ox : oy;
+		const rayInvS = isLateral ? invSx : invSy;
+		for (let s = 0; s < raySteps; s++) {
+			const v = (rayMinMm + (s + 0.5) * rayStepMm - rayOrigin) * rayInvS;
+			if (v >= 0 && v <= rayMax) {
+				const i0 = v | 0;
+				rayI0[s] = i0;
+				rayI1[s] = i0 < rayMax ? i0 + 1 : i0;
+				rayF[s] = v - i0;
+				rayValid[s] = 1;
+			}
+		}
+
+		let firstValidS = -1;
+		let lastValidS = -1;
+		for (let s = 0; s < raySteps; s++) {
+			if (rayValid[s] === 1) {
+				if (firstValidS < 0) firstValidS = s;
+				lastValidS = s;
+			}
+		}
+
+		if (firstValidS >= 0) {
+			for (let row = 0; row < heightPx; row++) {
+				const vz = (centerZRef + (halfH - (row + 0.5) * actualScaleMmY) - oz) * invSz;
+				if (vz < 0 || vz > maxVz) continue;
+				const z0 = vz | 0;
+				const z1 = z0 < maxVz ? z0 + 1 : z0;
+				const fz = vz - z0;
+				const z0Off = z0 * sliceSize;
+				const z1Off = z1 * sliceSize;
+				const exactZ = fz < 1e-6;
+				const rowOffset = row * widthPx;
+
+				if (isLateral) {
+					for (let col = 0; col < widthPx; col++) {
+						const vy = (centerYRef + ((col + 0.5) * actualScaleMmX - halfW) - oy) * invSy;
+						if (vy < 0 || vy > maxVy) continue;
+						const y0 = vy | 0;
+						const y1 = y0 < maxVy ? y0 + 1 : y0;
+						const fy = vy - y0;
+						const r00 = z0Off + y0 * width;
+						const r10 = z0Off + y1 * width;
+						const r01 = z1Off + y0 * width;
+						const r11 = z1Off + y1 * width;
+						let sumAtt = 0;
+						let peakAtt = 0;
+
+						if (exactZ) {
+							for (let s = firstValidS; s <= lastValidS; s++) {
+								const x0 = rayI0[s] ?? 0;
+								const x1 = rayI1[s] ?? 0;
+								const fx = rayF[s] ?? 0;
+								const c000 = data[r00 + x0] ?? -1000;
+								const c100 = data[r00 + x1] ?? -1000;
+								const c010 = data[r10 + x0] ?? -1000;
+								const c110 = data[r10 + x1] ?? -1000;
+								const c00 = c000 + fx * (c100 - c000);
+								const c10 = c010 + fx * (c110 - c010);
+								const hu = c00 + fy * (c10 - c00) + shiftHu;
+								if (hu > -980) {
+									const rawAtt = (hu + 1000) * 0.001;
+									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
+									sumAtt += att;
+									if (att > peakAtt) peakAtt = att;
+								}
+							}
+						} else {
+							for (let s = firstValidS; s <= lastValidS; s++) {
+								const x0 = rayI0[s] ?? 0;
+								const x1 = rayI1[s] ?? 0;
+								const fx = rayF[s] ?? 0;
+								const c000 = data[r00 + x0] ?? -1000;
+								const c100 = data[r00 + x1] ?? -1000;
+								const c010 = data[r10 + x0] ?? -1000;
+								const c110 = data[r10 + x1] ?? -1000;
+								const c001 = data[r01 + x0] ?? -1000;
+								const c101 = data[r01 + x1] ?? -1000;
+								const c011 = data[r11 + x0] ?? -1000;
+								const c111 = data[r11 + x1] ?? -1000;
+								const c00 = c000 + fx * (c100 - c000);
+								const c10 = c010 + fx * (c110 - c010);
+								const c01 = c001 + fx * (c101 - c001);
+								const c11 = c011 + fx * (c111 - c011);
+								const c0 = c00 + fy * (c10 - c00);
+								const c1 = c01 + fy * (c11 - c01);
+								const hu = c0 + fz * (c1 - c0) + shiftHu;
+								if (hu > -980) {
+									const rawAtt = (hu + 1000) * 0.001;
+									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
+									sumAtt += att;
+									if (att > peakAtt) peakAtt = att;
+								}
+							}
+						}
+
+						if (sumAtt > 0) {
+							const combined = sumAtt * integralFactor + peakAtt * 0.22;
+							rawIntensity[rowOffset + col] = combined;
+							if (combined > maxRaw) maxRaw = combined;
+						}
+					}
+				} else {
+					// AP: ray marches along Y; precompute x0/x1/fx per column outside s loop
+					for (let col = 0; col < widthPx; col++) {
+						const vx = (centerXRef + ((col + 0.5) * actualScaleMmX - halfW) - ox) * invSx;
+						if (vx < 0 || vx > maxVx) continue;
+						const x0 = vx | 0;
+						const x1 = x0 < maxVx ? x0 + 1 : x0;
+						const fx = vx - x0;
+						const z0x0 = z0Off + x0;
+						const z0x1 = z0Off + x1;
+						const z1x0 = z1Off + x0;
+						const z1x1 = z1Off + x1;
+						let sumAtt = 0;
+						let peakAtt = 0;
+
+						if (exactZ) {
+							for (let s = firstValidS; s <= lastValidS; s++) {
+								const y0Off = (rayI0[s] ?? 0) * width;
+								const y1Off = (rayI1[s] ?? 0) * width;
+								const fy = rayF[s] ?? 0;
+								const c000 = data[z0x0 + y0Off] ?? -1000;
+								const c100 = data[z0x1 + y0Off] ?? -1000;
+								const c010 = data[z0x0 + y1Off] ?? -1000;
+								const c110 = data[z0x1 + y1Off] ?? -1000;
+								const c00 = c000 + fx * (c100 - c000);
+								const c10 = c010 + fx * (c110 - c010);
+								const hu = c00 + fy * (c10 - c00) + shiftHu;
+								if (hu > -980) {
+									const rawAtt = (hu + 1000) * 0.001;
+									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
+									sumAtt += att;
+									if (att > peakAtt) peakAtt = att;
+								}
+							}
+						} else {
+							for (let s = firstValidS; s <= lastValidS; s++) {
+								const y0Off = (rayI0[s] ?? 0) * width;
+								const y1Off = (rayI1[s] ?? 0) * width;
+								const fy = rayF[s] ?? 0;
+								const c000 = data[z0x0 + y0Off] ?? -1000;
+								const c100 = data[z0x1 + y0Off] ?? -1000;
+								const c010 = data[z0x0 + y1Off] ?? -1000;
+								const c110 = data[z0x1 + y1Off] ?? -1000;
+								const c001 = data[z1x0 + y0Off] ?? -1000;
+								const c101 = data[z1x1 + y0Off] ?? -1000;
+								const c011 = data[z1x0 + y1Off] ?? -1000;
+								const c111 = data[z1x1 + y1Off] ?? -1000;
+								const c00 = c000 + fx * (c100 - c000);
+								const c10 = c010 + fx * (c110 - c010);
+								const c01 = c001 + fx * (c101 - c001);
+								const c11 = c011 + fx * (c111 - c011);
+								const c0 = c00 + fy * (c10 - c00);
+								const c1 = c01 + fy * (c11 - c01);
+								const hu = c0 + fz * (c1 - c0) + shiftHu;
+								if (hu > -980) {
+									const rawAtt = (hu + 1000) * 0.001;
+									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
+									sumAtt += att;
+									if (att > peakAtt) peakAtt = att;
+								}
+							}
+						}
+
+						if (sumAtt > 0) {
+							const combined = sumAtt * integralFactor + peakAtt * 0.22;
+							rawIntensity[rowOffset + col] = combined;
+							if (combined > maxRaw) maxRaw = combined;
+						}
+					}
+				}
+			}
+		}
+	} else {
+	const useExactTrilinear = hasFullBuffer;
+
 	for (let row = 0; row < heightPx; row++) {
-		// Верх кадра (row=0) соответствует +Z (S — Superior)
-		const vMm = halfH - (row + 0.5) * actualScaleMmY;
+		let colBaseVx = rowBaseVx;
+		let colBaseVy = rowBaseVy;
+		let colBaseVz = rowBaseVz;
+		const rowOffset = row * widthPx;
+
 		for (let col = 0; col < widthPx; col++) {
-			const uMm = (col + 0.5) * actualScaleMmX - halfW;
+			let vx = colBaseVx;
+			let vy = colBaseVy;
+			let vz = colBaseVz;
 			let sumAtt = 0;
 			let peakAtt = 0;
 			let insideCount = 0;
 
-			for (let s = 0; s < raySteps; s++) {
-				const rayMm = rayMinMm + (s + 0.5) * rayStepMm;
-				const localDx = isLateral ? rayMm - rayCenterOffset : uMm;
-				const localDy = isLateral ? uMm : rayMm - rayCenterOffset;
-				const localDz = vMm;
-
-				const { rx, ry, rz } = rotateHeadOffset(
-					localDx,
-					localDy,
-					localDz,
-					cosPitch,
-					sinPitch,
-					cosRoll,
-					sinRoll,
-					cosYaw,
-					sinYaw,
-				);
-
-				const wx = centerXRef + rx;
-				const wy = centerYRef + ry;
-				const wz = centerZRef + rz;
-				const vx = (wx - ox) * invSx;
-				const vy = (wy - oy) * invSy;
-				const vz = (wz - oz) * invSz;
-				if (vx < 0 || vx > width - 1 || vy < 0 || vy > height - 1 || vz < 0 || vz > depth - 1) {
-					continue;
+			// Analytic conservative ray-box clip against [0, maxVx] x [0, maxVy] x [0, maxVz]
+			let sStart = 0;
+			let sEnd = raySteps - 1;
+			let miss = false;
+			if (stepVx > 1e-12) {
+				const t0 = -vx / stepVx;
+				const t1 = (maxVx - vx) / stepVx;
+				if (t0 > sStart) sStart = Math.ceil(t0);
+				if (t1 < sEnd) sEnd = Math.floor(t1);
+			} else if (stepVx < -1e-12) {
+				const t0 = (maxVx - vx) / stepVx;
+				const t1 = -vx / stepVx;
+				if (t0 > sStart) sStart = Math.ceil(t0);
+				if (t1 < sEnd) sEnd = Math.floor(t1);
+			} else if (vx < 0 || vx > maxVx) {
+				miss = true;
+			}
+			if (!miss) {
+				if (stepVy > 1e-12) {
+					const t0 = -vy / stepVy;
+					const t1 = (maxVy - vy) / stepVy;
+					if (t0 > sStart) sStart = Math.ceil(t0);
+					if (t1 < sEnd) sEnd = Math.floor(t1);
+				} else if (stepVy < -1e-12) {
+					const t0 = (maxVy - vy) / stepVy;
+					const t1 = -vy / stepVy;
+					if (t0 > sStart) sStart = Math.ceil(t0);
+					if (t1 < sEnd) sEnd = Math.floor(t1);
+				} else if (vy < 0 || vy > maxVy) {
+					miss = true;
 				}
-				const att = sampleAttenuationTrilinear(data, width, height, depth, vx, vy, vz, shiftHu);
-				sumAtt += att;
-				if (att > peakAtt) peakAtt = att;
-				insideCount++;
+			}
+			if (!miss) {
+				if (stepVz > 1e-12) {
+					const t0 = -vz / stepVz;
+					const t1 = (maxVz - vz) / stepVz;
+					if (t0 > sStart) sStart = Math.ceil(t0);
+					if (t1 < sEnd) sEnd = Math.floor(t1);
+				} else if (stepVz < -1e-12) {
+					const t0 = (maxVz - vz) / stepVz;
+					const t1 = -vz / stepVz;
+					if (t0 > sStart) sStart = Math.ceil(t0);
+					if (t1 < sEnd) sEnd = Math.floor(t1);
+				} else if (vz < 0 || vz > maxVz) {
+					miss = true;
+				}
+			}
+
+			if (!miss && sStart <= sEnd) {
+				vx += sStart * stepVx;
+				vy += sStart * stepVy;
+				vz += sStart * stepVz;
+				if (useExactTrilinear) {
+					const endVx = colBaseVx + sEnd * stepVx;
+					const endVy = colBaseVy + sEnd * stepVy;
+					const endVz = colBaseVz + sEnd * stepVz;
+					const allInside =
+						vx >= 0 && vx <= maxVx && endVx >= 0 && endVx <= maxVx &&
+						vy >= 0 && vy <= maxVy && endVy >= 0 && endVy <= maxVy &&
+						vz >= 0 && vz <= maxVz && endVz >= 0 && endVz <= maxVz;
+					if (allInside) {
+						insideCount = sEnd - sStart + 1;
+						for (let s = sStart; s <= sEnd; s++) {
+							const x0 = vx | 0;
+							const y0 = vy | 0;
+							const z0 = vz | 0;
+							const x1 = x0 < maxVx ? x0 + 1 : x0;
+							const y1 = y0 < maxVy ? y0 + 1 : y0;
+							const z1 = z0 < maxVz ? z0 + 1 : z0;
+
+							const fx = vx - x0;
+							const fy = vy - y0;
+							const fz = vz - z0;
+							const z0Off = z0 * sliceSize;
+							const z1Off = z1 * sliceSize;
+							const y0Off = y0 * width;
+							const y1Off = y1 * width;
+							const r00Idx = z0Off + y0Off;
+							const r10Idx = z0Off + y1Off;
+							const r01Idx = z1Off + y0Off;
+							const r11Idx = z1Off + y1Off;
+
+							const c000 = data[r00Idx + x0] ?? -1000;
+							const c100 = data[r00Idx + x1] ?? -1000;
+							const c010 = data[r10Idx + x0] ?? -1000;
+							const c110 = data[r10Idx + x1] ?? -1000;
+							const c001 = data[r01Idx + x0] ?? -1000;
+							const c101 = data[r01Idx + x1] ?? -1000;
+							const c011 = data[r11Idx + x0] ?? -1000;
+							const c111 = data[r11Idx + x1] ?? -1000;
+
+							const c00 = c000 + fx * (c100 - c000);
+							const c10 = c010 + fx * (c110 - c010);
+							const c01 = c001 + fx * (c101 - c001);
+							const c11 = c011 + fx * (c111 - c011);
+
+							const c0 = c00 + fy * (c10 - c00);
+							const c1 = c01 + fy * (c11 - c01);
+							const hu = c0 + fz * (c1 - c0) + shiftHu;
+							if (hu > -980) {
+								const rawAtt = (hu + 1000) * 0.001;
+								const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
+								sumAtt += att;
+								if (att > peakAtt) peakAtt = att;
+							}
+							vx += stepVx;
+							vy += stepVy;
+							vz += stepVz;
+						}
+					} else {
+						for (let s = sStart; s <= sEnd; s++) {
+							if (vx >= 0 && vx <= maxVx && vy >= 0 && vy <= maxVy && vz >= 0 && vz <= maxVz) {
+								const x0 = vx | 0;
+								const y0 = vy | 0;
+								const z0 = vz | 0;
+								const x1 = x0 < maxVx ? x0 + 1 : x0;
+								const y1 = y0 < maxVy ? y0 + 1 : y0;
+								const z1 = z0 < maxVz ? z0 + 1 : z0;
+
+								const fx = vx - x0;
+								const fy = vy - y0;
+								const fz = vz - z0;
+								const z0Off = z0 * sliceSize;
+								const z1Off = z1 * sliceSize;
+								const y0Off = y0 * width;
+								const y1Off = y1 * width;
+								const r00Idx = z0Off + y0Off;
+								const r10Idx = z0Off + y1Off;
+								const r01Idx = z1Off + y0Off;
+								const r11Idx = z1Off + y1Off;
+
+								const c000 = data[r00Idx + x0] ?? -1000;
+								const c100 = data[r00Idx + x1] ?? -1000;
+								const c010 = data[r10Idx + x0] ?? -1000;
+								const c110 = data[r10Idx + x1] ?? -1000;
+								const c001 = data[r01Idx + x0] ?? -1000;
+								const c101 = data[r01Idx + x1] ?? -1000;
+								const c011 = data[r11Idx + x0] ?? -1000;
+								const c111 = data[r11Idx + x1] ?? -1000;
+
+								const c00 = c000 + fx * (c100 - c000);
+								const c10 = c010 + fx * (c110 - c010);
+								const c01 = c001 + fx * (c101 - c001);
+								const c11 = c011 + fx * (c111 - c011);
+
+								const c0 = c00 + fy * (c10 - c00);
+								const c1 = c01 + fy * (c11 - c01);
+								const hu = c0 + fz * (c1 - c0) + shiftHu;
+								if (hu > -980) {
+									const rawAtt = (hu + 1000) * 0.001;
+									const att = rawAtt > MAX_ATTENUATION_PER_VOXEL ? MAX_ATTENUATION_PER_VOXEL : rawAtt;
+									sumAtt += att;
+									if (att > peakAtt) peakAtt = att;
+								}
+								insideCount++;
+							}
+							vx += stepVx;
+							vy += stepVy;
+							vz += stepVz;
+						}
+					}
+				} else {
+					for (let s = sStart; s <= sEnd; s++) {
+						if (vx >= 0 && vx <= maxVx && vy >= 0 && vy <= maxVy && vz >= 0 && vz <= maxVz) {
+							const att = sampleAttenuationTrilinear(data, width, height, depth, vx, vy, vz, shiftHu);
+							sumAtt += att;
+							if (att > peakAtt) peakAtt = att;
+							insideCount++;
+						}
+						vx += stepVx;
+						vy += stepVy;
+						vz += stepVz;
+					}
+				}
 			}
 
 			if (insideCount > 0 && sumAtt > 0) {
 				// Закон Бера–Ламберта: физический интеграл ослабления ∫μ(s)·ds с шагом rayStepMm (мм)
 				// + мягкая контурная кортикальная составляющая для читаемости границ кости.
-				const integralMm = sumAtt * rayStepMm;
-				const physicalDepth = integralMm / Math.max(12, raySpanMm * 0.42);
-				const combined = physicalDepth * 0.78 + peakAtt * 0.22;
-				rawIntensity[row * widthPx + col] = combined;
+				const combined = sumAtt * integralFactor + peakAtt * 0.22;
+				rawIntensity[rowOffset + col] = combined;
 				if (combined > maxRaw) maxRaw = combined;
 			}
+
+			colBaseVx += uVx;
+			colBaseVy += uVy;
+			colBaseVz += uVz;
 		}
+
+		rowBaseVx += vVx;
+		rowBaseVy += vVy;
+		rowBaseVz += vVz;
+	}
 	}
 
 	const rgba = new Uint8ClampedArray(totalPixels * 4);
 	// Физическая опорная шкала: при отсутствии сигнала кадр честно остаётся тёмным (0)
 	const refNorm = Math.max(1.15, maxRaw > 0 ? Math.min(3.2, maxRaw * 0.96) : 1.15);
 	const invGamma = 1 / gamma;
+	const toneLut = getTrgToneLut(invGamma);
+	const linearToLut = (density / refNorm) * TRG_TONE_LUT_SIZE;
 
 	let brightnessSum = 0;
 	let maxBrightness = 0;
 	let nonZeroPixels = 0;
 
+	const useUint32 = rgba.byteOffset % 4 === 0;
+	const rgba32 = useUint32 ? new Uint32Array(rgba.buffer, rgba.byteOffset, totalPixels) : null;
+	if (rgba32) {
+		rgba32.fill(0xff000000);
+	}
+
 	for (let i = 0; i < totalPixels; i++) {
 		const raw = rawIntensity[i] ?? 0;
 		let gray = 0;
 		if (raw > 0) {
-			const linear = clamp((raw / refNorm) * density, 0, 1);
-			// Мягкое рентгеновское сжатие светов без жёсткого пересвета кости
-			const film = 1 - Math.exp(-linear * 2.15);
-			const normFilm = film / (1 - Math.exp(-2.15));
-			gray = Math.round(clamp(normFilm, 0, 1) ** invGamma * 255);
+			const lutPos = raw * linearToLut;
+			const lutIdx = lutPos >= TRG_TONE_LUT_SIZE ? TRG_TONE_LUT_SIZE : (lutPos + 0.5) | 0;
+			gray = toneLut[lutIdx] ?? 0;
 			if (gray > 0) nonZeroPixels++;
 			if (gray > maxBrightness) maxBrightness = gray;
 			brightnessSum += gray;
 		}
-		const p = i * 4;
-		rgba[p] = gray;
-		rgba[p + 1] = gray;
-		rgba[p + 2] = gray;
-		rgba[p + 3] = 255;
+		if (rgba32) {
+			if (gray > 0) {
+				rgba32[i] = gray | (gray << 8) | (gray << 16) | 0xff000000;
+			}
+		} else {
+			const p = i * 4;
+			rgba[p] = gray;
+			rgba[p + 1] = gray;
+			rgba[p + 2] = gray;
+			rgba[p + 3] = 255;
+		}
 	}
 
 	const meta = resolveViewMeta(options.view, midlineXMm);

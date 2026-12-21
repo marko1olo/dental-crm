@@ -496,8 +496,10 @@ export class CbctWorkerBridge {
 
 			const transferList: Transferable[] = [];
 			if (transferInputBuffers && typeof ArrayBuffer !== "undefined") {
+				const seen = new Set<ArrayBuffer>();
 				for (const t of tasks) {
-					if (t.buffer instanceof ArrayBuffer) {
+					if (t.buffer instanceof ArrayBuffer && t.buffer.byteLength > 0 && !seen.has(t.buffer)) {
+						seen.add(t.buffer);
 						transferList.push(t.buffer);
 					}
 				}
@@ -532,8 +534,10 @@ export class CbctWorkerBridge {
 
 			const transferList: Transferable[] = [];
 			if (transferInputBuffers && typeof ArrayBuffer !== "undefined") {
+				const seen = new Set<ArrayBuffer>();
 				for (const s of payload.sampledSlices) {
-					if (s.buffer instanceof ArrayBuffer) {
+					if (s.buffer instanceof ArrayBuffer && s.buffer.byteLength > 0 && !seen.has(s.buffer)) {
+						seen.add(s.buffer);
 						transferList.push(s.buffer);
 					}
 				}
@@ -575,4 +579,16 @@ export function getSharedCbctWorkerBridge(): CbctWorkerBridge {
 		sharedBridgeInstance = new CbctWorkerBridge();
 	}
 	return sharedBridgeInstance;
+}
+
+/**
+ * Terminates the shared worker pool and releases all worker-side cached volumes.
+ * Safe to call repeatedly; a fresh pool is lazily created on next load if needed.
+ */
+export function disposeSharedCbctWorkerBridge(): boolean {
+	if (!sharedBridgeInstance) return false;
+	const instance = sharedBridgeInstance;
+	sharedBridgeInstance = null;
+	instance.dispose();
+	return true;
 }

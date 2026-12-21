@@ -194,6 +194,39 @@ function getGammaLut(gamma: number): Uint8Array | null {
 
 const METAL_HIGH_THRESHOLD = 245;
 
+const isLittleEndianSystem = (() => {
+	const buf = new ArrayBuffer(4);
+	new Uint8Array(buf)[0] = 1;
+	return new Uint32Array(buf)[0] === 1;
+})();
+
+const MAX_COLORIZE_SCRATCH_PIXELS = 1024 * 1024;
+let lumaScratch: Uint8Array | null = null;
+let marNearMetalScratch: Uint8Array | null = null;
+let marDstScratch: Uint8Array | null = null;
+let denoiseDstScratch: Uint8Array | null = null;
+
+function acquireScratch(current: Uint8Array | null, total: number): Uint8Array {
+	if (total <= MAX_COLORIZE_SCRATCH_PIXELS) {
+		if (!current || current.length < total) {
+			return new Uint8Array(total);
+		}
+		return current;
+	}
+	return new Uint8Array(total);
+}
+
+/**
+ * Releases reusable pixel filter scratch buffers to reclaim RAM immediately on CBCT close.
+ */
+export function releaseCbctFilterScratchBuffers(): void {
+	lumaScratch = null;
+	marNearMetalScratch = null;
+	marDstScratch = null;
+	denoiseDstScratch = null;
+	DENOISE_WEIGHT_LUT_CACHE.clear();
+}
+
 /**
  * Damps bright metal cores/halos and adjacent dark beam-hardening streak bands
  * relative to local non-metal tissue statistics. Returns `null` when no metal exists (zero-GC).
@@ -209,16 +242,18 @@ function applyMetalArtifactReduction(src: Uint8Array, width: number, height: num
 	}
 	if (!hasMetal) return null;
 
-	const nearMetal = new Uint8Array(total);
+	const nearMetal = acquireScratch(marNearMetalScratch, total);
+	if (total <= MAX_COLORIZE_SCRATCH_PIXELS) marNearMetalScratch = nearMetal;
+	nearMetal.fill(0, 0, total);
 	const radius = 2;
 	for (let y = 0; y < height; y++) {
 		const row = y * width;
+		const yMin = y - radius > 0 ? y - radius : 0;
+		const yMax = y + radius < height - 1 ? y + radius : height - 1;
 		for (let x = 0; x < width; x++) {
 			if ((src[row + x] ?? 0) < METAL_HIGH_THRESHOLD) continue;
-			const yMin = Math.max(0, y - radius);
-			const yMax = Math.min(height - 1, y + radius);
-			const xMin = Math.max(0, x - radius);
-			const xMax = Math.min(width - 1, x + radius);
+			const xMin = x - radius > 0 ? x - radius : 0;
+			const xMax = x + radius < width - 1 ? x + radius : width - 1;
 			for (let ny = yMin; ny <= yMax; ny++) {
 				const nRow = ny * width;
 				for (let nx = xMin; nx <= xMax; nx++) {
@@ -228,9 +263,13 @@ function applyMetalArtifactReduction(src: Uint8Array, width: number, height: num
 		}
 	}
 
-	const dst = new Uint8Array(src);
+	const dst = acquireScratch(marDstScratch, total);
+	if (total <= MAX_COLORIZE_SCRATCH_PIXELS) marDstScratch = dst;
+	dst.set(total === src.length ? src : src.subarray(0, total));
 	for (let y = 0; y < height; y++) {
 		const row = y * width;
+		const yMin = y - 2 > 0 ? y - 2 : 0;
+		const yMax = y + 2 < height - 1 ? y + 2 : height - 1;
 		for (let x = 0; x < width; x++) {
 			const idx = row + x;
 			if (nearMetal[idx] !== 1) continue;
@@ -241,10 +280,8 @@ function applyMetalArtifactReduction(src: Uint8Array, width: number, height: num
 			let normalCount = 0;
 			let nonMetalSum = 0;
 			let nonMetalCount = 0;
-			const yMin = Math.max(0, y - 2);
-			const yMax = Math.min(height - 1, y + 2);
-			const xMin = Math.max(0, x - 2);
-			const xMax = Math.min(width - 1, x + 2);
+			const xMin = x - 2 > 0 ? x - 2 : 0;
+			const xMax = x + 2 < width - 1 ? x + 2 : width - 1;
 			for (let ny = yMin; ny <= yMax; ny++) {
 				const nRow = ny * width;
 				for (let nx = xMin; nx <= xMax; nx++) {
@@ -264,15 +301,37 @@ function applyMetalArtifactReduction(src: Uint8Array, width: number, height: num
 
 			if (center >= METAL_HIGH_THRESHOLD) {
 				const damped = ref + (center - ref) * 0.3;
-				dst[idx] = Math.min(228, Math.max(0, Math.round(damped)));
+				dst[idx] = damped <= 0 ? 0 : damped >= 228 ? 228 : Math.round(damped);
 			} else if (center < ref - 45) {
-				dst[idx] = Math.min(255, Math.max(0, Math.round(center + (ref - center) * 0.72)));
+				const lifted = center + (ref - center) * 0.72;
+				dst[idx] = lifted <= 0 ? 0 : lifted >= 255 ? 255 : Math.round(lifted);
 			} else if (center > ref + 70) {
-				dst[idx] = Math.min(255, Math.max(0, Math.round(ref + (center - ref) * 0.45)));
+				const damped = ref + (center - ref) * 0.45;
+				dst[idx] = damped <= 0 ? 0 : damped >= 255 ? 255 : Math.round(damped);
 			}
 		}
 	}
 	return dst;
+}
+
+const DENOISE_WEIGHT_LUT_CACHE = new Map<number, Float32Array>();
+
+function getDenoiseWeightLut(clampedAmount: number): Float32Array {
+	const key = Math.round(clampedAmount * 128);
+	const cached = DENOISE_WEIGHT_LUT_CACHE.get(key);
+	if (cached) return cached;
+	const rangeThreshold = 26 + clampedAmount * 28;
+	const invThreshold = 1 / rangeThreshold;
+	const lut = new Float32Array(256);
+	for (let d = 0; d < 256; d++) {
+		lut[d] = d < rangeThreshold ? 1.0 - d * invThreshold : 0.0;
+	}
+	if (DENOISE_WEIGHT_LUT_CACHE.size >= 16) {
+		const oldest = DENOISE_WEIGHT_LUT_CACHE.keys().next().value;
+		if (oldest !== undefined) DENOISE_WEIGHT_LUT_CACHE.delete(oldest);
+	}
+	DENOISE_WEIGHT_LUT_CACHE.set(key, lut);
+	return lut;
 }
 
 /**
@@ -280,82 +339,51 @@ function applyMetalArtifactReduction(src: Uint8Array, width: number, height: num
  * while leaving high-contrast cortical bone/air/canal edges untouched.
  */
 function applyEdgePreservingDenoise(src: Uint8Array, width: number, height: number, amount: number): Uint8Array {
-	const clamped = Math.max(0, Math.min(1, amount));
-	const rangeThreshold = 26 + clamped * 28;
-	const invThreshold = 1 / rangeThreshold;
-	const dst = new Uint8Array(src);
+	const clamped = amount < 0 ? 0 : amount > 1 ? 1 : amount;
+	const wLut = getDenoiseWeightLut(clamped);
+	const total = width * height;
+	const dst = acquireScratch(denoiseDstScratch, total);
+	if (total <= MAX_COLORIZE_SCRATCH_PIXELS) denoiseDstScratch = dst;
+	// Copy border rows/cols only where interior loop does not overwrite
+	dst.set(total === src.length ? src : src.subarray(0, total));
 
 	for (let y = 1; y < height - 1; y++) {
 		const row = y * width;
 		for (let x = 1; x < width - 1; x++) {
 			const idx = row + x;
 			const center = src[idx] ?? 0;
-			let weightSum = 2.0;
-			let valueSum = center * 2.0;
 
-			// 4 orthogonal neighbors (spatial weight 1.0)
-			const n0 = src[idx - width] ?? center;
-			const d0 = Math.abs(n0 - center);
-			if (d0 < rangeThreshold) {
-				const w = 1.0 - d0 * invThreshold;
-				weightSum += w;
-				valueSum += n0 * w;
-			}
-			const n1 = src[idx + width] ?? center;
-			const d1 = Math.abs(n1 - center);
-			if (d1 < rangeThreshold) {
-				const w = 1.0 - d1 * invThreshold;
-				weightSum += w;
-				valueSum += n1 * w;
-			}
-			const n2 = src[idx - 1] ?? center;
-			const d2 = Math.abs(n2 - center);
-			if (d2 < rangeThreshold) {
-				const w = 1.0 - d2 * invThreshold;
-				weightSum += w;
-				valueSum += n2 * w;
-			}
-			const n3 = src[idx + 1] ?? center;
-			const d3 = Math.abs(n3 - center);
-			if (d3 < rangeThreshold) {
-				const w = 1.0 - d3 * invThreshold;
-				weightSum += w;
-				valueSum += n3 * w;
-			}
+			// 4 orthogonal neighbors (spatial weight 1.0) — branchless integer LUT lookup
+			const n0 = src[idx - width] ?? 0;
+			const w0 = wLut[n0 > center ? n0 - center : center - n0] ?? 0;
+			const n1 = src[idx + width] ?? 0;
+			const w1 = wLut[n1 > center ? n1 - center : center - n1] ?? 0;
+			const n2 = src[idx - 1] ?? 0;
+			const w2 = wLut[n2 > center ? n2 - center : center - n2] ?? 0;
+			const n3 = src[idx + 1] ?? 0;
+			const w3 = wLut[n3 > center ? n3 - center : center - n3] ?? 0;
 
 			// 4 diagonal neighbors (spatial weight 0.7)
-			const n4 = src[idx - width - 1] ?? center;
-			const d4 = Math.abs(n4 - center);
-			if (d4 < rangeThreshold) {
-				const w = 0.7 * (1.0 - d4 * invThreshold);
-				weightSum += w;
-				valueSum += n4 * w;
-			}
-			const n5 = src[idx - width + 1] ?? center;
-			const d5 = Math.abs(n5 - center);
-			if (d5 < rangeThreshold) {
-				const w = 0.7 * (1.0 - d5 * invThreshold);
-				weightSum += w;
-				valueSum += n5 * w;
-			}
-			const n6 = src[idx + width - 1] ?? center;
-			const d6 = Math.abs(n6 - center);
-			if (d6 < rangeThreshold) {
-				const w = 0.7 * (1.0 - d6 * invThreshold);
-				weightSum += w;
-				valueSum += n6 * w;
-			}
-			const n7 = src[idx + width + 1] ?? center;
-			const d7 = Math.abs(n7 - center);
-			if (d7 < rangeThreshold) {
-				const w = 0.7 * (1.0 - d7 * invThreshold);
-				weightSum += w;
-				valueSum += n7 * w;
-			}
+			const n4 = src[idx - width - 1] ?? 0;
+			const w4 = wLut[n4 > center ? n4 - center : center - n4] ?? 0;
+			const n5 = src[idx - width + 1] ?? 0;
+			const w5 = wLut[n5 > center ? n5 - center : center - n5] ?? 0;
+			const n6 = src[idx + width - 1] ?? 0;
+			const w6 = wLut[n6 > center ? n6 - center : center - n6] ?? 0;
+			const n7 = src[idx + width + 1] ?? 0;
+			const w7 = wLut[n7 > center ? n7 - center : center - n7] ?? 0;
+
+			const orthoW = w0 + w1 + w2 + w3;
+			const diagW = w4 + w5 + w6 + w7;
+			const weightSum = 2.0 + orthoW + 0.7 * diagW;
+			const valueSum =
+				center * 2.0 +
+				(n0 * w0 + n1 * w1 + n2 * w2 + n3 * w3) +
+				0.7 * (n4 * w4 + n5 * w5 + n6 * w6 + n7 * w7);
 
 			const filtered = valueSum / weightSum;
 			const blended = center + (filtered - center) * clamped;
-			dst[idx] = blended < 0 ? 0 : blended > 255 ? 255 : Math.round(blended);
+			dst[idx] = blended <= 0 ? 0 : blended >= 255 ? 255 : (blended + 0.5) | 0;
 		}
 	}
 	return dst;
@@ -422,11 +450,12 @@ export function applyColorMapAndSharpenRgba(
 	const doSharpen = sharpenAmount > 0.01 && width >= 3 && height >= 3;
 	if (!lutTable && !gammaLut && !doInvert && !doMar && !doDenoise && !doSharpen) return;
 
+	const total = width * height;
 	const needLumaBuffer = doMar || doDenoise || doSharpen;
 	let luma: Uint8Array | null = null;
 	if (needLumaBuffer) {
-		const total = width * height;
-		luma = new Uint8Array(total);
+		luma = acquireScratch(lumaScratch, total);
+		if (total <= MAX_COLORIZE_SCRATCH_PIXELS) lumaScratch = luma;
 		for (let i = 0; i < total; i++) {
 			luma[i] = rgba[i * 4] ?? 0;
 		}
@@ -440,22 +469,27 @@ export function applyColorMapAndSharpenRgba(
 	}
 
 	const strength = Math.max(0, Math.min(1.5, sharpenAmount * 1.15));
+	const rgba32 =
+		!lutTable && isLittleEndianSystem && rgba.byteOffset % 4 === 0 && rgba.length >= total * 4
+			? new Uint32Array(rgba.buffer, rgba.byteOffset, total)
+			: null;
 
 	for (let y = 0; y < height; y++) {
 		const rowOff = y * width;
+		const isInnerY = y > 0 && y < height - 1;
 		for (let x = 0; x < width; x++) {
 			const idx = rowOff + x;
 			const p = idx * 4;
 			let val = luma ? (luma[idx] ?? 0) : (rgba[p] ?? 0);
 
-			if (doSharpen && luma && x > 0 && x < width - 1 && y > 0 && y < height - 1) {
-				const top = luma[idx - width] ?? val;
-				const bottom = luma[idx + width] ?? val;
-				const left = luma[idx - 1] ?? val;
-				const right = luma[idx + 1] ?? val;
+			if (doSharpen && luma && isInnerY && x > 0 && x < width - 1) {
+				const top = luma[idx - width] ?? 0;
+				const bottom = luma[idx + width] ?? 0;
+				const left = luma[idx - 1] ?? 0;
+				const right = luma[idx + 1] ?? 0;
 				const avg = (top + bottom + left + right) * 0.25;
 				const sharpened = val + (val - avg) * strength;
-				val = sharpened < 0 ? 0 : sharpened > 255 ? 255 : Math.round(sharpened);
+				val = sharpened <= 0 ? 0 : sharpened >= 255 ? 255 : (sharpened + 0.5) | 0;
 			}
 
 			if (gammaLut) {
@@ -465,7 +499,10 @@ export function applyColorMapAndSharpenRgba(
 				val = 255 - val;
 			}
 
-			if (lutTable) {
+			if (rgba32) {
+				const alpha = (rgba32[idx] ?? 0) & 0xff000000;
+				rgba32[idx] = val | (val << 8) | (val << 16) | alpha;
+			} else if (lutTable) {
 				const tOff = val * 3;
 				rgba[p] = lutTable[tOff] ?? val;
 				rgba[p + 1] = lutTable[tOff + 1] ?? val;

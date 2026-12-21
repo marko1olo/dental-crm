@@ -13,10 +13,10 @@ import type {
 	CbctWorkerInboundMessage,
 	CbctWorkerOutboundMessage,
 } from "../cbctSliceWorker";
-import type { CbctWorkerBridgeOptions } from "./types";
+import type { CbctWorkerBridgeOptions, CbctWorkerLike } from "./types";
 
 export class WorkerPoolManager {
-	private workers: Worker[] = [];
+	private workers: CbctWorkerLike[] = [];
 	private workerPoolSize = 1;
 	private roundRobinIndex = 0;
 	private forceFallback: boolean;
@@ -44,11 +44,11 @@ export class WorkerPoolManager {
 		}
 	}
 
-	private initializeWorkers(customFactory?: () => Worker): void {
+	private initializeWorkers(customFactory?: () => CbctWorkerLike): void {
 		try {
 			this.workers = [];
 			for (let i = 0; i < this.workerPoolSize; i++) {
-				let w: Worker | null = null;
+				let w: CbctWorkerLike | null = null;
 				if (customFactory) {
 					w = customFactory();
 				} else if (typeof Worker !== "undefined") {
@@ -75,8 +75,8 @@ export class WorkerPoolManager {
 		}
 	}
 
-	private setupWorkerListeners(worker: Worker): void {
-		worker.onmessage = (event: MessageEvent<CbctWorkerOutboundMessage>) => {
+	private setupWorkerListeners(worker: CbctWorkerLike): void {
+		worker.onmessage = (event: { data: CbctWorkerOutboundMessage }) => {
 			this.onMessage(event.data);
 		};
 
@@ -97,7 +97,7 @@ export class WorkerPoolManager {
 		};
 	}
 
-	public getNextWorker(): Worker {
+	public getNextWorker(): CbctWorkerLike {
 		const w = this.workers[this.roundRobinIndex % Math.max(1, this.workers.length)];
 		if (!w) {
 			throw new Error("CbctWorkerBridge: No active workers in pool.");
@@ -133,7 +133,7 @@ export class WorkerPoolManager {
 		this.workers = [];
 	}
 
-	public getWorkers(): Worker[] {
+	public getWorkers(): CbctWorkerLike[] {
 		return this.workers;
 	}
 

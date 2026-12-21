@@ -31,6 +31,12 @@ import {
 
 // ─── 1. SUB-VOXEL TRILINEAR INTERPOLATION ────────────────────────────────────
 
+const isLittleEndianOblique = (() => {
+	const buf = new ArrayBuffer(4);
+	new Uint8Array(buf)[0] = 1;
+	return new Uint32Array(buf)[0] === 1;
+})();
+
 /**
  * Evaluates continuous Hounsfield Unit (HU) at non-integer voxel coordinates
  * using 3D Trilinear Interpolation for artifact-free oblique rendering.
@@ -249,8 +255,142 @@ export function extractObliqueMprSlice(
 	const stepVx = uX * invSpX;
 	const stepVy = uY * invSpY;
 	const stepVz = uZ * invSpZ;
+	const isTrilinear = interpolation === "trilinear";
+	const hasFullBuffer = volData.length >= volD * volStride;
+	const pixelBuffer32 =
+		isLittleEndianOblique && pixelBuffer.byteOffset % 4 === 0 && pixelBuffer.length >= totalPixels * 4
+			? new Uint32Array(pixelBuffer.buffer, pixelBuffer.byteOffset, totalPixels)
+			: null;
 
 	if (!isSlabActive) {
+		const isConstantZ = isTrilinear && hasFullBuffer && Math.abs(stepVz) < 1e-9 && Math.abs(vZ) < 1e-9;
+		if (isConstantZ && pixelBuffer32) {
+			const constVz = (sliceCenterMm.z - origin.z) * invSpZ;
+			if (constVz >= 0 && constVz <= maxD) {
+				const z0 = constVz | 0;
+				const z1 = z0 < maxD ? z0 + 1 : z0;
+				const tz = constVz - z0;
+				const z0Off = z0 * volStride;
+				const z1Off = z1 * volStride;
+				const isExactZ = tz < 1e-6;
+				const isUnitAxis =
+					Math.abs(stepVx - 1) < 1e-6 &&
+					Math.abs(stepVy) < 1e-6 &&
+					Math.abs(vX) < 1e-6 &&
+					Math.abs(vY - 1) < 1e-6;
+
+				for (let row = 0; row < heightPx; row++) {
+					if (row % 32 === 0 && options?.isAborted?.()) {
+						throw new Error("OPERATION_ABORTED");
+					}
+					const offsetRow = row - pivotPx.y;
+					const baseRowWorldX = sliceCenterMm.x + offsetRow * vX;
+					const baseRowWorldY = sliceCenterMm.y + offsetRow * vY;
+					const rowPxBase = row * widthPx;
+					let vx = (baseRowWorldX - pivotPx.x * uX - origin.x) * invSpX;
+					let vy = (baseRowWorldY - pivotPx.x * uY - origin.y) * invSpY;
+
+					if (isUnitAxis && Math.abs(vy - Math.round(vy)) < 1e-6 && Math.abs(vx - Math.round(vx)) < 1e-6) {
+						const yi = Math.round(vy);
+						const xStart = Math.round(vx);
+						if (yi >= 0 && yi <= maxY) {
+							const yOff0 = z0Off + yi * volW;
+							const yOff1 = z1Off + yi * volW;
+							for (let col = 0; col < widthPx; col++) {
+								const xi = xStart + col;
+								let lutIdx = 31768;
+								if (xi >= 0 && xi <= maxX) {
+									if (isExactZ) {
+										lutIdx = (volData[yOff0 + xi] ?? -1000) + 32768;
+									} else {
+										const a = volData[yOff0 + xi] ?? -1000;
+										const b = volData[yOff1 + xi] ?? -1000;
+										lutIdx = (a + tz * (b - a) + 32768.5) | 0;
+									}
+									if (lutIdx < 0) lutIdx = 0;
+									else if (lutIdx > 65535) lutIdx = 65535;
+								}
+								const gray = lut[lutIdx] ?? 0;
+								pixelBuffer32[rowPxBase + col] = gray | (gray << 8) | (gray << 16) | 0xff000000;
+							}
+						} else {
+							const airGray = lut[31768] ?? 0;
+							pixelBuffer32.fill(airGray | (airGray << 8) | (airGray << 16) | 0xff000000, rowPxBase, rowPxBase + widthPx);
+						}
+						continue;
+					}
+
+					if (isExactZ) {
+						for (let col = 0; col < widthPx; col++) {
+							let lutIdx = 31768;
+							if (vx >= 0 && vx <= maxX && vy >= 0 && vy <= maxY) {
+								const x0 = vx | 0;
+								const y0 = vy | 0;
+								const x1 = x0 < maxX ? x0 + 1 : x0;
+								const y1 = y0 < maxY ? y0 + 1 : y0;
+								const tx = vx - x0;
+								const ty = vy - y0;
+								const r0 = z0Off + y0 * volW;
+								const r1 = z0Off + y1 * volW;
+								const c000 = volData[r0 + x0] ?? -1000;
+								const c100 = volData[r0 + x1] ?? -1000;
+								const c010 = volData[r1 + x0] ?? -1000;
+								const c110 = volData[r1 + x1] ?? -1000;
+								const c00 = c000 + tx * (c100 - c000);
+								const c10 = c010 + tx * (c110 - c010);
+								const shifted = c00 + ty * (c10 - c00) + 32768.5;
+								lutIdx = shifted <= 0 ? 0 : shifted >= 65535 ? 65535 : shifted | 0;
+							}
+							const gray = lut[lutIdx] ?? 0;
+							pixelBuffer32[rowPxBase + col] = gray | (gray << 8) | (gray << 16) | 0xff000000;
+							vx += stepVx;
+							vy += stepVy;
+						}
+					} else {
+						for (let col = 0; col < widthPx; col++) {
+							let lutIdx = 31768;
+							if (vx >= 0 && vx <= maxX && vy >= 0 && vy <= maxY) {
+								const x0 = vx | 0;
+								const y0 = vy | 0;
+								const x1 = x0 < maxX ? x0 + 1 : x0;
+								const y1 = y0 < maxY ? y0 + 1 : y0;
+								const tx = vx - x0;
+								const ty = vy - y0;
+								const y0Off = y0 * volW;
+								const y1Off = y1 * volW;
+								const row00 = z0Off + y0Off;
+								const row10 = z0Off + y1Off;
+								const row01 = z1Off + y0Off;
+								const row11 = z1Off + y1Off;
+								const c000 = volData[row00 + x0] ?? -1000;
+								const c100 = volData[row00 + x1] ?? -1000;
+								const c010 = volData[row10 + x0] ?? -1000;
+								const c110 = volData[row10 + x1] ?? -1000;
+								const c001 = volData[row01 + x0] ?? -1000;
+								const c101 = volData[row01 + x1] ?? -1000;
+								const c011 = volData[row11 + x0] ?? -1000;
+								const c111 = volData[row11 + x1] ?? -1000;
+								const c00 = c000 + tx * (c100 - c000);
+								const c10 = c010 + tx * (c110 - c010);
+								const c01 = c001 + tx * (c101 - c001);
+								const c11 = c011 + tx * (c111 - c011);
+								const c0 = c00 + ty * (c10 - c00);
+								const c1 = c01 + ty * (c11 - c01);
+								const shifted = c0 + tz * (c1 - c0) + 32768.5;
+								lutIdx = shifted <= 0 ? 0 : shifted >= 65535 ? 65535 : shifted | 0;
+							}
+							const gray = lut[lutIdx] ?? 0;
+							pixelBuffer32[rowPxBase + col] = gray | (gray << 8) | (gray << 16) | 0xff000000;
+							vx += stepVx;
+							vy += stepVy;
+						}
+					}
+				}
+			} else {
+				const airGray = lut[31768] ?? 0;
+				pixelBuffer32.fill(airGray | (airGray << 8) | (airGray << 16) | 0xff000000);
+			}
+		} else {
 		for (let row = 0; row < heightPx; row++) {
 			if (row % 32 === 0 && options?.isAborted?.()) {
 				throw new Error("OPERATION_ABORTED");
@@ -260,19 +400,20 @@ export function extractObliqueMprSlice(
 			const baseRowWorldY = sliceCenterMm.y + offsetRow * vY;
 			const baseRowWorldZ = sliceCenterMm.z + offsetRow * vZ;
 
-			let pIdx = row * widthPx * 4;
+			const rowPxBase = row * widthPx;
+			let pIdx = rowPxBase * 4;
 
 			let vx = (baseRowWorldX - pivotPx.x * uX - origin.x) * invSpX;
 			let vy = (baseRowWorldY - pivotPx.x * uY - origin.y) * invSpY;
 			let vz = (baseRowWorldZ - pivotPx.x * uZ - origin.z) * invSpZ;
 
-			for (let col = 0; col < widthPx; col++) {
-				let hu: number;
-				if (interpolation === "trilinear" && volData) {
+			if (isTrilinear && hasFullBuffer) {
+				for (let col = 0; col < widthPx; col++) {
+					let lutIdx = 31768; // -1000 + 32768
 					if (vx >= 0 && vx <= maxX && vy >= 0 && vy <= maxY && vz >= 0 && vz <= maxD) {
-						const x0 = Math.floor(vx);
-						const y0 = Math.floor(vy);
-						const z0 = Math.floor(vz);
+						const x0 = vx | 0;
+						const y0 = vy | 0;
+						const z0 = vz | 0;
 
 						const x1 = x0 < maxX ? x0 + 1 : x0;
 						const y1 = y0 < maxY ? y0 + 1 : y0;
@@ -282,10 +423,14 @@ export function extractObliqueMprSlice(
 						const ty = vy - y0;
 						const tz = vz - z0;
 
-						const row00 = z0 * volStride + y0 * volW;
-						const row10 = z0 * volStride + y1 * volW;
-						const row01 = z1 * volStride + y0 * volW;
-						const row11 = z1 * volStride + y1 * volW;
+						const z0Off = z0 * volStride;
+						const z1Off = z1 * volStride;
+						const y0Off = y0 * volW;
+						const y1Off = y1 * volW;
+						const row00 = z0Off + y0Off;
+						const row10 = z0Off + y1Off;
+						const row01 = z1Off + y0Off;
+						const row11 = z1Off + y1Off;
 
 						const c000 = volData[row00 + x0] ?? -1000;
 						const c100 = volData[row00 + x1] ?? -1000;
@@ -304,27 +449,82 @@ export function extractObliqueMprSlice(
 						const c0 = c00 + ty * (c10 - c00);
 						const c1 = c01 + ty * (c11 - c01);
 
-						const rawHu = c0 + tz * (c1 - c0);
-						hu = Math.max(-32768, Math.min(32767, Math.round(rawHu)));
-					} else {
-						hu = -1000;
+						const shifted = c0 + tz * (c1 - c0) + 32768.5;
+						lutIdx = shifted <= 0 ? 0 : shifted >= 65535 ? 65535 : shifted | 0;
 					}
-				} else {
-					hu = sampleVoxelHU(Math.round(vx), Math.round(vy), Math.round(vz), volume);
+
+					const gray = lut[lutIdx] ?? 0;
+					if (pixelBuffer32) {
+						pixelBuffer32[rowPxBase + col] = gray | (gray << 8) | (gray << 16) | 0xff000000;
+					} else {
+						pixelBuffer[pIdx] = gray;
+						pixelBuffer[pIdx + 1] = gray;
+						pixelBuffer[pIdx + 2] = gray;
+						pixelBuffer[pIdx + 3] = 255;
+						pIdx += 4;
+					}
+
+					vx += stepVx;
+					vy += stepVy;
+					vz += stepVz;
 				}
+			} else {
+				for (let col = 0; col < widthPx; col++) {
+					let hu: number;
+					if (isTrilinear) {
+						if (vx >= 0 && vx <= maxX && vy >= 0 && vy <= maxY && vz >= 0 && vz <= maxD) {
+							const x0 = vx | 0;
+							const y0 = vy | 0;
+							const z0 = vz | 0;
+							const x1 = x0 < maxX ? x0 + 1 : x0;
+							const y1 = y0 < maxY ? y0 + 1 : y0;
+							const z1 = z0 < maxD ? z0 + 1 : z0;
+							const tx = vx - x0;
+							const ty = vy - y0;
+							const tz = vz - z0;
+							const row00 = z0 * volStride + y0 * volW;
+							const row10 = z0 * volStride + y1 * volW;
+							const row01 = z1 * volStride + y0 * volW;
+							const row11 = z1 * volStride + y1 * volW;
+							const c000 = volData[row00 + x0] ?? -1000;
+							const c100 = volData[row00 + x1] ?? -1000;
+							const c010 = volData[row10 + x0] ?? -1000;
+							const c110 = volData[row10 + x1] ?? -1000;
+							const c001 = volData[row01 + x0] ?? -1000;
+							const c101 = volData[row01 + x1] ?? -1000;
+							const c011 = volData[row11 + x0] ?? -1000;
+							const c111 = volData[row11 + x1] ?? -1000;
+							const c00 = c000 + tx * (c100 - c000);
+							const c10 = c010 + tx * (c110 - c010);
+							const c01 = c001 + tx * (c101 - c001);
+							const c11 = c011 + tx * (c111 - c011);
+							const c0 = c00 + ty * (c10 - c00);
+							const c1 = c01 + ty * (c11 - c01);
+							hu = Math.max(-32768, Math.min(32767, Math.round(c0 + tz * (c1 - c0))));
+						} else {
+							hu = -1000;
+						}
+					} else {
+						hu = sampleVoxelHU(Math.round(vx), Math.round(vy), Math.round(vz), volume);
+					}
 
-				const gray = lut[(hu + 32768) & 0xffff] ?? 0;
+					const gray = lut[(hu + 32768) & 0xffff] ?? 0;
+					if (pixelBuffer32) {
+						pixelBuffer32[rowPxBase + col] = gray | (gray << 8) | (gray << 16) | 0xff000000;
+					} else {
+						pixelBuffer[pIdx] = gray;
+						pixelBuffer[pIdx + 1] = gray;
+						pixelBuffer[pIdx + 2] = gray;
+						pixelBuffer[pIdx + 3] = 255;
+						pIdx += 4;
+					}
 
-				pixelBuffer[pIdx] = gray;
-				pixelBuffer[pIdx + 1] = gray;
-				pixelBuffer[pIdx + 2] = gray;
-				pixelBuffer[pIdx + 3] = 255;
-				pIdx += 4;
-
-				vx += stepVx;
-				vy += stepVy;
-				vz += stepVz;
+					vx += stepVx;
+					vy += stepVy;
+					vz += stepVz;
+				}
 			}
+		}
 		}
 	} else {
 		// High-performance 3D DDA for oblique slab: precomputed normal step vectors
@@ -345,7 +545,8 @@ export function extractObliqueMprSlice(
 			const baseRowWorldY = sliceCenterMm.y + offsetRow * vY;
 			const baseRowWorldZ = sliceCenterMm.z + offsetRow * vZ;
 
-			let pIdx = row * widthPx * 4;
+			const rowPxBase = row * widthPx;
+			let pIdx = rowPxBase * 4;
 
 			let baseColVx = (baseRowWorldX - pivotPx.x * uX - origin.x) * invSpX;
 			let baseColVy = (baseRowWorldY - pivotPx.x * uY - origin.y) * invSpY;
@@ -364,11 +565,11 @@ export function extractObliqueMprSlice(
 
 				for (let s = 0; s <= slabSteps; s++) {
 					let hu: number;
-					if (interpolation === "trilinear" && volData) {
+					if (isTrilinear && hasFullBuffer) {
 						if (vx >= 0 && vx <= maxX && vy >= 0 && vy <= maxY && vz >= 0 && vz <= maxD) {
-							const x0 = Math.floor(vx);
-							const y0 = Math.floor(vy);
-							const z0 = Math.floor(vz);
+							const x0 = vx | 0;
+							const y0 = vy | 0;
+							const z0 = vz | 0;
 
 							const x1 = x0 < maxX ? x0 + 1 : x0;
 							const y1 = y0 < maxY ? y0 + 1 : y0;
@@ -378,10 +579,14 @@ export function extractObliqueMprSlice(
 							const ty = vy - y0;
 							const tz = vz - z0;
 
-							const row00 = z0 * volStride + y0 * volW;
-							const row10 = z0 * volStride + y1 * volW;
-							const row01 = z1 * volStride + y0 * volW;
-							const row11 = z1 * volStride + y1 * volW;
+							const z0Off = z0 * volStride;
+							const z1Off = z1 * volStride;
+							const y0Off = y0 * volW;
+							const y1Off = y1 * volW;
+							const row00 = z0Off + y0Off;
+							const row10 = z0Off + y1Off;
+							const row01 = z1Off + y0Off;
+							const row11 = z1Off + y1Off;
 
 							const c000 = volData[row00 + x0] ?? -1000;
 							const c100 = volData[row00 + x1] ?? -1000;
@@ -400,8 +605,41 @@ export function extractObliqueMprSlice(
 							const c0 = c00 + ty * (c10 - c00);
 							const c1 = c01 + ty * (c11 - c01);
 
-							const rawHu = c0 + tz * (c1 - c0);
-							hu = Math.max(-32768, Math.min(32767, Math.round(rawHu)));
+							const shifted = c0 + tz * (c1 - c0) + 32768.5;
+							hu = (shifted <= 0 ? 0 : shifted >= 65535 ? 65535 : shifted | 0) - 32768;
+						} else {
+							hu = -1000;
+						}
+					} else if (isTrilinear) {
+						if (vx >= 0 && vx <= maxX && vy >= 0 && vy <= maxY && vz >= 0 && vz <= maxD) {
+							const x0 = vx | 0;
+							const y0 = vy | 0;
+							const z0 = vz | 0;
+							const x1 = x0 < maxX ? x0 + 1 : x0;
+							const y1 = y0 < maxY ? y0 + 1 : y0;
+							const z1 = z0 < maxD ? z0 + 1 : z0;
+							const tx = vx - x0;
+							const ty = vy - y0;
+							const tz = vz - z0;
+							const row00 = z0 * volStride + y0 * volW;
+							const row10 = z0 * volStride + y1 * volW;
+							const row01 = z1 * volStride + y0 * volW;
+							const row11 = z1 * volStride + y1 * volW;
+							const c000 = volData[row00 + x0] ?? -1000;
+							const c100 = volData[row00 + x1] ?? -1000;
+							const c010 = volData[row10 + x0] ?? -1000;
+							const c110 = volData[row10 + x1] ?? -1000;
+							const c001 = volData[row01 + x0] ?? -1000;
+							const c101 = volData[row01 + x1] ?? -1000;
+							const c011 = volData[row11 + x0] ?? -1000;
+							const c111 = volData[row11 + x1] ?? -1000;
+							const c00 = c000 + tx * (c100 - c000);
+							const c10 = c010 + tx * (c110 - c010);
+							const c01 = c001 + tx * (c101 - c001);
+							const c11 = c011 + tx * (c111 - c011);
+							const c0 = c00 + ty * (c10 - c00);
+							const c1 = c01 + ty * (c11 - c01);
+							hu = Math.max(-32768, Math.min(32767, Math.round(c0 + tz * (c1 - c0))));
 						} else {
 							hu = -1000;
 						}
@@ -428,11 +666,15 @@ export function extractObliqueMprSlice(
 
 				const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
 
-				pixelBuffer[pIdx] = gray;
-				pixelBuffer[pIdx + 1] = gray;
-				pixelBuffer[pIdx + 2] = gray;
-				pixelBuffer[pIdx + 3] = 255;
-				pIdx += 4;
+				if (pixelBuffer32) {
+					pixelBuffer32[rowPxBase + col] = gray | (gray << 8) | (gray << 16) | 0xff000000;
+				} else {
+					pixelBuffer[pIdx] = gray;
+					pixelBuffer[pIdx + 1] = gray;
+					pixelBuffer[pIdx + 2] = gray;
+					pixelBuffer[pIdx + 3] = 255;
+					pIdx += 4;
+				}
 
 				baseColVx += stepVx;
 				baseColVy += stepVy;
