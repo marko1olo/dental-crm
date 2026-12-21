@@ -144,7 +144,8 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 
 			assert.ok(html.includes("Диплом за храбрость"), "Must contain main diploma title");
 			assert.ok(html.includes("Артём Смирнов"), "Must contain child hero name");
-			assert.ok(html.includes("Настоящим дипломом награждается"), "Must contain ceremonial lead phrase");
+			assert.ok(html.includes("Этим дипломом награждается"), "Must contain ceremonial lead phrase");
+			assert.equal(html.includes("Настоящим дипломом награждается"), false, "Must not use chancery lead phrase");
 			assert.ok(html.includes("Подпись врача"), "Must contain doctor signature caption");
 			assert.ok(html.includes("Клиника DENTE"), "Must contain clinic name");
 			assert.ok(html.includes("Д-р Иванов А.С."), "Must contain doctor name");

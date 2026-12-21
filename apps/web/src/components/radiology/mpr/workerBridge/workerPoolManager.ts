@@ -53,10 +53,42 @@ export class WorkerPoolManager {
 					w = customFactory();
 				} else if (typeof Worker !== "undefined") {
 					// Vite native module worker URL resolution relative to parent directory
-					w = new Worker(
+					const nativeWorker = new Worker(
 						new URL("../cbctSliceWorker.ts", import.meta.url),
 						{ type: "module" },
 					);
+					let currentOnMessage: CbctWorkerLike["onmessage"] = null;
+					let currentOnError: CbctWorkerLike["onerror"] = null;
+					w = {
+						get onmessage() {
+							return currentOnMessage;
+						},
+						set onmessage(handler) {
+							currentOnMessage = handler;
+							nativeWorker.onmessage = handler
+								? (ev: MessageEvent<CbctWorkerOutboundMessage>) => {
+										handler({ data: ev.data });
+									}
+								: null;
+						},
+						get onerror() {
+							return currentOnError;
+						},
+						set onerror(handler) {
+							currentOnError = handler;
+							nativeWorker.onerror = handler;
+						},
+						postMessage(message, transfer) {
+							if (transfer && transfer.length > 0) {
+								nativeWorker.postMessage(message, transfer);
+							} else {
+								nativeWorker.postMessage(message);
+							}
+						},
+						terminate() {
+							nativeWorker.terminate();
+						},
+					};
 				}
 				if (w) {
 					this.setupWorkerListeners(w);

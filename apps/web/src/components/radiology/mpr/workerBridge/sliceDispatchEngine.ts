@@ -12,6 +12,7 @@ import type {
 	CbctWorkerOutboundMessage,
 } from "../cbctSliceWorker";
 import {
+	type CbctWorkerLike,
 	type InFlightMultiTask,
 	type InFlightSingleTask,
 	type PendingDecodeRequest,
@@ -211,13 +212,13 @@ export class SliceDispatchEngine {
 	public dispatchSingleSlice(
 		reqId: number,
 		params: WorkerRenderSliceParams,
-		worker: Worker,
+		worker: CbctWorkerLike,
 		onAbortTrigger: (reqId: number, plane: MprPlane) => void,
 	): Promise<MprSliceExtractionResult>;
 	public dispatchSingleSlice(
 		reqId: number,
 		params: WorkerRenderSliceParams,
-		worker: Worker,
+		worker: CbctWorkerLike,
 		onAbortTrigger: (reqId: number, plane: MprPlane) => void,
 		existingPromise: {
 			resolve: (val: MprSliceExtractionResult) => void;
@@ -228,7 +229,7 @@ export class SliceDispatchEngine {
 	public dispatchSingleSlice(
 		reqId: number,
 		params: WorkerRenderSliceParams,
-		worker: Worker,
+		worker: CbctWorkerLike,
 		onAbortTrigger: (reqId: number, plane: MprPlane) => void,
 		existingPromise?: {
 			resolve: (val: MprSliceExtractionResult) => void;
@@ -340,13 +341,13 @@ export class SliceDispatchEngine {
 	public dispatchMultiPlanes(
 		reqId: number,
 		params: WorkerRenderAllPlanesParams,
-		worker: Worker,
+		worker: CbctWorkerLike,
 		onAbortTrigger: (reqId: number) => void,
 	): Promise<Record<MprPlane, MprSliceExtractionResult>>;
 	public dispatchMultiPlanes(
 		reqId: number,
 		params: WorkerRenderAllPlanesParams,
-		worker: Worker,
+		worker: CbctWorkerLike,
 		onAbortTrigger: (reqId: number) => void,
 		existingPromise: {
 			resolve: (val: Record<MprPlane, MprSliceExtractionResult>) => void;
@@ -357,7 +358,7 @@ export class SliceDispatchEngine {
 	public dispatchMultiPlanes(
 		reqId: number,
 		params: WorkerRenderAllPlanesParams,
-		worker: Worker,
+		worker: CbctWorkerLike,
 		onAbortTrigger: (reqId: number) => void,
 		existingPromise?: {
 			resolve: (val: Record<MprPlane, MprSliceExtractionResult>) => void;

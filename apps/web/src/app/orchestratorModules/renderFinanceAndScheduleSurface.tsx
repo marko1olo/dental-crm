@@ -3,6 +3,7 @@ import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { createOfflineFallbackDashboard, getCachedClinicDashboard } from "../../lib/offlineStorage.js";
 import { ResponsiveModalSurface } from "../../components/ui/ResponsiveModalSurface";
 import { buildDoctorPayrollDetailProps } from "../modalOrchestratorHelpers.js";
+import { specialtyLabels } from "../../workspaceUiLabels.js";
 import type { ModalOrchestratorRenderContext } from "./orchestratorShared.js";
 
 const CashRegisterStudioModal = lazyWithRetry(() =>
@@ -154,10 +155,14 @@ export function renderFinanceAndScheduleSurface(
 						(member.role === "doctor" || member.role === "head_doctor" || member.role === "owner"),
 				);
 			const resolvedDoctorId = effectiveSurface.doctorId || matchedDoctor?.id || undefined;
-			const resolvedDoctorSpecialty =
-				typeof matchedDoctor?.specialty === "string" && matchedDoctor.specialty.trim()
-					? matchedDoctor.specialty.trim()
+			const primarySpecialty = matchedDoctor?.specialties?.[0];
+			const specialtyLabel =
+				primarySpecialty && primarySpecialty !== "universal"
+					? specialtyLabels[primarySpecialty]
 					: undefined;
+			const resolvedDoctorSpecialty = specialtyLabel
+				? specialtyLabel.charAt(0).toUpperCase() + specialtyLabel.slice(1)
+				: undefined;
 			return (
 				<DoctorMobileShiftModal
 					key={remountKey}

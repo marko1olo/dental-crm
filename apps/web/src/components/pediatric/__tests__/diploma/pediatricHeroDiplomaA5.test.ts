@@ -20,7 +20,8 @@ describe("Bravery Diploma Generation (A4 Landscape Certificate)", () => {
 
 		assert.ok(html.includes("Диплом за храбрость"));
 		assert.ok(html.includes("Артём Смирнов"));
-		assert.ok(html.includes("Настоящим дипломом награждается"));
+		assert.ok(html.includes("Этим дипломом награждается"));
+		assert.equal(html.includes("Настоящим дипломом награждается"), false);
 		assert.ok(html.includes("Подпись врача"));
 		assert.ok(html.includes("Клиника DENTE"));
 		assert.ok(html.includes("Д-р Иванов А.С."));

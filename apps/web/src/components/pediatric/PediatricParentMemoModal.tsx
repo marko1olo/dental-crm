@@ -203,7 +203,7 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 		isDirtyRef.current = true;
 		setHasPulpotomy(value);
 	}, []);
-	const handleSetPulpotomyTooth = useCallback((value: number) => {
+	const handleSetPulpotomyTooth = useCallback((value: number | undefined) => {
 		isDirtyRef.current = true;
 		setPulpotomyTooth(value);
 	}, []);

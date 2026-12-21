@@ -3,7 +3,6 @@
  */
 
 import * as fflate from "fflate";
-import { isPlainRecord } from "../../../utils/typeGuards";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import {
 	type DicomVolumeIngestionOptions,
@@ -51,7 +50,7 @@ export async function buildVolumeFromDicomFiles(
 	});
 	await Promise.all(workers);
 	const chainedOptions: DicomVolumeIngestionOptions = {};
-	if (typeof options === "object" && isPlainRecord(options)) {
+	if (typeof options === "object" && options !== null) {
 		if (options.onSliceDecoded !== undefined) chainedOptions.onSliceDecoded = options.onSliceDecoded;
 		if (options.onProgressiveVolumeReady !== undefined) chainedOptions.onProgressiveVolumeReady = options.onProgressiveVolumeReady;
 		if (options.gpuUploadTarget !== undefined) chainedOptions.gpuUploadTarget = options.gpuUploadTarget;

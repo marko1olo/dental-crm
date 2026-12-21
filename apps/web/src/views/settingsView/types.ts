@@ -7,6 +7,12 @@ import type React from "react";
 import type { DentalPricelistAnalysisResponse } from "@dental/shared";
 import type { SettingsTabGroup, SettingsTab as SettingsTabId } from "../../AppConstants";
 import type { WorkspaceFeatureFlags } from "../../hooks/useWorkspaceProfile";
+import type { SettingsClinicTabPropsBag } from "../../components/settings/clinicTabModules/clinicChairsAndCabinetsTypes";
+
+export interface SettingsClinicGeneralTabProps {
+	props?: SettingsClinicTabPropsBag | Record<string, unknown> | undefined;
+	settingsTab?: string | undefined;
+}
 
 export type CanonicalSettingsTabId = "clinic" | "prices" | "staff" | "hardware" | "imports";
 
@@ -46,11 +52,6 @@ export interface SettingsViewProps {
 	activeStaffUser?: SettingsStaffUser | null | undefined;
 	activePatient?: unknown;
 	[key: string]: unknown;
-}
-
-export interface SettingsClinicGeneralTabProps {
-	props: Record<string, unknown>;
-	settingsTab?: string;
 }
 
 export interface SettingsViewLogicBag {

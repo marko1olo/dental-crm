@@ -226,8 +226,12 @@ function toCachedPatientCardOrNull(raw: unknown): CachedPatientCard | null {
 		return null;
 	}
 	const info = raw.personalInfo;
+	const fullName = info.fullName;
+	if (typeof fullName !== "string") {
+		return null;
+	}
 	const personalInfo: CachedPatientCard["personalInfo"] = {
-		fullName: info.fullName,
+		fullName,
 		...(typeof info.birthDate === "string" ? { birthDate: info.birthDate } : {}),
 		...(typeof info.phone === "string" ? { phone: info.phone } : {}),
 		...(typeof info.passport === "string" ? { passport: info.passport } : {}),

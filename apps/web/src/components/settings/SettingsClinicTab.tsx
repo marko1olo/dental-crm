@@ -40,8 +40,8 @@ export function SettingsClinicTab({
 	props = {},
 	settingsTab,
 }: {
-	props?: SettingsClinicTabPropsBag | Record<string, unknown>;
-	settingsTab?: string;
+	props?: SettingsClinicTabPropsBag | Record<string, unknown> | undefined;
+	settingsTab?: string | undefined;
 }) {
 	const p: SettingsClinicTabPropsBag = (props || {}) as SettingsClinicTabPropsBag;
 	const {

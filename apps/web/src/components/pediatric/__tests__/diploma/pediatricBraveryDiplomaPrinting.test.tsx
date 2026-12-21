@@ -78,7 +78,8 @@ describe("Bravery Diploma Polygraphic Redesign & Pediatric Workspace", () => {
 		assert.ok(html.includes("Отмена"));
 		assert.ok(html.includes("Диплом за храбрость"));
 		assert.ok(html.includes("Ваня Смирнов"));
-		assert.ok(html.includes("Настоящим дипломом награждается"));
+		assert.ok(html.includes("Этим дипломом награждается"));
+		assert.equal(html.includes("Настоящим дипломом награждается"), false);
 		assert.ok(html.includes("Иванов А. С."));
 		assert.ok(html.includes("Подпись врача"));
 		assert.ok(html.includes("Дата награждения"));
@@ -150,6 +151,8 @@ describe("Bravery Diploma Polygraphic Redesign & Pediatric Workspace", () => {
 			});
 			assert.ok(html.includes(theme.subtitleRu));
 			assert.ok(html.includes(theme.badgeRu));
+			assert.ok(html.includes("Этим дипломом награждается"));
+			assert.equal(html.includes("Настоящим дипломом награждается"), false);
 			assert.ok(html.includes("ОТВАГА • УЛЫБКА"));
 			assert.equal(html.includes("<script>alert(1)</script>"), false);
 			assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));

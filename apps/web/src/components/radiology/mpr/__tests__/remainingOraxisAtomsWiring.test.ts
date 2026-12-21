@@ -91,10 +91,27 @@ describe("Remaining Oraxis atoms live UI wiring", () => {
 		assert.ok(html.includes('data-testid="cbct-measurements-panel"'));
 		assert.ok(html.includes('data-testid="cbct-measurements-empty-state"'));
 		assert.ok(html.includes("Пока нет замеров. Выберите линейку, угол или плотность кости слева."));
+		assert.ok(html.includes('data-testid="cbct-measurements-primary-save-btn"'));
 		assert.ok(html.includes("Сохранить в карту"));
-		assert.ok(html.includes("Протокол А4"));
+		assert.ok(html.includes('data-testid="cbct-measurements-protocol-a4-btn"'));
+		assert.ok(html.includes("Отчёт А4"));
+		assert.match(
+			html,
+			/<button[^>]*type="button"[^>]*data-testid="cbct-measurements-protocol-a4-btn"[^>]*>[\s\S]*?Отчёт А4[\s\S]*?<\/button>/,
+		);
 		assert.equal(/043\/у|804н|СОАС|апноэ|Дыхательные пути/i.test(html), false);
 		assert.equal(/disabled(=|\s|>)/i.test(html), false, "Mandate 8e: never disable CTA");
+
+		const hiddenFooterHtml = renderToStaticMarkup(
+			React.createElement(CbctMeasurementsPanel, {
+				entries: [],
+				volume: null,
+				patientId: "p-1",
+				hideFooterActions: true,
+			}),
+		);
+		assert.equal(hiddenFooterHtml.includes('data-testid="cbct-measurements-primary-save-btn"'), false);
+		assert.equal(hiddenFooterHtml.includes('data-testid="cbct-measurements-protocol-a4-btn"'), false);
 	});
 
 	it("2. buildCbctMeasurementRegistry aggregates rulers, angles, probes, and circular ROI with real HU stats", () => {

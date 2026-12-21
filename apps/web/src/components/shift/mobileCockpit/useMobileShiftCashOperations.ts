@@ -10,7 +10,7 @@ import { showToast } from "../../GlobalToast";
 
 export interface UseMobileShiftCashOperationsParams {
 	readonly cashInDrawerRub: number;
-	readonly shiftNumber?: number;
+	readonly shiftNumber?: number | undefined;
 	readonly setIsCashInSheetOpen: (val: boolean) => void;
 	readonly setIsCashOutSheetOpen: (val: boolean) => void;
 }

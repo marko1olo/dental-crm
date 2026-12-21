@@ -57,7 +57,7 @@ export interface DiagnosticsPatientContext {
 	readonly name?: string | undefined;
 	readonly cardNumber?: string | undefined;
 	readonly medCardNumber?: string | undefined;
-	readonly birthDate?: string | Date | undefined;
+	readonly birthDate?: string | Date | null | undefined;
 	readonly [key: string]: unknown;
 }
 

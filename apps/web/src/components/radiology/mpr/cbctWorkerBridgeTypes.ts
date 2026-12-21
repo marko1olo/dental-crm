@@ -16,6 +16,10 @@ import type {
 	DecodeDicomSliceTask,
 	GenerateProgressiveLodPayload,
 } from "./cbctSliceWorker";
+import type {
+	CbctWorkerInboundMessage,
+	CbctWorkerOutboundMessage,
+} from "./sliceWorker/cbctSliceWorkerTypes";
 
 export type { DecodeDicomSliceTask, GenerateProgressiveLodPayload };
 

@@ -57,7 +57,7 @@ const BASE_BREAK_MINUTE_OPTIONS = [
 export function buildBreakMinuteOptions(
 	currentBreakMinutes: number | undefined,
 ): Array<{ value: string; label: string }> {
-	const options = BASE_BREAK_MINUTE_OPTIONS.map((opt) => ({
+	const options: Array<{ value: string; label: string }> = BASE_BREAK_MINUTE_OPTIONS.map((opt) => ({
 		value: opt.value,
 		label: opt.label,
 	}));

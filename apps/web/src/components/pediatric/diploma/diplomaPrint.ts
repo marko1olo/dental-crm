@@ -394,7 +394,7 @@ html, body {
 				<path d="${SPARK_STAR_PATH}" transform="translate(97 -1) scale(0.66)" fill="${theme.gold}" />
 			</svg>
 
-			<div class="dp-lead">Настоящим дипломом награждается</div>
+			<div class="dp-lead">Этим дипломом награждается</div>
 
 			<div class="dp-ribbon">
 				<div class="dp-hero-name">${escapeHtml(rawHeroName)}${ageTag ? `<span style="font-weight:400;font-size:0.72em;opacity:0.8;">${escapeHtml(ageTag)}</span>` : ""}</div>

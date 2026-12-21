@@ -125,16 +125,21 @@ export function hydratePatientsFromKeysetItems(
 		const nowIso = new Date().toISOString();
 		const statusRaw = readOptionalStringField(entry, "status");
 		const genderRaw = readOptionalStringField(entry, "gender");
+		const status: Patient["status"] = statusRaw === "archived" ? "archived" : "active";
+		const gender: Patient["gender"] =
+			genderRaw === "male" || genderRaw === "female" || genderRaw === "other"
+				? genderRaw
+				: null;
 		const balanceRub = readOptionalNumberField(entry, "balanceRub") ?? 0;
 		const balanceKopecks = readOptionalNumberField(entry, "balanceKopecks") ?? rublesToKopecks(balanceRub);
 		const candidate = {
 			...entry,
 			id: entry.id,
 			organizationId: readOptionalStringField(entry, "organizationId") ?? fallbackOrganizationId,
-			status: statusRaw === "archived" ? "archived" : "active",
+			status,
 			fullName,
 			birthDate: readOptionalStringField(entry, "birthDate") ?? null,
-			gender: genderRaw === "male" || genderRaw === "female" ? genderRaw : null,
+			gender,
 			phone: readOptionalStringField(entry, "phone") ?? null,
 			email: readOptionalStringField(entry, "email") ?? null,
 			notes: readOptionalStringField(entry, "notes") ?? null,
@@ -150,10 +155,10 @@ export function hydratePatientsFromKeysetItems(
 			: {
 					id: entry.id,
 					organizationId: candidate.organizationId,
-					status: candidate.status === "archived" ? "archived" : "active",
+					status,
 					fullName,
 					birthDate: candidate.birthDate,
-					gender: candidate.gender,
+					gender,
 					phone: candidate.phone,
 					email: candidate.email,
 					notes: candidate.notes,

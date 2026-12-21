@@ -283,11 +283,11 @@ export const CbctMprImplantStudioModal: React.FC<
 		const controller = new AbortController();
 		void loadCbctSessionMeasurements(studyId, controller.signal).then((snapshot) => {
 			if (!snapshot || controller.signal.aborted) return;
-			if (snapshot.rulers.length > 0) state.setRulers(snapshot.rulers);
-			if (snapshot.angles.length > 0) state.setAngles(snapshot.angles);
-			if (snapshot.probeMarkers.length > 0) state.setProbeMarkers(snapshot.probeMarkers);
-			if (snapshot.roiCircles.length > 0) state.setRoiCircles(snapshot.roiCircles);
-			if (snapshot.polylines.length > 0) state.setPolylines(snapshot.polylines);
+			if (snapshot.rulers.length > 0) state.setRulers([...snapshot.rulers]);
+			if (snapshot.angles.length > 0) state.setAngles([...snapshot.angles]);
+			if (snapshot.probeMarkers.length > 0) state.setProbeMarkers([...snapshot.probeMarkers]);
+			if (snapshot.roiCircles.length > 0) state.setRoiCircles([...snapshot.roiCircles]);
+			if (snapshot.polylines.length > 0) state.setPolylines([...snapshot.polylines]);
 		});
 		return () => {
 			controller.abort();
@@ -883,7 +883,7 @@ export const CbctMprImplantStudioModal: React.FC<
 										showToast(res.messageRu, "warning");
 										return;
 									}
-									triggerBinaryDownload(res.buffer, res.filename, "model/stl");
+									triggerBinaryDownload(new Uint8Array(res.buffer), res.filename, "model/stl");
 									showToast(res.summaryRu, "success");
 								}}
 								onExportNifti={() => {
@@ -892,7 +892,7 @@ export const CbctMprImplantStudioModal: React.FC<
 										showToast(res.messageRu, "warning");
 										return;
 									}
-									triggerBinaryDownload(res.buffer, res.filename, "application/octet-stream");
+									triggerBinaryDownload(new Uint8Array(res.buffer), res.filename, "application/octet-stream");
 									showToast(res.summaryRu, "success");
 								}}
 							/>

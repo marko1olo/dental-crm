@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 
 declare const process: {
 	env: Record<string, string | undefined>;
@@ -18,63 +18,35 @@ if (typeof process !== "undefined" && typeof (process as any).on === "function")
 
 const apiProxyTarget = process.env.DENTAL_API_PROXY_TARGET ?? "http://127.0.0.1:4100";
 
-interface ProxySocketLike {
-	on?: (event: string, listener: () => void) => void;
-}
+type ViteProxyServer = Parameters<NonNullable<ProxyOptions["configure"]>>[0];
 
-interface ProxyRequestLike {
-	on: (event: string, listener: () => void) => void;
-	socket?: ProxySocketLike | undefined;
-}
-
-interface ProxyResponseLike {
-	headersSent?: boolean | undefined;
-	writeHead?: (status: number, headers: Record<string, string>) => void;
-	end?: (body: string) => void;
-	destroy?: () => void;
-}
-
-interface ProxyErrorLike {
-	code?: string | undefined;
-}
-
-interface ProxyEventTarget {
-	on(
-		event: "error",
-		listener: (err: ProxyErrorLike | undefined, req: unknown, res: ProxyResponseLike | undefined) => void,
-	): void;
-	on(
-		event: "proxyReq",
-		listener: (proxyReq: ProxyRequestLike, req: { socket?: ProxySocketLike | undefined } | undefined) => void,
-	): void;
-	on(event: "proxySocket", listener: (socket: ProxySocketLike | undefined) => void): void;
-	on(
-		event: "proxyReqWs",
-		listener: (_proxyReq: unknown, _req: unknown, socket: ProxySocketLike | undefined) => void,
-	): void;
-}
-
-function attachProxyErrorHandlers(proxy: ProxyEventTarget): void {
+function attachProxyErrorHandlers(proxy: ViteProxyServer): void {
 	proxy.on("error", (err, _req, res) => {
 		try {
 			const hasWriteHead =
 				typeof res === "object" &&
 				res !== null &&
+				"writeHead" in res &&
 				typeof res.writeHead === "function";
 			const headersSent =
 				typeof res === "object" &&
 				res !== null &&
+				"headersSent" in res &&
 				Boolean(res.headersSent);
-			if (hasWriteHead && !headersSent && typeof res.end === "function") {
+			if (hasWriteHead && !headersSent && "end" in res && typeof res.end === "function") {
 				const code =
-					typeof err === "object" && err !== null && typeof err.code === "string"
+					typeof err === "object" &&
+					err !== null &&
+					"code" in err &&
+					typeof err.code === "string"
 						? err.code
 						: undefined;
-				res.writeHead?.(503, { "Content-Type": "application/json" });
+				res.writeHead(503, { "Content-Type": "application/json" });
 				res.end(JSON.stringify({ error: "Нет связи с сервером", code }));
 			} else if (
 				typeof res === "object" &&
 				res !== null &&
+				"destroy" in res &&
 				typeof res.destroy === "function"
 			) {
 				res.destroy();
@@ -83,20 +55,29 @@ function attachProxyErrorHandlers(proxy: ProxyEventTarget): void {
 			console.warn("[Vite Proxy Error]", proxyError);
 		}
 	});
+	const noopErrorHandler = (_err: Error) => {};
 	proxy.on("proxyReq", (proxyReq, req) => {
-		proxyReq.on("error", () => {});
+		proxyReq.on("error", noopErrorHandler);
 		if (req?.socket && typeof req.socket.on === "function") {
-			req.socket.on("error", () => {});
+			req.socket.on("error", noopErrorHandler);
 		}
 	});
-	proxy.on("proxySocket", (socket) => {
-		if (socket && typeof socket.on === "function") {
-			socket.on("error", () => {});
-		}
-	});
+	Reflect.apply(proxy.on, proxy, [
+		"open",
+		(socket: unknown) => {
+			if (
+				typeof socket === "object" &&
+				socket !== null &&
+				"on" in socket &&
+				typeof socket.on === "function"
+			) {
+				socket.on("error", noopErrorHandler);
+			}
+		},
+	]);
 	proxy.on("proxyReqWs", (_proxyReq, _req, socket) => {
 		if (socket && typeof socket.on === "function") {
-			socket.on("error", () => {});
+			socket.on("error", noopErrorHandler);
 		}
 	});
 }

@@ -69,7 +69,7 @@ export async function executeCopilotAgentRequest(
 
   const text = promptText.trim();
   const effectiveTooth = typeof activeTooth === "number" ? activeTooth : undefined;
-  let catalogMatch = null;
+  let catalogMatch: Awaited<ReturnType<typeof findBestClinicalProtocolAsync>> | null = null;
   try {
     catalogMatch = await findBestClinicalProtocolAsync(text, effectiveTooth);
   } catch (err) {

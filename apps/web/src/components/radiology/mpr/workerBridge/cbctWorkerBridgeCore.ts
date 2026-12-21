@@ -20,6 +20,7 @@ import type {
 
 import {
 	type CbctWorkerBridgeOptions,
+	type CbctWorkerLike,
 	type DecodeDicomSliceTask,
 	type DecodedSliceResult,
 	type GenerateProgressiveLodPayload,
@@ -49,7 +50,7 @@ export class CbctWorkerBridge {
 	private initializedProgressiveRevision: number | null = null;
 	private activeVolume: CbctVoxelVolume | null = null;
 	private initializedWorkers = new Map<
-		Worker,
+		CbctWorkerLike,
 		{ readonly volumeId: string; readonly progressiveRevision: number | null }
 	>();
 	private sharedVolumeKey: string | null = null;
@@ -74,7 +75,7 @@ export class CbctWorkerBridge {
 		);
 	}
 
-	public getNextWorker(): Worker {
+	public getNextWorker(): CbctWorkerLike {
 		return this.poolManager.getNextWorker();
 	}
 
@@ -115,7 +116,7 @@ export class CbctWorkerBridge {
 		return `${volume.id}::${volume.progressiveRevision ?? "base"}`;
 	}
 
-	private isWorkerInitializedForVolume(worker: Worker, volume: CbctVoxelVolume): boolean {
+	private isWorkerInitializedForVolume(worker: CbctWorkerLike, volume: CbctVoxelVolume): boolean {
 		const entry = this.initializedWorkers.get(worker);
 		return (
 			entry !== undefined &&
@@ -162,7 +163,7 @@ export class CbctWorkerBridge {
 	 * Lazily initializes a single target worker with the volume ONLY when a CPU task
 	 * is actually dispatched to it (prevents eager N x 214 MiB structured cloning).
 	 */
-	private ensureWorkerInitialized(worker: Worker, volume: CbctVoxelVolume): void {
+	private ensureWorkerInitialized(worker: CbctWorkerLike, volume: CbctVoxelVolume): void {
 		if (this.isFallbackMode() || !volume.data || volume.isDisposed) {
 			return;
 		}
