@@ -1,4 +1,9 @@
-import type { GetSystemMetricsOptions, SystemMetrics } from "./watchdog.types.js";
+import {
+	DEFAULT_DB_PING_TIMEOUT_MS,
+	type GetSystemMetricsOptions,
+	type QueueMetrics,
+	type SystemMetrics,
+} from "./watchdog.types.js";
 import { composeOverallHealthSummary } from "./watchdogMetrics.pure.js";
 import {
 	collectDatabaseMetricsProbe,
@@ -24,9 +29,26 @@ export async function getSystemMetricsSnapshot(
 		signal: options.signal,
 	});
 
-	const queues = await collectQueueMetricsFromDb({
-		customDb: options.customDb,
-	});
+	const queues: QueueMetrics =
+		!database.isResponsive && !options.customDb
+			? {
+					totalJobs: 0,
+					pending: 0,
+					processing: 0,
+					deadLetter: 0,
+					failed: 0,
+					completed: 0,
+					cancelled: 0,
+					queues: {},
+					status: "warning",
+					lastError:
+						"Пропущено: PostgreSQL не отвечает на health ping (защита пула от перегрузки)",
+				}
+			: await collectQueueMetricsFromDb({
+					customDb: options.customDb,
+					timeoutMs: options.dbPingTimeoutMs ?? DEFAULT_DB_PING_TIMEOUT_MS,
+					signal: options.signal,
+				});
 
 	const disk = await collectDiskMetricsProbe({
 		targetPath: options.diskPath,

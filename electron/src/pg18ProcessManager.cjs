@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isProcessAlive } = require("./processJobObjectGuard.cjs");
 
 const logger = createDesktopLogger("Pg18ProcessManager");
 
@@ -298,6 +299,32 @@ async function initializePg18Cluster({
 	}
 }
 
+/**
+ * Crash recovery guard (08N §1.4): removes orphaned `postmaster.pid` left after sudden
+ * power loss ONLY when the recorded PID is dead; never touches an active PostgreSQL process.
+ */
+function cleanupStalePostmasterPid(pgDataDir) {
+	if (!pgDataDir) return { removed: false, reason: "no_pgdata" };
+	const pidFile = path.join(pgDataDir, "postmaster.pid");
+	if (!fs.existsSync(pidFile)) return { removed: false, reason: "absent" };
+	try {
+		const firstLine = fs.readFileSync(pidFile, "utf8").split(/\r?\n/)[0]?.trim() || "";
+		const pid = Number.parseInt(firstLine, 10);
+		if (Number.isInteger(pid) && pid > 0 && isProcessAlive(pid)) {
+			return { removed: false, reason: "process_alive", pid };
+		}
+		fs.unlinkSync(pidFile);
+		logger.warn("Removed stale postmaster.pid after unclean shutdown", { pgDataDir, stalePid: pid || null });
+		return { removed: true, reason: "stale_removed", pid: pid || null };
+	} catch (err) {
+		logger.warn("Failed to inspect or clean postmaster.pid", {
+			pgDataDir,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return { removed: false, reason: "error" };
+	}
+}
+
 async function startPg18Cluster({
 	pgDataDir,
 	pgPort = 5432,
@@ -307,6 +334,7 @@ async function startPg18Cluster({
 	memoryProfile = null,
 	execFn = defaultExecFile,
 }) {
+	cleanupStalePostmasterPid(pgDataDir);
 	const logPath = logFilePath || path.join(path.dirname(pgDataDir), "logs", "pg18.log");
 	fs.mkdirSync(path.dirname(logPath), { recursive: true });
 	const pgTuning = memoryProfile?.pg || {};
@@ -450,6 +478,7 @@ module.exports = {
 	resolvePg18BinPaths,
 	buildHddPostgresConfigText,
 	applyHddPostgresConfig,
+	cleanupStalePostmasterPid,
 	initializePg18Cluster,
 	startPg18Cluster,
 	stopPg18Cluster,

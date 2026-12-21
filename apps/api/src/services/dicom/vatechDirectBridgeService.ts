@@ -182,15 +182,28 @@ function normalizeVatechDateForPg(raw: string | null): string | null {
 
 const MAX_VATECH_PROCESSED_FILES = 10_000;
 const MAX_VATECH_STABILITY_RETRIES = 40;
+const DEFAULT_VATECH_STABILITY_INTERVAL_MS = 400;
+const DEFAULT_VATECH_REQUIRED_STABLE_PASSES = 2;
+
+function isInsideWatchRoot(rootDir: string, candidatePath: string): boolean {
+	if (!candidatePath || candidatePath.includes("\0")) return false;
+	const resolvedRoot = path.resolve(rootDir);
+	const resolvedCandidate = path.resolve(candidatePath);
+	const rel = path.relative(resolvedRoot, resolvedCandidate);
+	return Boolean(rel && rel !== "." && !rel.startsWith("..") && !path.isAbsolute(rel));
+}
 
 export class VatechDirectBridgeService {
 	private watcher: FSWatcher | null = null;
 	private isWatching = false;
 	private watchDirectory: string | null = null;
 	private defaultOrganizationId: string | null = null;
+	private readonly stabilityIntervalMs: number;
+	private readonly requiredStablePasses: number;
 
-	// Ограниченный кэш дедупликации уже обработанных файлов
+	// Ограниченный кэш дедупликации уже обработанных файлов (пути + потоковый SHA-256)
 	private processedFiles = new BoundedStringSet(MAX_VATECH_PROCESSED_FILES);
+	private processedHashes = new BoundedStringSet(MAX_VATECH_PROCESSED_FILES);
 	private pendingFileChecks = new BoundedTtlMap<string, NodeJS.Timeout>({
 		maxEntries: 2000,
 		ttlMs: 10 * 60_000,
@@ -207,8 +220,22 @@ export class VatechDirectBridgeService {
 	private lastIngestAt: Date | null = null;
 	private lastDetectedFile: string | null = null;
 
-	constructor(defaultOrgId?: string) {
+	constructor(
+		defaultOrgId?: string,
+		options?: {
+			readonly stabilityIntervalMs?: number | undefined;
+			readonly requiredStablePasses?: number | undefined;
+		},
+	) {
 		this.defaultOrganizationId = defaultOrgId ?? (process.env.DICOM_DEFAULT_ORG_ID?.trim() || null);
+		this.stabilityIntervalMs = Math.max(
+			10,
+			options?.stabilityIntervalMs ?? DEFAULT_VATECH_STABILITY_INTERVAL_MS,
+		);
+		this.requiredStablePasses = Math.max(
+			1,
+			options?.requiredStablePasses ?? DEFAULT_VATECH_REQUIRED_STABLE_PASSES,
+		);
 	}
 
 	/**
@@ -227,8 +254,12 @@ export class VatechDirectBridgeService {
 
 		this.watchDirectory = candidateDir;
 
-		// Создаем каталог, если не существует
+		// Создаем каталог, если не существует, и проверяем что это не symlink
 		await fs.mkdir(candidateDir, { recursive: true });
+		const rootStat = await fs.lstat(candidateDir);
+		if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+			throw new Error(`Каталог мониторинга Vatech не может быть символической ссылкой: ${candidateDir}`);
+		}
 
 		// Резолвинг организации по умолчанию: строго из конфигурации или опций (ноль слепого LIMIT 1 per 152-FZ)
 		if (!this.defaultOrganizationId && process.env.DICOM_DEFAULT_ORG_ID?.trim()) {
@@ -297,8 +328,13 @@ export class VatechDirectBridgeService {
 	async scanDirectoryRecursively(dirPath: string): Promise<number> {
 		let count = 0;
 		try {
+			const dirStat = await fs.lstat(dirPath);
+			if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+				return 0;
+			}
 			const entries = await fs.readdir(dirPath, { withFileTypes: true });
 			for (const entry of entries) {
+				if (entry.isSymbolicLink()) continue;
 				const fullPath = path.join(dirPath, entry.name);
 				if (entry.isDirectory()) {
 					count += await this.scanDirectoryRecursively(fullPath);
@@ -321,6 +357,14 @@ export class VatechDirectBridgeService {
 	 */
 	private handleFileEvent(filePath: string): void {
 		const normalized = path.normalize(filePath);
+		if (this.watchDirectory && !isInsideWatchRoot(this.watchDirectory, normalized)) {
+			this.totalFilesSkipped++;
+			dicomIngestLogger.warn("Blocked Vatech file event outside watch directory", {
+				watchDirectory: this.watchDirectory,
+				filePath: normalized,
+			});
+			return;
+		}
 		if (this.processedFiles.has(normalized)) {
 			return;
 		}
@@ -352,32 +396,38 @@ export class VatechDirectBridgeService {
 			clearTimeout(existingTimer);
 		}
 
-		// Задержка проверки стабильности размера (150 мс)
+		// Задержка проверки стабильности размера и mtimeMs (400ms × 2 по умолчанию)
 		const timer = setTimeout(() => {
-			void this.checkFileStabilityAndIngest(normalized, 0, 0);
-		}, 150);
+			void this.checkFileStabilityAndIngest(normalized, -1, -1, 0, 0);
+		}, this.stabilityIntervalMs);
 		timer.unref();
 
 		this.pendingFileChecks.set(normalized, timer);
 	}
 
 	/**
-	 * Проверка, что файл полностью записан сканером и не заблокирован.
+	 * Проверка, что файл полностью записан сканером и не заблокирован (2 прохода + fs.open).
 	 */
 	private async checkFileStabilityAndIngest(
 		filePath: string,
 		lastSize: number,
+		lastMtimeMs: number,
+		stablePasses: number,
 		retryCount: number,
 	): Promise<void> {
 		this.pendingFileChecks.delete(filePath);
 
 		try {
-			const stats = await fs.stat(filePath);
+			const stats = await fs.lstat(filePath);
+			if (stats.isSymbolicLink() || !stats.isFile()) {
+				this.totalFilesSkipped++;
+				return;
+			}
 			if (stats.size === 0) {
 				if (retryCount < 10) {
 					const timer = setTimeout(() => {
-						void this.checkFileStabilityAndIngest(filePath, 0, retryCount + 1);
-					}, 200);
+						void this.checkFileStabilityAndIngest(filePath, -1, -1, 0, retryCount + 1);
+					}, this.stabilityIntervalMs);
 					timer.unref();
 					this.pendingFileChecks.set(filePath, timer);
 				} else {
@@ -386,8 +436,11 @@ export class VatechDirectBridgeService {
 				return;
 			}
 
-			// Если размер изменился с прошлой проверки — файл пишется аппаратом
-			if (lastSize === 0 || stats.size !== lastSize) {
+			const matchesPrevious = stats.size === lastSize && stats.mtimeMs === lastMtimeMs;
+			const nextStablePasses = matchesPrevious ? stablePasses + 1 : 0;
+
+			// Если размер или mtime изменился — файл ещё пишется аппаратом
+			if (nextStablePasses < this.requiredStablePasses) {
 				if (retryCount >= MAX_VATECH_STABILITY_RETRIES) {
 					this.totalFilesSkipped++;
 					dicomIngestLogger.warn("Vatech file stability retry ceiling exceeded", {
@@ -399,14 +452,24 @@ export class VatechDirectBridgeService {
 					return;
 				}
 				const timer = setTimeout(() => {
-					void this.checkFileStabilityAndIngest(filePath, stats.size, retryCount + 1);
-				}, 150);
+					void this.checkFileStabilityAndIngest(
+						filePath,
+						stats.size,
+						stats.mtimeMs,
+						nextStablePasses,
+						retryCount + 1,
+					);
+				}, this.stabilityIntervalMs);
 				timer.unref();
 				this.pendingFileChecks.set(filePath, timer);
 				return;
 			}
 
-			// Размер стабилен! Приступаем к инжесту
+			// Проверяем отсутствие эксклюзивной блокировки записи
+			const fh = await fs.open(filePath, "r");
+			await fh.close();
+
+			// Размер и mtime стабильны по 2 проходам! Приступаем к инжесту
 			this.processedFiles.add(filePath);
 			await this.processStableFile(filePath, stats.size);
 		} catch (err) {
@@ -420,7 +483,10 @@ export class VatechDirectBridgeService {
 	 * Прямой детерминированный импорт уже стабильного локального файла снимка (для ручного триггера и тестов).
 	 */
 	async ingestLocalFile(filePath: string): Promise<void> {
-		const stats = await fs.stat(filePath);
+		const stats = await fs.lstat(filePath);
+		if (stats.isSymbolicLink() || !stats.isFile()) {
+			throw new Error(`Символические ссылки запрещены для импорта Vatech: ${filePath}`);
+		}
 		await this.processStableFile(filePath, stats.size);
 	}
 
@@ -430,6 +496,11 @@ export class VatechDirectBridgeService {
 	private async processStableFile(filePath: string, fileSizeBytes: number): Promise<void> {
 		const orgId = await this.resolveOrganizationId();
 		const ext = path.extname(filePath).toLowerCase();
+		const fileSha256 = await hashFileSha256Stream(filePath);
+		if (this.processedHashes.has(fileSha256)) {
+			this.totalFilesSkipped++;
+			return;
+		}
 
 		if (ext === ".dcm") {
 			// Прямой DICOM файл
@@ -439,6 +510,7 @@ export class VatechDirectBridgeService {
 				sourceName: "Vatech Folder Watcher",
 				autoCreateDraftIfNotFound: false,
 			});
+			this.processedHashes.add(fileSha256);
 			this.totalFilesIngested++;
 			this.lastIngestAt = new Date();
 			return;
@@ -477,7 +549,6 @@ export class VatechDirectBridgeService {
 			}
 		}
 
-		const fileSha256 = await hashFileSha256Stream(filePath);
 		const studyUid = `1.2.840.10008.study.vatech.sha256.${fileSha256.slice(0, 32)}`;
 		const seriesUid = `${studyUid}.1`;
 
@@ -648,6 +719,7 @@ export class VatechDirectBridgeService {
 			});
 		}
 
+		this.processedHashes.add(fileSha256);
 		this.totalFilesIngested++;
 		this.lastIngestAt = new Date();
 	}

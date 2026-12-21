@@ -16,6 +16,7 @@ const path = require("node:path");
 const { TextDecoder } = require("node:util");
 const { parseHotFolderFilenameMetadata } = require("./dentalHardwareCatalog.cjs");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isBlockedExecutableName } = require("./pathGuard.cjs");
 
 const logger = createDesktopLogger("MigrationImagingScanner");
 
@@ -244,6 +245,20 @@ async function scanImagingRoot(params = {}) {
 			truncated: false,
 		};
 	}
+	const rootStat = await fs.promises.lstat(rootDir);
+	if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+		return {
+			ok: false,
+			rootDir,
+			error: "Корневой путь снимков не может быть символической ссылкой или файлом.",
+			studies: [],
+			files: [],
+			matchedCount: 0,
+			unassignedCount: 0,
+			totalBytes: 0,
+			truncated: false,
+		};
+	}
 
 	const maxFiles = Math.max(1, Math.min(Number(params.maxFiles || DEFAULT_MAX_FILES), 100_000));
 	const maxDepth = Math.max(0, Math.min(Number(params.maxDepth ?? DEFAULT_MAX_DEPTH), 20));
@@ -294,6 +309,7 @@ async function scanImagingRoot(params = {}) {
 				continue;
 			}
 			if (!entry.isFile()) continue;
+			if (isBlockedExecutableName(entry.name)) continue;
 
 			const ext = path.extname(entry.name).toLowerCase();
 			const mayBeDicom = DICOM_EXTENSIONS.has(ext) || !ext || /^\.[\d]+$/.test(ext);

@@ -5,12 +5,14 @@ import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { systemBackgroundJobs, systemRamWatchdogs } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
+	DEFAULT_DB_PING_TIMEOUT_MS,
 	hasExecuteMethod,
 	type QueueAggRow,
 	type QueueMetrics,
 	type WatchdogQueueDbLike,
 } from "./watchdog.types.js";
 import { aggregateQueueMetrics } from "./watchdogMetrics.pure.js";
+import { raceProbeWithTimeout } from "./watchdogProbes.js";
 
 async function fetchAllEightQueues(
 	executor:
@@ -96,11 +98,20 @@ async function fetchAllEightQueues(
 
 export async function collectQueueMetricsFromDb(options?: {
 	customDb?: WatchdogQueueDbLike | undefined;
+	timeoutMs?: number | undefined;
+	signal?: AbortSignal | undefined;
 }): Promise<QueueMetrics> {
+	const timeoutMs = options?.timeoutMs ?? DEFAULT_DB_PING_TIMEOUT_MS;
 	try {
-		const rawCounts = options?.customDb
-			? await fetchAllEightQueues(options.customDb)
-			: await withCrossTenantInfra(fetchAllEightQueues);
+		const rawCounts = await raceProbeWithTimeout(
+			() =>
+				options?.customDb
+					? fetchAllEightQueues(options.customDb)
+					: withCrossTenantInfra(fetchAllEightQueues),
+			timeoutMs,
+			`Queue metrics query timeout after ${timeoutMs}ms`,
+			options?.signal,
+		);
 		return aggregateQueueMetrics(rawCounts);
 	} catch (err) {
 		const errorMsg = err instanceof Error ? err.message : String(err);

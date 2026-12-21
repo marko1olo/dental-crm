@@ -4,7 +4,12 @@
 
 const http = require("node:http");
 const net = require("node:net");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
 const framing = require("./kktProtocolFramingCjs.cjs");
+
+const logger = createDesktopLogger("KktHardwareDriver");
+const MAX_KKT_RX_BYTES = 1024 * 1024;
+const MAX_KKT_HTTP_RESPONSE_BYTES = 4 * 1024 * 1024;
 
 const SHTRIKH_ENQ = 0x05;
 const SHTRIKH_ACK = 0x06;
@@ -142,13 +147,25 @@ function sendShtrikhCommandWithHandshake({ host, port, packet, timeoutMs = 3000 
 			socket.write(Buffer.from([SHTRIKH_ENQ]));
 		});
 		socket.on("data", (chunk) => {
-			rx = Buffer.concat([rx, Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)]);
+			if (resolved) return;
+			const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			if (rx.length + bufChunk.length > MAX_KKT_RX_BYTES) {
+				finish({
+					success: false,
+					status: "hardware_offline",
+					errorCode: "SHTRIKH_RX_OVERFLOW",
+					error: `Переполнение буфера ответа ШТРИХ-М (${host}:${port})`,
+				});
+				return;
+			}
+			rx = Buffer.concat([rx, bufChunk]);
 			processRx();
 		});
 		socket.on("error", (err) => {
 			finish({
 				success: false,
 				status: "hardware_offline",
+				errorCode: err && typeof err === "object" && "code" in err ? String(err.code) : "SHTRIKH_SOCKET_ERROR",
 				error: `Ошибка соединения с ШТРИХ-М (${host}:${port}): ${err.message}`,
 			});
 		});
@@ -157,7 +174,18 @@ function sendShtrikhCommandWithHandshake({ host, port, packet, timeoutMs = 3000 
 				finish({
 					success: false,
 					status: "hardware_offline",
+					errorCode: "SHTRIKH_CONNECTION_CLOSED",
 					error: `ШТРИХ-М разорвал соединение до завершения ответа (${host}:${port})`,
+				});
+			}
+		});
+		socket.on("close", () => {
+			if (!resolved) {
+				finish({
+					success: false,
+					status: "hardware_offline",
+					errorCode: "SHTRIKH_CONNECTION_CLOSED",
+					error: `ШТРИХ-М закрыл соединение до завершения ответа (${host}:${port})`,
 				});
 			}
 		});
@@ -166,30 +194,75 @@ function sendShtrikhCommandWithHandshake({ host, port, packet, timeoutMs = 3000 
 
 function httpJsonRequest({ host, port, method, path, body, timeoutMs }) {
 	return new Promise((resolve, reject) => {
+		const safeTimeoutMs = Math.max(50, Number(timeoutMs) || 3000);
+		let settled = false;
 		const bodyStr = body !== undefined ? JSON.stringify(body) : undefined;
 		const headers = bodyStr !== undefined
 			? {
 					"Content-Type": "application/json",
 					"Content-Length": String(Buffer.byteLength(bodyStr, "utf8")),
 					Accept: "application/json",
+					Connection: "close",
 				}
-			: { Accept: "application/json" };
+			: { Accept: "application/json", Connection: "close" };
 
-		const req = http.request({ host, port, method, path, headers, timeout: timeoutMs }, (res) => {
+		let req = null;
+		const finish = (err, value) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(deadlineTimer);
+			if (err) {
+				if (req && !req.destroyed) req.destroy();
+				reject(err);
+				return;
+			}
+			resolve(value);
+		};
+
+		const deadlineTimer = setTimeout(() => {
+			const timeoutErr = new Error(`Таймаут подключения к АТОЛ ${host}:${port} (${safeTimeoutMs}мс)`);
+			timeoutErr.code = "KKT_TIMEOUT";
+			finish(timeoutErr);
+		}, safeTimeoutMs);
+		if (typeof deadlineTimer.unref === "function") deadlineTimer.unref();
+
+		req = http.request({ host, port, method, path, headers, timeout: safeTimeoutMs }, (res) => {
 			const chunks = [];
-			res.on("data", (chunk) => chunks.push(chunk));
+			let totalBytes = 0;
+			res.on("data", (chunk) => {
+				if (settled) return;
+				const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += bufChunk.length;
+				if (totalBytes > MAX_KKT_HTTP_RESPONSE_BYTES) {
+					const overflowErr = new Error(`Ответ АТОЛ превысил лимит буфера (${MAX_KKT_HTTP_RESPONSE_BYTES} байт)`);
+					overflowErr.code = "KKT_RESPONSE_OVERFLOW";
+					finish(overflowErr);
+					return;
+				}
+				chunks.push(bufChunk);
+			});
+			res.on("error", (resErr) => {
+				finish(resErr);
+			});
+			res.on("aborted", () => {
+				const abortErr = new Error(`Соединение с АТОЛ прервано во время чтения ответа (${host}:${port})`);
+				abortErr.code = "KKT_CONNECTION_ABORTED";
+				finish(abortErr);
+			});
 			res.on("end", () => {
 				const rawText = Buffer.concat(chunks).toString("utf8");
-				resolve({
+				finish(null, {
 					statusCode: res.statusCode ?? 0,
 					rawText,
 				});
 			});
 		});
 		req.on("timeout", () => {
-			req.destroy(new Error(`Таймаут подключения к АТОЛ ${host}:${port}`));
+			const timeoutErr = new Error(`Таймаут подключения к АТОЛ ${host}:${port}`);
+			timeoutErr.code = "KKT_TIMEOUT";
+			finish(timeoutErr);
 		});
-		req.on("error", reject);
+		req.on("error", (err) => finish(err));
 		if (bodyStr !== undefined) req.write(bodyStr);
 		req.end();
 	});
@@ -233,8 +306,12 @@ async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) 
 					return framing.parseKktTcpResponse("atol", normalizedBuf, payload);
 				}
 			}
-		} catch {
-			// Proceed to POST with deterministic UUID
+		} catch (probeErr) {
+			logger.debug("ATOL v2 idempotency pre-check unavailable, proceeding to POST", {
+				host,
+				port,
+				error: probeErr instanceof Error ? probeErr.message : String(probeErr),
+			});
 		}
 	}
 
@@ -271,17 +348,29 @@ async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) 
 			return {
 				success: false,
 				status: "hardware_offline",
+				errorCode: "KKT_TIMEOUT",
 				error: `Таймаут ожидания результата печати АТОЛ (${host}:${port})`,
 			};
 		}
-		await new Promise((r) => setTimeout(r, Math.min(80, remaining)));
+		await new Promise((r) => {
+			const t = setTimeout(r, Math.min(80, remaining));
+			if (typeof t.unref === "function") t.unref();
+		});
 		const poll = await httpJsonRequest({
 			host,
 			port,
 			method: "GET",
 			path: `/api/v2/requests/${encodeURIComponent(envelope.uuid)}`,
-			timeoutMs: Math.max(200, deadline - Date.now()),
+			timeoutMs: Math.max(100, deadline - Date.now()),
 		});
+		if (poll.statusCode >= 400) {
+			return {
+				success: false,
+				status: "hardware_offline",
+				errorCode: `ATOL_HTTP_${poll.statusCode}`,
+				error: `Ошибка опроса статуса АТОЛ: HTTP ${poll.statusCode}`,
+			};
+		}
 		currentText = poll.rawText;
 		parsed = framing.tryExtractJsonFromKktBuffer(Buffer.from(currentText, "utf8")) || {};
 		statusStr = typeof parsed.status === "string" ? parsed.status : "";
@@ -292,9 +381,11 @@ async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) 
 }
 
 async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) {
+	const deadline = Date.now() + Math.max(100, Number(timeoutMs) || 3000);
+	const remainingMs = () => Math.max(50, deadline - Date.now());
 	const docType = payload.tag1054_operationType === 2 || payload.operationType === "income_return" ? 2 : 0;
 	const openPacket = framing.buildShtrikhMCommandPacket(0x8d, Buffer.from([docType]), 30);
-	const openRes = await sendShtrikhCommandWithHandshake({ host, port, packet: openPacket, timeoutMs });
+	const openRes = await sendShtrikhCommandWithHandshake({ host, port, packet: openPacket, timeoutMs: remainingMs() });
 	if (!openRes.success) return openRes;
 
 	const totalKop =
@@ -307,6 +398,14 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 
 	const lineCmd = docType === 2 ? 0x82 : 0x80;
 	for (const item of items) {
+		if (Date.now() >= deadline) {
+			return {
+				success: false,
+				status: "hardware_offline",
+				errorCode: "SHTRIKH_TIMEOUT",
+				error: `Таймаут обмена ШТРИХ-М (${host}:${port}, ${timeoutMs}мс)`,
+			};
+		}
 		const qtyBuf = framing.encodeUIntLE40(Math.round((Number(item.quantity ?? 1) || 1) * 1000));
 		const priceKop =
 			typeof item.priceKopecks === "number"
@@ -318,7 +417,7 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 		nameCp1251.copy(paddedName, 0, 0, Math.min(40, nameCp1251.length));
 		const itemPayload = Buffer.concat([qtyBuf, priceBuf, Buffer.from([1, 0, 0, 0, 0]), paddedName]);
 		const itemPacket = framing.buildShtrikhMCommandPacket(lineCmd, itemPayload, 30);
-		const itemRes = await sendShtrikhCommandWithHandshake({ host, port, packet: itemPacket, timeoutMs });
+		const itemRes = await sendShtrikhCommandWithHandshake({ host, port, packet: itemPacket, timeoutMs: remainingMs() });
 		if (!itemRes.success) return itemRes;
 	}
 
@@ -335,7 +434,7 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 		framing.encodeUIntLE40(0),
 	]);
 	const closePacket = framing.buildShtrikhMCommandPacket(0x85, closePayload, 30);
-	const closeRes = await sendShtrikhCommandWithHandshake({ host, port, packet: closePacket, timeoutMs });
+	const closeRes = await sendShtrikhCommandWithHandshake({ host, port, packet: closePacket, timeoutMs: remainingMs() });
 	if (!closeRes.success) return closeRes;
 
 	return framing.parseKktTcpResponse("shtrih", closeRes.frame || Buffer.alloc(0), payload);
@@ -367,13 +466,14 @@ function checkKktStatusTcpSocket({ host, port, protocol = "atol", timeoutMs = 20
 		};
 
 		const timeout = setTimeout(() => {
-			finish(
-				framing.makeUnreachableStatus({
+			finish({
+				...framing.makeUnreachableStatus({
 					latencyMs: Date.now() - startTime,
 					status: "unreachable",
 					error: `Таймаут опроса ККТ ${host}:${port} (${timeoutMs}мс)`,
 				}),
-			);
+				errorCode: "KKT_TIMEOUT",
+			});
 		}, timeoutMs);
 		if (typeof timeout.unref === "function") timeout.unref();
 
@@ -390,6 +490,17 @@ function checkKktStatusTcpSocket({ host, port, protocol = "atol", timeoutMs = 20
 		socket.on("data", (chunk) => {
 			if (resolved) return;
 			const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			if (responseData.length + bufChunk.length > MAX_KKT_RX_BYTES) {
+				finish(
+					framing.makeUnreachableStatus({
+						latencyMs: Date.now() - startTime,
+						status: "protocol_error",
+						protocolError: true,
+						error: `Переполнение буфера статуса ККТ (${host}:${port})`,
+					}),
+				);
+				return;
+			}
 			responseData = Buffer.concat([responseData, bufChunk]);
 			if (framing.isKktTcpResponseComplete(protocol, responseData)) {
 				finish(framing.parseKktStatusFrame(protocol, responseData, Date.now() - startTime));
@@ -397,6 +508,12 @@ function checkKktStatusTcpSocket({ host, port, protocol = "atol", timeoutMs = 20
 		});
 
 		socket.on("end", () => {
+			if (!resolved) {
+				finish(framing.parseKktStatusFrame(protocol, responseData, Date.now() - startTime));
+			}
+		});
+
+		socket.on("close", () => {
 			if (!resolved) {
 				finish(framing.parseKktStatusFrame(protocol, responseData, Date.now() - startTime));
 			}
@@ -452,9 +569,11 @@ async function printFiscalReceiptTcpSocket({ host, port, protocol = "atol", time
 		}
 		return await dispatchAtolV2Receipt({ host, port, timeoutMs, payload });
 	} catch (err) {
+		const errCode = err && typeof err === "object" && "code" in err ? String(err.code) : "KKT_CONNECTION_ERROR";
 		return {
 			success: false,
 			status: "hardware_offline",
+			errorCode: errCode,
 			error: `Ошибка соединения с ККТ (${host}:${port}): ${err instanceof Error ? err.message : String(err)}`,
 		};
 	}

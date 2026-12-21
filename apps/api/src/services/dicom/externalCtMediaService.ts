@@ -61,8 +61,65 @@ const BLOCKED_EXECUTABLE_EXTS = new Set([
 
 const MAX_SCAN_DEPTH = 10;
 const MAX_SINGLE_DICOM_BYTES = 128 * 1024 * 1024;
+const MAX_DICOM_HEADER_READ_BYTES = 256 * 1024;
 const MAX_ZIP_ENTRY_BYTES = 128 * 1024 * 1024;
 const MAX_ZIP_TOTAL_BYTES = 512 * 1024 * 1024;
+
+const SENSITIVE_PATH_PATTERNS = [
+	/(?:^|[\\/])\.env(?:\.|$)/i,
+	/(?:^|[\\/])\.git(?:[\\/]|$)/i,
+	/(?:^|[\\/])\.ssh(?:[\\/]|$)/i,
+	/(?:^|[\\/])windows[\\/]system32(?:[\\/]|$)/i,
+	/^\/etc(?:\/|$)/i,
+];
+
+export function validateExternalCtRootPath(rawPath: string): string {
+	const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
+	if (!trimmed) {
+		throw new Error("Путь к внешнему носителю КТ не указан.");
+	}
+	if (trimmed.includes("\0")) {
+		throw new Error("Недопустимый путь к носителю КТ (null-byte).");
+	}
+	if (/^(?:\\\\|\/\/)/.test(trimmed)) {
+		throw new Error("Сетевые UNC/device пути запрещены для сканирования внешнего КТ-носителя.");
+	}
+	const rawSegments = trimmed.split(/[\\/]+/);
+	if (rawSegments.includes("..")) {
+		throw new Error("Недопустимый путь к носителю КТ (обнаружен обход каталогов '..').");
+	}
+	const resolved = path.resolve(trimmed);
+	for (const pattern of SENSITIVE_PATH_PATTERNS) {
+		if (pattern.test(trimmed) || pattern.test(resolved)) {
+			throw new Error("Доступ к системным и конфигурационным каталогам запрещён.");
+		}
+	}
+	return resolved;
+}
+
+export function isUnsafeZipEntryPath(entryName: string): boolean {
+	if (!entryName || entryName.includes("\0")) return true;
+	if (/^[\\/]/.test(entryName) || /^[a-zA-Z]:/.test(entryName)) return true;
+	const segments = entryName.split(/[\\/]+/);
+	return segments.includes("..");
+}
+
+async function readBoundedHeaderPrefix(
+	filePath: string,
+	maxBytes = MAX_DICOM_HEADER_READ_BYTES,
+): Promise<Buffer> {
+	const fh = await fs.open(filePath, "r");
+	try {
+		const st = await fh.stat();
+		const toRead = Math.min(st.size, maxBytes);
+		if (toRead <= 0) return Buffer.alloc(0);
+		const buf = Buffer.alloc(toRead);
+		const { bytesRead } = await fh.read(buf, 0, toRead, 0);
+		return bytesRead === toRead ? buf : buf.subarray(0, bytesRead);
+	} finally {
+		await fh.close();
+	}
+}
 
 function isBlockedExecutableFile(fileName: string): boolean {
 	const lower = fileName.toLowerCase();
@@ -107,7 +164,9 @@ interface ParsedSliceTags {
 function parseSliceHeaderTags(buf: Buffer, fallbackName: string): ParsedSliceTags | null {
 	if (!hasDicomPart10Magic(buf)) return null;
 	try {
-		const ds = dicomParser.parseDicom(new Uint8Array(buf));
+		const ds = dicomParser.parseDicom(new Uint8Array(buf), {
+			untilTag: "x7fe00010",
+		});
 		const studyUid = ds.string("x0020000d")?.trim();
 		const seriesUid = ds.string("x0020000e")?.trim();
 		const sopClass = ds.string("x00080016")?.trim() ?? "";
@@ -283,17 +342,37 @@ async function readZipArchiveEntriesSafe(
 			zipfile.on("error", (err) => {
 				if (!finished) {
 					finished = true;
+					const msg = err instanceof Error ? err.message : String(err);
+					if (/invalid relative path|absolute path/i.test(msg)) {
+						reject(new Error(`ZIP_SLIP_BLOCKED: ${msg}`));
+						return;
+					}
 					reject(err);
 				}
 			});
 			zipfile.on("end", finish);
 
 			zipfile.on("entry", (entry: yauzl.Entry) => {
-				const baseName = path.basename(entry.fileName);
-				if (entry.fileName.endsWith("/")) {
+				if (entry.fileName.endsWith("/") || entry.fileName.endsWith("\\")) {
 					zipfile.readEntry();
 					return;
 				}
+				if (isUnsafeZipEntryPath(entry.fileName)) {
+					logger.warn(
+						{ zipPath, entryName: entry.fileName },
+						"Blocked Zip-Slip entry in external CT archive",
+					);
+					skippedSymlinkOrOversize += 1;
+					zipfile.readEntry();
+					return;
+				}
+				const unixMode = (entry.externalFileAttributes >>> 16) & 0o170000;
+				if (unixMode === 0o120000) {
+					skippedSymlinkOrOversize += 1;
+					zipfile.readEntry();
+					return;
+				}
+				const baseName = path.basename(entry.fileName);
 				if (isBlockedExecutableFile(baseName)) {
 					skippedExe += 1;
 					zipfile.readEntry();
@@ -317,28 +396,40 @@ async function readZipArchiveEntriesSafe(
 					}
 					const chunks: Buffer[] = [];
 					let bytes = 0;
+					let entrySettled = false;
+					const advanceEntry = () => {
+						if (entrySettled) return;
+						entrySettled = true;
+						zipfile.readEntry();
+					};
 					readStream.on("data", (chunk: Buffer) => {
+						if (entrySettled) return;
 						bytes += chunk.length;
-						if (bytes > MAX_ZIP_ENTRY_BYTES) {
+						if (
+							bytes > MAX_ZIP_ENTRY_BYTES ||
+							totalReadBytes + bytes > MAX_ZIP_TOTAL_BYTES
+						) {
 							readStream.destroy(new Error("ZIP_ENTRY_OVERFLOW"));
 							return;
 						}
 						chunks.push(chunk);
 					});
 					readStream.on("error", () => {
+						if (entrySettled) return;
 						skippedSymlinkOrOversize += 1;
-						zipfile.readEntry();
+						advanceEntry();
 					});
 					readStream.on("end", () => {
+						if (entrySettled) return;
 						totalReadBytes += bytes;
-						const buf = Buffer.concat(chunks);
+						const buf = Buffer.concat(chunks, bytes);
 						if (hasDicomPart10Magic(buf)) {
 							dicomBuffers.push({
 								entryName: `${zipPath}::${entry.fileName}`,
 								buffer: buf,
 							});
 						}
-						zipfile.readEntry();
+						advanceEntry();
 					});
 				});
 			});
@@ -352,7 +443,7 @@ export async function scanExternalCtMedia(
 	organizationId: string,
 	input: ExternalCtScanRequest,
 ): Promise<ExternalCtScanResult> {
-	const rootResolved = path.resolve(input.rootPath);
+	const rootResolved = validateExternalCtRootPath(input.rootPath);
 	const maxFiles = input.maxFiles ?? 1500;
 	const rootStat = await fs.lstat(rootResolved);
 	if (rootStat.isSymbolicLink()) {
@@ -466,6 +557,7 @@ export async function scanExternalCtMedia(
 						}
 					}
 				} catch (err) {
+					skippedArchiveEntriesCount += 1;
 					logger.warn(
 						{
 							fullPath,
@@ -494,7 +586,7 @@ export async function scanExternalCtMedia(
 
 			let buf: Buffer | null = null;
 			try {
-				buf = await fs.readFile(fullPath);
+				buf = await readBoundedHeaderPrefix(fullPath);
 			} catch (readErr) {
 				logger.debug(
 					{
@@ -529,10 +621,12 @@ export async function scanExternalCtMedia(
 				}
 			}
 		} else if (!isBlockedExecutableFile(path.basename(rootResolved))) {
-			const buf = await fs.readFile(rootResolved);
-			const tags = parseSliceHeaderTags(buf, path.basename(rootResolved));
-			if (tags) {
-				recordSlice(tags, rootResolved, buf.length);
+			if (rootStat.size >= 132 && rootStat.size <= MAX_SINGLE_DICOM_BYTES) {
+				const buf = await readBoundedHeaderPrefix(rootResolved);
+				const tags = parseSliceHeaderTags(buf, path.basename(rootResolved));
+				if (tags) {
+					recordSlice(tags, rootResolved, rootStat.size);
+				}
 			}
 		} else {
 			skippedExecutableFilesCount += 1;
@@ -626,6 +720,7 @@ export async function importExternalCtMedia(
 			if (!fsSync.existsSync(fileSpec)) continue;
 			const st = await fs.lstat(fileSpec);
 			if (st.isSymbolicLink() || !st.isFile()) continue;
+			if (st.size < 132 || st.size > MAX_SINGLE_DICOM_BYTES) continue;
 			const fileBuf = await fs.readFile(fileSpec);
 			if (hasDicomPart10Magic(fileBuf)) {
 				buffers.push(fileBuf);

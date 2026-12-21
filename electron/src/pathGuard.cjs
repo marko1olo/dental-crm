@@ -18,12 +18,43 @@ const PROTOCOL_ALLOWED_PARAM_NAMES = new Set(["viewer", "viewerId", "path", "stu
 
 const PROTOCOL_SCHEMES = new Set(["dental-dicom:", "dente-ct:"]);
 
+const BLOCKED_EXECUTABLE_NAMES = new Set(["autorun.inf", "desktop.ini", "thumbs.db"]);
+const BLOCKED_EXECUTABLE_EXTS = new Set([
+	".exe",
+	".dll",
+	".sys",
+	".drv",
+	".bat",
+	".cmd",
+	".ps1",
+	".psm1",
+	".vbs",
+	".vbe",
+	".js",
+	".jse",
+	".wsf",
+	".wsh",
+	".msi",
+	".msp",
+	".scr",
+	".com",
+	".cpl",
+	".hta",
+]);
+
 function isUrlEncodedTraversal(candidate) {
 	return /%(?:2e|2f|5c)/i.test(candidate);
 }
 
 function isUncOrDevicePath(candidate) {
-	return /^\\\\/.test(candidate);
+	return /^(?:\\\\|\/\/)/.test(candidate);
+}
+
+function isBlockedExecutableName(fileName) {
+	const base = path.basename(String(fileName || "")).toLowerCase();
+	if (!base) return false;
+	if (BLOCKED_EXECUTABLE_NAMES.has(base)) return true;
+	return BLOCKED_EXECUTABLE_EXTS.has(path.extname(base));
 }
 
 function containedWithin(rootResolved, targetResolved) {
@@ -44,6 +75,60 @@ function safeRealpath(p) {
 	}
 }
 
+function safeLstat(p) {
+	try {
+		return fs.lstatSync(p);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Resolves the realpath of the nearest existing ancestor so that a non-existent leaf
+ * placed inside a symlinked directory (e.g. `root/evil-link/new.dcm`) cannot bypass containment.
+ */
+function resolveNearestExistingRealpath(targetPath) {
+	let current = targetPath;
+	for (let depth = 0; depth < 64; depth += 1) {
+		const real = safeRealpath(current);
+		if (real) return real;
+		const parent = path.dirname(current);
+		if (!parent || parent === current) break;
+		current = parent;
+	}
+	return null;
+}
+
+/**
+ * Validates that a relative entry name (e.g., from a ZIP archive or fs.watch callback)
+ * cannot escape `rootDir` via Zip-Slip (`..`), null bytes, absolute paths, or drive prefixes.
+ */
+function validateEntryInsideRoot(rootDir, entryName) {
+	if (typeof entryName !== "string" || !entryName.trim()) {
+		return { allowed: false, reason: "empty_entry" };
+	}
+	if (entryName.includes("\0")) {
+		return { allowed: false, reason: "null_byte" };
+	}
+	if (isUncOrDevicePath(entryName)) {
+		return { allowed: false, reason: "unc_or_device_path" };
+	}
+	const normalizedSlashes = entryName.replace(/\\/g, "/");
+	if (
+		normalizedSlashes.startsWith("/") ||
+		/^[a-zA-Z]:/.test(normalizedSlashes) ||
+		normalizedSlashes.split("/").includes("..")
+	) {
+		return { allowed: false, reason: "zip_slip_traversal" };
+	}
+	const resolvedRoot = path.resolve(rootDir);
+	const resolvedTarget = path.resolve(resolvedRoot, entryName);
+	if (!containedWithin(foldCase(resolvedRoot), foldCase(resolvedTarget))) {
+		return { allowed: false, reason: "outside_root" };
+	}
+	return { allowed: true, resolvedPath: resolvedTarget };
+}
+
 /**
  * Verdict for a candidate study path against allowed roots.
  * Accepts already-URL-decoded values (URLSearchParams output). Returns
@@ -54,6 +139,9 @@ function isPathAllowed(candidatePath, allowedRoots) {
 		return { allowed: false, reason: "empty_path" };
 	}
 	const trimmed = candidatePath.trim();
+	if (trimmed.includes("\0")) {
+		return { allowed: false, reason: "null_byte" };
+	}
 	if (isUrlEncodedTraversal(trimmed)) {
 		return { allowed: false, reason: "url_encoded_traversal" };
 	}
@@ -68,15 +156,22 @@ function isPathAllowed(candidatePath, allowedRoots) {
 	}
 
 	const resolved = path.resolve(trimmed);
+	const candidateLstat = safeLstat(resolved);
 	for (const root of roots) {
 		const resolvedRoot = path.resolve(root.trim());
 		if (!containedWithin(foldCase(resolvedRoot), foldCase(resolved))) continue;
-		// Lexical containment is not enough: resolve symlinks so a link inside the
-		// root pointing outside is caught. Missing paths are re-checked later by the
-		// caller's existsSync, so a failed realpath only skips this extra check.
 		const realRoot = safeRealpath(resolvedRoot);
 		const realCandidate = safeRealpath(resolved);
-		if (realRoot && realCandidate && !containedWithin(foldCase(realRoot), foldCase(realCandidate))) continue;
+		if (candidateLstat && candidateLstat.isSymbolicLink()) {
+			if (!realRoot || !realCandidate || !containedWithin(foldCase(realRoot), foldCase(realCandidate))) {
+				continue;
+			}
+		} else if (realRoot) {
+			const nearestReal = realCandidate || resolveNearestExistingRealpath(resolved);
+			if (nearestReal && !containedWithin(foldCase(realRoot), foldCase(nearestReal))) {
+				continue;
+			}
+		}
 		return { allowed: true, resolvedPath: resolved };
 	}
 	return { allowed: false, reason: "outside_allowed_roots" };
@@ -129,8 +224,12 @@ function getAllowedStudyRoots(userDataDir) {
 }
 
 module.exports = {
+	BLOCKED_EXECUTABLE_NAMES,
+	BLOCKED_EXECUTABLE_EXTS,
 	PROTOCOL_ALLOWED_PARAM_NAMES,
 	getAllowedStudyRoots,
+	isBlockedExecutableName,
 	isPathAllowed,
 	parseProtocolViewerParams,
+	validateEntryInsideRoot,
 };

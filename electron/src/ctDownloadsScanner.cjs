@@ -6,6 +6,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const {
+	BLOCKED_EXECUTABLE_EXTS,
+	BLOCKED_EXECUTABLE_NAMES,
+	isBlockedExecutableName,
+	validateEntryInsideRoot,
+} = require("./pathGuard.cjs");
 
 const logger = createDesktopLogger("CtDownloadsScanner");
 
@@ -186,12 +192,16 @@ async function scanDownloadsForCt({
 
 		for (const entry of entries) {
 			if (Date.now() - startTime > scanTimeoutMs) break;
-			const fullPath = path.join(currentDir, entry.name);
+			if (entry.isSymbolicLink && entry.isSymbolicLink()) continue;
+			const containment = validateEntryInsideRoot(currentDir, entry.name);
+			if (!containment.allowed) continue;
+			const fullPath = containment.resolvedPath;
 			try {
-				const stats = await fs.promises.stat(fullPath);
+				const stats = await fs.promises.lstat(fullPath);
+				if (stats.isSymbolicLink()) continue;
 				const createdAtTime = Math.max(stats.birthtimeMs || 0, stats.mtimeMs || 0);
 
-				if (entry.isDirectory()) {
+				if (stats.isDirectory()) {
 					const isCtDirPattern = /кт|ct|cbct|picasso|пикассо|study|dicom|tomography|3d/i.test(entry.name);
 					if (createdAtTime >= cutoffTime && isCtDirPattern) {
 						let subEntries = [];
@@ -213,7 +223,8 @@ async function scanDownloadsForCt({
 						}
 					}
 					if (depth < maxDepth) await walkDir(fullPath, depth + 1);
-				} else if (entry.isFile() && createdAtTime >= cutoffTime) {
+				} else if (stats.isFile() && createdAtTime >= cutoffTime) {
+					if (isBlockedExecutableName(entry.name)) continue;
 					const isArchive = /\.(zip|7z|rar)$/i.test(entry.name);
 					const isDcm = /\.(dcm|dicom|ima)$/i.test(entry.name);
 					const isCtName = /кт|ct|cbct|picasso|пикассо|study|dicom|tomography|volume|3d/i.test(entry.name);
@@ -244,10 +255,8 @@ async function scanDownloadsForCt({
 	return results;
 }
 
-const EXTERNAL_BLOCKED_NAMES = new Set(["autorun.inf", "desktop.ini", "thumbs.db"]);
-const EXTERNAL_BLOCKED_EXTS = new Set([
-	".exe", ".dll", ".sys", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".msi", ".scr", ".com", ".hta",
-]);
+const EXTERNAL_BLOCKED_NAMES = BLOCKED_EXECUTABLE_NAMES;
+const EXTERNAL_BLOCKED_EXTS = BLOCKED_EXECUTABLE_EXTS;
 
 async function hasDicomMagicHeader(filePath) {
 	const fh = await fs.promises.open(filePath, "r");
@@ -314,7 +323,7 @@ async function scanExternalCtMediaDirectory(rootDir, options = {}) {
 				skippedExecutableFilesCount += 1;
 				continue;
 			}
-			if (lower.endsWith(".zip")) {
+			if (lower.endsWith(".zip") || lower.endsWith(".7z") || lower.endsWith(".rar")) {
 				archiveFiles.push({ path: fullPath, sizeBytes: st.size });
 				continue;
 			}

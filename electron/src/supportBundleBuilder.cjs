@@ -12,12 +12,15 @@ const DEFAULT_BUNDLE_FILENAME = "dente-diag.zip";
 const MAX_LOG_LINES = 500;
 const MAX_LOGS_BYTES = 1_200_000;
 
+const PEM_PRIVATE_KEY_RE =
+	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
 const JWT_RE = /\b(?:Bearer\s+)?eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/gi;
 const BEARER_OR_BASIC_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9\-_.~+/=]{8,}\b/gi;
 const DSN_PASSWORD_RE =
 	/((?:postgres(?:ql)?|mysql|redis|valkey|mongodb|amqps?|https?):\/\/[^:\s/@"']+:)([^@\s"']+)(@)/gi;
 const SECRET_KV_RE =
-	/\b(password|passwd|pwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authorization|auth_token_secret|clinic_encryption_key|sbp_webhook_secret|vault_kek_hex|pgpassword|database_url|dente_admin_secret|x-dente-admin-secret|x-api-key|signing_key|private_key)\s*[:=]\s*(?:"([^"]*)"|'([^']*)'|([^\s,;'"}\]]+))/gi;
+	/(["']?)(password|passwd|pwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authtoken|refreshtoken|access_token|pairingtoken|authorization|auth_token_secret|clinic_encryption_key|clinicencryptionkey|sbp_webhook_secret|vault_kek_hex|pgpassword|database_url|dente_admin_secret|x-dente-admin-secret|x-dente-agent-token|x-api-key|signing_key|private_key|gemini_api_key|openai_api_key)\1\s*[:=]\s*(?:"([^"]*)"|'([^']*)'|([^\s,;'"}\]]+))/gi;
+const API_KEY_PREFIX_RE = /\b(?:AIza[0-9A-Za-z_-]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,})\b/g;
 const CARD_PAN_RE = /(?<!\d)(?:\d{4}[ -]){3}\d{4}(?!\d)/g;
 const SNILS_RE = /(?<!\d)\d{3}[-\s_]?\d{3}[-\s_]?\d{3}[-\s_]?\d{2}(?!\d)/g;
 const PASSPORT_RE = /(?<!\d)\d{2}[\s_]?\d{2}[\s_]\d{6}(?!\d)/g;
@@ -40,10 +43,12 @@ const SENSITIVE_KEY_RE =
 
 function scrubSupportText(input) {
 	return String(input ?? "")
+		.replace(PEM_PRIVATE_KEY_RE, "[REDACTED_PRIVATE_KEY]")
 		.replace(JWT_RE, "[REDACTED_JWT]")
 		.replace(BEARER_OR_BASIC_RE, "$1 [REDACTED_TOKEN]")
 		.replace(DSN_PASSWORD_RE, "$1[REDACTED_SECRET]$3")
-		.replace(SECRET_KV_RE, "$1=[REDACTED_SECRET]")
+		.replace(SECRET_KV_RE, "$1$2$1=[REDACTED_SECRET]")
+		.replace(API_KEY_PREFIX_RE, "[REDACTED_API_KEY]")
 		.replace(EMAIL_RE, "[REDACTED_EMAIL]")
 		.replace(CARD_PAN_RE, "[REDACTED_CARD]")
 		.replace(PASSPORT_LABELED_RE, "$1 [REDACTED_PASSPORT]")

@@ -6,27 +6,33 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFile, spawn } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
+const { pipeline } = require("node:stream/promises");
+const yauzl = require("yauzl");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const ctScanner = require("./ctDownloadsScanner.cjs");
+const { isBlockedExecutableName, validateEntryInsideRoot } = require("./pathGuard.cjs");
 
 const logger = createDesktopLogger("CtViewerBridge");
 const cbctPopoutWindows = new Map();
+const MAX_EXTERNAL_ZIP_ENTRY_BYTES = 128 * 1024 * 1024;
+const MAX_EXTERNAL_ZIP_TOTAL_BYTES = 1024 * 1024 * 1024;
 
 function getWindowsDcmAssociation() {
 	if (process.platform !== "win32") return null;
 	try {
-		const { execSync } = require("node:child_process");
-		const assocOutput = execSync("assoc .dcm", {
+		const assocOutput = execFileSync("cmd.exe", ["/d", "/c", "assoc", ".dcm"], {
 			encoding: "utf8",
 			timeout: 300,
+			windowsHide: true,
 			stdio: ["pipe", "pipe", "ignore"],
 		}).trim();
 		const fileType = assocOutput.split("=")[1]?.trim();
-		if (fileType) {
-			const ftypeOutput = execSync(`ftype ${fileType}`, {
+		if (fileType && /^[A-Za-z0-9._-]+$/.test(fileType)) {
+			const ftypeOutput = execFileSync("cmd.exe", ["/d", "/c", "ftype", fileType], {
 				encoding: "utf8",
 				timeout: 300,
+				windowsHide: true,
 				stdio: ["pipe", "pipe", "ignore"],
 			}).trim();
 			const rawCmd = ftypeOutput.split("=")[1]?.trim();
@@ -98,34 +104,109 @@ async function detectInstalledCtViewers() {
 	return installed;
 }
 
+/**
+ * Streams a ZIP archive safely into an isolated temp folder using `yauzl` (0 `readFileSync`):
+ * - Rejects symlink archives, Zip-Slip (`..`, absolute paths, drive letters), and executable entries (`.exe/.bat/.ps1/.dll`).
+ * - Enforces strict per-entry (128 MiB) and total (1024 MiB) decompressed byte ceilings against Zip-Bombs.
+ */
 async function extractCtZipForExternalViewer(zipPath) {
+	if (typeof zipPath !== "string" || !zipPath.trim() || zipPath.includes("\0")) {
+		throw new Error("INVALID_CT_ZIP_PATH");
+	}
+	const resolvedZip = path.resolve(zipPath.trim());
+	const zipStat = await fs.promises.lstat(resolvedZip);
+	if (zipStat.isSymbolicLink() || !zipStat.isFile()) {
+		throw new Error("SYMLINK_OR_NON_FILE_ZIP_REJECTED");
+	}
+
 	const extractFolder = path.join(
 		os.tmpdir(),
 		"DenteCT",
 		`ct_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
 	);
-	fs.mkdirSync(extractFolder, { recursive: true });
+	await fs.promises.mkdir(extractFolder, { recursive: true });
 
-	await new Promise((resolve) => {
-		execFile("tar", ["-xf", zipPath, "-C", extractFolder], { timeout: 30000, windowsHide: true }, (tarErr) => {
-			if (!tarErr) return resolve();
-			logger.warn("tar extraction failed, falling back to Expand-Archive", { error: tarErr.message });
-			const escapedZip = zipPath.replace(/'/g, "''");
-			const escapedDest = extractFolder.replace(/'/g, "''");
-			execFile(
-				"powershell.exe",
-				[
-					"-NoProfile",
-					"-NonInteractive",
-					"-Command",
-					`Expand-Archive -LiteralPath '${escapedZip}' -DestinationPath '${escapedDest}' -Force`,
-				],
-				{ timeout: 45000, windowsHide: true },
-				(psErr) => {
-					if (psErr) logger.error("Failed to extract CT zip archive", { error: psErr.message });
-					resolve();
-				},
-			);
+	await new Promise((resolve, reject) => {
+		yauzl.open(resolvedZip, { lazyEntries: true }, (openErr, zipfile) => {
+			if (openErr || !zipfile) {
+				reject(openErr || new Error("FAILED_TO_OPEN_CT_ZIP"));
+				return;
+			}
+			let totalWritten = 0;
+			let finished = false;
+			const done = (err) => {
+				if (finished) return;
+				finished = true;
+				try {
+					zipfile.close();
+				} catch {
+					// Already closed by yauzl
+				}
+				if (err) reject(err);
+				else resolve();
+			};
+
+			zipfile.on("error", (zipErr) => {
+				const msg = zipErr instanceof Error ? zipErr.message : String(zipErr);
+				if (/invalid relative path|absolute path/i.test(msg)) {
+					done(new Error(`ZIP_SLIP_BLOCKED:${msg}`));
+					return;
+				}
+				done(zipErr);
+			});
+			zipfile.on("end", () => done(null));
+			zipfile.on("entry", (entry) => {
+				if (finished) return;
+				const entryName = String(entry.fileName || "");
+				if (entryName.endsWith("/") || entryName.endsWith("\\")) {
+					zipfile.readEntry();
+					return;
+				}
+				const containment = validateEntryInsideRoot(extractFolder, entryName);
+				if (!containment.allowed) {
+					logger.warn("Blocked Zip-Slip entry in CT archive", {
+						entryName,
+						reason: containment.reason,
+					});
+					done(new Error(`ZIP_SLIP_BLOCKED:${containment.reason}`));
+					return;
+				}
+				if (isBlockedExecutableName(entryName)) {
+					logger.debug("Skipped executable payload inside CT archive", { entryName });
+					zipfile.readEntry();
+					return;
+				}
+				if (
+					entry.uncompressedSize > MAX_EXTERNAL_ZIP_ENTRY_BYTES ||
+					totalWritten + entry.uncompressedSize > MAX_EXTERNAL_ZIP_TOTAL_BYTES
+				) {
+					done(new Error("ZIP_BOMB_LIMIT_EXCEEDED"));
+					return;
+				}
+
+				zipfile.openReadStream(entry, async (streamErr, readStream) => {
+					if (streamErr || !readStream) {
+						done(streamErr || new Error("ZIP_STREAM_OPEN_FAILED"));
+						return;
+					}
+					try {
+						await fs.promises.mkdir(path.dirname(containment.resolvedPath), { recursive: true });
+						let entryBytes = 0;
+						readStream.on("data", (chunk) => {
+							entryBytes += chunk.length;
+							totalWritten += chunk.length;
+							if (entryBytes > MAX_EXTERNAL_ZIP_ENTRY_BYTES || totalWritten > MAX_EXTERNAL_ZIP_TOTAL_BYTES) {
+								readStream.destroy(new Error("ZIP_BOMB_LIMIT_EXCEEDED"));
+							}
+						});
+						await pipeline(readStream, fs.createWriteStream(containment.resolvedPath, { mode: 0o600 }));
+						zipfile.readEntry();
+					} catch (pipeErr) {
+						done(pipeErr);
+					}
+				});
+			});
+			zipfile.readEntry();
 		});
 	});
 
@@ -252,6 +333,7 @@ async function launchExternalCtViewer({ viewerId, exePath, studyPath, getLoopbac
 			cwd: path.dirname(targetExe),
 			detached: true,
 			stdio: "ignore",
+			shell: false,
 			windowsHide: false,
 		});
 		child.unref();

@@ -3,7 +3,7 @@
  * распаковки, проверка Part 10 сигнатуры и безопасная авто-распаковка в кэш.
  */
 
-import { open, mkdir, stat, writeFile, copyFile, chmod } from "node:fs/promises";
+import { open, mkdir, lstat, writeFile, copyFile, chmod } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -25,6 +25,13 @@ import {
 } from "../dicomIngestMetadataParser.js";
 
 const logger = createApiLogger("dicomArchiveInspector");
+
+function isUnsafeArchiveEntryName(entryName: string): boolean {
+	if (!entryName || entryName.includes("\0")) return true;
+	if (/^[\\/]/.test(entryName) || /^[a-zA-Z]:/.test(entryName)) return true;
+	const segments = entryName.split(/[\\/]+/);
+	return segments.includes("..");
+}
 import {
 	ZIP_EOCD_SEARCH_WINDOW,
 	ZIP_MAX_HEADER_PREFIX,
@@ -123,9 +130,14 @@ export async function inspectZipForDicom(
 ): Promise<DicomArchiveInspectionResult> {
 	let stats;
 	try {
-		stats = await stat(filePath);
+		stats = await lstat(filePath);
 	} catch (err: unknown) {
 		logger.debug({ err: safeLogError(err), filePath }, "ZIP archive stat failed");
+		return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: 0, dicomFileNames: [], confidence: 0 };
+	}
+
+	if (stats.isSymbolicLink() || !stats.isFile()) {
+		logger.warn({ filePath }, "Rejected symlink or non-file ZIP archive during inspection");
 		return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: 0, dicomFileNames: [], confidence: 0 };
 	}
 
@@ -200,8 +212,9 @@ export async function inspectZipForDicom(
 			cursor = nameEnd + extraLen + commLen;
 		}
 
-		// 3. Фильтруем кандидатов в DICOM файлы с тотальным исключением мусора и сторонних ридеров
+		// 3. Фильтруем кандидатов в DICOM файлы с тотальным исключением мусора, Zip-Slip и сторонних ридеров
 		const nonJunkEntries = entries.filter((e) => {
+			if (isUnsafeArchiveEntryName(e.name)) return false;
 			const lower = e.name.toLowerCase();
 			const ext = path.extname(lower);
 			if (JUNK_VIEWER_EXTENSIONS.has(ext)) return false;
@@ -303,9 +316,13 @@ export async function unpackZipArchive(
 	errorsCollector?: string[],
 ): Promise<string[]> {
 	const extractedPaths: string[] = [];
+	const stats = await lstat(zipPath);
+	if (stats.isSymbolicLink() || !stats.isFile()) {
+		errorsCollector?.push(`Отклонён символический/недопустимый ZIP-архив: ${zipPath}`);
+		return extractedPaths;
+	}
 	await mkdir(destinationDir, { recursive: true });
 
-	const stats = await stat(zipPath);
 	const fileHandle = await open(zipPath, "r");
 
 	try {
@@ -361,9 +378,12 @@ export async function unpackZipArchive(
 			cursor = nameEnd + extraLen + commLen;
 			entryIndex++;
 
-			// Пропускаем папки
+			// Пропускаем папки и небезопасные Zip-Slip / абсолютные пути
 			if (entryName.endsWith("/") || entryName.endsWith("\\")) continue;
-			if (entryName.includes("..") || entryName.includes("\0")) continue;
+			if (isUnsafeArchiveEntryName(entryName)) {
+				logger.warn({ zipPath, entryName }, "Blocked unsafe ZIP entry path during unpack");
+				continue;
+			}
 
 			// Тотальная фильтрация сторонних просмотрщиков (Zero-Viewer Bleed)
 			const lowerEntry = entryName.toLowerCase();

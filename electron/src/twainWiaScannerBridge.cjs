@@ -6,6 +6,7 @@
  * and streams detected radiograph files without hardcoded phantom sensors.
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -17,6 +18,11 @@ const {
 	detectInstalledDentalHardware,
 	parseHotFolderFilenameMetadata,
 } = require("./dentalHardwareCatalog.cjs");
+const {
+	isBlockedExecutableName,
+	isPathAllowed,
+	validateEntryInsideRoot,
+} = require("./pathGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("TwainWiaScannerBridge");
@@ -25,6 +31,201 @@ const activeWatchers = new Map();
 const MAX_ACTIVE_WATCHERS = 32;
 const MAX_HANDLED_FILES_PER_WATCHER = 256;
 const MAX_HOTFOLDER_READ_BYTES = 16 * 1024 * 1024;
+const DEFAULT_STABILITY_INTERVAL_MS = 400;
+const DEFAULT_REQUIRED_STABLE_PASSES = 2;
+const MAX_STABILITY_ATTEMPTS = 40;
+const SUPPORTED_WATCH_EXTENSIONS = new Set([
+	".dcm",
+	".dicom",
+	".ima",
+	".stl",
+	".ply",
+	".obj",
+	".pdf",
+	".tif",
+	".tiff",
+	".jpg",
+	".jpeg",
+	".png",
+	".bmp",
+	".webp",
+	".zip",
+	".7z",
+	".rar",
+]);
+
+function computeStreamingFileSha256(filePath) {
+	return new Promise((resolve, reject) => {
+		const hash = crypto.createHash("sha256");
+		const rs = fs.createReadStream(filePath, { highWaterMark: 64 * 1024 });
+		rs.on("data", (chunk) => hash.update(chunk));
+		rs.on("error", reject);
+		rs.on("end", () => resolve(hash.digest("hex")));
+	});
+}
+
+async function probeFileUnlocked(filePath) {
+	const handle = await fs.promises.open(filePath, "r");
+	try {
+		await handle.stat();
+		return true;
+	} finally {
+		await handle.close();
+	}
+}
+
+function unrefDelay(ms) {
+	return new Promise((resolve) => {
+		const t = setTimeout(resolve, Math.max(1, ms));
+		if (typeof t.unref === "function") t.unref();
+	});
+}
+
+/**
+ * 08P / MANDATE §4 HotFolder Gate:
+ * 1. Rejects Zip-Slip (`..`, absolute paths, null bytes, UNC) via `pathGuard`.
+ * 2. Rejects executables (`.exe/.bat/.cmd/.ps1/.dll/...`) with `EXECUTABLE_BLOCKED`.
+ * 3. Rejects symlinks (`lstat`) and realpath escapes (`SYMLINK_REJECTED`).
+ * 4. Enforces 2-pass stability (`400ms × 2` on `(size, mtimeMs)` + `fs.open` lock check).
+ * 5. Computes streaming SHA-256 (0 `readFileSync`) for deterministic deduplication.
+ */
+async function inspectAndStabilizeWatchFile(rootDir, entryName, options = {}) {
+	const resolvedRoot = path.resolve(String(rootDir || ""));
+	const entryCheck = validateEntryInsideRoot(resolvedRoot, String(entryName || ""));
+	if (!entryCheck.allowed) {
+		return {
+			accepted: false,
+			code: "PATH_TRAVERSAL_REJECTED",
+			reason: entryCheck.reason,
+		};
+	}
+
+	if (isBlockedExecutableName(entryName)) {
+		return {
+			accepted: false,
+			code: "EXECUTABLE_BLOCKED",
+			reason: `Blocked executable file in Watch Folder: ${path.basename(entryName)}`,
+		};
+	}
+
+	const ext = path.extname(entryName).toLowerCase();
+	if (!SUPPORTED_WATCH_EXTENSIONS.has(ext)) {
+		return {
+			accepted: false,
+			code: "UNSUPPORTED_EXTENSION",
+			reason: `Unsupported Watch Folder extension: ${ext || "(none)"}`,
+		};
+	}
+
+	const fullPath = entryCheck.resolvedPath;
+	let initialLstat;
+	try {
+		initialLstat = await fs.promises.lstat(fullPath);
+	} catch (err) {
+		return {
+			accepted: false,
+			code: "FILE_INACCESSIBLE",
+			reason: err instanceof Error ? err.message : String(err),
+		};
+	}
+
+	if (initialLstat.isSymbolicLink()) {
+		return {
+			accepted: false,
+			code: "SYMLINK_REJECTED",
+			reason: "Symbolic links are forbidden inside Watch Folder",
+		};
+	}
+	if (!initialLstat.isFile()) {
+		return {
+			accepted: false,
+			code: "NOT_A_REGULAR_FILE",
+			reason: "Target entry is not a regular file",
+		};
+	}
+
+	const pathVerdict = isPathAllowed(fullPath, [resolvedRoot]);
+	if (!pathVerdict.allowed) {
+		return {
+			accepted: false,
+			code: "SYMLINK_REJECTED",
+			reason: pathVerdict.reason,
+		};
+	}
+
+	const stabilityIntervalMs = Math.max(10, Number(options.stabilityIntervalMs) || DEFAULT_STABILITY_INTERVAL_MS);
+	const requiredPasses = Math.max(2, Number(options.requiredStablePasses) || DEFAULT_REQUIRED_STABLE_PASSES);
+	const maxAttempts = Math.max(requiredPasses + 1, Number(options.maxAttempts) || MAX_STABILITY_ATTEMPTS);
+
+	let prevSize = initialLstat.size;
+	let prevMtimeMs = Math.trunc(initialLstat.mtimeMs);
+	let stablePasses = 0;
+
+	for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+		if (options.isCancelled?.()) {
+			return { accepted: false, code: "WATCHER_CLOSED", reason: "Watcher closed during stability probe" };
+		}
+		await unrefDelay(stabilityIntervalMs);
+		if (options.isCancelled?.()) {
+			return { accepted: false, code: "WATCHER_CLOSED", reason: "Watcher closed during stability probe" };
+		}
+
+		let cur;
+		try {
+			cur = await fs.promises.lstat(fullPath);
+		} catch (err) {
+			return {
+				accepted: false,
+				code: "FILE_DISAPPEARED",
+				reason: err instanceof Error ? err.message : String(err),
+			};
+		}
+		if (cur.isSymbolicLink() || !cur.isFile()) {
+			return { accepted: false, code: "SYMLINK_REJECTED", reason: "Entry changed to symlink or non-file" };
+		}
+
+		const curMtimeMs = Math.trunc(cur.mtimeMs);
+		if (cur.size > 0 && cur.size === prevSize && curMtimeMs === prevMtimeMs) {
+			try {
+				await probeFileUnlocked(fullPath);
+				stablePasses += 1;
+				if (stablePasses >= requiredPasses) {
+					const sha256 = await computeStreamingFileSha256(fullPath);
+					return {
+						accepted: true,
+						code: "STABLE_READY",
+						filePath: fullPath,
+						fileName: path.basename(fullPath),
+						ext,
+						sizeBytes: cur.size,
+						mtimeMs: cur.mtimeMs,
+						sha256,
+					};
+				}
+			} catch (lockErr) {
+				const errCode = lockErr && typeof lockErr === "object" ? lockErr.code : undefined;
+				if (errCode !== "EBUSY" && errCode !== "EACCES" && errCode !== "EPERM") {
+					return {
+						accepted: false,
+						code: "FILE_LOCK_PROBE_ERROR",
+						reason: lockErr instanceof Error ? lockErr.message : String(lockErr),
+					};
+				}
+				stablePasses = 0;
+			}
+		} else {
+			prevSize = cur.size;
+			prevMtimeMs = curMtimeMs;
+			stablePasses = 0;
+		}
+	}
+
+	return {
+		accepted: false,
+		code: "FILE_UNSTABLE_TIMEOUT",
+		reason: `File did not stabilize after ${maxAttempts} checks (${stabilityIntervalMs}ms interval)`,
+	};
+}
 
 async function scanTwainDataSources(twainDirs = ["C:\\Windows\\twain_32", "C:\\Windows\\twain_64"]) {
 	const sources = [];
@@ -321,7 +522,10 @@ async function acquireTwainImage(deviceId, options = {}, deps = {}) {
 				.filter((f) => /\.(dcm|dicom|tif|tiff|png|jpg|jpeg)$/i.test(f));
 			if (files.length > 0) {
 				const latestFile = path.join(validation.path, files[files.length - 1]);
-				const stat = await fs.promises.stat(latestFile);
+				const stat = await fs.promises.lstat(latestFile);
+				if (stat.isSymbolicLink() || !stat.isFile()) {
+					continue;
+				}
 				if (stat.size > MAX_HOTFOLDER_READ_BYTES) {
 					return {
 						success: false,
@@ -360,19 +564,29 @@ async function acquireTwainImage(deviceId, options = {}, deps = {}) {
 	};
 }
 
-function setupDicomFolderWatch(folderPath, callbackId, getMainWindow) {
+function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = {}) {
 	if (!folderPath || typeof folderPath !== "string") {
 		return { success: false, error: "Не указана папка для мониторинга" };
 	}
-	if (!fs.existsSync(folderPath)) {
+	const resolvedFolder = path.resolve(folderPath.trim());
+	if (!fs.existsSync(resolvedFolder)) {
 		try {
-			fs.mkdirSync(folderPath, { recursive: true });
+			fs.mkdirSync(resolvedFolder, { recursive: true });
 		} catch (err) {
 			return { success: false, error: `Не удалось создать папку: ${err instanceof Error ? err.message : String(err)}` };
 		}
+	} else {
+		try {
+			const folderLstat = fs.lstatSync(resolvedFolder);
+			if (folderLstat.isSymbolicLink() || !folderLstat.isDirectory()) {
+				return { success: false, error: "Целевая папка мониторинга не может быть символической ссылкой" };
+			}
+		} catch (err) {
+			return { success: false, error: `Недоступная папка мониторинга: ${err instanceof Error ? err.message : String(err)}` };
+		}
 	}
 
-	if (activeWatchers.has(folderPath)) {
+	if (activeWatchers.has(resolvedFolder)) {
 		return { success: true };
 	}
 	if (activeWatchers.size >= MAX_ACTIVE_WATCHERS) {
@@ -381,68 +595,117 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow) {
 	}
 
 	try {
-		const handledFiles = new Map();
-		const watcher = fs.watch(folderPath, (_eventType, fileName) => {
-			if (!fileName) return;
-			const ext = path.extname(fileName).toLowerCase();
-			const isSupportedFile = [
-				".dcm", ".dicom", ".ima", ".stl", ".ply", ".obj",
-				".pdf", ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".bmp", ".webp",
-			].includes(ext);
-			if (!isSupportedFile) return;
+		const handledHashes = new Map();
+		const inFlightPaths = new Set();
+		const pendingTimers = new Map();
+		let closed = false;
 
-			const fullPath = path.join(folderPath, fileName);
-			const now = Date.now();
-			const prevHandled = handledFiles.get(fullPath);
-			if (prevHandled && now - prevHandled < 5000) return;
+		const stabilityIntervalMs = Number(options.stabilityIntervalMs) || DEFAULT_STABILITY_INTERVAL_MS;
+		const requiredStablePasses = Number(options.requiredStablePasses) || DEFAULT_REQUIRED_STABLE_PASSES;
+		const maxAttempts = Number(options.maxAttempts) || MAX_STABILITY_ATTEMPTS;
 
-			const debounceTimer = setTimeout(async () => {
+		const watcher = fs.watch(resolvedFolder, (_eventType, fileName) => {
+			if (!fileName || closed) return;
+			const rawName = String(fileName);
+			const entryCheck = validateEntryInsideRoot(resolvedFolder, rawName);
+			if (!entryCheck.allowed) {
+				if (typeof options.onRejected === "function") {
+					options.onRejected({ fileName: rawName, code: "PATH_TRAVERSAL_REJECTED", reason: entryCheck.reason });
+				}
+				return;
+			}
+			if (isBlockedExecutableName(rawName)) {
+				if (typeof options.onRejected === "function") {
+					options.onRejected({ fileName: rawName, code: "EXECUTABLE_BLOCKED", reason: "Executable blocked" });
+				}
+				return;
+			}
+			const ext = path.extname(rawName).toLowerCase();
+			if (!SUPPORTED_WATCH_EXTENSIONS.has(ext)) return;
+
+			const fullPath = entryCheck.resolvedPath;
+			if (inFlightPaths.has(fullPath)) return;
+
+			const prevTimer = pendingTimers.get(fullPath);
+			if (prevTimer) {
+				clearTimeout(prevTimer);
+				pendingTimers.delete(fullPath);
+			}
+
+			const triggerTimer = setTimeout(async () => {
+				pendingTimers.delete(fullPath);
+				if (closed || inFlightPaths.has(fullPath)) return;
+				inFlightPaths.add(fullPath);
 				try {
-					if (!fs.existsSync(fullPath)) return;
-					const stats = await fs.promises.stat(fullPath);
-					if (stats.size === 0) return;
-
-					if (handledFiles.size >= MAX_HANDLED_FILES_PER_WATCHER) {
-						const oldest = handledFiles.keys().next().value;
-						if (oldest) handledFiles.delete(oldest);
+					const inspection = await inspectAndStabilizeWatchFile(resolvedFolder, rawName, {
+						stabilityIntervalMs,
+						requiredStablePasses,
+						maxAttempts,
+						isCancelled: () => closed,
+					});
+					if (!inspection.accepted) {
+						if (typeof options.onRejected === "function") {
+							options.onRejected({ fileName: rawName, code: inspection.code, reason: inspection.reason });
+						}
+						return;
 					}
-					handledFiles.set(fullPath, Date.now());
 
-					const meta = parseHotFolderFilenameMetadata(fileName, fullPath);
+					if (handledHashes.has(inspection.sha256)) {
+						if (typeof options.onDuplicate === "function") {
+							options.onDuplicate({ filePath: inspection.filePath, sha256: inspection.sha256 });
+						}
+						return;
+					}
+					if (handledHashes.size >= MAX_HANDLED_FILES_PER_WATCHER) {
+						const oldestHash = handledHashes.keys().next().value;
+						if (oldestHash) handledHashes.delete(oldestHash);
+					}
+					handledHashes.set(inspection.sha256, {
+						filePath: inspection.filePath,
+						detectedAtMs: Date.now(),
+					});
+
+					const meta = parseHotFolderFilenameMetadata(rawName, fullPath);
 					const { toothCode, patientId, vendor, modality, fileCategory, photoProtocolSlot } = meta;
 					let thumbnailDataUri = null;
 					let previewStatus = "preview_unavailable";
 					const isStandardImage = [".jpg", ".jpeg", ".png", ".bmp", ".webp"].includes(ext);
 
-					if (isStandardImage && stats.size <= 4 * 1024 * 1024) {
+					if (isStandardImage && inspection.sizeBytes <= 4 * 1024 * 1024) {
 						const imgBuf = await fs.promises.readFile(fullPath);
 						const mime = ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : `image/${ext.slice(1)}`;
 						thumbnailDataUri = `data:${mime};base64,${imgBuf.toString("base64")}`;
 						previewStatus = "ready";
-					} else if ((ext === ".dcm" || ext === ".dicom" || ext === ".ima") && stats.size <= 4 * 1024 * 1024) {
+					} else if ((ext === ".dcm" || ext === ".dicom" || ext === ".ima") && inspection.sizeBytes <= 4 * 1024 * 1024) {
 						const dcmBuf = await fs.promises.readFile(fullPath);
 						thumbnailDataUri = `data:application/dicom;base64,${dcmBuf.toString("base64")}`;
 						previewStatus = "raw_dicom_buffer";
-					} else if (stats.size > 4 * 1024 * 1024) {
+					} else if (inspection.sizeBytes > 4 * 1024 * 1024 || ext === ".zip" || ext === ".7z" || ext === ".rar") {
 						previewStatus = "requires_streaming_decode";
+					}
+
+					const basePayload = {
+						callbackId,
+						filePath: fullPath,
+						fileName: rawName,
+						fileSize: inspection.sizeBytes,
+						sha256: inspection.sha256,
+						toothCode,
+						patientId,
+						vendor,
+						modality,
+						detectedAt: new Date().toISOString(),
+						thumbnailDataUri,
+						previewStatus,
+						hasRawData: Boolean(thumbnailDataUri),
+					};
+
+					if (typeof options.onDetected === "function") {
+						options.onDetected({ ...basePayload, fileCategory, photoProtocolSlot });
 					}
 
 					const mainWindow = typeof getMainWindow === "function" ? getMainWindow() : null;
 					if (mainWindow && !mainWindow.isDestroyed()) {
-						const basePayload = {
-							callbackId,
-							filePath: fullPath,
-							fileName,
-							fileSize: stats.size,
-							toothCode,
-							patientId,
-							vendor,
-							modality,
-							detectedAt: new Date().toISOString(),
-							thumbnailDataUri,
-							previewStatus,
-							hasRawData: Boolean(thumbnailDataUri),
-						};
 						mainWindow.webContents.send("dente:dicom-file-detected", basePayload);
 						mainWindow.webContents.send("dente:hardware-file-detected", {
 							...basePayload,
@@ -455,12 +718,25 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow) {
 						fullPath,
 						error: err instanceof Error ? err.message : String(err),
 					});
+				} finally {
+					inFlightPaths.delete(fullPath);
 				}
-			}, 300);
-			if (typeof debounceTimer.unref === "function") debounceTimer.unref();
+			}, Math.min(100, stabilityIntervalMs));
+			if (typeof triggerTimer.unref === "function") triggerTimer.unref();
+			pendingTimers.set(fullPath, triggerTimer);
 		});
 
-		activeWatchers.set(folderPath, watcher);
+		activeWatchers.set(resolvedFolder, {
+			watcher,
+			pendingTimers,
+			markClosed: () => {
+				closed = true;
+				for (const timer of pendingTimers.values()) {
+					clearTimeout(timer);
+				}
+				pendingTimers.clear();
+			},
+		});
 		return { success: true };
 	} catch (err) {
 		return { success: false, error: `Ошибка мониторинга папки: ${err instanceof Error ? err.message : String(err)}` };
@@ -468,22 +744,26 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow) {
 }
 
 function unwatchDicomFolder(folderPath) {
-	const watcher = activeWatchers.get(folderPath);
-	if (watcher) {
+	const resolvedFolder = typeof folderPath === "string" && folderPath.trim() ? path.resolve(folderPath.trim()) : folderPath;
+	const entry = activeWatchers.get(resolvedFolder) || activeWatchers.get(folderPath);
+	if (entry) {
+		entry.markClosed();
 		try {
-			watcher.close();
+			entry.watcher.close();
 		} catch (err) {
-			logger.warn("Error closing directory watcher", { folderPath, error: err instanceof Error ? err.message : String(err) });
+			logger.warn("Error closing directory watcher", { folderPath: resolvedFolder, error: err instanceof Error ? err.message : String(err) });
 		}
+		activeWatchers.delete(resolvedFolder);
 		activeWatchers.delete(folderPath);
 	}
 	return { success: true };
 }
 
 function closeAllWatchers() {
-	for (const [folderPath, watcher] of activeWatchers.entries()) {
+	for (const [folderPath, entry] of activeWatchers.entries()) {
+		entry.markClosed();
 		try {
-			watcher.close();
+			entry.watcher.close();
 		} catch (err) {
 			logger.warn("Error closing directory watcher on shutdown", {
 				folderPath,
@@ -510,6 +790,10 @@ function setupAutoHardwareWatchers(_win, getMainWindow) {
 }
 
 module.exports = {
+	DEFAULT_STABILITY_INTERVAL_MS,
+	DEFAULT_REQUIRED_STABLE_PASSES,
+	computeStreamingFileSha256,
+	inspectAndStabilizeWatchFile,
 	scanTwainDataSources,
 	queryWiaDevices,
 	validateHotFolderPath,

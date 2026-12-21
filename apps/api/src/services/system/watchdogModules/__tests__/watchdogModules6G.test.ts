@@ -174,6 +174,39 @@ describe("watchdogModules 6G: pure evaluations, AbortSignal timeouts & PG18 unde
 			});
 			assert.equal(abortedDisk.status, "warning");
 			assert.ok(abortedDisk.lastError?.includes("aborted"));
+
+			const neverSettlingQueueDb = {
+				execute: () => new Promise(() => {}),
+			};
+			const timedOutQueues = await ServerHealthWatchdog.collectQueueMetrics({
+				customDb: neverSettlingQueueDb,
+				timeoutMs: 25,
+			});
+			assert.equal(timedOutQueues.status, "warning");
+			assert.ok(timedOutQueues.lastError?.includes("timeout after 25ms"));
+
+			const abortedQueues = await ServerHealthWatchdog.collectQueueMetrics({
+				customDb: neverSettlingQueueDb,
+				timeoutMs: 5000,
+				signal: controller.signal,
+			});
+			assert.equal(abortedQueues.status, "warning");
+			assert.ok(abortedQueues.lastError?.includes("aborted"));
+
+			const deadDbSnapshot = await ServerHealthWatchdog.getSystemMetrics({
+				customPool: neverSettlingPool,
+				checkDbPing: true,
+				dbPingTimeoutMs: 25,
+				customStatfs: async () => ({
+					bsize: 4096,
+					blocks: 1_000_000,
+					bfree: 900_000,
+					bavail: 900_000,
+				}),
+			});
+			assert.equal(deadDbSnapshot.database.isResponsive, false);
+			assert.equal(deadDbSnapshot.queues.status, "warning");
+			assert.ok(deadDbSnapshot.queues.lastError?.includes("PostgreSQL не отвечает"));
 		} finally {
 			if (keepAliveTimer !== undefined) {
 				clearTimeout(keepAliveTimer);

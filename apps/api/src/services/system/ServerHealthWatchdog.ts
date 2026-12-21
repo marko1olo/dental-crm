@@ -116,6 +116,8 @@ export class ServerHealthWatchdog {
 
 	public static async collectQueueMetrics(options?: {
 		customDb?: WatchdogQueueDbLike | undefined;
+		timeoutMs?: number | undefined;
+		signal?: AbortSignal | undefined;
 	}): Promise<QueueMetrics> {
 		return collectQueueMetricsFromDb(options);
 	}

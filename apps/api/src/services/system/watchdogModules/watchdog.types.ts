@@ -71,7 +71,11 @@ export interface WatchdogLegacyQueueSelectDb {
 	};
 }
 
-export type WatchdogQueueDbLike = typeof db | WatchdogLegacyQueueSelectDb;
+export interface WatchdogExecuteQueueDb {
+	execute: (query: ReturnType<typeof sql>) => Promise<unknown>;
+}
+
+export type WatchdogQueueDbLike = typeof db | WatchdogLegacyQueueSelectDb | WatchdogExecuteQueueDb;
 
 export function hasExecuteMethod(
 	candidate: unknown,

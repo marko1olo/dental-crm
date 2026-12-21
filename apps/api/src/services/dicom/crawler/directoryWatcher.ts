@@ -3,16 +3,61 @@
  * рекурсивный поиск исследований и мониторинг горячих папок (fs.watch) с debouncing.
  */
 
-import { existsSync, statSync, readdirSync, watch, type FSWatcher } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync, lstatSync, statSync, readdirSync, watch, type FSWatcher } from "node:fs";
+import { lstat, open, readdir } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { BoundedStringSet, BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { DEBOUNCE_FILE_STABILIZE_MS, JUNK_VIEWER_PATH_REGEX } from "./types.js";
 
 const logger = createApiLogger("dicomDirectoryWatcher");
 const MAX_HOT_FILE_STABILITY_RETRIES = 40;
+const DEFAULT_HOT_STABILITY_INTERVAL_MS = 400;
+const DEFAULT_HOT_REQUIRED_STABLE_PASSES = 2;
+
+const HOT_BLOCKED_EXECUTABLE_NAMES = new Set(["autorun.inf", "desktop.ini", "thumbs.db"]);
+const HOT_BLOCKED_EXECUTABLE_EXTS = new Set([
+	".exe", ".dll", ".sys", ".drv", ".bat", ".cmd", ".ps1", ".psm1",
+	".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp",
+	".scr", ".com", ".cpl", ".hta",
+]);
+
+function isHotBlockedExecutable(fileName: string): boolean {
+	const lower = fileName.toLowerCase();
+	if (HOT_BLOCKED_EXECUTABLE_NAMES.has(lower)) return true;
+	return HOT_BLOCKED_EXECUTABLE_EXTS.has(path.extname(lower));
+}
+
+export function validateHotFolderCandidatePath(
+	rootDir: string,
+	candidatePath: string,
+): { ok: true; resolvedPath: string } | { ok: false; code: "PATH_TRAVERSAL_REJECTED" | "EXECUTABLE_BLOCKED" } {
+	if (!candidatePath || candidatePath.includes("\0")) {
+		return { ok: false, code: "PATH_TRAVERSAL_REJECTED" };
+	}
+	const resolvedRoot = path.resolve(rootDir);
+	const resolvedCandidate = path.resolve(resolvedRoot, candidatePath);
+	const rel = path.relative(resolvedRoot, resolvedCandidate);
+	if (!rel || rel === "." || rel.startsWith("..") || path.isAbsolute(rel)) {
+		return { ok: false, code: "PATH_TRAVERSAL_REJECTED" };
+	}
+	if (isHotBlockedExecutable(path.basename(resolvedCandidate))) {
+		return { ok: false, code: "EXECUTABLE_BLOCKED" };
+	}
+	return { ok: true, resolvedPath: resolvedCandidate };
+}
+
+async function computeHotFileSha256Stream(filePath: string): Promise<string> {
+	return new Promise<string>((resolve, reject) => {
+		const hash = createHash("sha256");
+		const rs = createReadStream(filePath, { highWaterMark: 64 * 1024 });
+		rs.on("data", (chunk) => hash.update(chunk));
+		rs.on("error", reject);
+		rs.on("end", () => resolve(hash.digest("hex")));
+	});
+}
 
 /**
  * Получение путей сканирования на macOS (системные папки, OsiriX, Horos, внешние тома /Volumes)
@@ -190,6 +235,7 @@ export async function findArchivesAndFolders(
 	let hasDicomInCurrent = false;
 
 	for (const entry of entries) {
+		if (entry.isSymbolicLink()) continue;
 		if (entry.isFile()) {
 			const ext = path.extname(entry.name).toLowerCase();
 			if (ext === ".zip") {
@@ -234,12 +280,25 @@ export async function findArchivesAndFolders(
 
 export type HotFileHandler = (targetPath: string) => Promise<void>;
 
+export interface HotFolderWatchOptions {
+	readonly stabilityIntervalMs?: number | undefined;
+	readonly requiredStablePasses?: number | undefined;
+	readonly maxStabilityRetries?: number | undefined;
+	readonly deduplicateBySha256?: boolean | undefined;
+}
+
 /**
- * Контроллер для наблюдения за каталогами (fs.watch) с защитой от множественных событий
+ * Контроллер для наблюдения за каталогами (fs.watch) с защитой от множественных событий,
+ * Zip-Slip/symlink/executable атак, 2-проходной стабилизацией (400ms × 2 + fs.open) и SHA-256 дедупликацией.
  */
 export class HotFolderWatchController {
 	private watchers: FSWatcher[] = [];
 	private closed = false;
+	private readonly stabilityIntervalMs: number;
+	private readonly requiredStablePasses: number;
+	private readonly maxStabilityRetries: number;
+	private readonly deduplicateBySha256: boolean;
+	private readonly handledContentHashes = new BoundedStringSet(10_000);
 	private pendingFileChecks = new BoundedTtlMap<string, NodeJS.Timeout>({
 		maxEntries: 2000,
 		ttlMs: 10 * 60_000,
@@ -247,6 +306,22 @@ export class HotFolderWatchController {
 			clearTimeout(timer);
 		},
 	});
+
+	constructor(options?: HotFolderWatchOptions) {
+		this.stabilityIntervalMs = Math.max(
+			10,
+			options?.stabilityIntervalMs ?? DEFAULT_HOT_STABILITY_INTERVAL_MS,
+		);
+		this.requiredStablePasses = Math.max(
+			1,
+			options?.requiredStablePasses ?? DEFAULT_HOT_REQUIRED_STABLE_PASSES,
+		);
+		this.maxStabilityRetries = Math.max(
+			1,
+			options?.maxStabilityRetries ?? MAX_HOT_FILE_STABILITY_RETRIES,
+		);
+		this.deduplicateBySha256 = options?.deduplicateBySha256 !== false;
+	}
 
 	public setupWatchers(
 		folders: string[],
@@ -259,10 +334,12 @@ export class HotFolderWatchController {
 		for (const hotDir of folders) {
 			if (!existsSync(hotDir)) continue;
 			try {
-				const watcher = watch(hotDir, { recursive: false }, (_eventType, filename) => {
+				const dirStat = lstatSync(hotDir);
+				if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) continue;
+				const resolvedHotDir = path.resolve(hotDir);
+				const watcher = watch(resolvedHotDir, { recursive: false }, (_eventType, filename) => {
 					if (!filename || this.closed) return;
-					const fullPath = path.join(hotDir, filename.toString());
-					this.scheduleFileDebounce(fullPath, onFileEvent);
+					this.scheduleFileDebounce(resolvedHotDir, filename.toString(), onFileEvent);
 				});
 				this.watchers.push(watcher);
 			} catch (err) {
@@ -290,8 +367,39 @@ export class HotFolderWatchController {
 		this.watchers = [];
 	}
 
-	private scheduleFileDebounce(targetPath: string, handler: HotFileHandler): void {
+	public scheduleCandidate(
+		rootDir: string,
+		candidateNameOrPath: string,
+		handler: HotFileHandler,
+	): { accepted: boolean; reason?: "CLOSED" | "PATH_TRAVERSAL_REJECTED" | "EXECUTABLE_BLOCKED" } {
+		if (this.closed) return { accepted: false, reason: "CLOSED" };
+		const check = validateHotFolderCandidatePath(rootDir, candidateNameOrPath);
+		if (!check.ok) {
+			logger.warn(
+				{ rootDir, candidateNameOrPath, code: check.code },
+				"Rejected unsafe hot-folder watch candidate",
+			);
+			return { accepted: false, reason: check.code };
+		}
+		this.scheduleFileDebounce(rootDir, check.resolvedPath, handler);
+		return { accepted: true };
+	}
+
+	private scheduleFileDebounce(
+		rootDir: string,
+		candidateNameOrPath: string,
+		handler: HotFileHandler,
+	): void {
 		if (this.closed) return;
+		const check = validateHotFolderCandidatePath(rootDir, candidateNameOrPath);
+		if (!check.ok) {
+			logger.warn(
+				{ rootDir, candidateNameOrPath, code: check.code },
+				"Blocked unsafe watch event in DICOM hot folder",
+			);
+			return;
+		}
+		const targetPath = check.resolvedPath;
 		const existingTimer = this.pendingFileChecks.get(targetPath);
 		if (existingTimer) {
 			clearTimeout(existingTimer);
@@ -299,8 +407,8 @@ export class HotFolderWatchController {
 		}
 
 		const timer = setTimeout(() => {
-			void this.checkFileStabilityAndHandle(targetPath, 0, 0, handler);
-		}, 150);
+			void this.checkFileStabilityAndHandle(targetPath, -1, -1, 0, 0, handler);
+		}, this.stabilityIntervalMs);
 		timer.unref?.();
 		this.pendingFileChecks.set(targetPath, timer);
 	}
@@ -308,6 +416,8 @@ export class HotFolderWatchController {
 	private async checkFileStabilityAndHandle(
 		targetPath: string,
 		lastSize: number,
+		lastMtimeMs: number,
+		stablePasses: number,
 		retryCount: number,
 		handler: HotFileHandler,
 	): Promise<void> {
@@ -316,35 +426,73 @@ export class HotFolderWatchController {
 
 		try {
 			if (!existsSync(targetPath)) return;
-			const st = await stat(targetPath);
+			const st = await lstat(targetPath);
 			if (this.closed) return;
+			if (st.isSymbolicLink()) {
+				logger.warn({ targetPath }, "Rejected symlink in DICOM hot folder");
+				return;
+			}
+			if (!st.isFile()) return;
 
 			if (st.size === 0) {
 				if (retryCount < 10) {
 					const timer = setTimeout(() => {
-						void this.checkFileStabilityAndHandle(targetPath, 0, retryCount + 1, handler);
-					}, 200);
+						void this.checkFileStabilityAndHandle(
+							targetPath,
+							-1,
+							-1,
+							0,
+							retryCount + 1,
+							handler,
+						);
+					}, this.stabilityIntervalMs);
 					timer.unref?.();
 					this.pendingFileChecks.set(targetPath, timer);
 				}
 				return;
 			}
 
-			// Если размер изменился с прошлой проверки — файл пишется аппаратом
-			if (lastSize === 0 || st.size !== lastSize) {
-				if (retryCount >= MAX_HOT_FILE_STABILITY_RETRIES) {
-					logger.warn({ targetPath, retryCount }, "DICOM hot-folder stability retry limit reached");
+			const matchesPrevious = st.size === lastSize && st.mtimeMs === lastMtimeMs;
+			const nextStablePasses = matchesPrevious ? stablePasses + 1 : 0;
+
+			if (nextStablePasses < this.requiredStablePasses) {
+				if (retryCount >= this.maxStabilityRetries) {
+					logger.warn(
+						{ targetPath, retryCount, size: st.size },
+						"DICOM hot-folder stability retry limit reached",
+					);
 					return;
 				}
 				const timer = setTimeout(() => {
-					void this.checkFileStabilityAndHandle(targetPath, st.size, retryCount + 1, handler);
-				}, 150);
+					void this.checkFileStabilityAndHandle(
+						targetPath,
+						st.size,
+						st.mtimeMs,
+						nextStablePasses,
+						retryCount + 1,
+						handler,
+					);
+				}, this.stabilityIntervalMs);
 				timer.unref?.();
 				this.pendingFileChecks.set(targetPath, timer);
 				return;
 			}
 
-			// Размер стабилен! Вызываем обработчик
+			// Verify file is not exclusively locked by scanner writer
+			const fh = await open(targetPath, "r");
+			await fh.close();
+			if (this.closed) return;
+
+			if (this.deduplicateBySha256) {
+				const sha256 = await computeHotFileSha256Stream(targetPath);
+				if (this.handledContentHashes.has(sha256)) {
+					logger.debug({ targetPath, sha256 }, "Skipped duplicate hot-folder file by SHA-256");
+					return;
+				}
+				this.handledContentHashes.add(sha256);
+			}
+
+			// Размер и mtimeMs стабильны по 2 проходам, файл открывается — передаём в обработчик
 			await handler(targetPath);
 		} catch (err: unknown) {
 			logger.debug({ err: safeLogError(err), targetPath }, "Transient hot-file stability probe error");

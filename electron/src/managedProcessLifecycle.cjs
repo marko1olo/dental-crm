@@ -397,10 +397,16 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 			await delay(200, undefined, { ref: false });
 		}
 
+		if (ctx.supervisorState.apiChildProcess === child) {
+			ctx.supervisorState.apiChildProcess = null;
+		}
+		if (!earlyExitInfo) {
+			await ctx.jobGuard.terminateProcessTree(child, { gracefulTimeoutMs: 2000 });
+		}
 		return {
 			started: false,
 			external: false,
-			pid: child.pid ?? null,
+			pid: null,
 			apiBaseUrl,
 			reason: earlyExitInfo || `API startup health timeout (${timeoutMs}ms)`,
 		};

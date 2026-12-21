@@ -231,8 +231,14 @@ test("Wave S5-A removes SVG tooth stub from scanner bridge and enforces real bin
 		const largeDcmPath = path.join(watchDir, "tooth_16_large.dcm");
 		fs.writeFileSync(largeDcmPath, Buffer.alloc(4 * 1024 * 1024 + 1024, 0x41));
 
-		await new Promise((resolve) => setTimeout(resolve, 650));
-		const dicomEvent = sentPayloads.find((e) => e.channel === "dente:dicom-file-detected");
+		// 08P 2-pass stability (400ms x 2 + fs.open lock check) settles within ~950ms
+		const deadline = Date.now() + 2000;
+		let dicomEvent = null;
+		while (Date.now() < deadline) {
+			dicomEvent = sentPayloads.find((e) => e.channel === "dente:dicom-file-detected");
+			if (dicomEvent) break;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
 		assert.ok(dicomEvent, "Expected hot-folder watcher to detect large .dcm file");
 		assert.equal(dicomEvent.payload.thumbnailDataUri, null);
 		assert.equal(dicomEvent.payload.hasRawData, false);

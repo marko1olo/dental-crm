@@ -34,6 +34,7 @@ const logger = createDesktopLogger("WarmStandbySyncDaemon");
 const DEFAULT_STANDBY_SYNC_INTERVAL_MS = 15 * 60_000;
 const MIN_STANDBY_SYNC_INTERVAL_MS = 5 * 60_000;
 const MAX_STANDBY_SYNC_INTERVAL_MS = 30 * 60_000;
+const DEFAULT_STANDBY_FETCH_TIMEOUT_MS = 30_000;
 const STANDBY_LEASE_RAM_MB = 48;
 const DENTETB2_MAGIC_PREFIX = "DENTETB2";
 
@@ -111,23 +112,77 @@ async function computeFileSha256Stream(filePath) {
 	return hash.digest("hex");
 }
 
-async function streamToAtomicFile({ readable, targetPath, throttleBytesPerSec, signal }) {
+async function fetchWithLinkedTimeout(fetchFn, url, init, parentSignal, timeoutMs) {
+	const reqController = new AbortController();
+	const onParentAbort = () => reqController.abort(parentSignal?.reason);
+	if (parentSignal) {
+		if (parentSignal.aborted) {
+			reqController.abort(parentSignal.reason);
+		} else {
+			parentSignal.addEventListener("abort", onParentAbort, { once: true });
+		}
+	}
+	const timer = setTimeout(
+		() => reqController.abort(new Error(`WARM_STANDBY_HTTP_TIMEOUT (${timeoutMs}ms)`)),
+		Math.max(50, Number(timeoutMs) || DEFAULT_STANDBY_FETCH_TIMEOUT_MS),
+	);
+	if (typeof timer.unref === "function") timer.unref();
+	try {
+		return await fetchFn(url, { ...init, signal: reqController.signal });
+	} finally {
+		clearTimeout(timer);
+		if (parentSignal) {
+			parentSignal.removeEventListener("abort", onParentAbort);
+		}
+	}
+}
+
+async function streamToAtomicFile({
+	readable,
+	targetPath,
+	throttleBytesPerSec,
+	signal,
+	expectedMagicPrefix = null,
+	expectedSha256 = null,
+}) {
 	await fsp.mkdir(path.dirname(targetPath), { recursive: true });
 	const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 	const hash = crypto.createHash("sha256");
 	const throttle = new TokenBucketThrottleTransform({
 		bytesPerSec: Math.min(DEFAULT_HDD_THROTTLE_BPS, Math.max(64 * 1024, throttleBytesPerSec || DEFAULT_HDD_THROTTLE_BPS)),
 	});
+	const magicBuf = expectedMagicPrefix ? Buffer.from(expectedMagicPrefix, "ascii") : null;
+	let headerSample = Buffer.alloc(0);
 	let totalBytes = 0;
 
 	const writeStream = fs.createWriteStream(tmpPath, { mode: 0o600 });
 	throttle.on("data", (chunk) => {
-		totalBytes += chunk.length;
-		hash.update(chunk);
+		const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+		totalBytes += bufChunk.length;
+		hash.update(bufChunk);
+		if (magicBuf && headerSample.length < magicBuf.length) {
+			const needed = magicBuf.length - headerSample.length;
+			headerSample = Buffer.concat([headerSample, bufChunk.subarray(0, needed)]);
+		}
 	});
 
 	try {
 		await pipeline(readable, throttle, writeStream, ...(signal ? [{ signal }] : []));
+		const actualSha256 = hash.digest("hex");
+
+		// Verify magic header & SHA-256 BEFORE rename so a corrupted download NEVER destroys the last known-good failover snapshot on disk.
+		if (magicBuf) {
+			if (totalBytes < magicBuf.length) {
+				throw new Error("Invalid DENTETB2 snapshot payload: file too small");
+			}
+			if (!headerSample.subarray(0, magicBuf.length).equals(magicBuf)) {
+				throw new Error("Invalid DENTETB2 snapshot payload: missing magic prefix");
+			}
+		}
+		if (expectedSha256 && actualSha256 !== expectedSha256.trim().toLowerCase()) {
+			throw new Error(`DENTETB2 SHA-256 mismatch (expected ${expectedSha256}, got ${actualSha256})`);
+		}
+
 		const fd = await fsp.open(tmpPath, "r+");
 		try {
 			await fd.sync();
@@ -137,7 +192,7 @@ async function streamToAtomicFile({ readable, targetPath, throttleBytesPerSec, s
 		await fsp.rename(tmpPath, targetPath);
 		return {
 			bytes: totalBytes,
-			sha256: hash.digest("hex"),
+			sha256: actualSha256,
 			targetPath,
 		};
 	} catch (err) {
@@ -272,12 +327,15 @@ function createWarmStandbySyncDaemon(options = {}) {
 
 		try {
 			const headers = buildAuthHeaders();
+			const requestTimeoutMs = Number(overrides.requestTimeoutMs || options.requestTimeoutMs) || DEFAULT_STANDBY_FETCH_TIMEOUT_MS;
 			const snapEndpoint = overrides.snapshotEndpoint || `${primaryUrl}/api/backup/snapshot`;
-			const snapRes = await fetchFn(snapEndpoint, {
-				method: "GET",
-				headers,
-				signal: abortController.signal,
-			});
+			const snapRes = await fetchWithLinkedTimeout(
+				fetchFn,
+				snapEndpoint,
+				{ method: "GET", headers },
+				abortController.signal,
+				requestTimeoutMs,
+			);
 
 			const peerEpochHeader = snapRes.headers?.get?.("x-dente-fencing-epoch");
 			if (peerEpochHeader) {
@@ -298,19 +356,9 @@ function createWarmStandbySyncDaemon(options = {}) {
 				targetPath: snapshotPath,
 				throttleBytesPerSec,
 				signal: abortController.signal,
+				expectedMagicPrefix: DENTETB2_MAGIC_PREFIX,
+				expectedSha256,
 			});
-
-			if (streamed.bytes < DENTETB2_MAGIC_PREFIX.length) {
-				throw new Error("Invalid DENTETB2 snapshot payload: file too small");
-			}
-			if (expectedSha256 && streamed.sha256 !== expectedSha256) {
-				await fsp.unlink(snapshotPath).catch((err) => {
-					logger.warn("Failed to remove corrupted snapshot after SHA-256 mismatch", {
-						error: err instanceof Error ? err.message : String(err),
-					});
-				});
-				throw new Error(`DENTETB2 SHA-256 mismatch (expected ${expectedSha256}, got ${streamed.sha256})`);
-			}
 
 			// Pull incremental DENTEMV1 media vault delta manifest & chunks
 			let mediaChunksSynced = state.mediaChunksSynced;
@@ -320,27 +368,32 @@ function createWarmStandbySyncDaemon(options = {}) {
 				`${primaryUrl}/api/backup/media-vault/delta?sinceSeq=${encodeURIComponent(String(state.lastSeqId))}`;
 			let mediaSyncedAtIso = state.lastMediaVaultSyncAtIso;
 			try {
-				const deltaRes = await fetchFn(deltaEndpoint, {
-					method: "GET",
-					headers,
-					signal: abortController.signal,
-				});
+				const deltaRes = await fetchWithLinkedTimeout(
+					fetchFn,
+					deltaEndpoint,
+					{ method: "GET", headers },
+					abortController.signal,
+					requestTimeoutMs,
+				);
 				if (deltaRes.ok) {
 					const deltaJson = await deltaRes.json();
 					const items = Array.isArray(deltaJson?.items) ? deltaJson.items : [];
 					for (const item of items) {
 						if (!item || typeof item.sha256 !== "string" || !/^[a-f0-9]{16,64}$/i.test(item.sha256)) continue;
-						const chunkTarget = path.join(mediaDir, `${item.sha256.toLowerCase()}.dentemv1`);
+						const expectedChunkSha = item.sha256.toLowerCase();
+						const chunkTarget = path.join(mediaDir, `${expectedChunkSha}.dentemv1`);
 						if (fs.existsSync(chunkTarget)) continue;
 						const chunkUrl =
 							typeof item.downloadUrl === "string" && item.downloadUrl
 								? item.downloadUrl
 								: `${primaryUrl}/api/backup/media-vault/chunks/${encodeURIComponent(item.sha256)}`;
-						const chunkRes = await fetchFn(chunkUrl, {
-							method: "GET",
-							headers,
-							signal: abortController.signal,
-						});
+						const chunkRes = await fetchWithLinkedTimeout(
+							fetchFn,
+							chunkUrl,
+							{ method: "GET", headers },
+							abortController.signal,
+							requestTimeoutMs,
+						);
 						if (!chunkRes.ok) {
 							throw new Error(`DENTEMV1 chunk ${item.sha256} failed: HTTP ${chunkRes.status}`);
 						}
@@ -349,6 +402,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 							targetPath: chunkTarget,
 							throttleBytesPerSec,
 							signal: abortController.signal,
+							expectedSha256: expectedChunkSha.length === 64 ? expectedChunkSha : null,
 						});
 						mediaChunksSynced += 1;
 					}
@@ -411,7 +465,10 @@ function createWarmStandbySyncDaemon(options = {}) {
 		} finally {
 			isSyncing = false;
 			activeAbortController = null;
-			resourceArbitrator.release(lease.leaseId);
+			const leaseIdToRelease = lease?.lease?.leaseId ?? lease?.leaseId;
+			if (leaseIdToRelease) {
+				resourceArbitrator.release(leaseIdToRelease);
+			}
 		}
 	}
 
