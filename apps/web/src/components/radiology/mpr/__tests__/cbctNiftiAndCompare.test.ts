@@ -26,11 +26,15 @@ import {
 	computeToothMovementDelta,
 	createIdentityMatrix4x4,
 	evaluateCompareOverlap,
+	evaluateMandibleKinematics,
 	evaluateVolumeCompareChecks,
+	formatMandibleKinematicsRu,
 	formatToothMovementDeltaRu,
 	invertRigidMatrix4x4,
+	refineVolumeRegistrationNccHuber,
 	rotationAngleDegFromMatrix,
 	sampleBoneSurfacePoints,
+	type MandibleLandmarkMap,
 	type RigidMatrix4x4,
 } from "../cbctVolumeCompare";
 
@@ -830,5 +834,311 @@ describe("CBCT-W6: NIfTI-1 I/O & Rigid ICP Volume Compare", () => {
 			after,
 		);
 		assert.equal(nanDelta.sure, false);
+	});
+
+	it("evaluates 8-point mandible kinematics (jaw) with LOO-Kabsch outlier rejection and handles <4/collinear inputs", () => {
+		const me = { x: 0, y: 24, z: -28 };
+		const pog = { x: 0, y: 27, z: -22 };
+		const gn = { x: 0, y: 26, z: -26 };
+		const bPt = { x: 0, y: 23, z: -15 };
+		const goR = { x: -38, y: -6, z: -18 };
+		const goL = { x: 38, y: -6, z: -18 };
+		const coR = { x: -46, y: -22, z: 12 };
+		const coL = { x: 46, y: -22, z: 12 };
+		const beforeLandmarks: MandibleLandmarkMap = {
+			Me: me,
+			Pog: pog,
+			Gn: gn,
+			B: bPt,
+			GoR: goR,
+			GoL: goL,
+			CoR: coR,
+			CoL: coL,
+		};
+
+		// Known rigid mandibular shift: 5.0° rotation around tilted axis + (1.8, -1.2, 2.4) mm
+		const trueJaw = makeAxisAngleRigidMatrix({ x: 0.72, y: -0.35, z: 0.6 }, 5.0, {
+			x: 1.8,
+			y: -1.2,
+			z: 2.4,
+		});
+		const movedCoR = applyTransformToPoint(trueJaw, coR);
+		const afterWithOutlier: MandibleLandmarkMap = {
+			Me: applyTransformToPoint(trueJaw, me),
+			Pog: applyTransformToPoint(trueJaw, pog),
+			Gn: applyTransformToPoint(trueJaw, gn),
+			B: applyTransformToPoint(trueJaw, bPt),
+			GoR: applyTransformToPoint(trueJaw, goR),
+			GoL: applyTransformToPoint(trueJaw, goL),
+			// Inject +12 mm gross annotation outlier on right condyle
+			CoR: { x: movedCoR.x + 12.0, y: movedCoR.y, z: movedCoR.z },
+			CoL: applyTransformToPoint(trueJaw, coL),
+		};
+
+		const res = evaluateMandibleKinematics(beforeLandmarks, afterWithOutlier);
+		assert.equal(res.ok, true);
+		assert.deepEqual(res.outlierLabels, ["CoR"]);
+		assert.equal(res.usedLabels.length, 7);
+		assert.ok(res.rmseMm < 0.05, `Expected clean 7-point RMSE < 0.05 mm, got ${res.rmseMm}`);
+		assert.ok(Math.abs(res.determinant - 1) < 1e-4);
+		assert.ok(
+			Math.abs(res.rotationDeg - 5.0) < 0.1,
+			`Expected recovered rotation ~5.0°, got ${res.rotationDeg}°`,
+		);
+
+		const trueMeMoved = applyTransformToPoint(trueJaw, beforeLandmarks.Me ?? { x: 0, y: 0, z: 0 });
+		const trueMeShift = Math.hypot(
+			trueMeMoved.x - (beforeLandmarks.Me?.x ?? 0),
+			trueMeMoved.y - (beforeLandmarks.Me?.y ?? 0),
+			trueMeMoved.z - (beforeLandmarks.Me?.z ?? 0),
+		);
+		assert.ok(
+			res.meShiftMm !== null && Math.abs(res.meShiftMm - trueMeShift) < 0.05,
+			`Expected Me shift ~${trueMeShift.toFixed(3)}, got ${res.meShiftMm}`,
+		);
+		const trueCoRMoved = applyTransformToPoint(trueJaw, beforeLandmarks.CoR ?? { x: 0, y: 0, z: 0 });
+		const trueCoRShift = Math.hypot(
+			trueCoRMoved.x - (beforeLandmarks.CoR?.x ?? 0),
+			trueCoRMoved.y - (beforeLandmarks.CoR?.y ?? 0),
+			trueCoRMoved.z - (beforeLandmarks.CoR?.z ?? 0),
+		);
+		assert.ok(
+			res.coRightShiftMm !== null && Math.abs(res.coRightShiftMm - trueCoRShift) < 0.1,
+			`Outlier CoR must report model-consistent shift ~${trueCoRShift.toFixed(3)}, got ${res.coRightShiftMm}`,
+		);
+		assert.ok(Math.hypot(res.pitchDeg, res.yawDeg, res.rollDeg) > 4.5);
+
+		const summary = formatMandibleKinematicsRu(res);
+		assert.ok(summary.includes("Нижняя челюсть"));
+		assert.ok(summary.includes("CoR"));
+		assert.equal(/kabsch|pitch|yaw|roll|loo/i.test(summary), false);
+
+		// Fewer than 4 landmarks → honest failure
+		const tooFew = evaluateMandibleKinematics(
+			{ Me: beforeLandmarks.Me, Pog: beforeLandmarks.Pog, Gn: beforeLandmarks.Gn },
+			{ Me: beforeLandmarks.Me, Pog: beforeLandmarks.Pog, Gn: beforeLandmarks.Gn },
+		);
+		assert.equal(tooFew.ok, false);
+		assert.ok(tooFew.warningRu?.includes("минимум 4"));
+
+		// Collinear landmarks → honest failure
+		const colBefore: MandibleLandmarkMap = {
+			Me: { x: 0, y: 0, z: 0 },
+			Pog: { x: 5, y: 0, z: 0 },
+			Gn: { x: 10, y: 0, z: 0 },
+			B: { x: 15, y: 0, z: 0 },
+		};
+		const collinear = evaluateMandibleKinematics(colBefore, colBefore);
+		assert.equal(collinear.ok, false);
+		assert.equal(evaluateMandibleKinematics(null, beforeLandmarks).ok, false);
+	});
+
+	it("refines shifted noisy CBCT with metal artifact via zero-copy NCC+Huber Gauss-Newton (<0.5 mm, <250 ms, <1 MB)", () => {
+		const w = 40;
+		const h = 40;
+		const d = 28;
+		const spacing = { x: 0.8, y: 0.8, z: 1.0 };
+		const origin = { x: -16, y: -16, z: -14 };
+
+		// Deterministic synthetic dental-arch-like density field (smooth cortical gradient for realistic CBCT)
+		const evalArchHu = (wx: number, wy: number, wz: number, addArtifact: boolean, seed: number): number => {
+			// Asymmetric parabolic horseshoe arch + posterior ramus pillar (breaks rotational symmetry)
+			const archDist = Math.abs(Math.hypot(wx * 1.15, (wy + 3.0) * 0.9) - 9.0);
+			const zBand = Math.abs(wz) - 7.5;
+			const boneShell = Math.max(archDist - 2.2, zBand);
+			const posteriorCut = wy > 5.5 ? (wy - 5.5) * 1.5 : 0;
+			const pillarDist = Math.hypot(wx - 7.5, wy - 2.0, wz + 2.0) - 2.4;
+			const sdf = Math.min(Math.max(boneShell, posteriorCut), pillarDist);
+			const baseHu = 350 - sdf * 280;
+			// Small deterministic noise (~±25 HU)
+			const hash = Math.sin(wx * 12.9898 + wy * 78.233 + wz * 37.719 + seed) * 43758.5453;
+			const noise = (hash - Math.floor(hash) - 0.5) * 50;
+			let hu = Math.max(-950, Math.min(1800, baseHu + noise));
+			// Inject bright metal crown artifact spike (> 3200 HU) on one side of moving volume
+			if (addArtifact && Math.hypot(wx + 6.5, wy + 1.5, wz - 1.5) < 1.8) {
+				hu = 3600;
+			}
+			return Math.round(hu);
+		};
+
+		const fixedVol = makeVolume(w, h, d, spacing, origin, (x, y, z) =>
+			evalArchHu(origin.x + x * spacing.x, origin.y + y * spacing.y, origin.z + z * spacing.z, false, 1),
+		);
+
+		// True rigid transform moving -> fixed: +2.5° around Z + (1.8, -1.1, 0.9) mm
+		const trueT = makeAxisAngleRigidMatrix({ x: 0, y: 0, z: 1 }, 2.5, {
+			x: 1.8,
+			y: -1.1,
+			z: 0.9,
+		});
+		const movingVol = makeVolume(w, h, d, spacing, origin, (x, y, z) => {
+			const mPt = {
+				x: origin.x + x * spacing.x,
+				y: origin.y + y * spacing.y,
+				z: origin.z + z * spacing.z,
+			};
+			const fPt = applyTransformToPoint(trueT, mPt);
+			return evalArchHu(fPt.x, fPt.y, fPt.z, true, 7);
+		});
+
+		const initialErrMm = Math.hypot(trueT[3], trueT[7], trueT[11]);
+		assert.ok(initialErrMm > 2.0);
+
+		const refined = refineVolumeRegistrationNccHuber(fixedVol, movingVol, {
+			initialTransform: createIdentityMatrix4x4(),
+			pyramidLevelsMm: [4.0, 1.5, 0.8],
+			maxSamples: 2500,
+		});
+		assert.equal(refined.ok, true);
+		assert.equal(refined.improved, true);
+		assert.ok(refined.nccAfter > refined.nccBefore + 0.05, `Expected NCC rise: ${refined.nccBefore} -> ${refined.nccAfter}`);
+		assert.ok(
+			refined.workingMemoryBytes > 0 && refined.workingMemoryBytes < 1_048_576,
+			`Expected < 1 MB RAM, got ${refined.workingMemoryBytes} B`,
+		);
+		assert.ok(refined.durationMs < 250, `Expected fast volumetric refine, got ${refined.durationMs.toFixed(1)} ms`);
+
+		const residualErrMm = Math.hypot(
+			refined.translationMm.x - trueT[3],
+			refined.translationMm.y - trueT[7],
+			refined.translationMm.z - trueT[11],
+		);
+		assert.ok(residualErrMm < 0.5, `Expected translation error < 0.5 mm, got ${residualErrMm.toFixed(3)} mm`);
+		assert.ok(Math.abs(refined.determinant - 1) < 1e-4);
+
+		// Identical volumes stay at identity without regression
+		const sameRes = refineVolumeRegistrationNccHuber(fixedVol, fixedVol, {
+			initialTransform: createIdentityMatrix4x4(),
+			maxSamples: 1500,
+		});
+		assert.equal(sameRes.ok, true);
+		assert.equal(sameRes.improved, false);
+		assert.ok(sameRes.nccAfter > 0.99);
+
+		// Pre-aborted AbortSignal exits cleanly
+		const ctrl = new AbortController();
+		ctrl.abort();
+		const aborted = refineVolumeRegistrationNccHuber(fixedVol, movingVol, { signal: ctrl.signal });
+		assert.equal(aborted.ok, false);
+		assert.equal(aborted.aborted, true);
+
+		// Flat/empty volume fails honestly
+		const flatVol = makeVolume(12, 12, 12, spacing, origin, () => -900);
+		const flatRes = refineVolumeRegistrationNccHuber(flatVol, flatVol);
+		assert.equal(flatRes.ok, false);
+
+		console.log(
+			JSON.stringify({
+				check: "refineVolumeRegistrationNccHuber",
+				initialErrMm: Number(initialErrMm.toFixed(3)),
+				residualErrMm: Number(residualErrMm.toFixed(3)),
+				nccBefore: Number(refined.nccBefore.toFixed(4)),
+				nccAfter: Number(refined.nccAfter.toFixed(4)),
+				iterations: refined.iterations,
+				samples: refined.sampleCount,
+				ramKB: Number((refined.workingMemoryBytes / 1024).toFixed(1)),
+				durationMs: Number(refined.durationMs.toFixed(1)),
+			}),
+		);
+
+		// Opposite sign (-2.5° around Z, -1.8, +1.1, -0.9 mm) + scanner affine intensity drift (1.4 * HU + 150)
+		// proves both analytical Jacobian sign and NCC invariance to scanner calibration shift.
+		const negTrueT = makeAxisAngleRigidMatrix({ x: 0, y: 0, z: 1 }, -2.5, {
+			x: -1.8,
+			y: 1.1,
+			z: -0.9,
+		});
+		const driftedMovingVol = makeVolume(w, h, d, spacing, origin, (x, y, z) => {
+			const mPt = {
+				x: origin.x + x * spacing.x,
+				y: origin.y + y * spacing.y,
+				z: origin.z + z * spacing.z,
+			};
+			const fPt = applyTransformToPoint(negTrueT, mPt);
+			const base = Math.max(-950, Math.min(1500, evalArchHu(fPt.x, fPt.y, fPt.z, false, 13)));
+			return Math.round(1.4 * base + 150);
+		});
+		const driftedRes = refineVolumeRegistrationNccHuber(fixedVol, driftedMovingVol, {
+			initialTransform: createIdentityMatrix4x4(),
+			pyramidLevelsMm: [4.0, 1.5, 0.8],
+			maxSamples: 2500,
+		});
+		assert.equal(driftedRes.ok, true);
+		assert.equal(driftedRes.improved, true);
+		const driftedErrMm = Math.hypot(
+			driftedRes.translationMm.x - negTrueT[3],
+			driftedRes.translationMm.y - negTrueT[7],
+			driftedRes.translationMm.z - negTrueT[11],
+		);
+		assert.ok(
+			driftedErrMm < 0.5,
+			`Expected affine-drifted (-2.5°, -1.8 mm) error < 0.5 mm, got ${driftedErrMm.toFixed(3)} mm`,
+		);
+		assert.ok(driftedRes.nccAfter > 0.9, `Expected drifted NCC > 0.9, got ${driftedRes.nccAfter}`);
+		assert.ok(Math.abs(driftedRes.determinant - 1) < 1e-4);
+
+		console.log(
+			JSON.stringify({
+				check: "refineVolumeRegistrationNccHuber_neg_affine_drift",
+				residualErrMm: Number(driftedErrMm.toFixed(3)),
+				nccBefore: Number(driftedRes.nccBefore.toFixed(4)),
+				nccAfter: Number(driftedRes.nccAfter.toFixed(4)),
+				iterations: driftedRes.iterations,
+				durationMs: Number(driftedRes.durationMs.toFixed(1)),
+			}),
+		);
+	});
+
+	it("flags thin bone walls (< 1.5 mm) in computeSignedDistanceMapSlice and suppresses false deltas on request", () => {
+		const w = 32;
+		const h = 32;
+		const spacing = { x: 0.5, y: 0.5 };
+
+		// 1.0 mm thick vertical cortical wall (2 px wide at 0.5 mm spacing)
+		const thinFixed = new Int16Array(w * h);
+		thinFixed.fill(-900);
+		for (let y = 6; y <= 25; y++) {
+			thinFixed[y * w + 15] = 900;
+			thinFixed[y * w + 16] = 900;
+		}
+		const thinMoving = new Int16Array(w * h);
+		thinMoving.fill(-900); // wall dropped below threshold (would look like red resorption!)
+
+		const rawThin = computeSignedDistanceMapSlice(
+			{ width: w, height: h, data: thinFixed },
+			{ width: w, height: h, data: thinMoving },
+			createIdentityMatrix4x4(),
+			spacing,
+		);
+		assert.equal(rawThin.hasThinWalls, true);
+		assert.ok(rawThin.thinWallPixelCount >= 30);
+
+		const suppressed = computeSignedDistanceMapSlice(
+			{ width: w, height: h, data: thinFixed },
+			{ width: w, height: h, data: thinMoving },
+			createIdentityMatrix4x4(),
+			spacing,
+			{ suppressThinWalls: true },
+		);
+		assert.equal(suppressed.hasThinWalls, true);
+		assert.ok(Number.isNaN(suppressed.signedDistancesMm[15 * w + 15]));
+		assert.ok(Number.isNaN(suppressed.signedDistancesMm[15 * w + 16]));
+
+		// Thick bone block (6.5 x 6.5 mm) must NOT be marked as thin wall
+		const thickData = new Int16Array(w * h);
+		thickData.fill(-900);
+		for (let y = 10; y <= 22; y++) {
+			for (let x = 10; x <= 22; x++) {
+				thickData[y * w + x] = 900;
+			}
+		}
+		const thickRes = computeSignedDistanceMapSlice(
+			{ width: w, height: h, data: thickData },
+			{ width: w, height: h, data: thickData },
+			createIdentityMatrix4x4(),
+			spacing,
+		);
+		assert.equal(thickRes.hasThinWalls, false);
+		assert.equal(thickRes.thinWallPixelCount, 0);
 	});
 });

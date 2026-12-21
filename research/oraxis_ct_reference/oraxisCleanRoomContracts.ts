@@ -50,9 +50,19 @@ export {
 } from "../../apps/web/src/components/radiology/mpr/session/cbctSessionSidecar";
 
 export {
+	MANDIBLE_LANDMARK_LABELS,
 	computeToothMovementDelta,
+	evaluateMandibleKinematics,
+	formatMandibleKinematicsRu,
+	refineVolumeRegistrationNccHuber,
+	type MandibleKinematicsOptions,
+	type MandibleKinematicsResult,
+	type MandibleLandmarkLabel,
+	type MandibleLandmarkMap,
 	type ToothAxisPoseMm,
 	type ToothMovementDeltaResult,
+	type VolumetricRefineOptions,
+	type VolumetricRefineResult,
 } from "../../apps/web/src/components/radiology/mpr/cbctVolumeCompare";
 
 /** Локальный ортонормированный базис дыхательных путей (origin + left/anterior/superior). */

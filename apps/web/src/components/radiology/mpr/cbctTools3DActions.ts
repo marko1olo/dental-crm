@@ -18,6 +18,8 @@ import { alignScanMeshToCt, parseScanMeshBuffer } from "./cbctScanMeshLoader";
 import {
 	computeRigidRegistrationIcp,
 	evaluateCompareOverlap,
+	evaluateVolumeCompareChecks,
+	refineVolumeRegistrationNccHuber,
 	sampleBoneSurfacePoints,
 } from "./cbctVolumeCompare";
 import { computeAdaptiveTissueLevels, computeAutoCameraWindowLevel } from "./cbctHistogramLevels";
@@ -877,6 +879,7 @@ export interface CompareVolumesResultSuccess {
 	readonly translationMm: number;
 	readonly inField: boolean;
 	readonly overlapPercent: number;
+	readonly volumetricRefined?: boolean | undefined;
 	readonly warningRu: string | null;
 	readonly titleRu: string;
 	readonly detailRu: string;
@@ -889,6 +892,10 @@ export type CompareVolumesResult =
 export function runCompareVolumesCheck(
 	baseVolume: CbctVoxelVolume | null | undefined,
 	secondVolume: CbctVoxelVolume | null | undefined,
+	options?: {
+		readonly refineVolumetric?: boolean | undefined;
+		readonly signal?: AbortSignal | undefined;
+	},
 ): CompareVolumesResult {
 	if (!isValidVolumeData(baseVolume)) {
 		return {
@@ -907,7 +914,7 @@ export function runCompareVolumesCheck(
 
 	const fixedPts = sampleBoneSurfacePoints(baseVolume);
 	const movingPts = sampleBoneSurfacePoints(secondVolume);
-	const icp = computeRigidRegistrationIcp(fixedPts, movingPts);
+	const icp = computeRigidRegistrationIcp(fixedPts, movingPts, { signal: options?.signal });
 	if (!icp.ok) {
 		return {
 			ok: false,
@@ -916,25 +923,48 @@ export function runCompareVolumesCheck(
 		};
 	}
 
-	const overlap = evaluateCompareOverlap(baseVolume, secondVolume, icp.transform4x4);
-	const shiftMm = Math.hypot(icp.translationMm.x, icp.translationMm.y, icp.translationMm.z);
+	let finalTransform = icp.transform4x4;
+	let finalRotationDeg = icp.rotationDeg;
+	let finalTranslation = icp.translationMm;
+	let volumetricRefined = false;
+	if (options?.refineVolumetric !== false && !options?.signal?.aborted) {
+		const refined = refineVolumeRegistrationNccHuber(baseVolume, secondVolume, {
+			initialTransform: icp.transform4x4,
+			signal: options?.signal,
+		});
+		if (refined.ok && refined.improved) {
+			finalTransform = refined.transform4x4;
+			finalRotationDeg = refined.rotationDeg;
+			finalTranslation = refined.translationMm;
+			volumetricRefined = true;
+		}
+	}
+
+	const compatWarnings = evaluateVolumeCompareChecks(
+		{ patientName: baseVolume.patientName, spacingMm: baseVolume.spacingMm },
+		{ patientName: secondVolume.patientName, spacingMm: secondVolume.spacingMm },
+	);
+	const overlap = evaluateCompareOverlap(baseVolume, secondVolume, finalTransform);
+	const shiftMm = Math.hypot(finalTranslation.x, finalTranslation.y, finalTranslation.z);
 	const overlapPercent = Number.isFinite(overlap.overlapRatioMin)
 		? Math.round(overlap.overlapRatioMin * 100)
 		: 0;
-	const warningRu = overlap.warningRu ?? icp.warningRu ?? null;
-	const detailBase = `Точность совмещения ${formatMmRu(icp.rmseMm)} · смещение ${formatMmRu(shiftMm)} · поворот ${formatDegRu(icp.rotationDeg)} · общая зона ${overlapPercent}%.`;
+	const warningRu = overlap.warningRu ?? icp.warningRu ?? compatWarnings[0]?.messageRu ?? null;
+	const refinedSuffix = volumetricRefined ? " · уточнено по плотности кости" : "";
+	const detailBase = `Точность совмещения ${formatMmRu(icp.rmseMm)} · смещение ${formatMmRu(shiftMm)} · поворот ${formatDegRu(finalRotationDeg)} · общая зона ${overlapPercent}%${refinedSuffix}.`;
 	cbct3dDiagnosticJournal.push(
 		"action",
-		`compare_volumes ok rmse=${icp.rmseMm.toFixed(2)} overlap=${overlapPercent} inField=${overlap.inField}`,
+		`compare_volumes ok rmse=${icp.rmseMm.toFixed(2)} overlap=${overlapPercent} inField=${overlap.inField} volRefined=${volumetricRefined}`,
 	);
 
 	return {
 		ok: true,
 		rmseMm: icp.rmseMm,
-		rotationDeg: icp.rotationDeg,
+		rotationDeg: finalRotationDeg,
 		translationMm: shiftMm,
 		inField: overlap.inField,
 		overlapPercent,
+		volumetricRefined,
 		warningRu,
 		titleRu: overlap.inField
 			? "Снимки «до и после» совмещены"

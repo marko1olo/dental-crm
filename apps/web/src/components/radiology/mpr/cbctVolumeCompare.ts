@@ -141,6 +141,8 @@ export interface CompareSliceSpacing2D {
 
 export interface SignedDistanceMapOptions {
 	readonly boneThresholdHu?: number | undefined;
+	/** Подавлять тонкие костные стенки (< 1,5 мм), чтобы не давать ложных красных дельт. */
+	readonly suppressThinWalls?: boolean | undefined;
 }
 
 export interface SignedDistanceMapSliceResult {
@@ -154,6 +156,10 @@ export interface SignedDistanceMapSliceResult {
 	readonly maxResorptionMm: number;
 	readonly validPixelCount: number;
 	readonly inFieldFraction: number;
+	/** Маска тонких костных стенок (< THIN_BONE_WALL_MM = 1,5 мм): 1 = тонкая стенка, 0 = обычная кость/фон. */
+	readonly thinWallMask: Uint8Array;
+	readonly thinWallPixelCount: number;
+	readonly hasThinWalls: boolean;
 }
 
 export function createIdentityMatrix4x4(): RigidMatrix4x4 {
@@ -1848,12 +1854,18 @@ function computeSquaredEdt2d(
 	return grid;
 }
 
+interface Sdf2dBuildResult {
+	readonly sdf: Float32Array;
+	readonly mask: Uint8Array;
+	readonly distToBg: Float32Array | null;
+}
+
 function computeSignedDistanceField2d(
 	slice: CompareSlice2D,
 	boneThresholdHu: number,
 	spacingX: number,
 	spacingY: number,
-): Float32Array {
+): Sdf2dBuildResult {
 	const { width, height, data } = slice;
 	const n = width * height;
 	const mask = new Uint8Array(n);
@@ -1870,12 +1882,12 @@ function computeSignedDistanceField2d(
 	if (!hasBone) {
 		const out = new Float32Array(n);
 		out.fill(Number.POSITIVE_INFINITY);
-		return out;
+		return { sdf: out, mask, distToBg: null };
 	}
 	if (!hasBg) {
 		const out = new Float32Array(n);
 		out.fill(Number.NEGATIVE_INFINITY);
-		return out;
+		return { sdf: out, mask, distToBg: null };
 	}
 
 	const distToBone = computeSquaredEdt2d(mask, width, height, 1, spacingX, spacingY);
@@ -1891,7 +1903,65 @@ function computeSignedDistanceField2d(
 				? -Math.max(0, (distToBg[i] ?? 0) - halfStep)
 				: Math.max(0, (distToBone[i] ?? 0) - halfStep);
 	}
-	return sdf;
+	return { sdf, mask, distToBg };
+}
+
+/**
+ * Flags bone pixels belonging to thin walls / septa (`thickness < THIN_BONE_WALL_MM = 1.5 mm`)
+ * so slice comparison can distinguish fragile cortical walls from thick bone blocks.
+ */
+function computeThinWallMask2d(
+	mask: Uint8Array,
+	distToBg: Float32Array | null,
+	width: number,
+	height: number,
+	spacingX: number,
+	spacingY: number,
+	thinThresholdMm = THIN_BONE_WALL_MM,
+): Uint8Array {
+	const n = width * height;
+	const thin = new Uint8Array(n);
+	if (!distToBg || !Number.isFinite(thinThresholdMm) || thinThresholdMm <= 0) {
+		return thin;
+	}
+	const halfThinMm = thinThresholdMm * 0.5;
+	const rSq = thinThresholdMm * thinThresholdMm;
+	const rx = Math.min(4, Math.max(1, Math.ceil(thinThresholdMm / spacingX)));
+	const ry = Math.min(4, Math.max(1, Math.ceil(thinThresholdMm / spacingY)));
+
+	for (let y = 0; y < height; y++) {
+		const rowOff = y * width;
+		for (let x = 0; x < width; x++) {
+			const idx = rowOff + x;
+			if (mask[idx] !== 1) continue;
+			const d = distToBg[idx] ?? 0;
+			if (d > halfThinMm) continue;
+
+			let hasThickNeighbor = false;
+			const y0 = Math.max(0, y - ry);
+			const y1 = Math.min(height - 1, y + ry);
+			const x0 = Math.max(0, x - rx);
+			const x1 = Math.min(width - 1, x + rx);
+			for (let ny = y0; ny <= y1 && !hasThickNeighbor; ny++) {
+				const dyMm = (ny - y) * spacingY;
+				const dySq = dyMm * dyMm;
+				const nRowOff = ny * width;
+				for (let nx = x0; nx <= x1; nx++) {
+					const dxMm = (nx - x) * spacingX;
+					if (dxMm * dxMm + dySq > rSq) continue;
+					const nIdx = nRowOff + nx;
+					if (mask[nIdx] === 1 && (distToBg[nIdx] ?? 0) > halfThinMm) {
+						hasThickNeighbor = true;
+						break;
+					}
+				}
+			}
+			if (!hasThickNeighbor) {
+				thin[idx] = 1;
+			}
+		}
+	}
+	return thin;
 }
 
 function sampleBilinear(field: Float32Array, width: number, height: number, x: number, y: number): number {
@@ -1926,6 +1996,7 @@ export function computeSignedDistanceMapSlice(
 	const n = width * height;
 	const signedDistancesMm = new Float32Array(n);
 	signedDistancesMm.fill(Number.NaN);
+	const emptyThin = new Uint8Array(n);
 
 	if (
 		width <= 0 ||
@@ -1947,12 +2018,35 @@ export function computeSignedDistanceMapSlice(
 			maxResorptionMm: 0,
 			validPixelCount: 0,
 			inFieldFraction: 0,
+			thinWallMask: emptyThin,
+			thinWallPixelCount: 0,
+			hasThinWalls: false,
 		};
 	}
 
 	const boneThresholdHu = options?.boneThresholdHu ?? DEFAULT_COMPARE_BONE_THRESHOLD_HU;
-	const fixedSdf = computeSignedDistanceField2d(fixedSlice, boneThresholdHu, spacing.x, spacing.y);
-	const movingSdf = computeSignedDistanceField2d(movingSlice, boneThresholdHu, spacing.x, spacing.y);
+	const suppressThinWalls = options?.suppressThinWalls === true;
+	const fixedField = computeSignedDistanceField2d(fixedSlice, boneThresholdHu, spacing.x, spacing.y);
+	const movingField = computeSignedDistanceField2d(movingSlice, boneThresholdHu, spacing.x, spacing.y);
+	const fixedThin = computeThinWallMask2d(
+		fixedField.mask,
+		fixedField.distToBg,
+		width,
+		height,
+		spacing.x,
+		spacing.y,
+		THIN_BONE_WALL_MM,
+	);
+	const movingThin = computeThinWallMask2d(
+		movingField.mask,
+		movingField.distToBg,
+		movingSlice.width,
+		movingSlice.height,
+		spacing.x,
+		spacing.y,
+		THIN_BONE_WALL_MM,
+	);
+	const thinWallMask = new Uint8Array(n);
 	const inv = invertRigidMatrix4x4(transform);
 	const zMm = fixedSlice.zMm ?? 0;
 
@@ -1961,28 +2055,45 @@ export function computeSignedDistanceMapSlice(
 	let maxGainMm = 0;
 	let maxResorptionMm = 0;
 	let validPixelCount = 0;
+	let thinWallPixelCount = 0;
 
 	for (let y = 0; y < height; y++) {
 		const fyMm = y * spacing.y;
 		for (let x = 0; x < width; x++) {
+			const idx = y * width + x;
 			const fxMm = x * spacing.x;
 			const mPt = applyTransformToPoint(inv, { x: fxMm, y: fyMm, z: zMm });
 			const mx = mPt.x / spacing.x;
 			const my = mPt.y / spacing.y;
 
 			if (mx < 0 || mx > movingSlice.width - 1 || my < 0 || my > movingSlice.height - 1) {
+				if (fixedThin[idx] === 1) {
+					thinWallMask[idx] = 1;
+					thinWallPixelCount++;
+				}
 				continue;
 			}
 
-			const dFixed = fixedSdf[y * width + x] ?? 0;
-			const dMoving = sampleBilinear(movingSdf, movingSlice.width, movingSlice.height, mx, my);
+			const mNearX = Math.max(0, Math.min(movingSlice.width - 1, Math.round(mx)));
+			const mNearY = Math.max(0, Math.min(movingSlice.height - 1, Math.round(my)));
+			const isThin = fixedThin[idx] === 1 || movingThin[mNearY * movingSlice.width + mNearX] === 1;
+			if (isThin) {
+				thinWallMask[idx] = 1;
+				thinWallPixelCount++;
+				if (suppressThinWalls) {
+					continue;
+				}
+			}
+
+			const dFixed = fixedField.sdf[idx] ?? 0;
+			const dMoving = sampleBilinear(movingField.sdf, movingSlice.width, movingSlice.height, mx, my);
 			if (!Number.isFinite(dFixed) || !Number.isFinite(dMoving)) {
 				continue;
 			}
 
 			// Positive = bone gain (moving bone extends past fixed); Negative = resorption
 			const diff = dFixed - dMoving;
-			signedDistancesMm[y * width + x] = diff;
+			signedDistancesMm[idx] = diff;
 			sumSq += diff * diff;
 			sumAbs += Math.abs(diff);
 			if (diff > maxGainMm) maxGainMm = diff;
@@ -2001,6 +2112,9 @@ export function computeSignedDistanceMapSlice(
 		maxResorptionMm,
 		validPixelCount,
 		inFieldFraction: n > 0 ? validPixelCount / n : 0,
+		thinWallMask,
+		thinWallPixelCount,
+		hasThinWalls: thinWallPixelCount > 0,
 	};
 }
 
@@ -2205,4 +2319,1241 @@ export function formatToothMovementDeltaRu(delta: ToothMovementDeltaResult): str
 		return `Зуб ${delta.toothFdi}: без заметного смещения (коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°)${uncertaintySuffix}.`;
 	}
 	return `Зуб ${delta.toothFdi}: коронка ${crown} мм, апекс ${apex} мм, наклон ${angle}°${uncertaintySuffix}.`;
+}
+
+// ─── Mandible Kinematics (`compare.jaw` port: 8 landmarks + LOO-Kabsch) ──────
+
+/** 8 канонических ориентиров нижней челюсти из Oraxis `compare.MANDIBLE`. */
+export const MANDIBLE_LANDMARK_LABELS = [
+	"Me",
+	"Pog",
+	"Gn",
+	"B",
+	"GoR",
+	"GoL",
+	"CoR",
+	"CoL",
+] as const;
+
+export type MandibleLandmarkLabel = (typeof MANDIBLE_LANDMARK_LABELS)[number];
+
+export type MandibleLandmarkMap = Partial<Record<MandibleLandmarkLabel, Point3D | null | undefined>>;
+
+export const DEFAULT_MANDIBLE_MIN_POINTS = 4;
+export const DEFAULT_MANDIBLE_OUTLIER_ERROR_MM = 2.0;
+
+export interface MandibleKinematicsOptions {
+	/** Матрица совмещения `after -> before` (например, по основанию черепа). */
+	readonly alignmentTransform?: RigidMatrix4x4 | undefined;
+	/** Порог невязки (мм) для leave-one-out отсева выбросов (по умолчанию `2.0`). */
+	readonly outlierErrorThresholdMm?: number | undefined;
+	/** Минимум парных ориентиров для расчёта (по умолчанию `4`). */
+	readonly minPoints?: number | undefined;
+}
+
+export interface MandibleKinematicsResult {
+	readonly ok: boolean;
+	readonly transform4x4: RigidMatrix4x4;
+	readonly rotationDeg: number;
+	readonly pitchDeg: number;
+	readonly yawDeg: number;
+	readonly rollDeg: number;
+	readonly translationMm: Point3D;
+	readonly meShiftMm: number | null;
+	readonly meDeltaMm: Point3D | null;
+	readonly coRightShiftMm: number | null;
+	readonly coLeftShiftMm: number | null;
+	readonly coMeanShiftMm: number | null;
+	readonly rmseMm: number;
+	readonly maxResidualMm: number;
+	readonly usedLabels: readonly MandibleLandmarkLabel[];
+	readonly outlierLabels: readonly MandibleLandmarkLabel[];
+	readonly determinant: number;
+	readonly warningRu: string | null;
+}
+
+interface MandiblePair {
+	readonly label: MandibleLandmarkLabel;
+	readonly before: Point3D;
+	readonly after: Point3D;
+}
+
+function isFinitePoint3D(p: Point3D | null | undefined): p is Point3D {
+	return Boolean(p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z));
+}
+
+function decomposeRotationAxisAngleDeg(m: RigidMatrix4x4): {
+	rotationDeg: number;
+	pitchDeg: number;
+	yawDeg: number;
+	rollDeg: number;
+} {
+	const trace = m[0] + m[5] + m[10];
+	const cosTheta = Math.max(-1, Math.min(1, (trace - 1) * 0.5));
+	const theta = Math.acos(cosTheta);
+	const rotationDeg = (theta * 180) / Math.PI;
+	if (theta < 1e-7) {
+		return { rotationDeg: 0, pitchDeg: 0, yawDeg: 0, rollDeg: 0 };
+	}
+
+	const sinTheta = Math.sin(theta);
+	let rx = 0;
+	let ry = 0;
+	let rz = 0;
+	if (Math.abs(sinTheta) > 1e-6) {
+		const factor = theta / (2 * sinTheta);
+		// Skew-symmetric part (R - R^T) / (2 * sin(theta))
+		rx = (m[9] - m[6]) * factor;
+		ry = (m[2] - m[8]) * factor;
+		rz = (m[4] - m[1]) * factor;
+	} else {
+		// Near 180° rotation: extract unit axis from diagonal of (R + I) / 2
+		const ax = Math.sqrt(Math.max(0, (m[0] + 1) * 0.5));
+		const ay = Math.sqrt(Math.max(0, (m[5] + 1) * 0.5));
+		const az = Math.sqrt(Math.max(0, (m[10] + 1) * 0.5));
+		if (ax >= ay && ax >= az) {
+			rx = ax * theta;
+			ry = (m[1] + m[4] >= 0 ? ay : -ay) * theta;
+			rz = (m[2] + m[8] >= 0 ? az : -az) * theta;
+		} else if (ay >= az) {
+			rx = (m[1] + m[4] >= 0 ? ax : -ax) * theta;
+			ry = ay * theta;
+			rz = (m[6] + m[9] >= 0 ? az : -az) * theta;
+		} else {
+			rx = (m[2] + m[8] >= 0 ? ax : -ax) * theta;
+			ry = (m[6] + m[9] >= 0 ? ay : -ay) * theta;
+			rz = az * theta;
+		}
+	}
+
+	const radToDeg = 180 / Math.PI;
+	return {
+		rotationDeg,
+		pitchDeg: rx * radToDeg,
+		yawDeg: ry * radToDeg,
+		rollDeg: rz * radToDeg,
+	};
+}
+
+function fitKabschOnPairs(
+	pairs: readonly MandiblePair[],
+	activeIdx: readonly number[],
+): RigidMatrix4x4 {
+	const n = activeIdx.length;
+	const srcX = new Float64Array(n);
+	const srcY = new Float64Array(n);
+	const srcZ = new Float64Array(n);
+	const dstX = new Float64Array(n);
+	const dstY = new Float64Array(n);
+	const dstZ = new Float64Array(n);
+	const orderIdx = new Int32Array(n);
+	for (let k = 0; k < n; k++) {
+		const pair = pairs[activeIdx[k] ?? 0];
+		if (!pair) continue;
+		srcX[k] = pair.before.x;
+		srcY[k] = pair.before.y;
+		srcZ[k] = pair.before.z;
+		dstX[k] = pair.after.x;
+		dstY[k] = pair.after.y;
+		dstZ[k] = pair.after.z;
+		orderIdx[k] = k;
+	}
+	return solveRigidTransformHornWeightedFlat(srcX, srcY, srcZ, dstX, dstY, dstZ, orderIdx, null, n);
+}
+
+function evaluatePairResiduals(
+	pairs: readonly MandiblePair[],
+	activeIdx: readonly number[],
+	transform: RigidMatrix4x4,
+): { rmseMm: number; maxErrMm: number } {
+	let sumSq = 0;
+	let maxErrMm = 0;
+	for (let k = 0; k < activeIdx.length; k++) {
+		const pair = pairs[activeIdx[k] ?? 0];
+		if (!pair) continue;
+		const mapped = applyTransformToPoint(transform, pair.before);
+		const err = Math.hypot(
+			mapped.x - pair.after.x,
+			mapped.y - pair.after.y,
+			mapped.z - pair.after.z,
+		);
+		sumSq += err * err;
+		if (err > maxErrMm) maxErrMm = err;
+	}
+	const rmseMm = activeIdx.length > 0 ? Math.sqrt(sumSq / activeIdx.length) : Number.POSITIVE_INFINITY;
+	return { rmseMm, maxErrMm };
+}
+
+function makeFailedMandibleResult(warningRu: string): MandibleKinematicsResult {
+	const identity = createIdentityMatrix4x4();
+	return {
+		ok: false,
+		transform4x4: identity,
+		rotationDeg: 0,
+		pitchDeg: 0,
+		yawDeg: 0,
+		rollDeg: 0,
+		translationMm: { x: 0, y: 0, z: 0 },
+		meShiftMm: null,
+		meDeltaMm: null,
+		coRightShiftMm: null,
+		coLeftShiftMm: null,
+		coMeanShiftMm: null,
+		rmseMm: Number.POSITIVE_INFINITY,
+		maxResidualMm: Number.POSITIVE_INFINITY,
+		usedLabels: [],
+		outlierLabels: [],
+		determinant: 1,
+		warningRu,
+	};
+}
+
+/**
+ * Evaluates 3D mandibular displacement (`pitchDeg/yawDeg/rollDeg`, `Me` & `Co` shifts)
+ * from 8 anatomical landmarks (`Me, Pog, Gn, B, GoR, GoL, CoR, CoL`) using Kabsch/Horn
+ * rigid fitting with leave-one-out (LOO) outlier rejection.
+ */
+export function evaluateMandibleKinematics(
+	beforeLandmarks: MandibleLandmarkMap | null | undefined,
+	afterLandmarks: MandibleLandmarkMap | null | undefined,
+	options?: MandibleKinematicsOptions,
+): MandibleKinematicsResult {
+	if (!beforeLandmarks || !afterLandmarks) {
+		return makeFailedMandibleResult("Недостаточно точек нижней челюсти для расчёта смещения.");
+	}
+
+	const minPoints = Math.max(
+		DEFAULT_MANDIBLE_MIN_POINTS,
+		Math.min(8, Math.floor(options?.minPoints ?? DEFAULT_MANDIBLE_MIN_POINTS)),
+	);
+	const outlierThresholdMm =
+		options?.outlierErrorThresholdMm !== undefined &&
+		Number.isFinite(options.outlierErrorThresholdMm) &&
+		options.outlierErrorThresholdMm > 0
+			? options.outlierErrorThresholdMm
+			: DEFAULT_MANDIBLE_OUTLIER_ERROR_MM;
+	const alignment = options?.alignmentTransform;
+
+	const pairs: MandiblePair[] = [];
+	const beforePts: Point3D[] = [];
+	const afterPts: Point3D[] = [];
+	for (const label of MANDIBLE_LANDMARK_LABELS) {
+		const pBefore = beforeLandmarks[label];
+		const pAfterRaw = afterLandmarks[label];
+		if (!isFinitePoint3D(pBefore) || !isFinitePoint3D(pAfterRaw)) continue;
+		const pAfter = alignment ? applyTransformToPoint(alignment, pAfterRaw) : pAfterRaw;
+		pairs.push({ label, before: pBefore, after: pAfter });
+		beforePts.push(pBefore);
+		afterPts.push(pAfter);
+	}
+
+	if (pairs.length < minPoints) {
+		return makeFailedMandibleResult(
+			`Для оценки движения нижней челюсти нужно минимум ${minPoints} общих точек (найдено ${pairs.length}).`,
+		);
+	}
+	if (arePointsDegenerateOrCollinear(beforePts) || arePointsDegenerateOrCollinear(afterPts)) {
+		return makeFailedMandibleResult("Точки нижней челюсти лежат на одной линии — поворот определить нельзя.");
+	}
+
+	const activeIdx: number[] = pairs.map((_, idx) => idx);
+	const outlierLabels: MandibleLandmarkLabel[] = [];
+	let transform = fitKabschOnPairs(pairs, activeIdx);
+	let stats = evaluatePairResiduals(pairs, activeIdx, transform);
+
+	// Leave-one-out outlier rejection: catches 1-2 gross landmark errors (e.g. +12 mm on CoR)
+	const maxDrops = Math.min(2, activeIdx.length - 3);
+	for (let dropIter = 0; dropIter < maxDrops; dropIter++) {
+		if (activeIdx.length < 4 || stats.maxErrMm <= outlierThresholdMm) break;
+
+		let bestPos = -1;
+		let bestSubRmse = stats.rmseMm;
+		let bestHeldOutErr = 0;
+		let bestTransform = transform;
+
+		for (let pos = 0; pos < activeIdx.length; pos++) {
+			const candidatePair = pairs[activeIdx[pos] ?? 0];
+			if (!candidatePair) continue;
+			const subIdx = activeIdx.filter((_, k) => k !== pos);
+			const subBefore = subIdx.map((idx) => pairs[idx]?.before).filter(isFinitePoint3D);
+			if (arePointsDegenerateOrCollinear(subBefore)) continue;
+
+			const subT = fitKabschOnPairs(pairs, subIdx);
+			const subStats = evaluatePairResiduals(pairs, subIdx, subT);
+			const mappedOut = applyTransformToPoint(subT, candidatePair.before);
+			const heldOutErr = Math.hypot(
+				mappedOut.x - candidatePair.after.x,
+				mappedOut.y - candidatePair.after.y,
+				mappedOut.z - candidatePair.after.z,
+			);
+
+			const isBetter =
+				subStats.rmseMm < bestSubRmse - 1e-6 ||
+				(Math.abs(subStats.rmseMm - bestSubRmse) <= 1e-6 && heldOutErr > bestHeldOutErr);
+			if (isBetter) {
+				bestPos = pos;
+				bestSubRmse = subStats.rmseMm;
+				bestHeldOutErr = heldOutErr;
+				bestTransform = subT;
+			}
+		}
+
+		if (
+			bestPos < 0 ||
+			bestHeldOutErr <= outlierThresholdMm ||
+			bestSubRmse >= stats.rmseMm * 0.65
+		) {
+			break;
+		}
+
+		const dropped = pairs[activeIdx[bestPos] ?? 0];
+		if (dropped) outlierLabels.push(dropped.label);
+		activeIdx.splice(bestPos, 1);
+		transform = bestTransform;
+		stats = evaluatePairResiduals(pairs, activeIdx, transform);
+	}
+
+	const usedLabels = activeIdx
+		.map((idx) => pairs[idx]?.label)
+		.filter((label): label is MandibleLandmarkLabel => label !== undefined);
+	const outlierSet = new Set<MandibleLandmarkLabel>(outlierLabels);
+	const angles = decomposeRotationAxisAngleDeg(transform);
+	const determinant = computeRotationDeterminant(transform);
+
+	const computePointDelta = (label: MandibleLandmarkLabel): Point3D | null => {
+		const pBefore = beforeLandmarks[label];
+		if (!isFinitePoint3D(pBefore)) return null;
+		const pAfterRaw = afterLandmarks[label];
+		const useModel = outlierSet.has(label) || !isFinitePoint3D(pAfterRaw);
+		const pAfter = useModel
+			? applyTransformToPoint(transform, pBefore)
+			: alignment
+				? applyTransformToPoint(alignment, pAfterRaw)
+				: pAfterRaw;
+		return {
+			x: pAfter.x - pBefore.x,
+			y: pAfter.y - pBefore.y,
+			z: pAfter.z - pBefore.z,
+		};
+	};
+
+	const meDeltaMm = computePointDelta("Me");
+	const meShiftMm = meDeltaMm ? Math.hypot(meDeltaMm.x, meDeltaMm.y, meDeltaMm.z) : null;
+	const coRightDelta = computePointDelta("CoR");
+	const coLeftDelta = computePointDelta("CoL");
+	const coRightShiftMm = coRightDelta ? Math.hypot(coRightDelta.x, coRightDelta.y, coRightDelta.z) : null;
+	const coLeftShiftMm = coLeftDelta ? Math.hypot(coLeftDelta.x, coLeftDelta.y, coLeftDelta.z) : null;
+	const coMeanShiftMm =
+		coRightShiftMm !== null && coLeftShiftMm !== null
+			? (coRightShiftMm + coLeftShiftMm) * 0.5
+			: (coRightShiftMm ?? coLeftShiftMm);
+
+	const warningParts: string[] = [];
+	if (outlierLabels.length > 0) {
+		warningParts.push(`Исключены неточные точки: ${outlierLabels.join(", ")}.`);
+	}
+	if (stats.rmseMm > outlierThresholdMm) {
+		warningParts.push(`Высокая невязка (${stats.rmseMm.toFixed(1).replace(".", ",")} мм): проверьте расстановку точек нижней челюсти.`);
+	}
+
+	return {
+		ok: Number.isFinite(stats.rmseMm) && Math.abs(determinant - 1) < 1e-3,
+		transform4x4: transform,
+		rotationDeg: angles.rotationDeg,
+		pitchDeg: angles.pitchDeg,
+		yawDeg: angles.yawDeg,
+		rollDeg: angles.rollDeg,
+		translationMm: { x: transform[3], y: transform[7], z: transform[11] },
+		meShiftMm,
+		meDeltaMm,
+		coRightShiftMm,
+		coLeftShiftMm,
+		coMeanShiftMm,
+		rmseMm: stats.rmseMm,
+		maxResidualMm: stats.maxErrMm,
+		usedLabels,
+		outlierLabels,
+		determinant,
+		warningRu: warningParts.length > 0 ? warningParts.join(" ") : null,
+	};
+}
+
+/** Краткая клиническая сводка сдвига нижней челюсти без дев-терминов. */
+export function formatMandibleKinematicsRu(res: MandibleKinematicsResult): string {
+	if (!res.ok) {
+		return res.warningRu ?? "Не удалось рассчитать смещение нижней челюсти.";
+	}
+	const fmt = (v: number): string => v.toFixed(1).replace(".", ",");
+	const parts = [`Наклон ${fmt(res.pitchDeg)}°, поворот ${fmt(res.yawDeg)}°, крен ${fmt(res.rollDeg)}°`];
+	if (res.meShiftMm !== null) {
+		parts.push(`подбородок ${fmt(res.meShiftMm)} мм`);
+	}
+	if (res.coMeanShiftMm !== null) {
+		parts.push(`мыщелки ${fmt(res.coMeanShiftMm)} мм`);
+	}
+	const suffix = res.warningRu ? ` ${res.warningRu}` : "";
+	return `Нижняя челюсть: ${parts.join(" · ")}.${suffix}`;
+}
+
+// ─── Zero-Copy Volumetric NCC + Huber IRLS Refiner (`cmp3d.fit` / `bone_fit`) ─
+
+export const DEFAULT_VOLUMETRIC_MAX_SAMPLES = 3000;
+export const HARD_MAX_VOLUMETRIC_SAMPLES = 4000;
+export const DEFAULT_VOLUMETRIC_PYRAMID_MM: readonly number[] = [4.0, 1.5, 0.8];
+export const DEFAULT_VOLUMETRIC_MIN_HU = -200;
+export const DEFAULT_VOLUMETRIC_MAX_HU = 2600;
+export const DEFAULT_VOLUMETRIC_HUBER_K = 1.5;
+export const DEFAULT_VOLUMETRIC_TRANS_CONV_MM = 0.002;
+export const DEFAULT_VOLUMETRIC_ROT_CONV_RAD = 0.0002;
+const DEFAULT_VOLUMETRIC_MAX_ROT_STEP_RAD = 0.12;
+const DEFAULT_VOLUMETRIC_MIN_OVERLAP_SAMPLES = 60;
+const VOLUMETRIC_LINE_SEARCH_ALPHAS: readonly number[] = [1.0, 0.5, 0.25];
+
+export interface VolumetricRefineOptions {
+	/** Начальная матрица `moving -> fixed` (обычно результат `computeRigidRegistrationIcp`). */
+	readonly initialTransform?: RigidMatrix4x4 | undefined;
+	/** Лимит градиентных вокселей кости (по умолчанию `3000`, жёсткий потолок `4000`, ОЗУ `< 1 МБ`). */
+	readonly maxSamples?: number | undefined;
+	/** Шаги пирамиды масштабов в мм (по умолчанию `[4.0, 1.5, 0.8]`). */
+	readonly pyramidLevelsMm?: readonly number[] | undefined;
+	/** Максимум итераций Гаусса–Ньютона на уровень пирамиды (по умолчанию `12`). */
+	readonly maxIterationsPerLevel?: number | undefined;
+	/** Нижняя граница плотности (отсечение воздуха, по умолчанию `-200`). */
+	readonly minHu?: number | undefined;
+	/** Верхняя граница плотности (отсечение металла, по умолчанию `2600`). */
+	readonly maxHu?: number | undefined;
+	/** Порог кости для отбора границ (по умолчанию `400`). */
+	readonly boneThresholdHu?: number | undefined;
+	/** Коэффициент Huber IRLS (по умолчанию `1.5`, масштаб `1.4826 * MAD`). */
+	readonly huberK?: number | undefined;
+	/** Сигнал отмены расчёта. */
+	readonly signal?: AbortSignal | undefined;
+}
+
+export interface VolumetricRefineResult {
+	readonly ok: boolean;
+	readonly transform4x4: RigidMatrix4x4;
+	readonly nccBefore: number;
+	readonly nccAfter: number;
+	readonly rmseHuBefore: number;
+	readonly rmseHuAfter: number;
+	readonly sampleCount: number;
+	readonly iterations: number;
+	readonly converged: boolean;
+	readonly improved: boolean;
+	readonly levelsUsedMm: readonly number[];
+	readonly durationMs: number;
+	readonly workingMemoryBytes: number;
+	readonly determinant: number;
+	readonly rotationDeg: number;
+	readonly translationMm: Point3D;
+	readonly aborted?: boolean | undefined;
+	readonly warningRu: string | null;
+}
+
+function nowMs(): number {
+	return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+interface FastVolumeSampler {
+	readonly data: Int16Array;
+	readonly width: number;
+	readonly height: number;
+	readonly depth: number;
+	readonly maxX: number;
+	readonly maxY: number;
+	readonly maxZ: number;
+	readonly sliceStride: number;
+	readonly ox: number;
+	readonly oy: number;
+	readonly oz: number;
+	readonly invSx: number;
+	readonly invSy: number;
+	readonly invSz: number;
+}
+
+function createFastVolumeSampler(volume: CbctVoxelVolume & { data: Int16Array }): FastVolumeSampler {
+	const { width, height, depth } = volume.dimensions;
+	return {
+		data: volume.data,
+		width,
+		height,
+		depth,
+		maxX: width - 1,
+		maxY: height - 1,
+		maxZ: depth - 1,
+		sliceStride: width * height,
+		ox: Number.isFinite(volume.originMm.x) ? volume.originMm.x : 0,
+		oy: Number.isFinite(volume.originMm.y) ? volume.originMm.y : 0,
+		oz: Number.isFinite(volume.originMm.z) ? volume.originMm.z : 0,
+		invSx: 1 / volume.spacingMm.x,
+		invSy: 1 / volume.spacingMm.y,
+		invSz: 1 / volume.spacingMm.z,
+	};
+}
+
+function sampleFastTrilinearBounded(
+	s: FastVolumeSampler,
+	wx: number,
+	wy: number,
+	wz: number,
+	minHu: number,
+	maxHu: number,
+): number {
+	const gx = (wx - s.ox) * s.invSx;
+	const gy = (wy - s.oy) * s.invSy;
+	const gz = (wz - s.oz) * s.invSz;
+	if (gx < 0 || gy < 0 || gz < 0 || gx > s.maxX || gy > s.maxY || gz > s.maxZ) {
+		return Number.NaN;
+	}
+	const x0 = Math.floor(gx);
+	const y0 = Math.floor(gy);
+	const z0 = Math.floor(gz);
+	const x1 = x0 < s.maxX ? x0 + 1 : x0;
+	const y1 = y0 < s.maxY ? y0 + 1 : y0;
+	const z1 = z0 < s.maxZ ? z0 + 1 : z0;
+	const fx = gx - x0;
+	const fy = gy - y0;
+	const fz = gz - z0;
+	const stride = s.sliceStride;
+	const w = s.width;
+	const data = s.data;
+	const z0Off = z0 * stride;
+	const z1Off = z1 * stride;
+	const y0Off = y0 * w;
+	const y1Off = y1 * w;
+
+	const c000 = data[z0Off + y0Off + x0] ?? -1024;
+	const c100 = data[z0Off + y0Off + x1] ?? -1024;
+	const c010 = data[z0Off + y1Off + x0] ?? -1024;
+	const c110 = data[z0Off + y1Off + x1] ?? -1024;
+	const c001 = data[z1Off + y0Off + x0] ?? -1024;
+	const c101 = data[z1Off + y0Off + x1] ?? -1024;
+	const c011 = data[z1Off + y1Off + x0] ?? -1024;
+	const c111 = data[z1Off + y1Off + x1] ?? -1024;
+
+	// Reject corner voxels polluted by bright metal artifacts
+	if (
+		c000 > maxHu || c100 > maxHu || c010 > maxHu || c110 > maxHu ||
+		c001 > maxHu || c101 > maxHu || c011 > maxHu || c111 > maxHu
+	) {
+		return Number.NaN;
+	}
+
+	const ofx = 1 - fx;
+	const i00 = c000 * ofx + c100 * fx;
+	const i10 = c010 * ofx + c110 * fx;
+	const i01 = c001 * ofx + c101 * fx;
+	const i11 = c011 * ofx + c111 * fx;
+	const ofy = 1 - fy;
+	const i0 = i00 * ofy + i10 * fy;
+	const i1 = i01 * ofy + i11 * fy;
+	const val = i0 * (1 - fz) + i1 * fz;
+	return val < minHu - 1200 ? Number.NaN : val;
+}
+
+function sampleFastMultiScale(
+	s: FastVolumeSampler,
+	wx: number,
+	wy: number,
+	wz: number,
+	smoothStepMm: number,
+	minHu: number,
+	maxHu: number,
+): number {
+	const center = sampleFastTrilinearBounded(s, wx, wy, wz, minHu, maxHu);
+	if (!Number.isFinite(center) || smoothStepMm <= 0) {
+		return center;
+	}
+	let sum = center;
+	let count = 1;
+	// Unrolled 6-neighbor stencil: zero heap allocations in the hot loop
+	const xp = sampleFastTrilinearBounded(s, wx + smoothStepMm, wy, wz, minHu, maxHu);
+	if (Number.isFinite(xp)) {
+		sum += xp;
+		count++;
+	}
+	const xm = sampleFastTrilinearBounded(s, wx - smoothStepMm, wy, wz, minHu, maxHu);
+	if (Number.isFinite(xm)) {
+		sum += xm;
+		count++;
+	}
+	const yp = sampleFastTrilinearBounded(s, wx, wy + smoothStepMm, wz, minHu, maxHu);
+	if (Number.isFinite(yp)) {
+		sum += yp;
+		count++;
+	}
+	const ym = sampleFastTrilinearBounded(s, wx, wy - smoothStepMm, wz, minHu, maxHu);
+	if (Number.isFinite(ym)) {
+		sum += ym;
+		count++;
+	}
+	const zp = sampleFastTrilinearBounded(s, wx, wy, wz + smoothStepMm, minHu, maxHu);
+	if (Number.isFinite(zp)) {
+		sum += zp;
+		count++;
+	}
+	const zm = sampleFastTrilinearBounded(s, wx, wy, wz - smoothStepMm, minHu, maxHu);
+	if (Number.isFinite(zm)) {
+		sum += zm;
+		count++;
+	}
+	return sum / count;
+}
+
+function sampleBoneGradientVoxelsInto(
+	volume: CbctVoxelVolume & { data: Int16Array },
+	boneThresholdHu: number,
+	minHu: number,
+	maxHu: number,
+	maxSamples: number,
+	outPx: Float64Array,
+	outPy: Float64Array,
+	outPz: Float64Array,
+	signal?: AbortSignal | undefined,
+): number {
+	const { width, height, depth } = volume.dimensions;
+	if (width < 4 || height < 4 || depth < 4) return 0;
+	const { x: sx, y: sy, z: sz } = volume.spacingMm;
+	const ox = Number.isFinite(volume.originMm.x) ? volume.originMm.x : 0;
+	const oy = Number.isFinite(volume.originMm.y) ? volume.originMm.y : 0;
+	const oz = Number.isFinite(volume.originMm.z) ? volume.originMm.z : 0;
+	const data = volume.data;
+	const sliceStride = width * height;
+	const totalVoxels = sliceStride * depth;
+	const step = Math.max(1, Math.floor(Math.cbrt(totalVoxels / 80_000)));
+	const inv2Sx = 1 / (2 * sx);
+	const inv2Sy = 1 / (2 * sy);
+	const inv2Sz = 1 / (2 * sz);
+	const minGradHuPerMm = 60;
+
+	const isBoneEdge = (idx: number): boolean => {
+		const c = data[idx] ?? -1024;
+		if (c < minHu || c > maxHu) return false;
+		const xm = data[idx - 1] ?? -1024;
+		const xp = data[idx + 1] ?? -1024;
+		const ym = data[idx - width] ?? -1024;
+		const yp = data[idx + width] ?? -1024;
+		const zm = data[idx - sliceStride] ?? -1024;
+		const zp = data[idx + sliceStride] ?? -1024;
+		if (xm > maxHu || xp > maxHu || ym > maxHu || yp > maxHu || zm > maxHu || zp > maxHu) {
+			return false;
+		}
+		const crossesBone =
+			(c >= boneThresholdHu && (xm < boneThresholdHu || xp < boneThresholdHu || ym < boneThresholdHu || yp < boneThresholdHu || zm < boneThresholdHu || zp < boneThresholdHu)) ||
+			(c < boneThresholdHu && (xm >= boneThresholdHu || xp >= boneThresholdHu || ym >= boneThresholdHu || yp >= boneThresholdHu || zm >= boneThresholdHu || zp >= boneThresholdHu));
+		if (crossesBone) return true;
+		const gx = (xp - xm) * inv2Sx;
+		const gy = (yp - ym) * inv2Sy;
+		const gz = (zp - zm) * inv2Sz;
+		return Math.hypot(gx, gy, gz) >= minGradHuPerMm;
+	};
+
+	// Pass 1: count uniformly across Z/Y/X (zero extra buffer allocation)
+	let candidateCount = 0;
+	for (let z = 1; z < depth - 1; z += step) {
+		if ((z & 7) === 1 && signal?.aborted) return -1;
+		const zOff = z * sliceStride;
+		for (let y = 1; y < height - 1; y += step) {
+			const yOff = zOff + y * width;
+			for (let x = 1; x < width - 1; x += step) {
+				if (isBoneEdge(yOff + x)) candidateCount++;
+			}
+		}
+	}
+	if (candidateCount === 0) return 0;
+
+	// Pass 2: pick evenly spaced indices across the entire volume
+	const pickTotal = Math.min(maxSamples, candidateCount);
+	let seen = 0;
+	let written = 0;
+	let nextPick = 0;
+	const ratio = candidateCount / pickTotal;
+	for (let z = 1; z < depth - 1 && written < pickTotal; z += step) {
+		if ((z & 7) === 1 && signal?.aborted) return -1;
+		const zOff = z * sliceStride;
+		for (let y = 1; y < height - 1 && written < pickTotal; y += step) {
+			const yOff = zOff + y * width;
+			for (let x = 1; x < width - 1 && written < pickTotal; x += step) {
+				if (!isBoneEdge(yOff + x)) continue;
+				if (seen >= nextPick) {
+					outPx[written] = ox + x * sx;
+					outPy[written] = oy + y * sy;
+					outPz[written] = oz + z * sz;
+					written++;
+					nextPick = Math.floor(written * ratio);
+				}
+				seen++;
+			}
+		}
+	}
+	return written;
+}
+
+function computeAffineAndNcc(
+	fixedVal: Float64Array,
+	movingVal: Float64Array,
+	validMask: Uint8Array,
+	count: number,
+): { a: number; b: number; ncc: number; rmseHu: number; validCount: number } {
+	let validCount = 0;
+	let sumF = 0;
+	let sumM = 0;
+	for (let i = 0; i < count; i++) {
+		if (validMask[i] !== 1) continue;
+		sumF += fixedVal[i] ?? 0;
+		sumM += movingVal[i] ?? 0;
+		validCount++;
+	}
+	if (validCount < 2) {
+		return { a: 1, b: 0, ncc: 0, rmseHu: Number.POSITIVE_INFINITY, validCount };
+	}
+	const meanF = sumF / validCount;
+	const meanM = sumM / validCount;
+
+	let varF = 0;
+	let varM = 0;
+	let covFM = 0;
+	for (let i = 0; i < count; i++) {
+		if (validMask[i] !== 1) continue;
+		const df = (fixedVal[i] ?? 0) - meanF;
+		const dm = (movingVal[i] ?? 0) - meanM;
+		varF += df * df;
+		varM += dm * dm;
+		covFM += df * dm;
+	}
+	const denom = Math.sqrt(varF * varM);
+	const ncc = denom > 1e-9 ? covFM / denom : 0;
+	// Affine intensity calibration clamped to [0.3, 3.0] as in Oraxis cmp3d.fit
+	const rawGain = varM > 1e-9 ? covFM / varM : 1;
+	const a = Math.max(0.3, Math.min(3.0, Number.isFinite(rawGain) ? rawGain : 1));
+	const b = meanF - a * meanM;
+
+	let sumSq = 0;
+	for (let i = 0; i < count; i++) {
+		if (validMask[i] !== 1) continue;
+		const diff = a * (movingVal[i] ?? 0) + b - (fixedVal[i] ?? 0);
+		sumSq += diff * diff;
+	}
+	return {
+		a,
+		b,
+		ncc,
+		rmseHu: Math.sqrt(sumSq / validCount),
+		validCount,
+	};
+}
+
+function makeCenteredDeltaTransform(
+	center: Point3D,
+	wx: number,
+	wy: number,
+	wz: number,
+	tx: number,
+	ty: number,
+	tz: number,
+): RigidMatrix4x4 {
+	const rot = rodriguesRigidMatrix(wx, wy, wz, 0, 0, 0);
+	// q' = R * (q - c) + c + t  =>  t_total = c + t - R * c
+	const cx = center.x;
+	const cy = center.y;
+	const cz = center.z;
+	return [
+		rot[0], rot[1], rot[2], cx + tx - (rot[0] * cx + rot[1] * cy + rot[2] * cz),
+		rot[4], rot[5], rot[6], cy + ty - (rot[4] * cx + rot[5] * cy + rot[6] * cz),
+		rot[8], rot[9], rot[10], cz + tz - (rot[8] * cx + rot[9] * cy + rot[10] * cz),
+		0, 0, 0, 1,
+	];
+}
+
+function makeFailedVolumetricResult(
+	transform4x4: RigidMatrix4x4,
+	warningRu: string,
+	tStart: number,
+	sampleCount: number,
+	workingMemoryBytes: number,
+	levelsUsedMm: readonly number[],
+	aborted?: boolean | undefined,
+): VolumetricRefineResult {
+	return {
+		ok: false,
+		transform4x4,
+		nccBefore: 0,
+		nccAfter: 0,
+		rmseHuBefore: Number.POSITIVE_INFINITY,
+		rmseHuAfter: Number.POSITIVE_INFINITY,
+		sampleCount,
+		iterations: 0,
+		converged: false,
+		improved: false,
+		levelsUsedMm,
+		durationMs: nowMs() - tStart,
+		workingMemoryBytes,
+		determinant: computeRotationDeterminant(transform4x4),
+		rotationDeg: rotationAngleDegFromMatrix(transform4x4),
+		translationMm: { x: transform4x4[3], y: transform4x4[7], z: transform4x4[11] },
+		...(aborted !== undefined ? { aborted } : {}),
+		warningRu,
+	};
+}
+
+/**
+ * Compact 6-DoF Gauss-Newton volumetric registration refiner using Normalized Cross-Correlation
+ * (NCC) affine intensity normalization and Huber IRLS (`1.4826 * MAD`) across a coarse-to-fine
+ * pyramid (`4.0 -> 1.5 -> 0.8 mm`). Samples directly from the original `Int16Array` volumes via
+ * trilinear interpolation with zero full-volume copy (`workingMemoryBytes < 1 MB`).
+ */
+export function refineVolumeRegistrationNccHuber(
+	fixedVolume: CbctVoxelVolume | null | undefined,
+	movingVolume: CbctVoxelVolume | null | undefined,
+	options?: VolumetricRefineOptions,
+): VolumetricRefineResult {
+	const tStart = nowMs();
+	const initialTransform = options?.initialTransform ?? createIdentityMatrix4x4();
+	const rawLevels = options?.pyramidLevelsMm ?? DEFAULT_VOLUMETRIC_PYRAMID_MM;
+	const levelsUsedMm = rawLevels
+		.filter((v) => Number.isFinite(v) && v > 0)
+		.slice()
+		.sort((a, b) => b - a);
+	const effectiveLevels = levelsUsedMm.length > 0 ? levelsUsedMm : DEFAULT_VOLUMETRIC_PYRAMID_MM;
+
+	if (options?.signal?.aborted) {
+		return makeFailedVolumetricResult(
+			initialTransform,
+			"Точная доводка совмещения отменена.",
+			tStart,
+			0,
+			0,
+			effectiveLevels,
+			true,
+		);
+	}
+	if (!isValidVolume(fixedVolume) || !isValidVolume(movingVolume)) {
+		return makeFailedVolumetricResult(
+			initialTransform,
+			"Недостаточно данных КЛКТ для точной доводки совмещения.",
+			tStart,
+			0,
+			0,
+			effectiveLevels,
+		);
+	}
+
+	const maxSamples = Math.max(
+		200,
+		Math.min(HARD_MAX_VOLUMETRIC_SAMPLES, Math.floor(options?.maxSamples ?? DEFAULT_VOLUMETRIC_MAX_SAMPLES)),
+	);
+	const maxItersPerLevel = Math.max(1, Math.min(40, Math.floor(options?.maxIterationsPerLevel ?? 12)));
+	const minHu = options?.minHu !== undefined && Number.isFinite(options.minHu)
+		? options.minHu
+		: DEFAULT_VOLUMETRIC_MIN_HU;
+	const maxHu = options?.maxHu !== undefined && Number.isFinite(options.maxHu)
+		? options.maxHu
+		: DEFAULT_VOLUMETRIC_MAX_HU;
+	const boneThresholdHu = options?.boneThresholdHu ?? DEFAULT_COMPARE_BONE_THRESHOLD_HU;
+	const huberK = options?.huberK !== undefined && Number.isFinite(options.huberK) && options.huberK > 0
+		? options.huberK
+		: DEFAULT_VOLUMETRIC_HUBER_K;
+
+	// Pre-allocate bounded scratch buffers (< 400 KB even at 4000 samples; zero volume copy)
+	const px = new Float64Array(maxSamples);
+	const py = new Float64Array(maxSamples);
+	const pz = new Float64Array(maxSamples);
+	const fixedVal = new Float64Array(maxSamples);
+	const movingVal = new Float64Array(maxSamples);
+	const gxBuf = new Float64Array(maxSamples);
+	const gyBuf = new Float64Array(maxSamples);
+	const gzBuf = new Float64Array(maxSamples);
+	const errBuf = new Float64Array(maxSamples);
+	const absErrBuf = new Float64Array(maxSamples);
+	const validMask = new Uint8Array(maxSamples);
+	const jtj = new Float64Array(36);
+	const jtr = new Float64Array(6);
+	const sol = new Float64Array(6);
+	const jBuf = new Float64Array(6);
+	const workingMemoryBytes =
+		px.byteLength + py.byteLength + pz.byteLength +
+		fixedVal.byteLength + movingVal.byteLength +
+		gxBuf.byteLength + gyBuf.byteLength + gzBuf.byteLength +
+		errBuf.byteLength + absErrBuf.byteLength +
+		validMask.byteLength +
+		jtj.byteLength + jtr.byteLength + sol.byteLength + jBuf.byteLength;
+
+	const sampleCount = sampleBoneGradientVoxelsInto(
+		fixedVolume,
+		boneThresholdHu,
+		minHu,
+		maxHu,
+		maxSamples,
+		px,
+		py,
+		pz,
+		options?.signal,
+	);
+	if (sampleCount < 0) {
+		return makeFailedVolumetricResult(
+			initialTransform,
+			"Точная доводка совмещения отменена.",
+			tStart,
+			0,
+			workingMemoryBytes,
+			effectiveLevels,
+			true,
+		);
+	}
+	if (sampleCount < DEFAULT_VOLUMETRIC_MIN_OVERLAP_SAMPLES) {
+		return makeFailedVolumetricResult(
+			initialTransform,
+			"Недостаточно границ костной ткани для точной доводки совмещения.",
+			tStart,
+			sampleCount,
+			workingMemoryBytes,
+			effectiveLevels,
+		);
+	}
+
+	// Optimize S = T^{-1} (`fixed -> moving`) so we sample moving directly at q = S * p
+	const fixedSampler = createFastVolumeSampler(fixedVolume);
+	const movingSampler = createFastVolumeSampler(movingVolume);
+	const initS = invertRigidMatrix4x4(initialTransform);
+	let currentS = initS;
+
+	const evaluateAtScale = (
+		sMat: RigidMatrix4x4,
+		smoothStepMm: number,
+	): { a: number; b: number; ncc: number; rmseHu: number; validCount: number } => {
+		for (let i = 0; i < sampleCount; i++) {
+			const fx = px[i] ?? 0;
+			const fy = py[i] ?? 0;
+			const fz = pz[i] ?? 0;
+			const fv = sampleFastMultiScale(fixedSampler, fx, fy, fz, smoothStepMm, minHu, maxHu);
+			if (!Number.isFinite(fv)) {
+				validMask[i] = 0;
+				continue;
+			}
+			const qx = sMat[0] * fx + sMat[1] * fy + sMat[2] * fz + sMat[3];
+			const qy = sMat[4] * fx + sMat[5] * fy + sMat[6] * fz + sMat[7];
+			const qz = sMat[8] * fx + sMat[9] * fy + sMat[10] * fz + sMat[11];
+			const mv = sampleFastMultiScale(movingSampler, qx, qy, qz, smoothStepMm, minHu, maxHu);
+			if (!Number.isFinite(mv)) {
+				validMask[i] = 0;
+				continue;
+			}
+			fixedVal[i] = fv;
+			movingVal[i] = mv;
+			validMask[i] = 1;
+		}
+		return computeAffineAndNcc(fixedVal, movingVal, validMask, sampleCount);
+	};
+
+	const finestLevelMm = effectiveLevels[effectiveLevels.length - 1] ?? 0.8;
+	const evalSmoothMm = finestLevelMm >= 2.0 ? finestLevelMm * 0.25 : 0;
+	const beforeMetrics = evaluateAtScale(initS, evalSmoothMm);
+	if (beforeMetrics.validCount < DEFAULT_VOLUMETRIC_MIN_OVERLAP_SAMPLES) {
+		return makeFailedVolumetricResult(
+			initialTransform,
+			"Области двух КЛКТ слабо перекрываются для точной доводки.",
+			tStart,
+			sampleCount,
+			workingMemoryBytes,
+			effectiveLevels,
+		);
+	}
+
+	let totalIterations = 0;
+	let converged = false;
+
+	for (const levMm of effectiveLevels) {
+		if (options?.signal?.aborted) {
+			return makeFailedVolumetricResult(
+				invertRigidMatrix4x4(currentS),
+				"Точная доводка совмещения отменена.",
+				tStart,
+				sampleCount,
+				workingMemoryBytes,
+				effectiveLevels,
+				true,
+			);
+		}
+		const gradStepMm = Math.max(0.4, Math.min(2.0, levMm * 0.5));
+		const smoothStepMm = levMm >= 2.0 ? gradStepMm * 0.5 : 0;
+		const inv2Step = 1 / (2 * gradStepMm);
+		const maxTransStepMm = Math.max(0.5, levMm * 1.25);
+
+		// Sample fixed intensities once per pyramid scale
+		for (let i = 0; i < sampleCount; i++) {
+			fixedVal[i] = sampleFastMultiScale(
+				fixedSampler,
+				px[i] ?? 0,
+				py[i] ?? 0,
+				pz[i] ?? 0,
+				smoothStepMm,
+				minHu,
+				maxHu,
+			);
+		}
+
+		let levelConverged = false;
+		for (let iter = 0; iter < maxItersPerLevel; iter++) {
+			if (options?.signal?.aborted) {
+				return makeFailedVolumetricResult(
+					invertRigidMatrix4x4(currentS),
+					"Точная доводка совмещения отменена.",
+					tStart,
+					sampleCount,
+					workingMemoryBytes,
+					effectiveLevels,
+					true,
+				);
+			}
+			totalIterations++;
+
+			let sumQx = 0;
+			let sumQy = 0;
+			let sumQz = 0;
+			let validCount = 0;
+
+			const s0 = currentS[0];
+			const s1 = currentS[1];
+			const s2 = currentS[2];
+			const s3 = currentS[3];
+			const s4 = currentS[4];
+			const s5 = currentS[5];
+			const s6 = currentS[6];
+			const s7 = currentS[7];
+			const s8 = currentS[8];
+			const s9 = currentS[9];
+			const s10 = currentS[10];
+			const s11 = currentS[11];
+
+			for (let i = 0; i < sampleCount; i++) {
+				const fv = fixedVal[i] ?? Number.NaN;
+				if (!Number.isFinite(fv)) {
+					validMask[i] = 0;
+					continue;
+				}
+				const fx = px[i] ?? 0;
+				const fy = py[i] ?? 0;
+				const fz = pz[i] ?? 0;
+				const qx = s0 * fx + s1 * fy + s2 * fz + s3;
+				const qy = s4 * fx + s5 * fy + s6 * fz + s7;
+				const qz = s8 * fx + s9 * fy + s10 * fz + s11;
+
+				const mv = sampleFastMultiScale(movingSampler, qx, qy, qz, smoothStepMm, minHu, maxHu);
+				if (!Number.isFinite(mv)) {
+					validMask[i] = 0;
+					continue;
+				}
+				const xp = sampleFastTrilinearBounded(movingSampler, qx + gradStepMm, qy, qz, minHu, maxHu);
+				const xm = sampleFastTrilinearBounded(movingSampler, qx - gradStepMm, qy, qz, minHu, maxHu);
+				const yp = sampleFastTrilinearBounded(movingSampler, qx, qy + gradStepMm, qz, minHu, maxHu);
+				const ym = sampleFastTrilinearBounded(movingSampler, qx, qy - gradStepMm, qz, minHu, maxHu);
+				const zp = sampleFastTrilinearBounded(movingSampler, qx, qy, qz + gradStepMm, minHu, maxHu);
+				const zm = sampleFastTrilinearBounded(movingSampler, qx, qy, qz - gradStepMm, minHu, maxHu);
+				if (
+					!Number.isFinite(xp) || !Number.isFinite(xm) ||
+					!Number.isFinite(yp) || !Number.isFinite(ym) ||
+					!Number.isFinite(zp) || !Number.isFinite(zm)
+				) {
+					validMask[i] = 0;
+					continue;
+				}
+
+				movingVal[i] = mv;
+				gxBuf[i] = (xp - xm) * inv2Step;
+				gyBuf[i] = (yp - ym) * inv2Step;
+				gzBuf[i] = (zp - zm) * inv2Step;
+				validMask[i] = 1;
+				sumQx += qx;
+				sumQy += qy;
+				sumQz += qz;
+				validCount++;
+			}
+
+			if (validCount < DEFAULT_VOLUMETRIC_MIN_OVERLAP_SAMPLES) break;
+
+			const center: Point3D = {
+				x: sumQx / validCount,
+				y: sumQy / validCount,
+				z: sumQz / validCount,
+			};
+			const affine = computeAffineAndNcc(fixedVal, movingVal, validMask, sampleCount);
+			const a = affine.a;
+			const b = affine.b;
+
+			let absCount = 0;
+			for (let i = 0; i < sampleCount; i++) {
+				if (validMask[i] !== 1) continue;
+				const err = a * (movingVal[i] ?? 0) + b - (fixedVal[i] ?? 0);
+				errBuf[i] = err;
+				absErrBuf[absCount++] = Math.abs(err);
+			}
+			const medAbs = computeMedianFromScratch(absErrBuf, absCount);
+			const huberScale = Math.max(HUBER_MAD_SCALE * medAbs, 1e-6);
+			const huberCut = huberK * huberScale;
+
+			jtj.fill(0);
+			jtr.fill(0);
+			let baseHuberLoss = 0;
+			for (let i = 0; i < sampleCount; i++) {
+				if (validMask[i] !== 1) continue;
+				const err = errBuf[i] ?? 0;
+				const absE = Math.abs(err);
+				const w = absE > 1e-6 ? Math.min(1.0, huberCut / absE) : 1.0;
+				baseHuberLoss += absE <= huberCut ? 0.5 * err * err : huberCut * (absE - 0.5 * huberCut);
+
+				const fx = px[i] ?? 0;
+				const fy = py[i] ?? 0;
+				const fz = pz[i] ?? 0;
+				const rx = s0 * fx + s1 * fy + s2 * fz + s3 - center.x;
+				const ry = s4 * fx + s5 * fy + s6 * fz + s7 - center.y;
+				const rz = s8 * fx + s9 * fy + s10 * fz + s11 - center.z;
+				const gx = a * (gxBuf[i] ?? 0);
+				const gy = a * (gyBuf[i] ?? 0);
+				const gz = a * (gzBuf[i] ?? 0);
+
+				// Jacobian of a * I_m(q) + b wrt [wx, wy, wz, tx, ty, tz] centered at `center` (zero-GC typed array)
+				jBuf[0] = ry * gz - rz * gy;
+				jBuf[1] = rz * gx - rx * gz;
+				jBuf[2] = rx * gy - ry * gx;
+				jBuf[3] = gx;
+				jBuf[4] = gy;
+				jBuf[5] = gz;
+				for (let r = 0; r < 6; r++) {
+					const wr = w * (jBuf[r] ?? 0);
+					jtr[r] = (jtr[r] ?? 0) - wr * err;
+					const rowOff = r * 6;
+					for (let c = r; c < 6; c++) {
+						jtj[rowOff + c] = (jtj[rowOff + c] ?? 0) + wr * (jBuf[c] ?? 0);
+					}
+				}
+			}
+
+			// Exact cmp3d.fit diagonal damping: diag * 1e-3 + I * 1e-9
+			for (let r = 0; r < 6; r++) {
+				jtj[r * 6 + r] = (jtj[r * 6 + r] ?? 0) * 1.001 + 1e-9;
+				for (let c = r + 1; c < 6; c++) {
+					jtj[c * 6 + r] = jtj[r * 6 + c] ?? 0;
+				}
+			}
+			if (!solveLinear6x6Gaussian(jtj, jtr, sol)) break;
+
+			let wx = sol[0] ?? 0;
+			let wy = sol[1] ?? 0;
+			let wz = sol[2] ?? 0;
+			let tx = sol[3] ?? 0;
+			let ty = sol[4] ?? 0;
+			let tz = sol[5] ?? 0;
+
+			const wNorm = Math.hypot(wx, wy, wz);
+			const tNorm = Math.hypot(tx, ty, tz);
+			if (tNorm < DEFAULT_VOLUMETRIC_TRANS_CONV_MM && wNorm < DEFAULT_VOLUMETRIC_ROT_CONV_RAD) {
+				levelConverged = true;
+				break;
+			}
+
+			let clampScale = 1.0;
+			if (wNorm > DEFAULT_VOLUMETRIC_MAX_ROT_STEP_RAD) {
+				clampScale = Math.min(clampScale, DEFAULT_VOLUMETRIC_MAX_ROT_STEP_RAD / wNorm);
+			}
+			if (tNorm > maxTransStepMm) {
+				clampScale = Math.min(clampScale, maxTransStepMm / tNorm);
+			}
+			wx *= clampScale;
+			wy *= clampScale;
+			wz *= clampScale;
+			tx *= clampScale;
+			ty *= clampScale;
+			tz *= clampScale;
+
+			// Backtracking line search to guarantee monotonic Huber cost decrease
+			let acceptedS: RigidMatrix4x4 | null = null;
+			let acceptedTransNorm = 0;
+			let acceptedRotNorm = 0;
+			for (const alpha of VOLUMETRIC_LINE_SEARCH_ALPHAS) {
+				const dT = makeCenteredDeltaTransform(
+					center,
+					wx * alpha,
+					wy * alpha,
+					wz * alpha,
+					tx * alpha,
+					ty * alpha,
+					tz * alpha,
+				);
+				const candS = multiplyRigidMatrices4x4(dT, currentS);
+				let candLoss = 0;
+				let candValid = 0;
+				for (let i = 0; i < sampleCount; i++) {
+					if (validMask[i] !== 1) continue;
+					const fx = px[i] ?? 0;
+					const fy = py[i] ?? 0;
+					const fz = pz[i] ?? 0;
+					const qx = candS[0] * fx + candS[1] * fy + candS[2] * fz + candS[3];
+					const qy = candS[4] * fx + candS[5] * fy + candS[6] * fz + candS[7];
+					const qz = candS[8] * fx + candS[9] * fy + candS[10] * fz + candS[11];
+					const mv = sampleFastMultiScale(movingSampler, qx, qy, qz, smoothStepMm, minHu, maxHu);
+					if (!Number.isFinite(mv)) continue;
+					const err = a * mv + b - (fixedVal[i] ?? 0);
+					const absE = Math.abs(err);
+					candLoss += absE <= huberCut ? 0.5 * err * err : huberCut * (absE - 0.5 * huberCut);
+					candValid++;
+				}
+				if (candValid >= validCount * 0.9) {
+					const normCandLoss = candLoss / candValid;
+					const normBaseLoss = baseHuberLoss / validCount;
+					if (normCandLoss < normBaseLoss - 1e-6) {
+						acceptedS = candS;
+						acceptedTransNorm = Math.hypot(tx * alpha, ty * alpha, tz * alpha);
+						acceptedRotNorm = Math.hypot(wx * alpha, wy * alpha, wz * alpha);
+						break;
+					}
+				}
+			}
+
+			if (!acceptedS) {
+				levelConverged = true;
+				break;
+			}
+			currentS = acceptedS;
+			if (
+				acceptedTransNorm < DEFAULT_VOLUMETRIC_TRANS_CONV_MM &&
+				acceptedRotNorm < DEFAULT_VOLUMETRIC_ROT_CONV_RAD
+			) {
+				levelConverged = true;
+				break;
+			}
+		}
+		if (levelConverged) converged = true;
+	}
+
+	const afterMetrics = evaluateAtScale(currentS, evalSmoothMm);
+	const improved =
+		afterMetrics.validCount >= DEFAULT_VOLUMETRIC_MIN_OVERLAP_SAMPLES &&
+		(afterMetrics.ncc > beforeMetrics.ncc + 1e-4 ||
+			afterMetrics.rmseHu < beforeMetrics.rmseHu - 0.5);
+	const finalTransform = improved ? invertRigidMatrix4x4(currentS) : initialTransform;
+	const determinant = computeRotationDeterminant(finalTransform);
+	const finalNcc = improved ? afterMetrics.ncc : beforeMetrics.ncc;
+	const finalRmseHu = improved ? afterMetrics.rmseHu : beforeMetrics.rmseHu;
+
+	return {
+		ok: Math.abs(determinant - 1) < 1e-3 && Number.isFinite(finalNcc),
+		transform4x4: finalTransform,
+		nccBefore: beforeMetrics.ncc,
+		nccAfter: finalNcc,
+		rmseHuBefore: beforeMetrics.rmseHu,
+		rmseHuAfter: finalRmseHu,
+		sampleCount,
+		iterations: totalIterations,
+		converged,
+		improved,
+		levelsUsedMm: effectiveLevels,
+		durationMs: nowMs() - tStart,
+		workingMemoryBytes,
+		determinant,
+		rotationDeg: rotationAngleDegFromMatrix(finalTransform),
+		translationMm: { x: finalTransform[3], y: finalTransform[7], z: finalTransform[11] },
+		aborted: false,
+		warningRu: null,
+	};
 }
