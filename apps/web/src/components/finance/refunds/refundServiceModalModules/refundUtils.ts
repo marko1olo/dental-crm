@@ -52,6 +52,7 @@ export function buildRefundFiscalPayload(params: {
 	paymentMethod: RefundPaymentMethod;
 	reasonCategory: RefundReasonCategory;
 	customReason: string;
+	cashierFullName?: string | undefined;
 	calculation: PartialRefundCalculationResult;
 }) {
 	const {
@@ -65,6 +66,7 @@ export function buildRefundFiscalPayload(params: {
 		paymentMethod,
 		reasonCategory,
 		customReason,
+		cashierFullName,
 		calculation,
 	} = params;
 
@@ -112,7 +114,7 @@ export function buildRefundFiscalPayload(params: {
 			refundPrepaidKopecks,
 			totalRefundKopecks: calculation.totalRefundKop,
 			reason: reasonText.slice(0, 256),
-			cashierFullName: "Кассир-администратор",
+			...(cashierFullName?.trim() ? { cashierFullName: cashierFullName.trim() } : {}),
 			items: refundItems,
 		},
 		refundCashKopecks,

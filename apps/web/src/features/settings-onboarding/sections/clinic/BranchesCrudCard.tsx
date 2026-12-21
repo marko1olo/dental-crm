@@ -143,22 +143,26 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 	const [form, setForm] = useState<BranchFormState>(DEFAULT_BRANCH_FORM);
 	const [isLoadingBranchOverrides, setIsLoadingBranchOverrides] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
+	const [partialSaveError, setPartialSaveError] = useState<string | null>(null);
 
 	const resetDraft = () => {
 		setModalOpen(false);
 		setEditingBranch(null);
 		setForm(DEFAULT_BRANCH_FORM);
 		setIsLoadingBranchOverrides(false);
+		setPartialSaveError(null);
 	};
 
 	const openCreateModal = () => {
 		setEditingBranch(null);
 		setForm(DEFAULT_BRANCH_FORM);
+		setPartialSaveError(null);
 		setModalOpen(true);
 	};
 
 	const openEditModal = async (branch: BranchItemDto) => {
 		setEditingBranch(branch);
+		setPartialSaveError(null);
 		setForm({
 			name: branch.name,
 			address: branch.address ?? "",
@@ -216,6 +220,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 		}
 
 		setIsSaving(true);
+		setPartialSaveError(null);
 		try {
 			const branchBody = {
 				name: trimmedName,
@@ -233,6 +238,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 					? String(Reflect.get(outer, "id"))
 					: null);
 
+			let batchOverridesFailed = false;
 			if (savedId) {
 				try {
 					await saveSettingsBatchItemsApi(
@@ -265,18 +271,27 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 						editingBranch ? "branch_update" : "branch_create",
 					);
 				} catch (batchErr) {
+					batchOverridesFailed = true;
 					clientLogger.warn(
 						"[BranchesCrud] Branch saved, but legal overrides batch failed",
 						batchErr,
 						{ module: "BranchesCrudCard", branchId: savedId },
 					);
-					showToast(
-						readSettingsErrorMessage(
-							batchErr,
-							"Филиал сохранён, но реквизиты (КПП/лицензия) не обновились",
-						),
-						"warning",
+					const partialMsg = readSettingsErrorMessage(
+						batchErr,
+						"Филиал сохранён, но реквизиты (КПП и лицензия) не обновились. Нажмите «Повторить сохранение».",
 					);
+					setPartialSaveError(partialMsg);
+					if (!editingBranch) {
+						setEditingBranch({
+							id: savedId,
+							name: trimmedName,
+							address: branchBody.address,
+							phone: branchBody.phone,
+							timezone: branchBody.timezone,
+						});
+					}
+					showToast(partialMsg, "warning");
 				}
 			}
 
@@ -288,6 +303,10 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 					queryKey: clinicQueryKeys.settings.all(orgId),
 				}),
 			]);
+
+			if (batchOverridesFailed) {
+				return;
+			}
 
 			showToast(
 				editingBranch ? "Филиал и его реквизиты обновлены" : "Филиал добавлен",
@@ -339,7 +358,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 
 			{branchesQuery.isLoading ? (
 				<div className="text-xs text-[var(--ink-muted)] py-4">
-					Загружаем филиалы…
+					Загружаем филиалы
 				</div>
 			) : branchesQuery.isError ? (
 				<DenteEmptyState
@@ -409,7 +428,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 									leftIcon={<Pencil className="w-3.5 h-3.5 shrink-0" />}
 									data-testid={`btn-edit-branch-${branch.id}`}
 								>
-									Изменить и КПП
+									Настроить филиал
 								</DenteButton>
 							</div>
 						</div>
@@ -426,13 +445,35 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 				subtitle="Основные контакты и обособленные реквизиты подразделения"
 				cancelLabel="Отмена"
 				primaryAction={{
-					label: isSaving ? "Сохранение..." : "Сохранить филиал",
+					label: isSaving
+						? "Сохраняем"
+						: partialSaveError
+							? "Повторить сохранение"
+							: "Сохранить филиал",
 					onClick: () => void handleSaveBranch(),
 					loading: isSaving,
 					variant: "primary",
 				}}
 			>
 				<div className="space-y-4">
+					{partialSaveError && (
+						<div
+							role="alert"
+							data-testid="branch-partial-save-error"
+							className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs text-[var(--ink)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+						>
+							<span>{partialSaveError}</span>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => void handleSaveBranch()}
+								loading={isSaving}
+							>
+								Повторить
+							</DenteButton>
+						</div>
+					)}
 					<DenteInput
 						label="Название филиала"
 						value={form.name}
@@ -469,7 +510,7 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 							<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span>
 								Обособленные реквизиты филиала
-								{isLoadingBranchOverrides ? " (загрузка...)" : ""}
+								{isLoadingBranchOverrides ? " (загружаем)" : ""}
 							</span>
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

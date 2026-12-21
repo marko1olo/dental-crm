@@ -1,7 +1,7 @@
 import React from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { createOfflineFallbackDashboard, getCachedClinicDashboard } from "../../lib/offlineStorage.js";
-import { ResponsiveModalSurface } from "../../components/ui/index.js";
+import { ResponsiveModalSurface } from "../../components/ui/ResponsiveModalSurface";
 import { buildDoctorPayrollDetailProps } from "../modalOrchestratorHelpers.js";
 import type { ModalOrchestratorRenderContext } from "./orchestratorShared.js";
 
@@ -139,21 +139,40 @@ export function renderFinanceAndScheduleSurface(
 					initialTab={effectiveSurface.mode === "journal" ? "journal" : "current"}
 				/>
 			);
-		case "doctor_mobile_shift":
+		case "doctor_mobile_shift": {
+			const activeStaff = dashboard?.clinicSettings?.staff;
+			const matchedDoctor =
+				(effectiveSurface.doctorId
+					? activeStaff?.find((member) => member.id === effectiveSurface.doctorId)
+					: undefined) ??
+				(ctx.bridgedStaffUserId
+					? activeStaff?.find((member) => member.id === ctx.bridgedStaffUserId)
+					: undefined) ??
+				activeStaff?.find(
+					(member) =>
+						member.active !== false &&
+						(member.role === "doctor" || member.role === "head_doctor" || member.role === "owner"),
+				);
+			const resolvedDoctorId = effectiveSurface.doctorId || matchedDoctor?.id || undefined;
+			const resolvedDoctorSpecialty =
+				typeof matchedDoctor?.specialty === "string" && matchedDoctor.specialty.trim()
+					? matchedDoctor.specialty.trim()
+					: undefined;
 			return (
 				<DoctorMobileShiftModal
 					key={remountKey}
 					isOpen={true}
 					onClose={handleClose}
-					initialDoctorId={effectiveSurface.doctorId || "doc-1"}
+					initialDoctorId={resolvedDoctorId}
 					initialDoctorName={doctorName}
-					initialDoctorSpecialty="Терапевт-ортопед"
+					initialDoctorSpecialty={resolvedDoctorSpecialty}
 					initialShiftDateIso={dashboard?.todayIso || formatLocalTodayIso()}
 					rawAppointments={dashboard?.appointments}
 					patients={dashboard?.patients}
 					chairs={dashboard?.clinicSettings?.chairs}
 				/>
 			);
+		}
 		case "recalls":
 			return (
 				<PatientRecallsHubModal

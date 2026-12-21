@@ -24,7 +24,7 @@ export const RefundServiceModal: React.FC<RefundServiceModalProps> = (props) => 
 		invoiceNumber,
 		patientName,
 		doctorName = "Лечащий врач",
-		doctorCommissionPct = 30,
+		doctorCommissionPct = 0,
 	} = props;
 	const controller = useRefundServiceModalController(props);
 

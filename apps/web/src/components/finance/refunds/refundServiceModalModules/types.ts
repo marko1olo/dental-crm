@@ -31,6 +31,7 @@ export interface RefundServiceModalProps {
 	readonly originalReceiptNumber?: string | undefined;
 	readonly originalFiscalSign?: string | undefined;
 	readonly fnSerial?: string | undefined;
+	readonly cashierFullName?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly doctorCommissionPct?: number | undefined;
 	readonly services?: readonly RefundServiceItem[] | undefined;

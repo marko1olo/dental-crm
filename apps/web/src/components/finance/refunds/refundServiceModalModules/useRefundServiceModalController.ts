@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	calculatePartialRefund,
 	generate54FzIncomeReturnQrPayload,
-	rublesToKopecks,
 	type PartialRefundCalculationResult,
 	type RefundableInvoiceItem,
 	type RefundReasonCategory,
 } from "@dental/shared";
+import { multiplyKopecksFractional, rublesToKopecks, toExactKopecks } from "@dental/shared/money";
 import { generateUuidV7 } from "@dental/shared";
 import {
 	previewRefundByItems,
@@ -54,10 +54,17 @@ export interface BuildCashboxRefundRequestBodyParams {
 	readonly invoiceId: string;
 	readonly patientId: string;
 	readonly cashBoxId?: string | undefined;
+	readonly cashierFullName?: string | undefined;
 	readonly selectedItemIds: ReadonlySet<string>;
 	readonly totalRefundRub: number;
 	readonly paymentMethod: RefundPaymentMethod;
 	readonly reasonText: string;
+}
+
+export function computeRefundItemAmountKopecks(priceRub: number, quantity: number): number {
+	const safeUnitKop = rublesToKopecks(Number.isFinite(priceRub) && priceRub > 0 ? priceRub : 0);
+	const safeQty = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+	return multiplyKopecksFractional(toExactKopecks(safeUnitKop), safeQty);
 }
 
 export function buildCashboxRefundRequestBody(params: BuildCashboxRefundRequestBodyParams) {
@@ -67,6 +74,7 @@ export function buildCashboxRefundRequestBody(params: BuildCashboxRefundRequestB
 		invoiceId,
 		patientId,
 		cashBoxId,
+		cashierFullName,
 		selectedItemIds,
 		totalRefundRub,
 		paymentMethod,
@@ -96,7 +104,7 @@ export function buildCashboxRefundRequestBody(params: BuildCashboxRefundRequestB
 		amountRub: totalRefundRub,
 		method: paymentMethod,
 		reasonText: `${reasonText} [Способ возврата: ${methodLabel}]`.slice(0, 500),
-		cashierFullName: "Кассир-администратор",
+		...(cashierFullName?.trim() ? { cashierFullName: cashierFullName.trim() } : {}),
 		clientMutationId,
 	};
 }
@@ -188,12 +196,14 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		originalReceiptNumber,
 		originalFiscalSign,
 		fnSerial,
+		cashierFullName,
 		doctorName = "Лечащий врач",
-		doctorCommissionPct = 30,
+		doctorCommissionPct = 0,
 		services = [],
 		clinicInfo: propsClinicInfo,
 		onRefundSuccess,
 	} = props;
+	const resolvedCashierName = cashierFullName?.trim() || undefined;
 
 	const isDemo = isDemoShowcaseMode();
 	const rawServices: readonly RefundServiceItem[] = useMemo(() => {
@@ -217,6 +227,29 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 	const [itemPreviewError, setItemPreviewError] = useState<string | null>(null);
 	const [previewRetryTick, setPreviewRetryTick] = useState(0);
 	const [lastRefundMutationId, setLastRefundMutationId] = useState<string | null>(null);
+	const wasOpenRef = useRef(props.isOpen);
+
+	const resetDraft = useCallback(() => {
+		setSelectedItemIds(rawServices[0]?.id ? new Set([rawServices[0].id]) : new Set());
+		setReasonCategory("warranty_case");
+		setCustomReason("");
+		setPaymentMethod("card");
+		setIsProcessing(false);
+		setCompletedResult(null);
+		setFiscalInfo(null);
+		setActiveTab("form");
+		setItemPreview(null);
+		setItemPreviewLoading(false);
+		setItemPreviewError(null);
+		setLastRefundMutationId(null);
+	}, [rawServices]);
+
+	useEffect(() => {
+		if (wasOpenRef.current && !props.isOpen) {
+			resetDraft();
+		}
+		wasOpenRef.current = props.isOpen;
+	}, [props.isOpen, resetDraft]);
 
 	const effectivePaymentId = props.originalPaymentId || props.paymentId || "";
 	const selectedAllocationItems = useMemo(() => {
@@ -225,7 +258,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 			if (!selectedItemIds.has(srv.id)) continue;
 			const allocId = srv.allocationId ?? (UUID_REGEX.test(srv.id) ? srv.id : "");
 			if (!UUID_REGEX.test(allocId)) continue;
-			const amountKop = rublesToKopecks(Math.max(0, srv.priceRub * Math.max(1, srv.quantity || 1)));
+			const amountKop = computeRefundItemAmountKopecks(srv.priceRub, srv.quantity);
 			if (amountKop > 0) {
 				list.push({ allocationId: allocId, refundAmountKopecks: amountKop });
 			}
@@ -300,7 +333,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 			invoiceNumber,
 			patientId,
 			patientName,
-			cashierFullName: "Кассир-администратор",
+			cashierFullName: resolvedCashierName ?? "",
 			paymentMethod,
 			items: refundableItems,
 			refundRequests: requests,
@@ -313,6 +346,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		invoiceNumber,
 		patientId,
 		patientName,
+		resolvedCashierName,
 		paymentMethod,
 		refundableItems,
 		selectedItemIds,
@@ -354,6 +388,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 			paymentMethod,
 			reasonCategory,
 			customReason,
+			cashierFullName: resolvedCashierName,
 			calculation,
 		});
 
@@ -373,6 +408,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 				invoiceId,
 				patientId,
 				cashBoxId,
+				cashierFullName: resolvedCashierName,
 				selectedItemIds,
 				totalRefundRub: calculation.totalRefundRub,
 				paymentMethod,
@@ -475,6 +511,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 				paymentMethod,
 				reasonCategory,
 				customReason,
+				cashierFullName: resolvedCashierName,
 				calculation,
 			});
 			const printResult = await KktLanPrinterService.printRefundReceipt(refundPayload);
@@ -509,6 +546,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		paymentMethod,
 		reasonCategory,
 		customReason,
+		resolvedCashierName,
 		calculation,
 	]);
 
@@ -534,6 +572,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		itemPreviewError,
 		retryItemPreview,
 		toggleSelectItem,
+		resetDraft,
 		handleExecuteRefund,
 		handlePrintFiscalRefundReceipt,
 		clinicInfo,

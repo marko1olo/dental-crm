@@ -56,11 +56,46 @@ type VaultSection = "export" | "restore" | "snapshots" | "scheduler" | "wizard" 
 interface OfflineBackupVaultPanelProps {
 	organizationId?: string | undefined;
 	clinicName?: string | undefined;
+	initialSyncQueueStatus?: Partial<OfflineSyncQueueStatus> | undefined;
+}
+
+export function formatOfflineVaultHeadline(status: {
+	readonly isOnline: boolean;
+	readonly totalPending: number;
+	readonly failedCount: number;
+}): string {
+	if (!status.isOnline) {
+		return "Автономный режим: изменения копятся локально";
+	}
+	if (status.failedCount > 0 || status.totalPending > 0) {
+		return "Режим синхронизации: есть неотправленные изменения";
+	}
+	return "Режим синхронизации: все данные отправлены";
+}
+
+export function formatOfflineVaultStatusText(status: {
+	readonly isOnline: boolean;
+	readonly totalPending: number;
+	readonly failedCount: number;
+}): string {
+	const pending = Math.max(0, Math.trunc(status.totalPending));
+	const failed = Math.max(0, Math.trunc(status.failedCount));
+	if (status.isOnline) {
+		if (failed > 0) {
+			return `Локальные данные сохранены. Неотправленных изменений: ${pending}, с ошибками: ${failed}. Проверьте очередь синхронизации.`;
+		}
+		return `Локальные данные сохранены. Неотправленных изменений: ${pending}.`;
+	}
+	if (failed > 0) {
+		return `Нет связи с сервером. В очереди на отправку: ${pending}, с ошибками: ${failed}.`;
+	}
+	return `Нет связи с сервером. В очереди на отправку: ${pending}.`;
 }
 
 export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = ({
 	organizationId,
 	clinicName,
+	initialSyncQueueStatus,
 }) => {
 	const [activeSection, setActiveSection] = useState<VaultSection>("export");
 	const [isSyncGuardOpen, setIsSyncGuardOpen] = useState(false);
@@ -99,7 +134,7 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 	const [isOnline, setIsOnline] = useState<boolean>(
 		typeof navigator !== "undefined" ? navigator.onLine : true,
 	);
-	const [syncQueueStatus, setSyncQueueStatus] = useState<OfflineSyncQueueStatus>({
+	const [syncQueueStatus, setSyncQueueStatus] = useState<OfflineSyncQueueStatus>(() => ({
 		mode: isOnline ? "ONLINE_SYNCED" : "OFFLINE_BUFFERING",
 		totalPending: 0,
 		inFlightCount: 0,
@@ -111,7 +146,8 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 		storageDriver: "indexeddb",
 		survivabilityGrade: "HEALTHY",
 		unflushedMemoryBytes: 0,
-	});
+		...initialSyncQueueStatus,
+	}));
 
 	useEffect(() => {
 		setVaultSnapshots(listLocalVaultSnapshots());
@@ -306,7 +342,7 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 					<div>
 						<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
 							<h3 style={{ margin: 0, fontSize: "14.5px", fontWeight: "600", color: "var(--ink)" }}>
-								{isOnline ? "Режим репликации: Синхронизировано" : "Автономная буферизация"}
+								{formatOfflineVaultHeadline(syncQueueStatus)}
 							</h3>
 							<NetworkStatusIndicator onOpenModal={() => setIsSyncGuardOpen(true)} />
 							{syncQueueStatus.failedCount > 0 && (
@@ -316,14 +352,14 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 							)}
 						</div>
 						<p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--muted, #64748b)" }}>
-							{isOnline ? "Локальные данные защищены. Неотправленных изменений: 0." : `Интернет отсутствует. Буферизировано: ${syncQueueStatus.totalPending} операций.`}
+							{formatOfflineVaultStatusText(syncQueueStatus)}
 						</p>
 					</div>
 				</div>
 
 				<div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
 					<DenteButton type="button" variant="secondary" size="sm" onClick={() => runIntegrityCheck(false)} disabled={isCheckingIntegrity} leftIcon={<RefreshCw size={14} className={isCheckingIntegrity ? "spin-animation" : ""} />}>
-						<span>{isCheckingIntegrity ? "Проверка..." : "Проверить сохранность"}</span>
+						<span>{isCheckingIntegrity ? "Проверяем" : "Проверить сохранность"}</span>
 					</DenteButton>
 					<DenteButton type="button" variant="secondary" size="sm" onClick={() => setIsSyncGuardOpen(true)} data-testid="open-sync-guard-modal-btn" leftIcon={<Activity size={14} />}>
 						<span>Очередь синхронизации</span>

@@ -18,6 +18,24 @@ import { ClinicGeneralInfoSection } from "./clinicTabModules/ClinicGeneralInfoSe
 import { ClinicChairsAndCabinetsSection } from "./clinicTabModules/ClinicChairsAndCabinetsSection";
 import type { ArtSettings, SettingsClinicTabPropsBag } from "./clinicTabModules/clinicChairsAndCabinetsTypes";
 
+export function submitNewStaffDraft(params: {
+	readonly newStaffName?: string | undefined;
+	readonly newStaffRole?: string | undefined;
+	readonly addStaffMember?: ((role: string, name: string) => void) | undefined;
+	readonly onWarning?: ((message: string) => void) | undefined;
+	readonly onFocusNameInput?: (() => void) | undefined;
+}): boolean {
+	const trimmedName = params.newStaffName?.trim() ?? "";
+	if (!trimmedName) {
+		params.onWarning?.("Укажите ФИО сотрудника, чтобы добавить его в команду.");
+		params.onFocusNameInput?.();
+		return false;
+	}
+	const role = params.newStaffRole || "doctor";
+	params.addStaffMember?.(role, trimmedName);
+	return true;
+}
+
 export function SettingsClinicTab({
 	props = {},
 	settingsTab,
@@ -161,9 +179,21 @@ export function SettingsClinicTab({
 	const typedChairs = (dashboard?.clinicSettings?.chairs ?? p.chairs ?? []) as Chair[];
 
 	const handleAddStaff = () => {
-		const role = newStaffRole || "doctor";
-		const name = newStaffName?.trim() || (role === "doctor" ? "Врач-терапевт" : role === "administrator" ? "Администратор" : "Ассистент");
-		addStaffMember?.(role, name);
+		submitNewStaffDraft({
+			newStaffName,
+			newStaffRole,
+			addStaffMember,
+			onWarning: (msg) => showToast(msg, "warning"),
+			onFocusNameInput: () => {
+				if (typeof document !== "undefined") {
+					document
+						.querySelector<HTMLInputElement>(
+							'[data-testid="input-new-staff-name"], #new-staff-name, input[name="newStaffName"]',
+						)
+						?.focus();
+				}
+			},
+		});
 	};
 
 	const handleAddChair = (overrideName?: string) => {

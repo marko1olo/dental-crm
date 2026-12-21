@@ -19,6 +19,49 @@ import {
 	type FastPrintDocType,
 } from "../../documents/FastClinicalPrintEngine";
 
+export function resolvePatientMedicalCardNumber(
+	patient: VisitActionFooterProps["activePatient"],
+): string | undefined {
+	if (!patient) return undefined;
+	if ("cardNumber" in patient && typeof patient.cardNumber === "string" && patient.cardNumber.trim()) {
+		return patient.cardNumber.trim();
+	}
+	if (
+		"medicalCardNumber" in patient &&
+		typeof patient.medicalCardNumber === "string" &&
+		patient.medicalCardNumber.trim()
+	) {
+		return patient.medicalCardNumber.trim();
+	}
+	return undefined;
+}
+
+export function buildFastPrintVisitData(
+	activeAppointment: VisitActionFooterProps["activeAppointment"],
+	visitNoteForm: VisitActionFooterProps["visitNoteForm"],
+) {
+	const complaints = visitNoteForm?.complaint?.trim() || visitNoteForm?.complaints?.trim() || undefined;
+	const objective = visitNoteForm?.objectiveStatus?.trim() || visitNoteForm?.objective?.trim() || undefined;
+	const treatment = visitNoteForm?.treatment?.trim() || visitNoteForm?.treatmentPlan?.trim() || undefined;
+	const diagnosis = activeAppointment?.diagnosisMkb10
+		? `${activeAppointment.diagnosisMkb10} ${activeAppointment.reason || ""}`.trim()
+		: visitNoteForm?.diagnosis?.trim() || undefined;
+	const recommendations = visitNoteForm?.recommendations?.trim() || undefined;
+
+	return {
+		date: activeAppointment?.date || new Date().toLocaleDateString("ru-RU"),
+		toothNumber:
+			activeAppointment?.toothNumber != null
+				? String(activeAppointment.toothNumber)
+				: undefined,
+		diagnosis,
+		complaints,
+		objective,
+		treatment,
+		recommendations,
+	};
+}
+
 export function VisitActionFooter({
 	loadedTreatmentPlan,
 	activeAppointment,
@@ -64,7 +107,7 @@ export function VisitActionFooter({
 				style={{ display: visitSubViewTab === "odontogram" || visitSubViewTab === "plan" ? "none" : "flex" }}
 			/>
 
-			{/* ═══ SMART SEQUENTIAL PROTOCOL BAR (1-КЛИК ПОВТОРНЫЙ ВИЗИТ) ═══ */}
+			{/* ═══ SMART SEQUENTIAL PROTOCOL BAR (БЫСТРЫЙ ПОВТОРНЫЙ ВИЗИТ) ═══ */}
 			{activeAppointment && (
 				<div
 					data-testid="visit-smart-sequential-bar"
@@ -101,7 +144,7 @@ export function VisitActionFooter({
 								Следующий этап лечения
 							</span>
 							<span className="text-[11px] text-[var(--muted)]" style={{ fontSize: "11.5px", color: "var(--muted)" }}>
-								Подбор ближайшего слота, перенос диагноза и зуба{activeAppointment.toothNumber ? ` №${activeAppointment.toothNumber}` : ""} · отмена 5 сек
+								Подбор ближайшего времени, перенос диагноза и номера зуба{activeAppointment.toothNumber ? ` №${activeAppointment.toothNumber}` : ""}
 							</span>
 						</div>
 					</div>
@@ -176,28 +219,15 @@ export function VisitActionFooter({
 					<DenteButton
 						type="button"
 						variant="secondary"
-						data-testid="visit-footer-print-insert-btn"
-						onClick={() => {
-							setFastPrintDocType("medical_card");
-							setIsFastPrintModalOpen(true);
-						}}
-						title="Распечатать дневник визита в медицинскую карту (A5 / A4 с линией отреза)"
-						leftIcon={<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
-					>
-						<span>Дневник визита (вклейка)</span>
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="secondary"
 						data-testid="visit-footer-fast-vector-print-btn"
 						onClick={() => {
 							setFastPrintDocType("medical_card");
 							setIsFastPrintModalOpen(true);
 						}}
-						title="Печать документов (Медкарта, Акт с чеком, Смета)"
+						title="Распечатать медкарту, акт или смету визита"
 						leftIcon={<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 					>
-						<span>Печать (Медкарта, Акт, Смета)</span>
+						<span>Печать документов</span>
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -218,7 +248,7 @@ export function VisitActionFooter({
 						title="Полировать аудиозапись/диктовку приёма с помощью ИИ"
 						leftIcon={!isTranscriptPolishing ? <Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" /> : undefined}
 					>
-						<span>{isTranscriptPolishing ? "Обработка..." : "Полировать ИИ"}</span>
+						<span>{isTranscriptPolishing ? "Улучшаем текст" : "Оформить текст"}</span>
 					</DenteButton>
 					<span className="text-xs text-[var(--muted)]">{safeVisitPrimaryAction.detail}</span>
 				</div>
@@ -293,12 +323,7 @@ export function VisitActionFooter({
 								birthDate: activePatient.birthDate,
 								phone: activePatient.phone,
 								address: activePatient.address,
-								cardNumber:
-									"cardNumber" in activePatient && typeof activePatient.cardNumber === "string"
-										? activePatient.cardNumber
-										: activePatient.id
-											? `МК-${activePatient.id.slice(0, 8).toUpperCase()}`
-											: "МК-2026-01",
+								cardNumber: resolvePatientMedicalCardNumber(activePatient),
 								allergies: activePatient.allergies || activePatient.allergyHistory,
 								somaticNotes: activePatient.somaticHistory || activePatient.chronicDiseases,
 							}
@@ -325,18 +350,7 @@ export function VisitActionFooter({
 							}
 						: undefined
 				}
-				visitData={{
-					date: activeAppointment?.date || new Date().toLocaleDateString("ru-RU"),
-					toothNumber:
-						activeAppointment?.toothNumber != null
-							? String(activeAppointment.toothNumber)
-							: undefined,
-					diagnosis: activeAppointment?.diagnosisMkb10 ? `${activeAppointment.diagnosisMkb10} ${activeAppointment.reason || ""}` : visitNoteForm?.diagnosis,
-					complaints: visitNoteForm?.complaints,
-					objective: visitNoteForm?.objective,
-					treatment: visitNoteForm?.treatment,
-					recommendations: visitNoteForm?.recommendations,
-				}}
+				visitData={buildFastPrintVisitData(activeAppointment, visitNoteForm)}
 			/>
 		</>
 	);
