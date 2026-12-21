@@ -183,7 +183,7 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		assert.equal(report.modules.ceph.available, false);
 
 		const banner = formatSmallFovSummaryBanner(report);
-		assert.equal(banner, "Поле КТ 41,6×50,0 мм мало для модулей: Панорама, ВНЧС, Дых. пути, ТРГ.");
+		assert.equal(banner, "Область КТ 41,6×50 мм недостаточна для разделов: Панорама, ВНЧС, Дых. пути, ТРГ.");
 		assert.equal(
 			formatCbctVolumeMetaRu(cs8100),
 			"277×333×344 · 0,15×0,15×0,15 мм · 41,6×50,0×51,6 мм",
@@ -946,7 +946,19 @@ describe("Oraxis Slab Ray-Sum & Per-Viewport Window Scope", () => {
 				onSelectMobileTab: () => {},
 			}),
 		);
-		assert.ok(navHtml.includes("grid grid-cols-7"));
+		assert.ok(navHtml.includes("overflow-x-auto"));
+		assert.ok(navHtml.includes(">Аксиальный<"));
+		assert.ok(navHtml.includes(">Корональный<"));
+		assert.ok(navHtml.includes(">Сагиттальный<"));
+		assert.ok(navHtml.includes(">Панорама<"));
+		assert.ok(navHtml.includes(">Имплантация<"));
+		assert.ok(navHtml.includes(">Эндо<"));
+		assert.equal(navHtml.includes("grid grid-cols-7"), false);
+		assert.equal(navHtml.includes(">Аксиал<"), false);
+		assert.equal(navHtml.includes(">Корон<"), false);
+		assert.equal(navHtml.includes(">Сагит<"), false);
+		assert.equal(navHtml.includes(">Панор<"), false);
+		assert.equal(navHtml.includes(">Импл<"), false);
 		assert.ok(navHtml.includes('data-testid="cbct-mobile-tab-panoramic"'));
 		assert.equal(navHtml.includes("..."), false);
 

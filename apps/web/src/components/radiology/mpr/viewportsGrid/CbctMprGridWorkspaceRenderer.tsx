@@ -123,7 +123,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 					/>
 					{hasLoadedVolume && <CbctViewportOrientationLabels viewportType={type} />}
 					{props.renderViewportOverlays(type as CbctViewportType)}
-					{(type === "coronal" || type === "sagittal") && volume?.isProgressivePreview && (
+					{(type === "coronal" || type === "sagittal") && volume?.isProgressivePreview && !props.dicomLoadError && (
 						<div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">
 							<div className="rounded-lg border border-white/15 bg-black/75 px-3 py-1.5 text-center text-xs text-slate-200">
 								Дозагружаем объём ({Math.max(0, Math.min(100, Math.round(props.dicomProgress || 0)))}%)…

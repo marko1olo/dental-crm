@@ -26,8 +26,17 @@ function extractNormalizedPhoneSuffix(req: FastifyRequest): string {
 }
 
 const DEFAULT_FALLBACK_MAX_PER_MIN = 600;
+const STATIC_DEMO_CBCT_MAX_PER_MIN = 6000;
 
 const RATE_LIMIT_EXEMPT_PATH = /^\/api\/(health|system\/health|lan\/)/;
+const STATIC_DEMO_CBCT_ASSET_PATH = /^\/api\/radiology\/demo_cbct\/[A-Za-z0-9._-]+\.(?:dcm|json)$/i;
+
+function isStaticDemoCbctAssetRequest(request: FastifyRequest): boolean {
+	if (request.method !== "GET") return false;
+	const rawPath = request.url.split("?")[0] ?? "";
+	if (rawPath.includes("..") || rawPath.includes("\\") || rawPath.includes("%")) return false;
+	return STATIC_DEMO_CBCT_ASSET_PATH.test(rawPath);
+}
 
 const DEFAULT_RULES: Array<{ test: RegExp; rule: RateLimitRule }> = [
 	{
@@ -120,6 +129,9 @@ function clientKey(request: FastifyRequest): string {
 		const customKey = rule.keyGenerator(request);
 		if (typeof customKey === "string") return customKey;
 	}
+	if (isStaticDemoCbctAssetRequest(request)) {
+		return `demo-cbct-static|${request.ip ?? "unknown"}`;
+	}
 	const routeId = request.routeOptions?.url ?? request.url;
 	return `${request.ip ?? "unknown"}|${request.method}|${routeId}`;
 }
@@ -155,6 +167,7 @@ export function registerRateLimiting(app: FastifyInstance): void {
 		},
 		keyGenerator: (req) => clientKey(req),
 		max: (req) => {
+			if (isStaticDemoCbctAssetRequest(req)) return STATIC_DEMO_CBCT_MAX_PER_MIN;
 			const rule = resolveRule(req);
 			return rule ? rule.max : DEFAULT_FALLBACK_MAX_PER_MIN;
 		},

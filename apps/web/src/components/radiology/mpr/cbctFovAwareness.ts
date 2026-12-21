@@ -319,9 +319,13 @@ export function formatSmallFovSummaryBanner(report: CbctFovReport | null | undef
 	if (!report) return null;
 	const parts: string[] = [];
 	if (report.limitedModuleLabelsRu.length > 0) {
-		const w = formatRuDecimal(report.widthMm, 1);
-		const d = formatRuDecimal(report.depthMm, 1);
-		parts.push(`Поле КТ ${w}×${d} мм мало для модулей: ${report.limitedModuleLabelsRu.join(", ")}.`);
+		const w = formatRuCompactDecimal(report.widthMm, 1);
+		const d = formatRuCompactDecimal(report.depthMm, 1);
+		if (report.limitedModuleLabelsRu.length === 1 && report.limitedModuleLabelsRu[0] === "ТРГ") {
+			parts.push(`Область КТ ${w}×${d} мм недостаточна для расчёта ТРГ.`);
+		} else {
+			parts.push(`Область КТ ${w}×${d} мм недостаточна для разделов: ${report.limitedModuleLabelsRu.join(", ")}.`);
+		}
 	}
 	if (report.voxel.warningRu) {
 		parts.push(report.voxel.warningRu);

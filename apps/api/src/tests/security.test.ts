@@ -487,3 +487,51 @@ test("rateLimit: /api/portal/auth/send-otp корректно извлекает
 		await app.close();
 	}
 });
+
+test("rateLimit: статические демо-срезы /api/radiology/demo_cbct/*.dcm допускают >600 req/min без 429, а /api/radiology/studies остаётся ограничен", async () => {
+	const app = Fastify();
+	registerRateLimiting(app);
+	await app.after();
+	app.get("/api/radiology/*", async () => ({ ok: true }));
+	app.get("/api/radiology/studies", async () => ({ studies: [] }));
+	await app.ready();
+
+	try {
+		for (let i = 0; i < 650; i++) {
+			const res = await app.inject({
+				method: "GET",
+				url: `/api/radiology/demo_cbct/I${String((i % 312) + 1).padStart(6, "0")}.dcm`,
+			});
+			assert.strictEqual(res.statusCode, 200, `Expected 200 on demo slice request #${i + 1}, got ${res.statusCode}`);
+		}
+
+		// Path traversal / non-static endpoints keep standard 600/min fallback limit
+		let traversalLimited = false;
+		for (let i = 0; i < 605; i++) {
+			const res = await app.inject({
+				method: "GET",
+				url: "/api/radiology/studies",
+			});
+			if (res.statusCode === 429) {
+				traversalLimited = true;
+				break;
+			}
+		}
+		assert.strictEqual(traversalLimited, true, "Dynamic /api/radiology/studies must remain rate-limited at 600/min");
+
+		let dotdotLimited = false;
+		for (let i = 0; i < 605; i++) {
+			const res = await app.inject({
+				method: "GET",
+				url: "/api/radiology/demo_cbct/..%2fsecret.dcm",
+			});
+			if (res.statusCode === 429) {
+				dotdotLimited = true;
+				break;
+			}
+		}
+		assert.strictEqual(dotdotLimited, true, "Encoded traversal under demo_cbct must remain strictly rate-limited");
+	} finally {
+		await app.close();
+	}
+});

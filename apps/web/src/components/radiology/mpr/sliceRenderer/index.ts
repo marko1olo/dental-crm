@@ -366,7 +366,7 @@ export function useCbctSliceRenderer(params: UseCbctSliceRendererParams): void {
 			}
 		};
 	}, [
-		isOpen, crosshairMm, obliqueAngles, windowWidth, windowLevel, viewportWindowOverrides, invertColors,
+		isOpen, volume, crosshairMm, obliqueAngles, windowWidth, windowLevel, viewportWindowOverrides, invertColors,
 		colorMap, sharpenAmount, slabMode, slabThicknessMm,
 		quality?.gamma, quality?.denoiseAmount, quality?.metalArtifactReduction, quality?.invert,
 		axialBaseCanvasRef, coronalBaseCanvasRef, sagittalBaseCanvasRef, forceSliceRenderTick,

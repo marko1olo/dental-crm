@@ -36,12 +36,12 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 	if (!onSelectMobileTab) return null;
 
 	const tabs: Array<{ id: CbctMobileNavTab; label: string; fullLabel: string }> = [
-		{ id: "axial", label: "Аксиал", fullLabel: "Аксиальный срез" },
-		{ id: "coronal", label: "Корон", fullLabel: "Корональный срез" },
-		{ id: "sagittal", label: "Сагит", fullLabel: "Сагиттальный срез" },
-		{ id: "volume3d", label: "3D", fullLabel: "3D вид" },
-		{ id: "panoramic", label: "Панор", fullLabel: "Панорама (ОПТГ)" },
-		{ id: "planner", label: "Импл", fullLabel: "Имплантация" },
+		{ id: "axial", label: "Аксиальный", fullLabel: "Аксиальный срез" },
+		{ id: "coronal", label: "Корональный", fullLabel: "Корональный срез" },
+		{ id: "sagittal", label: "Сагиттальный", fullLabel: "Сагиттальный срез" },
+		{ id: "volume3d", label: "3D", fullLabel: "3D-объём" },
+		{ id: "panoramic", label: "Панорама", fullLabel: "Панорама" },
+		{ id: "planner", label: "Имплантация", fullLabel: "Имплантация" },
 		{ id: "endo", label: "Эндо", fullLabel: "Эндодонтия" },
 	];
 
@@ -52,7 +52,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 				onScroll={updateScrollFade}
 				aria-label="Режимы просмотра КЛКТ"
 				data-testid="cbct-mobile-nav-strip"
-				className="grid grid-cols-7 items-center gap-px p-0.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] z-20 min-w-0 w-full overflow-x-auto no-scrollbar"
+				className="flex items-center gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] z-20 min-w-0 w-full overflow-x-auto no-scrollbar"
 			>
 				{tabs.map((t) => {
 					const isActive = mobileActiveTab === t.id;
@@ -68,7 +68,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 							aria-pressed={isActive}
 							title={t.fullLabel}
 							style={{ minHeight: "44px", height: "44px" }}
-							className={`w-full min-w-[44px] [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-0.5 [&.dente-ui-btn]:min-w-[44px] inline-flex items-center justify-center [&.dente-ui-btn]:text-[11px] [&.dente-ui-btn]:leading-none [&.dente-ui-btn]:tracking-[-0.02em] rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
+							className={`shrink-0 min-w-[44px] [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-3 [&.dente-ui-btn]:min-w-[44px] inline-flex items-center justify-center [&.dente-ui-btn]:text-xs [&.dente-ui-btn]:leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
 								isActive
 									? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/70 font-semibold shadow-xs"
 									: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-2)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/70 font-medium"

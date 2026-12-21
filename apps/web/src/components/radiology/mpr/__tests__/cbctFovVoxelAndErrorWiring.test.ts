@@ -153,8 +153,17 @@ describe("CBCT voxel spacing awareness (0px noise on normal scans)", () => {
 			spacingMm: { x: 0.5, y: 0.5, z: 0.5 },
 		});
 		const combinedBanner = formatSmallFovSummaryBanner(smallAndCoarse);
-		assert.ok(combinedBanner?.includes("Поле КТ 41,6×50,0 мм мало для модулей:"));
+		assert.ok(combinedBanner?.includes("Область КТ 41,6×50 мм недостаточна для разделов:"));
 		assert.ok(combinedBanner?.includes("Крупный воксель (0,5 мм)"));
+
+		const demoTrgOnly = evaluateCbctFov({
+			physicalSizeMm: { x: 150, y: 150, z: 78 },
+			spacingMm: { x: 0.25, y: 0.25, z: 0.25 },
+		});
+		assert.equal(
+			formatSmallFovSummaryBanner(demoTrgOnly),
+			"Область КТ 150×150 мм недостаточна для расчёта ТРГ.",
+		);
 	});
 });
 

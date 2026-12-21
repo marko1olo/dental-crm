@@ -28,7 +28,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 	}, [volume]);
 	const showFovBanner = Boolean(volume && fovBanner && dismissedFovVolumeId !== volume.id);
 
-	const isStreamingVolume = Boolean(volume && (volume.isProgressivePreview || dicomLoadingStatus));
+	const isStreamingVolume = Boolean(volume && !dicomLoadError && (volume.isProgressivePreview || dicomLoadingStatus));
 	const clampedProgress = Math.max(0, Math.min(100, Math.round(dicomProgress || 0)));
 	const compactMobileProgressLabel =
 		clampedProgress > 0 ? `Дозагрузка ${clampedProgress}%` : "Дозагрузка КТ";

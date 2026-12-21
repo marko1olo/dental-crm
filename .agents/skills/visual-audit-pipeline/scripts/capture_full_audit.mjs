@@ -257,53 +257,76 @@ async function waitForTargetContentReady(page, target, vp) {
 					if (!modal) return false;
 					if (/Загрузка рабочего экрана/i.test(document.body?.innerText || "")) return false;
 					if (modal.querySelector('[data-testid="cbct-empty-volume-dropzone"]')) {
-						return true;
+						const dropText = modal.innerText || "";
+						if (
+							modal.querySelector('[data-testid="cbct-empty-load-cancel-btn"]') ||
+							/Читаем данные|Загружаем срезы|Загружаем первый срез|Загружаем резервный|Дозагружаем объём|Ожидаем 3D-объём|Загрузка рабочего экрана/i.test(dropText)
+						) {
+							return false;
+						}
+						return Boolean(
+							modal.querySelector('[data-testid="cbct-btn-load-demo-empty"]') ||
+							modal.querySelector('[data-testid="cbct-empty-load-error-banner"]'),
+						);
 					}
+					if (modal.querySelector('[data-testid="cbct-progressive-load-bar"]')) return false;
 					if (modal.getAttribute("data-volume-ready") !== "true") return false;
 					const text = modal.innerText || "";
-					if (/Читаем данные исследования|Дозагружаем объём|Ожидаем 3D-объём|Загрузка рабочего экрана/i.test(text)) {
+					if (/Читаем данные исследования|Загружаем срезы|Дозагружаем объём|Ожидаем 3D-объём|Загрузка рабочего экрана/i.test(text)) {
 						return false;
 					}
-					const canvases = Array.from(modal.querySelectorAll("canvas")).filter((c) => {
-						const st = window.getComputedStyle(c);
-						if (st.display === "none" || st.visibility === "hidden") return false;
-						const r = c.getBoundingClientRect();
-						return r.width > 80 && r.height > 80 && c.width > 80 && c.height > 80;
-					});
-					let painted = 0;
-					for (const canvas of canvases) {
+					const hasMultiRowPaint = (canvas) => {
 						try {
 							const ctx2d = canvas.getContext("2d");
 							if (ctx2d) {
 								const data = ctx2d.getImageData(0, 0, canvas.width, canvas.height).data;
-								const step = Math.max(4, Math.floor((canvas.width * canvas.height) / 600)) * 4;
-								let hits = 0;
-								for (let i = 0; i < data.length; i += step) {
-									if ((data[i + 3] ?? 0) > 16 && Math.max(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > 16) {
-										hits++;
-										if (hits >= 4) break;
-									}
-								}
-								if (hits >= 4) painted++;
-							} else {
-								const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
-								if (gl) {
-									const px = new Uint8Array(4);
-									let hits = 0;
-									for (let fy = 0.25; fy <= 0.76 && hits < 3; fy += 0.25) {
-										for (let fx = 0.25; fx <= 0.76 && hits < 3; fx += 0.25) {
-											gl.readPixels(Math.floor(canvas.width * fx), Math.floor(canvas.height * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-											if ((px[3] ?? 0) > 16 && Math.max(px[0] ?? 0, px[1] ?? 0, px[2] ?? 0) > 16) hits++;
+								const rowCount = 12;
+								let paintedRows = 0;
+								for (let ri = 1; ri <= rowCount; ri++) {
+									const y = Math.min(canvas.height - 1, Math.floor((canvas.height * ri) / (rowCount + 1)));
+									let rowHits = 0;
+									const xStep = Math.max(1, Math.floor(canvas.width / 40));
+									for (let x = 0; x < canvas.width; x += xStep) {
+										const i = (y * canvas.width + x) * 4;
+										if ((data[i + 3] ?? 0) > 16 && Math.max(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > 16) {
+											rowHits++;
+											if (rowHits >= 3) break;
 										}
 									}
-									if (hits >= 1) painted++;
+									if (rowHits >= 3) paintedRows++;
 								}
+								return paintedRows >= 4;
+							}
+							const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+							if (gl) {
+								const px = new Uint8Array(4);
+								let hits = 0;
+								for (let fy = 0.25; fy <= 0.76 && hits < 3; fy += 0.25) {
+									for (let fx = 0.25; fx <= 0.76 && hits < 3; fx += 0.25) {
+										gl.readPixels(Math.floor(canvas.width * fx), Math.floor(canvas.height * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+										if ((px[3] ?? 0) > 16 && Math.max(px[0] ?? 0, px[1] ?? 0, px[2] ?? 0) > 16) hits++;
+									}
+								}
+								return hits >= 2;
 							}
 						} catch {
-							// Skip unreadable canvas
+							return false;
 						}
+						return false;
+					};
+					const viewportIds = isMobile ? ["axial"] : ["axial", "coronal", "sagittal"];
+					let painted = 0;
+					for (const vpId of viewportIds) {
+						const container = modal.querySelector(`[data-testid="cbct-viewport-container-${vpId}"]`);
+						const baseCanvas = container?.querySelector("canvas");
+						if (!baseCanvas) continue;
+						const st = window.getComputedStyle(baseCanvas);
+						if (st.display === "none" || st.visibility === "hidden") continue;
+						const r = baseCanvas.getBoundingClientRect();
+						if (r.width <= 80 || r.height <= 80 || baseCanvas.width <= 80 || baseCanvas.height <= 80) continue;
+						if (hasMultiRowPaint(baseCanvas)) painted++;
 					}
-					return painted >= (isMobile ? 1 : 3);
+					return painted >= viewportIds.length;
 				},
 				vp.mobile,
 				{ timeout: 40000, polling: 250 },

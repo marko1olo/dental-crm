@@ -62,6 +62,55 @@ function isAbortError(err: unknown): boolean {
 
 const DEMO_MANIFEST_TIMEOUT_MS = 15_000;
 const DEMO_SLICE_TIMEOUT_MS = 30_000;
+const DEMO_SLICE_MAX_RETRIES = 3;
+
+function parseRetryAfterMs(headerVal: string | null, fallbackMs: number): number {
+	if (!headerVal) return fallbackMs;
+	const seconds = Number.parseFloat(headerVal.trim());
+	if (Number.isFinite(seconds) && seconds > 0) {
+		return Math.min(3000, Math.max(150, Math.round(seconds * 1000)));
+	}
+	return fallbackMs;
+}
+
+function waitAbortable(ms: number, signal: AbortSignal): Promise<void> {
+	return new Promise<void>((resolve, reject) => {
+		if (signal.aborted) {
+			const abortErr = new Error("Загрузка отменена");
+			abortErr.name = "AbortError";
+			reject(abortErr);
+			return;
+		}
+		const timer = setTimeout(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		const onAbort = () => {
+			clearTimeout(timer);
+			const abortErr = new Error("Загрузка отменена");
+			abortErr.name = "AbortError";
+			reject(abortErr);
+		};
+		signal.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
+async function fetchSliceWithRetry(
+	url: string,
+	signal: AbortSignal,
+	timeoutMs: number,
+): Promise<Response> {
+	for (let attempt = 1; attempt <= DEMO_SLICE_MAX_RETRIES; attempt++) {
+		const res = await fetchWithTimeout(url, signal, timeoutMs);
+		const isTransient = res.status === 429 || res.status === 502 || res.status === 503;
+		if (!isTransient || attempt >= DEMO_SLICE_MAX_RETRIES) {
+			return res;
+		}
+		const retryDelay = parseRetryAfterMs(res.headers.get("retry-after"), 250 * attempt);
+		await waitAbortable(retryDelay, signal);
+	}
+	return fetchWithTimeout(url, signal, timeoutMs);
+}
 
 async function fetchWithTimeout(
 	url: string,
@@ -742,7 +791,7 @@ interface DemoCbctManifest {
 								throw new Error(`Отсутствует срез #${idx + 1} в исследовании КЛКТ`);
 							}
 							const u = name.startsWith("/") || name.startsWith("http") ? name : `/radiology/demo_cbct/${name}`;
-							const res = await fetch(u, { signal: batchAbort.signal });
+							const res = await fetchSliceWithRetry(u, batchAbort.signal, DEMO_SLICE_TIMEOUT_MS);
 							if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке среза ${idx + 1}`);
 							const ab = await res.arrayBuffer();
 							if (signal.aborted || batchAbort.signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
@@ -878,7 +927,6 @@ interface DemoCbctManifest {
 		} catch (err: unknown) {
 			setDicomLoadingStatus(null);
 			setDicomProgress(0);
-			setVolume((prev) => (prev?.isProgressivePreview ? { ...prev, isProgressivePreview: false } : prev));
 			if (signal.aborted || isAbortError(err)) return;
 			if (demoLoadId !== activeLoadIdRef.current) return;
 			clientLogger.warn("[useCbctDicomLoader] Demo CBCT load failed", err, { module: "useCbctDicomLoader" });
