@@ -187,16 +187,24 @@ describe("FNS 13% NDFL Tax Exporter (КНД 1151156 Format 5.01 / Приказ �
 			},
 		];
 
-		const doc = {
+		const doc: GeneratedDocument = {
 			id: "doc-1",
 			organizationId: "org-1",
 			patientId: "pat-1",
+			visitId: null,
 			kind: "tax_deduction_certificate",
 			title: "Справка об оплате медицинских услуг",
 			status: "issued",
 			issuedAt: "2026-08-19T10:00:00.000Z",
 			taxYear: 2025,
 			totalAmountRub: 1110.99,
+			payload: {
+				taxPaymentSelection: {
+					taxYear: 2025,
+					taxPayerInn: "770112345678",
+					paymentIds: ["pay-1", "pay-2"],
+				},
+			},
 			taxPaymentSnapshot: {
 				createdAt: "2026-08-19T10:00:00.000Z",
 				taxYear: 2025,
@@ -205,7 +213,7 @@ describe("FNS 13% NDFL Tax Exporter (КНД 1151156 Format 5.01 / Приказ �
 				fiscalReceiptKeys: ["k-1", "k-2"],
 				payments,
 			},
-		} as unknown as GeneratedDocument;
+		};
 
 		const patient: Patient = {
 			id: "pat-1",
@@ -224,19 +232,31 @@ describe("FNS 13% NDFL Tax Exporter (КНД 1151156 Format 5.01 / Приказ �
 			updatedAt: "2026-01-01T00:00:00.000Z",
 		};
 
-		const clinicProfile = {
+		const clinicProfile: ClinicProfile = {
 			organizationId: "org-1",
 			clinicName: "ООО ДЕНТЕ",
 			legalName: "ООО Стоматология ДЕНТЕ",
 			inn: "7701234567",
 			kpp: "770101001",
 			ogrn: "1157746123456",
+			address: "г. Москва",
+			medicalLicenseIssuedAt: null,
 			signatoryName: "Петров Петр Сергеевич",
 			signatoryTitle: "Генеральный директор",
 			phone: "+79991112233",
-			mode: "small_clinic" as const,
+			mode: "small_clinic",
+			timezone: "Europe/Moscow",
+			defaultVisitMinutes: 30,
+			scheduleDefaults: {
+				workdayStart: "09:00",
+				workdayEnd: "21:00",
+				workingDays: [1, 2, 3, 4, 5, 6],
+				appointmentBufferMinutes: 15,
+			},
+			networkEnabled: false,
+			egiszEnabled: false,
 			updatedAt: "2026-01-01T00:00:00.000Z",
-		} as unknown as ClinicProfile;
+		};
 
 		const res = buildKnd1151156Xml(doc, patient, {
 			clinicProfile,

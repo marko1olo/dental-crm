@@ -42,9 +42,9 @@ describe("Wave 9: Advanced Crypto Tamper Audit, Date Robustness, and Stamp Integ
 			const stampHtml = renderDigitalSignatureStampHtml({
 				certificateSerialNumber: "00TESTDATEOBJECT123",
 				certificateSubject: "Врач-Тестер Дриззл Д.О.",
-				validFrom: validFromDate as any,
-				validTo: validToDate as any,
-				signedAt: dbDate as any,
+				validFrom: parsed.validFrom,
+				validTo: parsed.validTo,
+				signedAt: parsed.signedAt,
 			});
 
 			assert.ok(stampHtml.includes("02.09.2026 17:35:12 (МСК)"));

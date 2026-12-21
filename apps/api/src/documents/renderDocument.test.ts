@@ -655,9 +655,26 @@ describe("Бланки договора и ИДС с 0 ₽ и без врача 
 			payload: {
 				paidMedicalServicesContract: {
 					contractNumber: "БЛ-01",
+					contractDate: "2026-09-03",
+					signedAt: "2026-09-03",
+					serviceStart: "2026-09-03",
+					serviceEndOrCondition: "до завершения курса лечения",
+					customerFullName: samplePatient.fullName,
 					doctorFullName: "",
 					estimatedTotalRub: 0,
-				} as any,
+					plannedCareReason: "по медицинским показаниям",
+					serviceScopeSummary: "согласно плану лечения",
+					paymentTerms: "По факту оказания услуг в кассу",
+					priceChangeRules: "По согласованию сторон",
+					freeCareAvailabilityNotice: "Пациент проинформирован о возможности получения бесплатной медицинской помощи",
+					medicalRecommendationWarning: "Пациент предупрежден о необходимости соблюдения рекомендаций",
+					refusalAndRefundTerms: "Согласно действующему законодательству",
+					warrantyAndClaimsTerms: "12 месяцев",
+					patientReceivedClinicInfo: true,
+					patientReceivedPriceAndServiceList: true,
+					patientUnderstandsPaidBasis: true,
+					changesRequireWrittenAgreement: true,
+				},
 			},
 		};
 		const blankConsentIssuedLike: GeneratedDocument = {
@@ -689,12 +706,12 @@ describe("Бланки договора и ИДС с 0 ₽ и без врача 
 		};
 
 		assert.strictEqual(
-			documentIssueBlockReason(blankContractIssuedLike, samplePatient, { clinicProfile: {} as any }),
+			documentIssueBlockReason(blankContractIssuedLike, samplePatient, {}),
 			null,
 			"Blank paid contract must never be blocked by incomplete clinicProfile",
 		);
 		assert.strictEqual(
-			documentIssueBlockReason(blankConsentIssuedLike, samplePatient, { clinicProfile: {} as any }),
+			documentIssueBlockReason(blankConsentIssuedLike, samplePatient, {}),
 			null,
 			"Blank informed consent must never be blocked by incomplete clinicProfile",
 		);

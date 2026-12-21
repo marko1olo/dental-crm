@@ -344,9 +344,6 @@
       "apps/web/src/components/portal/telegramMiniApp/cabinet/useTelegramPortalCabinet.ts": {
         "local_date_year_or_parts": 1
       },
-      "apps/web/src/components/prescriptions/prescriptionMemoFormatter.ts": {
-        "utc_date_slice": 1
-      },
       "apps/web/src/components/prescriptions/usePrescriptionFormMeta.ts": {
         "utc_date_slice": 2,
         "local_date_year_or_parts": 2

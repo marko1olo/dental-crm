@@ -8,7 +8,8 @@ import {
 	generateAcquiringReconciliationPrintHtml,
 	reconcileAcquiringWithKkt,
 } from "../components/shift/acquiringReconciliation.js";
-import { buildPatientMemoText } from "../components/prescriptions/prescriptionMemoFormatter.js";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { formatPatientPrescriptionMemo } from "../components/prescriptions/generator/prescriptionMemoFormatter.js";
 
 describe("W74 clinicTimezone midnight rollover & fake-requisites guard", () => {
 	// 2026-12-31T20:30:00Z = 2026-12-31 23:30 MSK (UTC+3), 2027-01-01 01:30 Yekaterinburg (UTC+5), 2027-01-01 06:30 Vladivostok (UTC+10)
@@ -172,15 +173,40 @@ describe("W74 clinicTimezone midnight rollover & fake-requisites guard", () => {
 		assert.ok(html.includes("Стоматологическая клиника"));
 	});
 
-	it("buildPatientMemoText stays safe without UTC slice fallback", () => {
-		const memo = buildPatientMemoText({
-			clinic: "Стоматология Казань",
-			phone: "+7 (843) 200-10-20",
+	it("formatPatientPrescriptionMemo resolves clinicTimezone dynamically without UTC slice fallback", () => {
+		const before = new Date();
+		const westTz = "Etc/GMT+12";
+		const eastTz = "Pacific/Kiritimati";
+		const westMemo = formatPatientPrescriptionMemo({
+			clinicName: "Стоматология Казань",
+			clinicPhone: "+7 (843) 200-10-20",
 			patientName: "Петров И.И.",
-			docName: "Смирнова Е.В.",
+			doctorName: "Смирнова Е.В.",
 			prescriptionDate: "",
-			activeItems: [],
+			clinicTimezone: westTz,
+			medications: [{ id: "m1", tradeNameRu: "Нимесил 100 мг", signaRu: "S. По 1 пакетику 2 раза в день" }],
 		});
-		assert.ok(memo.includes("Стоматология Казань"));
+		const eastMemo = formatPatientPrescriptionMemo({
+			clinicName: "Стоматология Владивосток",
+			clinicPhone: "",
+			patientName: "Иванов А.С.",
+			doctorName: "Орлова Н.В.",
+			prescriptionDate: "",
+			clinicTimezone: eastTz,
+			medications: [],
+		});
+		const after = new Date();
+		const westExpected = [formatInClinicTz(before, westTz, "DD.MM.YYYY"), formatInClinicTz(after, westTz, "DD.MM.YYYY")];
+		const eastExpected = [formatInClinicTz(before, eastTz, "DD.MM.YYYY"), formatInClinicTz(after, eastTz, "DD.MM.YYYY")];
+
+		assert.ok(westMemo.includes("Стоматология Казань"));
+		assert.ok(westMemo.includes("+7 (843) 200-10-20"));
+		assert.ok(westMemo.includes("Способ применения: По 1 пакетику 2 раза в день"));
+		assert.ok(westExpected.some((d) => westMemo.includes(`Дата назначения: ${d}`)));
+		assert.ok(eastExpected.some((d) => eastMemo.includes(`Дата назначения: ${d}`)));
+		const westDateMatch = westMemo.match(/Дата назначения: (\d{2}\.\d{2}\.\d{4})/);
+		const eastDateMatch = eastMemo.match(/Дата назначения: (\d{2}\.\d{2}\.\d{4})/);
+		assert.ok(westDateMatch && eastDateMatch);
+		assert.notEqual(westDateMatch[1], eastDateMatch[1]);
 	});
 });

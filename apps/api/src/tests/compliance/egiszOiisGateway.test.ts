@@ -171,7 +171,7 @@ describe("EGISZ REMD Dental SEMD 108 & OIIS Gateway Client Tests", () => {
 		const client = new OiisGatewayClient({ isSandbox: true });
 
 		for (const docType of ["101", "104", "108"]) {
-			const pkg = {
+			const pkg: EgiszRemdPackage = {
 				documentId: `DOC-${docType}-TEST-001`,
 				documentVersion: 1,
 				xmlCanonicalPayload: `<ClinicalDocument xmlns="urn:hl7-org:v3"><code code="${docType}"/></ClinicalDocument>`,
@@ -189,7 +189,7 @@ describe("EGISZ REMD Dental SEMD 108 & OIIS Gateway Client Tests", () => {
 				},
 			};
 
-			const res = await client.sendRemdDocument(pkg as unknown as EgiszRemdPackage);
+			const res = await client.sendRemdDocument(pkg);
 			assert.equal(res.success, true, `SEMD ${docType} should be accepted`);
 			assert.equal(res.status, "Sent");
 			assert.ok(res.transactionId);

@@ -16,6 +16,7 @@ import { db } from "../../db/client.js";
 import { organizations, users } from "../../db/schema.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { buildPlanItemsForValidation } from "../../routes/invoiceRoutes/helpers/planItemsValidationBuilder.js";
+import type { CatalogRow, TreatmentPlanItemRow } from "../../routes/invoiceRoutes/types.js";
 import {
 	checkDoublePosting,
 	clearReconciliationStoreForTests,
@@ -66,33 +67,57 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 		await purgeFixtureOrganizations([ORG_ALPHA, ORG_BETA]);
 	});
 	it("SEV-1 FIXED: tooth-only match does NOT override price of unrelated service on same tooth", () => {
-		const targetPlanDbItems = [
+		const targetPlanDbItems: TreatmentPlanItemRow[] = [
 			{
 				id: "plan-item-crown-36",
+				organizationId: ORG_ALPHA,
 				planId: "plan-1",
-				priceId: "srv-crown-zirconia::Коронка диоксид циркония",
-				price: 38000,
-				priceRub: 38000,
-				unitPriceKopecks: 3800000,
+				stageId: null,
 				toothNumber: 36,
+				priceId: "srv-crown-zirconia::Коронка диоксид циркония",
 				name: "Коронка диоксид циркония",
+				quantity: 1,
+				price: "38000.00",
+				discount: "0.00",
+				priceKopecks: 3800000n,
+				discountKopecks: 0n,
+				phase: 1,
+				isBundle: false,
+				commissionAmount: "0.00",
+				commissionKopecks: 0n,
+				doctorId: null,
+				createdAt: new Date("2026-01-01T00:00:00.000Z"),
 			},
 		];
 
-		const catalogRows = [
+		const catalogRows: CatalogRow[] = [
 			{
 				id: "srv-xray-36",
+				organizationId: ORG_ALPHA,
 				code: "A06.07.001",
-				name: "Прицельный снимок визиографа",
+				title: "Прицельный снимок визиографа",
+				aliases: [],
+				category: "imaging",
+				specialty: "universal",
 				basePriceRub: 350,
-				category: "Диагностика",
+				durationMinutes: 15,
+				taxDeductible: true,
+				active: true,
+				priceKopecks: 35000,
 			},
 			{
 				id: "srv-crown-zirconia",
+				organizationId: ORG_ALPHA,
 				code: "A16.07.004",
-				name: "Коронка диоксид циркония",
+				title: "Коронка диоксид циркония",
+				aliases: [],
+				category: "prosthetics",
+				specialty: "orthopedist",
 				basePriceRub: 42000, // Каталожная цена выросла до 42 000 ₽
-				category: "Ортопедия",
+				durationMinutes: 60,
+				taxDeductible: true,
+				active: true,
+				priceKopecks: 4200000,
 			},
 		];
 
@@ -111,9 +136,9 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 
 		const result = buildPlanItemsForValidation({
 			items: invoiceItems,
-			catalogRows: catalogRows as any,
+			catalogRows,
 			freezeToken: null,
-			targetPlanDbItems: targetPlanDbItems as any,
+			targetPlanDbItems,
 			targetPlan: null,
 			isPriceLockedFinal: false,
 			isAdminOverrideVerified: false,
@@ -129,27 +154,43 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 	});
 
 	it("SEV-1 VERIFICATION: identical service on matching tooth correctly receives plan locked price", () => {
-		const targetPlanDbItems = [
+		const targetPlanDbItems: TreatmentPlanItemRow[] = [
 			{
 				id: "plan-item-crown-36",
+				organizationId: ORG_ALPHA,
 				planId: "plan-1",
-				priceId: "srv-crown-zirconia::Коронка диоксид циркония",
-				price: 38000,
-				priceRub: 38000,
-				unitPriceKopecks: 3800000,
+				stageId: null,
 				toothNumber: 36,
+				priceId: "srv-crown-zirconia::Коронка диоксид циркония",
 				name: "Коронка диоксид циркония",
+				quantity: 1,
+				price: "38000.00",
+				discount: "0.00",
+				priceKopecks: 3800000n,
+				discountKopecks: 0n,
+				phase: 1,
+				isBundle: false,
+				commissionAmount: "0.00",
+				commissionKopecks: 0n,
+				doctorId: null,
+				createdAt: new Date("2026-01-01T00:00:00.000Z"),
 			},
 		];
 
-		const catalogRows = [
+		const catalogRows: CatalogRow[] = [
 			{
 				id: "srv-crown-zirconia",
+				organizationId: ORG_ALPHA,
 				code: "A16.07.004",
-				name: "Коронка диоксид циркония",
-				price: 42000, // Каталожная цена выросла до 42 000 ₽
-				priceRub: 42000,
-				category: "Ортопедия",
+				title: "Коронка диоксид циркония",
+				aliases: [],
+				category: "prosthetics",
+				specialty: "orthopedist",
+				basePriceRub: 42000, // Каталожная цена выросла до 42 000 ₽
+				durationMinutes: 60,
+				taxDeductible: true,
+				active: true,
+				priceKopecks: 4200000,
 			},
 		];
 
@@ -168,9 +209,9 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 
 		const result = buildPlanItemsForValidation({
 			items: invoiceItems,
-			catalogRows: catalogRows as any,
+			catalogRows,
 			freezeToken: null,
-			targetPlanDbItems: targetPlanDbItems as any,
+			targetPlanDbItems,
 			targetPlan: null,
 			isPriceLockedFinal: true,
 			isAdminOverrideVerified: false,

@@ -6,7 +6,6 @@
  */
 
 import React from "react";
-import { ShieldCheck } from "lucide-react";
 import type { CashRegisterStudioTab } from "../cashRegisterCatalogData.js";
 import { DenteSegmented } from "../../ui/DenteSegmented.js";
 

@@ -102,16 +102,18 @@ describe("universal login fail-closed (S15-01)", () => {
 		const password = "password123";
 		await seedClinicWithOwner({ orgId, email, password });
 
-		const failingIssue = mock.fn(
-			async () => await Promise.reject(new Error("session store down")),
-		);
+		let issueCalls = 0;
+		const failingIssue: typeof issueStaffSession = async () => {
+			issueCalls += 1;
+			throw new Error("session store down");
+		};
 
 		app.route({
 			method: "POST",
 			url: "/api/auth/login-mock-fail",
 			handler: async (request, reply) =>
 				handleUniversalLogin(request, reply, {
-					issueStaffSession: failingIssue as unknown as typeof issueStaffSession,
+					issueStaffSession: failingIssue,
 				}),
 		});
 
@@ -121,7 +123,7 @@ describe("universal login fail-closed (S15-01)", () => {
 			payload: { email, password },
 		});
 
-		assert.strictEqual(failingIssue.mock.callCount(), 1);
+		assert.strictEqual(issueCalls, 1);
 		assert.strictEqual(response.statusCode, 503);
 		assert.strictEqual(response.headers["set-cookie"], undefined);
 		const body = response.json();
@@ -136,16 +138,18 @@ describe("universal login fail-closed (S15-01)", () => {
 		const password = "password123";
 		await seedClinicWithoutUsers({ orgId, email, password });
 
-		const issueSpy = mock.fn((input: Parameters<typeof issueStaffSession>[0]) =>
-			issueStaffSession(input),
-		);
+		let issueCalls = 0;
+		const issueSpy: typeof issueStaffSession = (input) => {
+			issueCalls += 1;
+			return issueStaffSession(input);
+		};
 
 		app.route({
 			method: "POST",
 			url: "/api/auth/login-ownerless",
 			handler: async (request, reply) =>
 				handleUniversalLogin(request, reply, {
-					issueStaffSession: issueSpy as unknown as typeof issueStaffSession,
+					issueStaffSession: issueSpy,
 				}),
 		});
 
@@ -155,7 +159,7 @@ describe("universal login fail-closed (S15-01)", () => {
 			payload: { email, password },
 		});
 
-		assert.strictEqual(issueSpy.mock.callCount(), 0);
+		assert.strictEqual(issueCalls, 0);
 		assert.strictEqual(response.statusCode, 503);
 		assert.strictEqual(response.headers["set-cookie"], undefined);
 		const body = response.json();
@@ -169,16 +173,18 @@ describe("universal login fail-closed (S15-01)", () => {
 		const password = "password123";
 		await seedClinicWithOwner({ orgId, email, password });
 
-		const failingIssue = mock.fn(
-			async () => await Promise.reject(new Error("session store down")),
-		);
+		let issueCalls = 0;
+		const failingIssue: typeof issueStaffSession = async () => {
+			issueCalls += 1;
+			throw new Error("session store down");
+		};
 
 		app.route({
 			method: "POST",
 			url: "/api/auth/login-user-fail",
 			handler: async (request, reply) =>
 				handleUniversalLogin(request, reply, {
-					issueStaffSession: failingIssue as unknown as typeof issueStaffSession,
+					issueStaffSession: failingIssue,
 				}),
 		});
 
@@ -188,7 +194,7 @@ describe("universal login fail-closed (S15-01)", () => {
 			payload: { email, password },
 		});
 
-		assert.strictEqual(failingIssue.mock.callCount(), 1);
+		assert.strictEqual(issueCalls, 1);
 		assert.strictEqual(response.statusCode, 503);
 		assert.strictEqual(response.headers["set-cookie"], undefined);
 		const body = response.json();

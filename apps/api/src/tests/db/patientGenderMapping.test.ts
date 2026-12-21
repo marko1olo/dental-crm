@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { PatientAdministrativeProfile } from "@dental/shared";
 import { rowToPatient } from "../../db/patientsQueryModules/patientSearchCore.js";
 
 /**
@@ -12,7 +13,9 @@ import { rowToPatient } from "../../db/patientsQueryModules/patientSearchCore.js
 const ORG_ID = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
 const PATIENT_ID = "5755a8aa-73e3-40ce-9faf-e7bebe399cd4";
 
-function fakeRow(administrativeProfile: unknown): Parameters<typeof rowToPatient>[0] {
+function fakeRow(
+	administrativeProfile: Partial<PatientAdministrativeProfile> | null,
+): Parameters<typeof rowToPatient>[0] {
 	return {
 		id: PATIENT_ID,
 		organizationId: ORG_ID,
@@ -25,13 +28,14 @@ function fakeRow(administrativeProfile: unknown): Parameters<typeof rowToPatient
 		weightKg: null,
 		administrativeProfile,
 		familyGroupId: null,
+		homeClinicId: null,
 		mergedIntoPatientId: null,
 		isSynced: false,
 		isTrainingSandbox: false,
 		version: 1,
 		createdAt: new Date("2026-01-01T00:00:00Z"),
 		updatedAt: new Date("2026-01-01T00:00:00Z"),
-	} as unknown as Parameters<typeof rowToPatient>[0];
+	};
 }
 
 describe("rowToPatient: gender из administrativeProfile jsonb (D2)", () => {
@@ -63,7 +67,8 @@ describe("rowToPatient: gender из administrativeProfile jsonb (D2)", () => {
 	});
 
 	it("мусор в jsonb-поле не роняет разбор и даёт null", () => {
-		const patient = rowToPatient(fakeRow({ gender: 42 }));
+		const rawCorruptProfile: Partial<PatientAdministrativeProfile> = JSON.parse('{"gender":42}');
+		const patient = rowToPatient(fakeRow(rawCorruptProfile));
 		assert.equal(patient.gender, null);
 	});
 });
