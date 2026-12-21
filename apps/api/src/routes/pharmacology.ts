@@ -1,9 +1,8 @@
 import {
 	DentalInteractionMatrixEngine,
 	checkInteractionsRequestSchema,
-	createPrescription107RequestSchema,
 } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -18,12 +17,6 @@ import {
 	patients,
 	users,
 } from "../db/schema.js";
-
-const prescriptionPatientParamsSchema = z
-	.object({
-		patientId: z.string().min(1, "Идентификатор пациента обязателен."),
-	})
-	.strict();
 
 const pharmacologyMedicationsQuerySchema = z
 	.object({
@@ -293,41 +286,7 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * 3. GET /api/pharmacology/prescriptions/patient/:patientId
-	 * List patient's prescriptions
-	 */
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/pharmacology/prescriptions/patient/:patientId",
-		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
-		paramsSchema: prescriptionPatientParamsSchema,
-		handler: async ({ tx, organizationId: orgId, params, reply }) => {
-			const { patientId } = params;
-			const prescriptions = await tx
-				.select()
-				.from(electronicPrescriptions)
-				.where(
-					and(
-						eq(electronicPrescriptions.organizationId, orgId),
-						eq(electronicPrescriptions.patientId, patientId),
-					),
-				)
-				.orderBy(desc(electronicPrescriptions.createdAt));
-
-			return reply.send({
-				success: true,
-				patientId,
-				prescriptions,
-			});
-		},
-	});
-
-	/**
-	 * 4. GET /api/pharmacology/references
+	 * 3. GET /api/pharmacology/references
 	 */
 	definePublicRoute(app, {
 		method: "GET",
@@ -342,7 +301,7 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * 5. GET /api/pharmacology/medications
+	 * 4. GET /api/pharmacology/medications
 	 */
 	definePublicRoute(app, {
 		method: "GET",
@@ -362,7 +321,7 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * 6. GET /api/pharmacology/catalog
+	 * 5. GET /api/pharmacology/catalog
 	 */
 	definePublicRoute(app, {
 		method: "GET",
@@ -383,7 +342,7 @@ export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * 7. GET /api/pharmacology/warmup-status
+	 * 6. GET /api/pharmacology/warmup-status
 	 */
 	definePublicRoute(app, {
 		method: "GET",

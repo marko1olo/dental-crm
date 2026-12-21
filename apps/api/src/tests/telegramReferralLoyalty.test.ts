@@ -528,6 +528,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 						);
 					assert.ok(referralRow);
 					assert.equal(referralRow.status, "completed");
+					assert.equal(referralRow.qualifyingAmountKopecks, null);
 				});
 			}
 
@@ -539,6 +540,53 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			);
 			assert.equal(secondCall.success, true);
 			assert.equal(secondCall.isNewReferral, false);
+		});
+
+		it("handles concurrent /start ref_... atomically without duplicate referrals or fake qualifying amount", async () => {
+			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки гонки рефералов");
+			const concurrentChatId = 780_000_000 + randomInt(1, 10_000_000);
+			const startPayload = `ref_${REFERRER_PATIENT_ID}`;
+			const profile = {
+				fullName: "Гонка Реферал Тест",
+				phone: "+79051238877",
+				username: "concurrent_ref_friend",
+			};
+
+			const [first, second] = await Promise.all([
+				TelegramReferralLoyaltyService.processReferralStart(TEST_ORG_ID, concurrentChatId, startPayload, profile),
+				TelegramReferralLoyaltyService.processReferralStart(TEST_ORG_ID, concurrentChatId, startPayload, profile),
+			]);
+			assert.equal(first.success, true);
+			assert.equal(second.success, true);
+			assert.equal(first.refereePatientId, second.refereePatientId);
+			const newCount = Number(first.isNewReferral) + Number(second.isNewReferral);
+			assert.equal(newCount, 1, "Только один из параллельных /start должен начислить бонусы");
+
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				const refRows = await tx
+					.select()
+					.from(patientReferrals)
+					.where(
+						and(
+							eq(patientReferrals.organizationId, TEST_ORG_ID),
+							eq(patientReferrals.refereePatientId, first.refereePatientId!),
+						),
+					);
+				assert.equal(refRows.length, 1);
+				assert.equal(refRows[0]?.qualifyingAmountKopecks, null);
+
+				const refereeTxs = await tx
+					.select()
+					.from(bonusTransactions)
+					.where(
+						and(
+							eq(bonusTransactions.organizationId, TEST_ORG_ID),
+							eq(bonusTransactions.patientId, first.refereePatientId!),
+						),
+					);
+				assert.equal(refereeTxs.length, 1);
+				assert.equal(refereeTxs[0]?.clientMutationId, `ref-start:${refRows[0]?.id}:referee`);
+			});
 		});
 	});
 
@@ -1085,8 +1133,8 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.equal(JSON.parse(badFamily.body).error, "ValidationError");
 		});
 
-		it("blocks cross-tenant or unknown patientId in staff mode with 404 PatientNotFound", async (context) => {
-			if (!isDbAvailable) return context.skip("база недоступна");
+		it("blocks cross-tenant or unknown patientId in staff mode with 404 PatientNotFound", async () => {
+			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки изоляции patientId");
 			const missingPatientId = "00000000-0000-4000-8000-000000009999";
 			const res = await app.inject({
 				method: "GET",

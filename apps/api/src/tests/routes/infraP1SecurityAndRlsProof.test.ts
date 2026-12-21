@@ -4,8 +4,8 @@ import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import { clinics, organizations, users } from "../../db/schema.js";
-import { registerCohortRoutes } from "../../routes/analytics/cohortRoutes.js";
 import { registerCuratorRoutes } from "../../routes/analytics/curatorRoutes.js";
+import { registerWarehouseAnalyticsRoutes } from "../../routes/v3b6/warehouseAnalyticsRoutes.js";
 import { registerRebookingRoutes } from "../../routes/analytics/rebookingRoutes.js";
 import { registerClinicWorkflowsRoutes } from "../../routes/clinicWorkflows.js";
 import { registerEgiszOutboxRoutes } from "../../routes/egisz/outboxRoutes.js";
@@ -140,7 +140,7 @@ describe("Infra P1 Security, routeFactories, RLS & BoundedTtlMap Proof", () => {
 		registerEgiszOutboxRoutes(app);
 		await registerClinicWorkflowsRoutes(app);
 		await registerTasksRoutes(app);
-		await registerCohortRoutes(app);
+		await registerWarehouseAnalyticsRoutes(app);
 		await registerCuratorRoutes(app);
 		await app.ready();
 	});
@@ -274,12 +274,26 @@ describe("Infra P1 Security, routeFactories, RLS & BoundedTtlMap Proof", () => {
 		});
 		assert.equal(doctorEgisz.statusCode, 200);
 
+		const bareCohortsLtv = await app.inject({
+			method: "GET",
+			url: "/api/analytics/cohorts/ltv",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+		});
+		assert.equal(bareCohortsLtv.statusCode, 401);
+
 		const regCohorts = await app.inject({
 			method: "GET",
-			url: "/api/analytics/cohorts",
+			url: "/api/analytics/cohorts/ltv",
 			headers: { [CLINIC_TOKEN_HEADER]: clinicToken, [STAFF_TOKEN_HEADER]: registrarToken },
 		});
 		assert.equal(regCohorts.statusCode, 403);
+
+		const ownerCohorts = await app.inject({
+			method: "GET",
+			url: "/api/analytics/cohorts/ltv",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken, [STAFF_TOKEN_HEADER]: ownerToken },
+		});
+		assert.equal(ownerCohorts.statusCode, 200);
 
 		const ownerCurators = await app.inject({
 			method: "GET",

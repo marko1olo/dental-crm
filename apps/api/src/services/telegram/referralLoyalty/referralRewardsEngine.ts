@@ -5,7 +5,6 @@
  * anti-self-referral validation, and /start ref_... onboarding pipeline.
  */
 
-import { rublesToKopecks } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
@@ -40,6 +39,7 @@ export async function awardBonusPoints(
 	description: string,
 	transactionType = "accrual",
 	dbClient: TenantDb | typeof db = db,
+	clientMutationId?: string | null | undefined,
 ): Promise<number> {
 	const txClient = isTenantTxClient(dbClient) ? dbClient : undefined;
 	const res = await executeBonusAccrual(
@@ -50,6 +50,7 @@ export async function awardBonusPoints(
 			description,
 			txType: transactionType,
 			expiresInDays: 180,
+			...(clientMutationId ? { clientMutationId } : {}),
 		},
 		txClient,
 	);
@@ -275,65 +276,77 @@ export async function processReferralStart(
 
 		let isNew = false;
 		if (!existingReferral) {
-			isNew = true;
-			// Создаем запись в patient_referrals в текущей транзакции withTenantWriteCtx
-			await tx.insert(patientReferrals).values({
-				organizationId,
-				referrerPatientId: referrerId,
-				refereePatientId: refereeId,
-				status: "completed",
-				qualifyingAmountKopecks: BigInt(rublesToKopecks(config.refereeWelcomeBonusRub)),
-			});
-
-			// Начисляем приветственные 1 000 ₽ другу
-			await awardBonusPoints(
-				organizationId,
-				refereeId,
-				config.refereeWelcomeBonusRub,
-				`Приветственный бонус по приглашению от ${referrerPatient.fullName}`,
-				"accrual",
-				tx,
-			);
-
-			// Начисляем кэшбэк +500 ₽ пригласившему
-			await awardBonusPoints(
-				organizationId,
-				referrerId,
-				config.referrerBonusRub,
-				`Кэшбэк за приглашение друга (${refereePatient.fullName})`,
-				"accrual",
-				tx,
-			);
-
-			// Обновляем статистику в кодах
-			await tx
-				.update(patientReferralCodes)
-				.set({
-					signupCount: sql`${patientReferralCodes.signupCount} + 1`,
-					convertedCount: sql`${patientReferralCodes.convertedCount} + 1`,
+			// Создаем запись в patient_referrals атомарно: при гонке двух /start победит только одна вставка.
+			const [insertedReferral] = await tx
+				.insert(patientReferrals)
+				.values({
+					organizationId,
+					referrerPatientId: referrerId,
+					refereePatientId: refereeId,
+					status: "completed",
+					// Оплата при /start ещё не производилась: приветственный бонус не равен сумме покупки.
+					qualifyingAmountKopecks: null,
 				})
-				.where(
-					and(
-						eq(patientReferralCodes.organizationId, organizationId),
-						eq(patientReferralCodes.patientId, referrerId),
-					),
+				.onConflictDoNothing({
+					target: [patientReferrals.organizationId, patientReferrals.refereePatientId],
+				})
+				.returning({ id: patientReferrals.id });
+
+			if (insertedReferral) {
+				isNew = true;
+
+				// Начисляем приветственные 1 000 ₽ другу
+				await awardBonusPoints(
+					organizationId,
+					refereeId,
+					config.refereeWelcomeBonusRub,
+					`Приветственный бонус по приглашению от ${referrerPatient.fullName}`,
+					"accrual",
+					tx,
+					`ref-start:${insertedReferral.id}:referee`,
 				);
 
-			const referrerFullName = referrerPatient.fullName;
-			const refereeFullName = refereePatient.fullName;
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(organizationId, {
-					type: "referral_attributed",
+				// Начисляем кэшбэк +500 ₽ пригласившему
+				await awardBonusPoints(
 					organizationId,
-					payload: {
-						referrerPatientId: referrerId,
-						referrerName: referrerFullName,
-						refereePatientId: refereeId,
-						refereeName: refereeFullName,
-						bonusAwardedRub: config.refereeWelcomeBonusRub,
-					},
+					referrerId,
+					config.referrerBonusRub,
+					`Кэшбэк за приглашение друга (${refereePatient.fullName})`,
+					"accrual",
+					tx,
+					`ref-start:${insertedReferral.id}:referrer`,
+				);
+
+				// Обновляем статистику в кодах
+				await tx
+					.update(patientReferralCodes)
+					.set({
+						signupCount: sql`${patientReferralCodes.signupCount} + 1`,
+						convertedCount: sql`${patientReferralCodes.convertedCount} + 1`,
+					})
+					.where(
+						and(
+							eq(patientReferralCodes.organizationId, organizationId),
+							eq(patientReferralCodes.patientId, referrerId),
+						),
+					);
+
+				const referrerFullName = referrerPatient.fullName;
+				const refereeFullName = refereePatient.fullName;
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(organizationId, {
+						type: "referral_attributed",
+						organizationId,
+						payload: {
+							referrerPatientId: referrerId,
+							referrerName: referrerFullName,
+							refereePatientId: refereeId,
+							refereeName: refereeFullName,
+							bonusAwardedRub: config.refereeWelcomeBonusRub,
+						},
+					});
 				});
-			});
+			}
 		}
 
 		const webAppUrl = `https://clinic.dente.pro/#/portal/tgapp?org=${encodeURIComponent(organizationId)}&patientId=${encodeURIComponent(refereeId)}`;

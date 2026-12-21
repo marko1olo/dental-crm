@@ -1,5 +1,5 @@
 /**
- * agentProactiveAndNudgeRoutes.ts — Proactive Clinical Nudges, HITL Approvals & Sentinel Analysis
+ * agentProactiveAndNudgeRoutes.ts — Proactive Clinical Nudges & HITL Approvals
  * Mandate 8b: Submodule decomposed from monolith agentRoutes.ts.
  * Zero In-Memory Leak: Persistent dismissal in PostgreSQL (doctorPreferences).
  * Zero Fake Streams: Potemkin SSE stream with empty ping loop eliminated.
@@ -52,13 +52,6 @@ const rejectProactiveBodySchema = z
 const dismissAlertBodySchema = z
 	.object({
 		alertId: z.string().trim().min(1).max(200),
-	})
-	.strict();
-
-const sentinelAnalyzeBodySchema = z
-	.object({
-		patientId: z.string().uuid().optional(),
-		mode: z.string().trim().min(1).max(64).optional(),
 	})
 	.strict();
 
@@ -696,51 +689,6 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						message: "Не удалось скрыть уведомление",
 					});
 				}
-			},
-		});
-
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/api/agent/sentinel/analyze",
-		permission: "agent.write",
-		authOptions: PROACTIVE_AUTH_OPTIONS,
-		idempotency: "optional_header",
-		execute: async ({ tx, organizationId, request, reply }) => {
-				const parsedBody = sentinelAnalyzeBodySchema.safeParse(request.body ?? {});
-				if (!parsedBody.success) {
-					return reply.code(400).send({
-						ok: false,
-						error: "ValidationError",
-						message: "Некорректные параметры анализа пациента",
-						details: parsedBody.error.format(),
-					});
-				}
-
-				const body = parsedBody.data;
-				const alerts: Array<{ id: string; severity: "critical" | "warning" | "info"; title: string; description: string }> = [];
-
-				if (body.patientId) {
-					const patientId = body.patientId;
-					try {
-						const allergyRows = await tx
-							.select({ allergen: patientDrugAllergies.allergenGroup })
-							.from(patientDrugAllergies)
-							.where(and(eq(patientDrugAllergies.patientId, patientId), eq(patientDrugAllergies.organizationId, organizationId)))
-							.limit(10);
-						if (allergyRows.length > 0) {
-							alerts.push({ id: `alert_allergy_${patientId}`, severity: "warning", title: "Аллергоанамнез пациента", description: `Зафиксированы аллергии: ${allergyRows.map((r) => r.allergen).join(", ")}` });
-						}
-					} catch (err: unknown) {
-						request.log.error({ err, patientId }, "[agentProactiveAndNudgeRoutes] Error analyzing patient in sentinel");
-						return reply.code(500).send({
-							ok: false,
-							error: "InternalServerError",
-							message: "Не удалось выполнить анализ карты пациента",
-						});
-					}
-				}
-
-				return { ok: true, data: { alerts, analyzedPatientId: body.patientId, mode: body.mode || "supervised" } };
 			},
 		});
 }
