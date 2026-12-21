@@ -5,7 +5,7 @@ import {
 	type ServicePricelistItem,
 	SPECIALTY_LABELS,
 } from "../servicePricelistPresets";
-import { formatRubles } from "@dental/shared";
+import { escapeHtml, formatRubles } from "@dental/shared";
 import { calculateTierPrice } from "./tierPricing";
 
 function renderCategoryRows(
@@ -19,18 +19,21 @@ function renderCategoryRows(
 				tier,
 				item.tierPrices?.[tier],
 			);
-			const code = item.statutoryCode || item.code804n;
-			const statutoryTitle = item.statutoryTitle || item.statutoryTitle804n;
+			const code = escapeHtml(item.statutoryCode || item.code804n);
+			const commercialTitle = escapeHtml(item.commercialTitle);
+			const statutoryTitle = escapeHtml(item.statutoryTitle || item.statutoryTitle804n);
+			const specialtyLabel = escapeHtml(SPECIALTY_LABELS[item.specialty] ?? item.specialty);
+			const priceFormatted = escapeHtml(formatRubles(price));
 			return `
 				<tr>
 					<td class="col-num">${idx + 1}</td>
 					<td class="col-code"><code>${code}</code></td>
 					<td class="col-name">
-						<div class="commercial-title">${item.commercialTitle}</div>
+						<div class="commercial-title">${commercialTitle}</div>
 						<div class="statutory-title">${statutoryTitle}</div>
 					</td>
-					<td class="col-spec">${SPECIALTY_LABELS[item.specialty] ?? item.specialty}</td>
-					<td class="col-price">${formatRubles(price)}</td>
+					<td class="col-spec">${specialtyLabel}</td>
+					<td class="col-price">${priceFormatted}</td>
 				</tr>
 			`;
 		})
@@ -56,7 +59,7 @@ export function generateCategorySectionsHtml(
 	let categorySectionsHtml = "";
 
 	for (const [category, catItems] of groupedByCategory.entries()) {
-		const categoryTitle = CATEGORY_LABELS[category] ?? category;
+		const categoryTitle = escapeHtml(CATEGORY_LABELS[category] ?? category);
 		const rowsHtml = renderCategoryRows(catItems, tier);
 
 		categorySectionsHtml += `

@@ -4,8 +4,11 @@ import type { ServiceCatalogItem } from "@dental/shared";
 import { escapeCsvCell } from "@dental/shared";
 import {
 	buildCatalogCsvFromServiceItems,
+	buildModalInitialItems,
 	exportCatalogToCsvDownload,
+	parseAndImportCsvText,
 } from "../pricesExportPrintHelpers";
+import { generatePrintablePricelistHtml } from "../../../catalog/pricelist/servicePricelistEngine";
 
 const ORIG_DOCUMENT = globalThis.document;
 const ORIG_URL_CREATE = globalThis.URL.createObjectURL;
@@ -183,5 +186,77 @@ describe("Prices Tab CSV Export — Formula Injection & RFC 4180 (H-33 Phase 2)"
 		assert.equal(createdBlobs.length, 1);
 		const text = await createdBlobs[0]!.text();
 		assert.ok(text.includes("'=CMD('evil')"), "Blob должен содержать санитайзнутую строку");
+	});
+
+	it("handles empty catalog CSV, category detection fallback, and CSV import edge cases", async () => {
+		const emptyCsv = buildCatalogCsvFromServiceItems([]);
+		assert.ok(emptyCsv.startsWith("\uFEFF"));
+		assert.equal(emptyCsv.replace(/^\uFEFF/, "").split("\r\n").length, 1);
+
+		const mapped = buildModalInitialItems([
+			makeCatalogItem({ id: "s-surg", code: "A16.07.001", category: "" as ServiceCatalogItem["category"], title: "Удаление зуба" }),
+			makeCatalogItem({ id: "s-ortho", code: "A16.07.006", category: "" as ServiceCatalogItem["category"], title: "Коронка" }),
+		]);
+		assert.equal(mapped[0]?.category, "surgery");
+		assert.equal(mapped[1]?.category, "orthopedics");
+
+		const saved: unknown[][] = [];
+		const roundtripCsv = buildCatalogCsvFromServiceItems([
+			makeCatalogItem({ id: "rt-1", code: "A16.07.002", title: 'Пломба "Композит"', basePriceRub: 5200, priceKopecks: 520_000 }),
+		]);
+		const importedCount = await parseAndImportCsvText(roundtripCsv, async (items) => {
+			saved.push([...items]);
+		});
+		assert.equal(importedCount, 1);
+		assert.equal(saved.length, 1);
+
+		await assert.rejects(
+			() => parseAndImportCsvText("", async () => {}),
+			/Файл пуст/,
+		);
+		await assert.rejects(
+			() =>
+				parseAndImportCsvText(
+					"Код услуги;Наименование;Цена\r\nA16.07.002;Тест;не_число",
+					async () => {},
+				),
+			/Некорректная цена/,
+		);
+	});
+
+	it("escapes XSS payloads and omits raw 804n codes in printable pricelist HTML", () => {
+		const xssClinic = {
+			clinicName: '<script>alert("name")</script> & "Клиника"',
+			clinicAddress: "<img src=x onerror=alert(1)> 'адрес'",
+			clinicPhone: "+7 <script>1</script>",
+			clinicLicense: 'ЛО-77 & "123"',
+			inn: "<svg onload=alert(2)>",
+			ogrn: '"1234567890123"',
+			chiefDoctorName: "<b>Иванов</b> & Co",
+			effectiveDateRu: "<01.01.2027>",
+			isConsumerCornerStand: true,
+		};
+		const items = buildModalInitialItems([
+			makeCatalogItem({
+				id: "xss-srv",
+				code: "<script>code()</script>",
+				title: '<img src=x onerror="alert(3)"> & \'Тест\'',
+			}),
+		]);
+		const html = generatePrintablePricelistHtml(xssClinic, items, "standard");
+
+		assert.equal(html.includes("<script>alert"), false);
+		assert.equal(html.includes("<script>code()"), false);
+		assert.equal(html.includes("<img src=x onerror"), false);
+		assert.equal(html.includes("<svg onload="), false);
+		assert.equal(html.includes("<b>Иванов</b>"), false);
+		assert.equal(html.toLowerCase().includes("804н"), false);
+
+		assert.ok(html.includes("&lt;script&gt;alert(&quot;name&quot;)&lt;/script&gt; &amp; &quot;Клиника&quot;"));
+		assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt; &#39;адрес&#39;"));
+		assert.ok(html.includes("&lt;svg onload=alert(2)&gt;"));
+		assert.ok(html.includes("&lt;b&gt;Иванов&lt;/b&gt; &amp; Co"));
+		assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(3)&quot;&gt; &amp; &#39;Тест&#39;"));
+		assert.ok(html.includes("&lt;01.01.2027&gt;"));
 	});
 });

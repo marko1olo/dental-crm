@@ -139,9 +139,9 @@ export function buildModalInitialItems(
 	return catalog.map((s) => {
 		const basePriceRub = extractCatalogItemPriceRub(s);
 		const code804n = (s.code || "").trim() || "A16.07.002";
-		const category =
-			toPricelistCategory(s.category) ||
-			detectCategoryFrom804nCode(code804n, s.title);
+		const category = s.category?.trim()
+			? toPricelistCategory(s.category)
+			: detectCategoryFrom804nCode(code804n, s.title);
 		const specialty = toDoctorSpecialty(s.specialty);
 		return {
 			id: s.id,

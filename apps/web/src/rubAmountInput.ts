@@ -12,7 +12,7 @@
  * (обычный и неразрывный пробел) отбрасываются. Три знака после запятой — отказ,
  * а не тихое округление: на деньгах округлять за пользователя нельзя.
  */
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatKopecksToRubles, kopecksToRubles, rublesToKopecks } from "@dental/shared/money";
 
 const kopecksMessage =
 	"сумма указывается цифрами, копейки после запятой: 1500,50";
@@ -53,8 +53,8 @@ export function rubAmountInputMissingStep(
 ): boolean {
 	if (!value) return false;
 	// Кратность считаем в копейках: остаток от деления дробных чисел неточен.
-	const kopecks = Math.round(value * 100);
-	const stepKopecks = Math.round(step * 100);
+	const kopecks = rublesToKopecks(value);
+	const stepKopecks = rublesToKopecks(step);
 	if (!stepKopecks) return false;
 	return kopecks % stepKopecks !== 0;
 }
@@ -69,7 +69,7 @@ export function toKopecks(
 
 	if (typeof value === "number") {
 		if (!Number.isFinite(value) || Math.abs(value) > MAX_SAFE_RUB) return null;
-		return Math.round(value * 100);
+		return rublesToKopecks(value);
 	}
 
 	const compact = value.replace(/[\s ]/g, "").replace(",", ".");
@@ -79,7 +79,7 @@ export function toKopecks(
 	const amountRub = Number(compact);
 	if (!Number.isFinite(amountRub) || Math.abs(amountRub) > MAX_SAFE_RUB)
 		return null;
-	return Math.round(amountRub * 100);
+	return rublesToKopecks(amountRub);
 }
 
 /** Целые копейки -> рубли */
@@ -97,8 +97,7 @@ export function rubAmountForInput(
 ): string {
 	const kopecks = toKopecks(value);
 	if (kopecks === null || kopecks <= 0) return "";
-	const rub = Math.floor(kopecksToRubles(kopecks));
-	const kop = kopecks % 100;
-	if (kop === 0) return String(rub);
-	return `${rub},${String(kop).padStart(2, "0")}`;
+	const [rub = "0", kop = "00"] = formatKopecksToRubles(kopecks).split(".");
+	if (kop === "00") return rub;
+	return `${rub},${kop}`;
 }

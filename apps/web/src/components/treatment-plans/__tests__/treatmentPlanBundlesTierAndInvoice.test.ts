@@ -73,4 +73,16 @@ describe("treatmentPlanBundlesEngine — Применение к тарифу и
 		assert.ok(invoice.items.length === 4);
 		assert.ok(invoice.invoiceNumber?.startsWith("ПАКЕТ-"));
 	});
+
+	test("createBundleInvoiceExport поддерживает дробную скидку 19.99% без ошибки базисных пунктов", () => {
+		const invoice = createBundleInvoiceExport("caries_turnkey", {
+			toothNumber: 16,
+			discountPercent: 19.99,
+		});
+		// 7500 руб = 750_000 коп; 19.99% = 1999 б.п. -> скидка 149925 коп (1499.25 ₽ -> round 1499), нетто 600075 коп (6000.75 ₽ -> round 6001)
+		assert.equal(invoice.grossTotalRub, 7500);
+		assert.equal(invoice.discountRub, 1499);
+		assert.equal(invoice.netTotalKopecks, 600075);
+		assert.equal(invoice.netTotalRub, 6001);
+	});
 });

@@ -1,4 +1,13 @@
-import { type Kopecks, parseKopecks, percentageOfKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	type Kopecks,
+	basisPointsFromPercent,
+	kopecksToRubles,
+	multiplyKopecks,
+	multiplyKopecksFractional,
+	parseKopecks,
+	percentageOfKopecks,
+	toExactKopecks,
+} from "@dental/shared/money";
 
 export interface ItemPricingCalculationResult {
 	readonly unitPriceKopecks: Kopecks;
@@ -19,14 +28,19 @@ export function calculateItemPricing(
 	const unitPriceKopecks = parseKopecks(rawPriceRub);
 	const discountKopecksPerUnit =
 		validDiscountPct > 0
-			? percentageOfKopecks(unitPriceKopecks, validDiscountPct * 100)
-			: (0 as Kopecks);
-	const finalUnitPriceKopecks = Math.max(
+			? percentageOfKopecks(unitPriceKopecks, basisPointsFromPercent(validDiscountPct))
+			: toExactKopecks(0);
+	const finalUnitPriceKopecks = toExactKopecks(Math.max(
 		0,
 		unitPriceKopecks - discountKopecksPerUnit,
-	) as Kopecks;
-	const totalKopecks = (finalUnitPriceKopecks * quantity) as Kopecks;
-	const totalDiscountKopecks = (discountKopecksPerUnit * quantity) as Kopecks;
+	));
+	const safeQty = Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+	const totalKopecks = Number.isInteger(safeQty)
+		? multiplyKopecks(finalUnitPriceKopecks, safeQty)
+		: multiplyKopecksFractional(finalUnitPriceKopecks, safeQty);
+	const totalDiscountKopecks = Number.isInteger(safeQty)
+		? multiplyKopecks(discountKopecksPerUnit, safeQty)
+		: multiplyKopecksFractional(discountKopecksPerUnit, safeQty);
 
 	const unitPriceRub = Math.round(kopecksToRubles(unitPriceKopecks));
 	const totalPriceRub = Math.round(kopecksToRubles(totalKopecks));

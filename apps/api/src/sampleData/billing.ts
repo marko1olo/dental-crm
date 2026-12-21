@@ -17,6 +17,11 @@ import {
 	type Visit,
 	normalizePaymentMethod,
 } from "@dental/shared";
+import {
+	kopecksToRubles,
+	multiplyKopecksFractional,
+	rublesToKopecks,
+} from "@dental/shared/money";
 import type { DomainState } from "./types.js";
 import {
 	buildVisitLedger,
@@ -72,13 +77,16 @@ let uiPreferences: UiPreferences | null = null;
 
 
 function roundToKopecks(value: number): number {
-	return Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
+	return Number.isFinite(value) ? kopecksToRubles(rublesToKopecks(value)) : 0;
 }
 
-function treatmentLineTotal(item: TreatmentPlanItem): number {
+function treatmentLineTotalKopecks(item: TreatmentPlanItem): number {
 	return Math.max(
 		0,
-		roundToKopecks(item.unitPriceRub * item.quantity - item.discountRub),
+		multiplyKopecksFractional(
+			rublesToKopecks(item.unitPriceRub),
+			Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 0,
+		) - rublesToKopecks(item.discountRub),
 	);
 }
 
@@ -86,22 +94,22 @@ export function buildBillingSummary(
 	state: DomainState = inMemoryDomainState,
 ): BillingSummary {
 	const { treatmentPlanItems, payments, documents } = state;
-	let totalPlannedRub = 0;
-	let totalDiscountRub = 0;
-	let taxDeductionEligibleRub = 0;
+	let totalPlannedKop = 0;
+	let totalDiscountKop = 0;
+	let taxDeductionEligibleKop = 0;
 	let openTreatmentItems = 0;
 
 	for (let i = 0; i < treatmentPlanItems.length; i++) {
 		const item = treatmentPlanItems[i];
 		if (!item || item.status === "cancelled") continue;
 
-		const lineTotal = treatmentLineTotal(item);
-		totalPlannedRub += lineTotal;
-		totalDiscountRub += item.discountRub;
+		const lineTotalKop = treatmentLineTotalKopecks(item);
+		totalPlannedKop += lineTotalKop;
+		totalDiscountKop += rublesToKopecks(item.discountRub);
 
 		const service = getServiceCatalogItem(item.serviceId, state);
 		if (service?.taxDeductible) {
-			taxDeductionEligibleRub += lineTotal;
+			taxDeductionEligibleKop += lineTotalKop;
 		}
 
 		if (item.status !== "completed") {
@@ -109,43 +117,43 @@ export function buildBillingSummary(
 		}
 	}
 
-	let totalPaidRub = 0;
+	let totalPaidKop = 0;
 	const paidDocumentIds = new Set<string>();
 	for (let i = 0; i < payments.length; i++) {
 		const payment = payments[i];
 		if (!payment) continue;
 
 		if (payment.status === "paid") {
-			totalPaidRub += payment.amountRub;
+			totalPaidKop += rublesToKopecks(payment.amountRub);
 			if (payment.documentId) {
 				paidDocumentIds.add(payment.documentId);
 			}
 		}
 	}
 
-	let draftDocumentAmountRub = 0;
+	let draftDocumentAmountKop = 0;
 	let unpaidDocuments = 0;
 	for (let i = 0; i < documents.length; i++) {
 		const document = documents[i];
 		if (!document) continue;
 
 		if (document.status === "draft") {
-			const amount = document.totalAmountRub ?? 0;
-			draftDocumentAmountRub += amount;
+			const amountKop = rublesToKopecks(document.totalAmountRub ?? 0);
+			draftDocumentAmountKop += amountKop;
 
-			if (amount > 0 && !paidDocumentIds.has(document.id)) {
+			if (amountKop > 0 && !paidDocumentIds.has(document.id)) {
 				unpaidDocuments += 1;
 			}
 		}
 	}
 
 	return {
-		totalPlannedRub: roundToKopecks(totalPlannedRub),
-		totalDiscountRub: roundToKopecks(totalDiscountRub),
-		totalPaidRub: roundToKopecks(totalPaidRub),
-		totalDueRub: Math.max(0, roundToKopecks(totalPlannedRub - totalPaidRub)),
-		taxDeductionEligibleRub: roundToKopecks(taxDeductionEligibleRub),
-		draftDocumentAmountRub: roundToKopecks(draftDocumentAmountRub),
+		totalPlannedRub: roundToKopecks(kopecksToRubles(totalPlannedKop)),
+		totalDiscountRub: roundToKopecks(kopecksToRubles(totalDiscountKop)),
+		totalPaidRub: roundToKopecks(kopecksToRubles(totalPaidKop)),
+		totalDueRub: Math.max(0, roundToKopecks(kopecksToRubles(totalPlannedKop - totalPaidKop))),
+		taxDeductionEligibleRub: roundToKopecks(kopecksToRubles(taxDeductionEligibleKop)),
+		draftDocumentAmountRub: roundToKopecks(kopecksToRubles(draftDocumentAmountKop)),
 		openTreatmentItems,
 		unpaidDocuments,
 	};

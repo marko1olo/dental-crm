@@ -1,5 +1,10 @@
 import React from "react";
-import { kopecksToRubles, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	percentageOfKopecks,
+	rublesToKopecks,
+} from "@dental/shared/money";
 import { AlertCircle, Check } from "lucide-react";
 import { DenteButton } from "../../../ui";
 import type { RefundServiceItem } from "./types";
@@ -42,7 +47,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 					{rawServices.map((srv) => {
 						const isSelected = selectedItemIds.has(srv.id);
 						const netBaseKop = rublesToKopecks(Math.max(0, srv.priceRub - (srv.materialCostRub || 0)));
-						const commissionBasisPoints = Math.max(0, Math.round((srv.commissionPct ?? doctorCommissionPct) * 100));
+						const commissionBasisPoints = basisPointsFromPercent(srv.commissionPct ?? doctorCommissionPct);
 						const itemClawback = Math.round(
 							kopecksToRubles(percentageOfKopecks(netBaseKop, commissionBasisPoints)),
 						);

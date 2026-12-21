@@ -1,9 +1,11 @@
+import { calculateStaged304030Schedule } from "@dental/shared";
 import {
 	type Kopecks,
-	calculateStaged304030Schedule,
+	basisPointsFromPercent,
 	kopecksToRubles,
 	percentageOfKopecks,
-} from "@dental/shared";
+	toExactKopecks,
+} from "@dental/shared/money";
 import { safeKopecks } from "./pricingFormatters";
 
 export interface StagedPaymentBreakdownKopecks {
@@ -26,19 +28,19 @@ export function calculateStagedPaymentScheduleKopecks(
 ): StagedPaymentBreakdownKopecks {
 	if (!Number.isInteger(totalKopecks) || totalKopecks <= 0) {
 		return {
-			totalKopecks: 0 as Kopecks,
-			stage1Kopecks: 0 as Kopecks,
-			stage2Kopecks: 0 as Kopecks,
-			stage3Kopecks: 0 as Kopecks,
+			totalKopecks: toExactKopecks(0),
+			stage1Kopecks: toExactKopecks(0),
+			stage2Kopecks: toExactKopecks(0),
+			stage3Kopecks: toExactKopecks(0),
 			stage1Rub: 0,
 			stage2Rub: 0,
 			stage3Rub: 0,
 		};
 	}
 
-	const stage1Kopecks = percentageOfKopecks(totalKopecks, Math.round(ratios[0] * 100));
-	const stage2Kopecks = percentageOfKopecks(totalKopecks, Math.round(ratios[1] * 100));
-	const stage3Kopecks = Math.max(0, totalKopecks - stage1Kopecks - stage2Kopecks) as Kopecks;
+	const stage1Kopecks = percentageOfKopecks(totalKopecks, basisPointsFromPercent(ratios[0]));
+	const stage2Kopecks = percentageOfKopecks(totalKopecks, basisPointsFromPercent(ratios[1]));
+	const stage3Kopecks = toExactKopecks(Math.max(0, totalKopecks - stage1Kopecks - stage2Kopecks));
 
 	return {
 		totalKopecks,
@@ -78,16 +80,16 @@ export function calculatePrepaymentDiscountKopecks(
 	discountPercent: number = 5,
 	isKopecks: boolean = true,
 ): PrepaymentDiscountCalculation {
-	const rawKopecks = Math.max(
+	const rawKopecks = toExactKopecks(Math.max(
 		0,
 		isKopecks
 			? Math.round(Number(totalKopecksOrRub) || 0)
 			: (safeKopecks(totalKopecksOrRub, { allowEmptyAsZero: true }) ?? 0),
-	) as Kopecks;
+	));
 
 	const safePct = Math.max(0, Math.min(100, Number.isFinite(discountPercent) ? discountPercent : 5));
-	const discountKopecks = percentageOfKopecks(rawKopecks, Math.round(safePct * 100));
-	const finalPriceKopecks = Math.max(0, rawKopecks - discountKopecks) as Kopecks;
+	const discountKopecks = percentageOfKopecks(rawKopecks, basisPointsFromPercent(safePct));
+	const finalPriceKopecks = toExactKopecks(Math.max(0, rawKopecks - discountKopecks));
 
 	return {
 		totalKopecks: rawKopecks,

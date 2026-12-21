@@ -26,7 +26,12 @@ import {
 	FileText,
 	Presentation,
 } from "lucide-react";
-import { rublesToKopecks, kopecksToRubles, type Synthesize3TierPlanResponse } from "@dental/shared";
+import type { Synthesize3TierPlanResponse } from "@dental/shared";
+import {
+	calculatePercentDiscountKopecks,
+	kopecksToRubles,
+	rublesToKopecks,
+} from "@dental/shared/money";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import type { AnyTreatmentPlanItem } from "../plansList/treatmentPlansListTypes";
@@ -213,7 +218,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 			}
 			const rawKopecks = Number(activeSynthVariant.totalKopecks);
 			const clamped = Math.min(100, Math.max(0, doctorDiscountPercent));
-			const afterDiscountKopecks = Math.max(0, Math.round(rawKopecks * (1 - clamped / 100)));
+			const discountKopecks = calculatePercentDiscountKopecks(rawKopecks, clamped);
+			const afterDiscountKopecks = Math.max(0, rawKopecks - discountKopecks);
 			return kopecksToRubles(afterDiscountKopecks);
 		}, [activeSynthVariant, discountedTotalRub, doctorDiscountPercent]);
 

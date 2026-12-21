@@ -4,6 +4,7 @@ import {
 	documentKindSchema,
 	publicGeneratedDocumentSchema,
 } from "@dental/shared";
+import { kopecksToRubles } from "@dental/shared/money";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -224,7 +225,7 @@ export async function registerQuery(app: FastifyInstance) {
 					status: record.status,
 					title: record.title,
 					totalAmountRub:
-						record.totalAmountKopecks != null ? Number(record.totalAmountKopecks) / 100 : null,
+						record.totalAmountKopecks != null ? kopecksToRubles(record.totalAmountKopecks) : null,
 					taxYear: record.taxYear,
 					taxPayerInn: record.taxPayerInn,
 					signatureAttestation: record.signatureAttestation,

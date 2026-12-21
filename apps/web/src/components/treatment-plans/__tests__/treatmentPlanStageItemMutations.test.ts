@@ -100,4 +100,23 @@ describe("treatmentPlanStageMutations — Items & Prices", () => {
 		assert.equal(item.priceRub, 10000);
 		assert.equal(item.requiresManualPricing, false);
 	});
+
+	it("5. Applies fractional 19.99% discount in quantity and price mutations without float error", () => {
+		const initialStages = addItemToPlanStages([], 1, {
+			id: "item_frac_pct",
+			code804n: "A16.07.002",
+			name: "Реставрация зуба",
+			unitPriceRub: 10000,
+			quantity: 1,
+		});
+
+		const updatedQty = updateItemQuantityInStages(initialStages, "item_frac_pct", 2, 19.99);
+		assert.equal(updatedQty[0]!.items[0]!.discountRub, 3998);
+		assert.equal(updatedQty[0]!.items[0]!.priceRub, 16002);
+		assert.equal(updatedQty[0]!.totalKopecks, 1600200);
+
+		const updatedPrice = updateItemPriceInStages(initialStages, "item_frac_pct", 10000, 19.99);
+		assert.equal(updatedPrice[0]!.items[0]!.discountRub, 1999);
+		assert.equal(updatedPrice[0]!.items[0]!.priceRub, 8001);
+	});
 });

@@ -4,6 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	clearPendingCheckoutStorage,
+	parsePendingInvoicesPayload,
 	resolveEffectiveBillingSummary,
 	resolveEffectivePatient,
 } from "../useFinanceView.js";
@@ -113,5 +114,41 @@ describe("RED TEAM INQUISITION: Finance POS & Pending Checkout Data Continuity",
 		);
 		assert.ok(html.includes("min-h-[44px]"));
 		assert.ok(html.includes("env(safe-area-inset-bottom)"));
+	});
+
+	it("5. parsePendingInvoicesPayload safely validates API envelopes and rejects malformed entries", () => {
+		const validInv = {
+			id: "inv-1",
+			patientId: "pat-1",
+			patientName: "Иванов Иван",
+			visitId: null,
+			invoiceNumber: "СЧ-2026-0001",
+			totalAmountRub: 4500,
+		};
+
+		assert.deepEqual(parsePendingInvoicesPayload({ success: true, invoices: [validInv], count: 1 }), [validInv]);
+		assert.deepEqual(parsePendingInvoicesPayload({ data: { invoices: [validInv] } }), [validInv]);
+		assert.deepEqual(parsePendingInvoicesPayload({ data: [validInv] }), [validInv]);
+		assert.deepEqual(parsePendingInvoicesPayload({ data: null, invoices: [validInv] }), [validInv]);
+
+		const mixed = parsePendingInvoicesPayload({
+			invoices: [
+				validInv,
+				null,
+				{ id: "", patientId: "pat-2", totalAmountRub: 100 },
+				{ id: "inv-bad-pat", patientId: 123, totalAmountRub: 100 },
+				{ id: "inv-nan", patientId: "pat-2", totalAmountRub: Number.NaN },
+				{ id: "inv-inf", patientId: "pat-2", totalAmountRub: Number.POSITIVE_INFINITY },
+				{ id: "inv-str-sum", patientId: "pat-2", totalAmountRub: "4500" },
+				{ id: "inv-bad-visit", patientId: "pat-2", totalAmountRub: 100, visitId: 42 },
+				{ id: "inv-bad-num", patientId: "pat-2", totalAmountRub: 100, invoiceNumber: 77 },
+			],
+		});
+		assert.deepEqual(mixed, [validInv]);
+
+		assert.deepEqual(parsePendingInvoicesPayload(null), []);
+		assert.deepEqual(parsePendingInvoicesPayload("invalid"), []);
+		assert.deepEqual(parsePendingInvoicesPayload(42), []);
+		assert.deepEqual(parsePendingInvoicesPayload({}), []);
 	});
 });

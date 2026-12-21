@@ -2,7 +2,9 @@ import assert from "node:assert";
 import test from "node:test";
 import {
 	normalizeRubAmountInput,
+	rubAmountForInput,
 	rubAmountInputMissingStep,
+	toKopecks,
 	validateRubAmountInput,
 } from "../rubAmountInput.js";
 
@@ -97,4 +99,21 @@ test("rubAmountInputMissingStep", () => {
 	assert.strictEqual(rubAmountInputMissingStep(1500.5, 0.5), false);
 	assert.strictEqual(rubAmountInputMissingStep(1500.5, 0.01), false);
 	assert.strictEqual(rubAmountInputMissingStep(1500.55, 0.1), true);
+	assert.strictEqual(rubAmountInputMissingStep(19.99, 0.01), false);
+});
+
+test("toKopecks и rubAmountForInput: 19.99, ноль, отрицательный возврат, крупные суммы", () => {
+	assert.strictEqual(toKopecks(19.99), 1999);
+	assert.strictEqual(toKopecks("19,99"), 1999);
+	assert.strictEqual(toKopecks("0"), 0);
+	assert.strictEqual(toKopecks("-19,99"), -1999);
+	assert.strictEqual(toKopecks(-100.5), -10050);
+	assert.strictEqual(toKopecks("50 000 000,00"), 5_000_000_000);
+	assert.strictEqual(toKopecks("90071992547409,92"), null);
+
+	assert.strictEqual(rubAmountForInput(19.99), "19,99");
+	assert.strictEqual(rubAmountForInput(0), "");
+	assert.strictEqual(rubAmountForInput(-19.99), "");
+	assert.strictEqual(rubAmountForInput(50_000_000), "50000000");
+	assert.strictEqual(rubAmountForInput(50_000_000.05), "50000000,05");
 });

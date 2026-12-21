@@ -1,4 +1,12 @@
-import { parseKopecks, percentageOfKopecks, kopecksToRubles, type Kopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	multiplyKopecksFractional,
+	parseKopecks,
+	percentageOfKopecks,
+	sumKopecks,
+	toExactKopecks,
+} from "@dental/shared/money";
 import type { CatalogServiceLookupItem } from "../treatmentPlanStagesEngine";
 import type { TreatmentPlanItem, TreatmentPlanStage, TreatmentPlanTierId } from "../types";
 import { buildBoneAugmentationItems } from "./boneAugmentationBuilder";
@@ -58,15 +66,27 @@ export function assembleTierStages(
 
 	function makeStage(stageNum: number, stageTitle: string, subtitleText: string, goal: string, stageKind: "stage_1_therapy" | "stage_2_surgery" | "stage_3_orthopedics", items: TreatmentPlanItem[]): TreatmentPlanStage {
 		const itemsWithDisc = items.map((it) => {
-			const lineKopecks = parseKopecks(it.priceRub * it.quantity);
+			const lineKopecks = multiplyKopecksFractional(
+				parseKopecks(it.priceRub),
+				Number.isFinite(it.quantity) && it.quantity > 0 ? it.quantity : 0,
+			);
 			const discKopecks =
 				validDiscountPct > 0
-					? percentageOfKopecks(lineKopecks, validDiscountPct * 100)
-					: (0 as Kopecks);
+					? percentageOfKopecks(lineKopecks, basisPointsFromPercent(validDiscountPct))
+					: toExactKopecks(0);
 			const discountRub = Math.round(kopecksToRubles(discKopecks));
 			return { ...it, discountRub };
 		});
-		const totalRub = itemsWithDisc.reduce((acc, it) => acc + (it.priceRub * it.quantity - it.discountRub), 0);
+		const totalKopecks = sumKopecks(
+			itemsWithDisc.map((it) => {
+				const lineKop = multiplyKopecksFractional(
+					parseKopecks(it.priceRub),
+					Number.isFinite(it.quantity) && it.quantity > 0 ? it.quantity : 0,
+				);
+				return toExactKopecks(Math.max(0, lineKop - parseKopecks(it.discountRub)));
+			}),
+		);
+		const totalRub = kopecksToRubles(totalKopecks);
 		return {
 			stageNumber: stageNum,
 			stageKind,
@@ -75,7 +95,7 @@ export function assembleTierStages(
 			clinicalGoal: goal,
 			items: itemsWithDisc,
 			totalRub,
-			totalKopecks: parseKopecks(totalRub),
+			totalKopecks,
 			estimatedVisits: Math.max(1, Math.ceil(items.length / 2)),
 			estimatedWeeks: stageNum === 3 ? 16 : stageNum === 4 ? 4 : 2,
 			serviceCatalogCodes: Array.from(new Set(items.map((i) => i.code804n))),

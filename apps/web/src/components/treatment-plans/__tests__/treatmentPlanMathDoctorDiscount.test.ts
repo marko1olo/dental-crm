@@ -72,4 +72,34 @@ describe("treatmentPlanMath — Скидки врача и гарантия (М�
 		const excessive = applyDoctorDiscountToStages(sampleStages, 150);
 		assert.equal(excessive[0]?.totalRub, 0);
 	});
+
+	it("applies fractional 19.99% discount without basis-points float crash", () => {
+		const discounted = applyDoctorDiscountToStages(sampleStages, 19.99);
+		// 10000 руб = 1_000_000 коп; 19.99% = 1999 б.п. -> скидка 199900 коп (1999 руб), итог 8001 руб
+		assert.equal(discounted[0]?.items[0]?.discountRub, 1999);
+		assert.equal(discounted[0]?.items[0]?.priceRub, 8001);
+		assert.equal(discounted[0]?.totalKopecks, 1600200 as Kopecks);
+		assert.equal(discounted[0]?.totalRub, 16002);
+	});
+
+	it("handles large sums above 2^31 kopecks accurately", () => {
+		const largeStages: TreatmentPlanStage[] = [
+			{
+				...sampleStages[0]!,
+				totalRub: 30_000_000,
+				totalKopecks: 3_000_000_000 as Kopecks,
+				items: [
+					{
+						...sampleStages[0]!.items[0]!,
+						unitPriceRub: 30_000_000,
+						priceRub: 30_000_000,
+					},
+				],
+			},
+		];
+		const discounted = applyDoctorDiscountToStages(largeStages, 19.99);
+		assert.equal(discounted[0]?.items[0]?.discountRub, 5_997_000);
+		assert.equal(discounted[0]?.totalKopecks, 2_400_300_000 as Kopecks);
+		assert.equal(discounted[0]?.totalRub, 24_003_000);
+	});
 });

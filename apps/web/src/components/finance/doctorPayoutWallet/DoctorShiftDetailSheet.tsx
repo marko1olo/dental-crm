@@ -3,7 +3,13 @@
  */
 
 import React from "react";
-import { kopecksToRubles, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	multiplyKopecksFractional,
+	percentageOfKopecks,
+	rublesToKopecks,
+} from "@dental/shared/money";
 import { Package, X } from "lucide-react";
 import { DenteButton, DenteMoney } from "../../ui";
 import type { DoctorPayoutRow, ShiftSummaryItem } from "./types.js";
@@ -65,7 +71,7 @@ export function DoctorShiftDetailSheet({
 
 				<div className="doctor-wallet-sheet-scroll">
 					{activeShift.visits.map((v) => {
-						const commBasisPoints = Math.round((currentDoctor.commissionPct ?? 0) * 100);
+						const commBasisPoints = basisPointsFromPercent(currentDoctor.commissionPct ?? 0);
 						const visitMatRub =
 							v.materialsCostRub ??
 							(Array.isArray(v.materials)
@@ -115,7 +121,13 @@ export function DoctorShiftDetailSheet({
 											<span>{srv.title}</span>
 										</div>
 										<span className="doctor-wallet-service-price">
-											<DenteMoney kopecks={rublesToKopecks(srv.priceRub * srv.quantity)} size="xs" />
+											<DenteMoney
+												kopecks={multiplyKopecksFractional(
+													rublesToKopecks(srv.priceRub),
+													Number.isFinite(srv.quantity) && srv.quantity > 0 ? srv.quantity : 0,
+												)}
+												size="xs"
+											/>
 										</span>
 									</div>
 								))}

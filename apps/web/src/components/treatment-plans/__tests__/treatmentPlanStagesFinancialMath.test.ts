@@ -50,6 +50,12 @@ describe("treatmentPlanStagesEngine: Exact Kopeck Financial Calculations", () =>
 		assert.equal(result.discountKopecks, parseKopecks(10000));
 		assert.equal(result.appliedBonusRub, 20000);
 		assert.equal(result.netPayableRub, 70000);
+
+		// Краевой случай 19.99% (19.99 * 100 = 1998.9999999999998) и крупная сумма > 2^31 копеек
+		const largeGrossKop = parseKopecks(30_000_000);
+		const fracResult = calculateLoyaltyBonusDeduction(largeGrossKop, 19.99, 0, 0);
+		assert.equal(fracResult.discountKopecks, parseKopecks(5_997_000));
+		assert.equal(fracResult.netPayableKopecks, parseKopecks(24_003_000));
 	});
 });
 

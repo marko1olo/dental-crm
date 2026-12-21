@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import {
 	PRICE_TIER_LABELS,
 	type PriceTierKind,
@@ -16,13 +17,22 @@ export function generatePrintablePricelistHtml(
 	tier: PriceTierKind = "standard",
 ): string {
 	const categorySectionsHtml = generateCategorySectionsHtml(items, tier);
+	const safeClinicName = escapeHtml(clinicInfo.clinicName);
+	const safeClinicAddress = escapeHtml(clinicInfo.clinicAddress);
+	const safeClinicPhone = escapeHtml(clinicInfo.clinicPhone);
+	const safeClinicLicense = escapeHtml(clinicInfo.clinicLicense);
+	const safeInn = escapeHtml(clinicInfo.inn);
+	const safeOgrn = escapeHtml(clinicInfo.ogrn);
+	const safeChiefDoctorName = escapeHtml(clinicInfo.chiefDoctorName);
+	const safeEffectiveDateRu = escapeHtml(clinicInfo.effectiveDateRu);
+	const safeTierLabel = escapeHtml(PRICE_TIER_LABELS[tier]);
 
 	return `
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Прейскурант стоматологических услуг — ${clinicInfo.clinicName}</title>
+	<title>Прейскурант стоматологических услуг — ${safeClinicName}</title>
 	<style>
 		${PRICELIST_PRINT_CSS}
 	</style>
@@ -30,17 +40,17 @@ export function generatePrintablePricelistHtml(
 <body>
 	<div class="header">
 		<div class="clinic-info">
-			<h1>${clinicInfo.clinicName}</h1>
+			<h1>${safeClinicName}</h1>
 			<div class="clinic-details">
-				<div>${clinicInfo.clinicAddress}${clinicInfo.clinicPhone ? ` · Тел: ${clinicInfo.clinicPhone}` : ""}</div>
-				<div>Лицензия на осуществление медицинской деятельности: ${clinicInfo.clinicLicense}</div>
-				${clinicInfo.inn || clinicInfo.ogrn ? `<div>${clinicInfo.inn ? `ИНН: ${clinicInfo.inn}` : ""}${clinicInfo.inn && clinicInfo.ogrn ? " · " : ""}${clinicInfo.ogrn ? `ОГРН: ${clinicInfo.ogrn}` : ""}</div>` : ""}
+				<div>${safeClinicAddress}${clinicInfo.clinicPhone ? ` · Тел: ${safeClinicPhone}` : ""}</div>
+				<div>Лицензия на осуществление медицинской деятельности: ${safeClinicLicense}</div>
+				${clinicInfo.inn || clinicInfo.ogrn ? `<div>${clinicInfo.inn ? `ИНН: ${safeInn}` : ""}${clinicInfo.inn && clinicInfo.ogrn ? " · " : ""}${clinicInfo.ogrn ? `ОГРН: ${safeOgrn}` : ""}</div>` : ""}
 			</div>
 		</div>
 		<div class="approval-block">
 			<div class="title">УТВЕРЖДАЮ:</div>
 			<div>Главный врач</div>
-			<div>${clinicInfo.chiefDoctorName}</div>
+			<div>${safeChiefDoctorName}</div>
 			<div>«___» ____________ 2026 г.</div>
 		</div>
 	</div>
@@ -49,7 +59,7 @@ export function generatePrintablePricelistHtml(
 		${clinicInfo.isConsumerCornerStand ? '<div style="font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #0284c7; margin-bottom: 2px;">Информационный стенд «Уголок потребителя»</div>' : ""}
 		<h2>ПРЕЙСКУРАНТ СТОМАТОЛОГИЧЕСКИХ УСЛУГ КЛИНИКИ</h2>
 		<div class="sub">
-			Введен в действие с ${clinicInfo.effectiveDateRu} г. (${PRICE_TIER_LABELS[tier]})
+			Введен в действие с ${safeEffectiveDateRu} г. (${safeTierLabel})
 			· Прейскурант стоматологических услуг клиники
 		</div>
 	</div>
@@ -68,7 +78,7 @@ export function generatePrintablePricelistHtml(
 
 	<div class="signatures">
 		<div>
-			<div>Генеральный директор / Главный врач: ____________________ / ${clinicInfo.chiefDoctorName}</div>
+			<div>Генеральный директор / Главный врач: ____________________ / ${safeChiefDoctorName}</div>
 			<div class="sign-line">подпись, М.П.</div>
 		</div>
 		<div>

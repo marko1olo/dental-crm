@@ -1,9 +1,11 @@
 import {
 	type Kopecks,
+	basisPointsFromPercent,
 	parseKopecks,
 	percentageOfKopecks,
 	kopecksToRubles,
-} from "@dental/shared";
+	toExactKopecks,
+} from "@dental/shared/money";
 import type { LoyaltyBonusDeduction } from "../types";
 
 export type LoyaltyBonusCalculationResult = LoyaltyBonusDeduction;
@@ -20,27 +22,27 @@ export function calculateLoyaltyBonusDeduction(
 	const validDiscountPct = Math.max(0, Math.min(100, discountPercent));
 	const discountKopecks =
 		validDiscountPct > 0
-			? percentageOfKopecks(grossKopecks, validDiscountPct * 100)
-			: (0 as Kopecks);
+			? percentageOfKopecks(grossKopecks, basisPointsFromPercent(validDiscountPct))
+			: toExactKopecks(0);
 
-	const afterDiscountKopecks = Math.max(0, grossKopecks - discountKopecks) as Kopecks;
-	const availableBalanceKopecks = Math.max(0, parseKopecks(availablePatientBalanceRub)) as Kopecks;
-	const requestedBonusKopecks = Math.max(0, parseKopecks(requestedBonusToSpendRub)) as Kopecks;
+	const afterDiscountKopecks = toExactKopecks(Math.max(0, grossKopecks - discountKopecks));
+	const availableBalanceKopecks = toExactKopecks(Math.max(0, parseKopecks(availablePatientBalanceRub)));
+	const requestedBonusKopecks = toExactKopecks(Math.max(0, parseKopecks(requestedBonusToSpendRub)));
 
-	const maxSpendableBonusKopecks = Math.min(
+	const maxSpendableBonusKopecks = toExactKopecks(Math.min(
 		availableBalanceKopecks,
 		afterDiscountKopecks,
-	) as Kopecks;
-	const appliedBonusKopecks = Math.min(
+	));
+	const appliedBonusKopecks = toExactKopecks(Math.min(
 		requestedBonusKopecks,
 		maxSpendableBonusKopecks,
-	) as Kopecks;
+	));
 	const appliedBonusRub = Math.floor(kopecksToRubles(appliedBonusKopecks));
 
-	const netPayableKopecks = Math.max(
+	const netPayableKopecks = toExactKopecks(Math.max(
 		0,
 		afterDiscountKopecks - appliedBonusKopecks,
-	) as Kopecks;
+	));
 	const netPayableRub = Math.round(kopecksToRubles(netPayableKopecks));
 
 	return {

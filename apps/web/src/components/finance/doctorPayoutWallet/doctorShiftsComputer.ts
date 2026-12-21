@@ -5,7 +5,13 @@
 
 import type { DoctorPayoutRow, DoctorPayoutVisit, ShiftSummaryItem } from "./types.js";
 import { formatShiftDate } from "./types.js";
-import { rublesToKopecks, kopecksToRubles, percentageOfKopecks, toExactKopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	percentageOfKopecks,
+	rublesToKopecks,
+	toExactKopecks,
+} from "@dental/shared/money";
 
 export function computeDoctorShifts(
 	currentDoctor: DoctorPayoutRow | null,
@@ -23,7 +29,7 @@ export function computeDoctorShifts(
 	}
 
 	const sortedDates = Array.from(map.keys()).sort((a, b) => b.localeCompare(a));
-	const commissionBasisPoints = Math.round((currentDoctor.commissionPct ?? 0) * 100);
+	const commissionBasisPoints = basisPointsFromPercent(currentDoctor.commissionPct ?? 0);
 	const labOrdersList = currentDoctor.labOrders ?? [];
 
 	return sortedDates.map((dateStr) => {

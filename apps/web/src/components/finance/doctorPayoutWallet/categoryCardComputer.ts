@@ -4,7 +4,13 @@
  */
 
 import type { DoctorPayoutRow, CategoryCardItem } from "./types.js";
-import { rublesToKopecks, kopecksToRubles, percentageOfKopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	multiplyKopecksFractional,
+	percentageOfKopecks,
+	rublesToKopecks,
+} from "@dental/shared/money";
 
 export function mapRoleToSpecialtyId(role: string): string {
 	const r = role.toLowerCase().trim();
@@ -103,14 +109,14 @@ export function classifyWalletServiceCategory(
 export function computeCategoryCards(currentDoctor: DoctorPayoutRow | null): readonly CategoryCardItem[] {
 	if (!currentDoctor) return [];
 	const specialtyId = mapRoleToSpecialtyId(currentDoctor.role);
-	const commBasisPoints = Math.round((currentDoctor.commissionPct ?? 0) * 100);
+	const commBasisPoints = basisPointsFromPercent(currentDoctor.commissionPct ?? 0);
 
-	const catSums: Record<string, { gross: number; earned: number; count: number; name: string; icon: CategoryCardItem["iconType"] }> = {
-		therapy: { gross: 0, earned: 0, count: 0, name: "Терапия", icon: "therapy" },
-		orthopedics: { gross: 0, earned: 0, count: 0, name: "Ортопедия", icon: "ortho" },
-		surgery: { gross: 0, earned: 0, count: 0, name: "Хирургия", icon: "surgery" },
-		orthodontics: { gross: 0, earned: 0, count: 0, name: "Ортодонтия", icon: "orthodontics" },
-		hygiene: { gross: 0, earned: 0, count: 0, name: "Профгигиена", icon: "hygiene" },
+	const catSums: Record<string, { grossKop: number; earnedKop: number; count: number; name: string; icon: CategoryCardItem["iconType"] }> = {
+		therapy: { grossKop: 0, earnedKop: 0, count: 0, name: "Терапия", icon: "therapy" },
+		orthopedics: { grossKop: 0, earnedKop: 0, count: 0, name: "Ортопедия", icon: "ortho" },
+		surgery: { grossKop: 0, earnedKop: 0, count: 0, name: "Хирургия", icon: "surgery" },
+		orthodontics: { grossKop: 0, earnedKop: 0, count: 0, name: "Ортодонтия", icon: "orthodontics" },
+		hygiene: { grossKop: 0, earnedKop: 0, count: 0, name: "Профгигиена", icon: "hygiene" },
 	};
 
 	if (currentDoctor.visits) {
@@ -119,20 +125,22 @@ export function computeCategoryCards(currentDoctor: DoctorPayoutRow | null): rea
 				const c = classifyWalletServiceCategory("Стоматологические услуги", specialtyId);
 				const bucket = c === "retail_hygiene" ? "hygiene" : c;
 				if (catSums[bucket]) {
-					catSums[bucket].gross += v.revenueRub;
-					const earnedKop = percentageOfKopecks(rublesToKopecks(v.revenueRub), commBasisPoints);
-					catSums[bucket].earned += kopecksToRubles(earnedKop);
+					const revKop = rublesToKopecks(v.revenueRub);
+					catSums[bucket].grossKop += revKop;
+					catSums[bucket].earnedKop += percentageOfKopecks(revKop, commBasisPoints);
 					catSums[bucket].count += 1;
 				}
 			} else {
 				for (const s of v.services) {
 					const c = classifyWalletServiceCategory(s.title, specialtyId);
 					const bucket = c === "retail_hygiene" ? "hygiene" : c;
-					const sRev = s.priceRub * s.quantity;
+					const sRevKop = multiplyKopecksFractional(
+						rublesToKopecks(s.priceRub),
+						Number.isFinite(s.quantity) && s.quantity > 0 ? s.quantity : 0,
+					);
 					if (catSums[bucket]) {
-						catSums[bucket].gross += sRev;
-						const earnedKop = percentageOfKopecks(rublesToKopecks(sRev), commBasisPoints);
-						catSums[bucket].earned += kopecksToRubles(earnedKop);
+						catSums[bucket].grossKop += sRevKop;
+						catSums[bucket].earnedKop += percentageOfKopecks(sRevKop, commBasisPoints);
 						catSums[bucket].count += 1;
 					}
 				}
@@ -142,14 +150,14 @@ export function computeCategoryCards(currentDoctor: DoctorPayoutRow | null): rea
 
 	const result: CategoryCardItem[] = [];
 	for (const [key, data] of Object.entries(catSums)) {
-		if (data.gross > 0 || data.count > 0) {
+		if (data.grossKop > 0 || data.count > 0) {
 			result.push({
 				id: `cat-${key}`,
 				name: data.name,
 				iconType: data.icon,
 				ratePct: currentDoctor.commissionPct,
-				grossRevenueRub: data.gross,
-				amountRub: data.earned,
+				grossRevenueRub: kopecksToRubles(data.grossKop),
+				amountRub: kopecksToRubles(data.earnedKop),
 				isDeduction: false,
 			});
 		}

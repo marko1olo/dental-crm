@@ -1,4 +1,11 @@
-import { type Kopecks, parseKopecks, percentageOfKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	parseKopecks,
+	percentageOfKopecks,
+	sumKopecks,
+	toExactKopecks,
+} from "@dental/shared/money";
 import type { InvoiceServiceItem } from "../../finance/invoiceEngine";
 import type { ClinicalBundleId } from "../treatmentPlanBundlesPresets";
 import type { CashierInvoiceExportData } from "../types";
@@ -76,15 +83,15 @@ export function createBundleInvoiceExport(
 	}
 
 	const planItems = createBundlePlanItems(bundleId, options);
-	const grossTotalRub = planItems.reduce((acc, it) => acc + it.priceRub, 0);
-	const grossKopecks = parseKopecks(grossTotalRub);
+	const grossKopecks = sumKopecks(planItems.map((it) => parseKopecks(it.priceRub)));
+	const grossTotalRub = kopecksToRubles(grossKopecks);
 	const discountPercent = Math.max(0, Math.min(100, options.discountPercent ?? 0));
 	const discountKopecks =
 		discountPercent > 0
-			? percentageOfKopecks(grossKopecks, discountPercent * 100)
-			: (0 as Kopecks);
+			? percentageOfKopecks(grossKopecks, basisPointsFromPercent(discountPercent))
+			: toExactKopecks(0);
 	const discountRub = Math.round(kopecksToRubles(discountKopecks));
-	const netTotalKopecks = Math.max(0, grossKopecks - discountKopecks) as Kopecks;
+	const netTotalKopecks = toExactKopecks(Math.max(0, grossKopecks - discountKopecks));
 	const netTotalRub = Math.round(kopecksToRubles(netTotalKopecks));
 
 	const toothNote = bundle.requiresTooth
@@ -100,7 +107,7 @@ export function createBundleInvoiceExport(
 		grossTotalRub,
 		discountRub,
 		bonusPointsUsedRub: 0,
-		bonusPointsUsedKopecks: 0 as Kopecks,
+		bonusPointsUsedKopecks: toExactKopecks(0),
 		netTotalRub,
 		netTotalKopecks,
 		notes: options.notes ?? `Клинический пакет «${bundle.shortTitle}»${toothNote}`,

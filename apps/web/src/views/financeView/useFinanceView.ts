@@ -4,6 +4,8 @@ import { money as formatMoney } from "../../AppHelpers";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { motionSafeScrollIntoView } from "../../motionPreference";
 import { rubAmountForInput } from "../../rubAmountInput.js";
+import { isPlainRecord } from "../../utils/typeGuards.js";
+import { parseJsonEnvelope, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
@@ -16,6 +18,49 @@ import { useFinanceTransactionsData } from "./hooks/useFinanceTransactionsData.j
 import { onClinicEvent } from "../../lib/clinicEventBus";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../../router/hashRouteBus";
 import { useClinicDomainInvalidation } from "../../lib/query/index.js";
+
+export interface PendingInvoiceSummary {
+	readonly id: string;
+	readonly patientId: string;
+	readonly patientName?: string | undefined;
+	readonly visitId?: string | null | undefined;
+	readonly invoiceNumber?: string | undefined;
+	readonly number?: string | undefined;
+	readonly totalAmountRub: number;
+}
+
+function isPendingInvoiceSummary(value: unknown): value is PendingInvoiceSummary {
+	if (!isPlainRecord(value)) return false;
+	if (typeof value.id !== "string" || value.id.length === 0) return false;
+	if (typeof value.patientId !== "string" || value.patientId.length === 0) return false;
+	if (typeof value.totalAmountRub !== "number" || !Number.isFinite(value.totalAmountRub)) return false;
+	if (value.patientName !== undefined && typeof value.patientName !== "string") return false;
+	if (value.visitId !== undefined && value.visitId !== null && typeof value.visitId !== "string") return false;
+	if (value.invoiceNumber !== undefined && typeof value.invoiceNumber !== "string") return false;
+	if (value.number !== undefined && typeof value.number !== "string") return false;
+	return true;
+}
+
+function isPendingInvoicesArray(value: unknown): value is PendingInvoiceSummary[] {
+	return Array.isArray(value) && value.every(isPendingInvoiceSummary);
+}
+
+function isPendingInvoicesEnvelopeBody(value: unknown): value is { invoices: PendingInvoiceSummary[] } {
+	return isPlainRecord(value) && Array.isArray(value.invoices);
+}
+
+export function parsePendingInvoicesPayload(raw: unknown): PendingInvoiceSummary[] {
+	const unwrapped = unwrapApiEnvelope(raw);
+	const candidates: unknown = Array.isArray(unwrapped)
+		? unwrapped
+		: isPlainRecord(unwrapped) && Array.isArray(unwrapped.invoices)
+			? unwrapped.invoices
+			: isPlainRecord(raw) && Array.isArray(raw.invoices)
+				? raw.invoices
+				: [];
+	if (!Array.isArray(candidates)) return [];
+	return candidates.filter(isPendingInvoiceSummary);
+}
 
 export function clearPendingCheckoutStorage(
 	setPendingCheckout: (value: PendingCheckout | null) => void,
@@ -191,44 +236,18 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 				const res = await fetch("/api/invoices/pending", {
 					headers: denteClinicalReadHeaders(),
 				});
-				if (!res.ok) return;
-				const rawJson = (await res.json()) as {
-					data?: { invoices?: Array<{
-						id: string;
-						patientId: string;
-						patientName?: string;
-						visitId?: string | null;
-						invoiceNumber?: string;
-						number?: string;
-						totalAmountRub: number;
-					}> } | Array<{
-						id: string;
-						patientId: string;
-						patientName?: string;
-						visitId?: string | null;
-						invoiceNumber?: string;
-						number?: string;
-						totalAmountRub: number;
-					}>;
-					invoices?: Array<{
-						id: string;
-						patientId: string;
-						patientName?: string;
-						visitId?: string | null;
-						invoiceNumber?: string;
-						number?: string;
-						totalAmountRub: number;
-					}>;
-				};
+				if (!res.ok) {
+					clientLogger.warn("[FinanceView] Ошибка ответа при загрузке неоплаченных счетов", { status: res.status }, { module: "Finance" });
+					return;
+				}
+				const payload = await parseJsonEnvelope(
+					res,
+					(candidate): candidate is PendingInvoiceSummary[] | { invoices: PendingInvoiceSummary[] } =>
+						isPendingInvoicesArray(candidate) || isPendingInvoicesEnvelopeBody(candidate),
+					"Не удалось загрузить неоплаченные счета",
+				);
 				if (!isMounted) return;
-				const unwrapped = rawJson?.data && !Array.isArray(rawJson.data) ? rawJson.data : rawJson;
-				const invoices = Array.isArray(rawJson?.data)
-					? rawJson.data
-					: Array.isArray(unwrapped?.invoices)
-						? unwrapped.invoices
-						: Array.isArray(rawJson?.invoices)
-							? rawJson.invoices
-							: [];
+				const invoices = parsePendingInvoicesPayload(payload);
 				if (invoices.length === 0) return;
 
 				const targetPatientId = effectivePatient?.id;
@@ -237,6 +256,7 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 					: invoices[0];
 
 				if (matchedInvoice) {
+					const invoiceLabel = matchedInvoice.invoiceNumber || matchedInvoice.number;
 					setPendingCheckout((current) => {
 						if (current?.totalDueRub && current.totalDueRub > 0 && current.patientId === matchedInvoice.patientId) {
 							return current.invoiceId ? current : { ...current, invoiceId: matchedInvoice.id };
@@ -248,13 +268,15 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 							invoiceId: matchedInvoice.id,
 							services: [
 								{
-									name: `Стоматологические услуги (${matchedInvoice.invoiceNumber || matchedInvoice.number})`,
+									name: invoiceLabel
+										? `Стоматологические услуги (${invoiceLabel})`
+										: "Стоматологические услуги",
 									priceRub: matchedInvoice.totalAmountRub,
 									quantity: 1,
 								},
 							],
 							totalDueRub: matchedInvoice.totalAmountRub,
-							receiptNumber: matchedInvoice.invoiceNumber || matchedInvoice.number,
+							receiptNumber: invoiceLabel,
 							timestamp: Date.now(),
 						};
 					});
@@ -339,7 +361,8 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 
 	const remainingDebtProp = effectiveBillingSummary ? { remainingDebt: effectiveBillingSummary.totalDueRub } : {};
 	const focusPaymentCapture = () => {
-		const amountInput = document.getElementById("payment-amount-input") as HTMLInputElement | null;
+		const rawAmountInput = document.getElementById("payment-amount-input");
+		const amountInput = rawAmountInput instanceof HTMLInputElement ? rawAmountInput : null;
 		const paymentCapture = document.getElementById("payment-capture");
 		motionSafeScrollIntoView(amountInput ?? paymentCapture, { block: "center" });
 		amountInput?.focus({ preventScroll: true });

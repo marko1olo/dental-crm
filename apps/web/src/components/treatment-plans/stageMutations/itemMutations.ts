@@ -1,4 +1,11 @@
-import { parseKopecks, kopecksToRubles, percentageOfKopecks, type Kopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	kopecksToRubles,
+	multiplyKopecks,
+	parseKopecks,
+	percentageOfKopecks,
+	toExactKopecks,
+} from "@dental/shared/money";
 import type { TreatmentPlanItem, TreatmentPlanStage } from "../types/index.js";
 import { computeStageItemsTotalKopecks } from "./common.js";
 
@@ -25,15 +32,15 @@ export function updateItemQuantityInStages(
 				const discountPct = discountPercent || 0;
 				const unitDiscountKop =
 					discountPct > 0
-						? percentageOfKopecks(unitKop, discountPct * 100)
-						: (0 as Kopecks);
-				const finalUnitKop = Math.max(0, unitKop - unitDiscountKop);
+						? percentageOfKopecks(unitKop, basisPointsFromPercent(discountPct))
+						: toExactKopecks(0);
+				const finalUnitKop = toExactKopecks(Math.max(0, unitKop - unitDiscountKop));
 				return {
 					...it,
 					quantity: safeQty,
 					unitPriceRub: Math.round(kopecksToRubles(unitKop)),
-					discountRub: Math.round(kopecksToRubles(unitDiscountKop * safeQty)),
-					priceRub: Math.round(kopecksToRubles(finalUnitKop * safeQty)),
+					discountRub: Math.round(kopecksToRubles(multiplyKopecks(unitDiscountKop, safeQty))),
+					priceRub: Math.round(kopecksToRubles(multiplyKopecks(finalUnitKop, safeQty))),
 				};
 			}
 			return it;
@@ -60,15 +67,15 @@ export function updateItemPriceInStages(
 				const discountPct = discountPercent || 0;
 				const unitDiscountKop =
 					discountPct > 0
-						? percentageOfKopecks(unitKop, discountPct * 100)
-						: (0 as Kopecks);
-				const finalUnitKop = Math.max(0, unitKop - unitDiscountKop);
+						? percentageOfKopecks(unitKop, basisPointsFromPercent(discountPct))
+						: toExactKopecks(0);
+				const finalUnitKop = toExactKopecks(Math.max(0, unitKop - unitDiscountKop));
 				return {
 					...it,
 					quantity: safeQty,
 					unitPriceRub: Math.round(kopecksToRubles(unitKop)),
-					discountRub: Math.round(kopecksToRubles(unitDiscountKop * safeQty)),
-					priceRub: Math.round(kopecksToRubles(finalUnitKop * safeQty)),
+					discountRub: Math.round(kopecksToRubles(multiplyKopecks(unitDiscountKop, safeQty))),
+					priceRub: Math.round(kopecksToRubles(multiplyKopecks(finalUnitKop, safeQty))),
 					requiresManualPricing: false,
 				};
 			}
@@ -100,15 +107,15 @@ export function updateItemInStages(
 				const discountPct = discountPercent || 0;
 				const unitDiscountKop =
 					discountPct > 0
-						? percentageOfKopecks(unitKop, discountPct * 100)
-						: (0 as Kopecks);
-				const finalUnitKop = Math.max(0, unitKop - unitDiscountKop);
+						? percentageOfKopecks(unitKop, basisPointsFromPercent(discountPct))
+						: toExactKopecks(0);
+				const finalUnitKop = toExactKopecks(Math.max(0, unitKop - unitDiscountKop));
 				return {
 					...updatedItem,
 					quantity: safeQty,
 					unitPriceRub: Math.round(kopecksToRubles(unitKop)),
-					discountRub: Math.round(kopecksToRubles(unitDiscountKop * safeQty)),
-					priceRub: Math.round(kopecksToRubles(finalUnitKop * safeQty)),
+					discountRub: Math.round(kopecksToRubles(multiplyKopecks(unitDiscountKop, safeQty))),
+					priceRub: Math.round(kopecksToRubles(multiplyKopecks(finalUnitKop, safeQty))),
 					requiresManualPricing: false,
 				};
 			}

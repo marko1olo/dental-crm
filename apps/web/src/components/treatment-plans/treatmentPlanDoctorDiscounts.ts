@@ -4,11 +4,12 @@
  */
 
 import {
-	type Kopecks,
+	basisPointsFromPercent,
 	parseKopecks,
 	percentageOfKopecks,
 	sumKopecks,
-} from "@dental/shared";
+	toExactKopecks,
+} from "@dental/shared/money";
 import type { TreatmentPlanStage } from "./types";
 import { calculateStageTotals } from "./treatmentPlanPricingEngine";
 import {
@@ -36,7 +37,7 @@ export function applyDoctorDiscountToStages(
 		const updatedItems = stage.items.map((it) => {
 			const baseUnitPriceKop = getItemBaseUnitPriceKopecks(it);
 			const discountKopPerUnit =
-				validPct > 0 ? percentageOfKopecks(baseUnitPriceKop, validPct * 100) : (0 as Kopecks);
+				validPct > 0 ? percentageOfKopecks(baseUnitPriceKop, basisPointsFromPercent(validPct)) : toExactKopecks(0);
 			return calculateItemDiscountedState(it, discountKopPerUnit);
 		});
 
@@ -80,7 +81,7 @@ export function applyDoctorFixedDiscountToStages(
 
 		const updatedItems = stage.items.map((it) => {
 			const baseUnitPriceKop = getItemBaseUnitPriceKopecks(it);
-			const discountKopPerUnit = Math.round(baseUnitPriceKop * discountRatio) as Kopecks;
+			const discountKopPerUnit = toExactKopecks(Math.round(baseUnitPriceKop * discountRatio));
 			return calculateItemDiscountedState(it, discountKopPerUnit);
 		});
 

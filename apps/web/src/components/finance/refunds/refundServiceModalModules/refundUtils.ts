@@ -4,7 +4,7 @@ import type {
 	RefundReasonCategory,
 } from "@dental/shared";
 import { REFUND_REASON_LABELS } from "@dental/shared";
-import { rublesToKopecks } from "@dental/shared";
+import { multiplyKopecksFractional, rublesToKopecks, toExactKopecks } from "@dental/shared/money";
 import type { RefundPaymentMethod, RefundServiceItem } from "./types";
 
 export function mapServicesToRefundableItems(
@@ -19,7 +19,7 @@ export function mapServicesToRefundableItems(
 				: rublesToKopecks(Number.isFinite(s.priceRub) ? s.priceRub : 0);
 		const unitPriceKop = Number.isFinite(rawUnitPriceKop) ? Math.max(0, Math.round(rawUnitPriceKop)) : 0;
 		const quantity = Number.isFinite(s.quantity) && s.quantity > 0 ? s.quantity : 1;
-		const totalAmountKop = Math.round(unitPriceKop * quantity);
+		const totalAmountKop = multiplyKopecksFractional(toExactKopecks(unitPriceKop), quantity);
 		const fallbackName = "nameRu" in s && typeof s.nameRu === "string" ? s.nameRu : "";
 		return {
 			id: s.id,

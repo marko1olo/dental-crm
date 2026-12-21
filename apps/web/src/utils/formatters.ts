@@ -11,14 +11,17 @@
  */
 
 import {
-	formatCurrencyRu as formatCurrencyRuShared,
 	formatDateRu as formatDateRuShared,
 	formatDateTimeRu as formatDateTimeRuShared,
 	formatIsoDate as formatIsoDateShared,
+} from "@dental/shared";
+import {
+	formatCurrencyRu as formatCurrencyRuShared,
 	formatRublesExactRu as formatRublesExactRuShared,
 	kopecksToRubles as kopecksToRublesShared,
 	rublesToKopecks as rublesToKopecksShared,
-} from "@dental/shared";
+	safeParseKopecks,
+} from "@dental/shared/money";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
@@ -72,8 +75,10 @@ export function money(value: number | string | null | undefined): string {
 		return moneyUnknownLabel;
 	}
 
-	const kopecks = Math.round(amount * 100) % 100;
-	const fractionDigits = kopecks === 0 ? 0 : 2;
+	const maxSafeRub = Math.floor(kopecksToRublesShared(Number.MAX_SAFE_INTEGER));
+	const parsedKopecks = Math.abs(amount) <= maxSafeRub ? safeParseKopecks(amount) : null;
+	const hasCents = parsedKopecks !== null ? parsedKopecks % 100 !== 0 : false;
+	const fractionDigits = hasCents ? 2 : 0;
 
 	return `${amount.toLocaleString("ru-RU", {
 		minimumFractionDigits: fractionDigits,
@@ -111,7 +116,7 @@ export const formatCurrencyRu = formatCurrencyRuShared;
 export {
 	formatKopecksRuSafe as formatKopecksRu,
 	formatKopecksToRubles,
-} from "@dental/shared";
+} from "@dental/shared/money";
 
 /**
  * Преобразует сумму в рублях в строку с 2 десятичными знаками и знаком рубля: "1 500,50 ₽".
