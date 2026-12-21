@@ -39,7 +39,6 @@ const organizationIdParamSchema = z
 const INVENTORY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const INVENTORY_WRITE_AUTH = {
@@ -222,7 +221,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 
 			return reply.status(201).send({
 				success: true,
-				message: `Партия ${batch.batchNumber} успешно оприходована (${data.quantity} ед.)`,
+				message: `Партия ${batch.batchNumber} оприходована (${data.quantity} ед.)`,
 				batch,
 			});
 		} catch (error) {

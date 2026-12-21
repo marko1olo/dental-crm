@@ -391,7 +391,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// Client attempts to submit massively inflated gross (500 000 RUB) & payout (99 999 RUB)
 		const closeRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_PAYROLL_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -556,7 +556,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		for (const badBonus of [-5000, 123.45, "NaN", 10_000_000_000]) {
 			const badRes = await app.inject({
 				method: "POST",
-				url: "/api/v1/payroll/close-settlement",
+				url: "/api/doctor/close-settlement-period",
 				headers: {
 					...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
 					"Content-Type": "application/json",
@@ -577,7 +577,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// 2. Врач со scope="own" не имеет права начислить сам себе премию -> 403 PermissionDenied
 		const selfBonusRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_PAYROLL_BONUS_ID, doctorId, "doctor"),
 				"Content-Type": "application/json",
@@ -595,7 +595,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// 3. Ручную премию нельзя применить пакетом на doctorId="all" -> 400 ValidationError
 		const batchManualBonusRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -614,7 +614,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// 400 000 * 25% = 100 000 + 50 000 премия = 150 000 accrued; НДФЛ 13% = 19 500; netPayout = 130 500 коп (1 305 ₽)
 		const singleRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -651,7 +651,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// 5. Пакетное закрытие периода 2026-11 (doctorId="all"): авто-KPI премия +2% (1 200 000 коп) сохраняется в БД, НЕ 0!
 		const batchRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_PAYROLL_BONUS_ID, ownerId, "owner"),
 				"Content-Type": "application/json",
@@ -1218,7 +1218,7 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		// Verify client cannot erase prior negative debt via carryOverDebtKopecks=0
 		const payrollRes = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...makeHeaders(ORG_FAMILY_DEBT_ID, ownerId, "owner"),
 				"Content-Type": "application/json",

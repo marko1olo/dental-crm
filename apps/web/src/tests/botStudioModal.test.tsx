@@ -9,7 +9,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BotStudioModal } from "../components/settings/telegram/BotStudioModal";
+import { TelegramStudioModal } from "../features/settings-onboarding/sections/integrations/TelegramStudioModal";
 import { BotOnboardingWizard } from "../components/settings/telegram/BotOnboardingWizard";
 import { BotMessagePreviewCard as TelegramPhoneSimulator } from "../components/settings/telegram/BotMessagePreviewCard";
 import { CLINICAL_BOT_PRESETS } from "../components/settings/telegram/telegramBotPresets";
@@ -30,31 +30,27 @@ function computeCrc32(bytes: Uint8Array): number {
 }
 
 describe("BotStudioModal & Onboarding Suite", () => {
-	it("BotStudioModal: does not render markup when isOpen is false", () => {
+	it("TelegramStudioModal: does not render markup when isOpen is false", () => {
 		const html = renderToStaticMarkup(
-			<BotStudioModal isOpen={false} onClose={() => {}} />,
+			<TelegramStudioModal isOpen={false} onClose={() => {}} />,
 		);
 		expect(html).toBe("");
 	});
 
 
-	it("BotStudioModal: renders complete macOS/iPad HIG modal structure when open", () => {
+	it("TelegramStudioModal: renders canonical bot studio dialog and export action when open", () => {
 		const html = renderToStaticMarkup(
-			<BotStudioModal isOpen={true} onClose={() => {}} initialChannel="telegram" />,
+			<TelegramStudioModal isOpen={true} onClose={() => {}} initialChannel="telegram" />,
 		);
 
 		// Check modal accessibility attributes
 		expect(html).toContain('role="dialog"');
 		expect(html).toContain('aria-modal="true"');
-		expect(html).toContain('aria-labelledby="bot-modal-title"');
 
-		// Check header
-		expect(html).toContain("Студия ботов DENTE: Быстрый запуск");
-		expect(html).toContain("Конфиденциально и защищено");
-
-		// Check 2-column layout elements
+		// Check canonical header and actions
+		expect(html).toContain("Настройка сценариев и внешнего вида бота");
+		expect(html).toContain("Выгрузить архив бота");
 		expect(html).toContain("bot-modal-wizard-col");
-		expect(html).toContain("bot-modal-simulator-col");
 	});
 
 	it("BotOnboardingWizard: renders 4-step progress stepper and channel selectors", () => {

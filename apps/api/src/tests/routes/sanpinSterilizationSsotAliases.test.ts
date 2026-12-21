@@ -20,6 +20,7 @@ describe("SanPiN Sterilization SSOT Canonical Routes & Red Team Verification", (
 		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/shift-batch" }), false);
 		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/shift-batch" }), false);
 		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization-cycles/batch" }), false);
+		assert.equal(app.hasRoute({ method: "POST", url: "/api/sanpin/sterilization/pso-tests" }), false);
 		await app.close();
 	});
 

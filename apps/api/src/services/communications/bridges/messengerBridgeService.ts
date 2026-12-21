@@ -409,7 +409,22 @@ export interface ProcessBridgeWebhookOutput {
 	readonly body: Record<string, unknown>;
 }
 
-async function resolveVerifiedBridgeOrg(
+export type VerifiedBridgeWebhookContext = {
+	readonly ok: true;
+	readonly organizationId: string;
+	readonly adapter: IMessengerBridgeAdapter;
+};
+
+export type VerifyBridgeWebhookResult =
+	| VerifiedBridgeWebhookContext
+	| {
+			readonly ok: false;
+			readonly statusCode: 401 | 404 | 501;
+			readonly error: string;
+			readonly message: string;
+	  };
+
+export async function verifyBridgeWebhookSignature(
 	txRunnerFactory: (orgId: string) => BridgeTxRunner,
 	input: ProcessBridgeWebhookInput,
 	deps: MessengerBridgeServiceDeps & {
@@ -420,19 +435,7 @@ async function resolveVerifiedBridgeOrg(
 			  ) => Promise<string | null>)
 			| undefined;
 	},
-): Promise<
-	| {
-			readonly ok: true;
-			readonly organizationId: string;
-			readonly adapter: IMessengerBridgeAdapter;
-	  }
-	| {
-			readonly ok: false;
-			readonly statusCode: 401 | 404 | 501;
-			readonly error: string;
-			readonly message: string;
-	  }
-> {
+): Promise<VerifyBridgeWebhookResult> {
 	const tryOrg = async (
 		orgId: string,
 	): Promise<{
@@ -548,22 +551,12 @@ export interface ProcessBridgeWebhookDeps extends MessengerBridgeServiceDeps {
 		| undefined;
 }
 
-export async function processBridgeWebhookService(
+export async function processVerifiedBridgeWebhookService(
 	txRunnerFactory: (orgId: string) => BridgeTxRunner,
+	resolved: VerifiedBridgeWebhookContext,
 	input: ProcessBridgeWebhookInput,
 	deps: ProcessBridgeWebhookDeps = {},
 ): Promise<ProcessBridgeWebhookOutput> {
-	const resolved = await resolveVerifiedBridgeOrg(txRunnerFactory, input, deps);
-	if (!resolved.ok) {
-		return {
-			statusCode: resolved.statusCode,
-			body: {
-				error: resolved.error,
-				message: resolved.message,
-			},
-		};
-	}
-
 	const parsed = resolved.adapter.parseInboundWebhook({
 		rawBodyBuffer: input.rawBodyBuffer,
 		parsedBody: input.parsedBody,
@@ -653,4 +646,22 @@ export async function processBridgeWebhookService(
 			statusReceiptsCount: parsed.statusReceipts.length,
 		},
 	};
+}
+
+export async function processBridgeWebhookService(
+	txRunnerFactory: (orgId: string) => BridgeTxRunner,
+	input: ProcessBridgeWebhookInput,
+	deps: ProcessBridgeWebhookDeps = {},
+): Promise<ProcessBridgeWebhookOutput> {
+	const resolved = await verifyBridgeWebhookSignature(txRunnerFactory, input, deps);
+	if (!resolved.ok) {
+		return {
+			statusCode: resolved.statusCode,
+			body: {
+				error: resolved.error,
+				message: resolved.message,
+			},
+		};
+	}
+	return processVerifiedBridgeWebhookService(txRunnerFactory, resolved, input, deps);
 }

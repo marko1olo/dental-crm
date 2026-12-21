@@ -28,13 +28,15 @@ import {
 import { renderDocumentHtml } from "../../documents/renderDocument.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
 import {
+	computeVisitClinicalEvidenceReadOnlyInTx,
+	getDailyEvidenceDigestInTx,
+} from "../../services/medlegal/clinicalEvidenceReadOnly.js";
+import {
 	buildSignerDisplaySummary,
 	createOrGetPepAgreementInTx,
 	createSigningPacketInTx,
-	evaluateVisitClinicalEvidenceInTx,
 	freezeDocumentPdfOffTx,
 	getActivePepAgreementInTx,
-	getDailyEvidenceDigestInTx,
 	hashPublicSigningToken,
 	MedLegalDomainError,
 	recordUnifiedDocumentSignatureInTx,
@@ -74,13 +76,11 @@ export async function registerSigningAndEvidenceRoutes(
 		permission: "clinical.read",
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		paramsSchema: visitIdParamsSchema,
-		handler: async ({ tx, organizationId, principal, params, reply }) => {
+		handler: async ({ tx, organizationId, params, reply }) => {
 			try {
-				return await evaluateVisitClinicalEvidenceInTx(tx, {
+				return await computeVisitClinicalEvidenceReadOnlyInTx(tx, {
 					organizationId,
 					visitId: params.visitId,
-					actorUserId: principal.userId ?? null,
-					persistSnapshot: false,
 				});
 			} catch (err) {
 				if (handleMedLegalError(err, reply)) return;

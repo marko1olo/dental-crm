@@ -15,6 +15,7 @@ import {
 	defineStreamRoute,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
@@ -26,8 +27,10 @@ import {
 	messengerBridgeProviderSchema,
 	type ProcessBridgeWebhookDeps,
 	probeMessengerBridgeHealthService,
-	processBridgeWebhookService,
+	processVerifiedBridgeWebhookService,
 	sendViaMessengerBridgeService,
+	type VerifiedBridgeWebhookContext,
+	verifyBridgeWebhookSignature,
 } from "../../services/communications/bridges/index.js";
 
 const logger = createApiLogger("messengerBridgeRoutes");
@@ -73,6 +76,10 @@ const wazzupWebhookSetupBodySchema = z
 	.strict();
 
 const rawBridgeWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
+const verifiedBridgeWebhookContexts = new WeakMap<
+	FastifyRequest,
+	VerifiedBridgeWebhookContext
+>();
 
 function extractRawBodyBuffer(request: FastifyRequest): Buffer {
 	const captured = rawBridgeWebhookBuffers.get(request);
@@ -304,6 +311,46 @@ export async function registerMessengerBridgeRoutes(
 			method: "POST",
 			path: "/api/communications/bridges/webhooks/:provider",
 			paramsSchema: providerParamSchema,
+			verifySignature: async (request, reply) => {
+				const parsedParams = providerParamSchema.safeParse(request.params);
+				if (!parsedParams.success) {
+					return true;
+				}
+				const rawBodyBuffer = extractRawBodyBuffer(request);
+				const parsedBody = toParsedWebhookBody(request.body, rawBodyBuffer);
+				const queryRec = isPlainRecord(request.query)
+					? request.query
+					: undefined;
+				const orgIdHint =
+					queryRec && typeof queryRec.organizationId === "string"
+						? queryRec.organizationId
+						: undefined;
+
+				const verified = await verifyBridgeWebhookSignature(
+					(orgId) => ({
+						runReadTx: (fn) => withTenantReadCtx(orgId, fn),
+						runWriteTx: (fn) => withTenantWriteCtx(orgId, fn),
+					}),
+					{
+						provider: parsedParams.data.provider,
+						rawBodyBuffer,
+						parsedBody,
+						headers: request.headers,
+						query: queryRec,
+						organizationIdHint: orgIdHint,
+					},
+					deps,
+				);
+				if (!verified.ok) {
+					reply.status(verified.statusCode).send({
+						error: verified.error,
+						message: verified.message,
+					});
+					return false;
+				}
+				verifiedBridgeWebhookContexts.set(request, verified);
+				return true;
+			},
 			handler: async ({
 				params,
 				runTenantReadTx,
@@ -321,11 +368,52 @@ export async function registerMessengerBridgeRoutes(
 						? queryRec.organizationId
 						: undefined;
 
-				const outcome = await processBridgeWebhookService(
-					(orgId) => ({
-						runReadTx: (fn) => runTenantReadTx(orgId, fn),
-						runWriteTx: (fn) => runTenantWriteTx(orgId, fn),
-					}),
+				const txRunnerFactory = (orgId: string) => ({
+					runReadTx: <T>(fn: Parameters<typeof runTenantReadTx<T>>[1]) =>
+						runTenantReadTx(orgId, fn),
+					runWriteTx: <T>(fn: Parameters<typeof runTenantWriteTx<T>>[1]) =>
+						runTenantWriteTx(orgId, fn),
+				});
+
+				const verified = verifiedBridgeWebhookContexts.get(request);
+				if (!verified) {
+					const fallbackVerified = await verifyBridgeWebhookSignature(
+						txRunnerFactory,
+						{
+							provider: params.provider,
+							rawBodyBuffer,
+							parsedBody,
+							headers: request.headers,
+							query: queryRec,
+							organizationIdHint: orgIdHint,
+						},
+						deps,
+					);
+					if (!fallbackVerified.ok) {
+						return reply.status(fallbackVerified.statusCode).send({
+							error: fallbackVerified.error,
+							message: fallbackVerified.message,
+						});
+					}
+					const outcome = await processVerifiedBridgeWebhookService(
+						txRunnerFactory,
+						fallbackVerified,
+						{
+							provider: params.provider,
+							rawBodyBuffer,
+							parsedBody,
+							headers: request.headers,
+							query: queryRec,
+							organizationIdHint: orgIdHint,
+						},
+						deps,
+					);
+					return reply.status(outcome.statusCode).send(outcome.body);
+				}
+
+				const outcome = await processVerifiedBridgeWebhookService(
+					txRunnerFactory,
+					verified,
 					{
 						provider: params.provider,
 						rawBodyBuffer,

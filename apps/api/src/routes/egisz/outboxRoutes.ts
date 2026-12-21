@@ -6,7 +6,7 @@
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { handleEgiszJournalQuery } from "./outbox/outboxJournalQuery.js";
-import { handleOutboxReceipt, handleVisitReceipt } from "./outbox/outboxReceiptHandlers.js";
+import { handleOutboxReceipt } from "./outbox/outboxReceiptHandlers.js";
 import {
 	handleOutboxDispatch,
 	handleOutboxStatus,
@@ -71,19 +71,12 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 			handleEgiszJournalQuery(request, reply, "egisz journal list", tx, organizationId),
 	});
 
-	// Receipt routes
+	// Receipt route (0-caller alias GET /api/clinical/egisz/visits/:visitId/receipt removed)
 	defineTenantQuery(app, {
 		path: "/api/egisz/outbox/:outboxId/receipt",
 		permission: "egisz.submit",
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
 			handleOutboxReceipt(request, reply, organizationId),
-	});
-	defineTenantQuery(app, {
-		path: "/api/clinical/egisz/visits/:visitId/receipt",
-		permission: "egisz.submit",
-		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) =>
-			handleVisitReceipt(request, reply, organizationId),
 	});
 }

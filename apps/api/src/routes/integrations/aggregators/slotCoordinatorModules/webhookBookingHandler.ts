@@ -1,11 +1,9 @@
-import { computePayloadHash } from "@dental/shared";
 import { and, eq, ilike } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { onTenantTxCommit, type TenantDb } from "../../../../db/rls.js";
 import {
 	appointments,
 	externalScheduleActionLogs,
-	idempotencyKeys,
 } from "../../../../db/schema.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import { executeBookingTransaction } from "../../../publicBooking/bookingMutationService.js";
@@ -14,7 +12,7 @@ import {
 	type AggregatorNormalizedWebhookEvent,
 	type AggregatorResolvedConfig,
 } from "../aggregatorTypes.js";
-import { escapeLikePattern } from "./slotCoordinatorHelpers.js";
+import { escapeLikePattern, recordAggregatorEventInTx } from "./slotCoordinatorHelpers.js";
 import { resolveDoctorForWebhookInTx } from "./webhookDoctorResolver.js";
 import { recordAggregatorBookingAttributionAndLeadInTx } from "./webhookLeadAndAttribution.js";
 
@@ -218,19 +216,7 @@ export async function handleBookedWebhookEventInTx(
 		expectedCommissionKopecks: expectedCommission.toString(),
 	};
 
-	await tx
-		.insert(idempotencyKeys)
-		.values({
-			clinicId: organizationId,
-			key: evtKey,
-			status: "completed",
-			payloadHash: computePayloadHash(responsePayload),
-			responseCode: 201,
-			responseBody: responsePayload,
-		})
-		.onConflictDoNothing({
-			target: [idempotencyKeys.clinicId, idempotencyKeys.key],
-		});
+	await recordAggregatorEventInTx(tx, organizationId, evtKey, responsePayload);
 
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, {

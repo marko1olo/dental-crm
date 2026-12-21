@@ -409,4 +409,29 @@ describe("GET /api/visits/:visitId/draft/autosave: отказ называет �
 			"Заготовка черновика собирается из полей САМОГО приёма; жалоба потерялась.",
 		);
 	});
+
+	it("NIL_UUID (в любом регистре) безопасно отклоняется в GET и PUT без поиска фиктивного визита", async () => {
+		const nilUpper = "00000000-0000-0000-0000-000000000000".toUpperCase();
+		const getRes = await app.inject({
+			method: "GET",
+			url: `/api/visits/${nilUpper}/draft/autosave`,
+			headers: headersFor(OWN_ORGANIZATION_ID),
+		});
+		assert.equal(getRes.statusCode, 200, getRes.body);
+		assert.deepEqual(getRes.json(), { serverDraft: null });
+
+		const putRes = await app.inject({
+			method: "PUT",
+			url: `/api/visits/${nilUpper}/draft/autosave`,
+			headers: headersFor(OWN_ORGANIZATION_ID),
+			payload: {
+				patientId: PATIENT_ID,
+				selectedSpecialty: "therapist",
+				transcript: "",
+				draft: { complaint: "тест" },
+			},
+		});
+		assert.equal(putRes.statusCode, 409, putRes.body);
+		assert.equal(putRes.json().reason, "no_active_visit");
+	});
 });

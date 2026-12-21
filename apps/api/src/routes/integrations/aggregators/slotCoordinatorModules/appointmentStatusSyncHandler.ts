@@ -1,4 +1,4 @@
-import { computePayloadHash, resolveValidIanaTimeZone } from "@dental/shared";
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { and, eq, ilike } from "drizzle-orm";
 import { withSavepoint } from "../../../../db/rls.js";
 import {
@@ -6,7 +6,6 @@ import {
 	clinicSettingsV2,
 	externalBookingLinks,
 	externalScheduleActionLogs,
-	idempotencyKeys,
 } from "../../../../db/schema.js";
 import { clinicTimeZone as loadClinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import {
@@ -28,6 +27,7 @@ import {
 	defaultFallbackTimeZoneForChannel,
 	escapeLikePattern,
 	eventIdempKey,
+	recordAggregatorEventInTx,
 } from "./slotCoordinatorHelpers.js";
 
 export async function syncAppointmentStatusWithTxSplit(
@@ -154,19 +154,7 @@ export async function syncAppointmentStatusWithTxSplit(
 			status: "pending",
 		});
 
-		await tx
-			.insert(idempotencyKeys)
-			.values({
-				clinicId: organizationId,
-				key: evtKey,
-				status: "completed",
-				payloadHash: computePayloadHash(storedBody),
-				responseCode: 200,
-				responseBody: storedBody,
-			})
-			.onConflictDoNothing({
-				target: [idempotencyKeys.clinicId, idempotencyKeys.key],
-			});
+		await recordAggregatorEventInTx(tx, organizationId, evtKey, storedBody);
 
 		return {
 			found: true as const,

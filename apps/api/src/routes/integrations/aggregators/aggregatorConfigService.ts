@@ -10,7 +10,6 @@ import {
 	clinicSettingsV2,
 	clinics,
 	crmLeads,
-	idempotencyKeys,
 	payments,
 } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -513,17 +512,19 @@ export async function computeAggregatorRoiReportInTx(
 	const [eventRows, configs, leadRows, apptRows, paymentRows] = await Promise.all([
 		tx
 			.select({
-				key: idempotencyKeys.key,
-				responseBody: idempotencyKeys.responseBody,
+				key: clinicSettingsV2.settingKey,
+				responseBody: clinicSettingsV2.valueJson,
 			})
-			.from(idempotencyKeys)
+			.from(clinicSettingsV2)
 			.where(
 				and(
-					eq(idempotencyKeys.clinicId, organizationId),
-					like(idempotencyKeys.key, "aggregator-evt:%"),
+					eq(clinicSettingsV2.organizationId, organizationId),
+					eq(clinicSettingsV2.scopeType, "org"),
+					eq(clinicSettingsV2.scopeId, organizationId),
+					like(clinicSettingsV2.settingKey, "aggregator-evt:%"),
 				),
 			)
-			.orderBy(desc(idempotencyKeys.createdAt))
+			.orderBy(desc(clinicSettingsV2.createdAt))
 			.limit(1000),
 		listAggregatorConfigsInTx(tx, organizationId),
 		tx

@@ -1,13 +1,11 @@
-import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../../db/rls.js";
-import { idempotencyKeys } from "../../../../db/schema.js";
 import { isPlainRecord } from "../aggregatorTransport.js";
 import type {
 	AggregatorNormalizedWebhookEvent,
 	AggregatorResolvedConfig,
 } from "../aggregatorTypes.js";
-import { eventIdempKey } from "./slotCoordinatorHelpers.js";
+import { eventIdempKey, findAggregatorEventInTx } from "./slotCoordinatorHelpers.js";
 import { handleBookedWebhookEventInTx } from "./webhookBookingHandler.js";
 import {
 	handleSlotClickedWebhookEventInTx,
@@ -35,28 +33,15 @@ export async function handleAggregatorWebhookInTx(
 		};
 	}
 
-	// 1. Дедупликация по idempotency_keys
+	// 1. Дедупликация событий агрегатора в clinic_settings_v2
 	const evtKey = eventIdempKey(event.channel, event.externalBookingId, event.eventType);
-	const [existingIdemp] = await tx
-		.select({
-			status: idempotencyKeys.status,
-			responseCode: idempotencyKeys.responseCode,
-			responseBody: idempotencyKeys.responseBody,
-		})
-		.from(idempotencyKeys)
-		.where(
-			and(
-				eq(idempotencyKeys.clinicId, organizationId),
-				eq(idempotencyKeys.key, evtKey),
-			),
-		)
-		.limit(1);
+	const existingEvent = await findAggregatorEventInTx(tx, organizationId, evtKey);
 
-	if (existingIdemp && existingIdemp.status === "completed") {
+	if (existingEvent) {
 		return {
 			statusCode: 200,
 			body: {
-				...(isPlainRecord(existingIdemp.responseBody) ? existingIdemp.responseBody : {}),
+				...(isPlainRecord(existingEvent.valueJson) ? existingEvent.valueJson : {}),
 				success: true,
 				duplicate: true,
 				acquisitionChannel: event.acquisitionChannel,

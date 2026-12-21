@@ -1,6 +1,4 @@
-import { computePayloadHash } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
-import { externalScheduleActionLogs, idempotencyKeys } from "../../../../db/schema.js";
+import { externalScheduleActionLogs } from "../../../../db/schema.js";
 import { loadAggregatorConfigInTx } from "../aggregatorConfigService.js";
 import { getAggregatorAdapter } from "../aggregatorRegistry.js";
 import type {
@@ -10,7 +8,11 @@ import type {
 	AggregatorTxRunner,
 	SlotClickedBody,
 } from "../aggregatorTypes.js";
-import { eventIdempKey } from "./slotCoordinatorHelpers.js";
+import {
+	eventIdempKey,
+	findAggregatorEventInTx,
+	recordAggregatorEventInTx,
+} from "./slotCoordinatorHelpers.js";
 
 export async function recordSlotClickedWithTxSplit(
 	txRunner: AggregatorTxRunner,
@@ -35,18 +37,9 @@ export async function recordSlotClickedWithTxSplit(
 		const config = await loadAggregatorConfigInTx(tx, organizationId, body.channel, true);
 		const paidContract = body.yandexBusinessPaidContract ?? config.yandexBusinessPaidContract;
 
-		const [existing] = await tx
-			.select({ status: idempotencyKeys.status })
-			.from(idempotencyKeys)
-			.where(
-				and(
-					eq(idempotencyKeys.clinicId, organizationId),
-					eq(idempotencyKeys.key, evtKey),
-				),
-			)
-			.limit(1);
+		const existing = await findAggregatorEventInTx(tx, organizationId, evtKey);
 
-		if (existing && existing.status === "completed") {
+		if (existing) {
 			return { duplicate: true, paidContract, config };
 		}
 
@@ -72,19 +65,7 @@ export async function recordSlotClickedWithTxSplit(
 			status: "success",
 		});
 
-		await tx
-			.insert(idempotencyKeys)
-			.values({
-				clinicId: organizationId,
-				key: evtKey,
-				status: "completed",
-				payloadHash: computePayloadHash(storedPayload),
-				responseCode: 200,
-				responseBody: storedPayload,
-			})
-			.onConflictDoNothing({
-				target: [idempotencyKeys.clinicId, idempotencyKeys.key],
-			});
+		await recordAggregatorEventInTx(tx, organizationId, evtKey, storedPayload);
 
 		return { duplicate: false, paidContract, config };
 	});

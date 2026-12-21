@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { getRequestIdentity } from "../security/identity.js";
@@ -13,12 +13,6 @@ import {
 	getBuiltInProtocolTemplatesReadOnly,
 } from "../scripts/seedTemplates.js";
 import { clinicNotIdentifiedMessage } from "../utils/clinicSessionRefusal.js";
-
-const TEMPLATE_UUID_PATTERN =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const TEMPLATE_INVALID_ID_MESSAGE =
-	"Протокол приёма с таким номером не найден. Обновите список протоколов и откройте нужный шаблон заново.";
 
 function mapProtocolTemplateToLegacy(row: typeof protocolTemplates.$inferSelect) {
 	return {
@@ -73,28 +67,13 @@ function mapProtocolTemplateToLegacy(row: typeof protocolTemplates.$inferSelect)
 const TEMPLATES_CLINIC_UNKNOWN_LIST_MESSAGE = clinicNotIdentifiedMessage(
 	"список протоколов приёма не открыть",
 );
-const TEMPLATES_CLINIC_UNKNOWN_ONE_MESSAGE = clinicNotIdentifiedMessage(
-	"протокол приёма не открыть",
-);
 const TEMPLATES_CLINIC_UNKNOWN_CREATE_MESSAGE = clinicNotIdentifiedMessage(
 	"новый протокол приёма не сохранить",
 	"заполненная форма остаётся на экране",
 );
-const TEMPLATES_CLINIC_UNKNOWN_DELETE_MESSAGE = clinicNotIdentifiedMessage(
-	"удалить протокол приёма нельзя",
-);
 const TEMPLATES_CLINIC_UNKNOWN_SEED_MESSAGE = clinicNotIdentifiedMessage(
 	"встроенные протоколы приёма не установить",
 );
-
-/**
- * «Протокола нет». Причина установлена точно: строки с таким номером в этой
- * клинике не существует. Прежний голый 404 клиент превращал в «сервер не знает
- * такого раздела — скорее всего программа клиники обновлена не полностью,
- * сообщите администратору» — ложное указание, потому что маршрут работает.
- */
-const TEMPLATE_NOT_FOUND_MESSAGE =
-	"Этот протокол приёма не найден в вашей клинике. Так бывает, если его удалили, пока список был открыт на экране. Обновите список протоколов и выберите протокол заново.";
 
 /**
  * «У протокола нет названия». Поле названо русской подписью с экрана, а не
@@ -103,18 +82,6 @@ const TEMPLATE_NOT_FOUND_MESSAGE =
  */
 const TEMPLATE_TITLE_REQUIRED_MESSAGE =
 	"Протокол приёма не сохранён, потому что у него не заполнено название. Именно по названию врач выбирает протокол в списке на приёме, поэтому пустым оно быть не может. Впишите название и сохраните снова.";
-
-/**
- * «Встроенный протокол удалить нельзя».
- *
- * Обходной путь назван ровно тот, который в продукте есть: своих протоколов
- * можно создать сколько угодно. Признака «снять с использования» у протокола НЕТ
- * — в `visit_templates` нет колонки активности (проверено чтением
- * `db/schema.ts`), — поэтому предлагать «отключите его» значило бы отправить
- * администратора к кнопке, которой не существует.
- */
-const TEMPLATE_BUILT_IN_MESSAGE =
-	"Это встроенный протокол приёма, он поставляется вместе с программой и удалить его нельзя. Если он вам не подходит, создайте свой протокол приёма и выбирайте на приёме его — встроенный останется в списке, но пользоваться им никто не обязан.";
 
 const DENTAL_SPECIALTIES = [
 	"therapist",
@@ -159,12 +126,6 @@ const templateCreateBodySchema = z
 	})
 	.strict();
 
-const templateIdParamsSchema = z
-	.object({
-		id: z.string(),
-	})
-	.strict();
-
 export default async function registerTemplateRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
@@ -173,7 +134,6 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 			missingOrgPayload: {
 				error: "OrgRequired",
 				message: TEMPLATES_CLINIC_UNKNOWN_LIST_MESSAGE,
@@ -213,66 +173,7 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/templates/:id",
-		permission: { anyOf: ["clinical.read", "settings.read"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
-			missingOrgPayload: {
-				error: "OrgRequired",
-				message: TEMPLATES_CLINIC_UNKNOWN_ONE_MESSAGE,
-			},
-		},
-		paramsSchema: templateIdParamsSchema,
-		handler: async ({ tx, organizationId: orgId, params, request: req, reply }) => {
-			const identity = getRequestIdentity(req);
-			const staffRole = identity.role ?? req.user?.role ?? null;
-			if (staffRole) {
-				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole: identity.clinicalRole ?? null,
-					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
-					specialties: identity.specialties ?? null,
-					isMedicalWorker: identity.isMedicalWorker,
-				});
-				if (!evalAccess.hasClinicalAccess) {
-					return reply.code(403).send({
-						error: "PermissionDenied",
-						permission: "clinical.templates.read",
-						role: staffRole,
-						message: `Отказ в доступе к клиническому протоколу (152-ФЗ / 323-ФЗ ст. 13): ${evalAccess.reason}`,
-					});
-				}
-			}
-
-			const { id } = params;
-			if (!TEMPLATE_UUID_PATTERN.test(id)) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: TEMPLATE_INVALID_ID_MESSAGE,
-				});
-			}
-
-			const [templateRow] = await tx
-				.select()
-				.from(protocolTemplates)
-				.where(
-					and(
-						eq(protocolTemplates.id, id),
-						eq(protocolTemplates.organizationId, orgId),
-					),
-				);
-
-			if (!templateRow)
-				return reply
-					.code(404)
-					.send({ error: "NotFound", message: TEMPLATE_NOT_FOUND_MESSAGE });
-			return reply.send({ template: mapProtocolTemplateToLegacy(templateRow) });
-		},
-	});
-
+	// 0-caller aliases GET /api/templates/:id and DELETE /api/templates/:id removed (canonical: /api/document-templates/:id)
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/templates",
@@ -333,57 +234,6 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 			}
 
 			return reply.code(201).send({ template: mapProtocolTemplateToLegacy(inserted) });
-		},
-	});
-
-	defineTenantMutation(app, {
-		method: "DELETE",
-		path: "/api/templates/:id",
-		permission: { anyOf: ["clinical.write", "settings.write"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-			missingOrgPayload: {
-				error: "OrgRequired",
-				message: TEMPLATES_CLINIC_UNKNOWN_DELETE_MESSAGE,
-			},
-		},
-		idempotency: "exempt_idempotent_put_or_delete",
-		paramsSchema: templateIdParamsSchema,
-		handler: async ({ tx, organizationId: orgId, params, reply }) => {
-			const { id } = params;
-			if (!TEMPLATE_UUID_PATTERN.test(id)) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: TEMPLATE_INVALID_ID_MESSAGE,
-				});
-			}
-
-			const [template] = await tx
-				.select()
-				.from(protocolTemplates)
-				.where(
-					and(
-						eq(protocolTemplates.id, id),
-						eq(protocolTemplates.organizationId, orgId),
-					),
-				);
-
-			if (!template)
-				return reply
-					.code(404)
-					.send({ error: "NotFound", message: TEMPLATE_NOT_FOUND_MESSAGE });
-
-			await tx
-				.delete(protocolTemplates)
-				.where(
-					and(
-						eq(protocolTemplates.id, id),
-						eq(protocolTemplates.organizationId, orgId),
-					),
-				);
-
-			return reply.send({ success: true });
 		},
 	});
 

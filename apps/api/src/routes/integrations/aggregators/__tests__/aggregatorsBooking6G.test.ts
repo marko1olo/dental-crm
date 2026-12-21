@@ -579,25 +579,42 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 			CLINIC_TIMEZONE,
 		);
 		assert.ok(clickSlotUtc !== null);
+		const clickIdempotencyKey = randomUUID();
+		const clickPayload = {
+			channel: "yandex_maps",
+			clinicExternalId: clinicExternalIdFor("yandex_maps"),
+			doctorId: TEST_DOCTOR_ID,
+			slotStartsAt: clickSlotUtc.toISOString(),
+			clickId: "ym-click-apr2025-01",
+			yandexBusinessPaidContract: true,
+		};
 		const clickRes = await app.inject({
 			method: "POST",
 			url: "/api/integrations/aggregators/events/slot-clicked",
 			headers: {
 				...authHeaders,
-				"idempotency-key": randomUUID(),
+				"idempotency-key": clickIdempotencyKey,
 			},
-			payload: {
-				channel: "yandex_maps",
-				clinicExternalId: clinicExternalIdFor("yandex_maps"),
-				doctorId: TEST_DOCTOR_ID,
-				slotStartsAt: clickSlotUtc.toISOString(),
-				clickId: "ym-click-apr2025-01",
-				yandexBusinessPaidContract: true,
-			},
+			payload: clickPayload,
 		});
 		assert.equal(clickRes.statusCode, 201);
 		assert.equal(clickRes.json().recorded, true);
 		assert.equal(clickRes.json().outboundResult?.ok, true);
+
+		// Replay with identical Idempotency-Key -> replayed via global idempotencyPlugin without duplicate outbound call
+		const logsAfterFirstClick = requestLogs.length;
+		const clickReplayRes = await app.inject({
+			method: "POST",
+			url: "/api/integrations/aggregators/events/slot-clicked",
+			headers: {
+				...authHeaders,
+				"idempotency-key": clickIdempotencyKey,
+			},
+			payload: clickPayload,
+		});
+		assert.equal(clickReplayRes.statusCode, 201);
+		assert.equal(clickReplayRes.headers["idempotency-replayed"], "true");
+		assert.equal(requestLogs.length, logsAfterFirstClick);
 
 		// B. Forged signature on every channel returns 401
 		for (const channel of CHANNELS) {

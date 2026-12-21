@@ -7,7 +7,6 @@ import {
 import {
 	autoBindHandler,
 	bindPatientHandler,
-	bindToothHandler,
 	bindVisitHandler,
 	cbctTunerPatientsHandler,
 	cbctTunerVolumeHandler,
@@ -61,9 +60,8 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/preview.svg", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: previewSvgHandler });
 	defineStreamRoute(app, { method: "GET", path: "/api/imaging/studies/:id/file", permission: studiesReadPermission, authOptions: studiesAuthOptions, handler: fileStreamHandler });
 
-	// Binding & Management (canonical POST endpoints)
+	// Binding & Management (canonical POST endpoints; 0-caller POST /:id/bind-tooth removed -> use PATCH /api/imaging/studies/:id)
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/bind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindPatientHandler });
-	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/bind-tooth", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindToothHandler });
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/bind-visit", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: bindVisitHandler });
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/:id/unbind-patient", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: unbindPatientHandler });
 	defineTenantMutation(app, { method: "POST", path: "/api/imaging/studies/auto-bind-scan", permission: studiesWritePermission, authOptions: studiesAuthOptions, idempotency: "optional_header", bodyLimit: STUDIES_BODY_LIMIT, handler: autoBindHandler });

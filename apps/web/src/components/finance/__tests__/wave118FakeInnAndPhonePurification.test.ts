@@ -8,7 +8,7 @@ import { Billing1CExportModal } from "../Billing1CExportModal";
 import { OneCExportButton } from "../OneCExportButton";
 import { DentalLabStudioModal, buildLabOrderMessengerSummary } from "../../lab/DentalLabStudioModal";
 import { OrthodonticsStudioModal, formatOrthodonticPatientMemo } from "../../orthodontics/OrthodonticsStudioModal";
-import { PrescriptionModal } from "../../visit/PrescriptionModal";
+import { PrescriptionModal } from "../../prescriptions/PrescriptionModal";
 import { CashShiftClosingModal } from "../../shift/CashShiftClosingModal";
 
 describe("Wave 118: Eradication of Synthetic INNs and Phone Fallbacks (Live 6G SUT)", () => {

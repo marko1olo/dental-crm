@@ -62,10 +62,14 @@ describe("Imaging Studies Binding & FDI Validation Suite", () => {
 		await app.close();
 	});
 
-	it("1. bindTooth rejects invalid tooth code 'foo' with 400 and FDI error message", async () => {
+	it("1. PATCH /api/imaging/studies/:id rejects invalid tooth code 'foo' with 400 and FDI error message (and bind-tooth alias is removed)", async () => {
+		assert.equal(
+			app.hasRoute({ method: "POST", url: "/api/imaging/studies/:id/bind-tooth" }),
+			false,
+		);
 		const res = await app.inject({
-			method: "POST",
-			url: "/api/imaging/studies/00000000-0000-0000-0000-000000000099/bind-tooth",
+			method: "PATCH",
+			url: "/api/imaging/studies/00000000-0000-0000-0000-000000000099",
 			headers: createAuthHeaders(),
 			payload: { toothCode: "foo" },
 		});
@@ -75,11 +79,11 @@ describe("Imaging Studies Binding & FDI Validation Suite", () => {
 		assert.ok(body.message.includes("FDI"), `Message must reference FDI: ${body.message}`);
 	});
 
-	it("2. bindTooth rejects negative and non-FDI teeth (-1, 0, 19, 99) with 400", async () => {
+	it("2. PATCH /api/imaging/studies/:id rejects negative and non-FDI teeth (-1, 0, 19, 99) with 400", async () => {
 		for (const invalidCode of ["-1", "0", "19", "99", "abc"]) {
 			const res = await app.inject({
-				method: "POST",
-				url: "/api/imaging/studies/00000000-0000-0000-0000-000000000099/bind-tooth",
+				method: "PATCH",
+				url: "/api/imaging/studies/00000000-0000-0000-0000-000000000099",
 				headers: createAuthHeaders(),
 				payload: { toothCode: invalidCode },
 			});
@@ -89,10 +93,10 @@ describe("Imaging Studies Binding & FDI Validation Suite", () => {
 		}
 	});
 
-	it("3. bindTooth passes valid FDI tooth (16) through to database update (404 on unknown ID, not 400)", async () => {
+	it("3. PATCH /api/imaging/studies/:id passes valid FDI tooth (16) through to database update (404 on unknown ID, not 400)", async () => {
 		const res = await app.inject({
-			method: "POST",
-			url: "/api/imaging/studies/00000000-0000-0000-0000-000000000099/bind-tooth",
+			method: "PATCH",
+			url: "/api/imaging/studies/00000000-0000-0000-0000-000000000099",
 			headers: createAuthHeaders(),
 			payload: { toothCode: "16" },
 		});

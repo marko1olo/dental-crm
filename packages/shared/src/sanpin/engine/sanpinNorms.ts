@@ -126,7 +126,7 @@ export const STATUTORY_CHAMBER_5_POINTS: readonly ChamberControlPointDefinition[
 
 export const DEFAULT_CLINIC_LEGAL: ClinicLegalInfo = {
 	name: "ООО «Стоматологическая клиника ДЕНТЕ»",
-	ogrn: "1027700123456",
+	ogrn: "",
 	inn: "",
 	address: "",
 	chiefDoctor: "Смирнов А. В.",

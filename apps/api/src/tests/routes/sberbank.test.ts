@@ -188,6 +188,10 @@ describe("Sberbank Acquiring Routes", () => {
 		});
 		assert.equal(response.statusCode, 501, response.body);
 		assert.equal(response.json().error, "PaymentGatewayNotConfigured");
+		assert.equal(
+			app.hasRoute({ method: "POST", url: "/api/sberbank/status/:orderId" }),
+			false,
+		);
 	});
 
 	test("[W12-FIN-05] POST /api/sberbank/pay validates invoiceId BEFORE gateway check", async (context) => {

@@ -383,5 +383,9 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 		assert.equal(json.receipt.payloadHashSha256, "98f13708210194c475687be6106a3b84e4e9f783389fcb306b99de0fbf1a8d8e");
 		assert.equal(json.receipt.doctorCertSerial, "00A1B2C3D4E5F678");
 		assert.ok(json.receipt.receiptId.startsWith("RCP-REMD-"));
+		assert.equal(
+			app.hasRoute({ method: "GET", url: "/api/clinical/egisz/visits/:visitId/receipt" }),
+			false,
+		);
 	});
 });

@@ -599,10 +599,14 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 			assert.match(body.message, /Некорректный идентификатор снимка/);
 		});
 
-		test("POST /api/imaging/studies/not-a-uuid/bind-tooth returns 400 (not 500 SQL 22P02)", async () => {
+		test("PATCH /api/imaging/studies/not-a-uuid with toothCode returns 400 (and 0-caller bind-tooth alias is absent)", async () => {
+			assert.strictEqual(
+				app.hasRoute({ method: "POST", url: "/api/imaging/studies/:id/bind-tooth" }),
+				false,
+			);
 			const res = await app.inject({
-				method: "POST",
-				url: "/api/imaging/studies/not-a-uuid/bind-tooth",
+				method: "PATCH",
+				url: "/api/imaging/studies/not-a-uuid",
 				headers: staffHeaders,
 				payload: { toothCode: "16" },
 			});

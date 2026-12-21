@@ -37,11 +37,13 @@ describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phant
 		assert.notEqual(parsed.phone, "+7 (999) 000-00-00");
 	});
 
-	it("default clinic profiles omit fake INN/KPP/Moscow addresses", () => {
+	it("default clinic profiles omit fake INN/KPP/OGRN/Moscow addresses", () => {
 		assert.equal(DEFAULT_CLINIC_PROFILE_1C.inn, "");
 		assert.equal(DEFAULT_CLINIC_PROFILE_1C.kpp, "");
 		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.kpp, "");
 		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.address, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL.ogrn, "");
+		assert.notEqual(DEFAULT_CLINIC_LEGAL.ogrn, "1027700123456");
 		assert.equal(DEFAULT_CLINIC_LEGAL.address, "");
 		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress, "");
 	});

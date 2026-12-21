@@ -163,13 +163,13 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 			await app.close();
 		});
 
-		it("bindToothHandler синхронно обновляет toothCode в xray_scans в рамках единой транзакции", async () => {
+		it("PATCH /api/imaging/studies/:id синхронно обновляет toothCode в xray_scans в рамках единой транзакции", async () => {
 			const app = Fastify();
 			await registerStudiesRoutes(app);
 
 			const res = await app.inject({
-				method: "POST",
-				url: `/api/imaging/studies/${studyId}/bind-tooth`,
+				method: "PATCH",
+				url: `/api/imaging/studies/${studyId}`,
 				headers: createAuthHeader("doctor"),
 				payload: {
 					toothCode: "26",

@@ -1,4 +1,4 @@
-import { createImagingStudySchema, imagingStudySchema } from "@dental/shared";
+import { createImagingStudySchema, imagingStudySchema, isValidToothFdi } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createImagingStudyInDb, updateImagingStudyInDb } from "../../../db/imagingQuery.js";
@@ -192,25 +192,43 @@ export async function updateStudyHandler({ tx, organizationId: orgId, request, r
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректные параметры обновления снимка", issues: parsed.error.issues });
 	}
 
-	const study = await updateImagingStudyInDb(orgId, id, parsed.data, tx);
+	const updatePayload = { ...parsed.data };
+	if (parsed.data.toothCode !== undefined) {
+		const formattedTooth = parsed.data.toothCode?.trim() || null;
+		if (formattedTooth) {
+			const toothNum = Number(formattedTooth);
+			if (Number.isNaN(toothNum) || !isValidToothFdi(toothNum)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: `Некорректный номер зуба по стандарту FDI (ISO 3950): "${formattedTooth}". Допустимы постоянные 11–48 и молочные 51–85.`,
+				});
+			}
+		}
+		updatePayload.toothCode = formattedTooth;
+		if (parsed.data.region === undefined) {
+			updatePayload.region = formattedTooth ? `Зуб ${formattedTooth}` : null;
+		}
+	}
+
+	const study = await updateImagingStudyInDb(orgId, id, updatePayload, tx);
 	if (!study) return sendImagingStudyNotFound(reply);
 
 	const xrayUpdates: Partial<typeof xrayScans.$inferInsert> = {};
-	if (parsed.data.title !== undefined) {
-		xrayUpdates.originalFilename = parsed.data.title;
-		xrayUpdates.notes = parsed.data.title;
+	if (updatePayload.title !== undefined) {
+		xrayUpdates.originalFilename = updatePayload.title;
+		xrayUpdates.notes = updatePayload.title;
 	}
-	if (parsed.data.toothCode !== undefined) {
-		xrayUpdates.toothCode = parsed.data.toothCode;
+	if (updatePayload.toothCode !== undefined) {
+		xrayUpdates.toothCode = updatePayload.toothCode;
 	}
-	if (parsed.data.visitId !== undefined) {
-		xrayUpdates.visitId = parsed.data.visitId;
+	if (updatePayload.visitId !== undefined) {
+		xrayUpdates.visitId = updatePayload.visitId;
 	}
-	if (parsed.data.kind !== undefined && ["periapical", "bitewing", "opg", "other"].includes(parsed.data.kind)) {
-		xrayUpdates.kind = parsed.data.kind;
+	if (updatePayload.kind !== undefined && ["periapical", "bitewing", "opg", "other"].includes(updatePayload.kind)) {
+		xrayUpdates.kind = updatePayload.kind;
 	}
-	if (parsed.data.aiSummary !== undefined) {
-		xrayUpdates.aiSummary = parsed.data.aiSummary;
+	if (updatePayload.aiSummary !== undefined) {
+		xrayUpdates.aiSummary = updatePayload.aiSummary;
 	}
 
 	if (Object.keys(xrayUpdates).length > 0) {

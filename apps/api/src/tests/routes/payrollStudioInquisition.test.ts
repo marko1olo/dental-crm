@@ -115,7 +115,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "owner"),
 				"Content-Type": "application/json",
@@ -163,7 +163,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 		// Попытка подтвердить ведомости всех врачей клиники блокируется
 		const resAll = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "doctor"),
 				"Content-Type": "application/json",
@@ -183,7 +183,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 		const OTHER_DOCTOR_ID = "c8000000-0000-4000-8000-00000000d002";
 		const resOther = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "doctor"),
 				"Content-Type": "application/json",
@@ -202,7 +202,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 		// Врач успешно подтверждает свой персональный акт сверки смены БЕЗ кассового РКО
 		const resSelf = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "doctor"),
 				"Content-Type": "application/json",
@@ -295,7 +295,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 
 		const res1 = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "owner"),
 				"Content-Type": "application/json",
@@ -312,7 +312,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 
 		const res2 = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "owner"),
 				"Content-Type": "application/json",
@@ -331,7 +331,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 	test("11. DEF-PAYROLL-09: POST /api/v1/payroll/close-settlement отклоняет невалидный не-UUID Idempotency-Key с кодом 400", async () => {
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "owner"),
 				"Content-Type": "application/json",
@@ -363,7 +363,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "owner"),
 				"Content-Type": "application/json",
@@ -391,7 +391,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 		const OTHER_DOCTOR_ID = "c8000000-0000-4000-8000-00000000d009";
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/v1/payroll/close-settlement",
+			url: "/api/doctor/close-settlement-period",
 			headers: {
 				...authHeaders(DOCTOR_ID, "doctor"),
 				"Content-Type": "application/json",
@@ -407,5 +407,9 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 		assert.equal(res.statusCode, 403);
 		const data = JSON.parse(res.body);
 		assert.equal(data.error, "PermissionDenied");
+		assert.equal(
+			app.hasRoute({ method: "POST", url: "/api/v1/payroll/close-settlement" }),
+			false,
+		);
 	});
 });

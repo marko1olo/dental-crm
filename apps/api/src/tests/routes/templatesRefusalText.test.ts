@@ -8,7 +8,6 @@ import { getRequestIdentity } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
 const ORG = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
-const MISSING_TEMPLATE = "0c9a1e77-1f4f-4a55-9f1d-6a2f0c3b7e11";
 const LATIN = /[A-Za-z]/;
 const NEXT_STEP =
 	/Войдите|войдите|Откройте|откройте|Обновите|обновите|Впишите|впишите|Создайте|создайте/;
@@ -37,24 +36,10 @@ const PROBES: Probe[] = [
 		expectedError: "OrgRequired",
 	},
 	{
-		name: "один протокол приёма, кабинет не определён",
-		method: "GET",
-		url: `/api/templates/${MISSING_TEMPLATE}`,
-		expectedStatus: 403,
-		expectedError: "OrgRequired",
-	},
-	{
 		name: "создание протокола, кабинет не определён",
 		method: "POST",
 		url: "/api/templates",
 		payload: { title: "Свой протокол" },
-		expectedStatus: 403,
-		expectedError: "OrgRequired",
-	},
-	{
-		name: "удаление протокола, кабинет не определён",
-		method: "DELETE",
-		url: `/api/templates/${MISSING_TEMPLATE}`,
 		expectedStatus: 403,
 		expectedError: "OrgRequired",
 	},
@@ -64,22 +49,6 @@ const PROBES: Probe[] = [
 		url: "/api/templates/seed",
 		expectedStatus: 403,
 		expectedError: "OrgRequired",
-	},
-	{
-		name: "протокола с таким номером в клинике нет",
-		method: "GET",
-		url: `/api/templates/${MISSING_TEMPLATE}`,
-		withClinicToken: true,
-		expectedStatus: 404,
-		expectedError: "NotFound",
-	},
-	{
-		name: "удаление: протокола с таким номером в клинике нет",
-		method: "DELETE",
-		url: `/api/templates/${MISSING_TEMPLATE}`,
-		withClinicToken: true,
-		expectedStatus: 404,
-		expectedError: "NotFound",
 	},
 	{
 		name: "у нового протокола не заполнено название",
@@ -179,40 +148,13 @@ describe("отказ протоколов приёма объяснён врач
 		);
 	});
 
-	test("отказ «протокола нет» не выдаётся за отсутствие раздела", async () => {
-		const probe = PROBES.find((entry) => entry.expectedError === "NotFound");
-		assert.ok(probe);
-		const { message } = await refusal(probe);
-		assert.match(
-			message,
-			/не найден/i,
-			`отказ не называет причину — что именно не найдено: ${message}`,
-		);
-		assert.doesNotMatch(
-			message,
-			/администратор/i,
-			`отказ по несуществующему протоколу отправляет к администратору, хотя лечится обновлением списка: ${message}`,
-		);
+	test("0-caller алиасы GET/DELETE /api/templates/:id удалены (канон: /api/document-templates/:id)", () => {
+		assert.equal(app.hasRoute({ method: "GET", url: "/api/templates/:id" }), false);
+		assert.equal(app.hasRoute({ method: "DELETE", url: "/api/templates/:id" }), false);
 	});
 
-	test("невалидный UUID и отклонённая схема тела возвращают понятное русское сообщение", async () => {
+	test("отклонённая схема тела возвращает понятное русское сообщение", async () => {
 		const validationProbes: Probe[] = [
-			{
-				name: "чтение протокола с битым идентификатором",
-				method: "GET",
-				url: "/api/templates/not-a-uuid",
-				withClinicToken: true,
-				expectedStatus: 400,
-				expectedError: "ValidationError",
-			},
-			{
-				name: "удаление протокола с битым идентификатором",
-				method: "DELETE",
-				url: "/api/templates/not-a-uuid",
-				withClinicToken: true,
-				expectedStatus: 400,
-				expectedError: "ValidationError",
-			},
 			{
 				name: "отказ при лишнем поле в теле запроса",
 				method: "POST",

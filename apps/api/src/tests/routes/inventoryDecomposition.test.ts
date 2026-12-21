@@ -95,6 +95,26 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 			});
 			assert.equal(unauthItems.statusCode, 401);
 
+			// Raw unsigned x-organization-id header without signed token must be rejected with 401 (0 allowUnverifiedHeaderRead)
+			for (const url of [
+				`/api/inventory/${orgId}`,
+				"/api/inventory/batches",
+				"/api/inventory/waybills",
+				"/api/inventory/shift-summary",
+				`/api/inventory/${orgId}/rules`,
+			]) {
+				const spoofed = await app.inject({
+					method: "GET",
+					url,
+					headers: { "x-organization-id": orgId },
+				});
+				assert.equal(
+					spoofed.statusCode,
+					401,
+					`Unsigned x-organization-id must return 401 for GET ${url}, got ${spoofed.statusCode}`,
+				);
+			}
+
 			const unauthBatch = await app.inject({
 				method: "POST",
 				url: `/api/inventory/${orgId}/stock/batch-adjust`,

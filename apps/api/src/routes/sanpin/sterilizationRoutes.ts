@@ -14,7 +14,6 @@ import { importAutoclaveLogBatch } from "../../services/sterilization/autoclaveL
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	handleCreateDailyTest,
-	handleCreatePsoTest,
 	handleCreateSterilizationLog,
 	handleGetDailyTests,
 	handleGetPsoTests,
@@ -94,21 +93,13 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 	});
 
 	// Контроль качества предстерилизационной очистки (азопирам, фенолфталеин)
+	// GET pso-tests и POST pso/quick-norm имеют живые клиенты в UI; 0-caller POST /api/sanpin/sterilization/pso-tests снесён (канон: POST /api/registers/pso).
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sanpin/sterilization/pso-tests",
 		permission: "inventory.read",
 		authOptions: SANPIN_STERILIZATION_AUTH,
 		handler: ({ tx, organizationId }) => handleGetPsoTests({ tx, organizationId }),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/pso-tests",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleCreatePsoTest,
 	});
 	defineTenantMutation(app, {
 		method: "POST",

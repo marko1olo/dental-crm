@@ -51,14 +51,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		handler: ({ tx, request, reply }) => getPayrollCalculationsHandler(request, reply, tx),
 	});
 
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/v1/payroll/close-settlement",
-		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
-		authOptions: { requireStaffToken: true },
-		idempotency: "optional_header",
-		handler: ({ tx, request, reply }) => closeSettlementHandler(request, reply, tx),
-	});
+	// 0-caller alias POST /api/v1/payroll/close-settlement removed (canonical: POST /api/doctor/close-settlement-period)
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/doctor/close-settlement-period",

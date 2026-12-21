@@ -1,11 +1,9 @@
-import { computePayloadHash } from "@dental/shared";
 import { and, eq, ilike } from "drizzle-orm";
 import { onTenantTxCommit, withSavepoint, type TenantDb } from "../../../../db/rls.js";
 import {
 	appointments,
 	externalBookingLinks,
 	externalScheduleActionLogs,
-	idempotencyKeys,
 } from "../../../../db/schema.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import {
@@ -16,7 +14,7 @@ import type {
 	AggregatorNormalizedWebhookEvent,
 	AggregatorResolvedConfig,
 } from "../aggregatorTypes.js";
-import { escapeLikePattern } from "./slotCoordinatorHelpers.js";
+import { escapeLikePattern, recordAggregatorEventInTx } from "./slotCoordinatorHelpers.js";
 
 export async function handleSlotClickedWebhookEventInTx(
 	tx: TenantDb,
@@ -50,23 +48,7 @@ export async function handleSlotClickedWebhookEventInTx(
 		status: "success",
 	});
 
-	await tx
-		.insert(idempotencyKeys)
-		.values({
-			clinicId: organizationId,
-			key: evtKey,
-			status: "completed",
-			payloadHash: computePayloadHash({
-				channel: event.channel,
-				externalBookingId: event.externalBookingId,
-				eventType: "slot_clicked",
-			}),
-			responseCode: 200,
-			responseBody: payload,
-		})
-		.onConflictDoNothing({
-			target: [idempotencyKeys.clinicId, idempotencyKeys.key],
-		});
+	await recordAggregatorEventInTx(tx, organizationId, evtKey, payload);
 
 	return { statusCode: 200, body: payload };
 }
@@ -185,19 +167,7 @@ export async function handleStatusUpdateWebhookEventInTx(
 		status: "success",
 	});
 
-	await tx
-		.insert(idempotencyKeys)
-		.values({
-			clinicId: organizationId,
-			key: evtKey,
-			status: "completed",
-			payloadHash: computePayloadHash(responsePayload),
-			responseCode: 200,
-			responseBody: responsePayload,
-		})
-		.onConflictDoNothing({
-			target: [idempotencyKeys.clinicId, idempotencyKeys.key],
-		});
+	await recordAggregatorEventInTx(tx, organizationId, evtKey, responsePayload);
 
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, {

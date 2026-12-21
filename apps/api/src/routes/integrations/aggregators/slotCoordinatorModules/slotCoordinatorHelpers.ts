@@ -1,3 +1,6 @@
+import { and, eq } from "drizzle-orm";
+import type { TenantDb } from "../../../../db/rls.js";
+import { clinicSettingsV2 } from "../../../../db/schema.js";
 import { isPlainRecord } from "../aggregatorTransport.js";
 import { AGGREGATOR_DISPLAY_NAMES_RU, type AggregatorChannel } from "../aggregatorTypes.js";
 
@@ -93,6 +96,57 @@ export function eventIdempKey(
 	eventType: string,
 ): string {
 	return `aggregator-evt:${channel}:${externalBookingId}:${eventType}`;
+}
+
+export async function findAggregatorEventInTx(
+	tx: TenantDb,
+	organizationId: string,
+	evtKey: string,
+): Promise<{ readonly valueJson: unknown } | null> {
+	const [existing] = await tx
+		.select({
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				eq(clinicSettingsV2.scopeType, "org"),
+				eq(clinicSettingsV2.scopeId, organizationId),
+				eq(clinicSettingsV2.settingKey, evtKey),
+			),
+		)
+		.limit(1);
+	return existing ?? null;
+}
+
+export async function recordAggregatorEventInTx(
+	tx: TenantDb,
+	organizationId: string,
+	evtKey: string,
+	payload: Record<string, unknown>,
+): Promise<void> {
+	const now = new Date();
+	await tx
+		.insert(clinicSettingsV2)
+		.values({
+			organizationId,
+			scopeType: "org",
+			scopeId: organizationId,
+			settingKey: evtKey,
+			valueJson: payload,
+			valueVersion: 1,
+			createdAt: now,
+			updatedAt: now,
+		})
+		.onConflictDoNothing({
+			target: [
+				clinicSettingsV2.organizationId,
+				clinicSettingsV2.scopeType,
+				clinicSettingsV2.scopeId,
+				clinicSettingsV2.settingKey,
+			],
+		});
 }
 
 export function formatBookingChannelLabel(channel: AggregatorChannel): string {

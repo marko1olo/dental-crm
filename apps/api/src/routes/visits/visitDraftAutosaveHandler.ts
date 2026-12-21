@@ -27,6 +27,12 @@ import {
 
 const UUID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+
+function isNoActiveOrNilVisitId(visitId: string): boolean {
+	const normalized = visitId.trim().toLowerCase();
+	return !normalized || normalized === noActiveVisitId || normalized === NIL_UUID;
+}
 
 function readVisitIdParam(request: FastifyRequest): string {
 	if (typeof request.params !== "object" || request.params === null) return "";
@@ -44,7 +50,7 @@ export async function handleGetVisitDraft(
 	const visitId = readVisitIdParam(request);
 
 	const trimmedVisitId = visitId.trim();
-	if (!trimmedVisitId || trimmedVisitId === noActiveVisitId) {
+	if (isNoActiveOrNilVisitId(trimmedVisitId)) {
 		return visitDraftAutosaveResponseSchema.parse({ serverDraft: null });
 	}
 
@@ -153,13 +159,14 @@ export async function handlePutVisitDraft(
 ) {
 	if (!ensureClinicalStaffAccess(request, reply, "черновику приёма")) return;
 	const visitId = readVisitIdParam(request);
+	const trimmedVisitId = visitId.trim();
 
-	if (visitId === noActiveVisitId) {
+	if (isNoActiveOrNilVisitId(trimmedVisitId)) {
 		return sendNoActiveVisitRefusal(reply, "autosave");
 	}
 	const outcome = parseVisitPayload(
 		visitDraftAutosaveRequestSchema,
-		{ ...visitRequestBody(request.body), visitId },
+		{ ...visitRequestBody(request.body), visitId: trimmedVisitId },
 		visitDraftAutosaveValidationMessage,
 		reply,
 	);
