@@ -20,6 +20,8 @@ import {
 	evaluateCraniovertebralAvailability,
 } from "../../cephModal/cephQualityAndWhatIf";
 import { CephQualityAndWhatIfPanel } from "../../cephModal/CephQualityAndWhatIfPanel";
+import { CephMeasurementTable } from "../../cephModal/CephMeasurementTable";
+import { calculateCephalometrics } from "../../../orthodontics/cephalometricMath";
 import {
 	performClinicShiftToggle,
 	resolveAgentTelephonyState,
@@ -500,6 +502,97 @@ describe("CBCT-W5B: Eastman, Kim ODI/APDI/CF, C2 notice, and UI panels", () => {
 		);
 		assert.ok(flawedHtml.includes("ceph-landmark-doubts-banner"));
 		assert.ok(flawedHtml.includes("Сомнительная точка"));
+	});
+
+	it("renders Kim Extraction Index (EI) from real calibrated scale and hides it cleanly when scale is missing or invalid", () => {
+		const ei015 = computeKimIndicators(CLASS_I_NORMAL_LANDMARKS_PRESET, 0.15);
+		const ei025 = computeKimIndicators(CLASS_I_NORMAL_LANDMARKS_PRESET, 0.25);
+		assert.equal(ei015.extractionIndexAvailable, true);
+		assert.equal(ei025.extractionIndexAvailable, true);
+		assert.ok(ei015.extractionIndexDeg !== null && ei025.extractionIndexDeg !== null);
+		assert.notEqual(ei015.extractionIndexDeg, ei025.extractionIndexDeg);
+
+		const html015 = renderToStaticMarkup(
+			React.createElement(CephQualityAndWhatIfPanel, {
+				landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+				scaleMmPerPixel: 0.15,
+			}),
+		);
+		assert.ok(html015.includes('data-testid="ceph-kim-extraction-index"'));
+		assert.ok(html015.includes(`${ei015.extractionIndexDeg}° (155,9 ± 6,9°)`));
+		assert.equal(html015.includes("ceph-landmark-doubts-banner"), false);
+
+		const html025 = renderToStaticMarkup(
+			React.createElement(CephQualityAndWhatIfPanel, {
+				landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+				scaleMmPerPixel: 0.25,
+			}),
+		);
+		assert.ok(html025.includes(`${ei025.extractionIndexDeg}° (155,9 ± 6,9°)`));
+		assert.equal(html025.includes(`${ei015.extractionIndexDeg}°`), false);
+
+		// Invalid or missing scales must show "—" with zero fake 0.15 default and zero NaN
+		const invalidScales: ReadonlyArray<number | undefined> = [
+			undefined,
+			0,
+			Number.NaN,
+			-0.1,
+			Number.POSITIVE_INFINITY,
+		];
+		for (const badScale of invalidScales) {
+			const badHtml = renderToStaticMarkup(
+				React.createElement(CephQualityAndWhatIfPanel, {
+					landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+					scaleMmPerPixel: badScale,
+				}),
+			);
+			assert.ok(
+				badHtml.includes('data-testid="ceph-kim-ei-value">—</div>'),
+				`Expected EI "—" for scale=${String(badScale)}`,
+			);
+			assert.ok(badHtml.includes("Укажите масштаб снимка в мм/пикс."));
+			assert.equal(badHtml.includes(`${ei015.extractionIndexDeg}°`), false);
+			assert.equal(badHtml.includes("NaN"), false);
+			assert.equal(badHtml.includes("Infinity"), false);
+		}
+
+		// Missing soft-tissue landmark with valid scale renders honest "—" and guidance
+		const withoutPogPrime: LandmarkMap = { ...CLASS_I_NORMAL_LANDMARKS_PRESET };
+		delete withoutPogPrime.Pog_prime;
+		const missingSoftHtml = renderToStaticMarkup(
+			React.createElement(CephQualityAndWhatIfPanel, {
+				landmarks: withoutPogPrime,
+				scaleMmPerPixel: 0.25,
+			}),
+		);
+		assert.ok(missingSoftHtml.includes('data-testid="ceph-kim-ei-value">—</div>'));
+		assert.ok(missingSoftHtml.includes("Отметьте точки Prn, Pog&#x27;, Ls и Li."));
+
+		// CephMeasurementTable forwards scaleMmPerPixel end-to-end into CephQualityAndWhatIfPanel
+		const tableHtml025 = renderToStaticMarkup(
+			React.createElement(CephMeasurementTable, {
+				analysis: calculateCephalometrics(CLASS_I_NORMAL_LANDMARKS_PRESET, 0.25),
+				landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+				scaleMmPerPixel: 0.25,
+				onApplyPreset: () => {},
+				onResetLandmarks: () => {},
+				onNavigateToReport: () => {},
+			}),
+		);
+		assert.ok(tableHtml025.includes(`${ei025.extractionIndexDeg}° (155,9 ± 6,9°)`));
+
+		const tableHtmlZero = renderToStaticMarkup(
+			React.createElement(CephMeasurementTable, {
+				analysis: calculateCephalometrics(CLASS_I_NORMAL_LANDMARKS_PRESET, 0),
+				landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+				scaleMmPerPixel: 0,
+				onApplyPreset: () => {},
+				onResetLandmarks: () => {},
+				onNavigateToReport: () => {},
+			}),
+		);
+		assert.ok(tableHtmlZero.includes('data-testid="ceph-kim-ei-value">—</div>'));
+		assert.equal(tableHtmlZero.includes(`${ei015.extractionIndexDeg}°`), false);
 	});
 
 	it("renders collapsed CbctLesionVolumeCard with calm Russian labels and zero disabled buttons", () => {

@@ -15,7 +15,10 @@ import {
 	computeKimIndicators,
 	computeSlavicekLowerFaceRatio,
 	evaluateCephLandmarkDoubts,
+	isValidCephScale,
 	type CephMetricDelta,
+	type KimExtractionZone,
+	type KimIndicatorsResult,
 } from "./cephQualityAndWhatIf";
 
 export interface CephQualityAndWhatIfPanelProps {
@@ -32,6 +35,18 @@ function formatMetricDelta(label: string, unit: string, metric: CephMetricDelta)
 	const deltaSign = metric.delta !== null && metric.delta > 0 ? "+" : "";
 	const deltaText = metric.delta !== null && metric.delta !== 0 ? ` (${deltaSign}${metric.delta}${unit})` : "";
 	return `${label}: ${metric.before}${unit} → ${metric.after}${unit}${deltaText}`;
+}
+
+function formatKimExtractionZoneRu(zone: KimExtractionZone): string {
+	if (zone === "extraction") return "Ориентир в пользу удаления (< 149°)";
+	if (zone === "borderline") return "Пограничный диапазон (149–155,9°)";
+	return "Ориентир без удаления (> 155,9°)";
+}
+
+function getKimEiUnavailableHintRu(hasValidScale: boolean, kim: KimIndicatorsResult): string {
+	if (!hasValidScale) return "Укажите масштаб снимка в мм/пикс.";
+	if (kim.interincisalDeg === null) return "Отметьте ориентиры резцов U1 и L1.";
+	return "Отметьте точки Prn, Pog', Ls и Li.";
 }
 
 export function CephQualityAndWhatIfPanel({
@@ -100,7 +115,9 @@ export function CephQualityAndWhatIfPanel({
 	const jarabak = useMemo(() => computeJarabakRatio(landmarks), [landmarks]);
 	const slavicek = useMemo(() => computeSlavicekLowerFaceRatio(landmarks), [landmarks]);
 	const eastman = useMemo(() => computeEastmanAnalysis(landmarks), [landmarks]);
-	const kim = useMemo(() => computeKimIndicators(landmarks), [landmarks]);
+	const hasValidScale = isValidCephScale(scaleMmPerPixel);
+	const kimScale = hasValidScale ? scaleMmPerPixel : 0;
+	const kim = useMemo(() => computeKimIndicators(landmarks, kimScale), [landmarks, kimScale]);
 
 	const handleResetShifts = () => {
 		setShiftAMm(0);
@@ -220,6 +237,24 @@ export function CephQualityAndWhatIfPanel({
 							<div className="text-[11px] text-[var(--ink-muted)]">Индекс Кима (CF)</div>
 							<div className="font-mono font-semibold text-[var(--ink)] tabular-nums">
 								{kim.combinationFactorDeg}° (ODI {kim.odiDeg ?? "—"} / APDI {kim.apdiDeg ?? "—"})
+							</div>
+						</div>
+					)}
+					{kim.combinationFactorDeg !== null && (
+						<div className="min-w-0 col-span-2" data-testid="ceph-kim-extraction-index">
+							<div className="text-[11px] text-[var(--ink-muted)]">Индекс удаления Кима (EI)</div>
+							<div
+								className="font-mono font-semibold text-[var(--ink)] tabular-nums"
+								data-testid="ceph-kim-ei-value"
+							>
+								{kim.extractionIndexAvailable && kim.extractionIndexDeg !== null
+									? `${kim.extractionIndexDeg}° (155,9 ± 6,9°)`
+									: "—"}
+							</div>
+							<div className="text-[11px] text-[var(--ink-muted)]">
+								{kim.extractionIndexAvailable && kim.extractionIndexZone !== null
+									? formatKimExtractionZoneRu(kim.extractionIndexZone)
+									: getKimEiUnavailableHintRu(hasValidScale, kim)}
 							</div>
 						</div>
 					)}
