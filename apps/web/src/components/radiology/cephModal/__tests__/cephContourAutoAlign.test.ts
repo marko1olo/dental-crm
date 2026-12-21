@@ -1024,4 +1024,82 @@ describe("cephContourAutoAlign: offline S->N contour draft placement", () => {
 		}
 		assert.equal(detectCephFacingFromWorkingLum01(cbctLumLeft, width, height, "right"), "left");
 	});
+
+	it("strips bottom-margin anterior flare ledges and recovers Ns on cropped CBCT-like silhouettes", () => {
+		const width = 240;
+		const height = 160;
+		for (const facing of ["right", "left"] as const) {
+			const lum = new Float32Array(width * height);
+			for (let y = 0; y < height; y++) {
+				const t = y / (height - 1);
+				let skinX = 200;
+				if (t < 0.16) skinX = 238 - t * 60; // top circular FOV flare rim
+				else if (t < 0.34) skinX = 228 - ((t - 0.16) / 0.18) * 18; // slope into nasion saddle (min ~210, y~54)
+				else if (t < 0.58) skinX = 210 + ((t - 0.34) / 0.24) * 15; // nasal bridge to Prn (~225, y~92 -> noseH~38)
+				else if (t < 0.72) skinX = 225 - ((t - 0.58) / 0.14) * 20; // columella to Sn (~205, y~115)
+				else if (t < 0.85) skinX = 205 + ((t - 0.72) / 0.13) * 8; // upper lip Ls (~213, y~135)
+				else skinX = 213 - ((t - 0.85) / 0.15) * 6; // stable lower edge (~207)
+
+				// Inject a 6-row bottom-margin scanner/rim flare ledge jumping +28px anteriorly.
+				if (y >= height - 6) {
+					skinX = 236;
+				}
+				for (let x = 0; x < width; x++) {
+					const cx = facing === "right" ? x : width - 1 - x;
+					lum[y * width + x] = cx >= 0 && cx <= skinX ? 0.5 : 0.0;
+				}
+			}
+
+			const curve = extractSoftTissueProfileCurve(lum, width, height, facing);
+			assert.equal(curve.isUsable, true);
+			assert.equal(curve.isAnteriorCropped, false);
+			// The bottom flare ledge must be stripped so the smoothed curve never drags out toward the frame edge.
+			for (let y = height - 12; y < height; y++) {
+				const xv = curve.xByRow[y];
+				if (xv !== undefined && Number.isFinite(xv)) {
+					const ant = facing === "right" ? xv : width - 1 - xv;
+					assert.ok(
+						ant < 216,
+						`Expected tail flare stripped (${facing}) at y=${y}, got ant=${ant.toFixed(1)}`,
+					);
+				}
+			}
+			assert.ok(curve.maxValidY !== null && curve.maxValidY <= height - 7);
+
+			// Short CBCT-like bone anchors (S/N high, Pog/Me clamped at bottom edge; maxY - Prn.y ~ 61 < 1.8 * noseH ~ 68).
+			const m = (x: number, y: number) => ({ x: facing === "right" ? x : width - 1 - x, y });
+			const anchors: SoftTissueBoneAnchors = {
+				S: m(85, 56),
+				N: m(175, 52),
+				ANS: m(175, 118),
+				A: m(174, 126),
+				U1t: m(176, 158),
+				B: m(168, 159),
+				Pog: m(172, 159),
+				Me: m(162, 159),
+			};
+			const lm = detectSoftTissueProfileLandmarks(curve, anchors, facing);
+			assert.equal(lm.isUsable, true);
+			assert.ok(lm.Ns, `Expected Ns recovered via saddle fallback (${facing})`);
+			assert.ok(lm.Ns.y >= 46 && lm.Ns.y <= 64, `Unexpected Ns.y=${lm.Ns.y} (${facing})`);
+			assert.ok(lm.Prn, `Expected Prn (${facing})`);
+			assert.ok(lm.Sn, `Expected Sn (${facing})`);
+			assert.ok(lm.Ls, `Expected Ls (${facing})`);
+			// Bottom truncated right below upper lip: must not hallucinate Li/Sm/Pog'.
+			assert.equal(lm.Li, null);
+			assert.equal(lm.Sm, null);
+			assert.equal(lm.Pog_prime, null);
+		}
+
+		// Negative control: genuine gradual chin/chest protrusion in the bottom 10% (no sudden ledge jump) is preserved.
+		const chinLum = new Float32Array(width * height);
+		for (let y = 0; y < height; y++) {
+			const skinX = y >= height - 10 ? 190 + (y - (height - 10)) * 2 : 190;
+			for (let x = 0; x <= skinX; x++) {
+				chinLum[y * width + x] = 0.5;
+			}
+		}
+		const chinCurve = extractSoftTissueProfileCurve(chinLum, width, height, "right");
+		assert.equal(chinCurve.maxValidY, height - 1);
+	});
 });

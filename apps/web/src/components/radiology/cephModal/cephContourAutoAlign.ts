@@ -808,6 +808,9 @@ const SOFT_PROFILE_DEFAULT_SEGMENT_GAP_PX = 4;
 const SOFT_PROFILE_NAN_SENTINEL = -999;
 const SOFT_PROFILE_SENTINEL_CUTOFF = -900;
 const SOFT_PROFILE_BORDER_CLIP_LIMIT = 0.35;
+const SOFT_PROFILE_TAIL_FLARE_JUMP_FACTOR = 0.06;
+const SOFT_PROFILE_TAIL_FLARE_MIN_JUMP_PX = 8;
+const SOFT_PROFILE_TAIL_FLARE_ZONE_RATIO = 0.12;
 const SOFT_PROFILE_KEYS_IN_LANDMARK_MAP: readonly SoftTissueLandmarkMapKey[] = [
 	"Prn",
 	"Ls",
@@ -1192,6 +1195,71 @@ function normalizedGaussianFilter1D(src: Float64Array, sigma: number): Float64Ar
 	return out;
 }
 
+/**
+ * Strips thin bottom-margin anterior flare ledges (e.g., CBCT scanner table/chinrest
+ * or circular FOV rim artifacts protruding far anteriorly over the last <=12% of rows
+ * with a sharp step jump) before median/Gaussian smoothing so they cannot drag the
+ * smoothed profile spline out into empty black background.
+ */
+function stripAnteriorTailFlareInPlace(
+	rawXByRow: Float64Array,
+	width: number,
+	height: number,
+	facing: "right" | "left",
+): void {
+	const zoneRows = clamp(Math.floor(height * SOFT_PROFILE_TAIL_FLARE_ZONE_RATIO), 4, 24);
+	const scanStart = Math.max(2, height - zoneRows);
+	const minJumpPx = Math.max(SOFT_PROFILE_TAIL_FLARE_MIN_JUMP_PX, width * SOFT_PROFILE_TAIL_FLARE_JUMP_FACTOR);
+
+	let flareStart = -1;
+	for (let y = scanStart; y < height; y++) {
+		const prevX = rawXByRow[y - 1] ?? Number.NaN;
+		const curX = rawXByRow[y] ?? Number.NaN;
+		if (!Number.isFinite(prevX) || !Number.isFinite(curX)) continue;
+		const prevAnt = anteriorCoord(prevX, width, facing);
+		const curAnt = anteriorCoord(curX, width, facing);
+		const stepAnterior = curAnt - prevAnt;
+		if (stepAnterior < minJumpPx) continue;
+
+		// Confirm a short stable baseline directly above (prevents stripping legitimate steep chin curves).
+		const baseStart = Math.max(0, y - 5);
+		let stablePrevCount = 0;
+		for (let by = baseStart; by < y - 1; by++) {
+			const bx = rawXByRow[by] ?? Number.NaN;
+			if (!Number.isFinite(bx)) continue;
+			const bAnt = anteriorCoord(bx, width, facing);
+			if (Math.abs(bAnt - prevAnt) <= minJumpPx * 0.5) {
+				stablePrevCount += 1;
+			}
+		}
+		if (stablePrevCount < 2) continue;
+
+		// Confirm every remaining valid row stays far anterior of the pre-jump baseline.
+		const stayThreshold = prevAnt + minJumpPx * 0.5;
+		let allAnterior = true;
+		let tailCount = 0;
+		for (let ty = y; ty < height; ty++) {
+			const tx = rawXByRow[ty] ?? Number.NaN;
+			if (!Number.isFinite(tx)) continue;
+			tailCount += 1;
+			if (anteriorCoord(tx, width, facing) < stayThreshold) {
+				allAnterior = false;
+				break;
+			}
+		}
+		if (allAnterior && tailCount >= 1) {
+			flareStart = y;
+			break;
+		}
+	}
+
+	if (flareStart >= 0) {
+		for (let y = flareStart; y < height; y++) {
+			rawXByRow[y] = Number.NaN;
+		}
+	}
+}
+
 function createEmptySoftTissueCurve(
 	width: number,
 	height: number,
@@ -1433,6 +1501,8 @@ export function extractSoftTissueProfileCurve(
 			threshold,
 		);
 	}
+
+	stripAnteriorTailFlareInPlace(rawXByRow, width, height, facing);
 
 	const medianWindow = options?.medianWindow ?? SOFT_PROFILE_DEFAULT_MEDIAN_WINDOW;
 	const gaussianSigma = options?.gaussianSigma ?? SOFT_PROFILE_DEFAULT_GAUSS_SIGMA;
@@ -1899,6 +1969,8 @@ export function detectSoftTissueProfileLandmarks(
 	}
 
 	// 1b. Early Ns (soft-tissue nasion): allows nose-height calibration when auto-estimated Pog/Me clamp to bottom edge.
+	// On cropped/unanchored CBCT-derived TRG frames, contour-estimated N can sit posteriorly inside the maxilla/sinus
+	// while the real nasion concavity stays sharp on the anterior skin curve between top/forehead border flare and Prn.
 	let ns: Point2D | null = null;
 	if (N && minY <= N.y + mm(6)) {
 		const nsLo = clamp(N.y - mm(16), minY, curve.height - 1);
@@ -1927,11 +1999,49 @@ export function detectSoftTissueProfileLandmarks(
 		}
 	}
 
-	// If auto-estimated skeletal anchors clipped at the bottom frame edge (common on unanchored radiographs),
-	// calibrate lower facial vertical windows from the real detected nose height (Ns -> Prn) instead of clamped U1t/Pog.
 	const boneBottomClamped =
 		(Pog !== undefined && Pog.y >= curve.height - 2) ||
 		(Me !== undefined && Me.y >= curve.height - 2);
+
+	// Fallback Ns for cropped/auto-estimated CBCT-derived TRG where bone N is shifted posteriorly relative to the real face skin:
+	// locate the anterior nasion saddle (local min_anterior strictly inside a clear concavity flanked anteriorly by forehead/rim above and Prn below).
+	if (!ns && N && prn && boneBottomClamped) {
+		const searchLo = Math.max(minY + 2, Math.floor(curve.height * 0.14));
+		const searchHi = Math.floor(prn.y - Math.max(3, mm(6)));
+		if (searchHi - searchLo >= Math.max(5, mm(6))) {
+			const saddle = findProfileExtreme(curve, searchLo, searchHi, "min_anterior", facing);
+			if (saddle && saddle.y > searchLo + 1 && saddle.y < searchHi - 1) {
+				const saddleAnt = anteriorCoord(saddle.x, curve.width, facing);
+				const prnAnt = anteriorCoord(prn.x, curve.width, facing);
+				let upperMaxAnt = Number.NEGATIVE_INFINITY;
+				for (let y = Math.max(minY, searchLo - Math.round(mm(10))); y < saddle.y; y++) {
+					const xv = curve.xByRow[y] ?? Number.NaN;
+					if (!Number.isFinite(xv)) continue;
+					const a = anteriorCoord(xv, curve.width, facing);
+					if (a > upperMaxAnt) upperMaxAnt = a;
+				}
+				const upperDropPx = upperMaxAnt - saddleAnt;
+				const lowerRisePx = prnAnt - saddleAnt;
+				const antOffsetFromN = saddleAnt - anteriorCoord(N.x, curve.width, facing);
+				const vertOffsetFromN = Math.abs(saddle.y - N.y);
+				if (
+					isProfilePointPlausible(saddle, curve, facing, N, snLenPx) &&
+					upperDropPx >= 2.0 &&
+					lowerRisePx >= 3.0 &&
+					antOffsetFromN >= -mm(2) &&
+					antOffsetFromN <= 0.72 * snLenPx &&
+					vertOffsetFromN <= mm(20)
+				) {
+					ns = saddle;
+				}
+			}
+		}
+	}
+
+	// If auto-estimated skeletal anchors clipped at the bottom frame edge (common on unanchored radiographs),
+	// calibrate lower facial vertical windows from the real detected nose height (Ns -> Prn) instead of clamped U1t/Pog.
+	// Guard with `maxY - prn.y >= noseHeightPx * 1.2`, and require `noseHeightPx` to be anatomically sane vs the real vertical span;
+	// on short CBCT crops where auto-estimated `U1t` hit the bottom border, use the classical `ANS/A`-anchored vertical window when `Prn -> Sn` inflection is sharp.
 	const noseHeightPx = ns && prn ? prn.y - ns.y : 0;
 	const useNoseHeightAnchors =
 		boneBottomClamped &&
@@ -1940,13 +2050,21 @@ export function detectSoftTissueProfileLandmarks(
 		noseHeightPx >= mm(15) &&
 		maxY - prn.y >= noseHeightPx * 1.2;
 
-	const effectivePxPerMm = useNoseHeightAnchors ? clamp(noseHeightPx / 50, 0.4, 25) : pxPerMm;
+	// On short CBCT crops where the chin/B/Pog are cut off below the frame edge (`maxY - prn.y < noseHeightPx * 1.8`),
+	// keep `pxPerMm` anchored to the cranial base, keep `Sn` bounded to the nose-to-incisor span (`prn + noseHeightPx * 0.65`),
+	// and do not hallucinate `Li` onto the upper-lip curve.
+	const isBottomTruncatedAtLips = useNoseHeightAnchors && prn !== null && maxY - prn.y < noseHeightPx * 1.8;
+	const effectivePxPerMm = useNoseHeightAnchors && !isBottomTruncatedAtLips ? clamp(noseHeightPx / 50, 0.4, 25) : pxPerMm;
 	const effMm = (val: number) => val * effectivePxPerMm;
 	const effU1tY = useNoseHeightAnchors && prn
-		? prn.y + noseHeightPx * 0.65
+		? isBottomTruncatedAtLips
+			? U1t ? U1t.y : prn.y + noseHeightPx * 0.65
+			: prn.y + noseHeightPx * 0.65
 		: U1t ? U1t.y : A ? A.y + mm(10) : ANS ? ANS.y + mm(18) : null;
 	const effBRefY = useNoseHeightAnchors && prn
-		? prn.y + noseHeightPx * 1.15
+		? isBottomTruncatedAtLips
+			? B ? B.y : Math.max(maxY, prn.y + noseHeightPx * 1.15)
+			: prn.y + noseHeightPx * 1.15
 		: B ? B.y : null;
 	const effPogRefY = useNoseHeightAnchors && prn
 		? prn.y + noseHeightPx * 1.58
@@ -1958,8 +2076,12 @@ export function detectSoftTissueProfileLandmarks(
 	// 2. Sn (initial subnasale inflection between Prn and U1t, |g1| <= 0.6 * max(|g1|)).
 	let sn: Point2D | null = null;
 	const u1tY = effU1tY;
-	if (prn && u1tY !== null && u1tY > prn.y + effMm(5)) {
-		const cand = detectSubnasaleByInflection(curve, prn.y + effMm(2), u1tY, facing);
+	const snSearchHi =
+		isBottomTruncatedAtLips && prn && u1tY !== null
+			? Math.min(u1tY, prn.y + noseHeightPx * 0.65)
+			: u1tY;
+	if (prn && snSearchHi !== null && snSearchHi > prn.y + effMm(5)) {
+		const cand = detectSubnasaleByInflection(curve, prn.y + effMm(2), snSearchHi, facing);
 		if (isProfilePointPlausible(cand, curve, facing, ANS ?? A ?? N, snLenPx)) {
 			sn = cand;
 		}
@@ -1997,7 +2119,7 @@ export function detectSoftTissueProfileLandmarks(
 	// do not pull Li onto the descending upper-lip flank.
 	let li: Point2D | null = null;
 	const lowerRefY = effBRefY !== null ? effBRefY : effPogRefY !== null ? effPogRefY - effMm(8) : null;
-	if (u1tY !== null && lowerRefY !== null) {
+	if (!isBottomTruncatedAtLips && u1tY !== null && lowerRefY !== null) {
 		let liLo = ls ? Math.max(ls.y + effMm(4), u1tY - effMm(5)) : u1tY - effMm(4);
 		if (ls) {
 			const cleftHi = Math.min(lowerRefY - effMm(4), Math.max(u1tY + effMm(6), ls.y + effMm(18)));
