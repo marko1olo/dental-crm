@@ -29,7 +29,7 @@ import {
 import { CashRegisterStudioModal } from "../../cashbox/CashRegisterStudioModal";
 import { CashShiftClosingModal } from "../../shift/CashShiftClosingModal";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
-import { DoctorShiftControlBar } from "../DoctorShiftControlBar";
+import { DoctorShiftControlBar } from "../../shift/DoctorShiftControlBar";
 
 // Regular expression to catch cartoon emojis
 const EMOJI_REGEX = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;

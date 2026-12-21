@@ -15,7 +15,7 @@ import {
   fetchAppointmentWaitlistMatchesRaw,
   fetchScheduleWaitlist,
 } from "../../../services/scheduleApi";
-import { handleBookWaitlistSlot } from "./waitlistSlotBookingHandler";
+import { handleBookWaitlistSlot } from "../view/scheduleModalsModules/waitlistSlotBookingHandler";
 import type { WaitlistCandidateItem, TargetSlotInfo } from "./waitlistTypes";
 import {
   generateWaitlistOfferMessage,
