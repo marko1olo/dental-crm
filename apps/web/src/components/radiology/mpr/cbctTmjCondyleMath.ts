@@ -1,10 +1,17 @@
 /**
  * DENTE CRM — CBCT TMJ Condyle Isolation & Joint Space Measurement Engine
- * (Oraxis condhead.pyd parity: bounded-bbox 3D condyle segmentation, volume, apex,
- *  anisotropic trilinear AJS/SJS/PJS ray measurements, and bilateral L/R asymmetry.)
+ *
+ * MIT Attribution:
+ * Local isotropic ROI resampling, Gaussian smoothing, MAD noise estimation,
+ * 3D Euclidean distance transform, slit-aware seeded watershed bridge separation,
+ * roundness screening, and cortical/subchondral defect checks adapted from
+ * Oraxis CT 0.4.9 `core/condhead.pyd`.
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk (Владислав Фисенко, Юрий Понык)
+ * License SHA-256: af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5
  *
  * Pure zero-DOM math, memory-safe for 4 GB RAM hosts (no full-volume float buffers).
- * Strict TypeScript: fully typed, no blind casts, no silent catches.
+ * Strict TypeScript: fully typed, no blind casts, no non-null assertions, no silent catches.
  */
 
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
@@ -20,6 +27,26 @@ export const TMJ_BILATERAL_FOV_THRESHOLD_MM = {
 	heightMm: CBCT_FOV_THRESHOLDS_MM.tmjMinHeightMm,
 } as const;
 
+/** Reference parameters from Oraxis CT 0.4.9 `core/condhead.pyd` (MIT). */
+export const ORAXIS_CONDHEAD_PARAMS = {
+	/** Base isotropic resampling step (mm). Scaled upward when needed for the RAM budget. */
+	baseStepMm: 0.3,
+	/** Pre-segmentation Gaussian smoothing sigma (mm). */
+	blurSigmaMm: 0.4,
+	/** Robust MAD-to-sigma conversion constant (1 / Phi^-1(0.75)). */
+	madScale: 1.4826,
+	/** Wide Gaussian smoothing sigma used for MAD noise residual estimation (mm). */
+	madBlurSigmaMm: 1.2,
+	/** Minimum articular joint slit width used for bridge separation (mm). */
+	slitMinMm: 0.9,
+	/** Minimum isoperimetric roundness of an isolated condylar head. */
+	roundnessMin: 0.56,
+	/** Minimum condylar head thickness threshold before flagging thinning (mm). */
+	thinCortexMm: 2.5,
+	/** Minimum internal subchondral pore/cyst diameter threshold (mm). */
+	holeThresholdMm: 0.75,
+} as const;
+
 export type TmjSide = "left" | "right";
 
 export type TmjAnalysisErrorCode =
@@ -27,7 +54,8 @@ export type TmjAnalysisErrorCode =
 	| "TMJ_OUT_OF_FOV"
 	| "INVALID_SEED"
 	| "SEED_NOT_IN_BONE"
-	| "CONDYLE_SEGMENTATION_EMPTY";
+	| "CONDYLE_SEGMENTATION_EMPTY"
+	| "ABORTED";
 
 export interface TmjAnalysisFailure {
 	readonly ok: false;
@@ -59,6 +87,21 @@ export interface TmjCondyleBoundsMm {
 	readonly maxZ: number;
 }
 
+export interface TmjCondyleQualityMetrics {
+	readonly isoStepMm: number;
+	readonly noiseSigmaHu: number;
+	readonly roundness: number;
+	readonly isCompact: boolean;
+	readonly corticalCoverage: number;
+	readonly subchondralVoidMm3: number;
+	readonly maxThicknessMm: number;
+	readonly hasThinCortex: boolean;
+	readonly hasSubchondralDefect: boolean;
+	readonly separatedFromFossaByWatershed: boolean;
+	readonly usedMorphologicalOpening: boolean;
+	readonly method: "condhead_watershed";
+}
+
 export interface TmjCondyleAnalysisSuccess {
 	readonly ok: true;
 	readonly side: TmjSide | null;
@@ -82,6 +125,7 @@ export interface TmjCondyleAnalysisSuccess {
 	readonly pjsOverAjsRatio: number | null;
 	readonly clinicalSummaryRu: string;
 	readonly warningRu: string | null;
+	readonly quality?: TmjCondyleQualityMetrics | undefined;
 }
 
 export type TmjCondyleAnalysisResult =
@@ -94,9 +138,9 @@ export interface TmjCondyleAnalysisOptions {
 	readonly side?: TmjSide | undefined;
 	/** Physical half-width of the local condyle ROI bounding box (mm). Default: 12.0. */
 	readonly roiRadiusMm?: number | undefined;
-	/** Maximum voxel count inside the strided ROI bounding box (4 GB RAM guard). Default: 120_000. */
+	/** Maximum voxel count inside the local isotropic ROI (4 GB RAM guard). Default: 120_000. */
 	readonly maxBboxVoxels?: number | undefined;
-	/** Maximum segmented condyle voxel count before stopping BFS (prevents leaking into full mandible). */
+	/** Maximum segmented condyle voxel count before stopping expansion. */
 	readonly maxCondyleVoxels?: number | undefined;
 	/** Maximum distance to search beyond condyle surface for glenoid fossa wall (mm). Default: 10.0. */
 	readonly maxJointSpaceSearchMm?: number | undefined;
@@ -107,6 +151,8 @@ export interface TmjCondyleAnalysisOptions {
 	/** Allows dedicated single-joint TMJ volumes narrower than bilateral 90x55 mm FOV. */
 	readonly allowUnilateralFov?: boolean | undefined;
 	readonly calibration?: CbctHuCalibrationResult | undefined;
+	/** Optional cooperative cancellation signal. */
+	readonly signal?: AbortSignal | undefined;
 }
 
 export interface TmjBilateralAsymmetryResult {
@@ -125,16 +171,26 @@ export interface TmjBilateralAsymmetryResult {
 
 const DEFAULT_ROI_RADIUS_MM = 12.0;
 const DEFAULT_MAX_BBOX_VOXELS = 120_000;
+const TARGET_ISO_VOXELS = 52_000;
 const DEFAULT_MAX_CONDYLE_VOXELS = 80_000;
 const DEFAULT_MAX_SPACE_SEARCH_MM = 10.0;
 /** Clinical threshold for bilateral joint-space asymmetry (mm). */
 const SYMMETRY_THRESHOLD_MM = 0.5;
+const INF_DIST_SQ = 1e20;
+const MIN_CORTICAL_COVERAGE = 0.75;
+const MIN_SUBCHONDRAL_VOID_MM3 = 0.75;
+const WATERSHED_BUCKETS = 512;
 
 function clampInt(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
 }
 
+function clampFloat(v: number, min: number, max: number): number {
+	return v < min ? min : v > max ? max : v;
+}
+
 function roundMm(v: number, digits = 2): number {
+	if (!Number.isFinite(v)) return 0;
 	const scale = 10 ** digits;
 	const r = Math.round(v * scale) / scale;
 	return Object.is(r, -0) ? 0 : r;
@@ -148,6 +204,51 @@ function isFinitePoint3D(p: Point3D | null | undefined): p is Point3D {
 		Number.isFinite(p.y) &&
 		Number.isFinite(p.z)
 	);
+}
+
+function isValidVolumeRef(volume: CbctVoxelVolume | null | undefined): volume is CbctVoxelVolume & { data: Int16Array } {
+	if (!volume || !volume.data || volume.isDisposed) return false;
+	const { width, height, depth } = volume.dimensions;
+	if (
+		!Number.isInteger(width) ||
+		!Number.isInteger(height) ||
+		!Number.isInteger(depth) ||
+		width < 2 ||
+		height < 2 ||
+		depth < 2
+	) {
+		return false;
+	}
+	const expectedLength = width * height * depth;
+	if (!Number.isSafeInteger(expectedLength) || volume.data.length < expectedLength) {
+		return false;
+	}
+	if (
+		!Number.isFinite(volume.spacingMm.x) ||
+		!Number.isFinite(volume.spacingMm.y) ||
+		!Number.isFinite(volume.spacingMm.z) ||
+		!(volume.spacingMm.x > 0) ||
+		!(volume.spacingMm.y > 0) ||
+		!(volume.spacingMm.z > 0)
+	) {
+		return false;
+	}
+	if (
+		!Number.isFinite(volume.originMm.x) ||
+		!Number.isFinite(volume.originMm.y) ||
+		!Number.isFinite(volume.originMm.z)
+	) {
+		return false;
+	}
+	return true;
+}
+
+function abortedResult(): TmjAnalysisFailure {
+	return {
+		ok: false,
+		code: "ABORTED",
+		reasonRu: "Расчёт ВНЧС отменён.",
+	};
 }
 
 function resolveCalibration(
@@ -228,6 +329,985 @@ function sampleWorldHuTrilinear(
 	const c0 = c00 + fy * (c10 - c00);
 	const c1 = c01 + fy * (c11 - c01);
 	return c0 + fz * (c1 - c0);
+}
+
+function buildGaussianKernel1D(sigmaVoxels: number): Float32Array {
+	const radius = clampInt(Math.ceil(sigmaVoxels * 2.5), 1, 4);
+	const kernel = new Float32Array(radius * 2 + 1);
+	const denom = 2 * sigmaVoxels * sigmaVoxels;
+	let sum = 0;
+	for (let k = -radius; k <= radius; k++) {
+		const w = Math.exp(-(k * k) / denom);
+		kernel[k + radius] = w;
+		sum += w;
+	}
+	if (sum > 0) {
+		for (let i = 0; i < kernel.length; i++) {
+			kernel[i] = (kernel[i] ?? 0) / sum;
+		}
+	}
+	return kernel;
+}
+
+/** Separable 3D Gaussian blur with clamped borders (zero-DOM, reusable scratch buffer). */
+function gaussianBlur3D(
+	src: Float32Array,
+	dst: Float32Array,
+	tmp: Float32Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	sigmaVoxels: number,
+): void {
+	if (!(sigmaVoxels >= 0.25)) {
+		dst.set(src);
+		return;
+	}
+	const kernel = buildGaussianKernel1D(sigmaVoxels);
+	const radius = (kernel.length - 1) >> 1;
+	const gSlice = gx * gy;
+
+	// Pass X: src -> dst
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const rowOff = zOff + y * gx;
+			for (let x = 0; x < gx; x++) {
+				let acc = 0;
+				for (let k = -radius; k <= radius; k++) {
+					const cx = clampInt(x + k, 0, gx - 1);
+					acc += (src[rowOff + cx] ?? 0) * (kernel[k + radius] ?? 0);
+				}
+				dst[rowOff + x] = acc;
+			}
+		}
+	}
+
+	// Pass Y: dst -> tmp
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			for (let x = 0; x < gx; x++) {
+				let acc = 0;
+				for (let k = -radius; k <= radius; k++) {
+					const cy = clampInt(y + k, 0, gy - 1);
+					acc += (dst[zOff + cy * gx + x] ?? 0) * (kernel[k + radius] ?? 0);
+				}
+				tmp[zOff + y * gx + x] = acc;
+			}
+		}
+	}
+
+	// Pass Z: tmp -> dst
+	for (let z = 0; z < gz; z++) {
+		for (let y = 0; y < gy; y++) {
+			const rowOff = y * gx;
+			for (let x = 0; x < gx; x++) {
+				let acc = 0;
+				for (let k = -radius; k <= radius; k++) {
+					const cz = clampInt(z + k, 0, gz - 1);
+					acc += (tmp[cz * gSlice + rowOff + x] ?? 0) * (kernel[k + radius] ?? 0);
+				}
+				dst[z * gSlice + rowOff + x] = acc;
+			}
+		}
+	}
+}
+
+/**
+ * Robust MAD noise sigma on a deterministic interior sample.
+ * Uses the unbiased 6-neighbor Laplacian residual (`sqrt(6/7) * 1.4826 * median(|x - avg6|)`)
+ * instead of allocating a second full-ROI blur buffer (faster and lighter for 4 GB RAM hosts).
+ */
+function estimateMadNoiseHu(
+	isoHu: Float32Array,
+	gx: number,
+	gy: number,
+	gz: number,
+): number {
+	const total = isoHu.length;
+	if (total === 0 || gx < 3 || gy < 3 || gz < 3) return 0;
+	const gSlice = gx * gy;
+	const maxSamples = 1536;
+	const step = Math.max(1, Math.floor(total / maxSamples));
+	const residuals = new Float32Array(maxSamples + 1);
+	let written = 0;
+
+	for (let i = 0; i < total && written < maxSamples; i += step) {
+		const z = (i / gSlice) | 0;
+		if (z <= 0 || z >= gz - 1) continue;
+		const rem = i - z * gSlice;
+		const y = (rem / gx) | 0;
+		if (y <= 0 || y >= gy - 1) continue;
+		const x = rem - y * gx;
+		if (x <= 0 || x >= gx - 1) continue;
+
+		const c = isoHu[i] ?? 0;
+		const avg6 =
+			((isoHu[i - 1] ?? 0) +
+				(isoHu[i + 1] ?? 0) +
+				(isoHu[i - gx] ?? 0) +
+				(isoHu[i + gx] ?? 0) +
+				(isoHu[i - gSlice] ?? 0) +
+				(isoHu[i + gSlice] ?? 0)) /
+			6;
+		const diff = Math.abs(c - avg6);
+		residuals[written++] = Number.isFinite(diff) ? diff : 0;
+	}
+
+	if (written === 0) return 0;
+	const view = residuals.subarray(0, written);
+	view.sort();
+	const mid = written >> 1;
+	const median =
+		(written & 1) === 1
+			? (view[mid] ?? 0)
+			: ((view[mid - 1] ?? 0) + (view[mid] ?? 0)) * 0.5;
+	// sqrt(6 / 7) corrects variance inflation of (x_0 - mean(6 neighbors)) under Gaussian noise.
+	return roundMm(ORAXIS_CONDHEAD_PARAMS.madScale * Math.sqrt(6 / 7) * median, 1);
+}
+
+/**
+ * Fills strictly enclosed interior cavities (e.g. subchondral cysts / marrow voids)
+ * by flood-filling background voxels reachable from the 6 outer ROI faces.
+ * Open articular joint spaces connect to the ROI boundary and are never bridged.
+ */
+function fillEnclosedHoles3D(
+	rawBone: Uint8Array,
+	gx: number,
+	gy: number,
+	gz: number,
+): Uint8Array {
+	const total = gx * gy * gz;
+	const gSlice = gx * gy;
+	const outside = new Uint8Array(total);
+	const queue = new Int32Array(total);
+	let qHead = 0;
+	let qTail = 0;
+
+	const seedOutside = (idx: number): void => {
+		if (outside[idx] === 1 || rawBone[idx] === 1) return;
+		outside[idx] = 1;
+		queue[qTail++] = idx;
+	};
+
+	for (let y = 0; y < gy; y++) {
+		for (let x = 0; x < gx; x++) {
+			seedOutside(y * gx + x);
+			seedOutside((gz - 1) * gSlice + y * gx + x);
+		}
+	}
+	for (let z = 1; z < gz - 1; z++) {
+		const zOff = z * gSlice;
+		for (let x = 0; x < gx; x++) {
+			seedOutside(zOff + x);
+			seedOutside(zOff + (gy - 1) * gx + x);
+		}
+		for (let y = 1; y < gy - 1; y++) {
+			seedOutside(zOff + y * gx);
+			seedOutside(zOff + y * gx + (gx - 1));
+		}
+	}
+
+	while (qHead < qTail) {
+		const cur = queue[qHead++] ?? 0;
+		const z = Math.floor(cur / gSlice);
+		const rem = cur - z * gSlice;
+		const y = Math.floor(rem / gx);
+		const x = rem - y * gx;
+
+		if (x > 0) seedOutside(cur - 1);
+		if (x + 1 < gx) seedOutside(cur + 1);
+		if (y > 0) seedOutside(cur - gx);
+		if (y + 1 < gy) seedOutside(cur + gx);
+		if (z > 0) seedOutside(cur - gSlice);
+		if (z + 1 < gz) seedOutside(cur + gSlice);
+	}
+
+	const filled = new Uint8Array(total);
+	for (let i = 0; i < total; i++) {
+		filled[i] = outside[i] === 1 ? 0 : 1;
+	}
+	return filled;
+}
+
+/** 1D exact squared Euclidean distance transform (Felzenszwalb-Huttenlocher). */
+function edt1d(
+	f: Float32Array,
+	n: number,
+	d: Float32Array,
+	v: Int32Array,
+	z: Float32Array,
+): void {
+	let k = 0;
+	v[0] = 0;
+	z[0] = -INF_DIST_SQ;
+	z[1] = INF_DIST_SQ;
+
+	for (let q = 1; q < n; q++) {
+		const fq = f[q] ?? INF_DIST_SQ;
+		let s = 0;
+		for (;;) {
+			const vk = v[k] ?? 0;
+			const fvk = f[vk] ?? INF_DIST_SQ;
+			const denom = 2 * (q - vk);
+			s = denom > 0 ? ((fq + q * q) - (fvk + vk * vk)) / denom : INF_DIST_SQ;
+			if (s <= (z[k] ?? -INF_DIST_SQ) && k > 0) {
+				k--;
+			} else {
+				break;
+			}
+		}
+		k++;
+		v[k] = q;
+		z[k] = s;
+		z[k + 1] = INF_DIST_SQ;
+	}
+
+	k = 0;
+	for (let q = 0; q < n; q++) {
+		while ((z[k + 1] ?? INF_DIST_SQ) < q) {
+			k++;
+		}
+		const vk = v[k] ?? 0;
+		const diff = q - vk;
+		d[q] = diff * diff + (f[vk] ?? INF_DIST_SQ);
+	}
+}
+
+/** Exact separable 3D Euclidean distance transform (in mm) inside `mask === 1`. */
+function computeExactEdt3DMm(
+	mask: Uint8Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	stepX: number,
+	stepY: number,
+	stepZ: number,
+): Float32Array {
+	const total = gx * gy * gz;
+	const gSlice = gx * gy;
+	const distSq = new Float32Array(total);
+	const sxSq = stepX * stepX;
+	const sySq = stepY * stepY;
+	const szSq = stepZ * stepZ;
+
+	// Seed distances with boundary awareness (ROI outer faces treated as distance 1 step).
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const rowOff = zOff + y * gx;
+			for (let x = 0; x < gx; x++) {
+				const idx = rowOff + x;
+				distSq[idx] = mask[idx] === 1 ? INF_DIST_SQ : 0;
+			}
+		}
+	}
+
+	const maxDim = Math.max(gx, gy, gz);
+	const f = new Float32Array(maxDim + 2);
+	const d = new Float32Array(maxDim + 2);
+	const v = new Int32Array(maxDim + 2);
+	const zBuf = new Float32Array(maxDim + 3);
+
+	// 1D pass along X (pad ends with 0 so ROI border counts as background)
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const rowOff = zOff + y * gx;
+			f[0] = 0;
+			for (let x = 0; x < gx; x++) {
+				f[x + 1] = (distSq[rowOff + x] ?? INF_DIST_SQ) / sxSq;
+			}
+			f[gx + 1] = 0;
+			edt1d(f, gx + 2, d, v, zBuf);
+			for (let x = 0; x < gx; x++) {
+				distSq[rowOff + x] = (d[x + 1] ?? INF_DIST_SQ) * sxSq;
+			}
+		}
+	}
+
+	// 1D pass along Y
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let x = 0; x < gx; x++) {
+			f[0] = 0;
+			for (let y = 0; y < gy; y++) {
+				f[y + 1] = (distSq[zOff + y * gx + x] ?? INF_DIST_SQ) / sySq;
+			}
+			f[gy + 1] = 0;
+			edt1d(f, gy + 2, d, v, zBuf);
+			for (let y = 0; y < gy; y++) {
+				distSq[zOff + y * gx + x] = (d[y + 1] ?? INF_DIST_SQ) * sySq;
+			}
+		}
+	}
+
+	// 1D pass along Z
+	for (let y = 0; y < gy; y++) {
+		const yOff = y * gx;
+		for (let x = 0; x < gx; x++) {
+			f[0] = 0;
+			for (let z = 0; z < gz; z++) {
+				f[z + 1] = (distSq[z * gSlice + yOff + x] ?? INF_DIST_SQ) / szSq;
+			}
+			f[gz + 1] = 0;
+			edt1d(f, gz + 2, d, v, zBuf);
+			for (let z = 0; z < gz; z++) {
+				const sq = Math.max(0, (d[z + 1] ?? 0) * szSq);
+				distSq[z * gSlice + yOff + x] = Math.sqrt(sq);
+			}
+		}
+	}
+
+	return distSq;
+}
+
+/** Finds nearest bone voxel within `maxRadiusMm` of the rounded seed voxel. */
+function snapSeedToBoneVoxel(
+	filledBone: Uint8Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	sGx: number,
+	sGy: number,
+	sGz: number,
+	stepIsoMm: number,
+	maxRadiusMm = 2.0,
+): number | null {
+	const gSlice = gx * gy;
+	const exactIdx = sGz * gSlice + sGy * gx + sGx;
+	if (filledBone[exactIdx] === 1) return exactIdx;
+
+	const rad = Math.max(1, Math.ceil(maxRadiusMm / stepIsoMm));
+	let bestIdx: number | null = null;
+	let bestDistSq = Number.POSITIVE_INFINITY;
+
+	for (let dz = -rad; dz <= rad; dz++) {
+		const z = sGz + dz;
+		if (z < 0 || z >= gz) continue;
+		for (let dy = -rad; dy <= rad; dy++) {
+			const y = sGy + dy;
+			if (y < 0 || y >= gy) continue;
+			for (let dx = -rad; dx <= rad; dx++) {
+				const x = sGx + dx;
+				if (x < 0 || x >= gx) continue;
+				const idx = z * gSlice + y * gx + x;
+				if (filledBone[idx] !== 1) continue;
+				const dSq = dx * dx + dy * dy + dz * dz;
+				if (dSq < bestDistSq) {
+					bestDistSq = dSq;
+					bestIdx = idx;
+				}
+			}
+		}
+	}
+	return bestIdx;
+}
+
+/** Climbs strictly uphill in `edtMm` (6-connected) from `startIdx` to the local condyle core peak. */
+function climbToEdtPeak(
+	edtMm: Float32Array,
+	filledBone: Uint8Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	startIdx: number,
+): number {
+	const gSlice = gx * gy;
+	let cur = startIdx;
+	let curVal = edtMm[cur] ?? 0;
+	const maxSteps = gx + gy + gz;
+
+	for (let step = 0; step < maxSteps; step++) {
+		const z = Math.floor(cur / gSlice);
+		const rem = cur - z * gSlice;
+		const y = Math.floor(rem / gx);
+		const x = rem - y * gx;
+
+		let bestIdx = cur;
+		let bestVal = curVal;
+
+		const check = (nIdx: number): void => {
+			if (filledBone[nIdx] !== 1) return;
+			const v = edtMm[nIdx] ?? 0;
+			if (v > bestVal + 1e-6) {
+				bestVal = v;
+				bestIdx = nIdx;
+			}
+		};
+
+		if (x > 0) check(cur - 1);
+		if (x + 1 < gx) check(cur + 1);
+		if (y > 0) check(cur - gx);
+		if (y + 1 < gy) check(cur + gx);
+		if (z > 0) check(cur - gSlice);
+		if (z + 1 < gz) check(cur + gSlice);
+
+		if (bestIdx === cur) break;
+		cur = bestIdx;
+		curVal = bestVal;
+	}
+	return cur;
+}
+
+/** Computes Crofton-corrected isoperimetric sphericity `roundness` in [0..1] for a 3D binary mask. */
+function computeMaskRoundness(
+	mask: Uint8Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	stepX: number,
+	stepY: number,
+	stepZ: number,
+): { voxelCount: number; roundness: number } {
+	const gSlice = gx * gy;
+	let voxelCount = 0;
+	let exposedArea = 0;
+	const areaYZ = stepY * stepZ;
+	const areaXZ = stepX * stepZ;
+	const areaXY = stepX * stepY;
+
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const rowOff = zOff + y * gx;
+			for (let x = 0; x < gx; x++) {
+				const idx = rowOff + x;
+				if (mask[idx] !== 1) continue;
+				voxelCount++;
+				if (x === 0 || mask[idx - 1] !== 1) exposedArea += areaYZ;
+				if (x + 1 === gx || mask[idx + 1] !== 1) exposedArea += areaYZ;
+				if (y === 0 || mask[idx - gx] !== 1) exposedArea += areaXZ;
+				if (y + 1 === gy || mask[idx + gx] !== 1) exposedArea += areaXZ;
+				if (z === 0 || mask[idx - gSlice] !== 1) exposedArea += areaXY;
+				if (z + 1 === gz || mask[idx + gSlice] !== 1) exposedArea += areaXY;
+			}
+		}
+	}
+
+	if (voxelCount === 0 || exposedArea <= 0) {
+		return { voxelCount: 0, roundness: 0 };
+	}
+
+	// For a sphere on a cubic lattice, raw 6-neighbor face area ~= 1.5 * 4*pi*R^2.
+	const correctedArea = exposedArea * (2 / 3);
+	const volumeMm3 = voxelCount * stepX * stepY * stepZ;
+	const psi = (Math.cbrt(Math.PI) * Math.pow(6 * volumeMm3, 2 / 3)) / correctedArea;
+	return {
+		voxelCount,
+		roundness: roundMm(clampFloat(psi, 0, 1), 3),
+	};
+}
+
+/**
+ * Layer 2 bridge-escape defense: extracts the eroded condyle core (`edtMm >= erodeMm`)
+ * containing `seedPeakIdx`, then reconstructs outward monotonically downhill in `edtMm`
+ * within a strict geodesic distance cap so it never climbs back up into a glenoid fossa slab.
+ */
+function runConstrainedEdtOpening(
+	filledBone: Uint8Array,
+	edtMm: Float32Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	seedPeakIdx: number,
+	erodeMm: number,
+	stepIsoMm: number,
+	maxCondyleVoxels: number,
+): Uint8Array | null {
+	if ((edtMm[seedPeakIdx] ?? 0) < erodeMm) return null;
+	const total = gx * gy * gz;
+	const gSlice = gx * gy;
+	const mask = new Uint8Array(total);
+	const queue = new Int32Array(Math.min(total, Math.max(64, maxCondyleVoxels)));
+	const dist = new Float32Array(total);
+	dist.fill(Number.POSITIVE_INFINITY);
+
+	let qHead = 0;
+	let qTail = 0;
+	let count = 0;
+
+	// Stage 1: connected core component where edtMm >= erodeMm
+	mask[seedPeakIdx] = 1;
+	dist[seedPeakIdx] = 0;
+	queue[qTail++] = seedPeakIdx;
+	count++;
+
+	const tryCore = (nIdx: number): void => {
+		if (mask[nIdx] === 1 || filledBone[nIdx] !== 1) return;
+		if ((edtMm[nIdx] ?? 0) < erodeMm) return;
+		if (count >= maxCondyleVoxels || qTail >= queue.length) return;
+		mask[nIdx] = 1;
+		dist[nIdx] = 0;
+		queue[qTail++] = nIdx;
+		count++;
+	};
+
+	while (qHead < qTail) {
+		const cur = queue[qHead++] ?? 0;
+		const z = Math.floor(cur / gSlice);
+		const rem = cur - z * gSlice;
+		const y = Math.floor(rem / gx);
+		const x = rem - y * gx;
+
+		if (x > 0) tryCore(cur - 1);
+		if (x + 1 < gx) tryCore(cur + 1);
+		if (y > 0) tryCore(cur - gx);
+		if (y + 1 < gy) tryCore(cur + gx);
+		if (z > 0) tryCore(cur - gSlice);
+		if (z + 1 < gz) tryCore(cur + gSlice);
+	}
+
+	if (count < 4) return null;
+
+	// Stage 2: monotone-downhill bounded reconstruction from the core boundary
+	const maxDilateMm = erodeMm + stepIsoMm * 0.45;
+	const edtRiseEpsMm = stepIsoMm * 0.22;
+	qHead = 0;
+	while (qHead < qTail) {
+		const cur = queue[qHead++] ?? 0;
+		const curDist = dist[cur] ?? Number.POSITIVE_INFINITY;
+		if (curDist >= maxDilateMm) continue;
+		const curEdt = edtMm[cur] ?? 0;
+		const z = Math.floor(cur / gSlice);
+		const rem = cur - z * gSlice;
+		const y = Math.floor(rem / gx);
+		const x = rem - y * gx;
+
+		const tryDilate = (nIdx: number): void => {
+			if (mask[nIdx] === 1 || filledBone[nIdx] !== 1) return;
+			const nextDist = curDist + stepIsoMm;
+			if (nextDist > maxDilateMm + 1e-6) return;
+			const nextEdt = edtMm[nIdx] ?? 0;
+			// Never climb back up in thickness across a bridge saddle into the fossa roof
+			if (nextEdt > curEdt + edtRiseEpsMm) return;
+			if (count >= maxCondyleVoxels || qTail >= queue.length) return;
+			mask[nIdx] = 1;
+			dist[nIdx] = nextDist;
+			queue[qTail++] = nIdx;
+			count++;
+		};
+
+		if (x > 0) tryDilate(cur - 1);
+		if (x + 1 < gx) tryDilate(cur + 1);
+		if (y > 0) tryDilate(cur - gx);
+		if (y + 1 < gy) tryDilate(cur + gx);
+		if (z > 0) tryDilate(cur - gSlice);
+		if (z + 1 < gz) tryDilate(cur + gSlice);
+	}
+
+	return mask;
+}
+
+interface WatershedSegmentationOutput {
+	readonly mask: Uint8Array;
+	readonly voxelCount: number;
+	readonly roundness: number;
+	readonly separatedByWatershed: boolean;
+	readonly usedOpening: boolean;
+	readonly truncatedByCap: boolean;
+}
+
+/**
+ * Persistence-based 3D descending-EDT watershed with union-find basin merging.
+ * Splits condyle from temporal fossa across narrow bridges (`SLIT = 0.9 mm`) and
+ * falls back to constrained EDT opening if a flat slab still collapses roundness (`ROUND = 0.56`).
+ */
+function segmentCondyleWatershed(
+	filledBone: Uint8Array,
+	edtMm: Float32Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	seedPeakIdx: number,
+	stepX: number,
+	stepY: number,
+	stepZ: number,
+	maxCondyleVoxels: number,
+	signal?: AbortSignal | undefined,
+): WatershedSegmentationOutput | null {
+	const total = gx * gy * gz;
+	const gSlice = gx * gy;
+	const stepIsoMm = (stepX + stepY + stepZ) / 3;
+
+	let maxEdt = 0;
+	let boneCount = 0;
+	for (let i = 0; i < total; i++) {
+		if (filledBone[i] !== 1) continue;
+		boneCount++;
+		const d = edtMm[i] ?? 0;
+		if (d > maxEdt) maxEdt = d;
+	}
+
+	// Bucket-sort all bone voxels descending by EDT (O(N), zero heap allocations).
+	const bucketHead = new Int32Array(WATERSHED_BUCKETS);
+	bucketHead.fill(-1);
+	const nextInBucket = new Int32Array(total);
+	nextInBucket.fill(-1);
+	const invMaxEdt = maxEdt > 1e-6 ? (WATERSHED_BUCKETS - 1) / maxEdt : 0;
+
+	for (let i = 0; i < total; i++) {
+		if (filledBone[i] !== 1) continue;
+		const b = clampInt(Math.floor((edtMm[i] ?? 0) * invMaxEdt), 0, WATERSHED_BUCKETS - 1);
+		nextInBucket[i] = bucketHead[b] ?? -1;
+		bucketHead[b] = i;
+	}
+
+	// Union-find basin table (index 0 unused).
+	const label = new Int32Array(total);
+	const maxLabels = Math.min(Math.max(64, boneCount + 1), 65_536);
+	const parent = new Int32Array(maxLabels);
+	const peakEdt = new Float32Array(maxLabels);
+	const basinSize = new Int32Array(maxLabels);
+	let nextLabel = 1;
+
+	const findRoot = (x: number): number => {
+		let r = x;
+		while (r !== (parent[r] ?? r)) {
+			r = parent[r] ?? r;
+		}
+		let c = x;
+		while (c !== r) {
+			const p = parent[c] ?? r;
+			parent[c] = r;
+			c = p;
+		}
+		return r;
+	};
+
+	const minProminenceMm = Math.max(0.2, stepIsoMm * 0.35);
+	const maxSaddleBridgeMm = Math.max(ORAXIS_CONDHEAD_PARAMS.slitMinMm * 1.45, stepIsoMm * 2.1);
+
+	const shouldMergeBasins = (rootA: number, rootB: number, saddleEdt: number): boolean => {
+		const pA = peakEdt[rootA] ?? 0;
+		const pB = peakEdt[rootB] ?? 0;
+		const minPeak = pA < pB ? pA : pB;
+		const prominence = minPeak - saddleEdt;
+		const ratio = minPeak > 1e-6 ? saddleEdt / minPeak : 1;
+		if (saddleEdt <= maxSaddleBridgeMm && prominence >= minProminenceMm && ratio <= 0.82) {
+			return false;
+		}
+		return true;
+	};
+
+	let separatedByWatershed = false;
+	const pending = new Int32Array(Math.max(16, Math.min(boneCount, 4096)));
+
+	const neighborRoots: number[] = [];
+	const neighborEdts: number[] = [];
+
+	const collectNeighbors = (idx: number): void => {
+		neighborRoots.length = 0;
+		neighborEdts.length = 0;
+		const z = Math.floor(idx / gSlice);
+		const rem = idx - z * gSlice;
+		const y = Math.floor(rem / gx);
+		const x = rem - y * gx;
+
+		const inspect = (nIdx: number): void => {
+			const nl = label[nIdx] ?? 0;
+			if (nl === 0) return;
+			const r = findRoot(nl);
+			neighborRoots.push(r);
+			neighborEdts.push(edtMm[nIdx] ?? 0);
+		};
+
+		if (x > 0) inspect(idx - 1);
+		if (x + 1 < gx) inspect(idx + 1);
+		if (y > 0) inspect(idx - gx);
+		if (y + 1 < gy) inspect(idx + gx);
+		if (z > 0) inspect(idx - gSlice);
+		if (z + 1 < gz) inspect(idx + gSlice);
+	};
+
+	const assignVoxel = (idx: number): boolean => {
+		collectNeighbors(idx);
+		const saddleEdt = edtMm[idx] ?? 0;
+		if (neighborRoots.length === 0) {
+			if (nextLabel >= maxLabels) return false;
+			const id = nextLabel++;
+			parent[id] = id;
+			peakEdt[id] = saddleEdt;
+			basinSize[id] = 1;
+			label[idx] = id;
+			return true;
+		}
+
+		// Find dominant neighboring basin (highest peak EDT, tie-break largest size).
+		let domRoot = neighborRoots[0] ?? 0;
+		let domPeak = peakEdt[domRoot] ?? 0;
+		let domSize = basinSize[domRoot] ?? 0;
+		let bestNeighborEdt = neighborEdts[0] ?? 0;
+
+		for (let i = 1; i < neighborRoots.length; i++) {
+			const r = neighborRoots[i] ?? 0;
+			const p = peakEdt[r] ?? 0;
+			const sz = basinSize[r] ?? 0;
+			const ne = neighborEdts[i] ?? 0;
+			if (p > domPeak + 1e-6 || (Math.abs(p - domPeak) <= 1e-6 && sz > domSize)) {
+				domRoot = r;
+				domPeak = p;
+				domSize = sz;
+			}
+			if (ne > bestNeighborEdt) {
+				bestNeighborEdt = ne;
+			}
+		}
+
+		// Merge noise bumps inside the same structure; block across narrow fossa bridges.
+		for (let i = 0; i < neighborRoots.length; i++) {
+			const r = findRoot(neighborRoots[i] ?? 0);
+			const curDom = findRoot(domRoot);
+			if (r === curDom) continue;
+			if (shouldMergeBasins(curDom, r, saddleEdt)) {
+				parent[r] = curDom;
+				basinSize[curDom] = (basinSize[curDom] ?? 0) + (basinSize[r] ?? 0);
+			} else {
+				separatedByWatershed = true;
+			}
+		}
+
+		const finalRoot = findRoot(domRoot);
+		label[idx] = finalRoot;
+		basinSize[finalRoot] = (basinSize[finalRoot] ?? 0) + 1;
+		return true;
+	};
+
+	// Sweep buckets from highest EDT down to lowest; resolve intra-bucket plateaus via wavefront.
+	for (let b = WATERSHED_BUCKETS - 1; b >= 0; b--) {
+		if ((b & 31) === 0 && signal?.aborted) return null;
+		let node = bucketHead[b] ?? -1;
+		if (node === -1) continue;
+
+		// Process nodes that already touch a labeled neighbor first (handles flat slabs cleanly).
+		let deferred: number[] | null = null;
+		let pendingCount = 0;
+
+		while (node !== -1) {
+			const next = nextInBucket[node] ?? -1;
+			collectNeighbors(node);
+			if (neighborRoots.length > 0) {
+				assignVoxel(node);
+			} else if (pendingCount < pending.length) {
+				pending[pendingCount++] = node;
+			} else {
+				if (!deferred) deferred = [];
+				deferred.push(node);
+			}
+			node = next;
+		}
+
+		// Propagate wavefront inside this bucket before spawning new local peaks.
+		let progressed = true;
+		while (progressed && pendingCount > 0) {
+			progressed = false;
+			let write = 0;
+			for (let i = 0; i < pendingCount; i++) {
+				const idx = pending[i] ?? -1;
+				if (idx < 0) continue;
+				collectNeighbors(idx);
+				if (neighborRoots.length > 0) {
+					assignVoxel(idx);
+					progressed = true;
+				} else {
+					pending[write++] = idx;
+				}
+			}
+			pendingCount = write;
+		}
+
+		for (let i = 0; i < pendingCount; i++) {
+			const idx = pending[i] ?? -1;
+			if (idx >= 0 && (label[idx] ?? 0) === 0) {
+				assignVoxel(idx);
+			}
+		}
+		if (deferred) {
+			for (let i = 0; i < deferred.length; i++) {
+				const idx = deferred[i] ?? -1;
+				if (idx >= 0 && (label[idx] ?? 0) === 0) {
+					assignVoxel(idx);
+				}
+			}
+		}
+	}
+
+	const rawSeedLabel = label[seedPeakIdx] ?? 0;
+	const seedRoot = rawSeedLabel > 0 ? findRoot(rawSeedLabel) : 0;
+
+	let mask: Uint8Array = new Uint8Array(total);
+	let voxelCount = 0;
+	let truncatedByCap = false;
+
+	if (seedRoot > 0) {
+		for (let i = 0; i < total; i++) {
+			const l = label[i] ?? 0;
+			if (l === 0) continue;
+			if (findRoot(l) === seedRoot) {
+				if (voxelCount >= maxCondyleVoxels) {
+					truncatedByCap = true;
+					break;
+				}
+				mask[i] = 1;
+				voxelCount++;
+			}
+		}
+	}
+
+	let stats = computeMaskRoundness(mask, gx, gy, gz, stepX, stepY, stepZ);
+	let usedOpening = false;
+	const condylePeakEdt = edtMm[seedPeakIdx] ?? 0;
+
+	// Layer 2: if a uniform-thickness bridge leaked into a flat fossa slab, sever via constrained opening.
+	if (stats.roundness < ORAXIS_CONDHEAD_PARAMS.roundnessMin && condylePeakEdt >= ORAXIS_CONDHEAD_PARAMS.slitMinMm) {
+		const candidateRadii = [
+			ORAXIS_CONDHEAD_PARAMS.slitMinMm,
+			Math.min(1.25, condylePeakEdt * 0.52),
+		];
+		for (const erodeMm of candidateRadii) {
+			if (erodeMm >= condylePeakEdt * 0.65) continue;
+			const opened = runConstrainedEdtOpening(
+				filledBone,
+				edtMm,
+				gx,
+				gy,
+				gz,
+				seedPeakIdx,
+				erodeMm,
+				stepIsoMm,
+				maxCondyleVoxels,
+			);
+			if (!opened) continue;
+			const openedStats = computeMaskRoundness(opened, gx, gy, gz, stepX, stepY, stepZ);
+			if (
+				openedStats.voxelCount >= 12 &&
+				openedStats.voxelCount >= stats.voxelCount * 0.2 &&
+				(openedStats.roundness >= ORAXIS_CONDHEAD_PARAMS.roundnessMin ||
+					openedStats.roundness >= stats.roundness + 0.08)
+			) {
+				mask = opened;
+				stats = openedStats;
+				usedOpening = true;
+				truncatedByCap = false;
+				break;
+			}
+		}
+	}
+
+	return {
+		mask,
+		voxelCount: stats.voxelCount,
+		roundness: stats.roundness,
+		separatedByWatershed,
+		usedOpening,
+		truncatedByCap,
+	};
+}
+
+/**
+ * Evaluates articular cortical coverage and enclosed subchondral defect volume.
+ * Ignores the inferior 15% of the condyle Z-span where the head transitions into the neck.
+ */
+function evaluateCorticalAndSubchondralIntegrity(
+	mask: Uint8Array,
+	rawBone: Uint8Array,
+	filledBone: Uint8Array,
+	isoHu: Float32Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	stepX: number,
+	stepY: number,
+	stepZ: number,
+	corticalThresholdHu: number,
+	minZIdx: number,
+	maxZIdx: number,
+	maxThicknessMm: number,
+): {
+	corticalCoverage: number;
+	subchondralVoidMm3: number;
+	hasThinCortex: boolean;
+	hasSubchondralDefect: boolean;
+} {
+	const gSlice = gx * gy;
+	const zCutoff = minZIdx + Math.floor((maxZIdx - minZIdx) * 0.15);
+	let surfaceCount = 0;
+	let denseCorticalCount = 0;
+	let internalVoidCount = 0;
+
+	for (let z = 0; z < gz; z++) {
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const rowOff = zOff + y * gx;
+			for (let x = 0; x < gx; x++) {
+				const idx = rowOff + x;
+				if (mask[idx] !== 1) continue;
+
+				if (rawBone[idx] === 0 && filledBone[idx] === 1) {
+					internalVoidCount++;
+				}
+
+				if (z < zCutoff) continue;
+
+				const outXm = x === 0 || mask[idx - 1] !== 1;
+				const outXp = x + 1 === gx || mask[idx + 1] !== 1;
+				const outYm = y === 0 || mask[idx - gx] !== 1;
+				const outYp = y + 1 === gy || mask[idx + gx] !== 1;
+				const outZm = z === 0 || mask[idx - gSlice] !== 1;
+				const outZp = z + 1 === gz || mask[idx + gSlice] !== 1;
+
+				if (!(outXm || outXp || outYm || outYp || outZm || outZp)) continue;
+
+				surfaceCount++;
+				// Check both the boundary voxel and 1 step inward to avoid partial-volume false alarms.
+				let maxLocalHu = isoHu[idx] ?? -1000;
+				if (outXm && x + 1 < gx && mask[idx + 1] === 1) {
+					const h = isoHu[idx + 1] ?? -1000;
+					if (h > maxLocalHu) maxLocalHu = h;
+				}
+				if (outXp && x > 0 && mask[idx - 1] === 1) {
+					const h = isoHu[idx - 1] ?? -1000;
+					if (h > maxLocalHu) maxLocalHu = h;
+				}
+				if (outYm && y + 1 < gy && mask[idx + gx] === 1) {
+					const h = isoHu[idx + gx] ?? -1000;
+					if (h > maxLocalHu) maxLocalHu = h;
+				}
+				if (outYp && y > 0 && mask[idx - gx] === 1) {
+					const h = isoHu[idx - gx] ?? -1000;
+					if (h > maxLocalHu) maxLocalHu = h;
+				}
+				if (outZm && z + 1 < gz && mask[idx + gSlice] === 1) {
+					const h = isoHu[idx + gSlice] ?? -1000;
+					if (h > maxLocalHu) maxLocalHu = h;
+				}
+				if (outZp && z > 0 && mask[idx - gSlice] === 1) {
+					const h = isoHu[idx - gSlice] ?? -1000;
+					if (h > maxLocalHu) maxLocalHu = h;
+				}
+
+				if (maxLocalHu >= corticalThresholdHu) {
+					denseCorticalCount++;
+				}
+			}
+		}
+	}
+
+	const corticalCoverage =
+		surfaceCount > 0 ? roundMm(denseCorticalCount / surfaceCount, 3) : 0;
+	const subchondralVoidMm3 = roundMm(internalVoidCount * stepX * stepY * stepZ, 2);
+	const hasSubchondralDefect = subchondralVoidMm3 >= MIN_SUBCHONDRAL_VOID_MM3;
+	const hasThinCortex =
+		corticalCoverage < MIN_CORTICAL_COVERAGE ||
+		maxThicknessMm < ORAXIS_CONDHEAD_PARAMS.thinCortexMm;
+
+	return {
+		corticalCoverage,
+		subchondralVoidMm3,
+		hasThinCortex,
+		hasSubchondralDefect,
+	};
 }
 
 function jointSpaceLabelRu(direction: "anterior" | "superior" | "posterior"): string {
@@ -338,7 +1418,7 @@ function measureJointSpaceRay(
 	};
 
 	// Phase 2: Walk across the dark articular joint space to the opposing fossa bone wall.
-	// Require either a non-metal bone reading sustained for >= 2 steps so isolated metal streaks
+	// Require a non-metal bone reading sustained for >= 2 steps so isolated metal streaks
 	// never masquerade as a glenoid fossa wall.
 	const searchLimitT = condyleExitT + maxSearchMm;
 	let fossaEntryT: number | null = null;
@@ -416,8 +1496,9 @@ function measureJointSpaceRay(
 }
 
 /**
- * Isolates a mandibular condylar head inside a memory-bounded local ROI box and
- * measures anterior (AJS), superior (SJS), and posterior (PJS) joint spaces in mm.
+ * Isolates a mandibular condylar head inside a memory-bounded local isotropic ROI box
+ * using Gaussian smoothing, 3D EDT, and slit-aware seeded watershed (`condhead.pyd` MIT),
+ * then measures anterior (AJS), superior (SJS), and posterior (PJS) joint spaces in mm.
  */
 export function analyzeTmjCondyle(
 	options: TmjCondyleAnalysisOptions,
@@ -431,19 +1512,12 @@ export function analyzeTmjCondyle(
 		maxCondyleVoxels = DEFAULT_MAX_CONDYLE_VOXELS,
 		maxJointSpaceSearchMm = DEFAULT_MAX_SPACE_SEARCH_MM,
 		allowUnilateralFov = false,
+		signal,
 	} = options;
 
-	if (
-		!volume ||
-		!volume.data ||
-		volume.isDisposed ||
-		volume.dimensions.width < 2 ||
-		volume.dimensions.height < 2 ||
-		volume.dimensions.depth < 2 ||
-		!(volume.spacingMm.x > 0) ||
-		!(volume.spacingMm.y > 0) ||
-		!(volume.spacingMm.z > 0)
-	) {
+	if (signal?.aborted) return abortedResult();
+
+	if (!isValidVolumeRef(volume)) {
 		return {
 			ok: false,
 			code: "INVALID_VOLUME",
@@ -478,20 +1552,20 @@ export function analyzeTmjCondyle(
 	const oy = volume.originMm.y;
 	const oz = volume.originMm.z;
 
-	const minBoundX = ox - sx * 0.5;
-	const maxBoundX = ox + (width - 1) * sx + sx * 0.5;
-	const minBoundY = oy - sy * 0.5;
-	const maxBoundY = oy + (height - 1) * sy + sy * 0.5;
-	const minBoundZ = oz - sz * 0.5;
-	const maxBoundZ = oz + (depth - 1) * sz + sz * 0.5;
+	const minVolX = ox;
+	const maxVolX = ox + (width - 1) * sx;
+	const minVolY = oy;
+	const maxVolY = oy + (height - 1) * sy;
+	const minVolZ = oz;
+	const maxVolZ = oz + (depth - 1) * sz;
 
 	if (
-		seedMm.x < minBoundX ||
-		seedMm.x > maxBoundX ||
-		seedMm.y < minBoundY ||
-		seedMm.y > maxBoundY ||
-		seedMm.z < minBoundZ ||
-		seedMm.z > maxBoundZ
+		seedMm.x < minVolX - sx * 0.5 ||
+		seedMm.x > maxVolX + sx * 0.5 ||
+		seedMm.y < minVolY - sy * 0.5 ||
+		seedMm.y > maxVolY + sy * 0.5 ||
+		seedMm.z < minVolZ - sz * 0.5 ||
+		seedMm.z > maxVolZ + sz * 0.5
 	) {
 		return {
 			ok: false,
@@ -501,7 +1575,7 @@ export function analyzeTmjCondyle(
 	}
 
 	const cal = resolveCalibration(volume, options.calibration);
-	const shiftHu = cal.shiftOffsetHu;
+	const shiftHu = Number.isFinite(cal.shiftOffsetHu) ? cal.shiftOffsetHu : 0;
 	const boneThresholdHu =
 		options.boneThresholdHu !== undefined && Number.isFinite(options.boneThresholdHu)
 			? options.boneThresholdHu
@@ -509,13 +1583,11 @@ export function analyzeTmjCondyle(
 
 	const data = volume.data;
 	const sliceSize = width * height;
-
 	const seedVx = clampInt(Math.round((seedMm.x - ox) / sx), 0, width - 1);
 	const seedVy = clampInt(Math.round((seedMm.y - oy) / sy), 0, height - 1);
 	const seedVz = clampInt(Math.round((seedMm.z - oz) / sz), 0, depth - 1);
-
 	const seedHu = (data[seedVz * sliceSize + seedVy * width + seedVx] ?? -1000) + shiftHu;
-	if (seedHu < boneThresholdHu) {
+	if (!Number.isFinite(seedHu) || seedHu < boneThresholdHu) {
 		return {
 			ok: false,
 			code: "SEED_NOT_IN_BONE",
@@ -523,161 +1595,59 @@ export function analyzeTmjCondyle(
 		};
 	}
 
-	const radius = Math.max(6.0, Math.min(20.0, roiRadiusMm));
-	const radVx = Math.ceil(radius / sx);
-	const radVy = Math.ceil(radius / sy);
-	const radVz = Math.ceil(radius / sz);
+	if (signal?.aborted) return abortedResult();
 
-	const boxMinX = clampInt(seedVx - radVx, 0, width - 1);
-	const boxMaxX = clampInt(seedVx + radVx, 0, width - 1);
-	const boxMinY = clampInt(seedVy - radVy, 0, height - 1);
-	const boxMaxY = clampInt(seedVy + radVy, 0, height - 1);
-	const boxMinZ = clampInt(seedVz - radVz, 0, depth - 1);
-	const boxMaxZ = clampInt(seedVz + radVz, 0, depth - 1);
+	const radius = Number.isFinite(roiRadiusMm)
+		? clampFloat(roiRadiusMm, 6.0, 20.0)
+		: DEFAULT_ROI_RADIUS_MM;
+	const boxMinX = Math.max(minVolX, seedMm.x - radius);
+	const boxMaxX = Math.min(maxVolX, seedMm.x + radius);
+	const boxMinY = Math.max(minVolY, seedMm.y - radius);
+	const boxMaxY = Math.min(maxVolY, seedMm.y + radius);
+	const boxMinZ = Math.max(minVolZ, seedMm.z - radius);
+	const boxMaxZ = Math.min(maxVolZ, seedMm.z + radius);
 
-	const spanX = boxMaxX - boxMinX + 1;
-	const spanY = boxMaxY - boxMinY + 1;
-	const spanZ = boxMaxZ - boxMinZ + 1;
-
-	const bboxBudget = Math.max(1000, maxBboxVoxels);
-	let stride = 1;
-	let gx = spanX;
-	let gy = spanY;
-	let gz = spanZ;
-	while (gx * gy * gz > bboxBudget && stride < 6) {
-		stride++;
-		gx = Math.floor((spanX - 1) / stride) + 1;
-		gy = Math.floor((spanY - 1) / stride) + 1;
-		gz = Math.floor((spanZ - 1) / stride) + 1;
+	const spanWorldX = boxMaxX - boxMinX;
+	const spanWorldY = boxMaxY - boxMinY;
+	const spanWorldZ = boxMaxZ - boxMinZ;
+	if (!(spanWorldX > 0 && spanWorldY > 0 && spanWorldZ > 0)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			reasonRu: "Объём КТ недоступен для анализа ВНЧС",
+		};
 	}
+
+	// Choose isotropic step starting from Oraxis baseStepMm=0.3 mm, scaled to stay fast in <=4 GB RAM.
+	const bboxBudget = Number.isFinite(maxBboxVoxels)
+		? clampInt(Math.round(maxBboxVoxels), 1000, DEFAULT_MAX_BBOX_VOXELS)
+		: DEFAULT_MAX_BBOX_VOXELS;
+	const targetVoxels = Math.min(bboxBudget, TARGET_ISO_VOXELS);
+	const boxVolumeMm3 = spanWorldX * spanWorldY * spanWorldZ;
+	let isoStepMm = Math.max(
+		ORAXIS_CONDHEAD_PARAMS.baseStepMm,
+		Math.cbrt(boxVolumeMm3 / targetVoxels),
+	);
+
+	let gx = Math.max(2, Math.floor(spanWorldX / isoStepMm) + 1);
+	let gy = Math.max(2, Math.floor(spanWorldY / isoStepMm) + 1);
+	let gz = Math.max(2, Math.floor(spanWorldZ / isoStepMm) + 1);
+	while (gx * gy * gz > bboxBudget) {
+		isoStepMm *= 1.08;
+		gx = Math.max(2, Math.floor(spanWorldX / isoStepMm) + 1);
+		gy = Math.max(2, Math.floor(spanWorldY / isoStepMm) + 1);
+		gz = Math.max(2, Math.floor(spanWorldZ / isoStepMm) + 1);
+	}
+
+	const stepX = gx > 1 ? spanWorldX / (gx - 1) : isoStepMm;
+	const stepY = gy > 1 ? spanWorldY / (gy - 1) : isoStepMm;
+	const stepZ = gz > 1 ? spanWorldZ / (gz - 1) : isoStepMm;
+	const avgStepMm = (stepX + stepY + stepZ) / 3;
+	const strideVoxels = Math.max(1, Math.round(avgStepMm / Math.min(sx, sy, sz)));
 
 	const totalGrid = gx * gy * gz;
 	const gSlice = gx * gy;
-	const visited = new Uint8Array(totalGrid);
-	const queue = new Int32Array(Math.min(totalGrid, Math.max(64, maxCondyleVoxels)));
-
-	const sGx = clampInt(Math.round((seedVx - boxMinX) / stride), 0, gx - 1);
-	const sGy = clampInt(Math.round((seedVy - boxMinY) / stride), 0, gy - 1);
-	const sGz = clampInt(Math.round((seedVz - boxMinZ) / stride), 0, gz - 1);
-	const startIdx = sGz * gSlice + sGy * gx + sGx;
-
-	const readGridHu = (gxi: number, gyi: number, gzi: number): number => {
-		const vx = clampInt(boxMinX + gxi * stride, 0, width - 1);
-		const vy = clampInt(boxMinY + gyi * stride, 0, height - 1);
-		const vz = clampInt(boxMinZ + gzi * stride, 0, depth - 1);
-		return (data[vz * sliceSize + vy * width + vx] ?? -1000) + shiftHu;
-	};
-
-	visited[startIdx] = 1;
-	let qHead = 0;
-	let qTail = 0;
-	queue[qTail++] = startIdx;
-
-	let voxelCount = 0;
-	let sumX = 0;
-	let sumY = 0;
-	let sumZ = 0;
-	let sumHu = 0;
-	let maxHu = Number.NEGATIVE_INFINITY;
-	let minX = Number.POSITIVE_INFINITY;
-	let maxX = Number.NEGATIVE_INFINITY;
-	let minY = Number.POSITIVE_INFINITY;
-	let maxY = Number.NEGATIVE_INFINITY;
-	let minZ = Number.POSITIVE_INFINITY;
-	let maxZ = Number.NEGATIVE_INFINITY;
-	let apexSumX = 0;
-	let apexSumY = 0;
-	let apexCount = 0;
-	let truncatedByCap = false;
-
-	const stepWorldX = sx * stride;
-	const stepWorldY = sy * stride;
-	const stepWorldZ = sz * stride;
-	const cap = Math.max(64, Math.min(totalGrid, maxCondyleVoxels));
-
-	while (qHead < qTail) {
-		const curIdx = queue[qHead++] ?? 0;
-		const gzi = Math.floor(curIdx / gSlice);
-		const rem = curIdx - gzi * gSlice;
-		const gyi = Math.floor(rem / gx);
-		const gxi = rem - gyi * gx;
-
-		const vx = clampInt(boxMinX + gxi * stride, 0, width - 1);
-		const vy = clampInt(boxMinY + gyi * stride, 0, height - 1);
-		const vz = clampInt(boxMinZ + gzi * stride, 0, depth - 1);
-		const hu = (data[vz * sliceSize + vy * width + vx] ?? -1000) + shiftHu;
-
-		const wx = ox + vx * sx;
-		const wy = oy + vy * sy;
-		const wz = oz + vz * sz;
-
-		voxelCount++;
-		sumX += wx;
-		sumY += wy;
-		sumZ += wz;
-		sumHu += hu;
-		if (hu > maxHu) maxHu = hu;
-		if (wx < minX) minX = wx;
-		if (wx > maxX) maxX = wx;
-		if (wy < minY) minY = wy;
-		if (wy > maxY) maxY = wy;
-		if (wz < minZ) minZ = wz;
-		if (wz > maxZ) {
-			maxZ = wz;
-			apexSumX = wx;
-			apexSumY = wy;
-			apexCount = 1;
-		} else if (Math.abs(wz - maxZ) < 1e-4) {
-			apexSumX += wx;
-			apexSumY += wy;
-			apexCount++;
-		}
-
-		if (voxelCount >= cap) {
-			truncatedByCap = true;
-			break;
-		}
-
-		// 6-connected neighborhood prevents diagonal leakage across a thin joint space
-		const tryPush = (nx: number, ny: number, nz: number): void => {
-			if (nx < 0 || nx >= gx || ny < 0 || ny >= gy || nz < 0 || nz >= gz) return;
-			const nIdx = nz * gSlice + ny * gx + nx;
-			if (visited[nIdx] === 1) return;
-			visited[nIdx] = 1;
-			if (readGridHu(nx, ny, nz) < boneThresholdHu) return;
-			if (qTail < queue.length) {
-				queue[qTail++] = nIdx;
-			}
-		};
-
-		tryPush(gxi + 1, gyi, gzi);
-		tryPush(gxi - 1, gyi, gzi);
-		tryPush(gxi, gyi + 1, gzi);
-		tryPush(gxi, gyi - 1, gzi);
-		tryPush(gxi, gyi, gzi + 1);
-		tryPush(gxi, gyi, gzi - 1);
-	}
-
-	if (voxelCount < 4 || !Number.isFinite(minX)) {
-		return {
-			ok: false,
-			code: "CONDYLE_SEGMENTATION_EMPTY",
-			reasonRu: "Не удалось выделить головку мыщелка вокруг указанной точки",
-		};
-	}
-
-	const condyleCenterMm: Point3D = {
-		x: roundMm(sumX / voxelCount),
-		y: roundMm(sumY / voxelCount),
-		z: roundMm(sumZ / voxelCount),
-	};
-	const condyleApexMm: Point3D = {
-		x: roundMm(apexCount > 0 ? apexSumX / apexCount : condyleCenterMm.x),
-		y: roundMm(apexCount > 0 ? apexSumY / apexCount : condyleCenterMm.y),
-		z: roundMm(maxZ),
-	};
-
-	const condyleVolumeMm3 = roundMm(voxelCount * stepWorldX * stepWorldY * stepWorldZ, 1);
+	const isoHu = new Float32Array(totalGrid);
 
 	const sampleHu = (wx: number, wy: number, wz: number): number | null =>
 		sampleWorldHuTrilinear(
@@ -697,9 +1667,248 @@ export function analyzeTmjCondyle(
 			wz,
 		);
 
-	const stepMm = Math.max(0.08, Math.min(0.25, Math.min(sx, sy, sz) * 0.5));
+	// 1. Trilinear resample into local isotropic ROI.
+	const maxIdxX = width - 1;
+	const maxIdxY = height - 1;
+	const maxIdxZ = depth - 1;
+	for (let z = 0; z < gz; z++) {
+		if ((z & 7) === 0 && signal?.aborted) return abortedResult();
+		const wz = boxMinZ + z * stepZ;
+		const vz = (wz - oz) / sz;
+		const zOff = z * gSlice;
+		if (vz < 0 || vz > maxIdxZ) {
+			isoHu.fill(-1000, zOff, zOff + gSlice);
+			continue;
+		}
+		const z0 = Math.floor(vz);
+		const z1 = z0 < maxIdxZ ? z0 + 1 : maxIdxZ;
+		const fz = vz - z0;
+		const z0Off = z0 * sliceSize;
+		const z1Off = z1 * sliceSize;
+
+		for (let y = 0; y < gy; y++) {
+			const wy = boxMinY + y * stepY;
+			const vy = (wy - oy) / sy;
+			const rowOff = zOff + y * gx;
+			if (vy < 0 || vy > maxIdxY) {
+				isoHu.fill(-1000, rowOff, rowOff + gx);
+				continue;
+			}
+			const y0 = Math.floor(vy);
+			const y1 = y0 < maxIdxY ? y0 + 1 : maxIdxY;
+			const fy = vy - y0;
+			const y0Off = y0 * width;
+			const y1Off = y1 * width;
+
+			for (let x = 0; x < gx; x++) {
+				const wx = boxMinX + x * stepX;
+				const vx = (wx - ox) / sx;
+				if (vx < 0 || vx > maxIdxX) {
+					isoHu[rowOff + x] = -1000;
+					continue;
+				}
+				const x0 = Math.floor(vx);
+				const x1 = x0 < maxIdxX ? x0 + 1 : maxIdxX;
+				const fx = vx - x0;
+
+				const v000 = (data[z0Off + y0Off + x0] ?? -1000) + shiftHu;
+				const v100 = (data[z0Off + y0Off + x1] ?? -1000) + shiftHu;
+				const v010 = (data[z0Off + y1Off + x0] ?? -1000) + shiftHu;
+				const v110 = (data[z0Off + y1Off + x1] ?? -1000) + shiftHu;
+				const v001 = (data[z1Off + y0Off + x0] ?? -1000) + shiftHu;
+				const v101 = (data[z1Off + y0Off + x1] ?? -1000) + shiftHu;
+				const v011 = (data[z1Off + y1Off + x0] ?? -1000) + shiftHu;
+				const v111 = (data[z1Off + y1Off + x1] ?? -1000) + shiftHu;
+
+				const c00 = v000 + fx * (v100 - v000);
+				const c10 = v010 + fx * (v110 - v010);
+				const c01 = v001 + fx * (v101 - v001);
+				const c11 = v011 + fx * (v111 - v011);
+				const c0 = c00 + fy * (c10 - c00);
+				const c1 = c01 + fy * (c11 - c01);
+				const hu = c0 + fz * (c1 - c0);
+				isoHu[rowOff + x] = Number.isFinite(hu) ? hu : -1000;
+			}
+		}
+	}
+
+	if (signal?.aborted) return abortedResult();
+
+	// 2. Separable Gaussian blur (`BLUR = 0.4 mm`) and robust MAD noise estimate (`1.4826`).
+	const blurHu = new Float32Array(totalGrid);
+	const scratch = new Float32Array(totalGrid);
+	gaussianBlur3D(
+		isoHu,
+		blurHu,
+		scratch,
+		gx,
+		gy,
+		gz,
+		ORAXIS_CONDHEAD_PARAMS.blurSigmaMm / avgStepMm,
+	);
+	const noiseSigmaHu = estimateMadNoiseHu(isoHu, gx, gy, gz);
+
+	if (signal?.aborted) return abortedResult();
+
+	// 3. Bone mask & enclosed-hole filling (`HOLE = 0.75 mm`).
+	const rawBone = new Uint8Array(totalGrid);
+	for (let i = 0; i < totalGrid; i++) {
+		rawBone[i] = (blurHu[i] ?? -1000) >= boneThresholdHu ? 1 : 0;
+	}
+	const filledBone = fillEnclosedHoles3D(rawBone, gx, gy, gz);
+
+	const sGx = clampInt(Math.round((seedMm.x - boxMinX) / stepX), 0, gx - 1);
+	const sGy = clampInt(Math.round((seedMm.y - boxMinY) / stepY), 0, gy - 1);
+	const sGz = clampInt(Math.round((seedMm.z - boxMinZ) / stepZ), 0, gz - 1);
+	const snappedSeedIdx = snapSeedToBoneVoxel(filledBone, gx, gy, gz, sGx, sGy, sGz, avgStepMm);
+	if (snappedSeedIdx === null) {
+		return {
+			ok: false,
+			code: "CONDYLE_SEGMENTATION_EMPTY",
+			reasonRu: "Не удалось выделить головку мыщелка вокруг указанной точки",
+		};
+	}
+
+	// 4. Exact 3D Euclidean distance transform inside filled bone mask.
+	const edtMm = computeExactEdt3DMm(filledBone, gx, gy, gz, stepX, stepY, stepZ);
+	const seedPeakIdx = climbToEdtPeak(edtMm, filledBone, gx, gy, gz, snappedSeedIdx);
+	const maxThicknessMm = roundMm((edtMm[seedPeakIdx] ?? 0) * 2, 2);
+
+	if (signal?.aborted) return abortedResult();
+
+	// 5. Slit-aware seeded watershed (`SLIT = 0.9 mm`, `ROUND = 0.56`) preventing leak into fossa.
+	const cap = Number.isFinite(maxCondyleVoxels)
+		? Math.max(64, Math.min(totalGrid, Math.round(maxCondyleVoxels)))
+		: Math.max(64, Math.min(totalGrid, DEFAULT_MAX_CONDYLE_VOXELS));
+	const seg = segmentCondyleWatershed(
+		filledBone,
+		edtMm,
+		gx,
+		gy,
+		gz,
+		seedPeakIdx,
+		stepX,
+		stepY,
+		stepZ,
+		cap,
+		signal,
+	);
+	if (!seg) return abortedResult();
+
+	if (seg.voxelCount < 4) {
+		return {
+			ok: false,
+			code: "CONDYLE_SEGMENTATION_EMPTY",
+			reasonRu: "Не удалось выделить головку мыщелка вокруг указанной точки",
+		};
+	}
+
+	// 6. Compute condyle centroid, superior apex, volume, bounds, and HU statistics.
+	let sumX = 0;
+	let sumY = 0;
+	let sumZ = 0;
+	let sumHu = 0;
+	let maxHu = Number.NEGATIVE_INFINITY;
+	let minX = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	let minZ = Number.POSITIVE_INFINITY;
+	let maxZ = Number.NEGATIVE_INFINITY;
+	let minZIdx = gz - 1;
+	let maxZIdx = 0;
+	let apexSumX = 0;
+	let apexSumY = 0;
+	let apexCount = 0;
+
+	for (let z = 0; z < gz; z++) {
+		const wz = boxMinZ + z * stepZ;
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const wy = boxMinY + y * stepY;
+			const rowOff = zOff + y * gx;
+			for (let x = 0; x < gx; x++) {
+				const idx = rowOff + x;
+				if (seg.mask[idx] !== 1) continue;
+				const wx = boxMinX + x * stepX;
+				const hu = isoHu[idx] ?? -1000;
+
+				sumX += wx;
+				sumY += wy;
+				sumZ += wz;
+				sumHu += hu;
+				if (hu > maxHu) maxHu = hu;
+				if (wx < minX) minX = wx;
+				if (wx > maxX) maxX = wx;
+				if (wy < minY) minY = wy;
+				if (wy > maxY) maxY = wy;
+				if (wz < minZ) minZ = wz;
+				if (z < minZIdx) minZIdx = z;
+				if (z > maxZIdx) maxZIdx = z;
+				if (wz > maxZ) {
+					maxZ = wz;
+					apexSumX = wx;
+					apexSumY = wy;
+					apexCount = 1;
+				} else if (Math.abs(wz - maxZ) < 1e-4) {
+					apexSumX += wx;
+					apexSumY += wy;
+					apexCount++;
+				}
+			}
+		}
+	}
+
+	if (!Number.isFinite(minX)) {
+		return {
+			ok: false,
+			code: "CONDYLE_SEGMENTATION_EMPTY",
+			reasonRu: "Не удалось выделить головку мыщелка вокруг указанной точки",
+		};
+	}
+
+	const condyleCenterMm: Point3D = {
+		x: roundMm(sumX / seg.voxelCount),
+		y: roundMm(sumY / seg.voxelCount),
+		z: roundMm(sumZ / seg.voxelCount),
+	};
+	const condyleApexMm: Point3D = {
+		x: roundMm(apexCount > 0 ? apexSumX / apexCount : condyleCenterMm.x),
+		y: roundMm(apexCount > 0 ? apexSumY / apexCount : condyleCenterMm.y),
+		z: roundMm(maxZ),
+	};
+	const condyleVolumeMm3 = roundMm(seg.voxelCount * stepX * stepY * stepZ, 1);
+
+	// 7. Cortical thickness / subchondral defect screening (`THIN = 2.5 mm`, `HOLE = 0.75 mm`).
+	const corticalThresholdHu = Math.max(
+		boneThresholdHu + 120,
+		Math.min(cal.corticalBoneThresholdHu, 650),
+	);
+	const integrity = evaluateCorticalAndSubchondralIntegrity(
+		seg.mask,
+		rawBone,
+		filledBone,
+		isoHu,
+		gx,
+		gy,
+		gz,
+		stepX,
+		stepY,
+		stepZ,
+		corticalThresholdHu,
+		minZIdx,
+		maxZIdx,
+		maxThicknessMm,
+	);
+
+	if (signal?.aborted) return abortedResult();
+
+	// 8. Sub-voxel trilinear AJS/SJS/PJS ray measurements on original high-resolution volume.
+	const rayStepMm = Math.max(0.08, Math.min(0.25, Math.min(sx, sy, sz) * 0.5));
 	const maxWalk = radius + 4.0;
-	const searchMm = Math.max(2.0, Math.min(20.0, maxJointSpaceSearchMm));
+	const searchMm = Number.isFinite(maxJointSpaceSearchMm)
+		? clampFloat(maxJointSpaceSearchMm, 2.0, 20.0)
+		: DEFAULT_MAX_SPACE_SEARCH_MM;
 	const effectiveAnteriorY: -1 | 1 =
 		options.anteriorDirectionY !== undefined
 			? options.anteriorDirectionY
@@ -719,7 +1928,7 @@ export function analyzeTmjCondyle(
 		sampleHu,
 		boneThresholdHu,
 		metalSkipHu,
-		stepMm,
+		rayStepMm,
 		maxWalk,
 		searchMm,
 	);
@@ -732,7 +1941,7 @@ export function analyzeTmjCondyle(
 		sampleHu,
 		boneThresholdHu,
 		metalSkipHu,
-		stepMm,
+		rayStepMm,
 		maxWalk,
 		searchMm,
 	);
@@ -745,7 +1954,7 @@ export function analyzeTmjCondyle(
 		sampleHu,
 		boneThresholdHu,
 		metalSkipHu,
-		stepMm,
+		rayStepMm,
 		maxWalk,
 		searchMm,
 	);
@@ -759,11 +1968,21 @@ export function analyzeTmjCondyle(
 			: null;
 
 	const warnings: string[] = [];
-	if (truncatedByCap) {
+	if (seg.truncatedByCap) {
 		warnings.push("Достигнут лимит сегментации — уточните радиус области головки");
 	}
 	if (ajsMm === null || sjsMm === null || pjsMm === null) {
 		warnings.push("Не все стенки суставной ямки видны в поле КТ");
+	}
+	if (integrity.hasThinCortex) {
+		warnings.push("Признаки истончения или неполного контура кортикальной пластинки — рекомендуется проверить на срезах");
+	}
+	if (integrity.hasSubchondralDefect) {
+		warnings.push("Участок пониженной плотности в субхондральной зоне головки мыщелка — рекомендуется проверить на срезах");
+	}
+	const isCompact = seg.roundness >= ORAXIS_CONDHEAD_PARAMS.roundnessMin;
+	if (!isCompact) {
+		warnings.push("Вытянутый контур головки мыщелка — рекомендуется проверить границу с суставной ямкой на срезах");
 	}
 
 	const formatPart = (m: TmjJointSpaceMeasurement): string =>
@@ -782,8 +2001,8 @@ export function analyzeTmjCondyle(
 		condyleCenterMm,
 		condyleApexMm,
 		condyleVolumeMm3,
-		condyleVoxelCount: voxelCount,
-		strideVoxels: stride,
+		condyleVoxelCount: seg.voxelCount,
+		strideVoxels,
 		boundsMm: {
 			minX: roundMm(minX),
 			maxX: roundMm(maxX),
@@ -792,7 +2011,7 @@ export function analyzeTmjCondyle(
 			minZ: roundMm(minZ),
 			maxZ: roundMm(maxZ),
 		},
-		meanHu: roundMm(sumHu / voxelCount, 1),
+		meanHu: roundMm(sumHu / seg.voxelCount, 1),
 		maxHu: roundMm(Number.isFinite(maxHu) ? maxHu : 0, 1),
 		boneThresholdHu: roundMm(boneThresholdHu, 1),
 		anteriorDirectionVector,
@@ -806,6 +2025,20 @@ export function analyzeTmjCondyle(
 		pjsOverAjsRatio,
 		clinicalSummaryRu,
 		warningRu: warnings.length > 0 ? warnings.join(". ") : null,
+		quality: {
+			isoStepMm: roundMm(avgStepMm, 3),
+			noiseSigmaHu,
+			roundness: seg.roundness,
+			isCompact,
+			corticalCoverage: integrity.corticalCoverage,
+			subchondralVoidMm3: integrity.subchondralVoidMm3,
+			maxThicknessMm,
+			hasThinCortex: integrity.hasThinCortex,
+			hasSubchondralDefect: integrity.hasSubchondralDefect,
+			separatedFromFossaByWatershed: seg.separatedByWatershed,
+			usedMorphologicalOpening: seg.usedOpening,
+			method: "condhead_watershed",
+		},
 	};
 }
 

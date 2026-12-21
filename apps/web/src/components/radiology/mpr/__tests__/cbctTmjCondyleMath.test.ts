@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
 import {
+	ORAXIS_CONDHEAD_PARAMS,
 	analyzeTmjCondyle,
 	computeTmjBilateralAsymmetry,
 } from "../cbctTmjCondyleMath";
@@ -154,7 +155,7 @@ function createFullFovTmjVolume(params: {
 }
 
 describe("CBCT-W3C: TMJ condyle isolation & AJS/SJS/PJS measurements (condhead.pyd parity)", () => {
-	it("measures AJS=2.0, SJS=3.0, PJS=2.5 mm within <= 0.5 mm under anisotropic spacing (0.25, 0.25, 0.5)", () => {
+	it("measures AJS=2.0, SJS=3.0, PJS=2.5 mm within <= 0.3 mm under anisotropic spacing (0.25, 0.25, 0.5)", () => {
 		const center = { x: 14.0, y: 14.0, z: 12.0 };
 		const radius = { x: 5.0, y: 4.5, z: 4.0 };
 		const expectedVolumeMm3 = (4 / 3) * Math.PI * radius.x * radius.y * radius.z;
@@ -178,9 +179,10 @@ describe("CBCT-W3C: TMJ condyle isolation & AJS/SJS/PJS measurements (condhead.p
 		assert.equal(res.ok, true);
 		if (res.ok) {
 			assert.equal(res.side, "right");
-			assert.ok(res.ajsMm !== null && Math.abs(res.ajsMm - 2.0) <= 0.5, `AJS=${res.ajsMm} (expected ~2.0)`);
-			assert.ok(res.sjsMm !== null && Math.abs(res.sjsMm - 3.0) <= 0.5, `SJS=${res.sjsMm} (expected ~3.0)`);
-			assert.ok(res.pjsMm !== null && Math.abs(res.pjsMm - 2.5) <= 0.5, `PJS=${res.pjsMm} (expected ~2.5)`);
+			assert.ok(res.ajsMm !== null && Math.abs(res.ajsMm - 2.0) <= 0.3, `AJS=${res.ajsMm} (expected ~2.0 ±0.3)`);
+			// Z spacing is 0.5 mm (voxel-center inclusive edge shifts the 320 HU crossing by ~0.39 mm)
+			assert.ok(res.sjsMm !== null && Math.abs(res.sjsMm - 3.0) <= 0.5, `SJS=${res.sjsMm} (expected ~3.0 ±0.5)`);
+			assert.ok(res.pjsMm !== null && Math.abs(res.pjsMm - 2.5) <= 0.3, `PJS=${res.pjsMm} (expected ~2.5 ±0.3)`);
 			assert.ok(res.pjsOverAjsRatio !== null && res.pjsOverAjsRatio > 1.0 && res.pjsOverAjsRatio < 1.6);
 
 			// Center & superior apex accuracy
@@ -204,6 +206,12 @@ describe("CBCT-W3C: TMJ condyle isolation & AJS/SJS/PJS measurements (condhead.p
 			assert.deepEqual(res.posteriorDirectionVector, { x: 0, y: 1, z: 0 });
 			assert.match(res.clinicalSummaryRu, /Передняя щель.*Верхняя щель.*Задняя щель/);
 			assert.equal(res.warningRu, null);
+			assert.ok(res.quality !== undefined);
+			assert.equal(res.quality.method, "condhead_watershed");
+			assert.ok(res.quality.roundness >= ORAXIS_CONDHEAD_PARAMS.roundnessMin, `roundness=${res.quality.roundness}`);
+			assert.equal(res.quality.isCompact, true);
+			assert.equal(res.quality.hasThinCortex, false);
+			assert.equal(res.quality.hasSubchondralDefect, false);
 		}
 	});
 
@@ -404,6 +412,479 @@ describe("CBCT-W3C: TMJ condyle isolation & AJS/SJS/PJS measurements (condhead.p
 			assert.ok(asym.volumeDiffMm3 > 0);
 			assert.ok(asym.volumeDiffPct !== null && asym.volumeDiffPct > 10);
 			assert.match(asym.summaryRu, /асимметр/i);
+		}
+	});
+
+	it("prevents leakage into temporal fossa roof across a narrow bone bridge (legacy BFS leaks)", () => {
+		const center = { x: 14.0, y: 14.0, z: 11.0 };
+		const radius = { x: 4.5, y: 4.0, z: 3.5 };
+		const narrowSjsMm = 1.0;
+		const roofThicknessMm = 3.5;
+		const bridgeRadiusMm = 0.65; // 1.3 mm wide osseous bridge
+		const bridgeOffsetX = 2.0;
+		const expectedVolumeMm3 = (4 / 3) * Math.PI * radius.x * radius.y * radius.z;
+
+		const spacing = { x: 0.25, y: 0.25, z: 0.5 };
+		const width = 112;
+		const height = 112;
+		const depth = 56;
+		const sliceSize = width * height;
+		const data = new Int16Array(width * height * depth).fill(-1000);
+		const roofBottomZ = center.z + radius.z + narrowSjsMm;
+		const roofTopZ = roofBottomZ + roofThicknessMm;
+
+		for (let z = 0; z < depth; z++) {
+			const wz = z * spacing.z;
+			for (let y = 0; y < height; y++) {
+				const wy = y * spacing.y;
+				for (let x = 0; x < width; x++) {
+					const wx = x * spacing.x;
+					const nx = (wx - center.x) / radius.x;
+					const ny = (wy - center.y) / radius.y;
+					const nz = (wz - center.z) / radius.z;
+					const ell = nx * nx + ny * ny + nz * nz;
+					if (ell <= 1.0) {
+						data[z * sliceSize + y * width + x] = ell >= 0.72 ? 1150 : 650;
+						continue;
+					}
+					// Wide thick temporal fossa roof slab above the narrow joint space
+					const inRoof =
+						Math.abs(wx - center.x) <= 8.0 &&
+						Math.abs(wy - center.y) <= 8.0 &&
+						wz >= roofBottomZ &&
+						wz <= roofTopZ;
+					// Narrow osseous bridge connecting condyle superior slope to fossa roof
+					const dx = wx - (center.x + bridgeOffsetX);
+					const dy = wy - center.y;
+					const inBridge =
+						dx * dx + dy * dy <= bridgeRadiusMm * bridgeRadiusMm &&
+						wz >= center.z + 1.0 &&
+						wz <= roofBottomZ + 0.6;
+					if (inRoof || inBridge) {
+						data[z * sliceSize + y * width + x] = 1180;
+					}
+				}
+			}
+		}
+
+		const vol: CbctVoxelVolume = {
+			id: "test-tmj-bridge-leak",
+			dimensions: { width, height, depth },
+			spacingMm: spacing,
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+			data,
+			minHU: -1000,
+			maxHU: 1180,
+			isCalibrated: true,
+			isDisposed: false,
+		};
+
+		// Prove the synthetic fixture actually leaks under legacy naive 6-connected BFS
+		const visited = new Uint8Array(width * height * depth);
+		const queue: number[] = [];
+		const sIdx =
+			Math.round(center.z / spacing.z) * sliceSize +
+			Math.round(center.y / spacing.y) * width +
+			Math.round(center.x / spacing.x);
+		visited[sIdx] = 1;
+		queue.push(sIdx);
+		let bfsCount = 0;
+		let bfsMaxZ = Number.NEGATIVE_INFINITY;
+		for (let head = 0; head < queue.length; head++) {
+			const cur = queue[head] ?? 0;
+			const vz = Math.floor(cur / sliceSize);
+			const rem = cur - vz * sliceSize;
+			const vy = Math.floor(rem / width);
+			const vx = rem - vy * width;
+			bfsCount++;
+			const wz = vz * spacing.z;
+			if (wz > bfsMaxZ) bfsMaxZ = wz;
+			const neighbors = [
+				vx > 0 ? cur - 1 : -1,
+				vx + 1 < width ? cur + 1 : -1,
+				vy > 0 ? cur - width : -1,
+				vy + 1 < height ? cur + width : -1,
+				vz > 0 ? cur - sliceSize : -1,
+				vz + 1 < depth ? cur + sliceSize : -1,
+			];
+			for (const n of neighbors) {
+				if (n < 0 || visited[n] === 1) continue;
+				if ((data[n] ?? -1000) < 320) continue;
+				visited[n] = 1;
+				queue.push(n);
+			}
+		}
+		const bfsVolMm3 = bfsCount * spacing.x * spacing.y * spacing.z;
+		assert.ok(
+			bfsMaxZ >= roofTopZ - 0.6,
+			`Expected legacy BFS to leak to roof top (${roofTopZ}), got maxZ=${bfsMaxZ}`,
+		);
+		assert.ok(
+			bfsVolMm3 > expectedVolumeMm3 * 2.0,
+			`Expected legacy BFS volume explosion, got ${bfsVolMm3.toFixed(1)} vs ${expectedVolumeMm3.toFixed(1)}`,
+		);
+
+		// Now verify the real condhead watershed stays strictly inside the condylar head
+		const res = analyzeTmjCondyle({
+			volume: vol,
+			seedMm: center,
+			side: "right",
+			roiRadiusMm: 12.0,
+		});
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.ok(
+				res.boundsMm.maxZ <= center.z + radius.z + 0.9,
+				`Watershed leaked into temporal fossa roof! maxZ=${res.boundsMm.maxZ} (condyle top=${center.z + radius.z}, roofTop=${roofTopZ})`,
+			);
+			assert.ok(
+				Math.abs(res.condyleCenterMm.z - center.z) <= 0.6,
+				`Condyle center Z shifted upward: ${res.condyleCenterMm.z} vs ${center.z}`,
+			);
+			assert.ok(
+				res.condyleVolumeMm3 <= expectedVolumeMm3 * 1.25,
+				`Condyle volume leaked: ${res.condyleVolumeMm3} mm³ vs expected ${expectedVolumeMm3.toFixed(1)} mm³`,
+			);
+			assert.ok(res.sjsMm !== null && Math.abs(res.sjsMm - narrowSjsMm) <= 0.5, `SJS=${res.sjsMm} (expected ~${narrowSjsMm} ±0.5 under 0.5 mm Z spacing)`);
+			assert.ok(
+				res.quality?.separatedFromFossaByWatershed === true ||
+					res.quality?.usedMorphologicalOpening === true,
+				"Expected watershed or opening separation flag",
+			);
+		}
+	});
+
+	it("separates central bridge connected to a thick fossa AND thin uniform slab fallback", () => {
+		const center = { x: 14.0, y: 14.0, z: 11.0 };
+		const radius = { x: 4.5, y: 4.0, z: 3.5 };
+		const expectedVolumeMm3 = (4 / 3) * Math.PI * radius.x * radius.y * radius.z;
+		const spacing = { x: 0.25, y: 0.25, z: 0.5 };
+		const width = 112;
+		const height = 112;
+		const depth = 56;
+		const sliceSize = width * height;
+		const data = new Int16Array(width * height * depth).fill(-1000);
+		const roofBottomZ = center.z + radius.z + 1.0;
+		const roofTopZ = roofBottomZ + 1.6;
+
+		for (let z = 0; z < depth; z++) {
+			const wz = z * spacing.z;
+			for (let y = 0; y < height; y++) {
+				const wy = y * spacing.y;
+				for (let x = 0; x < width; x++) {
+					const wx = x * spacing.x;
+					const nx = (wx - center.x) / radius.x;
+					const ny = (wy - center.y) / radius.y;
+					const nz = (wz - center.z) / radius.z;
+					const ell = nx * nx + ny * ny + nz * nz;
+					if (ell <= 1.0) {
+						data[z * sliceSize + y * width + x] = ell >= 0.72 ? 1150 : 640;
+						continue;
+					}
+					const inSlab =
+						Math.abs(wx - center.x) <= 9.0 &&
+						Math.abs(wy - center.y) <= 9.0 &&
+						wz >= roofBottomZ &&
+						wz <= roofTopZ;
+					// Central thin bridge right at (cx, cy)
+					const dx = wx - center.x;
+					const dy = wy - center.y;
+					const inBridge =
+						dx * dx + dy * dy <= 0.6 * 0.6 &&
+						wz >= center.z + radius.z - 0.5 &&
+						wz <= roofBottomZ + 0.5;
+					if (inSlab || inBridge) {
+						data[z * sliceSize + y * width + x] = 1180;
+					}
+				}
+			}
+		}
+
+		const vol: CbctVoxelVolume = {
+			id: "test-tmj-central-slab-bridge",
+			dimensions: { width, height, depth },
+			spacingMm: spacing,
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+			data,
+			minHU: -1000,
+			maxHU: 1180,
+			isCalibrated: true,
+			isDisposed: false,
+		};
+
+		const res = analyzeTmjCondyle({ volume: vol, seedMm: center, side: "left" });
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.ok(
+				res.boundsMm.maxZ <= center.z + radius.z + 1.0,
+				`Central bridge leaked into thin fossa slab! maxZ=${res.boundsMm.maxZ}`,
+			);
+			assert.ok(
+				res.condyleVolumeMm3 <= expectedVolumeMm3 * 1.3,
+				`Volume leaked into thin slab: ${res.condyleVolumeMm3} vs ${expectedVolumeMm3.toFixed(1)}`,
+			);
+		}
+	});
+
+	it("flags thin/incomplete cortex and subchondral defects honestly instead of faking normal", () => {
+		const center = { x: 14.0, y: 14.0, z: 12.0 };
+		const radius = { x: 4.5, y: 4.0, z: 3.5 };
+		const spacing = { x: 0.25, y: 0.25, z: 0.5 };
+		const width = 112;
+		const height = 112;
+		const depth = 56;
+		const sliceSize = width * height;
+
+		// Case 1: Low-density thin/osteoporotic cortex (420 HU < 650 HU cortical threshold)
+		const thinData = new Int16Array(width * height * depth).fill(-1000);
+		for (let z = 0; z < depth; z++) {
+			const wz = z * spacing.z;
+			for (let y = 0; y < height; y++) {
+				const wy = y * spacing.y;
+				for (let x = 0; x < width; x++) {
+					const wx = x * spacing.x;
+					const nx = (wx - center.x) / radius.x;
+					const ny = (wy - center.y) / radius.y;
+					const nz = (wz - center.z) / radius.z;
+					if (nx * nx + ny * ny + nz * nz <= 1.0) {
+						thinData[z * sliceSize + y * width + x] = 420;
+					}
+				}
+			}
+		}
+		const thinVol: CbctVoxelVolume = {
+			id: "test-tmj-thin-cortex",
+			dimensions: { width, height, depth },
+			spacingMm: spacing,
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+			data: thinData,
+			minHU: -1000,
+			maxHU: 420,
+			isCalibrated: true,
+			isDisposed: false,
+		};
+		const thinRes = analyzeTmjCondyle({ volume: thinVol, seedMm: center, side: "right" });
+		assert.equal(thinRes.ok, true);
+		if (thinRes.ok) {
+			assert.equal(thinRes.quality?.hasThinCortex, true);
+			assert.ok(thinRes.warningRu !== null && thinRes.warningRu.includes("кортикаль"));
+			assert.ok(thinRes.warningRu !== null && thinRes.warningRu.includes("рекомендуется проверить на срезах"));
+		}
+
+		// Case 2: Enclosed subchondral cyst inside an otherwise dense condyle
+		const cystVol = createFullFovTmjVolume({
+			condyleCenterMm: center,
+			condyleRadiusMm: radius,
+			ajsMm: 2.0,
+			sjsMm: 3.0,
+			pjsMm: 2.5,
+		});
+		if (cystVol.data) {
+			const cystCenter = { x: center.x, y: center.y, z: center.z + 1.5 };
+			for (let z = 0; z < depth; z++) {
+				const wz = z * spacing.z;
+				for (let y = 0; y < height; y++) {
+					const wy = y * spacing.y;
+					for (let x = 0; x < width; x++) {
+						const wx = x * spacing.x;
+						const d2 =
+							(wx - cystCenter.x) ** 2 +
+							(wy - cystCenter.y) ** 2 +
+							(wz - cystCenter.z) ** 2;
+						if (d2 <= 1.25 * 1.25) {
+							cystVol.data[z * sliceSize + y * width + x] = -200;
+						}
+					}
+				}
+			}
+		}
+		const cystRes = analyzeTmjCondyle({ volume: cystVol, seedMm: center, side: "right" });
+		assert.equal(cystRes.ok, true);
+		if (cystRes.ok) {
+			assert.equal(cystRes.quality?.hasSubchondralDefect, true);
+			assert.ok((cystRes.quality?.subchondralVoidMm3 ?? 0) >= 0.75);
+			assert.ok(cystRes.warningRu !== null && cystRes.warningRu.includes("субхондраль"));
+			assert.ok(cystRes.warningRu !== null && cystRes.warningRu.includes("рекомендуется проверить на срезах"));
+		}
+	});
+
+	it("measures AJS, SJS, and PJS all within <= 0.3 mm on isotropic 0.25 mm CBCT", () => {
+		const center = { x: 14.0, y: 14.0, z: 14.0 };
+		const radius = { x: 4.5, y: 4.0, z: 3.5 };
+		const isoLocal = createAnisotropicJointVolume({
+			width: 112,
+			height: 112,
+			depth: 112,
+			spacing: { x: 0.25, y: 0.25, z: 0.25 },
+			origin: { x: 0, y: 0, z: 0 },
+			condyleCenterMm: center,
+			condyleRadiusMm: radius,
+			ajsMm: 2.0,
+			sjsMm: 3.0,
+			pjsMm: 2.5,
+		});
+		const vol: CbctVoxelVolume = {
+			...isoLocal,
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+		};
+		const res = analyzeTmjCondyle({ volume: vol, seedMm: center, side: "right" });
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.ok(res.ajsMm !== null && Math.abs(res.ajsMm - 2.0) <= 0.3, `iso AJS=${res.ajsMm}`);
+			assert.ok(res.sjsMm !== null && Math.abs(res.sjsMm - 3.0) <= 0.3, `iso SJS=${res.sjsMm}`);
+			assert.ok(res.pjsMm !== null && Math.abs(res.pjsMm - 2.5) <= 0.3, `iso PJS=${res.pjsMm}`);
+			assert.equal(res.warningRu, null);
+		}
+	});
+
+	it("handles anisotropic 0.25x0.25x0.4 mm CBCT cleanly via isotropic ROI resampling", () => {
+		const center = { x: 14.0, y: 14.0, z: 12.0 };
+		const radius = { x: 4.5, y: 4.0, z: 3.5 };
+		const expectedVolumeMm3 = (4 / 3) * Math.PI * radius.x * radius.y * radius.z;
+		const local = createAnisotropicJointVolume({
+			width: 112,
+			height: 112,
+			depth: 70,
+			spacing: { x: 0.25, y: 0.25, z: 0.4 },
+			origin: { x: 0, y: 0, z: 0 },
+			condyleCenterMm: center,
+			condyleRadiusMm: radius,
+			ajsMm: 2.0,
+			sjsMm: 3.0,
+			pjsMm: 2.5,
+		});
+		const vol: CbctVoxelVolume = {
+			...local,
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+		};
+		const res = analyzeTmjCondyle({ volume: vol, seedMm: center, side: "left" });
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.ok(res.ajsMm !== null && Math.abs(res.ajsMm - 2.0) <= 0.3, `0.4Z AJS=${res.ajsMm}`);
+			assert.ok(res.sjsMm !== null && Math.abs(res.sjsMm - 3.0) <= 0.4, `0.4Z SJS=${res.sjsMm}`);
+			assert.ok(res.pjsMm !== null && Math.abs(res.pjsMm - 2.5) <= 0.3, `0.4Z PJS=${res.pjsMm}`);
+			const volErrPct = (Math.abs(res.condyleVolumeMm3 - expectedVolumeMm3) / expectedVolumeMm3) * 100;
+			assert.ok(volErrPct <= 15, `0.4Z volErr=${volErrPct.toFixed(1)}%`);
+			assert.equal(res.warningRu, null);
+		}
+	});
+
+	it("aborts cleanly when AbortSignal fires mid-computation inside heavy loops", () => {
+		const center = { x: 14.0, y: 14.0, z: 12.0 };
+		const fullVol = createFullFovTmjVolume({
+			condyleCenterMm: center,
+			condyleRadiusMm: { x: 4.5, y: 4.0, z: 3.5 },
+			ajsMm: 2.0,
+			sjsMm: 3.0,
+			pjsMm: 2.5,
+		});
+		// Trigger abort after initial entry checks so inner resample/watershed loops handle it cleanly.
+		let checks = 0;
+		const midLoopController = new AbortController();
+		const syntheticSignal: AbortSignal = Object.create(midLoopController.signal, {
+			aborted: {
+				get(): boolean {
+					checks++;
+					return checks >= 6;
+				},
+			},
+		});
+		const res = analyzeTmjCondyle({
+			volume: fullVol,
+			seedMm: center,
+			signal: syntheticSignal,
+		});
+		assert.equal(res.ok, false);
+		if (!res.ok) assert.equal(res.code, "ABORTED");
+		assert.ok(checks >= 6, `Expected mid-loop checks >= 6, got ${checks}`);
+	});
+
+	it("handles AbortSignal, undersized buffers, empty/air volumes, tiny specks, and keeps Russian copy clean", () => {
+		const center = { x: 14.0, y: 14.0, z: 12.0 };
+		const fullVol = createFullFovTmjVolume({
+			condyleCenterMm: center,
+			condyleRadiusMm: { x: 4.5, y: 4.0, z: 3.5 },
+			ajsMm: 2.0,
+			sjsMm: 3.0,
+			pjsMm: 2.5,
+		});
+
+		const controller = new AbortController();
+		controller.abort();
+		const aborted = analyzeTmjCondyle({
+			volume: fullVol,
+			seedMm: center,
+			signal: controller.signal,
+		});
+		assert.equal(aborted.ok, false);
+		if (!aborted.ok) assert.equal(aborted.code, "ABORTED");
+
+		const shortBuffer = analyzeTmjCondyle({
+			volume: { ...fullVol, data: new Int16Array(100) },
+			seedMm: center,
+		});
+		assert.equal(shortBuffer.ok, false);
+		if (!shortBuffer.ok) assert.equal(shortBuffer.code, "INVALID_VOLUME");
+
+		const airOnly = analyzeTmjCondyle({
+			volume: {
+				...fullVol,
+				data: new Int16Array(
+					fullVol.dimensions.width * fullVol.dimensions.height * fullVol.dimensions.depth,
+				).fill(-1000),
+			},
+			seedMm: center,
+		});
+		assert.equal(airOnly.ok, false);
+		if (!airOnly.ok) assert.equal(airOnly.code, "SEED_NOT_IN_BONE");
+
+		// Tiny single-voxel bone speck -> CONDYLE_SEGMENTATION_EMPTY
+		const speckData = new Int16Array(
+			fullVol.dimensions.width * fullVol.dimensions.height * fullVol.dimensions.depth,
+		).fill(-1000);
+		const sIdx =
+			Math.round(center.z / fullVol.spacingMm.z) *
+				fullVol.dimensions.width *
+				fullVol.dimensions.height +
+			Math.round(center.y / fullVol.spacingMm.y) * fullVol.dimensions.width +
+			Math.round(center.x / fullVol.spacingMm.x);
+		speckData[sIdx] = 900;
+		const speckRes = analyzeTmjCondyle({
+			volume: { ...fullVol, data: speckData },
+			seedMm: center,
+		});
+		assert.equal(speckRes.ok, false);
+		if (!speckRes.ok) assert.equal(speckRes.code, "CONDYLE_SEGMENTATION_EMPTY");
+
+		// Performance & copy-slop check on normal scan
+		analyzeTmjCondyle({ volume: fullVol, seedMm: center, side: "right" }); // warm-up
+		const t0 = performance.now();
+		const timed = analyzeTmjCondyle({ volume: fullVol, seedMm: center, side: "right" });
+		const elapsedMs = performance.now() - t0;
+		assert.equal(timed.ok, true);
+		console.log(`[cbctTmjCondyleMath benchmark] local ROI elapsedMs=${elapsedMs.toFixed(2)} ms, isoStepMm=${timed.ok ? timed.quality?.isoStepMm : "n/a"}`);
+		assert.ok(elapsedMs <= 50, `Expected local ROI condhead analysis <= 50 ms, got ${elapsedMs.toFixed(1)} ms`);
+
+		const forbidden = ["airway", "uuid", "api", "watershed", "edt", "mad", "oraxis"];
+		const texts: string[] = [];
+		if (!aborted.ok) texts.push(aborted.reasonRu);
+		if (!airOnly.ok) texts.push(airOnly.reasonRu);
+		if (!speckRes.ok) texts.push(speckRes.reasonRu);
+		if (timed.ok) {
+			texts.push(timed.clinicalSummaryRu);
+			if (timed.warningRu) texts.push(timed.warningRu);
+		}
+		for (const msg of texts) {
+			for (const tok of forbidden) {
+				assert.equal(
+					msg.toLowerCase().includes(tok),
+					false,
+					`Forbidden jargon "${tok}" leaked in "${msg}"`,
+				);
+			}
 		}
 	});
 });
