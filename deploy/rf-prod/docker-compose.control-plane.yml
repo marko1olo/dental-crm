@@ -94,26 +94,48 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    mem_limit: 1536m
-    cpus: "1.5"
+    mem_limit: 768m
+    cpus: "1.0"
     ports:
-      - "${RELAY_BIND_HOST:-127.0.0.1}:4000:4000"
+      - "${RELAY_BIND_HOST:-127.0.0.1}:4050:4050"
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=128m
+      - /tmp:rw,noexec,nosuid,size=64m
+    volumes:
+      - gateway_state:/var/lib/dente-gateway
     environment:
       - NODE_ENV=production
-      - NODE_OPTIONS=--max-old-space-size=1024
+      - NODE_OPTIONS=--max-old-space-size=512
       - CLOUD_RELAY_HOST=0.0.0.0
-      - CLOUD_RELAY_PORT=4000
+      - CLOUD_RELAY_PORT=4050
+      - GATEWAY_STATE_DIR=/var/lib/dente-gateway
       - TZ=${TZ:-Europe/Moscow}
       - CONTROL_PLANE_DATABASE_URL=postgresql://${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required}:${PG_CONTROL_PLANE_PASSWORD:?PG_CONTROL_PLANE_PASSWORD is required}@pg18-control-plane:5432/${PG_CONTROL_PLANE_DB:-dente_control_plane}?sslmode=prefer
       - CLOUD_RELAY_TOKEN=${RELAY_AUTH_TOKEN:?RELAY_AUTH_TOKEN is required}
       - DENTE_CONTROL_PLANE_ADMIN_SECRET=${CONTROL_PLANE_ADMIN_SECRET:?CONTROL_PLANE_ADMIN_SECRET is required}
+      - RELAY_MANIFEST_ED25519_PRIVATE_KEY=${RELAY_MANIFEST_ED25519_PRIVATE_KEY:-}
+      - RELAY_MANIFEST_ED25519_PUBLIC_KEY=${RELAY_MANIFEST_ED25519_PUBLIC_KEY:-}
+      - CLOUD_RELAY_TRUSTED_PROXY_CIDRS=${CLOUD_RELAY_TRUSTED_PROXY_CIDRS:-127.0.0.1/32,172.16.0.0/12,10.0.0.0/8}
+      - GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON=${GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON:-{}}
+      - CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON=${CLOUD_RELAY_CLINIC_PUBLIC_KEYS_JSON:-{}}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - YANDEX_API_KEY=${YANDEX_API_KEY:-}
+      - YANDEX_FOLDER_ID=${YANDEX_FOLDER_ID:-}
+      - GIGACHAT_API_KEY=${GIGACHAT_API_KEY:-}
+      - SALUTESPEECH_API_KEY=${SALUTESPEECH_API_KEY:-}
+      - AI_GATEWAY_EGRESS_PROXY_URL=${AI_GATEWAY_EGRESS_PROXY_URL:-}
+      - GLOBAL_DAILY_SPEND_CAP_MICRO_USD=${GLOBAL_DAILY_SPEND_CAP_MICRO_USD:-500000000}
+      - AI_GATEWAY_MAX_CONCURRENT_WS=${AI_GATEWAY_MAX_CONCURRENT_WS:-200}
+      - AI_GATEWAY_MAX_WS_PER_ORG=${AI_GATEWAY_MAX_WS_PER_ORG:-4}
+      - AI_GATEWAY_WS_MAX_DURATION_MS=${AI_GATEWAY_WS_MAX_DURATION_MS:-1800000}
+      - AI_GATEWAY_ALLOWED_MODELS_JSON=${AI_GATEWAY_ALLOWED_MODELS_JSON:-}
     depends_on:
       pg18-control-plane:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4050/health >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 4s
       retries: 3
@@ -153,6 +175,7 @@ services:
 
 volumes:
   pg18_control_plane_data:
+  gateway_state:
 
 networks:
   # Edge ingress/egress for relay and LAN DNS

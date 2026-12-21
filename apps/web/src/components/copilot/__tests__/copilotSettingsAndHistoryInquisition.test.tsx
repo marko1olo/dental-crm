@@ -382,6 +382,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 
 			useCopilotStore.getState().updateSettings({
 				contextLimitTokens: 65536,
+				modelRoutingMode: "custom_byok",
 				byokProvider: "custom",
 				byokApiKey: "sk-test-secret",
 				byokModel: "custom-model-v1",
@@ -421,6 +422,98 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 		} finally {
 			resetInMemoryAuthTokens();
 			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("10. Batch 5 (08R): localStorage never stores plaintext byokApiKey, pull never overwrites local key, and push skips key outside explicit custom_byok change", async () => {
+		const originalFetch = globalThis.fetch;
+		const putPayloads: Array<Record<string, unknown>> = [];
+		const storageMap = new Map<string, string>();
+		const originalWindow = (globalThis as Record<string, unknown>).window;
+		const originalLocalStorage = (globalThis as Record<string, unknown>).localStorage;
+		const mockStorage = {
+			getItem: (k: string) => storageMap.get(k) ?? null,
+			setItem: (k: string, v: string) => { storageMap.set(k, v); },
+			removeItem: (k: string) => { storageMap.delete(k); },
+			clear: () => { storageMap.clear(); },
+			key: (i: number) => Array.from(storageMap.keys())[i] ?? null,
+			get length() { return storageMap.size; },
+		};
+		try {
+			(globalThis as Record<string, unknown>).localStorage = mockStorage;
+			(globalThis as Record<string, unknown>).window = { localStorage: mockStorage };
+			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt-08r");
+			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+				const rawUrl = String(input);
+				const pathname = rawUrl.startsWith("http") ? new URL(rawUrl).pathname : rawUrl.split("?")[0]!;
+				if (pathname === "/api/agent/settings" && init?.method === "PUT") {
+					const parsed = JSON.parse(String(init.body ?? "{}")) as { settings: Record<string, unknown> };
+					putPayloads.push(parsed.settings);
+					return new Response(JSON.stringify({ ok: true, settings: parsed.settings }), { status: 200 });
+				}
+				if (pathname === "/api/agent/settings") {
+					return new Response(
+						JSON.stringify({
+							ok: true,
+							settings: {
+								modelRoutingMode: "server_managed",
+								byokApiKey: "AIzaSyREMOTE-LEAK-SHOULD-BE-IGNORED",
+								hasByokApiKey: true,
+								apiKeyMasked: "AIza...1234",
+							},
+						}),
+						{ status: 200 },
+					);
+				}
+				return new Response("{}", { status: 404 });
+			}) as typeof fetch;
+
+			// 1. Entering key under custom_byok stores empty string in localStorage, sends write-only on that explicit patch
+			useCopilotStore.getState().updateSettings({
+				modelRoutingMode: "custom_byok",
+				byokApiKey: "AIzaSyLOCAL-EXPLICIT-KEY-5678",
+			});
+			await new Promise((r) => setTimeout(r, 10));
+			const storedAfterByok = storageMap.get("dente_copilot_settings") ?? "";
+			assert.equal(storedAfterByok.includes("AIzaSyLOCAL-EXPLICIT-KEY-5678"), false, "localStorage must NEVER persist plaintext byokApiKey");
+			assert.equal(putPayloads[0]?.byokApiKey, "AIzaSyLOCAL-EXPLICIT-KEY-5678");
+
+			// 2. Updating unrelated settings must NOT re-transmit byokApiKey
+			useCopilotStore.getState().updateSettings({ speedMode: "deep_reasoning" });
+			await new Promise((r) => setTimeout(r, 10));
+			assert.equal("byokApiKey" in (putPayloads[1] ?? {}), false, "Unrelated settings update must NOT push byokApiKey");
+
+			// 3. Switching back to server_managed must NOT push byokApiKey
+			useCopilotStore.getState().updateSettings({
+				modelRoutingMode: "server_managed",
+				byokApiKey: "AIzaSySHOULD-NOT-PUSH-IN-SERVER-MODE",
+			});
+			await new Promise((r) => setTimeout(r, 10));
+			assert.equal("byokApiKey" in (putPayloads[2] ?? {}), false, "server_managed mode must NOT push byokApiKey");
+
+			// 4. Pulling remote settings must NEVER overwrite local in-memory key with remote plaintext
+			useCopilotStore.setState((s) => ({ settings: { ...s.settings, byokApiKey: "AIzaSyKEEP-LOCAL-MEM" } }));
+			await useCopilotStore.getState().loadRemoteSettings();
+			assert.equal(useCopilotStore.getState().settings.byokApiKey, "AIzaSyKEEP-LOCAL-MEM");
+			assert.equal(useCopilotStore.getState().settings.hasByokApiKey, true);
+			assert.equal(useCopilotStore.getState().settings.apiKeyMasked, "AIza...1234");
+			const storedAfterPull = storageMap.get("dente_copilot_settings") ?? "";
+			assert.equal(storedAfterPull.includes("AIzaSyREMOTE-LEAK-SHOULD-BE-IGNORED"), false);
+			assert.equal(storedAfterPull.includes("AIzaSyKEEP-LOCAL-MEM"), false);
+		} finally {
+			resetInMemoryAuthTokens();
+			globalThis.fetch = originalFetch;
+			if (originalWindow === undefined) {
+				delete (globalThis as Record<string, unknown>).window;
+			} else {
+				(globalThis as Record<string, unknown>).window = originalWindow;
+			}
+			if (originalLocalStorage === undefined) {
+				delete (globalThis as Record<string, unknown>).localStorage;
+			} else {
+				(globalThis as Record<string, unknown>).localStorage = originalLocalStorage;
+			}
 		}
 	});
 });

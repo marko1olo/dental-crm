@@ -100,7 +100,8 @@ export interface CopilotSettings {
 	temperature: number; contextLimitTokens?: number | undefined; runtimeMode: CopilotRuntimeEnvironment;
 	interactionMode?: CopilotInteractionMode | undefined;
 	speechEngine?: SpeechEngine | undefined; autoSaveDrafts: boolean; webSpeechSensitivity: WebSpeechSensitivity;
-	maskPhiData: boolean; apiKeyMasked?: string | undefined; globalDictationHotkey: string;
+	maskPhiData: boolean; hasByokApiKey?: boolean | undefined; apiKeyMasked?: string | null | undefined;
+	globalDictationHotkey: string;
 	autoMicOnAppointmentOpen: boolean; localDropzonePath: string; gloveModeTouchTarget: boolean;
 	screenWakeLock: boolean; hapticFeedbackEnabled: boolean;
 	pinnedThreadIds?: string[] | undefined;

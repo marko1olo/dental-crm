@@ -232,6 +232,87 @@ function validateSecretSpec(spec, rawVal, errors) {
 	}
 }
 
+function validateAiGatewayConfig(env, errors, warnings) {
+	const rawGatewayUrl = env.DENTE_AI_GATEWAY_URL?.trim();
+	if (rawGatewayUrl) {
+		try {
+			const parsed = new URL(rawGatewayUrl);
+			if (parsed.protocol !== "https:") {
+				errors.push({
+					code: "INSECURE_AI_GATEWAY_URL",
+					key: "DENTE_AI_GATEWAY_URL",
+					message: "DENTE_AI_GATEWAY_URL must use https:// in production",
+				});
+			}
+			const host = parsed.hostname.toLowerCase();
+			if (FORBIDDEN_CORS_HOSTS.has(host) || host.endsWith(".local") || host.endsWith(".localhost")) {
+				errors.push({
+					code: "LOCALHOST_AI_GATEWAY_FORBIDDEN",
+					key: "DENTE_AI_GATEWAY_URL",
+					message: "DENTE_AI_GATEWAY_URL forbids localhost/loopback host in production",
+				});
+			}
+		} catch {
+			errors.push({
+				code: "INVALID_AI_GATEWAY_URL",
+				key: "DENTE_AI_GATEWAY_URL",
+				message: "DENTE_AI_GATEWAY_URL must be a valid HTTPS URL",
+			});
+		}
+	} else {
+		warnings.push("DENTE_AI_GATEWAY_URL is not set; ensure Sealed VPS AI Gateway endpoint is configured");
+	}
+
+	const rawDirectFallback = String(env.DENTE_AI_ALLOW_DIRECT_FALLBACK ?? "").trim().toLowerCase();
+	if (rawDirectFallback === "1" || rawDirectFallback === "true") {
+		warnings.push("DENTE_AI_ALLOW_DIRECT_FALLBACK is enabled; keep disabled (0) unless explicit clinic fallback is required");
+	}
+
+	const rawEgressProxy = env.AI_GATEWAY_EGRESS_PROXY_URL?.trim();
+	if (rawEgressProxy) {
+		try {
+			const parsedProxy = new URL(rawEgressProxy);
+			if (!["socks5:", "socks5h:", "http:", "https:"].includes(parsedProxy.protocol)) {
+				errors.push({
+					code: "INVALID_EGRESS_PROXY_SCHEME",
+					key: "AI_GATEWAY_EGRESS_PROXY_URL",
+					message: "AI_GATEWAY_EGRESS_PROXY_URL must use socks5://, socks5h://, http://, or https://",
+				});
+			}
+		} catch {
+			errors.push({
+				code: "INVALID_EGRESS_PROXY_URL",
+				key: "AI_GATEWAY_EGRESS_PROXY_URL",
+				message: "AI_GATEWAY_EGRESS_PROXY_URL is not a valid proxy URL (value redacted)",
+			});
+		}
+	}
+
+	const providerKeyNames = [
+		"GEMINI_API_KEY",
+		"OPENAI_API_KEY",
+		"ANTHROPIC_API_KEY",
+		"GROQ_API_KEY",
+		"YANDEX_API_KEY",
+		"GIGACHAT_API_KEY",
+		"SALUTESPEECH_API_KEY",
+	];
+	for (const keyName of providerKeyNames) {
+		const rawVal = typeof env[keyName] === "string" ? env[keyName].trim() : "";
+		if (!rawVal) continue;
+		for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
+			if (pattern.test(rawVal)) {
+				errors.push({
+					code: "FORBIDDEN_DEFAULT_SECRET",
+					key: keyName,
+					message: `${keyName} matches a forbidden placeholder pattern (value redacted)`,
+				});
+				break;
+			}
+		}
+	}
+}
+
 /**
  * Validates all production environment variables (pure, side-effect-free).
  */
@@ -267,6 +348,7 @@ export function validateProductionEnv(env) {
 	validateCorsOriginValue("WEB_ORIGIN", env.WEB_ORIGIN, errors);
 	validateCorsOriginValue("CORS_ALLOWED_ORIGINS", env.CORS_ALLOWED_ORIGINS, errors);
 	validateDualDbIsolation(env, errors);
+	validateAiGatewayConfig(env, errors, warnings);
 
 	const awsEndpoint = env.AWS_ENDPOINT?.trim();
 	if (awsEndpoint) {

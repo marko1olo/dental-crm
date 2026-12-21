@@ -15,7 +15,7 @@ export interface RelayRouteAllowlistEntry {
 	readonly exact?: boolean;
 }
 
-export const RELAY_ROUTE_ALLOWLIST: readonly RelayRouteAllowlistEntry[] = [] = [
+export const RELAY_ROUTE_ALLOWLIST: readonly RelayRouteAllowlistEntry[] = [
 	{ path: "/health", exact: true },
 	{ path: "/api/health", exact: true },
 	{ path: "/api/clinical/dental-lab/presets", exact: true },
@@ -64,4 +64,5 @@ export const RELAY_ROUTE_ALLOWLIST: readonly RelayRouteAllowlistEntry[] = [] = [
 	{ path: "/api/webhooks/vk", exact: false },
 	{ path: "/api/webhooks/whatsapp", exact: false },
 	{ path: "/api/webhooks/sbp", exact: false },
-	{ path: "/api/webhooks/sber", exact: false },];
+	{ path: "/api/webhooks/sber", exact: false },
+];

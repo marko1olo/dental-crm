@@ -168,6 +168,31 @@ describe("W27 RF Production Preflight Gate (preflight-env-check.mjs)", () => {
 			withForeignS3.errors.some((e) => e.code === "FOREIGN_S3_ENDPOINT_FORBIDDEN"),
 			true,
 		);
+
+		// 08R Batch 5: AI Gateway validation rejects insecure/localhost URL, bad proxy scheme, and placeholder key WITHOUT leaking secret value
+		const leakyPlaceholder = "changeme-super-secret-provider-key-999";
+		const withBadAiGw = validateProductionEnv({
+			...base,
+			DENTE_AI_GATEWAY_URL: "http://127.0.0.1:4050",
+			AI_GATEWAY_EGRESS_PROXY_URL: "ftp://bad-proxy.example:21",
+			GEMINI_API_KEY: leakyPlaceholder,
+			DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
+		});
+		assert.equal(withBadAiGw.ok, false);
+		assert.equal(withBadAiGw.errors.some((e) => e.code === "INSECURE_AI_GATEWAY_URL"), true);
+		assert.equal(withBadAiGw.errors.some((e) => e.code === "LOCALHOST_AI_GATEWAY_FORBIDDEN"), true);
+		assert.equal(withBadAiGw.errors.some((e) => e.code === "INVALID_EGRESS_PROXY_SCHEME"), true);
+		assert.equal(withBadAiGw.errors.some((e) => e.key === "GEMINI_API_KEY" && e.code === "FORBIDDEN_DEFAULT_SECRET"), true);
+		assert.equal(JSON.stringify(withBadAiGw).includes(leakyPlaceholder), false, "Preflight must NEVER leak secret values in errors");
+		assert.equal(withBadAiGw.warnings.some((w) => w.includes("DENTE_AI_ALLOW_DIRECT_FALLBACK")), true);
+
+		const withValidAiGw = validateProductionEnv({
+			...base,
+			DENTE_AI_GATEWAY_URL: "https://relay.dentecrm.ru",
+			DENTE_AI_ALLOW_DIRECT_FALLBACK: "0",
+			AI_GATEWAY_EGRESS_PROXY_URL: "socks5h://10.8.0.2:1080",
+		});
+		assert.equal(withValidAiGw.ok, true, JSON.stringify(withValidAiGw.errors));
 	});
 
 	it("2. Validates NTP synchronization and rejects excessive clock skew or unsynchronized daemon", () => {

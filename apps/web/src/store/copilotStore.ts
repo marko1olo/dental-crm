@@ -21,9 +21,15 @@ import {
 	fetchRemoteSessions, fetchRemoteMemoryFacts, saveRemoteMemoryFacts, fetchRemoteSettings,
 	saveRemoteSettings, generateSessionUuid, isSessionUuid, updateRemoteSession,
 } from "./copilotSessionApi";
-import { buildRemoteSettingsPayload, DEFAULT_SETTINGS, detectRuntimeEnvironment, getInitialCopilotState } from "./copilotStoreDefaults";
+import {
+	buildRemoteSettingsPayload,
+	DEFAULT_SETTINGS,
+	detectRuntimeEnvironment,
+	getInitialCopilotState,
+	sanitizeSettingsForLocalStorage,
+} from "./copilotStoreDefaults";
 
-export { DEFAULT_SETTINGS, detectRuntimeEnvironment, getInitialCopilotState };
+export { DEFAULT_SETTINGS, detectRuntimeEnvironment, getInitialCopilotState, sanitizeSettingsForLocalStorage };
 
 export function syncCopilotStreamThread(params: {
 	resolvedServerSessionId: string;
@@ -83,7 +89,10 @@ let copilotAuthEpoch = 0;
 export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	settings: {
 		...DEFAULT_SETTINGS,
-		...(safeLocalStorageGetJson("dente_copilot_settings", DEFAULT_SETTINGS) || {}),
+		...sanitizeSettingsForLocalStorage({
+			...DEFAULT_SETTINGS,
+			...(safeLocalStorageGetJson("dente_copilot_settings", DEFAULT_SETTINGS) || {}),
+		}),
 		runtimeMode: detectRuntimeEnvironment(),
 	},
 	memoryFacts: initialState.memoryFacts,
@@ -121,9 +130,15 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	updateSettings: (patch) => {
 		set((state) => {
 			const next = { ...state.settings, ...patch };
-			safeLocalStorageSetJson("dente_copilot_settings", next);
+			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(next));
 			if (!isDemoShowcaseMode()) {
-				void saveRemoteSettings(buildRemoteSettingsPayload(next));
+				const remotePayload = buildRemoteSettingsPayload(next);
+				const rawByokKey = typeof patch.byokApiKey === "string" ? patch.byokApiKey.trim() : "";
+				if (rawByokKey.length > 0 && next.modelRoutingMode === "custom_byok") {
+					void saveRemoteSettings({ ...remotePayload, byokApiKey: rawByokKey });
+				} else {
+					void saveRemoteSettings(remotePayload);
+				}
 			}
 			return { settings: next };
 		});
@@ -209,7 +224,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			if (pinnedIds.length !== prevPinned.length || pinnedIds.some((pid, i) => pid !== prevPinned[i])) {
 				nextPinnedIds = pinnedIds;
 				const nextSettings = { ...state.settings, pinnedThreadIds: pinnedIds };
-				safeLocalStorageSetJson("dente_copilot_settings", nextSettings);
+				safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
 				return { threads: next, activeThreadId: activeId, settings: nextSettings };
 			}
 			return { threads: next, activeThreadId: activeId };
@@ -226,7 +241,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			safeLocalStorageSetJson("dente_copilot_threads", []);
 			safeLocalStorageSetJson("dente_copilot_thread_messages", {});
 			const nextSettings = { ...state.settings, pinnedThreadIds: [] };
-			safeLocalStorageSetJson("dente_copilot_settings", nextSettings);
+			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
 			return { threads: [], activeThreadId: "", threadMessages: {}, settings: nextSettings };
 		});
 		if (!isDemoShowcaseMode()) {
@@ -242,7 +257,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			safeLocalStorageSetJson("dente_copilot_threads", next);
 			nextPinnedIds = next.filter((t) => t.pinned).map((t) => t.id);
 			const nextSettings = { ...state.settings, pinnedThreadIds: nextPinnedIds };
-			safeLocalStorageSetJson("dente_copilot_settings", nextSettings);
+			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
 			return { threads: next, settings: nextSettings };
 		});
 		if (!isDemoShowcaseMode()) void saveRemoteSettings({ pinnedThreadIds: nextPinnedIds });
@@ -324,9 +339,13 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 			if (remoteSettings && typeof remoteSettings === "object" && Object.keys(remoteSettings).length > 0) {
 				set((state) => {
-					const merged = { ...state.settings, ...remoteSettings };
-					if (!remoteSettings.byokApiKey && state.settings.byokApiKey) merged.byokApiKey = state.settings.byokApiKey;
-					safeLocalStorageSetJson("dente_copilot_settings", merged);
+					const { byokApiKey: _ignoredRemoteKey, ...safeRemoteSettings } = remoteSettings;
+					const merged = {
+						...state.settings,
+						...safeRemoteSettings,
+						byokApiKey: state.settings.byokApiKey,
+					};
+					safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(merged));
 					const rawPinned = (remoteSettings as { pinnedThreadIds?: unknown }).pinnedThreadIds;
 					if (Array.isArray(rawPinned)) {
 						const pinnedSet = new Set(rawPinned.filter((x): x is string => typeof x === "string"));

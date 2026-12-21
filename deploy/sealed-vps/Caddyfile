@@ -1,0 +1,87 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+	cert_issuer acme
+	cert_issuer zerossl
+}
+
+{$GATEWAY_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+		level WARN
+	}
+
+	handle /ai-gateway/* {
+		reverse_proxy cloud-relay:4050 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				read_timeout 180s
+				write_timeout 180s
+			}
+		}
+	}
+
+	handle /rf-gateway/* {
+		reverse_proxy cloud-relay:4050 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				read_timeout 120s
+				write_timeout 120s
+			}
+		}
+	}
+
+	handle /ws/gemini-live {
+		reverse_proxy cloud-relay:4050 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /v1/manifest {
+		encode zstd gzip
+		header Cache-Control "public, max-age=300, must-revalidate"
+		reverse_proxy cloud-relay:4050
+	}
+
+	handle /manifests/model-manifest-v2.json {
+		encode zstd gzip
+		header Cache-Control "public, max-age=300, must-revalidate"
+		reverse_proxy cloud-relay:4050
+	}
+
+	handle /ai-gateway/v1/manifest.v2.json {
+		encode zstd gzip
+		header Cache-Control "public, max-age=300, must-revalidate"
+		reverse_proxy cloud-relay:4050
+	}
+
+	handle /v1/usage {
+		reverse_proxy cloud-relay:4050
+	}
+
+	handle /health {
+		reverse_proxy cloud-relay:4050
+	}
+
+	handle /ready {
+		reverse_proxy cloud-relay:4050
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}

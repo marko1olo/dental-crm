@@ -65,7 +65,31 @@ app.dentecrm.ru {
 	}
 
 	handle /ai-gateway/* {
-		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				read_timeout 180s
+				write_timeout 180s
+			}
+		}
+	}
+
+	handle /rf-gateway/* {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				read_timeout 120s
+				write_timeout 120s
+			}
+		}
+	}
+
+	handle /ws/gemini-live {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			flush_interval -1
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https
@@ -97,8 +121,41 @@ relay.dentecrm.ru {
 	import dente_security_headers
 
 	handle /ai-gateway/* {
-		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				read_timeout 180s
+				write_timeout 180s
+			}
+		}
+	}
+
+	handle /rf-gateway/* {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+			transport http {
+				read_timeout 120s
+				write_timeout 120s
+			}
+		}
+	}
+
+	handle /ws/gemini-live {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /v1/manifest {
+		encode zstd gzip
+		header Cache-Control "public, max-age=300, must-revalidate"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https
 		}
@@ -107,14 +164,21 @@ relay.dentecrm.ru {
 	handle /manifests/model-manifest-v2.json {
 		encode zstd gzip
 		header Cache-Control "public, max-age=300, must-revalidate"
-		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /v1/usage {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https
 		}
 	}
 
 	handle {
-		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4000} {
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			flush_interval -1
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https

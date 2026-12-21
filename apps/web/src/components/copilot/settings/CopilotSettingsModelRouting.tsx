@@ -183,8 +183,8 @@ export function CopilotSettingsModelRouting({
 								</>
 							) : (
 								<>
-									<strong>Автоматический выбор профиля клиники активен.</strong>{" "}
-									{serviceStatusNote || "Для выполнения клинических действий требуется активное подключение к серверу клиники."}
+									<strong>Запросы идут через защищённый сервер DENTE.</strong>{" "}
+									{serviceStatusNote || "Автоматический выбор профиля клиники активен. Ключи провайдеров не хранятся на вашем компьютере."}
 								</>
 							)}
 						</div>
@@ -236,13 +236,17 @@ export function CopilotSettingsModelRouting({
 						/>
 					</div>
 
+					<p className="text-xs text-[var(--muted)] m-0 leading-relaxed">
+						Свой ключ — необязательный резервный вариант. Он нужен только если клиника использует собственный договор с провайдером.
+					</p>
+
 					<div>
-						<div className="text-xs font-semibold text-[var(--muted)] mb-1 flex items-center justify-between">
+						<div className="text-xs font-semibold text-[var(--muted)] mb-1 flex items-center justify-between gap-2">
 							<span className="flex items-center gap-1">
 								<KeyRound size={11} className="text-[var(--primary)]" />
 								<span>Персональный ключ доступа</span>
 							</span>
-							<span className="text-xs font-normal text-[var(--muted)]">Хранится локально на рабочем месте</span>
+							<span className="text-xs font-normal text-[var(--muted)]">Передаётся в защищённое хранилище клиники</span>
 						</div>
 						<DenteInput
 							type={showKey ? "text" : "password"}

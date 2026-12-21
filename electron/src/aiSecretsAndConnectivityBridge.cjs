@@ -1,7 +1,9 @@
 /**
  * @file electron/src/aiSecretsAndConnectivityBridge.cjs
- * @description Sealed DPAPI/KeyRing AI key store (0 plaintext keys ever exposed to renderer),
- * isolated on-device STT directory resolver (`app_data/models/stt/`, outside backups & updater slots),
+ * @description Sealed DPAPI/KeyRing store strictly for OPTIONAL clinic-provided BYOK keys
+ * and short-lived device/session tokens (0 platform provider keys ever bundled in client;
+ * 0 plaintext keys ever exposed to renderer or logs).
+ * Also provides isolated on-device STT directory resolver (`app_data/models/stt/`, outside backups & updater slots)
  * and online connectivity recovery watcher triggering live ModelManifestV2 sync.
  */
 
@@ -20,12 +22,38 @@ const PROVIDER_ENV_VAR_MAP = {
 	gemini: "GEMINI_API_KEY",
 	google: "GEMINI_API_KEY",
 	openai: "OPENAI_API_KEY",
+	anthropic: "ANTHROPIC_API_KEY",
 	groq: "GROQ_API_KEY",
 	agentrouter: "AGENTROUTER_API_KEY",
 	openrouter: "OPENROUTER_API_KEY",
 	yandex: "YANDEX_API_KEY",
 	gigachat: "GIGACHAT_API_KEY",
 };
+
+const PLATFORM_ENV_KEYS_TO_SCRUB = new Set(Object.values(PROVIDER_ENV_VAR_MAP));
+
+function isDirectByokFallbackAllowed(options = {}) {
+	const raw =
+		options.allowDirectFallback ??
+		options.env?.DENTE_AI_ALLOW_DIRECT_FALLBACK ??
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	return raw === true || raw === "1" || String(raw || "").trim().toLowerCase() === "true";
+}
+
+function resolveAiGatewayEnvDefaults(options = {}) {
+	const sourceEnv = options.env || process.env;
+	const gatewayUrl = String(
+		options.aiGatewayUrl ?? sourceEnv.DENTE_AI_GATEWAY_URL ?? "",
+	).trim();
+	const allowDirect = isDirectByokFallbackAllowed({
+		allowDirectFallback: options.allowDirectFallback,
+		env: sourceEnv,
+	});
+	return {
+		...(gatewayUrl ? { DENTE_AI_GATEWAY_URL: gatewayUrl } : {}),
+		DENTE_AI_ALLOW_DIRECT_FALLBACK: allowDirect ? "1" : "0",
+	};
+}
 
 function resolveElectronSafeStorage(overrideSafeStorage) {
 	if (overrideSafeStorage !== undefined) return overrideSafeStorage;
@@ -98,6 +126,14 @@ function getSealedAiKeysFilePath(userDataDir) {
 		throw new Error("userDataDir is required for sealed AI key storage");
 	}
 	return path.join(path.resolve(userDataDir), AI_KEYS_FILE_NAME);
+}
+
+function scrubSecretLikeText(rawText) {
+	return String(rawText || "")
+		.replace(/\bAIza[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]")
+		.replace(/\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]")
+		.replace(/\bgsk_[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]")
+		.replace(/\bBearer\s+\S+/gi, "Bearer [REDACTED]");
 }
 
 function maskFingerprint(rawKey) {
@@ -221,7 +257,7 @@ function getSealedAiProviderKeyStatuses(options = {}) {
 		return {
 			configuredCount: 0,
 			providers: [],
-			error: err instanceof Error ? err.message : String(err),
+			error: scrubSecretLikeText(err instanceof Error ? err.message : String(err)),
 		};
 	}
 }
@@ -241,8 +277,8 @@ function loadSealedAiKeysForServerEnv(userDataDir, options = {}) {
 		}
 		return envPatch;
 	} catch (err) {
-		logger.warn("Failed to decrypt sealed AI keys for API childEnv", {
-			error: err instanceof Error ? err.message : String(err),
+		logger.warn("Failed to decrypt sealed BYOK keys for API childEnv", {
+			error: scrubSecretLikeText(err instanceof Error ? err.message : String(err)),
 		});
 		return {};
 	}
@@ -350,6 +386,10 @@ function createOnlineManifestSyncWatcher(options = {}) {
 
 module.exports = {
 	AI_KEYS_FILE_NAME,
+	PLATFORM_ENV_KEYS_TO_SCRUB,
+	isDirectByokFallbackAllowed,
+	resolveAiGatewayEnvDefaults,
+	scrubSecretLikeText,
 	resolveDesktopAppDataDir,
 	resolveDesktopSttModelsDir,
 	saveSealedAiProviderKey,

@@ -2,6 +2,45 @@
     # Automatic HTTPS via Let's Encrypt / ZeroSSL
     encode zstd gzip
 
+    # Unbuffered Sealed VPS AI Gateway routes (SSE + WebSocket BiDi)
+    handle /ai-gateway/* {
+        reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+            flush_interval -1
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+            transport http {
+                read_timeout 180s
+                write_timeout 180s
+            }
+        }
+    }
+
+    handle /rf-gateway/* {
+        reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+            flush_interval -1
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+            transport http {
+                read_timeout 120s
+                write_timeout 120s
+            }
+        }
+    }
+
+    handle /ws/gemini-live {
+        reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+            flush_interval -1
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+        }
+    }
+
     # Telegram Bot Webhook endpoint proxy
     handle /api/telegram/* {
         reverse_proxy telegram-bot-api:4000 {

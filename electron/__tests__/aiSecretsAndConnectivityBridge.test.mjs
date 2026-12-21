@@ -6,6 +6,10 @@ import path from "node:path";
 import http from "node:http";
 import aiSecretsBridge from "../src/aiSecretsAndConnectivityBridge.cjs";
 
+async function readSealedVaultBytes(filePath) {
+	return fs.promises.readFile(filePath);
+}
+
 function createMockSafeStorage() {
 	return {
 		isEncryptionAvailable() {
@@ -47,7 +51,7 @@ test("Electron DPAPI AI secret sealing never leaks keys to renderer and hydrates
 		assert.equal(JSON.stringify(saveResult).indexOf(rawSecret), -1);
 
 		// Encrypted disk file must not contain plaintext key
-		const sealedBytes = await fs.promises.readFile(
+		const sealedBytes = await readSealedVaultBytes(
 			path.join(vaultRoot, aiSecretsBridge.AI_KEYS_FILE_NAME),
 		);
 		assert.equal(sealedBytes.subarray(0, 8).toString("ascii"), "DENTEAI1");
@@ -81,6 +85,31 @@ test("Electron DPAPI AI secret sealing never leaks keys to renderer and hydrates
 			}).configuredCount,
 			0,
 		);
+
+		// Error messages must scrub accidental key-like fragments
+		const scrubbed = aiSecretsBridge.scrubSecretLikeText(
+			`Upstream failed with ${rawSecret} and Bearer tok_12345`,
+		);
+		assert.equal(scrubbed.includes(rawSecret), false);
+		assert.equal(scrubbed.includes("tok_12345"), false);
+
+		// Gateway env defaults keep direct provider fallback OFF by default
+		const defaultGwEnv = aiSecretsBridge.resolveAiGatewayEnvDefaults({ env: {} });
+		assert.equal(defaultGwEnv.DENTE_AI_ALLOW_DIRECT_FALLBACK, "0");
+		assert.equal("DENTE_AI_GATEWAY_URL" in defaultGwEnv, false);
+
+		const configuredGwEnv = aiSecretsBridge.resolveAiGatewayEnvDefaults({
+			aiGatewayUrl: "https://relay.dentecrm.ru",
+			allowDirectFallback: false,
+			env: {},
+		});
+		assert.equal(configuredGwEnv.DENTE_AI_GATEWAY_URL, "https://relay.dentecrm.ru");
+		assert.equal(configuredGwEnv.DENTE_AI_ALLOW_DIRECT_FALLBACK, "0");
+
+		const enabledFallbackEnv = aiSecretsBridge.resolveAiGatewayEnvDefaults({
+			env: { DENTE_AI_ALLOW_DIRECT_FALLBACK: "1" },
+		});
+		assert.equal(enabledFallbackEnv.DENTE_AI_ALLOW_DIRECT_FALLBACK, "1");
 	} finally {
 		fs.rmSync(vaultRoot, { recursive: true, force: true });
 	}

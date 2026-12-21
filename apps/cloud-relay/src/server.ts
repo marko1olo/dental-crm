@@ -49,6 +49,9 @@ import {
 	ControlPlaneSaasBillingService,
 } from "./saasBilling/saasBillingService.js";
 import { AiGatewayRouter, type AiGatewayRouterConfig } from "./routes/aiGateway.js";
+import { GeminiLiveProxy, type GeminiLiveProxyConfig } from "./routes/geminiLiveProxy.js";
+import { resolveEgressProxyUrlFromEnv } from "./services/egressProxy.js";
+import type { RegisteredAiGatewayLicense } from "./services/licenseAuthGuard.js";
 
 export interface CloudRelayServerConfig {
 	readonly host?: string | undefined;
@@ -72,6 +75,7 @@ export interface CloudRelayServerConfig {
 	readonly trustedProxyCidrs?: readonly string[] | undefined;
 	readonly controlPlaneRateLimitPerMinute?: number | undefined;
 	readonly aiGateway?: AiGatewayRouterConfig | undefined;
+	readonly geminiLive?: GeminiLiveProxyConfig | undefined;
 }
 
 const edgeHelloSchema = z
@@ -186,6 +190,7 @@ export class CloudRelayServer {
 	private readonly relayPublicKey: KeyObject | undefined;
 	readonly saasBilling: ControlPlaneSaasBillingService;
 	readonly aiGateway: AiGatewayRouter;
+	readonly geminiLiveProxy: GeminiLiveProxy;
 	private readonly trustedProxyCidrs: readonly string[];
 	private readonly controlPlaneRateLimitPerMinute: number;
 	private readonly controlPlaneIpRateLimits = new BoundedTtlMap<string, number>({
@@ -214,7 +219,23 @@ export class CloudRelayServer {
 			defaultLicenseKeyId: config.saasLicenseKeyId,
 		});
 		this.registry = new RelayRegistry();
-		this.aiGateway = new AiGatewayRouter(config.aiGateway ?? {}, this.logger);
+		this.aiGateway = new AiGatewayRouter(
+			{
+				adminSecret: config.controlPlaneAdminSecret,
+				...config.aiGateway,
+			},
+			this.logger,
+		);
+		this.geminiLiveProxy = new GeminiLiveProxy({
+			authGuard: this.aiGateway.authGuard,
+			costGuard: this.aiGateway.costGuard,
+			egressProxy: this.aiGateway.egressProxy,
+			logger: this.logger,
+			config: {
+				geminiApiKey: config.geminiLive?.geminiApiKey ?? config.aiGateway?.providerKeys?.geminiApiKey,
+				...config.geminiLive,
+			},
+		});
 		this.relayPrivateKey = config.relayPrivateKeyPem
 			? parseEd25519PrivateKey(config.relayPrivateKeyPem)
 			: undefined;
@@ -295,6 +316,7 @@ export class CloudRelayServer {
 			});
 		});
 		await this.saasBilling.close();
+		this.aiGateway.close();
 		this.started = false;
 	}
 
@@ -322,6 +344,10 @@ export class CloudRelayServer {
 		head: Buffer,
 	): void {
 		const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+		if (parsedUrl.pathname === "/ws/gemini-live") {
+			this.geminiLiveProxy.handleUpgrade(this.wss, req, socket, head, parsedUrl);
+			return;
+		}
 		if (parsedUrl.pathname !== "/edge") {
 			socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
 			socket.destroy();
@@ -1113,6 +1139,48 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 			clinicPublicKeys = validated.data;
 		}
 	}
+
+	const sessionKeysRaw = process.env.GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON;
+	let sessionTokenPublicKeys: Record<string, string> | undefined;
+	if (sessionKeysRaw && sessionKeysRaw.trim().length > 0) {
+		const parsed: unknown = JSON.parse(sessionKeysRaw);
+		const validated = z.record(z.string()).safeParse(parsed);
+		if (validated.success) {
+			sessionTokenPublicKeys = validated.data;
+		}
+	}
+
+	const allowedModelsRaw =
+		process.env.AI_GATEWAY_ALLOWED_MODELS_JSON?.trim() ||
+		process.env.AI_GATEWAY_MODELS?.trim();
+	let allowedModels: string[] | undefined;
+	if (allowedModelsRaw) {
+		if (allowedModelsRaw.startsWith("[")) {
+			const parsed: unknown = JSON.parse(allowedModelsRaw);
+			const validated = z.array(z.string().min(1)).safeParse(parsed);
+			if (validated.success) {
+				allowedModels = validated.data;
+			}
+		} else {
+			allowedModels = allowedModelsRaw
+				.split(",")
+				.map((s) => s.trim())
+				.filter((s) => s.length > 0);
+		}
+	}
+
+	const licensesFromKeys: RegisteredAiGatewayLicense[] = clinicPublicKeys
+		? Object.entries(clinicPublicKeys).map(([licenseId, publicKeyPem]) => ({
+				licenseId,
+				publicKeyPem,
+				planTier: "clinic_pro" as const,
+				dataResidency: "standard" as const,
+			}))
+		: [];
+
+	const egressProxyUrl = resolveEgressProxyUrlFromEnv(process.env);
+	const controlPlaneAdminSecret = process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET || undefined;
+
 	return {
 		host: process.env.CLOUD_RELAY_HOST || "127.0.0.1",
 		port: Number(process.env.CLOUD_RELAY_PORT || 4050),
@@ -1122,7 +1190,7 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		clinicPublicKeys,
 		requireEd25519Signatures: process.env.CLOUD_RELAY_REQUIRE_ED25519 === "true",
 		requestTimeoutMs: Number(process.env.CLOUD_RELAY_TIMEOUT_MS || 60_000),
-		controlPlaneAdminSecret: process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET || undefined,
+		controlPlaneAdminSecret,
 		saasLicensePrivateKeyPem: process.env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM || undefined,
 		saasLicenseKeyId: process.env.DENTE_SAAS_LICENSE_KEY_ID || undefined,
 		controlPlaneDatabaseUrl: process.env.CONTROL_PLANE_DATABASE_URL || undefined,
@@ -1131,5 +1199,61 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 			process.env.NODE_ENV === "production",
 		trustedProxyCidrs: parseTrustedProxyCidrsFromEnv(process.env),
 		controlPlaneRateLimitPerMinute: Number(process.env.CONTROL_PLANE_RATE_LIMIT_PER_MIN || 30),
+		aiGateway: {
+			adminSecret: controlPlaneAdminSecret,
+			egressProxyUrl,
+			allowedModels,
+			persistence: {
+				stateDir: process.env.GATEWAY_STATE_DIR || undefined,
+			},
+			manifest: {
+				privateKeyPem: process.env.RELAY_MANIFEST_ED25519_PRIVATE_KEY || undefined,
+				publicKeyPem: process.env.RELAY_MANIFEST_ED25519_PUBLIC_KEY || undefined,
+				sealedRelayBaseUrl: process.env.SEALED_RELAY_BASE_URL || undefined,
+				rfRelayBaseUrl: process.env.RF_RELAY_BASE_URL || undefined,
+			},
+			auth: {
+				licenses: licensesFromKeys,
+				sessionTokenPublicKeys,
+			},
+			costGuard: {
+				globalDailySpendCapMicroUsd: process.env.GLOBAL_DAILY_SPEND_CAP_MICRO_USD
+					? Number(process.env.GLOBAL_DAILY_SPEND_CAP_MICRO_USD)
+					: undefined,
+			},
+			providerKeys: {
+				geminiApiKey: process.env.GEMINI_API_KEY || undefined,
+				openaiApiKey: process.env.OPENAI_API_KEY || undefined,
+				anthropicApiKey: process.env.ANTHROPIC_API_KEY || undefined,
+				groqApiKey: process.env.GROQ_API_KEY || undefined,
+				yandexApiKey: process.env.YANDEX_API_KEY || undefined,
+				gigachatApiKey: process.env.GIGACHAT_API_KEY || undefined,
+				saluteSpeechApiKey: process.env.SALUTESPEECH_API_KEY || undefined,
+			},
+			providerBaseUrls: {
+				geminiBaseUrl: process.env.GEMINI_BASE_URL || undefined,
+				openaiBaseUrl: process.env.OPENAI_BASE_URL || undefined,
+				anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL || undefined,
+				groqBaseUrl: process.env.GROQ_BASE_URL || undefined,
+				yandexBaseUrl: process.env.YANDEX_BASE_URL || undefined,
+				gigachatBaseUrl: process.env.GIGACHAT_BASE_URL || undefined,
+				saluteSpeechBaseUrl: process.env.SALUTESPEECH_BASE_URL || undefined,
+			},
+		},
+		geminiLive: {
+			geminiApiKey: process.env.GEMINI_API_KEY || undefined,
+			maxConcurrentGlobal: process.env.AI_GATEWAY_MAX_CONCURRENT_WS
+				? Number(process.env.AI_GATEWAY_MAX_CONCURRENT_WS)
+				: undefined,
+			maxConcurrentPerOrg: process.env.AI_GATEWAY_MAX_WS_PER_ORG
+				? Number(process.env.AI_GATEWAY_MAX_WS_PER_ORG)
+				: undefined,
+			maxDurationMs: process.env.AI_GATEWAY_WS_MAX_DURATION_MS
+				? Number(process.env.AI_GATEWAY_WS_MAX_DURATION_MS)
+				: undefined,
+			idleTimeoutMs: process.env.AI_GATEWAY_WS_IDLE_TIMEOUT_MS
+				? Number(process.env.AI_GATEWAY_WS_IDLE_TIMEOUT_MS)
+				: undefined,
+		},
 	};
 }

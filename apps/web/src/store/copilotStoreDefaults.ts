@@ -147,8 +147,12 @@ export function getInitialCopilotState() {
 	};
 }
 
+export function sanitizeSettingsForLocalStorage(next: CopilotSettings): Omit<CopilotSettings, "byokApiKey"> & { byokApiKey: "" } {
+	const { byokApiKey: _discardedPlaintextKey, ...safeRest } = next;
+	return { ...safeRest, byokApiKey: "" };
+}
+
 export function buildRemoteSettingsPayload(next: CopilotSettings): Record<string, unknown> {
-	const trimmedByokKey = next.byokApiKey?.trim();
 	return {
 		trustLevel: next.trustLevel,
 		speedMode: next.speedMode,
@@ -158,7 +162,6 @@ export function buildRemoteSettingsPayload(next: CopilotSettings): Record<string
 		provider: next.provider,
 		model: next.model,
 		modelRoutingMode: next.modelRoutingMode,
-		...(trimmedByokKey ? { byokApiKey: trimmedByokKey } : {}),
 		...(next.byokModel ? { byokModel: next.byokModel } : {}),
 		...(next.byokBaseUrl ? { byokBaseUrl: next.byokBaseUrl } : {}),
 		diaryTemplate: next.diaryTemplate,

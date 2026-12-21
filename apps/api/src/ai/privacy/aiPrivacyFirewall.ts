@@ -462,7 +462,8 @@ export function isRfOrLocalAiTarget(
 			const parsed = new URL(baseUrl);
 			const host = parsed.hostname.toLowerCase();
 			if (isSealedRelayHost(host)) {
-				return false;
+				const pathname = parsed.pathname.toLowerCase();
+				return pathname === "/rf-gateway" || pathname.startsWith("/rf-gateway/");
 			}
 			return isRfOrLocalUrl(baseUrl);
 		} catch (err: unknown) {

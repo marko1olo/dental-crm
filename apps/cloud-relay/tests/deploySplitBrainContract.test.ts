@@ -30,13 +30,13 @@ describe("ROT-024 — cloud-relay deploy split-brain & Dockerfile contract", () 
 		assert.match(report.rfControlComposeBlock, /context:\s*\.\.\/\.\./, "rf-prod control-plane compose must use repo root context");
 		assert.match(report.rfControlComposeBlock, /dockerfile:\s*apps\/cloud-relay\/Dockerfile/);
 		assert.match(report.rfControlComposeBlock, /CLOUD_RELAY_HOST=0\.0\.0\.0/);
-		assert.match(report.rfControlComposeBlock, /CLOUD_RELAY_PORT=4000/);
-		assert.match(report.rfControlComposeBlock, /127\.0\.0\.1:4000\/health/);
+		assert.match(report.rfControlComposeBlock, /CLOUD_RELAY_PORT=4050/);
+		assert.match(report.rfControlComposeBlock, /127\.0\.0\.1:4050\/health/);
 
 		assert.match(
 			report.rfCaddyfile,
-			/\{\$RELAY_UPSTREAM:cloud-relay:4000\}/,
-			"rf-prod Caddyfile default RELAY_UPSTREAM port must stay aligned with CLOUD_RELAY_PORT=4000",
+			/\{\$RELAY_UPSTREAM:cloud-relay:4050\}/,
+			"rf-prod Caddyfile default RELAY_UPSTREAM port must stay aligned with CLOUD_RELAY_PORT=4050",
 		);
 
 		assert.match(report.relayDockerfile, /npm run build -w @dental\/control-plane/);

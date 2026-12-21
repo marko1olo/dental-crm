@@ -9,6 +9,7 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
 const {
 	loadSealedAiKeysForServerEnv,
+	resolveAiGatewayEnvDefaults,
 	resolveDesktopAppDataDir,
 	resolveDesktopSttModelsDir,
 } = require("./aiSecretsAndConnectivityBridge.cjs");
@@ -269,6 +270,11 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 				cryptoBackend: options.cryptoBackend,
 			})
 		: {};
+	const aiGatewayEnv = resolveAiGatewayEnvDefaults({
+		aiGatewayUrl: options.aiGatewayUrl ?? runtimeConfig.aiGatewayUrl,
+		allowDirectFallback: options.allowDirectFallback ?? runtimeConfig.allowDirectAiFallback,
+		env: process.env,
+	});
 
 	const { memoryProfile } = ctx.configureMemoryGovernor(options);
 	const childEnv = {
@@ -301,6 +307,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		...memoryProfile.env,
 		...(appDataDir ? { DENTE_DATA_DIR: appDataDir } : {}),
 		...(sttModelsDir ? { DENTE_ON_DEVICE_STT_DIR: sttModelsDir } : {}),
+		...aiGatewayEnv,
 		...sealedAiEnv,
 		WEB_ORIGIN: webOrigin,
 		...(migrationsDir ? { DENTE_MIGRATIONS_DIR: migrationsDir } : {}),

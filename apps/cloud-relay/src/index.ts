@@ -9,7 +9,10 @@ export * from "./saasBilling/index.js";
 export * from "./services/manifestSigner.js";
 export * from "./services/licenseAuthGuard.js";
 export * from "./services/rfPolicyRouter.js";
+export * from "./services/egressProxy.js";
+export * from "./services/usagePersistence.js";
 export * from "./routes/aiGateway.js";
+export * from "./routes/geminiLiveProxy.js";
 export {
 	DEFAULT_LOCAL_TRUSTED_PROXY_CIDRS,
 	isIpInCidr,

@@ -156,6 +156,7 @@ describe("MINE-15: Hardware-Aware Memory Governor, PG18 Tiering & Zero-Brick Int
 		assert.equal(capturedSpawns[0]?.env.DENTE_MEMORY_TIER, "potato");
 		assert.equal(capturedSpawns[0]?.env.DENTE_PG_POOL_MAX, "5");
 		assert.equal(capturedSpawns[0]?.env.DENTE_LOW_SPEC_MODE, "1");
+		assert.equal(capturedSpawns[0]?.env.DENTE_AI_ALLOW_DIRECT_FALLBACK, "0");
 
 		await supervisor.ensureManagedApiStarted({
 			apiBaseUrl: "http://127.0.0.1:49992",

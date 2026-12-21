@@ -180,7 +180,7 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 				setByokModel={() => {}}
 			/>
 		);
-		assert.ok(serverHtml.includes("Автоматический выбор профиля клиники активен"));
+		assert.ok(serverHtml.includes("Запросы идут через защищённый сервер DENTE"));
 		assert.ok(serverHtml.includes("Профиль клиники"));
 		assert.strictEqual(serverHtml.includes("Персональный ключ доступа"), false, "Custom key inputs must be hidden in server_managed mode");
 
@@ -199,6 +199,8 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 		);
 		assert.ok(byokHtml.includes("Персональный ключ доступа"));
 		assert.ok(byokHtml.includes("Провайдер клиники"));
+		assert.ok(byokHtml.includes("необязательный резервный вариант"));
+		assert.ok(byokHtml.includes("защищённое хранилище клиники"));
 	});
 
 	it("9. CopilotContextTelemetryBar renders intelligent server routing badge without hardcoded model strings", () => {

@@ -1,0 +1,72 @@
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: dente-gateway-caddy
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: "0.5"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - GATEWAY_DOMAIN=${GATEWAY_DOMAIN:?GATEWAY_DOMAIN is required}
+      - ACME_EMAIL=${ACME_EMAIL:?ACME_EMAIL is required}
+    depends_on:
+      cloud-relay:
+        condition: service_healthy
+    networks: [gateway-net]
+
+  cloud-relay:
+    build:
+      context: ../..
+      dockerfile: apps/cloud-relay/Dockerfile
+    image: ${DENTE_CLOUD_RELAY_IMAGE:-dente-cloud-relay:vps}
+    container_name: dente-gateway-relay
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    cpus: "1.0"
+    expose:
+      - "4050"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    volumes:
+      - gateway_state:/var/lib/dente-gateway
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - NODE_OPTIONS=--max-old-space-size=512
+      - CLOUD_RELAY_HOST=0.0.0.0
+      - CLOUD_RELAY_PORT=4050
+      - GATEWAY_STATE_DIR=/var/lib/dente-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4050/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+    networks: [gateway-net]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  gateway_state:
+
+networks:
+  gateway-net:
+    driver: bridge

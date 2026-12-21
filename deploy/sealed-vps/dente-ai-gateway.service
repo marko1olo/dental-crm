@@ -1,0 +1,36 @@
+[Unit]
+Description=DENTE Sealed AI Gateway (@dental/cloud-relay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dente
+Group=dente
+WorkingDirectory=/opt/dente
+EnvironmentFile=/etc/dente/gateway.env
+Environment=NODE_ENV=production
+Environment=CLOUD_RELAY_HOST=127.0.0.1
+Environment=CLOUD_RELAY_PORT=4050
+Environment=GATEWAY_STATE_DIR=/var/lib/dente-gateway
+ExecStart=/usr/bin/node --max-old-space-size=512 /opt/dente/apps/cloud-relay/dist/main.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/dente-gateway
+CapabilityBoundingSet=
+MemoryMax=768M
+TasksMax=256
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dente-ai-gateway
+
+[Install]
+WantedBy=multi-user.target
