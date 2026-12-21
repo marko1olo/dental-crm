@@ -1,9 +1,16 @@
 import React from "react";
+import { Calendar, ClipboardCheck, Zap } from "lucide-react";
+import { PatientAvatar } from "../PatientAvatar";
+import { DenteButton } from "../ui";
+import { formatPhoneDisplay } from "../../utils/formatters";
 import { DoctorShiftInChairHero, type ShiftHeroPatient } from "./heroCard/DoctorShiftInChairHero";
 import { DoctorShiftNextAppointmentHero, type ShiftHeroAppointment } from "./heroCard/DoctorShiftNextAppointmentHero";
 import { DoctorShiftEmptyChairHero } from "./heroCard/DoctorShiftEmptyChairHero";
 
 export interface DoctorShiftHeroCardProps {
+	readonly isShiftOpen?: boolean | undefined;
+	readonly isActuallyInChair?: boolean | undefined;
+	readonly onToggleShift?: (() => void) | undefined;
 	readonly currentPatient: ShiftHeroPatient | null | undefined;
 	readonly currentPatientHasCallablePhone: boolean;
 	readonly currentPatientCallablePhone: string;
@@ -20,6 +27,9 @@ export interface DoctorShiftHeroCardProps {
 }
 
 export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
+	isShiftOpen = true,
+	isActuallyInChair,
+	onToggleShift,
 	currentPatient,
 	currentPatientHasCallablePhone,
 	currentPatientCallablePhone,
@@ -33,43 +43,131 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 	onCallPatientError,
 	onStartNextAppointment,
 	onOpenSchedule,
-}) => (
-	<div className="now-card" data-testid="doctor-shift-hero-card">
-		<div className="row-between">
-			<p className="eyebrow" style={{ color: "var(--ink-2)" }}>
-				{currentPatient ? "Сейчас в кресле" : "Сейчас в работе"}
-			</p>
-			{currentPatient ? (
-				<span className="status-pill status-in_treatment">
-					<span className="pulse-dot" aria-hidden="true" />
-					В кресле
-				</span>
-			) : null}
-		</div>
+}) => {
+	const showInChair = isShiftOpen && Boolean(currentPatient) && (isActuallyInChair ?? true);
+	const closedPreviewPatient = nextAppointmentPatient ?? currentPatient ?? null;
+	const closedPreviewReason = nextAppointment?.reason || currentAppointmentReason || "";
+	const closedPreviewTime = nextAppointment?.startsAt ? formatClockTime(nextAppointment.startsAt) : "";
 
-		{currentPatient ? (
-			<DoctorShiftInChairHero
-				currentPatient={currentPatient}
-				currentPatientHasCallablePhone={currentPatientHasCallablePhone}
-				currentPatientCallablePhone={currentPatientCallablePhone}
-				currentAppointmentReason={currentAppointmentReason}
-				onOpenVisit={onOpenVisit}
-				onOpenImaging={onOpenImaging}
-				onCallPatientError={onCallPatientError}
-			/>
-		) : nextAppointment ? (
-			<DoctorShiftNextAppointmentHero
-				nextAppointment={nextAppointment}
-				nextAppointmentPatient={nextAppointmentPatient}
-				formatClockTime={formatClockTime}
-				onStartNextAppointment={onStartNextAppointment}
-				onOpenSchedule={onOpenSchedule}
-			/>
-		) : (
-			<DoctorShiftEmptyChairHero
-				todayAppointmentsCount={todayAppointmentsCount}
-				onOpenSchedule={onOpenSchedule}
-			/>
-		)}
-	</div>
-);
+	if (!isShiftOpen) {
+		return (
+			<div className="now-card" data-testid="doctor-shift-hero-card">
+				<div className="row-between">
+					<p className="eyebrow" style={{ color: "var(--ink-2)" }}>
+						Подготовка к смене
+					</p>
+					<span className="status-pill status-neutral">Смена закрыта</span>
+				</div>
+
+				{closedPreviewPatient ? (
+					<div className="patient-hero">
+						<PatientAvatar fullName={closedPreviewPatient.fullName} size={44} />
+						<div className="hero-info min-w-0">
+							<h2 className="break-words leading-tight" style={{ color: "var(--ink)" }}>
+								{closedPreviewPatient.fullName}
+							</h2>
+							<p className="hero-phone break-words leading-tight tabular-nums" style={{ color: "var(--muted)" }}>
+								{[
+									closedPreviewTime ? `Запись на ${closedPreviewTime}` : "",
+									closedPreviewPatient.phone ? formatPhoneDisplay(closedPreviewPatient.phone) : "",
+									closedPreviewReason,
+								].filter(Boolean).join(" · ")}
+							</p>
+						</div>
+					</div>
+				) : (
+					<p className="m-0 text-sm text-[var(--ink-muted)] leading-relaxed">
+						Откройте рабочую смену, чтобы принимать пациентов и фиксировать выработку.
+					</p>
+				)}
+
+				<div className="hero-actions flex flex-wrap items-center gap-2">
+					{onToggleShift && (
+						<DenteButton
+							variant="primary"
+							type="button"
+							data-testid="btn-shift-hero-open-shift"
+							onClick={onToggleShift}
+							leftIcon={<Zap className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>Открыть смену</span>
+						</DenteButton>
+					)}
+					{closedPreviewPatient ? (
+						<DenteButton
+							variant="secondary"
+							type="button"
+							data-testid="btn-shift-hero-open-visit"
+							onClick={() => onOpenVisit(closedPreviewPatient.id)}
+							leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>Открыть приём</span>
+						</DenteButton>
+					) : (
+						<DenteButton
+							variant="secondary"
+							type="button"
+							onClick={onOpenSchedule}
+							leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>В расписание</span>
+						</DenteButton>
+					)}
+				</div>
+			</div>
+		);
+	}
+
+	return (
+		<div className="now-card" data-testid="doctor-shift-hero-card">
+			<div className="row-between">
+				<p className="eyebrow" style={{ color: "var(--ink-2)" }}>
+					{showInChair ? "Сейчас в кресле" : nextAppointment ? "Ближайший приём" : "Сейчас в работе"}
+				</p>
+				{showInChair ? (
+					<span className="status-pill status-in_treatment">
+						<span className="pulse-dot" aria-hidden="true" />
+						В кресле
+					</span>
+				) : nextAppointment ? (
+					<span className="status-pill status-confirmed">Ожидает приёма</span>
+				) : null}
+			</div>
+
+			{showInChair && currentPatient ? (
+				<DoctorShiftInChairHero
+					currentPatient={currentPatient}
+					currentPatientHasCallablePhone={currentPatientHasCallablePhone}
+					currentPatientCallablePhone={currentPatientCallablePhone}
+					currentAppointmentReason={currentAppointmentReason}
+					onOpenVisit={onOpenVisit}
+					onOpenImaging={onOpenImaging}
+					onCallPatientError={onCallPatientError}
+				/>
+			) : nextAppointment ? (
+				<DoctorShiftNextAppointmentHero
+					nextAppointment={nextAppointment}
+					nextAppointmentPatient={nextAppointmentPatient}
+					formatClockTime={formatClockTime}
+					onStartNextAppointment={onStartNextAppointment}
+					onOpenSchedule={onOpenSchedule}
+				/>
+			) : currentPatient ? (
+				<DoctorShiftInChairHero
+					currentPatient={currentPatient}
+					currentPatientHasCallablePhone={currentPatientHasCallablePhone}
+					currentPatientCallablePhone={currentPatientCallablePhone}
+					currentAppointmentReason={currentAppointmentReason}
+					onOpenVisit={onOpenVisit}
+					onOpenImaging={onOpenImaging}
+					onCallPatientError={onCallPatientError}
+				/>
+			) : (
+				<DoctorShiftEmptyChairHero
+					todayAppointmentsCount={todayAppointmentsCount}
+					onOpenSchedule={onOpenSchedule}
+				/>
+			)}
+		</div>
+	);
+};

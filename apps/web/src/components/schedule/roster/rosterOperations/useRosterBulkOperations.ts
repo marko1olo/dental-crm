@@ -84,7 +84,7 @@ export function useRosterBulkOperations({
 		let toSave = shifts.length === 0 ? generateWeeklyScheduleForStaffAndCabinets(weekStartDateIso, staffList, cabinets, "five_day") : shifts;
 		if (shifts.length === 0) setShifts(toSave);
 		if (onSave) await onSave(toSave);
-		setNotification({ type: "success", message: `Все изменения графика успешно сохранены (${toSave.length} смен)` });
+		setNotification({ type: "success", message: `Сохранили изменения графика (${toSave.length} смен)` });
 		if (closeAfter) onClose(); else setTimeout(() => setNotification(null), 3000);
 	};
 
@@ -109,7 +109,7 @@ export function useRosterBulkOperations({
 		},
 		handleClearWeek: () => {
 			setShifts(clearWeekShifts(shifts, weekStartDateIso));
-			setNotification({ type: "info", message: "Все смены текущей недели успешно очищены" });
+			setNotification({ type: "info", message: "Все смены текущей недели очищены" });
 			setTimeout(() => setNotification(null), 3000);
 		},
 		handleRotateShifts: () => {

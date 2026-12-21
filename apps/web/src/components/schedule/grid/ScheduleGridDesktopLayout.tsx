@@ -12,6 +12,7 @@ import { ScheduleGridModalsAndSheet } from "./ScheduleGridModalsAndSheet";
 import { ScheduleCockpitLeftPanel } from "./ScheduleCockpitLeftPanel";
 import { ScheduleAppointmentInspector } from "../inspector";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
+import { calcBaseSlotHeightPx, computeSmartGridInitialScrollTop } from "./scheduleAppointmentTrackModules/appointmentTrackUtils";
 import type { ScheduleGridDesktopLayoutProps } from "./scheduleGridDesktopLayoutTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -164,6 +165,42 @@ export function ScheduleGridDesktopLayout({
     [props],
   );
 
+  const lastAutoScrollKeyRef = React.useRef<string | null>(null);
+
+  // Smart initial auto-scroll: when morning 08:00–13:00 is empty and first appointment is later (>= 13:00),
+  // bring the earliest appointment and surrounding hours immediately into view on open/date switch.
+  React.useEffect(() => {
+    const container = interactions.gridContainerRef.current;
+    if (!container) return;
+    const autoScrollKey = `${dateKey}|${interactions.gridStep}|${appointments.length}`;
+    if (lastAutoScrollKeyRef.current === autoScrollKey) return;
+    lastAutoScrollKeyRef.current = autoScrollKey;
+
+    const baseSlotHeightPx = calcBaseSlotHeightPx(interactions.gridStep);
+    const stickyHeader = container.querySelector<HTMLElement>(".schedule-grid-chairs-header");
+    const headerHeight = stickyHeader ? stickyHeader.getBoundingClientRect().height : 64;
+    const viewportHeightPx = Math.max(320, container.clientHeight - headerHeight);
+    const targetScrollTop = computeSmartGridInitialScrollTop({
+      appointments,
+      dateKey,
+      timeSlots,
+      gridStep: interactions.gridStep,
+      baseSlotHeightPx,
+      toDateTimeLocalValue,
+      timezone,
+      viewportHeightPx,
+    });
+    container.scrollTop = targetScrollTop;
+  }, [
+    appointments,
+    dateKey,
+    interactions.gridContainerRef,
+    interactions.gridStep,
+    timeSlots,
+    timezone,
+    toDateTimeLocalValue,
+  ]);
+
   // Hide track items scrolled above the sticky chair header so offscreen cells never hit-test or collide with TopBar
   React.useEffect(() => {
     const container = interactions.gridContainerRef.current;
@@ -183,11 +220,13 @@ export function ScheduleGridDesktopLayout({
         if (el.classList.contains("schedule-time-label") || el.classList.contains("schedule-current-time-indicator")) {
           const innerSpan = el.querySelector<HTMLElement>("span:not(.sr-only)");
           const sr = innerSpan ? innerSpan.getBoundingClientRect() : r;
-          const off =
-            sr.top < visibleTop + 2 ||
-            sr.bottom > visibleBottom - 2 ||
-            r.bottom <= visibleTop + 2 ||
-            r.top >= visibleBottom - 2;
+          const isTopSlot = el.getAttribute("data-slot-index") === "0";
+          const off = isTopSlot
+            ? r.bottom <= visibleTop + 4 || r.top >= visibleBottom - 2
+            : sr.top < visibleTop - 2 ||
+              sr.bottom > visibleBottom + 2 ||
+              r.bottom <= visibleTop + 2 ||
+              r.top >= visibleBottom - 2;
           if (off) {
             el.setAttribute("data-xray-offscreen", "true");
           } else {
@@ -244,7 +283,7 @@ export function ScheduleGridDesktopLayout({
           ref={interactions.gridContainerRef}
           onDragOver={handleGridDragOver}
           className="schedule-grid-container flex-1 min-w-0 overflow-x-auto overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-xs select-none"
-          style={{ maxHeight: "calc(100vh - 156px)", overflowY: "auto" }}
+          style={{ maxHeight: "calc(100vh - 112px)", overflowY: "auto" }}
           data-testid="schedule-grid-view"
           role="region"
           aria-label="Сетка расписания по креслам и времени"

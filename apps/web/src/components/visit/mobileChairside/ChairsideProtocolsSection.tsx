@@ -48,6 +48,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
   isCheckoutSheetOpen,
   onCloseCheckoutSheet,
   onConfirmCheckout,
+  voiceDictationSlot,
   testId = "mobile-chairside-workspace",
 }) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"sbp" | "card" | "cash">("sbp");
@@ -77,7 +78,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             <DenteTextarea
               value={visitNoteForm?.complaint || ""}
               onChange={(e) => updateVisitNoteField("complaint", e.target.value)}
-              placeholder="Жалобы пациента (боли, реакция на холодное/горячее, скол, выпадение пломбы)..."
+              placeholder="Боль, реакция на холодное или горячее, скол зуба, выпала пломба"
               className="mobile-chairside-textarea"
               data-testid={`${testId}-complaint-input`}
             />
@@ -92,7 +93,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
               }
             >
               <div className="flex items-center gap-3">
-                <Stethoscope size={18} className="text-[var(--primary)]" />
+                <Stethoscope size={18} className="text-current shrink-0" aria-hidden="true" />
                 <div>
                   <div className="text-[14px] font-semibold text-[var(--ink)]">
                     Острая боль от температурных раздражителей
@@ -104,13 +105,15 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             </div>
           </div>
 
+          {voiceDictationSlot}
+
           <div className="mobile-chairside-grouped-card">
             <div className="mobile-chairside-card-title">Анамнез заболевания и жизни</div>
             <DenteTextarea
               rows={4}
               value={visitNoteForm?.anamnesis || ""}
               onChange={(e) => updateVisitNoteField("anamnesis", e.target.value)}
-              placeholder="Анамнез (со слов пациента, сопутствующие заболевания, перенесенные операции)..."
+              placeholder="Анамнез (со слов пациента, сопутствующие заболевания, перенесённые операции)"
               className="mobile-chairside-textarea min-h-[120px]"
               data-testid={`${testId}-anamnesis-input`}
             />
@@ -250,7 +253,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
               }}
             >
               <div className="flex items-center gap-3">
-                <Zap size={18} className="text-amber-500" />
+                <Zap size={18} className="text-current shrink-0" aria-hidden="true" />
                 <div>
                   <div className="text-[14px] font-semibold text-[var(--ink)]">
                     Стандартный протокол световой реставрации
@@ -314,10 +317,9 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                     size="sm"
                     onClick={() => onRemoveBillingItem(item.id)}
                     className="w-11 h-11 min-w-[44px] min-h-[44px] sm:w-8 sm:h-8 sm:min-w-[32px] sm:min-h-[32px] px-0 rounded-xl sm:rounded-lg"
-                    aria-label="Удалить услугу"
-                  >
-                    <Trash2 className="w-4 h-4 shrink-0" />
-                  </DenteButton>
+                    aria-label={`Удалить услугу «${item.title}»`}
+                    leftIcon={<Trash2 className="w-4 h-4 shrink-0 text-current" />}
+                  />
                 </div>
               </div>
             ))}

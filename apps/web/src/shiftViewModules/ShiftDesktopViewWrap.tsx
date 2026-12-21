@@ -53,10 +53,13 @@ export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => 
 			chairRentalRentExpenseRub={p.chairRentalRentExpenseRub}
 			onOpenChairRentalAct={() => p.setChairRentalActTrigger((n) => n + 1)}
 			hidePayrollControls={p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor"}
+			hideOpenShiftWhenClosed={true}
 		/>
 
 		<ShiftDesktopCockpitGrid
 			dashboard={p.dashboard}
+			isShiftOpen={p.isShiftOpen}
+			onToggleShift={p.handleToggleShift}
 			activeDoctorId={p.shiftData.shiftActiveDoctorId}
 			activeDoctorFullName={p.activeDoctorFullName}
 			inChairAppointment={p.shiftData.inChairAppointment}

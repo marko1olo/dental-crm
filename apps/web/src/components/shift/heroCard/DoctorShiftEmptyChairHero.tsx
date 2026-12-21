@@ -42,7 +42,7 @@ export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps>
 				</h3>
 				<p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--muted)", lineHeight: 1.35 }}>
 					{todayAppointmentsCount > 0
-						? "Все приемы на сегодня завершены. Откройте расписание для записи на следующий день."
+						? "Все приёмы на сегодня завершены. Откройте расписание для записи на следующий день."
 						: "На сегодня запланированных приёмов нет. Можно записать пациента или открыть расписание."}
 				</p>
 			</div>
@@ -51,7 +51,8 @@ export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps>
 		<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", paddingTop: "2px" }}>
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant="primary"
+				data-testid="btn-shift-hero-book-patient"
 				onClick={onOpenSchedule}
 				leftIcon={<CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>

@@ -40,6 +40,13 @@ export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = (
 	userRole,
 }) => (
 	<div className="space-y-3 min-w-0" data-testid="shift-right-column">
+		<ShiftTodoListSection
+			visibleRecommendedActions={visibleRecommendedActions}
+			recommendedActionPriorityLabels={recommendedActionPriorityLabels}
+			patientsById={patientsById}
+			onRunRecommendedAction={runRecommendedAction}
+		/>
+
 		<DoctorShiftCashSection
 			cashSummary={
 				shiftStats?.cashBreakdown
@@ -62,13 +69,7 @@ export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = (
 			completedPatientsCount={shiftStats?.completedCount ?? 0}
 			totalAppointmentsCount={shiftStats?.totalAppointments ?? 0}
 			onPrintStatement={() => setIsShiftCloseModalOpen(true)}
-		/>
-
-		<ShiftTodoListSection
-			visibleRecommendedActions={visibleRecommendedActions}
-			recommendedActionPriorityLabels={recommendedActionPriorityLabels}
-			patientsById={patientsById}
-			onRunRecommendedAction={runRecommendedAction}
+			hideDuplicateKpiGrid={true}
 		/>
 	</div>
 );

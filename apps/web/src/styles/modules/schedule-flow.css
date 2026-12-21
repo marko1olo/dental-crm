@@ -40,11 +40,11 @@
 	padding: 10px 14px;
 }
 
-.schedule-shift-summary:empty {
-	display: none !important;
-	padding: 0 !important;
-	margin: 0 !important;
-	border: none !important;
+.schedule-shift-summary.schedule-shift-summary:empty {
+	display: none;
+	padding: 0;
+	margin: 0;
+	border: none;
 }
 
 .schedule-shift-summary > strong {
@@ -526,15 +526,15 @@
 	border: 1px solid #334155;
 }
 
-:root[data-theme="dark"] .status-in_treatment,
-:root[data-theme="dark"] .status-arrived,
-[data-theme="dark"] .status-in_treatment,
-[data-theme="dark"] .status-arrived,
-.dark .status-in_treatment,
-.dark .status-arrived {
-	background: rgba(45, 212, 191, 0.18) !important;
-	color: var(--teal-text, #2dd4bf) !important;
-	border: 1px solid rgba(45, 212, 191, 0.35) !important;
+:root[data-theme="dark"] .status-in_treatment.status-pill,
+:root[data-theme="dark"] .status-arrived.status-pill,
+[data-theme="dark"] .status-in_treatment.status-pill,
+[data-theme="dark"] .status-arrived.status-pill,
+.dark .status-in_treatment.status-pill,
+.dark .status-arrived.status-pill {
+	background: rgba(45, 212, 191, 0.18);
+	color: var(--teal-text, #2dd4bf);
+	border: 1px solid rgba(45, 212, 191, 0.35);
 }
 
 .search-box,

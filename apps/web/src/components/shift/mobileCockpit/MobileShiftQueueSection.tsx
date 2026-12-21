@@ -1,5 +1,5 @@
 import React from "react";
-import { CreditCard, FileText } from "lucide-react";
+import { Calendar, CreditCard, FileText } from "lucide-react";
 import { money } from "../../../AppHelpers";
 import { DenteButton, DenteSegmented } from "../../ui";
 import type { MobileShiftAppointmentSummary } from "./types";
@@ -14,6 +14,7 @@ export interface MobileShiftQueueSectionProps {
 	readonly onSelectAppointment?: ((id: string) => void) | undefined;
 	readonly onOpenPatientEmk?: ((id: string) => void) | undefined;
 	readonly onOpenCashCheckout?: ((id: string) => void) | undefined;
+	readonly onOpenSchedule?: (() => void) | undefined;
 	readonly showPaymentTab?: boolean | undefined;
 }
 
@@ -27,6 +28,7 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 	onSelectAppointment,
 	onOpenPatientEmk,
 	onOpenCashCheckout,
+	onOpenSchedule,
 	showPaymentTab = false,
 }) => {
 	const tabs = [
@@ -46,9 +48,25 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 			</div>
 
 			{totalAppointmentsCount === 0 ? (
-				<p className="m-0 px-3 py-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-muted)] leading-relaxed">
-					Очередь на сегодня пуста — новые записи появятся здесь после оформления в расписании.
-				</p>
+				<div className="px-3.5 py-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
+					<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+						Очередь на сегодня пуста — новые записи появятся здесь после оформления в расписании.
+					</p>
+					{onOpenSchedule && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							fullWidth
+							className="min-h-[44px] h-11 rounded-xl"
+							onClick={onOpenSchedule}
+							leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							data-testid="btn-mobile-empty-open-schedule"
+						>
+							<span>Открыть расписание</span>
+						</DenteButton>
+					)}
+				</div>
 			) : (
 				<>
 					<DenteSegmented<"all" | "in_chair" | "waiting" | "payment">
@@ -77,7 +95,10 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 										</div>
 										<div className="mobile-shift-consumable-text">
 											<span className="mobile-shift-consumable-name">{apt.patientName}</span>
-											<span className="mobile-shift-consumable-sub">{apt.serviceTitle} · {money(apt.priceRub)}</span>
+											<span className="mobile-shift-consumable-sub">
+												{apt.serviceTitle}
+												{apt.priceRub > 0 ? ` · ${money(apt.priceRub)}` : ""}
+											</span>
 										</div>
 									</div>
 

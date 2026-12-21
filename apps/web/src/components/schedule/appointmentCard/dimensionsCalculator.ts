@@ -40,12 +40,12 @@ export function calculateAppointmentSpan(
 
 /**
  * Calculates proportional appointment card height strictly based on durationMinutes.
- * Scale: 15 min = 42px, 30 min = 82px, 60 min = 164px.
+ * Scale: 15 min = 32px, 30 min = 42px (84px/hr), 60 min = 84px.
  */
-export function calculateProportionalCardHeight(durationMinutes: number, gridStep = 30, baseSlotHeightPx = 82): number {
+export function calculateProportionalCardHeight(durationMinutes: number, gridStep = 30, baseSlotHeightPx = 42): number {
 	const validMinutes = Math.max(15, durationMinutes || 30);
 	const step = Math.max(15, gridStep || 30);
-	return Math.max(46, Math.round((validMinutes / step) * baseSlotHeightPx) - 4);
+	return Math.max(36, Math.round((validMinutes / step) * baseSlotHeightPx) - 4);
 }
 
 /**

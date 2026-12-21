@@ -97,7 +97,14 @@ export function ScheduleOptionsMenu({
 				aria-expanded={isOpen}
 				data-testid="schedule-toolbar-options-btn"
 			>
-				<span className="hidden sm:inline font-medium">Опции</span>
+				<span className="hidden sm:inline-flex items-center gap-1.5 font-medium">
+					<span>Опции</span>
+					{((waitlistCount ?? 0) + (pendingOnlineBookingsCount ?? 0)) > 0 && (
+						<span className="px-1.5 py-0.5 rounded-full text-[11px] leading-none font-semibold bg-[var(--primary-soft)] text-[var(--primary-text,var(--primary))] tabular-nums">
+							{(waitlistCount ?? 0) + (pendingOnlineBookingsCount ?? 0)}
+						</span>
+					)}
+				</span>
 			</DenteButton>
 
 			<div
@@ -286,11 +293,12 @@ export function ScheduleOptionsMenu({
 								onOpenWaitlist();
 							}}
 							className="justify-between text-[var(--ink)]"
+							data-testid="schedule-options-waitlist-btn"
 						>
 							<span className="flex w-full items-center justify-between gap-2">
-								<span>Лист ожидания</span>
+								<span>Ожидают даты</span>
 								{(waitlistCount ?? 0) > 0 && (
-									<span className="text-[11px] font-bold text-[var(--teal,#0d9488)]">{waitlistCount}</span>
+									<span className="text-[11px] font-bold text-[var(--primary-text,var(--primary))] tabular-nums">{waitlistCount}</span>
 								)}
 							</span>
 						</DenteButton>

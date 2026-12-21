@@ -64,7 +64,8 @@ export function parseTeethInput(raw: string | null | undefined): string[] {
 }
 
 const NON_DENTAL_PREFIX_RE = /(?:каб(?:инет)?\.?|кресл[оа]|этап|шаг|№|дом|кв\.?|тел\.?|через|от|до|корп(?:ус)?|стр(?:оение)?|офис)\s*$/i;
-const NON_DENTAL_SUFFIX_RE = /^\s*(?:[-–—]?\s*(?:шв(?:а|ов|о)?|дн(?:я|ей)?|сут(?:ок)?|нед(?:ел[иья])?|мес(?:яц(?:а|ев)?)?|год(?:а|ов)?|лет|мин(?:ут)?|ч(?:ас(?:а|ов)?)?|сек(?:унд)?|мм|см|мл|мг|кг|шт|ед|%|₽|руб\.?|р\b|раз(?:а)?|этап)|[xх×]\s*\d|[:.]\d)/i;
+const NON_DENTAL_DOTTED_PREFIX_RE = /(?:рн|ph|p\.?h\.?|верси[яию]|в\.|v\.?|п\.|раздел|гл\.|табл\.|рис\.|торк|ш[ии]р\.?|дл\.?|диам\.?|темп\.?|р-р|р\/р|раствор|шприц|файл|бор|имплант\w*|т\.|ø)\s*$/i;
+const NON_DENTAL_SUFFIX_RE = /^\s*(?:[-–—]?\s*(?:шв(?:а|ов|о)?|дн(?:я|ей)?|сут(?:ок)?|нед(?:ел[иья])?|мес(?:яц(?:а|ев)?)?|год(?:а|ов)?|лет|мин(?:ут)?|ч(?:ас(?:а|ов)?)?|сек(?:унд)?|мкм|н·см|н\*см|нсм|бар|атм|град|°|мм|см|мл|мг|кг|шт|ед|%|₽|руб\.?|[гмлсчр](?=$|[\s,;.)\u0021?\-–—])|раз(?:а)?|этап)|[xх×]\s*\d|[:.]\d)/i;
 
 function extractTeethFromClinicalText(text: string, allowStandalone: boolean): string[] {
 	if (!text || !text.trim()) return [];
@@ -86,14 +87,18 @@ function extractTeethFromClinicalText(text: string, allowStandalone: boolean): s
 		return out;
 	}
 
-	// 2. Standalone FDI numbers or ranges in reason/serviceTitle (guarded against non-dental numbers)
-	const standaloneRe = /(?<![\d.,:+\-])((?:[1-4][1-8]|[5-8][1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)(?![\d.,:+\-])/g;
+	// 2. Standalone FDI numbers, dotted FDI (e.g. "2.4"), or ranges in reason/serviceTitle (guarded against non-dental numbers)
+	const standaloneRe = /(?<![\d.,:+\-])((?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5]))?)(?![\d.,:+\-хx×])/g;
 	while ((match = standaloneRe.exec(text)) !== null) {
 		const candidate = match[1];
 		if (!candidate) continue;
 		const before = text.slice(Math.max(0, match.index - 24), match.index);
 		const after = text.slice(match.index + match[0].length, match.index + match[0].length + 24);
-		if (NON_DENTAL_PREFIX_RE.test(before) || NON_DENTAL_SUFFIX_RE.test(after)) {
+		if (
+			NON_DENTAL_PREFIX_RE.test(before) ||
+			(candidate.includes(".") && NON_DENTAL_DOTTED_PREFIX_RE.test(before)) ||
+			NON_DENTAL_SUFFIX_RE.test(after)
+		) {
 			continue;
 		}
 		const normalized = normalizeFdiToken(candidate);
@@ -204,11 +209,15 @@ function stripTrailingOrStandaloneTeeth(raw: string): string {
 		"",
 	);
 	const trailingMatch = cleaned.match(
-		/\s*(?:,\s*)?((?:[1-4][1-8]|[5-8][1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]))?)*)\s*$/iu,
+		/\s*(?:,\s*)?((?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5]))?(?:\s*(?:,|;|и|\/|\+)\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5])(?:\s*[–—-]\s*(?:[1-4][1-8]|[5-8][1-5]|[1-4]\.[1-8]|[5-8]\.[1-5]))?)*)\s*$/iu,
 	);
 	if (trailingMatch && trailingMatch.index !== undefined) {
 		const prefix = cleaned.slice(0, trailingMatch.index);
-		if (!NON_DENTAL_PREFIX_RE.test(prefix)) {
+		const rawMatched = trailingMatch[1] ?? "";
+		if (
+			!NON_DENTAL_PREFIX_RE.test(prefix) &&
+			!(rawMatched.includes(".") && NON_DENTAL_DOTTED_PREFIX_RE.test(prefix))
+		) {
 			cleaned = prefix;
 		}
 	}

@@ -131,19 +131,10 @@ export function DateNavigator({
 					variant="secondary"
 					size="sm"
 					onClick={() => onSetDate(todayIso)}
-					style={
+					className={`px-2.5 text-xs ${
 						isToday && !isPeriodWeek
-							? {
-									backgroundColor: "var(--primary-soft)",
-									color: "var(--primary)",
-									borderColor: "var(--primary)",
-								}
-							: undefined
-					}
-					className={`px-2 text-xs font-semibold ${
-						isToday && !isPeriodWeek
-							? "font-bold shadow-2xs"
-							: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
+							? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] shadow-2xs"
+							: "font-medium bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 					}`}
 					aria-pressed={isToday && !isPeriodWeek}
 					title="Перейти на сегодняшнюю дату"
@@ -173,10 +164,10 @@ export function DateNavigator({
 									}
 								: undefined
 						}
-						className={`hidden md:inline-flex px-2 text-xs font-semibold ${
+						className={`hidden md:inline-flex px-2.5 text-xs ${
 							isPeriodWeek
-								? "font-bold shadow-2xs"
-								: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
+								? "font-semibold shadow-2xs"
+								: "font-medium bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 						}`}
 						title={isPeriodWeek ? "Вернуться к текущему дню" : "Показать записи на всю неделю"}
 						aria-pressed={isPeriodWeek}

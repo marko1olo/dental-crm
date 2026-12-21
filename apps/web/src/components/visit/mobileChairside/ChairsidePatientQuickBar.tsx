@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronLeft, Phone } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { formatPhoneDisplay } from "../../../utils/formatters";
 import type { ChairsidePatientQuickBarProps } from "./types";
 import { ChairsidePatientHeaderActions } from "./ChairsidePatientHeaderActions";
 import { ChairsidePatientSubRow } from "./ChairsidePatientSubRow";
@@ -51,7 +52,6 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 					handleOpenLabOrder={handleOpenLabOrder}
 					onOpenWarrantyModal={onOpenWarrantyModal}
 					onOpenDiarySheet={onOpenDiarySheet}
-					onClose={onClose}
 					testId={testId}
 				/>
 			</div>
@@ -74,14 +74,14 @@ export const ChairsidePatientSummaryCard: React.FC<
 	evidenceChip,
 	testId = "mobile-chairside-workspace",
 }) => {
-	const patientName = activePatient?.fullName || activePatient?.name || "Пациент";
+	const hasTopMeta = Boolean(patientAge || activePatient?.phone || evidenceChip);
+	const hasSubRow = Boolean(activeAppointment?.startsAt || consolidatedAllergyChip);
+	if (!hasTopMeta && !hasSubRow) {
+		return null;
+	}
 	return (
-		<section className="mobile-chairside-grouped-card px-3 py-1.5 space-y-0.5" aria-label="Карточка пациента приёма">
-			<div className="mobile-chairside-patient-name" title={patientName}>
-				{patientName}
-			</div>
-
-			{(patientAge || activePatient?.phone || evidenceChip) && (
+		<section className="mobile-chairside-grouped-card px-3 py-1 space-y-0.5" aria-label="Сведения о пациенте приёма">
+			{hasTopMeta && (
 				<div className="flex items-center justify-between gap-2 min-w-0">
 					<div className="mobile-chairside-patient-subtext min-w-0 flex-1">
 						{patientAge && <span>{patientAge}</span>}
@@ -93,7 +93,7 @@ export const ChairsidePatientSummaryCard: React.FC<
 								data-testid={`${testId}-phone-link`}
 							>
 								<Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-								<span>{String(activePatient.phone)}</span>
+								<span>{formatPhoneDisplay(String(activePatient.phone))}</span>
 							</a>
 						) : null}
 					</div>
@@ -101,11 +101,13 @@ export const ChairsidePatientSummaryCard: React.FC<
 				</div>
 			)}
 
-			<ChairsidePatientSubRow
-				activeAppointment={activeAppointment}
-				consolidatedAllergyChip={consolidatedAllergyChip}
-				testId={testId}
-			/>
+			{hasSubRow && (
+				<ChairsidePatientSubRow
+					activeAppointment={activeAppointment}
+					consolidatedAllergyChip={consolidatedAllergyChip}
+					testId={testId}
+				/>
+			)}
 		</section>
 	);
 };

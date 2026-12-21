@@ -152,6 +152,7 @@ export interface ShiftMetricsHeaderProps {
 	chairRentalRentExpenseRub: number;
 	onOpenChairRentalAct: () => void;
 	hidePayrollControls?: boolean | undefined;
+	hideOpenShiftWhenClosed?: boolean | undefined;
 }
 
 export interface ShiftVisitsQueueProps {
@@ -173,6 +174,8 @@ export interface ShiftVisitsQueueProps {
 }
 
 export interface ShiftChairStatusCardProps {
+	isShiftOpen?: boolean | undefined;
+	onToggleShift?: (() => void) | undefined;
 	inChairAppointment?: ShiftVisitAppointment | null | undefined;
 	doctorFullName: string;
 	cabinetName?: string;

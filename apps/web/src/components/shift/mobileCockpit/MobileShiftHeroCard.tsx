@@ -18,7 +18,7 @@ export interface MobileShiftHeroCardProps {
 }
 
 export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
-	doctorName = "Д-р Смирнова Е.В.",
+	doctorName = "Врач не выбран",
 	doctorSpecialty = "Врач-стоматолог",
 	cabinetName = "Кабинет №1",
 	totalRevenueRub = 0,
@@ -31,6 +31,7 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 	userRole,
 	hideRevenueSummary = false,
 }) => {
+	const isSoloDoctor = userRole === "solo_doctor";
 	const isCashShiftOperator =
 		userRole === "administrator" ||
 		userRole === "cashier" ||
@@ -60,7 +61,7 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 			<div className="mobile-shift-revenue-block" data-testid="mobile-shift-revenue-block">
 			<div className="mobile-shift-revenue-header">
 				<span className="mobile-shift-revenue-label">Выручка за день</span>
-				<span className="mobile-shift-revenue-total" data-testid="mobile-shift-total-revenue">
+				<span className="mobile-shift-revenue-total dente-money font-mono tabular-nums" data-testid="mobile-shift-total-revenue">
 					{money(totalRevenueRub)}
 				</span>
 			</div>
@@ -72,28 +73,28 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 							<Banknote className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>Наличные</span>
 						</span>
-						<span className="mobile-shift-channel-sum">{money(cashInDrawerRub)}</span>
+						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">{money(cashInDrawerRub)}</span>
 					</div>
 					<div className="mobile-shift-channel-item">
 						<span className="mobile-shift-channel-title">
 							<CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>POS карты</span>
 						</span>
-						<span className="mobile-shift-channel-sum">{money(cardSumRub)}</span>
+						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">{money(cardSumRub)}</span>
 					</div>
 					<div className="mobile-shift-channel-item">
 						<span className="mobile-shift-channel-title">
 							<QrCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>СБП QR</span>
 						</span>
-						<span className="mobile-shift-channel-sum">{money(sbpSumRub)}</span>
+						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">{money(sbpSumRub)}</span>
 					</div>
 					<div className="mobile-shift-channel-item">
 						<span className="mobile-shift-channel-title">
 							<Wallet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>Депозиты</span>
 						</span>
-						<span className="mobile-shift-channel-sum">{money(depositSumRub)}</span>
+						<span className="mobile-shift-channel-sum dente-money font-mono tabular-nums">{money(depositSumRub)}</span>
 					</div>
 				</div>
 			)}
@@ -101,11 +102,13 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 			<div className="mobile-shift-payout-strip">
 				<span className="mobile-shift-payout-label">
 					<Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-					{doctorCommissionPct !== null && doctorCommissionPct > 0
-						? `Начислено врачу (${doctorCommissionPct}%):`
-						: "Начислено врачу:"}
+					{isSoloDoctor
+						? "Личный доход:"
+						: doctorCommissionPct !== null && doctorCommissionPct > 0
+							? `Начислено врачу (${doctorCommissionPct}%):`
+							: "Начислено врачу:"}
 				</span>
-				<span className="mobile-shift-payout-amount">{money(estimatedDoctorPayoutRub)}</span>
+				<span className="mobile-shift-payout-amount dente-money font-mono tabular-nums">{money(isSoloDoctor ? totalRevenueRub : estimatedDoctorPayoutRub)}</span>
 			</div>
 		</div>
 		)}

@@ -118,7 +118,7 @@ export const ScheduleShiftAnalytics: React.FC<ScheduleShiftAnalyticsProps> = ({
 					className="break-words text-xs text-[var(--muted)] truncate max-w-full mt-1"
 					title={doctorSummaryText || "Врачи не назначены"}
 				>
-					{doctorSummaryText || "нет данных"}
+					{doctorSummaryText || "Врачи не назначены"}
 				</p>
 			</article>
 

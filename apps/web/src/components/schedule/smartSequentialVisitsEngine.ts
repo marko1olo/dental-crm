@@ -439,12 +439,12 @@ export async function createSmartSequentialAppointment(
             { status: "cancelled", reason: "Отмена врачом (Undo)" },
             { apiUrlPrefix },
           );
-          showToast("Визит успешно отменен", "info");
+          showToast("Визит отменен", "info");
           onRollback?.(created.id);
         } catch (undoErr) {
           clientLogger.warn("[smartSequentialVisitsEngine] Undo next-stage failed", undoErr);
           if (isDemoOrOffline) {
-            showToast("Визит успешно отменен", "info");
+            showToast("Визит отменен", "info");
             onRollback?.(created.id);
           } else {
             showToast(

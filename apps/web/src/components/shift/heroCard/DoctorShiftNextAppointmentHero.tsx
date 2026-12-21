@@ -3,6 +3,7 @@ import { Calendar, ClipboardCheck } from "lucide-react";
 import type { Appointment } from "@dental/shared";
 import { PatientAvatar } from "../../PatientAvatar";
 import { DenteButton } from "../../ui";
+import { formatPhoneDisplay } from "../../../utils/formatters";
 import type { ShiftHeroPatient } from "./DoctorShiftInChairHero";
 
 export type ShiftHeroAppointment = Pick<Appointment, "startsAt"> & { readonly reason?: string | null | undefined };
@@ -32,16 +33,18 @@ export const DoctorShiftNextAppointmentHero: React.FC<DoctorShiftNextAppointment
 				<h2 className="break-words leading-tight" style={{ color: "var(--ink)" }}>
 					{nextAppointmentPatient?.fullName ?? "Пациент не найден"}
 				</h2>
-				<p className="hero-phone break-words leading-tight" style={{ color: "var(--muted)" }}>
-					Ближайший прием сегодня в {formatClockTime(nextAppointment.startsAt)}
+				<p className="hero-phone break-words leading-tight tabular-nums" style={{ color: "var(--muted)" }}>
+					{formatClockTime(nextAppointment.startsAt)}
+					{nextAppointmentPatient?.phone ? ` · ${formatPhoneDisplay(nextAppointmentPatient.phone)}` : ""}
 					{nextAppointment.reason ? ` · ${nextAppointment.reason}` : ""}
 				</p>
 			</div>
 		</div>
 		<div className="hero-actions" style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "10px" }}>
 			<DenteButton
-				variant="secondary"
+				variant="primary"
 				type="button"
+				data-testid="btn-shift-hero-start-next"
 				onClick={() => {
 					if (nextAppointmentPatient) {
 						onStartNextAppointment(nextAppointmentPatient.id);

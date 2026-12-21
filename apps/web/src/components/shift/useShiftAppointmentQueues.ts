@@ -75,20 +75,11 @@ export function useShiftAppointmentQueues({
 	}, [nextAppointment, patientsById]);
 
 	const inChairAppointments = useMemo(() => {
-		const now = Date.now();
 		return todayAppointments.filter((app: ShiftQueueAppointment) => {
 			const statusKey = String(
 				app.status || app.appointmentStatus || app.state || "",
 			).toLowerCase();
-			if (["in_chair", "in_treatment", "in_progress"].includes(statusKey)) {
-				return true;
-			}
-			if (["cancelled", "no_show", "completed", "done"].includes(statusKey)) {
-				return false;
-			}
-			const starts = new Date(app.startsAt).getTime();
-			const ends = new Date(app.endsAt ?? app.startsAt).getTime();
-			return Number.isFinite(starts) && Number.isFinite(ends) && starts <= now && now <= ends;
+			return ["in_chair", "in_treatment", "in_progress"].includes(statusKey);
 		});
 	}, [todayAppointments]);
 

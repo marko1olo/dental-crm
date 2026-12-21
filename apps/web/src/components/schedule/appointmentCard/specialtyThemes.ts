@@ -84,28 +84,28 @@ export function getGridAppointmentCardContainerClasses(
 ): string {
 	const { collision, isCito } = options;
 	const base =
-		"bg-[var(--paper)] hover:bg-[var(--paper-soft)]/55 border border-[var(--line)] border-l-[3px] text-[var(--ink)] shadow-2xs";
+		"border border-[var(--line)] border-l-[3px] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.35)]";
 	if (collision) {
-		return `${base} border-l-amber-500`;
+		return `${base} bg-amber-50/70 dark:bg-amber-950/25 hover:bg-amber-50 dark:hover:bg-amber-950/35 border-l-amber-500`;
 	}
 	if (isCito) {
-		return `${base} border-l-rose-500`;
+		return `${base} bg-rose-50/65 dark:bg-rose-950/25 hover:bg-rose-50 dark:hover:bg-rose-950/35 border-l-rose-500`;
 	}
 	if (isAppointmentInChair(status)) {
-		return `${base} border-l-[var(--primary,#0d9488)]`;
+		return `${base} bg-teal-50/65 dark:bg-teal-950/30 hover:bg-teal-50 dark:hover:bg-teal-950/40 border-l-[var(--primary,#0d9488)]`;
 	}
 	const s = String(status || "").toLowerCase();
 	if (s === "arrived" || s === "in_clinic" || s === "waiting") {
-		return `${base} border-l-amber-500`;
+		return `${base} bg-amber-50/55 dark:bg-amber-950/20 hover:bg-amber-50/85 dark:hover:bg-amber-950/30 border-l-amber-500`;
 	}
 	if (s === "completed") {
-		return `${base} border-l-slate-400`;
+		return `${base} bg-[var(--paper-soft)]/80 hover:bg-[var(--paper-soft)] border-l-slate-400 text-[var(--ink-soft,var(--ink))]`;
 	}
 	if (s === "cancelled" || s === "no_show") {
-		return "bg-[var(--paper-soft)] border border-[var(--line)] border-l-[3px] border-l-slate-300 text-[var(--muted)] opacity-75";
+		return "bg-[var(--paper-soft)] border border-[var(--line)] border-l-[3px] border-l-slate-300 dark:border-l-slate-600 text-[var(--muted)] opacity-75";
 	}
 	if (s === "confirmed") {
-		return `${base} border-l-emerald-500`;
+		return `${base} bg-emerald-50/45 dark:bg-emerald-950/20 hover:bg-emerald-50/75 dark:hover:bg-emerald-950/30 border-l-emerald-500`;
 	}
-	return `${base} border-l-sky-500`;
+	return `${base} bg-[var(--paper)] hover:bg-[var(--paper-soft)]/70 border-l-sky-500`;
 }

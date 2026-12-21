@@ -44,14 +44,14 @@ export function ScheduleChairSingleShiftCard({
 
   return (
     <div
-      className="w-full flex flex-wrap items-center justify-start gap-1.5 text-left"
+      className="w-full flex items-center justify-between gap-2 text-left min-w-0"
       data-testid={`chair-header-doctor-badge-${chair.id}`}
     >
       <DenteButton
         variant="secondary"
         size="sm"
         onClick={() => openAssignModal(chair.id)}
-        className="h-8 min-h-[32px] px-2.5 py-0.5 text-left shrink-0 max-w-full"
+        className="h-7 min-h-[28px] px-2 py-0 text-left min-w-0 max-w-full bg-[var(--paper)] border-[var(--line)]/85 hover:border-[var(--primary)]/50"
         data-testid={`chair-doctor-duty-badge-${chair.id}`}
         title="Нажмите для смены дежурного врача"
         aria-label={`Дежурный врач: ${assignment.doctorName}, ${assignment.shiftHours || "08:00–20:00"}`}
@@ -64,11 +64,8 @@ export function ScheduleChairSingleShiftCard({
             data-testid={`chair-duty-now-badge-${chair.id}`}
             title={isOnDuty ? "На смене" : "Не на смене"}
           />
-          <span className="font-semibold text-[var(--ink)] truncate text-xs">
+          <span className="font-medium text-[var(--ink)] truncate text-xs">
             {formatDoctorShortName(assignment.doctorName)}
-          </span>
-          <span className="font-mono text-[11px] tracking-tight text-[var(--muted)] font-normal hidden sm:inline shrink-0">
-            · {assignment.shiftHours || "08:00–20:00"}
           </span>
         </span>
       </DenteButton>
@@ -96,31 +93,26 @@ export function ScheduleChairSingleShiftCard({
           </div>
         </div>
       )}
-      {/* Компактный инлайн-селектор смены (НЕ растянут на всю колонку) */}
-      <details className="group relative shrink-0">
-        <summary className="h-8 min-h-[32px] px-2 py-0.5 inline-flex items-center gap-1 rounded-lg border border-transparent hover:border-[var(--line)] bg-transparent hover:bg-[var(--paper)] text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer select-none list-none transition-colors [&::-webkit-details-marker]:hidden">
+      {/* Компактный инлайн-селектор смены с интервалом часов (0 дублирования «08:00–20:00» + «Весь день») */}
+      <details className="group relative shrink-0 ml-auto">
+        <summary
+          className="h-7 min-h-[28px] px-2 py-0 inline-flex items-center gap-1 rounded-lg border border-transparent hover:border-[var(--line)] bg-transparent hover:bg-[var(--paper)] text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer select-none list-none transition-colors [&::-webkit-details-marker]:hidden"
+          title="Изменить график смены кресла"
+        >
           <Clock
             size={11}
-            className="text-[var(--muted)] shrink-0"
+            className="text-[var(--ink-muted)] shrink-0"
           />
-          <span className="whitespace-nowrap">
-            {assignment.shiftPreset === "morning"
-              ? "Утро"
-              : assignment.shiftPreset === "evening"
-                ? "Вечер"
-                : assignment.shiftPreset === "full"
-                  ? "Весь день"
-                  : assignment.shiftPreset === "two_shifts"
-                    ? "2 смены"
-                    : assignment.shiftLabel || "Смена"}
+          <span className="font-mono tabular-nums whitespace-nowrap">
+            {assignment.shiftHours || "08:00–20:00"}
           </span>
           <ChevronDown
             size={11}
-            className="shrink-0 text-[var(--muted)] group-open:rotate-180 transition-transform"
+            className="shrink-0 text-[var(--ink-muted)] group-open:rotate-180 transition-transform"
           />
         </summary>
         <div
-          className="absolute left-0 top-full mt-1 z-30 min-w-[230px] flex items-center justify-between p-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-lg gap-0.5"
+          className="absolute right-0 top-full mt-1 z-30 min-w-[230px] flex items-center justify-between p-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-lg gap-0.5"
           role="group"
           aria-label="Переключение смены кресла"
         >

@@ -102,7 +102,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 
 		return (
 			<div
-				className="schedule-mobile-agenda w-full max-w-[100vw] overflow-x-clip h-[calc(100dvh-124px-env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-[var(--paper-soft)] select-none"
+				className="schedule-mobile-agenda w-full max-w-[100vw] overflow-x-clip h-[calc(100dvh-112px-env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden bg-[var(--paper-soft)] select-none"
 				data-testid="schedule-mobile-agenda-view"
 				role="region"
 				aria-label="Расписание: мобильная повестка дня (Agenda View)"

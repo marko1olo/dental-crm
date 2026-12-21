@@ -20,7 +20,7 @@
 
 import React, { useRef, useState, useEffect, useMemo, type ReactElement } from "react";
 import { appointmentStatusSchema, shiftCalendarDay, todayDateKeyInTimeZone, type Appointment } from "@dental/shared";
-import { CalendarOff, CalendarSearch, Clock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { DenteButton } from "../ui";
 import { useScheduleStore } from "../../store/scheduleStore";
 import { QuickAddChairModal } from "./QuickAddChairModal";
@@ -177,6 +177,14 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 		}
 	};
 
+	const hideRedundantChairStrip =
+		props.scheduleViewMode === "grid" &&
+		displayChairs.length <= 3 &&
+		!chairFilterId &&
+		!doctorFilterId &&
+		!hasMultipleDoctors &&
+		!props.activeFilterSummary;
+
 	return (
 		<>
 			<section
@@ -201,18 +209,18 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 					/>
 				</div>
 
-				{/* Спокойная текстовая сводка дня (на широких экранах >=2xl в 1-м ряду, на 1440px — не ломает 1-й ряд) */}
+				{/* Спокойная текстовая сводка дня в 1-м ряду (когда полоса чипов кресел скрыта или >=2xl) */}
 				{props.daySummaryText && (
 					<div
-						className="order-2 hidden 2xl:inline-flex items-center text-xs font-medium text-[var(--muted)] tabular-nums select-none px-1.5 truncate"
+						className={`order-2 ${hideRedundantChairStrip ? "hidden lg:inline-flex" : "hidden 2xl:inline-flex"} items-center text-xs font-medium text-[var(--muted)] tabular-nums select-none px-1.5 truncate`}
 						data-testid="schedule-toolbar-day-summary"
 					>
 						{props.daySummaryText}
 					</div>
 				)}
 
-				{/* ══════ ОСТРОВ 2: ПОЛОСА ЧИПОВ КРЕСЕЛ (СТРОКА 2, ЧИСТЫЕ ТАБЫ БЕЗ СУПА) ══════ */}
-				{(!props.isSoloDoctor || props.activeFilterSummary) && (
+				{/* ══════ ОСТРОВ 2: ПОЛОСА ЧИПОВ КРЕСЕЛ (только при >= 4 креслах, активных фильтрах или в Ленте — без дубля колонок сетки!) ══════ */}
+				{!hideRedundantChairStrip && (!props.isSoloDoctor || props.activeFilterSummary) && (
 					<ScheduleFilterChips
 						isAllActive={isAllActive}
 						onResetAll={handleResetAll}
@@ -235,92 +243,15 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 					/>
 				)}
 
-				{/* ══════ ОСТРОВ 3: РЕЖИМ СЕТКИ, PRIMARY CTA И МЕНЮ «ОПЦИИ» (БЕЗ ВИСЯЩЕЙ |) ══════ */}
-				<div className="schedule-toolbar-island-actions order-2 ml-auto flex items-center gap-1 shrink-0 bg-[var(--paper)] relative z-40">
+				{/* ══════ ОСТРОВ 3: РЕЖИМ СЕТКИ, МЕНЮ «ОПЦИИ» И КРАЙНИЙ ПРАВЫЙ PRIMARY CTA ══════ */}
+				<div className="schedule-toolbar-island-actions order-2 ml-auto flex items-center gap-1.5 shrink-0 bg-[var(--paper)] relative z-40">
 					{/* Переключатель режимов: [ Лента | Сетка | Кресла ] */}
 					<ScheduleViewModeSwitch
 						viewMode={props.scheduleViewMode}
 						onViewModeChange={props.setScheduleViewMode}
 					/>
 
-					{/* Primary CTA: на экране расписания ровно одна акцентная кнопка («+ Запись», bg-[var(--primary)] text-white) */}
-					{props.onQuickBooking && (
-						<DenteButton
-							type="button"
-							variant="primary"
-							size="sm"
-							onClick={props.onQuickBooking}
-							leftIcon={<Plus size={14} className="shrink-0 stroke-[2.5] text-white" aria-hidden="true" />}
-							className="schedule-toolbar-primary-quick-booking-btn dente-btn dente-btn-primary rounded-lg text-xs font-bold px-2.5"
-							data-testid="schedule-toolbar-primary-quick-booking-btn"
-							data-tour="schedule-booking"
-							title="Новая запись на прием (+ Запись)"
-							aria-label="Новая запись (N)"
-						>
-							Запись
-						</DenteButton>
-					)}
-
-					{/* Вторичная кнопка: подбор свободных окон (W62) */}
-					{props.onOpenDoctorFreeSlots && (
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={props.onOpenDoctorFreeSlots}
-							leftIcon={<CalendarSearch className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-							className="dente-btn rounded-lg text-xs font-medium px-2.5 hidden md:inline-flex"
-							data-testid="schedule-toolbar-free-slots-btn"
-							title="Найти ближайшее свободное окно"
-							aria-label="Свободные окна"
-						>
-							<span className="hidden lg:inline whitespace-nowrap">Свободные окна</span>
-							<span className="lg:hidden whitespace-nowrap">Окна</span>
-						</DenteButton>
-					)}
-
-					{/* Вторичная кнопка: ожидающие даты / лист ожидания (W62 / H-34) */}
-					{props.onOpenWaitlist && (
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={props.onOpenWaitlist}
-							leftIcon={<Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-							className="dente-btn rounded-lg text-xs font-medium px-2.5 hidden lg:inline-flex"
-							data-testid="schedule-toolbar-waitlist-btn"
-							title="Пациенты, ожидающие дату приёма (лист ожидания)"
-							aria-label="Ожидают даты"
-						>
-							<span className="inline-flex items-center gap-1 whitespace-nowrap">
-								<span>Ожидают даты</span>
-								{(props.waitlistCount ?? 0) > 0 && (
-									<span className="px-1.5 py-0.2 rounded-full text-[11px] font-semibold bg-[var(--primary-soft)] text-[var(--primary)] tabular-nums">
-										{props.waitlistCount}
-									</span>
-								)}
-							</span>
-						</DenteButton>
-					)}
-
-					{/* Вторичная кнопка: технологический резерв времени */}
-					{props.onOpenTimeReservation && (
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={props.onOpenTimeReservation}
-							leftIcon={<CalendarOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-							className="dente-btn rounded-lg text-xs font-medium px-2.5 hidden xl:inline-flex"
-							data-testid="schedule-toolbar-time-reservation-btn"
-							title="Резерв времени (Обед, Планёрка, Ремонт кресла)"
-							aria-label="Резерв времени"
-						>
-							<span className="whitespace-nowrap">Резерв</span>
-						</DenteButton>
-					)}
-
-					{/* Меню «... Ещё / Опции» (куда убраны все вторичные действия) */}
+					{/* Меню «Опции» (вторичные режимы: Свободные окна, Ожидают даты, Резерв времени) */}
 					<ScheduleOptionsMenu
 						isOpen={isOptionsMenuOpen}
 						onToggle={() => setIsOptionsMenuOpen((prev) => !prev)}
@@ -360,6 +291,24 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						gridStepMinutes={props.gridStepMinutes}
 						onOpenTimeReservation={props.onOpenTimeReservation}
 					/>
+
+					{/* Primary CTA: крайний правый акцент тулбара («+ Запись», h-9 bg-[var(--primary)] text-white) */}
+					{props.onQuickBooking && (
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="md"
+							onClick={props.onQuickBooking}
+							leftIcon={<Plus className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />}
+							className="schedule-toolbar-primary-quick-booking-btn h-9 min-h-[36px] px-3.5 rounded-lg text-sm font-medium bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white border border-transparent"
+							data-testid="schedule-toolbar-primary-quick-booking-btn"
+							data-tour="schedule-booking"
+							title="Новая запись на прием (+ Запись)"
+							aria-label="Новая запись (N)"
+						>
+							Запись
+						</DenteButton>
+					)}
 				</div>
 			</section>
 

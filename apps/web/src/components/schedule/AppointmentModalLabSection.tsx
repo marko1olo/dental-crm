@@ -205,7 +205,7 @@ export function AppointmentModalLabSection({
         return;
       }
     }
-    showToast(`Примерка наряда ${item.orderNumber} успешно подтверждена!`, "success", 3000);
+    showToast(`Примерка наряда ${item.orderNumber} подтверждена`, "success", 3000);
   };
 
   if (items.length === 0) {

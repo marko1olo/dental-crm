@@ -66,7 +66,7 @@ export function useRosterDrawerOperations({
 			setShifts((prev) => prev.map((s) => (s.id === finalizedShift.id ? finalizedShift : s)));
 		}
 		setEditingShift(null);
-		setNotification({ type: "success", message: "Смена успешно сохранена в графике" });
+		setNotification({ type: "success", message: "Смена сохранена в графике" });
 		setTimeout(() => setNotification(null), 3000);
 	};
 

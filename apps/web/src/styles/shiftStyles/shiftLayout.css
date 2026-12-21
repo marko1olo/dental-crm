@@ -6,13 +6,13 @@
 }
 
 .now-card {
-	background: linear-gradient(135deg, rgba(15, 118, 110, 0.1), rgba(163, 79, 50, 0.08)), var(--paper-strong);
+	background: var(--paper);
 	border: 1px solid var(--line);
-	border-radius: 8px;
-	box-shadow: var(--shadow);
+	border-radius: 12px;
+	box-shadow: var(--shadow-1, var(--shadow));
 	display: grid;
-	gap: 18px;
-	padding: 18px;
+	gap: 14px;
+	padding: 16px 18px;
 }
 
 .patient-hero { align-items: center; display: flex; gap: 14px; }

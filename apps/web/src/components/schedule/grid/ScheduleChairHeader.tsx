@@ -5,12 +5,32 @@ import { ScheduleChairDutySection } from "./ScheduleChairDutySection";
 import { ScheduleChairHeaderTopBar } from "./ScheduleChairHeaderTopBar";
 import { ScheduleChairHeaderSelects } from "./ScheduleChairHeaderSelects";
 import type { ScheduleChairHeaderProps } from "./scheduleChairHeaderTypes";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export { type ScheduleChairHeaderProps };
 
+interface ChairHeaderLoadStats {
+  readonly appointmentsCount: number;
+  readonly occupancyPercent: number;
+}
+
+function readChairLoadStats(dailyTally: unknown, chairId: string): ChairHeaderLoadStats | null {
+  if (!isPlainRecord(dailyTally) || !Array.isArray(dailyTally["chairs"])) return null;
+  for (const entry of dailyTally["chairs"]) {
+    if (!isPlainRecord(entry) || entry["chairId"] !== chairId) continue;
+    const appointmentsCount = typeof entry["appointmentsCount"] === "number" ? entry["appointmentsCount"] : 0;
+    const occupancyPercent = typeof entry["occupancyPercent"] === "number" ? entry["occupancyPercent"] : 0;
+    return {
+      appointmentsCount: Math.max(0, Math.round(appointmentsCount)),
+      occupancyPercent: Math.max(0, Math.min(100, Math.round(occupancyPercent))),
+    };
+  }
+  return null;
+}
+
 export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
   const {
-    chair, chairIndex, effectiveChairAssignments, doctors, suggestedDoctor, isSoloDoctor,
+    chair, chairIndex, dailyTally, effectiveChairAssignments, doctors, suggestedDoctor, isSoloDoctor,
     dateKey, dashboard, isToday, currentHour, activeHeaderDoctorPopoverChairId,
     setActiveHeaderDoctorPopoverChairId, onEditChair, openAssignModal,
     handleConfirmAssignDoctor, handleUnassignDoctor, handleAssignDoctorWeek,
@@ -21,11 +41,12 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
   const hasDoctor = Boolean(assignment && assignment.doctorId);
   const chairPalette = getWorkplaceChairPalette(chair.colorId ?? chair.id ?? chairIndex);
   const chairAccentColor = chair.color || chairPalette.bright_code;
+  const chairLoad = readChairLoadStats(dailyTally, chair.id);
 
   return (
     <div
       key={chair.id}
-      className="px-3 pb-2 pt-1.5 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-between gap-1 relative overflow-visible bg-[var(--paper-soft)] select-none"
+      className="px-3 pb-2 pt-1.5 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-between gap-1.5 relative overflow-visible bg-[var(--paper-soft)] select-none"
       style={{ borderTop: `3px solid ${chairAccentColor}` }}
       data-testid={`chair-header-${chair.id}`}
       data-chair-palette={chairPalette.nameRu}
@@ -33,6 +54,7 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
       <ScheduleChairHeaderTopBar
         chair={chair} chairAccentColor={chairAccentColor} chairPalette={chairPalette}
         doctors={doctors} hasDoctor={hasDoctor} assignment={assignment}
+        chairLoad={chairLoad}
         activeHeaderDoctorPopoverChairId={activeHeaderDoctorPopoverChairId}
         setActiveHeaderDoctorPopoverChairId={setActiveHeaderDoctorPopoverChairId}
         onEditChair={onEditChair} handleConfirmAssignDoctor={handleConfirmAssignDoctor}
@@ -53,6 +75,21 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
           />
         </div>
       </div>
+
+      {chairLoad && chairLoad.occupancyPercent > 0 && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--line)]/40 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            className="h-full transition-all duration-300"
+            style={{
+              width: `${Math.max(4, chairLoad.occupancyPercent)}%`,
+              backgroundColor: chairAccentColor,
+            }}
+          />
+        </div>
+      )}
 
       {activeHeaderDoctorPopoverChairId === chair.id && (
         <ScheduleChairDoctorPopover

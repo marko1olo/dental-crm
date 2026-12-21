@@ -64,7 +64,7 @@
 }
 
 body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-cockpit {
-	padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+	padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
 }
 
 body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-bottom-bar {
@@ -74,8 +74,8 @@ body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-
 	bottom: auto;
 	z-index: 10;
 	margin-top: 8px;
-	margin-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-	padding-bottom: 10px;
+	margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+	padding-bottom: 12px;
 }
 
 .mobile-shift-quick-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
@@ -104,7 +104,7 @@ body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-
 
 /* На мобильной смене (<= 768px) скрываем плавающий FAB ИИ, чтобы не наезжал на карточки пациентов (Мандат 8am) */
 @media (max-width: 768px) {
-	body:has(.mobile-shift-cockpit) .copilot-trigger-btn {
-		display: none !important;
+	body:has(.mobile-shift-cockpit) button.copilot-trigger-btn {
+		display: none;
 	}
 }

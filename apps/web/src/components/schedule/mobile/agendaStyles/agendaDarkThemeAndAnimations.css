@@ -35,19 +35,42 @@
   color: var(--ink);
 }
 
+[data-theme="dark"] .schedule-mobile-day-cell.is-selected,
+.dark .schedule-mobile-day-cell.is-selected {
+  background: rgba(13, 148, 136, 0.2);
+  border-color: rgba(13, 148, 136, 0.55);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-label,
+.dark .schedule-mobile-day-cell.is-selected .schedule-mobile-day-label {
+  color: #5eead4;
+}
+
+[data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-num,
+.dark .schedule-mobile-day-cell.is-selected .schedule-mobile-day-num {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .schedule-mobile-day-cell.is-selected .schedule-mobile-day-dot,
+.dark .schedule-mobile-day-cell.is-selected .schedule-mobile-day-dot {
+  background: #5eead4;
+}
+
 [data-theme="dark"] .schedule-mobile-filter-chip.active,
 .dark .schedule-mobile-filter-chip.active {
-  background: rgba(13, 148, 136, 0.22) !important;
-  border-color: var(--teal, #14b8a6) !important;
-  color: #5eead4 !important;
+  background: rgba(13, 148, 136, 0.22);
+  border-color: var(--primary, #0d9488);
+  color: #5eead4;
 }
 
 [data-theme="dark"] .schedule-mobile-bottom-bar,
 .dark .schedule-mobile-bottom-bar {
-  background: var(--paper) !important;
-  border-top-color: var(--line) !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
+  background: var(--paper);
+  border-top-color: var(--line);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 @keyframes quick-drawer-slide-in {

@@ -8,6 +8,7 @@ export interface DoctorShiftPrimaryButtonsProps {
 	readonly isChairRental: boolean;
 	readonly onOpenPayrollModal: () => void;
 	readonly hidePayrollControls?: boolean | undefined;
+	readonly hideOpenShiftWhenClosed?: boolean | undefined;
 }
 
 export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps> = React.memo(({
@@ -16,20 +17,24 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 	isChairRental,
 	onOpenPayrollModal,
 	hidePayrollControls = false,
+	hideOpenShiftWhenClosed = false,
 }) => {
+	const showShiftToggleBtn = isShiftOpen || !hideOpenShiftWhenClosed;
 	return (
 		<>
-			<DenteButton
-				type="button"
-				variant="secondary"
-				size="sm"
-				onClick={onToggleShift}
-				title={isShiftOpen ? "Завершить рабочую смену врача" : "Открыть рабочую смену врача"}
-				data-testid="shift-toggle-btn"
-				leftIcon={<Zap className={`w-3.5 h-3.5 shrink-0 ${isShiftOpen ? "text-[var(--ink-muted)]" : "text-[var(--primary)]"}`} aria-hidden="true" />}
-			>
-				<span>{isShiftOpen ? "Завершить смену" : "Открыть смену"}</span>
-			</DenteButton>
+			{showShiftToggleBtn && (
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onToggleShift}
+					title={isShiftOpen ? "Завершить рабочую смену врача" : "Открыть рабочую смену врача"}
+					data-testid="shift-toggle-btn"
+					leftIcon={<Zap className={`w-3.5 h-3.5 shrink-0 ${isShiftOpen ? "text-[var(--ink-muted)]" : "text-[var(--primary)]"}`} aria-hidden="true" />}
+				>
+					<span>{isShiftOpen ? "Завершить смену" : "Открыть смену"}</span>
+				</DenteButton>
+			)}
 
 			{isChairRental ? (
 				<DenteButton
@@ -55,7 +60,7 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 					variant="secondary"
 					size="sm"
 					onClick={onOpenPayrollModal}
-					title="Расчёт зарплаты врачей: детализированный расчёт за смену"
+					title="Расчёт зарплаты врачей: подробный расчёт за смену"
 					data-testid="btn-shift-open-payroll"
 					leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
 				>

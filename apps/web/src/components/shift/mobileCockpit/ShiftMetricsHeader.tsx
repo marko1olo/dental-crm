@@ -12,7 +12,7 @@ export interface ShiftMetricsHeaderProps extends MobileShiftCockpitProps {
 
 export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 	isShiftOpen,
-	doctorName = "Д-р Смирнова Е.В.",
+	doctorName = "Врач не выбран",
 	doctorSpecialty = "Врач-стоматолог",
 	cabinetName = "Кабинет №1",
 	totalRevenueRub = 0,

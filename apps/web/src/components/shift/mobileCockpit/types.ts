@@ -42,5 +42,6 @@ export interface MobileShiftCockpitProps {
 	readonly onSelectAppointment?: ((appointmentId: string) => void) | undefined;
 	readonly onOpenPatientEmk?: ((patientId: string) => void) | undefined;
 	readonly onOpenCashCheckout?: ((patientId: string) => void) | undefined;
+	readonly onOpenSchedule?: (() => void) | undefined;
 	readonly userRole?: string | undefined;
 }

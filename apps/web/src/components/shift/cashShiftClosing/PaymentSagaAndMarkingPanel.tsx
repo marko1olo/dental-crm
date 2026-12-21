@@ -238,7 +238,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 			const report = await validateFiscalMarkingCodes(codes);
 			setMarkingResult(report);
 		} catch (err: unknown) {
-			setMarkingError(err instanceof Error ? err.message : "Не удалось выполнить проверку маркировки");
+			setMarkingError(err instanceof Error ? err.message : "Не удалось проверить маркировку");
 		} finally {
 			setIsCheckingMarking(false);
 		}

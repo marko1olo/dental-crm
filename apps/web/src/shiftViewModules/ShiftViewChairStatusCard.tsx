@@ -6,6 +6,9 @@ import {
 import type { ShiftChairStatusCardProps } from "./shiftViewTypes";
 
 export const ShiftViewChairStatusCard: React.FC<ShiftChairStatusCardProps> = ({
+	isShiftOpen = true,
+	onToggleShift,
+	inChairAppointment = null,
 	currentPatient,
 	currentPatientHasCallablePhone = false,
 	currentPatientCallablePhone = null,
@@ -24,6 +27,9 @@ export const ShiftViewChairStatusCard: React.FC<ShiftChairStatusCardProps> = ({
 		<div className="shift-chair-status-card-container space-y-4" data-testid="shift-chair-status-card">
 			{/* Карточка пациента в кресле и следующего визита */}
 			<DoctorShiftHeroCard
+				isShiftOpen={isShiftOpen}
+				isActuallyInChair={Boolean(inChairAppointment)}
+				onToggleShift={onToggleShift}
 				currentPatient={currentPatient}
 				currentPatientHasCallablePhone={currentPatientHasCallablePhone}
 				currentPatientCallablePhone={currentPatientCallablePhone || ""}

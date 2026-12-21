@@ -34,20 +34,20 @@
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
-	font-size: 13px;
-	font-weight: 600;
-	border-radius: 10px;
-	background: var(--primary, #0f766e);
-	color: var(--primary-fg, #ffffff);
-	border: 1px solid var(--primary, #0f766e);
+	font-size: 14px;
+	font-weight: 500;
+	border-radius: 8px;
+	background: var(--primary, #0d9488);
+	color: #ffffff;
+	border: 1px solid var(--primary, #0d9488);
 	cursor: pointer;
 	flex-shrink: 0;
 	transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
 .schedule-toolbar-primary-quick-booking-btn:hover {
-	background: var(--primary-hover, #115e59);
-	border-color: var(--primary-hover, #115e59);
+	background: var(--primary-hover, #0f766e);
+	border-color: var(--primary-hover, #0f766e);
 }
 
 .schedule-toolbar-primary-quick-booking-btn:active {
@@ -97,8 +97,8 @@
 }
 
 .schedule-filter-strip .quick-chip.active {
-	background: var(--primary, #0f766e);
-	color: var(--primary-fg, #ffffff);
+	background: var(--primary-soft, rgba(13, 148, 136, 0.12));
+	color: var(--ink);
 	border-color: var(--primary, #0f766e);
 	font-weight: 600;
 }

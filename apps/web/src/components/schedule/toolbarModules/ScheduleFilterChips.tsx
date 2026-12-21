@@ -56,7 +56,7 @@ export function ScheduleFilterChips({
 
 	return (
 		<div
-			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center gap-1.5 flex-wrap whitespace-normal pt-1.5 border-t border-[var(--line-subtle,var(--line))]/50 min-w-0"
+			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center gap-1.5 flex-wrap whitespace-normal pt-1 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
 		>
 			{/* Чип «Все записи» (сброс фильтров) */}
 			<DenteButton
@@ -64,11 +64,11 @@ export function ScheduleFilterChips({
 				variant="secondary"
 				size="sm"
 				data-testid="schedule-status-filter-all"
-				leftIcon={<Users size={12} className="shrink-0 opacity-70" />}
+				leftIcon={<Users size={12} className="shrink-0 opacity-75" />}
 				className={`secondary-button quick-chip${isAllActive ? " active" : ""} dente-filter-chip rounded-lg ${
 					isAllActive
 						? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--line-strong,var(--line))] shadow-2xs"
-						: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
+						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 				}`}
 				onClick={onResetAll}
 				title="Все записи смены"
@@ -80,7 +80,11 @@ export function ScheduleFilterChips({
 					{queueCounts?.all !== undefined && (
 						<span
 							data-testid="schedule-queue-count-all"
-							className="px-1.5 py-0.2 rounded-md text-[11px] font-semibold bg-[var(--line)]/55 text-[var(--ink-muted,var(--muted))] tabular-nums whitespace-nowrap"
+							className={`px-1.5 py-0.2 rounded-md text-[11px] font-semibold tabular-nums whitespace-nowrap ${
+								isAllActive
+									? "bg-[var(--primary-soft)] text-[var(--primary)]"
+									: "bg-[var(--line)]/55 text-[var(--ink-muted,var(--muted))]"
+							}`}
 						>
 							{queueCounts.all}
 						</span>

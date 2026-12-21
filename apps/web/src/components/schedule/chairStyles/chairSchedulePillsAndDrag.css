@@ -63,7 +63,7 @@
 	left: 0;
 	width: 240px;
 	pointer-events: none;
-	z-index: 999999;
+	z-index: var(--z-modal-popover, 150);
 	will-change: transform;
 	contain: layout style;
 	transform: translate3d(-9999px, -9999px, 0);

@@ -17,9 +17,71 @@ export const DEFAULT_EMPTY_SLOT_CELL_DATA: SlotCellData = {
 
 export function calcBaseSlotHeightPx(gridStep?: number): number {
   const step = gridStep || 30;
-  if (step === 15) return 42;
-  if (step === 60) return 124;
-  return 82;
+  if (step === 15) return 32;
+  if (step === 60) return 84;
+  return 42;
+}
+
+export interface SmartGridScrollParams {
+  readonly appointments: readonly Appointment[];
+  readonly dateKey: string;
+  readonly timeSlots: readonly string[];
+  readonly gridStep: 15 | 30 | 60;
+  readonly baseSlotHeightPx: number;
+  readonly toDateTimeLocalValue: (iso: string, timezone?: string | null) => string;
+  readonly timezone?: string | null | undefined;
+  readonly viewportHeightPx?: number | undefined;
+}
+
+/**
+ * Computes smart initial vertical scroll offset for the desktop schedule grid.
+ * Keeps 08:00 visible when morning appointments (< 13:00) exist or the day is empty.
+ * When the morning window (08:00–13:00) is empty and the first appointment starts at/after 13:00,
+ * scrolls so the earliest appointment and ~3 hours of preceding context sit cleanly in frame.
+ */
+export function computeSmartGridInitialScrollTop({
+  appointments,
+  dateKey,
+  timeSlots,
+  gridStep,
+  baseSlotHeightPx,
+  toDateTimeLocalValue,
+  timezone,
+  viewportHeightPx = 680,
+}: SmartGridScrollParams): number {
+  if (!appointments.length || !timeSlots.length || baseSlotHeightPx <= 0) {
+    return 0;
+  }
+
+  let earliestMin = Number.POSITIVE_INFINITY;
+  for (const appt of appointments) {
+    const status = String(appt.status ?? "").toLowerCase();
+    if (status === "cancelled" || status === "no_show") continue;
+    const localStr = toDateTimeLocalValue(appt.startsAt, timezone);
+    if (!localStr || localStr.slice(0, 10) !== dateKey) continue;
+    const hh = Number.parseInt(localStr.slice(11, 13), 10);
+    const mm = Number.parseInt(localStr.slice(14, 16), 10);
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) continue;
+    const totalMin = hh * 60 + mm;
+    if (totalMin < earliestMin) {
+      earliestMin = totalMin;
+    }
+  }
+
+  if (!Number.isFinite(earliestMin) || earliestMin < 13 * 60) {
+    return 0;
+  }
+
+  const firstSlotMin = calcSlotStartMin(timeSlots[0] ?? "08:00");
+  const earliestOffsetPx = ((earliestMin - firstSlotMin) / gridStep) * baseSlotHeightPx;
+  const desiredTopOffsetPx = Math.min(
+    Math.round((180 / gridStep) * baseSlotHeightPx),
+    Math.round(viewportHeightPx * 0.55),
+  );
+  const rawScrollTop = Math.max(0, Math.round(earliestOffsetPx - desiredTopOffsetPx));
+  const totalContentHeight = timeSlots.length * baseSlotHeightPx;
+  const maxScrollTop = Math.max(0, totalContentHeight - viewportHeightPx);
+  return Math.min(rawScrollTop, maxScrollTop);
 }
 
 export function isMorningSlot(slot: string): boolean {

@@ -135,13 +135,13 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
 
       {/* 2. Red Axis Intersection Dot */}
       <div
-        className="absolute -translate-y-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[var(--paper)] z-[15]"
+        className="absolute -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--paper)] shadow-xs z-[15]"
         style={{ left: leftOffset }}
       />
 
       {/* 3. Crisp Red Line spanning across chair tracks (stays strictly underneath z-[12] opaque cards) */}
       <div
-        className="relative z-[2] h-[1px] bg-rose-500/55"
+        className="relative z-[2] h-[1.5px] bg-rose-500/75"
         style={{ marginLeft: leftOffset, width: `calc(100% - ${leftOffset})` }}
       />
     </div>

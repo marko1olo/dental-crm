@@ -431,7 +431,7 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 					{closedSuccessData && (
 						<div className="p-3 rounded-xl bg-[var(--success-soft)] border border-[var(--success-line)] text-[var(--success-ink)] flex items-center gap-2 text-xs">
 							<ShieldCheck className="w-4 h-4 shrink-0" />
-							<span>Смена №{shiftNumber} успешно закрыта! Z-отчёт сформирован.</span>
+							<span>Смена №{shiftNumber} закрыта Z-отчёт сформирован.</span>
 						</div>
 					)}
 			</div>

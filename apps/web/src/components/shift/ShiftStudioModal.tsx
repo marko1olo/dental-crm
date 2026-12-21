@@ -474,11 +474,10 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onClose}
-						className="shift-studio-close-btn !px-2 shrink-0"
+						className="shift-studio-close-btn shrink-0"
 						aria-label="Закрыть окно"
-					>
-						<X className="w-4 h-4 shrink-0" />
-					</DenteButton>
+						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+					/>
 				</div>
 
 				{/* Navigation Tabs */}

@@ -39,7 +39,9 @@ function renderTimeAxisCell(
   return (
     <div
       key={`time-${hour}`}
-      className="schedule-time-label relative pr-3.5 text-right border-r border-slate-300/90 dark:border-white/15 sticky left-0 z-10 bg-[var(--paper)] select-none flex items-start justify-end"
+      data-slot-index={hIndex}
+      data-testid={`schedule-time-label-${hour.replace(":", "")}`}
+      className="schedule-time-label relative pr-3 text-right border-r border-[var(--line)] sticky left-0 z-10 bg-[var(--paper)] select-none flex items-start justify-end"
       style={{
         gridColumn: 1,
         gridRow: hIndex + 1,
@@ -52,19 +54,19 @@ function renderTimeAxisCell(
           aria-hidden="true"
           className={`pointer-events-none absolute top-0 right-0 h-px ${
             isWholeHour
-              ? "w-1.5 bg-slate-300 dark:bg-white/25"
-              : "w-1 bg-slate-300/75 dark:bg-white/14"
+              ? "w-2 bg-[var(--line-strong,var(--line))]"
+              : "w-1 bg-[var(--line)]"
           }`}
         />
       )}
       {showVisibleLabel ? (
         <span
-          className={`font-mono tabular-nums leading-none ${
-            hIndex === 0 ? "pt-1" : "-translate-y-1/2"
+          className={`inline-block font-mono tabular-nums leading-none ${
+            hIndex === 0 ? "pt-2" : "-translate-y-1/2"
           } ${
             isWholeHour
-              ? "text-[11px] font-semibold text-[var(--ink)]/75"
-              : "text-[10.5px] font-medium text-[var(--muted)]/85"
+              ? "text-xs font-semibold text-[var(--ink)]"
+              : "text-[11px] font-medium text-[var(--ink-muted)]"
           }`}
         >
           {hour}
@@ -89,15 +91,17 @@ function renderContinuousTrackGridlines(
           <div
             key={`bg-hline-${hour}`}
             aria-hidden="true"
-            className={`pointer-events-none ${
-              isWholeHour
-                ? "border-t border-slate-300/95 dark:border-white/25"
-                : "border-t border-dashed border-slate-300/80 dark:border-white/14"
-            }`}
+            className="pointer-events-none border-0"
             style={{
               gridColumn: "2 / -1",
               gridRow: hIndex + 1,
               zIndex: 1,
+              borderTop: isWholeHour
+                ? "1px solid var(--line)"
+                : "1px dashed color-mix(in srgb, var(--line) 68%, transparent)",
+              borderRight: "none",
+              borderBottom: "none",
+              borderLeft: "none",
             }}
           />
         );
@@ -106,11 +110,15 @@ function renderContinuousTrackGridlines(
         <div
           key={`bg-vline-${idx}`}
           aria-hidden="true"
-          className="pointer-events-none border-r border-slate-300/80 dark:border-white/15"
+          className="pointer-events-none border-0"
           style={{
             gridColumn: idx + 2,
             gridRow: "1 / -1",
             zIndex: 1,
+            borderRight: "1px solid var(--line)",
+            borderTop: "none",
+            borderBottom: "none",
+            borderLeft: "none",
           }}
         />
       ))}
@@ -270,9 +278,9 @@ export function AppointmentTrackGridLines({
         style={{
           minWidth:
             props.effectiveChairs.length > 1
-              ? `${Math.max(280, 114 + props.effectiveChairs.length * 180)}px`
+              ? `${Math.max(296, 120 + props.effectiveChairs.length * 180)}px`
               : undefined,
-          gridTemplateColumns: `clamp(108px, 7.6vw, 116px) repeat(${props.effectiveChairs.length}, minmax(180px, 1fr))`,
+          gridTemplateColumns: `clamp(112px, 8vw, 120px) repeat(${props.effectiveChairs.length}, minmax(180px, 1fr))`,
           gridTemplateRows: `repeat(${props.timeSlots.length}, ${baseSlotHeightPx}px)`,
         }}
       >
@@ -321,7 +329,7 @@ export function AppointmentTrackGridLines({
           dateKey={props.dateKey}
           timezone={props.timezone}
           baseSlotHeightPx={baseSlotHeightPx}
-          leftOffset="clamp(108px, 7.6vw, 116px)"
+          leftOffset="clamp(112px, 8vw, 120px)"
         />
       </div>
     </>

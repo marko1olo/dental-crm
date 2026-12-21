@@ -3,6 +3,7 @@
  * DENTE Dental CRM — Sovereign Mobile Chairside Visit Workspace (Layer 0: Types & Constants)
  */
 
+import type React from "react";
 import type { PlanStageItem, TreatmentPlanLike, TreatmentPlanStageLike } from "../visitPlanStageHandoff";
 import type {
   VisitPatientEntity,
@@ -174,6 +175,7 @@ export interface ChairsideProtocolsSectionProps {
   isCheckoutSheetOpen: boolean;
   onCloseCheckoutSheet: () => void;
   onConfirmCheckout: (paymentMethod?: "sbp" | "card" | "cash") => void;
+  voiceDictationSlot?: React.ReactNode | undefined;
   testId?: string | undefined;
 }
 

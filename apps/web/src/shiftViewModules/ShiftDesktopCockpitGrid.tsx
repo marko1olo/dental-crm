@@ -1,5 +1,6 @@
-import type { Dashboard, RecommendedAction } from "@dental/shared";
+import { hasPermission, type Dashboard, type RecommendedAction } from "@dental/shared";
 import React from "react";
+import { buildClinicHashUrl } from "../router/routeResolver";
 import { ShiftViewChairStatusCard } from "./ShiftViewChairStatusCard";
 import type {
 	ShiftFinancialMode,
@@ -16,6 +17,8 @@ import { ShiftDesktopRightColumn } from "./ShiftDesktopRightColumn";
 
 export interface ShiftDesktopCockpitGridProps {
 	dashboard?: Dashboard | undefined;
+	isShiftOpen?: boolean | undefined;
+	onToggleShift?: (() => void) | undefined;
 	activeDoctorId?: string | undefined;
 	activeDoctorFullName: string;
 	inChairAppointment?: ShiftVisitAppointment | null | undefined;
@@ -51,19 +54,19 @@ export interface ShiftDesktopCockpitGridProps {
 
 export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (p) => {
 	const isSoloMode = p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor";
+	const userRoleStr = String(p.userRole || "doctor");
 	const canOpenCashier =
 		isSoloMode ||
-		p.userRole === "solo_doctor" ||
-		p.userRole === "administrator" ||
-		p.userRole === "senior_admin" ||
-		p.userRole === "registrar" ||
-		p.userRole === "cashier" ||
-		p.userRole === "accountant";
+		hasPermission(userRoleStr, "finance.cashier_operations", "full", {
+			isSoloDoctor: isSoloMode || userRoleStr === "solo_doctor",
+		});
 
 	return (
-	<div className="shift-cockpit-split-grid grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 mt-3" style={{ alignItems: "start" }}>
+	<div className="shift-cockpit-split-grid grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] has-[>[data-testid='shift-right-column']:empty]:lg:grid-cols-1 gap-4 mt-3" style={{ alignItems: "start" }}>
 		<div className="space-y-4 min-w-0" data-testid="shift-left-column">
 			<ShiftViewChairStatusCard
+				isShiftOpen={p.isShiftOpen}
+				onToggleShift={p.onToggleShift}
 				inChairAppointment={p.inChairAppointment}
 				doctorFullName={p.activeDoctorFullName}
 				currentPatient={p.currentPatient}
@@ -73,11 +76,11 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 				nextAppointment={p.nextAppointment}
 				nextAppointmentPatient={p.nextAppointmentPatient}
 				todayAppointmentsCount={p.todayAppointments.length}
-				onOpenVisit={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = "visit"; }}
-				onOpenImaging={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = "imaging"; }}
+				onOpenVisit={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "visit", entityId: pId }); }}
+				onOpenImaging={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "imaging", entityId: pId }); }}
 				onCallPatientError={(msg) => p.setError?.(msg)}
-				onStartNextAppointment={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = "visit"; }}
-				onOpenSchedule={() => { window.location.hash = "schedule"; }}
+				onStartNextAppointment={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "visit", entityId: pId }); }}
+				onOpenSchedule={() => { window.location.hash = buildClinicHashUrl({ view: "schedule" }); }}
 			/>
 
 			<ShiftViewVisitsQueue
@@ -91,10 +94,10 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 				inChairAppointment={p.inChairAppointment}
 				manyDoctors={p.manyDoctors}
 				onSelectPatient={(pId) => p.setSelectedPatientId?.(pId)}
-				onOpenAppointmentEmk={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = "visit"; }}
-				onOpenCashier={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = "finance"; }}
+				onOpenAppointmentEmk={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "visit", entityId: pId }); }}
+				onOpenCashier={(pId) => { p.setSelectedPatientId?.(pId); window.location.hash = buildClinicHashUrl({ view: "finance", entityId: pId }); }}
 				onOpenQueueBoardModal={() => p.setIsQueueBoardModalOpen(true)}
-				onOpenSchedule={() => { window.location.hash = "schedule"; }}
+				onOpenSchedule={() => { window.location.hash = buildClinicHashUrl({ view: "schedule" }); }}
 				canOpenCashier={canOpenCashier}
 			/>
 		</div>

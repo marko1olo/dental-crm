@@ -15,8 +15,8 @@
 	box-shadow: var(--shadow-2);
 }
 
-.roster-shift-pill.has-conflict {
-	border-color: var(--bad-fg) !important;
+.roster-shift-pill.has-conflict.has-conflict {
+	border-color: var(--bad-fg);
 	animation: pulse-border 2s infinite;
 }
 

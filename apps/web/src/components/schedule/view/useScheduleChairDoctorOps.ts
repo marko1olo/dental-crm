@@ -175,7 +175,7 @@ export function useScheduleChairDoctorOps({
         const createdData = outcome.status === "synced" ? outcome.data : null;
         await invalidateDomains(["schedule", "staffSettings"]);
         showToast(
-          `Врач «${doctorData.fullName}» успешно добавлен в расписание`,
+          `Врач «${doctorData.fullName}» добавлен в расписание`,
           "success",
           3500,
         );
@@ -243,7 +243,7 @@ export function useScheduleChairDoctorOps({
             "[ScheduleView] Error initiating shift sync fetch:",
             networkErr,
           );
-          showToast("Не удалось инициировать сохранение смены врача", "error");
+          showToast("Не удалось сохранить смену врача", "error");
         }
       };
 

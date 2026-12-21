@@ -22,6 +22,7 @@ export interface DoctorShiftCashSectionProps {
 	readonly userRole?: string | undefined;
 	readonly completedPatientsCount?: number | undefined;
 	readonly totalAppointmentsCount?: number | undefined;
+	readonly hideDuplicateKpiGrid?: boolean | undefined;
 }
 
 export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
@@ -37,6 +38,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	userRole = "doctor",
 	completedPatientsCount = 0,
 	totalAppointmentsCount = 0,
+	hideDuplicateKpiGrid = false,
 }) => {
 	// Strict role separation (F13 / Mandate 8n):
 	// Clinic cash register & safe encashment belong ONLY to cashier / front-desk shift operators,
@@ -61,6 +63,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 				completedPatientsCount={completedPatientsCount}
 				totalAppointmentsCount={totalAppointmentsCount}
 				onPrintStatement={onPrintStatement}
+				hideDuplicateKpiGrid={hideDuplicateKpiGrid}
 				className={className}
 			/>
 		);

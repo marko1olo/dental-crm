@@ -31,14 +31,15 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 	isOffline = false,
 	financialMode = "piece_rate",
 	onChangeFinancialMode,
-	chairRentalNetIncomeRub = 30200,
-	chairRentalRentExpenseRub = 9000,
+	chairRentalNetIncomeRub = 0,
+	chairRentalRentExpenseRub = 0,
 	onOpenChairRentalAct,
 	chairStatus,
 	onChangeChairStatus,
 	onPrintPreliminaryReport,
 	onCallAssistant,
 	hidePayrollControls = false,
+	hideOpenShiftWhenClosed = false,
 	className = "",
 }) => {
 	const cleanDocName = doctorName
@@ -82,11 +83,12 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 						isChairRental={isChairRental}
 						onOpenPayrollModal={onOpenPayrollModal}
 						hidePayrollControls={hidePayrollControls}
+						hideOpenShiftWhenClosed={hideOpenShiftWhenClosed}
 					/>
 					<DoctorShiftActionsMenu
 						onPrintPreliminaryReport={onPrintPreliminaryReport}
-						onCallAssistant={onCallAssistant}
-						onOpenT13Timesheet={onOpenT13Timesheet}
+						onCallAssistant={hidePayrollControls ? undefined : onCallAssistant}
+						onOpenT13Timesheet={hidePayrollControls ? undefined : onOpenT13Timesheet}
 					/>
 				</div>
 			</div>

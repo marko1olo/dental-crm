@@ -48,6 +48,17 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
       ? dashboardActiveVisit.id
       : undefined);
 
+  const smartMicNode =
+    ws.currentStep !== "checkout" ? (
+      <ChairsideSmartMicrophone
+        isRecording={ws.isRecording}
+        onToggleRecording={ws.toggleVoiceRecording}
+        onAppendPhrase={ws.appendQuickPhrase}
+        recognizedSnippet={ws.recognizedVoiceSnippet}
+        testId={testId}
+      />
+    ) : null;
+
   return (
     <div className="mobile-chairside-container" data-testid={testId}>
       {/* Red Team Anamnesis & Allergy Anchors: mobile-chairside-allergy-clean allergy-clean-badge */}
@@ -63,6 +74,10 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
       />
 
       <main className="mobile-chairside-content" data-testid={`${testId}-main-content`}>
+        <ChairsideStepNav
+          currentStep={ws.currentStep} onStepSelect={ws.setCurrentStep} visitNoteForm={visitNoteForm}
+          billingItemsCount={ws.billingItems.length} testId={testId}
+        />
         <ChairsidePatientSummaryCard
           activePatient={activePatient}
           activeAppointment={activeAppointment}
@@ -76,10 +91,6 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             />
           }
           testId={testId}
-        />
-        <ChairsideStepNav
-          currentStep={ws.currentStep} onStepSelect={ws.setCurrentStep} visitNoteForm={visitNoteForm}
-          billingItemsCount={ws.billingItems.length} testId={testId}
         />
         <div className="space-y-1.5 mb-0">
           <VisitSpecialtyFocus compact activePatient={activePatient} activeDoctor={props.activeDoctor} />
@@ -95,20 +106,15 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
           <DenteButton
             type="button"
             variant="secondary"
-            size="md"
+            size="sm"
             onClick={ws.onApplyChairsideNorm}
-            className={`mobile-chairside-norm-btn w-full justify-start text-left ${ws.isNormApplied ? "is-applied" : ""}`}
+            className={`mobile-chairside-norm-btn w-full justify-start text-left !min-h-[44px] !h-11 !py-1.5 !px-3 ${ws.isNormApplied ? "is-applied" : ""}`}
             data-testid={`${testId}-norm-btn`}
           >
-            <span className="flex items-center justify-between gap-2 w-full text-left min-w-0">
-              <span className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-                <span className="text-[14px] font-bold">
-                  {ws.isNormApplied ? "Норма внесена" : "Соматически здоров / Норма"}
-                </span>
-              </span>
-              <span className="text-[11px] text-[var(--muted)] font-medium shrink-0">
-                Внести в карту
+            <span className="flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-current" />
+              <span className="text-[13px] font-semibold">
+                {ws.isNormApplied ? "Норма внесена" : "Норма в карту"}
               </span>
             </span>
           </DenteButton>
@@ -121,18 +127,15 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
           onQuadrantChange={ws.setActiveQuadrant} toothStateByCode={toothStateByCode ?? {}} setToothState={setToothState}
           billingItems={ws.billingItems} totalBillingAmountRub={ws.totalBillingAmountRub} onAddBillingItem={ws.addBillingItem}
           onRemoveBillingItem={ws.removeBillingItem} isCheckoutSheetOpen={ws.isCheckoutSheetOpen}
-          onCloseCheckoutSheet={() => ws.setIsCheckoutSheetOpen(false)} onConfirmCheckout={ws.executeFinalCheckout} testId={testId}
+          onCloseCheckoutSheet={() => ws.setIsCheckoutSheetOpen(false)} onConfirmCheckout={ws.executeFinalCheckout}
+          voiceDictationSlot={ws.currentStep === "complaints" ? smartMicNode : undefined}
+          testId={testId}
         />
 
-        {ws.currentStep !== "checkout" && (
-          <ChairsideSmartMicrophone
-            isRecording={ws.isRecording} onToggleRecording={ws.toggleVoiceRecording}
-            onAppendPhrase={ws.appendQuickPhrase} recognizedSnippet={ws.recognizedVoiceSnippet} testId={testId}
-          />
-        )}
+        {ws.currentStep !== "checkout" && ws.currentStep !== "complaints" && smartMicNode}
 
         {activePatient?.id ? (
-          <div className="mt-4 pb-24 px-1" data-testid="mobile-chairside-tasks-section">
+          <div className="mt-4 pb-36 px-1" data-testid="mobile-chairside-tasks-section">
             <details className="ops-panel" open style={{ borderRadius: "12px", border: "1px solid var(--line)" }}>
               <summary
                 style={{
@@ -169,12 +172,12 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
         ) : null}
       </main>
 
-      {/* Native iOS Bottom Sheet: Клинический дневник приёма (SOAP) (Keyed Remount, Mandate 8bn) */}
+      {/* Native iOS Bottom Sheet: Дневник приёма (Keyed Remount, Mandate 8bn) */}
       <MobileBottomSheet
         key={`diary-sheet-${activeAppointment?.id || activePatient?.id || "default"}`}
         isOpen={ws.isDiarySheetOpen}
         onClose={() => ws.setIsDiarySheetOpen(false)}
-        title="Дневник приёма (SOAP)"
+        title="Дневник приёма"
         subtitle="Клиническая карта осмотра и лечения"
         testId={`${testId}-diary-sheet`}
         footer={
@@ -237,11 +240,11 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
 
           {/* SOAP Grouped Cards */}
           <div className="mobile-chairside-grouped-card">
-            <div className="mobile-chairside-card-title">Жалобы (Subjective)</div>
+            <div className="mobile-chairside-card-title">Жалобы</div>
             <DenteTextarea
               value={String(visitNoteForm?.complaint || "")}
               onChange={(e) => updateVisitNoteField("complaint", e.target.value)}
-              placeholder="Жалобы пациента..."
+              placeholder="Боль, реакция на температуру, скол пломбы"
               className="mobile-chairside-textarea"
               rows={2}
               data-testid={`${testId}-diary-sheet-complaint`}
@@ -261,7 +264,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
           </div>
 
           <div className="mobile-chairside-grouped-card">
-            <div className="mobile-chairside-card-title">Объективный статус (Objective)</div>
+            <div className="mobile-chairside-card-title">Объективный статус</div>
             <DenteTextarea
               value={String(visitNoteForm?.objectiveStatus || "")}
               onChange={(e) => updateVisitNoteField("objectiveStatus", e.target.value)}
@@ -273,7 +276,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
           </div>
 
           <div className="mobile-chairside-grouped-card">
-            <div className="mobile-chairside-card-title">Диагноз (Assessment)</div>
+            <div className="mobile-chairside-card-title">Диагноз</div>
             <DenteInput
               type="text"
               value={String(visitNoteForm?.diagnosis || "")}
@@ -285,7 +288,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
           </div>
 
           <div className="mobile-chairside-grouped-card">
-            <div className="mobile-chairside-card-title">Лечение и протокол (Plan)</div>
+            <div className="mobile-chairside-card-title">Лечение и протокол</div>
             <DenteTextarea
               value={String(visitNoteForm?.treatmentPlan || "")}
               onChange={(e) => updateVisitNoteField("treatmentPlan", e.target.value)}

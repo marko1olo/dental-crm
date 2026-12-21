@@ -10,6 +10,7 @@ export interface MobileShiftBottomBarProps {
 	readonly onOpenCashOutSheet?: (() => void) | undefined;
 	readonly onOpenConsumablesSheet?: (() => void) | undefined;
 	readonly userRole?: string | undefined;
+	readonly primaryShiftToggleVariant?: "primary" | "secondary" | undefined;
 }
 
 export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
@@ -20,6 +21,7 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 	onOpenCashOutSheet,
 	onOpenConsumablesSheet,
 	userRole,
+	primaryShiftToggleVariant = "primary",
 }) => {
 	const isDoctor = userRole === "doctor";
 
@@ -63,10 +65,10 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 
 			<DenteButton
 				type="button"
-				variant="primary"
+				variant={primaryShiftToggleVariant}
 				size="lg"
 				fullWidth
-				className="mobile-shift-btn-primary-cta"
+				className={primaryShiftToggleVariant === "primary" ? "mobile-shift-btn-primary-cta" : "min-h-[48px] h-12 rounded-xl"}
 				onClick={onToggleShift}
 				leftIcon={
 					isShiftOpen
@@ -75,7 +77,13 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 				}
 				data-testid="btn-mobile-primary-shift-toggle"
 			>
-				<span>{isShiftOpen ? "Закрыть смену и сверить кассу" : "Открыть рабочую смену врача"}</span>
+				<span>
+					{isShiftOpen
+						? isDoctor
+							? "Закрыть смену"
+							: "Закрыть смену и кассу"
+						: "Открыть смену"}
+				</span>
 			</DenteButton>
 		</footer>
 	);

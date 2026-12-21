@@ -238,15 +238,20 @@ export const ScheduleMobileTimelineRow: React.FC<
 					className="schedule-mobile-card-content flex flex-col gap-0.5 pl-1.5 min-w-0 flex-1"
 					data-testid={`appointment-card-clickable-${appt.id}`}
 				>
-					{/* Row 1: Single-line Time Range + Status Badge */}
+					{/* Row 1: Single-line Time Range + Duration + Status Badge */}
 					<div className="schedule-mobile-card-header flex items-center justify-between gap-2 min-w-0">
-						<span className="schedule-mobile-time-col font-mono text-[13px] font-bold text-[var(--primary)] whitespace-nowrap tabular-nums">
-							{item.startsAtLocal} – {item.endsAtLocal}
-						</span>
+						<div className="flex items-center gap-1.5 min-w-0">
+							<span className="schedule-mobile-time-col font-mono text-[13px] font-bold text-[var(--primary)] whitespace-nowrap tabular-nums">
+								{item.startsAtLocal}–{item.endsAtLocal}
+							</span>
+							<span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
+								· {formatMinutesForHumans(item.durationMinutes)}
+							</span>
+						</div>
 
 						<div className="flex items-center gap-1 shrink-0">
 							<span
-								className={`schedule-mobile-status-badge text-[11px] font-bold px-2 py-0.5 rounded-lg ${statusTheme.badgeBg} whitespace-nowrap`}
+								className={`schedule-mobile-status-badge text-[11px] font-semibold px-2 py-0.5 rounded-lg ${statusTheme.badgeBg} whitespace-nowrap`}
 							>
 								{statusTheme.label}
 							</span>

@@ -24,7 +24,7 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
 }) => {
   return (
     <footer
-      className="mobile-chairside-floating-bar bg-[var(--paper-strong)] border-t border-[var(--line-strong)]"
+      className="mobile-chairside-floating-bar bg-[var(--paper)]/95 border-t border-[var(--line)]"
       data-testid={`${testId}-bottom-bar`}
     >
       {currentStep !== "complaints" && (
@@ -36,9 +36,8 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
           className="mobile-chairside-secondary-cta"
           aria-label="Назад к предыдущему этапу"
           title="Назад"
-        >
-          <ChevronLeft className="w-5 h-5 shrink-0" />
-        </DenteButton>
+          leftIcon={<ChevronLeft className="w-4 h-4 shrink-0 text-current" />}
+        />
       )}
 
       {currentStep === "treatment" && loadedTreatmentPlan && !isStageTaken ? (

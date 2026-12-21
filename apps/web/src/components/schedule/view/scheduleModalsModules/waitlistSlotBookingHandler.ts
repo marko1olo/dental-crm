@@ -125,7 +125,7 @@ export async function handleBookWaitlistSlot({
 
     if (typeof showToast === "function") {
       showToast(
-        `Пациент «${candidate.patientName}» успешно записан в расписание!`,
+        `Пациент «${candidate.patientName}» записан в расписание`,
         "success",
         5000,
       );

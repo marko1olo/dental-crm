@@ -155,11 +155,14 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const isCancelledOrNoShow = (a.status === "cancelled" || a.status === "no_show") &&
 		Boolean(a.startsAt) && new Date(a.startsAt).getTime() > Date.now();
 
+	const isTightCard = proportionalHeight <= 56;
+	const isMediumCard = proportionalHeight > 56 && proportionalHeight <= 90;
+	const hasDebt = typeof pBalance === "number" && Number.isFinite(pBalance) && pBalance < 0;
 	const showComment =
 		Boolean(cleanComment) &&
 		!isCommentRedundant &&
 		!isCancelledOrNoShow &&
-		(exactCardHeightPx !== undefined ? exactCardHeightPx >= 120 : durationMin >= 55);
+		(exactCardHeightPx !== undefined ? exactCardHeightPx >= 116 : durationMin >= 55);
 
 	const cardContextMenuItems = useMemo((): DenteContextMenuItem[] => {
 		const pid = patObj?.id || a.patientId;
@@ -323,7 +326,9 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			data-proportional-height={proportionalHeight}
 			data-density={densityMode || "unified"}
 			data-hovered={isHovered || isMenuOpen || isStatusPickerOpen ? "true" : undefined}
-			className={`appointment-card m-0 mb-0 w-full h-full text-left rounded-lg text-xs font-semibold hover:shadow-[0_2px_8px_rgba(0,0,0,0.06)] flex flex-col justify-start gap-1.5 transition-colors cursor-grab active:cursor-grabbing relative transform-gpu px-2.5 py-[5px] ${
+			className={`appointment-card m-0 mb-0 w-full h-full text-left rounded-lg text-xs font-semibold hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)] dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] flex flex-col justify-start gap-1 transition-all duration-150 cursor-grab active:cursor-grabbing relative transform-gpu px-2.5 ${
+				isTightCard ? "py-1" : "py-1.5"
+			} ${
 				isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible z-50" : "overflow-hidden z-10"
 			} ${getGridAppointmentCardContainerClasses(
 				a.status, { collision: Boolean(collision), isCito, docTheme },
@@ -372,17 +377,21 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				}}
 			>
 				<div
-					className="appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-col justify-start gap-2 select-none overflow-hidden"
+					className={`appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-col justify-start ${
+						isTightCard ? "gap-0.5" : isMediumCard ? "gap-1" : "gap-1.5"
+					} select-none overflow-hidden`}
 					data-density={densityMode || "unified"}
 				>
-					{/* ROW 1 (UNIFORM ON ALL CARDS): Time + Patient FIO + CITO? | Status Pill + Menu Trigger */}
+					{/* ROW 1 (UNIFORM ON ALL CARDS): Time + Patient FIO + Quiet Clinical Signals | Status Pill + Menu Trigger */}
 					<div
-						className="appointment-card-row-header flex items-center justify-between gap-2 w-full min-w-0 h-7"
+						className={`appointment-card-row-header flex items-center justify-between gap-2 w-full min-w-0 ${
+							isTightCard ? "min-h-[24px]" : "h-7"
+						}`}
 						data-testid={`appointment-card-header-${a.id}`}
 					>
-						<div className="flex items-baseline gap-2 min-w-0 flex-1 overflow-hidden">
-							<span className="font-mono text-[11.5px] font-medium text-[var(--muted)] tracking-tight shrink-0 tabular-nums select-text">
-								{aEnd ? `${aStart}–${aEnd}` : aStart}
+						<div className="flex items-baseline gap-1.5 min-w-0 flex-1 overflow-hidden">
+							<span className="font-mono text-[11.5px] font-semibold text-[var(--ink-muted)] tracking-tight shrink-0 tabular-nums select-text">
+								{isTightCard ? aStart : (aEnd ? `${aStart}–${aEnd}` : aStart)}
 							</span>
 							<span
 								className="text-[13px] font-semibold text-[var(--ink)] truncate min-w-0 tracking-tight"
@@ -403,6 +412,25 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 									data-testid="appointment-cito-overbooking-badge"
 								>
 									CITO
+								</span>
+							)}
+							{pAllergyAlert && (
+								<span
+									className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10.5px] font-semibold bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25 shrink-0 leading-none"
+									title={`Аллергия: ${pAllergyAlert}`}
+									data-testid={`appointment-allergy-badge-${a.id}`}
+								>
+									<AlertTriangle size={10} className="shrink-0" aria-hidden="true" />
+									<span className="truncate max-w-[96px]">{pAllergyAlert}</span>
+								</span>
+							)}
+							{hasDebt && typeof pBalance === "number" && (
+								<span
+									className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-mono font-semibold bg-amber-500/12 text-amber-800 dark:text-amber-300 border border-amber-500/25 shrink-0 leading-none tabular-nums"
+									title={`Долг пациента: ${Math.abs(pBalance).toLocaleString("ru-RU")} ₽`}
+									data-testid={`appointment-debt-badge-${a.id}`}
+								>
+									−{Math.abs(pBalance).toLocaleString("ru-RU")} ₽
 								</span>
 							)}
 						</div>
@@ -449,12 +477,17 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 								onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
 								leftSlot={
 									<div
-										className="appointment-card-row-procedure flex flex-wrap items-center gap-1 min-w-0 flex-1 overflow-hidden text-[12px] text-[var(--muted)]"
+										className="appointment-card-row-procedure flex items-center flex-wrap gap-1 min-w-0 flex-1 overflow-hidden text-[12px] text-[var(--muted)]"
 										data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
 									>
 										{procedureLabel && (
-											<span className="font-normal text-[var(--ink-soft,var(--muted))] break-words min-w-0" title={procedureLabel}>
+											<span className="font-medium text-[var(--ink-soft,var(--ink))] truncate min-w-0" title={procedureLabel}>
 												{procedureLabel}
+											</span>
+										)}
+										{!isTightCard && (
+											<span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
+												{procedureLabel ? `· ${durationMin} мин` : `${durationMin} мин`}
 											</span>
 										)}
 										{compactTeethBadge && (

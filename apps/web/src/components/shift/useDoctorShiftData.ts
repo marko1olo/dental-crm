@@ -84,16 +84,13 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 	}, [dashboard?.payments, isDemo, todayIso]);
 
 	const inChairAppointment = useMemo(() => {
-		const found = todayAppointments.find((app) => ["in_chair", "in_treatment", "in_progress"].includes(String(app.status || app.appointmentStatus || ("state" in app ? app.state : "") || "").toLowerCase()));
-		if (found) return found;
-		const now = Date.now();
-		return todayAppointments.find((app) => {
-			const st = String(app.status || app.appointmentStatus || ("state" in app ? app.state : "") || "").toLowerCase();
-			if (["cancelled", "no_show", "completed", "done"].includes(st)) return false;
-			const starts = new Date(app.startsAt).getTime();
-			const ends = new Date(app.endsAt ?? app.startsAt).getTime();
-			return Number.isFinite(starts) && Number.isFinite(ends) && starts <= now && now <= ends;
-		}) ?? null;
+		return (
+			todayAppointments.find((app) =>
+				["in_chair", "in_treatment", "in_progress"].includes(
+					String(app.status || app.appointmentStatus || ("state" in app ? app.state : "") || "").toLowerCase(),
+				),
+			) ?? null
+		);
 	}, [todayAppointments]);
 
 	const activePatient = useShiftActivePatient({ dashboard, patientsById, inChairAppointment });

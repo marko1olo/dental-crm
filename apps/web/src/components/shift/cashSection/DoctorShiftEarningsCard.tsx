@@ -40,6 +40,7 @@ export interface DoctorShiftEarningsCardProps {
 	readonly totalAppointmentsCount?: number | undefined;
 	readonly timeseries30d?: readonly DoctorEarningsTimeseriesPoint[] | undefined;
 	readonly onPrintStatement?: (() => void) | undefined;
+	readonly hideDuplicateKpiGrid?: boolean | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -57,6 +58,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 	totalAppointmentsCount = 0,
 	timeseries30d,
 	onPrintStatement,
+	hideDuplicateKpiGrid = false,
 	className = "",
 }) => {
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
@@ -78,6 +80,13 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 		estimatedDoctorPayoutKopecks ?? rublesToKopecks(estimatedDoctorPayoutRub);
 	const revenueKopecks = totalRevenueKopecks ?? rublesToKopecks(totalRevenueRub);
 	const queueCount = Math.max(0, totalAppointmentsCount - completedPatientsCount);
+	const has30dData = stats.hasSeriesData || stats.totalEarned30dKopecks > 0;
+	const show30dBlock = Boolean(error) || has30dData;
+	const hasShiftMoney = Number(payoutKopecks) > 0 || Number(revenueKopecks) > 0;
+
+	if (hideDuplicateKpiGrid && !show30dBlock && !hasShiftMoney) {
+		return null;
+	}
 
 	return (
 		<DenteCard
@@ -86,7 +95,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 			aria-label="Выработка и начисления врача"
 			data-testid="doctor-shift-earnings-card"
 		>
-			<div className="space-y-2 sm:space-y-3.5">
+			<div className="space-y-2.5 sm:space-y-3.5">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex items-center gap-2.5 min-w-0">
 						<div className="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text,var(--primary))] flex items-center justify-center shrink-0">
@@ -114,86 +123,88 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 					) : null}
 				</div>
 
-				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-					<div className="col-span-2 sm:col-span-1 p-2.5 sm:p-3 rounded-xl bg-[var(--primary-soft)]/70 border border-[var(--primary)]/25 flex flex-col gap-0.5 sm:gap-1 min-w-0">
-						<span className="text-[11px] font-semibold text-[var(--primary-text,var(--primary))]">
-							{isSoloDoctor ? "Личный доход" : "Начислено к выплате"}
-						</span>
-						<DenteMoney
-							kopecks={payoutKopecks}
-							size="md"
-							align="left"
-							className="!text-xl !font-extrabold !text-[var(--primary-text,var(--primary))]"
-						/>
-						<span className="text-[11px] text-[var(--ink-muted)]">
-							{doctorCommissionPct !== null && doctorCommissionPct !== undefined && doctorCommissionPct > 0
-								? `Ставка гонорара: ${doctorCommissionPct}%`
-								: "По нарядам смены"}
-						</span>
-					</div>
-
-					<div className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-0.5 sm:gap-1 min-w-0">
-						<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
-							Выработка по услугам
-						</span>
-						<DenteMoney
-							kopecks={revenueKopecks}
-							size="md"
-							align="left"
-							className="!text-lg !font-extrabold"
-						/>
-						<span className="text-[11px] text-[var(--ink-muted)]">
-							Сумма выполненных процедур
-						</span>
-					</div>
-
-					<div className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-0.5 sm:gap-1 min-w-0">
-						<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
-							Пациенты за смену
-						</span>
-						<div className="flex items-baseline gap-1 font-mono tabular-nums">
-							<strong className="text-lg font-extrabold text-[var(--ink)]">
-								{completedPatientsCount}
-							</strong>
-							<span className="text-xs text-[var(--ink-muted)]">
-								из {totalAppointmentsCount}
+				{!hideDuplicateKpiGrid && (
+					<div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line-subtle,var(--line))] rounded-xl bg-[var(--paper-soft)]/55 overflow-hidden">
+						<div className="col-span-2 sm:col-span-1 p-2.5 sm:p-3 bg-[var(--primary-soft)]/45 flex flex-col gap-0.5 sm:gap-1 min-w-0">
+							<span className="text-[11px] font-semibold text-[var(--primary-text,var(--primary))]">
+								{isSoloDoctor ? "Личный доход" : "Начислено к выплате"}
+							</span>
+							<DenteMoney
+								kopecks={payoutKopecks}
+								size="md"
+								align="left"
+								className="!text-xl !font-extrabold !text-[var(--primary-text,var(--primary))]"
+							/>
+							<span className="text-[11px] text-[var(--ink-muted)]">
+								{doctorCommissionPct !== null && doctorCommissionPct !== undefined && doctorCommissionPct > 0
+									? `Ставка гонорара: ${doctorCommissionPct}%`
+									: "По нарядам смены"}
 							</span>
 						</div>
-						<span className="text-[11px] text-[var(--ink-muted)]">
-							{completedPatientsCount >= totalAppointmentsCount && totalAppointmentsCount > 0
-								? "Все приёмы выполнены"
-								: `В очереди: ${queueCount}`}
-						</span>
-					</div>
-				</div>
 
-				<div
-					className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)]/70 border border-[var(--line)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 min-w-0"
-					data-testid="doctor-30d-earnings-sparkline"
-				>
-					<div className="min-w-0 space-y-1">
-						<div className="flex items-center gap-2">
-							<span className="text-xs font-semibold text-[var(--ink)]">
-								{isSoloDoctor ? "Личный доход за 30 дней" : "Динамика дохода за 30 дней"}
+						<div className="p-2.5 sm:p-3 flex flex-col gap-0.5 sm:gap-1 min-w-0">
+							<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+								Выработка по услугам
 							</span>
-							<DenteBadge tone="neutral">30 дн.</DenteBadge>
+							<DenteMoney
+								kopecks={revenueKopecks}
+								size="md"
+								align="left"
+								className="!text-lg !font-extrabold"
+							/>
+							<span className="text-[11px] text-[var(--ink-muted)]">
+								Сумма выполненных процедур
+							</span>
 						</div>
 
-						{error ? (
-							<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bad-fg)]">
-								<span>{error}</span>
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									onClick={refetch}
-									leftIcon={<RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />}
-								>
-									<span>Повторить</span>
-								</DenteButton>
+						<div className="p-2.5 sm:p-3 flex flex-col gap-0.5 sm:gap-1 min-w-0">
+							<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+								Пациенты за смену
+							</span>
+							<div className="flex items-baseline gap-1 font-mono tabular-nums">
+								<strong className="text-lg font-extrabold text-[var(--ink)]">
+									{completedPatientsCount}
+								</strong>
+								<span className="text-xs text-[var(--ink-muted)]">
+									из {totalAppointmentsCount}
+								</span>
 							</div>
-						) : (
-							<>
+							<span className="text-[11px] text-[var(--ink-muted)]">
+								{completedPatientsCount >= totalAppointmentsCount && totalAppointmentsCount > 0
+									? "Все приёмы выполнены"
+									: `В очереди: ${queueCount}`}
+							</span>
+						</div>
+					</div>
+				)}
+
+				{show30dBlock && (
+					<div
+						className="pt-2.5 border-t border-[var(--line-subtle,var(--line))] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 min-w-0"
+						data-testid="doctor-30d-earnings-sparkline"
+					>
+						<div className="min-w-0 space-y-1">
+							<div className="flex items-center gap-2">
+								<span className="text-xs font-semibold text-[var(--ink)]">
+									{isSoloDoctor ? "Личный доход за 30 дней" : "Динамика дохода за 30 дней"}
+								</span>
+								<DenteBadge tone="neutral">30 дн.</DenteBadge>
+							</div>
+
+							{error ? (
+								<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bad-fg)]">
+									<span>{error}</span>
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={refetch}
+										leftIcon={<RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />}
+									>
+										<span>Повторить</span>
+									</DenteButton>
+								</div>
+							) : (
 								<div className="flex items-baseline gap-2">
 									<DenteMoney
 										kopecks={stats.totalEarned30dKopecks}
@@ -201,30 +212,30 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 										align="left"
 										className="!text-base !font-bold"
 									/>
-									<span className="text-[11px] text-[var(--ink-muted)]">
-										{isLoading
-											? "Обновление…"
-											: stats.activeDaysCount > 0
-												? `${countLabel(stats.activeDaysCount, "активный день", "активных дня", "активных дней")} · ${countLabel(stats.totalAppointments30d, "приём", "приёма", "приёмов")}`
-												: "За 30 дней начислений пока нет"}
-									</span>
+									{!isLoading && stats.activeDaysCount > 0 && (
+										<span className="text-[11px] text-[var(--ink-muted)]">
+											{`${countLabel(stats.activeDaysCount, "активный день", "активных дня", "активных дней")} · ${countLabel(stats.totalAppointments30d, "приём", "приёма", "приёмов")}`}
+										</span>
+									)}
 								</div>
-							</>
+							)}
+						</div>
+
+						{has30dData && (
+							<div className="shrink-0 self-start sm:self-center">
+								<DenteSparkline
+									values={stats.sparklineValues}
+									width={156}
+									height={42}
+									color="var(--chart-series-1)"
+									showArea={true}
+									showEndDot={true}
+									ariaLabel="График заработка врача за 30 дней"
+								/>
+							</div>
 						)}
 					</div>
-
-					<div className="shrink-0 self-start sm:self-center">
-						<DenteSparkline
-							values={stats.sparklineValues}
-							width={156}
-							height={42}
-							color="var(--chart-series-1)"
-							showArea={true}
-							showEndDot={true}
-							ariaLabel="График заработка врача за 30 дней"
-						/>
-					</div>
-				</div>
+				)}
 
 				<div className="pt-2 sm:pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 					<span>

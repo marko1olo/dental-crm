@@ -86,7 +86,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
           ariaLabel="Режим отображения расписания"
           value={viewMode}
           onChange={onViewModeChange}
-          className="shrink-0 [&_[role=tab]]:max-md:px-2.5"
+          className="schedule-mobile-mode-switch shrink-0 p-0.5 rounded-[10px] [&_[role=tab]]:max-md:px-2.5 [&_[role=tab]]:max-md:text-[13px]"
           options={[
             {
               value: "agenda",

@@ -69,18 +69,18 @@ export function ScheduleGridTimeCorner({
   handleSetGridStep,
 }: ScheduleGridTimeCornerProps) {
   return (
-    <div className="px-1 h-full min-h-[58px] text-xs font-medium text-[var(--ink-muted)] border-r border-[var(--line)] flex flex-col justify-center items-center py-1 gap-1 sticky left-0 z-20 bg-[var(--paper-soft)] select-none">
-      <span className="text-[11px] leading-none font-semibold text-[var(--muted)] tracking-tight shrink-0 select-none">
-        Сетка
-      </span>
-      <div data-testid="schedule-grid-step-selector" className="w-full max-w-[104px]">
+    <div
+      className="px-1 h-full min-h-[54px] text-xs font-medium text-[var(--ink-muted)] border-r border-[var(--line)] flex flex-col justify-center items-center py-1.5 sticky left-0 z-20 bg-[var(--paper-soft)] select-none"
+      title="Шаг сетки расписания"
+    >
+      <div data-testid="schedule-grid-step-selector" className="w-full max-w-[112px]">
         <DenteSegmented<"15" | "30" | "60">
           size="sm"
           fullWidth
           value={gridStep === 15 ? "15" : gridStep === 60 ? "60" : "30"}
           onChange={(val) => handleSetGridStep(val === "15" ? 15 : val === "60" ? 60 : 30)}
           ariaLabel="Шаг сетки расписания"
-          className="[&_[role=tab]]:px-1 [&_[role=tab]]:h-8 [&_[role=tab]]:min-h-[32px] [&_[role=tab]]:min-w-[29px] [&_[role=tab]]:text-[11px] [&_[role=tab][aria-selected=true]]:bg-[var(--paper)] [&_[role=tab][aria-selected=true]]:text-[var(--ink)] [&_[role=tab][aria-selected=true]]:font-bold [&_[role=tab][aria-selected=true]]:shadow-2xs"
+          className="p-0.5 [&_[role=tab]]:px-1.5 [&_[role=tab]]:h-7 [&_[role=tab]]:min-h-[28px] [&_[role=tab]]:min-w-[32px] [&_[role=tab]]:text-[11px] [&_[role=tab][aria-selected=true]]:bg-[var(--paper)] [&_[role=tab][aria-selected=true]]:text-[var(--ink)] [&_[role=tab][aria-selected=true]]:font-bold [&_[role=tab][aria-selected=true]]:shadow-2xs"
           options={[
             { value: "15", label: "15м", testId: "btn-grid-step-15" },
             { value: "30", label: "30м", testId: "btn-grid-step-30" },

@@ -459,15 +459,16 @@ export function AppointmentTimeSlotCell({
           aria-label={`Свободно на ${hour}, кресло ${chair.name}. Нажмите для быстрой записи`}
           data-testid={`btn-slot-${chair.id}-${hour.replace(":", "")}`}
           data-tour="schedule-slot"
-          leftIcon={
-            <Plus
-              size={14}
-              className="shrink-0 text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            />
-          }
         >
-          <span className="shrink-0 text-[13px] font-bold whitespace-nowrap text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            {hour} · Записать
+          <span className="schedule-empty-slot-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--paper)]/95 border border-[var(--primary)]/35 shadow-2xs opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+            <Plus
+              size={13}
+              className="shrink-0 text-[var(--primary)]"
+              aria-hidden="true"
+            />
+            <span className="shrink-0 text-xs font-semibold whitespace-nowrap text-[var(--primary)]">
+              Записать на {hour}
+            </span>
           </span>
         </DenteButton>
       )}

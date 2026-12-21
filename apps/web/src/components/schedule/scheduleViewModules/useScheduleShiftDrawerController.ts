@@ -180,7 +180,7 @@ export function useScheduleShiftDrawerController(props: ScheduleShiftDrawerContr
       }
       void handleSaveDoctorShifts(updatedShifts);
       setEditingDrawerShift(null);
-      showToast("Смена врача успешно сохранена", "success");
+      showToast("Смена врача сохранена", "success");
     },
     [savedDoctorShifts, handleSaveDoctorShifts],
   );

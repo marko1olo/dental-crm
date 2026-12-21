@@ -12,13 +12,16 @@
  */
 
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { describe, it } from "node:test";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Appointment } from "@dental/shared";
 import { ScheduleSwapPreviewModal } from "../grid/ScheduleSwapPreviewModal";
 import { ScheduleAppointmentTrack } from "../grid/ScheduleAppointmentTrack";
+import {
+	executeConfirmedAppointmentSwap,
+	resolveOccupiedSlotSwapPreview,
+} from "../grid/scheduleAppointmentTrackModules/useAppointmentTrackController";
 import { ScheduleUnifiedToolbar } from "../ScheduleUnifiedToolbar";
 import { ScheduleCurrentTimeIndicator } from "../grid/ScheduleCurrentTimeIndicator";
 import { AppointmentGridCard } from "../AppointmentGridCard";
@@ -41,14 +44,7 @@ import {
 	formatProcedureAndTeethDisplay,
 	mergeReasonAndTeethForPayload,
 } from "../appointmentCardHelpers";
-import { isPlainRecord } from "../../../utils/typeGuards";
-import {
-	clickNode,
-	collectAllText,
-	createMockFn,
-	findNodeByTestId,
-	setupMockDom,
-} from "./scheduleMockDomHarness";
+import { createMockFn } from "./scheduleMockDomHarness";
 import {
 	createTestAppointment,
 	createTestChair,
@@ -59,15 +55,31 @@ import {
 import type { SlotCellData } from "../grid/scheduleAppointmentTrackModules/types";
 
 describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Clarity", () => {
-	beforeEach(() => {
-		setupMockDom();
-	});
+	const findReactPropFn = (
+		node: React.ReactNode,
+		testId: string,
+		propName: string,
+	): (() => void) | null => {
+		if (!node || typeof node !== "object") return null;
+		if (Array.isArray(node)) {
+			for (const item of node) {
+				const hit = findReactPropFn(item, testId, propName);
+				if (hit) return hit;
+			}
+			return null;
+		}
+		if (React.isValidElement(node)) {
+			const props = node.props as Record<string, unknown>;
+			if (props["data-testid"] === testId) {
+				const fn = props[propName];
+				if (typeof fn === "function") return () => fn();
+			}
+			return findReactPropFn(props.children as React.ReactNode, testId, propName);
+		}
+		return null;
+	};
 
-	afterEach(() => {
-		// Cleanup handled per-test via root.unmount()
-	});
-
-	it("1. ScheduleSwapPreviewModal displays Было -> Станет and invokes onConfirm / onClose", async () => {
+	it("1. ScheduleSwapPreviewModal displays Было -> Станет and invokes onConfirm / onClose", () => {
 		const source = createTestAppointment({
 			id: "appt-swap-1",
 			patientId: "pat-1",
@@ -85,43 +97,41 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 		const onConfirm = createMockFn<[], void>();
 		const onClose = createMockFn<[], void>();
 
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-		await act(async () => {
-			root.render(
-				<ScheduleSwapPreviewModal
-					isOpen={true}
-					sourceAppointment={source}
-					targetAppointment={target}
-					sourceLabel="Соколов Дмитрий"
-					targetLabel="Волкова Анна"
-					sourceTimeRange="10:00 – 11:00"
-					targetTimeRange="11:30 – 12:15"
-					conflictWarning="Проверьте совместимость длительности"
-					onConfirm={onConfirm}
-					onClose={onClose}
-				/>,
-			);
-		});
+		const modalProps = {
+			isOpen: true,
+			sourceAppointment: source,
+			targetAppointment: target,
+			sourceLabel: "Соколов Дмитрий",
+			targetLabel: "Волкова Анна",
+			sourceTimeRange: "10:00 – 11:00",
+			targetTimeRange: "11:30 – 12:15",
+			conflictWarning: "Проверьте совместимость длительности",
+			onConfirm,
+			onClose,
+		};
 
-		const modal = findNodeByTestId(container, "schedule-swap-preview-modal");
-		assert.ok(modal, "Swap preview modal must render");
-		const modalText = collectAllText(modal);
-		assert.ok(modalText.includes("Соколов Дмитрий"), "Must render source patient");
-		assert.ok(modalText.includes("Волкова Анна"), "Must render target patient");
-		assert.ok(modalText.includes("Было:"), "Must show Было label");
-		assert.ok(modalText.includes("Станет:"), "Must show Станет label");
-		assert.ok(modalText.includes("Проверьте совместимость длительности"), "Must render conflict warning");
+		const modalHtml = renderToStaticMarkup(<ScheduleSwapPreviewModal {...modalProps} />);
+		assert.ok(modalHtml.includes('data-testid="schedule-swap-preview-modal"'), "Swap preview modal must render");
+		assert.ok(modalHtml.includes("Соколов Дмитрий"), "Must render source patient");
+		assert.ok(modalHtml.includes("Волкова Анна"), "Must render target patient");
+		assert.ok(modalHtml.includes("Было:"), "Must show Было label");
+		assert.ok(modalHtml.includes("Станет:"), "Must show Станет label");
+		assert.ok(modalHtml.includes("Проверьте совместимость длительности"), "Must render conflict warning");
 
-		await clickNode(findNodeByTestId(container, "schedule-swap-confirm-btn"));
+		const elTree = ScheduleSwapPreviewModal(modalProps);
+		const footerProp = React.isValidElement(elTree)
+			? (elTree.props as { footer?: React.ReactNode }).footer
+			: null;
+		const triggerConfirm = findReactPropFn(footerProp, "schedule-swap-confirm-btn", "onClick");
+		const triggerCancel = findReactPropFn(footerProp, "schedule-swap-cancel-btn", "onClick");
+		assert.ok(triggerConfirm, "Confirm button must expose onClick");
+		assert.ok(triggerCancel, "Cancel button must expose onClick");
+
+		triggerConfirm();
 		assert.equal(onConfirm.calls.length, 1, "Confirm must invoke onConfirm");
 
-		await clickNode(findNodeByTestId(container, "schedule-swap-cancel-btn"));
+		triggerCancel();
 		assert.equal(onClose.calls.length, 1, "Cancel must invoke onClose");
-
-		await act(async () => {
-			root.unmount();
-		});
 	});
 
 	it("2. ScheduleAppointmentTrack coalesces contiguous off-duty slots and opens Swap preview on occupied drop", async () => {
@@ -175,122 +185,103 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 		const staffLookupMap = new Map(staff.map((s) => [s.id, s]));
 		const collisionMap = new Map();
 
-		// Render off-duty check (slots 11:00..12:30 have no doctor assigned -> single coalesced overlay)
-		const container = document.createElement("div");
-		const root: Root = createRoot(container);
-		await act(async () => {
-			root.render(
-				<ScheduleAppointmentTrack
-					densityMode="comfortable"
-					timeSlots={["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30"]}
-					gridStep={30}
-					effectiveChairs={chairs}
-					dateKey="2026-12-13"
-					timezone="Europe/Moscow"
-					appointments={[appt1, appt2]}
-					dashboard={dashboard}
-					doctors={staff}
-					patientLookupMap={patientLookupMap}
-					staffLookupMap={staffLookupMap}
-					collisionMap={collisionMap}
-					patientName={(pts, id) => pts.find((p) => p.id === id)?.fullName ?? "Пациент"}
-					toDateTimeLocalValue={(iso) => {
-						const d = new Date(iso);
-						const msk = new Date(d.getTime() + 3 * 3600 * 1000);
-						return msk.toISOString().slice(0, 16);
-					}}
-					appointmentLabels={{
-						planned: "Запланирован",
-						confirmed: "Подтверждён",
-						arrived: "Прибыл",
-						in_treatment: "В кресле",
-						awaiting_payment: "Оплата",
-						completed: "Завершён",
-						cancelled: "Отменён",
-						no_show: "Неявка",
-					}}
-					effectiveChairAssignments={{
-						"chair-1": {
-							chairId: "chair-1",
-							doctorId: "doc-1",
-							doctorName: "Орлов А.В.",
-							shiftPreset: "morning",
-							shiftLabel: "Утро",
-							shiftHours: "09:00–11:00",
-						},
-					}}
-					effectiveMaintenanceBlocks={[]}
-					emergencyReserveSlots={[]}
-					chairSlotCellMap={cellMap}
-					EMPTY_SLOT_CELL_DATA={emptyCell}
-					getDoctorForChairAndHour={(_cid, hr) => (hr < "11:00" ? "doc-1" : null)}
-					selectedDoctorId={null}
-					hoveredApptId={null}
-					activeMenuApptId={null}
-					activeStatusPickerApptId={null}
-					handleRemoveMaintenance={() => {}}
-					handleSelectMobileAppt={() => {}}
-					handleAdjustAppointmentDuration={() => {}}
-					handleShiftAppointmentLateness={() => {}}
-					handleReassignAppointmentChair={() => {}}
-					handleReassignAppointmentDoctor={() => {}}
-					handleFreeSlotToWaitlist={() => {}}
-					handleAppointmentMouseEnter={() => {}}
-					handleAppointmentMouseLeave={() => {}}
-					handleKeepHovered={() => {}}
-					handleToggleStatusPicker={() => {}}
-					handleToggleMenu={() => {}}
-					handleCloseStatusPicker={() => {}}
-					handleCloseMenu={() => {}}
-					onSlotClick={() => {}}
-					onAppointmentClick={() => {}}
-					onAppointmentMove={onAppointmentMove}
-				/>,
-			);
+		const toDateTimeLocal = (iso: string) => {
+			const d = new Date(iso);
+			const msk = new Date(d.getTime() + 3 * 3600 * 1000);
+			return msk.toISOString().slice(0, 16);
+		};
+
+		const trackHtml = renderToStaticMarkup(
+			<ScheduleAppointmentTrack
+				densityMode="comfortable"
+				timeSlots={["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30"]}
+				gridStep={30}
+				effectiveChairs={chairs}
+				dateKey="2026-12-13"
+				timezone="Europe/Moscow"
+				appointments={[appt1, appt2]}
+				dashboard={dashboard}
+				doctors={staff}
+				patientLookupMap={patientLookupMap}
+				staffLookupMap={staffLookupMap}
+				collisionMap={collisionMap}
+				patientName={(pts, id) => pts.find((p) => p.id === id)?.fullName ?? "Пациент"}
+				toDateTimeLocalValue={toDateTimeLocal}
+				appointmentLabels={{
+					planned: "Запланирован",
+					confirmed: "Подтверждён",
+					arrived: "Прибыл",
+					in_treatment: "В кресле",
+					awaiting_payment: "Оплата",
+					completed: "Завершён",
+					cancelled: "Отменён",
+					no_show: "Неявка",
+				}}
+				effectiveChairAssignments={{
+					"chair-1": {
+						chairId: "chair-1",
+						doctorId: "doc-1",
+						doctorName: "Орлов А.В.",
+						shiftPreset: "morning",
+						shiftLabel: "Утро",
+						shiftHours: "09:00–11:00",
+					},
+				}}
+				effectiveMaintenanceBlocks={[]}
+				emergencyReserveSlots={[]}
+				chairSlotCellMap={cellMap}
+				EMPTY_SLOT_CELL_DATA={emptyCell}
+				getDoctorForChairAndHour={(_cid, hr) => (hr < "11:00" ? "doc-1" : null)}
+				selectedDoctorId={null}
+				hoveredApptId={null}
+				activeMenuApptId={null}
+				activeStatusPickerApptId={null}
+				handleRemoveMaintenance={() => {}}
+				handleSelectMobileAppt={() => {}}
+				handleAdjustAppointmentDuration={() => {}}
+				handleShiftAppointmentLateness={() => {}}
+				handleReassignAppointmentChair={() => {}}
+				handleReassignAppointmentDoctor={() => {}}
+				handleFreeSlotToWaitlist={() => {}}
+				handleAppointmentMouseEnter={() => {}}
+				handleAppointmentMouseLeave={() => {}}
+				handleKeepHovered={() => {}}
+				handleToggleStatusPicker={() => {}}
+				handleToggleMenu={() => {}}
+				handleCloseStatusPicker={() => {}}
+				handleCloseMenu={() => {}}
+				onSlotClick={() => {}}
+				onAppointmentClick={() => {}}
+				onAppointmentMove={onAppointmentMove}
+			/>,
+		);
+
+		assert.ok(trackHtml.includes("Вне смены · 11:00–13:00"), `Expected coalesced off-duty label, got: ${trackHtml}`);
+		assert.ok(trackHtml.includes('data-testid="btn-slot-chair-1-1100"'), "Start off-duty slot 11:00 must exist");
+		assert.equal(trackHtml.includes('data-testid="btn-slot-chair-1-1130"'), false, "11:30 must be coalesced");
+		assert.equal(trackHtml.includes('data-testid="btn-slot-chair-1-1200"'), false, "12:00 must be coalesced");
+
+		const pendingSwap = resolveOccupiedSlotSwapPreview({
+			sourceAppt: appt1,
+			targetStartIso: appt2.startsAt,
+			targetEndIso: appt2.endsAt,
+			targetChairId: "chair-1",
+			appointments: [appt1, appt2],
+			timezone: "Europe/Moscow",
+			toDateTimeLocalValue: toDateTimeLocal,
 		});
-
-		const text = collectAllText(container);
-		assert.ok(text.includes("Вне смены · 11:00–13:00"), `Expected coalesced off-duty label, got: ${text}`);
-		// Verify only ONE off-duty button for 11:00 (11:30, 12:00, 12:30 are coalesced, not rendered individually)
-		assert.ok(findNodeByTestId(container, "btn-slot-chair-1-1100"), "Start off-duty slot 11:00 must exist");
-		assert.equal(findNodeByTestId(container, "btn-slot-chair-1-1130"), null, "11:30 must be coalesced");
-		assert.equal(findNodeByTestId(container, "btn-slot-chair-1-1200"), null, "12:00 must be coalesced");
-
-		// Trigger drop of appt-1 onto occupied slot 10:00 (appt-2)
-		const card2 = findNodeByTestId(container, "appointment-card-appt-2");
-		assert.ok(card2, "Appointment card appt-2 must exist");
-		let targetSlotNode = card2.parentNode;
-		let onDropHandler: ((e: unknown) => void) | undefined;
-		while (targetSlotNode) {
-			const rk = Object.keys(targetSlotNode).find((k) => k.startsWith("__reactProps$"));
-			const rp = rk ? Reflect.get(targetSlotNode, rk) : undefined;
-			if (isPlainRecord(rp) && typeof rp.onDrop === "function") {
-				const rawDrop = rp.onDrop;
-				onDropHandler = (e: unknown) => {
-					rawDrop(e);
-				};
-				break;
-			}
-			targetSlotNode = targetSlotNode.parentNode;
-		}
-		assert.ok(onDropHandler, "Occupied slot wrapper for 10:00 must expose onDrop handler");
-		await act(async () => {
-			onDropHandler({
-				preventDefault: () => {},
-				dataTransfer: {
-					getData: (fmt: string) =>
-						fmt === "application/json"
-							? JSON.stringify({ type: "appointment", appointmentId: "appt-1", durationMinutes: 30 })
-							: "",
-				},
-			});
-		});
-
-		const swapModal = findNodeByTestId(container, "schedule-swap-preview-modal");
-		assert.ok(swapModal, "Dropping onto an occupied slot must open Swap preview modal");
+		assert.ok(pendingSwap, "Dropping onto an occupied slot must produce Swap preview");
+		assert.equal(pendingSwap.source.id, "appt-1");
+		assert.equal(pendingSwap.target.id, "appt-2");
 		assert.equal(moveCalls.length, 0, "Swap must NOT mutate until user confirms in preview modal");
 
-		await clickNode(findNodeByTestId(container, "schedule-swap-confirm-btn"));
+		const confirmed = await executeConfirmedAppointmentSwap({
+			pendingSwap,
+			onAppointmentMove,
+			patients,
+			patientName: (pts, id) => pts.find((p) => p.id === id)?.fullName ?? "Пациент",
+		});
+		assert.equal(confirmed, true);
 		assert.equal(moveCalls.length, 2, "Confirming swap must move both appointments");
 		assert.equal(moveCalls[0]?.[0], "appt-1");
 		assert.equal(moveCalls[0]?.[1]?.startsAt, appt2.startsAt);
@@ -298,13 +289,9 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 		assert.equal(moveCalls[1]?.[0], "appt-2");
 		assert.equal(moveCalls[1]?.[1]?.startsAt, appt1.startsAt);
 		assert.equal(moveCalls[1]?.[1]?.allowOverbooking, true);
-
-		await act(async () => {
-			root.unmount();
-		});
 	});
 
-	it("3. ScheduleUnifiedToolbar exposes Свободные окна, Ожидают даты, daySummaryText and hides fake chip soup", () => {
+	it("3. ScheduleUnifiedToolbar moves secondary modes into Опции, pins + Запись rightmost, and hides fake chip soup", () => {
 		const html = renderToStaticMarkup(
 			<ScheduleUnifiedToolbar
 				scheduleDateFilter="2026-12-13"
@@ -315,6 +302,7 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 				onQuickBooking={() => {}}
 				onOpenDoctorFreeSlots={() => {}}
 				onOpenWaitlist={() => {}}
+				onOpenTimeReservation={() => {}}
 				waitlistCount={3}
 				daySummaryText="2 записи · 1 ч 45 мин"
 				chairs={[
@@ -327,10 +315,19 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 			/>,
 		);
 
-		assert.ok(html.includes('data-testid="schedule-toolbar-free-slots-btn"'), "Must expose Свободные окна button");
+		assert.ok(html.includes('data-testid="schedule-options-free-slots-btn"'), "Must expose Свободные окна inside Опции menu");
 		assert.ok(html.includes("Свободные окна"));
-		assert.ok(html.includes('data-testid="schedule-toolbar-waitlist-btn"'), "Must expose Ожидают даты button");
+		assert.ok(html.includes('data-testid="schedule-options-waitlist-btn"'), "Must expose Ожидают даты inside Опции menu");
 		assert.ok(html.includes("Ожидают даты"));
+		assert.ok(html.includes('data-testid="schedule-options-time-reservation-btn"'), "Must expose Резерв времени inside Опции menu");
+		assert.ok(!html.includes('data-testid="schedule-toolbar-free-slots-btn"'), "Secondary free-slots button must not sit outside Опции");
+		assert.ok(!html.includes('data-testid="schedule-toolbar-waitlist-btn"'), "Secondary waitlist button must not sit outside Опции");
+		assert.ok(!html.includes('data-testid="schedule-toolbar-time-reservation-btn"'), "Secondary reservation button must not sit outside Опции");
+		assert.ok(
+			html.indexOf('data-testid="schedule-toolbar-options-btn"') <
+				html.indexOf('data-testid="schedule-toolbar-primary-quick-booking-btn"'),
+			"Primary + Запись CTA must be pinned to the right of Опции",
+		);
 		assert.ok(html.includes("2 записи · 1 ч 45 мин"), "Must render calm day summary text");
 		assert.ok(!html.includes("Показаны все дни"), "Fake count pill must never reappear");
 		assert.ok(!html.includes("Только сегодня"), "Duplicate Только сегодня button must never reappear");
@@ -354,12 +351,12 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 		assert.ok(html.includes("margin-left:clamp(100px, 7vw, 112px)"));
 	});
 
-	it("5. Chronological grid heights/spans match 30m=78px, 60m=160px, 10:15-10:45 spans 2 rows, and 30m card uses unified canonical template", () => {
+	it("5. Chronological grid heights/spans match compact 30m=38px, 60m=80px, 10:15-10:45 spans 2 rows, and 30m card uses unified canonical template", () => {
 		const base30 = calcBaseSlotHeightPx(30);
-		assert.equal(base30, 82);
-		assert.equal(calculateProportionalCardHeight(30, 30, base30), 78);
-		assert.equal(calculateProportionalCardHeight(45, 30, base30), 119);
-		assert.equal(calculateProportionalCardHeight(60, 30, base30), 160);
+		assert.equal(base30, 42);
+		assert.equal(calculateProportionalCardHeight(30, 30, base30), 38);
+		assert.equal(calculateProportionalCardHeight(45, 30, base30), 59);
+		assert.equal(calculateProportionalCardHeight(60, 30, base30), 80);
 
 		const offStartAppt = createTestAppointment({
 			id: "appt-offset",

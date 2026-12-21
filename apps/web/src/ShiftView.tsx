@@ -46,23 +46,37 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 			isSoloDoctor: isSoloMode || userRoleStr === "solo_doctor",
 		});
 	const filteredRecommendedActions = Array.isArray(visibleRecommendedActions)
-		? visibleRecommendedActions.filter((action) => {
-				const haystack = `${action.id} ${action.title} ${action.detail} ${action.section} ${action.source} ${action.actionLabel}`.toLowerCase();
-				const isAuditOrModeNoise =
-					action.section === "settings" ||
-					haystack.includes("аудит") ||
-					haystack.includes("импорт") ||
-					haystack.includes("качество данных") ||
-					haystack.includes("настроить режим") ||
-					haystack.includes("готовность режима") ||
-					haystack.includes("audit") ||
-					haystack.includes("migration") ||
-					action.id === "action-mode-fit";
-				if (isAuditOrModeNoise) {
-					return false;
-				}
-				return true;
-			})
+		? visibleRecommendedActions
+				.filter((action) => {
+					const haystack = `${action.id} ${action.title} ${action.detail} ${action.section} ${action.source} ${action.actionLabel}`.toLowerCase();
+					const isAuditOrModeNoise =
+						action.section === "settings" ||
+						haystack.includes("аудит") ||
+						haystack.includes("импорт") ||
+						haystack.includes("качество данных") ||
+						haystack.includes("настроить режим") ||
+						haystack.includes("готовность режима") ||
+						haystack.includes("audit") ||
+						haystack.includes("migration") ||
+						action.id === "action-mode-fit";
+					if (isAuditOrModeNoise) {
+						return false;
+					}
+					return true;
+				})
+				.map((action) => {
+					const isDuplicateOpenShiftCta =
+						action.section === "shift" &&
+						String(action.actionLabel || "").trim().toLowerCase() === "открыть смену";
+					if (isDuplicateOpenShiftCta && action.patientId) {
+						return {
+							...action,
+							section: "visit" as const,
+							actionLabel: "Открыть карту",
+						};
+					}
+					return action;
+				})
 		: visibleRecommendedActions;
 
 	const shiftData = useDoctorShiftData({ dashboard });
@@ -139,6 +153,9 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 						view: canUseCashier ? "finance" : "visit",
 						entityId: patientId,
 					});
+				}}
+				onOpenSchedule={() => {
+					window.location.hash = buildClinicHashUrl({ view: "schedule" });
 				}}
 				modalsNode={modalsNode}
 				userRole={userRole}

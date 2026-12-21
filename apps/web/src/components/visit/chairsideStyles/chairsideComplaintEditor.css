@@ -15,6 +15,11 @@
   background: color-mix(in srgb, var(--paper-soft, #f8fafc) 60%, transparent);
 }
 
+.mobile-chairside-textarea::placeholder {
+  color: var(--ink-muted, #64748b);
+  opacity: 1;
+}
+
 .mobile-smart-mic-card {
   width: 100%; border-radius: 16px; background: var(--paper, #ffffff);
   border: 1px solid var(--line, #e2e8f0); padding: 12px;

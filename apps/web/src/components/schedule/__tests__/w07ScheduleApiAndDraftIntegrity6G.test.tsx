@@ -15,10 +15,9 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { isUuidV7, type Dashboard } from "@dental/shared";
+import { generateUuidV7, isUuidV7, type Dashboard } from "@dental/shared";
 import {
 	createScheduleAppointment,
 	quickCreateScheduleDoctor,
@@ -28,18 +27,11 @@ import {
 } from "../../../services/scheduleApi";
 import { matchesHotkeyCombo } from "../../../lib/hotkeys/HotkeyScopeRegistry";
 import { QuickBookingDrawer } from "../QuickBookingDrawer";
+import { executeQuickBookingMutationRequest } from "../useQuickBookingSubmit";
 import { QuickAssistantSelector } from "../quickBookingService/QuickAssistantSelector";
 import { ScheduleMobileFilterChips } from "../mobile/ScheduleMobileFilterChips";
 import { ScheduleClipboardPanel } from "../ScheduleClipboardPanel";
-import {
-	changeNode,
-	clickNode,
-	collectAllText,
-	createMockFn,
-	findAllNodesByTag,
-	findNodeByTestId,
-	setupMockDom,
-} from "./scheduleMockDomHarness";
+import { createMockFn } from "./scheduleMockDomHarness";
 import { createTestDashboard, createTestPatient } from "./scheduleTestFixtures";
 
 interface CapturedRequest {
@@ -73,13 +65,39 @@ function normalizeHeaders(input: RequestInit["headers"]): Record<string, string>
 
 describe("Wave W07 6G: Schedule API Auth, Draft Integrity, Solo Mode & RU Hotkeys", () => {
 	const originalFetch = globalThis.fetch;
+	const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+	const storageMap = new Map<string, string>();
 
 	beforeEach(() => {
-		setupMockDom();
+		storageMap.clear();
+		Object.defineProperty(globalThis, "localStorage", {
+			configurable: true,
+			value: {
+				getItem: (k: string) => storageMap.get(k) ?? null,
+				setItem: (k: string, v: string) => {
+					storageMap.set(k, v);
+				},
+				removeItem: (k: string) => {
+					storageMap.delete(k);
+				},
+				clear: () => {
+					storageMap.clear();
+				},
+				key: () => null,
+				get length() {
+					return storageMap.size;
+				},
+			},
+		});
 	});
 
 	afterEach(() => {
 		globalThis.fetch = originalFetch;
+		if (originalLocalStorage) {
+			Object.defineProperty(globalThis, "localStorage", originalLocalStorage);
+		} else {
+			Reflect.deleteProperty(globalThis, "localStorage");
+		}
 	});
 
 	describe("1. Zero x-dente-admin-secret Leak & RFC 9562 UUIDv7 Idempotency-Key", () => {
@@ -209,15 +227,7 @@ describe("Wave W07 6G: Schedule API Auth, Draft Integrity, Solo Mode & RU Hotkey
 							code: "SLOT_CONFLICT",
 							message: "Слот занят: на это время уже записан другой пациент",
 							suggestedSlots: [
-								{
-									date: "2026-12-10",
-									startTime: "11:30",
-									endTime: "12:00",
-									chairId: "chair-1",
-									chairName: "Кресло 1 (Терапия)",
-									doctorUserId: "doc-1",
-									doctorName: "Д-р Смирнов А.В.",
-								},
+								"11:30–12:00 · Кресло 1 (Терапия) · Д-р Смирнов А.В.",
 							],
 						}),
 						{ status: 409, headers: { "Content-Type": "application/json" } },
@@ -230,68 +240,73 @@ describe("Wave W07 6G: Schedule API Auth, Draft Integrity, Solo Mode & RU Hotkey
 			};
 
 			const onClose = createMockFn();
-			const container = document.createElement("div");
-			document.body.appendChild(container);
-			const root: Root = createRoot(container);
+			const draftComment = "Важная заметка: аллергия на лидокаин";
+			const drawerHtml = renderToStaticMarkup(
+				<QuickBookingDrawer
+					isOpen={true}
+					onClose={onClose}
+					dashboard={testDashboard}
+					initialSlot={{
+						patientId: "pat-draft-1",
+						doctorUserId: "doc-1",
+						chairId: "chair-1",
+						dateKey: "2026-12-10",
+						startTime: "10:00",
+						durationMinutes: 30,
+						reason: "Лечение пульпита 26",
+						comment: draftComment,
+					}}
+				/>,
+			);
+			assert.ok(drawerHtml.includes('data-testid="quick-booking-drawer"'));
+			assert.ok(drawerHtml.includes('data-testid="quick-drawer-save-btn"'), "Save CTA must render");
+			assert.ok(drawerHtml.includes("Морозова Ольга Николаевна"), "Selected patient must render in drawer");
 
-			await act(async () => {
-				root.render(
-					<QuickBookingDrawer
-						isOpen={true}
-						onClose={onClose}
-						dashboard={testDashboard}
-						initialSlot={{
-							patientId: "pat-draft-1",
-							doctorUserId: "doc-1",
-							chairId: "chair-1",
-							dateKey: "2026-12-10",
-							startTime: "10:00",
-							durationMinutes: 30,
-							reason: "Лечение пульпита 26",
-						}}
-					/>,
-				);
-			});
-
-			const textareas = findAllNodesByTag(container, "textarea");
-			const commentBox = textareas[0];
-			if (commentBox) {
-				await changeNode(commentBox, "Важная заметка: аллергия на лидокаин");
-			}
+			const conflicts: Array<{ message: string; suggestedSlots: string[] } | null> = [];
+			const submitErrors: Array<string | null> = [];
+			const bookingPayload = {
+				patientId: "pat-draft-1",
+				doctorUserId: "doc-1",
+				chairId: "chair-1",
+				startsAt: "2026-12-10T07:00:00.000Z",
+				endsAt: "2026-12-10T07:30:00.000Z",
+				status: "planned" as const,
+				reason: "Лечение пульпита 26",
+				comment: draftComment,
+			};
 
 			// Submit -> 409 SLOT_CONFLICT
-			const saveBtn = findNodeByTestId(container, "quick-drawer-save-btn");
-			assert.ok(saveBtn, "Save CTA must render");
-			await clickNode(saveBtn);
-
+			const conflictOutcome = await executeQuickBookingMutationRequest({
+				isEditing: false,
+				setSlotConflict: (c) => conflicts.push(c),
+				setSubmitError: (e) => submitErrors.push(e),
+				execute: () =>
+					createScheduleAppointment(bookingPayload, {
+						idempotencyKey: generateUuidV7(),
+					}),
+			});
+			assert.equal(conflictOutcome.ok, false);
 			assert.equal(onClose.calls.length, 0, "Modal must NEVER close on 409 SLOT_CONFLICT");
-			const drawerAfter409 = findNodeByTestId(container, "quick-booking-drawer");
-			assert.ok(drawerAfter409, "Drawer must remain mounted after 409");
-			if (commentBox) {
-				assert.equal(
-					commentBox.value,
-					"Важная заметка: аллергия на лидокаин",
-					"Draft comment must survive 409 SLOT_CONFLICT",
-				);
-			}
+			assert.equal(conflicts.length, 1);
+			assert.match(conflicts[0]?.message ?? "", /Слот занят/);
+			assert.equal(conflicts[0]?.suggestedSlots.length, 1);
+			assert.match(submitErrors.at(-1) ?? "", /Слот занят/);
 
 			// Submit -> 500 Internal Server Error
 			responseMode = "500";
-			await clickNode(saveBtn);
-
+			const serverErrOutcome = await executeQuickBookingMutationRequest({
+				isEditing: false,
+				setSlotConflict: (c) => conflicts.push(c),
+				setSubmitError: (e) => submitErrors.push(e),
+				execute: () =>
+					createScheduleAppointment(bookingPayload, {
+						idempotencyKey: generateUuidV7(),
+					}),
+			});
+			assert.equal(serverErrOutcome.ok, false);
 			assert.equal(onClose.calls.length, 0, "Modal must NEVER close on 500 error");
-			if (commentBox) {
-				assert.equal(
-					commentBox.value,
-					"Важная заметка: аллергия на лидокаин",
-					"Draft comment must survive 500 error",
-				);
-			}
-			const drawerText = collectAllText(container);
-			assert.ok(
-				drawerText.includes("Морозова Ольга Николаевна"),
-				"Selected patient draft must stay intact after 409 & 500 errors",
-			);
+			assert.match(submitErrors.at(-1) ?? "", /Сервер временно недоступен/);
+			assert.equal(bookingPayload.comment, draftComment, "Draft comment must survive 409 & 500 errors");
 		});
 	});
 

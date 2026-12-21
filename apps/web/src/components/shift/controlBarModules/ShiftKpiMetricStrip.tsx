@@ -25,11 +25,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 	hidePayrollControls = false,
 }) => (
 	<div
-		style={{
-			display: "grid",
-			gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))",
-			gap: "8px",
-		}}
+		className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line-subtle,var(--line))] pt-2 border-t border-[var(--line-subtle,var(--line))] gap-y-1.5 sm:gap-y-0"
 		data-testid="shift-kpi-metric-strip"
 	>
 		<ShiftKpiItem label="Пациенты за смену">
@@ -45,11 +41,11 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 
 		<ShiftKpiItem label={isChairRental ? "Выручка за смену" : "Оказано услуг"}>
 			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-				<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
+				<strong className="dente-money font-mono tabular-nums" style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", textAlign: "left" }}>
 					{money(shiftStats.totalRevenueRub)}
 				</strong>
 				{isChairRental && (
-					<span style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger, #e11d48)", whiteSpace: "nowrap" }}>
+					<span className="dente-money font-mono tabular-nums" style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger, #e11d48)", whiteSpace: "nowrap" }}>
 						Аренда: −{money(chairRentalRentExpenseRub)}
 					</span>
 				)}
@@ -70,7 +66,8 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 		>
 			<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
 				<strong
-					style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text, var(--accent-text, #0f766e))", fontVariantNumeric: "tabular-nums" }}
+					className="dente-money font-mono tabular-nums"
+					style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text, var(--accent-text, #0f766e))", textAlign: "left" }}
 					data-testid="topbar-doctor-net-income"
 				>
 					{money(isChairRental ? chairRentalNetIncomeRub : hidePayrollControls ? shiftStats.totalRevenueRub : shiftStats.estimatedDoctorPayoutRub)}
@@ -81,12 +78,11 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 						variant="ghost"
 						size="sm"
 						onClick={isChairRental ? onOpenChairRentalAct : onOpenPayrollModal}
-						className="!w-8 !h-8 !min-w-[32px] !min-h-[32px] !p-0 text-[var(--primary-text,var(--accent-text))]"
+						className="w-8 h-8 min-w-[32px] min-h-[32px] p-0 text-[var(--primary-text,var(--accent-text))]"
 						title={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
 						aria-label={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
-					>
-						<ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-					</DenteButton>
+						leftIcon={<ChevronRight className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+					/>
 				)}
 			</div>
 		</ShiftKpiItem>

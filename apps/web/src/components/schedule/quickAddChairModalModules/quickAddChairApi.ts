@@ -16,7 +16,7 @@ export async function submitChairData(params: {
 	try {
 		if (isEditMode && onUpdateChair) {
 			await Promise.resolve(onUpdateChair(payload));
-			showToast(`Кресло «${finalName}» успешно обновлено`, "success", 3000);
+			showToast(`Кресло «${finalName}» обновлено`, "success", 3000);
 			onClose();
 		} else if (onAddChair) {
 			await Promise.resolve(onAddChair(payload));

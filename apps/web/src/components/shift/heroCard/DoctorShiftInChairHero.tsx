@@ -3,6 +3,7 @@ import { Check, ClipboardCheck, Image as ImageIcon, Phone } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { PatientAvatar } from "../../PatientAvatar";
 import { DenteButton } from "../../ui";
+import { formatPhoneDisplay } from "../../../utils/formatters";
 import { ShiftCallout } from "../ShiftCallout";
 
 export type ShiftHeroPatient = Pick<Patient, "id" | "fullName"> & { readonly phone?: string | null | undefined };
@@ -33,20 +34,21 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 				<h2 className="break-words leading-tight" style={{ color: "var(--ink)" }}>
 					{currentPatient.fullName}
 				</h2>
-				<p className="hero-phone break-words" style={{ color: "var(--muted)" }}>
-					{currentPatient.phone ?? "телефон не указан"}
+				<p className="hero-phone break-words tabular-nums" style={{ color: "var(--muted)" }}>
+					{currentPatient.phone ? formatPhoneDisplay(currentPatient.phone) : "телефон не указан"}
 					{currentAppointmentReason ? ` · ${currentAppointmentReason}` : ""}
 				</p>
 			</div>
 		</div>
 		<div className="hero-actions">
 			<DenteButton
-				variant="secondary"
+				variant="primary"
 				type="button"
+				data-testid="btn-shift-hero-open-visit"
 				onClick={() => onOpenVisit(currentPatient.id)}
 				leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<span>Открыть приём / ЭМК</span>
+				<span>Открыть приём</span>
 			</DenteButton>
 			<DenteButton
 				variant="secondary"
@@ -78,16 +80,16 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 		</div>
 
 		<div className="status-flow min-w-0" aria-label="Этапы текущего приёма">
-			<span className="status-flow-label shrink-0">Статус:</span>
-			<div className="status-flow-steps flex flex-wrap items-center min-w-0">
+			<span className="status-flow-label shrink-0">Этапы:</span>
+			<div className="status-flow-steps flex flex-wrap items-center gap-1.5 min-w-0">
 				<span className="status-flow-step done inline-flex items-center gap-1">
 					<Check size={12} aria-hidden="true" /> 1. Запись
 				</span>
-				<span className="status-flow-arrow" aria-hidden="true">→</span>
+				<span className="h-px w-3 bg-[var(--line)] shrink-0" aria-hidden="true" />
 				<span className="status-flow-step done inline-flex items-center gap-1">
-					<Check size={12} aria-hidden="true" /> 2. ЭМК
+					<Check size={12} aria-hidden="true" /> 2. Медкарта
 				</span>
-				<span className="status-flow-arrow" aria-hidden="true">→</span>
+				<span className="h-px w-3 bg-[var(--line)] shrink-0" aria-hidden="true" />
 				<span className="status-flow-step">3. Оплата</span>
 			</div>
 		</div>

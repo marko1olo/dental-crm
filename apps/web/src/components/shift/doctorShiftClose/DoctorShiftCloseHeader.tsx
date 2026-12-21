@@ -48,12 +48,11 @@ export const DoctorShiftCloseHeader: React.FC<DoctorShiftCloseHeaderProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={onClose}
-					className="!px-2 shrink-0"
+					className="shrink-0"
 					aria-label="Закрыть модальное окно"
 					data-testid="shift-close-modal-close-btn"
-				>
-					<X className="w-4 h-4 shrink-0" />
-				</DenteButton>
+					leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+				/>
 			</div>
 		</div>
 	);

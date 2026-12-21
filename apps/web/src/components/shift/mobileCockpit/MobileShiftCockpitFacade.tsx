@@ -1,5 +1,8 @@
 import React from "react";
+import { Calendar, ChevronDown, ClipboardCheck, Unlock } from "lucide-react";
 import "../../../styles/modules/mobile-shift.css";
+import { money } from "../../../AppHelpers";
+import { DenteButton } from "../../ui";
 import { DoctorShiftEarningsCard } from "../cashSection/DoctorShiftEarningsCard";
 import { useMobileShiftCockpit } from "./useMobileShiftCockpit";
 import { ShiftMetricsHeader } from "./ShiftMetricsHeader";
@@ -14,6 +17,17 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 		props.userRole === "solo_doctor" ||
 		props.userRole === "head_doctor" ||
 		props.userRole === "owner";
+	const isSoloDoctor = props.userRole === "solo_doctor";
+	const appointments = props.appointments ?? [];
+	const heroAppt =
+		appointments.find((apt) => apt.statusKey === "in_chair") ??
+		appointments.find((apt) => apt.statusKey === "waiting") ??
+		appointments[0] ??
+		null;
+	const revenueDisplay = money(props.totalRevenueRub ?? 0);
+	const payoutDisplay = money(
+		isSoloDoctor ? (props.totalRevenueRub ?? 0) : (props.estimatedDoctorPayoutRub ?? 0),
+	);
 
 	return (
 		<main
@@ -23,28 +37,187 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 		>
 			<div className="mobile-shift-body">
 				<ShiftMetricsHeader {...props} {...state} topbarOnly />
-				<ShiftMetricsHeader {...props} {...state} heroOnly hideRevenueSummary={showDoctorEarningsCard} />
-				{showDoctorEarningsCard ? (
-					<DoctorShiftEarningsCard
-						totalRevenueRub={props.totalRevenueRub ?? 0}
-						doctorCommissionPct={props.doctorCommissionPct ?? null}
-						estimatedDoctorPayoutRub={props.estimatedDoctorPayoutRub ?? 0}
-						doctorId={props.doctorId}
-						userRole={props.userRole}
-						doctorFullName={props.doctorName}
-						completedPatientsCount={props.completedCount ?? 0}
-						totalAppointmentsCount={props.totalAppointmentsCount ?? 0}
-						onPrintStatement={() => {
-							if (typeof window !== "undefined") {
-								window.print();
-							}
-						}}
-					/>
-				) : null}
+
+				<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] px-0.5 -mt-1">
+					<span className="truncate font-medium text-[var(--ink)]">
+						{props.doctorName || "Врач не выбран"}
+					</span>
+					<span className="shrink-0 px-2 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-semibold text-[var(--ink)]">
+						{props.cabinetName || "Кабинет №1"}
+					</span>
+				</div>
+
+				{/* Первый экран Mobile HIG: сразу Hero-карточка текущего/следующего пациента или открытия смены с 1 Primary CTA */}
+				<section
+					className="rounded-2xl bg-[var(--paper)] border border-[var(--line)] p-3.5 space-y-3 shadow-xs"
+					aria-label="Текущее действие смены"
+					data-testid="mobile-shift-hero-action-card"
+				>
+					{!props.isShiftOpen ? (
+						<>
+							<div className="space-y-1">
+								<div className="flex items-center justify-between gap-2">
+									<span className="text-xs font-semibold text-[var(--ink-muted)]">
+										Подготовка к смене
+									</span>
+									{heroAppt && (
+										<span className="text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
+											{heroAppt.timeStart}–{heroAppt.timeEnd}
+										</span>
+									)}
+								</div>
+								{heroAppt ? (
+									<>
+										<h2 className="m-0 text-base font-bold text-[var(--ink)] leading-snug">
+											{heroAppt.patientName}
+										</h2>
+										<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+											{heroAppt.serviceTitle}
+										</p>
+									</>
+								) : (
+									<p className="m-0 text-sm text-[var(--ink-muted)] leading-snug">
+										Откройте смену, чтобы принимать пациентов и фиксировать выработку.
+									</p>
+								)}
+							</div>
+
+							<div className="flex flex-col gap-2">
+								<DenteButton
+									type="button"
+									variant="primary"
+									size="lg"
+									fullWidth
+									className="min-h-[48px] h-12 rounded-xl text-[15px] font-semibold"
+									onClick={props.onToggleShift}
+									leftIcon={<Unlock className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									data-testid="btn-mobile-hero-primary-cta"
+								>
+									<span>Открыть смену</span>
+								</DenteButton>
+								{heroAppt && props.onOpenPatientEmk && (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="md"
+										fullWidth
+										className="min-h-[44px] h-11 rounded-xl"
+										onClick={() => props.onOpenPatientEmk?.(heroAppt.patientId)}
+										leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									>
+										<span>Открыть приём</span>
+									</DenteButton>
+								)}
+							</div>
+						</>
+					) : heroAppt ? (
+						<>
+							<div className="space-y-1">
+								<div className="flex items-center justify-between gap-2">
+									<span className="text-xs font-semibold text-[var(--ink-muted)]">
+										{heroAppt.statusKey === "in_chair" ? "Сейчас в кресле" : "Ближайший приём"}
+									</span>
+									<span className="text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
+										{heroAppt.timeStart}–{heroAppt.timeEnd}
+									</span>
+								</div>
+								<h2 className="m-0 text-base font-bold text-[var(--ink)] leading-snug">
+									{heroAppt.patientName}
+								</h2>
+								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+									{heroAppt.serviceTitle}
+								</p>
+							</div>
+
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="lg"
+								fullWidth
+								className="min-h-[48px] h-12 rounded-xl text-[15px] font-semibold"
+								onClick={() =>
+									props.onOpenPatientEmk
+										? props.onOpenPatientEmk(heroAppt.patientId)
+										: props.onSelectAppointment?.(heroAppt.id)
+								}
+								leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
+								data-testid="btn-mobile-hero-primary-cta"
+							>
+								<span>{heroAppt.statusKey === "in_chair" ? "Открыть приём" : "Начать приём"}</span>
+							</DenteButton>
+						</>
+					) : (
+						<>
+							<div className="space-y-1">
+								<h2 className="m-0 text-base font-bold text-[var(--ink)] leading-snug">
+									На сегодня записей нет
+								</h2>
+								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+									Новые пациенты появятся здесь сразу после записи в расписании.
+								</p>
+							</div>
+							{props.onOpenSchedule && (
+								<DenteButton
+									type="button"
+									variant="primary"
+									size="lg"
+									fullWidth
+									className="min-h-[48px] h-12 rounded-xl text-[15px] font-semibold"
+									onClick={props.onOpenSchedule}
+									leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									data-testid="btn-mobile-hero-primary-cta"
+								>
+									<span>Открыть расписание</span>
+								</DenteButton>
+							)}
+						</>
+					)}
+				</section>
+
+				{/* Второй блок: сразу чистый список очереди пациентов (Grouped Cards) */}
 				<MobileShiftCockpitUI {...props} {...state} embeddedInCockpit />
+
+				{/* Третий блок: компактная сворачиваемая финансовая строка смены */}
+				{showDoctorEarningsCard ? (
+					<details
+						className="rounded-2xl bg-[var(--paper)] border border-[var(--line)] overflow-hidden"
+						data-testid="mobile-shift-finance-summary"
+					>
+						<summary className="list-none cursor-pointer px-3.5 py-3 min-h-[48px] flex items-center justify-between gap-2 text-xs">
+							<span className="font-semibold text-[var(--ink)]">Итоги смены</span>
+							<span className="flex items-center gap-2 text-[var(--ink-muted)] font-mono tabular-nums">
+								<span>Услуги: {revenueDisplay}</span>
+								<span className="opacity-40">·</span>
+								<span className="font-semibold text-[var(--primary-text,var(--primary))]">
+									{payoutDisplay}
+								</span>
+								<ChevronDown className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+							</span>
+						</summary>
+						<div className="px-3 pb-3 pt-1 border-t border-[var(--line-subtle,var(--line))]">
+							<DoctorShiftEarningsCard
+								totalRevenueRub={props.totalRevenueRub ?? 0}
+								doctorCommissionPct={props.doctorCommissionPct ?? null}
+								estimatedDoctorPayoutRub={props.estimatedDoctorPayoutRub ?? 0}
+								doctorId={props.doctorId}
+								userRole={props.userRole}
+								doctorFullName={props.doctorName}
+								completedPatientsCount={props.completedCount ?? 0}
+								totalAppointmentsCount={props.totalAppointmentsCount ?? 0}
+								onPrintStatement={() => {
+									if (typeof window !== "undefined") {
+										window.print();
+									}
+								}}
+							/>
+						</div>
+					</details>
+				) : (
+					<ShiftMetricsHeader {...props} {...state} heroOnly />
+				)}
 			</div>
 
-			<ShiftActionsToolbar {...props} {...state} />
+			<ShiftActionsToolbar {...props} {...state} primaryShiftToggleVariant="secondary" />
 		</main>
 	);
 };

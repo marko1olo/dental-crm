@@ -24,6 +24,7 @@ export interface ShiftActionsToolbarProps extends MobileShiftCockpitProps {
 	handleConfirmCashOutAndZReport: () => void;
 	consumables: MobileShiftConsumableItem[];
 	handleAdjustConsumable?: (id: string, delta: number) => void;
+	primaryShiftToggleVariant?: "primary" | "secondary" | undefined;
 }
 
 export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
@@ -51,6 +52,7 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 	consumables,
 	handleAdjustConsumable = () => {},
 	userRole,
+	primaryShiftToggleVariant = "primary",
 }) => {
 	const isDoctor = userRole === "doctor";
 
@@ -64,6 +66,7 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 			onOpenCashOutSheet={() => setIsCashOutSheetOpen(true)}
 			onOpenConsumablesSheet={() => setIsConsumablesSheetOpen?.(true)}
 			userRole={userRole}
+			primaryShiftToggleVariant={primaryShiftToggleVariant}
 		/>
 
 		{!isDoctor && (

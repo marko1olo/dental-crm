@@ -1,6 +1,7 @@
 import React from "react";
 import { Settings, UserPlus } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { countLabel } from "../../../lib/russianPlural";
 import { DEFAULT_SOLO_CHAIR } from "./gridConstants";
 import type { QuickAddChairData } from "../QuickAddChairModal";
 import type { ScheduleChairItem } from "./scheduleChairHeaderTypes";
@@ -12,6 +13,7 @@ export interface ScheduleChairHeaderTopBarProps {
   chairPalette: { nameRu?: string; bright_code?: string; [key: string]: unknown };
   doctors: Array<{ id: string; fullName: string; role?: string; specialties?: string[] }>;
   hasDoctor: boolean;
+  chairLoad?: { readonly appointmentsCount: number; readonly occupancyPercent: number } | null | undefined;
   activeHeaderDoctorPopoverChairId: string | null;
   assignment?: ChairDoctorShiftAssignment | undefined;
   setActiveHeaderMaintenanceChairId?: ((id: string | null | ((prev: string | null) => string | null)) => void) | undefined;
@@ -22,14 +24,14 @@ export interface ScheduleChairHeaderTopBarProps {
 
 export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps> = (props) => {
   const {
-    chair, chairAccentColor, chairPalette, doctors, hasDoctor,
-    activeHeaderDoctorPopoverChairId, assignment,
-    setActiveHeaderDoctorPopoverChairId, onEditChair, handleConfirmAssignDoctor,
+    chair, chairAccentColor, hasDoctor, chairLoad,
+    activeHeaderDoctorPopoverChairId,
+    setActiveHeaderDoctorPopoverChairId, onEditChair,
   } = props;
 
   return (
-    <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
-      <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+    <div className="flex items-center justify-between gap-2 w-full min-w-0">
+      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
         <span
           className="w-2.5 h-2.5 rounded-full shrink-0"
           style={{ backgroundColor: chairAccentColor }}
@@ -43,11 +45,11 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
           const subTitle = match ? match[2] : null;
           return (
             <div className="flex items-baseline gap-1.5 min-w-0 flex-1 overflow-hidden">
-              <span className="truncate text-[13px] font-bold text-[var(--ink)] tracking-tight" title={chair.name} data-testid={`chair-title-${chair.id}`}>
+              <span className="truncate text-[13px] font-semibold text-[var(--ink)] tracking-tight" title={chair.name} data-testid={`chair-title-${chair.id}`}>
                 {baseTitle}
               </span>
               {subTitle ? (
-                <span className="truncate text-xs text-[var(--muted)] font-normal" title={subTitle}>
+                <span className="truncate text-xs text-[var(--ink-muted)] font-normal" title={subTitle}>
                   · {subTitle}
                 </span>
               ) : null}
@@ -57,6 +59,21 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
       </div>
 
       <div className="flex items-center gap-1 shrink-0">
+        {chairLoad && (
+          <span
+            className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--line)]/70 whitespace-nowrap"
+            data-testid={`chair-load-badge-${chair.id}`}
+            title={
+              chairLoad.appointmentsCount > 0
+                ? `Загрузка кресла: ${chairLoad.occupancyPercent}%`
+                : "На сегодня записей в это кресло нет"
+            }
+          >
+            {chairLoad.appointmentsCount > 0
+              ? `${countLabel(chairLoad.appointmentsCount, "запись", "записи", "записей")} · ${chairLoad.occupancyPercent}%`
+              : "Свободно"}
+          </span>
+        )}
         <DenteButton
           variant="ghost"
           size="sm"
@@ -68,7 +85,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
           }}
           className={
             hasDoctor
-              ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-8 md:min-h-[32px] md:min-w-[32px] px-1.5 text-[var(--muted)] hover:text-[var(--primary)]"
+              ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
               : "sr-only"
           }
           tabIndex={hasDoctor ? 0 : -1}
@@ -99,7 +116,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
                 isActive: chair.active ?? chair.isActive ?? true,
               });
             }}
-            className="md:h-8 md:w-8 md:min-h-[32px] md:min-w-[32px]"
+            className="md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
             title={`Редактировать параметры кресла «${chair.name}»`}
             aria-label={`Редактировать параметры кресла ${chair.name}`}
             data-testid={`btn-edit-chair-${chair.id}`}

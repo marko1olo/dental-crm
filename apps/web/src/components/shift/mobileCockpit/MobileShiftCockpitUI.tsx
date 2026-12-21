@@ -25,6 +25,7 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 	onSelectAppointment,
 	onOpenPatientEmk,
 	onOpenCashCheckout,
+	onOpenSchedule,
 	embeddedInCockpit = false,
 	userRole,
 }) => {
@@ -58,6 +59,7 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 				onSelectAppointment={onSelectAppointment}
 				onOpenPatientEmk={onOpenPatientEmk}
 				onOpenCashCheckout={showPaymentTab ? onOpenCashCheckout : undefined}
+				onOpenSchedule={onOpenSchedule}
 				showPaymentTab={showPaymentTab}
 			/>
 		</div>

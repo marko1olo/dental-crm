@@ -46,7 +46,7 @@ export interface DoctorShiftVisitsKpiSectionProps {
 }
 
 export function appointmentsCountLabel(count: number): string {
-	return countLabel(count, "прием", "приема", "приемов");
+	return countLabel(count, "приём", "приёма", "приёмов");
 }
 
 export function formatClockTime(value: unknown): string {
@@ -60,8 +60,8 @@ export function formatClockTime(value: unknown): string {
 }
 
 export const STATUS_LABELS: Record<string, string> = {
-	planned: "Ожидает приема", scheduled: "Ожидает приема", pending: "Ожидает приема",
-	confirmed: "Подтвержден", arrived: "Ожидает приема", waiting: "Ожидает приема",
-	in_chair: "На приеме", in_treatment: "На приеме", in_progress: "На приеме",
-	completed: "Завершен", done: "Завершен", cancelled: "Отменен", no_show: "Не пришел",
+	planned: "Ожидает приёма", scheduled: "Ожидает приёма", pending: "Ожидает приёма",
+	confirmed: "Подтверждён", arrived: "Ожидает приёма", waiting: "Ожидает приёма",
+	in_chair: "На приёме", in_treatment: "На приёме", in_progress: "На приёме",
+	completed: "Завершён", done: "Завершён", cancelled: "Отменён", no_show: "Не пришёл",
 };

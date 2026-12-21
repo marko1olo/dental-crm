@@ -33,7 +33,7 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
           }
           data-testid={`${testId}-mic-toggle-btn`}
         >
-          <span>{isRecording ? "Идет запись диктовки..." : "Голосовая диктовка"}</span>
+          <span>{isRecording ? "Идёт запись диктовки" : "Голосовая диктовка"}</span>
         </DenteButton>
       </div>
 

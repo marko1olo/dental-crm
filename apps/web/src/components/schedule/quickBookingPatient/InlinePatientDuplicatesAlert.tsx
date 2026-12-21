@@ -24,7 +24,7 @@ export function InlinePatientDuplicatesAlert({
         <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="space-y-0.5">
           <p className="font-bold m-0">Похожий пациент уже есть в базе:</p>
-          <p className="m-0 text-[var(--muted)]">Во избежание дублирования карт выберите существующего пациента:</p>
+          <p className="m-0 text-[var(--muted)]">Чтобы не создавать дубль, выберите существующего пациента:</p>
         </div>
       </div>
       <div className="space-y-1.5 pl-6">
@@ -86,7 +86,7 @@ export function InlinePatientDuplicatesAlert({
                 variant="secondary"
                 size="md"
                 onClick={() => selectPatient(p)}
-                className="min-h-[44px] border-transparent bg-amber-500 font-bold text-white hover:bg-amber-600"
+                className="min-h-[44px] font-semibold"
                 data-testid={`select-duplicate-patient-${p.id}`}
                 leftIcon={<Check size={13} className="stroke-[2.5]" />}
               >

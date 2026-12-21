@@ -51,7 +51,7 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 					}
 				}}
 			>
-				<span className="today-schedule-time shrink-0">{timeStart} – {timeEnd}</span>
+				<span className="today-schedule-time font-mono tabular-nums shrink-0">{timeStart}–{timeEnd}</span>
 				<strong className="today-schedule-name break-words leading-tight" style={{ color: "var(--ink)" }}>
 					{patient ? patient.fullName : "Неизвестный пациент"}
 				</strong>
@@ -63,7 +63,7 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 
 			<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
 				<span className={`status-pill status-${statusKey} shrink-0`}>
-					{STATUS_LABELS[statusKey] ?? "Ожидает приема"}
+					{STATUS_LABELS[statusKey] ?? "Ожидает приёма"}
 				</span>
 
 				{isDone ? (
@@ -96,7 +96,7 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 						title="Открыть карту и продолжить приём"
 						leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<span>ЭМК</span>
+						<span>Медкарта</span>
 					</DenteButton>
 				) : (
 					<DenteButton

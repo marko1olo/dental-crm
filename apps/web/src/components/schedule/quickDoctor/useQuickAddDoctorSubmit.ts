@@ -89,7 +89,7 @@ export async function executeQuickAddDoctorSubmit(
 			});
 		}
 
-		showToast(`Врач ${shortName} успешно добавлен и доступен в расписании`, "success", 4000);
+		showToast(`Врач ${shortName} добавлен и доступен в расписании`, "success", 4000);
 		onClose();
 		return doctorData;
 	} catch (err) {

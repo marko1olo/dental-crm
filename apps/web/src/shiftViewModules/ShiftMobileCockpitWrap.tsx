@@ -16,6 +16,7 @@ export interface ShiftMobileCockpitWrapProps {
 	onSelectAppointment?: ((appId: string) => void) | undefined;
 	onOpenPatientEmk?: ((patientId: string) => void) | undefined;
 	onOpenCashCheckout?: ((patientId: string) => void) | undefined;
+	onOpenSchedule?: (() => void) | undefined;
 	modalsNode: React.ReactNode;
 	userRole?: string | undefined;
 }
@@ -33,6 +34,7 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 	onSelectAppointment,
 	onOpenPatientEmk,
 	onOpenCashCheckout,
+	onOpenSchedule,
 	modalsNode,
 	userRole,
 }) => {
@@ -47,12 +49,12 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 
 	return (
 		<div
-			className="mobile-shift-cockpit-view-wrapper"
+			className="mobile-shift-cockpit-view-wrapper pb-36"
 			style={{
 				width: "100%",
 				maxWidth: "100vw",
 				overflowX: "clip",
-				paddingBottom: "calc(88px + env(safe-area-inset-bottom, 16px))",
+				paddingBottom: "calc(136px + env(safe-area-inset-bottom, 16px))",
 				boxSizing: "border-box",
 			}}
 			data-testid="shift-view-mobile"
@@ -80,6 +82,7 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 				onSelectAppointment={onSelectAppointment}
 				onOpenPatientEmk={onOpenPatientEmk}
 				onOpenCashCheckout={onOpenCashCheckout}
+				onOpenSchedule={onOpenSchedule}
 				userRole={userRole}
 			/>
 			{modalsNode}
