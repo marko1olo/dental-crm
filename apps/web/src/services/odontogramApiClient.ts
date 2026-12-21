@@ -12,15 +12,19 @@ import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
 import {
 	HttpResponseError,
+	isPlainRecord,
 	parseJsonResponse,
 	readApiErrorMessage,
+	readApiErrorPayload,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
+	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
+import { clientLogger } from "./logging/clientLogger";
 import {
 	analyzeDicomImagePayloadApi,
 	analyzeImagingStudyApi,
@@ -262,6 +266,7 @@ export interface OdontogramReadOptions {
 	readonly limit?: number | undefined;
 	readonly offset?: number | undefined;
 	readonly signal?: AbortSignal | undefined;
+	readonly headers?: HeadersInit | undefined;
 }
 
 export interface OdontogramMutationOptions {
@@ -468,4 +473,180 @@ export async function analyzeOpgImageDraftApi(
 		summary: parsed.report,
 		toothStates: parsed.toothStates,
 	};
+}
+
+function stripOdontogramAdminSecret(extra: HeadersInit | undefined): Record<string, string> {
+	const cleaned: Record<string, string> = {};
+	if (!extra) return cleaned;
+	if (typeof Headers !== "undefined" && extra instanceof Headers) {
+		extra.forEach((value, key) => {
+			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
+				cleaned[key] = value;
+			}
+		});
+		return cleaned;
+	}
+	if (Array.isArray(extra)) {
+		for (const [key, value] of extra) {
+			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
+				cleaned[key] = value;
+			}
+		}
+		return cleaned;
+	}
+	for (const [key, value] of Object.entries(extra)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		if (typeof value === "string") {
+			cleaned[key] = value;
+		}
+	}
+	return cleaned;
+}
+
+function formatOdontogramHistoryError(
+	status: number,
+	payload: unknown,
+	fallbackMessage: string,
+): string {
+	const record = isPlainRecord(payload) ? payload : null;
+	const serverMsg =
+		typeof record?.message === "string" && record.message.trim().length > 0
+			? record.message.trim()
+			: null;
+	if (serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|152-ФЗ|323-ФЗ)\b/i.test(serverMsg)) {
+		return serverMsg;
+	}
+	if (status === 400) return "Проверьте идентификатор пациента и номер зуба.";
+	if (status === 401) return "Сессия завершена. Войдите в систему снова.";
+	if (status === 403) return "Недостаточно прав для просмотра истории зубной формулы.";
+	if (status === 404) return "Пациент не найден.";
+	if (status >= 500) return `${fallbackMessage}. Данные не изменились — повторите попытку позже.`;
+	return fallbackMessage;
+}
+
+async function parseOdontogramHistoryResponse<T>(
+	res: Response,
+	schema: z.ZodType<T>,
+	fallbackMessage: string,
+): Promise<T> {
+	if (!res.ok) {
+		const errPayload = await readApiErrorPayload(res);
+		throw new HttpResponseError(
+			formatOdontogramHistoryError(res.status, errPayload, fallbackMessage),
+			res.status,
+		);
+	}
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn("[odontogramApiClient] Повреждённый ответ истории формулы", err, {
+			module: "odontogramApiClient",
+		});
+		throw new HttpResponseError(`${fallbackMessage}. Сервер вернул повреждённый ответ.`, res.status);
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = schema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = schema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError(`${fallbackMessage}. Неожиданный формат ответа сервера.`, res.status);
+}
+
+export const toothStateHistoryEntrySchema = z
+	.object({
+		id: z.string(),
+		visitId: z.string().nullable(),
+		toothNumber: z.number().int(),
+		previousState: z.string().nullable(),
+		newState: z.string(),
+		previousSurfaces: z.unknown().optional(),
+		newSurfaces: z.unknown().optional(),
+		changedByUserId: z.string().nullable(),
+		reason: z.string().nullable(),
+		changedAt: z.string().nullable(),
+	})
+	.passthrough();
+
+export type ToothStateHistoryEntry = z.infer<typeof toothStateHistoryEntrySchema>;
+
+export const patientToothStateHistoryResponseSchema = z
+	.object({
+		success: z.boolean(),
+		patientId: z.string(),
+		history: z.array(toothStateHistoryEntrySchema),
+	})
+	.passthrough();
+
+export type PatientToothStateHistoryResponse = z.infer<
+	typeof patientToothStateHistoryResponseSchema
+>;
+
+export const singleToothStateHistoryResponseSchema = z
+	.object({
+		success: z.boolean(),
+		toothNumber: z.number().int(),
+		history: z.array(toothStateHistoryEntrySchema),
+	})
+	.passthrough();
+
+export type SingleToothStateHistoryResponse = z.infer<
+	typeof singleToothStateHistoryResponseSchema
+>;
+
+/**
+ * Загружает полную историю изменений зубной формулы пациента (`GET /api/patients/:patientId/tooth-states/history`).
+ */
+export async function fetchPatientToothStateHistoryApi(
+	patientId: string,
+	options?: OdontogramReadOptions,
+): Promise<PatientToothStateHistoryResponse> {
+	const res = await fetch(
+		resolveApiUrl(`/api/patients/${encodeURIComponent(patientId)}/tooth-states/history`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({
+				Accept: "application/json",
+				...stripOdontogramAdminSecret(options?.headers),
+			}),
+			credentials: "same-origin",
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return parseOdontogramHistoryResponse(
+		res,
+		patientToothStateHistoryResponseSchema,
+		"Не удалось загрузить историю зубной формулы",
+	);
+}
+
+/**
+ * Загружает историю изменений одного зуба (`GET /api/patients/:patientId/tooth-states/:toothNumber/history`).
+ */
+export async function fetchSingleToothStateHistoryApi(
+	patientId: string,
+	toothNumber: number,
+	options?: OdontogramReadOptions,
+): Promise<SingleToothStateHistoryResponse> {
+	const res = await fetch(
+		resolveApiUrl(
+			`/api/patients/${encodeURIComponent(patientId)}/tooth-states/${encodeURIComponent(String(toothNumber))}/history`,
+		),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({
+				Accept: "application/json",
+				...stripOdontogramAdminSecret(options?.headers),
+			}),
+			credentials: "same-origin",
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return parseOdontogramHistoryResponse(
+		res,
+		singleToothStateHistoryResponseSchema,
+		"Не удалось загрузить историю изменений зуба",
+	);
 }

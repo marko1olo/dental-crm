@@ -11,10 +11,12 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
 import {
 	HttpResponseError,
 	isPlainRecord,
 	readApiErrorMessage,
+	readApiErrorPayload,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
@@ -322,4 +324,84 @@ export async function uploadPhotographyAttachmentApi(
 		throw new HttpResponseError("Сервер не вернул постоянный URL загруженного фото", res.status);
 	}
 	return url;
+}
+
+export const visitPhotoProtocolRecordSchema = z
+	.object({
+		id: z.string(),
+		organizationId: z.string().optional(),
+		patientId: z.string(),
+		visitId: z.string().nullable(),
+		presetId: z.string(),
+		slots: z.record(z.string(), z.unknown()),
+		stage: z.string(),
+		notes: z.string().nullable(),
+		createdAt: z.string().nullable().optional(),
+		updatedAt: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+export type VisitPhotoProtocolRecord = z.infer<typeof visitPhotoProtocolRecordSchema>;
+
+const visitPhotoProtocolResponseSchema = z
+	.object({
+		success: z.boolean(),
+		protocol: visitPhotoProtocolRecordSchema.nullable(),
+	})
+	.passthrough();
+
+/**
+ * Загружает фотопротокол конкретного приёма (`GET /api/visits/:visitId/photo-protocol`).
+ */
+export async function fetchVisitPhotoProtocolApi(
+	visitId: string,
+	options?: PhotographyRequestOptions,
+): Promise<VisitPhotoProtocolRecord | null> {
+	const res = await fetch(`/api/visits/${encodeURIComponent(visitId)}/photo-protocol`, {
+		method: "GET",
+		headers: buildPhotographyReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const errPayload = await readApiErrorPayload(res);
+		const record = isPlainRecord(errPayload) ? errPayload : null;
+		const serverMsg =
+			typeof record?.message === "string" && record.message.trim().length > 0
+				? record.message.trim()
+				: null;
+		const cleanMsg =
+			serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED)\b/i.test(serverMsg)
+				? serverMsg
+				: res.status === 403
+					? "Недостаточно прав для просмотра фотопротокола приёма."
+					: res.status === 404
+						? "Приём не найден."
+						: res.status >= 500
+							? "Не удалось загрузить фотопротокол приёма. Повторите попытку позже."
+							: "Не удалось загрузить фотопротокол приёма.";
+		throw new HttpResponseError(cleanMsg, res.status);
+	}
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn("[photographyApi] Повреждённый ответ фотопротокола визита", err, {
+			module: "PhotographyApi",
+		});
+		throw new HttpResponseError(
+			"Не удалось загрузить фотопротокол приёма. Сервер вернул повреждённый ответ.",
+			res.status,
+		);
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = visitPhotoProtocolResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data.protocol;
+	if (unwrapped !== raw) {
+		const rawParsed = visitPhotoProtocolResponseSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data.protocol;
+	}
+	throw new HttpResponseError(
+		"Не удалось загрузить фотопротокол приёма. Неожиданный формат ответа сервера.",
+		res.status,
+	);
 }

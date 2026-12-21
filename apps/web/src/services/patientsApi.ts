@@ -14,9 +14,12 @@ import {
 	imagingStudySchema,
 	patientFieldRequirementsSchema,
 	patientSchema,
+	revealPhoneResponseSchema,
 	type ImagingStudy,
 	type Patient,
 	type PatientFieldRequirements,
+	type RevealPhoneRequest,
+	type RevealPhoneResponse,
 } from "@dental/shared";
 import { z } from "zod";
 import {
@@ -1031,4 +1034,169 @@ export async function predictPatientNoShowRiskRawApi(
 		throw new PatientNoShowInsufficientHistoryError("Недостаточно истории визитов", considered);
 	}
 	return readJsonPayloadStrict(res, "Не удалось рассчитать статистику визитов");
+}
+
+function formatPatientOperationError(
+	status: number,
+	payload: unknown,
+	fallbackMessage: string,
+	overrides?: Partial<Record<number, string>>,
+): string {
+	const record = isPlainRecord(payload) ? payload : null;
+	const serverMsg =
+		typeof record?.message === "string" && record.message.trim().length > 0
+			? record.message.trim()
+			: null;
+	if (serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|staff token)\b/i.test(serverMsg)) {
+		return serverMsg;
+	}
+	const overrideMsg = overrides?.[status];
+	if (overrideMsg) return overrideMsg;
+	if (status === 401) return "Требуется вход сотрудника клиники.";
+	if (status === 403) return "Недостаточно прав для выполнения этого действия.";
+	if (status === 404) return "Пациент не найден.";
+	if (status === 409) return "Данные уже изменились. Обновите карточку и повторите попытку.";
+	if (status === 422) return "Проверьте переданные данные и повторите попытку.";
+	if (status === 429) return "Достигнут лимит запросов. Повторите попытку позже.";
+	if (status >= 500) return `${fallbackMessage}. Данные не изменились — повторите попытку позже.`;
+	return fallbackMessage;
+}
+
+async function parsePatientTypedResponse<T>(
+	res: Response,
+	schema: z.ZodType<T>,
+	fallbackMessage: string,
+	overrides?: Partial<Record<number, string>>,
+): Promise<T> {
+	if (!res.ok) {
+		const errPayload = await readApiErrorPayload(res);
+		throw new HttpResponseError(
+			formatPatientOperationError(res.status, errPayload, fallbackMessage, overrides),
+			res.status,
+		);
+	}
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn("[patientsApi] Повреждённый ответ сервера", err, {
+			module: "PatientsApi",
+		});
+		throw new HttpResponseError(`${fallbackMessage}. Сервер вернул повреждённый ответ.`, res.status);
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = schema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = schema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError(`${fallbackMessage}. Неожиданный формат ответа сервера.`, res.status);
+}
+
+const unarchivePatientResponseSchema = z
+	.object({ success: z.literal(true) })
+	.passthrough();
+
+/**
+ * Восстанавливает карту пациента из архива (`POST /api/patients/:patientId/unarchive`).
+ */
+export async function unarchivePatientApi(
+	patientId: string,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly success: true }> {
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/unarchive`, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey, {
+			omitJsonContentType: true,
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	await parsePatientTypedResponse(
+		res,
+		unarchivePatientResponseSchema,
+		"Не удалось вернуть карту пациента из архива",
+		{
+			400: "Проверьте идентификатор пациента.",
+			403: "Возвращать карты из архива могут администраторы, врачи или руководство клиники.",
+			404: "Пациент не найден.",
+		},
+	);
+	return { success: true };
+}
+
+/**
+ * Раскрывает телефон пациента или запускает звонок через АТС с журналом доступа (`POST /api/patients/:id/reveal-phone`).
+ */
+export async function revealPatientPhoneApi(
+	patientId: string,
+	payload: RevealPhoneRequest,
+	options?: PatientsRequestOptions,
+): Promise<RevealPhoneResponse> {
+	const body: Record<string, unknown> = {
+		reason: payload.reason,
+		mode: payload.mode,
+		...(payload.clinicId !== undefined ? { clinicId: payload.clinicId } : {}),
+	};
+	const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reveal-phone`, {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(body),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return parsePatientTypedResponse(
+		res,
+		revealPhoneResponseSchema,
+		"Не удалось показать номер телефона пациента",
+		{
+			400: "Укажите причину просмотра телефона.",
+			403: "Недостаточно прав для просмотра номера телефона.",
+			404: "Пациент не найден.",
+			429: "Превышен часовой лимит открытия чужих карт. Ваше расписание работает как обычно.",
+		},
+	);
+}
+
+export const familyGroupListItemSchema = z
+	.object({
+		id: z.string(),
+		name: z.string(),
+		balance: z.union([z.string(), z.number()]).optional(),
+		balanceKopecks: z.union([z.string(), z.number(), z.bigint()]).optional(),
+		headPatientId: z.string().nullable().optional(),
+		organizationId: z.string().optional(),
+		createdAt: z.string().nullable().optional(),
+		updatedAt: z.string().nullable().optional(),
+		headPatientName: z.string().nullable().optional(),
+		headPatientPhone: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+export type FamilyGroupListItem = z.infer<typeof familyGroupListItemSchema>;
+
+const familyGroupsListSchema = z.array(familyGroupListItemSchema);
+
+/**
+ * Загружает список семейных групп клиники с поиском (`GET /api/finance/family`).
+ */
+export async function fetchFamilyGroupsApi(
+	search?: string | undefined,
+	options?: PatientsRequestOptions,
+): Promise<FamilyGroupListItem[]> {
+	const trimmed = search?.trim();
+	const qs = trimmed ? `?search=${encodeURIComponent(trimmed)}` : "";
+	const res = await fetch(`/api/finance/family${qs}`, {
+		method: "GET",
+		headers: buildPatientsReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return parsePatientTypedResponse(
+		res,
+		familyGroupsListSchema,
+		"Не удалось загрузить семейные группы",
+		{
+			400: "Проверьте строку поиска семейных групп.",
+			403: "Недостаточно прав для просмотра семейных счетов.",
+		},
+	);
 }

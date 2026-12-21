@@ -1039,3 +1039,102 @@ export async function quickCreateSchedulePatient(
 		wasConflict: false,
 	};
 }
+
+export const scheduleSlotItemSchema = z
+	.object({
+		id: z.string(),
+		patientId: z.string(),
+		doctorUserId: z.string().nullable(),
+		assistantUserId: z.string().nullable(),
+		chairId: z.string().nullable(),
+		status: z.string(),
+		startsAt: z.string(),
+		endsAt: z.string(),
+		reason: z.string().nullable(),
+		comment: z.string().nullable(),
+		isOverbooking: z.boolean(),
+	})
+	.passthrough();
+
+export type ScheduleSlotItem = z.infer<typeof scheduleSlotItemSchema>;
+
+export const scheduleSlotsResponseSchema = z
+	.object({
+		ok: z.boolean(),
+		date: z.string(),
+		isSoloPractice: z.boolean(),
+		workplacesCount: z.number().int().nonnegative(),
+		effectiveChairId: z.string().nullable(),
+		slotsCount: z.number().int().nonnegative(),
+		slots: z.array(scheduleSlotItemSchema),
+	})
+	.passthrough();
+
+export type ScheduleSlotsResponse = z.infer<typeof scheduleSlotsResponseSchema>;
+
+export interface FetchScheduleSlotsParams {
+	readonly date?: string | undefined;
+	readonly chairId?: string | undefined;
+	readonly doctorId?: string | undefined;
+}
+
+/**
+ * Загружает сетку слотов расписания на выбранную дату (`GET /api/schedule/slots`).
+ */
+export async function fetchScheduleSlotsApi(
+	params?: FetchScheduleSlotsParams,
+	options?: ScheduleRequestOptions,
+): Promise<ScheduleSlotsResponse> {
+	const search = new URLSearchParams();
+	if (params?.date?.trim()) search.set("date", params.date.trim());
+	if (params?.chairId?.trim()) search.set("chairId", params.chairId.trim());
+	if (params?.doctorId?.trim()) search.set("doctorId", params.doctorId.trim());
+	const qs = search.toString();
+	const res = await fetch(
+		buildUrl(qs ? `/api/schedule/slots?${qs}` : "/api/schedule/slots", options?.apiUrlPrefix),
+		{
+			method: "GET",
+			headers: buildScheduleReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const errPayload = await readApiErrorPayload(res);
+		const record = isPlainRecord(errPayload) ? errPayload : null;
+		const serverMsg =
+			typeof record?.message === "string" && record.message.trim().length > 0
+				? record.message.trim()
+				: null;
+		const cleanMsg =
+			serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED)\b/i.test(serverMsg)
+				? serverMsg
+				: res.status === 400
+					? "Проверьте дату и фильтр врача или кресла."
+					: res.status === 403
+						? "Недостаточно прав для просмотра расписания."
+						: res.status >= 500
+							? "Не удалось загрузить слоты расписания. Повторите попытку позже."
+							: "Не удалось загрузить слоты расписания.";
+		throw new HttpResponseError(cleanMsg, res.status);
+	}
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch {
+		throw new HttpResponseError(
+			"Не удалось загрузить слоты расписания. Сервер вернул повреждённый ответ.",
+			res.status,
+		);
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = scheduleSlotsResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = scheduleSlotsResponseSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError(
+		"Не удалось загрузить слоты расписания. Неожиданный формат ответа сервера.",
+		res.status,
+	);
+}

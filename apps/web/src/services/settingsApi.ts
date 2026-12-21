@@ -10,11 +10,13 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
 import {
 	extractApiFieldErrors,
 	extractErrorMessageFromPayload,
 	HttpResponseError,
 	isPlainRecord,
+	readApiErrorPayload,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import { clientLogger } from "./logging/clientLogger";
@@ -596,4 +598,80 @@ export async function triggerBrowserBlobDownload(
 	} finally {
 		URL.revokeObjectURL(url);
 	}
+}
+
+export const backupArchiveItemSchema = z
+	.object({
+		id: z.string(),
+		filename: z.string(),
+		filePath: z.string(),
+		format: z.string(),
+		sizeBytes: z.number().int().nonnegative(),
+		createdAt: z.string(),
+		sha256: z.string(),
+	})
+	.passthrough();
+
+export type BackupArchiveItem = z.infer<typeof backupArchiveItemSchema>;
+
+export const backupListResponseSchema = z
+	.object({
+		backups: z.array(backupArchiveItemSchema),
+	})
+	.passthrough();
+
+/**
+ * Загружает список зашифрованных резервных копий клиники (`GET /api/settings/backup/list`).
+ */
+export async function fetchBackupListApi(
+	options?: SettingsRequestOptions,
+): Promise<BackupArchiveItem[]> {
+	const res = await fetch(resolveTargetUrl("/api/settings/backup/list", options), {
+		method: "GET",
+		headers: buildSettingsReadHeaders(options?.headers),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const errPayload = await readApiErrorPayload(res);
+		const record = isPlainRecord(errPayload) ? errPayload : null;
+		const serverMsg =
+			typeof record?.message === "string" && record.message.trim().length > 0
+				? record.message.trim()
+				: null;
+		const cleanMsg =
+			serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED)\b/i.test(serverMsg)
+				? serverMsg
+				: res.status === 401
+					? "Требуется вход сотрудника клиники."
+					: res.status === 403
+						? "Список резервных копий доступен только владельцу или администратору клиники."
+						: res.status >= 500
+							? "Не удалось загрузить список резервных копий. Повторите попытку позже."
+							: "Не удалось загрузить список резервных копий.";
+		throw new SettingsApiError(cleanMsg, res.status);
+	}
+	let raw: unknown;
+	try {
+		raw = await res.json();
+	} catch (err: unknown) {
+		clientLogger.warn("[settingsApi] Повреждённый ответ списка резервных копий", err, {
+			module: "SettingsApi",
+		});
+		throw new SettingsApiError(
+			"Не удалось загрузить список резервных копий. Сервер вернул повреждённый ответ.",
+			res.status,
+		);
+	}
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = backupListResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data.backups;
+	if (unwrapped !== raw) {
+		const rawParsed = backupListResponseSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data.backups;
+	}
+	throw new SettingsApiError(
+		"Не удалось загрузить список резервных копий. Неожиданный формат ответа сервера.",
+		res.status,
+	);
 }
