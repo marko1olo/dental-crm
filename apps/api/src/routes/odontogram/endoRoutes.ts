@@ -177,7 +177,11 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const evalAccess = evaluateClinicalAccess(staffRole);
+		const evalAccess = evaluateClinicalAccess(staffRole, {
+			clinicalRole: principal?.clinicalRole ?? null,
+			canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+			isMedicalWorker: principal?.isMedicalWorker,
+		});
 		if (!evalAccess.hasClinicalAccess) {
 			afterRead(async () => {
 				await auditMedicalAccessFromRequest(request, {
@@ -376,7 +380,11 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const evalAccess = evaluateClinicalAccess(staffRole);
+		const evalAccess = evaluateClinicalAccess(staffRole, {
+			clinicalRole: principal?.clinicalRole ?? null,
+			canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+			isMedicalWorker: principal?.isMedicalWorker,
+		});
 		if (!evalAccess.hasClinicalAccess) {
 			await auditMedicalAccessFromRequest(request, {
 				organizationId,

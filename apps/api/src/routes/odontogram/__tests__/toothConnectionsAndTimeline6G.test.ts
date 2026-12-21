@@ -618,4 +618,130 @@ describe("Odontogram 3.0 H-49: Tooth Connections, Timeline & SQL Filtering (6G)"
 			await app.close();
 		}
 	});
+
+	test("HTTP historyRoutes enforce clinicalRole, canSignMedicalRecords & isMedicalWorker on all 3 history endpoints", async () => {
+		const plainCuratorToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 91),
+				role: "curator",
+				fullName: "Куратор без медквалификации",
+			},
+			secret,
+		);
+		const clinicalCuratorToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 92),
+				role: "curator",
+				clinicalRole: "doctor",
+				fullName: "Куратор-врач",
+			},
+			secret,
+		);
+		const signingCuratorToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 93),
+				role: "curator",
+				canSignMedicalRecords: true,
+				fullName: "Куратор с правом подписи ЭМК",
+			},
+			secret,
+		);
+		const nonMedicalOwnerToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 94),
+				role: "owner",
+				isMedicalWorker: false,
+				fullName: "Владелец-инвестор",
+			},
+			secret,
+		);
+		const soloOwnerToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 95),
+				role: "owner",
+				fullName: "Соло-врач владелец",
+			},
+			secret,
+		);
+		const assistantToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 96),
+				role: "assistant",
+				fullName: "Ассистент стоматолога",
+			},
+			secret,
+		);
+		const receptionistToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 97),
+				role: "receptionist",
+				fullName: "Администратор ресепшена",
+			},
+			secret,
+		);
+		const accountantToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: fixtureUuid(FIXTURE, 98),
+				role: "accountant",
+				fullName: "Бухгалтер клиники",
+			},
+			secret,
+		);
+
+		const endpoints = [
+			`/api/patients/${PATIENT_ID}/tooth-states/16/history`,
+			`/api/patients/${PATIENT_ID}/tooth-states/history`,
+			`/api/odontogram/tooth-history/${PATIENT_ID}/16`,
+		];
+
+		const app = createTenantTestApp();
+		await registerOdontogramRoutes(app);
+		await app.ready();
+
+		try {
+			for (const url of endpoints) {
+				const deniedCases = [
+					["marketer", marketerToken],
+					["plain curator", plainCuratorToken],
+					["non-medical owner", nonMedicalOwnerToken],
+					["receptionist", receptionistToken],
+					["accountant", accountantToken],
+				] as const;
+				for (const [label, token] of deniedCases) {
+					const res = await app.inject({
+						method: "GET",
+						url,
+						headers: { "x-dente-clinic-token": clinicToken, "x-dente-staff-token": token },
+					});
+					assert.equal(res.statusCode, 403, `${label} must get 403 on ${url}`);
+				}
+
+				const allowedCases = [
+					["clinicalRole=doctor curator", clinicalCuratorToken],
+					["canSignMedicalRecords curator", signingCuratorToken],
+					["solo owner", soloOwnerToken],
+					["assistant", assistantToken],
+					["doctor", doctorToken],
+				] as const;
+				for (const [label, token] of allowedCases) {
+					const res = await app.inject({
+						method: "GET",
+						url,
+						headers: { "x-dente-clinic-token": clinicToken, "x-dente-staff-token": token },
+					});
+					assert.equal(res.statusCode, 200, `${label} must get 200 on ${url}`);
+				}
+			}
+		} finally {
+			await app.close();
+		}
+	});
 });

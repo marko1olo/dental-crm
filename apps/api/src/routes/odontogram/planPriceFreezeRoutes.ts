@@ -102,7 +102,11 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 			idempotency: "optional_header",
 			handler: async ({ principal, organizationId, tx, request, reply }) => {
 				const staffRole = resolveStaffRole(principal?.role, request);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -181,7 +185,11 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 			authOptions: PRICE_FREEZE_AUTH,
 			handler: async ({ principal, organizationId, tx, request, reply }) => {
 				const staffRole = resolveStaffRole(principal?.role, request);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -244,7 +252,11 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 			idempotency: "optional_header",
 			handler: async ({ principal, organizationId, tx, request, reply }) => {
 				const staffRole = resolveStaffRole(principal?.role, request);
-				const evalAccess = evaluateClinicalAccess(staffRole);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",

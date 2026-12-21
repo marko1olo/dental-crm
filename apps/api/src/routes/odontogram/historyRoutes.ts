@@ -178,7 +178,11 @@ export function registerHistoryRoutes(app: FastifyInstance) {
 		authOptions: ODONTOGRAM_HISTORY_AUTH,
 		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			const staffRole = principal?.role ?? request.user?.role ?? null;
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 			if (!evalAccess.hasClinicalAccess) {
 				reply.code(403);
 				return {
@@ -247,7 +251,11 @@ export function registerHistoryRoutes(app: FastifyInstance) {
 		authOptions: ODONTOGRAM_HISTORY_AUTH,
 		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			const staffRole = principal?.role ?? request.user?.role ?? null;
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 			if (!evalAccess.hasClinicalAccess) {
 				reply.code(403);
 				return {
@@ -314,7 +322,11 @@ export function registerHistoryRoutes(app: FastifyInstance) {
 		querySchema: toothHistoryQuerySchema,
 		handler: async ({ principal, organizationId, tx, query, request, reply }) => {
 			const staffRole = principal?.role ?? request.user?.role ?? null;
-			const evalAccess = evaluateClinicalAccess(staffRole);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 			if (!evalAccess.hasClinicalAccess) {
 				reply.code(403);
 				return {
@@ -384,6 +396,7 @@ export function registerHistoryRoutes(app: FastifyInstance) {
 			const evalAccess = evaluateClinicalAccess(staffRole, {
 				clinicalRole: principal?.clinicalRole ?? null,
 				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
 			});
 			if (!evalAccess.hasClinicalAccess) {
 				reply.code(403);
