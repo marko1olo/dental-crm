@@ -21,6 +21,23 @@ const UPDATE_FLAG_FILE_NAME = "update-in-progress.flag";
 const UPDATE_RECOVERY_REPORT_FILE_NAME = "update-recovery-report.json";
 const POST_UPDATE_HEALTH_TIMEOUT_MS = 60_000;
 
+async function pathExistsAsync(targetPath) {
+	if (!targetPath) return false;
+	try {
+		await fs.promises.access(targetPath);
+		return true;
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code && code !== "ENOENT" && code !== "ENOTDIR") {
+			logger.debug("pathExistsAsync check failed", {
+				targetPath,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+		return false;
+	}
+}
+
 function writeJsonAtomically(filePath, data) {
 	writeJsonDurableSync(filePath, data);
 }
@@ -188,8 +205,8 @@ async function checkForDesktopUpdates(app, options = {}) {
 	}
 }
 
-function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion) {
-	if (!pgDataDir || !fs.existsSync(path.join(pgDataDir, "PG_VERSION"))) {
+async function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion) {
+	if (!pgDataDir || !(await pathExistsAsync(path.join(pgDataDir, "PG_VERSION")))) {
 		return null;
 	}
 	const safeVer = String(targetVersion || "next").replace(/[^a-zA-Z0-9._-]/g, "-");
@@ -198,45 +215,76 @@ function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion) {
 		? path.join(path.resolve(userDataDir), "backups", "pre-update")
 		: path.dirname(path.resolve(pgDataDir));
 	const snapshotDir = path.join(baseDir, `pgdata-before-v${safeVer}-${stamp}`);
-	fs.mkdirSync(path.dirname(snapshotDir), { recursive: true });
-	fs.cpSync(pgDataDir, snapshotDir, { recursive: true, force: true });
-	return snapshotDir;
+	await fs.promises.mkdir(path.dirname(snapshotDir), { recursive: true });
+	try {
+		await fs.promises.cp(pgDataDir, snapshotDir, { recursive: true, force: true });
+		return snapshotDir;
+	} catch (err) {
+		try {
+			await fs.promises.rm(snapshotDir, { recursive: true, force: true });
+		} catch (cleanupErr) {
+			logger.warn("Failed to remove incomplete cold PGDATA snapshot", {
+				snapshotDir,
+				error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+			});
+		}
+		throw err;
+	}
 }
 
-function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir) {
-	if (!pgDataSnapshotDir || !fs.existsSync(path.join(pgDataSnapshotDir, "PG_VERSION"))) {
+async function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir) {
+	if (!pgDataSnapshotDir || !(await pathExistsAsync(path.join(pgDataSnapshotDir, "PG_VERSION")))) {
 		return { restored: false, reason: "snapshot_missing" };
 	}
 	if (!pgDataDir) {
 		return { restored: false, reason: "pgDataDir_missing" };
 	}
 
+	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+	const stagingDir = `${pgDataDir}.rollback-${stamp}`;
 	let brokenBackupDir = null;
+	let oldRenamed = false;
 	try {
-		if (fs.existsSync(pgDataDir)) {
-			const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+		await fs.promises.mkdir(path.dirname(pgDataDir), { recursive: true });
+		// Stage snapshot into a sibling temp directory FIRST so a mid-copy crash never corrupts live pgDataDir.
+		await fs.promises.cp(pgDataSnapshotDir, stagingDir, { recursive: true, force: true });
+
+		if (await pathExistsAsync(pgDataDir)) {
 			brokenBackupDir = `${pgDataDir}.failed-update-${stamp}`;
-			fs.renameSync(pgDataDir, brokenBackupDir);
+			await fs.promises.rename(pgDataDir, brokenBackupDir);
+			oldRenamed = true;
 		}
-		fs.mkdirSync(path.dirname(pgDataDir), { recursive: true });
-		fs.cpSync(pgDataSnapshotDir, pgDataDir, { recursive: true, force: true });
+		await fs.promises.rename(stagingDir, pgDataDir);
 		return { restored: true, pgDataDir, brokenBackupDir };
 	} catch (err) {
 		const errorMsg = err instanceof Error ? err.message : String(err);
 		logger.error("Failed to restore cold PGDATA snapshot", {
 			pgDataDir,
 			pgDataSnapshotDir,
+			stagingDir,
 			brokenBackupDir,
 			error: errorMsg,
 		});
-		if (brokenBackupDir && fs.existsSync(brokenBackupDir) && !fs.existsSync(pgDataDir)) {
+		if (oldRenamed && brokenBackupDir && (await pathExistsAsync(brokenBackupDir))) {
 			try {
-				fs.renameSync(brokenBackupDir, pgDataDir);
+				if (!(await pathExistsAsync(pgDataDir))) {
+					await fs.promises.rename(brokenBackupDir, pgDataDir);
+				}
 			} catch (revertErr) {
 				logger.error("Failed to revert broken PGDATA backup rename after restore failure", {
 					brokenBackupDir,
 					pgDataDir,
 					error: revertErr instanceof Error ? revertErr.message : String(revertErr),
+				});
+			}
+		}
+		if (await pathExistsAsync(stagingDir)) {
+			try {
+				await fs.promises.rm(stagingDir, { recursive: true, force: true });
+			} catch (cleanupErr) {
+				logger.warn("Failed to remove incomplete PGDATA rollback staging directory", {
+					stagingDir,
+					error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
 				});
 			}
 		}
@@ -287,8 +335,8 @@ async function installDesktopUpdate(options = {}) {
 		await stopFn();
 
 		let pgDataSnapshotDir = null;
-		if (pgDataDir && fs.existsSync(path.join(pgDataDir, "PG_VERSION"))) {
-			pgDataSnapshotDir = createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion);
+		if (pgDataDir && (await pathExistsAsync(path.join(pgDataDir, "PG_VERSION")))) {
+			pgDataSnapshotDir = await createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion);
 		}
 
 		let flagPath = null;
@@ -404,7 +452,7 @@ async function verifyPostUpdateHealthOrRecover(options = {}) {
 		if (typeof options.restoreSnapshot === "function") {
 			snapshotRestore = await options.restoreSnapshot(flagData);
 		} else {
-			snapshotRestore = restoreColdPgDataSnapshot(flagData.pgDataSnapshotDir, flagData.pgDataDir);
+			snapshotRestore = await restoreColdPgDataSnapshot(flagData.pgDataSnapshotDir, flagData.pgDataDir);
 		}
 	} catch (err) {
 		restoreError = err instanceof Error ? err.message : String(err);

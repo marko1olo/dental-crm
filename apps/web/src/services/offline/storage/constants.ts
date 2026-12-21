@@ -1,13 +1,12 @@
 import {
 	calibrateClockSkew,
-	generateUuidV7,
 	getAdjustedNowIso,
 	getAdjustedNowMs,
 	getGlobalClockSkew,
-	isUuidV7,
 	resetGlobalClockSkew,
 	setGlobalClockSkew,
-} from "@dental/shared";
+} from "@dental/shared/sync/crdt";
+import { generateUuidV7, isUuidV7 } from "@dental/shared/sync/hashing";
 import { safeLocalStorageGetItem } from "../../../lib/safeLocalStorage.js";
 
 export {

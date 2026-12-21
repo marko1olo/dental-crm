@@ -1,5 +1,6 @@
 export {
 	clearSyncedOfflineMutations,
+	countPendingOfflineMutations,
 	generateMutationUuid,
 	getOfflineMutationById,
 	getOfflineQueueMetrics,

@@ -1,4 +1,5 @@
-import { generateUuidV7, getAdjustedNowIso } from "@dental/shared";
+import { getAdjustedNowIso } from "@dental/shared/sync/crdt";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 
 /**
  * Генерация UUID v7 (RFC 9562) с миллисекундной упорядоченностью

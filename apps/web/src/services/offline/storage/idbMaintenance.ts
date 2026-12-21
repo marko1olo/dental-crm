@@ -1,4 +1,6 @@
+import { syncMutationEntityKindSchema } from "@dental/shared/sync/types";
 import { logger } from "../../../utils/logger";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import {
 	CLINICAL_CACHE_STORE_NAME,
 	DRAFTS_STORE_NAME,
@@ -34,14 +36,277 @@ import type {
 	CachedActiveSchedule,
 	CachedIcd10Dictionary,
 	CachedOdontogram,
+	CachedOdontogramTooth,
 	CachedPatientCard,
 	CachedPriceList804n,
+	Icd10DictionaryItem,
+	MutationEntityType,
 	OfflineDraft,
-	OfflineMutation,
 	OfflineQueueMetrics,
-	PatientClinicalCacheRecord,
+	PriceList804nItem,
 	StorageEstimateInfo,
 } from "./types";
+
+const LOCAL_MUTATION_ENTITY_TYPES = new Set<MutationEntityType>([
+	"DIARY_043_DRAFT",
+	"ODONTOGRAM_STATUS",
+	"PRESCRIPTION_107_DRAFT",
+	"DOCUMENT_DRAFT",
+	"CASH_RECEIPT_DRAFT",
+	"APPOINTMENT_BOOKING_DRAFT",
+	"TREATMENT_PLAN_DRAFT",
+	"PATIENT_DRAFT",
+	"IMAGING_STUDY_DRAFT",
+	"GENERIC",
+	"odontogram",
+	"treatment_plan",
+	"visit",
+	"patient",
+	"patient_card_043",
+	"payment",
+	"appointment",
+	"pricelist",
+	"pricelist_804n",
+	"service_item",
+	"inventory",
+	"prescription",
+	"icd10",
+	"icd10_dictionary",
+]);
+
+function isMutationEntityTypeValue(value: unknown): value is MutationEntityType {
+	if (typeof value !== "string") return false;
+	for (const allowed of LOCAL_MUTATION_ENTITY_TYPES) {
+		if (value === allowed) return true;
+	}
+	return syncMutationEntityKindSchema.safeParse(value).success;
+}
+
+function toOfflineDraftOrNull(raw: unknown): OfflineDraft<unknown> | null {
+	if (!isPlainRecord(raw)) return null;
+	if (
+		typeof raw.draftKey !== "string" ||
+		!raw.draftKey ||
+		!isMutationEntityTypeValue(raw.entityType) ||
+		typeof raw.entityId !== "string" ||
+		typeof raw.updatedAt !== "string" ||
+		typeof raw.updatedAtMs !== "number" ||
+		typeof raw.version !== "number" ||
+		!("data" in raw)
+	) {
+		return null;
+	}
+	return {
+		draftKey: raw.draftKey,
+		entityType: raw.entityType,
+		entityId: raw.entityId,
+		data: raw.data,
+		updatedAt: raw.updatedAt,
+		updatedAtMs: raw.updatedAtMs,
+		version: raw.version,
+		...(typeof raw.organizationId === "string" ? { organizationId: raw.organizationId } : {}),
+	};
+}
+
+function toCachedScheduleOrNull(raw: unknown): CachedActiveSchedule | null {
+	if (!isPlainRecord(raw)) return null;
+	if (
+		typeof raw.scheduleKey !== "string" ||
+		!raw.scheduleKey ||
+		typeof raw.date !== "string" ||
+		!Array.isArray(raw.appointments) ||
+		typeof raw.cachedAt !== "string" ||
+		typeof raw.cachedAtMs !== "number"
+	) {
+		return null;
+	}
+	return {
+		scheduleKey: raw.scheduleKey,
+		date: raw.date,
+		appointments: raw.appointments.filter(isPlainRecord),
+		cachedAt: raw.cachedAt,
+		cachedAtMs: raw.cachedAtMs,
+		...(typeof raw.organizationId === "string" ? { organizationId: raw.organizationId } : {}),
+	};
+}
+
+function toPriceListItemOrNull(raw: unknown): PriceList804nItem | null {
+	if (!isPlainRecord(raw)) return null;
+	if (
+		typeof raw.code804n !== "string" ||
+		typeof raw.name !== "string" ||
+		typeof raw.priceRub !== "number" ||
+		typeof raw.priceKopecks !== "number"
+	) {
+		return null;
+	}
+	return {
+		code804n: raw.code804n,
+		name: raw.name,
+		priceRub: raw.priceRub,
+		priceKopecks: raw.priceKopecks,
+		...(typeof raw.category === "string" ? { category: raw.category } : {}),
+		...(typeof raw.unit === "string" ? { unit: raw.unit } : {}),
+		...(typeof raw.isActive === "boolean" ? { isActive: raw.isActive } : {}),
+	};
+}
+
+function toCachedPriceListOrNull(raw: unknown): CachedPriceList804n | null {
+	if (!isPlainRecord(raw)) return null;
+	if (
+		typeof raw.catalogKey !== "string" ||
+		!raw.catalogKey ||
+		!Array.isArray(raw.items) ||
+		typeof raw.cachedAt !== "string" ||
+		typeof raw.cachedAtMs !== "number"
+	) {
+		return null;
+	}
+	const items: PriceList804nItem[] = [];
+	for (const entry of raw.items) {
+		const item = toPriceListItemOrNull(entry);
+		if (item) items.push(item);
+	}
+	return {
+		catalogKey: raw.catalogKey,
+		items,
+		cachedAt: raw.cachedAt,
+		cachedAtMs: raw.cachedAtMs,
+		...(typeof raw.organizationId === "string" ? { organizationId: raw.organizationId } : {}),
+		...(typeof raw.version === "string" ? { version: raw.version } : {}),
+	};
+}
+
+function toIcd10ItemOrNull(raw: unknown): Icd10DictionaryItem | null {
+	if (!isPlainRecord(raw) || typeof raw.code !== "string" || typeof raw.name !== "string") {
+		return null;
+	}
+	return {
+		code: raw.code,
+		name: raw.name,
+		...(typeof raw.category === "string" ? { category: raw.category } : {}),
+		...(typeof raw.class === "string" ? { class: raw.class } : {}),
+	};
+}
+
+function toCachedIcd10OrNull(raw: unknown): CachedIcd10Dictionary | null {
+	if (!isPlainRecord(raw)) return null;
+	if (
+		typeof raw.dictionaryKey !== "string" ||
+		!raw.dictionaryKey ||
+		!Array.isArray(raw.items) ||
+		typeof raw.cachedAt !== "string" ||
+		typeof raw.cachedAtMs !== "number"
+	) {
+		return null;
+	}
+	const items: Icd10DictionaryItem[] = [];
+	for (const entry of raw.items) {
+		const item = toIcd10ItemOrNull(entry);
+		if (item) items.push(item);
+	}
+	return {
+		dictionaryKey: raw.dictionaryKey,
+		items,
+		cachedAt: raw.cachedAt,
+		cachedAtMs: raw.cachedAtMs,
+	};
+}
+
+function toCachedPatientCardOrNull(raw: unknown): CachedPatientCard | null {
+	if (!isPlainRecord(raw)) return null;
+	if (
+		typeof raw.patientId !== "string" ||
+		!raw.patientId ||
+		!isPlainRecord(raw.personalInfo) ||
+		typeof raw.personalInfo.fullName !== "string" ||
+		typeof raw.cachedAt !== "string" ||
+		typeof raw.cachedAtMs !== "number"
+	) {
+		return null;
+	}
+	const info = raw.personalInfo;
+	const personalInfo: CachedPatientCard["personalInfo"] = {
+		fullName: info.fullName,
+		...(typeof info.birthDate === "string" ? { birthDate: info.birthDate } : {}),
+		...(typeof info.phone === "string" ? { phone: info.phone } : {}),
+		...(typeof info.passport === "string" ? { passport: info.passport } : {}),
+		...(typeof info.snils === "string" ? { snils: info.snils } : {}),
+		...(typeof info.policyOms === "string" ? { policyOms: info.policyOms } : {}),
+		...(typeof info.gender === "string" ? { gender: info.gender } : {}),
+		...(typeof info.email === "string" ? { email: info.email } : {}),
+	};
+	let card043: CachedPatientCard["card043"];
+	if (isPlainRecord(raw.card043)) {
+		const c = raw.card043;
+		const allergies = Array.isArray(c.allergies)
+			? c.allergies.filter((item): item is string => typeof item === "string")
+			: undefined;
+		const visits = Array.isArray(c.visits) ? c.visits.filter(isPlainRecord) : undefined;
+		card043 = {
+			...(typeof c.anamnesis === "string" ? { anamnesis: c.anamnesis } : {}),
+			...(typeof c.complaints === "string" ? { complaints: c.complaints } : {}),
+			...(typeof c.pastDiseases === "string" ? { pastDiseases: c.pastDiseases } : {}),
+			...(allergies !== undefined ? { allergies } : {}),
+			...(typeof c.diagnosisIcd10 === "string" ? { diagnosisIcd10: c.diagnosisIcd10 } : {}),
+			...(typeof c.treatmentPlan === "string" ? { treatmentPlan: c.treatmentPlan } : {}),
+			...(visits !== undefined ? { visits } : {}),
+		};
+	}
+	return {
+		patientId: raw.patientId,
+		personalInfo,
+		cachedAt: raw.cachedAt,
+		cachedAtMs: raw.cachedAtMs,
+		...(typeof raw.organizationId === "string" ? { organizationId: raw.organizationId } : {}),
+		...(card043 !== undefined ? { card043 } : {}),
+		...(isPlainRecord(raw.odontogram) ? { odontogram: raw.odontogram } : {}),
+	};
+}
+
+function toCachedOdontogramToothOrNull(raw: unknown): CachedOdontogramTooth | null {
+	if (!isPlainRecord(raw)) return null;
+	if (typeof raw.toothNumber !== "number" || typeof raw.statusCode !== "string") {
+		return null;
+	}
+	const surfaces = Array.isArray(raw.surfaces)
+		? raw.surfaces.filter((item): item is string => typeof item === "string")
+		: undefined;
+	return {
+		toothNumber: raw.toothNumber,
+		statusCode: raw.statusCode,
+		...(surfaces !== undefined ? { surfaces } : {}),
+		...(typeof raw.mobility === "number" ? { mobility: raw.mobility } : {}),
+		...(typeof raw.notes === "string" ? { notes: raw.notes } : {}),
+		...(typeof raw.updatedAt === "string" ? { updatedAt: raw.updatedAt } : {}),
+	};
+}
+
+function toCachedOdontogramOrNull(raw: unknown): CachedOdontogram | null {
+	if (!isPlainRecord(raw)) return null;
+	if (
+		typeof raw.patientId !== "string" ||
+		!raw.patientId ||
+		!Array.isArray(raw.teeth) ||
+		typeof raw.cachedAt !== "string" ||
+		typeof raw.cachedAtMs !== "number"
+	) {
+		return null;
+	}
+	const teeth: CachedOdontogramTooth[] = [];
+	for (const entry of raw.teeth) {
+		const tooth = toCachedOdontogramToothOrNull(entry);
+		if (tooth) teeth.push(tooth);
+	}
+	return {
+		patientId: raw.patientId,
+		teeth,
+		cachedAt: raw.cachedAt,
+		cachedAtMs: raw.cachedAtMs,
+		...(typeof raw.organizationId === "string" ? { organizationId: raw.organizationId } : {}),
+		...(typeof raw.adultMode === "boolean" ? { adultMode: raw.adultMode } : {}),
+	};
+}
 
 /**
  * Получение метрик очереди мутаций и черновиков
@@ -67,8 +332,9 @@ export async function getOfflineQueueMetrics(): Promise<OfflineQueueMetrics> {
 				const draftCountReq = draftStore.count();
 
 				mutReq.onsuccess = () => {
-					const mutations = (mutReq.result as OfflineMutation[]) || [];
+					const mutations: unknown[] = Array.isArray(mutReq.result) ? mutReq.result : [];
 					for (const m of mutations) {
+						if (!isPlainRecord(m)) continue;
 						if (m.status === "pending") pendingCount++;
 						else if (m.status === "syncing") syncingCount++;
 						else if (m.status === "failed") failedCount++;
@@ -194,12 +460,21 @@ export async function purgeSyncedDraftsAndOldCache(): Promise<{
 				const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 				const allCacheReq = cacheStore.getAll();
 				allCacheReq.onsuccess = () => {
-					const entries = (allCacheReq.result || []) as Array<
-						Partial<PatientClinicalCacheRecord> & { key?: string; cachedAt?: number }
-					>;
+					const entries: unknown[] = Array.isArray(allCacheReq.result) ? allCacheReq.result : [];
 					for (const entry of entries) {
-						const key = entry.cacheKey ?? entry.key;
-						const cachedTime = entry.cachedAtMs ?? entry.cachedAt;
+						if (!isPlainRecord(entry)) continue;
+						const key =
+							typeof entry.cacheKey === "string"
+								? entry.cacheKey
+								: typeof entry.key === "string"
+									? entry.key
+									: undefined;
+						const cachedTime =
+							typeof entry.cachedAtMs === "number"
+								? entry.cachedAtMs
+								: typeof entry.cachedAt === "number"
+									? entry.cachedAt
+									: undefined;
 						if (key && cachedTime && cachedTime < sevenDaysAgo) {
 							cacheStore.delete(key);
 							removeLocalStorageClinicalCache(key);
@@ -247,13 +522,14 @@ export function prewarmOfflineCachesToRam(): Promise<void> {
 					const tx = db.transaction(DRAFTS_STORE_NAME, "readonly");
 					const store = tx.objectStore(DRAFTS_STORE_NAME);
 					const req = store.getAll();
-					const drafts = await new Promise<OfflineDraft<unknown>[]>((resolve, reject) => {
-						req.onsuccess = () => resolve((req.result as OfflineDraft<unknown>[]) || []);
+					const drafts = await new Promise<unknown[]>((resolve, reject) => {
+						req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
 						req.onerror = () => reject(req.error);
 					});
 					let draftCount = 0;
-					for (const draft of drafts) {
-						if (draft && draft.draftKey && !inMemoryDraftsMap.has(draft.draftKey)) {
+					for (const rawDraft of drafts) {
+						const draft = toOfflineDraftOrNull(rawDraft);
+						if (draft && !inMemoryDraftsMap.has(draft.draftKey)) {
 							setBoundedInMemoryMap(inMemoryDraftsMap, draft.draftKey, draft);
 						}
 						if (++draftCount % 40 === 0) await yieldToMainThread();
@@ -270,13 +546,14 @@ export function prewarmOfflineCachesToRam(): Promise<void> {
 					const tx = db.transaction(SCHEDULES_CACHE_STORE_NAME, "readonly");
 					const store = tx.objectStore(SCHEDULES_CACHE_STORE_NAME);
 					const req = store.getAll();
-					const schedules = await new Promise<CachedActiveSchedule[]>((resolve, reject) => {
-						req.onsuccess = () => resolve((req.result as CachedActiveSchedule[]) || []);
+					const schedules = await new Promise<unknown[]>((resolve, reject) => {
+						req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
 						req.onerror = () => reject(req.error);
 					});
 					let schedCount = 0;
-					for (const sched of schedules) {
-						if (sched && sched.scheduleKey && !inMemorySchedulesMap.has(sched.scheduleKey)) {
+					for (const rawSched of schedules) {
+						const sched = toCachedScheduleOrNull(rawSched);
+						if (sched && !inMemorySchedulesMap.has(sched.scheduleKey)) {
 							setBoundedInMemoryMap(inMemorySchedulesMap, sched.scheduleKey, sched);
 						}
 						if (++schedCount % 40 === 0) await yieldToMainThread();
@@ -293,13 +570,14 @@ export function prewarmOfflineCachesToRam(): Promise<void> {
 					const tx = db.transaction(PRICELIST_CACHE_STORE_NAME, "readonly");
 					const store = tx.objectStore(PRICELIST_CACHE_STORE_NAME);
 					const req = store.getAll();
-					const priceLists = await new Promise<CachedPriceList804n[]>((resolve, reject) => {
-						req.onsuccess = () => resolve((req.result as CachedPriceList804n[]) || []);
+					const priceLists = await new Promise<unknown[]>((resolve, reject) => {
+						req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
 						req.onerror = () => reject(req.error);
 					});
 					let plCount = 0;
-					for (const pl of priceLists) {
-						if (pl && pl.catalogKey && !inMemoryPriceListsMap.has(pl.catalogKey)) {
+					for (const rawPl of priceLists) {
+						const pl = toCachedPriceListOrNull(rawPl);
+						if (pl && !inMemoryPriceListsMap.has(pl.catalogKey)) {
 							setBoundedInMemoryMap(inMemoryPriceListsMap, pl.catalogKey, pl);
 						}
 						if (++plCount % 40 === 0) await yieldToMainThread();
@@ -316,13 +594,14 @@ export function prewarmOfflineCachesToRam(): Promise<void> {
 					const tx = db.transaction(ICD10_CACHE_STORE_NAME, "readonly");
 					const store = tx.objectStore(ICD10_CACHE_STORE_NAME);
 					const req = store.getAll();
-					const icd10List = await new Promise<CachedIcd10Dictionary[]>((resolve, reject) => {
-						req.onsuccess = () => resolve((req.result as CachedIcd10Dictionary[]) || []);
+					const icd10List = await new Promise<unknown[]>((resolve, reject) => {
+						req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
 						req.onerror = () => reject(req.error);
 					});
 					let icdCount = 0;
-					for (const dict of icd10List) {
-						if (dict && dict.dictionaryKey && !inMemoryIcd10Map.has(dict.dictionaryKey)) {
+					for (const rawDict of icd10List) {
+						const dict = toCachedIcd10OrNull(rawDict);
+						if (dict && !inMemoryIcd10Map.has(dict.dictionaryKey)) {
 							setBoundedInMemoryMap(inMemoryIcd10Map, dict.dictionaryKey, dict);
 						}
 						if (++icdCount % 40 === 0) await yieldToMainThread();
@@ -339,13 +618,14 @@ export function prewarmOfflineCachesToRam(): Promise<void> {
 					const tx = db.transaction(PATIENTS_CACHE_STORE_NAME, "readonly");
 					const store = tx.objectStore(PATIENTS_CACHE_STORE_NAME);
 					const req = store.getAll();
-					const patients = await new Promise<CachedPatientCard[]>((resolve, reject) => {
-						req.onsuccess = () => resolve((req.result as CachedPatientCard[]) || []);
+					const patients = await new Promise<unknown[]>((resolve, reject) => {
+						req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
 						req.onerror = () => reject(req.error);
 					});
 					let ptCount = 0;
-					for (const pt of patients) {
-						if (pt && pt.patientId && !inMemoryPatientsMap.has(pt.patientId)) {
+					for (const rawPt of patients) {
+						const pt = toCachedPatientCardOrNull(rawPt);
+						if (pt && !inMemoryPatientsMap.has(pt.patientId)) {
 							setBoundedInMemoryMap(inMemoryPatientsMap, pt.patientId, pt);
 						}
 						if (++ptCount % 40 === 0) await yieldToMainThread();
@@ -362,13 +642,14 @@ export function prewarmOfflineCachesToRam(): Promise<void> {
 					const tx = db.transaction(ODONTOGRAM_CACHE_STORE_NAME, "readonly");
 					const store = tx.objectStore(ODONTOGRAM_CACHE_STORE_NAME);
 					const req = store.getAll();
-					const odontograms = await new Promise<CachedOdontogram[]>((resolve, reject) => {
-						req.onsuccess = () => resolve((req.result as CachedOdontogram[]) || []);
+					const odontograms = await new Promise<unknown[]>((resolve, reject) => {
+						req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
 						req.onerror = () => reject(req.error);
 					});
 					let odCount = 0;
-					for (const od of odontograms) {
-						if (od && od.patientId && !inMemoryOdontogramsMap.has(od.patientId)) {
+					for (const rawOd of odontograms) {
+						const od = toCachedOdontogramOrNull(rawOd);
+						if (od && !inMemoryOdontogramsMap.has(od.patientId)) {
 							setBoundedInMemoryMap(inMemoryOdontogramsMap, od.patientId, od);
 						}
 						if (++odCount % 40 === 0) await yieldToMainThread();

@@ -1,11 +1,15 @@
 import {
-	DENTE_OUTBOX_CLIENT_APP_VERSION,
-	computePayloadHash,
-	createCompositeIdempotencyKey,
 	getAdjustedNowIso,
 	getAdjustedNowMs,
+} from "@dental/shared/sync/crdt";
+import {
+	computePayloadHash,
+	createCompositeIdempotencyKey,
+} from "@dental/shared/sync/hashing";
+import {
+	DENTE_OUTBOX_CLIENT_APP_VERSION,
 	getCurrentOutboxSchemaVersion,
-} from "@dental/shared";
+} from "@dental/shared/sync/outboxEnvelope";
 import { generateMutationUuid } from "./idbQueueSchema";
 import type { EnqueueMutationInput, OfflineMutation } from "./types";
 

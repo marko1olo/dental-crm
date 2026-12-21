@@ -314,7 +314,7 @@ test("updater rollback persists recovery report when restore or restart throws, 
 	const tmpDir = makeTmpDir("dente-upd-hardening-");
 	try {
 		// 1. restoreColdPgDataSnapshot missing snapshot returns structured failure
-		const missing = updater.restoreColdPgDataSnapshot(path.join(tmpDir, "no-snap"), path.join(tmpDir, "pgdata"));
+		const missing = await updater.restoreColdPgDataSnapshot(path.join(tmpDir, "no-snap"), path.join(tmpDir, "pgdata"));
 		assert.equal(missing.restored, false);
 		assert.equal(missing.reason, "snapshot_missing");
 

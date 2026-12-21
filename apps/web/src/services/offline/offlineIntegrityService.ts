@@ -11,6 +11,7 @@
 
 import { computePayloadHash } from "@dental/shared";
 import { logger } from "../../utils/logger";
+import { isPlainRecord } from "../../utils/typeGuards";
 import {
 	CLINICAL_CACHE_STORE_NAME,
 	DRAFTS_STORE_NAME,
@@ -24,18 +25,8 @@ import {
 	flushBatchedStoreWrites,
 	getStorageEstimate,
 	isIndexedDbAvailable,
-	openOfflineOutboxDb,
 	withIdbTransactionRetry,
 } from "./offlineStorage";
-import type {
-	CachedActiveSchedule,
-	CachedIcd10Dictionary,
-	CachedOdontogram,
-	CachedPatientCard,
-	CachedPriceList804n,
-	OfflineDraft,
-	OfflineMutation,
-} from "./types";
 
 export interface IntegrityIssue {
 	storeName: string;
@@ -142,29 +133,44 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const mutStore = tx.objectStore(MUTATIONS_STORE_NAME);
 					const mutReq = mutStore.getAll();
 					mutReq.onsuccess = () => {
-						const mutations = (mutReq.result as OfflineMutation[]) || [];
+						const mutations: unknown[] = Array.isArray(mutReq.result) ? mutReq.result : [];
 						mutationsCount = mutations.length;
 
-						for (const mutation of mutations) {
+						for (const rawMutation of mutations) {
 							totalChecked++;
+							if (!isPlainRecord(rawMutation)) {
+								corruptedCount++;
+								issues.push({
+									storeName: MUTATIONS_STORE_NAME,
+									itemKey: "unknown",
+									severity: "error",
+									message: "Повреждённая запись мутации (не объект)",
+									autoRepaired: false,
+								});
+								continue;
+							}
+							const mutationId = typeof rawMutation.mutationId === "string" ? rawMutation.mutationId : "";
+							const timestamp = typeof rawMutation.timestamp === "string" ? rawMutation.timestamp : "";
+							const payloadHash = typeof rawMutation.payloadHash === "string" ? rawMutation.payloadHash : "";
+							const entityId = typeof rawMutation.entityId === "string" ? rawMutation.entityId : "";
 							let isCorrupt = false;
 
-							if (!mutation.mutationId || typeof mutation.mutationId !== "string") {
+							if (!mutationId) {
 								isCorrupt = true;
 								issues.push({
 									storeName: MUTATIONS_STORE_NAME,
-									itemKey: mutation.mutationId || "unknown",
+									itemKey: "unknown",
 									severity: "error",
 									message: "Отсутствует корректный mutationId",
 									autoRepaired: false,
 								});
 							}
 
-							if (!mutation.timestamp || isNaN(new Date(mutation.timestamp).getTime())) {
+							if (!timestamp || isNaN(new Date(timestamp).getTime())) {
 								isCorrupt = true;
 								issues.push({
 									storeName: MUTATIONS_STORE_NAME,
-									itemKey: mutation.mutationId,
+									itemKey: mutationId || "unknown",
 									severity: "warning",
 									message: "Некорректная временная метка ISO",
 									autoRepaired: false,
@@ -172,14 +178,14 @@ export async function verifyLocalCacheIntegrity(options?: {
 							}
 
 							// Проверка контрольной суммы payloadHash
-							if (mutation.payload !== undefined && mutation.payloadHash) {
+							if (rawMutation.payload !== undefined && payloadHash) {
 								try {
-									const calcHash = computePayloadHash(mutation.payload);
-									if (calcHash !== mutation.payloadHash) {
+									const calcHash = computePayloadHash(rawMutation.payload);
+									if (calcHash !== payloadHash) {
 										isCorrupt = true;
 										issues.push({
 											storeName: MUTATIONS_STORE_NAME,
-											itemKey: mutation.mutationId,
+											itemKey: mutationId || "unknown",
 											severity: "error",
 											message: "Контрольная сумма полезной нагрузки не совпадает с payloadHash",
 											autoRepaired: false,
@@ -187,7 +193,7 @@ export async function verifyLocalCacheIntegrity(options?: {
 									}
 								} catch (hashErr) {
 									logger.warn(
-										`[OfflineIntegrity] Payload hash check failed for ${mutation.mutationId}`,
+										`[OfflineIntegrity] Payload hash check failed for ${mutationId || "unknown"}`,
 										hashErr,
 									);
 								}
@@ -195,8 +201,8 @@ export async function verifyLocalCacheIntegrity(options?: {
 
 							if (isCorrupt) {
 								corruptedCount++;
-								if (autoRepair && (!mutation.mutationId || !mutation.entityId)) {
-									mutStore.delete(mutation.mutationId);
+								if (autoRepair && (!mutationId || !entityId)) {
+									mutStore.delete(mutationId);
 									repairedCount++;
 									const lastIssue = issues[issues.length - 1];
 									if (lastIssue) lastIssue.autoRepaired = true;
@@ -213,29 +219,41 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const draftStore = tx.objectStore(DRAFTS_STORE_NAME);
 					const draftReq = draftStore.getAll();
 					draftReq.onsuccess = () => {
-						const drafts = (draftReq.result as OfflineDraft[]) || [];
+						const drafts: unknown[] = Array.isArray(draftReq.result) ? draftReq.result : [];
 						draftsCount = drafts.length;
 
-						for (const draft of drafts) {
+						for (const rawDraft of drafts) {
 							totalChecked++;
+							if (!isPlainRecord(rawDraft)) {
+								corruptedCount++;
+								issues.push({
+									storeName: DRAFTS_STORE_NAME,
+									itemKey: "unknown",
+									severity: "error",
+									message: "Повреждённая запись черновика (не объект)",
+									autoRepaired: false,
+								});
+								continue;
+							}
+							const draftKey = typeof rawDraft.draftKey === "string" ? rawDraft.draftKey : "";
 							let isCorrupt = false;
 
-							if (!draft.draftKey || typeof draft.draftKey !== "string") {
+							if (!draftKey) {
 								isCorrupt = true;
 								issues.push({
 									storeName: DRAFTS_STORE_NAME,
-									itemKey: draft.draftKey || "unknown",
+									itemKey: "unknown",
 									severity: "error",
 									message: "Отсутствует draftKey",
 									autoRepaired: false,
 								});
 							}
 
-							if (draft.data === undefined || draft.data === null) {
+							if (rawDraft.data === undefined || rawDraft.data === null) {
 								isCorrupt = true;
 								issues.push({
 									storeName: DRAFTS_STORE_NAME,
-									itemKey: draft.draftKey,
+									itemKey: draftKey || "unknown",
 									severity: "warning",
 									message: "Пустое тело черновика",
 									autoRepaired: false,
@@ -244,8 +262,8 @@ export async function verifyLocalCacheIntegrity(options?: {
 
 							if (isCorrupt) {
 								corruptedCount++;
-								if (autoRepair && !draft.draftKey) {
-									draftStore.delete(draft.draftKey);
+								if (autoRepair && !draftKey) {
+									draftStore.delete(draftKey);
 									repairedCount++;
 									const lastIssue = issues[issues.length - 1];
 									if (lastIssue) lastIssue.autoRepaired = true;
@@ -262,18 +280,21 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const cacheStore = tx.objectStore(CLINICAL_CACHE_STORE_NAME);
 					const cacheReq = cacheStore.getAll();
 					cacheReq.onsuccess = () => {
-						const cacheItems = (cacheReq.result as Array<{ cacheKey?: string }>) || [];
+						const cacheItems: unknown[] = Array.isArray(cacheReq.result) ? cacheReq.result : [];
 						clinicalCacheCount = cacheItems.length;
 
-						for (const item of cacheItems) {
+						for (const rawItem of cacheItems) {
 							totalChecked++;
+							const cacheKey = isPlainRecord(rawItem) && typeof rawItem.cacheKey === "string"
+								? rawItem.cacheKey
+								: "";
 							let isCorrupt = false;
 
-							if (!item.cacheKey || typeof item.cacheKey !== "string") {
+							if (!cacheKey) {
 								isCorrupt = true;
 								issues.push({
 									storeName: CLINICAL_CACHE_STORE_NAME,
-									itemKey: item.cacheKey || "unknown",
+									itemKey: "unknown",
 									severity: "error",
 									message: "Отсутствует cacheKey",
 									autoRepaired: false,
@@ -282,8 +303,8 @@ export async function verifyLocalCacheIntegrity(options?: {
 
 							if (isCorrupt) {
 								corruptedCount++;
-								if (autoRepair && !item.cacheKey) {
-									cacheStore.delete(item.cacheKey ?? "");
+								if (autoRepair && !cacheKey) {
+									cacheStore.delete("");
 									repairedCount++;
 									const lastIssue = issues[issues.length - 1];
 									if (lastIssue) lastIssue.autoRepaired = true;
@@ -300,16 +321,22 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const schedStore = tx.objectStore(SCHEDULES_CACHE_STORE_NAME);
 					const schedReq = schedStore.getAll();
 					schedReq.onsuccess = () => {
-						const schedItems = (schedReq.result as CachedActiveSchedule[]) || [];
+						const schedItems: unknown[] = Array.isArray(schedReq.result) ? schedReq.result : [];
 						schedulesCount = schedItems.length;
 
 						for (const item of schedItems) {
 							totalChecked++;
-							if (!item.scheduleKey || !item.date) {
+							const scheduleKey = isPlainRecord(item) && typeof item.scheduleKey === "string"
+								? item.scheduleKey
+								: "";
+							const date = isPlainRecord(item) && typeof item.date === "string"
+								? item.date
+								: "";
+							if (!scheduleKey || !date) {
 								corruptedCount++;
 								issues.push({
 									storeName: SCHEDULES_CACHE_STORE_NAME,
-									itemKey: item.scheduleKey || "unknown",
+									itemKey: scheduleKey || "unknown",
 									severity: "error",
 									message: "Поврежденная запись расписания (отсутствует scheduleKey/date)",
 									autoRepaired: false,
@@ -326,16 +353,20 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const patStore = tx.objectStore(PATIENTS_CACHE_STORE_NAME);
 					const patReq = patStore.getAll();
 					patReq.onsuccess = () => {
-						const patItems = (patReq.result as CachedPatientCard[]) || [];
+						const patItems: unknown[] = Array.isArray(patReq.result) ? patReq.result : [];
 						patientsCount = patItems.length;
 
 						for (const item of patItems) {
 							totalChecked++;
-							if (!item.patientId || !item.personalInfo) {
+							const patientId = isPlainRecord(item) && typeof item.patientId === "string"
+								? item.patientId
+								: "";
+							const hasPersonalInfo = isPlainRecord(item) && Boolean(item.personalInfo);
+							if (!patientId || !hasPersonalInfo) {
 								corruptedCount++;
 								issues.push({
 									storeName: PATIENTS_CACHE_STORE_NAME,
-									itemKey: item.patientId || "unknown",
+									itemKey: patientId || "unknown",
 									severity: "error",
 									message: "Поврежденная карточка пациента (отсутствует patientId/personalInfo)",
 									autoRepaired: false,
@@ -352,16 +383,20 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const odoStore = tx.objectStore(ODONTOGRAM_CACHE_STORE_NAME);
 					const odoReq = odoStore.getAll();
 					odoReq.onsuccess = () => {
-						const odoItems = (odoReq.result as CachedOdontogram[]) || [];
+						const odoItems: unknown[] = Array.isArray(odoReq.result) ? odoReq.result : [];
 						odontogramsCount = odoItems.length;
 
 						for (const item of odoItems) {
 							totalChecked++;
-							if (!item.patientId || !Array.isArray(item.teeth)) {
+							const patientId = isPlainRecord(item) && typeof item.patientId === "string"
+								? item.patientId
+								: "";
+							const hasTeeth = isPlainRecord(item) && Array.isArray(item.teeth);
+							if (!patientId || !hasTeeth) {
 								corruptedCount++;
 								issues.push({
 									storeName: ODONTOGRAM_CACHE_STORE_NAME,
-									itemKey: item.patientId || "unknown",
+									itemKey: patientId || "unknown",
 									severity: "error",
 									message: "Поврежденная одонтограмма (отсутствует patientId или массив teeth)",
 									autoRepaired: false,
@@ -378,15 +413,19 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const plistStore = tx.objectStore(PRICELIST_CACHE_STORE_NAME);
 					const plistReq = plistStore.getAll();
 					plistReq.onsuccess = () => {
-						const plistItems = (plistReq.result as CachedPriceList804n[]) || [];
+						const plistItems: unknown[] = Array.isArray(plistReq.result) ? plistReq.result : [];
 						pricelistsCount = plistItems.length;
 						for (const item of plistItems) {
 							totalChecked++;
-							if (!item.catalogKey || !Array.isArray(item.items)) {
+							const catalogKey = isPlainRecord(item) && typeof item.catalogKey === "string"
+								? item.catalogKey
+								: "";
+							const hasItems = isPlainRecord(item) && Array.isArray(item.items);
+							if (!catalogKey || !hasItems) {
 								corruptedCount++;
 								issues.push({
 									storeName: PRICELIST_CACHE_STORE_NAME,
-									itemKey: item.catalogKey || "unknown",
+									itemKey: catalogKey || "unknown",
 									severity: "error",
 									message: "Поврежденный кэш прайс-листа",
 									autoRepaired: false,
@@ -403,15 +442,19 @@ export async function verifyLocalCacheIntegrity(options?: {
 					const icdStore = tx.objectStore(ICD10_CACHE_STORE_NAME);
 					const icdReq = icdStore.getAll();
 					icdReq.onsuccess = () => {
-						const icdItems = (icdReq.result as CachedIcd10Dictionary[]) || [];
+						const icdItems: unknown[] = Array.isArray(icdReq.result) ? icdReq.result : [];
 						icd10Count = icdItems.length;
 						for (const item of icdItems) {
 							totalChecked++;
-							if (!item.dictionaryKey || !Array.isArray(item.items)) {
+							const dictionaryKey = isPlainRecord(item) && typeof item.dictionaryKey === "string"
+								? item.dictionaryKey
+								: "";
+							const hasItems = isPlainRecord(item) && Array.isArray(item.items);
+							if (!dictionaryKey || !hasItems) {
 								corruptedCount++;
 								issues.push({
 									storeName: ICD10_CACHE_STORE_NAME,
-									itemKey: item.dictionaryKey || "unknown",
+									itemKey: dictionaryKey || "unknown",
 									severity: "error",
 									message: "Поврежденный кэш МКБ-10",
 									autoRepaired: false,

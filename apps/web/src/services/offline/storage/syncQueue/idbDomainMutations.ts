@@ -1,4 +1,4 @@
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared/money";
 import { enqueueOfflineMutation } from "./idbBatchOperations";
 import type {
 	AppointmentMutationInput,

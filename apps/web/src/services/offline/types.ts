@@ -16,7 +16,7 @@ import type {
 	SyncMutationAction,
 	SyncMutationEntityKind,
 	SyncMutationStatus,
-} from "@dental/shared";
+} from "@dental/shared/sync/types";
 
 export type MutationEntityType =
 	| "DIARY_043_DRAFT"

@@ -65,8 +65,15 @@ const {
 	getVaultStatus,
 	restoreClinicEncryptionKeyFromRecovery,
 } = require("./desktopSecretVault.cjs");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs");
+
+const logger = createDesktopLogger("IpcHandlers");
+const MAX_SUPPORT_BUNDLE_INLINE_BYTES = 2 * 1024 * 1024;
 const { collectRuntimeGraphicsDiagnostics } = require("./diagnostics/graphicsDiagnostics.cjs");
 const {
 	ElectronResourceLeaseArbitrator,
@@ -522,6 +529,25 @@ function registerIpcHandlers({
 		ipcSchemas["dente:build-support-bundle"],
 		async (params) => {
 		const buf = await buildAnonymizedSupportBundleBuffer(params || {});
+		if (buf.length > MAX_SUPPORT_BUNDLE_INLINE_BYTES) {
+			const tempFilePath = path.join(
+				os.tmpdir(),
+				`dente-diag-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.zip`,
+			);
+			await fs.promises.writeFile(tempFilePath, buf, { mode: 0o600 });
+			logger.warn("Support bundle exceeded inline IPC limit; spilled to temp file", {
+				sizeBytes: buf.length,
+				maxInlineBytes: MAX_SUPPORT_BUNDLE_INLINE_BYTES,
+				filePath: tempFilePath,
+			});
+			return {
+				zipBase64: "",
+				filePath: tempFilePath,
+				sizeBytes: buf.length,
+				truncated: true,
+				filename: "dente-diag.zip",
+			};
+		}
 		return {
 			zipBase64: buf.toString("base64"),
 			sizeBytes: buf.length,
@@ -684,5 +710,6 @@ function registerIpcHandlers({
 }
 
 module.exports = {
+	MAX_SUPPORT_BUNDLE_INLINE_BYTES,
 	registerIpcHandlers,
 };

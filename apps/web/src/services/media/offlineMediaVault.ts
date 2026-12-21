@@ -8,7 +8,7 @@
  * - Отказоустойчивость и работа без подключения к сети
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import {
 	MEDIA_BLOBS_STORE_NAME,
 	MEDIA_ITEMS_STORE_NAME,

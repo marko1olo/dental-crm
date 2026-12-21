@@ -6,58 +6,94 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync, spawn } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const { pipeline } = require("node:stream/promises");
+const { promisify } = require("node:util");
 const yauzl = require("yauzl");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const ctScanner = require("./ctDownloadsScanner.cjs");
 const { isBlockedExecutableName, validateEntryInsideRoot } = require("./pathGuard.cjs");
 
+const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("CtViewerBridge");
 const cbctPopoutWindows = new Map();
 const MAX_EXTERNAL_ZIP_ENTRY_BYTES = 128 * 1024 * 1024;
 const MAX_EXTERNAL_ZIP_TOTAL_BYTES = 1024 * 1024 * 1024;
+const DCM_ASSOC_TIMEOUT_MS = 500;
+const DCM_ASSOC_MAX_BUFFER_BYTES = 64 * 1024;
 
-function getWindowsDcmAssociation() {
-	if (process.platform !== "win32") return null;
+async function pathExistsAsync(targetPath) {
+	if (!targetPath) return false;
 	try {
-		const assocOutput = execFileSync("cmd.exe", ["/d", "/c", "assoc", ".dcm"], {
-			encoding: "utf8",
-			timeout: 300,
-			windowsHide: true,
-			stdio: ["pipe", "pipe", "ignore"],
-		}).trim();
+		await fs.promises.access(targetPath);
+		return true;
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code && code !== "ENOENT" && code !== "ENOTDIR") {
+			logger.debug("pathExistsAsync check failed", {
+				targetPath,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+		return false;
+	}
+}
+
+async function getWindowsDcmAssociation(deps = {}) {
+	const platform = deps.platform || process.platform;
+	if (platform !== "win32") return null;
+	const runExec = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+	const checkExists = typeof deps.pathExistsFn === "function" ? deps.pathExistsFn : pathExistsAsync;
+	const execOpts = {
+		encoding: "utf8",
+		timeout: Number.isFinite(deps.timeoutMs) ? Math.max(50, deps.timeoutMs) : DCM_ASSOC_TIMEOUT_MS,
+		maxBuffer: DCM_ASSOC_MAX_BUFFER_BYTES,
+		windowsHide: true,
+		...(deps.signal ? { signal: deps.signal } : {}),
+	};
+	try {
+		const assocRes = await runExec("cmd.exe", ["/d", "/c", "assoc", ".dcm"], execOpts);
+		const assocOutput = String(assocRes?.stdout ?? "").trim();
 		const fileType = assocOutput.split("=")[1]?.trim();
 		if (fileType && /^[A-Za-z0-9._-]+$/.test(fileType)) {
-			const ftypeOutput = execFileSync("cmd.exe", ["/d", "/c", "ftype", fileType], {
-				encoding: "utf8",
-				timeout: 300,
-				windowsHide: true,
-				stdio: ["pipe", "pipe", "ignore"],
-			}).trim();
+			const ftypeRes = await runExec("cmd.exe", ["/d", "/c", "ftype", fileType], execOpts);
+			const ftypeOutput = String(ftypeRes?.stdout ?? "").trim();
 			const rawCmd = ftypeOutput.split("=")[1]?.trim();
 			if (rawCmd) {
 				const match = rawCmd.match(/"([^"]+)"|(\S+)/);
 				const exePath = match ? match[1] || match[2] : null;
-				if (exePath && fs.existsSync(exePath)) {
+				if (exePath && (await checkExists(exePath))) {
 					return { exePath, name: path.basename(exePath, ".exe") };
 				}
 			}
 		}
 	} catch (err) {
-		logger.debug("No Windows .dcm association registered", {
-			error: err instanceof Error ? err.message : String(err),
-		});
+		const errObj = err && typeof err === "object" ? err : null;
+		const code = errObj && "code" in errObj ? errObj.code : undefined;
+		const killed = Boolean(errObj && "killed" in errObj && errObj.killed);
+		const msg = err instanceof Error ? err.message : String(err);
+		if (killed || code === "ETIMEDOUT" || code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" || code === "ABORT_ERR") {
+			logger.warn("Windows .dcm association lookup timed out or aborted", { code, killed, error: msg });
+		} else {
+			logger.debug("No Windows .dcm association registered", { code, error: msg });
+		}
 	}
 	return null;
 }
 
-async function detectInstalledCtViewers() {
+async function detectInstalledCtViewers(deps = {}) {
 	const installed = [];
-	const dcmAssociation = getWindowsDcmAssociation();
+	const dcmAssociation = await getWindowsDcmAssociation(deps);
+	const checkExists = typeof deps.pathExistsFn === "function" ? deps.pathExistsFn : pathExistsAsync;
 
 	for (const candidate of ctScanner.KNOWN_CT_VIEWER_CANDIDATES) {
-		const foundPath = candidate.paths.find((p) => fs.existsSync(p)) || null;
+		let foundPath = null;
+		for (const p of candidate.paths) {
+			if (await checkExists(p)) {
+				foundPath = p;
+				break;
+			}
+		}
 		if (foundPath) {
 			const isAssocDefault = Boolean(
 				dcmAssociation && dcmAssociation.exePath.toLowerCase() === foundPath.toLowerCase(),

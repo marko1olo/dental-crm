@@ -1,4 +1,5 @@
 import { logger } from "../../../utils/logger";
+import { parseJsonRecord } from "../../../utils/typeGuards";
 import {
 	parseJsonNonBlocking,
 	safeLocalStorageGetItem,
@@ -35,8 +36,8 @@ export function cleanupChunkedLocalStorage(key: string): void {
 	try {
 		const manifestRaw = safeLocalStorageGetItem(`${CHUNK_MANIFEST_PREFIX}${key}`);
 		if (manifestRaw) {
-			const manifest = JSON.parse(manifestRaw) as { totalChunks?: number };
-			if (manifest && typeof manifest.totalChunks === "number") {
+			const manifest = parseJsonRecord(manifestRaw);
+			if (manifest && typeof manifest.totalChunks === "number" && Number.isInteger(manifest.totalChunks) && manifest.totalChunks >= 0) {
 				for (let i = 0; i < manifest.totalChunks; i++) {
 					safeLocalStorageRemoveItem(`${key}__chk_${i}`);
 				}
@@ -89,8 +90,8 @@ export function getFromLocalStorageSafe(key: string): string | null {
 
 		const manifestRaw = safeLocalStorageGetItem(`${CHUNK_MANIFEST_PREFIX}${key}`);
 		if (manifestRaw) {
-			const manifest = JSON.parse(manifestRaw) as { totalChunks?: number };
-			if (manifest && typeof manifest.totalChunks === "number") {
+			const manifest = parseJsonRecord(manifestRaw);
+			if (manifest && typeof manifest.totalChunks === "number" && Number.isInteger(manifest.totalChunks) && manifest.totalChunks >= 0) {
 				const chunks: string[] = [];
 				for (let i = 0; i < manifest.totalChunks; i++) {
 					const chunk = safeLocalStorageGetItem(`${key}__chk_${i}`);

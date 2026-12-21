@@ -7,10 +7,14 @@
 
 const { PassThrough } = require("node:stream");
 const yazl = require("yazl");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
 
+const logger = createDesktopLogger("SupportBundleBuilder");
 const DEFAULT_BUNDLE_FILENAME = "dente-diag.zip";
 const MAX_LOG_LINES = 500;
 const MAX_LOGS_BYTES = 1_200_000;
+const MAX_JSON_ENTRY_BYTES = 512 * 1024;
+const MAX_SUPPORT_BUNDLE_ZIP_BYTES = 4 * 1024 * 1024;
 
 const PEM_PRIVATE_KEY_RE =
 	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
@@ -91,14 +95,78 @@ function trimAndScrubLogs(rawLogsText) {
 	return buf.subarray(buf.length - MAX_LOGS_BYTES).toString("utf8");
 }
 
-function buildAnonymizedSupportBundleBuffer(payload = {}) {
+function serializeJsonEntryCapped(entryName, value, maxBytes = MAX_JSON_ENTRY_BYTES) {
+	const jsonStr = JSON.stringify(value, null, 2);
+	const byteLen = Buffer.byteLength(jsonStr, "utf8");
+	if (byteLen <= maxBytes) {
+		return Buffer.from(jsonStr, "utf8");
+	}
+	logger.warn("Support bundle JSON entry exceeded size cap; replacing with truncation marker", {
+		entryName,
+		originalBytes: byteLen,
+		maxBytes,
+	});
+	return Buffer.from(
+		JSON.stringify(
+			{
+				truncated: true,
+				entry: entryName,
+				originalBytes: byteLen,
+				maxBytes,
+				reason: "size_limit_exceeded",
+			},
+			null,
+			2,
+		),
+		"utf8",
+	);
+}
+
+function buildAnonymizedSupportBundleBuffer(payload = {}, options = {}) {
+	const maxZipBytes =
+		Number.isFinite(options.maxZipBytes) && options.maxZipBytes > 0
+			? Math.floor(options.maxZipBytes)
+			: MAX_SUPPORT_BUNDLE_ZIP_BYTES;
+	const maxJsonEntryBytes =
+		Number.isFinite(options.maxJsonEntryBytes) && options.maxJsonEntryBytes > 0
+			? Math.floor(options.maxJsonEntryBytes)
+			: MAX_JSON_ENTRY_BYTES;
+
 	return new Promise((resolve, reject) => {
 		const zip = new yazl.ZipFile();
 		const out = new PassThrough();
 		const chunks = [];
-		out.on("data", (c) => chunks.push(c));
-		out.on("error", reject);
-		out.on("end", () => resolve(Buffer.concat(chunks)));
+		let totalBytes = 0;
+		let settled = false;
+
+		const failOnce = (err) => {
+			if (settled) return;
+			settled = true;
+			zip.outputStream.unpipe(out);
+			out.destroy();
+			reject(err);
+		};
+
+		out.on("data", (chunk) => {
+			if (settled) return;
+			totalBytes += chunk.length;
+			if (totalBytes > maxZipBytes) {
+				logger.warn("Support bundle ZIP exceeded byte ceiling; aborting stream", {
+					totalBytes,
+					maxZipBytes,
+				});
+				failOnce(new Error("SUPPORT_BUNDLE_TOO_LARGE"));
+				return;
+			}
+			chunks.push(chunk);
+		});
+		out.on("error", failOnce);
+		out.on("end", () => {
+			if (settled) return;
+			settled = true;
+			resolve(Buffer.concat(chunks));
+		});
+		zip.outputStream.on("error", failOnce);
 		zip.outputStream.pipe(out);
 
 		const generatedAt = new Date().toISOString();
@@ -115,26 +183,26 @@ function buildAnonymizedSupportBundleBuffer(payload = {}) {
 		const sanitizedLogs = trimAndScrubLogs(payload.logsText || "");
 
 		zip.addBuffer(
-			Buffer.from(JSON.stringify(sanitizedSummary, null, 2), "utf8"),
+			serializeJsonEntryCapped("support-summary.json", sanitizedSummary, maxJsonEntryBytes),
 			"support-summary.json",
 		);
 		zip.addBuffer(Buffer.from(sanitizedLogs, "utf8"), "hardware-logs.txt");
 
 		if (payload.systemHealth !== undefined) {
 			zip.addBuffer(
-				Buffer.from(JSON.stringify(scrubSupportValue(payload.systemHealth), null, 2), "utf8"),
+				serializeJsonEntryCapped("system-health.json", scrubSupportValue(payload.systemHealth), maxJsonEntryBytes),
 				"system-health.json",
 			);
 		}
 		if (payload.kktStatus !== undefined) {
 			zip.addBuffer(
-				Buffer.from(JSON.stringify(scrubSupportValue(payload.kktStatus), null, 2), "utf8"),
+				serializeJsonEntryCapped("kkt-status.json", scrubSupportValue(payload.kktStatus), maxJsonEntryBytes),
 				"kkt-status.json",
 			);
 		}
 		if (payload.frictionTelemetry !== undefined) {
 			zip.addBuffer(
-				Buffer.from(JSON.stringify(scrubSupportValue(payload.frictionTelemetry), null, 2), "utf8"),
+				serializeJsonEntryCapped("friction-telemetry.json", scrubSupportValue(payload.frictionTelemetry), maxJsonEntryBytes),
 				"friction-telemetry.json",
 			);
 		}
@@ -146,6 +214,9 @@ function buildAnonymizedSupportBundleBuffer(payload = {}) {
 module.exports = {
 	DEFAULT_BUNDLE_FILENAME,
 	MAX_LOG_LINES,
+	MAX_LOGS_BYTES,
+	MAX_JSON_ENTRY_BYTES,
+	MAX_SUPPORT_BUNDLE_ZIP_BYTES,
 	scrubSupportText,
 	scrubSupportValue,
 	trimAndScrubLogs,

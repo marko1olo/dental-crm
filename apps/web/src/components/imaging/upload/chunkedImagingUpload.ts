@@ -5,9 +5,11 @@
 
 import {
 	completeImagingChunkUploadApi,
+	fetchImagingChunkUploadStatusApi,
 	initImagingChunkUploadApi,
 	uploadImagingChunkPartApi,
 } from "../../../services/imagingApi.js";
+import { HttpResponseError } from "../../../lib/apiResponseHandler.js";
 import { logger } from "../../../utils/logger.js";
 import type { ImagingStudy } from "../types.js";
 
@@ -15,6 +17,9 @@ export const DEFAULT_CHUNK_SIZE_BYTES = 4 * 1024 * 1024;
 const HDD_YIELD_THROTTLE_MS = 25;
 export const MAX_PARALLEL_CHUNKS = 1;
 const MAX_CHUNK_RETRIES = 3;
+const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+const DEFAULT_CHUNK_TIMEOUT_MS = 60_000;
+const SHA256_YIELD_SLICE_BYTES = 1024 * 1024;
 
 const SHA256_K = new Uint32Array([
 	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -137,15 +142,41 @@ class StreamingSha256 {
 export async function computeFileSha256Streaming(
 	file: Blob,
 	chunkSizeBytes: number = DEFAULT_CHUNK_SIZE_BYTES,
+	signal?: AbortSignal | undefined,
 ): Promise<string> {
-	const hasher = new StreamingSha256();
-	if (file.size === 0) {
-		return hasher.digestHex();
+	if (signal?.aborted) {
+		throw new DOMException("Загрузка снимка отменена", "AbortError");
 	}
+	if (file.size === 0) {
+		return new StreamingSha256().digestHex();
+	}
+	if (file.size <= chunkSizeBytes && typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.digest === "function") {
+		const singleBuf = await file.slice(0, file.size).arrayBuffer();
+		if (signal?.aborted) {
+			throw new DOMException("Загрузка снимка отменена", "AbortError");
+		}
+		return await computeSha256Hex(singleBuf);
+	}
+	const hasher = new StreamingSha256();
 	for (let offset = 0; offset < file.size; offset += chunkSizeBytes) {
+		if (signal?.aborted) {
+			throw new DOMException("Загрузка снимка отменена", "AbortError");
+		}
 		const end = Math.min(file.size, offset + chunkSizeBytes);
 		const sliceBuf = await file.slice(offset, end).arrayBuffer();
-		hasher.update(new Uint8Array(sliceBuf));
+		const view = new Uint8Array(sliceBuf);
+		for (let sub = 0; sub < view.byteLength; sub += SHA256_YIELD_SLICE_BYTES) {
+			if (signal?.aborted) {
+				throw new DOMException("Загрузка снимка отменена", "AbortError");
+			}
+			hasher.update(view.subarray(sub, Math.min(view.byteLength, sub + SHA256_YIELD_SLICE_BYTES)));
+			if (sub + SHA256_YIELD_SLICE_BYTES < view.byteLength) {
+				await sleepMs(0);
+			}
+		}
+		if (end < file.size) {
+			await sleepMs(0);
+		}
 	}
 	return hasher.digestHex();
 }
@@ -159,6 +190,10 @@ export interface ChunkedUploadParams {
 	readonly toothCode?: string | null | undefined;
 	readonly region?: string | null | undefined;
 	readonly chunkSizeBytes?: number | undefined;
+	readonly chunkTimeoutMs?: number | undefined;
+	readonly requestTimeoutMs?: number | undefined;
+	readonly retryBaseDelayMs?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
 	readonly onProgress?: ((pct: number) => void) | undefined;
 }
 
@@ -166,16 +201,29 @@ export interface ChunkedUploadResult {
 	success: boolean;
 	study?: ImagingStudy | undefined;
 	error?: string | undefined;
+	aborted?: boolean | undefined;
 }
 
 async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", buffer);
-	const bytes = new Uint8Array(digest);
-	let hex = "";
-	for (let i = 0; i < bytes.length; i++) {
-		hex += (bytes[i] ?? 0).toString(16).padStart(2, "0");
+	if (typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.digest === "function") {
+		const digest = await crypto.subtle.digest("SHA-256", buffer);
+		const bytes = new Uint8Array(digest);
+		let hex = "";
+		for (let i = 0; i < bytes.length; i++) {
+			hex += (bytes[i] ?? 0).toString(16).padStart(2, "0");
+		}
+		return hex;
 	}
-	return hex;
+	// Non-secure LAN HTTP context (e.g. http://192.168.x.x): crypto.subtle is undefined.
+	const hasher = new StreamingSha256();
+	const view = new Uint8Array(buffer);
+	for (let offset = 0; offset < view.byteLength; offset += SHA256_YIELD_SLICE_BYTES) {
+		hasher.update(view.subarray(offset, Math.min(view.byteLength, offset + SHA256_YIELD_SLICE_BYTES)));
+		if (offset + SHA256_YIELD_SLICE_BYTES < view.byteLength) {
+			await sleepMs(0);
+		}
+	}
+	return hasher.digestHex();
 }
 
 function makeUuid(): string {
@@ -184,20 +232,96 @@ function makeUuid(): string {
 		: `chunk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-async function sleepMs(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms));
+async function sleepMs(ms: number, signal?: AbortSignal | undefined): Promise<void> {
+	if (signal?.aborted) return;
+	return new Promise((resolve) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			resolve();
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		if (typeof timer === "object" && "unref" in timer && typeof timer.unref === "function") {
+			timer.unref();
+		}
+		signal?.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
+function createTimedAbortSignal(
+	timeoutMs: number,
+	parentSignal?: AbortSignal | undefined,
+): { signal: AbortSignal; cleanup: () => void; didTimeout: () => boolean } {
+	const controller = new AbortController();
+	let timedOut = false;
+
+	const onParentAbort = () => {
+		controller.abort(parentSignal?.reason ?? new DOMException("Загрузка снимка отменена", "AbortError"));
+	};
+	if (parentSignal?.aborted) {
+		onParentAbort();
+	} else if (parentSignal) {
+		parentSignal.addEventListener("abort", onParentAbort, { once: true });
+	}
+
+	const timer = setTimeout(() => {
+		timedOut = true;
+		controller.abort(new DOMException("Превышено время ожидания передачи данных", "TimeoutError"));
+	}, Math.max(10, timeoutMs));
+	if (typeof timer === "object" && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
+
+	return {
+		signal: controller.signal,
+		didTimeout: () => timedOut,
+		cleanup: () => {
+			clearTimeout(timer);
+			parentSignal?.removeEventListener("abort", onParentAbort);
+		},
+	};
+}
+
+function isNonRetryableUploadError(err: unknown): boolean {
+	if (err instanceof HttpResponseError) {
+		return err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 409 && err.status !== 429;
+	}
+	return false;
 }
 
 export async function uploadImagingScanChunked(params: ChunkedUploadParams): Promise<ChunkedUploadResult> {
 	const chunkSizeBytes = params.chunkSizeBytes || DEFAULT_CHUNK_SIZE_BYTES;
+	const requestTimeoutMs = params.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+	const chunkTimeoutMs = params.chunkTimeoutMs ?? DEFAULT_CHUNK_TIMEOUT_MS;
+	const retryBaseDelayMs = params.retryBaseDelayMs ?? 200;
 	const totalChunks = Math.max(1, Math.ceil(params.file.size / chunkSizeBytes));
+
+	if (params.signal?.aborted) {
+		return { success: false, aborted: true, error: "Загрузка снимка отменена" };
+	}
+
 	params.onProgress?.(2);
 
-	const fileSha256 = await computeFileSha256Streaming(params.file, chunkSizeBytes);
+	let fileSha256: string;
+	try {
+		fileSha256 = await computeFileSha256Streaming(params.file, chunkSizeBytes, params.signal);
+	} catch (hashErr: unknown) {
+		if (params.signal?.aborted) {
+			return { success: false, aborted: true, error: "Загрузка снимка отменена" };
+		}
+		logger.warn("[chunkedImagingUpload] Failed to compute file SHA-256", hashErr);
+		return {
+			success: false,
+			error: hashErr instanceof Error ? hashErr.message : "Ошибка расчёта контрольной суммы файла",
+		};
+	}
 	params.onProgress?.(8);
 
 	let uploadId: string;
 	let uploadedChunks: number[];
+	const initSignalCtx = createTimedAbortSignal(requestTimeoutMs, params.signal);
 	try {
 		const initResult = await initImagingChunkUploadApi(
 			{
@@ -213,42 +337,104 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 				chunkSizeBytes,
 				fileSha256,
 			},
-			{ idempotencyKey: makeUuid() },
+			{ idempotencyKey: makeUuid(), signal: initSignalCtx.signal },
 		);
 		uploadId = initResult.uploadId;
-		uploadedChunks = initResult.uploadedChunks;
+		uploadedChunks = initResult.uploadedChunks.filter(
+			(idx) => Number.isInteger(idx) && idx >= 0 && idx < totalChunks,
+		);
 	} catch (initErr: unknown) {
+		if (params.signal?.aborted) {
+			return { success: false, aborted: true, error: "Загрузка снимка отменена" };
+		}
 		logger.warn("[chunkedImagingUpload] Failed to initialize chunked upload", initErr);
-		return {
-			success: false,
-			error: initErr instanceof Error ? initErr.message : "Ошибка инициализации загрузки",
-		};
+		const msg = initSignalCtx.didTimeout()
+			? "Сервер не ответил вовремя при инициализации загрузки"
+			: initErr instanceof Error
+				? initErr.message
+				: "Ошибка инициализации загрузки";
+		return { success: false, error: msg };
+	} finally {
+		initSignalCtx.cleanup();
 	}
+
 	const completedSet = new Set<number>(uploadedChunks);
 	const pendingIndices: number[] = [];
 	for (let i = 0; i < totalChunks; i++) {
 		if (!completedSet.has(i)) pendingIndices.push(i);
 	}
 
+	if (completedSet.size > 0) {
+		params.onProgress?.(Math.min(92, 10 + Math.round((completedSet.size / totalChunks) * 80)));
+	}
+
+	const refreshCompletedFromServer = async (): Promise<void> => {
+		const statusCtx = createTimedAbortSignal(Math.min(requestTimeoutMs, 10_000), params.signal);
+		try {
+			const status = await fetchImagingChunkUploadStatusApi(uploadId, { signal: statusCtx.signal });
+			for (const idx of status.uploadedChunks) {
+				if (Number.isInteger(idx) && idx >= 0 && idx < totalChunks) {
+					completedSet.add(idx);
+				}
+			}
+		} catch (statusErr: unknown) {
+			logger.debug("[chunkedImagingUpload] Resume status check skipped after chunk error", statusErr);
+		} finally {
+			statusCtx.cleanup();
+		}
+	};
+
 	let cursor = 0;
 	const uploadSingleChunk = async (chunkIndex: number): Promise<void> => {
 		const start = chunkIndex * chunkSizeBytes;
 		const end = Math.min(params.file.size, start + chunkSizeBytes);
+		const expectedBytes = end - start;
 		const sliceBuf = await params.file.slice(start, end).arrayBuffer();
+		if (sliceBuf.byteLength !== expectedBytes) {
+			throw new Error(`Чанк ${chunkIndex + 1}/${totalChunks}: неполное чтение фрагмента с диска (${sliceBuf.byteLength} из ${expectedBytes} байт)`);
+		}
 		const chunkSha = await computeSha256Hex(sliceBuf);
 
 		let lastError = "Сбой передачи фрагмента";
 		for (let attempt = 1; attempt <= MAX_CHUNK_RETRIES; attempt++) {
+			if (params.signal?.aborted) {
+				throw new DOMException("Загрузка снимка отменена", "AbortError");
+			}
+			if (attempt > 1) {
+				await refreshCompletedFromServer();
+				if (completedSet.has(chunkIndex)) {
+					const pct = Math.min(92, 10 + Math.round((completedSet.size / totalChunks) * 80));
+					params.onProgress?.(pct);
+					return;
+				}
+			}
+			const partCtx = createTimedAbortSignal(chunkTimeoutMs, params.signal);
 			try {
-				await uploadImagingChunkPartApi(uploadId, chunkIndex, chunkSha, sliceBuf);
+				await uploadImagingChunkPartApi(uploadId, chunkIndex, chunkSha, sliceBuf, {
+					signal: partCtx.signal,
+				});
 				completedSet.add(chunkIndex);
 				const pct = Math.min(92, 10 + Math.round((completedSet.size / totalChunks) * 80));
 				params.onProgress?.(pct);
 				return;
-			} catch (err) {
-				lastError = err instanceof Error ? err.message : String(err);
+			} catch (err: unknown) {
+				if (params.signal?.aborted) {
+					throw new DOMException("Загрузка снимка отменена", "AbortError");
+				}
+				lastError = partCtx.didTimeout()
+					? `Превышено время ожидания фрагмента (${Math.round(chunkTimeoutMs / 1000)} с)`
+					: err instanceof Error
+						? err.message
+						: String(err);
+				if (isNonRetryableUploadError(err)) {
+					throw new Error(`Чанк ${chunkIndex + 1}/${totalChunks}: ${lastError}`);
+				}
+			} finally {
+				partCtx.cleanup();
 			}
-			await sleepMs(200 * attempt);
+			if (attempt < MAX_CHUNK_RETRIES) {
+				await sleepMs(retryBaseDelayMs * attempt, params.signal);
+			}
 		}
 		throw new Error(`Чанк ${chunkIndex + 1}/${totalChunks}: ${lastError}`);
 	};
@@ -257,28 +443,41 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 		while (cursor < pendingIndices.length) {
 			const idx = pendingIndices[cursor++];
 			if (idx === undefined) break;
+			if (completedSet.has(idx)) continue;
 			await uploadSingleChunk(idx);
-			await sleepMs(HDD_YIELD_THROTTLE_MS);
+			await sleepMs(HDD_YIELD_THROTTLE_MS, params.signal);
 		}
 	});
 
 	try {
 		await Promise.all(workers);
-	} catch (err) {
+	} catch (err: unknown) {
+		if (params.signal?.aborted) {
+			return { success: false, aborted: true, error: "Загрузка снимка отменена" };
+		}
 		return { success: false, error: err instanceof Error ? err.message : String(err) };
 	}
 
+	const completeCtx = createTimedAbortSignal(requestTimeoutMs, params.signal);
 	try {
 		const study = await completeImagingChunkUploadApi(uploadId, {
 			idempotencyKey: makeUuid(),
+			signal: completeCtx.signal,
 		});
 		params.onProgress?.(100);
 		return { success: true, study };
 	} catch (completeErr: unknown) {
+		if (params.signal?.aborted) {
+			return { success: false, aborted: true, error: "Загрузка снимка отменена" };
+		}
 		logger.warn("[chunkedImagingUpload] Failed to finalize chunked upload", completeErr);
-		return {
-			success: false,
-			error: completeErr instanceof Error ? completeErr.message : "Ошибка финализации снимка",
-		};
+		const msg = completeCtx.didTimeout()
+			? "Превышено время ожидания при завершении загрузки снимка"
+			: completeErr instanceof Error
+				? completeErr.message
+				: "Ошибка финализации снимка";
+		return { success: false, error: msg };
+	} finally {
+		completeCtx.cleanup();
 	}
 }

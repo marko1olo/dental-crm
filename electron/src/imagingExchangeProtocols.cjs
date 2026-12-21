@@ -2,13 +2,17 @@
  * DENTE Dental CRM — SLIDA, VDDS-Media & CLI Imaging Exchange Protocols
  */
 
-const { execFileSync, spawn } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
+const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("ImagingExchangeProtocols");
+const CLIPBOARD_EXEC_TIMEOUT_MS = 2000;
+const CLIPBOARD_MAX_BUFFER_BYTES = 64 * 1024;
 
 function encodeCp1251Buffer(text) {
 	const src = String(text ?? "");
@@ -644,10 +648,16 @@ function getVendorCliTemplate(vendor) {
 	return VENDOR_CLI_TEMPLATES[vendor] || VENDOR_CLI_TEMPLATES.generic;
 }
 
-function copyDigoraCommandToClipboard(commandStr, deps = {}) {
+async function copyDigoraCommandToClipboard(commandStr, deps = {}) {
 	if (typeof deps.writeClipboardFn === "function") {
-		deps.writeClipboardFn(commandStr);
-		return { copied: true };
+		try {
+			await deps.writeClipboardFn(commandStr);
+			return { copied: true };
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			logger.warn("Injected clipboard writer failed for Digora command", { error: msg });
+			return { copied: false, code: "CLIPBOARD_FAILED", error: msg };
+		}
 	}
 	try {
 		const electronMod = require("electron");
@@ -660,17 +670,27 @@ function copyDigoraCommandToClipboard(commandStr, deps = {}) {
 			error: err instanceof Error ? err.message : String(err),
 		});
 	}
-	if (process.platform === "win32") {
-		execFileSync(
-			"powershell.exe",
-			["-NoProfile", "-Command", "Set-Clipboard -Value $env:DENTE_DIGORA_CMD"],
-			{
-				timeout: 2000,
-				windowsHide: true,
-				env: { ...process.env, DENTE_DIGORA_CMD: commandStr },
-			},
-		);
-		return { copied: true };
+	const platform = deps.platform || process.platform;
+	if (platform === "win32") {
+		const runExec = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+		try {
+			await runExec(
+				"powershell.exe",
+				["-NoProfile", "-Command", "Set-Clipboard -Value $env:DENTE_DIGORA_CMD"],
+				{
+					timeout: Number.isFinite(deps.timeoutMs) ? Math.max(100, deps.timeoutMs) : CLIPBOARD_EXEC_TIMEOUT_MS,
+					maxBuffer: CLIPBOARD_MAX_BUFFER_BYTES,
+					windowsHide: true,
+					env: { ...process.env, DENTE_DIGORA_CMD: commandStr },
+					...(deps.signal ? { signal: deps.signal } : {}),
+				},
+			);
+			return { copied: true };
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			logger.warn("PowerShell Set-Clipboard failed for Digora command", { error: msg });
+			return { copied: false, code: "CLIPBOARD_FAILED", error: msg };
+		}
 	}
 	return { copied: false };
 }
@@ -778,13 +798,18 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 
 	if (activeVendor === "digora" && (!exePath || !String(exePath).trim())) {
 		const clipboardCommand = generateDigoraClipboardCommand(patientPayload);
-		const clipRes = copyDigoraCommandToClipboard(clipboardCommand, deps);
+		const clipRes = await copyDigoraCommandToClipboard(clipboardCommand, deps);
 		return {
 			success: clipRes.copied,
 			mode: "clipboard",
 			vendor: "digora",
 			clipboardCommand,
-			...(clipRes.copied ? {} : { code: "CLIPBOARD_UNAVAILABLE", error: "Буфер обмена недоступен вне GUI/Windows" }),
+			...(clipRes.copied
+				? {}
+				: {
+						code: clipRes.code || "CLIPBOARD_UNAVAILABLE",
+						error: clipRes.error || "Буфер обмена недоступен вне GUI/Windows",
+					}),
 		};
 	}
 
