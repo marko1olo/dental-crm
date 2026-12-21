@@ -16,6 +16,16 @@ interface PatientSafetyBannerCompactProps {
 export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProps> = ({
 	currentProfile, safetyEvaluation, disabled = false, handleApplyNormAction, onToggleAllergy,
 }) => {
+	const [showAllergyEditor, setShowAllergyEditor] = React.useState(false);
+	const hasAnyAllergyOrFlag = Boolean(
+		currentProfile.hasPenicillinAllergy ||
+			currentProfile.hasNsaidAllergy ||
+			currentProfile.hasLatexAllergy ||
+			safetyEvaluation.hasCriticalStopFlags ||
+			safetyEvaluation.hasHighRiskFlags,
+	);
+	const shouldShowChips = hasAnyAllergyOrFlag || showAllergyEditor;
+
 	return (
 		<div className="flex flex-col gap-2.5 max-md:gap-1.5 pt-3 max-md:pt-1.5 border-t border-[var(--line)]">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
@@ -27,6 +37,19 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 				</div>
 				<div className="flex items-center gap-2">
 					<SafetyStatusBadge evaluation={safetyEvaluation} />
+					{!hasAnyAllergyOrFlag && (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							data-testid="btn-expand-allergy-chips"
+							onClick={() => setShowAllergyEditor((prev) => !prev)}
+							disabled={disabled}
+							className="min-h-[44px] sm:min-h-[28px] h-7 px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
+						>
+							<span>{showAllergyEditor ? "Свернуть" : "Указать аллергию"}</span>
+						</DenteButton>
+					)}
 					{(safetyEvaluation.hasCriticalStopFlags || safetyEvaluation.hasHighRiskFlags) && (
 						<DenteButton
 							type="button"
@@ -45,12 +68,14 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 				</div>
 			</div>
 
-			<AllergyChipsGrid
-				currentProfile={currentProfile}
-				disabled={disabled}
-				onToggleAllergy={onToggleAllergy}
-				variant="compact"
-			/>
+			{shouldShowChips && (
+				<AllergyChipsGrid
+					currentProfile={currentProfile}
+					disabled={disabled}
+					onToggleAllergy={onToggleAllergy}
+					variant="compact"
+				/>
+			)}
 		</div>
 	);
 };

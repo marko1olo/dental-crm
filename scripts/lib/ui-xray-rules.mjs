@@ -9,6 +9,8 @@
 export const XRAY_REMEDIATION_HINTS = {
 	SPLASH_SCREEN_CAPTURED:
 		"Ты сфотографировал экран загрузки вместо реального интерфейса. Так делать — прямое враньё в пруфе: жди гидратации контента и исчезновения .boot-state/спиннера до screenshot().",
+	EMPTY_MAIN_SKELETON:
+		"Основная рабочая область (<main>) пустая или показывает скелетон без текста. Проверь, не заблокировал ли рендер сбой/таймаут необязательного запроса.",
 	HORIZONTAL_OVERFLOW:
 		"Экран вылезает за правый край (scrollWidth > innerWidth). Убери жёсткие min-w / table-fixed перегрузы, проверь flex/grid min-w-0 и overflow-x-clip.",
 	VIEWPORT_CLIPPED_CONTROLS:
@@ -100,6 +102,9 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 
 	if ((domMetrics.splashScreenDetected)) {
 		addBlocker("SPLASH_SCREEN_CAPTURED", `[${stateLabel}] Сфотографирован экран загрузки («Загрузка системы...») вместо рабочего интерфейса!`);
+	}
+	if (domMetrics.emptyMainDetected) {
+		addBlocker("EMPTY_MAIN_SKELETON", `[${stateLabel}] Пустая рабочая область <main> (скелетон без содержимого).`);
 	}
 	if ((domMetrics.cbctBlankCanvasesCount ?? 0) > 0) {
 		const samples = (domMetrics.cbctBlankCanvases || [])
@@ -224,7 +229,7 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 		addBlocker("TOOLBAR_HEIGHT_MISMATCH", `[${stateLabel}] Разнобой высот кнопок в тулбаре: ${samples}.`);
 	}
 
-	const criticalLeakKinds = new Set(["UUID", "UNDEFINED_NAN", "DEV_SLANG", "REG_CODE_UI", "BROKEN_PLURAL", "CYRILLIC_AMPERSAND", "BUTTON_ASCII_ARROW"]);
+	const criticalLeakKinds = new Set(["UUID", "UNDEFINED_NAN", "DEV_ERROR_LEAK", "DEV_SLANG", "REG_CODE_UI", "BROKEN_PLURAL", "CYRILLIC_AMPERSAND", "BUTTON_ASCII_ARROW"]);
 	for (const leak of domMetrics.rawMachineLeaks || []) {
 		if (criticalLeakKinds.has(leak.kind)) {
 			addBlocker(`UI_TEXT_LEAK_${leak.kind}`, `[${stateLabel}] Бракованный текст в живом DOM (${leak.kind}): ${leak.samples.join(", ")}.`);

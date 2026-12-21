@@ -290,6 +290,41 @@ test("runDomXrayProbeInPage + evaluateDomXrayReport detect card overflow, text c
 			0,
 			`Scrolled-under text beneath opaque sticky header must NOT trigger false TEXT_OVERLAP, got: ${JSON.stringify(stickyScrollMetrics.textCollisions)}`,
 		);
+
+		// DEV_ERROR_LEAK ("Backend unavailable") + EMPTY_MAIN_SKELETON check
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#090f0e;color:#e2e8f0;font-family:sans-serif;">
+				<main style="min-height:100vh;padding:24px;"></main>
+			</body>
+			</html>
+		`);
+		const emptyMainMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "dark" });
+		assert.equal(emptyMainMetrics.emptyMainDetected, true, "Expected empty <main> skeleton to trigger emptyMainDetected");
+		const emptyMainReport = evaluateDomXrayReport(emptyMainMetrics, { state: "mob_dark" });
+		assert.ok(
+			emptyMainReport.blockers.some((b) => b.code === "EMPTY_MAIN_SKELETON"),
+			"Expected EMPTY_MAIN_SKELETON blocker on blank <main>",
+		);
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<main style="padding:24px;">
+					<p>Не удалось загрузить филиалы: Backend unavailable</p>
+				</main>
+			</body>
+			</html>
+		`);
+		const leakMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(leakMetrics.emptyMainDetected, false, "Non-empty <main> must not trigger emptyMainDetected");
+		const leakReport = evaluateDomXrayReport(leakMetrics, { state: "pc_light" });
+		assert.ok(
+			leakReport.blockers.some((b) => b.code === "UI_TEXT_LEAK_DEV_ERROR_LEAK"),
+			"Expected UI_TEXT_LEAK_DEV_ERROR_LEAK blocker for 'Backend unavailable'",
+		);
 	} finally {
 		await browser.close();
 	}

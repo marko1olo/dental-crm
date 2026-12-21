@@ -122,18 +122,6 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 							>
 								<span>ЭМК</span>
 							</DenteButton>
-
-							<DenteButton
-								type="button"
-								variant="secondary"
-								data-testid="patient-studio-new-btn"
-								onClick={() => onSetActiveMode("create")}
-								className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 whitespace-nowrap shrink-0"
-								title="Регистрация нового пациента"
-								leftIcon={<Plus className="w-4 h-4 shrink-0" />}
-							>
-								<span>Новый пациент</span>
-							</DenteButton>
 						</div>
 
 						<div className="relative shrink-0" ref={moreRef}>
@@ -168,20 +156,6 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 										leftIcon={<ClipboardList className="w-4 h-4 shrink-0" />}
 									>
 										<span>Медкарта приёма</span>
-									</DenteButton>
-
-									<DenteButton
-										type="button"
-										variant="ghost"
-										role="menuitem"
-										onClick={() => {
-											setIsMoreOpen(false);
-											onSetActiveMode("create");
-										}}
-										className="sm:hidden w-full min-h-[44px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-										leftIcon={<Plus className="w-4 h-4 shrink-0" />}
-									>
-										<span>Новый пациент</span>
 									</DenteButton>
 
 									<DenteButton

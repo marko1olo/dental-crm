@@ -189,10 +189,9 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		const insertedId = body.insertedIds[0];
 
 		// Verify record exists in auditEvents table
-		const [eventRow] = await db
-			.select()
-			.from(auditEvents)
-			.where(eq(auditEvents.id, insertedId));
+		const [eventRow] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(auditEvents).where(eq(auditEvents.id, insertedId)),
+		);
 
 		assert.ok(eventRow, "Event must be saved in audit_events");
 		assert.strictEqual(eventRow.organizationId, ORG_ID);
@@ -202,10 +201,9 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(eventRow.reason, "Глубокое кариозное поражение вскрыло пульповую камеру");
 
 		// Verify dual record in clinicalAuditLogs
-		const [clinicalRow] = await db
-			.select()
-			.from(clinicalAuditLogs)
-			.where(eq(clinicalAuditLogs.entityId, "rec-diag-101"));
+		const [clinicalRow] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(clinicalAuditLogs).where(eq(clinicalAuditLogs.entityId, "rec-diag-101")),
+		);
 
 		assert.ok(clinicalRow, "Clinical action must be saved in clinical_audit_logs");
 		assert.strictEqual(clinicalRow.patientId, PATIENT_ID);
@@ -290,10 +288,9 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		const body = response.json();
 		const insertedId = body.insertedIds[0];
 
-		const [eventRow] = await db
-			.select()
-			.from(auditEvents)
-			.where(eq(auditEvents.id, insertedId));
+		const [eventRow] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(auditEvents).where(eq(auditEvents.id, insertedId)),
+		);
 
 		assert.ok(eventRow);
 		// Organization MUST be the authenticated tenant ORG_ID, NOT the spoofed FOREIGN_ORG_ID
@@ -362,10 +359,9 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(spoofActorRes.statusCode, 201);
 		const insertedId = spoofActorRes.json().insertedIds[0];
 
-		const [eventRow] = await db
-			.select()
-			.from(auditEvents)
-			.where(eq(auditEvents.id, insertedId));
+		const [eventRow] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(auditEvents).where(eq(auditEvents.id, insertedId)),
+		);
 		assert.ok(eventRow);
 		assert.strictEqual(eventRow.actorUserId, DOCTOR_USER_ID);
 		assert.notStrictEqual(eventRow.actorUserId, spoofedActorId);
@@ -400,5 +396,49 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		});
 		assert.strictEqual(adminMedRes.statusCode, 200);
 		assert.ok(Array.isArray(adminMedRes.json().logs));
+	});
+
+	await t.test("10. POST /api/audit/events/batch rejects empty string organizationId with 400 and accepts omitted organizationId", async () => {
+		const emptyOrgRes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: authHeaders,
+			payload: {
+				events: [
+					{
+						organizationId: "",
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "visit-empty-org",
+					},
+				],
+			},
+		});
+		assert.strictEqual(emptyOrgRes.statusCode, 400);
+		assert.strictEqual(emptyOrgRes.json().error, "ValidationError");
+
+		if (!databaseAvailable) return;
+
+		const validClientRes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: authHeaders,
+			payload: {
+				events: [
+					{
+						id: fixtureUuid(NAMESPACE, 501),
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "visit-omitted-org",
+						patientId: null,
+						actorUserId: null,
+						clientTimestamp: new Date().toISOString(),
+						details: {},
+					},
+				],
+			},
+		});
+		assert.strictEqual(validClientRes.statusCode, 201);
+		assert.strictEqual(validClientRes.json().count, 1);
 	});
 });

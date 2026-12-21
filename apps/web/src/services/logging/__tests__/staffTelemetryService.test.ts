@@ -275,4 +275,70 @@ describe("StaffTelemetryService — Clinical & Staff Activity Forensic Audit", (
 		);
 		registerTelemetryLoggerBridge(null);
 	});
+
+	it("7. omits empty organizationId and normalizes non-UUID patientId/actorUserId before POST /api/audit/events/batch", async () => {
+		const warnings: string[] = [];
+		registerTelemetryLoggerBridge({
+			audit: () => {},
+			warn: (msg) => {
+				warnings.push(msg);
+			},
+		});
+
+		const bareService = new StaffTelemetryService({ disableLanBroadcast: true });
+		bareService.clearQueue();
+		bareService.recordAction({
+			actionType: "emr_open",
+			entityType: "emr",
+			entityId: "visit-bare-1",
+			patientId: "not-a-uuid",
+			actorUserId: "",
+		});
+
+		let sentBody: { events?: Array<Record<string, unknown>> } = {};
+		const capturingFetch: typeof fetch = async (_input, init) => {
+			sentBody = JSON.parse(String(init?.body ?? "{}")) as typeof sentBody;
+			return new Response(JSON.stringify({ success: true, count: 1 }), {
+				status: 201,
+				headers: { "Content-Type": "application/json" },
+			});
+		};
+		const flushService = new StaffTelemetryService({
+			queue: bareService.getEventQueue(),
+			fetchImpl: capturingFetch,
+			disableLanBroadcast: true,
+		});
+
+		const ok = await flushService.flushQueue();
+		assert.equal(ok, true);
+		const ev = sentBody.events?.[0];
+		assert.ok(ev, "Expected serialized event in request body");
+		assert.equal("organizationId" in ev, false, "Empty organizationId must be omitted so server Zod does not return 400");
+		assert.equal(ev.patientId, null, "Non-UUID patientId must normalize to null");
+		assert.equal(ev.actorUserId, null, "Empty actorUserId must normalize to null");
+		assert.equal(ev.entityId, "visit-bare-1");
+
+		// Verify 400 response body snippet is included in warning log
+		bareService.recordAction({
+			actionType: "emr_open",
+			entityType: "emr",
+			entityId: "visit-400-log",
+		});
+		const badFetch: typeof fetch = async () =>
+			new Response(JSON.stringify({ error: "ValidationError", message: "bad uuid" }), {
+				status: 400,
+				headers: { "Content-Type": "application/json" },
+			});
+		const badFlushService = new StaffTelemetryService({
+			queue: bareService.getEventQueue(),
+			fetchImpl: badFetch,
+			disableLanBroadcast: true,
+		});
+		assert.equal(await badFlushService.flushQueue(), false);
+		assert.ok(
+			warnings.some((w) => w.includes("400") && w.includes("ValidationError")),
+			"400 error snippet must be surfaced in telemetry warning",
+		);
+		registerTelemetryLoggerBridge(null);
+	});
 });

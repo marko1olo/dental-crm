@@ -8,6 +8,7 @@
 
 import React from "react";
 import { Receipt, ShieldCheck, Printer } from "lucide-react";
+import { useIsMobile } from "../../../hooks/useIsMobile.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { formatKopecksToRub, type CashRegisterStudioTab } from "../cashRegisterCatalogData.js";
 
@@ -42,6 +43,21 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 	onPrintXReport,
 	onCopyTape,
 }) => {
+	const isMobile = useIsMobile(768);
+	const formattedDue = formatKopecksToRub(effectiveTotalKopecks);
+	const checkoutButtonLabel = isWarranty
+		? "Оформить по гарантии (0 ₽)"
+		: effectiveTotalKopecks === 0n
+			? "Принять оплату"
+			: isMobile
+				? `Оплата ${formattedDue}`
+				: `Принять оплату ${formattedDue}`;
+	const shiftButtonLabel = isShiftActive
+		? isMobile
+			? "Снять Z-отчёт"
+			: "Закрыть смену и напечатать Z-отчёт"
+		: "Открыть кассовую смену";
+
 	return (
 		<div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 pb-[env(safe-area-inset-bottom)] sm:pb-0">
 			<div className="text-xs text-[var(--ink-muted)] font-mono tabular-nums hidden sm:block">
@@ -83,6 +99,15 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 									? "btn-close-shift-z-report"
 									: "btn-open-shift"
 						}
+						aria-label={
+							activeTab === "checkout"
+								? isWarranty
+									? "Оформить по гарантии (0 ₽)"
+									: effectiveTotalKopecks === 0n
+										? "Принять оплату и напечатать чек"
+										: `Принять оплату ${formattedDue} и напечатать чек`
+								: shiftButtonLabel
+						}
 						onClick={activeTab === "checkout" ? onExecutePayment : onToggleShift}
 						loading={isSubmitting}
 						leftIcon={
@@ -98,31 +123,14 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 						{activeTab === "checkout" ? (
 							<>
 								<span className="whitespace-nowrap font-mono tabular-nums">
-									{isWarranty ? (
-										"Оформить по гарантии (0 ₽)"
-									) : effectiveTotalKopecks === 0n ? (
-										"Принять оплату"
-									) : (
-										<>
-											<span className="sm:hidden">{`Оплата ${formatKopecksToRub(effectiveTotalKopecks)}`}</span>
-											<span className="hidden sm:inline">{`Принять оплату ${formatKopecksToRub(effectiveTotalKopecks)}`}</span>
-										</>
-									)}
+									{checkoutButtonLabel}
 								</span>
-								<span className="sr-only">Провести оплату и напечатать чек</span>
 								<span data-testid="btn-submit-checkout-54fz" className="sr-only" aria-hidden="true" />
 							</>
 						) : (
 							<>
 								<span data-testid="btn-close-shift-z-report-label" className="truncate">
-									{isShiftActive ? (
-										<>
-											<span className="hidden sm:inline">Закрыть смену и напечатать Z-отчёт</span>
-											<span className="sm:hidden">Снять Z-отчёт</span>
-										</>
-									) : (
-										"Открыть кассовую смену"
-									)}
+									{shiftButtonLabel}
 								</span>
 								<span data-testid="btn-confirm-close-shift-z-report" className="sr-only" aria-hidden="true" />
 							</>

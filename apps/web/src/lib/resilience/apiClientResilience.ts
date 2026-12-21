@@ -50,6 +50,45 @@ export const CIRCUIT_BREAKER_COOLDOWN_MS = 10_000;
 export const IDEMPOTENCY_HEADER = "X-Idempotency-Key";
 
 /**
+ * Optional subsystem API prefixes whose temporary 503/unavailability must NEVER
+ * trip the global CRM offline circuit breaker or trigger a retry storm.
+ */
+const OPTIONAL_SUBSYSTEM_API_PREFIXES = [
+	"/api/speech/",
+	"/api/voice/",
+	"/api/agent/",
+	"/api/settings/doctor-preferences",
+	"/api/egisz/",
+	"/api/pacs/",
+] as const;
+
+export function isOptionalSubsystemUrl(input: RequestInfo | URL): boolean {
+	const raw =
+		typeof input === "string"
+			? input
+			: input instanceof URL
+				? input.toString()
+				: input.url;
+	if (!raw) return false;
+	try {
+		const baseOrigin =
+			typeof window !== "undefined" &&
+			window.location?.origin &&
+			window.location.origin !== "null"
+				? window.location.origin
+				: "http://127.0.0.1";
+		const pathname = new URL(raw, baseOrigin).pathname.toLowerCase();
+		return OPTIONAL_SUBSYSTEM_API_PREFIXES.some(
+			(prefix) => pathname === prefix.slice(0, -1) || pathname.startsWith(prefix),
+		);
+	} catch (parseErr: unknown) {
+		logger.debug("[resilientFetch] Failed to parse URL for optional subsystem check", parseErr);
+		const lower = raw.toLowerCase();
+		return OPTIONAL_SUBSYSTEM_API_PREFIXES.some((prefix) => lower.includes(prefix));
+	}
+}
+
+/**
  * Checks whether an HTTP method is considered mutating.
  */
 export function isMutatingMethod(method?: string): boolean {
@@ -201,9 +240,18 @@ export class CircuitBreaker {
 		logger.warn(`[CircuitBreaker] Tripped to '${targetState}' after ${this.consecutiveFailures} consecutive failures.`);
 
 		showToast(
-			"Связь с сервером нестабильна. Включен автономный режим кэша.",
+			"Нет связи с сервером. Черновик сохранён на устройстве.",
 			"warning",
 			5000,
+			{
+				label: "Повторить",
+				onAction: () => {
+					this.reset();
+					this.emitWindowEvent("dente:circuit-breaker-retry", {
+						state: this.state,
+					});
+				},
+			},
 		);
 
 		this.emitWindowEvent("dente:circuit-breaker", {
@@ -293,9 +341,11 @@ export async function resilientFetch(
 	} = options;
 
 	const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+	const isOptionalSubsystem = isOptionalSubsystemUrl(input);
+	const bypassCircuitBreaker = skipCircuitBreaker || isOptionalSubsystem;
 
 	// Check circuit breaker status if not skipped
-	if (!skipCircuitBreaker && !globalCircuitBreaker.canExecute()) {
+	if (!bypassCircuitBreaker && !globalCircuitBreaker.canExecute()) {
 		const status = globalCircuitBreaker.getStatus();
 		logger.warn(`[resilientFetch] Circuit breaker is in '${status.state}' mode.`);
 	}
@@ -309,8 +359,9 @@ export async function resilientFetch(
 
 	let lastError: unknown = null;
 	let lastResponse: Response | null = null;
+	const effectiveMaxRetries = isOptionalSubsystem ? 0 : maxRetries;
 
-	for (let attempt = 0; attempt <= maxRetries; attempt++) {
+	for (let attempt = 0; attempt <= effectiveMaxRetries; attempt++) {
 		try {
 			const currentInit: RequestInit = {
 				...(init ?? {}),
@@ -323,16 +374,24 @@ export async function resilientFetch(
 			// Check HTTP status for transient gateway errors (502, 503, 504)
 			if (res.status === 502 || res.status === 503 || res.status === 504) {
 				lastResponse = res;
-				globalCircuitBreaker.recordFailure(`HTTP ${res.status}`);
+				if (isOptionalSubsystem) {
+					logger.debug(
+						`[resilientFetch] Optional subsystem HTTP ${res.status} on ${method} ${String(input)} — isolated from global offline breaker.`,
+					);
+					return res;
+				}
 
-				if (attempt < maxRetries) {
+				if (attempt < effectiveMaxRetries) {
 					const delay = calculateBackoffWithJitter(attempt, retryDelays, applyJitter);
 					logger.warn(
-						`[resilientFetch] Transient HTTP ${res.status} on ${method} ${String(input)}. Retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})...`,
+						`[resilientFetch] Transient HTTP ${res.status} on ${method} ${String(input)}. Retrying in ${delay}ms (attempt ${attempt + 1}/${effectiveMaxRetries})...`,
 					);
 					onRetry?.(attempt + 1, delay, new Error(`HTTP ${res.status}`));
 					await sleep(delay);
 					continue;
+				}
+				if (!bypassCircuitBreaker) {
+					globalCircuitBreaker.recordFailure(`HTTP ${res.status}`);
 				}
 				// All retries exhausted: return response so caller can inspect status
 				return res;
@@ -340,7 +399,9 @@ export async function resilientFetch(
 
 			// Clean response or non-transient status (e.g. 200, 201, 400, 403, 404, 409):
 			// Record success in circuit breaker to auto-recover if previously tripped
-			globalCircuitBreaker.recordSuccess();
+			if (!bypassCircuitBreaker) {
+				globalCircuitBreaker.recordSuccess();
+			}
 			return res;
 		} catch (err: unknown) {
 			const isAbort =
@@ -351,17 +412,20 @@ export async function resilientFetch(
 			}
 			lastError = err;
 			const isTransient = isTransientNetworkFailure(err);
-			globalCircuitBreaker.recordFailure(err);
 
-			if (isTransient && attempt < maxRetries) {
+			if (!isOptionalSubsystem && isTransient && attempt < effectiveMaxRetries) {
 				const delay = calculateBackoffWithJitter(attempt, retryDelays, applyJitter);
 				logger.warn(
-					`[resilientFetch] Network drop on ${method} ${String(input)}. Retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})...`,
+					`[resilientFetch] Network drop on ${method} ${String(input)}. Retrying in ${delay}ms (attempt ${attempt + 1}/${effectiveMaxRetries})...`,
 					err,
 				);
 				onRetry?.(attempt + 1, delay, err);
 				await sleep(delay);
 				continue;
+			}
+
+			if (!bypassCircuitBreaker) {
+				globalCircuitBreaker.recordFailure(err);
 			}
 
 			// Non-transient or retries exhausted: log and throw

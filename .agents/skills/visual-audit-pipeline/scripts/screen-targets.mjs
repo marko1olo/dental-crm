@@ -311,7 +311,7 @@ export const SCREEN_TARGETS = [
 		group: "overlays",
 		domain: "finance",
 		component: "CashRegisterStudioModal",
-		title: "Касса 54-ФЗ (расчёт приёма)",
+		title: "Касса (расчёт приёма)",
 		hash: "#cashbox?patientId={{patientId}}&amountRub=12500",
 		requiresPatientId: true,
 		waitFor: "[role='dialog']",

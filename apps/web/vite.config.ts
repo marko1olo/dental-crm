@@ -318,13 +318,34 @@ export default defineConfig({
 				configure: (proxy, _options) => {
 					proxy.on("error", (err, _req, res) => {
 						try {
-							if (res && typeof (res as any).writeHead === "function" && !(res as any).headersSent) {
-								(res as any).writeHead(503, { "Content-Type": "application/json" });
-								(res as any).end(JSON.stringify({ error: "Backend unavailable", code: (err as any).code }));
-							} else if (res && typeof (res as any).destroy === "function") {
-								(res as any).destroy();
+							const hasWriteHead =
+								typeof res === "object" &&
+								res !== null &&
+								"writeHead" in res &&
+								typeof res.writeHead === "function";
+							const headersSent =
+								typeof res === "object" &&
+								res !== null &&
+								"headersSent" in res &&
+								Boolean(res.headersSent);
+							if (hasWriteHead && !headersSent && "end" in res && typeof res.end === "function") {
+								const code =
+									typeof err === "object" && err !== null && "code" in err && typeof err.code === "string"
+										? err.code
+										: undefined;
+								res.writeHead(503, { "Content-Type": "application/json" });
+								res.end(JSON.stringify({ error: "Нет связи с сервером", code }));
+							} else if (
+								typeof res === "object" &&
+								res !== null &&
+								"destroy" in res &&
+								typeof res.destroy === "function"
+							) {
+								res.destroy();
 							}
-						} catch {}
+						} catch (proxyError) {
+							console.warn("[Vite Proxy Error]", proxyError);
+						}
 					});
 					proxy.on("proxyReq", (proxyReq, req) => {
 						proxyReq.on("error", () => {});

@@ -211,6 +211,26 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const splashMatch = bodyText.match(/Загрузка системы\.\.\.|Загружаем рабочее место|Загрузка рабочего места|Загрузка рабочего экрана|Подготовка рабочего места|Инициализация DENTE/i);
 	const splashScreenDetected = Boolean(bootVisible || (splashMatch && (!hasMountedWorkspace || bodyText.trim().length < 220)));
 
+	// 0b. Empty main / skeleton-only shell check (catches blank dark skeletons with 0 readable text in <main>)
+	const mainHostEl = document.querySelector("main, section.workspace, .workspace");
+	const hasVisibleDialogOrAuth = Boolean(activeAriaModal || (document.querySelector(".auth-hub-card") && isVisible(document.querySelector(".auth-hub-card"))));
+	const mainVisibleText = mainHostEl ? (mainHostEl.innerText || "").replace(/\s+/g, " ").trim() : "";
+	const hasMainCanvasOrMedia = Boolean(
+		mainHostEl &&
+			Array.from(mainHostEl.querySelectorAll("canvas, img, video, svg")).some((el) => {
+				if (!isVisibleInActiveSurface(el)) return false;
+				const r = el.getBoundingClientRect();
+				return r.width >= 120 && r.height >= 120;
+			}),
+	);
+	const emptyMainDetected = Boolean(
+		mainHostEl &&
+			isVisibleInActiveSurface(mainHostEl) &&
+			!hasVisibleDialogOrAuth &&
+			!hasMainCanvasOrMedia &&
+			mainVisibleText.length < 20,
+	);
+
 	// 1. Top Chrome / Header vertical budget
 	const topChromeElements = [];
 	const headerCandidates = document.querySelectorAll("header, nav, [role='tablist'], .topbar, .app-topbar, .page-header, .toolbar");
@@ -437,6 +457,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		{ kind: "DOUBLE_DASH", regex: /[A-ZА-Я0-9]--[A-ZА-Я0-9]/g },
 		{ kind: "ISO_TIMESTAMP", regex: /\b20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}/g },
 		{ kind: "SNAKE_CASE_ENUM", regex: /\b[a-z]{3,}_[a-z]{3,}(?:_[a-z]+)*\b/g },
+		{ kind: "DEV_ERROR_LEAK", regex: /\b(?:Backend unavailable|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Timeout|Failed to fetch|NetworkError)\b/gi },
 		{ kind: "DEV_SLANG", regex: /(?:в\s*1\s*клик|1-клик|Мандат\s*\d|Soft Negative|\bindexeddb\b|\bmodeFit\b|копеечн(?:ая|ой|ую|ые)?\s+точност|идемпотентност\w*\s+пакет|интерактивный\s+индекс\s+здоровь)/gi },
 		{ kind: "REG_CODE_UI", regex: /(?:043\/у|804н|54-ФЗ|257\/у)/gi },
 		{ kind: "HARDCODED_BRAND", regex: /(?:\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/gi },
@@ -1122,6 +1143,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		viewport: { width: vw, height: vh, isMobile },
 		theme,
 		splashScreenDetected,
+		emptyMainDetected,
 		horizontalOverflowPx,
 		topChromeHeightPx: maxTopChromeBottom,
 		topChromeElements: topChromeElements.slice(0, 8),

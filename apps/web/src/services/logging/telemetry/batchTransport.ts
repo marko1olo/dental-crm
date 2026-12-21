@@ -149,6 +149,51 @@ export function backupStaffEventsToIndexedDb(events: StaffActionAuditEntry[]): v
 		});
 }
 
+const AUDIT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isValidAuditUuid(value: unknown): value is string {
+	return typeof value === "string" && AUDIT_UUID_RE.test(value.trim());
+}
+
+/**
+ * Приводит событие аудита к строгому контракту сервера POST /api/audit/events/batch:
+ * - Не отправляет пустой/невалидный organizationId (сервер всегда подставляет tenant из токена).
+ * - Нормализует id/patientId/actorUserId к валидному UUID или null/omitted.
+ */
+export function serializeAuditEventForServer(entry: StaffActionAuditEntry): Record<string, unknown> {
+	const entityType = typeof entry.entityType === "string" ? entry.entityType.trim().slice(0, 100) : "";
+	const entityId = typeof entry.entityId === "string" ? entry.entityId.trim().slice(0, 255) : "";
+	const sanitized: Record<string, unknown> = {
+		actionType: entry.actionType,
+		entityType: entityType || "unknown",
+		entityId: entityId || "unknown",
+		details: entry.details && typeof entry.details === "object" && !Array.isArray(entry.details)
+			? entry.details
+			: {},
+	};
+
+	if (isValidAuditUuid(entry.id)) {
+		sanitized.id = entry.id.trim();
+	}
+	if (isValidAuditUuid(entry.organizationId)) {
+		sanitized.organizationId = entry.organizationId.trim();
+	}
+	sanitized.actorUserId = isValidAuditUuid(entry.actorUserId) ? entry.actorUserId.trim() : null;
+	sanitized.patientId = isValidAuditUuid(entry.patientId) ? entry.patientId.trim() : null;
+	if (entry.actorRole !== undefined) sanitized.actorRole = entry.actorRole;
+	if (entry.actorName !== undefined) sanitized.actorName = entry.actorName;
+	if (entry.reason !== undefined) {
+		sanitized.reason = typeof entry.reason === "string" ? entry.reason.slice(0, 1000) : entry.reason;
+	}
+	if (typeof entry.clientTimestamp === "string" && !Number.isNaN(Date.parse(entry.clientTimestamp))) {
+		sanitized.clientTimestamp = entry.clientTimestamp;
+	}
+	if (entry.ipAddress !== undefined) sanitized.ipAddress = entry.ipAddress;
+	if (entry.userAgent !== undefined) sanitized.userAgent = entry.userAgent;
+
+	return sanitized;
+}
+
 /**
  * Пакетная отправка событий телеметрии на сервер
  */
@@ -163,6 +208,7 @@ export async function sendTelemetryBatch(
 
 	try {
 		const correlationId = generateCorrelationId("staff_audit");
+		const payloadEvents = events.map(serializeAuditEventForServer);
 		const response = await fetchImpl("/api/audit/events/batch", {
 			method: "POST",
 			headers: denteClinicalMutationHeaders({
@@ -171,16 +217,25 @@ export async function sendTelemetryBatch(
 				"Idempotency-Key": generateUuidV7(),
 			}),
 			credentials: "include",
-			body: JSON.stringify({ events }),
+			body: JSON.stringify({ events: payloadEvents }),
 		});
 
 		if (response.ok) {
 			return true;
 		}
 
+		let errorSnippet = "";
+		try {
+			errorSnippet = (await response.text()).slice(0, 240);
+		} catch (readErr: unknown) {
+			telemetryLoggerBridgeState.current?.warn(
+				"[StaffTelemetry] Не удалось прочитать тело ответа ошибки аудита",
+				readErr,
+			);
+		}
 		if (telemetryLoggerBridgeState.current) {
 			telemetryLoggerBridgeState.current.warn(
-				`[StaffTelemetry] Не удалось отправить аудит-события: статус ${response.status}`,
+				`[StaffTelemetry] Не удалось отправить аудит-события: статус ${response.status}${errorSnippet ? ` (${errorSnippet})` : ""}`,
 			);
 		}
 		return false;
@@ -208,7 +263,7 @@ export function sendTelemetryBeaconFallback(
 	}
 	try {
 		const correlationId = generateCorrelationId("staff_audit");
-		const payload = JSON.stringify({ events });
+		const payload = JSON.stringify({ events: events.map(serializeAuditEventForServer) });
 		void (async () => {
 			try {
 				const res = await fetchImpl("/api/audit/events/batch", {

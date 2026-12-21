@@ -689,14 +689,13 @@ async function main() {
 							writeFileSync(pngPath, buffer);
 
 							const md5 = crypto.createHash("md5").update(buffer).digest("hex");
-							const isBlank = buffer.length < MIN_PNG_BYTES;
-							const duplicateOf = md5Registry.get(md5) || null;
-							if (!duplicateOf && !isBlank) md5Registry.set(md5, baseName);
-
 							const domMetrics = await page.evaluate(runDomXrayProbeInPage, {
 								isMobile: vp.mobile,
 								theme,
 							});
+							const isBlank = buffer.length < MIN_PNG_BYTES || Boolean(domMetrics.emptyMainDetected);
+							const duplicateOf = md5Registry.get(md5) || null;
+							if (!duplicateOf && !isBlank) md5Registry.set(md5, baseName);
 
 							const fullMetrics = {
 								targetId: target.id,

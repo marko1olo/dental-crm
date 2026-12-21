@@ -68,7 +68,7 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 		}, [isMinorOrHasRep]);
 
 		return (
-			<div className="flex flex-col gap-3 max-md:gap-1.5 p-4 max-md:p-2 sm:p-5 bg-[var(--paper)] rounded-2xl border border-[var(--glass-border)] shadow-xs">
+			<div className="flex flex-col gap-3 max-md:gap-2 p-4 max-md:px-0 max-md:py-1 sm:p-5 bg-[var(--paper)] max-md:bg-transparent rounded-2xl max-md:rounded-none border border-[var(--glass-border)] max-md:border-0 shadow-xs max-md:shadow-none">
 				{/* Шапка базовой карточки */}
 				<div className="flex items-center justify-between pb-2.5 max-md:pb-1 border-b border-[var(--glass-border)]">
 					<div className="flex items-center gap-2.5">
@@ -94,7 +94,7 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 					<div className="flex flex-col gap-1 max-md:gap-0.5 md:col-span-2">
 						<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
 							<User className="w-3.5 h-3.5 text-[var(--muted)]" />
-							<span>ФИО Пациента *</span>
+							<span>ФИО пациента *</span>
 						</label>
 						<DenteInput
 							type="text"
