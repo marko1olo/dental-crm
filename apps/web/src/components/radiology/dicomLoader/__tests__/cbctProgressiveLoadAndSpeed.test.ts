@@ -13,6 +13,7 @@ import {
 } from "../realDicomTypes";
 import { buildVolumeFromDicomBuffers } from "../realDicomVoxelIngestion";
 import { buildVolumeFromDicomweb } from "../realDicomWebClient";
+import { CbctWorkerBridge } from "../../mpr/cbctWorkerBridge";
 
 function writeAsciiTag(
 	chunks: Uint8Array[],
@@ -398,6 +399,7 @@ describe("CBCT-W1C progressive load, concurrency, abort, and clinical status", (
 
 		let previewVolume: CbctVoxelVolume | null = null;
 		const t0 = performance.now();
+		const itemCount = items.length;
 		const vol = await buildVolumeFromDicomBuffers(items, {
 			enableProgressiveLOD: true,
 			onProgressiveVolumeReady: (preview) => {
@@ -405,13 +407,13 @@ describe("CBCT-W1C progressive load, concurrency, abort, and clinical status", (
 			},
 		});
 		const totalMs = performance.now() - t0;
-		const msPerSlice = totalMs / items.length;
+		const msPerSlice = totalMs / itemCount;
 		console.info(
-			`[CBCT-W1C benchmark] ${items.length} real slices ingested in ${totalMs.toFixed(1)} ms (${msPerSlice.toFixed(2)} ms/slice)`,
+			`[CBCT-W1C benchmark] ${itemCount} real slices ingested in ${totalMs.toFixed(1)} ms (${msPerSlice.toFixed(2)} ms/slice)`,
 		);
 
 		assert.ok(previewVolume !== null, "Expected progressive LOD preview volume to fire");
-		assert.equal(vol.dimensions.depth, items.length);
+		assert.equal(vol.dimensions.depth, itemCount);
 		assert.ok(vol.maxHU > vol.minHU);
 		assert.ok(msPerSlice < 150, `Expected < 150 ms/slice on real CBCT slices, got ${msPerSlice.toFixed(2)} ms/slice`);
 	});
@@ -458,5 +460,105 @@ describe("CBCT-W1C progressive load, concurrency, abort, and clinical status", (
 		assert.equal(errHtml.includes("HTTP 500"), false);
 		assert.ok(errHtml.includes("Не удалось открыть файл исследования."));
 		assert.ok(errHtml.includes("Повторить"));
+	});
+
+	it("batches slices through workerBridge (chunk 16), releases raw buffers, and reuses ETag/304 cache", async () => {
+		const totalSlices = 20;
+		const slices = Array.from({ length: totalSlices }, (_, idx) => buildSyntheticSliceBuffer(idx));
+		const batchSizes: number[] = [];
+		const transferFlags: boolean[] = [];
+		const inputItems = slices.map((buffer, idx) => ({
+			buffer,
+			fileName: `slice_${idx}.dcm`,
+		}));
+
+		const vol = await buildVolumeFromDicomBuffers(inputItems, {
+			workerBridge: new CbctWorkerBridge({
+				workerFactory: () => ({
+					onmessage: null,
+					onerror: null,
+					postMessage(msg) {
+						if (msg.type === "DECODE_DICOM_SLICES") {
+							batchSizes.push(msg.tasks.length);
+							transferFlags.push(true);
+							const results = msg.tasks.map((t) => {
+								const data = new Int16Array(t.width * t.height).fill(t.sliceIndex * 10);
+								return {
+									sliceIndex: t.sliceIndex,
+									pixelBuffer: data.buffer,
+									minHU: t.sliceIndex * 10,
+									maxHU: t.sliceIndex * 10,
+								};
+							});
+							this.onmessage?.({
+								data: {
+									type: "DICOM_SLICES_DECODED",
+									requestId: msg.requestId,
+									results,
+								},
+							});
+						}
+					},
+					terminate: () => undefined,
+				}),
+			}),
+		});
+		assert.deepEqual(batchSizes, [16, 4]);
+		assert.deepEqual(transferFlags, [true, true]);
+		assert.equal(inputItems.length, 0);
+		assert.equal(vol.dimensions.depth, totalSlices);
+		assert.equal(vol.minHU, 0);
+		assert.equal(vol.maxHU, 190);
+
+		const cacheMap = new Map<string, { etag: string; buffer: ArrayBuffer }>();
+		const sentIfNoneMatch: Array<string | null> = [];
+		const metadata = [{ "00080018": { Value: ["1.2.826.0.1.3680043.88.0"] } }];
+		const singleBuf = buildSyntheticSliceBuffer(0);
+		const etagValue = 'W/"dicom-88-0"';
+
+		const cachingFetch: typeof fetch = async (input, init) => {
+			const url = typeof input === "string" ? input : input.toString();
+			if (url.endsWith("/metadata")) {
+				return new Response(JSON.stringify(metadata), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			const reqHeaders = new Headers(init?.headers);
+			const inm = reqHeaders.get("if-none-match");
+			sentIfNoneMatch.push(inm);
+			if (inm === etagValue) {
+				return new Response(null, { status: 304, headers: { ETag: etagValue } });
+			}
+			return new Response(singleBuf.slice(0), {
+				status: 200,
+				headers: {
+					"Content-Type": "application/dicom",
+					ETag: etagValue,
+				},
+			});
+		};
+
+		const etagCache = {
+			get: (url: string) => cacheMap.get(url) ?? null,
+			set: (url: string, entry: { etag: string; buffer: ArrayBuffer }) => {
+				cacheMap.set(url, entry);
+			},
+		};
+
+		const firstVol = await buildVolumeFromDicomweb("study-etag", "series-etag", {
+			baseUrl: "http://mock.local",
+			fetchFn: cachingFetch,
+			etagCache,
+		});
+		const secondVol = await buildVolumeFromDicomweb("study-etag", "series-etag", {
+			baseUrl: "http://mock.local",
+			fetchFn: cachingFetch,
+			etagCache,
+		});
+		assert.equal(firstVol.dimensions.depth, 1);
+		assert.equal(secondVol.dimensions.depth, 1);
+		assert.deepEqual(sentIfNoneMatch, [null, etagValue]);
+		assert.equal(cacheMap.size, 1);
 	});
 });

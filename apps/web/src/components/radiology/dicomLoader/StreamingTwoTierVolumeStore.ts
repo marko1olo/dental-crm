@@ -27,6 +27,74 @@ export interface Tier1RoiSubvolume {
 
 const DEFAULT_TIER1_ROI_MAX_BYTES = 12 * 1024 * 1024;
 const DEFAULT_GLOBAL_MEMORY_CAP_BYTES = 120 * 1024 * 1024;
+const OPFS_CBCT_FILE_PREFIX = "dente_cbct_";
+const OPFS_CBCT_FILE_SUFFIX = ".bin";
+
+const activeOpfsStores = new Set<StreamingTwoTierVolumeStore>();
+
+/**
+ * Removes all OPFS-cached CBCT volume slabs (152-FZ cleanup on logout or clinic switch).
+ * Safe in Node/SSR/browsers without OPFS support.
+ */
+export async function purgeAllCbctOpfsCaches(): Promise<{
+	readonly removedCount: number;
+	readonly errors: number;
+}> {
+	for (const activeStore of Array.from(activeOpfsStores)) {
+		activeStore.dispose();
+	}
+	activeOpfsStores.clear();
+
+	let removedCount = 0;
+	let errors = 0;
+	try {
+		const storageApi =
+			typeof navigator !== "undefined" ? navigator.storage : undefined;
+		if (!storageApi || typeof storageApi.getDirectory !== "function") {
+			return { removedCount: 0, errors: 0 };
+		}
+		const dir = await storageApi.getDirectory();
+		const entriesFn = Reflect.get(dir, "entries");
+		const removeEntryFn = Reflect.get(dir, "removeEntry");
+		if (typeof entriesFn !== "function" || typeof removeEntryFn !== "function") {
+			return { removedCount: 0, errors: 0 };
+		}
+		const keysToRemove: string[] = [];
+		const iterator: unknown = Reflect.apply(entriesFn, dir, []);
+		if (
+			typeof iterator === "object" &&
+			iterator !== null &&
+			Symbol.asyncIterator in iterator
+		) {
+			for await (const entry of iterator as AsyncIterable<unknown>) {
+				if (Array.isArray(entry) && typeof entry[0] === "string") {
+					const name = entry[0];
+					if (name.startsWith(OPFS_CBCT_FILE_PREFIX) && name.endsWith(OPFS_CBCT_FILE_SUFFIX)) {
+						keysToRemove.push(name);
+					}
+				}
+			}
+		}
+		for (const fileName of keysToRemove) {
+			try {
+				await Reflect.apply(removeEntryFn, dir, [fileName]);
+				removedCount++;
+			} catch (removeErr: unknown) {
+				errors++;
+				clientLogger.warn("[StreamingTwoTierVolumeStore] Failed to remove OPFS CBCT cache file", removeErr, {
+					module: "StreamingTwoTierVolumeStore",
+					fileName,
+				});
+			}
+		}
+	} catch (err: unknown) {
+		errors++;
+		clientLogger.warn("[StreamingTwoTierVolumeStore] Failed to purge OPFS CBCT caches", err, {
+			module: "StreamingTwoTierVolumeStore",
+		});
+	}
+	return { removedCount, errors };
+}
 
 interface FileSystemSyncAccessHandleLike {
 	write(buffer: ArrayBufferView, options?: { at?: number }): number;
@@ -116,7 +184,7 @@ export class StreamingTwoTierVolumeStore {
 			}
 			const dir = await storageApi.getDirectory();
 			const fileHandle = await dir.getFileHandle(
-				`dente_cbct_${this.volumeId.replace(/[^a-zA-Z0-9_-]/g, "_")}.bin`,
+				`${OPFS_CBCT_FILE_PREFIX}${this.volumeId.replace(/[^a-zA-Z0-9_-]/g, "_")}${OPFS_CBCT_FILE_SUFFIX}`,
 				{ create: true },
 			);
 			const createSyncFn = Reflect.get(fileHandle, "createSyncAccessHandle");
@@ -128,6 +196,7 @@ export class StreamingTwoTierVolumeStore {
 				);
 				if (isSyncAccessHandle(handleCandidate)) {
 					this.opfsHandle = handleCandidate;
+					activeOpfsStores.add(this);
 					return true;
 				}
 			}
@@ -310,6 +379,7 @@ export class StreamingTwoTierVolumeStore {
 	}
 
 	public dispose(): void {
+		activeOpfsStores.delete(this);
 		if (this.opfsHandle) {
 			try {
 				this.opfsHandle.flush();

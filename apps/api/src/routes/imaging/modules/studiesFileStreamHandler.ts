@@ -23,8 +23,47 @@ import {
 	resolveStudyMediaAccess,
 } from "../../../services/imaging/mediaVaultService.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
+import { parseHttpRange } from "../../dicomwebHelpers.js";
 import { extractRouteIdParam, sendImagingStudyNotFound, type StudiesReadContext } from "../imagingHelpers.js";
 import { previewSvg } from "../previewSvg.js";
+
+const PRIVATE_REVALIDATE_CACHE_CONTROL = "private, max-age=86400, must-revalidate";
+const PRIVATE_IMMUTABLE_CACHE_CONTROL = "private, max-age=86400, immutable";
+
+function hasImmutableRevisionMarker(query: Record<string, string | undefined>): boolean {
+	return Boolean(query.v || query.hash || query.rev || query.version);
+}
+
+function buildFileEtag(size: number, mtimeMs: number): string {
+	return `W/"${size}-${Math.floor(mtimeMs)}"`;
+}
+
+function matchesIfNoneMatch(headerValue: string | string[] | undefined, etag: string): boolean {
+	if (!headerValue) return false;
+	const raw = Array.isArray(headerValue) ? headerValue.join(",") : headerValue;
+	const normalizedEtag = etag.replace(/^W\//u, "").trim();
+	return raw.split(",").some((candidate) => {
+		const trimmed = candidate.trim();
+		if (trimmed === "*") return true;
+		return trimmed === etag || trimmed.replace(/^W\//u, "") === normalizedEtag;
+	});
+}
+
+function applyPrivateCacheHeaders(
+	reply: StudiesReadContext["reply"],
+	etag: string,
+	options?: { includeRanges?: boolean | undefined; isImmutable?: boolean | undefined },
+): void {
+	reply.header("ETag", etag);
+	reply.header(
+		"Cache-Control",
+		options?.isImmutable ? PRIVATE_IMMUTABLE_CACHE_CONTROL : PRIVATE_REVALIDATE_CACHE_CONTROL,
+	);
+	reply.header("Vary", "Authorization");
+	if (options?.includeRanges) {
+		reply.header("Accept-Ranges", "bytes");
+	}
+}
 
 const fileStreamQuerySchema = z
 	.object({
@@ -33,6 +72,10 @@ const fileStreamQuerySchema = z
 		anonymize: z.enum(["true", "false"]).optional(),
 		tier: z.enum(["auto", "original", "scout"]).optional(),
 		hydrate: z.enum(["true", "false"]).optional(),
+		v: z.string().min(1).max(128).optional(),
+		hash: z.string().min(1).max(128).optional(),
+		rev: z.string().min(1).max(128).optional(),
+		version: z.string().min(1).max(128).optional(),
 	})
 	.strict();
 
@@ -349,6 +392,9 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 	const isDownload = parsedQuery.data.download === "true" || parsedQuery.data.raw === "true";
 	const shouldAnonymize = parsedQuery.data.anonymize === "true";
 	const baseName = safeContentDispositionFilename(resolved);
+	const fileEtag = buildFileEtag(fileStat.size, fileStat.mtimeMs);
+	const mediaTierHeader = wantsHydrate ? "tier0-hydrated" : "tier0-local";
+	const isImmutable = hasImmutableRevisionMarker(parsedQuery.data);
 
 	if (shouldAnonymize) {
 		if (fileStat.size > 32 * 1024 * 1024) {
@@ -403,9 +449,27 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 	}
 
 	if (browserMime && !isDownload) {
+		applyPrivateCacheHeaders(reply, fileEtag, { includeRanges: true, isImmutable });
+		reply.header("X-Dente-Media-Tier", mediaTierHeader);
+		if (matchesIfNoneMatch(request.headers["if-none-match"], fileEtag)) {
+			return reply.code(304).send();
+		}
+		const range = parseHttpRange(request.headers.range, fileStat.size);
+		if ("invalid" in range) {
+			reply.header("Content-Range", `bytes */${fileStat.size}`);
+			return reply.code(416).send({
+				error: "RangeNotSatisfiable",
+				message: "Запрошенный диапазон байт выходит за пределы файла снимка.",
+			});
+		}
 		reply.type(browserMime);
+		if (range.isPartial) {
+			reply.code(206);
+			reply.header("Content-Range", `bytes ${range.start}-${range.end}/${fileStat.size}`);
+			reply.header("Content-Length", range.chunkSize);
+			return reply.send(createReadStream(resolved, { start: range.start, end: range.end }));
+		}
 		reply.header("Content-Length", fileStat.size);
-		reply.header("X-Dente-Media-Tier", wantsHydrate ? "tier0-hydrated" : "tier0-local");
 		return reply.send(createReadStream(resolved));
 	}
 
@@ -423,10 +487,28 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 			});
 		}
 		const mime = ext === ".dcm" || ext === ".dicom" || ext === ".ima" ? "application/dicom" : (browserMime || "application/octet-stream");
-		reply.type(mime);
-		reply.header("Content-Length", fileStat.size);
-		reply.header("X-Dente-Media-Tier", wantsHydrate ? "tier0-hydrated" : "tier0-local");
+		applyPrivateCacheHeaders(reply, fileEtag, { includeRanges: true, isImmutable });
+		reply.header("X-Dente-Media-Tier", mediaTierHeader);
 		reply.header("Content-Disposition", `${isDownload ? "attachment" : "inline"}; filename="${baseName}"`);
+		if (!isDownload && matchesIfNoneMatch(request.headers["if-none-match"], fileEtag)) {
+			return reply.code(304).send();
+		}
+		const range = parseHttpRange(request.headers.range, fileStat.size);
+		if ("invalid" in range) {
+			reply.header("Content-Range", `bytes */${fileStat.size}`);
+			return reply.code(416).send({
+				error: "RangeNotSatisfiable",
+				message: "Запрошенный диапазон байт выходит за пределы файла снимка.",
+			});
+		}
+		reply.type(mime);
+		if (range.isPartial) {
+			reply.code(206);
+			reply.header("Content-Range", `bytes ${range.start}-${range.end}/${fileStat.size}`);
+			reply.header("Content-Length", range.chunkSize);
+			return reply.send(createReadStream(resolved, { start: range.start, end: range.end }));
+		}
+		reply.header("Content-Length", fileStat.size);
 		return reply.send(createReadStream(resolved));
 	}
 

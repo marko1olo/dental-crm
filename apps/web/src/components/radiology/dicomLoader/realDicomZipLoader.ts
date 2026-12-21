@@ -25,7 +25,7 @@ export async function buildVolumeFromDicomFiles(
 		typeof options === "object" ? options?.concurrency : undefined,
 	);
 	const total = files.length;
-	const items: Array<{ buffer: ArrayBuffer; fileName: string }> = new Array(total);
+	const items: Array<{ buffer: ArrayBuffer; fileName?: string | undefined } | null> = new Array(total);
 	let nextCursor = 0;
 	let completed = 0;
 	let lastUiMs = 0;
@@ -63,7 +63,15 @@ export async function buildVolumeFromDicomFiles(
 	if (onProgress) {
 		chainedOptions.onProgress = (subPct, msg) => onProgress(Math.round(35 + subPct * 0.65), msg);
 	}
-	return buildVolumeFromDicomBuffers(items, chainedOptions);
+	const readyItems: Array<{ buffer: ArrayBuffer; fileName?: string | undefined }> = [];
+	for (let i = 0; i < total; i++) {
+		const slot = items[i];
+		if (slot) readyItems.push(slot);
+		items[i] = null;
+	}
+	const volume = await buildVolumeFromDicomBuffers(readyItems, chainedOptions);
+	readyItems.length = 0;
+	return volume;
 }
 
 function isDicomEntry(name: string): boolean {
@@ -98,14 +106,27 @@ export async function buildVolumeFromDicomZip(
 			let chunks: Uint8Array[] = [];
 			file.ondata = (err: fflate.FlateError | null, chunk: Uint8Array, final: boolean) => {
 				if (signal?.aborted) { activeFiles--; chunks = []; reject(err ?? new Error("Загрузка исследования отменена")); return; }
-				if (err) { activeFiles--; reject(err); return; }
+				if (err) { activeFiles--; chunks = []; reject(err); return; }
 				if (chunk?.length) chunks.push(chunk);
 				if (final) {
-					const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
-					const u8 = new Uint8Array(totalLen);
-					let offset = 0;
-					for (const c of chunks) { u8.set(c, offset); offset += c.length; }
-					items.push({ buffer: u8.buffer, fileName: file.name });
+					let buffer: ArrayBuffer;
+					if (chunks.length === 1 && chunks[0]) {
+						const only = chunks[0];
+						if (only.byteOffset === 0 && only.byteLength === only.buffer.byteLength && only.buffer instanceof ArrayBuffer) {
+							buffer = only.buffer;
+						} else {
+							const copy = new Uint8Array(only.byteLength);
+							copy.set(only);
+							buffer = copy.buffer;
+						}
+					} else {
+						const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+						const u8 = new Uint8Array(totalLen);
+						let offset = 0;
+						for (const c of chunks) { u8.set(c, offset); offset += c.length; }
+						buffer = u8.buffer;
+					}
+					items.push({ buffer, fileName: file.name });
 					chunks = [];
 					activeFiles--;
 					checkDone();
@@ -135,5 +156,7 @@ export async function buildVolumeFromDicomZip(
 	const chainedOptions: DicomVolumeIngestionOptions = typeof options === "object" && options !== null ? { ...options } : {};
 	chainedOptions.onProgress = (subPct, msg) => onProgress?.(Math.round(35 + subPct * 0.65), msg);
 
-	return buildVolumeFromDicomBuffers(items, chainedOptions);
+	const volume = await buildVolumeFromDicomBuffers(items, chainedOptions);
+	items.length = 0;
+	return volume;
 }

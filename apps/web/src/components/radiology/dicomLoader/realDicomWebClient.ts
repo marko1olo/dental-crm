@@ -39,6 +39,16 @@ export function buildCornerstoneWadoImageId(studyUid: string, seriesUid: string,
 	return `wadouri:${buildDicomwebWadoUrl(studyUid, seriesUid, instanceUid, baseUrl)}`;
 }
 
+export interface DicomInstanceCacheEntry {
+	readonly etag: string;
+	readonly buffer: ArrayBuffer;
+}
+
+export interface DicomInstanceCacheAdapter {
+	get(url: string): Promise<DicomInstanceCacheEntry | null> | DicomInstanceCacheEntry | null;
+	set(url: string, entry: DicomInstanceCacheEntry): Promise<void> | void;
+}
+
 export async function buildVolumeFromDicomweb(
 	studyUid: string,
 	seriesUid: string,
@@ -54,6 +64,7 @@ export async function buildVolumeFromDicomweb(
 		signal?: AbortSignal | undefined;
 		fetchFn?: typeof fetch | undefined;
 		skipCorruptSlices?: boolean | undefined;
+		etagCache?: DicomInstanceCacheAdapter | undefined;
 	},
 ): Promise<CbctVoxelVolume> {
 	const onProgress = options?.onProgress;
@@ -114,30 +125,44 @@ export async function buildVolumeFromDicomweb(
 			if (!entry) continue;
 			const frameUrl = `${apiBase}/api/dicomweb/studies/${encodeURIComponent(studyUid)}/series/${encodeURIComponent(seriesUid)}/instances/${encodeURIComponent(entry.sopUid)}`;
 			try {
-				const frameRes = await fetchImpl(frameUrl, {
-					headers: { Accept: "application/dicom", ...headers },
-					signal: poolController.signal,
-				});
-				if (!frameRes.ok) {
-					throw new Error(`Ошибка загрузки среза (${entry.sopUid}): HTTP ${frameRes.status}`);
+				const cached = options?.etagCache ? await options.etagCache.get(frameUrl) : null;
+				const requestHeaders: Record<string, string> = { Accept: "application/dicom", ...headers };
+				if (cached?.etag) {
+					requestHeaders["If-None-Match"] = cached.etag;
 				}
-				const buf = await readResponseArrayBufferWithProgress(frameRes, {
+				const frameRes = await fetchImpl(frameUrl, {
+					headers: requestHeaders,
 					signal: poolController.signal,
-					...(total === 1
-						? {
-								onBytesProgress: (loadedBytes, totalBytes) => {
-									if (totalBytes && totalBytes > 0) {
-										const pct = 10 + Math.round((loadedBytes / totalBytes) * 35);
-										onProgress?.(pct, `Загружаем снимок: ${pct}% (${formatLoadedMegabytesRu(loadedBytes)})`);
-									} else {
-										onProgress?.(0, `Загружаем снимок: ${formatLoadedMegabytesRu(loadedBytes)}…`);
-									}
-								},
-						  }
-						: {}),
 				});
-				items[taskIndex] = { buffer: buf, fileName: `${entry.sopUid}.dcm` };
-				loadedSuccessCount++;
+				if (frameRes.status === 304 && cached) {
+					items[taskIndex] = { buffer: cached.buffer, fileName: `${entry.sopUid}.dcm` };
+					loadedSuccessCount++;
+				} else {
+					if (!frameRes.ok) {
+						throw new Error(`Ошибка загрузки среза (${entry.sopUid}): HTTP ${frameRes.status}`);
+					}
+					const buf = await readResponseArrayBufferWithProgress(frameRes, {
+						signal: poolController.signal,
+						...(total === 1
+							? {
+									onBytesProgress: (loadedBytes, totalBytes) => {
+										if (totalBytes && totalBytes > 0) {
+											const pct = 10 + Math.round((loadedBytes / totalBytes) * 35);
+											onProgress?.(pct, `Загружаем снимок: ${pct}% (${formatLoadedMegabytesRu(loadedBytes)})`);
+										} else {
+											onProgress?.(0, `Загружаем снимок: ${formatLoadedMegabytesRu(loadedBytes)}…`);
+										}
+									},
+							  }
+							: {}),
+					});
+					const responseEtag = frameRes.headers?.get?.("etag");
+					if (options?.etagCache && responseEtag) {
+						await options.etagCache.set(frameUrl, { etag: responseEtag, buffer: buf });
+					}
+					items[taskIndex] = { buffer: buf, fileName: `${entry.sopUid}.dcm` };
+					loadedSuccessCount++;
+				}
 			} catch (sliceErr: unknown) {
 				if (poolController.signal.aborted || (sliceErr instanceof Error && sliceErr.name === "AbortError")) {
 					throw sliceErr;
@@ -172,7 +197,12 @@ export async function buildVolumeFromDicomweb(
 		callerSignal?.removeEventListener("abort", abortPool);
 	}
 
-	const readyItems = items.filter((item): item is { buffer: ArrayBuffer; fileName: string } => item !== undefined);
+	const readyItems: Array<{ buffer: ArrayBuffer; fileName: string }> = [];
+	for (let i = 0; i < total; i++) {
+		const slot = items[i];
+		if (slot) readyItems.push(slot);
+		items[i] = undefined;
+	}
 	if (readyItems.length === 0) {
 		throw new Error(
 			failedCount > 0
@@ -191,5 +221,7 @@ export async function buildVolumeFromDicomweb(
 		gpuUploadTarget: options?.gpuUploadTarget,
 		...(callerSignal ? { signal: callerSignal } : {}),
 	};
-	return buildVolumeFromDicomBuffers(readyItems, ingestionOptions);
+	const volume = await buildVolumeFromDicomBuffers(readyItems, ingestionOptions);
+	readyItems.length = 0;
+	return volume;
 }
