@@ -12,6 +12,8 @@ const {
 	parseProtocolViewerParams,
 } = require("./src/pathGuard.cjs");
 const { configureDesktopLogFile, createDesktopLogger } = require("./src/desktopLogger.cjs");
+const { createJournalRing } = require("./src/diagnostics/journalRing.cjs");
+const { collectRuntimeGraphicsDiagnostics } = require("./src/diagnostics/graphicsDiagnostics.cjs");
 const {
 	exportOneTimeRecoveryKey,
 	getCachedDesktopSecrets,
@@ -94,6 +96,28 @@ let backupScheduler = null;
 let manifestWatcher = null;
 let warmStandbyDaemon = null;
 let branchLeaseDaemon = null;
+let diagnosticJournal = null;
+let lastGraphicsDiagnostics = null;
+
+function recordJournalEvent(kind, message, meta, { sync = false } = {}) {
+	if (!diagnosticJournal) return;
+	diagnosticJournal.push(kind, message, meta);
+	if (sync) diagnosticJournal.flushSync();
+}
+
+async function getRuntimeGraphicsDiagnostics({ refresh = false } = {}) {
+	if (!refresh && lastGraphicsDiagnostics) {
+		return lastGraphicsDiagnostics;
+	}
+	lastGraphicsDiagnostics = await collectRuntimeGraphicsDiagnostics({
+		app,
+		userDataDir: getUserDataDir(),
+		env: process.env,
+		journal: diagnosticJournal,
+		recordToJournal: true,
+	});
+	return lastGraphicsDiagnostics;
+}
 
 function getMainWindow() {
 	return mainWindow;
@@ -234,9 +258,25 @@ async function createWindow() {
 	mainWindow.webContents.once("did-finish-load", () => {
 		lifecycle.markGpuBootHealthy(userDataDir);
 		broadcastToRenderer("dente:startup-progress", getStartupProgress());
+		void getRuntimeGraphicsDiagnostics({ refresh: true }).then((gfx) => {
+			if (gfx?.isSoftwareFallback || gfx?.isRemoteSession) {
+				broadcastToRenderer("dente:graphics-diagnostics", gfx);
+			}
+		}).catch((err) => {
+			logger.warn("Runtime graphics diagnostics failed after window load", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		});
 	});
 	mainWindow.webContents.on("render-process-gone", (_event, details) => {
-		lifecycle.recordGpuCrashEvent(userDataDir, `render_process_gone:${details?.reason || "unknown"}`);
+		const reason = details?.reason || "unknown";
+		lifecycle.recordGpuCrashEvent(userDataDir, `render_process_gone:${reason}`);
+		recordJournalEvent(
+			"error",
+			"Процесс окна завершился аварийно",
+			{ reason, exitCode: details?.exitCode ?? null },
+			{ sync: true },
+		);
 	});
 	mainWindow.on("closed", () => {
 		mainWindow = null;
@@ -250,11 +290,26 @@ async function createWindow() {
 			ensureEmbeddedBackendStarted({
 				userDataDir,
 				runtimeConfigPath,
+				workstationConfig,
+				startHwAgentOnThinClient: true,
 				argv: process.argv,
 				...(typeof app?.isPackaged === "boolean" ? { isPackaged: app.isPackaged } : {}),
 			}),
 	});
 	if (postUpdateStatus.status === "verified_ok" || postUpdateStatus.status === "rolled_back") {
+		recordJournalEvent(
+			"update",
+			postUpdateStatus.status === "rolled_back"
+				? "Выполнен откат после неудачного запуска новой версии"
+				: "Обновление проверено и подтверждено",
+			{
+				status: postUpdateStatus.status,
+				fromVersion: postUpdateStatus.fromVersion || null,
+				targetVersion: postUpdateStatus.targetVersion || null,
+				healthyAfterRollback: postUpdateStatus.healthyAfterRollback ?? null,
+			},
+			{ sync: postUpdateStatus.status === "rolled_back" },
+		);
 		broadcastToRenderer("dente:update-status", postUpdateStatus);
 		if (postUpdateStatus.status === "rolled_back" && dialog?.showMessageBox) {
 			void dialog.showMessageBox(mainWindow, {
@@ -293,13 +348,25 @@ if (app && app.whenReady) {
 	} else {
 		app.on("child-process-gone", (_event, details) => {
 			if (details?.type === "GPU") {
-				lifecycle.recordGpuCrashEvent(getUserDataDir(), `gpu_child_gone:${details.reason || "crashed"}`);
+				const reason = details.reason || "crashed";
+				lifecycle.recordGpuCrashEvent(getUserDataDir(), `gpu_child_gone:${reason}`);
+				recordJournalEvent(
+					"gpu",
+					"Графический процесс завершился аварийно",
+					{ reason, exitCode: details?.exitCode ?? null },
+					{ sync: true },
+				);
 			}
 		});
 
 		app.whenReady().then(async () => {
 			const userDataDir = getUserDataDir();
 			configureDesktopLogFile(userDataDir);
+			diagnosticJournal = createJournalRing({ userDataDir });
+			recordJournalEvent("lifecycle", "Запуск настольного приложения", {
+				platform: process.platform,
+				version: app.getVersion ? app.getVersion() : "0.1.0",
+			});
 			if (session?.defaultSession) {
 				session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
 					const responseHeaders = { ...details.responseHeaders };
@@ -343,6 +410,7 @@ if (app && app.whenReady) {
 				getUserDataDir,
 				getWarmStandbyDaemon: () => warmStandbyDaemon,
 				getBranchLeaseDaemon: () => branchLeaseDaemon,
+				getRuntimeGraphicsDiagnostics,
 			});
 
 			await createWindow();
@@ -412,12 +480,19 @@ if (app && app.whenReady) {
 			});
 		});
 
+		app.on("before-quit", () => {
+			recordJournalEvent("lifecycle", "Завершение работы приложения", undefined, { sync: true });
+			if (diagnosticJournal) diagnosticJournal.dispose();
+		});
+
 		app.on("window-all-closed", async () => {
+			recordJournalEvent("lifecycle", "Все окна закрыты", undefined, { sync: true });
 			closeAllWatchers();
 			if (backupScheduler) backupScheduler.stop();
 			if (manifestWatcher) manifestWatcher.stop();
 			if (warmStandbyDaemon) warmStandbyDaemon.stop();
 			if (branchLeaseDaemon) branchLeaseDaemon.stop();
+			if (diagnosticJournal) diagnosticJournal.dispose();
 			await stopManagedServices();
 			if (process.platform !== "darwin") app.quit();
 		});
@@ -442,6 +517,7 @@ module.exports = {
 	toggleFullScreen,
 	toggleKioskMode,
 	getWindowState,
+	getRuntimeGraphicsDiagnostics,
 	getLocalServerStatus,
 	ensureEmbeddedBackendStarted,
 	probePostgresTcpSocket,

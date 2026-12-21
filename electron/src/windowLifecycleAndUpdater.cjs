@@ -176,6 +176,9 @@ async function checkForDesktopUpdates(app, options = {}) {
 			releaseNotes: "Установлена актуальная версия DENTE Desktop.",
 		};
 	} catch (err) {
+		logger.warn("Desktop update check failed", {
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return {
 			updateAvailable: false,
 			currentVersion,
@@ -209,14 +212,36 @@ function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir) {
 	}
 
 	let brokenBackupDir = null;
-	if (fs.existsSync(pgDataDir)) {
-		const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-		brokenBackupDir = `${pgDataDir}.failed-update-${stamp}`;
-		fs.renameSync(pgDataDir, brokenBackupDir);
+	try {
+		if (fs.existsSync(pgDataDir)) {
+			const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+			brokenBackupDir = `${pgDataDir}.failed-update-${stamp}`;
+			fs.renameSync(pgDataDir, brokenBackupDir);
+		}
+		fs.mkdirSync(path.dirname(pgDataDir), { recursive: true });
+		fs.cpSync(pgDataSnapshotDir, pgDataDir, { recursive: true, force: true });
+		return { restored: true, pgDataDir, brokenBackupDir };
+	} catch (err) {
+		const errorMsg = err instanceof Error ? err.message : String(err);
+		logger.error("Failed to restore cold PGDATA snapshot", {
+			pgDataDir,
+			pgDataSnapshotDir,
+			brokenBackupDir,
+			error: errorMsg,
+		});
+		if (brokenBackupDir && fs.existsSync(brokenBackupDir) && !fs.existsSync(pgDataDir)) {
+			try {
+				fs.renameSync(brokenBackupDir, pgDataDir);
+			} catch (revertErr) {
+				logger.error("Failed to revert broken PGDATA backup rename after restore failure", {
+					brokenBackupDir,
+					pgDataDir,
+					error: revertErr instanceof Error ? revertErr.message : String(revertErr),
+				});
+			}
+		}
+		return { restored: false, reason: "restore_copy_failed", error: errorMsg, brokenBackupDir };
 	}
-	fs.mkdirSync(path.dirname(pgDataDir), { recursive: true });
-	fs.cpSync(pgDataSnapshotDir, pgDataDir, { recursive: true, force: true });
-	return { restored: true, pgDataDir, brokenBackupDir };
 }
 
 async function installDesktopUpdate(options = {}) {
@@ -300,6 +325,11 @@ async function installDesktopUpdate(options = {}) {
 			message: "Пред-обновительный снимок создан. Обновление готово к установке при следующем перезапуске.",
 		};
 	} catch (err) {
+		logger.error("Desktop update install preparation failed", {
+			fromVersion: currentVersion,
+			targetVersion,
+			error: err instanceof Error ? err.message : String(err),
+		});
 		return {
 			success: false,
 			stage: "install_prepare",
@@ -369,23 +399,36 @@ async function verifyPostUpdateHealthOrRecover(options = {}) {
 	await stopFn();
 
 	let snapshotRestore = { restored: false, reason: "not_attempted" };
-	if (typeof options.restoreSnapshot === "function") {
-		snapshotRestore = await options.restoreSnapshot(flagData);
-	} else {
-		snapshotRestore = restoreColdPgDataSnapshot(flagData.pgDataSnapshotDir, flagData.pgDataDir);
+	let restoreError = null;
+	try {
+		if (typeof options.restoreSnapshot === "function") {
+			snapshotRestore = await options.restoreSnapshot(flagData);
+		} else {
+			snapshotRestore = restoreColdPgDataSnapshot(flagData.pgDataSnapshotDir, flagData.pgDataDir);
+		}
+	} catch (err) {
+		restoreError = err instanceof Error ? err.message : String(err);
+		logger.error("Post-update snapshot restore threw unexpectedly", { error: restoreError });
+		snapshotRestore = { restored: false, reason: "restore_exception", error: restoreError };
 	}
 
 	let restartResult = null;
+	let restartError = null;
 	let healthyAfterRollback = false;
 	if (snapshotRestore?.restored) {
-		restartResult = await startFn();
-		const recheck = await waitForHealthWithinTimeout(
-			options.apiBaseUrl,
-			Math.min(timeoutMs, 15_000),
-			probeFn,
-			pollIntervalMs,
-		);
-		healthyAfterRollback = recheck.healthy;
+		try {
+			restartResult = await startFn();
+			const recheck = await waitForHealthWithinTimeout(
+				options.apiBaseUrl,
+				Math.min(timeoutMs, 15_000),
+				probeFn,
+				pollIntervalMs,
+			);
+			healthyAfterRollback = recheck.healthy;
+		} catch (err) {
+			restartError = err instanceof Error ? err.message : String(err);
+			logger.error("Post-rollback backend restart failed", { error: restartError });
+		}
 	}
 
 	const reportPath = path.join(resolvedUserData, UPDATE_RECOVERY_REPORT_FILE_NAME);
@@ -396,6 +439,8 @@ async function verifyPostUpdateHealthOrRecover(options = {}) {
 		fromVersion: flagData.fromVersion,
 		targetVersion: flagData.targetVersion,
 		failureReason: healthCheck.probe?.error || `status=${healthCheck.probe?.statusCode || "timeout"}`,
+		restoreError: restoreError || snapshotRestore?.error || null,
+		restartError,
 		backupFilePath: flagData.backupFilePath || null,
 		pgDataSnapshotDir: flagData.pgDataSnapshotDir || null,
 		brokenPgDataBackupDir: snapshotRestore?.brokenBackupDir || null,

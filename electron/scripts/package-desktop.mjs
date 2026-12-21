@@ -37,6 +37,8 @@ const requiredModules = [
 	"src/lanBeaconDesktopBridge.cjs",
 	"src/autoBackupVaultRunner.cjs",
 	"src/windowLifecycleAndUpdater.cjs",
+	"src/diagnostics/journalRing.cjs",
+	"src/diagnostics/graphicsDiagnostics.cjs",
 	"src/ipcHandlers.cjs",
 ];
 
@@ -124,6 +126,7 @@ const requiredExports = [
 	"toggleFullScreen",
 	"toggleKioskMode",
 	"getWindowState",
+	"getRuntimeGraphicsDiagnostics",
 	"getLocalServerStatus",
 	"switchLocalDatabaseMode",
 	"startLoopbackHttpServer",
@@ -157,6 +160,7 @@ const expectedChannels = [
 	"dente:toggle-fullscreen",
 	"dente:toggle-kiosk",
 	"dente:get-window-state",
+	"dente:get-runtime-graphics-diagnostics",
 	"dente:get-local-server-status",
 	"dente:switch-local-database-mode",
 	"dente:check-for-updates",

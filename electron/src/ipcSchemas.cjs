@@ -204,6 +204,7 @@ const ipcSchemas = {
 	"dente:toggle-fullscreen": z.boolean().optional(),
 	"dente:toggle-kiosk": z.boolean().optional(),
 	"dente:get-window-state": z.undefined(),
+	"dente:get-runtime-graphics-diagnostics": z.undefined(),
 
 	// ---------------------------------------------------------------- embedded server / vault / LAN
 	"dente:get-local-server-status": z.undefined(),

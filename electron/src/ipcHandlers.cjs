@@ -67,6 +67,7 @@ const {
 } = require("./desktopSecretVault.cjs");
 const path = require("node:path");
 const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs");
+const { collectRuntimeGraphicsDiagnostics } = require("./diagnostics/graphicsDiagnostics.cjs");
 const {
 	ElectronResourceLeaseArbitrator,
 	checkDiskFreeSpaceGuard,
@@ -126,6 +127,7 @@ function registerIpcHandlers({
 	cryptoBackend,
 	getWarmStandbyDaemon,
 	getBranchLeaseDaemon,
+	getRuntimeGraphicsDiagnostics,
 } = {}) {
 	if (!ipcMain) return;
 	const { validatedHandle } = createValidatedHandle({ ipcMain });
@@ -280,6 +282,20 @@ function registerIpcHandlers({
 		"dente:get-window-state",
 		ipcSchemas["dente:get-window-state"],
 		async () => getWindowState());
+	validatedHandle(
+		"dente:get-runtime-graphics-diagnostics",
+		ipcSchemas["dente:get-runtime-graphics-diagnostics"],
+		async () => {
+		if (typeof getRuntimeGraphicsDiagnostics === "function") {
+			return await getRuntimeGraphicsDiagnostics();
+		}
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return await collectRuntimeGraphicsDiagnostics({
+			userDataDir,
+			env: process.env,
+			recordToJournal: false,
+		});
+	});
 
 	validatedHandle(
 		"dente:get-local-server-status",

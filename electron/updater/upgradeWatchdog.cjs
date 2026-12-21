@@ -247,13 +247,21 @@ async function runPostUpgradeWatchdog({
 	}
 
 	let checkpointRestored = false;
+	let checkpointRestoreError = null;
 	if (typeof restoreCheckpointFn === "function" && state.preUpgradeCheckpointPath) {
-		await restoreCheckpointFn({
-			checkpointPath: state.preUpgradeCheckpointPath,
-			pgdataDir: layout.pgdataDir,
-			failedVersion: state.pendingVersion,
-		});
-		checkpointRestored = true;
+		try {
+			await restoreCheckpointFn({
+				checkpointPath: state.preUpgradeCheckpointPath,
+				pgdataDir: layout.pgdataDir,
+				failedVersion: state.pendingVersion,
+			});
+			checkpointRestored = true;
+		} catch (err) {
+			checkpointRestoreError = err instanceof Error ? err.message : String(err);
+			process.stderr.write(
+				`[UpgradeWatchdog] Checkpoint restore failed during rollback for ${String(state.pendingVersion)}: ${checkpointRestoreError}\n`,
+			);
+		}
 	}
 
 	const quarantined = new Set(Array.isArray(state.quarantinedVersions) ? state.quarantinedVersions : []);
@@ -283,6 +291,7 @@ async function runPostUpgradeWatchdog({
 		failedVersion: state.pendingVersion,
 		failedAttempts: nextFailedAttempts,
 		checkpointRestored,
+		...(checkpointRestoreError ? { checkpointRestoreError } : {}),
 		reason: rolledBackState.lastRollbackReason,
 		state: rolledBackState,
 	};

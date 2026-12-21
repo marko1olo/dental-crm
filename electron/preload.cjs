@@ -65,6 +65,10 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 	toggleFullScreen: async (flag) => await ipcRenderer.invoke("dente:toggle-fullscreen", flag),
 	toggleKioskMode: async (flag) => await ipcRenderer.invoke("dente:toggle-kiosk", flag),
 	getWindowState: async () => await ipcRenderer.invoke("dente:get-window-state"),
+	getRuntimeGraphicsDiagnostics: async () =>
+		await ipcRenderer.invoke("dente:get-runtime-graphics-diagnostics"),
+	onGraphicsDiagnostics: (callback) =>
+		subscribeChannel("dente:graphics-diagnostics", callback),
 
 	getLocalServerStatus: async () => await ipcRenderer.invoke("dente:get-local-server-status"),
 	getLoopbackUrl: async () => await ipcRenderer.invoke("dente:get-loopback-url"),
