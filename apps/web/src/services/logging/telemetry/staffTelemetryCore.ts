@@ -38,6 +38,7 @@ import { StaffEventQueue } from "./eventQueue.js";
 import {
 	AUTO_FLUSH_INTERVAL_MS,
 	BATCH_SIZE_THRESHOLD,
+	MAX_AUDIT_BATCH_SIZE,
 	type RecordStaffActionInput,
 	type StaffTelemetryUserContext,
 } from "./types.js";
@@ -175,21 +176,26 @@ export class StaffTelemetryService {
 		}
 
 		this.isFlushing = true;
-		const batchToSend = this.eventQueue.getSnapshot();
+		const snapshot = this.eventQueue.getSnapshot();
+		let anyChunkSent = false;
 
 		try {
-			const success = await sendTelemetryBatch(batchToSend, this.fetchImpl);
-			if (success) {
+			for (let offset = 0; offset < snapshot.length; offset += MAX_AUDIT_BATCH_SIZE) {
+				const chunk = snapshot.slice(offset, offset + MAX_AUDIT_BATCH_SIZE);
+				const success = await sendTelemetryBatch(chunk, this.fetchImpl);
+				if (!success) {
+					return anyChunkSent;
+				}
 				const sentIds = new Set(
-					batchToSend.map((e) => e.id).filter((id): id is string => Boolean(id)),
+					chunk.map((e) => e.id).filter((id): id is string => Boolean(id)),
 				);
 				this.eventQueue.removeSent(sentIds);
-				return true;
+				anyChunkSent = true;
 			}
-			return false;
+			return anyChunkSent;
 		} catch (err: unknown) {
 			getActiveLoggerBridge()?.warn("[StaffTelemetry] Queue flush threw unexpectedly", err);
-			return false;
+			return anyChunkSent;
 		} finally {
 			this.isFlushing = false;
 		}

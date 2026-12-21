@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -8,6 +8,7 @@ import {
 } from "@dental/shared";
 import { auditFromRequest } from "../clinicalAuditService.js";
 import type { TenantDb } from "../db/client.js";
+import { withSavepoint } from "../db/rls.js";
 import {
 	definePublicRoute,
 	defineTenantMutation,
@@ -38,6 +39,123 @@ const medicalAccessQuerySchema = z
 		limit: z.coerce.number().int().min(1).max(200).default(50),
 	})
 	.strict();
+
+class AuditSavepointConflictSentinel extends Error {
+	constructor() {
+		super("audit_batch_savepoint_conflict");
+		this.name = "AuditSavepointConflictSentinel";
+	}
+}
+
+async function insertAuditEventsIdempotently(
+	tx: TenantDb,
+	rows: ReadonlyArray<typeof auditEvents.$inferInsert>,
+): Promise<Set<string>> {
+	if (rows.length === 0) return new Set();
+
+	const runInsert = (
+		executor: TenantDb,
+		batch: ReadonlyArray<typeof auditEvents.$inferInsert>,
+	) =>
+		executor
+			.insert(auditEvents)
+			.values([...batch])
+			.onConflictDoNothing({
+				target: [auditEvents.id, auditEvents.createdAt],
+			})
+			.returning({ id: auditEvents.id });
+
+	try {
+		return await withSavepoint(tx, async (spTx) => {
+			const inserted = await runInsert(spTx, rows);
+			if (inserted.length < rows.length) {
+				// Revert BEFORE INSERT hash-chain trigger GUC mutation when any row conflicts.
+				throw new AuditSavepointConflictSentinel();
+			}
+			return new Set(inserted.map((r) => r.id));
+		});
+	} catch (err: unknown) {
+		if (!(err instanceof AuditSavepointConflictSentinel)) {
+			throw err;
+		}
+	}
+
+	const insertedIds = new Set<string>();
+	for (const row of rows) {
+		try {
+			await withSavepoint(tx, async (spTx) => {
+				const inserted = await runInsert(spTx, [row]);
+				if (inserted.length === 0) {
+					throw new AuditSavepointConflictSentinel();
+				}
+				const insertedId = inserted[0]?.id;
+				if (insertedId) {
+					insertedIds.add(insertedId);
+				}
+			});
+		} catch (err: unknown) {
+			if (!(err instanceof AuditSavepointConflictSentinel)) {
+				throw err;
+			}
+		}
+	}
+	return insertedIds;
+}
+
+async function insertClinicalAuditLogsIdempotently(
+	tx: TenantDb,
+	rows: ReadonlyArray<typeof clinicalAuditLogs.$inferInsert>,
+): Promise<Set<string>> {
+	if (rows.length === 0) return new Set();
+
+	const runInsert = (
+		executor: TenantDb,
+		batch: ReadonlyArray<typeof clinicalAuditLogs.$inferInsert>,
+	) =>
+		executor
+			.insert(clinicalAuditLogs)
+			.values([...batch])
+			.onConflictDoNothing({
+				target: [clinicalAuditLogs.id, clinicalAuditLogs.createdAt],
+			})
+			.returning({ id: clinicalAuditLogs.id });
+
+	try {
+		return await withSavepoint(tx, async (spTx) => {
+			const inserted = await runInsert(spTx, rows);
+			if (inserted.length < rows.length) {
+				// Revert BEFORE INSERT hash-chain trigger GUC mutation when any row conflicts.
+				throw new AuditSavepointConflictSentinel();
+			}
+			return new Set(inserted.map((r) => r.id));
+		});
+	} catch (err: unknown) {
+		if (!(err instanceof AuditSavepointConflictSentinel)) {
+			throw err;
+		}
+	}
+
+	const insertedIds = new Set<string>();
+	for (const row of rows) {
+		try {
+			await withSavepoint(tx, async (spTx) => {
+				const inserted = await runInsert(spTx, [row]);
+				if (inserted.length === 0) {
+					throw new AuditSavepointConflictSentinel();
+				}
+				const insertedId = inserted[0]?.id;
+				if (insertedId) {
+					insertedIds.add(insertedId);
+				}
+			});
+		} catch (err: unknown) {
+			if (!(err instanceof AuditSavepointConflictSentinel)) {
+				throw err;
+			}
+		}
+	}
+	return insertedIds;
+}
 
 const ingestAuditEntrySchema = staffActionAuditEntrySchema
 	.extend({
@@ -323,8 +441,12 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 
 		const now = new Date();
 		const authenticatedActorId = principal.userId ?? null;
-		const validAuditEvents: Array<typeof auditEvents.$inferInsert> = [];
-		const validClinicalAuditRows: Array<typeof clinicalAuditLogs.$inferInsert> = [];
+		const seenIdsInBatch = new Set<string>();
+		const candidatePairs: Array<{
+			eventId: string;
+			auditRow: typeof auditEvents.$inferInsert;
+			clinicalRow: typeof clinicalAuditLogs.$inferInsert;
+		}> = [];
 
 		for (let idx = 0; idx < rawList.length; idx += 1) {
 			const raw = rawList[idx];
@@ -339,6 +461,11 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 
 			const entry = parsed.data;
 			const eventId = entry.id ?? randomUUID();
+			if (seenIdsInBatch.has(eventId)) {
+				continue;
+			}
+			seenIdsInBatch.add(eventId);
+
 			const sanitizedDetails = sanitizeAuditPayload(entry.details ?? {});
 			const reason =
 				entry.reason ??
@@ -350,42 +477,93 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				: now;
 			const validOccurredAt = Number.isNaN(occurredAt.getTime()) ? now : occurredAt;
 
-			validAuditEvents.push({
-				id: eventId,
-				organizationId: orgId,
-				actorUserId: authenticatedActorId,
-				entityType: entry.entityType,
-				entityId: entry.entityId,
-				action: entry.actionType,
-				reason,
-				createdAt: validOccurredAt,
-			});
-
-			validClinicalAuditRows.push({
-				organizationId: orgId,
-				patientId: entry.patientId ?? null,
-				actorUserId: authenticatedActorId,
-				userId: authenticatedActorId,
-				actorLogin: principal.fullName ?? null,
-				eventType: "STAFF_ACTION",
-				action: entry.actionType.toUpperCase(),
-				resourceType: entry.entityType,
-				entityType: entry.entityType,
-				entityId: entry.entityId,
-				ipAddress: ip,
-				userAgent,
-				meta: sanitizedDetails,
-				createdAt: validOccurredAt,
+			candidatePairs.push({
+				eventId,
+				auditRow: {
+					id: eventId,
+					organizationId: orgId,
+					actorUserId: authenticatedActorId,
+					entityType: entry.entityType,
+					entityId: entry.entityId,
+					action: entry.actionType,
+					reason,
+					createdAt: validOccurredAt,
+				},
+				clinicalRow: {
+					id: eventId,
+					organizationId: orgId,
+					patientId: entry.patientId ?? null,
+					actorUserId: authenticatedActorId,
+					userId: authenticatedActorId,
+					actorLogin: principal.fullName ?? null,
+					eventType: "STAFF_ACTION",
+					action: entry.actionType.toUpperCase(),
+					resourceType: entry.entityType,
+					entityType: entry.entityType,
+					entityId: entry.entityId,
+					ipAddress: ip,
+					userAgent,
+					meta: sanitizedDetails,
+					createdAt: validOccurredAt,
+				},
 			});
 		}
 
-		await tx.insert(auditEvents).values(validAuditEvents);
-		await tx.insert(clinicalAuditLogs).values(validClinicalAuditRows);
+		// Serialize concurrent retries for the same tenant using the same lock key
+		// as audit_events_hash_chain_bi_trigger so pre-filtering sees committed IDs
+		// without firing the BEFORE INSERT trigger on duplicates.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext('audit_chain:ae:' || ${orgId}::text))`,
+		);
 
-		return reply.status(201).send({
+		const candidateIds = candidatePairs.map((pair) => pair.eventId);
+		const existingAuditRows = await tx
+			.select({ id: auditEvents.id })
+			.from(auditEvents)
+			.where(
+				and(
+					eq(auditEvents.organizationId, orgId),
+					inArray(auditEvents.id, candidateIds),
+				),
+			);
+		const existingIds = new Set(existingAuditRows.map((row) => row.id));
+
+		const pendingPairs = candidatePairs.filter(
+			(pair) => !existingIds.has(pair.eventId),
+		);
+		if (pendingPairs.length === 0) {
+			return reply.status(200).send({
+				success: true,
+				count: 0,
+				inserted: 0,
+				skipped: rawList.length,
+				insertedIds: [],
+			});
+		}
+
+		const insertedAuditIdSet = await insertAuditEventsIdempotently(
+			tx,
+			pendingPairs.map((pair) => pair.auditRow),
+		);
+		const pairsToLogClinically = pendingPairs.filter((pair) =>
+			insertedAuditIdSet.has(pair.eventId),
+		);
+
+		await insertClinicalAuditLogsIdempotently(
+			tx,
+			pairsToLogClinically.map((pair) => pair.clinicalRow),
+		);
+
+		const insertedIds = pairsToLogClinically.map((pair) => pair.eventId);
+		const skipped = rawList.length - insertedIds.length;
+		const statusCode = insertedIds.length > 0 ? 201 : 200;
+
+		return reply.status(statusCode).send({
 			success: true,
-			count: validAuditEvents.length,
-			insertedIds: validAuditEvents.map((e) => e.id),
+			count: insertedIds.length,
+			inserted: insertedIds.length,
+			skipped,
+			insertedIds,
 		});
 	};
 

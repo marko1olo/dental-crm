@@ -10,6 +10,7 @@ import type { StaffActionAuditEntry, StaffActionType } from "@dental/shared/logg
 export const LOCAL_STORAGE_STAFF_EVENTS_KEY = "dente_staff_audit_events_v1";
 export const LEGACY_OFFLINE_STAFF_AUDIT_KEY = "dente_offline_staff_audit_buffer";
 export const MAX_OFFLINE_STAFF_EVENTS = 200;
+export const MAX_AUDIT_BATCH_SIZE = 100;
 export const AUTO_FLUSH_INTERVAL_MS = 10_000;
 export const BATCH_SIZE_THRESHOLD = 10;
 export const STAFF_AUDIT_IDB_NAME = "dente_clinic_outbox_v1";

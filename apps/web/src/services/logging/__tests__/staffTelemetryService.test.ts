@@ -341,4 +341,46 @@ describe("StaffTelemetryService — Clinical & Staff Activity Forensic Audit", (
 		);
 		registerTelemetryLoggerBridge(null);
 	});
+
+	it("8. chunks >100 offline events into batches <=100 and accepts idempotent 200 OK replay", async () => {
+		const chunkService = new StaffTelemetryService({ disableLanBroadcast: true });
+		chunkService.clearQueue();
+		for (let i = 0; i < 125; i += 1) {
+			chunkService.recordAction({
+				actionType: "custom_action",
+				entityType: "batch_chunk_test",
+				entityId: `chunk-item-${i}`,
+			});
+		}
+		assert.equal(chunkService.getQueuedEvents().length, 125);
+
+		const chunkSizes: number[] = [];
+		const chunkFetch: typeof fetch = async (_input, init) => {
+			const body = JSON.parse(String(init?.body ?? "{}")) as { events?: unknown[] };
+			const len = Array.isArray(body.events) ? body.events.length : 0;
+			chunkSizes.push(len);
+			// Second chunk simulates idempotent 200 OK replay response
+			const status = chunkSizes.length === 1 ? 201 : 200;
+			return new Response(
+				JSON.stringify({
+					success: true,
+					count: status === 201 ? len : 0,
+					inserted: status === 201 ? len : 0,
+					skipped: status === 201 ? 0 : len,
+					insertedIds: [],
+				}),
+				{ status, headers: { "Content-Type": "application/json" } },
+			);
+		};
+		const flushChunkService = new StaffTelemetryService({
+			queue: chunkService.getEventQueue(),
+			fetchImpl: chunkFetch,
+			disableLanBroadcast: true,
+		});
+
+		const ok = await flushChunkService.flushQueue();
+		assert.equal(ok, true);
+		assert.deepEqual(chunkSizes, [100, 25]);
+		assert.equal(chunkService.getQueuedEvents().length, 0);
+	});
 });

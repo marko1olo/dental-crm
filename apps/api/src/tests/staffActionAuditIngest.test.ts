@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import test, { after, before } from "node:test";
 import type { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import {
+	computeAuditEventEntryHash,
+	computeClinicalAuditEntryHash,
+	verifyAuditHashChain,
+} from "../db/auditHashChain.js";
 import { db } from "../db/client.js";
 import { auditEvents, clinicalAuditLogs, organizations, users } from "../db/schema.js";
 import { registerAuditRoutes } from "../routes/audit.js";
@@ -18,16 +24,18 @@ const NAMESPACE = "staff-audit-ingest-test";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const FOREIGN_ORG_ID = fixtureUuid(NAMESPACE, 2);
 const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 10);
+const FOREIGN_DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 11);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 20);
 
 import Fastify from "fastify";
 
 let app: FastifyInstance;
 let doctorAuthToken: string;
+let foreignDoctorAuthToken: string;
 let databaseAvailable = true;
 
 function isMissingDatabase(error: unknown): boolean {
-	const cause = error && typeof error === "object" && "cause" in error ? String((error as any).cause) : "";
+	const cause = error && typeof error === "object" && "cause" in error ? String(error.cause) : "";
 	const message = error instanceof Error ? `${error.message} ${cause}` : String(error);
 	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
 		message,
@@ -43,6 +51,14 @@ before(async () => {
 		},
 		authTokenSecret(),
 	);
+	foreignDoctorAuthToken = signToken(
+		{
+			userId: FOREIGN_DOCTOR_USER_ID,
+			organizationId: FOREIGN_ORG_ID,
+			role: "doctor",
+		},
+		authTokenSecret(),
+	);
 
 	app = Fastify();
 	await registerAuditRoutes(app);
@@ -51,7 +67,7 @@ before(async () => {
 	try {
 		await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 
-		// Seed fixture tenant
+		// Seed fixture tenants
 		await withFixtureTenant(ORG_ID, async () => {
 			await db.insert(organizations).values({
 				id: ORG_ID,
@@ -64,6 +80,20 @@ before(async () => {
 				email: "doctor@dente-test.local",
 				role: "doctor",
 				fullName: "Д-р Тестов А.А.",
+			}).onConflictDoNothing();
+		});
+		await withFixtureTenant(FOREIGN_ORG_ID, async () => {
+			await db.insert(organizations).values({
+				id: FOREIGN_ORG_ID,
+				name: "Клиника Дент-Аудит Чужая",
+			}).onConflictDoNothing();
+
+			await db.insert(users).values({
+				id: FOREIGN_DOCTOR_USER_ID,
+				organizationId: FOREIGN_ORG_ID,
+				email: "foreign-doctor@dente-test.local",
+				role: "doctor",
+				fullName: "Д-р Чужой Б.Б.",
 			}).onConflictDoNothing();
 		});
 	} catch (error) {
@@ -210,11 +240,14 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(clinicalRow.action, "DIAGNOSIS_CHANGE");
 
 		// Verify 152-FZ Sanitization: sensitive credentials must be redacted!
-		const meta = clinicalRow.meta as Record<string, unknown>;
-		assert.strictEqual(meta.password, "[REDACTED]");
-		assert.strictEqual(meta.cardNumber, "[REDACTED]");
+		const meta = clinicalRow.meta;
+		assert.ok(meta && typeof meta === "object" && !Array.isArray(meta), "clinical meta must be object");
+		assert.strictEqual("password" in meta ? meta.password : undefined, "[REDACTED]");
+		assert.strictEqual("cardNumber" in meta ? meta.cardNumber : undefined, "[REDACTED]");
 		// Clinical state preserved:
-		assert.deepStrictEqual((meta.newState as any).icdCode, "K04.0");
+		const newState = "newState" in meta ? meta.newState : undefined;
+		assert.ok(newState && typeof newState === "object" && !Array.isArray(newState));
+		assert.strictEqual("icdCode" in newState ? newState.icdCode : undefined, "K04.0");
 	});
 
 	await t.test("5. POST /api/audit/events/batch - Ingests multi-action queue with financial actions (when DB connected)", async () => {
@@ -426,7 +459,7 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 			payload: {
 				events: [
 					{
-						id: fixtureUuid(NAMESPACE, 501),
+						id: randomUUID(),
 						actionType: "emr_open",
 						entityType: "emr",
 						entityId: "visit-omitted-org",
@@ -440,5 +473,354 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		});
 		assert.strictEqual(validClientRes.statusCode, 201);
 		assert.strictEqual(validClientRes.json().count, 1);
+	});
+
+	await t.test("11. Idempotency: repeated batch, omitted timestamp retry, intra-batch dedup, mixed batch, and concurrent retries", async () => {
+		if (!databaseAvailable) {
+			assert.fail("Live PostgreSQL 18 must be connected for staffActionAuditIngest test 11");
+		}
+
+		const idA = randomUUID();
+		const idB = randomUUID();
+		const idC = randomUUID();
+		const fixedTs = new Date(Date.now() + 1_000).toISOString();
+
+		// 11a. Initial insert with intra-batch duplicate idA
+		const firstRes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: authHeaders,
+			payload: {
+				events: [
+					{
+						id: idA,
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "idem-a",
+						clientTimestamp: fixedTs,
+					},
+					{
+						id: idA,
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "idem-a-dup",
+						clientTimestamp: fixedTs,
+					},
+					{
+						id: idB,
+						actionType: "document_print",
+						entityType: "document",
+						entityId: "idem-b",
+						clientTimestamp: fixedTs,
+					},
+				],
+			},
+		});
+		assert.strictEqual(firstRes.statusCode, 201, firstRes.body);
+		const firstBody = firstRes.json();
+		assert.strictEqual(firstBody.success, true);
+		assert.strictEqual(firstBody.count, 2);
+		assert.strictEqual(firstBody.inserted, 2);
+		assert.strictEqual(firstBody.skipped, 1);
+		assert.deepStrictEqual(firstBody.insertedIds, [idA, idB]);
+
+		// 11b. Exact replay with same eventIds and timestamps -> 200, 0 inserts, 2 skipped, 0 500
+		const replayRes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: authHeaders,
+			payload: {
+				events: [
+					{
+						id: idA,
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "idem-a",
+						clientTimestamp: fixedTs,
+					},
+					{
+						id: idB,
+						actionType: "document_print",
+						entityType: "document",
+						entityId: "idem-b",
+						clientTimestamp: fixedTs,
+					},
+				],
+			},
+		});
+		assert.strictEqual(replayRes.statusCode, 200, replayRes.body);
+		const replayBody = replayRes.json();
+		assert.strictEqual(replayBody.success, true);
+		assert.strictEqual(replayBody.count, 0);
+		assert.strictEqual(replayBody.inserted, 0);
+		assert.strictEqual(replayBody.skipped, 2);
+		assert.deepStrictEqual(replayBody.insertedIds, []);
+
+		// 11c. Replay with omitted clientTimestamp (different created_at) -> still 200, 0 duplicates
+		const omittedTsRes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: authHeaders,
+			payload: {
+				events: [
+					{
+						id: idA,
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "idem-a",
+					},
+				],
+			},
+		});
+		assert.strictEqual(omittedTsRes.statusCode, 200, omittedTsRes.body);
+		assert.strictEqual(omittedTsRes.json().inserted, 0);
+		assert.strictEqual(omittedTsRes.json().skipped, 1);
+
+		// 11d. Mixed batch: 1 old (idA) + 1 new (idC) -> 201, inserts only idC
+		const mixedRes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: authHeaders,
+			payload: {
+				events: [
+					{
+						id: idA,
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "idem-a",
+						clientTimestamp: fixedTs,
+					},
+					{
+						id: idC,
+						actionType: "shift_open",
+						entityType: "cash_shift",
+						entityId: "idem-c",
+						clientTimestamp: fixedTs,
+					},
+				],
+			},
+		});
+		assert.strictEqual(mixedRes.statusCode, 201, mixedRes.body);
+		const mixedBody = mixedRes.json();
+		assert.strictEqual(mixedBody.count, 1);
+		assert.strictEqual(mixedBody.inserted, 1);
+		assert.strictEqual(mixedBody.skipped, 1);
+		assert.deepStrictEqual(mixedBody.insertedIds, [idC]);
+
+		// 11e. Concurrent identical retries (simulates beforeunload beacon + flushQueue race)
+		const idConc1 = randomUUID();
+		const idConc2 = randomUUID();
+		const concurrentPayload = {
+			events: [
+				{
+					id: idConc1,
+					actionType: "emr_open",
+					entityType: "emr",
+					entityId: "conc-1",
+					clientTimestamp: fixedTs,
+				},
+				{
+					id: idConc2,
+					actionType: "emr_open",
+					entityType: "emr",
+					entityId: "conc-2",
+					clientTimestamp: fixedTs,
+				},
+			],
+		};
+		const [concA, concB] = await Promise.all([
+			app.inject({
+				method: "POST",
+				url: "/api/audit/events/batch",
+				headers: authHeaders,
+				payload: concurrentPayload,
+			}),
+			app.inject({
+				method: "POST",
+				url: "/api/audit/events/batch",
+				headers: authHeaders,
+				payload: concurrentPayload,
+			}),
+		]);
+		const statuses = [concA.statusCode, concB.statusCode].sort();
+		assert.deepStrictEqual(statuses, [200, 201]);
+		assert.strictEqual(concA.json().inserted + concB.json().inserted, 2);
+		assert.strictEqual(concA.json().skipped + concB.json().skipped, 2);
+
+		// Verify exact row counts in BOTH audit_events AND clinical_audit_logs (0 duplicates)
+		const trackedIds = [idA, idB, idC, idConc1, idConc2];
+		const counts = await withFixtureTenant(ORG_ID, async (tx) => {
+			const ae = await tx
+				.select({ id: auditEvents.id })
+				.from(auditEvents)
+				.where(and(eq(auditEvents.organizationId, ORG_ID), inArray(auditEvents.id, trackedIds)));
+			const cal = await tx
+				.select({ id: clinicalAuditLogs.id })
+				.from(clinicalAuditLogs)
+				.where(and(eq(clinicalAuditLogs.organizationId, ORG_ID), inArray(clinicalAuditLogs.id, trackedIds)));
+			return { aeCount: ae.length, calCount: cal.length };
+		});
+		assert.strictEqual(counts.aeCount, 5);
+		assert.strictEqual(counts.calCount, 5);
+	});
+
+	await t.test("12. Cross-tenant eventId collision isolation and hash-chain integrity", async () => {
+		if (!databaseAvailable) {
+			assert.fail("Live PostgreSQL 18 must be connected for staffActionAuditIngest test 12");
+		}
+
+		const sharedEventId = randomUUID();
+		const foreignNewEventId = randomUUID();
+		const sharedTs = new Date(Date.now() + 5_000).toISOString();
+		const foreignAuthHeaders = {
+			"x-dente-staff-token": foreignDoctorAuthToken,
+			"x-dente-clinic-token": foreignDoctorAuthToken,
+		};
+
+		// Tenant A creates sharedEventId
+		const orgARes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: authHeaders,
+			payload: {
+				events: [
+					{
+						id: sharedEventId,
+						actionType: "diagnosis_change",
+						entityType: "emr",
+						entityId: "org-a-secret-entity",
+						reason: "Original Tenant A reason",
+						clientTimestamp: sharedTs,
+					},
+				],
+			},
+		});
+		assert.strictEqual(orgARes.statusCode, 201, orgARes.body);
+
+		// Tenant B attempts to send colliding (sharedEventId, sharedTs) BEFORE a legitimate new row
+		const orgBRes = await app.inject({
+			method: "POST",
+			url: "/api/audit/events/batch",
+			headers: foreignAuthHeaders,
+			payload: {
+				events: [
+					{
+						id: sharedEventId,
+						actionType: "emr_open",
+						entityType: "emr",
+						entityId: "org-b-tamper-attempt",
+						reason: "Spoofed Tenant B reason",
+						clientTimestamp: sharedTs,
+					},
+					{
+						id: foreignNewEventId,
+						actionType: "shift_open",
+						entityType: "cash_shift",
+						entityId: "org-b-legit",
+						clientTimestamp: sharedTs,
+					},
+				],
+			},
+		});
+		assert.strictEqual(orgBRes.statusCode, 201, orgBRes.body);
+		const orgBBody = orgBRes.json();
+		assert.strictEqual(orgBBody.inserted, 1);
+		assert.strictEqual(orgBBody.skipped, 1);
+		assert.deepStrictEqual(orgBBody.insertedIds, [foreignNewEventId]);
+
+		// Tenant A's record must remain untouched
+		const [orgARow] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(auditEvents).where(eq(auditEvents.id, sharedEventId)),
+		);
+		assert.ok(orgARow);
+		assert.strictEqual(orgARow.organizationId, ORG_ID);
+		assert.strictEqual(orgARow.entityId, "org-a-secret-entity");
+		assert.strictEqual(orgARow.reason, "Original Tenant A reason");
+
+		// Tenant B must have foreignNewEventId and MUST NOT have sharedEventId (no overwritten row and no orphan clinical row)
+		const orgBRows = await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+			const ae = await tx
+				.select()
+				.from(auditEvents)
+				.where(
+					and(
+						eq(auditEvents.organizationId, FOREIGN_ORG_ID),
+						inArray(auditEvents.id, [sharedEventId, foreignNewEventId]),
+					),
+				);
+			const cal = await tx
+				.select()
+				.from(clinicalAuditLogs)
+				.where(
+					and(
+						eq(clinicalAuditLogs.organizationId, FOREIGN_ORG_ID),
+						inArray(clinicalAuditLogs.id, [sharedEventId, foreignNewEventId]),
+					),
+				);
+			const aeChain = await verifyAuditHashChain(tx, {
+				table: "audit_events",
+				organizationId: FOREIGN_ORG_ID,
+			});
+			const calChain = await verifyAuditHashChain(tx, {
+				table: "clinical_audit_logs",
+				organizationId: FOREIGN_ORG_ID,
+			});
+			return { ae, cal, aeChain, calChain };
+		});
+		assert.deepStrictEqual(orgBRows.ae.map((r) => r.id), [foreignNewEventId]);
+		assert.deepStrictEqual(orgBRows.cal.map((r) => r.id), [foreignNewEventId]);
+		assert.strictEqual(orgBRows.aeChain.valid, true, orgBRows.aeChain.reason ?? "invalid audit_events chain");
+		assert.strictEqual(orgBRows.calChain.valid, true, orgBRows.calChain.reason ?? "invalid clinical_audit_logs chain");
+
+		// Verify Tenant A's newly inserted rows have valid entryHash digests matching PG18 trigger
+		const orgARowCheck = await withFixtureTenant(ORG_ID, async (tx) => {
+			const [aeRow] = await tx
+				.select()
+				.from(auditEvents)
+				.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.id, sharedEventId)));
+			const [calRow] = await tx
+				.select()
+				.from(clinicalAuditLogs)
+				.where(
+					and(
+						eq(clinicalAuditLogs.organizationId, ORG_ID),
+						eq(clinicalAuditLogs.id, sharedEventId),
+					),
+				);
+			return { aeRow, calRow };
+		});
+		assert.ok(orgARowCheck.aeRow, "Tenant A audit_events row must exist");
+		assert.ok(orgARowCheck.calRow, "Tenant A clinical_audit_logs row must exist");
+		assert.strictEqual(
+			orgARowCheck.aeRow.entryHash,
+			computeAuditEventEntryHash({
+				prevHash: orgARowCheck.aeRow.prevHash,
+				id: orgARowCheck.aeRow.id,
+				organizationId: orgARowCheck.aeRow.organizationId,
+				actorUserId: orgARowCheck.aeRow.actorUserId,
+				entityType: orgARowCheck.aeRow.entityType,
+				entityId: orgARowCheck.aeRow.entityId,
+				action: orgARowCheck.aeRow.action,
+				reason: orgARowCheck.aeRow.reason,
+				createdAt: orgARowCheck.aeRow.createdAt,
+			}),
+		);
+		assert.strictEqual(
+			orgARowCheck.calRow.entryHash,
+			computeClinicalAuditEntryHash({
+				prevHash: orgARowCheck.calRow.prevHash,
+				id: orgARowCheck.calRow.id,
+				organizationId: orgARowCheck.calRow.organizationId,
+				actorUserId: orgARowCheck.calRow.actorUserId,
+				userId: orgARowCheck.calRow.userId,
+				action: orgARowCheck.calRow.action,
+				eventType: orgARowCheck.calRow.eventType,
+				entityType: orgARowCheck.calRow.entityType,
+				entityId: orgARowCheck.calRow.entityId,
+				resourceType: orgARowCheck.calRow.resourceType,
+				resourceId: orgARowCheck.calRow.resourceId,
+				createdAt: orgARowCheck.calRow.createdAt,
+			}),
+		);
 	});
 });
