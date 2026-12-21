@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Spline, Sparkles } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../../ui";
+import { DenteButton, DenteSegmented, DenteSelect, type DenteSegmentedOption } from "../../../ui";
 import type { WorkspaceCommonProps } from "./workspaceTypes";
 import { PanoramicCrossSectionGrid } from "./PanoramicCrossSectionGrid";
 import { CbctPanoramicFdiRibbon } from "../CbctPanoramicFdiRibbon";
@@ -9,6 +9,56 @@ import {
 	DEFAULT_PANO_CROSS_SECTION_CONFIG,
 	type PanoCrossSectionSeriesConfig,
 } from "../panoramic/cbctCrossSectionSeriesMath";
+
+export type PanoProjectionUiMode = "ray_sum" | "slice" | "mip";
+
+export const PANO_PROJECTION_MODE_OPTIONS: readonly DenteSegmentedOption<PanoProjectionUiMode>[] = [
+	{
+		value: "ray_sum",
+		label: "Обзор",
+		title: "Диагностический обзор с видимостью очагов и кист",
+		testId: "cbct-pano-mode-ray-sum",
+	},
+	{
+		value: "slice",
+		label: "Срез",
+		title: "Тонкий кривой срез без наложения для оценки каналов и мелких очагов",
+		testId: "cbct-pano-mode-slice",
+	},
+	{
+		value: "mip",
+		label: "Контур",
+		title: "Плотный обзор костей, металла и ретенированных зубов. Не подходит для поиска скрытых кист",
+		testId: "cbct-pano-mode-mip",
+	},
+];
+
+export function normalizePanoProjectionUiMode(rawMode?: string | null | undefined): PanoProjectionUiMode {
+	if (rawMode === "slice" || rawMode === "single") return "slice";
+	if (rawMode === "mip") return "mip";
+	// "ray_sum", "raysum", "film_opg", "film", "average", "blend", or unset -> "Обзор"
+	return "ray_sum";
+}
+
+export interface CbctPanoProjectionModeSwitchProps {
+	readonly panoProjectionMode?: string | undefined;
+	readonly onChangePanoProjectionMode: (mode: PanoProjectionUiMode) => void;
+}
+
+export const CbctPanoProjectionModeSwitch: React.FC<CbctPanoProjectionModeSwitchProps> = ({
+	panoProjectionMode,
+	onChangePanoProjectionMode,
+}) => (
+	<div className="shrink-0 max-w-full" data-testid="cbct-pano-projection-mode-switch">
+		<DenteSegmented<PanoProjectionUiMode>
+			size="sm"
+			ariaLabel="Режим панорамного снимка"
+			value={normalizePanoProjectionUiMode(panoProjectionMode)}
+			onChange={onChangePanoProjectionMode}
+			options={PANO_PROJECTION_MODE_OPTIONS}
+		/>
+	</div>
+);
 
 export interface PanoramicWorkspaceProps extends WorkspaceCommonProps {
 	readonly jawType?: "mandible" | "maxilla" | undefined;
@@ -59,7 +109,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 	onChangeSlabMode,
 	panoThicknessMm = 12.0,
 	onChangePanoThicknessMm,
-	panoProjectionMode = "average",
+	panoProjectionMode = "ray_sum",
 	onChangePanoProjectionMode,
 	onSelectClinicalPreset,
 	activePresetId,
@@ -181,7 +231,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={() => onSwitchJaw("maxilla")}
-								className={`h-7 min-h-[28px] px-2.5 py-0.5 rounded-md text-[11px] font-medium ${
+								className={`h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] max-md:min-w-[44px] px-2.5 py-0.5 rounded-md text-[11px] font-medium ${
 									jawType === "maxilla"
 										? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs border border-[var(--line)]"
 										: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -195,7 +245,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 								variant="ghost"
 								size="sm"
 								onClick={() => onSwitchJaw("mandible")}
-								className={`h-7 min-h-[28px] px-2.5 py-0.5 rounded-md text-[11px] font-medium ${
+								className={`h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] max-md:min-w-[44px] px-2.5 py-0.5 rounded-md text-[11px] font-medium ${
 									jawType === "mandible"
 										? "bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs border border-[var(--line)]"
 										: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -219,7 +269,14 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 					className="flex-1 min-w-0"
 				/>
 
-				<div className="flex items-center justify-end gap-1.5 shrink-0">
+				<div className="flex flex-wrap xl:flex-nowrap items-center justify-end gap-1.5 min-w-0 max-w-full shrink-0">
+					{onChangePanoProjectionMode && (
+						<CbctPanoProjectionModeSwitch
+							panoProjectionMode={panoProjectionMode}
+							onChangePanoProjectionMode={onChangePanoProjectionMode}
+						/>
+					)}
+
 					{onSelectPanoTroughPreset && (
 						<div className="w-[106px] shrink-0" data-testid="cbct-pano-trough-presets">
 							<DenteSelect
@@ -231,7 +288,7 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 										onSelectPanoTroughPreset(next);
 									}
 								}}
-								className="[&>button]:h-7 [&>button]:min-h-[28px] [&>button]:px-2 [&>button]:text-[11px]"
+								className="[&>button]:h-7 [&>button]:min-h-[28px] max-md:[&>button]:h-11 max-md:[&>button]:min-h-[44px] [&>button]:px-2 [&>button]:text-[11px]"
 								options={[
 									{ value: "1mm", label: "Слой 1 мм" },
 									{ value: "12mm", label: "Слой 12 мм" },
@@ -247,16 +304,17 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={onToggleUnsharp}
-							className={`h-7 min-h-[28px] px-2 rounded-md text-[11px] font-medium gap-1 border whitespace-nowrap ${
+							aria-pressed={isUnsharpActive}
+							className={`h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 rounded-md text-[11px] font-medium gap-1 border whitespace-nowrap ${
 								isUnsharpActive
 									? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/50 font-semibold"
 									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)] hover:text-[var(--ink)]"
 							}`}
 							data-testid="cbct-pano-unsharp-toggle-btn"
-							title="Контурная резкость ОПТГ"
+							title={isUnsharpActive ? "Усиление резкости включено" : "Усилить резкость панорамного снимка"}
 							leftIcon={<Sparkles className={`w-3 h-3 shrink-0 ${isUnsharpActive ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`} />}
 						>
-							<span>{isUnsharpActive ? "Контур" : "Стандарт"}</span>
+							<span>Резкость</span>
 						</DenteButton>
 					)}
 				</div>

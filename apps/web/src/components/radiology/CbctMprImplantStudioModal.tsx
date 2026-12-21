@@ -195,8 +195,25 @@ export const CbctMprImplantStudioModal: React.FC<
 		initialTool, initialNervePoints, patientName: patientName ?? undefined, patientId: patientId ?? undefined,
 	});
 
+	const studyIdForPersistence =
+		study && typeof study === "object" && "id" in study && typeof study.id === "string"
+			? study.id
+			: null;
+	const studySeriesUidForPersistence =
+		study &&
+		typeof study === "object" &&
+		"metadata" in study &&
+		study.metadata &&
+		typeof study.metadata === "object" &&
+		"dicomSeriesUid" in study.metadata &&
+		typeof study.metadata.dicomSeriesUid === "string"
+			? study.metadata.dicomSeriesUid
+			: study && typeof study === "object" && "seriesInstanceUid" in study && typeof study.seriesInstanceUid === "string"
+				? study.seriesInstanceUid
+				: null;
+
 	const ctrl = useCbctStudioController({
-		isOpen, onClose, study: (study && "studyType" in study ? (study as RadiologyStudy) : null), patientName: patientName ?? undefined, patientId: patientId ?? undefined, onApplyToDiary: effectiveApplyToDiary, onApplyToDiary043: effectiveApplyToDiary, onApplyToPlan,
+		isOpen, onClose, study: (study && "studyType" in study ? (study as RadiologyStudy) : null), studyIdForPersistence, studySeriesUidForPersistence, patientName: patientName ?? undefined, patientId: patientId ?? undefined, initialStudioMode, onApplyToDiary: effectiveApplyToDiary, onApplyToDiary043: effectiveApplyToDiary, onApplyToPlan,
 		initialVolume, initialImageIds, autoLoadDemo, state, modalContainerRef,
 	});
 

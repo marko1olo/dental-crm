@@ -223,7 +223,7 @@ export function useCbctStudioModalState({
 	const [slabMode, setSlabMode] = useState<SlabProjectionMode>("single");
 	const [slabThicknessMm, setSlabThicknessMm] = useState<number>(() => doctorDefaults.mprThicknessMm);
 	const [panoThicknessMm, setPanoThicknessMm] = useState<number>(() => doctorDefaults.panoThicknessMm);
-	const [panoProjectionMode, setPanoProjectionMode] = useState<string>("average");
+	const [panoProjectionMode, setPanoProjectionMode] = useState<string>("ray_sum");
 	const [loadedSliceCount, setLoadedSliceCount] = useState<number>(() =>
 		volume && !volume.isDisposed && volume.data && !volume.isProgressivePreview ? volume.dimensions.depth : 0,
 	);

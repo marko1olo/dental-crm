@@ -332,3 +332,23 @@ export function buildVolumeGeometryFingerprint(
 		matrixIjkToWorld4x4,
 	};
 }
+
+export {
+	CBCT_VIEWER_STATE_LRU_PREFIX,
+	CBCT_VIEWER_STATE_MAX_ENTRIES,
+	CBCT_VIEWER_STATE_SAVE_DEBOUNCE_MS,
+	CBCT_VIEWER_STATE_STORAGE_PREFIX,
+	buildCbctViewerStateLruKey,
+	buildCbctViewerStateStorageKey,
+	listCbctViewerStateLru,
+	loadCbctViewerStateSidecar,
+	resolveCbctSeriesUid,
+	sanitizePersistedCbctViewerState,
+	saveCbctViewerStateSidecar,
+	type CbctViewerStateLoadResult,
+	type CbctViewerStateLruEntry,
+	type CbctViewerStateStorageLike,
+	type PersistedCbctStudioTab,
+	type PersistedCbctViewerState,
+	type PersistedCbctViewerStateSidecar,
+} from "./cbctViewerStateStorage";

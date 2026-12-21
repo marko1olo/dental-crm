@@ -31,13 +31,17 @@ import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import { useCbctStudioLifecycle } from "./useCbctStudioLifecycle";
 import { useCbctStudioArchReconstruction } from "./useCbctStudioArchReconstruction";
 import { useCbctStudioHotkeys } from "./useCbctStudioHotkeys";
+import { useCbctStudioViewerPersistence } from "./useCbctStudioViewerPersistence";
 
 export interface UseCbctStudioControllerProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly study?: RadiologyStudy | null | undefined;
+	readonly studyIdForPersistence?: string | null | undefined;
+	readonly studySeriesUidForPersistence?: string | null | undefined;
 	readonly patientName?: string | undefined;
 	readonly patientId?: string | undefined;
+	readonly initialStudioMode?: StudioMode | undefined;
 	readonly onApplyToDiary?: ((diaryText: string) => void) | undefined;
 	readonly onApplyToDiary043?: ((diaryText: string) => void) | undefined;
 	readonly onApplyToPlan?: ((item: TreatmentPlanItem) => void) | undefined;
@@ -63,8 +67,11 @@ export function useCbctStudioController({
 	isOpen,
 	onClose,
 	study,
+	studyIdForPersistence,
+	studySeriesUidForPersistence,
 	patientName,
 	patientId,
+	initialStudioMode,
 	onApplyToDiary,
 	onApplyToDiary043,
 	onApplyToPlan,
@@ -310,7 +317,17 @@ export function useCbctStudioController({
 		}
 	}, [isOpen, state.volume, initialImageIds, dicomLoader.handleLoadImageIds]);
 
-	const { handleCloseStudio, handleOpenPopoutWindow } = useCbctStudioLifecycle({
+	const { flushViewerState } = useCbctStudioViewerPersistence({
+		isOpen,
+		study,
+		studyIdOverride: studyIdForPersistence,
+		studySeriesUidOverride: studySeriesUidForPersistence,
+		patientId,
+		initialStudioMode,
+		state,
+	});
+
+	const { handleCloseStudio: handleCloseStudioBase, handleOpenPopoutWindow } = useCbctStudioLifecycle({
 		isOpen,
 		onClose,
 		study,
@@ -323,6 +340,11 @@ export function useCbctStudioController({
 		handleLoadDemoVolume: dicomLoader.handleLoadDemoVolume,
 		onAbortDicomLoad: dicomLoader.abortLoad,
 	});
+
+	const handleCloseStudio = useCallback(() => {
+		flushViewerState();
+		handleCloseStudioBase();
+	}, [flushViewerState, handleCloseStudioBase]);
 
 	const { handleToggleUnsharp } = useCbctStudioHotkeys({
 		isOpen,
