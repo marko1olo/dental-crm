@@ -143,7 +143,11 @@ function readCachedDemoVolume(): CbctVoxelVolume | null {
 		return null;
 	}
 	const win = window as typeof window & CbctWindowDemoExtension;
-	return win.__cbctDemoVolume ?? null;
+	const vol = win.__cbctDemoVolume;
+	if (!vol || vol.isDisposed || vol.data === null) {
+		return null;
+	}
+	return vol;
 }
 
 function writeCachedDemoVolume(vol: CbctVoxelVolume): void {

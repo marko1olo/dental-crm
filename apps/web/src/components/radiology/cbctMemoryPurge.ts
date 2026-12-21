@@ -6,7 +6,13 @@
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import { disposeCbctVolume } from "./cbctVolumeLifecycleMath";
 import { releaseCbctFilterScratchBuffers } from "./cbctColorizeFilter";
+import { clearLutCache } from "./cbctLutMath";
+import { releasePanoramicScratchBuffers } from "./cbctPanoramicCpuEngine";
+import { disposeGlobalWebGl2PanoramicEngine } from "./cbctPanoramicWebGlEngine";
+import { resetGlobalCbctNerveWorkerBridge } from "./cbctNerveWorkerBridge";
 import { releaseTrgScratchBuffers } from "./mpr/trg/cbctTrgProjection";
+import { clearCachedActiveCbctVolume } from "./mpr/cbctStudioSyncChannel";
+import { releaseInt16ToHalfLut } from "./mpr/webgl/cbctR16fSupport";
 import { releaseGlReadPixelsScratch } from "./mpr/webgl/volumeGlContext/glRenderPipelines";
 import { disposeSharedCbctGlContext } from "./mpr/webgl/CbctVolumeGlContext";
 import { disposeSharedCbctWorkerBridge } from "./mpr/workerBridge/cbctWorkerBridgeCore";
@@ -166,9 +172,13 @@ export function setDicomImageLoaderPurgeHook(hook: (() => void) | null): void {
 
 export function purgeDicomImageLoader(): { readonly workerVolumesCleared: number; readonly purgeSequence: number } {
 	const workerVolumesCleared = purgeWorkerVolumeCache();
+	disposeGlobalWebGl2PanoramicEngine();
 	releaseCbctFilterScratchBuffers();
 	releaseTrgScratchBuffers();
+	releasePanoramicScratchBuffers();
 	releaseGlReadPixelsScratch();
+	releaseInt16ToHalfLut();
+	clearLutCache();
 	if (externalDicomCachePurgeHook) {
 		try {
 			externalDicomCachePurgeHook();
@@ -238,6 +248,7 @@ export function disposeCbctViewportSession(
 
 	const revokedObjectUrls = revokeAllCbctObjectUrls();
 	disposeSharedCbctWorkerBridge();
+	resetGlobalCbctNerveWorkerBridge();
 	const { workerVolumesCleared } = purgeDicomImageLoader();
 
 	if (options.terminateWorkers) {
@@ -254,13 +265,34 @@ export function disposeCbctViewportSession(
 		volumeDisposed = true;
 	}
 
-	if (typeof window !== "undefined") {
+	if (!options.preserveVolume) {
+		clearCachedActiveCbctVolume(options.volume);
+	}
+
+	if (!options.preserveVolume && typeof window !== "undefined") {
 		const win = window as typeof window & {
 			__cbctActiveVolume?: CbctVoxelVolume | undefined;
 			__cbctSharedVolume?: CbctVoxelVolume | undefined;
+			__cbctDemoVolume?: CbctVoxelVolume | undefined;
 		};
-		if (options.volume && win.__cbctActiveVolume === options.volume) win.__cbctActiveVolume = undefined;
-		if (options.volume && win.__cbctSharedVolume === options.volume) win.__cbctSharedVolume = undefined;
+		const globalKeys = ["__cbctActiveVolume", "__cbctSharedVolume", "__cbctDemoVolume"] as const;
+		const target = options.volume ?? null;
+		for (const key of globalKeys) {
+			const candidate = win[key];
+			if (!candidate) continue;
+			const shouldClear =
+				!target ||
+				candidate === target ||
+				candidate.isDisposed ||
+				candidate.id === target.id ||
+				(target.data !== null && candidate.data === target.data);
+			if (shouldClear) {
+				if (!candidate.isDisposed && candidate !== target) {
+					disposeCbctVolume(candidate);
+				}
+				win[key] = undefined;
+			}
+		}
 	}
 
 	return {

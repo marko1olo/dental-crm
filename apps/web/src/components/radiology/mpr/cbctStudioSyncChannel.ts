@@ -107,11 +107,25 @@ function isCbctVoxelVolume(candidate: unknown): candidate is CbctVoxelVolume {
 function readWindowVolumeProperty(target: unknown, key: string): CbctVoxelVolume | null {
 	if (!target || typeof target !== "object") return null;
 	const candidate = Reflect.get(target, key);
-	return isCbctVoxelVolume(candidate) ? candidate : null;
+	if (!isCbctVoxelVolume(candidate)) return null;
+	if (candidate.isDisposed || candidate.data === null) return null;
+	return candidate;
 }
 
 // In-memory cache for shared volumes between opener and popout window
 let inMemorySharedVolume: CbctVoxelVolume | null = null;
+
+function shouldClearSharedVolume(
+	cached: CbctVoxelVolume,
+	target?: CbctVoxelVolume | null,
+): boolean {
+	if (!target) return true;
+	if (cached === target) return true;
+	if (cached.isDisposed || cached.data === null) return true;
+	if (cached.id === target.id) return true;
+	if (target.data !== null && cached.data === target.data) return true;
+	return false;
+}
 
 export function cacheActiveCbctVolume(volume: CbctVoxelVolume | null): void {
 	inMemorySharedVolume = volume;
@@ -124,8 +138,41 @@ export function cacheActiveCbctVolume(volume: CbctVoxelVolume | null): void {
 	}
 }
 
+/**
+ * Releases the module-level shared CBCT volume cache (and `window.__cbctSharedVolume`).
+ * When `targetVolume` is provided, clears matching references (same object, id, backing buffer, or disposed).
+ */
+export function clearCachedActiveCbctVolume(targetVolume?: CbctVoxelVolume | null): boolean {
+	let cleared = false;
+	if (inMemorySharedVolume && shouldClearSharedVolume(inMemorySharedVolume, targetVolume)) {
+		inMemorySharedVolume = null;
+		cleared = true;
+	}
+	if (typeof window !== "undefined") {
+		try {
+			const current = Reflect.get(window, "__cbctSharedVolume");
+			if (isCbctVoxelVolume(current) && shouldClearSharedVolume(current, targetVolume)) {
+				Reflect.set(window, "__cbctSharedVolume", undefined);
+				cleared = true;
+			} else if (!targetVolume && current !== undefined) {
+				Reflect.set(window, "__cbctSharedVolume", undefined);
+				cleared = true;
+			}
+		} catch (err: unknown) {
+			logger.warn("[cbctStudioSyncChannel] clearCachedActiveCbctVolume window detach failed:", err);
+		}
+	}
+	return cleared;
+}
+
 export function getCachedActiveCbctVolume(): CbctVoxelVolume | null {
-	if (inMemorySharedVolume) return inMemorySharedVolume;
+	if (inMemorySharedVolume) {
+		if (inMemorySharedVolume.isDisposed || inMemorySharedVolume.data === null) {
+			inMemorySharedVolume = null;
+		} else {
+			return inMemorySharedVolume;
+		}
+	}
 	if (typeof window !== "undefined") {
 		const shared = readWindowVolumeProperty(window, "__cbctSharedVolume");
 		if (shared) return shared;

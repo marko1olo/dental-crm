@@ -162,7 +162,9 @@ export function useCbctStudioModalState({
 		if (initialVolume) return sealReactTypedArrayProps(initialVolume, ["data"]);
 		if ((isDemoShowcaseMode() || isDemoPatientId(patientId)) && typeof window !== "undefined") {
 			const win = window as typeof window & { __cbctDemoVolume?: CbctVoxelVolume };
-			if (win.__cbctDemoVolume) return sealReactTypedArrayProps(win.__cbctDemoVolume, ["data"]);
+			if (win.__cbctDemoVolume && !win.__cbctDemoVolume.isDisposed && win.__cbctDemoVolume.data !== null) {
+				return sealReactTypedArrayProps(win.__cbctDemoVolume, ["data"]);
+			}
 		}
 		return null;
 	});

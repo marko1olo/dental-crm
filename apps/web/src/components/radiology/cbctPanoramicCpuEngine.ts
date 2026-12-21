@@ -86,6 +86,20 @@ function acquireFloat64Scratch(current: Float64Array | null, requiredLength: num
 }
 
 /**
+ * Releases reusable Float64Array scratch buffers held by the CPU panoramic engine.
+ * Safe to invoke multiple times; called automatically during CBCT session memory purge.
+ */
+export function releasePanoramicScratchBuffers(): void {
+	panoScratchRowVoxZ = null;
+	panoScratchColPtX = null;
+	panoScratchColPtY = null;
+	panoScratchColNormX = null;
+	panoScratchColNormY = null;
+	panoScratchSampleVx = null;
+	panoScratchSampleVy = null;
+}
+
+/**
  * Reconstructs a full panoramic radiograph (OPG) by sweeping along the dental spline.
  * Default projectionMode is clinical "mip" for crisp, high-contrast bone and enamel visualization.
  * GPU-accelerated on WebGL2 (< 1ms per frame) with instant fallback to high-speed CPU path.

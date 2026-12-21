@@ -81,10 +81,24 @@ export function sealReactTypedArrayProps<T extends object>(
 }
 
 /**
- * Explicitly releases TypedArray buffers to prevent GPU/RAM memory leaks.
+ * Explicitly releases TypedArray buffers (including any runtime-attached derived LOD/preview buffers)
+ * to prevent GPU/RAM memory leaks. Safe to call repeatedly (idempotent).
  */
-export function disposeCbctVolume(volume: CbctVoxelVolume): void {
-	if (volume && !volume.isDisposed) {
+export function disposeCbctVolume(volume: CbctVoxelVolume | null | undefined): void {
+	if (!volume) return;
+	const derivedKeys = ["pyramidal", "halfRes", "quarterRes", "preview"] as const;
+	for (const key of derivedKeys) {
+		if (Reflect.has(volume, key)) {
+			const val = Reflect.get(volume, key);
+			if (val && typeof val === "object" && "data" in val) {
+				Reflect.set(val, "data", null);
+			}
+			if (val !== null) {
+				Reflect.set(volume, key, null);
+			}
+		}
+	}
+	if (!volume.isDisposed || volume.data !== null) {
 		volume.data = null;
 		Reflect.set(volume, "isDisposed", true);
 	}

@@ -124,6 +124,15 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 	useEffect(() => {
 		const canvas = canvasRef.current, canvas2d = canvas2dRef.current, targetElem = containerRef.current || canvas || canvas2d;
 		if ((!canvas && !canvas2d) || effectiveHibernated || isContextLost) return;
+		if (
+			targetElem &&
+			typeof targetElem.isConnected === "boolean" &&
+			targetElem.isConnected &&
+			typeof targetElem.getClientRects === "function" &&
+			targetElem.getClientRects().length === 0
+		) {
+			return;
+		}
 		const rect = targetElem ? targetElem.getBoundingClientRect() : { width: 320, height: 280 };
 		const safeDpr = getSafeDevicePixelRatio();
 		const rawWidth = Math.max(64, Math.floor((rect.width || 320) * safeDpr)), rawHeight = Math.max(64, Math.floor((rect.height || 280) * safeDpr));

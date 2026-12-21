@@ -22,6 +22,7 @@ export {
 	type PanoramicReconstructionOptions,
 	reconstructPanoramicView,
 	reconstructPanoramicOpg,
+	releasePanoramicScratchBuffers,
 } from "./cbctPanoramicCpuEngine";
 
 export {
@@ -31,5 +32,6 @@ export {
 	CBCT_PANORAMIC_FRAGMENT_SHADER,
 	WebGl2PanoramicEngine,
 	getGlobalWebGl2PanoramicEngine,
+	disposeGlobalWebGl2PanoramicEngine,
 	reconstructPanoramicViewWebGl2,
 } from "./cbctPanoramicWebGlEngine";

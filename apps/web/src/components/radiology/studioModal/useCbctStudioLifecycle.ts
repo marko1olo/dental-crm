@@ -32,6 +32,7 @@ export interface UseCbctStudioLifecycleProps {
 	readonly state: ReturnType<typeof useCbctStudioModalState>;
 	readonly modalContainerRef: React.RefObject<HTMLDivElement | null>;
 	readonly handleLoadDemoVolume: () => Promise<void>;
+	readonly onAbortDicomLoad?: (() => void) | undefined;
 }
 
 export function useCbctStudioLifecycle({
@@ -45,6 +46,7 @@ export function useCbctStudioLifecycle({
 	state,
 	modalContainerRef,
 	handleLoadDemoVolume,
+	onAbortDicomLoad,
 }: UseCbctStudioLifecycleProps) {
 	const isExternalVolume = useCallback((vol: CbctVoxelVolume | null): boolean => {
 		if (!vol) return false;
@@ -52,38 +54,52 @@ export function useCbctStudioLifecycle({
 		return false;
 	}, [initialVolume]);
 
-	const handleCloseStudio = useCallback(() => {
-		disposeCbctViewportSession({
-			container: modalContainerRef.current,
-			volume: state.volume,
-			preserveVolume: Boolean(initialVolume && state.volume === initialVolume),
-		});
-		if (state.volume) {
-			state.setVolume(null);
-		}
-		state.setLoadedSliceCount(0);
-		state.setWindowScope("all");
-		state.setViewportWindowOverrides(null);
-		onClose();
-	}, [state, onClose, initialVolume, modalContainerRef]);
-
 	const latestVolumeRef = useRef<CbctVoxelVolume | null>(state.volume);
 	latestVolumeRef.current = state.volume;
 	const setVolumeRef = useRef(state.setVolume);
 	setVolumeRef.current = state.setVolume;
+	const setPanoramicDataRef = useRef(state.setPanoramicData);
+	setPanoramicDataRef.current = state.setPanoramicData;
+	const setCrossSectionsRef = useRef(state.setCrossSections);
+	setCrossSectionsRef.current = state.setCrossSections;
 
 	const setLoadedSliceCountRef = useRef(state.setLoadedSliceCount);
 	setLoadedSliceCountRef.current = state.setLoadedSliceCount;
 
+	const handleCloseStudio = useCallback(() => {
+		onAbortDicomLoad?.();
+		const activeVol = latestVolumeRef.current;
+		disposeCbctViewportSession({
+			container: modalContainerRef.current,
+			volume: activeVol,
+			preserveVolume: Boolean(initialVolume && activeVol === initialVolume),
+		});
+		latestVolumeRef.current = null;
+		setVolumeRef.current(null);
+		setPanoramicDataRef.current(null);
+		setCrossSectionsRef.current([]);
+		setLoadedSliceCountRef.current(0);
+		state.setWindowScope("all");
+		state.setViewportWindowOverrides(null);
+		onClose();
+	}, [onAbortDicomLoad, state.setWindowScope, state.setViewportWindowOverrides, onClose, initialVolume, modalContainerRef]);
+
+	const onAbortDicomLoadRef = useRef(onAbortDicomLoad);
+	onAbortDicomLoadRef.current = onAbortDicomLoad;
+
 	useEffect(() => {
 		if (!isOpen) {
+			onAbortDicomLoadRef.current?.();
 			const vol = latestVolumeRef.current;
 			disposeCbctViewportSession({
 				container: modalContainerRef.current,
 				volume: vol,
 				preserveVolume: Boolean(initialVolume && vol === initialVolume),
 			});
+			latestVolumeRef.current = null;
 			if (vol) setVolumeRef.current(null);
+			setPanoramicDataRef.current(null);
+			setCrossSectionsRef.current([]);
 			setLoadedSliceCountRef.current(0);
 		}
 		return () => {
@@ -93,6 +109,7 @@ export function useCbctStudioLifecycle({
 				volume: vol,
 				preserveVolume: Boolean(initialVolume && vol === initialVolume),
 			});
+			latestVolumeRef.current = null;
 		};
 	}, [isOpen, patientId, study?.id, initialVolume, modalContainerRef]);
 
@@ -138,7 +155,9 @@ export function useCbctStudioLifecycle({
 		}
 		if (typeof window !== "undefined") {
 			const win = window as typeof window & CbctWindowVolumeExtensions;
-			if (win.__cbctDemoVolume && !state.volume) applyVol(win.__cbctDemoVolume);
+			if (win.__cbctDemoVolume && !win.__cbctDemoVolume.isDisposed && win.__cbctDemoVolume.data !== null && !state.volume) {
+				applyVol(win.__cbctDemoVolume);
+			}
 		}
 		return onClinicEvent("radiology:load-cbct-volume", (detail) => {
 			if (detail && typeof detail === "object" && "data" in detail) {

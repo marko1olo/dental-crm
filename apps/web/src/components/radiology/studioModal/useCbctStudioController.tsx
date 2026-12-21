@@ -321,6 +321,7 @@ export function useCbctStudioController({
 		state,
 		modalContainerRef,
 		handleLoadDemoVolume: dicomLoader.handleLoadDemoVolume,
+		onAbortDicomLoad: dicomLoader.abortLoad,
 	});
 
 	const { handleToggleUnsharp } = useCbctStudioHotkeys({

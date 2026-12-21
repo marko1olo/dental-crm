@@ -237,6 +237,9 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 		unregisterAbortRef.current?.();
 		unregisterAbortRef.current = null;
 		abortControllerRef.current = null;
+		lastRetryFnRef.current = null;
+		if (folderInputRef.current) folderInputRef.current.value = "";
+		if (zipInputRef.current) zipInputRef.current.value = "";
 		setDicomLoadingStatus(null);
 		setDicomProgress(0);
 		setDicomLoadError(null);
@@ -253,6 +256,9 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 			unregisterAbortRef.current?.();
 			unregisterAbortRef.current = null;
 			abortControllerRef.current = null;
+			lastRetryFnRef.current = null;
+			if (folderInputRef.current) folderInputRef.current.value = "";
+			if (zipInputRef.current) zipInputRef.current.value = "";
 		};
 	}, []);
 
@@ -324,6 +330,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 					setWindowWidth(wlZip.windowWidth);
 					setWindowLevel(wlZip.windowLevel);
 					alignArchAndCrosshair(vol);
+					lastRetryFnRef.current = null;
 					setDicomLoadingStatus(null);
 					setDicomProgress(100);
 					showToast(`Исследование загружено: ${vol.dimensions.depth} срезов, дуга ОПТГ авто-выровнена`, "success");
@@ -361,6 +368,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 						setWindowWidth(wlAlt.windowWidth);
 						setWindowLevel(wlAlt.windowLevel);
 						alignArchAndCrosshair(vol);
+						lastRetryFnRef.current = null;
 						setDicomLoadingStatus(null);
 						setDicomProgress(100);
 						showToast(`Исследование загружено (${altResult.formatLabel}): ${vol.dimensions.depth} срезов`, "success");
@@ -417,6 +425,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				setWindowWidth(wlFiles.windowWidth);
 				setWindowLevel(wlFiles.windowLevel);
 				const arch = alignArchAndCrosshair(vol);
+				lastRetryFnRef.current = null;
 				setDicomLoadingStatus(null);
 				setDicomProgress(100);
 				showToast(`КЛКТ: ${vol.dimensions.depth} срезов · дуга ${arch.totalArcLengthMm.toFixed(0)} мм`, "success", 1800);
@@ -464,6 +473,7 @@ export function useCbctDicomLoader(params: UseCbctDicomLoaderParams) {
 				setWindowWidth(wlDw.windowWidth);
 				setWindowLevel(wlDw.windowLevel);
 				alignArchAndCrosshair(vol);
+				lastRetryFnRef.current = null;
 				setDicomLoadingStatus(null);
 				setDicomProgress(100);
 				showToast(`Исследование загружено: ${vol.dimensions.depth} срезов`, "success");
@@ -910,8 +920,14 @@ interface DemoCbctManifest {
 					await Promise.all(Array.from({ length: Math.min(CONCURRENCY, otherIndices.length) }, () => streamWorker()));
 				} finally {
 					signal.removeEventListener("abort", onOuterAbort);
+					if (signal.aborted || currentLoadId !== activeLoadIdRef.current) {
+						pendingDecodeQueue.length = 0;
+						headerByIdx.clear();
+					}
 				}
 				await scheduleDecodeIfNeeded(true);
+				pendingDecodeQueue.length = 0;
+				headerByIdx.clear();
 
 				if (signal.aborted || currentLoadId !== activeLoadIdRef.current) return;
 
@@ -994,6 +1010,7 @@ interface DemoCbctManifest {
 				}
 
 				alignArchAndCrosshair(finalVol);
+				lastRetryFnRef.current = null;
 				setDicomLoadingStatus(null);
 				setDicomProgress(100);
 				return;
@@ -1143,6 +1160,7 @@ interface DemoCbctManifest {
 				setWindowWidth(wlIds.windowWidth);
 				setWindowLevel(wlIds.windowLevel);
 				const arch = alignArchAndCrosshair(vol);
+				lastRetryFnRef.current = null;
 				setDicomLoadingStatus(null);
 				setDicomProgress(100);
 				showToast(`Загружена 3D КЛКТ: ${vol.dimensions.depth} срезов, дуга ОПТГ ${arch.totalArcLengthMm.toFixed(1)} мм`, "success");

@@ -564,10 +564,32 @@ export class WebGl2PanoramicEngine {
 		this.uploadDim = null;
 		this.textureFormat = "R16I";
 		this.splineBuffer = null;
+		if (this.canvas) {
+			this.canvas.width = 0;
+			this.canvas.height = 0;
+		}
+		if (!isLost && typeof gl.getExtension === "function") {
+			const loseExt = gl.getExtension("WEBGL_lose_context");
+			if (loseExt && typeof loseExt.loseContext === "function") {
+				loseExt.loseContext();
+			}
+		}
 	}
 }
 
 let globalWebGl2Engine: WebGl2PanoramicEngine | null = null;
+
+/**
+ * Disposes the shared panoramic WebGL2 engine, releasing its 3D volume texture,
+ * `volumeDataRef` (preventing 200+ MB Int16Array retention), spline buffer, and GL context.
+ */
+export function disposeGlobalWebGl2PanoramicEngine(): boolean {
+	if (!globalWebGl2Engine) return false;
+	const engine = globalWebGl2Engine;
+	globalWebGl2Engine = null;
+	engine.dispose();
+	return true;
+}
 
 export function getGlobalWebGl2PanoramicEngine(): WebGl2PanoramicEngine | null {
 	if (globalWebGl2Engine) return globalWebGl2Engine;
