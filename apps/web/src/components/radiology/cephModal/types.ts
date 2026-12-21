@@ -19,6 +19,7 @@ export interface CephalometricAnalysisModalProps {
 	readonly onClose: () => void;
 	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
+	readonly patientAgeYears?: number | null | undefined;
 	readonly initialImageUrl?: string | undefined;
 	readonly initialScaleMmPerPixel?: number | undefined;
 	readonly initialImageSide?: "right" | "left" | "ap" | undefined;

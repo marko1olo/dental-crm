@@ -334,6 +334,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 								rightLandmarks={rightLandmarks ?? (initialImageSide === "right" ? landmarks : undefined)}
 								leftLandmarks={leftLandmarks ?? (initialImageSide === "left" ? landmarks : undefined)}
 								scaleMmPerPixel={scaleMmPerPixel}
+								patientAgeYears={props.patientAgeYears}
 								contourAssessments={contourAssessments}
 								contourDraftNoticeRu={contourDraftNoticeRu}
 								onApplyPreset={handleApplyPreset}

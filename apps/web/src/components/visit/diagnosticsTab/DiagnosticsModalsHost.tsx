@@ -7,6 +7,7 @@ import {
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { routeOpenCbctPopout } from "../../../utils/runtimeRouter";
 import type { DiagnosticStudy } from "./types";
+import { calculateAge } from "../../patients/mobile/patientFormatters";
 
 import { lazyWithRetry } from "../../../lib/lazyWithRetry";
 
@@ -56,6 +57,7 @@ export interface DiagnosticsPatientContext {
 	readonly name?: string | undefined;
 	readonly cardNumber?: string | undefined;
 	readonly medCardNumber?: string | undefined;
+	readonly birthDate?: string | Date | undefined;
 	readonly [key: string]: unknown;
 }
 
@@ -146,6 +148,25 @@ export function DiagnosticsModalsHost({
 	isComparisonModalOpen,
 	setIsComparisonModalOpen,
 }: DiagnosticsModalsHostProps) {
+	const patientBirthDateStr = React.useMemo(() => {
+		const rawBirthDate = activePatient?.birthDate;
+		if (!rawBirthDate) return null;
+		if (rawBirthDate instanceof Date) {
+			return Number.isNaN(rawBirthDate.getTime()) ? null : rawBirthDate.toISOString();
+		}
+		return typeof rawBirthDate === "string" ? rawBirthDate : null;
+	}, [activePatient?.birthDate]);
+
+	const patientAgeYears = React.useMemo(
+		() => calculateAge(patientBirthDateStr),
+		[patientBirthDateStr],
+	);
+
+	const referralPatient = React.useMemo(() => {
+		if (!activePatient) return activePatient;
+		return { ...activePatient, birthDate: patientBirthDateStr };
+	}, [activePatient, patientBirthDateStr]);
+
 	return (
 		<React.Suspense fallback={null}>
 			{/* Orthodontic Cephalometric Modal */}
@@ -155,6 +176,7 @@ export function DiagnosticsModalsHost({
 					onClose={() => setIsCephModalOpen(false)}
 					patientId={visitPatientId ?? activePatient?.id}
 					patientName={visitPatientName ?? activePatient?.fullName}
+					patientAgeYears={patientAgeYears}
 					onInsertToProtocol={(text) => {
 						if (onInsertToProtocol) {
 							onInsertToProtocol(text);
@@ -170,7 +192,7 @@ export function DiagnosticsModalsHost({
 				<RadiologyReferralModal
 					isOpen={isRadiologyModalOpen}
 					onClose={() => setIsRadiologyModalOpen(false)}
-					patient={activePatient}
+					patient={referralPatient}
 					diary={undefined}
 					doctorName={ctx?.auth?.currentUser?.name || "Лечащий врач стоматолог"}
 					clinicName={dashboard?.clinicSettings?.profile?.brandName || "Клиника ДЕНТЕ"}

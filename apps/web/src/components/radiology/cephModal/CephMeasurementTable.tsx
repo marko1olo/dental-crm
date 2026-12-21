@@ -23,6 +23,7 @@ export interface CephMeasurementTableProps {
 	readonly rightLandmarks?: BilateralCephLandmarkMap | undefined;
 	readonly leftLandmarks?: BilateralCephLandmarkMap | undefined;
 	readonly scaleMmPerPixel?: number | undefined;
+	readonly patientAgeYears?: number | null | undefined;
 	readonly contourAssessments?: Readonly<Partial<Record<LandmarkKey, CephContourLandmarkAssessment>>> | null | undefined;
 	readonly contourDraftNoticeRu?: string | null | undefined;
 	readonly onApplyPreset: (preset: LandmarkMap, label: string) => void;
@@ -31,7 +32,8 @@ export interface CephMeasurementTableProps {
 }
 
 function formatHeroNumberRu(value: number): string {
-	return value.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+	const safe = Object.is(value, -0) ? 0 : value;
+	return safe.toFixed(1).replace(/\.0$/, "").replace(".", ",");
 }
 
 function formatHeroUnitRu(unit: "deg" | "mm" | undefined): string {
@@ -44,6 +46,7 @@ export function CephMeasurementTable({
 	rightLandmarks,
 	leftLandmarks,
 	scaleMmPerPixel,
+	patientAgeYears,
 	contourAssessments,
 	contourDraftNoticeRu,
 	onApplyPreset,
@@ -54,8 +57,8 @@ export function CephMeasurementTable({
 		const measId = id === "1-NA" ? "1-NA-Angle" : id === "1-NB" ? "1-NB-Angle" : id;
 		const meas = analysis.measurements.find((m) => m.id === measId);
 		const distMeas = id === "1-NA" ? analysis.measurements.find((m) => m.id === "1-NA-Dist") : id === "1-NB" ? analysis.measurements.find((m) => m.id === "1-NB-Dist") : undefined;
-		const isValValid = meas?.value !== null && meas?.value !== undefined && Number.isFinite(meas.value);
-		const isDistValid = distMeas?.value !== null && distMeas?.value !== undefined && Number.isFinite(distMeas.value);
+		const validVal = typeof meas?.value === "number" && Number.isFinite(meas.value) ? meas.value : null;
+		const validDist = typeof distMeas?.value === "number" && Number.isFinite(distMeas.value) ? distMeas.value : null;
 		const missing = getRequiredLandmarksForMeasurement(measId).filter((k) => !landmarks[k]);
 		const cardClassName = "p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col justify-between min-h-[76px]";
 		const cardBody = (
@@ -65,22 +68,22 @@ export function CephMeasurementTable({
 					<span className="text-[9px] text-[var(--ink-muted)] font-mono">{norm}</span>
 				</div>
 				<div className="my-1 flex items-baseline gap-1 flex-wrap">
-					{isValValid ? (
+					{validVal !== null && meas ? (
 						<span className={`text-base font-black font-mono tabular-nums leading-none ${meas.status === "normal" ? "text-[var(--success-ink)]" : meas.status === "deviation_high" ? "text-[var(--danger-ink)]" : "text-[var(--primary)]"}`}>
-							{formatHeroNumberRu(meas.value)}{formatHeroUnitRu(meas.unit)}
+							{formatHeroNumberRu(validVal)}{formatHeroUnitRu(meas.unit)}
 						</span>
 					) : (
 						<span className="text-sm font-semibold text-[var(--ink-muted)] leading-none">—</span>
 					)}
-					{isDistValid && <span className="text-[11px] font-bold text-[var(--ink)] font-mono tabular-nums leading-none">({formatHeroNumberRu(distMeas.value)} мм)</span>}
+					{validDist !== null && <span className="text-[11px] font-bold text-[var(--ink)] font-mono tabular-nums leading-none">({formatHeroNumberRu(validDist)} мм)</span>}
 				</div>
 				<div>
-					{isValValid ? (
+					{validVal !== null && meas ? (
 						<span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${meas.status === "normal" ? "bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]" : meas.status === "deviation_high" ? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border border-[var(--danger-line)]" : "bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)]"}`}>
 							{id === "ANB" ? (meas.status === "normal" ? "Класс I" : meas.status === "deviation_high" ? "Класс II" : "Класс III") : id === "1-NA" || id === "1-NB" ? (meas.status === "normal" ? "Норма" : meas.status === "deviation_high" ? "Протрузия" : "Ретрузия") : (meas.status === "normal" ? "Норма" : meas.status === "deviation_high" ? "Увеличен" : "Уменьшен")}
 						</span>
 					) : (
-						<span className="text-[9px] font-medium text-[var(--warning-ink)] truncate block">{missing.length > 0 ? `Ждёт: ${missing.join(",")}` : "Нет точек"}</span>
+						<span className="text-[9px] font-medium text-[var(--warning-ink)] truncate block">{missing.length > 0 ? `Ждёт: ${missing.join(", ")}` : "Нет точек"}</span>
 					)}
 				</div>
 			</>
@@ -124,6 +127,7 @@ export function CephMeasurementTable({
 					rightLandmarks={rightLandmarks}
 					leftLandmarks={leftLandmarks}
 					scaleMmPerPixel={scaleMmPerPixel}
+					patientAgeYears={patientAgeYears}
 				/>
 
 				<CephQualityAndWhatIfPanel

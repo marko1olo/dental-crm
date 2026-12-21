@@ -19,6 +19,10 @@ import {
 	formatBilateralValue,
 	type BilateralCephLandmarkMap,
 } from "../bilateralCephTableMath";
+import {
+	buildExtendedCephTable,
+	formatExtendedValueRu,
+} from "../cephExtendedTableMath";
 import { BilateralCephTable } from "../BilateralCephTable";
 import { CephMeasurementTable } from "../CephMeasurementTable";
 import { CephLandmarkCanvas } from "../CephLandmarkCanvas";
@@ -407,4 +411,160 @@ test("BilateralCephTable and CephMeasurementTable render cleanly with core-hero-
 	);
 	assert.equal(tab1Html.includes("sm:flex-row sm:items-center justify-between gap-2.5"), false, "Tab 1 controls must stack vertically so text never crushes");
 	assert.equal(tab1Html.includes("Применение..."), false, "No ellipsis on buttons");
+});
+
+test("buildExtendedCephTable wires all Oraxis norms honestly with scale and age guards", () => {
+	// 1. Valid scale + explicit age (14 years)
+	const aged14 = buildExtendedCephTable({
+		landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+		scaleMmPerPixel: 0.2,
+		patientAgeYears: 14,
+	});
+	assert.equal(aged14.scaleValid, true);
+	assert.equal(aged14.isAgeAdjusted, true);
+	assert.equal(aged14.effectiveAgeYears, 14);
+	assert.ok(aged14.ageLabelRu.includes("14 лет"));
+	assert.deepEqual(
+		aged14.primaryGroups.map((g) => g.id),
+		["slavicek", "merrifield", "jarabak", "ricketts_age"],
+	);
+	const allRows14 = aged14.primaryGroups.flatMap((g) => g.rows);
+	const byId14 = new Map(allRows14.map((r) => [r.id, r]));
+	assert.ok(byId14.get("slavicek_ivp")?.value !== null);
+	assert.ok(byId14.get("slavicek_lfh2010")?.value !== null);
+	assert.ok(byId14.get("slavicek_u1_nsl")?.value !== null);
+	assert.ok(byId14.get("slavicek_l1_ml")?.value !== null);
+	assert.ok(byId14.get("slavicek_u1_l1")?.value !== null);
+	assert.ok(byId14.get("merrifield_ratio")?.value !== null);
+	assert.ok(byId14.get("merrifield_pfh_mm")?.value !== null);
+	assert.ok(byId14.get("merrifield_afh_mm")?.value !== null);
+	assert.ok(byId14.get("jarabak_sar_argo_pct")?.value !== null);
+	assert.ok(byId14.get("jarabak_gome_sn_pct")?.value !== null);
+	assert.ok(byId14.get("jarabak_y_axis_sn")?.value !== null);
+	assert.ok(byId14.get("jarabak_sn_mm")?.value !== null);
+	assert.ok(byId14.get("jarabak_u1_npog_mm")?.value !== null);
+	assert.ok(byId14.get("ricketts_facial_depth")?.value !== null);
+	assert.ok(byId14.get("ricketts_mandibular_plane")?.value !== null);
+	assert.ok(byId14.get("ricketts_convexity_a_npog")?.value !== null);
+	assert.equal(byId14.get("ricketts_u6_to_ptv")?.normText, "17 ± 3 мм");
+	assert.equal(byId14.get("ricketts_mandibular_arc")?.value, null);
+	// Without extra soft-tissue landmarks, additional group MUST remain honestly null (never substitute bony N)
+	for (const row of aged14.additionalGroup.rows) {
+		assert.equal(row.value, null, `Additional row ${row.id} must be null without specialized landmarks`);
+		assert.equal(formatExtendedValueRu(row.value, row.unit), "—");
+	}
+
+	// 2. Age > 18 clamps honestly to 18+ adult norm
+	const adult = buildExtendedCephTable({
+		landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+		scaleMmPerPixel: 0.2,
+		patientAgeYears: 32,
+	});
+	assert.equal(adult.effectiveAgeYears, 18);
+	assert.equal(adult.isAgeAdjusted, true);
+	assert.ok(adult.ageLabelRu.includes("18+"));
+
+	// 3. Omitted age uses unadjusted base norm without fabricating age
+	const noAge = buildExtendedCephTable({
+		landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+		scaleMmPerPixel: 0.2,
+	});
+	assert.equal(noAge.effectiveAgeYears, null);
+	assert.equal(noAge.isAgeAdjusted, false);
+	assert.ok(noAge.ageLabelRu.includes("Возраст не указан"));
+	const noAgeU6 = noAge.primaryGroups
+		.flatMap((g) => g.rows)
+		.find((r) => r.id === "ricketts_u6_to_ptv");
+	assert.equal(noAgeU6?.normText, "12 ± 3 мм");
+
+	// 4. Invalid scales gate ONLY mm rows to null while preserving scale-invariant °/% rows
+	for (const badScale of [undefined, 0, -0.15, Number.NaN]) {
+		const unscaled = buildExtendedCephTable({
+			landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+			scaleMmPerPixel: badScale,
+		});
+		assert.equal(unscaled.scaleValid, false);
+		const rows = unscaled.primaryGroups.flatMap((g) => g.rows);
+		for (const row of rows) {
+			if (row.requiresScale) {
+				assert.equal(row.value, null, `Row ${row.id} must be null for scale=${String(badScale)}`);
+			}
+		}
+		assert.ok(rows.find((r) => r.id === "slavicek_ivp")?.value !== null);
+		assert.ok(rows.find((r) => r.id === "merrifield_ratio")?.value !== null);
+		assert.ok(rows.find((r) => r.id === "jarabak_sar_argo_pct")?.value !== null);
+	}
+
+	// 5. Empty landmarks produce zero NaN/Infinity
+	const empty = buildExtendedCephTable({ landmarks: {}, scaleMmPerPixel: 0.2 });
+	for (const row of [...empty.primaryGroups.flatMap((g) => g.rows), ...empty.additionalGroup.rows]) {
+		assert.equal(row.value, null);
+		assert.equal(formatExtendedValueRu(row.value, row.unit), "—");
+	}
+
+	// 6. Providing soft-tissue points unlocks Holdaway, Legan-Burstone, and ANS-Xi-Pm
+	const withExtra = buildExtendedCephTable({
+		landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+		scaleMmPerPixel: 0.2,
+		softTissueNPrime: { x: 470, y: 155 },
+		glabellaPrime: { x: 468, y: 130 },
+		subnasale: { x: 492, y: 295 },
+		ansXiPmDeg: 47,
+	});
+	const extraById = new Map(withExtra.additionalGroup.rows.map((r) => [r.id, r]));
+	assert.ok(extraById.get("holdaway_h_angle")?.value !== null);
+	assert.ok(extraById.get("legan_convexity")?.value !== null);
+	assert.ok(extraById.get("legan_maxilla_sn")?.value !== null);
+	assert.ok(extraById.get("legan_mandible_pog")?.value !== null);
+	assert.equal(extraById.get("ricketts_ans_xi_pm")?.value, 47);
+	assert.equal(extraById.get("ricketts_ans_xi_pm")?.status, "normal");
+});
+
+test("BilateralCephTable extended view and CephMeasurementTable handle null values cleanly", () => {
+	const extendedHtml = renderToStaticMarkup(
+		React.createElement(BilateralCephTable, {
+			landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+			scaleMmPerPixel: 0.2,
+			patientAgeYears: 14,
+			defaultViewMode: "extended",
+		}),
+	);
+	assert.ok(extendedHtml.includes('data-testid="bilateral-ceph-extended-view"'));
+	assert.ok(extendedHtml.includes('data-testid="extended-ceph-group-slavicek"'));
+	assert.ok(extendedHtml.includes('data-testid="extended-ceph-group-merrifield"'));
+	assert.ok(extendedHtml.includes('data-testid="extended-ceph-group-jarabak"'));
+	assert.ok(extendedHtml.includes('data-testid="extended-ceph-group-ricketts_age"'));
+	assert.ok(extendedHtml.includes('data-testid="extended-ceph-additional-accordion"'));
+	assert.ok(extendedHtml.includes("Возраст пациента: 14 лет"));
+	assert.ok(extendedHtml.includes("tabular-nums"));
+	assert.equal(extendedHtml.includes("NaN"), false);
+	assert.equal(extendedHtml.includes("Infinity"), false);
+	assert.equal(/1 клик|API|LLM|UUID/i.test(extendedHtml), false);
+
+	// Unscaled + no age extended render shows honest notice and dashes
+	const unscaledExtHtml = renderToStaticMarkup(
+		React.createElement(BilateralCephTable, {
+			landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+			defaultViewMode: "extended",
+		}),
+	);
+	assert.ok(unscaledExtHtml.includes('data-testid="bilateral-ceph-scale-warning"'));
+	assert.ok(unscaledExtHtml.includes("Возраст не указан"));
+	assert.ok(unscaledExtHtml.includes("—"));
+	assert.equal(unscaledExtHtml.includes("NaN"), false);
+
+	// Empty landmarks in CephMeasurementTable render "—" and missing-landmark hints without NaN
+	const emptyAnalysis = calculateCephalometrics({}, 0);
+	const emptyTableHtml = renderToStaticMarkup(
+		React.createElement(CephMeasurementTable, {
+			analysis: emptyAnalysis,
+			landmarks: {},
+			onApplyPreset: () => {},
+			onResetLandmarks: () => {},
+			onNavigateToReport: () => {},
+		}),
+	);
+	assert.ok(emptyTableHtml.includes("—"));
+	assert.ok(emptyTableHtml.includes("Ждёт: "));
+	assert.equal(emptyTableHtml.includes("NaN"), false);
 });

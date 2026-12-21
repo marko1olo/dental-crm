@@ -8,6 +8,7 @@ export * from "./cephQualityAndWhatIf";
 export * from "./cephContourAutoAlign";
 export * from "./oraxisCephTemplateData";
 export * from "./bilateralCephTableMath";
+export * from "./cephExtendedTableMath";
 export * from "./BilateralCephTable";
 export * from "./useCephLandmarks";
 export * from "./CephLandmarkCanvas";
