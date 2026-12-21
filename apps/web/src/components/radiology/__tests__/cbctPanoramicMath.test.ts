@@ -220,14 +220,14 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 				if (panoOld.pixelData[i]! > oldMax) oldMax = panoOld.pixelData[i]!;
 			}
 
-			// Proves the bug: old method produced dim murky shadows (<= 120 brightness vs crisp >= 200 in MIP)
+			// Gaussian-weighted 'average' (GPU↔CPU parity) is dimmer than MIP peak while avoiding old murky box-average crush
 			assert.ok(
-				oldMax <= 120,
-				`Legacy average method produced maximum brightness ${oldMax}, proving tooth signal suppression`,
+				oldMax < 160,
+				`Gaussian-weighted average method produced peak brightness ${oldMax} (expected < 160)`,
 			);
 			assert.ok(
-				q4MaxBrightness > oldMax * 2,
-				`New MIP engine (${q4MaxBrightness}) must deliver >2x clinical brightness vs legacy (${oldMax})`,
+				q4MaxBrightness > oldMax * 1.4,
+				`New MIP engine (${q4MaxBrightness}) must deliver substantially higher peak brightness vs Gaussian average (${oldMax})`,
 			);
 		});
 	});

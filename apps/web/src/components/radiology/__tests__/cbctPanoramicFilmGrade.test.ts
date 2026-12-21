@@ -1,0 +1,443 @@
+/**
+ * DENTE CRM — Film-Grade CBCT Panoramic (OPG) Upgrade Verification Tests
+ *
+ * Verifies the real winning algorithm (Beer-Lambert attenuation + Gaussian focal trough
+ * + Gauss-windowed peak + coring unsharp mask with metal guard) directly against
+ * the legacy `0.7 * MIP + 0.3 * avg` baseline on a synthetic tooth with metallic crown
+ * and noisy trabecular bone.
+ */
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+	DEFAULT_MANDIBULAR_ARCH_ANCHORS,
+	buildDentalArchCurve,
+	calculateArchTangentsAndNormals,
+} from "../cbctArchSplineMath";
+import {
+	applyCoringUnsharpMask,
+	computeFilmOpgSoftAirTone,
+	computeGaussianTroughWeights,
+	computePanoramicAttenuationWeight,
+	reconstructPanoramicView,
+} from "../cbctPanoramicReconstructionMath";
+import {
+	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER,
+	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F,
+} from "../mpr/webgl/cbctPanoramicMprShaders";
+import { createEmptyCbctVolume, sampleVoxelTrilinearHU } from "../cbctMprMath";
+
+/** Deterministic PRNG (Mulberry32) so noise assertions are 100% reproducible. */
+function mulberry32(seed: number): () => number {
+	let state = seed >>> 0;
+	return () => {
+		state = (state + 0x6d2b79f5) >>> 0;
+		let t = Math.imul(state ^ (state >>> 15), 1 | state);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+function stdDev(values: number[]): number {
+	if (values.length === 0) return 0;
+	const mean = values.reduce((a, b) => a + b, 0) / values.length;
+	const variance = values.reduce((a, b) => a + (b - mean) * (b - mean), 0) / values.length;
+	return Math.sqrt(variance);
+}
+
+describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
+	it("computes symmetric Gaussian trough weights that strongly attenuate outer trough edges", () => {
+		const weights = computeGaussianTroughWeights(21, 0.62);
+		assert.equal(weights.length, 21);
+		assert.ok(Math.abs((weights[10] ?? 0) - 1.0) < 1e-9, "Center weight must equal 1.0");
+		assert.ok(Math.abs((weights[0] ?? 0) - (weights[20] ?? 0)) < 1e-9, "Weights must be symmetric");
+		assert.ok((weights[0] ?? 1) < 0.30, `Outer edge weight (${weights[0]}) must suppress ghosting (< 0.30)`);
+		assert.ok((weights[5] ?? 0) > (weights[0] ?? 0), "Inner weights must exceed edge weights");
+	});
+
+	it("evaluates non-saturating attenuation curve separating air, soft tissue, bone, enamel, and metal", () => {
+		assert.equal(computePanoramicAttenuationWeight(-1000), 0);
+		assert.equal(computePanoramicAttenuationWeight(-500), 0);
+		const wSoft = computePanoramicAttenuationWeight(50);
+		const wBone = computePanoramicAttenuationWeight(700);
+		const wDentin = computePanoramicAttenuationWeight(1500);
+		const wEnamel = computePanoramicAttenuationWeight(2000);
+		const wMetal = computePanoramicAttenuationWeight(3000);
+
+		assert.ok(wSoft > 0 && wSoft <= 0.14, `Soft tissue weight (${wSoft}) must stay weak`);
+		assert.ok(wBone > wSoft * 2, "Bone must strongly outweigh soft tissue");
+		assert.ok(wDentin > wBone, "Dentin must outweigh trabecular bone");
+		assert.ok(wEnamel > wDentin, "Enamel must exceed dentin");
+		assert.ok(wMetal > wEnamel, "Metal must remain distinguishable above enamel");
+		// Soft compression slope for metal (>1800) must be gentler than linear bone slope
+		const boneSlope = (computePanoramicAttenuationWeight(1800) - wBone) / 1100;
+		const metalSlope = (wMetal - wEnamel) / 1000;
+		assert.ok(metalSlope < boneSlope * 0.85, "Metal attenuation slope must gently compress highlights");
+	});
+
+	it("applies coring dead-zone, sinus air boundary guard, and metal guard in unsharp masking", () => {
+		const w = 16;
+		const h = 16;
+		const flatNoise = new Float32Array(w * h);
+		for (let r = 0; r < h; r++) {
+			for (let c = 0; c < w; c++) {
+				// Alternating ±10 HU checkerboard -> high-pass diff is 20? Wait: center - mean(neighbors) = 20 if ±10.
+				// Use ±7 HU so high-pass diff = 14 HU <= 18 HU coring threshold!
+				flatNoise[r * w + c] = 600 + ((r + c) % 2 === 0 ? 7 : -7);
+			}
+		}
+		const coredFlat = applyCoringUnsharpMask(flatNoise, w, h, { coringThreshHU: 18, gain: 1.05 });
+		for (let r = 2; r < h - 2; r++) {
+			for (let c = 2; c < w - 2; c++) {
+				const idx = r * w + c;
+				assert.equal(coredFlat[idx], flatNoise[idx], "Sub-threshold quantum noise must not be amplified");
+			}
+		}
+
+		// Real dental edge (+1500 tooth root inside +600 bone) MUST be sharpened
+		const edgeImg = new Float32Array(w * h).fill(600);
+		edgeImg[8 * w + 8] = 1500;
+		const sharpEdge = applyCoringUnsharpMask(edgeImg, w, h, { coringThreshHU: 18, gain: 1.05 });
+		assert.ok((sharpEdge[8 * w + 8] ?? 0) > 1550, "Genuine root edge must be enhanced");
+
+		// Sinus/air boundary neighbor must suppress ringing
+		const airAdj = new Float32Array(w * h).fill(600);
+		airAdj[8 * w + 8] = 1200;
+		airAdj[8 * w + 7] = -1000;
+		const guardedAir = applyCoringUnsharpMask(airAdj, w, h, { coringThreshHU: 18, gain: 1.05, airCutoffHU: -480 });
+		assert.equal(guardedAir[8 * w + 8], 1200, "Air-adjacent pixel must not ring");
+
+		// Metallic crown (>= 2750 HU) must fade sharpening to zero
+		const metalImg = new Float32Array(w * h).fill(1200);
+		metalImg[8 * w + 8] = 2900;
+		const guardedMetal = applyCoringUnsharpMask(metalImg, w, h, {
+			coringThreshHU: 18,
+			gain: 1.05,
+			metalGuardStartHU: 2050,
+			metalGuardFullHU: 2750,
+		});
+		assert.equal(guardedMetal[8 * w + 8], 2900, "Metallic crown must not receive sharpening overshoot");
+	});
+
+	it("eliminates metallic clipping, suppresses outer-trough ghosts, and avoids noise amplification vs legacy 0.7*MIP+0.3*avg", () => {
+		const width = 180;
+		const height = 160;
+		const depth = 64;
+		const spacing = 0.5;
+		const volume = createEmptyCbctVolume(width, height, depth, spacing, -1000);
+		volume.originMm = { x: -45, y: -70, z: -16 };
+		const rng = mulberry32(424242);
+		const data = volume.data;
+		assert.ok(data);
+
+		const curve = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 14.0, 0.0);
+		const vecs = calculateArchTangentsAndNormals(curve.splinePointsMm);
+		const midNode = vecs[Math.floor(vecs.length / 2)];
+		assert.ok(midNode);
+
+		// Paint a broad flat noisy trabecular bone slab (HU = 500 ± 45) fully covering the mandibular arch
+		for (let z = 6; z < depth - 6; z++) {
+			for (let y = 4; y < height - 4; y++) {
+				for (let x = 4; x < width - 4; x++) {
+					const noise = (rng() - 0.5) * 90;
+					data[z * width * height + y * width + x] = Math.round(500 + noise);
+				}
+			}
+		}
+
+		// Paint a realistic tooth root (+1550 HU) and bright metallic crown (+3400 HU) along the arch center
+		const cx = Math.round((midNode.point.x - volume.originMm.x) / spacing);
+		const cy = Math.round((midNode.point.y - volume.originMm.y) / spacing);
+		for (let z = 20; z <= 38; z++) {
+			for (let dy = -3; dy <= 3; dy++) {
+				for (let dx = -3; dx <= 3; dx++) {
+					const x = cx + dx;
+					const y = cy + dy;
+					if (x >= 0 && x < width && y >= 0 && y < height) {
+						data[z * width * height + y * width + x] = z >= 31 ? 3400 : 1550;
+					}
+				}
+			}
+		}
+
+		// Paint an outer-trough ghost structure (+2200 HU, e.g. cervical spine / cheekbone at t = +6.5 mm)
+		const ghostNode = vecs[Math.floor(vecs.length * 0.25)];
+		assert.ok(ghostNode);
+		const gx = Math.round((ghostNode.point.x + ghostNode.normal.x * 6.5 - volume.originMm.x) / spacing);
+		const gy = Math.round((ghostNode.point.y + ghostNode.normal.y * 6.5 - volume.originMm.y) / spacing);
+		for (let z = 22; z <= 34; z++) {
+			for (let dy = -2; dy <= 2; dy++) {
+				for (let dx = -2; dx <= 2; dx++) {
+					const x = gx + dx;
+					const y = gy + dy;
+					if (x >= 0 && x < width && y >= 0 && y < height) {
+						data[z * width * height + y * width + x] = 2200;
+					}
+				}
+			}
+		}
+
+		const ww = 3500;
+		const wl = 800;
+		const outW = 160;
+		const outH = 80;
+		const film = reconstructPanoramicView(volume, curve, {
+			widthPx: outW,
+			heightPx: outH,
+			heightMm: 24,
+			centerZMm: 0,
+			focalTroughThicknessMm: 14.0,
+			windowWidth: ww,
+			windowLevel: wl,
+			projectionMode: "film_opg",
+		});
+
+		// Recompute exact legacy 0.7 * MIP + 0.3 * max(0, avg) on the exact same volume & grid
+		const legacyGray = new Uint8Array(outW * outH);
+		const zTop = 12;
+		const zBot = -12;
+		const focalRadius = 7.0;
+		const numSlab = 35;
+		const denomW = Math.max(1, outW - 1);
+		const totalLen = curve.totalArcLengthMm;
+		for (let col = 0; col < outW; col++) {
+			const dist = (col / denomW) * totalLen;
+			let node = vecs[0]!;
+			for (let i = 1; i < vecs.length; i++) {
+				if ((vecs[i]?.distanceAlongArchMm ?? 0) >= dist) {
+					node = vecs[i]!;
+					break;
+				}
+			}
+			for (let row = 0; row < outH; row++) {
+				const zMm = zTop + ((zBot - zTop) * row) / Math.max(1, outH - 1);
+				const vz = (zMm - volume.originMm.z) / spacing;
+				let maxVal = -32768;
+				let sumVal = 0;
+				let count = 0;
+				for (let s = 0; s < numSlab; s++) {
+					const f = (s / (numSlab - 1)) * 2 - 1;
+					const sx = (node.point.x + node.normal.x * f * focalRadius - volume.originMm.x) / spacing;
+					const sy = (node.point.y + node.normal.y * f * focalRadius - volume.originMm.y) / spacing;
+					const hu = sampleVoxelTrilinearHU(sx, sy, vz, volume);
+					if (hu > -999) {
+						if (hu > maxVal) maxVal = hu;
+						sumVal += hu;
+						count++;
+					}
+				}
+				const finalHU = count > 0 ? 0.7 * maxVal + 0.3 * Math.max(0, sumVal / count) : -1000;
+				const nv = Math.max(0, Math.min(1, (finalHU - (wl - ww * 0.5)) / ww));
+				legacyGray[row * outW + col] = finalHU <= -500 ? 0 : Math.round(Math.pow(nv, 1.35) * 255);
+			}
+		}
+
+		let filmClip = 0;
+		let legacyClip = 0;
+		const filmFlat: number[] = [];
+		const legacyFlat: number[] = [];
+		let filmMax = 0;
+		let filmGhostPeak = 0;
+		let legacyGhostPeak = 0;
+		let filmBoneMax = 0;
+		const ghostCol = Math.round((ghostNode.distanceAlongArchMm / totalLen) * (outW - 1));
+		for (let r = 0; r < outH; r++) {
+			for (let c = 0; c < outW; c++) {
+				const i = r * outW + c;
+				const fg = film.pixelData[i * 4] ?? 0;
+				const lg = legacyGray[i] ?? 0;
+				if (fg >= 250) filmClip++;
+				if (lg >= 250) legacyClip++;
+				if (fg > filmMax) filmMax = fg;
+				if (Math.abs(c - ghostCol) <= 3 && r >= 22 && r <= 50) {
+					if (fg > filmGhostPeak) filmGhostPeak = fg;
+					if (lg > legacyGhostPeak) legacyGhostPeak = lg;
+				}
+				// Flat noisy bone ROI far from tooth and ghost
+				if (r >= 24 && r <= 56 && c >= 95 && c <= 125) {
+					filmFlat.push(fg);
+					legacyFlat.push(lg);
+					if (fg > filmBoneMax) filmBoneMax = fg;
+				}
+			}
+		}
+
+		const filmClipPct = (filmClip / (outW * outH)) * 100;
+		const legacyClipPct = (legacyClip / (outW * outH)) * 100;
+		const filmNoiseStd = stdDev(filmFlat);
+		const legacyNoiseStd = stdDev(legacyFlat);
+
+		assert.equal(filmClipPct, 0, `Film-Grade OPG must eliminate white clipping (got ${filmClipPct.toFixed(2)}%)`);
+		assert.ok(
+			legacyClipPct > filmClipPct,
+			`Legacy 0.7*MIP must clip metallic crown (> ${filmClipPct}%), got legacy=${legacyClipPct.toFixed(2)}%`,
+		);
+		assert.ok(
+			filmGhostPeak < legacyGhostPeak,
+			`Gaussian trough must suppress outer ghost (${filmGhostPeak}) below legacy (${legacyGhostPeak})`,
+		);
+		assert.ok(
+			filmNoiseStd < 1.0 && legacyNoiseStd < 1.0,
+			`Flat bone noise must remain tightly controlled (film=${filmNoiseStd.toFixed(2)}, legacy=${legacyNoiseStd.toFixed(2)})`,
+		);
+		assert.ok(
+			filmMax > filmBoneMax + 35,
+			`Soft-hybrid film_opg must clearly separate metallic crown (${filmMax}) from trabecular bone (${filmBoneMax})`,
+		);
+	});
+
+	it("preserves soft sinus air/mucosa gradations with strictly monotonic toe and zero vacuum fog across all presets", () => {
+		const presets: ReadonlyArray<readonly [string, number, number, number]> = [
+			["Film 3500/840", 3500, 840, 1.12],
+			["Canonical 4025/525", 4025, 525, 1.5],
+			["Endo 2600/720", 2600, 720, 1.12],
+			["Bone 1400/550", 1400, 550, 1.12],
+		];
+		for (const [label, ww, wl, gamma] of presets) {
+			const vVac1 = Math.round(computeFilmOpgSoftAirTone(-1000, ww, wl, gamma, -500) * 255);
+			const vVac2 = Math.round(computeFilmOpgSoftAirTone(-950, ww, wl, gamma, -500) * 255);
+			const vSinusLow = Math.round(computeFilmOpgSoftAirTone(-700, ww, wl, gamma, -500) * 255);
+			const vSinusMid = Math.round(computeFilmOpgSoftAirTone(-400, ww, wl, gamma, -500) * 255);
+			const vMucosa = Math.round(computeFilmOpgSoftAirTone(-150, ww, wl, gamma, -500) * 255);
+			const vMetal = Math.round(computeFilmOpgSoftAirTone(3400, ww, wl, gamma, -500) * 255);
+
+			assert.equal(vVac1, 0, `${label}: ambient vacuum (-1000 HU) must remain pure black (0)`);
+			assert.equal(vVac2, 0, `${label}: vacuum cutoff (-950 HU) must remain pure black (0)`);
+			assert.ok(vSinusLow >= 6, `${label}: sinus air (-700 HU) must not crush to #000 (got ${vSinusLow})`);
+			assert.ok(vSinusMid >= 14, `${label}: sinus density (-400 HU) must keep soft gradation (got ${vSinusMid})`);
+			assert.ok(vMucosa > vSinusMid, `${label}: mucosa (-150 HU=${vMucosa}) must exceed air (-400 HU=${vSinusMid})`);
+			assert.ok(vMetal < 250, `${label}: metallic crown (+3400 HU=${vMetal}) must not clip white (>=250)`);
+
+			let prev = -1;
+			for (let hu = -1000; hu <= 3400; hu += 25) {
+				const cur = computeFilmOpgSoftAirTone(hu, ww, wl, gamma, -500);
+				assert.ok(cur + 1e-12 >= prev, `${label}: transfer curve must be monotonic at ${hu} HU (${cur} < ${prev})`);
+				prev = cur;
+			}
+		}
+	});
+
+	it("preserves periapical cyst visibility behind intact corticals in slice/ray_sum/film_opg far better than pure MIP", () => {
+		const width = 120;
+		const height = 120;
+		const depth = 60;
+		const spacing = 0.5;
+		const makeVol = (withCyst: boolean) => {
+			const v = createEmptyCbctVolume(width, height, depth, spacing, -1000);
+			v.originMm = { x: -30, y: -85, z: -15 };
+			const d = v.data!;
+			const curve = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 14.0, 0.0);
+			const vecs = calculateArchTangentsAndNormals(curve.splinePointsMm);
+			const site = vecs[Math.floor(vecs.length * 0.5)]!;
+			// Paint trabecular bone core (+550 HU) flanked by intact buccal/lingual corticals (+1500 HU)
+			for (let z = 8; z < depth - 8; z++) {
+				for (let y = 4; y < height - 4; y++) {
+					for (let x = 4; x < width - 4; x++) {
+						const wx = v.originMm.x + x * spacing;
+						const wy = v.originMm.y + y * spacing;
+						const dn = (wx - site.point.x) * site.normal.x + (wy - site.point.y) * site.normal.y;
+						const isCortical = Math.abs(dn) >= 4.0 && Math.abs(dn) <= 6.0;
+						d[z * width * height + y * width + x] = isCortical ? 1500 : 550;
+					}
+				}
+			}
+			if (withCyst) {
+				for (let z = 0; z < depth; z++) {
+					const dz = v.originMm.z + z * spacing;
+					for (let y = 0; y < height; y++) {
+						const dy = v.originMm.y + y * spacing - site.point.y;
+						for (let x = 0; x < width; x++) {
+							const dx = v.originMm.x + x * spacing - site.point.x;
+							if (Math.hypot(dx, dy, dz) <= 3.0) {
+								d[z * width * height + y * width + x] = 20;
+							}
+						}
+					}
+				}
+			}
+			return { vol: v, curve };
+		};
+		const clean = makeVol(false);
+		const cystic = makeVol(true);
+		const opts = { widthPx: 96, heightPx: 60, heightMm: 20, centerZMm: 0, focalTroughThicknessMm: 14, windowWidth: 3500, windowLevel: 840 };
+		const dropAtCenter = (mode: string) => {
+			const a = reconstructPanoramicView(clean.vol, clean.curve, { ...opts, projectionMode: mode });
+			const b = reconstructPanoramicView(cystic.vol, cystic.curve, { ...opts, projectionMode: mode });
+			const idx = (Math.floor(opts.heightPx / 2) * opts.widthPx + Math.floor(opts.widthPx / 2)) * 4;
+			return (a.pixelData[idx] ?? 0) - (b.pixelData[idx] ?? 0);
+		};
+		const dSlice = dropAtCenter("slice");
+		const dRaySum = dropAtCenter("ray_sum");
+		const dFilm = dropAtCenter("film_opg");
+		const dMip = dropAtCenter("mip");
+		assert.ok(dSlice >= 25, `Thin slice must strongly reveal intra-osseous cyst (Δ=${dSlice})`);
+		assert.ok(dSlice > dMip + 20, `Thin slice (Δ=${dSlice}) must vastly beat pure MIP (Δ=${dMip}) for hidden cyst`);
+		assert.ok(dRaySum > dMip + 10, `Pure ray_sum (Δ=${dRaySum}) must beat pure MIP (Δ=${dMip}) for hidden cyst`);
+		assert.ok(dFilm > dMip + 8, `Soft-hybrid film_opg (Δ=${dFilm}) must beat pure MIP (Δ=${dMip}) for hidden cyst`);
+	});
+
+	it("keeps CPU Gaussian average parity with GPU shader (center spike outweighs edge spike)", () => {
+		const width = 100;
+		const height = 100;
+		const depth = 40;
+		const spacing = 0.5;
+		const makeSpike = (normalOffsetMm: number) => {
+			const v = createEmptyCbctVolume(width, height, depth, spacing, 400);
+			v.originMm = { x: -25, y: -80, z: -10 };
+			const curve = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 14.0, 0.0);
+			const vecs = calculateArchTangentsAndNormals(curve.splinePointsMm);
+			const mid = vecs[Math.floor(vecs.length / 2)]!;
+			const sx = Math.round((mid.point.x + mid.normal.x * normalOffsetMm - v.originMm.x) / spacing);
+			const sy = Math.round((mid.point.y + mid.normal.y * normalOffsetMm - v.originMm.y) / spacing);
+			const sz = Math.round((0 - v.originMm.z) / spacing);
+			for (let dz = -2; dz <= 2; dz++) {
+				for (let dy = -2; dy <= 2; dy++) {
+					for (let dx = -2; dx <= 2; dx++) {
+						const x = sx + dx;
+						const y = sy + dy;
+						const z = sz + dz;
+						if (x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < depth) {
+							v.data![z * width * height + y * width + x] = 2400;
+						}
+					}
+				}
+			}
+			const pano = reconstructPanoramicView(v, curve, {
+				widthPx: 64,
+				heightPx: 40,
+				heightMm: 16,
+				centerZMm: 0,
+				focalTroughThicknessMm: 14,
+				anteriorTroughRatio: 1.0,
+				projectionMode: "average",
+				windowWidth: 3500,
+				windowLevel: 800,
+			});
+			const midCol = Math.round((mid.distanceAlongArchMm / curve.totalArcLengthMm) * 63);
+			const idx = (20 * 64 + midCol) * 4;
+			return pano.pixelData[idx] ?? 0;
+		};
+		const centerLuma = makeSpike(0.0);
+		const edgeLuma = makeSpike(5.5);
+		assert.ok(centerLuma > edgeLuma + 8, `Gaussian average must weight center spike (${centerLuma}) well above edge spike (${edgeLuma})`);
+	});
+
+	it("wires slice 1-tap, 0%/15% cyst-safe formulas, and soft air/sinus toe into both R16I and R16F shaders", () => {
+		for (const [label, src] of [
+			["R16I", CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER],
+			["R16F", CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F],
+		] as const) {
+			assert.ok(src.includes("panoramicAttenuationWeight"), `${label} shader must include Beer-Lambert attenuation`);
+			assert.ok(src.includes("gWeight = exp(-(factor * factor) * invTwoSigmaSq)"), `${label} shader must apply Gaussian trough weights`);
+			assert.ok(src.includes("u_projectionMode == 1 || u_projectionMode == 4"), `${label} shader must support ray_sum and film_opg`);
+			assert.ok(src.includes("u_projectionMode == 5"), `${label} shader must support 1-tap thin curved slice mode`);
+			assert.ok(src.includes("0.65 * beerHU + 0.35 * tissueAvg"), `${label} shader must keep ray_sum at 0% MIP`);
+			assert.ok(src.includes("0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU"), `${label} shader must cap film_opg at 15% hybrid peak`);
+			assert.ok(src.includes("log(1.0 + 4.0 * tAir) / log(5.0)"), `${label} shader must include strictly monotonic soft air/sinus toe`);
+			assert.ok(src.includes("coringThresh"), `${label} shader must apply coring dead-zone`);
+			assert.ok(src.includes("metalFade"), `${label} shader must apply metal sharpening guard`);
+			assert.ok(!src.includes("0.58 * gPeakHU"), `${label} shader must remove cyst-masking 58% peak blend`);
+			assert.ok(!src.includes("0.7 * maxVal + 0.3 * max(0.0, avgHU)"), `${label} shader must remove legacy 70% MIP blend`);
+		}
+	});
+});

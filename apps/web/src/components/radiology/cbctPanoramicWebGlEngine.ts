@@ -461,9 +461,11 @@ export class WebGl2PanoramicEngine {
 		gl.uniform1i(uniforms.numSlabSamples, numSlab);
 
 		let modeInt = 0;
-		if (projectionMode === "ray_sum" || projectionMode === "raysum") modeInt = 1;
+		if (projectionMode === "ray_sum" || projectionMode === "raysum" || projectionMode === "blend") modeInt = 1;
 		else if (projectionMode === "minip") modeInt = 2;
 		else if (projectionMode === "average") modeInt = 3;
+		else if (projectionMode === "film_opg" || projectionMode === "film") modeInt = 4;
+		else if (projectionMode === "slice" || projectionMode === "single") modeInt = 5;
 		gl.uniform1i(uniforms.projectionMode, modeInt);
 
 		gl.uniform1i(uniforms.flipY, 0); // readPixels alignment: row 0 is zTopMm
@@ -483,15 +485,15 @@ export class WebGl2PanoramicEngine {
 		gl.uniform4f(uniforms.archPolyCoeffs, poly[0], poly[1], poly[2], poly[3]);
 		const effAnteriorRatio = options.anteriorTroughRatio !== undefined
 			? Math.max(0.1, Math.min(1.0, options.anteriorTroughRatio))
-			: 0.65;
+			: 0.72;
 		gl.uniform1f(uniforms.anteriorTroughRatio, effAnteriorRatio);
 
-		const effSharpen = options.sharpenAmount ?? (options.sharpen ? 0.18 : 0.0);
+		const effSharpen = options.sharpenAmount ?? (modeInt === 5 ? 0.0 : options.sharpen || modeInt === 4 ? 0.65 : modeInt === 1 ? 0.55 : 0.0);
 		if (uniforms.sharpenAmount) {
 			gl.uniform1f(uniforms.sharpenAmount, effSharpen);
 		}
 
-		const effGamma = options.gamma ?? 1.50;
+		const effGamma = options.gamma ?? (modeInt === 1 || modeInt === 4 ? 1.12 : 1.50);
 		if (uniforms.gamma) {
 			gl.uniform1f(uniforms.gamma, effGamma);
 		}

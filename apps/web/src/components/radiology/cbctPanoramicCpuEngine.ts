@@ -48,7 +48,7 @@ export interface PanoramicReconstructionOptions {
 	readonly centerZMm?: number;
 	readonly windowWidth?: number;
 	readonly windowLevel?: number;
-	readonly projectionMode?: "mip" | "average" | "ray_sum" | "raysum" | "minip" | string;
+	readonly projectionMode?: "mip" | "average" | "ray_sum" | "raysum" | "minip" | "film_opg" | "film" | string;
 	readonly focalTroughThicknessMm?: number;
 	readonly sampleStepMm?: number;
 	readonly invert?: boolean;
@@ -77,6 +77,7 @@ let panoScratchColNormX: Float64Array | null = null;
 let panoScratchColNormY: Float64Array | null = null;
 let panoScratchSampleVx: Float64Array | null = null;
 let panoScratchSampleVy: Float64Array | null = null;
+let panoScratchFilmHuField: Float32Array | null = null;
 
 function acquireFloat64Scratch(current: Float64Array | null, requiredLength: number): Float64Array {
 	if (!current || current.length < requiredLength) {
@@ -85,8 +86,15 @@ function acquireFloat64Scratch(current: Float64Array | null, requiredLength: num
 	return current;
 }
 
+function acquireFloat32Scratch(current: Float32Array | null, requiredLength: number): Float32Array {
+	if (!current || current.length < requiredLength) {
+		return new Float32Array(Math.max(requiredLength, 1024));
+	}
+	return current;
+}
+
 /**
- * Releases reusable Float64Array scratch buffers held by the CPU panoramic engine.
+ * Releases reusable scratch buffers held by the CPU panoramic engine.
  * Safe to invoke multiple times; called automatically during CBCT session memory purge.
  */
 export function releasePanoramicScratchBuffers(): void {
@@ -97,6 +105,135 @@ export function releasePanoramicScratchBuffers(): void {
 	panoScratchColNormY = null;
 	panoScratchSampleVx = null;
 	panoScratchSampleVy = null;
+	panoScratchFilmHuField = null;
+}
+
+/**
+ * Physically calibrated non-saturating effective linear attenuation mu(HU)
+ * matching the WebGL2 panoramic fragment shader (`panoramicAttenuationWeight`).
+ */
+export function computePanoramicAttenuationWeight(hu: number): number {
+	if (hu <= -500) return 0;
+	if (hu <= 120) return ((hu + 500) / 620) * 0.14;
+	if (hu <= 1800) return 0.14 + ((hu - 120) / 1680) * 0.86;
+	const excess = Math.max(0, hu - 1800) / 1000;
+	return 1.0 + 0.55 * (excess / (1.0 + 0.35 * excess));
+}
+
+/**
+ * Computes Gaussian focal trough weighting kernel over normalized offset [-1..+1].
+ * Default sigma = 0.62 suppresses distant cheek/spine ghosts without clipping tilted incisors.
+ */
+export function computeGaussianTroughWeights(numSlab: number, sigmaNorm = 0.62): Float64Array {
+	const count = Math.max(1, numSlab);
+	const weights = new Float64Array(count);
+	const invTwoSigmaSq = 1 / (2 * sigmaNorm * sigmaNorm);
+	for (let s = 0; s < count; s++) {
+		const f = count <= 1 ? 0 : (s / (count - 1)) * 2 - 1;
+		weights[s] = Math.exp(-(f * f) * invTwoSigmaSq);
+	}
+	return weights;
+}
+
+function clampVal(v: number, lo: number, hi: number): number {
+	return v < lo ? lo : v > hi ? hi : v;
+}
+
+function smoothstepVal(edge0: number, edge1: number, x: number): number {
+	const t = clampVal((x - edge0) / (edge1 - edge0), 0, 1);
+	return t * t * (3 - 2 * t);
+}
+
+/**
+ * Strictly monotonic film-grade transfer curve with soft air/sinus toe and gentle highlight shoulder.
+ * Matches WebGL2 fragment shaders (`cbctPanoramicMprShaders.ts`) 1:1 for both R16I and R16F volumes:
+ * - External vacuum (`hu <= min(-950, airCutoffHU - 450)`) maps strictly to `0` (`0%` background fog).
+ * - Sinus air/mucosa (`-950..-150 HU`) lifts smoothly via log-power toe (`0..24/255`) with zero `#000` holes.
+ * - Crowns/metal compress smoothly below `246/255` (`0%` white clipping).
+ */
+export function computeFilmOpgSoftAirTone(
+	hu: number,
+	windowWidth: number,
+	windowLevel: number,
+	gamma = 1.12,
+	airCutoffHU = -500,
+): number {
+	const softVacHU = Math.min(-950, airCutoffHU - 450);
+	if (hu <= softVacHU) return 0;
+	const low = windowLevel - Math.max(1, windowWidth) * 0.5;
+	const invWW = 1.0 / Math.max(1, windowWidth);
+	const filmCeil = 246 / 255;
+	const shoulderStart = 0.68;
+	const shoulderOut = 0.66;
+	let nv = clampVal((hu - low) * invWW, 0, 1);
+	nv = Math.pow(nv, Math.max(0.2, gamma));
+	let body: number;
+	if (nv > shoulderStart) {
+		const dt = (nv - shoulderStart) / (1.0 - shoulderStart);
+		body = shoulderOut + (filmCeil - shoulderOut) * (dt / (dt + 0.32));
+	} else {
+		body = nv * (shoulderOut / shoulderStart);
+	}
+	const tAir = clampVal((hu - softVacHU) / Math.max(1, (airCutoffHU + 400) - softVacHU), 0, 1);
+	const logAir = Math.log(1.0 + 4.0 * tAir) / Math.log(5.0);
+	const toe = (24 / 255) * Math.pow(logAir, 1.1);
+	const bodyFade = smoothstepVal(softVacHU, airCutoffHU + 40, hu);
+	return clampVal(Math.max(body * bodyFade, toe), 0, filmCeil);
+}
+
+/**
+ * Applies 2D projected-space coring unsharp masking with sinus-air boundary
+ * protection and metallic crown guard (avoids boosting flat quantum noise).
+ */
+export function applyCoringUnsharpMask(
+	huField: Float32Array,
+	width: number,
+	height: number,
+	options?: {
+		readonly coringThreshHU?: number | undefined;
+		readonly gain?: number | undefined;
+		readonly airCutoffHU?: number | undefined;
+		readonly metalGuardStartHU?: number | undefined;
+		readonly metalGuardFullHU?: number | undefined;
+	},
+): Float32Array {
+	const coringThresh = options?.coringThreshHU ?? 18.0;
+	const gain = options?.gain ?? 1.05;
+	const airCutoff = options?.airCutoffHU ?? -480.0;
+	const metalStart = options?.metalGuardStartHU ?? 2050.0;
+	const metalFull = options?.metalGuardFullHU ?? 2750.0;
+	const out = new Float32Array(huField.length);
+
+	for (let r = 0; r < height; r++) {
+		const rU = Math.max(0, r - 1);
+		const rD = Math.min(height - 1, r + 1);
+		for (let c = 0; c < width; c++) {
+			const idx = r * width + c;
+			const center = huField[idx] ?? -1000;
+			if (center <= airCutoff) {
+				out[idx] = center;
+				continue;
+			}
+			const cL = Math.max(0, c - 1);
+			const cR = Math.min(width - 1, c + 1);
+			const nL = huField[r * width + cL] ?? -1000;
+			const nR = huField[r * width + cR] ?? -1000;
+			const nU = huField[rU * width + c] ?? -1000;
+			const nD = huField[rD * width + c] ?? -1000;
+			if (nL <= airCutoff || nR <= airCutoff || nU <= airCutoff || nD <= airCutoff) {
+				out[idx] = center;
+				continue;
+			}
+			const hp = center - 0.25 * (nL + nR + nU + nD);
+			const absHp = Math.abs(hp);
+			const cored = absHp <= coringThresh ? 0 : Math.sign(hp) * (absHp - coringThresh);
+			const localMax = Math.max(center, nL, nR, nU, nD);
+			const metalFade = 1.0 - smoothstepVal(metalStart, metalFull, localMax);
+			const detail = clampVal(cored * gain * metalFade, -240.0, 240.0);
+			out[idx] = clampVal(center + detail, -1000.0, 3071.0);
+		}
+	}
+	return out;
 }
 
 /**
@@ -270,21 +407,53 @@ export function reconstructPanoramicView(
 	const colStep = coarsePreview ? 2 : 1;
 	const anteriorRatio = options.anteriorTroughRatio !== undefined
 		? Math.max(0.1, Math.min(1.0, options.anteriorTroughRatio))
-		: 0.65;
+		: 0.72;
 	const halfTotalLen = totalLengthMm > 0 ? totalLengthMm / 2.0 : 50.0;
 
 	const airCutoffVal = options.airCutoffHU ?? -500;
+	const softVacHU = Math.min(-950, airCutoffVal - 450);
 	const isSingleSlice = projectionMode === "slice" || projectionMode === "single";
-	const isRaySum = projectionMode === "ray_sum" || projectionMode === "raysum" || projectionMode === "blend";
+	const isFilmOpg = projectionMode === "film_opg" || projectionMode === "film";
+	const isRaySum = isFilmOpg || projectionMode === "ray_sum" || projectionMode === "raysum" || projectionMode === "blend";
 	const isMinIp = projectionMode === "minip";
 	const isAverage = projectionMode === "average";
-	const centerS = slabSamples;
+	const gaussWeights = computeGaussianTroughWeights(numSlab, 0.62);
+	let filmHuField: Float32Array | null = null;
+	if (isRaySum) {
+		panoScratchFilmHuField = acquireFloat32Scratch(panoScratchFilmHuField, outW * outH);
+		filmHuField = panoScratchFilmHuField;
+	}
 
 	for (let col = 0; col < outW; col += colStep) {
 		const ptX = colPtX[col] ?? 0;
 		const ptY = colPtY[col] ?? 0;
 		const normX = colNormX[col] ?? 0;
 		const normY = colNormY[col] ?? 0;
+
+		if (isSingleSlice) {
+			// Thin curved slice (0 mm): strictly 1 voxel sample per pixel (no slab loop)
+			const sliceVx = (ptX - originX) * invSpX;
+			const sliceVy = (ptY - originY) * invSpY;
+			for (let row = 0; row < outH; row++) {
+				const vz = rowVoxZ[row] ?? 0;
+				const finalHU = sampleVoxelTrilinearHU(sliceVx, sliceVy, vz, volume);
+				const gray = lut[(Math.round(finalHU) + 32768) & 0xffff] ?? 0;
+				const idx = (row * outW + col) * 4;
+				pixelBuffer[idx] = gray;
+				pixelBuffer[idx + 1] = gray;
+				pixelBuffer[idx + 2] = gray;
+				pixelBuffer[idx + 3] = 255;
+
+				if (coarsePreview && col + 1 < outW) {
+					const nextIdx = (row * outW + col + 1) * 4;
+					pixelBuffer[nextIdx] = gray;
+					pixelBuffer[nextIdx + 1] = gray;
+					pixelBuffer[nextIdx + 2] = gray;
+					pixelBuffer[nextIdx + 3] = 255;
+				}
+			}
+			continue;
+		}
 
 		let colFocalRadiusMm = focalRadiusMm;
 		const targetDistMm = (col / denomW) * totalLengthMm;
@@ -306,46 +475,77 @@ export function reconstructPanoramicView(
 		for (let row = 0; row < outH; row++) {
 			const vz = rowVoxZ[row] ?? 0;
 			let finalHU: number;
+			let maxHU = -32768;
+			let minHU = 32767;
+			let sumHU = 0;
+			let huGaussSum = 0;
+			let wSum = 0;
+			let muWSum = 0;
+			let tissueWSum = 0;
+			let huTissueWSum = 0;
+			let gPeakHU = -1000;
+			let validCount = 0;
 
-			if (isSingleSlice) {
-				finalHU = sampleVoxelTrilinearHU(sampleVx[centerS] ?? 0, sampleVy[centerS] ?? 0, vz, volume);
-			} else {
-				let maxHU = -32768;
-				let minHU = 32767;
-				let sumHU = 0;
-				let tissueSum = 0;
-				let tissueCount = 0;
-
-				for (let s = 0; s < numSlab; s++) {
-					const vx = sampleVx[s] ?? 0;
-					const vy = sampleVy[s] ?? 0;
-					const hu = sampleVoxelTrilinearHU(vx, vy, vz, volume);
-					if (hu > maxHU) maxHU = hu;
-					if (hu < minHU) minHU = hu;
-					sumHU += hu < airCutoffVal ? airCutoffVal : hu;
-					if (hu > airCutoffVal) {
-						tissueSum += hu;
-						tissueCount++;
+			for (let s = 0; s < numSlab; s++) {
+				const vx = sampleVx[s] ?? 0;
+				const vy = sampleVy[s] ?? 0;
+				const hu = sampleVoxelTrilinearHU(vx, vy, vz, volume);
+				const gWeight = gaussWeights[s] ?? 1.0;
+				if (hu > maxHU) maxHU = hu;
+				if (hu < minHU) minHU = hu;
+				if (hu > -999) {
+					sumHU += hu;
+					huGaussSum += gWeight * hu;
+					wSum += gWeight;
+					const mu = computePanoramicAttenuationWeight(hu);
+					muWSum += gWeight * mu;
+					if (hu > softVacHU) {
+						const airW = smoothstepVal(softVacHU, airCutoffVal + 50, hu);
+						const wT = gWeight * airW * (0.25 + 0.75 * mu);
+						huTissueWSum += wT * hu;
+						tissueWSum += wT;
 					}
-				}
-
-				if (isMinIp) {
-					finalHU = minHU;
-				} else if (isAverage) {
-					finalHU = Math.round(sumHU / numSlab);
-				} else if (isRaySum) {
-					if (tissueCount > 0) {
-						const tissueAvg = tissueSum / tissueCount;
-						finalHU = Math.round(0.45 * maxHU + 0.55 * tissueAvg);
-					} else {
-						finalHU = airCutoffVal;
-					}
-				} else {
-					finalHU = maxHU;
+					const gEffPeak = -1000 + Math.max(0, hu + 1000) * (0.55 + 0.45 * gWeight);
+					if (gEffPeak > gPeakHU) gPeakHU = gEffPeak;
+					validCount++;
 				}
 			}
 
-			const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
+			if (validCount === 0) {
+				finalHU = -1000;
+			} else if (isMinIp) {
+				finalHU = minHU;
+			} else if (isAverage) {
+				// Exact GPU parity: Gaussian-weighted average (no box edge ghosting)
+				finalHU = wSum > 0 ? huGaussSum / wSum : sumHU / validCount;
+			} else if (isRaySum) {
+				if (maxHU <= softVacHU || wSum <= 0) {
+					finalHU = -1000;
+				} else {
+					const meanMu = muWSum / wSum;
+					const beerTransmit = 1.0 - Math.exp(-0.58 * meanMu);
+					const beerHU = -600 + (beerTransmit / 0.55) * 3200;
+					const tissueAvg = tissueWSum > 0 ? huTissueWSum / tissueWSum : gPeakHU;
+					// ray_sum = pure radiographic Beer-Lambert (0% MIP); film_opg = soft 15% hybrid (preserves cysts!)
+					const rawHybrid = isFilmOpg
+						? 0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU
+						: 0.65 * beerHU + 0.35 * tissueAvg;
+					const hybridBlend = smoothstepVal(softVacHU + 100, airCutoffVal + 80, gPeakHU);
+					finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
+				}
+			} else {
+				finalHU = maxHU;
+			}
+
+			if (filmHuField) {
+				filmHuField[row * outW + col] = finalHU;
+				if (coarsePreview && col + 1 < outW) {
+					filmHuField[row * outW + col + 1] = finalHU;
+				}
+				continue;
+			}
+
+			const gray = lut[(Math.round(finalHU) + 32768) & 0xffff] ?? 0;
 			const idx = (row * outW + col) * 4;
 			pixelBuffer[idx] = gray;
 			pixelBuffer[idx + 1] = gray;
@@ -359,6 +559,38 @@ export function reconstructPanoramicView(
 				pixelBuffer[nextIdx + 2] = gray;
 				pixelBuffer[nextIdx + 3] = 255;
 			}
+		}
+	}
+
+	if (filmHuField) {
+		const sharpened =
+			!coarsePreview && (isRaySum || options.sharpen || (options.sharpenAmount ?? 0) > 0.01)
+				? applyCoringUnsharpMask(filmHuField, outW, outH, {
+						gain: isFilmOpg ? 0.95 : clampVal((options.sharpenAmount ?? 0.55) * 1.25, 0, 1.2),
+						airCutoffHU: airCutoffVal + 20,
+					})
+				: filmHuField;
+		const hasExplicitSoftKnee =
+			options.useSoftKnee === true ||
+			options.softKnee === true ||
+			(typeof options.softKnee === "object" && Boolean(options.softKnee?.enabled));
+		const useFilmShoulder = isFilmOpg || !hasExplicitSoftKnee;
+		const filmGamma = Math.max(0.2, options.gamma ?? 1.12);
+		for (let i = 0; i < outW * outH; i++) {
+			const hu = sharpened[i] ?? -1000;
+			let gray: number;
+			if (useFilmShoulder && !invert) {
+				gray = Math.round(computeFilmOpgSoftAirTone(hu, effectiveWW, effectiveWL, filmGamma, airCutoffVal) * 255);
+			} else if (hu <= softVacHU) {
+				gray = invert ? 10 : 0;
+			} else {
+				gray = lut[(Math.round(hu) + 32768) & 0xffff] ?? 0;
+			}
+			const idx = i * 4;
+			pixelBuffer[idx] = gray;
+			pixelBuffer[idx + 1] = gray;
+			pixelBuffer[idx + 2] = gray;
+			pixelBuffer[idx + 3] = 255;
 		}
 	}
 

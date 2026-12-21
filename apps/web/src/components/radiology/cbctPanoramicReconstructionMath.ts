@@ -20,6 +20,10 @@ export {
 export {
 	type PanoramicReconstructionResult,
 	type PanoramicReconstructionOptions,
+	computePanoramicAttenuationWeight,
+	computeGaussianTroughWeights,
+	computeFilmOpgSoftAirTone,
+	applyCoringUnsharpMask,
 	reconstructPanoramicView,
 	reconstructPanoramicOpg,
 	releasePanoramicScratchBuffers,

@@ -81,7 +81,7 @@ uniform float u_zBottomMm;
 uniform float u_focalRadiusMm; // e.g. 7.0 mm (thickness / 2)
 uniform float u_outWidth;      // widthPx
 uniform int u_numSlabSamples;  // (2 * slabSamples + 1)
-uniform int u_projectionMode;  // 0 = mip, 1 = ray_sum, 2 = minip, 3 = average
+uniform int u_projectionMode;  // 0 = mip, 1 = ray_sum (Beer-Lambert, 0% MIP), 2 = minip, 3 = average (Gauss), 4 = film_opg (soft 15% hybrid), 5 = slice (1 tap, 0 mm)
 uniform int u_flipY;           // 0 = readPixels order (v_uv.y=0 is zTopMm), 1 = screen order
 
 uniform float u_windowWidth;
@@ -97,7 +97,20 @@ uniform float u_sharpenAmount; // 0.0 .. 1.0 hardware unsharp masking
 
 uniform vec4 u_archPolyCoeffs; // y = a*x^2 + b*x + c (parabolic arch model)
 uniform int u_useAnalyticalPoly; // 0 = spline texture, 1 = analytical polynomial
-uniform float u_anteriorTroughRatio; // 0.1..1.0 tapering ratio for incisor region (default 1.0 = uniform)
+uniform float u_anteriorTroughRatio; // 0.1..1.0 tapering ratio for incisor region (0.72 clinical default)
+
+/**
+ * Physically calibrated non-saturating effective linear attenuation mu(HU)
+ * for dental CBCT panoramic reconstruction (suppresses soft-tissue haze while
+ * preserving dentin/enamel/gutta-percha separation).
+ */
+float panoramicAttenuationWeight(float hu) {
+    if (hu <= -500.0) return 0.0;
+    if (hu <= 120.0) return ((hu + 500.0) / 620.0) * 0.14;
+    if (hu <= 1800.0) return 0.14 + ((hu - 120.0) / 1680.0) * 0.86;
+    float excess = max(0.0, hu - 1800.0) / 1000.0;
+    return 1.0 + 0.55 * (excess / (1.0 + 0.35 * excess));
+}
 
 /**
  * Evaluates continuous Hounsfield Unit (HU) at non-integer voxel coordinates
@@ -213,64 +226,115 @@ void main() {
     
     float minVal = 32767.0;
     float maxVal = -32768.0;
+    float gPeakHU = -1000.0;
     float sumVal = 0.0;
+    float huGaussSum = 0.0;
+    float wSum = 0.0;
+    float muWSum = 0.0;
+    float huTissueWSum = 0.0;
+    float wTissueSum = 0.0;
+    float centerHU = -1000.0;
     int validCount = 0;
-    
-    int safeSlabSamples = clamp(u_numSlabSamples, 1, 128);
-    // 3. Step along focal trough normal (MIP/Average slab raymarching)
-    for (int i = 0; i < safeSlabSamples; i++) {
-        float factor = (safeSlabSamples <= 1) ? 0.0 : (float(i) / float(safeSlabSamples - 1) * 2.0 - 1.0);
-        float t = factor * focalRadius;
-        vec2 sampleMm = ptMm + norm * t;
-        
-        float vx = (sampleMm.x - u_originMm.x) * u_invSpacingMm.x;
-        float vy = (sampleMm.y - u_originMm.y) * u_invSpacingMm.y;
-        
-        vec3 vox = vec3(vx, vy, vz);
-        float hu = samplePanoramicHU(vox);
-        
-        if (hu > -999.0) {
-            if (hu > maxVal) maxVal = hu;
-            if (hu < minVal) minVal = hu;
-            sumVal += hu;
-            validCount++;
-        }
-    }
-    
+    float softVacHU = min(-950.0, u_airCutoffHU - 450.0);
+
     // Safe fallback to -1000 HU (ambient air) when all samples are out of volume
     float finalHU = -1000.0;
-    if (validCount > 0) {
-        if (u_projectionMode == 1) { // ray_sum (clinical weighted blend: 70% MIP sharpness, 30% average)
-            float avgHU = sumVal / float(validCount);
-            finalHU = 0.7 * maxVal + 0.3 * max(0.0, avgHU);
-        } else if (u_projectionMode == 2) { // minip
-            finalHU = minVal;
-        } else if (u_projectionMode == 3) { // average
-            finalHU = sumVal / float(validCount);
-        } else { // 0 = mip
-            finalHU = maxVal;
+    if (u_projectionMode == 5) {
+        // 5 = thin curved slice (0 mm): strictly 1 texture tap per pixel (no slab loop)
+        vec3 sliceVox = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, vz);
+        finalHU = samplePanoramicHU(sliceVox);
+        centerHU = finalHU;
+    } else {
+        int safeSlabSamples = clamp(u_numSlabSamples, 1, 128);
+        int centerIdx = safeSlabSamples / 2;
+        const float invTwoSigmaSq = 1.0 / (2.0 * 0.62 * 0.62); // Gaussian trough sigma = 0.62
+        // 3. Step along focal trough normal with Gaussian weighting (suppresses edge ghosting)
+        for (int i = 0; i < safeSlabSamples; i++) {
+            float factor = (safeSlabSamples <= 1) ? 0.0 : (float(i) / float(safeSlabSamples - 1) * 2.0 - 1.0);
+            float t = factor * focalRadius;
+            float gWeight = exp(-(factor * factor) * invTwoSigmaSq);
+            vec2 sampleMm = ptMm + norm * t;
+
+            float vx = (sampleMm.x - u_originMm.x) * u_invSpacingMm.x;
+            float vy = (sampleMm.y - u_originMm.y) * u_invSpacingMm.y;
+
+            vec3 vox = vec3(vx, vy, vz);
+            float hu = samplePanoramicHU(vox);
+            if (i == centerIdx) centerHU = hu;
+
+            if (hu > -999.0) {
+                if (hu > maxVal) maxVal = hu;
+                if (hu < minVal) minVal = hu;
+                sumVal += hu;
+                huGaussSum += gWeight * hu;
+                wSum += gWeight;
+                float mu = panoramicAttenuationWeight(hu);
+                muWSum += gWeight * mu;
+                if (hu > softVacHU) {
+                    float airW = smoothstep(softVacHU, u_airCutoffHU + 50.0, hu);
+                    float wT = gWeight * airW * (0.25 + 0.75 * mu);
+                    huTissueWSum += wT * hu;
+                    wTissueSum += wT;
+                }
+                float gEffPeak = -1000.0 + max(0.0, hu + 1000.0) * (0.55 + 0.45 * gWeight);
+                if (gEffPeak > gPeakHU) gPeakHU = gEffPeak;
+                validCount++;
+            }
+        }
+
+        if (validCount > 0) {
+            if (u_projectionMode == 1 || u_projectionMode == 4) {
+                // ray_sum (0% MIP) / film_opg (soft 15% hybrid): preserves periapical cysts behind intact corticals
+                if (maxVal <= softVacHU) {
+                    finalHU = -1000.0;
+                } else {
+                    float meanMu = (wSum > 0.0) ? (muWSum / wSum) : 0.0;
+                    float beerTransmit = 1.0 - exp(-0.58 * meanMu);
+                    float beerHU = -600.0 + (beerTransmit / 0.55) * 3200.0;
+                    float tissueAvg = (wTissueSum > 0.0) ? (huTissueWSum / wTissueSum) : gPeakHU;
+                    float rawHybrid = (u_projectionMode == 1)
+                        ? (0.65 * beerHU + 0.35 * tissueAvg)
+                        : (0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU);
+                    float hybridBlend = smoothstep(softVacHU + 100.0, u_airCutoffHU + 80.0, gPeakHU);
+                    finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
+                }
+            } else if (u_projectionMode == 2) { // minip
+                finalHU = minVal;
+            } else if (u_projectionMode == 3) { // Gaussian-weighted average (no box edge ghosting)
+                finalHU = (wSum > 0.0) ? (huGaussSum / wSum) : (sumVal / float(validCount));
+            } else { // 0 = mip
+                finalHU = maxVal;
+            }
         }
     }
-    
-    // Hardware Unsharp Masking / Trabecular Edge Enhancer (Soft clinical half-tone)
-    if (u_sharpenAmount > 0.001) {
-        float sAmt = clamp(u_sharpenAmount, 0.0, 1.0) * 0.35;
-        vec2 tanStepMm = tanVec * (1.0 / max(1.0, u_outWidth)) * focalRadius;
-        float zStepMm = (u_zBottomMm - u_zTopMm) / max(1.0, u_volumeDim.z);
+
+    // Hardware Coring Unsharp Masking with Metal & Sinus-Air Guard
+    // Uses centerHU (from the slab loop, 0 extra taps) to prevent off-center false edges.
+    if (u_projectionMode != 5 && u_sharpenAmount > 0.001 && finalHU > u_airCutoffHU + 20.0 && centerHU > u_airCutoffHU + 20.0) {
+        float sAmt = clamp(u_sharpenAmount, 0.0, 1.0) * 0.65;
+        float voxelStepXY = max(0.25, 1.0 / max(0.1, min(u_invSpacingMm.x, u_invSpacingMm.y)));
+        vec2 tanStepMm = tanVec * voxelStepXY;
+        float zStepMm = max(0.25, 1.0 / max(0.1, u_invSpacingMm.z));
 
         vec3 voxLeft  = vec3(((ptMm.x - tanStepMm.x) - u_originMm.x) * u_invSpacingMm.x, ((ptMm.y - tanStepMm.y) - u_originMm.y) * u_invSpacingMm.y, vz);
         vec3 voxRight = vec3(((ptMm.x + tanStepMm.x) - u_originMm.x) * u_invSpacingMm.x, ((ptMm.y + tanStepMm.y) - u_originMm.y) * u_invSpacingMm.y, vz);
-        vec3 voxUp    = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, ((zMm - zStepMm) - u_originMm.z) * u_invSpacingMm.z);
-        vec3 voxDown  = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, ((zMm + zStepMm) - u_originMm.z) * u_invSpacingMm.z);
+        vec3 voxUp    = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, ((zMm + zStepMm) - u_originMm.z) * u_invSpacingMm.z);
+        vec3 voxDown  = vec3((ptMm.x - u_originMm.x) * u_invSpacingMm.x, (ptMm.y - u_originMm.y) * u_invSpacingMm.y, ((zMm - zStepMm) - u_originMm.z) * u_invSpacingMm.z);
 
         float huLeft  = samplePanoramicHU(voxLeft);
         float huRight = samplePanoramicHU(voxRight);
         float huUp    = samplePanoramicHU(voxUp);
         float huDown  = samplePanoramicHU(voxDown);
 
-        if (huLeft > -700.0 && huRight > -700.0 && huUp > -700.0 && huDown > -700.0 && finalHU > -700.0) {
-            float laplacian = clamp(4.0 * finalHU - (huLeft + huRight + huUp + huDown), -350.0, 350.0);
-            finalHU = clamp(finalHU + sAmt * laplacian, -1000.0, 3071.0);
+        if (huLeft > u_airCutoffHU + 20.0 && huRight > u_airCutoffHU + 20.0 && huUp > u_airCutoffHU + 20.0 && huDown > u_airCutoffHU + 20.0) {
+            float hp = centerHU - 0.25 * (huLeft + huRight + huUp + huDown);
+            const float coringThresh = 18.0;
+            float absHp = abs(hp);
+            float cored = (absHp <= coringThresh) ? 0.0 : sign(hp) * (absHp - coringThresh);
+            float localMax = max(finalHU, max(max(huLeft, huRight), max(huUp, huDown)));
+            float metalFade = 1.0 - smoothstep(2050.0, 2750.0, localMax);
+            float detail = clamp(cored * sAmt * metalFade, -240.0, 240.0);
+            finalHU = clamp(finalHU + detail, -1000.0, 3071.0);
         }
     }
 
@@ -285,7 +349,44 @@ void main() {
     }
 
     // Dynamic air cutoff & soft-knee enamel transfer function
-    if (finalHU <= u_airCutoffHU) {
+    if (u_projectionMode == 1 || u_projectionMode == 4) {
+        if (u_useSoftKnee == 1) {
+            if (finalHU <= u_airCutoffHU) {
+                normVal = 0.0;
+            } else {
+                float peak = clamp(u_softKneeCeiling / 255.0, 0.2, 1.0);
+                float corticalLevel = 0.52;
+                if (normVal <= corticalLevel) {
+                    normVal = normVal * (114.0 / 255.0 / corticalLevel);
+                } else {
+                    float dt = (normVal - corticalLevel) / (1.0 - corticalLevel);
+                    float maxComp = max(0.01, peak - (114.0 / 255.0));
+                    float comp = maxComp * (dt / max(0.001, dt + 0.35));
+                    normVal = min(peak, (114.0 / 255.0) + comp);
+                }
+            }
+        } else if (finalHU <= softVacHU) {
+            // Pure external vacuum outside skull remains deep black (#000)
+            normVal = 0.0;
+        } else {
+            // Strictly monotonic soft air/sinus log-power toe + gentle highlight shoulder (0% clipping, no jagged #000 sinus holes)
+            float filmCeil = 246.0 / 255.0;
+            const float shoulderStart = 0.68;
+            const float shoulderOut = 0.66;
+            float body;
+            if (normVal > shoulderStart) {
+                float dt = (normVal - shoulderStart) / (1.0 - shoulderStart);
+                body = shoulderOut + (filmCeil - shoulderOut) * (dt / (dt + 0.32));
+            } else {
+                body = normVal * (shoulderOut / shoulderStart);
+            }
+            float tAir = clamp((finalHU - softVacHU) / max(1.0, (u_airCutoffHU + 400.0) - softVacHU), 0.0, 1.0);
+            float logAir = log(1.0 + 4.0 * tAir) / log(5.0);
+            float toe = (24.0 / 255.0) * pow(logAir, 1.1);
+            float bodyFade = smoothstep(softVacHU, u_airCutoffHU + 40.0, finalHU);
+            normVal = clamp(max(body * bodyFade, toe), 0.0, filmCeil);
+        }
+    } else if (finalHU <= u_airCutoffHU) {
         normVal = 0.0;
     } else if (u_useSoftKnee == 1) {
         float peak = clamp(u_softKneeCeiling / 255.0, 0.2, 1.0);
