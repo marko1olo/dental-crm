@@ -19,6 +19,10 @@ import {
 	fetchDoctorPayrollDataset,
 } from "../doctorPayrollDbQueries.js";
 import {
+	buildDoctorCommissionContextFromRows,
+	fetchDoctorPayrollDatasetBatch,
+} from "./payrollDatasetBatchQuery.js";
+import {
 	computePayrollPeriodKey,
 	resolveClinicTimeZone,
 	resolveDoctorCommissionContext,
@@ -121,17 +125,33 @@ export async function closeSettlementHandler(
 				.orderBy(asc(payments.id))
 				.for("update");
 			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx);
+
+			// Фикс N+1 (пакет F6): датасеты всех врачей и комиссии — батч-выборкой
+			// вместо 15 запросов на каждого врача. Сборка датасета общая с per-doctor
+			// путём (payrollDatasetAssembly) — семантика 1:1.
+			const batch = await fetchDoctorPayrollDatasetBatch({
+				orgId,
+				doctorIds: activeDoctors.map((doc) => doc.id),
+				fromStr: body.periodStart,
+				toStr: body.periodEnd,
+				fromDate,
+				toDate,
+				tx,
+			});
+
 			for (const doc of activeDoctors) {
-				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id);
-				const { shiftsCount, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } = await fetchDoctorPayrollDataset({
-					orgId,
+				const commCtx = buildDoctorCommissionContextFromRows({
+					commissionRows: batch.commissionRows,
+					pricelistRows: batch.pricelistRules,
 					resolvedDocId: doc.id,
-					fromStr: body.periodStart,
-					toStr: body.periodEnd,
-					fromDate,
-					toDate,
-					tx,
 				});
+				const { shiftsCount, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } = batch.byDoctor.get(doc.id) ?? {
+					shiftsCount: 0,
+					completedServices: [],
+					refundDeductions: [],
+					unallocatedLabKop: 0,
+					priorDebtCarryOverKop: 0,
+				};
 
 				const enrichedServices = completedServices.map((cs) => ({
 					...cs,
