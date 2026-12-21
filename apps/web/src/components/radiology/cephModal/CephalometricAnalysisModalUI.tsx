@@ -166,13 +166,13 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 			open={isOpen}
 			onClose={onClose}
 			title="Цефалометрический анализ ТРГ"
-			subtitle={`${patientName ? `Пациент: ${patientName}` : "Ортодонтический модуль"}${patientId ? ` · ID: ${patientId}` : ""} · Steiner / Tweed / Downs / Ricketts / McNamara`}
+			subtitle={`${patientName ? `Пациент: ${patientName}` : "Ортодонтический модуль"} · Steiner / Tweed / Downs / Ricketts / McNamara`}
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
 			testId="cephalometric-analysis-modal"
 			headerActions={headerActions}
 		>
-			<div className="ceph-workstation-root flex flex-col min-h-[72vh] text-[var(--ink)]">
+			<div className="ceph-workstation-root flex flex-col min-h-[72vh] lg:h-[calc(95dvh-96px)] lg:max-h-[calc(95dvh-96px)] lg:overflow-hidden text-[var(--ink)]">
 				{/* Dedicated Desktop Presets & Diagnostics Strip */}
 				<CephDesktopControlsStrip
 					onApplyPreset={handleApplyPreset}
@@ -194,8 +194,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 					isComplete={analysis.isComplete}
 				/>
 
-				<div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0 overflow-y-auto lg:overflow-hidden min-h-0">
-					{/* ── Left Column: Lateral Cephalogram Viewer & Unified HUD Strip (7 Cols) ── */}
+				<div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-0 overflow-y-auto lg:overflow-hidden">
+					{/* ── Left Column: Darkroom Cephalogram Viewer ── */}
 					<CephLandmarkCanvas
 						landmarks={landmarks}
 						setLandmarks={setLandmarks}
@@ -230,9 +230,9 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 						mobileView={mobileView}
 					/>
 
-					{/* ── Right Column: Interactive Sidebar (5 Cols) ── */}
+					{/* ── Right Column: Interactive Sidebar ── */}
 					<div
-						className={`lg:col-span-5 flex-col bg-[var(--paper)] border-l border-[var(--line)] text-[var(--ink)] overflow-hidden ${mobileView !== "canvas" ? "flex flex-1" : "hidden lg:flex"}`}
+						className={`w-full lg:w-[440px] xl:w-[480px] shrink-0 min-w-0 min-h-0 flex-col bg-[var(--paper)] lg:border-l border-[var(--line)] text-[var(--ink)] overflow-hidden ${mobileView !== "canvas" ? "flex flex-1" : "hidden lg:flex"}`}
 					>
 						<div className="grid grid-cols-3 border-b border-[var(--line)] bg-[var(--paper-strong)] px-2 pt-1.5 shrink-0 gap-1 w-full">
 							<DenteButton
@@ -279,7 +279,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 
 						{/* Tab 1: Landmarks List & Placement Guidance */}
 						{activeTab === "landmarks" && (
-							<div className="flex-1 flex flex-col p-3 sm:p-4 overflow-hidden">
+							<div className="flex-1 min-h-0 min-w-0 flex flex-col p-3 sm:p-4 overflow-hidden">
 								<CephTab1TopControls
 									landmarks={landmarks}
 									analysis={analysis}

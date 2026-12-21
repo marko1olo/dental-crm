@@ -112,7 +112,9 @@ describe("Orthodontic Cephalometric Tracker & Analysis (OrthodonticCephTrackerMo
 			);
 
 			assert.ok(html.includes("Цефалометрический анализ ТРГ"));
-			assert.ok(html.includes("PAT-777"));
+			assert.ok(html.includes("Тестовый Пациент"));
+			assert.equal(html.includes("PAT-777"), false);
+			assert.equal(html.includes("ID:"), false);
 			assert.ok(html.includes("Сохранить в ЭМК"));
 			assert.ok(html.includes("Точки"));
 			assert.ok(html.includes("Анализ"));

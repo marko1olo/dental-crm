@@ -21,6 +21,9 @@ import {
 } from "../bilateralCephTableMath";
 import { BilateralCephTable } from "../BilateralCephTable";
 import { CephMeasurementTable } from "../CephMeasurementTable";
+import { CephLandmarkCanvas } from "../CephLandmarkCanvas";
+import { CephTab1TopControls } from "../CephAnalysisControls";
+import { CephalometricAnalysisModal } from "../../CephalometricAnalysisModal";
 
 const WITH_CO_CLASS_I: BilateralCephLandmarkMap = {
 	...CLASS_I_NORMAL_LANDMARKS_PRESET,
@@ -300,6 +303,15 @@ test("BilateralCephTable and CephMeasurementTable render cleanly with core-hero-
 	assert.ok(tableHtml.includes('data-testid="core-hero-1-NB"'));
 	assert.ok(tableHtml.includes('data-testid="bilateral-ceph-table-section"'));
 	assert.equal(tableHtml.includes("NaN"), false);
+	// Russian clinical units (° / мм) without raw English deg/mm leaks
+	assert.equal(/\ddeg\b/i.test(tableHtml), false, "No raw 'deg' unit leak in CephMeasurementTable");
+	assert.equal(/\dmm\b/i.test(tableHtml), false, "No raw 'mm' unit leak in CephMeasurementTable");
+	assert.ok(tableHtml.includes("°"), "Expected degree symbol in CephMeasurementTable");
+	assert.ok(tableHtml.includes(" мм"), "Expected Russian 'мм' unit in CephMeasurementTable");
+	// Bilateral summary table appears before lower category cards for immediate visibility
+	const bilateralIdx = tableHtml.indexOf('data-testid="bilateral-ceph-table-section"');
+	const categoriesIdx = tableHtml.indexOf("1. Сагиттальные параметры");
+	assert.ok(bilateralIdx > 0 && categoriesIdx > bilateralIdx, "BilateralCephTable must render before category list");
 
 	// Without scaleMmPerPixel, displays honest scale notice and no NaN
 	const unscaledHtml = renderToStaticMarkup(
@@ -313,4 +325,86 @@ test("BilateralCephTable and CephMeasurementTable render cleanly with core-hero-
 	);
 	assert.ok(unscaledHtml.includes('data-testid="bilateral-ceph-scale-warning"'));
 	assert.equal(unscaledHtml.includes("NaN"), false);
+
+	// Darkroom canvas class invariant (never blinding white paper-strong)
+	const canvasHtml = renderToStaticMarkup(
+		React.createElement(CephLandmarkCanvas, {
+			landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+			setLandmarks: () => {},
+			onLandmarkChange: () => {},
+			onRemoveLandmark: () => {},
+			activeTargetKey: null,
+			setActiveTargetKey: () => {},
+			imageUrl: "data:image/png;base64,iVBORw0KGgo=",
+			setImageUrl: () => {},
+			filterMode: "normal",
+			setFilterMode: () => {},
+			brightness: 100,
+			contrast: 100,
+			showPolygon: true,
+			setShowPolygon: () => {},
+			showPlanes: true,
+			setShowPlanes: () => {},
+			showLabels: true,
+			setShowLabels: () => {},
+			scaleMmPerPixel: 0.42,
+			setScaleMmPerPixel: () => {},
+			onLoadPreset: () => {},
+			onResetLandmarks: () => {},
+			onRunAiAutoPlacement: () => {},
+			isAiInferring: false,
+			aiBackendBadge: "Норма",
+			aiBackendLabel: "Шаблон",
+			aiBackendPref: "auto",
+			setAiBackendPref: () => {},
+			aiStats: null,
+			analysis,
+			mobileView: "canvas",
+		}),
+	);
+	assert.ok(canvasHtml.includes("ceph-canvas-dark"), "Expected Darkroom class on canvas container");
+	assert.ok(canvasHtml.includes("bg-[#070b10]"), "Expected dark canvas background");
+	assert.equal(canvasHtml.includes('background-color:var(--paper-strong)'), false, "Must not leak white --paper-strong inline bg");
+
+	// Modal hides technical ID and stacks Tab 1 controls without shrink-0 text crushing
+	const modalHtml = renderToStaticMarkup(
+		React.createElement(CephalometricAnalysisModal, {
+			isOpen: true,
+			onClose: () => {},
+			patientId: "demo_cbct_patient",
+			patientName: "Пациент КЛКТ",
+			initialImageUrl: "data:image/png;base64,iVBORw0KGgo=",
+			initialScaleMmPerPixel: 0.468,
+			initialTab: "landmarks",
+		}),
+	);
+	assert.ok(modalHtml.includes("Пациент КЛКТ"));
+	assert.equal(modalHtml.includes("demo_cbct_patient"), false, "Must not leak technical patientId in header");
+	assert.equal(modalHtml.includes("ID:"), false, "Must not render raw ID: label in header");
+	assert.ok(modalHtml.includes("ceph-canvas-dark"), "Modal must use Darkroom canvas backdrop");
+
+	const tab1Html = renderToStaticMarkup(
+		React.createElement(CephTab1TopControls, {
+			landmarks: CLASS_I_NORMAL_LANDMARKS_PRESET,
+			analysis,
+			isImageLoaded: true,
+			activeTargetKey: null,
+			setActiveTargetKey: () => {},
+			aiBackendBadge: "Норма",
+			aiStats: null,
+			aiBackendPref: "auto",
+			setAiBackendPref: () => {},
+			detectedBackend: null,
+			onRunAiAutoPlacement: () => {},
+			isAiInferring: false,
+			onRunContourDraftPlacement: () => {},
+			placedPercent: 100,
+			isAllPlaced: true,
+			onApplyPreset: () => {},
+			onResetLandmarks: () => {},
+			onNavigateToMetrics: () => {},
+		}),
+	);
+	assert.equal(tab1Html.includes("sm:flex-row sm:items-center justify-between gap-2.5"), false, "Tab 1 controls must stack vertically so text never crushes");
+	assert.equal(tab1Html.includes("Применение..."), false, "No ellipsis on buttons");
 });

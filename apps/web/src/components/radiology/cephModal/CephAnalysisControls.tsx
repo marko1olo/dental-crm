@@ -55,7 +55,7 @@ export function CephDesktopControlsStrip({
 					title="Применить анатомический шаблон нормы I класса"
 					leftIcon={<Zap size={14} className={isAiInferring ? "animate-spin text-amber-300" : "text-amber-300 fill-amber-300 shrink-0"} />}
 				>
-					<span>{isAiInferring ? "Применение..." : "Применить анатомический шаблон нормы"}</span>
+					<span>{isAiInferring ? "Применяю шаблон" : "Применить шаблон нормы"}</span>
 				</DenteButton>
 			</div>
 			<div className="text-xs text-[var(--ink-muted)] font-medium hidden md:flex items-center gap-2 shrink-0 ml-4">
@@ -125,21 +125,21 @@ export function CephTab1TopControls({
 			</div>
 
 			{/* Анатомический шаблон (норма I класса) / Калибровка точек */}
-			<div className="mb-3.5 bg-[var(--paper-soft)] p-3 rounded-xl border border-[var(--line)] shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+			<div className="mb-3 bg-[var(--paper-soft)] p-3 rounded-xl border border-[var(--line)] shrink-0 flex flex-col gap-2.5 min-w-0">
 				<div className="min-w-0">
 					<div className="flex items-center gap-1.5 font-bold text-xs text-[var(--ink)]">
 						<Zap size={14} className="text-amber-400 fill-amber-400 shrink-0" />
 						<span className="font-extrabold">Анатомический шаблон (норма I класса)</span>
 					</div>
-					<p className="text-[11px] text-[var(--ink-muted)] m-0 mt-1 break-words">
+					<p className="text-[11px] text-[var(--ink-muted)] m-0 mt-1 break-words leading-snug">
 						{contourDraftNoticeRu
 							? `${contourDraftNoticeRu}${contourDoubtCount > 0 ? ` · сомнительных: ${contourDoubtCount}` : ""}`
 							: aiStats
-								? `✓ Калибровка: ${aiStats.placedCount} ориентиров расставлено`
+								? `Калибровка: ${aiStats.placedCount} ориентиров расставлено`
 								: "Калиброванная расстановка 16 анатомических точек для боковой ТРГ"}
 					</p>
 				</div>
-				<div className="flex flex-wrap items-center gap-1.5 shrink-0">
+				<div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
 					{onRunContourDraftPlacement && (
 						<DenteButton
 							type="button"
@@ -148,7 +148,7 @@ export function CephTab1TopControls({
 							disabled={false}
 							aria-busy={isContourAligning}
 							data-testid="ceph-contour-draft-btn"
-							className={`px-3 text-xs font-medium ${
+							className={`px-3 text-xs font-medium max-w-full ${
 								isContourAligning ? "animate-pulse cursor-wait" : ""
 							}`}
 							title="Построить черновые точки по контуру снимка, не затирая ручные отметки"
@@ -164,13 +164,13 @@ export function CephTab1TopControls({
 						disabled={false}
 						aria-busy={isAiInferring}
 						data-testid="tab1-ai-autoplacement-btn"
-						className={`px-3.5 text-sm font-medium ${
+						className={`px-3 text-xs font-medium max-w-full ${
 							isAiInferring ? "animate-pulse cursor-wait" : ""
 						}`}
 						title="Применить анатомический шаблон нормы I класса"
 						leftIcon={<Zap size={14} className={isAiInferring ? "animate-spin text-[var(--primary)]" : "text-[var(--primary)] shrink-0"} />}
 					>
-						<span>{isAiInferring ? "Применение..." : "Применить анатомический шаблон нормы"}</span>
+						<span>{isAiInferring ? "Применяю шаблон" : "Шаблон нормы"}</span>
 					</DenteButton>
 				</div>
 			</div>
@@ -284,7 +284,7 @@ export function CephTab1BottomActions({
 				data-testid="tab1-to-metrics-btn"
 				rightIcon={<ArrowRight size={16} />}
 			>
-				<span>Перейти к расчету углов (Steiner, Tweed, Downs, McNamara)</span>
+				<span>Перейти к расчёту углов</span>
 			</DenteButton>
 		</div>
 	);

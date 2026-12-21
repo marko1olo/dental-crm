@@ -30,6 +30,14 @@ export interface CephMeasurementTableProps {
 	readonly onNavigateToReport: () => void;
 }
 
+function formatHeroNumberRu(value: number): string {
+	return value.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+}
+
+function formatHeroUnitRu(unit: "deg" | "mm" | undefined): string {
+	return unit === "mm" ? " мм" : "°";
+}
+
 export function CephMeasurementTable({
 	analysis,
 	landmarks,
@@ -56,15 +64,15 @@ export function CephMeasurementTable({
 					<span className="text-[11px] font-bold text-[var(--ink)] truncate">{label}</span>
 					<span className="text-[9px] text-[var(--ink-muted)] font-mono">{norm}</span>
 				</div>
-				<div className="my-1 flex items-baseline gap-1">
+				<div className="my-1 flex items-baseline gap-1 flex-wrap">
 					{isValValid ? (
-						<span className={`text-base font-black font-mono leading-none ${meas.status === "normal" ? "text-[var(--success-ink)]" : meas.status === "deviation_high" ? "text-[var(--danger-ink)]" : "text-[var(--primary)]"}`}>
-							{meas.value}{meas.unit || "°"}
+						<span className={`text-base font-black font-mono tabular-nums leading-none ${meas.status === "normal" ? "text-[var(--success-ink)]" : meas.status === "deviation_high" ? "text-[var(--danger-ink)]" : "text-[var(--primary)]"}`}>
+							{formatHeroNumberRu(meas.value)}{formatHeroUnitRu(meas.unit)}
 						</span>
 					) : (
 						<span className="text-sm font-semibold text-[var(--ink-muted)] leading-none">—</span>
 					)}
-					{isDistValid && <span className="text-[11px] font-bold text-[var(--ink)] font-mono leading-none">({distMeas.value}мм)</span>}
+					{isDistValid && <span className="text-[11px] font-bold text-[var(--ink)] font-mono tabular-nums leading-none">({formatHeroNumberRu(distMeas.value)} мм)</span>}
 				</div>
 				<div>
 					{isValValid ? (
@@ -86,47 +94,49 @@ export function CephMeasurementTable({
 	};
 
 	return (
-		<div className="flex-1 flex flex-col p-3 sm:p-4 overflow-y-auto bg-[var(--paper)]">
-			<CephalometricPresetsBar variant="tab2" onApplyPreset={onApplyPreset} onResetLandmarks={onResetLandmarks} />
+		<div className="flex-1 min-h-0 flex flex-col bg-[var(--paper)] overflow-hidden">
+			<div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
+				<CephalometricPresetsBar variant="tab2" onApplyPreset={onApplyPreset} onResetLandmarks={onResetLandmarks} />
 
-			<div className="mb-4 p-4 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-xs">
-				<div className="text-xs font-bold text-[var(--primary)]">Клиническое резюме анализа</div>
-				<div className="text-base font-bold text-[var(--ink)] mt-1 min-w-0 break-words">{analysis.diagnosis.skeletalClassRu}</div>
-				<div className="text-sm mt-1.5 leading-relaxed min-w-0 break-words text-[var(--ink-muted)]">{analysis.diagnosis.summaryRu}</div>
+				<div className="mb-3 p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-xs">
+					<div className="text-xs font-bold text-[var(--primary)]">Клиническое резюме анализа</div>
+					<div className="text-sm font-bold text-[var(--ink)] mt-1 min-w-0 break-words">{analysis.diagnosis.skeletalClassRu}</div>
+					<div className="text-xs mt-1 leading-relaxed min-w-0 break-words text-[var(--ink-muted)]">{analysis.diagnosis.summaryRu}</div>
+				</div>
+
+				{/* Core Cephalometric Angles Hero Showcase */}
+				<div className="mb-3 space-y-2">
+					<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
+						<span>Ключевые углы Штайнера</span>
+						<span className="text-[10px] font-medium text-[var(--primary)]">Ортодонтия</span>
+					</div>
+					<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+						{renderHeroCard("SNA", "SNA", "82° ± 2°")}
+						{renderHeroCard("SNB", "SNB", "80° ± 2°")}
+						{renderHeroCard("ANB", "ANB", "2° ± 2°")}
+						{renderHeroCard("1-NA", "1-NA", "22° / 4 мм")}
+						{renderHeroCard("1-NB", "1-NB", "25° / 4 мм")}
+					</div>
+				</div>
+
+				<BilateralCephTable
+					landmarks={landmarks}
+					rightLandmarks={rightLandmarks}
+					leftLandmarks={leftLandmarks}
+					scaleMmPerPixel={scaleMmPerPixel}
+				/>
+
+				<CephQualityAndWhatIfPanel
+					landmarks={landmarks}
+					scaleMmPerPixel={scaleMmPerPixel}
+					contourAssessments={contourAssessments}
+					contourDraftNoticeRu={contourDraftNoticeRu}
+				/>
+
+				<CephalometricMeasurementsCategories analysis={analysis} landmarks={landmarks} />
 			</div>
 
-			{/* Core Cephalometric Angles Hero Showcase */}
-			<div className="mb-4 space-y-2">
-				<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
-					<span>Ключевые углы Штайнера (Steiner Core)</span>
-					<span className="text-[10px] font-medium text-[var(--primary)]">Ортодонтия</span>
-				</div>
-				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-					{renderHeroCard("SNA", "SNA", "82° ± 2°")}
-					{renderHeroCard("SNB", "SNB", "80° ± 2°")}
-					{renderHeroCard("ANB", "ANB", "2° ± 2°")}
-					{renderHeroCard("1-NA", "1-NA", "22° / 4мм")}
-					{renderHeroCard("1-NB", "1-NB", "25° / 4мм")}
-				</div>
-			</div>
-
-			<CephQualityAndWhatIfPanel
-				landmarks={landmarks}
-				scaleMmPerPixel={scaleMmPerPixel}
-				contourAssessments={contourAssessments}
-				contourDraftNoticeRu={contourDraftNoticeRu}
-			/>
-
-			<BilateralCephTable
-				landmarks={landmarks}
-				rightLandmarks={rightLandmarks}
-				leftLandmarks={leftLandmarks}
-				scaleMmPerPixel={scaleMmPerPixel}
-			/>
-
-			<CephalometricMeasurementsCategories analysis={analysis} landmarks={landmarks} />
-
-			<div className="mt-3 pt-3 border-t border-[var(--line)]">
+			<div className="px-3 sm:px-4 py-2.5 border-t border-[var(--line)] bg-[var(--paper)] shrink-0">
 				<DenteButton
 					type="button"
 					variant="primary"

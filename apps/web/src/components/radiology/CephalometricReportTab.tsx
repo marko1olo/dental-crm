@@ -29,6 +29,17 @@ import {
 	getRequiredLandmarksForMeasurement,
 } from "../orthodontics/cephalometricMath";
 
+function formatCephMeasurementValue(value: number, unit: "deg" | "mm"): string {
+	const formatted = value.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+	return unit === "mm" ? `${formatted} мм` : `${formatted}°`;
+}
+
+function formatCephNormRange(min: number, max: number, unit: "deg" | "mm"): string {
+	const minStr = String(min).replace(".", ",");
+	const maxStr = String(max).replace(".", ",");
+	return unit === "mm" ? `${minStr}–${maxStr} мм` : `${minStr}–${maxStr}°`;
+}
+
 export interface CephalometricReportTabProps {
 	readonly currentEffectiveProtocolText: string;
 	readonly onInsertToChart: () => void;
@@ -107,13 +118,13 @@ export function CephalometricReportTab({
 					variant="secondary"
 					onClick={onSaveConsultationWithoutCeph}
 					data-testid="tab3-save-consultation-without-ceph-btn"
-					className="w-full py-1.5 px-3 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border-amber-500/40 font-semibold text-[13px]"
+					className="w-full py-1.5 px-3 bg-[var(--warning-soft)] hover:brightness-105 text-[var(--warning-ink)] border-[var(--warning-line)] font-semibold text-[13px]"
 					leftIcon={<Save size={15} />}
 				>
-					<span>Сохранить консультацию без полного ТРГ-расчета</span>
+					<span>Сохранить консультацию без полного ТРГ-расчёта</span>
 				</DenteButton>
-				<p className="text-xs text-slate-400 text-center m-0 min-w-0 break-words">
-					Текст и угловые расчеты будут добавлены в дневник приёма и историю болезни пациента
+				<p className="text-xs text-[var(--ink-muted)] text-center m-0 min-w-0 break-words">
+					Текст и угловые расчёты будут добавлены в дневник приёма и карту пациента
 				</p>
 			</div>
 		</div>
@@ -144,54 +155,54 @@ export function CephalometricMeasurementsCategories({
 		});
 		return (
 			<div>
-				<div className="text-xs font-semibold text-slate-400 mb-2.5">
+				<div className="text-xs font-semibold text-[var(--ink-muted)] mb-2.5">
 					{title}
 				</div>
 				<div className="space-y-2">
 					{items.map((m) => {
 						const isValValid = m.value !== null && Number.isFinite(m.value);
 						const missingKeys = getRequiredLandmarksForMeasurement(m.id).filter((k) => !landmarks[k]);
-						const normText = `${m.normMin}–${m.normMax} ${m.unit}`;
+						const normText = formatCephNormRange(m.normMin, m.normMax, m.unit);
 						return (
 							<div
 								key={m.id}
-								className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3 min-h-[52px]"
+								className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between gap-3 min-h-[52px]"
 							>
 								<div className="min-w-0">
-									<div className="text-sm font-bold text-white min-w-0 break-words">
+									<div className="text-sm font-bold text-[var(--ink)] min-w-0 break-words">
 										{m.nameRu}
 									</div>
-									<div className="text-xs text-slate-400 mt-0.5 min-w-0 break-words">
-										{m.clinicalInterpretation} · Норма: <span className="font-bold text-slate-200">{normText}</span>
+									<div className="text-xs text-[var(--ink-muted)] mt-0.5 min-w-0 break-words">
+										{m.clinicalInterpretation} · Норма: <span className="font-bold text-[var(--ink)] font-mono tabular-nums">{normText}</span>
 									</div>
 								</div>
 								<div className="text-right shrink-0 flex flex-col items-end gap-1">
 									<div
-										className={`text-base font-black ${
+										className={`text-base font-black font-mono tabular-nums ${
 											isValValid
 												? m.status === "normal"
-													? "text-emerald-400"
+													? "text-[var(--success-ink)]"
 													: m.status === "deviation_high"
-														? "text-rose-400"
+														? "text-[var(--danger-ink)]"
 														: m.status === "deviation_low"
-															? "text-cyan-400"
-															: "text-slate-400"
-												: "text-slate-500"
+															? "text-[var(--primary)]"
+															: "text-[var(--ink-muted)]"
+												: "text-[var(--ink-muted)]"
 										}`}
 									>
-										{isValValid ? `${m.value}${m.unit}` : "—"}
+										{isValValid && m.value !== null ? formatCephMeasurementValue(m.value, m.unit) : "—"}
 									</div>
 									<span
 										className={`text-xs font-semibold px-2.5 py-1 rounded-lg border ${
 											isValValid
 												? m.status === "normal"
-													? "bg-emerald-950 text-emerald-300 border-emerald-500/40"
+													? "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
 													: m.status === "deviation_high"
-														? "bg-rose-950 text-rose-300 border-rose-500/40"
+														? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-line)]"
 														: m.status === "deviation_low"
-															? "bg-cyan-950 text-cyan-300 border-cyan-500/40"
-															: "bg-slate-800 text-slate-400 border-slate-700"
-												: "bg-slate-800 text-amber-300 border border-amber-500/30"
+															? "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30"
+															: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"
+												: "bg-[var(--warning-soft)] text-[var(--warning-ink)] border-[var(--warning-line)]"
 										}`}
 									>
 										{isValValid
@@ -262,7 +273,7 @@ export function CephalometricMobileAccordion({
 						{analysis.measurements.map((m) => {
 							const isValValid = m.value !== null && Number.isFinite(m.value);
 							const missingKeys = getRequiredLandmarksForMeasurement(m.id).filter((k) => !landmarks[k]);
-							const normText = `${m.normMin}–${m.normMax} ${m.unit}`;
+							const normText = formatCephNormRange(m.normMin, m.normMax, m.unit);
 							return (
 								<div
 									key={m.id}
@@ -275,8 +286,8 @@ export function CephalometricMobileAccordion({
 										</div>
 									</div>
 									<div className="text-right shrink-0 flex items-center gap-1.5">
-										<span className="font-mono font-black text-xs text-white">
-											{isValValid ? `${m.value}${m.unit}` : "—"}
+										<span className="font-mono tabular-nums font-black text-xs text-white">
+											{isValValid && m.value !== null ? formatCephMeasurementValue(m.value, m.unit) : "—"}
 										</span>
 										<span
 											className={`text-[9px] font-black px-1.5 py-0.5 rounded ${
@@ -432,12 +443,12 @@ export function CephalometricPresetsBar({
 			>
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-1.5 min-w-0">
-						<Sparkles size={14} className="text-teal-400 shrink-0" />
-						<span className="text-xs font-semibold text-teal-300 truncate">
+						<Sparkles size={14} className="text-[var(--primary)] shrink-0" />
+						<span className="text-xs font-semibold text-[var(--primary)] truncate">
 							Клинические пресеты:
 						</span>
 					</div>
-					<span className="text-[11.5px] text-slate-400 shrink-0 hidden sm:inline">
+					<span className="text-[11.5px] text-[var(--ink-muted)] shrink-0 hidden sm:inline">
 						Норма и патология
 					</span>
 				</div>
@@ -449,9 +460,9 @@ export function CephalometricPresetsBar({
 						size="sm"
 						onClick={() => onApplyPreset(CLASS_I_NORMAL_LANDMARKS_PRESET, "I Класс (Норма)")}
 						data-testid="tab1-preset-class-1"
-						className="bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border-emerald-500/50 text-[12.5px] font-semibold"
+						className="bg-[var(--success-soft)] hover:brightness-105 text-[var(--success-ink)] border-[var(--success-line)] text-[12.5px] font-semibold"
 						title="I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
-						leftIcon={<Sparkles size={13} className="text-emerald-400 shrink-0" />}
+						leftIcon={<Sparkles size={13} className="text-[var(--success-ink)] shrink-0" />}
 					>
 						<span>I Класс (Норма)</span>
 					</DenteButton>
@@ -462,7 +473,7 @@ export function CephalometricPresetsBar({
 						size="sm"
 						onClick={() => onApplyPreset(CLASS_II_DISTAL_LANDMARKS_PRESET, "II Класс (Дистальный)")}
 						data-testid="tab1-preset-class-2"
-						className="bg-amber-950/90 hover:bg-amber-900 text-amber-300 border-amber-500/50 text-[12.5px] font-semibold"
+						className="bg-[var(--warning-soft)] hover:brightness-105 text-[var(--warning-ink)] border-[var(--warning-line)] text-[12.5px] font-semibold"
 						title="II Класс (Дистальный) — выставляет ориентиры дистального прикуса"
 					>
 						<span>II Класс (Дистальный)</span>
@@ -474,7 +485,7 @@ export function CephalometricPresetsBar({
 						size="sm"
 						onClick={() => onApplyPreset(CLASS_III_MESIAL_LANDMARKS_PRESET, "III Класс (Мезиальный)")}
 						data-testid="tab1-preset-class-3"
-						className="bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border-cyan-500/50 text-[12.5px] font-semibold"
+						className="bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] border-[var(--primary)]/30 text-[12.5px] font-semibold"
 						title="III Класс (Мезиальный) — выставляет ориентиры мезиального прикуса"
 					>
 						<span>III Класс (Мезиальный)</span>
@@ -664,7 +675,7 @@ export function CephalometricMobileNav({
 				className={`min-h-[44px] min-w-max px-3 py-1.5 text-xs font-bold shrink-0 ${
 					mobileView === "landmarks"
 						? "shadow-md font-extrabold"
-						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
+						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
 				data-testid="ceph-mobile-tab-landmarks"
 			>
@@ -679,12 +690,12 @@ export function CephalometricMobileNav({
 				className={`min-h-[44px] min-w-max px-3 py-1.5 text-xs font-bold shrink-0 ${
 					mobileView === "metrics"
 						? "shadow-md font-extrabold"
-						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
+						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				} ${!isImageLoaded ? "opacity-60 cursor-not-allowed" : ""}`}
 				data-testid="ceph-mobile-tab-metrics"
-				rightIcon={isImageLoaded && isComplete ? <CheckCircle2 size={13} className="text-emerald-400 shrink-0" /> : undefined}
+				rightIcon={isImageLoaded && isComplete ? <CheckCircle2 size={13} className="text-[var(--success-ink)] shrink-0" /> : undefined}
 			>
-				<span>Расчет углов (Анализ)</span>
+				<span>Расчёт углов (Анализ)</span>
 			</DenteButton>
 
 			<DenteButton
@@ -695,7 +706,7 @@ export function CephalometricMobileNav({
 				className={`min-h-[44px] min-w-max px-3 py-1.5 text-xs font-bold shrink-0 ${
 					mobileView === "report"
 						? "shadow-md font-extrabold"
-						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
+						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
 				data-testid="ceph-mobile-tab-report"
 				leftIcon={<FileText size={14} />}

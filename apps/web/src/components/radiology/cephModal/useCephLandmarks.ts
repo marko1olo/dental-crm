@@ -334,8 +334,13 @@ export function useCephLandmarks({
 			setActiveTargetKey(null);
 			void SoundFeedbackService.getInstance().playActionSuccess();
 			if (result.draftPlacedCount === 0) {
+				const allManual =
+					result.preservedManualCount > 0 &&
+					result.preservedManualCount >= Object.keys(landmarks).length;
 				showToast(
-					"Все ориентиры уже отмечены вручную — существующие точки не изменены.",
+					allManual
+						? "Все ориентиры уже отмечены вручную — существующие точки не изменены."
+						: "На снимке уже расставлены все ориентиры. Нажмите «Очистить разметку», чтобы построить черновик заново.",
 					"info",
 				);
 			} else if (result.doubtfulKeys.length > 0) {
@@ -508,7 +513,8 @@ export function useCephLandmarks({
 				isCalibratedFallback: aiStats?.isCalibratedFallback,
 			});
 			void SoundFeedbackService.getInstance().playActionSuccess();
-			showToast(`Анализ ТРГ зафиксирован в ЭМК пациента (ID: ${record.id})`, "success");
+			showToast("Анализ ТРГ сохранён в медкарту пациента", "success");
+			void record;
 		} catch (err) {
 			showToast(`Ошибка сохранения в ЭМК: ${err instanceof Error ? err.message : String(err)}`, "error");
 		}

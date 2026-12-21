@@ -85,11 +85,11 @@ export function CephLandmarkCanvas({
 }: CephLandmarkCanvasProps) {
 	return (
 		<div
-			className={`lg:col-span-7 flex-col p-2.5 sm:p-3 bg-[var(--paper-strong)] border-r border-[var(--line)] shrink-0 lg:overflow-hidden ${mobileView === "canvas" ? "flex flex-1 min-h-[360px]" : "hidden lg:flex"}`}
-			style={{ backgroundColor: "var(--paper-strong)", color: "var(--ink)" }}
+			className={`flex-1 min-w-0 min-h-0 flex-col p-2.5 sm:p-3 ceph-canvas-dark bg-[#070b10] text-slate-100 border-b lg:border-b-0 lg:border-r border-[var(--line)] lg:overflow-hidden ${mobileView === "canvas" ? "flex min-h-[360px]" : "hidden lg:flex"}`}
 		>
-			<div className="flex-1 min-h-[340px] sm:min-h-[440px] lg:min-h-[620px] flex items-center justify-center relative overflow-hidden">
+			<div className="w-full flex-1 min-w-0 min-h-[340px] sm:min-h-[420px] lg:min-h-0 flex items-center justify-center relative overflow-hidden">
 				<CephalometricCanvas
+					className="w-full h-full"
 					landmarks={landmarks}
 					onLandmarkChange={(id, pt) => onLandmarkChange(id as LandmarkKey, pt)}
 					onRemoveLandmark={(id) => onRemoveLandmark(id as LandmarkKey)}
