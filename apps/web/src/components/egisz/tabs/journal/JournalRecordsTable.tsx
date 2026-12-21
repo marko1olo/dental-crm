@@ -16,6 +16,7 @@ export interface JournalRecordsTableProps {
 	readonly onSingleZipExport: (record: RemdDocumentRecord) => void;
 	readonly onSignJournalDocument?: ((record: RemdDocumentRecord) => void) | undefined;
 	readonly onExportJournalZip?: ((record: RemdDocumentRecord) => void) | undefined;
+	readonly onViewReceipt?: ((record: RemdDocumentRecord) => void) | undefined;
 	readonly onSwitchToSignatureTab: () => void;
 	readonly isLoading?: boolean | undefined;
 }
@@ -28,6 +29,7 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 	onSingleZipExport,
 	onSignJournalDocument,
 	onExportJournalZip,
+	onViewReceipt,
 	onSwitchToSignatureTab,
 	isLoading,
 }) => {
@@ -114,12 +116,13 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 			key: "actions",
 			header: "Действия",
 			align: "right",
-			widthClass: "w-[210px]",
+			widthClass: "w-[290px]",
 			render: (rec) => (
 				<JournalRecordActions
 					rec={rec}
 					onSignJournalDocument={onSignJournalDocument}
 					onExportJournalZip={onExportJournalZip}
+					onViewReceipt={onViewReceipt}
 					onSingleZipExport={onSingleZipExport}
 					onSwitchToSignatureTab={onSwitchToSignatureTab}
 				/>
@@ -149,6 +152,7 @@ export const JournalRecordsTable: React.FC<JournalRecordsTableProps> = ({
 					onSelectJournalId={onSelectJournalId}
 					onSignJournalDocument={onSignJournalDocument}
 					onExportJournalZip={onExportJournalZip}
+					onViewReceipt={onViewReceipt}
 					onSingleZipExport={onSingleZipExport}
 					onSwitchToSignatureTab={onSwitchToSignatureTab}
 				/>

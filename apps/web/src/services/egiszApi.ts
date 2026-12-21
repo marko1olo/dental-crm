@@ -7,11 +7,14 @@
  * - Строгая проверка `res.ok` и разбор конверта через `unwrapApiEnvelope` / `readApiErrorMessage`.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
+import { generateUuidV7, type EgiszRemdRegistrationReceipt } from "@dental/shared";
 import {
 	HttpResponseError,
 	isPlainRecord,
+	parseJsonEnvelope,
 	readApiErrorMessage,
+	sanitizeServerErrorMessage,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
@@ -137,4 +140,145 @@ export async function submitEgiszPackageApi(
 		dataObj && typeof dataObj.outboxId === "string" ? dataObj.outboxId : null;
 
 	return { regNumber, transactionId, outboxId };
+}
+
+const EGISZ_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const egiszOperatorSignatureSchema = z.object({
+	operatorName: z.string(),
+	serviceEndpoint: z.string(),
+	tspTimestamp: z.string(),
+	verificationStatus: z.enum(["VERIFIED_VALID", "pending_gateway"]),
+});
+
+export const egiszRemdReceiptSchema = z.object({
+	receiptId: z.string().nullable(),
+	remdDocumentId: z.string(),
+	remdTransactionId: z.string(),
+	docTypeNsiCode: z.string(),
+	docTypeTitle: z.string(),
+	clinicOid: z.string(),
+	organizationId: z.string(),
+	patientId: z.string(),
+	patientSnils: z.string().nullable().optional(),
+	visitId: z.string(),
+	documentId: z.string().nullable().optional(),
+	registeredAt: z.string(),
+	payloadHashSha256: z.string(),
+	doctorCertSerial: z.string(),
+	doctorCertSubject: z.string(),
+	moCertSerial: z.string().nullable().optional(),
+	operatorSignature: egiszOperatorSignatureSchema,
+	receiptVersion: z.literal("1.0"),
+	issuedAt: z.string(),
+});
+
+const egiszOutboxReceiptEnvelopeSchema = z.object({
+	ok: z.boolean().optional(),
+	receipt: egiszRemdReceiptSchema,
+});
+
+export const egiszSyncStatusResponseSchema = z.object({
+	success: z.boolean().optional(),
+	updatedCount: z.number().int().nonnegative(),
+});
+
+export const egiszQueueStatusSchema = z.object({
+	organizationId: z.string(),
+	queuedCount: z.number().int().nonnegative(),
+	readyCount: z.number().int().nonnegative(),
+	sendingCount: z.number().int().nonnegative(),
+	registeredCount: z.number().int().nonnegative(),
+	failedCount: z.number().int().nonnegative(),
+	rejectedCount: z.number().int().nonnegative(),
+	nextAttemptAt: z.string().nullable(),
+	checkedAt: z.string(),
+});
+
+const egiszQueueStatusEnvelopeSchema = z.object({
+	success: z.boolean().optional(),
+	status: egiszQueueStatusSchema,
+});
+
+export type EgiszQueueHealthSummary = z.infer<typeof egiszQueueStatusSchema>;
+
+async function throwCleanHttpError(res: Response, fallback: string): Promise<never> {
+	const rawMessage = await readApiErrorMessage(res, fallback);
+	const cleanMessage = sanitizeServerErrorMessage(rawMessage, fallback);
+	throw new HttpResponseError(cleanMessage, res.status);
+}
+
+/**
+ * Fetches the formal REMD registration receipt for an outbox entry.
+ */
+export async function fetchEgiszOutboxReceipt(
+	outboxId: string,
+	options?: EgiszRequestOptions,
+): Promise<EgiszRemdRegistrationReceipt> {
+	const trimmedId = outboxId.trim();
+	if (!EGISZ_UUID_RE.test(trimmedId)) {
+		throw new HttpResponseError(
+			"Квитанция пока недоступна — выберите документ, сохранённый в очереди отправки.",
+			400,
+		);
+	}
+	const fallback = "Не удалось загрузить квитанцию РЭМД — повторите попытку позже.";
+	const res = await fetch(apiPath(`/api/egisz/outbox/${encodeURIComponent(trimmedId)}/receipt`), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		if (res.status === 404) {
+			throw new HttpResponseError(
+				"Квитанция ещё не сформирована — документ пока не зарегистрирован в Минздраве.",
+				404,
+			);
+		}
+		await throwCleanHttpError(res, fallback);
+	}
+	const parsed = await parseJsonEnvelope(res, egiszOutboxReceiptEnvelopeSchema, fallback);
+	return parsed.receipt;
+}
+
+/**
+ * Triggers server-side synchronization of in-flight REMD document statuses.
+ */
+export async function syncEgiszOutboxStatus(
+	options?: EgiszRequestOptions,
+): Promise<{ readonly updatedCount: number }> {
+	const fallback = "Не удалось проверить статусы отправки в РЭМД — повторите попытку позже.";
+	const res = await fetch(apiPath("/api/egisz/outbox/sync-status"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		await throwCleanHttpError(res, fallback);
+	}
+	const parsed = await parseJsonEnvelope(res, egiszSyncStatusResponseSchema, fallback);
+	return { updatedCount: parsed.updatedCount };
+}
+
+/**
+ * Reads aggregated queue status counters for the EGISZ outbox.
+ */
+export async function fetchEgiszOutboxStatus(
+	options?: EgiszRequestOptions,
+): Promise<EgiszQueueHealthSummary> {
+	const fallback = "Не удалось получить состояние очереди отправки ЕГИСЗ.";
+	const res = await fetch(apiPath("/api/egisz/outbox/status"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		await throwCleanHttpError(res, fallback);
+	}
+	const parsed = await parseJsonEnvelope(res, egiszQueueStatusEnvelopeSchema, fallback);
+	return parsed.status;
 }

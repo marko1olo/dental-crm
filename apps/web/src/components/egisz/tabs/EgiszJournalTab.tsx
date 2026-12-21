@@ -10,8 +10,10 @@ import React from "react";
 import { Info } from "lucide-react";
 import { DenteButton } from "../../ui";
 import { DentePrintEngine } from "../../print/DentePrintEngine";
+import { useAppStore } from "../../../store/appStore";
 import { generateEgiszSnilsRefusalPrintHtml } from "../egiszRemdPrintTemplates";
 import { JournalHeaderActions } from "./journal/JournalHeaderActions";
+import { JournalReceiptCard } from "./journal/JournalReceiptCard";
 import { JournalRecordsTable } from "./journal/JournalRecordsTable";
 import { JournalRemediationCard } from "./journal/JournalRemediationCard";
 import { JournalStatsRibbon } from "./journal/JournalStatsRibbon";
@@ -31,10 +33,24 @@ export const EgiszJournalTab: React.FC<EgiszJournalTabProps> = ({
 	onExportJournalZip,
 	onSwitchToSignatureTab,
 	onRefreshOutbox,
+	onSyncStatuses,
+	onViewReceipt,
+	onCloseReceipt,
 	onBatchSendShift,
 	isLoading,
+	isSyncingStatus,
+	queueStatus,
+	queueStatusError,
+	activeReceipt,
+	receiptRecordId,
+	isLoadingReceipt,
+	receiptError,
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone || s.dashboard?.clinicSettings?.profile?.timezone || undefined,
+	);
 	const selectedRecord = records.find((r) => r.id === selectedJournalId);
+	const receiptRecord = receiptRecordId ? records.find((r) => r.id === receiptRecordId) : undefined;
 
 	const handlePrintSnilsRefusal = () => {
 		DentePrintEngine.printHtml(
@@ -53,6 +69,10 @@ export const EgiszJournalTab: React.FC<EgiszJournalTabProps> = ({
 			<JournalHeaderActions
 				onBatchSendShift={onBatchSendShift}
 				onRefreshOutbox={onRefreshOutbox}
+				onSyncStatuses={onSyncStatuses}
+				isSyncingStatus={isSyncingStatus}
+				queueStatus={queueStatus}
+				queueStatusError={queueStatusError}
 				onBatchZipExport={onBatchZipExport}
 			/>
 
@@ -90,6 +110,17 @@ export const EgiszJournalTab: React.FC<EgiszJournalTabProps> = ({
 				journalFilter={journalFilter}
 			/>
 
+			{onCloseReceipt && (isLoadingReceipt || activeReceipt || receiptError) ? (
+				<JournalReceiptCard
+					receipt={activeReceipt ?? null}
+					isLoading={isLoadingReceipt}
+					error={receiptError}
+					clinicTimezone={clinicTimezone}
+					onRetry={receiptRecord && onViewReceipt ? () => onViewReceipt(receiptRecord) : undefined}
+					onClose={onCloseReceipt}
+				/>
+			) : null}
+
 			<JournalRecordsTable
 				records={records}
 				journalFilter={journalFilter}
@@ -98,6 +129,7 @@ export const EgiszJournalTab: React.FC<EgiszJournalTabProps> = ({
 				onSingleZipExport={onSingleZipExport}
 				onSignJournalDocument={onSignJournalDocument}
 				onExportJournalZip={onExportJournalZip}
+				onViewReceipt={onViewReceipt}
 				onSwitchToSignatureTab={onSwitchToSignatureTab}
 				isLoading={isLoading}
 			/>

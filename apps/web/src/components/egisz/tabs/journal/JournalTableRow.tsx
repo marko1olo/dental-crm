@@ -13,6 +13,7 @@ export interface JournalTableRowProps {
 	readonly onSelectJournalId: (id: string) => void;
 	readonly onSignJournalDocument?: ((record: RemdDocumentRecord) => void) | undefined;
 	readonly onExportJournalZip?: ((record: RemdDocumentRecord) => void) | undefined;
+	readonly onViewReceipt?: ((record: RemdDocumentRecord) => void) | undefined;
 	readonly onSingleZipExport: (record: RemdDocumentRecord) => void;
 	readonly onSwitchToSignatureTab: () => void;
 }
@@ -33,40 +34,60 @@ export const JournalRecordActions: React.FC<{
 	readonly rec: RemdDocumentRecord;
 	readonly onSignJournalDocument?: ((record: RemdDocumentRecord) => void) | undefined;
 	readonly onExportJournalZip?: ((record: RemdDocumentRecord) => void) | undefined;
+	readonly onViewReceipt?: ((record: RemdDocumentRecord) => void) | undefined;
 	readonly onSingleZipExport: (record: RemdDocumentRecord) => void;
 	readonly onSwitchToSignatureTab: () => void;
-}> = ({ rec, onSignJournalDocument, onExportJournalZip, onSingleZipExport, onSwitchToSignatureTab }) => (
-	<div className="flex flex-wrap items-center justify-end gap-1.5">
-		<DenteButton
-			variant="secondary"
-			size="sm"
-			onClick={(e) => {
-				e.stopPropagation();
-				if (onSignJournalDocument) {
-					onSignJournalDocument(rec);
-				} else {
-					onSwitchToSignatureTab();
-				}
-			}}
-		>
-			Подписать
-		</DenteButton>
-		<DenteButton
-			variant="ghost"
-			size="sm"
-			onClick={(e) => {
-				e.stopPropagation();
-				if (onExportJournalZip) {
-					onExportJournalZip(rec);
-				} else {
-					onSingleZipExport(rec);
-				}
-			}}
-		>
-			Скачать ZIP
-		</DenteButton>
-	</div>
-);
+}> = ({ rec, onSignJournalDocument, onExportJournalZip, onViewReceipt, onSingleZipExport, onSwitchToSignatureTab }) => {
+	const canViewReceipt = Boolean(
+		onViewReceipt &&
+		(rec.status === "registered" || rec.status === "accepted_by_egisz" || rec.status === "sent" || rec.registrationInfo),
+	);
+	return (
+		<div className="flex flex-wrap items-center justify-end gap-1.5">
+			{canViewReceipt && onViewReceipt ? (
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					data-testid={`journal-receipt-btn-${rec.id}`}
+					onClick={(e) => {
+						e.stopPropagation();
+						onViewReceipt(rec);
+					}}
+				>
+					Квитанция
+				</DenteButton>
+			) : null}
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				onClick={(e) => {
+					e.stopPropagation();
+					if (onSignJournalDocument) {
+						onSignJournalDocument(rec);
+					} else {
+						onSwitchToSignatureTab();
+					}
+				}}
+			>
+				Подписать
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				onClick={(e) => {
+					e.stopPropagation();
+					if (onExportJournalZip) {
+						onExportJournalZip(rec);
+					} else {
+						onSingleZipExport(rec);
+					}
+				}}
+			>
+				Скачать ZIP
+			</DenteButton>
+		</div>
+	);
+};
 
 export const JournalTableRow: React.FC<JournalTableRowProps> = ({
 	rec,
@@ -74,6 +95,7 @@ export const JournalTableRow: React.FC<JournalTableRowProps> = ({
 	onSelectJournalId,
 	onSignJournalDocument,
 	onExportJournalZip,
+	onViewReceipt,
 	onSingleZipExport,
 	onSwitchToSignatureTab,
 }) => {
@@ -106,6 +128,7 @@ export const JournalTableRow: React.FC<JournalTableRowProps> = ({
 					rec={rec}
 					onSignJournalDocument={onSignJournalDocument}
 					onExportJournalZip={onExportJournalZip}
+					onViewReceipt={onViewReceipt}
 					onSingleZipExport={onSingleZipExport}
 					onSwitchToSignatureTab={onSwitchToSignatureTab}
 				/>

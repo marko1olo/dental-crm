@@ -119,10 +119,16 @@ export const EgiszRemdHubModal: React.FC<EgiszRemdHubModalProps> = ({
 					onToggleSection={ctrl.toggleSection} records={ctrl.records} journalFilter={ctrl.journalFilter}
 					onJournalFilterChange={ctrl.setJournalFilter} selectedJournalId={ctrl.selectedJournalId}
 					onSelectJournalId={ctrl.setSelectedJournalId} isLoadingJournal={ctrl.isLoadingJournal}
+					isSyncingStatus={ctrl.isSyncingStatus} queueStatus={ctrl.queueStatus} queueStatusError={ctrl.queueStatusError}
+					activeReceipt={ctrl.activeReceipt} receiptRecordId={ctrl.receiptRecordId}
+					isLoadingReceipt={ctrl.isLoadingReceipt} receiptError={ctrl.receiptError}
 					onBatchZipExport={() => exportBatchDocumentsZip(ctrl.records)}
 					onSingleZipExport={(rec: RemdDocumentRecord) => exportSingleDocumentZip({ filenamePrefix: generateEgiszXmlFilename(rec.cdaPayload || state.semdPayload).replace(".xml", ""), generatedXml: state.generatedXml, doctorSigBase64: rec.doctorSignature?.signatureBase64, moSigBase64: rec.clinicSignature?.signatureBase64 || rec.moSignature?.signatureBase64, registrationInfo: rec.registrationInfo })}
 					onSignJournalDocument={onSignJournalDocument} onExportJournalZip={onExportJournalZip}
 					onSwitchToSignatureTab={() => ctrl.setActiveTab("signature")} onRefreshOutbox={ctrl.handleRefreshOutbox}
+					onSyncStatuses={() => { void ctrl.handleSyncStatuses(); }}
+					onViewReceipt={(rec: RemdDocumentRecord) => { void ctrl.handleViewReceipt(rec); }}
+					onCloseReceipt={ctrl.handleCloseReceipt}
 					onBatchSendShift={ctrl.handleBatchSendShift} onSendToRegistry={ctrl.handleSendToRegistry}
 					onQueueDeferred={ctrl.handleQueueDeferred} onPrint={handlePrint} onDownloadXml={handleDownloadXml}
 					onValidateCdaXml={handleValidateCdaXml} onExportCurrentPackageZip={handleExportCurrentPackageZip}

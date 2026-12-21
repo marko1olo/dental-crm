@@ -3,22 +3,17 @@
  * Mandate 8b compliant (<= 120 lines).
  */
 
-import { fetchEgiszOutboxRowsApi, submitEgiszPackageApi } from "../../../services/egiszApi";
-import { clientLogger } from "../../../services/logging/clientLogger";
+import { fetchEgiszOutboxRowsApi, submitEgiszPackageApi, type EgiszRequestOptions } from "../../../services/egiszApi";
 import type { EgiszClinicInfo } from "../egiszRemdEngine";
 import { type RemdDocumentRecord, mapOutboxRowToRemdRecord } from "../egiszJournalData";
 import type { SubmitCdaPackageOptions, SubmitFnsTaxOptions } from "./packageSenderTypes";
 
 export async function fetchOutboxRecordsFromBackend(
 	clinic: EgiszClinicInfo,
+	options?: EgiszRequestOptions,
 ): Promise<RemdDocumentRecord[]> {
-	try {
-		const rawItems = await fetchEgiszOutboxRowsApi();
-		return rawItems.map((item) => mapOutboxRowToRemdRecord(item, clinic));
-	} catch (err) {
-		clientLogger.warn("[remdApiSubmissions] Не удалось загрузить журнал РЭМД:", err);
-		return [];
-	}
+	const rawItems = await fetchEgiszOutboxRowsApi(options);
+	return rawItems.map((item) => mapOutboxRowToRemdRecord(item, clinic));
 }
 
 export async function submitCdaPackageToRemd({

@@ -82,11 +82,11 @@ export function useEgiszModalController({
 			if (activeDocType === "cda_semd") {
 				const txId = await submitCdaPackageToRemd({ semdPayload: state.semdPayload, generatedXml: state.generatedXml, doctorSig: crypto.doctorSig, moSig: crypto.moSig });
 				await journal.handleRefreshOutbox();
-				showToast(`СЭМД успешно поставлен в очередь отправки РЭМД ЕГИСЗ (ID: ${txId})`, "success");
+				showToast(`СЭМД поставлен в очередь отправки РЭМД ЕГИСЗ (ID: ${txId})`, "success");
 				if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
 			} else {
 				const txId = await submitFnsTaxToGateway({ patientId: state.fnsPayload.taxpayer?.inn || "taxpayer", visitId: state.fnsPayload.documentNumber || `FNS-${Date.now()}` });
-				showToast(`Справка для налогового вычета успешно передана в шлюз (ID: ${txId})`, "success");
+				showToast(`Справка для налогового вычета передана в шлюз (ID: ${txId})`, "success");
 				if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
 			}
 		} catch (err: unknown) {
@@ -101,9 +101,14 @@ export function useEgiszModalController({
 		activeDocType, setActiveDocType, activeTab, setActiveTab, isSending,
 		signaturePreviewMode, setSignaturePreviewMode, collapsedSections, toggleSection,
 		records: journal.records, setRecords: journal.setRecords, isLoadingJournal: journal.isLoadingJournal,
+		isSyncingStatus: journal.isSyncingStatus, queueStatus: journal.queueStatus, queueStatusError: journal.queueStatusError,
+		activeReceipt: journal.activeReceipt, receiptRecordId: journal.receiptRecordId,
+		isLoadingReceipt: journal.isLoadingReceipt, receiptError: journal.receiptError,
 		journalFilter: journal.journalFilter, setJournalFilter: journal.setJournalFilter,
 		selectedJournalId: journal.selectedJournalId, setSelectedJournalId: journal.setSelectedJournalId,
 		handleQueueDeferred, handleSendToRegistry, handleRefreshOutbox: journal.handleRefreshOutbox,
+		handleSyncStatuses: journal.handleSyncStatuses, handleViewReceipt: journal.handleViewReceipt,
+		handleCloseReceipt: journal.handleCloseReceipt,
 		handleBatchSendShift: () => journal.handleBatchSendShift(setIsSending),
 	};
 }

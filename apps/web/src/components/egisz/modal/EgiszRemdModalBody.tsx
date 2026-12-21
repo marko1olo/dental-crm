@@ -17,8 +17,11 @@ export const EgiszRemdModalBody: React.FC<EgiszRemdModalBodyProps> = ({
 	activeTab, activeDocType, state, crypto, isSending, signaturePreviewMode,
 	onSignaturePreviewModeChange, collapsedSections, onToggleSection, records,
 	journalFilter, onJournalFilterChange, selectedJournalId, onSelectJournalId,
-	isLoadingJournal, onBatchZipExport, onSingleZipExport, onSignJournalDocument,
-	onExportJournalZip, onSwitchToSignatureTab, onRefreshOutbox, onBatchSendShift,
+	isLoadingJournal, isSyncingStatus, queueStatus, queueStatusError,
+	activeReceipt, receiptRecordId, isLoadingReceipt, receiptError,
+	onBatchZipExport, onSingleZipExport, onSignJournalDocument,
+	onExportJournalZip, onSwitchToSignatureTab, onRefreshOutbox,
+	onSyncStatuses, onViewReceipt, onCloseReceipt, onBatchSendShift,
 	onSendToRegistry, onQueueDeferred, onPrint, onDownloadXml, onValidateCdaXml,
 	onExportCurrentPackageZip, onCopyXml,
 }) => {
@@ -71,7 +74,11 @@ export const EgiszRemdModalBody: React.FC<EgiszRemdModalBodyProps> = ({
 					onBatchZipExport={onBatchZipExport} onSingleZipExport={onSingleZipExport}
 					onSignJournalDocument={onSignJournalDocument} onExportJournalZip={onExportJournalZip}
 					onSwitchToSignatureTab={onSwitchToSignatureTab} onRefreshOutbox={onRefreshOutbox}
+					onSyncStatuses={onSyncStatuses} onViewReceipt={onViewReceipt} onCloseReceipt={onCloseReceipt}
 					onBatchSendShift={onBatchSendShift} isLoading={isLoadingJournal}
+					isSyncingStatus={isSyncingStatus} queueStatus={queueStatus} queueStatusError={queueStatusError}
+					activeReceipt={activeReceipt} receiptRecordId={receiptRecordId}
+					isLoadingReceipt={isLoadingReceipt} receiptError={receiptError}
 				/>
 			)}
 		</div>

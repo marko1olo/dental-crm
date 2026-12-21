@@ -34,6 +34,7 @@ import {
 	unwrapApiEnvelope,
 } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useAppStore } from "../../store/appStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { AssistantPayrollTable } from "../analytics/AssistantPayrollTable";
@@ -255,7 +256,13 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 				: doctors.find((d) => d.id === activeDoctorId) || doctors[0] || null,
 		[doctors, activeDoctorId],
 	);
-	const periodDates = useMemo(() => getQuickPeriodDates(periodPreset), [periodPreset]);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone || s.dashboard?.clinicSettings?.profile?.timezone || undefined,
+	);
+	const periodDates = useMemo(
+		() => getQuickPeriodDates(periodPreset, clinicTimezone),
+		[periodPreset, clinicTimezone],
+	);
 
 	useEffect(() => {
 		if (isDemo || !isOpen) return;

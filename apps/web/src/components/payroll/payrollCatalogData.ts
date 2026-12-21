@@ -11,7 +11,15 @@ import {
 	resolveIdentItemBasis, computeEffectiveDoctorBaseAfterRefund,
 	type IdentSalaryModel, type CashAdvanceAllocationPolicy, type DoctorCompletedServiceItem,
 } from "@dental/shared/payroll";
-import { calculateProgressiveNdflTax, formatKopecksToRubles } from "@dental/shared";
+import {
+	calculateProgressiveNdflTax,
+	formatDateKeyInTimeZone,
+	formatKopecksToRubles,
+	resolveValidIanaTimeZone,
+	shiftCalendarDay,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { generateDoctorPayslipHtml } from "./exports/doctorPayslipHtmlExporter";
 import { generateDoctorPayslipMessengerText as exportMessengerText } from "./exports/doctorPayslipMessengerExporter";
 
@@ -307,38 +315,48 @@ export function calculateDoctorPayrollFromOrders(
 	};
 }
 
-/** Fast period calculator: [ Сегодня / Смена | Вчера | Текущая неделя | Текущий месяц | Прошлый месяц ] */
-export function getQuickPeriodDates(preset: PayrollPeriodPreset): { startIso: string; endIso: string; labelRu: string } {
-	const now = new Date();
-	const toYmd = (d: Date) => {
-		const y = d.getFullYear();
-		const m = String(d.getMonth() + 1).padStart(2, "0");
-		const day = String(d.getDate()).padStart(2, "0");
-		return `${y}-${m}-${day}`;
-	};
-	if (preset === "today") return { startIso: toYmd(now), endIso: toYmd(now), labelRu: "Сегодня" };
-	if (preset === "shift") return { startIso: toYmd(now), endIso: toYmd(now), labelRu: "Смена" };
+/** Fast period calculator in clinic IANA timezone: [ Сегодня / Смена | Вчера | Текущая неделя | Текущий месяц | Прошлый месяц ] */
+export function getQuickPeriodDates(
+	preset: PayrollPeriodPreset,
+	clinicTimezone?: string | undefined,
+	now: Date = new Date(),
+): { startIso: string; endIso: string; labelRu: string } {
+	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, DEFAULT_CLINIC_TIMEZONE);
+	const todayKey = todayDateKeyInTimeZone(resolvedTz, now) || formatDateKeyInTimeZone(now, resolvedTz);
+	const [yearPart, monthPart, dayPart] = todayKey.split("-");
+	const year = Number(yearPart);
+	const month = Number(monthPart);
+	const day = Number(dayPart);
+	const pad2 = (value: number): string => String(value).padStart(2, "0");
+
+	if (preset === "today") return { startIso: todayKey, endIso: todayKey, labelRu: "Сегодня" };
+	if (preset === "shift") return { startIso: todayKey, endIso: todayKey, labelRu: "Смена" };
 	if (preset === "yesterday") {
-		const y = new Date(now);
-		y.setDate(y.getDate() - 1);
-		return { startIso: toYmd(y), endIso: toYmd(y), labelRu: "Вчера" };
+		const yesterdayKey = shiftCalendarDay(todayKey, -1);
+		return { startIso: yesterdayKey, endIso: yesterdayKey, labelRu: "Вчера" };
 	}
 	if (preset === "current_week") {
-		const start = new Date(now);
-		const day = start.getDay() || 7;
-		start.setDate(start.getDate() - day + 1);
-		const end = new Date(start);
-		end.setDate(end.getDate() + 6);
-		return { startIso: toYmd(start), endIso: toYmd(end), labelRu: "Текущая неделя" };
+		const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay() || 7;
+		const startIso = shiftCalendarDay(todayKey, -(weekday - 1));
+		const endIso = shiftCalendarDay(startIso, 6);
+		return { startIso, endIso, labelRu: "Текущая неделя" };
 	}
 	if (preset === "previous_month") {
-		const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-		const end = new Date(now.getFullYear(), now.getMonth(), 0);
-		return { startIso: toYmd(start), endIso: toYmd(end), labelRu: "Прошлый месяц" };
+		const prevYear = month === 1 ? year - 1 : year;
+		const prevMonth = month === 1 ? 12 : month - 1;
+		const lastDay = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+		return {
+			startIso: `${prevYear}-${pad2(prevMonth)}-01`,
+			endIso: `${prevYear}-${pad2(prevMonth)}-${pad2(lastDay)}`,
+			labelRu: "Прошлый месяц",
+		};
 	}
-	const start = new Date(now.getFullYear(), now.getMonth(), 1);
-	const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-	return { startIso: toYmd(start), endIso: toYmd(end), labelRu: "Текущий месяц" };
+	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+	return {
+		startIso: `${year}-${pad2(month)}-01`,
+		endIso: `${year}-${pad2(month)}-${pad2(lastDay)}`,
+		labelRu: "Текущий месяц",
+	};
 }
 
 /** Canonical 1-5 Chair Clinic & Solo Practice Doctors */

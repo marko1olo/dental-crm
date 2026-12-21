@@ -2,6 +2,8 @@
  * journalTypes.ts — Props and badge helpers for EgiszJournalTab
  */
 
+import type { EgiszRemdRegistrationReceipt } from "@dental/shared";
+import type { EgiszQueueHealthSummary } from "../../../../services/egiszApi";
 import type { RemdDocumentRecord, RemdDocumentStatus } from "../../egiszJournalData";
 
 export interface EgiszJournalTabProps {
@@ -16,8 +18,18 @@ export interface EgiszJournalTabProps {
 	readonly onExportJournalZip?: ((record: RemdDocumentRecord) => void) | undefined;
 	readonly onSwitchToSignatureTab: () => void;
 	readonly onRefreshOutbox?: (() => void) | undefined;
+	readonly onSyncStatuses?: (() => void) | undefined;
+	readonly onViewReceipt?: ((record: RemdDocumentRecord) => void) | undefined;
+	readonly onCloseReceipt?: (() => void) | undefined;
 	readonly onBatchSendShift?: (() => void) | undefined;
 	readonly isLoading?: boolean | undefined;
+	readonly isSyncingStatus?: boolean | undefined;
+	readonly queueStatus?: EgiszQueueHealthSummary | null | undefined;
+	readonly queueStatusError?: string | null | undefined;
+	readonly activeReceipt?: EgiszRemdRegistrationReceipt | null | undefined;
+	readonly receiptRecordId?: string | null | undefined;
+	readonly isLoadingReceipt?: boolean | undefined;
+	readonly receiptError?: string | null | undefined;
 }
 
 export function getStatusBadge(status: RemdDocumentStatus): { bg: string; color: string; label: string } {
