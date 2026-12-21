@@ -75,6 +75,8 @@ function makeValidProdEnv() {
 		AWS_ACCESS_KEY_ID: makeHighEntropyHex(12),
 		AWS_SECRET_ACCESS_KEY: makeHighEntropyHex(24),
 		ED25519_MANIFEST_PUBLIC_KEY_B64: crypto.randomBytes(44).toString("base64"),
+		RELAY_MANIFEST_ED25519_PRIVATE_KEY: makeHighEntropyHex(32),
+		RELAY_MANIFEST_ED25519_PUBLIC_KEY: makeHighEntropyHex(32),
 	};
 }
 

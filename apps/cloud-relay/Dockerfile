@@ -11,7 +11,9 @@ RUN npm ci --ignore-scripts --no-audit --no-fund \
 
 FROM node:22-alpine AS runner
 WORKDIR /app
-RUN apk add --no-cache ca-certificates wget
+RUN apk add --no-cache ca-certificates wget \
+	&& mkdir -p /var/lib/dente-gateway \
+	&& chown -R node:node /var/lib/dente-gateway
 COPY --from=build /repo/node_modules ./node_modules
 COPY --from=build /repo/apps/cloud-relay/package.json ./apps/cloud-relay/package.json
 COPY --from=build /repo/apps/cloud-relay/dist ./apps/cloud-relay/dist

@@ -31,11 +31,13 @@ import {
 import {
 	AiGatewayCostGuard,
 	DEFAULT_ALLOWED_MODELS,
+	estimateCostMicroUsd,
 	parseGeminiModelAction,
 	resolveRfPolicyUpstreamRoute,
 	validateUpstreamEndpointUrl,
 	type AiGatewayCostGuardConfig,
 	type AiGatewayRequestKind,
+	type BudgetReservation,
 	type UpstreamProviderBaseUrls,
 	type UpstreamProviderKeys,
 } from "../services/rfPolicyRouter.js";
@@ -83,6 +85,67 @@ const DEFAULT_MAX_CHAT_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MAX_VISION_BYTES = 10 * 1024 * 1024;
 const DEFAULT_MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_JSON_USAGE_BUFFER_BYTES = 512 * 1024;
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
+const CONSERVATIVE_AUDIO_BYTES_PER_SECOND = 16 * 1024; // ~128 kbps lower-bound estimate when duration metadata missing
+
+function estimateAudioSecondsFromBuffer(
+	bodyBuffer: Uint8Array,
+	contentType: string,
+	explicitSeconds: number,
+): number {
+	const declared = Number.isFinite(explicitSeconds) && explicitSeconds > 0 ? explicitSeconds : 0;
+	const ct = contentType.toLowerCase();
+	if (ct.includes("application/json")) {
+		return Math.max(1, Math.ceil(declared));
+	}
+	// Parse WAV RIFF/WAVE header byteRate when present and valid
+	if (bodyBuffer.byteLength >= 44) {
+		const buf = Buffer.from(bodyBuffer.buffer, bodyBuffer.byteOffset, Math.min(bodyBuffer.byteLength, 256));
+		if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WAVE") {
+			const byteRate = buf.readUInt32LE(28);
+			if (byteRate >= 4_000 && byteRate <= 1_000_000) {
+				const wavSeconds = Math.ceil(Math.max(1, bodyBuffer.byteLength - 44) / byteRate);
+				return Math.max(1, declared, wavSeconds);
+			}
+		}
+	}
+	const sizeBasedSeconds = Math.max(1, Math.ceil(bodyBuffer.byteLength / CONSERVATIVE_AUDIO_BYTES_PER_SECOND));
+	return Math.max(declared, sizeBasedSeconds);
+}
+
+async function readBoundedResponseBuffer(
+	upstreamRes: Response,
+	maxBytes: number,
+	onCancelError?: (err: unknown) => void,
+): Promise<Buffer> {
+	if (!upstreamRes.body) {
+		return Buffer.alloc(0);
+	}
+	const reader = upstreamRes.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (total < maxBytes) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value || value.byteLength === 0) continue;
+			const remaining = maxBytes - total;
+			if (value.byteLength >= remaining) {
+				chunks.push(value.subarray(0, remaining));
+				total += remaining;
+				await reader.cancel().catch((cancelErr: unknown) => {
+					onCancelError?.(cancelErr);
+				});
+				break;
+			}
+			chunks.push(value);
+			total += value.byteLength;
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	return Buffer.concat(chunks, total);
+}
 
 const FORBIDDEN_CLIENT_URL_KEYS = ["baseUrl", "base_url", "endpointUrl", "endpoint_url", "targetUrl", "target_url", "upstreamUrl", "upstream_url"];
 
@@ -311,6 +374,7 @@ export class AiGatewayRouter {
 		});
 		this.egressProxy = new EgressProxyClient({
 			proxyUrl: config.egressProxyUrl,
+			allowInsecureLoopback: config.allowInsecureLoopbackUpstream,
 			logger,
 		});
 		this.providerKeys = config.providerKeys ?? {};
@@ -382,7 +446,7 @@ export class AiGatewayRouter {
 		);
 		const egressStatus = this.egressProxy.getStatus();
 		return {
-			ok: manifestOk && persistenceOk,
+			ok: manifestOk && persistenceOk && hasAnyProviderKey,
 			checks: {
 				manifestOk,
 				persistenceOk,
@@ -631,6 +695,35 @@ export class AiGatewayRouter {
 		const kind = endpoint.kind;
 		const serverNowIso = new Date(this.nowFn()).toISOString();
 
+		// Verify auth/revocation/clock/device BEFORE occupying audio concurrency slots or reading up to 25 MB body
+		const preAuth = this.authGuard.verifyRequestPreBody(req.headers);
+		if (!preAuth.ok) {
+			this.logger.warn(
+				{
+					route: pathOnly,
+					code: preAuth.code,
+					statusCode: preAuth.statusCode,
+				},
+				"AI Gateway request rejected before body read by auth/revocation/clock guard",
+			);
+			sendGatewayJson(
+				res,
+				preAuth.statusCode,
+				{
+					ok: false,
+					error: {
+						code: preAuth.code,
+						message: preAuth.message,
+						serverNowIso: preAuth.serverNowIso,
+						maxSkewSec: preAuth.maxSkewSec,
+						retryable: preAuth.code === "CLOCK_SKEW_EXCEEDED",
+					},
+				},
+				preAuth.serverNowIso,
+			);
+			return;
+		}
+
 		if (kind === "audio" && this.activeAudioUploads >= this.maxConcurrentAudioUploads) {
 			sendGatewayJson(
 				res,
@@ -677,12 +770,15 @@ export class AiGatewayRouter {
 				return;
 			}
 
-			const authResult = this.authGuard.verifyRequest({
-				method: "POST",
-				path: pathOnly,
-				headers: req.headers,
-				bodyBuffer,
-			});
+			const authResult =
+				preAuth.authMode === "dgt1_token"
+					? preAuth.verified
+					: this.authGuard.verifyRequest({
+							method: "POST",
+							path: pathOnly,
+							headers: req.headers,
+							bodyBuffer,
+						});
 			if (!authResult.ok) {
 				this.logger.warn(
 					{
@@ -895,13 +991,24 @@ export class AiGatewayRouter {
 				return;
 			}
 
-			// 2. Multi-tier cost & per-org/per-device rate limit check
-			const estimatedPromptTokens = Math.max(1, Math.ceil(bodyBuffer.byteLength / 4));
+			// 2. Multi-tier cost & per-org/per-device rate limit check with synchronous in-flight budget reservation
+			const effectiveAudioSeconds =
+				kind === "audio"
+					? estimateAudioSecondsFromBuffer(bodyBuffer, contentType, audioSeconds)
+					: 0;
+			const estimatedPromptTokens = kind === "audio" ? 0 : Math.max(1, Math.ceil(bodyBuffer.byteLength / 4));
+			const estimatedCostMicroUsd = estimateCostMicroUsd({
+				provider: rfRoute.target.provider,
+				promptTokens: estimatedPromptTokens,
+				completionTokens: 0,
+				audioSeconds: effectiveAudioSeconds,
+			});
 			const quotaCheck = this.costGuard.checkPreRequest({
 				license: authResult.license,
 				deviceId: authResult.deviceId,
 				requestedMaxTokens,
-				estimatedPromptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
+				estimatedPromptTokens,
+				estimatedCostMicroUsd,
 			});
 			if (!quotaCheck.allowed) {
 				this.logger.warn(
@@ -932,6 +1039,7 @@ export class AiGatewayRouter {
 				);
 				return;
 			}
+			const budgetReservation: BudgetReservation = quotaCheck.reservation;
 
 			// Clamp max_tokens using the single parsed JSON object (no double JSON.parse)
 			if (parsedJsonObject && kind !== "audio" && kind !== "embeddings" && kind !== "gemini_native") {
@@ -1102,7 +1210,8 @@ export class AiGatewayRouter {
 							provider: rfRoute.target.provider,
 							promptTokens: usage.promptTokens,
 							completionTokens: usage.completionTokens,
-							audioSeconds,
+							audioSeconds: effectiveAudioSeconds,
+							reservation: budgetReservation,
 						});
 						this.logger.info(
 							{
@@ -1126,9 +1235,18 @@ export class AiGatewayRouter {
 					return;
 				}
 
-				// Upstream 4xx / 5xx: pass through honest status & Retry-After, ZERO billing
+				// Upstream 4xx / 5xx: bounded error body (<= 64 KB), honest status & Retry-After, ZERO billing
 				if (isErrorStatus) {
-					const errBuf = Buffer.from(await upstreamRes.arrayBuffer());
+					const errBuf = await readBoundedResponseBuffer(
+						upstreamRes,
+						MAX_ERROR_BODY_BYTES,
+						(cancelErr) => {
+							this.logger.debug(
+								{ err: serializeRelayError(cancelErr), route: pathOnly },
+								"Error response reader cancel settled after hitting 64KB cap",
+							);
+						},
+					);
 					const extraRespHeaders: Record<string, string> = {
 						"content-type": upstreamCt,
 						"content-length": String(errBuf.byteLength),
@@ -1159,16 +1277,163 @@ export class AiGatewayRouter {
 					return;
 				}
 
-				// Successful non-streaming response: stream large bodies directly without buffering whole payload in RAM
+				// Successful non-streaming response: buffer JSON up to 512 KB (including chunked responses without Content-Length)
 				const contentLenHeader = upstreamRes.headers.get("content-length");
 				const declaredRespBytes = contentLenHeader ? Number.parseInt(contentLenHeader, 10) : Number.NaN;
-				const shouldBufferForUsage =
-					upstreamCt.toLowerCase().includes("application/json") &&
-					Number.isFinite(declaredRespBytes) &&
-					declaredRespBytes >= 0 &&
-					declaredRespBytes <= MAX_JSON_USAGE_BUFFER_BYTES;
+				const isJsonResponse = upstreamCt.toLowerCase().includes("application/json");
+				const knownTooLargeForUsageBuffer =
+					Number.isFinite(declaredRespBytes) && declaredRespBytes > MAX_JSON_USAGE_BUFFER_BYTES;
 
-				if (!shouldBufferForUsage && upstreamRes.body) {
+				if (isJsonResponse && !knownTooLargeForUsageBuffer && upstreamRes.body) {
+					const reader = upstreamRes.body.getReader();
+					const bufferedChunks: Uint8Array[] = [];
+					let bufferedBytes = 0;
+					let overflowed = false;
+					let streamedBytes = 0;
+
+					try {
+						while (true) {
+							const { done, value } = await reader.read();
+							if (done) break;
+							if (!value || value.byteLength === 0) continue;
+
+							if (!overflowed && bufferedBytes + value.byteLength <= MAX_JSON_USAGE_BUFFER_BYTES) {
+								bufferedChunks.push(value);
+								bufferedBytes += value.byteLength;
+								continue;
+							}
+
+							if (!overflowed) {
+								overflowed = true;
+								if (!res.headersSent && !res.destroyed) {
+									const passHeaders: Record<string, string> = {
+										"content-type": upstreamCt,
+										"x-dente-server-time": authResult.serverNowIso,
+										"cache-control": "no-store",
+									};
+									if (Number.isFinite(declaredRespBytes) && declaredRespBytes >= 0) {
+										passHeaders["content-length"] = String(declaredRespBytes);
+									}
+									if (retryAfterHeader) {
+										passHeaders["retry-after"] = retryAfterHeader;
+									}
+									res.writeHead(upstreamRes.status, passHeaders);
+								}
+								for (const chunk of bufferedChunks) {
+									streamedBytes += chunk.byteLength;
+									if (!res.write(chunk)) {
+										await once(res, "drain", { signal: upstreamAbortController.signal });
+									}
+								}
+								bufferedChunks.length = 0;
+							}
+
+							streamedBytes += value.byteLength;
+							if (!res.write(value)) {
+								await once(res, "drain", { signal: upstreamAbortController.signal });
+							}
+						}
+					} finally {
+						reader.releaseLock();
+					}
+
+					if (overflowed) {
+						if (!res.writableEnded && !res.destroyed) {
+							res.end();
+						}
+						const billing = this.costGuard.recordUsage({
+							licenseId: authResult.license.licenseId,
+							orgId: authResult.orgId,
+							deviceId: authResult.deviceId,
+							modelId: rfRoute.target.model,
+							provider: rfRoute.target.provider,
+							promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
+							completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(streamedBytes / 4)),
+							audioSeconds: effectiveAudioSeconds,
+							reservation: budgetReservation,
+						});
+						this.logger.info(
+							{
+								licenseId: billing.licenseId,
+								orgId: authResult.orgId,
+								deviceId: authResult.deviceId,
+								route: pathOnly,
+								provider: billing.provider,
+								modelId: billing.modelId,
+								statusCode: upstreamRes.status,
+								stream: false,
+								promptTokens: billing.promptTokens,
+								completionTokens: billing.completionTokens,
+								audioSeconds: billing.audioSeconds,
+								costMicroUsd: billing.costMicroUsd,
+								latencyMs: this.nowFn() - startedAtMs,
+							},
+							"AI Gateway oversized JSON response streamed",
+						);
+						return;
+					}
+
+					const respBuf = Buffer.concat(bufferedChunks, bufferedBytes);
+					let parsedUsage: { readonly promptTokens: number; readonly completionTokens: number } | null = null;
+					try {
+						const parsedResp: unknown = JSON.parse(respBuf.toString("utf8"));
+						parsedUsage = extractUsageFromJsonObject(parsedResp);
+					} catch (parseErr: unknown) {
+						this.logger.debug(
+							{ err: serializeRelayError(parseErr), route: pathOnly },
+							"Upstream JSON usage metadata not parseable",
+						);
+					}
+
+					const usage = parsedUsage ?? {
+						promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
+						completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(respBuf.byteLength / 4)),
+					};
+					const billing = this.costGuard.recordUsage({
+						licenseId: authResult.license.licenseId,
+						orgId: authResult.orgId,
+						deviceId: authResult.deviceId,
+						modelId: rfRoute.target.model,
+						provider: rfRoute.target.provider,
+						promptTokens: usage.promptTokens,
+						completionTokens: usage.completionTokens,
+						audioSeconds: effectiveAudioSeconds,
+						reservation: budgetReservation,
+					});
+
+					if (!res.headersSent && !res.destroyed) {
+						res.writeHead(upstreamRes.status, {
+							"content-type": upstreamCt,
+							"content-length": String(respBuf.byteLength),
+							"x-dente-server-time": authResult.serverNowIso,
+							"x-dente-usage": JSON.stringify(billing),
+							"cache-control": "no-store",
+						});
+						res.end(respBuf);
+					}
+
+					this.logger.info(
+						{
+							licenseId: billing.licenseId,
+							orgId: authResult.orgId,
+							deviceId: authResult.deviceId,
+							route: pathOnly,
+							provider: billing.provider,
+							modelId: billing.modelId,
+							statusCode: upstreamRes.status,
+							stream: false,
+							promptTokens: billing.promptTokens,
+							completionTokens: billing.completionTokens,
+							audioSeconds: billing.audioSeconds,
+							costMicroUsd: billing.costMicroUsd,
+							latencyMs: this.nowFn() - startedAtMs,
+						},
+						"AI Gateway request completed",
+					);
+					return;
+				}
+
+				if (upstreamRes.body) {
 					if (!res.headersSent && !res.destroyed) {
 						const passHeaders: Record<string, string> = {
 							"content-type": upstreamCt,
@@ -1198,7 +1463,8 @@ export class AiGatewayRouter {
 						provider: rfRoute.target.provider,
 						promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
 						completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(streamedBytes / 4)),
-						audioSeconds: kind === "audio" ? Math.max(1, audioSeconds) : 0,
+						audioSeconds: effectiveAudioSeconds,
+						reservation: budgetReservation,
 					});
 					this.logger.info(
 						{
@@ -1221,33 +1487,17 @@ export class AiGatewayRouter {
 					return;
 				}
 
-				const respBuf = Buffer.from(await upstreamRes.arrayBuffer());
-				let parsedUsage: { readonly promptTokens: number; readonly completionTokens: number } | null = null;
-				if (upstreamCt.toLowerCase().includes("application/json")) {
-					try {
-						const parsedResp: unknown = JSON.parse(respBuf.toString("utf8"));
-						parsedUsage = extractUsageFromJsonObject(parsedResp);
-					} catch (parseErr: unknown) {
-						this.logger.debug(
-							{ err: serializeRelayError(parseErr), route: pathOnly },
-							"Upstream JSON usage metadata not parseable",
-						);
-					}
-				}
-
-				const usage = parsedUsage ?? {
-					promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
-					completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(respBuf.byteLength / 4)),
-				};
+				const respBuf = Buffer.alloc(0);
 				const billing = this.costGuard.recordUsage({
 					licenseId: authResult.license.licenseId,
 					orgId: authResult.orgId,
 					deviceId: authResult.deviceId,
 					modelId: rfRoute.target.model,
 					provider: rfRoute.target.provider,
-					promptTokens: usage.promptTokens,
-					completionTokens: usage.completionTokens,
-					audioSeconds: kind === "audio" ? Math.max(1, audioSeconds) : 0,
+					promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
+					completionTokens: 0,
+					audioSeconds: effectiveAudioSeconds,
+					reservation: budgetReservation,
 				});
 
 				if (!res.headersSent && !res.destroyed) {
@@ -1327,6 +1577,7 @@ export class AiGatewayRouter {
 					res.destroy();
 				}
 			} finally {
+				this.costGuard.releaseReservation(budgetReservation);
 				clearTimeout(timeoutHandle);
 				req.off("aborted", onClientClose);
 				res.off("close", onClientClose);

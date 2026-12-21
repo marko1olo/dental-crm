@@ -87,6 +87,7 @@ export class UsagePersistenceStore {
 	private flushTimer: NodeJS.Timeout | null = null;
 	private dirty = false;
 	private healthy = true;
+	private quarantined = false;
 
 	constructor(config: UsagePersistenceConfig = {}) {
 		const resolvedDir = config.stateDir?.trim() || process.env.GATEWAY_STATE_DIR?.trim() || "";
@@ -117,8 +118,33 @@ export class UsagePersistenceStore {
 		return this.healthy;
 	}
 
+	public isQuarantined(): boolean {
+		return this.quarantined;
+	}
+
 	public getStateFilePath(): string | null {
 		return this.stateFilePath;
+	}
+
+	private quarantineCorruptStateFile(reason: string): void {
+		if (!this.stateFilePath) return;
+		this.healthy = false;
+		this.quarantined = true;
+		const corruptPath = `${this.stateFilePath}.corrupt.${this.nowFn()}`;
+		try {
+			if (existsSync(this.stateFilePath)) {
+				renameSync(this.stateFilePath, corruptPath);
+			}
+			this.logger.error(
+				{ filePath: this.stateFilePath, corruptPath, reason },
+				"Quarantined corrupt gateway state file; refusing to overwrite with empty state",
+			);
+		} catch (renameErr) {
+			this.logger.error(
+				{ err: serializeRelayError(renameErr), filePath: this.stateFilePath, corruptPath, reason },
+				"Failed to rename corrupt gateway state file during quarantine",
+			);
+		}
 	}
 
 	private loadFromDisk(): void {
@@ -130,17 +156,14 @@ export class UsagePersistenceStore {
 			}
 			if (!existsSync(this.stateFilePath)) {
 				this.healthy = true;
+				this.quarantined = false;
 				return;
 			}
 			const raw = readFileSync(this.stateFilePath, "utf8");
 			const parsedJson: unknown = JSON.parse(raw);
 			const parsed = persistedStateSchema.safeParse(parsedJson);
 			if (!parsed.success) {
-				this.logger.warn(
-					{ filePath: this.stateFilePath },
-					"Gateway persistence state failed schema validation; starting clean",
-				);
-				this.healthy = false;
+				this.quarantineCorruptStateFile("schema_validation_failed");
 				return;
 			}
 			const nowMs = this.nowFn();
@@ -161,12 +184,13 @@ export class UsagePersistenceStore {
 			}
 			this.prune();
 			this.healthy = true;
+			this.quarantined = false;
 		} catch (err) {
-			this.healthy = false;
-			this.logger.warn(
+			this.logger.error(
 				{ err: serializeRelayError(err), filePath: this.stateFilePath },
 				"Failed to load gateway persistence state from disk",
 			);
+			this.quarantineCorruptStateFile("read_or_json_parse_failed");
 		}
 	}
 
@@ -311,6 +335,13 @@ export class UsagePersistenceStore {
 		}
 		if (!this.stateFilePath) {
 			this.dirty = false;
+			return;
+		}
+		if (this.quarantined) {
+			this.logger.warn(
+				{ filePath: this.stateFilePath },
+				"Skipping gateway state flush while store is quarantined after corrupt disk state",
+			);
 			return;
 		}
 		this.prune();

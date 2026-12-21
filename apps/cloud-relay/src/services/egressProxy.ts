@@ -5,12 +5,14 @@
  * Strictly bypassed for sovereign RF gateway routes.
  */
 
+import dns from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import { PassThrough, Readable, type Duplex } from "node:stream";
 import tls from "node:tls";
 import { createRelayLogger, serializeRelayError, type RelayLogger } from "../logger.js";
+import { isPrivateOrReservedIpAddress } from "./rfPolicyRouter.js";
 
 function emitAgentConnectionError(
 	callback: ((err: Error | null, stream: Duplex) => void) | undefined,
@@ -149,15 +151,68 @@ export function getEgressProxyStatus(rawUrl: string | undefined): EgressProxySta
 	};
 }
 
-function scrubProxyCredentials(message: string, proxy: ParsedEgressProxyUrl): string {
-	let out = message;
+export function scrubProxyCredentials(message: string, proxy: ParsedEgressProxyUrl): string {
+	let out = message.replace(/\/\/[^/@\s]+:[^/@\s]+@/g, "//***:***@");
 	if (proxy.password && proxy.password.length > 0) {
 		out = out.split(proxy.password).join("***");
 	}
-	if (proxy.username && proxy.username.length > 2) {
-		out = out.split(proxy.username).join("***");
+	if (proxy.username && proxy.username.length > 0) {
+		if (proxy.username.length >= 3) {
+			out = out.split(proxy.username).join("***");
+		} else {
+			const escaped = proxy.username.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			out = out.replace(
+				new RegExp(`(^|[\\s:/@="'])${escaped}(?=[@:=\\s"']|$)`, "g"),
+				"$1***",
+			);
+		}
 	}
-	return out.replace(/\/\/[^/@\s]+:[^/@\s]+@/g, "//***:***@");
+	return out;
+}
+
+export function createSafeDnsLookup(
+	options?: { readonly allowLoopback?: boolean | undefined },
+): net.LookupFunction {
+	const allowLoopback = Boolean(options?.allowLoopback);
+	return (hostname, lookupOpts, callback) => {
+		dns.lookup(hostname, { ...lookupOpts, all: true }, (err, addresses) => {
+			if (err) {
+				callback(err, "", 4);
+				return;
+			}
+			const list = Array.isArray(addresses) ? addresses : [];
+			if (list.length === 0) {
+				callback(new Error(`DNS lookup returned no addresses for "${hostname}"`), "", 4);
+				return;
+			}
+			if (!allowLoopback) {
+				for (const entry of list) {
+					if (isPrivateOrReservedIpAddress(entry.address)) {
+						callback(
+							new Error(`Blocked DNS rebinding target "${hostname}" resolved to private/reserved IP`),
+							"",
+							4,
+						);
+						return;
+					}
+				}
+			}
+			if (lookupOpts && "all" in lookupOpts && lookupOpts.all) {
+				const cb = callback as (
+					e: NodeJS.ErrnoException | null,
+					a: dns.LookupAddress[],
+				) => void;
+				cb(null, list);
+				return;
+			}
+			const first = list[0];
+			if (!first) {
+				callback(new Error(`DNS lookup returned empty entry for "${hostname}"`), "", 4);
+				return;
+			}
+			callback(null, first.address, first.family);
+		});
+	};
 }
 
 function resolveTlsServername(connOpts: http.ClientRequestArgs, targetHost: string): string {
@@ -522,11 +577,13 @@ function nodeRequestWithAgent(
 	urlStr: string,
 	init: EgressFetchInit,
 	agent: https.Agent | http.Agent,
-	proxy: ParsedEgressProxyUrl,
+	proxy: ParsedEgressProxyUrl | null,
 ): Promise<Response> {
 	const parsed = new URL(urlStr);
 	const isHttps = parsed.protocol === "https:";
 	const requester = isHttps ? https.request : http.request;
+	const scrub = (msg: string): string =>
+		proxy ? scrubProxyCredentials(msg, proxy) : msg.replace(/\/\/[^/@\s]+:[^/@\s]+@/g, "//***:***@");
 
 	return new Promise<Response>((resolve, reject) => {
 		let settled = false;
@@ -581,7 +638,7 @@ function nodeRequestWithAgent(
 			init.signal.removeEventListener("abort", onAbort);
 			if (settled) return;
 			settled = true;
-			reject(new Error(scrubProxyCredentials(err.message, proxy)));
+			reject(new Error(scrub(err.message)));
 		});
 
 		const body = init.body;
@@ -602,6 +659,9 @@ export class EgressProxyClient {
 	public readonly proxyUrl: string | undefined;
 	public readonly parsedProxy: ParsedEgressProxyUrl | null;
 	private readonly wsAgent: https.Agent | http.Agent | null;
+	private readonly directHttpsAgent: https.Agent;
+	private readonly directHttpAgent: http.Agent;
+	private readonly enforceDnsRebindingGuard: boolean;
 	private readonly logger: RelayLogger;
 	private readonly timeoutMs: number;
 
@@ -609,12 +669,18 @@ export class EgressProxyClient {
 		readonly proxyUrl?: string | undefined;
 		readonly timeoutMs?: number | undefined;
 		readonly rejectUnauthorized?: boolean | undefined;
+		readonly allowInsecureLoopback?: boolean | undefined;
+		readonly enforceDnsRebindingGuard?: boolean | undefined;
 		readonly logger?: RelayLogger | undefined;
 	}) {
 		this.proxyUrl = options?.proxyUrl?.trim() || resolveEgressProxyUrlFromEnv();
 		this.parsedProxy = parseEgressProxyUrl(this.proxyUrl);
 		this.timeoutMs = Math.max(1_000, options?.timeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS);
 		this.logger = options?.logger ?? createRelayLogger({ service: "egress-proxy", silent: true });
+		this.enforceDnsRebindingGuard = options?.enforceDnsRebindingGuard ?? !options?.allowInsecureLoopback;
+		const safeLookup = createSafeDnsLookup({ allowLoopback: options?.allowInsecureLoopback });
+		this.directHttpsAgent = new https.Agent({ keepAlive: false, lookup: safeLookup });
+		this.directHttpAgent = new http.Agent({ keepAlive: false, lookup: safeLookup });
 		this.wsAgent = this.parsedProxy
 			? createEgressWsAgent({
 					proxyUrl: this.proxyUrl,
@@ -638,6 +704,11 @@ export class EgressProxyClient {
 
 	public async fetch(url: string, init: EgressFetchInit): Promise<Response> {
 		if (init.bypassProxy || !this.parsedProxy || !this.wsAgent) {
+			if (this.enforceDnsRebindingGuard) {
+				const parsedTarget = new URL(url);
+				const agent = parsedTarget.protocol === "https:" ? this.directHttpsAgent : this.directHttpAgent;
+				return nodeRequestWithAgent(url, init, agent, null);
+			}
 			const reqInit: RequestInit & { duplex?: "half" } =
 				init.body instanceof Readable
 					? {

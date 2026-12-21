@@ -68,7 +68,8 @@ export type LicenseAuthErrorCode =
 	| "TOKEN_EXPIRED"
 	| "TOKEN_REVOKED"
 	| "DEVICE_REVOKED"
-	| "DEVICE_NOT_ALLOWED";
+	| "DEVICE_NOT_ALLOWED"
+	| "ORG_MISMATCH";
 
 export type LicenseAuthVerificationResult =
 	| {
@@ -394,9 +395,6 @@ export class LicenseAuthGuard {
 			}
 		}
 		const registeredLicense = this.licenses.get(claims.licenseId);
-		if (registeredLicense) {
-			candidateKeys.push(registeredLicense.keyObj);
-		}
 		if (candidateKeys.length === 0) {
 			return fail(401, "LICENSE_UNKNOWN", "No trusted signing key found for DGT1 token.");
 		}
@@ -432,17 +430,26 @@ export class LicenseAuthGuard {
 			return fail(403, "TOKEN_REVOKED", "Clinic license is inactive.");
 		}
 		if (
+			registeredLicense?.record.orgId &&
+			claims.orgId !== registeredLicense.record.orgId
+		) {
+			return fail(403, "ORG_MISMATCH", "DGT1 token organization does not match registered license.");
+		}
+		const normalizedClaimDeviceId = claims.deviceId.trim();
+		if (
 			registeredLicense?.record.allowedDeviceIds &&
 			registeredLicense.record.allowedDeviceIds.length > 0 &&
-			!registeredLicense.record.allowedDeviceIds.includes(claims.deviceId)
+			(!normalizedClaimDeviceId ||
+				!registeredLicense.record.allowedDeviceIds.includes(normalizedClaimDeviceId))
 		) {
 			return fail(403, "DEVICE_NOT_ALLOWED", "Device is not authorized for this license.");
 		}
 
+		const resolvedOrgId = registeredLicense?.record.orgId ?? claims.orgId;
 		const license: RegisteredAiGatewayLicense = registeredLicense
 			? {
 					...registeredLicense.record,
-					orgId: claims.orgId,
+					orgId: resolvedOrgId,
 					dataResidency:
 						registeredLicense.record.dataResidency === "rf_only" || claims.dataResidency === "rf_only"
 							? "rf_only"
@@ -450,7 +457,7 @@ export class LicenseAuthGuard {
 			  }
 			: {
 					licenseId: claims.licenseId,
-					orgId: claims.orgId,
+					orgId: resolvedOrgId,
 					publicKeyPem: "",
 					planTier: claims.planTier,
 					dataResidency: claims.dataResidency,
@@ -465,13 +472,146 @@ export class LicenseAuthGuard {
 			ok: true,
 			authMode: "dgt1_token",
 			license,
-			orgId: claims.orgId,
-			deviceId: claims.deviceId,
+			orgId: resolvedOrgId,
+			deviceId: normalizedClaimDeviceId,
 			nonce: claims.jti,
 			jti: claims.jti,
 			clientTimestampSec: claims.iat,
 			serverNowIso,
 		};
+	}
+
+	public verifyRequestPreBody(headers: IncomingHttpHeaders):
+		| { readonly ok: true; readonly authMode: "dgt1_token"; readonly verified: Extract<LicenseAuthVerificationResult, { readonly ok: true }> }
+		| { readonly ok: true; readonly authMode: "ed25519_headers" }
+		| Extract<LicenseAuthVerificationResult, { readonly ok: false }> {
+		const authHeader = readSingleHeader(headers, "authorization");
+		if (authHeader && authHeader.startsWith("Bearer ")) {
+			const token = authHeader.slice(7).trim();
+			if (token.startsWith(DGT1_TOKEN_PREFIX)) {
+				const res = this.verifyBearerDgt1Token(token);
+				if (!res.ok) return res;
+				return { ok: true, authMode: "dgt1_token", verified: res };
+			}
+		}
+
+		const nowMs = this.nowFn();
+		const serverNowIso = new Date(nowMs).toISOString();
+		const serverNowSec = Math.floor(nowMs / 1000);
+
+		const licenseId = readSingleHeader(headers, "x-dente-license-id");
+		const timestampRaw = readSingleHeader(headers, "x-dente-timestamp");
+		const nonce = readSingleHeader(headers, "x-dente-nonce");
+		const signatureRaw = readSingleHeader(headers, "x-dente-signature");
+		const deviceId = readSingleHeader(headers, "x-dente-device-id") ?? undefined;
+
+		if (!licenseId || !timestampRaw || !nonce || !signatureRaw) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "MISSING_AUTH_HEADERS",
+				message:
+					"Missing required gateway authentication (Bearer DGT1 token or Ed25519 signature headers).",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		if (this.isRevoked("license", licenseId)) {
+			return {
+				ok: false,
+				statusCode: 403,
+				code: "TOKEN_REVOKED",
+				message: "Clinic license has been revoked.",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+		if (this.isRevoked("device", deviceId ?? "default")) {
+			return {
+				ok: false,
+				statusCode: 403,
+				code: "DEVICE_REVOKED",
+				message: "Device has been revoked.",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		const registered = this.licenses.get(licenseId);
+		if (!registered || registered.record.active === false) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "LICENSE_UNKNOWN",
+				message: "Unknown or inactive clinic license.",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		if (
+			registered.record.allowedDeviceIds &&
+			registered.record.allowedDeviceIds.length > 0 &&
+			(!deviceId || !registered.record.allowedDeviceIds.includes(deviceId))
+		) {
+			return {
+				ok: false,
+				statusCode: 403,
+				code: "DEVICE_NOT_ALLOWED",
+				message: "Device is not authorized for this license.",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		if (!/^\d{9,13}$/.test(timestampRaw)) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "CLOCK_SKEW_EXCEEDED",
+				message: "Invalid client timestamp format; calibrate using X-Dente-Server-Time.",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		const parsedTs = Number.parseInt(timestampRaw, 10);
+		const clientTsSec = timestampRaw.length >= 13 ? Math.floor(parsedTs / 1000) : parsedTs;
+		if (!Number.isFinite(clientTsSec) || Math.abs(serverNowSec - clientTsSec) > this.maxClockSkewSec) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "CLOCK_SKEW_EXCEEDED",
+				message: `Client clock skew exceeds +/-${this.maxClockSkewSec}s; recalibrate using serverNowIso.`,
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		if (nonce.length < 8 || nonce.length > 128) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "INVALID_SIGNATURE",
+				message: "Malformed X-Dente-Nonce header.",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		if (this.seenNonces.has(`${licenseId}:${nonce}`)) {
+			return {
+				ok: false,
+				statusCode: 401,
+				code: "NONCE_REPLAYED",
+				message: "Request nonce has already been used within the replay window.",
+				serverNowIso,
+				maxSkewSec: this.maxClockSkewSec,
+			};
+		}
+
+		return { ok: true, authMode: "ed25519_headers" };
 	}
 
 	public verifyRequest(input: {
@@ -497,7 +637,6 @@ export class LicenseAuthGuard {
 		const nonce = readSingleHeader(input.headers, "x-dente-nonce");
 		const signatureRaw = readSingleHeader(input.headers, "x-dente-signature");
 		const deviceId = readSingleHeader(input.headers, "x-dente-device-id") ?? undefined;
-		const orgIdHeader = readSingleHeader(input.headers, "x-dente-org-id") ?? undefined;
 
 		if (!licenseId || !timestampRaw || !nonce || !signatureRaw) {
 			return {
@@ -521,7 +660,7 @@ export class LicenseAuthGuard {
 				maxSkewSec: this.maxClockSkewSec,
 			};
 		}
-		if (deviceId && this.isRevoked("device", deviceId)) {
+		if (this.isRevoked("device", deviceId ?? "default")) {
 			return {
 				ok: false,
 				statusCode: 403,
@@ -545,10 +684,9 @@ export class LicenseAuthGuard {
 		}
 
 		if (
-			deviceId &&
 			registered.record.allowedDeviceIds &&
 			registered.record.allowedDeviceIds.length > 0 &&
-			!registered.record.allowedDeviceIds.includes(deviceId)
+			(!deviceId || !registered.record.allowedDeviceIds.includes(deviceId))
 		) {
 			return {
 				ok: false,
@@ -642,7 +780,7 @@ export class LicenseAuthGuard {
 			ok: true,
 			authMode: "ed25519_headers",
 			license: registered.record,
-			orgId: registered.record.orgId ?? orgIdHeader ?? licenseId,
+			orgId: registered.record.orgId ?? licenseId,
 			deviceId: deviceId ?? "default",
 			nonce,
 			clientTimestampSec: clientTsSec,

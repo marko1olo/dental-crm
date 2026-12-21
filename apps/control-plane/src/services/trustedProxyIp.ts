@@ -166,12 +166,25 @@ export function isIpInTrustedProxies(
 export function parseTrustedProxyCidrsFromEnv(
 	env: NodeJS.ProcessEnv = process.env,
 ): readonly string[] {
-	const raw = env.TRUST_PROXY_CIDRS?.trim();
+	const raw =
+		env.CLOUD_RELAY_TRUSTED_PROXY_CIDRS?.trim() ||
+		env.TRUST_PROXY_CIDRS?.trim();
 	if (raw && raw.length > 0) {
 		return raw
 			.split(",")
 			.map((entry) => entry.trim())
-			.filter((entry) => entry.length > 0);
+			.filter((entry) => {
+				if (!entry || entry === "*") return false;
+				const slashIdx = entry.indexOf("/");
+				const baseRaw = slashIdx >= 0 ? entry.slice(0, slashIdx) : entry;
+				const prefixRaw = slashIdx >= 0 ? entry.slice(slashIdx + 1) : null;
+				const baseIp = normalizeIpAddress(baseRaw);
+				if (!baseIp) return false;
+				const ver = isIP(baseIp);
+				const prefixLen = prefixRaw === null ? (ver === 6 ? 128 : 32) : Number(prefixRaw);
+				if (!Number.isInteger(prefixLen) || prefixLen <= 0) return false;
+				return ver === 4 ? prefixLen <= 32 : ver === 6 ? prefixLen <= 128 : false;
+			});
 	}
 	const flag = env.CONTROL_PLANE_TRUST_PROXY?.trim().toLowerCase();
 	if (flag === "1" || flag === "true") {

@@ -253,6 +253,16 @@ function isPrivateOrReservedIpv4(ipv4: number): boolean {
 	return false;
 }
 
+function normalizeShortIpv4ViaUrl(rawHost: string): string | null {
+	try {
+		const parsed = new URL(`http://${rawHost}`);
+		const normalized = parsed.hostname.trim().toLowerCase();
+		return net.isIPv4(normalized) ? normalized : null;
+	} catch {
+		return null;
+	}
+}
+
 export function isBlockedSsrfHost(rawHostname: string): boolean {
 	const host = rawHostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
 	if (!host) return true;
@@ -265,6 +275,15 @@ export function isBlockedSsrfHost(rawHostname: string): boolean {
 	const ipv4 = parseIpv4ToUint32(host);
 	if (ipv4 !== null) {
 		return isPrivateOrReservedIpv4(ipv4);
+	}
+	if (!host.includes(":")) {
+		const normalizedIpv4 = normalizeShortIpv4ViaUrl(host);
+		if (normalizedIpv4 !== null) {
+			const parsedShort = parseIpv4ToUint32(normalizedIpv4);
+			if (parsedShort !== null) {
+				return isPrivateOrReservedIpv4(parsedShort);
+			}
+		}
 	}
 	if (net.isIPv6(host) || host.includes(":")) {
 		const lower = host.toLowerCase();
@@ -282,6 +301,39 @@ export function isBlockedSsrfHost(rawHostname: string): boolean {
 		return true;
 	}
 	return false;
+}
+
+export function isPrivateOrReservedIpAddress(rawIp: string): boolean {
+	const cleaned = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
+	if (!cleaned) return true;
+	if (net.isIPv4(cleaned)) {
+		const ipv4 = parseIpv4ToUint32(cleaned);
+		return ipv4 === null || isPrivateOrReservedIpv4(ipv4);
+	}
+	if (net.isIPv6(cleaned)) {
+		if (cleaned === "::1" || cleaned === "::") return true;
+		const firstGroup = cleaned.split(":")[0] ?? "";
+		if (/^fe[89ab][0-9a-f]?$/i.test(firstGroup)) return true; // fe80::/10 link-local
+		if (/^f[cd][0-9a-f]{2}$/i.test(firstGroup)) return true; // fc00::/7 ULA
+		if (/^ff[0-9a-f]{2}$/i.test(firstGroup)) return true; // multicast
+		const mappedMatch = /^::ffff:([0-9a-f.:]+)$/i.exec(cleaned);
+		if (mappedMatch?.[1]) {
+			const tail = mappedMatch[1];
+			if (net.isIPv4(tail)) {
+				const mappedV4 = parseIpv4ToUint32(tail);
+				return mappedV4 === null || isPrivateOrReservedIpv4(mappedV4);
+			}
+			const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(tail);
+			if (hexMatch?.[1] && hexMatch[2]) {
+				const high = Number.parseInt(hexMatch[1], 16);
+				const low = Number.parseInt(hexMatch[2], 16);
+				const combined = (((high & 0xffff) << 16) | (low & 0xffff)) >>> 0;
+				return isPrivateOrReservedIpv4(combined);
+			}
+		}
+		return false;
+	}
+	return true;
 }
 
 export function validateUpstreamEndpointUrl(
@@ -621,6 +673,14 @@ export interface LicenseUsageSummary {
 	readonly tokensThisMinute: number;
 }
 
+export interface BudgetReservation {
+	readonly licenseId: string;
+	readonly dayKey: string;
+	readonly monthKey: string;
+	readonly reservedMicroUsd: number;
+	settled: boolean;
+}
+
 export class AiGatewayCostGuard {
 	private readonly maxTokensPerRequest: number;
 	private readonly defaultDemoDailyCapMicroUsd: number;
@@ -659,6 +719,18 @@ export class AiGatewayCostGuard {
 	private readonly dailyGlobalSpend = new BoundedTtlMap<string, number>({
 		maxEntries: 16,
 		ttlMs: 36 * 60 * 60_000,
+	});
+	private readonly inFlightLicenseDaily = new BoundedTtlMap<string, number>({
+		maxEntries: 50_000,
+		ttlMs: 10 * 60_000,
+	});
+	private readonly inFlightLicenseMonthly = new BoundedTtlMap<string, number>({
+		maxEntries: 50_000,
+		ttlMs: 10 * 60_000,
+	});
+	private readonly inFlightGlobalDaily = new BoundedTtlMap<string, number>({
+		maxEntries: 16,
+		ttlMs: 10 * 60_000,
 	});
 	private readonly billingLedger: ZeroPhiBillingRecord[] = [];
 	private readonly maxLedgerEntries = 5_000;
@@ -746,13 +818,36 @@ export class AiGatewayCostGuard {
 		return this.monthlyLicenseSpend.get(key) ?? 0;
 	}
 
+	public releaseReservation(reservation: BudgetReservation | null | undefined): void {
+		if (!reservation || reservation.settled || reservation.reservedMicroUsd <= 0) {
+			return;
+		}
+		reservation.settled = true;
+		const delta = reservation.reservedMicroUsd;
+		const licDayKey = `${reservation.licenseId}:${reservation.dayKey}`;
+		const licMonthKey = `${reservation.licenseId}:${reservation.monthKey}`;
+
+		const nextLicDay = Math.max(0, (this.inFlightLicenseDaily.get(licDayKey) ?? 0) - delta);
+		if (nextLicDay === 0) this.inFlightLicenseDaily.delete(licDayKey);
+		else this.inFlightLicenseDaily.set(licDayKey, nextLicDay);
+
+		const nextLicMonth = Math.max(0, (this.inFlightLicenseMonthly.get(licMonthKey) ?? 0) - delta);
+		if (nextLicMonth === 0) this.inFlightLicenseMonthly.delete(licMonthKey);
+		else this.inFlightLicenseMonthly.set(licMonthKey, nextLicMonth);
+
+		const nextGlobal = Math.max(0, (this.inFlightGlobalDaily.get(reservation.dayKey) ?? 0) - delta);
+		if (nextGlobal === 0) this.inFlightGlobalDaily.delete(reservation.dayKey);
+		else this.inFlightGlobalDaily.set(reservation.dayKey, nextGlobal);
+	}
+
 	public checkPreRequest(input: {
 		readonly license: RegisteredAiGatewayLicense;
 		readonly deviceId?: string | undefined;
 		readonly requestedMaxTokens?: number | undefined;
 		readonly estimatedPromptTokens?: number | undefined;
+		readonly estimatedCostMicroUsd?: number | undefined;
 	}):
-		| { readonly allowed: true; readonly clampedMaxTokens: number }
+		| { readonly allowed: true; readonly clampedMaxTokens: number; readonly reservation: BudgetReservation }
 		| {
 				readonly allowed: false;
 				readonly statusCode: 429 | 503;
@@ -765,10 +860,13 @@ export class AiGatewayCostGuard {
 		const monthKey = this.utcMonthKey();
 		const minuteSlot = Math.floor(nowMs / 60_000);
 		const retryAfterMinuteSec = Math.max(1, 60 - Math.floor((nowMs % 60_000) / 1000));
+		const reserveAmount = Math.max(0, Math.trunc(input.estimatedCostMicroUsd ?? 0));
+		const licDayKey = `${input.license.licenseId}:${dayKey}`;
+		const licMonthKey = `${input.license.licenseId}:${monthKey}`;
 
-		// Global emergency platform cap
-		const globalUsed = this.getStoredDailyGlobal(dayKey);
-		if (globalUsed >= this.globalDailySpendCapMicroUsd) {
+		// Global emergency platform cap (including synchronous in-flight reservations)
+		const globalUsed = this.getStoredDailyGlobal(dayKey) + (this.inFlightGlobalDaily.get(dayKey) ?? 0);
+		if (globalUsed >= this.globalDailySpendCapMicroUsd || (reserveAmount > 0 && globalUsed + reserveAmount > this.globalDailySpendCapMicroUsd)) {
 			if (!this.globalAlertSentForDay.has(dayKey)) {
 				this.globalAlertSentForDay.add(dayKey);
 				this.onGlobalCapAlert?.({
@@ -786,10 +884,10 @@ export class AiGatewayCostGuard {
 			};
 		}
 
-		// Daily and monthly per-license cost cap
-		const licenseUsed = this.getStoredDailyLicense(input.license.licenseId, dayKey);
+		// Daily and monthly per-license cost cap (including synchronous in-flight reservations)
+		const licenseUsed = this.getStoredDailyLicense(input.license.licenseId, dayKey) + (this.inFlightLicenseDaily.get(licDayKey) ?? 0);
 		const licenseCap = this.resolveDailyCapMicroUsd(input.license);
-		if (licenseUsed >= licenseCap) {
+		if (licenseUsed >= licenseCap || (reserveAmount > 0 && licenseUsed + reserveAmount > licenseCap)) {
 			return {
 				allowed: false,
 				statusCode: 429,
@@ -798,9 +896,9 @@ export class AiGatewayCostGuard {
 				retryAfterSec: 3600,
 			};
 		}
-		const monthlyUsed = this.getStoredMonthlyLicense(input.license.licenseId, monthKey);
+		const monthlyUsed = this.getStoredMonthlyLicense(input.license.licenseId, monthKey) + (this.inFlightLicenseMonthly.get(licMonthKey) ?? 0);
 		const monthlyCap = this.resolveMonthlyCapMicroUsd(input.license);
-		if (monthlyUsed >= monthlyCap) {
+		if (monthlyUsed >= monthlyCap || (reserveAmount > 0 && monthlyUsed + reserveAmount > monthlyCap)) {
 			return {
 				allowed: false,
 				statusCode: 429,
@@ -853,13 +951,41 @@ export class AiGatewayCostGuard {
 			tokens: bucket.tokens + estTokens,
 		});
 
+		if (reserveAmount > 0) {
+			this.inFlightLicenseDaily.set(licDayKey, (this.inFlightLicenseDaily.get(licDayKey) ?? 0) + reserveAmount);
+			this.inFlightLicenseMonthly.set(licMonthKey, (this.inFlightLicenseMonthly.get(licMonthKey) ?? 0) + reserveAmount);
+			this.inFlightGlobalDaily.set(dayKey, (this.inFlightGlobalDaily.get(dayKey) ?? 0) + reserveAmount);
+		}
+
 		const requested =
 			typeof input.requestedMaxTokens === "number" && input.requestedMaxTokens > 0
 				? Math.trunc(input.requestedMaxTokens)
 				: 4096;
 		const clampedMaxTokens = Math.min(this.maxTokensPerRequest, requested);
 
-		return { allowed: true, clampedMaxTokens };
+		return {
+			allowed: true,
+			clampedMaxTokens,
+			reservation: {
+				licenseId: input.license.licenseId,
+				dayKey,
+				monthKey,
+				reservedMicroUsd: reserveAmount,
+				settled: reserveAmount === 0,
+			},
+		};
+	}
+
+	public isQuotaExhausted(license: RegisteredAiGatewayLicense): boolean {
+		const dayKey = this.utcDayKey();
+		const monthKey = this.utcMonthKey();
+		const globalUsed = this.getStoredDailyGlobal(dayKey) + (this.inFlightGlobalDaily.get(dayKey) ?? 0);
+		if (globalUsed >= this.globalDailySpendCapMicroUsd) return true;
+		const dailyUsed = this.getStoredDailyLicense(license.licenseId, dayKey) + (this.inFlightLicenseDaily.get(`${license.licenseId}:${dayKey}`) ?? 0);
+		if (dailyUsed >= this.resolveDailyCapMicroUsd(license)) return true;
+		const monthlyUsed = this.getStoredMonthlyLicense(license.licenseId, monthKey) + (this.inFlightLicenseMonthly.get(`${license.licenseId}:${monthKey}`) ?? 0);
+		if (monthlyUsed >= this.resolveMonthlyCapMicroUsd(license)) return true;
+		return false;
 	}
 
 	public recordUsage(input: {
@@ -872,7 +998,9 @@ export class AiGatewayCostGuard {
 		readonly completionTokens: number;
 		readonly audioSeconds?: number | undefined;
 		readonly explicitCostMicroUsd?: number | undefined;
+		readonly reservation?: BudgetReservation | null | undefined;
 	}): ZeroPhiBillingRecord {
+		this.releaseReservation(input.reservation);
 		const nowMs = this.nowFn();
 		const dayKey = this.utcDayKey();
 		const monthKey = this.utcMonthKey();

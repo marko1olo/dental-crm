@@ -253,6 +253,9 @@ export class CloudRelayServer {
 				}
 			});
 		});
+		this.httpServer.headersTimeout = 15_000;
+		this.httpServer.requestTimeout = 180_000;
+		this.httpServer.keepAliveTimeout = 65_000;
 
 		this.wss = new WebSocketServer({ noServer: true });
 		this.httpServer.on("upgrade", (req, socket, head) => {

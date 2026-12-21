@@ -65,18 +65,21 @@ const FORBIDDEN_PHI_BODY_KEYS = new Set([
 	"phi",
 ]);
 
-const INLINE_SECRET_PATTERNS: readonly RegExp[] = [
-	/\bAIza[0-9A-Za-z_-]{20,}\b/g,
-	/\bsk-(?:proj-|live-|test-)?[0-9A-Za-z_-]{16,}\b/g,
-	/\bgsk_[0-9A-Za-z_-]{16,}\b/g,
-	/\bAQVN[0-9A-Za-z_-]{16,}\b/g,
-	/\bBearer\s+[0-9A-Za-z._~+/-]{12,}=*/gi,
+const INLINE_SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
+	[/\bAIza[0-9A-Za-z_-]{20,}\b/g, REDACTED_MARKER],
+	[/\bsk-ant-[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
+	[/\bsk-(?:proj-|live-|test-)?[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
+	[/\bgsk_[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
+	[/\bAQVN[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
+	[/\bBearer\s+[0-9A-Za-z._~+/-]{12,}=*/gi, REDACTED_MARKER],
+	[/\/\/[^/@\s]+:[^/@\s]+@/g, "//***:***@"],
+	[/([?&](?:key|api_key|apikey|token|access_token)=)[^&\s"'<>]+/gi, `$1${REDACTED_MARKER}`],
 ];
 
 function scrubSecretStrings(input: string): string {
 	let out = input;
-	for (const pattern of INLINE_SECRET_PATTERNS) {
-		out = out.replace(pattern, REDACTED_MARKER);
+	for (const [pattern, replacement] of INLINE_SECRET_PATTERNS) {
+		out = out.replace(pattern, replacement);
 	}
 	return out;
 }

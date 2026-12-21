@@ -328,6 +328,7 @@ describe("Sealed VPS AI Gateway — Batch 1 Red-Team & Contract Suite", () => {
 				aiGateway: {
 					persistence: { stateDir: tmpDir, flushDebounceMs: 0 },
 					auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
+					providerKeys: { geminiApiKey: "AIzaSynthReadyCheckKey1234567890" },
 					upstreamFetch: async () => {
 						if (nextUpstreamStatus === 429) {
 							return new Response(JSON.stringify({ error: "rate_limited" }), {

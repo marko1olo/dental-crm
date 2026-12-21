@@ -22,8 +22,10 @@ export interface GeminiLiveProxyConfig {
 	readonly geminiLiveUpstreamUrl?: string | undefined;
 	readonly maxConcurrentGlobal?: number | undefined;
 	readonly maxConcurrentPerOrg?: number | undefined;
+	readonly maxPendingAuthWs?: number | undefined;
 	readonly maxDurationMs?: number | undefined;
 	readonly idleTimeoutMs?: number | undefined;
+	readonly billingTickMs?: number | undefined;
 	readonly authFrameTimeoutMs?: number | undefined;
 	readonly maxFrameBytes?: number | undefined;
 	readonly backpressureHighWaterBytes?: number | undefined;
@@ -78,8 +80,10 @@ export class GeminiLiveProxy {
 	private readonly upstreamBaseUrl: string;
 	private readonly maxConcurrentGlobal: number;
 	private readonly maxConcurrentPerOrg: number;
+	private readonly maxPendingAuthWs: number;
 	private readonly maxDurationMs: number;
 	private readonly idleTimeoutMs: number;
+	private readonly billingTickMs: number;
 	private readonly authFrameTimeoutMs: number;
 	private readonly maxFrameBytes: number;
 	private readonly backpressureHighWaterBytes: number;
@@ -89,6 +93,7 @@ export class GeminiLiveProxy {
 	) => WebSocket;
 
 	private activeGlobal = 0;
+	private pendingAuthCount = 0;
 	private readonly activeByOrg = new Map<string, number>();
 
 	constructor(deps: {
@@ -107,8 +112,10 @@ export class GeminiLiveProxy {
 		this.upstreamBaseUrl = (cfg.geminiLiveUpstreamUrl ?? DEFAULT_GEMINI_LIVE_URL).trim();
 		this.maxConcurrentGlobal = Math.max(1, cfg.maxConcurrentGlobal ?? Number(process.env.AI_GATEWAY_MAX_CONCURRENT_WS || 200));
 		this.maxConcurrentPerOrg = Math.max(1, cfg.maxConcurrentPerOrg ?? Number(process.env.AI_GATEWAY_MAX_WS_PER_ORG || 4));
+		this.maxPendingAuthWs = Math.max(1, cfg.maxPendingAuthWs ?? Number(process.env.AI_GATEWAY_MAX_PENDING_AUTH_WS || 50));
 		this.maxDurationMs = Math.max(1_000, cfg.maxDurationMs ?? Number(process.env.AI_GATEWAY_WS_MAX_DURATION_MS || 1_800_000));
 		this.idleTimeoutMs = Math.max(1_000, cfg.idleTimeoutMs ?? Number(process.env.AI_GATEWAY_WS_IDLE_TIMEOUT_MS || 300_000));
+		this.billingTickMs = Math.max(5_000, cfg.billingTickMs ?? 60_000);
 		this.authFrameTimeoutMs = Math.max(500, cfg.authFrameTimeoutMs ?? 5_000);
 		this.maxFrameBytes = Math.max(1024, cfg.maxFrameBytes ?? 256 * 1024);
 		this.backpressureHighWaterBytes = Math.max(16 * 1024, cfg.backpressureHighWaterBytes ?? 256 * 1024);
@@ -121,9 +128,10 @@ export class GeminiLiveProxy {
 				}));
 	}
 
-	public getActiveSessionCounts(): { readonly global: number; readonly byOrg: Record<string, number> } {
+	public getActiveSessionCounts(): { readonly global: number; readonly pendingAuth: number; readonly byOrg: Record<string, number> } {
 		return {
 			global: this.activeGlobal,
+			pendingAuth: this.pendingAuthCount,
 			byOrg: Object.fromEntries(this.activeByOrg.entries()),
 		};
 	}
@@ -252,7 +260,16 @@ export class GeminiLiveProxy {
 			return;
 		}
 
-		// Browser WS path: accept in pending_auth mode without opening upstream until first auth frame succeeds
+		// Browser WS path: bound pending unauthenticated upgrades before accepting
+		if (this.pendingAuthCount >= this.maxPendingAuthWs) {
+			this.logger.warn(
+				{ route: "/ws/gemini-live", pendingAuthCount: this.pendingAuthCount },
+				"Rejected Gemini Live upgrade: maxPendingAuthWs reached",
+			);
+			writeUpgradeRejection(socket, 429, "Too Many Requests");
+			return;
+		}
+		this.pendingAuthCount += 1;
 		wss.handleUpgrade(req, socket, head, (clientWs) => {
 			this.awaitBrowserAuthFrame(clientWs, parsedUrl.pathname);
 		});
@@ -260,8 +277,16 @@ export class GeminiLiveProxy {
 
 	private awaitBrowserAuthFrame(clientWs: WebSocket, pathname: string): void {
 		let authenticated = false;
+		let pendingReleased = false;
+		const releasePendingAuth = (): void => {
+			if (pendingReleased) return;
+			pendingReleased = true;
+			this.pendingAuthCount = Math.max(0, this.pendingAuthCount - 1);
+		};
+
 		const authTimer = setTimeout(() => {
 			if (!authenticated && clientWs.readyState === WebSocket.OPEN) {
+				releasePendingAuth();
 				clientWs.close(1008, "Auth timeout");
 			}
 		}, this.authFrameTimeoutMs);
@@ -271,6 +296,7 @@ export class GeminiLiveProxy {
 			if (authenticated) return;
 			if (isBinary || rawDataToByteLength(raw) > 16 * 1024) {
 				clearTimeout(authTimer);
+				releasePendingAuth();
 				clientWs.close(1008, "Invalid auth frame");
 				return;
 			}
@@ -279,18 +305,21 @@ export class GeminiLiveProxy {
 				parsed = JSON.parse(rawDataToUtf8(raw));
 			} catch {
 				clearTimeout(authTimer);
+				releasePendingAuth();
 				clientWs.close(1008, "Malformed auth frame");
 				return;
 			}
 			const frameType = parsed && typeof parsed === "object" ? Reflect.get(parsed, "type") : undefined;
 			if (frameType !== "auth") {
 				clearTimeout(authTimer);
+				releasePendingAuth();
 				clientWs.close(1008, "Auth frame required");
 				return;
 			}
 			const auth = this.authGuard.verifyWsAuthFrame(parsed, pathname);
 			if (!auth.ok) {
 				clearTimeout(authTimer);
+				releasePendingAuth();
 				this.logger.warn(
 					{ route: "/ws/gemini-live", code: auth.code },
 					"Rejected Gemini Live WS auth frame",
@@ -301,18 +330,21 @@ export class GeminiLiveProxy {
 			const eligible = this.checkPostAuthEligibility(auth);
 			if (!eligible.ok) {
 				clearTimeout(authTimer);
+				releasePendingAuth();
 				clientWs.close(1008, eligible.code);
 				return;
 			}
 			const slot = this.acquireSlot(auth.orgId);
 			if (!slot.ok) {
 				clearTimeout(authTimer);
+				releasePendingAuth();
 				clientWs.close(1013, "Session limit reached");
 				return;
 			}
 
 			authenticated = true;
 			clearTimeout(authTimer);
+			releasePendingAuth();
 			clientWs.off("message", onAuthMessage);
 			clientWs.send(JSON.stringify({ type: "auth_ok", serverNowIso: auth.serverNowIso }));
 			this.startBridgedSession(clientWs, auth, null);
@@ -321,10 +353,12 @@ export class GeminiLiveProxy {
 		clientWs.on("message", onAuthMessage);
 		clientWs.once("close", () => {
 			clearTimeout(authTimer);
+			releasePendingAuth();
 			clientWs.off("message", onAuthMessage);
 		});
 		clientWs.once("error", () => {
 			clearTimeout(authTimer);
+			releasePendingAuth();
 		});
 	}
 
@@ -335,6 +369,7 @@ export class GeminiLiveProxy {
 	): void {
 		const startedAtMs = Date.now();
 		let lastActivityMs = startedAtMs;
+		let billedSeconds = 0;
 		let closed = false;
 		let upstreamWs: WebSocket | null = null;
 		let pausePollClient: NodeJS.Timeout | null = null;
@@ -342,6 +377,33 @@ export class GeminiLiveProxy {
 
 		const separator = this.upstreamBaseUrl.includes("?") ? "&" : "?";
 		const upstreamUrl = `${this.upstreamBaseUrl}${separator}key=${encodeURIComponent(this.geminiApiKey)}`;
+
+		const flushSessionUsage = (isFinal: boolean): void => {
+			const elapsedSeconds = Math.floor((Date.now() - startedAtMs) / 1000);
+			const targetSeconds = isFinal ? Math.max(1, elapsedSeconds) : elapsedSeconds;
+			const deltaSeconds = targetSeconds - billedSeconds;
+			if (deltaSeconds <= 0) return;
+			billedSeconds += deltaSeconds;
+			this.costGuard.recordUsage({
+				licenseId: auth.license.licenseId,
+				orgId: auth.orgId,
+				deviceId: auth.deviceId,
+				modelId: "gemini-2.0-flash-live-001",
+				provider: "gemini",
+				promptTokens: 0,
+				completionTokens: 0,
+				audioSeconds: deltaSeconds,
+			});
+		};
+
+		const billingTimer = setInterval(() => {
+			if (closed) return;
+			flushSessionUsage(false);
+			if (this.costGuard.isQuotaExhausted(auth.license)) {
+				teardown(1008, "LICENSE_QUOTA_EXCEEDED");
+			}
+		}, this.billingTickMs);
+		billingTimer.unref();
 
 		const maxDurationTimer = setTimeout(() => {
 			teardown(1000, "Session max duration reached");
@@ -371,7 +433,9 @@ export class GeminiLiveProxy {
 			closed = true;
 			clearTimeout(maxDurationTimer);
 			clearInterval(idleTimer);
+			clearInterval(billingTimer);
 			clearPausePolls();
+			flushSessionUsage(true);
 			this.releaseSlot(auth.orgId);
 
 			const safeReason = reason.includes(this.geminiApiKey) ? "Upstream session closed" : reason.slice(0, 120);

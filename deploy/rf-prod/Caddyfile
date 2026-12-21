@@ -161,6 +161,15 @@ relay.dentecrm.ru {
 		}
 	}
 
+	handle /ai-gateway/v1/manifest.v2.json {
+		encode zstd gzip
+		header Cache-Control "public, max-age=300, must-revalidate"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
 	handle /manifests/model-manifest-v2.json {
 		encode zstd gzip
 		header Cache-Control "public, max-age=300, must-revalidate"

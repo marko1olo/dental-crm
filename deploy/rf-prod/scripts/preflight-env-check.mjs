@@ -52,6 +52,8 @@ export const SECRET_SPECS = [
 	{ name: "AWS_ACCESS_KEY_ID", minLength: 12, minEntropyBitsPerChar: 2.5 },
 	{ name: "AWS_SECRET_ACCESS_KEY", minLength: 24, minEntropyBitsPerChar: 3.0 },
 	{ name: "ED25519_MANIFEST_PUBLIC_KEY_B64", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "RELAY_MANIFEST_ED25519_PRIVATE_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "RELAY_MANIFEST_ED25519_PUBLIC_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
 ];
 
 const FORBIDDEN_CORS_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"]);
