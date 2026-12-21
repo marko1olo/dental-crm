@@ -10,25 +10,15 @@ import {
   calcSlotStartMin,
 } from "./appointmentTrackUtils";
 import { AppointmentTimeSlotCell } from "./AppointmentTimeSlotCell";
-import { ScheduleCurrentTimeIndicator, getCurrentTimeInfo } from "../ScheduleCurrentTimeIndicator";
+import {
+  ScheduleCurrentTimeIndicator,
+  shouldHideTimeAxisLabel,
+  useClinicTimeInfo,
+} from "../ScheduleCurrentTimeIndicator";
 
 export interface AppointmentTrackGridLinesProps {
   props: ScheduleAppointmentTrackProps;
   controller: AppointmentTrackController;
-}
-
-function isNearActiveTimeLabel(
-  slotHour: string,
-  activeMinutes: number | null,
-  gridStep: number,
-  baseSlotHeightPx: number,
-): boolean {
-  if (activeMinutes === null || gridStep <= 0) return false;
-  const [hStr, mStr] = slotHour.split(":");
-  const slotMin = Number.parseInt(hStr || "0", 10) * 60 + Number.parseInt(mStr || "0", 10);
-  const minuteDiff = Math.abs(slotMin - activeMinutes);
-  const pixelDistance = (minuteDiff / gridStep) * baseSlotHeightPx;
-  return minuteDiff <= 12 || (minuteDiff <= 16 && pixelDistance < 28);
 }
 
 function renderTimeAxisCell(
@@ -42,7 +32,7 @@ function renderTimeAxisCell(
   const isHalfHour = hour.endsWith(":30");
   const showVisibleLabel =
     (isWholeHour || (gridStep <= 30 && isHalfHour)) &&
-    !isNearActiveTimeLabel(hour, activeMinutes, gridStep, baseSlotHeightPx);
+    !shouldHideTimeAxisLabel(hour, activeMinutes, gridStep, baseSlotHeightPx);
 
   return (
     <div
@@ -139,7 +129,7 @@ export function AppointmentTrackGridLines({
   controller,
 }: AppointmentTrackGridLinesProps) {
   const renderedApptIds = new Set<string>();
-  const timeInfo = getCurrentTimeInfo(props.dateKey, props.timezone);
+  const timeInfo = useClinicTimeInfo(props.dateKey, props.timezone);
   const activeMinutes = timeInfo.isToday ? timeInfo.currentTotalMinutes : null;
   const {
     canSplitShift,
@@ -212,6 +202,7 @@ export function AppointmentTrackGridLines({
                 timezone={props.timezone}
                 baseSlotHeightPx={baseSlotHeightPx}
                 leftOffset="clamp(72px, 5vw, 84px)"
+                timeInfoOverride={timeInfo}
               />
             </div>
           </div>
@@ -269,6 +260,7 @@ export function AppointmentTrackGridLines({
                 timezone={props.timezone}
                 baseSlotHeightPx={baseSlotHeightPx}
                 leftOffset="clamp(72px, 5vw, 84px)"
+                timeInfoOverride={timeInfo}
               />
             </div>
           </div>
@@ -330,7 +322,7 @@ export function AppointmentTrackGridLines({
           });
         })}
 
-        {/* 3. DENTE Realtime Schedule Timeline Indicator */}
+        {/* 3. Calm Clinical Current-Time Anchor */}
         <ScheduleCurrentTimeIndicator
           timeSlots={props.timeSlots}
           gridStep={props.gridStep}
@@ -338,6 +330,7 @@ export function AppointmentTrackGridLines({
           timezone={props.timezone}
           baseSlotHeightPx={baseSlotHeightPx}
           leftOffset="clamp(112px, 8vw, 120px)"
+          timeInfoOverride={timeInfo}
         />
       </div>
     </>
