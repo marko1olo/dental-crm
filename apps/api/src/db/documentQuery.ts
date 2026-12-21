@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
 	documentPayloadSchema,
@@ -32,18 +31,38 @@ import { getClinicSettingsFromDb } from "./settingsQuery.js";
 
 const logger = createApiLogger("documentQuery");
 
+export const DEFAULT_PATIENT_DOCUMENTS_LIMIT = 100;
+export const MAX_PATIENT_DOCUMENTS_LIMIT = 500;
+
+function documentsDataDir(): string {
+	return path.join(process.cwd(), ".dente-data", "documents");
+}
+
 function documentSnapshotPath(documentId: string): string {
-	const dir = path.join(process.cwd(), ".dente-data", "documents");
-	if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-	return path.join(dir, `${documentId}.html`);
+	return path.join(documentsDataDir(), `${documentId}.html`);
 }
 
-export function writeIssuedDocumentSnapshot(
+async function writeSnapshotAtomically(
 	documentId: string,
+	filename: string,
 	html: string,
-): { sha256: string; snapshotPath: string; createdAt: string } {
-	const file = documentSnapshotPath(documentId);
-	writeFileSync(file, html, "utf8");
+): Promise<{ sha256: string; snapshotPath: string; createdAt: string }> {
+	const dir = documentsDataDir();
+	await mkdir(dir, { recursive: true });
+	const file = path.join(dir, filename);
+	const tmpFile = `${file}.${randomUUID()}.tmp`;
+	try {
+		await writeFile(tmpFile, html, "utf8");
+		await rename(tmpFile, file);
+	} catch (err: unknown) {
+		await rm(tmpFile, { force: true }).catch((cleanupErr: unknown) => {
+			logger.warn(
+				{ err: safeLogError(cleanupErr), documentId, tmpFile },
+				"Failed to remove temporary document snapshot file after atomic write error",
+			);
+		});
+		throw err;
+	}
 	return {
 		sha256: createHash("sha256").update(html, "utf8").digest("hex"),
 		snapshotPath: file,
@@ -51,23 +70,18 @@ export function writeIssuedDocumentSnapshot(
 	};
 }
 
-function stampedDocumentSnapshotPath(documentId: string): string {
-	const dir = path.join(process.cwd(), ".dente-data", "documents");
-	if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-	return path.join(dir, `${documentId}.stamped.html`);
-}
-
-export function writeStampedDocumentSnapshot(
+export async function writeIssuedDocumentSnapshot(
 	documentId: string,
 	html: string,
-): { sha256: string; snapshotPath: string; createdAt: string } {
-	const file = stampedDocumentSnapshotPath(documentId);
-	writeFileSync(file, html, "utf8");
-	return {
-		sha256: createHash("sha256").update(html, "utf8").digest("hex"),
-		snapshotPath: file,
-		createdAt: new Date().toISOString(),
-	};
+): Promise<{ sha256: string; snapshotPath: string; createdAt: string }> {
+	return writeSnapshotAtomically(documentId, `${documentId}.html`, html);
+}
+
+export async function writeStampedDocumentSnapshot(
+	documentId: string,
+	html: string,
+): Promise<{ sha256: string; snapshotPath: string; createdAt: string }> {
+	return writeSnapshotAtomically(documentId, `${documentId}.stamped.html`, html);
 }
 
 export async function readIssuedDocumentSnapshot(
@@ -220,7 +234,12 @@ export async function getDocumentsByPatientId(
 	organizationId: string,
 	patientId: string,
 	tx?: TenantDb | undefined,
+	options?: { limit?: number | undefined } | undefined,
 ): Promise<GeneratedDocument[]> {
+	const rawLimit = options?.limit ?? DEFAULT_PATIENT_DOCUMENTS_LIMIT;
+	const effectiveLimit = Number.isFinite(rawLimit)
+		? Math.min(Math.max(Math.floor(rawLimit), 1), MAX_PATIENT_DOCUMENTS_LIMIT)
+		: DEFAULT_PATIENT_DOCUMENTS_LIMIT;
 	const run = async (client: TenantDb) => {
 		const records = await client
 			.select()
@@ -231,7 +250,8 @@ export async function getDocumentsByPatientId(
 					eq(schema.generatedDocuments.patientId, patientId),
 				),
 			)
-			.orderBy(desc(schema.generatedDocuments.createdAt));
+			.orderBy(desc(schema.generatedDocuments.createdAt), desc(schema.generatedDocuments.id))
+			.limit(effectiveLimit);
 		return records.map(mapDocument);
 	};
 	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
@@ -509,7 +529,7 @@ export async function issueGeneratedDocumentInDb(
 		if (!updated) return null;
 
 		if (options.snapshotHtml) {
-			writeIssuedDocumentSnapshot(existing.id, options.snapshotHtml);
+			await writeIssuedDocumentSnapshot(existing.id, options.snapshotHtml);
 		}
 
 		if (

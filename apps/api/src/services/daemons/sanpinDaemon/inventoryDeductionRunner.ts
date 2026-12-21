@@ -7,7 +7,7 @@
  */
 
 import { kopecksToRubles } from "@dental/shared";
-import { and, desc, eq, gte, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
@@ -428,6 +428,74 @@ export function reconcileSurgicalActWithInventory(
 	return alerts;
 }
 
+export const MAX_VISITS_PER_AUDIT_BATCH = 200;
+
+export interface ImplantAttributionRow {
+	visitId: string | null;
+	patientId: string;
+	installedAt: Date;
+}
+
+/**
+ * Pure helper: attaches each implant installation to at most one visit.
+ * - Linked implants (`visitId !== null`) attach strictly to their own visitId (zero cross-visit bleed).
+ * - Legacy unlinked implants (`visitId === null`) attach only to the single closest visit of the same patient.
+ */
+export function groupImplantInstallationsByVisit<T extends ImplantAttributionRow>(
+	eligibleVisits: ReadonlyArray<{ visitId: string; patientId: string; createdAt: Date }>,
+	installs: ReadonlyArray<T>,
+): Map<string, T[]> {
+	const result = new Map<string, T[]>();
+	const validVisitIds = new Set(eligibleVisits.map((v) => v.visitId));
+	const visitsByPatient = new Map<string, Array<{ visitId: string; createdAt: Date }>>();
+
+	for (const v of eligibleVisits) {
+		const bucket = visitsByPatient.get(v.patientId);
+		if (bucket) {
+			bucket.push({ visitId: v.visitId, createdAt: v.createdAt });
+		} else {
+			visitsByPatient.set(v.patientId, [{ visitId: v.visitId, createdAt: v.createdAt }]);
+		}
+	}
+
+	const push = (visitId: string, row: T) => {
+		const bucket = result.get(visitId);
+		if (bucket) {
+			bucket.push(row);
+		} else {
+			result.set(visitId, [row]);
+		}
+	};
+
+	for (const install of installs) {
+		if (install.visitId !== null) {
+			if (validVisitIds.has(install.visitId)) {
+				push(install.visitId, install);
+			}
+			continue;
+		}
+		const patientVisits = visitsByPatient.get(install.patientId);
+		if (!patientVisits || patientVisits.length === 0) continue;
+
+		const installedMs = install.installedAt.getTime();
+		let closest = patientVisits[0];
+		if (!closest) continue;
+		let minDelta = Math.abs(closest.createdAt.getTime() - installedMs);
+		for (let i = 1; i < patientVisits.length; i++) {
+			const candidate = patientVisits[i];
+			if (!candidate) continue;
+			const delta = Math.abs(candidate.createdAt.getTime() - installedMs);
+			if (delta < minDelta) {
+				minDelta = delta;
+				closest = candidate;
+			}
+		}
+		push(closest.visitId, install);
+	}
+
+	return result;
+}
+
 /**
  * Financial & Warehouse Inventory Reconciliation for High-Cost Materials.
  * Compares completed surgical acts and installed implants with warehouse stock movements.
@@ -448,6 +516,7 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 				lte(visits.createdAt, now),
 			];
 
+			// Query 1/4: bounded batch of recent visits (max 200)
 			const shiftVisits = await tx
 				.select({
 					visitId: visits.id,
@@ -465,68 +534,144 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 				.from(visits)
 				.leftJoin(patients, eq(visits.patientId, patients.id))
 				.where(and(...visitConditions))
-				.orderBy(desc(visits.createdAt));
+				.orderBy(desc(visits.createdAt))
+				.limit(MAX_VISITS_PER_AUDIT_BATCH);
+
+			const eligibleVisits = shiftVisits.filter(
+				(v): v is typeof v & { patientId: string } => Boolean(v.patientId),
+			);
+			if (eligibleVisits.length === 0) {
+				return { alerts: [], totalSurgicalActsAudited: 0 };
+			}
+
+			const visitIds = eligibleVisits.map((v) => v.visitId);
+			const patientIds = Array.from(new Set(eligibleVisits.map((v) => v.patientId)));
+
+			// Query 2/4: batch implant installations; only unlinked legacy rows (visitId IS NULL) use the 48h window
+			const allImplantInstalls = await tx
+				.select({
+					id: patientImplantInstallations.id,
+					visitId: patientImplantInstallations.visitId,
+					patientId: patientImplantInstallations.patientId,
+					implantBrand: patientImplantInstallations.implantBrand,
+					toothNumberFdi: patientImplantInstallations.toothNumberFdi,
+					lotNumber: patientImplantInstallations.lotNumber,
+					serialNumber: patientImplantInstallations.serialNumber,
+					boneGraftMaterial: patientImplantInstallations.boneGraftMaterial,
+					membraneUsed: patientImplantInstallations.membraneUsed,
+					installedAt: patientImplantInstallations.installedAt,
+					surgeonDoctorId: patientImplantInstallations.surgeonDoctorId,
+					doctorName: users.fullName,
+				})
+				.from(patientImplantInstallations)
+				.leftJoin(
+					users,
+					eq(patientImplantInstallations.surgeonDoctorId, users.id),
+				)
+				.where(
+					and(
+						eq(patientImplantInstallations.organizationId, scopeOrgId),
+						or(
+							inArray(patientImplantInstallations.visitId, visitIds),
+							and(
+								isNull(patientImplantInstallations.visitId),
+								inArray(patientImplantInstallations.patientId, patientIds),
+								gte(patientImplantInstallations.installedAt, windowStart),
+								lte(patientImplantInstallations.installedAt, now),
+							),
+						),
+					),
+				);
+
+			// Query 3/4: batch billed treatment items
+			const allBilledItems = await tx
+				.select({
+					id: treatmentItems.id,
+					visitId: treatmentItems.visitId,
+					serviceId: treatmentItems.serviceId,
+					quantity: treatmentItems.quantity,
+					priceKopecks: treatmentItems.priceKopecks,
+					status: treatmentItems.status,
+					serviceTitle: services.title,
+					serviceCode: services.code,
+					serviceCategory: services.category,
+				})
+				.from(treatmentItems)
+				.leftJoin(services, eq(treatmentItems.serviceId, services.id))
+				.where(
+					and(
+						eq(treatmentItems.organizationId, scopeOrgId),
+						inArray(treatmentItems.visitId, visitIds),
+					),
+				);
+
+			// Query 4/4: batch warehouse stock movement transactions
+			const allWarehouseTx = await tx
+				.select({
+					id: inventoryTransactions.id,
+					visitId: inventoryTransactions.visitId,
+					itemId: inventoryTransactions.itemId,
+					inventoryItemId: inventoryTransactions.inventoryItemId,
+					transactionType: inventoryTransactions.transactionType,
+					qty: inventoryTransactions.qty,
+					quantityChanged: inventoryTransactions.quantityChanged,
+					unitCostKopecks: inventoryTransactions.unitCostKopecks,
+					notes: inventoryTransactions.notes,
+					createdAt: inventoryTransactions.createdAt,
+					itemName: inventoryItems.name,
+					sku: inventoryItems.sku,
+					category: inventoryItems.category,
+				})
+				.from(inventoryTransactions)
+				.leftJoin(
+					inventoryItems,
+					eq(
+						inventoryItems.id,
+						sql`COALESCE(${inventoryTransactions.itemId}, ${inventoryTransactions.inventoryItemId})`,
+					),
+				)
+				.where(
+					and(
+						eq(inventoryTransactions.organizationId, scopeOrgId),
+						inArray(inventoryTransactions.visitId, visitIds),
+					),
+				);
+
+			const implantsByVisit = groupImplantInstallationsByVisit(
+				eligibleVisits,
+				allImplantInstalls,
+			);
+
+			const billedItemsByVisit = new Map<string, typeof allBilledItems>();
+			for (const item of allBilledItems) {
+				if (!item.visitId) continue;
+				const bucket = billedItemsByVisit.get(item.visitId);
+				if (bucket) {
+					bucket.push(item);
+				} else {
+					billedItemsByVisit.set(item.visitId, [item]);
+				}
+			}
+
+			const warehouseTxByVisit = new Map<string, typeof allWarehouseTx>();
+			for (const wt of allWarehouseTx) {
+				if (!wt.visitId) continue;
+				const bucket = warehouseTxByVisit.get(wt.visitId);
+				if (bucket) {
+					bucket.push(wt);
+				} else {
+					warehouseTxByVisit.set(wt.visitId, [wt]);
+				}
+			}
 
 			const alerts: InventoryReconciliationAlertItem[] = [];
 			let surgicalActsCount = 0;
 
-			for (const v of shiftVisits) {
-				if (!v.patientId) continue;
+			for (const v of eligibleVisits) {
 				const patientFullName = v.patientFullName || "Пациент";
-
-				// 2. Fetch implant installations for this visit
-				const implantInstalls = await tx
-					.select({
-						id: patientImplantInstallations.id,
-						implantBrand: patientImplantInstallations.implantBrand,
-						toothNumberFdi: patientImplantInstallations.toothNumberFdi,
-						lotNumber: patientImplantInstallations.lotNumber,
-						serialNumber: patientImplantInstallations.serialNumber,
-						boneGraftMaterial: patientImplantInstallations.boneGraftMaterial,
-						membraneUsed: patientImplantInstallations.membraneUsed,
-						installedAt: patientImplantInstallations.installedAt,
-						surgeonDoctorId: patientImplantInstallations.surgeonDoctorId,
-						doctorName: users.fullName,
-					})
-					.from(patientImplantInstallations)
-					.leftJoin(
-						users,
-						eq(patientImplantInstallations.surgeonDoctorId, users.id),
-					)
-					.where(
-						and(
-							eq(patientImplantInstallations.organizationId, v.organizationId),
-							eq(patientImplantInstallations.patientId, v.patientId),
-							or(
-								eq(patientImplantInstallations.visitId, v.visitId),
-								and(
-									gte(patientImplantInstallations.installedAt, windowStart),
-									lte(patientImplantInstallations.installedAt, now),
-								),
-							),
-						),
-					);
-
-				// 3. Fetch treatment items billed for this visit
-				const billedItems = await tx
-					.select({
-						id: treatmentItems.id,
-						serviceId: treatmentItems.serviceId,
-						quantity: treatmentItems.quantity,
-						priceKopecks: treatmentItems.priceKopecks,
-						status: treatmentItems.status,
-						serviceTitle: services.title,
-						serviceCode: services.code,
-						serviceCategory: services.category,
-					})
-					.from(treatmentItems)
-					.leftJoin(services, eq(treatmentItems.serviceId, services.id))
-					.where(
-						and(
-							eq(treatmentItems.organizationId, v.organizationId),
-							eq(treatmentItems.visitId, v.visitId),
-						),
-					);
+				const implantInstalls = implantsByVisit.get(v.visitId) ?? [];
+				const billedItems = billedItemsByVisit.get(v.visitId) ?? [];
+				const warehouseTx = warehouseTxByVisit.get(v.visitId) ?? [];
 
 				const isSurgical =
 					implantInstalls.length > 0 ||
@@ -539,37 +684,6 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 				if (isSurgical) {
 					surgicalActsCount++;
 				}
-
-				// 4. Fetch warehouse stock movement transactions for this visit
-				const warehouseTx = await tx
-					.select({
-						id: inventoryTransactions.id,
-						itemId: inventoryTransactions.itemId,
-						inventoryItemId: inventoryTransactions.inventoryItemId,
-						transactionType: inventoryTransactions.transactionType,
-						qty: inventoryTransactions.qty,
-						quantityChanged: inventoryTransactions.quantityChanged,
-						unitCostKopecks: inventoryTransactions.unitCostKopecks,
-						notes: inventoryTransactions.notes,
-						createdAt: inventoryTransactions.createdAt,
-						itemName: inventoryItems.name,
-						sku: inventoryItems.sku,
-						category: inventoryItems.category,
-					})
-					.from(inventoryTransactions)
-					.leftJoin(
-						inventoryItems,
-						eq(
-							inventoryItems.id,
-							sql`COALESCE(${inventoryTransactions.itemId}, ${inventoryTransactions.inventoryItemId})`,
-						),
-					)
-					.where(
-						and(
-							eq(inventoryTransactions.organizationId, v.organizationId),
-							eq(inventoryTransactions.visitId, v.visitId),
-						),
-					);
 
 				const actInput: SurgicalActInput = {
 					visitId: v.visitId,

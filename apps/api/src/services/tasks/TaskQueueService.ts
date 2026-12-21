@@ -27,7 +27,6 @@ import {
 	withTenantWriteCtx,
 } from "../../db/rls.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
-import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
 	type SystemBackgroundJob,
 	systemBackgroundJobs,
@@ -626,20 +625,38 @@ export class TaskQueueService {
 		if (targetOrgId === null) {
 			return withCrossTenantInfra((tx) => recoverForScope(tx, null));
 		}
-		const tenantStats = await forEachActiveOrganization(
-			async (orgId, tx) => recoverForScope(tx, orgId),
-			{ mode: "read_write" },
-		);
-		const globalStats = await withCrossTenantInfra((tx) =>
-			recoverForScope(tx, null),
-		);
-		return tenantStats.reduce(
-			(acc, entry) => ({
-				recovered: acc.recovered + entry.result.recovered,
-				deadLettered: acc.deadLettered + entry.result.deadLettered,
-			}),
-			globalStats,
-		);
+		// Lightweight 1-query peek across all stale processing jobs (matches dequeueNextFromQueues:361)
+		// so restarts and idle sweeps avoid O(N_orgs) empty READ WRITE transactions.
+		const candidateOrgIds = await withCrossTenantInfra(async (tx) => {
+			const staleRows = await tx
+				.selectDistinct({ organizationId: systemBackgroundJobs.organizationId })
+				.from(systemBackgroundJobs)
+				.where(
+					and(
+						eq(systemBackgroundJobs.status, "processing"),
+						lte(systemBackgroundJobs.startedAt, cutoffTime),
+					),
+				);
+			return staleRows.map((row) => row.organizationId ?? null);
+		});
+
+		if (candidateOrgIds.length === 0) {
+			return { recovered: 0, deadLettered: 0 };
+		}
+
+		let recovered = 0;
+		let deadLettered = 0;
+		for (const candidateOrgId of candidateOrgIds) {
+			const stats =
+				candidateOrgId === null
+					? await withCrossTenantInfra((tx) => recoverForScope(tx, null))
+					: await withTenantWriteCtx(candidateOrgId, (tx) =>
+							recoverForScope(tx, candidateOrgId),
+						);
+			recovered += stats.recovered;
+			deadLettered += stats.deadLettered;
+		}
+		return { recovered, deadLettered };
 	}
 
 	/**

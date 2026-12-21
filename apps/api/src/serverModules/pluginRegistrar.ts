@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { requestLoggingPlugin } from "../observability/index.js";
 import { cacheHeadersPlugin } from "../plugins/cacheHeaders.js";
 import { idempotencyPlugin } from "../plugins/idempotencyPlugin.js";
+import { jsonCompressionPlugin } from "../plugins/jsonCompression.js";
 import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecrecyWarden.js";
 import { registerRateLimiting } from "../security/rateLimit.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
@@ -54,4 +55,9 @@ export async function registerCorePlugins(app: FastifyInstance): Promise<void> {
 	// поэтому человек не получал ни причины, ни шага. Текст и причина — в
 	// utils/routeNotFound.ts.
 	registerRouteNotFoundHandler(app);
+
+	// HTTP-сжатие JSON-ответов > 1024 B (node:zlib Brotli q=4 / Gzip level=4).
+	// Регистрируется строго ПОСЛЕ cacheHeadersPlugin, idempotencyPlugin и medicalSecrecyWarden,
+	// чтобы слабый ETag, кэш идемпотентности и усечение врачебной тайны работали по сырому JSON.
+	await app.register(jsonCompressionPlugin);
 }

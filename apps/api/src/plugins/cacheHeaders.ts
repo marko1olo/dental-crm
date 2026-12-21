@@ -21,6 +21,7 @@ import type {
 	FastifyRequest,
 } from "fastify";
 import fp from "fastify-plugin";
+import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { getRequestIdentity } from "../security/identity.js";
 
@@ -103,8 +104,15 @@ interface ETagCacheEntry {
 	cachedAt: number;
 }
 
-// In-memory таблица вычисленных ETag для быстрого 304 без обращения к СУБД
-const etagMemoryCache = new Map<string, ETagCacheEntry>();
+const DEFAULT_MAX_CACHE_ENTRIES = 500;
+const DEFAULT_CACHE_TTL_MS = 3600 * 1000;
+
+// In-memory LRU+TTL таблица вычисленных ETag (SSOT BoundedTtlMap) для быстрого 304 без обращения к СУБД
+const etagMemoryCache = new BoundedTtlMap<string, ETagCacheEntry>({
+	maxEntries: DEFAULT_MAX_CACHE_ENTRIES,
+	ttlMs: DEFAULT_CACHE_TTL_MS,
+	touchOnGet: true,
+});
 let cacheHitsCount = 0;
 let cacheMissesCount = 0;
 
@@ -322,8 +330,8 @@ const cacheHeadersPluginAsync: FastifyPluginAsync<
 		...DEFAULT_STATIC_CATALOG_PATTERNS,
 		...(opts.customPatterns ?? []),
 	];
-	const maxEntries = opts.maxCacheEntries ?? 500;
-	const ttlMs = opts.cacheTtlMs ?? 3600 * 1000;
+	const maxEntries = Math.max(1, opts.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES);
+	const ttlMs = opts.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
 
 	// ХУК 1: preHandler — Fast-path для 304 Not Modified
 	// Если клиент передал If-None-Match и у нас есть актуальный ETag в памяти:
@@ -384,8 +392,13 @@ const cacheHeadersPluginAsync: FastifyPluginAsync<
 			return payload;
 		}
 
-		// Вычисляем ETag от строкового или Buffer тела
-		if (typeof payload === "string" || Buffer.isBuffer(payload)) {
+		// Вычисляем слабый ETag строго ДО сжатия (по несжатому строковому или Buffer телу)
+		const existingEncoding = reply.getHeader("content-encoding");
+		const isAlreadyEncoded =
+			existingEncoding !== undefined &&
+			String(existingEncoding).trim().length > 0 &&
+			String(existingEncoding).trim().toLowerCase() !== "identity";
+		if (!isAlreadyEncoded && (typeof payload === "string" || Buffer.isBuffer(payload))) {
 			const etag = generateEtag(payload);
 			const cacheControl = buildCacheControlHeader(config);
 			const tenantId = extractTenantId(request);
@@ -396,21 +409,24 @@ const cacheHeadersPluginAsync: FastifyPluginAsync<
 			const roleKey = resolveCacheRoleKey(request);
 			const cacheKey = `${cacheScope}::${roleKey}::${request.method}::${request.url}`;
 
-			// Сохраняем в in-memory таблицу с контролем размера (LRU / FIFO)
-			if (etagMemoryCache.size >= maxEntries) {
-				const firstKey = etagMemoryCache.keys().next().value;
-				if (firstKey) {
-					etagMemoryCache.delete(firstKey);
-				}
+			// Если плагин настроен с меньшим лимитом, чем ёмкость SSOT-кэша, подрезаем старейшие записи
+			while (etagMemoryCache.size >= maxEntries) {
+				const oldestKey = etagMemoryCache.keys()[0];
+				if (oldestKey === undefined) break;
+				etagMemoryCache.delete(oldestKey);
 			}
 
-			etagMemoryCache.set(cacheKey, {
-				etag,
-				maxAge: config.maxAge ?? 3600,
-				scope: config.scope ?? "private",
-				mustRevalidate: config.mustRevalidate ?? true,
-				cachedAt: Date.now(),
-			});
+			etagMemoryCache.set(
+				cacheKey,
+				{
+					etag,
+					maxAge: config.maxAge ?? 3600,
+					scope: config.scope ?? "private",
+					mustRevalidate: config.mustRevalidate ?? true,
+					cachedAt: Date.now(),
+				},
+				ttlMs,
+			);
 
 			reply.header("ETag", etag);
 			reply.header("Cache-Control", cacheControl);
