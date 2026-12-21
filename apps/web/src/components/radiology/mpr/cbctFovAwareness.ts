@@ -296,8 +296,9 @@ export function evaluateCbctFov(
 	const limitedSet = new Set<string>();
 	if (panoramicSmall) limitedSet.add(modules.panoramic.shortLabelRu);
 	if (tmjSmall) limitedSet.add(modules.tmj.shortLabelRu);
-	if (airwaySmall) limitedSet.add(modules.airway.shortLabelRu);
 	if (cephSmall) limitedSet.add(modules.trg.shortLabelRu);
+	// Note: airway is intentionally excluded from visible FOV summary banners (Package A).
+	// `modules.airway` & `airwayMin*` remain temporarily for Package B's removal of CbctAirwayVolumeCard.tsx.
 	const limitedModuleLabelsRu = Array.from(limitedSet);
 
 	return {

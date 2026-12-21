@@ -179,11 +179,11 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		assert.equal(report.modules.implant.isSmallFov, false);
 		assert.equal(report.modules.panoramic.available, false);
 		assert.equal(report.modules.tmj.available, false);
-		assert.equal(report.modules.airway.available, false);
+		assert.equal(report.limitedModuleLabelsRu.includes("Дых. пути"), false);
 		assert.equal(report.modules.ceph.available, false);
 
 		const banner = formatSmallFovSummaryBanner(report);
-		assert.equal(banner, "Область КТ 41,6×50×51,6 мм недостаточна для разделов: Панорама, ВНЧС, Дых. пути, ТРГ.");
+		assert.equal(banner, "Область КТ 41,6×50×51,6 мм недостаточна для разделов: Панорама, ВНЧС, ТРГ.");
 		assert.equal(
 			formatCbctVolumeMetaRu(cs8100),
 			"277×333×344 · 0,15×0,15×0,15 мм · 41,6×50,0×51,6 мм",
@@ -433,13 +433,13 @@ describe("Misch Torque SSOT, Oraxis HU Presets & Real Filter/Implant Wiring", ()
 		assert.equal(unmeasured.clinicalDrillingRecommendation.includes("Н·см"), false);
 	});
 
-	it("10. cbctLutMath defines Oraxis presets full_range, airway, and metal with physically calibrated HU windows", () => {
+	it("10. cbctLutMath defines Oraxis presets full_range and metal with calibrated HU windows and hides airway preset from clinical UI", () => {
 		const fullRange = CLINICAL_RADIOLOGY_PRESETS.find((p) => p.id === "full_range");
 		const airway = CLINICAL_RADIOLOGY_PRESETS.find((p) => p.id === "airway");
 		const metal = CLINICAL_RADIOLOGY_PRESETS.find((p) => p.id === "metal");
 
 		assert.ok(fullRange, "full_range preset must exist");
-		assert.ok(airway, "airway preset must exist");
+		assert.equal(airway, undefined, "airway preset must be removed from visible clinical UI presets");
 		assert.ok(metal, "metal preset must exist");
 
 		// full_range covers -1000..+3000 HU
@@ -447,12 +447,6 @@ describe("Misch Torque SSOT, Oraxis HU Presets & Real Filter/Implant Wiring", ()
 		assert.equal(fullRange.windowLevel + fullRange.windowWidth / 2, 3000);
 		assert.equal(huToGrayscale(-1000, fullRange.windowWidth, fullRange.windowLevel), 0);
 		assert.equal(huToGrayscale(3000, fullRange.windowWidth, fullRange.windowLevel), 255);
-
-		// airway covers -1000..0 HU (air dark, soft tissue bright)
-		assert.equal(airway.windowLevel - airway.windowWidth / 2, -1000);
-		assert.equal(airway.windowLevel + airway.windowWidth / 2, 0);
-		assert.ok(huToGrayscale(-900, airway.windowWidth, airway.windowLevel) < 40);
-		assert.equal(huToGrayscale(0, airway.windowWidth, airway.windowLevel), 255);
 
 		// metal covers +1500..+4000 HU (bone dark/gray, titanium/crown unclipped)
 		assert.equal(metal.windowLevel - metal.windowWidth / 2, 1500);

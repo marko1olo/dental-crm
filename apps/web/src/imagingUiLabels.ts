@@ -230,18 +230,6 @@ export const mprClinicalPresets: MprClinicalPreset[] = [
 		crosshair: true,
 		linkedPlanes: true,
 	},
-	{
-		id: "airway",
-		title: "Дыхательные пути",
-		detail: "Корональная, мягкие ткани, слой 10 мм",
-		projection: "coronal",
-		axisDeg: 0,
-		slabMm: 10,
-		sliceFraction: 0.5,
-		windowPreset: "soft_tissue",
-		crosshair: false,
-		linkedPlanes: true,
-	},
 ];
 
 export const mprProjectionOrientationLabels: Record<MprProjection, string> = {

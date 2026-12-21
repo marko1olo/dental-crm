@@ -158,10 +158,10 @@ export const CBCT_HOUNSFIELD_PRESETS: readonly HounsfieldPreset[] = [
 	},
 	{
 		id: "airways_sinus",
-		label: "Пазухи / ЛОР",
+		label: "Пазухи",
 		windowWidth: 1600,
 		windowLevel: -400,
-		descriptionRu: "Оценка проходимости верхнечелюстных синусов, носоглотки и остиомеатального комплекса",
+		descriptionRu: "Оценка верхнечелюстных синусов (пазух) и соустий",
 	},
 ];
 

@@ -4,6 +4,7 @@ import type { RadiologyStudy } from "../types";
 
 export type StudioMode = "diagnostic" | "panoramic" | "volume3d" | "implant" | "tmj" | "endo" | "trg";
 export type ViewLayoutMode = "mpr_3_view" | "quad_view" | "layout_1_plus_3" | "axial_primary" | "pano_cross";
+export type CbctInspectorTab = "plan" | "measurements" | "links" | "data";
 
 export type CbctWorkspaceTabId = "diagnostic" | "panoramic" | "endo" | "implant" | "volume3d" | "tmj" | "trg";
 
@@ -72,6 +73,17 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "Полноэкранная 3D-реконструкция с обрезкой X/Y/Z и пресетами тканей",
 		testId: "cbct-nav-tab-volume3d",
 		modeTestId: "cbct-mode-volume3d-btn",
+		activeColorClass: "text-[var(--primary)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+	},
+	{
+		id: "tmj",
+		studioMode: "tmj",
+		label: "ВНЧС",
+		shortLabel: "ВНЧС",
+		description: "Оценка правого и левого височно-нижнечелюстных суставов и суставных щелей",
+		testId: "cbct-nav-tab-tmj",
+		modeTestId: "cbct-mode-tmj-btn",
 		activeColorClass: "text-[var(--primary)]",
 		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
 	},

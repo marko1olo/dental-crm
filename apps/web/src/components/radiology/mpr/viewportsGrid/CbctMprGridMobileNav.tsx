@@ -4,21 +4,29 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DenteButton } from "../../../ui";
+import type { StudioMode } from "../cbctStudioTypes";
 
 export type CbctMobileNavTab = "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d" | "trg";
+export type CbctMobileNavDisplayTabId = CbctMobileNavTab | "tmj";
 
 export interface CbctMprGridMobileNavProps {
 	readonly mobileActiveTab: string;
 	readonly onSelectMobileTab?: ((tab: CbctMobileNavTab) => void) | undefined;
+	readonly studioMode?: StudioMode | undefined;
+	readonly onSelectStudioMode?: ((mode: StudioMode) => void) | undefined;
 	readonly isSidebarOpen?: boolean | undefined;
 	readonly onToggleSidebar?: (() => void) | undefined;
 	readonly isTrgFovLimited?: boolean | undefined;
+	readonly isTmjFovLimited?: boolean | undefined;
 }
 
 export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 	mobileActiveTab,
 	onSelectMobileTab,
+	studioMode,
+	onSelectStudioMode,
 	isTrgFovLimited = false,
+	isTmjFovLimited = false,
 }) => {
 	const navRef = useRef<HTMLElement | null>(null);
 	const [hasMoreRight, setHasMoreRight] = useState(true);
@@ -35,9 +43,9 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 		return () => window.removeEventListener("resize", updateScrollFade);
 	}, [updateScrollFade]);
 
-	if (!onSelectMobileTab) return null;
+	if (!onSelectMobileTab && !onSelectStudioMode) return null;
 
-	const tabs: Array<{ id: CbctMobileNavTab; label: string; fullLabel: string }> = [
+	const tabs: Array<{ id: CbctMobileNavDisplayTabId; label: string; fullLabel: string }> = [
 		{ id: "axial", label: "Аксиальный", fullLabel: "Аксиальный срез" },
 		{ id: "coronal", label: "Корональный", fullLabel: "Корональный срез" },
 		{ id: "sagittal", label: "Сагиттальный", fullLabel: "Сагиттальный срез" },
@@ -45,8 +53,17 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 		{ id: "panoramic", label: "Панорама", fullLabel: "Панорама" },
 		{ id: "planner", label: "Имплантация", fullLabel: "Имплантация" },
 		{ id: "endo", label: "Эндо", fullLabel: "Эндодонтия" },
+		{ id: "tmj", label: "ВНЧС", fullLabel: "ВНЧС — суставы" },
 		{ id: "trg", label: "ТРГ", fullLabel: "ТРГ из КТ" },
 	];
+
+	const handleTabClick = (id: CbctMobileNavDisplayTabId) => {
+		if (id === "tmj") {
+			onSelectStudioMode?.("tmj");
+			return;
+		}
+		onSelectMobileTab?.(id);
+	};
 
 	return (
 		<div className="relative md:hidden mx-1 my-1 min-w-0 shrink-0 overflow-x-clip">
@@ -58,14 +75,14 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 				className="flex items-center gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] z-20 min-w-0 w-full overflow-x-auto no-scrollbar"
 			>
 				{tabs.map((t) => {
-					const isActive = mobileActiveTab === t.id;
+					const isActive = t.id === "tmj" ? studioMode === "tmj" || mobileActiveTab === "tmj" : studioMode !== "tmj" && mobileActiveTab === t.id;
 					return (
 						<DenteButton
 							key={t.id}
 							type="button"
 							variant="ghost"
 							size="sm"
-							onClick={() => onSelectMobileTab(t.id)}
+							onClick={() => handleTabClick(t.id)}
 							data-testid={`cbct-mobile-tab-${t.id}`}
 							aria-label={t.fullLabel}
 							aria-pressed={isActive}
@@ -82,6 +99,13 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 								<span
 									aria-hidden="true"
 									data-testid="cbct-mobile-tab-trg-fov-dot"
+									className="ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+								/>
+							)}
+							{t.id === "tmj" && isTmjFovLimited && (
+								<span
+									aria-hidden="true"
+									data-testid="cbct-mobile-tab-tmj-fov-dot"
 									className="ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
 								/>
 							)}

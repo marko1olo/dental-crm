@@ -10,7 +10,14 @@
  * - Поддержка `AbortSignal` для мгновенной отмены при смене пациента/снимка или размонтировании.
  */
 
-import { generateUuidV7, type ImagingStudy as SharedImagingStudy, imagingStudySchema } from "@dental/shared";
+import {
+	generateUuidV7,
+	imagingViewerSessionResponseSchema,
+	type ImagingStudy as SharedImagingStudy,
+	type ImagingViewerSession,
+	type SaveImagingViewerSessionRequestInput,
+	imagingStudySchema,
+} from "@dental/shared";
 import { z } from "zod";
 import {
 	HttpResponseError,
@@ -728,6 +735,52 @@ export async function fetchStudyViewerSessionApi(
 		return obj.session.state;
 	}
 	return undefined;
+}
+
+export async function fetchStudyViewerSessionFullApi(
+	studyId: string,
+	options?: ImagingRequestOptions,
+): Promise<ImagingViewerSession | undefined> {
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить сеанс просмотра и замеры");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const candidate = isPlainRecord(unwrapped) ? unwrapped : raw;
+	const parsed = imagingViewerSessionResponseSchema.safeParse(candidate);
+	if (parsed.success) {
+		return parsed.data.session;
+	}
+	clientLogger.warn("[imagingApi] Ответ viewer-session не прошёл проверку схемы", {
+		issues: parsed.error.issues.slice(0, 3),
+	});
+	return undefined;
+}
+
+export async function saveStudyViewerSessionApi(
+	studyId: string,
+	payload: SaveImagingViewerSessionRequestInput,
+	options?: ImagingRequestOptions,
+): Promise<ImagingViewerSession> {
+	const res = await fetch(`/api/imaging/studies/${encodeURIComponent(studyId)}/viewer-session`, {
+		method: "PUT",
+		headers: buildImagingMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось сохранить замеры и сеанс просмотра");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const candidate = isPlainRecord(unwrapped) ? unwrapped : raw;
+	const parsed = imagingViewerSessionResponseSchema.safeParse(candidate);
+	if (!parsed.success) {
+		throw new HttpResponseError(
+			"Ответ сервера при сохранении замеров не удалось прочитать",
+			res.status,
+		);
+	}
+	return parsed.data.session;
 }
 
 export async function saveStudyMeasurementsApi(

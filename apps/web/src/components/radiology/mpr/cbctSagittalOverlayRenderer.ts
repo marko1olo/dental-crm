@@ -302,7 +302,7 @@ export function drawSagittalMprOverlay(
 	}
 
 	for (const r of rulers) {
-		if (r.plane === "sagittal") {
+		if (r.plane === "sagittal" && r.isVisible !== false) {
 			const p1 = slicePxToScreenPx(
 				worldMmToSlicePx(r.startMm, "sagittal", volume),
 				transform,
@@ -347,7 +347,7 @@ export function drawSagittalMprOverlay(
 	}
 
 	for (const a of angles) {
-		if (a.plane === "sagittal") {
+		if (a.plane === "sagittal" && a.isVisible !== false) {
 			const p1 = slicePxToScreenPx(
 				worldMmToSlicePx(a.startMm, "sagittal", volume),
 				transform,
@@ -372,7 +372,7 @@ export function drawSagittalMprOverlay(
 	}
 
 	for (const pm of probeMarkers) {
-		if (pm.plane === "sagittal") {
+		if (pm.plane === "sagittal" && pm.isVisible !== false) {
 			const p = slicePxToScreenPx(
 				worldMmToSlicePx(pm.worldMm, "sagittal", volume),
 				transform,

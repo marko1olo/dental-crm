@@ -33,6 +33,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 		[fovReport, props.studioMode],
 	);
 	const isTrgFovLimited = Boolean(!isIncompletePreview && fovReport?.modules.trg.isSmallFov);
+	const isTmjFovLimited = Boolean(!isIncompletePreview && fovReport?.modules.tmj.isSmallFov);
 	const showFovBanner = Boolean(
 		volume &&
 			!isIncompletePreview &&
@@ -48,9 +49,12 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 			<CbctMprGridMobileNav
 				mobileActiveTab={mobileActiveTab}
 				onSelectMobileTab={onSelectMobileTab}
+				studioMode={props.studioMode}
+				onSelectStudioMode={props.onSelectStudioMode}
 				isSidebarOpen={props.isSidebarOpen}
 				onToggleSidebar={props.onToggleSidebar}
 				isTrgFovLimited={isTrgFovLimited}
+				isTmjFovLimited={isTmjFovLimited}
 			/>
 			{showFovBanner && fovBanner && volume && (
 				<div

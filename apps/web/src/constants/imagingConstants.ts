@@ -315,7 +315,7 @@ export const imagingViewerPlans: Record<ImagingStudyKind, ImagingViewerPlan> = {
 		label: "ТРГ / цефалометрия",
 		mode: "ceph",
 		primaryTools: ["window/level", "rotate", "zoom", "landmarks"],
-		presets: ["soft", "bone", "airway"],
+		presets: ["soft", "bone"],
 		nextAction:
 			"Для ортодонтии нужен отдельный цефалометрический анализ с точками и углами.",
 		warnings: ["Точки/углы не должны автозаполняться без проверки врача."],

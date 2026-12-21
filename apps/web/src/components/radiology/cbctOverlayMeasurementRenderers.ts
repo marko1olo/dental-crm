@@ -31,7 +31,9 @@ export function drawCbctMeasurementRuler(
 	isActive = false,
 	selectedHandleIndex: number | null = null,
 	invertColors = false,
+	isVisible = true,
 ): void {
+	if (!isVisible) return;
 	const dx = endPx.x - startPx.x;
 	const dy = endPx.y - startPx.y;
 	const len = Math.hypot(dx, dy);
@@ -172,7 +174,9 @@ export function drawCbctAngleMeasurement(
 	angleDeg: number,
 	isActive = false,
 	selectedHandleIndex: number | null = null,
+	isVisible = true,
 ): void {
+	if (!isVisible) return;
 	const dx1 = p1Px.x - vertexPx.x;
 	const dy1 = p1Px.y - vertexPx.y;
 	const len1 = Math.hypot(dx1, dy1);
@@ -354,7 +358,9 @@ export function drawCbctProbeMarker(
 	hu: number,
 	tissueName?: string,
 	isActive = false,
+	isVisible = true,
 ): void {
+	if (!isVisible) return;
 	ctx.save();
 
 	// Target reticle

@@ -17,6 +17,8 @@ export interface CbctLesionVolumeCardProps {
 	readonly volume: CbctVoxelVolume | null;
 	readonly crosshairMm?: Point3D | null | undefined;
 	readonly patientId?: string | null | undefined;
+	readonly result?: LesionSegmentationResult | null | undefined;
+	readonly onChangeResult?: ((next: LesionSegmentationResult | null) => void) | undefined;
 }
 
 function formatRuFixed(value: number, digits: number): string {
@@ -28,13 +30,27 @@ export const CbctLesionVolumeCard: React.FC<CbctLesionVolumeCardProps> = ({
 	volume,
 	crosshairMm,
 	patientId,
+	result: controlledResult,
+	onChangeResult,
 }) => {
-	const [result, setResult] = useState<LesionSegmentationResult | null>(null);
+	const [internalResult, setInternalResult] = useState<LesionSegmentationResult | null>(null);
+	const isControlled = controlledResult !== undefined && onChangeResult !== undefined;
+	const result = isControlled ? controlledResult : internalResult;
+	const setResult = (next: LesionSegmentationResult | null) => {
+		if (onChangeResult) onChangeResult(next);
+		if (!isControlled) setInternalResult(next);
+	};
 	const volumeKey = volume?.id ?? "";
+	const prevScopeKeyRef = React.useRef(`${patientId ?? ""}|${volumeKey}`);
 
 	useEffect(() => {
-		setResult(null);
-	}, [patientId, volumeKey]);
+		const nextScopeKey = `${patientId ?? ""}|${volumeKey}`;
+		if (prevScopeKeyRef.current !== nextScopeKey) {
+			prevScopeKeyRef.current = nextScopeKey;
+			if (onChangeResult) onChangeResult(null);
+			setInternalResult(null);
+		}
+	}, [patientId, volumeKey, onChangeResult]);
 
 	const handleMeasure = () => {
 		const target = crosshairMm ?? { x: 0, y: 0, z: 0 };

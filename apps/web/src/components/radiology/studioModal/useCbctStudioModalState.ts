@@ -71,6 +71,12 @@ import { isDemoShowcaseMode, isDemoPatientId } from "../../../utils/demoModeEngi
 import { loadDoctorCbctSettings } from "../cbctLutMath";
 import type { ArchControlDisplayMode } from "../archSpline/cbctArchManipulatorRenderer";
 import { useImplantAxisProState } from "./useImplantAxisProState";
+import type { CbctInspectorSection } from "../mpr/sidebar/CbctSidebarTypes";
+import type { LesionSegmentationResult } from "../mpr/cbctLesionVolume3D";
+import type {
+	CbctPolylineMeasurement,
+	CbctRoiCircleMeasurement,
+} from "../mpr/measurements/cbctMeasurementRegistryAdapter";
 
 export type PanoTroughPreset = "1mm" | "12mm" | "variable" | "25mm";
 
@@ -309,6 +315,10 @@ export function useCbctStudioModalState({
 	const [angles, setAngles] = useState<CbctAngleMeasurement[]>([]);
 	const [activeAngle, setActiveAngle] = useState<(CbctAngleMeasurement & { currentMm: Point3D }) | null>(null);
 	const [probeMarkers, setProbeMarkers] = useState<CbctProbeMarker[]>([]);
+	const [roiCircles, setRoiCircles] = useState<CbctRoiCircleMeasurement[]>([]);
+	const [polylines, setPolylines] = useState<CbctPolylineMeasurement[]>([]);
+	const [lesionResult, setLesionResult] = useState<LesionSegmentationResult | null>(null);
+	const [inspectorSection, setInspectorSection] = useState<CbctInspectorSection>("plan");
 	const [activeProbe, setActiveProbe] = useState<(CbctProbeMarker & { hu: number; tissueName: string }) | null>(null);
 	const [selectedMeasurement, setSelectedMeasurement] = useState<CbctMeasurementRuler | CbctAngleMeasurement | CbctProbeMarker | null>(null);
 	const [hoveredMeasurementHandle, setHoveredMeasurementHandle] = useState<MeasurementHandleDragDescriptor | null>(null);
@@ -642,6 +652,10 @@ export function useCbctStudioModalState({
 		angles, setAngles,
 		activeAngle, setActiveAngle,
 		probeMarkers, setProbeMarkers,
+		roiCircles, setRoiCircles,
+		polylines, setPolylines,
+		lesionResult, setLesionResult,
+		inspectorSection, setInspectorSection,
 		activeProbe, setActiveProbe,
 		selectedMeasurement, setSelectedMeasurement,
 		hoveredMeasurementHandle, setHoveredMeasurementHandle,

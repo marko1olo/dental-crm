@@ -19,24 +19,30 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 	onSelectStudioMode,
 	volume,
 }) => {
-	const trgFovHintRu =
+	const fovReport =
 		volume && !volume.isDisposed && !volume.isProgressivePreview
-			? (() => {
-					const report = evaluateCbctFov(volume);
-					if (!report.modules.trg.isSmallFov) return null;
-					return formatSmallFovSummaryBanner({
-						...report,
-						limitedModuleLabelsRu: ["ТРГ"],
-						voxel: { ...report.voxel, warningRu: null },
-					});
-				})()
+			? evaluateCbctFov(volume)
+			: null;
+	const trgFovHintRu =
+		fovReport && fovReport.modules.trg.isSmallFov
+			? formatSmallFovSummaryBanner({
+					...fovReport,
+					limitedModuleLabelsRu: ["ТРГ"],
+					voxel: { ...fovReport.voxel, warningRu: null },
+				})
+			: null;
+	const tmjFovHintRu =
+		fovReport && fovReport.modules.tmj.isSmallFov
+			? fovReport.modules.tmj.warningRu
 			: null;
 
 	return (
-		<div className="hidden md:flex items-center gap-1 bg-[var(--paper-soft)] p-1 rounded-xl border border-[var(--line)]">
+		<div className="hidden md:flex items-center gap-0.5 bg-[var(--paper-soft)] p-1 rounded-xl border border-[var(--line)]">
 			{CBCT_WORKSPACE_TABS.map((tab) => {
 				const isActive = studioMode === tab.studioMode;
 				const showTrgDot = tab.studioMode === "trg" && Boolean(trgFovHintRu);
+				const showTmjDot = tab.studioMode === "tmj" && Boolean(tmjFovHintRu);
+				const fovHint = showTrgDot ? trgFovHintRu : showTmjDot ? tmjFovHintRu : null;
 				return (
 					<DenteButton
 						key={tab.id}
@@ -45,19 +51,26 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 						size="sm"
 						onClick={() => onSelectStudioMode(tab.studioMode)}
 						aria-pressed={isActive}
-						className={`px-2.5 py-1 rounded-lg text-[11px] font-medium h-7 min-h-0 gap-1 border whitespace-nowrap transition-colors ${
+						className={`px-2 py-1 rounded-lg text-[11px] font-medium h-7 min-h-0 gap-1 border whitespace-nowrap transition-colors shrink-0 ${
 							isActive
 								? "[&.dente-ui-btn]:bg-[var(--primary)]/15 [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/60 shadow-xs font-semibold"
 								: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/60"
 						}`}
 						data-testid={tab.modeTestId}
-						title={showTrgDot && trgFovHintRu ? `${tab.description} · ${trgFovHintRu}` : tab.description}
+						title={fovHint ? `${tab.label}: ${tab.description} · ${fovHint}` : `${tab.label}: ${tab.description}`}
 					>
-						<span>{tab.label}</span>
+						<span>{tab.shortLabel}</span>
 						{showTrgDot && (
 							<span
 								aria-hidden="true"
 								data-testid="cbct-tab-trg-fov-dot"
+								className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+							/>
+						)}
+						{showTmjDot && (
+							<span
+								aria-hidden="true"
+								data-testid="cbct-tab-tmj-fov-dot"
 								className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
 							/>
 						)}

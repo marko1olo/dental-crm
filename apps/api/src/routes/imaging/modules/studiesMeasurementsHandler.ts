@@ -48,7 +48,7 @@ export async function getMeasurementsHandler({ tx, principal, organizationId: or
 	const study = await getImagingStudyById(orgId, id, tx);
 	if (!study) return sendImagingStudyNotFound(reply);
 
-	const measurements = await getImagingAnnotationsForStudy(orgId, id);
+	const measurements = await getImagingAnnotationsForStudy(orgId, id, tx);
 	return reply.code(200).send(measurements);
 }
 

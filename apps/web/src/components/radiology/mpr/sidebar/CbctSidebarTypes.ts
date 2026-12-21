@@ -10,6 +10,14 @@ import type { AlveolarRidgeCaliperMeasurement } from "../../cbctCaliperNerveMath
 import type { HUZoneSampling } from "../../boneDensityMischMath";
 import type { NerveCanalSide, StudioMode } from "../cbctStudioTypes";
 import type { RegisteredStlMeshOverlay } from "../../stlRegistrationWorkerBridge";
+import type { LesionSegmentationResult } from "../cbctLesionVolume3D";
+import type {
+	CbctMeasurementKind,
+	CbctMeasurementPlane,
+	CbctRegistryEntry,
+} from "../measurements/cbctMeasurementRegistryAdapter";
+
+export type CbctInspectorSection = "plan" | "measurements" | "links" | "data";
 
 export interface CbctRightSidebarProps {
 	readonly isSidebarOpen: boolean; readonly setIsSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -71,4 +79,17 @@ export interface CbctRightSidebarProps {
 			readonly onReplacePlannedImplants?: ((next: import("@dental/shared/radiology").PlannedImplant3D[]) => void) | undefined;
 		}
 	) | undefined;
+	readonly inspectorSection?: CbctInspectorSection | undefined;
+	readonly onChangeInspectorSection?: ((section: CbctInspectorSection) => void) | undefined;
+	readonly measurementEntries?: readonly CbctRegistryEntry[] | undefined;
+	readonly currentMeasurementPlane?: CbctMeasurementPlane | null | undefined;
+	readonly selectedMeasurementId?: string | null | undefined;
+	readonly lesionResult?: LesionSegmentationResult | null | undefined;
+	readonly onChangeLesionResult?: ((next: LesionSegmentationResult | null) => void) | undefined;
+	readonly onJumpToMeasurement?: ((anchorMm: Point3D, plane: CbctMeasurementPlane | null) => void) | undefined;
+	readonly onToggleMeasurementVisibility?: ((kind: CbctMeasurementKind, sourceId: string) => void) | undefined;
+	readonly onChangeMeasurementToothFdi?: ((kind: CbctMeasurementKind, sourceId: string, fdiTooth: string | null) => void) | undefined;
+	readonly onDeleteMeasurement?: ((kind: CbctMeasurementKind, sourceId: string) => void) | undefined;
+	readonly linksPanelSlot?: React.ReactNode | undefined;
+	readonly dataPanelSlot?: React.ReactNode | undefined;
 }

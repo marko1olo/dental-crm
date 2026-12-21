@@ -528,7 +528,7 @@ export function getTissueNameFromHU(hu: number): string {
 	if (hu >= 150) return "Мягкая губчатая кость (D4)";
 	if (hu >= 0) return "Мягкие ткани / Слизистая / Хрящ";
 	if (hu >= -400) return "Жировая клетчатка / Экссудат";
-	return "Воздух / Синус / Дыхательные пути";
+	return "Воздух / Синус";
 }
 
 /**

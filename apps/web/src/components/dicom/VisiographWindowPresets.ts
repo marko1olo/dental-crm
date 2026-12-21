@@ -134,7 +134,6 @@ export const BASE_VISIOGRAPH_PRESETS_LIST: VisiographWindowPreset[] = [
 ];
 
 export const CDVIEWER_CLINICAL_PRESETS: VisiographWindowPreset[] = [
-	VISIOGRAPH_WINDOW_PRESETS.airway,
 	VISIOGRAPH_WINDOW_PRESETS.skull,
 	VISIOGRAPH_WINDOW_PRESETS.endoscopy,
 	VISIOGRAPH_WINDOW_PRESETS.soft_tissue_bone,

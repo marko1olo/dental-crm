@@ -1,6 +1,7 @@
 import React from "react";
 import type { CbctMprViewportsGridProps } from "./CbctMprGridProps";
 import {
+	CbctTmjWorkspace,
 	EndoWorkspace,
 	ImplantWorkspace,
 	MprQuadWorkspace,
@@ -274,6 +275,16 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				patientDisplayName={patientDisplayName}
 				patientId={props.patientId}
 				onOpenCephalometry={props.onOpenCephalometry}
+			/>
+		);
+	}
+	if (studioMode === "tmj") {
+		return (
+			<CbctTmjWorkspace
+				volume={volume}
+				windowWidth={windowWidth}
+				windowLevel={windowLevel}
+				patientDisplayName={patientDisplayName}
 			/>
 		);
 	}

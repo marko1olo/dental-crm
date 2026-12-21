@@ -205,6 +205,7 @@ export const imagingViewerAnnotationSchema: z.ZodType<ImagingViewerAnnotation> =
 	measurementValue: z.number().nullable(),
 	unit: z.string().max(20).nullable(),
 	semanticRole: imagingViewerAnnotationSemanticRoleSchema.nullable().optional(),
+	isVisible: z.boolean().optional(),
 	note: z.string().max(1000).nullable(),
 	createdByUserId: z.string().uuid().nullable(),
 	createdAt: z.string(),
@@ -229,6 +230,7 @@ export type ImagingViewerAnnotation = {
 	createdAt: string;
 	updatedAt: string;
 	semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 };
 
 export const saveImagingViewerSessionRequestSchema: z.ZodType<SaveImagingViewerSessionRequest, z.ZodTypeDef, SaveImagingViewerSessionRequestInput> = z.object({
@@ -293,6 +295,7 @@ export type SaveImagingViewerSessionRequest = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[];
 	visitId?: string | null | undefined;
 	clientSavedAt?: string | null | undefined;
@@ -352,6 +355,7 @@ export type SaveImagingViewerSessionRequestInput = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[] | undefined;
 	clientSavedAt?: string | null | undefined;
 };
@@ -429,6 +433,7 @@ export type ImagingViewerSession = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[];
 	clientSavedAt: string | null;
 	organizationId: string;
@@ -494,6 +499,7 @@ export type ImagingViewerSessionInput = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[];
 	clientSavedAt: string | null;
 	organizationId: string;
@@ -567,6 +573,7 @@ export type ImagingViewerSessionResponse = {
 			createdAt: string;
 			updatedAt: string;
 			semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 		}[];
 		clientSavedAt: string | null;
 		organizationId: string;
@@ -635,6 +642,7 @@ export type ImagingViewerSessionResponseInput = {
 			createdAt: string;
 			updatedAt: string;
 			semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 		}[];
 		clientSavedAt: string | null;
 		organizationId: string;
@@ -706,6 +714,7 @@ export type DicomViewerLaunchManifestRequest = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[];
 	viewerKind: "ohif" | "cornerstone3d" | "weasis" | "radiant" | "external_url";
 	series: {
@@ -864,6 +873,7 @@ export type DicomViewerLaunchManifestRequestInput = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[] | undefined;
 	viewerKind?: "ohif" | "cornerstone3d" | "weasis" | "radiant" | "external_url" | undefined;
 	viewerState?: {
@@ -999,6 +1009,7 @@ export type DicomViewerLaunchManifestResponse = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[];
 	warnings: string[];
 	viewerKind: "ohif" | "cornerstone3d" | "weasis" | "radiant" | "external_url";
@@ -1089,6 +1100,7 @@ export type DicomViewerLaunchManifestResponseInput = {
 		createdAt: string;
 		updatedAt: string;
 		semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 	}[];
 	warnings: string[];
 	viewerKind: "ohif" | "cornerstone3d" | "weasis" | "radiant" | "external_url";
@@ -1301,6 +1313,7 @@ export const dicomViewerToolStateAnnotationSchema: z.ZodType<DicomViewerToolStat
 	type: imagingViewerAnnotationTypeSchema,
 	label: z.string(),
 	semanticRole: imagingViewerAnnotationSemanticRoleSchema.nullable().optional(),
+	isVisible: z.boolean().optional(),
 	toothCode: z.string().nullable(),
 	note: z.string().nullable(),
 	viewportId: z.string(),
@@ -1342,6 +1355,7 @@ export type DicomViewerToolStateAnnotation = {
 	locked: boolean;
 	needsReview: boolean;
 	semanticRole?: "ridge_width" | "bone_height" | "clearance" | "generic" | null | undefined;
+	isVisible?: boolean | undefined;
 };
 
 export const dicomViewerPlanningTaskKindSchema = z.enum([

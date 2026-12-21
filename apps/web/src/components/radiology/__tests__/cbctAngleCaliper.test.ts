@@ -442,7 +442,7 @@ describe("CBCT Angle & Measurement Math (CAD Caliper & Protractor)", () => {
 		it("formatHuProbe eliminates duplicate HU strings and formats strictly (DEF-17.1)", () => {
 			// 1. Raw HU value
 			assert.equal(formatHuProbe(1200), "+1200 HU (Кортикальная кость / Дентин)");
-			assert.equal(formatHuProbe(-500), "-500 HU (Воздух / Синус / Дыхательные пути)");
+			assert.equal(formatHuProbe(-500), "-500 HU (Воздух / Синус)");
 			assert.equal(formatHuProbe(0), "0 HU (Мягкие ткани / Слизистая / Хрящ)");
 
 			// 2. Tissue name supplied as raw string

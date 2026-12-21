@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getTissueNameFromHU } from "./cbctMprMath";
 import { CbctHotkeysStatusBar } from "./CbctHotkeysStatusBar";
@@ -12,9 +12,25 @@ import {
 	formatNerveNodesPlural,
 	ROTATE_CURSOR,
 } from "./mpr/cbctStudioTypes";
+import type { ImagingStudy } from "@dental/shared";
 import { CbctHeaderBar } from "./mpr/CbctHeaderBar";
 import { CbctSettingsDrawer } from "./mpr/CbctSettingsDrawer";
 import { CbctRightSidebar } from "./mpr/CbctRightSidebar";
+import { CbctDataPanel } from "./mpr/data/CbctDataPanel";
+import { CbctLinksPanel, CbctEmbedded2DComparePane } from "./mpr/links";
+import { runBoneStlExport, runNiftiVolumeExport } from "./mpr/cbctTools3DActions";
+import { triggerBinaryDownload } from "./radiologyDicomExporter";
+import {
+	buildCbctMeasurementRegistry,
+	type CbctMeasurementKind,
+	type CbctMeasurementPlane,
+} from "./mpr/measurements/cbctMeasurementRegistryAdapter";
+import {
+	isPersistableUuid,
+	loadCbctSessionMeasurements,
+	saveCbctSessionMeasurements,
+} from "./mpr/measurements/cbctMeasurementsPersistence";
+import { showToast } from "../GlobalToast";
 import { CbctMprViewportsGrid } from "./mpr/CbctMprViewportsGrid";
 import { RadiologyConsultationSplit } from "./RadiologyConsultationSplit";
 import { DentalLabStudioModal } from "../lab/DentalLabStudioModal";
@@ -188,6 +204,8 @@ export const CbctMprImplantStudioModal: React.FC<
 	const { handleSelectStudioMode } = ctrl;
 	const [isHelpOpen, setIsHelpOpen] = useState(false);
 	const [stlOverlay, setStlOverlay] = useState<RegisteredStlMeshOverlay | null>(null);
+	const [showStlContours, setShowStlContours] = useState(true);
+	const [embedded2DStudy, setEmbedded2DStudy] = useState<ImagingStudy | null>(null);
 	const [cephLaunchPayload, setCephLaunchPayload] = useState<{
 		readonly imageUrl: string;
 		readonly scaleMmPerPixel: number;
@@ -196,7 +214,7 @@ export const CbctMprImplantStudioModal: React.FC<
 
 	const renderViewportOverlaysWithStl = (viewport: Parameters<typeof ctrl.renderViewportOverlays>[0]) => {
 		const baseOverlay = ctrl.renderViewportOverlays(viewport);
-		if (!stlOverlay || !state.volume) return baseOverlay;
+		if (!stlOverlay || !showStlContours || !state.volume) return baseOverlay;
 		if (viewport !== "axial" && viewport !== "coronal" && viewport !== "sagittal") {
 			return baseOverlay;
 		}
@@ -241,6 +259,51 @@ export const CbctMprImplantStudioModal: React.FC<
 			</>
 		);
 	};
+
+	const hydratedScopeRef = useRef<string | null>(null);
+	const prevMeasurementScopeRef = useRef<string>(`${patientId ?? ""}|${study?.id ?? ""}`);
+	useEffect(() => {
+		const studyId = study?.id ?? "";
+		const scopeKey = `${patientId ?? ""}|${studyId}`;
+		if (prevMeasurementScopeRef.current !== scopeKey) {
+			prevMeasurementScopeRef.current = scopeKey;
+			hydratedScopeRef.current = null;
+			state.setRulers([]);
+			state.setAngles([]);
+			state.setProbeMarkers([]);
+			state.setRoiCircles([]);
+			state.setPolylines([]);
+			state.setLesionResult(null);
+			state.setSelectedMeasurement(null);
+			setEmbedded2DStudy(null);
+		}
+		if (!isOpen || !studyId || !isPersistableUuid(studyId)) return;
+		if (hydratedScopeRef.current === scopeKey) return;
+		hydratedScopeRef.current = scopeKey;
+		const controller = new AbortController();
+		void loadCbctSessionMeasurements(studyId, controller.signal).then((snapshot) => {
+			if (!snapshot || controller.signal.aborted) return;
+			if (snapshot.rulers.length > 0) state.setRulers(snapshot.rulers);
+			if (snapshot.angles.length > 0) state.setAngles(snapshot.angles);
+			if (snapshot.probeMarkers.length > 0) state.setProbeMarkers(snapshot.probeMarkers);
+			if (snapshot.roiCircles.length > 0) state.setRoiCircles(snapshot.roiCircles);
+			if (snapshot.polylines.length > 0) state.setPolylines(snapshot.polylines);
+		});
+		return () => {
+			controller.abort();
+		};
+	}, [
+		isOpen,
+		patientId,
+		study?.id,
+		state.setRulers,
+		state.setAngles,
+		state.setProbeMarkers,
+		state.setRoiCircles,
+		state.setPolylines,
+		state.setLesionResult,
+		state.setSelectedMeasurement,
+	]);
 
 	if (!isOpen) return null;
 
@@ -288,6 +351,109 @@ export const CbctMprImplantStudioModal: React.FC<
 		onRunPositionCritic: () => { state.runImplantPositionCritic(); },
 		onApplyGhostCorrection: () => { state.applyGhostPositionCorrection(); },
 	};
+
+	const measurementEntries = buildCbctMeasurementRegistry({
+		rulers: state.rulers,
+		polylines: state.polylines,
+		angles: state.angles,
+		roiCircles: state.roiCircles,
+		probeMarkers: state.probeMarkers,
+		lesionResult: state.lesionResult,
+		activeCaliper: state.activeCaliper,
+		volume: state.volume,
+	});
+
+	const handleJumpToMeasurement = (anchorMm: { x: number; y: number; z: number }, plane: CbctMeasurementPlane | null) => {
+		state.setCrosshairMm(anchorMm);
+		if (plane === "axial" || plane === "coronal" || plane === "sagittal" || plane === "panoramic") {
+			state.setActiveViewport(plane);
+		}
+	};
+
+	const handleToggleMeasurementVisibility = (kind: CbctMeasurementKind, sourceId: string) => {
+		if (kind === "ruler") {
+			state.setRulers((prev) => prev.map((r) => (r.id === sourceId ? { ...r, isVisible: r.isVisible === false } : r)));
+		} else if (kind === "angle") {
+			state.setAngles((prev) => prev.map((a) => (a.id === sourceId ? { ...a, isVisible: a.isVisible === false } : a)));
+		} else if (kind === "probe_hu") {
+			state.setProbeMarkers((prev) => prev.map((pm) => (pm.id === sourceId ? { ...pm, isVisible: pm.isVisible === false } : pm)));
+		} else if (kind === "roi_circle") {
+			state.setRoiCircles((prev) => prev.map((roi) => (roi.id === sourceId ? { ...roi, isVisible: roi.isVisible === false } : roi)));
+		} else if (kind === "polyline") {
+			state.setPolylines((prev) => prev.map((pl) => (pl.id === sourceId ? { ...pl, isVisible: pl.isVisible === false } : pl)));
+		}
+	};
+
+	const handleChangeMeasurementToothFdi = (kind: CbctMeasurementKind, sourceId: string, fdiTooth: string | null) => {
+		if (kind === "ruler") {
+			state.setRulers((prev) => prev.map((r) => (r.id === sourceId ? { ...r, fdiTooth } : r)));
+		} else if (kind === "angle") {
+			state.setAngles((prev) => prev.map((a) => (a.id === sourceId ? { ...a, fdiTooth } : a)));
+		} else if (kind === "probe_hu") {
+			state.setProbeMarkers((prev) => prev.map((pm) => (pm.id === sourceId ? { ...pm, fdiTooth } : pm)));
+		} else if (kind === "roi_circle") {
+			state.setRoiCircles((prev) => prev.map((roi) => (roi.id === sourceId ? { ...roi, fdiTooth } : roi)));
+		} else if (kind === "polyline") {
+			state.setPolylines((prev) => prev.map((pl) => (pl.id === sourceId ? { ...pl, fdiTooth } : pl)));
+		}
+	};
+
+	const handleDeleteMeasurement = (kind: CbctMeasurementKind, sourceId: string) => {
+		if (kind === "ruler") {
+			state.setRulers((prev) => prev.filter((r) => r.id !== sourceId));
+		} else if (kind === "angle") {
+			state.setAngles((prev) => prev.filter((a) => a.id !== sourceId));
+		} else if (kind === "probe_hu") {
+			state.setProbeMarkers((prev) => prev.filter((pm) => pm.id !== sourceId));
+		} else if (kind === "roi_circle") {
+			state.setRoiCircles((prev) => prev.filter((roi) => roi.id !== sourceId));
+		} else if (kind === "polyline") {
+			state.setPolylines((prev) => prev.filter((pl) => pl.id !== sourceId));
+		} else if (kind === "lesion_volume") {
+			state.setLesionResult(null);
+		}
+		if (state.selectedMeasurement?.id === sourceId) {
+			state.setSelectedMeasurement(null);
+		}
+	};
+
+	const handleSaveMeasurementsToEmr = () => {
+		ctrl.handleExportToEmr();
+		const studyId = study?.id;
+		if (studyId && patientId && isPersistableUuid(studyId) && isPersistableUuid(patientId)) {
+			void saveCbctSessionMeasurements({
+				studyId,
+				patientId,
+				activePreset: state.activePreset,
+				activeTool: state.activeTool,
+				windowWidth: state.activeWindowWidth,
+				windowLevel: state.activeWindowLevel,
+				inverted: state.invertColors,
+				slabThicknessMm: state.slabThicknessMm,
+				activeViewport: state.activeViewport,
+				measurements: {
+					rulers: state.rulers,
+					angles: state.angles,
+					probeMarkers: state.probeMarkers,
+					roiCircles: state.roiCircles,
+					polylines: state.polylines,
+				},
+			}).then((res) => {
+				if (!res.ok) {
+					showToast(res.reasonRu, "warning");
+				}
+			});
+		}
+	};
+
+	const currentMeasurementPlane: CbctMeasurementPlane | null =
+		state.activeViewport === "axial" ||
+		state.activeViewport === "coronal" ||
+		state.activeViewport === "sagittal" ||
+		state.activeViewport === "panoramic" ||
+		state.activeViewport === "cross_section"
+			? state.activeViewport
+			: null;
 
 	const modalContent = (
 		<div
@@ -382,6 +548,17 @@ export const CbctMprImplantStudioModal: React.FC<
 					onSelectClinicalPreset={ctrl.handleSelectClinicalPreset}
 					onCopySnapshotToClipboard={ctrl.clipboardSnapshot.copySnapshotToClipboard}
 					onOpenComparisonSplit={() => state.setIsComparisonSplitOpen(true)}
+					activeInspectorTab={
+						state.inspectorSection === "measurements" ||
+						state.inspectorSection === "links" ||
+						state.inspectorSection === "data"
+							? state.inspectorSection
+							: undefined
+					}
+					onChangeInspectorTab={(tab) => {
+						state.setInspectorSection(tab);
+						if (!state.isSidebarOpen) state.setIsSidebarOpen(true);
+					}}
 				/>
 
 				<main className="flex-1 flex min-h-0 w-full overflow-hidden relative">
@@ -577,6 +754,15 @@ export const CbctMprImplantStudioModal: React.FC<
 						onOpenCephalometry={(payload) => setCephLaunchPayload(payload)}
 					/>
 
+					{embedded2DStudy && studioMode !== "trg" && (
+						<CbctEmbedded2DComparePane
+							key={embedded2DStudy.id}
+							study={embedded2DStudy}
+							onClose={() => setEmbedded2DStudy(null)}
+							className="w-[340px] xl:w-[400px] shrink-0 border-l border-[var(--line)] hidden md:flex"
+						/>
+					)}
+
 					{studioMode !== "trg" && (
 					<CbctRightSidebar
 						isSidebarOpen={state.isSidebarOpen}
@@ -641,7 +827,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						interpolatedNerve3DCount={state.interpolatedNerve3D.length}
 						implantAxisProControls={implantAxisProControls}
 						activeCaliper={state.activeCaliper}
-						handleExportToEmr={ctrl.handleExportToEmr}
+						handleExportToEmr={state.inspectorSection === "measurements" ? handleSaveMeasurementsToEmr : ctrl.handleExportToEmr}
 						handleExportPdfReport={() => { void ctrl.handleExportPdfReport(); }}
 						handleExportToPlan={ctrl.handleExportToPlan}
 						handleExportToSchedule={ctrl.handleExportToSchedule}
@@ -655,6 +841,79 @@ export const CbctMprImplantStudioModal: React.FC<
 						crosshairMm={state.crosshairMm}
 						onChangeCrosshairMm={state.setCrosshairMm}
 						onStlOverlayReady={setStlOverlay}
+						inspectorSection={state.inspectorSection}
+						onChangeInspectorSection={state.setInspectorSection}
+						measurementEntries={measurementEntries}
+						currentMeasurementPlane={currentMeasurementPlane}
+						selectedMeasurementId={state.selectedMeasurement?.id ?? null}
+						lesionResult={state.lesionResult}
+						onChangeLesionResult={state.setLesionResult}
+						onJumpToMeasurement={handleJumpToMeasurement}
+						onToggleMeasurementVisibility={handleToggleMeasurementVisibility}
+						onChangeMeasurementToothFdi={handleChangeMeasurementToothFdi}
+						onDeleteMeasurement={handleDeleteMeasurement}
+						linksPanelSlot={
+							<CbctLinksPanel
+								patientId={patientId ?? null}
+								currentStudyId={study?.id ?? null}
+								activeToothFdi={state.activeCrossSection?.nearestToothFdi ?? null}
+								volume={state.volume}
+								defaultJaw={state.jawType}
+								showContoursOnMpr={showStlContours}
+								onToggleContoursOnMpr={() => setShowStlContours((prev) => !prev)}
+								onStlRegistered={(_summary, overlay) => {
+									setStlOverlay(overlay);
+									setShowStlContours(true);
+								}}
+								onOpen2DSideBySide={(targetStudy) => setEmbedded2DStudy(targetStudy)}
+								onOpenComparisonSplit={() => state.setIsComparisonSplitOpen(true)}
+								virtualImplantCount={state.plannedImplants.length}
+								hasNerveTrace={state.interpolatedNerve3D.length > 0}
+								measurementsCount={measurementEntries.length}
+								onOpenTreatmentPlan={ctrl.handleExportToPlan}
+								onOpenEmrDiary={ctrl.handleExportToEmr}
+							/>
+						}
+						dataPanelSlot={
+							<CbctDataPanel
+								volume={state.volume}
+								studyDateIso={
+									study && "studyDate" in study && typeof study.studyDate === "string"
+										? study.studyDate
+										: study && "createdAt" in study && typeof study.createdAt === "string"
+											? study.createdAt
+											: null
+								}
+								patientId={patientId ?? null}
+								patientFullName={state.patientDisplayName}
+								onImportFolder={() => ctrl.dicomLoader.folderInputRef.current?.click()}
+								onImportZip={() => ctrl.dicomLoader.zipInputRef.current?.click()}
+								onExportSnapshot={() => {
+									void ctrl.clipboardSnapshot.copySnapshotToClipboard();
+								}}
+								onExportProtocolA4={() => {
+									void ctrl.handleExportPdfReport();
+								}}
+								onExportBoneMesh={() => {
+									const res = runBoneStlExport(state.volume, study?.id);
+									if (!res.ok) {
+										showToast(res.messageRu, "warning");
+										return;
+									}
+									triggerBinaryDownload(res.buffer, res.filename, "model/stl");
+									showToast(res.summaryRu, "success");
+								}}
+								onExportNifti={() => {
+									const res = runNiftiVolumeExport(state.volume, study?.id);
+									if (!res.ok) {
+										showToast(res.messageRu, "warning");
+										return;
+									}
+									triggerBinaryDownload(res.buffer, res.filename, "application/octet-stream");
+									showToast(res.summaryRu, "success");
+								}}
+							/>
+						}
 					/>
 					)}
 				</main>

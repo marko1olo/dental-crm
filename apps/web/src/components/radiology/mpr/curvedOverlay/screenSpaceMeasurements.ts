@@ -23,7 +23,7 @@ export function drawScreenSpaceMeasurements(
 	draggingHandle?: { id: string; handleIndex: number } | null,
 ): void {
 	for (const r of rulers) {
-		if (r.plane !== plane) continue;
+		if (r.plane !== plane || r.isVisible === false) continue;
 		const h = hoveredHandle?.id === r.id ? hoveredHandle.handleIndex : draggingHandle?.id === r.id ? draggingHandle.handleIndex : null;
 		drawCbctMeasurementRuler(ctx, toScreen(r.startMm), toScreen(r.endMm), r.distanceMm, selectedId === r.id, h, invertColors);
 	}
@@ -32,7 +32,7 @@ export function drawScreenSpaceMeasurements(
 		drawCbctMeasurementRuler(ctx, toScreen(activeRuler.startMm), toScreen(activeRuler.currentMm), dist, true, null, invertColors);
 	}
 	for (const a of angles) {
-		if (a.plane !== plane) continue;
+		if (a.plane !== plane || a.isVisible === false) continue;
 		const h = hoveredHandle?.id === a.id ? hoveredHandle.handleIndex : draggingHandle?.id === a.id ? draggingHandle.handleIndex : null;
 		drawCbctAngleMeasurement(ctx, toScreen(a.startMm), toScreen(a.vertexMm), toScreen(a.endMm), a.angleDeg, selectedId === a.id, h);
 	}

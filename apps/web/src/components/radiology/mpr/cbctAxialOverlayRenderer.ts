@@ -360,7 +360,7 @@ export function drawAxialMprOverlay(
 
 
 	for (const r of rulers) {
-		if (r.plane === "axial") {
+		if (r.plane === "axial" && r.isVisible !== false) {
 			const p1 = slicePxToScreenPx(
 				worldMmToSlicePx(r.startMm, "axial", volume),
 				transform,
@@ -405,7 +405,7 @@ export function drawAxialMprOverlay(
 	}
 
 	for (const a of angles) {
-		if (a.plane === "axial") {
+		if (a.plane === "axial" && a.isVisible !== false) {
 			const p1 = slicePxToScreenPx(
 				worldMmToSlicePx(a.startMm, "axial", volume),
 				transform,
@@ -457,7 +457,7 @@ export function drawAxialMprOverlay(
 	}
 
 	for (const pm of probeMarkers) {
-		if (pm.plane === "axial") {
+		if (pm.plane === "axial" && pm.isVisible !== false) {
 			const p = slicePxToScreenPx(
 				worldMmToSlicePx(pm.worldMm, "axial", volume),
 				transform,

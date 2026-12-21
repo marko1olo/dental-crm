@@ -87,7 +87,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 	isMaximized = false,
 	onToggleMaximize,
 }) => {
-	const activePresetSpec = getVolume3DPreset(activePreset);
+	const activePresetSpec = getVolume3DPreset(activePreset === "airway" ? "skull" : activePreset);
 
 	return (
 		<div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-auto z-20 gap-1.5 min-w-0">
@@ -128,7 +128,7 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							className="absolute left-0 top-full mt-1 z-40 bg-[var(--paper-strong)] backdrop-blur-md p-1.5 rounded-lg border border-[var(--line)] shadow-xl flex flex-col gap-1 min-w-[150px]"
 							data-testid="cbct-volume-3d-presets-menu"
 						>
-							{ALL_CBCT_VOLUME_3D_PRESETS.map((p) => {
+							{ALL_CBCT_VOLUME_3D_PRESETS.filter((p) => p.id !== "airway").map((p) => {
 								const isSelected = p.id === activePreset;
 								return (
 									<DenteButton
@@ -164,7 +164,6 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						[
 							{ id: "skull" as const, label: "Кость и зубы" },
 							{ id: "transparent_skull" as const, label: "Прозрачная кость" },
-							{ id: "airway" as const, label: "Дыхательные" },
 							{ id: "mip" as const, label: "MIP" },
 						] as const
 					).map((vp) => {

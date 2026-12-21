@@ -45,6 +45,9 @@ export interface CbctAngleMeasurement {
 	readonly vertexMm: Point3D;
 	readonly endMm: Point3D;
 	readonly angleDeg: number;
+	readonly fdiTooth?: string | null | undefined;
+	readonly label?: string | undefined;
+	readonly isVisible?: boolean | undefined;
 }
 
 export interface MeasurementHandleHit {
@@ -71,6 +74,7 @@ export interface CbctMeasurementRuler {
 	readonly distanceMm: number;
 	readonly fdiTooth?: string | null | undefined;
 	readonly label?: string | undefined;
+	readonly isVisible?: boolean | undefined;
 }
 
 export interface CbctProbeMarker {
@@ -80,6 +84,9 @@ export interface CbctProbeMarker {
 	readonly hu: number;
 	readonly tissueName: string;
 	readonly mischClass?: string | undefined;
+	readonly fdiTooth?: string | null | undefined;
+	readonly label?: string | undefined;
+	readonly isVisible?: boolean | undefined;
 }
 
 export interface RulerHtmlOverlayData {

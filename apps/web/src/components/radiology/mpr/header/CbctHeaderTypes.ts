@@ -4,7 +4,7 @@
 
 import type React from "react";
 import type { CbctViewportType, CbctVoxelVolume, Point3D, SlabProjectionMode } from "../../cbctMprMath";
-import type { StudioMode, ViewLayoutMode } from "../cbctStudioTypes";
+import type { CbctInspectorTab, StudioMode, ViewLayoutMode } from "../cbctStudioTypes";
 
 export interface CbctHeaderBarProps {
 	readonly modalId: string;
@@ -69,6 +69,8 @@ export interface CbctHeaderBarProps {
 	readonly onSelectClinicalPreset?: ((presetId: string) => void) | undefined;
 	readonly onCopySnapshotToClipboard?: (() => void) | undefined;
 	readonly onOpenComparisonSplit?: (() => void) | undefined;
+	readonly activeInspectorTab?: CbctInspectorTab | undefined;
+	readonly onChangeInspectorTab?: ((tab: CbctInspectorTab) => void) | undefined;
 	readonly onOpenPopoutWindow?: (() => void) | undefined;
 	readonly isStandaloneWindow?: boolean | undefined;
 	readonly studyId?: string | undefined;

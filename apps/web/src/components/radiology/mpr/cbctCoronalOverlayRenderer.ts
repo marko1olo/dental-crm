@@ -302,7 +302,7 @@ export function drawCoronalMprOverlay(
 	}
 
 	for (const r of rulers) {
-		if (r.plane === "coronal") {
+		if (r.plane === "coronal" && r.isVisible !== false) {
 			const p1 = slicePxToScreenPx(
 				worldMmToSlicePx(r.startMm, "coronal", volume),
 				transform,
@@ -347,7 +347,7 @@ export function drawCoronalMprOverlay(
 	}
 
 	for (const a of angles) {
-		if (a.plane === "coronal") {
+		if (a.plane === "coronal" && a.isVisible !== false) {
 			const p1 = slicePxToScreenPx(
 				worldMmToSlicePx(a.startMm, "coronal", volume),
 				transform,
@@ -372,7 +372,7 @@ export function drawCoronalMprOverlay(
 	}
 
 	for (const pm of probeMarkers) {
-		if (pm.plane === "coronal") {
+		if (pm.plane === "coronal" && pm.isVisible !== false) {
 			const p = slicePxToScreenPx(
 				worldMmToSlicePx(pm.worldMm, "coronal", volume),
 				transform,

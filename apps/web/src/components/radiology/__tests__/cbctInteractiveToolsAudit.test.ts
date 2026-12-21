@@ -555,7 +555,7 @@ describe("CBCT Interactive Tools Audit (Red Team Inquisitor Verification)", () =
 		});
 
 		it("classifies anatomical tissues accurately across the full Hounsfield scale", () => {
-			assert.equal(getTissueNameFromHU(-1000), "Воздух / Синус / Дыхательные пути");
+			assert.equal(getTissueNameFromHU(-1000), "Воздух / Синус");
 			assert.equal(getTissueNameFromHU(-200), "Жировая клетчатка / Экссудат");
 			assert.equal(getTissueNameFromHU(50), "Мягкие ткани / Слизистая / Хрящ");
 			assert.equal(getTissueNameFromHU(200), "Мягкая губчатая кость (D4)");

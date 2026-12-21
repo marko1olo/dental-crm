@@ -4,9 +4,12 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { CbctVoxelVolume } from "../../cbctMprMath";
 import {
-	CbctAirwayVolumeCard,
-	evaluateAirwayAnalysisForVolume,
-} from "../CbctAirwayVolumeCard";
+	buildCbctMeasurementRegistry,
+	cbctMeasurementsToViewerAnnotations,
+	filterCbctMeasurements,
+	viewerAnnotationsToCbctMeasurements,
+} from "../measurements/cbctMeasurementRegistryAdapter";
+import { CbctMeasurementsPanel } from "../measurements/CbctMeasurementsPanel";
 import {
 	hasAlternateCbctVolumeFile,
 	loadAlternateCbctVolumeFromFiles,
@@ -77,67 +80,112 @@ function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
 }
 
 describe("Remaining Oraxis atoms live UI wiring", () => {
-	it("1. CbctAirwayVolumeCard renders collapsed by default (0px noise) and never diagnoses OSA", () => {
+	it("1. CbctMeasurementsPanel renders honest empty state without 043/у, dev jargon, or disabled CTA", () => {
 		const html = renderToStaticMarkup(
-			React.createElement(CbctAirwayVolumeCard, { volume: null, patientId: "p-1" }),
+			React.createElement(CbctMeasurementsPanel, {
+				entries: [],
+				volume: null,
+				patientId: "p-1",
+			}),
 		);
-		assert.ok(html.includes('data-testid="cbct-airway-volume-card"'));
-		assert.equal(/<details[^>]*\sopen(=|\s|>)/i.test(html), false, "card must start collapsed");
-		assert.ok(html.includes("Дыхательные пути"));
-		assert.equal(/СОАС|апноэ/i.test(html), false);
+		assert.ok(html.includes('data-testid="cbct-measurements-panel"'));
+		assert.ok(html.includes('data-testid="cbct-measurements-empty-state"'));
+		assert.ok(html.includes("Пока нет замеров. Выберите линейку, угол или плотность кости слева."));
+		assert.ok(html.includes("Сохранить в карту"));
+		assert.ok(html.includes("Протокол А4"));
+		assert.equal(/043\/у|804н|СОАС|апноэ|Дыхательные пути/i.test(html), false);
 		assert.equal(/disabled(=|\s|>)/i.test(html), false, "Mandate 8e: never disable CTA");
 	});
 
-	it("2. evaluateAirwayAnalysisForVolume refuses honestly on null volume and small FOV", () => {
-		const missing = evaluateAirwayAnalysisForVolume(null);
-		assert.equal(missing.ok, false);
-		if (!missing.ok) {
-			assert.equal(missing.code, "NO_VOLUME");
-			assert.ok(missing.reasonRu.includes("не загружен"));
-		}
+	it("2. buildCbctMeasurementRegistry aggregates rulers, angles, probes, and circular ROI with real HU stats", () => {
+		const vol = makeVolume({ id: "roi-vol", width: 20, height: 20, depth: 20, spacing: 0.5, fillHu: 950 });
+		const entries = buildCbctMeasurementRegistry({
+			volume: vol,
+			rulers: [
+				{
+					id: "r-1",
+					plane: "axial",
+					startMm: { x: 1, y: 2, z: 12.4 },
+					endMm: { x: 9, y: 2, z: 12.4 },
+					distanceMm: 8.0,
+					fdiTooth: "36",
+				},
+			],
+			angles: [
+				{
+					id: "a-1",
+					plane: "coronal",
+					startMm: { x: 0, y: 5, z: 0 },
+					vertexMm: { x: 0, y: 5, z: 4 },
+					endMm: { x: 4, y: 5, z: 4 },
+					angleDeg: 90,
+				},
+			],
+			roiCircles: [
+				{
+					id: "roi-1",
+					plane: "axial",
+					centerMm: { x: 5, y: 5, z: 5 },
+					radiusMm: 2.0,
+					fdiTooth: "36",
+				},
+			],
+			probeMarkers: [
+				{
+					id: "p-1",
+					plane: "sagittal",
+					worldMm: { x: 3.2, y: 4, z: 5 },
+					hu: 600,
+					tissueName: "Пористая кость D3",
+				},
+			],
+		});
 
-		// Small dental FOV 40x40x40 mm < airwayMinHeightMm (65) / airwayMinDepthMm (55)
-		const smallFovVol = makeVolume({ width: 40, height: 40, depth: 40, spacing: 1.0 });
-		const smallRes = evaluateAirwayAnalysisForVolume(smallFovVol);
-		assert.equal(smallRes.ok, false);
-		if (!smallRes.ok) {
-			assert.equal(smallRes.code, "SMALL_FOV");
-			assert.ok(smallRes.reasonRu.includes("65"));
-			assert.ok(smallRes.reasonRu.includes("55"));
-		}
+		assert.equal(entries.length, 4);
+		assert.equal(entries[0]?.locationLabelRu, "Аксиальный · +12,4 мм");
+		assert.equal(entries[0]?.primaryValueLabel, "8,0 мм");
+		assert.equal(entries[1]?.primaryValueLabel, "90,0°");
+		assert.equal(entries[2]?.primaryValueLabel, "950 HU");
+		assert.ok(entries[2]?.secondaryMetaLabel.includes("D2"));
+		assert.equal(entries[3]?.primaryValueLabel, "600 HU");
+
+		const byPlane = filterCbctMeasurements(entries, "current_plane", { currentPlane: "axial" });
+		assert.equal(byPlane.length, 2);
+		const byTooth = filterCbctMeasurements(entries, "by_tooth", { activeToothFdi: "36" });
+		assert.equal(byTooth.length, 2);
 	});
 
-	it("3. evaluateAirwayAnalysisForVolume computes real volume and min area on large FOV cylinder", () => {
-		const w = 60;
-		const h = 60;
-		const d = 70;
-		const vol = makeVolume({ width: w, height: h, depth: d, spacing: 1.0, fillHu: 50 });
-		const data = vol.data;
-		assert.ok(data);
-		const cx = 30;
-		const cy = 30;
-		for (let z = 0; z < d; z++) {
-			const r = z === 25 ? 4 : 7;
-			for (let y = 0; y < h; y++) {
-				for (let x = 0; x < w; x++) {
-					const dist = Math.hypot(x - cx, y - cy);
-					if (dist <= r) {
-						data[z * w * h + y * w + x] = -950;
-					} else if (dist > 26) {
-						data[z * w * h + y * w + x] = -1000;
-					}
-				}
-			}
-		}
+	it("3. 3D measurement viewer-session annotations round-trip z, plane, label, fdiTooth, and isVisible", () => {
+		const annotations = cbctMeasurementsToViewerAnnotations({
+			rulers: [
+				{
+					id: "r-hidden",
+					plane: "sagittal",
+					startMm: { x: 1.5, y: 2, z: 10.2 },
+					endMm: { x: 1.5, y: 8, z: 10.2 },
+					distanceMm: 6.0,
+					fdiTooth: "46",
+					label: "Высота гребня",
+					isVisible: false,
+				},
+			],
+			nowIso: "2026-12-21T10:00:00.000Z",
+		});
 
-		const res = evaluateAirwayAnalysisForVolume(vol);
-		assert.equal(res.ok, true);
-		if (!res.ok) return;
-		assert.ok(res.analysis.totalVolumeCm3 > 5);
-		assert.equal(res.analysis.minAreaSliceZ, 25);
-		assert.ok(res.analysis.minAreaMm2 > 35 && res.analysis.minAreaMm2 < 70);
-		assert.equal(res.analysis.touchesBoundary, false);
-		assert.equal(/СОАС|апноэ/i.test(res.analysis.clinicalSummary), false);
+		assert.equal(annotations.length, 1);
+		assert.equal(annotations[0]?.points[0]?.z, 10.2);
+		assert.equal(annotations[0]?.points[0]?.plane, "sagittal");
+		assert.equal(annotations[0]?.isVisible, false);
+		assert.equal(annotations[0]?.toothCode, "46");
+		assert.equal(annotations[0]?.label, "Высота гребня");
+
+		const restored = viewerAnnotationsToCbctMeasurements(annotations);
+		assert.equal(restored.rulers.length, 1);
+		assert.equal(restored.rulers[0]?.plane, "sagittal");
+		assert.equal(restored.rulers[0]?.startMm.z, 10.2);
+		assert.equal(restored.rulers[0]?.isVisible, false);
+		assert.equal(restored.rulers[0]?.fdiTooth, "46");
+		assert.equal(restored.rulers[0]?.label, "Высота гребня");
 	});
 
 	it("4. loadAlternateCbctVolumeFromFiles loads .nii, .nrrd, .mha, and paired .mhd+.raw", async () => {

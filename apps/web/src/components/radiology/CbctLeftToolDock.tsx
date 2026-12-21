@@ -27,7 +27,6 @@ const QUICK_WL_PRESET_IDS = [
 	"bone",
 	"teeth",
 	"soft",
-	"airway",
 	"metal",
 	"sinus",
 	"endo",

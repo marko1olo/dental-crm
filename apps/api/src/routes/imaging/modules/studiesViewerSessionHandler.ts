@@ -76,14 +76,24 @@ export async function putViewerSessionHandler({ tx, principal, organizationId: o
 	const session = await saveImagingViewerSession(orgId, id, input, tx);
 
 	if (Array.isArray(input.annotations) && input.annotations.length > 0 && study.patientId) {
-		const measurementAnnotations = input.annotations.map((a) => ({
-			id: a.id,
-			toothCode: a.toothCode ?? study.toothCode ?? null,
-			annotationType: a.type ?? "distance",
-			coordinates: { points: a.points },
-			measurements: a.measurementValue != null ? { value: a.measurementValue, unit: a.unit } : null,
-			notes: a.note ?? a.label ?? null,
-		}));
+		const measurementAnnotations = input.annotations.map((a) => {
+			const measRecord: Record<string, unknown> = {};
+			if (a.measurementValue != null) {
+				measRecord.value = a.measurementValue;
+				measRecord.unit = a.unit;
+			}
+			if (a.isVisible !== undefined) {
+				measRecord.isVisible = a.isVisible;
+			}
+			return {
+				id: a.id,
+				toothCode: a.toothCode ?? study.toothCode ?? null,
+				annotationType: a.type ?? "distance",
+				coordinates: { points: a.points },
+				measurements: Object.keys(measRecord).length > 0 ? measRecord : null,
+				notes: a.note ?? a.label ?? null,
+			};
+		});
 		await saveImagingMeasurementsForStudy(orgId, id, study.patientId, measurementAnnotations, tx);
 	}
 

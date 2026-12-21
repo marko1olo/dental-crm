@@ -163,7 +163,7 @@ export const CBCT_HOTKEY_DEFINITIONS: readonly CbctHotkeyItem[] = [
 	{
 		keyLabel: "5",
 		actionLabel: "Пресет: Пазухи",
-		descriptionRu: "Переключение пресета HU: Верхнечелюстные синусы и ЛОР (Airways / Sinus)",
+		descriptionRu: "Переключение пресета HU: Верхнечелюстные синусы (пазухи)",
 		category: "presets_modes",
 	},
 	{

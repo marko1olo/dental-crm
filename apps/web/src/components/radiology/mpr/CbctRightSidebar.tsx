@@ -5,14 +5,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Plus, Printer, X } from "lucide-react";
 import type { MultiImplantFixtureInput, PlannedImplant3D } from "@dental/shared/radiology";
-import type { CbctRightSidebarProps } from "./sidebar/CbctSidebarTypes";
+import type { CbctInspectorSection, CbctRightSidebarProps } from "./sidebar/CbctSidebarTypes";
 import { CbctSidebarRidgeCaliperPanel } from "./sidebar/CbctSidebarRidgeCaliperPanel";
 import { CbctSidebarImplantSafetyPanel } from "./sidebar/CbctSidebarImplantSafetyPanel";
 import { CbctInitialScoutPanel } from "./sidebar/CbctInitialScoutPanel";
 import { CbctV33dDigitalLabPanel } from "./modules/v33d/CbctV33dDigitalLabPanel";
 import { CbctV33dEndoSubpanel } from "./modules/v33d/CbctV33dSinusEndoSubpanel";
 import { CbctLesionVolumeCard } from "./CbctLesionVolumeCard";
-import { CbctAirwayVolumeCard } from "./CbctAirwayVolumeCard";
+import type { LesionSegmentationResult } from "./cbctLesionVolume3D";
+import { CbctMeasurementsPanel } from "./measurements/CbctMeasurementsPanel";
 import { evaluateCbctVoxelSpacing } from "./cbctFovAwareness";
 import { CbctNerveSidebarSection } from "./CbctNerveSidebarSection";
 import { traceMandibularCanalAutoPath } from "./cbctNerveAutoPath";
@@ -21,10 +22,10 @@ import { ImplantPoseControls } from "./workspaces/modules/implant/ImplantPoseCon
 import { IMPLANT_BRANDS } from "./workspaces/modules/implant/implantWorkspaceTypes";
 import { auditSurgicalSleeveCollisions } from "../implantCorticalAndSleeveEngine";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
-import { DenteButton, DenteSelect } from "../../ui";
+import { DenteButton, DenteSegmented, DenteSelect } from "../../ui";
 import "./sidebar/cbctSidebarMobileSheet.css";
 
-export type { CbctRightSidebarProps } from "./sidebar/CbctSidebarTypes";
+export type { CbctInspectorSection, CbctRightSidebarProps } from "./sidebar/CbctSidebarTypes";
 
 const FDI_ALL_TEETH = [
 	18, 17, 16, 15, 14, 13, 12, 11,
@@ -41,6 +42,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		typeof window !== "undefined" ? window.innerWidth < 768 : false,
 	);
 	const [isLabAccordionOpen, setIsLabAccordionOpen] = useState<boolean>(false);
+	const [internalSection, setInternalSection] = useState<CbctInspectorSection>("plan");
+	const [internalLesionResult, setInternalLesionResult] = useState<LesionSegmentationResult | null>(null);
 	const [nerveAutoTraceNoticeRu, setNerveAutoTraceNoticeRu] = useState<string | null>(null);
 	const nerveTraceAbortRef = useRef<AbortController | null>(null);
 
@@ -103,7 +106,38 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		handleExportPdfReport,
 		handleExportToPlan,
 		handleExportToFinance,
+		inspectorSection: controlledSection,
+		onChangeInspectorSection,
+		measurementEntries = [],
+		currentMeasurementPlane,
+		selectedMeasurementId,
+		lesionResult: controlledLesionResult,
+		onChangeLesionResult,
+		onJumpToMeasurement,
+		onToggleMeasurementVisibility,
+		onChangeMeasurementToothFdi,
+		onDeleteMeasurement,
+		linksPanelSlot,
+		dataPanelSlot,
 	} = props;
+
+	const activeSection: CbctInspectorSection = controlledSection ?? internalSection;
+	const handleSectionChange = useCallback(
+		(next: CbctInspectorSection) => {
+			if (onChangeInspectorSection) onChangeInspectorSection(next);
+			if (controlledSection === undefined) setInternalSection(next);
+		},
+		[controlledSection, onChangeInspectorSection],
+	);
+
+	const effectiveLesionResult = onChangeLesionResult ? (controlledLesionResult ?? null) : internalLesionResult;
+	const handleLesionResultChange = useCallback(
+		(next: LesionSegmentationResult | null) => {
+			if (onChangeLesionResult) onChangeLesionResult(next);
+			else setInternalLesionResult(next);
+		},
+		[onChangeLesionResult],
+	);
 
 	const crosshairBridgeKey = volume?.id ?? studyId ?? null;
 	useEffect(() => {
@@ -114,15 +148,22 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 	}, [crosshairBridgeKey, crosshairMm]);
 
 	const activeVolumeKey = volume?.id ?? "";
+	const prevSidebarScopeRef = useRef<string>(`${patientId ?? ""}|${studyId ?? ""}|${activeVolumeKey}`);
 	useEffect(() => {
 		setNerveAutoTraceNoticeRu(null);
+		const nextScope = `${patientId ?? ""}|${studyId ?? ""}|${activeVolumeKey}`;
+		if (prevSidebarScopeRef.current !== nextScope) {
+			prevSidebarScopeRef.current = nextScope;
+			setInternalLesionResult(null);
+			if (onChangeLesionResult) onChangeLesionResult(null);
+		}
 		return () => {
 			if (nerveTraceAbortRef.current && !nerveTraceAbortRef.current.signal.aborted) {
 				nerveTraceAbortRef.current.abort();
 			}
 			nerveTraceAbortRef.current = null;
 		};
-	}, [patientId, activeVolumeKey]);
+	}, [patientId, studyId, activeVolumeKey, onChangeLesionResult]);
 
 	const handleAutoTraceNerveCanal = useCallback(() => {
 		if (!volume || !volume.data || volume.isDisposed) {
@@ -302,13 +343,16 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 	const isEndoMode = studioMode === "endo";
 	const hasMeasuredNerve = interpolatedNerve3DCount >= 2 && displayNerveClearanceMm !== null;
 	const primaryFinanceAction = handleExportToFinance ?? handleExportToPlan;
-	const primaryDesktopCtaLabel = isEndoMode
+	const isMeasurementsTab = activeSection === "measurements";
+	const isLinksTab = activeSection === "links";
+	const isDataTab = activeSection === "data";
+	const primaryDesktopCtaLabel = isEndoMode || isMeasurementsTab
 		? "Сохранить в карту"
 		: plannedImplants.length >= 2
 			? `Добавить в смету (${plannedImplants.length})`
 			: "Добавить в смету";
 
-	const sidebarBody = isEndoMode ? (
+	const planBody = isEndoMode ? (
 		<div className="flex flex-col gap-2.5" data-testid="cbct-sidebar-endo-body">
 			<CbctV33dEndoSubpanel
 				volume={volume}
@@ -324,10 +368,8 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				volume={volume}
 				crosshairMm={crosshairMm}
 				patientId={patientId}
-			/>
-			<CbctAirwayVolumeCard
-				volume={volume}
-				patientId={patientId}
+				result={effectiveLesionResult}
+				onChangeResult={handleLesionResultChange}
 			/>
 		</div>
 	) : (
@@ -624,11 +666,6 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 						onSelectTooth={handleSelectTooth}
 						isPrimaryAction={false}
 					/>
-
-					<CbctAirwayVolumeCard
-						volume={volume}
-						patientId={patientId}
-					/>
 				</div>
 			</details>
 
@@ -673,15 +710,103 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		</div>
 	);
 
+	const inspectorSwitcher = (
+		<DenteSegmented<CbctInspectorSection>
+			size="sm"
+			fullWidth={true}
+			ariaLabel="Разделы инспектора"
+			value={activeSection}
+			onChange={handleSectionChange}
+			options={[
+				{
+					value: "plan",
+					label: "План",
+					testId: "cbct-inspector-tab-plan",
+				},
+				{
+					value: "measurements",
+					label: "Замеры",
+					...(measurementEntries.length > 0 ? { count: measurementEntries.length } : {}),
+					testId: "cbct-inspector-tab-measurements",
+				},
+				{
+					value: "links",
+					label: "Связи",
+					testId: "cbct-inspector-tab-links",
+				},
+				{
+					value: "data",
+					label: "Данные",
+					testId: "cbct-inspector-tab-data",
+				},
+			]}
+		/>
+	);
+
+	const sidebarBody = (
+		<div className="flex flex-col gap-3" data-testid="cbct-inspector-content">
+			{isMeasurementsTab ? (
+				<CbctMeasurementsPanel
+					entries={measurementEntries}
+					volume={volume}
+					crosshairMm={crosshairMm}
+					patientId={patientId}
+					currentPlane={currentMeasurementPlane}
+					activeToothFdi={syncedToothFdiNum}
+					selectedEntryId={selectedMeasurementId}
+					lesionResult={effectiveLesionResult}
+					onChangeLesionResult={handleLesionResultChange}
+					onJumpToMeasurement={onJumpToMeasurement}
+					onToggleVisibility={onToggleMeasurementVisibility}
+					onChangeToothFdi={onChangeMeasurementToothFdi}
+					onDeleteMeasurement={onDeleteMeasurement}
+					onSaveToEmr={handleExportToEmr}
+					onPrintProtocolA4={handleExportPdfReport}
+					hideFooterActions={true}
+				/>
+			) : isLinksTab ? (
+				linksPanelSlot ?? (
+					<div
+						className="rounded-xl bg-[var(--paper-soft)]/60 px-4 py-6 text-xs text-[var(--ink-muted)] leading-relaxed text-center"
+						data-testid="cbct-inspector-links-empty"
+					>
+						Связанных записей пока нет. Здесь появятся визит, план лечения и наряды, когда они будут привязаны к исследованию.
+					</div>
+				)
+			) : isDataTab ? (
+				dataPanelSlot ?? (
+					<div
+						className="rounded-xl bg-[var(--paper-soft)]/60 px-4 py-6 text-xs text-[var(--ink-muted)] leading-relaxed text-center"
+						data-testid="cbct-inspector-data-empty"
+					>
+						Паспорт исследования пока не загружен. Откройте файл томографии, чтобы увидеть размеры поля и шаг среза.
+					</div>
+				)
+			) : (
+				planBody
+			)}
+		</div>
+	);
+
+	const sidebarTitle = isMeasurementsTab
+		? "Измерения"
+		: isLinksTab
+			? "Связи"
+			: isDataTab
+				? "Данные"
+				: isEndoMode
+					? "Эндодонтия"
+					: "План имплантации";
+
 	if (isMobileViewport) {
 		return (
 			<MobileBottomSheet
 				isOpen={isSidebarOpen}
 				onClose={() => setIsSidebarOpen(false)}
 				title={
-					isEndoMode
-						? (syncedToothFdiNum !== null ? `Эндодонтия · Зуб #${syncedToothFdiNum}` : "Эндодонтия")
-						: "План имплантации"
+					activeSection === "plan" && isEndoMode && syncedToothFdiNum !== null
+						? `Эндодонтия · Зуб #${syncedToothFdiNum}`
+						: sidebarTitle
 				}
 				testId="cbct-mobile-analysis-sheet"
 				footer={
@@ -689,7 +814,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 						type="button"
 						variant="primary"
 						size="md"
-						onClick={isEndoMode ? handleExportToEmr : primaryFinanceAction}
+						onClick={isEndoMode || isMeasurementsTab ? handleExportToEmr : primaryFinanceAction}
 						className="w-full min-h-[48px] bg-[var(--primary)] text-white rounded-xl font-semibold shadow-md"
 						data-testid="cbct-mobile-sheet-sticky-cta"
 					>
@@ -697,6 +822,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 					</DenteButton>
 				}
 			>
+				<div className="mb-3">{inspectorSwitcher}</div>
 				{sidebarBody}
 			</MobileBottomSheet>
 		);
@@ -709,7 +835,7 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 		>
 			<div className="flex items-center justify-between px-3 py-2 border-b border-[var(--line)] shrink-0">
 				<h3 className="text-xs font-semibold text-[var(--ink)]">
-					{isEndoMode ? "Эндодонтия" : "План имплантации"}
+					{sidebarTitle}
 				</h3>
 				<DenteButton
 					type="button"
@@ -723,8 +849,12 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				</DenteButton>
 			</div>
 
+			<div className="px-3 pt-2.5 pb-1 shrink-0">
+				{inspectorSwitcher}
+			</div>
+
 			<div
-				className="flex-1 min-h-0 overflow-y-auto p-2.5 flex flex-col gap-2.5"
+				className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3"
 				data-testid="cbct-right-sidebar-scroll"
 			>
 				{sidebarBody}
@@ -734,7 +864,31 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 				className="px-2.5 py-2.5 border-t border-[var(--line)] bg-[var(--paper-strong)] flex items-center gap-1.5 shrink-0"
 				data-testid="cbct-right-sidebar-footer"
 			>
-				{isEndoMode ? (
+				{isMeasurementsTab ? (
+					<>
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="sm"
+							onClick={handleExportToEmr}
+							className="flex-1 h-9"
+							data-testid="cbct-sidebar-primary-emr-cta"
+						>
+							<span>Сохранить в карту</span>
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={handleExportPdfReport}
+							className="h-9 px-2.5 shrink-0"
+							data-testid="cbct-sidebar-secondary-a4-btn"
+						>
+							<Printer className="w-4 h-4 shrink-0" />
+							<span>Протокол А4</span>
+						</DenteButton>
+					</>
+				) : isEndoMode ? (
 					<>
 						<DenteButton
 							type="button"
