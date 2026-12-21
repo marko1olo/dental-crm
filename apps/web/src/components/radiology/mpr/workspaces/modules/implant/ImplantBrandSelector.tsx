@@ -12,13 +12,14 @@ export interface ImplantBrandSelectorProps {
 export const ImplantBrandSelector: React.FC<ImplantBrandSelectorProps> = ({
 	selectedBrand, onSelectBrand,
 }) => {
-	const matchedBrand = IMPLANT_BRANDS.find((b) => b.key === selectedBrand)?.key ?? IMPLANT_BRANDS[0]?.key ?? "osstem";
+	const matchedBrand = IMPLANT_BRANDS.find((b) => b.key === selectedBrand)?.key ?? "";
 	return (
 		<div className="min-w-0" data-testid="cbct-selected-implant-card">
 			<DenteSelect
 				label="Система"
 				testId="cbct-implant-brand-select"
 				value={matchedBrand}
+				placeholder="Не выбрана"
 				onChange={(val) => {
 					const found = IMPLANT_BRANDS.find((b) => b.key === val);
 					if (found) onSelectBrand?.(found.key);

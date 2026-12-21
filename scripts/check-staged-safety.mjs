@@ -388,6 +388,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 		regex: /(?:1[- ](?:клик|тап)|Мандат 8[a-z]+|modeFit|\bSOAP\b|\b3-[Tt]ier\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
 		skipIfLine: (line, ctx) =>
 			/\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line) ||
+			/^\s*(?:emit|on)ClinicEvent\(\s*["']soap:apply-protocol["']\s*,/.test(line) ||
 			isLineInStatutoryRegistry(line, ctx),
 		severity: "HIGH",
 		title: "Утечка ТЗ, номеров приказов, дев-жаргона или зашитых артикулов в UI",

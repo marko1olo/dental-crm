@@ -17,7 +17,7 @@ export interface ImplantWorkspaceViewportLayoutProps {
 	readonly onChangeCrossSectionIdx?: ((idx: number) => void) | undefined;
 	readonly crossSectionStepMm?: number | undefined;
 	readonly onChangeCrossSectionStepMm?: ((step: number) => void) | undefined;
-	readonly clinicalImplant: ClinicalImplantSpec;
+	readonly clinicalImplant: ClinicalImplantSpec | null;
 	readonly clinicalPose: ClinicalImplantPose;
 	readonly jawType?: "mandible" | "maxilla" | undefined;
 	readonly handleSelectTooth?: ((toothFdi: number | string) => void) | undefined;
@@ -49,7 +49,7 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 						<ImplantCrossSectionGrid
 							crossSections={crossSections} activeCrossSectionIdx={activeCrossSectionIdx} onChangeCrossSectionIdx={onChangeCrossSectionIdx}
 							crossSectionStepMm={crossSectionStepMm} onChangeCrossSectionStepMm={onChangeCrossSectionStepMm}
-							selectedImplant={clinicalImplant} implantPose={clinicalPose} jawType={jawType} onSelectTooth={handleSelectTooth}
+							selectedImplant={clinicalImplant ?? undefined} implantPose={clinicalPose} jawType={jawType} onSelectTooth={handleSelectTooth}
 							patientDisplayName={resolvedPatient} windowWidth={windowWidth} windowLevel={windowLevel} gamma={1.50}
 							airCutoffHU={-500} softKnee={false} slabThicknessMm={1.0} className="flex-1 w-full h-full"
 							viewMode={viewMode} onChangeViewMode={onChangeViewMode}
@@ -109,7 +109,7 @@ export const ImplantWorkspaceViewportLayout: React.FC<ImplantWorkspaceViewportLa
 									sliceIdx={resolvedCrossIdx}
 									isActive={true}
 									onClick={() => onChangeCrossSectionIdx?.(resolvedCrossIdx)}
-									selectedImplant={clinicalImplant}
+									selectedImplant={clinicalImplant ?? undefined}
 									implantPose={clinicalPose}
 									jawType={jawType}
 									showMorphometry={true}

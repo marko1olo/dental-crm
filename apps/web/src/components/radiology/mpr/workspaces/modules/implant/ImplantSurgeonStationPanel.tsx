@@ -14,7 +14,7 @@ import { ImplantRidgeMorphometryCard } from "./ImplantRidgeMorphometryCard";
 export interface ImplantSurgeonStationPanelProps {
 	readonly selectedBrand: string;
 	readonly onSelectBrand?: ((brand: ImplantBrandKey) => void) | undefined;
-	readonly clinicalImplant: ClinicalImplantSpec;
+	readonly clinicalImplant: ClinicalImplantSpec | null;
 	readonly selectedDiameterMm: number;
 	readonly onSelectDiameterMm?: ((diameter: number) => void) | undefined;
 	readonly selectedLengthMm: number;
@@ -39,14 +39,16 @@ export interface ImplantSurgeonStationPanelProps {
 	readonly isNerveDanger: boolean;
 	readonly isNerveWarning: boolean;
 	readonly ridgeWidths: { w2: number | null; w4: number | null; w6: number | null; h: number | null; isAdequate: boolean; isDetected: boolean };
-	readonly edentulousTooth: EdentulousToothFdi;
-	readonly setEdentulousTooth: (tooth: EdentulousToothFdi) => void;
+	readonly edentulousTooth: EdentulousToothFdi | null;
+	readonly setEdentulousTooth: (tooth: EdentulousToothFdi | null) => void;
 	readonly activeCrossSection?: { nearestToothFdi?: string | null } | null | undefined;
 	readonly isEditing043: boolean;
 	readonly setIsEditing043: React.Dispatch<React.SetStateAction<boolean>>;
 	readonly edited043Text: string;
 	readonly setEdited043Text: (text: string) => void;
-	readonly edentulousData: AlveolarRidgeMeasurement;
+	readonly isProtocolDirty?: boolean | undefined;
+	readonly onResetProtocolDraft?: (() => void) | undefined;
+	readonly edentulousData: AlveolarRidgeMeasurement | null;
 	readonly resolvedPatient: string;
 }
 
@@ -61,7 +63,7 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 		setIsEditing043, edited043Text, setEdited043Text, edentulousData, resolvedPatient,
 	} = props;
 
-	const activeToothLabel = activeCrossSection?.nearestToothFdi || edentulousTooth;
+	const activeToothLabel = activeCrossSection?.nearestToothFdi?.trim() || "";
 
 	return (
 		<div className="flex flex-col min-h-0 min-w-0 w-full max-lg:h-auto max-lg:shrink-0 lg:h-full relative rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 gap-2 shadow-sm overflow-hidden" data-testid="cbct-implant-surgeon-station-panel">
@@ -72,7 +74,7 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 				</div>
 				<div className="flex items-center gap-1.5 text-[10px] text-[var(--ink-muted)] font-mono shrink-0">
 					<span className="px-1.5 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-semibold">
-						#{activeToothLabel}
+						{activeToothLabel ? `#${activeToothLabel}` : "Зуб не выбран"}
 					</span>
 					<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: platformColor }} />
 					{displayNerveClearanceMm !== null && (
@@ -85,7 +87,7 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 
 			<div className="flex-1 min-h-0 flex flex-col gap-2 max-lg:overflow-visible lg:overflow-y-auto pr-0.5 pb-2">
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-					<ImplantBrandSelector selectedBrand={selectedBrand} onSelectBrand={onSelectBrand} articleNumber={clinicalImplant.articleNumber} />
+					<ImplantBrandSelector selectedBrand={selectedBrand} onSelectBrand={onSelectBrand} articleNumber={clinicalImplant?.articleNumber ?? ""} />
 					<div className="sm:col-span-2">
 						<ImplantDimensionsSelector selectedDiameterMm={selectedDiameterMm} onSelectDiameterMm={onSelectDiameterMm} selectedLengthMm={selectedLengthMm} onSelectLengthMm={onSelectLengthMm} platformColor={platformColor} />
 					</div>
@@ -130,7 +132,7 @@ export const ImplantSurgeonStationPanel: React.FC<ImplantSurgeonStationPanelProp
 
 					<div className="p-2 pt-1.5 flex flex-col gap-2 border-t border-[var(--line)]">
 						<ImplantNerveAndBoneHud isNerveDanger={isNerveDanger} isNerveWarning={isNerveWarning} displayNerveClearanceMm={displayNerveClearanceMm} displayBoneClass={displayBoneClass} displayMeanHU={displayMeanHU} displayTorque={displayTorque} displayDrillingProtocol={displayDrillingProtocol} />
-						<ImplantRidgeMorphometryCard ridgeWidths={ridgeWidths} selectedDiameterMm={selectedDiameterMm} selectedLengthMm={selectedLengthMm} edentulousTooth={edentulousTooth} setEdentulousTooth={setEdentulousTooth} activeCrossSection={activeCrossSection} isEditing043={isEditing043} setIsEditing043={setIsEditing043} edited043Text={edited043Text} setEdited043Text={setEdited043Text} edentulousData={edentulousData} resolvedPatient={resolvedPatient} handleExportToEmr={handleExportToEmr} />
+						<ImplantRidgeMorphometryCard ridgeWidths={ridgeWidths} selectedDiameterMm={selectedDiameterMm} selectedLengthMm={selectedLengthMm} edentulousTooth={edentulousTooth} setEdentulousTooth={setEdentulousTooth} activeCrossSection={activeCrossSection} isEditing043={isEditing043} setIsEditing043={setIsEditing043} edited043Text={edited043Text} setEdited043Text={setEdited043Text} isProtocolDirty={props.isProtocolDirty} onResetProtocolDraft={props.onResetProtocolDraft} edentulousData={edentulousData} resolvedPatient={resolvedPatient} handleExportToEmr={handleExportToEmr} />
 					</div>
 				</details>
 			</div>

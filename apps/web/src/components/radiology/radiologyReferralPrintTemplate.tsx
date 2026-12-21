@@ -77,7 +77,7 @@ export interface RadiologyReferralModalProps {
 
 export const EMPTY_TEETH_LIST: readonly string[] = [];
 
-// 1-Click Zone Presets
+// Zone Presets
 export const TOOTH_ZONE_PRESETS = [
 	{
 		label: "Обе челюсти (Все)",
@@ -118,7 +118,7 @@ export const TOOTH_ZONE_PRESETS = [
 	},
 ] as const;
 
-// 1-Click Clinical Express Presets for Doctor Fast-Path (0-5 Seconds)
+// Clinical Express Presets for Doctor Fast-Path
 export const CLINICAL_EXPRESS_PRESETS: readonly ClinicalExpressPreset[] = [
 	{
 		label: "Имплантация (Все)",
@@ -145,11 +145,11 @@ export const CLINICAL_EXPRESS_PRESETS: readonly ClinicalExpressPreset[] = [
 		note: "Нижнечелюстной канал и восьмерки #38, #48",
 	},
 	{
-		label: "Эндо Micro-CT (MB2)",
+		label: "Эндо: каналы (MB2)",
 		fovId: "cbct_endo_micro_5x5",
 		goalId: "endodontics",
 		icd: "K04.0",
-		note: "Endo Micro-CT: поиск MB2 канала и трещин корня",
+		note: "Эндодонтическое КЛКТ: поиск канала MB2 и трещин корня",
 	},
 	{
 		label: "ВНЧС (2 сустава)",
@@ -277,7 +277,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
       <div>
         <strong style="font-size:10pt; color:#0f766e; text-transform:uppercase;">1. Клиническая зона сканирования (FOV):</strong>
         <span class="fov-badge">${fov.fovDimensions}</span>
-        ${fov.isHighResolution ? '<span class="fov-badge" style="background:#0284c7;">Ultra-High Res 75µm</span>' : ""}
+        ${fov.isHighResolution ? '<span class="fov-badge" style="background:#0284c7;">Высокое разрешение 75 мкм</span>' : ""}
         ${fov.isDualPhase ? '<span class="fov-badge" style="background:#7c3aed;">Двухфазный (Закрыт/Открыт)</span>' : ""}
       </div>
       <div style="font-size:8.5pt; font-weight:bold; color:#0f766e;">Доза ~${fov.typicalDoseMicrosv} мкЗв</div>

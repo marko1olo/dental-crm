@@ -12,14 +12,16 @@ export interface ImplantRidgeMorphometryCardProps {
 	};
 	readonly selectedDiameterMm: number;
 	readonly selectedLengthMm: number;
-	readonly edentulousTooth: EdentulousToothFdi;
-	readonly setEdentulousTooth: (tooth: EdentulousToothFdi) => void;
+	readonly edentulousTooth: EdentulousToothFdi | null;
+	readonly setEdentulousTooth: (tooth: EdentulousToothFdi | null) => void;
 	readonly activeCrossSection?: { nearestToothFdi?: string | null } | null | undefined;
 	readonly isEditing043: boolean;
 	readonly setIsEditing043: React.Dispatch<React.SetStateAction<boolean>>;
 	readonly edited043Text: string;
 	readonly setEdited043Text: (text: string) => void;
-	readonly edentulousData: AlveolarRidgeMeasurement;
+	readonly isProtocolDirty?: boolean | undefined;
+	readonly onResetProtocolDraft?: (() => void) | undefined;
+	readonly edentulousData: AlveolarRidgeMeasurement | null;
 	readonly resolvedPatient: string;
 	readonly handleExportToEmr?: (() => void) | undefined;
 }
@@ -27,19 +29,36 @@ export interface ImplantRidgeMorphometryCardProps {
 export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardProps> = ({
 	ridgeWidths, selectedDiameterMm, selectedLengthMm, edentulousTooth, setEdentulousTooth,
 	activeCrossSection, isEditing043, setIsEditing043, edited043Text, setEdited043Text,
+	isProtocolDirty = false, onResetProtocolDraft,
 	edentulousData, resolvedPatient, handleExportToEmr,
 }) => {
-	const handleExport043 = () => {
-		exportAlveolarRidgeToEmr(edentulousData, resolvedPatient, handleExportToEmr);
-		if (isEditing043 && edited043Text) {
-			try {
-				emitClinicEvent("soap:apply-protocol", { soap: { statusLocalis: edited043Text, treatmentDescription: "", diagnosisIcd10: "K08.1", diagnosisTooth: String(edentulousTooth) }, immediate: true, mode: "smart_append" });
-			} catch (error) {
-				clientLogger.error("[ImplantRidgeMorphometryCard] Failed to dispatch SOAP protocol event", error, {
-					module: "ImplantRidgeMorphometryCard",
-				});
-				showToast("Не удалось передать протокол морфометрии в дневник приёма", "error");
+	const dispatchProtocolDraft = (diagnosisTooth: string): boolean => {
+		try {
+			emitClinicEvent("soap:apply-protocol", { soap: { statusLocalis: edited043Text, treatmentDescription: "", diagnosisIcd10: "K08.1", diagnosisTooth }, immediate: true, mode: "smart_append" });
+			return true;
+		} catch (error) {
+			clientLogger.error("[ImplantRidgeMorphometryCard] Failed to dispatch protocol event", error, {
+				module: "ImplantRidgeMorphometryCard",
+			});
+			showToast("Не удалось передать протокол морфометрии в дневник приёма", "error");
+			return false;
+		}
+	};
+
+	const handleExportProtocol = () => {
+		if (!edentulousData) {
+			if (edited043Text.trim().length > 0 && (isEditing043 || isProtocolDirty)) {
+				const tooth = edentulousTooth !== null ? String(edentulousTooth) : "";
+				if (dispatchProtocolDraft(tooth)) showToast("Текст протокола передан в медкарту", "success");
+				return;
 			}
+			showToast("Сначала загрузите КЛКТ и выберите зуб для замера гребня", "info");
+			return;
+		}
+		exportAlveolarRidgeToEmr(edentulousData, resolvedPatient, handleExportToEmr);
+		if (edited043Text && (isEditing043 || isProtocolDirty)) {
+			const tooth = edentulousTooth !== null ? String(edentulousTooth) : String(edentulousData.toothFdi);
+			dispatchProtocolDraft(tooth);
 		}
 	};
 
@@ -83,7 +102,11 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 
 			<div className="text-xs text-[var(--ink-muted)] flex items-center justify-between pt-0.5">
 				<span className="truncate">
-					{ridgeWidths.w2 === null || ridgeWidths.h === null ? (
+					{edentulousTooth === null && !ridgeWidths.isDetected ? (
+						<span className="text-[var(--ink-muted)] font-medium">Выберите зуб после загрузки КЛКТ</span>
+					) : edentulousData === null && !ridgeWidths.isDetected ? (
+						<span className="text-[var(--ink-muted)] font-medium">Загрузите КЛКТ для замера гребня зуба #{edentulousTooth}</span>
+					) : ridgeWidths.w2 === null || ridgeWidths.h === null ? (
 						<span className="text-[var(--ink-muted)] font-medium">Замеры гребня на КЛКТ не выполнены</span>
 					) : ridgeWidths.w2 < selectedDiameterMm + 3.0 ? (
 						<span className="text-[var(--warning)] font-bold">Дефицит ширины W2 ({(selectedDiameterMm + 3.0 - ridgeWidths.w2).toFixed(1)} мм до цели)</span>
@@ -95,19 +118,35 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 				</span>
 				<div className="flex items-center gap-1">
 					<DenteButton variant={isEditing043 ? "primary" : "secondary"} size="sm" onClick={() => setIsEditing043((prev) => !prev)} className="h-6 min-h-0 px-2 py-0.5 text-xs font-semibold" data-testid="cbct-ridge-edit-043-toggle-btn">{isEditing043 ? "Свернуть" : "Текст протокола"}</DenteButton>
-					<DenteButton variant="secondary" size="sm" onClick={handleExport043} className="h-6 min-h-0 px-2.5 py-0.5 text-xs font-semibold gap-1 shrink-0" data-testid="cbct-ridge-export-043-btn" leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}><span>В медкарту</span></DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={handleExportProtocol} className="h-6 min-h-0 px-2.5 py-0.5 text-xs font-semibold gap-1 shrink-0" data-testid="cbct-ridge-export-043-btn" leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}><span>В медкарту</span></DenteButton>
 				</div>
 			</div>
 
 			{isEditing043 && (
 				<div className="flex flex-col gap-1.5 pt-1.5 border-t border-[var(--line)]">
-					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]"><span>Редактирование протокола ({resolvedPatient}):</span><span className="text-[var(--ink-muted)] font-mono">{edited043Text.length} симв.</span></div>
+					<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+						<span>Редактирование протокола ({resolvedPatient}):</span>
+						<div className="flex items-center gap-2">
+							{isProtocolDirty && onResetProtocolDraft && (
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									onClick={onResetProtocolDraft}
+									className="h-5 min-h-0 px-1.5 py-0 text-[11px]"
+									data-testid="cbct-ridge-reset-draft-btn"
+								>
+									Сбросить
+								</DenteButton>
+							)}
+							<span className="text-[var(--ink-muted)] font-mono">{edited043Text.length} симв.</span>
+						</div>
+					</div>
 					<DenteTextarea
 						value={edited043Text}
 						onChange={(e) => setEdited043Text(e.target.value)}
 						rows={3}
 						className="text-xs font-mono resize-none leading-relaxed"
-						placeholder="Текст клинического протокола для медкарты..."
+						placeholder={edentulousData ? "Текст клинического протокола для медкарты..." : "Выберите зуб после загрузки КЛКТ или введите текст протокола..."}
 						data-testid="cbct-ridge-043-textarea"
 					/>
 				</div>
