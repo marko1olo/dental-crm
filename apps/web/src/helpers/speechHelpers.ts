@@ -36,6 +36,9 @@ import {
 	isRecordKey,
 } from "./guardUtils";
 import {
+	isPlainRecord,
+} from "../utils/typeGuards";
+import {
 	DICOM_WORKBENCH_DRAFTS_STORE_NAME,
 	MPR_WORKBENCH_DRAFTS_STORE_NAME,
 	OFFLINE_DB_NAME,
@@ -209,7 +212,7 @@ export {
 export function isAiJobKind(value: unknown): value is AiJobKind {
 	return (
 		typeof value === "string" &&
-		aiJobKindPreferenceValues.includes(value as AiJobKind)
+		aiJobKindPreferenceValues.some((kind) => kind === value)
 	);
 }
 
@@ -222,8 +225,8 @@ export function isAiRecognitionTarget(
 export function isPendingSpeechChunk(
 	value: unknown,
 ): value is PendingSpeechChunk {
-	if (!value || typeof value !== "object") return false;
-	const candidate = value as Partial<PendingSpeechChunk>;
+	if (!isPlainRecord(value)) return false;
+	const candidate = value;
 	return (
 		candidate.version === 1 &&
 		typeof candidate.id === "string" &&
@@ -278,7 +281,7 @@ export function loadPendingSpeechChunksFromLocalStorage(
 		const byId = new Map<string, PendingSpeechChunk>();
 		for (const raw of [scopedRaw, legacyRaw]) {
 			if (!raw) continue;
-			const parsed = JSON.parse(raw);
+			const parsed: unknown = JSON.parse(raw);
 			if (!Array.isArray(parsed)) continue;
 			for (const item of parsed) {
 				const normalized = normalizePendingSpeechChunk(

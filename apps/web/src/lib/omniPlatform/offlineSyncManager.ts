@@ -23,6 +23,11 @@ import {
 } from "../../services/offline";
 import { logger } from "../../utils/logger";
 
+function normalizeMutationAction(action: string): "create" | "update" | "delete" {
+	if (action === "create" || action === "update" || action === "delete") return action;
+	return "update";
+}
+
 function isQuotaExceededError(err: unknown): boolean {
 	if (err instanceof Error && err.name === "QuotaExceededError") return true;
 	if (typeof err === "object" && err !== null && Reflect.get(err, "code") === 22) return true;
@@ -148,7 +153,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 			organizationId: res.organizationId || mutation.organizationId,
 			entityType: res.entityType,
 			entityId: res.entityId,
-			action: res.action as "create" | "update" | "delete",
+			action: normalizeMutationAction(res.action),
 			payloadJson: JSON.stringify(res.payload),
 			createdAt: res.timestamp,
 			synced: res.status === "synced",
@@ -199,7 +204,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 			organizationId: res.organizationId || mutations[i]?.organizationId || "",
 			entityType: res.entityType,
 			entityId: res.entityId,
-			action: res.action as "create" | "update" | "delete",
+			action: normalizeMutationAction(res.action),
 			payloadJson: JSON.stringify(res.payload),
 			createdAt: res.timestamp,
 			synced: res.status === "synced",
@@ -216,7 +221,7 @@ export class WebUnifiedStorageEngine implements UnifiedStorageEngineContract {
 				organizationId: m.organizationId || "",
 				entityType: m.entityType,
 				entityId: m.entityId,
-				action: m.action as "create" | "update" | "delete",
+				action: normalizeMutationAction(m.action),
 				payloadJson: JSON.stringify(m.payload),
 				createdAt: m.timestamp,
 				synced: m.status === "synced",

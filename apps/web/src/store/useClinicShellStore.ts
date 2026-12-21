@@ -87,24 +87,42 @@ export interface ClinicShellState {
 	readonly resetForSessionSwitch: (nextRole: StaffRole, nextView?: AppView) => void;
 }
 
-function createInitialClinicShellData() {
+function createInitialClinicShellData(): Pick<
+	ClinicShellState,
+	| "themeMode"
+	| "isAccessibilityMode"
+	| "a11yFontSize"
+	| "currentView"
+	| "settingsTab"
+	| "selectedWorkspaceRole"
+	| "activeBranchId"
+	| "activeWorkspaceShell"
+	| "lowSpecMode"
+	| "sidebarCollapsed"
+	| "defaultClinicNoticeHidden"
+	| "isOnboardingStripDismissed"
+	| "isTabletHandoffOpen"
+	| "workspaceComplexityMode"
+	| "clinicMode"
+	| "uiLanguage"
+> {
 	const prefs = loadUiPreferences() ?? defaultUiPreferences;
 	return {
-		themeMode: "auto" as ThemeMode,
+		themeMode: "auto",
 		isAccessibilityMode: false,
-		a11yFontSize: "normal" as A11yFontSize,
+		a11yFontSize: "normal",
 		currentView: viewFromHash(),
-		settingsTab: settingsTabFromHash() as SettingsTab | string,
+		settingsTab: settingsTabFromHash(),
 		selectedWorkspaceRole: prefs.selectedWorkspaceRole,
 		activeBranchId: readInitialBranchId(),
-		activeWorkspaceShell: "clinic_workspace" as WorkspaceShellKind,
+		activeWorkspaceShell: "clinic_workspace",
 		lowSpecMode: detectInitialLowSpecMode(),
 		sidebarCollapsed: readInitialSidebarCollapsed(),
 		defaultClinicNoticeHidden: false,
 		isOnboardingStripDismissed: readInitialOnboardingStripDismissed(),
 		isTabletHandoffOpen: false,
-		workspaceComplexityMode: "full" as WorkspaceComplexityMode,
-		clinicMode: "solo_doctor" as ClinicMode,
+		workspaceComplexityMode: "full",
+		clinicMode: "solo_doctor",
 		uiLanguage: prefs.uiLanguage,
 	};
 }

@@ -3,6 +3,7 @@ import {
 	safeSessionStorageGetItem,
 	safeSessionStorageSetItem,
 } from "./safeLocalStorage";
+import { isPlainRecord } from "../utils/typeGuards";
 
 export interface LazyRetryOptions {
 	/** Максимальное количество попыток (по умолчанию 3) */
@@ -39,17 +40,14 @@ export function isLowSpecHardware(): boolean {
 		}
 	}
 	if (typeof navigator !== "undefined") {
-		const nav = navigator as {
-			hardwareConcurrency?: number;
-			deviceMemory?: number;
-		};
 		if (
-			typeof nav.hardwareConcurrency === "number" &&
-			nav.hardwareConcurrency <= 4
+			typeof navigator.hardwareConcurrency === "number" &&
+			navigator.hardwareConcurrency <= 4
 		) {
 			return true;
 		}
-		if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4) {
+		const deviceMemory: unknown = Reflect.get(navigator, "deviceMemory");
+		if (typeof deviceMemory === "number" && deviceMemory <= 4) {
 			return true;
 		}
 	}
@@ -63,9 +61,13 @@ export function isLowSpecHardware(): boolean {
  */
 export function isChunkLoadError(error: unknown): boolean {
 	if (!error) return false;
-	const message = String(
-		(error as { message?: string })?.message ?? error ?? "",
-	).toLowerCase();
+	const rawMessage =
+		error instanceof Error
+			? error.message
+			: isPlainRecord(error) && typeof error.message === "string"
+				? error.message
+				: error;
+	const message = String(rawMessage).toLowerCase();
 	return (
 		message.includes("loading chunk") ||
 		message.includes("failed to fetch dynamically imported module") ||
@@ -153,9 +155,7 @@ export function lazyWithRetry<T extends LazyComponentConstraint>(
 	importer: () => Promise<{ default: T }>,
 	options?: LazyRetryOptions,
 ): LazyExoticComponent<T> {
-	return lazy(
-		() => retryDynamicImport(importer, options) as Promise<{ default: T }>,
-	);
+	return lazy(() => retryDynamicImport(importer, options));
 }
 
 /**

@@ -23,10 +23,7 @@ import {
 	type DeviceCapabilities,
 } from "./lowSpecHddOptimizer.js";
 
-interface NavigatorWithTouchAndUaData extends Navigator {
-	readonly userAgentData?: { readonly platform?: string } | undefined;
-	readonly msMaxTouchPoints?: number | undefined;
-}
+import { isPlainRecord } from "./typeGuards.js";
 
 export type OperatingSystem = "windows" | "macos" | "linux" | "android" | "ios" | "unknown";
 export type FormFactor = "desktop" | "tablet" | "phone";
@@ -103,9 +100,13 @@ export function detectOperatingSystem(): OperatingSystem {
 		return "unknown";
 	}
 
-	const nav = navigator as NavigatorWithTouchAndUaData;
-	const ua = nav.userAgent || "";
-	const platform = nav.userAgentData?.platform || nav.platform || "";
+	const ua = navigator.userAgent || "";
+	const rawUaData = Reflect.get(navigator, "userAgentData");
+	const uaDataPlatform =
+		isPlainRecord(rawUaData) && typeof rawUaData.platform === "string"
+			? rawUaData.platform
+			: "";
+	const platform = uaDataPlatform || navigator.platform || "";
 
 	if (/Android/i.test(ua)) return "android";
 	if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
@@ -140,9 +141,9 @@ export function detectPointerCategory(): PointerCategory {
 
 	// Fallback based on touch points
 	if (typeof navigator !== "undefined") {
-		const nav = navigator as NavigatorWithTouchAndUaData;
-		const msTouch = nav.msMaxTouchPoints ?? 0;
-		if (nav.maxTouchPoints > 0 || msTouch > 0) {
+		const rawMsTouch = Reflect.get(navigator, "msMaxTouchPoints");
+		const msTouch = typeof rawMsTouch === "number" ? rawMsTouch : 0;
+		if (navigator.maxTouchPoints > 0 || msTouch > 0) {
 			return "coarse";
 		}
 	}

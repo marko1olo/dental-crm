@@ -29,8 +29,7 @@ export function EmergencyScenariosStrip({
 }: EmergencyScenariosStripProps) {
 	return (
 		<div className="emergency-scenarios-strip" role="radiogroup" aria-label="Повод к вызову и клинический сценарий">
-			{(Object.keys(EMERGENCY_SCENARIOS) as EmergencyScenarioId[]).map((scId) => {
-				const scenario = EMERGENCY_SCENARIOS[scId];
+			{Object.values(EMERGENCY_SCENARIOS).map((scenario) => {
 				const isActive = scenario.id === activeScenarioId;
 				const shortName = SCENARIO_MOBILE_NAMES[scenario.id] || scenario.nameRu;
 				const fullShortNames: Record<EmergencyScenarioId, string> = {

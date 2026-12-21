@@ -47,7 +47,7 @@ export function EmergencyBriefingGrid({
 					<div className="emergency-briefing-value">{trimmedAddress}</div>
 				) : (
 					<div className="emergency-briefing-value alert-color" data-testid="emergency-missing-address-alert">
-						{"Адрес клиники не указан — укажите в Настройках или продиктуйте диспетчеру 112!"}
+						{"Адрес клиники не указан — добавьте в настройках или продиктуйте диспетчеру 112"}
 					</div>
 				)}
 				<div className="emergency-briefing-sub">

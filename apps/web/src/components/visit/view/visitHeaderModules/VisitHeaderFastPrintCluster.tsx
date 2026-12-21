@@ -42,7 +42,7 @@ export function VisitHeaderFastPrintCluster({
 				data-testid="btn-visit-fast-print-act"
 				className="h-9 min-h-[36px] min-w-[36px] w-9 px-0 rounded-none text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title="Печать акта выполненных работ"
-				aria-label="Печать Акта выполненных работ"
+				aria-label="Печать акта выполненных работ"
 				leftIcon={<FileText className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 			/>
 			<DenteButton
@@ -53,7 +53,7 @@ export function VisitHeaderFastPrintCluster({
 				data-testid="btn-visit-fast-print-estimate"
 				className="h-9 min-h-[36px] min-w-[36px] w-9 px-0 rounded-none text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title="Печать сметы и плана лечения"
-				aria-label="Печать Сметы и плана лечения"
+				aria-label="Печать сметы и плана лечения"
 				leftIcon={<Calculator className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 			/>
 		</div>

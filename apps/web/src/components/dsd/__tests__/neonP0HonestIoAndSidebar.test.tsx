@@ -15,7 +15,7 @@ import { resolveDsdVeneerPricing } from "../Dsd2StudioModal";
 import { resolveGnathoSplintFeeKopecks } from "../../gnathology/GnathoTmjStudioModal";
 import { fetchPatientPrescriptions } from "../../prescriptions/prescriptionApiClient";
 import { SidebarNavList } from "../../../workspaceShellModules/SidebarNavList";
-import { appViews } from "../../../utils/routeUtils";
+import { appViews, viewFromHash } from "../../../utils/routeUtils";
 
 afterEach(() => {
 	setRuntimeDemoMode(null);
@@ -123,6 +123,58 @@ describe("Neon P0 Honest I/O, Anti-Hardcode & Marketing Sidebar Active State (6Ð
 				/<a[^>]*class="nav-item active"[^>]*href="#analytics"/.test(html),
 				false,
 				`Sidebar must NOT mark #analytics active on ${hash}`,
+			);
+		}
+	});
+
+	it("5. SidebarNavList highlights exactly one item across all workspace hashes (never #visit + #documents together)", () => {
+		const hashes: Array<[string, string]> = [
+			["#shift", "#shift"],
+			["#schedule", "#schedule"],
+			["#patients", "#patients"],
+			["#pipeline", "#pipeline"],
+			["#imaging", "#imaging"],
+			["#visit", "#visit"],
+			["#visit?patientId=pat-1", "#visit"],
+			["#visit/emk", "#visit"],
+			["#outpatient-card", "#visit"],
+			["#documents", "#documents"],
+			["#finance", "#finance"],
+			["#analytics", "#analytics"],
+			["#marketing", "#marketing"],
+			["#communications", "#communications"],
+			["#inventory", "#inventory"],
+			["#lab", "#lab"],
+			["#scanner", "#scanner"],
+			["#leads", "#leads"],
+			["#settings/clinic", "#settings"],
+			["#pricelist", "#settings"],
+		];
+		for (const [hash, expectedHref] of hashes) {
+			const resolvedView = viewFromHash(hash);
+			const html = renderToStaticMarkup(
+				<SidebarNavList
+					allowedViews={[...appViews]}
+					currentView={resolvedView}
+					locationHash={hash}
+					reorderItemsCount={0}
+				/>,
+			);
+			const activeHrefs = [...html.matchAll(/class="nav-item active"[^>]*href="([^"]+)"/g)].map(
+				(match) => match[1],
+			);
+			const currentHrefs = [...html.matchAll(/href="([^"]+)"[^>]*aria-current="page"/g)].map(
+				(match) => match[1],
+			);
+			assert.deepEqual(
+				activeHrefs,
+				[expectedHref],
+				`Expected exactly [${expectedHref}] active for ${hash}, got ${JSON.stringify(activeHrefs)}`,
+			);
+			assert.deepEqual(
+				currentHrefs,
+				[expectedHref],
+				`Expected exactly [${expectedHref}] aria-current="page" for ${hash}, got ${JSON.stringify(currentHrefs)}`,
 			);
 		}
 	});

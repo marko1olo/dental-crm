@@ -79,7 +79,7 @@ export function EmergencyResuscitationTools({
 							title="Списание экстренной аптечки «Антишок» со склада (мягкий овердрафт)"
 							leftIcon={isKitWrittenOff ? <Check size={14} /> : <PackageCheck size={14} />}
 						>
-							<span>{isWritingOffKit ? "Списание..." : isKitWrittenOff ? "Списано" : "Списать укладку"}</span>
+							<span>{isWritingOffKit ? "Списываем" : isKitWrittenOff ? "Списано" : "Списать укладку"}</span>
 						</DenteButton>
 					)}
 				</div>

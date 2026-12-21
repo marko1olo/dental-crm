@@ -87,7 +87,7 @@ describe('Wave 53: Emergency Relative Notice & Markup', () => {
 		assert.equal(modalHtml.includes('ул. Клиническая'), false);
 		assert.equal(modalHtml.includes('Стоматологическая клиника DENTE'), false);
 		assert.ok(modalHtml.includes('data-testid="emergency-missing-address-alert"'));
-		assert.ok(modalHtml.includes('Адрес клиники не указан — укажите в Настройках или продиктуйте диспетчеру 112!'));
+		assert.ok(modalHtml.includes('Адрес клиники не указан — добавьте в настройках или продиктуйте диспетчеру 112'));
 		assert.ok(modalHtml.includes('[укажите адрес клиники]'));
 
 		const filledHtml = renderToString(

@@ -5,7 +5,7 @@
  * hybrid dual-GPU discovery (NVIDIA Optimus), and safe WebGL context teardown.
  */
 
-import type { HardwareGpuType } from "@dental/shared";
+import type { HardwareGpuType } from "@dental/shared/hardware";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { isPlainRecord } from "../apiResponseHandler";
 import {
@@ -195,8 +195,38 @@ interface WebGpuLike {
 	requestAdapter: (options?: { powerPreference?: string }) => Promise<WebGpuAdapterLike | null>;
 }
 
-interface NavigatorWithGpu {
-	gpu?: WebGpuLike;
+function isWebGpuLike(value: unknown): value is WebGpuLike {
+	return isPlainRecord(value) && typeof value.requestAdapter === "function";
+}
+
+function isWebGlContextLike(value: unknown): value is WebGLRenderingContext {
+	return (
+		value !== null &&
+		typeof value === "object" &&
+		"getExtension" in value &&
+		typeof value.getExtension === "function" &&
+		"getParameter" in value &&
+		typeof value.getParameter === "function" &&
+		"RENDERER" in value &&
+		"VENDOR" in value
+	);
+}
+
+function isWebGl2ContextLike(value: unknown): value is WebGL2RenderingContext {
+	return isWebGlContextLike(value) && "MAX_3D_TEXTURE_SIZE" in value;
+}
+
+function loseWebGlContextSafely(gl: WebGLRenderingContext | WebGL2RenderingContext, label: string): void {
+	try {
+		const loseExt: unknown = gl.getExtension("WEBGL_lose_context");
+		if (isPlainRecord(loseExt) && typeof loseExt.loseContext === "function") {
+			loseExt.loseContext();
+		}
+	} catch (teardownErr: unknown) {
+		clientLogger.debug(label, teardownErr, {
+			module: "Hardware",
+		});
+	}
 }
 
 function isWebGpuAdapterInfo(value: unknown): value is WebGpuAdapterInfo {
@@ -241,15 +271,11 @@ export async function probeWebGpuAdapter(): Promise<WebGpuAdapterInfo | null> {
 	}
 
 	try {
-		const gpuCandidate = Reflect.get(navigator, "gpu");
-		const gpu =
-			gpuCandidate && typeof gpuCandidate === "object" && "requestAdapter" in gpuCandidate
-				? (gpuCandidate as WebGpuLike)
-				: null;
-		if (!gpu || typeof gpu.requestAdapter !== "function") {
+		const gpuCandidate: unknown = Reflect.get(navigator, "gpu");
+		if (!isWebGpuLike(gpuCandidate)) {
 			return null;
 		}
-		const adapter = await gpu.requestAdapter({
+		const adapter = await gpuCandidate.requestAdapter({
 			powerPreference: "high-performance",
 		});
 		if (!adapter) {
@@ -341,11 +367,14 @@ export function detectGpuDetails(): GpuDetails {
 
 		if (canvas) {
 			try {
-				gl = canvas.getContext("webgl2", {
+				const candidateGl2: unknown = canvas.getContext("webgl2", {
 					powerPreference: "high-performance",
 					desynchronized: true,
-				}) as WebGL2RenderingContext | null;
-				if (gl) isWebgl2 = true;
+				});
+				if (isWebGl2ContextLike(candidateGl2)) {
+					gl = candidateGl2;
+					isWebgl2 = true;
+				}
 			} catch (gl2Err: unknown) {
 				clientLogger.debug("[gpuProber] WebGL2 context unavailable", gl2Err, {
 					module: "Hardware",
@@ -355,16 +384,18 @@ export function detectGpuDetails(): GpuDetails {
 
 			if (!gl) {
 				try {
-					gl = (canvas.getContext("webgl", {
-						powerPreference: "high-performance",
-						desynchronized: true,
-					}) ||
+					const candidateGl1: unknown =
+						canvas.getContext("webgl", {
+							powerPreference: "high-performance",
+							desynchronized: true,
+						}) ??
 						(canvas instanceof HTMLCanvasElement
 							? canvas.getContext("experimental-webgl", {
 									powerPreference: "high-performance",
 									desynchronized: true,
-							  })
-							: null)) as WebGLRenderingContext | null;
+								})
+							: null);
+					gl = isWebGlContextLike(candidateGl1) ? candidateGl1 : null;
 				} catch (gl1Err: unknown) {
 					clientLogger.debug("[gpuProber] WebGL1 context unavailable", gl1Err, {
 						module: "Hardware",
@@ -391,15 +422,16 @@ export function detectGpuDetails(): GpuDetails {
 		let vendor: string | null = null;
 
 		try {
-			const ext = gl.getExtension("WEBGL_debug_renderer_info") as {
-				UNMASKED_RENDERER_WEBGL: number;
-				UNMASKED_VENDOR_WEBGL: number;
-			} | null;
+			const ext: unknown = gl.getExtension("WEBGL_debug_renderer_info");
 
-			if (ext) {
-				const r = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+			if (
+				isPlainRecord(ext) &&
+				typeof ext.UNMASKED_RENDERER_WEBGL === "number" &&
+				typeof ext.UNMASKED_VENDOR_WEBGL === "number"
+			) {
+				const r: unknown = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
 				if (typeof r === "string" && r.trim().length > 0) renderer = r.trim();
-				const v = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL);
+				const v: unknown = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL);
 				if (typeof v === "string" && v.trim().length > 0) vendor = v.trim();
 			}
 		} catch (extErr: unknown) {
@@ -442,9 +474,9 @@ export function detectGpuDetails(): GpuDetails {
 			});
 		}
 
-		if (isWebgl2 && "MAX_3D_TEXTURE_SIZE" in gl) {
+		if (isWebgl2 && isWebGl2ContextLike(gl)) {
 			try {
-				const max3d = gl.getParameter((gl as WebGL2RenderingContext).MAX_3D_TEXTURE_SIZE);
+				const max3d: unknown = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE);
 				if (typeof max3d === "number") max3dTextureSize = max3d;
 			} catch (tex3dErr: unknown) {
 				clientLogger.debug("[gpuProber] MAX_3D_TEXTURE_SIZE read failed", tex3dErr, {
@@ -468,16 +500,7 @@ export function detectGpuDetails(): GpuDetails {
 	} finally {
 		// Mandatory context teardown (Blind-Spot Radar #2)
 		if (gl) {
-			try {
-				const loseExt = gl.getExtension("WEBGL_lose_context") as {
-					loseContext: () => void;
-				} | null;
-				loseExt?.loseContext();
-			} catch (teardownErr: unknown) {
-				clientLogger.debug("[gpuProber] WebGL context teardown failed", teardownErr, {
-					module: "Hardware",
-				});
-			}
+			loseWebGlContextSafely(gl, "[gpuProber] WebGL context teardown failed");
 		}
 	}
 }
@@ -510,10 +533,12 @@ export function runFillrateMicroBenchmark(): number | null {
 		}
 		if (!canvas) return null;
 
-		gl = (canvas.getContext("webgl", { powerPreference: "high-performance" }) ||
+		const rawGl: unknown =
+			canvas.getContext("webgl", { powerPreference: "high-performance" }) ??
 			(canvas instanceof HTMLCanvasElement
 				? canvas.getContext("experimental-webgl", { powerPreference: "high-performance" })
-				: null)) as WebGLRenderingContext | null;
+				: null);
+		gl = isWebGlContextLike(rawGl) ? rawGl : null;
 		if (!gl) return null;
 
 		const t0 = performance.now();
@@ -548,16 +573,7 @@ export function runFillrateMicroBenchmark(): number | null {
 		return null;
 	} finally {
 		if (gl) {
-			try {
-				const loseExt = gl.getExtension("WEBGL_lose_context") as {
-					loseContext: () => void;
-				} | null;
-				loseExt?.loseContext();
-			} catch (teardownErr: unknown) {
-				clientLogger.debug("[gpuProber] Benchmark context teardown failed", teardownErr, {
-					module: "Hardware",
-				});
-			}
+			loseWebGlContextSafely(gl, "[gpuProber] Benchmark context teardown failed");
 		}
 	}
 }

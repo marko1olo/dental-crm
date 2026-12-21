@@ -21,6 +21,7 @@ import {
 import {
 	isRecordKey,
 } from "./guardUtils";
+import { isPlainRecord } from "../utils/typeGuards";
 import {
 	type DenteTelegramHandoffTarget,
 	type DenteTelegramPortalSection,
@@ -323,9 +324,9 @@ export const telegramOutboxStatusFilterLabels: Record<
 export const telegramOutboxTemplateFilterOptions: TelegramOutboxTemplateFilter[] =
 	[
 		"all",
-		...(Object.keys(
-			telegramTemplateLabels,
-		) as DenteTelegramMessagePreview["templateKind"][]),
+		...Object.keys(telegramTemplateLabels).filter((key): key is DenteTelegramMessagePreview["templateKind"] =>
+			isRecordKey(key, telegramTemplateLabels),
+		),
 	];
 
 export const telegramOutboxTemplateFilterLabels: Record<
@@ -352,20 +353,15 @@ export function telegramInlineButtonRowsFromReplyMarkup(
 		| null
 		| undefined,
 ): TelegramInlineButtonPreview[][] {
-	if (!markup || typeof markup !== "object" || Array.isArray(markup)) return [];
-	const rows = (markup as { inline_keyboard?: unknown }).inline_keyboard;
+	if (!isPlainRecord(markup)) return [];
+	const rows = markup.inline_keyboard;
 	if (!Array.isArray(rows)) return [];
 	return rows.flatMap((row) => {
 		if (!Array.isArray(row)) return [];
 		const buttons = row
 			.map((button) => {
-				if (!button || typeof button !== "object" || Array.isArray(button))
-					return null;
-				const candidate = button as {
-					text?: unknown;
-					url?: unknown;
-					callback_data?: unknown;
-				};
+				if (!isPlainRecord(button)) return null;
+				const candidate = button;
 				if (typeof candidate.text !== "string") return null;
 				if (typeof candidate.url === "string")
 					return {
@@ -416,9 +412,7 @@ export function isTelegramOutboxStatusFilterPreference(
 ): value is TelegramOutboxStatusFilter {
 	return (
 		typeof value === "string" &&
-		telegramOutboxStatusFilterOptions.includes(
-			value as TelegramOutboxStatusFilter,
-		)
+		telegramOutboxStatusFilterOptions.some((option) => option === value)
 	);
 }
 
@@ -427,9 +421,7 @@ export function isTelegramOutboxTemplateFilterPreference(
 ): value is TelegramOutboxTemplateFilter {
 	return (
 		typeof value === "string" &&
-		telegramOutboxTemplateFilterOptions.includes(
-			value as TelegramOutboxTemplateFilter,
-		)
+		telegramOutboxTemplateFilterOptions.some((option) => option === value)
 	);
 }
 

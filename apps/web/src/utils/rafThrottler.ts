@@ -53,9 +53,16 @@ export function detectGpuPerformanceTier(): GpuPerformanceTier {
 	// 3. WebGL GPU renderer string inspection
 	try {
 		const canvas = document.createElement("canvas");
+		const rawGl = canvas.getContext("webgl") ?? canvas.getContext("experimental-webgl");
 		const gl =
-			canvas.getContext("webgl") ||
-			(canvas.getContext("experimental-webgl") as WebGLRenderingContext | null);
+			rawGl &&
+			typeof rawGl === "object" &&
+			"getExtension" in rawGl &&
+			typeof rawGl.getExtension === "function" &&
+			"getParameter" in rawGl &&
+			typeof rawGl.getParameter === "function"
+				? rawGl
+				: null;
 
 		if (gl) {
 			const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
@@ -274,68 +281,66 @@ export function createRafThrottler<T = void>(
 		}
 	}
 
-	const throttled = function (payload: T): void {
-		latestPayload = payload;
-		pending = true;
+	const throttled = Object.assign(
+		function (payload: T): void {
+			latestPayload = payload;
+			pending = true;
 
-		if (rafId === null) {
-			if (typeof requestAnimationFrame !== "undefined") {
-				rafId = requestAnimationFrame(tick);
-			} else {
-				// Fallback for non-browser/test environments
-				rafId = Number(setTimeout(() => tick(Date.now()), minIntervalMs));
-			}
-		}
-	} as ThrottledRafFunction<T>;
-
-	throttled.cancel = function (): void {
-		if (rafId !== null) {
-			if (typeof cancelAnimationFrame !== "undefined") {
-				cancelAnimationFrame(rafId);
-			} else {
-				clearTimeout(rafId);
-			}
-			rafId = null;
-		}
-		pending = false;
-	};
-
-	throttled.flush = function (): void {
-		if (pending) {
-			if (rafId !== null) {
-				if (typeof cancelAnimationFrame !== "undefined") {
-					cancelAnimationFrame(rafId);
+			if (rafId === null) {
+				if (typeof requestAnimationFrame !== "undefined") {
+					rafId = requestAnimationFrame(tick);
 				} else {
-					clearTimeout(rafId);
+					// Fallback for non-browser/test environments
+					rafId = Number(setTimeout(() => tick(Date.now()), minIntervalMs));
 				}
-				rafId = null;
 			}
-			const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-			tick(now);
-		}
-	};
-
-	throttled.isPending = function (): boolean {
-		return pending;
-	};
-
-	throttled.getEffectiveFps = function (): number {
-		return effectiveTargetFps;
-	};
-
-	throttled.setTargetFps = function (fps: number | "adaptive"): void {
-		currentTargetFpsSetting = fps;
-		if (fps === "adaptive") {
-			updateEffectiveInterval(isLowEnd ? 30 : 60);
-		} else {
-			updateEffectiveInterval(fps);
-		}
-	};
-
-	throttled.destroy = function (): void {
-		throttled.cancel();
-		latestPayload = undefined;
-	};
+		},
+		{
+			cancel(): void {
+				if (rafId !== null) {
+					if (typeof cancelAnimationFrame !== "undefined") {
+						cancelAnimationFrame(rafId);
+					} else {
+						clearTimeout(rafId);
+					}
+					rafId = null;
+				}
+				pending = false;
+			},
+			flush(): void {
+				if (pending) {
+					if (rafId !== null) {
+						if (typeof cancelAnimationFrame !== "undefined") {
+							cancelAnimationFrame(rafId);
+						} else {
+							clearTimeout(rafId);
+						}
+						rafId = null;
+					}
+					const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+					tick(now);
+				}
+			},
+			isPending(): boolean {
+				return pending;
+			},
+			getEffectiveFps(): number {
+				return effectiveTargetFps;
+			},
+			setTargetFps(fps: number | "adaptive"): void {
+				currentTargetFpsSetting = fps;
+				if (fps === "adaptive") {
+					updateEffectiveInterval(isLowEnd ? 30 : 60);
+				} else {
+					updateEffectiveInterval(fps);
+				}
+			},
+			destroy(): void {
+				throttled.cancel();
+				latestPayload = undefined;
+			},
+		},
+	);
 
 	return throttled;
 }

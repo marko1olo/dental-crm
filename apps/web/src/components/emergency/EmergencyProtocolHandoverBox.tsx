@@ -91,7 +91,7 @@ export function EmergencyProtocolHandoverBox({
 						{onWriteoffAntishockKit && (
 							<div className="emergency-protocol-action-row tertiary-actions" style={{ gridTemplateColumns: "1fr" }}>
 								<DenteButton type="button" variant="secondary" size="md" className={`emergency-copy-act-btn ${isKitWrittenOff ? "teal" : "surface"}`} onClick={onWriteoffAntishockKit} data-testid="emergency-handover-writeoff-btn" title="Списать аптечку «Антишок» со склада (остаток может уйти в минус)" leftIcon={isKitWrittenOff ? <Check size={16} /> : <PackageCheck size={16} />}>
-									<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Аптечка «Антишок» списана" : "Списать аптечку «Антишок»"}</span>
+									<span>{isWritingOffKit ? "Списываем со склада" : isKitWrittenOff ? "Аптечка «Антишок» списана" : "Списать аптечку «Антишок»"}</span>
 								</DenteButton>
 							</div>
 						)}

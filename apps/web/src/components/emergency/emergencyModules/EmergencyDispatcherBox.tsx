@@ -77,7 +77,7 @@ export function EmergencyDispatcherBox({
 					title="Списать аптечку «Антишок» со склада (остаток может уйти в минус)"
 					leftIcon={isKitWrittenOff ? <Check size={18} /> : <PackageCheck size={18} />}
 				>
-					<span>{isWritingOffKit ? "Списание со склада..." : isKitWrittenOff ? "Аптечка «Антишок» списана" : "Списать аптечку «Антишок»"}</span>
+					<span>{isWritingOffKit ? "Списываем со склада" : isKitWrittenOff ? "Аптечка «Антишок» списана" : "Списать аптечку «Антишок»"}</span>
 				</DenteButton>
 
 				{onApplyToDiary ? (

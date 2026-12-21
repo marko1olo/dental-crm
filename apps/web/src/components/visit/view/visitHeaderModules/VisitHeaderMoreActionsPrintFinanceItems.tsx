@@ -30,7 +30,7 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 				leftIcon={<FileText className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
 				<span className="flex flex-col">
-					<span className="font-semibold">Печать Акта выполненных работ</span>
+					<span className="font-semibold">Печать акта выполненных работ</span>
 					<span className="text-[10px] font-normal text-[var(--muted)]">Реестр оказанных медицинских услуг</span>
 				</span>
 			</DenteButton>
@@ -48,7 +48,7 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 				leftIcon={<Calculator className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
 				<span className="flex flex-col">
-					<span className="font-semibold">Печать Сметы и плана лечения</span>
+					<span className="font-semibold">Печать сметы и плана лечения</span>
 					<span className="text-[10px] font-normal text-[var(--muted)]">Финансовый расчёт и гарантийные сроки</span>
 				</span>
 			</DenteButton>

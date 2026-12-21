@@ -23,12 +23,15 @@ import {
 	logger,
 } from "../utils/logger";
 import {
+	isPlainRecord,
+	parseJsonRecord,
+} from "../utils/typeGuards";
+import {
 	localDraftString,
 	sensitiveLocalDraftRetentionMs,
 } from "./storageHelpers";
 import {
 	type DocumentIssueSignatureDraft,
-	type DocumentPayloadDraftEntry,
 	type DocumentPayloadDraftStore,
 	type MedicalRecordExtractDocumentDraftFields,
 } from "./types";
@@ -96,7 +99,7 @@ export function loadDocumentIssueSignatureDraft(
 				? safeLocalStorageGetItem(documentIssueSignatureStorageKey)
 				: null);
 		if (!raw) return fallback;
-		const parsed = JSON.parse(raw) as Partial<DocumentIssueSignatureDraft>;
+		const parsed = parseJsonRecord(raw);
 		if (parsed?.version !== 1) return fallback;
 		const savedAt = typeof parsed.savedAt === "string" ? parsed.savedAt : "";
 		if (!localSavedAtFresh(savedAt, localConvenienceRetentionMs)) {
@@ -186,10 +189,8 @@ export function emptyMedicalRecordExtractDocumentDraftFields(): MedicalRecordExt
 export function normalizeMedicalRecordExtractDocumentDraftFields(
 	value: unknown,
 ): MedicalRecordExtractDocumentDraftFields | null {
-	if (!value || typeof value !== "object") return null;
-	const candidate = value as Partial<
-		Record<keyof MedicalRecordExtractDocumentDraftFields, unknown>
-	>;
+	if (!isPlainRecord(value)) return null;
+	const candidate = value;
 	return {
 		recordExtractPeriodStart: localDraftString(
 			candidate.recordExtractPeriodStart,
@@ -250,11 +251,10 @@ export function loadDocumentPayloadDraftStore(
 				? safeLocalStorageGetItem(documentPayloadDraftStorageKey)
 				: null);
 		if (!raw) return emptyDocumentPayloadDraftStore();
-		const parsed = JSON.parse(raw) as Partial<DocumentPayloadDraftStore>;
+		const parsed = parseJsonRecord(raw);
 		if (
 			parsed?.version !== 1 ||
-			!parsed.drafts ||
-			typeof parsed.drafts !== "object"
+			!isPlainRecord(parsed.drafts)
 		)
 			return emptyDocumentPayloadDraftStore();
 		const drafts: DocumentPayloadDraftStore["drafts"] = {};
@@ -263,16 +263,16 @@ export function loadDocumentPayloadDraftStore(
 			if (
 				!key ||
 				key.length > 320 ||
-				!rawEntry ||
-				typeof rawEntry !== "object"
+				!isPlainRecord(rawEntry)
 			) {
 				pruned = true;
 				continue;
 			}
-			const entry = rawEntry as Partial<DocumentPayloadDraftEntry>;
+			const entry = rawEntry;
+			const kind = entry.kind;
 			if (
-				entry.kind !== "dental_outpatient_card_043u" &&
-				entry.kind !== "medical_record_extract"
+				kind !== "dental_outpatient_card_043u" &&
+				kind !== "medical_record_extract"
 			) {
 				pruned = true;
 				continue;
@@ -291,15 +291,15 @@ export function loadDocumentPayloadDraftStore(
 				continue;
 			}
 			const fields =
-				entry.kind === "dental_outpatient_card_043u"
-					? (entry.fields ?? {})
+				kind === "dental_outpatient_card_043u"
+					? (isPlainRecord(entry.fields) ? entry.fields : {})
 					: normalizeMedicalRecordExtractDocumentDraftFields(entry.fields);
 			if (!fields) {
 				pruned = true;
 				continue;
 			}
 			drafts[key] = {
-				kind: entry.kind,
+				kind,
 				patientId: entry.patientId,
 				visitId:
 					typeof entry.visitId === "string" && entry.visitId
@@ -325,7 +325,8 @@ export function loadDocumentPayloadDraftStore(
 				safeLocalStorageRemoveItem(documentPayloadDraftStorageKey);
 		}
 		return { version: 1, drafts };
-	} catch {
+	} catch (error) {
+		logger.warn("[documentDrafts] Failed to load payload drafts", error);
 		// Payload drafts are recovery data only; missing or invalid local storage defaults to empty.
 		return emptyDocumentPayloadDraftStore();
 	}
@@ -338,7 +339,7 @@ export function loadMedicalRecordExtractDocumentDraft(
 	if (!key || typeof window === "undefined") return null;
 	const draft = loadDocumentPayloadDraftStore(organizationId).drafts[key];
 	return draft?.kind === "medical_record_extract"
-		? (draft.fields as MedicalRecordExtractDocumentDraftFields)
+		? normalizeMedicalRecordExtractDocumentDraftFields(draft.fields)
 		: null;
 }
 

@@ -320,7 +320,7 @@ export function buildDocumentPackageStatePatch(
 	switch (packageId) {
 		case "primary": {
 			return {
-				selectedDocumentKind: "patient_intake_questionnaire" as DocumentKind,
+				selectedDocumentKind: "patient_intake_questionnaire" satisfies DocumentKind,
 				// 1051n Informed Consent Defaults
 				informedConsentIntervention: BASE_INFORMED_CONSENT_PRESET.intervention,
 				informedConsentDiagnosisOrIndication: BASE_INFORMED_CONSENT_PRESET.diagnosisOrIndication,
@@ -372,7 +372,7 @@ export function buildDocumentPackageStatePatch(
 		case "clinical": {
 			const carePreset = postVisitCarePresets.filling_restoration;
 			return {
-				selectedDocumentKind: "dental_medical_card_043u" as DocumentKind,
+				selectedDocumentKind: "dental_medical_card_043u" satisfies DocumentKind,
 				// Procedure Specific Consent Defaults
 				procedureConsentProcedureType: procPreset.procedureType,
 				procedureConsentProcedureName: procPreset.procedureName,
@@ -406,7 +406,7 @@ export function buildDocumentPackageStatePatch(
 
 		case "tax": {
 			return {
-				selectedDocumentKind: "tax_deduction_certificate" as DocumentKind,
+				selectedDocumentKind: "tax_deduction_certificate" satisfies DocumentKind,
 				taxDocumentYear: currentYear,
 				taxApplicationForm: "standard",
 				taxApplicationDeliveryChannel: "in_person",
@@ -429,7 +429,7 @@ export function buildDocumentPackageStatePatch(
 		case "referral":
 		case "hospital": {
 			return {
-				selectedDocumentKind: "xray_cbct_referral" as DocumentKind,
+				selectedDocumentKind: "xray_cbct_referral" satisfies DocumentKind,
 				// Dental Medical Card 043/u
 				dentalMedicalCardOfficialFormChecked: true,
 				// Attendance Certificate

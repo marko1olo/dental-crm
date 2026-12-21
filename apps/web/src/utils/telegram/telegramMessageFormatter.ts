@@ -175,9 +175,9 @@ export const telegramOutboxStatusFilterLabels: Record<
 export const telegramOutboxTemplateFilterOptions: TelegramOutboxTemplateFilter[] =
 	[
 		"all",
-		...(Object.keys(
-			telegramTemplateLabels,
-		) as DenteTelegramMessagePreview["templateKind"][]),
+		...Object.keys(telegramTemplateLabels).filter((key): key is DenteTelegramMessagePreview["templateKind"] =>
+			isRecordKey(key, telegramTemplateLabels),
+		),
 	];
 
 export const telegramOutboxTemplateFilterLabels: Record<
@@ -199,9 +199,7 @@ export function isTelegramOutboxStatusFilterPreference(
 ): value is TelegramOutboxStatusFilter {
 	return (
 		typeof value === "string" &&
-		telegramOutboxStatusFilterOptions.includes(
-			value as TelegramOutboxStatusFilter,
-		)
+		telegramOutboxStatusFilterOptions.some((option) => option === value)
 	);
 }
 
@@ -210,9 +208,7 @@ export function isTelegramOutboxTemplateFilterPreference(
 ): value is TelegramOutboxTemplateFilter {
 	return (
 		typeof value === "string" &&
-		telegramOutboxTemplateFilterOptions.includes(
-			value as TelegramOutboxTemplateFilter,
-		)
+		telegramOutboxTemplateFilterOptions.some((option) => option === value)
 	);
 }
 
