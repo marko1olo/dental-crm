@@ -135,7 +135,20 @@ html.dark .topbar .eyebrow,
 }
 
 /* ---------- 6.1 РАБОЧЕЕ ПРОСТРАНСТВО & ГРИДЫ ---------- */
-.workspace,
+.workspace {
+	flex: 1;
+	justify-self: stretch;
+	overflow-y: auto;
+	padding: 0 24px 32px;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
 .dnt-content {
 	flex: 1;
 	overflow-y: auto;
