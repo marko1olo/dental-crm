@@ -126,12 +126,42 @@ async function buildShiftReconciliationPayload(tx: TenantDb, orgId: string) {
 
 export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 	/**
-	 * 1. POST & GET /api/fiscal/x-report
-	 * Промежуточный срез смены без гашения (Х-отчет 54-ФЗ).
+	 * 1. POST /api/fiscal/x-report (печать X-отчёта на ККТ вне PG TX)
+	 *    GET  /api/fiscal/x-report (строго READ ONLY срез без аппаратных side-effect'ов)
 	 */
-	const handleXReport = async ({
+	const formatXReportResponse = (
+		dbSnapshot: Awaited<ReturnType<typeof readXReportDbSnapshot>>,
+		params: {
+			shiftNumber: number;
+			cashierFullName: string;
+			now: Date;
+			kktResult?: Awaited<ReturnType<typeof LanKktDriverService.printXReport>> | undefined;
+		},
+	) => {
+		const shiftStatus: "open" | "closed" =
+			dbSnapshot.openShiftsCount > 0 ? "open" : "closed";
+		return {
+			success: true,
+			reportType: "x_report" as const,
+			shiftNumber: params.shiftNumber,
+			status: shiftStatus,
+			openedAt: dbSnapshot.openedAt ?? params.now,
+			printedAt: params.now.toISOString(),
+			cashierFullName: params.cashierFullName,
+			totalCashInDrawerRub: kopecksToRub(dbSnapshot.totalCashKop),
+			totalCashInDrawerKopecks: dbSnapshot.totalCashKop,
+			totalIncomeRub: kopecksToRub(dbSnapshot.totalIncomeKop),
+			totalIncomeKopecks: dbSnapshot.totalIncomeKop,
+			totalExpenseRub: kopecksToRub(dbSnapshot.totalExpenseKop),
+			totalExpenseKopecks: dbSnapshot.totalExpenseKop,
+			openShiftsCount: dbSnapshot.openShiftsCount,
+			boxesCount: dbSnapshot.boxesCount,
+			kktResult: params.kktResult,
+		};
+	};
+
+	const handlePostXReport = async ({
 		organizationId,
-		runReadTx,
 		runWriteTx,
 		request,
 		reply,
@@ -140,8 +170,7 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 			return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
 		}
 		const orgId = organizationId;
-		const queryOrBody = (request.method === "POST" ? request.body : request.query) ?? {};
-		const parsed = xReportQueryOrBodySchema.safeParse(queryOrBody);
+		const parsed = xReportQueryOrBodySchema.safeParse(request.body ?? {});
 		if (!parsed.success) {
 			return reply.code(400).send({
 				error: "ValidationError",
@@ -151,52 +180,31 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 		}
 
 		const cashierFullName = parsed.data.cashierFullName || "Кассир / Администратор";
-
-		const dbSnapshot =
-			request.method === "POST"
-				? await runWriteTx(async (tx) => {
-						await ensureOrganizationCashBoxes(tx, orgId);
-						return readXReportDbSnapshot(tx, orgId);
-					})
-				: await runReadTx(async (tx) => readXReportDbSnapshot(tx, orgId));
+		const dbSnapshot = await runWriteTx(async (tx) => {
+			await ensureOrganizationCashBoxes(tx, orgId);
+			return readXReportDbSnapshot(tx, orgId);
+		});
 
 		const currentShiftNumber = parsed.data.shiftNumber ?? dbSnapshot.firstShiftNumber;
 		const now = new Date();
 
-		// Аппаратный запрос Х-отчета строго ВНЕ транзакции PostgreSQL
+		// Аппаратный запрос Х-отчета строго ВНЕ транзакции PostgreSQL и только на POST
 		let kktResult: Awaited<ReturnType<typeof LanKktDriverService.printXReport>> | undefined;
-		if (request.method === "POST" || parsed.data.print) {
-			try {
-				kktResult = await LanKktDriverService.printXReport({
-					cashierName: cashierFullName,
-					shiftNumber: currentShiftNumber,
-				});
-			} catch (err: unknown) {
-				request.log.warn({ err }, "LanKktDriverService.printXReport non-blocking warning");
-			}
+		try {
+			kktResult = await LanKktDriverService.printXReport({
+				cashierName: cashierFullName,
+				shiftNumber: currentShiftNumber,
+			});
+		} catch (err: unknown) {
+			request.log.warn({ err }, "LanKktDriverService.printXReport non-blocking warning");
 		}
 
-		const shiftStatus: "open" | "closed" =
-			dbSnapshot.openShiftsCount > 0 ? "open" : "closed";
-
-		return {
-			success: true,
-			reportType: "x_report" as const,
+		return formatXReportResponse(dbSnapshot, {
 			shiftNumber: currentShiftNumber,
-			status: shiftStatus,
-			openedAt: dbSnapshot.openedAt ?? now,
-			printedAt: now.toISOString(),
 			cashierFullName,
-			totalCashInDrawerRub: kopecksToRub(dbSnapshot.totalCashKop),
-			totalCashInDrawerKopecks: dbSnapshot.totalCashKop,
-			totalIncomeRub: kopecksToRub(dbSnapshot.totalIncomeKop),
-			totalIncomeKopecks: dbSnapshot.totalIncomeKop,
-			totalExpenseRub: kopecksToRub(dbSnapshot.totalExpenseKop),
-			totalExpenseKopecks: dbSnapshot.totalExpenseKop,
-			openShiftsCount: dbSnapshot.openShiftsCount,
-			boxesCount: dbSnapshot.boxesCount,
+			now,
 			kktResult,
-		};
+		});
 	};
 
 	defineStreamRoute(app, {
@@ -204,14 +212,31 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 		path: "/api/fiscal/x-report",
 		permission: "finance.write",
 		authOptions: { allowClinicTokenWithoutStaff: true },
-		handler: handleXReport,
+		handler: handlePostXReport,
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/fiscal/x-report",
 		permission: "finance.read",
 		authOptions: { allowClinicTokenWithoutStaff: true },
-		handler: handleXReport,
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const parsed = xReportQueryOrBodySchema.safeParse(request.query ?? {});
+			if (!parsed.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректные параметры запроса Х-отчета.",
+					details: parsed.error.issues,
+				});
+			}
+			const cashierFullName = parsed.data.cashierFullName || "Кассир / Администратор";
+			const dbSnapshot = await readXReportDbSnapshot(tx, orgId);
+			const currentShiftNumber = parsed.data.shiftNumber ?? dbSnapshot.firstShiftNumber;
+			return formatXReportResponse(dbSnapshot, {
+				shiftNumber: currentShiftNumber,
+				cashierFullName,
+				now: new Date(),
+			});
+		},
 	});
 
 	/**

@@ -5,7 +5,6 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 	type TenantMutationContext,
@@ -457,18 +456,18 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 
 	/**
 	 * GET /api/patients/archive-reasons
-	 * Справочник нормативных причин списания в архив по 323-ФЗ.
+	 * Справочник нормативных причин списания в архив (чистый READ ONLY, без ПДн).
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/archive-reasons",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, reply }) => {
+		handler: async ({ organizationId: orgId, tx, reply }) => {
 			const { PatientArchiveReasonService } = await import(
 				"../../services/patients/PatientArchiveReasonService.js"
 			);
-			const reasons = await PatientArchiveReasonService.listReasons(orgId);
+			const reasons = await PatientArchiveReasonService.listReasonsReadOnly(orgId, tx);
 			return reply.send({ success: true, reasons });
 		},
 	});

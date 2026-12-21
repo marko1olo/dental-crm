@@ -25,11 +25,10 @@ import {
 	users,
 	warrantyCertificates,
 } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
-import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 
 function formatLocalDateToYmd(
 	dateInput: Date | string | null | undefined,
@@ -71,9 +70,8 @@ export async function resolvePassportRequestParams(
 		orgId = principal.organizationId;
 	}
 
-	const identity = getRequestIdentity(request);
-	const rawRole = (identity.role ?? request.user?.role ?? "").trim().toLowerCase();
-	const evalAccess = evaluateClinicalAccess(rawRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
+	const rawRole = (staffRole ?? "").trim().toLowerCase();
 	if (!evalAccess.hasClinicalAccess && !ALLOWED_PASSPORT_ROLES.has(rawRole)) {
 		reply.code(403).send({
 			error: "PermissionDenied",

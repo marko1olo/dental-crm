@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
-import { LAB_READ_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
+import { LAB_WRITE_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 import { patchLabOrderHandler } from "./patchModules/labOrderPatchHandler.js";
 import { batchPatchLabOrdersHandler } from "./patchModules/labOrderBatchPatchHandler.js";
 
@@ -22,7 +22,7 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		method: "PATCH",
 		path: "/api/lab/orders/batch-status",
 		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: batchStatusSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
@@ -50,7 +50,7 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		method: "PATCH",
 		path: "/api/lab/orders/:id",
 		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: partialUpdateSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
@@ -60,7 +60,7 @@ export async function registerOrderStatusPatchRoutes(app: FastifyInstance) {
 		method: "PATCH",
 		path: "/api/lab/orders/:id/status",
 		permission: LAB_PATCH_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: statusUpdateSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>

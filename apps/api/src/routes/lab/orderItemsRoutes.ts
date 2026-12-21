@@ -14,7 +14,7 @@ import {
 	insertLabItemTx,
 	updateLabItemTx,
 } from "./orderItemsCrud.js";
-import { LAB_READ_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
+import { LAB_READ_AUTH, LAB_WRITE_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 
 function readRouteParam(rawParams: unknown, key: string): string {
 	if (typeof rawParams !== "object" || rawParams === null) return "";
@@ -35,6 +35,12 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		reply: FastifyReply,
 	) => {
 		const labOrderId = readRouteParam(rawParams, "id");
+		if (!isValidUuid(labOrderId)) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный идентификатор заказа ЗТЛ (ожидается UUID).",
+			});
+		}
 
 		const items = await tx
 			.select()
@@ -87,6 +93,12 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		}
 
 		const labOrderId = readRouteParam(request.params, "id");
+		if (!isValidUuid(labOrderId)) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный идентификатор заказа ЗТЛ (ожидается UUID).",
+			});
+		}
 		const body = parsed.data;
 
 		const [order] = await tx
@@ -123,7 +135,7 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/lab/orders/:id/items",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: postItemSchema,
 		handler: async ({ organizationId, tx, request, reply }) =>
@@ -164,6 +176,12 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 
 		const labOrderId = readRouteParam(request.params, "id");
 		const itemId = readRouteParam(request.params, "itemId");
+		if (!isValidUuid(labOrderId) || !isValidUuid(itemId)) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный идентификатор заказа ЗТЛ или позиции (ожидается UUID).",
+			});
+		}
 		const body = parsed.data;
 
 		const [order] = await tx
@@ -202,7 +220,7 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		method: "PUT",
 		path: "/api/lab/orders/:id/items/:itemId",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		schema: putItemSchema,
 		handler: async ({ organizationId, tx, request, reply }) =>
@@ -231,6 +249,12 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 
 		const labOrderId = readRouteParam(request.params, "id");
 		const itemId = readRouteParam(request.params, "itemId");
+		if (!isValidUuid(labOrderId) || !isValidUuid(itemId)) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный идентификатор заказа ЗТЛ или позиции (ожидается UUID).",
+			});
+		}
 
 		const [order] = await tx
 			.select({ id: labOrders.id })
@@ -268,7 +292,7 @@ export async function registerOrderItemsRoutes(app: FastifyInstance) {
 		method: "DELETE",
 		path: "/api/lab/orders/:id/items/:itemId",
 		permission: LAB_ITEMS_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		schema: deleteItemSchema,
 		handler: async ({ organizationId, tx, request, reply }) =>

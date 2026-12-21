@@ -2,10 +2,9 @@ import { DEMO_SHOWCASE_ORG_ID, isDemoOrganizationId } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
-import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
-import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import {
 	seedDemoLabOrdersIfEmpty,
 	selectLabOrdersQuery,
@@ -37,9 +36,7 @@ export async function getLabOrdersHandler(
 		orgId = principal.organizationId;
 	}
 
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",

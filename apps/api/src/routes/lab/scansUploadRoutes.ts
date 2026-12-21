@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
 import { MAX_SCAN_FILE_SIZE_BYTES } from "../../services/labScanDirectUpload.js";
-import { LAB_READ_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
+import { LAB_READ_AUTH, LAB_WRITE_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 import {
 	handleDirectStorageDownload,
 	handleDirectStorageUpload,
@@ -45,7 +45,7 @@ export async function registerLabScansUploadRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/lab/orders/:id/scans/upload-url",
 		permission: LAB_SCANS_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		handler: async ({ organizationId, runReadTx, request, reply }) =>
 			handleLabScanUploadUrl(request, reply, { organizationId, runReadTx }),
 	});

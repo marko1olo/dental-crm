@@ -1,9 +1,11 @@
+import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { labOrders } from "../../db/schema.js";
+import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	getLabScanDownloadPresignedUrl,
@@ -40,6 +42,13 @@ export async function handleLabScanDownloadUrl(
 		orgId = principal.organizationId;
 	}
 
+	if (!isValidUuid(id)) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректный идентификатор заказа ЗТЛ (ожидается UUID).",
+		});
+	}
+
 	const parsedQuery = labScanDownloadQuerySchema.safeParse(request.query);
 	if (!parsedQuery.success) {
 		return reply.code(400).send({
@@ -70,7 +79,23 @@ export async function handleLabScanDownloadUrl(
 	const orgClean = orgId.replace(/[^a-zA-Z0-9_-]/g, "");
 	const orderClean = id.replace(/[^a-zA-Z0-9_-]/g, "");
 	const expectedPrefix = `org_${orgClean}/lab_orders/${orderClean}/`;
-	if (!storageKey.startsWith(expectedPrefix)) {
+	const lowerKey = storageKey.toLowerCase();
+	const hasTraversal =
+		storageKey.includes("\\") ||
+		storageKey.includes("\0") ||
+		storageKey.includes("..") ||
+		lowerKey.includes("%2e") ||
+		lowerKey.includes("%2f") ||
+		lowerKey.includes("%5c");
+	const relativeFileSegment = storageKey.startsWith(expectedPrefix)
+		? storageKey.slice(expectedPrefix.length)
+		: "";
+	if (
+		hasTraversal ||
+		!storageKey.startsWith(expectedPrefix) ||
+		!relativeFileSegment ||
+		relativeFileSegment.includes("/")
+	) {
 		return reply.code(403).send({
 			error: "AccessDenied",
 			message: "Доступ к файлам скана другого наряда или клиники запрещен.",
@@ -85,6 +110,13 @@ export async function handleLabScanDownloadUrl(
 	const presigned = getLabScanDownloadPresignedUrl({
 		storageKey,
 		expiresInSeconds: Number.isNaN(expiresInSeconds) ? undefined : expiresInSeconds,
+	});
+
+	await auditMedicalAccessFromRequest(request, {
+		organizationId: orgId,
+		action: "VIEW_LAB_SCAN_DOWNLOAD_URL",
+		diagnosis: "Получение ссылки на скачивание 3D-скана наряда ЗТЛ",
+		metadata: { labOrderId: id },
 	});
 
 	return reply.send({

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import { labClinicalPermission } from "./ordersCrudRoutes.js";
+import { LAB_WRITE_AUTH, labClinicalPermission } from "./ordersCrudRoutes.js";
 import {
 	handleCreateLabOrderEvent,
 	handleGetLabOrderEvents,
@@ -31,8 +31,8 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 		path: "/api/lab/orders/:id/events",
 		permission: LAB_PIPELINE_READ_PERMISSION,
 		authOptions: LAB_PIPELINE_AUTH,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			handleGetLabOrderEvents(request, reply, tx, organizationId),
+		handler: async ({ organizationId, tx, request, reply, afterRead }) =>
+			handleGetLabOrderEvents(request, reply, tx, organizationId, afterRead),
 	});
 
 	// POST: Фиксация этапа наряда ЗТЛ
@@ -46,7 +46,7 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/lab/orders/:id/events",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
-		authOptions: LAB_PIPELINE_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: eventPostSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
@@ -73,7 +73,7 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/lab/orders/:id/warranty-passport",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
-		authOptions: LAB_PIPELINE_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: issueWarrantyPassportSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
@@ -91,7 +91,7 @@ export async function registerLabPipelineRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/lab/orders/:id/pipeline-stage",
 		permission: LAB_PIPELINE_WRITE_PERMISSION,
-		authOptions: LAB_PIPELINE_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: pipelineStageSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>

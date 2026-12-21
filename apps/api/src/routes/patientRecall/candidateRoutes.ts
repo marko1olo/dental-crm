@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
+import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	findRecallCandidates,
@@ -26,12 +27,14 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 			tx,
 			request,
 			reply,
+			afterRead,
 		}: {
 			organizationId: string;
 			principal: VerifiedPrincipal;
 			tx: TenantDb;
 			request: FastifyRequest;
 			reply: FastifyReply;
+			afterRead: (fn: () => Promise<void>) => void;
 		}) => {
 			const parsed = listQuerySchema.safeParse(request.query);
 			if (!parsed.success) {
@@ -66,6 +69,14 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 				tx,
 			);
 			const maskPhones = await resolveListPhoneMasking(organizationId, principal, tx);
+			afterRead(() =>
+				auditMedicalAccessFromRequest(request, {
+					organizationId,
+					action: "VIEW_RECALL_CANDIDATES",
+					diagnosis: "Список кандидатов на профилактический осмотр",
+					metadata: { count: report.candidates.length },
+				}),
+			);
 			return {
 				...report,
 				candidates: applyDlpPhoneMaskingToListItems(report.candidates, maskPhones),

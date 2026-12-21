@@ -1,7 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import {
+	fetchRoleMatrixOverrides,
+	permissionRefusalMessage,
+	roleHasPermissionWithOverrides,
+} from "../../security/permissionsModules/index.js";
 import {
 	createLabOrderHandler,
 	deleteLabOrderHandler,
@@ -21,6 +27,43 @@ export const LAB_READ_AUTH = {
 	allowAdminSecretBypass: true,
 } as const;
 
+export const LAB_WRITE_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+	allowAdminSecretBypass: true,
+	requireStaffToken: true,
+} as const;
+
+export function evaluateLabClinicalAccess(
+	request: FastifyRequest,
+	rawRole?: string | null,
+) {
+	const identity = getRequestIdentity(request);
+	const reqUser = request.user;
+	const staffRole = rawRole ?? identity.role ?? reqUser?.role ?? null;
+	const reqUserClinicalRole =
+		typeof reqUser?.clinicalRole === "string" ? reqUser.clinicalRole : null;
+	const reqUserCanSign =
+		typeof reqUser?.canSignMedicalRecords === "boolean"
+			? reqUser.canSignMedicalRecords
+			: undefined;
+	const reqUserSpecialties = Array.isArray(reqUser?.specialties)
+		? reqUser.specialties.filter((item): item is string => typeof item === "string")
+		: null;
+	const reqUserIsMedicalWorker =
+		typeof reqUser?.isMedicalWorker === "boolean"
+			? reqUser.isMedicalWorker
+			: undefined;
+	return {
+		staffRole,
+		evalAccess: evaluateClinicalAccess(staffRole, {
+			clinicalRole: identity.clinicalRole ?? reqUserClinicalRole,
+			canSignMedicalRecords: identity.canSignMedicalRecords ?? reqUserCanSign,
+			specialties: identity.specialties ?? reqUserSpecialties,
+			isMedicalWorker: identity.isMedicalWorker ?? reqUserIsMedicalWorker,
+		}),
+	};
+}
+
 export function labClinicalPermission(
 	permissionLabel:
 		| "clinical.lab_order.read"
@@ -28,17 +71,21 @@ export function labClinicalPermission(
 		| "clinical.lab_order.passport.read",
 ) {
 	return {
-		customCheck: (
+		customCheck: async (
 			principal: VerifiedPrincipal,
-			_request: FastifyRequest,
+			request: FastifyRequest,
 			reply: FastifyReply,
-		): boolean => {
+		): Promise<boolean> => {
 			if (principal.authMode === "admin_secret" || principal.authMode === "clinic_token") {
 				return true;
 			}
+			const identity = getRequestIdentity(request);
 			const evalAccess = evaluateClinicalAccess(principal.role, {
-				clinicalRole: principal.clinicalRole,
-				canSignMedicalRecords: principal.canSignMedicalRecords,
+				clinicalRole: principal.clinicalRole ?? identity.clinicalRole,
+				canSignMedicalRecords:
+					principal.canSignMedicalRecords ?? identity.canSignMedicalRecords,
+				specialties: identity.specialties,
+				isMedicalWorker: principal.isMedicalWorker ?? identity.isMedicalWorker,
 			});
 			if (!evalAccess.hasClinicalAccess) {
 				reply.code(403).send({
@@ -48,6 +95,24 @@ export function labClinicalPermission(
 					message: `Отказ в доступе к ЗТЛ: ${evalAccess.reason}`,
 				});
 				return false;
+			}
+			// Операции записи требуют clinical.write (с учётом оверрайдов клиники),
+			// чтобы read-only роли (assistant, nurse, зубной техник и др.) не могли править/удалять наряды ЗТЛ.
+			// Исключение: admin_clinical (роль admin с подтверждённой клинической квалификацией).
+			if (
+				permissionLabel === "clinical.lab_order.write" &&
+				evalAccess.normalizedRole !== "admin_clinical"
+			) {
+				const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
+				if (!roleHasPermissionWithOverrides(principal.role, "clinical.write", overrides)) {
+					reply.code(403).send({
+						error: "PermissionDenied",
+						permission: permissionLabel,
+						role: principal.role,
+						message: permissionRefusalMessage(principal.role, "clinical.write"),
+					});
+					return false;
+				}
 			}
 			return true;
 		},
@@ -79,7 +144,7 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/lab/orders",
 		permission: LAB_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "optional_header",
 		schema: createSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
@@ -107,7 +172,7 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		method: "PUT",
 		path: "/api/lab/orders/:id",
 		permission: LAB_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		schema: updateSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
@@ -125,7 +190,7 @@ export async function registerOrdersCrudRoutes(app: FastifyInstance) {
 		method: "DELETE",
 		path: "/api/lab/orders/:id",
 		permission: LAB_WRITE_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		schema: deleteSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>

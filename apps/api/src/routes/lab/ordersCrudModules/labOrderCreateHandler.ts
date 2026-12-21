@@ -5,9 +5,9 @@ import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import { getRequestIdentity } from "../../../security/identity.js";
-import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import { insertLabOrderInDb } from "./labOrderDbOperations.js";
 import { createLabOrderSchema } from "./labOrderValidationSchemas.js";
 
@@ -63,8 +63,7 @@ export async function createLabOrderHandler(
 	}
 
 	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",

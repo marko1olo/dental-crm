@@ -12,10 +12,9 @@ import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
-import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
 import { mapStageOrStatusToMilestone } from "../types.js";
 import { executeLabOrderPatchTx } from "./labOrderPatchDb.js";
@@ -67,9 +66,7 @@ export async function batchPatchLabOrdersHandler(
 		orgId = principal.organizationId;
 	}
 
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",

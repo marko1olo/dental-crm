@@ -5,9 +5,8 @@ import { generateUuidV7, isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { labOrders } from "../../db/schema.js";
-import { getRequestIdentity } from "../../security/identity.js";
-import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import { evaluateLabClinicalAccess } from "./ordersCrudRoutes.js";
 import {
 	getLabScanDownloadPresignedUrl,
 	getLabScanUploadPresignedUrl,
@@ -45,9 +44,7 @@ export async function handleLabScanUploadUrl(
 		orgId = principal.organizationId;
 	}
 
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",
@@ -81,6 +78,12 @@ export async function handleLabScanUploadUrl(
 
 	const parsedParams = labScanUploadParamsSchema.safeParse(request.params);
 	const id = parsedParams.success ? parsedParams.data.id : "";
+	if (!isValidUuid(id)) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректный идентификатор заказа ЗТЛ (ожидается UUID).",
+		});
+	}
 	const parsedBody = labScanUploadBodySchema.safeParse(request.body);
 	if (!parsedBody.success) {
 		return reply.code(400).send({

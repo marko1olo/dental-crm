@@ -156,6 +156,52 @@ export class PatientArchiveReasonService {
 	}
 
 	/**
+	 * Чистое read-only чтение причин списания в архив без INSERT (безопасно для READ ONLY TX).
+	 * Если в БД для организации ещё нет записей, возвращает нормативный список по 323-ФЗ.
+	 */
+	static async listReasonsReadOnly(
+		organizationId: string,
+		tx: TenantDb,
+		options?: { includeInactive?: boolean | undefined },
+	): Promise<ArchiveReasonDto[]> {
+		const whereClause = options?.includeInactive
+			? eq(patientArchiveReasons.organizationId, organizationId)
+			: and(
+					eq(patientArchiveReasons.organizationId, organizationId),
+					eq(patientArchiveReasons.isActive, true),
+				);
+
+		const rows = await tx
+			.select()
+			.from(patientArchiveReasons)
+			.where(whereClause);
+
+		if (rows.length > 0) {
+			return rows.map((r) => ({
+				...r,
+				createdAt: new Date(r.createdAt),
+				updatedAt: new Date(r.updatedAt),
+			}));
+		}
+
+		const now = new Date();
+		return DEFAULT_323_FZ_ARCHIVE_REASONS.map((r) => ({
+			id: `default-${r.code}`,
+			organizationId,
+			code: r.code,
+			name: r.name,
+			description: r.description,
+			legalBasis: r.legalBasis,
+			isBookingBlocked: r.isBookingBlocked,
+			requiresDocumentation: r.requiresDocumentation,
+			isDefault: r.isDefault,
+			isActive: true,
+			createdAt: now,
+			updatedAt: now,
+		}));
+	}
+
+	/**
 	 * Возвращает список причин списания в архив клиники.
 	 */
 	static async listReasons(

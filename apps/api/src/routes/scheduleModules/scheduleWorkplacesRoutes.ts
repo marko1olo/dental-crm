@@ -12,7 +12,6 @@ import { resolveScheduleDateBounds } from "../appointments/appointmentsQueryRout
 const SCHEDULE_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 	allowAdminSecretBypass: true,
-	allowUnverifiedHeaderRead: true,
 } as const;
 
 const SCHEDULE_READ_PERMISSION = {

@@ -2,10 +2,9 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { generateUuidV7 } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
-import { getRequestIdentity } from "../../../security/identity.js";
-import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import { deleteLabOrderInDb } from "./labOrderDbOperations.js";
 
 /**
@@ -28,9 +27,7 @@ export async function deleteLabOrderHandler(
 		orgId = principal.organizationId;
 	}
 
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",

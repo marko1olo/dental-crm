@@ -5,10 +5,10 @@ import { generateUuidV7, isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { labOrderEvents, labOrders } from "../../../db/schema.js";
-import { getRequestIdentity } from "../../../security/identity.js";
-import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
+import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import { createLabOrderEventSchema } from "../types.js";
 
 const labOrderIdParamSchema = z
@@ -27,6 +27,7 @@ export async function handleGetLabOrderEvents(
 	reply: FastifyReply,
 	externalTx?: TenantDb,
 	preverifiedOrgId?: string,
+	afterRead?: (fn: () => Promise<void>) => void,
 ) {
 	let orgId = preverifiedOrgId;
 	if (!orgId) {
@@ -38,9 +39,7 @@ export async function handleGetLabOrderEvents(
 		orgId = principal.organizationId;
 	}
 
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",
@@ -51,6 +50,12 @@ export async function handleGetLabOrderEvents(
 	}
 
 	const labOrderId = readLabOrderIdParam(request);
+	if (!isValidUuid(labOrderId)) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректный идентификатор заказа ЗТЛ (ожидается UUID).",
+		});
+	}
 
 	const runQuery = (tx: TenantDb) =>
 		tx
@@ -65,6 +70,19 @@ export async function handleGetLabOrderEvents(
 			.orderBy(desc(labOrderEvents.createdAt));
 
 	const events = externalTx ? await runQuery(externalTx) : await withTenantReadCtx(orgId, runQuery);
+
+	const runAudit = () =>
+		auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			action: "VIEW_LAB_ORDER_EVENTS",
+			diagnosis: "Журнал этапов наряд-заказа зуботехнической лаборатории",
+			metadata: { labOrderId },
+		});
+	if (afterRead) {
+		afterRead(runAudit);
+	} else {
+		await runAudit();
+	}
 
 	return reply.send({ events });
 }
@@ -84,9 +102,7 @@ export async function handleCreateLabOrderEvent(
 		orgId = principal.organizationId;
 	}
 
-	const identity = getRequestIdentity(request);
-	const staffRole = identity.role ?? request.user?.role ?? null;
-	const evalAccess = evaluateClinicalAccess(staffRole);
+	const { staffRole, evalAccess } = evaluateLabClinicalAccess(request);
 	if (!evalAccess.hasClinicalAccess) {
 		return reply.code(403).send({
 			error: "PermissionDenied",
@@ -112,6 +128,12 @@ export async function handleCreateLabOrderEvent(
 	}
 
 	const labOrderId = readLabOrderIdParam(request);
+	if (!isValidUuid(labOrderId)) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректный идентификатор заказа ЗТЛ (ожидается UUID).",
+		});
+	}
 	const parsed = createLabOrderEventSchema.safeParse(request.body);
 	if (!parsed.success) {
 		return reply.code(400).send({
