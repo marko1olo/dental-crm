@@ -509,6 +509,11 @@ describe("UX-V2V5 Clinical AI Brain & Copilot UI (6G)", () => {
 		});
 		assert.equal(chunk.state, "spooled_encrypted");
 		assert.equal(chunk.sha256.length, 64);
+		assert.equal(chunk.payloadVersion, 2);
+		assert.ok(chunk.ciphertextBytes instanceof Uint8Array);
+		assert.ok(chunk.ivBytes instanceof Uint8Array);
+		assert.equal(chunk.ciphertextBase64, undefined);
+		assert.equal(chunk.ivBase64, undefined);
 
 		const drainedIds: string[] = [];
 		const drainRes = await spool.drainVisitSpool(visitId, async (payload, headers) => {
@@ -525,6 +530,51 @@ describe("UX-V2V5 Clinical AI Brain & Copilot UI (6G)", () => {
 		assert.equal(shredded, 1);
 		const remaining = await spool.listVisitChunks(visitId);
 		assert.equal(remaining.length, 0);
+
+		// Verify stale keyEpoch chunks are purged on init instead of lingering for 24h,
+		// and repeated enqueueChunk calls do NOT call getAll() on every chunk.
+		let getAllCalls = 0;
+		const backing = new Map<string, Awaited<ReturnType<typeof spool.enqueueChunk>>>();
+		const futureIso = new Date(Date.now() + 23 * 60 * 60 * 1000).toISOString();
+		backing.set("stale-epoch-1", {
+			...chunk,
+			spoolChunkId: "stale-epoch-1",
+			keyEpoch: "00000000-0000-7000-8000-000000000099",
+			expiresAtIso: futureIso,
+		});
+		const spoolWithSpy = new OfflineDictationSpoolManager({
+			getAll: async () => {
+				getAllCalls += 1;
+				return Array.from(backing.values());
+			},
+			put: async (rec) => {
+				backing.set(rec.spoolChunkId, rec);
+			},
+			delete: async (id) => {
+				backing.delete(id);
+			},
+			clear: async () => {
+				backing.clear();
+			},
+		});
+		await spoolWithSpy.enqueueChunk({
+			visitId,
+			segmentSeq: 1,
+			startMs: 0,
+			endMs: 1000,
+			transcriptText: "Первый",
+			audioBytes: new Uint8Array([9, 8, 7]),
+		});
+		await spoolWithSpy.enqueueChunk({
+			visitId,
+			segmentSeq: 2,
+			startMs: 1000,
+			endMs: 2000,
+			transcriptText: "Второй",
+			audioBytes: new Uint8Array([6, 5, 4]),
+		});
+		assert.equal(backing.has("stale-epoch-1"), false, "Stale keyEpoch chunk must be purged immediately");
+		assert.equal(getAllCalls, 1, "enqueueChunk must not scan getAll() on every chunk");
 	});
 
 	it("6. VisionOverlayLayer renders GOST disclaimer, confidence filtering, and calls /api/imaging/ai-feedback", async () => {

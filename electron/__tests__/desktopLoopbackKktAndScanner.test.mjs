@@ -256,6 +256,7 @@ test("Wave6 Desktop Runtime: Honest KKT Framing, Loopback HTTP & TWAIN/WIA/HotFo
 		const runtimeConfigPath = path.join(tempRoot, "userData", "runtime.json");
 		fs.mkdirSync(assetsDir, { recursive: true });
 		fs.writeFileSync(path.join(distDir, "index.html"), "<!doctype html><html><body>DENTE_LOOPBACK_OK</body></html>", "utf8");
+		fs.writeFileSync(path.join(distDir, "sw.js"), "self.addEventListener('fetch',()=>{});", "utf8");
 		fs.writeFileSync(path.join(assetsDir, "app.js"), "console.log('ok');", "utf8");
 
 		const mockApiServer = http.createServer((req, res) => {
@@ -313,6 +314,30 @@ test("Wave6 Desktop Runtime: Honest KKT Framing, Loopback HTTP & TWAIN/WIA/HotFo
 			const jsRes = await fetch(`${loopback.url}/assets/app.js`);
 			assert.equal(jsRes.status, 200);
 			assert.ok(jsRes.headers.get("content-type")?.includes("application/javascript"));
+			assert.equal(jsRes.headers.get("content-length"), String(Buffer.byteLength("console.log('ok');")));
+			assert.ok(jsRes.headers.get("cache-control")?.includes("immutable"));
+
+			const swRes = await fetch(`${loopback.url}/sw.js`);
+			assert.equal(swRes.status, 200);
+			assert.equal(swRes.headers.get("cache-control"), "public, max-age=3600");
+			assert.equal(swRes.headers.get("content-length"), String(Buffer.byteLength("self.addEventListener('fetch',()=>{});")));
+
+			const headRes = await fetch(`${loopback.url}/assets/app.js`, { method: "HEAD" });
+			assert.equal(headRes.status, 200);
+			assert.equal(headRes.headers.get("content-length"), String(Buffer.byteLength("console.log('ok');")));
+			assert.equal((await headRes.text()).length, 0);
+
+			const mainExports = require("../main.cjs");
+			assert.equal(mainExports.isImmutableAssetUrl(`${loopback.url}/assets/app.abc123.js`), true);
+			assert.equal(mainExports.isImmutableAssetUrl(`${loopback.url}/sw.js`), false);
+			assert.equal(mainExports.isImmutableAssetUrl(`${loopback.url}/favicon.png`), false);
+			assert.equal(mainExports.isImmutableAssetUrl(`${loopback.url}/index.html?next=/assets/foo.js`), false);
+			const splashUrl = mainExports.buildStartupSplashDataUrl({ progress: 42, message: "Запуск базы данных…" });
+			assert.ok(splashUrl.startsWith("data:text/html;charset=utf-8,"));
+			const splashHtml = decodeURIComponent(splashUrl.slice("data:text/html;charset=utf-8,".length));
+			assert.ok(splashHtml.includes("42%"));
+			assert.ok(splashHtml.includes("Запуск базы данных…"));
+			assert.ok(splashHtml.includes("onStartupProgress"));
 
 			const traversalStatus = await new Promise((resolve, reject) => {
 				const parsed = new URL(loopback.url);

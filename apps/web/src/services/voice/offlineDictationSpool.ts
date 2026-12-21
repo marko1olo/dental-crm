@@ -8,7 +8,7 @@
  * - Автоочистка: крипто-уничтожение после подписи визита или по истечении 24 часов.
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { clientLogger } from "../logging/clientLogger";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 import {
@@ -47,8 +47,11 @@ export interface EncryptedSpoolChunkRecord {
 	readonly speakerRole: SpoolSpeakerRole;
 	readonly mimeType: string;
 	readonly sha256: string;
-	readonly ivBase64: string;
-	readonly ciphertextBase64: string;
+	readonly payloadVersion?: 1 | 2 | undefined;
+	readonly ivBytes?: Uint8Array | ArrayBuffer | undefined;
+	readonly ciphertextBytes?: Uint8Array | ArrayBuffer | undefined;
+	readonly ivBase64?: string | undefined;
+	readonly ciphertextBase64?: string | undefined;
 	readonly keyEpoch: string;
 	readonly capturedAtIso: string;
 	readonly expiresAtIso: string;
@@ -188,16 +191,9 @@ class UnifiedIdbSpoolBackend implements SpoolStorageBackend {
 	}
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-	let binary = "";
-	for (let i = 0; i < bytes.length; i += 1) {
-		binary += String.fromCharCode(bytes[i] ?? 0);
-	}
-	if (typeof btoa === "function") {
-		return btoa(binary);
-	}
-	return Buffer.from(bytes).toString("base64");
-}
+const BINARY_FRAME_MAGIC = new Uint8Array([0x44, 0x53, 0x50, 0x32]); // "DSP2"
+const BINARY_FRAME_HEADER_BYTES = 8;
+const PURGE_THROTTLE_MS = 60_000;
 
 function base64ToBytes(encoded: string): Uint8Array {
 	if (typeof atob === "function") {
@@ -209,6 +205,47 @@ function base64ToBytes(encoded: string): Uint8Array {
 		return out;
 	}
 	return new Uint8Array(Buffer.from(encoded, "base64"));
+}
+
+function toUint8Array(data: Uint8Array | ArrayBuffer | undefined): Uint8Array | null {
+	if (data instanceof Uint8Array) return data;
+	if (data instanceof ArrayBuffer) return new Uint8Array(data);
+	return null;
+}
+
+function encodeBinaryPayload(transcriptText: string, audioBytes: Uint8Array): Uint8Array {
+	const transcriptBytes = new TextEncoder().encode(transcriptText);
+	const out = new Uint8Array(BINARY_FRAME_HEADER_BYTES + transcriptBytes.byteLength + audioBytes.byteLength);
+	out.set(BINARY_FRAME_MAGIC, 0);
+	const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+	view.setUint32(4, transcriptBytes.byteLength, false);
+	out.set(transcriptBytes, BINARY_FRAME_HEADER_BYTES);
+	out.set(audioBytes, BINARY_FRAME_HEADER_BYTES + transcriptBytes.byteLength);
+	zeroFillBytes(transcriptBytes);
+	return out;
+}
+
+function hasBinaryFrameMagic(bytes: Uint8Array): boolean {
+	return (
+		bytes.byteLength >= BINARY_FRAME_HEADER_BYTES &&
+		bytes[0] === BINARY_FRAME_MAGIC[0] &&
+		bytes[1] === BINARY_FRAME_MAGIC[1] &&
+		bytes[2] === BINARY_FRAME_MAGIC[2] &&
+		bytes[3] === BINARY_FRAME_MAGIC[3]
+	);
+}
+
+function decodeBinaryPayload(bytes: Uint8Array): { transcriptText: string; audioBytes: Uint8Array } {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const transcriptLen = view.getUint32(4, false);
+	const audioOffset = BINARY_FRAME_HEADER_BYTES + transcriptLen;
+	if (audioOffset > bytes.byteLength) {
+		throw new Error("Некорректная длина локального фрагмента записи");
+	}
+	const transcriptText = new TextDecoder().decode(bytes.subarray(BINARY_FRAME_HEADER_BYTES, audioOffset));
+	const audioBytes = new Uint8Array(bytes.byteLength - audioOffset);
+	audioBytes.set(bytes.subarray(audioOffset));
+	return { transcriptText, audioBytes };
 }
 
 function zeroFillBytes(buf: Uint8Array): void {
@@ -253,6 +290,8 @@ export class OfflineDictationSpoolManager {
 	private sessionKey: CryptoKey | null = null;
 	private keyEpoch = generateUuidV7();
 	private isDraining = false;
+	private initialPurgeDone = false;
+	private lastPurgeMs = 0;
 
 	constructor(storage?: SpoolStorageBackend) {
 		if (storage) {
@@ -268,7 +307,6 @@ export class OfflineDictationSpoolManager {
 		if (!cryptoObj?.subtle) {
 			throw new Error("Локальное шифрование недоступно в текущем окружении");
 		}
-		this.keyEpoch = generateUuidV7();
 		this.sessionKey = await cryptoObj.subtle.generateKey(
 			{ name: "AES-GCM", length: 256 },
 			false,
@@ -296,6 +334,7 @@ export class OfflineDictationSpoolManager {
 
 	public async purgeExpiredChunks(): Promise<number> {
 		const nowMs = Date.now();
+		this.lastPurgeMs = nowMs;
 		const all = await this.storage.getAll();
 		let purged = 0;
 		for (const rec of all) {
@@ -309,8 +348,39 @@ export class OfflineDictationSpoolManager {
 		return purged;
 	}
 
+	/**
+	 * Purges both expired records and undecryptable records left over from earlier
+	 * ephemeral session key epochs so stale ciphertext does not linger for 24h.
+	 */
+	public async purgeStaleEpochChunks(): Promise<number> {
+		const nowMs = Date.now();
+		this.initialPurgeDone = true;
+		this.lastPurgeMs = nowMs;
+		const all = await this.storage.getAll();
+		let purged = 0;
+		for (const rec of all) {
+			const expMs = Date.parse(rec.expiresAtIso);
+			if (!Number.isFinite(expMs) || expMs <= nowMs || rec.keyEpoch !== this.keyEpoch) {
+				await this.storage.delete(rec.spoolChunkId);
+				purged += 1;
+			}
+		}
+		if (purged > 0) this.notify();
+		return purged;
+	}
+
+	private async purgeIfDue(): Promise<void> {
+		if (!this.initialPurgeDone) {
+			await this.purgeStaleEpochChunks();
+			return;
+		}
+		if (Date.now() - this.lastPurgeMs >= PURGE_THROTTLE_MS) {
+			await this.purgeExpiredChunks();
+		}
+	}
+
 	public async enqueueChunk(input: EnqueueSpoolChunkInput): Promise<EncryptedSpoolChunkRecord> {
-		await this.purgeExpiredChunks();
+		await this.purgeIfDue();
 		const cryptoObj = globalThis.crypto;
 		if (!cryptoObj?.subtle || typeof cryptoObj.getRandomValues !== "function") {
 			throw new Error("Локальное шифрование записи недоступно");
@@ -319,11 +389,7 @@ export class OfflineDictationSpoolManager {
 		const key = await this.ensureSessionKey();
 		const iv = cryptoObj.getRandomValues(new Uint8Array(12));
 		const rawAudio = input.audioBytes ? new Uint8Array(input.audioBytes) : new Uint8Array(0);
-		const envelope: SerializedEnvelope = {
-			transcriptText: input.transcriptText ?? "",
-			audioBase64: bytesToBase64(rawAudio),
-		};
-		const plaintextBytes = new TextEncoder().encode(JSON.stringify(envelope));
+		const plaintextBytes = encodeBinaryPayload(input.transcriptText ?? "", rawAudio);
 		const sha256 = await computeSha256Hex(plaintextBytes);
 
 		const plainCopy = new Uint8Array(plaintextBytes.byteLength);
@@ -352,8 +418,9 @@ export class OfflineDictationSpoolManager {
 			speakerRole: input.speakerRole ?? "doctor",
 			mimeType: input.mimeType ?? "audio/ogg;codecs=opus",
 			sha256,
-			ivBase64: bytesToBase64(iv),
-			ciphertextBase64: bytesToBase64(new Uint8Array(cipherBuffer)),
+			payloadVersion: 2,
+			ivBytes: iv,
+			ciphertextBytes: new Uint8Array(cipherBuffer),
 			keyEpoch: this.keyEpoch,
 			capturedAtIso: new Date(nowMs).toISOString(),
 			expiresAtIso: new Date(nowMs + SPOOL_TTL_MS).toISOString(),
@@ -375,8 +442,15 @@ export class OfflineDictationSpoolManager {
 		if (!cryptoObj?.subtle) {
 			return null;
 		}
-		const ivBytes = base64ToBytes(record.ivBase64);
-		const cipherBytes = base64ToBytes(record.ciphertextBase64);
+		const ivBytes =
+			toUint8Array(record.ivBytes) ??
+			(typeof record.ivBase64 === "string" ? base64ToBytes(record.ivBase64) : null);
+		const cipherBytes =
+			toUint8Array(record.ciphertextBytes) ??
+			(typeof record.ciphertextBase64 === "string" ? base64ToBytes(record.ciphertextBase64) : null);
+		if (!ivBytes || !cipherBytes) {
+			return null;
+		}
 		const ivCopy = new Uint8Array(ivBytes.byteLength);
 		ivCopy.set(ivBytes);
 		const cipherCopy = new Uint8Array(cipherBytes.byteLength);
@@ -393,11 +467,22 @@ export class OfflineDictationSpoolManager {
 			zeroFillBytes(decryptedBytes);
 			throw new Error("Нарушена целостность локального фрагмента записи");
 		}
-		const decodedText = new TextDecoder().decode(decryptedBytes);
-		zeroFillBytes(decryptedBytes);
-		const parsed: unknown = JSON.parse(decodedText);
-		if (!isSerializedEnvelope(parsed)) {
-			throw new Error("Некорректный формат локального фрагмента записи");
+		let transcriptText: string;
+		let audioBytes: Uint8Array;
+		if (record.payloadVersion === 2 || hasBinaryFrameMagic(decryptedBytes)) {
+			const decoded = decodeBinaryPayload(decryptedBytes);
+			transcriptText = decoded.transcriptText;
+			audioBytes = decoded.audioBytes;
+			zeroFillBytes(decryptedBytes);
+		} else {
+			const decodedText = new TextDecoder().decode(decryptedBytes);
+			zeroFillBytes(decryptedBytes);
+			const parsed: unknown = JSON.parse(decodedText);
+			if (!isSerializedEnvelope(parsed)) {
+				throw new Error("Некорректный формат локального фрагмента записи");
+			}
+			transcriptText = parsed.transcriptText;
+			audioBytes = base64ToBytes(parsed.audioBase64);
 		}
 		return {
 			spoolChunkId: record.spoolChunkId,
@@ -409,8 +494,8 @@ export class OfflineDictationSpoolManager {
 			speakerRole: record.speakerRole,
 			mimeType: record.mimeType,
 			sha256: record.sha256,
-			transcriptText: parsed.transcriptText,
-			audioBytes: base64ToBytes(parsed.audioBase64),
+			transcriptText,
+			audioBytes,
 			capturedAtIso: record.capturedAtIso,
 		};
 	}
@@ -522,6 +607,9 @@ export function initOfflineDictationSpoolLifecycle(): () => void {
 		return () => {};
 	}
 	lifecycleBound = true;
+	void globalOfflineDictationSpool.purgeStaleEpochChunks().catch((err) => {
+		clientLogger.warn("[offlineDictationSpool] Startup stale-epoch purge failed:", err);
+	});
 	const unsubCompleted = onClinicEvent("visit:completed", (detail) => {
 		if (
 			typeof detail === "object" &&

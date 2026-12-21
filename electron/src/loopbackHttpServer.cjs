@@ -46,7 +46,9 @@ function isStreamingProxyPath(reqUrl) {
 	return STREAMING_PATH_PREFIXES.some((prefix) => pathOnly.startsWith(prefix));
 }
 
-function proxyRequestToApi(req, res, targetApiBaseUrl) {
+const defaultApiKeepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 8 });
+
+function proxyRequestToApi(req, res, targetApiBaseUrl, agent = defaultApiKeepAliveAgent) {
 	let target;
 	try {
 		target = new URL(req.url || "/", targetApiBaseUrl);
@@ -60,7 +62,6 @@ function proxyRequestToApi(req, res, targetApiBaseUrl) {
 	const headers = {
 		...req.headers,
 		host: target.host,
-		...(streaming ? {} : { connection: "close" }),
 	};
 	const proxyReq = http.request(
 		{
@@ -69,6 +70,7 @@ function proxyRequestToApi(req, res, targetApiBaseUrl) {
 			path: `${target.pathname}${target.search}`,
 			method: req.method,
 			headers,
+			agent: streaming ? false : agent,
 			timeout: streaming ? 0 : 30000,
 		},
 		(proxyRes) => {
@@ -97,7 +99,7 @@ function proxyRequestToApi(req, res, targetApiBaseUrl) {
 	req.pipe(proxyReq);
 }
 
-function serveStaticAsset(req, res, webDistDir) {
+async function serveStaticAsset(req, res, webDistDir) {
 	const rawPath = (req.url || "/").split("?")[0];
 	let decoded;
 	try {
@@ -126,11 +128,9 @@ function serveStaticAsset(req, res, webDistDir) {
 	}
 
 	const isAssetPath = decoded.startsWith("/assets/");
-	// why: single stat in try/catch — the previous existsSync + statSync pair raced
-	// between calls and could throw inside the request handler (unanswered 500).
 	let targetStat = null;
 	try {
-		targetStat = fs.statSync(targetFile);
+		targetStat = await fs.promises.stat(targetFile);
 	} catch {
 		targetStat = null;
 	}
@@ -142,7 +142,7 @@ function serveStaticAsset(req, res, webDistDir) {
 		}
 		targetFile = path.join(resolvedRoot, "index.html");
 		try {
-			targetStat = fs.statSync(targetFile);
+			targetStat = await fs.promises.stat(targetFile);
 		} catch {
 			targetStat = null;
 		}
@@ -163,7 +163,15 @@ function serveStaticAsset(req, res, webDistDir) {
 				? "public, max-age=31536000, immutable"
 				: "public, max-age=3600";
 
-	res.writeHead(200, { "Content-Type": contentType, "Cache-Control": cacheControl });
+	res.writeHead(200, {
+		"Content-Type": contentType,
+		"Content-Length": targetStat.size,
+		"Cache-Control": cacheControl,
+	});
+	if (req.method === "HEAD") {
+		res.end();
+		return;
+	}
 	const stream = fs.createReadStream(targetFile);
 	stream.on("error", (err) => {
 		logger.error("Static asset stream failed", { targetFile, error: err.message });
@@ -210,16 +218,29 @@ function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl) {
 }
 
 function createLoopbackServer({ webDistDir, getApiBaseUrl }) {
+	const apiKeepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 8 });
 	const server = http.createServer((req, res) => {
 		const reqUrl = req.url || "/";
 		if (reqUrl.startsWith("/api/") || reqUrl === "/api" || reqUrl.startsWith("/health")) {
-			proxyRequestToApi(req, res, getApiBaseUrl());
+			proxyRequestToApi(req, res, getApiBaseUrl(), apiKeepAliveAgent);
 			return;
 		}
-		serveStaticAsset(req, res, webDistDir);
+		void serveStaticAsset(req, res, webDistDir).catch((err) => {
+			logger.error("Loopback static asset handler failed", {
+				url: reqUrl,
+				error: err instanceof Error ? err.message : String(err),
+			});
+			if (!res.headersSent) {
+				res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+			}
+			res.end("Internal Server Error");
+		});
 	});
 	server.on("upgrade", (req, socket, head) => {
 		proxyUpgradeToApi(req, socket, head, getApiBaseUrl());
+	});
+	server.on("close", () => {
+		apiKeepAliveAgent.destroy();
 	});
 	return server;
 }

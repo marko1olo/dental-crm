@@ -327,6 +327,41 @@ export function planLruCacheEviction(
 	};
 }
 
+const DEFAULT_UNKNOWN_RECORD_BYTES = 1024;
+
+function measureShallowFieldBytes(value: unknown, depth = 0): number {
+	if (value === null || value === undefined) {
+		return 0;
+	}
+	if (value instanceof Blob) {
+		return value.size;
+	}
+	if (value instanceof ArrayBuffer) {
+		return value.byteLength;
+	}
+	if (ArrayBuffer.isView(value)) {
+		return value.byteLength;
+	}
+	if (typeof value === "string") {
+		return value.length * 2;
+	}
+	if (typeof value === "number" || typeof value === "boolean") {
+		return 8;
+	}
+	if (depth >= 1 || typeof value !== "object") {
+		return 0;
+	}
+	let total = 0;
+	const binaryKeys = ["data", "buffer", "blob", "bytes", "payload", "pixelData", "thumbnailWebpDataUrl", "ciphertext", "ciphertextBytes"];
+	for (const key of binaryKeys) {
+		const field = readRecordProp(value, key);
+		if (field !== undefined) {
+			total += measureShallowFieldBytes(field, depth + 1);
+		}
+	}
+	return total;
+}
+
 function estimateRecordByteSize(record: unknown): number {
 	if (record instanceof Blob) {
 		return record.size;
@@ -337,12 +372,24 @@ function estimateRecordByteSize(record: unknown): number {
 	if (ArrayBuffer.isView(record)) {
 		return record.byteLength;
 	}
-	try {
-		return JSON.stringify(record).length * 2;
-	} catch (err: unknown) {
-		logger.warn("[StorageQuotaGuard] Failed to measure cached record size:", err);
-		return 1024;
+	if (typeof record === "string") {
+		return record.length * 2;
 	}
+	if (record && typeof record === "object") {
+		const explicitSize = readRecordProp(record, "sizeBytes");
+		if (typeof explicitSize === "number" && Number.isFinite(explicitSize) && explicitSize > 0) {
+			return explicitSize;
+		}
+		const explicitByteLength = readRecordProp(record, "byteLength");
+		if (typeof explicitByteLength === "number" && Number.isFinite(explicitByteLength) && explicitByteLength > 0) {
+			return explicitByteLength;
+		}
+		const shallowBytes = measureShallowFieldBytes(record);
+		if (shallowBytes > 0) {
+			return shallowBytes;
+		}
+	}
+	return DEFAULT_UNKNOWN_RECORD_BYTES;
 }
 
 function readRecordProp(obj: object, prop: string): unknown {
@@ -360,7 +407,7 @@ function extractEntryMetadata(
 	const key = String(rawKey);
 	let lastAccessedAtMs = 0;
 	let isUnsyncedPending = false;
-	let sizeBytes = estimateRecordByteSize(record);
+	let sizeBytes: number | null = null;
 
 	if (record && typeof record === "object") {
 		const syncStatus = readRecordProp(record, "syncStatus");
@@ -399,22 +446,151 @@ function extractEntryMetadata(
 	return {
 		storeName,
 		key,
-		sizeBytes,
+		sizeBytes: sizeBytes ?? estimateRecordByteSize(record),
 		lastAccessedAtMs,
 		isUnsyncedPending,
 	};
 }
 
-async function listEvictableEntriesFromClientDb(): Promise<CacheEvictionCandidate[]> {
-	if (!isIndexedDbAvailable()) {
-		return [];
+interface MediaBlobOwnershipIndex {
+	readonly protectedBlobKeys: ReadonlySet<string>;
+	readonly syncedBlobMeta: ReadonlyMap<string, { readonly sizeBytes: number; readonly lastAccessedAtMs: number }>;
+	readonly scanFailed: boolean;
+}
+
+export interface QuotaScanCursorLike {
+	readonly key: IDBValidKey;
+	readonly value: unknown;
+	continue(): void;
+}
+
+export interface QuotaScanRequestLike {
+	onsuccess: (() => void) | null;
+	onerror: (() => void) | null;
+	readonly error: unknown;
+	readonly result: QuotaScanCursorLike | null;
+}
+
+export interface QuotaScanDbLike {
+	readonly objectStoreNames: { contains(name: string): boolean };
+	transaction(
+		storeName: string,
+		mode: "readonly",
+	): {
+		objectStore(name: string): {
+			openCursor(): QuotaScanRequestLike;
+		};
+	};
+}
+
+function asQuotaScanDb(db: IDBDatabase): QuotaScanDbLike {
+	return {
+		objectStoreNames: db.objectStoreNames,
+		transaction: (storeName, mode) => {
+			const tx = db.transaction(storeName, mode);
+			return {
+				objectStore: (name) => {
+					const store = tx.objectStore(name);
+					return {
+						openCursor: () => {
+							const req = store.openCursor();
+							return {
+								get onsuccess() {
+									return req.onsuccess ? () => req.onsuccess?.call(req, new Event("success")) : null;
+								},
+								set onsuccess(handler: (() => void) | null) {
+									req.onsuccess = handler ? () => handler() : null;
+								},
+								get onerror() {
+									return req.onerror ? () => req.onerror?.call(req, new Event("error")) : null;
+								},
+								set onerror(handler: (() => void) | null) {
+									req.onerror = handler ? () => handler() : null;
+								},
+								get error() {
+									return req.error;
+								},
+								get result() {
+									return req.result;
+								},
+							};
+						},
+					};
+				},
+			};
+		},
+	};
+}
+
+async function collectMediaBlobOwnershipIndex(db: QuotaScanDbLike): Promise<MediaBlobOwnershipIndex> {
+	const protectedBlobKeys = new Set<string>();
+	const syncedBlobMeta = new Map<string, { readonly sizeBytes: number; readonly lastAccessedAtMs: number }>();
+
+	if (!db.objectStoreNames.contains(MEDIA_ITEMS_STORE_NAME)) {
+		return { protectedBlobKeys, syncedBlobMeta, scanFailed: false };
 	}
 
-	const db = await openOfflineOutboxDb();
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction(MEDIA_ITEMS_STORE_NAME, "readonly");
+			const store = tx.objectStore(MEDIA_ITEMS_STORE_NAME);
+			const cursorReq = store.openCursor();
+			cursorReq.onsuccess = () => {
+				const cursor = cursorReq.result;
+				if (!cursor) {
+					resolve();
+					return;
+				}
+				const record: unknown = cursor.value;
+				if (record && typeof record === "object") {
+					const blobKey = readRecordProp(record, "originalBlobKey");
+					if (typeof blobKey === "string" && blobKey.length > 0) {
+						const syncStatus = readRecordProp(record, "syncStatus");
+						if (syncStatus === "synced") {
+							const explicitSize = readRecordProp(record, "sizeBytes");
+							const lastAccessed = readRecordProp(record, "lastAccessedAtMs");
+							const capturedAtMs = readRecordProp(record, "capturedAtMs");
+							syncedBlobMeta.set(blobKey, {
+								sizeBytes:
+									typeof explicitSize === "number" && Number.isFinite(explicitSize) && explicitSize > 0
+										? explicitSize
+										: 0,
+								lastAccessedAtMs:
+									typeof lastAccessed === "number"
+										? lastAccessed
+										: typeof capturedAtMs === "number"
+											? capturedAtMs
+											: 0,
+							});
+						} else {
+							protectedBlobKeys.add(blobKey);
+						}
+					}
+				}
+				cursor.continue();
+			};
+			cursorReq.onerror = () => reject(cursorReq.error ?? new Error("Failed to scan media_items ownership"));
+		});
+		return { protectedBlobKeys, syncedBlobMeta, scanFailed: false };
+	} catch (err: unknown) {
+		logger.warn("[StorageQuotaGuard] Failed to index media_items ownership; skipping media_blobs eviction:", err);
+		return { protectedBlobKeys, syncedBlobMeta, scanFailed: true };
+	}
+}
+
+export async function listEvictableEntriesFromDb(
+	db: QuotaScanDbLike,
+): Promise<CacheEvictionCandidate[]> {
 	const candidates: CacheEvictionCandidate[] = [];
+	const mediaIndex = db.objectStoreNames.contains(MEDIA_BLOBS_STORE_NAME)
+		? await collectMediaBlobOwnershipIndex(db)
+		: null;
 
 	for (const storeName of EVICTABLE_PREVIEW_CACHE_STORES) {
 		if (isProtectedOfflineQueueTarget(storeName) || !db.objectStoreNames.contains(storeName)) {
+			continue;
+		}
+		if (storeName === MEDIA_BLOBS_STORE_NAME && mediaIndex?.scanFailed) {
 			continue;
 		}
 		try {
@@ -428,6 +604,44 @@ async function listEvictableEntriesFromClientDb(): Promise<CacheEvictionCandidat
 					if (!cursor) {
 						resolve(collected);
 						return;
+					}
+					const key = String(cursor.key);
+					if (storeName === MEDIA_BLOBS_STORE_NAME && mediaIndex) {
+						if (mediaIndex.protectedBlobKeys.has(key)) {
+							collected.push({
+								storeName,
+								key,
+								sizeBytes: estimateRecordByteSize(cursor.value),
+								lastAccessedAtMs: 0,
+								isUnsyncedPending: true,
+							});
+							cursor.continue();
+							return;
+						}
+						const syncedMeta = mediaIndex.syncedBlobMeta.get(key);
+						if (syncedMeta) {
+							collected.push({
+								storeName,
+								key,
+								sizeBytes: syncedMeta.sizeBytes > 0 ? syncedMeta.sizeBytes : estimateRecordByteSize(cursor.value),
+								lastAccessedAtMs: syncedMeta.lastAccessedAtMs,
+								isUnsyncedPending: false,
+							});
+							cursor.continue();
+							return;
+						}
+						if (key.startsWith("blob_")) {
+							// Fail-safe: unindexed photo blob keys are never evicted silently.
+							collected.push({
+								storeName,
+								key,
+								sizeBytes: estimateRecordByteSize(cursor.value),
+								lastAccessedAtMs: 0,
+								isUnsyncedPending: true,
+							});
+							cursor.continue();
+							return;
+						}
 					}
 					const entry = extractEntryMetadata(storeName, cursor.key, cursor.value);
 					if (entry) {
@@ -446,6 +660,15 @@ async function listEvictableEntriesFromClientDb(): Promise<CacheEvictionCandidat
 	return candidates;
 }
 
+async function listEvictableEntriesFromClientDb(): Promise<CacheEvictionCandidate[]> {
+	if (!isIndexedDbAvailable()) {
+		return [];
+	}
+
+	const db = await openOfflineOutboxDb();
+	return listEvictableEntriesFromDb(asQuotaScanDb(db));
+}
+
 async function deleteEvictedEntryFromClientDb(entry: CacheEvictionCandidate): Promise<void> {
 	// Double-lock protection right before physical deletion
 	if (
@@ -461,6 +684,16 @@ async function deleteEvictedEntryFromClientDb(entry: CacheEvictionCandidate): Pr
 	const db = await openOfflineOutboxDb();
 	if (!db.objectStoreNames.contains(entry.storeName)) {
 		return;
+	}
+	if (entry.storeName === MEDIA_BLOBS_STORE_NAME && db.objectStoreNames.contains(MEDIA_ITEMS_STORE_NAME)) {
+		const mediaIndex = await collectMediaBlobOwnershipIndex(asQuotaScanDb(db));
+		if (
+			mediaIndex.scanFailed ||
+			mediaIndex.protectedBlobKeys.has(entry.key) ||
+			(entry.key.startsWith("blob_") && !mediaIndex.syncedBlobMeta.has(entry.key))
+		) {
+			throw new Error(`Refused to evict protected media blob: ${entry.storeName}/${entry.key}`);
+		}
 	}
 	await new Promise<void>((resolve, reject) => {
 		const tx = db.transaction(entry.storeName, "readwrite");

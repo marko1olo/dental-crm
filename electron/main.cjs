@@ -200,6 +200,42 @@ function handleProtocolUrl(urlStr, { launcher, allowedRoots } = {}) {
 	}
 }
 
+function escapeHtmlAttr(str) {
+	return String(str || "")
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;");
+}
+
+function buildStartupSplashDataUrl(initialProgress) {
+	const pct = Math.max(0, Math.min(100, Math.round(Number(initialProgress?.progress) || 5)));
+	const msg = escapeHtmlAttr(initialProgress?.message || "Подготовка рабочего места…");
+	const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>DENTE — Запуск</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center}
+.card{width:360px;padding:32px;border-radius:16px;background:rgba(30,41,59,0.72);border:1px solid rgba(148,163,184,0.18);text-align:center}
+.brand{font-size:22px;font-weight:700;letter-spacing:.08em;color:#f8fafc;margin-bottom:8px}
+.msg{font-size:14px;color:#cbd5e1;min-height:20px;margin-bottom:18px}
+.track{height:6px;width:100%;border-radius:999px;background:rgba(148,163,184,0.2);overflow:hidden}
+.bar{height:100%;width:${pct}%;border-radius:999px;background:#0d9488;transition:width .25s ease}
+</style></head><body><div class="card"><div class="brand">DENTE</div><div id="msg" class="msg">${msg}</div><div class="track"><div id="bar" class="bar"></div></div></div><script>
+(function(){var msgEl=document.getElementById("msg"),barEl=document.getElementById("bar");
+function apply(p){if(!p||typeof p!=="object")return;if(typeof p.message==="string"&&p.message)msgEl.textContent=p.message;if(typeof p.progress==="number"&&isFinite(p.progress))barEl.style.width=Math.max(0,Math.min(100,Math.round(p.progress)))+"%";}
+var api=window.denteDesktop;if(api){if(typeof api.onStartupProgress==="function")api.onStartupProgress(apply);if(typeof api.getStartupProgress==="function")api.getStartupProgress().then(apply).catch(function(err){if(window.console&&typeof window.console.warn==="function")window.console.warn("[splash] progress unavailable:",err);});}})();
+</script></body></html>`;
+	return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+function isImmutableAssetUrl(rawUrl) {
+	if (!rawUrl || typeof rawUrl !== "string") return false;
+	try {
+		const parsed = new URL(rawUrl);
+		return parsed.pathname.includes("/assets/");
+	} catch {
+		return rawUrl.split("?")[0].split("#")[0].toLowerCase().includes("/assets/");
+	}
+}
+
 async function createWindow() {
 	if (!BrowserWindow) return;
 	const userDataDir = getUserDataDir();
@@ -208,23 +244,6 @@ async function createWindow() {
 	setStartupProgressListener((progressPayload) => {
 		broadcastToRenderer("dente:startup-progress", progressPayload);
 	});
-
-	const workstationConfig = await getWorkstationIdentity({ userDataDir });
-	const embeddedStatus = await ensureEmbeddedBackendStarted({
-		userDataDir,
-		runtimeConfigPath,
-		workstationConfig,
-		startHwAgentOnThinClient: true,
-		argv: process.argv,
-		...(typeof app?.isPackaged === "boolean" ? { isPackaged: app.isPackaged } : {}),
-		onProgress: (progressPayload) => {
-			broadcastToRenderer("dente:startup-progress", progressPayload);
-		},
-	});
-	if (embeddedStatus?.mode === "standalone" && (!embeddedStatus.pg?.started || !embeddedStatus.api?.started)) {
-		logger.warn("Standalone embedded backend started in degraded state", embeddedStatus);
-	}
-	const loopback = await startLoopbackHttpServer({ runtimeConfigPath });
 
 	mainWindow = new BrowserWindow({
 		width: 1440,
@@ -247,6 +266,32 @@ async function createWindow() {
 		event.preventDefault();
 	});
 	mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+	mainWindow.on("closed", () => {
+		mainWindow = null;
+	});
+
+	await mainWindow.loadURL(buildStartupSplashDataUrl(getStartupProgress()));
+
+	const workstationConfig = await getWorkstationIdentity({ userDataDir });
+	const embeddedStatus = await ensureEmbeddedBackendStarted({
+		userDataDir,
+		runtimeConfigPath,
+		workstationConfig,
+		startHwAgentOnThinClient: true,
+		argv: process.argv,
+		...(typeof app?.isPackaged === "boolean" ? { isPackaged: app.isPackaged } : {}),
+		onProgress: (progressPayload) => {
+			broadcastToRenderer("dente:startup-progress", progressPayload);
+		},
+	});
+	if (embeddedStatus?.mode === "standalone" && (!embeddedStatus.pg?.started || !embeddedStatus.api?.started)) {
+		logger.warn("Standalone embedded backend started in degraded state", embeddedStatus);
+	}
+	const loopback = await startLoopbackHttpServer({ runtimeConfigPath });
+
+	if (!mainWindow || mainWindow.isDestroyed?.()) {
+		return;
+	}
 
 	const configuredClinicServerUrl = resolveConfiguredClinicServerUrl();
 	const baseWebUrl = process.env.DENTE_WEB_URL || loopback.url;
@@ -277,9 +322,6 @@ async function createWindow() {
 			{ reason, exitCode: details?.exitCode ?? null },
 			{ sync: true },
 		);
-	});
-	mainWindow.on("closed", () => {
-		mainWindow = null;
 	});
 	lifecycle.bindWindowHotkeys(mainWindow, toggleFullScreen);
 
@@ -370,8 +412,7 @@ if (app && app.whenReady) {
 			if (session?.defaultSession) {
 				session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
 					const responseHeaders = { ...details.responseHeaders };
-					const url = (details.url || "").toLowerCase();
-					if (url.includes("/assets/") || /\.(js|css|woff2|woff|svg|png|jpg)$/.test(url)) {
+					if (isImmutableAssetUrl(details.url)) {
 						responseHeaders["Cache-Control"] = ["public, max-age=31536000, immutable"];
 					}
 					callback({ responseHeaders });
@@ -578,4 +619,6 @@ module.exports = {
 	pickDirectoryDialog,
 	detectLocalLegacyCrms,
 	exportRecoveryKeySheet,
+	buildStartupSplashDataUrl,
+	isImmutableAssetUrl,
 };

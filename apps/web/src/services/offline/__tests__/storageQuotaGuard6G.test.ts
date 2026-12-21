@@ -4,10 +4,14 @@ import {
 	DEFAULT_QUOTA_EVICTION_THRESHOLD_RATIO,
 	evaluateStorageQuota,
 	isProtectedOfflineQueueTarget,
+	listEvictableEntriesFromDb,
 	planLruCacheEviction,
 	requestPersistentOfflineStorage,
 	runStorageQuotaGuard,
 	type CacheEvictionCandidate,
+	type QuotaScanCursorLike,
+	type QuotaScanDbLike,
+	type QuotaScanRequestLike,
 	type StorageManagerLike,
 } from "../storageQuotaGuard";
 import {
@@ -15,6 +19,7 @@ import {
 	DRAFTS_STORE_NAME,
 	LOCAL_STORAGE_MUTATIONS_KEY,
 	MEDIA_BLOBS_STORE_NAME,
+	MEDIA_ITEMS_STORE_NAME,
 	MUTATIONS_STORE_NAME,
 	PENDING_VISIT_SAVES_STORE_NAME,
 } from "../storage/constants";
@@ -181,5 +186,135 @@ describe("W21 StorageQuotaGuard (6G Persistence & Protected LRU Eviction)", () =
 		assert.equal(plan.evictEntries.length, 0);
 		assert.equal(plan.freedBytes, 0);
 		assert.equal(plan.skippedProtectedCount, 2);
+	});
+
+	test("5. listEvictableEntriesFromDb NEVER evicts unsynced/failed/orphan raw media_blobs and never calls JSON.stringify", async () => {
+		const stores = new Map<string, Map<string, unknown>>([
+			[
+				MEDIA_ITEMS_STORE_NAME,
+				new Map<string, unknown>([
+					[
+						"m-pending",
+						{
+							mediaId: "m-pending",
+							originalBlobKey: "blob_pending_1",
+							syncStatus: "pending",
+							sizeBytes: 90_000_000,
+							capturedAtMs: 10,
+						},
+					],
+					[
+						"m-failed",
+						{
+							mediaId: "m-failed",
+							originalBlobKey: "blob_failed_1",
+							syncStatus: "failed",
+							sizeBytes: 80_000_000,
+							capturedAtMs: 20,
+						},
+					],
+					[
+						"m-synced-old",
+						{
+							mediaId: "m-synced-old",
+							originalBlobKey: "blob_synced_old",
+							syncStatus: "synced",
+							sizeBytes: 150_000_000,
+							capturedAtMs: 1000,
+						},
+					],
+					[
+						"m-synced-new",
+						{
+							mediaId: "m-synced-new",
+							originalBlobKey: "blob_synced_new",
+							syncStatus: "synced",
+							sizeBytes: 150_000_000,
+							capturedAtMs: 9000,
+						},
+					],
+				]),
+			],
+			[
+				MEDIA_BLOBS_STORE_NAME,
+				new Map<string, unknown>([
+					["blob_pending_1", new Uint8Array(1024)],
+					["blob_failed_1", new Uint8Array(1024)],
+					["blob_orphan_1", new Uint8Array(1024)],
+					["blob_synced_old", new Uint8Array(1024)],
+					["blob_synced_new", new Uint8Array(1024)],
+					[
+						"model_opg_v1",
+						{
+							cachedAtMs: 500,
+							sizeBytes: 120_000_000,
+							toJSON: () => {
+								throw new Error("JSON.stringify MUST NOT be called on cached binary entries");
+							},
+						},
+					],
+				]),
+			],
+		]);
+
+		const fakeDb: QuotaScanDbLike = {
+			objectStoreNames: {
+				contains: (name: string) => stores.has(name),
+			},
+			transaction: (storeName: string) => ({
+				objectStore: () => ({
+					openCursor: () => {
+						const entries = Array.from(stores.get(storeName)?.entries() ?? []);
+						let idx = 0;
+						let currentResult: QuotaScanCursorLike | null = null;
+						const req: QuotaScanRequestLike = {
+							onsuccess: null,
+							onerror: null,
+							error: null,
+							get result() {
+								return currentResult;
+							},
+						};
+						const emit = () => {
+							queueMicrotask(() => {
+								const entry = entries[idx];
+								if (!entry) {
+									currentResult = null;
+								} else {
+									const [key, value] = entry;
+									idx += 1;
+									currentResult = { key, value, continue: emit };
+								}
+								req.onsuccess?.();
+							});
+						};
+						emit();
+						return req;
+					},
+				}),
+			}),
+		};
+
+		const deletedKeys: string[] = [];
+		const report = await runStorageQuotaGuard({
+			requestPersist: false,
+			storageManager: {
+				estimate: async () => ({ usage: 850_000_000, quota: 1_000_000_000 }),
+			},
+			listEvictableEntries: () => listEvictableEntriesFromDb(fakeDb),
+			deleteEvictedEntry: async (entry) => {
+				deletedKeys.push(`${entry.storeName}:${entry.key}`);
+			},
+		});
+
+		assert.equal(report.evictionTriggered, true);
+		assert.deepEqual(deletedKeys, [
+			`${MEDIA_BLOBS_STORE_NAME}:model_opg_v1`,
+			`${MEDIA_BLOBS_STORE_NAME}:blob_synced_old`,
+		]);
+		assert.equal(deletedKeys.includes(`${MEDIA_BLOBS_STORE_NAME}:blob_pending_1`), false);
+		assert.equal(deletedKeys.includes(`${MEDIA_BLOBS_STORE_NAME}:blob_failed_1`), false);
+		assert.equal(deletedKeys.includes(`${MEDIA_BLOBS_STORE_NAME}:blob_orphan_1`), false);
+		assert.equal(deletedKeys.includes(`${MEDIA_BLOBS_STORE_NAME}:blob_synced_new`), false);
 	});
 });
