@@ -755,3 +755,77 @@ export async function saveVisitPhotoProtocolApi(
 	);
 	return parsed.protocol;
 }
+
+const visitPerioResponseSchema = z
+	.object({
+		ok: z.boolean().optional(),
+		success: z.boolean().optional(),
+		visitId: z.string(),
+		patientId: z.string(),
+		data: z.unknown(),
+	})
+	.passthrough();
+
+export type VisitPerioResponse = z.infer<typeof visitPerioResponseSchema>;
+
+export async function fetchVisitPerioApi(
+	visitId: string,
+	options?: ClinicalRequestOptions,
+): Promise<VisitPerioResponse> {
+	const trimmedVisitId = visitId.trim();
+	if (!trimmedVisitId) {
+		throw new HttpResponseError("Укажите идентификатор приёма.", 400);
+	}
+	const res = await fetch(
+		resolveApiUrl(`/api/visits/${encodeURIComponent(trimmedVisitId)}/perio`),
+		{
+			method: "GET",
+			headers: buildClinicalReadHeaders(stripVisitAdminSecret(options?.headers)),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readVisitTypedJson(
+		res,
+		visitPerioResponseSchema,
+		"Не удалось загрузить пародонтограмму приёма",
+		{
+			400: "Проверьте идентификатор приёма.",
+			403: "Недостаточно прав для просмотра пародонтограммы.",
+			404: "Приём не найден.",
+		},
+	);
+}
+
+export async function saveVisitPerioApi(
+	visitId: string,
+	payload: Record<string, unknown>,
+	options?: ClinicalRequestOptions,
+): Promise<VisitPerioResponse> {
+	const trimmedVisitId = visitId.trim();
+	if (!trimmedVisitId) {
+		throw new HttpResponseError("Укажите идентификатор приёма.", 400);
+	}
+	const res = await fetch(
+		resolveApiUrl(`/api/visits/${encodeURIComponent(trimmedVisitId)}/perio`),
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(
+				stripVisitAdminSecret(options?.headers),
+				options?.idempotencyKey,
+			),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readVisitTypedJson(
+		res,
+		visitPerioResponseSchema,
+		"Не удалось сохранить пародонтограмму приёма",
+		{
+			400: "Проверьте заполненные измерения пародонтограммы.",
+			403: "Недостаточно прав для изменения пародонтограммы.",
+			404: "Приём не найден.",
+			422: "Протокол приёма подписан и защищён от изменений.",
+		},
+	);
+}

@@ -3,11 +3,15 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { z } from "zod";
+import { HttpResponseError } from "../lib/apiResponseHandler";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
 	buildClinicalMutationHeaders,
-	type ClinicalRequestOptions,
+	buildStandardReadErrorMessage,
 	ensureClinicalResponseOk,
+	readAndValidateJsonResponse,
+	type ClinicalRequestOptions,
 } from "./emrApi";
 
 export interface QuickWriteoffCarpulesInput {
@@ -88,4 +92,51 @@ export async function createAnesthesiaLogApi(
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	await ensureClinicalResponseOk(res, "Не удалось сохранить запись об анестезии");
+}
+
+const deleteAnesthesiaLogResponseSchema = z
+	.object({
+		success: z.literal(true),
+		deletedId: z.string(),
+		storno: z
+			.object({
+				carpulesReturned: z.number(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
+
+export type DeleteAnesthesiaLogResult = z.infer<typeof deleteAnesthesiaLogResponseSchema>;
+
+export async function deleteAnesthesiaLogApi(
+	logId: string,
+	options?: ClinicalRequestOptions,
+): Promise<DeleteAnesthesiaLogResult> {
+	const trimmedId = logId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор записи анестезии.", 400);
+	}
+	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
+	const res = await fetch(
+		resolveApiUrl(`/api/anesthesia/logs/${encodeURIComponent(trimmedId)}`),
+		{
+			method: "DELETE",
+			headers: buildClinicalMutationHeaders(options?.headers, idempotencyKey),
+			...(options?.credentials ? { credentials: options.credentials } : {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		deleteAnesthesiaLogResponseSchema,
+		"anesthesiaApi",
+		"удаления записи анестезии",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"удаления записи анестезии",
+				"Запись анестезии не найдена.",
+			),
+	);
 }

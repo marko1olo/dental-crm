@@ -1388,3 +1388,47 @@ export async function createPatientConsentShareLinkApi(
 	const unwrapped = unwrapApiEnvelope(raw);
 	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
 }
+
+export async function savePatientPhotoProtocolApi(
+	patientId: string,
+	payload: Record<string, unknown>,
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedPatientId = patientId.trim();
+	if (!trimmedPatientId) {
+		throw new HttpResponseError("Укажите идентификатор пациента.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/photos`,
+		{
+			method: "POST",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(res, "Не удалось сохранить фотопротокол пациента");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}
+
+export async function inviteRecallCandidateApi(
+	payload: {
+		readonly patientId: string;
+		readonly channel: string;
+		readonly body: string;
+		readonly warrantyCycleId?: string | undefined;
+		readonly noticeStage?: string | undefined;
+	},
+	options?: PatientsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/patients/recall-candidates/invite", {
+		method: "POST",
+		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось отправить приглашение на профилактический осмотр");
+	const unwrapped = unwrapApiEnvelope(raw);
+	return isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : {};
+}

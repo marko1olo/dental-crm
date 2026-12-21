@@ -649,3 +649,74 @@ export async function updateOutpatientVerificationStatusApi(
 	);
 	return parsed.verification;
 }
+
+const clinicalRuleRecordSchema = z.record(z.string(), z.unknown());
+
+const deleteClinicalRuleResponseSchema = z
+	.object({
+		id: z.string(),
+		deleted: z.literal(true),
+	})
+	.passthrough();
+
+export async function updateClinicalRuleApi(
+	ruleId: string,
+	payload: Record<string, unknown>,
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = ruleId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор клинического правила.", 400);
+	}
+	const res = await fetch(
+		resolveApiUrl(`/api/clinical/rules/${encodeURIComponent(trimmedId)}`),
+		{
+			method: "PATCH",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		clinicalRuleRecordSchema,
+		"emrApi",
+		"обновления клинического правила",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"обновления клинического правила",
+				"Клиническое правило не найдено.",
+			),
+	);
+}
+
+export async function deleteClinicalRuleApi(
+	ruleId: string,
+	options?: ClinicalRequestOptions,
+): Promise<z.infer<typeof deleteClinicalRuleResponseSchema>> {
+	const trimmedId = ruleId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор клинического правила.", 400);
+	}
+	const res = await fetch(
+		resolveApiUrl(`/api/clinical/rules/${encodeURIComponent(trimmedId)}`),
+		{
+			method: "DELETE",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		deleteClinicalRuleResponseSchema,
+		"emrApi",
+		"удаления клинического правила",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"удаления клинического правила",
+				"Клиническое правило не найдено.",
+			),
+	);
+}

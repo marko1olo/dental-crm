@@ -1117,3 +1117,24 @@ export async function hydrateStudyMediaApi(
 	}
 	return parsed.data;
 }
+
+const aiRecognitionJobsListSchema = z.array(z.record(z.string(), z.unknown()));
+
+export async function fetchAiRecognitionJobsApi(
+	options?: ImagingRequestOptions,
+): Promise<Record<string, unknown>[]> {
+	const res = await fetch("/api/ai/recognition-jobs", {
+		method: "GET",
+		headers: buildImagingReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить задачи анализа снимков");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = aiRecognitionJobsListSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = aiRecognitionJobsListSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError("Некорректный формат списка задач анализа снимков", res.status);
+}

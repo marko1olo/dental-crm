@@ -662,3 +662,159 @@ export async function fetchCommunicationChatLockStatusApi(
 	}
 	return parseJsonEnvelope(res, chatLockStatusResponseSchema, "Некорректный ответ статуса блокировки диалога");
 }
+
+const commPatientSearchListSchema = z.array(
+	z
+		.object({
+			id: z.string(),
+			fullName: z.string(),
+			phone: z.string().nullable().optional(),
+		})
+		.passthrough(),
+);
+
+const campaignConsentsResponseSchema = z
+	.object({
+		success: z.literal(true),
+		patientId: z.string(),
+		consents: z.array(z.record(z.string(), z.unknown())),
+	})
+	.passthrough();
+
+const templateRenderResponseSchema = z
+	.object({
+		success: z.literal(true),
+		result: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+const genericCommObjectSchema = z.record(z.string(), z.unknown());
+
+export async function searchCommunicationPatientsApi(
+	query: string,
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof commPatientSearchListSchema>> {
+	const res = await fetch(
+		apiPath(`/api/communications/patients/search?q=${encodeURIComponent(query.trim())}`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось найти пациентов для переписки");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		commPatientSearchListSchema,
+		"Некорректный ответ поиска пациентов",
+	);
+}
+
+export async function fetchCampaignConsentsByPatientApi(
+	patientId: string,
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof campaignConsentsResponseSchema>> {
+	const trimmedId = patientId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор пациента.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/communications/campaigns/consents/${encodeURIComponent(trimmedId)}`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить согласия на рассылки");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		campaignConsentsResponseSchema,
+		"Некорректный ответ согласий на рассылки",
+	);
+}
+
+export async function renderCommunicationTemplateApi(
+	payload: Record<string, unknown>,
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof templateRenderResponseSchema>> {
+	const res = await fetch(apiPath("/api/communications/templates/render"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось сформировать текст по шаблону");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		templateRenderResponseSchema,
+		"Некорректный ответ предпросмотра шаблона",
+	);
+}
+
+export async function fetchMissedCallsApi(
+	params?: { readonly limit?: number | undefined },
+	options?: CommunicationsRequestOptions,
+): Promise<unknown> {
+	const qs = params?.limit !== undefined ? `?limit=${encodeURIComponent(String(params.limit))}` : "";
+	const res = await fetch(apiPath(`/api/telephony/missed-calls${qs}`), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить пропущенные звонки");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		(v): v is unknown => v !== undefined,
+		"Некорректный ответ списка пропущенных звонков",
+	);
+}
+
+export async function saveTelephonyCallTranscriptApi(
+	callId: string,
+	payload: Record<string, unknown>,
+	options?: CommunicationsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = callId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор звонка.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/telephony/calls/${encodeURIComponent(trimmedId)}/transcript`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			}),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось сохранить расшифровку звонка");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		genericCommObjectSchema,
+		"Некорректный ответ сохранения расшифровки звонка",
+	);
+}

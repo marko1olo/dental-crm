@@ -1160,3 +1160,32 @@ export async function deleteWaitlistEntryApi(
 		throw new HttpResponseError(msg, res.status);
 	}
 }
+
+const appointmentDetailResponseSchema = z.record(z.string(), z.unknown());
+
+export async function fetchScheduleAppointmentByIdApi(
+	appointmentId: string,
+	options?: ScheduleRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = appointmentId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор записи расписания.", 400);
+	}
+	const res = await fetch(
+		buildUrl(`/api/appointments/${encodeURIComponent(trimmedId)}`, options?.apiUrlPrefix),
+		{
+			method: "GET",
+			headers: buildScheduleReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось загрузить запись расписания");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonResponse(
+		res,
+		(v): v is Record<string, unknown> => appointmentDetailResponseSchema.safeParse(v).success,
+		"Некорректный ответ при загрузке записи расписания",
+	);
+}

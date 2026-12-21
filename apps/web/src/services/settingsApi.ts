@@ -854,3 +854,264 @@ export async function deleteStaffMemberApi(
 		throw await buildSettingsHttpError(res, "Не удалось удалить сотрудника");
 	}
 }
+
+const hardwareDeviceMutationResponseSchema = z
+	.object({
+		success: z.literal(true),
+		device: z.record(z.string(), z.unknown()).optional(),
+		deletedId: z.string().optional(),
+	})
+	.passthrough();
+
+const hardwareProbeTcpResponseSchema = z
+	.object({
+		success: z.literal(true),
+		ip: z.string(),
+		port: z.number(),
+		statusReport: z.unknown(),
+	})
+	.passthrough();
+
+const backupRestoreResponseSchema = z
+	.object({
+		success: z.literal(true),
+		filename: z.string(),
+		format: z.string(),
+		restoredTables: z.number(),
+		restoredRows: z.number(),
+		mediaVault: z.unknown().optional(),
+	})
+	.passthrough();
+
+const genericSettingsObjectSchema = z.record(z.string(), z.unknown());
+
+export async function probeHardwareTcpDeviceApi(
+	params: { readonly ip: string; readonly port?: number | undefined; readonly timeoutMs?: number | undefined },
+	options?: ReadApiRequestOptions,
+): Promise<z.infer<typeof hardwareProbeTcpResponseSchema>> {
+	const search = new URLSearchParams({ ip: params.ip.trim() });
+	if (params.port !== undefined) search.set("port", String(params.port));
+	if (params.timeoutMs !== undefined) search.set("timeoutMs", String(params.timeoutMs));
+	const res = await fetch(`/api/hardware/devices/probe-tcp?${search.toString()}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		hardwareProbeTcpResponseSchema,
+		"settingsApi",
+		"проверки сетевого устройства",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки сетевого устройства",
+				"Устройство недоступно.",
+			),
+	);
+}
+
+export async function updateHardwareDeviceApi(
+	deviceId: string,
+	payload: Record<string, unknown>,
+	options?: SettingsRequestOptions,
+): Promise<z.infer<typeof hardwareDeviceMutationResponseSchema>> {
+	const trimmedId = deviceId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор устройства.", 400);
+	}
+	const res = await fetch(
+		resolveTargetUrl(`/api/hardware/devices/${encodeURIComponent(trimmedId)}`, options),
+		{
+			method: "PUT",
+			headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		hardwareDeviceMutationResponseSchema,
+		"settingsApi",
+		"обновления оборудования",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"обновления оборудования",
+				"Оборудование не найдено.",
+			),
+	);
+}
+
+export async function deleteHardwareDeviceApi(
+	deviceId: string,
+	options?: SettingsRequestOptions,
+): Promise<z.infer<typeof hardwareDeviceMutationResponseSchema>> {
+	const trimmedId = deviceId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор устройства.", 400);
+	}
+	const res = await fetch(
+		resolveTargetUrl(`/api/hardware/devices/${encodeURIComponent(trimmedId)}`, options),
+		{
+			method: "DELETE",
+			headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey, false),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		hardwareDeviceMutationResponseSchema,
+		"settingsApi",
+		"удаления оборудования",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"удаления оборудования",
+				"Оборудование не найдено.",
+			),
+	);
+}
+
+export async function restoreClinicBackupApi(
+	payload: { readonly filename: string; readonly includeMedia?: boolean | undefined },
+	options?: SettingsRequestOptions,
+): Promise<z.infer<typeof backupRestoreResponseSchema>> {
+	const trimmedName = payload.filename.trim();
+	if (!trimmedName) {
+		throw new HttpResponseError("Укажите имя файла резервной копии.", 400);
+	}
+	const res = await fetch(resolveTargetUrl("/api/settings/backup/restore", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({
+			filename: trimmedName,
+			...(payload.includeMedia !== undefined ? { includeMedia: payload.includeMedia } : {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		backupRestoreResponseSchema,
+		"settingsApi",
+		"восстановления резервной копии",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"восстановления резервной копии",
+				"Файл резервной копии не найден.",
+			),
+	);
+}
+
+export async function fetchClinicCurrencySettingsApi(
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/settings/clinic/currency", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericSettingsObjectSchema,
+		"settingsApi",
+		"настроек валюты клиники",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"настроек валюты клиники",
+				"Настройки валюты не найдены.",
+			),
+	);
+}
+
+export async function updateClinicCurrencySettingsApi(
+	payload: Record<string, unknown>,
+	options?: SettingsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(resolveTargetUrl("/api/settings/clinic/currency", options), {
+		method: "PUT",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericSettingsObjectSchema,
+		"settingsApi",
+		"сохранения валюты клиники",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сохранения валюты клиники",
+				"Настройки валюты не найдены.",
+			),
+	);
+}
+
+export async function fetchCurrencyExchangeSnapshotsApi(
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/currency/exchange-snapshots", {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericSettingsObjectSchema,
+		"settingsApi",
+		"курсов валют",
+		(status) =>
+			buildStandardReadErrorMessage(status, "курсов валют", "Курсы валют не найдены."),
+	);
+}
+
+export async function upsertCurrencyExchangeSnapshotApi(
+	payload: Record<string, unknown>,
+	options?: SettingsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(resolveTargetUrl("/api/currency/exchange-snapshots", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericSettingsObjectSchema,
+		"settingsApi",
+		"сохранения курса валют",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сохранения курса валют",
+				"Справочник валют не найден.",
+			),
+	);
+}
+
+export async function consolidateMultiCurrencyApi(
+	payload: Record<string, unknown>,
+	options?: SettingsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(resolveTargetUrl("/api/currency/consolidate", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericSettingsObjectSchema,
+		"settingsApi",
+		"пересчёта мультивалютной сводки",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"пересчёта мультивалютной сводки",
+				"Курс для выбранной даты не найден.",
+			),
+	);
+}

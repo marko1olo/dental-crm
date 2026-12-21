@@ -622,3 +622,437 @@ export async function retryTransactionFiscalizeApi(
 			),
 	);
 }
+
+const genericCashboxObjectSchema = z.record(z.string(), z.unknown());
+
+function buildCashboxMutHeaders(options?: CashboxRequestOptions): Record<string, string> {
+	const cleanedHeaders = stripForbiddenAdminSecret(options?.headers);
+	const idempotencyKey = readExplicitIdempotencyKey(
+		cleanedHeaders,
+		options?.idempotencyKey,
+	);
+	return denteClinicalMutationHeaders({
+		Accept: "application/json",
+		"Content-Type": "application/json",
+		...cleanedHeaders,
+		"Idempotency-Key": idempotencyKey,
+	});
+}
+
+export async function fetchFamilyGroupByIdApi(
+	familyGroupId: string,
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = familyGroupId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор семейной группы.", 400);
+	}
+	const res = await fetch(`/api/finance/family/${encodeURIComponent(trimmedId)}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"семейного счёта",
+		(status) =>
+			buildStandardReadErrorMessage(status, "семейного счёта", "Семейная группа не найдена."),
+	);
+}
+
+export async function validateInvoicePlanApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/invoices/validate-plan", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"проверки сметы плана лечения",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки сметы плана лечения",
+				"План лечения не найден.",
+			),
+	);
+}
+
+export async function createFiscalCorrectionReceiptApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/fiscal/correction", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"формирования чека коррекции",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"формирования чека коррекции",
+				"Операция коррекции недоступна.",
+			),
+	);
+}
+
+export async function createFiscalSelfCorrectionReceiptApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/fiscal/correction/self-calculation", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"формирования чека самостоятельной коррекции",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"формирования чека самостоятельной коррекции",
+				"Операция коррекции недоступна.",
+			),
+	);
+}
+
+export async function createFiscalPrescriptionCorrectionReceiptApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/fiscal/correction/prescription", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"формирования чека коррекции по предписанию",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"формирования чека коррекции по предписанию",
+				"Операция коррекции недоступна.",
+			),
+	);
+}
+
+export async function fetchAccountingAdjustmentNotesApi(
+	params?: { readonly limit?: number | undefined; readonly cashShiftId?: string | undefined },
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const search = new URLSearchParams();
+	if (params?.limit !== undefined) search.set("limit", String(params.limit));
+	if (params?.cashShiftId?.trim()) search.set("cashShiftId", params.cashShiftId.trim());
+	const suffix = buildOptionalQuerySuffix(search);
+	const res = await fetch(`/api/accounting/adjustment-notes${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"корректировочных записок",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"корректировочных записок",
+				"Корректировочные записки не найдены.",
+			),
+	);
+}
+
+export async function createAccountingAdjustmentNoteApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/accounting/adjustment-notes", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"создания корректировочной записки",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"создания корректировочной записки",
+				"Связанная кассовая операция не найдена.",
+			),
+	);
+}
+
+export async function recordShiftHandoverDiscrepancyApi(
+	shiftId: string,
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = shiftId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор кассовой смены.", 400);
+	}
+	const res = await fetch(
+		`/api/cashbox/shifts/${encodeURIComponent(trimmedId)}/handover-discrepancy`,
+		{
+			method: "POST",
+			headers: buildCashboxMutHeaders(options),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"фиксации расхождения кассовой смены",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"фиксации расхождения кассовой смены",
+				"Кассовая смена не найдена.",
+			),
+	);
+}
+
+export async function reconcileShiftAcquiringApi(
+	shiftId: string,
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = shiftId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор кассовой смены.", 400);
+	}
+	const res = await fetch(
+		`/api/cashbox/shifts/${encodeURIComponent(trimmedId)}/acquiring-reconcile`,
+		{
+			method: "POST",
+			headers: buildCashboxMutHeaders(options),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"сверки терминала оплаты",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сверки терминала оплаты",
+				"Кассовая смена не найдена.",
+			),
+	);
+}
+
+export async function fetchShiftAcquiringReconciliationsApi(
+	shiftId: string,
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = shiftId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор кассовой смены.", 400);
+	}
+	const res = await fetch(
+		`/api/cashbox/shifts/${encodeURIComponent(trimmedId)}/acquiring-reconciliations`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"сверок терминала оплаты",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сверок терминала оплаты",
+				"Сверки для смены не найдены.",
+			),
+	);
+}
+
+export async function resolveAcquiringReconciliationItemApi(
+	reconciliationId: string,
+	itemId: string,
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedReconId = reconciliationId.trim();
+	const trimmedItemId = itemId.trim();
+	if (!trimmedReconId || !trimmedItemId) {
+		throw new HttpResponseError("Укажите идентификаторы сверки и позиции.", 400);
+	}
+	const res = await fetch(
+		`/api/cashbox/acquiring-reconciliations/${encodeURIComponent(trimmedReconId)}/items/${encodeURIComponent(trimmedItemId)}/resolve`,
+		{
+			method: "PATCH",
+			headers: buildCashboxMutHeaders(options),
+			body: JSON.stringify(payload),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"урегулирования расхождения сверки",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"урегулирования расхождения сверки",
+				"Позиция сверки не найдена.",
+			),
+	);
+}
+
+export async function verifySbpPayloadApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sbp/verify-payload", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"проверки данных СБП",
+		(status) =>
+			buildStandardReadErrorMessage(status, "проверки данных СБП", "Платёж СБП не найден."),
+	);
+}
+
+export async function refundSbpQrPaymentApi(
+	qrId: string,
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = qrId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор оплаты СБП.", 400);
+	}
+	const res = await fetch(`/api/sbp/qr/${encodeURIComponent(trimmedId)}/refund`, {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"возврата оплаты СБП",
+		(status) =>
+			buildStandardReadErrorMessage(status, "возврата оплаты СБП", "Платёж СБП не найден."),
+	);
+}
+
+export async function fetchSberbankOrderStatusApi(
+	orderId: string,
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = orderId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор заказа эквайринга.", 400);
+	}
+	const res = await fetch(`/api/sberbank/status/${encodeURIComponent(trimmedId)}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"статуса оплаты картой",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"статуса оплаты картой",
+				"Транзакция оплаты картой не найдена.",
+			),
+	);
+}
+
+export async function createSberbankPaymentApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sberbank/pay", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"инициализации оплаты картой",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"инициализации оплаты картой",
+				"Платёжный шлюз недоступен.",
+			),
+	);
+}
+
+export async function cancelOrReconcileSberbankPaymentApi(
+	payload: Record<string, unknown>,
+	options?: CashboxRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/sberbank/cancel-or-reconcile", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericCashboxObjectSchema,
+		"cashboxApi",
+		"отмены или сверки оплаты картой",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"отмены или сверки оплаты картой",
+				"Транзакция оплаты картой не найдена.",
+			),
+	);
+}

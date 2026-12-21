@@ -574,3 +574,47 @@ export async function fetchStaffSessionsTelemetryApi(
 		"Не удалось загрузить сессии сотрудника",
 	);
 }
+
+export interface SetupInitClinicInput {
+	readonly clinicName: string;
+	readonly email: string;
+	readonly password: string;
+	readonly ownerName?: string | undefined;
+	readonly ownerPin?: string | undefined;
+}
+
+const setupInitResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		clinicToken: z.string().min(1),
+		organizationId: z.string().min(1),
+		ownerUserId: z.string().nullable().optional(),
+		generatedOwnerPin: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+export type SetupInitClinicResult = z.infer<typeof setupInitResponseSchema>;
+
+export async function setupInitClinicApi(
+	input: SetupInitClinicInput,
+	options?: { readonly signal?: AbortSignal | undefined; readonly idempotencyKey?: string | undefined },
+): Promise<SetupInitClinicResult> {
+	const headers = buildJsonMutationHeaders();
+	headers["Idempotency-Key"] = options?.idempotencyKey?.trim() || generateUuidV7();
+	delete headers["x-dente-admin-secret"];
+	const res = await fetch(resolveApiUrl("/api/auth/setup/init"), {
+		method: "POST",
+		headers,
+		body: JSON.stringify(input),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось выполнить первичную настройку клиники");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		setupInitResponseSchema,
+		"Некорректный ответ первичной настройки клиники",
+	);
+}

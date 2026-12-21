@@ -420,3 +420,134 @@ export async function verifyDocumentPepSmsApi(
 			),
 	);
 }
+
+const documentDetailResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		document: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+export async function fetchDocumentByIdApi(
+	documentId: string,
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const trimmedId = documentId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор документа.", 400);
+	}
+	const res = await fetch(`/api/documents/${encodeURIComponent(trimmedId)}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		documentDetailResponseSchema,
+		"documentsApi",
+		"документа",
+		(status) =>
+			buildStandardReadErrorMessage(status, "документа", "Документ не найден."),
+	);
+	return parsed.document;
+}
+
+export async function downloadAttachmentBlobApi(
+	attachmentId: string,
+	options?: ReadApiRequestOptions,
+): Promise<{ readonly blob: Blob; readonly contentType: string; readonly contentDisposition: string | null }> {
+	const trimmedId = attachmentId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор вложения.", 400);
+	}
+	const res = await fetch(
+		`/api/attachments/${encodeURIComponent(trimmedId)}/download`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось скачать файл вложения");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const blob = await res.blob();
+	return {
+		blob,
+		contentType: res.headers.get("content-type") ?? "application/octet-stream",
+		contentDisposition: res.headers.get("content-disposition"),
+	};
+}
+
+const cisFiscalCodesListResponseSchema = z
+	.object({
+		items: z.array(z.record(z.string(), z.unknown())),
+	})
+	.passthrough();
+
+const cisFiscalCodeUpsertResponseSchema = z
+	.object({
+		item: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
+
+export async function fetchCisFiscalCodesApi(
+	params?: { readonly countryCode?: string | undefined; readonly limit?: number | undefined },
+	options?: ReadApiRequestOptions,
+): Promise<Record<string, unknown>[]> {
+	const search = new URLSearchParams();
+	if (params?.countryCode?.trim()) search.set("countryCode", params.countryCode.trim());
+	if (params?.limit !== undefined) search.set("limit", String(params.limit));
+	const suffix = search.toString() ? `?${search.toString()}` : "";
+	const res = await fetch(`/api/documents/cis-fiscal-codes${suffix}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		cisFiscalCodesListResponseSchema,
+		"documentsApi",
+		"фискальных кодов услуг",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"фискальных кодов услуг",
+				"Фискальные коды услуг не найдены.",
+			),
+	);
+	return parsed.items;
+}
+
+export async function upsertCisFiscalCodeApi(
+	payload: {
+		readonly serviceCatalogItemId: string;
+		readonly countryCode: string;
+		readonly fiscalCode: string;
+		readonly packageCode?: string | null | undefined;
+		readonly taxDeductionCode?: "1" | "2" | null | undefined;
+		readonly metadataJson?: Record<string, unknown> | undefined;
+	},
+	options?: DocumentsRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/documents/cis-fiscal-codes", {
+		method: "PUT",
+		headers: buildDocumentsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		cisFiscalCodeUpsertResponseSchema,
+		"documentsApi",
+		"сохранения фискального кода услуги",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сохранения фискального кода услуги",
+				"Услуга для сохранения кода не найдена.",
+			),
+	);
+	return parsed.item;
+}
