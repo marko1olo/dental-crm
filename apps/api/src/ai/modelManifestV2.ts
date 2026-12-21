@@ -19,6 +19,7 @@ import {
 	AiPrivacyBlockedError,
 	isRfOrLocalAiTarget,
 	isRfOrLocalUrl,
+	registerSealedRelayUrl,
 	type AiPrivacyMode,
 } from "./privacy/aiPrivacyFirewall.js";
 import { AiByokKeyRequiredError } from "./privacy/aiQuotaService.js";
@@ -261,6 +262,8 @@ export function applyModelManifestV2(
 		}
 	}
 	manifestCache.set(DEFAULT_MANIFEST_CACHE_KEY, parsed);
+	registerSealedRelayUrl(parsed.sealedRelayBaseUrl);
+	registerSealedRelayUrl(parsed.rfRelayBaseUrl);
 	return parsed;
 }
 

@@ -615,13 +615,15 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		assert.equal(leakedPatients.length, 0);
 	});
 
-	it("5. 152-FZ S3-09 Fail-Closed Default & PII Scrubbing: clean clinic defaults to rf_only + whisper_local, blocks foreign LLM/STT, and scrubs all PII before wire", async () => {
-		// Unconfigured clinic MUST default to fail-closed rf_only + local STT (NOT anonymized_cloud / gemini_live)
+	it("5. Sealed Relay Default & Explicit rf_only Opt-In: clean clinic defaults to anonymized_cloud + gemini_live with mandatory PHI masking; explicit rf_only blocks foreign LLM/STT", async () => {
+		// Unconfigured clinic defaults to anonymized_cloud + gemini_live (routed via operator Sealed Relay)
+		// with mandatory maskPatientPhi=true so tokens never leak to clients and PHI is scrubbed.
 		const defaultPolicy = await resolveClinicAiPrivacyPolicy(ORG_A);
-		assert.equal(defaultPolicy.privacyMode, "rf_only");
-		assert.equal(defaultPolicy.preferredSttProvider, "whisper_local");
+		assert.equal(defaultPolicy.privacyMode, "anonymized_cloud");
+		assert.equal(defaultPolicy.preferredSttProvider, "gemini_live");
+		assert.equal(defaultPolicy.maskPatientPhi, true);
 
-		// Foreign cloud STT (Gemini Batch) MUST be blocked by default on unconfigured clinic
+		// Explicit rf_only opt-in strictly blocks foreign cloud STT/LLM and downgrades STT to whisper_local
 		let foreignNetworkHit = false;
 		const prevFetch = globalThis.fetch;
 		globalThis.fetch = (async () => {
@@ -629,21 +631,31 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 			return new Response("{}", { status: 200 });
 		}) as typeof fetch;
 		try {
+			const rfPolicy = await runWithAiPrivacyContext(
+				{ organizationId: ORG_A, privacyMode: "rf_only" },
+				() => resolveClinicAiPrivacyPolicy(ORG_A),
+			);
+			assert.equal(rfPolicy.privacyMode, "rf_only");
+			assert.equal(rfPolicy.preferredSttProvider, "whisper_local");
+
 			await assert.rejects(
 				() =>
-					transcribeGeminiBatch({
-						audio: Buffer.from("RIFFtest-voice-pii"),
-						apiKey: "fake-google-key",
-						organizationId: ORG_A,
-						userId: DOCTOR_A,
-					}),
+					runWithAiPrivacyContext(
+						{ organizationId: ORG_A, privacyMode: "rf_only" },
+						() =>
+							transcribeGeminiBatch({
+								audio: Buffer.from("RIFFtest-voice-pii"),
+								apiKey: "fake-google-key",
+								organizationId: ORG_A,
+								userId: DOCTOR_A,
+							}),
+					),
 				(err: unknown) =>
 					err instanceof AiPrivacyBlockedError &&
 					err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",
 			);
 			assert.equal(foreignNetworkHit, false);
 
-			// Foreign cloud LLM MUST also be blocked by default
 			const foreignLlm = new AgentRouterClient({
 				apiKeys: ["fake-openai-key"],
 				baseUrl: "https://api.openai.com/v1",
@@ -655,10 +667,14 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 			});
 			await assert.rejects(
 				() =>
-					foreignLlm.createChatCompletion({
-						organizationId: ORG_A,
-						messages: [{ role: "user", content: "Пациент Иванов Сергей Петрович +79991234567" }],
-					}),
+					runWithAiPrivacyContext(
+						{ organizationId: ORG_A, privacyMode: "rf_only" },
+						() =>
+							foreignLlm.createChatCompletion({
+								organizationId: ORG_A,
+								messages: [{ role: "user", content: "Пациент Иванов Сергей Петрович +79991234567" }],
+							}),
+					),
 				(err: unknown) =>
 					err instanceof AiPrivacyBlockedError &&
 					err.code === "AI_PRIVACY_RF_ONLY_BLOCKED",

@@ -147,14 +147,15 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		byKey.set(row.settingKey, row.valueJson);
 	}
 
-	// Fail-closed 152-FZ default (S3-09): unconfigured clinics stay strictly in RF/local contour
-	// until an owner explicitly opts into anonymized_cloud.
+	// Product policy: unconfigured clinics route through the operator's Sealed Relay
+	// with anonymized_cloud + mandatory PHI masking (maskPatientPhi = true) so API tokens
+	// never leak to clients and clinics can explicitly opt into rf_only or disabled anytime.
 	let privacyMode: AiPrivacyMode =
-		effectiveOverride ?? envDefault ?? "rf_only";
+		effectiveOverride ?? envDefault ?? "anonymized_cloud";
 	if (!effectiveOverride) {
 		const canonical = normalizeAiPrivacyMode(byKey.get("ai.privacy.compliance_mode"));
 		const legacy = normalizeAiPrivacyMode(byKey.get("clinic.aiPrivacyMode"));
-		privacyMode = canonical ?? legacy ?? envDefault ?? "rf_only";
+		privacyMode = canonical ?? legacy ?? envDefault ?? "anonymized_cloud";
 	}
 
 	let maskPatientPhi = true;
@@ -173,10 +174,10 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		routingMode = "custom_byok";
 	}
 
-	// Raw audio cannot be text-pseudonymized before leaving RF; default to on-device local STT
-	// and never recommend foreign gemini_live under rf_only/disabled.
+	// Default STT is Gemini Live through the server/Sealed Relay pipeline; explicit rf_only/disabled
+	// opt-in downgrades foreign gemini_live to on-device local STT (whisper_local).
 	let preferredSttProvider: ResolvedAiPrivacyPolicy["preferredSttProvider"] =
-		"whisper_local";
+		"gemini_live";
 	const sttRaw = byKey.get("ai.voice.stt_provider");
 	if (
 		sttRaw === "gemini_live" ||
@@ -225,12 +226,15 @@ export async function resolveClinicAiPrivacyPolicy(
 	}
 
 	const privacyMode: AiPrivacyMode =
-		effectiveOverride ?? envDefault ?? "rf_only";
+		effectiveOverride ?? envDefault ?? "anonymized_cloud";
 	return {
 		privacyMode,
 		maskPatientPhi: true,
 		routingMode: ctx?.isByok ? "custom_byok" : "server_managed",
-		preferredSttProvider: "whisper_local",
+		preferredSttProvider:
+			privacyMode === "rf_only" || privacyMode === "disabled"
+				? "whisper_local"
+				: "gemini_live",
 	};
 }
 
@@ -304,14 +308,61 @@ const ALLOWED_RF_PROVIDER_HOSTS: readonly string[] = [
 	"salutespeech.sber.ru",
 ];
 
-const SEALED_RELAY_HOSTS: readonly string[] = ["relay.dentecrm.ru"];
+const DEFAULT_SEALED_RELAY_HOSTS: readonly string[] = ["relay.dentecrm.ru"];
+
+const registeredSealedRelayHosts = new Set<string>();
+
+/**
+ * Registers an operator-configured Sealed Relay URL (e.g. from the active signed manifest)
+ * so host checks honor custom self-hosted proxies without hardcoding a single domain.
+ */
+export function registerSealedRelayUrl(rawUrl: string | null | undefined): void {
+	if (!rawUrl) return;
+	try {
+		const host = new URL(rawUrl.trim()).hostname.toLowerCase();
+		if (host) {
+			registeredSealedRelayHosts.add(host);
+		}
+	} catch (err: unknown) {
+		logger.debug(
+			{ err: safeLogError(err), url: sanitizeUrlCredentials(rawUrl) },
+			"[aiPrivacyFirewall] Ignoring invalid Sealed Relay URL registration",
+		);
+	}
+}
+
+function getDynamicSealedRelayHosts(): readonly string[] {
+	const hosts = new Set<string>(DEFAULT_SEALED_RELAY_HOSTS);
+	for (const h of registeredSealedRelayHosts) {
+		hosts.add(h);
+	}
+	for (const envUrl of [
+		process.env.DENTE_AI_GATEWAY_URL,
+		process.env.DENTE_RF_GATEWAY_URL,
+	]) {
+		const trimmed = envUrl?.trim();
+		if (!trimmed) continue;
+		try {
+			const parsedHost = new URL(trimmed).hostname.toLowerCase();
+			if (parsedHost) {
+				hosts.add(parsedHost);
+			}
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err), url: sanitizeUrlCredentials(trimmed) },
+				"[aiPrivacyFirewall] Ignoring invalid gateway URL env var",
+			);
+		}
+	}
+	return [...hosts];
+}
 
 function isKnownForeignAiProvider(normalizedProvider: string): boolean {
 	if (!normalizedProvider) return false;
 	if (FOREIGN_AI_PROVIDER_IDS.has(normalizedProvider)) return true;
 	return (
-		normalizedProvider.startsWith("openai") &&
-			normalizedProvider !== "openai_compatible" ||
+		(normalizedProvider.startsWith("openai") &&
+			normalizedProvider !== "openai_compatible") ||
 		normalizedProvider.includes("anthropic") ||
 		normalizedProvider.includes("claude") ||
 		normalizedProvider.includes("gemini") ||
@@ -328,7 +379,7 @@ function isKnownForeignAiProvider(normalizedProvider: string): boolean {
 }
 
 function isSealedRelayHost(host: string): boolean {
-	return SEALED_RELAY_HOSTS.some(
+	return getDynamicSealedRelayHosts().some(
 		(relayHost) => host === relayHost || host.endsWith(`.${relayHost}`),
 	);
 }

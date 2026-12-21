@@ -8,6 +8,7 @@ export {
 	isRfOrLocalUrl,
 	isValidPrivacyOrgUuid,
 	normalizeAiPrivacyMode,
+	registerSealedRelayUrl,
 	resolveClinicAiPrivacyPolicy,
 	resolveClinicAiPrivacyPolicyInTx,
 	resolveCurrentOrganizationId,
