@@ -1,6 +1,12 @@
 import type { Appointment } from "@dental/shared";
-import React, { memo, useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useScheduleStore } from "../../../store/scheduleStore";
+import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
+import { useLabSlaAlertsQuery } from "../../lab/exchange/useLabExchangeApi";
+import {
+	buildLabOrderLookupMaps,
+	buildLabSlaAlertLookupMaps,
+} from "../appointmentCard/labOrderLookup";
 import "../scheduleMobileAgenda.css";
 import { ScheduleMobileDrawerContainer } from "./ScheduleMobileDrawerContainer";
 import {
@@ -16,6 +22,8 @@ import { useScheduleMobileAgendaState } from "./useScheduleMobileAgendaState";
 
 export { extractToothBadge, ScheduleMobileBottomBar };
 export type { ScheduleMobileAgendaViewProps };
+
+const selectHasDentalLab = () => useWorkspaceProfileStore.getState().hasDentalLab;
 
 /**
  * ScheduleMobileAgendaView — Canonical SSOT for Mobile Schedule Agenda (Mandate 8b, Apple HIG).
@@ -49,6 +57,40 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 			chairs,
 			timelineItems,
 		} = state;
+
+		const hasDentalLab = useSyncExternalStore(
+			useWorkspaceProfileStore.subscribe,
+			selectHasDentalLab,
+			selectHasDentalLab,
+		);
+		const hasAnyPatientAppointment = useMemo(
+			() =>
+				timelineItems.some(
+					(item) => item.type === "appointment" && Boolean(item.appointment.patientId),
+				),
+			[timelineItems],
+		);
+		const slaAlertsQuery = useLabSlaAlertsQuery(
+			24,
+			hasDentalLab && viewMode === "agenda" && hasAnyPatientAppointment,
+		);
+		const labOrdersRaw =
+			hasDentalLab &&
+			"labOrders" in props.dashboard &&
+			Array.isArray(props.dashboard.labOrders)
+				? props.dashboard.labOrders
+				: undefined;
+		const labOrderLookup = useMemo(
+			() => buildLabOrderLookupMaps(labOrdersRaw),
+			[labOrdersRaw],
+		);
+		const slaAlertLookup = useMemo(
+			() =>
+				hasDentalLab
+					? buildLabSlaAlertLookupMaps(slaAlertsQuery.data?.alerts)
+					: undefined,
+			[hasDentalLab, slaAlertsQuery.data?.alerts],
+		);
 
 		// Keep scrolled-out & viewport-clipped items hidden from hit-testing/screen-reader/bounds probes without changing scroll layout height
 		useEffect(() => {
@@ -167,6 +209,9 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 							onAddAppointment={handleCreateBooking}
 							onQuickStatusChange={props.onQuickStatusChange}
 							onOpenVisit={props.onOpenVisit}
+							labOrderLookup={labOrderLookup}
+							slaAlertLookup={slaAlertLookup}
+							showLabBadges={hasDentalLab}
 						/>
 					)}
 				</div>

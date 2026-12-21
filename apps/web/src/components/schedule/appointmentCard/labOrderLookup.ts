@@ -1,4 +1,4 @@
-import type { MinimalLabOrderForSchedule } from "@dental/shared";
+import type { LabSlaAlertDto, MinimalLabOrderForSchedule } from "@dental/shared";
 
 export interface ScheduleLabOrderRecord extends MinimalLabOrderForSchedule {
 	readonly appointmentId?: string | null | undefined;
@@ -84,4 +84,60 @@ export function findLabOrderO1(
 		if (byPat) return byPat;
 	}
 	return undefined;
+}
+
+export interface LabSlaAlertLookupMaps {
+	readonly byAppointmentId: Map<string, LabSlaAlertDto>;
+	readonly byLabOrderId: Map<string, LabSlaAlertDto>;
+}
+
+const EMPTY_LAB_SLA_ALERT_MAPS: LabSlaAlertLookupMaps = {
+	byAppointmentId: new Map(),
+	byLabOrderId: new Map(),
+};
+
+/**
+ * Builds O(1) lookup maps for dental lab SLA alerts in a single pass.
+ * Keeps the first matching alert per key to match Array.prototype.find semantics.
+ */
+export function buildLabSlaAlertLookupMaps(
+	alerts: readonly LabSlaAlertDto[] | null | undefined,
+): LabSlaAlertLookupMaps {
+	if (!Array.isArray(alerts) || alerts.length === 0) {
+		return EMPTY_LAB_SLA_ALERT_MAPS;
+	}
+
+	const byAppointmentId = new Map<string, LabSlaAlertDto>();
+	const byLabOrderId = new Map<string, LabSlaAlertDto>();
+
+	for (const alert of alerts) {
+		if (alert.appointmentId && !byAppointmentId.has(alert.appointmentId)) {
+			byAppointmentId.set(alert.appointmentId, alert);
+		}
+		if (alert.labOrderId && !byLabOrderId.has(alert.labOrderId)) {
+			byLabOrderId.set(alert.labOrderId, alert);
+		}
+	}
+
+	return { byAppointmentId, byLabOrderId };
+}
+
+/**
+ * Resolves a matching lab SLA alert for an appointment in O(1) time.
+ */
+export function findLabSlaAlertO1(
+	maps: LabSlaAlertLookupMaps | null | undefined,
+	appointmentId?: string | null | undefined,
+	labOrderId?: string | null | undefined,
+): LabSlaAlertDto | null {
+	if (!maps) return null;
+	if (appointmentId) {
+		const byAppt = maps.byAppointmentId.get(appointmentId);
+		if (byAppt) return byAppt;
+	}
+	if (labOrderId) {
+		const byOrderId = maps.byLabOrderId.get(labOrderId);
+		if (byOrderId) return byOrderId;
+	}
+	return null;
 }

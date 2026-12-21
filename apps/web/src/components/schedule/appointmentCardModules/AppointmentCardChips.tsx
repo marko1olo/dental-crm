@@ -60,10 +60,11 @@ export const AppointmentCardChip: React.FC<AppointmentCardChipProps> = ({
 		>
 			<DenteBadge
 				tone={tone}
+				size="sm"
 				dot={dot}
 				icon={icon}
 				className={[
-					"font-sans",
+					"font-sans no-underline",
 					tabularNums ? "tabular-nums" : "",
 					className,
 				]
@@ -144,20 +145,35 @@ export interface AppointmentAllergyChipProps {
 	readonly appointmentId: string;
 }
 
+function formatCompactAllergyLabel(rawAlert: string): string {
+	const cleaned = rawAlert
+		.trim()
+		.replace(/^внимание\s*:\s*/iu, "")
+		.replace(/^аллерги[яеи](?:\s+на)?\s*[:\s]*/iu, "")
+		.trim();
+	if (!cleaned) return rawAlert.trim();
+	return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
 export const AppointmentAllergyChip: React.FC<AppointmentAllergyChipProps> = ({
 	allergyAlert,
 	appointmentId,
-}) => (
-	<AppointmentCardChip
-		tone="warning"
-		icon={<AlertTriangle className="w-3 h-3 shrink-0" />}
-		title={`Аллергия: ${allergyAlert}`}
-		testId={`appointment-allergy-badge-${appointmentId}`}
-		className="max-w-[132px]"
-	>
-		<span className="truncate block max-w-[96px]">{allergyAlert}</span>
-	</AppointmentCardChip>
-);
+}) => {
+	const compactLabel = formatCompactAllergyLabel(allergyAlert);
+	const fullTitle = `Аллергия: ${compactLabel}`;
+	return (
+		<AppointmentCardChip
+			tone="warning"
+			icon={<AlertTriangle className="w-3 h-3 shrink-0" />}
+			title={fullTitle}
+			ariaLabel={fullTitle}
+			testId={`appointment-allergy-badge-${appointmentId}`}
+			className="max-w-full"
+		>
+			<span className="truncate block max-w-[260px]">{compactLabel}</span>
+		</AppointmentCardChip>
+	);
+};
 
 export interface AppointmentDebtChipProps {
 	readonly balanceRub: number;
@@ -171,12 +187,36 @@ export const AppointmentDebtChip: React.FC<AppointmentDebtChipProps> = ({
 	const absFormatted = Math.abs(balanceRub).toLocaleString("ru-RU");
 	return (
 		<AppointmentCardChip
-			tone="warning"
+			tone="neutral"
 			tabularNums
 			title={`Долг пациента: ${absFormatted} ₽`}
 			testId={`appointment-debt-badge-${appointmentId}`}
+			className="text-[var(--ink)] border-[var(--line-strong,var(--line))] no-underline"
 		>
 			−{absFormatted} ₽
+		</AppointmentCardChip>
+	);
+};
+
+export interface AppointmentAdvanceChipProps {
+	readonly balanceRub: number;
+	readonly appointmentId: string;
+}
+
+export const AppointmentAdvanceChip: React.FC<AppointmentAdvanceChipProps> = ({
+	balanceRub,
+	appointmentId,
+}) => {
+	const absFormatted = Math.abs(balanceRub).toLocaleString("ru-RU");
+	return (
+		<AppointmentCardChip
+			tone="success"
+			tabularNums
+			title={`Аванс пациента: ${absFormatted} ₽`}
+			testId={`appointment-advance-badge-${appointmentId}`}
+			className="no-underline"
+		>
+			+{absFormatted} ₽
 		</AppointmentCardChip>
 	);
 };
@@ -227,7 +267,7 @@ export function resolveAppointmentSourceBadge(
 				kind: "channel",
 				label: mapped,
 				title: `Источник записи: ${mapped}`,
-				tone: "info",
+				tone: "neutral",
 			};
 		}
 	}
@@ -253,12 +293,13 @@ export function resolveAppointmentSourceBadge(
 	if (appointment.attributedUserId && appointment.attributedUserId !== appointment.doctorUserId) {
 		const creator = staffLookupMap?.get(appointment.attributedUserId);
 		if (creator?.fullName) {
-			const shortName = formatDoctorShortName(creator.fullName);
-			if (shortName) {
+			const trimmedName = creator.fullName.trim();
+			const surname = trimmedName.split(/\s+/)[0] || formatDoctorShortName(trimmedName);
+			if (surname) {
 				return {
 					kind: "author",
-					label: shortName,
-					title: `Записал: ${creator.fullName}`,
+					label: `Зап.: ${surname}`,
+					title: `Автор записи: ${trimmedName}`,
 					tone: "neutral",
 				};
 			}

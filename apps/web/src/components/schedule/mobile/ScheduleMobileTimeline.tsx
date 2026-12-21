@@ -1,5 +1,12 @@
-import React from "react";
+import React, { useMemo } from "react";
 import type { Appointment, Dashboard, Patient } from "@dental/shared";
+import {
+  buildLabOrderLookupMaps,
+  findLabOrderO1,
+  findLabSlaAlertO1,
+  type LabOrderLookupMaps,
+  type LabSlaAlertLookupMaps,
+} from "../appointmentCard/labOrderLookup";
 import type { TimelineItem } from "./scheduleMobileAgendaTypes";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import { ScheduleMobileEmptyDay } from "./ScheduleMobileEmptyDay";
@@ -18,6 +25,9 @@ export interface ScheduleMobileTimelineProps {
   onAddAppointment: () => void;
   onQuickStatusChange?: ((appointmentId: string, status: Appointment["status"]) => void) | undefined;
   onOpenVisit?: ((appointment?: Appointment) => void) | undefined;
+  labOrderLookup?: LabOrderLookupMaps | undefined;
+  slaAlertLookup?: LabSlaAlertLookupMaps | undefined;
+  showLabBadges?: boolean | undefined;
 }
 
 export const ScheduleMobileTimeline: React.FC<ScheduleMobileTimelineProps> = ({
@@ -33,28 +43,59 @@ export const ScheduleMobileTimeline: React.FC<ScheduleMobileTimelineProps> = ({
   onAddAppointment,
   onQuickStatusChange,
   onOpenVisit,
+  labOrderLookup,
+  slaAlertLookup,
+  showLabBadges = true,
 }) => {
+  const labOrdersRaw =
+    showLabBadges && "labOrders" in dashboard && Array.isArray(dashboard.labOrders)
+      ? dashboard.labOrders
+      : undefined;
+  const resolvedLabOrderLookup = useMemo(
+    () => labOrderLookup ?? buildLabOrderLookupMaps(labOrdersRaw),
+    [labOrderLookup, labOrdersRaw],
+  );
+
   return (
     <div className="schedule-mobile-timeline">
       {timelineItems.length === 0 ? (
         <ScheduleMobileEmptyDay onAddAppointment={onAddAppointment} />
       ) : (
-        timelineItems.map((item, index) => (
-          <ScheduleMobileTimelineRow
-            key={item.type === "gap" ? `gap-${item.startsAt}-${index}` : item.appointment.id}
-            item={item}
-            effectiveDateKey={effectiveDateKey}
-            selectedDoctorId={selectedDoctorId}
-            selectedChairId={selectedChairId}
-            dashboard={dashboard}
-            patientName={patientName}
-            appointmentLabels={appointmentLabels}
-            onSlotClick={onSlotClick}
-            onSelectMobileAppt={onSelectMobileAppt}
-            onQuickStatusChange={onQuickStatusChange}
-            onOpenVisit={onOpenVisit}
-          />
-        ))
+        timelineItems.map((item, index) => {
+          const matchedSlaAlert =
+            showLabBadges && item.type === "appointment" && slaAlertLookup
+              ? findLabSlaAlertO1(
+                  slaAlertLookup,
+                  item.appointment.id,
+                  findLabOrderO1(
+                    resolvedLabOrderLookup,
+                    item.appointment.id,
+                    undefined,
+                    item.appointment.patientId,
+                  )?.id,
+                )
+              : null;
+
+          return (
+            <ScheduleMobileTimelineRow
+              key={item.type === "gap" ? `gap-${item.startsAt}-${index}` : item.appointment.id}
+              item={item}
+              effectiveDateKey={effectiveDateKey}
+              selectedDoctorId={selectedDoctorId}
+              selectedChairId={selectedChairId}
+              dashboard={dashboard}
+              patientName={patientName}
+              appointmentLabels={appointmentLabels}
+              onSlotClick={onSlotClick}
+              onSelectMobileAppt={onSelectMobileAppt}
+              onQuickStatusChange={onQuickStatusChange}
+              onOpenVisit={onOpenVisit}
+              labOrderLookup={resolvedLabOrderLookup}
+              matchedSlaAlert={matchedSlaAlert}
+              showLabBadges={showLabBadges}
+            />
+          );
+        })
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Appointment, Dashboard, Patient } from "@dental/shared";
+import type { Appointment, Dashboard, LabSlaAlertDto, Patient } from "@dental/shared";
 import {
 	AlertTriangle,
 	Check,
@@ -24,10 +24,19 @@ import {
 	getCanonicalScheduleQuickAction,
 } from "../appointmentCardHelpers";
 import { formatMinutesForHumans } from "../scheduleDayGrouping";
-import { buildLabOrderLookupMaps, findLabOrderO1 } from "../appointmentCard/labOrderLookup";
+import {
+	buildLabOrderLookupMaps,
+	findLabOrderO1,
+	type LabOrderLookupMaps,
+} from "../appointmentCard/labOrderLookup";
 import { resolveScheduleLabBadgeDisplay } from "../appointmentCardModules/AppointmentProcedureBadge";
+import {
+	AppointmentAdvanceChip,
+	AppointmentAllergyChip,
+	AppointmentCardChip,
+	AppointmentDebtChip,
+} from "../appointmentCardModules/AppointmentCardChips";
 import { resolveAppointmentLabStatus } from "../clinicalBadges/labStatusResolver";
-import { useLabSlaAlertsQuery } from "../../lab/exchange/useLabExchangeApi";
 import { useAppStore } from "../../../store/appStore";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
 import {
@@ -60,6 +69,9 @@ export interface ScheduleMobileTimelineRowProps {
 		| ((appointmentId: string, status: Appointment["status"]) => void)
 		| undefined;
 	onOpenVisit?: ((appointment?: Appointment) => void) | undefined;
+	labOrderLookup?: LabOrderLookupMaps | undefined;
+	matchedSlaAlert?: LabSlaAlertDto | null | undefined;
+	showLabBadges?: boolean | undefined;
 }
 
 /**
@@ -69,7 +81,7 @@ export interface ScheduleMobileTimelineRowProps {
  */
 export const ScheduleMobileTimelineRow: React.FC<
 	ScheduleMobileTimelineRowProps
-> = ({
+> = React.memo(function ScheduleMobileTimelineRow({
 	item,
 	effectiveDateKey,
 	selectedDoctorId,
@@ -81,7 +93,10 @@ export const ScheduleMobileTimelineRow: React.FC<
 	onSelectMobileAppt,
 	onQuickStatusChange,
 	onOpenVisit,
-}) => {
+	labOrderLookup,
+	matchedSlaAlert = null,
+	showLabBadges = true,
+}) {
 	if (item.type === "gap") {
 		return (
 			<div
@@ -145,32 +160,25 @@ export const ScheduleMobileTimelineRow: React.FC<
 	} = formatProcedureAndTeethDisplay(appt);
 	const allergyText = resolveMobileAllergyBadge(appt, pat);
 	const labOrdersRaw =
-		"labOrders" in dashboard && Array.isArray(dashboard.labOrders)
+		showLabBadges && "labOrders" in dashboard && Array.isArray(dashboard.labOrders)
 			? dashboard.labOrders
 			: undefined;
-	const labLookup = React.useMemo(
-		() => buildLabOrderLookupMaps(labOrdersRaw),
-		[labOrdersRaw],
-	);
-	const matchedLabOrder = findLabOrderO1(labLookup, appt.id, undefined, appt.patientId);
-	const labStatusInfo = resolveAppointmentLabStatus(
-		appt,
-		matchedLabOrder,
-		effectiveDateKey || new Date(),
-	);
-	const slaAlertsQuery = useLabSlaAlertsQuery(24, Boolean(appt.patientId));
-	const matchedSlaAlert = React.useMemo(() => {
-		const alerts = slaAlertsQuery.data?.alerts;
-		if (!alerts || alerts.length === 0) return null;
-		return (
-			alerts.find(
-				(alert) =>
-					alert.appointmentId === appt.id ||
-					(matchedLabOrder?.id && alert.labOrderId === matchedLabOrder.id),
-			) ?? null
-		);
-	}, [appt.id, matchedLabOrder?.id, slaAlertsQuery.data?.alerts]);
-	const labBadge = resolveScheduleLabBadgeDisplay(labStatusInfo, matchedSlaAlert);
+	const resolvedLabLookup = showLabBadges
+		? (labOrderLookup ?? buildLabOrderLookupMaps(labOrdersRaw))
+		: undefined;
+	const matchedLabOrder = resolvedLabLookup
+		? findLabOrderO1(resolvedLabLookup, appt.id, undefined, appt.patientId)
+		: undefined;
+	const labStatusInfo = showLabBadges
+		? resolveAppointmentLabStatus(
+				appt,
+				matchedLabOrder,
+				effectiveDateKey || new Date(),
+			)
+		: null;
+	const labBadge = showLabBadges
+		? resolveScheduleLabBadgeDisplay(labStatusInfo, matchedSlaAlert)
+		: null;
 	const rawBal = pat?.balanceRub;
 	const balance =
 		typeof rawBal === "number" && Number.isFinite(rawBal)
@@ -241,10 +249,10 @@ export const ScheduleMobileTimelineRow: React.FC<
 					{/* Row 1: Single-line Time Range + Duration + Status Badge */}
 					<div className="schedule-mobile-card-header flex items-center justify-between gap-2 min-w-0">
 						<div className="flex items-center gap-1.5 min-w-0">
-							<span className="schedule-mobile-time-col font-mono text-[13px] font-bold text-[var(--primary)] whitespace-nowrap tabular-nums">
+							<span className="schedule-mobile-time-col font-sans text-[13px] font-semibold text-[var(--primary)] whitespace-nowrap tabular-nums">
 								{item.startsAtLocal}–{item.endsAtLocal}
 							</span>
-							<span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
+							<span className="text-[11px] font-sans tabular-nums text-[var(--ink-muted)] whitespace-nowrap">
 								· {formatMinutesForHumans(item.durationMinutes)}
 							</span>
 						</div>
@@ -271,12 +279,14 @@ export const ScheduleMobileTimelineRow: React.FC<
 							{pName}
 						</span>
 						{toothBadge && (
-							<span
-								className="schedule-mobile-tooth-badge px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] shrink-0"
+							<AppointmentCardChip
+								tone="neutral"
+								tabularNums
 								title={fullTeethTitle}
+								className="schedule-mobile-tooth-badge"
 							>
 								{toothBadge}
-							</span>
+							</AppointmentCardChip>
 						)}
 					</div>
 
@@ -290,25 +300,18 @@ export const ScheduleMobileTimelineRow: React.FC<
 					{/* Clinical Alerts (only rendered when allergy, balance, or lab order exists — 0px noise for 99% normal visits) */}
 					{((balance !== null && balance !== 0) || Boolean(allergyText) || Boolean(labBadge)) && (
 						<div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)] min-w-0 w-full flex-wrap pt-0.5">
-							{balance !== null && balance !== 0 && (
-								<span
-									className={`font-mono font-bold text-[11px] px-1.5 py-0.5 rounded shrink-0 ${
-										balance > 0
-											? "text-[var(--success-ink)] bg-[var(--success-soft)] border border-[var(--success-line,var(--line))]"
-											: "text-[var(--danger-ink)] bg-[var(--danger-soft)] border border-[var(--danger-line,var(--line))]"
-									}`}
-								>
-									{balance > 0 ? `+${balance.toLocaleString("ru-RU")} ₽` : `${balance.toLocaleString("ru-RU")} ₽`}
-								</span>
-							)}
 							{allergyText && (
-								<span className="flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-bold text-[11px] shrink-0">
-									<AlertTriangle size={11} /> {allergyText}
-								</span>
+								<AppointmentAllergyChip allergyAlert={allergyText} appointmentId={appt.id} />
+							)}
+							{balance !== null && balance > 0 && (
+								<AppointmentAdvanceChip balanceRub={balance} appointmentId={appt.id} />
+							)}
+							{balance !== null && balance < 0 && (
+								<AppointmentDebtChip balanceRub={balance} appointmentId={appt.id} />
 							)}
 							{labBadge && (
 								<span
-									className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold border max-w-full min-w-0 cursor-pointer ${labBadge.badgeClass}`}
+									className={`inline-flex items-center h-5 gap-1 px-1.5 rounded-md text-[11px] leading-none font-medium border max-w-full min-w-0 cursor-pointer no-underline ${labBadge.badgeClass}`}
 									title={labBadge.title}
 									onClick={(e) => {
 										e.stopPropagation();
@@ -415,4 +418,4 @@ export const ScheduleMobileTimelineRow: React.FC<
 			</article>
 		</div>
 	);
-};
+});
