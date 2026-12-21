@@ -22,8 +22,13 @@
  */
 
 import { z } from "zod";
-import type { Kopecks } from "../money.js";
-import { formatKopecksRu } from "../money.js";
+import {
+	formatKopecksRu,
+	kopecksAdd,
+	multiplyKopecksFractional,
+	toExactKopecks,
+	type Kopecks,
+} from "../money.js";
 
 // ─── 1. ZOD SCHEMAS & TYPES ───────────────────────────────────────────────────
 
@@ -115,13 +120,16 @@ export function processClinicalMaterialWriteoff(
 	const overheadItems: ClinicalMaterialDeductionLine[] = [];
 	const clinicalItems: ClinicalMaterialDeductionLine[] = [];
 
-	let overheadTotalCostKopecks = 0 as Kopecks;
-	let clinicalTotalCostKopecks = 0 as Kopecks;
+	const zeroKopecks = toExactKopecks(0);
+	let overheadTotalCostKopecks = zeroKopecks;
+	let clinicalTotalCostKopecks = zeroKopecks;
 	let hasOverdraft = false;
 
 	const runningStocks: Record<string, number> = { ...currentStocks };
 
 	for (const norm of norms) {
+		const unitCostKopecks = toExactKopecks(norm.costPriceKopecks);
+
 		// Если материал дешевый/общеклинический — он всегда относится к фоновому списанию кабинета
 		if (norm.tier === "cheap_overhead") {
 			const qty = norm.defaultQuantity;
@@ -132,8 +140,8 @@ export function processClinicalMaterialWriteoff(
 			if (isOverdraft) hasOverdraft = true;
 			runningStocks[norm.inventoryItemId] = resStock;
 
-			const totalCost = Math.round(norm.costPriceKopecks * qty) as Kopecks;
-			overheadTotalCostKopecks = (overheadTotalCostKopecks + totalCost) as Kopecks;
+			const totalCost = multiplyKopecksFractional(unitCostKopecks, qty);
+			overheadTotalCostKopecks = kopecksAdd(overheadTotalCostKopecks, totalCost);
 
 			overheadItems.push({
 				inventoryItemId: norm.inventoryItemId,
@@ -141,7 +149,7 @@ export function processClinicalMaterialWriteoff(
 				tier: "cheap_overhead",
 				unit: norm.unit,
 				quantity: qty,
-				unitCostKopecks: norm.costPriceKopecks as Kopecks,
+				unitCostKopecks,
 				totalCostKopecks: totalCost,
 				currentStock: curStock,
 				resultingStock: resStock,
@@ -162,8 +170,8 @@ export function processClinicalMaterialWriteoff(
 				tier: "expensive_clinical",
 				unit: norm.unit,
 				quantity: 0,
-				unitCostKopecks: norm.costPriceKopecks as Kopecks,
-				totalCostKopecks: 0 as Kopecks,
+				unitCostKopecks,
+				totalCostKopecks: zeroKopecks,
 				currentStock: runningStocks[norm.inventoryItemId] ?? 0,
 				resultingStock: runningStocks[norm.inventoryItemId] ?? 0,
 				isOverdraft: false,
@@ -188,8 +196,8 @@ export function processClinicalMaterialWriteoff(
 		if (isOverdraft) hasOverdraft = true;
 		runningStocks[norm.inventoryItemId] = resStock;
 
-		const totalCost = Math.round(norm.costPriceKopecks * qty) as Kopecks;
-		clinicalTotalCostKopecks = (clinicalTotalCostKopecks + totalCost) as Kopecks;
+		const totalCost = multiplyKopecksFractional(unitCostKopecks, qty);
+		clinicalTotalCostKopecks = kopecksAdd(clinicalTotalCostKopecks, totalCost);
 
 		clinicalItems.push({
 			inventoryItemId: norm.inventoryItemId,
@@ -197,7 +205,7 @@ export function processClinicalMaterialWriteoff(
 			tier: "expensive_clinical",
 			unit: norm.unit,
 			quantity: qty,
-			unitCostKopecks: norm.costPriceKopecks as Kopecks,
+			unitCostKopecks,
 			totalCostKopecks: totalCost,
 			currentStock: curStock,
 			resultingStock: resStock,

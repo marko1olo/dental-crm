@@ -394,7 +394,7 @@ export function buildBirthdayGreeting(
 			type: "button",
 			header: {
 				type: "text",
-				text: `С днем рождения от ${context.clinicName}! 🎉`,
+				text: `С днём рождения от ${context.clinicName}`,
 			},
 			body: {
 				text: bodyText,

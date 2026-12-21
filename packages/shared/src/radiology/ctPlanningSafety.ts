@@ -96,14 +96,16 @@ export function validateImplantNerveSafety(
 	const implantRadius = (implant.diameter || 4.0) / 2;
 
 	const poly: Vec3[] = nervePoints.map((p) => [p.x, p.y, p.z]);
+	const startWorld: Vec3 = [implant.startWorld[0], implant.startWorld[1], implant.startWorld[2]];
+	const endWorld: Vec3 = [implant.endWorld[0], implant.endWorld[1], implant.endWorld[2]];
 	const centerlineDist = distSegmentToPolyline3(
-		implant.startWorld as Vec3,
-		implant.endWorld as Vec3,
+		startWorld,
+		endWorld,
 		poly,
 	);
 	const surfaceClearanceMm = centerlineDist - implantRadius - nerveTubeRadius;
 	const apexDist =
-		distPointToPolyline3(implant.endWorld as Vec3, poly) - nerveTubeRadius;
+		distPointToPolyline3(endWorld, poly) - nerveTubeRadius;
 
 	const toothLabel = implant.fdiCode ? `зуб #${implant.fdiCode}` : implant.id;
 	let status: "safe" | "warning" | "collision" = "safe";

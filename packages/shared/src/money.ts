@@ -127,10 +127,12 @@ export function assertIntegerKopecks(val: number | bigint): asserts val is Kopec
 export function toExactKopecks(val: number | bigint): Kopecks {
 	if (typeof val === "bigint") {
 		assertIntegerKopecks(val);
-		return Number(val) as Kopecks;
+		const num = Number(val);
+		assertIntegerKopecks(num);
+		return num;
 	}
 	assertIntegerKopecks(val);
-	return val as Kopecks;
+	return val;
 }
 
 /**
@@ -141,7 +143,7 @@ export function kopecksAdd(a: Kopecks, b: Kopecks): Kopecks {
 	assertIntegerKopecks(b);
 	const res = a + b;
 	assertIntegerKopecks(res);
-	return res as Kopecks;
+	return res;
 }
 
 /**
@@ -152,7 +154,7 @@ export function kopecksSub(a: Kopecks, b: Kopecks): Kopecks {
 	assertIntegerKopecks(b);
 	const res = a - b;
 	assertIntegerKopecks(res);
-	return res as Kopecks;
+	return res;
 }
 
 /**
@@ -165,7 +167,7 @@ export function kopecksMul(a: Kopecks, factor: number): Kopecks {
 	}
 	const res = Math.round(a * factor);
 	assertIntegerKopecks(res);
-	return res as Kopecks;
+	return res;
 }
 
 /**
@@ -178,7 +180,7 @@ export function kopecksDiv(a: Kopecks, divisor: number): Kopecks {
 	}
 	const res = Math.round(a / divisor);
 	assertIntegerKopecks(res);
-	return res as Kopecks;
+	return res;
 }
 
 const KOPECKS_IN_RUBLE = 100;
@@ -490,11 +492,12 @@ export function splitKopecks(
 	const absolute = Math.abs(total);
 	const base = Math.trunc(absolute / parts);
 	const remainder = absolute - base * parts;
-	const split = Array.from(
-		{ length: parts },
-		(_, index) => toExactKopecks(sign * (base + (index < remainder ? 1 : 0))),
-	);
-	return split as [Kopecks, ...Kopecks[]];
+	const first = toExactKopecks(sign * (base + (0 < remainder ? 1 : 0)));
+	const split: [Kopecks, ...Kopecks[]] = [first];
+	for (let index = 1; index < parts; index++) {
+		split.push(toExactKopecks(sign * (base + (index < remainder ? 1 : 0))));
+	}
+	return split;
 }
 
 /** Отображение для интерфейса и печатных форм: "1 500,50 ₽". Чистый BigInt string-slicing (0 Number()/float). */

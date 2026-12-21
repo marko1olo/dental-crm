@@ -570,6 +570,12 @@ export interface AnnotationReportInput {
 	identifiedPathologies?: string[] | undefined;
 }
 
+function isClinical3DVolumePresetKey(
+	key: string,
+): key is keyof typeof CLINICAL_3D_VOLUME_PRESETS {
+	return Object.prototype.hasOwnProperty.call(CLINICAL_3D_VOLUME_PRESETS, key);
+}
+
 /**
  * Generates an official Form 043/u radiology measurement report.
  * Strictly 0 cartoon emojis adhering to Mandate 8d, item 7.
@@ -604,7 +610,9 @@ export function formatAnnotationReportForm043A4(input: AnnotationReportInput): s
 	];
 
 	if (input.selectedPreset) {
-		const preset = CLINICAL_3D_VOLUME_PRESETS[input.selectedPreset as keyof typeof CLINICAL_3D_VOLUME_PRESETS];
+		const preset = isClinical3DVolumePresetKey(input.selectedPreset)
+			? CLINICAL_3D_VOLUME_PRESETS[input.selectedPreset]
+			: undefined;
 		const presetDesc = preset ? `${preset.nameRu} (WC: ${preset.windowCenter}, WW: ${preset.windowWidth})` : input.selectedPreset;
 		lines.push(`3D VR пресет визуализации: ${presetDesc}`);
 	}

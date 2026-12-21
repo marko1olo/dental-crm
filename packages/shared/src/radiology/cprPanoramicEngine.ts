@@ -333,9 +333,9 @@ export function generateDefaultArchWithLandmarks(
 
 
 export function createVolumeSamplingData(source: VolumeSamplingInput | VolumeSamplingData): VolumeSamplingData {
-  if ("getVoxel" in source && "invSx" in source) return source as VolumeSamplingData;
+  if ("invSx" in source) return source;
 
-  const input = source as VolumeSamplingInput;
+  const input = source;
   const dims = input.dimensions;
   const spacing = input.spacing;
   const origin: [number, number, number] = input.origin ?? [0, 0, 0];

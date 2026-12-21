@@ -55,9 +55,9 @@ export const cropBoxSchema = z.object({
 });
 export type CropBox = z.infer<typeof cropBoxSchema>;
 
-export const NO_CROP: Readonly<CropBox> = Object.freeze({
-	min: [0, 0, 0] as [number, number, number],
-	max: [1, 1, 1] as [number, number, number],
+export const NO_CROP: Readonly<CropBox> = Object.freeze<CropBox>({
+	min: [0, 0, 0],
+	max: [1, 1, 1],
 });
 
 export const clipPlaneParamSchema = z
