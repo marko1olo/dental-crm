@@ -54,21 +54,68 @@ describe("chairCostMarginCalculator (Честная себестоимость �
 
 		const eco = calculateProcedureEconomics(clinicStandard, procedure);
 
-		// Доход: 7 500 ₽
+		// Доход: 7 500 ₽ (750 000 коп.)
 		assert.equal(eco.actualPatientPriceRub, 7_500);
-		// Накладные расходы кресла за 60 мин: 23.87 * 60 ≈ 1 432 ₽
-		assert.equal(eco.chairOverheadCostRub, 1432);
-		// Врач: 25% от 7 500 = 1 875 ₽
+		assert.equal(eco.actualPatientPriceKopecks, 750_000);
+		// Накладные расходы кресла за 60 мин: 2386 коп/мин * 60 = 143 160 коп (1 431.60 ₽)
+		assert.equal(eco.chairOverheadCostKopecks, 143_160);
+		assert.equal(eco.chairOverheadCostRub, 1431.6);
+		// Врач: 25% от 7 500 = 1 875 ₽ (187 500 коп.)
+		assert.equal(eco.doctorEarningsKopecks, 187_500);
 		assert.equal(eco.doctorEarningsRub, 1875);
-		// Эквайринг: 1.5% от 7500 = 113 ₽
-		assert.equal(eco.acquiringFeeRub, 113);
+		// Эквайринг: 1.5% от 7500 = 112.50 ₽ (11 250 коп., без промежуточного округления до 113 ₽!)
+		assert.equal(eco.acquiringFeeKopecks, 11_250);
+		assert.equal(eco.acquiringFeeRub, 112.5);
 		// Ассистент: 400 ₽, расходники: 1 200 ₽
-		// Сумма издержек клиники: 1200 + 0 + 1432 + 113 + 400 + 1875 = 5 020 ₽
-		assert.equal(eco.totalProcedureCostRub, 5020);
-		// Чистая прибыль клиники: 7500 - 5020 = 2 480 ₽
-		assert.equal(eco.clinicNetProfitRub, 2480);
+		// Сумма издержек клиники: 1200 + 0 + 1431.60 + 112.50 + 400 + 1875 = 5 019.10 ₽ (501 910 коп.)
+		assert.equal(eco.totalProcedureCostKopecks, 501_910);
+		assert.equal(eco.totalProcedureCostRub, 5019.1);
+		// Чистая прибыль клиники: 7500 - 5019.10 = 2 480.90 ₽ (248 090 коп.)
+		assert.equal(eco.clinicNetProfitKopecks, 248_090);
+		assert.equal(eco.clinicNetProfitRub, 2480.9);
 		assert.equal(eco.isLossMaking, false);
 		assert.ok(eco.clinicNetMarginPercent > 30);
+	});
+
+	it("сохраняет точность до копейки при дробной цене, скидке 12.5% и эквайринге без потери рублей", () => {
+		const fractionalProc: ProcedureEconomicsInput = {
+			procedureName: "Комбинированная реставрация",
+			durationMinutes: 30,
+			patientPriceRub: 1234.55,
+			discountRate: 0.125, // 12.5%, не 13%!
+			directConsumablesRub: 150.25,
+			labTechnicianCostRub: 0,
+			doctorCommissionRate: 0.3,
+			deductLabFromDoctorBase: true,
+			assistantFeeRub: 100.1,
+			acquiringRate: 0.017, // 1.7%
+		};
+
+		const eco = calculateProcedureEconomics(clinicStandard, fractionalProc);
+		// 123455 * 1250 / 10000 = 15431.875 -> 15432 коп. (154.32 ₽)
+		assert.equal(eco.discountAmountKopecks, 15_432);
+		assert.equal(eco.discountAmountRub, 154.32);
+		assert.equal(eco.actualPatientPriceKopecks, 108_023);
+		assert.equal(eco.actualPatientPriceRub, 1080.23);
+		// Эквайринг: 108023 * 170 / 10000 = 1836.391 -> 1836 коп. (18.36 ₽)
+		assert.equal(eco.acquiringFeeKopecks, 1836);
+		assert.equal(eco.acquiringFeeRub, 18.36);
+		// Врач: 108023 * 3000 / 10000 = 32406.9 -> 32407 коп. (324.07 ₽)
+		assert.equal(eco.doctorEarningsKopecks, 32_407);
+		assert.equal(eco.doctorEarningsRub, 324.07);
+		// Кресло: 2386 * 30 = 71580 коп. (715.80 ₽)
+		assert.equal(eco.chairOverheadCostKopecks, 71_580);
+		assert.equal(
+			eco.totalProcedureCostKopecks,
+			15_025 + 0 + 71_580 + 1836 + 10_010 + 32_407,
+		);
+		assert.equal(
+			eco.clinicNetProfitKopecks,
+			(eco.actualPatientPriceKopecks ?? 0) - (eco.totalProcedureCostKopecks ?? 0),
+		);
+		assert.equal(eco.clinicNetProfitRub, -228.35);
+		assert.equal(eco.isLossMaking, true);
+		assert.ok(eco.executiveDiagnosticRu.includes("228,35 ₽"));
 	});
 
 	it("вскрывает ловушку скидки: 10% скидка пациенту уничтожает почти 40% чистой маржи", () => {

@@ -9,7 +9,7 @@ import { useRegister } from "./useRegister";
 export function Register({ onSuccess, onSwitchToLogin, onSwitchToDemoTour }: RegisterProps) {
 	const {
 		scale, setScale, name, setName, email, setEmail, password, setPassword,
-		showPassword, setShowPassword, seedDemoData, setSeedDemoData, loading, handleSubmit,
+		showPassword, setShowPassword, seedDemoData, setSeedDemoData, loading, errorMessage, handleSubmit,
 	} = useRegister(onSuccess);
 
 	return (
@@ -37,6 +37,7 @@ export function Register({ onSuccess, onSwitchToLogin, onSwitchToDemoTour }: Reg
 				seedDemoData={seedDemoData}
 				setSeedDemoData={setSeedDemoData}
 				loading={loading}
+				errorMessage={errorMessage}
 				onSubmit={handleSubmit}
 			/>
 

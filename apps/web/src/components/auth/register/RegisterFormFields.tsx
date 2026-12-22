@@ -18,12 +18,13 @@ interface RegisterFormFieldsProps {
 	seedDemoData: boolean;
 	setSeedDemoData: (val: boolean) => void;
 	loading: boolean;
+	errorMessage?: string | null | undefined;
 	onSubmit: (e: React.FormEvent) => void;
 }
 
 export function RegisterFormFields({
 	scale, name, setName, email, setEmail, password, setPassword,
-	showPassword, setShowPassword, seedDemoData, setSeedDemoData, loading, onSubmit,
+	showPassword, setShowPassword, seedDemoData, setSeedDemoData, loading, errorMessage, onSubmit,
 }: RegisterFormFieldsProps) {
 	return (
 		<form onSubmit={onSubmit} className="auth-form">
@@ -95,10 +96,20 @@ export function RegisterFormFields({
 				<DenteCheckbox
 					checked={seedDemoData}
 					onCheckedChange={setSeedDemoData}
-					label="✨ Заполнить демо-пациентами и расписанием для быстрого старта"
+					label="Добавить примеры пациентов и расписания"
 					className="auth-checkbox-text"
 				/>
 			</div>
+
+			{errorMessage && (
+				<div
+					role="alert"
+					data-testid="register-error-banner"
+					className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
+				>
+					{errorMessage}
+				</div>
+			)}
 
 			<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn auth-submit-btn--glow" leftIcon={!loading ? <Zap size={18} /> : undefined} rightIcon={!loading ? <ArrowRight size={18} /> : undefined}>
 				Создать кабинет бесплатно

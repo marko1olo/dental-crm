@@ -25,7 +25,14 @@ import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { DentePrintEngine } from "../print/DentePrintEngine";
 import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
-import { generateSanpinPrintHtml, getSanpinBatchRecords, type SterilizationBatchCycleRecord } from "./sanpinCatalogData";
+import {
+	buildSanpinJournalPrintRecords,
+	createDraftSterilizationCycleRecord,
+	generateSanpinPrintHtml,
+	isDraftSterilizationRecord,
+	mapApiSterilizationLogToRecord,
+	type SterilizationBatchCycleRecord,
+} from "./sanpinCatalogData";
 import "./sanpin.css";
 
 export interface SterilizationBatchCycleModalProps {
@@ -67,8 +74,9 @@ export function SterilizationBatchCycleModal({
 	isOpen, onClose, onSuccess, onCycleApproved, onCycleCompleted, onCycleCreated,
 	defaultAutoclaveName = "Основной автоклав клиники (Melag Vacuklav 23 B+)",
 	defaultOperatorName, defaultBatchSize = 8, clinicDevices,
-	operatorName: propOperatorName, initialTab: _initialTab, isDemo: _isDemo,
+	operatorName: propOperatorName, initialTab: _initialTab, isDemo,
 }: SterilizationBatchCycleModalProps) {
+	const isDemoMode = isDemoShowcaseMode(isDemo);
 	const appLogic = useOptionalAppLogicContext();
 	const resolvedOperator = useMemo(() => {
 		if (propOperatorName?.trim()) return propOperatorName.trim();
@@ -108,9 +116,17 @@ export function SterilizationBatchCycleModal({
 	const [indicatorClass, setIndicatorClass] = useState<"4" | "5">("5");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+	const [savedCycles, setSavedCycles] = useState<readonly SterilizationBatchCycleRecord[]>([]);
 	const [activeSectionTab, setActiveSectionTab] = useState<"cycle" | "import">(
 		_initialTab === "import" ? "import" : "cycle",
 	);
+
+	useEffect(() => {
+		if (!isOpen) {
+			setSavedCycles([]);
+			setFeedbackToast(null);
+		}
+	}, [isOpen]);
 
 	const isStandard = regime === "standard_134";
 	const isDelicate = regime === "delicate_121";
@@ -127,20 +143,33 @@ export function SterilizationBatchCycleModal({
 		const tempCelsius = isDelicate ? 121 : 134;
 		const pressureBar = isDelicate ? 1.15 : 2.1;
 		const durationMin = isDelicate ? 20 : isPrion ? 18 : regime === "quick_134" ? 3 : 5;
-		const currentRecord: SterilizationBatchCycleRecord = {
-			id: `cycle-${Date.now()}`, cycleNumber: 1, date: new Date().toLocaleDateString("ru-RU"),
-			time: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
-			autoclaveId, autoclaveName: deviceName,
-			programId: isPrion ? "prion_134" : isDelicate ? "delicate_121" : isStandard ? "standard_134" : "flash_134",
-			temperatureCelsius: tempCelsius, pressureBar, exposureMinutes: durationMin,
-			packagesCount, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName,
-			itemsDescription: itemsDescription || `Партия стерилизации (${packagesCount} крафт-пакетов)`, status: "completed",
-		};
-		const html = generateSanpinPrintHtml([currentRecord, ...getSanpinBatchRecords(true)]);
+		const programId = isPrion ? "prion_134" : isDelicate ? "delicate_121" : isStandard ? "standard_134" : "flash_134";
+		const draftRecord = savedCycles.length === 0
+			? createDraftSterilizationCycleRecord({
+					autoclaveId,
+					autoclaveName: deviceName,
+					programId,
+					temperatureCelsius: tempCelsius,
+					pressureBar,
+					exposureMinutes: durationMin,
+					packagesCount,
+					operatorName,
+					itemsDescription,
+				})
+			: undefined;
+		const records = buildSanpinJournalPrintRecords({
+			savedRecords: savedCycles,
+			draftCandidate: draftRecord,
+			isDemo: isDemoMode,
+		});
+		const html = generateSanpinPrintHtml(records);
 		DentePrintEngine.printHtml(html, {
 			title: "Журнал контроля стерилизации",
 		});
-	}, [isDelicate, isPrion, regime, autoclaveId, deviceName, packagesCount, operatorName, itemsDescription, isStandard]);
+		if (records.some(isDraftSterilizationRecord)) {
+			showToast("Распечатан черновик журнала — цикл ещё не сохранён", "info");
+		}
+	}, [isDelicate, isPrion, regime, autoclaveId, deviceName, packagesCount, operatorName, itemsDescription, isStandard, savedCycles, isDemoMode]);
 
 	const handleLaunchCycle = useCallback(async () => {
 		setIsSubmitting(true);
@@ -148,6 +177,7 @@ export function SterilizationBatchCycleModal({
 		const tempCelsius = isDelicate ? 121 : 134;
 		const pressureBar = isDelicate ? 1.15 : 2.1;
 		const durationMin = isDelicate ? 20 : isPrion ? 18 : regime === "quick_134" ? 3 : 5;
+		const programId = isPrion ? "prion_134" : isDelicate ? "delicate_121" : isStandard ? "standard_134" : "flash_134";
 		const payload = {
 			regime, packagesCount, batchSize: packagesCount, deviceName, autoclaveId,
 			operatorName, temperatureCelsius: tempCelsius, pressureBar, durationMin,
@@ -159,21 +189,35 @@ export function SterilizationBatchCycleModal({
 		};
 		try {
 			const idempotencyKey = generateUuidV7();
-			await createSterilizationQuickNormApi(payload, { idempotencyKey });
-			setFeedbackToast(`Цикл стерилизации запущен: ${packagesCount} пакетов списано со склада`);
+			const apiResponse = await createSterilizationQuickNormApi(payload, { idempotencyKey });
+			const verifiedRecord = mapApiSterilizationLogToRecord(apiResponse, {
+				autoclaveId,
+				autoclaveName: deviceName,
+				programId,
+				temperatureCelsius: tempCelsius,
+				pressureBar,
+				exposureMinutes: durationMin,
+				packagesCount,
+				operatorName,
+				itemsDescription: payload.itemsDescription,
+			});
+			if (verifiedRecord) {
+				setSavedCycles((prev) => [verifiedRecord, ...prev]);
+			}
+			setFeedbackToast(`Цикл стерилизации сохранён: ${packagesCount} пакетов списано со склада`);
 			setTimeout(() => { onSuccess?.(); onCycleApproved?.(payload); onCycleCompleted?.(payload); onCycleCreated?.(payload); onClose(); }, 250);
 		} catch (err) {
 			clientLogger.error("[SanPiN] Error on cycle submission:", err);
-			if (isDemoShowcaseMode()) {
-				setFeedbackToast(`Цикл стерилизации запущен (демо): ${packagesCount} пакетов`);
+			if (isDemoMode) {
+				setFeedbackToast(`Цикл стерилизации показан в демо-режиме: ${packagesCount} пакетов`);
 				setTimeout(() => { onSuccess?.(); onCycleApproved?.(payload); onCycleCompleted?.(payload); onCycleCreated?.(payload); onClose(); }, 250);
 			} else {
-				showToast(err instanceof Error ? err.message : "Ошибка при запуске цикла стерилизации", "error");
+				showToast(err instanceof Error ? err.message : "Не удалось сохранить цикл стерилизации", "error");
 			}
 		} finally {
 			setIsSubmitting(false);
 		}
-	}, [regime, packagesCount, deviceName, autoclaveId, operatorName, indicatorClass, isStandard, isDelicate, isPrion, itemsDescription, onSuccess, onCycleApproved, onCycleCompleted, onCycleCreated, onClose]);
+	}, [regime, packagesCount, deviceName, autoclaveId, operatorName, indicatorClass, isStandard, isDelicate, isPrion, itemsDescription, onSuccess, onCycleApproved, onCycleCompleted, onCycleCreated, onClose, isDemoMode]);
 
 	if (!isOpen) return null;
 
@@ -389,7 +433,7 @@ export function SterilizationBatchCycleModal({
 					</div>
 					<div className="p-2 sm:p-2.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 flex flex-col gap-1">
 						<div className="flex items-center justify-between text-xs font-semibold text-[var(--success)] flex-wrap gap-1.5">
-							<span className="inline-flex items-center gap-1.5" title="Тест Бови-Дика и индикаторы: норма"><CheckCircle2 size={13} /><span>Химический индикатор {indicatorClass} класса: Пройден</span></span>
+							<span className="inline-flex items-center gap-1.5" title="Тест Бови-Дика и индикаторы: норма"><CheckCircle2 size={13} /><span>Химический индикатор {indicatorClass} класса: норма (подтвердится при сохранении)</span></span>
 							<div className="flex items-center gap-1">
 								<DenteButton type="button" size="sm" variant="secondary" onClick={() => setIndicatorClass("5")} className={indicatorClass === "5" ? "border-[var(--primary)] bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "bg-[var(--paper)]/70"}>5 кл. (Интегратор)</DenteButton>
 								<DenteButton type="button" size="sm" variant="secondary" onClick={() => setIndicatorClass("4")} className={indicatorClass === "4" ? "border-[var(--primary)] bg-[var(--paper)] text-[var(--primary)] font-semibold shadow-xs" : "bg-[var(--paper)]/70"}>4 кл.</DenteButton>

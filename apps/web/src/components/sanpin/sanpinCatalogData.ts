@@ -11,7 +11,9 @@
  * - Строгий диапазон Sweet Spot: 250–320 строк (Мандат 8b/8zi). Человеческий клинический язык (Мандат 8x).
  */
 
+import { escapeHtml } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import { isPlainRecord } from "../../utils/typeGuards.js";
 
 export type AutoclaveRegimeId = "standard_134" | "delicate_121" | "flash_134" | "prion_134";
 
@@ -72,10 +74,11 @@ export interface SterilizationBatchCycleRecord {
 	readonly pressureBar: number;
 	readonly exposureMinutes: number;
 	readonly packagesCount: number;
-	readonly chemicalIndicatorVerdict: "ПРОЙДЕН" | "НЕ ПРОЙДЕН";
+	readonly chemicalIndicatorVerdict: "ПРОЙДЕН" | "НЕ ПРОЙДЕН" | "ЧЕРНОВИК — не сохранён";
 	readonly operatorName: string;
 	readonly itemsDescription: string;
-	readonly status: "completed" | "in_progress";
+	readonly status: "completed" | "in_progress" | "draft";
+	readonly isDraft?: boolean | undefined;
 }
 
 export interface PsoBatchRecord {
@@ -246,6 +249,133 @@ export function createOneClickShiftBatch(options?: {
 	};
 }
 
+export const SANPIN_DRAFT_VERDICT = "ЧЕРНОВИК — не сохранён" as const;
+
+export function isDraftSterilizationRecord(record: SterilizationBatchCycleRecord): boolean {
+	return Boolean(
+		record.isDraft ||
+		record.status === "draft" ||
+		record.chemicalIndicatorVerdict === SANPIN_DRAFT_VERDICT,
+	);
+}
+
+/** Создаёт честный черновик записи цикла без подстановки «ПРОЙДЕН» или «completed» до сохранения на сервере. */
+export function createDraftSterilizationCycleRecord(params: {
+	readonly autoclaveId: string;
+	readonly autoclaveName: string;
+	readonly programId: AutoclaveRegimeId;
+	readonly temperatureCelsius: number;
+	readonly pressureBar: number;
+	readonly exposureMinutes: number;
+	readonly packagesCount: number;
+	readonly operatorName: string;
+	readonly itemsDescription: string;
+	readonly now?: Date | undefined;
+}): SterilizationBatchCycleRecord {
+	const ts = params.now ?? new Date();
+	return {
+		id: `draft-cycle-${ts.getTime()}`,
+		cycleNumber: 0,
+		date: ts.toLocaleDateString("ru-RU"),
+		time: ts.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+		autoclaveId: params.autoclaveId,
+		autoclaveName: params.autoclaveName,
+		programId: params.programId,
+		temperatureCelsius: params.temperatureCelsius,
+		pressureBar: params.pressureBar,
+		exposureMinutes: params.exposureMinutes,
+		packagesCount: params.packagesCount,
+		chemicalIndicatorVerdict: SANPIN_DRAFT_VERDICT,
+		operatorName: params.operatorName,
+		itemsDescription: params.itemsDescription || `Партия стерилизации (${params.packagesCount} крафт-пакетов)`,
+		status: "draft",
+		isDraft: true,
+	};
+}
+
+/** Преобразует подтверждённый ответ сервера в запись печатного журнала без слепых кастов. */
+export function mapApiSterilizationLogToRecord(
+	apiResponse: Record<string, unknown>,
+	fallback: {
+		readonly autoclaveId: string;
+		readonly autoclaveName: string;
+		readonly programId: AutoclaveRegimeId;
+		readonly temperatureCelsius: number;
+		readonly pressureBar: number;
+		readonly exposureMinutes: number;
+		readonly packagesCount: number;
+		readonly operatorName: string;
+		readonly itemsDescription: string;
+	},
+): SterilizationBatchCycleRecord | null {
+	const logCandidate = apiResponse.log;
+	const log = isPlainRecord(logCandidate) ? logCandidate : null;
+	if (!log) return null;
+	const id = typeof log.id === "string" && log.id.trim().length > 0 ? log.id.trim() : null;
+	const cycleNumber =
+		typeof log.cycleNumber === "number" && Number.isInteger(log.cycleNumber) && log.cycleNumber > 0
+			? log.cycleNumber
+			: null;
+	if (!id || cycleNumber === null) return null;
+
+	const rawTs = typeof log.timestamp === "string" ? new Date(log.timestamp) : new Date();
+	const ts = Number.isNaN(rawTs.getTime()) ? new Date() : rawTs;
+	const tempNum = Number(log.temperatureCelsius);
+	const pressureNum = Number(log.pressureBar);
+	const durationNum = Number(log.durationMin);
+	const passedIndicator = typeof log.passedIndicator === "boolean" ? log.passedIndicator : null;
+	const verdict: SterilizationBatchCycleRecord["chemicalIndicatorVerdict"] =
+		passedIndicator === true
+			? "ПРОЙДЕН"
+			: passedIndicator === false
+				? "НЕ ПРОЙДЕН"
+				: SANPIN_DRAFT_VERDICT;
+	const status: SterilizationBatchCycleRecord["status"] =
+		log.status === "passed" || log.status === "completed"
+			? "completed"
+			: log.status === "in_progress"
+				? "in_progress"
+				: "draft";
+
+	return {
+		id,
+		cycleNumber,
+		date: ts.toLocaleDateString("ru-RU"),
+		time: ts.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+		autoclaveId: typeof log.autoclaveId === "string" && log.autoclaveId.trim() ? log.autoclaveId : fallback.autoclaveId,
+		autoclaveName: typeof log.deviceName === "string" && log.deviceName.trim() ? log.deviceName : fallback.autoclaveName,
+		programId: fallback.programId,
+		temperatureCelsius: Number.isFinite(tempNum) && tempNum > 0 ? tempNum : fallback.temperatureCelsius,
+		pressureBar: Number.isFinite(pressureNum) && pressureNum > 0 ? pressureNum : fallback.pressureBar,
+		exposureMinutes: Number.isFinite(durationNum) && durationNum > 0 ? durationNum : fallback.exposureMinutes,
+		packagesCount: fallback.packagesCount,
+		chemicalIndicatorVerdict: verdict,
+		operatorName: fallback.operatorName,
+		itemsDescription:
+			typeof log.itemsDescription === "string" && log.itemsDescription.trim()
+				? log.itemsDescription
+				: fallback.itemsDescription,
+		status,
+		isDraft: status === "draft",
+	};
+}
+
+/** Собирает записи для печати журнала: демо-образцы включаются строго при isDemo === true. */
+export function buildSanpinJournalPrintRecords(params: {
+	readonly savedRecords: readonly SterilizationBatchCycleRecord[];
+	readonly draftCandidate?: SterilizationBatchCycleRecord | undefined;
+	readonly isDemo: boolean;
+}): SterilizationBatchCycleRecord[] {
+	const demoRecords = params.isDemo ? getSanpinBatchRecords(true) : [];
+	if (params.savedRecords.length > 0) {
+		return [...params.savedRecords, ...demoRecords];
+	}
+	if (params.draftCandidate) {
+		return [params.draftCandidate, ...demoRecords];
+	}
+	return demoRecords;
+}
+
 /** Изоляция моков: в боевом режиме строго пустой список (Мандат 8wy) */
 export function getSanpinBatchRecords(isDemo = false): SterilizationBatchCycleRecord[] {
 	if (!isDemo) return [];
@@ -258,8 +388,17 @@ export function getSanpinBatchRecords(isDemo = false): SterilizationBatchCycleRe
 
 /** Генерация чистого HTML бланка журнала автоклавирования для печати на А4 */
 export function generateSanpinPrintHtml(records: readonly SterilizationBatchCycleRecord[]): string {
-	const rows = records.map((r) => `<tr style="border-bottom:1px solid #cbd5e1;"><td style="padding:6px 8px;text-align:center;">${r.date} ${r.time}</td><td style="padding:6px 8px;text-align:center;font-weight:600;">№${r.cycleNumber}</td><td style="padding:6px 8px;">${r.autoclaveName}</td><td style="padding:6px 8px;text-align:center;">${r.temperatureCelsius}°C / ${r.pressureBar} бар / ${r.exposureMinutes} мин</td><td style="padding:6px 8px;text-align:center;font-weight:600;">${r.packagesCount} шт</td><td style="padding:6px 8px;text-align:center;color:#047857;font-weight:600;">${r.chemicalIndicatorVerdict}</td><td style="padding:6px 8px;">${r.itemsDescription}</td><td style="padding:6px 8px;">${r.operatorName}</td></tr>`).join("");
-	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Журнал автоклавирования и контроля стерилизации</title><style>@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;color:#0f172a;}h1{font-size:18px;margin-bottom:4px;}p{font-size:12px;color:#64748b;margin:0 0 14px;}table{width:100%;border-collapse:collapse;font-size:11px;}th{background:#f1f5f9;padding:6px 8px;text-align:left;border-bottom:2px solid #cbd5e1;}</style></head><body><h1>Журнал контроля стерилизации инструментов (автоклавирование)</h1><p>Производственный контроль стоматологической клиники. Выгрузка: ${new Date().toLocaleDateString("ru-RU")}</p><table><thead><tr><th style="text-align:center;">Дата/время</th><th style="text-align:center;">Цикл</th><th>Аппарат</th><th style="text-align:center;">Режим</th><th style="text-align:center;">Пакетов</th><th style="text-align:center;">Индикатор 5 кл.</th><th>Стерилизуемый материал</th><th>Ответственный</th></tr></thead><tbody>${rows || "<tr><td colspan='8' style='text-align:center;padding:16px;'>Записи циклов отсутствуют</td></tr>"}</tbody></table></body></html>`;
+	const hasDraft = records.some(isDraftSterilizationRecord);
+	const draftBanner = hasDraft
+		? `<div style="margin:0 0 12px;padding:8px 10px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-size:11px;font-weight:600;">Черновик — не сохранён в журнале клиники. Запись не подтверждена сервером и не заменяет проведённый цикл.</div>`
+		: "";
+	const rows = records.map((r) => {
+		const isDraft = isDraftSterilizationRecord(r);
+		const cycleLabel = isDraft ? "Черновик" : `№${r.cycleNumber}`;
+		const verdictColor = isDraft ? "#b45309" : r.chemicalIndicatorVerdict === "ПРОЙДЕН" ? "#047857" : "#b91c1c";
+		return `<tr style="border-bottom:1px solid #cbd5e1;"><td style="padding:6px 8px;text-align:center;">${escapeHtml(r.date)} ${escapeHtml(r.time)}</td><td style="padding:6px 8px;text-align:center;font-weight:600;">${escapeHtml(cycleLabel)}</td><td style="padding:6px 8px;">${escapeHtml(r.autoclaveName)}</td><td style="padding:6px 8px;text-align:center;">${r.temperatureCelsius}°C / ${r.pressureBar} бар / ${r.exposureMinutes} мин</td><td style="padding:6px 8px;text-align:center;font-weight:600;">${r.packagesCount} шт</td><td style="padding:6px 8px;text-align:center;color:${verdictColor};font-weight:600;">${escapeHtml(r.chemicalIndicatorVerdict)}</td><td style="padding:6px 8px;">${escapeHtml(r.itemsDescription)}</td><td style="padding:6px 8px;">${escapeHtml(r.operatorName)}</td></tr>`;
+	}).join("");
+	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Журнал автоклавирования и контроля стерилизации</title><style>@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;color:#0f172a;}h1{font-size:18px;margin-bottom:4px;}p{font-size:12px;color:#64748b;margin:0 0 14px;}table{width:100%;border-collapse:collapse;font-size:11px;}th{background:#f1f5f9;padding:6px 8px;text-align:left;border-bottom:2px solid #cbd5e1;}</style></head><body><h1>Журнал контроля стерилизации инструментов (автоклавирование)</h1><p>Производственный контроль стоматологической клиники. Выгрузка: ${new Date().toLocaleDateString("ru-RU")}</p>${draftBanner}<table><thead><tr><th style="text-align:center;">Дата/время</th><th style="text-align:center;">Цикл</th><th>Аппарат</th><th style="text-align:center;">Режим</th><th style="text-align:center;">Пакетов</th><th style="text-align:center;">Индикатор 5 кл.</th><th>Стерилизуемый материал</th><th>Ответственный</th></tr></thead><tbody>${rows || "<tr><td colspan='8' style='text-align:center;padding:16px;'>Записи циклов отсутствуют</td></tr>"}</tbody></table></body></html>`;
 }
 
 /** Генерация термоэтикеток для маркировки крафт-пакетов (58x40 мм) */
@@ -267,7 +406,7 @@ export function generateKraftStickersHtml(cycle: SterilizationBatchCycleRecord, 
 	const expDate = new Date();
 	expDate.setDate(expDate.getDate() + 50);
 	const expStr = expDate.toLocaleDateString("ru-RU");
-	const stickers = Array.from({ length: count }, (_, idx) => `<div style="width:58mm;height:40mm;border:1px dashed #94a3b8;padding:3mm;box-sizing:border-box;page-break-after:always;display:flex;flex-direction:column;justify-content:space-between;font-family:sans-serif;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:1mm;"><span style="font-size:9pt;font-weight:bold;">СТЕРИЛЬНО</span><span style="font-size:8pt;font-weight:bold;">№${cycle.cycleNumber} / ${idx + 1}</span></div><div style="font-size:7pt;line-height:1.2;margin:1mm 0;"><div><b>Дата:</b> ${cycle.date} ${cycle.time}</div><div><b>Годен до:</b> ${expStr} (50 сут.)</div><div><b>Автоклав:</b> ${cycle.autoclaveName.split(" ")[0]} (${cycle.temperatureCelsius}°C/5м)</div><div><b>Индикатор:</b> ${cycle.chemicalIndicatorVerdict} (5 кл.)</div><div><b>Оператор:</b> ${cycle.operatorName.split(",")[0]}</div></div><div style="text-align:center;font-size:6pt;letter-spacing:1px;font-family:monospace;border-top:1px solid #ccc;padding-top:1mm;">*DENTE-CYC${cycle.cycleNumber}-${idx + 1}*</div></div>`).join("");
+	const stickers = Array.from({ length: count }, (_, idx) => `<div style="width:58mm;height:40mm;border:1px dashed #94a3b8;padding:3mm;box-sizing:border-box;page-break-after:always;display:flex;flex-direction:column;justify-content:space-between;font-family:sans-serif;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:1mm;"><span style="font-size:9pt;font-weight:bold;">СТЕРИЛЬНО</span><span style="font-size:8pt;font-weight:bold;">№${cycle.cycleNumber} / ${idx + 1}</span></div><div style="font-size:7pt;line-height:1.2;margin:1mm 0;"><div><b>Дата:</b> ${escapeHtml(cycle.date)} ${escapeHtml(cycle.time)}</div><div><b>Годен до:</b> ${expStr} (50 сут.)</div><div><b>Автоклав:</b> ${escapeHtml(cycle.autoclaveName.split(" ")[0])} (${cycle.temperatureCelsius}°C/5м)</div><div><b>Индикатор:</b> ${escapeHtml(cycle.chemicalIndicatorVerdict)} (5 кл.)</div><div><b>Оператор:</b> ${escapeHtml(cycle.operatorName.split(",")[0])}</div></div><div style="text-align:center;font-size:6pt;letter-spacing:1px;font-family:monospace;border-top:1px solid #ccc;padding-top:1mm;">*DENTE-CYC${cycle.cycleNumber}-${idx + 1}*</div></div>`).join("");
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Термоэтикетки крафт-пакетов</title><style>@page{size:58mm 40mm;margin:0;}body{margin:0;padding:0;background:#fff;}</style></head><body>${stickers}</body></html>`;
 }
 

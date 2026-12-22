@@ -19,6 +19,11 @@
 	background: var(--paper-soft);
 }
 
+.mobile-inventory-item-row:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: -2px;
+}
+
 /* Inset Separator offset by 64px */
 .mobile-inventory-item-row:not(:last-child)::after {
 	content: "";

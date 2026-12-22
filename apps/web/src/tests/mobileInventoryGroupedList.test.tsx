@@ -281,6 +281,46 @@ test("Mobile Inventory HIG — renders empty state cleanly and handles filtered 
 	assert.ok(emptyMarkup.includes("Оприходовать партию"), "Inbound primary action remains unblocked");
 });
 
+test("Mobile Inventory HIG — D-18 card row is keyboard accessible without nested buttons", () => {
+	const item: InventoryItem = {
+		id: "mat-a11y-1",
+		name: "Ультракаин Д-С Форте",
+		category: "Анестетики",
+		stockQuantity: 12,
+		criticalThreshold: 5,
+		unitCostRub: "6500",
+		updatedAt: new Date().toISOString(),
+		unit: "карпул",
+	};
+	const markup = renderToStaticMarkup(
+		React.createElement(MobileInventoryGroupedList, {
+			items: [item],
+			organizationId: "org-test-a11y",
+			searchQuery: "",
+			onSearchChange: () => {},
+			onClearSearch: () => {},
+			selectedCategory: "all",
+			onSelectCategory: () => {},
+			onQuickDeduct: () => {},
+			onReceiveItem: () => {},
+			onSelectItem: () => {},
+			onEditItem: () => {},
+			onOpenAddModal: () => {},
+			onOpenInboundInvoice: () => {},
+			onOpenWaybills: () => {},
+			onQuickWriteoffCarpules: () => {},
+			isWritingOffCarpules: false,
+			onRefresh: () => {},
+			money: (n) => `${n} ₽`,
+		}),
+	);
+	assert.ok(markup.includes('data-testid="mobile-inventory-item-mat-a11y-1"'));
+	assert.ok(markup.includes('role="button"'));
+	assert.ok(markup.includes('tabIndex="0"') || markup.includes('tabindex="0"'));
+	assert.ok(markup.includes('aria-label="Ультракаин Д-С Форте, остаток 12 карпул"'));
+	assert.equal(/<button\b[^>]*>(?:(?!<\/button>).)*<button\b/is.test(markup), false);
+});
+
 test("Mobile Inventory HIG — category classifier rejects mismatched categories cleanly", () => {
 	assert.ok(MOBILE_INVENTORY_CATEGORIES.length >= 5, "Must expose mobile clinical categories");
 	const glovesItem: InventoryItem = {

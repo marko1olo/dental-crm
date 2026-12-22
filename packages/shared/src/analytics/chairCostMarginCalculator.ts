@@ -14,7 +14,14 @@
 import { z } from "zod";
 import { calculateChairHourCost } from "../finance/clinicExpensesEngine.js";
 import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
-import { basisPointsFromPercent, calculatePercentDiscountKopecks } from "../money.js";
+import {
+	calculateKopecksSharePercent,
+	formatKopecksCompactSpacedRu,
+	kopecksSub,
+	multiplyKopecks,
+	sumKopecks,
+	toExactKopecks,
+} from "../money.js";
 
 // ─── 1. ВХОДНЫЕ ПАРАМЕТРЫ КЛИНИКИ И ПРОЦЕДУРЫ ─────────────────────────────────
 
@@ -119,6 +126,20 @@ export interface ProcedureEconomicsResult {
 	discountProfitErosionPercent: number; // Какую долю чистой прибыли съела скидка
 	prolongationCostPer30MinRub: number;   // Убыток от задержки приёма на 30 мин
 	executiveDiagnosticRu: string;
+
+	// Точные значения в целых копейках (без промежуточного округления до рубля):
+	nominalPatientPriceKopecks?: number;
+	actualPatientPriceKopecks?: number;
+	discountAmountKopecks?: number;
+	chairOverheadCostKopecks?: number;
+	acquiringFeeKopecks?: number;
+	doctorWageBaseKopecks?: number;
+	doctorEarningsKopecks?: number;
+	totalProcedureCostKopecks?: number;
+	clinicNetProfitKopecks?: number;
+	clinicHourlyProfitabilityKopecks?: number;
+	breakEvenMinimumPriceKopecks?: number;
+	prolongationCostPer30MinKopecks?: number;
 }
 
 // ─── 3. ВЫЧИСЛИТЕЛЬНОЕ ЯДРО (FIRST PRINCIPLES) ────────────────────────────────
@@ -168,6 +189,30 @@ export function calculateChairHourlyCost(input: ClinicOverheadInput): ChairHourl
 }
 
 /**
+ * Converts a fractional rate (0..1, e.g. 0.125 = 12.5%) into clamped integer basis points (0..10000).
+ */
+function rateToBasisPoints(rate: number): number {
+	if (!Number.isFinite(rate) || rate <= 0) return 0;
+	return Math.min(10_000, Math.max(0, Math.round(rate * 10_000)));
+}
+
+/**
+ * Applies integer basis points to integer kopecks with half-up rounding, avoiding `* 100` / `/ 100` float drift.
+ */
+function applyRateBasisPoints(amountKopecks: number, basisPoints: number): number {
+	if (!Number.isFinite(amountKopecks) || amountKopecks <= 0 || basisPoints <= 0) return 0;
+	return Math.round((amountKopecks * basisPoints) / 10_000);
+}
+
+function formatBasisPointsPercent(basisPoints: number): string {
+	const clamped = Math.min(10_000, Math.max(0, Math.round(basisPoints)));
+	const whole = Math.floor(clamped / 100);
+	const fraction = clamped % 100;
+	if (fraction === 0) return String(whole);
+	return `${whole}.${String(fraction).padStart(2, "0").replace(/0+$/, "")}`;
+}
+
+/**
  * Расчет юнит-экономики конкретной процедуры и чистой маржи клиники.
  */
 export function calculateProcedureEconomics(
@@ -176,91 +221,131 @@ export function calculateProcedureEconomics(
 ): ProcedureEconomicsResult {
 	const chairCost = calculateChairHourlyCost(overheadInput);
 
-	const discountPercent = basisPointsFromPercent(procInput.discountRate);
+	const discountBps = rateToBasisPoints(procInput.discountRate);
+	const acquiringBps = rateToBasisPoints(procInput.acquiringRate);
+	const doctorCommissionBps = rateToBasisPoints(procInput.doctorCommissionRate);
+
 	const patientPriceKopecks = rubToKopecks(procInput.patientPriceRub);
-	const discountAmountKopecks = calculatePercentDiscountKopecks(patientPriceKopecks, discountPercent);
-	const discountAmountRub = Math.round(kopecksToRub(discountAmountKopecks));
-	const actualPatientPriceRub = procInput.patientPriceRub - discountAmountRub;
+	const discountAmountKopecks = toExactKopecks(
+		applyRateBasisPoints(patientPriceKopecks, discountBps),
+	);
+	const actualPatientPriceKopecks = kopecksSub(patientPriceKopecks, discountAmountKopecks);
 
-	// Фиксированные накладные расходы кресла за длительность процедуры
-	const chairOverheadCostRub = Math.round(chairCost.minuteCostRealOccupiedRub * procInput.durationMinutes);
+	const directConsumablesKopecks = rubToKopecks(procInput.directConsumablesRub);
+	const labTechnicianCostKopecks = rubToKopecks(procInput.labTechnicianCostRub);
+	const assistantFeeKopecks = rubToKopecks(procInput.assistantFeeRub);
 
-	// Эквайринг
-	const acquiringFeeRub = Math.round(actualPatientPriceRub * procInput.acquiringRate);
+	// Фиксированные накладные расходы кресла за длительность процедуры (целочисленные копейки)
+	const minuteCostKopecks = toExactKopecks(
+		chairCost.minuteCostRealOccupiedKopecks ?? rubToKopecks(chairCost.minuteCostRealOccupiedRub),
+	);
+	const chairOverheadCostKopecks = multiplyKopecks(minuteCostKopecks, procInput.durationMinutes);
 
-	// База оплаты врача
-	let doctorWageBaseRub = actualPatientPriceRub;
-	if (procInput.deductLabFromDoctorBase) {
-		doctorWageBaseRub = Math.max(0, actualPatientPriceRub - procInput.labTechnicianCostRub);
-	}
-	const doctorEarningsRub = Math.round(doctorWageBaseRub * procInput.doctorCommissionRate);
+	// Эквайринг в целых копейках
+	const acquiringFeeKopecks = toExactKopecks(
+		applyRateBasisPoints(actualPatientPriceKopecks, acquiringBps),
+	);
 
-	// Итоговые затраты клиники
-	const totalProcedureCostRub =
-		procInput.directConsumablesRub +
-		procInput.labTechnicianCostRub +
-		chairOverheadCostRub +
-		acquiringFeeRub +
-		procInput.assistantFeeRub +
-		doctorEarningsRub;
+	// База оплаты врача и его начисление в целых копейках
+	const doctorWageBaseKopecks = procInput.deductLabFromDoctorBase
+		? toExactKopecks(Math.max(0, kopecksSub(actualPatientPriceKopecks, labTechnicianCostKopecks)))
+		: actualPatientPriceKopecks;
+	const doctorEarningsKopecks = toExactKopecks(
+		applyRateBasisPoints(doctorWageBaseKopecks, doctorCommissionBps),
+	);
 
-	// Чистая прибыль клиники
-	const clinicNetProfitRub = actualPatientPriceRub - totalProcedureCostRub;
-	const clinicNetMarginPercent =
-		actualPatientPriceRub > 0 ? Math.round((clinicNetProfitRub / actualPatientPriceRub) * 1000) / 10 : 0;
+	// Итоговые затраты клиники в целых копейках
+	const totalProcedureCostKopecks = sumKopecks([
+		directConsumablesKopecks,
+		labTechnicianCostKopecks,
+		chairOverheadCostKopecks,
+		acquiringFeeKopecks,
+		assistantFeeKopecks,
+		doctorEarningsKopecks,
+	]);
+
+	// Чистая прибыль клиники в целых копейках
+	const clinicNetProfitKopecks = kopecksSub(actualPatientPriceKopecks, totalProcedureCostKopecks);
+	const clinicNetMarginPercent = calculateKopecksSharePercent(
+		clinicNetProfitKopecks,
+		actualPatientPriceKopecks,
+		1,
+	);
 
 	// Почасовая доходность клиники (нормализованная к 60 минутам)
-	const clinicHourlyProfitabilityRub =
+	const clinicHourlyProfitabilityKopecks = toExactKopecks(
 		procInput.durationMinutes > 0
-			? Math.round((clinicNetProfitRub / procInput.durationMinutes) * 60)
-			: clinicNetProfitRub;
+			? Math.round((clinicNetProfitKopecks * 60) / procInput.durationMinutes)
+			: clinicNetProfitKopecks,
+	);
 
-	const isLossMaking = clinicNetProfitRub < 0;
+	const isLossMaking = clinicNetProfitKopecks < 0;
 
-	// Расчет цены безубыточности (Break-Even)
-	// Price - Consumables - Lab - ChairOverhead - Assistant - Acquiring(Price) - Doc(Price - Lab) = 0
+	// Расчет цены безубыточности (Break-Even) в копейках
 	// Price * (1 - Acquiring - DocRate) = Consumables + ChairOverhead + Assistant + Lab * (1 - DocRate)
 	const docRate = procInput.doctorCommissionRate;
 	const acqRate = procInput.acquiringRate;
-	const divisor = 1 - acqRate - (procInput.deductLabFromDoctorBase ? docRate : docRate);
-	const rawBreakEven =
+	const divisor = 1 - acqRate - docRate;
+	const rawBreakEvenKopecks =
 		divisor > 0
-			? (procInput.directConsumablesRub +
-					chairOverheadCostRub +
-					procInput.assistantFeeRub +
-					procInput.labTechnicianCostRub * (procInput.deductLabFromDoctorBase ? 1 - docRate : 1)) /
+			? (directConsumablesKopecks +
+					chairOverheadCostKopecks +
+					assistantFeeKopecks +
+					labTechnicianCostKopecks * (procInput.deductLabFromDoctorBase ? 1 - docRate : 1)) /
 				divisor
-			: totalProcedureCostRub;
-	const breakEvenMinimumPriceRub = Math.round(rawBreakEven);
+			: totalProcedureCostKopecks;
+	const breakEvenMinimumPriceKopecks = toExactKopecks(Math.round(rawBreakEvenKopecks));
 
-	// Эрозия прибыли от скидки
-	// Если бы скидки не было:
-	const noDiscountBase = procInput.deductLabFromDoctorBase
-		? Math.max(0, procInput.patientPriceRub - procInput.labTechnicianCostRub)
-		: procInput.patientPriceRub;
-	const noDiscountDoc = Math.round(noDiscountBase * procInput.doctorCommissionRate);
-	const noDiscountCost =
-		procInput.directConsumablesRub +
-		procInput.labTechnicianCostRub +
-		chairOverheadCostRub +
-		Math.round(procInput.patientPriceRub * procInput.acquiringRate) +
-		procInput.assistantFeeRub +
-		noDiscountDoc;
-	const noDiscountProfit = procInput.patientPriceRub - noDiscountCost;
+	// Эрозия прибыли от скидки (целочисленные копейки до финала)
+	const noDiscountBaseKopecks = procInput.deductLabFromDoctorBase
+		? toExactKopecks(Math.max(0, kopecksSub(patientPriceKopecks, labTechnicianCostKopecks)))
+		: patientPriceKopecks;
+	const noDiscountDocKopecks = toExactKopecks(
+		applyRateBasisPoints(noDiscountBaseKopecks, doctorCommissionBps),
+	);
+	const noDiscountAcqKopecks = toExactKopecks(
+		applyRateBasisPoints(patientPriceKopecks, acquiringBps),
+	);
+	const noDiscountCostKopecks = sumKopecks([
+		directConsumablesKopecks,
+		labTechnicianCostKopecks,
+		chairOverheadCostKopecks,
+		noDiscountAcqKopecks,
+		assistantFeeKopecks,
+		noDiscountDocKopecks,
+	]);
+	const noDiscountProfitKopecks = kopecksSub(patientPriceKopecks, noDiscountCostKopecks);
 	const discountProfitErosionPercent =
-		noDiscountProfit > 0 && discountAmountRub > 0
-			? Math.min(100, Math.round(((noDiscountProfit - clinicNetProfitRub) / noDiscountProfit) * 100))
+		noDiscountProfitKopecks > 0 && discountAmountKopecks > 0
+			? Math.min(
+					100,
+					Math.round(
+						((noDiscountProfitKopecks - clinicNetProfitKopecks) * 100) / noDiscountProfitKopecks,
+					),
+				)
 			: 0;
 
-	const prolongationCostPer30MinRub = Math.round(chairCost.minuteCostRealOccupiedRub * 30);
+	const prolongationCostPer30MinKopecks = multiplyKopecks(minuteCostKopecks, 30);
+
+	const actualPatientPriceRub = kopecksToRub(actualPatientPriceKopecks);
+	const discountAmountRub = kopecksToRub(discountAmountKopecks);
+	const chairOverheadCostRub = kopecksToRub(chairOverheadCostKopecks);
+	const acquiringFeeRub = kopecksToRub(acquiringFeeKopecks);
+	const doctorWageBaseRub = kopecksToRub(doctorWageBaseKopecks);
+	const doctorEarningsRub = kopecksToRub(doctorEarningsKopecks);
+	const totalProcedureCostRub = kopecksToRub(totalProcedureCostKopecks);
+	const clinicNetProfitRub = kopecksToRub(clinicNetProfitKopecks);
+	const clinicHourlyProfitabilityRub = kopecksToRub(clinicHourlyProfitabilityKopecks);
+	const breakEvenMinimumPriceRub = kopecksToRub(breakEvenMinimumPriceKopecks);
+	const prolongationCostPer30MinRub = kopecksToRub(prolongationCostPer30MinKopecks);
 
 	let executiveDiagnosticRu = `Маржинальность здоровая (${clinicNetMarginPercent}%).`;
 	if (isLossMaking) {
-		executiveDiagnosticRu = `ВНИМАНИЕ: Процедура убыточна! Клиника теряет ${Math.abs(clinicNetProfitRub)} ₽ на каждом приёме. Поднимите цену минимум до ${breakEvenMinimumPriceRub} ₽.`;
+		executiveDiagnosticRu = `ВНИМАНИЕ: Процедура убыточна! Клиника теряет ${formatKopecksCompactSpacedRu(Math.abs(clinicNetProfitKopecks))} на каждом приёме. Поднимите цену минимум до ${formatKopecksCompactSpacedRu(breakEvenMinimumPriceKopecks)}.`;
 	} else if (clinicNetMarginPercent < 15) {
 		executiveDiagnosticRu = `Критически низкая маржа (${clinicNetMarginPercent}%). Любая задержка на 15 мин уведет прием в минус.`;
 	} else if (discountProfitErosionPercent >= 30) {
-		executiveDiagnosticRu = `Скидка ${discountPercent}% уничтожила ${discountProfitErosionPercent}% чистой прибыли клиники!`;
+		executiveDiagnosticRu = `Скидка ${formatBasisPointsPercent(discountBps)}% уничтожила ${discountProfitErosionPercent}% чистой прибыли клиники!`;
 	}
 
 	return {
@@ -285,5 +370,17 @@ export function calculateProcedureEconomics(
 		discountProfitErosionPercent,
 		prolongationCostPer30MinRub,
 		executiveDiagnosticRu,
+		nominalPatientPriceKopecks: patientPriceKopecks,
+		actualPatientPriceKopecks,
+		discountAmountKopecks,
+		chairOverheadCostKopecks,
+		acquiringFeeKopecks,
+		doctorWageBaseKopecks,
+		doctorEarningsKopecks,
+		totalProcedureCostKopecks,
+		clinicNetProfitKopecks,
+		clinicHourlyProfitabilityKopecks,
+		breakEvenMinimumPriceKopecks,
+		prolongationCostPer30MinKopecks,
 	};
 }

@@ -2,8 +2,12 @@ import { useState, useEffect, useMemo } from "react";
 import {
 	rublesToKopecks,
 	kopecksToRubles,
+	kopecksSub,
+	sumKopecks,
+	toExactKopecks,
 	calculatePercentDiscountKopecks,
 	generateUuidV7,
+	type Kopecks,
 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
@@ -33,6 +37,40 @@ export interface UseDoctorShiftCloseModalLogicParams {
 		compensationModel: DoctorShiftCompensationModel;
 		calculatedPayoutRub: number;
 	}) => void;
+}
+
+export interface DoctorShiftPayoutCalculationInput {
+	readonly compensationModel: DoctorShiftCompensationModel;
+	readonly totalRevenueRub: number;
+	readonly doctorCommissionPct: number | null;
+	readonly estimatedDoctorPayoutRub: number;
+	readonly commissionPct: number;
+	readonly labDeductionsRub: number;
+	readonly fixedRentRub: number;
+	readonly baseSalaryRub: number;
+}
+
+/** Exact integer-kopeck shift payout calculation without intermediate ruble rounding or float subtraction. */
+export function calculateDoctorShiftPayoutKopecks(input: DoctorShiftPayoutCalculationInput): Kopecks {
+	const revenueKop = rublesToKopecks(input.totalRevenueRub);
+	const labDeductionsKop = rublesToKopecks(input.labDeductionsRub);
+	if (input.compensationModel === "chair_rental") {
+		const fixedRentKop = rublesToKopecks(input.fixedRentRub);
+		const afterLabKop = kopecksSub(revenueKop, labDeductionsKop);
+		return toExactKopecks(Math.max(0, kopecksSub(afterLabKop, fixedRentKop)));
+	}
+	const netBaseKop = toExactKopecks(Math.max(0, kopecksSub(revenueKop, labDeductionsKop)));
+	if (input.compensationModel === "salary_plus_bonus") {
+		const baseSalaryKop = rublesToKopecks(input.baseSalaryRub);
+		const commissionKop = toExactKopecks(
+			calculatePercentDiscountKopecks(netBaseKop, input.commissionPct),
+		);
+		return sumKopecks([baseSalaryKop, commissionKop]);
+	}
+	if (labDeductionsKop === 0 && input.commissionPct === input.doctorCommissionPct) {
+		return rublesToKopecks(input.estimatedDoctorPayoutRub);
+	}
+	return toExactKopecks(calculatePercentDiscountKopecks(netBaseKop, input.commissionPct));
 }
 
 export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLogicParams) {
@@ -78,23 +116,24 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 	const isCashBalanced = rublesToKopecks(countedCashRub) === rublesToKopecks(cashRub);
 	const fiscalDocNumber = "Без фискализации (ККТ не подключена)";
 
-	const calculatedPayoutRub = useMemo(() => {
-		const revenue = shiftStats.totalRevenueRub;
-		if (compensationModel === "chair_rental") return Math.max(0, revenue - fixedRentRub - labDeductionsRub);
-		if (compensationModel === "salary_plus_bonus") {
-			const netBase = Math.max(0, revenue - labDeductionsRub);
-			const commissionRub = kopecksToRubles(
-				calculatePercentDiscountKopecks(rublesToKopecks(netBase), commissionPct),
-			);
-			return Math.round(baseSalaryRub + commissionRub);
-		}
-		if (labDeductionsRub === 0 && commissionPct === shiftStats.doctorCommissionPct) return shiftStats.estimatedDoctorPayoutRub;
-		const netBase = Math.max(0, revenue - labDeductionsRub);
-		const commissionRub = kopecksToRubles(
-			calculatePercentDiscountKopecks(rublesToKopecks(netBase), commissionPct),
-		);
-		return Math.round(commissionRub);
-	}, [shiftStats, compensationModel, commissionPct, labDeductionsRub, fixedRentRub, baseSalaryRub]);
+	const calculatedPayoutKopecks = useMemo(
+		() =>
+			calculateDoctorShiftPayoutKopecks({
+				compensationModel,
+				totalRevenueRub: shiftStats.totalRevenueRub,
+				doctorCommissionPct: shiftStats.doctorCommissionPct,
+				estimatedDoctorPayoutRub: shiftStats.estimatedDoctorPayoutRub,
+				commissionPct,
+				labDeductionsRub,
+				fixedRentRub,
+				baseSalaryRub,
+			}),
+		[shiftStats, compensationModel, commissionPct, labDeductionsRub, fixedRentRub, baseSalaryRub],
+	);
+	const calculatedPayoutRub = useMemo(
+		() => kopecksToRubles(calculatedPayoutKopecks),
+		[calculatedPayoutKopecks],
+	);
 
 	const handlePrint = () => {
 		printDoctorShiftStatement({
@@ -179,7 +218,7 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 		setPrintZReport, printShiftSummary, setPrintShiftSummary, compensationModel,
 		setCompensationModel, commissionPct, setCommissionPct, labDeductionsRub,
 		setLabDeductionsRub, fixedRentRub, setFixedRentRub, baseSalaryRub,
-		setBaseSalaryRub, calculatedPayoutRub, handlePrint, handleConfirm,
+		setBaseSalaryRub, calculatedPayoutKopecks, calculatedPayoutRub, handlePrint, handleConfirm,
 		handleExecuteEncashment, isEncashmentDone, handleSendTelegramSummary,
 		isSendingTelegram,
 	};

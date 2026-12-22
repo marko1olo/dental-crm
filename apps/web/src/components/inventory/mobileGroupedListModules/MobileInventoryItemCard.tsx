@@ -36,8 +36,24 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 	else if (catType === "impression") IconComponent = Layers;
 	else if (catType === "ppe") IconComponent = ShieldCheck;
 
+	const handleRowKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+		if (e.target !== e.currentTarget) return;
+		if (e.key === "Enter" || e.key === " ") {
+			e.preventDefault();
+			onClick();
+		}
+	};
+
 	return (
-		<div className="mobile-inventory-item-row" onClick={onClick} data-testid={`mobile-inventory-item-${item.id}`}>
+		<div
+			className="mobile-inventory-item-row"
+			role="button"
+			tabIndex={0}
+			aria-label={`${item.name}, остаток ${item.stockQuantity} ${item.unit || "шт."}`}
+			onClick={onClick}
+			onKeyDown={handleRowKeyDown}
+			data-testid={`mobile-inventory-item-${item.id}`}
+		>
 			{stripClass !== "in-stock" && (
 				<div className={`mobile-inventory-stock-strip ${stripClass}`} aria-hidden="true" />
 			)}
