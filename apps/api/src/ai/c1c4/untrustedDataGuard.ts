@@ -36,6 +36,7 @@ export const TAINT_LOCKED_MUTATION_TOOLS: ReadonlySet<string> = new Set([
 	"manage_staff_and_analytics",
 	"manage_communications",
 	"manage_clinic_settings_and_catalog",
+	"desktop_input",
 ]);
 
 /**
@@ -54,15 +55,29 @@ export const TAINT_LOCKED_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlyS
 	manage_clinic_settings_and_catalog: new Set(["upsert_service", "update_service_price", "update_clinic_capabilities", "update_discount_rules"]),
 });
 
+/**
+ * Action-level taint lock map for Windows desktop OS control tools (`desktop_native`).
+ * Kept separate from CRM domain multiplexers so prompt injection can never click, type,
+ * overwrite clipboard, close windows, or kill processes without explicit doctor confirmation.
+ */
+export const TAINT_LOCKED_DESKTOP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
+	desktop_windows: new Set(["focus", "move_resize", "minimize", "maximize", "restore", "close"]),
+	desktop_clipboard: new Set(["write_text", "write_image"]),
+	desktop_ui_tree: new Set(["click_element", "set_value"]),
+	desktop_processes: new Set(["kill"]),
+});
+
 export function isTaintLockedToolAction(canonicalToolName: string, args?: unknown): boolean {
-	const actionMap = TAINT_LOCKED_MULTIPLEXER_ACTIONS[canonicalToolName];
+	const actionMap =
+		TAINT_LOCKED_MULTIPLEXER_ACTIONS[canonicalToolName] ??
+		TAINT_LOCKED_DESKTOP_ACTIONS[canonicalToolName];
 	if (actionMap) {
 		const rawAction =
 			args && typeof args === "object" && !Array.isArray(args)
 				? Reflect.get(args, "action")
 				: undefined;
 		const action = typeof rawAction === "string" ? rawAction.trim().toLowerCase() : "";
-		// Fail-closed: if a multiplexer is called under taint without a known read action, lock it!
+		// Fail-closed: if a multiplexer or desktop OS tool is called under taint without a known read action, lock it!
 		return action.length === 0 ? true : actionMap.has(action);
 	}
 	return TAINT_LOCKED_MUTATION_TOOLS.has(canonicalToolName);

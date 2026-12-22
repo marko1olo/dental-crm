@@ -43,23 +43,7 @@ import { c1c4ToolsRegistry } from "../c1c4/c1c4Tools.js";
 import { configuratorToolsRegistry } from "../configuratorTools/index.js";
 import { crmCoreMetaToolsRegistry, setCrmMetaToolExecutor } from "./crmCoreMetaTools.js";
 import { manageTaskPlanTool } from "./taskPlanTools.js";
-import {
-	callLocalMcpToolTool,
-	captureWorkstationScreenTool,
-	launchWorkstationAppTool,
-	listLocalMcpToolsTool,
-	listPatientStudyDirectoryTool,
-	manageTaskTool,
-	openPatientDropzoneFolderTool,
-	readClinicalFileTool,
-	readLocalClinicalFileTool,
-	readLocalMcpResourceTool,
-	replaceFileContentTool,
-	runWorkstationCommandTool,
-	scheduleTool,
-	searchWorkstationFilesTool,
-	writeClinicalFileTool,
-} from "./desktopSystemTools.js";
+import { desktopSystemTools } from "./desktopSystemTools.js";
 import type {
 	AgentRuntimeMode,
 	AnyDentalToolEntry,
@@ -116,22 +100,8 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	configureClinicSetupTool,
 	manageClinicSettingsCatalogTool,
 	importClinicDataFileTool,
-	// Workstation / Управление ПК врача (desktop_native)
-	readClinicalFileTool,
-	readLocalClinicalFileTool,
-	writeClinicalFileTool,
-	replaceFileContentTool,
-	searchWorkstationFilesTool,
-	listPatientStudyDirectoryTool,
-	openPatientDropzoneFolderTool,
-	runWorkstationCommandTool,
-	manageTaskTool,
-	scheduleTool,
-	launchWorkstationAppTool,
-	captureWorkstationScreenTool,
-	callLocalMcpToolTool,
-	listLocalMcpToolsTool,
-	readLocalMcpResourceTool,
+	// Workstation / Управление ПК врача (desktop_native — SSOT из desktopSystemTools)
+	...desktopSystemTools,
 	...configuratorToolsRegistry,
 	...c1c4ToolsRegistry,
 	...crmCoreMetaToolsRegistry,
@@ -597,6 +567,17 @@ export const DESTRUCTIVE_TOOL_NAMES: readonly string[] = Object.freeze([
  */
 export function isDestructiveDentalTool(toolName: string, args?: unknown): boolean {
 	const canonical = normalizeToolName(toolName);
+	const rawAction =
+		args && typeof args === "object" && !Array.isArray(args)
+			? Reflect.get(args, "action")
+			: undefined;
+	const action = typeof rawAction === "string" ? rawAction.trim().toLowerCase() : "";
+	if (canonical === "desktop_input") return true;
+	if (canonical === "desktop_system_status") return false;
+	if (canonical === "desktop_processes") return action === "kill";
+	if (canonical === "desktop_windows") return action.length > 0 && action !== "list";
+	if (canonical === "desktop_clipboard") return action === "write_text" || action === "write_image";
+	if (canonical === "desktop_ui_tree") return action === "click_element" || action === "set_value";
 	const entry = dentalToolsRegistry.find((t) => t.name === canonical);
 	if (entry?.isDestructiveForArgs && args !== undefined) {
 		return entry.isDestructiveForArgs(args);
@@ -613,6 +594,13 @@ export function isDestructiveDentalTool(toolName: string, args?: unknown): boole
  */
 export function isHardLockedDentalTool(toolName: string, args?: unknown): boolean {
 	const canonical = normalizeToolName(toolName);
+	if (canonical === "desktop_processes") {
+		const rawAction =
+			args && typeof args === "object" && !Array.isArray(args)
+				? Reflect.get(args, "action")
+				: undefined;
+		return typeof rawAction === "string" && rawAction.trim().toLowerCase() === "kill";
+	}
 	const entry = dentalToolsRegistry.find((t) => t.name === canonical);
 	if (entry?.isHardLockedForArgs) {
 		return entry.isHardLockedForArgs(args);
@@ -682,6 +670,18 @@ export function getToolDescriptionRu(toolName: string): string {
 			return "Захват снимка экрана или датчика визиографа";
 		case "call_local_mcp_tool":
 			return "Вызов оборудования через локальный аппаратный мост";
+		case "desktop_windows":
+			return "Управление окнами приложений на компьютере";
+		case "desktop_clipboard":
+			return "Работа с буфером обмена компьютера";
+		case "desktop_input":
+			return "Управление мышью и клавиатурой компьютера";
+		case "desktop_ui_tree":
+			return "Управление элементами интерфейса программ Windows";
+		case "desktop_processes":
+			return "Просмотр и управление процессами компьютера";
+		case "desktop_system_status":
+			return "Проверка состояния компьютера и подключённой периферии";
 		case "check_somatic_risks":
 		case "check_somatic_risks_and_contraindications":
 			return "Скрининг соматических противопоказаний";

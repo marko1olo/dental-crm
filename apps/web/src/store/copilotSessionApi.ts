@@ -123,7 +123,8 @@ export async function fetchRemoteSessions(params?: { patientId?: string; q?: str
 
 			const id = typeof rawId === "string" ? rawId : "";
 			const title = typeof rawSummary === "string" && rawSummary ? rawSummary : "Клинический диалог";
-			const updatedAt = typeof rawUpdatedAt === "string" ? new Date(rawUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Только что";
+			const updatedAtIso = typeof rawUpdatedAt === "string" ? rawUpdatedAt : undefined;
+			const updatedAt = updatedAtIso ? new Date(updatedAtIso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Только что";
 			const createdAt = typeof rawCreatedAt === "string" ? rawCreatedAt : new Date().toISOString();
 			const patientId = typeof rawPatientId === "string" ? rawPatientId : undefined;
 			const patientName = typeof rawPatientName === "string" ? rawPatientName : (patientId ? "Пациент" : undefined);
@@ -132,6 +133,7 @@ export async function fetchRemoteSessions(params?: { patientId?: string; q?: str
 				id,
 				title,
 				updatedAt,
+				...(updatedAtIso !== undefined ? { updatedAtIso } : {}),
 				createdAt,
 				messageCount,
 				...(patientId !== undefined ? { patientId } : {}),

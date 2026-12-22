@@ -198,7 +198,7 @@ export async function streamCopilotChat(
     runtimeMode: resolvedRuntimeMode,
     interactionMode: options.interactionMode ?? (raw.interactionMode as string | undefined) ?? "agent",
     trustLevel: options.trustLevel ?? (raw.trustLevel as string | undefined) ?? "balanced",
-    maskPhiData: options.maskPhiData ?? (raw.maskPhiData as boolean | undefined) ?? true,
+    maskPhiData: options.maskPhiData ?? (raw.maskPhiData as boolean | undefined) ?? false,
     speedMode: options.speedMode ?? (raw.speedMode as string | undefined),
     doctorSpecialization: options.doctorSpecialization ?? (raw.doctorSpecialization as string | undefined),
     customInstructions: options.customInstructions ?? (raw.customInstructions as string | undefined),

@@ -46,6 +46,7 @@ export interface CopilotChatMessage {
   suggestedReplies?: string[] | undefined;
   toolResult?: unknown | undefined;
   toolName?: string | undefined;
+  toolCalls?: ReadonlyArray<{ toolName: string; args?: Record<string, unknown>; result: unknown }> | undefined;
   isOfflineFallback?: boolean | undefined;
 }
 
@@ -193,6 +194,12 @@ export function parseChatMsgs(
       : suggestions;
     const rawConfigDiff = parseConfigDiffProposal(rec.configDiffProposal);
     const rawSecretPrompt = parseSecretInputPrompt(rec.secretPrompt);
+    const rawToolCalls = Array.isArray(rec.toolCalls)
+      ? rec.toolCalls.filter(
+          (tc): tc is { toolName: string; args?: Record<string, unknown>; result: unknown } =>
+            isPlainRecord(tc) && typeof tc.toolName === "string",
+        )
+      : undefined;
     return {
       id: typeof rec.id === "string" ? rec.id : typeof rec.callId === "string" ? rec.callId : `msg-${i}`,
       role,
@@ -206,6 +213,7 @@ export function parseChatMsgs(
       suggestedReplies: replies,
       toolResult: rec.toolResult,
       toolName: typeof rec.toolName === "string" ? rec.toolName : undefined,
+      ...(rawToolCalls && rawToolCalls.length > 0 ? { toolCalls: rawToolCalls } : {}),
       isOfflineFallback: Boolean(rec.isOfflineFallback),
     };
   });
@@ -245,11 +253,13 @@ export async function hydrateCopilotThreadMessages(sId: string): Promise<Copilot
           content?: string;
           text?: string;
           createdAt?: string;
+          toolCalls?: unknown;
         };
         return {
           id: m.id,
           role: m.role,
           content: m.content || m.text,
+          ...(Array.isArray(m.toolCalls) ? { toolCalls: m.toolCalls } : {}),
           timestamp: m.createdAt
             ? new Date(m.createdAt).toLocaleTimeString("ru-RU", {
                 hour: "2-digit",

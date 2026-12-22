@@ -37,7 +37,7 @@ export interface AiMemoryFact {
 }
 
 export interface CopilotThread {
-	id: string; title: string; updatedAt: string; messageCount: number;
+	id: string; title: string; updatedAt: string; updatedAtIso?: string | undefined; messageCount: number;
 	createdAt?: string | undefined; pinned?: boolean | undefined;
 	patientName?: string | undefined; patientId?: string | undefined; previewText?: string | undefined;
 }

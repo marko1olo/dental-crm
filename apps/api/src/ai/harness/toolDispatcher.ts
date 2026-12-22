@@ -54,6 +54,12 @@ const DESKTOP_IO_TOOLS = new Set([
 	"call_local_mcp_tool",
 	"list_local_mcp_tools",
 	"read_local_mcp_resource",
+	"desktop_windows",
+	"desktop_clipboard",
+	"desktop_input",
+	"desktop_ui_tree",
+	"desktop_processes",
+	"desktop_system_status",
 ]);
 
 /**
@@ -237,12 +243,17 @@ export class ToolDispatcher {
 					"read_local_clinical_file",
 					"list_patient_study_directory",
 					"open_patient_dropzone_folder",
-				].includes(canonicalToolName)
+					"desktop_system_status",
+				].includes(canonicalToolName) ||
+				(canonicalToolName === "desktop_clipboard" &&
+					(parsedArgs.action === "read_text" || parsedArgs.action === "read_image"))
 			) {
 				isAutoApprovedByGranular = true;
 			} else if (
 				this.granularPermissions.autoApproveFileWrites &&
-				["write_clinical_file", "replace_file_content"].includes(canonicalToolName)
+				(["write_clinical_file", "replace_file_content"].includes(canonicalToolName) ||
+					(canonicalToolName === "desktop_clipboard" &&
+						(parsedArgs.action === "write_text" || parsedArgs.action === "write_image")))
 			) {
 				isAutoApprovedByGranular = true;
 			} else if (
@@ -262,7 +273,9 @@ export class ToolDispatcher {
 				isAutoApprovedByGranular = true;
 			} else if (
 				this.granularPermissions.autoApproveExternalSoftware &&
-				canonicalToolName === "launch_workstation_app"
+				["launch_workstation_app", "desktop_windows", "desktop_input", "desktop_ui_tree"].includes(
+					canonicalToolName,
+				)
 			) {
 				isAutoApprovedByGranular = true;
 			}

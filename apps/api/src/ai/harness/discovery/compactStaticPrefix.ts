@@ -70,7 +70,7 @@ export const STATIC_PREFIX_MAX_TOKENS = 2_700;
 export const GEMINI4_IMPLICIT_CACHE_FLOOR_TOKENS = 4_096;
 export const TARGET_TOTAL_PREFIX_MIN_TOKENS = 4_200;
 export const TARGET_TOTAL_PREFIX_MAX_TOKENS = 6_200;
-export const TARGET_DESKTOP_PREFIX_MAX_TOKENS = 7_600;
+export const TARGET_DESKTOP_PREFIX_MAX_TOKENS = 8_600;
 
 export interface PrefixBudgetReport {
 	readonly runtimeMode: AgentRuntimeMode;
@@ -99,7 +99,7 @@ function getRuntimeProfileBlock(runtimeMode: AgentRuntimeMode): string {
 		case "desktop_native":
 			return [
 				"Среда: настольное приложение Windows.",
-				"Доступны все 18 доменов CRM и 8 прямых инструментов ПК (файлы, диагностика, программы, скриншоты, локальное оборудование). Команды, локальное оборудование и денежные операции требуют подтверждения.",
+				"Доступны все 18 доменов CRM и 14 прямых инструментов ПК (файлы, окна, буфер обмена, мышь/клавиатура, элементы окон, процессы, диагностика, программы, скриншоты, локальное оборудование). Команды, завершение процессов, локальное оборудование и денежные операции требуют подтверждения.",
 			].join("\n");
 		case "android_capacitor":
 			return [

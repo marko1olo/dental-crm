@@ -2,7 +2,7 @@
  * frozenCoreContract.ts — Побайтово замороженный контракт базовых инструментов (`Frozen Core`).
  * - web_browser: 24 прямых инструмента CRM/клиники/мета-поиска.
  * - android_capacitor: 25 (web + mobile_ops).
- * - desktop_native: 32 (web + 8 прямых инструментов Windows-станции).
+ * - desktop_native: 38 (web + 14 прямых инструментов Windows-станции и ОС).
  *
  * Архитектурные эталоны:
  * - Рекурсивная сортировка ключей и deep-freeze гарантируют 100% побайтовую идентичность KV-кэша.
@@ -60,6 +60,12 @@ export const FROZEN_CORE_DESKTOP_EXTRA_NAMES = [
 	"launch_workstation_app",
 	"capture_workstation_screen",
 	"call_local_mcp_tool",
+	"desktop_windows",
+	"desktop_clipboard",
+	"desktop_input",
+	"desktop_ui_tree",
+	"desktop_processes",
+	"desktop_system_status",
 ] as const;
 
 export const FROZEN_CORE_ALL_NAMES = [
@@ -704,6 +710,103 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 					arguments: { type: "object" },
 				},
 				required: ["serverName", "toolName"],
+				additionalProperties: false,
+			},
+		),
+		desktop_windows: freezeToolDefinition(
+			"desktop_windows",
+			"Что: окна Windows. Когда: найти/сфокусировать/изменить/закрыть окно. Не когда: разделы CRM. Пример: {\"action\":\"list\"}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["list", "focus", "move_resize", "minimize", "maximize", "restore", "close"] },
+					hwnd: { type: "number" },
+					x: { type: "number" },
+					y: { type: "number" },
+					width: { type: "number" },
+					height: { type: "number" },
+				},
+				additionalProperties: false,
+			},
+		),
+		desktop_clipboard: freezeToolDefinition(
+			"desktop_clipboard",
+			"Что: буфер обмена Windows. Когда: прочитать/записать текст или картинку. Не когда: запись файла. Пример: {\"action\":\"read_text\"}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["read_text", "write_text", "read_image", "write_image"] },
+					text: { type: "string" },
+					imageBase64: { type: "string" },
+				},
+				required: ["action"],
+				additionalProperties: false,
+			},
+		),
+		desktop_input: freezeToolDefinition(
+			"desktop_input",
+			"Что: мышь и клавиатура Windows. Когда: клик/ввод кириллицы/горячие клавиши. Не когда: есть прямой инструмент CRM. Пример: {\"action\":\"hotkey\",\"keys\":[\"ctrl\",\"c\"]}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["mouse_move", "mouse_click", "mouse_drag", "scroll", "type_text", "press_key", "hotkey"] },
+					x: { type: "number" },
+					y: { type: "number" },
+					fromX: { type: "number" },
+					fromY: { type: "number" },
+					toX: { type: "number" },
+					toY: { type: "number" },
+					button: { type: "string", enum: ["left", "right", "middle"] },
+					clicks: { type: "number" },
+					deltaY: { type: "number" },
+					text: { type: "string" },
+					key: { type: "string" },
+					keys: { type: "array", items: { type: "string" } },
+				},
+				required: ["action"],
+				additionalProperties: false,
+			},
+		),
+		desktop_ui_tree: freezeToolDefinition(
+			"desktop_ui_tree",
+			"Что: элементы окон Windows (UI Automation). Когда: найти/нажать кнопку или прочитать поле. Не когда: экран CRM. Пример: {\"action\":\"tree\"}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["tree", "find", "click_element", "set_value", "read_value"] },
+					hwnd: { type: "number" },
+					name: { type: "string" },
+					automationId: { type: "string" },
+					controlType: { type: "string" },
+					value: { type: "string" },
+					maxDepth: { type: "number" },
+					maxNodes: { type: "number" },
+					maxResults: { type: "number" },
+				},
+				additionalProperties: false,
+			},
+		),
+		desktop_processes: freezeToolDefinition(
+			"desktop_processes",
+			"Что: процессы Windows. Когда: проверить зависшую программу или завершить PID. Не когда: БД/CRM. Пример: {\"action\":\"list\",\"filterName\":\"chrome\"}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["list", "inspect", "kill"] },
+					filterName: { type: "string" },
+					pid: { type: "number" },
+				},
+				additionalProperties: false,
+			},
+		),
+		desktop_system_status: freezeToolDefinition(
+			"desktop_system_status",
+			"Что: состояние ПК (CPU, память, диски, принтеры, порты). Когда: диагностика тормозов/оборудования. Не когда: отчёт клиники. Пример: {\"includePeripherals\":true}.",
+			{
+				type: "object",
+				properties: {
+					includePeripherals: { type: "boolean" },
+				},
 				additionalProperties: false,
 			},
 		),
