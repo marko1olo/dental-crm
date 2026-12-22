@@ -185,6 +185,11 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 		!hasMultipleDoctors &&
 		!props.activeFilterSummary;
 
+	const hideRedundantChairChips =
+		props.scheduleViewMode === "grid" &&
+		displayChairs.length <= 3 &&
+		!chairFilterId;
+
 	return (
 		<>
 			<section
@@ -226,6 +231,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 						onResetAll={handleResetAll}
 						queueCounts={props.queueCounts}
 						displayChairs={displayChairs}
+						hideChairChips={hideRedundantChairChips}
 						chairFilterId={chairFilterId}
 						onSelectChair={(id) => setChairFilterId(id)}
 						hasMultipleDoctors={hasMultipleDoctors}

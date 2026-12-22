@@ -17,11 +17,13 @@ import {
 import {
 	evaluateCbctFov,
 	formatCbctCursorReadoutRu,
+	formatCbctStatusCursorCompactRu,
 	formatCbctVolumeMetaRu,
 	formatSmallFovSummaryBanner,
 	resolveCbctVolumeBitDepth,
 	sampleCbctCursorHU,
 } from "../cbctFovAwareness";
+import { CbctVolume3DTelemetryHud } from "../cbctVolume3D/CbctVolume3DTelemetryHud";
 import { CbctContrastPopover } from "../CbctContrastPopover";
 import { CbctHeaderBar } from "../CbctHeaderBar";
 import { applyPostProcessToCanvas2D } from "../sliceRenderer/slicePixelBufferBuilder";
@@ -200,7 +202,7 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		assert.equal(report.isSmallFov, false);
 		assert.equal(report.modules.panoramic.available, true);
 		assert.equal(report.modules.tmj.available, true);
-		assert.equal(report.modules.airway.available, true);
+		assert.equal("airway" in report.modules, false);
 		assert.equal(report.modules.ceph.available, true);
 		assert.equal(formatSmallFovSummaryBanner(report), null);
 	});
@@ -367,6 +369,8 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 					data: null,
 					minHU: -1000,
 					maxHU: 3000,
+					bitsStored: 12,
+					bitsAllocated: 16,
 					isDisposed: false,
 				},
 				cursorReadout: { xMm: 3.5, yMm: -1.8, zMm: 0, hu: 1114 },
@@ -374,6 +378,49 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		);
 		assert.equal(collapsedStatusHtml.includes('data-testid="cbct-status-volume-meta"'), false);
 		assert.equal(collapsedStatusHtml.includes('data-testid="cbct-status-cursor-readout"'), false);
+		assert.equal(collapsedStatusHtml.includes("277×333×344"), false, "28px footer bar must omit voxel matrix noise");
+		assert.equal(collapsedStatusHtml.includes("12 бит"), false, "28px footer bar must omit bit depth noise");
+		assert.equal(collapsedStatusHtml.includes("плотность"), false, "28px footer bar must omit verbose 'плотность' word");
+		assert.equal(collapsedStatusHtml.includes("  "), false, "28px footer bar must not render double spaces");
+		assert.equal(collapsedStatusHtml.includes("font-mono"), false, "28px footer bar must use sans-serif tabular-nums instead of font-mono");
+		assert.ok(collapsedStatusHtml.includes("x 3,5 · y -1,8 · z 0,0 мм · 1114 HU"), "28px footer bar must show compact cursor readout");
+
+		assert.equal(
+			formatCbctStatusCursorCompactRu(1.2, -46.1, -3.5, 1788.4),
+			"x 1,2 · y -46,1 · z -3,5 мм · 1788 HU",
+		);
+		assert.equal(formatCbctStatusCursorCompactRu(1.2, -0.0, 3.0), "x 1,2 · y 0,0 · z 3,0 мм");
+		assert.equal(formatCbctStatusCursorCompactRu(NaN, 0, 0, 500), null);
+
+		const hudHtml = renderToStaticMarkup(
+			React.createElement(CbctVolume3DTelemetryHud, {
+				volume: {
+					id: "vol-hud",
+					dimensions: { width: 600, height: 600, depth: 312 },
+					spacingMm: { x: 0.25, y: 0.25, z: 0.25 },
+					originMm: { x: 0, y: 0, z: 0 },
+					physicalSizeMm: { x: 150, y: 150, z: 78 },
+					data: null,
+					minHU: -1000,
+					maxHU: 3000,
+					isDisposed: false,
+				},
+				activePreset: "skull",
+				crosshairMm: { x: 1.2, y: -46.1, z: -3.5 },
+				yaw: -24,
+				pitch: 18,
+				hasActiveClipping: false,
+				effectiveHibernated: false,
+				isGpuActive: true,
+				isMarActive: true,
+				isMaximized: true,
+			}),
+		);
+		assert.ok(hudHtml.includes("150 × 78 мм"));
+		assert.equal(hudHtml.includes("Область ["), false);
+		assert.equal(hudHtml.includes("[1.2, -46.1, -3.5]"), false);
+		assert.ok(hudHtml.includes("1.2, -46.1, -3.5"));
+		assert.equal(hudHtml.includes("font-mono"), false, "3D telemetry HUD must use sans-serif tabular-nums");
 	});
 });
 

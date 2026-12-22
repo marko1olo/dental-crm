@@ -715,7 +715,7 @@ export function useCbctStudioController({
 		return (
 			<>
 				<div
-					className="absolute bottom-1.5 right-1.5 z-20 pointer-events-none px-1.5 py-0.5 rounded bg-black/70 border border-white/15 text-[11px] font-mono text-zinc-200 flex items-center gap-1.5 tabular-nums"
+					className="absolute bottom-1.5 right-1.5 z-20 pointer-events-none px-1.5 py-0.5 rounded bg-black/70 border border-white/15 text-[11px] font-sans text-zinc-200 flex items-center gap-1.5 tabular-nums"
 					data-testid="cbct-active-wl-hud"
 					title={`Ширина ${hudWin.ww} · Уровень ${hudWin.wl}`}
 				>

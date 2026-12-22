@@ -117,4 +117,32 @@ describe("ScheduleCurrentTimeIndicator Real-Time Line & Timezone Verification", 
 		assert.ok(html.includes('data-time-formatted="19:44"'));
 		assert.ok(html.includes("19:44"));
 	});
+
+	it("6. Keeps time pill sticky in gutter during horizontal scroll and clamps top edge at first slot", () => {
+		const htmlStartOfDay = renderToStaticMarkup(
+			<ScheduleCurrentTimeIndicator
+				timeSlots={SAMPLE_SLOTS}
+				gridStep={30}
+				dateKey="2026-06-15"
+				timezone="Europe/Moscow"
+				baseSlotHeightPx={52}
+				now={new Date("2026-06-15T05:00:00.000Z")} // 08:00 MSK (first slot)
+			/>,
+		);
+		assert.ok(htmlStartOfDay.includes("sticky left-0"), "Pill container must stay sticky inside time-axis gutter");
+		assert.ok(htmlStartOfDay.includes("translate-y-0"), "First-slot pill must not clip above top edge");
+		assert.ok(htmlStartOfDay.includes("flex-1 min-w-0"), "Hairline stretches cleanly from sticky gutter");
+
+		const htmlMidDay = renderToStaticMarkup(
+			<ScheduleCurrentTimeIndicator
+				timeSlots={SAMPLE_SLOTS}
+				gridStep={30}
+				dateKey="2026-06-15"
+				timezone="Europe/Moscow"
+				baseSlotHeightPx={52}
+				now={new Date("2026-06-15T06:50:00.000Z")} // 09:50 MSK
+			/>,
+		);
+		assert.ok(htmlMidDay.includes("-translate-y-1/2"), "Mid-day pill centers cleanly on the hairline");
+	});
 });

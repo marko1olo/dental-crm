@@ -21,6 +21,7 @@ import { CBCT_HOTKEY_DEFINITIONS, type CbctNavViewport } from "./useCbctKeyboard
 import { getViewportOrientationLabels, type CbctVoxelVolume } from "./cbctMprMath";
 import {
 	formatCbctCursorReadoutRu,
+	formatCbctStatusCursorCompactRu,
 	formatCbctVolumeMetaRu,
 	resolveCbctVolumeBitDepth,
 } from "./mpr/cbctFovAwareness";
@@ -76,6 +77,14 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 				resolvedBitDepth,
 			)
 		: null;
+	const compactCursorText = cursorReadout
+		? formatCbctStatusCursorCompactRu(
+				cursorReadout.xMm,
+				cursorReadout.yMm,
+				cursorReadout.zMm,
+				cursorReadout.hu,
+			)
+		: null;
 	const isTealMode =
 		isVolume3DActive ||
 		studioMode === "volume3d" ||
@@ -103,7 +112,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 		<>
 			{/* Non-overlapping 28px bottom status bar (flex sibling below main viewports) */}
 			<footer
-				className="hidden md:flex shrink-0 h-7 min-h-[28px] max-h-[28px] px-2.5 bg-[var(--paper-strong)] border-t border-[var(--line)] items-center justify-between gap-3 text-[11px] text-[var(--ink-2)] select-none whitespace-nowrap leading-none z-20"
+				className="hidden md:flex shrink-0 h-7 min-h-[28px] max-h-[28px] px-3 bg-[var(--paper-strong)] border-t border-[var(--line)] items-center justify-between gap-3 text-[11px] font-sans tabular-nums text-[var(--ink-2)] select-none whitespace-nowrap leading-none z-20"
 				data-testid="cbct-hotkeys-status-bar"
 			>
 				<div className="flex items-center gap-2 min-w-0">
@@ -112,24 +121,19 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
 					/>
 					<span className="font-medium text-[var(--ink)] shrink-0">{displayPlaneName}</span>
-					{volumeMetaText && (
-						<span className="font-mono text-[var(--ink-muted)] truncate">
-							{volumeMetaText}
-						</span>
-					)}
 				</div>
 
-				<div className="flex items-center gap-2 shrink-0">
-					{cursorText && (
-						<span className="font-mono text-[var(--ink-muted)] hidden lg:inline">
-							{cursorText}
+				<div className="flex items-center gap-2.5 shrink-0">
+					{compactCursorText && (
+						<span className="font-sans tabular-nums text-[var(--ink-2)] hidden lg:inline">
+							{compactCursorText}
 						</span>
 					)}
 					<DenteButton
 						variant="ghost"
 						size="sm"
 						onClick={onToggleHelp}
-						className="[&.dente-ui-btn]:h-5 [&.dente-ui-btn]:min-h-[20px] [&.dente-ui-btn]:w-5 [&.dente-ui-btn]:min-w-[20px] [&.dente-ui-btn]:p-0 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
+						className="[&.dente-ui-btn]:h-5 [&.dente-ui-btn]:min-h-[20px] [&.dente-ui-btn]:w-5 [&.dente-ui-btn]:min-w-[20px] [&.dente-ui-btn]:p-0 rounded text-[var(--ink-2)] hover:text-[var(--ink)] shrink-0"
 						title="Справка и данные снимка (? / F1)"
 						aria-label="Справка горячих клавиш и данные снимка"
 						data-testid="cbct-status-bar-help-btn"

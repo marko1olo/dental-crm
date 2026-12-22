@@ -14,7 +14,6 @@ export type CbctFovModuleId =
 	| "implant"
 	| "panoramic"
 	| "tmj"
-	| "airway"
 	| "ceph"
 	| "trg";
 
@@ -32,8 +31,6 @@ export const CBCT_FOV_THRESHOLDS_MM = {
 	panoramicMinWidthMm: 80,
 	tmjMinWidthMm: 90,
 	tmjMinHeightMm: 55,
-	airwayMinHeightMm: 65,
-	airwayMinDepthMm: 55,
 	cephMinWidthMm: 110,
 	cephMinHeightMm: 110,
 } as const;
@@ -265,9 +262,6 @@ export function evaluateCbctFov(
 	const tmjSmall =
 		widthMm < CBCT_FOV_THRESHOLDS_MM.tmjMinWidthMm ||
 		heightMm < CBCT_FOV_THRESHOLDS_MM.tmjMinHeightMm;
-	const airwaySmall =
-		heightMm < CBCT_FOV_THRESHOLDS_MM.airwayMinHeightMm ||
-		depthMm < CBCT_FOV_THRESHOLDS_MM.airwayMinDepthMm;
 	const cephSmall =
 		widthMm < CBCT_FOV_THRESHOLDS_MM.cephMinWidthMm ||
 		heightMm < CBCT_FOV_THRESHOLDS_MM.cephMinHeightMm;
@@ -327,16 +321,6 @@ export function evaluateCbctFov(
 				? `Для оценки обоих суставов ВНЧС нужно поле от ${CBCT_FOV_THRESHOLDS_MM.tmjMinWidthMm}×${CBCT_FOV_THRESHOLDS_MM.tmjMinHeightMm} мм (сейчас ${formatRuDecimal(widthMm, 1)}×${formatRuDecimal(heightMm, 1)} мм).`
 				: null,
 		},
-		airway: {
-			moduleId: "airway",
-			labelRu: "Дыхательные пути",
-			shortLabelRu: "Дых. пути",
-			available: !airwaySmall,
-			isSmallFov: airwaySmall,
-			warningRu: airwaySmall
-				? `Для оценки дыхательных путей нужно поле высотой от ${CBCT_FOV_THRESHOLDS_MM.airwayMinHeightMm} мм и глубиной от ${CBCT_FOV_THRESHOLDS_MM.airwayMinDepthMm} мм.`
-				: null,
-		},
 		ceph: {
 			moduleId: "ceph",
 			labelRu: "Цефалометрия",
@@ -363,8 +347,6 @@ export function evaluateCbctFov(
 	if (panoramicSmall) limitedSet.add(modules.panoramic.shortLabelRu);
 	if (tmjSmall) limitedSet.add(modules.tmj.shortLabelRu);
 	if (cephSmall) limitedSet.add(modules.trg.shortLabelRu);
-	// Note: airway is intentionally excluded from visible FOV summary banners (Package A).
-	// `modules.airway` & `airwayMin*` remain temporarily for Package B's removal of CbctAirwayVolumeCard.tsx.
 	const limitedModuleLabelsRu = Array.from(limitedSet);
 
 	return {
@@ -584,6 +566,31 @@ export function formatCbctCursorReadoutRu(
 	}
 	if (typeof bitDepth === "number" && Number.isFinite(bitDepth) && bitDepth > 0 && bitDepth <= 32) {
 		parts.push(`${Math.round(bitDepth)} бит`);
+	}
+	return parts.join(" · ");
+}
+
+/**
+ * Formats compact live cursor coordinates (mm) and optional HU density for the narrow 28px CBCT bottom status bar.
+ * Keeps verbose labels and bit depth inside the Help modal so the status bar stays calm and scannable.
+ * Example: `"x 1,2 · y -46,1 · z -3,5 мм · 1788 HU"`
+ */
+export function formatCbctStatusCursorCompactRu(
+	xMm: number,
+	yMm: number,
+	zMm: number,
+	hu?: number | null | undefined,
+): string | null {
+	if (!Number.isFinite(xMm) || !Number.isFinite(yMm) || !Number.isFinite(zMm)) {
+		return null;
+	}
+	const parts: string[] = [
+		`x ${formatRuDecimal(xMm, 1)}`,
+		`y ${formatRuDecimal(yMm, 1)}`,
+		`z ${formatRuDecimal(zMm, 1)} мм`,
+	];
+	if (typeof hu === "number" && Number.isFinite(hu)) {
+		parts.push(`${Math.round(hu)} HU`);
 	}
 	return parts.join(" · ");
 }

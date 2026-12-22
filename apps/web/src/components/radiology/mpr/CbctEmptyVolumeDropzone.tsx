@@ -165,8 +165,8 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 							}}
 						/>
 					</div>
-					{effectiveProgress > 0 && (
-						<span className="text-xs font-mono text-[var(--ink-muted)]">{Math.round(effectiveProgress)}%</span>
+					{effectiveProgress > 0 && !/\d+\s*%/.test(effectiveStatus) && (
+						<span className="text-xs font-sans tabular-nums text-[var(--ink-muted)]">{Math.round(effectiveProgress)}%</span>
 					)}
 					{onAbortDicomLoad && (
 						<DenteButton

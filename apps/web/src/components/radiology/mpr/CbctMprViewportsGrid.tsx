@@ -41,6 +41,8 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 			dismissedFovVolumeId !== volume.id,
 	);
 	const clampedProgress = Math.max(0, Math.min(100, Math.round(dicomProgress || 0)));
+	const loadingStatusText = dicomLoadingStatus || "Дозагрузка 3D-объёма";
+	const statusIncludesPercent = /\d+\s*%/.test(loadingStatusText);
 	const compactMobileProgressLabel =
 		clampedProgress > 0 ? `Дозагрузка ${clampedProgress}%` : "Дозагрузка КТ";
 
@@ -105,7 +107,7 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 							<div className="flex items-center gap-2 max-md:gap-1.5 min-w-0">
 								<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" />
 								<span className="hidden sm:inline font-medium whitespace-nowrap truncate">
-									{dicomLoadingStatus || "Дозагрузка 3D-объёма"}
+									{loadingStatusText}
 								</span>
 								<span className="sm:hidden font-medium whitespace-nowrap">
 									{compactMobileProgressLabel}
@@ -116,8 +118,8 @@ export const CbctMprViewportsGrid: React.FC<CbctMprViewportsGridProps> = (props)
 										style={{ width: clampedProgress > 0 ? `${clampedProgress}%` : "100%" }}
 									/>
 								</div>
-								{clampedProgress > 0 && (
-									<span className="hidden sm:inline font-mono text-[11px] font-semibold text-[var(--primary)] shrink-0">
+								{clampedProgress > 0 && !statusIncludesPercent && (
+									<span className="hidden sm:inline font-sans tabular-nums text-[11px] font-semibold text-[var(--primary)] shrink-0">
 										{clampedProgress}%
 									</span>
 								)}

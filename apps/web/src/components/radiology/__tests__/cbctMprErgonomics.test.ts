@@ -402,9 +402,11 @@ describe("CBCT Clinical UI/UX Ergonomics & Measurement HUD Suite", () => {
 			);
 
 			assert.ok(html.includes('data-testid="cbct-3d-fov-telemetry"'));
-			assert.ok(html.includes("Область [54 × 80 мм]"));
+			assert.ok(html.includes("54 × 80 мм"));
+			assert.equal(html.includes("Область ["), false);
 			assert.ok(html.includes('data-testid="cbct-3d-axis-telemetry"'));
-			assert.ok(html.includes("[1.2, -4.7, -7.7]"));
+			assert.ok(html.includes("1.2, -4.7, -7.7"));
+			assert.equal(html.includes("[1.2, -4.7, -7.7]"), false);
 		});
 
 		it("enforces Ez3D-i cross-section orientation badges via getViewportOrientationLabels: Buccal (B) Left, Lingual (L) Right", () => {

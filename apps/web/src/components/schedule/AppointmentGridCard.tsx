@@ -378,147 +378,157 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				}}
 			>
 				<div
-					className={`appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-col justify-start ${
-						isTightCard ? "gap-0.5" : isMediumCard || (hasSeparateSignalsRow && showComment) ? "gap-1" : "gap-1.5"
-					} select-none overflow-hidden`}
+					className={`appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-row items-stretch gap-1 select-none ${
+						isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible" : "overflow-hidden"
+					}`}
 					data-density={densityMode || "unified"}
 				>
-					{/* ROW 1 (CLEAN HEADER): Time + Patient FIO (+ urgent CITO only) | Status Pill + Menu Trigger */}
 					<div
-						className={`appointment-card-row-header flex items-center justify-between gap-2 w-full min-w-0 ${
-							isTightCard ? "min-h-[24px]" : "h-7"
-						}`}
-						data-testid={`appointment-card-header-${a.id}`}
+						className={`flex-1 min-w-0 flex flex-col justify-between ${
+							isTightCard ? "gap-0.5" : "gap-1.5"
+						} ${isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible" : "overflow-hidden"}`}
 					>
-						<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-							<span className="text-xs font-medium text-[var(--muted)] tracking-tight shrink-0 tabular-nums select-text">
-								{isTightCard ? aStart : (aEnd ? `${aStart}–${aEnd}` : aStart)}
-							</span>
-							<span
-								className="text-[13px] font-semibold text-[var(--ink)] truncate min-w-0 tracking-tight"
-								data-testid={`appointment-card-patient-row-${a.id}`}
-								title={rawName}
-							>
-								{(() => {
-									const parts = pName.trim().split(/\s+/);
-									if (parts.length >= 3 && pName.length > 26) {
-										return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
-									}
-									return pName;
-								})()}
-							</span>
-							{isCito && <AppointmentCitoChip />}
-						</div>
-
-						<div className="flex items-center gap-1 min-w-0 shrink-0">
-							<AppointmentStatusMarker
-								appointment={a} appointmentLabels={appointmentLabels} isStatusPickerOpen={isStatusPickerOpen}
-								pName={pName} onToggleStatusPicker={onToggleStatusPicker} onCloseStatusPicker={onCloseStatusPicker}
-								onQuickStatusChange={onQuickStatusChange}
-							/>
-							<AppointmentQuickActionsMenu
-								variant="header" appointment={a} pName={pName} patObj={patObj} docObj={docObj}
-								effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
-								isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
-								onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
-								onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
-								onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
-							/>
-						</div>
-					</div>
-
-					{isCancelledOrNoShow ? (
-						<AppointmentCardWaitlistRecovery
-							appointment={a}
-							onOpenSmartRecovery={() => onFreeSlotToWaitlist(a)}
-						/>
-					) : (
-						<>
-							{/* Dedicated quiet clinical & finance signals row so header FIO and allergen never truncate */}
-							{hasSeparateSignalsRow && (
-								<div
-									className="appointment-card-row-signals flex items-center flex-wrap gap-1.5 w-full min-w-0"
-									data-testid={`appointment-card-signals-row-${a.id}`}
+						{/* ROW 1 (CLEAN HEADER): Time + Patient FIO (+ urgent CITO only) | Status Pill */}
+						<div
+							className={`appointment-card-row-header flex items-center justify-between gap-2 w-full min-w-0 ${
+								isTightCard ? "min-h-[24px]" : "h-7"
+							}`}
+							data-testid={`appointment-card-header-${a.id}`}
+						>
+							<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+								<span className="text-xs font-medium text-[var(--muted)] tracking-tight shrink-0 tabular-nums select-text">
+									{isTightCard ? aStart : (aEnd ? `${aStart}–${aEnd}` : aStart)}
+								</span>
+								<span
+									className="text-[13px] font-semibold text-[var(--ink)] truncate min-w-0 tracking-tight"
+									data-testid={`appointment-card-patient-row-${a.id}`}
+									title={rawName}
 								>
-									{pAllergyAlert && (
-										<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
-									)}
-									{hasAdvance && typeof pBalance === "number" && (
-										<AppointmentAdvanceChip balanceRub={pBalance} appointmentId={a.id} />
-									)}
-									{hasDebt && typeof pBalance === "number" && (
-										<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
-									)}
-								</div>
-							)}
+									{(() => {
+										const parts = pName.trim().split(/\s+/);
+										if (parts.length >= 3 && pName.length > 26) {
+											return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
+										}
+										return pName;
+									})()}
+								</span>
+								{isCito && <AppointmentCitoChip />}
+							</div>
 
-							{/* Optional clinical note only when card has ample vertical room (>=60m) */}
-							{showComment && cleanComment && (
-								<div className="text-xs text-[var(--muted)] font-normal truncate min-w-0" title={cleanComment}>
-									{cleanComment}
-								</div>
-							)}
+							<div className="flex items-center gap-1 min-w-0 shrink-0">
+								<AppointmentStatusMarker
+									appointment={a} appointmentLabels={appointmentLabels} isStatusPickerOpen={isStatusPickerOpen}
+									pName={pName} onToggleStatusPicker={onToggleStatusPicker} onCloseStatusPicker={onCloseStatusPicker}
+									onQuickStatusChange={onQuickStatusChange}
+								/>
+							</div>
+						</div>
 
-							{/* ROW 2 (UNIFORM ON ALL CARDS): Procedure + Tooth + Source/Plan + Doctor | Uniform 28px Action CTA */}
-							<AppointmentQuickActionsMenu
-								variant="footer"
-								appointment={a} pName={pName} patObj={patObj} docObj={docObj}
-								effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
-								isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
-								onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
-								onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
-								onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
-								leftSlot={
+						{isCancelledOrNoShow ? (
+							<AppointmentCardWaitlistRecovery
+								appointment={a}
+								onOpenSmartRecovery={() => onFreeSlotToWaitlist(a)}
+							/>
+						) : (
+							<>
+								{/* Dedicated quiet clinical & finance signals row so header FIO and allergen never truncate */}
+								{hasSeparateSignalsRow && (
 									<div
-										className="appointment-card-row-procedure flex items-center flex-wrap gap-1.5 min-w-0 flex-1 overflow-hidden text-xs text-[var(--muted)]"
-										data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
+										className="appointment-card-row-signals flex items-center flex-wrap gap-1.5 w-full min-w-0"
+										data-testid={`appointment-card-signals-row-${a.id}`}
 									>
-										{compactProcedureLabel && (
-											<span
-												className="font-normal text-[var(--ink-soft,var(--ink))] truncate min-w-0"
-												title={rawFullReason || procedureLabel}
-											>
-												{compactProcedureLabel}
-											</span>
-										)}
-										{nonDuplicateTeeth.length > 0 && (
-											<AppointmentToothChip
-												teethList={nonDuplicateTeeth}
-												fullTeethTitle={fullTeethTitle}
-												appointmentId={a.id}
-											/>
-										)}
-										{Boolean(a.treatmentPlanId) && (
-											<AppointmentPlanChip appointmentId={a.id} />
-										)}
-										{!hasSeparateSignalsRow && pAllergyAlert && (
+										{pAllergyAlert && (
 											<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
 										)}
-										{!hasSeparateSignalsRow && hasDebt && typeof pBalance === "number" && (
+										{hasAdvance && typeof pBalance === "number" && (
+											<AppointmentAdvanceChip balanceRub={pBalance} appointmentId={a.id} />
+										)}
+										{hasDebt && typeof pBalance === "number" && (
 											<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
 										)}
-										{!isTightCard && sourceBadge && (
-											<AppointmentSourceChip source={sourceBadge} appointmentId={a.id} />
-										)}
-										{!isTightCard && (
-											<span className="text-xs tabular-nums text-[var(--muted)] shrink-0 whitespace-nowrap">
-												{`${durationMin} мин`}
-											</span>
-										)}
-										{!isSoloDoctor && docObj && (
-											<span
-												className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0"
-												title={`Врач: ${docObj.fullName}`}
-											>
-												{(compactProcedureLabel || nonDuplicateTeeth.length > 0 || Boolean(a.treatmentPlanId) || (!isTightCard && Boolean(sourceBadge))) ? "· " : ""}
-												{formatDoctorShortName(docObj.fullName)}
-											</span>
-										)}
 									</div>
-								}
-							/>
-						</>
-					)}
+								)}
+
+								{/* Optional clinical note only when card has ample vertical room (>=60m) */}
+								{showComment && cleanComment && (
+									<div className="text-xs text-[var(--muted)] font-normal truncate min-w-0" title={cleanComment}>
+										{cleanComment}
+									</div>
+								)}
+
+								{/* ROW 2 (UNIFORM ON ALL CARDS): Procedure + Tooth + Source/Plan + Doctor | Uniform 28px Action CTA */}
+								<AppointmentQuickActionsMenu
+									variant="footer"
+									appointment={a} pName={pName} patObj={patObj} docObj={docObj}
+									effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
+									isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
+									onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
+									onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
+									onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
+									leftSlot={
+										<div
+											className={`appointment-card-row-procedure flex items-center ${isTightCard || isMediumCard ? "flex-nowrap" : "flex-wrap"} gap-1.5 min-w-0 flex-1 overflow-hidden text-xs text-[var(--muted)]`}
+											data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
+										>
+											{compactProcedureLabel && (
+												<span
+													className="font-normal text-[var(--ink-soft,var(--ink))] truncate min-w-0"
+													title={rawFullReason || procedureLabel}
+												>
+													{compactProcedureLabel}
+												</span>
+											)}
+											{nonDuplicateTeeth.length > 0 && (
+												<AppointmentToothChip
+													teethList={nonDuplicateTeeth}
+													fullTeethTitle={fullTeethTitle}
+													appointmentId={a.id}
+												/>
+											)}
+											{Boolean(a.treatmentPlanId) && (
+												<AppointmentPlanChip appointmentId={a.id} />
+											)}
+											{!hasSeparateSignalsRow && pAllergyAlert && (
+												<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
+											)}
+											{!hasSeparateSignalsRow && hasDebt && typeof pBalance === "number" && (
+												<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
+											)}
+											{!isTightCard && sourceBadge && (
+												<AppointmentSourceChip source={sourceBadge} appointmentId={a.id} />
+											)}
+											{!isTightCard && (
+												<span className="text-xs tabular-nums text-[var(--muted)] shrink-0 whitespace-nowrap">
+													{`${durationMin} мин`}
+												</span>
+											)}
+											{!isSoloDoctor && docObj && (
+												<span
+													className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0"
+													title={`Врач: ${docObj.fullName}`}
+												>
+													{(compactProcedureLabel || nonDuplicateTeeth.length > 0 || Boolean(a.treatmentPlanId) || (!isTightCard && Boolean(sourceBadge))) ? "· " : ""}
+													{formatDoctorShortName(docObj.fullName)}
+												</span>
+											)}
+										</div>
+									}
+								/>
+							</>
+						)}
+					</div>
+
+					{/* Right action rail spans both rows so status pill and footer CTA share one exact right edge */}
+					<div className="appointment-card-right-rail flex items-center shrink-0">
+						<AppointmentQuickActionsMenu
+							variant="header" appointment={a} pName={pName} patObj={patObj} docObj={docObj}
+							effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
+							isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
+							onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
+							onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
+							onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
+						/>
+					</div>
 				</div>
 			</div>
 

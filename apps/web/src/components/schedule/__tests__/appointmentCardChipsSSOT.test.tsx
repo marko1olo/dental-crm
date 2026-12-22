@@ -219,8 +219,10 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		assert.ok(html.includes("Яндекс Карты"), "renders real source label");
 		assert.ok(html.includes("Орлов А.В."), "shows doctor in multi-doctor mode");
 		assert.ok(!html.includes("font-mono"), "must not mix font-mono with sans typography inside card");
-		assert.ok(html.includes(SCHEDULE_CARD_CONTROL_CLASS), "status and action controls share SSOT geometry");
-		assert.ok(html.includes(SCHEDULE_CARD_GHOST_ICON_CONTROL_CLASS), "menu trigger shares 28px rounded-lg geometry");
+		const decodedHtml = html.replace(/&amp;/g, "&");
+		assert.ok(decodedHtml.includes(SCHEDULE_CARD_CONTROL_CLASS), "status and action controls share SSOT geometry");
+		assert.ok(decodedHtml.includes(SCHEDULE_CARD_GHOST_ICON_CONTROL_CLASS), "menu trigger shares 28px rounded-lg geometry");
+		assert.ok(html.includes("appointment-card-right-rail"), "menu trigger lives in full-height right rail so status pill and footer CTA align");
 		assert.ok(html.includes("h-5 px-1.5 text-[11px] leading-none gap-1 rounded-md"), "all chips use uniform DenteBadge size=sm geometry");
 		assert.ok(html.includes(`data-testid="appointment-debt-badge-${APPT_ID}"`), "renders debt chip");
 		assert.ok(!html.includes("bg-[var(--warn-bg)]"), "debt chip must use neutral tone instead of warning");
@@ -407,5 +409,20 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		const html164 = renderGridCard({ appointment: appt90, dashboard, patient: patAdvance, exactCardHeightPx: 164 });
 		assert.ok(html164.includes(commentText), "shows comment on 164px card with ample vertical room");
 		assert.ok(html164.includes(`data-testid="appointment-advance-badge-${APPT_ID}"`), "keeps advance chip on 164px card");
+		assert.ok(html164.includes("appointment-card-row-procedure flex items-center flex-wrap"), "tall card keeps flex-wrap on procedure row");
+
+		const html80 = renderGridCard({
+			appointment: createTestAppointment({
+				...appt90,
+				endsAt: "2026-12-21T10:00:00.000Z",
+				status: "planned",
+				reason: "Контрольный осмотр ортодонта, выдача следующего сета элайнеров",
+			}),
+			dashboard,
+			patient: createTestPatient({ id: PATIENT_ID, fullName: "Ковалева Елена Петровна", balanceRub: 0 }),
+			exactCardHeightPx: 80,
+		});
+		assert.ok(html80.includes("appointment-card-row-procedure flex items-center flex-nowrap"), "60-min (80px) card keeps procedure+duration+doctor on one line without vertical clipping");
+		assert.ok(html80.includes("justify-between gap-1.5"), "60-min card keeps >=6px gap between status pill and footer button");
 	});
 });

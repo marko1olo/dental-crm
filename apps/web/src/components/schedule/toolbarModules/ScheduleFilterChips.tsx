@@ -16,6 +16,7 @@ export interface ScheduleFilterChipsProps {
 		awaitingPayment?: number;
 	} | undefined;
 	displayChairs: readonly ScheduleChair[];
+	hideChairChips?: boolean | undefined;
 	chairFilterId: string | null;
 	onSelectChair: (chairId: string | null) => void;
 	hasMultipleDoctors: boolean;
@@ -37,6 +38,7 @@ export function ScheduleFilterChips({
 	onResetAll,
 	queueCounts,
 	displayChairs,
+	hideChairChips = false,
 	chairFilterId,
 	onSelectChair,
 	hasMultipleDoctors,
@@ -78,7 +80,7 @@ export function ScheduleFilterChips({
 			ro?.disconnect();
 			window.removeEventListener("resize", updateScrollEdges);
 		};
-	}, [updateScrollEdges, displayChairs.length, activeDoctors.length, hasMultipleDoctors, activeFilterSummary]);
+	}, [updateScrollEdges, displayChairs.length, hideChairChips, activeDoctors.length, hasMultipleDoctors, activeFilterSummary]);
 
 	const scrollMaskStyle = useMemo<React.CSSProperties | undefined>(() => {
 		if (!scrollEdges.left && !scrollEdges.right) return undefined;
@@ -146,7 +148,7 @@ export function ScheduleFilterChips({
 			</DenteButton>
 
 			{/* Чипы кабинетов / кресел с цветной точкой кабинета */}
-			{displayChairs.map((chair, idx) => {
+			{!hideChairChips && displayChairs.map((chair, idx) => {
 				const specName = formatChairSpecialtyLabel(chair?.specialization);
 				const chairLabel = specName && !chair.name.includes("(") ? `${chair.name} (${specName})` : chair?.name || "Кресло";
 				const isActive = chairFilterId === chair.id;

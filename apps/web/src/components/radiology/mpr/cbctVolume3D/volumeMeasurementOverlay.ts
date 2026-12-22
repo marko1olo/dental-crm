@@ -3,14 +3,12 @@
  * Standards: DICOM Part 3 PS 3.3, Planmeca Romexis 6.x, Cybermed OnDemand3D
  */
 
-import { type AirwayAnalysisResult, analyzeAirwayVolume } from "../../cbctAirwayAnalysisMath";
 import type { CbctVoxelVolume, Point3D } from "../../cbctMprMath";
 import type { Implant3DWorldProjection } from "../../implantSafetyEngine";
 import {
 	convertImplantWorldToVolume3DParam,
 	generate4JawImplants,
 	type Volume3DImplantParam,
-	type Volume3DPresetId,
 } from "../cbctVolume3DMath";
 import { drawVolume3DOverlay } from "../cbctVolume3DOverlayRenderer";
 
@@ -55,21 +53,6 @@ export function deriveActive3DImplants({
 	const quadWorld = generate4JawImplants(volume, null);
 	const firstQuad = quadWorld[0];
 	return firstQuad ? [convertImplantWorldToVolume3DParam(firstQuad, volume)] : [];
-}
-
-export function deriveAirwayAnalysis(
-	volume: CbctVoxelVolume | null,
-	activePreset: Volume3DPresetId,
-): AirwayAnalysisResult | null {
-	if (
-		activePreset === "airway" &&
-		volume &&
-		volume.data &&
-		!volume.isDisposed
-	) {
-		return analyzeAirwayVolume(volume);
-	}
-	return null;
 }
 
 export interface RenderVolume3DOverlayOptions {

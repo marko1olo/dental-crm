@@ -91,7 +91,7 @@ export function useClinicTimeInfo(
 /**
  * ScheduleCurrentTimeIndicator — calm clinical current-time anchor.
  * Uses the clinic primary accent instead of emergency red:
- * a compact pill strictly inside the time-axis gutter, a 6px border dot,
+ * a sticky compact pill strictly inside the time-axis gutter, a 6px × 2px gutter tick,
  * and a 1px hairline that runs strictly behind opaque appointment cards.
  */
 export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicatorProps> = ({
@@ -144,6 +144,8 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
 
   if (!indicatorLayout) return null;
 
+  const clampPillTop = indicatorLayout.rowIndex === 1 && indicatorLayout.offsetPx < 10;
+
   return (
     <div
       className="schedule-current-time-indicator pointer-events-none relative w-full flex items-center select-none"
@@ -158,9 +160,11 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
       role="presentation"
       aria-hidden="true"
     >
-      {/* 1. Calm primary-accent time pill strictly inside left time-axis gutter */}
+      {/* 1. Sticky primary-accent time pill + axis-edge tick locked inside left time-axis gutter */}
       <div
-        className="absolute left-0 flex items-center justify-end pr-2 -translate-y-1/2 z-[20] pointer-events-auto"
+        className={`sticky left-0 shrink-0 flex items-center justify-end pr-2 z-[20] pointer-events-auto ${
+          clampPillTop ? "translate-y-0" : "-translate-y-1/2"
+        }`}
         style={{ width: leftOffset }}
       >
         <span
@@ -169,19 +173,14 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
         >
           {indicatorLayout.timeFormatted}
         </span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-px top-1/2 -translate-y-1/2 h-[2px] w-1.5 rounded-l-full bg-[var(--primary)]"
+        />
       </div>
 
-      {/* 2. Small axis-edge tick pinned strictly on the gutter side (never cuts into card border) */}
-      <div
-        className="absolute -translate-y-1/2 -translate-x-full h-[2px] w-1.5 rounded-l-full bg-[var(--primary)] z-[2]"
-        style={{ left: leftOffset }}
-      />
-
-      {/* 3. Calm 1px hairline across empty chair tracks (strictly underneath opaque z-[12] cards) */}
-      <div
-        className="relative z-[1] h-px bg-[var(--primary)]/50"
-        style={{ marginLeft: leftOffset, width: `calc(100% - ${leftOffset})` }}
-      />
+      {/* 2. Calm 1px hairline across empty chair tracks (strictly underneath opaque z-[12] cards) */}
+      <div className="relative z-[1] h-px flex-1 min-w-0 bg-[var(--primary)]/45 dark:bg-[var(--primary)]/60" />
     </div>
   );
 };

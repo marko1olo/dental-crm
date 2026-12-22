@@ -383,7 +383,7 @@ function loadRealDemoCbctGeometry(): {
 		const fullReport = evaluateCbctFov(realFullVol);
 		assert.equal(fullReport.modules.panoramic.available, true);
 		assert.equal(fullReport.modules.tmj.available, true);
-		assert.equal(fullReport.modules.airway.available, true);
+		assert.equal("airway" in fullReport.modules, false);
 		assert.equal(fullReport.modules.trg.available, false);
 		assert.equal(resolveContextualCbctFovBanner(fullReport, "diagnostic"), null);
 		assert.equal(resolveContextualCbctFovBanner(fullReport, "endo"), null);
@@ -665,6 +665,84 @@ function loadRealDemoCbctGeometry(): {
 		assert.ok(html.includes('data-testid="cbct-progressive-viewport-badge-sagittal"'));
 		assert.ok(html.includes("bottom-2 left-2"));
 		assert.ok(html.includes("Загружено 67%"));
+		const extractLoadBarHtml = (markup: string): string => {
+			const start = markup.indexOf('data-testid="cbct-progressive-load-bar"');
+			assert.ok(start >= 0, "expected progressive load bar markup");
+			return markup.slice(start, start + 1400).replace(/style="[^"]*"/g, "");
+		};
+		const textOnlyLoadBar = extractLoadBarHtml(html);
+		const textPctMatches = textOnlyLoadBar.match(/67%/g) ?? [];
+		assert.equal(textPctMatches.length, 2, "67% appears once in desktop status and once in compact mobile label, never duplicated beside desktop bar");
+		assert.equal(textOnlyLoadBar.includes("tabular-nums"), false, "no separate right-hand % badge when status already contains %");
+
+		const htmlNoPctStatus = renderToStaticMarkup(
+			React.createElement(CbctMprViewportsGrid, {
+				isSidebarOpen: false,
+				mobileActiveTab: "coronal",
+				volume: updatedPreview,
+				dicomLoadingStatus: "Дозагрузка 3D-объёма",
+				dicomProgress: 67,
+				maximizedViewport: null,
+				viewLayout: "quad_view",
+				studioMode: "diagnostic",
+				folderInputRef: dummyRef,
+				zipInputRef: dummyRef,
+				handleDicomFilesChange: () => {},
+				activeViewport: "coronal",
+				setActiveViewport: () => {},
+				handleToggleMaximize: () => {},
+				axialBaseCanvasRef: dummyRef,
+				axialOverlayCanvasRef: dummyRef,
+				coronalBaseCanvasRef: dummyRef,
+				coronalOverlayCanvasRef: dummyRef,
+				sagittalBaseCanvasRef: dummyRef,
+				sagittalOverlayCanvasRef: dummyRef,
+				panoBaseCanvasRef: dummyRef,
+				panoOverlayCanvasRef: dummyRef,
+				crossSectionBaseCanvasRef: dummyRef,
+				crossSectionOverlayCanvasRef: dummyRef,
+				handleCanvasDoubleClick: () => {},
+				handleCanvasMouseDown: () => {},
+				handleCanvasMouseMove: () => {},
+				handleCanvasMouseUp: () => {},
+				handleCanvasWheel: () => {},
+				getCanvasCursor: () => "crosshair",
+				crosshairMm: { x: 0, y: 0, z: 0 },
+				currentVoxel: { x: 0, y: 0, z: 0 },
+				slabMode: "single",
+				slabThicknessMm: 1,
+				obliqueAngles: DEFAULT_OBLIQUE_ROTATION,
+				setObliqueAngles: () => {},
+				handleFullResetViewport: () => {},
+				activeRotationHandle: null,
+				isShiftRotating: null,
+				hoveredHandle: null,
+				transforms: {
+					axial: { zoom: 1, panX: 0, panY: 0 },
+					coronal: { zoom: 1, panX: 0, panY: 0 },
+					sagittal: { zoom: 1, panX: 0, panY: 0 },
+					panoramic: { zoom: 1, panX: 0, panY: 0 },
+					cross_section: { zoom: 1, panX: 0, panY: 0 },
+				},
+				windowWidth: 2600,
+				windowLevel: 720,
+				renderViewportOverlays: () => null,
+				handlePanoMouseDown: () => {},
+				handlePanoMouseMove: () => {},
+				handlePanoMouseUp: () => {},
+				handleCrossSectionMouseDown: () => {},
+				handleCrossSectionMouseMove: () => {},
+				handleCrossSectionMouseUp: () => {},
+				dragImplantPart: null,
+				hoveredImplantPart: null,
+				activeCrossSection: null,
+				activeCrossSectionIdx: 0,
+				crossSections: [],
+			}),
+		);
+		const noPctText = extractLoadBarHtml(htmlNoPctStatus);
+		assert.equal((noPctText.match(/67%/g) ?? []).length, 2, "shows single desktop % badge + compact mobile label when status omits %");
+		assert.ok(noPctText.includes("font-sans tabular-nums"), "right-hand % badge uses font-sans tabular-nums without mono slashed zero");
 	});
 
 	it("throttles progressive updates for standard vs low-spec PCs and blocks updates when aborted or complete", () => {
