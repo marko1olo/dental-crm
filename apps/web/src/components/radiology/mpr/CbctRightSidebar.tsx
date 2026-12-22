@@ -16,6 +16,7 @@ import type { LesionSegmentationResult } from "./cbctLesionVolume3D";
 import { CbctMeasurementsPanel } from "./measurements/CbctMeasurementsPanel";
 import { evaluateCbctVoxelSpacing } from "./cbctFovAwareness";
 import { CbctNerveSidebarSection } from "./CbctNerveSidebarSection";
+import { CbctFullArchToothMapPanel } from "./toothArch/CbctFullArchToothMapPanel";
 import { traceMandibularCanalAutoPath } from "./cbctNerveAutoPath";
 import { publishCbctCrosshairSnapshot } from "./cbctTools3DActions";
 import { ImplantPoseControls } from "./workspaces/modules/implant/ImplantPoseControls";
@@ -706,6 +707,28 @@ export const CbctRightSidebar: React.FC<CbctRightSidebarProps> = (props) => {
 						onSwitchJaw={onSwitchJaw}
 						onSelectTooth={handleSelectTooth}
 						onSyncMultiImplants={handleSyncMultiImplants}
+					/>
+				</div>
+			</details>
+
+			{/* Блок 4: Карта зубов дуги (по умолчанию свёрнут, 0px шума в обычном режиме) */}
+			<details
+				className="group rounded-lg border border-[var(--line)] bg-[var(--paper)] overflow-hidden"
+				data-testid="cbct-full-arch-tooth-map-accordion"
+			>
+				<summary className="flex items-center justify-between px-2.5 py-2 max-md:min-h-[44px] cursor-pointer select-none bg-[var(--paper-soft)]/70 hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] list-none">
+					<span>Карта зубов дуги</span>
+					<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] group-open:rotate-180 transition-transform shrink-0" />
+				</summary>
+				<div className="p-2 border-t border-[var(--line)]">
+					<CbctFullArchToothMapPanel
+						volume={volume}
+						archCurve={archCurve ?? null}
+						jawType={jawType ?? "mandible"}
+						onJumpToTooth={(pt, fdi) => {
+							onChangeCrosshairMm?.(pt);
+							handleSelectTooth(fdi);
+						}}
 					/>
 				</div>
 			</details>

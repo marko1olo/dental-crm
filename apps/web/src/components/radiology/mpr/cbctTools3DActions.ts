@@ -16,7 +16,15 @@ import {
 	classifySegmentedStructureKind,
 	segmentToothAndAxis,
 	type SegmentedStructureKind,
+	type ToothArchKey,
 } from "./cbctToothAxisSegmentation";
+import {
+	segmentFullArchTeethEnsemble,
+	type FullArchProgressEvent,
+	type FullArchToothSegmentationResult,
+	type FullArchToothSegmentationSuccess,
+} from "./toothArch/archToothSdfEnsemble";
+import type { DentalArchCurve } from "../archSpline/cbctArchSplineTypes";
 import { TMJ_BILATERAL_FOV_THRESHOLD_MM, analyzeTmjCondyle } from "./cbctTmjCondyleMath";
 import { alignCbctHeadMidline } from "./cbctHeadMidlineAlign";
 import { alignScanMeshToCt, parseScanMeshBuffer } from "./cbctScanMeshLoader";
@@ -567,6 +575,79 @@ export function runToothAxisCheck(
 		titleRu: `Ось зуба: ${formatMmRu(res.lengthMm)}, наклон ${formatDegRu(res.tiltFromVerticalDeg)}`,
 		detailRu: `${baseDetail}.${metalWarning}${structureNote}${qualityNote}`,
 	};
+}
+
+export type FullArchToothMapCheckSuccess = FullArchToothSegmentationSuccess;
+export type FullArchToothMapCheckResult = FullArchToothSegmentationResult;
+
+export interface FullArchToothMapCheckOptions {
+	readonly arch?: ToothArchKey | undefined;
+	readonly archCurve?: Pick<DentalArchCurve, "jawType" | "splinePointsMm" | "planeZMm" | "centerZMm" | "focalTroughThicknessMm"> | null | undefined;
+	readonly archPointsMm?: readonly { readonly x: number; readonly y: number }[] | undefined;
+	readonly planeZMm?: number | undefined;
+	readonly crownDirection?: "+z" | "-z" | undefined;
+	readonly dentineHu?: number | null | undefined;
+	readonly metalThresholdHu?: number | null | undefined;
+	readonly minToothHu?: number | undefined;
+	readonly midlineArcMm?: number | undefined;
+	readonly allowCoarseSpacing?: boolean | undefined;
+	readonly onProgress?: ((event: FullArchProgressEvent) => void) | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
+/**
+ * Pure adapter for running the bounded 3-pass full-arch tooth segmentation ensemble
+ * with study-adaptive `2.2 × dentineHu` metal exclusion and anonymized diagnostic logging.
+ */
+export function runFullArchToothMapCheck(
+	volume: CbctVoxelVolume | null | undefined,
+	options?: FullArchToothMapCheckOptions | undefined,
+): FullArchToothMapCheckResult {
+	if (options?.signal?.aborted) {
+		return {
+			ok: false,
+			code: "ABORTED",
+			messageRu: "Построение карты зубов остановлено.",
+		};
+	}
+	if (!isValidVolumeData(volume)) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			messageRu: "Сначала загрузите снимок КТ, чтобы построить карту зубов дуги.",
+		};
+	}
+
+	const histogramLevels =
+		options?.dentineHu !== undefined &&
+		options?.dentineHu !== null &&
+		Number.isFinite(options.dentineHu) &&
+		options.dentineHu > 0
+			? { dentineHu: options.dentineHu, boneThresholdHu: undefined }
+			: resolveStudyDentineHu(volume);
+
+	const res = segmentFullArchTeethEnsemble(volume, {
+		arch: options?.arch,
+		archCurve: options?.archCurve,
+		archPointsMm: options?.archPointsMm,
+		planeZMm: options?.planeZMm,
+		crownDirection: options?.crownDirection,
+		dentineHu: histogramLevels.dentineHu,
+		metalThresholdHu: options?.metalThresholdHu,
+		minToothHu: options?.minToothHu,
+		boneThresholdHu: histogramLevels.boneThresholdHu,
+		midlineArcMm: options?.midlineArcMm,
+		allowCoarseSpacing: options?.allowCoarseSpacing,
+		onProgress: options?.onProgress,
+		signal: options?.signal,
+	});
+	if (res.ok) {
+		cbct3dDiagnosticJournal.push(
+			"action",
+			`full_arch_teeth ok arch=${res.arch} count=${res.teeth.length} seams=${res.seamCount} ms=${res.elapsedMs}`,
+		);
+	}
+	return res;
 }
 
 export interface TmjCondyleCheckSuccess {
