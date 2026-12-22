@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ClipboardCheck, Clock, FileText, Package, Truck } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, Clock, FileText, Package, ShoppingCart, Truck } from "lucide-react";
 import React from "react";
 import { useActiveBranchContext } from "../../../features/network-hq/useNetworkHqApi.js";
 import { DenteSegmented, type DenteSegmentedOption } from "../../ui/index.js";
@@ -13,7 +13,7 @@ export interface InventoryToolbarIdentityProps {
 	readonly rulesCount: number;
 }
 
-type InventorySegmentKey = "items" | "fefo" | "waybills" | "audit" | "rules" | "transfers";
+type InventorySegmentKey = "items" | "fefo" | "waybills" | "audit" | "rules" | "supply" | "transfers";
 
 export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> = ({
 	activeSubTab, setActiveSubTab, stockViewMode, setStockViewMode, itemsCount, rulesCount,
@@ -30,11 +30,13 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 				? "audit"
 				: activeSubTab === "rules"
 					? "rules"
-					: activeSubTab === "transfers" && showTransfersTab
-						? "transfers"
-						: stockViewMode === "fefo"
-							? "fefo"
-							: "items";
+					: activeSubTab === "supply"
+						? "supply"
+						: activeSubTab === "transfers" && showTransfersTab
+							? "transfers"
+							: stockViewMode === "fefo"
+								? "fefo"
+								: "items";
 
 	const options: readonly DenteSegmentedOption<InventorySegmentKey>[] = [
 		{ value: "items", label: "Остатки", icon: <Package strokeWidth={1.75} />, count: itemsCount },
@@ -42,6 +44,7 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 		{ value: "waybills", label: "Приходные накладные", icon: <Truck strokeWidth={1.75} /> },
 		{ value: "audit", label: "Инвентаризация", icon: <ClipboardCheck strokeWidth={1.75} /> },
 		{ value: "rules", label: "Списание по приёму", icon: <FileText strokeWidth={1.75} />, count: rulesCount },
+		{ value: "supply", label: "Закупки", icon: <ShoppingCart strokeWidth={1.75} />, testId: "inventory-tab-supply" },
 		...(showTransfersTab
 			? [
 					{

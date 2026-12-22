@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ChevronDown, PackageCheck, Plus, QrCode } from "lucide-react";
+import { ArrowDownToLine, ChevronDown, PackageCheck, Plus, QrCode, ShoppingCart } from "lucide-react";
 import React from "react";
 import { DenteButton, DenteDropdownMenu, type DenteDropdownMenuItem } from "../../ui/index.js";
 
@@ -6,6 +6,7 @@ export interface MobileInventoryBottomBarProps {
 	readonly onOpenInboundDrawer: () => void;
 	readonly onOpenInboundInvoice?: (() => void) | undefined;
 	readonly onOpenShiftDeduction?: (() => void) | undefined;
+	readonly onOpenSupply?: (() => void) | undefined;
 	readonly onOpenMdlpScanning?: (() => void) | undefined;
 }
 
@@ -13,6 +14,7 @@ export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> =
 	onOpenInboundDrawer,
 	onOpenInboundInvoice,
 	onOpenShiftDeduction,
+	onOpenSupply,
 	onOpenMdlpScanning,
 }) => {
 	const menuItems: DenteDropdownMenuItem[] = [
@@ -34,6 +36,16 @@ export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> =
 				icon: <ArrowDownToLine className="w-4 h-4" strokeWidth={1.75} />,
 				onSelect: onOpenInboundInvoice,
 				testId: "mobile-btn-waybills",
+			}]
+			: []),
+		...(onOpenSupply
+			? [{
+				id: "supply",
+				label: "Закупки и поставщики",
+				description: "Прогноз дефицита и заказы",
+				icon: <ShoppingCart className="w-4 h-4" strokeWidth={1.75} />,
+				onSelect: onOpenSupply,
+				testId: "mobile-btn-supply",
 			}]
 			: []),
 		...(onOpenMdlpScanning

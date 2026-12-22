@@ -8,7 +8,6 @@ import {
 	bigintKopecksJsonSchema,
 	buildCleanReadHeaders,
 	buildOptionalQuerySuffix,
-	buildStandardReadErrorMessage,
 	readAndValidateJsonResponse,
 	type ReadApiRequestOptions,
 } from "../services/emrApi.js";
@@ -372,25 +371,57 @@ export interface ProcurementForecastQuery {
 	readonly limit?: number | undefined;
 }
 
+function buildSupplyReadErrorMessage(
+	status: number,
+	entityAccusativeRu: string,
+	entityGenitiveRu: string,
+	notFoundMessage: string,
+): string {
+	switch (status) {
+		case 400:
+			return `Проверьте параметры перед загрузкой ${entityGenitiveRu}.`;
+		case 401:
+			return `Войдите в систему, чтобы открыть ${entityAccusativeRu}.`;
+		case 403:
+			return `Недостаточно прав, чтобы просмотреть ${entityAccusativeRu}.`;
+		case 404:
+			return notFoundMessage;
+		case 409:
+			return `Данные обновились во время загрузки ${entityGenitiveRu}. Обновите экран и попробуйте снова.`;
+		case 422:
+			return `Сервер не принял параметры для загрузки ${entityGenitiveRu}. Проверьте фильтр.`;
+		case 429:
+			return "Слишком много обращений. Подождите немного и попробуйте снова.";
+		default:
+			if (status >= 500) {
+				return `Не удалось загрузить ${entityAccusativeRu} из-за сбоя сервера. Повторите попытку позже.`;
+			}
+			return `Не удалось загрузить ${entityAccusativeRu}. Повторите попытку.`;
+	}
+}
+
 function fallbackSuppliersError(status: number): string {
-	return buildStandardReadErrorMessage(
+	return buildSupplyReadErrorMessage(
 		status,
+		"список поставщиков",
 		"списка поставщиков",
 		"Поставщики не найдены.",
 	);
 }
 
 function fallbackPurchaseOrdersError(status: number): string {
-	return buildStandardReadErrorMessage(
+	return buildSupplyReadErrorMessage(
 		status,
+		"заказы поставщикам",
 		"заказов поставщикам",
 		"Заказы поставщикам не найдены.",
 	);
 }
 
 function fallbackForecastError(status: number): string {
-	return buildStandardReadErrorMessage(
+	return buildSupplyReadErrorMessage(
 		status,
+		"прогноз закупок",
 		"прогноза закупок",
 		"Позиции для расчёта прогноза закупок не найдены.",
 	);

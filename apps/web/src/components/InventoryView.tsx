@@ -230,6 +230,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 				isShiftDeductionOpen={isBatchWriteoffOpen}
 				setIsShiftDeductionOpen={setIsBatchWriteoffOpen}
 				onOpenShiftDeduction={() => setIsBatchWriteoffOpen(true)}
+				onOpenSupply={() => setActiveSubTab("supply")}
 			/>
 		);
 	}
@@ -325,6 +326,9 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 					setIsInventoryAuditOpen={setIsInventoryAuditOpen}
 					setIsClinicalWriteoffOpen={() => setIsBatchWriteoffOpen(true)}
 					handleQuickWriteoffCarpules={handleQuickWriteoffCarpules}
+					onOpenBatchTracking={() => setStockViewMode("fefo")}
+					onOpenStock={() => setActiveSubTab("inventory")}
+					isSoloDoctor={isSoloDoctor}
 				/>
 				)}
 			</div>

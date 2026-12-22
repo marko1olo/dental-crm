@@ -30,7 +30,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 		handleQuickWriteoffCarpules, isWritingOffCarpules, fetchItems, getHeaders,
 		showModal, setShowModal, editingItem, formData, setFormData, handleSaveItem, isSavingItem,
 		confirmDialog, setConfirmDialog, externalModalsProps, auditInitialDoc,
-		isShiftDeductionOpen, setIsShiftDeductionOpen, onOpenShiftDeduction,
+		isShiftDeductionOpen, setIsShiftDeductionOpen, onOpenShiftDeduction, onOpenSupply,
 		locationScopeHeader, locationScopedEmptyState,
 	} = props;
 
@@ -82,6 +82,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 					onOpenAddModal={openAddModal} onOpenInboundInvoice={() => setIsMobileWaybillOpen(true)}
 					onOpenWaybills={() => setIsMobileWaybillOpen(true)}
 					onOpenShiftDeduction={onOpenShiftDeduction || (() => setIsMobileBatchOpen(true))}
+					onOpenSupply={onOpenSupply}
 					onOpenMdlpScanning={externalModalsProps?.onOpenMdlpScanning}
 					onQuickWriteoffCarpules={handleQuickWriteoffCarpules} isWritingOffCarpules={isWritingOffCarpules}
 					onRefresh={() => fetchItems()} money={money}

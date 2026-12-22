@@ -83,6 +83,7 @@ export interface MobileInventoryGroupedListProps {
 	readonly onOpenInboundInvoice?: (() => void) | undefined;
 	readonly onOpenWaybills?: (() => void) | undefined;
 	readonly onOpenShiftDeduction?: (() => void) | undefined;
+	readonly onOpenSupply?: (() => void) | undefined;
 	readonly onQuickWriteoffCarpules?: (() => void | Promise<void>) | undefined;
 	readonly isWritingOffCarpules?: boolean | undefined;
 	readonly onRefresh?: (() => void) | undefined;

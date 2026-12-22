@@ -47,6 +47,7 @@ export * from "./WarehousePackageWriteOffBar.js";
 export * from "./WarehouseStockAlertsActions.js";
 export * from "./WarehouseStockAlertsBar.js";
 export * from "./WarehouseWaybillsTab.js";
+export * from "./supplyTab/index.js";
 export * from "./warehouseInventoryEngine.js";
 export * from "./warehousePackageWriteOffEngine.js";
 export * from "./warehouseStockAlertsEngine.js";

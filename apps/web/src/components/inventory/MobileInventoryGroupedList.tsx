@@ -88,6 +88,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				onOpenInboundDrawer={() => logic.handleOpenInboundDrawer()}
 				onOpenInboundInvoice={onOpenInboundInvoice}
 				onOpenShiftDeduction={onOpenShiftDeduction}
+				onOpenSupply={props.onOpenSupply}
 				onOpenMdlpScanning={props.onOpenMdlpScanning}
 			/>
 
