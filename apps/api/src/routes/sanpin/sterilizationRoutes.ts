@@ -16,9 +16,7 @@ import {
 	handleCreateDailyTest,
 	handleCreateSterilizationLog,
 	handleGetDailyTests,
-	handleGetPsoTests,
 	handleGetSterilizationLogs,
-	handlePsoQuickNorm,
 	handleQuickNormCycle,
 	handleScanSterilization,
 	handleSterilizationShiftBatch,
@@ -92,24 +90,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		handler: handleQuickNormCycle,
 	});
 
-	// Контроль качества предстерилизационной очистки (азопирам, фенолфталеин)
-	// GET pso-tests и POST pso/quick-norm имеют живые клиенты в UI; 0-caller POST /api/sanpin/sterilization/pso-tests снесён (канон: POST /api/registers/pso).
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/sanpin/sterilization/pso-tests",
-		permission: "inventory.read",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: ({ tx, organizationId }) => handleGetPsoTests({ tx, organizationId }),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/pso/quick-norm",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handlePsoQuickNorm,
-	});
+	// Контроль качества предстерилизационной очистки вынесен в канонический /api/registers/pso* (psoRoutes.ts).
 
 	// Ежедневный контроль автоклавов (Bowie-Dick, Вакуум-тест)
 	defineTenantQuery(app, {

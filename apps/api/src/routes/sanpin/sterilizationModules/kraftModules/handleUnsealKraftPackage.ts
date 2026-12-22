@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { withSavepoint } from "../../../../db/rls.js";
 import { sterilizationLogs } from "../../../../db/schema.js";
@@ -6,7 +7,7 @@ import { executeSterilizationConsumablesDeduction } from "../handlers/sterilizat
 import { buildUnsealKraftPackageResponse } from "../sterilizationHelpers.js";
 import { unsealBodySchema } from "../sterilizationSchemas.js";
 import { executeLinkDiaryTransaction } from "./sterilizationLinkTransaction.js";
-import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../../../services/reports/managerReports/timezone.js";
+import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 
 export async function handleUnsealKraftPackage({
 	tx,
@@ -30,7 +31,7 @@ export async function handleUnsealKraftPackage({
 
 	let effectiveBarcode = explicitOrVisitBarcode;
 	if (!effectiveBarcode) {
-		const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+		const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
 		const localDateCompact = new Intl.DateTimeFormat("en-CA", {
 			timeZone: tz,
 			year: "numeric",

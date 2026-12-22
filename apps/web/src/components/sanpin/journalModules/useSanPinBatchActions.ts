@@ -186,7 +186,7 @@ export function useSanPinBatchActions(
 			const idempotencyKey = crypto.randomUUID();
 			let res: Response | null = null;
 			try {
-				res = await fetch("/api/sanpin/sterilization/pso/quick-norm", {
+				res = await fetch("/api/registers/pso/quick-norm", {
 					method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
 					body: JSON.stringify({ batchItemCount: 50, testedSampleCount: 5, isAzopyramNegative: true, isPhenolphthaleinNegative: true, detergentBrand: "Биолот 0.5% + Аламинол 1%" }),
 				});

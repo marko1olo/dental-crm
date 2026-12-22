@@ -26,7 +26,13 @@ export function DeliveryChannelsStatus({
 				<p>Загружаю состояние каналов…</p>
 			) : (
 				<>
-					{configuredChannels.length === 0 ? <DeliveryZeroChannelsAlert /> : null}
+					{configuredChannels.length === 0 ? (
+						gateways.overallReady === false ? (
+							<p className="ops-hint">Не удалось проверить статус шлюзов — каналы не настроены или сервер недоступен.</p>
+						) : (
+							<DeliveryZeroChannelsAlert />
+						)
+					) : null}
 					{configuredChannels.length > 0 ? (
 						<ul className="quick-chips-row ops-channel-list">
 							{(Object.keys(gateways?.channels ?? {}) as ChannelCode[]).map((code) => {

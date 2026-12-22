@@ -5,16 +5,17 @@
  * Mandate 8b Sweet Spot Architecture (<= 250 lines).
  */
 
+import crypto from "node:crypto";
 import {
+	assertIntegerKopecks,
 	generateLuhn16Certificate,
 	parseKopecks,
 	kopecksToRubles,
-	kopecksToNumericString,
 	rublesToKopecks,
 	type IssueCertificateBody,
 } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	cashBoxes,
 	cashOperations,
@@ -166,8 +167,13 @@ export async function executeIssueGiftCertificate(
 	clientMutationId?: string | null | undefined,
 	txClient?: TenantDb | undefined,
 ): Promise<FormattedCertificateDto | null> {
+	// ВАЖНО: parseKopecks умножает integer-рубли на 100! Если клиент передал nominalKopecks,
+	// это уже копейки — переводить повторно через parseKopecks нельзя (была 100x-инфляция суммы!).
 	const nominalKopExact = data.nominalKopecks != null
-		? parseKopecks(data.nominalKopecks)
+		? (() => {
+				assertIntegerKopecks(data.nominalKopecks);
+				return data.nominalKopecks;
+			})()
 		: data.nominalRub != null
 			? rublesToKopecks(data.nominalRub)
 			: parseKopecks(0);
@@ -221,6 +227,9 @@ export async function executeIssueGiftCertificate(
 		const displayName = resolvedPurchaserName || (effectivePurchaserId ? "Пациент" : "Розничный покупатель");
 
 		const nominalBig = BigInt(nominalKopExact);
+		const effectivePaymentMethod = data.paymentMethod ?? "card";
+		const dbPaymentMethod = effectivePaymentMethod === "sbp" ? "online" : effectivePaymentMethod;
+		const certDocNumber = `CERT-SALE-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 		let paymentId: string | null = null;
 		if (effectivePurchaserId) {
 			const [payment] = await tx
@@ -229,7 +238,7 @@ export async function executeIssueGiftCertificate(
 					organizationId: orgId,
 					patientId: effectivePurchaserId,
 					amountKopecks: nominalBig,
-					method: "card",
+					method: dbPaymentMethod,
 					status: "paid",
 					paidAt: new Date(),
 					note: `Продажа подарочного сертификата ${serialNumber} (тег 1214: Аванс, предмет расчета 1212 = 10)`,
@@ -239,50 +248,53 @@ export async function executeIssueGiftCertificate(
 			paymentId = payment?.id ?? null;
 		}
 
-		// Проводка продажи сертификата в кассовый журнал
-		const [cashDeskBox] = await tx
-			.select()
-			.from(cashBoxes)
-			.where(eq(cashBoxes.organizationId, orgId))
-			.orderBy(asc(cashBoxes.id))
-			.limit(1)
-			.for("update");
+		// Безналичная оплата (карта / СБП) не касается физического денежного ящика «main».
+		if (effectivePaymentMethod === "cash") {
+			const [cashDeskBox] = await tx
+				.select()
+				.from(cashBoxes)
+				.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main")))
+				.orderBy(asc(cashBoxes.id))
+				.limit(1)
+				.for("update");
 
-		if (cashDeskBox) {
-			const currentBalKop = BigInt(cashDeskBox.balanceKopecks ?? 0n);
-			const newBalanceKop = currentBalKop + nominalBig;
-			const shiftId = await addCashBoxShiftDelta({
-				tx,
-				organizationId: orgId,
-				cashBoxId: cashDeskBox.id,
-				kind: "income",
-				deltaKopecks: Number(nominalKopExact),
-			});
-			await tx.insert(cashOperations).values({
-				organizationId: orgId,
-				cashBoxId: cashDeskBox.id,
-				shiftId,
-				operationType: "income",
-				amountKopecks: nominalBig,
-				balanceBeforeKopecks: currentBalKop,
-				balanceAfterKopecks: newBalanceKop,
-				patientId: effectivePurchaserId,
-				kkmDocNumber: `CERT-SALE-${Date.now().toString().slice(-6)}`,
-				reasonText: `Продажа подарочного сертификата №${serialNumber} (тег 1214: Аванс, предмет расчета 1212 = 10)`,
-				operatorName: "Администратор",
-				metadata: {
-					tenderType: "certificate_sale",
-					serialNumber,
-					...(clientMutationId ? { idempotencyKey: clientMutationId } : {}),
-				},
-			});
-			await tx
-				.update(cashBoxes)
-				.set({
-					balanceKopecks: newBalanceKop,
-					updatedAt: new Date(),
-				})
-				.where(and(eq(cashBoxes.id, cashDeskBox.id), eq(cashBoxes.organizationId, orgId)));
+			if (cashDeskBox) {
+				const currentBalKop = BigInt(cashDeskBox.balanceKopecks ?? 0n);
+				const newBalanceKop = currentBalKop + nominalBig;
+				const shiftId = await addCashBoxShiftDelta({
+					tx,
+					organizationId: orgId,
+					cashBoxId: cashDeskBox.id,
+					kind: "income",
+					deltaKopecks: Number(nominalKopExact),
+				});
+				await tx.insert(cashOperations).values({
+					organizationId: orgId,
+					cashBoxId: cashDeskBox.id,
+					shiftId,
+					operationType: "income",
+					amountKopecks: nominalBig,
+					balanceBeforeKopecks: currentBalKop,
+					balanceAfterKopecks: newBalanceKop,
+					patientId: effectivePurchaserId,
+					kkmDocNumber: certDocNumber,
+					reasonText: `Продажа подарочного сертификата №${serialNumber} (тег 1214: Аванс, предмет расчета 1212 = 10)`,
+					operatorName: "Администратор",
+					metadata: {
+						tenderType: "certificate_sale",
+						paymentMethod: effectivePaymentMethod,
+						serialNumber,
+						...(clientMutationId ? { idempotencyKey: clientMutationId } : {}),
+					},
+				});
+				await tx
+					.update(cashBoxes)
+					.set({
+						balanceKopecks: newBalanceKop,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(cashBoxes.id, cashDeskBox.id), eq(cashBoxes.organizationId, orgId)));
+			}
 		}
 
 		// Фискализация чека продажи 54-ФЗ (тег 1214: аванс, тег 1212 = 10)
@@ -294,13 +306,13 @@ export async function executeIssueGiftCertificate(
 			payloadJson: {
 				amountRub: nominalRubNum,
 				amountKopecks: Number(nominalKopExact),
-				method: "card",
+				method: effectivePaymentMethod,
 				calculationSubjectTag1212: 10,
 				calculationMethodTag1214: 3,
 				subjectType: 10,
 				advancePaymentRub: nominalRubNum,
 				certificateNumber: serialNumber,
-				fiscalReceiptNumber: `CERT-SALE-${Date.now().toString().slice(-6)}`,
+				fiscalReceiptNumber: certDocNumber,
 				patientId: effectivePurchaserId,
 				patientName: displayName,
 				clientMutationId: clientMutationId ?? null,
@@ -333,7 +345,8 @@ export async function executeIssueGiftCertificate(
 		return formatIssuedCertificateDto(created);
 	};
 
-	const execTenant = () => (txClient ? execute(txClient) : withTenantWriteCtx(orgId, execute));
+	const execTenant = () =>
+		txClient ? withSavepoint(txClient, execute) : withTenantWriteCtx(orgId, execute);
 
 	if (clientMutationId) {
 		try {
@@ -349,7 +362,9 @@ export async function executeIssueGiftCertificate(
 					);
 					return existingCert ? formatIssuedCertificateDto(existingCert) : null;
 				};
-				const replayed = await withTenantReadCtx(orgId, lookupReplay);
+				const replayed = txClient
+					? await lookupReplay(txClient)
+					: await withTenantReadCtx(orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;

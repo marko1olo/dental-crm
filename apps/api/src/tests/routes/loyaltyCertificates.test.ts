@@ -150,25 +150,36 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		assert.equal(issueRes.statusCode, 201);
 		const serial = issueRes.json().certificate.serialNumber;
 
-		// Проверка корректного номера
+		// Проверка корректного номера через канонический POST /api/loyalty/certificates/validate
 		const verifyRes = await app.inject({
-			method: "GET",
-			url: `/api/loyalty/certificates/verify/${serial}`,
+			method: "POST",
+			url: "/api/loyalty/certificates/validate",
 			headers: ORG_HEADERS,
+			payload: { serialNumber: serial },
 		});
 		assert.equal(verifyRes.statusCode, 200);
 		const verifyBody = verifyRes.json();
 		assert.equal(verifyBody.valid, true);
+		assert.equal(verifyBody.exists, true);
 		assert.equal(verifyBody.certificate.nominalRub, 10000);
 
 		// Проверка поврежденного номера (ошибка контрольной суммы)
 		const invalidSerial = "7701-1111-2222-3333";
 		const invalidRes = await app.inject({
-			method: "GET",
-			url: `/api/loyalty/certificates/verify/${invalidSerial}`,
+			method: "POST",
+			url: "/api/loyalty/certificates/validate",
 			headers: ORG_HEADERS,
+			payload: { serialNumber: invalidSerial },
 		});
 		assert.equal(invalidRes.statusCode, 400);
+
+		// Удалённый дубль GET /api/loyalty/certificates/verify/:serial больше не зарегистрирован
+		const removedGetRes = await app.inject({
+			method: "GET",
+			url: `/api/loyalty/certificates/verify/${serial}`,
+			headers: ORG_HEADERS,
+		});
+		assert.equal(removedGetRes.statusCode, 404);
 	});
 
 	test("3. Списание сертификата (частичное и полное) с фискальным тегом 1215 (зачёт аванса)", async () => {

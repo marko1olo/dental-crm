@@ -1,4 +1,9 @@
-import { formatDateKeyInTimeZone, resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	resolveValidIanaTimeZone,
+	todayDateKeyInTimeZone,
+} from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -149,12 +154,11 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 									}
 								}
 							} else if (range === "last_month") {
-								const prevMonthDate = new Date(
-									now.getFullYear(),
-									now.getMonth() - 1,
-									15,
-								);
-								const prevMonth = currentMonthPeriod(prevMonthDate, timeZone);
+								const wallNow = getClinicWallClockParts(now, resolvedTz);
+								const prevYear = wallNow.month === 1 ? wallNow.year - 1 : wallNow.year;
+								const prevMonthNum = wallNow.month === 1 ? 12 : wallNow.month - 1;
+								const prevMonthDate = new Date(Date.UTC(prevYear, prevMonthNum - 1, 15, 12, 0, 0, 0));
+								const prevMonth = currentMonthPeriod(prevMonthDate, resolvedTz);
 								startDate = prevMonth.from;
 								if (!endDate) {
 									endDate = prevMonth.to;
@@ -377,25 +381,15 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 			// Фиксация правил осуществляется строго через явный POST /api/analytics/rebooking-conversion.
 
 			// 6. Объединяем сохранённые и вычисленные записи
-			// [DEF-2.6] Дедупликация строго по реляционным ID (`${visit.id}__${candidateAppt.id}`), исключающая коллизии однофамильцев
+			// [DEF-2.6] Дедупликация: сначала вычисленные реляционные события (`${visitId}__${candidateApptId}`),
+			// затем сохранённые правила (пропускаем, если та же запись уже представлена по дате + пациенту + роли).
 			const allRecordsMap = new Map<string, RebookingEvent>();
-
-			for (const rule of storedRules) {
-				const key = `rule_${rule.id}`;
-				allRecordsMap.set(key, {
-					id: rule.id,
-					patientName: rule.patientName,
-					rebookedBy: rule.rebookedBy,
-					timeDeltaMinutes: rule.timeDeltaMinutes,
-					creditedRole: rule.creditedRole === "doctor" ? "doctor" : "administrator",
-					appointmentDate: rule.appointmentDate,
-					createdAt: rule.createdAt,
-					attributionReason:
-						rule.creditedRole === "doctor"
-							? "chairside_rebooking_under_15m"
-							: "frontdesk_rebooking_over_15m",
-					doctorName: rule.creditedRole === "doctor" ? rule.rebookedBy : null,
-				});
+			const computedDedupKeys = new Set<string>();
+			const doctorIdByName = new Map<string, string>();
+			for (const visit of completedVisits) {
+				if (visit.doctorUserId && visit.doctorName) {
+					doctorIdByName.set(visit.doctorName.trim().toLowerCase(), visit.doctorUserId);
+				}
 			}
 
 			for (const ev of computedEvents) {
@@ -405,7 +399,39 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						: `ev_${ev.id}`;
 				if (!allRecordsMap.has(key)) {
 					allRecordsMap.set(key, ev);
+					computedDedupKeys.add(
+						`${ev.patientName.trim().toLowerCase()}|${ev.appointmentDate}|${ev.creditedRole}`,
+					);
 				}
+			}
+
+			for (const rule of storedRules) {
+				const role = rule.creditedRole === "doctor" ? "doctor" : "administrator";
+				const naturalKey = `${rule.patientName.trim().toLowerCase()}|${rule.appointmentDate}|${role}`;
+				if (computedDedupKeys.has(naturalKey)) {
+					continue;
+				}
+				const key = `rule_${rule.id}`;
+				const resolvedDoctorId =
+					role === "doctor"
+						? (doctorIdByName.get(rule.rebookedBy.trim().toLowerCase()) ?? null)
+						: null;
+				allRecordsMap.set(key, {
+					id: rule.id,
+					visitId: null,
+					patientName: rule.patientName,
+					rebookedBy: rule.rebookedBy,
+					timeDeltaMinutes: rule.timeDeltaMinutes,
+					creditedRole: role,
+					appointmentDate: rule.appointmentDate,
+					createdAt: rule.createdAt,
+					attributionReason:
+						role === "doctor"
+							? "chairside_rebooking_under_15m"
+							: "frontdesk_rebooking_over_15m",
+					doctorId: resolvedDoctorId,
+					doctorName: role === "doctor" ? rule.rebookedBy : null,
+				});
 			}
 
 			const allRecords = Array.from(allRecordsMap.values());
@@ -575,7 +601,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					byDoctors: byStaff.filter((s) => s.role === "doctor"),
 					events: computedEvents.map((e) => ({
 						id: e.id,
-						visitId: e.id,
+						visitId: e.visitId ?? null,
 						patientName: e.patientName,
 						rebookedBy: e.rebookedBy,
 						timeDeltaMinutes: e.timeDeltaMinutes,
@@ -592,7 +618,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					})),
 					records: allRecords.map((r) => ({
 						id: r.id,
-						visitId: r.id,
+						visitId: r.visitId ?? null,
 						patientName: r.patientName,
 						rebookedBy: r.rebookedBy,
 						timeDeltaMinutes: r.timeDeltaMinutes,

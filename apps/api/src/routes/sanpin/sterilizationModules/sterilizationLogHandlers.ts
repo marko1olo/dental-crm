@@ -10,13 +10,6 @@ export {
 	handleCreateDailyTest,
 } from "./handlers/dailyAutoclaveTestHandlers.js";
 export {
-	handleGetPso as handleGetPsoTests,
-	handlePostPso as handleCreatePsoTest,
-} from "../psoModules/psoCrudHandlers.js";
-export {
-	handlePostPsoQuickNorm as handlePsoQuickNorm,
-} from "../psoModules/psoQuickNormHandler.js";
-export {
 	handleGetSterilizationLogs,
 	handleGetSanpinCycles,
 } from "./handlers/getSterilizationLogsHandler.js";

@@ -159,11 +159,11 @@ export function resolvePeriod(
 	const from =
 		query.from === undefined
 			? fallback.from
-			: resolvePeriodBoundary(query.from, "from", timeZone);
+			: resolvePeriodBoundary(query.from, "from", resolvedTz);
 	const to =
 		query.to === undefined
 			? fallback.to
-			: resolvePeriodBoundary(query.to, "to", timeZone);
+			: resolvePeriodBoundary(query.to, "to", resolvedTz);
 
 	if (from === null || to === null) {
 		return { ok: false, message: "Даты периода не разобраны." };
@@ -241,7 +241,7 @@ export async function withTenantReportScope<T>(
 		resolved: ReportScopeContext,
 		tx: import("../../db/rls.js").TenantDb,
 	) => Promise<T>,
-	options?: { executivePnl?: boolean; tx?: import("../../db/rls.js").TenantDb },
+	options?: { executivePnl?: boolean | undefined; tx?: import("../../db/rls.js").TenantDb | undefined },
 ): Promise<T | undefined> {
 	let organizationId: string | null = null;
 	if (options?.executivePnl) {

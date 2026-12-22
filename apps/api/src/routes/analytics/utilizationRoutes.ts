@@ -1,6 +1,7 @@
 import {
 	calculateChairHourlyCost,
 	kopecksToRubles,
+	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq, gte, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
@@ -19,7 +20,10 @@ import {
 	clinicTimeZone,
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../services/reports/managerReports/timezone.js";
-import { instantOfLocalTime } from "../../services/reports/managerReports/periodBounds.js";
+import {
+	currentMonthPeriod,
+	instantOfLocalTime,
+} from "../../services/reports/managerReports/periodBounds.js";
 import {
 	type DoctorProfitabilityItem,
 	calculateDoctorProfitability,
@@ -87,8 +91,10 @@ export async function calculateChairUtilization(
 			.where(eq(organizations.id, orgId));
 		const clinicScheduleSpec = resolveClinicScheduleWorkHours(orgRow?.clinicSchedule);
 
-		// [ANL-04] Честный расчет рабочих минут кресел по реальному графику клиники
-		const effectiveStart = startDate ?? new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+		// [ANL-04] Честный расчет рабочих минут кресел по реальному графику клиники в поясе клиники
+		const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+		const monthBounds = currentMonthPeriod(now, tz);
+		const effectiveStart = startDate ?? monthBounds.from;
 		const { availableMinutesPerChair } = calculateWorkingMinutesInPeriod(effectiveStart, now, clinicScheduleSpec);
 
 		const chairConditions: SQL[] = [eq(chairs.organizationId, orgId)];
@@ -233,6 +239,14 @@ function sumExpenseCategoryKopecks(
 	return totals;
 }
 
+const parseOptionalRubParam = (raw: string | number | undefined, fallbackKopecks: number): { ok: true; value: number } | { ok: false } => {
+	if (raw === undefined) return { ok: true, value: kopecksToRubles(fallbackKopecks) };
+	const parsed = typeof raw === "string" ? Number(raw.trim()) : raw;
+	if (typeof raw === "string" && raw.trim() === "") return { ok: true, value: kopecksToRubles(fallbackKopecks) };
+	if (!Number.isFinite(parsed) || parsed < 0) return { ok: false };
+	return { ok: true, value: parsed };
+};
+
 export async function registerUtilizationRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
@@ -329,12 +343,32 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 					);
 				const actualExpenses = sumExpenseCategoryKopecks(expenseRows);
 
-				const rentRub = query.monthlyRentRub !== undefined ? Math.max(0, Number(query.monthlyRentRub)) : kopecksToRubles(actualExpenses.rentKopecks);
-				const utilitiesRub = query.monthlyUtilitiesRub !== undefined ? Math.max(0, Number(query.monthlyUtilitiesRub)) : kopecksToRubles(actualExpenses.utilitiesKopecks);
-				const payrollRub = query.monthlyAdministrativePayrollRub !== undefined ? Math.max(0, Number(query.monthlyAdministrativePayrollRub)) : kopecksToRubles(actualExpenses.payrollKopecks);
-				const depreciationRub = query.monthlyEquipmentDepreciationRub !== undefined ? Math.max(0, Number(query.monthlyEquipmentDepreciationRub)) : kopecksToRubles(actualExpenses.depreciationKopecks);
-				const sanpinRub = query.monthlySanpinSterilizationRub !== undefined ? Math.max(0, Number(query.monthlySanpinSterilizationRub)) : kopecksToRubles(actualExpenses.sanpinKopecks);
-				const marketingRub = query.monthlyMarketingAndOtherRub !== undefined ? Math.max(0, Number(query.monthlyMarketingAndOtherRub)) : kopecksToRubles(actualExpenses.marketingKopecks);
+				const rentParsed = parseOptionalRubParam(query.monthlyRentRub, actualExpenses.rentKopecks);
+				const utilitiesParsed = parseOptionalRubParam(query.monthlyUtilitiesRub, actualExpenses.utilitiesKopecks);
+				const payrollParsed = parseOptionalRubParam(query.monthlyAdministrativePayrollRub, actualExpenses.payrollKopecks);
+				const depreciationParsed = parseOptionalRubParam(query.monthlyEquipmentDepreciationRub, actualExpenses.depreciationKopecks);
+				const sanpinParsed = parseOptionalRubParam(query.monthlySanpinSterilizationRub, actualExpenses.sanpinKopecks);
+				const marketingParsed = parseOptionalRubParam(query.monthlyMarketingAndOtherRub, actualExpenses.marketingKopecks);
+				if (
+					!rentParsed.ok ||
+					!utilitiesParsed.ok ||
+					!payrollParsed.ok ||
+					!depreciationParsed.ok ||
+					!sanpinParsed.ok ||
+					!marketingParsed.ok
+				) {
+					return reply.code(400).send({
+						success: false,
+						error: "ValidationError",
+						message: "Параметры ежемесячных расходов должны быть конечными неотрицательными числами.",
+					});
+				}
+				const rentRub = rentParsed.value;
+				const utilitiesRub = utilitiesParsed.value;
+				const payrollRub = payrollParsed.value;
+				const depreciationRub = depreciationParsed.value;
+				const sanpinRub = sanpinParsed.value;
+				const marketingRub = marketingParsed.value;
 
 				const hourlyEconomics = calculateChairHourlyCost({
 					activeChairsCount,

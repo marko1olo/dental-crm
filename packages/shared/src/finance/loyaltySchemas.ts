@@ -109,6 +109,7 @@ export const issueCertificateSchema = z.object({
 	nominalRub: z.number().positive(),
 	nominalKopecks: z.number().int().positive().optional(),
 	expiresInDays: z.number().int().positive().optional().default(365),
+	paymentMethod: z.enum(["cash", "card", "sbp"]).optional().default("card"),
 	notes: z.string().optional().nullable(),
 }).strict();
 

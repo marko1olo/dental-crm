@@ -28,14 +28,26 @@ export function useDeliveryDataFetch(
 		setLoadError(null);
 		try {
 			if (!commQueries?.getGatewayStatus) {
+				if (isDemoShowcaseMode()) {
+					setGateways({
+						channels: {
+							sms: { configured: true, provider: "SMS.RU", sender: "DENTE" },
+							whatsapp: { configured: true, provider: "WABA GreenAPI", sender: "DENTE" },
+							telegram: { configured: true, provider: "Telegram Bot", sender: "@dente_bot" },
+						},
+						overallReady: true,
+					});
+					return;
+				}
 				setGateways({
 					channels: {
-						sms: { configured: true, provider: "SMS.RU", sender: "DENTE" },
-						whatsapp: { configured: true, provider: "WABA GreenAPI", sender: "DENTE" },
-						telegram: { configured: true, provider: "Telegram Bot", sender: "@dente_bot" },
+						sms: { configured: false, detail: "Статус шлюза недоступен" },
+						whatsapp: { configured: false, detail: "Статус шлюза недоступен" },
+						telegram: { configured: false, detail: "Статус шлюза недоступен" },
 					},
-					overallReady: true,
+					overallReady: false,
 				});
+				setLoadError("Не удалось проверить статус шлюзов отправки сообщений.");
 				return;
 			}
 

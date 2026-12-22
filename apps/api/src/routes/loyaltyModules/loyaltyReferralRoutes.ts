@@ -8,7 +8,6 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import {
-	bonusTransactions,
 	organizations,
 	patientReferrals,
 	patientReferralCodes,
@@ -21,7 +20,6 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 	referralRegisterBodySchema,
-	rublesToKopecks,
 } from "@dental/shared";
 import { executeBonusAccrual } from "./bonusBalanceService.js";
 
@@ -48,14 +46,6 @@ function resolveReferralInviteBaseUrl(request: { headers: Record<string, unknown
 		: request.hostname || "localhost";
 	return `${proto}://${host}`;
 }
-
-const creditReferralSchema = z
-	.object({
-		referrerPatientId: z.string().uuid(),
-		refereePatientId: z.string().uuid().optional(),
-		paymentId: z.string().uuid({ message: "Требуется реальный идентификатор подтвержденного платежа" }),
-	})
-	.strict();
 
 const attributeReferralBodySchema = z
 	.object({
@@ -251,7 +241,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const { referrerPatientId, invitedPatientName, rewardRub, note } = parsed.data;
+			const { referrerPatientId, invitedPatientName, note } = parsed.data;
 
 			const [referrer] = await tx
 				.select({ id: patients.id, fullName: patients.fullName })
@@ -280,10 +270,8 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				.for("update");
 
 			if (!refCodeRecord) {
-				const sanitizedPrefix = referrer.fullName.trim().split(/\s+/)[0]?.slice(0, 4).toUpperCase() || "PATI";
-				const randSuffix = crypto.randomBytes(3).toString("hex").toUpperCase();
-				const code = `DENTE-${sanitizedPrefix}-${randSuffix}`;
-				const token = Buffer.from(`${referrerPatientId}-${crypto.randomUUID()}`).toString("base64url");
+				const code = generateReferralCode(referrer.fullName);
+				const token = crypto.randomBytes(32).toString("base64url");
 				[refCodeRecord] = await tx
 					.insert(patientReferralCodes)
 					.values({
@@ -305,169 +293,8 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				success: true,
 				referralCode,
 				invitedPatientName,
-				rewardRub,
 				note: note || undefined,
 				message: `Рекомендация для «${invitedPatientName}» зарегистрирована с кодом ${referralCode}`,
-			});
-		},
-	});
-
-	/**
-	 * POST /api/loyalty/referrals/credit
-	 * Начисление реферального бонуса по подтвержденному кассовому платежу.
-	 */
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/loyalty/referrals/credit",
-		permission: referralWritePermission,
-		authOptions: referralAuthOptions,
-		idempotency: "optional_header",
-		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
-			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
-				return;
-			}
-			const parsed = creditReferralSchema.safeParse(request.body);
-			if (!parsed.success) {
-				return reply.status(400).send({
-					message: "Некорректные параметры начисления",
-					errors: parsed.error.format(),
-				});
-			}
-
-			const { referrerPatientId, refereePatientId, paymentId } = parsed.data;
-
-			// [S52-P1] Размер бонуса читается ТОЛЬКО из активной кампании в БД —
-			// клиентский rewardRub из тела запроса больше не принимается
-			// (иначе клиент контролирует сумму начисления).
-
-			const [campaign] = await tx
-				.select()
-				.from(referralCampaigns)
-				.where(
-					and(
-						eq(referralCampaigns.organizationId, orgId),
-						eq(referralCampaigns.isActive, true),
-					),
-				)
-				.orderBy(asc(referralCampaigns.id))
-				.limit(1)
-				.for("update");
-			if (!campaign) {
-				return reply.status(404).send({
-					message: "Активная реферальная кампания не найдена — начисление бонуса невозможно.",
-				});
-			}
-			const rewardRub = Number(campaign.referrerTier1Points);
-
-			// [LOY-07] Verify payment reality in database
-			const [verifiedPayment] = await tx
-				.select()
-				.from(payments)
-				.where(
-					and(
-						eq(payments.id, paymentId),
-						eq(payments.organizationId, orgId),
-						eq(payments.status, "paid"),
-					),
-				)
-				.orderBy(asc(payments.id))
-				.limit(1)
-				.for("update");
-
-			if (!verifiedPayment) {
-				return reply.status(404).send({
-					message: "Оплаченный платеж не найден в базе данных клиники",
-				});
-			}
-
-			// [LOY-08] Replay bonus exploit defense: reject if already credited for this payment
-			const [alreadyCredited] = await tx
-				.select({ id: bonusTransactions.id })
-				.from(bonusTransactions)
-				.where(
-					and(
-						eq(bonusTransactions.organizationId, orgId),
-						eq(bonusTransactions.relatedPaymentId, paymentId),
-						eq(bonusTransactions.type, "accrual_referral"),
-					),
-				)
-				.orderBy(asc(bonusTransactions.id))
-				.limit(1)
-				.for("update");
-
-			if (alreadyCredited) {
-				return reply.status(409).send({
-					message: "Бонусы по этому чеку уже начислены",
-				});
-			}
-
-			const accrualRes = await executeBonusAccrual(
-				{
-					orgId,
-					patientId: referrerPatientId,
-					amountPoints: rewardRub,
-					description: `Бонус за рекомендацию по чеку №${verifiedPayment.fiscalReceiptNumber || verifiedPayment.id.slice(0, 8)}`,
-					txType: "accrual_referral",
-					expiresInDays: 365,
-					relatedPaymentId: paymentId,
-					clientMutationId: idempotencyKey,
-				},
-				tx,
-			);
-
-			if ("notFound" in accrualRes) {
-				return reply.status(404).send({ message: "Реферер не найден" });
-			}
-			if ("duplicate" in accrualRes) {
-				return reply.status(409).send({
-					message: "Бонусы по этому чеку уже начислены",
-				});
-			}
-
-			// DEF-21-02: Synchronize status in patient_referrals so UI instantly shows rewarded status
-			const targetRefereeId = refereePatientId || verifiedPayment.patientId;
-			const [refRecord] = await tx
-				.select()
-				.from(patientReferrals)
-				.where(
-					and(
-						eq(patientReferrals.organizationId, orgId),
-						eq(patientReferrals.referrerPatientId, referrerPatientId),
-						targetRefereeId ? eq(patientReferrals.refereePatientId, targetRefereeId) : undefined,
-					),
-				)
-				.orderBy(asc(patientReferrals.id))
-				.limit(1)
-				.for("update");
-
-			if (refRecord) {
-				const qualifyingKop = verifiedPayment.amountKopecks;
-				await tx
-					.update(patientReferrals)
-					.set({
-						status: "rewarded",
-						qualifyingPaymentId: verifiedPayment.id,
-						qualifyingAmountKopecks: qualifyingKop,
-						rewardedAt: new Date(),
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(patientReferrals.id, refRecord.id),
-							eq(patientReferrals.organizationId, orgId),
-						),
-					);
-			}
-
-			if (idempotencyKey) {
-				reply.header("idempotency-key", idempotencyKey);
-			}
-
-			return reply.status(200).send({
-				success: true,
-				creditedRub: rewardRub,
-				paymentId: verifiedPayment.id,
-				message: `Начислено ${rewardRub} ₽ бонусов за подтвержденную оплату рекомендателя`,
 			});
 		},
 	});

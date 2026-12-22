@@ -77,20 +77,8 @@ export function usePsoRegisterLogic(appLogic?: SanpinAppLogicContext | null) {
 	const fetchLogs = async () => {
 		try {
 			setLoading(true);
-			let res: Response | null = null;
-			try {
-				res = await fetch("/api/sanpin/sterilization/pso-tests", { headers: getDenteAuthHeaders() });
-			} catch (err) {
-				clientLogger.warn("[usePsoRegisterLogic] Primary PSO tests fetch error", { error: String(err) });
-			}
-			if (!res || !res.ok) {
-				try {
-					res = await fetch("/api/registers/pso", { headers: getDenteAuthHeaders() });
-				} catch (err) {
-					clientLogger.warn("[usePsoRegisterLogic] Fallback PSO tests fetch error", { error: String(err) });
-				}
-			}
-			if (res && res.ok) {
+			const res = await fetch("/api/registers/pso", { headers: getDenteAuthHeaders() });
+			if (res.ok) {
 				const data = unwrapApiEnvelope(await res.json());
 				const rows = Array.isArray(data)
 					? data.filter((item): item is PsoCleaningLog => isPlainRecord(item))
@@ -132,26 +120,13 @@ export function usePsoRegisterLogic(appLogic?: SanpinAppLogicContext | null) {
 			};
 
 			const idempotencyKey = crypto.randomUUID();
-			let res: Response | null = null;
-			try {
-				res = await fetch("/api/sanpin/sterilization/pso/quick-norm", {
-					method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }), body: JSON.stringify(payload),
-				});
-			} catch (err) {
-				clientLogger.warn("[usePsoRegisterLogic] Primary PSO quick-norm error", { error: String(err) });
-			}
+			const res = await fetch("/api/registers/pso/quick-norm", {
+				method: "POST",
+				headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }),
+				body: JSON.stringify(payload),
+			});
 
-			if (!res || !res.ok) {
-				try {
-					res = await fetch("/api/registers/pso/quick-norm", {
-						method: "POST", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": idempotencyKey }), body: JSON.stringify(payload),
-					});
-				} catch (err) {
-					clientLogger.warn("[usePsoRegisterLogic] Fallback PSO quick-norm error", { error: String(err) });
-				}
-			}
-
-			if (res && res.ok) {
+			if (res.ok) {
 				showToast("Контроль очистки зафиксирован: азопирам и фенолфталеин отрицательно (100% норма)!", "success");
 				await fetchLogs();
 			} else if (isDemoShowcaseMode()) {
@@ -186,7 +161,7 @@ export function usePsoRegisterLogic(appLogic?: SanpinAppLogicContext | null) {
 
 	const handleStampVerification = (logId: string) => {
 		setStampedRows((prev) => ({ ...prev, [logId]: true }));
-		showToast("Электронный штамп ответственного успешно применен", "success");
+		showToast("Электронный штамп ответственного применен", "success");
 	};
 
 	return {

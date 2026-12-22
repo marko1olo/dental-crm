@@ -12,7 +12,7 @@ import {
 	validateGiftCertificateSerial,
 	redeemGiftCertificate,
 	debitFamilySharedBalance,
-	formatKopecksToRubles,
+	formatKopecksHumanRu,
 	type Fiscal54FzSplitResult,
 	type LoyaltyLedgerEntry,
 	type FamilyMember,
@@ -194,7 +194,7 @@ export async function actionApplyPoints(params: {
 			const raw = await readLoyaltyResponseJson(res);
 			const data = unwrapLoyaltyDataRecord(raw);
 			if (typeof data.activePoints === "number") setPointsBalance(data.activePoints);
-			showToast(`Успешно списано ${redemption.actualRedeemedPointsRub} бонусов. К оплате: ${formatKopecksToRubles(redemption.remainingPayableKop)}`, "success");
+			showToast(`Списали ${redemption.actualRedeemedPointsRub} бонусов. К оплате: ${formatKopecksHumanRu(redemption.remainingPayableKop)}`, "success");
 			if (onRedeemSuccess) onRedeemSuccess(redemption.actualRedeemedPointsRub, redemption.fiscal54FzSplit);
 		} catch (err) {
 			clientLogger.error("[LoyaltyStudioActions] Redeem call failed", err, { module: "loyaltyStudioActions" });
@@ -221,11 +221,12 @@ export async function actionAccruePoints(params: {
 		accrueInputRub, setPointsBalance, setLedger, setAccrueInputRub, setIsAccrueOpen,
 	} = params;
 
-	const amount = Math.max(0, Number(accrueInputRub) || 500);
-	if (amount <= 0) {
+	const parsedAmount = Number(accrueInputRub.trim());
+	if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
 		showToast("Укажите сумму бонусов для начисления", "warning");
 		return;
 	}
+	const amount = parsedAmount;
 	const prevPointsBalance = pointsBalance;
 	const newBal = pointsBalance + amount;
 	setPointsBalance(newBal);
@@ -326,7 +327,7 @@ export async function actionRedeemCertificate(params: {
 		const data = unwrapLoyaltyDataRecord(raw);
 		const redeemedAmountRub = Number(data.redeemedAmountRub ?? 0);
 		const newBalanceRub = Number(data.newBalanceRub ?? 0);
-		showToast(`Сертификат успешно зачтён на сумму ${redeemedAmountRub} ₽!`, "success");
+		showToast(`Сертификат зачтён на сумму ${redeemedAmountRub} ₽!`, "success");
 		setCertFeedback(`Зачтено ${redeemedAmountRub} ₽. Новый остаток: ${newBalanceRub} ₽`);
 		setVerifiedCertificate(null);
 		setCertSerial("");
@@ -403,11 +404,13 @@ export async function actionIssueCertificate(params: {
 		}
 		const raw = await readLoyaltyResponseJson(res);
 		const data = unwrapLoyaltyDataRecord(raw);
-		const certificate = data.certificate as { serialNumber?: string } | undefined;
-		const serial = certificate?.serialNumber || "—";
+		const certRecord = toLoyaltyRecord(data.certificate);
+		const serial = typeof certRecord.serialNumber === "string" && certRecord.serialNumber.trim().length > 0
+			? certRecord.serialNumber.trim()
+			: "—";
 		setCertSerial(serial);
-		setCertFeedback(`Оформлен сертификат ${serial} на сумму ${formatKopecksToRubles(nominalKopecks)}`);
-		showToast(`Сертификат на ${formatKopecksToRubles(nominalKopecks)} успешно оформлен! Номер: ${serial}`, "success");
+		setCertFeedback(`Оформлен сертификат ${serial} на сумму ${formatKopecksHumanRu(nominalKopecks)}`);
+		showToast(`Сертификат на ${formatKopecksHumanRu(nominalKopecks)} оформлен. Номер: ${serial}`, "success");
 		setLedger((prev) => [
 			{
 				id: `cert-${Date.now().toString().slice(-4)}`,
@@ -422,7 +425,7 @@ export async function actionIssueCertificate(params: {
 				balanceAfterRub: pointsBalance,
 				paymentMethodRu: "Касса клиники",
 				staffNameRu: "Администратор",
-				noteRu: `Оформлен сертификат ${serial} (${formatKopecksToRubles(nominalKopecks)})`,
+				noteRu: `Оформлен сертификат ${serial} (${formatKopecksHumanRu(nominalKopecks)})`,
 			},
 			...prev,
 		]);
@@ -452,23 +455,29 @@ export async function actionVerifyCertificate(params: {
 	try {
 		const res = await postLoyaltyJson("/api/loyalty/certificates/validate", { serialNumber: serial });
 		if (res.ok) {
-			const raw = await res.json();
-			const certData = raw?.data ?? raw;
-			if (certData.certificate) {
-				const cert = certData.certificate;
-				if (cert.status === "depleted") {
+			const raw = await readLoyaltyResponseJson(res);
+			const certData = unwrapLoyaltyDataRecord(raw);
+			const cert = toLoyaltyRecord(certData.certificate);
+			const certId = typeof cert.id === "string" ? cert.id : "";
+			const certSerialValue = typeof cert.serialNumber === "string" ? cert.serialNumber : serial;
+			const certStatus =
+				cert.status === "depleted" || cert.status === "cancelled" || cert.status === "expired" || cert.status === "active"
+					? cert.status
+					: null;
+			if (certId && certStatus) {
+				if (certStatus === "depleted") {
 					setCertFeedback("Баланс сертификата полностью исчерпан");
 					showToast("Баланс сертификата исчерпан", "warning");
 					setVerifiedCertificate(null);
 					return;
 				}
-				if (cert.status === "cancelled") {
+				if (certStatus === "cancelled") {
 					setCertFeedback("Сертификат аннулирован администрацией клиники");
 					showToast("Сертификат аннулирован", "warning");
 					setVerifiedCertificate(null);
 					return;
 				}
-				if (cert.status === "expired") {
+				if (certStatus === "expired") {
 					setCertFeedback("Срок действия сертификата истек");
 					showToast("Срок действия сертификата истек", "warning");
 					setVerifiedCertificate(null);
@@ -477,23 +486,47 @@ export async function actionVerifyCertificate(params: {
 				const storeState = useAppStore.getState();
 				const clinicTimezone =
 					storeState.clinicProfileDraft?.timezone ?? storeState.dashboard?.clinicSettings?.profile?.timezone;
-				const redeemRes = redeemGiftCertificate(cert, currentInvoiceAmountKop, undefined, clinicTimezone);
+				const nominalRubVal = Number(cert.nominalRub ?? 0);
+				const currentBalanceRubVal = Number(cert.currentBalanceRub ?? 0);
+				const nomKop = typeof cert.nominalKop === "number" && Number.isFinite(cert.nominalKop)
+					? cert.nominalKop
+					: rublesToKopecks(Number.isFinite(nominalRubVal) ? nominalRubVal : 0);
+				const balKop = typeof cert.currentBalanceKop === "number" && Number.isFinite(cert.currentBalanceKop)
+					? cert.currentBalanceKop
+					: rublesToKopecks(Number.isFinite(currentBalanceRubVal) ? currentBalanceRubVal : 0);
+				const issuedAtIso = typeof cert.issuedAtIso === "string" ? cert.issuedAtIso : "";
+				const expiresAtIso = typeof cert.expiresAtIso === "string" ? cert.expiresAtIso : "";
+				const redeemRes = redeemGiftCertificate(
+					{
+						id: certId,
+						serialNumber: certSerialValue,
+						nominalKop: nomKop,
+						nominalRub: Number.isFinite(nominalRubVal) ? nominalRubVal : 0,
+						initialBalanceKop: nomKop,
+						currentBalanceKop: balKop,
+						currentBalanceRub: Number.isFinite(currentBalanceRubVal) ? currentBalanceRubVal : 0,
+						status: certStatus,
+						issuedAtIso,
+						expiresAtIso,
+					},
+					currentInvoiceAmountKop,
+					undefined,
+					clinicTimezone,
+				);
 				const coveredMsg =
 					redeemRes.coveredInvoiceAmountKop > 0
-						? `, к зачёту: ${formatKopecksToRubles(redeemRes.coveredInvoiceAmountKop)}`
+						? `, к зачёту: ${formatKopecksHumanRu(redeemRes.coveredInvoiceAmountKop)}`
 						: "";
-				const nomKop = cert.nominalKop || rublesToKopecks(cert.nominalRub || 0);
-				const balKop = cert.currentBalanceKop || rublesToKopecks(cert.currentBalanceRub || 0);
 				setCertFeedback(
-					`Сертификат подтвержден! Номинал: ${formatKopecksToRubles(nomKop)}, баланс: ${formatKopecksToRubles(balKop)}${coveredMsg}`,
+					`Сертификат подтвержден. Номинал: ${formatKopecksHumanRu(nomKop)}, баланс: ${formatKopecksHumanRu(balKop)}${coveredMsg}`,
 				);
 				setVerifiedCertificate({
-					id: cert.id,
-					serialNumber: cert.serialNumber,
-					nominalRub: Number(cert.nominalRub || 0),
-					currentBalanceRub: Number(cert.currentBalanceRub || 0),
-					currentBalanceKop: Number(balKop),
-					status: cert.status,
+					id: certId,
+					serialNumber: certSerialValue,
+					nominalRub: Number.isFinite(nominalRubVal) ? nominalRubVal : 0,
+					currentBalanceRub: Number.isFinite(currentBalanceRubVal) ? currentBalanceRubVal : 0,
+					currentBalanceKop: balKop,
+					status: certStatus,
 				});
 				showToast("Сертификат подтвержден через базу клиники", "success");
 				return;

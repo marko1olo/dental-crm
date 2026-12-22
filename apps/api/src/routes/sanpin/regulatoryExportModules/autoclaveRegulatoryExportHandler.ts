@@ -4,6 +4,7 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
@@ -20,7 +21,7 @@ export async function handleGetRegulatoryExport({
 	tx: TenantDb;
 	organizationId: string;
 }) {
-	const tz = (await clinicTimeZone(organizationId, tx)) || "UTC";
+	const tz = (await clinicTimeZone(organizationId, tx)) || DEFAULT_CLINIC_TIMEZONE;
 	const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 
 	const autoclaveLogs = await tx

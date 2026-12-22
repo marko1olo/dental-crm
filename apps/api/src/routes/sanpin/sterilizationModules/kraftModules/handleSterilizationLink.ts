@@ -1,4 +1,4 @@
-import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../../db/rls.js";
 import { sterilizationLogs, visitDiaries } from "../../../../db/schema.js";

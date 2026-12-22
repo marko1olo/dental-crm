@@ -9,7 +9,6 @@ import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
-	addFamilyMemberApi,
 	createFamilyGroupApi,
 } from "../../services/patientsApi";
 import { showToast } from "../GlobalToast";
@@ -48,26 +47,7 @@ export interface UseLoyaltyStudioStateParams {
 	readonly onRedeemSuccess?: ((redeemedPointsRub: number, fiscalSplit: Fiscal54FzSplitResult) => void) | undefined;
 }
 
-interface ApiFamilyMemberResponse {
-	readonly id?: string | undefined;
-	readonly patientId?: string | undefined;
-	readonly fullName?: string | undefined;
-	readonly name?: string | undefined;
-	readonly roleRu?: string | undefined;
-	readonly relation?: string | undefined;
-	readonly balancePoints?: number | undefined;
-	readonly individualPointsBalance?: number | undefined;
-	readonly lifetimeSpentKop?: number | undefined;
-}
-
-interface ApiBonusTransactionResponse {
-	readonly id?: string | undefined;
-	readonly createdAt?: string | Date | undefined;
-	readonly type?: string | undefined;
-	readonly amountPoints?: number | string | undefined;
-	readonly balanceAfterPoints?: number | string | undefined;
-	readonly description?: string | undefined;
-}
+interface UnusedMarkerRemoved {}
 
 export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	const {
@@ -95,6 +75,25 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	const [certSerial, setCertSerial] = useState<string>(""), [certFeedback, setCertFeedback] = useState<string | null>(null);
 	const [verifiedCertificate, setVerifiedCertificate] = useState<VerifiedCertState | null>(null);
 	const [refFriendName, setRefFriendName] = useState<string>(""), [refFriendPhone, setRefFriendPhone] = useState<string>("");
+	const [referralInviteUrl, setReferralInviteUrl] = useState<string>("");
+	const [referralShareCode, setReferralShareCode] = useState<string>("");
+	const [referralsList, setReferralsList] = useState<readonly {
+		readonly id: string;
+		readonly invitedPatientName: string;
+		readonly status: string;
+		readonly rewardRub: number;
+		readonly isRewardCredited: boolean;
+		readonly note: string;
+		readonly createdAt: string;
+	}[]>([]);
+	const [issuedCertificates, setIssuedCertificates] = useState<readonly {
+		readonly id: string;
+		readonly serialNumber: string;
+		readonly currentBalanceKop: number;
+		readonly status: string;
+	}[]>([]);
+	const [loyaltyLoadError, setLoyaltyLoadError] = useState<string | null>(null);
+	const [loyaltyReloadTick, setLoyaltyReloadTick] = useState<number>(0);
 	const [accrueInputRub, setAccrueInputRub] = useState<string>(""), [isAccrueOpen, setIsAccrueOpen] = useState<boolean>(false);
 	const [ledger, setLedger] = useState<readonly LoyaltyLedgerEntry[]>([]);
 
@@ -123,6 +122,11 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 		setVerifiedCertificate(null);
 		setRefFriendName("");
 		setRefFriendPhone("");
+		setReferralInviteUrl("");
+		setReferralShareCode("");
+		setReferralsList([]);
+		setIssuedCertificates([]);
+		setLoyaltyLoadError(null);
 		setAccrueInputRub("");
 		setIsAccrueOpen(false);
 		setLedger([]);
@@ -134,60 +138,184 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 		const currentPatientId: string = patientId;
 		let isCancelled = false;
 		async function fetchLiveLoyaltyAndFamily() {
+			if (!isCancelled) setLoyaltyLoadError(null);
+			const errors: string[] = [];
 			try {
 				const headers = denteClinicalReadHeaders();
 				const balRes = await fetch(`/api/loyalty/balance/${encodeURIComponent(currentPatientId)}`, { headers });
 				if (balRes.ok) {
-					const rawBal = await balRes.json();
-					const data = rawBal?.data ?? rawBal;
+					const rawBal = await readLoyaltyResponseJson(balRes);
+					const data = unwrapLoyaltyDataRecord(rawBal);
 					if (!isCancelled) {
 						if (typeof data.activePoints === "number") setPointsBalance(data.activePoints);
 						if (typeof data.nearestExpiringPoints === "number") setNearestExpiringPoints(data.nearestExpiringPoints);
-						if (data.nearestExpirationDate) setNearestExpirationDate(data.nearestExpirationDate);
+						if (typeof data.nearestExpirationDate === "string") setNearestExpirationDate(data.nearestExpirationDate);
 						if (typeof data.daysUntilNearestExpiration === "number") setDaysUntilExpiration(data.daysUntilNearestExpiration);
 						if (typeof data.lifetimeExpiredPoints === "number") setLifetimeExpiredPoints(data.lifetimeExpiredPoints);
 					}
+				} else if (!isCancelled) {
+					errors.push("баланс бонусов");
 				}
 				const famRes = await fetch(`/api/loyalty/family/${encodeURIComponent(currentPatientId)}`, { headers });
 				if (famRes.ok) {
-					const rawFam = await famRes.json();
-					const famData = rawFam?.data ?? rawFam;
-					if (!isCancelled && famData?.hasFamilyGroup && famData?.members?.length > 0) {
+					const rawFam = await readLoyaltyResponseJson(famRes);
+					const famData = unwrapLoyaltyDataRecord(rawFam);
+					const membersRaw = Array.isArray(famData.members) ? famData.members : [];
+					if (!isCancelled && famData.hasFamilyGroup === true && membersRaw.length > 0) {
 						setHasFamilyGroup(true);
-						if (famData.familyName) setFamilyName(famData.familyName);
-						else if (famData.name) setFamilyName(famData.name);
-						if (famData.familyGroupId) setFamilyGroupId(famData.familyGroupId);
-						else if (famData.id) setFamilyGroupId(famData.id);
-						setFamilyMembers(famData.members.map((m: ApiFamilyMemberResponse) => ({
-							patientId: m.patientId || m.id || "", fullName: m.fullName || m.name || "Член семьи", roleRu: m.roleRu || m.relation || "Член семьи",
-							individualPointsBalance: Number(m.individualPointsBalance ?? m.balancePoints ?? 0), lifetimeSpentKop: Number(m.lifetimeSpentKop ?? 0), isBonusSpendingAllowed: true,
-						})));
+						if (typeof famData.familyName === "string") setFamilyName(famData.familyName);
+						else if (typeof famData.name === "string") setFamilyName(famData.name);
+						if (typeof famData.familyGroupId === "string") setFamilyGroupId(famData.familyGroupId);
+						else if (typeof famData.id === "string") setFamilyGroupId(famData.id);
+						setFamilyMembers(membersRaw.map((rawMember) => {
+							const m = toLoyaltyRecord(rawMember);
+							const pid = typeof m.patientId === "string" ? m.patientId : typeof m.id === "string" ? m.id : "";
+							const fullName = typeof m.fullName === "string" ? m.fullName : typeof m.name === "string" ? m.name : "Член семьи";
+							const roleRu = typeof m.roleRu === "string" ? m.roleRu : typeof m.relation === "string" ? m.relation : "Член семьи";
+							const pts = Number(m.individualPointsBalance ?? m.balancePoints ?? 0);
+							const spent = Number(m.lifetimeSpentKop ?? 0);
+							return {
+								patientId: pid,
+								fullName,
+								roleRu,
+								individualPointsBalance: Number.isFinite(pts) ? pts : 0,
+								lifetimeSpentKop: Number.isFinite(spent) ? spent : 0,
+								isBonusSpendingAllowed: true,
+							};
+						}));
 					} else if (!isCancelled) { setHasFamilyGroup(false); setFamilyMembers([]); setFamilyName(""); setFamilyGroupId(null); }
-				} else if (!isCancelled) { setHasFamilyGroup(false); setFamilyMembers([]); setFamilyName(""); setFamilyGroupId(null); }
+				} else if (!isCancelled) {
+					setHasFamilyGroup(false);
+					setFamilyMembers([]);
+					setFamilyName("");
+					setFamilyGroupId(null);
+					errors.push("семейный счёт");
+				}
 				const txRes = await fetch(`/api/loyalty/transactions/${encodeURIComponent(currentPatientId)}`, { headers });
 				if (txRes.ok) {
-					const rawTx = await txRes.json();
-					const data = rawTx?.data ?? rawTx;
+					const rawTx = await readLoyaltyResponseJson(txRes);
+					const data = unwrapLoyaltyDataRecord(rawTx);
 					if (!isCancelled && Array.isArray(data.transactions)) {
-						setLedger(data.transactions.map((t: ApiBonusTransactionResponse) => ({
-							id: t.id || `tx-${Date.now()}`, timestampIso: t.createdAt ? new Date(t.createdAt).toLocaleString("ru-RU") : new Date().toLocaleString("ru-RU"),
-							patientId: currentPatientId, patientName, medicalCardNumber, operationType: t.type === "expired" ? "expired" : t.type?.includes("accrual") ? "accrual" : "redemption",
-							operationTypeRu: t.type === "expired" ? "Сгорание по сроку" : t.type?.includes("accrual") ? "Начисление бонусов" : "Списание бонусов",
-							invoiceAmountKop: 0, pointsDeltaRub: Number(t.amountPoints) || 0, balanceAfterRub: Number(t.balanceAfterPoints) || 0,
-							paymentMethodRu: "Бонусный счет", staffNameRu: "Система лояльности", noteRu: t.description || "Операция с баллами",
-						})));
+						setLedger(data.transactions.map((rawItem) => {
+							const t = toLoyaltyRecord(rawItem);
+							const txType = typeof t.type === "string" ? t.type : "";
+							const createdAtVal = typeof t.createdAt === "string" ? t.createdAt : "";
+							return {
+								id: typeof t.id === "string" ? t.id : `tx-${Date.now()}`,
+								timestampIso: createdAtVal ? new Date(createdAtVal).toLocaleString("ru-RU") : "",
+								patientId: currentPatientId,
+								patientName,
+								medicalCardNumber,
+								operationType: txType === "expired" ? "expired" : txType.includes("accrual") ? "accrual" : "redemption",
+								operationTypeRu: txType === "expired" ? "Сгорание по сроку" : txType.includes("accrual") ? "Начисление бонусов" : "Списание бонусов",
+								invoiceAmountKop: 0,
+								pointsDeltaRub: Number(t.amountPoints) || 0,
+								balanceAfterRub: Number(t.balanceAfterPoints) || 0,
+								paymentMethodRu: "Бонусный счет",
+								staffNameRu: "Система лояльности",
+								noteRu: typeof t.description === "string" ? t.description : "Операция с баллами",
+							};
+						}));
 					}
 				} else if (!isCancelled) {
 					setLedger([]);
+					errors.push("историю операций");
+				}
+
+				const [refCodeRes, refListRes, certsRes] = await Promise.all([
+					fetch(`/api/referrals/my-code/${encodeURIComponent(currentPatientId)}`, { headers }),
+					fetch(`/api/loyalty/referrals/${encodeURIComponent(currentPatientId)}`, { headers }),
+					fetch("/api/loyalty/certificates/list", { headers }),
+				]);
+				if (refCodeRes.ok) {
+					const rawCode = await readLoyaltyResponseJson(refCodeRes);
+					const codeData = unwrapLoyaltyDataRecord(rawCode);
+					if (!isCancelled) {
+						setReferralInviteUrl(typeof codeData.inviteUrl === "string" ? codeData.inviteUrl : "");
+						setReferralShareCode(typeof codeData.referralCode === "string" ? codeData.referralCode : "");
+					}
+				} else if (!isCancelled) {
+					setReferralInviteUrl("");
+					setReferralShareCode("");
+					errors.push("реферальную ссылку");
+				}
+				if (refListRes.ok) {
+					const rawRefList = await readLoyaltyResponseJson(refListRes);
+					const refListData = unwrapLoyaltyDataRecord(rawRefList);
+					const items = Array.isArray(refListData.referrals) ? refListData.referrals : [];
+					if (!isCancelled) {
+						setReferralsList(items.map((item) => {
+							const r = toLoyaltyRecord(item);
+							return {
+								id: typeof r.id === "string" ? r.id : "",
+								invitedPatientName: typeof r.invitedPatientName === "string" ? r.invitedPatientName : "Приглашённый пациент",
+								status: typeof r.status === "string" ? r.status : "pending",
+								rewardRub: Number(r.rewardRub ?? 0) || 0,
+								isRewardCredited: r.isRewardCredited === true,
+								note: typeof r.note === "string" ? r.note : "",
+								createdAt: typeof r.createdAt === "string" ? r.createdAt : "",
+							};
+						}).filter((r) => r.id.length > 0));
+					}
+				} else if (!isCancelled) {
+					setReferralsList([]);
+					errors.push("список рекомендаций");
+				}
+				if (certsRes.ok) {
+					const rawCerts = await readLoyaltyResponseJson(certsRes);
+					const certsData = unwrapLoyaltyDataRecord(rawCerts);
+					const certItems = Array.isArray(certsData.certificates) ? certsData.certificates : [];
+					if (!isCancelled) {
+						setIssuedCertificates(
+							certItems
+								.map((item) => {
+									const c = toLoyaltyRecord(item);
+									const rawBal = c.currentBalanceKop;
+									const parsedBal =
+										typeof rawBal === "number" && Number.isFinite(rawBal) && Number.isInteger(rawBal)
+											? rawBal
+											: typeof rawBal === "string" && /^-?\d+$/.test(rawBal.trim())
+												? Number.parseInt(rawBal.trim(), 10)
+												: null;
+									if (parsedBal === null || !Number.isSafeInteger(parsedBal)) {
+										return null;
+									}
+									const id = typeof c.id === "string" ? c.id : "";
+									const serialNumber = typeof c.serialNumber === "string" ? c.serialNumber : "";
+									if (!id || !serialNumber) {
+										return null;
+									}
+									return {
+										id,
+										serialNumber,
+										currentBalanceKop: parsedBal,
+										status: typeof c.status === "string" ? c.status : "active",
+									};
+								})
+								.filter((row): row is { id: string; serialNumber: string; currentBalanceKop: number; status: string } => row !== null),
+						);
+					}
+				} else if (!isCancelled) {
+					setIssuedCertificates([]);
+					errors.push("список сертификатов");
+				}
+
+				if (!isCancelled && errors.length > 0) {
+					const msg = `Не удалось загрузить: ${errors.join(", ")}. Повторите попытку.`;
+					setLoyaltyLoadError(msg);
+					showToast(msg, "warning");
 				}
 			} catch (err) {
 				clientLogger.error("[LoyaltyStudioModal] Live loyalty fetch error", err, { module: "useLoyaltyStudioState" });
+				if (!isCancelled) {
+					setLoyaltyLoadError("Не удалось загрузить данные программы лояльности. Проверьте соединение и повторите попытку.");
+				}
 				showToast("Не удалось загрузить данные программы лояльности", "warning");
 			}
 		}
 		void fetchLiveLoyaltyAndFamily();
 		return () => { isCancelled = true; };
-	}, [isOpen, patientId, patientName, medicalCardNumber]);
+	}, [isOpen, patientId, patientName, medicalCardNumber, loyaltyReloadTick]);
 
 	// 2. Progression & Family calculations
 	const progression = useMemo(() => calculateTierProgression(lifetimeSpentKop), [lifetimeSpentKop]);
@@ -200,10 +328,8 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 		requestedPointsRub, tierId: progression.currentTier.id, isDoctorOverride,
 	}), [currentInvoiceAmountKop, activeEffectiveBalanceRub, requestedPointsRub, progression.currentTier.id, isDoctorOverride]);
 
-	const patientReferralLink = useMemo(() => {
-		const origin = typeof window !== "undefined" ? window.location.origin : "https://dente.pro";
-		return `${origin}/invite?ref=${encodeURIComponent(patientId || "")}`;
-	}, [patientId]);
+	const patientReferralLink = referralInviteUrl;
+	const retryLoadLoyalty = () => setLoyaltyReloadTick((prev) => prev + 1);
 
 	// 3. Handlers
 	const handleApplyPoints = () => actionApplyPoints({
@@ -242,63 +368,40 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 		const input = relativePatientIdInput.trim();
 		if (!input) { showToast("Укажите идентификатор или телефон родственника", "warning"); return; }
 		if (input === patientId) { showToast("Нельзя привязать пациента к самому себе", "warning"); return; }
-		const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input);
-		const targetGroupId = familyGroupId && !familyGroupId.startsWith("fam-") ? familyGroupId : null;
 
 		try {
-			if (isUuid && targetGroupId) {
-				await addFamilyMemberApi(targetGroupId, {
-					patientId: input,
-					canSpendFamilyWallet: true,
-				});
-				setFamilyMembers((prev) => [
-					...prev,
-					{
-						patientId: input,
-						fullName: `Член семьи (${input.slice(0, 8)})`,
-						roleRu: relativeRoleInput,
-						individualPointsBalance: 0,
-						lifetimeSpentKop: 0,
-						isBonusSpendingAllowed: true,
-					},
-				]);
-				setRelativePatientIdInput("");
-				setIsCreateFamilyOpen(false);
-				showToast("Родственник успешно привязан к семейному счету", "success");
-			} else {
-				const res = await postLoyaltyJson("/api/loyalty/family/link", {
-					primaryPatientId: patientId,
-					relativePatientId: input,
-					relationRole: relativeRoleInput,
-				});
-				if (!res.ok) {
-					const err = await readLoyaltyResponseJson(res);
-					showToast(extractLoyaltyErrorMessage(err, "Пациент не найден в картотеке клиники"), "warning");
-					return;
-				}
-				const raw = await readLoyaltyResponseJson(res);
-				const data = unwrapLoyaltyDataRecord(raw);
-				const relRaw = toLoyaltyRecord(data.relative);
-				const relId = typeof relRaw.id === "string" ? relRaw.id : undefined;
-				const relFullName = typeof relRaw.fullName === "string" ? relRaw.fullName : undefined;
-				const relPoints = Number(relRaw.individualPointsBalance || 0);
-				if (typeof data.familyGroupId === "string") setFamilyGroupId(data.familyGroupId);
-				setHasFamilyGroup(true);
-				setFamilyMembers((prev) => [
-					...prev,
-					{
-						patientId: relId || input,
-						fullName: relFullName || `Родственник (${input})`,
-						roleRu: relativeRoleInput,
-						individualPointsBalance: Number.isFinite(relPoints) ? relPoints : 0,
-						lifetimeSpentKop: 0,
-						isBonusSpendingAllowed: true,
-					},
-				]);
-				setRelativePatientIdInput("");
-				setIsCreateFamilyOpen(false);
-				showToast(typeof data.message === "string" ? data.message : "Родственник успешно привязан к семейному счету", "success");
+			const res = await postLoyaltyJson("/api/loyalty/family/link", {
+				primaryPatientId: patientId,
+				relativePatientId: input,
+				relationRole: relativeRoleInput,
+			});
+			if (!res.ok) {
+				const err = await readLoyaltyResponseJson(res);
+				showToast(extractLoyaltyErrorMessage(err, "Пациент не найден в картотеке клиники"), "warning");
+				return;
 			}
+			const raw = await readLoyaltyResponseJson(res);
+			const data = unwrapLoyaltyDataRecord(raw);
+			const relRaw = toLoyaltyRecord(data.relative);
+			const relId = typeof relRaw.id === "string" ? relRaw.id : undefined;
+			const relFullName = typeof relRaw.fullName === "string" ? relRaw.fullName : undefined;
+			const relPoints = Number(relRaw.individualPointsBalance || 0);
+			if (typeof data.familyGroupId === "string") setFamilyGroupId(data.familyGroupId);
+			setHasFamilyGroup(true);
+			setFamilyMembers((prev) => [
+				...prev,
+				{
+					patientId: relId || input,
+					fullName: relFullName || `Родственник (${input})`,
+					roleRu: relativeRoleInput,
+					individualPointsBalance: Number.isFinite(relPoints) ? relPoints : 0,
+					lifetimeSpentKop: 0,
+					isBonusSpendingAllowed: true,
+				},
+			]);
+			setRelativePatientIdInput("");
+			setIsCreateFamilyOpen(false);
+			showToast(typeof data.message === "string" ? data.message : "Родственник привязан к семейному счету", "success");
 		} catch (err) {
 			if (err instanceof HttpResponseError) {
 				showToast(err.message || "Не удалось добавить родственника в семью", "warning");
@@ -321,6 +424,10 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	});
 
 	const handleCopyReferralLink = () => {
+		if (!patientReferralLink) {
+			showToast("Реферальная ссылка ещё не загружена — нажмите «Повторить»", "warning");
+			return;
+		}
 		void copyToClinicClipboard(patientReferralLink).then((ok) => {
 			if (ok) {
 				showToast("Реферальная ссылка скопирована в буфер обмена", "success");
@@ -339,16 +446,20 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 				referrerPatientId: patientId,
 				invitedPatientName: refFriendName,
 				invitedPatientPhone: refFriendPhone || undefined,
-				rewardRub: 1000,
 			});
 			if (!res.ok) {
 				const errJson = await readLoyaltyResponseJson(res);
 				showToast(extractLoyaltyErrorMessage(errJson, "Ошибка регистрации реферального приглашения"), "error");
 				return;
 			}
-			showToast("Реферальное приглашение создано. Бонус 1 000 ₽ будет начислен после первой оплаты лечения", "success");
+			const regData = unwrapLoyaltyDataRecord(await readLoyaltyResponseJson(res));
+			if (typeof regData.referralCode === "string" && regData.referralCode.length > 0) {
+				setReferralShareCode(regData.referralCode);
+			}
+			showToast("Реферальное приглашение создано. Бонус начислим по правилам акции после первой оплаты лечения", "success");
 			setRefFriendName("");
 			setRefFriendPhone("");
+			setLoyaltyReloadTick((prev) => prev + 1);
 		} catch (err) {
 			clientLogger.error("[LoyaltyStudioModal] Referral register call failed", err, { module: "useLoyaltyStudioState" });
 			showToast("Сетевой сбой при регистрации реферального приглашения", "error");
@@ -367,7 +478,9 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 		requestedPointsRub, setRequestedPointsRub, isDoctorOverride, setIsDoctorOverride, selectedFamilyMemberId, setSelectedFamilyMemberId,
 		familyMembers, familyName, hasFamilyGroup, isCreateFamilyOpen, setIsCreateFamilyOpen, newFamilyGroupName, setNewFamilyGroupName,
 		relativePatientIdInput, setRelativePatientIdInput, relativeRoleInput, setRelativeRoleInput, certSerial, setCertSerial, certFeedback,
-		verifiedCertificate, refFriendName, setRefFriendName, refFriendPhone, setRefFriendPhone, accrueInputRub, setAccrueInputRub,
+		verifiedCertificate, refFriendName, setRefFriendName, refFriendPhone, setRefFriendPhone,
+		referralShareCode, referralsList, issuedCertificates, loyaltyLoadError, retryLoadLoyalty,
+		accrueInputRub, setAccrueInputRub,
 		isAccrueOpen, setIsAccrueOpen, ledger, progression, familyPool, activeEffectiveBalanceRub, redemption, patientReferralLink,
 		handleApplyPoints, handleAccruePoints, handleCreateFamilyGroup, handleLinkRelative, handleVerifyCertificate,
 		handleRedeemCertificate, handleIssueCertificate, handleCopyReferralLink, handleSendReferralInvite, handleDownloadCsv,

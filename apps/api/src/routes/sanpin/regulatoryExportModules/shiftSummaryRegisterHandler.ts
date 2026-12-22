@@ -4,6 +4,7 @@
  * Мандат 8b: строго <= 120 строк.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -94,7 +95,7 @@ export async function handleGetSanpinRegister({
 		};
 	}
 
-	const tz = (await clinicTimeZone(organizationId, tx)) || "UTC";
+	const tz = (await clinicTimeZone(organizationId, tx)) || DEFAULT_CLINIC_TIMEZONE;
 	const todayStr =
 		parsedQuery.data.date ??
 		new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
@@ -109,7 +110,7 @@ export async function handleGetSanpinRegister({
 
 	const bounds =
 		dayBoundsInTimeZone(todayStr, tz, req.log) ??
-		dayBoundsInTimeZone(todayStr, "UTC", req.log);
+		dayBoundsInTimeZone(todayStr, DEFAULT_CLINIC_TIMEZONE, req.log);
 	if (!bounds) {
 		reply.code(400);
 		return {

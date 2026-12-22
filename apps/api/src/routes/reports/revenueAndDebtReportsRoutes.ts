@@ -43,23 +43,23 @@ export async function registerRevenueAndDebtReportsRoutes(app: FastifyInstance) 
 		path: "/api/reports/revenue",
 		permission: executivePermission,
 		authOptions: EXECUTIVE_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report revenue",
-				async (resolved, tx) => {
+				async (resolved, scopedTx) => {
 					const report = await revenueTimeline(
 						resolved.scope,
 						resolved.query.granularity ?? "day",
-						tx,
+						scopedTx,
 					);
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },
 						...report,
 					};
 				},
-				{ executivePnl: true },
+				{ executivePnl: true, tx },
 			);
 		},
 	});
@@ -72,20 +72,20 @@ export async function registerRevenueAndDebtReportsRoutes(app: FastifyInstance) 
 		path: "/api/reports/financial-summary",
 		permission: executivePermission,
 		authOptions: EXECUTIVE_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report financial summary",
-				async (resolved, tx) => {
-					const summary = await financialExecutiveSummary(resolved.scope, tx);
+				async (resolved, scopedTx) => {
+					const summary = await financialExecutiveSummary(resolved.scope, scopedTx);
 					return {
 						success: true,
 						data: summary,
 						...summary,
 					};
 				},
-				{ executivePnl: true },
+				{ executivePnl: true, tx },
 			);
 		},
 	});
@@ -118,25 +118,25 @@ export async function registerRevenueAndDebtReportsRoutes(app: FastifyInstance) 
 		path: "/api/reports/summary",
 		permission: executivePermission,
 		authOptions: EXECUTIVE_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
+		handler: async ({ tx, request, reply }) => {
 			return withTenantReportScope(
 				request,
 				reply,
 				"report summary",
-				async (resolved, tx) => {
+				async (resolved, scopedTx) => {
 					const [revenue, doctors, chairs, funnel, flow, debts, reminders] =
 						await Promise.all([
 							revenueTimeline(
 								resolved.scope,
 								resolved.query.granularity ?? "day",
-								tx,
+								scopedTx,
 							),
-							doctorPerformance(resolved.scope, tx),
-							chairLoad(resolved.scope, undefined, tx),
-							appointmentFunnel(resolved.scope, tx),
-							patientFlow(resolved.scope, tx),
-							receivables(resolved.scope.organizationId, undefined, tx),
-							reminderEffect(resolved.scope, tx),
+							doctorPerformance(resolved.scope, scopedTx),
+							chairLoad(resolved.scope, undefined, scopedTx),
+							appointmentFunnel(resolved.scope, scopedTx),
+							patientFlow(resolved.scope, scopedTx),
+							receivables(resolved.scope.organizationId, undefined, scopedTx),
+							reminderEffect(resolved.scope, scopedTx),
 						]);
 
 					return {
@@ -162,7 +162,7 @@ export async function registerRevenueAndDebtReportsRoutes(app: FastifyInstance) 
 							flow.isEmpty,
 					};
 				},
-				{ executivePnl: true },
+				{ executivePnl: true, tx },
 			);
 		},
 	});

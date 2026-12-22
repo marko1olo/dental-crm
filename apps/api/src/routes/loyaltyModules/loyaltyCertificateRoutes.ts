@@ -12,7 +12,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
 	executeIssueGiftCertificate,
@@ -33,12 +33,6 @@ const LOYALTY_READ_PERMISSION = {
 const LOYALTY_WRITE_PERMISSION = {
 	anyOf: ["patients.write", "finance.write", "communications.write"],
 } as const;
-
-const serialParamSchema = z
-	.object({
-		serial: z.string().trim().min(1),
-	})
-	.strict();
 
 const validateCertificateBodySchema = z
 	.object({
@@ -87,49 +81,6 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 			return reply.status(201).send({
 				success: true,
 				certificate: certDto,
-			});
-		},
-	});
-
-	/**
-	 * Проверка подлинности и текущего остатка подарочного сертификата
-	 * Использует defineStreamRoute + runWriteTx из-за ленивого обновления статуса expired при проверке.
-	 */
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/loyalty/certificates/verify/:serial",
-		permission: LOYALTY_READ_PERMISSION,
-		authOptions: LOYALTY_AUTH,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			const paramsParsed = serialParamSchema.safeParse(request.params ?? {});
-			if (!paramsParsed.success) {
-				return reply.status(400).send({
-					valid: false,
-					message: "Некорректный номер сертификата",
-				});
-			}
-			const formattedSerial = paramsParsed.data.serial;
-
-			if (!validateLuhn16Certificate(formattedSerial)) {
-				return reply.status(400).send({
-					valid: false,
-					message: "Недействительный 16-значный номер сертификата (ошибка контрольной суммы Luhn)",
-				});
-			}
-
-			return runWriteTx(async (tx) => {
-				const res = await lookupGiftCertificateBySerial(orgId, formattedSerial, tx);
-				if (!res.found || !res.certificate) {
-					return reply.status(404).send({
-						valid: false,
-						message: "Сертификат с указанным номером не найден в базе данных клиники",
-					});
-				}
-
-				return reply.send({
-					valid: true,
-					certificate: res.certificate,
-				});
 			});
 		},
 	});

@@ -10,6 +10,7 @@ import {
 	validateLuhn16Certificate,
 	generateLuhn16Certificate as generateGiftCertificateSerial,
 	validateLuhn16Certificate as validateGiftCertificateSerial,
+	formatKopecksHumanRu,
 	kopecksToRubles,
 	rublesToKopecks,
 	kopecksToNumericString,
@@ -22,6 +23,7 @@ export {
 	validateLuhn16Certificate,
 	generateGiftCertificateSerial,
 	validateGiftCertificateSerial,
+	formatKopecksHumanRu,
 	kopecksToRubles,
 	rublesToKopecks,
 	kopecksToNumericString,
@@ -67,8 +69,6 @@ export function getTierDefinition(tierId: string): LoyaltyTierDefinition {
 	}
 	return LOYALTY_TIER_PRESETS.find((t) => t.id === tierId) ?? defaultTier;
 }
-
-export { formatKopecksHumanRu as formatKopecksToRubles } from "@dental/shared";
 
 export interface TierProgressionResult {
 	readonly currentTier: LoyaltyTierDefinition; readonly nextTier: LoyaltyTierDefinition | null; readonly lifetimeSpentKop: number; readonly lifetimeSpentRub: number; readonly progressPercent: number; readonly remainingToNextTierKop: number; readonly remainingToNextTierRub: number;
@@ -341,7 +341,7 @@ export function evaluatePromoCode(
 	if (!preset) return { isValid: false, code: normalizedCode, titleRu: "Промокод не найден", discountKop: 0, discountRub: 0, bonusPointsToAddRub: 0, finalPayableKop: invoiceAmountKop, messageRu: "Указанный промокод не зарегистрирован в маркетинговой системе клиники." };
 	if (invoiceAmountKop < preset.minInvoiceAmountKop) return { isValid: false, code: preset.code, titleRu: preset.titleRu, discountKop: 0, discountRub: 0, bonusPointsToAddRub: 0, finalPayableKop: invoiceAmountKop, messageRu: `Минимальная сумма чека для применения акции: ${(kopecksToRubles(preset.minInvoiceAmountKop)).toLocaleString("ru-RU")} ₽.`, promoCodePreset: preset };
 	if (!preset.applicableCategories.includes("all") && !preset.applicableCategories.some((c) => serviceCategories.includes(c))) return { isValid: false, code: preset.code, titleRu: preset.titleRu, discountKop: 0, discountRub: 0, bonusPointsToAddRub: 0, finalPayableKop: invoiceAmountKop, messageRu: `Промокод «${preset.code}» применим только к услугам категорий: ${preset.applicableCategories.join(", ")}.`, promoCodePreset: preset };
-	if (preset.excludedServiceCodes.some((ex) => serviceCodes.includes(ex))) return { isValid: false, code: preset.code, titleRu: preset.titleRu, discountKop: 0, discountRub: 0, bonusPointsToAddRub: 0, finalPayableKop: invoiceAmountKop, messageRu: "В счете присутствуют позиции, исключенные из данной маркетинговой акции.", promoCodePreset: preset };
+	if (preset.excludedServiceCodes.some((ex) => serviceCodes.includes(ex))) return { isValid: false, code: preset.code, titleRu: preset.titleRu, discountKop: 0, discountRub: 0, bonusPointsToAddRub: 0, finalPayableKop: invoiceAmountKop, messageRu: "В счёте есть позиции, не входящие в эту акцию.", promoCodePreset: preset };
 	let discountKop = 0, bonusPointsToAddRub = 0;
 	if (preset.discountType === "percentage") discountKop = calculatePercentDiscountKopecks(invoiceAmountKop, preset.value);
 	else if (preset.discountType === "fixed_rub") discountKop = Math.min(invoiceAmountKop, rublesToKopecks(preset.value));

@@ -14,7 +14,7 @@ import {
 	type RedeemCertificateBody,
 } from "@dental/shared";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	cashBoxes,
@@ -26,15 +26,8 @@ import {
 	payments,
 } from "../../db/schema.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
-import { resolveCanonicalInvoiceTotalKop } from "./bonusRedemptionUtils.js";
+import { isPgUniqueViolation, resolveCanonicalInvoiceTotalKop } from "./bonusRedemptionUtils.js";
 import type { FormattedCertificateDto, RedeemCertificateResult } from "./certificateTypes.js";
-
-function isPgUniqueViolation(err: unknown): boolean {
-	const candidate = err as { code?: unknown; cause?: unknown };
-	if (candidate?.code === "23505") return true;
-	if (candidate?.cause) return isPgUniqueViolation(candidate.cause);
-	return false;
-}
 
 async function buildCertificateRedeemReplay(
 	tx: TenantDb,
@@ -440,7 +433,8 @@ export async function executeRedeemGiftCertificate(
 		};
 	};
 
-	const execTenant = () => (txClient ? execute(txClient) : withTenantWriteCtx(orgId, execute));
+	const execTenant = () =>
+		txClient ? withSavepoint(txClient, execute) : withTenantWriteCtx(orgId, execute);
 
 	if (clientMutationId) {
 		try {
@@ -467,7 +461,9 @@ export async function executeRedeemGiftCertificate(
 						existingPayment,
 					});
 				};
-				const replayed = await withTenantReadCtx(orgId, lookupReplay);
+				const replayed = txClient
+					? await lookupReplay(txClient)
+					: await withTenantReadCtx(orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;

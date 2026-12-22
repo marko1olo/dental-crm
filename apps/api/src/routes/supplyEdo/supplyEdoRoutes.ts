@@ -26,6 +26,7 @@ import {
 	purchaseOrders,
 	supplierSkuMappings,
 } from "../../db/schema.js";
+import { isExecutiveRole } from "../../security/permissions.js";
 import { requireExecutiveAccess } from "../analytics/executiveAccessGuard.js";
 import {
 	commitEdoUpd,
@@ -41,18 +42,6 @@ import {
 import { registerEdoGatewayRoutes } from "./edoGatewayRoutes.js";
 
 const STREAM_DECODE_CHUNK_BYTES = 64 * 1024;
-const DENIED_UNIT_ECONOMICS_ROLES = new Set([
-	"admin",
-	"administrator",
-	"senior_admin",
-	"registrar",
-	"marketer",
-	"network_callcenter",
-	"curator",
-	"assistant",
-	"nurse",
-	"receptionist",
-]);
 
 function handleSupplyEdoDomainError(err: unknown, reply: FastifyReply): boolean {
 	if (err instanceof SupplyEdoDomainError) {
@@ -455,14 +444,14 @@ export async function registerSupplyEdoRoutes(
 		},
 	});
 
-	// 9. Аналитика юнит-экономики визитов (строгий доступ руководителя/соло-врача, 403 админу/регистратору/маркетологу/колл-центру)
+	// 9. Аналитика юнит-экономики визитов (строгий доступ через SSOT analytics.pnl; соло-врач — через requireExecutiveAccess)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/analytics/unit-economics",
 		permission: {
 			customCheck: async (principal, request, reply) => {
 				const role = (principal.role ?? "").toLowerCase();
-				if (DENIED_UNIT_ECONOMICS_ROLES.has(role)) {
+				if (role !== "doctor" && !isExecutiveRole(role)) {
 					return false;
 				}
 				return Boolean(await requireExecutiveAccess(request, reply));
