@@ -3,7 +3,7 @@ import { once } from "node:events";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { PassThrough } from "node:stream";
+import { PassThrough, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import pg from "pg";
@@ -189,6 +189,17 @@ async function executeTenantEncryptedBackup(
 
 		const ndjsonStream = new PassThrough({ highWaterMark: 64 * 1024 });
 		const gzipStream = zlib.createGzip({ level: 6 });
+		const archiveHash = crypto.createHash("sha256");
+		let archiveBytes = headerBuf.length;
+		archiveHash.update(headerBuf);
+		const hashTransform = new Transform({
+			transform(chunk, _encoding, callback) {
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				archiveHash.update(buf);
+				archiveBytes += buf.length;
+				callback(null, buf);
+			},
+		});
 		const partWriteStream = fs.createWriteStream(partPath, {
 			flags: "w",
 			mode: 0o600,
@@ -199,6 +210,7 @@ async function executeTenantEncryptedBackup(
 			ndjsonStream,
 			gzipStream,
 			cipher,
+			hashTransform,
 			partWriteStream,
 		);
 
@@ -359,7 +371,7 @@ async function executeTenantEncryptedBackup(
 		await pipelinePromise;
 
 		if (!orgFound) {
-			removePartialFile(partPath);
+			await removePartialFile(partPath);
 			return {
 				success: false,
 				error: "Организация не найдена для создания резервной копии.",
@@ -368,6 +380,9 @@ async function executeTenantEncryptedBackup(
 
 		// Записываем 16-байтный AES-GCM AuthTag строго в хвост файла (EOF-16 .. EOF) и делаем fsync до rename.
 		const authTag = cipher.getAuthTag();
+		archiveHash.update(authTag);
+		archiveBytes += authTag.length;
+		const snapshotSha256 = archiveHash.digest("hex");
 		const fh = await fsp.open(partPath, "a");
 		try {
 			await fh.writeFile(authTag);
@@ -391,11 +406,16 @@ async function executeTenantEncryptedBackup(
 			},
 			"Полный потоковый DR-бэкап клиники DENTETB2 успешно создан и зашифрован",
 		);
-		pruneOldBackups();
-		return { success: true, filePath: finalPath };
+		await pruneOldBackups();
+		return {
+			success: true,
+			filePath: finalPath,
+			sha256: snapshotSha256,
+			sizeBytes: archiveBytes,
+		};
 	} catch (error) {
-		if (partPath) removePartialFile(partPath);
-		if (finalPath) removePartialFile(finalPath);
+		if (partPath) await removePartialFile(partPath);
+		if (finalPath) await removePartialFile(finalPath);
 		const message = error instanceof Error ? error.message : String(error);
 		logger.error(
 			{ err: safeLogError(error), organizationId, filePath: finalPath },

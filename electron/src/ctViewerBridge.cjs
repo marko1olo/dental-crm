@@ -357,11 +357,18 @@ async function launchExternalCtViewer({ viewerId, exePath, studyPath, getLoopbac
 	}
 
 	let effectiveStudyPath = studyPath;
-	if (studyPath && (studyPath.toLowerCase().endsWith(".zip") || studyPath.toLowerCase().endsWith(".7z"))) {
-		try {
-			effectiveStudyPath = await extractCtZipForExternalViewer(studyPath);
-		} catch (extractErr) {
-			logger.warn("Automatic CT ZIP extraction failed, using original path", extractErr);
+	if (studyPath) {
+		const lowerStudy = studyPath.toLowerCase();
+		if (lowerStudy.endsWith(".zip")) {
+			try {
+				effectiveStudyPath = await extractCtZipForExternalViewer(studyPath);
+			} catch (extractErr) {
+				logger.warn("Automatic CT ZIP extraction failed, using original path", extractErr);
+			}
+		} else if (lowerStudy.endsWith(".7z")) {
+			logger.warn("Automatic extraction of .7z CT archives is not supported via yauzl; passing original path", {
+				studyPath,
+			});
 		}
 	}
 

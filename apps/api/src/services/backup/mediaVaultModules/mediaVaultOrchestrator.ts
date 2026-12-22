@@ -136,12 +136,36 @@ export async function createTenantMediaVaultBackup(
 	};
 
 	const manifestPartPath = `${manifestPath}.part`;
-	await fsp.writeFile(
-		manifestPartPath,
-		JSON.stringify(manifest, null, 2),
-		"utf8",
-	);
-	await fsp.rename(manifestPartPath, manifestPath);
+	const manifestPayload = JSON.stringify(manifest, null, 2);
+	let manifestFh: fsp.FileHandle | null = null;
+	try {
+		manifestFh = await fsp.open(manifestPartPath, "w", 0o600);
+		await manifestFh.writeFile(manifestPayload, "utf8");
+		await manifestFh.sync();
+		await manifestFh.close();
+		manifestFh = null;
+		await fsp.rename(manifestPartPath, manifestPath);
+	} catch (manifestErr) {
+		if (manifestFh) {
+			try {
+				await manifestFh.close();
+			} catch (closeErr) {
+				logger.debug(
+					{ err: safeLogError(closeErr), manifestPartPath },
+					"Failed to close partial media vault manifest handle",
+				);
+			}
+		}
+		try {
+			await fsp.unlink(manifestPartPath);
+		} catch (unlinkErr) {
+			logger.debug(
+				{ err: safeLogError(unlinkErr), manifestPartPath },
+				"Failed to unlink partial media vault manifest",
+			);
+		}
+		throw manifestErr;
+	}
 
 	return {
 		manifestPath,

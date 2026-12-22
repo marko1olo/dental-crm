@@ -2,6 +2,7 @@
  * DENTE Dental CRM — System Printers, Silent A4 Spooling, ESC/POS & COM Serial Ports
  */
 
+const crypto = require("node:crypto");
 const net = require("node:net");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -273,6 +274,14 @@ async function printWithHiddenWindow({
 				printerName: printerName || fallbackPrinterName,
 			});
 		}, timeoutMs);
+		if (typeof timeout.unref === "function") timeout.unref();
+
+		printWin.webContents.on("did-fail-load", (_event, errorCode, errorDescription) => {
+			finish({
+				success: false,
+				error: `${errorPrefix}: ошибка загрузки печатной формы (${errorCode}: ${errorDescription || "unknown"})`,
+			});
+		});
 
 		printWin.webContents.on("did-finish-load", () => {
 			printWin.webContents.print(
@@ -324,7 +333,7 @@ async function printThermalLabel({
 			"<!DOCTYPE html><html><head><meta charset=\"utf-8\">",
 			`<style>@page{size:${widthMm}mm ${heightMm}mm;margin:0;}`,
 			"body{margin:0;font-family:sans-serif;font-size:10px;padding:2mm;}</style>",
-			`</head><body><pre>${text || ""}</pre></body></html>`,
+			`</head><body><pre>${escapeHtml(text || "")}</pre></body></html>`,
 		].join("");
 
 	const res = await printWithHiddenWindow({
@@ -424,7 +433,7 @@ async function printRawSpoolerBytes(
 	}
 
 	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
-	const tempFile = path.join(os.tmpdir(), `dente_raw_${Date.now()}.bin`);
+	const tempFile = path.join(os.tmpdir(), `dente_raw_${crypto.randomBytes(6).toString("hex")}.bin`);
 	try {
 		fs.writeFileSync(tempFile, buf);
 		await runExecFile(

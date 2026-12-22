@@ -244,7 +244,7 @@ export function registerBackupSnapshotRoutes(
 				});
 			}
 
-			const snapshotSha256 = await sha256FileStreaming(result.filePath);
+			const snapshotSha256 = result.sha256 ?? (await sha256FileStreaming(result.filePath));
 			reply.header("content-type", "application/octet-stream");
 			reply.header("x-dente-snapshot-sha256", snapshotSha256);
 			reply.header("x-dente-fencing-epoch", String(PRIMARY_FENCING_EPOCH));
@@ -261,8 +261,8 @@ export function registerBackupSnapshotRoutes(
 				reply.header("x-dente-snapshot-signature", signature.toString("base64"));
 			}
 
-			const stats = await fsp.stat(result.filePath);
-			reply.header("content-length", String(stats.size));
+			const contentLength = result.sizeBytes ?? (await fsp.stat(result.filePath)).size;
+			reply.header("content-length", String(contentLength));
 			return reply.send(fs.createReadStream(result.filePath));
 		},
 	});

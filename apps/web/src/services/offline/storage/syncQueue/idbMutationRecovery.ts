@@ -5,14 +5,28 @@ import { getLocalStorageMutations, saveLocalStorageMutations } from "../idbLocal
 import { withIdbTransactionRetry } from "../idbDatabase";
 import type { OfflineMutation } from "./types";
 
+function isStaleSyncingMutation(
+	mut: OfflineMutation,
+	now: number,
+	staleTimeoutMs: number,
+): boolean {
+	if (mut.status !== "syncing") return false;
+	const startedAt =
+		typeof mut.syncingStartedAtMs === "number" && Number.isFinite(mut.syncingStartedAtMs)
+			? mut.syncingStartedAtMs
+			: (mut.timestampMs || 0);
+	return now - startedAt > staleTimeoutMs;
+}
+
 export async function recoverStaleSyncingMutations(staleTimeoutMs = 60000): Promise<number> {
-	let recoveredCount = 0;
+	const recoveredIds = new Set<string>();
 	const now = Date.now();
 
 	for (const m of inMemoryMutationsMap.values()) {
-		if (m.status === "syncing" && (now - (m.timestampMs || 0) > staleTimeoutMs)) {
+		if (isStaleSyncingMutation(m, now, staleTimeoutMs)) {
 			m.status = "pending";
-			recoveredCount++;
+			m.syncingStartedAtMs = undefined;
+			recoveredIds.add(m.mutationId);
 		}
 	}
 
@@ -41,10 +55,11 @@ export async function recoverStaleSyncingMutations(staleTimeoutMs = 60000): Prom
 
 			const maybeRecover = (mut: unknown, updateFn: (updated: OfflineMutation) => void) => {
 				if (!isRecoverableMutation(mut)) return;
-				if (mut.status === "syncing" && (now - (mut.timestampMs || 0) > staleTimeoutMs)) {
+				if (isStaleSyncingMutation(mut, now, staleTimeoutMs)) {
 					mut.status = "pending";
+					mut.syncingStartedAtMs = undefined;
 					updateFn(mut);
-					recoveredCount++;
+					recoveredIds.add(mut.mutationId);
 				}
 			};
 
@@ -91,15 +106,17 @@ export async function recoverStaleSyncingMutations(staleTimeoutMs = 60000): Prom
 		const list = getLocalStorageMutations();
 		let changed = false;
 		for (const m of list) {
-			if (m.status === "syncing" && (now - (m.timestampMs || 0) > staleTimeoutMs)) {
+			if (isStaleSyncingMutation(m, now, staleTimeoutMs)) {
 				m.status = "pending";
-				recoveredCount++;
+				m.syncingStartedAtMs = undefined;
+				recoveredIds.add(m.mutationId);
 				changed = true;
 			}
 		}
 		if (changed) saveLocalStorageMutations(list);
 	}
 
+	const recoveredCount = recoveredIds.size;
 	if (recoveredCount > 0) {
 		logger.info(`[OfflineStorage] Recovered ${recoveredCount} stale "syncing" mutations back to "pending"`);
 	}

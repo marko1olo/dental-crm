@@ -15,7 +15,13 @@
 import type { ClinicMode, StaffRole } from "@dental/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { clientLogger } from "../services/logging/clientLogger.js";
-import { DENTE_CACHED_DASHBOARD_KEY } from "../services/offline/storage/constants.js";
+import {
+	DENTE_CACHED_DASHBOARD_KEY,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+} from "../services/offline/storage/constants.js";
+import { resetOfflineDbConnection } from "../services/offline/storage/idbDatabase.js";
+import { clearInMemoryOfflineStorage } from "../services/offline/storage/idbMemory.js";
+import { syncEngine } from "../services/sync/syncEngine.js";
 import {
 	cacheActiveStaffUser,
 	clearOfflineClinicCaches,
@@ -50,6 +56,7 @@ import {
 import { clearCachedAuthTokens, setCachedAuthTokens } from "./apiAuthFetch.js";
 import { emitClinicEvent } from "./clinicEventBus.js";
 import { denteQueryClient } from "./queryClient.js";
+import { purgeAllCbctOpfsCaches } from "../components/radiology/dicomLoader/StreamingTwoTierVolumeStore.js";
 
 export const CHAIRSIDE_DRAFT_FLUSH_TIMEOUT_MS = 2500;
 export const STAFF_SESSION_SWITCHED_DOM_EVENT = "dente:staff-session-switched";
@@ -154,7 +161,7 @@ export function buildChairsideDraftKey(
 	staffId: string,
 	visitId: string,
 ): string {
-	const cleanOrg = organizationId.trim() || "default_org";
+	const cleanOrg = organizationId.trim() || UNSCOPED_OFFLINE_ORG_SCOPE;
 	const cleanStaff = staffId.trim() || "unknown_staff";
 	const cleanVisit = visitId.trim() || "active_visit";
 	return `draft:${cleanOrg}:${cleanStaff}:${cleanVisit}`;
@@ -508,7 +515,7 @@ function resolveOrganizationIdForBarrier(explicitOrgId?: string | null): string 
 	if (typeof appState.activeClinicId === "string" && appState.activeClinicId.trim().length > 0) {
 		return appState.activeClinicId.trim();
 	}
-	return "default_org";
+	return UNSCOPED_OFFLINE_ORG_SCOPE;
 }
 
 /**
@@ -541,6 +548,9 @@ export async function switchChairsideOperator(
 		setCachedAuthTokens({ staffToken: params.nextStaffToken });
 	}
 	cacheActiveStaffUser(params.nextUser);
+
+	// 2b. Очистка OPFS-кэша КЛКТ при смене врача/организации (152-ФЗ)
+	await purgeAllCbctOpfsCaches();
 
 	// 3. Барьер изоляции памяти, кэша, сторов и маршрута
 	const barrierResult = await resetRoleScopedClientState({
@@ -596,6 +606,10 @@ export async function executeStaffLogoutBarrier(options?: {
 
 	clearCachedAuthTokens();
 	clearOfflineClinicCaches();
+	syncEngine.resetCursors(organizationId);
+	clearInMemoryOfflineStorage();
+	resetOfflineDbConnection();
+	await purgeAllCbctOpfsCaches();
 	await resetRoleScopedClientState({
 		nextRole: "assistant",
 		queryClient: options?.queryClient,

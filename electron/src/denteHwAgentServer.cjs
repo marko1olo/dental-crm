@@ -33,28 +33,55 @@ function isAllowedOrigin(originHeader, extraOrigins = []) {
 	return DEFAULT_ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(originHeader));
 }
 
+function timingSafeTokenEqual(provided, expected) {
+	if (typeof provided !== "string" || typeof expected !== "string" || !provided || !expected) {
+		return false;
+	}
+	const providedHash = crypto.createHash("sha256").update(provided, "utf8").digest();
+	const expectedHash = crypto.createHash("sha256").update(expected, "utf8").digest();
+	return crypto.timingSafeEqual(providedHash, expectedHash);
+}
+
 function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
 	return new Promise((resolve, reject) => {
 		const chunks = [];
 		let total = 0;
-		req.on("data", (chunk) => {
-			total += chunk.length;
-			if (total > maxBytes) {
-				req.destroy(new Error("Payload too large"));
+		let settled = false;
+		const finish = (err, value) => {
+			if (settled) return;
+			settled = true;
+			if (err) {
+				reject(err);
 				return;
 			}
-			chunks.push(chunk);
+			resolve(value);
+		};
+		req.on("data", (chunk) => {
+			if (settled) return;
+			const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			total += bufChunk.length;
+			if (total > maxBytes) {
+				const err = new Error("Payload too large");
+				req.destroy();
+				finish(err);
+				return;
+			}
+			chunks.push(bufChunk);
 		});
-		req.on("error", reject);
+		req.on("aborted", () => {
+			finish(new Error("Request aborted"));
+		});
+		req.on("error", (err) => finish(err));
 		req.on("end", () => {
+			if (settled) return;
 			if (chunks.length === 0) {
-				resolve({});
+				finish(null, {});
 				return;
 			}
 			try {
-				resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+				finish(null, JSON.parse(Buffer.concat(chunks).toString("utf8")));
 			} catch (err) {
-				reject(err);
+				finish(err);
 			}
 		});
 	});
@@ -112,7 +139,7 @@ function startDenteHwAgentServer({
 		}
 
 		const providedToken = String(req.headers["x-dente-agent-token"] || "").trim();
-		if (!providedToken || providedToken !== pairingToken) {
+		if (!timingSafeTokenEqual(providedToken, pairingToken)) {
 			sendJson(res, 401, { error: "UnauthorizedAgentToken" }, origin);
 			return;
 		}
@@ -188,6 +215,7 @@ function startDenteHwAgentServer({
 				reqPath,
 				error: err instanceof Error ? err.message : String(err),
 			});
+			if (res.writableEnded || res.destroyed) return;
 			sendJson(
 				res,
 				400,
@@ -199,6 +227,9 @@ function startDenteHwAgentServer({
 			);
 		}
 	});
+
+	server.headersTimeout = 10_000;
+	server.requestTimeout = 30_000;
 
 	return new Promise((resolve, reject) => {
 		server.once("error", reject);

@@ -129,16 +129,31 @@ async function probeClinicDiscoveryEndpoint(baseUrl, timeoutMs = 1500, options =
 	const cleanBase = baseUrl.replace(/\/+$/, "");
 
 	if (cleanBase.startsWith("https://") && typeof options.caCertPem === "string" && options.caCertPem.trim()) {
+		const MAX_DISCOVERY_RESPONSE_BYTES = 256 * 1024;
+		const safeTimeoutMs = Math.max(50, Number(timeoutMs) || 1500);
 		return await new Promise((resolve) => {
 			let settled = false;
+			let req = null;
 			const finish = (result) => {
 				if (settled) return;
 				settled = true;
+				clearTimeout(deadlineTimer);
+				if (!result.reachable && req && !req.destroyed) {
+					req.destroy();
+				}
 				resolve(result);
 			};
+			const deadlineTimer = setTimeout(() => {
+				finish({
+					reachable: false,
+					baseUrl: cleanBase,
+					error: `Discovery timeout (${safeTimeoutMs}ms)`,
+				});
+			}, safeTimeoutMs);
+			if (typeof deadlineTimer.unref === "function") deadlineTimer.unref();
 			try {
 				const parsed = new URL(`${cleanBase}/api/health/discovery`);
-				const req = https.request(
+				req = https.request(
 					{
 						hostname: parsed.hostname,
 						port: parsed.port ? Number(parsed.port) : DEFAULT_LAN_HTTPS_PORT,
@@ -146,12 +161,44 @@ async function probeClinicDiscoveryEndpoint(baseUrl, timeoutMs = 1500, options =
 						method: "GET",
 						ca: options.caCertPem,
 						rejectUnauthorized: true,
-						headers: { "x-dente-client": "desktop-lan-bridge" },
-						timeout: timeoutMs,
+						headers: {
+							"x-dente-client": "desktop-lan-bridge",
+							Connection: "close",
+						},
+						timeout: safeTimeoutMs,
 					},
 					(res) => {
 						const chunks = [];
-						res.on("data", (chunk) => chunks.push(chunk));
+						let totalBytes = 0;
+						res.on("data", (chunk) => {
+							if (settled) return;
+							const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+							totalBytes += bufChunk.length;
+							if (totalBytes > MAX_DISCOVERY_RESPONSE_BYTES) {
+								finish({
+									reachable: false,
+									baseUrl: cleanBase,
+									error: "Discovery response exceeded maximum size",
+								});
+								res.destroy();
+								return;
+							}
+							chunks.push(bufChunk);
+						});
+						res.on("error", (resErr) => {
+							finish({
+								reachable: false,
+								baseUrl: cleanBase,
+								error: resErr instanceof Error ? resErr.message : String(resErr),
+							});
+						});
+						res.on("aborted", () => {
+							finish({
+								reachable: false,
+								baseUrl: cleanBase,
+								error: "Discovery response aborted",
+							});
+						});
 						res.on("end", () => {
 							const status = res.statusCode || 0;
 							if (status < 200 || status >= 300) {
@@ -172,7 +219,11 @@ async function probeClinicDiscoveryEndpoint(baseUrl, timeoutMs = 1500, options =
 					},
 				);
 				req.on("timeout", () => {
-					req.destroy(new Error(`Discovery timeout (${timeoutMs}ms)`));
+					finish({
+						reachable: false,
+						baseUrl: cleanBase,
+						error: `Discovery timeout (${safeTimeoutMs}ms)`,
+					});
 				});
 				req.on("error", (err) => {
 					finish({

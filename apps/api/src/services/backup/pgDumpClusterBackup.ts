@@ -1,8 +1,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
 import { Transform, type TransformCallback } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { StringDecoder } from "node:string_decoder";
 import { BoundedStringSet } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
@@ -220,17 +222,92 @@ async function serverMajorVersion(): Promise<number | null> {
 	}
 }
 
-function pgDumpArguments(): string[] {
+export const MAX_PG_DUMP_STDERR_BYTES = 4096;
+
+export function appendCappedStderr(
+	chunks: string[],
+	currentBytes: number,
+	data: Buffer | string,
+	maxBytes = MAX_PG_DUMP_STDERR_BYTES,
+): number {
+	if (currentBytes >= maxBytes) return currentBytes;
+	const buf = Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8");
+	const remaining = maxBytes - currentBytes;
+	const slice = buf.length > remaining ? buf.subarray(0, remaining) : buf;
+	chunks.push(slice.toString("utf8"));
+	return currentBytes + slice.length;
+}
+
+export interface PgDumpSpawnConfig {
+	readonly args: string[];
+	readonly env: NodeJS.ProcessEnv;
+}
+
+export function buildPgDumpSpawnConfig(
+	rawDatabaseUrl: string = backupDatabaseUrl(),
+	baseEnv: NodeJS.ProcessEnv = process.env,
+): PgDumpSpawnConfig {
 	const baseArgs = ["--clean", "--if-exists", "--no-owner", "--no-acl"];
-	const databaseUrl = backupDatabaseUrl().trim();
-	if (databaseUrl) return ["--dbname", databaseUrl, ...baseArgs];
-	return [
-		"-U",
-		process.env.POSTGRES_USER || "dental",
-		"-d",
-		process.env.POSTGRES_DB || "dental_crm",
-		...baseArgs,
-	];
+	const env: NodeJS.ProcessEnv = { ...baseEnv };
+	const trimmed = rawDatabaseUrl.trim();
+	if (trimmed) {
+		try {
+			const parsed = new URL(trimmed);
+			if (parsed.password) {
+				env.PGPASSWORD = decodeURIComponent(parsed.password);
+				parsed.password = "";
+			}
+			const args: string[] = [];
+			const socketHost = parsed.searchParams.get("host");
+			if (socketHost) {
+				args.push("-h", socketHost);
+			} else if (parsed.hostname) {
+				args.push("-h", parsed.hostname);
+			}
+			if (parsed.port) args.push("-p", parsed.port);
+			if (parsed.username) args.push("-U", decodeURIComponent(parsed.username));
+			const dbName = parsed.pathname.replace(/^\/+/, "");
+			if (dbName) args.push("-d", decodeURIComponent(dbName));
+			const sslMode = parsed.searchParams.get("sslmode");
+			if (sslMode) env.PGSSLMODE = sslMode;
+			const sslRootCert = parsed.searchParams.get("sslrootcert");
+			if (sslRootCert) env.PGSSLROOTCERT = sslRootCert;
+			const sslCert = parsed.searchParams.get("sslcert");
+			if (sslCert) env.PGSSLCERT = sslCert;
+			const sslKey = parsed.searchParams.get("sslkey");
+			if (sslKey) env.PGSSLKEY = sslKey;
+			const appName = parsed.searchParams.get("application_name");
+			if (appName) env.PGAPPNAME = appName;
+			return { args: [...args, ...baseArgs], env };
+		} catch (urlErr) {
+			logger.debug(
+				{ err: safeLogError(urlErr) },
+				"BACKUP_DATABASE_URL is not a standard URL; stripping password from libpq conninfo into PGPASSWORD",
+			);
+			let extractedPassword: string | undefined;
+			const sanitizedConninfo = trimmed.replace(
+				/\bpassword\s*=\s*(?:'([^']*)'|(\S+))/i,
+				(_match, quoted: string | undefined, bare: string | undefined) => {
+					extractedPassword = quoted ?? bare ?? "";
+					return "";
+				},
+			).replace(/\s+/g, " ").trim();
+			if (extractedPassword) {
+				env.PGPASSWORD = extractedPassword;
+			}
+			return { args: ["--dbname", sanitizedConninfo, ...baseArgs], env };
+		}
+	}
+	return {
+		args: [
+			"-U",
+			baseEnv.POSTGRES_USER || "dental",
+			"-d",
+			baseEnv.POSTGRES_DB || "dental_crm",
+			...baseArgs,
+		],
+		env,
+	};
 }
 
 function diagnoseRlsFailure(stderrText: string): string | null {
@@ -257,27 +334,18 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 	}
 
 	let filePath = "";
+	let partPath = "";
 	try {
 		const backupsDir = backupsDirectory();
-		fs.mkdirSync(backupsDir, { recursive: true });
+		await fsp.mkdir(backupsDir, { recursive: true });
 
 		const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 		filePath = path.join(backupsDir, `dente_crm_backup_${timestamp}.sql.enc`);
-
-		const iv = crypto.randomBytes(IV_LENGTH);
-		const cipher = crypto.createCipheriv(
-			ENCRYPTION_ALGORITHM,
-			keyResult.key,
-			iv,
-		);
-		const writeStream = fs.createWriteStream(filePath, { mode: 0o600 });
-		writeStream.write(CLUSTER_BACKUP_MAGIC);
-		writeStream.write(iv);
+		partPath = `${filePath}.part`;
 
 		const serverMajor = await serverMajorVersion();
 		const dumpTool = resolvePgDump(serverMajor);
 		if ("error" in dumpTool) {
-			removePartialFile(filePath);
 			logger.error(
 				{ err: dumpTool.error },
 				"Копия НЕ создана: pg_dump resolution error",
@@ -286,7 +354,6 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 		}
 
 		if (serverMajor !== null && dumpTool.major < serverMajor) {
-			removePartialFile(filePath);
 			const error =
 				`pg_dump версии ${dumpTool.major} МЛАДШЕ сервера ${serverMajor} (${dumpTool.binary}). ` +
 				`pg_dump отказывается выгружать сервер новее себя, поэтому копии не создаются вообще. ` +
@@ -298,99 +365,91 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 			return { success: false, error };
 		}
 
-		const pgDump = spawn(dumpTool.binary, pgDumpArguments(), {
-			env: { ...process.env },
+		const iv = crypto.randomBytes(IV_LENGTH);
+		const cipher = crypto.createCipheriv(
+			ENCRYPTION_ALGORITHM,
+			keyResult.key,
+			iv,
+		);
+		const partWriteStream = fs.createWriteStream(partPath, {
+			flags: "w",
+			mode: 0o600,
+		});
+		partWriteStream.write(CLUSTER_BACKUP_MAGIC);
+		partWriteStream.write(iv);
+
+		const spawnConfig = buildPgDumpSpawnConfig();
+		const pgDump = spawn(dumpTool.binary, spawnConfig.args, {
+			env: spawnConfig.env,
 		});
 
 		const inspector = new DumpContentInspector();
 		const stderrChunks: string[] = [];
+		let stderrBytes = 0;
 		pgDump.stderr.on("data", (data) => {
 			const text = String(data);
-			stderrChunks.push(text);
-			logger.warn({ stderr: text.trim() }, "pg_dump stderr stream warning");
+			stderrBytes = appendCappedStderr(stderrChunks, stderrBytes, text);
+			logger.warn({ stderr: text.trim().slice(0, 512) }, "pg_dump stderr stream warning");
 		});
 
-		pgDump.stdout.pipe(inspector).pipe(cipher).pipe(writeStream, { end: false });
-
-		const outcome = await new Promise<BackupResult>((resolve) => {
+		const closePromise = new Promise<{
+			spawnError?: Error;
+			exitCode: number | null;
+		}>((resolve) => {
 			let settled = false;
-			const settle = (result: BackupResult) => {
+			pgDump.once("error", (error) => {
 				if (settled) return;
 				settled = true;
-				resolve(result);
-			};
-
-			cipher.once("end", () => {
-				try {
-					const authTag = cipher.getAuthTag();
-					writeStream.end(authTag);
-				} catch (tagErr) {
-					writeStream.destroy();
-					settle({
-						success: false,
-						error: `Ошибка финализации AuthTag: ${tagErr instanceof Error ? tagErr.message : String(tagErr)}`,
-					});
-				}
-			});
-
-			pgDump.on("error", (error) => {
-				writeStream.destroy();
-				settle({
-					success: false,
-					error: `Не удалось запустить pg_dump (${error instanceof Error ? error.message : String(error)}). Укажите путь в PG_DUMP_PATH.`,
+				resolve({
+					spawnError: error instanceof Error ? error : new Error(String(error)),
+					exitCode: null,
 				});
 			});
-
-			for (const stage of [inspector, cipher]) {
-				stage.on("error", (error: Error) => {
-					writeStream.destroy();
-					settle({
-						success: false,
-						error: `Ошибка конвейера копии: ${error.message}`,
-					});
-				});
-			}
-
-			writeStream.on("error", (error) => {
-				settle({
-					success: false,
-					error: `Ошибка записи файла копии: ${error instanceof Error ? error.message : String(error)}`,
-				});
-			});
-
-			let dumpExitCode: number | null = null;
-			let streamFinished = false;
-			const settleIfComplete = () => {
-				if (dumpExitCode === 0 && streamFinished) {
-					settle({ success: true, filePath });
-				}
-			};
-
-			pgDump.on("close", (code) => {
-				dumpExitCode = code;
-				if (code !== 0) {
-					writeStream.destroy();
-					const stderrText = stderrChunks.join(" ").trim();
-					const rlsDiagnosis = diagnoseRlsFailure(stderrText);
-					settle({
-						success: false,
-						error: rlsDiagnosis
-							? `${rlsDiagnosis} Код возврата pg_dump: ${code}.`
-							: `pg_dump завершился с кодом ${code}. ${stderrText}`.trim(),
-					});
-					return;
-				}
-				settleIfComplete();
-			});
-
-			writeStream.on("finish", () => {
-				streamFinished = true;
-				settleIfComplete();
+			pgDump.once("close", (code) => {
+				if (settled) return;
+				settled = true;
+				resolve({ exitCode: code });
 			});
 		});
 
+		let pipelineError: unknown = null;
+		try {
+			await pipeline(pgDump.stdout, inspector, cipher, partWriteStream);
+		} catch (pipeErr) {
+			pipelineError = pipeErr;
+			partWriteStream.destroy();
+			if (!pgDump.killed) {
+				pgDump.kill();
+			}
+		}
+
+		const procOutcome = await closePromise;
+		let outcome: BackupResult;
+		if (procOutcome.spawnError) {
+			outcome = {
+				success: false,
+				error: `Не удалось запустить pg_dump (${procOutcome.spawnError.message}). Укажите путь в PG_DUMP_PATH.`,
+			};
+		} else if (procOutcome.exitCode !== 0) {
+			const stderrText = stderrChunks.join(" ").trim();
+			const rlsDiagnosis = diagnoseRlsFailure(stderrText);
+			outcome = {
+				success: false,
+				error: rlsDiagnosis
+					? `${rlsDiagnosis} Код возврата pg_dump: ${procOutcome.exitCode}.`
+					: `pg_dump завершился с кодом ${procOutcome.exitCode}. ${stderrText}`.trim(),
+			};
+		} else if (pipelineError) {
+			outcome = {
+				success: false,
+				error: `Ошибка конвейера копии: ${pipelineError instanceof Error ? pipelineError.message : String(pipelineError)}`,
+			};
+		} else {
+			outcome = { success: true, filePath };
+		}
+
 		if (!outcome.success) {
-			removePartialFile(filePath);
+			await removePartialFile(partPath);
 			logger.error(
 				{ err: outcome.error },
 				"Копия НЕ создана: pg_dump execution failed",
@@ -398,11 +457,30 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 			return outcome;
 		}
 
-		const sizeBytes = fs.statSync(filePath).size;
+		let authTag: Buffer;
+		try {
+			authTag = cipher.getAuthTag();
+		} catch (tagErr) {
+			await removePartialFile(partPath);
+			return {
+				success: false,
+				error: `Ошибка финализации AuthTag: ${tagErr instanceof Error ? tagErr.message : String(tagErr)}`,
+			};
+		}
+
+		const fh = await fsp.open(partPath, "a");
+		try {
+			await fh.writeFile(authTag);
+			await fh.sync();
+		} finally {
+			await fh.close();
+		}
+
+		const sizeBytes = (await fsp.stat(partPath)).size;
 		const stats = inspector.stats();
 		const rejection = rejectHollowBackup(stats, sizeBytes);
 		if (rejection) {
-			removePartialFile(filePath);
+			await removePartialFile(partPath);
 			const error = `Копия признана недействительной и удалена: ${rejection}`;
 			logger.error(
 				{ err: error, stats, sizeBytes },
@@ -410,6 +488,8 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 			);
 			return { success: false, error };
 		}
+
+		await fsp.rename(partPath, filePath);
 
 		logger.info(
 			{
@@ -421,10 +501,11 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 			},
 			"Резервная копия базы успешно создана и зашифрована",
 		);
-		pruneOldBackups();
+		await pruneOldBackups();
 		return outcome;
 	} catch (error) {
-		if (filePath) removePartialFile(filePath);
+		if (partPath) await removePartialFile(partPath);
+		if (filePath) await removePartialFile(filePath);
 		const message = error instanceof Error ? error.message : String(error);
 		logger.error(
 			{ err: safeLogError(error), filePath },

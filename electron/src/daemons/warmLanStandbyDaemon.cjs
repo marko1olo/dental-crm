@@ -14,6 +14,7 @@
 
 const crypto = require("node:crypto");
 const { createDesktopLogger } = require("../desktopLogger.cjs");
+const { generateUuidV7 } = require("../zeroBrickFleetGuard.cjs");
 const {
 	DEFAULT_STANDBY_SYNC_INTERVAL_MS,
 	MAX_STANDBY_SYNC_INTERVAL_MS,
@@ -188,7 +189,7 @@ function createWarmLanStandbyDaemon(options = {}) {
 			const status = baseDaemon.getStatus();
 			const headers = {
 				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
+				"Idempotency-Key": generateUuidV7(),
 			};
 			const token = overrides.authToken || getAuthToken();
 			if (token) headers.Authorization = `Bearer ${token}`;
@@ -292,7 +293,7 @@ function createWarmLanStandbyDaemon(options = {}) {
 		try {
 			const headers = {
 				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
+				"Idempotency-Key": generateUuidV7(),
 			};
 			const token = promoteOptions.authToken || getAuthToken();
 			if (token) headers.Authorization = `Bearer ${token}`;

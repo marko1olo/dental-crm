@@ -73,6 +73,8 @@ export interface OfflineMutation<T = unknown> {
 	authorUserId?: string | undefined;
 	status: MutationStatus;
 	retryCount: number;
+	syncingStartedAtMs?: number | undefined;
+	nextRetryAtMs?: number | undefined;
 	lastError?: string | undefined;
 }
 
@@ -125,6 +127,8 @@ export interface SyncBatchDrainOptions {
 	gatewayUrl?: string | undefined;
 	headers?: Record<string, string> | undefined;
 	fetchImpl?: typeof fetch | undefined;
+	ignoreRetrySchedule?: boolean | undefined;
+	signal?: AbortSignal | undefined;
 }
 
 export interface SyncBatchDrainResult {

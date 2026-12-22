@@ -137,6 +137,30 @@ async function fetchWithLinkedTimeout(fetchFn, url, init, parentSignal, timeoutM
 	}
 }
 
+function resolveSafeMediaChunkUrl(rawDownloadUrl, primaryUrl, fallbackSha256) {
+	const primaryParsed = new URL(primaryUrl);
+	if (primaryParsed.protocol !== "http:" && primaryParsed.protocol !== "https:") {
+		throw new Error(`Unsupported primaryServerUrl protocol: ${primaryParsed.protocol}`);
+	}
+	const fallbackUrl = `${primaryUrl}/api/backup/media-vault/chunks/${encodeURIComponent(fallbackSha256)}`;
+	if (typeof rawDownloadUrl !== "string" || !rawDownloadUrl.trim()) {
+		return fallbackUrl;
+	}
+	const resolved = new URL(rawDownloadUrl.trim(), `${primaryUrl}/`);
+	if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
+		throw new Error(`Refusing non-HTTP media chunk downloadUrl: ${resolved.protocol}`);
+	}
+	if (resolved.origin !== primaryParsed.origin) {
+		throw new Error(
+			`Refusing cross-origin media chunk downloadUrl (expected ${primaryParsed.origin}, got ${resolved.origin})`,
+		);
+	}
+	if (resolved.username || resolved.password) {
+		throw new Error("Refusing media chunk downloadUrl with embedded credentials");
+	}
+	return resolved.toString();
+}
+
 async function streamToAtomicFile({
 	readable,
 	targetPath,
@@ -146,7 +170,7 @@ async function streamToAtomicFile({
 	expectedSha256 = null,
 }) {
 	await fsp.mkdir(path.dirname(targetPath), { recursive: true });
-	const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+	const tmpPath = `${targetPath}.tmp-${process.pid}-${crypto.randomBytes(6).toString("hex")}`;
 	const hash = crypto.createHash("sha256");
 	const throttle = new TokenBucketThrottleTransform({
 		bytesPerSec: Math.min(DEFAULT_HDD_THROTTLE_BPS, Math.max(64 * 1024, throttleBytesPerSec || DEFAULT_HDD_THROTTLE_BPS)),
@@ -241,6 +265,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 
 	let state = readJsonDurableSync(statePath) || buildInitialStandbyState(getPrimaryServerUrl());
 	let timer = null;
+	let loopRunning = false;
 	let isSyncing = false;
 	let activeAbortController = null;
 
@@ -269,7 +294,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 			...state,
 			standbyDir,
 			statePath,
-			running: Boolean(timer),
+			running: loopRunning || Boolean(timer),
 			isSyncing,
 			throttleBytesPerSec,
 			intervalMs,
@@ -383,10 +408,7 @@ function createWarmStandbySyncDaemon(options = {}) {
 						const expectedChunkSha = item.sha256.toLowerCase();
 						const chunkTarget = path.join(mediaDir, `${expectedChunkSha}.dentemv1`);
 						if (fs.existsSync(chunkTarget)) continue;
-						const chunkUrl =
-							typeof item.downloadUrl === "string" && item.downloadUrl
-								? item.downloadUrl
-								: `${primaryUrl}/api/backup/media-vault/chunks/${encodeURIComponent(item.sha256)}`;
+						const chunkUrl = resolveSafeMediaChunkUrl(item.downloadUrl, primaryUrl, item.sha256);
 						const chunkRes = await fetchWithLinkedTimeout(
 							fetchFn,
 							chunkUrl,
@@ -397,12 +419,22 @@ function createWarmStandbySyncDaemon(options = {}) {
 						if (!chunkRes.ok) {
 							throw new Error(`DENTEMV1 chunk ${item.sha256} failed: HTTP ${chunkRes.status}`);
 						}
+						const mediaHeaderSha = chunkRes.headers?.get?.("x-dente-media-sha256")?.trim().toLowerCase() || "";
+						if (mediaHeaderSha && mediaHeaderSha !== expectedChunkSha) {
+							throw new Error(`DENTEMV1 chunk sha256 mismatch (expected ${expectedChunkSha}, got ${mediaHeaderSha})`);
+						}
+						const blobShaHeader = chunkRes.headers?.get?.("x-dente-media-blob-sha256")?.trim().toLowerCase() || "";
+						const expectedStreamSha256 = /^[a-f0-9]{64}$/.test(blobShaHeader)
+							? blobShaHeader
+							: expectedChunkSha.length === 64
+								? expectedChunkSha
+								: null;
 						await streamToAtomicFile({
 							readable: toNodeReadable(chunkRes.body),
 							targetPath: chunkTarget,
 							throttleBytesPerSec,
 							signal: abortController.signal,
-							expectedSha256: expectedChunkSha.length === 64 ? expectedChunkSha : null,
+							expectedSha256: expectedStreamSha256,
 						});
 						mediaChunksSynced += 1;
 					}
@@ -551,17 +583,40 @@ function createWarmStandbySyncDaemon(options = {}) {
 		};
 	}
 
-	function start() {
-		if (timer) return;
-		timer = setInterval(() => {
-			void syncOnce();
-		}, intervalMs);
+	function scheduleNextSync() {
+		if (!loopRunning) return;
+		if (timer) {
+			clearTimeout(timer);
+			timer = null;
+		}
+		const failures = Math.max(0, Number(state.consecutivePrimaryFailures) || 0);
+		let delayMs = intervalMs;
+		if (failures > 0) {
+			const expFactor = Math.pow(2, Math.min(6, failures - 1));
+			const maxDelay = Math.max(intervalMs, MAX_STANDBY_SYNC_INTERVAL_MS);
+			const rawDelay = Math.min(maxDelay, intervalMs * expFactor);
+			const jitterUnit = crypto.randomBytes(2).readUInt16BE(0) / 0xffff;
+			delayMs = Math.max(50, Math.round(rawDelay * (0.85 + jitterUnit * 0.3)));
+		}
+		timer = setTimeout(async () => {
+			timer = null;
+			if (!loopRunning) return;
+			await syncOnce();
+			scheduleNextSync();
+		}, delayMs);
 		if (typeof timer.unref === "function") timer.unref();
 	}
 
+	function start() {
+		if (loopRunning) return;
+		loopRunning = true;
+		scheduleNextSync();
+	}
+
 	function stop() {
+		loopRunning = false;
 		if (timer) {
-			clearInterval(timer);
+			clearTimeout(timer);
 			timer = null;
 		}
 		if (activeAbortController) {
@@ -586,5 +641,6 @@ module.exports = {
 	MAX_STANDBY_SYNC_INTERVAL_MS,
 	STANDBY_LEASE_RAM_MB,
 	checkFencingEpochConflict,
+	resolveSafeMediaChunkUrl,
 	createWarmStandbySyncDaemon,
 };

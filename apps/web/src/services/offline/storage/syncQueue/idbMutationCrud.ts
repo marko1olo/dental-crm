@@ -62,7 +62,7 @@ function matchesFilter(
 ): boolean {
 	if (!allowedStatuses.includes(m.status)) return false;
 	if (filter?.entityType && m.entityType !== filter.entityType) return false;
-	if (filter?.organizationId && m.organizationId && m.organizationId !== filter.organizationId) return false;
+	if (filter?.organizationId && m.organizationId !== filter.organizationId) return false;
 	return true;
 }
 
@@ -247,6 +247,9 @@ export async function getOfflineMutationById(id: string): Promise<OfflineMutatio
 	}
 }
 
+const FAILED_RETRY_BASE_DELAY_MS = 15_000;
+const FAILED_RETRY_MAX_DELAY_MS = 5 * 60_000;
+
 function applyMutationStatusFields(
 	item: OfflineMutation,
 	status: MutationStatus,
@@ -257,10 +260,24 @@ function applyMutationStatusFields(
 	},
 ): void {
 	item.status = status;
-	if (status === "failed") {
+	if (status === "syncing") {
+		item.syncingStartedAtMs = Date.now();
+		item.nextRetryAtMs = undefined;
+	} else if (status === "pending") {
+		item.syncingStartedAtMs = undefined;
+		item.nextRetryAtMs = undefined;
+	} else if (status === "failed") {
+		item.syncingStartedAtMs = undefined;
 		item.retryCount = (item.retryCount || 0) + 1;
 		item.lastError = error || "Неизвестная ошибка синхронизации";
+		const backoffMs = Math.min(
+			FAILED_RETRY_MAX_DELAY_MS,
+			FAILED_RETRY_BASE_DELAY_MS * Math.pow(2, Math.min(6, Math.max(0, item.retryCount - 1))),
+		);
+		item.nextRetryAtMs = Date.now() + backoffMs;
 	} else if (status === "quarantined") {
+		item.syncingStartedAtMs = undefined;
+		item.nextRetryAtMs = undefined;
 		item.lastError = error || "Операция отложена для проверки";
 		if (blockMeta?.blockedByMutationId !== undefined) {
 			item.blockedByMutationId = blockMeta.blockedByMutationId;
@@ -269,6 +286,8 @@ function applyMutationStatusFields(
 			item.blockedByTempId = blockMeta.blockedByTempId;
 		}
 	} else if (status === "synced") {
+		item.syncingStartedAtMs = undefined;
+		item.nextRetryAtMs = undefined;
 		item.lastError = undefined;
 		item.blockedByMutationId = undefined;
 		item.blockedByTempId = undefined;

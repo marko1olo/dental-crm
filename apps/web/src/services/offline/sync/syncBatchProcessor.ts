@@ -41,6 +41,7 @@ export interface BatchProcessOptions {
 	jitter: boolean;
 	timeoutMs?: number | undefined;
 	fetchImpl?: typeof fetch | undefined;
+	signal?: AbortSignal | undefined;
 	emit: (type: "progress" | "complete" | "conflict" | "error" | "slow_drain", data: unknown) => void;
 }
 
@@ -50,6 +51,31 @@ function unrefTimerIfSupported(timer: ReturnType<typeof setTimeout>): void {
 	if (typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function") {
 		timer.unref();
 	}
+}
+
+function sleepWithAbortAndUnref(delayMs: number, signal?: AbortSignal): Promise<void> {
+	if (signal?.aborted) {
+		return Promise.reject(signal.reason instanceof Error ? signal.reason : new Error("Sync aborted"));
+	}
+	return new Promise<void>((resolve, reject) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(signal?.reason instanceof Error ? signal.reason : new Error("Sync aborted"));
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
+			resolve();
+		}, Math.max(0, delayMs));
+		unrefTimerIfSupported(timer);
+		signal?.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
+function hasPermanentHttpStatusCode(errText: string): boolean {
+	const match = /\bHTTP\s+(\d{3})\b/i.exec(errText);
+	if (!match?.[1]) return false;
+	const code = Number.parseInt(match[1], 10);
+	return code >= 400 && code < 500 && code !== 408 && code !== 429;
 }
 
 export async function processBatchWithRetry(params: BatchProcessOptions): Promise<SyncBatchDrainResult> {
@@ -64,6 +90,7 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 		jitter,
 		timeoutMs = DEFAULT_SYNC_FETCH_TIMEOUT_MS,
 		fetchImpl,
+		signal,
 		emit,
 	} = params;
 	const result: SyncBatchDrainResult = {
@@ -135,9 +162,17 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 	try {
 		for (let attempt = 0; attempt <= maxRetries; attempt++) {
 			let abortTimer: ReturnType<typeof setTimeout> | null = null;
+			let onParentAbort: (() => void) | null = null;
+			const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
 			try {
+				if (signal?.aborted) {
+					throw signal.reason instanceof Error ? signal.reason : new Error("Sync aborted");
+				}
 				if (!fetchImpl) throw new Error("Fetch implementation is not available in environment");
-				const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+				if (controller && signal) {
+					onParentAbort = () => controller.abort(signal.reason);
+					signal.addEventListener("abort", onParentAbort, { once: true });
+				}
 				if (controller && timeoutMs > 0) {
 					abortTimer = setTimeout(() => controller.abort(), timeoutMs);
 					unrefTimerIfSupported(abortTimer);
@@ -174,11 +209,19 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 			} catch (err) {
 				lastError = err instanceof Error ? err : new Error(String(err));
 				logger.warn(`[OfflineSyncService] Batch push attempt ${attempt + 1}/${maxRetries + 1} failed: ${lastError.message}`);
-				if (err instanceof NonRetryableSyncHttpError) {
+				if (err instanceof NonRetryableSyncHttpError || signal?.aborted) {
 					break;
 				}
-				if (attempt < maxRetries) await new Promise((r) => setTimeout(r, calculateBackoffDelay(attempt, baseBackoffMs, maxBackoffMs, jitter)));
+				if (attempt < maxRetries) {
+					await sleepWithAbortAndUnref(
+						calculateBackoffDelay(attempt, baseBackoffMs, maxBackoffMs, jitter),
+						signal,
+					);
+				}
 			} finally {
+				if (controller && signal && onParentAbort) {
+					signal.removeEventListener("abort", onParentAbort);
+				}
 				if (abortTimer) {
 					clearTimeout(abortTimer);
 					abortTimer = null;
@@ -224,6 +267,7 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 				jitter,
 				timeoutMs,
 				fetchImpl,
+				signal,
 				emit,
 			});
 			isolatedResult.processedCount += singleRes.processedCount;
@@ -307,9 +351,7 @@ async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: 
 				const shouldQuarantine =
 					Boolean(mutRes.quarantineReasonCode) ||
 					isTempOfflineId(mut.entityId) ||
-					/400|403|404|409|422|validation|conflict|paid|tombstone|deleted|tenant boundary|hash|collision|forbidden|not found|locked|unsupported|invalid or missing/i.test(
-						errText,
-					);
+					hasPermanentHttpStatusCode(errText);
 				await updateOfflineMutationStatus(
 					mut.mutationId,
 					shouldQuarantine ? "quarantined" : "failed",

@@ -126,7 +126,7 @@ test("triggerApiBackup and runVaultBackupCycle call /api/settings/backup/create 
 		assert.equal(received[0].method, "POST");
 		assert.equal(received[0].url, "/api/settings/backup/create");
 		assert.equal(received[0].auth, "Bearer staff-tok-123");
-		assert.equal(received[0].staffToken, "staff-tok-123");
+		assert.equal(received[0].staffToken, undefined);
 		assert.equal(received[0].body, "{}");
 
 		const cycleRes = await autoBackupVaultRunner.runVaultBackupCycle({

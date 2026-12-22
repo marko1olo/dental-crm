@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
@@ -21,6 +21,8 @@ export const PUBLIC_SAMPLE_KEY = "DUMMY_SAMPLE_KEY_NOT_A_REAL_SECRET";
 export interface BackupResult {
 	success: boolean;
 	filePath?: string | undefined;
+	sha256?: string | undefined;
+	sizeBytes?: number | undefined;
 	error?: string | undefined;
 }
 
@@ -168,10 +170,19 @@ export function resolveBackupCandidateKeys(
 	return out;
 }
 
-export function removePartialFile(filePath: string): void {
+function isEnoentErr(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		Reflect.get(error, "code") === "ENOENT"
+	);
+}
+
+export async function removePartialFile(filePath: string): Promise<void> {
 	try {
-		if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+		await fsp.unlink(filePath);
 	} catch (error) {
+		if (isEnoentErr(error)) return;
 		logger.warn(
 			{ err: safeLogError(error), filePath },
 			"Не удалось удалить незавершённый файл копии",
@@ -179,15 +190,25 @@ export function removePartialFile(filePath: string): void {
 	}
 }
 
-export function pruneOldBackups(
+export async function pruneOldBackups(
 	retentionDays = Number(process.env.DENTE_BACKUP_RETENTION_DAYS ?? 30),
-): void {
+): Promise<void> {
 	if (!Number.isFinite(retentionDays) || retentionDays <= 0) return;
 	const dir = backupsDirectory();
-	if (!fs.existsSync(dir)) return;
+	let names: string[];
+	try {
+		names = await fsp.readdir(dir);
+	} catch (error) {
+		if (isEnoentErr(error)) return;
+		logger.warn(
+			{ err: safeLogError(error) },
+			"Не удалось очистить старые копии",
+		);
+		return;
+	}
 	const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
 	try {
-		for (const name of fs.readdirSync(dir)) {
+		for (const name of names) {
 			const isClusterBackup =
 				name.startsWith("dente_crm_backup_") && name.endsWith(".sql.enc");
 			const isTenantBackup =
@@ -195,7 +216,10 @@ export function pruneOldBackups(
 			if (!isClusterBackup && !isTenantBackup) continue;
 			const full = path.join(dir, name);
 			try {
-				if (fs.statSync(full).mtimeMs < cutoff) fs.unlinkSync(full);
+				const stat = await fsp.stat(full);
+				if (stat.mtimeMs < cutoff) {
+					await fsp.unlink(full);
+				}
 			} catch (unlinkErr) {
 				logger.debug(
 					{ err: safeLogError(unlinkErr), file: full },

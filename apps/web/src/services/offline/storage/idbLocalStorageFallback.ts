@@ -52,13 +52,15 @@ export function cleanupChunkedLocalStorage(key: string): void {
 export function saveToLocalStorageSafe(key: string, valueStr: string): boolean {
 	if (typeof window === "undefined") return false;
 	try {
-		cleanupChunkedLocalStorage(key);
-
 		if (valueStr.length <= CHUNK_SIZE_BYTES) {
-			return safeLocalStorageSetItem(key, valueStr);
+			const saved = safeLocalStorageSetItem(key, valueStr);
+			if (saved) {
+				cleanupChunkedLocalStorage(key);
+			}
+			return saved;
 		}
 
-		// Chunking for large payloads
+		// Chunking for large payloads: preserve previous direct/chunked value on quota failure
 		const totalChunks = Math.ceil(valueStr.length / CHUNK_SIZE_BYTES);
 		const manifest = {
 			totalChunks,
@@ -66,11 +68,23 @@ export function saveToLocalStorageSafe(key: string, valueStr: string): boolean {
 			createdAt: Date.now(),
 		};
 
+		let writtenChunks = 0;
 		for (let i = 0; i < totalChunks; i++) {
 			const chunk = valueStr.substring(i * CHUNK_SIZE_BYTES, (i + 1) * CHUNK_SIZE_BYTES);
-			safeLocalStorageSetItem(`${key}__chk_${i}`, chunk);
+			if (!safeLocalStorageSetItem(`${key}__chk_${i}`, chunk, true)) {
+				for (let j = 0; j < writtenChunks; j++) {
+					safeLocalStorageRemoveItem(`${key}__chk_${j}`);
+				}
+				return false;
+			}
+			writtenChunks++;
 		}
-		safeLocalStorageSetItem(`${CHUNK_MANIFEST_PREFIX}${key}`, JSON.stringify(manifest));
+		if (!safeLocalStorageSetItem(`${CHUNK_MANIFEST_PREFIX}${key}`, JSON.stringify(manifest), true)) {
+			for (let j = 0; j < writtenChunks; j++) {
+				safeLocalStorageRemoveItem(`${key}__chk_${j}`);
+			}
+			return false;
+		}
 		safeLocalStorageRemoveItem(key);
 		return true;
 	} catch (err) {

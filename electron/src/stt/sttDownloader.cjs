@@ -296,24 +296,45 @@ class SttPackageDownloader {
 							? Readable.fromWeb(response.body)
 							: response.body;
 
+					const chunkIdleTimeoutMs = Math.max(50, Number(options.chunkIdleTimeoutMs) || 30_000);
 					await new Promise((resolve, reject) => {
-						const onAbort = () => {
-							nodeReadable.destroy(new Error("STT_DOWNLOAD_CANCELLED"));
-							writeStream.destroy(new Error("STT_DOWNLOAD_CANCELLED"));
-							reject(new Error("STT_DOWNLOAD_CANCELLED"));
+						let settled = false;
+						let idleTimer = null;
+						const clearIdle = () => {
+							if (idleTimer) {
+								clearTimeout(idleTimer);
+								idleTimer = null;
+							}
 						};
-						controller.signal.addEventListener("abort", onAbort, { once: true });
-
-						writeStream.on("error", (err) => {
+						const failStream = (err) => {
+							if (settled) return;
+							settled = true;
+							clearIdle();
 							controller.signal.removeEventListener("abort", onAbort);
-							reject(err);
-						});
-						nodeReadable.on("error", (err) => {
-							controller.signal.removeEventListener("abort", onAbort);
+							nodeReadable.destroy();
 							writeStream.destroy();
 							reject(err);
-						});
+						};
+						const resetIdle = () => {
+							clearIdle();
+							idleTimer = setTimeout(() => {
+								const timeoutErr = new Error(`STT_DOWNLOAD_IDLE_TIMEOUT:${packId}`);
+								failStream(timeoutErr);
+								controller.abort(timeoutErr);
+							}, chunkIdleTimeoutMs);
+							if (typeof idleTimer.unref === "function") idleTimer.unref();
+						};
+						const onAbort = () => {
+							failStream(new Error("STT_DOWNLOAD_CANCELLED"));
+						};
+						controller.signal.addEventListener("abort", onAbort, { once: true });
+						resetIdle();
+
+						writeStream.on("error", failStream);
+						nodeReadable.on("error", failStream);
 						nodeReadable.on("data", (chunk) => {
+							if (settled) return;
+							resetIdle();
 							const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
 							downloadedBytes += buf.byteLength;
 							if (liveHash) {
@@ -335,8 +356,15 @@ class SttPackageDownloader {
 							}
 						});
 						nodeReadable.on("end", () => {
+							if (settled) return;
+							clearIdle();
 							controller.signal.removeEventListener("abort", onAbort);
-							writeStream.end(() => resolve());
+							writeStream.end(() => {
+								if (!settled) {
+									settled = true;
+									resolve();
+								}
+							});
 						});
 					});
 
@@ -394,7 +422,7 @@ class SttPackageDownloader {
 				} catch (candidateErr) {
 					lastErr = candidateErr;
 					const msg = candidateErr instanceof Error ? candidateErr.message : String(candidateErr);
-					if (msg.includes("STT_DOWNLOAD_CANCELLED") || msg.includes("STT_SHA256_MISMATCH")) {
+					if (msg.includes("STT_DOWNLOAD_CANCELLED") || msg.includes("STT_SHA256_MISMATCH") || msg.includes("STT_DOWNLOAD_IDLE_TIMEOUT")) {
 						throw candidateErr;
 					}
 					logger.warn("STT package download candidate failed; trying next mirror", {

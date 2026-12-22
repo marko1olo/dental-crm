@@ -6,6 +6,7 @@ import {
 	type SyncMutationEnvelope,
 	type SyncMutationResult,
 	computePayloadHash,
+	generateUuidV7,
 	lanMeshHandshakePayloadSchema,
 	lanP2PMessageSchema,
 	meshSyncExchangeRequestSchema,
@@ -23,7 +24,7 @@ import {
 	lanWritePermission,
 } from "./lanPairingStoreAndRoutes.js";
 
-function normalizeMeshEntityKind(kind: string): SyncMutationEntityKind {
+function normalizeMeshEntityKind(kind: string): SyncMutationEntityKind | null {
 	const normalized = kind.toLowerCase().trim();
 	if (normalized === "appointment") return "appointment";
 	if (normalized === "visit") return "visit";
@@ -48,7 +49,7 @@ function normalizeMeshEntityKind(kind: string): SyncMutationEntityKind {
 	if (normalized === "patient_administrative_profile") {
 		return "patient_administrative_profile";
 	}
-	return "patient";
+	return null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -171,7 +172,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const meshService = getLanMeshService();
+			const meshService = getLanMeshService({ clinicId: organizationId });
 			const badge = meshService.getStatusBadge();
 
 			// Schema incompatibility guard: reject direct mutations if schema is incompatible
@@ -204,24 +205,33 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				}
 			}
 
-			const envelopes: SyncMutationEnvelope[] = parseRes.data.mutations.map((m) => {
+			const envelopes: SyncMutationEnvelope[] = [];
+			for (const m of parseRes.data.mutations) {
+				const entityKind = normalizeMeshEntityKind(m.entityKind);
+				if (!entityKind) {
+					return reply.code(400).send({
+						ok: false,
+						error: "InvalidMutationEntityKind",
+						message: `Неизвестный тип сущности мутации: ${m.entityKind}`,
+					});
+				}
 				const payload: Record<string, unknown> = isRecord(m.payload)
 					? m.payload
 					: { value: m.payload };
 				const action: "create" | "update" | "delete" =
 					m.action === "delete" ? "delete" : m.action === "create" ? "create" : "update";
-				return {
+				envelopes.push({
 					mutationId: m.id,
 					idempotencyKey: m.idempotencyKey,
 					payloadHash: computePayloadHash(payload),
-					entityKind: normalizeMeshEntityKind(m.entityKind),
+					entityKind,
 					entityId: m.entityId,
 					action,
 					payload,
 					updatedAt: new Date(m.timestamp).toISOString(),
 					clientId: m.originNodeId,
-				};
-			});
+				});
+			}
 
 			let appliedCount = 0;
 			let duplicateCount = 0;
@@ -232,7 +242,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				const pushResult = await SyncGatewayService.processPushBatch(
 					orgId,
 					{
-						syncBatchId: `mesh-batch-${Date.now()}`,
+						syncBatchId: generateUuidV7(),
 						clientId: parseRes.data.mutations[0]?.originNodeId || "mesh-satellite",
 						mutations: envelopes,
 						sentAt: new Date().toISOString(),
@@ -306,7 +316,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 					message: "Запрещён обмен мутациями mesh для другой организации.",
 				});
 			}
-			const meshService = getLanMeshService();
+			const meshService = getLanMeshService({ clinicId: organizationId });
 			const responderNodeId = meshService.nodeId;
 			const responderTime = new Date().toISOString();
 

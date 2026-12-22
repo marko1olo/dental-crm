@@ -29,6 +29,7 @@ import {
 	vectorClockToString,
 } from "@dental/shared";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { logger } from "../../utils/logger";
 import {
 	type DiscoveredLanServer,
@@ -277,21 +278,21 @@ export class LanMeshReplicationService {
 		if (!fetcher) return null;
 
 		try {
-			const pending = await getPendingOfflineMutations({
-				organizationId: this.organizationId,
-			});
+			const pending = await getPendingOfflineMutations(
+				this.organizationId !== undefined ? { organizationId: this.organizationId } : undefined,
+			);
 			const envelopes = this.buildOutboxEnvelopes(pending);
 
-			this.localVectorClock = incrementVectorClock(this.localVectorClock, this.nodeId);
+			const nextVectorClock = incrementVectorClock(this.localVectorClock, this.nodeId);
 
 			const requestPayload: MeshSyncExchangeRequest = {
 				exchangeId: generateMutationUuid(),
 				senderNodeId: this.nodeId,
 				senderRole: this.nodeRole,
-				senderVectorClock: { ...this.localVectorClock },
+				senderVectorClock: { ...nextVectorClock },
 				mutations: envelopes,
 				sentAt: nowIsoWithMs(),
-				organizationId: this.organizationId,
+				...(this.organizationId !== undefined ? { organizationId: this.organizationId } : {}),
 			};
 
 			const targetUrl = `${targetPeer.baseUrl.replace(/\/+$/, "")}/api/sync/mesh/exchange`;
@@ -313,12 +314,12 @@ export class LanMeshReplicationService {
 			try {
 				res = await fetcher(targetUrl, {
 					method: "POST",
-					headers: {
+					headers: getDenteAuthHeaders({
 						"Content-Type": "application/json",
 						"Idempotency-Key": requestPayload.exchangeId,
 						"x-dente-mesh-sender": this.nodeId,
 						"x-dente-mesh-role": this.nodeRole,
-					},
+					}),
 					body: JSON.stringify(requestPayload),
 					...(controller ? { signal: controller.signal } : {}),
 				});
@@ -330,6 +331,7 @@ export class LanMeshReplicationService {
 				logger.warn(
 					`[LanMeshReplicationService] Replication with ${targetPeer.name} returned HTTP ${res.status}`,
 				);
+				this.emit("error", { peer: targetPeer, status: res.status });
 				return null;
 			}
 
@@ -338,20 +340,38 @@ export class LanMeshReplicationService {
 				logger.warn(
 					`[LanMeshReplicationService] Invalid mesh exchange response shape from ${targetPeer.name}`,
 				);
+				this.emit("error", { peer: targetPeer, error: "InvalidMeshExchangeResponse" });
 				return null;
 			}
 			const responseData = rawResponse;
 
-			// Update vector clock from peer response
+			// Commit incremented vector clock strictly AFTER a verified 2xx peer response
 			this.localVectorClock = mergeVectorClocks(
-				this.localVectorClock,
+				nextVectorClock,
 				responseData.responderVectorClock,
 			);
 
-			// Mark local applied & duplicate mutations as synced
+			// Update local outbox mutations according to every SyncMutationStatus returned by peer
 			for (const result of responseData.results) {
-				if (result.status === "applied" || result.status === "duplicate" || result.status === "merged") {
+				if (
+					result.status === "applied" ||
+					result.status === "duplicate" ||
+					result.status === "merged" ||
+					result.status === "conflict_resolved"
+				) {
 					await updateOfflineMutationStatus(result.mutationId, "synced");
+				} else if (result.status === "quarantined") {
+					await updateOfflineMutationStatus(
+						result.mutationId,
+						"quarantined",
+						result.error || "Операция отложена для проверки",
+					);
+				} else if (result.status === "rejected") {
+					await updateOfflineMutationStatus(
+						result.mutationId,
+						result.quarantineReasonCode ? "quarantined" : "failed",
+						result.error || "Операция отклонена узлом сети",
+					);
 				}
 			}
 
@@ -371,6 +391,7 @@ export class LanMeshReplicationService {
 				`[LanMeshReplicationService] Replication with peer ${targetPeer.name} failed:`,
 				err,
 			);
+			this.emit("error", { peer: targetPeer, error: err instanceof Error ? err.message : String(err) });
 			return null;
 		}
 	}

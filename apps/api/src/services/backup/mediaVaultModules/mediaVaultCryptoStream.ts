@@ -119,7 +119,7 @@ export async function encryptMediaFileStreaming(params: {
 		}
 		await fsp.rename(partPath, targetBlobPath);
 	} catch (err) {
-		removePartialFile(partPath);
+		await removePartialFile(partPath);
 		throw err;
 	}
 }
@@ -202,7 +202,7 @@ export async function decryptMediaBlobWithKey(params: {
 	} catch (err) {
 		readStream.destroy();
 		writeStream.destroy();
-		removePartialFile(partPath);
+		await removePartialFile(partPath);
 		throw err;
 	}
 }

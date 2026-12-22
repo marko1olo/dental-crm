@@ -128,15 +128,31 @@ function parseSbPilotResultFiles(eContent, pContent) {
 	};
 }
 
-function appendCrashJournalEntry(journalPath, entry) {
+const MAX_POS_HTTP_RESPONSE_BYTES = 4 * 1024 * 1024;
+
+async function appendCrashJournalEntry(journalPath, entry) {
+	let fh = null;
 	try {
-		fs.mkdirSync(path.dirname(journalPath), { recursive: true });
-		fs.appendFileSync(journalPath, `${JSON.stringify(entry)}\n`, "utf8");
+		await fs.promises.mkdir(path.dirname(journalPath), { recursive: true });
+		fh = await fs.promises.open(journalPath, "a", 0o600);
+		await fh.write(`${JSON.stringify(entry)}\n`, null, "utf8");
+		await fh.sync();
 	} catch (err) {
 		logger.warn("Failed to append POS approved crash journal", {
 			journalPath,
 			error: err instanceof Error ? err.message : String(err),
 		});
+	} finally {
+		if (fh) {
+			try {
+				await fh.close();
+			} catch (closeErr) {
+				logger.warn("Failed to close POS crash journal handle", {
+					journalPath,
+					error: closeErr instanceof Error ? closeErr.message : String(closeErr),
+				});
+			}
+		}
 	}
 }
 
@@ -209,7 +225,7 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 		);
 		if (result.approved) {
 			const journalPath = path.join(workDir, "pos-approved-journal.jsonl");
-			appendCrashJournalEntry(journalPath, {
+			await appendCrashJournalEntry(journalPath, {
 				sagaId: command.sagaId,
 				operation: command.operation,
 				amountKopecks: command.amountKopecks,
@@ -272,8 +288,31 @@ function parseInpasDcServiceXml(xmlText) {
 
 function httpPostText({ host, port, pathName = "/", body, contentType, timeoutMs }) {
 	return new Promise((resolve, reject) => {
+		const safeTimeoutMs = Math.max(50, Number(timeoutMs) || 60000);
 		const buf = Buffer.from(body, "utf8");
-		const req = http.request(
+		let settled = false;
+		let req = null;
+
+		const finish = (err, value) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(deadlineTimer);
+			if (err) {
+				if (req && !req.destroyed) req.destroy();
+				reject(err);
+				return;
+			}
+			resolve(value);
+		};
+
+		const deadlineTimer = setTimeout(() => {
+			const timeoutErr = new Error(`POS timeout ${host}:${port} (${safeTimeoutMs}ms)`);
+			timeoutErr.code = "POS_TIMEOUT";
+			finish(timeoutErr);
+		}, safeTimeoutMs);
+		if (typeof deadlineTimer.unref === "function") deadlineTimer.unref();
+
+		req = http.request(
 			{
 				host,
 				port,
@@ -282,22 +321,49 @@ function httpPostText({ host, port, pathName = "/", body, contentType, timeoutMs
 				headers: {
 					"Content-Type": contentType,
 					"Content-Length": String(buf.length),
+					Connection: "close",
 				},
-				timeout: timeoutMs,
+				timeout: safeTimeoutMs,
 			},
 			(res) => {
 				const chunks = [];
-				res.on("data", (c) => chunks.push(c));
+				let totalBytes = 0;
+				res.on("data", (c) => {
+					if (settled) return;
+					const bufChunk = Buffer.isBuffer(c) ? c : Buffer.from(c);
+					totalBytes += bufChunk.length;
+					if (totalBytes > MAX_POS_HTTP_RESPONSE_BYTES) {
+						const overflowErr = new Error(
+							`POS response exceeded ${MAX_POS_HTTP_RESPONSE_BYTES} bytes (${host}:${port})`,
+						);
+						overflowErr.code = "POS_RESPONSE_OVERFLOW";
+						finish(overflowErr);
+						return;
+					}
+					chunks.push(bufChunk);
+				});
+				res.on("error", (resErr) => {
+					finish(resErr);
+				});
+				res.on("aborted", () => {
+					const abortErr = new Error(`POS response aborted (${host}:${port})`);
+					abortErr.code = "POS_CONNECTION_ABORTED";
+					finish(abortErr);
+				});
 				res.on("end", () => {
-					resolve({
+					finish(null, {
 						statusCode: res.statusCode ?? 0,
 						body: Buffer.concat(chunks).toString("utf8"),
 					});
 				});
 			},
 		);
-		req.on("timeout", () => req.destroy(new Error(`POS timeout ${host}:${port}`)));
-		req.on("error", reject);
+		req.on("timeout", () => {
+			const timeoutErr = new Error(`POS timeout ${host}:${port}`);
+			timeoutErr.code = "POS_TIMEOUT";
+			finish(timeoutErr);
+		});
+		req.on("error", (err) => finish(err));
 		req.write(buf);
 		req.end();
 	});
@@ -396,6 +462,7 @@ async function executePosTerminalCommand(command, config = {}, deps = {}) {
 }
 
 module.exports = {
+	MAX_POS_HTTP_RESPONSE_BYTES,
 	decodeCp866Buffer,
 	encodeCp866Buffer,
 	withTerminalMutex,

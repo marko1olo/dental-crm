@@ -33,6 +33,7 @@ import type {
 } from "./types";
 
 const LAST_SYNC_TIMESTAMP_KEY = "dente_last_sync_timestamp";
+const LAST_SYNC_TIMESTAMP_KEY_PREFIX = "dente_last_sync_timestamp_v1:";
 const LAST_SYNC_SEQ_KEY_PREFIX = "dente_last_sync_seq_v1:";
 const MAX_PULL_PAGES = 10;
 const PULL_FETCH_TIMEOUT_MS = 30_000;
@@ -81,6 +82,10 @@ function buildSeqStorageKey(organizationId?: string): string {
 	return `${LAST_SYNC_SEQ_KEY_PREFIX}${resolveActiveOfflineOrgScope(organizationId)}`;
 }
 
+function buildTimestampStorageKey(organizationId?: string): string {
+	return `${LAST_SYNC_TIMESTAMP_KEY_PREFIX}${resolveActiveOfflineOrgScope(organizationId)}`;
+}
+
 export class SyncEngine {
 	private static instance: SyncEngine | null = null;
 	private isRunning = false;
@@ -113,7 +118,7 @@ export class SyncEngine {
 	private restoreCursors(organizationId?: string): void {
 		if (typeof localStorage === "undefined") return;
 		try {
-			const storedTs = localStorage.getItem(LAST_SYNC_TIMESTAMP_KEY);
+			const storedTs = localStorage.getItem(buildTimestampStorageKey(organizationId));
 			if (storedTs) {
 				this.lastSyncTimestampIso = storedTs;
 			}
@@ -139,7 +144,7 @@ export class SyncEngine {
 		if (typeof localStorage === "undefined") return;
 		try {
 			if (serverTimeIso) {
-				localStorage.setItem(LAST_SYNC_TIMESTAMP_KEY, serverTimeIso);
+				localStorage.setItem(buildTimestampStorageKey(organizationId), serverTimeIso);
 			}
 			if (this.lastSyncedSeqId !== null) {
 				localStorage.setItem(buildSeqStorageKey(organizationId), String(this.lastSyncedSeqId));
@@ -156,9 +161,11 @@ export class SyncEngine {
 	public resetCursors(organizationId?: string): void {
 		this.lastSyncTimestampIso = null;
 		this.lastSyncedSeqId = null;
+		this.lastSyncError = null;
 		if (typeof localStorage !== "undefined") {
 			try {
 				localStorage.removeItem(LAST_SYNC_TIMESTAMP_KEY);
+				localStorage.removeItem(buildTimestampStorageKey(organizationId));
 				localStorage.removeItem(buildSeqStorageKey(organizationId));
 			} catch (err: unknown) {
 				logger.debug("[SyncEngine] Failed to reset cursors in localStorage:", err);
@@ -401,6 +408,8 @@ export class SyncEngine {
 					let pageCount = 0;
 					let latestPulledSeqId = this.lastSyncedSeqId ?? 0;
 					let latestPulledServerTime: string | null = null;
+					let pullFailed = false;
+					let pullErrorMessage: string | null = null;
 
 					while (pageCount < MAX_PULL_PAGES) {
 						pageCount++;
@@ -437,6 +446,8 @@ export class SyncEngine {
 						}
 
 						if (!pullRes.ok) {
+							pullFailed = true;
+							pullErrorMessage = `Ошибка синхронизации (HTTP ${pullRes.status})`;
 							logger.warn(`[SyncEngine] Delta pull returned HTTP ${pullRes.status}`);
 							break;
 						}
@@ -445,6 +456,8 @@ export class SyncEngine {
 						const unwrapped = unwrapApiEnvelope(rawJson);
 						const parsedPull = syncPullResponseSchema.safeParse(unwrapped);
 						if (!parsedPull.success) {
+							pullFailed = true;
+							pullErrorMessage = "Некорректный формат ответа сервера синхронизации";
 							logger.warn("[SyncEngine] Delta pull payload failed schema check", parsedPull.error);
 							break;
 						}
@@ -574,6 +587,13 @@ export class SyncEngine {
 						conflicts: [],
 					};
 
+					if (pullFailed) {
+						const errMsg = pullErrorMessage ?? "Ошибка получения обновлений синхронизации";
+						this.lastSyncError = errMsg;
+						this.emit("sync_error", { error: errMsg });
+						return result;
+					}
+
 					if (latestPulledServerTime) {
 						result.serverTime = latestPulledServerTime;
 					}
@@ -583,7 +603,11 @@ export class SyncEngine {
 						latestPulledServerTime,
 					);
 				} catch (pullErr) {
+					const errMsg = pullErr instanceof Error ? pullErr.message : String(pullErr);
+					this.lastSyncError = errMsg;
 					logger.warn("[SyncEngine] Delta pull non-fatal error:", pullErr);
+					this.emit("sync_error", { error: errMsg });
+					return result;
 				}
 			}
 

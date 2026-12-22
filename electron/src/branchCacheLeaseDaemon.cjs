@@ -11,10 +11,10 @@
  *   executes `POST /api/sync/branch-lease/settle` + re-refresh as soon as WAN connectivity returns.
  */
 
-const crypto = require("node:crypto");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const {
+	generateUuidV7,
 	readJsonDurableSync,
 	writeJsonDurableSync,
 } = require("./zeroBrickFleetGuard.cjs");
@@ -25,7 +25,7 @@ const DEFAULT_LEASE_REFRESH_INTERVAL_MS = 5 * 60_000;
 const DEFAULT_MAX_LEASE_TTL_MS = 24 * 60 * 60_000;
 
 function generateIdempotencyKey() {
-	return crypto.randomUUID();
+	return generateUuidV7();
 }
 
 function toSafeKopecksInt(val) {

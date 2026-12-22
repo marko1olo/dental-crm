@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import { requireDatabaseUrl } from "../../db/client.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { requireSettingsSensitiveReadAccess } from "./settingsHelpers/settingsGuards.js";
@@ -26,6 +27,18 @@ import {
 } from "../../services/sec6/index.js";
 
 const logger = createApiLogger("backupRoutes");
+
+interface CachedBackupFileMeta {
+	readonly mtimeMs: number;
+	readonly sizeBytes: number;
+	readonly sha256: string;
+	readonly format: string;
+}
+
+const backupFileMetaCache = new BoundedTtlMap<string, CachedBackupFileMeta>({
+	maxEntries: 256,
+	ttlMs: 30 * 60_000,
+});
 
 const createBackupBodySchema = z
 	.object({
@@ -132,22 +145,32 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 				);
 
 				const backups = (
-					await mapWithConcurrency(matchingFiles, 4, async (filename) => {
+					await mapWithConcurrency(matchingFiles, 1, async (filename) => {
 						const fullPath = path.join(dir, filename);
 						const stat = await fsPromises.stat(fullPath);
+						const cached = backupFileMetaCache.get(fullPath);
 						let sha256 = "";
 						let format = "legacy";
-						try {
-							[sha256, format] = await Promise.all([
-								computeFileSha256Stream(fullPath),
-								readArchiveMagic(fullPath),
-							]);
-						} catch (hashErr: unknown) {
-							request.log.warn(
-								{ err: safeLogError(hashErr), filename },
-								"[backup] Failed to compute backup metadata",
-							);
-							sha256 = "";
+						if (cached && cached.mtimeMs === stat.mtimeMs && cached.sizeBytes === stat.size) {
+							sha256 = cached.sha256;
+							format = cached.format;
+						} else {
+							try {
+								sha256 = await computeFileSha256Stream(fullPath);
+								format = await readArchiveMagic(fullPath);
+								backupFileMetaCache.set(fullPath, {
+									mtimeMs: stat.mtimeMs,
+									sizeBytes: stat.size,
+									sha256,
+									format,
+								});
+							} catch (hashErr: unknown) {
+								request.log.warn(
+									{ err: safeLogError(hashErr), filename },
+									"[backup] Failed to compute backup metadata",
+								);
+								sha256 = "";
+							}
 						}
 						return {
 							id: filename,
@@ -483,6 +506,15 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 					{ err: safeLogError(err), organizationId: orgId, filename },
 					"[backup] Failed to restore tenant backup",
 				);
+				const isIncompatibleSchemaErr = /Incompatible backup archive/i.test(msg);
+				if (isIncompatibleSchemaErr) {
+					return reply.code(409).send({
+						success: false,
+						error: "BackupSchemaIncompatible",
+						message:
+							"Резервная копия создана на более новой версии схемы базы данных. Сначала обновите приложение.",
+					});
+				}
 				const isIntegrityOrTenantErr =
 					/Unsupported state|unable to authenticate|Tenant mismatch|Corrupted backup|Unsupported archive|Incomplete backup/i.test(
 						msg,

@@ -43,6 +43,7 @@ export interface OfflineStore {
 	isSyncing: boolean;
 	lastSyncAt: string | null;
 	lastSyncError: string | null;
+	activeOrganizationId: string | null;
 	draftsByKey: Record<string, OfflineDraft>;
 	metrics: OfflineQueueMetrics;
 
@@ -108,6 +109,12 @@ function normalizeMutation(mutation: OfflineMutation<unknown>): OfflineMutation 
 		authorUserId: mutation.authorUserId,
 		status: mutation.status,
 		retryCount: mutation.retryCount,
+		...(mutation.syncingStartedAtMs !== undefined
+			? { syncingStartedAtMs: mutation.syncingStartedAtMs }
+			: {}),
+		...(mutation.nextRetryAtMs !== undefined
+			? { nextRetryAtMs: mutation.nextRetryAtMs }
+			: {}),
 		lastError: mutation.lastError,
 	};
 }
@@ -138,11 +145,15 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	isSyncing: false,
 	lastSyncAt: null,
 	lastSyncError: null,
+	activeOrganizationId: null,
 	draftsByKey: {},
 	metrics: initialMetrics,
 
 	refreshQueue: async (filter) => {
 		try {
+			if (filter?.organizationId !== undefined) {
+				set({ activeOrganizationId: filter.organizationId || null });
+			}
 			const pending = await getPendingOfflineMutations(filter);
 			const metrics = await getOfflineQueueMetrics();
 			set({
@@ -187,7 +198,8 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	},
 
 	syncOutbox: async (executor) => {
-		const { isSyncing, networkState } = get();
+		const { isSyncing, networkState, activeOrganizationId } = get();
+		const orgFilter = activeOrganizationId ? { organizationId: activeOrganizationId } : undefined;
 		const isConnected = networkState.isOnline || networkState.isLan;
 		if (isSyncing || !isConnected) {
 			return { syncedCount: 0, failedCount: 0 };
@@ -199,7 +211,7 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 
 		try {
 			if (executor) {
-				const pending = await getPendingOfflineMutations();
+				const pending = await getPendingOfflineMutations(orgFilter);
 
 				for (const mutation of pending) {
 					try {
@@ -232,7 +244,9 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 
 				await clearSyncedOfflineMutations();
 			} else {
-				const drainResult = await OfflineSyncService.getInstance().drainOutbox();
+				const drainResult = await OfflineSyncService.getInstance().drainOutbox(
+					activeOrganizationId ? { organizationId: activeOrganizationId } : undefined,
+				);
 				syncedCount =
 					drainResult.appliedCount +
 					drainResult.duplicateCount +
@@ -254,7 +268,7 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 				}
 			}
 
-			const remaining = await getPendingOfflineMutations();
+			const remaining = await getPendingOfflineMutations(orgFilter);
 			const metrics = await getOfflineQueueMetrics();
 
 			set({
@@ -262,6 +276,10 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 				pendingMutationCount: remaining.length,
 				metrics,
 				lastSyncAt: new Date().toISOString(),
+				lastSyncError:
+					failedCount > 0
+						? `Не удалось синхронизировать операций: ${failedCount}`
+						: null,
 				isSyncing: false,
 			});
 
@@ -269,7 +287,7 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 		} catch (err) {
 			const errorMsg =
 				err instanceof Error ? err.message : "General sync error";
-			const remaining = await getPendingOfflineMutations().catch((refreshErr: unknown) => {
+			const remaining = await getPendingOfflineMutations(orgFilter).catch((refreshErr: unknown) => {
 				logger.warn("[offlineStore] Failed to refresh pending mutations after sync error", refreshErr);
 				return [];
 			});
@@ -289,8 +307,9 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	},
 
 	removeMutation: async (mutationId: string) => {
+		const orgId = get().activeOrganizationId;
 		await deleteOfflineMutation(mutationId);
-		const remaining = await getPendingOfflineMutations();
+		const remaining = await getPendingOfflineMutations(orgId ? { organizationId: orgId } : undefined);
 		const metrics = await getOfflineQueueMetrics();
 		set({
 			pendingMutations: remaining,
@@ -406,8 +425,9 @@ export const useOfflineStore = create<OfflineStore>((set, get) => ({
 	},
 
 	clearSynced: async () => {
+		const orgId = get().activeOrganizationId;
 		const count = await clearSyncedOfflineMutations();
-		const remaining = await getPendingOfflineMutations();
+		const remaining = await getPendingOfflineMutations(orgId ? { organizationId: orgId } : undefined);
 		const metrics = await getOfflineQueueMetrics();
 		set({
 			pendingMutations: remaining,

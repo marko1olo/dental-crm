@@ -151,7 +151,6 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000) {
 				method: "POST",
 				headers: {
 					Authorization: `Bearer ${resolvedToken}`,
-					"x-dente-staff-token": resolvedToken,
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify({}),
@@ -201,6 +200,7 @@ async function runPgDumpStreamBackup(options = {}) {
 	const prefix = options.filePrefix ? String(options.filePrefix).replace(/[^a-zA-Z0-9._-]/g, "-") : "dente-pg18";
 	const fileName = `${prefix}-${stamp}.sql.gz.enc`;
 	const outPath = path.join(vaultDir, fileName);
+	const partPath = `${outPath}.part`;
 
 	const iv = crypto.randomBytes(VAULT_GCM_IV_BYTES);
 	const cipher = crypto.createCipheriv("aes-256-gcm", keyResult.key, iv);
@@ -228,7 +228,7 @@ async function runPgDumpStreamBackup(options = {}) {
 		});
 
 		const gzip = zlib.createGzip({ level: 6 });
-		const outStream = fs.createWriteStream(outPath, { mode: 0o600 });
+		const outStream = fs.createWriteStream(partPath, { mode: 0o600 });
 		outStream.write(Buffer.concat([VAULT_MAGIC, iv]));
 
 		const sink = new Writable({
@@ -241,23 +241,44 @@ async function runPgDumpStreamBackup(options = {}) {
 			},
 		});
 
+		let settled = false;
+		const finish = (result) => {
+			if (settled) return;
+			settled = true;
+			resolve(result);
+		};
+
+		const cleanupPart = async () => {
+			try {
+				if (fs.existsSync(partPath)) {
+					await fs.promises.unlink(partPath);
+				}
+			} catch (unlinkErr) {
+				logger.debug("Cleanup of failed pg_dump partial output skipped", unlinkErr);
+			}
+		};
+
 		const pipePromise = (async () => {
-			await pipeline(child.stdout, gzip, cipher, sink);
-			const authTag = cipher.getAuthTag();
-			await new Promise((res, rej) => {
-				outStream.once("error", rej);
-				outStream.end(authTag, res);
-			});
+			try {
+				await pipeline(child.stdout, gzip, cipher, sink);
+				const authTag = cipher.getAuthTag();
+				await new Promise((res, rej) => {
+					outStream.once("error", rej);
+					outStream.end(authTag, (endErr) => (endErr ? rej(endErr) : res()));
+				});
+			} catch (pipeErr) {
+				outStream.destroy();
+				if (child && !child.killed) {
+					child.kill();
+				}
+				throw pipeErr;
+			}
 		})();
 
 		child.on("error", async (err) => {
 			outStream.destroy();
-			try {
-				await fs.promises.unlink(outPath);
-			} catch (unlinkErr) {
-				logger.debug("Cleanup of failed pg_dump output skipped", unlinkErr);
-			}
-			resolve({
+			await cleanupPart();
+			finish({
 				success: false,
 				mode: "pg_dump",
 				error: `pg_dump unavailable (${err.message})`,
@@ -274,12 +295,8 @@ async function runPgDumpStreamBackup(options = {}) {
 			}
 			if (code !== 0 || pipeError) {
 				outStream.destroy();
-				try {
-					await fs.promises.unlink(outPath);
-				} catch (unlinkErr) {
-					logger.debug("Cleanup of non-zero pg_dump output skipped", unlinkErr);
-				}
-				return resolve({
+				await cleanupPart();
+				finish({
 					success: false,
 					mode: "pg_dump",
 					exitCode: code,
@@ -288,13 +305,38 @@ async function runPgDumpStreamBackup(options = {}) {
 						stderr.trim() ||
 						`pg_dump exited with code ${code}`,
 				});
+				return;
+			}
+
+			let fh = null;
+			try {
+				fh = await fs.promises.open(partPath, "r+");
+				await fh.sync();
+				await fh.close();
+				fh = null;
+				await fs.promises.rename(partPath, outPath);
+			} catch (fsErr) {
+				if (fh) {
+					try {
+						await fh.close();
+					} catch (closeErr) {
+						logger.debug("Failed to close pg_dump partial handle", closeErr);
+					}
+				}
+				await cleanupPart();
+				finish({
+					success: false,
+					mode: "pg_dump",
+					error: fsErr instanceof Error ? fsErr.message : String(fsErr),
+				});
+				return;
 			}
 
 			const stat = await fs.promises.stat(outPath);
 			const pruned = options.skipPrune
 				? []
 				: await pruneVaultBackups(vaultDir, options.maxBackups || 14);
-			resolve({
+			finish({
 				success: true,
 				mode: "pg_dump",
 				encryption: "aes-256-gcm",

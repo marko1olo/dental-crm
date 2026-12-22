@@ -3,6 +3,7 @@
  * A/B Slot Boot Watchdog, Shadow Dry-Run & Resource/HDD Throttling (Horizon-V3F2).
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
@@ -398,6 +399,31 @@ class TokenBucketThrottleTransform extends Transform {
 
 // ElectronResourceLeaseArbitrator is imported from SSOT ./resourceLeaseArbitrator.cjs and re-exported below.
 
+let lastUuidV7Ms = 0;
+let uuidV7Seq = 0;
+
+function generateUuidV7(timestampMs) {
+	const now = timestampMs !== undefined ? Math.max(0, Math.floor(timestampMs)) : Date.now();
+	if (now === lastUuidV7Ms) {
+		uuidV7Seq = (uuidV7Seq + 1) & 0xfff;
+	} else {
+		lastUuidV7Ms = now;
+		uuidV7Seq = 0;
+	}
+	const bytes = crypto.randomBytes(16);
+	bytes[0] = Math.floor(now / 0x10000000000) & 0xff;
+	bytes[1] = Math.floor(now / 0x100000000) & 0xff;
+	bytes[2] = Math.floor(now / 0x1000000) & 0xff;
+	bytes[3] = Math.floor(now / 0x10000) & 0xff;
+	bytes[4] = Math.floor(now / 0x100) & 0xff;
+	bytes[5] = now & 0xff;
+	bytes[6] = 0x70 | ((uuidV7Seq >> 8) & 0x0f);
+	bytes[7] = uuidV7Seq & 0xff;
+	bytes[8] = (bytes[8] & 0x3f) | 0x80;
+	const hex = bytes.toString("hex");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 module.exports = {
 	DEFAULT_HDD_THROTTLE_BPS,
 	DEFAULT_MIN_DISK_FLOOR_BYTES,
@@ -405,6 +431,7 @@ module.exports = {
 	TokenBucketThrottleTransform,
 	checkDiskFreeSpaceGuard,
 	evaluateUpdateSafetyGate,
+	generateUuidV7,
 	initOrReadBootSlotState,
 	prepareAbSlotFlip,
 	readJsonDurableSync,

@@ -128,6 +128,8 @@ export async function executeDrainOutbox(
 		batchSize = 25, maxRetries = 3, baseBackoffMs = 400, maxBackoffMs = 8000,
 		jitter = true, organizationId, gatewayUrl = "/api/sync/gateway", headers = {},
 		fetchImpl = typeof fetch !== "undefined" ? fetch : undefined,
+		ignoreRetrySchedule = false,
+		signal,
 	} = options;
 	const mergedHeaders = {
 		...denteClinicalMutationHeaders(),
@@ -147,7 +149,39 @@ export async function executeDrainOutbox(
 		resolvedTempIds: {},
 	};
 
-	const pending = await getPendingOfflineMutations({ organizationId });
+	const MAX_FAILED_MUTATION_RETRIES = 10;
+	const rawPending = await getPendingOfflineMutations({ organizationId });
+	if (rawPending.length === 0) return totalResult;
+
+	const nowMs = Date.now();
+	const exhaustList: OfflineMutation[] = [];
+	const pending: OfflineMutation[] = [];
+	for (const mut of rawPending) {
+		if (mut.status === "failed" && (mut.retryCount || 0) >= MAX_FAILED_MUTATION_RETRIES) {
+			exhaustList.push(mut);
+			continue;
+		}
+		if (
+			!ignoreRetrySchedule &&
+			mut.status === "failed" &&
+			typeof mut.nextRetryAtMs === "number" &&
+			mut.nextRetryAtMs > nowMs
+		) {
+			continue;
+		}
+		pending.push(mut);
+	}
+	if (exhaustList.length > 0) {
+		const exhaustReason = "Превышено максимальное число попыток отправки — требуется проверка";
+		await quarantineOfflineMutations(
+			exhaustList.map((m) => ({ mutationId: m.mutationId, reason: exhaustReason })),
+		);
+		for (const m of exhaustList) {
+			totalResult.rejectedCount++;
+			totalResult.quarantinedCount = (totalResult.quarantinedCount ?? 0) + 1;
+			totalResult.errors.push({ mutationId: m.mutationId, error: exhaustReason });
+		}
+	}
 	if (pending.length === 0) return totalResult;
 
 	const clientId = getOrCreateClientId();
@@ -156,7 +190,7 @@ export async function executeDrainOutbox(
 		for (let i = 0; i < pending.length; i += batchSize) {
 			const batch = pending.slice(i, i + batchSize);
 			const batchResult = await processBatchWithRetry({
-				batch, clientId, gatewayUrl, headers: mergedHeaders, maxRetries, baseBackoffMs, maxBackoffMs, jitter, fetchImpl, emit,
+				batch, clientId, gatewayUrl, headers: mergedHeaders, maxRetries, baseBackoffMs, maxBackoffMs, jitter, fetchImpl, signal, emit,
 			});
 			mergeBatchResult(totalResult, batchResult);
 			emit("progress", { processed: totalResult.processedCount, total: pending.length, batchResult });
@@ -224,6 +258,7 @@ export async function executeDrainOutbox(
 				maxBackoffMs,
 				jitter,
 				fetchImpl,
+				signal,
 				emit,
 			});
 

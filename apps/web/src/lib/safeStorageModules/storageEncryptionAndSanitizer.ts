@@ -167,14 +167,22 @@ export function safeLocalStorageSetItem(key: string, value: string, immediate = 
 					return true;
 				} catch (retryErr) {
 					logStorageFallback("setLocalQuotaRetry", retryErr);
-					// LocalStorage переполнен даже после очистки: спасаем в IndexedDB fallback
-					void saveIdbStorageFallback(key, value);
-					return true;
+					// Резервная запись в браузерное хранилище при переполнении localStorage после очистки
+					if (isIdbStorageFallbackAvailable()) {
+						void saveIdbStorageFallback(key, value);
+						return true;
+					}
+					storageState.inMemoryStorageCache.delete(key);
+					return false;
 				}
 			}
 			logStorageFallback("setLocalImmediate", err);
-			void saveIdbStorageFallback(key, value);
-			return true;
+			if (isIdbStorageFallbackAvailable()) {
+				void saveIdbStorageFallback(key, value);
+				return true;
+			}
+			storageState.inMemoryStorageCache.delete(key);
+			return false;
 		}
 	}
 
@@ -420,7 +428,7 @@ export function safeLocalStorageSetJson(
 
 /**
  * Асинхронный неблокирующий парсинг больших JSON-строк (>32KB).
- * Для объемных сериализованных структур (каталоги 804н, история приемов, дампы)
+ * Для объемных сериализованных структур (каталоги услуг, история приемов, дампы)
  * задействует нативный поток декодирования браузера через Response.prototype.json(),
  * предотвращая просадку FPS и блокировку главного потока на 2-ядерных CPU картофельных ноутбуков.
  */
@@ -459,7 +467,7 @@ export async function parseJsonNonBlocking<T = unknown>(
 }
 
 /**
- * Асинхронное получение значения из safeLocalStorage с автоматической проверкой IndexedDB fallback.
+ * Асинхронное получение значения из safeLocalStorage с автоматической проверкой резервного хранилища.
  */
 export async function safeLocalStorageGetItemAsync(key: string): Promise<string | null> {
 	const syncVal = safeLocalStorageGetItem(key);
@@ -473,7 +481,7 @@ export async function safeLocalStorageGetItemAsync(key: string): Promise<string 
 }
 
 /**
- * Асинхронное чтение JSON из safeLocalStorage с фоновым парсингом больших объемов и проверкой IndexedDB fallback.
+ * Асинхронное чтение JSON из safeLocalStorage с фоновым парсингом больших объемов и проверкой резервного хранилища.
  */
 export async function safeLocalStorageGetJsonAsync<T>(
 	key: string,
