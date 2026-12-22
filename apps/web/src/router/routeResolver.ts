@@ -844,11 +844,26 @@ export function resolvedClinicRouteToAppView(resolved: ResolvedClinicRoute): App
 	return primaryViewToAppView(resolved.view);
 }
 
+const ROUTE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NIL_ROUTE_UUID = "00000000-0000-0000-0000-000000000000";
+
 /**
  * Разбирает объединённые query-параметры из location.search и hash-query (hash имеет приоритет).
  */
 export function extractClinicRouteQueryParams(rawSearch = "", rawHash = ""): URLSearchParams {
 	return extractTokenAndParams(rawSearch, rawHash).params;
+}
+
+/**
+ * Извлекает валидный ненулевой UUID пациента из search/hash (hash имеет приоритет).
+ */
+export function extractPatientIdFromLocation(rawSearch = "", rawHash = ""): string | null {
+	const params = extractClinicRouteQueryParams(rawSearch, rawHash);
+	const raw = params.get("patientId")?.trim() ?? "";
+	if (!raw || raw.toLowerCase() === NIL_ROUTE_UUID || !ROUTE_UUID_RE.test(raw)) {
+		return null;
+	}
+	return raw;
 }
 
 export function appViewToPrimaryView(view: AppView): PrimaryWorkspaceView {

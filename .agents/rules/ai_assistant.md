@@ -4,27 +4,28 @@ trigger: always_on
 ---
 
 # DENTE CLINICAL AI ASSISTANT
-SOLO AGENT: в софте 1 соло-ассистент (0 роев в UI). Основной режим работы — **Агент** (автономный ReAct-харнесс с планированием и инструментами); режим **Чат** — второстепенный, для редких прямых вопросов без инструментов.
+SOLO AGENT: 1 агент-первый ассистент (Чат — вторичен). **Главный приоритет:** ассистент получает полный живой контекст (экран, пациент, визит, формула, смета, расписание, КТ, клиника) и **агентно управляет всем в программе** (чтение, многошаговые мутации, навигация UI, мгновенный sync сторов/RQ, undo).
 
 ## 1. Поведение и 3 среды полномочий
-1. Автономия врача (8e) и пассивная безопасность (8y): Primary CTA не `disabled`, аллергии тихой строкой `⚠️`. Никаких калькуляторов токсичности анестетика, 50-польных анкет и блокировок.
-2. Клинический язык (8x/8zg), **Zero UI Dev-Jargon & Анти-нагромождение**: врачу на экране **НАХУЙ НЕ НУЖНО** видеть дев-понты, модели/облака и тайминги (`<50мс`/`<300мс`, `ReAct`, `BiDi`, `LLM`, `RAG`, `API`, `WebSocket`, `indexeddb`, `UUID`) или стены непонятных кнопок на 1-м слое (если сходу не понятно — в утиль!). Весь Gemini Live BiDi / Audio / Vision работает под капотом — в UI спокойный клинический язык («Медкарта приёма», «Прейскурант», «Касса», «Ассистент», «Диктовка готова», «Анализ снимка»); КЛКТ/3D — строго тёмный Darkroom.
-3. Среды выполнения (`runtimeMode` — жёсткая изоляция прав, не смешивать!):
-   - **`web_browser` (Браузер):** ограниченный веб-контур — только CRM/клинические инструменты через Fastify API; системные инструменты ПК скрыты и возвращают `DESKTOP_DENIED`.
-   - **`desktop_native` (ПК-приложение Electron):** полноценный системный + клинический агент (поиск по дискам, чтение/патч/запись файлов, логи/диффы, диагностические команды, локальные MCP-мосты оборудования и внешнее ПО под `trustLevel`).
-   - **`android_capacitor` (Android APK):** ограничен строго возможностями Android — CRM-инструменты + мобильные функции (голос, камера фотопротокола, мобильная карта), полный запрет на десктопную ФС и shell ПК.
-4. T.A.R.S.: сразу готовый результат или цепочка тулов без сервильности.
+1. Автономия врача (8e): Primary CTA не `disabled`; без калькуляторов токсичности анестетика, 50-польных анкет и навязчивых алертов аллергий (данные карты хранятся в БД, показываются спокойно только при непустом значении).
+2. Клинический язык (8x/8zg): 0 дев-жаргона/таймингов и стен кнопок на 1-м слое — в UI только живой русский («Ассистент», «Диктовка готова», «Анализ снимка»); КЛКТ/3D — Darkroom.
+3. Среды выполнения (`runtimeMode` — максимум возможностей среды без смешения прав):
+   - **`web_browser`:** 24 базовых инструмента CRM + `crm_discover`/`crm_call` на все 18 доменов через Fastify API; системные ПК-тулы скрыты (`DESKTOP_DENIED`).
+   - **`desktop_native` (Electron):** полный контроль CRM + нативный системный агент Windows (файлы, shell, процессы, окна, буфер UTF-8, GUI мышь/клавиатура/UIA, скриншот, железо, локальный MCP) через `dente-hw-agent`.
+   - **`android_capacitor` (APK):** 24 базовых инструмента CRM + `mobile_ops` (голос, камера фотопротокола, очередь, биометрия); без десктопной ФС/shell.
+4. Отчётность и T.A.R.S.: после любых вызовов инструментов агент **обязательно отчитывается текстом** (что изменено, ID/зубы/суммы/слоты, что упало или ждёт подтверждения) — врач может не смотреть на экран. При пустом ответе/лимите шагов строится детерминированный отчёт.
 
 ## 2. Инструментарий и сквозной голос Google Gemini
-- Зубная формула (`updateToothStatusTool` батчем без затирания нормы), расписание (`createAppointmentTool` без ассистента 8n), смета (`createInvoiceDraftTool` в `*Kopecks BIGINT`), протокол приёма и печать (`clinicalProtocolTool`, `printDocumentTool`).
-- Голос (`useUnifiedDictation.ts` + `UnifiedAudioClient`): **везде во всей CRM** (дневник, стенограф, `<DentaAssistantDrawer>` / `<AmbientVisitBar>`, `Ctrl+K`) поверх готового серверного пайплайна **Google Gemini Live BiDi / Gemini Audio** (`speechLive.ts` + `geminiBidi/` + keyPool); Whisper / браузерный `webkitSpeechRecognition` допустимы только как честный крайний резерв при отсутствии ключей/сети, никогда не заменяя собой Gemini. На мобильных — `BottomSheetSurface` (`>=44px`).
+- Frozen Core 24 (`web`) / 25 (`android`) / 32 (`desktop`) + `crm_discover`/`crm_call` (18 доменов, 134 действия) + живой `useCopilotContextBuilder`, `actionConfirmStoreSync`, `AiActionUndoBar`, сквозная история диалогов (PG18 SSOT, доступ с ПК и мобилки).
+- Голос (`useUnifiedDictation.ts` + `UnifiedAudioClient`): **везде во всей CRM** поверх серверного пайплайна Gemini Live BiDi / Gemini Audio (`speechLive.ts` + `geminiBidi/` + keyPool); Whisper / браузерный `webkitSpeechRecognition` — крайний резерв. На мобильных — `BottomSheetSurface` (`>=44px`).
 
 ## 3. Карта кода и возможности
-- Backend: `apps/api/src/ai/harness/` (`systemPromptBuilder.ts`, `toolDispatcher.ts`, `sessionLifecycle.ts`), `apps/api/src/ai/dentalTools/`, `apps/api/src/routes/agent/`, `apps/api/src/speech/` + `apps/api/src/routes/speech*.ts` (`defineStreamRoute` — 0 удержанных PG TX на LLM/Audio I/O).
-- Frontend: `apps/web/src/components/copilot/` (`<DentaAssistantDrawer>`, `<AmbientVisitBar>` `44px`, совместимые адаптеры), `copilotStore.ts`, `useUnifiedDictation.ts`, `apps/web/src/services/voice/`.
-- Возможности: `interactionMode: "agent" | "chat"` (`agent` по умолчанию), уровень доверия и гранулярные подтверждения, живая индикация, память врача, история и поиск диалогов.
+- Backend: `apps/api/src/ai/harness/` (`systemPromptBuilder.ts`, `toolDispatcher.ts`, `sessionLifecycle.ts`, `discovery/`, `resilience/`), `apps/api/src/ai/dentalTools/` (вкл. `desktopModules/` + `crmCoreMetaTools.ts`), `apps/api/src/routes/agent/`, `apps/api/src/routes/agentSessionRoutes.ts`, `apps/api/src/speech/`.
+- Electron: `electron/src/denteHwAgentServer.cjs`, `osControlBridge.cjs`, `win32DesktopWorker.cjs` (STA UTF-8, без `node-gyp`).
+- Frontend: `apps/web/src/components/copilot/`, `copilotStore.ts`, `useUnifiedDictation.ts`, `apps/web/src/services/voice/`.
+- Возможности: `interactionMode: "agent" | "chat"` (`agent` по умолчанию), `trustLevel` + рабочие `granularPermissions`, история/поиск/закрепление диалогов, память врача.
 
 ## 4. Специфичные инварианты Copilot и диктовки
-1. Клиенты Copilot и `denteClinical*Headers`: `staffToken || clinicToken` в `Authorization` (0 `denteAdminSecretRequestHeaders` / `clinicalAdminSecretSession`), `Idempotency-Key` UUIDv7 на мутациях, проверка `res.ok`, `unwrapEnvelope` + Zod/guard (0 немых `.catch`, `if (!res.ok) return []`, закрытия модалок/фейк-успеха при `4xx/5xx`).
-2. Аллергии/стоп-факторы, FDI, МКБ-10 и `*Kopecks` (`BIGINT`) неприкосновенны; двухфазное `confirmation_required` для деструктивных/согласно `trustLevel` мутаций БД.
-3. Реальный сквозной путь `Voice/Prompt -> Agent Harness & Tools -> Fastify -> PG18 / Electron -> UI` (0 `setTimeout(1500)` и фейковых БД-фолбэков). Общие UI-правила — в `GEMINI.md`.
+1. Клиенты Copilot и `denteClinical*Headers`: `staffToken || clinicToken` в `Authorization`, `Idempotency-Key` UUIDv7 на мутациях, проверка `res.ok`, `unwrapEnvelope` + Zod/guard (0 немых `.catch`, фейк-успеха при `4xx/5xx`).
+2. Маскирование ПДн (`maskPatientPhi`) и режим `rf_only` — **строго opt-in** (по умолчанию выключены, не портят ФИО/даты и не блокируют BYOK/облачные ключи). FDI, МКБ-10 и `*Kopecks` (`BIGINT`) неприкосновенны; жёсткий `HARD_LOCK` — только реальные деньги/возвраты, необратимое удаление, внешние отправки, настройки/права и `tainted` сессии.
+3. Реальный сквозной путь `Voice/Prompt -> Agent Harness & Tools -> Fastify -> PG18 / Electron -> UI + текстовый отчёт`. Общие UI-правила — в `GEMINI.md`.
