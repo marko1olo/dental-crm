@@ -197,7 +197,26 @@ function installMockBrowser(initialUrl = "http://127.0.0.1:5173/#shift"): MockBr
 
 const MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
 const MAX_RAW_ONHASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
-const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 90;
+const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 73;
+
+const MIGRATED_HOT_HASH_WRITE_FILES = [
+	"appModules/AppNavigationShell.tsx",
+	"app/orchestratorModules/orchestratorShared.tsx",
+	"components/appLayout/AppTopBar.tsx",
+	"components/leads/LeadFormModal.tsx",
+	"components/schedule/appointmentCardActions/visitSyncHelper.ts",
+	"components/schedule/appointmentCardModules/AppointmentCardContainer.tsx",
+	"components/schedule/appointmentCardModules/appointmentCheckoutHelper.ts",
+	"components/schedule/grid/scheduleMobileSheet/ScheduleMobileSheetActions.tsx",
+	"components/schedule/gridAppointmentHoverHudModules/GridAppointmentHudClinicalActions.tsx",
+	"components/visit/completedServices/index.tsx",
+	"components/visit/emkTab/VisitEmkCompletionSection.tsx",
+	"components/visit/view/VisitTabContent.tsx",
+	"components/visit/view/VisitViewMobileLayout.tsx",
+	"hooks/appLogic/useModalController.ts",
+	"ShiftView.tsx",
+	"views/financeView/modalModules/FinanceModalsHost.tsx",
+] as const;
 
 const MIGRATED_CORE_FILES = [
 	"App.tsx",
@@ -691,10 +710,50 @@ describe("W69 / S2-01 (c): Железный монотонный храпови�
 			false,
 			"views/financeView/useFinanceView.ts должен навигировать через navigateClinicHash",
 		);
+		for (const migratedFile of MIGRATED_HOT_HASH_WRITE_FILES) {
+			assert.equal(
+				scan.filesWithRawLocationHashAssignOutsideRouter.includes(migratedFile),
+				false,
+				`Горячий экран «${migratedFile}» вернул прямое присваивание location.hash = — используйте navigateClinicHash!`,
+			);
+		}
 		assert.equal(
 			scan.routerFilesWithRawLocationHashAssign.includes("router/hashRouteBus.ts"),
 			true,
 			"Сканер обязан видеть единственный канонический write в router/hashRouteBus.ts (win.location.hash = nextHash)",
 		);
+	});
+
+	it("D-14: navigateClinicHash с preserveParams сохраняет patientId и demo=true на переходах AppTopBar/HUD/MobileTabBar и не ломает viewFromHash('#schedule?patientId=...')", () => {
+		const browser = installMockBrowser("http://127.0.0.1:5173/#patients?patientId=pat-42&demo=true");
+		try {
+			// 1. HUD клинический переход: анамнез (ранее битый #health-anamnesis)
+			const anamnesisHash = navigateClinicHash({
+				view: "visit",
+				subTab: "anamnesis",
+				patientId: "pat-42",
+				preserveParams: true,
+			});
+			assert.equal(viewFromHash(anamnesisHash), "visit");
+			assert.ok(anamnesisHash.includes("subTab=anamnesis"), `Ожидался subTab=anamnesis, получено: ${anamnesisHash}`);
+			assert.ok(anamnesisHash.includes("patientId=pat-42"), `Потерялся patientId: ${anamnesisHash}`);
+			assert.ok(anamnesisHash.includes("demo=true"), `Потерялся demo=true: ${anamnesisHash}`);
+
+			// 2. Переход в расписание (AppTopBar / AppMobileTabBar) с сохранением контекста
+			const scheduleHash = navigateClinicHash({
+				view: "schedule",
+				preserveParams: true,
+			});
+			assert.equal(viewFromHash(scheduleHash), "schedule");
+			assert.ok(scheduleHash.includes("patientId=pat-42"), `Потерялся patientId при переходе в schedule: ${scheduleHash}`);
+			assert.ok(scheduleHash.includes("demo=true"), `Потерялся demo=true при переходе в schedule: ${scheduleHash}`);
+			assert.notEqual(
+				scheduleHash,
+				"#schedule",
+				"Хэш с сохранёнными параметрами не равен голому '#schedule' — проверка AppTopBar обязана использовать viewFromHash",
+			);
+		} finally {
+			browser.restore();
+		}
 	});
 });

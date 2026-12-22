@@ -20,6 +20,7 @@ import { useAppointmentCardContainerInteractions } from "./useAppointmentCardCon
 import { AppointmentCardContextMenu } from "../appointmentContextMenu/index";
 import { handleStartTreatmentAndOpenVisit } from "../appointmentCardActions/visitSyncHelper";
 import { playIntercomChime } from "../../../lib/intercomSound";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -202,7 +203,12 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 		e.stopPropagation();
 		const pid = appointmentPatient?.id || appointment.patientId;
 		if (pid) usePatientStore.getState().setSelectedPatientId(pid);
-		if (typeof window !== "undefined") window.location.hash = "#visit";
+		navigateClinicHash({
+			view: "visit",
+			patientId: pid ?? undefined,
+			visitId: appointment.id ?? undefined,
+			preserveParams: true,
+		});
 		if (onOpenVisit) onOpenVisit();
 		else useAppStore.getState().setCurrentView("visit");
 		showToast(`Открыта карта приёма: ${cleanPatientName}`, "info");

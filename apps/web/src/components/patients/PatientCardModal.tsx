@@ -443,7 +443,6 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								onOpenPlanPresenter={() => {
 									if (patientData.id) {
 										usePatientStore.getState().setSelectedPatientId(patientData.id);
-										useAppStore.getState().setActivePatientId(patientData.id);
 									}
 									useAppStore.getState().clearStudioBackStack();
 									emitClinicEvent("workspace:navigate", {

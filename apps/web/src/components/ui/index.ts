@@ -184,8 +184,10 @@ export {
 
 export {
 	DenteSkeleton,
+	DenteModalLoadingFallback,
 	type DenteSkeletonProps,
 	type DenteSkeletonVariant,
+	type DenteModalLoadingFallbackProps,
 } from "./DenteSkeleton";
 
 export {

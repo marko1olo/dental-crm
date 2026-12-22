@@ -105,7 +105,7 @@ export function PatientsMasterList({
 				footer={
 					<PatientMasterPagination
 						displayedCount={patients.length}
-						totalCount={patients.length}
+						totalCount={pagination.totalCount}
 					/>
 				}
 			/>

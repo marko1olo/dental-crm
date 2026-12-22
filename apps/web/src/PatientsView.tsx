@@ -1,12 +1,13 @@
 import React, {
 	useEffect,
-	lazy,
 	Suspense,
 	useMemo,
 	useRef,
 	useState,
 } from "react";
 import type { Dashboard as DashboardData } from "@dental/shared";
+import { lazyWithRetry } from "./lib/lazyWithRetry";
+import { DenteModalLoadingFallback, DenteSkeleton } from "./components/ui";
 import { showToast } from "./components/GlobalToast";
 import {
 	executeBookPatientAppointmentAutonomy,
@@ -22,12 +23,11 @@ import { PatientsMasterList } from "./components/patients/PatientsMasterList";
 import { PatientDetailsPanel } from "./components/patients/PatientDetailsPanel";
 import { MobilePatientProfileWorkspace } from "./components/patients/MobilePatientProfileWorkspace";
 import { MobilePatientsGroupedList } from "./components/patients/mobile/MobilePatientsGroupedList";
+import type { RadiologyTactileFilterState } from "./components/radiology/RadiologyPatientSearchModal";
 import {
-	DEFAULT_TACTILE_FILTERS,
-	RadiologyPatientSearchModal,
-	type RadiologyTactileFilterState,
-} from "./components/radiology/RadiologyPatientSearchModal";
-import { useAppLogicContext } from "./contexts/AppLogicContext";
+	shallowEqualAppLogicSlice,
+	useAppLogicSelector,
+} from "./contexts/AppLogicContext";
 import { usePatientStore } from "./store/patientStore";
 import {
 	clinicQueryKeys,
@@ -51,33 +51,46 @@ import {
 } from "./components/patients/patientsViewModules";
 import { emitClinicEvent, onClinicEvent } from "./lib/clinicEventBus";
 
-const LoyaltyStudioModal = lazy(() =>
+const INITIAL_TACTILE_FILTERS: RadiologyTactileFilterState = {
+	mode: "all",
+	datePreset: "all",
+	customDateFrom: "",
+	customDateTo: "",
+	query: "",
+};
+
+const RadiologyPatientSearchModal = lazyWithRetry(() =>
+	import("./components/radiology/RadiologyPatientSearchModal").then((module) => ({
+		default: module.RadiologyPatientSearchModal,
+	})),
+);
+const LoyaltyStudioModal = lazyWithRetry(() =>
 	import("./components/loyalty/LoyaltyStudioModal").then((module) => ({
 		default: module.LoyaltyStudioModal,
 	})),
 );
-const PatientCardModal = lazy(() =>
+const PatientCardModal = lazyWithRetry(() =>
 	import("./components/patients/PatientCardModal").then((module) => ({
 		default: module.PatientCardModal,
 	})),
 );
-const PatientCreationModal = lazy(() =>
+const PatientCreationModal = lazyWithRetry(() =>
 	import("./components/patients/PatientCreationModal").then((module) => ({
 		default: module.PatientCreationModal,
 	})),
 );
 const CreatePatientModal = PatientCreationModal;
-const ClinicalPhotoProtocolModal = lazy(() =>
+const ClinicalPhotoProtocolModal = lazyWithRetry(() =>
 	import("./components/photography/ClinicalPhotoProtocolModal").then((module) => ({
 		default: module.ClinicalPhotoProtocolModal,
 	})),
 );
-const CrossOrgEmrConsentsCard = lazy(() =>
+const CrossOrgEmrConsentsCard = lazyWithRetry(() =>
 	import("./features/network-hq/CrossOrgEmrConsentsCard").then((module) => ({
 		default: module.CrossOrgEmrConsentsCard,
 	})),
 );
-const FamilyWalletModal = lazy(() =>
+const FamilyWalletModal = lazyWithRetry(() =>
 	import("./components/patients/family/FamilyWalletModal").then((module) => ({
 		default: module.FamilyWalletModal,
 	})),
@@ -123,7 +136,31 @@ export {
  *   "Выберите пациента из списка слева для записи в расписание".
  */
 export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
-	const logicContext = useAppLogicContext();
+	const logicContext = useAppLogicSelector(
+		(ctx) => ({
+			createPatient: ctx.createPatient,
+			filteredPatients: ctx.filteredPatients,
+			money: ctx.money,
+			normalizeOptionalWorkingDaysDraft: ctx.normalizeOptionalWorkingDaysDraft,
+			patientAdministrativeProfileValidationMessage:
+				ctx.patientAdministrativeProfileValidationMessage,
+			patientInsightById: ctx.patientInsightById,
+			patientInsightRiskLabels: ctx.patientInsightRiskLabels,
+			query: ctx.query,
+			savePatientAdministrativeProfile: ctx.savePatientAdministrativeProfile,
+			savePatientCore: ctx.savePatientCore,
+			selectedPatient: ctx.selectedPatient,
+			setQuery: ctx.setQuery,
+			updatePatientCoreDraft: ctx.updatePatientCoreDraft,
+			updatePatientAdministrativeProfileDraft:
+				ctx.updatePatientAdministrativeProfileDraft,
+			weekdayOptions: ctx.weekdayOptions,
+			dashboard: ctx.dashboard,
+			setDashboard: ctx.setDashboard,
+		}),
+		shallowEqualAppLogicSlice,
+	);
+	const setDashboard = logicContext.setDashboard;
 	const props = { ...logicContext, ...rawProps } as PatientsViewProps;
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const setSelectedPatientId = usePatientStore((s) => s.setSelectedPatientId);
@@ -147,7 +184,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 	const [isFamilyWalletModalOpen, setIsFamilyWalletModalOpen] = useState(false);
 	const [showTactileSearch, setShowTactileSearch] = useState(false);
 	const [tactileFilters, setTactileFilters] =
-		useState<RadiologyTactileFilterState>(DEFAULT_TACTILE_FILTERS);
+		useState<RadiologyTactileFilterState>(INITIAL_TACTILE_FILTERS);
 	const [mobileActiveView, setMobileActiveView] = useState<"list" | "card">(
 		"list",
 	);
@@ -244,10 +281,10 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 
 	useEffect(() => {
 		const items = patientsKeysetQuery.data?.items;
-		if (!items || items.length === 0 || typeof logicContext?.setDashboard !== "function") {
+		if (!items || items.length === 0 || typeof setDashboard !== "function") {
 			return;
 		}
-		logicContext.setDashboard((prev) => {
+		setDashboard((prev) => {
 			if (!prev) {
 				return prev;
 			}
@@ -264,7 +301,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 				patients: nextPatients,
 			};
 		});
-	}, [patientsKeysetQuery.data, logicContext, activeOrgId]);
+	}, [patientsKeysetQuery.data, setDashboard, activeOrgId]);
 
 	useEffect(() => {
 		return onClinicEvent("patient:open-photo-protocol", (detail) => {
@@ -485,7 +522,13 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			</div>
 
 			{selectedPatient && (
-				<Suspense fallback={null}>
+				<Suspense
+					fallback={
+						<div className="mt-4">
+							<DenteSkeleton variant="card" />
+						</div>
+					}
+				>
 					<div className="mt-4">
 						<CrossOrgEmrConsentsCard
 							patientId={selectedPatient.id}
@@ -497,7 +540,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 
 			{/* Global / Sub-Modals (Lazily Loaded) */}
 			{isCreateModalOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<CreatePatientModal
 						key={`create-patient-${createModalKey}`}
 						isOpen={isCreateModalOpen}
@@ -512,7 +555,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			)}
 
 			{isPatientCardModalOpen && selectedPatient && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<PatientCardModal
 						key={selectedPatient.id || "draft"}
 						patient={selectedPatient}
@@ -544,7 +587,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 								updatedSafety,
 								updatePatientCoreDraft,
 								updatePatientAdministrativeProfileDraft,
-								setDashboard: logicContext.setDashboard,
+								setDashboard,
 							})
 						}
 					/>
@@ -552,7 +595,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			)}
 
 			{isLoyaltyModalOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<LoyaltyStudioModal
 						key={selectedPatient?.id || "loyalty_studio"}
 						isOpen={isLoyaltyModalOpen}
@@ -578,17 +621,19 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			)}
 
 			{showTactileSearch && (
-				<RadiologyPatientSearchModal
-					key="radiology_tactile_search"
-					isOpen={showTactileSearch}
-					onClose={() => setShowTactileSearch(false)}
-					initialFilters={tactileFilters}
-					onApply={(filters) => setTactileFilters(filters)}
-				/>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<RadiologyPatientSearchModal
+						key="radiology_tactile_search"
+						isOpen={showTactileSearch}
+						onClose={() => setShowTactileSearch(false)}
+						initialFilters={tactileFilters}
+						onApply={(filters) => setTactileFilters(filters)}
+					/>
+				</Suspense>
 			)}
 
 			{isPhotoProtocolOpen && selectedPatient && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<ClinicalPhotoProtocolModal
 						key={selectedPatient.id || "clinical_photo_protocol"}
 						isOpen={isPhotoProtocolOpen}
@@ -610,7 +655,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			)}
 
 			{isFamilyWalletModalOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<FamilyWalletModal
 						key={selectedPatient?.id || selectedPatientId || "family_wallet"}
 						isOpen={isFamilyWalletModalOpen}

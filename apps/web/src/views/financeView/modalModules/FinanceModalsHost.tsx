@@ -1,6 +1,9 @@
 import type React from "react";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { rublesToKopecks } from "@dental/shared";
+import { lazyWithRetry } from "../../../lib/lazyWithRetry";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
+import { DenteModalLoadingFallback } from "../../../components/ui";
 import { CashRegisterStudioModal } from "../../../components/cashbox/CashRegisterStudioModal";
 import { FinanceInvoicesModal } from "../../../components/finance/FinanceInvoicesModal";
 import { QuickExpenseModal } from "../../../components/finance/QuickExpenseModal";
@@ -27,13 +30,13 @@ function resolvePatientFamilyBalanceRub(patient: unknown): number {
 	return 0;
 }
 
-const ManagerialPnlDashboardModal = lazy(() =>
+const ManagerialPnlDashboardModal = lazyWithRetry(() =>
 	import("../../../components/finance/pnl/ManagerialPnlDashboardModal").then(
 		(m) => ({ default: m.ManagerialPnlDashboardModal }),
 	),
 );
 
-const Billing1CExportModal = lazy(() =>
+const Billing1CExportModal = lazyWithRetry(() =>
 	import("../../../components/finance/Billing1CExportModal").then((m) => ({
 		default: m.Billing1CExportModal,
 	})),
@@ -70,7 +73,7 @@ export function FinanceModalsHost({
 	return (
 		<>
 			{s.isPnlOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<ManagerialPnlDashboardModal isOpen={s.isPnlOpen} onClose={() => s.setIsPnlOpen(false)} />
 				</Suspense>
 			)}
@@ -83,7 +86,7 @@ export function FinanceModalsHost({
 						typeof window !== "undefined" &&
 						window.location.hash.toLowerCase().includes("invoices")
 					) {
-						window.location.hash = "finance";
+						navigateClinicHash({ view: "finance", preserveParams: true });
 					}
 				}}
 				patientId={docPat?.id}
@@ -152,7 +155,7 @@ export function FinanceModalsHost({
 			)}
 
 			{s.isAccountingExportOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<Billing1CExportModal
 						isOpen={s.isAccountingExportOpen}
 						onClose={() => s.setIsAccountingExportOpen(false)}

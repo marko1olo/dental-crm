@@ -8,6 +8,7 @@ import {
 	HeartPulse,
 	UserMinus,
 } from "lucide-react";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -87,10 +88,13 @@ export function GridAppointmentHudClinicalActions({
 						if (patObj?.id) {
 							usePatientStore.getState().setSelectedPatientId(patObj.id);
 						}
-						useAppStore.getState().setCurrentView("patients");
-						if (typeof window !== "undefined") {
-							window.location.hash = "#health-anamnesis";
-						}
+						useAppStore.getState().setCurrentView("visit");
+						navigateClinicHash({
+							view: "visit",
+							subTab: "anamnesis",
+							patientId: patObj?.id,
+							preserveParams: true,
+						});
 						showToast(`Анкета здоровья: ${pName}`, "info");
 					}}
 					title="Заполнить анкету здоровья / соматический анамнез"
@@ -110,10 +114,12 @@ export function GridAppointmentHudClinicalActions({
 						if (patObj?.id) {
 							usePatientStore.getState().setSelectedPatientId(patObj.id);
 						}
-						useAppStore.getState().setCurrentView("patients");
-						if (typeof window !== "undefined") {
-							window.location.hash = "#treatment-plans";
-						}
+						useAppStore.getState().setCurrentView("pipeline");
+						navigateClinicHash({
+							view: "pipeline",
+							patientId: patObj?.id,
+							preserveParams: true,
+						});
 						showToast(`Планы лечения: ${pName}`, "info");
 					}}
 					title="Открыть планы лечения и сметы"

@@ -33,7 +33,23 @@ export function useDicomWorkbenchState(
 	currentView: string,
 	visibleImagingStudies: Dashboard["imagingStudies"],
 ) {
-	const imagingStore = useImagingStore(useShallow((s) => s));
+	// D-09: Не подписываем корневой appLogic на все поля imagingStore (включая высокочастотные
+	// mprAxisDeg/mprSlabMm/mprProjection/mprSliceIndex/imagingViewerState) — подписываемся только
+	// на низкочастотные ключи выбора исследования и фильтра, а остальные читаем через getState().
+	const {
+		dicomSeriesPreview,
+		selectedImagingStudyId,
+		dicomWorkbenchServerBundles,
+		imagingKindFilter,
+	} = useImagingStore(
+		useShallow((s) => ({
+			dicomSeriesPreview: s.dicomSeriesPreview,
+			selectedImagingStudyId: s.selectedImagingStudyId,
+			dicomWorkbenchServerBundles: s.dicomWorkbenchServerBundles,
+			imagingKindFilter: s.imagingKindFilter,
+		})),
+	);
+	const imagingStore = useImagingStore.getState();
 	const dashboard = useAppStore((s) => s.dashboard);
 
 	const [dicomFirstFramePreviewRequest, setDicomFirstFramePreviewRequest] =
@@ -45,10 +61,10 @@ export function useDicomWorkbenchState(
 		dashboard?.clinicSettings?.profile?.organizationId ?? null;
 
 	const cbctWorkbenchSeries =
-		imagingStore.dicomSeriesPreview?.series?.find(
+		dicomSeriesPreview?.series?.find(
 			(series) => series.mprReadiness.volumeCandidate,
 		) ??
-		imagingStore.dicomSeriesPreview?.series?.find(
+		dicomSeriesPreview?.series?.find(
 			(series) => series.recommendedViewer === "cbct_mpr",
 		) ??
 		null;
@@ -56,7 +72,7 @@ export function useDicomWorkbenchState(
 	const latestImagingStudy = visibleImagingStudies[0] ?? null;
 	const selectedImagingStudy =
 		visibleImagingStudies?.find(
-			(study) => study.id === imagingStore.selectedImagingStudyId,
+			(study) => study.id === selectedImagingStudyId,
 		) ?? latestImagingStudy;
 
 	const selectedImagingViewerPlan = selectedImagingStudy
@@ -64,7 +80,7 @@ export function useDicomWorkbenchState(
 		: null;
 
 	const latestDicomWorkbenchServerBundle =
-		imagingStore.dicomWorkbenchServerBundles?.[0] ?? null;
+		dicomWorkbenchServerBundles?.[0] ?? null;
 
 	const mprSliceMaxIndex = Math.max(
 		0,
@@ -75,58 +91,48 @@ export function useDicomWorkbenchState(
 		mprSliceMaxIndex,
 	);
 
-	const currentImagingViewerSessionState = useMemo<ImagingViewerSessionState>(
-		() => ({
+	const currentImagingViewerSessionState = useMemo<ImagingViewerSessionState>(() => {
+		const latest = useImagingStore.getState();
+		return {
 			mode:
 				selectedImagingViewerPlan?.mode === "cbct_mpr"
 					? "mpr"
 					: selectedImagingViewerPlan?.mode === "photo"
 						? "photo"
 						: "two_d",
-			activeTool: imagingStore.imagingViewerActiveTool,
-			activeQuickActionId: imagingStore.ctPlanningActiveQuickActionId,
+			activeTool: latest.imagingViewerActiveTool,
+			activeQuickActionId: latest.ctPlanningActiveQuickActionId,
 			windowPreset:
 				selectedImagingStudy?.kind === "cbct"
-					? imagingStore.mprWindowPreset
+					? latest.mprWindowPreset
 					: viewerWindowPresetForStudy(selectedImagingStudy?.kind),
 			windowCenter: null,
 			windowWidth: null,
-			brightness: imagingStore.imagingViewerState.brightness,
-			contrast: imagingStore.imagingViewerState.contrast,
-			inverted: imagingStore.imagingViewerState.inverted,
-			rotationDeg: imagingStore.imagingViewerState.rotationDeg,
-			flipHorizontal: imagingStore.imagingViewerState.flipHorizontal,
-			zoom: imagingStore.imagingViewerState.zoom,
+			brightness: latest.imagingViewerState.brightness,
+			contrast: latest.imagingViewerState.contrast,
+			inverted: latest.imagingViewerState.inverted,
+			rotationDeg: latest.imagingViewerState.rotationDeg,
+			flipHorizontal: latest.imagingViewerState.flipHorizontal,
+			zoom: latest.imagingViewerState.zoom,
 			panX: 0,
 			panY: 0,
 			sliceIndex:
 				selectedImagingStudy?.kind === "cbct" ? mprSafeSliceIndex : null,
 			projection:
 				selectedImagingStudy?.kind === "cbct"
-					? imagingStore.mprProjection
+					? latest.mprProjection
 					: null,
-			axisDeg: imagingStore.mprAxisDeg,
-			slabMm: imagingStore.mprSlabMm,
-			crosshair: imagingStore.mprCrosshairEnabled,
-			linkedPlanes: imagingStore.mprLinkedPlanesEnabled,
-			implantPlan: imagingStore.ctPlanningImplantPlan,
-		}),
-		[
-			imagingStore.ctPlanningActiveQuickActionId,
-			imagingStore.ctPlanningImplantPlan,
-			imagingStore.imagingViewerActiveTool,
-			imagingStore.imagingViewerState,
-			imagingStore.mprAxisDeg,
-			imagingStore.mprCrosshairEnabled,
-			imagingStore.mprLinkedPlanesEnabled,
-			imagingStore.mprProjection,
-			mprSafeSliceIndex,
-			imagingStore.mprSlabMm,
-			imagingStore.mprWindowPreset,
-			selectedImagingStudy?.kind,
-			selectedImagingViewerPlan?.mode,
-		],
-	);
+			axisDeg: latest.mprAxisDeg,
+			slabMm: latest.mprSlabMm,
+			crosshair: latest.mprCrosshairEnabled,
+			linkedPlanes: latest.mprLinkedPlanesEnabled,
+			implantPlan: latest.ctPlanningImplantPlan,
+		};
+	}, [
+		mprSafeSliceIndex,
+		selectedImagingStudy?.kind,
+		selectedImagingViewerPlan?.mode,
+	]);
 
 	const imagingPreviewWorkset = useMemo(() => {
 		if (currentView !== "imaging" || !dashboard?.imagingStudies?.length) {
@@ -136,14 +142,14 @@ export function useDicomWorkbenchState(
 			.filter((study) => study.patientId === dashboard?.activeVisit?.patientId)
 			.sort((left, right) => right.capturedAt.localeCompare(left.capturedAt));
 		const visibleStudies =
-			imagingStore.imagingKindFilter === "all"
+			imagingKindFilter === "all"
 				? activeStudies
 				: activeStudies.filter(
-						(study) => study.kind === imagingStore.imagingKindFilter,
+						(study) => study.kind === imagingKindFilter,
 					);
 		const selectedStudy =
 			visibleStudies?.find(
-				(study) => study.id === imagingStore.selectedImagingStudyId,
+				(study) => study.id === selectedImagingStudyId,
 			) ??
 			visibleStudies[0] ??
 			null;
@@ -180,8 +186,8 @@ export function useDicomWorkbenchState(
 	}, [
 		currentView,
 		dashboard,
-		imagingStore.imagingKindFilter,
-		imagingStore.selectedImagingStudyId,
+		imagingKindFilter,
+		selectedImagingStudyId,
 	]);
 
 	function stageLocalImagingFolderRecovery(

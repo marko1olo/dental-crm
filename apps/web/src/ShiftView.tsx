@@ -1,6 +1,6 @@
 import React from "react";
 import { hasPermission } from "@dental/shared";
-import { buildClinicHashUrl } from "./router/routeResolver";
+import { navigateClinicHash } from "./router/hashRouteBus";
 import { viewFromHash } from "./utils/routeUtils";
 import { useDoctorShiftData } from "./components/shift";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
@@ -116,10 +116,10 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 			isQueueBoardModalOpen={c.isQueueBoardModalOpen}
 			onCloseQueueBoardModal={() => {
 				c.setIsQueueBoardModalOpen(false);
-				// S47/8aq: возврат на смену через канонический URL-кодек —
+				// S47/8aq: возврат на смену через единую шину hashRouteBus —
 				// без ручного присваивания location.hash мимо routeResolver.
 				if (typeof window !== "undefined" && viewFromHash(window.location.hash) === "shift" && (window.location.hash.toLowerCase() === "#queue" || window.location.hash.toLowerCase() === "#/queue")) {
-					window.location.hash = buildClinicHashUrl({ view: "shift" });
+					navigateClinicHash({ view: "shift", preserveParams: true });
 				}
 			}}
 			todayAppointments={shiftData.todayAppointments}
@@ -143,19 +143,18 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 				onSelectAppointment={(appId) => { props.onSelectAppointment?.(appId); }}
 				onOpenPatientEmk={(patientId) => {
 					setSelectedPatientId?.(patientId);
-					// S47/8aq: единый URL-кодек сохраняет patientId в deep-link.
-					window.location.hash = buildClinicHashUrl({ view: "visit", entityId: patientId });
+					navigateClinicHash({ view: "visit", patientId, preserveParams: true });
 				}}
 				onOpenCashCheckout={(patientId) => {
 					setSelectedPatientId?.(patientId);
-					// S47/8aq: касса/приём через канонический кодек с patientId.
-					window.location.hash = buildClinicHashUrl({
+					navigateClinicHash({
 						view: canUseCashier ? "finance" : "visit",
-						entityId: patientId,
+						patientId,
+						preserveParams: true,
 					});
 				}}
 				onOpenSchedule={() => {
-					window.location.hash = buildClinicHashUrl({ view: "schedule" });
+					navigateClinicHash({ view: "schedule", preserveParams: true });
 				}}
 				modalsNode={modalsNode}
 				userRole={userRole}

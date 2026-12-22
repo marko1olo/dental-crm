@@ -27,10 +27,6 @@ import { useImagingStore } from "../store/imagingStore.js";
 import { useDocumentBrandingStore } from "../store/documentBrandingStore.js";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore.js";
 import {
-	selectActivePatientId,
-	useActivePatientWorkspaceStore,
-} from "../store/useActivePatientWorkspaceStore.js";
-import {
 	ORCHESTRATED_PRIMARY_MODAL_IDS,
 	type OrchestratedModalSurface,
 	useModalOrchestratorStore,
@@ -84,18 +80,15 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOve
 	const bridgedSession = useAppSessionBridgeStore((s) => s.session);
 	const optionalAppLogic = useOptionalAppLogicContext();
 
-	const workspaceActivePatientId = useActivePatientWorkspaceStore(selectActivePatientId);
-	const { selectedPatientId: storeSelectedPatientId, patientCoreFullName } = usePatientStore(
+	const { selectedPatientId, patientCoreFullName } = usePatientStore(
 		useShallow((s) => ({
 			selectedPatientId: s.selectedPatientId,
 			patientCoreFullName: s.patientCoreDraft.fullName,
 		})),
 	);
-	const selectedPatientId = workspaceActivePatientId ?? storeSelectedPatientId;
-	const { dashboard, appActivePatientId, activeDoctorName } = useAppStore(
+	const { dashboard, activeDoctorName } = useAppStore(
 		useShallow((s) => ({
 			dashboard: s.dashboard,
-			appActivePatientId: s.activePatientId,
 			activeDoctorName: s.activeDoctorName,
 		})),
 	);
@@ -151,7 +144,7 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOve
 				? resolveOrchestratorMetadata({
 						effectiveSurface,
 						selectedPatientId,
-						appActivePatientId,
+						appActivePatientId: null,
 						dashboard,
 						patientCoreFullName,
 						bridgedDoctorFullName: bridgedSession?.sessionAuth?.activeStaffUser?.fullName,
@@ -168,7 +161,6 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOve
 			bridgedSession?.sessionAuth?.activeStaffUser?.fullName,
 			dashboard,
 			effectiveSurface,
-			appActivePatientId,
 			patientCoreFullName,
 			selectedImagingStudyId,
 			selectedPatientId,
@@ -192,7 +184,6 @@ export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOve
 				onClose={handleClose}
 				onSelectPatient={(patientId) => {
 					usePatientStore.getState().setSelectedPatientId(patientId);
-					useAppStore.getState().setActivePatientId(patientId);
 					openSurface(withSurfacePatientId(effectiveSurface, patientId), {
 						patientId,
 					});

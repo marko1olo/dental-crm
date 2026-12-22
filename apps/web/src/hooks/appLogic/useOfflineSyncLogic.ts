@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type {
 	LocalBridgeReadinessResponse,
 	LocalBridgeUsePlansResponse,
@@ -146,43 +146,40 @@ export function useOfflineSyncLogic({
 
 		const {
 			localAutosaveReady,
-			setLocalAutosaveReady,
-			lastLocalSavedAt,
-			setLastLocalSavedAt,
-			setIsOnline: setLegacyIsOnline,
 			browserContinuity,
-			setBrowserContinuity: setLegacyBrowserContinuity,
-			localBridgeReadiness,
-			setLocalBridgeReadiness,
-			localBridgeUsePlans,
-			setLocalBridgeUsePlans,
-			persistenceHealth,
-			setPersistenceHealth,
-			persistenceIntegrity,
-			setPersistenceIntegrity,
 			isPersistenceExporting,
-			setIsPersistenceExporting,
 		} = useAppStore(
 			useShallow((s) => ({
 				localAutosaveReady: s.localAutosaveReady,
-				setLocalAutosaveReady: s.setLocalAutosaveReady,
-				lastLocalSavedAt: s.lastLocalSavedAt,
-				setLastLocalSavedAt: s.setLastLocalSavedAt,
-				setIsOnline: s.setIsOnline,
 				browserContinuity: s.browserContinuity,
-				setBrowserContinuity: s.setBrowserContinuity,
-				localBridgeReadiness: s.localBridgeReadiness,
-				setLocalBridgeReadiness: s.setLocalBridgeReadiness,
-				localBridgeUsePlans: s.localBridgeUsePlans,
-				setLocalBridgeUsePlans: s.setLocalBridgeUsePlans,
-				persistenceHealth: s.persistenceHealth,
-				setPersistenceHealth: s.setPersistenceHealth,
-				persistenceIntegrity: s.persistenceIntegrity,
-				setPersistenceIntegrity: s.setPersistenceIntegrity,
 				isPersistenceExporting: s.isPersistenceExporting,
-				setIsPersistenceExporting: s.setIsPersistenceExporting,
 			})),
 		);
+
+		const {
+			setLocalAutosaveReady,
+			setLastLocalSavedAt,
+			setIsOnline: setLegacyIsOnline,
+			setBrowserContinuity: setLegacyBrowserContinuity,
+			setLocalBridgeReadiness,
+			setLocalBridgeUsePlans,
+			setPersistenceHealth,
+			setPersistenceIntegrity,
+			setIsPersistenceExporting,
+		} = useMemo(() => {
+			const s = useAppStore.getState();
+			return {
+				setLocalAutosaveReady: s.setLocalAutosaveReady,
+				setLastLocalSavedAt: s.setLastLocalSavedAt,
+				setIsOnline: s.setIsOnline,
+				setBrowserContinuity: s.setBrowserContinuity,
+				setLocalBridgeReadiness: s.setLocalBridgeReadiness,
+				setLocalBridgeUsePlans: s.setLocalBridgeUsePlans,
+				setPersistenceHealth: s.setPersistenceHealth,
+				setPersistenceIntegrity: s.setPersistenceIntegrity,
+				setIsPersistenceExporting: s.setIsPersistenceExporting,
+			};
+		}, []);
 
 		const setIsOnline = useCallback(
 			(val: boolean | ((prev: boolean) => boolean)) => {
@@ -293,7 +290,7 @@ export function useOfflineSyncLogic({
 	);
 
 	const downloadPersistenceExport = useCallback(async function downloadPersistenceExport() {
-		if (isPersistenceExporting) {
+		if (useAppStore.getState().isPersistenceExporting) {
 			setError("Дождитесь завершения текущего экспорта резервной копии.");
 			return;
 		}
@@ -345,7 +342,7 @@ export function useOfflineSyncLogic({
 		} finally {
 			setIsPersistenceExporting(false);
 		}
-	}, [auth, isPersistenceExporting, loadPersistenceIntegrity, setError, setIsPersistenceExporting]);
+	}, [auth, loadPersistenceIntegrity, setError, setIsPersistenceExporting]);
 
 	const refreshBrowserContinuity = useCallback(
 		async function refreshBrowserContinuity(
@@ -491,18 +488,43 @@ export function useOfflineSyncLogic({
 		};
 	}, []);
 
-	return {
+	return useMemo(() => {
+		const appSnapshot = useAppStore.getState();
+		return {
+			isOnline,
+			setIsOnline,
+			localAutosaveReady,
+			setLocalAutosaveReady,
+			lastLocalSavedAt: appSnapshot.lastLocalSavedAt,
+			setLastLocalSavedAt,
+			browserContinuity,
+			setBrowserContinuity,
+			persistenceHealth: appSnapshot.persistenceHealth,
+			setPersistenceHealth,
+			persistenceIntegrity: appSnapshot.persistenceIntegrity,
+			setPersistenceIntegrity,
+			isPersistenceExporting,
+			setIsPersistenceExporting,
+			loadPersistenceHealth,
+			loadPersistenceIntegrity,
+			downloadPersistenceExport,
+			refreshBrowserContinuity,
+			requestBrowserStoragePersistence,
+			localBridgeReadiness: appSnapshot.localBridgeReadiness,
+			setLocalBridgeReadiness,
+			localBridgeUsePlans: appSnapshot.localBridgeUsePlans,
+			setLocalBridgeUsePlans,
+			loadLocalBridgeUsePlans,
+		};
+	}, [
 		isOnline,
 		setIsOnline,
 		localAutosaveReady,
 		setLocalAutosaveReady,
-		lastLocalSavedAt,
 		setLastLocalSavedAt,
 		browserContinuity,
 		setBrowserContinuity,
-		persistenceHealth,
 		setPersistenceHealth,
-		persistenceIntegrity,
 		setPersistenceIntegrity,
 		isPersistenceExporting,
 		setIsPersistenceExporting,
@@ -511,10 +533,8 @@ export function useOfflineSyncLogic({
 		downloadPersistenceExport,
 		refreshBrowserContinuity,
 		requestBrowserStoragePersistence,
-		localBridgeReadiness,
 		setLocalBridgeReadiness,
-		localBridgeUsePlans,
 		setLocalBridgeUsePlans,
 		loadLocalBridgeUsePlans,
-	};
+	]);
 }

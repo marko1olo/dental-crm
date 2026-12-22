@@ -1,4 +1,6 @@
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { useAppStore } from "../../store/appStore";
+import { useImagingStore } from "../../store/imagingStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { deriveBillingSettings } from "./billingDerivations";
 import { deriveHardwareSettings } from "./hardwareDerivations";
@@ -11,6 +13,38 @@ import { useShallow } from "zustand/react/shallow";
 export function useSettingsDerivations() {
 	const appLogic = useAppLogicContext();
 	const settingsStore = useSettingsStore(useShallow((s) => s));
+	const imagingStore = useImagingStore(
+		useShallow((s) => ({
+			dicomWebEndpointUrl: s.dicomWebEndpointUrl,
+			dicomFirstFramePreview: s.dicomFirstFramePreview,
+			dicomFirstFrameViewerState: s.dicomFirstFrameViewerState,
+			isDicomFirstFramePreviewing: s.isDicomFirstFramePreviewing,
+			dicomSeriesPreview: s.dicomSeriesPreview,
+			isDicomSeriesPreviewLoading: s.isDicomSeriesPreviewLoading,
+			dicomViewerToolStateBundle: s.dicomViewerToolStateBundle,
+			dicomViewerWorkbenchManifest: s.dicomViewerWorkbenchManifest,
+			dicomWorkstationReadiness: s.dicomWorkstationReadiness,
+			dicomRenderCachePlan: s.dicomRenderCachePlan,
+			imagingViewerActiveTool: s.imagingViewerActiveTool,
+			ctPlanningActiveQuickActionId: s.ctPlanningActiveQuickActionId,
+			ctPlanningImplantPlan: s.ctPlanningImplantPlan,
+			mprAxisDeg: s.mprAxisDeg,
+			mprCrosshairEnabled: s.mprCrosshairEnabled,
+			mprLinkedPlanesEnabled: s.mprLinkedPlanesEnabled,
+			mprProjection: s.mprProjection,
+			mprSlabMm: s.mprSlabMm,
+			mprSliceIndex: s.mprSliceIndex,
+			mprWindowPreset: s.mprWindowPreset,
+		})),
+	);
+	const syncStoreState = useAppStore(
+		useShallow((s) => ({
+			localBridgeReadiness: s.localBridgeReadiness,
+			localBridgeUsePlans: s.localBridgeUsePlans,
+			persistenceIntegrity: s.persistenceIntegrity,
+			persistenceHealth: s.persistenceHealth,
+		})),
+	);
 
 	const {
 		activeWorkspaceProfile,
@@ -23,21 +57,11 @@ export function useSettingsDerivations() {
 		clinicalRuleActionLabels,
 		clinicalRuleSeverityLabels,
 		clinicPublicLookup,
-		ctPlanningActiveQuickActionId,
-		ctPlanningImplantPlan,
 		dashboard,
 		defaultDicomFirstFrameViewerState,
-		dicomFirstFramePreview,
-		dicomFirstFrameViewerState,
 		dicomFolderSeriesScan,
 		dicomFolderWorkupPlan,
 		dicomLocalFolderDiscovery,
-		dicomRenderCachePlan,
-		dicomSeriesPreview,
-		dicomViewerToolStateBundle,
-		dicomViewerWorkbenchManifest,
-		dicomWebEndpointUrl,
-		dicomWorkstationReadiness,
 		documentIngestion,
 		hiddenTelegramOutboxItemCount,
 		imagingConnectorCards,
@@ -46,30 +70,18 @@ export function useSettingsDerivations() {
 		imagingImportPreview,
 		imagingImportText,
 		imagingSourceChoices,
-		imagingViewerActiveTool,
 		imagingViewerCapabilities,
 		importIntake,
 		importPreview,
 		importSourceLabels,
 		importText,
 		ingestionTargetLabels,
-		isDicomFirstFramePreviewing,
 		isTelegramLoading,
 		isTelegramSendingDue,
-		localBridgeReadiness,
-		localBridgeUsePlans,
 		localImagingFolderDraft,
 		localImagingOrganizer,
-		mprAxisDeg,
-		mprCrosshairEnabled,
-		mprLinkedPlanesEnabled,
-		mprProjection,
-		mprSlabMm,
-		mprSliceIndex,
-		mprWindowPreset,
 		newChairName,
 		newStaffName,
-		persistenceIntegrity,
 		recognitionJob,
 		recognitionPresets,
 		recognitionText,
@@ -88,19 +100,14 @@ export function useSettingsDerivations() {
 		settingsTab,
 		speechRecordingRecovery,
 		telegramAdminSecretDraft,
-		telegramChatLinks,
-		telegramEnabledFeaturesDraft,
 		telegramFeatureHelp,
 		telegramFeatureOptions,
 		telegramFeaturePlan,
 		telegramInlineButtonKindLabels,
 		telegramInlineButtonRowsFromReplyMarkup,
-		telegramLinkCodes,
 		telegramLinkStaffOptions,
-		telegramOutbox,
 		telegramOutboxStatusFilterOptions,
 		telegramOutboxTemplateFilterOptions,
-		telegramPostVisitCheckupDelayDrafts,
 		telegramPostVisitCheckupDelayFields,
 		telegramPreview,
 		telegramSendingItemId,
@@ -112,6 +119,37 @@ export function useSettingsDerivations() {
 		weekdayOptions,
 		browserContinuityChecks,
 	} = appLogic;
+
+	const dicomWebEndpointUrl = imagingStore.dicomWebEndpointUrl;
+	const dicomFirstFramePreview = imagingStore.dicomFirstFramePreview;
+	const dicomFirstFrameViewerState = imagingStore.dicomFirstFrameViewerState;
+	const isDicomFirstFramePreviewing = imagingStore.isDicomFirstFramePreviewing;
+	const dicomSeriesPreview = imagingStore.dicomSeriesPreview;
+	const dicomViewerToolStateBundle = imagingStore.dicomViewerToolStateBundle;
+	const dicomViewerWorkbenchManifest = imagingStore.dicomViewerWorkbenchManifest;
+	const dicomWorkstationReadiness = imagingStore.dicomWorkstationReadiness;
+	const dicomRenderCachePlan = imagingStore.dicomRenderCachePlan;
+	const imagingViewerActiveTool = imagingStore.imagingViewerActiveTool;
+	const ctPlanningActiveQuickActionId = imagingStore.ctPlanningActiveQuickActionId;
+	const ctPlanningImplantPlan = imagingStore.ctPlanningImplantPlan;
+	const mprAxisDeg = imagingStore.mprAxisDeg;
+	const mprCrosshairEnabled = imagingStore.mprCrosshairEnabled;
+	const mprLinkedPlanesEnabled = imagingStore.mprLinkedPlanesEnabled;
+	const mprProjection = imagingStore.mprProjection;
+	const mprSlabMm = imagingStore.mprSlabMm;
+	const mprSliceIndex = imagingStore.mprSliceIndex;
+	const mprWindowPreset = imagingStore.mprWindowPreset;
+
+	const localBridgeReadiness = syncStoreState.localBridgeReadiness;
+	const localBridgeUsePlans = syncStoreState.localBridgeUsePlans;
+	const persistenceIntegrity = syncStoreState.persistenceIntegrity;
+
+	const telegramChatLinks = settingsStore.telegramChatLinks;
+	const telegramEnabledFeaturesDraft = settingsStore.telegramEnabledFeaturesDraft;
+	const telegramLinkCodes = settingsStore.telegramLinkCodes;
+	const telegramOutbox = settingsStore.telegramOutbox;
+	const telegramPostVisitCheckupDelayDrafts =
+		settingsStore.telegramPostVisitCheckupDelayDrafts;
 
 	const schedule = deriveScheduleSettings({
 		clinicProfileSaveState,
@@ -260,6 +298,9 @@ export function useSettingsDerivations() {
 
 	return {
 		...appLogic,
+		...imagingStore,
+		...settingsStore,
+		...syncStoreState,
 		...staff,
 		...schedule,
 		...telegram,

@@ -10,7 +10,6 @@ export {
 	selectSidebarCollapsed,
 	selectLowSpecMode,
 	selectActiveBranchId,
-	selectThemeMode,
 	selectActiveWorkspaceShell,
 	type ClinicShellState,
 	type WorkspaceShellKind,

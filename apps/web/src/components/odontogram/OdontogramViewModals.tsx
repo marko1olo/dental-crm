@@ -12,7 +12,11 @@ import {
 	removeConcurrentLayer,
 	type ToothConcurrentLayer,
 } from "@dental/shared";
-import { ResponsiveModalSurface } from "../ui";
+import {
+	DenteModalLoadingFallback,
+	DenteSkeleton,
+	ResponsiveModalSurface,
+} from "../ui";
 import type { ToothData, ToothState } from "./ToothChart";
 import { EndodonticStudioModal } from "../endo/EndodonticStudioModal";
 import { SmartOpgDraftModal } from "./SmartOpgDraftModal";
@@ -211,7 +215,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 
 			{/* 1-Click Treatment Plan Wizard (Mandates 8e, 8n) */}
 			{isPlanWizardOpen && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<TreatmentPlanStudioModal
 						key={`plan-wizard-${patientId || "draft"}`}
 						isOpen={isPlanWizardOpen}
@@ -230,7 +234,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 
 			{/* Tier 2 Context Drawer for Selected Tooth */}
 			{contextDrawerTooth !== null && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<ToothContextDrawer
 						isOpen={contextDrawerTooth !== null}
 						onClose={onCloseContextDrawer}
@@ -273,7 +277,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 
 			{/* Tier 3 Orthodontic Cephalometry TRG Tracker Modal */}
 			{isOrthoCephOpen && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<CephalometricAnalysisModal
 						isOpen={isOrthoCephOpen}
 						onClose={onCloseOrthoCeph}
@@ -284,7 +288,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 
 			{/* Tier 2 Jaw & Centric Occlusion Clinical Modal (JU, JL, C) */}
 			{activeJawModalTarget !== null && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<JawOcclusionModal
 						isOpen={activeJawModalTarget !== null}
 						patientId={patientId}
@@ -303,7 +307,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 					size="xl"
 					testId="ortho-chairside-modal"
 				>
-					<React.Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Загрузка ортопедической панели...</div>}>
+					<React.Suspense fallback={<div className="p-4"><DenteSkeleton variant="card" /></div>}>
 						<OrthopedicsChairsidePanel
 							key={`ortho-${patientId ?? "anon"}-${orthoDrawerTooth}`}
 							patientId={patientId}

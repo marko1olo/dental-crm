@@ -5,7 +5,12 @@ import type { ToothData, ToothState } from "../../components/odontogram/ToothCha
 import type { ImagingStudy } from "../../components/imaging/types.js";
 import { normalizeToothState } from "../../components/treatment-plans/tierStages/toothStateHelpers.js";
 import { resolveExportStudy } from "../modalOrchestratorHelpers.js";
-import { DenteButton, ResponsiveModalSurface } from "../../components/ui/index.js";
+import {
+	DenteButton,
+	DenteModalLoadingFallback,
+	ResponsiveModalSurface,
+} from "../../components/ui/index.js";
+import { navigateClinicHash } from "../../router/hashRouteBus.js";
 import type { BridgedAppSession } from "../../store/appSessionBridgeStore.js";
 import { useAppStore } from "../../store/appStore.js";
 import type {
@@ -162,18 +167,7 @@ export function buildModalOrchestratorContext(
 	};
 }
 
-export const OverlayLoadingFallback: React.FC = () => (
-	<div
-		className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40"
-		data-fullscreen-backdrop="true"
-		role="status"
-		aria-live="polite"
-	>
-		<div className="px-5 py-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-sm text-[var(--ink)] shadow-lg">
-			Открытие модуля…
-		</div>
-	</div>
-);
+export const OverlayLoadingFallback = DenteModalLoadingFallback;
 
 export interface HonestPatientPickerProps {
 	readonly onClose: () => void;
@@ -208,9 +202,7 @@ export const HonestStudioPatientPicker: React.FC<HonestPatientPickerProps> = ({
 						size="md"
 						onClick={() => {
 							onClose();
-							if (typeof window !== "undefined") {
-								window.location.hash = "#patients";
-							}
+							navigateClinicHash({ view: "patients", preserveParams: true });
 						}}
 						className="w-full sm:w-auto"
 					>

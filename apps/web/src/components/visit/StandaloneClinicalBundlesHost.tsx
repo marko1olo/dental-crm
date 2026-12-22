@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Package, X } from "lucide-react";
-import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { ChairsideDiagnosisPackageCard } from "./ChairsideDiagnosisPackageCard";
 import { showToast } from "../GlobalToast";
@@ -13,8 +12,7 @@ export interface StandaloneClinicalBundlesHostProps {
 export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHostProps> = ({ onClose }) => {
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const patientCoreDraft = usePatientStore((s) => s.patientCoreDraft);
-	const activePatientId = useAppStore((s) => s.activePatientId);
-	const patientId = selectedPatientId || activePatientId || "pat-bundles-primary";
+	const patientId = selectedPatientId || "pat-bundles-primary";
 	const patientName = patientCoreDraft?.fullName?.trim() || "Пациент приёма";
 	const [activeTooth, setActiveTooth] = useState<string>("16");
 

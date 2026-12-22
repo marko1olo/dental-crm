@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  CitoEmergencyIntakeModal,
-  type CitoInitialSlotContext,
-} from "./components/visit/CitoEmergencyIntakeModal";
+import type { CitoInitialSlotContext } from "./components/visit/CitoEmergencyIntakeModal";
+import { lazyWithRetry } from "./lib/lazyWithRetry";
+import { DenteModalLoadingFallback } from "./components/ui";
 import { onClinicEvent } from "./lib/clinicEventBus";
+
+const CitoEmergencyIntakeModal = lazyWithRetry(() =>
+	import("./components/visit/CitoEmergencyIntakeModal").then((m) => ({
+		default: m.CitoEmergencyIntakeModal,
+	})),
+);
 import { ScheduleDisconnectedState } from "./components/schedule/view/ScheduleDisconnectedState";
 import { useScheduleViewController } from "./components/schedule/scheduleViewModules/useScheduleViewController";
 import { ScheduleViewToolbar } from "./components/schedule/view/ScheduleViewToolbar";
@@ -72,13 +77,17 @@ export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
       {typeof document !== "undefined"
         ? createPortal(<ScheduleViewModals {...ctrl.modalsLayerProps} />, document.body)
         : <ScheduleViewModals {...ctrl.modalsLayerProps} />}
-      <CitoEmergencyIntakeModal
-        open={isCitoOpen}
-        onClose={() => setIsCitoOpen(false)}
-        dashboard={ctrl.dashboard}
-        initialContext={citoContext}
-        onSuccess={() => setIsCitoOpen(false)}
-      />
+      {isCitoOpen && (
+        <Suspense fallback={<DenteModalLoadingFallback />}>
+          <CitoEmergencyIntakeModal
+            open={isCitoOpen}
+            onClose={() => setIsCitoOpen(false)}
+            dashboard={ctrl.dashboard}
+            initialContext={citoContext}
+            onSuccess={() => setIsCitoOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

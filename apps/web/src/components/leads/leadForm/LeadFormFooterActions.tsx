@@ -9,6 +9,7 @@ import type { Lead } from "../../../store/leadsStore";
 import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadFormFooterActionsProps {
+	formId?: string | undefined;
 	isNew: boolean;
 	editingLeadId: string | null;
 	currentLead: Lead | null;
@@ -20,6 +21,7 @@ interface LeadFormFooterActionsProps {
 }
 
 export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
+	formId,
 	isNew,
 	editingLeadId,
 	currentLead,
@@ -32,9 +34,10 @@ export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
 	const existingPatient = currentLead?.existingPatient;
 
 	return (
-		<div className="flex gap-2.5 mt-2 items-stretch flex-wrap">
+		<div className="flex gap-2.5 w-full items-stretch flex-wrap">
 			<DenteButton
 				type="submit"
+				form={formId}
 				variant="primary"
 				size="md"
 				aria-busy={isDeleting}

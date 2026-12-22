@@ -3,6 +3,7 @@ import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { openVisitForAppointment } from "../../../services/scheduleApi";
 import { playIntercomChime } from "../../../lib/intercomSound";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 
@@ -19,11 +20,13 @@ export async function openVisitWithBackendSync(
 	if (pid) {
 		usePatientStore.getState().setSelectedPatientId(pid);
 	}
+	let syncedVisitId: string | undefined;
 	if (appointment.id) {
 		try {
 			const data = await openVisitForAppointment(appointment.id);
 			if (isActiveVisitObject(data.visit)) {
 				const syncedVisit = data.visit;
+				syncedVisitId = syncedVisit.id;
 				useAppStore.setState((state) => ({
 					dashboard: state.dashboard
 						? { ...state.dashboard, activeVisit: syncedVisit }
@@ -34,9 +37,12 @@ export async function openVisitWithBackendSync(
 			clientLogger.warn("network fallback", err, { module: "openVisitWithBackendSync" });
 		}
 	}
-	if (typeof window !== "undefined") {
-		window.location.hash = "#visit";
-	}
+	navigateClinicHash({
+		view: "visit",
+		patientId: pid ?? undefined,
+		visitId: syncedVisitId ?? appointment.id ?? undefined,
+		preserveParams: true,
+	});
 	if (onOpenVisit) {
 		onOpenVisit();
 	} else {

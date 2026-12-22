@@ -13,8 +13,8 @@ export const useAppStore = create<AppStore>((...a) => ({
 	...createNotificationsAndSyncSlice(...a),
 }));
 
-// Единый SSOT выбранного пациента (Мандат 8zq/8bn): двусторонняя синхронизация
-// без split-brain между usePatientStore.selectedPatientId и useAppStore.activePatientId.
+// Единый SSOT выбранного пациента: тонкий односторонний compat-мост
+// usePatientStore.selectedPatientId (SSOT) -> useAppStore.activePatientId (для legacy-читателей).
 // Инициализация отложена через queueMicrotask во избежание TDZ цикла ESM
 // (patientStore -> visitStore -> billingInvoiceSlice -> appStoreModules -> patientStore).
 let patientSelectionBridgeInitialized = false;
@@ -46,14 +46,6 @@ function initPatientSelectionBridge(): void {
 		if (state.selectedPatientId !== prevState.selectedPatientId) {
 			if (useAppStore.getState().activePatientId !== state.selectedPatientId) {
 				useAppStore.setState({ activePatientId: state.selectedPatientId });
-			}
-		}
-	});
-
-	useAppStore.subscribe((state, prevState) => {
-		if (state.activePatientId !== prevState.activePatientId) {
-			if (usePatientStore.getState().selectedPatientId !== state.activePatientId) {
-				usePatientStore.getState().setSelectedPatientId(state.activePatientId);
 			}
 		}
 	});

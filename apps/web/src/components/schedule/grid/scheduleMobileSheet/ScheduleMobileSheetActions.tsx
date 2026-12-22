@@ -1,6 +1,7 @@
 import type { Appointment } from "@dental/shared";
 import { Edit3, FileText, User } from "lucide-react";
 import React from "react";
+import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import { useAppStore } from "../../../../store/appStore";
 import { usePatientStore } from "../../../../store/patientStore";
 import { showToast } from "../../../GlobalToast";
@@ -41,9 +42,12 @@ export const ScheduleMobileSheetActions: React.FC<
 			}
 		}
 		useAppStore.getState().setCurrentView("visit");
-		if (typeof window !== "undefined") {
-			window.location.hash = "#visit";
-		}
+		navigateClinicHash({
+			view: "visit",
+			patientId: selectedMobileAppt.patientId ?? undefined,
+			visitId: selectedMobileAppt.id ?? undefined,
+			preserveParams: true,
+		});
 		showToast(`Открыта карта приёма: ${mPatName}`, "info");
 	};
 

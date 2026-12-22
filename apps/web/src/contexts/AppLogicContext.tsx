@@ -235,7 +235,7 @@ export function useAppLogicSelector<T>(
 	const getSelection = (): T => {
 		if (!store) {
 			throw new Error(
-				"ОШИБКА: useAppLogicSelector вызван вне AppLogicProvider. Убедитесь, что компонент обернут в AppLogicProvider, иначе данные будут недоступны.",
+				"ОШИБКА: useAppLogicSelector (useAppLogicContext) вызван вне AppLogicProvider. Убедитесь, что компонент обернут в AppLogicProvider, иначе данные будут недоступны.",
 			);
 		}
 		const nextVal = selectorRef.current(store.getSnapshot());

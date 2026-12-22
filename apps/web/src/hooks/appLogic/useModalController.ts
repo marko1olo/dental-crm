@@ -10,6 +10,7 @@ import {
 	saveOnboardingDismissed,
 	type OnboardingStep,
 } from "../../AppHelpers";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import type { AppView } from "../../utils/routeUtils";
 import type { ModalControllerSlice } from "./types";
 
@@ -139,8 +140,8 @@ export function useModalController({
 			if (useModalOrchestratorStore.getState().active?.kind === "onboarding_wizard") {
 				useModalOrchestratorStore.getState().close();
 			}
-			if (targetView && typeof window !== "undefined") {
-				window.location.hash = targetView;
+			if (targetView) {
+				navigateClinicHash({ view: targetView, preserveParams: true });
 			}
 		},
 		[organizationId, setOnboardingDismissed, setOnboardingDismissedAt, setOnboardingDraftMode],
@@ -168,9 +169,7 @@ export function useModalController({
 		setCurrentView("settings");
 		setSettingsTab("clinic");
 		useModalOrchestratorStore.getState().open({ kind: "onboarding_wizard" });
-		if (typeof window !== "undefined") {
-			window.location.hash = "settings/clinic";
-		}
+		navigateClinicHash({ view: "settings", subTab: "clinic", preserveParams: true });
 	}, [
 		organizationId,
 		setOnboardingDismissed,
@@ -189,9 +188,7 @@ export function useModalController({
 			setCurrentView("settings");
 			setSettingsTab("clinic");
 			useModalOrchestratorStore.getState().open({ kind: "onboarding_wizard" });
-			if (typeof window !== "undefined") {
-				window.location.hash = "settings/clinic";
-			}
+			navigateClinicHash({ view: "settings", subTab: "clinic", preserveParams: true });
 		},
 		[setOnboardingStep, setOnboardingGuideExpanded, setCurrentView, setSettingsTab],
 	);

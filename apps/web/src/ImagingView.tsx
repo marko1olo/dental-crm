@@ -1,7 +1,9 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import type { ImagingStudy } from "./components/imaging/types.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
+import { useImagingStore } from "./store/imagingStore";
 import { MobileChairsideRadiologyViewer } from "./components/radiology/MobileChairsideRadiologyViewer.js";
 import { imagingKindLabels as defKindLabels, imagingKindOptions as defKindOptions, imagingSourceLabels as defSourceLabels } from "./imagingUiLabels";
 import { ImagingHiddenInputs } from "./components/imaging/ImagingHiddenInputs";
@@ -28,6 +30,125 @@ export function ImagingStudyThumbnail({ study, previewSrc }: { study?: ImagingSt
 
 export function ImagingView(props: ImagingViewProps) {
 	const appLogic = useAppLogicContext();
+	const liveImagingState = useImagingStore(
+		useShallow((s) => ({
+			imagingKindFilter: s.imagingKindFilter,
+			setImagingKindFilter: s.setImagingKindFilter,
+			imagingToothFilter: s.imagingToothFilter,
+			setImagingToothFilter: s.setImagingToothFilter,
+			selectedImagingStudyId: s.selectedImagingStudyId,
+			setSelectedImagingStudyId: s.setSelectedImagingStudyId,
+			imagingViewerState: s.imagingViewerState,
+			setImagingViewerState: s.setImagingViewerState,
+			imagingViewerActiveTool: s.imagingViewerActiveTool,
+			setImagingViewerActiveTool: s.setImagingViewerActiveTool,
+			mprProjection: s.mprProjection,
+			setMprProjection: s.setMprProjection,
+			mprAxisDeg: s.mprAxisDeg,
+			setMprAxisDeg: s.setMprAxisDeg,
+			mprSlabMm: s.mprSlabMm,
+			setMprSlabMm: s.setMprSlabMm,
+			mprSliceIndex: s.mprSliceIndex,
+			setMprSliceIndex: s.setMprSliceIndex,
+			mprWindowPreset: s.mprWindowPreset,
+			setMprWindowPreset: s.setMprWindowPreset,
+			mprCrosshairEnabled: s.mprCrosshairEnabled,
+			setMprCrosshairEnabled: s.setMprCrosshairEnabled,
+			mprLinkedPlanesEnabled: s.mprLinkedPlanesEnabled,
+			setMprLinkedPlanesEnabled: s.setMprLinkedPlanesEnabled,
+			ctPlanningImplantPlan: s.ctPlanningImplantPlan,
+			ctPlanningActiveQuickActionId: s.ctPlanningActiveQuickActionId,
+		})),
+	);
+	const effectiveProps = useMemo<ImagingViewProps>(() => {
+		const resolveLive = <T,>(
+			propVal: T | undefined,
+			rootVal: unknown,
+			liveVal: T,
+		): T => (propVal !== undefined && propVal !== rootVal ? propVal : liveVal);
+		return {
+			...props,
+			imagingKindFilter: resolveLive(
+				props.imagingKindFilter,
+				appLogic?.imagingKindFilter,
+				liveImagingState.imagingKindFilter,
+			),
+			setImagingKindFilter: props.setImagingKindFilter ?? liveImagingState.setImagingKindFilter,
+			imagingToothFilter: resolveLive(
+				props.imagingToothFilter,
+				appLogic?.imagingToothFilter,
+				liveImagingState.imagingToothFilter,
+			),
+			setImagingToothFilter: props.setImagingToothFilter ?? liveImagingState.setImagingToothFilter,
+			setSelectedImagingStudyId:
+				props.setSelectedImagingStudyId ?? liveImagingState.setSelectedImagingStudyId,
+			imagingViewerState: resolveLive(
+				props.imagingViewerState,
+				appLogic?.imagingViewerState,
+				liveImagingState.imagingViewerState,
+			),
+			setImagingViewerState:
+				props.setImagingViewerState ?? liveImagingState.setImagingViewerState,
+			mprProjection: resolveLive(
+				props["mprProjection"],
+				appLogic?.mprProjection,
+				liveImagingState.mprProjection,
+			),
+			setMprProjection: liveImagingState.setMprProjection,
+			mprAxisDeg: resolveLive(
+				props["mprAxisDeg"],
+				appLogic?.mprAxisDeg,
+				liveImagingState.mprAxisDeg,
+			),
+			setMprAxisDeg: liveImagingState.setMprAxisDeg,
+			mprSlabMm: resolveLive(
+				props["mprSlabMm"],
+				appLogic?.mprSlabMm,
+				liveImagingState.mprSlabMm,
+			),
+			setMprSlabMm: liveImagingState.setMprSlabMm,
+			mprSliceIndex: resolveLive(
+				props["mprSliceIndex"],
+				appLogic?.mprSliceIndex,
+				liveImagingState.mprSliceIndex,
+			),
+			setMprSliceIndex: liveImagingState.setMprSliceIndex,
+			mprWindowPreset: resolveLive(
+				props["mprWindowPreset"],
+				appLogic?.mprWindowPreset,
+				liveImagingState.mprWindowPreset,
+			),
+			setMprWindowPreset: liveImagingState.setMprWindowPreset,
+			mprCrosshairEnabled: resolveLive(
+				props["mprCrosshairEnabled"],
+				appLogic?.mprCrosshairEnabled,
+				liveImagingState.mprCrosshairEnabled,
+			),
+			setMprCrosshairEnabled: liveImagingState.setMprCrosshairEnabled,
+			mprLinkedPlanesEnabled: resolveLive(
+				props["mprLinkedPlanesEnabled"],
+				appLogic?.mprLinkedPlanesEnabled,
+				liveImagingState.mprLinkedPlanesEnabled,
+			),
+			setMprLinkedPlanesEnabled: liveImagingState.setMprLinkedPlanesEnabled,
+			imagingViewerActiveTool: resolveLive(
+				props["imagingViewerActiveTool"],
+				appLogic?.imagingViewerActiveTool,
+				liveImagingState.imagingViewerActiveTool,
+			),
+			setImagingViewerActiveTool: liveImagingState.setImagingViewerActiveTool,
+			ctPlanningImplantPlan: resolveLive(
+				props["ctPlanningImplantPlan"],
+				appLogic?.ctPlanningImplantPlan,
+				liveImagingState.ctPlanningImplantPlan,
+			),
+			ctPlanningActiveQuickActionId: resolveLive(
+				props["ctPlanningActiveQuickActionId"],
+				appLogic?.ctPlanningActiveQuickActionId,
+				liveImagingState.ctPlanningActiveQuickActionId,
+			),
+		};
+	}, [props, appLogic, liveImagingState]);
 	const auth = appLogic?.auth;
 	const {
 		activeAppointment,
@@ -47,7 +168,7 @@ export function ImagingView(props: ImagingViewProps) {
 		setImagingKindFilter,
 		setImagingToothFilter,
 		setSelectedImagingStudyId,
-	} = props;
+	} = effectiveProps;
 	const imagingKindLabels = props.imagingKindLabels ?? defKindLabels;
 	const imagingKindOptions = props.imagingKindOptions ?? defKindOptions;
 	const imagingSourceLabels = props.imagingSourceLabels ?? defSourceLabels;
@@ -64,9 +185,9 @@ export function ImagingView(props: ImagingViewProps) {
 	const effectiveSelectedStudy = (internalSelectedStudyId ? resolvedStudies.find((s) => s.id === internalSelectedStudyId) : null) ?? selectedImagingStudy ?? resolvedStudies[0] ?? null;
 	const handleStudyUploaded = (study: ImagingStudy) => { if (study?.id) handleSelectStudy(study.id); };
 
-	const controller = useImagingViewController({ ...props, selectedImagingStudy: effectiveSelectedStudy }, appLogic);
+	const controller = useImagingViewController({ ...effectiveProps, selectedImagingStudy: effectiveSelectedStudy }, appLogic);
 	const { activeModal, setActiveModal, localImageIds, setLocalImageIds, isCapturingCameraPhoto, openPopoutStudio, handleOpenPanoramic, handleCameraPhotoCapture } = controller;
-	const viewState = useImagingViewState({ ...props, selectedImagingStudy: effectiveSelectedStudy }, appLogic, {
+	const viewState = useImagingViewState({ ...effectiveProps, selectedImagingStudy: effectiveSelectedStudy }, appLogic, {
 		localImageIds, setLocalImageIds, handleAttachTooth: controller.handleAttachTooth, handleAttachVisit: controller.handleAttachVisit, pickBrowserImagingFiles, setActiveModal,
 	});
 

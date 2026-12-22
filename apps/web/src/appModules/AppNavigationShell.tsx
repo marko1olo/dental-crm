@@ -4,7 +4,7 @@
  * Mandate 8e (Doctor Autonomy), Mandate 8n (1-3 Chairs Sovereignty).
  */
 
-import React, { Suspense, useEffect, useMemo } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
 	AppMobileTabBar,
@@ -14,6 +14,7 @@ import {
 	type AppTopBarProps,
 } from "../components/appLayout";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
+import { navigateClinicHash } from "../router/hashRouteBus";
 import { preloadWorkspaceView } from "../workspacePreload";
 import { type AppView } from "../workspaceShell";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
@@ -99,7 +100,36 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 		dashboard,
 		currentView,
 		setCurrentView,
+		setSettingsTab,
 		selectedWorkspaceRole,
+		setSelectedWorkspaceRole,
+		roleFocusOrder,
+		showAdministrationTopActions,
+		showDoctorVisitShortcut,
+		staffRoleLabels,
+		reopenOnboarding,
+		openOnboardingGuide,
+		dismissOnboarding,
+		continueOnboardingInDraftMode,
+		goToVisitDictation,
+		openDoctorShiftCockpit,
+		error,
+		setError,
+		uiPreferencesSyncError,
+		setUiPreferencesSyncError,
+		telegramHandoffNotice,
+		setTelegramHandoffNotice,
+		activeCitoAlerts,
+		dismissCitoAlert,
+		browserContinuityCritical,
+		isOnline,
+		isPendingVisitSyncing,
+		flushPendingVisitSaves,
+		pendingSpeechChunkCount,
+		pendingVisitSaveCount,
+		pendingMutationCount,
+		syncOfflineMutations,
+		isSyncingMutations,
 		activeVisitPatient,
 		activePatient,
 		activePatientInsight,
@@ -110,36 +140,59 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 		clinicProfileDraft,
 	} = appLogic;
 
+	const handleSelectView = useCallback(
+		(view: string) => {
+			setCurrentView(view as AppView);
+		},
+		[setCurrentView],
+	);
+
+	const handleOpenTabletHandoff = useCallback(() => {
+		setTabletHandoffOpen(true);
+	}, [setTabletHandoffOpen]);
+
+	const handleCloseTabletHandoff = useCallback(() => {
+		setTabletHandoffOpen(false);
+	}, [setTabletHandoffOpen]);
+
+	const handleMobileSelectView = useCallback(
+		(view: AppView) => {
+			setCurrentView(view);
+			navigateClinicHash({ view, preserveParams: true });
+		},
+		[setCurrentView],
+	);
+
 	const topBarProps: AppTopBarProps = useMemo(
 		() => ({
 			dashboard,
 			clinicName: dashboard?.clinicName ?? "",
 			todayIso: dashboard?.todayIso ?? new Date().toISOString().slice(0, 10),
 			currentView,
-			setCurrentView: (view) => setCurrentView(view as AppView),
-			setSettingsTab: appLogic.setSettingsTab,
+			setCurrentView: handleSelectView,
+			setSettingsTab,
 			selectedWorkspaceRole,
-			setSelectedWorkspaceRole: appLogic.setSelectedWorkspaceRole,
-			roleFocusOrder: Array.isArray(appLogic.roleFocusOrder)
-				? appLogic.roleFocusOrder.filter((r): r is StaffRole => typeof r === "string")
+			setSelectedWorkspaceRole,
+			roleFocusOrder: Array.isArray(roleFocusOrder)
+				? roleFocusOrder.filter((r): r is StaffRole => typeof r === "string")
 				: [],
-			showAdministrationTopActions: appLogic.showAdministrationTopActions,
-			showDoctorVisitShortcut: appLogic.showDoctorVisitShortcut,
-			staffRoleLabels: appLogic.staffRoleLabels,
+			showAdministrationTopActions,
+			showDoctorVisitShortcut,
+			staffRoleLabels,
 			defaultClinicNoticeHidden,
 			setDefaultClinicNoticeHidden,
-			reopenOnboarding: appLogic.reopenOnboarding,
-			openOnboardingGuide: appLogic.openOnboardingGuide,
-			dismissOnboarding: appLogic.dismissOnboarding,
+			reopenOnboarding,
+			openOnboardingGuide,
+			dismissOnboarding,
 			continueOnboardingInDraftMode: (view?: string) => {
-				if (typeof appLogic.continueOnboardingInDraftMode === "function") {
-					return appLogic.continueOnboardingInDraftMode(view as AppView | undefined);
+				if (typeof continueOnboardingInDraftMode === "function") {
+					return continueOnboardingInDraftMode(view as AppView | undefined);
 				}
 			},
-			goToVisitDictation: appLogic.goToVisitDictation,
+			goToVisitDictation,
 			handleLockSession: sessionAuth.handleLockSession,
 			openDoctorShiftCockpit:
-				appLogic.openDoctorShiftCockpit ??
+				openDoctorShiftCockpit ??
 				(() => useModalOrchestratorStore.getState().open({ kind: "doctor_mobile_shift" })),
 			setIsCbctDirectModalOpen: (open: boolean) => {
 				if (open) {
@@ -148,77 +201,103 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 					useModalOrchestratorStore.getState().closeAll();
 				}
 			},
-			error: appLogic.error,
-			setError: appLogic.setError,
-			uiPreferencesSyncError: appLogic.uiPreferencesSyncError,
-			setUiPreferencesSyncError: appLogic.setUiPreferencesSyncError,
+			error,
+			setError,
+			uiPreferencesSyncError,
+			setUiPreferencesSyncError,
 			telegramHandoffNotice:
-				appLogic.telegramHandoffNotice && typeof appLogic.telegramHandoffNotice === "object"
-					? appLogic.telegramHandoffNotice
+				telegramHandoffNotice && typeof telegramHandoffNotice === "object"
+					? telegramHandoffNotice
 					: null,
-			setTelegramHandoffNotice: appLogic.setTelegramHandoffNotice,
-			activeCitoAlerts: Array.isArray(appLogic.activeCitoAlerts)
-				? appLogic.activeCitoAlerts.filter(isActiveCitoAlert)
+			setTelegramHandoffNotice,
+			activeCitoAlerts: Array.isArray(activeCitoAlerts)
+				? activeCitoAlerts.filter(isActiveCitoAlert)
 				: [],
-			...(typeof appLogic.dismissCitoAlert === "function"
+			...(typeof dismissCitoAlert === "function"
 				? {
 						dismissCitoAlert: (alertId: string) => {
-							if (typeof appLogic.dismissCitoAlert === "function") {
-								appLogic.dismissCitoAlert(alertId);
-							}
+							dismissCitoAlert(alertId);
 						},
 					}
 				: {}),
-			browserContinuityCritical: appLogic.browserContinuityCritical,
-			isOnline: appLogic.isOnline,
-			isPendingVisitSyncing: appLogic.isPendingVisitSyncing,
-			...(typeof appLogic.flushPendingVisitSaves === "function"
+			browserContinuityCritical,
+			isOnline,
+			isPendingVisitSyncing,
+			...(typeof flushPendingVisitSaves === "function"
 				? {
 						flushPendingVisitSaves: async (opts: { silent: boolean }) => {
-							if (typeof appLogic.flushPendingVisitSaves === "function") {
-								await appLogic.flushPendingVisitSaves(opts);
-							}
+							await flushPendingVisitSaves(opts);
 						},
 					}
 				: {}),
-			pendingSpeechChunkCount: appLogic.pendingSpeechChunkCount,
-			pendingVisitSaveCount: appLogic.pendingVisitSaveCount,
-			...(typeof appLogic.pendingMutationCount === "number"
-				? { pendingMutationCount: appLogic.pendingMutationCount }
+			pendingSpeechChunkCount,
+			pendingVisitSaveCount,
+			...(typeof pendingMutationCount === "number"
+				? { pendingMutationCount }
 				: {}),
-			...(typeof appLogic.syncOfflineMutations === "function"
+			...(typeof syncOfflineMutations === "function"
 				? {
 						syncOfflineMutations: async () => {
-							if (typeof appLogic.syncOfflineMutations === "function") {
-								await appLogic.syncOfflineMutations();
-							}
+							await syncOfflineMutations();
 						},
 					}
 				: {}),
-			...(typeof appLogic.isSyncingMutations === "boolean"
-				? { isSyncingMutations: appLogic.isSyncingMutations }
+			...(typeof isSyncingMutations === "boolean"
+				? { isSyncingMutations }
 				: {}),
 			isStripDismissedLocally,
 			setIsStripDismissedLocally,
 		}),
 		[
-			appLogic,
-			currentView,
 			dashboard,
-			defaultClinicNoticeHidden,
-			isStripDismissedLocally,
+			currentView,
+			handleSelectView,
+			setSettingsTab,
 			selectedWorkspaceRole,
+			setSelectedWorkspaceRole,
+			roleFocusOrder,
+			showAdministrationTopActions,
+			showDoctorVisitShortcut,
+			staffRoleLabels,
+			defaultClinicNoticeHidden,
+			setDefaultClinicNoticeHidden,
+			reopenOnboarding,
+			openOnboardingGuide,
+			dismissOnboarding,
+			continueOnboardingInDraftMode,
+			goToVisitDictation,
 			sessionAuth.handleLockSession,
-			setCurrentView,
+			openDoctorShiftCockpit,
+			error,
+			setError,
+			uiPreferencesSyncError,
+			setUiPreferencesSyncError,
+			telegramHandoffNotice,
+			setTelegramHandoffNotice,
+			activeCitoAlerts,
+			dismissCitoAlert,
+			browserContinuityCritical,
+			isOnline,
+			isPendingVisitSyncing,
+			flushPendingVisitSaves,
+			pendingSpeechChunkCount,
+			pendingVisitSaveCount,
+			pendingMutationCount,
+			syncOfflineMutations,
+			isSyncingMutations,
+			isStripDismissedLocally,
+			setIsStripDismissedLocally,
 		],
 	);
 
 	const featureFlags = useWorkspaceProfile();
 	const clinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode);
-	const hiddenByModules = viewsHiddenByFeatureFlags(featureFlags);
-	const allowedMobileViews = getVisibleRailViews(selectedWorkspaceRole, clinicMode).filter(
-		(v) => !hiddenByModules.includes(v),
-	);
+	const allowedMobileViews = useMemo(() => {
+		const hiddenByModules = viewsHiddenByFeatureFlags(featureFlags);
+		return getVisibleRailViews(selectedWorkspaceRole, clinicMode).filter(
+			(v) => !hiddenByModules.includes(v),
+		);
+	}, [featureFlags, selectedWorkspaceRole, clinicMode]);
 
 	const isCallDrawerOpen = useTelephonyStore((s) => s.isCallDrawerOpen);
 	const hasActiveCall = useTelephonyStore((s) => Boolean(s.activeCall));
@@ -231,8 +310,8 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				sidebarCollapsed={sidebarCollapsed}
 				toggleSidebarCollapsed={toggleSidebarCollapsed}
 				handleLockSession={sessionAuth.handleLockSession}
-				setCurrentView={(view) => setCurrentView(view as AppView)}
-				onOpenTabletHandoff={() => setTabletHandoffOpen(true)}
+				setCurrentView={handleSelectView}
+				onOpenTabletHandoff={handleOpenTabletHandoff}
 			/>
 			<AppViewRouter
 				currentView={currentView}
@@ -251,10 +330,7 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 			/>
 			<AppMobileTabBar
 				currentView={currentView}
-				onSelectView={(view) => {
-					setCurrentView(view);
-					if (typeof window !== "undefined") window.location.hash = view;
-				}}
+				onSelectView={handleMobileSelectView}
 				onViewIntent={preloadWorkspaceView}
 				allowedViews={allowedMobileViews}
 			/>
@@ -267,7 +343,7 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				<Suspense fallback={null}>
 					<TabletPatientHandoffOverlay
 						isOpen={isTabletHandoffOpen}
-						onClose={() => setTabletHandoffOpen(false)}
+						onClose={handleCloseTabletHandoff}
 						patientId={activePatient?.id ?? (typeof patientId === "string" ? patientId : null)}
 						patientName={activePatient?.fullName ?? activeVisitPatient?.fullName ?? null}
 						clinicName={dashboard?.clinicName ?? null}

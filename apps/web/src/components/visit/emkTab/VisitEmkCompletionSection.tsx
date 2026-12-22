@@ -5,6 +5,7 @@ import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
 import type { VisitEmkCompletionSectionProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 
 export function VisitEmkCompletionSection({
 	isSignedVisit,
@@ -79,8 +80,8 @@ export function VisitEmkCompletionSection({
 								useAppStore.getState().setCurrentView("finance");
 								if (typeof window !== "undefined") {
 									emitClinicEvent("cashbox:open");
-									(useAppStore.getState().setCurrentView("finance"), (window.location.hash = "finance"));
 								}
+								navigateClinicHash({ view: "finance", preserveParams: true });
 							}}
 							data-testid="btn-goto-cashbox"
 							rightIcon={<ChevronRight className="w-4 h-4 shrink-0" />}
@@ -263,8 +264,8 @@ export function VisitEmkCompletionSection({
 								useAppStore.getState().setCurrentView("finance");
 								if (typeof window !== "undefined") {
 									emitClinicEvent("cashbox:open");
-									(useAppStore.getState().setCurrentView("finance"), (window.location.hash = "finance"));
 								}
+								navigateClinicHash({ view: "finance", preserveParams: true });
 							}}
 							className="mobile-bottom-cta-primary w-full rounded-xl"
 							data-testid="btn-mobile-goto-cashbox"

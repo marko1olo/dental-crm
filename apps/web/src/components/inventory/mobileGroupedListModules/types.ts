@@ -91,4 +91,6 @@ export interface MobileInventoryGroupedListProps {
 	readonly money?: ((amountRub: number) => string) | undefined;
 	readonly getHeaders?: ((extra?: Record<string, string>) => Record<string, string>) | undefined;
 	readonly hideTitleText?: boolean | undefined;
+	readonly loadError?: string | null | undefined;
+	readonly onRetry?: (() => void) | undefined;
 }

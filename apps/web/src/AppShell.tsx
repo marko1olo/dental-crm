@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useState } from "react";
-import { Search, Stethoscope } from "lucide-react";
+import { Search } from "lucide-react";
+import { AppBootSplash } from "./components/common/AppBootSplash";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { ThemeBackground } from "./components/theme";
 import { WorkspaceActionsSlot } from "./components/workspaceActions/WorkspaceActions";
@@ -222,29 +223,7 @@ export function AppShell() {
 			<ThemeController />
 			<ThemeBackground />
 			<GlobalKeyboardShortcuts />
-			<Suspense
-				fallback={
-					hasActiveModalOverlay ? null : (
-						<div
-							data-testid="app-boot-splash"
-							className="boot-state relative min-h-screen w-full overflow-hidden bg-[var(--bg,var(--paper))] text-[var(--ink)] flex flex-col items-center justify-center gap-3 p-6 text-center"
-						>
-							<div className="boot-logo-box w-14 h-14 rounded-[14px] bg-[var(--primary)] text-white flex items-center justify-center shadow-md">
-								<Stethoscope className="boot-logo w-7 h-7 shrink-0" aria-hidden="true" />
-							</div>
-							<div className="boot-title text-2xl font-extrabold text-[var(--ink)] tracking-tight">
-								DENTE
-							</div>
-							<div className="boot-subtitle text-sm text-[var(--ink-muted)] font-medium">
-								Подготовка рабочего места
-							</div>
-							<div className="w-36 h-1 rounded-full bg-[var(--line)] overflow-hidden">
-								<div className="h-full w-1/2 rounded-full bg-[var(--primary)] animate-pulse" />
-							</div>
-						</div>
-					)
-				}
-			>
+			<Suspense fallback={hasActiveModalOverlay ? null : <AppBootSplash />}>
 				<DentalWorkspace />
 			</Suspense>
 			{hasSessionAuth ? (

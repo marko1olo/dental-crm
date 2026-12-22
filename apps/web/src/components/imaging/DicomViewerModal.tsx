@@ -81,7 +81,7 @@ export const DicomViewerModal: React.FC<DicomViewerModalProps> = (props) => {
 			data-fullscreen-backdrop="true"
 			data-radiology-darkroom="true"
 			data-theme="dark"
-			className="fixed inset-0 z-[100] bg-[#090d11] flex flex-col text-slate-100 font-sans"
+			className="fixed inset-0 z-[var(--z-studio,100)] bg-[#090d11] flex flex-col text-slate-100 font-sans"
 			style={
 				{
 					"--paper": "#0f151b",

@@ -158,7 +158,6 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 
 	const targetOrder = editingOrder || initialOrder || null;
 	const { hasDentalLab } = useWorkspaceProfile();
-	const storeActivePatientId = useAppStore((s) => s.activePatientId);
 	const storeSelectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const storeActiveDoctorName = useAppStore((s) => s.activeDoctorName);
 	const dashboard = useAppStore((s) => s.dashboard);
@@ -179,7 +178,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		return dashboard.patients.map(toLabPatientRef).filter((p): p is LabPatientRef => p !== null);
 	}, [dashboard?.patients]);
 
-	const effectivePatientId = patientId || storeActivePatientId || storeSelectedPatientId || undefined;
+	const effectivePatientId = patientId || storeSelectedPatientId || undefined;
 	const activePatient = useMemo(
 		() => (!effectivePatientId ? null : dashboardPatientRefs.find((p) => p.id === effectivePatientId) || null),
 		[effectivePatientId, dashboardPatientRefs],

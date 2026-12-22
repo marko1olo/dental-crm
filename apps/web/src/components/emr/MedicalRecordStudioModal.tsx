@@ -72,9 +72,8 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		visitId, patientId, activeTooth,
 	}) {
 		const dashboard = useAppStore((s) => s.dashboard);
-		const appActivePatientId = useAppStore((s) => s.activePatientId);
 		const storeSelectedPatientId = usePatientStore((s) => s.selectedPatientId);
-		const effectivePatientId = patientId || storeSelectedPatientId || appActivePatientId || undefined;
+		const effectivePatientId = patientId || storeSelectedPatientId || undefined;
 		const profile = dashboard?.clinicSettings?.profile;
 		const staff = dashboard?.clinicSettings?.staff;
 		const resolvedPatient = useMemo(

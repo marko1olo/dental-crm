@@ -4,7 +4,7 @@
  */
 import { Search, Users } from "lucide-react";
 import React, { useMemo, useState } from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteVirtualList } from "../../ui";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { EmptyState } from "../../EmptyState";
 import { MobilePatientCardItem } from "./MobilePatientCardItem";
@@ -79,18 +79,24 @@ export function MobilePatientsGroupedList({
 			/>
 
 			{displayItems.length > 0 ? (
-				<div className="mobile-grouped-inset-card" data-testid="mobile-grouped-inset-card">
-					{displayItems.map((p) => (
+				<DenteVirtualList
+					items={displayItems}
+					itemHeightPx={76}
+					containerHeightPx={560}
+					overscan={3}
+					getItemKey={(p) => p.id}
+					className="mobile-grouped-inset-card"
+					dataTestId="mobile-grouped-inset-card"
+					renderItem={(p) => (
 						<MobilePatientCardItem
-							key={p.id}
 							patient={p}
 							isSelected={selectedPatientId === p.id}
 							insight={patientInsightById?.get(p.id)}
 							money={money}
 							onSelectPatient={onSelectPatient}
 						/>
-					))}
-				</div>
+					)}
+				/>
 			) : (
 				<div className="mobile-patients-empty-wrap">
 					<EmptyState

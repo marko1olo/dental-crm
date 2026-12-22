@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { ImportCommitResponse, ImportIntakeResponse } from "@dental/shared";
 import { loadUiPreferences } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
 import { useAppStore } from "../../store/appStore";
@@ -8,10 +7,6 @@ import { ensureDomainStoresBridgeInitialized } from "../../store/domainStoresBri
 import { useImagingStore } from "../../store/imagingStore";
 import { usePatientStore } from "../../store/patientStore";
 import { useSettingsStore } from "../../store/settingsStore";
-import {
-	selectActivePatientId,
-	useActivePatientWorkspaceStore,
-} from "../../store/useActivePatientWorkspaceStore";
 import { useAuthLogic } from "../domains/useAuthLogic";
 import { useCommunicationsQueries } from "../domains/useCommunicationsQueries";
 import { useDashboardLoaderLogic } from "../domains/useDashboardLoaderLogic";
@@ -19,10 +14,6 @@ import { useImagingQueries } from "../domains/useImagingQueries";
 import { useMigrationQueries } from "../domains/useMigrationQueries";
 import { useStaffSettingsLogic } from "../domains/useStaffSettingsLogic";
 import { buildAppLogicCompatibilityBag } from "./appLogicModules/appLogicCompatibilityBag";
-import {
-	runImportCommitWorkflow,
-	runImportPreviewWorkflow,
-} from "./appLogicModules/importWorkflowHelpers";
 import { useAppEmergencyHandlers } from "./appLogicModules/useAppEmergencyHandlers";
 import { useAppNavigationSync } from "./appLogicModules/useAppNavigationSync";
 import { useBillingModalLogic } from "./useBillingModalLogic";
@@ -73,14 +64,11 @@ export function useAppLogic(): UseAppLogicReturn {
 			setUiPreferencesSyncError: s.setUiPreferencesSyncError,
 		})),
 	);
-	const workspaceActivePatientId = useActivePatientWorkspaceStore(selectActivePatientId);
-	const storeSelectedPatientId = usePatientStore((s) => s.selectedPatientId);
-	const selectedPatientId = workspaceActivePatientId ?? storeSelectedPatientId;
-	const rawAppState = useAppStore.getState();
+	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 
 	const appStore = useMemo(
 		() => ({
-			...rawAppState,
+			...useAppStore.getState(),
 			dashboard,
 			clinicProfileDraft,
 			error,
@@ -95,7 +83,6 @@ export function useAppLogic(): UseAppLogicReturn {
 			setUiPreferencesSyncError,
 		}),
 		[
-			rawAppState,
 			dashboard,
 			clinicProfileDraft,
 			error,
@@ -111,8 +98,10 @@ export function useAppLogic(): UseAppLogicReturn {
 		],
 	);
 
-	const settingsStore = useSettingsStore(useShallow((s) => s));
-	const imagingStore = useImagingStore(useShallow((s) => s));
+	// D-09: Читаем стабильные снапшоты без корневой подписки на все поля settingsStore/imagingStore.
+	// Имена переменных сохранены для buildAppLogicCompatibilityBag и гейта check:stub-overrides.
+	const settingsStore = useMemo(() => useSettingsStore.getState(), []);
+	const imagingStore = useMemo(() => useImagingStore.getState(), []);
 
 	const [soundNotificationsMuted, setSoundNotificationsMuted] = useState<boolean>(() => {
 		return loadUiPreferences().soundNotificationsMuted ?? false;
@@ -269,26 +258,6 @@ export function useAppLogic(): UseAppLogicReturn {
 	});
 
 	const migrationQueries = useMigrationQueries({ auth });
-	const previewImport = useCallback(
-		() =>
-			runImportPreviewWorkflow({
-				getStore: () => useAppStore.getState(),
-				migrationQueries,
-				setError: appStore.setError,
-			}),
-		[appStore, migrationQueries],
-	);
-
-	const commitImport = useCallback(
-		() =>
-			runImportCommitWorkflow({
-				getStore: () => useAppStore.getState(),
-				migrationQueries,
-				setError: appStore.setError,
-				loadDashboard,
-			}),
-		[appStore, loadDashboard, migrationQueries],
-	);
 	const imagingQueries = useImagingQueries({ auth });
 	const communicationsQueries = useCommunicationsQueries({ auth });
 

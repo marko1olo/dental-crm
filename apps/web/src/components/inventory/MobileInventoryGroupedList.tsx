@@ -1,6 +1,8 @@
 import React from "react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
+import { DenteButton, DenteVirtualList } from "../ui/index.js";
 import { MobileInventoryInboundDrawer } from "./MobileInventoryInboundDrawer.js";
 import {
 	type MobileInventoryCategoryType,
@@ -21,7 +23,7 @@ export { matchesCategory, getItemCategoryType, MOBILE_INVENTORY_CATEGORIES };
 
 export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProps> = (props) => {
 	const { items, organizationId, searchQuery, onSearchChange, onClearSearch, selectedCategory, onSelectCategory, getHeaders } = props;
-	const { onQuickDeduct, onReceiveItem, onSelectItem, onEditItem, onOpenInboundInvoice, onOpenShiftDeduction, onRefresh } = props;
+	const { onQuickDeduct, onReceiveItem, onSelectItem, onEditItem, onOpenInboundInvoice, onOpenShiftDeduction, onRefresh, loadError, onRetry } = props;
 	const logic = useMobileInventoryLogic(items, organizationId, searchQuery, selectedCategory, onQuickDeduct, onReceiveItem, onRefresh, getHeaders);
 
 	const handleSubmitInbound = async (e: React.FormEvent) => {
@@ -92,11 +94,49 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				onOpenMdlpScanning={props.onOpenMdlpScanning}
 			/>
 
-			{logic.displayItems.length > 0 ? (
-				<div className="mobile-inventory-grouped-inset shrink-0" data-testid="mobile-inventory-grouped-card">
-					{logic.displayItems.map((item) => (
+			{loadError && items.length === 0 ? (
+				<div
+					className="mx-3 my-4 p-4 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--ink)] flex flex-col items-center text-center gap-3"
+					role="alert"
+					data-testid="mobile-inventory-load-error"
+				>
+					<AlertTriangle className="w-6 h-6 text-[var(--danger)] shrink-0" aria-hidden="true" />
+					<div className="space-y-1">
+						<p className="m-0 text-sm font-semibold text-[var(--ink)]">
+							Не удалось загрузить остатки склада
+						</p>
+						<p className="m-0 text-xs text-[var(--ink-muted)]">
+							Данные не потеряны. Проверьте связь с сервером и попробуйте снова.
+						</p>
+					</div>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						className="min-h-[44px]"
+						onClick={() => {
+							if (onRetry) onRetry();
+							else if (onRefresh) onRefresh();
+						}}
+						data-testid="mobile-inventory-retry-btn"
+						leftIcon={<RefreshCw className="w-4 h-4 shrink-0" />}
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			) : logic.displayItems.length > 0 ? (
+				<DenteVirtualList
+					items={logic.displayItems}
+					itemHeightPx={84}
+					containerHeightPx={560}
+					overscan={3}
+					getItemKey={(item) => item.id}
+					className="mobile-inventory-grouped-inset shrink-0"
+					dataTestId="mobile-inventory-grouped-card"
+					renderItem={(item) => (
 						<MobileInventoryItemCard
-							key={item.id} item={item} isDeducting={Boolean(logic.deductingItemIds[item.id])}
+							item={item}
+							isDeducting={Boolean(logic.deductingItemIds[item.id])}
 							onClick={() => {
 								logic.triggerHaptic();
 								if (onSelectItem) onSelectItem(item);
@@ -105,8 +145,8 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 							}}
 							onQuickDeduct={logic.handleExecuteQuickDeduct}
 						/>
-					))}
-				</div>
+					)}
+				/>
 			) : (
 				<MobileInventoryEmptyState
 					searchQuery={searchQuery}

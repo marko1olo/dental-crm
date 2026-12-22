@@ -1,93 +1,10 @@
 @import "./components/perio/perioChart.css";
 
 /* ==========================================================================
-   WebKit Layout Architecture & Surface Elevation System (Section VI Constitution)
+   Surface Elevation System (Section VI Constitution)
    ========================================================================== */
 
-/* 1. CSS Grid Viewport Shell (3-Part Dynamic Grid: 100dvh) */
-.webkit-grid-shell {
-	display: grid;
-	grid-template-rows: auto 1fr auto;
-	grid-template-columns: 1fr;
-	height: 100dvh;
-	min-height: 100dvh;
-	max-height: 100dvh;
-	width: 100%;
-	max-width: 100%;
-	overflow: hidden;
-	background: var(--bg);
-	color: var(--ink);
-	touch-action: manipulation;
-	box-sizing: border-box;
-}
-
-.webkit-grid-shell.with-sidebar {
-	display: grid;
-	grid-template-columns: auto 1fr;
-	grid-template-rows: 1fr;
-	height: 100dvh;
-	max-height: 100dvh;
-	overflow: hidden;
-}
-
-.webkit-grid-shell.with-sidebar .webkit-shell-sidebar {
-	height: 100dvh;
-	max-height: 100dvh;
-	overflow-y: auto;
-	overflow-x: hidden;
-	background: var(--side-bg, var(--paper));
-	border-right: 1px solid var(--line-subtle, var(--line));
-	z-index: 30;
-}
-
-.webkit-grid-shell.with-sidebar .webkit-shell-main-track {
-	display: grid;
-	grid-template-rows: auto 1fr auto;
-	grid-template-columns: 1fr;
-	height: 100dvh;
-	min-height: 100dvh;
-	max-height: 100dvh;
-	min-width: 0;
-	overflow: hidden;
-}
-
-/* 2. Isolated Scroll Track & Header/Footer Rows */
-.webkit-shell-header {
-	grid-row: 1;
-	flex-shrink: 0;
-	z-index: 25;
-	background: var(--paper-strong);
-	border-bottom: 1px solid var(--line-subtle, var(--line));
-	padding-inline: var(--shell-header-px, 16px);
-	min-height: var(--topbar-height, 56px);
-	display: flex;
-	align-items: center;
-	box-sizing: border-box;
-}
-
-.webkit-shell-content {
-	grid-row: 2;
-	min-height: 0;
-	height: 100%;
-	overflow-y: auto;
-	overflow-x: hidden;
-	-webkit-overflow-scrolling: touch;
-	overscroll-behavior-y: contain;
-	background: var(--bg);
-	box-sizing: border-box;
-}
-
-.webkit-shell-footer {
-	grid-row: 3;
-	flex-shrink: 0;
-	z-index: 25;
-	background: var(--paper-strong);
-	border-top: 1px solid var(--line-subtle, var(--line));
-	padding-bottom: env(safe-area-inset-bottom, 0px);
-	box-sizing: border-box;
-}
-
-/* 3. Surface Elevation Hierarchy (Eliminates Border Matryoshkas) */
+/* 1. Surface Elevation Hierarchy (Eliminates Border Matryoshkas) */
 :root {
 	--line-subtle: rgba(148, 163, 184, 0.18);
 	--shadow-elevation-1: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
@@ -171,18 +88,6 @@
 .panel .field-well {
 	background-color: var(--paper-soft);
 	border: 1px solid var(--line-subtle);
-}
-
-/* 5. Mobile WebKit Viewport Rules */
-@media (max-width: 840px) {
-	.webkit-grid-shell.with-sidebar {
-		grid-template-columns: 1fr;
-		grid-template-rows: 1fr;
-	}
-
-	.webkit-grid-shell.with-sidebar .webkit-shell-sidebar {
-		display: none;
-	}
 }
 
 /* ==========================================================================

@@ -21,7 +21,7 @@
 ._ccm-overlay {
 	position: fixed;
 	inset: 0;
-	z-index: var(--z-modal-overlay, 3000);
+	z-index: var(--z-modal-overlay, 110);
 	background: rgba(15, 23, 42, 0.5);
 	backdrop-filter: blur(4px);
 	animation: _ccm-fade 0.15s ease-out;
@@ -34,7 +34,7 @@
 	transform: translate(-50%, -50%);
 	display: flex;
 	flex-direction: column;
-	z-index: var(--z-modal, 3001);
+	z-index: var(--z-modal, 115);
 	width: 95%;
 	max-width: 500px;
 	max-height: min(720px, 94vh);

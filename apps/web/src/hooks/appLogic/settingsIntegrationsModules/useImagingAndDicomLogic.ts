@@ -29,16 +29,21 @@ export function useImagingAndDicomLogic({
 	documentPatient,
 	selectedPatientId,
 }: UseImagingAndDicomLogicProps) {
+	// D-09: Не подписываем корень appLogic на высокочастотные MPR/viewer поля (mprAxisDeg, mprSlabMm,
+	// mprProjection, imagingViewerState) — их читаем через .getState() без каскадных ре-рендеров App.tsx.
 	const {
 		imagingKindFilter,
 		imagingToothFilter,
 		setImagingToothFilter,
-		imagingViewerState,
 		setImagingViewerState,
-		mprProjection,
-		mprAxisDeg,
-		mprSlabMm,
-	} = useImagingStore(useShallow((s) => ({ imagingKindFilter: s.imagingKindFilter, imagingToothFilter: s.imagingToothFilter, setImagingToothFilter: s.setImagingToothFilter, imagingViewerState: s.imagingViewerState, setImagingViewerState: s.setImagingViewerState, mprProjection: s.mprProjection, mprAxisDeg: s.mprAxisDeg, mprSlabMm: s.mprSlabMm })));
+	} = useImagingStore(
+		useShallow((s) => ({
+			imagingKindFilter: s.imagingKindFilter,
+			imagingToothFilter: s.imagingToothFilter,
+			setImagingToothFilter: s.setImagingToothFilter,
+			setImagingViewerState: s.setImagingViewerState,
+		})),
+	);
 
 	const activeImagingStudies = useMemo(() => {
 		if (!dashboard?.imagingStudies?.length) return [];
@@ -67,8 +72,8 @@ export function useImagingAndDicomLogic({
 	}, [activeImagingStudies, imagingKindFilter, imagingToothFilter]);
 
 	const mprProjectionCompass = useMemo(() => {
-		return mprProjectionCompassLabels(mprProjection);
-	}, [mprProjection]);
+		return mprProjectionCompassLabels(useImagingStore.getState().mprProjection);
+	}, []);
 
 	const dicomWorkbenchModule = useDicomWorkbenchModule({
 		auth,
@@ -79,13 +84,16 @@ export function useImagingAndDicomLogic({
 	const { selectedImagingStudy } = dicomWorkbenchModule;
 
 	const mprAxisGuidance = useMemo(() => {
+		const { mprAxisDeg, mprSlabMm } = useImagingStore.getState();
 		return buildMprAxisGuidance({
 			canOpenMpr: Boolean(selectedImagingStudy?.kind === "cbct"),
 			axisDeg: mprAxisDeg ?? 0,
 			slabMm: mprSlabMm ?? 1,
 			sliceFraction: 0.5,
 		});
-	}, [selectedImagingStudy?.kind, mprAxisDeg, mprSlabMm]);
+	}, [selectedImagingStudy?.kind]);
+
+	const imagingViewerState = useMemo(() => useImagingStore.getState().imagingViewerState, []);
 
 	return {
 		visibleImagingStudies,

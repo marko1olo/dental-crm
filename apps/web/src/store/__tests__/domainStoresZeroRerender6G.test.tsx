@@ -26,6 +26,8 @@ import {
 	resetRoleScopedClientState,
 } from "../../lib/chairsideSessionBarrier";
 import { useAppStore } from "../appStore";
+import { usePatientStore } from "../patientStore";
+import { useThemeStore } from "../themeStore";
 import {
 	disposeDomainStoresBridgeForTests,
 	ensureDomainStoresBridgeInitialized,
@@ -373,5 +375,56 @@ describe("Wave W22 — 5 Isolated Zustand v5 Domain Stores & Zero Re-Render Proo
 			setRecText("Зуб 36 глубокий кариес");
 		}
 		assert.equal(useAppStore.getState().recognitionText, "Зуб 36 глубокий кариес");
+	});
+
+	it("8. D-08 SSOT proof: setThemeMode('dark') causes 0 ClinicShell/AppStore emissions, and setSelectedPatientId('pat-1') fires 1 PatientStore notification with 0 cyclic re-writes", () => {
+		usePatientStore.getState().setSelectedPatientId(null);
+		useActivePatientWorkspaceStore.getState().clearForSessionBarrier();
+		useThemeStore.getState().setThemeMode("light");
+		ensureDomainStoresBridgeInitialized();
+
+		let shellCalls = 0;
+		let appCalls = 0;
+		let patientStoreCalls = 0;
+		let workspaceCalls = 0;
+
+		const unsubs = [
+			useClinicShellStore.subscribe(() => {
+				shellCalls += 1;
+			}),
+			useAppStore.subscribe(() => {
+				appCalls += 1;
+			}),
+			usePatientStore.subscribe(() => {
+				patientStoreCalls += 1;
+			}),
+			useActivePatientWorkspaceStore.subscribe(() => {
+				workspaceCalls += 1;
+			}),
+		];
+
+		try {
+			// Theme SSOT = useThemeStore: switching theme must NOT emit to ClinicShell or AppStore
+			useThemeStore.getState().setThemeMode("dark");
+			assert.equal(useThemeStore.getState().themeMode, "dark");
+			assert.equal(shellCalls, 0, "setThemeMode('dark') must cause 0 useClinicShellStore subscriber calls");
+			assert.equal(appCalls, 0, "setThemeMode('dark') must cause 0 useAppStore subscriber calls");
+
+			// Patient SSOT = usePatientStore: 1 notification in PatientStore, 1 one-way sync to ActivePatientWorkspace, 0 cyclic write-backs
+			usePatientStore.getState().setSelectedPatientId("pat-1");
+			assert.equal(usePatientStore.getState().selectedPatientId, "pat-1");
+			assert.equal(useActivePatientWorkspaceStore.getState().activePatientId, "pat-1");
+			assert.equal(patientStoreCalls, 1, "setSelectedPatientId('pat-1') must emit exactly 1 notification to usePatientStore");
+			assert.equal(workspaceCalls, 1, "setSelectedPatientId('pat-1') must trigger exactly 1 one-way sync to useActivePatientWorkspaceStore");
+
+			// Mutating ActivePatientWorkspaceStore directly must NOT write back to usePatientStore (no cyclic loop)
+			useActivePatientWorkspaceStore.getState().setActivePatientId("pat-2");
+			assert.equal(patientStoreCalls, 1, "ActivePatientWorkspaceStore must NOT cyclically write back into usePatientStore");
+			assert.equal(usePatientStore.getState().selectedPatientId, "pat-1");
+		} finally {
+			for (const unsub of unsubs) unsub();
+			useThemeStore.getState().setThemeMode("auto");
+			usePatientStore.getState().setSelectedPatientId(null);
+		}
 	});
 });

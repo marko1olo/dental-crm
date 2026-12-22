@@ -81,6 +81,8 @@ export interface InventoryViewMobileLayoutProps {
 	readonly onOpenSupply?: (() => void) | undefined;
 	readonly locationScopeHeader?: React.ReactNode | undefined;
 	readonly locationScopedEmptyState?: React.ReactNode | undefined;
+	readonly loadError?: string | null | undefined;
+	readonly onRetry?: (() => void) | undefined;
 }
 
 export async function mobileQuickDeduct(

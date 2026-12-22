@@ -66,7 +66,6 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 
 	const storePatientId = usePatientStore((s) => s.selectedPatientId);
 	const storePatientCore = usePatientStore((s) => s.patientCoreDraft);
-	const appActivePatientId = useAppStore((s) => s.activePatientId);
 	const appActiveDoctorName = useAppStore((s) => s.activeDoctorName);
 	const appDashboard = useAppStore((s) => s.dashboard);
 	const initialSystem = useMemo(
@@ -99,7 +98,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const effectivePatient = useMemo(() => {
 		if (manualPatient) return { id: manualPatient.id, name: manualPatient.fullName, isBound: isUuid(manualPatient.id) || Boolean(manualPatient.id) };
 		if (propPatientName?.trim() && propPatientId?.trim()) return { id: propPatientId.trim(), name: propPatientName.trim(), isBound: true };
-		const targetId = propPatientId?.trim() || storePatientId?.trim() || appActivePatientId?.trim() || appDashboard?.activeVisit?.patientId?.trim() || "";
+		const targetId = propPatientId?.trim() || storePatientId?.trim() || appDashboard?.activeVisit?.patientId?.trim() || "";
 		if (appDashboard?.patients?.length) {
 			const found = targetId ? appDashboard.patients.find((p) => p.id === targetId) : (propPatientName ? appDashboard.patients.find((p) => p.fullName === propPatientName) : undefined);
 			if (found) return { id: found.id, name: found.fullName, isBound: true };
@@ -111,7 +110,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		}
 		if (targetId) return { id: targetId, name: `Пациент (${targetId.slice(0, 8)})`, isBound: true };
 		return { id: "", name: "Пациент не выбран", isBound: false };
-	}, [manualPatient, propPatientName, propPatientId, storePatientId, appActivePatientId, appDashboard, storePatientCore]);
+	}, [manualPatient, propPatientName, propPatientId, storePatientId, appDashboard, storePatientCore]);
 
 	const effectiveDoctor = useMemo(() => {
 		if (manualDoctor) return { id: manualDoctor.id, name: manualDoctor.fullName, isBound: Boolean(manualDoctor.id) };
@@ -391,14 +390,14 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 
 	const handleClose = useCallback(() => { resetDraftState(); onClose(); }, [resetDraftState, onClose]);
 
-	const prevExternalPatientRef = useRef(propPatientId ?? storePatientId ?? appActivePatientId ?? "");
+	const prevExternalPatientRef = useRef(propPatientId ?? storePatientId ?? "");
 	useEffect(() => {
-		const nextExtId = propPatientId ?? storePatientId ?? appActivePatientId ?? "";
+		const nextExtId = propPatientId ?? storePatientId ?? "";
 		if (prevExternalPatientRef.current !== nextExtId) {
 			prevExternalPatientRef.current = nextExtId;
 			resetDraftState();
 		}
-	}, [propPatientId, storePatientId, appActivePatientId, resetDraftState]);
+	}, [propPatientId, storePatientId, resetDraftState]);
 
 	useEffect(() => { if (!isOpen) resetDraftState(); }, [isOpen, resetDraftState]);
 	useEffect(() => {

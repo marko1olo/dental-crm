@@ -12,7 +12,7 @@
 	width: 100%;
 	max-width: 480px;
 	background: var(--paper, #ffffff);
-	z-index: var(--z-drawer, 1001);
+	z-index: var(--z-drawer, 105);
 	box-shadow: -8px 0 24px rgba(0, 0, 0, 0.1);
 	display: flex;
 	flex-direction: column;

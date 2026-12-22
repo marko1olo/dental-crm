@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import type { Chair } from "@dental/shared";
+import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { DenteModalLoadingFallback, DenteSkeleton } from "./ui/index.js";
 import { useIsMobile } from "../hooks/useIsMobile.js";
 import { useClinicCapabilities } from "../hooks/useClinicCapabilities.js";
 import { useAppStore } from "../store/appStore.js";
@@ -18,41 +20,37 @@ import { useInventoryLocationScope } from "./inventory/viewModules/useInventoryL
 import { InventoryViewMobileLayout } from "./inventory/viewModules/InventoryViewMobileLayout.js";
 import { InventoryViewContentRouter } from "./inventory/viewModules/InventoryViewContentRouter.js";
 import { InventoryViewModalsContainer } from "./inventory/viewModules/InventoryViewModalsContainer.js";
-import { SterilizationBatchCycleModal } from "./sanpin/SterilizationBatchCycleModal.js";
-import {
-	InboundWaybillModal,
-	WarehouseInboundInvoiceModal,
-	InventoryInboundInvoiceModal,
-} from "./inventory/InboundWaybillModal.js";
-import {
-	ConsumablesBatchWriteoffModal,
-	BatchWriteoffModal,
-	WarehouseBatchWriteoffModal,
-	ShiftBatchWriteoffModal,
-	ShiftBatchDeductionModal,
-} from "./inventory/ConsumablesBatchWriteoffModal.js";
-import { WarehouseInventoryAuditModal } from "./inventory/WarehouseInventoryAuditModal.js";
 import {
 	WarehouseStockTable,
 	InventoryStockTable,
 	StockBalanceTable,
 } from "./inventory/WarehouseStockTable.js";
 
+const SterilizationBatchCycleModal = lazyWithRetry(() =>
+	import("./sanpin/SterilizationBatchCycleModal.js").then((m) => ({
+		default: m.SterilizationBatchCycleModal,
+	})),
+);
+
 export { INVENTORY_CATEGORIES, type InventoryCategoryFilter };
 export {
 	WarehouseStockTable,
 	InventoryStockTable,
 	StockBalanceTable,
+};
+export {
+	InboundWaybillModal,
 	WarehouseInboundInvoiceModal,
 	InventoryInboundInvoiceModal,
-	InboundWaybillModal,
-	ShiftBatchWriteoffModal,
-	ShiftBatchDeductionModal,
+} from "./inventory/InboundWaybillModal.js";
+export {
+	ConsumablesBatchWriteoffModal,
 	BatchWriteoffModal,
 	WarehouseBatchWriteoffModal,
-	ConsumablesBatchWriteoffModal,
-	WarehouseInventoryAuditModal,
-};
+	ShiftBatchWriteoffModal,
+	ShiftBatchDeductionModal,
+} from "./inventory/ConsumablesBatchWriteoffModal.js";
+export { WarehouseInventoryAuditModal } from "./inventory/WarehouseInventoryAuditModal.js";
 export * from "./InventoryBatchFefoPanel.js";
 export * from "./InventoryServiceUsagePanel.js";
 export * from "./inventory/InventoryOperationsMenu.js";
@@ -154,39 +152,56 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 		return map;
 	}, [items]);
 
-	const extModalProps = {
-		isInboundWaybillOpen,
-		onCloseInboundWaybill: () => setIsInboundWaybillOpen(false),
-		isAcceptanceWaybillsOpen: isInboundWaybillOpen,
-		onCloseAcceptanceWaybills: () => setIsInboundWaybillOpen(false),
-		isInboundInvoiceModalOpen: isInboundWaybillOpen,
-		onCloseInboundInvoiceModal: () => setIsInboundWaybillOpen(false),
-		isBatchWriteoffOpen,
-		onCloseBatchWriteoff: () => setIsBatchWriteoffOpen(false),
-		isClinicalWriteoffOpen: isBatchWriteoffOpen,
-		onCloseClinicalWriteoff: () => setIsBatchWriteoffOpen(false),
-		isProcedureDeductionOpen: false,
-		onCloseProcedureDeduction: () => setIsBatchWriteoffOpen(false),
-		isWarehouseManagerOpen: false,
-		onCloseWarehouseManager: () => setIsBatchWriteoffOpen(false),
-		isInventoryAuditOpen,
-		onCloseInventoryAudit: () => setIsInventoryAuditOpen(false),
-		onOpenInventoryAudit: () => setIsInventoryAuditOpen(true),
-		onApplyInventoryAudit: handleApplyInventoryAudit,
-		isMdlpDisposalOpen: isMdlpScanningOpen,
-		onCloseMdlpDisposal: () => setIsMdlpScanningOpen(false),
-		isMdlpScanningOpen,
-		onCloseMdlpScanning: () => setIsMdlpScanningOpen(false),
-		onOpenMdlpScanning: () => setIsMdlpScanningOpen(true),
-		isDeductingMaterials: false,
-		setIsDeductingMaterials: () => {},
-	};
+	const extModalProps = useMemo(
+		() => ({
+			isInboundWaybillOpen,
+			onCloseInboundWaybill: () => setIsInboundWaybillOpen(false),
+			isAcceptanceWaybillsOpen: isInboundWaybillOpen,
+			onCloseAcceptanceWaybills: () => setIsInboundWaybillOpen(false),
+			isInboundInvoiceModalOpen: isInboundWaybillOpen,
+			onCloseInboundInvoiceModal: () => setIsInboundWaybillOpen(false),
+			isBatchWriteoffOpen,
+			onCloseBatchWriteoff: () => setIsBatchWriteoffOpen(false),
+			isClinicalWriteoffOpen: isBatchWriteoffOpen,
+			onCloseClinicalWriteoff: () => setIsBatchWriteoffOpen(false),
+			isProcedureDeductionOpen: false,
+			onCloseProcedureDeduction: () => setIsBatchWriteoffOpen(false),
+			isWarehouseManagerOpen: false,
+			onCloseWarehouseManager: () => setIsBatchWriteoffOpen(false),
+			isInventoryAuditOpen,
+			onCloseInventoryAudit: () => setIsInventoryAuditOpen(false),
+			onOpenInventoryAudit: () => setIsInventoryAuditOpen(true),
+			onApplyInventoryAudit: handleApplyInventoryAudit,
+			isMdlpDisposalOpen: isMdlpScanningOpen,
+			onCloseMdlpDisposal: () => setIsMdlpScanningOpen(false),
+			isMdlpScanningOpen,
+			onCloseMdlpScanning: () => setIsMdlpScanningOpen(false),
+			onOpenMdlpScanning: () => setIsMdlpScanningOpen(true),
+			isDeductingMaterials: false,
+			setIsDeductingMaterials: () => {},
+		}),
+		[
+			isInboundWaybillOpen,
+			isBatchWriteoffOpen,
+			isInventoryAuditOpen,
+			handleApplyInventoryAudit,
+			isMdlpScanningOpen,
+		],
+	);
 
 	if (isMobile && activeSubTab === "inventory") {
 		if (isLoading && items.length === 0) {
 			return (
-				<div className="flex items-center justify-center h-full text-[var(--muted)] gap-3">
-					<span>Загрузка склада...</span>
+				<div
+					className="p-4 space-y-2.5 h-full bg-[var(--paper)]"
+					role="status"
+					aria-label="Загрузка склада"
+					data-testid="mobile-inventory-loading-skeleton"
+				>
+					<DenteSkeleton variant="row" />
+					<DenteSkeleton variant="row" />
+					<DenteSkeleton variant="row" />
+					<DenteSkeleton variant="row" />
 				</div>
 			);
 		}
@@ -194,6 +209,8 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 			<InventoryViewMobileLayout
 				items={showLocationScope ? mobileLocationScopedItems : items}
 				organizationId={organizationId}
+				loadError={loadError}
+				onRetry={() => void fetchItems()}
 				locationScopeHeader={locationScopeBarElement}
 				locationScopedEmptyState={
 					showScopedEmptyState ? (
@@ -369,11 +386,15 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 				setIsBatchWriteoffOpen={setIsBatchWriteoffOpen}
 			/>
 
-			<SterilizationBatchCycleModal
-				isOpen={isSterilizationCycleOpen}
-				onClose={() => setIsSterilizationCycleOpen(false)}
-				onCycleCompleted={() => fetchItems()}
-			/>
+			{isSterilizationCycleOpen && (
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<SterilizationBatchCycleModal
+						isOpen={isSterilizationCycleOpen}
+						onClose={() => setIsSterilizationCycleOpen(false)}
+						onCycleCompleted={() => fetchItems()}
+					/>
+				</Suspense>
+			)}
 		</div>
 	);
 };

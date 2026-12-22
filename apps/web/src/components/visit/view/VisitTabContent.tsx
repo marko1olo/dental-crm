@@ -20,6 +20,7 @@ import type {
 	VisitNoteFormExtended,
 	VisitPatientEntity,
 } from "./types";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
 
@@ -124,9 +125,12 @@ export function VisitTabContent({
 								variant="secondary"
 								size="sm"
 								onClick={() => {
-									if (typeof window !== "undefined") {
-										(useAppStore.getState().setCurrentView("pipeline"), (window.location.hash = "treatment-plans"));
-									}
+									useAppStore.getState().setCurrentView("pipeline");
+									navigateClinicHash({
+										view: "pipeline",
+										patientId: activePatient?.id,
+										preserveParams: true,
+									});
 									setIsPresenterModalOpen(true);
 								}}
 								data-testid="btn-open-treatment-presenter-from-visit"

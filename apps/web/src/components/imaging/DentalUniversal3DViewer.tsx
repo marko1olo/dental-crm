@@ -395,7 +395,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 			data-theme="dark"
 			className={
 				isFullscreen
-					? `fixed inset-0 z-[200] w-screen h-screen flex flex-col rounded-none overflow-hidden bg-[#090d11] text-slate-100 select-none ${className}`
+					? `fixed inset-0 z-[var(--z-studio,100)] w-screen h-screen flex flex-col rounded-none overflow-hidden bg-[#090d11] text-slate-100 select-none ${className}`
 					: `relative w-full h-full min-h-[460px] flex flex-col rounded-xl overflow-hidden bg-[#090d11] text-slate-100 border border-[#1e2933] select-none ${className}`
 			}
 			style={

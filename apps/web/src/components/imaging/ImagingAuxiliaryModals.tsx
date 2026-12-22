@@ -8,6 +8,7 @@ import type { ImagingStudy as LocalImagingStudy } from "./types.js";
 import { convertImagingStudyToRadiologyStudy } from "../radiology/archive/radiologyStudyAdapter.js";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
+import { DenteModalLoadingFallback } from "../ui/index.js";
 
 const ImagingExportModal = lazyWithRetry(() =>
 	import("./ImagingExportModal.js").then((m) => ({
@@ -66,7 +67,7 @@ export function ImagingAuxiliaryModals({
 			{isPanoramicWindowOpen && (
 				<Suspense
 					fallback={
-						<div data-fullscreen-backdrop="true" className="panoramic-recon-window-modal fixed inset-0 z-[100] flex items-center justify-center bg-black/80">
+						<div data-fullscreen-backdrop="true" className="panoramic-recon-window-modal fixed inset-0 z-[var(--z-studio,100)] flex items-center justify-center bg-black/80">
 							<div className="w-8 h-8 border-4 border-[var(--teal)] border-t-transparent rounded-full animate-spin" />
 						</div>
 					}
@@ -91,7 +92,7 @@ export function ImagingAuxiliaryModals({
 					aria-label="Цифровая рентгенология и КЛКТ"
 					data-dente-modal-surface="true"
 					data-fullscreen-backdrop="true"
-					className="radiology-module-modal fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4"
+					className="radiology-module-modal fixed inset-0 z-[var(--z-studio,100)] flex items-center justify-center bg-black/80 backdrop-blur-xs p-0 sm:p-4"
 					onClick={() => setIsRadiologyModuleOpen(false)}
 				>
 					<div
@@ -120,7 +121,7 @@ export function ImagingAuxiliaryModals({
 			)}
 
 			{isExportModalOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<ImagingExportModal
 						key={selectedImagingStudy?.id ?? activePatient?.id ?? "imaging-export"}
 						isOpen={isExportModalOpen}

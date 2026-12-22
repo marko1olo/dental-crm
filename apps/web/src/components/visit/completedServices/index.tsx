@@ -21,6 +21,7 @@ import {
 	type CompletedServicesChecklistProps,
 } from "./types";
 import { useCompletedServicesChecklist } from "./useCompletedServicesChecklist";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
 
@@ -61,9 +62,13 @@ export const CompletedServicesChecklist: React.FC<
 					variant="ghost"
 					size="sm"
 					onClick={() => {
-						if (typeof window !== "undefined") {
-							(useAppStore.getState().setCurrentView("settings"), useAppStore.getState().setSettingsTab("prices"), (window.location.hash = "pricelist"));
-						}
+						useAppStore.getState().setCurrentView("settings");
+						useAppStore.getState().setSettingsTab("prices");
+						navigateClinicHash({
+							view: "settings",
+							subTab: "prices",
+							preserveParams: true,
+						});
 					}}
 					className="h-6 min-h-[24px] px-1 text-[11px] text-teal-600 dark:text-teal-400 hover:underline font-medium"
 					title="Открыть полный каталог прейскуранта клиники"

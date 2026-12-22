@@ -44,6 +44,11 @@ import {
 	useOptionalAppLogicSelector,
 } from "../contexts/AppLogicContext";
 import { buildAppLogicCompatibilityBag } from "../hooks/appLogic/appLogicModules/compatibility/appLogicCompatibilityBag";
+import { useOfflineSyncLogic } from "../hooks/appLogic/useOfflineSyncLogic";
+import { useImagingAndDicomLogic } from "../hooks/appLogic/settingsIntegrationsModules/useImagingAndDicomLogic";
+import { useAppStore } from "../store/appStore";
+import { useImagingStore } from "../store/imagingStore";
+import { useSettingsStore } from "../store/settingsStore";
 import {
 	AppointmentTrackGridLines,
 	ScheduleTimeAxisAndIndicator,
@@ -540,6 +545,70 @@ describe("Neon-7 Axis 1 — AppLogicContext Render-Storm Elimination", () => {
 		assert.strictEqual(bag1.patientInsightRiskLabels, bag2.patientInsightRiskLabels);
 		assert.strictEqual(bag1.chairScheduleDirtyIds, bag2.chairScheduleDirtyIds);
 		assert.strictEqual(bag1.specialtiesWithTemplates, bag2.specialtiesWithTemplates);
+	});
+
+	it("1.3 D-09 Root Isolation: useImagingStore MPR, useSettingsStore, and lastLocalSavedAt mutations cause 0 re-renders in root hooks", async () => {
+		let offlineRenders = 0;
+		let imagingLogicRenders = 0;
+		const offlineSnapshots: Array<ReturnType<typeof useOfflineSyncLogic>> = [];
+		const noopSetError = (): void => {};
+		const stableAuth = {};
+
+		function OfflineRootSpy() {
+			offlineRenders += 1;
+			const slice = useOfflineSyncLogic({ auth: stableAuth, setError: noopSetError });
+			offlineSnapshots.push(slice);
+			return React.createElement("span", null, String(slice.isOnline));
+		}
+
+		function ImagingRootSpy() {
+			imagingLogicRenders += 1;
+			const slice = useImagingAndDicomLogic({
+				auth: {},
+				currentView: "schedule",
+				dashboard: null,
+				documentPatient: null,
+				selectedPatientId: "",
+			});
+			return React.createElement("span", null, String(slice.visibleImagingStudies.length));
+		}
+
+		await withReactDomRoot(async ({ render }) => {
+			const { flushSync } = await import("react-dom");
+			render(
+				React.createElement(
+					React.Fragment,
+					null,
+					React.createElement(OfflineRootSpy),
+					React.createElement(ImagingRootSpy),
+				),
+			);
+
+			assert.equal(offlineRenders, 1);
+			assert.equal(imagingLogicRenders, 1);
+
+			// Mutate high-frequency fields in AppStore, ImagingStore, SettingsStore -> 0 extra root renders
+			flushSync(() => {
+				useAppStore.getState().setLastLocalSavedAt("2026-12-22T19:30:00Z");
+				useAppStore.getState().setLastLocalSavedAt("2026-12-22T19:31:00Z");
+				useImagingStore.getState().setMprAxisDeg(45);
+				useImagingStore.getState().setMprSlabMm(5);
+				useImagingStore.getState().setMprProjection("coronal");
+				useSettingsStore.getState().setOnboardingStep("clinic");
+			});
+
+			assert.equal(
+				offlineRenders,
+				1,
+				`Expected 0 extra re-renders in useOfflineSyncLogic on lastLocalSavedAt/imaging/settings mutations, got ${offlineRenders}`,
+			);
+			assert.equal(
+				imagingLogicRenders,
+				1,
+				`Expected 0 extra re-renders in useImagingAndDicomLogic on MPR axis/slab/projection mutations, got ${imagingLogicRenders}`,
+			);
+			assert.ok(offlineSnapshots[0] !== undefined);
+		});
 	});
 });
 

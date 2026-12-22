@@ -25,6 +25,8 @@ import type {
 	CheckoutPaymentMethodType,
 } from "../cashbox/cashRegisterCatalogData";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { lazyWithRetry } from "../../lib/lazyWithRetry";
+import { DenteModalLoadingFallback } from "../ui";
 
 export interface OdontogramActivePatientContext {
 	readonly id?: string | undefined;
@@ -194,32 +196,32 @@ function toCashboxTenderType(method: CheckoutPaymentMethodType): CashboxTenderTy
 	}
 }
 
-const EndodonticStudioModal = React.lazy(() =>
+const EndodonticStudioModal = lazyWithRetry(() =>
 	import("../endo/EndodonticStudioModal").then((m) => ({
 		default: m.EndodonticStudioModal,
 	})),
 );
-const PediatricMixedDentitionModal = React.lazy(() =>
+const PediatricMixedDentitionModal = lazyWithRetry(() =>
 	import("./PediatricMixedDentitionModal").then((m) => ({
 		default: m.PediatricMixedDentitionModal,
 	})),
 );
-const TreatmentPlanStudioModal = React.lazy(() =>
+const TreatmentPlanStudioModal = lazyWithRetry(() =>
 	import("../treatment-plans/TreatmentPlanStudioModal").then((m) => ({
 		default: m.TreatmentPlanStudioModal,
 	})),
 );
-const PerioStudioModal = React.lazy(() =>
+const PerioStudioModal = lazyWithRetry(() =>
 	import("../perio/PerioStudioModal").then((m) => ({
 		default: m.PerioStudioModal,
 	})),
 );
-const VoiceDictationOverlay = React.lazy(() =>
+const VoiceDictationOverlay = lazyWithRetry(() =>
 	import("./VoiceDictationOverlay").then((m) => ({
 		default: m.VoiceDictationOverlay,
 	})),
 );
-const CashRegisterStudioModal = React.lazy(() =>
+const CashRegisterStudioModal = lazyWithRetry(() =>
 	import("../cashbox/CashRegisterStudioModal").then((m) => ({
 		default: m.CashRegisterStudioModal,
 	})),
@@ -293,7 +295,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 			)}
 
 			{endoTooth !== null && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<EndodonticStudioModal
 						key={`${patientId || "local"}-${endoTooth}`}
 						isOpen={true}
@@ -358,7 +360,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 			{/* Collapsible Full-width Treatment Planning Section below Odontogram */}
 			{isEstimatorOpen && (
 				<div className="w-full flex flex-col gap-6 mt-2 animate-in fade-in duration-200">
-					<React.Suspense fallback={null}>
+					<React.Suspense fallback={<DenteModalLoadingFallback />}>
 						<TreatmentPlanStudioModal
 							key={`estimator-${patientId || "draft"}`}
 							isOpen={true}
@@ -378,7 +380,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 			{/* Collapsible Periodontal Examination Module below Odontogram */}
 			{isPerioOpen && (
 				<div className="w-full mt-2 animate-in fade-in duration-200">
-					<React.Suspense fallback={null}>
+					<React.Suspense fallback={<DenteModalLoadingFallback />}>
 						<PerioStudioModal
 							key={`perio-${patientId || "draft"}`}
 							patientId={patientId}
@@ -430,7 +432,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 			)}
 
 			{isVoiceOpen && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<VoiceDictationOverlay
 						isOpen={isVoiceOpen}
 						onClose={() => setIsVoiceOpen(false)}
@@ -539,7 +541,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 			)}
 
 			{isPediatricModalOpen && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<PediatricMixedDentitionModal
 						key={`pediatric-${activePatient?.id ?? "draft"}`}
 						isOpen={isPediatricModalOpen}
@@ -638,7 +640,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 
 			{/* Cash Register Studio for In-Chair Cockpit */}
 			{isFastCheckoutOpen && (
-				<React.Suspense fallback={null}>
+				<React.Suspense fallback={<DenteModalLoadingFallback />}>
 					<CashRegisterStudioModal
 						key={`fast-checkout-${patientId || "draft"}`}
 						isOpen={isFastCheckoutOpen}

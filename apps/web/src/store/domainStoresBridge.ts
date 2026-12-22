@@ -16,7 +16,6 @@ import { useModalOrchestratorStore } from "./modalOrchestratorStore";
 import { useOfflineStore } from "./offlineStore";
 import { usePatientStore } from "./patientStore";
 import { useScheduleStore } from "./scheduleStore";
-import { useThemeStore } from "./themeStore";
 import { useUiSurfaceStore } from "./uiSurfaceStore";
 import {
 	EMPTY_TEETH_FDI,
@@ -35,15 +34,11 @@ const unsubscribers: Array<() => void> = [];
 
 function syncInitialSnapshots(): void {
 	const app = useAppStore.getState();
-	const theme = useThemeStore.getState();
 	const patient = usePatientStore.getState();
 	const offline = useOfflineStore.getState();
 	const schedule = useScheduleStore.getState();
 
 	useClinicShellStore.setState({
-		themeMode: theme.themeMode,
-		isAccessibilityMode: theme.isAccessibilityMode,
-		a11yFontSize: theme.a11yFontSize,
 		currentView: app.currentView,
 		settingsTab: app.settingsTab,
 		selectedWorkspaceRole: app.selectedWorkspaceRole,
@@ -52,7 +47,7 @@ function syncInitialSnapshots(): void {
 	});
 
 	useActivePatientWorkspaceStore.setState({
-		activePatientId: patient.selectedPatientId ?? app.activePatientId,
+		activePatientId: patient.selectedPatientId,
 		activeVisitId: app.dashboard?.activeVisit?.id ?? null,
 		activeTooth: app.activeTooth,
 		isPatientProfileDirty:
@@ -129,14 +124,8 @@ export function ensureDomainStoresBridgeInitialized(): void {
 				shell.setUiLanguage(state.uiLanguage);
 			}
 
-			// Patient workspace sync from AppStore
+			// Patient workspace sync from AppStore (activePatientId SSOT lives strictly in usePatientStore)
 			const activePatient = useActivePatientWorkspaceStore.getState();
-			if (
-				state.activePatientId !== prev.activePatientId &&
-				activePatient.activePatientId !== state.activePatientId
-			) {
-				activePatient.setActivePatientId(state.activePatientId);
-			}
 			if (state.activeTooth !== prev.activeTooth && activePatient.activeTooth !== state.activeTooth) {
 				activePatient.setActiveTooth(state.activeTooth);
 			}
@@ -207,7 +196,7 @@ export function ensureDomainStoresBridgeInitialized(): void {
 		}),
 	);
 
-	// ClinicShell -> legacy AppStore / ThemeStore
+	// ClinicShell -> legacy AppStore (themeMode SSOT lives strictly in useThemeStore)
 	unsubscribers.push(
 		useClinicShellStore.subscribe((state, prev) => {
 			const app = useAppStore.getState();
@@ -229,32 +218,10 @@ export function ensureDomainStoresBridgeInitialized(): void {
 			) {
 				app.setActiveClinicId(state.activeBranchId);
 			}
-			if (state.themeMode !== prev.themeMode) {
-				const theme = useThemeStore.getState();
-				if (theme.themeMode !== state.themeMode) {
-					theme.setThemeMode(state.themeMode);
-				}
-			}
 		}),
 	);
 
-	// ThemeStore -> ClinicShell
-	unsubscribers.push(
-		useThemeStore.subscribe((state, prev) => {
-			const shell = useClinicShellStore.getState();
-			if (state.themeMode !== prev.themeMode && shell.themeMode !== state.themeMode) {
-				shell.setThemeMode(state.themeMode);
-			}
-			if (
-				state.isAccessibilityMode !== prev.isAccessibilityMode ||
-				state.a11yFontSize !== prev.a11yFontSize
-			) {
-				shell.setAccessibilityState(state.isAccessibilityMode, state.a11yFontSize);
-			}
-		}),
-	);
-
-	// PatientStore <-> ActivePatientWorkspaceStore
+	// One-way PatientStore (SSOT) -> ActivePatientWorkspaceStore (resets local workspace fields on patient switch)
 	unsubscribers.push(
 		usePatientStore.subscribe((state, prev) => {
 			const workspace = useActivePatientWorkspaceStore.getState();
@@ -274,14 +241,6 @@ export function ensureDomainStoresBridgeInitialized(): void {
 
 	unsubscribers.push(
 		useActivePatientWorkspaceStore.subscribe((state, prev) => {
-			if (state.activePatientId !== prev.activePatientId) {
-				if (usePatientStore.getState().selectedPatientId !== state.activePatientId) {
-					usePatientStore.getState().setSelectedPatientId(state.activePatientId);
-				}
-				if (useAppStore.getState().activePatientId !== state.activePatientId) {
-					useAppStore.getState().setActivePatientId(state.activePatientId);
-				}
-			}
 			if (
 				state.activeTooth !== prev.activeTooth &&
 				useAppStore.getState().activeTooth !== state.activeTooth

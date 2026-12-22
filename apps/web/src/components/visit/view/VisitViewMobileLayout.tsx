@@ -2,6 +2,7 @@ import React from "react";
 import { MobileChairsideVisitWorkspace } from "../MobileChairsideVisitWorkspace";
 import { VisitViewModals } from "./VisitViewModals";
 import type { useVisitViewState } from "./useVisitViewState";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useAppStore } from "../../../store/appStore";
 
 export interface VisitViewMobileLayoutProps {
@@ -41,7 +42,8 @@ export function VisitViewMobileLayout({ s }: VisitViewMobileLayoutProps) {
 					if (typeof onCloseVisit === "function") {
 						(onCloseVisit as () => void)();
 					} else {
-						(useAppStore.getState().setCurrentView("schedule"), (window.location.hash = "schedule"));
+						useAppStore.getState().setCurrentView("schedule");
+						navigateClinicHash({ view: "schedule", preserveParams: true });
 					}
 				}}
 				testId="mobile-chairside-visit-workspace"

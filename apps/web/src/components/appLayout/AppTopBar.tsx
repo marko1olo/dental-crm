@@ -8,6 +8,8 @@ import type { StaffRole } from "@dental/shared";
 import { Volume2, VolumeX } from "lucide-react";
 import { WorkspaceTopbar } from "../../workspaceShell";
 import { preloadWorkspaceView } from "../../workspacePreload";
+import { navigateClinicHash } from "../../router/hashRouteBus";
+import { viewFromHash } from "../../utils/routeUtils";
 import {
 	TopBarContinuitySection,
 	TopBarEmergencyBell,
@@ -64,17 +66,17 @@ export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
 				clinicName={dashboard?.clinicName || "Стоматология"}
 				onGoToDictation={goToVisitDictation ?? (() => {})}
 				onGoToSchedule={() => {
-					if (typeof window !== "undefined") {
-						const isSchedule = window.location.hash === "#schedule" || window.location.hash === "schedule";
-						if (isSchedule) {
-							useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
-						} else {
-							window.location.hash = "schedule";
-						}
+					const isSchedule =
+						currentView === "schedule" ||
+						(typeof window !== "undefined" && viewFromHash(window.location.hash) === "schedule");
+					if (isSchedule) {
+						useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
+					} else {
+						navigateClinicHash({ view: "schedule", preserveParams: true });
 					}
 				}}
 				onGoToVisit={() => {
-					if (typeof window !== "undefined") window.location.hash = "visit";
+					navigateClinicHash({ view: "visit", preserveParams: true });
 				}}
 				onReopenOnboarding={reopenOnboarding ?? (() => {})}
 				onRoleChange={setSelectedWorkspaceRole ?? (() => {})}

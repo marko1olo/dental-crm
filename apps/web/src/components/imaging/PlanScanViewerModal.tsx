@@ -127,7 +127,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 			onClick={(e) => {
 				if (e.target === e.currentTarget) onClose();
 			}}
-			className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 max-md:items-end max-md:p-0"
+			className="fixed inset-0 z-[var(--z-studio,100)] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 max-md:items-end max-md:p-0"
 			style={
 				{
 					"--paper": "#0f151b",

@@ -2,7 +2,6 @@
  * useClinicShellStore.ts — Изолированный Zustand v5 стор оболочки клиники (Wave W22 / 08F).
  *
  * Владеет низкочастотным состоянием каркаса приложения:
- * - тема и доступность (`themeMode`, `isAccessibilityMode`, `a11yFontSize`)
  * - активный маршрут и вкладка (`currentView`, `settingsTab`, `activeWorkspaceShell`)
  * - роль и филиал (`selectedWorkspaceRole`, `activeBranchId`, `clinicMode`, `uiLanguage`)
  * - параметры производительности и chrome (`lowSpecMode`, `sidebarCollapsed`, `workspaceComplexityMode`)
@@ -18,7 +17,6 @@ import { create } from "zustand";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../lib/safeLocalStorage";
 import { defaultUiPreferences, loadUiPreferences } from "../utils/preferencesUtils";
 import { type AppView, type SettingsTab, settingsTabFromHash, viewFromHash } from "../utils/routeUtils";
-import type { A11yFontSize, ThemeMode } from "./themeStore";
 import { type Updater, resolveUpdater } from "./updater";
 
 export type WorkspaceShellKind = "clinic_workspace" | "public_portal" | "aux_popout";
@@ -51,9 +49,6 @@ function readInitialOnboardingStripDismissed(): boolean {
 }
 
 export interface ClinicShellState {
-	readonly themeMode: ThemeMode;
-	readonly isAccessibilityMode: boolean;
-	readonly a11yFontSize: A11yFontSize;
 	readonly currentView: AppView;
 	readonly settingsTab: SettingsTab | string;
 	readonly selectedWorkspaceRole: StaffRole;
@@ -68,8 +63,6 @@ export interface ClinicShellState {
 	readonly clinicMode: ClinicMode;
 	readonly uiLanguage: UiLanguage;
 
-	readonly setThemeMode: (mode: ThemeMode) => void;
-	readonly setAccessibilityState: (isAccessibilityMode: boolean, a11yFontSize: A11yFontSize) => void;
 	readonly setCurrentView: (val: Updater<AppView>) => void;
 	readonly setSettingsTab: (val: Updater<SettingsTab | string>) => void;
 	readonly setSelectedWorkspaceRole: (role: StaffRole) => void;
@@ -89,9 +82,6 @@ export interface ClinicShellState {
 
 function createInitialClinicShellData(): Pick<
 	ClinicShellState,
-	| "themeMode"
-	| "isAccessibilityMode"
-	| "a11yFontSize"
 	| "currentView"
 	| "settingsTab"
 	| "selectedWorkspaceRole"
@@ -108,9 +98,6 @@ function createInitialClinicShellData(): Pick<
 > {
 	const prefs = loadUiPreferences() ?? defaultUiPreferences;
 	return {
-		themeMode: "auto",
-		isAccessibilityMode: false,
-		a11yFontSize: "normal",
 		currentView: viewFromHash(),
 		settingsTab: settingsTabFromHash(),
 		selectedWorkspaceRole: prefs.selectedWorkspaceRole,
@@ -129,17 +116,6 @@ function createInitialClinicShellData(): Pick<
 
 export const useClinicShellStore = create<ClinicShellState>((set) => ({
 	...createInitialClinicShellData(),
-
-	setThemeMode: (themeMode) =>
-		set((state) => (state.themeMode === themeMode ? state : { themeMode })),
-
-	setAccessibilityState: (isAccessibilityMode, a11yFontSize) =>
-		set((state) =>
-			state.isAccessibilityMode === isAccessibilityMode &&
-			state.a11yFontSize === a11yFontSize
-				? state
-				: { isAccessibilityMode, a11yFontSize },
-		),
 
 	setCurrentView: (val) =>
 		set((state) => {
@@ -246,6 +222,5 @@ export const selectSelectedWorkspaceRole = (s: ClinicShellState): StaffRole => s
 export const selectSidebarCollapsed = (s: ClinicShellState): boolean => s.sidebarCollapsed;
 export const selectLowSpecMode = (s: ClinicShellState): boolean => s.lowSpecMode;
 export const selectActiveBranchId = (s: ClinicShellState): string | null => s.activeBranchId;
-export const selectThemeMode = (s: ClinicShellState): ThemeMode => s.themeMode;
 export const selectActiveWorkspaceShell = (s: ClinicShellState): WorkspaceShellKind =>
 	s.activeWorkspaceShell;

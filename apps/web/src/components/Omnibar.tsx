@@ -42,6 +42,7 @@ import { applyLowSpecOverrideToDom } from "../hooks/useHardwareSettings";
 import { applyThemeToRoot, resolveTheme } from "../lib/themeClasses";
 import { useThemeStore } from "../store/themeStore";
 import { useAppStore } from "../store/appStore";
+import { usePatientStore } from "../store/patientStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
 import { hasCapability, resolveClinicMode } from "../lib/clinicCapabilities";
@@ -68,9 +69,8 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 		setOmnibarOpen,
 		setCurrentView,
 		dashboard,
-		setActivePatientId,
 		selectedWorkspaceRole,
-	} = useAppStore(useShallow((s) => ({ isOmnibarOpen: s.isOmnibarOpen, setOmnibarOpen: s.setOmnibarOpen, setCurrentView: s.setCurrentView, dashboard: s.dashboard, setActivePatientId: s.setActivePatientId, selectedWorkspaceRole: s.selectedWorkspaceRole })));
+	} = useAppStore(useShallow((s) => ({ isOmnibarOpen: s.isOmnibarOpen, setOmnibarOpen: s.setOmnibarOpen, setCurrentView: s.setCurrentView, dashboard: s.dashboard, selectedWorkspaceRole: s.selectedWorkspaceRole })));
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveClinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode) ?? clinicMode;
 	const featureFlags = useWorkspaceProfile();
@@ -540,8 +540,8 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				icon: <Users className="text-[var(--teal)]" />,
 				category: "Пациенты (Медицинская карта)",
 				action: () => {
-					if (setActivePatientId && res.patient.id) {
-						setActivePatientId(res.patient.id);
+					if (res.patient.id) {
+						usePatientStore.getState().setSelectedPatientId(res.patient.id);
 					}
 					setCurrentView("patients");
 					if (res.patient.id) {
@@ -560,8 +560,8 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				icon: <Users className="text-[var(--teal)]" />,
 				category: "Пациенты (Медицинская карта)",
 				action: () => {
-					if (setActivePatientId && candidate.id) {
-						setActivePatientId(candidate.id);
+					if (candidate.id) {
+						usePatientStore.getState().setSelectedPatientId(candidate.id);
 					}
 					setCurrentView("patients");
 					if (candidate.id) {
@@ -570,7 +570,7 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				},
 			}));
 		return [...localMatches, ...remoteOnly].slice(0, 10);
-	}, [query, localPatients, remotePatients, selectedWorkspaceRole, effectiveClinicMode, setActivePatientId, setCurrentView]);
+	}, [query, localPatients, remotePatients, selectedWorkspaceRole, effectiveClinicMode, setCurrentView]);
 
 	const settingsResults = useMemo(() => {
 		const allowedByRole = getVisibleRailViews(selectedWorkspaceRole, effectiveClinicMode);

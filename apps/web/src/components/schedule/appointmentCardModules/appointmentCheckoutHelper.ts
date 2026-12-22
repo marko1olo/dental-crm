@@ -4,6 +4,7 @@ import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
 function readApptCheckoutProp(obj: unknown, key: string): unknown {
@@ -66,8 +67,13 @@ export function triggerAppointmentCheckout(
 	}
 
 	useAppStore.getState().setCurrentView("finance");
+	navigateClinicHash({
+		view: "finance",
+		patientId: resolvedPatientId ?? undefined,
+		visitId: appointment.id ?? undefined,
+		preserveParams: true,
+	});
 	if (typeof window !== "undefined") {
-		window.location.hash = "#finance";
 		emitClinicEvent("pending-checkout:ready");
 	}
 	showToast(`Касса: оплата визита ${patientName}`, "info");

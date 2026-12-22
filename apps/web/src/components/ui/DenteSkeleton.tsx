@@ -95,3 +95,31 @@ export const DenteSkeleton: React.FC<DenteSkeletonProps> = ({
 		</div>
 	);
 };
+
+export interface DenteModalLoadingFallbackProps {
+	readonly label?: string | undefined;
+}
+
+/**
+ * SSOT fallback для ленивых модальных окон и клинических студий.
+ * Использует канонический слой --z-modal-overlay (110) без перекрытия --z-toast (200).
+ */
+export const DenteModalLoadingFallback: React.FC<DenteModalLoadingFallbackProps> = ({
+	label = "Открываем окно",
+}) => (
+	<div
+		className="fixed inset-0 z-[var(--z-modal-overlay,110)] flex items-center justify-center bg-black/40"
+		data-fullscreen-backdrop="true"
+		data-testid="dente-modal-loading-fallback"
+		role="status"
+		aria-live="polite"
+	>
+		<div className="px-5 py-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-sm text-[var(--ink)] shadow-lg flex items-center gap-2.5">
+			<span
+				aria-hidden="true"
+				className="inline-block w-4 h-4 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin shrink-0"
+			/>
+			<span>{label}</span>
+		</div>
+	</div>
+);

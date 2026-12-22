@@ -1,11 +1,20 @@
-import React from "react";
+import React, { Suspense } from "react";
+import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
+import { DenteModalLoadingFallback } from "../../ui/index.js";
 import { InventoryItemFormModal } from "../InventoryItemFormModal.js";
 import { InventoryStockAdjustModal } from "../InventoryStockAdjustModal.js";
 import { InventoryConfirmDialog } from "../InventoryConfirmDialog.js";
-import { InboundWaybillModal } from "../InboundWaybillModal";
-import { ConsumablesBatchWriteoffModal } from "../ConsumablesBatchWriteoffModal";
-import { WarehouseInventoryAuditModal } from "../WarehouseInventoryAuditModal.js";
 import { InventoryExternalModals } from "../InventoryExternalModals.js";
+
+const InboundWaybillModal = lazyWithRetry(() =>
+	import("../InboundWaybillModal.js").then((m) => ({ default: m.InboundWaybillModal })),
+);
+const ConsumablesBatchWriteoffModal = lazyWithRetry(() =>
+	import("../ConsumablesBatchWriteoffModal.js").then((m) => ({ default: m.ConsumablesBatchWriteoffModal })),
+);
+const WarehouseInventoryAuditModal = lazyWithRetry(() =>
+	import("../WarehouseInventoryAuditModal.js").then((m) => ({ default: m.WarehouseInventoryAuditModal })),
+);
 import {
 	computeBatchWriteoffState,
 	computeWaybillState,
@@ -49,41 +58,47 @@ export const InventoryViewModalsContainer: React.FC<InventoryViewModalsContainer
 			)}
 
 			{isWaybillOpen && (
-				<InboundWaybillModal
-					isOpen={isWaybillOpen}
-					onClose={handleCloseWaybill}
-					organizationId={organizationId}
-					inventoryItems={items}
-					onWaybillPosted={async () => {
-						if (fetchItems) await fetchItems();
-					}}
-					getHeaders={getHeaders}
-				/>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<InboundWaybillModal
+						isOpen={isWaybillOpen}
+						onClose={handleCloseWaybill}
+						organizationId={organizationId}
+						inventoryItems={items}
+						onWaybillPosted={async () => {
+							if (fetchItems) await fetchItems();
+						}}
+						getHeaders={getHeaders}
+					/>
+				</Suspense>
 			)}
 
 			{isBatchOpen && (
-				<ConsumablesBatchWriteoffModal
-					isOpen={isBatchOpen} onClose={handleCloseBatchWriteoff}
-					organizationId={organizationId} currentStockMap={stockMap}
-					warehouseItems={items} onDeductionComplete={fetchItems}
-					procedureTitle={isConsumablesDeductionOpen ? "Препарирование и пломба светового отверждения (Filtek / Estelite)" : undefined}
-					serviceCode={isConsumablesDeductionOpen ? "A16.07.002.011" : undefined}
-					getHeaders={getHeaders}
-				/>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<ConsumablesBatchWriteoffModal
+						isOpen={isBatchOpen} onClose={handleCloseBatchWriteoff}
+						organizationId={organizationId} currentStockMap={stockMap}
+						warehouseItems={items} onDeductionComplete={fetchItems}
+						procedureTitle={isConsumablesDeductionOpen ? "Препарирование и пломба светового отверждения (Filtek / Estelite)" : undefined}
+						serviceCode={isConsumablesDeductionOpen ? "A16.07.002.011" : undefined}
+						getHeaders={getHeaders}
+					/>
+				</Suspense>
 			)}
 
 			{externalModalsProps?.isInventoryAuditOpen && (
-				<WarehouseInventoryAuditModal
-					isOpen={externalModalsProps.isInventoryAuditOpen}
-					onClose={externalModalsProps.onCloseInventoryAudit ?? (() => {})}
-					initialDocument={auditInitialDoc}
-					onApplyAudit={async (doc) => {
-						if (externalModalsProps.onApplyInventoryAudit) {
-							await externalModalsProps.onApplyInventoryAudit(doc);
-						}
-					}}
-					onDocumentSaved={fetchItems}
-				/>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<WarehouseInventoryAuditModal
+						isOpen={externalModalsProps.isInventoryAuditOpen}
+						onClose={externalModalsProps.onCloseInventoryAudit ?? (() => {})}
+						initialDocument={auditInitialDoc}
+						onApplyAudit={async (doc) => {
+							if (externalModalsProps.onApplyInventoryAudit) {
+								await externalModalsProps.onApplyInventoryAudit(doc);
+							}
+						}}
+						onDocumentSaved={fetchItems}
+					/>
+				</Suspense>
 			)}
 
 			<InventoryExternalModals

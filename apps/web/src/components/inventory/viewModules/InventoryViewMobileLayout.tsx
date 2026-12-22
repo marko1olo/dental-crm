@@ -1,13 +1,23 @@
-import React, { useState, lazy, Suspense } from "react";
+import React, { useState, Suspense } from "react";
 import { money } from "../../../AppHelpers.js";
+import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
+import { DenteModalLoadingFallback } from "../../ui/index.js";
 import { MobileInventoryGroupedList, type MobileInventoryCategoryType } from "../MobileInventoryGroupedList.js";
 import { InventoryItemFormModal } from "../InventoryItemFormModal.js";
 import { InventoryConfirmDialog } from "../InventoryConfirmDialog.js";
-import { InboundWaybillModal } from "../InboundWaybillModal";
-import { ConsumablesBatchWriteoffModal } from "../ConsumablesBatchWriteoffModal";
-import { WarehouseInventoryAuditModal } from "../WarehouseInventoryAuditModal.js";
 
-const MdlpScanningModal = lazy(() => import("../../mdlp/MdlpScanningModal.js").then((m) => ({ default: m.MdlpScanningModal })));
+const InboundWaybillModal = lazyWithRetry(() =>
+	import("../InboundWaybillModal.js").then((m) => ({ default: m.InboundWaybillModal })),
+);
+const ConsumablesBatchWriteoffModal = lazyWithRetry(() =>
+	import("../ConsumablesBatchWriteoffModal.js").then((m) => ({ default: m.ConsumablesBatchWriteoffModal })),
+);
+const WarehouseInventoryAuditModal = lazyWithRetry(() =>
+	import("../WarehouseInventoryAuditModal.js").then((m) => ({ default: m.WarehouseInventoryAuditModal })),
+);
+const MdlpScanningModal = lazyWithRetry(() =>
+	import("../../mdlp/MdlpScanningModal.js").then((m) => ({ default: m.MdlpScanningModal })),
+);
 import {
 	type InventoryViewMobileLayoutProps,
 	mobileQuickDeduct,
@@ -31,7 +41,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 		showModal, setShowModal, editingItem, formData, setFormData, handleSaveItem, isSavingItem,
 		confirmDialog, setConfirmDialog, externalModalsProps, auditInitialDoc,
 		isShiftDeductionOpen, setIsShiftDeductionOpen, onOpenShiftDeduction, onOpenSupply,
-		locationScopeHeader, locationScopedEmptyState,
+		locationScopeHeader, locationScopedEmptyState, loadError, onRetry,
 	} = props;
 
 	const [isMobileWaybillOpen, setIsMobileWaybillOpen] = useState(false);
@@ -87,6 +97,8 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 					onQuickWriteoffCarpules={handleQuickWriteoffCarpules} isWritingOffCarpules={isWritingOffCarpules}
 					onRefresh={() => fetchItems()} money={money}
 					getHeaders={getHeaders}
+					loadError={loadError}
+					onRetry={onRetry ?? (() => void fetchItems())}
 				/>
 			)}
 
@@ -104,37 +116,43 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 			)}
 
 			{isWaybillActive && (
-				<InboundWaybillModal
-					isOpen={isWaybillActive} onClose={handleCloseWaybill}
-					organizationId={organizationId} inventoryItems={items}
-					onWaybillPosted={fetchItems} onInvoicePosted={fetchItems} getHeaders={getHeaders}
-				/>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<InboundWaybillModal
+						isOpen={isWaybillActive} onClose={handleCloseWaybill}
+						organizationId={organizationId} inventoryItems={items}
+						onWaybillPosted={fetchItems} onInvoicePosted={fetchItems} getHeaders={getHeaders}
+					/>
+				</Suspense>
 			)}
 
 			{isBatchActive && (
-				<ConsumablesBatchWriteoffModal
-					isOpen={isBatchActive} onClose={handleCloseBatch}
-					organizationId={organizationId} warehouseItems={items} onDeductionComplete={fetchItems}
-					getHeaders={getHeaders}
-				/>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<ConsumablesBatchWriteoffModal
+						isOpen={isBatchActive} onClose={handleCloseBatch}
+						organizationId={organizationId} warehouseItems={items} onDeductionComplete={fetchItems}
+						getHeaders={getHeaders}
+					/>
+				</Suspense>
 			)}
 
 			{externalModalsProps?.isInventoryAuditOpen && (
-				<WarehouseInventoryAuditModal
-					isOpen={externalModalsProps.isInventoryAuditOpen}
-					onClose={externalModalsProps.onCloseInventoryAudit ?? (() => {})}
-					initialDocument={auditInitialDoc}
-					onApplyAudit={async (doc) => {
-						if (externalModalsProps.onApplyInventoryAudit) {
-							await externalModalsProps.onApplyInventoryAudit(doc);
-						}
-					}}
-					onDocumentSaved={fetchItems}
-				/>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
+					<WarehouseInventoryAuditModal
+						isOpen={externalModalsProps.isInventoryAuditOpen}
+						onClose={externalModalsProps.onCloseInventoryAudit ?? (() => {})}
+						initialDocument={auditInitialDoc}
+						onApplyAudit={async (doc) => {
+							if (externalModalsProps.onApplyInventoryAudit) {
+								await externalModalsProps.onApplyInventoryAudit(doc);
+							}
+						}}
+						onDocumentSaved={fetchItems}
+					/>
+				</Suspense>
 			)}
 
 			{externalModalsProps?.isMdlpScanningOpen && (
-				<Suspense fallback={null}>
+				<Suspense fallback={<DenteModalLoadingFallback />}>
 					<MdlpScanningModal
 						isOpen={externalModalsProps.isMdlpScanningOpen}
 						onClose={externalModalsProps.onCloseMdlpScanning ?? (() => {})}

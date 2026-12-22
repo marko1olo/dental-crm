@@ -4,8 +4,7 @@
    Tokens (--mesh-bg, --card-glass, etc.) live in styles/layers/01-tokens.css.
    ========================================================================== */
 
-.app-shell.dente-redesign,
-.webkit-grid-shell {
+.app-shell.dente-redesign {
 	position: relative;
 	z-index: 1;
 	background: transparent;
@@ -14,16 +13,14 @@
 	transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.app-shell.dente-redesign .workspace,
-.webkit-shell-content {
+.app-shell.dente-redesign .workspace {
 	background: transparent;
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 }
 
 .topbar,
-.workspace-topbar,
-.webkit-shell-header {
+.workspace-topbar {
 	background: var(--header-glass);
 	backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
 	-webkit-backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
@@ -33,8 +30,7 @@
 }
 
 .sidebar,
-.workspace-sidebar,
-.webkit-shell-sidebar {
+.workspace-sidebar {
 	background: var(--sidebar-glass);
 	backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
 	-webkit-backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
@@ -166,7 +162,6 @@ button[data-testid^="btn-slot-"]:hover {
 
 @media (prefers-reduced-motion: reduce) {
 	.app-shell.dente-redesign,
-	.webkit-grid-shell,
 	.topbar,
 	.sidebar,
 	.panel,
