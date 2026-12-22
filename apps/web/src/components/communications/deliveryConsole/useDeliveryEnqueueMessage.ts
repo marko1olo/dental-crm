@@ -46,7 +46,7 @@ export function useDeliveryEnqueueMessage(
 
 		let bodyToSend = enqueueBody.trim();
 		if (!enqueueTemplateId && !bodyToSend) {
-			bodyToSend = "Здравствуйте! Напоминаем о вашей записи на приём в клинику ДЕНТЕ. Ждём вас!";
+			bodyToSend = "Здравствуйте! Напоминаем о вашей записи на приём в нашу клинику. Ждём вас.";
 			setEnqueueBody(bodyToSend);
 		}
 

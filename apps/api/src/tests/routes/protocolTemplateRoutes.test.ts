@@ -24,8 +24,9 @@
  * влияет — она собирает своё приложение, — но опираться на отсутствие
  * обработчика во всём дереве нельзя.
  *
- * ПОЧЕМУ БЕЗ БАЗЫ. Секрет администратора настроек снят намеренно: тогда
- * requireSettingsAccess отвечает 503 ДО любого обращения к PostgreSQL. Сторож не
+ * ПОЧЕМУ БЕЗ БАЗЫ. Фабрика `defineTenantMutation` сначала проверяет сессию
+ * кабинета или секрет администратора (`requireVerifiedPrincipal`) и отвечает
+ * русским 401 `AuthRequired` ДО любого обращения к PostgreSQL. Сторож не
  * зависит ни от живой базы, ни от посева, и не может позеленеть по случайной
  * причине. Поведение на живых данных — отдельным доказательством:
  * tests/routes/protocolTemplateWriteProof.ts.
@@ -120,14 +121,14 @@ describe("шаблоны протоколов: адреса записи сущ�
 		});
 		assert.equal(
 			response.statusCode,
-			503,
-			`ожидался отказ охраны настроек, получено: ${response.body}`,
+			401,
+			`ожидался отказ периметра авторизации defineTenantMutation, получено: ${response.body}`,
 		);
 		const body = JSON.parse(response.body) as {
 			error?: string;
 			message?: string;
 		};
-		assert.equal(body.error, "SettingsAdminSecretMissing");
+		assert.equal(body.error, "AuthRequired");
 		assert.ok(
 			/[А-Яа-яЁё]/.test(body.message ?? ""),
 			`текст отказа обязан быть русским, получено: ${body.message}`,

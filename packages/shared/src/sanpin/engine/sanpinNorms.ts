@@ -125,13 +125,13 @@ export const STATUTORY_CHAMBER_5_POINTS: readonly ChamberControlPointDefinition[
 ];
 
 export const DEFAULT_CLINIC_LEGAL: ClinicLegalInfo = {
-	name: "ООО «Стоматологическая клиника ДЕНТЕ»",
+	name: "",
 	ogrn: "",
 	inn: "",
 	address: "",
-	chiefDoctor: "Смирнов А. В.",
-	headNurse: "Иванова М. П.",
-	licenseNumber: "№ ЛО41-01137-77/00368421",
+	chiefDoctor: "",
+	headNurse: "",
+	licenseNumber: "",
 	volumeNumber: 1,
 };
 

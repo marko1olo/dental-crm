@@ -2,7 +2,7 @@
  * ============================================================================
  * SANPIN CONSOLIDATED PRODUCTION CONTROL DOSSIER HTML BINDER (LAYER 3)
  * Генератор сшива журналов «Сводный журнал производственного контроля СанПиН за период» (А4 Альбомная):
- * - Титульный лист с реквизитами клиники, лицензии № ЛО41-01137-77/00368421, номером тома и подписью главного врача;
+ * - Титульный лист с реквизитами клиники, медицинской лицензией, номером тома и подписью главного врача;
  * - Раздел 1: Журнал предстерилизационной очистки (Форма № 366/у);
  * - Раздел 2: Журнал работы стерилизаторов (Форма № 257/у);
  * - Раздел 3: Журнал бактерицидных установок и генеральных уборок;
@@ -41,7 +41,7 @@ export interface RegulatoryPsoRecordInput {
 
 export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpinJournalData): string {
 	const clinic = data.clinicInfo || data.clinicLegalInfo || DEFAULT_CLINIC_LEGAL;
-	const license = clinic.licenseNumber || "№ ЛО41-01137-77/00368421";
+	const license = clinic.licenseNumber || "";
 	const volume = data.volumeNumber || clinic.volumeNumber || 1;
 	const periodLabel = data.periodLabelRu
 		? data.periodLabelRu
@@ -513,7 +513,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 			<div class="cover-gov">МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ • ОРГАНЫ ГОСУДАРСТВЕННОГО САНИТАРНО-ЭПИДЕМИОЛОГИЧЕСКОГО НАДЗОРА</div>
 			<div class="cover-clinic">${clinic.name}</div>
 			<div class="cover-legal">ИНН: ${clinic.inn} | ОГРН: ${clinic.ogrn} | Адрес: ${clinic.address}</div>
-			<div class="cover-license-badge">Лицензия на медицинскую деятельность: ${license}</div>
+			<div class="cover-license-badge">Лицензия на медицинскую деятельность: ${license || "не указана"}</div>
 		</div>
 
 		<div>
@@ -776,7 +776,7 @@ export function generateSanpinConsolidatedInspectionHtml(data: ConsolidatedSanpi
 
 			<div style="margin-top: 15px; font-size: 8pt; color: #444;">
 				Медицинская организация: ${clinic.name} (ИНН: ${clinic.inn}, ОГРН: ${clinic.ogrn})<br>
-				Лицензия на осуществление медицинской деятельности: ${license}<br>
+				Лицензия на осуществление медицинской деятельности: ${license || "не указана"}<br>
 				Дата оформления и опломбирования сшива: «___» ____________ 2026 г.
 			</div>
 		</div>

@@ -108,7 +108,7 @@ describe("Red Team Inquisition: Human Clinical Language (Part 4: EMR, Protocols,
 		);
 	});
 
-	it("20. ConsentPackageBatchBanner renders humanized 'каталог согласий на лечение'", () => {
+	it("20. ConsentPackageBatchBanner renders humanized consent copy without bureaucratic jargon", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(ConsentPackageBatchBanner, {
 				unsignedRequiredItems: [
@@ -123,7 +123,8 @@ describe("Red Team Inquisition: Human Clinical Language (Part 4: EMR, Protocols,
 			}),
 		);
 		assert.equal(html.includes("каталог бланков ИДС"), false);
-		assert.ok(html.includes("каталог согласий на лечение"));
-		assert.ok(html.includes("Требуется оформить 1 согласие"));
+		assert.equal(html.includes("Требуется оформить"), false);
+		assert.ok(html.includes("Нужно оформить 1 согласие к сегодняшнему приёму"));
+		assert.ok(html.includes("Открыть согласия"));
 	});
 });

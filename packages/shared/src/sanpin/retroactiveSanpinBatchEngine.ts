@@ -92,7 +92,7 @@ export function generateRetroactiveSanpinBatch(
 			DEFAULT_CLINIC_LEGAL.headNurse,
 	};
 
-	const nurseFullName = options.nurseFullName || clinicInfo.headNurse || "Иванова М. П.";
+	const nurseFullName = options.nurseFullName || clinicInfo.headNurse || "";
 	const nursePosition = options.nursePosition || "Медсестра ЦСО";
 	const headNurseFullName = clinicInfo.headNurse;
 	const autoclaveCode = options.autoclaveCode || "АК-01";

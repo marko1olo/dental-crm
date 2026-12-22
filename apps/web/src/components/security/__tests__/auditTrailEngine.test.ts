@@ -283,7 +283,7 @@ describe('auditTrailEngine — 6. Regulatory Exports (Roskomnadzor, FSTEC, 152-F
 		const csv = exportAuditTrailToCsv(chain);
 
 		assert.ok(csv.startsWith('﻿'));
-		assert.match(csv, /"№";"Таймштамп \(ISO\)";"Событие"/);
+		assert.match(csv, /№;Таймштамп \(ISO\);Событие/);
 		assert.match(csv, /Калашников Дмитрий Михайлович/);
 	});
 

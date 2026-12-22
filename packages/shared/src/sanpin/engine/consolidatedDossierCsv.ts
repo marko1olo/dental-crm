@@ -2,7 +2,7 @@
  * ============================================================================
  * SANPIN CONSOLIDATED DOSSIER CSV EXPORTER (LAYER 3)
  * 1-клик экспорт в единый многостраничный CSV/Excel архив с разделителями страниц и разделов:
- * - Метаданные клиники и лицензии № ЛО41-01137-77/00368421;
+ * - Метаданные клиники и медицинской лицензии;
  * - Раздел 1: ПСО (Форма № 366/у);
  * - Раздел 2: Автоклавы (Форма № 257/у);
  * - Раздел 3: Бактерицидные установки и Генеральные уборки;
@@ -21,7 +21,7 @@ import type { ConsolidatedSanpinJournalData } from "./types.js";
 
 export function exportSanpinConsolidatedArchiveToCsv(data: ConsolidatedSanpinJournalData): string {
 	const clinic = data.clinicInfo || data.clinicLegalInfo || DEFAULT_CLINIC_LEGAL;
-	const license = clinic.licenseNumber || "№ ЛО41-01137-77/00368421";
+	const license = clinic.licenseNumber || "";
 	const volume = data.volumeNumber || clinic.volumeNumber || 1;
 	const periodLabel = data.periodLabelRu
 		? data.periodLabelRu
@@ -50,7 +50,7 @@ export function exportSanpinConsolidatedArchiveToCsv(data: ConsolidatedSanpinJou
 	// HEADER BANNER
 	lines.push(`"СВОДНЫЙ ЖУРНАЛ ПРОИЗВОДСТВЕННОГО КОНТРОЛЯ САНПИН (ТОМ № ${volume})"`);
 	lines.push(`"Медицинская организация";${escapeCsvField(clinic.name)}`);
-	lines.push(`"Лицензия на медицинскую деятельность";${escapeCsvField(license)}`);
+	lines.push(`"Лицензия на медицинскую деятельность";${escapeCsvField(license || "не указана")}`);
 	lines.push(`"Реквизиты";${escapeCsvField(`ИНН ${clinic.inn} | ОГРН ${clinic.ogrn} | ${clinic.address}`)}`);
 	lines.push(`"Отчетный период";${escapeCsvField(periodLabel)}`);
 	lines.push(`"Главный врач";${escapeCsvField(clinic.chiefDoctor)}`);
@@ -373,7 +373,7 @@ export function exportSanpinConsolidatedArchiveToCsv(data: ConsolidatedSanpinJou
 	lines.push(`"Заверительная надпись";${escapeCsvField(`В настоящем журнале пронумеровано, прошнуровано и скреплено печатью ${sheetsFormatted.formattedRu}`)}`);
 	lines.push(`"Главный врач";${escapeCsvField(clinic.chiefDoctor)}`);
 	lines.push(`"Главная медсестра";${escapeCsvField(clinic.headNurse)}`);
-	lines.push(`"Медицинская лицензия";${escapeCsvField(license)}`);
+	lines.push(`"Медицинская лицензия";${escapeCsvField(license || "не указана")}`);
 	lines.push(`"Дата заверения";${escapeCsvField(new Date().toLocaleDateString("ru-RU"))}`);
 
 	return `\uFEFF${lines.join("\r\n")}`;

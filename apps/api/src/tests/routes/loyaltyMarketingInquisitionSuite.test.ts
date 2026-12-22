@@ -13,7 +13,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	bonusTransactions,
@@ -185,30 +184,31 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		assert.ok(payment.id, "Платеж должен быть создан");
 
 		// Проверяем, что в patientBonusBalances баланс уменьшился ровно на 1000 баллов (5000 - 1000 = 4000)
-		const [balance] = await db
-			.select()
-			.from(patientBonusBalances)
-			.where(
-				and(
-					eq(patientBonusBalances.organizationId, ORG_ID),
-					eq(patientBonusBalances.patientId, HEAD_PATIENT_ID),
-				),
-			);
+		const { balance, txs } = await withFixtureTenant(ORG_ID, async (tx) => {
+			const [balanceRow] = await tx
+				.select()
+				.from(patientBonusBalances)
+				.where(
+					and(
+						eq(patientBonusBalances.organizationId, ORG_ID),
+						eq(patientBonusBalances.patientId, HEAD_PATIENT_ID),
+					),
+				);
+			const bonusTxRows = await tx
+				.select()
+				.from(bonusTransactions)
+				.where(
+					and(
+						eq(bonusTransactions.organizationId, ORG_ID),
+						eq(bonusTransactions.patientId, HEAD_PATIENT_ID),
+						eq(bonusTransactions.type, "redemption_payment"),
+					),
+				);
+			return { balance: balanceRow, txs: bonusTxRows };
+		});
 
 		assert.equal(Number(balance?.activePoints), 4000, "Активные бонусы должны стать 4000");
 		assert.equal(Number(balance?.lifetimeSpentPoints), 1000, "Потраченные бонусы должны стать 1000");
-
-		// Проверяем, что создана транзакция redemption_payment в bonusTransactions
-		const txs = await db
-			.select()
-			.from(bonusTransactions)
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, ORG_ID),
-					eq(bonusTransactions.patientId, HEAD_PATIENT_ID),
-					eq(bonusTransactions.type, "redemption_payment"),
-				),
-			);
 
 		assert.ok(txs.length >= 1, "Должна быть создана проводка списания бонусов");
 		assert.equal(Number(txs[0]?.amountPoints), -1000, "Сумма списания должна быть -1000");
@@ -234,15 +234,17 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		);
 
 		// Баланс должен остаться строго 4000 (никаких фантомных списаний)
-		const [balance] = await db
-			.select()
-			.from(patientBonusBalances)
-			.where(
-				and(
-					eq(patientBonusBalances.organizationId, ORG_ID),
-					eq(patientBonusBalances.patientId, HEAD_PATIENT_ID),
+		const [balance] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientBonusBalances)
+				.where(
+					and(
+						eq(patientBonusBalances.organizationId, ORG_ID),
+						eq(patientBonusBalances.patientId, HEAD_PATIENT_ID),
+					),
 				),
-			);
+		);
 		assert.equal(Number(balance?.activePoints), 4000);
 	});
 
@@ -269,14 +271,16 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		);
 
 		// 1b. Прямой член семьи с явным запретом canSpendFamilyWallet = false также блокируется
-		await db.insert(patientRelationships).values({
-			organizationId: ORG_ID,
-			patientId: HEAD_PATIENT_ID,
-			relatedPatientId: CHILD_PATIENT_ID,
-			relationshipType: "child",
-			canSpendFamilyWallet: false,
-			isLegalRepresentative: false,
-		});
+		await withFixtureTenant(ORG_ID, (tx) =>
+			tx.insert(patientRelationships).values({
+				organizationId: ORG_ID,
+				patientId: HEAD_PATIENT_ID,
+				relatedPatientId: CHILD_PATIENT_ID,
+				relationshipType: "child",
+				canSpendFamilyWallet: false,
+				isLegalRepresentative: false,
+			}),
+		);
 
 		await assert.rejects(
 			async () => {
@@ -293,10 +297,12 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		);
 
 		// 2. Попытка обхода проверки через подстановку payerPatientId = walletOwnerId в verifyFamilySpendAuthorization
-		const [fam] = await db.select().from(familyGroups).where(eq(familyGroups.id, FAMILY_GROUP_ID));
+		const [fam] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(familyGroups).where(eq(familyGroups.id, FAMILY_GROUP_ID)),
+		);
 		assert.ok(fam);
 
-		await db.transaction(async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 			await assert.rejects(
 				async () => {
 					await verifyFamilySpendAuthorization({
@@ -340,7 +346,9 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		});
 
 		// Баланс семьи должен остаться ровно 50 000 ₽
-		const [famAfter] = await db.select().from(familyGroups).where(eq(familyGroups.id, FAMILY_GROUP_ID));
+		const [famAfter] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(familyGroups).where(eq(familyGroups.id, FAMILY_GROUP_ID)),
+		);
 		assert.equal(Number(famAfter?.balance), 50000);
 	});
 
@@ -348,16 +356,18 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		if (!databaseAvailable) return;
 
 		// Выдаем ребенку право списания в таблице patient_relationships
-		await db
-			.update(patientRelationships)
-			.set({ canSpendFamilyWallet: true })
-			.where(
-				and(
-					eq(patientRelationships.organizationId, ORG_ID),
-					eq(patientRelationships.patientId, HEAD_PATIENT_ID),
-					eq(patientRelationships.relatedPatientId, CHILD_PATIENT_ID),
+		await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.update(patientRelationships)
+				.set({ canSpendFamilyWallet: true })
+				.where(
+					and(
+						eq(patientRelationships.organizationId, ORG_ID),
+						eq(patientRelationships.patientId, HEAD_PATIENT_ID),
+						eq(patientRelationships.relatedPatientId, CHILD_PATIENT_ID),
+					),
 				),
-			);
+		);
 
 		// Теперь ребенок успешно оплачивает лечение из семейного кошелька
 		const payment = await createPaymentInDb(ORG_ID, {
@@ -371,7 +381,9 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 		assert.equal(payment.method, "family_wallet");
 
 		// Баланс семьи уменьшился: 50 000 - 15 000 = 35 000 ₽
-		const [famAfter] = await db.select().from(familyGroups).where(eq(familyGroups.id, FAMILY_GROUP_ID));
+		const [famAfter] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx.select().from(familyGroups).where(eq(familyGroups.id, FAMILY_GROUP_ID)),
+		);
 		assert.equal(Number(famAfter?.balance), 35000);
 	});
 

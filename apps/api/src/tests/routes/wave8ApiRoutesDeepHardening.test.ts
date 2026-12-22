@@ -301,7 +301,8 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 			});
 		});
 		registerEgiszOutboxRoutes(routeApp);
-		assert.ok(registeredRoutes.length >= 10);
+		// 7 canonical routes remain after removing duplicate 2FP route aliases
+		assert.equal(registeredRoutes.length, 7);
 		assert.equal(registeredRoutes.every((r) => r.tenantTxSelfManaged), true);
 		await routeApp.close();
 
@@ -323,7 +324,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		await app.close();
 	});
 
-	test("[D4] cryptoProNativeRoutes: all 8 routes set config.tenantTxSelfManaged = true", async () => {
+	test("[D4] cryptoProNativeRoutes: all 6 routes set config.tenantTxSelfManaged = true", async () => {
 		const app = Fastify();
 		const registeredRoutes: Array<{ method: string; url: string; tenantTxSelfManaged: boolean }> = [];
 		app.addHook("onRoute", (routeOptions) => {
@@ -339,7 +340,8 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 			await registerCryptoProNativeRoutes(app);
 			await app.ready();
 
-			assert.equal(registeredRoutes.length, 8);
+			// 6 canonical routes remain after removing duplicate 2FP route aliases
+			assert.equal(registeredRoutes.length, 6);
 			for (const r of registeredRoutes) {
 				assert.equal(r.tenantTxSelfManaged, true, `${r.method} ${r.url} must set tenantTxSelfManaged: true`);
 			}

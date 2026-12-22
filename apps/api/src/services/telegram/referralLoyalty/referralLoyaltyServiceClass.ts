@@ -5,12 +5,14 @@
  * unified access to WebApp validation, referrals, family cards, NPS, and online booking.
  */
 
+import { escapeHtml } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	communicationTasks,
 	denteTelegramBotConfigs,
+	organizations,
 	patients,
 	users,
 } from "../../../db/schema.js";
@@ -213,20 +215,40 @@ export class TelegramReferralLoyaltyService {
 				}
 			}
 
-			clinicName = clinicName || "DENTE";
-			yandexUrl = yandexUrl || "https://yandex.ru/maps/";
-			twoGisUrl = twoGisUrl || "https://2gis.ru/";
+			if (!clinicName) {
+				const [orgRow] = await tx
+					.select({ name: organizations.name })
+					.from(organizations)
+					.where(eq(organizations.id, organizationId))
+					.limit(1);
+				if (orgRow?.name?.trim()) {
+					clinicName = orgRow.name.trim();
+				}
+			}
+
+			const resolvedClinicLabel = clinicName?.trim() || "нашу клинику";
+			const resolvedYandexUrl = yandexUrl?.trim() || null;
+			const resolvedTwoGisUrl = twoGisUrl?.trim() || null;
 
 			let createdTaskId: string | null = null;
 
 			if (normalizedScore === 5) {
-				// 5/5 — Высшая лояльность: направляем на внешние картографические сервисы
+				// 5/5 — Высшая лояльность: направляем на настроенные картографические сервисы
+				const safeClinicLabel = escapeHtml(resolvedClinicLabel);
+				const safeDoctorName = appt?.doctorName ? escapeHtml(appt.doctorName) : "";
+				const reviewPlatforms: string[] = [];
+				if (resolvedYandexUrl) reviewPlatforms.push("Яндекс.Картах");
+				if (resolvedTwoGisUrl) reviewPlatforms.push("2ГИС");
+				const reviewPromptLine =
+					reviewPlatforms.length > 0
+						? `Если у вас есть полминуты, поделитесь честным отзывом на ${reviewPlatforms.join(" или ")} — это помогает другим пациентам выбрать врача:`
+						: `Будем рады видеть вас снова!`;
 				const replyMessage = [
 					`⭐️⭐️⭐️⭐️⭐️ <b>Спасибо за высшую оценку!</b>`,
 					``,
-					`Рады, что визит в ${clinicName}${appt?.doctorName ? ` к доктору ${appt.doctorName}` : ""} прошёл спокойно и комфортно.`,
+					`Рады, что визит в ${safeClinicLabel}${safeDoctorName ? ` к доктору ${safeDoctorName}` : ""} прошёл спокойно и комфортно.`,
 					``,
-					`Если у вас есть полминуты, поделитесь честным отзывом на Яндекс.Картах или 2ГИС — это помогает другим пациентам выбрать врача:`,
+					reviewPromptLine,
 				].join("\n");
 
 				return {
@@ -234,8 +256,8 @@ export class TelegramReferralLoyaltyService {
 					normalizedScore: 5,
 					routeDestination: "external_review",
 					replyMessage,
-					yandexMapsUrl: yandexUrl,
-					twoGisUrl: twoGisUrl,
+					yandexMapsUrl: resolvedYandexUrl,
+					twoGisUrl: resolvedTwoGisUrl,
 					taskCreatedId: null,
 				};
 			}
@@ -476,9 +498,15 @@ export class TelegramReferralLoyaltyService {
 				});
 			});
 
+			const [orgRow] = await tx
+				.select({ name: organizations.name })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+			const clinicLabel = orgRow?.name?.trim() || "клинику";
 			const dateParts = booking.date.split("-");
 			const formattedDate = dateParts.length === 3 ? `${dateParts[2]}.${dateParts[1]}.${dateParts[0]}` : booking.date;
-			const confirmationMessage = `✅ Записали вас в DENTE.\n\n📅 Дата: ${formattedDate}\n⏰ Время: ${booking.time}`;
+			const confirmationMessage = `✅ Записали вас в ${clinicLabel}.\n\n📅 Дата: ${formattedDate}\n⏰ Время: ${booking.time}`;
 
 			return {
 				success: true,

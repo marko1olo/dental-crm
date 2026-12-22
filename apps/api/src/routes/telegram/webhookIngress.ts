@@ -380,25 +380,36 @@ export async function handleWebhook(
 				warnings: referralResult.errorMessage ? [referralResult.errorMessage] : [],
 			});
 
+			const configuredPortalBase = (
+				runtime.settings.patientPortalBaseUrl?.trim() ||
+				process.env.PUBLIC_APP_URL?.trim() ||
+				""
+			).replace(/\/+$/, "");
 			const webAppUrl =
 				referralResult.webAppUrl ||
-				`${runtime.settings.patientPortalBaseUrl || "https://dente.clinic"}/#/portal/tgapp/${runtime.organizationId}?patientId=${referralResult.refereePatientId || ""}`;
+				(/^https?:\/\//i.test(configuredPortalBase)
+					? `${configuredPortalBase}/#/portal/tgapp/${encodeURIComponent(runtime.organizationId)}?patientId=${encodeURIComponent(referralResult.refereePatientId || "")}`
+					: "");
 
+			const inlineKeyboard: Array<
+				Array<{ text: string; web_app?: { url: string }; callback_data?: string }>
+			> = [];
+			if (webAppUrl) {
+				inlineKeyboard.push([
+					{
+						text: "📱 Открыть Карманную клинику",
+						web_app: { url: webAppUrl },
+					},
+				]);
+			}
+			inlineKeyboard.push([
+				{
+					text: "📅 Записаться на приём со скидкой",
+					callback_data: "dente:schedule",
+				},
+			]);
 			const replyMarkup = {
-				inline_keyboard: [
-					[
-						{
-							text: "📱 Открыть Карманную клинику",
-							web_app: { url: webAppUrl },
-						},
-					],
-					[
-						{
-							text: "📅 Записаться на приём со скидкой",
-							callback_data: "dente:schedule",
-						},
-					],
-				],
+				inline_keyboard: inlineKeyboard,
 			};
 
 			if (chatId && runtime.botToken) {

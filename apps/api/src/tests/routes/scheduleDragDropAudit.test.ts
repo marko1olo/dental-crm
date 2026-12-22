@@ -3,12 +3,10 @@ import { randomBytes } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	chairs,
 	clinics,
-	idempotencyKeys,
 	organizations,
 	patients,
 	users,
@@ -57,7 +55,6 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-			await db.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID)).catch(() => {});
 			await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
@@ -120,7 +117,6 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		}
 		if (databaseAvailable) {
 			await purgeFixtureOrganizations([ORG_ID]);
-			await db.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID)).catch(() => {});
 		}
 		await app.close();
 	});
@@ -136,7 +132,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"content-type": "application/json",
-				"idempotency-key": "idemp-dnd-1",
+				"idempotency-key": fixtureUuid(NAMESPACE, 101),
 			},
 			payload: {
 				patientId: PATIENT_1_ID,
@@ -159,7 +155,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"content-type": "application/json",
-				"idempotency-key": "idemp-dnd-2",
+				"idempotency-key": fixtureUuid(NAMESPACE, 102),
 			},
 			payload: {
 				patientId: PATIENT_2_ID,
@@ -182,7 +178,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"content-type": "application/json",
-				"idempotency-key": "idemp-dnd-move-conflict",
+				"idempotency-key": fixtureUuid(NAMESPACE, 103),
 			},
 			payload: {
 				startsAt: "2026-12-01T10:30:00.000Z",
@@ -196,10 +192,12 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.strictEqual(conflictPayload.code, "AppointmentUpdateRejected");
 
 		// Проверяем в БД: приём 2 НЕ переместился и остался на 14:00
-		const [dbAppt2] = await db
-			.select()
-			.from(appointments)
-			.where(and(eq(appointments.id, appt2.id), eq(appointments.organizationId, ORG_ID)));
+		const [dbAppt2] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(and(eq(appointments.id, appt2.id), eq(appointments.organizationId, ORG_ID))),
+		);
 		assert.ok(dbAppt2);
 		assert.strictEqual(dbAppt2.startsAt.toISOString(), "2026-12-01T14:00:00.000Z");
 		assert.strictEqual(dbAppt2.isOverbooking, false);
@@ -209,11 +207,13 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		if (!databaseAvailable) return t.skip("Database unavailable");
 
 		// Находим приём 2
-		const [appt2] = await db
-			.select()
-			.from(appointments)
-			.where(and(eq(appointments.patientId, PATIENT_2_ID), eq(appointments.organizationId, ORG_ID)))
-			.limit(1);
+		const [appt2] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(and(eq(appointments.patientId, PATIENT_2_ID), eq(appointments.organizationId, ORG_ID)))
+				.limit(1),
+		);
 		assert.ok(appt2);
 
 		// Осознанный перенос с подтверждением овербукинга
@@ -224,7 +224,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"content-type": "application/json",
-				"idempotency-key": "idemp-dnd-move-confirmed-overbooking",
+				"idempotency-key": fixtureUuid(NAMESPACE, 104),
 			},
 			payload: {
 				startsAt: "2026-12-01T10:30:00.000Z",
@@ -236,10 +236,12 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.strictEqual(patchOkRes.statusCode, 200);
 
 		// Проверяем в БД: время изменилось и isOverbooking стал true
-		const [updatedDb] = await db
-			.select()
-			.from(appointments)
-			.where(and(eq(appointments.id, appt2.id), eq(appointments.organizationId, ORG_ID)));
+		const [updatedDb] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(and(eq(appointments.id, appt2.id), eq(appointments.organizationId, ORG_ID))),
+		);
 		assert.ok(updatedDb);
 		assert.strictEqual(updatedDb.startsAt.toISOString(), "2026-12-01T10:30:00.000Z");
 		assert.strictEqual(updatedDb.isOverbooking, true);
@@ -256,7 +258,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"content-type": "application/json",
-				"idempotency-key": "idemp-dnd-3",
+				"idempotency-key": fixtureUuid(NAMESPACE, 105),
 			},
 			payload: {
 				patientId: PATIENT_1_ID,
@@ -287,10 +289,12 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.strictEqual(inTreatmentRes.statusCode, 200);
 
 		// Проверяем, что визит атомарно создан в БД
-		const [createdVisit] = await db
-			.select()
-			.from(visits)
-			.where(and(eq(visits.appointmentId, appt3.id), eq(visits.organizationId, ORG_ID)));
+		const [createdVisit] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(visits)
+				.where(and(eq(visits.appointmentId, appt3.id), eq(visits.organizationId, ORG_ID))),
+		);
 		assert.ok(createdVisit, "Визит должен быть создан при переходе в in_treatment");
 		assert.strictEqual(createdVisit.status, "draft");
 
@@ -310,10 +314,12 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.strictEqual(completedRes.statusCode, 200);
 
 		// Проверяем, что визит подписан (status: signed)
-		const [signedVisit] = await db
-			.select()
-			.from(visits)
-			.where(and(eq(visits.appointmentId, appt3.id), eq(visits.organizationId, ORG_ID)));
+		const [signedVisit] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(visits)
+				.where(and(eq(visits.appointmentId, appt3.id), eq(visits.organizationId, ORG_ID))),
+		);
 		assert.ok(signedVisit);
 		assert.strictEqual(signedVisit.status, "signed");
 	});
@@ -329,7 +335,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"content-type": "application/json",
-				"idempotency-key": "idemp-reserve-slot",
+				"idempotency-key": fixtureUuid(NAMESPACE, 106),
 			},
 			payload: {
 				patientId: null,

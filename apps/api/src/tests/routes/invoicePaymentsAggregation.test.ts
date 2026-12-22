@@ -26,14 +26,22 @@ import {
 function createMockReply() {
 	let statusCode = 200;
 	let sentBody: unknown = null;
+	const headers: Record<string, string> = {};
 	const reply = {
 		code(c: number) {
 			statusCode = c;
 			return reply;
 		},
+		header(name: string, value: string | number | boolean) {
+			headers[name] = String(value);
+			return reply;
+		},
 		send(data: unknown) {
 			sentBody = data;
 			return reply;
+		},
+		get headers() {
+			return headers;
 		},
 		get statusCode() {
 			return statusCode;
@@ -114,6 +122,7 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 			await handleListInvoices(listReq as never, reply1 as never);
 
 			assert.equal(reply1.statusCode, 200);
+			assert.equal(reply1.headers["X-Has-More"], "false");
 			const inv1 = reply1.sentBody.invoices.find((i) => i.id === invoiceId);
 			assert.ok(inv1, "Invoice must be found in list");
 			assert.equal(inv1.totalAmountRub, 5000);

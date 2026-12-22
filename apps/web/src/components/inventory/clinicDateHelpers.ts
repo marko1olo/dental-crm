@@ -1,4 +1,5 @@
 import {
+	escapeHtml,
 	formatDateKeyInTimeZone,
 	resolveValidIanaTimeZone,
 	shiftCalendarDay,
@@ -174,10 +175,5 @@ export function formatWriteoffClinicHeaderBlock(info: ClinicLegalInfo): string {
 	return `${innPart}${kppPart}${okpoLine}<br>${nameEsc}`;
 }
 
-/** Экранирует HTML-теги в текстовых узлах печати (сохраняя кавычки `"` для юридических названий). */
-export function escapeHtmlText(value: string): string {
-	return value
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;");
-}
+/** Делегирует в единый SSOT escapeHtml из @dental/shared для безопасной вставки в HTML печати. */
+export const escapeHtmlText = escapeHtml;

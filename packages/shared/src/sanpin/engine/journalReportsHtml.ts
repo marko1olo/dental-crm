@@ -610,7 +610,7 @@ export function generateTemperatureHumidityJournalPrintHtml(params: {
 <body>
 	<div class="header">
 		<div class="clinic-name">${clinic.name}</div>
-		<div style="font-size: 7.5pt;">ИНН ${clinic.inn} | ОГРН ${clinic.ogrn} | Лицензия ${clinic.licenseNumber || "№ ЛО41-01137-77/00368421"} | ${clinic.address}</div>
+		<div style="font-size: 7.5pt;">ИНН ${clinic.inn} | ОГРН ${clinic.ogrn} | ${clinic.licenseNumber ? `Лицензия ${clinic.licenseNumber} | ` : ""}${clinic.address}</div>
 		<div class="title">ЖУРНАЛ РЕГИСТРАЦИИ ТЕМПЕРАТУРНОГО РЕЖИМА И ВЛАЖНОСТИ В ХОЛОДИЛЬНИКАХ И ЗОНАХ ХРАНЕНИЯ ЛЕКАРСТВЕННЫХ СРЕДСТВ</div>
 		<div class="subtitle">(Приказ Минздравсоцразвития РФ № 706н / Приказ Минздрава РФ № 646н • ${period})</div>
 	</div>

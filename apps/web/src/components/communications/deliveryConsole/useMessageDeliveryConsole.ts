@@ -7,8 +7,8 @@ import { useDeliveryEnqueueMessage } from "./useDeliveryEnqueueMessage";
 import { useDeliveryOutboxActions } from "./useDeliveryOutboxActions";
 import { useDeliveryTemplateEditor } from "./useDeliveryTemplateEditor";
 
-// Mandate 8s: Solo doctor 1-click reminder fallback default
-export const DEFAULT_REMINDER_TEXT = "Здравствуйте! Напоминаем о вашей записи на приём в клинику ДЕНТЕ. Ждём вас!";
+// Default reminder fallback text without a hardcoded clinic brand name
+export const DEFAULT_REMINDER_TEXT = "Здравствуйте! Напоминаем о вашей записи на приём в нашу клинику. Ждём вас.";
 
 export function useMessageDeliveryConsole(props?: MessageDeliveryConsoleProps) {
 	const commQueries = useOptionalAppLogicContext();
