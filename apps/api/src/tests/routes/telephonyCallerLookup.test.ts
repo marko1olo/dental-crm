@@ -15,8 +15,8 @@ import { db } from "../../db/client.js";
 import { appointments, clinics, organizations, patients, users } from "../../db/schema.js";
 import { normalizePhoneNumber, resolveWebhookOrgId, telephonyRoutes } from "../../routes/telephony/index.js";
 import { CallerLookupService } from "../../services/telephony/callerLookupService.js";
-import { authTokenSecret } from "../../security/authSecret.js";
-import { signToken } from "../../utils/cryptoHelper.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -29,6 +29,7 @@ const NAMESPACE = "telephonyLookupCaller";
 const ORG_A_ID = fixtureUuid(NAMESPACE, 1);
 const ORG_B_ID = fixtureUuid(NAMESPACE, 2);
 const STAFF_A_ID = fixtureUuid(NAMESPACE, 3);
+const STAFF_B_ID = fixtureUuid(NAMESPACE, 99);
 const DOCTOR_A_ID = fixtureUuid(NAMESPACE, 4);
 const PATIENT_A_ID = fixtureUuid(NAMESPACE, 5);
 const APPT_A_ID = fixtureUuid(NAMESPACE, 6);
@@ -37,6 +38,7 @@ const CHILD_A_ID = fixtureUuid(NAMESPACE, 77);
 describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	let app: FastifyInstance;
 	let staffTokenA = "";
+	let staffTokenB = "";
 	let databaseReady = true;
 
 	before(async () => {
@@ -64,12 +66,14 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 							organizationId: ORG_A_ID,
 							fullName: "Администратор А",
 							role: "admin",
+							isActive: true,
 						},
 						{
 							id: DOCTOR_A_ID,
 							organizationId: ORG_A_ID,
 							fullName: "Д-р Смирнов А.А.",
 							role: "doctor",
+							isActive: true,
 						},
 					]);
 					await db.insert(patients).values({
@@ -96,6 +100,13 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 						id: ORG_B_ID,
 						name: "Клиника Б — Изолированная",
 					});
+					await db.insert(users).values({
+						id: STAFF_B_ID,
+						organizationId: ORG_B_ID,
+						fullName: "Администратор Б",
+						role: "admin",
+						isActive: true,
+					});
 				});
 			} catch (error) {
 				if (!isDatabaseUnavailable(error)) throw error;
@@ -103,14 +114,26 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 			}
 		}
 
-		staffTokenA = signToken(
-			{
+		if (databaseReady) {
+			const sessionA = await issueStaffSession({
 				organizationId: ORG_A_ID,
-				userId: STAFF_A_ID,
-				role: "admin",
-			},
-			authTokenSecret(),
-		);
+				user: {
+					id: STAFF_A_ID,
+					fullName: "Администратор А",
+					role: "admin",
+				},
+			});
+			staffTokenA = sessionA.staffToken;
+			const sessionB = await issueStaffSession({
+				organizationId: ORG_B_ID,
+				user: {
+					id: STAFF_B_ID,
+					fullName: "Администратор Б",
+					role: "admin",
+				},
+			});
+			staffTokenB = sessionB.staffToken;
+		}
 
 		app = createTenantTestApp();
 		await app.register(telephonyRoutes, { prefix: "/api/telephony" });
@@ -119,6 +142,8 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(STAFF_A_ID, ORG_A_ID);
+		invalidateStaffSessionCache(STAFF_B_ID, ORG_B_ID);
 		if (app) await app.close();
 		if (databaseReady) {
 			try {
@@ -193,15 +218,6 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 
 	test("4. Enforces strict tenant isolation: Org B cannot find Org A patient", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для telephonyCallerLookup");
-
-		const staffTokenB = signToken(
-			{
-				organizationId: ORG_B_ID,
-				userId: fixtureUuid(NAMESPACE, 99),
-				role: "admin",
-			},
-			authTokenSecret(),
-		);
 
 		const response = await app.inject({
 			method: "GET",

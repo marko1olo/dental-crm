@@ -30,7 +30,6 @@ const logger = createApiLogger("rfVpbxRoutes");
 
 const VPBX_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const providerParamSchema = z

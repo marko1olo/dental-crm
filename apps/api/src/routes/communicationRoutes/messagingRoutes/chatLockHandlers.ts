@@ -5,7 +5,6 @@ import { chatIdParamSchema, lockChatBodySchema } from "../types.js";
 
 const CHAT_LOCK_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerChatLockHandlers(app: FastifyInstance): void {

@@ -11,7 +11,6 @@ export function registerCampaignConsentHandlers(app: FastifyInstance): void {
 		permission: { anyOf: ["clinical.read", "communications.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId, tx, request, reply }) => {
 			const paramsParsed = patientIdParamSchema.safeParse(request.params);

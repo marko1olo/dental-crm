@@ -12,7 +12,6 @@ export function registerInboxThreadHandlers(app: FastifyInstance): void {
 		permission: "communications.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			const paramsParsed = patientIdParamSchema.safeParse(request.params);

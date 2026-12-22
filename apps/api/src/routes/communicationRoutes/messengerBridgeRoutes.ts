@@ -37,7 +37,6 @@ const logger = createApiLogger("messengerBridgeRoutes");
 
 const BRIDGE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const providerParamSchema = z

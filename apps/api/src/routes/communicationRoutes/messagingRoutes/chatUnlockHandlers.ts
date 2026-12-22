@@ -6,7 +6,6 @@ import { chatIdParamSchema, unlockChatBodySchema } from "../types.js";
 
 const CHAT_UNLOCK_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerChatUnlockHandlers(app: FastifyInstance): void {
@@ -34,9 +33,9 @@ export function registerChatUnlockHandlers(app: FastifyInstance): void {
 			}
 
 			const agentName = principal?.fullName?.trim() || null;
-			const isAdmin =
-				principal.authMode === "admin_secret" ||
-				ADMIN_ROLES.some((r) => r.toLowerCase() === principal.role.toLowerCase());
+			const isAdmin = ADMIN_ROLES.some(
+				(r) => r.toLowerCase() === principal.role.toLowerCase(),
+			);
 			const wantsForce = bodyResult.data?.force === true;
 			if (wantsForce && !isAdmin) {
 				return reply.code(403).send({

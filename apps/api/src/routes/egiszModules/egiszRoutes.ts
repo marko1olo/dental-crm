@@ -58,7 +58,6 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const EGISZ_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

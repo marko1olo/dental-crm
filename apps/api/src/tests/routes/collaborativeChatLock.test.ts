@@ -3,17 +3,35 @@ import { after, before, describe, test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { collaborativeChatProcessingStates, organizations } from "../../db/schema.js";
+import { collaborativeChatProcessingStates, organizations, users } from "../../db/schema.js";
 import { registerCommunicationRoutes } from "../../routes/communications.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { withFixtureTenant } from "../support/fixtureOrganizations.js";
+import { fixtureUuid, purgeFixtureOrganizations, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const ORG_ID_1 = "dce70000-0000-4000-8000-000000000901";
 const ORG_ID_2 = "dce70000-0000-4000-8000-000000000902";
+const LOCK_NS = "collaborativeChatLockUsers";
+const USER_ANNA_ID = fixtureUuid(LOCK_NS, 1);
+const USER_BORIS_ID = fixtureUuid(LOCK_NS, 2);
+const USER_LOW_ID = fixtureUuid(LOCK_NS, 3);
+const USER_ORG2_ID = fixtureUuid(LOCK_NS, 4);
+const RACE_AGENTS = [
+	{ id: fixtureUuid(LOCK_NS, 10), fullName: "Оператор 1 (Алексей)" },
+	{ id: fixtureUuid(LOCK_NS, 11), fullName: "Оператор 2 (Дарья)" },
+	{ id: fixtureUuid(LOCK_NS, 12), fullName: "Оператор 3 (Елена)" },
+	{ id: fixtureUuid(LOCK_NS, 13), fullName: "Оператор 4 (Михаил)" },
+	{ id: fixtureUuid(LOCK_NS, 14), fullName: "Оператор 5 (Светлана)" },
+] as const;
 let HEADERS_ORG_1: Record<string, string> = {};
+let HEADERS_ANNA: Record<string, string> = {};
+let HEADERS_BORIS: Record<string, string> = {};
+let HEADERS_LOW: Record<string, string> = {};
 let HEADERS_ORG_2: Record<string, string> = {};
+const RACE_HEADERS = new Map<string, Record<string, string>>();
 
 const CHAT_ID_A = "dce70000-0000-4000-8000-000000000911";
 const CHAT_ID_RACE = "dce70000-0000-4000-8000-000000000999";
@@ -31,9 +49,9 @@ async function purgeFixtures(): Promise<void> {
 			await tx
 				.delete(collaborativeChatProcessingStates)
 				.where(eq(collaborativeChatProcessingStates.organizationId, orgId));
-			await tx.delete(organizations).where(eq(organizations.id, orgId));
 		});
 	}
+	await purgeFixtureOrganizations([ORG_ID_1, ORG_ID_2]);
 }
 
 describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency: 1 }, () => {
@@ -47,13 +65,15 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		process.env.NODE_ENV = "development";
 
 		const secret = authTokenSecret();
+		const clinicTokenOrg1 = signToken({ organizationId: ORG_ID_1 }, secret);
+		const clinicTokenOrg2 = signToken({ organizationId: ORG_ID_2 }, secret);
 		HEADERS_ORG_1 = {
 			"x-organization-id": ORG_ID_1,
-			"x-dente-clinic-token": signToken({ organizationId: ORG_ID_1 }, secret),
+			"x-dente-clinic-token": clinicTokenOrg1,
 		};
 		HEADERS_ORG_2 = {
 			"x-organization-id": ORG_ID_2,
-			"x-dente-clinic-token": signToken({ organizationId: ORG_ID_2 }, secret),
+			"x-dente-clinic-token": clinicTokenOrg2,
 		};
 
 		app = createTenantTestApp();
@@ -67,6 +87,21 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 					.insert(organizations)
 					.values({ id: ORG_ID_1, name: "Клиника Чат-Лок 1" })
 					.onConflictDoNothing();
+				await db
+					.insert(users)
+					.values([
+						{ id: USER_ANNA_ID, organizationId: ORG_ID_1, fullName: "Анна Смирнова", role: "admin", isActive: true },
+						{ id: USER_BORIS_ID, organizationId: ORG_ID_1, fullName: "Борис Иванов", role: "admin", isActive: true },
+						{ id: USER_LOW_ID, organizationId: ORG_ID_1, fullName: "Младший ID Оператор", role: "admin", isActive: true },
+						...RACE_AGENTS.map((a) => ({
+							id: a.id,
+							organizationId: ORG_ID_1,
+							fullName: a.fullName,
+							role: "admin",
+							isActive: true,
+						})),
+					])
+					.onConflictDoNothing();
 			});
 
 			await withFixtureTenant(ORG_ID_2, async () => {
@@ -74,7 +109,31 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 					.insert(organizations)
 					.values({ id: ORG_ID_2, name: "Клиника Чат-Лок 2" })
 					.onConflictDoNothing();
+				await db
+					.insert(users)
+					.values({ id: USER_ORG2_ID, organizationId: ORG_ID_2, fullName: "Клиника2 Оператор", role: "admin", isActive: true })
+					.onConflictDoNothing();
 			});
+
+			const makeHeaders = async (orgId: string, clinicToken: string, userId: string, fullName: string) => {
+				const issued = await issueStaffSession({
+					organizationId: orgId,
+					user: { id: userId, fullName, role: "admin" },
+				});
+				return {
+					"x-organization-id": orgId,
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": issued.staffToken,
+				};
+			};
+
+			HEADERS_ANNA = await makeHeaders(ORG_ID_1, clinicTokenOrg1, USER_ANNA_ID, "Анна Смирнова");
+			HEADERS_BORIS = await makeHeaders(ORG_ID_1, clinicTokenOrg1, USER_BORIS_ID, "Борис Иванов");
+			HEADERS_LOW = await makeHeaders(ORG_ID_1, clinicTokenOrg1, USER_LOW_ID, "Младший ID Оператор");
+			HEADERS_ORG_2 = await makeHeaders(ORG_ID_2, clinicTokenOrg2, USER_ORG2_ID, "Клиника2 Оператор");
+			for (const a of RACE_AGENTS) {
+				RACE_HEADERS.set(a.fullName, await makeHeaders(ORG_ID_1, clinicTokenOrg1, a.id, a.fullName));
+			}
 		} catch (error) {
 			if (isMissingDatabase(error)) {
 				databaseAvailable = false;
@@ -85,6 +144,13 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(USER_ANNA_ID, ORG_ID_1);
+		invalidateStaffSessionCache(USER_BORIS_ID, ORG_ID_1);
+		invalidateStaffSessionCache(USER_LOW_ID, ORG_ID_1);
+		invalidateStaffSessionCache(USER_ORG2_ID, ORG_ID_2);
+		for (const a of RACE_AGENTS) {
+			invalidateStaffSessionCache(a.id, ORG_ID_1);
+		}
 		if (databaseAvailable) {
 			await purgeFixtures();
 		}
@@ -113,7 +179,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/lock`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_ANNA,
 			payload: {
 				agentName: "Анна Смирнова",
 				durationMinutes: 5,
@@ -144,7 +210,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/lock`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_ANNA,
 			payload: {
 				agentName: "Анна Смирнова",
 				durationMinutes: 10,
@@ -163,7 +229,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/lock`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_BORIS,
 			payload: {
 				agentName: "Борис Иванов",
 				durationMinutes: 5,
@@ -184,7 +250,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/heartbeat`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_ANNA,
 			payload: {
 				agentName: "Анна Смирнова",
 				durationMinutes: 7,
@@ -203,7 +269,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/heartbeat`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_BORIS,
 			payload: {
 				agentName: "Борис Иванов",
 			},
@@ -220,7 +286,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/unlock`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_BORIS,
 			payload: {
 				agentName: "Борис Иванов",
 				force: false,
@@ -239,7 +305,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/unlock`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_ANNA,
 			payload: {
 				agentName: "Анна Смирнова",
 			},
@@ -267,7 +333,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${CHAT_ID_A}/lock`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_BORIS,
 			payload: {
 				agentName: "Борис Иванов",
 				durationMinutes: 5,
@@ -335,7 +401,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 			app.inject({
 				method: "POST",
 				url: `/api/communications/chats/${CHAT_ID_RACE}/lock`,
-				headers: HEADERS_ORG_1,
+				headers: RACE_HEADERS.get(agentName) ?? HEADERS_ORG_1,
 				payload: {
 					agentName,
 					durationMinutes: 5,
@@ -438,7 +504,7 @@ describe("Collaborative Chat Concurrency Locking (PostgreSQL 18)", { concurrency
 		const unlockRes = await app.inject({
 			method: "POST",
 			url: `/api/communications/chats/${dupChatId}/unlock`,
-			headers: HEADERS_ORG_1,
+			headers: HEADERS_LOW,
 			payload: { agentName: "Младший ID Оператор" },
 		});
 		assert.equal(unlockRes.statusCode, 200, unlockRes.body);

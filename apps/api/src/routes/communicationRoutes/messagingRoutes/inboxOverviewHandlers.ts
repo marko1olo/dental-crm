@@ -23,7 +23,6 @@ interface RawInboxEventRow extends Record<string, unknown> {
 
 const INBOX_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerInboxOverviewHandlers(app: FastifyInstance): void {

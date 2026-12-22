@@ -21,7 +21,6 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		onHandlerError: (error, reply) => {
 			if (error instanceof CommunicationTaskNotFoundError) {

@@ -11,7 +11,6 @@ import { CallerLookupService } from "../../services/telephony/callerLookupServic
 
 const CALLER_LOOKUP_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 
 function readQueryStringField(query: unknown, key: string): string | undefined {

@@ -11,7 +11,6 @@ export function registerTemplateRenderHandlers(app: FastifyInstance): void {
 		permission: { anyOf: ["clinical.read", "communications.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ principal, organizationId, tx, req, reply }) => {
 		const normalizedRole = principal.role.toLowerCase();

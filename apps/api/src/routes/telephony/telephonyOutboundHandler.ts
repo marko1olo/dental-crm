@@ -33,7 +33,7 @@ export async function telephonyOutboundCallHandler(
 			request,
 			reply,
 			{ anyOf: ["communications.write", "schedule.write"] },
-			{ allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+			{ allowClinicTokenWithoutStaff: true },
 		);
 		if (!verified) return;
 		resolvedOrgId = verified.organizationId;

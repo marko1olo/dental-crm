@@ -34,7 +34,6 @@ const STREAM_RECORDING_PERMISSION = {
 
 const STREAM_RECORDING_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const MAX_AUDIO_STREAM_BYTES = 100 * 1024 * 1024;
@@ -479,8 +478,8 @@ export async function handleStreamRecording(
 	request: FastifyRequest<StreamRecordingRouteGeneric>,
 	reply: FastifyReply,
 ) {
-	// Авторизация передается строго через HTTP-заголовки (x-dente-clinic-token, x-dente-staff-token, x-dente-admin-secret, Authorization).
-	// Передача adminSecret и токенов в открытом GET query запрещена в целях безопасности ПДн и предотвращения утечки в логах.
+	// Авторизация передается строго через HTTP-заголовки (x-dente-clinic-token, x-dente-staff-token, Authorization).
+	// Передача токенов и секретов в открытом GET query запрещена в целях безопасности ПДн и предотвращения утечки в логах.
 	const principal = await requireVerifiedPrincipal(
 		request,
 		reply,
