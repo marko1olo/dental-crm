@@ -26,7 +26,47 @@ export const TAINT_LOCKED_MUTATION_TOOLS: ReadonlySet<string> = new Set([
 	"call_mcp_tool",
 	"register_or_test_mcp_server",
 	"configure_clinic_setup",
+	// 08S P0 H-03: All 9 full-CRM domain multiplexers locked under taint (action-level checked too)
+	"manage_patient",
+	"manage_treatment_plans",
+	"manage_billing_and_cashbox",
+	"manage_documents_and_consents",
+	"manage_inventory_and_lab",
+	"manage_clinical_specialties",
+	"manage_staff_and_analytics",
+	"manage_communications",
+	"manage_clinic_settings_and_catalog",
 ]);
+
+/**
+ * Action-level taint lock map (`canonicalToolName -> Set<action>`) for high-impact
+ * multiplexer actions so indirect prompt injection can never bypass confirmation.
+ */
+export const TAINT_LOCKED_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
+	manage_patient: new Set(["create", "update", "merge_duplicates", "link_family", "add_waitlist", "create_recall", "create_lead", "update_lead_status", "convert_lead"]),
+	manage_treatment_plans: new Set(["create_plan", "add_stage", "add_item", "update_plan_status", "apply_bundle", "link_plan_invoice"]),
+	manage_billing_and_cashbox: new Set(["open_shift", "close_shift", "record_payment", "refund_payment", "record_expense"]),
+	manage_documents_and_consents: new Set(["create_document", "issue_document", "create_warranty_passport"]),
+	manage_inventory_and_lab: new Set(["receive_batch", "writeoff_bom_batch", "create_lab_order", "update_lab_order_status", "log_autoclave_batch", "log_pso_batch"]),
+	manage_clinical_specialties: new Set(["create_perio_snapshot", "record_perio_measurement", "close_perio_snapshot", "create_ortho_course", "create_implant_passport", "save_visit_diary"]),
+	manage_staff_and_analytics: new Set(["send_staff_chat_message"]),
+	manage_communications: new Set(["upsert_template", "queue_message", "create_campaign", "bind_unmatched_imaging"]),
+	manage_clinic_settings_and_catalog: new Set(["upsert_service", "update_service_price", "update_clinic_capabilities", "update_discount_rules"]),
+});
+
+export function isTaintLockedToolAction(canonicalToolName: string, args?: unknown): boolean {
+	const actionMap = TAINT_LOCKED_MULTIPLEXER_ACTIONS[canonicalToolName];
+	if (actionMap) {
+		const rawAction =
+			args && typeof args === "object" && !Array.isArray(args)
+				? Reflect.get(args, "action")
+				: undefined;
+		const action = typeof rawAction === "string" ? rawAction.trim().toLowerCase() : "";
+		// Fail-closed: if a multiplexer is called under taint without a known read action, lock it!
+		return action.length === 0 ? true : actionMap.has(action);
+	}
+	return TAINT_LOCKED_MUTATION_TOOLS.has(canonicalToolName);
+}
 
 export function generateUntrustedNonce(): string {
 	return crypto.randomBytes(8).toString("hex");

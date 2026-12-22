@@ -207,7 +207,7 @@ export async function executeCashRefundTransaction(
 		const refundKopBig = BigInt(refundKop);
 		const balanceBeforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
 
-		if (!isDepositRefund && !targetBox.isCashless && balanceBeforeKop < refundKopBig) {
+		if (!isDepositRefund && balanceBeforeKop < refundKopBig) {
 			return {
 				kind: "insufficient_funds",
 				balanceBeforeKop: Number(balanceBeforeKop),

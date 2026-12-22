@@ -400,6 +400,8 @@ export async function runAgentHarness(
 	// F27/RL-2: tracks the model used in the previous ReAct iteration so that any
 	// 429-driven cascade switch is reported to the doctor instead of staying silent.
 	let previousRoutingModel: string | null = null;
+	// 08S P0 H-01: keep tools[] frozen byte-identically across all iterations of a run.
+	let frozenRunTools: ReturnType<typeof selectRelevantDentalTools> | undefined;
 	let finalResponseText = "";
 	const seenConfirmationCalls = new Set<string>();
 
@@ -471,12 +473,14 @@ export async function runAgentHarness(
 			}
 			previousRoutingModel = routing.model;
 
+			// 08S P0 H-01: Freeze tools[] byte-identically across iterations within a single run
+			// so DeepSeek/Gemini/Qwen prefix KV cache never invalidates on iteration 1 -> 2.
 			const turnTools =
 				interactionMode === "chat"
 					? undefined
-					: selectRelevantDentalTools(runtimeMode, messages, effectiveToolContext, {
-							includeAllOnMultiStep: iteration > 1,
-						});
+					: (frozenRunTools ??= selectRelevantDentalTools(runtimeMode, messages, effectiveToolContext, {
+							includeAllOnMultiStep: false,
+						}));
 			const effectiveTurnTools =
 				turnTools && turnTools.length > 0 ? turnTools : undefined;
 

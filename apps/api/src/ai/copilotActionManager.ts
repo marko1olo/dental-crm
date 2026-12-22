@@ -414,6 +414,11 @@ export class CopilotActionManager {
 				organizationId: ctx.organizationId,
 				userId: ctx.userId,
 				doctorId: ctx.userId,
+				userRole: ctx.role,
+				clinicMode:
+					typeof ctx.metadata?.clinicMode === "string"
+						? ctx.metadata.clinicMode
+						: undefined,
 				patientId:
 					optionalNonEmptyString(effectiveArgs.patientId) ??
 					optionalNonEmptyString(ctx.metadata?.patientId),

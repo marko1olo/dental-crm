@@ -22,6 +22,15 @@ import {
 	createInvoiceDraftTool,
 	getPatientEmrTool,
 	importClinicDataFileTool,
+	manageBillingCashboxTool,
+	manageClinicalSpecialtiesTool,
+	manageClinicSettingsCatalogTool,
+	manageCommunicationsTool,
+	manageDocumentsConsentsTool,
+	manageInventoryLabTool,
+	managePatientTool,
+	manageStaffAnalyticsTool,
+	manageTreatmentPlansTool,
 	navigateCrmUiTool,
 	patientSearchTool,
 	printDocumentTool,
@@ -76,6 +85,9 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	patientSearchTool,
 	getPatientEmrTool,
 	searchServicesTool,
+	managePatientTool,
+	manageTreatmentPlansTool,
+	manageClinicalSpecialtiesTool,
 	generateClinicalProtocolEntryTool,
 	multidisciplinaryConciliumTool,
 	chairsideEmergencyTool,
@@ -90,11 +102,17 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	updateAppointmentTool,
 	createInvoiceDraftTool,
 	getPatientBillingTool,
+	manageBillingCashboxTool,
 	getClinicOpsSnapshotTool,
+	manageInventoryLabTool,
 	createClinicFollowUpTaskTool,
+	manageCommunicationsTool,
+	manageStaffAnalyticsTool,
 	navigateCrmUiTool,
 	printDocumentTool,
+	manageDocumentsConsentsTool,
 	configureClinicSetupTool,
+	manageClinicSettingsCatalogTool,
 	importClinicDataFileTool,
 	// Workstation / Управление ПК врача (desktop_native)
 	readClinicalFileTool,
@@ -134,11 +152,13 @@ const SIMPLE_GREETING_PATTERN =
 const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 	schedule: [
 		"patient_search",
+		"manage_patient",
 		"get_schedule_overview",
 		"get_available_slots",
 		"create_appointment",
 		"update_appointment_status_or_reschedule",
 		"get_patient_emr_and_odontogram",
+		"manage_staff_and_analytics",
 		"navigate_crm_ui",
 	],
 	billing: [
@@ -146,19 +166,31 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 		"search_clinic_services_and_prices",
 		"create_invoice_draft",
 		"get_patient_billing_and_debts",
+		"manage_billing_and_cashbox",
+		"manage_treatment_plans",
 		"get_patient_emr_and_odontogram",
 		"print_document",
+		"manage_documents_and_consents",
 		"navigate_crm_ui",
 	],
 	operations: [
 		"patient_search",
 		"get_clinic_operations_snapshot",
+		"manage_inventory_and_lab",
 		"create_clinic_follow_up_task",
+		"manage_communications",
 		"get_schedule_overview",
+		"navigate_crm_ui",
+	],
+	analytics_staff: [
+		"manage_staff_and_analytics",
+		"manage_clinic_settings_and_catalog",
+		"get_clinic_operations_snapshot",
 		"navigate_crm_ui",
 	],
 	navigation: [
 		"patient_search",
+		"manage_patient",
 		"navigate_crm_ui",
 		"get_patient_emr_and_odontogram",
 		"get_schedule_overview",
@@ -170,13 +202,18 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 	],
 	clinical: [
 		"patient_search",
+		"manage_patient",
 		"get_patient_emr_and_odontogram",
 		"update_tooth_status",
+		"manage_clinical_specialties",
+		"manage_treatment_plans",
 		"record_treatment",
 		"generate_clinical_protocol_entry",
 		"search_clinic_services_and_prices",
 		"get_patient_billing_and_debts",
 		"print_document",
+		"manage_documents_and_consents",
+		"manage_communications",
 		"translate_patient_complaint",
 		"compare_dental_materials",
 		"multidisciplinary_concilium",
@@ -184,6 +221,7 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 	],
 	setup: [
 		"configure_clinic_setup",
+		"manage_clinic_settings_and_catalog",
 		"import_clinic_data_file",
 		"manage_task_plan",
 		"search_and_read_clinic_settings",
@@ -275,25 +313,28 @@ export function selectRelevantDentalTools(
 	const combinedText = userTexts.join(" ").toLowerCase();
 	const matchedDomains = new Set<string>();
 
-	if (/распис|запис|слот|окн|при[её]м|перенес|время|календар|визит|отмен|неявк/i.test(combinedText)) {
+	if (/распис|запис|слот|окн|при[её]м|перенес|время|календар|визит|отмен|неявк|ожидан|waitlist|повторн.*вызов|recall|лид|заявк|обращен|семь|дубл/i.test(combinedText)) {
 		matchedDomains.add("schedule");
 	}
-	if (/сч[её]т|смет|оплат|касс|долг|баланс|прайс|прейскурант|стоимост|цен[аеуы]|рубл|копе|скидк|услуг/i.test(combinedText)) {
+	if (/сч[её]т|смет|оплат|касс|долг|баланс|прайс|прейскурант|стоимост|цен[аеуы]|рубл|копе|скидк|услуг|возврат|сторно|расход|рассрочк|депозит|смен[ауы]|тариф|план\s+лечен|комплекс/i.test(combinedText)) {
 		matchedDomains.add("billing");
 	}
-	if (/склад|остатк|лаборатор|зтл|наряд|коронк|задач|напомн|обзвон|алерт|сводк/i.test(combinedText)) {
+	if (/склад|остатк|лаборатор|зтл|наряд|коронк|задач|напомн|обзвон|алерт|сводк|автоклав|стерилизац|парти[яюи]|техкарт|сообщени|рассылк|шаблон|whatsapp|telegram|sms|непривязан/i.test(combinedText)) {
 		matchedDomains.add("operations");
 	}
-	if (/открой|перейди|покажи|переключ|найди пациент|карточк|карт[уаы]\s/i.test(combinedText)) {
+	if (/аналит|kpi|выручк|pnl|прибыл|загрузк.*крес|куратор|маркетинг|зарплат|выплат|начислен|сотрудник|график.*смен|чат\s+сотрудник|аудит/i.test(combinedText)) {
+		matchedDomains.add("analytics_staff");
+	}
+	if (/открой|перейди|покажи|переключ|найди пациент|карточк|карт[уаы]\s|создай\s+пациент/i.test(combinedText)) {
 		matchedDomains.add("navigation");
 	}
 	if (/анестез|артикаин|убистез|ультракаин|лидокаин|мепивакаин|дозиров|вес|аллерг|сомат|противопоказ|гипертон|давлен|диабет|бисфосфонат|антикоагулянт|экстрен|анафилак|обморок/i.test(combinedText)) {
 		matchedDomains.add("pharma");
 	}
-	if (/зуб|кариес|пульпит|периодонтит|одонтограмм|формул|медкарт|эмк|дневник|протокол|жалоб|лечен|пломб|канал|удален|коронк|имплант|сним|рентген|материал|консилиум|печат|согласи|\b[1-8][1-8]\b/i.test(combinedText)) {
+	if (/зуб|кариес|пульпит|периодонтит|одонтограмм|формул|медкарт|эмк|дневник|протокол|жалоб|лечен|пломб|канал|удален|коронк|имплант|сним|рентген|материал|консилиум|печат|согласи|договор|акт|гарант|справк|пародонт|ортодонт|брекет|элайнер|детск|кпу|\b[1-8][1-8]\b/i.test(combinedText)) {
 		matchedDomains.add("clinical");
 	}
-	if (/настро|кресл|кабинет|импорт|csv|баз[уы]|загруз|прейскурант|лояльн|абонемент|автопилот|права|роль|откат|ключ|секрет|подключен/i.test(combinedText)) {
+	if (/настро|кресл|кабинет|импорт|csv|баз[уы]|загруз|прейскурант|лояльн|абонемент|автопилот|права|роль|откат|ключ|секрет|подключен|аудит|режим\s+клиник|соло/i.test(combinedText)) {
 		matchedDomains.add("setup");
 	}
 	if (/навык|skill|правил|хук|hook|скрипт|курс|цб|инн|бэкап|резерв|отзыв|сводк|mcp|интеграц|ресурс|промпт|исслед|сжат/i.test(combinedText)) {
@@ -545,15 +586,33 @@ export const DESTRUCTIVE_TOOL_NAMES: readonly string[] = Object.freeze([
 ]);
 
 /**
- * Проверяет, является ли стоматологический или системный инструмент деструктивным
+ * Проверяет, является ли стоматологический или системный инструмент деструктивным.
+ * Для доменных мультиплексоров учитывается конкретное действие (`args.action`),
+ * чтобы операции чтения не блокировались двухфазным подтверждением в balanced-режиме.
  */
-export function isDestructiveDentalTool(toolName: string): boolean {
+export function isDestructiveDentalTool(toolName: string, args?: unknown): boolean {
 	const canonical = normalizeToolName(toolName);
 	const entry = dentalToolsRegistry.find((t) => t.name === canonical);
+	if (entry?.isDestructiveForArgs && args !== undefined) {
+		return entry.isDestructiveForArgs(args);
+	}
 	if (entry && typeof entry.destructive === "boolean") {
 		return entry.destructive;
 	}
 	return DESTRUCTIVE_TOOL_NAMES.includes(canonical);
+}
+
+/**
+ * Проверяет, требует ли конкретное действие инструмента обязательного
+ * двухфазного подтверждения даже в автономном режиме (`HARD_LOCK`).
+ */
+export function isHardLockedDentalTool(toolName: string, args?: unknown): boolean {
+	const canonical = normalizeToolName(toolName);
+	const entry = dentalToolsRegistry.find((t) => t.name === canonical);
+	if (entry?.isHardLockedForArgs) {
+		return entry.isHardLockedForArgs(args);
+	}
+	return false;
 }
 
 /**
@@ -636,6 +695,24 @@ export function getToolDescriptionRu(toolName: string): string {
 			return "Перевод жалоб на медицинский диагноз";
 		case "compare_dental_materials":
 			return "Сравнение свойств стоматологических материалов";
+		case "manage_patient":
+			return "Управление пациентами, семьёй, ожиданием и заявками";
+		case "manage_treatment_plans":
+			return "Управление планами лечения и сметами";
+		case "manage_billing_and_cashbox":
+			return "Управление кассой, оплатами, возвратами и расходами";
+		case "manage_documents_and_consents":
+			return "Управление документами, согласиями и гарантиями";
+		case "manage_inventory_and_lab":
+			return "Управление складом, лабораторией и стерилизацией";
+		case "manage_clinical_specialties":
+			return "Специализированные клинические карты";
+		case "manage_staff_and_analytics":
+			return "Сотрудники, аналитика и расчёт зарплаты";
+		case "manage_communications":
+			return "Управление связью, рассылками и входящими снимками";
+		case "manage_clinic_settings_and_catalog":
+			return "Прейскурант, возможности клиники и журнал аудита";
 		default:
 			return `Выполнение действия '${toolName}'`;
 	}

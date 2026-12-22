@@ -92,6 +92,10 @@ export interface DentalToolEntry<
 	supportedModes: readonly AgentRuntimeMode[];
 	definition: OpenAIToolDefinition;
 	destructive?: boolean;
+	/** Per-action destructiveness predicate for multiplexed tools (read actions stay non-destructive). */
+	isDestructiveForArgs?: ((args: unknown) => boolean) | undefined;
+	/** Per-action hard-lock predicate requiring explicit 2-phase confirmation even in autonomous mode. */
+	isHardLockedForArgs?: ((args: unknown) => boolean) | undefined;
 	titleRu?: string;
 	handler(
 		args: z.infer<TSchema>,
@@ -103,6 +107,55 @@ export interface DentalToolEntry<
  * Конвертер Zod-схем в JSON Schema для OpenAI Function Calling
  */
 export function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
+	if (schema instanceof z.ZodDiscriminatedUnion) {
+		const discriminator = schema.discriminator;
+		const enumValues: string[] = [];
+		const mergedProperties: Record<string, unknown> = {};
+		const options: readonly z.ZodTypeAny[] = schema.options;
+
+		for (const opt of options) {
+			if (!(opt instanceof z.ZodObject)) continue;
+			const shape = opt.shape;
+			for (const [key, propSchema] of Object.entries(shape)) {
+				if (!(propSchema instanceof z.ZodType)) continue;
+				if (key === discriminator) {
+					if (propSchema instanceof z.ZodLiteral && typeof propSchema.value === "string") {
+						enumValues.push(propSchema.value);
+					}
+					continue;
+				}
+				if (!(key in mergedProperties)) {
+					let inner: z.ZodTypeAny = propSchema;
+					while (
+						inner instanceof z.ZodOptional ||
+						inner instanceof z.ZodNullable ||
+						inner instanceof z.ZodDefault
+					) {
+						inner =
+							inner instanceof z.ZodDefault
+								? inner._def.innerType
+								: inner.unwrap();
+					}
+					mergedProperties[key] = zodToJsonSchema(inner);
+				}
+			}
+		}
+
+		return {
+			type: "object",
+			properties: {
+				[discriminator]: {
+					type: "string",
+					enum: enumValues,
+					description: "Операция доменного инструмента",
+				},
+				...mergedProperties,
+			},
+			required: [discriminator],
+			additionalProperties: false,
+		};
+	}
+
 	if (schema instanceof z.ZodObject) {
 		const shape = schema.shape;
 		const properties: Record<string, unknown> = {};
@@ -113,15 +166,16 @@ export function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
 			let current: z.ZodTypeAny = propSchema;
 			let isOptional = false;
 
-			if (current instanceof z.ZodOptional) {
+			while (
+				current instanceof z.ZodOptional ||
+				current instanceof z.ZodNullable ||
+				current instanceof z.ZodDefault
+			) {
 				isOptional = true;
-				current = current.unwrap();
-			} else if (current instanceof z.ZodNullable) {
-				isOptional = true;
-				current = current.unwrap();
-			} else if (current instanceof z.ZodDefault) {
-				isOptional = true;
-				current = current._def.innerType;
+				current =
+					current instanceof z.ZodDefault
+						? current._def.innerType
+						: current.unwrap();
 			}
 
 			if (!isOptional) {

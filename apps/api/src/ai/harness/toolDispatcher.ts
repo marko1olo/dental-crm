@@ -8,7 +8,7 @@ import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { evaluateAgentHooks } from "../c1c4/rulesAndHooksService.js";
 import {
 	isSessionUntrustedTainted,
-	TAINT_LOCKED_MUTATION_TOOLS,
+	isTaintLockedToolAction,
 } from "../c1c4/untrustedDataGuard.js";
 import { safeParseToolArguments } from "../agentRouterClient.js";
 
@@ -18,6 +18,7 @@ import {
 	executeDentalTool,
 	getToolDescriptionRu,
 	isDestructiveDentalTool,
+	isHardLockedDentalTool,
 	normalizeToolName,
 } from "../dentalTools.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
@@ -84,6 +85,42 @@ export const HARD_LOCK_TOOLS: ReadonlySet<string> = new Set([
 	"call_mcp_tool",
 	"register_or_test_mcp_server",
 ]);
+
+/**
+ * Action-level HARD_LOCK pairs (`domain.action`) for the 9 full-CRM multiplexers (08S P0 H-03).
+ * High-impact financial, legal, irreversible, outbound, or settings mutations ALWAYS require
+ * explicit 2-phase confirmation even under `trustLevel: "autonomous"`.
+ */
+export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
+	manage_patient: new Set(["merge_duplicates", "convert_lead"]),
+	manage_treatment_plans: new Set(["update_plan_status"]),
+	manage_billing_and_cashbox: new Set(["record_payment", "refund_payment", "close_shift", "record_expense"]),
+	manage_documents_and_consents: new Set(["issue_document"]),
+	manage_inventory_and_lab: new Set(["writeoff_bom_batch", "update_lab_order_status"]),
+	manage_clinical_specialties: new Set(["close_perio_snapshot"]),
+	manage_staff_and_analytics: new Set(["send_staff_chat_message"]),
+	manage_communications: new Set(["queue_message", "create_campaign", "bind_unmatched_imaging"]),
+	manage_clinic_settings_and_catalog: new Set([
+		"upsert_service",
+		"update_service_price",
+		"update_clinic_capabilities",
+		"update_discount_rules",
+	]),
+});
+
+export function isHardLockedMultiplexerAction(canonicalToolName: string, args: unknown): boolean {
+	const set = HARD_LOCK_MULTIPLEXER_ACTIONS[canonicalToolName];
+	if (!set || !args || typeof args !== "object" || Array.isArray(args)) {
+		return false;
+	}
+	const rawAction = Reflect.get(args, "action");
+	const action = typeof rawAction === "string" ? rawAction.trim().toLowerCase() : "";
+	if (set.has(action)) return true;
+	if (canonicalToolName === "manage_patient" && action === "update" && Reflect.get(args, "status") === "archived") {
+		return true;
+	}
+	return false;
+}
 
 export interface ToolDispatchResult {
 	toolName: string;
@@ -204,14 +241,17 @@ export class ToolDispatcher {
 			}
 		}
 
-		const isDestructive = isDestructiveDentalTool(canonicalToolName);
-		const isHardLocked = HARD_LOCK_TOOLS.has(canonicalToolName);
+		const isDestructive = isDestructiveDentalTool(canonicalToolName, parsedArgs);
+		const isHardLocked =
+			HARD_LOCK_TOOLS.has(canonicalToolName) ||
+			isHardLockedMultiplexerAction(canonicalToolName, parsedArgs) ||
+			isHardLockedDentalTool(canonicalToolName, parsedArgs);
 		const isTaintedByUntrustedData =
 			this.effectiveToolContext.untrustedDataTainted === true ||
 			isSessionUntrustedTainted(this.effectiveToolContext.copilotSessionId);
 		const isTaintLocked =
 			isTaintedByUntrustedData &&
-			(TAINT_LOCKED_MUTATION_TOOLS.has(canonicalToolName) || isDestructive);
+			(isTaintLockedToolAction(canonicalToolName, parsedArgs) || isDestructive);
 		const isCautious = this.trustLevel === "confirm_all" || this.trustLevel === "cautious";
 		const isAutonomous = this.trustLevel === "autonomous";
 		const rawToothState =

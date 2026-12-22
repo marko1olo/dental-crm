@@ -1,6 +1,6 @@
 /**
  * databaseToolsRegistry.ts — Реестр и словарь всех инструментов базы данных CRM для ИИ-ассистента.
- * Мандаты: 8b (<= 120 строк), 8e (автономия врача), 8n (соло-практика).
+ * Мандаты: 8b, 8e (автономия врача), 8n (соло-практика и ролевая изоляция).
  */
 
 import type { AnyDentalToolEntry } from "../types.js";
@@ -10,6 +10,15 @@ import { navigateCrmUiTool } from "./crmUiNavigationTool.js";
 import { getAvailableSlotsTool } from "./getAvailableSlotsTool.js";
 import { createInvoiceDraftTool } from "./createInvoiceDraftTool.js";
 import { importClinicDataFileTool } from "./importClinicDataFileTool.js";
+import { manageBillingCashboxTool } from "./manageBillingCashboxTool.js";
+import { manageClinicalSpecialtiesTool } from "./manageClinicalSpecialtiesTool.js";
+import { manageClinicSettingsCatalogTool } from "./manageClinicSettingsCatalogTool.js";
+import { manageCommunicationsTool } from "./manageCommunicationsTool.js";
+import { manageDocumentsConsentsTool } from "./manageDocumentsConsentsTool.js";
+import { manageInventoryLabTool } from "./manageInventoryLabTool.js";
+import { managePatientTool } from "./managePatientTool.js";
+import { manageStaffAnalyticsTool } from "./manageStaffAnalyticsTool.js";
+import { manageTreatmentPlansTool } from "./manageTreatmentPlansTool.js";
 import {
 	createClinicFollowUpTaskTool,
 	getClinicOpsSnapshotTool,
@@ -27,25 +36,34 @@ import { treatmentRecordTool } from "./treatmentRecordTool.js";
 import { updateToothStatusTool } from "./updateToothStatusTool.js";
 
 /**
- * Полный список инструментов взаимодействия с базой данных CRM
+ * Полный список инструментов взаимодействия с базой данных CRM (26 инструментов).
  */
 export const databaseToolsRegistry: readonly AnyDentalToolEntry[] = [
 	getPatientEmrTool,
 	patientSearchTool,
+	managePatientTool,
 	searchServicesTool,
 	updateToothStatusTool,
+	manageClinicalSpecialtiesTool,
+	manageTreatmentPlansTool,
 	createAppointmentTool,
 	getAvailableSlotsTool,
 	getScheduleOverviewTool,
 	updateAppointmentTool,
 	createInvoiceDraftTool,
 	getPatientBillingTool,
+	manageBillingCashboxTool,
 	getClinicOpsSnapshotTool,
+	manageInventoryLabTool,
 	createClinicFollowUpTaskTool,
+	manageCommunicationsTool,
+	manageStaffAnalyticsTool,
 	navigateCrmUiTool,
 	treatmentRecordTool,
 	printDocumentTool,
+	manageDocumentsConsentsTool,
 	configureClinicSetupTool,
+	manageClinicSettingsCatalogTool,
 	importClinicDataFileTool,
 ] as const;
 
@@ -84,4 +102,13 @@ export {
 	printDocumentTool,
 	configureClinicSetupTool,
 	importClinicDataFileTool,
+	managePatientTool,
+	manageTreatmentPlansTool,
+	manageBillingCashboxTool,
+	manageDocumentsConsentsTool,
+	manageInventoryLabTool,
+	manageClinicalSpecialtiesTool,
+	manageStaffAnalyticsTool,
+	manageCommunicationsTool,
+	manageClinicSettingsCatalogTool,
 };

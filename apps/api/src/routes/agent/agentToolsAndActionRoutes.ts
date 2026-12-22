@@ -6,8 +6,10 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
+import { organizations } from "../../db/schema/auth.js";
 import {
 	getDentalTools,
 	executeDentalTool,
@@ -45,10 +47,11 @@ function resolveActionErrorStatusCode(
 	errorCode: string | undefined,
 	errorMessage: string | undefined,
 ): number {
-	if (errorCode === "DESKTOP_DENIED") return 403;
-	if (errorCode === "TOOL_NOT_FOUND") return 404;
+	if (errorCode === "DESKTOP_DENIED" || errorCode === "FORBIDDEN_ROLE" || errorCode === "SOLO_MODE_HIDDEN") return 403;
+	if (errorCode === "TOOL_NOT_FOUND" || errorCode === "NOT_FOUND") return 404;
+	if (errorCode === "CONFLICT") return 409;
 	if (errorMessage) {
-		if (errorMessage.includes("может только врач")) {
+		if (errorMessage.includes("может только врач") || errorMessage.includes("недоступно для роли")) {
 			return 403;
 		}
 		if (
@@ -142,6 +145,15 @@ export async function registerAgentToolsAndActionRoutes(
 					}
 				}
 
+				const [orgRow] = await runReadTx((tx) =>
+					tx
+						.select({ clinicMode: organizations.clinicMode })
+						.from(organizations)
+						.where(eq(organizations.id, organizationId))
+						.limit(1),
+				);
+				const clinicMode = orgRow?.clinicMode ?? undefined;
+
 				// 1. Two-phase HITL confirmation / rejection via copilotActionManager (no held PG TX during tool I/O)
 				if (callId) {
 					const decision = body.decision ?? (body.confirmed !== false ? "confirm" : "reject");
@@ -152,10 +164,12 @@ export async function registerAgentToolsAndActionRoutes(
 								organizationId,
 								clinicId: organizationId,
 								userId,
+								role: principal.role,
 								sessionId,
 								mode: "autonomous",
 								metadata: {
 									runtimeMode,
+									clinicMode,
 									patientId: body.patientId,
 									activeVisitId: body.visitId,
 									localDropzonePath: effectiveLocalDropzonePath,
@@ -215,17 +229,16 @@ export async function registerAgentToolsAndActionRoutes(
 				// 2. Direct tool execution via Canonical SSOT executeDentalTool
 				if (directToolName) {
 					const canonicalTool = normalizeToolName(directToolName);
-					if (isDestructiveDentalTool(canonicalTool) && body.confirmed !== true) {
-						return reply.code(403).send({
-							ok: false,
-							error: "ConfirmationRequired",
-							message: "Деструктивное действие требует подтверждения врача (передайте confirmed: true или callId)",
-						});
-					}
-
 					const effectiveArgs: Record<string, unknown> = {
 						...(body.args || body.arguments || body.modifiedArgs || {}),
 					};
+					if (isDestructiveDentalTool(canonicalTool, effectiveArgs) && body.confirmed !== true) {
+						return reply.code(403).send({
+							ok: false,
+							error: "ConfirmationRequired",
+							message: "Действие требует подтверждения врача (передайте confirmed: true или callId)",
+						});
+					}
 					if (body.confirmed === true && effectiveArgs.confirmed === undefined) {
 						effectiveArgs.confirmed = true;
 					}
@@ -249,6 +262,8 @@ export async function registerAgentToolsAndActionRoutes(
 						organizationId,
 						userId,
 						doctorId: userId,
+						userRole: principal.role,
+						clinicMode,
 						patientId: (typeof effectiveArgs.patientId === "string" ? effectiveArgs.patientId : undefined) || body.patientId || undefined,
 						activeVisitId: (typeof effectiveArgs.visitId === "string" ? effectiveArgs.visitId : undefined) || body.visitId || undefined,
 						activeTooth: typeof effectiveArgs.toothNumber === "number"

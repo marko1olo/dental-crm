@@ -1,0 +1,517 @@
+/**
+ * manageStaffAnalyticsTool.ts — Domain multiplexer for staff, chairs, shift rosters,
+ * internal staff chat, executive KPI/PnL, chair utilization, no-show heatmap,
+ * curator queue, marketing leads summary, and doctor payroll (IDENT model).
+ *
+ * Strict RBAC (Mandate 8n):
+ * - `get_executive_kpi_pnl` & `get_marketing_leads_summary`: requires `analytics.pnl`
+ *   (owner/head_doctor/manager/accountant, or solo_doctor for own practice).
+ *   Strictly denies non-solo doctor, admin, administrator, registrar, curator.
+ * - `get_doctor_payroll`: hidden in `solo_doctor`. For team mode, requires `payroll.read`
+ *   for other doctors or `payroll.read.own` strictly scoped to `context.userId`.
+ *   ZERO hardcoded `30%` / `0.4%` rates — uses `resolveDoctorCommissionContext` + `calculateDoctorPeriodPayroll`.
+ */
+
+import { calculateDoctorPeriodPayroll } from "@dental/shared";
+import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { z } from "zod";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import {
+	chairs,
+	crmLeads,
+	doctorShiftRosters,
+	staffChatChannels,
+	staffChatMessages,
+	users,
+} from "../../../db/schema.js";
+import { fetchCuratorAnalyticsPayload } from "../../../routes/analytics/curatorQuery.js";
+import {
+	queryExecutiveKpiAndFunnel,
+	resolveExecutiveDateRange,
+} from "../../../routes/analytics/executiveKpiQuery.js";
+import { calculateNoShowHeatmap } from "../../../routes/analytics/noShowHeatmapCalculator.js";
+import { calculateChairUtilization } from "../../../routes/analytics/utilizationRoutes.js";
+import { fetchDoctorPayrollDataset } from "../../../routes/payrollModules/payrollDatasetQuery.js";
+import {
+	fetchActiveDoctorProfiles,
+	formatDateIsoInTimeZone,
+	resolveClinicTimeZone,
+	resolveDoctorCommissionContext,
+	resolvePeriodDateBoundsInTimeZone,
+} from "../../../routes/payrollModules/payrollTypesAndQueries.js";
+import {
+	createOpenAIToolDefinition,
+	type DentalToolContext,
+	type DentalToolEntry,
+} from "../types.js";
+import {
+	buildForbiddenOutcome,
+	buildNotFoundOutcome,
+	buildSoloHiddenOutcome,
+	checkExecutivePnlPermission,
+	checkToolPermission,
+	checkTwoPhaseConfirmation,
+	effectiveUserRole,
+	formatMoney,
+	isSoloDoctorMode,
+	readActionName,
+} from "./domainToolGuards.js";
+import { roleHasPermission } from "../../../security/permissions.js";
+
+const READ_ACTIONS = new Set([
+	"list_staff_and_chairs",
+	"list_shift_rosters",
+	"list_staff_chat",
+	"get_executive_kpi_pnl",
+	"get_chair_utilization",
+	"get_noshow_heatmap",
+	"get_curator_queue",
+	"get_marketing_leads_summary",
+	"get_doctor_payroll",
+]);
+
+export const manageStaffAnalyticsSchema = z.discriminatedUnion("action", [
+	z.object({ action: z.literal("list_staff_and_chairs") }).strict(),
+	z.object({
+		action: z.literal("list_shift_rosters"),
+		dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		limit: z.number().int().min(1).max(60).default(30),
+	}).strict(),
+	z.object({
+		action: z.literal("list_staff_chat"),
+		channelSlug: z.string().trim().max(60).optional(),
+		limit: z.number().int().min(1).max(50).default(20),
+	}).strict(),
+	z.object({
+		action: z.literal("send_staff_chat_message"),
+		channelSlug: z.string().trim().max(60).default("general"),
+		content: z.string().trim().min(1).max(2000),
+		urgency: z.enum(["normal", "urgent", "critical"]).default("normal"),
+		confirmed: z.boolean().optional(),
+	}).strict(),
+	z.object({
+		action: z.literal("get_executive_kpi_pnl"),
+		period: z.enum(["day", "yesterday", "week", "month", "quarter", "year"]).default("month"),
+	}).strict(),
+	z.object({
+		action: z.literal("get_chair_utilization"),
+		period: z.enum(["day", "week", "month", "quarter"]).default("month"),
+	}).strict(),
+	z.object({
+		action: z.literal("get_noshow_heatmap"),
+		daysBack: z.number().int().min(7).max(365).default(30),
+	}).strict(),
+	z.object({
+		action: z.literal("get_curator_queue"),
+		limit: z.number().int().min(1).max(50).default(20),
+	}).strict(),
+	z.object({
+		action: z.literal("get_marketing_leads_summary"),
+	}).strict(),
+	z.object({
+		action: z.literal("get_doctor_payroll"),
+		doctorId: z.string().uuid().optional(),
+		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+	}).strict(),
+]);
+
+export type ManageStaffAnalyticsInput = z.infer<typeof manageStaffAnalyticsSchema>;
+
+export async function handleManageStaffAnalytics(
+	args: ManageStaffAnalyticsInput,
+	context: DentalToolContext,
+): Promise<unknown> {
+	const orgId = context.organizationId;
+
+	switch (args.action) {
+		case "list_staff_and_chairs": {
+			const permDenied = checkToolPermission(context, "schedule.read");
+			if (permDenied) return permDenied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const staffRows = await tx
+					.select({
+						id: users.id,
+						fullName: users.fullName,
+						role: users.role,
+						isActive: users.isActive,
+						specialties: users.specialties,
+					})
+					.from(users)
+					.where(eq(users.organizationId, orgId))
+					.orderBy(asc(users.fullName))
+					.limit(100);
+				const chairRows = await tx
+					.select({
+						id: chairs.id,
+						name: chairs.name,
+						room: chairs.room,
+						isActive: chairs.isActive,
+					})
+					.from(chairs)
+					.where(eq(chairs.organizationId, orgId))
+					.orderBy(asc(chairs.name))
+					.limit(50);
+				return {
+					success: true,
+					staffCount: staffRows.length,
+					chairsCount: chairRows.length,
+					staff: staffRows,
+					chairs: chairRows,
+					message: `Сотрудников: ${staffRows.length}, кресел: ${chairRows.length}.`,
+				};
+			});
+		}
+
+		case "list_shift_rosters": {
+			const permDenied = checkToolPermission(context, "schedule.read");
+			if (permDenied) return permDenied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const conds = [eq(doctorShiftRosters.organizationId, orgId)];
+				if (args.dateFrom) conds.push(gte(doctorShiftRosters.dateIso, args.dateFrom));
+				if (args.dateTo) conds.push(lte(doctorShiftRosters.dateIso, args.dateTo));
+				const rows = await tx
+					.select()
+					.from(doctorShiftRosters)
+					.where(and(...conds))
+					.orderBy(asc(doctorShiftRosters.dateIso))
+					.limit(args.limit);
+				return {
+					success: true,
+					count: rows.length,
+					rosters: rows,
+					message: `Найдено смен врачей в графике: ${rows.length}.`,
+				};
+			});
+		}
+
+		case "list_staff_chat": {
+			const permDenied = checkToolPermission(context, "schedule.read");
+			if (permDenied) return permDenied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const channels = await tx
+					.select()
+					.from(staffChatChannels)
+					.where(eq(staffChatChannels.organizationId, orgId))
+					.orderBy(asc(staffChatChannels.name))
+					.limit(20);
+				const targetChannel = args.channelSlug
+					? channels.find((c) => c.slug === args.channelSlug)
+					: channels[0];
+				const messages = targetChannel
+					? await tx
+							.select()
+							.from(staffChatMessages)
+							.where(
+								and(
+									eq(staffChatMessages.organizationId, orgId),
+									eq(staffChatMessages.channelId, targetChannel.id),
+								),
+							)
+							.orderBy(desc(staffChatMessages.createdAt))
+							.limit(args.limit)
+					: [];
+				return {
+					success: true,
+					channels: channels.map((c) => ({ id: c.id, slug: c.slug, name: c.name })),
+					activeChannel: targetChannel ? { id: targetChannel.id, slug: targetChannel.slug, name: targetChannel.name } : null,
+					messages: messages.reverse(),
+					message: `Каналов: ${channels.length}, сообщений: ${messages.length}.`,
+				};
+			});
+		}
+
+		case "send_staff_chat_message": {
+			const permDenied = checkToolPermission(context, "schedule.read");
+			if (permDenied) return permDenied;
+			const guard = checkTwoPhaseConfirmation(
+				args.confirmed,
+				context,
+				`отправка сообщения в чат сотрудников (#${args.channelSlug})`,
+			);
+			if (guard) return guard;
+			return withTenantWriteCtx(orgId, async (tx) => {
+				let [channel] = await tx
+					.select()
+					.from(staffChatChannels)
+					.where(
+						and(
+							eq(staffChatChannels.organizationId, orgId),
+							eq(staffChatChannels.slug, args.channelSlug),
+						),
+					)
+					.limit(1);
+				if (!channel) {
+					[channel] = await tx
+						.insert(staffChatChannels)
+						.values({
+							organizationId: orgId,
+							slug: args.channelSlug,
+							name: args.channelSlug === "general" ? "Общий чат" : args.channelSlug,
+							type: "channel",
+							isDefault: args.channelSlug === "general",
+						})
+						.returning();
+				}
+				if (!channel) return buildNotFoundOutcome("Не удалось открыть канал чата сотрудников.");
+				let senderName = "Сотрудник";
+				if (context.userId) {
+					const [u] = await tx
+						.select({ fullName: users.fullName })
+						.from(users)
+						.where(and(eq(users.id, context.userId), eq(users.organizationId, orgId)))
+						.limit(1);
+					if (u?.fullName) senderName = u.fullName;
+				}
+				const [msg] = await tx
+					.insert(staffChatMessages)
+					.values({
+						organizationId: orgId,
+						channelId: channel.id,
+						senderUserId: context.userId ?? null,
+						senderName,
+						senderRole: effectiveUserRole(context) ?? "doctor",
+						messageType: "text",
+						content: args.content,
+						urgency: args.urgency,
+					})
+					.returning();
+				return {
+					success: true,
+					channelSlug: channel.slug,
+					messageId: msg?.id,
+					message: `Сообщение отправлено в чат сотрудников (#${channel.slug}).`,
+				};
+			});
+		}
+
+		case "get_executive_kpi_pnl": {
+			const denied = checkExecutivePnlPermission(context);
+			if (denied) return denied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const tz = await resolveClinicTimeZone(tx, orgId);
+				const range = resolveExecutiveDateRange(args.period, undefined, undefined, tz);
+				const docs = await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(and(eq(users.organizationId, orgId), eq(users.isActive, true)));
+				const result = await queryExecutiveKpiAndFunnel(orgId, range, Math.max(1, docs.length), tx);
+				return {
+					success: true,
+					period: args.period,
+					timezone: tz,
+					totalRevenueKopecks: String(result.totalRevenueKopecks),
+					totalRevenueFormatted: formatMoney(result.totalRevenueKopecks).formatted,
+					totalAppointments: result.totalAppointments,
+					plansPresentedCount: result.plansPresentedCount,
+					kpis: result.kpis,
+					funnelStages: result.funnelStages,
+					message: `Финансовая сводка за период (${args.period}): выручка ${formatMoney(result.totalRevenueKopecks).formatted}, записей ${result.totalAppointments}.`,
+				};
+			});
+		}
+
+		case "get_chair_utilization": {
+			const denied = checkToolPermission(context, "analytics.read", { allowSoloDoctorOverride: true });
+			if (denied) return denied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const tz = await resolveClinicTimeZone(tx, orgId);
+				const range = resolveExecutiveDateRange(args.period, undefined, undefined, tz);
+				const util = await calculateChairUtilization(orgId, range.startDate, range.endDate, undefined, tx);
+				return {
+					success: true,
+					period: args.period,
+					chairOccupancyRate: util.chairOccupancyRate,
+					chairs: util.chairUtilizationJson,
+					message: `Загрузка кресел за период (${args.period}): ${util.chairOccupancyRate}%.`,
+				};
+			});
+		}
+
+		case "get_noshow_heatmap": {
+			const denied = checkToolPermission(context, "analytics.read", { allowSoloDoctorOverride: true });
+			if (denied) return denied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const tz = await resolveClinicTimeZone(tx, orgId);
+				const startDate = new Date(Date.now() - args.daysBack * 86_400_000);
+				const heatmap = await calculateNoShowHeatmap(orgId, startDate, tz, tx);
+				return {
+					success: true,
+					daysBack: args.daysBack,
+					totalCancelled: heatmap.totalCancelled,
+					totalNoShow: heatmap.totalNoShow,
+					peakDay: heatmap.peakDay,
+					peakHour: heatmap.peakHour,
+					message: `Отмен: ${heatmap.totalCancelled}, неявок: ${heatmap.totalNoShow}. Пик потерь: ${heatmap.peakDay ?? "нет"} ${heatmap.peakHour ?? ""}:00.`,
+				};
+			});
+		}
+
+		case "get_curator_queue": {
+			if (isSoloDoctorMode(context)) {
+				return buildSoloHiddenOutcome("Очередь куратора");
+			}
+			const denied = checkToolPermission(context, "analytics.read");
+			if (denied) return denied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const payload = await fetchCuratorAnalyticsPayload(orgId, { queueLimit: args.limit, queueOffset: 0 }, tx);
+				return {
+					success: true,
+					metrics: payload.overallMetrics,
+					queueCount: payload.queue.length,
+					queue: payload.queue.slice(0, args.limit),
+					message: `В очереди куратора планов: ${payload.queue.length}.`,
+				};
+			});
+		}
+
+		case "get_marketing_leads_summary": {
+			if (isSoloDoctorMode(context)) {
+				return buildSoloHiddenOutcome("Маркетинг и сквозная воронка заявок");
+			}
+			const denied = checkExecutivePnlPermission(context);
+			if (denied) return denied;
+			return withTenantReadCtx(orgId, async (tx) => {
+				const leads = await tx
+					.select({
+						status: crmLeads.status,
+						source: crmLeads.source,
+						expectedRevenueKopecks: crmLeads.expectedRevenueKopecks,
+					})
+					.from(crmLeads)
+					.where(eq(crmLeads.organizationId, orgId))
+					.limit(500);
+				const byStatus: Record<string, number> = {};
+				const bySource: Record<string, number> = {};
+				let pipelineKop = 0n;
+				for (const l of leads) {
+					byStatus[l.status] = (byStatus[l.status] ?? 0) + 1;
+					const src = l.source || "unknown";
+					bySource[src] = (bySource[src] ?? 0) + 1;
+					if (l.expectedRevenueKopecks !== null) {
+						pipelineKop += l.expectedRevenueKopecks;
+					}
+				}
+				return {
+					success: true,
+					totalLeads: leads.length,
+					byStatus,
+					bySource,
+					pipelineKopecks: pipelineKop.toString(),
+					pipelineFormatted: formatMoney(pipelineKop).formatted,
+					message: `Всего обращений: ${leads.length}, ожидаемая выручка: ${formatMoney(pipelineKop).formatted}.`,
+				};
+			});
+		}
+
+		case "get_doctor_payroll": {
+			if (isSoloDoctorMode(context)) {
+				return buildSoloHiddenOutcome("Зарплатная ведомость");
+			}
+			const role = effectiveUserRole(context);
+			if (!role) {
+				return buildForbiddenOutcome("Роль сотрудника не определена.");
+			}
+			const canReadAll = roleHasPermission(role, "payroll.read");
+			const canReadOwn = roleHasPermission(role, "payroll.read.own");
+			if (!canReadAll && !canReadOwn) {
+				return buildForbiddenOutcome("У текущей роли нет доступа к расчёту зарплаты врачей.");
+			}
+			const callerUserId = context.userId ?? context.doctorId;
+			let targetDoctorId = args.doctorId;
+			if (!canReadAll) {
+				if (targetDoctorId && targetDoctorId !== callerUserId) {
+					return buildForbiddenOutcome("Доступ к начислениям других врачей запрещён.");
+				}
+				targetDoctorId = callerUserId;
+			}
+			return withTenantReadCtx(orgId, async (tx) => {
+				const tz = await resolveClinicTimeZone(tx, orgId);
+				const fromStr = args.fromDate ?? formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86_400_000), tz);
+				const toStr = args.toDate ?? formatDateIsoInTimeZone(new Date(), tz);
+				const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, tz);
+				const docs = await fetchActiveDoctorProfiles(orgId, tx);
+				const selected = targetDoctorId
+					? docs.filter((d) => d.id === targetDoctorId)
+					: docs;
+				const summaries: Array<Record<string, unknown>> = [];
+				for (const doc of selected) {
+					const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, undefined);
+					const dataset = await fetchDoctorPayrollDataset({
+						orgId,
+						resolvedDocId: doc.id,
+						fromStr,
+						toStr,
+						fromDate,
+						toDate,
+						tx,
+					});
+					const enriched = dataset.completedServices.map((cs) => ({
+						...cs,
+						customCommissionPercent: commCtx.resolveServiceCommissionPercent(
+							cs.category,
+							cs.serviceNameRu,
+							cs.serviceCode,
+						),
+					}));
+					const isRental = doc.payoutModel === "chair_rental";
+					const result = calculateDoctorPeriodPayroll({
+						doctorId: doc.id,
+						doctorName: doc.name,
+						specialtyId: doc.specialtyId,
+						periodStartIso: fromStr.slice(0, 10),
+						periodEndIso: toStr.slice(0, 10),
+						services: enriched,
+						customBasePercentage: commCtx.basePercent ?? doc.commissionPercent,
+						categoryRates: commCtx.categoryRatesMap,
+						payoutModel: isRental ? "chair_rental" : "percentage",
+						chairRentalKop: isRental ? dataset.shiftsCount * doc.defaultShiftRateKop : 0,
+						advancePayoutKop: 0,
+						taxRegime: doc.taxRegime,
+						refundDeductions: dataset.refundDeductions,
+						unallocatedLabKop: dataset.unallocatedLabKop,
+						priorDebtCarryOverKop: dataset.priorDebtCarryOverKop,
+					});
+					summaries.push({
+						doctorId: doc.id,
+						doctorName: doc.name,
+						shiftsCount: dataset.shiftsCount,
+						totalGrossRevenueKopecks: String(result.totalGrossRevenueKop),
+						totalLabDeductionsKopecks: String(result.totalLabDeductionsKop),
+						totalMaterialDeductionsKopecks: String(result.totalMaterialDeductionsKop),
+						totalNetBaseKopecks: String(result.totalNetBaseKop),
+						priorDebtCarryOverKopecks: String(result.priorDebtDeductedKop ?? 0),
+						negativeCarryOverKopecks: String(result.negativeCarryOverKop ?? 0),
+						netPayoutKopecks: String(result.mainPayoutKop ?? result.netPayoutToDoctorKop),
+						netPayoutFormatted: formatMoney(result.mainPayoutKop ?? result.netPayoutToDoctorKop).formatted,
+					});
+				}
+				return {
+					success: true,
+					period: { from: fromStr, to: toStr },
+					doctorsCount: summaries.length,
+					summaries,
+					message: `Расчёт начислений выполнен для ${summaries.length} врачей за период ${fromStr} — ${toStr}.`,
+				};
+			});
+		}
+	}
+}
+
+export const manageStaffAnalyticsTool: DentalToolEntry<typeof manageStaffAnalyticsSchema> = {
+	name: "manage_staff_and_analytics",
+	description:
+		"Сотрудники, графики смен, внутренний чат, финансовая аналитика и KPI, загрузка кресел, тепловая карта неявок, очередь куратора, воронка маркетинга и расчёт зарплаты врачей (строго по ролям).",
+	titleRu: "Сотрудники, аналитика, KPI и расчёт зарплаты",
+	schema: manageStaffAnalyticsSchema,
+	destructive: true,
+	isDestructiveForArgs: (raw) => !READ_ACTIONS.has(readActionName(raw)),
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"manage_staff_and_analytics",
+		"Сотрудники, кресла, графики, чат, финансовая аналитика, загрузка, неявки, очередь куратора, маркетинг и расчёт зарплаты.",
+		manageStaffAnalyticsSchema,
+	),
+	handler: handleManageStaffAnalytics,
+};

@@ -1,5 +1,6 @@
-/** databaseModules/index.ts — Фасад модулей БД CRM (Мандат 8b: <= 15 строк) */
+/** databaseModules/index.ts — Фасад модулей БД CRM */
 export * from "./dbTypes.js";
+export * from "./domainToolGuards.js";
 export * from "./patientEmkTool.js";
 export * from "./servicePriceListTool.js";
 export * from "./updateToothStatusTool.js";
@@ -14,4 +15,13 @@ export * from "./treatmentRecordTool.js";
 export * from "./printDocumentTool.js";
 export * from "./configureClinicSetupTool.js";
 export * from "./importClinicDataFileTool.js";
+export * from "./managePatientTool.js";
+export * from "./manageTreatmentPlansTool.js";
+export * from "./manageBillingCashboxTool.js";
+export * from "./manageDocumentsConsentsTool.js";
+export * from "./manageInventoryLabTool.js";
+export * from "./manageClinicalSpecialtiesTool.js";
+export * from "./manageStaffAnalyticsTool.js";
+export * from "./manageCommunicationsTool.js";
+export * from "./manageClinicSettingsCatalogTool.js";
 export * from "./databaseToolsRegistry.js";
