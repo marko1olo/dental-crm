@@ -201,7 +201,8 @@ describe("акт сверки переноса печатает «не опре�
 	 * иначе тест охранял бы вид пробела, а не сумму.
 	 */
 	function expectedMoneyCell(rub: number): string {
-		return formatKopecksRu(parseKopecks(rub)).replace(/\s+/g, " ");
+		const formatted = formatKopecksRu(parseKopecks(rub)).replace(/\s+/g, " ");
+		return formatted.includes(",") ? `"${formatted}"` : formatted;
 	}
 
 	test("неопределимая сумма источника не уносит из акта измеренное «Загружено»", () => {

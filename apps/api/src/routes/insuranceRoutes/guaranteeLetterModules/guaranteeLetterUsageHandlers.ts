@@ -79,19 +79,22 @@ async function executeRecordGuaranteeLetterUsage(
 		return;
 	}
 
-	// Mandate 8e: если списание производится для экстренного визита без ГП
+	// Экстренный визит без ГП — честно не записываем списание в БД
 	if (letterId === "emergency" || letterId === "emergency_pending_letter" || letterId === "none" || letterId === "acute-pain") {
 		const emergencyPayload = {
 			success: true,
+			persisted: false,
 			letterId,
-			debitedAmountRub: amountRub,
-			debitedAmountKopecks: amountKop,
-			usedAmountRub: amountRub,
-			usedAmountKopecks: amountKop,
+			debitedAmountRub: 0,
+			debitedAmountKopecks: 0,
+			pendingAmountRub: amountRub,
+			pendingAmountKopecks: amountKop,
+			usedAmountRub: 0,
+			usedAmountKopecks: 0,
 			remainingCoverageRub: 0,
 			remainingCoverageKopecks: 0,
 			status: "pending_letter",
-			warning: "Требуется досылка гарантийного письма ДМС",
+			warning: "Списание не проведено в базе: требуется досылка гарантийного письма ДМС",
 			isEmergency: true,
 		};
 
@@ -126,15 +129,18 @@ async function executeRecordGuaranteeLetterUsage(
 			reply.header("Idempotency-Key", idempotencyKey);
 			const payload = {
 				success: true,
+				persisted: false,
 				letterId,
-				debitedAmountRub: amountRub,
-				debitedAmountKopecks: amountKop,
-				usedAmountRub: amountRub,
-				usedAmountKopecks: amountKop,
+				debitedAmountRub: 0,
+				debitedAmountKopecks: 0,
+				pendingAmountRub: amountRub,
+				pendingAmountKopecks: amountKop,
+				usedAmountRub: 0,
+				usedAmountKopecks: 0,
 				remainingCoverageRub: 0,
 				remainingCoverageKopecks: 0,
 				status: "pending_letter",
-				warning: "Требуется досылка гарантийного письма ДМС",
+				warning: "Списание не проведено в базе: требуется досылка гарантийного письма ДМС",
 				isEmergency: true,
 			};
 			reply.code(200).send(payload);
@@ -154,15 +160,18 @@ async function executeRecordGuaranteeLetterUsage(
 			reply.header("Idempotency-Key", idempotencyKey);
 			const payload = {
 				success: true,
+				persisted: false,
 				letterId: letter.id,
-				debitedAmountRub: amountRub,
-				debitedAmountKopecks: amountKop,
+				debitedAmountRub: 0,
+				debitedAmountKopecks: 0,
+				pendingAmountRub: amountRub,
+				pendingAmountKopecks: amountKop,
 				usedAmountRub: kopecksToRubles(existingUsedKop),
 				usedAmountKopecks: existingUsedKop,
 				remainingCoverageRub: 0,
 				remainingCoverageKopecks: 0,
 				status: letter.status,
-				warning: "Требуется досылка гарантийного письма ДМС",
+				warning: "Списание не проведено в базе: письмо аннулировано, требуется новое гарантийное письмо ДМС",
 				isEmergency: true,
 			};
 			reply.code(200).send(payload);
@@ -182,15 +191,18 @@ async function executeRecordGuaranteeLetterUsage(
 			reply.header("Idempotency-Key", idempotencyKey);
 			const payload = {
 				success: true,
+				persisted: false,
 				letterId: letter.id,
-				debitedAmountRub: amountRub,
-				debitedAmountKopecks: amountKop,
+				debitedAmountRub: 0,
+				debitedAmountKopecks: 0,
+				pendingAmountRub: amountRub,
+				pendingAmountKopecks: amountKop,
 				usedAmountRub: kopecksToRubles(existingUsedKop),
 				usedAmountKopecks: existingUsedKop,
 				remainingCoverageRub: 0,
 				remainingCoverageKopecks: 0,
 				status: letter.status,
-				warning: "Требуется досылка гарантийного письма ДМС",
+				warning: "Списание не проведено в базе: срок действия письма ещё не начался",
 				isEmergency: true,
 			};
 			reply.code(200).send(payload);
@@ -208,15 +220,18 @@ async function executeRecordGuaranteeLetterUsage(
 			reply.header("Idempotency-Key", idempotencyKey);
 			const payload = {
 				success: true,
+				persisted: false,
 				letterId: letter.id,
-				debitedAmountRub: amountRub,
-				debitedAmountKopecks: amountKop,
+				debitedAmountRub: 0,
+				debitedAmountKopecks: 0,
+				pendingAmountRub: amountRub,
+				pendingAmountKopecks: amountKop,
 				usedAmountRub: kopecksToRubles(existingUsedKop),
 				usedAmountKopecks: existingUsedKop,
 				remainingCoverageRub: 0,
 				remainingCoverageKopecks: 0,
 				status: letter.status,
-				warning: "Требуется досылка гарантийного письма ДМС",
+				warning: "Списание не проведено в базе: срок действия письма истёк, требуется досылка нового ГП",
 				isEmergency: true,
 			};
 			reply.code(200).send(payload);
@@ -264,6 +279,7 @@ async function executeRecordGuaranteeLetterUsage(
 			reply.header("Idempotency-Key", idempotencyKey);
 			const payload = {
 				success: true,
+				persisted: true,
 				letterId: updated.id,
 				debitedAmountRub: amountRub,
 				debitedAmountKopecks: amountKop,
@@ -279,12 +295,14 @@ async function executeRecordGuaranteeLetterUsage(
 			return payload;
 		}
 
-		// Если лимит ГП исчерпан, возвращаем 200 с переносом всей суммы в сооплату пациента
+		// Если лимит ГП исчерпан, возвращаем 200 с переносом всей суммы в сооплату пациента (без записи в БД)
 		reply.header("Idempotency-Key", idempotencyKey);
 		const payload = {
 			success: true,
+			persisted: false,
 			letterId: letter.id,
 			debitedAmountRub: 0,
+			debitedAmountKopecks: 0,
 			debitedDmsKopecks: 0,
 			patientCoPayRub: amountRub,
 			patientCoPayKopecks: amountKop,
@@ -332,6 +350,7 @@ async function executeRecordGuaranteeLetterUsage(
 		reply.header("Idempotency-Key", idempotencyKey);
 		const payload = {
 			success: true,
+			persisted: true,
 			letterId: updated.id,
 			debitedAmountRub: kopecksToRubles(debitedDmsKop),
 			debitedDmsKopecks: debitedDmsKop,
@@ -383,6 +402,7 @@ async function executeRecordGuaranteeLetterUsage(
 	reply.header("Idempotency-Key", idempotencyKey);
 	const payload = {
 		success: true,
+		persisted: true,
 		letterId: updated.id,
 		debitedAmountRub: amountRub,
 		debitedAmountKopecks: amountKop,

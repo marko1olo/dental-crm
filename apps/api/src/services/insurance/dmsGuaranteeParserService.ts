@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
 	type DmsCoverageRuleInput,
 	type ParseDmsGuaranteeDocumentInput,
@@ -10,8 +11,21 @@ import type { TenantDb } from "../../db/rls.js";
 import {
 	dmsCoverageRules,
 	dmsGuaranteeLetters,
+	insuranceContracts,
 	patients,
 } from "../../db/schema.js";
+import { toBigIntKopecks } from "../../lib/moneyBigint.js";
+
+export class DmsGuaranteeParserError extends Error {
+	constructor(
+		public readonly statusCode: 400 | 404,
+		public readonly code: string,
+		message: string,
+	) {
+		super(message);
+		this.name = "DmsGuaranteeParserError";
+	}
+}
 
 export interface ParsedDmsGuaranteeResult {
 	letterNumber: string;
@@ -21,32 +35,49 @@ export interface ParsedDmsGuaranteeResult {
 	validFrom: string;
 	validUntil: string;
 	maxCoverageKopecks: number;
+	needsManualLimit: boolean;
 	coPayBps: number;
 	rules: DmsCoverageRuleInput[];
+	warnings: string[];
 	extractedTextPreview: string;
 }
 
-function decodeDocumentPayload(input: ParseDmsGuaranteeDocumentInput): string {
+function decodeDocumentPayload(input: ParseDmsGuaranteeDocumentInput): {
+	text: string;
+	warnings: string[];
+} {
+	const warnings: string[] = [];
 	if (input.documentText && input.documentText.trim().length > 0) {
-		return input.documentText;
+		return { text: input.documentText, warnings };
 	}
 	if (!input.documentBase64) {
-		return "";
+		return { text: "", warnings };
 	}
 	const buf = Buffer.from(input.documentBase64, "base64");
 	const rawUtf8 = buf.toString("utf8");
 	if (rawUtf8.startsWith("%PDF-")) {
-		// Извлекаем читаемые текстовые блоки из PDF-потока без внешних блокировок
+		const hasFlateDecode = /\/FlateDecode\b/.test(rawUtf8);
 		const chunks: string[] = [];
 		const parenRegex = /\(([^()]{2,240})\)/g;
 		for (const match of rawUtf8.matchAll(parenRegex)) {
 			if (match[1]) chunks.push(match[1]);
 		}
 		if (chunks.length > 0) {
-			return chunks.join("\n");
+			if (hasFlateDecode) {
+				warnings.push(
+					"PDF содержит сжатые потоки (FlateDecode): часть текста могла не извлечься. Проверьте лимит и коды услуг вручную.",
+				);
+			}
+			return { text: chunks.join("\n"), warnings };
+		}
+		if (hasFlateDecode) {
+			warnings.push(
+				"PDF-файл содержит сжатый поток (FlateDecode): текст не извлечён автоматически. Вставьте текст гарантийного письма или загрузите файл TXT/XML.",
+			);
+			return { text: "", warnings };
 		}
 	}
-	return rawUtf8.replace(/<[^>]+>/g, " ");
+	return { text: rawUtf8.replace(/<[^>]+>/g, " "), warnings };
 }
 
 function parseIntegerMoneyToKopecks(rawDigits: string): number {
@@ -75,6 +106,40 @@ function normalizeDateToken(raw: string): string | null {
 	return null;
 }
 
+const CLAUSE_MARKER_REGEX =
+	/(?<![\p{L}\p{N}_])(исключ[\p{L}\p{N}_]*|не\s+покрыва[\p{L}\p{N}_]*|кроме|exclude[\p{L}\p{N}_]*|разреш[\p{L}\p{N}_]*|покрыва[\p{L}\p{N}_]*|одобрен[\p{L}\p{N}_]*|согласован[\p{L}\p{N}_]*|allow[\p{L}\p{N}_]*|approved)(?![\p{L}\p{N}_])/giu;
+const EXCLUDE_MARKER_REGEX =
+	/^(?:исключ[\p{L}\p{N}_]*|не\s+покрыва[\p{L}\p{N}_]*|кроме|exclude[\p{L}\p{N}_]*)$/iu;
+
+function splitIntoRuleClauses(text: string): Array<{ mode: "allow" | "exclude"; content: string }> {
+	const clauses: Array<{ mode: "allow" | "exclude"; content: string }> = [];
+	const segments = text.split(/[\r\n;]+/);
+
+	for (const segment of segments) {
+		const trimmed = segment.trim();
+		if (!trimmed) continue;
+
+		let mode: "allow" | "exclude" = "allow";
+		let lastIndex = 0;
+		for (const match of trimmed.matchAll(CLAUSE_MARKER_REGEX)) {
+			const markerIndex = match.index ?? 0;
+			const before = trimmed.slice(lastIndex, markerIndex).trim();
+			if (before) {
+				clauses.push({ mode, content: before });
+			}
+			const marker = match[0] ?? "";
+			mode = EXCLUDE_MARKER_REGEX.test(marker.trim()) ? "exclude" : "allow";
+			lastIndex = markerIndex + marker.length;
+		}
+		const tail = trimmed.slice(lastIndex).trim();
+		if (tail) {
+			clauses.push({ mode, content: tail });
+		}
+	}
+
+	return clauses;
+}
+
 /**
  * Разбирает текст/XML/PDF гарантийного письма ДМС (строго вне транзакции БД).
  */
@@ -82,26 +147,26 @@ export function parseDmsGuaranteeDocumentContent(
 	input: ParseDmsGuaranteeDocumentInput,
 	timeZone?: string | null,
 ): ParsedDmsGuaranteeResult {
-	const text = decodeDocumentPayload(input);
+	const { text, warnings } = decodeDocumentPayload(input);
 	const today = todayDateKeyInTimeZone(resolveValidIanaTimeZone(timeZone));
 
 	const letterMatch =
-		/(?:гарантийное\s+письмо|письмо|ГП|letter)\s*(?:№|N|#)?\s*([A-Za-zА-Яа-я0-9/_-]{3,40})/i.exec(
+		/(?:гарантийное\s+письмо|письмо|ГП|letter)\s*(?:№|N|#)?\s*([\p{L}\p{N}/_-]{3,40})/iu.exec(
 			text,
 		);
 	const policyMatch =
-		/(?:полис|policy)\s*(?:№|N|#)?\s*([A-Za-zА-Яа-я0-9/_-]{4,48})/i.exec(text);
+		/(?:полис|policy)\s*(?:№|N|#)?\s*([\p{L}\p{N}/_-]{4,48})/iu.exec(text);
 	const insurerMatch =
-		/(?:СК|страховая\s+компания|страховщик|insurer)\s*[:№-]?\s*([^\n\r;]{3,120})/i.exec(
+		/(?:СК|страховая\s+компания|страховщик|insurer)\s*[:№-]?\s*([^\n\r;]{3,120})/iu.exec(
 			text,
 		);
 
 	const limitMatch =
-		/(?:лимит|сумма\s+покрытия|максимальн\w+\s+сумма|limit)\s*[:=-]?\s*([\d\s\u00a0]+(?:[.,]\d{1,2})?)/i.exec(
+		/(?:лимит|сумма\s+покрытия|максимальн[\p{L}\p{N}_]+\s+сумма|limit)\s*[:=-]?\s*([\d\s\u00a0]+(?:[.,]\d{1,2})?)/iu.exec(
 			text,
 		);
 	const copayMatch =
-		/(?:сооплата|франшиза|co-?pay)\s*[:=-]?\s*(\d{1,3})\s*%/i.exec(text);
+		/(?:сооплата|франшиза|co-?pay)\s*[:=-]?\s*(\d{1,3})\s*%/iu.exec(text);
 
 	const dateMatches = Array.from(
 		text.matchAll(/\b(\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})\b/g),
@@ -111,53 +176,58 @@ export function parseDmsGuaranteeDocumentContent(
 
 	const validFrom = dateMatches[0] ?? today;
 	const validUntil = dateMatches[1] ?? addDaysIsoDate(validFrom, 90);
-	const maxCoverageKopecks = limitMatch?.[1]
+	const parsedLimitKopecks = limitMatch?.[1]
 		? parseIntegerMoneyToKopecks(limitMatch[1])
-		: 5_000_000;
+		: 0;
+	const needsManualLimit = parsedLimitKopecks <= 0;
+	const maxCoverageKopecks = needsManualLimit ? 0 : parsedLimitKopecks;
+	if (needsManualLimit) {
+		warnings.push(
+			"Лимит покрытия не найден в документе: письмо сохранено как черновик. Укажите лимит вручную перед активацией.",
+		);
+	}
+
 	const copayPct = copayMatch?.[1] ? Number.parseInt(copayMatch[1], 10) : 0;
 	const coPayBps = Math.max(0, Math.min(10000, copayPct * 100));
 
 	const rules: DmsCoverageRuleInput[] = [];
-	const serviceCodeMatches = Array.from(
-		text.matchAll(
-			/(исключ\w+|не\s+покрыва\w+|exclude)?[^\n\r]{0,30}\b([AB]\d{2}\.\d{2}(?:\.\d{3}(?:\.\d{3})?)?)\b/gi,
-		),
-	);
 	const seen804n = new Set<string>();
-	for (const match of serviceCodeMatches) {
-		const isExclude = Boolean(match[1]);
-		const code = match[2]?.toUpperCase();
-		if (!code) continue;
-		const key = `${isExclude ? "ex" : "al"}:${code}`;
-		if (seen804n.has(key)) continue;
-		seen804n.add(key);
-		rules.push({
-			ruleKind: isExclude ? "exclude_804n_prefix" : "allow_804n_prefix",
-			codePattern: code,
-			coPayBps: null,
-			maxQty: null,
-		});
-	}
-
-	const icdMatches = Array.from(
-		text.matchAll(
-			/(исключ\w+|exclude)?[^\n\r]{0,24}\b([K]\d{2}(?:\.\d{1,2})?)\b/gi,
-		),
-	);
 	const seenIcd = new Set<string>();
-	for (const match of icdMatches) {
-		const isExclude = Boolean(match[1]);
-		const code = match[2]?.toUpperCase();
-		if (!code) continue;
-		const key = `${isExclude ? "ex" : "al"}:${code}`;
-		if (seenIcd.has(key)) continue;
-		seenIcd.add(key);
-		rules.push({
-			ruleKind: isExclude ? "exclude_icd10_prefix" : "allow_icd10_prefix",
-			codePattern: code,
-			coPayBps: null,
-			maxQty: null,
-		});
+
+	for (const clause of splitIntoRuleClauses(text)) {
+		const isExclude = clause.mode === "exclude";
+
+		for (const match of clause.content.matchAll(
+			/\b([AB]\d{2}\.\d{2}(?:\.\d{3}(?:\.\d{3})?)?)\b/gi,
+		)) {
+			const code = match[1]?.toUpperCase();
+			if (!code) continue;
+			const key = `${isExclude ? "ex" : "al"}:${code}`;
+			if (seen804n.has(key)) continue;
+			seen804n.add(key);
+			rules.push({
+				ruleKind: isExclude ? "exclude_804n_prefix" : "allow_804n_prefix",
+				codePattern: code,
+				coPayBps: null,
+				maxQty: null,
+			});
+		}
+
+		for (const match of clause.content.matchAll(
+			/\b([K]\d{2}(?:\.\d{1,2})?)\b/gi,
+		)) {
+			const code = match[1]?.toUpperCase();
+			if (!code) continue;
+			const key = `${isExclude ? "ex" : "al"}:${code}`;
+			if (seenIcd.has(key)) continue;
+			seenIcd.add(key);
+			rules.push({
+				ruleKind: isExclude ? "exclude_icd10_prefix" : "allow_icd10_prefix",
+				codePattern: code,
+				coPayBps: null,
+				maxQty: null,
+			});
+		}
 	}
 
 	if (coPayBps > 0) {
@@ -170,15 +240,17 @@ export function parseDmsGuaranteeDocumentContent(
 	}
 
 	return {
-		letterNumber: letterMatch?.[1]?.trim() || `GP-${Date.now()}`,
+		letterNumber: letterMatch?.[1]?.trim() || `GP-${randomUUID().slice(0, 8).toUpperCase()}`,
 		policyNumber: policyMatch?.[1]?.trim() || "DMS-UNSPECIFIED",
 		insurerName: insurerMatch?.[1]?.trim() || "Страховая компания ДМС",
 		issueDate: today,
 		validFrom,
 		validUntil,
 		maxCoverageKopecks,
+		needsManualLimit,
 		coPayBps,
 		rules,
+		warnings,
 		extractedTextPreview: text.slice(0, 500),
 	};
 }
@@ -211,6 +283,26 @@ export async function persistParsedDmsGuaranteeInTx(
 		return null;
 	}
 
+	if (params.insuranceContractId) {
+		const [contract] = await tx
+			.select({ id: insuranceContracts.id })
+			.from(insuranceContracts)
+			.where(
+				and(
+					eq(insuranceContracts.id, params.insuranceContractId),
+					eq(insuranceContracts.organizationId, params.organizationId),
+				),
+			)
+			.limit(1);
+		if (!contract) {
+			throw new DmsGuaranteeParserError(
+				404,
+				"ContractNotFound",
+				"Договор ДМС не найден в вашей клинике.",
+			);
+		}
+	}
+
 	const allow804n = params.parsed.rules.flatMap((r) =>
 		r.ruleKind === "allow_804n_prefix" && r.codePattern ? [r.codePattern] : [],
 	);
@@ -220,6 +312,11 @@ export async function persistParsedDmsGuaranteeInTx(
 	const allowIcd10 = params.parsed.rules.flatMap((r) =>
 		r.ruleKind === "allow_icd10_prefix" && r.codePattern ? [r.codePattern] : [],
 	);
+
+	const notesParts = [
+		params.parsed.extractedTextPreview,
+		...params.parsed.warnings,
+	].filter(Boolean);
 
 	const [letter] = await tx
 		.insert(dmsGuaranteeLetters)
@@ -236,7 +333,7 @@ export async function persistParsedDmsGuaranteeInTx(
 			issueDate: params.parsed.issueDate,
 			validFrom: params.parsed.validFrom,
 			validUntil: params.parsed.validUntil,
-			maxCoverageKopecks: BigInt(Math.round(Number(params.parsed.maxCoverageKopecks))),
+			maxCoverageKopecks: toBigIntKopecks(params.parsed.maxCoverageKopecks),
 			usedAmountKopecks: 0n,
 			franchisePct: Math.round(params.parsed.coPayBps / 100),
 			franchiseType: "percent",
@@ -244,8 +341,8 @@ export async function persistParsedDmsGuaranteeInTx(
 			programExclusions: exclude804n,
 			approvedServiceCodes: allow804n,
 			approvedDiagnosisCodes: allowIcd10,
-			notes: params.parsed.extractedTextPreview,
-			status: "active",
+			notes: notesParts.join("\n"),
+			status: params.parsed.needsManualLimit ? "draft" : "active",
 		})
 		.returning();
 

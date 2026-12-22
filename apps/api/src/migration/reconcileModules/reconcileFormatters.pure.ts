@@ -5,6 +5,7 @@ import type {
 	MigrationReconciliationReport,
 } from "@dental/shared";
 import {
+	escapeCsvCell,
 	escapeHtml,
 	formatKopecksRu,
 	kopecksToNumericString,
@@ -173,8 +174,8 @@ export function reconciliationReportCsv(
 ): string {
 	const cell = (value: string | number | boolean | null): string => {
 		if (value === null) return "";
-		const text = String(value).replace(/\s+/g, " ").trim();
-		return /[;"\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+		const normalized = String(value).replace(/\s+/g, " ").trim();
+		return escapeCsvCell(normalized, { delimiter: ";" });
 	};
 
 	const lines: string[] = [];
@@ -236,7 +237,7 @@ export function reconciliationReportCsv(
 		if (report.sourceMoneyTotalRub === null) {
 			lines.push(
 				`Почему сумма в источнике не определяется;${cell(
-					"Независимая сумма платежей источника не посчитана; сверьте суммы по выгрузке источника вручную.",
+					"Независимая сумма платежей источника не посчитана, поэтому проверка полноты переноса денег НЕ ВЫПОЛНЯЛАСЬ; сверьте суммы по выгрузке источника вручную.",
 				)}`,
 			);
 		}

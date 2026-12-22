@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
 	calculateDmsGuaranteeSplit,
 	kopecksToRubles,
@@ -58,6 +59,29 @@ function parseGuaranteeLetterStatus(value: unknown): DmsGuaranteeLetter["status"
 		return value;
 	}
 	return "active";
+}
+
+const ALLOWED_LETTER_TRANSITIONS: Readonly<
+	Record<DmsGuaranteeLetter["status"], ReadonlyArray<DmsGuaranteeLetter["status"]>>
+> = {
+	draft: ["pending_letter", "pending_approval", "active", "cancelled"],
+	pending_letter: ["draft", "pending_approval", "active", "expired", "cancelled"],
+	pending_approval: ["draft", "approved", "active", "expired", "cancelled"],
+	approved: ["active", "exhausted", "billed", "expired", "cancelled"],
+	active: ["pending_approval", "exhausted", "billed", "paid", "expired", "cancelled"],
+	exhausted: ["billed", "paid", "expired", "cancelled"],
+	billed: ["paid", "expired", "cancelled"],
+	expired: ["billed", "paid", "cancelled"],
+	paid: [],
+	cancelled: [],
+};
+
+function canTransitionLetterStatus(
+	from: DmsGuaranteeLetter["status"],
+	to: DmsGuaranteeLetter["status"],
+): boolean {
+	if (from === to) return true;
+	return ALLOWED_LETTER_TRANSITIONS[from].includes(to);
 }
 
 export async function registerClaimApprovalRoutes(app: FastifyInstance) {
@@ -182,7 +206,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/claims/transition-status",
-		permission: { anyOf: ["patients.write", "finance.write", "clinical.write"] },
+		permission: { anyOf: ["finance.write", "clinical.write"] },
 		authOptions: INSURANCE_WRITE_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
@@ -218,9 +242,22 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 				});
 			}
 
+			const currentStatus = parseGuaranteeLetterStatus(letter.status);
+			if (!canTransitionLetterStatus(currentStatus, status)) {
+				return reply.code(409).send({
+					error: "InvalidStatusTransition",
+					message: `Нельзя перевести гарантийное письмо из статуса "${currentStatus}" в "${status}".`,
+				});
+			}
+
 			let updatedNotes = letter.notes || "";
 			if (resolutionReason) {
-				const timestamp = new Date().toLocaleString("ru-RU");
+				const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
+				const timestamp = new Intl.DateTimeFormat("ru-RU", {
+					timeZone: clinicTz,
+					dateStyle: "short",
+					timeStyle: "medium",
+				}).format(new Date());
 				updatedNotes = updatedNotes
 					? `${updatedNotes}\n[${timestamp}] Смена статуса на "${status}": ${resolutionReason}`
 					: `[${timestamp}] Смена статуса на "${status}": ${resolutionReason}`;
@@ -265,7 +302,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/insurance/pre-auth/request",
-		permission: { anyOf: ["patients.write", "finance.write", "clinical.write"] },
+		permission: { anyOf: ["finance.write", "clinical.write"] },
 		authOptions: INSURANCE_WRITE_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
@@ -300,6 +337,13 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 					return reply.code(404).send({
 						error: "LetterNotFound",
 						message: "Гарантийное письмо для согласования не найдено.",
+					});
+				}
+				const existingStatus = parseGuaranteeLetterStatus(existing.status);
+				if (!canTransitionLetterStatus(existingStatus, "pending_approval")) {
+					return reply.code(409).send({
+						error: "InvalidStatusTransition",
+						message: `Нельзя отправить на согласование письмо в статусе "${existingStatus}".`,
 					});
 				}
 
@@ -416,7 +460,7 @@ export async function registerClaimApprovalRoutes(app: FastifyInstance) {
 					policyNumber: d.policyNumber?.trim() || "",
 					insurerKey: d.insurerKey || "custom",
 					insurerName: resolvedInsurerName,
-					letterNumber: `REQ-${Date.now().toString(36).toUpperCase()}`,
+					letterNumber: `REQ-${randomUUID().slice(0, 8).toUpperCase()}`,
 					issueDate: todayIso,
 					validFrom: todayIso,
 					validUntil: nextMonthIso,

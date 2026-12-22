@@ -9,7 +9,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { and, asc, desc, eq, gte, ilike, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lt } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	cashBoxes,
@@ -56,7 +56,10 @@ export async function listCorporateContractsInTx(
 			isActive: corporateContractMembers.isActive,
 		})
 		.from(corporateContractMembers)
-		.leftJoin(patients, eq(patients.id, corporateContractMembers.patientId))
+		.leftJoin(
+			patients,
+			and(eq(patients.id, corporateContractMembers.patientId), eq(patients.organizationId, organizationId)),
+		)
 		.where(eq(corporateContractMembers.organizationId, organizationId))
 		.orderBy(asc(corporateContractMembers.createdAt));
 
@@ -99,6 +102,26 @@ export async function createCorporateContractInTx(
 
 	if (!created) {
 		throw new Error("Не удалось создать корпоративный договор");
+	}
+
+	if (input.members && input.members.length > 0) {
+		const uniqueMemberPatientIds = [...new Set(input.members.map((m) => m.patientId))];
+		const ownedPatients = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, organizationId),
+					inArray(patients.id, uniqueMemberPatientIds),
+				),
+			);
+		if (ownedPatients.length !== uniqueMemberPatientIds.length) {
+			throw new CorporateContractDomainError(
+				404,
+				"PatientNotFound",
+				"Один или несколько пациентов из списка участников не найдены в вашей клинике.",
+			);
+		}
 	}
 
 	const addedMembers =
@@ -149,6 +172,20 @@ export async function addCorporateContractMemberInTx(
 			404,
 			"CorporateContractNotFound",
 			"Корпоративный договор не найден.",
+		);
+	}
+
+	const [patient] = await tx
+		.select({ id: patients.id })
+		.from(patients)
+		.where(and(eq(patients.id, input.patientId), eq(patients.organizationId, organizationId)))
+		.limit(1);
+
+	if (!patient) {
+		throw new CorporateContractDomainError(
+			404,
+			"PatientNotFound",
+			"Пациент не найден в вашей клинике.",
 		);
 	}
 
@@ -511,7 +548,10 @@ export async function generateCorporateMonthlyActInTx(
 			note: payments.note,
 		})
 		.from(payments)
-		.leftJoin(patients, eq(patients.id, payments.patientId))
+		.leftJoin(
+			patients,
+			and(eq(patients.id, payments.patientId), eq(patients.organizationId, organizationId)),
+		)
 		.where(
 			and(
 				eq(payments.organizationId, organizationId),

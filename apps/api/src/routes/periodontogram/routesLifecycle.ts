@@ -14,9 +14,7 @@ const PERIO_AUTH = {
 	allowClinicTokenWithoutStaff: false,
 	allowAdminSecretBypass: true,
 };
-const PERIO_WRITE_PERMISSION = {
-	anyOf: ["clinical.write", "patients.write"],
-} as const;
+const PERIO_WRITE_PERMISSION = "clinical.write" as const;
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,6 +67,7 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 						eq(periodontogramSnapshots.organizationId, orgId),
 					),
 				)
+				.for("update")
 				.limit(1);
 			if (!snapshot) {
 				return reply.code(404).send({
@@ -79,7 +78,7 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 			if (snapshot.status === "closed") {
 				return reply.code(409).send({
 					error: "SnapshotAlreadyClosed",
-					message: "Snapshot is already closed",
+					message: "Осмотр уже закрыт",
 				});
 			}
 
@@ -112,9 +111,17 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 					and(
 						eq(periodontogramSnapshots.id, id),
 						eq(periodontogramSnapshots.organizationId, orgId),
+						eq(periodontogramSnapshots.status, "draft"),
 					),
 				)
 				.returning();
+
+			if (!closed) {
+				return reply.code(409).send({
+					error: "SnapshotAlreadyClosed",
+					message: "Осмотр уже закрыт",
+				});
+			}
 
 			return reply.send({
 				success: true,
@@ -155,6 +162,7 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 						eq(periodontogramSnapshots.organizationId, orgId),
 					),
 				)
+				.for("update")
 				.limit(1);
 			if (!snapshot) {
 				return reply.code(404).send({
@@ -165,18 +173,27 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 			if (snapshot.status !== "draft") {
 				return reply.code(409).send({
 					error: "CannotDiscardClosedSnapshot",
-					message: "Only draft snapshots can be discarded",
+					message: "Удалить можно только черновик осмотра",
 				});
 			}
 
-			await tx
+			const deletedRows = await tx
 				.delete(periodontogramSnapshots)
 				.where(
 					and(
 						eq(periodontogramSnapshots.id, id),
 						eq(periodontogramSnapshots.organizationId, orgId),
+						eq(periodontogramSnapshots.status, "draft"),
 					),
-				);
+				)
+				.returning({ id: periodontogramSnapshots.id });
+
+			if (deletedRows.length === 0) {
+				return reply.code(409).send({
+					error: "CannotDiscardClosedSnapshot",
+					message: "Удалить можно только черновик осмотра",
+				});
+			}
 
 			return reply.code(204).send();
 		},

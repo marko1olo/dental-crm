@@ -2,16 +2,17 @@
  * apps/api/src/routes/migrationRoutes/expressImportRoutes.ts
  *
  * Express data import routes with Two-Phase Confirmation Guard (Preview vs Commit).
- * Mandate 8d: Strict tenant isolation by organizationId.
+ * Strict tenant isolation by organizationId and transactional idempotency_keys.
  */
 
-import { randomUUID } from "node:crypto";
-import { kopecksToRubles, parseKopecks } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { kopecksToRubles, safeParseKopecks } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { auditEvents, patients, serviceCatalogItems } from "../../db/schema.js";
+import { idempotencyKeys } from "../../db/schema/idempotency.js";
 import { parseDelimited } from "../../migration/parsers/delimited.js";
 import {
 	extractIdempotencyKey,
@@ -23,25 +24,43 @@ const MIGRATION_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const MAX_EXPRESS_IMPORT_ROWS = 5_000;
+const MAX_EXPRESS_IMPORT_RAW_TEXT_CHARS = 2_000_000;
+
 export const expressImportBodySchema = z
 	.object({
 		phase: z.enum(["preview", "commit"]).optional(),
 		confirm: z.boolean().optional(),
 		dryRun: z.boolean().optional(),
 		entityKind: z.enum(["patients", "price_list"]).optional(),
-		sourceName: z.string().optional(),
-		rawText: z.string().optional(),
-		rows: z.array(z.record(z.string(), z.unknown())).optional(),
+		sourceName: z.string().max(240).optional(),
+		rawText: z.string().max(MAX_EXPRESS_IMPORT_RAW_TEXT_CHARS).optional(),
+		rows: z.array(z.record(z.string(), z.unknown())).max(MAX_EXPRESS_IMPORT_ROWS).optional(),
 	})
 	.strict();
 
 export type ExpressImportBody = z.infer<typeof expressImportBodySchema>;
 
+function normalizePatientPhone(raw: string | null | undefined): string {
+	return (raw ?? "").replace(/\D/g, "");
+}
+
+function normalizeBirthDate(raw: string | null | undefined): string {
+	return (raw ?? "").trim();
+}
+
+function buildNameBirthKey(fullName: string, birthDate: string): string | null {
+	const normName = fullName.trim().toLowerCase();
+	const normBirth = normalizeBirthDate(birthDate);
+	if (!normName || !normBirth) return null;
+	return `${normName}|${normBirth}`;
+}
+
 export async function registerExpressImportRoutes(app: FastifyInstance) {
 	/**
 	 * Экспресс-импорт данных с 2-фазным барьером подтверждения (Two-Phase Guard):
 	 * Phase 1: preview / dry_run — анализ колонок (ФИО, Телефон, Баланс), детекция дублей, превью строк.
-	 * Phase 2: commit — транзакционная запись в PostgreSQL 18 с изоляцией по organizationId.
+	 * Phase 2: commit — транзакционная запись в PostgreSQL 18 с idempotency_keys и изоляцией по organizationId.
 	 */
 	defineStreamRoute(app, {
 		method: "POST",
@@ -99,6 +118,12 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 							headers = firstCandidate.map((h, idx) => h.trim() || `col_${idx}`);
 							dataRows = delimited.rows.slice(1);
 						}
+					}
+					if (dataRows.length > MAX_EXPRESS_IMPORT_ROWS) {
+						return reply.code(400).send({
+							error: "MigrationValidationError",
+							message: `Экспресс-импорт принимает не более ${MAX_EXPRESS_IMPORT_ROWS} строк за раз. Для больших файлов используйте потоковую загрузку.`,
+						});
 					}
 					for (const parts of dataRows) {
 						const row: Record<string, string> = {};
@@ -173,26 +198,27 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 				}
 			}
 
+			const nameKey = detectedColumns.find((c) => c.field === "fullName")?.key ?? "";
+			const phoneKey = detectedColumns.find((c) => c.field === "phone")?.key ?? "";
+			const birthKey = detectedColumns.find((c) => c.field === "birthDate")?.key ?? "";
+
 			const seenPhones = new Set<string>();
-			const seenNames = new Set<string>();
+			const seenNameBirthKeys = new Set<string>();
 			let duplicatesCount = 0;
 			for (const r of rawRows) {
-				const nameVal = String(
-					r[detectedColumns.find((c) => c.field === "fullName")?.key || ""] ||
-						"",
-				)
-					.trim()
-					.toLowerCase();
-				const phoneVal = String(
-					r[detectedColumns.find((c) => c.field === "phone")?.key || ""] || "",
-				).replace(/\D/g, "");
-				if (phoneVal && seenPhones.has(phoneVal)) {
-					duplicatesCount++;
-				} else if (nameVal && seenNames.has(nameVal)) {
+				const nameVal = String(r[nameKey] ?? "").trim();
+				const phoneVal = normalizePatientPhone(String(r[phoneKey] ?? ""));
+				const birthVal = normalizeBirthDate(String(r[birthKey] ?? ""));
+				const nameBirthKey = buildNameBirthKey(nameVal, birthVal);
+
+				if (
+					(phoneVal && seenPhones.has(phoneVal)) ||
+					(nameBirthKey && seenNameBirthKeys.has(nameBirthKey))
+				) {
 					duplicatesCount++;
 				} else {
 					if (phoneVal) seenPhones.add(phoneVal);
-					if (nameVal) seenNames.add(nameVal);
+					if (nameBirthKey) seenNameBirthKeys.add(nameBirthKey);
 				}
 			}
 
@@ -211,88 +237,146 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 			}
 
 			const idempotencyKey = extractIdempotencyKey(request);
-			if (phase === "commit") {
-				if (!idempotencyKey || !isValidUuid(idempotencyKey)) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message:
-							"Для фазы фиксации импорта (commit) обязателен валидный заголовок Idempotency-Key (UUID/UUIDv7).",
-					});
+			if (!idempotencyKey || !isValidUuid(idempotencyKey)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message:
+						"Для фазы фиксации импорта (commit) обязателен валидный заголовок Idempotency-Key (UUID/UUIDv7).",
+				});
+			}
+			reply.header("Idempotency-Key", idempotencyKey);
+			const managedByPlugin = Boolean(request._idempotencyContext?.useDatabase);
+			const payloadHash = createHash("sha256")
+				.update(JSON.stringify(body))
+				.digest("hex");
+
+			const outcome = await runWriteTx(async (tx) => {
+				if (!managedByPlugin) {
+					const insertedKeys = await tx
+						.insert(idempotencyKeys)
+						.values({
+							clinicId: organizationId,
+							key: idempotencyKey,
+							status: "in_flight",
+							payloadHash,
+						})
+						.onConflictDoNothing({
+							target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+						})
+						.returning({ key: idempotencyKeys.key });
+
+					if (insertedKeys.length === 0) {
+						const [existingKey] = await tx
+							.select()
+							.from(idempotencyKeys)
+							.where(
+								and(
+									eq(idempotencyKeys.clinicId, organizationId),
+									eq(idempotencyKeys.key, idempotencyKey),
+								),
+							)
+							.for("update")
+							.limit(1);
+
+						if (existingKey && existingKey.status === "completed" && existingKey.responseBody) {
+							if (existingKey.payloadHash && existingKey.payloadHash !== payloadHash) {
+								return { kind: "conflict" as const };
+							}
+							return {
+								kind: "replay" as const,
+								statusCode: existingKey.responseCode,
+								body: existingKey.responseBody,
+							};
+						}
+						if (existingKey && existingKey.status === "in_flight") {
+							return { kind: "in_flight" as const };
+						}
+						if (!existingKey) {
+							await tx.insert(idempotencyKeys).values({
+								clinicId: organizationId,
+								key: idempotencyKey,
+								status: "in_flight",
+								payloadHash,
+							});
+						}
+					}
 				}
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
 
-			let importedRows = 0;
-			let skippedDuplicatesCount = 0;
-			if (entityKind === "patients") {
-				const nameCol = detectedColumns.find((c) => c.field === "fullName")?.key;
-				const phoneCol = detectedColumns.find((c) => c.field === "phone")?.key;
-				const birthCol = detectedColumns.find(
-					(c) => c.field === "birthDate",
-				)?.key;
-				const balanceCol = detectedColumns.find(
-					(c) => c.field === "balanceRub",
-				)?.key;
+				let importedRows = 0;
+				let skippedDuplicatesCount = 0;
+				const rowWarnings: Array<{ rowIndex: number; field: string; rawValue: string; message: string }> = [];
 
-				const batchAuditId = randomUUID();
-				await runWriteTx(async (tx) => {
+				if (entityKind === "patients") {
+					const nameCol = detectedColumns.find((c) => c.field === "fullName")?.key;
+					const phoneCol = detectedColumns.find((c) => c.field === "phone")?.key;
+					const birthCol = detectedColumns.find((c) => c.field === "birthDate")?.key;
+					const balanceCol = detectedColumns.find((c) => c.field === "balanceRub")?.key;
+
+					const batchAuditId = randomUUID();
 					const existingPatients = await tx
-						.select({ fullName: patients.fullName, phone: patients.phone })
+						.select({
+							fullName: patients.fullName,
+							phone: patients.phone,
+							birthDate: patients.birthDate,
+						})
 						.from(patients)
 						.where(eq(patients.organizationId, organizationId));
 
 					const knownPhones = new Set(
 						existingPatients
-							.map((p) => (p.phone ?? "").replace(/\D/g, ""))
+							.map((p) => normalizePatientPhone(p.phone))
 							.filter(Boolean),
 					);
-					const knownNames = new Set(
-						existingPatients.map((p) => p.fullName.trim().toLowerCase()),
+					const knownNameBirthKeys = new Set(
+						existingPatients
+							.map((p) => buildNameBirthKey(p.fullName, p.birthDate ?? ""))
+							.filter((key): key is string => key !== null),
 					);
 
 					const patientRowsToInsert: Array<
 						typeof patients.$inferInsert & { id: string }
 					> = [];
-					for (const r of rawRows) {
+					for (let idx = 0; idx < rawRows.length; idx++) {
+						const r = rawRows[idx] ?? {};
 						const fullName =
 							(nameCol ? String(r[nameCol] ?? "") : "").trim() ||
 							"Пациент из импорта";
 						const phone = phoneCol ? String(r[phoneCol] ?? "").trim() : null;
-						const normPhone = phone ? phone.replace(/\D/g, "") : "";
-						const normName = fullName.toLowerCase();
+						const normPhone = normalizePatientPhone(phone);
+						const birthDate = birthCol ? String(r[birthCol] ?? "").trim() : "";
+						const nameBirthKey = buildNameBirthKey(fullName, birthDate);
 
 						if (
 							(normPhone && knownPhones.has(normPhone)) ||
-							(normName && knownNames.has(normName))
+							(nameBirthKey && knownNameBirthKeys.has(nameBirthKey))
 						) {
 							skippedDuplicatesCount++;
 							continue;
 						}
-						if (normPhone) knownPhones.add(normPhone);
-						if (normName) knownNames.add(normName);
 
-						const birthDate = birthCol
-							? String(r[birthCol] ?? "").trim()
-							: null;
-						const rawBal = balanceCol
-							? String(r[balanceCol] ?? "").trim()
-							: "";
-						let balanceRub = 0;
+						const rawBal = balanceCol ? String(r[balanceCol] ?? "").trim() : "";
+						let balanceRub: number | null = null;
 						if (rawBal) {
-							try {
-								balanceRub = kopecksToRubles(parseKopecks(rawBal));
-							} catch (err) {
+							const parsedKop = safeParseKopecks(rawBal);
+							if (parsedKop === null) {
 								request.log.warn(
-									{ err, rawBal, fullName },
-									"expressImport failed to parse patient balance, defaulting to 0",
+									{ rawBal, fullName, rowIndex: idx + 1 },
+									"expressImport failed to parse patient balance",
 								);
-								balanceRub = 0;
+								rowWarnings.push({
+									rowIndex: idx + 1,
+									field: "balanceRub",
+									rawValue: rawBal,
+									message: `Не удалось распознать баланс «${rawBal}» — строка не перенесена.`,
+								});
+								continue;
 							}
+							balanceRub = kopecksToRubles(parsedKop);
 						}
+						if (normPhone) knownPhones.add(normPhone);
+						if (nameBirthKey) knownNameBirthKeys.add(nameBirthKey);
 						const notes =
-							balanceRub !== 0
+							balanceRub !== null && balanceRub !== 0
 								? `Баланс при переносе: ${balanceRub} руб.`
 								: null;
 
@@ -332,18 +416,14 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 						entityType: "import_batch",
 						entityId: batchAuditId,
 						action: "express_import_committed",
-						reason: `Экспресс-импорт пациентов «${sourceName}»: перенесено ${importedRows}, пропущено дублей ${skippedDuplicatesCount}.`,
+						reason: `Экспресс-импорт пациентов «${sourceName}»: перенесено ${importedRows}, пропущено дублей ${skippedDuplicatesCount}, ошибок строк ${rowWarnings.length}.`,
 					});
-				});
-			} else if (entityKind === "price_list") {
-				const codeCol = detectedColumns.find((c) => c.field === "code")?.key;
-				const titleCol = detectedColumns.find((c) => c.field === "title")?.key;
-				const priceCol = detectedColumns.find(
-					(c) => c.field === "priceRub",
-				)?.key;
+				} else if (entityKind === "price_list") {
+					const codeCol = detectedColumns.find((c) => c.field === "code")?.key;
+					const titleCol = detectedColumns.find((c) => c.field === "title")?.key;
+					const priceCol = detectedColumns.find((c) => c.field === "priceRub")?.key;
 
-				const batchAuditId = randomUUID();
-				await runWriteTx(async (tx) => {
+					const batchAuditId = randomUUID();
 					const existingItems = await tx
 						.select({
 							code: serviceCatalogItems.code,
@@ -377,22 +457,37 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 							skippedDuplicatesCount++;
 							continue;
 						}
-						knownCodes.add(normCode);
-						knownTitles.add(normTitle);
 
 						const rawPrice = priceCol ? String(r[priceCol] ?? "").trim() : "";
 						let priceKopNum = 0;
 						if (rawPrice) {
-							try {
-								priceKopNum = Math.max(0, parseKopecks(rawPrice));
-							} catch (err) {
+							const parsedKop = safeParseKopecks(rawPrice);
+							if (parsedKop === null) {
 								request.log.warn(
-									{ err, rawPrice, rowIndex: idx },
-									"expressImport failed to parse service price, defaulting to 0",
+									{ rawPrice, rowIndex: idx + 1 },
+									"expressImport failed to parse service price",
 								);
-								priceKopNum = 0;
+								rowWarnings.push({
+									rowIndex: idx + 1,
+									field: "priceRub",
+									rawValue: rawPrice,
+									message: `Не удалось распознать цену «${rawPrice}» — строка не перенесена.`,
+								});
+								continue;
 							}
+							if (parsedKop < 0) {
+								rowWarnings.push({
+									rowIndex: idx + 1,
+									field: "priceRub",
+									rawValue: rawPrice,
+									message: `Отрицательная цена «${rawPrice}» — строка не перенесена.`,
+								});
+								continue;
+							}
+							priceKopNum = parsedKop;
 						}
+						knownCodes.add(normCode);
+						knownTitles.add(normTitle);
 
 						catalogRowsToInsert.push({
 							organizationId,
@@ -421,22 +516,62 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 						entityType: "import_batch",
 						entityId: batchAuditId,
 						action: "express_pricelist_import_committed",
-						reason: `Экспресс-импорт прейскуранта «${sourceName}»: перенесено ${importedRows}, пропущено дублей ${skippedDuplicatesCount}.`,
+						reason: `Экспресс-импорт прейскуранта «${sourceName}»: перенесено ${importedRows}, пропущено дублей ${skippedDuplicatesCount}, ошибок строк ${rowWarnings.length}.`,
 					});
+				}
+
+				const responsePayload: Record<string, unknown> = {
+					success: true,
+					phase: "commit",
+					sourceName,
+					entityKind,
+					totalRows: rawRows.length,
+					importedRows,
+					duplicatesCount: Math.max(duplicatesCount, skippedDuplicatesCount),
+					skippedDuplicatesCount,
+					warnings: rowWarnings,
+					message:
+						rowWarnings.length > 0
+							? `Импорт завершён: перенесли ${importedRows} записей, пропущено строк с ошибками: ${rowWarnings.length}.`
+							: `Импорт завершён: перенесли ${importedRows} записей.`,
+				};
+
+				await tx
+					.update(idempotencyKeys)
+					.set({
+						status: "completed",
+						payloadHash,
+						responseCode: 200,
+						responseBody: responsePayload,
+					})
+					.where(
+						and(
+							eq(idempotencyKeys.clinicId, organizationId),
+							eq(idempotencyKeys.key, idempotencyKey),
+						),
+					);
+
+				return { kind: "committed" as const, body: responsePayload };
+			});
+
+			if (outcome.kind === "conflict") {
+				return reply.code(409).send({
+					error: "IdempotencyPayloadMismatch",
+					message: "Ключ Idempotency-Key уже использован с другими данными импорта.",
 				});
 			}
-
-			return {
-				success: true,
-				phase: "commit",
-				sourceName,
-				entityKind,
-				totalRows: rawRows.length,
-				importedRows,
-				duplicatesCount: Math.max(duplicatesCount, skippedDuplicatesCount),
-				skippedDuplicatesCount,
-				message: `Импорт завершён: перенесли ${importedRows} записей.`,
-			};
+			if (outcome.kind === "in_flight") {
+				reply.header("Retry-After", "1");
+				return reply.code(409).send({
+					error: "IdempotencyInFlight",
+					message: "Запрос с таким ключом Idempotency-Key ещё выполняется. Повторите попытку через секунду.",
+				});
+			}
+			if (outcome.kind === "replay") {
+				reply.header("idempotency-replayed", "true");
+				return reply.code(outcome.statusCode).send(outcome.body);
+			}
+			return outcome.body;
 		},
 	});
 }

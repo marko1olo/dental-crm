@@ -27,6 +27,8 @@ import { looksLikeZipContainer, parseOds, parseXlsx } from "./spreadsheet.js";
 import { parseJsonSource, parseXmlSource } from "./structured.js";
 
 const logger = createApiLogger("migrationParsersIndex");
+const MAX_IN_MEMORY_ARCHIVE_ENTRY_BYTES = 16 * 1024 * 1024;
+const MAX_IN_MEMORY_ARCHIVE_TOTAL_BYTES = 32 * 1024 * 1024;
 
 /**
  * Единая точка входа разбора источника.
@@ -409,35 +411,54 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 			if (format.id === "zip_archive" && !isOds) {
 				const currentDepth = input.archiveDepth ?? 0;
 				const archiveTables: ParsedTable[] = [];
-				await streamZipArchiveEntries(buffer, async (entry) => {
-					const head = await entry.readHead(4096);
-					const innerFormat = identifyFormat(head, entry.baseName);
-					if (
-						!innerFormat.readable ||
-						innerFormat.id === "dbf_memo" ||
-						(isArchiveFormatId(innerFormat.id) && currentDepth + 1 >= 3)
-					) {
-						warnings.push(
-							`Файл «${entry.entryName}» в архиве пропущен (${innerFormat.title}).`,
-						);
-						return;
-					}
-					const entryStream = await entry.openStream();
-					const chunks: Buffer[] = [];
-					let total = 0;
-					for await (const chunk of entryStream) {
-						const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-						total += buf.byteLength;
-						chunks.push(buf);
-					}
-					const innerParsed = await parseSource({
-						sourceName: entry.entryName,
-						content: Buffer.concat(chunks, total),
-						archiveDepth: currentDepth + 1,
-					});
-					warnings.push(...innerParsed.warnings);
-					archiveTables.push(...innerParsed.tables);
-				});
+				let totalExtractedBytes = 0;
+				await streamZipArchiveEntries(
+					buffer,
+					async (entry) => {
+						const head = await entry.readHead(4096);
+						const innerFormat = identifyFormat(head, entry.baseName);
+						if (
+							!innerFormat.readable ||
+							innerFormat.id === "dbf_memo" ||
+							(isArchiveFormatId(innerFormat.id) && currentDepth + 1 >= 3)
+						) {
+							warnings.push(
+								`Файл «${entry.entryName}» в архиве пропущен (${innerFormat.title}).`,
+							);
+							return;
+						}
+						const entryStream = await entry.openStream();
+						const chunks: Buffer[] = [];
+						let entryBytes = 0;
+						for await (const chunk of entryStream) {
+							const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+							entryBytes += buf.byteLength;
+							totalExtractedBytes += buf.byteLength;
+							if (entryBytes > MAX_IN_MEMORY_ARCHIVE_ENTRY_BYTES) {
+								throw new Error(
+									`Файл «${entry.entryName}» превышает предел разбора в памяти (16 МБ). Загрузите архив через потоковый импорт.`,
+								);
+							}
+							if (totalExtractedBytes > MAX_IN_MEMORY_ARCHIVE_TOTAL_BYTES) {
+								throw new Error(
+									"Суммарный размер распакованных файлов в памяти превышает предел (32 МБ). Загрузите архив через потоковый импорт.",
+								);
+							}
+							chunks.push(buf);
+						}
+						const innerParsed = await parseSource({
+							sourceName: entry.entryName,
+							content: Buffer.concat(chunks, entryBytes),
+							archiveDepth: currentDepth + 1,
+						});
+						warnings.push(...innerParsed.warnings);
+						archiveTables.push(...innerParsed.tables);
+					},
+					{
+						maxEntryBytes: MAX_IN_MEMORY_ARCHIVE_ENTRY_BYTES,
+						maxTotalBytes: MAX_IN_MEMORY_ARCHIVE_TOTAL_BYTES,
+					},
+				);
 
 				return {
 					sourceKind: "api",

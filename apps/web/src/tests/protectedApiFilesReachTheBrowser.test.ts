@@ -23,7 +23,7 @@ before(() => {
 
 const PUBLISHED_ATTACHMENT_URLS = [
 	"/api/attachments/00000000-0000-4000-8000-000000000001/download",
-	"/api/migration/00000000-0000-4000-8000-000000000001/reconciliation.csv",
+	"/api/migration/runs/00000000-0000-4000-8000-000000000001/reconciliation.csv",
 	"/api/patients/00000000-0000-4000-8000-000000000001/photo",
 ] as const;
 

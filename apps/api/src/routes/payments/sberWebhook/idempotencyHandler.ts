@@ -32,7 +32,10 @@ import {
 } from "@dental/shared";
 import type { SberPosOperationType, SberPosTransactionResponse } from "@dental/shared";
 import { initiateSberPosPaymentSchema, executeSberPosTransactionSchema } from "./types.js";
-import { reconcileInvoiceBalanceInDb } from "./paymentStateTransition.js";
+import {
+	reconcileInvoiceBalanceInDb,
+	resolveSberFiscalMetaInTx,
+} from "./paymentStateTransition.js";
 
 const sberPosOrderIdParamSchema = z
 	.object({
@@ -58,6 +61,7 @@ const voidSberPosBodySchema = z
 export interface SberPosRouteTxContext {
 	readonly organizationId: string;
 	readonly tx: TenantDb;
+	readonly userId?: string | null | undefined;
 }
 
 function parseSberPosOperation(value: unknown): SberPosOperationType {
@@ -405,16 +409,21 @@ export const voidSberPosHandler = async (
 					sourceTag: `sberpos:${lockedTx.orderId}:void`,
 				});
 
+				const fiscalMeta = await resolveSberFiscalMetaInTx(tx, orgId, {
+					patientId: lockedTx.patientId,
+					visitId: lockedTx.visitId,
+					operatorUserId: txCtx?.userId ?? null,
+				});
 				const returnFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: lockedTx.patientId,
 					visitId: lockedTx.visitId || undefined,
 					documentId: lockedTx.documentId || undefined,
 					invoiceId: lockedTx.invoiceId || undefined,
 					clientMutationId: `sberpos:${lockedTx.orderId}:return`,
-					customerContact: "cardholder@clinic.ru",
-					cashierFullName: "Кассир-администратор",
+					customerContact: fiscalMeta.customerContact,
+					cashierFullName: fiscalMeta.cashierFullName,
 					operationType: "income_return",
-					taxationSystem: "usn_income",
+					taxationSystem: fiscalMeta.taxationSystem,
 					electronicCardKopecks: refundKopecks,
 					totalKopecks: refundKopecks,
 					items: [
@@ -425,7 +434,7 @@ export const voidSberPosHandler = async (
 							amountKopecks: refundKopecks,
 							subject: "service",
 							method: "full_payment",
-							vatRate: "vat_none",
+							vatRate: fiscalMeta.vatRate,
 							measure: "piece",
 						},
 					],
@@ -456,7 +465,7 @@ export const voidSberPosHandler = async (
 			success: true,
 			status: "REVERSED",
 			orderId: lockedTx.orderId,
-			message: "Операция успешно отменена на терминале.",
+			message: "Операция отменена на терминале.",
 		});
 	};
 	return txCtx ? run(txCtx.tx) : withTenantWriteCtx(orgId, run);
@@ -587,7 +596,26 @@ export const sberPosTransactionHandler = async (
 			});
 		}
 
-		const patientId = input.patientId || existingTx?.patientId;
+		if (existingTx && input.patientId && input.patientId !== existingTx.patientId) {
+			return reply.code(400).send({
+				error: "PatientMismatch",
+				message: "Пациент в запросе не совпадает с пациентом зарегистрированной транзакции терминала.",
+			});
+		}
+
+		if (
+			existingTx &&
+			status === "SETTLED" &&
+			existingTx.amountKopecks > 0n &&
+			BigInt(input.amountKopecks) !== existingTx.amountKopecks
+		) {
+			return reply.code(400).send({
+				error: "AmountMismatch",
+				message: "Сумма подтверждения не совпадает с суммой зарегистрированной транзакции терминала.",
+			});
+		}
+
+		const patientId = existingTx?.patientId || input.patientId;
 		if (!patientId) {
 			return reply.code(400).send({
 				error: "PatientRequired",
@@ -600,7 +628,6 @@ export const sberPosTransactionHandler = async (
 				.update(sberbankTransactions)
 				.set({
 					status,
-					amountKopecks: input.amountKopecks ? BigInt(input.amountKopecks) : existingTx.amountKopecks,
 					updatedAt: new Date(),
 				})
 				.where(
@@ -674,10 +701,11 @@ export const sberPosTransactionHandler = async (
 					.returning();
 
 				if (insertedPayment) {
+					const settledAmountKop = Number(insertedPayment.amountKopecks);
 					await applyAcquiringCashboxLedgerInTx(tx, {
 						organizationId: orgId,
 						direction: "income",
-						amountKopecks: input.amountKopecks,
+						amountKopecks: settledAmountKop,
 						paymentMethod: "card",
 						patientId,
 						paymentId: insertedPayment.id,
@@ -685,6 +713,57 @@ export const sberPosTransactionHandler = async (
 						reasonText: `Оплата через Sberbank POS терминал (${orderId})`,
 						sourceTag: clientMutationId,
 					});
+
+					const incomeFiscalMeta = await resolveSberFiscalMetaInTx(tx, orgId, {
+						patientId,
+						visitId: input.visitId || existingTx?.visitId || null,
+						operatorUserId: txCtx?.userId ?? null,
+					});
+					const incomeFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
+						patientId,
+						visitId: input.visitId || existingTx?.visitId || undefined,
+						documentId: resolvedDocumentId || undefined,
+						invoiceId: effectiveInvoiceId || undefined,
+						clientMutationId,
+						customerContact: incomeFiscalMeta.customerContact,
+						cashierFullName: incomeFiscalMeta.cashierFullName,
+						operationType: "income",
+						taxationSystem: incomeFiscalMeta.taxationSystem,
+						electronicCardKopecks: settledAmountKop,
+						totalKopecks: settledAmountKop,
+						items: [
+							{
+								name: `Медицинские стоматологические услуги (терминал ${orderId})`,
+								priceKopecks: settledAmountKop,
+								quantity: 1,
+								amountKopecks: settledAmountKop,
+								subject: "service",
+								method: "full_payment",
+								vatRate: incomeFiscalMeta.vatRate,
+								measure: "piece",
+							},
+						],
+					});
+					await tx
+						.insert(fiscalReceiptQueue)
+						.values({
+							organizationId: orgId,
+							paymentId: insertedPayment.id,
+							visitId: input.visitId || existingTx?.visitId || null,
+							clientMutationId,
+							receiptType: "income",
+							status: "pending_print",
+							payloadJson: {
+								...incomeFfdPayload,
+								clientMutationId,
+								orderId,
+								invoiceId: effectiveInvoiceId,
+							},
+							retryCount: 0,
+						})
+						.onConflictDoNothing({
+							target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+						});
 				}
 
 				if (effectiveInvoiceId && isValidUuid(effectiveInvoiceId)) {
@@ -743,16 +822,21 @@ export const sberPosTransactionHandler = async (
 							sourceTag: `sberpos:${orderId}:refund`,
 						});
 
+						const refundFiscalMeta = await resolveSberFiscalMetaInTx(tx, orgId, {
+							patientId,
+							visitId: input.visitId || existingTx?.visitId || null,
+							operatorUserId: txCtx?.userId ?? null,
+						});
 						const returnFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 							patientId,
 							visitId: input.visitId || existingTx?.visitId || undefined,
 							documentId: existingTx?.documentId || undefined,
 							invoiceId: input.invoiceId || existingTx?.invoiceId || undefined,
 							clientMutationId: `sberpos:${orderId}:return`,
-							customerContact: "cardholder@clinic.ru",
-							cashierFullName: "Кассир-администратор",
+							customerContact: refundFiscalMeta.customerContact,
+							cashierFullName: refundFiscalMeta.cashierFullName,
 							operationType: "income_return",
-							taxationSystem: "usn_income",
+							taxationSystem: refundFiscalMeta.taxationSystem,
 							electronicCardKopecks: refundKopecks,
 							totalKopecks: refundKopecks,
 							items: [
@@ -763,7 +847,7 @@ export const sberPosTransactionHandler = async (
 									amountKopecks: refundKopecks,
 									subject: "service",
 									method: "full_payment",
-									vatRate: "vat_none",
+									vatRate: refundFiscalMeta.vatRate,
 									measure: "piece",
 								},
 							],

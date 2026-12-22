@@ -5,7 +5,6 @@ import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { migrationReconciliations } from "../../db/schema.js";
 import { listQuarantine } from "../../migration/engine.js";
-import { reconciliationReportCsv } from "../../migration/reconcile.js";
 import { countStagingByStatus, findRun } from "../../migration/runStore.js";
 import { migrationWorkerStatus } from "../../migration/worker.js";
 import { fail, failIfInvalidRunId, runStatusPayload } from "./types.js";
@@ -129,81 +128,6 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 				run: runStatusPayload(run),
 				quarantinePreview,
 			};
-		},
-	});
-
-	/** Акт сверки в CSV с BOM: без него русский Excel показывает вопросительные знаки. */
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/migration/:runId/reconciliation.csv",
-		permission: "settings.read",
-		authOptions: MIGRATION_AUTH_OPTIONS,
-		paramsSchema: runIdParamsSchema,
-		handler: async ({ tx, organizationId, params, reply }) => {
-			if (!organizationId) {
-				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
-			}
-			const invalidId = failIfInvalidRunId(reply, params.runId);
-			if (invalidId) return invalidId;
-
-			const run = await findRun(params.runId, organizationId, tx);
-			if (!run) {
-				return fail(
-					reply,
-					404,
-					"RunNotFound",
-					"Прогон переноса не найден в этой организации.",
-				);
-			}
-
-			const [reconciliation] = await tx
-				.select()
-				.from(migrationReconciliations)
-				.where(
-					and(
-						eq(migrationReconciliations.runId, run.id),
-						eq(migrationReconciliations.organizationId, organizationId),
-					),
-				)
-				.orderBy(desc(migrationReconciliations.generatedAt))
-				.limit(1);
-
-			if (!reconciliation) {
-				return fail(
-					reply,
-					409,
-					"ReconciliationNotReady",
-					"Сверка ещё не сформирована.",
-					{ status: run.status },
-				);
-			}
-
-			const csv = reconciliationReportCsv({
-				runId: run.id,
-				generatedAt: reconciliation.generatedAt.toISOString(),
-				balanced: reconciliation.balanced,
-				checks: reconciliation.checksJson,
-				entityBreakdown: reconciliation.entityBreakdownJson,
-				sourceMoneyTotalRub:
-					reconciliation.sourceMoneyTotalKopecks != null
-						? kopecksToRubles(reconciliation.sourceMoneyTotalKopecks)
-						: null,
-				loadedMoneyTotalRub:
-					reconciliation.loadedMoneyTotalKopecks != null
-						? kopecksToRubles(reconciliation.loadedMoneyTotalKopecks)
-						: null,
-				quarantinedMoneyTotalRub:
-					reconciliation.quarantinedMoneyTotalKopecks != null
-						? kopecksToRubles(reconciliation.quarantinedMoneyTotalKopecks)
-						: null,
-			});
-
-			reply.header("Content-Type", "text/csv; charset=utf-8");
-			reply.header(
-				"Content-Disposition",
-				`attachment; filename="reconciliation-${run.id.slice(0, 8)}.csv"`,
-			);
-			return reply.send(`\uFEFF${csv}`);
 		},
 	});
 

@@ -513,7 +513,7 @@ try {
 	);
 
 	const csvResult = await fetch(
-		`${baseUrl}/api/migration/${runId}/reconciliation.csv`,
+		`${baseUrl}/api/migration/runs/${runId}/reconciliation.csv`,
 		{ headers: authHeaders },
 	);
 	/**

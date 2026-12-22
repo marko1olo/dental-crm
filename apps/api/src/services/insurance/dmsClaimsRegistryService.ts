@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
 	type AddDmsRegistryItemsBody,
-	calculateItemDmsSplit,
 	type CreateDmsBillingRegistryBody,
 	type DmsBillingRegistryStatus,
 	formatDateKeyInTimeZone,
@@ -266,6 +265,32 @@ export async function listDmsBillingRegistries(
 	return rows.map(serializeDmsBillingRegistry);
 }
 
+function splitKopecksBigIntByFranchise(
+	grossKop: bigint,
+	franchisePct: number,
+): { patientKop: bigint; insurerKop: bigint } {
+	if (grossKop <= 0n) {
+		return { patientKop: 0n, insurerKop: 0n };
+	}
+	const bps = BigInt(Math.max(0, Math.min(10000, Math.round(franchisePct * 100))));
+	const patientKop = (grossKop * bps + 5_000n) / 10_000n;
+	return { patientKop, insurerKop: grossKop - patientKop };
+}
+
+function assertLetterMatchesPatient(
+	explicitLetter: typeof dmsGuaranteeLetters.$inferSelect | undefined,
+	patientId: string | null | undefined,
+): void {
+	if (!explicitLetter || !patientId) return;
+	if (patientId !== explicitLetter.patientId) {
+		throw new DmsClaimsRegistryError(
+			400,
+			"GuaranteeLetterPatientMismatch",
+			"Гарантийное письмо оформлено на другого пациента и не может быть применено к этой позиции.",
+		);
+	}
+}
+
 export async function getDmsBillingRegistryDetail(
 	tx: TenantDb,
 	orgId: string,
@@ -311,7 +336,7 @@ export async function getDmsBillingRegistryDetail(
 		detail: {
 			registry: serializeDmsBillingRegistry(row),
 			items: itemRows.map(serializeDmsRegistryItem),
-			reconciliation: buildSummaryFromItems(itemRows, Number(row.totalPaidKopecks)),
+			reconciliation: buildSummaryFromItems(itemRows, toSafeKopecksNumber(row.totalPaidKopecks)),
 		},
 	};
 }
@@ -376,9 +401,21 @@ export async function addItemsToDmsBillingRegistry(
 				visitCreatedAt: visits.createdAt,
 			})
 			.from(treatmentItems)
-			.innerJoin(patients, eq(patients.id, treatmentItems.patientId))
-			.leftJoin(serviceCatalogItems, eq(serviceCatalogItems.id, treatmentItems.serviceId))
-			.leftJoin(visits, eq(visits.id, treatmentItems.visitId))
+			.innerJoin(
+				patients,
+				and(eq(patients.id, treatmentItems.patientId), eq(patients.organizationId, orgId)),
+			)
+			.leftJoin(
+				serviceCatalogItems,
+				and(
+					eq(serviceCatalogItems.id, treatmentItems.serviceId),
+					eq(serviceCatalogItems.organizationId, orgId),
+				),
+			)
+			.leftJoin(
+				visits,
+				and(eq(visits.id, treatmentItems.visitId), eq(visits.organizationId, orgId)),
+			)
 			.where(
 				and(
 					eq(treatmentItems.organizationId, orgId),
@@ -396,19 +433,18 @@ export async function addItemsToDmsBillingRegistry(
 		}
 
 		for (const row of rows) {
+			assertLetterMatchesPatient(explicitLetter, row.item.patientId);
 			const qty = Math.max(1, Math.round(Number(row.item.quantity) || 1));
-			const unitKop =
-				Number(row.item.unitPriceKopecks) > 0
-					? Number(row.item.unitPriceKopecks)
-					: Number(row.item.priceKopecks);
-			const grossKop = Math.max(
-				0,
-				unitKop * qty - Number(row.item.discountKopecks),
-			);
+			const unitPriceKop = toBigIntKopecks(row.item.unitPriceKopecks);
+			const unitKopBig =
+				unitPriceKop > 0n ? unitPriceKop : toBigIntKopecks(row.item.priceKopecks);
+			const rawGrossKopBig =
+				unitKopBig * BigInt(qty) - toBigIntKopecks(row.item.discountKopecks);
+			const grossKopBig = rawGrossKopBig > 0n ? rawGrossKopBig : 0n;
 			const franchisePct = explicitLetter
 				? Number(explicitLetter.franchisePct)
 				: 0;
-			const split = calculateItemDmsSplit(grossKop, franchisePct, true);
+			const split = splitKopecksBigIntByFranchise(grossKopBig, franchisePct);
 			const serviceDate = row.visitSignedAt
 				? formatDateKeyInTimeZone(row.visitSignedAt, validTz)
 				: row.visitCreatedAt
@@ -436,12 +472,12 @@ export async function addItemsToDmsBillingRegistry(
 				diagnosisMkb10: extractIcd10(row.visitDiagnosis),
 				toothCode: row.item.toothCode ?? null,
 				quantity: qty,
-				unitPriceKopecks: toBigIntKopecks(unitKop),
-				totalGrossKopecks: toBigIntKopecks(grossKop),
-				patientPaidKopecks: toBigIntKopecks(split.patientKopecks),
-				insurerClaimedKopecks: toBigIntKopecks(split.insurerKopecks),
+				unitPriceKopecks: unitKopBig,
+				totalGrossKopecks: grossKopBig,
+				patientPaidKopecks: split.patientKop,
+				insurerClaimedKopecks: split.insurerKop,
 				meeDeductedKopecks: 0n,
-				insurerAcceptedKopecks: toBigIntKopecks(split.insurerKopecks),
+				insurerAcceptedKopecks: split.insurerKop,
 				status: "included",
 				meeDefectCode: "NONE",
 				meeDefectReason: "",
@@ -458,7 +494,10 @@ export async function addItemsToDmsBillingRegistry(
 				patientAdminProfile: patients.administrativeProfile,
 			})
 			.from(patientInvoices)
-			.innerJoin(patients, eq(patients.id, patientInvoices.patientId))
+			.innerJoin(
+				patients,
+				and(eq(patients.id, patientInvoices.patientId), eq(patients.organizationId, orgId)),
+			)
 			.where(
 				and(
 					eq(patientInvoices.organizationId, orgId),
@@ -490,11 +529,12 @@ export async function addItemsToDmsBillingRegistry(
 		for (const invItem of invItems) {
 			const meta = invMetaById.get(invItem.invoiceId);
 			if (!meta) continue;
-			const grossKop = Number(invItem.totalPriceKopecks);
+			assertLetterMatchesPatient(explicitLetter, meta.invoice.patientId);
+			const grossKopBig = toBigIntKopecks(invItem.totalPriceKopecks);
 			const franchisePct = explicitLetter
 				? Number(explicitLetter.franchisePct)
 				: 0;
-			const split = calculateItemDmsSplit(grossKop, franchisePct, true);
+			const split = splitKopecksBigIntByFranchise(grossKopBig, franchisePct);
 			const serviceDate = meta.invoice.issuedAt
 				? formatDateKeyInTimeZone(meta.invoice.issuedAt, validTz)
 				: formatDateKeyInTimeZone(meta.invoice.createdAt, validTz);
@@ -521,11 +561,11 @@ export async function addItemsToDmsBillingRegistry(
 				toothCode: invItem.toothCode ?? null,
 				quantity: Math.max(1, Math.round(Number(invItem.quantity) || 1)),
 				unitPriceKopecks: invItem.unitPriceKopecks,
-				totalGrossKopecks: toBigIntKopecks(grossKop),
-				patientPaidKopecks: toBigIntKopecks(split.patientKopecks),
-				insurerClaimedKopecks: toBigIntKopecks(split.insurerKopecks),
+				totalGrossKopecks: grossKopBig,
+				patientPaidKopecks: split.patientKop,
+				insurerClaimedKopecks: split.insurerKop,
 				meeDeductedKopecks: 0n,
-				insurerAcceptedKopecks: toBigIntKopecks(split.insurerKopecks),
+				insurerAcceptedKopecks: split.insurerKop,
 				status: "included",
 				meeDefectCode: "NONE",
 				meeDefectReason: "",
@@ -535,6 +575,7 @@ export async function addItemsToDmsBillingRegistry(
 
 	if (input.items && input.items.length > 0) {
 		for (const manual of input.items) {
+			assertLetterMatchesPatient(explicitLetter, manual.patientId);
 			candidates.push({
 				organizationId: orgId,
 				registryId: registry.id,
@@ -726,7 +767,15 @@ export async function reconcileDmsRegistryWithBankStatement(
 	let bankStatementTxId = registry.bankStatementTxId ?? null;
 	let paymentOrderNumber =
 		input.paymentOrderNumber?.trim() || registry.paymentOrderNumber || null;
-	let incomingKop = input.paidAmountKopecks ?? 0;
+	let incomingKopBig =
+		input.paidAmountKopecks !== undefined ? toBigIntKopecks(input.paidAmountKopecks) : 0n;
+	if (incomingKopBig < 0n) {
+		throw new DmsClaimsRegistryError(
+			400,
+			"InvalidBankTxAmount",
+			"Сумма оплаты по реестру ДМС не может быть отрицательной.",
+		);
+	}
 
 	if (input.bankStatementTransactionId) {
 		if (registry.bankStatementTxId === input.bankStatementTransactionId) {
@@ -766,11 +815,19 @@ export async function reconcileDmsRegistryWithBankStatement(
 			);
 		}
 
+		if (bankTx.matchStatus === "matched") {
+			throw new DmsClaimsRegistryError(
+				409,
+				"BankTxAlreadyMatched",
+				"Эта банковская операция уже сопоставлена с другим реестром ДМС или платежом.",
+			);
+		}
+
 		bankStatementId = bankTx.statementId;
 		bankStatementTxId = bankTx.id;
 		paymentOrderNumber = paymentOrderNumber ?? bankTx.documentNumber;
 		if (input.paidAmountKopecks === undefined) {
-			incomingKop = Number(bankTx.amountKopecks);
+			incomingKopBig = toBigIntKopecks(bankTx.amountKopecks);
 		}
 
 		await tx
@@ -796,7 +853,7 @@ export async function reconcileDmsRegistryWithBankStatement(
 		.orderBy(asc(dmsRegistryItems.id))
 		.for("update");
 
-	const newTotalPaidKopBig = registry.totalPaidKopecks + toBigIntKopecks(incomingKop);
+	const newTotalPaidKopBig = toBigIntKopecks(registry.totalPaidKopecks) + incomingKopBig;
 	const newTotalPaidKop = toSafeKopecksNumber(newTotalPaidKopBig);
 	const summary = buildSummaryFromItems(items, newTotalPaidKop);
 	const now = new Date();

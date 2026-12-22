@@ -170,6 +170,10 @@ describe("DMS Guarantee Letters — Postgres 22P02 & Date Safety", () => {
 		assert.equal(json.success, true);
 		assert.equal(json.status, "pending_letter");
 		assert.equal(json.isEmergency, true);
-		assert.equal(json.debitedAmountRub, 3500);
+		assert.equal(json.persisted, false);
+		assert.equal(json.debitedAmountRub, 0);
+		assert.equal(json.debitedAmountKopecks, 0);
+		assert.equal(json.pendingAmountRub, 3500);
+		assert.equal(json.pendingAmountKopecks, 350000);
 	});
 });

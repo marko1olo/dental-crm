@@ -212,18 +212,6 @@ async function _uploadSize(filePath: string): Promise<number> {
 	return info.size;
 }
 
-/** Читает файл целиком. Только для форматов, которые иначе не разобрать. */
-export async function readUploadFully(filePath: string): Promise<Buffer> {
-	const chunks: Buffer[] = [];
-	await pipeline(
-		createReadStream(filePath),
-		async (source: AsyncIterable<Buffer>) => {
-			for await (const chunk of source) chunks.push(chunk);
-		},
-	);
-	return Buffer.concat(chunks);
-}
-
 /** Читает первые N байт — для определения формата и выборки на портрет колонок. */
 export async function readUploadHead(
 	filePath: string,
@@ -280,7 +268,10 @@ export async function cleanupExpiredUploads(
 	try {
 		entries = await readdir(root);
 	} catch (err: unknown) {
-		const code = (err as { code?: string } | null)?.code;
+		const code =
+			err && typeof err === "object" && "code" in err && typeof err.code === "string"
+				? err.code
+				: undefined;
 		if (code && code !== "ENOENT") {
 			logger.warn(
 				{ err: safeLogError(err), root },
@@ -302,7 +293,10 @@ export async function cleanupExpiredUploads(
 				removed += 1;
 			}
 		} catch (err: unknown) {
-			const code = (err as { code?: string } | null)?.code;
+			const code =
+				err && typeof err === "object" && "code" in err && typeof err.code === "string"
+					? err.code
+					: undefined;
 			if (code && code !== "ENOENT") {
 				logger.warn(
 					{ err: safeLogError(err), filePath },

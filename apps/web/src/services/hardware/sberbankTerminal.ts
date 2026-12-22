@@ -394,17 +394,30 @@ export class SberbankTerminalService {
 
 		try {
 			// Register or notify backend of incoming terminal session
-			await this.registerBackendSession({
-				patientId,
-				amountKopecks: cleanAmountKop,
-				orderId,
-				paymentMethodType: operation === "sberpay_qr" ? "sberpay_qr" : "pos_card",
-				...(typeof options?.visitId === "string" ? { visitId: options.visitId } : {}),
-				...(typeof options?.documentId === "string" ? { documentId: options.documentId } : {}),
-				...(typeof options?.invoiceId === "string" ? { invoiceId: options.invoiceId } : {}),
-			}).catch((err) => {
+			try {
+				const sessionResult = await this.registerBackendSession({
+					patientId,
+					amountKopecks: cleanAmountKop,
+					orderId,
+					paymentMethodType: operation === "sberpay_qr" ? "sberpay_qr" : "pos_card",
+					...(typeof options?.visitId === "string" ? { visitId: options.visitId } : {}),
+					...(typeof options?.documentId === "string" ? { documentId: options.documentId } : {}),
+					...(typeof options?.invoiceId === "string" ? { invoiceId: options.invoiceId } : {}),
+				});
+				if (!sessionResult.ok) {
+					logger.warn("[SberbankTerminalService] Backend initiate rejected:", sessionResult);
+					showToast(
+						`Не удалось зарегистрировать оплату на сервере (${sessionResult.status}): ${sessionResult.message}. Терминал продолжит работу, сверьте чек вручную.`,
+						"warning",
+					);
+				}
+			} catch (err: unknown) {
 				logger.warn("[SberbankTerminalService] Backend initiate warning:", err);
-			});
+				showToast(
+					"Нет связи с сервером для регистрации операции терминала. Проверьте чек после оплаты.",
+					"warning",
+				);
+			}
 
 			// 3. State: Card Wait / QR Display / Biometry Scan
 			if (operation === "sberpay_qr") {
@@ -486,7 +499,7 @@ export class SberbankTerminalService {
 		documentId?: string | undefined;
 		invoiceId?: string | undefined;
 		paymentMethodType: "pos_card" | "sberpay_qr";
-	}): Promise<void> {
+	}): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
 		const mutationId = generateUuidV7();
 		const res = await fetch("/api/payments/sberbank/pos/initiate", {
 			method: "POST",
@@ -507,17 +520,27 @@ export class SberbankTerminalService {
 		});
 
 		if (!res.ok) {
-			let err: unknown = null;
+			let errorMessage = `HTTP ${res.status}`;
 			try {
-				err = unwrapApiEnvelope(await res.json());
+				const rawErr: unknown = await res.json();
+				const parsedErr = terminalErrorPayloadSchema.safeParse(unwrapApiEnvelope(rawErr));
+				if (parsedErr.success) {
+					errorMessage = parsedErr.data.message || parsedErr.data.error || errorMessage;
+				}
 			} catch (parseErr) {
 				logger.warn("[SberbankTerminalService] registerBackendSession error JSON parse failed", {
 					status: res.status,
 					error: String(parseErr),
 				});
 			}
-			logger.warn("[SberbankTerminalService] registerBackendSession failed:", err);
+			logger.warn("[SberbankTerminalService] registerBackendSession failed:", {
+				status: res.status,
+				message: errorMessage,
+			});
+			return { ok: false, status: res.status, message: errorMessage };
 		}
+
+		return { ok: true };
 	}
 
 	/**

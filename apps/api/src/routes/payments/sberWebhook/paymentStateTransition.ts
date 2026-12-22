@@ -1,13 +1,15 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { and, asc, eq, or } from "drizzle-orm";
 import { kopecksToRubles } from "@dental/shared";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { resolveSberOrderOrganizationId } from "../../../security/publicTokenResolver.js";
 import {
 	fiscalReceiptQueue,
 	generatedDocuments,
+	organizations,
 	payments,
 	sberbankTransactions,
+	users,
 	visits,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -15,6 +17,10 @@ import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { verifyAndResolveAcquiringWebhook } from "../../sberbankRoutes/acquiringWebhookSecurity.js";
+import {
+	resolveAcquiringFiscalTaxationInTx,
+	resolvePatientFiscalContactInTx,
+} from "../../sberbankRoutes/fiscalTaxation.js";
 import {
 	acquireSberTxAdvisoryLock,
 	findUniqueSberbankTxInTenant,
@@ -25,6 +31,48 @@ import {
 import type { SberPosTransactionStatus } from "./types.js";
 
 export { reconcileInvoiceBalanceInDb };
+
+export async function resolveSberFiscalMetaInTx(
+	tx: TenantDb,
+	orgId: string,
+	params: {
+		readonly patientId: string;
+		readonly visitId?: string | null | undefined;
+		readonly operatorUserId?: string | null | undefined;
+		readonly payloadContact?: string | null | undefined;
+		readonly payloadCashier?: string | null | undefined;
+	},
+) {
+	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId, null);
+	const patientContact = await resolvePatientFiscalContactInTx(tx, orgId, params.patientId);
+	const [orgRow] = await tx
+		.select({ email: organizations.email, signatoryName: organizations.signatoryName })
+		.from(organizations)
+		.where(eq(organizations.id, orgId))
+		.limit(1);
+
+	let operatorName = "";
+	if (params.operatorUserId && isValidUuid(params.operatorUserId)) {
+		const [userRow] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(and(eq(users.organizationId, orgId), eq(users.id, params.operatorUserId)))
+			.limit(1);
+		operatorName = userRow?.fullName?.trim() ?? "";
+	}
+
+	const customerContact =
+		params.payloadContact?.trim() || patientContact || orgRow?.email?.trim() || "";
+	const cashierFullName =
+		params.payloadCashier?.trim() || operatorName || orgRow?.signatoryName?.trim() || "";
+
+	return {
+		customerContact,
+		cashierFullName,
+		taxationSystem: taxation.taxationSystem,
+		vatRate: taxation.vatRate,
+	};
+}
 
 export const webhookHandler = async (request: FastifyRequest, reply: FastifyReply) => {
 	const verified = await verifyAndResolveAcquiringWebhook(
@@ -170,31 +218,30 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 
 			if (nextStatus === "REFUNDED" || nextStatus === "REVERSED") {
 				const refundTargetPayment = lockedPayment;
-				const existingFiscalReceipt =
-					refundTargetPayment?.fiscalReceipt &&
-					typeof refundTargetPayment.fiscalReceipt === "object"
-						? refundTargetPayment.fiscalReceipt
-						: {};
+				if (refundTargetPayment) {
+					const existingFiscalReceipt =
+						refundTargetPayment.fiscalReceipt &&
+						typeof refundTargetPayment.fiscalReceipt === "object"
+							? refundTargetPayment.fiscalReceipt
+							: {};
 
-				await tx
-					.update(payments)
-					.set({
-						status: "refunded",
-						fiscalReceipt: {
-							...existingFiscalReceipt,
-							refundedInPlace: true,
-						},
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(payments.organizationId, lockedTx.organizationId),
-							or(
-								eq(payments.clientMutationId, clientMutationId),
-								eq(payments.clientMutationId, `sberbank:${lockedTx.orderId}`),
+					await tx
+						.update(payments)
+						.set({
+							status: "refunded",
+							fiscalReceipt: {
+								...existingFiscalReceipt,
+								refundedInPlace: true,
+							},
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(payments.organizationId, lockedTx.organizationId),
+								eq(payments.id, refundTargetPayment.id),
 							),
-						),
-					);
+						);
+				}
 
 				await reconcileAcquiringRefundInDb(tx, lockedTx.organizationId, {
 					invoiceId: lockedTx.invoiceId,
@@ -219,18 +266,22 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 						sourceTag: clientMutationId,
 					});
 
+					const fiscalMeta = await resolveSberFiscalMetaInTx(tx, lockedTx.organizationId, {
+						patientId: lockedTx.patientId,
+						visitId: lockedTx.visitId,
+						payloadContact:
+							typeof payload.customerContact === "string" ? payload.customerContact : null,
+					});
 					const refundFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 						patientId: lockedTx.patientId,
 						visitId: lockedTx.visitId || undefined,
 						documentId: lockedTx.documentId || undefined,
 						invoiceId: lockedTx.invoiceId || undefined,
 						clientMutationId: `${clientMutationId}:return`,
-						customerContact:
-							(typeof payload.customerContact === "string" ? payload.customerContact : undefined) ||
-							"cardholder@clinic.ru",
-						cashierFullName: "Кассир-администратор",
+						customerContact: fiscalMeta.customerContact,
+						cashierFullName: fiscalMeta.cashierFullName,
 						operationType: "income_return",
-						taxationSystem: "usn_income",
+						taxationSystem: fiscalMeta.taxationSystem,
 						electronicCardKopecks: refundKopecks,
 						totalKopecks: refundKopecks,
 						items: [
@@ -241,7 +292,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 								amountKopecks: refundKopecks,
 								subject: "service",
 								method: "full_payment",
-								vatRate: "vat_none",
+								vatRate: fiscalMeta.vatRate,
 								measure: "piece",
 							},
 						],
@@ -384,7 +435,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 			const resolvedInvoiceId =
 				lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId) ? lockedTx.invoiceId : null;
 
-			// Insert ledger payment with explicit amountKopecks (Mandate 8bm)
+			// Insert ledger payment with explicit amountKopecks
 			const [newPayment] = await tx
 				.insert(payments)
 				.values({
@@ -456,18 +507,22 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					sourceTag: clientMutationId,
 				});
 
+				const fiscalMeta = await resolveSberFiscalMetaInTx(tx, lockedTx.organizationId, {
+					patientId: lockedTx.patientId,
+					visitId: lockedTx.visitId,
+					payloadContact:
+						typeof payload.customerContact === "string" ? payload.customerContact : null,
+				});
 				const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: lockedTx.patientId,
 					visitId: lockedTx.visitId || undefined,
 					documentId: lockedTx.documentId || undefined,
 					invoiceId: lockedTx.invoiceId || undefined,
 					clientMutationId,
-					customerContact:
-						(typeof payload.customerContact === "string" ? payload.customerContact : undefined) ||
-						"cardholder@clinic.ru",
-					cashierFullName: "Кассир-администратор",
+					customerContact: fiscalMeta.customerContact,
+					cashierFullName: fiscalMeta.cashierFullName,
 					operationType: "income",
-					taxationSystem: "usn_income",
+					taxationSystem: fiscalMeta.taxationSystem,
 					electronicCardKopecks: amountKopNum,
 					totalKopecks: amountKopNum,
 					items: [
@@ -484,7 +539,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 									: undefined) || null,
 							subject: "service",
 							method: "full_payment",
-							vatRate: "vat_none",
+							vatRate: fiscalMeta.vatRate,
 							measure: "piece",
 						},
 					],

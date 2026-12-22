@@ -56,7 +56,7 @@ export function ReconciliationActDownloadButton(props: { runId: string }) {
 					let objectUrl: string | null = null;
 					try {
 						objectUrl = await downloadAuthedApiFile(
-							`/api/migration/${props.runId}/reconciliation.csv`,
+							`/api/migration/runs/${encodeURIComponent(props.runId)}/reconciliation.csv`,
 							`акт-сверки-${props.runId}.csv`,
 						);
 					} catch (error) {

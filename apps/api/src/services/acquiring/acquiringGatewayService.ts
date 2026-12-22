@@ -239,7 +239,7 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 		readonly amountKopecks: bigint;
 		readonly paymentMethod: "card" | "online";
 		readonly patientId: string;
-		readonly paymentId: string;
+		readonly paymentId: string | null;
 		readonly invoiceId?: string | null | undefined;
 		readonly reasonText: string;
 		readonly sourceTag: string;

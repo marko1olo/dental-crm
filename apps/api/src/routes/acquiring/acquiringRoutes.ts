@@ -119,6 +119,8 @@ const refundAcquiringBodySchema = z
 	})
 	.strict();
 
+const MAX_WEBHOOK_BODY_BYTES = 1_048_576;
+
 const rawWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
 
 function extractRawBodyBuffer(request: FastifyRequest): Buffer {
@@ -453,10 +455,19 @@ export async function registerAcquiringRoutes(
 		// Preserve exact raw bytes for HMAC/JWS verification on acquiring webhooks
 		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
 			const chunks: Buffer[] = [];
+			let totalBytes = 0;
 			for await (const chunk of payload) {
-				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += buf.byteLength;
+				if (totalBytes > MAX_WEBHOOK_BODY_BYTES) {
+					throw Object.assign(
+						new Error("Тело webhook-уведомления превышает лимит 1 МБ."),
+						{ statusCode: 413, code: "FST_ERR_CTP_BODY_TOO_LARGE" },
+					);
+				}
+				chunks.push(buf);
 			}
-			const rawBuf = Buffer.concat(chunks);
+			const rawBuf = Buffer.concat(chunks, totalBytes);
 			rawWebhookBuffers.set(request, rawBuf);
 			return Readable.from(rawBuf);
 		});

@@ -204,15 +204,17 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		await registerSberPosWebhookRoutes(app);
 
 		try {
-			await db.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
-			);
-			await db.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
-			);
-			await db.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
-			);
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.execute(
+					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
+				);
+				await tx.execute(
+					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
+				);
+				await tx.execute(
+					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
+				);
+			});
 			await purgeFixtureOrganizations([ORG_ID]);
 			await withFixtureTenant(ORG_ID, async () => {
 				await db
@@ -692,7 +694,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		assert.equal(firstBody.isDuplicate, false);
 		assert.equal(firstBody.orderId, idempotencyKey);
 
-		// Second click (duplicate by cashier)
+		// Second click with identical idempotencyKey replays exact 201 response from route idempotency ledger
 		const secondRes = await app.inject({
 			method: "POST",
 			url: "/api/payments/sberbank/pos/initiate",
@@ -700,11 +702,24 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 			payload,
 		});
 
-		assert.equal(secondRes.statusCode, 200);
+		assert.equal(secondRes.statusCode, 201);
+		assert.equal(secondRes.headers["idempotency-replayed"], "true");
 		const secondBody = secondRes.json();
 		assert.equal(secondBody.success, true);
-		assert.equal(secondBody.isDuplicate, true);
 		assert.equal(secondBody.orderId, idempotencyKey);
+
+		// Third click with same clientMutationId (no header) hits payload hash conflict (409) since payload differs from click 1
+		const thirdConflictRes = await app.inject({
+			method: "POST",
+			url: "/api/payments/sberbank/pos/initiate",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+			},
+			payload: { ...payload, clientMutationId: idempotencyKey },
+		});
+		assert.equal(thirdConflictRes.statusCode, 409);
+		assert.equal(thirdConflictRes.json().error, "Conflict");
 
 		// Assert sberbank_transactions table has EXACTLY 1 row for this orderId
 		const txRows = await withFixtureTenant(ORG_ID, async () =>

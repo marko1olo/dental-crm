@@ -1,8 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
-	kopecksToRubles,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
 	shiftCalendarDay,
@@ -110,14 +110,6 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					: annualLimitRub !== undefined
 						? rublesToKopecks(annualLimitRub)
 						: 0;
-			const resolvedAnnualLimitRub =
-				annualLimitKopecks !== undefined
-					? annualLimitKopecks !== null
-						? kopecksToRubles(annualLimitKopecks)
-						: null
-					: annualLimitRub !== undefined
-						? annualLimitRub
-						: null;
 
 			const [created] = await tx
 				.insert(insuranceContracts)
@@ -349,8 +341,8 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 	});
 
 	/**
-	 * 1-клик прикрепление номера полиса ДМС и страховой компании (СОГАЗ, Ингосстрах, РЕСО, АльфаСтрахование)
-	 * без 20 полей бюрократии.
+	 * Экспресс-прикрепление номера полиса ДМС и страховой компании (СОГАЗ, Ингосстрах, РЕСО, АльфаСтрахование)
+	 * без лишних обязательных полей.
 	 */
 	defineTenantMutation(app, {
 		method: "POST",
@@ -382,11 +374,11 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 			const maxCoverageKop =
 				body.maxCoverageKopecks ??
 				body.limitKopecks ??
-				(body.maxCoverageRub && body.maxCoverageRub > 0 ? rublesToKopecks(body.maxCoverageRub) : 5000000);
-			const maxCoverage = kopecksToRubles(maxCoverageKop);
+				(body.maxCoverageRub && body.maxCoverageRub > 0 ? rublesToKopecks(body.maxCoverageRub) : 0);
+			const letterCode = randomUUID().slice(0, 8).toUpperCase();
 			const letterNumber = body.isEmergency
-				? `ЭКСТРЕННО-${Date.now().toString().slice(-6)}`
-				: `ДМС-${Date.now().toString().slice(-6)}`;
+				? `ЭКСТРЕННО-${letterCode}`
+				: `ДМС-${letterCode}`;
 
 			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 			const todayIso = todayDateKeyInTimeZone(clinicTz);
@@ -443,8 +435,14 @@ export async function registerPolicyMutationRoutes(app: FastifyInstance) {
 					curatorPhone: null,
 					notes: body.isEmergency
 						? "Экстренный приём (острая боль). Требуется досылка гарантийного письма ДМС."
-						: "Экспресс-прикрепление полиса ДМС",
-					status: "active",
+						: maxCoverageKop <= 0
+							? "Экспресс-прикрепление полиса ДМС. Укажите лимит покрытия вручную перед активацией."
+							: "Экспресс-прикрепление полиса ДМС",
+					status: body.isEmergency
+						? "pending_letter"
+						: maxCoverageKop > 0
+							? "active"
+							: "draft",
 				})
 				.returning();
 

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {
 	addCorporateContractMemberSchema,
 	createCorporateContractSchema,
@@ -6,6 +7,7 @@ import {
 	parseDmsGuaranteeDocumentSchema,
 	settleCorporateCopaySchema,
 } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -13,6 +15,12 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { safeJsonStringify } from "../../core/safeJson.js";
+import { idempotencyKeys } from "../../db/schema/idempotency.js";
+import {
+	extractIdempotencyKey,
+	isValidUuid,
+} from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
 	addCorporateContractMemberInTx,
 	CorporateContractDomainError,
@@ -23,9 +31,11 @@ import {
 } from "../../services/corporate/corporateContractsService.js";
 import { checkDmsCoverageInTx } from "../../services/insurance/dmsCoverageCheckService.js";
 import {
+	DmsGuaranteeParserError,
 	parseDmsGuaranteeDocumentContent,
 	persistParsedDmsGuaranteeInTx,
 } from "../../services/insurance/dmsGuaranteeParserService.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
 const contractIdParamsSchema = z
 	.object({
@@ -51,45 +61,181 @@ export async function registerDmsAndCorporateRoutes(
 			allowAdminSecretBypass: true,
 		},
 		bodySchema: parseDmsGuaranteeDocumentSchema,
-		handler: async ({ organizationId, body, runWriteTx, reply }) => {
+		handler: async ({ organizationId, body, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				reply.code(401);
 				return { error: "AuthRequired", message: "Требуется авторизация." };
 			}
 
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey) {
+				if (!isValidUuid(idempotencyKey)) {
+					reply.code(400);
+					return {
+						error: "ValidationError",
+						message: "Заголовок Idempotency-Key должен быть корректным UUID/UUIDv7.",
+					};
+				}
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+			const payloadHash = idempotencyKey
+				? crypto.createHash("sha256").update(JSON.stringify(body)).digest("hex")
+				: null;
+
+			const tz = await runReadTx((tx) => clinicTimeZone(organizationId, tx));
+
 			// Шаг 1: Чистый разбор текста/XML/PDF строго БЕЗ открытой PG TX
-			const parsed = parseDmsGuaranteeDocumentContent(body);
+			const parsed = parseDmsGuaranteeDocumentContent(body, tz);
 
 			// Шаг 2: Короткая транзакция записи в dms_guarantee_letters + dms_coverage_rules
-			const saved = await runWriteTx(async (tx) =>
-				persistParsedDmsGuaranteeInTx(tx, {
-					organizationId,
-					patientId: body.patientId,
-					insuranceContractId: body.insuranceContractId,
-					parsed,
-				}),
-			);
+			try {
+				const outcome = await runWriteTx(async (tx) => {
+					if (idempotencyKey && payloadHash) {
+						const insertedKeys = await tx
+							.insert(idempotencyKeys)
+							.values({
+								clinicId: organizationId,
+								key: idempotencyKey,
+								status: "in_flight",
+								payloadHash,
+							})
+							.onConflictDoNothing({
+								target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+							})
+							.returning({ key: idempotencyKeys.key });
 
-			if (!saved) {
-				reply.code(404);
-				return {
-					error: "PatientNotFound",
-					message: "Пациент для привязки гарантийного письма не найден.",
-				};
+						if (insertedKeys.length === 0) {
+							const [existingKey] = await tx
+								.select()
+								.from(idempotencyKeys)
+								.where(
+									and(
+										eq(idempotencyKeys.clinicId, organizationId),
+										eq(idempotencyKeys.key, idempotencyKey),
+									),
+								)
+								.for("update")
+								.limit(1);
+
+							if (existingKey && existingKey.status === "completed" && existingKey.responseBody) {
+								if (existingKey.payloadHash && existingKey.payloadHash !== payloadHash) {
+									return { kind: "conflict" as const };
+								}
+								return {
+									kind: "replay" as const,
+									statusCode: existingKey.responseCode,
+									body: existingKey.responseBody,
+								};
+							}
+							if (existingKey && existingKey.status === "in_flight") {
+								return { kind: "in_flight" as const };
+							}
+							if (!existingKey) {
+								await tx.insert(idempotencyKeys).values({
+									clinicId: organizationId,
+									key: idempotencyKey,
+									status: "in_flight",
+									payloadHash,
+								});
+							}
+						}
+					}
+
+					const saved = await persistParsedDmsGuaranteeInTx(tx, {
+						organizationId,
+						patientId: body.patientId,
+						insuranceContractId: body.insuranceContractId,
+						parsed,
+					});
+
+					if (!saved) {
+						if (idempotencyKey) {
+							await tx
+								.delete(idempotencyKeys)
+								.where(
+									and(
+										eq(idempotencyKeys.clinicId, organizationId),
+										eq(idempotencyKeys.key, idempotencyKey),
+									),
+								);
+						}
+						return { kind: "not_found" as const };
+					}
+
+					const responsePayload = {
+						letter: saved.letter,
+						rules: saved.rules,
+						parsedSummary: {
+							letterNumber: parsed.letterNumber,
+							policyNumber: parsed.policyNumber,
+							insurerName: parsed.insurerName,
+							maxCoverageKopecks: parsed.maxCoverageKopecks,
+							needsManualLimit: parsed.needsManualLimit,
+							coPayBps: parsed.coPayBps,
+							warnings: parsed.warnings,
+						},
+					};
+					const serializablePayload: Record<string, unknown> = JSON.parse(
+						safeJsonStringify(responsePayload),
+					);
+
+					if (idempotencyKey && payloadHash) {
+						await tx
+							.update(idempotencyKeys)
+							.set({
+								status: "completed",
+								payloadHash,
+								responseCode: 201,
+								responseBody: serializablePayload,
+							})
+							.where(
+								and(
+									eq(idempotencyKeys.clinicId, organizationId),
+									eq(idempotencyKeys.key, idempotencyKey),
+								),
+							);
+					}
+
+					return { kind: "created" as const, body: serializablePayload };
+				});
+
+				if (outcome.kind === "conflict") {
+					reply.code(409);
+					return {
+						error: "IdempotencyPayloadMismatch",
+						message: "Ключ Idempotency-Key уже использован с другими данными документа.",
+					};
+				}
+				if (outcome.kind === "in_flight") {
+					reply.header("Retry-After", "1");
+					reply.code(409);
+					return {
+						error: "IdempotencyInFlight",
+						message: "Запрос с таким ключом Idempotency-Key ещё выполняется. Повторите попытку через секунду.",
+					};
+				}
+				if (outcome.kind === "replay") {
+					reply.header("idempotency-replayed", "true");
+					reply.code(outcome.statusCode);
+					return outcome.body;
+				}
+				if (outcome.kind === "not_found") {
+					reply.code(404);
+					return {
+						error: "PatientNotFound",
+						message: "Пациент для привязки гарантийного письма не найден.",
+					};
+				}
+
+				reply.code(201);
+				return outcome.body;
+			} catch (error) {
+				if (error instanceof DmsGuaranteeParserError) {
+					reply.code(error.statusCode);
+					return { error: error.code, message: error.message };
+				}
+				throw error;
 			}
-
-			reply.code(201);
-			return {
-				letter: saved.letter,
-				rules: saved.rules,
-				parsedSummary: {
-					letterNumber: parsed.letterNumber,
-					policyNumber: parsed.policyNumber,
-					insurerName: parsed.insurerName,
-					maxCoverageKopecks: parsed.maxCoverageKopecks,
-					coPayBps: parsed.coPayBps,
-				},
-			};
 		},
 	});
 
@@ -207,7 +353,7 @@ export async function registerDmsAndCorporateRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/corporate-contracts/:id/monthly-act",
-		permission: "finance.read",
+		permission: "finance.write",
 		authOptions: {
 			requireStaffToken: true,
 			allowAdminSecretBypass: true,

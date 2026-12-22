@@ -1,10 +1,14 @@
-import type {
-	DmsCoverageCheckItemOutcome,
-	DmsCoverageCheckRequest,
+import {
+	type DmsCoverageCheckItemOutcome,
+	type DmsCoverageCheckRequest,
+	resolveValidIanaTimeZone,
+	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, lte } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { dmsCoverageRules, dmsGuaranteeLetters } from "../../db/schema.js";
+import { toBigIntKopecks, toSafeKopecksNumber } from "../../lib/moneyBigint.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 
 export interface DmsCoverageCheckResponse {
 	hasActiveLetter: boolean;
@@ -30,6 +34,72 @@ function matchesPrefix(code: string | null | undefined, pattern: string | null):
 	return cleanCode.startsWith(cleanPattern);
 }
 
+function emptyLetterResponse(
+	input: DmsCoverageCheckRequest,
+	advisoryNotice: string,
+	reason: string,
+): DmsCoverageCheckResponse {
+	let totalReqBig = 0n;
+	const items: DmsCoverageCheckItemOutcome[] = input.items.map((item) => {
+		const lineTotalBig = toBigIntKopecks(item.unitPriceKopecks) * BigInt(item.quantity);
+		totalReqBig += lineTotalBig;
+		const lineTotal = toSafeKopecksNumber(lineTotalBig);
+		return {
+			serviceCode804n: item.serviceCode804n ?? null,
+			icd10Code: item.icd10Code ?? null,
+			serviceTitle: item.serviceTitle,
+			covered: false,
+			reason,
+			insurerShareKopecks: 0,
+			patientCoPayKopecks: lineTotal,
+			coPayBpsApplied: 10000,
+		};
+	});
+	const totalReq = toSafeKopecksNumber(totalReqBig);
+	return {
+		hasActiveLetter: false,
+		isBlocking: false,
+		guaranteeLetterId: null,
+		letterNumber: null,
+		insurerName: null,
+		maxCoverageKopecks: 0,
+		usedAmountKopecks: 0,
+		remainingLimitKopecks: 0,
+		totalRequestedKopecks: totalReq,
+		totalInsurerShareKopecks: 0,
+		totalPatientCoPayKopecks: totalReq,
+		advisoryNotice,
+		items,
+	};
+}
+
+function pickMostSpecificCopayRule(
+	copayRules: ReadonlyArray<typeof dmsCoverageRules.$inferSelect>,
+	code804n: string | null,
+	icd10: string | null,
+): typeof dmsCoverageRules.$inferSelect | undefined {
+	let bestSpecific: typeof dmsCoverageRules.$inferSelect | undefined;
+	let bestLen = -1;
+	let wildcard: typeof dmsCoverageRules.$inferSelect | undefined;
+
+	for (const rule of copayRules) {
+		const pat = rule.codePattern?.trim() ?? "";
+		if (!pat) continue;
+		if (pat === "*") {
+			if (!wildcard) wildcard = rule;
+			continue;
+		}
+		if (matchesPrefix(code804n, pat) || matchesPrefix(icd10, pat)) {
+			if (pat.length > bestLen) {
+				bestLen = pat.length;
+				bestSpecific = rule;
+			}
+		}
+	}
+
+	return bestSpecific ?? wildcard;
+}
+
 /**
  * Быстрая READ ONLY (< 15 мс) проверка покрытия услуг по ДМС и правил `dms_coverage_rules`.
  * Возвращает только подсказки по лимиту/исключениям и никогда не блокирует клинический CTA (8e).
@@ -39,6 +109,9 @@ export async function checkDmsCoverageInTx(
 	organizationId: string,
 	input: DmsCoverageCheckRequest,
 ): Promise<DmsCoverageCheckResponse> {
+	const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+	const today = todayDateKeyInTimeZone(tz);
+
 	const letterConditions = [
 		eq(dmsGuaranteeLetters.organizationId, organizationId),
 		eq(dmsGuaranteeLetters.patientId, input.patientId),
@@ -46,6 +119,9 @@ export async function checkDmsCoverageInTx(
 	];
 	if (input.guaranteeLetterId) {
 		letterConditions.push(eq(dmsGuaranteeLetters.id, input.guaranteeLetterId));
+	} else {
+		letterConditions.push(lte(dmsGuaranteeLetters.validFrom, today));
+		letterConditions.push(gte(dmsGuaranteeLetters.validUntil, today));
 	}
 
 	const [letter] = await tx
@@ -56,35 +132,27 @@ export async function checkDmsCoverageInTx(
 		.limit(1);
 
 	if (!letter) {
-		const totalReq = input.items.reduce(
-			(acc, item) => acc + item.unitPriceKopecks * item.quantity,
-			0,
+		return emptyLetterResponse(
+			input,
+			"Активное гарантийное письмо ДМС не найдено — врач может продолжить приём без ограничений.",
+			"Нет активного гарантийного письма",
 		);
-		return {
-			hasActiveLetter: false,
-			isBlocking: false,
-			guaranteeLetterId: null,
-			letterNumber: null,
-			insurerName: null,
-			maxCoverageKopecks: 0,
-			usedAmountKopecks: 0,
-			remainingLimitKopecks: 0,
-			totalRequestedKopecks: totalReq,
-			totalInsurerShareKopecks: 0,
-			totalPatientCoPayKopecks: totalReq,
-			advisoryNotice:
-				"Активное гарантийное письмо ДМС не найдено — врач может продолжить приём без ограничений.",
-			items: input.items.map((item) => ({
-				serviceCode804n: item.serviceCode804n ?? null,
-				icd10Code: item.icd10Code ?? null,
-				serviceTitle: item.serviceTitle,
-				covered: false,
-				reason: "Нет активного гарантийного письма",
-				insurerShareKopecks: 0,
-				patientCoPayKopecks: item.unitPriceKopecks * item.quantity,
-				coPayBpsApplied: 10000,
-			})),
-		};
+	}
+
+	if (letter.validFrom && letter.validFrom > today) {
+		return emptyLetterResponse(
+			input,
+			`Срок действия гарантийного письма ещё не начался (с ${letter.validFrom}).`,
+			"Срок действия письма ещё не начался",
+		);
+	}
+
+	if (letter.validUntil && letter.validUntil < today) {
+		return emptyLetterResponse(
+			input,
+			`Срок действия гарантийного письма истёк (${letter.validUntil}).`,
+			"Срок действия письма истёк",
+		);
 	}
 
 	const rules = await tx
@@ -101,27 +169,35 @@ export async function checkDmsCoverageInTx(
 	const exclude804n = rules.filter((r) => r.ruleKind === "exclude_804n_prefix");
 	const allowIcd = rules.filter((r) => r.ruleKind === "allow_icd10_prefix");
 	const excludeIcd = rules.filter((r) => r.ruleKind === "exclude_icd10_prefix");
-	const copayRule = rules.find((r) => r.ruleKind === "co_pay_bps");
+	const copayRules = rules.filter((r) => r.ruleKind === "co_pay_bps");
 
+	const defaultCopayRule = copayRules.find((r) => r.codePattern?.trim() === "*");
 	const defaultCoPayBps =
-		copayRule?.coPayBps ??
+		defaultCopayRule?.coPayBps ??
 		Math.max(0, Math.min(10000, Math.round(Number(letter.franchisePct || 0) * 100)));
 
-	let availableLimit = Math.max(
-		0,
-		Number(letter.maxCoverageKopecks - letter.usedAmountKopecks),
-	);
-	let totalRequestedKopecks = 0;
-	let totalInsurerShareKopecks = 0;
-	let totalPatientCoPayKopecks = 0;
+	const maxCoverageKopBig = toBigIntKopecks(letter.maxCoverageKopecks);
+	const usedAmountKopBig = toBigIntKopecks(letter.usedAmountKopecks);
+	const rawRemainingBig = maxCoverageKopBig - usedAmountKopBig;
+	let availableLimitBig = rawRemainingBig > 0n ? rawRemainingBig : 0n;
+	let remainingFixedFranchiseBig =
+		letter.franchiseType === "fixed_rub"
+			? toBigIntKopecks(letter.franchiseFixedKopecks)
+			: 0n;
+	if (remainingFixedFranchiseBig < 0n) remainingFixedFranchiseBig = 0n;
+
+	let totalRequestedBig = 0n;
+	let totalInsurerShareBig = 0n;
+	let totalPatientCoPayBig = 0n;
 
 	const itemOutcomes: DmsCoverageCheckItemOutcome[] = [];
 
 	for (const item of input.items) {
-		const lineTotal = item.unitPriceKopecks * item.quantity;
-		totalRequestedKopecks += lineTotal;
-		const code804n = item.serviceCode804n ?? null;
-		const icd10 = item.icd10Code ?? null;
+		const unitPriceKopBig = toBigIntKopecks(item.unitPriceKopecks);
+		const lineTotalBig = unitPriceKopBig * BigInt(item.quantity);
+		totalRequestedBig += lineTotalBig;
+		const code804n = item.serviceCode804n?.trim() || null;
+		const icd10 = item.icd10Code?.trim() || null;
 
 		const excludedBy804n = exclude804n.some((r) =>
 			matchesPrefix(code804n, r.codePattern),
@@ -134,7 +210,7 @@ export async function checkDmsCoverageInTx(
 		);
 
 		if (excludedBy804n || excludedByIcd || legacyExcluded) {
-			totalPatientCoPayKopecks += lineTotal;
+			totalPatientCoPayBig += lineTotalBig;
 			itemOutcomes.push({
 				serviceCode804n: code804n,
 				icd10Code: icd10,
@@ -144,91 +220,118 @@ export async function checkDmsCoverageInTx(
 					? "Диагноз входит в исключения программы ДМС"
 					: "Услуга исключена правилом гарантийного письма",
 				insurerShareKopecks: 0,
-				patientCoPayKopecks: lineTotal,
+				patientCoPayKopecks: toSafeKopecksNumber(lineTotalBig),
 				coPayBpsApplied: 10000,
 			});
 			continue;
 		}
 
-		if (
-			allow804n.length > 0 &&
-			code804n &&
-			!allow804n.some((r) => matchesPrefix(code804n, r.codePattern))
-		) {
-			totalPatientCoPayKopecks += lineTotal;
+		const matchingAllow804n =
+			allow804n.length > 0
+				? allow804n.find((r) => matchesPrefix(code804n, r.codePattern))
+				: undefined;
+		if (allow804n.length > 0 && (!code804n || !matchingAllow804n)) {
+			totalPatientCoPayBig += lineTotalBig;
 			itemOutcomes.push({
 				serviceCode804n: code804n,
 				icd10Code: icd10,
 				serviceTitle: item.serviceTitle,
 				covered: false,
-				reason: "Код услуги не входит в разрешённый перечень гарантийного письма",
+				reason: !code804n
+					? "Не указан код услуги, требуемый гарантийным письмом"
+					: "Код услуги не входит в разрешённый перечень гарантийного письма",
 				insurerShareKopecks: 0,
-				patientCoPayKopecks: lineTotal,
+				patientCoPayKopecks: toSafeKopecksNumber(lineTotalBig),
 				coPayBpsApplied: 10000,
 			});
 			continue;
 		}
 
-		if (
-			allowIcd.length > 0 &&
-			icd10 &&
-			!allowIcd.some((r) => matchesPrefix(icd10, r.codePattern))
-		) {
-			totalPatientCoPayKopecks += lineTotal;
+		const matchingAllowIcd =
+			allowIcd.length > 0
+				? allowIcd.find((r) => matchesPrefix(icd10, r.codePattern))
+				: undefined;
+		if (allowIcd.length > 0 && (!icd10 || !matchingAllowIcd)) {
+			totalPatientCoPayBig += lineTotalBig;
 			itemOutcomes.push({
 				serviceCode804n: code804n,
 				icd10Code: icd10,
 				serviceTitle: item.serviceTitle,
 				covered: false,
-				reason: "Диагноз не входит в разрешённый перечень гарантийного письма",
+				reason: !icd10
+					? "Не указан диагноз, требуемый гарантийным письмом"
+					: "Диагноз не входит в разрешённый перечень гарантийного письма",
 				insurerShareKopecks: 0,
-				patientCoPayKopecks: lineTotal,
+				patientCoPayKopecks: toSafeKopecksNumber(lineTotalBig),
 				coPayBpsApplied: 10000,
 			});
 			continue;
 		}
 
-		const matchingCopay = rules.find(
-			(r) =>
-				r.ruleKind === "co_pay_bps" &&
-				(r.codePattern === "*" ||
-					matchesPrefix(code804n, r.codePattern) ||
-					matchesPrefix(icd10, r.codePattern)),
-		);
+		const matchingCopay = pickMostSpecificCopayRule(copayRules, code804n, icd10);
 		const coPayBps = matchingCopay?.coPayBps ?? defaultCoPayBps;
-		const theoreticalPatientShare = Number(
-			(BigInt(lineTotal) * BigInt(coPayBps) + 5_000n) / 10_000n,
-		);
-		const theoreticalInsurerShare = Math.max(0, lineTotal - theoreticalPatientShare);
-		const coveredByLimit = Math.min(availableLimit, theoreticalInsurerShare);
-		availableLimit -= coveredByLimit;
-		const patientShare = lineTotal - coveredByLimit;
 
-		totalInsurerShareKopecks += coveredByLimit;
-		totalPatientCoPayKopecks += patientShare;
+		const qtyLimitCandidates = [
+			matchingAllow804n?.maxQty,
+			matchingAllowIcd?.maxQty,
+			matchingCopay?.maxQty,
+		].filter((q): q is number => typeof q === "number" && q > 0);
+		const maxQtyAllowed =
+			qtyLimitCandidates.length > 0 ? Math.min(...qtyLimitCandidates) : null;
+		const eligibleQty =
+			maxQtyAllowed !== null ? Math.min(item.quantity, maxQtyAllowed) : item.quantity;
+		const eligibleLineBig = unitPriceKopBig * BigInt(eligibleQty);
 
+		const theoreticalPatientPctBig =
+			(eligibleLineBig * BigInt(coPayBps) + 5_000n) / 10_000n;
+		const afterPctInsurerBig =
+			eligibleLineBig > theoreticalPatientPctBig
+				? eligibleLineBig - theoreticalPatientPctBig
+				: 0n;
+
+		const fixedFranchiseAppliedBig =
+			remainingFixedFranchiseBig > afterPctInsurerBig
+				? afterPctInsurerBig
+				: remainingFixedFranchiseBig;
+		remainingFixedFranchiseBig -= fixedFranchiseAppliedBig;
+		const theoreticalInsurerBig = afterPctInsurerBig - fixedFranchiseAppliedBig;
+
+		const coveredByLimitBig =
+			availableLimitBig < theoreticalInsurerBig
+				? availableLimitBig
+				: theoreticalInsurerBig;
+		availableLimitBig -= coveredByLimitBig;
+		const patientShareBig = lineTotalBig - coveredByLimitBig;
+
+		totalInsurerShareBig += coveredByLimitBig;
+		totalPatientCoPayBig += patientShareBig;
+
+		const qtyCapped = maxQtyAllowed !== null && item.quantity > maxQtyAllowed;
 		const reason =
-			coveredByLimit < theoreticalInsurerShare
+			coveredByLimitBig < theoreticalInsurerBig
 				? "Частичное покрытие: превышен остаток лимита по гарантийному письму"
-				: coPayBps > 0
-					? `Покрывается ДМС с сооплатой пациента ${Math.round(coPayBps / 100)}%`
-					: "Полностью покрывается гарантийным письмом ДМС";
+				: qtyCapped
+					? `Покрытие ограничено количеством: максимум ${maxQtyAllowed} ед.`
+					: fixedFranchiseAppliedBig > 0n
+						? "Покрывается ДМС с учётом фиксированной франшизы"
+						: coPayBps > 0
+							? `Покрывается ДМС с сооплатой пациента ${Math.round(coPayBps / 100)}%`
+							: "Полностью покрывается гарантийным письмом ДМС";
 
 		itemOutcomes.push({
 			serviceCode804n: code804n,
 			icd10Code: icd10,
 			serviceTitle: item.serviceTitle,
-			covered: coveredByLimit > 0,
+			covered: coveredByLimitBig > 0n,
 			reason,
-			insurerShareKopecks: coveredByLimit,
-			patientCoPayKopecks: patientShare,
+			insurerShareKopecks: toSafeKopecksNumber(coveredByLimitBig),
+			patientCoPayKopecks: toSafeKopecksNumber(patientShareBig),
 			coPayBpsApplied: coPayBps,
 		});
 	}
 
-	const remainingLimitKopecks = Math.max(
-		0,
-		Number(letter.maxCoverageKopecks - letter.usedAmountKopecks),
+	const remainingLimitKopecks = toSafeKopecksNumber(
+		rawRemainingBig > 0n ? rawRemainingBig : 0n,
 	);
 
 	return {
@@ -237,14 +340,14 @@ export async function checkDmsCoverageInTx(
 		guaranteeLetterId: letter.id,
 		letterNumber: letter.letterNumber,
 		insurerName: letter.insurerName,
-		maxCoverageKopecks: Number(letter.maxCoverageKopecks),
-		usedAmountKopecks: Number(letter.usedAmountKopecks),
+		maxCoverageKopecks: toSafeKopecksNumber(maxCoverageKopBig),
+		usedAmountKopecks: toSafeKopecksNumber(usedAmountKopBig),
 		remainingLimitKopecks,
-		totalRequestedKopecks,
-		totalInsurerShareKopecks,
-		totalPatientCoPayKopecks,
+		totalRequestedKopecks: toSafeKopecksNumber(totalRequestedBig),
+		totalInsurerShareKopecks: toSafeKopecksNumber(totalInsurerShareBig),
+		totalPatientCoPayKopecks: toSafeKopecksNumber(totalPatientCoPayBig),
 		advisoryNotice:
-			totalInsurerShareKopecks < totalRequestedKopecks
+			totalInsurerShareBig < totalRequestedBig
 				? "Выявлены исключения или нехватка лимита ДМС; возможна доплата пациентом."
 				: "Услуги укладываются в активный лимит гарантийного письма ДМС.",
 		items: itemOutcomes,

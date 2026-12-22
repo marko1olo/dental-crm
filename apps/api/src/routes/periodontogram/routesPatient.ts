@@ -29,9 +29,7 @@ const PERIO_WRITE_AUTH = {
 const PERIO_READ_PERMISSION = {
 	anyOf: ["clinical.read", "patients.read"],
 } as const;
-const PERIO_WRITE_PERMISSION = {
-	anyOf: ["clinical.write", "patients.write"],
-} as const;
+const PERIO_WRITE_PERMISSION = "clinical.write" as const;
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

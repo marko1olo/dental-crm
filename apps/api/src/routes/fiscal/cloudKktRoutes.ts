@@ -124,6 +124,8 @@ export interface CloudKktRouteDeps {
 	readonly serviceDeps?: CloudKktServiceDeps | undefined;
 }
 
+const MAX_WEBHOOK_BODY_BYTES = 1_048_576;
+
 const rawWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
 
 function extractRawBodyBuffer(request: FastifyRequest): Buffer {
@@ -460,10 +462,19 @@ export async function registerCloudKktRoutes(
 	await app.register(async (webhookScope) => {
 		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
 			const chunks: Buffer[] = [];
+			let totalBytes = 0;
 			for await (const chunk of payload) {
-				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += buf.byteLength;
+				if (totalBytes > MAX_WEBHOOK_BODY_BYTES) {
+					throw Object.assign(
+						new Error("Тело webhook-уведомления облачной ККТ превышает лимит 1 МБ."),
+						{ statusCode: 413, code: "FST_ERR_CTP_BODY_TOO_LARGE" },
+					);
+				}
+				chunks.push(buf);
 			}
-			const rawBuf = Buffer.concat(chunks);
+			const rawBuf = Buffer.concat(chunks, totalBytes);
 			rawWebhookBuffers.set(request, rawBuf);
 			return Readable.from(rawBuf);
 		});
@@ -533,22 +544,61 @@ export async function registerCloudKktRoutes(
 						headers: request.headers,
 					});
 
-					if (event.externalRequestId) {
+					const externalRequestId = event.externalRequestId;
+					if (externalRequestId) {
 						await runWrite(async (tx) => {
+							const [existing] = await tx
+								.select()
+								.from(fiscalReceiptQueue)
+								.where(
+									and(
+										eq(fiscalReceiptQueue.organizationId, organizationId),
+										eq(fiscalReceiptQueue.externalRequestId, externalRequestId),
+									),
+								)
+								.for("update")
+								.limit(1);
+
+							if (!existing) {
+								return;
+							}
+							if (existing.status === "printed" && event.status !== "printed") {
+								return;
+							}
+
+							const prevPayload = isPlainRecord(existing.payloadJson)
+								? existing.payloadJson
+								: {};
+							const mergedPayload: Record<string, unknown> = {
+								...prevPayload,
+								providerReceiptId: event.providerReceiptId,
+								...(event.fnSerial !== undefined ? { fnSerial: event.fnSerial } : {}),
+								...(event.fiscalDocumentNumber !== undefined
+									? { fiscalDocumentNumber: event.fiscalDocumentNumber }
+									: {}),
+								...(event.fiscalSign !== undefined ? { fiscalSign: event.fiscalSign } : {}),
+							};
+							const parsedIssuedAt = event.issuedAtIso ? new Date(event.issuedAtIso) : null;
+							const nextPrintedAt =
+								event.status === "printed"
+									? existing.printedAt ??
+										(parsedIssuedAt && !Number.isNaN(parsedIssuedAt.getTime())
+											? parsedIssuedAt
+											: new Date())
+									: existing.printedAt;
+
 							await tx
 								.update(fiscalReceiptQueue)
 								.set({
 									status: event.status === "printed" ? "printed" : "failed",
-									printedAt: event.status === "printed" ? new Date() : null,
+									printedAt: nextPrintedAt,
+									payloadJson: mergedPayload,
 									updatedAt: new Date(),
 								})
 								.where(
 									and(
 										eq(fiscalReceiptQueue.organizationId, organizationId),
-										eq(
-											fiscalReceiptQueue.externalRequestId,
-											event.externalRequestId ?? "",
-										),
+										eq(fiscalReceiptQueue.externalRequestId, externalRequestId),
 									),
 								);
 						});

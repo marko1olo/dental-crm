@@ -56,7 +56,7 @@ export async function findDraftSnapshotOrSendError(
 	if (snapshot.status === "closed") {
 		reply.code(409).send({
 			error: "SnapshotClosed",
-			message: "Snapshot is closed and immutable",
+			message: "Осмотр уже закрыт и недоступен для редактирования",
 		});
 		return null;
 	}

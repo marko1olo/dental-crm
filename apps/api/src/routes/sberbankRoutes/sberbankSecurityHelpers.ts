@@ -91,41 +91,5 @@ export function verifySberbankChecksum(
 		return true;
 	}
 
-	// Format 4: SHA-256 checksum (key1=val1;...;secret)
-	const shaKeyEq = crypto
-		.createHash("sha256")
-		.update(`${strKeyEq}${secret}`)
-		.digest("hex");
-	if (
-		timingSafeSecretEqual(
-			shaKeyEq.toUpperCase(),
-			incomingChecksum.toUpperCase(),
-		) ||
-		timingSafeSecretEqual(
-			shaKeyEq.toLowerCase(),
-			incomingChecksum.toLowerCase(),
-		)
-	) {
-		return true;
-	}
-
-	// Format 5: SHA-256 checksum (key1;val1;...;secret)
-	const shaStandard = crypto
-		.createHash("sha256")
-		.update(`${strStandard}${secret}`)
-		.digest("hex");
-	if (
-		timingSafeSecretEqual(
-			shaStandard.toUpperCase(),
-			incomingChecksum.toUpperCase(),
-		) ||
-		timingSafeSecretEqual(
-			shaStandard.toLowerCase(),
-			incomingChecksum.toLowerCase(),
-		)
-	) {
-		return true;
-	}
-
 	return false;
 }

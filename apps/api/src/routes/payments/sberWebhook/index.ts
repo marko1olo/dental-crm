@@ -84,8 +84,8 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 		authOptions: sberPosAuthOptions,
 		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			voidSberPosHandler(request, reply, { organizationId, tx }),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			voidSberPosHandler(request, reply, { organizationId, tx, userId: principal.userId }),
 	});
 	defineTenantMutation(app, {
 		method: "POST",
@@ -94,8 +94,8 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 		authOptions: sberPosAuthOptions,
 		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			sberPosTransactionHandler(request, reply, { organizationId, tx }),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			sberPosTransactionHandler(request, reply, { organizationId, tx, userId: principal.userId }),
 	});
 	// 2FP-алиас POST /api/payments/sberbank/pos/reversal удалён — каноническая отмена живёт в POST /api/payments/sberbank/pos/void.
 }
