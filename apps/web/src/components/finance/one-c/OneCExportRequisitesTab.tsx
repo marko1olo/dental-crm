@@ -34,7 +34,7 @@ export const OneCExportRequisitesTab: React.FC<OneCExportRequisitesTabProps> = (
 				</h4>
 				<div>
 					<label className="text-[11px] font-semibold text-[var(--muted,#64748b)] block">Наименование клиники:</label>
-					<p className="font-bold text-[var(--ink,#0f172a)] mt-0.5">{clinicName}</p>
+					<p className="font-bold text-[var(--ink,#0f172a)] mt-0.5">{clinicName || "—"}</p>
 				</div>
 				<div className="grid grid-cols-2 gap-2">
 					<div>

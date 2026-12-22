@@ -17,6 +17,8 @@ export const OdontogramModuleModalsBridge: React.FC<
 	activeDoctor,
 	auth,
 	odontogramUseSurfaces,
+	clinic,
+	clinicTimezone,
 }) => {
 	if (!syncFacade?.sync) {
 		return null;
@@ -70,6 +72,8 @@ export const OdontogramModuleModalsBridge: React.FC<
 				activePatient={activePatient}
 				activeDoctor={activeDoctor}
 				auth={auth}
+				clinic={clinic}
+				clinicTimezone={clinicTimezone}
 			/>
 		</>
 	);

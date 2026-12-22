@@ -294,4 +294,29 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 		assert.equal(updatedPlan?.status, "Approved");
 		assert.ok(updatedPlan?.approvedAt);
 	});
+
+	test("4. generateBudgetPortalToken without clinic fields writes empty/null instead of fake DENTE/Moscow/495 to PG18", async () => {
+		const bare = await PortalBudgetService.generateBudgetPortalToken({
+			organizationId: ORG_ID,
+			patientId: PATIENT_ID,
+			authMethod: "phone_last4",
+			patientPhone: "+7 (999) 456-78-90",
+			items: [{ title: "Осмотр", priceRub: 1000 }],
+			totalPriceRub: 1000,
+		});
+		const [row] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select({
+					clinicName: portalBudgetTokens.clinicName,
+					clinicPhone: portalBudgetTokens.clinicPhone,
+					clinicAddress: portalBudgetTokens.clinicAddress,
+				})
+				.from(portalBudgetTokens)
+				.where(eq(portalBudgetTokens.token, bare.token)),
+		);
+		assert.ok(row);
+		assert.equal(row.clinicName, "");
+		assert.equal(row.clinicPhone, null);
+		assert.equal(row.clinicAddress, null);
+	});
 });

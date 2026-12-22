@@ -8,6 +8,12 @@ import {
 	ShieldAlert,
 	HeartPulse,
 } from "lucide-react";
+import { escapeHtml } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import {
 	POST_OP_PATIENT_MEMOS,
 	getPostOpPatientMemo,
@@ -34,6 +40,8 @@ export interface PatientMemoPrintModalProps {
 	readonly clinicName?: string | null | undefined;
 	readonly clinicAddress?: string | null | undefined;
 	readonly clinicPhone?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 	readonly toothNumber?: string | number | null | undefined;
 	readonly onApplyToSoap?: ((memoText: string) => void) | undefined;
 }
@@ -45,8 +53,11 @@ export function PatientMemoPrintModal({
 	patient,
 	doctorName,
 	doctorSpecialty = "Врач-стоматолог",
-	clinicName = "Стоматологическая клиника «DENTE»",
-	clinicPhone = "+7 (495) 777-88-99",
+	clinicName,
+	clinicAddress,
+	clinicPhone,
+	clinicTimezone,
+	referenceDate,
 	toothNumber,
 	onApplyToSoap,
 }: PatientMemoPrintModalProps) {
@@ -63,18 +74,42 @@ export function PatientMemoPrintModal({
 		);
 	}, [selectedMemoId]);
 
+	const resolvedClinicName = clinicName?.trim() || "Стоматологическая клиника";
+	const resolvedClinicAddress = clinicAddress?.trim() || "";
+	const resolvedClinicPhone = clinicPhone?.trim() || "";
+	const resolvedTz = useMemo(() => {
+		const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+		return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	}, [clinicTimezone]);
+	const formattedVisitDate = useMemo(
+		() => formatInClinicTz(referenceDate ?? new Date(), resolvedTz, "DD.MM.YYYY"),
+		[referenceDate, resolvedTz],
+	);
+
 	const memoRenderOptions = useMemo(() => {
 		return {
 			patientFullName: patient?.fullName || "Пациент",
 			patientBirthDate: patient?.birthDate || undefined,
 			doctorFullName: doctorName || "Врач-стоматолог",
 			doctorSpecialty: doctorSpecialty || "Стоматолог-терапевт",
-			clinicName: clinicName || "Стоматологическая клиника «DENTE»",
-			clinicPhone: clinicPhone || "+7 (495) 777-88-99",
+			clinicName: resolvedClinicName,
+			...(resolvedClinicAddress ? { clinicAddress: resolvedClinicAddress } : {}),
+			...(resolvedClinicPhone ? { clinicPhone: resolvedClinicPhone } : {}),
+			clinicTimezone: resolvedTz,
 			toothNumber: toothNumber || undefined,
-			visitDate: new Date().toLocaleDateString("ru-RU"),
+			visitDate: formattedVisitDate,
 		};
-	}, [patient, doctorName, doctorSpecialty, clinicName, clinicPhone, toothNumber]);
+	}, [
+		patient,
+		doctorName,
+		doctorSpecialty,
+		resolvedClinicName,
+		resolvedClinicAddress,
+		resolvedClinicPhone,
+		resolvedTz,
+		toothNumber,
+		formattedVisitDate,
+	]);
 
 	const fullText = useMemo(() => {
 		return generatePatientMemoText(selectedMemoId, memoRenderOptions);
@@ -114,7 +149,7 @@ export function PatientMemoPrintModal({
 				<html>
 				<head>
 					<meta charset="utf-8">
-					<title>${activeMemo.title}</title>
+					<title>${escapeHtml(activeMemo.title)}</title>
 					<style>
 						@page { size: A4 portrait; margin: 12mm 15mm; }
 						body { margin: 0; padding: 0; background: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
@@ -254,14 +289,16 @@ export function PatientMemoPrintModal({
 									className="font-extrabold text-[12px] text-[var(--ink)] print:text-slate-950 tracking-normal leading-tight"
 									style={{ wordBreak: "normal", overflowWrap: "break-word", hyphens: "none" }}
 								>
-									Стоматологическая клиника ДЕНТЕ
+									{resolvedClinicName}
 								</div>
-								<div className="text-[10px] text-[var(--ink-muted)] print:text-slate-600 font-medium mt-0.5">
-									{clinicPhone} · Режим работы: Пн-Вс 09:00 - 21:00
-								</div>
+								{(resolvedClinicAddress || resolvedClinicPhone) && (
+									<div className="text-[10px] text-[var(--ink-muted)] print:text-slate-600 font-medium mt-0.5">
+										{[resolvedClinicAddress, resolvedClinicPhone].filter(Boolean).join(" · ")}
+									</div>
+								)}
 							</div>
 							<div className="text-right text-[10px] text-[var(--ink-muted)] print:text-slate-600 shrink-0 font-medium">
-								{toothNumber ? `Зуб ${toothNumber}` : "Область вмешательства"} · {new Date().toLocaleDateString("ru-RU")}
+								{toothNumber ? `Зуб ${toothNumber}` : "Область вмешательства"} · {formattedVisitDate}
 							</div>
 						</div>
 
@@ -303,7 +340,11 @@ export function PatientMemoPrintModal({
 						<div className="p-3 rounded-xl bg-rose-500/10 print:bg-rose-50 border border-rose-500/30 print:border-rose-200 space-y-1.5 text-[var(--ink)] print:text-slate-900">
 							<div className="text-xs font-extrabold text-rose-600 dark:text-rose-300 print:text-rose-900 flex items-center gap-1.5">
 								<AlertTriangle size={15} className="text-rose-500 print:text-rose-600" />
-								<span>Срочно связаться с клиникой ({clinicPhone}) при:</span>
+								<span>
+									{resolvedClinicPhone
+										? `Срочно связаться с клиникой (${resolvedClinicPhone}) при:`
+										: "Срочно связаться с клиникой при:"}
+								</span>
 							</div>
 							<ul className="m-0 pl-4 text-xs text-rose-700 dark:text-rose-200 print:text-rose-900 space-y-1 font-medium">
 								{(activeMemo?.urgentTriggers ?? []).map((t, idx) => (

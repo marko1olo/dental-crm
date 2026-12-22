@@ -1,4 +1,5 @@
 import { formatDateKeyInTimeZone, type Chair, type Dashboard, type Patient, type StaffMember } from "@dental/shared";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
 import { checkQuietHoursPolicy } from "../generateAppointmentWhatsAppMessage";
 import { getTomorrowDateIso } from "./dateHelpers";
 import { buildTomorrowReminderItem } from "./itemBuilder";
@@ -20,10 +21,10 @@ export function compileTomorrowReminders(
 	const clinicInfo = {
 		clinicName:
 			readOptionalStringProp(clinicProfile, "name") ||
-			clinicProfile?.clinicName ||
-			"Стоматологическая клиника «ДЕНТЕ»",
-		clinicAddress: dashboard?.clinicSettings?.profile?.address || "г. Москва, ул. Медицинская, д. 10",
-		clinicPhone: dashboard?.clinicSettings?.profile?.phone || "+7 (495) 100-20-30",
+			clinicProfile?.clinicName?.trim() ||
+			"",
+		clinicAddress: clinicProfile?.address?.trim() || "",
+		clinicPhone: clinicProfile?.phone?.trim() || "",
 	};
 
 	const allAppointments = dashboard?.appointments || [];
@@ -73,10 +74,17 @@ export function compileTomorrowReminders(
 
 	const validPhoneCount = reminders.filter((r) => Boolean(r.patientPhone)).length;
 	const missingPhoneCount = reminders.length - validPhoneCount;
-	const targetDateObj = new Date(dateIso);
+	const targetDateObj = /^\d{4}-\d{2}-\d{2}$/.test(dateIso)
+		? getClinicDayBoundsUtc(dateIso, timezone).startUtc
+		: new Date(dateIso);
 	const targetDateFormatted = Number.isNaN(targetDateObj.getTime())
 		? dateIso
-		: targetDateObj.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+		: targetDateObj.toLocaleDateString("ru-RU", {
+				weekday: "long",
+				day: "numeric",
+				month: "long",
+				timeZone: timezone,
+			});
 
 	return {
 		targetDateIso: dateIso,

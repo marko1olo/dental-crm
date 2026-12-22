@@ -9,9 +9,12 @@ export interface Billing1CExportModalProps {
 	readonly patientPhone?: string | undefined;
 	readonly patientAddress?: string | undefined;
 	readonly patientInn?: string | undefined;
+	readonly clinicId?: string | undefined;
 	readonly clinicName?: string | undefined;
 	readonly clinicInn?: string | undefined;
 	readonly clinicKpp?: string | undefined;
+	readonly clinicAddress?: string | undefined;
+	readonly clinicPhone?: string | undefined;
 	readonly contractNumber?: string | undefined;
 	readonly contractDate?: string | undefined;
 	readonly actNumber?: string | undefined;

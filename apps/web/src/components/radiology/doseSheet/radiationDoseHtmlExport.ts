@@ -1,5 +1,8 @@
+import { escapeHtml } from "@dental/shared";
 import { extractYear, normalizeDoseRecord, resolveDoseYearInClinicTz } from "./radiationDoseRecord.js";
 import type { DoseRecord } from "./types.js";
+
+export { escapeHtml };
 
 export interface DoseSheetHtmlOptions {
 	clinicName?: string | null | undefined;
@@ -10,21 +13,11 @@ export interface DoseSheetHtmlOptions {
 	paperFormat?: "A4" | "A5" | undefined;
 }
 
-export function escapeHtml(str: unknown): string {
-	if (str === null || str === undefined) return "";
-	return String(str)
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
-		.replace(/'/g, "&#039;");
-}
-
 export function generateDoseSheetHtml(
 	records: readonly Partial<DoseRecord>[],
 	options: DoseSheetHtmlOptions = {},
 ): string {
-	const clinicName = options.clinicName || 'ООО "Денте Клиник"';
+	const clinicName = options.clinicName?.trim() || "";
 	const patientName = options.patientFullName || "Пациент";
 	const cardNum = options.medicalCardNumber || "МК-0001";
 	const reportingYear = options.reportingYear || resolveDoseYearInClinicTz();
@@ -65,7 +58,7 @@ th { background: #f8fafc; font-weight: 600; }
 <body>
 <div class="header">
 	<h2>ЛИСТ УЧЕТА ДОЗОВЫХ НАГРУЗОК ПАЦИЕНТА</h2>
-	<p>Клиника: ${escapeHtml(clinicName)} | Карта: ${escapeHtml(cardNum)} | Пациент: ${escapeHtml(patientName)}${options.patientBirthDate ? ` (${escapeHtml(options.patientBirthDate)})` : ""} | Год: ${reportingYear}</p>
+	<p>${clinicName ? `Клиника: ${escapeHtml(clinicName)} | ` : ""}Карта: ${escapeHtml(cardNum)} | Пациент: ${escapeHtml(patientName)}${options.patientBirthDate ? ` (${escapeHtml(options.patientBirthDate)})` : ""} | Год: ${reportingYear}</p>
 	<p>Норматив: СанПиН 2.6.1.1192-03 (предел 1.0 мЗв/год). Автономия врача: без стационарных комиссий.</p>
 </div>
 <table>

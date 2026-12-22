@@ -6,33 +6,47 @@ export interface BuildOneCExportParamsInput {
 	readonly actNumber: string;
 	readonly docDate: string;
 	readonly docType: OneCDocumentType;
+	readonly clinicId?: string | undefined;
 	readonly clinicName: string;
 	readonly clinicInn: string;
 	readonly clinicKpp: string;
+	readonly clinicAddress?: string | undefined;
+	readonly clinicPhone?: string | undefined;
+	readonly exportId?: string | undefined;
 	readonly patientId: string;
 	readonly patientName: string;
-	readonly patientPhone?: string;
-	readonly patientAddress?: string;
+	readonly patientPhone?: string | undefined;
+	readonly patientAddress?: string | undefined;
 	readonly items: readonly OneCExportItem[];
 	readonly calculatedTotalRub: number;
-	readonly selectedContract?: string;
-	readonly selectedContractDate?: string;
+	readonly selectedContract?: string | undefined;
+	readonly selectedContractDate?: string | undefined;
 	readonly customDoctorName: string;
 }
 
 export function buildOneCExportParams(p: BuildOneCExportParamsInput): OneCExportParams {
+	const resolvedClinicName = p.clinicName.trim();
+	const resolvedClinicId = p.clinicId?.trim() || p.clinicInn.trim() || "clinic";
+	const resolvedClinicAddress = p.clinicAddress?.trim() || "";
+	const resolvedClinicPhone = p.clinicPhone?.trim() || "";
+	const resolvedExportId =
+		p.exportId?.trim() ||
+		(typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+			? crypto.randomUUID()
+			: `00000000-0000-4000-8000-${String(Date.now()).padStart(12, "0").slice(-12)}`);
+
 	return {
-		exportId: `exp-${Date.now()}`,
+		exportId: resolvedExportId,
 		generatedAt: new Date().toISOString(),
 		clinic: {
-			id: "clinic-dente",
-			name: p.clinicName,
-			fullName: p.clinicName,
+			id: resolvedClinicId,
+			name: resolvedClinicName || "Стоматологическая клиника",
+			fullName: resolvedClinicName || "Стоматологическая клиника",
 			inn: p.clinicInn,
 			kpp: p.clinicKpp,
 			isLegalEntity: true,
-			phone: "",
-			address: "г. Москва, ул. Стоматологическая, д. 10",
+			phone: resolvedClinicPhone,
+			...(resolvedClinicAddress ? { address: resolvedClinicAddress } : {}),
 		},
 		documents: [
 			{
@@ -72,7 +86,7 @@ export function buildOneCExportParams(p: BuildOneCExportParamsInput): OneCExport
 				contractNumber: p.selectedContract || null,
 				contractDate: p.selectedContractDate || null,
 				attendingDoctorName: p.customDoctorName,
-				comment: `Выгрузка из CRM DENTE: ${p.actNumber}`,
+				comment: `Выгрузка: ${p.actNumber}`,
 			},
 		],
 	};

@@ -1,7 +1,7 @@
 import React from "react";
 import { Printer } from "lucide-react";
 import type { AuditTrailEntry, ClinicComplianceMetadata } from "./types";
-import { generate152FzAuditActText, DEFAULT_CLINIC_COMPLIANCE } from "../auditTrailEngine";
+import { generate152FzAuditActText, resolveDefaultClinicCompliance } from "../auditTrailEngine";
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
 
 export interface AuditTrailActModalProps {
@@ -16,10 +16,11 @@ export function AuditTrailActModal({
 	isOpen,
 	onClose,
 	entries,
-	clinicInfo = DEFAULT_CLINIC_COMPLIANCE,
+	clinicInfo,
 	onPrintAct,
 }: AuditTrailActModalProps): React.JSX.Element | null {
 	if (!isOpen) return null;
+	const resolvedClinicInfo = clinicInfo ?? resolveDefaultClinicCompliance();
 
 	return (
 		<ResponsiveModalSurface
@@ -45,7 +46,7 @@ export function AuditTrailActModal({
 			}
 		>
 			<div className="audit-act-preview-container">
-				{generate152FzAuditActText(entries, clinicInfo)}
+				{generate152FzAuditActText(entries, resolvedClinicInfo)}
 			</div>
 		</ResponsiveModalSurface>
 	);

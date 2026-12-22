@@ -1,5 +1,16 @@
+import { escapeHtml } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { DiaryState } from "./protocolTypes.js";
 import { appendRecommendationToSoap } from "./protocolMerge.js";
+
+function resolveMemoTimezone(tz?: string | null): string {
+	const candidate = typeof tz === "string" ? tz.trim() : "";
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
 
 /** Идентификаторы ключевых послеоперационных памяток пациенту */
 export type PostOpMemoId = "surgery_extraction" | "anesthesia_caries" | "endodontics";
@@ -93,8 +104,10 @@ export interface PatientMemoRenderOptions {
 	readonly clinicName?: string | null | undefined;
 	readonly clinicPhone?: string | null | undefined;
 	readonly clinicAddress?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly toothNumber?: string | number | null | undefined;
 	readonly visitDate?: string | null | undefined;
+	readonly referenceDate?: Date | string | number | undefined;
 }
 
 /** Получить структурированную памятку по идентификатору */
@@ -114,22 +127,23 @@ export function generatePatientMemoText(
 	options?: PatientMemoRenderOptions,
 ): string {
 	const memo = getPostOpPatientMemo(memoId);
-	const clinic = options?.clinicName || "Стоматологическая клиника «DENTE»";
-	const phone = options?.clinicPhone || "+7 (495) 777-88-99";
+	const clinic = options?.clinicName?.trim() || "";
+	const phone = options?.clinicPhone?.trim() || "";
 	const toothStr = options?.toothNumber ? ` (Зуб ${options.toothNumber})` : "";
-	const dateStr = options?.visitDate || new Date().toLocaleDateString("ru-RU");
+	const tz = resolveMemoTimezone(options?.clinicTimezone);
+	const dateStr = options?.visitDate?.trim() || formatInClinicTz(options?.referenceDate ?? new Date(), tz, "DD.MM.YYYY");
+	const headerMeta = [`Дата: ${dateStr}`, ...(clinic ? [`Клиника: ${clinic}`] : [])].join(" • ");
 
 	const lines = [
 		`${memo.title.toUpperCase()}${toothStr}`,
-		`Дата: ${dateStr} • Клиника: ${clinic}`,
+		headerMeta,
 		"",
 		"КЛЮЧЕВЫЕ ПРАВИЛА И РЕКОМЕНДАЦИИ:",
 		...memo.keyRules.map((r, i) => `${i + 1}. ${r}`),
 		"",
 		"СРОЧНО СВЯЗАТЬСЯ С КЛИНИКОЙ ПРИ:",
 		...memo.urgentTriggers.map((t) => `• ${t}`),
-		"",
-		`Телефон экстренной связи клиники: ${phone}`,
+		...(phone ? ["", `Телефон экстренной связи клиники: ${phone}`] : []),
 	];
 
 	return lines.join("\n");
@@ -145,39 +159,52 @@ export function appendPatientMemoToSoap(
 	return appendRecommendationToSoap(diary, snippet);
 }
 
-/** Генерация печатной HTML-страницы А4/А5 памятки пациенту для быстрой печати в 1 клик */
+/** Генерация печатной HTML-страницы А4/А5 памятки пациенту */
 export function renderPatientMemoPrintHtml(
 	memoId: PostOpMemoId | string,
 	options?: PatientMemoRenderOptions,
 ): string {
 	const memo = getPostOpPatientMemo(memoId);
-	const clinic = options?.clinicName || "Стоматологическая клиника «DENTE» (ООО «ДЕНТЕ МЕДИКАЛ ГРУПП»)";
-	const phone = options?.clinicPhone || "+7 (495) 777-88-99";
-	const address = options?.clinicAddress || "119048, г. Москва, ул. Стоматологическая, д. 24, корп. 1";
-	const patient = options?.patientFullName || "________________________________________";
-	const doctor = options?.doctorFullName || "Врач-стоматолог";
-	const specialty = options?.doctorSpecialty || "Стоматолог-терапевт / хирург";
+	const clinic = options?.clinicName?.trim() || "Стоматологическая клиника";
+	const phone = options?.clinicPhone?.trim() || "";
+	const address = options?.clinicAddress?.trim() || "";
+	const patient = options?.patientFullName?.trim() || "________________________________________";
+	const doctor = options?.doctorFullName?.trim() || "Врач-стоматолог";
+	const specialty = options?.doctorSpecialty?.trim() || "Стоматолог-терапевт / хирург";
 	const toothStr = options?.toothNumber ? `Зуб ${options.toothNumber}` : "Область вмешательства";
-	const dateStr = options?.visitDate || new Date().toLocaleDateString("ru-RU");
+	const tz = resolveMemoTimezone(options?.clinicTimezone);
+	const dateStr = options?.visitDate?.trim() || formatInClinicTz(options?.referenceDate ?? new Date(), tz, "DD.MM.YYYY");
+	const clinicSubline = [address, phone ? `Тел: ${phone}` : ""].filter(Boolean).join(" • ");
+	const safeClinic = escapeHtml(clinic);
+	const safeSubline = escapeHtml(clinicSubline);
+	const safeBadge = escapeHtml(memo.badge);
+	const safeDate = escapeHtml(dateStr);
+	const safeTitle = escapeHtml(memo.title);
+	const safeSummary = escapeHtml(memo.summary);
+	const safePatient = escapeHtml(patient);
+	const safeTooth = escapeHtml(toothStr);
+	const safeDoctor = escapeHtml(doctor);
+	const safeSpecialty = escapeHtml(specialty);
+	const safePhone = escapeHtml(phone);
 
 	return `<div class="patient-memo-sheet" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; background: #ffffff; padding: 24px; max-width: 210mm; margin: 0 auto; line-height: 1.45; font-size: 12px;">
 	<div style="border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
 		<div>
-			<div style="font-size: 15px; font-weight: 900; text-transform: uppercase; color: #0f172a; letter-spacing: normal; word-break: normal; overflow-wrap: break-word; hyphens: none;">${clinic}</div>
-			<div style="font-size: 11px; font-weight: 600; color: #475569; margin-top: 2px;">${address} • Тел: ${phone}</div>
+			<div style="font-size: 15px; font-weight: 900; color: #0f172a; letter-spacing: normal; word-break: normal; overflow-wrap: break-word; hyphens: none;">${safeClinic}</div>
+			${safeSubline ? `<div style="font-size: 11px; font-weight: 600; color: #475569; margin-top: 2px;">${safeSubline}</div>` : ""}
 		</div>
-		<div style="text-align: right; font-size: 11px; shrink: 0;">
-			<div style="font-weight: 800; color: #0f766e;">${memo.badge}</div>
-			<div style="color: #64748b; margin-top: 2px;">Дата выдачи: <strong>${dateStr}</strong></div>
+		<div style="text-align: right; font-size: 11px; flex-shrink: 0;">
+			<div style="font-weight: 800; color: #0f766e;">${safeBadge}</div>
+			<div style="color: #64748b; margin-top: 2px;">Дата выдачи: <strong>${safeDate}</strong></div>
 		</div>
 	</div>
 
 	<div style="text-align: center; margin-bottom: 14px; padding: 8px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
-		<h1 style="font-size: 14px; font-weight: 900; text-transform: uppercase; margin: 0; color: #0f172a;">
-			${memo.title}
+		<h1 style="font-size: 14px; font-weight: 900; margin: 0; color: #0f172a;">
+			${safeTitle}
 		</h1>
 		<div style="font-size: 11px; color: #64748b; margin-top: 3px;">
-			${memo.summary}
+			${safeSummary}
 		</div>
 	</div>
 
@@ -185,19 +212,19 @@ export function renderPatientMemoPrintHtml(
 		<tbody>
 			<tr style="border-bottom: 1px solid #cbd5e1;">
 				<td style="padding: 5px 8px; font-weight: 700; background: #f8fafc; width: 20%; border-right: 1px solid #cbd5e1;">Пациент:</td>
-				<td style="padding: 5px 8px; font-weight: 700; color: #0f172a; width: 45%; border-right: 1px solid #cbd5e1;">${patient}</td>
+				<td style="padding: 5px 8px; font-weight: 700; color: #0f172a; width: 45%; border-right: 1px solid #cbd5e1;">${safePatient}</td>
 				<td style="padding: 5px 8px; font-weight: 700; background: #f8fafc; width: 15%; border-right: 1px solid #cbd5e1;">Зона:</td>
-				<td style="padding: 5px 8px; font-weight: 700; color: #0f766e; width: 20%;">${toothStr}</td>
+				<td style="padding: 5px 8px; font-weight: 700; color: #0f766e; width: 20%;">${safeTooth}</td>
 			</tr>
 			<tr>
 				<td style="padding: 5px 8px; font-weight: 700; background: #f8fafc; border-right: 1px solid #cbd5e1;">Лечащий врач:</td>
-				<td style="padding: 5px 8px; font-weight: 600; border-right: 1px solid #cbd5e1;" colspan="3">${doctor} (${specialty})</td>
+				<td style="padding: 5px 8px; font-weight: 600; border-right: 1px solid #cbd5e1;" colspan="3">${safeDoctor} (${safeSpecialty})</td>
 			</tr>
 		</tbody>
 	</table>
 
 	<div style="margin-bottom: 14px; page-break-inside: avoid; break-inside: avoid;">
-		<div style="font-size: 12px; font-weight: 900; text-transform: uppercase; color: #0f172a; margin-bottom: 8px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 4px;">
+		<div style="font-size: 12px; font-weight: 900; color: #0f172a; margin-bottom: 8px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 4px;">
 			Обязательные правила и рекомендации по уходу:
 		</div>
 		<div style="display: flex; flex-direction: column; gap: 6px;">
@@ -206,7 +233,7 @@ export function renderPatientMemoPrintHtml(
 					(rule, idx) => `
 			<div style="display: flex; align-items: flex-start; gap: 8px; background: #f8fafc; padding: 6px 10px; border-radius: 6px; border-left: 3px solid #0f766e;">
 				<span style="font-weight: 800; color: #0f766e; font-size: 11px;">${idx + 1}.</span>
-				<span style="font-size: 11px; color: #1e293b; line-height: 1.4;">${rule}</span>
+				<span style="font-size: 11px; color: #1e293b; line-height: 1.4;">${escapeHtml(rule)}</span>
 			</div>`,
 				)
 				.join("")}
@@ -215,34 +242,34 @@ export function renderPatientMemoPrintHtml(
 
 	<div style="margin-bottom: 16px; padding: 10px 12px; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px; page-break-inside: avoid; break-inside: avoid;">
 		<div style="font-size: 11px; font-weight: 900; color: #9f1239; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-			<span>СРОЧНО СВЯЗАТЬСЯ С КЛИНИКОЙ (${phone}) ПРИ:</span>
+			<span>СРОЧНО СВЯЗАТЬСЯ С КЛИНИКОЙ${safePhone ? ` (${safePhone})` : ""} ПРИ:</span>
 		</div>
 		<ul style="margin: 0; padding-left: 18px; font-size: 11px; color: #881337; line-height: 1.4;">
-			${memo.urgentTriggers.map((t) => `<li>${t}</li>`).join("")}
+			${memo.urgentTriggers.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
 		</ul>
 	</div>
 
 	<div style="margin-top: 20px; padding-top: 12px; border-top: 1.5px solid #cbd5e1; display: flex; justify-content: space-between; align-items: flex-end; font-size: 11px; page-break-inside: avoid; break-inside: avoid;">
 		<div>
 			<div style="font-weight: 700; color: #0f172a;">Памятку получил(а), рекомендации понятны:</div>
-			<div style="margin-top: 20px;">_________________________ / ${patient}</div>
+			<div style="margin-top: 20px;">_________________________ / ${safePatient}</div>
 			<div style="font-size: 9px; color: #64748b; margin-top: 2px;">(подпись пациента)</div>
 		</div>
 
-		<div style="width: 60px; height: 60px; border: 1.5px dashed #94a3b8; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #64748b; text-transform: uppercase;">
+		<div style="width: 60px; height: 60px; border: 1.5px dashed #94a3b8; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #64748b;">
 			<span>М.П.</span>
 		</div>
 
 		<div style="text-align: right;">
 			<div style="font-weight: 700; color: #0f172a;">Врач-стоматолог:</div>
-			<div style="margin-top: 20px;">_________________________ / ${doctor}</div>
+			<div style="margin-top: 20px;">_________________________ / ${safeDoctor}</div>
 			<div style="font-size: 9px; color: #64748b; margin-top: 2px;">(подпись и личная печать)</div>
 		</div>
 	</div>
 </div>`;
 }
 
-/** Клиническое фотоприложение к карте стоматологического пациента (Форма 043/у) */
+/** Клиническое фотоприложение к медицинской карте пациента */
 export interface ClinicalPhotoAttachment {
 	readonly id: string;
 	readonly toothNumber?: number | undefined;
@@ -252,11 +279,13 @@ export interface ClinicalPhotoAttachment {
 	readonly capturedAtIso?: string | undefined;
 }
 
-/** Генерация ведомости фотоприложений («До / После») для формы 043/у */
+/** Генерация ведомости фотоприложений («До / После») для медицинской карты */
 export function generatePhotoProtocolAttachmentsStatement(
 	photos: readonly ClinicalPhotoAttachment[],
+	clinicTimezone?: string | null,
 ): string {
 	if (!photos || photos.length === 0) return "";
+	const tz = resolveMemoTimezone(clinicTimezone);
 
 	const typeLabels: Record<string, string> = {
 		before: "Исходная ситуация (До лечения)",
@@ -266,12 +295,16 @@ export function generatePhotoProtocolAttachmentsStatement(
 		face_portrait: "Портретная фотография лица",
 	};
 
-	const header = "ВЕДОМОСТЬ ФОТОПРОТОКОЛА И ПРИЛОЖЕНИЙ (Форма 043/у):";
+	const header = "ВЕДОМОСТЬ ФОТОПРОТОКОЛА И ПРИЛОЖЕНИЙ:";
 	const lines = photos.map((p, idx) => {
 		const toothStr = p.toothNumber ? `Зуб ${p.toothNumber}` : "Общий вид зубного ряда";
 		const typeStr = typeLabels[p.photoType] || "Фотоснимок";
 		const descStr = p.description ? ` (${p.description})` : "";
-		const dateStr = p.capturedAtIso ? ` [${new Date(p.capturedAtIso).toLocaleDateString("ru-RU")}]` : "";
+		const parsedCaptured = p.capturedAtIso ? new Date(p.capturedAtIso) : null;
+		const dateStr =
+			parsedCaptured && !Number.isNaN(parsedCaptured.getTime())
+				? ` [${formatInClinicTz(parsedCaptured, tz, "DD.MM.YYYY")}]`
+				: "";
 		return `${idx + 1}. [${toothStr}] ${typeStr}${descStr}${dateStr}`;
 	});
 

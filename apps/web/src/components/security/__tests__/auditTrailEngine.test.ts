@@ -254,13 +254,28 @@ describe('auditTrailEngine — 5. Filtering and Search', () => {
 describe('auditTrailEngine — 6. Regulatory Exports (Roskomnadzor, FSTEC, 152-FZ)', () => {
 	it('generates valid JSON compliance report for Roskomnadzor', () => {
 		const chain = getInitialAuditTrailDemoData();
-		const jsonStr = exportAuditTrailToRoskomnadzorJson(chain);
+		const jsonStr = exportAuditTrailToRoskomnadzorJson(chain, {
+			clinicName: 'ООО «Тест Клиник»',
+			ogrn: '1227700456789',
+			inn: '7704812345',
+			operatorRegistrationNumberRoskomnadzor: '77-22-019842',
+			responsiblePersonFullName: 'Ответственное лицо по ПДн',
+			headDoctorFullName: 'Главный врач',
+			securityAdminFullName: 'Администратор ИБ',
+		});
 		const parsed = JSON.parse(jsonStr);
 
 		assert.equal(parsed.complianceStandard.includes('152-ФЗ'), true);
 		assert.equal(parsed.exportMetadata.cryptographicIntegrityVerified, true);
 		assert.equal(parsed.events.length, chain.length);
 		assert.equal(parsed.operator.rknRegistryNumber, '77-22-019842');
+
+		const emptyJsonStr = exportAuditTrailToRoskomnadzorJson(chain);
+		const emptyParsed = JSON.parse(emptyJsonStr);
+		assert.equal(emptyParsed.operator.name, '');
+		assert.equal(emptyParsed.operator.ogrn, '');
+		assert.equal(emptyParsed.operator.inn, '');
+		assert.equal(emptyParsed.operator.rknRegistryNumber, '');
 	});
 
 	it('generates valid CSV with UTF-8 BOM and correct headers', () => {

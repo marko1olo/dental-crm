@@ -8,11 +8,10 @@ import {
 import {
   generateOneCEnterpriseXml,
   type OneCDocumentType,
-  type OneCExportParams,
-  rublesToKopecks,
 } from '@dental/shared';
 import { showToast } from '../GlobalToast';
 import { DenteButton } from '../ui';
+import { buildOneCExportParams } from './one-c/buildOneCExportParams';
 
 const Billing1CExportModal = React.lazy(() =>
   import('./Billing1CExportModal').then((m) => ({ default: m.Billing1CExportModal }))
@@ -37,9 +36,12 @@ export interface OneCExportButtonProps {
   patientPhone?: string | undefined;
   patientAddress?: string | undefined;
   doctorName?: string | undefined;
+  clinicId?: string | undefined;
   clinicName?: string | undefined;
   clinicInn?: string | undefined;
   clinicKpp?: string | undefined;
+  clinicAddress?: string | undefined;
+  clinicPhone?: string | undefined;
   clinicTimezone?: string | null | undefined;
   items: readonly OneCExportItem[];
   totalRub: number;
@@ -71,9 +73,12 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
   patientPhone = '',
   patientAddress = '',
   doctorName = 'Врач стоматолог',
-  clinicName = 'ООО «ДЕНТЕ СТОМАТОЛОГИЯ»',
+  clinicId = '',
+  clinicName = '',
   clinicInn = '',
   clinicKpp = '',
+  clinicAddress = '',
+  clinicPhone = '',
   clinicTimezone,
   items,
   totalRub,
@@ -112,65 +117,27 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
       const effectiveDate = documentDate || todayIso;
       const exportId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `exp-${Date.now()}`;
 
-      const exportParams: OneCExportParams = {
+      const exportParams = buildOneCExportParams({
+        actNumber,
+        docDate: effectiveDate,
+        docType,
+        clinicId,
+        clinicName,
+        clinicInn,
+        clinicKpp,
+        clinicAddress,
+        clinicPhone,
         exportId,
-        generatedAt: new Date().toISOString(),
-        clinic: {
-          id: 'clinic-dente',
-          name: clinicName,
-          fullName: clinicName,
-          inn: clinicInn,
-          kpp: clinicKpp,
-          isLegalEntity: true,
-          phone: '',
-          address: 'г. Москва, ул. Стоматологическая, д. 10',
-        },
-        documents: [
-          {
-            id: `doc-${actNumber}`,
-            number: actNumber,
-            documentDate: effectiveDate,
-            documentTime: '12:00:00',
-            docType,
-            operationName: docType === 'act' ? 'Реализация медицинских услуг' : 'Заказ покупателя',
-            patient: {
-              id: normalizedPatientId,
-              name: patientName,
-              fullName: patientName,
-              phone: patientPhone || null,
-              address: patientAddress || null,
-              isLegalEntity: false,
-            },
-            items: items.map((it, idx) => {
-              const qty = it.quantity && it.quantity > 0 ? it.quantity : 1;
-              const unitPriceKop = rublesToKopecks(it.priceRub);
-              const discKop = rublesToKopecks(it.discountRub || 0);
-              const grossKop = unitPriceKop * qty;
-              const discountPercent = grossKop > 0 && discKop > 0
-                ? Math.min(100, Math.max(0, Math.round((discKop / grossKop) * 100)))
-                : 0;
-              const totalKop = Math.max(0, grossKop - discKop);
-              return {
-                id: it.id || `item-${idx + 1}`,
-                code804n: it.code804n || null,
-                name: it.name,
-                toothNumber: it.toothNumber ? Number(it.toothNumber) : null,
-                quantity: qty,
-                priceKopecks: unitPriceKop,
-                discountPercent,
-                totalKopecks: totalKop,
-                vatRate: 'Без НДС',
-                vatAmountKopecks: 0,
-              };
-            }),
-            totalKopecks: rublesToKopecks(totalRub),
-            contractNumber: contractNumber || null,
-            contractDate: contractDate || null,
-            attendingDoctorName: doctorName,
-            comment: `Выгрузка из CRM DENTE: ${actNumber}`,
-          },
-        ],
-      };
+        patientId: normalizedPatientId,
+        patientName,
+        patientPhone,
+        patientAddress,
+        items,
+        calculatedTotalRub: totalRub,
+        selectedContract: contractNumber,
+        selectedContractDate: contractDate,
+        customDoctorName: doctorName,
+      });
 
       const xml = generateOneCEnterpriseXml(exportParams);
       const filename = `1C_Export_${actNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}_${effectiveDate}.xml`;
@@ -225,6 +192,9 @@ export const OneCExportButton: React.FC<OneCExportButtonProps> = ({
             clinicName={clinicName}
             clinicInn={clinicInn}
             clinicKpp={clinicKpp}
+            clinicId={clinicId}
+            clinicAddress={clinicAddress}
+            clinicPhone={clinicPhone}
             items={items}
             totalRub={totalRub}
           />

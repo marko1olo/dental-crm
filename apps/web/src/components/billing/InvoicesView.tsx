@@ -56,7 +56,7 @@ export const INVOICE_STATUS_CLASSES = {
  */
 
 export const InvoicesView: React.FC<InvoicesViewProps> = ({
-	initialInvoices, patientId, patientName, currentDoctorName = "Врач-стоматолог", clinicLegalName = "ООО «ДЕНТЕ»", onClose,
+	initialInvoices, patientId, patientName, currentDoctorName = "Врач-стоматолог", clinicLegalName = "", onClose,
 }) => {
 	const memoryGuard = useMemoryLeakGuard({ debugName: "InvoicesView" });
 	const matchedPatient = useAppStore((state) => {
@@ -219,7 +219,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 			emitClinicEvent("invoices:updated", newInv);
 		}
 		setIsCreateModalOpen(false);
-		showToast(`Счет ${generatedNumber} успешно сформирован`, "success");
+		showToast(`Счет ${generatedNumber} сформирован`, "success");
 	};
 
 	if (showFiscalControl) {

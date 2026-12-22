@@ -35,6 +35,19 @@ export const OdontogramModule = React.memo(
 		const activePatient = logicCtx?.activePatient ?? null;
 		const activeDoctor = logicCtx?.activeDoctor ?? null;
 		const auth = logicCtx?.auth ?? null;
+		const clinicProfile = logicCtx?.dashboard?.clinicSettings?.profile ?? null;
+		const odontogramPrintClinic = clinicProfile
+			? {
+					clinicName: clinicProfile.clinicName,
+					legalName: clinicProfile.legalName,
+					medicalLicenseNumber: clinicProfile.medicalLicenseNumber,
+					medicalLicenseIssuedAt: clinicProfile.medicalLicenseIssuedAt,
+					address: clinicProfile.address,
+					phone: clinicProfile.phone,
+					website: clinicProfile.website,
+					timezone: clinicProfile.timezone,
+				}
+			: null;
 		const modals = useOdontogramModuleModalsState();
 
 		const syncFacade = useOdontogramModuleSyncFacade({
@@ -103,6 +116,8 @@ export const OdontogramModule = React.memo(
 						activeDoctor={activeDoctor}
 						auth={auth}
 						odontogramUseSurfaces={odontogramUseSurfaces}
+						clinic={odontogramPrintClinic}
+						clinicTimezone={clinicProfile?.timezone}
 					/>
 				</div>
 			</div>

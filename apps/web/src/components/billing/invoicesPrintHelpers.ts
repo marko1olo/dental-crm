@@ -88,7 +88,7 @@ function resolveBillingAmountFormatter(
 
 export function buildInvoicePrintHtml(
 	inv: BillingInvoice,
-	clinicLegalName = "ООО «ДЕНТЕ»",
+	clinicLegalName = "",
 	options?: InvoicePrintOptions,
 ): string {
 	const locale: SupportedUiLocale = options?.locale ?? "ru-RU";
@@ -165,7 +165,7 @@ th { background: #f8fafc; font-weight: 700; }
 
 export function buildActPrintHtml(
 	inv: BillingInvoice,
-	clinicLegalName = "ООО «ДЕНТЕ»",
+	clinicLegalName = "",
 	options?: InvoicePrintOptions,
 ): { readonly actNumber: string; readonly html: string } {
 	const actNumber = `АКТ-${inv.number.replace(/\D/g, "") || Date.now().toString().slice(-6)}`;
@@ -246,7 +246,7 @@ th { background: #f8fafc; font-weight: 700; }
  */
 export const handlePrintInvoice = (
 	inv: BillingInvoice,
-	clinicLegalName = "ООО «ДЕНТЕ»",
+	clinicLegalName = "",
 	options?: InvoicePrintOptions,
 ) => {
 	const html = buildInvoicePrintHtml(inv, clinicLegalName, options);
@@ -270,7 +270,7 @@ export const handlePrintInvoice = (
  */
 export const handlePrintAct = (
 	inv: BillingInvoice,
-	clinicLegalName = "ООО «ДЕНТЕ»",
+	clinicLegalName = "",
 	options?: InvoicePrintOptions,
 ) => {
 	const { actNumber, html } = buildActPrintHtml(inv, clinicLegalName, options);

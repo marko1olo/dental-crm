@@ -68,6 +68,10 @@ export interface VisitSummaryModalProps {
 	diary: DiaryState;
 	doctorName?: string | null;
 	doctorSpecialty?: string | null;
+	clinicName?: string | null | undefined;
+	clinicAddress?: string | null | undefined;
+	clinicPhone?: string | null | undefined;
+	clinicTimezone?: string | null | undefined;
 	lockedAt?: string | null;
 	diaryHash?: string | null;
 	hasCryptoSignature?: boolean;

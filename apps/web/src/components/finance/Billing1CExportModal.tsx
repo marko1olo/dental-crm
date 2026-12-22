@@ -18,7 +18,7 @@ export type { Billing1CExportModalProps };
 export function Billing1CExportModal(props: Billing1CExportModalProps): React.ReactElement | null {
 	const patientName = props.patientName || "Пациент";
 	const patientId = (props.patientId ?? "").trim();
-	const clinicName = props.clinicName || "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»";
+	const clinicName = props.clinicName?.trim() || "";
 	const clinicInn = props.clinicInn || "";
 	const clinicKpp = props.clinicKpp?.trim() || "";
 	const contractNumber = props.contractNumber || "Д-2026/01";
@@ -31,9 +31,12 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 		patientName,
 		patientPhone: props.patientPhone || "",
 		patientAddress: props.patientAddress || "",
+		clinicId: props.clinicId,
 		clinicName,
 		clinicInn,
 		clinicKpp,
+		clinicAddress: props.clinicAddress,
+		clinicPhone: props.clinicPhone,
 		contractNumber,
 		contractDate: props.contractDate,
 		initialActNumber: props.actNumber,

@@ -3,7 +3,13 @@
  * Поддерживает: JSON-пакет по схеме РКН, CSV с UTF-8 BOM для Excel, текстовый и HTML Акт проверки журнала.
  */
 
-import { escapeCsvCell } from '@dental/shared';
+import { escapeCsvCell, escapeHtml } from '@dental/shared';
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from '@dental/shared/time/clinicTime';
+import { isDemoShowcaseMode } from '../../../utils/demoModeModules/predicates';
 import {
 	AUDIT_EVENT_METADATA,
 	type AuditTrailEntry,
@@ -13,7 +19,7 @@ import {
 import { verifyAuditChain } from './tamperProofHashChain';
 import { detectAuditAnomalies } from './anomalyDetector';
 
-export const DEFAULT_CLINIC_COMPLIANCE: ClinicComplianceMetadata = {
+const DEMO_CLINIC_COMPLIANCE: ClinicComplianceMetadata = {
 	clinicName: 'ООО «ДЕНТЕ КЛИНИК»',
 	ogrn: '1227700456789',
 	inn: '7704812345',
@@ -23,12 +29,63 @@ export const DEFAULT_CLINIC_COMPLIANCE: ClinicComplianceMetadata = {
 	securityAdminFullName: 'Калашников Д. М.',
 };
 
+export const EMPTY_CLINIC_COMPLIANCE: ClinicComplianceMetadata = {
+	clinicName: '',
+	ogrn: '',
+	inn: '',
+	operatorRegistrationNumberRoskomnadzor: '',
+	responsiblePersonFullName: 'Ответственное лицо по ПДн',
+	headDoctorFullName: 'Главный врач',
+	securityAdminFullName: 'Администратор ИБ',
+};
+
+export function resolveDefaultClinicCompliance(): ClinicComplianceMetadata {
+	return isDemoShowcaseMode() ? DEMO_CLINIC_COMPLIANCE : EMPTY_CLINIC_COMPLIANCE;
+}
+
+export const DEFAULT_CLINIC_COMPLIANCE: ClinicComplianceMetadata = resolveDefaultClinicCompliance();
+
+const RU_MONTHS_GENITIVE = [
+	'января',
+	'февраля',
+	'марта',
+	'апреля',
+	'мая',
+	'июня',
+	'июля',
+	'августа',
+	'сентября',
+	'октября',
+	'ноября',
+	'декабря',
+] as const;
+
+function resolveAuditTimezone(tz?: string | null): string {
+	const candidate = typeof tz === 'string' ? tz.trim() : '';
+	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+}
+
+function formatAuditActDateRu(
+	referenceDate: Date | string | number = new Date(),
+	clinicTimezone?: string | null,
+): string {
+	const tz = resolveAuditTimezone(clinicTimezone);
+	const dmy = formatInClinicTz(referenceDate, tz, 'DD.MM.YYYY');
+	const [dayStr = '', monthStr = '', yearStr = ''] = dmy.split('.');
+	const day = Number.parseInt(dayStr, 10);
+	const monthIdx = Number.parseInt(monthStr, 10) - 1;
+	const monthName = RU_MONTHS_GENITIVE[monthIdx];
+	return monthName && Number.isFinite(day) && yearStr
+		? `${day} ${monthName} ${yearStr} г.`
+		: dmy;
+}
+
 /**
  * Формирует валидированный JSON-пакет для проверки Роскомнадзором / ФСТЭК.
  */
 export function exportAuditTrailToRoskomnadzorJson(
 	entries: readonly AuditTrailEntry[],
-	clinicInfo: ClinicComplianceMetadata = DEFAULT_CLINIC_COMPLIANCE,
+	clinicInfo: ClinicComplianceMetadata = resolveDefaultClinicCompliance(),
 ): string {
 	const verification = verifyAuditChain(entries);
 	const anomalies = detectAuditAnomalies(entries);
@@ -151,15 +208,15 @@ export function exportAuditTrailToCsv(entries: readonly AuditTrailEntry[]): stri
  */
 export function generate152FzAuditActText(
 	entries: readonly AuditTrailEntry[],
-	clinicInfo: ClinicComplianceMetadata = DEFAULT_CLINIC_COMPLIANCE,
+	clinicInfo: ClinicComplianceMetadata = resolveDefaultClinicCompliance(),
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly referenceDate?: Date | string | number | undefined;
+	},
 ): string {
 	const verification = verifyAuditChain(entries);
 	const anomalies = detectAuditAnomalies(entries);
-	const dateFormatted = new Date().toLocaleDateString('ru-RU', {
-		year: 'numeric',
-		month: 'long',
-		day: 'numeric',
-	});
+	const dateFormatted = formatAuditActDateRu(options?.referenceDate, options?.clinicTimezone);
 
 	const firstDate = entries[0]?.timestamp ?? '—';
 	const lastDate = entries[entries.length - 1]?.timestamp ?? '—';
@@ -225,21 +282,37 @@ export function generate152FzAuditActText(
  */
 export function generate152FzAuditActHtml(
 	entries: readonly AuditTrailEntry[],
-	clinicInfo: ClinicComplianceMetadata = DEFAULT_CLINIC_COMPLIANCE,
+	clinicInfo: ClinicComplianceMetadata = resolveDefaultClinicCompliance(),
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly referenceDate?: Date | string | number | undefined;
+	},
 ): string {
 	const verification = verifyAuditChain(entries);
 	const anomalies = detectAuditAnomalies(entries);
-	const dateFormatted = new Date().toLocaleDateString('ru-RU', {
-		year: 'numeric',
-		month: 'long',
-		day: 'numeric',
-	});
+	const dateFormatted = formatAuditActDateRu(options?.referenceDate, options?.clinicTimezone);
+	const safeClinicName = escapeHtml(clinicInfo.clinicName);
+	const safeInn = escapeHtml(clinicInfo.inn);
+	const safeOgrn = escapeHtml(clinicInfo.ogrn);
+	const safeRkn = escapeHtml(clinicInfo.operatorRegistrationNumberRoskomnadzor);
+	const safeHeadDoctor = escapeHtml(clinicInfo.headDoctorFullName);
+	const safeResponsible = escapeHtml(clinicInfo.responsiblePersonFullName);
+	const safeSecurityAdmin = escapeHtml(clinicInfo.securityAdminFullName);
+	const requisitesParts = [
+		safeInn ? `ИНН ${safeInn}` : '',
+		safeOgrn ? `ОГРН ${safeOgrn}` : '',
+	].filter(Boolean);
+	const operatorDisplay = safeClinicName
+		? `${safeClinicName}${requisitesParts.length > 0 ? ` (${requisitesParts.join(', ')})` : ''}`
+		: requisitesParts.length > 0
+			? requisitesParts.join(', ')
+			: '—';
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Акт проверки журнала 152-ФЗ — ${clinicInfo.clinicName}</title>
+<title>Акт проверки журнала 152-ФЗ${safeClinicName ? ` — ${safeClinicName}` : ''}</title>
 <style>
   body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 2rem; font-size: 13px; line-height: 1.5; }
   h1 { font-size: 16px; text-align: center; text-transform: uppercase; margin-bottom: 0.25rem; }
@@ -262,12 +335,12 @@ export function generate152FzAuditActHtml(
   <div class="subtitle">В соответствии с требованиями 152-ФЗ РФ и Приказа ФСТЭК России № 21</div>
 
   <table class="meta-table">
-    <tr><td><strong>Организация-оператор:</strong></td><td>${clinicInfo.clinicName} (ИНН ${clinicInfo.inn}, ОГРН ${clinicInfo.ogrn})</td></tr>
-    <tr><td><strong>Рег. номер Роскомнадзора:</strong></td><td>${clinicInfo.operatorRegistrationNumberRoskomnadzor}</td></tr>
-    <tr><td><strong>Дата проверки:</strong></td><td>${dateFormatted}</td></tr>
+    <tr><td><strong>Организация-оператор:</strong></td><td>${operatorDisplay}</td></tr>
+    <tr><td><strong>Рег. номер Роскомнадзора:</strong></td><td>${safeRkn || '—'}</td></tr>
+    <tr><td><strong>Дата проверки:</strong></td><td>${escapeHtml(dateFormatted)}</td></tr>
     <tr><td><strong>Всего записей в цепочке:</strong></td><td>${entries.length} событий</td></tr>
     <tr><td><strong>Целостность SHA-256 Ledger:</strong></td><td><span class="status-badge ${verification.isValid ? 'status-ok' : 'status-bad'}">${verification.isValid ? 'ВЕРИФИЦИРОВАНА' : 'НАРУШЕНА'}</span></td></tr>
-    <tr><td><strong>Хэш последнего блока:</strong></td><td><code>${verification.latestHash}</code></td></tr>
+    <tr><td><strong>Хэш последнего блока:</strong></td><td><code>${escapeHtml(verification.latestHash)}</code></td></tr>
   </table>
 
   <div class="section-title">Аномалии и инциденты безопасности (${anomalies.length} шт.)</div>
@@ -277,15 +350,15 @@ export function generate152FzAuditActHtml(
 			: `<table class="table">
       <thead><tr><th>№</th><th>Код</th><th>Критичность</th><th>Сотрудник</th><th>Описание</th></tr></thead>
       <tbody>
-        ${anomalies.map((a, i) => `<tr><td>${i + 1}</td><td>${a.code}</td><td>${a.severity}</td><td>${a.actorFullName ?? 'Система'}</td><td>${a.descriptionRu}</td></tr>`).join('')}
+        ${anomalies.map((a, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(a.code)}</td><td>${escapeHtml(a.severity)}</td><td>${escapeHtml(a.actorFullName ?? 'Система')}</td><td>${escapeHtml(a.descriptionRu)}</td></tr>`).join('')}
       </tbody>
     </table>`
 	}
 
   <div class="sign-grid">
-    <div class="sign-box">Руководитель клиники / ИП<br><strong>${clinicInfo.headDoctorFullName}</strong></div>
-    <div class="sign-box">Ответственный за ПДн<br><strong>${clinicInfo.responsiblePersonFullName}</strong></div>
-    <div class="sign-box">Администратор ИБ<br><strong>${clinicInfo.securityAdminFullName}</strong></div>
+    <div class="sign-box">Руководитель клиники / ИП<br><strong>${safeHeadDoctor}</strong></div>
+    <div class="sign-box">Ответственный за ПДн<br><strong>${safeResponsible}</strong></div>
+    <div class="sign-box">Администратор ИБ<br><strong>${safeSecurityAdmin}</strong></div>
   </div>
 </body>
 </html>`;

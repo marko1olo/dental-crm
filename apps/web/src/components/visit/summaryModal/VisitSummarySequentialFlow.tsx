@@ -1,5 +1,10 @@
 import React from "react";
 import { rublesToKopecks } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { QuickBookingDrawer } from "../../schedule/QuickBookingDrawer";
 import type { VisitDiaryEntry043 } from "../../emr";
 import { ClinicalProtocolsCatalogModal } from "../clinicalCatalog/ClinicalProtocolsCatalogModal";
@@ -38,9 +43,13 @@ export function VisitSummarySequentialFlow({
 							: 16
 				}
 				onApplyPatch={(patch) => {
+					const rawTz = appLogic?.dashboard?.clinicSettings?.profile?.timezone;
+					const tz = typeof rawTz === "string" && isValidIanaTimeZone(rawTz.trim())
+						? rawTz.trim()
+						: DEFAULT_CLINIC_TIMEZONE;
 					const synthesized: VisitDiaryEntry043 = {
 						id: `diary-${Date.now()}`,
-						entryDate: new Date().toISOString().split("T")[0] || "2026-08-22",
+						entryDate: getClinicTodayYmd(tz),
 						doctorFullName: props.doctorName || "Врач-стоматолог",
 						subjectiveComplaints: patch.complaint || patch.anamnesis || "",
 						objectiveStatusLocalis: patch.objectiveStatus || "",
@@ -116,7 +125,7 @@ export function VisitSummarySequentialFlow({
 			<CashRegisterStudioModal
 				isOpen={true}
 				onClose={() => state.setIsPaymentModalOpen(false)}
-				patientId={props.patient?.id || appLogic?.activePatientId || "pat-walkin"}
+				patientId={props.patient?.id || appLogic?.activePatientId || ""}
 				patientName={state.patientName !== "—" ? state.patientName : "Пациент"}
 				patientPhone={props.patient?.phone || ""}
 				visitId={(appLogic?.activeVisitId as string | undefined) ?? undefined}
@@ -127,7 +136,7 @@ export function VisitSummarySequentialFlow({
 				patientFamilyBalanceKopecks={rublesToKopecks(state.effectiveFamilyBalanceRub)}
 				cashierFullName={props.doctorName || "Врач-стоматолог"}
 				doctorFullName={props.doctorName || appLogic?.activeDoctor?.fullName || "Врач-стоматолог"}
-				clinicLegalName={appLogic?.dashboard?.clinicSettings?.profile?.legalName || "ООО «ДЕНТЕ»"}
+				clinicLegalName={appLogic?.dashboard?.clinicSettings?.profile?.legalName?.trim() || appLogic?.dashboard?.clinicSettings?.profile?.clinicName?.trim() || ""}
 				serviceTitle={enrichedItems[0]?.name || "Стоматологические услуги"}
 				onSuccess={state.handlePaymentSuccessCallback}
 			/>

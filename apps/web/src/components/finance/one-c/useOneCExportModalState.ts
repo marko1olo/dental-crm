@@ -24,9 +24,12 @@ export interface UseOneCExportModalStateParams {
 	readonly patientName: string;
 	readonly patientPhone: string;
 	readonly patientAddress: string;
+	readonly clinicId?: string | undefined;
 	readonly clinicName: string;
 	readonly clinicInn: string;
 	readonly clinicKpp: string;
+	readonly clinicAddress?: string | undefined;
+	readonly clinicPhone?: string | undefined;
 	readonly contractNumber: string;
 	readonly contractDate?: string | undefined;
 	readonly initialActNumber?: string | undefined;
@@ -162,8 +165,13 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 				return "<!-- Укажите пациента для формирования индивидуального XML 1С (или обновите пакет из БД за период) -->";
 			}
 			const exportParams = buildOneCExportParams({
-				actNumber, docDate, docType, clinicName: p.clinicName, clinicInn: p.clinicInn,
-				clinicKpp: p.clinicKpp, patientId: p.patientId, patientName: p.patientName,
+				actNumber, docDate, docType,
+				...(p.clinicId !== undefined ? { clinicId: p.clinicId } : {}),
+				clinicName: p.clinicName, clinicInn: p.clinicInn,
+				clinicKpp: p.clinicKpp,
+				...(p.clinicAddress !== undefined ? { clinicAddress: p.clinicAddress } : {}),
+				...(p.clinicPhone !== undefined ? { clinicPhone: p.clinicPhone } : {}),
+				patientId: p.patientId, patientName: p.patientName,
 				patientPhone: p.patientPhone, patientAddress: p.patientAddress, items: effectiveItems,
 				calculatedTotalRub, selectedContract, selectedContractDate, customDoctorName,
 			});

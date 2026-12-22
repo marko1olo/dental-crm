@@ -11,7 +11,7 @@ import type {
 	AuditMetrics,
 } from './types';
 import {
-	DEFAULT_CLINIC_COMPLIANCE,
+	resolveDefaultClinicCompliance,
 	createAuditEntry,
 	verifyAuditChain,
 	detectAuditAnomalies,
@@ -93,8 +93,12 @@ export interface UseAuditTrailHubModalControllerResult {
 export function useAuditTrailHubModalController({
 	isOpen,
 	initialEntries,
-	clinicInfo = DEFAULT_CLINIC_COMPLIANCE,
+	clinicInfo,
 }: UseAuditTrailHubModalControllerParams): UseAuditTrailHubModalControllerResult {
+	const resolvedClinicInfo = useMemo(
+		() => clinicInfo ?? resolveDefaultClinicCompliance(),
+		[clinicInfo],
+	);
 	const [entries, setEntries] = useState<readonly AuditTrailEntry[]>(() => {
 		return initialEntries ?? [];
 	});
@@ -278,7 +282,7 @@ export function useAuditTrailHubModalController({
 	}, [showToast]);
 
 	const handleExportJson = useCallback((): void => {
-		const jsonString = exportAuditTrailToRoskomnadzorJson(entries, clinicInfo);
+		const jsonString = exportAuditTrailToRoskomnadzorJson(entries, resolvedClinicInfo);
 		const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
@@ -287,7 +291,7 @@ export function useAuditTrailHubModalController({
 		a.click();
 		URL.revokeObjectURL(url);
 		showToast('Выгрузка JSON (Роскомнадзор / ФСТЭК) скачана');
-	}, [entries, clinicInfo, showToast]);
+	}, [entries, resolvedClinicInfo, showToast]);
 
 	const handleExportCsv = useCallback((): void => {
 		const csvString = exportAuditTrailToCsv(entries);
@@ -302,12 +306,12 @@ export function useAuditTrailHubModalController({
 	}, [entries, showToast]);
 
 	const handlePrintAct = useCallback((): void => {
-		const html = generate152FzAuditActHtml(entries, clinicInfo);
+		const html = generate152FzAuditActHtml(entries, resolvedClinicInfo);
 		DentePrintEngine.printHtml(html, {
 			title: 'Акт аудита доступа',
 			printDelayMs: 120,
 		});
-	}, [entries, clinicInfo]);
+	}, [entries, resolvedClinicInfo]);
 
 	const toggleOnlyAnomalies = useCallback((): void => {
 		setOnlyAnomalies((prev) => !prev);

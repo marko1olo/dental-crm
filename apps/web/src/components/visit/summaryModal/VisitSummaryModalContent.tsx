@@ -443,6 +443,10 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 				}
 				doctorName={doctorName}
 				doctorSpecialty={doctorSpecialty || "Врач-стоматолог"}
+				clinicName={props.clinicName ?? null}
+				clinicAddress={props.clinicAddress ?? null}
+				clinicPhone={props.clinicPhone ?? null}
+				clinicTimezone={props.clinicTimezone ?? null}
 				toothNumber={abnormalTeeth[0]?.toothNumber}
 			/>
 

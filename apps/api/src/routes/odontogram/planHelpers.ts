@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	patients,
@@ -93,7 +93,8 @@ export function serializeTreatmentPlan(
 			: null,
 		discountMode: plan.discountMode ?? "plan_fixed",
 		planDiscountPercent: Number(plan.planDiscountPercent ?? 0),
-		planDiscountRub: Number(plan.planDiscountKopecks ?? 0) / 100,
+		planDiscountKopecks: Number(plan.planDiscountKopecks ?? 0),
+		planDiscountRub: kopecksToRubles(plan.planDiscountKopecks ?? 0),
 		approvedAt: plan.approvedAt ? plan.approvedAt.toISOString() : null,
 		createdAt: plan.createdAt.toISOString(),
 		updatedAt: (plan.updatedAt ?? plan.createdAt).toISOString(),

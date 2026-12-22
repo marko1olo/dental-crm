@@ -4,6 +4,7 @@ import type {
 	OdontogramActivePatientContext,
 	OdontogramAuthContext,
 } from "./OdontogramModalsLayer";
+import type { OdontogramPrintClinicContext } from "./print/OdontogramPrintHeader";
 import type { useOdontogramModuleModalsState } from "./useOdontogramModuleModalsState";
 import type { useOdontogramModuleSyncFacade } from "./useOdontogramModuleSyncFacade";
 
@@ -16,4 +17,6 @@ export interface OdontogramModuleModalsBridgeProps {
 	readonly activeDoctor?: OdontogramActiveDoctorContext | null | undefined;
 	readonly auth?: OdontogramAuthContext | null | undefined;
 	readonly odontogramUseSurfaces?: boolean | undefined;
+	readonly clinic?: OdontogramPrintClinicContext | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
