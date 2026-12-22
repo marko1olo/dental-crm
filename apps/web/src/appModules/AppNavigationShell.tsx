@@ -26,7 +26,8 @@ import type { useAppLogic } from "../useAppLogic";
 import type { CommunicationTask, GeneratedDocument, ImagingStudy, StaffRole } from "@dental/shared";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 import type { ActiveCitoAlert } from "../hooks/useLanP2P";
-import { initCapacitorHardwareBackStack, initCapacitorShellPlugins } from "../native/mobileBridge";
+import { initCapacitorHardwareBackStack } from "../native/mobile/modalBackStack";
+import { initCapacitorShellPlugins } from "../native/mobile/deviceAndNetworkBridge";
 
 const TelephonyDrawer = lazyWithRetry(() =>
 	import("../components/telephony/TelephonyDrawer").then((m) => ({

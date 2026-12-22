@@ -401,16 +401,65 @@ describe("Wave F6: APK Diet, Capacitor v8 Hardware Back, BroadcastChannel, Teleg
 		assert.equal(okRes.ok, true);
 	});
 
-	it("6. Public assets diet invariants: radiology/models/proofs removed and auth-art <= 600 KB (24-36 curated AVIF starter scenes)", () => {
-		const webRoot = fs.existsSync(path.resolve(process.cwd(), "apps/web"))
-			? path.resolve(process.cwd(), "apps/web")
-			: process.cwd();
+	it("6. Public assets diet invariants: radiology/proofs removed, server ONNX weights authorized & stripped from dist/APK, and auth-art <= 600 KB", () => {
+		const repoRoot = fs.existsSync(path.resolve(process.cwd(), "apps/web"))
+			? process.cwd()
+			: path.resolve(process.cwd(), "../..");
+		const webRoot = path.join(repoRoot, "apps/web");
 		const publicDir = path.join(webRoot, "public");
+		const distDir = path.join(webRoot, "dist");
 
 		assert.equal(fs.existsSync(path.join(publicDir, "radiology")), false);
-		assert.equal(fs.existsSync(path.join(publicDir, "models")), false);
 		assert.equal(fs.existsSync(path.join(publicDir, "proofs")), false);
 		assert.equal(fs.existsSync(path.join(publicDir, "dente-preview.css")), false);
+
+		// Server-only ONNX models under public/models/ (used by @dental/api cepha29OnnxEngine)
+		// must be explicitly registered in MODEL_LICENSE_MANIFEST.json and excluded from built dist/APK.
+		const publicModelsDir = path.join(publicDir, "models");
+		if (fs.existsSync(publicModelsDir)) {
+			const manifestRaw = fs.readFileSync(path.join(repoRoot, "MODEL_LICENSE_MANIFEST.json"), "utf8");
+			const manifestParsed: unknown = JSON.parse(manifestRaw);
+			const registeredPaths = new Set<string>();
+			const trackedExts = new Set<string>([".onnx", ".gguf", ".bin"]);
+			if (typeof manifestParsed === "object" && manifestParsed !== null) {
+				if ("models" in manifestParsed && Array.isArray(manifestParsed.models)) {
+					for (const entry of manifestParsed.models) {
+						if (typeof entry === "object" && entry !== null && "path" in entry && typeof entry.path === "string") {
+							registeredPaths.add(entry.path.replaceAll("\\", "/"));
+						}
+					}
+				}
+				if ("trackedExtensions" in manifestParsed && Array.isArray(manifestParsed.trackedExtensions)) {
+					trackedExts.clear();
+					for (const ext of manifestParsed.trackedExtensions) {
+						if (typeof ext === "string") trackedExts.add(ext.toLowerCase());
+					}
+				}
+			}
+			const collectWeights = (dir: string, out: string[] = []): string[] => {
+				for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+					const full = path.join(dir, entry.name);
+					if (entry.isDirectory()) collectWeights(full, out);
+					else if (entry.isFile() && trackedExts.has(path.extname(entry.name).toLowerCase())) {
+						out.push(path.relative(repoRoot, full).replaceAll("\\", "/"));
+					}
+				}
+				return out;
+			};
+			for (const relWeight of collectWeights(publicModelsDir)) {
+				assert.ok(
+					registeredPaths.has(relWeight),
+					`Model weight ${relWeight} must be registered in MODEL_LICENSE_MANIFEST.json`,
+				);
+			}
+		}
+		if (fs.existsSync(distDir)) {
+			assert.equal(
+				fs.existsSync(path.join(distDir, "models")),
+				false,
+				"Built dist/models must be excluded so server-only ONNX weights never bloat Web dist or Android APK",
+			);
+		}
 
 		const authArtDir = path.join(publicDir, "auth-art");
 		let authArtBytes = 0;

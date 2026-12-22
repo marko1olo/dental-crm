@@ -5,13 +5,12 @@
  * as well as PointerType ergonomics (fine vs coarse) and Safe Area DOM synchronization.
  */
 
-import { isDesktopApp } from "../../native/desktopBridge";
+import { isDesktopApp } from "../../native/desktop/platformDetection";
 import {
 	getDeviceFormFactor,
 	getSafeAreaInsets,
-	isMobileApp,
-	isNativePlatform,
-} from "../../native/mobileBridge";
+} from "../../native/mobile/deviceAndNetworkBridge";
+import { isMobileApp, isNativePlatform } from "../../native/mobile/platform";
 import { logger } from "../../utils/logger";
 import type {
 	OmniEnvironment,
