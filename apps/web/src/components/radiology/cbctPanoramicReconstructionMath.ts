@@ -6,7 +6,10 @@
 
 export {
 	type PanoramicVerticalCoverage,
+	type ExtendedOpgArchResult,
 	PANORAMIC_STANDARD_DUAL_ARCH_MAX_HEIGHT_MM,
+	DEFAULT_OPG_EXTEND_RETROMOLAR_MM,
+	buildExtendedOpgArchCurve,
 	resolvePanoramicVerticalCoverage,
 	resolveOcclusalCenterZ,
 	downsampleVolumeData,

@@ -37,7 +37,13 @@ export interface AxialMIPSlab {
 	readonly spacingMm: Point2D;
 	readonly centerZMm: number;
 	readonly thicknessMm: number;
-	readonly mode?: "mip" | "average" | "single";
+	readonly mode?: "mip" | "average" | "single" | "p75";
+	/** Pre-clipping binary metal core mask (1 = voxel > titanium/metal threshold in Z slab). */
+	readonly rawMetalMask2D?: Uint8Array | undefined;
+	/** Separable Gaussian glare proximity map derived from `rawMetalMask2D` via `cbctMetalGlareMath`. */
+	readonly metalGlare2D?: Float32Array | undefined;
+	/** True when at least one dense metallic core voxel was detected before clamping. */
+	readonly hasMetalCores?: boolean | undefined;
 }
 
 export interface OcclusalDensitySliceProfile {
@@ -121,6 +127,7 @@ export function computeOcclusalDensityProfile(
 	const cancellousThresh = Math.max(250, cal.cancellousBoneThresholdHu);
 	const metalClip = Math.min(3500, Math.max(2800, cal.metalArtifactThresholdHu));
 	const metalSkipHu = Math.max(3650, (cal.metalArtifactThresholdHu || 3200) + 600);
+	const enamelMaxContributionHu = Math.min(metalSkipHu, enamelThresh + 1200);
 
 	const { width, height, depth } = volume.dimensions;
 	const { z: spacingZ } = volume.spacingMm;
@@ -149,9 +156,11 @@ export function computeOcclusalDensityProfile(
 				const rawHu = (data[yOffset + x] ?? -1000) + shift;
 				const hu = Math.min(rawHu, metalClip);
 
-				// Titanium/metal hardware (> ~3100 HU) must never masquerade as natural tooth enamel.
+				// Titanium/metal hardware (>= metalSkipHu) must never masquerade as natural tooth enamel,
+				// while dense natural enamel (2800..3650 HU) is retained with clamped per-voxel contribution
+				// so single restorations cannot 10x overpower an opposing natural arch.
 				if (rawHu >= enamelThresh && rawHu < metalSkipHu) {
-					enamelSum += rawHu - enamelThresh;
+					enamelSum += Math.min(rawHu, enamelMaxContributionHu) - enamelThresh;
 					boneSum += hu - boneThresh;
 					cancellousSum += hu - cancellousThresh;
 				} else if (hu >= boneThresh) {

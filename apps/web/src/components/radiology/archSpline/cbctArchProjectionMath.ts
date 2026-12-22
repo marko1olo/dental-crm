@@ -1,25 +1,79 @@
 import type { Point2D } from "../cbctCaliperNerveMath";
-import type { DentalArchAnchor, DentalArchCurve } from "./cbctArchSplineTypes";
+import type {
+	CbctArchHeadAlignmentMeta,
+	CbctDualJawTroughRecommendation,
+	DentalArchAnchor,
+	DentalArchCurve,
+} from "./cbctArchSplineTypes";
 import { DEFAULT_MANDIBULAR_ARCH_ANCHORS, DEFAULT_MAXILLARY_ARCH_ANCHORS } from "./cbctArchSplineTypes";
 import { fitSmoothDentalArchSpline, calculateArchLengthMm } from "./cbctArchCatmullRomSpline";
 import {
-	collapseToMagneticControlPoints,
+	collapseToAdaptiveMagneticHandles,
 	expandMagneticControlPointsTo16,
+	type CbctAnatomicalSpan,
+	type CbctArchFitStatus,
+	type CbctArchStrategy,
+	type CbctFovSizeTier,
 	type CbctHuCalibrationResult,
 	type CbctJawGeometryClass,
+	type CbctJawPresence,
 	type CbctOcclusalPlaneTilt,
 	type MagneticArchControlPoint,
 } from "@dental/shared/radiology";
 
 export interface BuildDentalArchCurveExtras {
 	readonly jawGeometryClass?: CbctJawGeometryClass | undefined;
+	readonly fovSizeTier?: CbctFovSizeTier | undefined;
+	readonly anatomicalSpan?: CbctAnatomicalSpan | undefined;
+	readonly jawPresence?: CbctJawPresence | undefined;
+	readonly recommendedStrategy?: CbctArchStrategy | undefined;
+	readonly effWidthMm?: number | undefined;
+	readonly effApMm?: number | undefined;
+	readonly effHeightZMm?: number | undefined;
 	readonly isSmallFov?: boolean | undefined;
 	readonly isPediatricSuspected?: boolean | undefined;
+	readonly isPartialFrontOnly?: boolean | undefined;
 	readonly occlusalPlaneTilt?: CbctOcclusalPlaneTilt | undefined;
 	readonly huCalibration?: CbctHuCalibrationResult | undefined;
 	readonly magneticControlPoints?: readonly MagneticArchControlPoint[] | undefined;
 	readonly optimalTroughThicknessMm?: number | undefined;
 	readonly isEdentulous?: boolean | undefined;
+	readonly headAlignment?: CbctArchHeadAlignmentMeta | undefined;
+	readonly dualJawTrough?: CbctDualJawTroughRecommendation | undefined;
+	readonly archFitStatus?: CbctArchFitStatus | undefined;
+	readonly archConfidence?: number | undefined;
+	readonly metalOccludedFraction?: number | undefined;
+	readonly archAbstainReasonsRu?: readonly string[] | undefined;
+}
+
+function preserveArchMetadata(
+	archCurve: DentalArchCurve,
+	overrideMagnetic?: readonly MagneticArchControlPoint[] | undefined,
+): BuildDentalArchCurveExtras {
+	return {
+		jawGeometryClass: archCurve.jawGeometryClass,
+		fovSizeTier: archCurve.fovSizeTier,
+		anatomicalSpan: archCurve.anatomicalSpan,
+		jawPresence: archCurve.jawPresence,
+		recommendedStrategy: archCurve.recommendedStrategy,
+		effWidthMm: archCurve.effWidthMm,
+		effApMm: archCurve.effApMm,
+		effHeightZMm: archCurve.effHeightZMm,
+		isSmallFov: archCurve.isSmallFov,
+		isPediatricSuspected: archCurve.isPediatricSuspected,
+		isPartialFrontOnly: archCurve.isPartialFrontOnly,
+		occlusalPlaneTilt: archCurve.occlusalPlaneTilt,
+		huCalibration: archCurve.huCalibration,
+		...(overrideMagnetic !== undefined ? { magneticControlPoints: overrideMagnetic } : {}),
+		optimalTroughThicknessMm: archCurve.optimalTroughThicknessMm,
+		isEdentulous: archCurve.isEdentulous,
+		headAlignment: archCurve.headAlignment,
+		dualJawTrough: archCurve.dualJawTrough,
+		archFitStatus: archCurve.archFitStatus,
+		archConfidence: archCurve.archConfidence,
+		metalOccludedFraction: archCurve.metalOccludedFraction,
+		archAbstainReasonsRu: archCurve.archAbstainReasonsRu,
+	};
 }
 
 /**
@@ -36,7 +90,8 @@ export function projectPointOntoArchSpline(
 	}
 	if (spline.length === 1) {
 		return {
-			projectedPoint: { ...firstPt }, distanceAlongArchMm: 0,
+			projectedPoint: { ...firstPt },
+			distanceAlongArchMm: 0,
 			lateralOffsetMm: Math.hypot(pt.x - firstPt.x, pt.y - firstPt.y),
 		};
 	}
@@ -68,7 +123,11 @@ export function projectPointOntoArchSpline(
 		accumulatedDist += segLen;
 	}
 
-	return { projectedPoint: bestPt, distanceAlongArchMm: Number(bestArcDist.toFixed(2)), lateralOffsetMm: Number(Math.sqrt(bestDistSq).toFixed(2)) };
+	return {
+		projectedPoint: bestPt,
+		distanceAlongArchMm: Number(bestArcDist.toFixed(2)),
+		lateralOffsetMm: Number(Math.sqrt(bestDistSq).toFixed(2)),
+	};
 }
 
 /** Builds a complete DentalArchCurve model from anchor points or an explicit smooth spline. */
@@ -88,7 +147,15 @@ export function buildDentalArchCurve(
 	const totalLength = calculateArchLengthMm(spline);
 	const magneticPoints =
 		v2Extras?.magneticControlPoints ??
-		collapseToMagneticControlPoints(anchors.map((a) => ({ xMm: a.positionMm.x, yMm: a.positionMm.y })));
+		collapseToAdaptiveMagneticHandles(
+			anchors.map((a) => ({ xMm: a.positionMm.x, yMm: a.positionMm.y })),
+			{
+				jawType,
+				fovSizeTier: v2Extras?.fovSizeTier,
+				anatomicalSpan: v2Extras?.anatomicalSpan,
+				isEdentulous: v2Extras?.isEdentulous,
+			},
+		);
 
 	return {
 		id: `arch-${jawType}-${Date.now()}`,
@@ -99,13 +166,29 @@ export function buildDentalArchCurve(
 		focalTroughThicknessMm,
 		...(typeof planeZMm === "number" && Number.isFinite(planeZMm) ? { planeZMm } : {}),
 		...(v2Extras?.jawGeometryClass ? { jawGeometryClass: v2Extras.jawGeometryClass } : {}),
+		...(v2Extras?.fovSizeTier ? { fovSizeTier: v2Extras.fovSizeTier } : {}),
+		...(v2Extras?.anatomicalSpan ? { anatomicalSpan: v2Extras.anatomicalSpan } : {}),
+		...(v2Extras?.jawPresence ? { jawPresence: v2Extras.jawPresence } : {}),
+		...(v2Extras?.recommendedStrategy ? { recommendedStrategy: v2Extras.recommendedStrategy } : {}),
+		...(v2Extras?.effWidthMm !== undefined ? { effWidthMm: v2Extras.effWidthMm } : {}),
+		...(v2Extras?.effApMm !== undefined ? { effApMm: v2Extras.effApMm } : {}),
+		...(v2Extras?.effHeightZMm !== undefined ? { effHeightZMm: v2Extras.effHeightZMm } : {}),
 		...(v2Extras?.isSmallFov !== undefined ? { isSmallFov: v2Extras.isSmallFov } : {}),
 		...(v2Extras?.isPediatricSuspected !== undefined ? { isPediatricSuspected: v2Extras.isPediatricSuspected } : {}),
+		...(v2Extras?.isPartialFrontOnly !== undefined ? { isPartialFrontOnly: v2Extras.isPartialFrontOnly } : {}),
 		...(v2Extras?.occlusalPlaneTilt ? { occlusalPlaneTilt: v2Extras.occlusalPlaneTilt } : {}),
 		...(v2Extras?.huCalibration ? { huCalibration: v2Extras.huCalibration } : {}),
 		...(magneticPoints.length > 0 ? { magneticControlPoints: magneticPoints } : {}),
 		...(v2Extras?.optimalTroughThicknessMm !== undefined ? { optimalTroughThicknessMm: v2Extras.optimalTroughThicknessMm } : {}),
 		...(v2Extras?.isEdentulous !== undefined ? { isEdentulous: v2Extras.isEdentulous } : {}),
+		...(v2Extras?.headAlignment ? { headAlignment: v2Extras.headAlignment } : {}),
+		...(v2Extras?.dualJawTrough ? { dualJawTrough: v2Extras.dualJawTrough } : {}),
+		...(v2Extras?.archFitStatus ? { archFitStatus: v2Extras.archFitStatus } : {}),
+		...(v2Extras?.archConfidence !== undefined ? { archConfidence: v2Extras.archConfidence } : {}),
+		...(v2Extras?.metalOccludedFraction !== undefined ? { metalOccludedFraction: v2Extras.metalOccludedFraction } : {}),
+		...(v2Extras?.archAbstainReasonsRu && v2Extras.archAbstainReasonsRu.length > 0
+			? { archAbstainReasonsRu: v2Extras.archAbstainReasonsRu }
+			: {}),
 	};
 }
 
@@ -122,7 +205,7 @@ export function createDentalArchCurve(
 	return buildDentalArchCurve(jawTypeOrAnchors, jawType, focalTroughThicknessMm, planeZMm);
 }
 
-/** Updates physical 2D millimeter position (X, Y) of an anchor point on the dental arch curve. */
+/** Updates physical 2D millimeter position (X, Y) of an anchor point while preserving ALL arch metadata. */
 export function updateDentalArchAnchorPosition(
 	archCurve: DentalArchCurve,
 	anchorIndexOrFdiOrId: number | string,
@@ -147,34 +230,42 @@ export function updateDentalArchAnchorPosition(
 	});
 
 	if (!modified) return archCurve;
-	return buildDentalArchCurve(anchors, archCurve.jawType, archCurve.focalTroughThicknessMm, archCurve.planeZMm, 0, undefined, undefined, {
-		jawGeometryClass: archCurve.jawGeometryClass,
-		isSmallFov: archCurve.isSmallFov,
-		isPediatricSuspected: archCurve.isPediatricSuspected,
-		occlusalPlaneTilt: archCurve.occlusalPlaneTilt,
-		huCalibration: archCurve.huCalibration,
-		optimalTroughThicknessMm: archCurve.optimalTroughThicknessMm,
-	});
+	return buildDentalArchCurve(
+		anchors,
+		archCurve.jawType,
+		archCurve.focalTroughThicknessMm,
+		archCurve.planeZMm,
+		0,
+		undefined,
+		undefined,
+		preserveArchMetadata(archCurve, undefined),
+	);
 }
 
 /**
- * Updates one of the 5 large magnetic control points and smoothly redistributes
- * all 16 underlying FDI anchors without micro-point jitter.
+ * Updates one of the adaptive 2..5 magnetic control handles and smoothly redistributes
+ * all underlying FDI anchors while preserving ALL arch metadata.
  */
 export function updateMagneticArchControlPoint(
 	archCurve: DentalArchCurve,
 	magneticIndex: number,
 	newPositionMm: Point2D,
 ): DentalArchCurve {
-	const base5 =
-		archCurve.magneticControlPoints && archCurve.magneticControlPoints.length === 5
+	const baseHandles =
+		archCurve.magneticControlPoints && archCurve.magneticControlPoints.length >= 2
 			? archCurve.magneticControlPoints
-			: collapseToMagneticControlPoints(
+			: collapseToAdaptiveMagneticHandles(
 					archCurve.anchors.map((a) => ({ xMm: a.positionMm.x, yMm: a.positionMm.y })),
+					{
+						jawType: archCurve.jawType,
+						fovSizeTier: archCurve.fovSizeTier,
+						anatomicalSpan: archCurve.anatomicalSpan,
+						isEdentulous: archCurve.isEdentulous,
+					},
 				);
-	if (magneticIndex < 0 || magneticIndex >= base5.length) return archCurve;
+	if (magneticIndex < 0 || magneticIndex >= baseHandles.length) return archCurve;
 
-	const updated5 = base5.map((pt, idx) =>
+	const updatedHandles = baseHandles.map((pt, idx) =>
 		idx === magneticIndex
 			? {
 					...pt,
@@ -183,7 +274,7 @@ export function updateMagneticArchControlPoint(
 				}
 			: pt,
 	);
-	const expanded16 = expandMagneticControlPointsTo16(updated5);
+	const expanded16 = expandMagneticControlPointsTo16(updatedHandles);
 	const updatedAnchors = archCurve.anchors.map((anchor, idx) => {
 		const target = expanded16[Math.min(idx, expanded16.length - 1)];
 		if (!target) return anchor;
@@ -204,14 +295,6 @@ export function updateMagneticArchControlPoint(
 		0,
 		undefined,
 		undefined,
-		{
-			jawGeometryClass: archCurve.jawGeometryClass,
-			isSmallFov: archCurve.isSmallFov,
-			isPediatricSuspected: archCurve.isPediatricSuspected,
-			occlusalPlaneTilt: archCurve.occlusalPlaneTilt,
-			huCalibration: archCurve.huCalibration,
-			magneticControlPoints: updated5,
-			optimalTroughThicknessMm: archCurve.optimalTroughThicknessMm,
-		},
+		preserveArchMetadata(archCurve, updatedHandles),
 	);
 }

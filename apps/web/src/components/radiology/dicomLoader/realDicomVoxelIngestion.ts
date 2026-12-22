@@ -156,7 +156,9 @@ export async function buildVolumeFromDicomBuffers(
 	const sliceVoxelCount = width * height; const voxelData = new Int16Array(sliceVoxelCount * depth);
 	let minVoxelHU = Infinity; let maxVoxelHU = -Infinity;
 	const flipX = ref.imageOrientationPatient?.[0] ? ref.imageOrientationPatient[0] < 0 : false;
-	const flipY = ref.imageOrientationPatient?.[4] ? ref.imageOrientationPatient[4] > 0 : false;
+	// DICOM LPS: +Y is Posterior (spine), -Y is Anterior (incisors/nose).
+	// When IOP[4] > 0, rows already go Anterior -> Posterior (teeth at top, spine at bottom).
+	const flipY = ref.imageOrientationPatient?.[4] ? ref.imageOrientationPatient[4] < 0 : false;
 	const slope = ref.rescaleSlope || 1.0; const intercept = ref.rescaleIntercept || 0.0;
 	const bitsStored = ref.bitsStored || 16;
 

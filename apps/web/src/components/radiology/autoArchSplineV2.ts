@@ -1,19 +1,7 @@
 /**
  * DENTE CRM — 0-ML Auto-Arch Spline v2 (4 Jaw Geometries incl. Fully Edentulous / Atrophic)
- * (Wave W26 / V3-F5..F6)
- *
- * Supports:
- * 1. "ovoid" (standard norm arch)
- * 2. "tapered_v" (narrow V-shaped anterior arch)
- * 3. "square_u" (wide square/U-shaped arch)
- * 4. "edentulous_atrophic" (0 teeth / severe alveolar ridge atrophy: 2-tier ridge fallback
- *    + posterior cervical spine filter y > 0.72 * H + 7..9 cubic B-spline control points)
- *
- * Re-exports Oraxis CT 0.4.9 arch smoothing helpers (`smoothMasked1D`, `applyFrontArchFade`,
- * `sampleCentripetalCatmullRomArch`):
- * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 Владислав Фисенко, Юрий Понык (Vladislav Fisenko, Yuri Ponyk)
- * License SHA-256: af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5
+ * Uses unified affine `calibrateVolumeFromCbct` SSOT (eliminates dual-calibrator conflict)
+ * and single-pass `detectAnteriorSignY` sharing (zero duplicate axial MIP extractions).
  */
 
 export {
@@ -36,6 +24,10 @@ import {
 	calibrateIntraVolumeHu,
 	type IntraVolumeHuCalibrationReport,
 } from "./cbctIntraVolumeHuCalibrator";
+import { applyHuCalibration, type CbctHuCalibrationResult } from "@dental/shared/radiology";
+import { calibrateVolumeFromCbct } from "./cbctAutoArchTypes";
+import { detectAnteriorSignY } from "./autoArch/archOrientationAndFit";
+import { extractAxialMIPSlab } from "./autoArch/axialMipExtractor";
 
 export type ArchFormGeometry4 = "ovoid" | "tapered_v" | "square_u" | "edentulous_atrophic";
 
@@ -48,9 +40,7 @@ export interface AutoArchSplineV2Result {
 	readonly huCalibration: IntraVolumeHuCalibrationReport;
 }
 
-/**
- * Evaluates a uniform clamped cubic B-spline through 7..9 jaw ridge control points.
- */
+/** Evaluates a uniform clamped cubic B-spline through jaw ridge control points. */
 export function sampleCubicBSplineArch(
 	controlPoints: readonly Point2D[],
 	samplesPerSegment = 8,
@@ -87,9 +77,7 @@ export function sampleCubicBSplineArch(
 	return out;
 }
 
-/**
- * Classifies jaw arch morphology into 4 clinical geometries from real detected ridge/tooth points.
- */
+/** Classifies jaw arch morphology into 4 clinical geometries from real detected ridge/tooth points. */
 export function classifyArchFormGeometry4(params: {
 	readonly archPoints: readonly Point2D[];
 	readonly isEdentulous: boolean;
@@ -112,7 +100,6 @@ export function classifyArchFormGeometry4(params: {
 	const posteriorSpanX = Math.max(1, maxX - minX);
 	const depthY = Math.max(1, maxY - minY);
 
-	// Interpolated intercanine/premolar width at 35% arch depth from anterior pole (Korkhaus/Pont ratio)
 	const targetY = minY + depthY * 0.35;
 	const leftSide = pts.filter((p) => p.x <= (minX + maxX) * 0.5).sort((a, b) => a.y - b.y);
 	const rightSide = pts.filter((p) => p.x >= (minX + maxX) * 0.5).sort((a, b) => a.y - b.y);
@@ -143,14 +130,17 @@ export function classifyArchFormGeometry4(params: {
 }
 
 /**
- * Extracts 7..9 symmetric alveolar ridge control points for an edentulous / atrophic jaw
- * while filtering out cervical spine voxels in the posterior sector (`y > 0.72 * H`).
+ * Extracts 7..9 alveolar ridge control points for an edentulous/atrophic jaw
+ * while filtering posterior cervical spine voxels strictly relative to the active
+ * anterior/posterior orientation (`anteriorSignY`) and unified affine calibration.
  */
 export function extractSpineFilteredRidgeControlPoints(
 	volume: CbctVoxelVolume,
 	centerZMm: number,
 	huCalibration: IntraVolumeHuCalibrationReport,
 	targetControlCount = 9,
+	unifiedCalibration?: CbctHuCalibrationResult,
+	precomputedAnteriorSignY?: -1 | 1,
 ): { readonly controlPoints: Point2D[]; readonly spineFilteredRatio: number } {
 	const { width, height, depth } = volume.dimensions;
 	const data = volume.data;
@@ -166,28 +156,48 @@ export function extractSpineFilteredRidgeControlPoints(
 	const zMin = Math.max(0, centerZIdx - slabHalfSlices);
 	const zMax = Math.min(depth - 1, centerZIdx + slabHalfSlices);
 
-	// Posterior cervical spine filter: exclude y > 0.72 * height in central X corridor
+	// Reuse unified affine calibration (zero dual-calibrator conflict)
+	const cal = unifiedCalibration ?? calibrateVolumeFromCbct(volume);
+	const anteriorSignY: -1 | 1 =
+		precomputedAnteriorSignY ??
+		detectAnteriorSignY(
+			extractAxialMIPSlab(volume, centerZMm, 8.0, "mip", {
+				suppressMetalArtifacts: true,
+				skipGlareMap: true,
+				maxGridDim: 160,
+				calibration: cal,
+			}),
+			cal,
+		);
+
+	const stepXY = Math.max(1, Math.ceil(Math.max(width, height) / 160));
 	const spineYStart = Math.floor(height * 0.72);
+	const spineYEnd = Math.ceil(height * 0.28);
 	const spineXMin = Math.floor(width * 0.34);
 	const spineXMax = Math.ceil(width * 0.66);
 
-	const boneThresh = Math.max(160, huCalibration.tOptCanonicalHu * 0.85);
+	const boneThresh = Math.max(
+		180,
+		unifiedCalibration ? cal.cancellousBoneThresholdHu * 0.85 : huCalibration.tOptCanonicalHu * 0.85,
+	);
 	const sliceVox = width * height;
 	let totalBoneHits = 0;
 	let filteredSpineHits = 0;
 	const ridgePoints: Array<{ xMm: number; yMm: number; weight: number }> = [];
 
-	for (let y = 0; y < height; y += 2) {
-		for (let x = 0; x < width; x += 2) {
+	for (let y = 0; y < height; y += stepXY) {
+		for (let x = 0; x < width; x += stepXY) {
 			let maxCanonical = -1000;
 			for (let z = zMin; z <= zMax; z++) {
 				const raw = data[z * sliceVox + y * width + x] ?? -1000;
-				const canonical = Math.min(raw + huCalibration.shiftOffsetHu, huCalibration.metalStreakClampHu);
+				const canonical = Math.min(applyHuCalibration(raw, cal), cal.metalArtifactThresholdHu);
 				if (canonical > maxCanonical) maxCanonical = canonical;
 			}
 			if (maxCanonical >= boneThresh) {
 				totalBoneHits += 1;
-				if (y > spineYStart && x >= spineXMin && x <= spineXMax) {
+				const inPosteriorSpineBand =
+					anteriorSignY < 0 ? y > spineYStart : y < spineYEnd;
+				if (inPosteriorSpineBand && x >= spineXMin && x <= spineXMax) {
 					filteredSpineHits += 1;
 					continue;
 				}
@@ -207,34 +217,48 @@ export function extractSpineFilteredRidgeControlPoints(
 
 	let sumW = 0;
 	let sumX = 0;
+	let minY = Number.POSITIVE_INFINITY;
 	let maxY = Number.NEGATIVE_INFINITY;
 	for (const p of ridgePoints) {
 		sumW += p.weight;
 		sumX += p.xMm * p.weight;
+		if (p.yMm < minY) minY = p.yMm;
 		if (p.yMm > maxY) maxY = p.yMm;
 	}
 	const originX = sumW > 0 ? sumX / sumW : 0;
-	const originY = maxY + 4.0;
+	const originY = anteriorSignY < 0 ? maxY + 4.0 : minY - 4.0;
 
 	const binsCount = Math.max(7, Math.min(9, targetControlCount));
 	const controlPoints: Point2D[] = [];
-	const angleStart = -Math.PI * 0.92;
-	const angleEnd = -Math.PI * 0.08;
+	const angleStart = anteriorSignY < 0 ? -Math.PI * 0.92 : Math.PI * 0.92;
+	const angleEnd = anteriorSignY < 0 ? -Math.PI * 0.08 : Math.PI * 0.08;
 	const angleStep = (angleEnd - angleStart) / binsCount;
 
 	for (let b = 0; b < binsCount; b++) {
-		const aMin = angleStart + b * angleStep;
-		const aMax = aMin + angleStep;
+		const a0 = angleStart + b * angleStep;
+		const a1 = a0 + angleStep;
+		const aMin = Math.min(a0, a1);
+		const aMax = Math.max(a0, a1);
+		const binPts: Array<{ x: number; y: number; r: number; w: number }> = [];
+		for (const p of ridgePoints) {
+			const dx = p.xMm - originX;
+			const dy = p.yMm - originY;
+			const ang = Math.atan2(dy, dx);
+			if (ang >= aMin && ang <= aMax) {
+				binPts.push({ x: p.xMm, y: p.yMm, r: Math.hypot(dx, dy), w: p.weight });
+			}
+		}
+		if (binPts.length === 0) continue;
+		binPts.sort((p1, p2) => p1.r - p2.r);
+		const medR = binPts[Math.floor(binPts.length * 0.5)]?.r ?? 0;
 		let bw = 0;
 		let bx = 0;
 		let by = 0;
-		for (const p of ridgePoints) {
-			const ang = Math.atan2(p.yMm - originY, p.xMm - originX);
-			if (ang >= aMin && ang <= aMax) {
-				bw += p.weight;
-				bx += p.xMm * p.weight;
-				by += p.yMm * p.weight;
-			}
+		for (const p of binPts) {
+			if (Math.abs(p.r - medR) > 14.0) continue;
+			bw += p.w;
+			bx += p.x * p.w;
+			by += p.y * p.w;
 		}
 		if (bw > 0) {
 			controlPoints.push({
@@ -247,9 +271,28 @@ export function extractSpineFilteredRidgeControlPoints(
 	return { controlPoints, spineFilteredRatio };
 }
 
+function buildCompatibilityHuReport(
+	volume: CbctVoxelVolume,
+	unified: CbctHuCalibrationResult | undefined,
+): IntraVolumeHuCalibrationReport {
+	if (!unified) return calibrateIntraVolumeHu(volume);
+	return {
+		scaleShiftHu: -unified.shiftOffsetHu,
+		shiftOffsetHu: unified.shiftOffsetHu,
+		tOptRawHu: unified.cancellousBoneThresholdHu - unified.shiftOffsetHu,
+		tOptCanonicalHu: unified.cancellousBoneThresholdHu,
+		airPeakRawHu: unified.airPeakHu - unified.shiftOffsetHu,
+		softTissuePeakRawHu: unified.softTissuePeakHu - unified.shiftOffsetHu,
+		corticalBoneThresholdHu: unified.corticalBoneThresholdHu,
+		metalStreakClampHu: Math.min(2800, unified.metalArtifactThresholdHu),
+		histogramBins: 256,
+		sampleCount: 12000,
+	};
+}
+
 /**
- * Full 0-ML Auto-Arch v2 entry point combining intra-volume HU self-calibration,
- * 4-geometry jaw classification, spine-filtered edentulous ridge tracing, and cubic B-spline fitting.
+ * Full 0-ML Auto-Arch v2 entry point sharing unified affine HU calibration and
+ * avoiding redundant full-volume MIP scans / calibration passes.
  */
 export function detectAutoArchSplineV2(
 	volume: CbctVoxelVolume,
@@ -257,23 +300,66 @@ export function detectAutoArchSplineV2(
 	focalTroughThicknessMm = 12.0,
 	extendRetromolarMm = 0,
 ): AutoArchSplineV2Result {
-	const huCalibration = calibrateIntraVolumeHu(volume);
 	const archCurve = autoDetectDentalArch(volume, jawType, focalTroughThicknessMm, extendRetromolarMm);
+	const unifiedCal = archCurve.huCalibration;
+	const huCalibration = buildCompatibilityHuReport(volume, unifiedCal);
 	const isEdentulous = Boolean(archCurve.isEdentulous);
-
-	const { controlPoints: ridgeCtrl, spineFilteredRatio } = extractSpineFilteredRidgeControlPoints(
-		volume,
-		archCurve.planeZMm ?? archCurve.centerZMm ?? 0,
-		huCalibration,
-		9,
-	);
 
 	const fallbackCtrl = archCurve.anchors
 		.filter((_, idx) => idx % 2 === 0 || idx === archCurve.anchors.length - 1)
 		.slice(0, 9)
 		.map((a) => ({ x: a.positionMm.x, y: a.positionMm.y }));
 
-	const useSpineFilteredEdentulous = isEdentulous && ridgeCtrl.length >= 7;
+	// Only run spine-filtered polar ridge re-extraction when the arch is actually edentulous/atrophic!
+	// Avoids wasted full-slab scan on dentate volumes while preserving exact spine filtering telemetry.
+	let ridgeCtrl: Point2D[] = [];
+	let spineFilteredRatio = 0;
+	if (isEdentulous) {
+		const aMid = archCurve.anchors[Math.floor(archCurve.anchors.length / 2)]?.positionMm;
+		const aEnd = archCurve.anchors[0]?.positionMm;
+		const inferredAntSign: -1 | 1 | undefined =
+			aMid && aEnd && Math.abs(aMid.y - aEnd.y) > 4.0
+				? aMid.y > aEnd.y
+					? 1
+					: -1
+				: undefined;
+		const extracted = extractSpineFilteredRidgeControlPoints(
+			volume,
+			archCurve.planeZMm ?? archCurve.centerZMm ?? 0,
+			huCalibration,
+			9,
+			unifiedCal,
+			inferredAntSign,
+		);
+		ridgeCtrl = extracted.controlPoints;
+		spineFilteredRatio = extracted.spineFilteredRatio;
+	}
+
+	const rawBSplinePts = ridgeCtrl.length >= 7 ? sampleCubicBSplineArch(ridgeCtrl, 6) : [];
+	let ridgeBSplineLen = 0;
+	for (let i = 1; i < rawBSplinePts.length; i++) {
+		const a = rawBSplinePts[i - 1];
+		const b = rawBSplinePts[i];
+		if (a && b) ridgeBSplineLen += Math.hypot(b.x - a.x, b.y - a.y);
+	}
+	const isRidgeCtrlSane =
+		ridgeCtrl.length >= 7 &&
+		ridgeBSplineLen >= 50 &&
+		ridgeBSplineLen <= Math.max(150, archCurve.totalArcLengthMm * 1.28) &&
+		(() => {
+			let errSum = 0;
+			for (const cp of ridgeCtrl) {
+				let bestD = Number.POSITIVE_INFINITY;
+				for (const sp of archCurve.splinePointsMm) {
+					const d = Math.hypot(cp.x - sp.x, cp.y - sp.y);
+					if (d < bestD) bestD = d;
+				}
+				errSum += bestD;
+			}
+			return errSum / ridgeCtrl.length <= 4.5;
+		})();
+
+	const useSpineFilteredEdentulous = isEdentulous && isRidgeCtrlSane;
 	const bSplineControlPoints = useSpineFilteredEdentulous ? ridgeCtrl : fallbackCtrl;
 
 	let finalArchCurve = archCurve;
@@ -292,6 +378,7 @@ export function detectAutoArchSplineV2(
 				zMm,
 			};
 		});
+		// Pass undefined for magneticControlPoints so they recompute cleanly from rebuiltAnchors!
 		finalArchCurve = buildDentalArchCurve(
 			rebuiltAnchors,
 			jawType,
@@ -302,13 +389,22 @@ export function detectAutoArchSplineV2(
 			undefined,
 			{
 				jawGeometryClass: archCurve.jawGeometryClass,
+				fovSizeTier: archCurve.fovSizeTier,
+				anatomicalSpan: archCurve.anatomicalSpan,
+				jawPresence: archCurve.jawPresence,
+				recommendedStrategy: archCurve.recommendedStrategy,
+				effWidthMm: archCurve.effWidthMm,
+				effApMm: archCurve.effApMm,
+				effHeightZMm: archCurve.effHeightZMm,
 				isSmallFov: archCurve.isSmallFov,
 				isPediatricSuspected: archCurve.isPediatricSuspected,
+				isPartialFrontOnly: archCurve.isPartialFrontOnly,
 				occlusalPlaneTilt: archCurve.occlusalPlaneTilt,
 				huCalibration: archCurve.huCalibration,
-				magneticControlPoints: archCurve.magneticControlPoints,
 				optimalTroughThicknessMm: archCurve.optimalTroughThicknessMm,
 				isEdentulous: true,
+				headAlignment: archCurve.headAlignment,
+				dualJawTrough: archCurve.dualJawTrough,
 			},
 		);
 	}

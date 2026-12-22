@@ -67,6 +67,8 @@ export interface HeadMidlineAlignOptions {
 	readonly minBoneSpanXMm?: number | undefined;
 	/** Minimum FOV width (mm) required unless bone span cleanly covers both sides. Default: 62. */
 	readonly minFovWidthMm?: number | undefined;
+	/** Skip expensive sagittal pitch estimation when caller already computed occlusalPlaneTilt. */
+	readonly skipPitch?: boolean | undefined;
 	readonly calibration?: CbctHuCalibrationResult | undefined;
 }
 
@@ -805,7 +807,7 @@ export function alignCbctHeadMidline(
 	const midZFallback = oz + (depth - 1) * sz * 0.5;
 	let pitchDeg: number | undefined;
 	let pitchSource: HeadMidlinePitchSource = "none";
-	if (fovDepthMm >= MIN_FOV_DEPTH_FOR_PITCH_MM) {
+	if (!options.skipPitch && fovDepthMm >= MIN_FOV_DEPTH_FOR_PITCH_MM) {
 		const coarseOcclusalZ = pickCoarseOcclusalZMm(
 			zCoords,
 			zEnamelWeights,

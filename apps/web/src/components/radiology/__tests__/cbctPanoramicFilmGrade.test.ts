@@ -17,6 +17,7 @@ import {
 import {
 	applyCoringUnsharpMask,
 	applyPanoramicLocalContrastRgba,
+	buildExtendedOpgArchCurve,
 	computeAutoExposureForPanoramicHu,
 	computeFilmOpgSoftAirTone,
 	computeGaussianTroughWeights,
@@ -28,7 +29,10 @@ import {
 	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER,
 	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F,
 } from "../mpr/webgl/cbctPanoramicMprShaders";
+import { compressMetalHuForOpg } from "../cbctPanoramicCpuEngine";
 import { createEmptyCbctVolume, sampleVoxelTrilinearHU } from "../cbctMprMath";
+import { buildVolumeFromDicomBuffers } from "../dicomLoader/realDicomVoxelIngestion";
+import { DICOM_TRANSFER_SYNTAX } from "../dicomSliceHeaderParser";
 
 /** Deterministic PRNG (Mulberry32) so noise assertions are 100% reproducible. */
 function mulberry32(seed: number): () => number {
@@ -606,5 +610,515 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			minHeightMm: 55.0,
 		});
 		assert.equal(narrowMinCov.centerZMm, 0.0);
+	});
+
+	it("levels tilted arches vertically with occlusalPlaneTilt compensation and declares WebGL2 parity uniforms", () => {
+		const width = 120;
+		const height = 100;
+		const depth = 64;
+		const sp = 1.0;
+		const vol = createEmptyCbctVolume(width, height, depth, sp, -1000);
+		vol.originMm = { x: -60, y: -65, z: -32 };
+		const baseArch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 10.0, 0);
+		const vecs = calculateArchTangentsAndNormals(baseArch.splinePointsMm);
+		let pivotX = 0;
+		let pivotY = 0;
+		for (const v of vecs) {
+			pivotX += v.point.x;
+			pivotY += v.point.y;
+		}
+		pivotX /= Math.max(1, vecs.length);
+		pivotY /= Math.max(1, vecs.length);
+		const slopeX = 0.22; // ~12.4 deg roll across molars
+		const slopeY = -0.18; // ~10.2 deg pitch front-to-back
+
+		const data = vol.data;
+		assert.ok(data);
+		for (const n of vecs) {
+			const zTarget = slopeX * (n.point.x - pivotX) + slopeY * (n.point.y - pivotY);
+			const cx = Math.round(n.point.x - vol.originMm.x);
+			const cy = Math.round(n.point.y - vol.originMm.y);
+			const cz = Math.round(zTarget - vol.originMm.z);
+			for (let dz = -2; dz <= 2; dz++) {
+				const z = cz + dz;
+				if (z < 0 || z >= depth) continue;
+				for (let dy = -1; dy <= 1; dy++) {
+					const y = cy + dy;
+					if (y < 0 || y >= height) continue;
+					for (let dx = -1; dx <= 1; dx++) {
+						const x = cx + dx;
+						if (x < 0 || x >= width) continue;
+						data[z * width * height + y * width + x] = 1750;
+					}
+				}
+			}
+		}
+
+		const tiltedArch = {
+			...baseArch,
+			occlusalPlaneTilt: {
+				centerZMm: 0,
+				slopeXMmPerMm: slopeX,
+				slopeYMmPerMm: slopeY,
+				pitchDeg: -10.2,
+				rollDeg: 12.4,
+				normal3D: { x: -slopeX, y: -slopeY, z: 1 },
+				inliersCount: 64,
+				confidence: 0.92,
+				isCorrected: true,
+			},
+		};
+		const opts = {
+			widthPx: 120,
+			heightPx: 64,
+			heightMm: 64,
+			centerZMm: 0,
+			focalTroughThicknessMm: 6.0,
+			projectionMode: "mip" as const,
+			autoExposure: false,
+			windowWidth: 2600,
+			windowLevel: 600,
+			opgExtendRetromolarMm: 0,
+		};
+		const flatRes = reconstructPanoramicView(vol, tiltedArch, { ...opts, compensateTilt: false });
+		const levelRes = reconstructPanoramicView(vol, tiltedArch, { ...opts, compensateTilt: true });
+
+		const peakRowAtCol = (res: ReturnType<typeof reconstructPanoramicView>, col: number): number => {
+			let sumRY = 0;
+			let sumW = 0;
+			for (let r = 0; r < res.heightPx; r++) {
+				const lum = res.pixelData[(r * res.widthPx + col) * 4] ?? 0;
+				if (lum > 80) {
+					sumRY += r * lum;
+					sumW += lum;
+				}
+			}
+			return sumW > 0 ? sumRY / sumW : -1;
+		};
+
+		const flatDiff = Math.abs(peakRowAtCol(flatRes, 18) - peakRowAtCol(flatRes, 102));
+		const levelDiff = Math.abs(peakRowAtCol(levelRes, 18) - peakRowAtCol(levelRes, 102));
+		assert.ok(flatDiff >= 8.0, `Flat OPG on tilted arch must bow vertically (got diff=${flatDiff.toFixed(2)} px)`);
+		assert.ok(levelDiff <= 2.5, `Tilt-compensated OPG must level ridge horizontally (got diff=${levelDiff.toFixed(2)} px)`);
+
+		for (const sh of [CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER, CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F]) {
+			assert.ok(sh.includes("uniform int u_useTilt;"));
+			assert.ok(sh.includes("uniform vec4 u_tiltParams;"));
+			assert.ok(sh.includes("uniform vec4 u_variableTrough;"));
+		}
+	});
+
+	it("preserves sharper anterior incisor separation with narrow variable focal trough vs flat 12 mm", () => {
+		const width = 120;
+		const height = 100;
+		const depth = 40;
+		const vol = createEmptyCbctVolume(width, height, depth, 0.5, 300);
+		vol.originMm = { x: -30, y: -55, z: -10 };
+		const arch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 12.0, 0);
+		const vecs = calculateArchTangentsAndNormals(arch.splinePointsMm);
+		const mid = vecs[Math.floor(vecs.length * 0.5)];
+		assert.ok(mid && vol.data);
+		// Two sharp neighboring enamel rings + an outer labial cortical distractor at +5 mm normal
+		for (const offsetMm of [-2.0, 2.0]) {
+			const cx = mid.point.x + mid.tangent.x * offsetMm;
+			const cy = mid.point.y + mid.tangent.y * offsetMm;
+			for (let z = 14; z <= 26; z++) {
+				for (let y = 0; y < height; y++) {
+					const wy = vol.originMm.y + y * 0.5;
+					for (let x = 0; x < width; x++) {
+						const wx = vol.originMm.x + x * 0.5;
+						if (Math.hypot(wx - cx, wy - cy) <= 1.2) {
+							vol.data[z * width * height + y * width + x] = 1900;
+						}
+					}
+				}
+			}
+		}
+		// Distractor bone at +4.8 mm outside trough (inside 12 mm flat, outside 5 mm variable anterior!)
+		const dxC = mid.point.x + mid.normal.x * 4.8;
+		const dyC = mid.point.y + mid.normal.y * 4.8;
+		for (let z = 14; z <= 26; z++) {
+			for (let y = 0; y < height; y++) {
+				const wy = vol.originMm.y + y * 0.5;
+				for (let x = 0; x < width; x++) {
+					const wx = vol.originMm.x + x * 0.5;
+					if (Math.abs((wx - dxC) * mid.normal.x + (wy - dyC) * mid.normal.y) <= 0.9 && Math.abs((wx - dxC) * mid.tangent.x + (wy - dyC) * mid.tangent.y) <= 5.0) {
+						vol.data[z * width * height + y * width + x] = 1750;
+					}
+				}
+			}
+		}
+
+		const flat = reconstructPanoramicView(vol, arch, {
+			widthPx: 140,
+			heightPx: 60,
+			heightMm: 20,
+			centerZMm: 0,
+			focalTroughThicknessMm: 12.0,
+			sampleStepMm: 0.25,
+			projectionMode: "average",
+			autoExposure: false,
+			windowWidth: 2200,
+			windowLevel: 900,
+			opgExtendRetromolarMm: 0,
+		});
+		const variable = reconstructPanoramicView(vol, arch, {
+			widthPx: 140,
+			heightPx: 60,
+			heightMm: 20,
+			centerZMm: 0,
+			sampleStepMm: 0.25,
+			enableVariableTrough: true,
+			variableTroughOptions: { enabled: true, anteriorThicknessMm: 5.0, premolarThicknessMm: 8.5, molarThicknessMm: 12.0 },
+			projectionMode: "average",
+			autoExposure: false,
+			windowWidth: 2200,
+			windowLevel: 900,
+			opgExtendRetromolarMm: 0,
+		});
+
+		const centerGapLum = (res: ReturnType<typeof reconstructPanoramicView>) =>
+			res.pixelData[(Math.floor(res.heightPx / 2) * res.widthPx + Math.floor(res.widthPx / 2)) * 4] ?? 255;
+		assert.ok(
+			centerGapLum(variable) < centerGapLum(flat),
+			`Variable 5mm anterior trough must suppress outer distractor smear (var=${centerGapLum(variable)} vs flat=${centerGapLum(flat)})`,
+		);
+	});
+
+	it("prevents buildExtendedOpgArchCurve retromolar wing from curling medially inward toward spine", () => {
+		const vol = createEmptyCbctVolume(160, 160, 80, 1.0, -1000);
+		vol.originMm = { x: -80, y: -80, z: -40 };
+		const base = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 10.0, 0);
+		// Bend both distal wings sharply inward toward midline (x=0, y=+20)
+		const bentPts = base.splinePointsMm.map((p, idx, arr) => {
+			const tailDist = Math.min(idx, arr.length - 1 - idx);
+			if (tailDist >= 10) return p;
+			const frac = (10 - tailDist) / 10;
+			const sign = p.x >= 0 ? -1 : 1;
+			return { x: p.x + sign * frac * 5.0, y: p.y + frac * 1.5 };
+		});
+		const bentArch = { ...base, splinePointsMm: bentPts, recommendedStrategy: "full_arch_u_fit" as const };
+		const ext = buildExtendedOpgArchCurve(vol, bentArch, 14.0);
+		const pFirstIn = bentPts[0];
+		const pFirstExt = ext.curve.splinePointsMm[0];
+		const pLastIn = bentPts[bentPts.length - 1];
+		const pLastExt = ext.curve.splinePointsMm[ext.curve.splinePointsMm.length - 1];
+		assert.ok(pFirstIn && pFirstExt && pLastIn && pLastExt);
+		// Must not dive close to midline x=0 (spine/airway) beyond endpoint X
+		assert.ok(
+			Math.abs(pFirstExt.x) >= Math.abs(pFirstIn.x) - 3.5,
+			`Left wing curled too far medially: in=${pFirstIn.x.toFixed(1)}, ext=${pFirstExt.x.toFixed(1)}`,
+		);
+		assert.ok(
+			Math.abs(pLastExt.x) >= Math.abs(pLastIn.x) - 3.5,
+			`Right wing curled too far medially: in=${pLastIn.x.toFixed(1)}, ext=${pLastExt.x.toFixed(1)}`,
+		);
+	});
+
+	it("keeps DICOM LPS axial IOP=[1,0,0,0,1,0] unflipped (anterior row 0 at top -Y, spine at bottom +Y)", async () => {
+		const buildPart10 = (rows: number, cols: number, iopStr: string, zPos: number): ArrayBuffer => {
+			const tags: Uint8Array[] = [];
+			const pushEl = (group: number, elem: number, vr: string, bytes: Uint8Array) => {
+				const pad = bytes.byteLength % 2 === 1 ? 1 : 0;
+				const el = new Uint8Array(8 + bytes.byteLength + pad);
+				const dv = new DataView(el.buffer);
+				dv.setUint16(0, group, true);
+				dv.setUint16(2, elem, true);
+				el[4] = vr.charCodeAt(0);
+				el[5] = vr.charCodeAt(1);
+				dv.setUint16(6, bytes.byteLength + pad, true);
+				el.set(bytes, 8);
+				if (pad) el[8 + bytes.byteLength] = 0x20;
+				tags.push(el);
+			};
+			const encStr = (s: string) => new TextEncoder().encode(s);
+			const encU16 = (v: number) => {
+				const b = new Uint8Array(2);
+				new DataView(b.buffer).setUint16(0, v, true);
+				return b;
+			};
+			pushEl(0x0002, 0x0010, "UI", encStr(DICOM_TRANSFER_SYNTAX.EXPLICIT_VR_LITTLE_ENDIAN));
+			pushEl(0x0020, 0x0032, "DS", encStr(`0\\0\\${zPos}`));
+			pushEl(0x0020, 0x0037, "DS", encStr(iopStr));
+			pushEl(0x0028, 0x0010, "US", encU16(rows));
+			pushEl(0x0028, 0x0011, "US", encU16(cols));
+			pushEl(0x0028, 0x0030, "DS", encStr("0.5\\0.5"));
+			pushEl(0x0028, 0x0100, "US", encU16(16));
+			pushEl(0x0028, 0x0101, "US", encU16(16));
+			pushEl(0x0028, 0x0103, "US", encU16(1));
+
+			const px = new Int16Array(rows * cols).fill(-900);
+			// Mark anterior row 0 with bright enamel (2000 HU), posterior last row stays air (-900 HU)
+			for (let x = 0; x < cols; x++) px[x] = 2000;
+			const pxHdr = new Uint8Array(12);
+			const pdv = new DataView(pxHdr.buffer);
+			pdv.setUint16(0, 0x7fe0, true);
+			pdv.setUint16(2, 0x0010, true);
+			pxHdr[4] = "O".charCodeAt(0);
+			pxHdr[5] = "W".charCodeAt(0);
+			pdv.setUint32(8, px.byteLength, true);
+			tags.push(pxHdr, new Uint8Array(px.buffer));
+
+			const total = 132 + tags.reduce((s, a) => s + a.byteLength, 0);
+			const out = new Uint8Array(total);
+			out[128] = 0x44; out[129] = 0x49; out[130] = 0x43; out[131] = 0x4d;
+			let off = 132;
+			for (const t of tags) { out.set(t, off); off += t.byteLength; }
+			return out.buffer;
+		};
+
+		const vol = await buildVolumeFromDicomBuffers([
+			{ buffer: buildPart10(16, 16, "1\\0\\0\\0\\1\\0", 0), fileName: "s0.dcm" },
+			{ buffer: buildPart10(16, 16, "1\\0\\0\\0\\1\\0", 1), fileName: "s1.dcm" },
+		]);
+		assert.equal(vol.isFlippedY, false, "Standard LPS IOP=[1,0,0,0,1,0] must NOT flip Y");
+		assert.ok(vol.data);
+		assert.equal(vol.data[0], 2000, "Anterior marker in row 0 must remain at top (y=0, -Y)");
+		assert.equal(vol.data[15 * 16], -900, "Posterior row 15 must remain at bottom (+Y)");
+	});
+
+	it("normalizes wide-range shifted CBCT intensities via huCalibration in film_opg (prevents flat gray sheet) with WebGL2 u_huCal parity", () => {
+		const width = 96;
+		const height = 80;
+		const depth = 40;
+		const vol = createEmptyCbctVolume(width, height, depth, 1.0, -1024);
+		vol.originMm = { x: -48, y: -55, z: -20 };
+		assert.ok(vol.data);
+		const arch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 10.0, 0);
+		const vecs = calculateArchTangentsAndNormals(arch.splinePointsMm);
+		// Fill soft tissue head (+1850), bone ring (+3200), enamel peaks (+7000) — mimics wide-range shifted scanners
+		for (let z = 4; z < depth - 4; z++) {
+			for (let y = 10; y < height - 10; y++) {
+				for (let x = 10; x < width - 10; x++) {
+					vol.data[z * width * height + y * width + x] = 1850;
+				}
+			}
+		}
+		for (let idx = 0; idx < vecs.length; idx++) {
+			const n = vecs[idx];
+			if (!n) continue;
+			const cx = Math.round(n.point.x - vol.originMm.x);
+			const cy = Math.round(n.point.y - vol.originMm.y);
+			const isCrown = idx % 8 < 4;
+			for (let z = 12; z <= 28; z++) {
+				for (let dy = -2; dy <= 2; dy++) {
+					for (let dx = -2; dx <= 2; dx++) {
+						const x = cx + dx;
+						const y = cy + dy;
+						if (x >= 0 && x < width && y >= 0 && y < height) {
+							vol.data[z * width * height + y * width + x] = isCrown && z >= 20 ? 7000 : 3400;
+						}
+					}
+				}
+			}
+		}
+
+		const calibratedArch = {
+			...arch,
+			huCalibration: {
+				airPeakHu: -1000,
+				softTissuePeakHu: 40,
+				cancellousBoneThresholdHu: 300,
+				corticalBoneThresholdHu: 650,
+				enamelThresholdHu: 1650,
+				metalArtifactThresholdHu: 2800,
+				isShiftedRawScale: false,
+				shiftOffsetHu: 0,
+				affineGain: 0.30,
+				affineOffsetHu: -690,
+				confidence: 0.9,
+			},
+		};
+		const pano = reconstructPanoramicView(vol, calibratedArch, {
+			widthPx: 120,
+			heightPx: 48,
+			heightMm: 36,
+			centerZMm: 0,
+			focalTroughThicknessMm: 8.0,
+			projectionMode: "film_opg",
+			opgExtendRetromolarMm: 0,
+		});
+		const nz: number[] = [];
+		for (let i = 0; i < pano.pixelData.length; i += 4) {
+			const v = pano.pixelData[i] ?? 0;
+			if (v > 10) nz.push(v);
+		}
+		nz.sort((a, b) => a - b);
+		const p25 = nz[Math.floor(nz.length * 0.25)] ?? 0;
+		const p95 = nz[Math.min(nz.length - 1, Math.floor(nz.length * 0.95))] ?? 0;
+		assert.ok(p95 - p25 >= 75, `Affine-normalized wide-range film_opg must have crisp contrast (p95-p25=${p95 - p25}, p25=${p25}, p95=${p95})`);
+		for (const sh of [CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER, CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F]) {
+			assert.ok(sh.includes("uniform vec2 u_huCal;"));
+		}
+	});
+
+	it("applies smooth metal highlight roll-off above 1800 HU (prevents white blowout) with CPU/WebGL2 parity", () => {
+		// Exact identity <= 1800 HU (air, soft tissue, trabecular bone, dentin, natural enamel untouched)
+		for (const hu of [-1000, -500, 0, 40, 400, 900, 1500, 1800]) {
+			assert.equal(compressMetalHuForOpg(hu), hu, `HU ${hu} must stay untouched`);
+		}
+		// Smooth monotonic roll-off above 1800 HU toward ~2318 HU asymptote
+		const c2500 = compressMetalHuForOpg(2500);
+		const c10000 = compressMetalHuForOpg(10000);
+		const c22000 = compressMetalHuForOpg(22000);
+		assert.ok(c2500 > 1800 && c2500 < 2100, `2500 HU must roll off smoothly (got ${c2500})`);
+		assert.ok(c10000 > c2500 && c10000 < 2300, `10000 HU must stay monotonic and bounded (got ${c10000})`);
+		assert.ok(c22000 >= c10000 && c22000 < 2320, `22000 HU must stay strictly below ~2318 HU asymptote (got ${c22000})`);
+
+		// Real-SUT synthetic titanium-crowned arch: extreme +22000 HU spikes must NOT blow out film_opg to white
+		const width = 96;
+		const height = 80;
+		const depth = 40;
+		const vol = createEmptyCbctVolume(width, height, depth, 1.0, 40);
+		vol.originMm = { x: -48, y: -55, z: -20 };
+		assert.ok(vol.data);
+		const arch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 10.0, 0);
+		const vecs = calculateArchTangentsAndNormals(arch.splinePointsMm);
+		for (let i = 0; i < vecs.length; i++) {
+			const n = vecs[i];
+			if (!n) continue;
+			const cx = Math.round(n.point.x - vol.originMm.x);
+			const cy = Math.round(n.point.y - vol.originMm.y);
+			const isMetal = i % 10 < 2;
+			for (let z = 10; z <= 30; z++) {
+				for (let dy = -2; dy <= 2; dy++) {
+					for (let dx = -2; dx <= 2; dx++) {
+						const x = cx + dx;
+						const y = cy + dy;
+						if (x >= 0 && x < width && y >= 0 && y < height) {
+							vol.data[z * width * height + y * width + x] = isMetal && z >= 16 && z <= 24 ? 22000 : 1200;
+						}
+					}
+				}
+			}
+		}
+		const pano = reconstructPanoramicView(vol, arch, {
+			widthPx: 140,
+			heightPx: 50,
+			heightMm: 36,
+			centerZMm: 0,
+			focalTroughThicknessMm: 8.0,
+			projectionMode: "film_opg",
+			opgExtendRetromolarMm: 0,
+		});
+		let whiteClip = 0;
+		const totalPx = pano.widthPx * pano.heightPx;
+		for (let i = 0; i < totalPx; i++) {
+			if ((pano.pixelData[i * 4] ?? 0) >= 250) whiteClip++;
+		}
+		assert.ok(whiteClip / totalPx < 0.05, `Titanium-spiked film_opg must keep white clipping < 5% (got ${((whiteClip / totalPx) * 100).toFixed(1)}%)`);
+		for (const sh of [CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER, CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F]) {
+			assert.ok(sh.includes("compressMetalHuForOpg"), "WebGL2 shaders must match CPU metal roll-off");
+		}
+	});
+
+	it("clamps panoramic centerZMm to volume bounds so shifted arches leave zero empty black vacuum bands", () => {
+		const width = 96;
+		const height = 80;
+		const depth = 90;
+		const vol = createEmptyCbctVolume(width, height, depth, 1.0, 450);
+		vol.originMm = { x: -48, y: -55, z: -45 };
+		// Shift arch planeZMm far toward bottom of volume (mimics CT5_mandible at z=-29.1 in [-45, +45])
+		const baseArch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 10.0, -29.1);
+		const shiftedArch = { ...baseArch, planeZMm: -29.1 };
+		const pano = reconstructPanoramicView(vol, shiftedArch, {
+			widthPx: 100,
+			heightPx: 90,
+			focalTroughThicknessMm: 8.0,
+			projectionMode: "film_opg",
+			opgExtendRetromolarMm: 0,
+		});
+		// Check top and bottom rows are NOT empty black vacuum (must stay inside [-45, +45])
+		let blackRowsTop = 0;
+		let blackRowsBot = 0;
+		const rowMean = (r: number) => {
+			let s = 0;
+			for (let c = 0; c < pano.widthPx; c++) s += pano.pixelData[(r * pano.widthPx + c) * 4] ?? 0;
+			return s / pano.widthPx;
+		};
+		for (let r = 0; r < 10; r++) if (rowMean(r) < 2) blackRowsTop++;
+		for (let r = pano.heightPx - 10; r < pano.heightPx; r++) if (rowMean(r) < 2) blackRowsBot++;
+		assert.equal(blackRowsTop, 0, `Expected 0 empty black rows at top, got ${blackRowsTop}`);
+		assert.equal(blackRowsBot, 0, `Expected 0 empty black rows at bottom, got ${blackRowsBot}`);
+	});
+
+	it("extends left and right retromolar OPG wings symmetrically with outward lateral flare", () => {
+		const vol = createEmptyCbctVolume(160, 160, 80, 1.0, 0);
+		vol.originMm = { x: -80, y: -80, z: -40 };
+		// Perfectly symmetric adult U-arch around x = 0, anterior at -Y, posterior at +Y
+		const anchors = DEFAULT_MANDIBULAR_ARCH_ANCHORS.map((a, idx, arr) => {
+			const t = (idx / (arr.length - 1)) * 2 - 1; // -1..+1
+			const x = Number((t * 28.0).toFixed(2));
+			const y = Number((t * t * 34.0 - 26.0).toFixed(2));
+			return { ...a, positionMm: { x, y } };
+		});
+		const arch = buildDentalArchCurve(anchors, "mandible", 10.0, 0);
+		const ext = buildExtendedOpgArchCurve(vol, arch, 14.0);
+		assert.ok(
+			Math.abs(ext.startExtendMm - ext.endExtendMm) <= 0.2,
+			`Left/right OPG extension must be symmetric (start=${ext.startExtendMm}, end=${ext.endExtendMm})`,
+		);
+		assert.ok(ext.startExtendMm >= 13.5 && ext.endExtendMm >= 13.5, `Expected ~14 mm both wings, got L=${ext.startExtendMm}/R=${ext.endExtendMm}`);
+		const p0 = arch.splinePointsMm[0]!;
+		const pN = arch.splinePointsMm[arch.splinePointsMm.length - 1]!;
+		const e0 = ext.curve.splinePointsMm[0]!;
+		const eN = ext.curve.splinePointsMm[ext.curve.splinePointsMm.length - 1]!;
+		// Both wings must extend posteriorly (+Y) and gently outward (|e.x| >= |p.x|), never diving medially into the airway!
+		assert.ok(e0.y > p0.y + 10.0 && e0.x <= p0.x, `Left wing must extend posteriorly and outward: p0=(${p0.x},${p0.y}) -> e0=(${e0.x},${e0.y})`);
+		assert.ok(eN.y > pN.y + 10.0 && eN.x >= pN.x, `Right wing must extend posteriorly and outward: pN=(${pN.x},${pN.y}) -> eN=(${eN.x},${eN.y})`);
+	});
+
+	it("suppresses beam-hardening dark cavitations on metal-bearing rays while preserving clean air sinuses (MAR-lite CPU/GPU parity)", () => {
+		const width = 96;
+		const height = 80;
+		const depth = 40;
+		const vol = createEmptyCbctVolume(width, height, depth, 1.0, 200);
+		vol.originMm = { x: -48, y: -55, z: -20 };
+		assert.ok(vol.data);
+		const arch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 10.0, 0);
+		const vecs = calculateArchTangentsAndNormals(arch.splinePointsMm);
+		const mid = vecs[Math.floor(vecs.length * 0.5)]!;
+		const side = vecs[Math.floor(vecs.length * 0.25)]!;
+		// At mid: place a titanium post (+12000 HU) adjacent to severe photon-starvation streak (-850 HU) along the SAME normal ray!
+		for (let z = 14; z <= 26; z++) {
+			for (let d = -4; d <= 4; d++) {
+				const wx = Math.round(mid.point.x + d * mid.normal.x - vol.originMm.x);
+				const wy = Math.round(mid.point.y + d * mid.normal.y - vol.originMm.y);
+				if (wx >= 0 && wx < width && wy >= 0 && wy < height) {
+					vol.data[z * width * height + wy * width + wx] = d >= 2 ? 12000 : -850;
+				}
+			}
+			// At side (no metal): clean maxillary sinus air cavity (-850 HU) across the entire ray
+			for (let d = -4; d <= 4; d++) {
+				const wx = Math.round(side.point.x + d * side.normal.x - vol.originMm.x);
+				const wy = Math.round(side.point.y + d * side.normal.y - vol.originMm.y);
+				if (wx >= 0 && wx < width && wy >= 0 && wy < height) {
+					vol.data[z * width * height + wy * width + wx] = -850;
+				}
+			}
+		}
+		const pano = reconstructPanoramicView(vol, arch, {
+			widthPx: 120,
+			heightPx: 40,
+			heightMm: 32,
+			centerZMm: 0,
+			focalTroughThicknessMm: 10.0,
+			projectionMode: "film_opg",
+			autoExposure: false,
+			windowWidth: 2600,
+			windowLevel: 500,
+			opgExtendRetromolarMm: 0,
+		});
+		const midCol = Math.round((mid.distanceAlongArchMm / arch.totalArcLengthMm) * 119);
+		const sideCol = Math.round((side.distanceAlongArchMm / arch.totalArcLengthMm) * 119);
+		const midLuma = pano.pixelData[(20 * 120 + midCol) * 4] ?? 0;
+		const sideLuma = pano.pixelData[(20 * 120 + sideCol) * 4] ?? 0;
+		// Metal ray with beam-hardening streak must NOT collapse into black (< 40) and must NOT clip white (>= 248)
+		assert.ok(midLuma >= 60 && midLuma < 245, `MAR-lite metal ray must stay readable without dark streak or white clip (got ${midLuma})`);
+		// Clean sinus cavity (no metal) must remain dark radiolucent air (< 35)
+		assert.ok(sideLuma < 35, `Clean maxillary sinus without metal must remain radiolucent (got ${sideLuma})`);
+		for (const sh of [CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER, CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F]) {
+			assert.ok(sh.includes("rayHasMetal"), "WebGL2 shaders must include MAR-lite rayHasMetal path");
+		}
 	});
 });

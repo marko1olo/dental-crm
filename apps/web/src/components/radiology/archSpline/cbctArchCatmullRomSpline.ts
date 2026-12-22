@@ -158,7 +158,7 @@ export function sampleCentripetalCatmullRomArch(
 		const linear: Point2D[] = [];
 		for (let s = 0; s <= numSamples; s++) {
 			const pt = lerp(firstPt, lastPt, s / numSamples);
-			linear.push({ x: Number(pt.x.toFixed(2)), y: Number(pt.y.toFixed(2)) });
+			linear.push({ x: Number(pt.x.toFixed(3)), y: Number(pt.y.toFixed(3)) });
 		}
 		return linear;
 	}
@@ -177,12 +177,12 @@ export function sampleCentripetalCatmullRomArch(
 		for (let s = 0; s < numSamples; s++) {
 			const pt = evalBarryGoldmanSegment(p0, p1, p2, p3, s / numSamples, safeAlpha);
 			if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
-				curve.push({ x: Number(pt.x.toFixed(2)), y: Number(pt.y.toFixed(2)) });
+				curve.push({ x: Number(pt.x.toFixed(3)), y: Number(pt.y.toFixed(3)) });
 			}
 		}
 	}
 
-	curve.push({ x: Number(lastPt.x.toFixed(2)), y: Number(lastPt.y.toFixed(2)) });
+	curve.push({ x: Number(lastPt.x.toFixed(3)), y: Number(lastPt.y.toFixed(3)) });
 	return curve;
 }
 

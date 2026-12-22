@@ -17,6 +17,8 @@ import {
 } from "./cbctArchSplineMath";
 import { getGlobalWebGl2PanoramicEngine } from "./cbctPanoramicWebGlEngine";
 import {
+	DEFAULT_OPG_EXTEND_RETROMOLAR_MM,
+	buildExtendedOpgArchCurve,
 	calculateToothMarkersOnPano,
 	resolveOcclusalCenterZ,
 	resolvePanoramicVerticalCoverage,
@@ -38,6 +40,9 @@ export interface PanoramicReconstructionResult {
 	readonly heightMm?: number;
 	readonly pixelSpacingMm?: number | undefined;
 	readonly pixelData: Uint8ClampedArray; // RGBA grayscale image
+	readonly opgExtendAppliedMm?: number | undefined;
+	readonly opgStartExtendMm?: number | undefined;
+	readonly opgArcLengthMm?: number | undefined;
 	readonly toothMarkersOnPano: ReadonlyArray<{
 		readonly toothFdi: string;
 		readonly xPx: number;
@@ -66,6 +71,8 @@ export interface PanoramicReconstructionOptions {
 	readonly anteriorTroughRatio?: number;
 	readonly enableVariableTrough?: boolean;
 	readonly variableTroughOptions?: VariableFocalTroughOptions;
+	/** Level tilted occlusal plane (`pitch`/`roll`) per column along the arch spline (defaults to `true` when corrected tilt is present). */
+	readonly compensateTilt?: boolean | undefined;
 	readonly softKnee?: boolean | import("./cbctLutMath").SoftKneeConfig;
 	readonly gamma?: number;
 	readonly airCutoffHU?: number;
@@ -75,6 +82,8 @@ export interface PanoramicReconstructionOptions {
 	readonly sharpenAmount?: number | undefined;
 	readonly autoExposure?: boolean | undefined;
 	readonly localContrastAmount?: number | undefined;
+	/** Optional retromolar extension (mm) per wing for OPG only (defaults to `DEFAULT_OPG_EXTEND_RETROMOLAR_MM = 18`). Pass `0` to disable. */
+	readonly opgExtendRetromolarMm?: number | undefined;
 	readonly outputBuffer?: Uint8ClampedArray;
 }
 
@@ -84,8 +93,10 @@ let panoScratchColPtX: Float64Array | null = null;
 let panoScratchColPtY: Float64Array | null = null;
 let panoScratchColNormX: Float64Array | null = null;
 let panoScratchColNormY: Float64Array | null = null;
+let panoScratchColZOffsetVox: Float64Array | null = null;
 let panoScratchSampleVx: Float64Array | null = null;
 let panoScratchSampleVy: Float64Array | null = null;
+let panoScratchRayRawHu: Float64Array | null = null;
 let panoScratchFilmHuField: Float32Array | null = null;
 
 function acquireFloat64Scratch(current: Float64Array | null, requiredLength: number): Float64Array {
@@ -112,10 +123,26 @@ export function releasePanoramicScratchBuffers(): void {
 	panoScratchColPtY = null;
 	panoScratchColNormX = null;
 	panoScratchColNormY = null;
+	panoScratchColZOffsetVox = null;
 	panoScratchSampleVx = null;
 	panoScratchSampleVy = null;
+	panoScratchRayRawHu = null;
 	panoScratchFilmHuField = null;
 	releasePanoramicAutoExposureScratchBuffers();
+}
+
+/**
+ * Smooth rational highlight roll-off above natural enamel (1800 HU).
+ * Prevents titanium/amalgam/zirconia beam-hardening spikes (+4000..+24000 HU)
+ * from blowing out Beer-Lambert `tissueAvg`/`gPeakHU` into solid white clipping
+ * while leaving air, soft tissue, trabecular bone, dentin, and enamel (<= 1800 HU) 100% untouched.
+ * Asymptote sits at ~2318 HU (just above natural enamel) so crowns stay crisply brighter than
+ * enamel without collapsing neighboring roots into haze.
+ */
+export function compressMetalHuForOpg(hu: number): number {
+	if (hu <= 1800) return hu;
+	const ex = (hu - 1800) / 1000;
+	return 1800 + 440 * (ex / (1.0 + 0.85 * ex));
 }
 
 /**
@@ -153,14 +180,21 @@ function samplePanoramicCpuHU(
 	maxVx: number,
 	maxVy: number,
 	maxVz: number,
+	huGain = 1.0,
+	huOffset = 0.0,
 ): number {
 	if (
 		!Number.isFinite(vx) || !Number.isFinite(vy) || !Number.isFinite(vz) ||
-		vx < 0 || vx > maxVx || vy < 0 || vy > maxVy || vz < 0 || vz > maxVz
+		vx < -0.5 || vx > maxVx + 0.5 || vy < -0.5 || vy > maxVy + 0.5 || vz < -0.5 || vz > maxVz + 0.5
 	) {
 		return -1000;
 	}
-	return sampleVoxelTrilinearHU(vx, vy, vz, volume);
+	const cvx = vx < 0 ? 0 : vx > maxVx ? maxVx : vx;
+	const cvy = vy < 0 ? 0 : vy > maxVy ? maxVy : vy;
+	const cvz = vz < 0 ? 0 : vz > maxVz ? maxVz : vz;
+	const raw = sampleVoxelTrilinearHU(cvx, cvy, cvz, volume);
+	if (huGain === 1.0 && huOffset === 0.0) return raw;
+	return raw * huGain + huOffset;
 }
 
 function clampVal(v: number, lo: number, hi: number): number {
@@ -291,36 +325,63 @@ export function reconstructPanoramicView(
 	} = options;
 
 	const effectiveThickness = options.focalTroughThicknessMm ?? archCurve?.focalTroughThicknessMm ?? 1.0;
-	const totalLengthMm = archCurve?.totalArcLengthMm || 100.0;
-	const stepMm = options.pixelSpacingMm ?? (volume?.spacingMm?.x && volume.spacingMm.x >= 0.15 ? volume.spacingMm.x : 0.25);
-	const pixelSpacing = stepMm;
-	const outW = widthPx ?? Math.max(100, Math.round(totalLengthMm / stepMm));
-	const outH = heightPx ?? Math.max(100, Math.round(heightMm / stepMm));
+	const rawStepMm = options.pixelSpacingMm ?? (volume?.spacingMm?.x && volume.spacingMm.x >= 0.15 ? volume.spacingMm.x : 0.25);
+	const pixelSpacing = rawStepMm;
+	const preHeightMm = heightMm;
+	const preOutH = heightPx ?? Math.max(100, Math.round(preHeightMm / rawStepMm));
 
 	if (!volume || !volume.data || volume.isDisposed || !archCurve || !archCurve.splinePointsMm || archCurve.splinePointsMm.length === 0) {
 		const safeW = widthPx ?? 500;
-		const emptyBuf = options.outputBuffer && options.outputBuffer.length >= safeW * outH * 4
+		const emptyBuf = options.outputBuffer && options.outputBuffer.length >= safeW * preOutH * 4
 			? options.outputBuffer
-			: new Uint8ClampedArray(safeW * outH * 4);
+			: new Uint8ClampedArray(safeW * preOutH * 4);
 		return {
 			widthPx: safeW,
-			heightPx: outH,
+			heightPx: preOutH,
 			focalThicknessMm: effectiveThickness,
 			projectionMode,
 			centerZMm: userCenterZMm ?? 0.0,
-			heightMm,
+			heightMm: preHeightMm,
 			pixelSpacingMm: pixelSpacing,
 			pixelData: emptyBuf,
 			toothMarkersOnPano: [],
 		};
 	}
 
+	const requestedOpgExtend = options.opgExtendRetromolarMm ?? DEFAULT_OPG_EXTEND_RETROMOLAR_MM;
+	const extOpg = requestedOpgExtend > 0
+		? buildExtendedOpgArchCurve(volume, archCurve, requestedOpgExtend)
+		: { curve: archCurve, extendAppliedMm: 0, startExtendMm: 0, endExtendMm: 0 };
+	const panoArchCurve = extOpg.curve;
+	const totalLengthMm = panoArchCurve.totalArcLengthMm || 100.0;
+	const outW = widthPx ?? Math.max(100, Math.round(totalLengthMm / rawStepMm));
+	const outH = preOutH;
+
+	// Resolve occlusal Z first; for clinical radiographic OPG projections (`film_opg` / `ray_sum`) on
+	// full-height volumes (>= 55 mm), clamp vertical coverage strictly inside physical volume Z bounds
+	// so shifted arches never leave 20–30% empty black vacuum bands above/below the scan!
+	const preferredCenterZ = resolveOcclusalCenterZ(volume, panoArchCurve, userCenterZMm);
+	const isClinicalRadiograph =
+		projectionMode === "film_opg" ||
+		projectionMode === "film" ||
+		projectionMode === "ray_sum" ||
+		projectionMode === "raysum" ||
+		projectionMode === "blend";
+	const shouldClampZ = userCenterZMm === undefined && isClinicalRadiograph && coverage.physicalHeightMm >= 55.0;
+	const clampedCoverage = resolvePanoramicVerticalCoverage(volume, {
+		minHeightMm: 55.0,
+		preferredCenterZMm: preferredCenterZ,
+		...(options.heightMm !== undefined ? { heightMm: options.heightMm } : {}),
+		clampCenterToVolume: shouldClampZ,
+	});
+	const centerZMm = shouldClampZ ? clampedCoverage.centerZMm : preferredCenterZ;
+
 	// Try GPU WebGL2 hardware acceleration first if in browser environment
 	if (typeof document !== "undefined") {
 		try {
 			const engine = getGlobalWebGl2PanoramicEngine();
 			if (engine) {
-				const gpuResult = engine.reconstruct(volume, archCurve, {
+				const gpuResult = engine.reconstruct(volume, panoArchCurve, {
 					...options,
 					heightMm,
 					heightPx: outH,
@@ -337,7 +398,14 @@ export function reconstructPanoramicView(
 							break;
 						}
 					}
-					if (hasVisibleSignal) return gpuResult;
+					if (hasVisibleSignal) {
+						return {
+							...gpuResult,
+							opgExtendAppliedMm: extOpg.extendAppliedMm,
+							opgStartExtendMm: extOpg.startExtendMm,
+							opgArcLengthMm: totalLengthMm,
+						};
+					}
 				}
 			}
 		} catch (err: unknown) {
@@ -347,17 +415,18 @@ export function reconstructPanoramicView(
 		}
 	}
 
-	const centerZMm = resolveOcclusalCenterZ(volume, archCurve, userCenterZMm);
-
-	const splinePoints = archCurve.splinePointsMm;
+	const splinePoints = panoArchCurve.splinePointsMm;
 	const vectorField = calculateArchTangentsAndNormals(splinePoints);
 	const pixelBuffer = options.outputBuffer && options.outputBuffer.length >= outW * outH * 4
 		? options.outputBuffer
 		: new Uint8ClampedArray(outW * outH * 4);
 
 	const focalRadiusMm = effectiveThickness / 2.0;
+	const maxTroughThicknessMm = options.enableVariableTrough
+		? Math.max(effectiveThickness, options.variableTroughOptions?.molarThicknessMm ?? 20.0)
+		: effectiveThickness;
 	const sampleStepMm = options.sampleStepMm ?? (coarsePreview ? 0.8 : 0.4);
-	const slabSamples = Math.max(2, Math.round(focalRadiusMm / sampleStepMm));
+	const slabSamples = Math.max(2, Math.round((maxTroughThicknessMm / 2.0) / sampleStepMm));
 	const numSlab = 2 * slabSamples + 1;
 
 	const zTopMm = centerZMm + heightMm / 2.0;
@@ -378,10 +447,35 @@ export function reconstructPanoramicView(
 	const maxVy = Math.max(0, volume.dimensions.height - 1);
 	const maxVz = Math.max(0, volume.dimensions.depth - 1);
 
+	// Zero-copy affine HU normalization for wide-range / shifted CBCT scanners
+	// (prevents Beer-Lambert saturation collapsing bone & roots into a flat gray sheet!).
+	const huCal = archCurve.huCalibration;
+	const hasAffineCal = Boolean(
+		huCal &&
+		huCal.confidence >= 0.45 &&
+		huCal.affineGain !== undefined &&
+		Number.isFinite(huCal.affineGain) &&
+		huCal.affineGain > 0 &&
+		Math.abs(huCal.affineGain - 1.0) > 0.05,
+	);
+	const hasShiftCal = Boolean(
+		!hasAffineCal &&
+		huCal &&
+		huCal.confidence >= 0.45 &&
+		huCal.isShiftedRawScale &&
+		Math.abs(huCal.shiftOffsetHu) > 50,
+	);
+	const huGain = hasAffineCal && huCal?.affineGain !== undefined ? huCal.affineGain : 1.0;
+	const huOffset = hasAffineCal
+		? (huCal?.affineOffsetHu ?? 0.0)
+		: hasShiftCal
+			? (huCal?.shiftOffsetHu ?? 0.0)
+			: 0.0;
+
 	panoScratchRowVoxZ = acquireFloat64Scratch(panoScratchRowVoxZ, outH);
 	const rowVoxZ = panoScratchRowVoxZ;
 	for (let row = 0; row < outH; row++) {
-		const zMm = zTopMm - row * zStepMm;
+		const zMm = zTopMm - (row + 0.5) * zStepMm;
 		rowVoxZ[row] = (zMm - originZ) * invSpZ;
 	}
 
@@ -394,8 +488,12 @@ export function reconstructPanoramicView(
 	const colNormX = panoScratchColNormX;
 	panoScratchColNormY = acquireFloat64Scratch(panoScratchColNormY, outW);
 	const colNormY = panoScratchColNormY;
+	panoScratchColZOffsetVox = acquireFloat64Scratch(panoScratchColZOffsetVox, outW);
+	const colZOffsetVox = panoScratchColZOffsetVox;
 
 	let currNode = 0;
+	let pivotSumX = 0;
+	let pivotSumY = 0;
 	for (let col = 0; col < outW; col++) {
 		const targetDistMm = (col / denomW) * totalLengthMm;
 		while (currNode < nNodes - 2) {
@@ -419,8 +517,32 @@ export function reconstructPanoramicView(
 
 		colPtX[col] = ptX;
 		colPtY[col] = ptY;
+		pivotSumX += ptX;
+		pivotSumY += ptY;
 		colNormX[col] = rawNormX / normLen;
 		colNormY[col] = rawNormY / normLen;
+	}
+
+	const tilt = panoArchCurve.occlusalPlaneTilt;
+	const useTilt =
+		options.compensateTilt !== false &&
+		Boolean(
+			tilt &&
+				tilt.isCorrected &&
+				Number.isFinite(tilt.slopeXMmPerMm) &&
+				Number.isFinite(tilt.slopeYMmPerMm),
+		);
+	if (useTilt && tilt && outW > 0) {
+		const pivotX = pivotSumX / outW;
+		const pivotY = pivotSumY / outW;
+		for (let col = 0; col < outW; col++) {
+			const dx = (colPtX[col] ?? 0) - pivotX;
+			const dy = (colPtY[col] ?? 0) - pivotY;
+			const zOffMm = clampVal(tilt.slopeXMmPerMm * dx + tilt.slopeYMmPerMm * dy, -18.0, 18.0);
+			colZOffsetVox[col] = zOffMm * invSpZ;
+		}
+	} else {
+		colZOffsetVox.fill(0, 0, outW);
 	}
 
 	const effectiveWW = windowWidth ?? (volume.defaultWindowWidth && volume.defaultWindowWidth >= 1000 ? volume.defaultWindowWidth : 4025);
@@ -437,6 +559,8 @@ export function reconstructPanoramicView(
 	const sampleVx = panoScratchSampleVx;
 	panoScratchSampleVy = acquireFloat64Scratch(panoScratchSampleVy, numSlab);
 	const sampleVy = panoScratchSampleVy;
+	panoScratchRayRawHu = acquireFloat64Scratch(panoScratchRayRawHu, numSlab);
+	const rayRawHu = panoScratchRayRawHu;
 
 	const colStep = coarsePreview ? 2 : 1;
 	const anteriorRatio = options.anteriorTroughRatio !== undefined
@@ -463,14 +587,15 @@ export function reconstructPanoramicView(
 		const ptY = colPtY[col] ?? 0;
 		const normX = colNormX[col] ?? 0;
 		const normY = colNormY[col] ?? 0;
+		const zOffVox = colZOffsetVox[col] ?? 0;
 
 		if (isSingleSlice) {
 			// Thin curved slice (0 mm): strictly 1 voxel sample per pixel (no slab loop)
 			const sliceVx = (ptX - originX) * invSpX;
 			const sliceVy = (ptY - originY) * invSpY;
 			for (let row = 0; row < outH; row++) {
-				const vz = rowVoxZ[row] ?? 0;
-				const finalHU = samplePanoramicCpuHU(sliceVx, sliceVy, vz, volume, maxVx, maxVy, maxVz);
+				const vz = (rowVoxZ[row] ?? 0) + zOffVox;
+				const finalHU = samplePanoramicCpuHU(sliceVx, sliceVy, vz, volume, maxVx, maxVy, maxVz, huGain, huOffset);
 				if (filmHuField) {
 					filmHuField[row * outW + col] = finalHU;
 					if (coarsePreview && col + 1 < outW) {
@@ -514,7 +639,7 @@ export function reconstructPanoramicView(
 		}
 
 		for (let row = 0; row < outH; row++) {
-			const vz = rowVoxZ[row] ?? 0;
+			const vz = (rowVoxZ[row] ?? 0) + zOffVox;
 			let finalHU: number;
 			let maxHU = -32768;
 			let minHU = 32767;
@@ -527,10 +652,27 @@ export function reconstructPanoramicView(
 			let gPeakHU = -1000;
 			let validCount = 0;
 
+			let rayMaxRawHu = -32768;
 			for (let s = 0; s < numSlab; s++) {
 				const vx = sampleVx[s] ?? 0;
 				const vy = sampleVy[s] ?? 0;
-				const hu = samplePanoramicCpuHU(vx, vy, vz, volume, maxVx, maxVy, maxVz);
+				const rawHu = samplePanoramicCpuHU(vx, vy, vz, volume, maxVx, maxVy, maxVz, huGain, huOffset);
+				rayRawHu[s] = rawHu;
+				if (rawHu > rayMaxRawHu) rayMaxRawHu = rawHu;
+			}
+			// MAR-lite (strictly on rays intersecting real metal > 2400 HU; 0% effect on clean teeth/sinuses!):
+			// lifts beam-hardening photon-starvation cavitations (< -200 HU) on the metal ray toward soft-tissue
+			// floor (-140 HU) so dark horizontal occlusion streaks vanish without touching maxillary sinuses.
+			const rayHasMetal = isRaySum && rayMaxRawHu > 2400;
+			const peakCapHu = rayHasMetal ? 2120 : 32767;
+
+			for (let s = 0; s < numSlab; s++) {
+				const rawHu = rayRawHu[s] ?? -1000;
+				let effRawHu = rawHu;
+				if (rayHasMetal && rawHu > -999 && rawHu < -200) {
+					effRawHu = -140 + (rawHu + 200) * 0.15;
+				}
+				const hu = isRaySum ? compressMetalHuForOpg(effRawHu) : effRawHu;
 				const gWeight = gaussWeights[s] ?? 1.0;
 				if (hu > maxHU) maxHU = hu;
 				if (hu < minHU) minHU = hu;
@@ -546,7 +688,8 @@ export function reconstructPanoramicView(
 						huTissueWSum += wT * hu;
 						tissueWSum += wT;
 					}
-					const gEffPeak = -1000 + Math.max(0, hu + 1000) * (0.55 + 0.45 * gWeight);
+					const clampedPeakSource = hu > peakCapHu ? peakCapHu : hu;
+					const gEffPeak = -1000 + Math.max(0, clampedPeakSource + 1000) * (0.55 + 0.45 * gWeight);
 					if (gEffPeak > gPeakHU) gPeakHU = gEffPeak;
 					validCount++;
 				}
@@ -567,9 +710,12 @@ export function reconstructPanoramicView(
 					const beerTransmit = 1.0 - Math.exp(-0.58 * meanMu);
 					const beerHU = -600 + (beerTransmit / 0.55) * 3200;
 					const tissueAvg = tissueWSum > 0 ? huTissueWSum / tissueWSum : gPeakHU;
-					// ray_sum = pure radiographic Beer-Lambert (0% MIP); film_opg = soft 15% hybrid (preserves cysts!)
+					// ray_sum = pure radiographic Beer-Lambert (0% MIP); film_opg = soft 15% hybrid (preserves cysts!),
+					// reduced to 4% peak weight on metal-bearing rays so one titanium post cannot wash out the ray.
 					const rawHybrid = isFilmOpg
-						? 0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU
+						? rayHasMetal
+							? 0.66 * beerHU + 0.30 * tissueAvg + 0.04 * gPeakHU
+							: 0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU
 						: 0.65 * beerHU + 0.35 * tissueAvg;
 					const hybridBlend = smoothstepVal(softVacHU + 100, airCutoffVal + 80, gPeakHU);
 					finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
@@ -656,7 +802,7 @@ export function reconstructPanoramicView(
 		}
 	}
 
-	const toothMarkers = calculateToothMarkersOnPano(archCurve, vectorField, totalLengthMm, outW);
+	const toothMarkers = calculateToothMarkersOnPano(panoArchCurve, vectorField, totalLengthMm, outW);
 
 	return {
 		widthPx: outW,
@@ -667,6 +813,9 @@ export function reconstructPanoramicView(
 		heightMm,
 		pixelSpacingMm: pixelSpacing,
 		pixelData: pixelBuffer,
+		opgExtendAppliedMm: extOpg.extendAppliedMm,
+		opgStartExtendMm: extOpg.startExtendMm,
+		opgArcLengthMm: totalLengthMm,
 		toothMarkersOnPano: toothMarkers,
 	};
 }

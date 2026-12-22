@@ -126,6 +126,7 @@ export function handleMprCanvasMouseMove(
 			setArchCurve,
 			ctx.archControlMode,
 			e.altKey,
+			archCurve.huCalibration,
 		);
 		return;
 	}

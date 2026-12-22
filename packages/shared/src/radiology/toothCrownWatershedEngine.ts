@@ -517,6 +517,7 @@ export function executeToothCrownWatershed(
   const bandHalfWidth = options.archBandHalfWidthMm;
   const occlusalHalfHeight = options.archOcclusalHalfHeightMm;
 
+  const maskThreshold = Math.max(1000, enamelThreshold * 0.9);
   for (let k = 0; k < nz; k++) {
     const wz = oz + k * sz;
     const sliceOffset = k * nx * ny;
@@ -529,8 +530,8 @@ export function executeToothCrownWatershed(
         const hu = vol.getVoxel(i, j, k);
         huData[idx] = hu;
 
-        // Fast check: must be mineralized (HU >= 1000)
-        if (hu >= 1000) {
+        // Gate crown mask strictly against enamel threshold (never pull palatal/ramus bone at 1000 HU)
+        if (hu >= maskThreshold) {
           // Check distance to arch
           const archCoords = worldToArchCoordinates(arch, [wx, wy, wz]);
           if (
@@ -748,10 +749,12 @@ export function executeToothCrownWatershed(
       const span = cNext.archArcLengthMm - cCurr.archArcLengthMm;
 
       // Normal inter-tooth centroid spacing is Wheeler width (e.g. 7 - 11 mm).
-      // If spacing between centroids is >= 14 mm, at least one whole tooth is missing!
-      if (span >= minGapSpan + 8.0) {
-        const gapStart = cCurr.archArcLengthMm + cCurr.estimatedMesiodistalMm / 2;
-        const gapEnd = cNext.archArcLengthMm - cNext.estimatedMesiodistalMm / 2;
+      // Clamp subtracted cluster half-width to <= 6.5 mm so oblique merged crowns never hide a wide anterior defect!
+      if (span >= minGapSpan + 5.0) {
+        const halfA = Math.min(6.5, cCurr.estimatedMesiodistalMm / 2);
+        const halfB = Math.min(6.5, cNext.estimatedMesiodistalMm / 2);
+        const gapStart = cCurr.archArcLengthMm + halfA;
+        const gapEnd = cNext.archArcLengthMm - halfB;
         const gapLen = Math.max(0, gapEnd - gapStart);
 
         if (gapLen >= minGapSpan) {

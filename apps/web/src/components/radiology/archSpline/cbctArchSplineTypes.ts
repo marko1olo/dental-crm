@@ -1,7 +1,12 @@
 import type { Point2D } from "../cbctCaliperNerveMath";
 import type {
+	CbctAnatomicalSpan,
+	CbctArchFitStatus,
+	CbctArchStrategy,
+	CbctFovSizeTier,
 	CbctHuCalibrationResult,
 	CbctJawGeometryClass,
+	CbctJawPresence,
 	CbctOcclusalPlaneTilt,
 	MagneticArchControlPoint,
 } from "@dental/shared/radiology";
@@ -15,6 +20,25 @@ export interface DentalArchAnchor {
 	readonly zMm?: number;
 }
 
+export interface CbctArchHeadAlignmentMeta {
+	readonly midlineXMm: number;
+	readonly centerYMm: number;
+	readonly yawDeg: number;
+	readonly rollDeg: number;
+	readonly symmetryScore: number;
+	readonly applied: boolean;
+}
+
+export interface CbctDualJawTroughRecommendation {
+	readonly opposingJawZMm: number;
+	readonly interJawZGapMm: number;
+	readonly maxillaMandibleApOffsetMm: number;
+	readonly posteriorApOffsetMm: number;
+	readonly recommendedAnteriorTroughMm: number;
+	readonly recommendedPosteriorTroughMm: number;
+	readonly recommendedDualJawTroughMm: number;
+}
+
 export interface DentalArchCurve {
 	readonly id: string;
 	readonly jawType: "mandible" | "maxilla";
@@ -25,13 +49,27 @@ export interface DentalArchCurve {
 	readonly planeZMm?: number | undefined;
 	readonly centerZMm?: number | undefined;
 	readonly jawGeometryClass?: CbctJawGeometryClass | undefined;
+	readonly fovSizeTier?: CbctFovSizeTier | undefined;
+	readonly anatomicalSpan?: CbctAnatomicalSpan | undefined;
+	readonly jawPresence?: CbctJawPresence | undefined;
+	readonly recommendedStrategy?: CbctArchStrategy | undefined;
+	readonly effWidthMm?: number | undefined;
+	readonly effApMm?: number | undefined;
+	readonly effHeightZMm?: number | undefined;
 	readonly isSmallFov?: boolean | undefined;
 	readonly isPediatricSuspected?: boolean | undefined;
+	readonly isPartialFrontOnly?: boolean | undefined;
 	readonly occlusalPlaneTilt?: CbctOcclusalPlaneTilt | undefined;
 	readonly huCalibration?: CbctHuCalibrationResult | undefined;
 	readonly magneticControlPoints?: readonly MagneticArchControlPoint[] | undefined;
 	readonly optimalTroughThicknessMm?: number | undefined;
 	readonly isEdentulous?: boolean | undefined;
+	readonly headAlignment?: CbctArchHeadAlignmentMeta | undefined;
+	readonly dualJawTrough?: CbctDualJawTroughRecommendation | undefined;
+	readonly archFitStatus?: CbctArchFitStatus | undefined;
+	readonly archConfidence?: number | undefined;
+	readonly metalOccludedFraction?: number | undefined;
+	readonly archAbstainReasonsRu?: readonly string[] | undefined;
 }
 
 // ─── DEFAULT ANATOMICAL DENTAL ARCH ANCHORS (ADULT DENTITION) ───────────────

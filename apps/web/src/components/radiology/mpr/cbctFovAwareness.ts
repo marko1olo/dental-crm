@@ -7,6 +7,8 @@
  * - Formats volume metadata & live cursor coordinates/HU readouts with Russian decimal comma.
  */
 
+import { CBCT_FOV_MODULE_THRESHOLDS_MM } from "@dental/shared/radiology";
+
 export type CbctFovModuleId =
 	| "diagnostic"
 	| "endo"
@@ -26,14 +28,7 @@ export interface CbctModuleFovStatus {
 	readonly warningRu: string | null;
 }
 
-export const CBCT_FOV_THRESHOLDS_MM = {
-	implantMinHeightMm: 15,
-	panoramicMinWidthMm: 80,
-	tmjMinWidthMm: 90,
-	tmjMinHeightMm: 55,
-	cephMinWidthMm: 110,
-	cephMinHeightMm: 110,
-} as const;
+export const CBCT_FOV_THRESHOLDS_MM = CBCT_FOV_MODULE_THRESHOLDS_MM;
 
 export const CBCT_VOXEL_THRESHOLDS_MM = {
 	/** Coarse voxel warning threshold for general CBCT review (mm). */
@@ -485,6 +480,11 @@ export interface CbctCursorVolumeLike {
 	readonly rescaleIntercept?: number | undefined;
 	readonly bitsStored?: number | undefined;
 	readonly bitsAllocated?: number | undefined;
+	readonly huCalibration?: {
+		readonly shiftOffsetHu: number;
+		readonly affineGain?: number | undefined;
+		readonly affineOffsetHu?: number | undefined;
+	} | undefined;
 }
 
 /**
@@ -534,12 +534,22 @@ export function sampleCbctCursorHU(
 	const idx = vz * (width * height) + vy * width + vx;
 	const raw = volume.data[idx];
 	if (raw === undefined || !Number.isFinite(raw)) return null;
+	if (volume.huCalibration && volume.huCalibration.affineGain !== undefined && volume.huCalibration.affineGain !== 1) {
+		const mapped = raw * volume.huCalibration.affineGain + (volume.huCalibration.affineOffsetHu ?? 0);
+		if (!Number.isFinite(mapped)) return null;
+		return Math.max(-32768, Math.min(32767, Math.round(mapped)));
+	}
 	if (volume.isCalibrated === false) {
 		const slope = typeof volume.rescaleSlope === "number" && Number.isFinite(volume.rescaleSlope) ? volume.rescaleSlope : 1;
 		const intercept = typeof volume.rescaleIntercept === "number" && Number.isFinite(volume.rescaleIntercept) ? volume.rescaleIntercept : 0;
 		const calibrated = raw * slope + intercept;
 		if (!Number.isFinite(calibrated)) return null;
 		return Math.max(-32768, Math.min(32767, Math.round(calibrated)));
+	}
+	if (volume.huCalibration && volume.huCalibration.shiftOffsetHu !== 0) {
+		const shifted = raw + volume.huCalibration.shiftOffsetHu;
+		if (!Number.isFinite(shifted)) return null;
+		return Math.max(-32768, Math.min(32767, Math.round(shifted)));
 	}
 	return Math.max(-32768, Math.min(32767, Math.round(raw)));
 }

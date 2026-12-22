@@ -98,12 +98,22 @@ uniform float u_sharpenAmount; // 0.0 .. 1.0 hardware unsharp masking
 uniform vec4 u_archPolyCoeffs; // y = a*x^2 + b*x + c (parabolic arch model)
 uniform int u_useAnalyticalPoly; // 0 = spline texture, 1 = analytical polynomial
 uniform float u_anteriorTroughRatio; // 0.1..1.0 tapering ratio for incisor region (0.72 clinical default)
+uniform int u_useTilt; // 0 = flat horizontal OPG, 1 = per-column occlusal plane tilt compensation
+uniform vec4 u_tiltParams; // (slopeXMmPerMm, slopeYMmPerMm, pivotXMm, pivotYMm)
+uniform vec4 u_variableTrough; // (enabled>0.5, antHalfMm, premolarHalfMm, molarHalfMm)
+uniform vec2 u_huCal; // (gain, offset) normalizing shifted/wide-range scanner intensities into calibrated HU
 
 /**
  * Physically calibrated non-saturating effective linear attenuation mu(HU)
  * for dental CBCT panoramic reconstruction (suppresses soft-tissue haze while
  * preserving dentin/enamel/gutta-percha separation).
  */
+float compressMetalHuForOpg(float hu) {
+    if (hu <= 1800.0) return hu;
+    float ex = (hu - 1800.0) / 1000.0;
+    return 1800.0 + 440.0 * (ex / (1.0 + 0.85 * ex));
+}
+
 float panoramicAttenuationWeight(float hu) {
     if (hu <= -500.0) return 0.0;
     if (hu <= 120.0) return ((hu + 500.0) / 620.0) * 0.14;
@@ -153,7 +163,11 @@ float samplePanoramicHUNearest(vec3 vox) {
 }
 
 float samplePanoramicHU(vec3 vox) {
-    return (u_trilinear == 1) ? samplePanoramicHUTrilinear(vox) : samplePanoramicHUNearest(vox);
+    float rawHu = (u_trilinear == 1) ? samplePanoramicHUTrilinear(vox) : samplePanoramicHUNearest(vox);
+    if (rawHu <= -999.0 && (u_huCal.x != 1.0 || u_huCal.y != 0.0)) {
+        return rawHu;
+    }
+    return rawHu * u_huCal.x + u_huCal.y;
 }
 
 void main() {
@@ -204,9 +218,12 @@ void main() {
         norm = vec2(0.0, 1.0);
     }
 
-    // 2. Compute Z height in mm for this vertical row
+    // 2. Compute Z height in mm for this vertical row (with optional occlusal plane tilt leveling)
     float vY = (u_flipY == 1) ? (1.0 - v_uv.y) : v_uv.y;
-    float zMm = mix(u_zTopMm, u_zBottomMm, vY);
+    float colZOffsetMm = (u_useTilt == 1)
+        ? clamp(dot(ptMm - u_tiltParams.zw, u_tiltParams.xy), -18.0, 18.0)
+        : 0.0;
+    float zMm = mix(u_zTopMm, u_zBottomMm, vY) + colZOffsetMm;
     float vz = (zMm - u_originMm.z) * u_invSpacingMm.z;
     
     // Boundary check for Z slice outside volume depth: safe air background (-1000 HU)
@@ -216,9 +233,20 @@ void main() {
         return;
     }
 
-    // Dynamic focal trough radius with optional anterior tapering
+    // Dynamic focal trough radius with variable anterior/premolar/molar widths or anterior tapering
     float focalRadius = max(0.25, u_focalRadiusMm);
-    if (u_anteriorTroughRatio > 0.01 && u_anteriorTroughRatio < 1.0) {
+    if (u_variableTrough.x > 0.5) {
+        float sArc = (u_outWidth > 1.0) ? (float(splineCoord.x) / (u_outWidth - 1.0)) : 0.5;
+        float uArc = abs(2.0 * (sArc - 0.5));
+        if (uArc <= 0.5) {
+            float tVar = smoothstep(0.0, 0.5, uArc);
+            focalRadius = mix(u_variableTrough.y, u_variableTrough.z, tVar);
+        } else {
+            float tVar = smoothstep(0.5, 1.0, uArc);
+            focalRadius = mix(u_variableTrough.z, u_variableTrough.w, tVar);
+        }
+        focalRadius = max(0.25, focalRadius);
+    } else if (u_anteriorTroughRatio > 0.01 && u_anteriorTroughRatio < 1.0) {
         float centerNorm = (u_outWidth > 1.0) ? abs(float(splineCoord.x) / (u_outWidth - 1.0) - 0.5) * 2.0 : 0.0;
         float anteriorTaper = mix(u_anteriorTroughRatio, 1.0, smoothstep(0.15, 0.50, centerNorm));
         focalRadius *= anteriorTaper;
@@ -248,6 +276,20 @@ void main() {
         int safeSlabSamples = clamp(u_numSlabSamples, 1, 128);
         int centerIdx = safeSlabSamples / 2;
         const float invTwoSigmaSq = 1.0 / (2.0 * 0.62 * 0.62); // Gaussian trough sigma = 0.62
+        bool isRadioMode = (u_projectionMode == 1 || u_projectionMode == 4);
+        bool rayHasMetal = false;
+        if (isRadioMode) {
+            for (int i = 0; i < safeSlabSamples; i++) {
+                float factor = (safeSlabSamples <= 1) ? 0.0 : (float(i) / float(safeSlabSamples - 1) * 2.0 - 1.0);
+                vec2 sampleMm = ptMm + norm * (factor * focalRadius);
+                vec3 vox = vec3((sampleMm.x - u_originMm.x) * u_invSpacingMm.x, (sampleMm.y - u_originMm.y) * u_invSpacingMm.y, vz);
+                if (samplePanoramicHU(vox) > 2400.0) {
+                    rayHasMetal = true;
+                    break;
+                }
+            }
+        }
+        float peakCapHu = rayHasMetal ? 2120.0 : 32767.0;
         // 3. Step along focal trough normal with Gaussian weighting (suppresses edge ghosting)
         for (int i = 0; i < safeSlabSamples; i++) {
             float factor = (safeSlabSamples <= 1) ? 0.0 : (float(i) / float(safeSlabSamples - 1) * 2.0 - 1.0);
@@ -259,7 +301,12 @@ void main() {
             float vy = (sampleMm.y - u_originMm.y) * u_invSpacingMm.y;
 
             vec3 vox = vec3(vx, vy, vz);
-            float hu = samplePanoramicHU(vox);
+            float rawHu = samplePanoramicHU(vox);
+            float effRawHu = rawHu;
+            if (rayHasMetal && rawHu > -999.0 && rawHu < -200.0) {
+                effRawHu = -140.0 + (rawHu + 200.0) * 0.15;
+            }
+            float hu = isRadioMode ? compressMetalHuForOpg(effRawHu) : effRawHu;
             if (i == centerIdx) centerHU = hu;
 
             if (hu > -999.0) {
@@ -276,7 +323,8 @@ void main() {
                     huTissueWSum += wT * hu;
                     wTissueSum += wT;
                 }
-                float gEffPeak = -1000.0 + max(0.0, hu + 1000.0) * (0.55 + 0.45 * gWeight);
+                float clampedPeakSrc = min(hu, peakCapHu);
+                float gEffPeak = -1000.0 + max(0.0, clampedPeakSrc + 1000.0) * (0.55 + 0.45 * gWeight);
                 if (gEffPeak > gPeakHU) gPeakHU = gEffPeak;
                 validCount++;
             }
@@ -284,7 +332,7 @@ void main() {
 
         if (validCount > 0) {
             if (u_projectionMode == 1 || u_projectionMode == 4) {
-                // ray_sum (0% MIP) / film_opg (soft 15% hybrid): preserves periapical cysts behind intact corticals
+                // ray_sum (0% MIP) / film_opg (soft 15% hybrid, reduced to 4% on metal rays): preserves periapical cysts
                 if (maxVal <= softVacHU) {
                     finalHU = -1000.0;
                 } else {
@@ -294,7 +342,7 @@ void main() {
                     float tissueAvg = (wTissueSum > 0.0) ? (huTissueWSum / wTissueSum) : gPeakHU;
                     float rawHybrid = (u_projectionMode == 1)
                         ? (0.65 * beerHU + 0.35 * tissueAvg)
-                        : (0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU);
+                        : (rayHasMetal ? (0.66 * beerHU + 0.30 * tissueAvg + 0.04 * gPeakHU) : (0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU));
                     float hybridBlend = smoothstep(softVacHU + 100.0, u_airCutoffHU + 80.0, gPeakHU);
                     finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
                 }

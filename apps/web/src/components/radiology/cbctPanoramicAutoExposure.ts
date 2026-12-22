@@ -53,7 +53,7 @@ export interface PanoramicLocalContrastOptions {
 const HIST_BINS = 512;
 const QUANTILE_ARRAY_LEN = 256;
 const MAX_LOCAL_SCRATCH_PIXELS = 1280 * 720;
-const CALIBRATED_METAL_CAP_HU = 3200;
+const CALIBRATED_METAL_CAP_HU = 2250;
 
 let histScratch = new Int32Array(HIST_BINS);
 let quantileScratch = new Float32Array(QUANTILE_ARRAY_LEN);
@@ -166,12 +166,38 @@ export function computeAutoExposureForPanoramicHu(
 		return null;
 	}
 
-	const isUncalibratedGreyscale = minVal >= 0 && maxVal > 500;
+	// Detect uncalibrated greyscale OR wide-dynamic-range shifted/scaled CBCT scanners
+	// (e.g. min=-1024 but soft tissue ~1800 and bone ~4000..9000, max=15000+).
+	// Impossible on calibrated HU where non-air tissue median is ~40..300 HU and p75 < 1200 HU.
+	let isUncalibratedGreyscale = minVal >= 0 && maxVal > 500;
+	const preliminaryAirCutoff = isUncalibratedGreyscale
+		? Math.round(minVal + Math.max(1, maxVal - minVal) * 0.08)
+		: (options.baseAirCutoffHU ?? -500);
+	let wideRangeP985 = maxVal;
+	if (!isUncalibratedGreyscale && maxVal > 3500) {
+		const nonAirProbe: number[] = [];
+		for (let i = 0; i < count; i += stride) {
+			const v = huField[i];
+			if (v !== undefined && Number.isFinite(v) && v > preliminaryAirCutoff) {
+				nonAirProbe.push(v);
+			}
+		}
+		if (nonAirProbe.length >= 64) {
+			nonAirProbe.sort((a, b) => a - b);
+			const probeP50 = nonAirProbe[Math.floor(nonAirProbe.length * 0.5)] ?? 0;
+			const probeP75 = nonAirProbe[Math.floor(nonAirProbe.length * 0.75)] ?? 0;
+			const probeP985 = nonAirProbe[Math.min(nonAirProbe.length - 1, Math.floor(nonAirProbe.length * 0.985))] ?? maxVal;
+			if (probeP50 > 950 && probeP75 > 1600) {
+				isUncalibratedGreyscale = true;
+				wideRangeP985 = probeP985;
+			}
+		}
+	}
 	const fullRange = Math.max(1, maxVal - minVal);
-	const airCutoffHU = isUncalibratedGreyscale
+	const airCutoffHU = isUncalibratedGreyscale && minVal >= 0
 		? Math.round(minVal + fullRange * 0.08)
 		: (options.baseAirCutoffHU ?? -500);
-	const softVacHU = isUncalibratedGreyscale
+	const softVacHU = isUncalibratedGreyscale && minVal >= 0
 		? Math.round(minVal + fullRange * 0.02)
 		: Math.min(-950, airCutoffHU - 450);
 
@@ -179,7 +205,9 @@ export function computeAutoExposureForPanoramicHu(
 	// so metallic crowns cannot collapse the trabecular/dentin dynamic range.
 	const histLow = airCutoffHU;
 	const histHigh = isUncalibratedGreyscale
-		? Math.min(maxVal, minVal + fullRange * 0.92)
+		? minVal >= 0
+			? Math.min(maxVal, minVal + fullRange * 0.92)
+			: Math.max(histLow + 1000, Math.min(maxVal, wideRangeP985 * 1.15))
 		: Math.min(Math.max(maxVal, airCutoffHU + 400), CALIBRATED_METAL_CAP_HU);
 	const histSpan = histHigh - histLow;
 	if (!Number.isFinite(histSpan) || histSpan < 100) {
@@ -245,12 +273,12 @@ export function computeAutoExposureForPanoramicHu(
 	// so thin-slice or narrow-histogram bone views never crush cysts onto the soft-air toe (24/255).
 	const padLow = isUncalibratedGreyscale ? padLowBase : Math.min(padLowBase, -180);
 	const padHigh = Math.min(
-		isUncalibratedGreyscale ? histHigh : 3100,
+		isUncalibratedGreyscale ? histHigh : 2650,
 		Math.max(p98 + tissueSpan * modeDefaults.highPadFrac, rawHigh),
 	);
 
 	const minWW = isUncalibratedGreyscale ? 400 : 950;
-	const maxWW = isUncalibratedGreyscale ? 6000 : 4200;
+	const maxWW = isUncalibratedGreyscale ? Math.max(6000, Math.round(histSpan * 1.35)) : 4200;
 	const windowWidth = Math.round(clamp(padHigh - padLow, minWW, maxWW));
 	const windowLevel = Math.round((padLow + padHigh) * 0.5);
 

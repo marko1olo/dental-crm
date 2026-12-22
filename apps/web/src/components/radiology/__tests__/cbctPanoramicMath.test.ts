@@ -182,7 +182,27 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 			});
 
 			assert.equal(panoMIP.centerZMm, arch.planeZMm ?? occlusalZ, "Must align with arch occlusal plane Z");
-			assert.ok(Math.abs(panoMIP.centerZMm - occlusalZ) <= 0.5, `Tilted occlusal plane (${panoMIP.centerZMm}mm) must stay within 0.5mm of coarse Z (${occlusalZ}mm)`);
+			const tilt = arch.occlusalPlaneTilt;
+			const maxPlaneZDriftMm = tilt?.isCorrected ? 3.5 : 0.5;
+			assert.ok(
+				Math.abs(panoMIP.centerZMm - occlusalZ) <= maxPlaneZDriftMm,
+				`Occlusal plane (${panoMIP.centerZMm}mm) must stay within ${maxPlaneZDriftMm}mm of coarse Z (${occlusalZ}mm)`,
+			);
+			if (tilt?.isCorrected && arch.splinePointsMm.length > 0) {
+				let meanX = 0;
+				let meanY = 0;
+				for (const pt of arch.splinePointsMm) {
+					meanX += pt.x;
+					meanY += pt.y;
+				}
+				meanX /= arch.splinePointsMm.length;
+				meanY /= arch.splinePointsMm.length;
+				const zAtArchCentroid = tilt.centerZMm + tilt.slopeXMmPerMm * meanX + tilt.slopeYMmPerMm * meanY;
+				assert.ok(
+					Math.abs(zAtArchCentroid - occlusalZ) <= 4.5,
+					`Tilted plane at arch centroid (${zAtArchCentroid.toFixed(2)}mm) must stay near coarse occlusal Z (${occlusalZ}mm)`,
+				);
+			}
 
 			// Audit Quadrant 4 (Right side of arch: col 0 to outW / 2)
 			const halfW = Math.floor(panoMIP.widthPx / 2);

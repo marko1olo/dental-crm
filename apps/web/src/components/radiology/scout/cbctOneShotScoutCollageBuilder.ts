@@ -6,6 +6,7 @@
 import {
 	applyAnalyticsGuardToMagneticPoints,
 	cbctOneShotScoutCollageRequestSchema,
+	collapseToMagneticControlPoints,
 	worldMmToScoutNorm,
 	type CbctOneShotScoutCollageRequestV1,
 	type CbctOneShotScoutVerdictV1,
@@ -121,8 +122,20 @@ export function buildCbctOneShotScoutCollage(
 		zPlaneMm: zMand,
 	};
 
-	const maxMag5 = maxillaArch.magneticControlPoints ?? [];
-	const mandMag5 = mandibleArch.magneticControlPoints ?? [];
+	const maxMag5 =
+		maxillaArch.magneticControlPoints && maxillaArch.magneticControlPoints.length === 5
+			? maxillaArch.magneticControlPoints
+			: collapseToMagneticControlPoints(
+					maxillaArch.anchors.map((a) => ({ xMm: a.positionMm.x, yMm: a.positionMm.y })),
+					{ jawType: "maxilla", isEdentulous: maxillaArch.isEdentulous },
+				);
+	const mandMag5 =
+		mandibleArch.magneticControlPoints && mandibleArch.magneticControlPoints.length === 5
+			? mandibleArch.magneticControlPoints
+			: collapseToMagneticControlPoints(
+					mandibleArch.anchors.map((a) => ({ xMm: a.positionMm.x, yMm: a.positionMm.y })),
+					{ jawType: "mandible", isEdentulous: mandibleArch.isEdentulous },
+				);
 	const maxNorm5 = toNormalizedPoints5(maxMag5, maxillaBoundsMm);
 	const mandNorm5 = toNormalizedPoints5(mandMag5, mandibleBoundsMm);
 
@@ -270,7 +283,13 @@ export function applyOneShotScoutVerdictWithGuard(params: {
 		});
 		const guardRes = applyAnalyticsGuardToMagneticPoints({
 			vlmPoints: vlmPts,
-			analyticsPoints: arch.magneticControlPoints ?? [],
+			analyticsPoints:
+				arch.magneticControlPoints && arch.magneticControlPoints.length === 5
+					? arch.magneticControlPoints
+					: collapseToMagneticControlPoints(
+							arch.anchors.map((a) => ({ xMm: a.positionMm.x, yMm: a.positionMm.y })),
+							{ jawType: arch.jawType, isEdentulous: arch.isEdentulous },
+						),
 			context: {
 				bounds,
 				boneFloorHu,
@@ -312,13 +331,23 @@ export function applyOneShotScoutVerdictWithGuard(params: {
 				updatedArch.splinePointsMm,
 				{
 					jawGeometryClass: updatedArch.jawGeometryClass,
+					fovSizeTier: updatedArch.fovSizeTier,
+					anatomicalSpan: updatedArch.anatomicalSpan,
+					jawPresence: updatedArch.jawPresence,
+					recommendedStrategy: updatedArch.recommendedStrategy,
+					effWidthMm: updatedArch.effWidthMm,
+					effApMm: updatedArch.effApMm,
+					effHeightZMm: updatedArch.effHeightZMm,
 					isSmallFov: updatedArch.isSmallFov,
 					isPediatricSuspected: updatedArch.isPediatricSuspected,
+					isPartialFrontOnly: updatedArch.isPartialFrontOnly,
 					occlusalPlaneTilt: updatedArch.occlusalPlaneTilt,
 					huCalibration: updatedArch.huCalibration,
 					magneticControlPoints: guardRes.pointsMm,
 					optimalTroughThicknessMm: updatedArch.optimalTroughThicknessMm,
 					isEdentulous: updatedArch.isEdentulous,
+					headAlignment: updatedArch.headAlignment,
+					dualJawTrough: updatedArch.dualJawTrough,
 				},
 			);
 		}

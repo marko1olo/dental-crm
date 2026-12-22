@@ -6,6 +6,10 @@
  */
 
 import type { CbctVoxelVolume } from "./cbctMprMath";
+import {
+	type PanoramicReconstructionOptions,
+	type PanoramicReconstructionResult,
+} from "./cbctPanoramicReconstructionMath";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	type DentalArchCurve,
@@ -34,11 +38,10 @@ import {
 	type PanoramicAutoExposureMode,
 } from "./cbctPanoramicAutoExposure";
 import {
-	type PanoramicReconstructionOptions,
-	type PanoramicReconstructionResult,
 	calculateToothMarkersOnPano,
 	resolveOcclusalCenterZ,
-} from "./cbctPanoramicReconstructionMath";
+	resolvePanoramicVerticalCoverage,
+} from "./cbctPanoramicGeometry";
 
 export {
 	CBCT_PANORAMIC_CURVED_VERTEX_SHADER,
@@ -132,6 +135,10 @@ export class WebGl2PanoramicEngine {
 		useSoftKnee: WebGLUniformLocation | null;
 		softKneeCeiling: WebGLUniformLocation | null;
 		airCutoffHU: WebGLUniformLocation | null;
+		useTilt: WebGLUniformLocation | null;
+		tiltParams: WebGLUniformLocation | null;
+		variableTrough: WebGLUniformLocation | null;
+		huCal: WebGLUniformLocation | null;
 	} | null = null;
 
 	constructor(gl: WebGL2RenderingContext) {
@@ -187,6 +194,10 @@ export class WebGl2PanoramicEngine {
 			useSoftKnee: gl.getUniformLocation(prog, "u_useSoftKnee"),
 			softKneeCeiling: gl.getUniformLocation(prog, "u_softKneeCeiling"),
 			airCutoffHU: gl.getUniformLocation(prog, "u_airCutoffHU"),
+			useTilt: gl.getUniformLocation(prog, "u_useTilt"),
+			tiltParams: gl.getUniformLocation(prog, "u_tiltParams"),
+			variableTrough: gl.getUniformLocation(prog, "u_variableTrough"),
+			huCal: gl.getUniformLocation(prog, "u_huCal"),
 		};
 		return true;
 	}
@@ -223,7 +234,21 @@ export class WebGl2PanoramicEngine {
 		const outW = widthPx ?? Math.max(500, Math.round(archCurve.totalArcLengthMm / pixelSpacing));
 		const outH = heightPx ?? Math.max(200, Math.round(heightMm / pixelSpacing));
 
-		const centerZMm = resolveOcclusalCenterZ(volume, archCurve, userCenterZMm);
+		const preferredCenterZ = resolveOcclusalCenterZ(volume, archCurve, userCenterZMm);
+		const isClinicalRadiograph =
+			projectionMode === "film_opg" ||
+			projectionMode === "film" ||
+			projectionMode === "ray_sum" ||
+			projectionMode === "raysum" ||
+			projectionMode === "blend";
+		const clampedCoverage = resolvePanoramicVerticalCoverage(volume, {
+			minHeightMm: 55.0,
+			preferredCenterZMm: preferredCenterZ,
+			heightMm,
+			clampCenterToVolume: userCenterZMm === undefined && isClinicalRadiograph,
+		});
+		const shouldClampZ = userCenterZMm === undefined && isClinicalRadiograph && clampedCoverage.physicalHeightMm >= 55.0;
+		const centerZMm = shouldClampZ ? clampedCoverage.centerZMm : preferredCenterZ;
 		const splinePoints = archCurve.splinePointsMm;
 		const vectorField = calculateArchTangentsAndNormals(splinePoints);
 		const nNodes = vectorField.length;
@@ -231,8 +256,11 @@ export class WebGl2PanoramicEngine {
 
 		// Adaptive slab sampling
 		const focalRadiusMm = effectiveThickness / 2.0;
+		const maxTroughThicknessMm = options.enableVariableTrough
+			? Math.max(effectiveThickness, options.variableTroughOptions?.molarThicknessMm ?? 20.0)
+			: effectiveThickness;
 		const sampleStepMm = options.sampleStepMm ?? (coarsePreview ? 0.8 : 0.4);
-		const slabSamples = Math.max(2, Math.round(focalRadiusMm / sampleStepMm));
+		const slabSamples = Math.max(2, Math.round((maxTroughThicknessMm / 2.0) / sampleStepMm));
 		const numSlab = 2 * slabSamples + 1;
 
 		// Precompute spline 2D positions, normal vectors, and tangent vectors for 2-row texture (outW x 2)
@@ -244,6 +272,8 @@ export class WebGl2PanoramicEngine {
 		const splineBuf = this.splineBuffer;
 
 		let currNode = 0;
+		let pivotSumX = 0;
+		let pivotSumY = 0;
 		for (let col = 0; col < outW; col++) {
 			const targetDistMm = (col / denomW) * totalLengthMm;
 			while (currNode < nNodes - 2) {
@@ -261,6 +291,8 @@ export class WebGl2PanoramicEngine {
 
 			const ptX = n0.point.x + (n1.point.x - n0.point.x) * frac;
 			const ptY = n0.point.y + (n1.point.y - n0.point.y) * frac;
+			pivotSumX += ptX;
+			pivotSumY += ptY;
 			const rawNormX = n0.normal.x + (n1.normal.x - n0.normal.x) * frac;
 			const rawNormY = n0.normal.y + (n1.normal.y - n0.normal.y) * frac;
 			const normLen = Math.hypot(rawNormX, rawNormY) || 1.0;
@@ -589,6 +621,69 @@ export class WebGl2PanoramicEngine {
 		const finalAirCutoff = autoExp ? autoExp.airCutoffHU : effAirCutoff;
 		if (uniforms.airCutoffHU) {
 			gl.uniform1f(uniforms.airCutoffHU, finalAirCutoff);
+		}
+
+		const tilt = archCurve.occlusalPlaneTilt;
+		const useTilt =
+			options.compensateTilt !== false &&
+			Boolean(
+				tilt &&
+					tilt.isCorrected &&
+					Number.isFinite(tilt.slopeXMmPerMm) &&
+					Number.isFinite(tilt.slopeYMmPerMm),
+			);
+		if (uniforms.useTilt) {
+			gl.uniform1i(uniforms.useTilt, useTilt ? 1 : 0);
+		}
+		if (uniforms.tiltParams) {
+			const pivotX = outW > 0 ? pivotSumX / outW : 0;
+			const pivotY = outW > 0 ? pivotSumY / outW : 0;
+			gl.uniform4f(
+				uniforms.tiltParams,
+				useTilt && tilt ? tilt.slopeXMmPerMm : 0,
+				useTilt && tilt ? tilt.slopeYMmPerMm : 0,
+				pivotX,
+				pivotY,
+			);
+		}
+		if (uniforms.variableTrough) {
+			if (options.enableVariableTrough) {
+				const vt = options.variableTroughOptions;
+				gl.uniform4f(
+					uniforms.variableTrough,
+					1.0,
+					(vt?.anteriorThicknessMm ?? 9.0) * 0.5,
+					(vt?.premolarThicknessMm ?? 13.0) * 0.5,
+					(vt?.molarThicknessMm ?? 20.0) * 0.5,
+				);
+			} else {
+				gl.uniform4f(uniforms.variableTrough, 0.0, 0.0, 0.0, 0.0);
+			}
+		}
+		if (uniforms.huCal) {
+			const huCal = archCurve.huCalibration;
+			const hasAffineCal = Boolean(
+				huCal &&
+				huCal.confidence >= 0.45 &&
+				huCal.affineGain !== undefined &&
+				Number.isFinite(huCal.affineGain) &&
+				huCal.affineGain > 0 &&
+				Math.abs(huCal.affineGain - 1.0) > 0.05,
+			);
+			const hasShiftCal = Boolean(
+				!hasAffineCal &&
+				huCal &&
+				huCal.confidence >= 0.45 &&
+				huCal.isShiftedRawScale &&
+				Math.abs(huCal.shiftOffsetHu) > 50,
+			);
+			const huGain = hasAffineCal && huCal?.affineGain !== undefined ? huCal.affineGain : 1.0;
+			const huOffset = hasAffineCal
+				? (huCal?.affineOffsetHu ?? 0.0)
+				: hasShiftCal
+					? (huCal?.shiftOffsetHu ?? 0.0)
+					: 0.0;
+			gl.uniform2f(uniforms.huCal, huGain, huOffset);
 		}
 
 		// Draw quad

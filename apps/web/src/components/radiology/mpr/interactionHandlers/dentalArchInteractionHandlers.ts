@@ -21,13 +21,45 @@ import {
 import {
 	extractAxialMIPSlab,
 	snapWorldPointToAlveolarRidge,
+	type AxialMIPSlab,
+	type CbctHuCalibrationResult,
 } from "../../cbctAutoArchEngine";
 import type { StudioMode } from "../cbctStudioTypes";
 import { DENTAL_ARCH_ANCHOR_HIT_RADIUS } from "./constants";
 
 /**
- * Layer 2: Dental Arch Spline Anchor Interaction Handlers (5-point Magnetic + 16-point modes).
+ * Layer 2: Dental Arch Spline Anchor Interaction Handlers (Adaptive 2..5 Magnetic + 16-point modes).
+ * Caches the 6 mm working-grid snap MIP keyed by `(volume.id, Math.round(z * 2))` so mousemove
+ * drag runs at 60 FPS with zero per-event full-slab extraction.
  */
+interface SnapMipCacheEntry {
+	key: string;
+	slab: AxialMIPSlab;
+}
+let cachedSnapMip: SnapMipCacheEntry | null = null;
+
+function getOrBuildSnapMip(
+	volume: CbctVoxelVolume,
+	zMm: number,
+	calibration?: CbctHuCalibrationResult,
+): AxialMIPSlab {
+	const cacheKey = `${volume.id}:${Math.round(zMm * 2)}`;
+	if (cachedSnapMip && cachedSnapMip.key === cacheKey) {
+		return cachedSnapMip.slab;
+	}
+	const slab = extractAxialMIPSlab(volume, zMm, 6.0, "mip", {
+		suppressMetalArtifacts: true,
+		skipGlareMap: true,
+		maxGridDim: 256,
+		...(calibration !== undefined ? { calibration } : {}),
+	});
+	cachedSnapMip = { key: cacheKey, slab };
+	return slab;
+}
+
+export function clearSnapMipCache(): void {
+	cachedSnapMip = null;
+}
 
 export interface DentalArchInteractionContext {
 	plane: MprPlane;
@@ -94,7 +126,7 @@ export function handleDentalArchMouseDownHit(
  */
 export function handleDentalArchDragMouseMove(
 	isDraggingArchAnchor: number,
-	canvas: HTMLCanvasElement,
+	canvas: Pick<HTMLCanvasElement, "width" | "height">,
 	pointerPx: Point2D,
 	crosshairMm: Point3D,
 	obliqueAngles: ObliqueRotationAngles,
@@ -106,8 +138,9 @@ export function handleDentalArchDragMouseMove(
 	} | null>,
 	rafArchAnchorIdRef: React.MutableRefObject<number | null>,
 	setArchCurve: React.Dispatch<React.SetStateAction<DentalArchCurve>>,
-	archControlMode: ArchControlDisplayMode = "full_16",
+	archControlMode: ArchControlDisplayMode = "magnetic_5",
 	altKey = false,
+	calibration?: CbctHuCalibrationResult,
 ): void {
 	const currentTransform = axialTransform ?? DEFAULT_VIEWPORT_TRANSFORM;
 	const rawPointMm = mapCanvasPointerToWorldMmWithTransform(
@@ -121,8 +154,8 @@ export function handleDentalArchDragMouseMove(
 	);
 	let targetPoint: Point2D = { x: rawPointMm.x, y: rawPointMm.y };
 	if (archControlMode === "magnetic_5" && !altKey && volume?.data) {
-		const mip = extractAxialMIPSlab(volume, crosshairMm.z, 6.0, "mip", { suppressMetalArtifacts: true });
-		targetPoint = snapWorldPointToAlveolarRidge(mip, targetPoint, 3.0);
+		const mip = getOrBuildSnapMip(volume, crosshairMm.z, calibration);
+		targetPoint = snapWorldPointToAlveolarRidge(mip, targetPoint, 3.0, calibration);
 	}
 	pendingArchAnchorMmRef.current = {
 		index: isDraggingArchAnchor,

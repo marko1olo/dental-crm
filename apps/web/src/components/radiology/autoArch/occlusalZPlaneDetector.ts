@@ -1,6 +1,7 @@
 /**
- * DENTE CRM — CBCT Occlusal Z Plane Detection Engine
- * Standards: DICOM Part 3, Misch CE, Buser, Mandate 8b (<= 120 lines).
+ * DENTE CRM — CBCT Occlusal Z Plane & Tilted Plane Detection Engine
+ * Clusters multi-peak Z profiles (robust to open mouth & bite splints),
+ * uses physical ~1.8 mm XY sampling for Pitch/Roll RANSAC/IRLS, and respects `jawType`.
  */
 
 import type { CbctVoxelVolume } from "../cbctMprMath";
@@ -8,14 +9,17 @@ import {
 	calibrateVolumeFromCbct,
 	computeOcclusalDensityProfile,
 	type CbctHuCalibrationResult,
+	type OcclusalDensitySliceProfile,
 } from "../cbctAutoArchTypes";
 import { findDensityPeaks, scoreBitePlaneCandidates, type ZPeak } from "./occlusalPeakUtils";
 import {
+	applyHuCalibration,
 	estimateTiltedOcclusalPlane,
 	evaluatePointZOnTiltedPlane,
 	type CbctOcclusalPlaneTilt,
 	type OcclusalSamplePoint,
 } from "@dental/shared/radiology";
+import { detectAnteriorSignY, getPosteriorKeepBoundsY } from "./archOrientationAndFit";
 
 function pickCanonicalJawPeak(peaks: ZPeak[], jawType: "mandible" | "maxilla"): number {
 	const sorted = [...peaks].sort((a, b) => a.zMm - b.zMm);
@@ -25,13 +29,69 @@ function pickCanonicalJawPeak(peaks: ZPeak[], jawType: "mandible" | "maxilla"): 
 	if (sorted.length === 1) return firstPeak.zMm;
 	const zMin = firstPeak.zMm;
 	const zMax = lastPeak.zMm;
-	// If all peaks fall within 6mm of each other, they belong to one single jaw -> strongest peak
 	if (Math.abs(zMax - zMin) < 6.0) {
 		const strongest = [...sorted].sort((a, b) => b.score - a.score)[0];
 		return strongest?.zMm ?? zMin;
 	}
-	// Canonical LPS Z ordering: Mandible is inferior (lower Z), Maxilla is superior (higher Z)
 	return jawType === "mandible" ? zMin : zMax;
+}
+
+/**
+ * Merges nearby local maxima within 5.5 mm into distinct anatomical arch modes
+ * and returns the outer pair (mandible = lowest, maxilla = highest) so intermediate
+ * bite splints / triple peaks cannot hijack jaw selection.
+ */
+function pickDualArchClusterPair(
+	peaks: readonly ZPeak[],
+	zMinBound?: number,
+	zMaxBound?: number,
+): [ZPeak, ZPeak] | null {
+	if (peaks.length < 2) return null;
+	// Ignore cone-beam border flare clusters within 3 mm of extreme volume Z edges (e.g. CT6 z=-45/+35)
+	const spanZ = zMinBound !== undefined && zMaxBound !== undefined ? Math.abs(zMaxBound - zMinBound) : 0;
+	const edgeTrim = spanZ >= 40 ? 3.5 : 0;
+	const interior =
+		edgeTrim > 0 && zMinBound !== undefined && zMaxBound !== undefined
+			? peaks.filter((p) => p.zMm >= Math.min(zMinBound, zMaxBound) + edgeTrim && p.zMm <= Math.max(zMinBound, zMaxBound) - edgeTrim)
+			: peaks;
+	const usePeaks = interior.length >= 2 ? interior : peaks;
+	const byZ = [...usePeaks].sort((a, b) => a.zMm - b.zMm);
+	const clusters: ZPeak[] = [];
+	for (const p of byZ) {
+		const prev = clusters[clusters.length - 1];
+		if (prev && Math.abs(p.zMm - prev.zMm) < 5.5) {
+			if (p.score > prev.score) clusters[clusters.length - 1] = p;
+		} else {
+			clusters.push(p);
+		}
+	}
+	if (clusters.length < 2) return null;
+	const maxScore = clusters.reduce((m, c) => (c.score > m ? c.score : m), 0);
+	const strong = clusters.filter((c) => c.score >= maxScore * 0.34);
+	if (strong.length < 2) return null;
+	// Pick the highest-energy physiological opposing-jaw pair in [5.5..20.0 mm] ANCHORED to a dominant
+	// dental peak (>= 0.72 * maxScore) so lower chin cortex or upper orbital/zygoma peaks can never
+	// form a spurious pair away from the actual dentition!
+	let bestPair: [ZPeak, ZPeak] | null = null;
+	let bestPairScore = -1;
+	for (let i = 0; i < strong.length; i++) {
+		const a = strong[i];
+		if (!a) continue;
+		for (let j = i + 1; j < strong.length; j++) {
+			const b = strong[j];
+			if (!b) continue;
+			if (Math.max(a.score, b.score) < maxScore * 0.72) continue;
+			const sep = Math.abs(b.zMm - a.zMm);
+			if (sep < 5.5 || sep > 20.0) continue;
+			const sepPenalty = sep <= 16.0 ? 1.0 : Math.max(0.7, 1.0 - (sep - 16.0) * 0.07);
+			const pairScore = (a.score + b.score) * sepPenalty;
+			if (pairScore > bestPairScore) {
+				bestPairScore = pairScore;
+				bestPair = a.zMm <= b.zMm ? [a, b] : [b, a];
+			}
+		}
+	}
+	return bestPair;
 }
 
 /** Finds optimal Z occlusal plane (in physical mm) for specified jaw via multi-tier evaluation. */
@@ -39,20 +99,21 @@ export function findOcclusalZPlane(
 	volume: CbctVoxelVolume,
 	jawType: "mandible" | "maxilla" = "mandible",
 	calibration?: CbctHuCalibrationResult,
+	precomputedProfile?: readonly OcclusalDensitySliceProfile[],
 ): number {
 	if (!volume || !volume.data || volume.isDisposed || volume.dimensions.depth <= 0) return 0.0;
 
 	const cal = calibration ?? calibrateVolumeFromCbct(volume);
-	const profile = computeOcclusalDensityProfile(volume, 4, 4, cal);
+	const profile = precomputedProfile ?? computeOcclusalDensityProfile(volume, 4, 4, cal);
 	if (profile.length === 0) return 0.0;
 
-	// Adaptive enamel integral threshold scaled to calibrated HU span (handles uncalibrated/shifted 12-14bit CT)
 	const enamelSpan = Math.max(300, cal.enamelThresholdHu - cal.corticalBoneThresholdHu);
 	const enamelIntegralFloor = cal.isShiftedRawScale
 		? Math.max(250, Math.round(enamelSpan * 0.55))
 		: Math.max(600, Math.round(enamelSpan * 0.9));
 
-	let minEnamelZ = Infinity, maxEnamelZ = -Infinity;
+	let minEnamelZ = Infinity;
+	let maxEnamelZ = -Infinity;
 	for (const p of profile) {
 		if (p.smoothedEnamel >= enamelIntegralFloor) {
 			if (p.zMm < minEnamelZ) minEnamelZ = p.zMm;
@@ -61,37 +122,26 @@ export function findOcclusalZPlane(
 	}
 	const enamelSpanMm = maxEnamelZ >= minEnamelZ ? maxEnamelZ - minEnamelZ : 0;
 
-	// 1. Small FOV Sectional Scans (any voxel depth as long as physical Z span <= 65 mm and single-jaw enamel span)
 	const physicalZSpan = (volume.dimensions.depth - 1) * Math.abs(volume.spacingMm.z || 0.25);
-	const rawEnamelPeaks = findDensityPeaks(profile, (p) => p.smoothedEnamel, 0.3);
+	const rawEnamelPeaks = findDensityPeaks(profile, (p) => p.smoothedEnamel, 0.25);
 	const sortedByScore = [...rawEnamelPeaks].sort((a, b) => b.score - a.score);
-	let dualArches: Array<{ zIndex: number; zMm: number; score: number }> = [];
 
-	if (sortedByScore.length >= 2) {
-		const top1 = sortedByScore[0];
-		const top2 = top1
-			? sortedByScore.slice(1).find((p) => {
-					const dist = Math.abs(p.zMm - top1.zMm);
-					return dist >= 5.0 && p.score >= top1.score * 0.38;
-			  })
-			: undefined;
-		if (top1 && top2) dualArches = [top1, top2].sort((a, b) => a.zMm - b.zMm);
+	// 1. Multi-peak outer-cluster pair handles closed/open bite AND triple-peak bite splints
+	const volZ0 = profile[0]?.zMm;
+	const volZ1 = profile[profile.length - 1]?.zMm;
+	const outerPair = pickDualArchClusterPair(rawEnamelPeaks, volZ0, volZ1);
+	if (outerPair) {
+		const [lowerArch, upperArch] = outerPair;
+		return jawType === "mandible" ? lowerArch.zMm : upperArch.zMm;
 	}
 
-	if (dualArches.length === 2) {
-		const lowerArch = dualArches[0];
-		const upperArch = dualArches[1];
-		if (lowerArch && upperArch) {
-			return jawType === "mandible" ? lowerArch.zMm : upperArch.zMm;
-		}
-	}
-
+	// 2. Small FOV single-jaw sectional scans
 	if (physicalZSpan > 0 && physicalZSpan <= 65.0 && enamelSpanMm > 0 && enamelSpanMm <= 16.0) {
-		const smallPeaks = findDensityPeaks(profile, (p) => p.smoothedEnamel, 0.25).sort((a, b) => b.score - a.score);
-		const topPeak = smallPeaks[0];
+		const topPeak = sortedByScore[0];
 		if (topPeak) {
 			const span = Math.min(20, Math.floor(profile.length / 3));
-			let bonePos = 0, boneNeg = 0;
+			let bonePos = 0;
+			let boneNeg = 0;
 			for (let k = 1; k <= span; k++) {
 				const posItem = profile[topPeak.zIndex + k];
 				if (posItem) bonePos += posItem.smoothedBone;
@@ -111,54 +161,54 @@ export function findOcclusalZPlane(
 		}
 	}
 
-	// 2. Primary: Enamel peaks (Dentate patients & closed-bite occlusion)
+	// 3. Single enamel peak / closed-bite occlusion
 	const singlePeak = sortedByScore[0];
 	if (sortedByScore.length === 1 && singlePeak && enamelSpanMm < 8.0) {
 		return singlePeak.zMm;
 	}
-
 	if (rawEnamelPeaks.length > 0) {
-		let maxVal = 0, biteZ = 0.0;
+		let maxVal = 0;
+		let biteZ = 0.0;
 		for (const p of profile) {
-			if (p.smoothedEnamel > maxVal) { maxVal = p.smoothedEnamel; biteZ = p.zMm; }
+			if (p.smoothedEnamel > maxVal) {
+				maxVal = p.smoothedEnamel;
+				biteZ = p.zMm;
+			}
 		}
 		if (maxVal >= enamelIntegralFloor) {
 			return scoreBitePlaneCandidates(volume, biteZ, jawType, cal);
 		}
 	}
 
-	// 3. Secondary: Cortical bone peaks (Edentulous with preserved ridge — canonical Z sign!)
+	// 4. Secondary: Cortical bone peaks (edentulous ridge)
 	const bonePeaks = findDensityPeaks(profile, (p) => p.smoothedBone, 0.25);
-	if (bonePeaks.length > 0) {
-		return pickCanonicalJawPeak(bonePeaks, jawType);
-	}
+	if (bonePeaks.length > 0) return pickCanonicalJawPeak(bonePeaks, jawType);
 
-	// 4. Tertiary: Cancellous / Trabecular ridge peaks (canonical Z sign!)
+	// 5. Tertiary: Cancellous / trabecular ridge peaks
 	const cancellousPeaks = findDensityPeaks(profile, (p) => p.smoothedCancellous, 0.3);
-	if (cancellousPeaks.length > 0) {
-		return pickCanonicalJawPeak(cancellousPeaks, jawType);
-	}
+	if (cancellousPeaks.length > 0) return pickCanonicalJawPeak(cancellousPeaks, jawType);
 
 	const midIdx = Math.floor(profile.length / 2);
 	return profile[midIdx]?.zMm ?? 0.0;
 }
 
 /**
- * Estimates tilted occlusal plane (Pitch ±20° / Roll ±15°) around detected centerZMm
- * using weighted RANSAC/IRLS over enamel and cortical bone columns.
+ * Estimates tilted occlusal plane (Pitch ±20° / Roll ±15°) around `centerZMm`
+ * using physical ~1.8 mm XY sampling, jaw-aware Z bounds, and stratified RANSAC/IRLS.
  */
 export function estimateVolumeOcclusalPlaneTilt(
 	volume: CbctVoxelVolume,
 	centerZMm: number,
 	jawType: "mandible" | "maxilla",
 	calibration?: CbctHuCalibrationResult,
+	precomputedAnteriorSignY?: -1 | 1,
 ): CbctOcclusalPlaneTilt {
 	if (!volume?.data || volume.isDisposed || volume.dimensions.depth <= 0) {
 		return estimateTiltedOcclusalPlane([], centerZMm);
 	}
 	const cal = calibration ?? calibrateVolumeFromCbct(volume);
-	const shift = cal.shiftOffsetHu;
 	const boneMin = Math.max(300, cal.cancellousBoneThresholdHu);
+	const enamelMin = Math.max(1350, cal.enamelThresholdHu - 100);
 	const metalCap = Math.min(3500, Math.max(2800, cal.metalArtifactThresholdHu));
 	const { width, height, depth } = volume.dimensions;
 	const sx = volume.spacingMm.x || 0.25;
@@ -167,56 +217,349 @@ export function estimateVolumeOcclusalPlaneTilt(
 	const ox = volume.originMm.x;
 	const oy = volume.originMm.y;
 	const oz = volume.originMm.z;
+	const fovZSpanMm = Math.abs((depth - 1) * sz);
 
+	const fovWidthMm = Math.abs(width * sx);
+	const fovApMm = Math.abs(height * sy);
+	const isNarrowFov = fovWidthMm < 72 || fovApMm < 72;
 	const sliceVox = width * height;
 	const data = volume.data;
-	const searchRadiusZMm = 14.0;
+	// Full dental search span on dual-arch scans so steep ±15° pitch/roll never clips the high anterior side
+	const searchRadiusZMm = isNarrowFov
+		? Math.min(18.0, Math.max(8.0, fovZSpanMm * 0.36))
+		: Math.min(36.0, Math.max(14.0, fovZSpanMm * 0.48));
 	const zMinIdx = Math.max(0, Math.floor((centerZMm - searchRadiusZMm - oz) / sz));
 	const zMaxIdx = Math.min(depth - 1, Math.ceil((centerZMm + searchRadiusZMm - oz) / sz));
 	const zStart = Math.min(zMinIdx, zMaxIdx);
 	const zEnd = Math.max(zMinIdx, zMaxIdx);
 
-	const stepXY = Math.max(2, Math.floor(Math.min(width, height) / 36));
-	const maxYIdx = height > 100 && height * sy > 95 ? Math.floor(height * 0.85) : height;
-	const samples: OcclusalSamplePoint[] = [];
+	let anteriorSignY: -1 | 1;
+	if (precomputedAnteriorSignY !== undefined) {
+		anteriorSignY = precomputedAnteriorSignY;
+	} else {
+		const probeStepX = Math.max(1, Math.ceil(width / 96));
+		const probeStepY = Math.max(1, Math.ceil(height / 96));
+		const pW = Math.floor((width - 1) / probeStepX) + 1;
+		const pH = Math.floor((height - 1) / probeStepY) + 1;
+		const pData = new Float32Array(pW * pH);
+		const pZ0 = Math.max(0, Math.min(depth - 1, Math.floor((centerZMm - 3.0 - oz) / sz)));
+		const pZ1 = Math.max(0, Math.min(depth - 1, Math.ceil((centerZMm + 3.0 - oz) / sz)));
+		const pZMin = Math.min(pZ0, pZ1);
+		const pZMax = Math.max(pZ0, pZ1);
+		for (let py = 0; py < pH; py++) {
+			const yOff = py * probeStepY * width;
+			const pRow = py * pW;
+			for (let px = 0; px < pW; px++) {
+				const xIdx = px * probeStepX;
+				let mx = -1000;
+				for (let z = pZMin; z <= pZMax; z++) {
+					const raw = applyHuCalibration(data[z * sliceVox + yOff + xIdx] ?? -1000, cal);
+					const capped = raw > metalCap ? metalCap : raw;
+					if (capped > mx) mx = capped;
+				}
+				pData[pRow + px] = mx;
+			}
+		}
+		anteriorSignY = detectAnteriorSignY(
+			{
+				data: pData,
+				width: pW,
+				height: pH,
+				originMm: { x: ox, y: oy },
+				spacingMm: { x: sx * probeStepX, y: sy * probeStepY },
+			},
+			cal,
+		);
+	}
 
-	for (let y = 0; y < maxYIdx; y += stepXY) {
-		const yMm = oy + y * sy;
-		for (let x = 0; x < width; x += stepXY) {
-			const xMm = ox + x * sx;
-			let wSum = 0;
-			let wzSum = 0;
-			let peakWeight = 0;
-			for (let z = zStart; z <= zEnd; z++) {
-				const raw = (data[z * sliceVox + y * width + x] ?? -1000) + shift;
-				if (raw >= boneMin && raw <= metalCap + 800) {
-					const hu = Math.min(raw, metalCap);
-					const zMm = oz + z * sz;
-					// Bias slightly toward centerZMm so opposite jaw crowns don't pull the plane
-					const distBias = 1 / (1 + Math.abs(zMm - centerZMm) * 0.22);
-					const w = (hu - boneMin) * distBias;
-					wSum += w;
-					wzSum += w * zMm;
-					if (w > peakWeight) peakWeight = w;
+	const keepY = getPosteriorKeepBoundsY(oy, oy + Math.max(0, height - 1) * sy, anteriorSignY, 0.85);
+	const physStep = Math.max(1, Math.round(1.8 / Math.max(0.1, Math.min(sx, sy))));
+	const capStep = Math.max(1, Math.floor(Math.min(width, height) / 48));
+	const stepXY = Math.max(physStep, capStep);
+	// Pass 1: Extract separated Z-mode peaks per XY column so steep dual-arch tilt never jumps between jaws!
+	// Keep ALL modes within ±24 mm for rigid-body Hough plane consensus (robust up to ±22° pitch / ±16° roll).
+	const dualEnvelopeEnamel: OcclusalSamplePoint[] = [];
+	const allEnamelSamples: OcclusalSamplePoint[] = [];
+	const rawEnamelModesCloud: OcclusalSamplePoint[] = [];
+	const boneEnvelopeSamples: OcclusalSamplePoint[] = [];
+	const sepPx = Math.max(2, Math.round(6.0 / Math.max(0.1, Math.abs(sz))));
+	const zCount = zEnd - zStart + 1;
+	const colHu = new Float32Array(Math.max(1, zCount));
+	const colCoords: Array<{ x: number; y: number; xMm: number; yMm: number }> = [];
+
+	const findBoneBandCentroids = (thresh: number): Array<{ zMm: number; weight: number }> => {
+		const maxGapPx = Math.max(2, Math.round(4.0 / Math.max(0.1, Math.abs(sz))));
+		const bands: Array<{ zMm: number; weight: number }> = [];
+		let inBand = false;
+		let gap = 0;
+		let wSum = 0;
+		let zWSum = 0;
+		const flush = () => {
+			if (wSum > 0) bands.push({ zMm: zWSum / wSum, weight: wSum });
+			inBand = false;
+			gap = 0;
+			wSum = 0;
+			zWSum = 0;
+		};
+		for (let zi = 0; zi < zCount; zi++) {
+			const v = colHu[zi] ?? -1000;
+			if (v >= thresh) {
+				const w = Math.min(v - thresh + 50, 15000);
+				wSum += w;
+				zWSum += w * (oz + (zStart + zi) * sz);
+				inBand = true;
+				gap = 0;
+			} else if (inBand) {
+				gap++;
+				if (gap > maxGapPx) flush();
+			}
+		}
+		if (inBand) flush();
+		return bands;
+	};
+
+	const findSeparatedModes = (thresh: number): Array<{ zi: number; zMm: number; hu: number }> => {
+		const rawModes: Array<{ zi: number; zMm: number; hu: number }> = [];
+		for (let zi = 0; zi < zCount; zi++) {
+			const v = colHu[zi] ?? -1000;
+			if (v < thresh) continue;
+			const l = zi > 0 ? (colHu[zi - 1] ?? -1000) : -1000;
+			const r = zi < zCount - 1 ? (colHu[zi + 1] ?? -1000) : -1000;
+			if (v >= l && v >= r && (v > l || v > r)) {
+				const prev = rawModes[rawModes.length - 1];
+				if (prev && zi - prev.zi < sepPx) {
+					if (v > prev.hu) rawModes[rawModes.length - 1] = { zi, zMm: oz + (zStart + zi) * sz, hu: v };
+				} else {
+					rawModes.push({ zi, zMm: oz + (zStart + zi) * sz, hu: v });
 				}
 			}
-			if (wSum > 50 && peakWeight > 50) {
-				samples.push({
+		}
+		return rawModes;
+	};
+
+	for (let y = 0; y < height; y += stepXY) {
+		const yMm = oy + y * sy;
+		if (yMm < keepY.minKeepY || yMm > keepY.maxKeepY) continue;
+		for (let x = 0; x < width; x += stepXY) {
+			const xMm = ox + x * sx;
+			const colOff = y * width + x;
+			let maxColHu = -1000;
+			for (let zi = 0; zi < zCount; zi++) {
+				const raw = applyHuCalibration(data[(zStart + zi) * sliceVox + colOff] ?? -1000, cal);
+				const v = raw >= boneMin && raw <= metalCap + 800 ? Math.min(raw, metalCap) : -1000;
+				colHu[zi] = v;
+				if (v > maxColHu) maxColHu = v;
+			}
+			if (maxColHu < boneMin) continue;
+			colCoords.push({ x, y, xMm, yMm });
+
+			const enamelModes = findSeparatedModes(enamelMin);
+			const nearCenter = (modes: ReadonlyArray<{ zi: number; zMm: number; hu: number }>) => {
+				const bounded = modes.filter((m) => Math.abs(m.zMm - centerZMm) <= 24.0);
+				if (bounded.length === 0) return undefined;
+				if (bounded.length === 1) return bounded[0];
+				return bounded.reduce((best, cur) =>
+					Math.abs(cur.zMm - centerZMm) < Math.abs(best.zMm - centerZMm) ? cur : best,
+				);
+			};
+			if (enamelModes.length > 0) {
+				const boundedModes = enamelModes.filter((m) => Math.abs(m.zMm - centerZMm) <= 28.0);
+				const topModes = [...boundedModes].sort((a, b) => b.hu - a.hu).slice(0, 2);
+				for (const m of topModes) {
+					rawEnamelModesCloud.push({
+						xMm,
+						yMm,
+						zMm: m.zMm,
+						weight: Math.min(m.hu - boneMin, 12000),
+					});
+				}
+			}
+			if (enamelModes.length >= 2) {
+				// Pick jaw-ordered mode when both arches are present in the same XY column (5.5..22 mm apart)
+				// so steep pitch/roll never hops onto the opposing jaw!
+				const inBand = enamelModes.filter((m) => Math.abs(m.zMm - centerZMm) <= 18.0);
+				let chosen = nearCenter(enamelModes);
+				if (inBand.length >= 2) {
+					const top2 = [...inBand].sort((a, b) => b.hu - a.hu).slice(0, 2);
+					const m0 = top2[0];
+					const m1 = top2[1];
+					if (m0 && m1) {
+						const sep = Math.abs(m0.zMm - m1.zMm);
+						if (sep >= 5.5 && sep <= 22.0) {
+							chosen = jawType === "mandible"
+								? (m0.zMm <= m1.zMm ? m0 : m1)
+								: (m0.zMm >= m1.zMm ? m0 : m1);
+						}
+					}
+				}
+				if (chosen) {
+					dualEnvelopeEnamel.push({
+						xMm,
+						yMm,
+						zMm: chosen.zMm,
+						weight: Math.min(chosen.hu - boneMin, 12000),
+					});
+				}
+			}
+			if (enamelModes.length >= 1) {
+				const bestE = nearCenter(enamelModes) ?? enamelModes.reduce((m, c) => (c.hu > m.hu ? c : m));
+				allEnamelSamples.push({
 					xMm,
 					yMm,
-					zMm: wzSum / wSum,
-					weight: Math.min(wSum, 15000),
+					zMm: bestE.zMm,
+					weight: Math.min(bestE.hu - boneMin, 12000),
 				});
+			}
+
+			const boneBands = findBoneBandCentroids(boneMin);
+			if (boneBands.length >= 1) {
+				const chosenBone =
+					boneBands.length >= 2
+						? boneBands.reduce((best, cur) =>
+								Math.abs(cur.zMm - centerZMm) < Math.abs(best.zMm - centerZMm) ? cur : best,
+							)
+						: boneBands[0];
+				if (chosenBone && chosenBone.weight > 50) {
+					boneEnvelopeSamples.push({
+						xMm,
+						yMm,
+						zMm: chosenBone.zMm,
+						weight: Math.min(chosenBone.weight, 15000),
+					});
+				}
 			}
 		}
 	}
 
-	const plane = estimateTiltedOcclusalPlane(samples, centerZMm, 20, 15);
-	// Reject spurious tilt if confidence is very low or plane diverges from detected Z at sample centroid
+	const maxPitchDegLimit = isNarrowFov ? 12 : 22;
+	const maxRollDegLimit = isNarrowFov ? 10 : 16;
+
+	// Rigid-body Hough slope consensus on multi-mode enamel cloud:
+	// unlike flat `nearCenter`, parallel tilted arches collapse into razor-sharp Z residual peaks
+	// even when pitch reaches ±15..20° and anterior teeth swing 18+ mm away from flat centerZMm!
+	let pass1Set =
+		dualEnvelopeEnamel.length >= 24
+			? dualEnvelopeEnamel
+			: allEnamelSamples.length >= 24
+				? allEnamelSamples
+				: boneEnvelopeSamples;
+	let planePass1 = estimateTiltedOcclusalPlane(pass1Set, centerZMm, maxPitchDegLimit, maxRollDegLimit);
+	if (!isNarrowFov && rawEnamelModesCloud.length >= 40) {
+		const binMm = 2.5;
+		const zMinCloud = centerZMm - 32.0;
+		const numBins = Math.ceil(64.0 / binMm);
+		const hist = new Float64Array(numBins);
+		const sampleCloud =
+			rawEnamelModesCloud.length > 260
+				? rawEnamelModesCloud.filter((_, idx) => idx % Math.ceil(rawEnamelModesCloud.length / 260) === 0)
+				: rawEnamelModesCloud;
+		let bestHoughScore = -1;
+		let bestAx = 0;
+		let bestAy = 0;
+		let bestZ0 = centerZMm;
+		for (let pDeg = -20; pDeg <= 20; pDeg += 2.5) {
+			const ay = Math.tan((pDeg * Math.PI) / 180);
+			for (let rDeg = -15; rDeg <= 15; rDeg += 2.5) {
+				const ax = Math.tan((rDeg * Math.PI) / 180);
+				hist.fill(0);
+				for (const pt of sampleCloud) {
+					const rz = pt.zMm - ax * pt.xMm - ay * pt.yMm;
+					const bi = Math.floor((rz - zMinCloud) / binMm);
+					if (bi >= 0 && bi < numBins) hist[bi] = (hist[bi] ?? 0) + pt.weight;
+				}
+				// Score strongest 2-bin window (±2.5 mm) so clean occlusal plane wins cleanly
+				let peakScore = 0;
+				let peakBin = Math.floor(numBins * 0.5);
+				for (let b = 0; b < numBins - 1; b++) {
+					const s = (hist[b] ?? 0) + (hist[b + 1] ?? 0);
+					if (s > peakScore) {
+						peakScore = s;
+						peakBin = b;
+					}
+				}
+				// Mild zero-tilt tie-break prevents skull/sinus bone from pitching flat clean scans to ±20°
+				const regScore = peakScore * (1 - 0.0035 * (Math.abs(pDeg) + Math.abs(rDeg)));
+				if (regScore > bestHoughScore) {
+					bestHoughScore = regScore;
+					bestAx = ax;
+					bestAy = ay;
+					bestZ0 = zMinCloud + (peakBin + 1) * binMm;
+				}
+			}
+		}
+		const houghInliers = rawEnamelModesCloud.filter(
+			(pt) => Math.abs(pt.zMm - (bestZ0 + bestAx * pt.xMm + bestAy * pt.yMm)) <= 4.5,
+		);
+		// Accept Hough consensus strictly when it decisively beats flat pass1 (> 18% more inlier weight)
+		let flatWeight = 0;
+		for (const pt of rawEnamelModesCloud) {
+			if (Math.abs(pt.zMm - evaluatePointZOnTiltedPlane(planePass1, pt.xMm, pt.yMm)) <= 4.5) {
+				flatWeight += pt.weight;
+			}
+		}
+		const houghWeight = houghInliers.reduce((s, p) => s + p.weight, 0);
+		if (
+			houghInliers.length >= 24 &&
+			Math.abs(bestZ0 - centerZMm) <= 9.0 &&
+			houghWeight > flatWeight * 1.18
+		) {
+			pass1Set = houghInliers;
+			planePass1 = estimateTiltedOcclusalPlane(houghInliers, bestZ0, maxPitchDegLimit, maxRollDegLimit);
+		}
+	}
+
+	// Pass 2: Oblique band refinement (±4.5 mm around Pass 1 plane) anchored on the matched jaw surface
+	let finalFitSet = pass1Set;
+	if (planePass1.inliersCount >= 12 && colCoords.length >= 24) {
+		const obliqueEnamel: OcclusalSamplePoint[] = [];
+		const obliqueBone: OcclusalSamplePoint[] = [];
+		const useBoneHalfBand = dualEnvelopeEnamel.length < 24 && allEnamelSamples.length < 24;
+		const obliqueHalfBandMm = useBoneHalfBand ? 7.0 : 4.5;
+		for (const c of colCoords) {
+			const zHat = evaluatePointZOnTiltedPlane(planePass1, c.xMm, c.yMm);
+			const bA = Math.max(0, Math.floor((zHat - obliqueHalfBandMm - oz) / sz));
+			const bB = Math.min(depth - 1, Math.ceil((zHat + obliqueHalfBandMm - oz) / sz));
+			const lo = Math.min(bA, bB);
+			const hi = Math.max(bA, bB);
+			const colOff = c.y * width + c.x;
+			let wSumE = 0, zSumE = 0;
+			let wSumB = 0, zSumB = 0;
+			for (let z = lo; z <= hi; z++) {
+				const raw = applyHuCalibration(data[z * sliceVox + colOff] ?? -1000, cal);
+				if (raw < boneMin || raw > metalCap + 800) continue;
+				const capped = Math.min(raw, metalCap);
+				const zMm = oz + z * sz;
+				const w = Math.min(capped - boneMin, 12000);
+				wSumB += w;
+				zSumB += w * zMm;
+				if (capped >= enamelMin) {
+					wSumE += w;
+					zSumE += w * zMm;
+				}
+			}
+			if (wSumE > 120) {
+				obliqueEnamel.push({ xMm: c.xMm, yMm: c.yMm, zMm: zSumE / wSumE, weight: Math.min(wSumE, 15000) });
+			}
+			if (wSumB > 120) {
+				obliqueBone.push({ xMm: c.xMm, yMm: c.yMm, zMm: zSumB / wSumB, weight: Math.min(wSumB, 15000) });
+			}
+		}
+		if (obliqueEnamel.length >= 24) finalFitSet = obliqueEnamel;
+		else if (obliqueBone.length >= 24 && dualEnvelopeEnamel.length < 24 && allEnamelSamples.length < 24) {
+			finalFitSet = obliqueBone;
+		}
+	}
+
+	const plane = estimateTiltedOcclusalPlane(
+		finalFitSet,
+		planePass1.inliersCount >= 12 ? planePass1.centerZMm : centerZMm,
+		maxPitchDegLimit,
+		maxRollDegLimit,
+	);
 	let meanX = 0;
 	let meanY = 0;
 	let wTot = 0;
-	for (const s of samples) {
+	for (const s of finalFitSet) {
 		meanX += s.xMm * s.weight;
 		meanY += s.yMm * s.weight;
 		wTot += s.weight;
@@ -224,9 +567,29 @@ export function estimateVolumeOcclusalPlaneTilt(
 	const cx = wTot > 0 ? meanX / wTot : 0;
 	const cy = wTot > 0 ? meanY / wTot : 0;
 	const zAtCentroid = evaluatePointZOnTiltedPlane(plane, cx, cy);
-	if (plane.inliersCount < 8 || Math.abs(zAtCentroid - centerZMm) > 12.0) {
+	const inlierRatio = finalFitSet.length > 0 ? plane.inliersCount / finalFitSet.length : 0;
+	const hitClamp =
+		Math.abs(plane.pitchDeg) >= maxPitchDegLimit - 0.5 ||
+		Math.abs(plane.rollDeg) >= maxRollDegLimit - 0.5;
+	if (
+		plane.inliersCount < 12 ||
+		inlierRatio < 0.4 ||
+		hitClamp ||
+		Math.abs(zAtCentroid - centerZMm) > (isNarrowFov ? 6.0 : 8.5)
+	) {
+		// If oblique Pass 2 hit the boundary clamp or drifted onto the opposing jaw, prefer Pass 1 if bounded!
+		const p1HitClamp =
+			Math.abs(planePass1.pitchDeg) >= maxPitchDegLimit - 0.5 ||
+			Math.abs(planePass1.rollDeg) >= maxRollDegLimit - 0.5;
+		const p1CentroidZ = evaluatePointZOnTiltedPlane(planePass1, cx, cy);
+		if (
+			!p1HitClamp &&
+			planePass1.inliersCount >= 12 &&
+			Math.abs(p1CentroidZ - centerZMm) <= (isNarrowFov ? 6.0 : 8.5)
+		) {
+			return planePass1;
+		}
 		return estimateTiltedOcclusalPlane([], centerZMm);
 	}
-	void jawType;
 	return plane;
 }
