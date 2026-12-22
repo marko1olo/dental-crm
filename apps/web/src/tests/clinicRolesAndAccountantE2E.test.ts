@@ -192,7 +192,7 @@ describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 		assert.ok(!curatorHtml.includes('value="decision_making"'));
 	});
 
-	it("fetchClinicAnalyticsSSOT sends clinical read headers and computes rebookingRatePercent from repeatPatientsCount", async () => {
+	it("fetchClinicAnalyticsSSOT sends clinical read headers and computes repeatPatientsPercent from repeatPatientsCount", async () => {
 		const origFetch = globalThis.fetch;
 		let capturedHeaders: Record<string, string> = {};
 		globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -221,7 +221,7 @@ describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 
 		try {
 			const res = await fetchClinicAnalyticsSSOT("month");
-			assert.equal(res.rebookingRatePercent, 70);
+			assert.equal(res.repeatPatientsPercent, 70);
 			assert.equal(capturedHeaders.Accept, "application/json");
 			assert.ok("X-Requested-With" in capturedHeaders || Object.keys(capturedHeaders).length >= 1);
 		} finally {

@@ -19,7 +19,7 @@ import { ExecutiveFinancialSummary } from "../ExecutiveFinancialSummary";
 import {
 	generatePatientRecallWhatsAppMessage,
 	getOccupancyStatus,
-	getRebookingStatus,
+	getRepeatPatientsStatus,
 } from "../analyticsCatalogData";
 
 describe("Executive SSOT Analytics Screens", () => {
