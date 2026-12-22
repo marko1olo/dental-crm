@@ -17,12 +17,10 @@ import { directChannelSchema, sendMappedStaffChatError } from "./schemasAndError
 
 const STAFF_CHAT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const STAFF_CHAT_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const STAFF_CHAT_PERMISSION = {

@@ -342,7 +342,6 @@ export function createConnectionTestersRoutes(
 			},
 			authOptions: {
 				allowClinicTokenWithoutStaff: true,
-				allowAdminSecretBypass: true,
 			},
 			handler: async ({ tx, organizationId }) => {
 				const secretStatusRows = await tx
@@ -396,7 +395,6 @@ export function createConnectionTestersRoutes(
 			},
 			authOptions: {
 				allowClinicTokenWithoutStaff: true,
-				allowAdminSecretBypass: true,
 			},
 			handler: async ({
 				organizationId,

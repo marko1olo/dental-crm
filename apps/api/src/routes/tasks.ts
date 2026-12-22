@@ -133,7 +133,6 @@ const taskIdParamSchema = z
 	.strict();
 
 const TASKS_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

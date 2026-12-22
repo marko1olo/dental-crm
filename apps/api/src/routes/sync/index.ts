@@ -76,7 +76,6 @@ const syncPullQuerySchema = z
 	.strict();
 
 const SYNC_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

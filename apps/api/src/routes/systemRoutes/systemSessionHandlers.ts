@@ -13,7 +13,6 @@ export function registerSystemSessionRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["settings.read", "schedule.read", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId, reply }) => {
 			const rows = await getSingleSessionEnforcementsFromDb(organizationId, tx);

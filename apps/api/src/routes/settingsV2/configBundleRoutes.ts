@@ -88,7 +88,6 @@ export function registerConfigBundleRoutes(app: FastifyInstance): void {
 		permission: "system.it_admin",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: exportQuerySchema,
 		validationErrorCode: "ConfigBundleValidationError",
@@ -117,7 +116,6 @@ export function registerConfigBundleRoutes(app: FastifyInstance): void {
 		permission: "system.it_admin",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		bodySchema: previewDiffBodySchema,
 		validationErrorCode: "ConfigBundleValidationError",
@@ -152,7 +150,6 @@ export function registerConfigBundleRoutes(app: FastifyInstance): void {
 		permission: "system.it_admin",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "required_header",
 		bodySchema: applyBundleBodySchema,
@@ -195,7 +192,6 @@ export function registerConfigBundleRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["system.it_admin", "settings.read"] },
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: auditSnapshotsQuerySchema,
 		validationErrorCode: "ConfigBundleValidationError",
@@ -217,7 +213,6 @@ export function registerConfigBundleRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["system.it_admin", "settings.read"] },
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: auditSnapshotExportParamsSchema,
 		querySchema: auditSnapshotExportQuerySchema,

@@ -208,10 +208,7 @@ export function registerDiagnosticsBundleRoutes(app: FastifyInstance): void {
 		path: "/api/system/diagnostics-bundle",
 		permission: {
 			customCheck: async (principal) => {
-				if (
-					principal.authMode === "admin_secret" ||
-					principal.role === "superadmin"
-				) {
+				if (principal.role === "superadmin") {
 					return true;
 				}
 				const overrides = await fetchRoleMatrixOverrides(
@@ -226,7 +223,6 @@ export function registerDiagnosticsBundleRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId, runReadTx, reply }) => {
 			// Короткая READ ONLY транзакция только для чтения обезличенных статусов/ошибок очередей;
@@ -417,10 +413,7 @@ export function registerDiagnosticsBundleRoutes(app: FastifyInstance): void {
 		path: "/api/system/support-bundle",
 		permission: {
 			customCheck: async (principal) => {
-				if (
-					principal.authMode === "admin_secret" ||
-					principal.role === "superadmin"
-				) {
+				if (principal.role === "superadmin") {
 					return true;
 				}
 				const overrides = await fetchRoleMatrixOverrides(
@@ -435,7 +428,6 @@ export function registerDiagnosticsBundleRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId, runReadTx, reply }) => {
 			const recentErrors = await runReadTx(async (tx) => {

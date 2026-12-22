@@ -135,7 +135,7 @@ export async function listStaffChannels(
 				.where(
 					and(
 						eq(users.organizationId, organizationId),
-						sql`${users.id} = ANY(${Array.from(directUserIds)})`,
+						inArray(users.id, Array.from(directUserIds)),
 					),
 				);
 			for (const u of userRows) {

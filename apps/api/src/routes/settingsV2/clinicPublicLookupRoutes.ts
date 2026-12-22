@@ -38,7 +38,6 @@ export function registerClinicPublicLookupRoutes(app: FastifyInstance): void {
 			},
 			authOptions: {
 				allowClinicTokenWithoutStaff: true,
-				allowAdminSecretBypass: true,
 			},
 			bodySchema: clinicPublicLookupRequestSchema,
 			validationErrorCode: "ClinicPublicLookupValidationError",

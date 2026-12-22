@@ -99,7 +99,6 @@ function validateAndAttachIdempotencyKey(
 
 const scheduleReservationAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 /**

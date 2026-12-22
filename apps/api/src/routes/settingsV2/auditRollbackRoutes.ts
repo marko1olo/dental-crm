@@ -35,7 +35,6 @@ export function registerAuditRollbackRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["settings.read", "system.it_admin"] },
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: auditQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
@@ -54,7 +53,6 @@ export function registerAuditRollbackRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["settings.write", "system.it_admin"] },
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		paramsSchema: rollbackParamsSchema,

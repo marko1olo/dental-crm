@@ -56,7 +56,6 @@ export function registerResolvedAndBatchRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: resolvedQuerySchema,
 		handler: async ({ tx, principal, organizationId, query }) => {
@@ -89,7 +88,6 @@ export function registerResolvedAndBatchRoutes(app: FastifyInstance): void {
 		path: "/api/settings/v2/batch",
 		permission: {
 			customCheck: async (principal, request) => {
-				if (principal.authMode === "admin_secret") return true;
 				if (
 					roleHasPermissionWithOverrides(principal.role, "settings.write") ||
 					roleHasPermissionWithOverrides(principal.role, "system.it_admin")
@@ -108,7 +106,6 @@ export function registerResolvedAndBatchRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: batchUpdateBodySchema,

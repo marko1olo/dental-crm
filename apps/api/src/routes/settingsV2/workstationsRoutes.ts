@@ -52,7 +52,6 @@ export function registerWorkstationsRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const workstations = await listWorkstationProfiles(organizationId, tx);
@@ -68,7 +67,6 @@ export function registerWorkstationsRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: workstationHeartbeatBodySchema,

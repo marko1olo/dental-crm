@@ -23,12 +23,10 @@ export async function registerCurrencyRoutes(
 ): Promise<void> {
 	const readAuth = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	const writeAuth = {
 		requireStaffToken: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	defineTenantQuery(app, {

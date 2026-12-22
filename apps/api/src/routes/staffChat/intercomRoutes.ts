@@ -19,7 +19,6 @@ import { sendMappedStaffChatError } from "./schemasAndErrors.js";
 export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 	const staffChatAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 	const staffChatPermission = {
 		anyOf: ["communications.read", "patients.read"],

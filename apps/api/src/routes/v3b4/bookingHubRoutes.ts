@@ -51,7 +51,6 @@ export async function registerBookingHubRoutes(
 		permission: "settings.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const connections = await tx
@@ -91,7 +90,6 @@ export async function registerBookingHubRoutes(
 		permission: "settings.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		paramsSchema: channelParamsSchema,
@@ -171,7 +169,6 @@ export async function registerBookingHubRoutes(
 		permission: "settings.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: channelParamsSchema,
 		bodySchema: resyncSlotsBodySchema,
