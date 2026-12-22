@@ -13,12 +13,10 @@ const brandingReadPermission = {
 
 const brandingReadAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const brandingMutationAuthOptions = {
 	requireStaffToken: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerBrandingRoutes(app: FastifyInstance): void {

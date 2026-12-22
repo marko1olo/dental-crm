@@ -96,7 +96,6 @@ function buildTreatmentPlanPdfDispositionHeader(
 export async function register(app: FastifyInstance) {
 	const pdfAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	// ────────────────────────────────────────────────────────────

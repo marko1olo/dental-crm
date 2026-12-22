@@ -32,7 +32,6 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, principal, organizationId }) => {
 			const prefs = await getUiPreferencesFromDb(
@@ -59,7 +58,6 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {

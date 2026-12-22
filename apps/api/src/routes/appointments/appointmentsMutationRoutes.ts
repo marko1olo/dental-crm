@@ -858,7 +858,6 @@ export const createNextStageAppointmentHandler = async (
 export async function registerAppointmentsRoutes(app: FastifyInstance) {
 	const authOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 		distinguishExpiredClinicToken: true,
 	} as const;
 

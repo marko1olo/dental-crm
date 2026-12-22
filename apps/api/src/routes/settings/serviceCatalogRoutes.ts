@@ -18,7 +18,6 @@ const CATALOG_WRITE_PERMISSION = {
 
 const CATALOG_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerServiceCatalogRoutes(app: FastifyInstance): void {

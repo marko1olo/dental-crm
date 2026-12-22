@@ -53,12 +53,10 @@ const settingsReadPermission = {
 
 const settingsReadAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const settingsMutationAuthOptions = {
 	requireStaffToken: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerClinicProfileRoutes(app: FastifyInstance): void {

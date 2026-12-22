@@ -52,7 +52,6 @@ export const branchIdParamSchema = z
 
 const branchAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const branchWritePermission = {

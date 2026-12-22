@@ -59,7 +59,6 @@ export async function register(app: FastifyInstance) {
 		querySchema: taxXmlQuerySchema,
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) =>
 			handleGetTaxXml(organizationId, tx, request, reply),

@@ -551,11 +551,9 @@ export async function registerMdlpRoutes(
 	const mdlpWritePermission = { anyOf: ["inventory.write", "clinical.write", "workstation.write"] } as const;
 	const mdlpReadAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 	const mdlpWriteAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	// Register canonical /api/mdlp/* routes

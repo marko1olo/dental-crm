@@ -50,7 +50,6 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 	 */
 	const protocolWriteAuth = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 	const protocolWritePermission = {
 		customCheck: async (

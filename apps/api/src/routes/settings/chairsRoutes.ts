@@ -42,7 +42,6 @@ import {
 
 const chairAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const chairWritePermission = {

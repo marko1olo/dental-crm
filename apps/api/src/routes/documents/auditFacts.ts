@@ -18,7 +18,6 @@ export async function register(app: FastifyInstance) {
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parsedParams = documentIdParamsSchema.safeParse(request.params);

@@ -104,7 +104,6 @@ export function isReceptionistAllowedPrimaryDoc(
 export async function registerQuery(app: FastifyInstance) {
 	const queryAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	// 1. GET /api/documents — список документов с защитой врачебной тайны (152-ФЗ / 323-ФЗ)

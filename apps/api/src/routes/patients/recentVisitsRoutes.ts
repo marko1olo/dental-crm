@@ -17,7 +17,6 @@ import { sendPatientNotFound, sendPatientRouteValidationError } from "./helpers.
 
 const RECENT_VISITS_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const recentVisitsParamsSchema = z

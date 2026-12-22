@@ -84,7 +84,6 @@ export async function register(app: FastifyInstance) {
 					{ anyOf: ["clinical.read", "patients.read"] },
 					{
 						allowClinicTokenWithoutStaff: true,
-						allowAdminSecretBypass: true,
 					},
 				);
 				if (!principal) return reply;

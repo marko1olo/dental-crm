@@ -138,7 +138,6 @@ export function formatReferralListItem(
 export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 	const referralAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	};
 	const referralReadPermission = {
 		anyOf: ["patients.read", "finance.read", "communications.read"],

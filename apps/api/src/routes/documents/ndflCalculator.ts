@@ -22,7 +22,6 @@ const ndflQuerySchema = z
 
 const ndflAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 function readErrorCode(err: unknown): string | undefined {
