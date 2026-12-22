@@ -344,7 +344,7 @@ export function useCopilotActions({
 				trustLevel: normalizedTrust,
 				runtimeMode: settings.runtimeMode,
 				interactionMode: settings.interactionMode ?? "agent",
-				maskPhiData: settings.maskPhiData ?? true,
+				maskPhiData: settings.maskPhiData ?? false,
 			});
 			setBusy(false);
 			setPhase(null);

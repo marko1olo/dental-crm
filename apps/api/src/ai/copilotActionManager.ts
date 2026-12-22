@@ -404,8 +404,13 @@ export class CopilotActionManager {
 			const serverAllowsDesktop =
 				process.env.IS_DESKTOP_EXE === "true" ||
 				process.env.WORKSTATION_MODE === "true";
+			const attestationSecret = process.env.DENTE_DESKTOP_ATTESTATION_SECRET?.trim();
+			const desktopAttestedOk =
+				!attestationSecret || ctx.metadata?.desktopAttested === true;
 			const resolvedRuntimeMode =
-				serverAllowsDesktop && ctx.metadata?.runtimeMode === "desktop_native"
+				serverAllowsDesktop &&
+				desktopAttestedOk &&
+				ctx.metadata?.runtimeMode === "desktop_native"
 					? "desktop_native"
 					: "web_browser";
 

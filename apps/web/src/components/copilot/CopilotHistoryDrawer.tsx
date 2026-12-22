@@ -48,6 +48,7 @@ export function getThreadDateCategory(thread: {
 	pinned?: boolean | undefined;
 	createdAt?: string | undefined;
 	updatedAt?: string | undefined;
+	updatedAtIso?: string | undefined;
 }): "pinned" | "today" | "yesterday" | "earlier" {
 	if (thread.pinned) return "pinned";
 	const now = new Date();
@@ -55,18 +56,20 @@ export function getThreadDateCategory(thread: {
 	const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
 	const yesterdayStr = formatLocalYmd(yesterday);
 
-	if (thread.createdAt) {
+	const primaryCandidate = thread.updatedAtIso ?? thread.updatedAt ?? thread.createdAt;
+	if (primaryCandidate) {
+		const threadDateStr = resolveThreadLocalYmd(primaryCandidate);
+		if (threadDateStr === todayStr) return "today";
+		if (threadDateStr === yesterdayStr) return "yesterday";
+		if (threadDateStr !== null) return "earlier";
+		const lower = primaryCandidate.toLowerCase();
+		if (/^\d{1,2}:\d{2}/.test(lower)) return "today";
+		if (lower.includes("вчера")) return "yesterday";
+	}
+	if (thread.createdAt && primaryCandidate !== thread.createdAt) {
 		const threadDateStr = resolveThreadLocalYmd(thread.createdAt);
 		if (threadDateStr === todayStr) return "today";
 		if (threadDateStr === yesterdayStr) return "yesterday";
-		return "earlier";
-	}
-	if (thread.updatedAt) {
-		const threadDateStr = resolveThreadLocalYmd(thread.updatedAt);
-		if (threadDateStr === todayStr) return "today";
-		if (threadDateStr === yesterdayStr) return "yesterday";
-		if (/^\d{1,2}:\d{2}/.test(thread.updatedAt)) return "today";
-		if (thread.updatedAt.toLowerCase().includes("вчера")) return "yesterday";
 	}
 	return "earlier";
 }

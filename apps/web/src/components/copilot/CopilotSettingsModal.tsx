@@ -59,7 +59,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 	const [speechEngine, setSpeechEngine] = useState<SpeechEngine>(settings.speechEngine || "gemini_live");
 	const [autoSaveDrafts, setAutoSaveDrafts] = useState<boolean>(settings.autoSaveDrafts);
 	const [webSpeechSensitivity, setSpeechSensitivity] = useState<WebSpeechSensitivity>(settings.webSpeechSensitivity || "normal");
-	const [maskPhiData, setMaskPhiData] = useState<boolean>(settings.maskPhiData ?? true);
+	const [maskPhiData, setMaskPhiData] = useState<boolean>(settings.maskPhiData ?? false);
 	const [autoMicOnAppointmentOpen, setAutoMic] = useState<boolean>(settings.autoMicOnAppointmentOpen ?? false);
 	const [globalDictationHotkey, setGlobalHotkey] = useState<string>(settings.globalDictationHotkey || "F9");
 	const [localDropzonePath, setLocalDropzonePath] = useState<string>(settings.localDropzonePath || "C:\\Radiology\\Export");
@@ -188,7 +188,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 		setSpeechEngine(settings.speechEngine || "gemini_live");
 		setAutoSaveDrafts(settings.autoSaveDrafts);
 		setSpeechSensitivity(settings.webSpeechSensitivity || "normal");
-		setMaskPhiData(settings.maskPhiData ?? true);
+		setMaskPhiData(settings.maskPhiData ?? false);
 		setAutoMic(settings.autoMicOnAppointmentOpen ?? false);
 		setGlobalHotkey(settings.globalDictationHotkey || "F9");
 		setLocalDropzonePath(settings.localDropzonePath || "C:\\Radiology\\Export");

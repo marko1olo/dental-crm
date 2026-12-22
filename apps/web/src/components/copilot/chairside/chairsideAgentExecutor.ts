@@ -99,7 +99,7 @@ export async function executeCopilotAgentRequest(
 
   const copilotSettings = useCopilotStore.getState().settings;
   const currentTrust = copilotSettings.trustLevel;
-  const maskPhiData = copilotSettings.maskPhiData ?? true;
+  const maskPhiData = copilotSettings.maskPhiData ?? false;
   const activeMode: "confirm_all" | "balanced" | "autonomous" =
     currentTrust === "confirm_all"
       ? "confirm_all"

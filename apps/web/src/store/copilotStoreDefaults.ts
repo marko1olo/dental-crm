@@ -108,11 +108,11 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
 	contextLimitTokens: 32768,
 	runtimeMode: detectRuntimeEnvironment(),
 	interactionMode: "agent",
-	// Браузер и Голос (Web Speech, 152-ФЗ)
+	// Браузер и Голос
 	speechEngine: "gemini_live",
 	autoSaveDrafts: true,
 	webSpeechSensitivity: "normal",
-	maskPhiData: true,
+	maskPhiData: false,
 	globalDictationHotkey: "F9",
 	autoMicOnAppointmentOpen: false,
 	// Рабочая станция

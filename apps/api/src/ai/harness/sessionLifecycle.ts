@@ -1,12 +1,14 @@
 /**
- * sessionLifecycle.ts — ReAct Loop Runner and Agent Session Lifecycle
+ * sessionLifecycle.ts — ReAct Loop Runner, Harness v2 Resilience & Deterministic Reporting
  */
 
 import { randomUUID } from "node:crypto";
 import {
 	C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
 	type TaskPlan,
+	formatKopecksToRub,
 	pruneToolResultToBudget,
+	resolveValidIanaTimeZone,
 	sanitizeClinicalAiOutput,
 	stripReasoning,
 } from "@dental/shared";
@@ -15,6 +17,7 @@ import { buildC1C4Zone1IndexSection } from "../c1c4/zone1PromptInjector.js";
 import {
 	type AgentRouterChatMessage,
 	type AgentRouterChatResponse,
+	type AgentRouterToolCall,
 	agentRouterClient,
 	maskKeysInText,
 	AgentRouterAllKeysExhaustedError,
@@ -24,7 +27,8 @@ import {
 } from "../agentRouterClient.js";
 import {
 	type DentalToolContext,
-	selectRelevantDentalTools,
+	getToolDescriptionRu,
+	normalizeToolName,
 } from "../dentalTools.js";
 import {
 	compactConversationHistory,
@@ -41,8 +45,18 @@ import {
 	type AgentHarnessResult,
 	MAX_REACT_ITERATIONS,
 } from "./harnessTypes.js";
+import { buildCompactStaticPrefix, getFrozenCoreTools } from "./discovery/index.js";
+import {
+	DoomLoopDetector,
+	type ExecutableToolCall,
+	StreamingDsmlLeakGuard,
+	detectDsmlOrMarkupToolLeak,
+	executeToolCallsWithConcurrency,
+	maskOldToolObservations,
+	sanitizeMessagesForProvider,
+} from "./resilience/index.js";
 import { buildSplitAgentSystemPrompt } from "./systemPromptBuilder.js";
-import { ToolDispatcher } from "./toolDispatcher.js";
+import { HARD_LOCK_TOOLS, ToolDispatcher, isHardLockedMultiplexerAction } from "./toolDispatcher.js";
 import { runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
 import { routeClinicalTask } from "../clinicalModelRouter.js";
 import {
@@ -57,9 +71,252 @@ import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 const logger = createApiLogger("sessionLifecycle");
 
+const PURE_READ_TOOLS: ReadonlySet<string> = new Set([
+	"patient_search",
+	"get_patient_emr_and_odontogram",
+	"get_schedule_overview",
+	"get_available_slots",
+	"search_clinic_services_and_prices",
+	"get_patient_billing_and_debts",
+	"get_clinic_operations_snapshot",
+	"read_skill",
+	"read_skill_file",
+	"crm_discover",
+	"search_workstation_files",
+	"read_clinical_file",
+	"read_local_clinical_file",
+	"list_patient_study_directory",
+	"list_local_mcp_tools",
+	"read_local_mcp_resource",
+	"catalog_mcp_entries",
+	"search_mcp_tools",
+	"inspect_mcp_tool",
+	"search_and_read_clinic_settings",
+]);
+
+const MULTIPLEXER_READ_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
+	manage_treatment_plans: new Set(["list_plans", "get_plan", "list_bundles"]),
+	manage_billing_and_cashbox: new Set([
+		"list_cashboxes",
+		"list_shifts",
+		"list_operations",
+		"list_expenses",
+		"list_installments",
+		"get_family_wallet",
+	]),
+	manage_communications: new Set([
+		"get_patient_history",
+		"list_templates",
+		"list_outbox_status",
+		"list_patient_imaging",
+		"list_unmatched_imaging",
+	]),
+	manage_patient: new Set(["search", "get", "list_family", "list_waitlist", "list_recalls", "list_leads"]),
+	manage_documents_and_consents: new Set(["list_documents", "list_templates", "get_document", "list_warranties"]),
+	manage_inventory_and_lab: new Set([
+		"list_items",
+		"list_low_stock",
+		"list_batches",
+		"list_lab_orders",
+		"list_sterilization_logs",
+		"list_pso_logs",
+	]),
+	manage_clinical_specialties: new Set(["get_periodontogram", "list_ortho_courses", "list_implant_passports"]),
+	manage_staff_and_analytics: new Set(["list_staff", "get_doctor_payroll", "get_executive_kpi_pnl", "get_revenue_summary", "list_staff_chat"]),
+	manage_clinic_settings_and_catalog: new Set(["list_services", "get_clinic_capabilities", "get_discount_rules", "list_audit_log"]),
+	mcp_gateway: new Set(["catalog", "search", "inspect", "read_resource", "get_prompt"]),
+});
+
+function classifyToolCallForConcurrency(toolName: string, args: Record<string, unknown>): {
+	readOnly: boolean;
+	hardLocked: boolean;
+	entityKey?: string | undefined;
+} {
+	const canonical = normalizeToolName(toolName);
+	const hardLocked =
+		HARD_LOCK_TOOLS.has(canonical) ||
+		isHardLockedMultiplexerAction(canonical, args);
+	const patientId = typeof args.patientId === "string" ? args.patientId.trim() : "";
+	const entityKey = patientId ? `patient:${patientId}` : undefined;
+
+	if (hardLocked) {
+		return { readOnly: false, hardLocked: true, entityKey };
+	}
+	if (PURE_READ_TOOLS.has(canonical)) {
+		return { readOnly: true, hardLocked: false, entityKey };
+	}
+	const readSet = MULTIPLEXER_READ_ACTIONS[canonical];
+	if (readSet) {
+		const rawAction = typeof args.action === "string" ? args.action.trim().toLowerCase() : "";
+		return { readOnly: rawAction.length > 0 && readSet.has(rawAction), hardLocked: false, entityKey };
+	}
+	return { readOnly: false, hardLocked: false, entityKey };
+}
+
+export type DeterministicReportReason =
+	| "empty_text"
+	| "max_iterations"
+	| "repeated_confirmation"
+	| "doom_loop"
+	| "aborted"
+	| "malformed_native_tool_call"
+	| "length_truncated";
+
+export interface RecordedToolCallEntry {
+	readonly tool: string;
+	readonly args: Record<string, unknown>;
+	readonly result: unknown;
+}
+
+function formatIsoSlotInTz(iso: string, tz: string): string {
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return iso;
+	return `${new Intl.DateTimeFormat("ru-RU", {
+		timeZone: tz,
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false,
+	}).format(parsed)} (${tz})`;
+}
+
+function extractReportDetails(call: RecordedToolCallEntry, tz: string): string {
+	const rec = isPlainRecord(call.result) ? call.result : undefined;
+	const parts: string[] = [];
+
+	const idCandidates: Array<[string, unknown]> = [
+		["ID", rec?.appointmentId],
+		["ID", rec?.recordId],
+		["ID", rec?.invoiceId],
+		["ID", rec?.documentId],
+		["ID", rec?.taskId],
+		["ID", rec?.planId],
+	];
+	for (const [label, value] of idCandidates) {
+		if (typeof value === "string" && value.trim()) {
+			parts.push(`${label}: ${value.trim()}`);
+			break;
+		}
+	}
+
+	if (Array.isArray(rec?.updatedTeeth) && rec.updatedTeeth.length > 0) {
+		parts.push(`зубы ${rec.updatedTeeth.join(", ")}`);
+	} else if (typeof rec?.toothNumber === "number") {
+		const prev = typeof rec.previousState === "string" ? `${rec.previousState} → ` : "";
+		const next = typeof rec.newState === "string" ? rec.newState : "";
+		parts.push(next ? `зуб ${rec.toothNumber}: ${prev}${next}` : `зуб ${rec.toothNumber}`);
+	}
+
+	const kopecksCandidate =
+		rec?.amountKopecks ?? rec?.totalPriceKopecks ?? rec?.balanceDueKopecks ?? rec?.totalInvoicedKopecks;
+	if (typeof kopecksCandidate === "number" && Number.isFinite(kopecksCandidate)) {
+		parts.push(formatKopecksToRub(BigInt(Math.round(kopecksCandidate))));
+	} else if (typeof kopecksCandidate === "string" && /^-?\d+$/.test(kopecksCandidate)) {
+		parts.push(formatKopecksToRub(BigInt(kopecksCandidate)));
+	}
+
+	if (typeof rec?.startTime === "string" && rec.startTime.trim()) {
+		parts.push(`время ${formatIsoSlotInTz(rec.startTime, tz)}`);
+	}
+
+	const summaryMsg =
+		typeof rec?.message === "string" && rec.message.trim()
+			? rec.message.trim()
+			: typeof rec?.error === "string" && rec.error.trim()
+				? rec.error.trim()
+				: "";
+
+	const detailSuffix = parts.length > 0 ? ` [${parts.join("; ")}]` : "";
+	return summaryMsg ? `${summaryMsg}${detailSuffix}` : detailSuffix.trim();
+}
+
+/**
+ * Детерминированный русский отчёт после выполнения инструментов, когда модель
+ * вернула пустой текст, исчерпала лимит итераций, упёрлась в подтверждение/цикл или обрыв.
+ */
+export function buildDeterministicActionReport(
+	recordedToolCalls: readonly RecordedToolCallEntry[],
+	options: {
+		readonly reason: DeterministicReportReason;
+		readonly iterations?: number | undefined;
+		readonly maxIterations?: number | undefined;
+		readonly clinicTimezone?: string | undefined;
+		readonly extraNote?: string | undefined;
+	},
+): string {
+	const tz = resolveValidIanaTimeZone(options.clinicTimezone);
+	const done: string[] = [];
+	const pending: string[] = [];
+	const failed: string[] = [];
+
+	for (const call of recordedToolCalls) {
+		const title = getToolDescriptionRu(call.tool);
+		const rec = isPlainRecord(call.result) ? call.result : undefined;
+		const details = extractReportDetails(call, tz);
+		const line = details ? `- ${title}: ${details}` : `- ${title}`;
+
+		if (rec?.status === "confirmation_required") {
+			pending.push(line);
+		} else if (rec?.success === false || rec?.ok === false || rec?.status === "failed") {
+			failed.push(line);
+		} else {
+			done.push(line);
+		}
+	}
+
+	const sections: string[] = [];
+	if (done.length > 0) {
+		sections.push(`Выполнено:\n${done.join("\n")}`);
+	}
+	if (pending.length > 0) {
+		sections.push(`Ожидает подтверждения:\n${pending.join("\n")}`);
+	}
+	if (failed.length > 0) {
+		sections.push(`Ошибки или пропущено:\n${failed.join("\n")}`);
+	}
+
+	let nextStep = "";
+	switch (options.reason) {
+		case "max_iterations":
+			nextStep = `Достигнут лимит шагов (${options.iterations ?? options.maxIterations ?? MAX_REACT_ITERATIONS} из ${options.maxIterations ?? MAX_REACT_ITERATIONS}). Все выполненные действия сохранены — продолжите запрос при необходимости.`;
+			break;
+		case "repeated_confirmation":
+			nextStep = "Подтвердите указанное действие кнопкой ниже, чтобы продолжить.";
+			break;
+		case "doom_loop":
+			nextStep = "Выполнение остановлено из-за повторяющихся одинаковых вызовов. Уточните параметры или выполните шаг вручную.";
+			break;
+		case "aborted":
+			nextStep = "Запрос прерван до завершения ответа. Проверьте выполненные пункты выше.";
+			break;
+		case "malformed_native_tool_call":
+			nextStep = "Не удалось корректно разобрать ответ модели после повтора. Повторите запрос или уточните формулировку.";
+			break;
+		case "length_truncated":
+			nextStep = "Ответ модели был обрезан по длине. Уточните вопрос, чтобы получить продолжение.";
+			break;
+		case "empty_text":
+			nextStep = pending.length > 0
+				? "Проверьте действия, ожидающие подтверждения."
+				: "Если нужно дополнительное действие или пояснение, напишите об этом.";
+			break;
+	}
+
+	if (options.extraNote?.trim()) {
+		sections.push(options.extraNote.trim());
+	}
+	if (nextStep) {
+		sections.push(`Следующий шаг: ${nextStep}`);
+	}
+
+	return sanitizeClinicalAiOutput(sections.join("\n\n"));
+}
+
 /**
  * Robustly matches all model overload, key exhaustion, rate limit, quota,
- * or network errors to trigger seamless deterministic clinical fallback (<100ms).
+ * or network errors to trigger seamless deterministic clinical fallback.
  */
 export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 	if (!turnErr) return false;
@@ -114,16 +371,14 @@ export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 	);
 }
 
+/**
+ * Opt-in privacy session: enabled ONLY when `params.maskPhiData === true`.
+ */
 function createHarnessPrivacySession(params: AgentHarnessParams): AiPrivacySession | null {
-	const activePrivacy = getActiveAiPrivacyContext();
-	const shouldEnable =
-		params.maskPhiData === true ||
-		(params.maskPhiData !== false &&
-			(activePrivacy?.privacyMode === "anonymized_cloud" ||
-				(params.knownPiiNames?.length ?? 0) > 0));
-	if (!shouldEnable) {
+	if (params.maskPhiData !== true) {
 		return null;
 	}
+	const activePrivacy = getActiveAiPrivacyContext();
 	const session = new AiPrivacySession(
 		activePrivacy?.privacyMode ?? "anonymized_cloud",
 		true,
@@ -139,11 +394,15 @@ function scrubChatMessageWithSession(
 	session: AiPrivacySession,
 	message: AgentRouterChatMessage,
 ): AgentRouterChatMessage {
+	const scrubbedContent =
+		typeof message.content === "string"
+			? message.role === "tool"
+				? session.sanitizeJsonString(message.content)
+				: session.sanitizeText(message.content)
+			: undefined;
 	return {
 		...message,
-		...(typeof message.content === "string"
-			? { content: session.sanitizeText(message.content) }
-			: {}),
+		...(scrubbedContent !== undefined ? { content: scrubbedContent } : {}),
 		...(typeof message.reasoning_content === "string"
 			? { reasoning_content: session.sanitizeText(message.reasoning_content) }
 			: {}),
@@ -153,7 +412,7 @@ function scrubChatMessageWithSession(
 						...tc,
 						function: {
 							...tc.function,
-							arguments: session.sanitizeText(tc.function.arguments),
+							arguments: session.sanitizeJsonString(tc.function.arguments),
 						},
 					})),
 				}
@@ -225,6 +484,36 @@ function runContextCompactionPass(
 	return { compacted: true, history: nextHistory, summary: nextSummary };
 }
 
+function applyObservationMaskingPass(
+	history: AgentRouterChatMessage[],
+	leadingSystemCount: number,
+): AgentRouterChatMessage[] {
+	if (history.length <= leadingSystemCount + 6) {
+		return history;
+	}
+	const systemHead = history.slice(0, leadingSystemCount);
+	const body = history.slice(leadingSystemCount);
+	const masked = maskOldToolObservations(body, {
+		keepLastTurns: 4,
+		maxUnmaskedToolChars: 600,
+	});
+	if (masked.maskedCount === 0) {
+		return history;
+	}
+	return [...systemHead, ...masked.messages];
+}
+
+function safeParseArgsObject(raw: string | undefined): Record<string, unknown> {
+	if (!raw || !raw.trim()) return {};
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		return isPlainRecord(parsed) ? parsed : {};
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "[sessionLifecycle] Non-JSON tool args passed to concurrency classifier");
+		return {};
+	}
+}
+
 /**
  * Runs the autonomous ReAct execution loop for the clinical dental assistant.
  */
@@ -253,9 +542,13 @@ export async function runAgentHarness(
 				: undefined;
 
 	const effectiveUndoBatchId = params.undoBatchId ?? context.undoBatchId ?? randomUUID();
+	const effectiveClinicTimezone = resolveValidIanaTimeZone(
+		context.clinicTimezone ?? context.uiContext?.clinicTimezone,
+	);
 	const effectiveToolContext: DentalToolContext = {
 		...context,
 		runtimeMode,
+		clinicTimezone: effectiveClinicTimezone,
 		activeTooth: effectiveActiveTooth,
 		undoBatchId: effectiveUndoBatchId,
 		...(params.sessionId !== undefined
@@ -296,6 +589,9 @@ export async function runAgentHarness(
 		}
 	}
 
+	// KV-cache contract: 1st system message is strictly byte-identical compactStaticPrefix.
+	// Dynamic patient/visit/notation/locale/C1-C4 context sits in the 2nd system message.
+	const frozenStaticPrefix = buildCompactStaticPrefix(runtimeMode);
 	const splitPrompt = buildSplitAgentSystemPrompt(
 		runtimeMode,
 		effectiveToolContext,
@@ -312,11 +608,6 @@ export async function runAgentHarness(
 		params.doctorStylePrompt,
 		c1c4DynamicIndexSection,
 	);
-
-	// 152-ФЗ: обратимое маскирование ПДн и разделение промпта на кэшируемый статический префикс и динамический контекст
-	const effectiveStaticPrompt = privacySession
-		? privacySession.sanitizeText(splitPrompt.staticPrefix)
-		: splitPrompt.staticPrefix;
 	const effectiveDynamicPrompt = privacySession
 		? privacySession.sanitizeText(splitPrompt.dynamicContext)
 		: splitPrompt.dynamicContext;
@@ -325,9 +616,9 @@ export async function runAgentHarness(
 		? messages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
 		: messages;
 
-	// Working history for this ReAct execution turn
+	const leadingSystemCount = effectiveDynamicPrompt.trim().length > 0 ? 2 : 1;
 	let history: AgentRouterChatMessage[] = [
-		{ role: "system", content: effectiveStaticPrompt },
+		{ role: "system", content: frozenStaticPrefix },
 		...(effectiveDynamicPrompt.trim().length > 0
 			? [{ role: "system" as const, content: effectiveDynamicPrompt }]
 			: []),
@@ -341,7 +632,6 @@ export async function runAgentHarness(
 			: params.initialSummary || "";
 	let lastRecordedUsage: AgentHarnessResult["tokenUsage"] | undefined;
 
-	// Level 1 + Level 2 initial check: compact before the first inference turn if dialogue exceeds threshold
 	if (params.enableAutoCompaction !== false) {
 		const initialCompact = runContextCompactionPass(
 			history,
@@ -389,6 +679,7 @@ export async function runAgentHarness(
 		params.granularPermissions,
 		Boolean(params.autoApplyDraftClinicalSteps),
 	);
+	const doomDetector = new DoomLoopDetector();
 
 	const recordedToolCalls: Array<{
 		tool: string;
@@ -397,37 +688,52 @@ export async function runAgentHarness(
 	}> = [];
 
 	let iteration = 0;
-	// F27/RL-2: tracks the model used in the previous ReAct iteration so that any
-	// 429-driven cascade switch is reported to the doctor instead of staying silent.
 	let previousRoutingModel: string | null = null;
-	// 08S P0 H-01: keep tools[] frozen byte-identically across all iterations of a run.
-	let frozenRunTools: ReturnType<typeof selectRelevantDentalTools> | undefined;
+	let frozenRunTools: ReturnType<typeof getFrozenCoreTools> | undefined;
 	let finalResponseText = "";
+	let malformedNativeRetried = false;
+	let lengthRetried = false;
+	let finishReasonFallback: DeterministicReportReason | null = null;
 	const seenConfirmationCalls = new Set<string>();
+
+	const buildAbortedReturn = (): AgentHarnessResult => {
+		const reportText =
+			finalResponseText.trim() ||
+			(recordedToolCalls.length > 0
+				? buildDeterministicActionReport(recordedToolCalls, {
+						reason: "aborted",
+						iterations: iteration,
+						maxIterations,
+						clinicTimezone: effectiveClinicTimezone,
+					})
+				: "");
+		onEvent?.({
+			type: "error",
+			error: "Запрос был прерван клиентом (Connection aborted)",
+			code: "ABORTED",
+		});
+		return {
+			text: reportText,
+			toolCalls: recordedToolCalls,
+			iterations: iteration,
+			undoBatchId: effectiveUndoBatchId,
+			aborted: true,
+			compacted: hasCompacted,
+			summary: currentSummary || undefined,
+			tokenUsage: lastRecordedUsage,
+			plan: activePlan,
+		};
+	};
 
 	while (iteration < maxIterations) {
 		if (signal?.aborted) {
-			onEvent?.({
-				type: "error",
-				error: "Запрос был прерван клиентом (Connection aborted)",
-				code: "ABORTED",
-			});
-			return {
-				text: finalResponseText,
-				toolCalls: recordedToolCalls,
-				iterations: iteration,
-				undoBatchId: effectiveUndoBatchId,
-				aborted: true,
-				compacted: hasCompacted,
-				summary: currentSummary || undefined,
-				tokenUsage: lastRecordedUsage,
-			};
+			return buildAbortedReturn();
 		}
 
 		iteration++;
 
-		// Mid-execution compaction check if tool outputs swelled context during multi-step ReAct
 		if (params.enableAutoCompaction !== false && iteration > 1) {
+			history = applyObservationMaskingPass(history, leadingSystemCount);
 			const midCompact = runContextCompactionPass(
 				history,
 				currentSummary,
@@ -453,9 +759,6 @@ export async function runAgentHarness(
 				byokBaseUrl: params.byokBaseUrl,
 			});
 
-			// F27/RL-2 (429 honesty): between ReAct iterations the cascade may select a
-			// different model after a 429. The switch is never silent — the doctor sees an
-			// explicit notice naming the unavailable model and the reserve model now used.
 			if (
 				iteration > 1 &&
 				previousRoutingModel !== null &&
@@ -473,16 +776,18 @@ export async function runAgentHarness(
 			}
 			previousRoutingModel = routing.model;
 
-			// 08S P0 H-01: Freeze tools[] byte-identically across iterations within a single run
-			// so DeepSeek/Gemini/Qwen prefix KV cache never invalidates on iteration 1 -> 2.
 			const turnTools =
 				interactionMode === "chat"
 					? undefined
-					: (frozenRunTools ??= selectRelevantDentalTools(runtimeMode, messages, effectiveToolContext, {
-							includeAllOnMultiStep: false,
-						}));
+					: (frozenRunTools ??= getFrozenCoreTools(runtimeMode));
 			const effectiveTurnTools =
-				turnTools && turnTools.length > 0 ? turnTools : undefined;
+				turnTools && turnTools.length > 0 ? [...turnTools] : undefined;
+
+			// Guarantee strict tool_call pairing & DeepSeek reasoning round-trip invariants before LLM request
+			const sanitizedHistory = sanitizeMessagesForProvider(history, {
+				provider: routing.provider,
+				model: routing.model,
+			}).messages;
 
 			const isStreamingRequested =
 				params.stream !== false &&
@@ -495,13 +800,11 @@ export async function runAgentHarness(
 					: DEFAULT_TIMEOUT_MS);
 
 			const commonChatParams = {
-				messages: history,
+				messages: sanitizedHistory,
 				model: routing.model,
 				provider: routing.provider,
 				apiKey: routing.apiKey,
 				baseUrl: routing.baseUrl,
-				// F27/MP-1: server-managed copilot chat enters AI exclusively via the
-				// Sealed Relay with an active-manifest model; direct endpoints are refused.
 				...(routing.tier !== "custom_byok"
 					? {
 							enforceSealedRelay: true as const,
@@ -524,47 +827,61 @@ export async function runAgentHarness(
 			let completion: AgentRouterChatResponse;
 			let streamEmittedTokens = false;
 			let pendingStreamTail = "";
+			let streamDsmlLeaked = false;
+
+			const dsmlGuard = new StreamingDsmlLeakGuard({
+				onCleanDelta: (cleanChunk) => {
+					if (!cleanChunk) return;
+					if (!privacySession) {
+						streamEmittedTokens = true;
+						onEvent?.({ type: "token", text: cleanChunk });
+						return;
+					}
+					const combined = pendingStreamTail + cleanChunk;
+					const openBracket = combined.lastIndexOf("[");
+					const tailCandidate = openBracket >= 0 ? combined.slice(openBracket) : "";
+					const hasUnclosedTag =
+						openBracket >= 0 &&
+						!tailCandidate.includes("]") &&
+						/^\[(?:[А-ЯЁA-Z0-9_]*)$/.test(tailCandidate);
+					if (hasUnclosedTag) {
+						const emitPart = combined.slice(0, openBracket);
+						pendingStreamTail = combined.slice(openBracket);
+						if (emitPart) {
+							streamEmittedTokens = true;
+							emitHarnessEvent?.({ type: "token", text: emitPart });
+						}
+					} else {
+						pendingStreamTail = "";
+						streamEmittedTokens = true;
+						emitHarnessEvent?.({ type: "token", text: combined });
+					}
+				},
+				onLeakDetected: () => {
+					streamDsmlLeaked = true;
+				},
+			});
 
 			if (isStreamingRequested) {
 				completion = await client.createStreamingChatCompletion(
 					commonChatParams,
 					{
 						onChunk: (chunk) => {
-							streamEmittedTokens = true;
-							if (!privacySession) {
-								onEvent?.({ type: "token", text: chunk });
-								return;
-							}
-							const combined = pendingStreamTail + chunk;
-							const openBracket = combined.lastIndexOf("[");
-							const tailCandidate = openBracket >= 0 ? combined.slice(openBracket) : "";
-							const hasUnclosedTag =
-								openBracket >= 0 &&
-								!tailCandidate.includes("]") &&
-								/^\[(?:[А-ЯЁA-Z0-9_]*)$/.test(tailCandidate);
-							if (hasUnclosedTag) {
-								const emitPart = combined.slice(0, openBracket);
-								pendingStreamTail = combined.slice(openBracket);
-								if (emitPart) {
-									emitHarnessEvent?.({ type: "token", text: emitPart });
-								}
-							} else {
-								pendingStreamTail = "";
-								emitHarnessEvent?.({ type: "token", text: combined });
-							}
+							dsmlGuard.feed(chunk);
 						},
 						onReasoningChunk: (reasoningChunk) => {
 							emitHarnessEvent?.({ type: "reasoning", text: reasoningChunk });
 						},
 					},
 				);
+				dsmlGuard.flush();
 				if (pendingStreamTail) {
+					streamEmittedTokens = true;
 					emitHarnessEvent?.({ type: "token", text: pendingStreamTail });
 					pendingStreamTail = "";
 				}
 			} else {
 				completion = await client.createChatCompletion(commonChatParams);
-
 				const reasoning = completion.choices[0]?.message?.reasoning_content;
 				if (reasoning) {
 					emitHarnessEvent?.({ type: "reasoning", text: reasoning });
@@ -581,10 +898,10 @@ export async function runAgentHarness(
 					promptTokens: completion.usage.prompt_tokens,
 					completionTokens: completion.usage.completion_tokens,
 					totalTokens: completion.usage.total_tokens,
-					estimatedPromptTokens: estimateConversationTokens(history),
+					estimatedPromptTokens: estimateConversationTokens(sanitizedHistory),
 				};
 			} else {
-				const est = estimateConversationTokens(history);
+				const est = estimateConversationTokens(sanitizedHistory);
 				const compEst = estimateTextTokens(choice.message.content || "");
 				lastRecordedUsage = {
 					promptTokens: est,
@@ -597,13 +914,75 @@ export async function runAgentHarness(
 			const message = choice.message;
 			const toolCalls = message.tool_calls;
 			const content = message.content;
+			const rawFinishReason =
+				typeof choice.finish_reason === "string"
+					? choice.finish_reason.trim()
+					: "";
+			const dsmlLeakCheck = detectDsmlOrMarkupToolLeak(content || "");
+			const isMalformedNativeTool =
+				rawFinishReason.toUpperCase() === "MALFORMED_NATIVE_TOOL_CALL" ||
+				streamDsmlLeaked ||
+				dsmlLeakCheck.leaked;
+
+			// Honest retry once on malformed native tool call / leaked DSML markup
+			if (isMalformedNativeTool && !malformedNativeRetried && iteration < maxIterations) {
+				malformedNativeRetried = true;
+				history.push({
+					role: "system",
+					content:
+						"Предыдущий ответ содержал некорректную внутреннюю разметку вызова инструмента. Повтори корректный вызов инструмента либо дай короткий ясный отчёт на русском языке без служебных тегов.",
+				});
+				continue;
+			}
 
 			// CASE 1: Model returned text without tool calls -> Final Answer reached
 			if (!toolCalls || toolCalls.length === 0) {
-				const rawContent = privacySession
-					? privacySession.restoreText(content || "")
+				if (rawFinishReason === "length" && !lengthRetried && iteration < maxIterations) {
+					lengthRetried = true;
+					if (content && content.trim()) {
+						history.push({ role: "assistant", content });
+					}
+					history.push({
+						role: "user",
+						content: "Продолжи и кратко заверши ответ по сути без повторов.",
+					});
+					continue;
+				}
+
+				const cleanRawContent = dsmlLeakCheck.leaked
+					? dsmlLeakCheck.cleanPrefix
 					: content || "";
-				finalResponseText = sanitizeClinicalAiOutput(stripReasoning(rawContent));
+				const restoredContent = privacySession
+					? privacySession.restoreText(cleanRawContent)
+					: cleanRawContent;
+				let candidateText = sanitizeClinicalAiOutput(stripReasoning(restoredContent));
+
+				if (!candidateText.trim() && recordedToolCalls.length > 0) {
+					const reportReason: DeterministicReportReason = isMalformedNativeTool
+						? "malformed_native_tool_call"
+						: rawFinishReason === "length"
+							? "length_truncated"
+							: "empty_text";
+					candidateText = buildDeterministicActionReport(recordedToolCalls, {
+						reason: reportReason,
+						iterations: iteration,
+						maxIterations,
+						clinicTimezone: effectiveClinicTimezone,
+					});
+				} else if (isMalformedNativeTool && candidateText.trim()) {
+					candidateText = `${candidateText}\n\nПримечание: часть ответа модели была отброшена из-за сбоя разметки инструмента.`;
+				} else if (rawFinishReason === "length" && candidateText.trim()) {
+					candidateText = `${candidateText}\n\nПримечание: ответ был сокращён по лимиту длины — уточните вопрос, чтобы получить продолжение.`;
+				} else if (isMalformedNativeTool && !candidateText.trim()) {
+					candidateText = buildDeterministicActionReport(recordedToolCalls, {
+						reason: "malformed_native_tool_call",
+						iterations: iteration,
+						maxIterations,
+						clinicTimezone: effectiveClinicTimezone,
+					});
+				}
+
+				finalResponseText = candidateText;
 				if (finalResponseText && !streamEmittedTokens) {
 					emitHarnessEvent?.({ type: "token", text: finalResponseText });
 				}
@@ -628,8 +1007,8 @@ export async function runAgentHarness(
 				};
 			}
 
-			// CASE 2: Model returned tool_calls -> Execute tools in ReAct loop
-			const restoredToolCalls = privacySession
+			// CASE 2: Model returned tool_calls -> Execute via parallelReadExecutor + DoomLoopDetector
+			const restoredToolCalls: AgentRouterToolCall[] = privacySession
 				? toolCalls.map((tc) => ({
 						...tc,
 						function: {
@@ -658,105 +1037,209 @@ export async function runAgentHarness(
 							...tc,
 							function: {
 								...tc.function,
-								arguments: privacySession.sanitizeText(tc.function.arguments),
+								arguments: privacySession.sanitizeJsonString(tc.function.arguments),
 							},
 						}))
 					: restoredToolCalls,
 			};
 			history.push(assistantToolMessage);
 
-			if (content && !streamEmittedTokens) {
+			if (content && !streamEmittedTokens && !dsmlLeakCheck.leaked) {
 				emitHarnessEvent?.({ type: "token", text: content });
 			}
+
+			const callById = new Map<string, AgentRouterToolCall>(
+				restoredToolCalls.map((tc) => [tc.id, tc]),
+			);
+			const executableCalls: ExecutableToolCall[] = restoredToolCalls.map((tc) => ({
+				id: tc.id,
+				name: tc.function.name,
+				args: safeParseArgsObject(tc.function.arguments),
+			}));
+
+			const dispatchedByCallId = new Map<
+				string,
+				{
+					tool: string;
+					args: Record<string, unknown>;
+					result: unknown;
+					isConfirmationRequired: boolean;
+				}
+			>();
+			let doomLoopBroken = false;
+
+			const outcomes = await executeToolCallsWithConcurrency(
+				executableCalls,
+				async (execCall) => {
+					const routerCall = callById.get(execCall.id);
+					if (!routerCall) {
+						return { ok: false, code: "TOOL_EXECUTION_FAILED", error: "Вызов инструмента не найден." };
+					}
+					const cls = classifyToolCallForConcurrency(execCall.name, execCall.args);
+					const preCheck = doomDetector.checkBeforeExecution({
+						toolName: execCall.name,
+						args: execCall.args,
+						isReadOnly: cls.readOnly,
+						isMutation: !cls.readOnly,
+					});
+					if (!preCheck.allowed) {
+						const blockedPayload = {
+							success: false,
+							ok: false,
+							code: preCheck.code ?? "DOOM_LOOP_BREAKER",
+							error: preCheck.reason ?? "Повторный вызов остановлен.",
+							message: preCheck.reason ?? "Повторный вызов остановлен.",
+						};
+						dispatchedByCallId.set(execCall.id, {
+							tool: execCall.name,
+							args: execCall.args,
+							result: blockedPayload,
+							isConfirmationRequired: false,
+						});
+						if (preCheck.circuitBreak) {
+							doomLoopBroken = true;
+						}
+						return blockedPayload;
+					}
+
+					const dispatch = await toolDispatcher.dispatchToolCall(routerCall, activePlan);
+					activePlan = dispatch.activePlan;
+
+					const resRec = isPlainRecord(dispatch.result) ? dispatch.result : undefined;
+					const callOk = !(
+						resRec?.success === false ||
+						resRec?.ok === false ||
+						resRec?.status === "failed"
+					);
+					const errCode = typeof resRec?.code === "string" ? resRec.code : undefined;
+					const outcomeStatus = doomDetector.recordOutcome({
+						toolName: dispatch.toolName,
+						args: dispatch.parsedArgs,
+						ok: callOk,
+						result: dispatch.result,
+						isReadOnly: cls.readOnly,
+						isMutation: !cls.readOnly && dispatch.isConfirmationRequired !== true,
+						errorCode: errCode,
+					});
+					if (outcomeStatus.circuitBreak) {
+						doomLoopBroken = true;
+					}
+
+					dispatchedByCallId.set(execCall.id, {
+						tool: dispatch.toolName,
+						args: dispatch.parsedArgs,
+						result: dispatch.result,
+						isConfirmationRequired: dispatch.isConfirmationRequired === true,
+					});
+					return dispatch.result;
+				},
+				{
+					maxConcurrency: 4,
+					signal,
+					classifyCall: (call) => classifyToolCallForConcurrency(call.name, call.args),
+					isCircuitBroken: () => doomLoopBroken,
+				},
+			);
 
 			let shouldAbortRepeatedConfirmationLoop = false;
 			let repeatedConfirmationMessage = "";
 
-			for (const call of restoredToolCalls) {
-				const dispatch = await toolDispatcher.dispatchToolCall(call, activePlan);
-				activePlan = dispatch.activePlan;
+			for (const outcome of outcomes) {
+				const recorded = dispatchedByCallId.get(outcome.callId);
+				const effectiveTool = recorded?.tool ?? outcome.name;
+				const effectiveArgs = recorded?.args ?? {};
+				const effectiveResult = recorded?.result ?? outcome.result;
 
 				recordedToolCalls.push({
-					tool: dispatch.toolName,
-					args: dispatch.parsedArgs,
-					result: dispatch.result,
+					tool: effectiveTool,
+					args: effectiveArgs,
+					result: effectiveResult,
 				});
 
-				const rawSerializedResult = JSON.stringify(dispatch.result) ?? "null";
+				const rawSerializedResult = JSON.stringify(effectiveResult) ?? "null";
 				const serializedResult =
 					rawSerializedResult.length > C1C4_SEMANTIC_PRUNER_MAX_TOKENS * 3
 						? pruneToolResultToBudget(
-								dispatch.result,
+								effectiveResult,
 								C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
 							).prunedText
 						: rawSerializedResult;
 				const toolMessageContent = privacySession
-					? privacySession.sanitizeText(serializedResult)
+					? privacySession.sanitizeJsonString(serializedResult)
 					: serializedResult;
 
-				// Append tool execution result message for model's next turn
 				history.push({
 					role: "tool",
-					tool_call_id: call.id,
+					tool_call_id: outcome.callId,
 					content: toolMessageContent,
 				});
 
-				if (signal?.aborted) {
-					onEvent?.({
-						type: "error",
-						error: "Запрос был прерван клиентом (Connection aborted)",
-						code: "ABORTED",
-					});
-					return {
-						text: finalResponseText,
-						toolCalls: recordedToolCalls,
-						iterations: iteration,
-						aborted: true,
-						compacted: hasCompacted,
-						summary: currentSummary || undefined,
-						tokenUsage: lastRecordedUsage,
-						plan: activePlan,
-					};
-				}
-
-				const resultRecord = isPlainRecord(dispatch.result)
-					? dispatch.result
+				const resultRecord = isPlainRecord(effectiveResult)
+					? effectiveResult
 					: undefined;
 				const isConfirmationRequiredResult =
-					dispatch.isConfirmationRequired === true ||
+					recorded?.isConfirmationRequired === true ||
 					resultRecord?.status === "confirmation_required";
-
 				if (isConfirmationRequiredResult) {
-					const signature = `${call.function.name}::${call.function.arguments ?? ""}`;
+					const routerCall = callById.get(outcome.callId);
+					const signature = `${effectiveTool}::${routerCall?.function.arguments ?? ""}`;
 					if (seenConfirmationCalls.has(signature)) {
 						shouldAbortRepeatedConfirmationLoop = true;
 						repeatedConfirmationMessage =
 							typeof resultRecord?.message === "string"
 								? resultRecord.message
 								: "Действие требует подтверждения врача.";
-						break;
 					}
 					seenConfirmationCalls.add(signature);
 				}
 			}
 
+			if (signal?.aborted) {
+				return buildAbortedReturn();
+			}
+
+			if (doomLoopBroken) {
+				finishReasonFallback = "doom_loop";
+				finalResponseText = buildDeterministicActionReport(recordedToolCalls, {
+					reason: "doom_loop",
+					iterations: iteration,
+					maxIterations,
+					clinicTimezone: effectiveClinicTimezone,
+				});
+				emitHarnessEvent?.({ type: "token", text: finalResponseText });
+				break;
+			}
+
 			if (shouldAbortRepeatedConfirmationLoop) {
+				finishReasonFallback = "repeated_confirmation";
 				if (!finalResponseText.trim()) {
-					finalResponseText = repeatedConfirmationMessage;
-					onEvent?.({ type: "token", text: finalResponseText });
+					finalResponseText = buildDeterministicActionReport(recordedToolCalls, {
+						reason: "repeated_confirmation",
+						iterations: iteration,
+						maxIterations,
+						clinicTimezone: effectiveClinicTimezone,
+						extraNote: repeatedConfirmationMessage,
+					});
+					emitHarnessEvent?.({ type: "token", text: finalResponseText });
 				}
 				break;
 			}
 
-			// Check if iteration limit is reached after tool executions
 			if (iteration >= maxIterations) {
-				const fallbackNotice =
-					"\n\n[Достигнут предел клинических итераций (maxIterations = 6). Все промежуточные вызовы инструментов сохранены.]";
+				finishReasonFallback = "max_iterations";
 				const restoredFinal = privacySession
 					? privacySession.restoreText(finalResponseText)
 					: finalResponseText;
-				finalResponseText = `${restoredFinal}${fallbackNotice}`;
-				emitHarnessEvent?.({ type: "token", text: fallbackNotice });
+				const report = buildDeterministicActionReport(recordedToolCalls, {
+					reason: "max_iterations",
+					iterations: iteration,
+					maxIterations,
+					clinicTimezone: effectiveClinicTimezone,
+				});
+				finalResponseText = restoredFinal.trim()
+					? `${restoredFinal.trim()}\n\n${report}`
+					: report;
+				emitHarnessEvent?.({ type: "token", text: report });
 				emitHarnessEvent?.({
 					type: "done",
 					text: finalResponseText,
@@ -779,21 +1262,7 @@ export async function runAgentHarness(
 			}
 		} catch (turnErr: unknown) {
 			if (signal?.aborted) {
-				onEvent?.({
-					type: "error",
-					error: "Запрос был прерван клиентом (Connection aborted)",
-					code: "ABORTED",
-				});
-				return {
-					text: finalResponseText,
-					toolCalls: recordedToolCalls,
-					iterations: iteration,
-					aborted: true,
-					compacted: hasCompacted,
-					summary: currentSummary || undefined,
-					tokenUsage: lastRecordedUsage,
-					plan: activePlan,
-				};
+				return buildAbortedReturn();
 			}
 
 			const safeErrMsg =
@@ -801,9 +1270,7 @@ export async function runAgentHarness(
 					? maskKeysInText(turnErr.message)
 					: "Внутренняя ошибка выполнения модели";
 
-			// Fallback to high-IQ deterministic clinical ReAct engine when cloud LLM is unreachable or keys are exhausted
 			const isKeyOrAuthError = isCloudLlmFailoverError(turnErr);
-
 			if (isKeyOrAuthError && params.fallbackToDeterministicAgent !== false) {
 				return await runDeterministicClinicalFallback(
 					params,
@@ -842,6 +1309,14 @@ export async function runAgentHarness(
 		? privacySession.restoreText(finalResponseText)
 		: finalResponseText;
 	finalResponseText = sanitizeClinicalAiOutput(stripReasoning(restoredLoopText));
+	if (!finalResponseText.trim() && recordedToolCalls.length > 0) {
+		finalResponseText = buildDeterministicActionReport(recordedToolCalls, {
+			reason: finishReasonFallback ?? "empty_text",
+			iterations: iteration,
+			maxIterations,
+			clinicTimezone: effectiveClinicTimezone,
+		});
+	}
 
 	emitHarnessEvent?.({
 		type: "done",

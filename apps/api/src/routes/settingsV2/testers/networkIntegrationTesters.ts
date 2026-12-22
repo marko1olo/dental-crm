@@ -1246,20 +1246,44 @@ export async function runAiVoiceTester(
 	}
 
 	const requestedDirectProvider = ctx.overrides.provider?.trim().toLowerCase() || "";
+	const directOpenAiCompatProbe = (() => {
+		if (!explicitByokKey) return null;
+		if (requestedDirectProvider === "deepseek") {
+			return {
+				url: new URL("https://api.deepseek.com/models"),
+				headers: { Authorization: `Bearer ${explicitByokKey}` },
+			};
+		}
+		if (requestedDirectProvider === "openrouter") {
+			return {
+				url: new URL("https://openrouter.ai/api/v1/models"),
+				headers: { Authorization: `Bearer ${explicitByokKey}` },
+			};
+		}
+		if (requestedDirectProvider === "openai") {
+			return {
+				url: new URL("https://api.openai.com/v1/models"),
+				headers: { Authorization: `Bearer ${explicitByokKey}` },
+			};
+		}
+		return null;
+	})();
 	const geminiKey =
-		requestedDirectProvider === "groq"
+		directOpenAiCompatProbe || requestedDirectProvider === "groq"
 			? ""
 			: explicitByokKey ||
 				geminiVaultKey ||
 				(directFallbackAllowed ? process.env.GEMINI_API_KEY?.trim() || "" : "");
 	const groqKey =
-		requestedDirectProvider === "groq"
-			? explicitByokKey ||
-				groqVaultKey ||
-				(directFallbackAllowed ? process.env.GROQ_API_KEY?.trim() || "" : "")
-			: groqVaultKey || (directFallbackAllowed ? process.env.GROQ_API_KEY?.trim() || "" : "");
+		directOpenAiCompatProbe
+			? ""
+			: requestedDirectProvider === "groq"
+				? explicitByokKey ||
+					groqVaultKey ||
+					(directFallbackAllowed ? process.env.GROQ_API_KEY?.trim() || "" : "")
+				: groqVaultKey || (directFallbackAllowed ? process.env.GROQ_API_KEY?.trim() || "" : "");
 
-	if (!geminiKey && !groqKey) {
+	if (!directOpenAiCompatProbe && !geminiKey && !groqKey) {
 		if (hasExplicitGatewayConfig) {
 			return probeSealedGatewayHealth({
 				ctx,
@@ -1278,15 +1302,19 @@ export async function runAiVoiceTester(
 		});
 	}
 
-	const url = geminiKey
-		? new URL("https://generativelanguage.googleapis.com/v1beta/models")
-		: new URL("https://api.groq.com/openai/v1/models");
+	const url = directOpenAiCompatProbe
+		? directOpenAiCompatProbe.url
+		: geminiKey
+			? new URL("https://generativelanguage.googleapis.com/v1beta/models")
+			: new URL("https://api.groq.com/openai/v1/models");
 	const probe = await probeHttpEndpointWithTimeout({
 		circuitKey: `tester:${ctx.organizationId}:ai_voice`,
 		url,
-		headers: geminiKey
-			? { "x-goog-api-key": geminiKey }
-			: { Authorization: `Bearer ${groqKey}` },
+		headers: directOpenAiCompatProbe
+			? directOpenAiCompatProbe.headers
+			: geminiKey
+				? { "x-goog-api-key": geminiKey }
+				: { Authorization: `Bearer ${groqKey}` },
 		fetchFn: ctx.fetchFn,
 	});
 	if (!probe.ok) {

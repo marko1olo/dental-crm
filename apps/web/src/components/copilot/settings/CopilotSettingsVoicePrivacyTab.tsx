@@ -184,10 +184,10 @@ export function CopilotSettingsVoicePrivacyTab({
 					label={
 						<span className="inline-flex items-center gap-1.5">
 							<Shield size={13} className="text-[var(--primary)] shrink-0" />
-							<span>Защита персональных данных пациента</span>
+							<span>Обезличивать ФИО и телефоны перед отправкой (опционально)</span>
 						</span>
 					}
-					description="ФИО и телефоны заменяются обезличенным кодом перед отправкой."
+					description="По умолчанию выключено, чтобы даты приёмов и имена не искажались. При включении ФИО и контакты заменяются кодом."
 				/>
 			</section>
 

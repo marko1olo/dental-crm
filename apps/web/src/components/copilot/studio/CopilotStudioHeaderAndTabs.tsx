@@ -179,7 +179,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             size="md"
             onClick={onOpenHistory}
             data-testid="copilot-history-trigger"
-            className="max-md:hidden"
+            className="max-md:min-h-[44px] max-md:min-w-[44px]"
             title="История диалогов"
             aria-label="История диалогов"
             leftIcon={<MessageSquare size={15} />}

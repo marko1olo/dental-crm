@@ -4,7 +4,7 @@
  * Sweet Spot: ~180 lines.
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import {
 	buildDescTimestampIdKeysetCondition,
 	decodeTimestampIdCursor,
@@ -42,7 +42,18 @@ export async function createSessionInDb(
 				createdAt: now,
 				updatedAt: now,
 			})
-			.onConflictDoNothing({ target: copilotSessions.id })
+			.onConflictDoUpdate({
+				target: copilotSessions.id,
+				set: {
+					userId: params.userId
+						? sql`COALESCE(${copilotSessions.userId}, ${params.userId})`
+						: copilotSessions.userId,
+					patientId: params.patientId
+						? sql`COALESCE(${copilotSessions.patientId}, ${params.patientId})`
+						: copilotSessions.patientId,
+					updatedAt: now,
+				},
+			})
 			.returning();
 
 		let row = inserted;
@@ -261,7 +272,11 @@ export async function listSessionsFromDb(
 		const conditions = [eq(copilotSessions.organizationId, organizationId)];
 
 		if (options?.userId && UUID_REGEX.test(options.userId)) {
-			conditions.push(eq(copilotSessions.userId, options.userId));
+			const userMatch = or(
+				eq(copilotSessions.userId, options.userId),
+				isNull(copilotSessions.userId),
+			);
+			if (userMatch) conditions.push(userMatch);
 		}
 		if (options?.patientId && UUID_REGEX.test(options.patientId)) {
 			conditions.push(eq(copilotSessions.patientId, options.patientId));

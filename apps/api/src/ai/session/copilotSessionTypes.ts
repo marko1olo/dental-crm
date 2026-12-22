@@ -40,6 +40,7 @@ export interface CreateSessionParams {
 export interface AddMessageParams {
 	readonly sessionId: string;
 	readonly organizationId: string;
+	readonly userId?: string | null | undefined;
 	readonly role: CopilotRole;
 	readonly content: string;
 	readonly toolCalls?: Record<string, unknown>[] | null | undefined;

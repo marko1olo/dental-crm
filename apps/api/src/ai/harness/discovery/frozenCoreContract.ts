@@ -1,23 +1,17 @@
 /**
- * frozenCoreContract.ts — Побайтово замороженный контракт 14 базовых инструментов (`Frozen Core`).
+ * frozenCoreContract.ts — Побайтово замороженный контракт базовых инструментов (`Frozen Core`).
+ * - web_browser: 24 прямых инструмента CRM/клиники/мета-поиска.
+ * - android_capacitor: 25 (web + mobile_ops).
+ * - desktop_native: 32 (web + 8 прямых инструментов Windows-станции).
  *
- * Архитектурные эталоны (Reuse-First):
- * - DeepSeek Disk Prefix Caching & `strict: true` JSON Schema правила (`api-docs.deepseek.com`):
- *   плоские схемы без `minLength`, `maxLength`, `pattern`, `format`, `minimum`, `maximum`,
- *   `minItems`, `maxItems`, `patternProperties`; числовые и строковые границы проверяет серверный Zod.
- * - Gemini 4 Implicit Caching (>= 4 096 токенов префикса) — рекурсивная сортировка ключей JSON
- *   обеспечивает 100% побайтовую идентичность между шагами `iteration 1 -> N`.
- * - `@cloudflare/codemode` (Apache-2.0 / MIT) — `crm_discover` + `crm_call` заменяют заливку
- *   60+ схем в шапку запроса.
+ * Архитектурные эталоны:
+ * - Рекурсивная сортировка ключей и deep-freeze гарантируют 100% побайтовую идентичность KV-кэша.
+ * - Отсутствие запрещённых ключевых слов JSON Schema (`minLength`, `minimum`, `pattern`, ...).
  */
 
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import type { AgentRuntimeMode, OpenAIToolDefinition } from "../../dentalTools/types.js";
 
-/**
- * Ключевые слова JSON Schema, исключённые из Frozen Core для совместимости с провайдерами
- * (включая DeepSeek `strict: true` и компактность KV-префикса).
- */
 export const FORBIDDEN_STRICT_SCHEMA_KEYWORDS: readonly string[] = Object.freeze([
 	"minLength",
 	"maxLength",
@@ -30,21 +24,48 @@ export const FORBIDDEN_STRICT_SCHEMA_KEYWORDS: readonly string[] = Object.freeze
 	"patternProperties",
 ]);
 
-export const FROZEN_CORE_ALL_NAMES = [
-	"crm_discover",
-	"crm_call",
+export const FROZEN_CORE_WEB_NAMES = [
 	"patient_search",
 	"get_patient_emr_and_odontogram",
 	"update_tooth_status",
+	"record_treatment",
 	"generate_clinical_protocol_entry",
 	"get_schedule_overview",
+	"get_available_slots",
+	"create_appointment",
+	"update_appointment_status_or_reschedule",
 	"search_clinic_services_and_prices",
+	"get_patient_billing_and_debts",
+	"create_invoice_draft",
+	"manage_treatment_plans",
+	"manage_billing_and_cashbox",
+	"manage_communications",
+	"get_clinic_operations_snapshot",
+	"create_clinic_follow_up_task",
+	"print_document",
 	"navigate_crm_ui",
 	"manage_task_plan",
 	"read_skill",
+	"crm_discover",
+	"crm_call",
 	"mcp_gateway",
-	"desktop_ops",
+] as const;
+
+export const FROZEN_CORE_DESKTOP_EXTRA_NAMES = [
+	"search_workstation_files",
+	"read_clinical_file",
+	"write_clinical_file",
+	"replace_file_content",
+	"run_workstation_command",
+	"launch_workstation_app",
+	"capture_workstation_screen",
+	"call_local_mcp_tool",
+] as const;
+
+export const FROZEN_CORE_ALL_NAMES = [
+	...FROZEN_CORE_WEB_NAMES,
 	"mobile_ops",
+	...FROZEN_CORE_DESKTOP_EXTRA_NAMES,
 ] as const;
 
 export type FrozenCoreToolName = (typeof FROZEN_CORE_ALL_NAMES)[number];
@@ -125,44 +146,13 @@ function freezeToolDefinition(
 
 const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefinition>> =
 	Object.freeze({
-		crm_discover: freezeToolDefinition(
-			"crm_discover",
-			"Что: поиск операций в 18 доменах CRM. Когда: нет прямого базового инструмента (касса, возврат, склад, ЗТЛ, документы, аналитика, настройки). Не когда: задача закрывается базовым поиском пациента, карты, зубов или расписания. Пример: {\"query\":\"возврат на карту\",\"domain\":\"cashbox\"}.",
-			{
-				type: "object",
-				properties: {
-					query: { type: "string", description: "Короткий запрос по действию" },
-					domain: { type: "string", enum: [...DOMAIN_ENUM] },
-					riskLevel: { type: "string", enum: ["read", "write", "hard_lock"] },
-					limit: { type: "number", description: "Лимит (до 12)" },
-				},
-				required: ["query"],
-				additionalProperties: false,
-			},
-		),
-		crm_call: freezeToolDefinition(
-			"crm_call",
-			"Что: вызов операции CRM. Когда: контракт уже найден через crm_discover. Не когда: имя действия угадано без поиска или нужны права другой роли. Пример: {\"domain\":\"cashbox\",\"action\":\"list_shifts\",\"args\":{}}.",
-			{
-				type: "object",
-				properties: {
-					domain: { type: "string", enum: [...DOMAIN_ENUM] },
-					action: { type: "string", description: "Имя операции домена" },
-					args: { type: "object", description: "Параметры по argsHint" },
-					confirmed: { type: "boolean", description: "Согласие врача на риск" },
-					idempotencyKey: { type: "string", description: "Ключ против дубля" },
-				},
-				required: ["domain", "action", "args"],
-				additionalProperties: false,
-			},
-		),
 		patient_search: freezeToolDefinition(
 			"patient_search",
-			"Что: поиск пациента по ФИО, телефону или карте. Когда: нужно найти patientId до чтения или записи. Не когда: patientId уже открыт в контексте. Пример: {\"query\":\"Иванов\",\"limit\":5}.",
+			"Что: поиск пациента. Когда: нужен patientId. Не когда: открыт. Пример: {\"query\":\"Иванов\"}.",
 			{
 				type: "object",
 				properties: {
-					query: { type: "string", description: "ФИО, телефон или номер" },
+					query: { type: "string" },
 					limit: { type: "number" },
 				},
 				required: ["query"],
@@ -171,68 +161,68 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 		),
 		get_patient_emr_and_odontogram: freezeToolDefinition(
 			"get_patient_emr_and_odontogram",
-			"Что: чтение медкарты, формулы, аллергий, планов, долгов и снимков. Когда: перед клиническим советом, правкой зубов или счётом. Не когда: нужен только поиск списка однофамильцев. Пример: {\"patientId\":\"<id>\"}.",
+			"Что: медкарта, формула, планы, долги. Когда: перед правкой/счётом. Не когда: поиск списка. Пример: {\"patientId\":\"<id>\"}.",
 			{
 				type: "object",
 				properties: {
 					patientId: { type: "string" },
-					query: { type: "string", description: "ФИО или телефон" },
+					query: { type: "string" },
 				},
 				additionalProperties: false,
 			},
 		),
 		update_tooth_status: freezeToolDefinition(
 			"update_tooth_status",
-			"Что: пакетная правка статусов зубов и поверхностей (FDI 11-48, молочные 51-85). Когда: врач продиктовал диагноз/статус зубов. Не когда: нужен только осмотр карты без изменений. Пример: {\"targetTeeth\":[36,37],\"state\":\"caries\",\"surfaces\":[\"O\",\"M\"]}.",
+			"Что: статус зубов (FDI 11–48/51–85). Когда: диктовка. Не когда: осмотр. Пример: {\"targetTeeth\":[36],\"state\":\"caries\"}.",
 			{
 				type: "object",
 				properties: {
 					patientId: { type: "string" },
-					targetTeeth: {
-						type: "array",
-						items: { anyOf: [{ type: "number" }, { type: "string" }] },
-					},
+					targetTeeth: { type: "array", items: { anyOf: [{ type: "number" }, { type: "string" }] } },
+					toothNumber: { type: "number" },
+					toothLabel: { anyOf: [{ type: "number" }, { type: "string" }] },
 					notation: { type: "string", enum: ["fdi", "universal", "palmer"] },
 					state: {
 						type: "string",
-						enum: [
-							"healthy",
-							"caries",
-							"pulpitis",
-							"periodontitis",
-							"filling",
-							"crown",
-							"implant",
-							"extracted",
-							"missing",
-							"root",
-							"mobility",
-						],
+						enum: ["healthy", "caries", "pulpitis", "periodontitis", "filling", "crown", "implant", "extracted", "missing", "root", "mobility"],
 					},
-					surfaces: {
-						type: "array",
-						items: { type: "string", enum: ["M", "O", "D", "V", "B", "L", "I"] },
-					},
+					surfaces: { type: "array", items: { type: "string", enum: ["M", "O", "D", "V", "B", "L", "I"] } },
 					notes: { type: "string" },
 					confirmed: { type: "boolean" },
 				},
-				required: ["targetTeeth", "state"],
+				required: ["state"],
+				additionalProperties: false,
+			},
+		),
+		record_treatment: freezeToolDefinition(
+			"record_treatment",
+			"Что: запись процедуры. Когда: выполнена. Не когда: черновик. Пример: {\"patientId\":\"<id>\",\"title\":\"Пломба 36\",\"priceRub\":4500}.",
+			{
+				type: "object",
+				properties: {
+					patientId: { type: "string" },
+					visitId: { type: "string" },
+					title: { type: "string" },
+					toothCode: { type: "string" },
+					priceRub: { type: "number" },
+					quantity: { type: "number" },
+					notes: { type: "string" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["patientId", "title"],
 				additionalProperties: false,
 			},
 		),
 		generate_clinical_protocol_entry: freezeToolDefinition(
 			"generate_clinical_protocol_entry",
-			"Что: черновик дневника приёма (жалобы, осмотр, МКБ-10, лечение). Когда: врач просит оформить запись визита. Не когда: нужно сохранить/подписать дневник в БД (через crm_discover emk). Пример: {\"toothNumber\":36,\"diagnosisMkb\":\"K02.1\"}.",
+			"Что: черновик дневника. Когда: текст визита. Не когда: запись в БД. Пример: {\"toothNumber\":36,\"diagnosisMkb\":\"K02.1\"}.",
 			{
 				type: "object",
 				properties: {
 					toothNumber: { type: "number" },
 					diagnosisMkb: { type: "string" },
 					complaints: { type: "string" },
-					anesthesiaTechnique: {
-						type: "string",
-						enum: ["infiltration", "conduction", "application", "intraligamentary"],
-					},
+					anesthesiaTechnique: { type: "string", enum: ["infiltration", "conduction", "application", "intraligamentary"] },
 					fillingMaterial: { type: "string" },
 					useCofferdam: { type: "boolean" },
 				},
@@ -242,11 +232,11 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 		),
 		get_schedule_overview: freezeToolDefinition(
 			"get_schedule_overview",
-			"Что: обзор расписания на дату в поясе клиники. Когда: спросили про записи на сегодня/неделю. Не когда: нужно записать или перенести (crm_discover schedule). Пример: {\"date\":\"2026-12-25\",\"daysAhead\":1}.",
+			"Что: расписание на дату. Когда: список визитов. Не когда: свободные окна. Пример: {\"date\":\"2026-12-25\"}.",
 			{
 				type: "object",
 				properties: {
-					date: { type: "string", description: "ГГГГ-ММ-ДД" },
+					date: { type: "string" },
 					daysAhead: { type: "number" },
 					doctorId: { type: "string" },
 					patientId: { type: "string" },
@@ -255,63 +245,235 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 				additionalProperties: false,
 			},
 		),
+		get_available_slots: freezeToolDefinition(
+			"get_available_slots",
+			"Что: свободные окна. Когда: подбор времени. Не когда: занятые визиты. Пример: {\"date\":\"2026-12-25\",\"durationMinutes\":60}.",
+			{
+				type: "object",
+				properties: {
+					date: { type: "string" },
+					doctorId: { type: "string" },
+					durationMinutes: { type: "number" },
+				},
+				additionalProperties: false,
+			},
+		),
+		create_appointment: freezeToolDefinition(
+			"create_appointment",
+			"Что: новая запись. Когда: слот известен. Не когда: перенос. Пример: {\"startTime\":\"2026-12-25T10:00:00+03:00\"}.",
+			{
+				type: "object",
+				properties: {
+					patientId: { type: "string" },
+					doctorId: { type: "string" },
+					startTime: { type: "string" },
+					durationMinutes: { type: "number" },
+					chairId: { type: "string" },
+					serviceTitle: { type: "string" },
+					notes: { type: "string" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["startTime"],
+				additionalProperties: false,
+			},
+		),
+		update_appointment_status_or_reschedule: freezeToolDefinition(
+			"update_appointment_status_or_reschedule",
+			"Что: перенос/статус записи. Когда: изменение визита. Не когда: новая запись. Пример: {\"appointmentId\":\"<id>\",\"status\":\"arrived\"}.",
+			{
+				type: "object",
+				properties: {
+					appointmentId: { type: "string" },
+					status: { type: "string", enum: ["planned", "confirmed", "arrived", "in_treatment", "completed", "cancelled", "no_show"] },
+					newStartTime: { type: "string" },
+					durationMinutes: { type: "number" },
+					comment: { type: "string" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["appointmentId"],
+				additionalProperties: false,
+			},
+		),
 		search_clinic_services_and_prices: freezeToolDefinition(
 			"search_clinic_services_and_prices",
-			"Что: поиск услуг и цен в прейскуранте (в копейках). Когда: нужен код или актуальная цена до сметы. Не когда: нужно изменить цену (settings_ops). Пример: {\"codeOrName\":\"удаление\",\"category\":\"surgery\"}.",
+			"Что: услуги и цены. Когда: до сметы. Не когда: правка прайса. Пример: {\"codeOrName\":\"гигиена\"}.",
 			{
 				type: "object",
 				properties: {
 					codeOrName: { type: "string" },
-					category: {
-						type: "string",
-						enum: ["therapy", "surgery", "orthopedics", "orthodontics", "hygiene", "all"],
-					},
+					category: { type: "string", enum: ["therapy", "surgery", "orthopedics", "orthodontics", "hygiene", "all"] },
 				},
 				required: ["codeOrName"],
 				additionalProperties: false,
 			},
 		),
+		get_patient_billing_and_debts: freezeToolDefinition(
+			"get_patient_billing_and_debts",
+			"Что: счета и долг. Когда: проверка баланса. Не когда: оплата. Пример: {\"patientId\":\"<id>\"}.",
+			{
+				type: "object",
+				properties: {
+					patientId: { type: "string" },
+				},
+				additionalProperties: false,
+			},
+		),
+		create_invoice_draft: freezeToolDefinition(
+			"create_invoice_draft",
+			"Что: черновик счёта (копейки). Когда: расчёт суммы. Не когда: приём денег. Пример: {\"items\":[{\"title\":\"Осмотр\",\"priceKopecks\":150000}]}.",
+			{
+				type: "object",
+				properties: {
+					patientId: { type: "string" },
+					visitId: { type: "string" },
+					items: {
+						type: "array",
+						items: {
+							type: "object",
+							properties: {
+								title: { type: "string" },
+								priceKopecks: { type: "number" },
+								priceRub: { type: "number" },
+								quantity: { type: "number" },
+								serviceCode: { type: "string" },
+								toothCode: { type: "string" },
+							},
+							required: ["title"],
+							additionalProperties: false,
+						},
+					},
+					discountKopecks: { type: "number" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["items"],
+				additionalProperties: false,
+			},
+		),
+		manage_treatment_plans: freezeToolDefinition(
+			"manage_treatment_plans",
+			"Что: планы и этапы. Когда: сборка/правка плана. Не когда: разовый визит. Пример: {\"action\":\"list_plans\"}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["list_plans", "get_plan", "create_plan", "add_stage", "add_item", "update_plan_status", "list_bundles", "apply_bundle", "link_plan_invoice"] },
+					patientId: { type: "string" },
+					planId: { type: "string" },
+					name: { type: "string" },
+					status: { type: "string", enum: ["Draft", "Active", "Approved", "Completed", "Rejected"] },
+					stageName: { type: "string" },
+					toothNumber: { type: "number" },
+					unitPriceKopecks: { type: "number" },
+					bundleId: { type: "string" },
+					invoiceId: { type: "string" },
+					query: { type: "string" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["action"],
+				additionalProperties: false,
+			},
+		),
+		manage_billing_and_cashbox: freezeToolDefinition(
+			"manage_billing_and_cashbox",
+			"Что: кассы, смены, оплаты, возвраты. Когда: касса. Не когда: просто долг. Пример: {\"action\":\"list_shifts\"}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["list_cashboxes", "list_shifts", "list_operations", "open_shift", "close_shift", "record_payment", "refund_payment", "list_expenses", "record_expense", "list_installments", "get_family_wallet"] },
+					patientId: { type: "string" },
+					invoiceId: { type: "string" },
+					paymentId: { type: "string" },
+					amountKopecks: { type: "number" },
+					method: { type: "string" },
+					reasonText: { type: "string" },
+					note: { type: "string" },
+					limit: { type: "number" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["action"],
+				additionalProperties: false,
+			},
+		),
+		manage_communications: freezeToolDefinition(
+			"manage_communications",
+			"Что: связь, шаблоны, снимки. Когда: история/входящие КТ. Не когда: поиск ФИО. Пример: {\"action\":\"list_unmatched_imaging\"}.",
+			{
+				type: "object",
+				properties: {
+					action: { type: "string", enum: ["get_patient_history", "list_templates", "upsert_template", "queue_message", "create_campaign", "list_outbox_status", "list_patient_imaging", "list_unmatched_imaging", "bind_unmatched_imaging"] },
+					patientId: { type: "string" },
+					studyId: { type: "string" },
+					channel: { type: "string" },
+					title: { type: "string" },
+					body: { type: "string" },
+					limit: { type: "number" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["action"],
+				additionalProperties: false,
+			},
+		),
+		get_clinic_operations_snapshot: freezeToolDefinition(
+			"get_clinic_operations_snapshot",
+			"Что: срез ЗТЛ, склада, задач. Когда: сводка дня. Не когда: карта пациента. Пример: {\"sections\":[\"lab_orders\"]}.",
+			{
+				type: "object",
+				properties: {
+					sections: { type: "array", items: { type: "string", enum: ["lab_orders", "low_stock", "tasks", "alerts"] } },
+					limitPerSection: { type: "number" },
+				},
+				additionalProperties: false,
+			},
+		),
+		create_clinic_follow_up_task: freezeToolDefinition(
+			"create_clinic_follow_up_task",
+			"Что: задача обзвона. Когда: напомнить после приёма. Не когда: запись слота. Пример: {\"title\":\"Контроль 36\",\"body\":\"Позвонить\"}.",
+			{
+				type: "object",
+				properties: {
+					patientId: { type: "string" },
+					title: { type: "string" },
+					body: { type: "string" },
+					channel: { type: "string", enum: ["phone", "sms", "whatsapp", "telegram", "email", "in_person", "vk", "max"] },
+					priority: { type: "string", enum: ["low", "normal", "high", "urgent"] },
+					dueAt: { type: "string" },
+					assignedRole: { type: "string" },
+					confirmed: { type: "boolean" },
+				},
+				required: ["title", "body"],
+				additionalProperties: false,
+			},
+		),
+		print_document: freezeToolDefinition(
+			"print_document",
+			"Что: печать/экспорт бланка. Когда: карта/ИДС/акт. Не когда: черновик. Пример: {\"documentType\":\"emr_card\",\"patientId\":\"<id>\"}.",
+			{
+				type: "object",
+				properties: {
+					documentType: { type: "string", enum: ["emr_card", "dental_medical_card", "clinical_record_entry", "informed_consent", "treatment_act", "invoice_receipt", "prescription", "warranty_memo"] },
+					patientId: { type: "string" },
+					visitId: { type: "string" },
+					format: { type: "string", enum: ["pdf", "system_printer", "raw_esc_pos"] },
+					printerName: { type: "string" },
+				},
+				required: ["documentType", "patientId"],
+				additionalProperties: false,
+			},
+		),
 		navigate_crm_ui: freezeToolDefinition(
 			"navigate_crm_ui",
-			"Что: переход по разделам и окнам CRM без перезагрузки. Когда: врач просит открыть карту, кассу, КЛКТ, расписание. Не когда: нужно изменить данные в БД. Пример: {\"targetView\":\"finance\",\"openSurface\":\"cashbox\"}.",
+			"Что: переход по CRM. Когда: открыть раздел. Не когда: правка БД. Пример: {\"targetView\":\"finance\",\"openSurface\":\"cashbox\"}.",
 			{
 				type: "object",
 				properties: {
 					targetView: {
 						type: "string",
-						enum: [
-							"shift",
-							"schedule",
-							"patients",
-							"pipeline",
-							"imaging",
-							"visit",
-							"documents",
-							"finance",
-							"analytics",
-							"communications",
-							"inventory",
-							"lab",
-							"scanner",
-							"leads",
-							"settings",
-							"marketing",
-						],
+						enum: ["shift", "schedule", "patients", "pipeline", "imaging", "visit", "documents", "finance", "analytics", "communications", "inventory", "lab", "scanner", "leads", "settings", "marketing"],
 					},
 					patientId: { type: "string" },
 					patientQuery: { type: "string" },
 					toothNumber: { type: "number" },
 					subTab: { type: "string" },
-					openSurface: {
-						type: "string",
-						enum: [
-							"patient_card",
-							"cashbox",
-							"cbct_viewer",
-							"voice_stenographer",
-							"new_appointment",
-						],
-					},
+					openSurface: { type: "string", enum: ["patient_card", "cashbox", "cbct_viewer", "voice_stenographer", "new_appointment"] },
 					scheduleDate: { type: "string" },
 					refreshQueries: { type: "array", items: { type: "string" } },
 				},
@@ -320,7 +482,7 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 		),
 		manage_task_plan: freezeToolDefinition(
 			"manage_task_plan",
-			"Что: короткий план шагов. Когда: задача требует 3+ разнородных вызовов. Не когда: хватает 1–2 простых действий. Пример: {\"action\":\"create\",\"goal\":\"Подготовить визит\",\"items\":[{\"id\":\"1\",\"title\":\"Найти карту\"}]}.",
+			"Что: план шагов. Когда: 3+ шага. Не когда: 1–2 действия. Пример: {\"action\":\"create\",\"goal\":\"Визит\",\"items\":[{\"id\":\"1\",\"title\":\"Карта\"}]}.",
 			{
 				type: "object",
 				properties: {
@@ -349,26 +511,52 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 		),
 		read_skill: freezeToolDefinition(
 			"read_skill",
-			"Что: загрузка узкого руководства по слагу. Когда: нужен протокол снимков, эндо, хирургии, права или зарплаты. Не когда: ответ очевиден из вопроса. Пример: {\"slug\":\"radiology_vision\"}.",
+			"Что: протокол по слагу. Когда: узкая тема. Не когда: очевидно. Пример: {\"slug\":\"radiology_vision\"}.",
+			{
+				type: "object",
+				properties: { slug: { type: "string" } },
+				required: ["slug"],
+				additionalProperties: false,
+			},
+		),
+		crm_discover: freezeToolDefinition(
+			"crm_discover",
+			"Что: поиск в 18 доменах. Когда: нет прямого тула. Не когда: есть прямой. Пример: {\"query\":\"наряд ЗТЛ\"}.",
 			{
 				type: "object",
 				properties: {
-					slug: { type: "string", description: "Слаг из списка навыков" },
+					query: { type: "string" },
+					domain: { type: "string", enum: [...DOMAIN_ENUM] },
+					riskLevel: { type: "string", enum: ["read", "write", "hard_lock"] },
+					limit: { type: "number" },
 				},
-				required: ["slug"],
+				required: ["query"],
+				additionalProperties: false,
+			},
+		),
+		crm_call: freezeToolDefinition(
+			"crm_call",
+			"Что: вызов операции. Когда: найдена в crm_discover. Не когда: угадана. Пример: {\"domain\":\"sanpin\",\"action\":\"list_sterilization_logs\",\"args\":{}}.",
+			{
+				type: "object",
+				properties: {
+					domain: { type: "string", enum: [...DOMAIN_ENUM] },
+					action: { type: "string" },
+					args: { type: "object" },
+					confirmed: { type: "boolean" },
+					idempotencyKey: { type: "string" },
+				},
+				required: ["domain", "action", "args"],
 				additionalProperties: false,
 			},
 		),
 		mcp_gateway: freezeToolDefinition(
 			"mcp_gateway",
-			"Что: шлюз к внешним инструментам и ресурсам. Когда: задача требует подключённого внешнего сервера. Не когда: действие есть в CRM. Пример: {\"action\":\"catalog\"}.",
+			"Что: шлюз внешних серверов. Когда: внешний модуль. Не когда: есть в CRM. Пример: {\"action\":\"catalog\"}.",
 			{
 				type: "object",
 				properties: {
-					action: {
-						type: "string",
-						enum: ["catalog", "search", "inspect", "call", "read_resource", "get_prompt"],
-					},
+					action: { type: "string", enum: ["catalog", "search", "inspect", "call", "read_resource", "get_prompt"] },
 					serverSlug: { type: "string" },
 					toolName: { type: "string" },
 					query: { type: "string" },
@@ -380,48 +568,13 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 				additionalProperties: false,
 			},
 		),
-		desktop_ops: freezeToolDefinition(
-			"desktop_ops",
-			"Что: операции ПК Windows (файлы, команды, просмотрщики, локальное оборудование). Когда: нужно найти DICOM на диске или запустить программу. Не когда: достаточно данных CRM. Пример: {\"action\":\"fs_search\",\"query\":\"*.dcm\"}.",
-			{
-				type: "object",
-				properties: {
-					action: {
-						type: "string",
-						enum: [
-							"fs_search",
-							"fs_read",
-							"fs_write",
-							"fs_patch",
-							"shell",
-							"task",
-							"schedule",
-							"launch_app",
-							"capture_screen",
-							"clipboard",
-							"local_mcp_list",
-							"local_mcp_call",
-						],
-					},
-					path: { type: "string" },
-					query: { type: "string" },
-					args: { type: "object" },
-					confirmed: { type: "boolean" },
-				},
-				required: ["action"],
-				additionalProperties: false,
-			},
-		),
 		mobile_ops: freezeToolDefinition(
 			"mobile_ops",
-			"Что: функции Android (камера фотопротокола, голос, очередь, биометрия). Когда: съёмка у кресла или проверка офлайн-очереди. Не когда: нужны файлы или программы Windows. Пример: {\"action\":\"capture_photo\",\"patientId\":\"<id>\"}.",
+			"Что: функции Android (камера, голос, очередь, биометрия). Когда: мобильная съёмка/очередь. Не когда: файлы Windows. Пример: {\"action\":\"capture_photo\"}.",
 			{
 				type: "object",
 				properties: {
-					action: {
-						type: "string",
-						enum: ["capture_photo", "start_voice", "queue_status", "biometric_confirm"],
-					},
+					action: { type: "string", enum: ["capture_photo", "start_voice", "queue_status", "biometric_confirm"] },
 					patientId: { type: "string" },
 					args: { type: "object" },
 				},
@@ -429,30 +582,142 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 				additionalProperties: false,
 			},
 		),
+		search_workstation_files: freezeToolDefinition(
+			"search_workstation_files",
+			"Что: поиск файлов на ПК (DICOM, PDF). Когда: найти снимок на диске. Не когда: данные в БД. Пример: {\"query\":\"*.dcm\"}.",
+			{
+				type: "object",
+				properties: {
+					query: { type: "string" },
+					searchRoots: { type: "array", items: { type: "string" } },
+					extensions: { type: "array", items: { type: "string" } },
+					category: { type: "string" },
+					maxResults: { type: "number" },
+				},
+				required: ["query"],
+				additionalProperties: false,
+			},
+		),
+		read_clinical_file: freezeToolDefinition(
+			"read_clinical_file",
+			"Что: чтение файла на ПК. Когда: изучить выписку/лог/конфиг. Не когда: запись файла. Пример: {\"filePath\":\"C:\\\\Clinic\\\\note.txt\"}.",
+			{
+				type: "object",
+				properties: {
+					filePath: { type: "string" },
+					startLine: { type: "number" },
+					endLine: { type: "number" },
+					maxBytes: { type: "number" },
+				},
+				required: ["filePath"],
+				additionalProperties: false,
+			},
+		),
+		write_clinical_file: freezeToolDefinition(
+			"write_clinical_file",
+			"Что: запись файла на ПК. Когда: сохранить отчёт/памятку. Не когда: точечная правка строк. Пример: {\"targetFile\":\"C:\\\\Clinic\\\\out.txt\",\"content\":\"Текст\"}.",
+			{
+				type: "object",
+				properties: {
+					targetFile: { type: "string" },
+					content: { type: "string" },
+					overwrite: { type: "boolean" },
+					append: { type: "boolean" },
+					createDirectories: { type: "boolean" },
+				},
+				required: ["targetFile", "content"],
+				additionalProperties: false,
+			},
+		),
+		replace_file_content: freezeToolDefinition(
+			"replace_file_content",
+			"Что: замена фрагмента файла на ПК. Когда: точечная правка. Не когда: новый файл. Пример: {\"targetFile\":\"a.txt\",\"targetContent\":\"v1\",\"replacementContent\":\"v2\"}.",
+			{
+				type: "object",
+				properties: {
+					targetFile: { type: "string" },
+					targetContent: { type: "string" },
+					replacementContent: { type: "string" },
+					startLine: { type: "number" },
+					endLine: { type: "number" },
+					allowMultiple: { type: "boolean" },
+				},
+				required: ["targetFile", "targetContent", "replacementContent"],
+				additionalProperties: false,
+			},
+		),
+		run_workstation_command: freezeToolDefinition(
+			"run_workstation_command",
+			"Что: команда диагностики Windows. Когда: проверка службы/порта/сети. Не когда: обычные операции CRM. Пример: {\"commandLine\":\"ipconfig\"}.",
+			{
+				type: "object",
+				properties: {
+					commandLine: { type: "string" },
+					diagnosticTarget: { type: "string" },
+					targetHostOrPort: { type: "string" },
+					cwd: { type: "string" },
+					waitMsBeforeAsync: { type: "number" },
+					isDaemon: { type: "boolean" },
+				},
+				additionalProperties: false,
+			},
+		),
+		launch_workstation_app: freezeToolDefinition(
+			"launch_workstation_app",
+			"Что: запуск программы на ПК. Когда: открыть просмотрщик снимков. Не когда: раздел CRM. Пример: {\"appType\":\"dicom_viewer\"}.",
+			{
+				type: "object",
+				properties: {
+					appType: { type: "string" },
+					customExecutablePath: { type: "string" },
+					targetPatientFolder: { type: "string" },
+					patientId: { type: "string" },
+					commandLineArgs: { type: "array", items: { type: "string" } },
+				},
+				required: ["appType"],
+				additionalProperties: false,
+			},
+		),
+		capture_workstation_screen: freezeToolDefinition(
+			"capture_workstation_screen",
+			"Что: скриншот экрана Windows. Когда: диагностика окна/датчика. Не когда: чтение БД. Пример: {\"diagnosticReason\":\"Проверка окна визиографа\"}.",
+			{
+				type: "object",
+				properties: {
+					diagnosticReason: { type: "string" },
+					targetScreenIndex: { type: "number" },
+					saveToPatientDropzone: { type: "boolean" },
+					patientId: { type: "string" },
+				},
+				required: ["diagnosticReason"],
+				additionalProperties: false,
+			},
+		),
+		call_local_mcp_tool: freezeToolDefinition(
+			"call_local_mcp_tool",
+			"Что: вызов локального оборудования. Когда: сканер/датчик подключён на ПК. Не когда: облачный шлюз. Пример: {\"serverName\":\"scanner\",\"toolName\":\"status\",\"arguments\":{}}.",
+			{
+				type: "object",
+				properties: {
+					serverName: { type: "string" },
+					toolName: { type: "string" },
+					arguments: { type: "object" },
+				},
+				required: ["serverName", "toolName"],
+				additionalProperties: false,
+			},
+		),
 	});
 
-const WEB_CORE_NAMES: readonly FrozenCoreToolName[] = [
-	"crm_discover",
-	"crm_call",
-	"patient_search",
-	"get_patient_emr_and_odontogram",
-	"update_tooth_status",
-	"generate_clinical_protocol_entry",
-	"get_schedule_overview",
-	"search_clinic_services_and_prices",
-	"navigate_crm_ui",
-	"manage_task_plan",
-	"read_skill",
-	"mcp_gateway",
-];
+const WEB_CORE_NAMES: readonly FrozenCoreToolName[] = [...FROZEN_CORE_WEB_NAMES];
 
 const DESKTOP_CORE_NAMES: readonly FrozenCoreToolName[] = [
-	...WEB_CORE_NAMES,
-	"desktop_ops",
+	...FROZEN_CORE_WEB_NAMES,
+	...FROZEN_CORE_DESKTOP_EXTRA_NAMES,
 ];
 
 const ANDROID_CORE_NAMES: readonly FrozenCoreToolName[] = [
-	...WEB_CORE_NAMES,
+	...FROZEN_CORE_WEB_NAMES,
 	"mobile_ops",
 ];
 
@@ -465,7 +730,7 @@ const FROZEN_LIST_BY_MODE: Readonly<Record<AgentRuntimeMode, readonly OpenAITool
 
 /**
  * Возвращает неизменяемый список определений Frozen Core для заданного профиля среды:
- * web_browser = 12, desktop_native = 13, android_capacitor = 13.
+ * web_browser = 24, android_capacitor = 25, desktop_native = 32.
  */
 export function getFrozenCoreTools(
 	runtimeMode: AgentRuntimeMode = "web_browser",
@@ -498,20 +763,27 @@ export function estimateTokensBpe(text: string): number {
 export function findForbiddenStrictSchemaKeywords(
 	value: unknown,
 	currentPath = "$",
+	inPropertiesMap = false,
 ): string[] {
 	const violations: string[] = [];
 	if (Array.isArray(value)) {
 		value.forEach((item, index) => {
-			violations.push(...findForbiddenStrictSchemaKeywords(item, `${currentPath}[${index}]`));
+			violations.push(...findForbiddenStrictSchemaKeywords(item, `${currentPath}[${index}]`, false));
 		});
 		return violations;
 	}
 	if (isPlainRecord(value)) {
 		for (const [key, nested] of Object.entries(value)) {
-			if (FORBIDDEN_STRICT_SCHEMA_KEYWORDS.includes(key)) {
+			if (!inPropertiesMap && FORBIDDEN_STRICT_SCHEMA_KEYWORDS.includes(key)) {
 				violations.push(`${currentPath}.${key}`);
 			}
-			violations.push(...findForbiddenStrictSchemaKeywords(nested, `${currentPath}.${key}`));
+			violations.push(
+				...findForbiddenStrictSchemaKeywords(
+					nested,
+					`${currentPath}.${key}`,
+					!inPropertiesMap && key === "properties",
+				),
+			);
 		}
 	}
 	return violations;

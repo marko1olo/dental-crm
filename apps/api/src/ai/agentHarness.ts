@@ -42,5 +42,8 @@ export {
 } from "./harness/toolDispatcher.js";
 
 export {
+	type DeterministicReportReason,
+	type RecordedToolCallEntry,
+	buildDeterministicActionReport,
 	runAgentHarness,
 } from "./harness/sessionLifecycle.js";

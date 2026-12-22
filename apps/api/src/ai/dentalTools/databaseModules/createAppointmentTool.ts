@@ -3,10 +3,24 @@
  * Мандаты: 8b (<= 120 строк), 8e (2-фазный Guard), 8n (соло-врач: нет обязательных ассистентов).
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { z } from "zod";
 import { createAppointmentInDb } from "../../../db/appointmentsQuery.js";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
+
+function formatInClinicTz(date: Date, timeZone: string): string {
+	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone,
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false,
+	}).format(date);
+}
 
 export const createAppointmentSchema = z.object({
 	patientId: z.string().optional().describe("ID пациента (если опущен, берется из контекста открытой карты)"),
@@ -54,6 +68,9 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {
+		const fallbackTz = resolveValidIanaTimeZone(
+			context.clinicTimezone ?? context.uiContext?.clinicTimezone,
+		);
 		return {
 			success: false,
 			appointmentId: "",
@@ -63,12 +80,15 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 			endTime: end.toISOString(),
 			durationMinutes: duration,
 			status: "confirmation_required",
-			message: `Требуется подтверждение записи пациента на ${start.toLocaleString("ru-RU")}.`,
+			message: `Требуется подтверждение записи пациента на ${formatInClinicTz(start, fallbackTz)} (${fallbackTz}).`,
 		};
 	}
 
-	const created = await withToolTenantDb(context, async (tx) =>
-		createAppointmentInDb(
+	const { created, tz } = await withToolTenantDb(context, async (tx) => {
+		const resolvedTz = resolveValidIanaTimeZone(
+			context.clinicTimezone ?? (await clinicTimeZone(orgId, tx)),
+		);
+		const row = await createAppointmentInDb(
 			orgId,
 			{
 				patientId,
@@ -81,8 +101,9 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 				comment: args.notes ?? null,
 			},
 			tx,
-		),
-	);
+		);
+		return { created: row, tz: resolvedTz };
+	});
 
 	return {
 		success: true,
@@ -93,7 +114,7 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 		endTime: end.toISOString(),
 		durationMinutes: duration,
 		status: "planned",
-		message: `Запись успешно добавлена в расписание клиники на ${start.toLocaleString("ru-RU")}.`,
+		message: `Запись добавлена в расписание клиники на ${formatInClinicTz(start, tz)} (${tz}).`,
 	};
 }
 

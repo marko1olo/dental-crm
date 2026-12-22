@@ -51,7 +51,7 @@ export async function requestAgentSseStream(
   params: StreamAgentChatParams
 ): Promise<CopilotExecutionResult | null> {
   const { promptText, activeTooth, patientId, visitId, headers, trustLevel, onThoughtChunk } = params;
-  const effectiveMaskPhi = params.maskPhiData ?? useCopilotStore.getState().settings.maskPhiData ?? true;
+  const effectiveMaskPhi = params.maskPhiData ?? useCopilotStore.getState().settings.maskPhiData ?? false;
 
   try {
     let accumulatedThought = "";

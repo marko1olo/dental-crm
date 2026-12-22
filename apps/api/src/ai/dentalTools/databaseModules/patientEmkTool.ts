@@ -149,6 +149,12 @@ export async function handleGetPatientEmr(args: GetPatientEmrInput, context: Den
 					createdAt: inv.createdAt,
 				}));
 
+			const allergiesFormatted = allergiesRows.map((a) => ({
+				allergenGroup: a.allergenGroup,
+				drugInnLatin: a.drugInnLatin,
+				severity: a.reactionSeverity,
+				manifestations: a.clinicalManifestations,
+			}));
 			const weightNum = targetPatient.weightKg ? Number.parseFloat(targetPatient.weightKg) : null;
 			return {
 				found: true,
@@ -160,7 +166,7 @@ export async function handleGetPatientEmr(args: GetPatientEmrInput, context: Den
 					weightKg: Number.isNaN(weightNum) ? null : weightNum,
 					notes: targetPatient.notes,
 				},
-				allergies: allergiesRows.map((a) => ({ allergenGroup: a.allergenGroup, drugInnLatin: a.drugInnLatin, severity: a.reactionSeverity, manifestations: a.clinicalManifestations })),
+				...(allergiesFormatted.length > 0 ? { allergies: allergiesFormatted } : {}),
 				toothStates: toothRows.map((t) => ({ toothNumber: t.toothNumber, state: t.state, surfaces: t.surfaces, notes: t.notes })),
 				recentVisits: visitRows.map((v) => ({ id: v.id, status: v.status, diagnosis: v.diagnosis, createdAt: v.createdAt })),
 				activeTreatmentPlans: planRows.map((p) => ({

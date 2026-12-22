@@ -311,20 +311,31 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		try {
 			const remote = await fetchRemoteSessions();
 			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
-			if (!remote || remote.length === 0) return;
+			if (!remote || !Array.isArray(remote)) return;
 			set((state) => {
 				const existingMap = new Map(state.threads.map((t) => [t.id, t]));
+				const remoteIds = new Set(remote.map((r) => r.id));
 				const pinnedSet = new Set(state.settings.pinnedThreadIds ?? []);
-				const merged: CopilotThread[] = [...remote];
-				for (const r of merged) {
+				const merged: CopilotThread[] = remote.map((r) => {
 					const local = existingMap.get(r.id);
-					if (pinnedSet.has(r.id) || local?.pinned) r.pinned = true;
-				}
+					return pinnedSet.has(r.id) || local?.pinned ? { ...r, pinned: true } : r;
+				});
+				const nowMs = Date.now();
 				for (const local of state.threads) {
-					if (!merged.some((m) => m.id === local.id)) merged.push(local);
+					if (remoteIds.has(local.id)) continue;
+					// Keep only non-UUID local drafts or brand-new optimistic sessions (< 30s old)
+					const createdMs = Date.parse(local.createdAt ?? "");
+					const isFreshOptimistic = Number.isFinite(createdMs) && nowMs - createdMs < 30_000;
+					if (!isSessionUuid(local.id) || isFreshOptimistic) {
+						merged.push(local);
+					}
 				}
+				const nextActiveId =
+					state.activeThreadId && merged.some((t) => t.id === state.activeThreadId)
+						? state.activeThreadId
+						: (merged[0]?.id || "");
 				safeLocalStorageSetJson("dente_copilot_threads", merged);
-				return { threads: merged, activeThreadId: state.activeThreadId || (merged[0]?.id || "") };
+				return { threads: merged, activeThreadId: nextActiveId };
 			});
 		} catch (err) {
 			logger.warn("[copilotStore] Offline fallback for remote sessions:", err);
@@ -363,13 +374,14 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 
 	loadThreadMessages: async (threadId: string): Promise<CopilotMessage[]> => {
 		const cached = get().threadMessages[threadId];
-		if (cached && cached.length > 0) return cached;
-		if (isDemoShowcaseMode() || !isSessionUuid(threadId) || !hasClinicalAuthToken()) return [];
+		if (isDemoShowcaseMode() || !isSessionUuid(threadId) || !hasClinicalAuthToken()) {
+			return cached || [];
+		}
 		const reqEpoch = copilotAuthEpoch;
 		try {
 			const remoteMsgs = await fetchRemoteMessages(threadId);
-			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return [];
-			if (remoteMsgs && remoteMsgs.length > 0) {
+			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return cached || [];
+			if (Array.isArray(remoteMsgs) && remoteMsgs.length > 0) {
 				const parsed: CopilotMessage[] = (remoteMsgs as unknown[]).map((raw: unknown, idx: number): CopilotMessage => {
 					const m = (typeof raw === "object" && raw !== null ? raw : {}) as {
 						id?: string;
@@ -395,6 +407,14 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 					return { threadMessages: next };
 				});
 				return parsed;
+			}
+			if (Array.isArray(remoteMsgs) && remoteMsgs.length === 0) {
+				set((state) => {
+					const next = { ...state.threadMessages, [threadId]: [] };
+					safeLocalStorageSetJson("dente_copilot_thread_messages", next);
+					return { threadMessages: next };
+				});
+				return [];
 			}
 		} catch (err) {
 			logger.warn("[copilotStore] Offline fallback for thread messages:", err);
@@ -431,7 +451,13 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		const diff = get().activeDiff;
 		if (!diff) return false;
 		if (diff.applied) return true;
-		const runtime: "desktop_native" | "web_browser" = get().settings.runtimeMode === "desktop_native" ? "desktop_native" : "web_browser";
+		const rawMode = get().settings.runtimeMode;
+		const runtime: "desktop_native" | "android_capacitor" | "web_browser" =
+			rawMode === "desktop_native"
+				? "desktop_native"
+				: rawMode === "android_capacitor"
+					? "android_capacitor"
+					: "web_browser";
 		const isReplace = Boolean(diff.beforeText && !diff.beforeText.startsWith("(") && diff.beforeText.trim().length > 0);
 		const toolName = isReplace ? "replace_file_content" : "write_clinical_file";
 		const args = isReplace

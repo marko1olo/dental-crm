@@ -18,6 +18,7 @@ import { isValidFdiToothNumber, type ToolDbClient, withToolTenantDb } from "./db
 export const updateToothStatusSchema = z.object({
 	patientId: z.string().optional().describe("ID пациента (если опущен, берется из контекста открытой карты)"),
 	toothNumber: z.number().min(1).max(85).optional().describe("Номер зуба (в каноническом FDI 11-48/51-85 либо в указанной notation, например Universal 1-32)"),
+	targetTeeth: z.array(z.union([z.number(), z.string()])).optional().describe("Пакетный список зубов для одновременного обновления (FDI 11-48/51-85 или в указанной notation)"),
 	toothLabel: z.union([z.number(), z.string()]).optional().describe("Строковая или числовая метка зуба (например Universal 'A'..'T', '#14', Palmer 'UL6')"),
 	notation: z.enum(["fdi", "universal", "palmer"]).optional().describe("Зубная нотация входного номера ('fdi' | 'universal' | 'palmer'). Перед записью в БД всегда конвертируется в канонический FDI."),
 	state: z
@@ -36,6 +37,7 @@ export type UpdateToothStatusInput = z.infer<typeof updateToothStatusSchema>;
 export interface UpdateToothStatusResult {
 	readonly success: boolean;
 	readonly toothNumber: number;
+	readonly updatedTeeth?: readonly number[] | undefined;
 	readonly previousState: string | null;
 	readonly newState: string;
 	readonly surfaces: readonly string[] | null;
@@ -52,32 +54,52 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 
 	const orgId = context.organizationId;
 	const effectiveNotation = args.notation ?? context.toothNotation ?? "fdi";
-	const rawToothToken = args.toothLabel ?? args.toothNumber;
-	const resolvedFdi =
-		rawToothToken !== undefined
-			? toCanonicalFdi(rawToothToken, effectiveNotation)
-			: null;
+	const rawTokens: Array<number | string> =
+		Array.isArray(args.targetTeeth) && args.targetTeeth.length > 0
+			? args.targetTeeth
+			: args.toothLabel !== undefined
+				? [args.toothLabel]
+				: args.toothNumber !== undefined
+					? [args.toothNumber]
+					: [];
 
-	if (resolvedFdi === null || !isValidFdiToothNumber(resolvedFdi)) {
+	if (rawTokens.length === 0) {
 		throw new Error(
-			`Недопустимый номер зуба ${String(rawToothToken ?? "")} (нотация: ${effectiveNotation}). Ожидается корректный зуб, конвертируемый в FDI 11-48 или 51-85.`,
+			`Не указан номер зуба (нотация: ${effectiveNotation}). Ожидается toothNumber, toothLabel или targetTeeth.`,
 		);
 	}
-	const tooth = resolvedFdi;
+
+	const uniqueTeeth: number[] = [];
+	for (const token of rawTokens) {
+		const resolvedFdi = toCanonicalFdi(token, effectiveNotation);
+		if (resolvedFdi === null || !isValidFdiToothNumber(resolvedFdi)) {
+			throw new Error(
+				`Недопустимый номер зуба ${String(token)} (нотация: ${effectiveNotation}). Ожидается корректный зуб, конвертируемый в FDI 11-48 или 51-85.`,
+			);
+		}
+		if (!uniqueTeeth.includes(resolvedFdi)) {
+			uniqueTeeth.push(resolvedFdi);
+		}
+	}
+	const tooth = uniqueTeeth[0] ?? 0;
 
 	const normalizedState = normalizeToothState(args.state);
 
 	// 2-Phase Confirmation Guard (Мандат 8e)
 	if (args.confirmed === false || (context.requireConfirmation && args.confirmed !== true)) {
+		const teethLabel = uniqueTeeth.join(", ");
 		return {
 			success: false,
 			toothNumber: tooth,
+			updatedTeeth: uniqueTeeth,
 			previousState: null,
 			newState: normalizedState,
 			surfaces: args.surfaces ?? null,
 			recordedAt: new Date(),
 			status: "confirmation_required",
-			message: `Требуется подтверждение врача для фиксации статуса зуба ${tooth} ('${normalizedState}').`,
+			message: uniqueTeeth.length > 1
+				? `Требуется подтверждение врача для фиксации статуса зубов ${teethLabel} ('${normalizedState}').`
+				: `Требуется подтверждение врача для фиксации статуса зуба ${tooth} ('${normalizedState}').`,
 		};
 	}
 
@@ -89,95 +111,96 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 		if (!patientId) {
 			throw new Error("MISSING_PATIENT_CONTEXT: Не указан пациент");
 		}
-
-		const existing = await tx
-			.select()
-			.from(toothStates)
-			.where(and(eq(toothStates.organizationId, orgId), eq(toothStates.patientId, patientId), eq(toothStates.toothNumber, tooth)))
-			.limit(1);
-
-		const [existingTooth] = existing;
-		previousState = existingTooth?.state ?? null;
-
 		const toStringArray = (val: unknown): string[] =>
 			Array.isArray(val) ? val.filter((item): item is string => typeof item === "string") : [];
-		const existingSurfaces = toStringArray(existingTooth?.surfaces);
 
-		let operationKind: "insert" | "update" = "update";
-		let beforeSnapshot: Record<string, unknown> | null = null;
-		let afterRow: typeof toothStates.$inferSelect | undefined;
+		for (const currentTooth of uniqueTeeth) {
+			const existing = await tx
+				.select()
+				.from(toothStates)
+				.where(and(eq(toothStates.organizationId, orgId), eq(toothStates.patientId, patientId), eq(toothStates.toothNumber, currentTooth)))
+				.limit(1);
 
-		if (existingTooth) {
-			beforeSnapshot = projectToothStateSnapshot(existingTooth);
-			// Анатомическая изоляция MODBL: если surfaces опущены, сохраняем существующие.
-			// При передаче новых — объединяем с существующими по стандарту MODBL (Мандат 27, 8ar/8as).
-			finalSurfaces = args.surfaces !== undefined
-				? Array.from(new Set([...existingSurfaces, ...args.surfaces]))
-				: existingTooth.surfaces !== null && existingTooth.surfaces !== undefined
-					? existingSurfaces
-					: null;
+			const [existingTooth] = existing;
+			const curPrevState = existingTooth?.state ?? null;
+			if (currentTooth === tooth) previousState = curPrevState;
+			const existingSurfaces = toStringArray(existingTooth?.surfaces);
 
-			const [updatedRow] = await tx
-				.update(toothStates)
-				.set({
-					state: normalizedState,
-					surfaces: finalSurfaces,
-					notes: args.notes !== undefined ? args.notes : existingTooth.notes,
-					updatedAt: now,
-				})
-				.where(eq(toothStates.id, existingTooth.id))
-				.returning();
-			afterRow = updatedRow;
-		} else {
-			operationKind = "insert";
-			finalSurfaces = args.surfaces !== undefined ? args.surfaces : null;
-			const [insertedRow] = await tx
-				.insert(toothStates)
-				.values({
-					organizationId: orgId,
-					patientId,
-					toothNumber: tooth,
-					state: normalizedState,
-					surfaces: finalSurfaces,
-					notes: args.notes ?? null,
-					createdAt: now,
-					updatedAt: now,
-				})
-				.returning();
-			afterRow = insertedRow;
-		}
+			let operationKind: "insert" | "update" = "update";
+			let beforeSnapshot: Record<string, unknown> | null = null;
+			let afterRow: typeof toothStates.$inferSelect | undefined;
+			let curFinalSurfaces: string[] | null;
 
-		// Аудит в историю зуба (ACID транзакция с toothStates)
-		await tx.insert(toothStateHistory).values({
-			organizationId: orgId,
-			patientId,
-			toothNumber: tooth,
-			previousState,
-			newState: normalizedState,
-			previousSurfaces: existingTooth?.surfaces ?? null,
-			newSurfaces: finalSurfaces,
-			changedByUserId: context.userId ?? null,
-			reason: args.notes ?? "Обновление через клинический ИИ-ассистент",
-			changedAt: now,
-		});
+			if (existingTooth) {
+				beforeSnapshot = projectToothStateSnapshot(existingTooth);
+				curFinalSurfaces = args.surfaces !== undefined
+					? Array.from(new Set([...existingSurfaces, ...args.surfaces]))
+					: existingTooth.surfaces !== null && existingTooth.surfaces !== undefined
+						? existingSurfaces
+						: null;
 
-		const effectiveDoctorId = context.doctorId || context.userId;
-		if (context.undoBatchId && effectiveDoctorId && afterRow && !context.db) {
-			await recordAiActionUndoEntry(tx, {
+				const [updatedRow] = await tx
+					.update(toothStates)
+					.set({
+						state: normalizedState,
+						surfaces: curFinalSurfaces,
+						notes: args.notes !== undefined ? args.notes : existingTooth.notes,
+						updatedAt: now,
+					})
+					.where(eq(toothStates.id, existingTooth.id))
+					.returning();
+				afterRow = updatedRow;
+			} else {
+				operationKind = "insert";
+				curFinalSurfaces = args.surfaces !== undefined ? args.surfaces : null;
+				const [insertedRow] = await tx
+					.insert(toothStates)
+					.values({
+						organizationId: orgId,
+						patientId,
+						toothNumber: currentTooth,
+						state: normalizedState,
+						surfaces: curFinalSurfaces,
+						notes: args.notes ?? null,
+						createdAt: now,
+						updatedAt: now,
+					})
+					.returning();
+				afterRow = insertedRow;
+			}
+			if (currentTooth === tooth) finalSurfaces = curFinalSurfaces;
+
+			await tx.insert(toothStateHistory).values({
 				organizationId: orgId,
-				undoBatchId: context.undoBatchId,
-				copilotSessionId: context.copilotSessionId ?? null,
-				visitId: context.activeVisitId ?? null,
 				patientId,
-				doctorId: effectiveDoctorId,
-				toolName: "update_tooth_status",
-				actionSummaryRu: `Зуб ${tooth}: статус «${normalizedState}»`,
-				entityType: "tooth_states",
-				entityId: afterRow.id,
-				operationKind,
-				beforeSnapshot,
-				afterSnapshot: projectToothStateSnapshot(afterRow),
+				toothNumber: currentTooth,
+				previousState: curPrevState,
+				newState: normalizedState,
+				previousSurfaces: existingTooth?.surfaces ?? null,
+				newSurfaces: curFinalSurfaces,
+				changedByUserId: context.userId ?? null,
+				reason: args.notes ?? "Обновление через клинический ИИ-ассистент",
+				changedAt: now,
 			});
+
+			const effectiveDoctorId = context.doctorId || context.userId;
+			if (context.undoBatchId && effectiveDoctorId && afterRow && !context.db) {
+				await recordAiActionUndoEntry(tx, {
+					organizationId: orgId,
+					undoBatchId: context.undoBatchId,
+					copilotSessionId: context.copilotSessionId ?? null,
+					visitId: context.activeVisitId ?? null,
+					patientId,
+					doctorId: effectiveDoctorId,
+					toolName: "update_tooth_status",
+					actionSummaryRu: `Зуб ${currentTooth}: статус «${normalizedState}»`,
+					entityType: "tooth_states",
+					entityId: afterRow.id,
+					operationKind,
+					beforeSnapshot,
+					afterSnapshot: projectToothStateSnapshot(afterRow),
+				});
+			}
 		}
 	}
 
@@ -186,12 +209,15 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 	return {
 		success: true,
 		toothNumber: tooth,
+		updatedTeeth: uniqueTeeth,
 		previousState,
 		newState: normalizedState,
 		surfaces: finalSurfaces,
 		recordedAt: now,
 		status: "executed",
-		message: `Статус зуба ${tooth} успешно зафиксирован: '${normalizedState}' в электронной одонтограмме.`,
+		message: uniqueTeeth.length > 1
+			? `Статус зубов ${uniqueTeeth.join(", ")} зафиксирован: «${normalizedState}» в одонтограмме.`
+			: `Статус зуба ${tooth} успешно зафиксирован: '${normalizedState}' в электронной одонтограмме.`,
 	};
 }
 

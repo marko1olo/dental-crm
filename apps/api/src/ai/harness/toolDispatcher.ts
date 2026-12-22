@@ -15,12 +15,15 @@ import { safeParseToolArguments } from "../agentRouterClient.js";
 const logger = createApiLogger("toolDispatcher");
 import {
 	type DentalToolContext,
+	dentalToolsRegistry,
 	executeDentalTool,
+	getDentalToolEntry,
 	getToolDescriptionRu,
 	isDestructiveDentalTool,
 	isHardLockedDentalTool,
 	normalizeToolName,
 } from "../dentalTools.js";
+import { validateAndFormatToolCall } from "./resilience/index.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
 
 function isTaskPlan(value: unknown): value is TaskPlan {
@@ -55,22 +58,15 @@ const DESKTOP_IO_TOOLS = new Set([
 
 /**
  * High-impact tools that ALWAYS require 2-phase explicit doctor confirmation,
- * overriding both `autonomous` trustLevel and local desktop execution flags (MINE-06).
+ * overriding `autonomous`, `granularPermissions`, and local desktop flags.
+ * Routine clinical writes (appointments, treatment records, invoice drafts, follow-up tasks,
+ * print documents) and granular workstation actions are handled by trustLevel / granularPermissions.
  */
 export const HARD_LOCK_TOOLS: ReadonlySet<string> = new Set([
 	"run_workstation_command",
-	"launch_workstation_app",
-	"write_clinical_file",
-	"replace_file_content",
 	"call_local_mcp_tool",
 	"configure_clinic_setup",
 	"import_clinic_data_file",
-	"create_invoice_draft",
-	"print_document",
-	"record_treatment",
-	"create_appointment",
-	"update_appointment_status_or_reschedule",
-	"create_clinic_follow_up_task",
 	"apply_clinic_settings_batch",
 	"rollback_clinic_settings_batch",
 	"manage_pricelist_ui_and_templates_tool",
@@ -85,6 +81,10 @@ export const HARD_LOCK_TOOLS: ReadonlySet<string> = new Set([
 	"call_mcp_tool",
 	"register_or_test_mcp_server",
 ]);
+
+const REGISTERED_TOOL_NAMES: readonly string[] = Object.freeze(
+	dentalToolsRegistry.map((entry) => entry.name),
+);
 
 /**
  * Action-level HARD_LOCK pairs (`domain.action`) for the 9 full-CRM multiplexers (08S P0 H-03).
@@ -151,18 +151,18 @@ export class ToolDispatcher {
 		currentPlan?: TaskPlan,
 	): Promise<ToolDispatchResult> {
 		const toolName = call.function.name;
-		const parsedArgs =
-			safeParseToolArguments<Record<string, unknown>>(call) || {};
+		const canonicalToolName = normalizeToolName(toolName);
+		const rawArgsInput = call.function.arguments;
+		const looseParsedArgs = safeParseToolArguments<Record<string, unknown>>(call) || {};
 
 		this.onEvent?.({
 			type: "tool_start",
 			tool: toolName,
-			args: parsedArgs,
+			args: looseParsedArgs,
 			callId: call.id,
 		});
 
-		// 1. Desktop I/O Guard for non-desktop runtimes (web_browser / android_capacitor): friendly clinical response
-		const canonicalToolName = normalizeToolName(toolName);
+		// 1. Desktop I/O Guard for non-desktop runtimes (web_browser / android_capacitor)
 		const isDesktopIoTool = DESKTOP_IO_TOOLS.has(canonicalToolName);
 		const effectiveRuntimeMode = this.effectiveToolContext.runtimeMode || "web_browser";
 		const isNonDesktopMode =
@@ -193,14 +193,40 @@ export class ToolDispatcher {
 
 			return {
 				toolName,
-				parsedArgs,
+				parsedArgs: looseParsedArgs,
 				result: desktopDeniedResult,
 				activePlan: currentPlan,
 				isConfirmationRequired: false,
 			};
 		}
 
-		// 2. Two-phase execution guard based on Trust Level & Fine-Grained Permissions
+		// 2. Strict JSON syntax & known tool validation before guards/execution
+		const syntaxCheck = validateAndFormatToolCall({
+			toolName: canonicalToolName,
+			rawArguments: rawArgsInput,
+			knownTools: REGISTERED_TOOL_NAMES,
+		});
+		if (!syntaxCheck.ok) {
+			this.consecutiveFailures++;
+			this.lastFailedToolName = toolName;
+			this.onEvent?.({
+				type: "tool_end",
+				tool: toolName,
+				result: syntaxCheck.rejection,
+				callId: call.id,
+			});
+			return {
+				toolName,
+				parsedArgs: {},
+				result: syntaxCheck.rejection,
+				activePlan: currentPlan,
+				isConfirmationRequired: false,
+			};
+		}
+		const rawExplicitConfirmedFalse = syntaxCheck.args.confirmed === false;
+		const parsedArgs: Record<string, unknown> = syntaxCheck.args;
+
+		// 3. Two-phase execution guard based on Trust Level & Fine-Grained Permissions
 		let isAutoApprovedByGranular = false;
 		if (this.granularPermissions) {
 			if (
@@ -223,6 +249,7 @@ export class ToolDispatcher {
 				this.granularPermissions.autoApproveClinicalMutations &&
 				[
 					"update_tooth_status",
+					"record_treatment",
 					"generate_clinical_protocol_entry",
 					"generate_clinical_protocol",
 				].includes(canonicalToolName)
@@ -265,6 +292,10 @@ export class ToolDispatcher {
 				rawToothState === "extracted" ||
 				rawToothState === "extraction" ||
 				rawToothState === "removed");
+		const isAppointmentCancel =
+			canonicalToolName === "update_appointment_status_or_reschedule" &&
+			typeof parsedArgs.status === "string" &&
+			parsedArgs.status.trim().toLowerCase() === "cancelled";
 		const isLazyDoctorDraftStep =
 			this.autoApplyDraftClinicalSteps &&
 			!this.requireConfirmationForDestructive &&
@@ -277,13 +308,17 @@ export class ToolDispatcher {
 				"generate_clinical_protocol",
 			].includes(canonicalToolName);
 		const needsConfirmation =
-			isHardLocked || isTaintLocked
+			isHardLocked || isTaintLocked || isToothExtractionOrRemoval
 				? true
-				: isCautious
-					? !isAutoApprovedByGranular
-					: isAutonomous || isAutoApprovedByGranular || isLazyDoctorDraftStep
-						? false
-						: this.requireConfirmationForDestructive || isDestructive;
+				: isAutoApprovedByGranular
+					? false
+					: isCautious
+						? true
+						: isAutonomous
+							? false
+							: isLazyDoctorDraftStep
+								? false
+								: isAppointmentCancel || this.requireConfirmationForDestructive || isDestructive;
 
 		if (needsConfirmation) {
 			const descRu = getToolDescriptionRu(toolName);
@@ -316,6 +351,42 @@ export class ToolDispatcher {
 				activePlan: currentPlan,
 				isConfirmationRequired: true,
 			};
+		}
+
+		// 4. Schema-level validation before hooks & execution
+		const toolEntry = getDentalToolEntry(canonicalToolName);
+		const schemaCheck = validateAndFormatToolCall({
+			toolName: canonicalToolName,
+			rawArguments: parsedArgs,
+			schema: toolEntry?.schema,
+		});
+		if (!schemaCheck.ok) {
+			this.consecutiveFailures++;
+			this.lastFailedToolName = toolName;
+			this.onEvent?.({
+				type: "tool_end",
+				tool: toolName,
+				result: schemaCheck.rejection,
+				callId: call.id,
+			});
+			return {
+				toolName,
+				parsedArgs,
+				result: schemaCheck.rejection,
+				activePlan: currentPlan,
+				isConfirmationRequired: false,
+			};
+		}
+		const executionArgs: Record<string, unknown> = { ...schemaCheck.args };
+		// When the dispatcher explicitly authorizes execution (autonomous / granular / allowed policy)
+		// and the model did not pass confirmed: false, override schema defaults like default(false).
+		if (
+			!rawExplicitConfirmedFalse &&
+			(isAutonomous || isAutoApprovedByGranular || !isDestructive) &&
+			"confirmed" in executionArgs &&
+			executionArgs.confirmed === false
+		) {
+			executionArgs.confirmed = true;
 		}
 
 		// 2. Pre-tool lifecycle hooks (MINE-09 depth guard <= 1)
@@ -365,12 +436,12 @@ export class ToolDispatcher {
 			}
 		}
 
-		// 3. Tool Execution
+		// 5. Tool Execution
 		let toolResult: unknown;
 		try {
 			toolResult = await executeDentalTool(
 				toolName,
-				parsedArgs,
+				executionArgs,
 				this.effectiveToolContext,
 			);
 		} catch (toolExecErr) {

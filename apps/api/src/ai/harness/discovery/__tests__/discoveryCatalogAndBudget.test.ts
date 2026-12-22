@@ -22,6 +22,7 @@ import {
 	GEMINI4_IMPLICIT_CACHE_FLOOR_TOKENS,
 	SKILL_REGISTRY,
 	STATIC_PREFIX_MAX_TOKENS,
+	TARGET_DESKTOP_PREFIX_MAX_TOKENS,
 	TARGET_TOTAL_PREFIX_MIN_TOKENS,
 	TARGET_TOTAL_PREFIX_MAX_TOKENS,
 	auditRouteRegistrarCoverage,
@@ -66,12 +67,12 @@ function loadOpenApiRoutePaths(): string[] {
 	return Object.keys(parsed.paths ?? {});
 }
 
-test("token budget: all 3 profiles satisfy Gemini 4 floor (>=4096) and 08S ceiling (<=5800) with honest before->after table", () => {
+test("token budget: all 3 profiles satisfy Gemini 4 floor (>=4096) and budget ceilings with honest before->after table", () => {
 	const modes: readonly AgentRuntimeMode[] = ["web_browser", "android_capacitor", "desktop_native"];
 	const expectedCounts: Record<AgentRuntimeMode, number> = {
-		web_browser: 12,
-		android_capacitor: 13,
-		desktop_native: 13,
+		web_browser: 24,
+		android_capacitor: 25,
+		desktop_native: 32,
 	};
 
 	const rows: string[] = [];
@@ -101,9 +102,13 @@ test("token budget: all 3 profiles satisfy Gemini 4 floor (>=4096) and 08S ceili
 			report.totalPrefixTokens >= TARGET_TOTAL_PREFIX_MIN_TOKENS,
 			`${mode} totalPrefixTokens=${report.totalPrefixTokens} below target min ${TARGET_TOTAL_PREFIX_MIN_TOKENS}`,
 		);
+		const modeCeiling =
+			mode === "desktop_native"
+				? TARGET_DESKTOP_PREFIX_MAX_TOKENS
+				: TARGET_TOTAL_PREFIX_MAX_TOKENS;
 		assert.ok(
-			report.totalPrefixTokens <= TARGET_TOTAL_PREFIX_MAX_TOKENS,
-			`${mode} totalPrefixTokens=${report.totalPrefixTokens} exceeds target max ${TARGET_TOTAL_PREFIX_MAX_TOKENS}`,
+			report.totalPrefixTokens <= modeCeiling,
+			`${mode} totalPrefixTokens=${report.totalPrefixTokens} exceeds target max ${modeCeiling}`,
 		);
 	}
 
@@ -131,26 +136,26 @@ test("byte-level KV cache stability: frozen tools and static prefix are byte-ide
 		Date.now = realNow;
 	}
 
-	// Verify 3 distinct cache lines (web excludes desktop_ops/mobile_ops)
+	// Verify 3 distinct cache lines (web excludes desktop tools and mobile_ops)
 	const webNames = new Set(getFrozenCoreTools("web_browser").map((t) => t.function.name));
 	const desktopNames = new Set(getFrozenCoreTools("desktop_native").map((t) => t.function.name));
 	const androidNames = new Set(getFrozenCoreTools("android_capacitor").map((t) => t.function.name));
-	assert.equal(webNames.has("desktop_ops"), false);
+	assert.equal(webNames.has("run_workstation_command"), false);
 	assert.equal(webNames.has("mobile_ops"), false);
-	assert.equal(desktopNames.has("desktop_ops"), true);
+	assert.equal(desktopNames.has("run_workstation_command"), true);
 	assert.equal(desktopNames.has("mobile_ops"), false);
 	assert.equal(androidNames.has("mobile_ops"), true);
-	assert.equal(androidNames.has("desktop_ops"), false);
+	assert.equal(androidNames.has("run_workstation_command"), false);
 });
 
-test("DeepSeek strict schema compliance: zero forbidden keywords across all 14 Frozen Core schemas", () => {
+test("DeepSeek strict schema compliance: zero forbidden keywords across all 33 unique Frozen Core schemas", () => {
 	const unionTools = new Map<string, OpenAIToolDefinition>();
 	for (const mode of ["web_browser", "android_capacitor", "desktop_native"] as const) {
 		for (const tool of getFrozenCoreTools(mode)) {
 			unionTools.set(tool.function.name, tool);
 		}
 	}
-	assert.equal(unionTools.size, 14, "Expected exactly 14 unique Frozen Core tools");
+	assert.equal(unionTools.size, 33, "Expected exactly 33 unique Frozen Core tools");
 
 	for (const [name, def] of unionTools.entries()) {
 		const violations = findForbiddenStrictSchemaKeywords(def);

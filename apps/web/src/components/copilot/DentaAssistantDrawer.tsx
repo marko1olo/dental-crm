@@ -43,6 +43,7 @@ import {
 } from "./studio/copilotStudioHelpers";
 import {
   type SseProcessState,
+  formatToolCallsBriefSummary,
   processCopilotSseEvent,
   executePrimaryProposalAction,
 } from "./studio/copilotStudioStreamHelpers";
@@ -337,19 +338,24 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       { trustLevel: settings.trustLevel, autoApply: settings.trustLevel === "autonomous" },
     );
     const apiRuntimeMode = resolveApiRuntimeMode(runtimeMode);
-    const historyWindow = messages
-      .filter((m) => m.text && m.text.trim().length > 0)
-      .slice(-10)
+    const activeServerSessionId = isSessionUuid(activeThreadId) ? activeThreadId : "";
+    const historyWindow = (activeServerSessionId ? messages.slice(-1) : messages.slice(-40))
+      .filter((m) => (m.text && m.text.trim().length > 0) || Boolean(m.toolName))
       .map((m) => ({
         role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
-        content: m.text,
+        content: m.text?.trim()
+          ? m.text
+          : `Выполнен инструмент: ${m.toolName ?? "действие"}`,
       }));
-    const outboundMessages = [...historyWindow, { role: "user" as const, content: query }];
+    const outboundMessages = activeServerSessionId
+      ? [{ role: "user" as const, content: query }]
+      : [...historyWindow, { role: "user" as const, content: query }];
 
     const sseState: SseProcessState = {
       accumulatedText: "",
       accumulatedThought: "",
-      resolvedServerSessionId: isSessionUuid(activeThreadId) ? activeThreadId : "",
+      toolCalls: [],
+      resolvedServerSessionId: activeServerSessionId,
     };
     const localProposal =
       interactionMode === "agent" && localPendingAction
@@ -395,7 +401,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         runtimeMode: apiRuntimeMode,
         interactionMode,
         trustLevel: settings.trustLevel,
-        maskPhiData: settings.maskPhiData ?? true,
+        maskPhiData: settings.maskPhiData ?? false,
         temperature: settings.temperature ?? 0.2,
         contextLimitTokens: settings.contextLimitTokens,
         showTypingAnimation: settings.showTypingAnimation,
@@ -455,16 +461,24 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       sseState.resolvedServerSessionId = syncedThreadId;
     }
     if (!sseState.accumulatedText.trim() || streamFailed) {
-      const isFallback = !isDemoShowcaseMode() && (streamFailed || !sseState.accumulatedText.trim());
+      const executedToolSummary =
+        sseState.toolCalls && sseState.toolCalls.length > 0
+          ? formatToolCallsBriefSummary(sseState.toolCalls)
+          : "";
+      const hasExecutedTools = executedToolSummary.length > 0;
+      const isFallback =
+        !isDemoShowcaseMode() &&
+        !hasExecutedTools &&
+        (streamFailed || !sseState.accumulatedText.trim());
       const fallbackMsg = isDemoShowcaseMode()
         ? "Готов к работе у кресла. Чем могу помочь?"
-        : "Локальный клинический словарь готов к приёму команд.";
+        : "Не удалось получить текстовый ответ от ассистента. Повторите попытку.";
       setAndTrackMessages((prev) =>
         prev.map((m) =>
           m.id === assistantMsgId
             ? {
                 ...m,
-                text: m.text.trim() || fallbackText || fallbackMsg,
+                text: m.text.trim() || executedToolSummary || fallbackText || fallbackMsg,
                 citation:
                   m.configDiffProposal || m.secretPrompt
                     ? undefined

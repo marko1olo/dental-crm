@@ -18,6 +18,12 @@ import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
 
+export interface CopilotStreamToolCallRecord {
+  readonly toolName: string;
+  readonly args?: Record<string, unknown> | undefined;
+  readonly result: unknown;
+}
+
 export interface SseProcessState {
   accumulatedText: string;
   accumulatedThought: string;
@@ -26,9 +32,33 @@ export interface SseProcessState {
   pendingSecretPrompt?: SecretInputPromptPayload | undefined;
   pendingToolResult?: unknown | undefined;
   pendingToolName?: string | undefined;
+  toolCalls?: CopilotStreamToolCallRecord[] | undefined;
   resolvedServerSessionId: string;
   undoBatchId?: string | undefined;
   executedToolSignatures?: Set<string> | undefined;
+}
+
+export function formatToolCallsBriefSummary(
+  toolCalls: readonly CopilotStreamToolCallRecord[],
+): string {
+  if (toolCalls.length === 0) return "";
+  const lines = toolCalls.map((tc) => {
+    const rec = isPlainRecord(tc.result) ? tc.result : undefined;
+    const msg =
+      typeof rec?.message === "string" && rec.message.trim()
+        ? rec.message.trim()
+        : typeof rec?.error === "string" && rec.error.trim()
+          ? rec.error.trim()
+          : "";
+    const statusLabel =
+      rec?.status === "confirmation_required"
+        ? "ожидает подтверждения"
+        : rec?.success === false || rec?.ok === false
+          ? "ошибка"
+          : "выполнено";
+    return msg ? `- ${tc.toolName} (${statusLabel}): ${msg}` : `- ${tc.toolName} (${statusLabel})`;
+  });
+  return `Результаты действий:\n${lines.join("\n")}`;
 }
 
 function extractConfigPatchesFromRecord(raw: unknown): ConfigDiffPatchInput[] {
@@ -198,6 +228,16 @@ export function processCopilotSseEvent(params: {
       data.name || data.tool || state.pendingAction?.toolName || "",
     );
     state.pendingToolResult = data.result ?? data.data ?? data.payload;
+    if (!state.toolCalls) {
+      state.toolCalls = [];
+    }
+    if (state.pendingToolName) {
+      state.toolCalls.push({
+        toolName: state.pendingToolName,
+        ...(Object.keys(evArgs).length > 0 ? { args: evArgs } : {}),
+        result: state.pendingToolResult,
+      });
+    }
     const secretPrompt = extractSecretPromptFromResult(state.pendingToolResult);
     if (secretPrompt) {
       state.pendingSecretPrompt = secretPrompt;
@@ -404,7 +444,12 @@ export async function executePrimaryProposalAction(params: {
     showToast("Нет активных предложений для применения", "info");
     return;
   }
-  const apiRuntimeMode = runtimeMode === "desktop_native" ? "desktop_native" : "web_browser";
+  const apiRuntimeMode =
+    runtimeMode === "desktop_native"
+      ? "desktop_native"
+      : runtimeMode === "android_capacitor"
+        ? "android_capacitor"
+        : "web_browser";
   try {
     if (act.id || act.toolName) {
       const confirmResult = await executeConfirm({

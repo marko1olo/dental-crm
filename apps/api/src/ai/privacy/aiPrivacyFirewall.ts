@@ -147,9 +147,10 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		byKey.set(row.settingKey, row.valueJson);
 	}
 
-	// Product policy: unconfigured clinics route through the operator's Sealed Relay
-	// with anonymized_cloud + mandatory PHI masking (maskPatientPhi = true) so API tokens
-	// never leak to clients and clinics can explicitly opt into rf_only or disabled anytime.
+	// Product policy (opt-in privacy masking): unconfigured clinics default to
+	// anonymized_cloud with maskPatientPhi = false so dates/names/schedules are never
+	// silently corrupted unless the clinic explicitly opts into PHI masking.
+	// rf_only activates only via explicit clinic setting or DENTE_AI_PRIVACY_MODE=rf_only.
 	let privacyMode: AiPrivacyMode =
 		effectiveOverride ?? envDefault ?? "anonymized_cloud";
 	if (!effectiveOverride) {
@@ -158,14 +159,10 @@ export async function resolveClinicAiPrivacyPolicyInTx(
 		privacyMode = canonical ?? legacy ?? envDefault ?? "anonymized_cloud";
 	}
 
-	let maskPatientPhi = true;
+	let maskPatientPhi = false;
 	const rawMask = byKey.get("ai.privacy.mask_patient_phi");
 	if (typeof rawMask === "boolean") {
 		maskPatientPhi = rawMask;
-	}
-	if (privacyMode === "anonymized_cloud" && !maskPatientPhi) {
-		// По требованиям 152-ФЗ (ст. 10, 12) облачная передача без обезличивания запрещена.
-		maskPatientPhi = true;
 	}
 
 	let routingMode: "server_managed" | "custom_byok" =
@@ -229,7 +226,7 @@ export async function resolveClinicAiPrivacyPolicy(
 		effectiveOverride ?? envDefault ?? "anonymized_cloud";
 	return {
 		privacyMode,
-		maskPatientPhi: true,
+		maskPatientPhi: false,
 		routingMode: ctx?.isByok ? "custom_byok" : "server_managed",
 		preferredSttProvider:
 			privacyMode === "rf_only" || privacyMode === "disabled"
@@ -786,9 +783,9 @@ export class AiPrivacySession {
 			(match) => this.registerReplacement("ПАСПОРТ", match),
 		);
 
-		// 5. Дата рождения (с контекстом г.р. / д.р. / дата рождения / рожд. или ISO дата рождения YYYY-MM-DD)
+		// 5. Дата рождения (ТОЛЬКО с явным контекстом г.р. / д.р. / дата рождения / рожд. / birthDate — НЕ ломает ISO-даты приёмов вроде 2026-12-25)
 		out = out.replace(
-			/(?:(?:д\.?\s*р\.?|дата\s+рождения|рожд(?:ён|ен|ена|ённая|ённый)?|родился|родилась|birthDate)\s*[:\-]?\s*)?(?:\b\d{2}\.\d{2}\.\d{4}\s*(?:г\.?\s*р\.?|года\s+рождения)(?![А-ЯЁа-яё0-9]))|(?:д\.?\s*р\.?|дата\s+рождения|рожд(?:ён|ен|ена|ённая|ённый)?|родился|родилась|birthDate)\s*[:\-]?\s*\b(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})(?:\s*г\.?)?|(?<![\d.-])(?:19\d{2}|20[0-2]\d)-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![\d.-])/gi,
+			/(?:(?:\b\d{2}\.\d{2}\.\d{4}\s*(?:г\.?\s*р\.?|года\s+рождения)(?![А-ЯЁа-яё0-9]))|(?:д\.?\s*р\.?|дата\s+рождения|рожд(?:ён|ен|ена|ённая|ённый)?|родился|родилась|birthDate)\s*[:\-]?\s*\b(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})(?:\s*г\.?)?)/gi,
 			(match) => this.registerReplacement("ДР", match),
 		);
 
@@ -867,6 +864,118 @@ export class AiPrivacySession {
 		);
 
 		return out;
+	}
+
+	/**
+	 * Безопасное маскирование JSON-полезной нагрузки (аргументы/результаты тулов):
+	 * НЕ трогает ключи, UUID, ISO-даты приёмов (`startsAt`, `endsAt`, `date`, `periodFrom`, `periodTo`),
+	 * числовые копейки и enum-коды; маскирует только текстовые поля и `birthDate`.
+	 */
+	sanitizeJsonString(rawJson: string): string {
+		if (!this.enabled || !rawJson) return rawJson;
+		const trimmed = rawJson.trim();
+		if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+			return this.sanitizeText(rawJson);
+		}
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(rawJson);
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err) },
+				"[aiPrivacyFirewall] Non-JSON string passed to sanitizeJsonString, falling back to sanitizeText",
+			);
+			return this.sanitizeText(rawJson);
+		}
+		const masked = this.sanitizeStructuredValue(parsed);
+		return JSON.stringify(masked);
+	}
+
+	private static readonly STRUCTURAL_SKIP_KEYS = new Set<string>([
+		"id",
+		"startsAt",
+		"endsAt",
+		"startTime",
+		"endTime",
+		"date",
+		"shiftDate",
+		"periodFrom",
+		"periodTo",
+		"dueAt",
+		"dueDate",
+		"createdAt",
+		"updatedAt",
+		"capturedAt",
+		"paidAt",
+		"status",
+		"method",
+		"code",
+		"serviceCode",
+		"regulatoryCode",
+		"toothCode",
+		"tool",
+		"action",
+		"domain",
+		"type",
+		"role",
+		"category",
+		"notation",
+		"state",
+		"newState",
+		"previousState",
+		"url",
+		"downloadUrl",
+	]);
+
+	private static readonly BIRTH_DATE_KEYS = new Set<string>([
+		"birthDate",
+		"birth_date",
+		"dateOfBirth",
+		"date_of_birth",
+		"dob",
+	]);
+
+	private static readonly UUID_VALUE_RE =
+		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+	private static readonly ISO_DATE_OR_TIMESTAMP_RE =
+		/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+	private sanitizeStructuredValue(value: unknown, key?: string): unknown {
+		if (value === null || value === undefined) return value;
+		if (typeof value === "string") {
+			if (key && AiPrivacySession.BIRTH_DATE_KEYS.has(key)) {
+				return value.trim() ? this.registerReplacement("ДР", value) : value;
+			}
+			if (
+				key &&
+				(AiPrivacySession.STRUCTURAL_SKIP_KEYS.has(key) ||
+					key.endsWith("Id") ||
+					key.endsWith("_id") ||
+					key.endsWith("Kopecks") ||
+					key.endsWith("_kopecks"))
+			) {
+				return value;
+			}
+			if (
+				AiPrivacySession.UUID_VALUE_RE.test(value) ||
+				AiPrivacySession.ISO_DATE_OR_TIMESTAMP_RE.test(value)
+			) {
+				return value;
+			}
+			return this.sanitizeText(value);
+		}
+		if (Array.isArray(value)) {
+			return value.map((item) => this.sanitizeStructuredValue(item, key));
+		}
+		if (isPlainRecord(value)) {
+			const out: Record<string, unknown> = {};
+			for (const [k, v] of Object.entries(value)) {
+				out[k] = this.sanitizeStructuredValue(v, k);
+			}
+			return out;
+		}
+		return value;
 	}
 
 	restoreText(input: string): string {

@@ -20,7 +20,7 @@ import {
 import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
 import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
-import { resolveRuntimeMode } from "./agentChatRoutes.js";
+import { isDesktopAttested, resolveRuntimeMode } from "./agentChatRoutes.js";
 
 const agentActionBodySchema = z
 	.object({
@@ -169,6 +169,7 @@ export async function registerAgentToolsAndActionRoutes(
 								mode: "autonomous",
 								metadata: {
 									runtimeMode,
+									desktopAttested: isDesktopAttested(request),
 									clinicMode,
 									patientId: body.patientId,
 									activeVisitId: body.visitId,

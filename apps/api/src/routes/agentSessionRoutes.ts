@@ -12,7 +12,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, exists, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, ilike, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import {
@@ -232,7 +232,11 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 						conditions.push(eq(copilotSessions.patientId, query.patientId));
 					}
 					if (principal.userId) {
-						conditions.push(eq(copilotSessions.userId, principal.userId));
+						const userCond = or(
+							eq(copilotSessions.userId, principal.userId),
+							isNull(copilotSessions.userId),
+						);
+						if (userCond) conditions.push(userCond);
 					}
 					const searchCursorCond = buildDescTimestampIdKeysetCondition(
 						copilotSessions.updatedAt,
@@ -345,7 +349,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			authOptions: { allowClinicTokenWithoutStaff: true },
 			idempotency: "optional_header",
 			paramsSchema: sessionIdParamsSchema,
-			execute: async ({ tx, organizationId, params, request, reply }) => {
+			execute: async ({ tx, principal, organizationId, params, request, reply }) => {
 				const { id } = params;
 				if (!UUID_REGEX.test(id)) {
 					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
@@ -436,7 +440,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 			authOptions: { allowClinicTokenWithoutStaff: true },
 			idempotency: "optional_header",
 			paramsSchema: sessionIdParamsSchema,
-			execute: async ({ tx, organizationId, params, request, reply }) => {
+			execute: async ({ tx, principal, organizationId, params, request, reply }) => {
 				const { id } = params;
 				if (!UUID_REGEX.test(id)) {
 					return reply.code(400).send({ error: "InvalidUUID", message: "ID сессии должен быть UUID" });
@@ -464,6 +468,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 					{
 						sessionId: id,
 						organizationId,
+						userId: principal?.userId ?? null,
 						role: body.role,
 						content: body.content,
 						toolCalls: body.toolCalls,

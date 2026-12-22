@@ -3,13 +3,18 @@
  * Mandate 8b: Submodule decomposed from monolith agentRoutes.ts (< 300 lines).
  */
 
+import { timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { TenantDb } from "../../db/client.js";
-import { runAgentHarness, type AgentHarnessEvent } from "../../ai/agentHarness.js";
+import {
+	buildDeterministicActionReport,
+	runAgentHarness,
+	type AgentHarnessEvent,
+} from "../../ai/agentHarness.js";
 import {
 	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
@@ -160,6 +165,31 @@ function isLoopbackIp(ip: string | undefined): boolean {
 	);
 }
 
+export function isDesktopAttested(request: FastifyRequest): boolean {
+	const secret = process.env.DENTE_DESKTOP_ATTESTATION_SECRET?.trim();
+	if (!secret) {
+		return true;
+	}
+	const rawHeader = request.headers["x-dente-loopback-attest"];
+	const provided = typeof rawHeader === "string" ? rawHeader.trim() : "";
+	if (!provided) return false;
+	const a = Buffer.from(provided, "utf8");
+	const b = Buffer.from(secret, "utf8");
+	if (a.length !== b.length) return false;
+	return timingSafeEqual(a, b);
+}
+
+function hasForeignForwardedFor(request: FastifyRequest): boolean {
+	const raw = request.headers["x-forwarded-for"];
+	const header = Array.isArray(raw) ? raw.join(",") : raw;
+	if (typeof header !== "string" || !header.trim()) return false;
+	const parts = header
+		.split(",")
+		.map((part) => part.trim())
+		.filter(Boolean);
+	return parts.some((ip) => !isLoopbackIp(ip));
+}
+
 export function resolveRuntimeMode(
 	request: FastifyRequest,
 	bodyRuntimeMode?: string,
@@ -181,7 +211,12 @@ export function resolveRuntimeMode(
 		process.env.IS_DESKTOP_EXE === "true" ||
 		process.env.WORKSTATION_MODE === "true";
 	const remoteIp = request.socket?.remoteAddress;
-	if (!serverAllowsDesktop || !isLoopbackIp(remoteIp)) {
+	if (
+		!serverAllowsDesktop ||
+		!isLoopbackIp(remoteIp) ||
+		hasForeignForwardedFor(request) ||
+		!isDesktopAttested(request)
+	) {
 		return "web_browser";
 	}
 	if (
@@ -578,21 +613,33 @@ async function loadAgentChatContextFromDb(params: {
 							.select({
 								role: copilotMessages.role,
 								content: copilotMessages.content,
+								toolCalls: copilotMessages.toolCalls,
 							})
 							.from(copilotMessages)
 							.where(eq(copilotMessages.sessionId, params.sessionId))
 							.orderBy(desc(copilotMessages.createdAt))
-							.limit(30);
+							.limit(60);
 
 						if (dbRows.length > 0) {
 							const orderedHistory: AgentRouterChatMessage[] = dbRows
 								.reverse()
 								.filter(
-									(r): r is { role: "system" | "user" | "assistant" | "tool"; content: string } =>
+									(r): r is { role: "system" | "user" | "assistant" | "tool"; content: string; toolCalls: unknown } =>
 										(r.role === "system" || r.role === "user" || r.role === "assistant" || r.role === "tool") &&
 										typeof r.content === "string",
 								)
-								.map((r) => ({ role: r.role, content: r.content }));
+								.map((r) => {
+									if (r.role === "assistant" && Array.isArray(r.toolCalls) && r.toolCalls.length > 0) {
+										const summaryParts = r.toolCalls
+											.filter(isPlainRecord)
+											.map((tc) => (typeof tc.tool === "string" ? tc.tool : typeof tc.toolName === "string" ? tc.toolName : ""))
+											.filter(Boolean);
+										if (summaryParts.length > 0 && !r.content.trim()) {
+											return { role: r.role, content: `Выполненные инструменты: ${summaryParts.join(", ")}` };
+										}
+									}
+									return { role: r.role, content: r.content };
+								});
 
 							const firstIncoming = params.incomingMessages[0];
 							const lastStored = orderedHistory[orderedHistory.length - 1];
@@ -611,10 +658,9 @@ async function loadAgentChatContextFromDb(params: {
 			}
 		});
 	} catch (err) {
-		result.defaultMaskPhiData = true;
 		params.logger.warn(
 			{ err, organizationId: params.organizationId, sessionId: params.sessionId },
-			"[agentChatRoutes] Failed to hydrate copilot context from PostgreSQL, continuing with fail-closed PHI masking",
+			"[agentChatRoutes] Failed to hydrate copilot context from PostgreSQL, continuing with opt-in privacy defaults",
 		);
 	}
 
@@ -766,9 +812,73 @@ export async function registerAgentChatRoutes(
 			const privacyContext = {
 				organizationId,
 				userId: doctorId,
-				...(effectiveMaskPhiData !== false ? { privacyMode: "anonymized_cloud" as const } : {}),
+				...(effectiveMaskPhiData === true ? { privacyMode: "anonymized_cloud" as const } : {}),
 				feature: "agent_copilot",
 				knownPiiNames,
+			};
+
+			const lastUserPromptRaw = [...body.messages].reverse().find((m) => m.role === "user")?.content;
+			const lastUserPrompt =
+				typeof lastUserPromptRaw === "string" && lastUserPromptRaw.trim().length > 0
+					? lastUserPromptRaw.trim()
+					: null;
+
+			// Persist user prompt BEFORE invoking runAgentHarness so history survives abort/crash
+			if (effectiveSessionId && lastUserPrompt) {
+				try {
+					await addMessageToDb({
+						sessionId: effectiveSessionId,
+						organizationId,
+						userId: doctorId ?? null,
+						role: "user",
+						content: lastUserPrompt,
+						autoCompact: false,
+					});
+				} catch (persistUserErr) {
+					request.log.warn(
+						{ err: persistUserErr, sessionId: effectiveSessionId },
+						"[agentChatRoutes] Failed to persist user prompt before harness execution",
+					);
+				}
+			}
+
+			const persistAssistantOutcome = async (
+				outcome: { text?: string | undefined; toolCalls?: ReadonlyArray<{ tool: string; args: Record<string, unknown>; result: unknown }> | undefined; iterations?: number | undefined } | undefined,
+				modeLabel: "SSE" | "JSON",
+			): Promise<void> => {
+				if (!effectiveSessionId || !outcome) return;
+				const toolCalls = outcome.toolCalls ?? [];
+				const trimmedText = typeof outcome.text === "string" ? outcome.text.trim() : "";
+				if (!trimmedText && toolCalls.length === 0) return;
+				const contentToPersist =
+					trimmedText ||
+					buildDeterministicActionReport(toolCalls, {
+						reason: "empty_text",
+						iterations: outcome.iterations,
+						clinicTimezone: effectiveClinicTimezone,
+					});
+				try {
+					await addMessageToDb({
+						sessionId: effectiveSessionId,
+						organizationId,
+						userId: doctorId ?? null,
+						role: "assistant",
+						content: contentToPersist,
+						toolCalls: toolCalls.length > 0
+							? toolCalls.map((tc): Record<string, unknown> => ({
+									tool: tc.tool,
+									args: tc.args,
+									result: tc.result,
+							  }))
+							: null,
+						autoCompact: body.enableAutoCompaction ?? true,
+					});
+				} catch (persistErr) {
+					request.log.warn(
+						{ err: persistErr, targetSessionId: effectiveSessionId },
+						`[agentChatRoutes] Failed to persist ${modeLabel} assistant message to PostgreSQL`,
+					);
+				}
 			};
 
 			const ensureSessionPersistedForConfirmation = (): string => effectiveSessionId;
@@ -858,39 +968,7 @@ export async function registerAgentChatRoutes(
 					}),
 					);
 
-					const targetSessionId = effectiveSessionId;
-					if (targetSessionId) {
-						try {
-							const lastUserPrompt = [...body.messages].reverse().find((m) => m.role === "user")?.content;
-							if (lastUserPrompt && typeof lastUserPrompt === "string" && lastUserPrompt.trim().length > 0) {
-								await addMessageToDb({
-									sessionId: targetSessionId,
-									organizationId,
-									role: "user",
-									content: lastUserPrompt.trim(),
-									autoCompact: false,
-								});
-							}
-							if (harnessResult?.text && typeof harnessResult.text === "string" && harnessResult.text.trim().length > 0) {
-								await addMessageToDb({
-									sessionId: targetSessionId,
-									organizationId,
-									role: "assistant",
-									content: harnessResult.text.trim(),
-									toolCalls: harnessResult.toolCalls?.length
-										? harnessResult.toolCalls.map((tc): Record<string, unknown> => ({
-												tool: tc.tool,
-												args: tc.args,
-												result: tc.result,
-										  }))
-										: null,
-									autoCompact: body.enableAutoCompaction ?? true,
-								});
-							}
-						} catch (persistErr) {
-							request.log.warn({ err: persistErr, targetSessionId }, "[agentChatRoutes] Failed to persist SSE copilot messages to PostgreSQL");
-						}
-					}
+					await persistAssistantOutcome(harnessResult, "SSE");
 				} catch (err: unknown) {
 					const isPublicAiError =
 						err instanceof AiByokKeyRequiredError ||
@@ -978,38 +1056,7 @@ export async function registerAgentChatRoutes(
 				);
 
 				const targetSessionId = effectiveSessionId;
-				if (targetSessionId) {
-					try {
-						const lastUserPrompt = [...body.messages].reverse().find((m) => m.role === "user")?.content;
-						if (lastUserPrompt && typeof lastUserPrompt === "string" && lastUserPrompt.trim().length > 0) {
-							await addMessageToDb({
-								sessionId: targetSessionId,
-								organizationId,
-								role: "user",
-								content: lastUserPrompt.trim(),
-								autoCompact: false,
-							});
-						}
-						if (result?.text && typeof result.text === "string" && result.text.trim().length > 0) {
-							await addMessageToDb({
-								sessionId: targetSessionId,
-								organizationId,
-								role: "assistant",
-								content: result.text.trim(),
-								toolCalls: result.toolCalls?.length
-									? result.toolCalls.map((tc): Record<string, unknown> => ({
-											tool: tc.tool,
-											args: tc.args,
-											result: tc.result,
-									  }))
-									: null,
-								autoCompact: body.enableAutoCompaction ?? true,
-							});
-						}
-					} catch (persistErr) {
-						request.log.warn({ err: persistErr, targetSessionId }, "[agentChatRoutes] Failed to persist JSON copilot messages to PostgreSQL");
-					}
-				}
+				await persistAssistantOutcome(result, "JSON");
 
 				return reply.code(200).send({
 					...(targetSessionId ? { sessionId: targetSessionId } : {}),

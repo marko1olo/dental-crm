@@ -41,6 +41,7 @@ import {
 } from "./crmDatabaseTools.js";
 import { c1c4ToolsRegistry } from "../c1c4/c1c4Tools.js";
 import { configuratorToolsRegistry } from "../configuratorTools/index.js";
+import { crmCoreMetaToolsRegistry, setCrmMetaToolExecutor } from "./crmCoreMetaTools.js";
 import { manageTaskPlanTool } from "./taskPlanTools.js";
 import {
 	callLocalMcpToolTool,
@@ -67,6 +68,7 @@ import type {
 } from "./types.js";
 
 export * from "./clinicalCalculators.js";
+export * from "./crmCoreMetaTools.js";
 export * from "./crmDatabaseTools.js";
 export * from "./desktopSystemTools.js";
 export * from "./taskPlanTools.js";
@@ -132,6 +134,7 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	readLocalMcpResourceTool,
 	...configuratorToolsRegistry,
 	...c1c4ToolsRegistry,
+	...crmCoreMetaToolsRegistry,
 ] as const;
 
 /**
@@ -551,6 +554,8 @@ export async function executeDentalTool(
 
 	return await entry.handler(parsedArgsResult.data, context);
 }
+
+setCrmMetaToolExecutor(executeDentalTool);
 
 /**
  * Реестр имен инструментов, изменяющих персистентное состояние БД или локальной ОС (State Mutation).

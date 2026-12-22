@@ -274,7 +274,7 @@ export function formatSafetyAnchorMessage(anchor: SafetyAnchor): string {
 	const parts: string[] = [];
 	if (anchor.patientId) parts.push(`patientId=${anchor.patientId}`);
 	if (anchor.visitId) parts.push(`visitId=${anchor.visitId}`);
-	if (anchor.allergies.length > 0) parts.push(`⚠️ allergies=${anchor.allergies.join("; ")}`);
+	if (anchor.allergies.length > 0) parts.push(`allergies=${anchor.allergies.join("; ")}`);
 	if (anchor.activePlanSummary) parts.push(`activePlan=${anchor.activePlanSummary}`);
 	if (anchor.fdiTeeth.length > 0) parts.push(`FDI=${anchor.fdiTeeth.join(",")}`);
 	if (anchor.kopeckAmounts.length > 0) parts.push(`amounts=${anchor.kopeckAmounts.join(",")}`);

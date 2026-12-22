@@ -4,7 +4,7 @@
  * Sweet Spot: ~210 lines.
  */
 
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import {
 	buildAscTimestampIdKeysetCondition,
 	buildDescTimestampIdKeysetCondition,
@@ -15,10 +15,11 @@ import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	compactMessageHistory,
-	DEFAULT_COMPACTION_THRESHOLD,
 	type CompactorOptions,
 } from "@dental/shared";
 import { getOrCreateSessionInDb } from "./copilotSessionDb.js";
+
+const DB_SESSION_AUTO_COMPACT_THRESHOLD = 100;
 import {
 	type AddMessageParams,
 	type CopilotMessageRecord,
@@ -63,14 +64,22 @@ export async function addMessageToDb(
 			.values({
 				id: sessionId,
 				organizationId: orgId,
-				userId: null,
+				userId: params.userId ?? null,
 				patientId: null,
 				activeView: null,
 				summary: null,
 				createdAt: now,
 				updatedAt: now,
 			})
-			.onConflictDoNothing({ target: copilotSessions.id });
+			.onConflictDoUpdate({
+				target: copilotSessions.id,
+				set: {
+					userId: params.userId
+						? sql`COALESCE(${copilotSessions.userId}, ${params.userId})`
+						: copilotSessions.userId,
+					updatedAt: now,
+				},
+			});
 
 		const [row] = await tx
 			.insert(copilotMessages)
@@ -104,7 +113,7 @@ export async function addMessageToDb(
 				.from(copilotMessages)
 				.where(eq(copilotMessages.sessionId, sessionId));
 			const messageCount = Number(countRes?.total ?? 0);
-			if (messageCount > DEFAULT_COMPACTION_THRESHOLD) {
+			if (messageCount > DB_SESSION_AUTO_COMPACT_THRESHOLD) {
 				await compactSessionInDb(sessionId, orgId, undefined, tx);
 			}
 		}

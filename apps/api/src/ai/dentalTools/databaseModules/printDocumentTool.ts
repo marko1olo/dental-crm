@@ -11,7 +11,7 @@ import { createGeneratedDocumentInDb } from "../../../db/documentQuery.js";
 import { aiLogger } from "../../aiLogger.js";
 
 const DOCUMENT_KIND_MAP: Record<string, DocumentKind> = {
-	form_043: "dental_medical_card_043u",
+	emr_card: "dental_medical_card_043u",
 	dental_medical_card: "dental_medical_card_043u",
 	clinical_record_entry: "dental_medical_card_043u",
 	informed_consent: "informed_consent",
@@ -22,7 +22,7 @@ const DOCUMENT_KIND_MAP: Record<string, DocumentKind> = {
 };
 
 const DOCUMENT_TITLE_MAP: Record<string, string> = {
-	form_043: "Медицинская карта приёма",
+	emr_card: "Медицинская карта приёма",
 	dental_medical_card: "Медицинская карта приёма",
 	clinical_record_entry: "Медицинская карта приёма",
 	informed_consent: "Информированное добровольное согласие",
@@ -34,16 +34,19 @@ const DOCUMENT_TITLE_MAP: Record<string, string> = {
 
 export const printDocumentSchema = z.object({
 	documentType: z
-		.enum([
-			"form_043",
-			"dental_medical_card",
-			"clinical_record_entry",
-			"informed_consent",
-			"treatment_act",
-			"invoice_receipt",
-			"prescription",
-			"warranty_memo",
-		])
+		.preprocess(
+			(val) => (val === "form_043" ? "emr_card" : val),
+			z.enum([
+				"emr_card",
+				"dental_medical_card",
+				"clinical_record_entry",
+				"informed_consent",
+				"treatment_act",
+				"invoice_receipt",
+				"prescription",
+				"warranty_memo",
+			]),
+		)
 		.describe("Тип формируемого клинического/финансового документа"),
 	patientId: z.string().uuid("Некорректный UUID пациента").describe("ID пациента"),
 	visitId: z.string().uuid("Некорректный UUID визита").optional().describe("ID визита"),
@@ -58,51 +61,92 @@ export type PrintDocumentInput = z.infer<typeof printDocumentSchema>;
 
 export interface PrintDocumentResult {
 	readonly success: boolean;
+	readonly code?: string | undefined;
+	readonly error?: string | undefined;
 	readonly documentId: string;
 	readonly documentType: string;
 	readonly patientId: string;
 	readonly format: string;
 	readonly printJobId: string;
 	readonly downloadUrl: string;
-	readonly actionDirective: "TRIGGER_BROWSER_PRINT" | "DESKTOP_PRINT_DISPATCHED";
+	readonly actionDirective: "TRIGGER_BROWSER_PRINT" | "DESKTOP_PRINT_DISPATCHED" | "NONE";
 	readonly message: string;
 }
 
 export async function handlePrintDocument(args: PrintDocumentInput, context: DentalToolContext): Promise<PrintDocumentResult> {
 	const isDesktop = context.runtimeMode === "desktop_native";
 	const jobId = `job_${Date.now()}_${randomUUID().slice(0, 8)}`;
-	const targetKind = DOCUMENT_KIND_MAP[args.documentType] ?? "dental_medical_card_043u";
-	const targetTitle = DOCUMENT_TITLE_MAP[args.documentType] ?? "Медицинская карта приёма";
+	const canonicalDocType = args.documentType === "emr_card" ? "emr_card" : args.documentType;
+	const targetKind = DOCUMENT_KIND_MAP[canonicalDocType] ?? "dental_medical_card_043u";
+	const targetTitle = DOCUMENT_TITLE_MAP[canonicalDocType] ?? "Медицинская карта приёма";
 
-	let docId: string = randomUUID();
-	if (context.organizationId) {
-		try {
-			const created = await createGeneratedDocumentInDb(context.organizationId, {
+	if (!context.organizationId) {
+		return {
+			success: false,
+			code: "ORGANIZATION_REQUIRED",
+			error: "Не определена клиника для сохранения документа.",
+			documentId: "",
+			documentType: canonicalDocType,
+			patientId: args.patientId,
+			format: args.format,
+			printJobId: jobId,
+			downloadUrl: "",
+			actionDirective: "NONE",
+			message: "Не удалось сформировать документ: не определена клиника. Повторите попытку.",
+		};
+	}
+
+	let docId = "";
+	try {
+		const created = await createGeneratedDocumentInDb(context.organizationId, {
+			patientId: args.patientId,
+			visitId: args.visitId ?? null,
+			kind: targetKind,
+			title: targetTitle,
+		});
+		if (!created?.id) {
+			return {
+				success: false,
+				code: "DOCUMENT_PERSIST_FAILED",
+				error: "Сервер не вернул идентификатор сохранённого документа.",
+				documentId: "",
+				documentType: canonicalDocType,
 				patientId: args.patientId,
-				visitId: args.visitId ?? null,
-				kind: targetKind,
-				title: targetTitle,
-			});
-			if (created?.id) {
-				docId = created.id;
-			}
-		} catch (docErr) {
-			// Graceful fallback to UUID if DB write fails in standalone/isolated execution
-			aiLogger.warn("printDocumentTool", "DB write failed, falling back to ephemeral UUID", docErr);
+				format: args.format,
+				printJobId: jobId,
+				downloadUrl: "",
+				actionDirective: "NONE",
+				message: "Не удалось сохранить документ в карте пациента. Печать не запускалась — повторите попытку.",
+			};
 		}
+		docId = created.id;
+	} catch (docErr) {
+		aiLogger.warn("printDocumentTool", "DB write failed for print_document", docErr);
+		return {
+			success: false,
+			code: "DOCUMENT_PERSIST_FAILED",
+			error: docErr instanceof Error ? docErr.message : "Ошибка сохранения документа в базе данных.",
+			documentId: "",
+			documentType: canonicalDocType,
+			patientId: args.patientId,
+			format: args.format,
+			printJobId: jobId,
+			downloadUrl: "",
+			actionDirective: "NONE",
+			message: "Не удалось сохранить документ в базе клиники. Печать не запускалась — проверьте связь и повторите.",
+		};
 	}
 
 	const downloadUrl = `/api/documents/${docId}/pdf`;
-
 	const actionDirective = isDesktop ? "DESKTOP_PRINT_DISPATCHED" : "TRIGGER_BROWSER_PRINT";
 	const message = isDesktop
-		? `Документ '${args.documentType}' направлен в системную очередь печати Windows (${args.printerName || "принтер по умолчанию"}).`
-		: `Сформирован документ '${args.documentType}'. Готов к печати через диалог браузера или скачиванию PDF.`;
+		? `Документ «${targetTitle}» направлен в очередь печати Windows (${args.printerName || "принтер по умолчанию"}).`
+		: `Сформирован документ «${targetTitle}». Готов к печати или скачиванию PDF.`;
 
 	return {
 		success: true,
 		documentId: docId,
-		documentType: args.documentType,
+		documentType: canonicalDocType,
 		patientId: args.patientId,
 		format: args.format,
 		printJobId: jobId,

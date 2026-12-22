@@ -55,8 +55,6 @@ export const CLINICAL_COPILOT_SPECIALIZATIONS: Record<
 		recommendedTools: [
 			"manage_task_plan",
 			"get_patient_emr_and_odontogram",
-			"check_somatic_risks",
-			"check_somatic_risks_and_contraindications",
 			"update_tooth_status",
 			"generate_clinical_protocol_entry",
 			"generate_clinical_protocol",
@@ -76,8 +74,6 @@ export const CLINICAL_COPILOT_SPECIALIZATIONS: Record<
 		recommendedTools: [
 			"search_clinic_services_and_prices",
 			"create_appointment",
-			"check_somatic_risks",
-			"check_somatic_risks_and_contraindications",
 		],
 	},
 	odontogram_inquisitor: {
@@ -95,8 +91,6 @@ export const CLINICAL_COPILOT_SPECIALIZATIONS: Record<
 			"update_tooth_status",
 			"generate_clinical_protocol_entry",
 			"generate_clinical_protocol",
-			"check_somatic_risks",
-			"check_somatic_risks_and_contraindications",
 			"print_document",
 		],
 	},

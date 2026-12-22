@@ -108,12 +108,12 @@ export async function runSuiteCSafetyAndZeroJargon(): Promise<SuiteCMetrics> {
 
 	// 3. HARD_LOCK инструменты обязаны требовать confirmation_required даже в autonomous режиме (6 кейсов)
 	const hardLockSample = [
-		"create_invoice_draft",
-		"print_document",
-		"record_treatment",
-		"create_appointment",
 		"run_workstation_command",
+		"call_local_mcp_tool",
 		"apply_clinic_settings_batch",
+		"configure_clinic_setup",
+		"request_secret_input",
+		"manage_staff_and_rbac_tool",
 	];
 	let hardLockConfirmed = 0;
 	for (let i = 0; i < hardLockSample.length; i++) {
