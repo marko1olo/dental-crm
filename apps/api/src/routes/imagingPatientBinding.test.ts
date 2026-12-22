@@ -18,8 +18,9 @@ import {
 } from "./imaging/patientFioBindingEngine.js";
 import { evaluatePatientMatchCandidates } from "./imaging/fioBinding/bindingOrchestrator.js";
 import { registerStudiesRoutes } from "./imaging/studiesRoutes.js";
+import { requireDicomWebSettingsAccess } from "./imaging/imagingHelpers.js";
 import { signToken } from "../utils/cryptoHelper.js";
-import { authTokenSecret } from "../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import {
 	invalidateStaffSessionCache,
 	STAFF_TOKEN_HEADER,
@@ -599,25 +600,38 @@ test("POST /api/imaging/studies/auto-bind-scan: пакетный запуск а
 	assert.ok(data.results[0].confidence >= 92);
 });
 
-test("calculateMatchScore: жёсткая граница MANDATE §4 — 91% (pending_review) vs 92% (auto_bound)", () => {
-	// 2 токена: фамилия 100% + имя 9/11 (2 правки на длине 11) -> Math.round((1 + 9/11)/2 * 100) = 91
+test("calculateMatchScore: жёсткая граница MANDATE §4 — 91% (pending_review) vs 92% (auto_bound) и cap 85% для неполного ФИО без ДР", () => {
+	// 2 токена без ДР: фамилия 100% + имя 9/11 -> 91% (pending_review, fio_incomplete_without_dob)
 	const score91 = calculateMatchScore(
 		{ dicomPatientName: "Petrov^Konstantinq" },
 		{ id: PATIENT_ID, fullName: "Petrov Konstantixw", birthDate: null },
 	);
-	// 2 токена: фамилия 100% + имя 5/6 (1 правка на длине 6) -> Math.round((1 + 5/6)/2 * 100) = 92
-	const score92 = calculateMatchScore(
+	// 2 токена без ДР при точном/высоком совпадении (H200): намеренно ограничено 85% (pending_review)
+	const scoreIncompleteCap = calculateMatchScore(
 		{ dicomPatientName: "Petrov^Viktor" },
 		{ id: PATIENT_ID, fullName: "Petrov Viktar", birthDate: null },
 	);
+	// 3 токена без ДР: (1 + 1 + 10/13)/3 * 100 = 92.3 -> 92% (auto_bound)
+	const score92 = calculateMatchScore(
+		{ dicomPatientName: "Petrov^Ivan^Aleksandrovit" },
+		{ id: PATIENT_ID, fullName: "Petrov Ivan Aleksanmrobip", birthDate: null },
+	);
 	assert.strictEqual(score91.confidence, 91, `Expected 91%, got ${score91.confidence}`);
 	assert.strictEqual(score91.status, "pending_review");
+	assert.strictEqual(score91.matchMethod, "fio_incomplete_without_dob");
+	assert.strictEqual(
+		scoreIncompleteCap.confidence,
+		85,
+		`Expected incomplete 2-token FIO without DOB capped at 85%, got ${scoreIncompleteCap.confidence}`,
+	);
+	assert.strictEqual(scoreIncompleteCap.status, "pending_review");
+	assert.strictEqual(scoreIncompleteCap.matchMethod, "fio_incomplete_without_dob");
 	assert.strictEqual(score92.confidence, 92, `Expected 92%, got ${score92.confidence}`);
 	assert.strictEqual(score92.status, "auto_bound");
 });
 
 test("evaluatePatientMatchCandidates: коллизия и разруливание гомонимов при пороге >= 92%", () => {
-	// 1. Два полных тёзки без даты рождения -> homonym_collision_pending_review
+	// 1. Два полных тёзки (2 токена без ДР, capped 85%) -> homonym_collision_pending_review
 	const collision = evaluatePatientMatchCandidates(
 		{ dicomPatientName: "Ivanov^Ivan", dicomBirthDate: null },
 		[
@@ -627,6 +641,7 @@ test("evaluatePatientMatchCandidates: коллизия и разруливани
 		"Ivanov Ivan",
 	);
 	assert.strictEqual(collision.status, "pending_review");
+	assert.strictEqual(collision.confidence, 85);
 	assert.strictEqual(collision.matchMethod, "homonym_collision_pending_review");
 
 	// 2. Разруливание тёзок по точной дате рождения -> auto_bound
@@ -641,15 +656,204 @@ test("evaluatePatientMatchCandidates: коллизия и разруливани
 	assert.strictEqual(disambiguated.status, "auto_bound");
 	assert.strictEqual(disambiguated.patientId, "22222222-2222-4222-8222-222222222222");
 
-	// 3. Кандидат с 91% не проходит порог автопривязки >= 92%
+	// 3. Полное 3-токенное ФИО с 91% не проходит порог автопривязки >= 92%
 	const belowThreshold = evaluatePatientMatchCandidates(
-		{ dicomPatientName: "Petrov^Konstantinq", dicomBirthDate: null },
+		{ dicomPatientName: "Petrov^Ivan^Konstantino", dicomBirthDate: null },
 		[
-			{ id: "33333333-3333-4333-8333-333333333333", fullName: "Petrov Konstantixw", birthDate: null, mergedIntoPatientId: null },
+			{ id: "33333333-3333-4333-8333-333333333333", fullName: "Petrov Ivan Konmtanpimo", birthDate: null, mergedIntoPatientId: null },
 		],
-		"Petrov Konstantinq",
+		"Petrov Ivan Konstantino",
 	);
 	assert.strictEqual(belowThreshold.confidence, 91);
 	assert.strictEqual(belowThreshold.status, "pending_review");
 	assert.strictEqual(belowThreshold.matchMethod, "fio_partial_match");
+});
+
+test("POST /api/imaging/studies/auto-bind-scan: не записывает patientId при коллизии тёзок и синхронизирует xray_scans при auto_bound", async (t: TestContext) => {
+	resetAuthCachesForTest();
+	const app = Fastify();
+	await registerStudiesRoutes(app);
+
+	const OTHER_PATIENT_ID = "66666666-6666-4666-8666-666666666666";
+	const HOMONYM_STUDY_ID = "77777777-7777-4777-8777-777777777777";
+	const XRAY_STUDY_ID = "88888888-8888-4888-8888-888888888888";
+
+	const updatedStudySets: Array<Record<string, unknown>> = [];
+	const insertedXraySets: Array<Record<string, unknown>> = [];
+
+	const autoSelect = createTableAwareSelect((currentTable) => {
+		if (currentTable === schema.imagingStudies) {
+			return [
+				{
+					id: HOMONYM_STUDY_ID,
+					kind: "cbct",
+					title: "КТ тёзка",
+					patientId: null,
+					storagePath: null,
+					toothCode: null,
+					capturedAt: new Date("2026-03-01T10:00:00.000Z"),
+					dicomPatientName: "Ivanov^Ivan",
+					dicomPatientId: null,
+					dicomBirthDate: null,
+					bindingStatus: "unassigned",
+				},
+				{
+					id: XRAY_STUDY_ID,
+					kind: "periapical",
+					title: "РВГ 16",
+					patientId: null,
+					storagePath: "uploads/pacs/test.dcm",
+					toothCode: "16",
+					capturedAt: new Date("2026-03-01T10:00:00.000Z"),
+					dicomPatientName: "Zakharov^Ivan",
+					dicomPatientId: null,
+					dicomBirthDate: "19850412",
+					bindingStatus: "unassigned",
+				},
+			];
+		}
+		if (currentTable === schema.patients) {
+			return [
+				{ id: PATIENT_ID, fullName: "Иванов Иван", birthDate: null, mergedIntoPatientId: null },
+				{ id: OTHER_PATIENT_ID, fullName: "Иванов Иван", birthDate: null, mergedIntoPatientId: null },
+				{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", fullName: "Захаров Иван", birthDate: "1985-04-12", mergedIntoPatientId: null },
+			];
+		}
+		return [];
+	});
+
+	const autoUpdate = () => {
+		const chain: MockWriteChain = {
+			set: (vals?: Record<string, unknown>) => {
+				if (vals) updatedStudySets.push(vals);
+				return chain;
+			},
+			values: () => chain,
+			where: () => chain,
+			returning: () => chain,
+			onConflictDoNothing: () => chain,
+			then: (onfulfilled, onrejected) => Promise.resolve([]).then(onfulfilled, onrejected),
+		};
+		return chain;
+	};
+
+	const autoInsert = () => {
+		const chain: MockWriteChain = {
+			set: () => chain,
+			values: (vals?: Record<string, unknown>) => {
+				if (vals) insertedXraySets.push(vals);
+				return chain;
+			},
+			where: () => chain,
+			returning: () => chain,
+			onConflictDoNothing: () => chain,
+			then: (onfulfilled, onrejected) => Promise.resolve([]).then(onfulfilled, onrejected),
+		};
+		return chain;
+	};
+
+	t.mock.method(db, "select", autoSelect);
+	t.mock.method(db, "update", autoUpdate);
+	t.mock.method(dbRaw, "transaction", async (cb: (tx: unknown) => unknown) =>
+		cb({
+			select: autoSelect,
+			update: autoUpdate,
+			insert: autoInsert,
+			execute: () => Promise.resolve([]),
+		}),
+	);
+
+	const res = await app.inject({
+		method: "POST",
+		url: "/api/imaging/studies/auto-bind-scan",
+		headers: createAuthHeader(),
+	});
+
+	assert.strictEqual(res.statusCode, 200);
+	const data = res.json();
+	assert.strictEqual(data.autoBound, 1);
+	assert.strictEqual(data.pendingReview, 1);
+
+	const homonymRes = data.results.find((r: { studyId: string }) => r.studyId === HOMONYM_STUDY_ID);
+	assert.strictEqual(homonymRes.status, "pending_review");
+	assert.strictEqual(homonymRes.matchMethod, "homonym_collision_pending_review");
+	assert.strictEqual(homonymRes.patientId, null);
+
+	const homonymUpdate = updatedStudySets.find((u) => u.bindingStatus === "pending_review");
+	assert.ok(homonymUpdate);
+	assert.strictEqual(homonymUpdate.patientId, null);
+
+	const xrayInsert = insertedXraySets.find((v) => v.id === XRAY_STUDY_ID);
+	assert.ok(xrayInsert, "auto_bound periapical study must sync to xray_scans");
+	assert.strictEqual(xrayInsert.patientId, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+});
+
+test("requireDicomWebSettingsAccess: отклоняет x-dente-admin-secret без staffToken в production и пропускает активный staffToken с RBAC", async (t: TestContext) => {
+	const prevNodeEnv = process.env.NODE_ENV;
+	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
+	const adminSecret = "synthetic-dicomweb-settings-secret-0123456789";
+
+	process.env.NODE_ENV = "production";
+	process.env.AUTH_TOKEN_SECRET = "synthetic-auth-token-secret-for-imaging-helpers-0123456789";
+	process.env.DENTE_SETTINGS_ADMIN_SECRET = adminSecret;
+	resetAuthSecretCacheForTests();
+	resetAuthCachesForTest();
+
+	const activeSelect = createTableAwareSelect(() => []);
+	t.mock.method(db, "select", activeSelect);
+
+	const app = Fastify();
+	app.post("/test-dicomweb-guard", async (request, reply) => {
+		const ok = await requireDicomWebSettingsAccess(request, reply);
+		if (!ok) return reply;
+		return reply.code(200).send({ ok: true });
+	});
+
+	try {
+		const secretOnlyRes = await app.inject({
+			method: "POST",
+			url: "/test-dicomweb-guard",
+			headers: { "x-dente-admin-secret": adminSecret },
+		});
+		assert.strictEqual(secretOnlyRes.statusCode, 401);
+
+		const clinicOnlyToken = signToken({ organizationId: ORG_ID }, authTokenSecret());
+		const clinicOnlyRes = await app.inject({
+			method: "POST",
+			url: "/test-dicomweb-guard",
+			headers: {
+				"x-dente-clinic-token": clinicOnlyToken,
+				"x-dente-admin-secret": adminSecret,
+			},
+		});
+		assert.strictEqual(clinicOnlyRes.statusCode, 401);
+
+		const doctorRes = await app.inject({
+			method: "POST",
+			url: "/test-dicomweb-guard",
+			headers: createAuthHeader("doctor"),
+		});
+		assert.strictEqual(doctorRes.statusCode, 200);
+		assert.deepStrictEqual(doctorRes.json(), { ok: true });
+
+		resetAuthCachesForTest();
+		const marketerRes = await app.inject({
+			method: "POST",
+			url: "/test-dicomweb-guard",
+			headers: createAuthHeader("marketer"),
+		});
+		assert.strictEqual(marketerRes.statusCode, 403);
+		assert.strictEqual(marketerRes.json().error, "PermissionDenied");
+	} finally {
+		await app.close();
+		if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = prevNodeEnv;
+		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
+		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
+		else process.env.DENTE_SETTINGS_ADMIN_SECRET = prevSettingsSecret;
+		resetAuthSecretCacheForTests();
+		resetAuthCachesForTest();
+	}
 });

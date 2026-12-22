@@ -1,10 +1,11 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { setImmediate as yieldImmediate } from "node:timers/promises";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantTxRunner } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
-import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
-import { unguardedBypassAllowed } from "../../security/bypass.js";
+import {
+	requireVerifiedPrincipal,
+	type VerifiedPrincipal,
+} from "../../security/unifiedAuthPerimeter.js";
 import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
@@ -48,8 +49,6 @@ export function extractRouteIdParam(params: unknown, key = "id"): string {
 	return typeof val === "string" ? val : "";
 }
 
-const denteAdminSecretHeader = "x-dente-admin-secret";
-
 export function getImagingOrganizationId(
 	request: FastifyRequest,
 	reply: FastifyReply,
@@ -79,60 +78,25 @@ export function parseImagingPayload<T>(
 	};
 }
 
-export function configuredDicomWebSettingsSecret(): string | null {
-	return process.env.DENTE_SETTINGS_ADMIN_SECRET?.trim() || null;
-}
-
-export function dicomWebSettingsUnguardedAllowed(): boolean {
-	return unguardedBypassAllowed("DENTE_SETTINGS_ALLOW_UNGUARDED_MUTATIONS");
-}
-
-export function timingSafeDicomWebSecretEqual(
-	providedSecret: string | null,
-	expectedSecret: string,
-): boolean {
-	if (!providedSecret) return false;
-	const providedHash = createHash("sha256").update(providedSecret).digest();
-	const expectedHash = createHash("sha256").update(expectedSecret).digest();
-	return timingSafeEqual(providedHash, expectedHash);
-}
-
 export async function requireDicomWebSettingsAccess(
 	request: FastifyRequest,
 	reply: FastifyReply,
 ): Promise<boolean> {
-	const adminSecret = configuredDicomWebSettingsSecret();
-	if (!adminSecret) {
-		if (dicomWebSettingsUnguardedAllowed()) return true;
-		reply.code(503).send({
-			error: "DicomWebSettingsAdminSecretMissing",
-			message:
-				"На сервере не задан секрет администратора клиники для проверки архива снимков.",
-		});
-		return false;
-	}
-
-	const providedSecret = request.headers[denteAdminSecretHeader];
-	const normalizedProvidedSecret = Array.isArray(providedSecret)
-		? providedSecret[0]
-		: providedSecret;
-	if (
-		timingSafeDicomWebSecretEqual(
-			typeof normalizedProvidedSecret === "string"
-				? normalizedProvidedSecret
-				: null,
-			adminSecret,
-		)
-	) {
-		return true;
-	}
-
-	reply.code(403).send({
-		error: "DicomWebSettingsAdminSecretRequired",
-		message:
-			"Для проверки архива снимков нужен действующий секрет администратора клиники.",
-	});
-	return false;
+	const principal = await requireVerifiedPrincipal(
+		request,
+		reply,
+		{ anyOf: ["clinical.read", "settings.read", "workstation.read"] },
+		{
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
+			allowAdminSecretBypass: false,
+			permissionDeniedCode: "PermissionDenied",
+			permissionDeniedPermission: "settings.read",
+			permissionDeniedMessage:
+				"Недостаточно прав для проверки архива снимков.",
+		},
+	);
+	return principal !== null;
 }
 
 export type ApiDicomScanOptions = {

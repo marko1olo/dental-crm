@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import {
 	organizations,
 	patients,
@@ -120,15 +119,17 @@ describe("EMR / SOAP Multi-Tooth Autosave, complaint Column & diaryHash Audit (M
 		});
 
 		// Проверяем физические строки в visit_diaries
-		const diaries = await db
-			.select()
-			.from(visitDiaries)
-			.where(
-				and(
-					eq(visitDiaries.visitId, visitId),
-					eq(visitDiaries.organizationId, organizationId),
+		const diaries = await withFixtureTenant(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(visitDiaries)
+				.where(
+					and(
+						eq(visitDiaries.visitId, visitId),
+						eq(visitDiaries.organizationId, organizationId),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			diaries.length,
@@ -189,17 +190,19 @@ describe("EMR / SOAP Multi-Tooth Autosave, complaint Column & diaryHash Audit (M
 		assert.equal(amendOutcome.visit.revision, 3, "При внесении ревизии в подписанный визит ревизия инкрементируется до 3");
 
 		// Проверяем обновленный дневник в БД
-		const [amendedDiary] = await db
-			.select()
-			.from(visitDiaries)
-			.where(
-				and(
-					eq(visitDiaries.visitId, visitId),
-					eq(visitDiaries.organizationId, organizationId),
-					eq(visitDiaries.diagnosisTooth, "16"),
-				),
-			)
-			.limit(1);
+		const [amendedDiary] = await withFixtureTenant(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(visitDiaries)
+				.where(
+					and(
+						eq(visitDiaries.visitId, visitId),
+						eq(visitDiaries.organizationId, organizationId),
+						eq(visitDiaries.diagnosisTooth, "16"),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.ok(amendedDiary, "Обновленный дневник зуба 16 найден");
 		assert.equal(amendedDiary.treatmentDescription, amendedTreatment);
@@ -227,15 +230,17 @@ describe("EMR / SOAP Multi-Tooth Autosave, complaint Column & diaryHash Audit (M
 		);
 
 		// Проверяем audit trail: запись в visit_diary_revisions
-		const revisions = await db
-			.select()
-			.from(visitDiaryRevisions)
-			.where(
-				and(
-					eq(visitDiaryRevisions.diaryId, amendedDiary.id),
-					eq(visitDiaryRevisions.organizationId, organizationId),
+		const revisions = await withFixtureTenant(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(visitDiaryRevisions)
+				.where(
+					and(
+						eq(visitDiaryRevisions.diaryId, amendedDiary.id),
+						eq(visitDiaryRevisions.organizationId, organizationId),
+					),
 				),
-			);
+		);
 
 		assert.ok(revisions.length >= 1, "Ревизия «Исправленному верить» должна быть сохранена");
 		assert.equal(revisions[0]?.revisionReason, "Исправленному верить");
@@ -259,11 +264,13 @@ describe("EMR / SOAP Multi-Tooth Autosave, complaint Column & diaryHash Audit (M
 
 	test("ДЕФЕКТ 5: upsertVisitDraftAutosaveInDb разрешает сохранение черновика при закрытом/подписанном визите (Мандат 8e)", async () => {
 		// Визит уже имеет статус 'signed' из теста acceptVisitDraftInDb
-		const [currentVisit] = await db
-			.select()
-			.from(visits)
-			.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
-			.limit(1);
+		const [currentVisit] = await withFixtureTenant(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(visits)
+				.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
+				.limit(1),
+		);
 
 		assert.equal(currentVisit?.status, "signed", "Визит должен быть подписан");
 
@@ -290,40 +297,53 @@ describe("EMR / SOAP Multi-Tooth Autosave, complaint Column & diaryHash Audit (M
 		assert.equal(draftResult.draft.treatmentPlan, "Полировка и покрытие фторлаком");
 
 		// Проверяем, что draftAutosave в таблице visits обновился без порчи статуса signed
-		const [updatedVisit] = await db
-			.select()
-			.from(visits)
-			.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
-			.limit(1);
+		const [updatedVisit] = await withFixtureTenant(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(visits)
+				.where(and(eq(visits.id, visitId), eq(visits.organizationId, organizationId)))
+				.limit(1),
+		);
 
 		assert.equal(updatedVisit?.status, "signed", "Статус визита остается signed");
 		assert.ok(updatedVisit?.draftAutosave, "draftAutosave в БД заполнен");
-		const savedAutosave = updatedVisit.draftAutosave as { draft?: { treatmentPlan?: string } };
-		assert.equal(savedAutosave?.draft?.treatmentPlan, "Полировка и покрытие фторлаком");
+		const savedDraft =
+			typeof updatedVisit.draftAutosave === "object" && updatedVisit.draftAutosave !== null
+				? Reflect.get(updatedVisit.draftAutosave, "draft")
+				: undefined;
+		const savedTreatmentPlan =
+			typeof savedDraft === "object" && savedDraft !== null
+				? Reflect.get(savedDraft, "treatmentPlan")
+				: undefined;
+		assert.equal(savedTreatmentPlan, "Полировка и покрытие фторлаком");
 	});
 
 	test("ДЕФЕКТ 6: executeDiaryReviseTx успешно выполняет каноническую ревизию закрытого дневника", async () => {
 		// Берем дневник зуба 16
-		const [diary16] = await db
-			.select()
-			.from(visitDiaries)
-			.where(
-				and(
-					eq(visitDiaries.visitId, visitId),
-					eq(visitDiaries.organizationId, organizationId),
-					eq(visitDiaries.diagnosisTooth, "16"),
-				),
-			)
-			.limit(1);
+		const [diary16] = await withFixtureTenant(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(visitDiaries)
+				.where(
+					and(
+						eq(visitDiaries.visitId, visitId),
+						eq(visitDiaries.organizationId, organizationId),
+						eq(visitDiaries.diagnosisTooth, "16"),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.ok(diary16, "Дневник зуба 16 должен существовать");
 
 		// Убедимся, что он заблокирован для ревизии (isLocked = true)
 		if (!diary16.isLocked) {
-			await db
-				.update(visitDiaries)
-				.set({ isLocked: true })
-				.where(eq(visitDiaries.id, diary16.id));
+			await withFixtureTenant(organizationId, async (tx) => {
+				await tx
+					.update(visitDiaries)
+					.set({ isLocked: true })
+					.where(eq(visitDiaries.id, diary16.id));
+			});
 		}
 
 		const reviseResult = await executeDiaryReviseTx({
@@ -342,11 +362,13 @@ describe("EMR / SOAP Multi-Tooth Autosave, complaint Column & diaryHash Audit (M
 		assert.ok(reviseResult.hash, "Новый diaryHash должен быть сформирован");
 
 		// Проверяем в БД
-		const [revisedDiary] = await db
-			.select()
-			.from(visitDiaries)
-			.where(eq(visitDiaries.id, diary16.id))
-			.limit(1);
+		const [revisedDiary] = await withFixtureTenant(organizationId, async (tx) =>
+			tx
+				.select()
+				.from(visitDiaries)
+				.where(eq(visitDiaries.id, diary16.id))
+				.limit(1),
+		);
 
 		assert.equal(revisedDiary?.treatmentDescription, "Окончательная полировка насадками Enhance и покрытие Bifluorid 12");
 		assert.equal(revisedDiary?.complaint, "Жалобы отсутствуют после полировки");

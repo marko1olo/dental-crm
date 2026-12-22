@@ -492,10 +492,19 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 			assert.equal(leakedRefCodes.length, 0);
 		});
 
-		// Audit immutability via definePublicRoute
+		// Audit immutability: unauthenticated rejected with 401 (H205), authenticated blocked with 403 AuditLogImmutable
+		const unauthDeleteAuditRes = await app.inject({
+			method: "DELETE",
+			url: `/api/audit/logs/${randomUUID()}`,
+		});
+		assert.equal(unauthDeleteAuditRes.statusCode, 401);
+		const unauthAuditErr = readJsonRecord(unauthDeleteAuditRes.payload);
+		assert.equal(unauthAuditErr.error, "Unauthorized");
+
 		const deleteAuditRes = await app.inject({
 			method: "DELETE",
 			url: `/api/audit/logs/${randomUUID()}`,
+			headers: adminAHeaders,
 		});
 		assert.equal(deleteAuditRes.statusCode, 403);
 		const auditErr = readJsonRecord(deleteAuditRes.payload);

@@ -89,10 +89,14 @@ export function evaluatePatientMatchCandidates(
 			bestCandidate.exactBirthDateMatch &&
 			!secondCandidate.exactBirthDateMatch &&
 			bestCandidate.confidence >= FIO_AUTO_BIND_MIN_CONFIDENCE;
+		const isHighConfidenceCandidate =
+			bestCandidate.confidence >= FIO_AUTO_BIND_MIN_CONFIDENCE ||
+			(bestCandidate.rawScore >= FIO_AUTO_BIND_MIN_CONFIDENCE &&
+				bestCandidate.confidence >= 85);
 
 		if (
 			!isDisambiguatedByBirthDate &&
-			bestCandidate.confidence >= FIO_AUTO_BIND_MIN_CONFIDENCE &&
+			isHighConfidenceCandidate &&
 			bestCandidate.confidence - secondCandidate.confidence < 8
 		) {
 			return {

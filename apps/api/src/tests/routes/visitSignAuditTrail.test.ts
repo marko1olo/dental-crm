@@ -393,6 +393,7 @@ describe("подписание приёма оставляет след в audit
 		bindServerLogger(sink);
 
 		let response: Awaited<ReturnType<typeof app.inject>>;
+		const failMutationId = randomUUID();
 		try {
 			response = await app.inject({
 				method: "POST",
@@ -400,8 +401,9 @@ describe("подписание приёма оставляет след в audit
 				headers: {
 					"x-dente-clinic-token": staffToken,
 					"x-dente-staff-token": staffToken,
+					"idempotency-key": failMutationId,
 				},
-				payload: acceptPayload({ clientMutationId: "storozh-otkaz-zhurnala" }),
+				payload: acceptPayload({ clientMutationId: failMutationId }),
 			});
 
 		assert.equal(
@@ -466,16 +468,18 @@ describe("подписание приёма оставляет след в audit
 	});
 
 	test("полезная нагрузка события несёт конфликт ревизий и клиентскую операцию", async () => {
+		const conflictMutationId = randomUUID();
 		const response = await app.inject({
 			method: "POST",
 			url: `/api/visits/${VISIT_JOURNAL_CONFLICT}/draft/accept`,
 			headers: {
 				"x-dente-clinic-token": staffToken,
 				"x-dente-staff-token": staffToken,
+				"idempotency-key": conflictMutationId,
 			},
 			// Клиент правил приём с ревизии 0, на сервере уже была 1.
 			payload: acceptPayload({
-				clientMutationId: "storozh-konflikt-zhurnala",
+				clientMutationId: conflictMutationId,
 				baseRevision: 0,
 			}),
 		});
@@ -486,7 +490,7 @@ describe("подписание приёма оставляет след в audit
 		const reason = rows[0]?.reason ?? "";
 		assert.match(
 			reason,
-			/Клиентская операция storozh-konflikt-zhurnala\./,
+			new RegExp(`Клиентская операция ${conflictMutationId}\\.`),
 			`клиентская операция обязана быть в событии, как и на пути без базы. Получено: ${reason}`,
 		);
 		assert.match(
