@@ -45,7 +45,98 @@
 - vite-web 5173 pid 26148; api-4100 pid 9080 (tsx watch). Остановить после
   съёмок. Имена по протоколу: vite-web-5173, api-4100.
 
-## Батч 1 — три линзы (S1 backend / S2 frontend / S3 product) — В РАБОТЕ
+## Батч 3 — линзы S1 (backend) и S3 (product/ops), 2026-12-22
+
+### S1 STRONG (backend)
+- Единые route-фабрики, глобальный onRoute отключён; прямые app.get только
+  у WS и тестов (lifecycleHooks.ts:138-139, routeFactories.ts:355-361).
+- RLS-ядро: GUC в той же транзакции, read→write эскалация запрещена,
+  кросс-тенантный свитч бросает CrossTenantContextError, conn-pool ловушка
+  UnscopedTenantDbAccessError (rls.ts:320-341,483-493; client.ts:320-385).
+- Fail-closed bypass: только development|test + явный флаг; без
+  AUTH_TOKEN_SECRET >=32 процесс падает (bypass.ts:50-72, authSecret.ts:101-114).
+- Деньги: assertIntegerKopecks, parseKopecks без parseFloat, splitKopecks
+  без потери; в БД bigint копейки + CHECK>=0 (money.ts:107-122,211-237,481-501).
+- Честная ошибка наружу (санитизация), аудит пробрасывает отказы, фейковый
+  fallback в пациентах убран; RLS доказана живыми DB-тестами 42501.
+
+### S1 WEAK
+- **[P1] allowClinicTokenWithoutStaff обнуляет RBAC** на финансовых маршрутах:
+  любой clinic_token проходит любое право (unifiedAuthPerimeter.ts:209-215;
+  cashboxPaymentRoutes.ts:59-66,156-163,200-207 — кассы, расходы, журнал).
+- **[P1] Двойные деньги в treatment_plans** (numeric(12,2) + bigint kopecks,
+  оба NOT NULL DEFAULT 0) и ТРИ расходящихся резолвера цены
+  (budgetTiersSummary.ts:70-79 vs budgetSigningService.ts:372-384 vs
+  treatmentPlanDropoutService.ts:35-42): легитимный ноль то воскрешается,
+  то молчит.
+- **[P1] Сбой БД при бюджетной ссылке → тихий fallback на сумму вызывающего**
+  (budgetSigningService.ts:341-342,481-486): пациент видит неподтверждённую сумму.
+- **[P1] Публичные токены**: expiresAt проверяется только с options.activeAt,
+  витринные резолверы его не передают (publicRouteIndex.ts:115-117);
+  хэш голый sha256 без соли — перебираемо для clinic_phone.
+- **[P2]** токен без exp не истекает никогда (cryptoHelper.ts:135-140);
+  staff-сессия кэшируется на 30с; T-Bank фабрикует Amount ?? 0n как paid;
+  Telegram-связка чата глотает отказ БД; идемпотентность зависит от порядка
+  регистрации плагина (optional_header vs форсированное требование);
+  гетерогенность RLS-политик + правки применённых миграций на месте (0349
+  признаёт мёртвый GUC на 22 таблицах); DENTAL_STATE_PERSISTENCE=off —
+  второй режим персистентности в прод-коде разбросан по модулям.
+- **[P3]** WS-маршруты мимо фабрик (websocket.ts:775-784, speechLive.ts:1010);
+  legacy withTenantCtx и мёртвый алиас dbSystemRaw; управленческие тесты
+  утверждают текст исходника, а не поведение (обход через обёртку не ломает ни одного).
+
+### S3 STRONG (product/ops)
+- Бэкенд-демо fail-closed (bypass.ts:50-104); 284 500 ₽ не фабрикуется
+  (digestFormatters.pure.ts:191-228 — подмена только demoShowcase+нули,
+  при недоступной БД честное предупреждение).
+- Лаборатория/аналитика: прод-ошибка вместо фейка (useLabOrdersData.ts:222-271;
+  analyticsCatalogData.ts:207-292), пустые состояния маркированы isEmpty.
+- Корневой compose fail-fast по секретам, БД/API без публикации портов;
+  rf-prod бэкап по конструкции: WAL-G обязателен, healthcheck падает
+  при простое архивации >900с (docker-compose.prod.yml:270-293,385-390).
+- CI не притворяется зелёным: решает ratchet vs потолок, tracked-ignored
+  разрыв печатается в сводку; gitleaks по полной истории (ci.yml:439-456,
+  security-performance-baseline.yml:27-33).
+- Pre-commit честно пишет SKIPPED / PASSED WITH SKIPS (pre-commit:79-83,144-153).
+
+### S3 WEAK
+- **[P1] Бинарные каталоги PostgreSQL в git**: apps/api/dente-db-backup +
+  pglite-data + .local-pg-data — 2297 tracked файлов из 41077; .gitignore:56
+  игнор не лечит уже tracked. Конфиденциальный/операционный риск №1 репозитория.
+  (Содержимое бинарников не читалось — UNKNOWN.)
+- **[P1] Регистрация клиники по умолчанию сеет демо-данные в прод-БД**:
+  seedDemoData=true (useRegister.ts:17), чекбокс предотмечен,
+  seedDeepDemoData в реальную организацию (registrationRoutes.ts:488-496),
+  у сидера нет проверки demo-org (deepDemoSeederCore.ts:55-70).
+- **[P1] Фейковый успех регистрации**: applyLocalFallback фабрикует
+  org-custom/local-token и success-toast при ЛЮБОЙ ошибке API
+  (useRegister.ts:20-32,70-73) — phantom-сессия в localStorage.
+- **[P1] Печатный журнал стерилизации фабрикует «ПРОЙДЕН»**: температура/
+  давление из булевых флагов + completed без API-вызова, демо-записи в печати
+  в любом режиме (SterilizationBatchCycleModal.tsx:126-139).
+- **[P2] Веб-демо липнет от подстроки «cbct»** и раздвоено на две реализации
+  предиката (index.ts:80-93 шире; predicates.ts:67-82 ещё шире с odontogram/stand=).
+  Совпадает с личным наблюдением L1: баннер в браузере не появился даже при
+  ?demo=1 — предикаты расходятся (см. Батч 4).
+- **[P2] Прод-compose разной строгости**: корневой fail-fast, но
+  deploy/docker-compose.prod.yml:104-107 молча подставляет московскую клинику,
+  telegram-bot compose дефолтит dental:dental.
+- **[P2] CI**: 126 смоуков «НЕ ОТКАЛИБРОВАН» не роняют сборку (ci.yml:621-630);
+  tracked-ignored гейт красный (3443 > бюджета 3168), но continue-on-error.
+- **[P3] Дрейф мандатов**: GEMINI.md:42-43 запрещает as/any, baseline легализует
+  type-assertion 1929 + ещё 569+868 (узаконенный долг 3366); шапка ROT устарела
+  (TOTAL DEBT 4340/4037 от 2026-12-15 против текущих 3366); pre-commit без
+  gitleaks-бинаря exit 0; латентная «Чухрова Лариса» в дефолтах радиологии
+  (useRadiologyExportConsultationController.ts:45-46, путь сейчас мёртв).
+
+### UNKNOWN (S1+S3 суммарно)
+- Содержимое tracked PG-кластеров (ПДн?) — нужен приватный дамп вне репо.
+- История local-secrets/*.env — была ли ротация ключей.
+- Судьба посеянных демо-пациентов в аналитике/экспорте 1С/ЕГИСЗ.
+- Живое состояние RLS в БД (применены ли 0349–0351, полнота FORCE RLS).
+- Инвалидация кэша сессий на каждом пути отзыва; повторная проверка expiresAt
+  у всех потребителей публичных токенов; census орфан-маршрутов.
+- PITR/restore rf-prod вживую; сквозной первый запуск на пустой БД.
 
 ## Батч 2 — личные метрики L1 (замерено 2026-12-22, rg/Get-Content)
 
