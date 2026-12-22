@@ -213,9 +213,16 @@ async function checkPermissionRequirement(
 	}
 
 	const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
+	const identity = getRequestIdentity(request);
+	const clinicalContext = {
+		clinicalRole: principal.clinicalRole,
+		canSignMedicalRecords: principal.canSignMedicalRecords,
+		isMedicalWorker: principal.isMedicalWorker,
+		specialties: identity.specialties ?? null,
+	};
 
 	if (typeof requirement === "string") {
-		if (roleHasPermissionWithOverrides(principal.role, requirement, overrides)) {
+		if (roleHasPermissionWithOverrides(principal.role, requirement, overrides, clinicalContext)) {
 			return true;
 		}
 		reply.code(403).send({
@@ -230,7 +237,7 @@ async function checkPermissionRequirement(
 	}
 
 	const allowedAny = requirement.anyOf.some((perm) =>
-		roleHasPermissionWithOverrides(principal.role, perm, overrides),
+		roleHasPermissionWithOverrides(principal.role, perm, overrides, clinicalContext),
 	);
 	if (allowedAny) return true;
 

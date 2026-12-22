@@ -18,7 +18,6 @@ import { unguardedBypassAllowed } from "../bypass.js";
 import { getRequestIdentity } from "../identity.js";
 import {
 	permissionRefusalMessage,
-	roleHasPermission,
 	roleHasPermissionWithOverrides,
 } from "./permissionChecks.js";
 import type { Permission } from "./permissionMatrix.js";
@@ -235,7 +234,18 @@ export async function requirePermission(
 	const actorRole = identity.role;
 
 	const overrides = await fetchRoleMatrixOverrides(orgId, tx);
-	const hasAccess = roleHasPermissionWithOverrides(actorRole, permission, overrides);
+	const clinicalContext = {
+		clinicalRole: identity.clinicalRole ?? null,
+		canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+		isMedicalWorker: identity.isMedicalWorker,
+		specialties: identity.specialties ?? null,
+	};
+	const hasAccess = roleHasPermissionWithOverrides(
+		actorRole,
+		permission,
+		overrides,
+		clinicalContext,
+	);
 
 	// ACID Transactional Audit Logging в единую таблицу audit_events
 	const writeAudit = async (executor: TenantDb) =>
@@ -341,9 +351,18 @@ export function enforcePermissionWhenStaffKnown(
 			);
 		});
 	}
-	const hasAccess = cachedOverrides
-		? roleHasPermissionWithOverrides(identity.role, permission, cachedOverrides)
-		: roleHasPermission(identity.role, permission);
+	const clinicalContext = {
+		clinicalRole: identity.clinicalRole ?? null,
+		canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+		isMedicalWorker: identity.isMedicalWorker,
+		specialties: identity.specialties ?? null,
+	};
+	const hasAccess = roleHasPermissionWithOverrides(
+		identity.role,
+		permission,
+		cachedOverrides,
+		clinicalContext,
+	);
 
 	if (!hasAccess) {
 		reply.code(403).send({

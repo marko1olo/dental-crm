@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
 import {
@@ -117,7 +117,9 @@ describe("непроверенная организация из заголов�
 		await inProcessApp.ready();
 
 		try {
-			await db.select({ id: organizations.id }).from(organizations).limit(1);
+			await withTenantReadCtx(TOKEN_ORG, async (tx) => {
+				await tx.select({ id: organizations.id }).from(organizations).limit(1);
+			});
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
 			databaseAvailable = false;
@@ -198,30 +200,39 @@ describe("непроверенная организация из заголов�
 		assert.ok(Array.isArray(body.evaluations));
 	});
 
-	test("живой сервер: чтение по заголовку организации остаётся рабочим", async (t) => {
+	test("живой сервер: чтение по сырому заголовку организации отклонено, подписанный токен кабинета работает", async (t) => {
 		if (!databaseAvailable) {
 			t.skip("PostgreSQL недоступен: проверка требует запроса к базе");
 			return;
 		}
 
-		const response = await fetch(`${baseUrl}/api/clinical/tasks`, {
+		const unsignedRes = await fetch(`${baseUrl}/api/clinical/tasks`, {
 			method: "GET",
 			headers: { [ORGANIZATION_HEADER]: ATTACKER_ORG },
 		});
+		const rawUnsigned = await unsignedRes.text();
+		assert.equal(unsignedRes.status, 401, rawUnsigned);
+		const unsignedBody: unknown = JSON.parse(rawUnsigned);
+		assert.equal(
+			typeof unsignedBody === "object" && unsignedBody !== null && "error" in unsignedBody
+				? unsignedBody.error
+				: null,
+			"UnverifiedOrganizationCannotMutate",
+		);
 
-		assert.equal(response.status, 200, await response.text());
+		const signedRes = await fetch(`${baseUrl}/api/clinical/tasks`, {
+			method: "GET",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+		});
+		assert.equal(signedRes.status, 200, await signedRes.text());
 	});
 
-	test("app.inject без слушающего порта: заголовок организации работает и на POST", async (t) => {
+	test("app.inject без слушающего порта: сырой заголовок организации на POST тоже отклонён", async (t) => {
 		if (!databaseAvailable) {
 			t.skip("PostgreSQL недоступен: проверка требует запроса к базе");
 			return;
 		}
 
-		// Ровно этим способом аутентифицируются tests/routes/* — patientRecall,
-		// patientDuplicates, communicationsOutbox, communicationCampaigns,
-		// appointmentReminders, dayConfirmations, managerReports, clinical, ai.
-		// Если бы отказ был по методу запроса, они падали бы все.
 		const response = await inProcessApp.inject({
 			method: "POST",
 			url: "/api/clinical/rules/evaluate",
@@ -229,7 +240,13 @@ describe("непроверенная организация из заголов�
 			payload: evaluatePayload(),
 		});
 
-		assert.equal(response.statusCode, 200, response.body);
-		assert.ok(Array.isArray(JSON.parse(response.body).evaluations));
+		assert.equal(response.statusCode, 401, response.body);
+		const body: unknown = JSON.parse(response.body);
+		assert.equal(
+			typeof body === "object" && body !== null && "error" in body
+				? body.error
+				: null,
+			"UnverifiedOrganizationCannotMutate",
+		);
 	});
 });

@@ -338,7 +338,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						reply.code(404);
 						return {
 							error: "VisitNotFound",
-							message: "Указанный приём не найден у данного пациента.",
+							message: "Указанный приём не найден у этого пациента.",
 						};
 					}
 				}

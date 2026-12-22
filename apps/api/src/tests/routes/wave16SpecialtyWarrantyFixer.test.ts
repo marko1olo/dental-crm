@@ -21,6 +21,7 @@ import {
 	users,
 	visits,
 	warrantyCertificates,
+	warrantyCheckupCycles,
 } from "../../db/schema.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerClinicalImplantRoutes } from "../../routes/clinicalImplants/index.js";
@@ -103,6 +104,7 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 			] as const) {
 				await withFixtureTenant(orgId, async (tx) => {
 					await tx.delete(patientReclamations).where(eq(patientReclamations.organizationId, orgId));
+					await tx.delete(warrantyCheckupCycles).where(eq(warrantyCheckupCycles.organizationId, orgId));
 					await tx.delete(warrantyCertificates).where(eq(warrantyCertificates.organizationId, orgId));
 					await tx.delete(labOrders).where(eq(labOrders.organizationId, orgId));
 					await tx.delete(patientImplantInstallations).where(eq(patientImplantInstallations.organizationId, orgId));
@@ -111,8 +113,22 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 					await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, orgId));
 					await tx.delete(toothStateHistory).where(eq(toothStateHistory.organizationId, orgId));
 					await tx.delete(toothStates).where(eq(toothStates.organizationId, orgId));
+					await tx.execute(sql`
+						DELETE FROM periodontogram_sites
+						WHERE snapshot_id IN (
+							SELECT id FROM periodontogram_snapshots WHERE organization_id = ${orgId}::uuid
+						)
+					`);
+					await tx.execute(sql`
+						DELETE FROM periodontogram_teeth
+						WHERE snapshot_id IN (
+							SELECT id FROM periodontogram_snapshots WHERE organization_id = ${orgId}::uuid
+						)
+					`);
 					await tx.delete(periodontogramSnapshots).where(eq(periodontogramSnapshots.organizationId, orgId));
+					await tx.execute(sql`DELETE FROM visit_unit_economics WHERE organization_id = ${orgId}::uuid`);
 					await tx.delete(visits).where(eq(visits.organizationId, orgId));
+					await tx.execute(sql`DELETE FROM invoice_items WHERE organization_id = ${orgId}::uuid`);
 					await tx.delete(patientInvoices).where(eq(patientInvoices.organizationId, orgId));
 					await tx.execute(sql`delete from patient_recalls where organization_id = ${orgId}`);
 

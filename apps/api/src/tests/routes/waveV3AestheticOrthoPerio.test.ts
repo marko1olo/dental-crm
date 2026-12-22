@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { dbRaw } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
+	aiUsageLedger,
 	autopilotSequences,
 	cephAnalyses,
 	clinics,
@@ -92,6 +93,7 @@ async function cleanupFixtureOrg(orgId: string): Promise<void> {
 		await tx.delete(documentSignatures).where(eq(documentSignatures.organizationId, orgId));
 		await tx.delete(generatedDocuments).where(eq(generatedDocuments.organizationId, orgId));
 		await tx.delete(patients).where(eq(patients.organizationId, orgId));
+		await tx.delete(aiUsageLedger).where(eq(aiUsageLedger.organizationId, orgId));
 		await tx.delete(users).where(eq(users.organizationId, orgId));
 		await tx.delete(clinics).where(eq(clinics.organizationId, orgId));
 		await tx.delete(organizations).where(eq(organizations.id, orgId));

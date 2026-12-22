@@ -533,7 +533,7 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 				if (!visitRow) {
 					return reply.code(404).send({
 						error: "VisitNotFound",
-						message: "Указанный приём не найден у данного пациента.",
+						message: "Указанный приём не найден у этого пациента.",
 					});
 				}
 			}

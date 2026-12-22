@@ -96,15 +96,19 @@ export function labClinicalPermission(
 				});
 				return false;
 			}
-			// Операции записи требуют clinical.write (с учётом оверрайдов клиники),
-			// чтобы read-only роли (assistant, nurse, зубной техник и др.) не могли править/удалять наряды ЗТЛ.
-			// Исключение: admin_clinical (роль admin с подтверждённой клинической квалификацией).
-			if (
-				permissionLabel === "clinical.lab_order.write" &&
-				evalAccess.normalizedRole !== "admin_clinical"
-			) {
+			// Операции записи требуют clinical.write (с учётом оверрайдов клиники и клинического контекста admin_clinical),
+			// чтобы read-only роли (assistant, nurse, зубной техник и др.) и неклинический admin не могли править/удалять наряды ЗТЛ.
+			if (permissionLabel === "clinical.lab_order.write") {
 				const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
-				if (!roleHasPermissionWithOverrides(principal.role, "clinical.write", overrides)) {
+				if (
+					!roleHasPermissionWithOverrides(principal.role, "clinical.write", overrides, {
+						clinicalRole: principal.clinicalRole ?? identity.clinicalRole,
+						canSignMedicalRecords:
+							principal.canSignMedicalRecords ?? identity.canSignMedicalRecords,
+						specialties: identity.specialties,
+						isMedicalWorker: principal.isMedicalWorker ?? identity.isMedicalWorker,
+					})
+				) {
 					reply.code(403).send({
 						error: "PermissionDenied",
 						permission: permissionLabel,

@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { TOKEN_SECRET } from "../../routes/auth.js";
+import { organizations, users } from "../../db/schema.js";
 import { registerAnesthesiaRoutes } from "../../routes/anesthesia.js";
 import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
 import { registerFiscalReceiptRoutes } from "../../routes/fiscal/fiscalReceiptRoutes.js";
@@ -15,11 +16,17 @@ import { registerStaffRoutes } from "../../routes/staff.js";
 import { registerVisitRoutes } from "../../routes/visits.js";
 import { registerAiAnalysisRoutes } from "../../routes/imaging/aiAnalysisRoutes.js";
 import { registerStudiesRoutes } from "../../routes/imaging/studiesRoutes.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import {
+	getRequestIdentity,
+	invalidateStaffSessionCache,
+} from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { fixtureUuid, withFixtureTenant } from "../support/fixtureOrganizations.js";
 
-const ORG_ID = "123e4567-e89b-12d3-a456-4266141740ff";
-const USER_ID = "123e4567-e89b-12d3-a456-426614174001";
+const FIXTURE = "apiContractsAndErrorHardening";
+const ORG_ID = fixtureUuid(FIXTURE, 1);
+const USER_ID = fixtureUuid(FIXTURE, 10);
+const SESSION_ID = fixtureUuid(FIXTURE, 20);
 
 describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Defense)", () => {
 	let app: FastifyInstance;
@@ -54,6 +61,38 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 
 		await app.ready();
 
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника контрактов API",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: USER_ID,
+					organizationId: ORG_ID,
+					fullName: "Владелец контрактов API",
+					email: "api-contracts-owner@test.local",
+					passwordHash: "synthetic-hash",
+					role: "owner",
+					isActive: true,
+					currentSessionId: SESSION_ID,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						organizationId: ORG_ID,
+						role: "owner",
+						isActive: true,
+						currentSessionId: SESSION_ID,
+					},
+				});
+		});
+		invalidateStaffSessionCache(USER_ID, ORG_ID);
+
 		const clinicToken = signToken(
 			{ organizationId: ORG_ID },
 			TOKEN_SECRET(),
@@ -64,7 +103,12 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 		};
 
 		const staffToken = signToken(
-			{ organizationId: ORG_ID, userId: USER_ID, role: "owner" },
+			{
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				role: "owner",
+				sessionId: SESSION_ID,
+			},
 			TOKEN_SECRET(),
 			3600,
 		);
@@ -75,6 +119,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(USER_ID, ORG_ID);
 		await app.close();
 		process.env = originalEnv;
 	});

@@ -99,14 +99,53 @@ export function isExecutiveRole(role: string | null | undefined): boolean {
 	return roleHasPermission(normalizeStaffRole(normalized), "analytics.pnl");
 }
 
+export interface ClinicalPermissionContext {
+	clinicalRole?: string | null | undefined;
+	canSignMedicalRecords?: boolean | undefined;
+	isMedicalWorker?: boolean | undefined;
+	specialties?: readonly string[] | null | undefined;
+}
+
+function hasAdminClinicalWriteAuthority(
+	permission: "clinical.write" | "egisz.submit",
+	clinicalContext?: ClinicalPermissionContext | null | undefined,
+): boolean {
+	if (!clinicalContext) return false;
+	if (clinicalContext.isMedicalWorker === false) return false;
+	if (clinicalContext.canSignMedicalRecords === true) return true;
+	const clinRole = clinicalContext.clinicalRole?.trim().toLowerCase();
+	if (clinRole && clinRole !== "admin" && clinRole !== "owner") {
+		if (roleHasPermission(clinRole, permission)) {
+			return true;
+		}
+	}
+	if (Array.isArray(clinicalContext.specialties)) {
+		for (const rawSpecialty of clinicalContext.specialties) {
+			const specialty = rawSpecialty.trim().toLowerCase();
+			if (
+				specialty &&
+				specialty !== "admin" &&
+				specialty !== "owner" &&
+				roleHasPermission(specialty, permission)
+			) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 /**
  * Проверка прав роли с учетом сохраненных в БД переопределений матрицы прав (roleMatrixOverrides).
  * Поддерживает как прямые ключи backend-прав (e.g. "finance.write"), так и гранулярные ключи UI.
+ * Для роли `admin` права `clinical.write` и `egisz.submit` разрешены только при подтверждённой
+ * врачебной квалификации / праве подписи ЭМК и без `isMedicalWorker: false`.
  */
 export function roleHasPermissionWithOverrides(
 	role: string | null | undefined,
 	permission: Permission,
 	overrides?: Record<string, Record<string, string | boolean>> | null,
+	clinicalContext?: ClinicalPermissionContext | null | undefined,
 ): boolean {
 	if (!role) return false;
 	const normalizedRole = role.toLowerCase().trim();
@@ -114,6 +153,16 @@ export function roleHasPermissionWithOverrides(
 	// Владелец клиники обладает безусловным доступом (Мандат 8e / 8n)
 	if (normalizedRole === "owner") {
 		return true;
+	}
+
+	// Системный администратор без подтверждённой врачебной роли / права подписи ЭМК
+	// не получает clinical.write и egisz.submit даже через переопределения матрицы прав.
+	if (
+		normalizedRole === "admin" &&
+		(permission === "clinical.write" || permission === "egisz.submit") &&
+		!hasAdminClinicalWriteAuthority(permission, clinicalContext)
+	) {
+		return false;
 	}
 
 	if (overrides && typeof overrides === "object") {
@@ -160,15 +209,6 @@ export function roleHasPermissionWithOverrides(
 				}
 			}
 		}
-	}
-
-	// Системный администратор без клинической роли не имеет права подписи ЭМК и отправки в ЕГИСЗ
-	// (согласовано с evaluateClinicalAccess("admin") в medicalSecrecyWarden.ts)
-	if (
-		normalizedRole === "admin" &&
-		(permission === "clinical.write" || permission === "egisz.submit")
-	) {
-		return false;
 	}
 
 	// По умолчанию проверяем базовую матрицу прав
