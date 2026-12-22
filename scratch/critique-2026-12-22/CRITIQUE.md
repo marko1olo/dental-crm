@@ -46,4 +46,37 @@
   съёмок. Имена по протоколу: vite-web-5173, api-4100.
 
 ## Батч 1 — три линзы (S1 backend / S2 frontend / S3 product) — В РАБОТЕ
-## Батч 2 — личные метрики L1 (гиганты, !important, z-index, TODO) — В РАБОТЕ
+
+## Батч 2 — личные метрики L1 (замерено 2026-12-22, rg/Get-Content)
+
+### Гигантские файлы (строки, без тестов)
+Web топ: radiology-математика концентрирует монстров —
+cbctVolumeCompare.ts 3283, cephContourAutoAlign.ts 3029, cbctTmjCondyleMath.ts 2221,
+cbctToothAxisSegmentation.ts 1793, cbctTrgProjection.ts 1657, ridgeViterbiArchSolver.ts 1529.
+API-клиенты: cashboxApi.ts 1364, patientsApi.ts 1343, imagingApi.ts 1269, scheduleApi.ts 1152
+(god-file паттерн на сервисной границе). DenteRechartsImpl.tsx 1291.
+Api топ (прод): acquiringGatewayService.ts 1860 — остальные в топе тесты
+(chainReconProof 2541, patientDebt.test 2056).
+
+### !important (гейт: 1946/4693)
+Концентрация в override-слоях печати/мобильных: 06-print-a4.css — 203,
+search-inputs.css — 50, odontogramMobileQuadrants.css — 48,
+patientCreateModalMobile.css — 45. Диагноз: каскад чинят слоями переопределений,
+а не исходной специфичностью. Это системный стиль, а не случаи.
+
+### z-index — сильное
+Монстров z>=1000 в проде не нашлось: совпадения только в тестах,
+assert'ящих их отсутствие (z-[10050], z-[1100]). Шкала соблюдается.
+
+### Мелкие счётчики (rg -o, сырые — с оговорками)
+- TODO/FIXME в прод-исходниках: **5** — дисциплина высокая.
+- `console.log(`: 699 вхождения в web+api src (включая тесты; AST-правило
+  ratchet console-noise считает иначе — точная цифра UNKNOWN).
+- `as any`: 124 в web src.
+- `.skip(` в тестах: 472 сырых вхождения (включая строки ассёртов; AST HARD_ZERO
+  test-skipped — истина требует прогона ratchet, UNKNOWN).
+
+### Вывод батча
+Монстры — не в UI (там декомпозиция по мандату 8b работает), а в двух местах:
+1) радиология (CBCT-математика без модульных швов), 2) API-клиенты (god-files).
+CSS-долг — override-слои. z-index и TODO — образцово.
