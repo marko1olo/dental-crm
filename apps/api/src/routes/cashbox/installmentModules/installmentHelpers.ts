@@ -3,7 +3,7 @@
  */
 
 import { kopecksToRubles } from "@dental/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/rls.js";
 import { cashBoxes, installmentContracts, installmentTranches } from "../../../db/schema.js";
@@ -83,7 +83,13 @@ export async function resolveLockedCashBoxForInstallment(
 	const [preferred] = await tx
 		.select()
 		.from(cashBoxes)
-		.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, defaultType)))
+		.where(
+			and(
+				eq(cashBoxes.organizationId, orgId),
+				eq(cashBoxes.type, defaultType),
+				eq(cashBoxes.isLocked, false),
+			),
+		)
 		.orderBy(asc(cashBoxes.id))
 		.for("update")
 		.limit(1);
@@ -91,11 +97,21 @@ export async function resolveLockedCashBoxForInstallment(
 		return { ok: true, box: preferred };
 	}
 
+	const preferCashlessRank =
+		defaultType === "cashless"
+			? sql`case when ${cashBoxes.isCashless} or ${cashBoxes.type} in ('cashless', 'sbp') then 0 else 1 end`
+			: sql`case when not ${cashBoxes.isCashless} and ${cashBoxes.type} = 'main' then 0 when not ${cashBoxes.isCashless} then 1 else 2 end`;
+
 	const [fallback] = await tx
 		.select()
 		.from(cashBoxes)
-		.where(eq(cashBoxes.organizationId, orgId))
-		.orderBy(asc(cashBoxes.id))
+		.where(
+			and(
+				eq(cashBoxes.organizationId, orgId),
+				eq(cashBoxes.isLocked, false),
+			),
+		)
+		.orderBy(preferCashlessRank, asc(cashBoxes.id))
 		.for("update")
 		.limit(1);
 	if (!fallback) {

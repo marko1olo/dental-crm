@@ -363,6 +363,7 @@ export async function handleCloseCashShift(
 							.from(cashBoxes)
 							.where(and(eq(cashBoxes.organizationId, orgId), inArray(cashBoxes.id, boxIds)))
 							.orderBy(asc(cashBoxes.id))
+							.for("update")
 					: [];
 			const boxMap = new Map(boxes.map((b) => [b.id, b]));
 
@@ -399,25 +400,21 @@ export async function handleCloseCashShift(
 				}
 
 				const grossShiftIncomeKop =
-					rublesToKopecks(reconciliationResult.totals.incomeCashRub || 0) +
-					rublesToKopecks(reconciliationResult.totals.incomeElectronicRub || 0) +
-					rublesToKopecks(reconciliationResult.totals.incomeSbpRub || 0) +
-					rublesToKopecks(reconciliationResult.totals.advanceOffsetRub || 0) +
-					rublesToKopecks(reconciliationResult.totals.insuranceTotalRub || 0);
+					reconciliationResult.totalsKopecks.incomeCashKop +
+					reconciliationResult.totalsKopecks.incomeElectronicKop +
+					reconciliationResult.totalsKopecks.incomeSbpKop +
+					reconciliationResult.totalsKopecks.advanceOffsetKop +
+					reconciliationResult.totalsKopecks.insuranceTotalKop;
 				const incomeTotalKop =
-					grossShiftIncomeKop > 0
-						? grossShiftIncomeKop
+					grossShiftIncomeKop > 0n
+						? Number(grossShiftIncomeKop)
 						: Number(shift.incomeTotalKopecks ?? 0);
-				const reconciledReturnKop = rublesToKopecks(
-					reconciliationResult.totals.returnTotalRub || 0,
-				);
-				const reconciledOpExpenseKop = rublesToKopecks(
-					reconciliationResult.totals.operationalExpenseRub || 0,
-				);
-				const combinedExpenseKop = reconciledReturnKop + reconciledOpExpenseKop;
+				const combinedExpenseKop =
+					reconciliationResult.totalsKopecks.returnTotalKop +
+					reconciliationResult.totalsKopecks.operationalExpenseKop;
 				const expenseTotalKop =
-					combinedExpenseKop > 0
-						? combinedExpenseKop
+					combinedExpenseKop > 0n
+						? Number(combinedExpenseKop)
 						: Number(shift.expenseTotalKopecks ?? 0);
 
 				const [updatedShift] = await tx

@@ -7,7 +7,7 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
@@ -143,13 +143,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 			.where(
 				and(
 					eq(advanceDepositTaggings.organizationId, organizationId),
-					or(
-						eq(advanceDepositTaggings.patientId, patientId),
-						and(
-							isNull(advanceDepositTaggings.patientId),
-							eq(advanceDepositTaggings.patientName, balance.patientFullName),
-						),
-					),
+					eq(advanceDepositTaggings.patientId, patientId),
 					inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
 				),
 			)
@@ -284,7 +278,8 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 			);
 	}
 
-	const debitMethod = "family_wallet" as const;
+	const isPersonalAdvanceOnly = familyDebitedKop === 0 && personalDebitedKop > 0;
+	const debitMethod = isPersonalAdvanceOnly ? ("other" as const) : ("family_wallet" as const);
 	const debitSource =
 		familyDebitedKop > 0 && personalDebitedKop > 0
 			? "mixed_advance"
@@ -314,14 +309,25 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 			method: debitMethod,
 			status: "paid",
 			clientMutationId: idempotencyKey,
-			fiscalReceipt: {
-				operationType: "income" as const,
-				calculationMethod: "full_payment" as const,
-				calculationSubject: "service" as const,
-				advancePaymentRub: totalAmountRub,
-				advanceOffsetKopecks: amountKopecks,
-				depositKopecks: amountKopecks,
-			},
+			fiscalReceipt: isPersonalAdvanceOnly
+				? {
+						operationType: "income" as const,
+						calculationMethod: "advance_offset" as const,
+						calculationSubject: "payment" as const,
+						advancePaymentRub: totalAmountRub,
+						advanceOffsetKopecks: amountKopecks,
+						depositKopecks: amountKopecks,
+						isPersonalAdvanceOffset: true,
+					}
+				: {
+						operationType: "income" as const,
+						calculationMethod: "full_payment" as const,
+						calculationSubject: "payment" as const,
+						advancePaymentRub: totalAmountRub,
+						advanceOffsetKopecks: amountKopecks,
+						depositKopecks: amountKopecks,
+						isFamilyWallet: true,
+					},
 			note: operationNote,
 			paidAt: now,
 		})
@@ -365,6 +371,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		organizationId,
 		paymentId: payment.id,
 		visitId: visitId ?? null,
+		clientMutationId: idempotencyKey,
 		receiptType: "income",
 		status: "pending_print",
 		payloadJson: {

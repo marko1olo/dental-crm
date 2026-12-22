@@ -15,6 +15,7 @@ import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
+	CertificateIssuanceError,
 	executeIssueGiftCertificate,
 	lookupGiftCertificateBySerial,
 } from "./certificateIssuance.js";
@@ -31,7 +32,7 @@ const LOYALTY_READ_PERMISSION = {
 	anyOf: ["patients.read", "finance.read", "communications.read"],
 } as const;
 const LOYALTY_WRITE_PERMISSION = {
-	anyOf: ["patients.write", "finance.write", "communications.write"],
+	anyOf: ["patients.write", "finance.write"],
 } as const;
 
 const validateCertificateBodySchema = z
@@ -69,16 +70,27 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const certDto = await executeIssueGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
+			let certDto;
+			try {
+				certDto = await executeIssueGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
+			} catch (err) {
+				if (err instanceof CertificateIssuanceError) {
+					return reply.status(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
+				throw err;
+			}
 			if (!certDto) {
 				return reply.status(500).send({ message: "Не удалось выпустить сертификат" });
 			}
 
-			if (idempotencyKey && certDto.relatedPaymentId) {
+			if (idempotencyKey && certDto.replayed) {
 				reply.header("idempotency-replayed", "true");
 			}
 
-			return reply.status(201).send({
+			return reply.status(certDto.replayed ? 200 : 201).send({
 				success: true,
 				certificate: certDto,
 			});

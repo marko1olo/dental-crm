@@ -16,11 +16,7 @@ import {
 } from "../../core/routeFactories.js";
 import {
 	enforcePermissionWhenStaffKnown,
-	getCachedRoleMatrixOverrides,
-	roleHasPermission,
-	roleHasPermissionWithOverrides,
 } from "../../security/permissions.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
@@ -98,29 +94,13 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/finance/family/pay",
-		permission: { anyOf: ["finance.write", "clinical.write"] },
+		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
 		idempotency: "domain_managed",
-		handler: async ({ request: req, reply }) => {
+		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance payment");
 			if (!organizationId) return;
-			const identity = getRequestIdentity(req);
-			const cachedOverrides = identity.organizationId
-				? getCachedRoleMatrixOverrides(identity.organizationId)
-				: null;
-			const hasFinanceWrite = cachedOverrides
-				? roleHasPermissionWithOverrides(identity.role, "finance.write", cachedOverrides)
-				: roleHasPermission(identity.role, "finance.write");
-			const hasClinicalWrite = cachedOverrides
-				? roleHasPermissionWithOverrides(identity.role, "clinical.write", cachedOverrides)
-				: roleHasPermission(identity.role, "clinical.write");
-			const isDoctorRole =
-				identity.role?.toLowerCase() === "doctor" ||
-				identity.role?.toLowerCase() === "head_doctor";
-
-			if (!hasFinanceWrite && !hasClinicalWrite && !isDoctorRole) {
-				if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
-			}
+			if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
 
 			const payParsed = familyPaymentSchema.safeParse(req.body);
 			if (!payParsed.success) {
@@ -154,7 +134,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 					clientMutationId: mutationId,
 					documentId: payParsed.data.documentId,
 					visitId: payParsed.data.visitId,
-				});
+				}, tx);
 
 				const finalBalKop =
 					result.newBalanceKopecks != null
@@ -293,6 +273,7 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 					clinic: clinicInfo,
 					signatory,
 					customPayerPatientId: payerPatientId || undefined,
+					txClient: tx,
 				});
 
 				const taxPayload = {

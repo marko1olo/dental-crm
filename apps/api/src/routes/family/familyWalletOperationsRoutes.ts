@@ -25,7 +25,7 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
 		idempotency: "domain_managed",
-		handler: async ({ request: req, reply }) => {
+		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family wallet topup");
 			if (!organizationId) return;
 			if (!enforcePermissionWhenStaffKnown(req, reply, "finance.write")) return;
@@ -44,7 +44,7 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 				const result = await familyWalletService.topup({
 					organizationId, familyGroupId: parsed.data.familyGroupId, patientId: parsed.data.patientId,
 					amountRub: parsed.data.amountRub, amountKopecks: parsed.data.amountKopecks, method: parsed.data.method, clientMutationId: mutationId, notes: parsed.data.comment,
-				});
+				}, tx);
 				const payload = {
 					payment: result.payment,
 					newBalance: kopecksToNumericString(

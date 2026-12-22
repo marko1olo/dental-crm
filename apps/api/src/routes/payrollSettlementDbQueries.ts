@@ -57,6 +57,7 @@ export interface SettlementPeriodCloseParams {
 	readonly netPayoutRub?: number | undefined;
 	readonly markPaid?: boolean | undefined;
 	readonly rkoNumber?: string | undefined;
+	readonly idempotencyKey?: string | undefined;
 }
 
 function resolveBoxBalanceKopecks(box: {
@@ -174,6 +175,41 @@ export async function closeSettlementPeriodInDb(
 			.limit(1);
 
 		const now = new Date();
+		const effectiveIdemKey = params.idempotencyKey?.trim() || undefined;
+		if (effectiveIdemKey && existingRows[0]?.isFinalized) {
+			const existingForKey = await tx
+				.select({ id: cashOperations.id })
+				.from(cashOperations)
+				.where(
+					and(
+						eq(cashOperations.organizationId, organizationId),
+						sql`${cashOperations.metadata}->>'statementId' = ${existingRows[0].id}`,
+						sql`${cashOperations.metadata}->>'idempotencyKey' = ${effectiveIdemKey}`,
+					),
+				)
+				.limit(1);
+			if (existingForKey.length > 0) {
+				const closedApptsReplay = await tx
+					.select({ id: appointments.id })
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, organizationId),
+							eq(appointments.doctorUserId, doctorId),
+							isNotSandboxAppointmentSql(),
+							gte(appointments.startsAt, fromDate),
+							lte(appointments.startsAt, toDate),
+						),
+					);
+				return {
+					statement: existingRows[0],
+					statementId: existingRows[0].id,
+					closedAppointmentsCount: closedApptsReplay.length,
+					replayed: true,
+				};
+			}
+		}
+
 		let statementId: string;
 		let statementRow: typeof doctorPayrollStatements.$inferSelect | undefined;
 
@@ -197,7 +233,7 @@ export async function closeSettlementPeriodInDb(
 		const ndflKop = toBigIntKopecks(params.ndfl13Kopecks ?? rublesToKopecks(params.ndfl13Rub ?? 0));
 		const payoutKop = params.netPayoutKopecks !== undefined
 			? toBigIntKopecks(params.netPayoutKopecks)
-			: totalAccruedKop - ndflKop - penaltiesKop;
+			: totalAccruedKop - ndflKop;
 		const laborCode137DeferredKop = params.laborCode137DeferredKopecks !== undefined
 			? toBigIntKopecks(params.laborCode137DeferredKopecks)
 			: 0n;
@@ -327,7 +363,13 @@ export async function closeSettlementPeriodInDb(
 					? await tx
 						.select()
 						.from(cashBoxes)
-						.where(and(eq(cashBoxes.id, preferredBoxId), eq(cashBoxes.organizationId, organizationId)))
+						.where(
+							and(
+								eq(cashBoxes.id, preferredBoxId),
+								eq(cashBoxes.organizationId, organizationId),
+								eq(cashBoxes.isLocked, false),
+							),
+						)
 						.orderBy(asc(cashBoxes.id))
 						.limit(1)
 						.for("update")
@@ -347,6 +389,11 @@ export async function closeSettlementPeriodInDb(
 				if (box) {
 					const curBalanceKop = resolveBoxBalanceKopecks(box);
 					const newBalanceKop = curBalanceKop - deltaKop;
+					if (newBalanceKop < 0n) {
+						throw new Error(
+							`Недостаточно средств в кассе «${box.name}» для выплаты зарплаты (доступно ${kopecksToRubles(Number(curBalanceKop))} ₽, требуется ${kopecksToRubles(Number(deltaKop))} ₽)`,
+						);
+					}
 
 					const preferredShiftId = existingCashOps[0]?.shiftId;
 					const [activeShift] = await tx
@@ -412,6 +459,7 @@ export async function closeSettlementPeriodInDb(
 							rkoNumber: effectiveRkoNumber,
 							doctorId: doctorId,
 							period: periodKey,
+							...(effectiveIdemKey ? { idempotencyKey: effectiveIdemKey } : {}),
 						},
 					});
 				}
@@ -436,6 +484,7 @@ export async function closeSettlementPeriodInDb(
 			statement: statementRow,
 			statementId,
 			closedAppointmentsCount: closedAppts.length,
+			replayed: false,
 		};
 	};
 
@@ -450,6 +499,7 @@ export async function reopenSettlementPeriodInDb(
 	doctorId: string,
 	periodKey: string,
 	externalTx?: TenantDb | undefined,
+	idempotencyKey?: string | undefined,
 ) {
 	const executeReopen = async (tx: TenantDb) => {
 		await assertAccountingPeriodOpen(tx, orgId, periodKey);
@@ -531,11 +581,35 @@ export async function reopenSettlementPeriodInDb(
 
 		const lastExpenseOp = [...linkedCashOps].reverse().find((op) => op.operationType === "expense") ?? linkedCashOps[0];
 
+		const effectiveIdemKey = idempotencyKey?.trim() || undefined;
+		if (effectiveIdemKey) {
+			const existingStornoForKey = await tx
+				.select({ id: cashOperations.id })
+				.from(cashOperations)
+				.where(
+					and(
+						eq(cashOperations.organizationId, orgId),
+						sql`${cashOperations.metadata}->>'idempotencyKey' = ${effectiveIdemKey}`,
+						sql`${cashOperations.metadata}->>'isStorno' = 'true'`,
+					),
+				)
+				.limit(1);
+			if (existingStornoForKey.length > 0 && existingStatements[0] && !existingStatements[0].isFinalized) {
+				return existingStatements[0];
+			}
+		}
+
 		if (netToRefundKop > 0n && lastExpenseOp) {
 			const [box] = await tx
 				.select()
 				.from(cashBoxes)
-				.where(and(eq(cashBoxes.id, lastExpenseOp.cashBoxId), eq(cashBoxes.organizationId, orgId)))
+				.where(
+					and(
+						eq(cashBoxes.id, lastExpenseOp.cashBoxId),
+						eq(cashBoxes.organizationId, orgId),
+						eq(cashBoxes.isLocked, false),
+					),
+				)
 				.orderBy(asc(cashBoxes.id))
 				.for("update")
 				.limit(1);
@@ -553,8 +627,8 @@ export async function reopenSettlementPeriodInDb(
 					.where(and(eq(cashBoxes.id, box.id), eq(cashBoxes.organizationId, orgId)));
 
 				let activeShiftId: string | null = null;
-				if (lastExpenseOp.shiftId) {
-					const [openShift] = await tx
+				const [openShift] = lastExpenseOp.shiftId
+					? await tx
 						.select()
 						.from(cashBoxShifts)
 						.where(
@@ -566,10 +640,27 @@ export async function reopenSettlementPeriodInDb(
 						)
 						.orderBy(asc(cashBoxShifts.id))
 						.for("update")
+						.limit(1)
+					: [];
+				const [currentOpenShift] = openShift
+					? [openShift]
+					: await tx
+						.select()
+						.from(cashBoxShifts)
+						.where(
+							and(
+								eq(cashBoxShifts.organizationId, orgId),
+								eq(cashBoxShifts.cashBoxId, box.id),
+								eq(cashBoxShifts.status, "open"),
+							),
+						)
+						.orderBy(asc(cashBoxShifts.id))
+						.for("update")
 						.limit(1);
+				if (currentOpenShift) {
+					activeShiftId = currentOpenShift.id;
 					if (openShift) {
-						activeShiftId = openShift.id;
-						const prevExpKop = resolveShiftExpenseKopecks(openShift);
+						const prevExpKop = resolveShiftExpenseKopecks(currentOpenShift);
 						const rawNextExp = prevExpKop - netToRefundKop;
 						const nextExpKop = rawNextExp > 0n ? rawNextExp : 0n;
 						await tx
@@ -578,7 +669,7 @@ export async function reopenSettlementPeriodInDb(
 								expenseTotalKopecks: nextExpKop,
 								updatedAt: now,
 							})
-							.where(and(eq(cashBoxShifts.id, openShift.id), eq(cashBoxShifts.organizationId, orgId)));
+							.where(and(eq(cashBoxShifts.id, currentOpenShift.id), eq(cashBoxShifts.organizationId, orgId)));
 					}
 				}
 
@@ -603,6 +694,7 @@ export async function reopenSettlementPeriodInDb(
 						doctorId,
 						period: periodKey,
 						annulledReason: "reopen_settlement_period",
+						...(effectiveIdemKey ? { idempotencyKey: effectiveIdemKey } : {}),
 					},
 				});
 			}

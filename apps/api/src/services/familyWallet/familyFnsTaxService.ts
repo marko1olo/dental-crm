@@ -19,7 +19,7 @@ import {
 	type TaxDeductionPaymentItem,
 } from "@dental/shared";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { familyGroups, patientRelationships, patients, payments } from "../../db/schema.js";
 import {
@@ -41,8 +41,9 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 	readonly clinic: FnsClinicInfo;
 	readonly signatory: FnsTaxPayload["signatory"];
 	readonly customPayerPatientId?: string | undefined;
+	readonly txClient?: TenantDb | undefined;
 }): Promise<readonly FnsTaxCertificateSummary[]> {
-	const { organizationId, familyGroupId, taxYear, clinic, signatory, customPayerPatientId } = params;
+	const { organizationId, familyGroupId, taxYear, clinic, signatory, customPayerPatientId, txClient } = params;
 	const trimmedTaxYear = String(taxYear).trim();
 	const targetYear = Number.parseInt(trimmedTaxYear, 10);
 	if (!/^\d{4}$/.test(trimmedTaxYear) || !Number.isInteger(targetYear) || targetYear < 2000 || targetYear > 2100) {
@@ -53,14 +54,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		);
 	}
 
-	const {
-		family,
-		payerPatient,
-		members,
-		allPayments,
-		relationships,
-		payerId,
-	} = await withTenantReadCtx(organizationId, async (tx) => {
+	const loadFamilyData = async (tx: TenantDb) => {
 		// 1. Fetch family group
 		const [familyRow] = await tx
 			.select()
@@ -173,7 +167,17 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			relationships: relationshipRows,
 			payerId: resolvedPayerId,
 		};
-	});
+	};
+	const {
+		family,
+		payerPatient,
+		members,
+		allPayments,
+		relationships,
+		payerId,
+	} = txClient
+		? await loadFamilyData(txClient)
+		: await withTenantReadCtx(organizationId, loadFamilyData);
 
 	void family;
 	const memberIds = members.map((m) => m.id);

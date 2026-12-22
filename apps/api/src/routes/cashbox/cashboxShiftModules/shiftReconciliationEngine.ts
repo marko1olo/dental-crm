@@ -60,6 +60,15 @@ export interface ShiftReconciliationResult {
 	shift: typeof cashBoxShifts.$inferSelect;
 	box: typeof cashBoxes.$inferSelect | undefined;
 	totals: CalculatedShiftTotals;
+	totalsKopecks: {
+		incomeCashKop: bigint;
+		incomeElectronicKop: bigint;
+		incomeSbpKop: bigint;
+		advanceOffsetKop: bigint;
+		insuranceTotalKop: bigint;
+		returnTotalKop: bigint;
+		operationalExpenseKop: bigint;
+	};
 	zReportNumber: string;
 	zReportData: ZReportDataPayload;
 	discrepancyType: "balanced" | "excess" | "shortage";
@@ -368,7 +377,7 @@ export async function calculateShiftTenderTotals(
 	}
 
 	// Only explicit return/refund operations belong in returnKop (host/operational expenses stay separate)
-	if (opsReturnCashKop > 0 && (isMainBox || isExtraBox || isCashlessBox)) {
+	if (opsReturnCashKop > 0 && (isMainBox || isExtraBox || (isCashlessBox && !isDmsBox && !isAccountBox))) {
 		returnKop = opsReturnCashKop;
 	}
 
@@ -536,13 +545,14 @@ export async function reconcileSingleShift(
 		discrepancyType = "shortage";
 	}
 
-	const incomeCashRub = input.incomeCashRub ?? calculatedTotals.incomeCashRub;
-	const incomeElectronicRub = input.incomeElectronicRub ?? calculatedTotals.incomeElectronicRub;
-	const incomeSbpRub = input.incomeSbpRub ?? calculatedTotals.incomeSbpRub;
-	const advanceOffsetRub = input.advanceOffsetRub ?? calculatedTotals.advanceOffsetRub;
-	const insuranceTotalRub = input.insuranceTotalRub ?? calculatedTotals.insuranceTotalRub;
-	const returnTotalRub = input.returnTotalRub ?? calculatedTotals.returnTotalRub;
-	const netRevenueRub = input.netRevenueRub ?? calculatedTotals.netRevenueRub;
+	// Серверный Z-отчёт строится строго по данным БД; клиентские итоги не перезаписывают выручку/возвраты.
+	const incomeCashRub = calculatedTotals.incomeCashRub;
+	const incomeElectronicRub = calculatedTotals.incomeElectronicRub;
+	const incomeSbpRub = calculatedTotals.incomeSbpRub;
+	const advanceOffsetRub = calculatedTotals.advanceOffsetRub;
+	const insuranceTotalRub = calculatedTotals.insuranceTotalRub;
+	const returnTotalRub = calculatedTotals.returnTotalRub;
+	const netRevenueRub = calculatedTotals.netRevenueRub;
 
 	// Gross inflow equals netRevenue + returns; validateTenderParity sums gross positive tenders
 	const grossDueKopecks = Math.max(0, rubToKopecks(netRevenueRub) + rubToKopecks(returnTotalRub));
@@ -619,6 +629,15 @@ export async function reconcileSingleShift(
 		shift,
 		box: targetBox,
 		totals: calculatedTotals,
+		totalsKopecks: {
+			incomeCashKop: BigInt(rubToKopecks(calculatedTotals.incomeCashRub)),
+			incomeElectronicKop: BigInt(rubToKopecks(calculatedTotals.incomeElectronicRub)),
+			incomeSbpKop: BigInt(rubToKopecks(calculatedTotals.incomeSbpRub)),
+			advanceOffsetKop: BigInt(rubToKopecks(calculatedTotals.advanceOffsetRub)),
+			insuranceTotalKop: BigInt(rubToKopecks(calculatedTotals.insuranceTotalRub)),
+			returnTotalKop: BigInt(rubToKopecks(calculatedTotals.returnTotalRub)),
+			operationalExpenseKop: BigInt(rubToKopecks(calculatedTotals.operationalExpenseRub)),
+		},
 		zReportNumber,
 		zReportData,
 		discrepancyType,

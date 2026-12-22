@@ -20,7 +20,7 @@ const LOYALTY_READ_PERMISSION = {
 	anyOf: ["patients.read", "finance.read", "communications.read"],
 } as const;
 const LOYALTY_WRITE_PERMISSION = {
-	anyOf: ["patients.write", "finance.write", "communications.write"],
+	anyOf: ["patients.write", "finance.write"],
 } as const;
 
 const patientIdParamSchema = z

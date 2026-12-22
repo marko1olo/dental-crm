@@ -281,8 +281,30 @@ export async function executeRedeemGiftCertificate(
 					? parseKopecks(amountToRedeemRub)
 					: (invoiceAmountKop > 0 ? invoiceAmountKop : currentBalanceKop);
 
+		if (!Number.isFinite(requestedDeductionKop) || requestedDeductionKop <= 0) {
+			return { error: true, message: "Сумма списания сертификата должна быть больше 0", code: 400 };
+		}
+
+		const targetPatientId =
+			patientId ||
+			lockedInvoice?.patientId ||
+			cert.recipientPatientId ||
+			cert.purchaserPatientId ||
+			null;
+
+		if (invoiceId && !targetPatientId) {
+			return {
+				error: true,
+				message: "Не удалось определить пациента для проведения платежа по счёту",
+				code: 400,
+			};
+		}
+
 		const maxAllowedKop = invoiceAmountKop > 0 ? Math.min(currentBalanceKop, invoiceAmountKop) : currentBalanceKop;
 		const redeemedKop = Math.min(maxAllowedKop, requestedDeductionKop);
+		if (redeemedKop <= 0) {
+			return { error: true, message: "Сумма списания сертификата должна быть больше 0", code: 400 };
+		}
 		const redeemedRub = kopecksToRubles(redeemedKop);
 		const newBalanceKop = Math.max(0, currentBalanceKop - redeemedKop);
 		const newBalanceRub = kopecksToRubles(newBalanceKop);
@@ -305,21 +327,6 @@ export async function executeRedeemGiftCertificate(
 		let paymentId: string | null = null;
 		let invoicePaid = false;
 		let remainingInvoiceKop = Math.max(0, invoiceAmountKop - redeemedKop);
-
-		const targetPatientId =
-			patientId ||
-			lockedInvoice?.patientId ||
-			cert.recipientPatientId ||
-			cert.purchaserPatientId ||
-			null;
-
-		if (invoiceId && !targetPatientId) {
-			return {
-				error: true,
-				message: "Не удалось определить пациента для проведения платежа по счёту",
-				code: 400,
-			};
-		}
 
 		if (targetPatientId) {
 			// Проводка платежа: метод строго канонический "certificate" (SEV-1)
@@ -345,8 +352,16 @@ export async function executeRedeemGiftCertificate(
 			const [cashDeskBox] = await tx
 				.select()
 				.from(cashBoxes)
-				.where(eq(cashBoxes.organizationId, orgId))
-				.orderBy(asc(cashBoxes.id))
+				.where(
+					and(
+						eq(cashBoxes.organizationId, orgId),
+						eq(cashBoxes.isLocked, false),
+					),
+				)
+				.orderBy(
+					sql`case when ${cashBoxes.isMain} or ${cashBoxes.type} = 'main' then 0 when not ${cashBoxes.isCashless} then 1 else 2 end`,
+					asc(cashBoxes.id),
+				)
 				.limit(1)
 				.for("update");
 
@@ -389,6 +404,7 @@ export async function executeRedeemGiftCertificate(
 			await tx.insert(fiscalReceiptQueue).values({
 				organizationId: orgId,
 				paymentId: payRecord?.id,
+				clientMutationId: clientMutationId ?? null,
 				receiptType: "income",
 				status: "pending_print",
 				payloadJson: {

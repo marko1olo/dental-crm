@@ -2,16 +2,18 @@ import {
 	getLoyaltyTierDefinition,
 	kopecksToNumericString,
 	parseKopecks,
+	sumPaymentFlowBigInt,
 	type LoyaltyTierId,
 } from "@dental/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
-import { patientInvoices } from "../../db/schema.js";
+import { installmentContracts, patientInvoices, payments } from "../../db/schema.js";
 
 export function isPgUniqueViolation(err: unknown): boolean {
-	const candidate = err as { code?: unknown; cause?: unknown };
-	if (candidate?.code === "23505") return true;
-	if (candidate?.cause) return isPgUniqueViolation(candidate.cause);
+	if (!err || typeof err !== "object") return false;
+	if (Reflect.get(err, "code") === "23505") return true;
+	const cause = Reflect.get(err, "cause");
+	if (cause) return isPgUniqueViolation(cause);
 	return false;
 }
 
@@ -36,6 +38,7 @@ export async function lockAndResolveLoyaltyInvoice(
 		.select({
 			id: patientInvoices.id,
 			patientId: patientInvoices.patientId,
+			visitId: patientInvoices.visitId,
 			status: patientInvoices.status,
 			totalPriceKopecks: patientInvoices.totalPriceKopecks,
 		})
@@ -55,6 +58,7 @@ export async function lockAndResolveLoyaltyInvoice(
 	}
 	if (
 		invoice.status === "paid" ||
+		invoice.status === "paid_warranty" ||
 		invoice.status === "refunded" ||
 		invoice.status === "voided" ||
 		invoice.status === "cancelled"
@@ -63,8 +67,65 @@ export async function lockAndResolveLoyaltyInvoice(
 	}
 
 	const invoiceTotalKop = resolveCanonicalInvoiceTotalKop(invoice);
-	const invoiceTotalRub = Number(kopecksToNumericString(invoiceTotalKop));
-	return { ok: true, invoiceTotalRub, invoiceTotalKop };
+	let useLegacyVisitFallback = false;
+	if (invoice.visitId) {
+		const [cntRow] = await tx
+			.select({ cnt: sql<number>`count(*)::int` })
+			.from(patientInvoices)
+			.where(
+				and(
+					eq(patientInvoices.organizationId, params.orgId),
+					eq(patientInvoices.visitId, invoice.visitId),
+				),
+			);
+		useLegacyVisitFallback = (cntRow?.cnt ?? 0) === 1;
+	}
+	const linkedContracts = await tx
+		.select({ id: installmentContracts.id })
+		.from(installmentContracts)
+		.where(
+			and(
+				eq(installmentContracts.organizationId, params.orgId),
+				eq(installmentContracts.patientId, invoice.patientId),
+				or(
+					eq(installmentContracts.invoiceId, invoice.id),
+					sql`${installmentContracts.notes} like ${`%[invoice:${invoice.id}]%`}`,
+				),
+			),
+		);
+	const linkedContractIds = linkedContracts.map((c) => c.id);
+	const linkConditions = [eq(payments.invoiceId, invoice.id), eq(payments.documentId, invoice.id)];
+	if (linkedContractIds.length > 0) {
+		linkConditions.push(inArray(payments.installmentContractId, linkedContractIds));
+		linkConditions.push(inArray(payments.documentId, linkedContractIds));
+	}
+	if (invoice.visitId && useLegacyVisitFallback) {
+		const visitLegacyCond = and(eq(payments.visitId, invoice.visitId), isNull(payments.documentId));
+		if (visitLegacyCond) linkConditions.push(visitLegacyCond);
+	}
+	const paidRows = await tx
+		.select({
+			amountKopecks: payments.amountKopecks,
+			status: payments.status,
+			fiscalReceipt: payments.fiscalReceipt,
+		})
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, params.orgId),
+				eq(payments.patientId, invoice.patientId),
+				or(eq(payments.status, "paid"), eq(payments.status, "refunded")),
+				linkConditions.length === 1 ? linkConditions[0] : or(...linkConditions),
+			),
+		);
+	const flow = sumPaymentFlowBigInt(paidRows, "ledger");
+	const netPaidKop = flow.netKopecks > 0n ? Number(flow.netKopecks) : 0;
+	const remainingKop = Math.max(0, invoiceTotalKop - netPaidKop);
+	if (invoiceTotalKop > 0 && remainingKop <= 0) {
+		return { ok: false, message: "Счёт уже полностью оплачен", code: 409 };
+	}
+	const remainingRub = Number(kopecksToNumericString(remainingKop));
+	return { ok: true, invoiceTotalRub: remainingRub, invoiceTotalKop: remainingKop };
 }
 
 export function resolvePatientLoyaltyCoveragePercent(params: {

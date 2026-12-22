@@ -17,6 +17,7 @@ import {
 	detectChannelFromSource,
 	normalizeChannelKey,
 	ONLINE_CHANNEL_DEFS,
+	sumMarketingNetPaymentKopecksBigInt,
 } from "./marketingAnalyticsUtils.js";
 
 export interface RawLeadData {
@@ -41,6 +42,10 @@ export interface RawPaymentData {
 	amountRub?: string | number | null;
 	amountKopecks?: string | number | bigint | null;
 	status?: string | null;
+	parentPaymentId?: string | null;
+	note?: string | null;
+	fiscalReceipt?: unknown;
+	signedFlowKopecks?: string | number | bigint | null;
 }
 
 export interface RawPatientData {
@@ -131,19 +136,18 @@ export function calculateMarketingAttributionReport(params: {
 		}
 	}
 
-	// Patient revenue map (in kopecks, net of refunds)
-	const patientRevenueKop = new Map<string, number>();
+	// Patient revenue map (in kopecks, net of refunds; uses canonical double-entry flow math)
+	const paymentsByPatient = new Map<string, RawPaymentData[]>();
 	for (const pay of allPayments) {
 		if (pay.status && pay.status !== "paid" && pay.status !== "refunded") continue;
-		const cur = patientRevenueKop.get(pay.patientId) || 0;
-		const kopecks =
-			pay.amountKopecks != null && Number(pay.amountKopecks) !== 0
-				? Number(pay.amountKopecks)
-				: pay.amountRub != null
-					? rublesToKopecks(Number(pay.amountRub))
-					: 0;
-		const signedKopecks = pay.status === "refunded" ? -Math.abs(kopecks) : kopecks;
-		patientRevenueKop.set(pay.patientId, cur + signedKopecks);
+		const list = paymentsByPatient.get(pay.patientId) ?? [];
+		list.push(pay);
+		paymentsByPatient.set(pay.patientId, list);
+	}
+	const patientRevenueKop = new Map<string, number>();
+	for (const [patientId, rows] of paymentsByPatient.entries()) {
+		const netBig = sumMarketingNetPaymentKopecksBigInt(rows);
+		patientRevenueKop.set(patientId, Number(netBig));
 	}
 
 	// Channel spend map

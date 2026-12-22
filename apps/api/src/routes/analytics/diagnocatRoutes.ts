@@ -34,12 +34,23 @@ export function resolveAiDiagnosticsRangeStartUtc(
 		const mondayYmd = `${mondayUtc.getUTCFullYear()}-${pad2(mondayUtc.getUTCMonth() + 1)}-${pad2(mondayUtc.getUTCDate())}`;
 		return getClinicDayBoundsUtc(mondayYmd, tz).startUtc;
 	}
-	if (range === "month" || range === "last_month") {
+	if (range === "month") {
 		return getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-01`, tz).startUtc;
 	}
-	if (range === "quarter" || range === "last_3_months") {
+	if (range === "last_month") {
+		const prevYear = wall.month === 1 ? wall.year - 1 : wall.year;
+		const prevMonth = wall.month === 1 ? 12 : wall.month - 1;
+		return getClinicDayBoundsUtc(`${prevYear}-${pad2(prevMonth)}-01`, tz).startUtc;
+	}
+	if (range === "quarter") {
 		const quarterStartMonth = Math.floor((wall.month - 1) / 3) * 3 + 1;
 		return getClinicDayBoundsUtc(`${wall.year}-${pad2(quarterStartMonth)}-01`, tz).startUtc;
+	}
+	if (range === "last_3_months") {
+		const totalMonths = wall.year * 12 + (wall.month - 1) - 3;
+		const startYear = Math.floor(totalMonths / 12);
+		const startMonth = (totalMonths % 12) + 1;
+		return getClinicDayBoundsUtc(`${startYear}-${pad2(startMonth)}-01`, tz).startUtc;
 	}
 	if (range === "year" || range === "this_year") {
 		return getClinicDayBoundsUtc(`${wall.year}-01-01`, tz).startUtc;

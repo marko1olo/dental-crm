@@ -16,8 +16,8 @@ import {
 	cleanPhoneDigits,
 	detectChannelFromSource,
 	safePercent,
+	sumMarketingNetPaymentKopecksBigInt,
 } from "./marketingAnalyticsUtils.js";
-import { rublesToKopecks } from "@dental/shared";
 
 /**
  * Расчет пошаговой воронки онлайн-самозаписи.
@@ -95,14 +95,8 @@ export function calculateOnlineBookingFunnel(params: {
 	const rawPaid = Math.max(0, uniquePaidPatients);
 	const paid = Math.min(attended, rawPaid);
 
-	const rawTotalRevenueKopecks = onlinePayments.reduce((acc, p) => {
-		const kopecks =
-			p.amountKopecks != null && Number(p.amountKopecks) !== 0
-				? Number(p.amountKopecks)
-				: rublesToKopecks(Number(p.amountRub || 0));
-		return acc + (p.status === "refunded" ? -Math.abs(kopecks) : kopecks);
-	}, 0);
-	const totalRevenueKopecks = Math.max(0, rawTotalRevenueKopecks);
+	const onlineNetKopecks = sumMarketingNetPaymentKopecksBigInt(onlinePayments);
+	const totalRevenueKopecks = Number(onlineNetKopecks > 0n ? onlineNetKopecks : 0n);
 
 	const stepSlotDropoff = views > 0 ? safePercent((1 - slotSelected / views) * 100) : 0;
 	const stepBookedDropoff = slotSelected > 0 ? safePercent((1 - booked / slotSelected) * 100) : 0;
@@ -147,15 +141,11 @@ export function generateMarketingReportsSummary(params: {
 }) {
 	const { allLeads, allPayments } = params;
 
-	const rawTotalRevenueKopecks = allPayments.reduce((acc, p) => {
-		if (p.status && p.status !== "paid" && p.status !== "refunded") return acc;
-		const kopecks =
-			p.amountKopecks != null && Number(p.amountKopecks) !== 0
-				? Number(p.amountKopecks)
-				: rublesToKopecks(Number(p.amountRub || 0));
-		return acc + (p.status === "refunded" ? -Math.abs(kopecks) : kopecks);
-	}, 0);
-	const totalRevenueKopecks = Math.max(0, rawTotalRevenueKopecks);
+	const filteredPayments = allPayments.filter(
+		(p) => !p.status || p.status === "paid" || p.status === "refunded",
+	);
+	const summaryNetKopecks = sumMarketingNetPaymentKopecksBigInt(filteredPayments);
+	const totalRevenueKopecks = Number(summaryNetKopecks > 0n ? summaryNetKopecks : 0n);
 
 	const channelCounts: Record<string, { leads: number; revenueKopecks: number }> = {};
 	for (const lead of allLeads) {

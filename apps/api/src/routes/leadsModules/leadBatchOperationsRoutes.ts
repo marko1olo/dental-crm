@@ -8,7 +8,7 @@ import {
 } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
-import { crmLeads, crmLeadStageHistory } from "../../db/schema.js";
+import { crmLeads, crmLeadStageHistory, users } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { serializeLeadRow } from "./types.js";
 
@@ -41,6 +41,17 @@ export async function registerLeadBatchOperationsRoutes(app: FastifyInstance): P
 				});
 			}
 			const { leadIds, toStage, reason, assignedDoctorId } = parsed.data;
+
+			if (assignedDoctorId) {
+				const [doctor] = await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(and(eq(users.id, assignedDoctorId), eq(users.organizationId, organizationId)))
+					.limit(1);
+				if (!doctor) {
+					return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден в текущей клинике." });
+				}
+			}
 
 			const changedByUserId =
 				principal.userId && z.string().uuid().safeParse(principal.userId).success

@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation } from "../../core/routeFactories.js";
-import { db } from "../../db/client.js";
+import type { TenantDb } from "../../db/rls.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
@@ -32,7 +32,7 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 		authOptions: LEAD_CONVERSION_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: leadIdParamsSchema,
-		handler: async ({ organizationId, params, request: req, reply }) => {
+		handler: async ({ tx, organizationId, params, request: req, reply }) => {
 			const { id } = params;
 			if (!isValidUuid(id)) {
 				return reply.code(400).send({
@@ -49,7 +49,7 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 			}
 
 			return await convertLeadToAppointment({
-				db,
+				tx,
 				wsBroker,
 				organizationId,
 				leadId: id,
@@ -61,6 +61,7 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 	});
 
 	const createPatientFromLeadHandler = async (
+		tx: TenantDb,
 		organizationId: string,
 		id: string,
 		req: FastifyRequest,
@@ -73,7 +74,7 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 			});
 		}
 		return await createPatientFromLead({
-			db,
+			tx,
 			wsBroker,
 			organizationId,
 			leadId: id,
@@ -89,7 +90,7 @@ export async function registerLeadConversionRoutes(app: FastifyInstance): Promis
 		authOptions: LEAD_CONVERSION_AUTH,
 		idempotency: "optional_header",
 		paramsSchema: leadIdParamsSchema,
-		handler: async ({ organizationId, params, request, reply }) =>
-			createPatientFromLeadHandler(organizationId, params.id, request, reply),
+		handler: async ({ tx, organizationId, params, request, reply }) =>
+			createPatientFromLeadHandler(tx, organizationId, params.id, request, reply),
 	});
 }

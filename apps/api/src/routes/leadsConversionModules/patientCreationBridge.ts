@@ -86,16 +86,17 @@ export async function resolveOrCreatePatientFromLead(
 }
 
 export async function createPatientFromLead(params: {
-	db: typeof db;
+	tx?: TenantDb | undefined;
+	db?: typeof db | undefined;
 	wsBroker: typeof wsBroker;
 	organizationId: string;
 	leadId: string;
 	reply: FastifyReply;
 	req?: FastifyRequest;
 }) {
-	const { wsBroker, organizationId, leadId, reply, req } = params;
+	const { tx: externalTx, wsBroker, organizationId, leadId, reply, req } = params;
 
-	const result = await withTenantWriteCtx(organizationId, async (tx) => {
+	const runCreate = async (tx: TenantDb) => {
 		const [lead] = await tx
 			.select()
 			.from(crmLeads)
@@ -114,16 +115,6 @@ export async function createPatientFromLead(params: {
 				? identity.userId
 				: null;
 
-		if (!res.alreadyExisted) {
-			await saveLeadCommunicationConsents(tx, {
-				organizationId,
-				patientId: res.patient.id,
-				consentMedical: true,
-				consentMarketing: false,
-				decidedByUserId: changedByUserId,
-			});
-		}
-
 		if (lead.status !== "converted") {
 			await recordLeadStageTransition({
 				tx,
@@ -138,7 +129,11 @@ export async function createPatientFromLead(params: {
 		}
 
 		return res;
-	});
+	};
+
+	const result = externalTx
+		? await runCreate(externalTx)
+		: await withTenantWriteCtx(organizationId, runCreate);
 
 	if ("notFound" in result) {
 		return reply.code(404).send({ error: "LeadNotFound", message: "Обращение не найдено в клинике." });

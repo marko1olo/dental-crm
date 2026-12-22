@@ -20,6 +20,7 @@ import {
 } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { isPaymentExplicitRefundRowSql } from "../../../../db/paymentRefundSql.js";
 import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
 import { withTenantWriteCtx } from "../../../../db/rls.js";
 import {
@@ -39,6 +40,16 @@ import type { ApplyCashBoxRefundParams, DbClientOrTransaction, PrintResultMetada
 import { resolvePatientCustomerContact } from "./receiptCorrectionValidation.js";
 import { isTrainingSandboxRecordInTx } from "../../../../services/finance/trainingSandboxIsolation.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../../sberbankRoutes/fiscalTaxation.js";
+
+export class InsufficientCashBoxBalanceError extends Error {
+	readonly statusCode = 400;
+	readonly code = "InsufficientCashBoxBalance";
+
+	constructor(message: string) {
+		super(message);
+		this.name = "InsufficientCashBoxBalanceError";
+	}
+}
 
 function resolveSafeBoxBalanceKop(box: {
 	balanceKopecks: number | bigint | null | undefined;
@@ -91,6 +102,11 @@ export async function applyCashBoxFiscalRefund(
 	if (cashKop > 0) {
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(mainBox);
 		const balanceAfterKop = balanceBeforeKop - cashKopBig;
+		if (balanceAfterKop < 0n) {
+			throw new InsufficientCashBoxBalanceError(
+				"Недостаточно наличных средств в кассовом ящике для проведения возврата.",
+			);
+		}
 
 		await tx
 			.update(cashBoxes)
@@ -152,6 +168,11 @@ export async function applyCashBoxFiscalRefund(
 	if (electronicKop > 0) {
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(electronicTargetBox);
 		const balanceAfterKop = balanceBeforeKop - electronicKopBig;
+		if (balanceAfterKop < 0n) {
+			throw new InsufficientCashBoxBalanceError(
+				"Недостаточно средств на безналичном счёте кассы для проведения возврата.",
+			);
+		}
 
 		await tx
 			.update(cashBoxes)
@@ -263,6 +284,7 @@ async function updateRefundedPaymentRecord(
 				eq(payments.organizationId, orgId),
 				eq(payments.patientId, existingPayment.patientId),
 				inArray(payments.status, ["refunded", "paid"]),
+				isPaymentExplicitRefundRowSql(),
 				or(
 					eq(payments.parentPaymentId, existingPayment.id),
 					sql`${payments.note} LIKE ${`%[ref:${existingPayment.id}]%`}`,
@@ -521,6 +543,7 @@ export async function handleFiscalRefund(
 			.values({
 				organizationId: orgId,
 				paymentId: null,
+				clientMutationId: effectiveMutationId,
 				receiptType: "income_return",
 				status: "pending_print",
 				payloadJson: {
@@ -598,77 +621,88 @@ export async function handleFiscalRefund(
 	const now = new Date();
 
 	// Phase 3: Atomic payment status reversal, queue finalization, invoice sync & cashbox/shift ledger
-	const phase3Result = await withTenantWriteCtx(orgId, async (tx) => {
-		let validPaymentId: string | null = null;
-		let alreadyRefunded = false;
-		if (data.originalPaymentId) {
-			const updatedPayment = await updateRefundedPaymentRecord(
-				tx,
-				orgId,
-				data.originalPaymentId,
-				data.totalRefundKopecks,
-				{
-					mutationId: effectiveMutationId,
-					reason: data.reason,
-					refundCashKopecks: data.refundCashKopecks,
-					refundElectronicKopecks: data.refundElectronicKopecks,
-					refundPrepaidKopecks: data.refundPrepaidKopecks,
-					fiscalDocumentNumber: printResult.fiscalDocumentNumber ?? undefined,
-					ofdVerificationUrl: printResult.ofdVerificationUrl ?? undefined,
-				},
-			);
-			validPaymentId = updatedPayment?.id ?? null;
-			alreadyRefunded = updatedPayment?.alreadyRefunded ?? false;
-			if (updatedPayment?.documentId && isValidUuid(updatedPayment.documentId)) {
-				await reconcileInvoiceBalanceInDb(tx, orgId, updatedPayment.documentId);
+	let phase3Result: { alreadyRefunded: boolean };
+	try {
+		phase3Result = await withTenantWriteCtx(orgId, async (tx) => {
+			let validPaymentId: string | null = null;
+			let alreadyRefunded = false;
+			if (data.originalPaymentId) {
+				const updatedPayment = await updateRefundedPaymentRecord(
+					tx,
+					orgId,
+					data.originalPaymentId,
+					data.totalRefundKopecks,
+					{
+						mutationId: effectiveMutationId,
+						reason: data.reason,
+						refundCashKopecks: data.refundCashKopecks,
+						refundElectronicKopecks: data.refundElectronicKopecks,
+						refundPrepaidKopecks: data.refundPrepaidKopecks,
+						fiscalDocumentNumber: printResult.fiscalDocumentNumber ?? undefined,
+						ofdVerificationUrl: printResult.ofdVerificationUrl ?? undefined,
+					},
+				);
+				validPaymentId = updatedPayment?.id ?? null;
+				alreadyRefunded = updatedPayment?.alreadyRefunded ?? false;
+				if (updatedPayment?.documentId && isValidUuid(updatedPayment.documentId)) {
+					await reconcileInvoiceBalanceInDb(tx, orgId, updatedPayment.documentId);
+				}
 			}
+
+			const payloadToStore: Record<string, unknown> = {
+				...compiled,
+				clientMutationId: effectiveMutationId,
+				originalReceiptNumber: data.originalReceiptNumber ?? null,
+				fnSerial: printResult.fnSerial,
+				fiscalDocumentNumber: printResult.fiscalDocumentNumber,
+				fiscalSign: printResult.fiscalSign,
+				ofdVerificationUrl: printResult.ofdVerificationUrl,
+				receiptIssuedAt: printResult.receiptIssuedAt,
+			};
+
+			await tx
+				.update(fiscalReceiptQueue)
+				.set({
+					paymentId: validPaymentId,
+					status: printResult.status,
+					payloadJson: payloadToStore,
+					lastError: isOffline ? printResult.errorMessage || "Касса оффлайн при возврате" : null,
+					retryCount: isOffline ? 1 : 0,
+					printedAt: isOffline ? null : now,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(fiscalReceiptQueue.id, queueRow.id),
+						eq(fiscalReceiptQueue.organizationId, orgId),
+					),
+				);
+
+			if (!alreadyRefunded) {
+				await applyCashBoxFiscalRefund(
+					tx,
+					orgId,
+					{
+						...data,
+						...(preflight.originalPaymentMethod
+							? { refundMethod: preflight.originalPaymentMethod }
+							: {}),
+					},
+					printResult,
+				);
+			}
+
+			return { alreadyRefunded };
+		});
+	} catch (err) {
+		if (err instanceof InsufficientCashBoxBalanceError) {
+			return reply.status(err.statusCode).send({
+				error: err.code,
+				message: err.message,
+			});
 		}
-
-		const payloadToStore: Record<string, unknown> = {
-			...compiled,
-			clientMutationId: effectiveMutationId,
-			originalReceiptNumber: data.originalReceiptNumber ?? null,
-			fnSerial: printResult.fnSerial,
-			fiscalDocumentNumber: printResult.fiscalDocumentNumber,
-			fiscalSign: printResult.fiscalSign,
-			ofdVerificationUrl: printResult.ofdVerificationUrl,
-			receiptIssuedAt: printResult.receiptIssuedAt,
-		};
-
-		await tx
-			.update(fiscalReceiptQueue)
-			.set({
-				paymentId: validPaymentId,
-				status: printResult.status,
-				payloadJson: payloadToStore,
-				lastError: isOffline ? printResult.errorMessage || "Касса оффлайн при возврате" : null,
-				retryCount: isOffline ? 1 : 0,
-				printedAt: isOffline ? null : now,
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(fiscalReceiptQueue.id, queueRow.id),
-					eq(fiscalReceiptQueue.organizationId, orgId),
-				),
-			);
-
-		if (!alreadyRefunded) {
-			await applyCashBoxFiscalRefund(
-				tx,
-				orgId,
-				{
-					...data,
-					...(preflight.originalPaymentMethod
-						? { refundMethod: preflight.originalPaymentMethod }
-						: {}),
-				},
-				printResult,
-			);
-		}
-
-		return { alreadyRefunded };
-	});
+		throw err;
+	}
 
 	return reply.status(200).send({
 		success: true,

@@ -4,8 +4,8 @@ import {
 	parseKopecks,
 	sumKopecks,
 } from "@dental/shared";
-import { and, asc, eq, sql } from "drizzle-orm";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { and, asc, eq, or, sql } from "drizzle-orm";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients } from "../../db/schema.js";
 import {
 	deductUnspentPointsFifo,
@@ -192,7 +192,8 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 		};
 	};
 
-	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx));
+	const execTenant = () =>
+		p.txClient ? withSavepoint(p.txClient, runInTx) : withTenantWriteCtx(p.orgId, runInTx);
 
 	if (p.clientMutationId) {
 		try {
@@ -232,7 +233,9 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 						newPendingPoints: Number(currBal?.pendingPoints ?? 0),
 					};
 				};
-				const replayed = await withTenantReadCtx(p.orgId, lookupReplay);
+				const replayed = p.txClient
+					? await lookupReplay(p.txClient)
+					: await withTenantReadCtx(p.orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;
@@ -251,15 +254,41 @@ export interface ExecuteConfirmHoldParams {
 }
 
 export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
+	const confirmMutationId = p.clientMutationId || `confirm:${p.holdId}`;
+	const holdMarker = `[hold:${p.holdId}]`;
+
 	const runInTx = async (tx: TenantDb) => {
-		const [existingConfirmed] = await tx
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext(${p.orgId} || ':bonus_confirm:' || ${p.holdId}))`,
+		);
+
+		const [holdTx] = await tx
 			.select()
 			.from(bonusTransactions)
 			.where(
 				and(
 					eq(bonusTransactions.organizationId, p.orgId),
 					eq(bonusTransactions.id, p.holdId),
+					eq(bonusTransactions.type, "hold_payment"),
+				),
+			)
+			.orderBy(asc(bonusTransactions.id))
+			.limit(1)
+			.for("update");
+
+		const [existingConfirmed] = await tx
+			.select()
+			.from(bonusTransactions)
+			.where(
+				and(
+					eq(bonusTransactions.organizationId, p.orgId),
 					eq(bonusTransactions.type, "redemption_payment"),
+					or(
+						eq(bonusTransactions.id, p.holdId),
+						eq(bonusTransactions.clientMutationId, confirmMutationId),
+						eq(bonusTransactions.clientMutationId, `confirm:${p.holdId}`),
+						sql`strpos(${bonusTransactions.description}, ${holdMarker}) > 0`,
+					),
 				),
 			)
 			.orderBy(asc(bonusTransactions.id))
@@ -279,29 +308,36 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 				.orderBy(asc(patientBonusBalances.id))
 				.limit(1)
 				.for("update");
+			const existingAmt = Math.abs(Number(existingConfirmed.amountPoints));
+			const confirmedPoints = existingAmt > 0 ? existingAmt : Math.abs(Number(holdTx?.amountPoints ?? 0));
 			return {
 				success: true as const,
 				replayed: true as const,
 				holdId: p.holdId,
-				confirmedPoints: Math.abs(Number(existingConfirmed.amountPoints)),
+				confirmedPoints,
 				newPendingPoints: Number(balance?.pendingPoints ?? 0),
 				status: "confirmed" as const,
 			};
 		}
 
-		const [holdTx] = await tx
-			.select()
+		const [alreadyReleased] = await tx
+			.select({ id: bonusTransactions.id })
 			.from(bonusTransactions)
 			.where(
 				and(
 					eq(bonusTransactions.organizationId, p.orgId),
-					eq(bonusTransactions.id, p.holdId),
-					eq(bonusTransactions.type, "hold_payment"),
+					eq(bonusTransactions.type, "hold_released"),
+					or(
+						eq(bonusTransactions.id, p.holdId),
+						eq(bonusTransactions.clientMutationId, `release:${p.holdId}`),
+						sql`strpos(${bonusTransactions.description}, ${holdMarker}) > 0`,
+					),
 				),
 			)
-			.orderBy(asc(bonusTransactions.id))
-			.limit(1)
-			.for("update");
+			.limit(1);
+		if (alreadyReleased) {
+			return { holdNotFound: true as const, message: "Холд бонусов уже был снят" };
+		}
 
 		if (!holdTx) return { holdNotFound: true as const, message: "Активный холд бонусов не найден" };
 
@@ -327,6 +363,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 		const newPendingStr = kopecksToNumericString(newPendingKop);
 		const newSpentStr = kopecksToNumericString(newSpentKop);
 		const newPending = Number(newPendingStr);
+		const currentActiveStr = kopecksToNumericString(parseKopecks(balance?.activePoints ?? 0));
 
 		await tx
 			.update(patientBonusBalances)
@@ -342,19 +379,17 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 				),
 			);
 
-		await tx
-			.update(bonusTransactions)
-			.set({
-				type: "redemption_payment",
-				relatedPaymentId: p.paymentId || null,
-				description: `${holdTx.description} (подтверждено)`,
-			})
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, p.orgId),
-					eq(bonusTransactions.id, p.holdId),
-				),
-			);
+		await tx.insert(bonusTransactions).values({
+			organizationId: p.orgId,
+			patientId: holdTx.patientId,
+			amountPoints: "0.00",
+			balanceAfterPoints: currentActiveStr,
+			type: "redemption_payment",
+			relatedInvoiceId: holdTx.relatedInvoiceId,
+			relatedPaymentId: p.paymentId || null,
+			clientMutationId: confirmMutationId,
+			description: `${holdTx.description} (подтверждено) ${holdMarker}`,
+		});
 
 		return {
 			success: true as const,
@@ -365,7 +400,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 		};
 	};
 
-	return p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx);
+	return p.txClient ? withSavepoint(p.txClient, runInTx) : withTenantWriteCtx(p.orgId, runInTx);
 }
 
 export interface ExecuteReleaseHoldParams {
@@ -377,15 +412,41 @@ export interface ExecuteReleaseHoldParams {
 }
 
 export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
+	const releaseMutationId = p.clientMutationId || `release:${p.holdId}`;
+	const holdMarker = `[hold:${p.holdId}]`;
+
 	const runInTx = async (tx: TenantDb) => {
-		const [existingReleased] = await tx
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext(${p.orgId} || ':bonus_confirm:' || ${p.holdId}))`,
+		);
+
+		const [holdTx] = await tx
 			.select()
 			.from(bonusTransactions)
 			.where(
 				and(
 					eq(bonusTransactions.organizationId, p.orgId),
 					eq(bonusTransactions.id, p.holdId),
+					eq(bonusTransactions.type, "hold_payment"),
+				),
+			)
+			.orderBy(asc(bonusTransactions.id))
+			.limit(1)
+			.for("update");
+
+		const [existingReleased] = await tx
+			.select()
+			.from(bonusTransactions)
+			.where(
+				and(
+					eq(bonusTransactions.organizationId, p.orgId),
 					eq(bonusTransactions.type, "hold_released"),
+					or(
+						eq(bonusTransactions.id, p.holdId),
+						eq(bonusTransactions.clientMutationId, releaseMutationId),
+						eq(bonusTransactions.clientMutationId, `release:${p.holdId}`),
+						sql`strpos(${bonusTransactions.description}, ${holdMarker}) > 0`,
+					),
 				),
 			)
 			.orderBy(asc(bonusTransactions.id))
@@ -405,30 +466,37 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 				.orderBy(asc(patientBonusBalances.id))
 				.limit(1)
 				.for("update");
+			const existingAmt = Math.abs(Number(existingReleased.amountPoints));
+			const releasedPoints = existingAmt > 0 ? existingAmt : Math.abs(Number(holdTx?.amountPoints ?? 0));
 			return {
 				success: true as const,
 				replayed: true as const,
 				holdId: p.holdId,
-				releasedPoints: Math.abs(Number(existingReleased.amountPoints)),
+				releasedPoints,
 				newActivePoints: Number(balance?.activePoints ?? 0),
 				newPendingPoints: Number(balance?.pendingPoints ?? 0),
 				status: "released" as const,
 			};
 		}
 
-		const [holdTx] = await tx
-			.select()
+		const [alreadyConfirmed] = await tx
+			.select({ id: bonusTransactions.id })
 			.from(bonusTransactions)
 			.where(
 				and(
 					eq(bonusTransactions.organizationId, p.orgId),
-					eq(bonusTransactions.id, p.holdId),
-					eq(bonusTransactions.type, "hold_payment"),
+					eq(bonusTransactions.type, "redemption_payment"),
+					or(
+						eq(bonusTransactions.id, p.holdId),
+						eq(bonusTransactions.clientMutationId, `confirm:${p.holdId}`),
+						sql`strpos(${bonusTransactions.description}, ${holdMarker}) > 0`,
+					),
 				),
 			)
-			.orderBy(asc(bonusTransactions.id))
-			.limit(1)
-			.for("update");
+			.limit(1);
+		if (alreadyConfirmed) {
+			return { holdNotFound: true as const, message: "Холд бонусов уже подтверждён и не может быть снят" };
+		}
 
 		if (!holdTx) return { holdNotFound: true as const, message: "Активный холд бонусов не найден" };
 
@@ -476,18 +544,16 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 			pointsToRestore: heldPoints,
 		});
 
-		await tx
-			.update(bonusTransactions)
-			.set({
-				type: "hold_released",
-				description: `${holdTx.description} (снят: ${p.reason})`,
-			})
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, p.orgId),
-					eq(bonusTransactions.id, p.holdId),
-				),
-			);
+		await tx.insert(bonusTransactions).values({
+			organizationId: p.orgId,
+			patientId: holdTx.patientId,
+			amountPoints: kopecksToNumericString(heldPointsKop),
+			balanceAfterPoints: newActiveStr,
+			type: "hold_released",
+			relatedInvoiceId: holdTx.relatedInvoiceId,
+			clientMutationId: releaseMutationId,
+			description: `${holdTx.description} (снят: ${p.reason}) ${holdMarker}`,
+		});
 
 		return {
 			success: true as const,
@@ -499,5 +565,5 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 		};
 	};
 
-	return p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx);
+	return p.txClient ? withSavepoint(p.txClient, runInTx) : withTenantWriteCtx(p.orgId, runInTx);
 }

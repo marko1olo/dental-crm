@@ -7,7 +7,7 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -81,13 +81,7 @@ export async function refundPersonalAdvanceOp(
 		.where(
 			and(
 				eq(advanceDepositTaggings.organizationId, organizationId),
-				or(
-					eq(advanceDepositTaggings.patientId, patientId),
-					and(
-						isNull(advanceDepositTaggings.patientId),
-						eq(advanceDepositTaggings.patientName, balance.patientFullName),
-					),
-				),
+				eq(advanceDepositTaggings.patientId, patientId),
 				inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
 			),
 		)
@@ -244,6 +238,7 @@ export async function refundPersonalAdvanceOp(
 	await tx.insert(fiscalReceiptQueue).values({
 		organizationId,
 		paymentId: payment.id,
+		clientMutationId: idempotencyKey,
 		receiptType: "income_return",
 		status: "pending_print",
 		payloadJson: {

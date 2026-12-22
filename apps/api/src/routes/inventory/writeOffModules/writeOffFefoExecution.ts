@@ -3,7 +3,7 @@
  * Реализует Мандаты 8e, 8k, 8n (Doctor Autonomy, Zero Dead-Ends, Soft Overdraft).
  */
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { kopecksToNumericString, resolveCostKopecks, toExactKopecks } from "@dental/shared";
 import { inventoryItems } from "../../../db/schema.js";
@@ -41,18 +41,23 @@ export async function executeFefoBatchDeduction(
 
 		const searchName = (item.name || item.itemName || "").trim();
 		if (!itemId && searchName) {
+			const escapedLike = searchName.replace(/[\\%_]/g, "\\$&");
 			let [found] = await tx
 				.select({ id: inventoryItems.id })
 				.from(inventoryItems)
 				.where(and(eq(inventoryItems.organizationId, organizationId), sql`lower(${inventoryItems.name}) = lower(${searchName})`))
-				.limit(1);
+				.orderBy(asc(inventoryItems.id))
+				.limit(1)
+				.for("update");
 
 			if (!found) {
 				const [partial] = await tx
 					.select({ id: inventoryItems.id })
 					.from(inventoryItems)
-					.where(and(eq(inventoryItems.organizationId, organizationId), sql`lower(${inventoryItems.name}) LIKE lower(${'%' + searchName + '%'})`))
-					.limit(1);
+					.where(and(eq(inventoryItems.organizationId, organizationId), sql`lower(${inventoryItems.name}) LIKE lower(${'%' + escapedLike + '%'}) ESCAPE '\\'`))
+					.orderBy(asc(inventoryItems.id))
+					.limit(1)
+					.for("update");
 				if (partial) found = partial;
 			}
 

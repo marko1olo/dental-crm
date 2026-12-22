@@ -76,18 +76,17 @@ export async function requireExecutiveAccess(
 			roleOverrides?.["analytics.read"] === "read";
 
 		// Мандат 8n: admin, administrator, senior_admin, registrar и curator не получают P&L аналитику по умолчанию —
-		// только при явном переопределении finance.reports_pnl (или analytics.read для admin/ресепшена) в матрице прав.
+		// даже если у них есть analytics.read; доступ к P&L открывается строго явным переопределением finance.reports_pnl.
 		const hasExplicitPnlOrAnalytics =
-			role === "curator"
+			role === "curator" ||
+			role === "admin" ||
+			role === "administrator" ||
+			role === "senior_admin" ||
+			role === "registrar"
 				? hasExplicitPnlGrant
-				: role === "admin" ||
-						role === "administrator" ||
-						role === "senior_admin" ||
-						role === "registrar"
-					? hasExplicitPnlGrant || hasExplicitAnalyticsGrant
-					: hasExplicitPnlGrant ||
-						hasExplicitAnalyticsGrant ||
-						roleHasPermissionWithOverrides(role, "analytics.read", overrides);
+				: hasExplicitPnlGrant ||
+					hasExplicitAnalyticsGrant ||
+					roleHasPermissionWithOverrides(role, "analytics.read", overrides);
 
 		if (role === "doctor") {
 			if (hasExplicitPnlOrAnalytics) {

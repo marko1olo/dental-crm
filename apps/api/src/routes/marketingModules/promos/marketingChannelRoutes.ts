@@ -19,20 +19,11 @@ import {
 	advertisingChannelInputSchema,
 	buildDenteDefaultAdvertisingChannels,
 } from "@dental/shared";
+import {
+	MARKETING_ALLOWED_ROLES,
+	checkMarketingWritePrincipalAccess,
+} from "../marketingAccessGuard.js";
 import { readOrSeedOrganizationRomiChannels } from "./marketingRomiChannelsService.js";
-
-const MARKETING_ALLOWED_ROLES = new Set([
-	"owner",
-	"admin",
-	"manager",
-	"director",
-	"chief_doctor",
-	"head_doctor",
-	"marketer",
-	"analyst",
-	"curator",
-	"administrator",
-]);
 
 function asPlainRecord(value: unknown): Record<string, unknown> {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -104,14 +95,7 @@ async function checkMarketingChannelReadPermission(
 }
 
 function checkMarketingChannelWritePermission(principal: VerifiedPrincipal): boolean {
-	if (!principal.userId) return true;
-	const role = principal.role.toLowerCase();
-	if (MARKETING_ALLOWED_ROLES.has(role)) return true;
-	return (
-		roleHasPermissionWithOverrides(role, "clinical.write") ||
-		roleHasPermissionWithOverrides(role, "settings.write") ||
-		roleHasPermissionWithOverrides(role, "communications.write")
-	);
+	return checkMarketingWritePrincipalAccess(principal);
 }
 
 const campaignsWrapperSchema = z

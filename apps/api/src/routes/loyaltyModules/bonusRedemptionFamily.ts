@@ -1,7 +1,7 @@
 import { kopecksToNumericString, parseKopecks, sumKopecks } from "@dental/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
-import { bonusTransactions, patientBonusBalances, patients, payments } from "../../db/schema.js";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { bonusTransactions, patientBonusBalances, patientRelationships, patients, payments } from "../../db/schema.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
 import { deductUnspentPointsFifo, processPatientExpiredBonuses } from "./bonusBalanceService.js";
 import { isPgUniqueViolation, lockAndResolveLoyaltyInvoice } from "./bonusRedemptionUtils.js";
@@ -66,10 +66,55 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 			return { notFound: true as const };
 		}
 
+		const targetPatientRow = targetPatients.find((pt) => pt.id === p.targetPatientId);
+		const sponsorPatientRow = targetPatients.find((pt) => pt.id === p.sponsorPatientId);
+		if (!targetPatientRow || !sponsorPatientRow) {
+			return { notFound: true as const };
+		}
+
+		if (p.targetPatientId !== p.sponsorPatientId) {
+			const sameFamily = Boolean(
+				targetPatientRow.familyGroupId &&
+				sponsorPatientRow.familyGroupId &&
+				targetPatientRow.familyGroupId === sponsorPatientRow.familyGroupId,
+			);
+			if (!sameFamily) {
+				const [rel] = await tx
+					.select({
+						canSpendFamilyWallet: patientRelationships.canSpendFamilyWallet,
+						isPrimaryPayer: patientRelationships.isPrimaryPayer,
+					})
+					.from(patientRelationships)
+					.where(
+						and(
+							eq(patientRelationships.organizationId, p.orgId),
+							or(
+								and(
+									eq(patientRelationships.patientId, p.sponsorPatientId),
+									eq(patientRelationships.relatedPatientId, p.targetPatientId),
+								),
+								and(
+									eq(patientRelationships.patientId, p.targetPatientId),
+									eq(patientRelationships.relatedPatientId, p.sponsorPatientId),
+								),
+							),
+						),
+					)
+					.limit(1);
+				if (!rel || (!rel.canSpendFamilyWallet && !rel.isPrimaryPayer)) {
+					return {
+						invalidInvoice: true as const,
+						message: "Пациенты не состоят в одной семейной группе и не имеют подтвержденных прав на списание баллов",
+						code: 403,
+					};
+				}
+			}
+		}
+
 		const familyGroupId =
-			p.familyGroupId ||
-			targetPatients.find((pt) => pt.id === p.targetPatientId)?.familyGroupId ||
-			targetPatients.find((pt) => pt.id === p.sponsorPatientId)?.familyGroupId;
+			(p.familyGroupId && p.familyGroupId === targetPatientRow.familyGroupId ? p.familyGroupId : undefined) ||
+			targetPatientRow.familyGroupId ||
+			sponsorPatientRow.familyGroupId;
 
 		let allMemberIds: string[] = [];
 		if (familyGroupId) {
@@ -97,6 +142,15 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 			});
 			if (!invRes.ok) {
 				return { invalidInvoice: true as const, message: invRes.message, code: invRes.code };
+			}
+			const requestedPointsKop = parseKopecks(p.pointsToRedeem);
+			const remainingInvoiceKop = parseKopecks(invRes.invoiceTotalRub);
+			if (requestedPointsKop > remainingInvoiceKop) {
+				return {
+					invalidInvoice: true as const,
+					message: `Сумма списания баллов (${p.pointsToRedeem}) превышает остаток по счёту (${invRes.invoiceTotalRub} ₽)`,
+					code: 400,
+				};
 			}
 		}
 
@@ -263,7 +317,8 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 		};
 	};
 
-	const execTenant = () => (p.txClient ? runInTx(p.txClient) : withTenantWriteCtx(p.orgId, runInTx));
+	const execTenant = () =>
+		p.txClient ? withSavepoint(p.txClient, runInTx) : withTenantWriteCtx(p.orgId, runInTx);
 
 	if (p.clientMutationId) {
 		try {
@@ -294,7 +349,9 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 						transactionId: existingTx.id,
 					};
 				};
-				const replayed = await withTenantReadCtx(p.orgId, lookupReplay);
+				const replayed = p.txClient
+					? await lookupReplay(p.txClient)
+					: await withTenantReadCtx(p.orgId, lookupReplay);
 				if (replayed) return replayed;
 			}
 			throw err;

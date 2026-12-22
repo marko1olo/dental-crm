@@ -14,6 +14,7 @@ import {
 	procedureMaterialRules,
 	procedureTechCardItems,
 	procedureTechCards,
+	visits,
 } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import type { DbExecutor } from "../../../services/treatmentConsumables/types.js";
@@ -118,7 +119,10 @@ export async function resolveServiceStornoMaterials(
 				.from(procedureTechCardItems)
 				.leftJoin(
 					inventoryItems,
-					eq(procedureTechCardItems.inventoryItemId, inventoryItems.id),
+					and(
+						eq(procedureTechCardItems.inventoryItemId, inventoryItems.id),
+						eq(inventoryItems.organizationId, organizationId),
+					),
 				)
 				.where(eq(procedureTechCardItems.techCardId, techCard.id));
 
@@ -329,37 +333,74 @@ export async function handleOverdraftAlertRequest(
 	try {
 		let recordedCount = 0;
 		if (data.items && data.items.length > 0) {
-			const txRecords = data.items.map((it) => {
-				const rawItemId = it.itemId || it.inventoryItemId;
-				const validItemId = toValidUuid(rawItemId);
-				const deficit = it.deficitQty ?? it.quantity ?? 1;
-				return {
-					organizationId,
-					itemId: validItemId,
-					inventoryItemId: validItemId,
-					visitId: safeVisitId,
-					transactionType: "emergency_overdraft",
-					quantityChanged: `-${deficit}`,
-					qty: `-${deficit}`,
-					isOverdraft: true,
-					notes: buildOverdraftJournalNote({
-						itemName: it.itemName,
-						cabinetId: data.cabinetId,
-						chairId: data.chairId,
-						message: data.message,
-					}),
-					userId: effectiveUserId,
-				};
-			});
+			const recordInTx = async (tx: TenantDb): Promise<number | { notFound: string }> => {
+				if (safeVisitId) {
+					const [visit] = await tx
+						.select({ id: visits.id })
+						.from(visits)
+						.where(and(eq(visits.id, safeVisitId), eq(visits.organizationId, organizationId)))
+						.limit(1);
+					if (!visit) {
+						return { notFound: "Визит не найден в текущей клинике" };
+					}
+				}
 
-			if (executor) {
-				await executor.insert(inventoryTransactions).values(txRecords);
-			} else {
-				await withTenantWriteCtx(organizationId, async (tx) => {
-					await tx.insert(inventoryTransactions).values(txRecords);
+				const validatedItemIds = new Set<string>();
+				const candidateItemIds = data.items
+					.map((it) => toValidUuid(it.itemId || it.inventoryItemId))
+					.filter((id): id is string => Boolean(id));
+				if (candidateItemIds.length > 0) {
+					const existingItems = await tx
+						.select({ id: inventoryItems.id })
+						.from(inventoryItems)
+						.where(eq(inventoryItems.organizationId, organizationId));
+					const orgItemIdSet = new Set(existingItems.map((row) => row.id));
+					for (const cid of candidateItemIds) {
+						if (!orgItemIdSet.has(cid)) {
+							return { notFound: "Позиция склада не найдена в текущей клинике" };
+						}
+						validatedItemIds.add(cid);
+					}
+				}
+
+				const txRecords = data.items.map((it) => {
+					const rawItemId = it.itemId || it.inventoryItemId;
+					const validItemId = toValidUuid(rawItemId);
+					const scopedItemId = validItemId && validatedItemIds.has(validItemId) ? validItemId : null;
+					const deficit = it.deficitQty ?? it.quantity ?? 1;
+					return {
+						organizationId,
+						itemId: scopedItemId,
+						inventoryItemId: scopedItemId,
+						visitId: safeVisitId,
+						transactionType: "emergency_overdraft",
+						quantityChanged: `-${deficit}`,
+						qty: `-${deficit}`,
+						isOverdraft: true,
+						notes: buildOverdraftJournalNote({
+							itemName: it.itemName,
+							cabinetId: data.cabinetId,
+							chairId: data.chairId,
+							message: data.message,
+						}),
+						userId: effectiveUserId,
+					};
+				});
+
+				await tx.insert(inventoryTransactions).values(txRecords);
+				return txRecords.length;
+			};
+
+			const txResult = executor
+				? await recordInTx(executor)
+				: await withTenantWriteCtx(organizationId, recordInTx);
+			if (typeof txResult === "object" && "notFound" in txResult) {
+				return reply.status(404).send({
+					error: "NotFound",
+					message: txResult.notFound,
 				});
 			}
-			recordedCount = txRecords.length;
+			recordedCount = txResult;
 		}
 
 		return reply.status(200).send({

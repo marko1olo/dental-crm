@@ -9,7 +9,7 @@ import {
 	parseKopecks,
 	sumKopecks,
 } from "@dental/shared";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
@@ -41,13 +41,7 @@ export async function getDetailedPatientBalance(
 		.where(
 			and(
 				eq(advanceDepositTaggings.organizationId, orgId),
-				or(
-					eq(advanceDepositTaggings.patientId, patientId),
-					and(
-						isNull(advanceDepositTaggings.patientId),
-						eq(advanceDepositTaggings.patientName, patient.fullName || ""),
-					),
-				),
+				eq(advanceDepositTaggings.patientId, patientId),
 				inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
 			),
 		);

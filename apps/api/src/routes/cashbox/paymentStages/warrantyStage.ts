@@ -37,6 +37,9 @@ export async function processWarrantyStage(
 		if (!inv) {
 			return { failure: { kind: "invoice_not_found", invoiceId: body.invoiceId } };
 		}
+		if (resolvedPatientId && inv.patientId !== resolvedPatientId) {
+			return { failure: { kind: "invoice_not_found", invoiceId: body.invoiceId } };
+		}
 		if (inv.status === "paid" || inv.status === "paid_warranty") {
 			return {
 				failure: {
@@ -82,6 +85,7 @@ export async function processWarrantyStage(
 					and(
 						eq(patientInvoices.visitId, effectiveVisitId),
 						eq(patientInvoices.organizationId, orgId),
+						...(resolvedPatientId ? [eq(patientInvoices.patientId, resolvedPatientId)] : []),
 						inArray(patientInvoices.status, ["draft", "issued", "sent", "partially_paid"]),
 					),
 				);

@@ -65,6 +65,11 @@ export async function validateAndLockDmsCoverage(
 						and(
 							eq(dmsGuaranteeLetters.id, guaranteeLetterId),
 							eq(dmsGuaranteeLetters.organizationId, orgId),
+							...(resolvedPatientId ? [eq(dmsGuaranteeLetters.patientId, resolvedPatientId)] : []),
+							or(
+								eq(dmsGuaranteeLetters.status, "active"),
+								eq(dmsGuaranteeLetters.status, "approved"),
+							),
 						),
 					)
 					.orderBy(asc(dmsGuaranteeLetters.id))

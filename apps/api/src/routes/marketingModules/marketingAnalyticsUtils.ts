@@ -4,9 +4,73 @@
 
 import {
 	canonicalizeMarketingChannel,
-	CANONICAL_MARKETING_CHANNELS,
-	type CanonicalMarketingChannel,
+	classifyPaymentFlowRecord,
+	resolveRawPaymentSignedKopecksBigInt,
+	type PaymentRefundRecordLike,
 } from "@dental/shared";
+
+export interface MarketingPaymentFlowLike extends PaymentRefundRecordLike {
+	readonly id?: string | null | undefined;
+	readonly parentPaymentId?: string | null | undefined;
+	readonly note?: string | null | undefined;
+	readonly signedFlowKopecks?: string | number | bigint | null | undefined;
+}
+
+/**
+ * Computes net payment flow in integer kopecks mirroring `paymentRefundSql.ts`:
+ * - Uses SQL `signedFlowKopecks` authoritatively when present.
+ * - Otherwise pairs original positive `status: "refunded"` rows with explicit refund
+ *   counter-entries linked via `parentPaymentId` or `[ref:<id>]` note tag so paired
+ *   `(+X refunded) + (-X counter-entry)` nets to `0`, never `-2X`.
+ */
+export function sumMarketingNetPaymentKopecksBigInt(
+	rows: readonly MarketingPaymentFlowLike[],
+): bigint {
+	const pairedOriginalIds = new Set<string>();
+	const refRegex = /\[ref:([^\]]+)\]/g;
+	for (const row of rows) {
+		const classified = classifyPaymentFlowRecord(row, "ledger");
+		if (classified.kind !== "refund") continue;
+		if (row.parentPaymentId) {
+			pairedOriginalIds.add(row.parentPaymentId);
+		}
+		if (row.note) {
+			refRegex.lastIndex = 0;
+			for (const match of row.note.matchAll(refRegex)) {
+				if (match[1]) pairedOriginalIds.add(match[1]);
+			}
+		}
+	}
+
+	let netKop = 0n;
+	for (const row of rows) {
+		if (row.signedFlowKopecks !== null && row.signedFlowKopecks !== undefined) {
+			netKop += BigInt(row.signedFlowKopecks);
+			continue;
+		}
+		const status = (row.status ?? "paid").trim().toLowerCase();
+		if (status !== "paid" && status !== "refunded") continue;
+		const rawSigned = resolveRawPaymentSignedKopecksBigInt(row);
+		const absKop = rawSigned < 0n ? -rawSigned : rawSigned;
+		if (absKop === 0n) continue;
+
+		const classifiedLedger = classifyPaymentFlowRecord(row, "ledger");
+		if (classifiedLedger.kind === "refund") {
+			netKop -= absKop;
+			continue;
+		}
+		if (status === "paid") {
+			netKop += absKop;
+			continue;
+		}
+		if (row.id && pairedOriginalIds.has(row.id)) {
+			netKop += absKop;
+			continue;
+		}
+		netKop += classifyPaymentFlowRecord(row, "flow").signedKopecks;
+	}
+	return netKop;
+}
 
 /** Очистка номера телефона до цифр */
 export function cleanPhoneDigits(phone?: string | null): string {

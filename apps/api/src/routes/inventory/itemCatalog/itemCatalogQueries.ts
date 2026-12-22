@@ -243,10 +243,8 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 				return reply.code(403).send({ error: "Forbidden" });
 			}
 
-			const [items, timeZone] = await Promise.all([
-				inventoryQuery.getInventoryItems(effectiveOrgId, tx),
-				resolveClinicTimeZone(tx, effectiveOrgId),
-			]);
+			const items = await inventoryQuery.getInventoryItems(effectiveOrgId, tx);
+			const timeZone = await resolveClinicTimeZone(tx, effectiveOrgId);
 			return calculateAlertsFromItems(items, timeZone);
 		},
 	});
@@ -257,10 +255,8 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 		permission: "inventory.read",
 		authOptions: INVENTORY_READ_AUTH,
 		handler: async ({ tx, organizationId: resolvedOrgId }) => {
-			const [items, timeZone] = await Promise.all([
-				inventoryQuery.getInventoryItems(resolvedOrgId, tx),
-				resolveClinicTimeZone(tx, resolvedOrgId),
-			]);
+			const items = await inventoryQuery.getInventoryItems(resolvedOrgId, tx);
+			const timeZone = await resolveClinicTimeZone(tx, resolvedOrgId);
 			return calculateAlertsFromItems(items, timeZone);
 		},
 	});

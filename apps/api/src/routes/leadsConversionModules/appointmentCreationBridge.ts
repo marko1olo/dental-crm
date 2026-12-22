@@ -100,7 +100,8 @@ export async function resolveDoctorAndChair(tx: TenantDb, orgId: string, payload
 }
 
 export async function convertLeadToAppointment(params: {
-	db: typeof db;
+	tx?: TenantDb | undefined;
+	db?: typeof db | undefined;
 	wsBroker: typeof wsBroker;
 	organizationId: string;
 	leadId: string;
@@ -108,12 +109,12 @@ export async function convertLeadToAppointment(params: {
 	req: FastifyRequest;
 	reply: FastifyReply;
 }) {
-	const { wsBroker, organizationId, leadId, payload, req, reply } = params;
+	const { tx: externalTx, wsBroker, organizationId, leadId, payload, req, reply } = params;
 	const apptStart = payload.appointmentStart?.trim();
 	const apptEnd = payload.appointmentEnd?.trim();
 	const hasDates = Boolean(apptStart && apptEnd);
 
-	const result = await withTenantWriteCtx(organizationId, async (tx) => {
+	const runConvert = async (tx: TenantDb) => {
 		const [lead] = await tx.select().from(crmLeads).where(
 			and(eq(crmLeads.id, leadId), eq(crmLeads.organizationId, organizationId)),
 		).orderBy(asc(crmLeads.id)).for("update").limit(1);
@@ -191,7 +192,11 @@ export async function convertLeadToAppointment(params: {
 			await recordLeadStageTransition({ tx, organizationId, leadId: lead.id, fromStage: lead.status, toStage: "converted", stageEnteredAt: lead.stageEnteredAt || lead.createdAt, changedByUserId, patientId: patient.id });
 		}
 		return { patient, appointment, hasAppointmentDates: hasDates };
-	});
+	};
+
+	const result = externalTx
+		? await runConvert(externalTx)
+		: await withTenantWriteCtx(organizationId, runConvert);
 
 	if ("notFound" in result) return reply.status(404).send({ error: "Lead not found" });
 	if ("alreadyConverted" in result) return reply.status(409).send({ error: "LeadAlreadyConverted", message: "Лид уже был сконвертирован другим администратором." });

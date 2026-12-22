@@ -97,28 +97,32 @@ export function validatePaymentInput(
 		totalKopecks = 0n;
 	}
 
-	// [FIN-05] Вычисление требуемой суммы списания с депозита
+	// [FIN-05] Вычисление требуемой суммы списания с депозита (личный + семейный)
 	let requiredDepositKopecks = 0n;
 	if (body.method === "deposit" || body.method === "family_wallet") {
 		requiredDepositKopecks = totalKopecks;
-	} else if (body.depositAmountKopecks !== undefined && body.depositAmountKopecks > 0) {
-		requiredDepositKopecks = BigInt(body.depositAmountKopecks);
-	} else if (body.depositAmountRub !== undefined && body.depositAmountRub > 0) {
-		requiredDepositKopecks = BigInt(rublesToKopecks(body.depositAmountRub));
-	} else if (body.familyDepositAmountKopecks !== undefined && body.familyDepositAmountKopecks > 0) {
-		requiredDepositKopecks = BigInt(body.familyDepositAmountKopecks);
-	} else if (body.familyDepositAmountRub !== undefined && body.familyDepositAmountRub > 0) {
-		requiredDepositKopecks = BigInt(rublesToKopecks(body.familyDepositAmountRub));
-	} else if (body.splitTenders && body.splitTenders.length > 0) {
-		for (const tender of body.splitTenders) {
-			const norm = normalizePaymentMethod(tender.method);
-			const rawMethod = tender.method?.trim().toLowerCase();
-			if (norm === "family_wallet" || rawMethod === "deposit") {
-				const tk =
-					tender.amountKopecks !== undefined
-						? BigInt(tender.amountKopecks)
-						: BigInt(rublesToKopecks(tender.amountRub ?? 0));
-				requiredDepositKopecks += tk;
+	} else {
+		if (body.depositAmountKopecks !== undefined && body.depositAmountKopecks > 0) {
+			requiredDepositKopecks += BigInt(body.depositAmountKopecks);
+		} else if (body.depositAmountRub !== undefined && body.depositAmountRub > 0) {
+			requiredDepositKopecks += BigInt(rublesToKopecks(body.depositAmountRub));
+		}
+		if (body.familyDepositAmountKopecks !== undefined && body.familyDepositAmountKopecks > 0) {
+			requiredDepositKopecks += BigInt(body.familyDepositAmountKopecks);
+		} else if (body.familyDepositAmountRub !== undefined && body.familyDepositAmountRub > 0) {
+			requiredDepositKopecks += BigInt(rublesToKopecks(body.familyDepositAmountRub));
+		}
+		if (requiredDepositKopecks === 0n && body.splitTenders && body.splitTenders.length > 0) {
+			for (const tender of body.splitTenders) {
+				const norm = normalizePaymentMethod(tender.method);
+				const rawMethod = tender.method?.trim().toLowerCase();
+				if (norm === "family_wallet" || rawMethod === "deposit") {
+					const tk =
+						tender.amountKopecks !== undefined
+							? BigInt(tender.amountKopecks)
+							: BigInt(rublesToKopecks(tender.amountRub ?? 0));
+					requiredDepositKopecks += tk;
+				}
 			}
 		}
 	}

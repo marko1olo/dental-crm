@@ -16,7 +16,7 @@ const LOYALTY_READ_PERMISSION = {
 	anyOf: ["patients.read", "finance.read", "communications.read"],
 } as const;
 const LOYALTY_WRITE_PERMISSION = {
-	anyOf: ["patients.write", "finance.write", "communications.write"],
+	anyOf: ["patients.write", "finance.write"],
 } as const;
 
 const familyLinkSchema = z
@@ -24,6 +24,7 @@ const familyLinkSchema = z
 		primaryPatientId: z.string().uuid(),
 		relativePatientId: z.string().min(1),
 		relationRole: z.string().default("член семьи"),
+		canSpendFamilyWallet: z.boolean().optional().default(false),
 	})
 	.strict();
 
@@ -274,7 +275,8 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 
 			if (!relative) {
 				const digits = cleanRelativeInput.replace(/\D/g, "");
-				const searchConditions = [ilike(patients.fullName, `%${cleanRelativeInput}%`)];
+				const escapedInput = cleanRelativeInput.replace(/[\\%_]/g, "\\$&");
+				const searchConditions = [ilike(patients.fullName, `%${escapedInput}%`)];
 				if (digits.length >= 4) {
 					searchConditions.push(ilike(patients.phone, `%${digits}%`));
 				}
@@ -282,8 +284,15 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 					.select({ id: patients.id, fullName: patients.fullName, familyGroupId: patients.familyGroupId })
 					.from(patients)
 					.where(and(eq(patients.organizationId, orgId), or(...searchConditions)))
-					.limit(2);
-				relative = foundList.find((p) => p.id !== primary.id) || foundList[0];
+					.limit(3);
+				const nonSelfMatches = foundList.filter((p) => p.id !== primary.id);
+				if (nonSelfMatches.length > 1) {
+					return reply.status(409).send({
+						error: "AmbiguousRelativeMatch",
+						message: "Найдено несколько пациентов с похожими данными — укажите точный телефон или ID карточки пациента.",
+					});
+				}
+				relative = nonSelfMatches[0] ?? foundList[0];
 			}
 
 			if (!relative) return reply.status(404).send({ message: "Родственник с указанным идентификатором, именем или телефоном не найден в картотеке клиники" });
@@ -309,7 +318,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				organizationId: orgId,
 				familyGroupId: targetGroupId,
 				patientId: relative.id,
-				canSpendFamilyWallet: true,
+				canSpendFamilyWallet: parsed.data.canSpendFamilyWallet,
 				txClient: tx,
 			});
 
@@ -332,7 +341,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 					fullName: relative.fullName,
 					individualPointsBalance,
 				},
-				message: `Пациент ${relative.fullName} успешно привязан к семейному счету`,
+				message: `Пациент ${relative.fullName} привязан к семейному счету`,
 			});
 		},
 	});

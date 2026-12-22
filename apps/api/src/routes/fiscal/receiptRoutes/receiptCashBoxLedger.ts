@@ -98,6 +98,7 @@ export async function applyCashBoxFiscalReceipt(
 	if (!firstBox) return;
 
 	const mainBox = allBoxes.find((b) => b.isMain || b.type === "main") ?? firstBox;
+	const sbpBox = allBoxes.find((b) => b.type === "sbp");
 	const cashlessBox =
 		allBoxes.find((b) => b.type === "cashless") ??
 		allBoxes.find((b) => b.isCashless) ??
@@ -107,12 +108,15 @@ export async function applyCashBoxFiscalReceipt(
 		: mainBox;
 
 	const cashKop = data.cashKopecks || 0;
-	const electronicKop = (data.electronicCardKopecks || 0) + (data.sbpKopecks || 0);
+	const cardKop = data.electronicCardKopecks || 0;
+	const sbpKop = data.sbpKopecks || 0;
+	const electronicKop = cardKop + sbpKop;
 	const cashKopBig = BigInt(cashKop);
 	const electronicKopBig = BigInt(electronicKop);
 	const isChosenCashless = Boolean(
 		chosenBox.isCashless || chosenBox.type === "cashless" || chosenBox.type === "sbp",
 	);
+	const electronicAutoBox = sbpKop > 0 && cardKop === 0 && sbpBox ? sbpBox : cashlessBox;
 
 	// When a specific cashBoxId is passed, route physical cash to chosenBox and card/SBP to cashlessBox (unless chosenBox itself is cashless).
 	if (data.cashBoxId && !isChosenCashless) {
@@ -165,7 +169,7 @@ export async function applyCashBoxFiscalReceipt(
 				reasonText:
 					data.totalKopecks === 0
 						? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
-						: `Фискальный чек 54-ФЗ (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
+						: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
 				operatorName: data.cashierFullName || null,
 				patientId: validPatientId,
 				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
@@ -225,7 +229,7 @@ export async function applyCashBoxFiscalReceipt(
 				amountKopecks: electronicKopBig,
 				balanceBeforeKopecks: balanceBeforeKop,
 				balanceAfterKopecks: balanceAfterKop,
-				reasonText: `Фискальный чек 54-ФЗ (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
+				reasonText: `Кассовый чек (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
 				operatorName: data.cashierFullName || null,
 				patientId: validPatientId,
 				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
@@ -241,69 +245,125 @@ export async function applyCashBoxFiscalReceipt(
 	}
 
 	if (data.cashBoxId && isChosenCashless) {
-		const totalInflowKopBig = cashKopBig + electronicKopBig;
-		const balanceBeforeKop = resolveSafeBoxBalanceKop(chosenBox);
-		const balanceAfterKop = balanceBeforeKop + totalInflowKopBig;
-
-		await tx
-			.update(cashBoxes)
-			.set({
-				balanceKopecks: balanceAfterKop,
-				updatedAt: new Date(),
-			})
-			.where(and(eq(cashBoxes.id, chosenBox.id), eq(cashBoxes.organizationId, orgId)));
-
-		const [activeShift] = await tx
-			.select()
-			.from(cashBoxShifts)
-			.where(
-				and(
-					eq(cashBoxShifts.organizationId, orgId),
-					eq(cashBoxShifts.cashBoxId, chosenBox.id),
-					eq(cashBoxShifts.status, "open"),
-				),
-			)
-			.orderBy(asc(cashBoxShifts.id))
-			.for("update")
-			.limit(1);
-
-		if (activeShift && totalInflowKopBig > 0n) {
-			const prevIncomeKop = activeShift.incomeTotalKopecks ?? 0n;
-			const nextIncomeKop = prevIncomeKop + totalInflowKopBig;
+		// Physical cash must never enter a cashless/SBP box; route cash to mainBox and electronic to chosenBox.
+		if (cashKop > 0) {
+			const mainBeforeKop = resolveSafeBoxBalanceKop(mainBox);
+			const mainAfterKop = mainBeforeKop + cashKopBig;
 			await tx
-				.update(cashBoxShifts)
+				.update(cashBoxes)
 				.set({
-					incomeTotalKopecks: nextIncomeKop,
+					balanceKopecks: mainAfterKop,
 					updatedAt: new Date(),
 				})
-				.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, orgId)));
+				.where(and(eq(cashBoxes.id, mainBox.id), eq(cashBoxes.organizationId, orgId)));
+
+			const [mainShift] = await tx
+				.select()
+				.from(cashBoxShifts)
+				.where(
+					and(
+						eq(cashBoxShifts.organizationId, orgId),
+						eq(cashBoxShifts.cashBoxId, mainBox.id),
+						eq(cashBoxShifts.status, "open"),
+					),
+				)
+				.orderBy(asc(cashBoxShifts.id))
+				.for("update")
+				.limit(1);
+
+			if (mainShift) {
+				await tx
+					.update(cashBoxShifts)
+					.set({
+						incomeTotalKopecks: (mainShift.incomeTotalKopecks ?? 0n) + cashKopBig,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(cashBoxShifts.id, mainShift.id), eq(cashBoxShifts.organizationId, orgId)));
+			}
+
+			await tx.insert(cashOperations).values({
+				organizationId: orgId,
+				cashBoxId: mainBox.id,
+				shiftId: mainShift?.id ?? null,
+				operationType: "income",
+				amountKopecks: cashKopBig,
+				balanceBeforeKopecks: mainBeforeKop,
+				balanceAfterKopecks: mainAfterKop,
+				reasonText: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
+				operatorName: data.cashierFullName || null,
+				patientId: validPatientId,
+				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
+				kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+				metadata: {
+					cashKopecks: cashKop,
+					totalKopecks: data.totalKopecks,
+				},
+			});
 		}
 
-		await tx.insert(cashOperations).values({
-			organizationId: orgId,
-			cashBoxId: chosenBox.id,
-			shiftId: activeShift?.id ?? null,
-			operationType: "income",
-			amountKopecks: totalInflowKopBig,
-			balanceBeforeKopecks: balanceBeforeKop,
-			balanceAfterKopecks: balanceAfterKop,
-			reasonText:
-				data.totalKopecks === 0
-					? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
-					: `Фискальный чек 54-ФЗ №${printResult.fiscalDocumentNumber || "б/н"}`,
-			operatorName: data.cashierFullName || null,
-			patientId: validPatientId,
-			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
-			kkmReceiptUrl: printResult.ofdVerificationUrl || null,
-			metadata: {
-				cashKopecks: data.cashKopecks,
-				electronicCardKopecks: data.electronicCardKopecks,
-				sbpKopecks: data.sbpKopecks,
-				prepaidKopecks: data.prepaidKopecks,
-				creditKopecks: data.creditKopecks,
-				totalKopecks: data.totalKopecks,
-			},
-		});
+		if (electronicKop > 0 || (cashKop === 0 && electronicKop === 0)) {
+			const balanceBeforeKop = resolveSafeBoxBalanceKop(chosenBox);
+			const balanceAfterKop = balanceBeforeKop + electronicKopBig;
+
+			await tx
+				.update(cashBoxes)
+				.set({
+					balanceKopecks: balanceAfterKop,
+					updatedAt: new Date(),
+				})
+				.where(and(eq(cashBoxes.id, chosenBox.id), eq(cashBoxes.organizationId, orgId)));
+
+			const [activeShift] = await tx
+				.select()
+				.from(cashBoxShifts)
+				.where(
+					and(
+						eq(cashBoxShifts.organizationId, orgId),
+						eq(cashBoxShifts.cashBoxId, chosenBox.id),
+						eq(cashBoxShifts.status, "open"),
+					),
+				)
+				.orderBy(asc(cashBoxShifts.id))
+				.for("update")
+				.limit(1);
+
+			if (activeShift && electronicKopBig > 0n) {
+				const prevIncomeKop = activeShift.incomeTotalKopecks ?? 0n;
+				const nextIncomeKop = prevIncomeKop + electronicKopBig;
+				await tx
+					.update(cashBoxShifts)
+					.set({
+						incomeTotalKopecks: nextIncomeKop,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, orgId)));
+			}
+
+			await tx.insert(cashOperations).values({
+				organizationId: orgId,
+				cashBoxId: chosenBox.id,
+				shiftId: activeShift?.id ?? null,
+				operationType: "income",
+				amountKopecks: electronicKopBig,
+				balanceBeforeKopecks: balanceBeforeKop,
+				balanceAfterKopecks: balanceAfterKop,
+				reasonText:
+					data.totalKopecks === 0
+						? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
+						: `Кассовый чек (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
+				operatorName: data.cashierFullName || null,
+				patientId: validPatientId,
+				kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
+				kkmReceiptUrl: printResult.ofdVerificationUrl || null,
+				metadata: {
+					electronicCardKopecks: data.electronicCardKopecks,
+					sbpKopecks: data.sbpKopecks,
+					prepaidKopecks: data.prepaidKopecks,
+					creditKopecks: data.creditKopecks,
+					totalKopecks: data.totalKopecks,
+				},
+			});
+		}
 		return;
 	}
 
@@ -354,7 +414,7 @@ export async function applyCashBoxFiscalReceipt(
 			amountKopecks: cashKopBig,
 			balanceBeforeKopecks: balanceBeforeKop,
 			balanceAfterKopecks: balanceAfterKop,
-			reasonText: `Фискальный чек 54-ФЗ (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
+			reasonText: `Кассовый чек (наличные) №${printResult.fiscalDocumentNumber || "б/н"}`,
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
 			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,
@@ -367,7 +427,7 @@ export async function applyCashBoxFiscalReceipt(
 	}
 
 	if (electronicKop > 0) {
-		const balanceBeforeKop = resolveSafeBoxBalanceKop(cashlessBox);
+		const balanceBeforeKop = resolveSafeBoxBalanceKop(electronicAutoBox);
 		const balanceAfterKop = balanceBeforeKop + electronicKopBig;
 
 		await tx
@@ -376,7 +436,7 @@ export async function applyCashBoxFiscalReceipt(
 				balanceKopecks: balanceAfterKop,
 				updatedAt: new Date(),
 			})
-			.where(and(eq(cashBoxes.id, cashlessBox.id), eq(cashBoxes.organizationId, orgId)));
+			.where(and(eq(cashBoxes.id, electronicAutoBox.id), eq(cashBoxes.organizationId, orgId)));
 
 		const [activeShift] = await tx
 			.select()
@@ -384,7 +444,7 @@ export async function applyCashBoxFiscalReceipt(
 			.where(
 				and(
 					eq(cashBoxShifts.organizationId, orgId),
-					eq(cashBoxShifts.cashBoxId, cashlessBox.id),
+					eq(cashBoxShifts.cashBoxId, electronicAutoBox.id),
 					eq(cashBoxShifts.status, "open"),
 				),
 			)
@@ -406,7 +466,7 @@ export async function applyCashBoxFiscalReceipt(
 
 		await tx.insert(cashOperations).values({
 			organizationId: orgId,
-			cashBoxId: cashlessBox.id,
+			cashBoxId: electronicAutoBox.id,
 			shiftId: activeShift?.id ?? null,
 			operationType: "income",
 			amountKopecks: electronicKopBig,
@@ -415,7 +475,7 @@ export async function applyCashBoxFiscalReceipt(
 			reasonText:
 				data.totalKopecks === 0
 					? "Акт гарантийного обслуживания / списания услуг (скидка 100%, 0.00 ₽)"
-					: `Фискальный чек 54-ФЗ (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
+					: `Кассовый чек (безналичные) №${printResult.fiscalDocumentNumber || "б/н"}`,
 			operatorName: data.cashierFullName || null,
 			patientId: validPatientId,
 			kkmDocNumber: printResult.fiscalDocumentNumber ? String(printResult.fiscalDocumentNumber) : null,

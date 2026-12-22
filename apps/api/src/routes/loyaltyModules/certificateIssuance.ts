@@ -34,8 +34,21 @@ function isPgUniqueViolation(err: unknown): boolean {
 	return false;
 }
 
+export class CertificateIssuanceError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+
+	constructor(message: string, statusCode = 400, code = "CertificateIssuanceError") {
+		super(message);
+		this.name = "CertificateIssuanceError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
+
 function formatIssuedCertificateDto(
 	cert: typeof giftCertificates.$inferSelect,
+	replayed = false,
 ): FormattedCertificateDto {
 	const nomKop = Number(cert.nominalKopecks ?? 0);
 	const initBalKop = Number(cert.initialBalanceKopecks ?? 0);
@@ -59,6 +72,7 @@ function formatIssuedCertificateDto(
 		expiresAtIso: cert.expiresAt.toISOString(),
 		notes: cert.notes,
 		relatedPaymentId: cert.relatedPaymentId,
+		replayed,
 	};
 }
 
@@ -206,18 +220,42 @@ export async function executeIssueGiftCertificate(
 				true,
 			);
 			if (existingCert) {
-				return formatIssuedCertificateDto(existingCert);
+				return formatIssuedCertificateDto(existingCert, true);
 			}
 		}
 
 		let resolvedPurchaserName = purchaserName ?? null;
-		if (purchaserPatientId && !resolvedPurchaserName) {
+		if (purchaserPatientId) {
 			const [p] = await tx
-				.select({ fullName: patients.fullName })
+				.select({ id: patients.id, fullName: patients.fullName })
 				.from(patients)
 				.where(and(eq(patients.organizationId, orgId), eq(patients.id, purchaserPatientId)))
 				.limit(1);
-			if (p) resolvedPurchaserName = p.fullName;
+			if (!p) {
+				throw new CertificateIssuanceError(
+					"Покупатель (пациент) не найден в клинике",
+					404,
+					"PatientNotFound",
+				);
+			}
+			if (!resolvedPurchaserName) {
+				resolvedPurchaserName = p.fullName;
+			}
+		}
+
+		if (recipientPatientId) {
+			const [recipient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), eq(patients.id, recipientPatientId)))
+				.limit(1);
+			if (!recipient) {
+				throw new CertificateIssuanceError(
+					"Получатель (пациент) не найден в клинике",
+					404,
+					"PatientNotFound",
+				);
+			}
 		}
 
 		// Разрешение покупателя: если передан purchaserPatientId — привязываем к карте.
@@ -253,7 +291,13 @@ export async function executeIssueGiftCertificate(
 			const [cashDeskBox] = await tx
 				.select()
 				.from(cashBoxes)
-				.where(and(eq(cashBoxes.organizationId, orgId), eq(cashBoxes.type, "main")))
+				.where(
+					and(
+						eq(cashBoxes.organizationId, orgId),
+						eq(cashBoxes.type, "main"),
+						eq(cashBoxes.isLocked, false),
+					),
+				)
 				.orderBy(asc(cashBoxes.id))
 				.limit(1)
 				.for("update");
@@ -301,6 +345,7 @@ export async function executeIssueGiftCertificate(
 		await tx.insert(fiscalReceiptQueue).values({
 			organizationId: orgId,
 			paymentId: paymentId ?? undefined,
+			clientMutationId: clientMutationId ?? null,
 			receiptType: "income",
 			status: "pending_print",
 			payloadJson: {
@@ -342,7 +387,7 @@ export async function executeIssueGiftCertificate(
 			.returning();
 
 		if (!created) return null;
-		return formatIssuedCertificateDto(created);
+		return formatIssuedCertificateDto(created, false);
 	};
 
 	const execTenant = () =>
@@ -360,7 +405,7 @@ export async function executeIssueGiftCertificate(
 						clientMutationId,
 						false,
 					);
-					return existingCert ? formatIssuedCertificateDto(existingCert) : null;
+					return existingCert ? formatIssuedCertificateDto(existingCert, true) : null;
 				};
 				const replayed = txClient
 					? await lookupReplay(txClient)

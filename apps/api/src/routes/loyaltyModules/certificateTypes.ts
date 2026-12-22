@@ -23,6 +23,7 @@ export interface FormattedCertificateDto {
 	readonly initialBalanceRub?: number | undefined;
 	readonly initialBalanceKop?: number | undefined;
 	readonly relatedPaymentId?: string | null | undefined;
+	readonly replayed?: boolean | undefined;
 }
 
 export type RedeemCertificateResult =

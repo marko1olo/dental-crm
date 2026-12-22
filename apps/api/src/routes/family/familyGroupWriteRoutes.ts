@@ -95,11 +95,11 @@ export async function ensureFamilyMemberSpendAuthorization(
 			relatedPatientId: memberId,
 			relationshipType: resolvedRelationship ?? "relative",
 			isLegalRepresentative: false,
-			canViewMedicalRecord: true,
+			canViewMedicalRecord: false,
 			canSignConsents: false,
 			canSpendFamilyWallet: canSpend,
 			isPrimaryPayer: canSpend,
-			canViewRecords: true,
+			canViewRecords: false,
 		});
 	}
 }
@@ -509,8 +509,21 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 				return { error: "FamilyNotFound", message: "Семейная группа не найдена" };
 			}
 
-			await tx.update(patients).set({ familyGroupId: null, updatedAt: new Date() })
-				.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)));
+			const [removed] = await tx
+				.update(patients)
+				.set({ familyGroupId: null, updatedAt: new Date() })
+				.where(
+					and(
+						eq(patients.id, patientId),
+						eq(patients.organizationId, organizationId),
+						eq(patients.familyGroupId, id),
+					),
+				)
+				.returning({ id: patients.id });
+			if (!removed) {
+				reply.code(404);
+				return { error: "FamilyMemberNotFound", message: "Пациент не состоит в указанной семейной группе" };
+			}
 
 			const headId = family.headPatientId || family.primaryPatientId;
 			if (headId) {
@@ -638,6 +651,34 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 		if (!headId) {
 			reply.code(400);
 			return { error: "MissingHead", message: "В семье не назначен владелец кошелька" };
+		}
+
+		const targetMemberIds = new Set<string>();
+		if (Array.isArray(data.permissions) && data.permissions.length > 0) {
+			for (const item of data.permissions) {
+				if (item.memberId && item.memberId !== headId) targetMemberIds.add(item.memberId);
+			}
+		} else if (data.memberId && typeof data.canSpendFamilyWallet === "boolean" && data.memberId !== headId) {
+			targetMemberIds.add(data.memberId);
+		}
+		if (targetMemberIds.size > 0) {
+			const ownedMembers = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, organizationId),
+						eq(patients.familyGroupId, family.id),
+						inArray(patients.id, Array.from(targetMemberIds)),
+					),
+				);
+			if (ownedMembers.length !== targetMemberIds.size) {
+				reply.code(404);
+				return {
+					error: "FamilyMemberNotFound",
+					message: "Один или несколько участников не принадлежат данной семейной группе",
+				};
+			}
 		}
 
 		if (Array.isArray(data.permissions) && data.permissions.length > 0) {

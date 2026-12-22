@@ -52,6 +52,7 @@ export async function quickWriteoffVisitBundle(
 	params: {
 		organizationId: string;
 		visitType?: QuickWriteoffVisitBundleType | undefined;
+		quantityMultiplier?: number | undefined;
 		userId?: string | null | undefined;
 		visitId?: string | null | undefined;
 		notes?: string | null | undefined;
@@ -59,8 +60,16 @@ export async function quickWriteoffVisitBundle(
 	},
 ) {
 	const visitType = params.visitType || "therapy";
-	const items = getVisitBundleDefinitions(visitType);
+	const multiplier =
+		params.quantityMultiplier !== undefined && Number.isFinite(params.quantityMultiplier) && params.quantityMultiplier > 0
+			? params.quantityMultiplier
+			: 1;
+	const items = getVisitBundleDefinitions(visitType).map((item) => ({
+		...item,
+		qty: Number((item.qty * multiplier).toFixed(4)),
+	}));
 	const visitNameRu = VISIT_BUNDLE_NAMES[visitType] || "Терапевтический прием";
+	const multSuffix = multiplier !== 1 ? ` ×${multiplier}` : "";
 
 	return executeUnifiedStockDeduction(tx, {
 		organizationId: params.organizationId,
@@ -70,9 +79,9 @@ export async function quickWriteoffVisitBundle(
 		userId: params.userId,
 		notes: params.notes,
 		idempotencyKey: params.idempotencyKey,
-		reasonPrefix: `Списание клинического набора «${visitNameRu}»`,
+		reasonPrefix: `Списание клинического набора «${visitNameRu}»${multSuffix}`,
 		successMessageTemplate: (count) =>
-			`Клинический набор «${visitNameRu}» успешно списан (${count} поз.).`,
+			`Клинический набор «${visitNameRu}»${multSuffix} успешно списан (${count} поз.).`,
 	});
 }
 

@@ -4,7 +4,6 @@
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
 import type { TenantDb } from "../../../db/client.js";
 import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
@@ -22,7 +21,7 @@ const shiftBatchDeductBodySchema = z.object({
 	services: z.array(
 		z.object({
 			serviceId: z.string().min(1),
-			quantity: z.number().optional(),
+			quantity: z.number().finite().positive().optional(),
 			serviceName: z.string().optional(),
 		}).strict(),
 	).optional(),
@@ -34,7 +33,7 @@ const shiftBatchDeductBodySchema = z.object({
 	items: z.array(
 		z.object({
 			itemId: z.string().min(1),
-			qty: z.number(),
+			qty: z.number().finite().positive(),
 			name: z.string().optional(),
 		}).strict(),
 	).optional(),
@@ -193,9 +192,16 @@ export async function registerBatchDeductionRoutes(server: FastifyInstance): Pro
 		const effectiveMutationId = idemKey || body.clientMutationId || undefined;
 
 		if (Array.isArray(body.services) && body.services.length > 0) {
+			const dedupVisitId = body.visitId?.trim() || effectiveMutationId;
+			if (!dedupVisitId) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: "Для списания по техкартам услуг укажите visitId или Idempotency-Key.",
+				});
+			}
 			return TreatmentConsumablesService.executeAutoBomWriteoff(tx, {
 				organizationId: targetOrgId,
-				visitId: body.visitId || effectiveMutationId || generateUuidV7(),
+				visitId: dedupVisitId,
 				services: body.services.map((item) => ({
 					serviceId: item.serviceId,
 					...(item.quantity !== undefined ? { quantity: item.quantity } : {}),

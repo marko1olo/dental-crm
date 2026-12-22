@@ -130,7 +130,10 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 							.from(procedureTechCardItems)
 							.innerJoin(
 								inventoryItems,
-								eq(procedureTechCardItems.inventoryItemId, inventoryItems.id),
+								and(
+									eq(procedureTechCardItems.inventoryItemId, inventoryItems.id),
+									eq(inventoryItems.organizationId, organizationId),
+								),
 							)
 							.where(inArray(procedureTechCardItems.techCardId, cardIds))
 							.limit(5000)

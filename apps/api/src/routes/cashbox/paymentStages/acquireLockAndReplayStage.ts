@@ -235,7 +235,11 @@ export async function acquireLockAndResolvePatient(
 			};
 		}
 		if (
-			(inv.status === "partially_paid" || inv.status === "partially_refunded") &&
+			(inv.status === "draft" ||
+				inv.status === "issued" ||
+				inv.status === "sent" ||
+				inv.status === "partially_paid" ||
+				inv.status === "partially_refunded") &&
 			!body.isAdvanceDeposit
 		) {
 			const reconciled = await reconcileInvoiceBalanceInDb(tx, orgId, inv.id);

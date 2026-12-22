@@ -18,6 +18,7 @@ import {
 	crmLeads,
 	crmLeadStageHistory,
 	patients,
+	users,
 } from "../../db/schema.js";
 import { isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode } from "../../security/bypass.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -181,6 +182,27 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 				? normalizePhone(data.phone) ?? data.phone.trim()
 				: null;
 
+			if (data.patientId) {
+				const [patient] = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.id, data.patientId), eq(patients.organizationId, organizationId)))
+					.limit(1);
+				if (!patient) {
+					return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в текущей клинике." });
+				}
+			}
+			if (data.assignedDoctorId) {
+				const [doctor] = await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(and(eq(users.id, data.assignedDoctorId), eq(users.organizationId, organizationId)))
+					.limit(1);
+				if (!doctor) {
+					return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден в текущей клинике." });
+				}
+			}
+
 			const insertValues: typeof crmLeads.$inferInsert = {
 				organizationId,
 				name: data.name,
@@ -299,6 +321,19 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 			return reply
 				.code(404)
 				.send({ error: "LeadNotFound", message: "Обращение не найдено." });
+		}
+
+		if (assignedDoctorId) {
+			const [doctor] = await tx
+				.select({ id: users.id })
+				.from(users)
+				.where(and(eq(users.id, assignedDoctorId), eq(users.organizationId, organizationId)))
+				.limit(1);
+			if (!doctor) {
+				return reply
+					.code(404)
+					.send({ error: "DoctorNotFound", message: "Врач не найден в текущей клинике." });
+			}
 		}
 
 		const fromStage = lead.status;

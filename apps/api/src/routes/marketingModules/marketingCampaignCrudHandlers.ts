@@ -6,6 +6,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, inArray, notExists } from "drizzle-orm";
 import type { z } from "zod";
+import { paymentSignedExactFlowKopecksSql } from "../../db/paymentRefundSql.js";
 import {
 	crmLeads,
 	organizations,
@@ -195,35 +196,39 @@ export async function handleGetMarketingReports(
 	}
 
 	try {
-		const [allLeads, allPayments] = await withTenantReadCtx(orgId, (tx) =>
-			Promise.all([
-				tx.select({
-					id: crmLeads.id,
-					source: crmLeads.source,
-				}).from(crmLeads).where(eq(crmLeads.organizationId, orgId)),
-				tx.select({
-					id: payments.id,
-					patientId: payments.patientId,
-					amountKopecks: payments.amountKopecks,
-					status: payments.status,
-				}).from(payments).where(
-					and(
-						eq(payments.organizationId, orgId),
-						inArray(payments.status, ["paid", "refunded"]),
-						notExists(
-							tx.select({ id: patientInvoices.id })
-								.from(patientInvoices)
-								.where(
-									and(
-										eq(patientInvoices.id, payments.documentId),
-										eq(patientInvoices.organizationId, orgId),
-										inArray(patientInvoices.status, ["voided", "cancelled"]),
-									),
+		const allLeads = await withTenantReadCtx(orgId, async (tx) =>
+			tx.select({
+				id: crmLeads.id,
+				source: crmLeads.source,
+			}).from(crmLeads).where(eq(crmLeads.organizationId, orgId)),
+		);
+		const allPayments = await withTenantReadCtx(orgId, async (tx) =>
+			tx.select({
+				id: payments.id,
+				patientId: payments.patientId,
+				amountKopecks: payments.amountKopecks,
+				status: payments.status,
+				parentPaymentId: payments.parentPaymentId,
+				note: payments.note,
+				fiscalReceipt: payments.fiscalReceipt,
+				signedFlowKopecks: paymentSignedExactFlowKopecksSql(),
+			}).from(payments).where(
+				and(
+					eq(payments.organizationId, orgId),
+					inArray(payments.status, ["paid", "refunded"]),
+					notExists(
+						tx.select({ id: patientInvoices.id })
+							.from(patientInvoices)
+							.where(
+								and(
+									eq(patientInvoices.id, payments.documentId),
+									eq(patientInvoices.organizationId, orgId),
+									inArray(patientInvoices.status, ["voided", "cancelled"]),
 								),
-						),
+							),
 					),
 				),
-			]),
+			),
 		);
 
 		const { totalRevenueKopecks, channelCounts } = generateMarketingReportsSummary({

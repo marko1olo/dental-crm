@@ -102,6 +102,34 @@ export async function creditPersonalAdvanceOp(
 	const operationNote = notes?.trim() || defaultNote;
 	const statutoryMethod = normalizePaymentMethod(method);
 
+	if (lockedBox) {
+		const isBoxNonCash = Boolean(
+			lockedBox.isCashless ||
+			lockedBox.type === "cashless" ||
+			lockedBox.type === "sbp" ||
+			lockedBox.type === "dms" ||
+			lockedBox.type === "account",
+		);
+		if (statutoryMethod === "cash" && isBoxNonCash) {
+			throw new PatientBalanceError(
+				"CashBoxMethodMismatch",
+				"Наличный аванс нельзя зачислить на безналичную или расчётную кассу.",
+				400,
+			);
+		}
+		if (
+			(statutoryMethod === "card" || statutoryMethod === "online") &&
+			!lockedBox.isCashless &&
+			lockedBox.type === "main"
+		) {
+			throw new PatientBalanceError(
+				"CashBoxMethodMismatch",
+				"Безналичный аванс (карта или СБП) нельзя зачислить в наличный денежный ящик.",
+				400,
+			);
+		}
+	}
+
 	const [payment] = await tx
 		.insert(payments)
 		.values({
@@ -238,6 +266,7 @@ export async function creditPersonalAdvanceOp(
 	await tx.insert(fiscalReceiptQueue).values({
 		organizationId,
 		paymentId: payment.id,
+		clientMutationId: idempotencyKey,
 		receiptType: "income",
 		status: "pending_print",
 		payloadJson: {

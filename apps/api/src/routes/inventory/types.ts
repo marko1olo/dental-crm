@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { isValidDateParts } from "@dental/shared";
 import { z } from "zod";
 
@@ -320,6 +319,5 @@ export function toValidUuid(str?: string | null): string | null {
 	if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
 		return trimmed;
 	}
-	const hash = crypto.createHash("md5").update(trimmed).digest("hex");
-	return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
+	return null;
 }

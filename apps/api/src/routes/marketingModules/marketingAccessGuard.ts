@@ -9,7 +9,7 @@ import {
 	type VerifiedPrincipal,
 } from "../../security/unifiedAuthPerimeter.js";
 
-const MARKETING_ALLOWED_ROLES = new Set([
+export const MARKETING_ALLOWED_ROLES = new Set([
 	"owner",
 	"admin",
 	"manager",
@@ -21,6 +21,19 @@ const MARKETING_ALLOWED_ROLES = new Set([
 	"curator",
 	"administrator",
 ]);
+
+export function checkMarketingWritePrincipalAccess(
+	principal: VerifiedPrincipal,
+): boolean {
+	if (!principal.userId) {
+		return false;
+	}
+	const role = principal.role.toLowerCase();
+	if (MARKETING_ALLOWED_ROLES.has(role)) {
+		return true;
+	}
+	return roleHasPermissionWithOverrides(role, "settings.write");
+}
 
 export async function checkMarketingPrincipalAccess(
 	principal: VerifiedPrincipal,

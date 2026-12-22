@@ -195,6 +195,7 @@ export async function bufferPendingFiscalReceipt(
 		.values({
 			organizationId: orgId,
 			visitId: data.visitId || null,
+			clientMutationId: data.clientMutationId ?? null,
 			receiptType: data.operationType,
 			status: "pending_print",
 			payloadJson: payloadToStore,

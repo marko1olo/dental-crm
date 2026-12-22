@@ -78,6 +78,19 @@ export async function closeSettlementHandler(
 				message: "Врач не может самостоятельно начислять премию к своей ведомости",
 			});
 		}
+		if (
+			body.payoutModel !== undefined ||
+			body.categoryPercent !== undefined ||
+			body.identSalaryModel !== undefined ||
+			body.cashAdvancePolicy !== undefined
+		) {
+			return reply.code(403).send({
+				error: "PermissionDenied",
+				permission: "payroll.read",
+				role: payoutAccess.role,
+				message: "Врач не может изменять модель расчёта, ставку комиссии или политику удержаний",
+			});
+		}
 	}
 
 	if (body.doctorId === "all" && body.bonusesTotalKopecks !== undefined && body.bonusesTotalKopecks > 0) {
@@ -212,6 +225,7 @@ export async function closeSettlementHandler(
 					negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 					rkoNumber,
 					markPaid: signedPayoutKopecks > 0 ? effectiveMarkPaid : false,
+					idempotencyKey: idempotencyKey ? `${idempotencyKey}:${doc.id}` : undefined,
 				}, tx);
 
 				if (res.statement) {
@@ -327,11 +341,11 @@ export async function closeSettlementHandler(
 			tx,
 			orgId,
 			resolvedDocId,
-			body.categoryPercent,
+			isOwnDoctor ? undefined : body.categoryPercent,
 		);
-		const docPayoutModel = body.payoutModel ?? doctorSettings.payoutModel;
+		const docPayoutModel = isOwnDoctor ? doctorSettings.payoutModel : (body.payoutModel ?? doctorSettings.payoutModel);
 		const isRental = docPayoutModel === "chair_rental";
-		const resolvedPct = body.categoryPercent !== undefined
+		const resolvedPct = !isOwnDoctor && body.categoryPercent !== undefined
 			? body.categoryPercent
 			: commCtx.basePercent;
 
@@ -366,7 +380,7 @@ export async function closeSettlementHandler(
 			periodEndIso: body.periodEnd.slice(0, 10),
 			services: enrichedServices,
 			customBasePercentage: resolvedPct,
-			...(body.categoryPercent === undefined ? { categoryRates: commCtx.categoryRatesMap } : {}),
+			...(isOwnDoctor || body.categoryPercent === undefined ? { categoryRates: commCtx.categoryRatesMap } : {}),
 			payoutModel: docPayoutModel,
 			chairRentalKop: isRental ? shiftsCount * doctorSettings.defaultShiftRateKop : 0,
 			advancePayoutKop: 0,
@@ -374,8 +388,8 @@ export async function closeSettlementHandler(
 			...(manualBonusKop > 0 ? { manualAdjustmentKop: manualBonusKop } : {}),
 			refundDeductions,
 			unallocatedLabKop,
-			identSalaryModel: body.identSalaryModel,
-			cashAdvancePolicy: body.cashAdvancePolicy,
+			identSalaryModel: isOwnDoctor ? undefined : body.identSalaryModel,
+			cashAdvancePolicy: isOwnDoctor ? undefined : body.cashAdvancePolicy,
 			priorDebtCarryOverKop,
 		});
 
@@ -438,7 +452,13 @@ export async function closeSettlementHandler(
 			negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 			rkoNumber: body.rkoNumber,
 			markPaid: payoutKop > 0 ? effectiveMarkPaid : false,
+			idempotencyKey,
 		}, tx);
+
+		if (result.replayed) {
+			reply.header("idempotency-replayed", "true");
+			reply.header("x-idempotency-replayed", "true");
+		}
 
 		return {
 			ok: true,
@@ -526,7 +546,13 @@ export async function reopenSettlementHandler(
 	}
 	const periodKey = computePayrollPeriodKey(body.periodStart, body.periodEnd);
 
-	const reopened = await reopenSettlementPeriodInDb(orgId, resolvedDocId, periodKey, externalTx);
+	const reopened = await reopenSettlementPeriodInDb(
+		orgId,
+		resolvedDocId,
+		periodKey,
+		externalTx,
+		idempotencyKey ?? undefined,
+	);
 	if (!reopened) {
 		return reply.code(404).send({
 			error: "SettlementNotFound",

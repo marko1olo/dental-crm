@@ -33,18 +33,16 @@ const DEFAULT_TIER1_REWARD_KOPECKS = 100_000;
 const DEFAULT_TIER2_REWARD_KOPECKS = 30_000;
 const DEFAULT_WELCOME_REWARD_KOPECKS = 50_000;
 
-function resolveReferralInviteBaseUrl(request: { headers: Record<string, unknown>; protocol?: string; hostname?: string }): string {
+function resolveReferralInviteBaseUrl(): string {
 	const envUrl = process.env.APP_BASE_URL?.trim();
-	if (envUrl) return envUrl.replace(/\/+$/, "");
-	const originHeader = typeof request.headers.origin === "string" ? request.headers.origin.trim() : "";
-	if (originHeader && /^https?:\/\//i.test(originHeader)) {
-		return originHeader.replace(/\/+$/, "");
+	if (envUrl && /^https?:\/\//i.test(envUrl)) {
+		return envUrl.replace(/\/+$/, "");
 	}
-	const proto = request.protocol || "https";
-	const host = typeof request.headers.host === "string" && request.headers.host.trim()
-		? request.headers.host.trim()
-		: request.hostname || "localhost";
-	return `${proto}://${host}`;
+	const publicOrigin = process.env.PUBLIC_APP_ORIGIN?.trim();
+	if (publicOrigin && /^https?:\/\//i.test(publicOrigin)) {
+		return publicOrigin.replace(/\/+$/, "");
+	}
+	return "https://app.dente-crm.local";
 }
 
 const attributeReferralBodySchema = z
@@ -146,7 +144,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 		anyOf: ["patients.read", "finance.read", "communications.read"],
 	} as const;
 	const referralWritePermission = {
-		anyOf: ["patients.write", "finance.write", "communications.write"],
+		anyOf: ["patients.write", "finance.write"],
 	} as const;
 
 	/**
@@ -182,7 +180,13 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 					createdAt: patientReferrals.createdAt,
 				})
 				.from(patientReferrals)
-				.leftJoin(patients, eq(patients.id, patientReferrals.refereePatientId))
+				.leftJoin(
+					patients,
+					and(
+						eq(patients.id, patientReferrals.refereePatientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
 				.where(
 					and(
 						eq(patientReferrals.organizationId, orgId),
@@ -320,7 +324,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			}
 			const { patientId } = paramsParsed.data;
 
-			const baseInviteUrl = resolveReferralInviteBaseUrl(request);
+			const baseInviteUrl = resolveReferralInviteBaseUrl();
 
 			return runWriteTx(async (tx) => {
 				const [patient] = await tx
@@ -437,6 +441,15 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			}
 
 			const { refereePatientId, referralCode } = parsed.data;
+
+			const [refereePatient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), eq(patients.id, refereePatientId)))
+				.limit(1);
+			if (!refereePatient) {
+				return reply.status(404).send({ message: "Приглашённый пациент не найден в клинике" });
+			}
 
 			const [codeRecord] = await tx
 				.select()

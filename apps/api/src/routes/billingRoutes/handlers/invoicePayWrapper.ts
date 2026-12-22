@@ -140,6 +140,7 @@ export async function invoicePayHandler(
 				.select({
 					amountKopecks: payments.amountKopecks,
 					status: payments.status,
+					fiscalReceipt: payments.fiscalReceipt,
 				})
 				.from(payments)
 				.where(

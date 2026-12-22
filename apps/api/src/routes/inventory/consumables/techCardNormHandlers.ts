@@ -111,7 +111,10 @@ export async function registerTechCardNormHandlers(
 				.from(treatmentConsumables)
 				.leftJoin(
 					inventoryItems,
-					eq(treatmentConsumables.inventoryItemId, inventoryItems.id),
+					and(
+						eq(treatmentConsumables.inventoryItemId, inventoryItems.id),
+						eq(inventoryItems.organizationId, orgId),
+					),
 				)
 				.where(eq(treatmentConsumables.organizationId, orgId))
 				.limit(2000);
@@ -140,6 +143,23 @@ export async function registerTechCardNormHandlers(
 			}
 
 			const body = parsed.data;
+			const [invItem] = await tx
+				.select({ id: inventoryItems.id, unit: inventoryItems.unit })
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.organizationId, orgId),
+						eq(inventoryItems.id, body.inventoryItemId),
+					),
+				)
+				.limit(1);
+			if (!invItem) {
+				return reply.status(404).send({
+					error: "InventoryItemNotFound",
+					message: "Материал не найден на складе текущей клиники",
+				});
+			}
+
 			const [link] = await tx
 				.insert(treatmentConsumables)
 				.values({
@@ -176,17 +196,6 @@ export async function registerTechCardNormHandlers(
 									eq(serviceCatalogItems.id, body.catalogItemCode),
 								)
 							: eq(serviceCatalogItems.code, body.catalogItemCode),
-					),
-				)
-				.limit(1);
-
-			const [invItem] = await tx
-				.select({ id: inventoryItems.id, unit: inventoryItems.unit })
-				.from(inventoryItems)
-				.where(
-					and(
-						eq(inventoryItems.organizationId, orgId),
-						eq(inventoryItems.id, body.inventoryItemId),
 					),
 				)
 				.limit(1);

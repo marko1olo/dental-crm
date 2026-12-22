@@ -5,7 +5,7 @@ import { normalizePhone, parseKopecks } from "@dental/shared";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit } from "../../db/rls.js";
-import { crmLeads, crmLeadStageHistory } from "../../db/schema.js";
+import { crmLeads, crmLeadStageHistory, patients, users } from "../../db/schema.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { patchLeadSchema, serializeLeadRow } from "./types.js";
@@ -67,6 +67,27 @@ async function applyLeadUpdate(params: {
 
 	if (!current) {
 		return reply.code(404).send({ error: "LeadNotFound" });
+	}
+
+	if (data.patientId) {
+		const [patient] = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(and(eq(patients.id, data.patientId), eq(patients.organizationId, organizationId)))
+			.limit(1);
+		if (!patient) {
+			return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в текущей клинике." });
+		}
+	}
+	if (data.assignedDoctorId) {
+		const [doctor] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.id, data.assignedDoctorId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		if (!doctor) {
+			return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден в текущей клинике." });
+		}
 	}
 
 	const now = new Date();
