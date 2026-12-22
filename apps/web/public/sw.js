@@ -290,6 +290,11 @@ async function recoverShellCacheForClientRefresh() {
 	}
 }
 
+async function purgeAllCachesForLogout() {
+	const keys = await caches.keys();
+	await Promise.all(keys.map((key) => caches.delete(key)));
+}
+
 self.addEventListener("install", (event) => {
 	event.waitUntil(
 		caches
@@ -341,6 +346,15 @@ self.addEventListener("message", (event) => {
 		event.waitUntil(
 			recoverShellCacheForClientRefresh().then(() => {
 				event.source?.postMessage?.({ type: "DENTE_SHELL_CACHE_CLEARED" });
+			}),
+		);
+		return;
+	}
+
+	if (event.data?.type === "DENTE_LOGOUT_PURGE_CACHES") {
+		event.waitUntil(
+			purgeAllCachesForLogout().then(() => {
+				event.source?.postMessage?.({ type: "DENTE_LOGOUT_CACHES_PURGED" });
 			}),
 		);
 	}
@@ -399,7 +413,8 @@ self.addEventListener("fetch", (event) => {
 		event.respondWith(
 			fetchWithTimeout(request, NETWORK_FIRST_NAV_TIMEOUT_MS)
 				.then((response) => {
-					if (response.ok) {
+					const contentType = (response.headers?.get?.("content-type") || "").toLowerCase();
+					if (response.ok && (!contentType || contentType.includes("text/html"))) {
 						void putShellCache("/index.html", response.clone());
 					}
 					return response;

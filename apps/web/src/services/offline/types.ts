@@ -139,6 +139,7 @@ export interface SyncBatchDrainResult {
 	rejectedCount: number;
 	quarantinedCount?: number | undefined;
 	failedCount: number;
+	authRequired?: boolean | undefined;
 	conflicts: FieldConflictDetail[];
 	errors: Array<{ mutationId: string; error: string }>;
 	resolvedTempIds?: Record<string, string> | undefined;

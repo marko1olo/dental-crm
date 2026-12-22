@@ -219,6 +219,35 @@ function requestUrlOf(input: RequestInfo | URL): string {
 	return input.url;
 }
 
+function readConfiguredApiOriginEnv(): string | null {
+	try {
+		const raw = import.meta.env?.VITE_API_ORIGIN;
+		if (typeof raw === "string") {
+			const trimmed = raw.trim();
+			if (trimmed && /^https?:\/\//i.test(trimmed)) {
+				return trimmed.replace(/\/+$/, "");
+			}
+		}
+	} catch (err: unknown) {
+		clientLogger.debug(
+			"import.meta.env.VITE_API_ORIGIN unavailable",
+			{ error: err instanceof Error ? err.message : String(err) },
+			{ module: "apiAuthFetch" },
+		);
+	}
+	return null;
+}
+
+function readClinicServerQueryOrigin(): string | null {
+	if (typeof window !== "undefined" && window.location?.search) {
+		const paramServer = new URLSearchParams(window.location.search).get("clinic_server")?.trim();
+		if (paramServer && /^https?:\/\//i.test(paramServer)) {
+			return paramServer.replace(/\/+$/, "");
+		}
+	}
+	return null;
+}
+
 export function resolveConfiguredLanBaseOrigin(): string | null {
 	initAuthAndOriginCache();
 	if (
@@ -231,13 +260,11 @@ export function resolveConfiguredLanBaseOrigin(): string | null {
 	if (cachedLanServerUrl && /^https?:\/\//i.test(cachedLanServerUrl)) {
 		return cachedLanServerUrl.replace(/\/+$/, "");
 	}
-	if (typeof window !== "undefined" && window.location?.search) {
-		const paramServer = new URLSearchParams(window.location.search).get("clinic_server");
-		if (paramServer && /^https?:\/\//i.test(paramServer)) {
-			return paramServer.replace(/\/+$/, "");
-		}
+	const queryOrigin = readClinicServerQueryOrigin();
+	if (queryOrigin) {
+		return queryOrigin;
 	}
-	return null;
+	return readConfiguredApiOriginEnv();
 }
 
 function isNativeWebViewOrigin(): boolean {
@@ -265,6 +292,7 @@ function rewriteRelativeApiInput(
 	const activeBase = cachedActiveBaseUrl;
 	const useConfiguredOrigin =
 		isNativeWebViewOrigin() ||
+		Boolean(readClinicServerQueryOrigin()) ||
 		(Boolean(activeBase) && activeBase !== "/api" && /^https?:\/\//i.test(activeBase || ""));
 
 	if (!useConfiguredOrigin) {
@@ -448,6 +476,21 @@ async function executeApiAuthFetch(
 	).toUpperCase();
 
 	if (!shouldAttachApiAuth(rawUrl)) {
+		// In Capacitor APK (`capacitor://` / `https://localhost`), Electron (`file://` / `?clinic_server=`),
+		// or explicitly paired LAN mode, relative public/auth calls (`/api/auth/clinic/login`, `/api/public/*`, `/api/portal/*`)
+		// MUST still be rewritten to the configured server origin — strictly WITHOUT attaching auth tokens.
+		if (rawUrl.startsWith("/api/")) {
+			const publicHeaders = new Headers(
+				init?.headers ?? (input instanceof Request ? input.headers : undefined),
+			);
+			const rewrittenPublic = rewriteRelativeApiInput(input, rawUrl, publicHeaders);
+			if (rewrittenPublic.url !== rawUrl) {
+				return originalFetch(rewrittenPublic.nextInput, {
+					...(init ?? {}),
+					headers: publicHeaders,
+				});
+			}
+		}
 		return originalFetch(input, init);
 	}
 

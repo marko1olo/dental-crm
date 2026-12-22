@@ -5,6 +5,9 @@
  * token-based authentication frames, keepalive PING/PONG, and visibility/network reconnection.
  */
 
+import { getCachedAuthTokens } from "../apiAuthFetch";
+import { onClinicEvent } from "../clinicEventBus";
+import { safeLocalStorageGetItem } from "../safeLocalStorage";
 import { logger } from "../../utils/logger";
 import type {
 	OmniWebSocketOptions,
@@ -12,27 +15,41 @@ import type {
 } from "./types";
 
 /**
- * Creates a resilient WebSocket connection with exponential backoff and jitter (Web Browser & PWA).
- * Automatically handles first-frame token authentication, PING/PONG keepalive, and network online recovery.
+ * Creates a resilient WebSocket connection with exponential backoff and jitter (Web Browser, Electron & PWA/APK).
+ * Supports dynamic URL resolution on LAN/Cloud switches, first-frame token auth, PING/PONG keepalive, and online recovery.
  */
 export function createOmniWebSocket(
-	url: string,
+	urlOrResolver: string | (() => string),
 	options: OmniWebSocketOptions = {},
 ): OmniWebSocketClient {
 	const baseMs = options.reconnectBaseMs ?? 1000;
 	const maxMs = options.reconnectMaxMs ?? 30000;
 	const pingInterval = options.pingIntervalMs ?? 25000;
+	const resolveUrl = () =>
+		(typeof urlOrResolver === "function" ? urlOrResolver() : urlOrResolver).trim();
 
 	let socket: WebSocket | null = null;
+	let activeSocketUrl = "";
 	let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	let pingTimer: ReturnType<typeof setInterval> | null = null;
 	let attempts = 0;
 	let explicitlyClosed = false;
 	let connected = false;
 
-	const connect = () => {
+	const connect = (forceUrlSwitch = false) => {
 		if (typeof window === "undefined" || typeof WebSocket === "undefined") return;
-		if (explicitlyClosed || !url) return;
+		const resolvedUrl = resolveUrl();
+		if (explicitlyClosed || !resolvedUrl) return;
+
+		// Single-flight guard: avoid spawning zombie duplicate handshakes when online + visibility + appStateChange burst
+		if (
+			!forceUrlSwitch &&
+			socket &&
+			activeSocketUrl === resolvedUrl &&
+			(socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)
+		) {
+			return;
+		}
 
 		if (socket) {
 			socket.onopen = null;
@@ -48,7 +65,8 @@ export function createOmniWebSocket(
 		}
 
 		try {
-			socket = new WebSocket(url);
+			activeSocketUrl = resolvedUrl;
+			socket = new WebSocket(resolvedUrl);
 		} catch (err: unknown) {
 			logger.warn("[OmniPlatformAdapter] Failed to construct WebSocket:", err);
 			scheduleReconnect();
@@ -60,8 +78,9 @@ export function createOmniWebSocket(
 			connected = true;
 
 			// Send authentication frame if tokens exist (staffToken strictly preferred over clinicToken)
-			const clinicToken = typeof localStorage !== "undefined" ? localStorage.getItem("dente_clinic_token") : null;
-			const staffToken = typeof localStorage !== "undefined" ? localStorage.getItem("dente_staff_token") : null;
+			const cachedTokens = getCachedAuthTokens();
+			const clinicToken = cachedTokens.clinicToken ?? safeLocalStorageGetItem("dente_clinic_token");
+			const staffToken = cachedTokens.staffToken ?? safeLocalStorageGetItem("dente_staff_token");
 			const token = staffToken || clinicToken;
 			if (token) {
 				try {
@@ -154,6 +173,15 @@ export function createOmniWebSocket(
 		}
 	};
 
+	const handleLanChanged = () => {
+		if (explicitlyClosed) return;
+		attempts = 0;
+		connect(true);
+	};
+
+	const unsubDesktopOnline = onClinicEvent("desktop:network-online", handleOnline);
+	const unsubLanChanged = onClinicEvent("lan:changed", handleLanChanged);
+
 	if (typeof window !== "undefined") {
 		window.addEventListener("online", handleOnline);
 		if (typeof document !== "undefined") {
@@ -179,6 +207,8 @@ export function createOmniWebSocket(
 			explicitlyClosed = true;
 			if (reconnectTimer) clearTimeout(reconnectTimer);
 			if (pingTimer) clearInterval(pingTimer);
+			unsubDesktopOnline();
+			unsubLanChanged();
 			if (typeof window !== "undefined") {
 				window.removeEventListener("online", handleOnline);
 				if (typeof document !== "undefined") {
@@ -198,7 +228,7 @@ export function createOmniWebSocket(
 		reconnect() {
 			explicitlyClosed = false;
 			attempts = 0;
-			connect();
+			connect(true);
 		},
 	};
 }

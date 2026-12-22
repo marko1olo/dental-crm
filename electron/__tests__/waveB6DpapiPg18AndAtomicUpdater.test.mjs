@@ -158,6 +158,43 @@ test("Wave B6 DesktopSecretVault seals secrets via DPAPI/AES-GCM, hides plaintex
 	}
 });
 
+function resolveStagingTestRepoRoot(tmpDir) {
+	const testDir = path.dirname(fileURLToPath(import.meta.url));
+	const realRepoRoot = path.resolve(testDir, "..", "..");
+	const hasRealDist =
+		fs.existsSync(path.join(realRepoRoot, "apps", "api", "dist", "server.js")) &&
+		fs.existsSync(path.join(realRepoRoot, "packages", "shared", "dist", "index.js")) &&
+		fs.existsSync(path.join(realRepoRoot, "apps", "web", "dist", "index.html"));
+
+	if (hasRealDist) {
+		return { repoRoot: realRepoRoot, electronDir: path.join(realRepoRoot, "electron"), isShim: false };
+	}
+
+	// Build a junction-backed workspace shim using the real workspace drizzle migrations,
+	// real package.json dependency graphs, and real node_modules when dist/ is not pre-built.
+	const shimRepo = path.join(tmpDir, "workspace-shim");
+	fs.mkdirSync(path.join(shimRepo, "apps", "api", "dist"), { recursive: true });
+	fs.mkdirSync(path.join(shimRepo, "packages", "shared", "dist"), { recursive: true });
+	fs.mkdirSync(path.join(shimRepo, "apps", "web", "dist"), { recursive: true });
+	fs.mkdirSync(path.join(shimRepo, "electron"), { recursive: true });
+
+	fs.writeFileSync(path.join(shimRepo, "apps", "api", "dist", "server.js"), "export {};\n", "utf8");
+	fs.writeFileSync(path.join(shimRepo, "packages", "shared", "dist", "index.js"), "export {};\n", "utf8");
+	fs.writeFileSync(path.join(shimRepo, "apps", "web", "dist", "index.html"), "<!doctype html><html></html>\n", "utf8");
+	fs.copyFileSync(path.join(realRepoRoot, "apps", "api", "package.json"), path.join(shimRepo, "apps", "api", "package.json"));
+	fs.copyFileSync(path.join(realRepoRoot, "packages", "shared", "package.json"), path.join(shimRepo, "packages", "shared", "package.json"));
+	fs.copyFileSync(path.join(realRepoRoot, "electron", "package.json"), path.join(shimRepo, "electron", "package.json"));
+
+	const linkType = process.platform === "win32" ? "junction" : "dir";
+	fs.symlinkSync(path.join(realRepoRoot, "apps", "api", "drizzle"), path.join(shimRepo, "apps", "api", "drizzle"), linkType);
+	fs.symlinkSync(path.join(realRepoRoot, "node_modules"), path.join(shimRepo, "node_modules"), linkType);
+	const realApiNodeModules = path.join(realRepoRoot, "apps", "api", "node_modules");
+	if (fs.existsSync(realApiNodeModules)) {
+		fs.symlinkSync(realApiNodeModules, path.join(shimRepo, "apps", "api", "node_modules"), linkType);
+	}
+	return { repoRoot: shimRepo, electronDir: path.join(shimRepo, "electron"), isShim: true };
+}
+
 test("Wave B6 stage-desktop-resources discovers PG18, fails fast on missing dir, and stages self-contained resources", () => {
 	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-b6-stage-"));
 	try {
@@ -166,8 +203,24 @@ test("Wave B6 stage-desktop-resources discovers PG18, fails fast on missing dir,
 			/invalid|not found/i,
 		);
 
+		// Fail-fast when required dist build artifacts are missing
+		const unbuiltRepo = path.join(tmpDir, "unbuilt-repo");
+		fs.mkdirSync(path.join(unbuiltRepo, "apps", "api", "drizzle"), { recursive: true });
+		fs.writeFileSync(path.join(unbuiltRepo, "apps", "api", "drizzle", "0001_init.sql"), "SELECT 1;\n", "utf8");
+		assert.throws(
+			() => validateStagingInputs({ repoRoot: unbuiltRepo }),
+			/Missing build artifacts/,
+		);
+
 		// Real workspace dry-run validates actual PG18 binaries, 300+ SQL migrations, and production deps
-		const dryReport = stageDesktopResources({ dryRun: true, outputDir: tmpDir });
+		const stagingEnv = resolveStagingTestRepoRoot(tmpDir);
+		const dryReport = stageDesktopResources({
+			dryRun: true,
+			repoRoot: stagingEnv.repoRoot,
+			electronDir: stagingEnv.electronDir,
+			requireDesktopDbDrivers: true,
+			outputDir: tmpDir,
+		});
 		assert.equal(dryReport.dryRun, true);
 		assert.ok(dryReport.api.sqlMigrationsCount > 0);
 		assert.ok(dryReport.api.productionPackagesCount > 10);
@@ -574,23 +627,26 @@ test("Wave V2.9-D Portable PG18 locator validates pg_dump/pg_restore/postgres/in
 		assert.equal(autoBackup.resolvePgRestoreBinary({ pg18Dir: completePgDir }), resolvedComplete.pgRestorePath);
 
 		// Staging validation passes with --require-portable-pg18 on complete bundle and rejects incomplete one
-		const testDir = path.dirname(fileURLToPath(import.meta.url));
-		const repoRoot = path.resolve(testDir, "..", "..");
+		const stagingEnv = resolveStagingTestRepoRoot(tmpDir);
 		const discovered = discoverPg18BinaryRoot({ pg18Dir: completePgDir });
 		assert.equal(discovered.hasFullBackupTools, true);
 		assert.throws(
 			() =>
 				validateStagingInputs({
-					repoRoot,
+					repoRoot: stagingEnv.repoRoot,
+					electronDir: stagingEnv.electronDir,
 					pg18Dir: incompletePgDir,
 					requirePortablePg18: true,
+					requireDesktopDbDrivers: true,
 				}),
 			/pg_dump\.exe is required/,
 		);
 		const validated = validateStagingInputs({
-			repoRoot,
+			repoRoot: stagingEnv.repoRoot,
+			electronDir: stagingEnv.electronDir,
 			pg18Dir: completePgDir,
 			requirePortablePg18: true,
+			requireDesktopDbDrivers: true,
 		});
 		assert.equal(validated.pg18.hasFullBackupTools, true);
 		assert.deepEqual(validated.requiredDriversVerified, ["pg", "tedious", "node-firebird", "mysql2", "sax"]);

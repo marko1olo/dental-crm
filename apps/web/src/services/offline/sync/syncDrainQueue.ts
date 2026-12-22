@@ -109,6 +109,9 @@ function mergeBatchResult(target: SyncBatchDrainResult, batchResult: SyncBatchDr
 	target.rejectedCount += batchResult.rejectedCount;
 	target.quarantinedCount = (target.quarantinedCount ?? 0) + (batchResult.quarantinedCount ?? 0);
 	target.failedCount += batchResult.failedCount;
+	if (batchResult.authRequired) {
+		target.authRequired = true;
+	}
 	target.conflicts.push(...batchResult.conflicts);
 	target.errors.push(...batchResult.errors);
 	if (batchResult.serverTime) target.serverTime = batchResult.serverTime;
@@ -194,6 +197,9 @@ export async function executeDrainOutbox(
 			});
 			mergeBatchResult(totalResult, batchResult);
 			emit("progress", { processed: totalResult.processedCount, total: pending.length, batchResult });
+			if (batchResult.authRequired) {
+				break;
+			}
 		}
 
 		await clearSyncedOfflineMutations();
@@ -263,6 +269,14 @@ export async function executeDrainOutbox(
 			});
 
 			mergeBatchResult(totalResult, batchResult);
+			if (batchResult.authRequired) {
+				emit("progress", {
+					processed: totalResult.processedCount,
+					total: pending.length,
+					batchResult,
+				});
+				break;
+			}
 
 			const succeededCount =
 				batchResult.appliedCount + batchResult.duplicateCount + batchResult.mergedCount;

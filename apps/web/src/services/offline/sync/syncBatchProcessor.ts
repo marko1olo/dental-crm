@@ -367,9 +367,22 @@ async function applyBatchResults(p: { batch: OfflineMutation[]; serverResponse: 
 		result.resolvedTempIds = resolvedTempIds;
 	} else {
 		const failReason = lastError?.message || "Failed to reach sync gateway after retries";
+		const isAuthFailure =
+			lastError instanceof NonRetryableSyncHttpError &&
+			(lastError.status === 401 || lastError.status === 403);
 		const shouldQuarantineHttp =
 			lastError instanceof NonRetryableSyncHttpError && lastError.isQuarantinable;
-		if (shouldQuarantineHttp) {
+		if (isAuthFailure) {
+			// Session expired / access denied: preserve clinical mutations as pending without burning retryCount
+			// or quarantining valid notes; halt drain until the user signs in again.
+			result.authRequired = true;
+			for (const mut of batch) {
+				await updateOfflineMutationStatus(mut.mutationId, "pending");
+				result.failedCount++;
+				result.errors.push({ mutationId: mut.mutationId, error: failReason });
+			}
+			emit("error", { status: lastError.status, authRequired: true, error: failReason });
+		} else if (shouldQuarantineHttp) {
 			await quarantineOfflineMutations(
 				batch.map((mut) => ({
 					mutationId: mut.mutationId,

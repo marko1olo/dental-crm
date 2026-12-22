@@ -135,23 +135,21 @@ export function detectPointerType(): PointerType {
 		document.documentElement.classList.contains("mobile-touch-shell");
 	const isDesktopWidth = window.innerWidth >= 1024 && !isMobileTouchShell;
 
-	// 1. Standard CSS Media Query matchMedia
+	// 1. Standard CSS Media Query matchMedia (desktop >=1024px always stays "fine" unless explicit mobile-touch-shell)
+	if (isDesktopWidth) {
+		return "fine";
+	}
 	if (window.matchMedia) {
-		if (window.matchMedia("(pointer: fine)").matches || isDesktopWidth) {
-			if (window.matchMedia("(pointer: fine)").matches) {
-				return "fine";
-			}
-		}
-		if (window.matchMedia("(pointer: coarse)").matches && !isDesktopWidth) {
-			return "coarse";
-		}
 		if (window.matchMedia("(pointer: fine)").matches) {
 			return "fine";
+		}
+		if (window.matchMedia("(pointer: coarse)").matches) {
+			return "coarse";
 		}
 	}
 
 	// 2. Fallback to navigator touch points (only on non-desktop viewports)
-	if (!isDesktopWidth && typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) {
+	if (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) {
 		return "coarse";
 	}
 

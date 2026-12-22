@@ -26,6 +26,21 @@ export interface ResolveWsUrlOptions {
 	readonly lanServerUrl?: string | null | undefined;
 	readonly activeBaseUrl?: string | null | undefined;
 	readonly location?: WsLocationLike | null | undefined;
+	readonly isNativeWebView?: boolean | undefined;
+}
+
+function isCapacitorOrFileWebViewLocation(
+	loc: WsLocationLike,
+	isNativeOverride?: boolean | undefined,
+): boolean {
+	if (loc.protocol === "capacitor:" || loc.protocol === "file:") {
+		return true;
+	}
+	const isNative =
+		isNativeOverride !== undefined
+			? isNativeOverride
+			: typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.() === true;
+	return isNative && (loc.hostname === "localhost" || loc.hostname === "127.0.0.1") && !loc.port;
 }
 
 function readImportMetaEnvValue(key: "VITE_WS_URL" | "VITE_API_ORIGIN"): string | undefined {
@@ -148,6 +163,15 @@ export function resolveClinicWsUrl(
 		if (lanWs) return lanWs;
 	}
 
+	const configuredApiOrigin =
+		options && "envApiOrigin" in options
+			? options.envApiOrigin?.trim()
+			: readImportMetaEnvValue("VITE_API_ORIGIN");
+	if (configuredApiOrigin) {
+		const apiWs = convertOriginToWsUrl(configuredApiOrigin, normalizedPath);
+		if (apiWs) return apiWs;
+	}
+
 	const loc =
 		options && "location" in options
 			? options.location
@@ -155,7 +179,12 @@ export function resolveClinicWsUrl(
 				? window.location
 				: null;
 
-	if (!loc || !loc.host || (loc.protocol !== "http:" && loc.protocol !== "https:")) {
+	if (
+		!loc ||
+		!loc.host ||
+		(loc.protocol !== "http:" && loc.protocol !== "https:") ||
+		isCapacitorOrFileWebViewLocation(loc, options?.isNativeWebView)
+	) {
 		return "";
 	}
 
@@ -202,7 +231,12 @@ export function resolveClinicFallbackWsUrl(
 			: typeof window !== "undefined"
 				? window.location
 				: null;
-	if (!loc || !loc.hostname || (loc.protocol !== "http:" && loc.protocol !== "https:")) {
+	if (
+		!loc ||
+		!loc.hostname ||
+		(loc.protocol !== "http:" && loc.protocol !== "https:") ||
+		isCapacitorOrFileWebViewLocation(loc, options?.isNativeWebView)
+	) {
 		return "";
 	}
 

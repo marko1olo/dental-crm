@@ -145,6 +145,62 @@ export async function removeMobileOfflineDraft(draftKey: string): Promise<void> 
 	safeLocalStorageSetItem(MOBILE_DRAFT_INDEX_KEY, JSON.stringify(localKeys), true);
 }
 
+/**
+ * 152-FZ logout cleanup: wipes all unscoped mobile drafts (`dente_mobile_draft_*`)
+ * from Capacitor Preferences and localStorage on shared clinic tablets.
+ */
+export async function clearMobileOfflineDrafts(): Promise<number> {
+	let nativeKeys: string[] = [];
+	const prefs = isNativePlatform() ? await loadCapacitorPreferences() : null;
+	if (prefs) {
+		try {
+			const idxRes = await prefs.get({ key: MOBILE_DRAFT_INDEX_KEY });
+			nativeKeys = parseDraftIndex(idxRes.value);
+		} catch (err: unknown) {
+			logger.warn("[offlineStorageBridge] Failed to read native mobile draft index on logout:", err);
+		}
+	}
+	const localKeys = parseDraftIndex(safeLocalStorageGetItem(MOBILE_DRAFT_INDEX_KEY));
+	const allKeys = Array.from(new Set([...nativeKeys, ...localKeys]));
+
+	if (prefs) {
+		for (const key of allKeys) {
+			try {
+				await prefs.remove({ key: `${MOBILE_DRAFT_PREFIX}${key}` });
+			} catch (err: unknown) {
+				logger.warn("[offlineStorageBridge] Failed to remove native mobile draft on logout:", err);
+			}
+		}
+		try {
+			await prefs.remove({ key: MOBILE_DRAFT_INDEX_KEY });
+		} catch (err: unknown) {
+			logger.warn("[offlineStorageBridge] Failed to remove native mobile draft index on logout:", err);
+		}
+	}
+
+	for (const key of allKeys) {
+		safeLocalStorageRemoveItem(`${MOBILE_DRAFT_PREFIX}${key}`);
+	}
+	if (typeof localStorage !== "undefined") {
+		try {
+			const extraKeys: string[] = [];
+			for (let i = 0; i < localStorage.length; i += 1) {
+				const k = localStorage.key(i);
+				if (k && k.startsWith(MOBILE_DRAFT_PREFIX)) {
+					extraKeys.push(k);
+				}
+			}
+			for (const k of extraKeys) {
+				safeLocalStorageRemoveItem(k);
+			}
+		} catch (err: unknown) {
+			logger.warn("[offlineStorageBridge] Failed to scan localStorage mobile drafts on logout:", err);
+		}
+	}
+	safeLocalStorageRemoveItem(MOBILE_DRAFT_INDEX_KEY);
+	return allKeys.length;
+}
+
 export async function exportMobileOfflineDraftsJson(): Promise<string> {
 	const exported: Record<string, unknown> = {};
 	let keys: string[] = [];
@@ -323,9 +379,14 @@ export async function printMobileThermalBinary(
 	if (typeof window !== "undefined" && window.Capacitor?.Plugins?.BluetoothLe?.write) {
 		try {
 			const ble = window.Capacitor.Plugins.BluetoothLe;
-			const targetDeviceId = typeof localStorage !== "undefined" ? localStorage.getItem("dente_ble_printer_id") : null;
+			const targetDeviceId = safeLocalStorageGetItem("dente_ble_printer_id");
 			if (targetDeviceId && ble.write) {
-				const base64 = btoa(String.fromCharCode(...byteArray));
+				let binary = "";
+				const chunkSize = 0x8000;
+				for (let offset = 0; offset < byteArray.length; offset += chunkSize) {
+					binary += String.fromCharCode(...byteArray.slice(offset, offset + chunkSize));
+				}
+				const base64 = btoa(binary);
 				await ble.write({
 					deviceId: targetDeviceId,
 					service: "e7810a71-73ae-499d-8c15-faa9aef0c3f2",

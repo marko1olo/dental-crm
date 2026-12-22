@@ -384,6 +384,13 @@ export class SyncEngine {
 				result.serverTime = drainResult.serverTime;
 			}
 
+			if (drainResult.authRequired) {
+				const errMsg = "Сессия истекла — войдите повторно, чтобы продолжить синхронизацию";
+				this.lastSyncError = errMsg;
+				this.emit("sync_error", { error: errMsg, authRequired: true });
+				return result;
+			}
+
 			// 2. Audit all detected conflicts
 			if (drainResult.conflicts && drainResult.conflicts.length > 0) {
 				for (const c of drainResult.conflicts) {

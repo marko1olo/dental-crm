@@ -153,6 +153,26 @@ export class SyncNetworkWatcher {
 			window.addEventListener("offline", onOffline);
 		}
 		const unsubNetworkOnline = onClinicEvent("desktop:network-online", scheduleTrigger);
+		const onSwMessage = (event: MessageEvent) => {
+			const data: unknown = event.data;
+			if (
+				typeof data === "object" &&
+				data !== null &&
+				Reflect.get(data, "type") === "DENTE_BACKGROUND_SYNC_TRIGGER"
+			) {
+				const tag = Reflect.get(data, "tag");
+				if (tag === "dente-offline-sync" || tag === "dente-outbox-sync") {
+					scheduleTrigger();
+				}
+			}
+		};
+		const swContainer =
+			typeof navigator !== "undefined" && "serviceWorker" in navigator
+				? navigator.serviceWorker
+				: null;
+		if (swContainer && typeof swContainer.addEventListener === "function") {
+			swContainer.addEventListener("message", onSwMessage);
+		}
 		this.startHeartbeat(15000, onDrain, isDraining);
 
 		this.cleanupFn = () => {
@@ -168,6 +188,9 @@ export class SyncNetworkWatcher {
 				window.removeEventListener("focus", scheduleTrigger);
 				window.removeEventListener("online", scheduleTrigger);
 				window.removeEventListener("offline", onOffline);
+			}
+			if (swContainer && typeof swContainer.removeEventListener === "function") {
+				swContainer.removeEventListener("message", onSwMessage);
 			}
 			unsubNetworkOnline();
 		};

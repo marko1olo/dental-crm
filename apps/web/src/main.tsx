@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BootErrorBoundary } from "./bootErrorBoundary";
 import { GlobalToast } from "./components/GlobalToast";
 import { installApiAuthFetch } from "./lib/apiAuthFetch";
+import { shouldRegisterPwaServiceWorker } from "./lib/omniPlatform/pwaServiceWorkerManager";
 import { ensureBrowserOnlineManifestSyncWatcher } from "./services/ai/modelManifestClient";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { publicPortalRouteFromHash } from "./lib/publicPortalRoute";
@@ -63,6 +64,11 @@ function resolveAuxDisplay(): AuxDisplayMode | null {
 const auxDisplay = publicPortalRoute ? null : resolveAuxDisplay();
 if (!publicPortalRoute) {
 	void import("./styles/index.css");
+	if (!auxDisplay) {
+		// Preload AppShell + App in parallel to avoid a 2-step serial Vite lazy waterfall on cold boot.
+		void import("./AppShell");
+		void import("./App");
+	}
 }
 const rootEl = document.getElementById("root");
 
@@ -84,20 +90,47 @@ if (rootEl) {
 					<Suspense
 						fallback={
 							<div
+								data-testid="app-boot-splash"
+								className="boot-state"
 								style={{
-									minHeight: "100vh",
+									minHeight: "100dvh",
 									width: "100%",
 									display: "flex",
+									flexDirection: "column",
 									alignItems: "center",
 									justifyContent: "center",
+									gap: "12px",
+									padding: "24px",
+									textAlign: "center",
+									boxSizing: "border-box",
 									background: "var(--bg, var(--paper, #f7faf9))",
-									color: "var(--ink-muted, #52635e)",
+									color: "var(--ink, #111827)",
 									fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-									fontSize: "14px",
-									fontWeight: 500,
 								}}
 							>
-								Загрузка рабочего места…
+								<div
+									style={{
+										width: "56px",
+										height: "56px",
+										borderRadius: "14px",
+										background: "var(--primary, #0d9488)",
+										color: "#ffffff",
+										display: "flex",
+										alignItems: "center",
+										justifyContent: "center",
+										fontSize: "20px",
+										fontWeight: 800,
+									}}
+									aria-hidden="true"
+								>
+									D
+								</div>
+								<div style={{ fontSize: "24px", fontWeight: 800, letterSpacing: "-0.02em" }}>
+									DENTE
+								</div>
+								<div style={{ fontSize: "14px", fontWeight: 500, color: "var(--ink-muted, #52635e)" }}>
+									Подготовка рабочего места
+								</div>
 							</div>
 						}
 					>
@@ -114,8 +147,8 @@ if (
 	typeof window !== "undefined" &&
 	!publicPortalRoute &&
 	!auxDisplay &&
-	"serviceWorker" in navigator &&
-	import.meta.env.PROD
+	import.meta.env.PROD &&
+	shouldRegisterPwaServiceWorker()
 ) {
 	window.addEventListener("load", () => {
 		navigator.serviceWorker.register("/sw.js").catch((err) => {

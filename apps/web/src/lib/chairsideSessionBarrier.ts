@@ -55,7 +55,9 @@ import {
 } from "../utils/routeUtils.js";
 import { clearCachedAuthTokens, setCachedAuthTokens } from "./apiAuthFetch.js";
 import { emitClinicEvent } from "./clinicEventBus.js";
-import { denteQueryClient } from "./queryClient.js";
+import { purgePwaCachesOnLogout } from "./omniPlatform/pwaServiceWorkerManager.js";
+import { clearClinicQueryCache, denteQueryClient } from "./queryClient.js";
+import { clearMobileOfflineDrafts } from "../native/mobile/offlineStorageBridge.js";
 import { purgeAllCbctOpfsCaches } from "../components/radiology/dicomLoader/StreamingTwoTierVolumeStore.js";
 
 export const CHAIRSIDE_DRAFT_FLUSH_TIMEOUT_MS = 2500;
@@ -608,7 +610,10 @@ export async function executeStaffLogoutBarrier(options?: {
 	clearOfflineClinicCaches();
 	syncEngine.resetCursors(organizationId);
 	clearInMemoryOfflineStorage();
+	await clearClinicQueryCache(undefined, options?.queryClient ?? denteQueryClient);
 	resetOfflineDbConnection();
+	await purgePwaCachesOnLogout();
+	await clearMobileOfflineDrafts();
 	await purgeAllCbctOpfsCaches();
 	await resetRoleScopedClientState({
 		nextRole: "assistant",

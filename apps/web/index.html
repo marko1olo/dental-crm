@@ -64,12 +64,13 @@
           var platform = isDesktop ? "desktop" : (isAndroid ? "android" : (isPwa ? "pwa" : "web"));
           document.documentElement.setAttribute("data-platform", platform);
 
-          // Pointer resolution (Mandate 8c: desktop fine density vs coarse touch)
-          var isFinePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+          // Pointer resolution (Mandate 8c / 8al: desktop >=1024px stays fine unless explicit mobile-touch-shell)
+          var screenW = window.innerWidth || (typeof screen !== "undefined" ? screen.width : 1024) || 1024;
+          var isDesktopWidth = screenW >= 1024 && !document.documentElement.classList.contains("mobile-touch-shell");
+          var isFinePointer = isDesktopWidth || (window.matchMedia && window.matchMedia("(pointer: fine)").matches);
           document.documentElement.setAttribute("data-pointer", isFinePointer ? "fine" : "coarse");
 
           // Form factor
-          var screenW = window.innerWidth || (typeof screen !== "undefined" ? screen.width : 1024) || 1024;
           var isTablet = (screenW >= 768 && screenW <= 1024) || /iPad/i.test(navUa);
           var isPhone = !isTablet && (screenW < 768 || /Mobile|Android|iPhone|iPod/i.test(navUa));
           var formFactor = isTablet ? "tablet" : (isPhone ? "phone" : "desktop");

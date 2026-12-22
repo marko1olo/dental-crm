@@ -6,6 +6,7 @@
 
 import type { MobileNativeApi } from "./types";
 import { loadCapacitorCore } from "./capacitorPlugins";
+import { logger } from "../../utils/logger";
 
 let cachedNativePlatformFlag: boolean | null = null;
 let cachedMobilePlatformName: "android" | "ios" | "web" | null = null;
@@ -94,8 +95,8 @@ export function isPwaApp(): boolean {
 		) {
 			return true;
 		}
-	} catch (err) {
-		console.warn("[platform] matchMedia check failed in current environment:", err);
+	} catch (err: unknown) {
+		logger.warn("[platform] matchMedia check failed in current environment:", err);
 	}
 	const nav: (Navigator & { standalone?: boolean }) | undefined =
 		typeof navigator !== "undefined" ? navigator : undefined;

@@ -6,6 +6,9 @@
 
 import { clientLogger } from "../../services/logging/clientLogger";
 import { safeLocalStorageGetItem } from "../safeLocalStorage";
+import { isAndroidNativeApp, isDesktopExecutable } from "./environmentDetector";
+
+export const PWA_SHELL_CACHE_NAME = "dental-crm-shell-v8";
 
 export type SwCacheStrategyKind =
 	| "precache_app_shell"
@@ -191,6 +194,18 @@ export function isServiceWorkerSupported(): boolean {
 }
 
 /**
+ * Returns true only in real HTTP(S) web/PWA runtimes where a Service Worker is safe.
+ * Disables SW registration inside Electron (`file://` / desktop) and Capacitor APK (`capacitor://` / native WebView)
+ * so APK/EXE upgrades never get trapped behind stale Service Worker caches.
+ */
+export function shouldRegisterPwaServiceWorker(): boolean {
+	if (typeof window === "undefined" || !isServiceWorkerSupported()) return false;
+	if (isDesktopExecutable() || isAndroidNativeApp()) return false;
+	const protocol = window.location?.protocol;
+	return protocol === "https:" || protocol === "http:";
+}
+
+/**
  * Checks if a Service Worker is currently registered and active for offline caching.
  */
 export async function isServiceWorkerActive(): Promise<boolean> {
@@ -205,10 +220,10 @@ export async function isServiceWorkerActive(): Promise<boolean> {
 }
 
 /**
- * Registers PWA service worker for offline cache survivability.
+ * Registers PWA service worker for offline cache survivability (Web/PWA only).
  */
 export async function registerPwaServiceWorker(swUrl = "/sw.js"): Promise<boolean> {
-	if (!isServiceWorkerSupported()) return false;
+	if (!shouldRegisterPwaServiceWorker()) return false;
 	try {
 		const reg = await navigator.serviceWorker.register(swUrl, { scope: "/" });
 		return Boolean(reg);
@@ -241,7 +256,7 @@ export async function checkForPwaUpdate(): Promise<boolean> {
 export async function cacheOfflineAssets(urls: string[] = ["/", "/index.html"]): Promise<boolean> {
 	if (typeof window === "undefined" || !("caches" in window)) return false;
 	try {
-		const cache = await caches.open("dente-pwa-static-v1");
+		const cache = await caches.open(PWA_SHELL_CACHE_NAME);
 		await cache.addAll(urls);
 		return true;
 	} catch (err: unknown) {
@@ -251,7 +266,7 @@ export async function cacheOfflineAssets(urls: string[] = ["/", "/index.html"]):
 }
 
 /**
- * Clears all ServiceWorker and PWA caches on application reset or version migration.
+ * Clears all ServiceWorker and PWA caches on application reset, logout (152-FZ), or version migration.
  */
 export async function clearPwaCaches(): Promise<boolean> {
 	if (typeof window === "undefined" || !("caches" in window)) return false;
@@ -263,4 +278,21 @@ export async function clearPwaCaches(): Promise<boolean> {
 		clientLogger.warn("[pwaServiceWorkerManager] Failed to clear PWA caches", err, { module: "PWA" });
 		return false;
 	}
+}
+
+/**
+ * 152-FZ logout cache purge: clears all CacheStorage buckets and notifies the active
+ * Service Worker (`DENTE_LOGOUT_PURGE_CACHES`) so no clinic/patient data survives on shared tablets.
+ */
+export async function purgePwaCachesOnLogout(): Promise<boolean> {
+	if (isServiceWorkerSupported()) {
+		try {
+			navigator.serviceWorker.controller?.postMessage({
+				type: "DENTE_LOGOUT_PURGE_CACHES",
+			});
+		} catch (err: unknown) {
+			clientLogger.warn("[pwaServiceWorkerManager] Failed to notify SW about logout cache purge", err, { module: "PWA" });
+		}
+	}
+	return clearPwaCaches();
 }

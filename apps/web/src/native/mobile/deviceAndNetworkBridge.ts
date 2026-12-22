@@ -8,11 +8,13 @@
 import type { DeviceFormFactor } from "./types";
 import { getMobileNativeApi, hydrateCapacitorPlatform, isNativePlatform } from "./platform";
 import {
+	loadCapacitorApp,
 	loadCapacitorKeyboard,
 	loadCapacitorNetwork,
 	loadCapacitorSplashScreen,
 	loadCapacitorStatusBar,
 } from "./capacitorPlugins";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { logger } from "../../utils/logger";
 
 // ============================================================================
@@ -257,12 +259,37 @@ export async function initCapacitorShellPlugins(themeMode: "light" | "dark" = "d
 			document.documentElement.setAttribute("data-online", status.connected ? "true" : "false");
 			const netHandle = await network.addListener("networkStatusChange", (nextStatus) => {
 				document.documentElement.setAttribute("data-online", nextStatus.connected ? "true" : "false");
+				if (nextStatus.connected) {
+					emitClinicEvent("desktop:network-online", {
+						source: "capacitor_network",
+						connectionType: nextStatus.connectionType,
+					});
+				}
 			});
 			cleanups.push(() => {
 				void netHandle.remove();
 			});
 		} catch (err: unknown) {
 			logger.debug("[CapacitorShell] Network listener skipped:", err);
+		}
+	}
+
+	// Android Doze / App Standby recovery: wake outbox drain & WS reconnect when returning to foreground
+	const capApp = await loadCapacitorApp();
+	if (capApp) {
+		try {
+			const appStateHandle = await capApp.addListener("appStateChange", ({ isActive }) => {
+				if (isActive && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+					emitClinicEvent("desktop:network-online", {
+						source: "capacitor_app_resume",
+					});
+				}
+			});
+			cleanups.push(() => {
+				void appStateHandle.remove();
+			});
+		} catch (err: unknown) {
+			logger.debug("[CapacitorShell] App state listener skipped:", err);
 		}
 	}
 

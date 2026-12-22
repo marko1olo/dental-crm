@@ -122,7 +122,6 @@ async function fetchWithTimeout(input: string, init: RequestInit): Promise<Respo
 interface OfflineSyncAuthContext {
 	readonly denteClinicalReadHeaders?: (
 		customHeaders?: Record<string, string>,
-		adminSecret?: string,
 	) => Record<string, string>;
 }
 
@@ -205,13 +204,13 @@ export function useOfflineSyncLogic({
 
 	const loadPersistenceHealth = useCallback(
 		async function loadPersistenceHealth(
-			options: { silent?: boolean; adminSecret?: string | undefined } = {},
+			options: { silent?: boolean } = {},
 		) {
 			try {
 				const response = await fetchWithTimeout("/api/system/persistence/verify", {
 					cache: "no-store",
 					headers: auth?.denteClinicalReadHeaders
-						? auth.denteClinicalReadHeaders({}, options.adminSecret)
+						? auth.denteClinicalReadHeaders({})
 						: {},
 				});
 				if (!response.ok)

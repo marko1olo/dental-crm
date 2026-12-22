@@ -19,6 +19,8 @@ import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 	safeLocalStorageRemoveItem,
+	safeSessionStorageGetItem,
+	safeSessionStorageSetItem,
 } from "../lib/safeLocalStorage";
 import {
 	DEFAULT_BASE_VERSION,
@@ -36,6 +38,40 @@ export {
 };
 export const OTA_POLL_INTERVAL_MS = 15 * 60 * 1000; // 15 минут
 export const OTA_STABILIZATION_TIME_MS = 10000; // 10 секунд до фиксации стабильной версии
+export const OTA_RELOAD_GUARD_KEY = "dente_ota_reload_guard_v1";
+export const OTA_RELOAD_WINDOW_MS = 60_000;
+export const OTA_MAX_RELOADS_IN_WINDOW = 2;
+
+/**
+ * Защита от бесконечного reload-loop при обновлении PWA/APK или ChunkLoadError:
+ * ограничивает автоматические перезагрузки в sessionStorage (макс. 2 за 60 сек).
+ */
+export function consumeOtaReloadBudget(nowMs = Date.now()): {
+	readonly allowed: boolean;
+	readonly recentCount: number;
+} {
+	const raw = safeSessionStorageGetItem(OTA_RELOAD_GUARD_KEY);
+	let timestamps: number[] = [];
+	if (raw) {
+		try {
+			const parsed: unknown = JSON.parse(raw);
+			if (Array.isArray(parsed)) {
+				timestamps = parsed.filter(
+					(t): t is number => typeof t === "number" && Number.isFinite(t) && nowMs - t < OTA_RELOAD_WINDOW_MS,
+				);
+			}
+		} catch (err: unknown) {
+			logger.warn("[OTA] Corrupted reload guard state reset", err);
+			timestamps = [];
+		}
+	}
+	if (timestamps.length >= OTA_MAX_RELOADS_IN_WINDOW) {
+		return { allowed: false, recentCount: timestamps.length };
+	}
+	const next = [...timestamps, nowMs];
+	safeSessionStorageSetItem(OTA_RELOAD_GUARD_KEY, JSON.stringify(next));
+	return { allowed: true, recentCount: next.length };
+}
 
 /**
  * Безопасное чтение из localStorage с in-memory кэшированием (0 мс, анти-HDD фриз).
@@ -424,14 +460,26 @@ export function useAppUpdate(
 		safeRemoveStorage(STORAGE_KEYS.PENDING_HASH);
 		safeRemoveStorage(STORAGE_KEYS.DISMISSED_VERSION);
 
-		// Сброс сервисного воркера / кэша оболочки при наличии
+		// Сброс сервисного воркера / кэша оболочки при наличии + защита от reload-loop
 		if (typeof window !== "undefined") {
 			try {
+				navigator.serviceWorker?.controller?.postMessage({
+					type: "DENTE_SKIP_WAITING",
+				});
 				navigator.serviceWorker?.controller?.postMessage({
 					type: "DENTE_CLEAR_SHELL_CACHE",
 				});
 			} catch (swErr: unknown) {
 				logger.debug("[OTA] Service worker cache clear postMessage skipped:", swErr);
+			}
+			const reloadBudget = consumeOtaReloadBudget();
+			if (!reloadBudget.allowed) {
+				logger.warn("[OTA] Reload loop guard triggered — skipping automatic reload", {
+					pendingVer,
+					recentCount: reloadBudget.recentCount,
+				});
+				setError("Перезагрузка приостановлена, чтобы избежать повтора. Обновите страницу вручную.");
+				return;
 			}
 			window.location.reload();
 		}
@@ -463,6 +511,15 @@ export function useAppUpdate(
 		safeRemoveStorage(STORAGE_KEYS.PENDING_HASH);
 
 		if (typeof window !== "undefined") {
+			const reloadBudget = consumeOtaReloadBudget();
+			if (!reloadBudget.allowed) {
+				logger.warn("[OTA] Reload loop guard triggered during rollback", {
+					lastStable,
+					recentCount: reloadBudget.recentCount,
+				});
+				setError("Перезагрузка после отката приостановлена. Обновите страницу вручную.");
+				return;
+			}
 			window.location.reload();
 		}
 	}, []);
