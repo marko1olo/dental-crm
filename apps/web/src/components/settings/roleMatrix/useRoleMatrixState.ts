@@ -14,7 +14,7 @@ import { showToast } from "../../GlobalToast";
 import {
 	CLINICAL_ROLES,
 	ROLE_DISPLAY_NAMES,
-	buildAllTwelveRolesDefaultMatrix,
+	buildAllMatrixRolesDefaultMatrix,
 	buildPresetOverrides,
 	getDefaultRolePermissions,
 	isStandardGranularRole,
@@ -136,7 +136,7 @@ async function syncRoleMatrixAndOverrides(
 			showToast(
 				readSettingsErrorMessage(
 					batchErr,
-					"Базовые 9 ролей сохранены, но расширенные права и исключения не обновились",
+					"Базовые роли сохранены, но расширенные права и исключения не обновились",
 				),
 				"warning",
 			);
@@ -161,7 +161,7 @@ export function useRoleMatrixState(initialRole: MatrixRoleId = "doctor"): RoleMa
 	const [isSaving, setIsSaving] = useState(false);
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 	const [customOverrides, setCustomOverrides] = useState<Record<string, RolePermissionsMap>>(
-		() => buildAllTwelveRolesDefaultMatrix(),
+		() => buildAllMatrixRolesDefaultMatrix(),
 	);
 	const [userOverrides, setUserOverrides] = useState<UserPermissionOverridesMap>({});
 
@@ -187,7 +187,7 @@ export function useRoleMatrixState(initialRole: MatrixRoleId = "doctor"): RoleMa
 				]);
 
 				const merged: Record<string, RolePermissionsMap> = {
-					...buildAllTwelveRolesDefaultMatrix(),
+					...buildAllMatrixRolesDefaultMatrix(),
 				};
 
 				if (matrixResult.status === "fulfilled") {

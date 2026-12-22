@@ -1,12 +1,12 @@
 /**
- * @file apps/web/src/views/settingsView/tabRenderers/SettingsPricesTabContent.tsx
+ * @file apps/web/src/views/settingsView/SettingsPricesTabContent.tsx
  * @description Dedicated pricelist tab renderer with analysis warnings and summary.
  */
 
 import React from "react";
 import type { DentalPricelistAnalysisResponse } from "@dental/shared";
-import { money } from "../../../utils/formatters";
-import { SettingsPricesTab } from "../../../components/settings/SettingsPricesTab";
+import { money } from "../../utils/formatters";
+import { SettingsPricesTab } from "../../components/settings/SettingsPricesTab";
 
 export interface SettingsPricesTabContentProps {
 	pricelistAnalysis?: DentalPricelistAnalysisResponse | null | undefined;

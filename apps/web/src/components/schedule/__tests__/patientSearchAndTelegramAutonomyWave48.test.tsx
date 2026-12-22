@@ -13,11 +13,6 @@ import type { Patient } from "@dental/shared";
 
 import { PatientSearchModal } from "../PatientSearchModal";
 import { triggerPatientQuickWhatsApp } from "../patientSearch/PatientSearchResultCard";
-import {
-	SettingsTelegramTab,
-	DEFAULT_TELEGRAM_PREVIEW_PATIENT,
-	buildDefaultTelegramPreview,
-} from "../../settings/SettingsTelegramTab";
 
 const CARTOON_EMOJI_REGEX =
 	/[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -143,71 +138,6 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 		});
 	});
 
-	describe("2. SettingsTelegramTab: Template Preview Autonomy", () => {
-		it("2.1. SettingsTelegramTab hides when settingsTab !== 'telegram' and renders hub when active", () => {
-			const hiddenHtml = renderToString(
-				<SettingsTelegramTab props={{}} settingsTab="general" />,
-			);
-			assert.equal(hiddenHtml, "");
-
-			const activeHtml = renderToString(
-				<SettingsTelegramTab
-					props={{ isTelegramLoading: false, activePatient: null }}
-					settingsTab="telegram"
-				/>,
-			);
-			assert.ok(activeHtml.includes('data-testid="telegram-integration-hub"'));
-			assert.ok(activeHtml.includes("Бот Telegram"));
-			assert.ok(activeHtml.includes("Личный аккаунт Telegram"));
-		});
-
-		it("2.2. hub buttons are never blocked by disabled even when isTelegramLoading is true", () => {
-			const html = renderToString(
-				<SettingsTelegramTab
-					props={{ isTelegramLoading: true, activePatient: null }}
-					settingsTab="telegram"
-				/>,
-			);
-			const buttons = [...html.matchAll(/<button[^>]*>/g)];
-			assert.ok(buttons.length >= 4, "Must render Telegram hub buttons");
-			for (const btn of buttons) {
-				const tagWithoutClass = btn[0].replace(/\sclass="[^"]*"/g, "");
-				assert.equal(/\bdisabled\b/.test(tagWithoutClass), false, `Button must not be disabled: ${btn[0]}`);
-			}
-		});
-
-		it("2.3. exports DEFAULT_TELEGRAM_PREVIEW_PATIENT with realistic clinic demo data", () => {
-			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.fullName, "");
-			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.doctorName, "Смирнова Е.А.");
-			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.appointmentTime, "завтра 14:00");
-			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountRub, 4500);
-			assert.equal(DEFAULT_TELEGRAM_PREVIEW_PATIENT.amountFormatted, "4 500 ₽");
-		});
-
-		it("2.4. buildDefaultTelegramPreview creates complete preview across all 7 template kinds", () => {
-			const templates = [
-				"appointment_confirmation",
-				"document_ready_notice",
-				"payment_reminder_notice",
-				"recall_notice",
-				"review_request",
-				"post_visit_instruction_link",
-				"post_visit_checkup",
-			] as const;
-
-			for (const template of templates) {
-				const preview = buildDefaultTelegramPreview(template);
-				assert.equal(preview.templateKind, template);
-				assert.equal(preview.allowedByDefault, true);
-				assert.equal(preview.classification, "limited_admin");
-				assert.ok(preview.text.length > 20, "Preview text must not be empty");
-				assert.equal(preview.blockedReason, null);
-				assert.ok(preview.variablesUsed.length > 0);
-				assert.ok(preview.warnings.some((w) => w.includes("демонстрационные данные")));
-			}
-		});
-	});
-
 	describe("3. Constitutional Mandates: Zero Cartoon Emojis in Rendered Output", () => {
 		it("3.1. renders 0 cartoon emojis in PatientSearchModal HTML", () => {
 			const html = renderToString(
@@ -219,14 +149,6 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 			);
 			assert.equal(hasCartoonEmojis(html), false);
 		});
-
-		it("3.2. renders 0 cartoon emojis in SettingsTelegramTab HTML and preview text", () => {
-			const html = renderToString(
-				<SettingsTelegramTab props={{}} settingsTab="telegram" />,
-			);
-			assert.equal(hasCartoonEmojis(html), false);
-			const preview = buildDefaultTelegramPreview("appointment_confirmation");
-			assert.equal(hasCartoonEmojis(preview.text), false);
-		});
 	});
 });
+

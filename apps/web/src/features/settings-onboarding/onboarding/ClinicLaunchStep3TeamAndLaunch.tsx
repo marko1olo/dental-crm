@@ -3,6 +3,10 @@ import { CheckCircle2, Cpu, Plus, Sparkles, Trash2, UserPlus } from "lucide-reac
 import type { StaffRole } from "@dental/shared";
 import { staffRoleLabels } from "../../../workspaceUiLabels";
 import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSelect, DenteStatusBanner } from "../../../components/ui";
+import {
+	INVITABLE_STAFF_ROLES,
+	inviteRoleTitle,
+} from "../../../components/settings/settingsInviteRoles";
 import type {
 	LaunchScaleMode,
 	OnboardingV2CompleteResponse,
@@ -30,17 +34,14 @@ export interface ClinicLaunchStep3TeamAndLaunchProps {
 	readonly onRetrySubmit: () => void;
 }
 
-const INVITE_ROLE_OPTIONS: ReadonlyArray<{ readonly value: StaffRole; readonly label: string }> = [
-	{ value: "doctor", label: staffRoleLabels.doctor },
-	{ value: "assistant", label: staffRoleLabels.assistant },
-	{ value: "administrator", label: staffRoleLabels.administrator },
-	{ value: "registrar", label: staffRoleLabels.registrar },
-	{ value: "senior_admin", label: staffRoleLabels.senior_admin },
-	{ value: "head_doctor", label: staffRoleLabels.head_doctor },
-	{ value: "senior_nurse", label: staffRoleLabels.senior_nurse },
-	{ value: "accountant", label: staffRoleLabels.accountant },
-	{ value: "curator", label: staffRoleLabels.curator },
-];
+/**
+ * Роли для приглашения выводятся из единого справочника INVITABLE_STAFF_ROLES
+ * (settingsInviteRoles.ts) — того же, что и «Настройки → Персонал». Рукописный
+ * список здесь запрещён: два справочника одних и тех же ролей разойдутся,
+ * и часть ролей окажется недостижима из мастера запуска.
+ */
+const INVITE_ROLE_OPTIONS: ReadonlyArray<{ readonly value: StaffRole; readonly label: string }> =
+	INVITABLE_STAFF_ROLES.map((role) => ({ value: role, label: inviteRoleTitle(role) }));
 
 export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLaunchProps> = ({
 	scaleMode,

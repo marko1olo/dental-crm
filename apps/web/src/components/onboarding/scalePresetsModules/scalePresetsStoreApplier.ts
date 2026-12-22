@@ -28,13 +28,8 @@ export async function applyScalePresetStores(
 		scopeType: "org";
 		key: string;
 		value: unknown;
-	}> = [
-		{
-			scopeType: "org",
-			key: "clinical.warehouse.allow_soft_negative_stock",
-			value: true,
-		},
-	];
+	}> = [];
+	let successToast: string;
 
 	if (presetId === "solo_doctor") {
 		useSettingsStore.getState().setClinicMode("solo_doctor");
@@ -88,7 +83,7 @@ export async function applyScalePresetStores(
 				value: false,
 			},
 		);
-		showToast("Профиль «Частный кабинет / Соло\u2011врач» применён.", "success");
+		successToast = "Профиль «Частный кабинет / Соло\u2011врач» применён.";
 	} else if (presetId === "standard_clinic") {
 		useSettingsStore.getState().setClinicMode("small_clinic");
 		setOperationalMode("small_clinic");
@@ -135,7 +130,7 @@ export async function applyScalePresetStores(
 				value: true,
 			},
 		);
-		showToast("Профиль «Клиника 1–3 кресла» применён.", "success");
+		successToast = "Профиль «Клиника 1–3 кресла» применён.";
 	} else {
 		useSettingsStore.getState().setClinicMode("network_clinic");
 		setOperationalMode("network_clinic");
@@ -186,7 +181,7 @@ export async function applyScalePresetStores(
 				value: true,
 			},
 		);
-		showToast("Профиль «Сеть филиалов» применён.", "success");
+		successToast = "Профиль «Сеть филиалов» применён.";
 	}
 
 	if (typeof fetch === "function") {
@@ -209,6 +204,13 @@ export async function applyScalePresetStores(
 					{ status: res.status },
 					{ module: "scalePresetsStoreApplier" },
 				);
+				/* Честный отказ вместо «успеха»: часть профиля уехала на сервер,
+				 * а складские/автономные настройки — нет. Пользователь обязан это знать. */
+				showToast(
+					`Профиль применён локально, но серверные настройки не сохранились (ошибка ${res.status}). Повторите выбор профиля.`,
+					"warning",
+				);
+				return;
 			}
 		} catch (syncErr) {
 			clientLogger.warn(
@@ -216,6 +218,13 @@ export async function applyScalePresetStores(
 				syncErr,
 				{ module: "scalePresetsStoreApplier" },
 			);
+			showToast(
+				"Профиль применён локально, но серверные настройки не сохранились — нет связи. Повторите выбор профиля.",
+				"warning",
+			);
+			return;
 		}
 	}
+
+	showToast(successToast, "success");
 }

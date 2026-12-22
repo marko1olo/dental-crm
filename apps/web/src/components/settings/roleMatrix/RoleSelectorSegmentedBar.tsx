@@ -3,7 +3,7 @@ import type React from "react";
 import { DenteButton } from "../../ui";
 import {
 	ADMINISTRATIVE_ROLES,
-	ALL_TWELVE_ROLES,
+	ALL_MATRIX_ROLES,
 	CANONICAL_ROLE_PROFILES,
 	CLINICAL_ROLES,
 	ROLE_DISPLAY_NAMES,
@@ -32,7 +32,7 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 			? CLINICAL_ROLES
 			: activeCategory === "administrative"
 				? ADMINISTRATIVE_ROLES
-				: ALL_TWELVE_ROLES;
+				: ALL_MATRIX_ROLES;
 
 	return (
 		<div className="flex flex-col gap-3 min-w-0" data-testid="canonical-roles-section">
@@ -46,9 +46,11 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 					size="sm"
 					onClick={onToggleAdvanced}
 					leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
-					data-testid="toggle-all-12-roles-btn"
+					data-testid="toggle-all-roles-btn"
 				>
-					{showAdvanced ? "Скрыть список всех 12 ролей" : "Все 12 ролей (расширенно)"}
+					{showAdvanced
+						? "Скрыть расширенный список ролей"
+						: `Все роли (${ALL_MATRIX_ROLES.length})`}
 				</DenteButton>
 			</div>
 
@@ -109,7 +111,7 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 			{showAdvanced && (
 				<div
 					className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3"
-					data-testid="all-12-roles-panel"
+					data-testid="all-roles-panel"
 				>
 					<div
 						className="inline-flex flex-wrap items-center p-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] gap-1 w-full sm:w-auto"
@@ -118,9 +120,9 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 					>
 						{(
 							[
-								{ id: "all", label: "Все роли (12)" },
-								{ id: "clinical", label: "Клиника (5)" },
-								{ id: "administrative", label: "Администрация и ИТ (7)" },
+								{ id: "all", label: `Все роли (${ALL_MATRIX_ROLES.length})` },
+								{ id: "clinical", label: `Клиника (${CLINICAL_ROLES.length})` },
+								{ id: "administrative", label: `Администрация и ИТ (${ADMINISTRATIVE_ROLES.length})` },
 							] as const
 						).map((cat) => {
 							const active = activeCategory === cat.id;
