@@ -20,6 +20,7 @@ import type { WarrantyCertificateData } from "../../../warranty/warrantyRemediat
 import { DoctorMobileShiftModal } from "../../../doctor-portal/DoctorMobileShiftModal";
 import { InformedConsentModal } from "../../../documents/DocumentsStudioModal";
 import { PrescriptionModal } from "../../../prescriptions/PrescriptionModal";
+import { VisitSummaryModal } from "../../VisitSummaryModal";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { useVisitStore } from "../../../../store/visit";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -129,8 +130,12 @@ export interface ClinicalSupportModalsProps {
 	readonly setIsDoctorShiftModalOpen: (v: boolean) => void;
 	readonly isInformedConsentModalOpen: boolean;
 	readonly setIsInformedConsentModalOpen: (v: boolean) => void;
+	readonly isVisitSummaryModalOpen?: boolean | undefined;
+	readonly setIsVisitSummaryModalOpen?: ((v: boolean) => void) | undefined;
 	readonly isPrescriptionModalOpen?: boolean | undefined;
 	readonly setIsPrescriptionModalOpen?: ((v: boolean) => void) | undefined;
+	readonly toothStateByCode?: Readonly<Record<string, string>> | undefined;
+	readonly handlePrintForm043uFast?: (() => void) | undefined;
 	readonly activePatient?: VisitPatientEntity | null | undefined;
 	readonly activeDoctor?: VisitDoctorEntity | null | undefined;
 	readonly dashboard?: VisitDashboardEntity | undefined;
@@ -164,8 +169,12 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 	setIsDoctorShiftModalOpen,
 	isInformedConsentModalOpen,
 	setIsInformedConsentModalOpen,
+	isVisitSummaryModalOpen,
+	setIsVisitSummaryModalOpen,
 	isPrescriptionModalOpen,
 	setIsPrescriptionModalOpen,
+	toothStateByCode,
+	handlePrintForm043uFast,
 	activePatient,
 	activeDoctor,
 	dashboard,
@@ -373,6 +382,82 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 							"success",
 						);
 					}}
+				/>
+			)}
+
+			{/* Клиническая сводка приёма, детектив расходников, памятка пациенту и быстрая оплата у кресла */}
+			{(effectiveActiveModal === "visit_summary" || isVisitSummaryModalOpen) && (
+				<VisitSummaryModal
+					key={`visit-summary-${activePatient?.id || "draft"}`}
+					isOpen={true}
+					onClose={() => {
+						setIsVisitSummaryModalOpen?.(false);
+						useUiSurfaceStore.getState().closePrimaryModal("visit_summary");
+					}}
+					patient={
+						activePatient
+							? {
+									id: activePatient.id,
+									fullName: activePatient.fullName || activePatient.name || "Пациент",
+									birthDate: (typeof activePatient.birthDate === "string" ? activePatient.birthDate : undefined) || null,
+									phone: activePatient.phone || null,
+									cardNumber:
+										(typeof activePatient.cardNumber === "string" ? activePatient.cardNumber : undefined) ||
+										readOptionalStringProp(activePatientRec, "medCardNumber") ||
+										null,
+								}
+							: null
+					}
+					diary={{
+						anamnesis: readOptionalStringProp(toRec(visitNoteForm), "anamnesis") || "",
+						statusLocalis:
+							readOptionalStringProp(toRec(visitNoteForm), "objectiveStatus") ||
+							readOptionalStringProp(toRec(visitNoteForm), "statusLocalis") ||
+							"",
+						diagnosisIcd10: readOptionalStringProp(toRec(visitNoteForm), "diagnosis") || "",
+						diagnosisTooth:
+							typeof selectedToothForMenu === "object" && selectedToothForMenu && "code" in selectedToothForMenu
+								? selectedToothForMenu.code
+								: typeof selectedToothForMenu === "string" || typeof selectedToothForMenu === "number"
+									? String(selectedToothForMenu)
+									: "",
+						treatmentDescription:
+							readOptionalStringProp(toRec(visitNoteForm), "treatmentPlan") ||
+							readOptionalStringProp(toRec(visitNoteForm), "treatmentDescription") ||
+							"",
+						complications: readOptionalStringProp(toRec(visitNoteForm), "complications") || "",
+						comorbidities: readOptionalStringProp(toRec(visitNoteForm), "comorbidities") || "",
+					}}
+					doctorName={(activeDoctor?.fullName || activeDoctor?.name) || "Врач-стоматолог"}
+					doctorSpecialty={activeDoctor?.specialty || "Врач-стоматолог"}
+					clinicName={
+						readOptionalStringProp(clinicProfileRec, "clinicName") ||
+						readOptionalStringProp(clinicProfileRec, "brandName") ||
+						readOptionalStringProp(organizationRec, "name") ||
+						null
+					}
+					clinicAddress={
+						readOptionalStringProp(clinicProfileRec, "address") ||
+						readOptionalStringProp(organizationRec, "address") ||
+						null
+					}
+					clinicPhone={
+						readOptionalStringProp(clinicProfileRec, "phone") ||
+						readOptionalStringProp(organizationRec, "phone") ||
+						null
+					}
+					clinicTimezone={clinicTimezone}
+					teethData={
+						toothStateByCode
+							? Object.entries(toothStateByCode)
+									.map(([code, state]) => ({ toothNumber: Number(code), state }))
+									.filter((t) => Number.isFinite(t.toothNumber) && t.toothNumber > 0)
+							: []
+					}
+					{...(handlePrintForm043uFast ? { onPrint: handlePrintForm043uFast } : {})}
+					{...(setIsPrescriptionModalOpen
+						? { onOpenPrescription: () => setIsPrescriptionModalOpen(true) }
+						: {})}
 				/>
 			)}
 

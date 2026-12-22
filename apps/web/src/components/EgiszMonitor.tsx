@@ -1,6 +1,7 @@
 import {
 	AlertTriangle,
 	CheckCircle2,
+	Download,
 	Info,
 	RefreshCcw,
 	ShieldCheck,
@@ -10,6 +11,7 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useAppLogicContext } from "../contexts/AppLogicContext";
 import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
+import { fetchEgiszVisitCdaApi } from "../services/egiszApi";
 import { clientLogger } from "../services/logging/clientLogger";
 import {
 	classifyFailedHttpStatus,
@@ -107,6 +109,7 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 		useState<EgiszEndpointOutcome<EgiszVisitTransmission | null> | null>(null);
 	const [isSending, setIsSending] = useState(false);
 	const [sendProblem, setSendProblem] = useState<string | null>(null);
+	const [isExportingCda, setIsExportingCda] = useState(false);
 
 	/**
 	 * Одно правило для обоих запросов: res.ok проверяется ДО чтения тела. Именно
@@ -197,6 +200,29 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 		}
 	};
 
+	const handleDownloadVisitCda = async () => {
+		setIsExportingCda(true);
+		setSendProblem(null);
+		try {
+			const xml = await fetchEgiszVisitCdaApi(visitId);
+			const blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = `visit-cda-${visitId}.xml`;
+			link.click();
+			URL.revokeObjectURL(url);
+		} catch (err: unknown) {
+			setSendProblem(
+				err instanceof Error
+					? err.message
+					: "Не удалось выгрузить электронный документ приёма.",
+			);
+		} finally {
+			setIsExportingCda(false);
+		}
+	};
+
 	const StateIcon =
 		state.kind === "accepted"
 			? ShieldCheck
@@ -244,6 +270,17 @@ export const EgiszMonitor: React.FC<EgiszMonitorProps> = ({
 				*/}
 				<div className="flex flex-col items-stretch gap-1.5 sm:items-end sm:shrink-0">
 					<div className="flex flex-wrap gap-2 sm:justify-end">
+						<DenteButton
+							variant="secondary"
+							size="md"
+							onClick={() => void handleDownloadVisitCda()}
+							disabled={isExportingCda}
+							clinicalAutonomy
+							leftIcon={<Download size={14} className="text-current shrink-0" aria-hidden="true" />}
+							data-testid="btn-egisz-download-cda"
+						>
+							{isExportingCda ? "Выгружаем документ" : "Скачать документ СЭМД"}
+						</DenteButton>
 						{state.canRetryLoad && (
 							<DenteButton
 								variant="secondary"

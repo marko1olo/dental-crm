@@ -504,6 +504,8 @@ export async function submitSurgeryToApi(params: {
 
 export {
 	computeDaysPostOp,
+	createImplantManufacturerClaimApi,
+	fetchClinicImplantRegistryApi,
 	fetchPatientImplantInstallationsApi,
 	fetchPatientImplantPassportsApi,
 	getImplantPassportStatusLabel,
@@ -512,6 +514,8 @@ export {
 	getStabilityStatusLabel,
 	recordImplantIsqApi,
 	scanInstallImplantApi,
+	updateImplantCheckpointApi,
+	type ClinicImplantRegistryResponse,
 	type ImplantApiRequestOptions,
 	type ImplantCheckpointDto,
 	type ImplantIsqEvaluationDto,

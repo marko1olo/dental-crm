@@ -11,6 +11,7 @@ import {
 	DEFAULT_VIEWPORT_TRANSFORM,
 } from "../cbctMprMath";
 import { showToast } from "../../GlobalToast";
+import { useAppStore } from "../../../store/appStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { exportEndoToDiary, exportEndoToTreatmentPlan } from "../endoClinicalIntegrationBridge";
 import { getEndoClinicalDataForTooth } from "../mpr/workspaces/endoCanalPipeline";
@@ -62,6 +63,7 @@ export interface UseCbctStudioControllerProps {
 	readonly autoLoadDemo?: boolean | undefined;
 	readonly state: ReturnType<typeof useCbctStudioModalState>;
 	readonly modalContainerRef: React.RefObject<HTMLDivElement | null>;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 function parseGlColorMapMode(mode: string): "grayscale" | "bone_density" | "endo" | "inverted" {
@@ -92,7 +94,10 @@ export function useCbctStudioController({
 	autoLoadDemo,
 	state,
 	modalContainerRef,
+	clinicTimezone: clinicTimezoneProp,
 }: UseCbctStudioControllerProps) {
+	const storeClinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
+	const resolvedClinicTimezone = clinicTimezoneProp ?? storeClinicTimezone ?? undefined;
 	const effectiveApplyToDiary = onApplyToDiary ?? onApplyToDiary043;
 	const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState<boolean>(false);
 	const [labOrderDraft, setLabOrderDraft] = useState<DentalLabOrderData | null>(null);
@@ -358,6 +363,7 @@ export function useCbctStudioController({
 	const clipboardSnapshot = useCbctClipboardSnapshot({
 		activeViewport: state.activeViewport,
 		patientDisplayName: state.patientDisplayName,
+		clinicTimezone: resolvedClinicTimezone,
 		crossSectionBaseCanvasRef: state.crossSectionBaseCanvasRef,
 		crossSectionOverlayCanvasRef: state.crossSectionOverlayCanvasRef,
 		panoBaseCanvasRef: state.panoBaseCanvasRef,
@@ -727,6 +733,7 @@ export function useCbctStudioController({
 		onApplyToDiary043,
 		onOpenLabOrder: handleOpenLabOrder,
 		reportShots,
+		clinicTimezone: resolvedClinicTimezone,
 	});
 
 	const handleExportToEmr = useCallback(() => {

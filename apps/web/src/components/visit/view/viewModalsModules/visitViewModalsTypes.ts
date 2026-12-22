@@ -79,8 +79,12 @@ export interface VisitViewModalsProps {
 	setIsDoctorShiftModalOpen: (v: boolean) => void;
 	isInformedConsentModalOpen: boolean;
 	setIsInformedConsentModalOpen: (v: boolean) => void;
+	isVisitSummaryModalOpen?: boolean | undefined;
+	setIsVisitSummaryModalOpen?: ((v: boolean) => void) | undefined;
 	isPrescriptionModalOpen?: boolean | undefined;
 	setIsPrescriptionModalOpen?: ((v: boolean) => void) | undefined;
+	toothStateByCode?: Readonly<Record<string, string>> | undefined;
+	handlePrintForm043uFast?: (() => void) | undefined;
 	activePatient?: VisitPatientEntity | null | undefined;
 	activeDoctor?: VisitDoctorEntity | null | undefined;
 	dashboard?: VisitDashboardEntity | undefined;

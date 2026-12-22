@@ -25,6 +25,8 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { isUuid } from "../resolveSurgeryPatient";
 import {
 	computeDaysPostOp,
+	createImplantManufacturerClaimApi,
+	fetchClinicImplantRegistryApi,
 	fetchPatientImplantInstallationsApi,
 	fetchPatientImplantPassportsApi,
 	getImplantPassportStatusLabel,
@@ -33,11 +35,13 @@ import {
 	getStabilityStatusLabel,
 	recordImplantIsqApi,
 	scanInstallImplantApi,
+	updateImplantCheckpointApi,
 	type ImplantPassportWithCheckpointsDto,
 	type PatientImplantInstallationSummary,
 	type RecordImplantIsqResponse,
 	type ScanInstallImplantResponse,
 } from "../surgeryHubApi";
+import { showToast } from "../../GlobalToast";
 
 export type ImplantScanInputMode = "barcode" | "manual";
 
@@ -81,6 +85,12 @@ export interface PatientImplantPassportsViewProps {
 	readonly isqError: string | null;
 	readonly isqSuccess: RecordImplantIsqResponse | null;
 	readonly onSubmitIsq: () => void;
+	readonly onCompleteCheckpoint?: ((checkpointId: string) => void) | undefined;
+	readonly onSubmitManufacturerClaim?: ((passportId: string, reason: string) => void) | undefined;
+	readonly busyCheckpointId?: string | null | undefined;
+	readonly claimingPassportId?: string | null | undefined;
+	readonly clinicRegistryCount?: number | null | undefined;
+	readonly onRefreshClinicRegistry?: (() => void) | undefined;
 }
 
 function formatDateRu(raw: string | null | undefined, tz: string): string {
@@ -153,7 +163,17 @@ export const PatientImplantPassportsView: React.FC<PatientImplantPassportsViewPr
 	isqError,
 	isqSuccess,
 	onSubmitIsq,
+	onCompleteCheckpoint,
+	onSubmitManufacturerClaim,
+	busyCheckpointId,
+	claimingPassportId,
+	clinicRegistryCount,
+	onRefreshClinicRegistry,
 }) => {
+	const [openClaimPassportId, setOpenClaimPassportId] = useState<string | null>(null);
+	const [claimReasonInput, setClaimReasonInput] = useState<string>(
+		"Отсутствие остеоинтеграции (периимплантит / подвижность)",
+	);
 	const hasBoundPatient = isUuid(patientId);
 	const barcodePreview = useMemo(() => {
 		const trimmed = rawBarcode.trim();
@@ -186,9 +206,27 @@ export const PatientImplantPassportsView: React.FC<PatientImplantPassportsViewPr
 					<h4 className="text-sm font-semibold text-[var(--ink)]">
 						Паспорта пациента и стабильность
 					</h4>
+					{clinicRegistryCount !== null && clinicRegistryCount !== undefined && (
+						<span className="text-[11px] text-[var(--muted)]">
+							(реестр клиники: {clinicRegistryCount})
+						</span>
+					)}
 				</div>
 				{hasBoundPatient && (
 					<div className="flex items-center gap-2 flex-wrap shrink-0">
+						{onRefreshClinicRegistry && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={onRefreshClinicRegistry}
+								leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
+								className="max-md:min-h-[44px]"
+								data-testid="btn-refresh-clinic-implant-registry"
+							>
+								Реестр клиники
+							</DenteButton>
+						)}
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -596,11 +634,70 @@ export const PatientImplantPassportsView: React.FC<PatientImplantPassportsViewPr
 											{passport.checkpoints.map((cp) => (
 												<span
 													key={cp.id}
-													className={`px-2 py-0.5 rounded-md border text-[11px] ${getCheckpointBadgeClass(cp.status)}`}
+													className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] ${getCheckpointBadgeClass(cp.status)}`}
 												>
-													{getMilestoneTypeLabel(cp.milestoneType)}: {formatDateRu(cp.dueDate, clinicTimeZone)} · {getMilestoneStatusLabel(cp.status)}
+													<span>
+														{getMilestoneTypeLabel(cp.milestoneType)}: {formatDateRu(cp.dueDate, clinicTimeZone)} · {getMilestoneStatusLabel(cp.status)}
+													</span>
+													{cp.status === "pending" && onCompleteCheckpoint && (
+														<DenteButton
+															type="button"
+															variant="ghost"
+															size="sm"
+															onClick={() => onCompleteCheckpoint(cp.id)}
+															disabled={busyCheckpointId === cp.id}
+															clinicalAutonomy
+															className="!h-6 !px-1.5 !text-[11px]"
+															data-testid={`btn-complete-checkpoint-${cp.id}`}
+														>
+															Отметить
+														</DenteButton>
+													)}
 												</span>
 											))}
+										</div>
+									)}
+
+									{passport.status !== "explanted" && onSubmitManufacturerClaim && (
+										<div className="pt-1 border-t border-[var(--line-subtle,var(--line))] space-y-2">
+											{openClaimPassportId === passport.id ? (
+												<div className="flex flex-col sm:flex-row sm:items-end gap-2">
+													<div className="flex-1 min-w-0">
+														<DenteInput
+															label="Причина рекламации производителю"
+															value={claimReasonInput}
+															onChange={(e) => setClaimReasonInput(e.target.value)}
+															placeholder="Укажите причину дезинтеграции"
+															data-testid={`input-claim-reason-${passport.id}`}
+														/>
+													</div>
+													<DenteButton
+														type="button"
+														variant="secondary"
+														size="sm"
+														onClick={() => {
+															onSubmitManufacturerClaim(passport.id, claimReasonInput);
+															setOpenClaimPassportId(null);
+														}}
+														disabled={claimingPassportId === passport.id}
+														clinicalAutonomy
+														data-testid={`btn-confirm-manufacturer-claim-${passport.id}`}
+													>
+														Оформить рекламацию
+													</DenteButton>
+												</div>
+											) : (
+												<DenteButton
+													type="button"
+													variant="ghost"
+													size="sm"
+													onClick={() => setOpenClaimPassportId(passport.id)}
+													className="!h-7 !px-2 !text-[11px]"
+													data-testid={`btn-open-manufacturer-claim-${passport.id}`}
+												>
+													Рекламация производителю
+												</DenteButton>
+											)}
 										</div>
 									)}
 								</article>
@@ -651,6 +748,9 @@ export const PatientImplantPassportsPanel: React.FC<PatientImplantPassportsPanel
 	const isSubmittingIsqRef = useRef<boolean>(false);
 	const [isqError, setIsqError] = useState<string | null>(null);
 	const [isqSuccess, setIsqSuccess] = useState<RecordImplantIsqResponse | null>(null);
+	const [busyCheckpointId, setBusyCheckpointId] = useState<string | null>(null);
+	const [claimingPassportId, setClaimingPassportId] = useState<string | null>(null);
+	const [clinicRegistryCount, setClinicRegistryCount] = useState<number | null>(null);
 
 	const resetDraftsForPatient = useCallback(() => {
 		setScanTooth(String(defaultToothFdi || 46));
@@ -847,6 +947,58 @@ export const PatientImplantPassportsPanel: React.FC<PatientImplantPassportsPanel
 		}
 	}, [selectedInstallationId, installations, daysPostOp, isqAlong, isqAcross]);
 
+	const handleCompleteCheckpoint = useCallback(async (checkpointId: string) => {
+		setBusyCheckpointId(checkpointId);
+		try {
+			await updateImplantCheckpointApi(checkpointId, { status: "completed" });
+			showToast("Контрольный осмотр имплантата отмечен выполненным", "success");
+			setReloadTick((tick) => tick + 1);
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось обновить контрольный осмотр",
+				"error",
+			);
+		} finally {
+			setBusyCheckpointId(null);
+		}
+	}, []);
+
+	const handleSubmitManufacturerClaim = useCallback(async (passportId: string, reason: string) => {
+		const trimmed = reason.trim();
+		if (trimmed.length < 3) {
+			showToast("Укажите причину рекламации (минимум 3 символа)", "warning");
+			return;
+		}
+		setClaimingPassportId(passportId);
+		try {
+			await createImplantManufacturerClaimApi(passportId, {
+				explantationReason: trimmed,
+			});
+			showToast("Рекламация производителю оформлена", "success");
+			setReloadTick((tick) => tick + 1);
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось оформить рекламацию производителю",
+				"error",
+			);
+		} finally {
+			setClaimingPassportId(null);
+		}
+	}, []);
+
+	const handleRefreshClinicRegistry = useCallback(async () => {
+		try {
+			const rows = await fetchClinicImplantRegistryApi({ limit: 50 });
+			setClinicRegistryCount(rows.length);
+			showToast(`В реестре клиники найдено имплантатов: ${rows.length}`, "info");
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось загрузить реестр имплантатов клиники",
+				"warning",
+			);
+		}
+	}, []);
+
 	return (
 		<PatientImplantPassportsView
 			patientId={patientId}
@@ -894,6 +1046,18 @@ export const PatientImplantPassportsPanel: React.FC<PatientImplantPassportsPanel
 			isqSuccess={isqSuccess}
 			onSubmitIsq={() => {
 				void handleSubmitIsq();
+			}}
+			onCompleteCheckpoint={(id) => {
+				void handleCompleteCheckpoint(id);
+			}}
+			onSubmitManufacturerClaim={(id, reason) => {
+				void handleSubmitManufacturerClaim(id, reason);
+			}}
+			busyCheckpointId={busyCheckpointId}
+			claimingPassportId={claimingPassportId}
+			clinicRegistryCount={clinicRegistryCount}
+			onRefreshClinicRegistry={() => {
+				void handleRefreshClinicRegistry();
 			}}
 		/>
 	);

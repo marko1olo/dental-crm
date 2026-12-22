@@ -94,8 +94,12 @@ export function VisitViewDesktopLayout({ s }: VisitViewDesktopLayoutProps) {
 				setIsDoctorShiftModalOpen={s.setIsDoctorShiftModalOpen}
 				isInformedConsentModalOpen={s.isInformedConsentModalOpen}
 				setIsInformedConsentModalOpen={s.setIsInformedConsentModalOpen}
+				isVisitSummaryModalOpen={s.isVisitSummaryModalOpen}
+				setIsVisitSummaryModalOpen={s.setIsVisitSummaryModalOpen}
 				isPrescriptionModalOpen={s.isPrescriptionModalOpen}
 				setIsPrescriptionModalOpen={s.setIsPrescriptionModalOpen}
+				toothStateByCode={s.toothStateByCode as Record<string, string>}
+				handlePrintForm043uFast={s.handlePrintForm043uFast}
 				activePatient={s.activePatient}
 				activeDoctor={s.activeDoctor}
 				dashboard={s.dashboard}

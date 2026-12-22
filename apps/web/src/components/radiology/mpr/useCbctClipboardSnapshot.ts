@@ -11,6 +11,11 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -30,9 +35,19 @@ function parseCbctViewportType(value: unknown): CbctViewportType | undefined {
 	}
 }
 
+export function formatCbctClipboardTimestamp(
+	instant: Date | string | number,
+	clinicTimezone?: string | null | undefined,
+): string {
+	const trimmed = clinicTimezone?.trim() ?? "";
+	const tz = trimmed && isValidIanaTimeZone(trimmed) ? trimmed : DEFAULT_CLINIC_TIMEZONE;
+	return formatInClinicTz(instant, tz, "DD.MM.YYYY HH:mm");
+}
+
 export interface UseCbctClipboardSnapshotProps {
 	readonly activeViewport?: CbctViewportType | undefined;
 	readonly patientDisplayName?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly crossSectionBaseCanvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined;
 	readonly crossSectionOverlayCanvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined;
 	readonly panoBaseCanvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined;
@@ -55,6 +70,7 @@ export interface UseCbctClipboardSnapshotReturn {
 export function useCbctClipboardSnapshot({
 	activeViewport = "cross_section",
 	patientDisplayName,
+	clinicTimezone,
 	crossSectionBaseCanvasRef,
 	crossSectionOverlayCanvasRef,
 	panoBaseCanvasRef,
@@ -75,6 +91,9 @@ export function useCbctClipboardSnapshot({
 
 	const patientNameRef = useRef(patientDisplayName);
 	patientNameRef.current = patientDisplayName;
+
+	const clinicTimezoneRef = useRef(clinicTimezone);
+	clinicTimezoneRef.current = clinicTimezone;
 
 	/**
 	 * Resolves the pair of [baseCanvas, overlayCanvas] for a target viewport.
@@ -213,13 +232,7 @@ export function useCbctClipboardSnapshot({
 
 				// Timestamp & sharing badge
 				ctx.fillStyle = "#a1a1aa";
-				const dateStr = new Date().toLocaleDateString("ru-RU", {
-					day: "2-digit",
-					month: "2-digit",
-					year: "numeric",
-					hour: "2-digit",
-					minute: "2-digit",
-				});
+				const dateStr = formatCbctClipboardTimestamp(new Date(), clinicTimezoneRef.current);
 				const dateWidth = ctx.measureText(dateStr).width;
 				ctx.fillText(dateStr, width - dateWidth - 10, height - Math.round(barHeight * 0.3));
 				ctx.restore();

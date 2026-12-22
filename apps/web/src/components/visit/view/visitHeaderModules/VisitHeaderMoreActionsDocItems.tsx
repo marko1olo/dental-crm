@@ -1,19 +1,41 @@
-import { Printer, ShieldCheck } from "lucide-react";
+import { ClipboardCheck, Printer, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../../ui";
 
 export interface VisitHeaderMoreActionsDocItemsProps {
 	onCloseMenu: () => void;
 	handlePrintForm043uFast: () => void;
 	handlePrintInformedConsentFast: () => void;
+	setIsVisitSummaryModalOpen?: ((open: boolean) => void) | undefined;
 }
 
 export function VisitHeaderMoreActionsDocItems({
 	onCloseMenu,
 	handlePrintForm043uFast,
 	handlePrintInformedConsentFast,
+	setIsVisitSummaryModalOpen,
 }: VisitHeaderMoreActionsDocItemsProps) {
 	return (
 		<>
+			{setIsVisitSummaryModalOpen ? (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={() => {
+						onCloseMenu();
+						setIsVisitSummaryModalOpen(true);
+					}}
+					data-testid="visit-more-action-visit-summary"
+					className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
+					role="menuitem"
+					leftIcon={<ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+				>
+					<span className="flex flex-col">
+						<span className="font-semibold">Сводка приёма и памятка</span>
+						<span className="text-[10px] font-normal text-[var(--muted)]">Дневник, неучтённые позиции, памятка, оплата</span>
+					</span>
+				</DenteButton>
+			) : null}
 			<DenteButton
 				type="button"
 				variant="ghost"

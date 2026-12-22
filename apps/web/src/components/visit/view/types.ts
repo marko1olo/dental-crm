@@ -58,6 +58,7 @@ export interface VisitViewHeaderProps {
 	setIsPriceValidatorModalOpen: (open: boolean) => void;
 	setIsStagePaymentModalOpen: (open: boolean) => void;
 	setIsWarrantyModalOpen?: ((open: boolean) => void) | undefined;
+	setIsVisitSummaryModalOpen?: ((open: boolean) => void) | undefined;
 	setIsPrescriptionModalOpen?: ((open: boolean) => void) | undefined;
 	onOpenVisiographComparison?: (() => void) | undefined;
 	setIsVisiographComparisonModalOpen?: ((open: boolean) => void) | undefined;

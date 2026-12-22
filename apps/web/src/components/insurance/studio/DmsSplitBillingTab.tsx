@@ -26,6 +26,9 @@ export interface DmsSplitBillingTabProps {
 	readonly patientDueRub: number;
 	readonly selectedInsurerTitle: string;
 	readonly formatDisplayRub: (rub: number) => string;
+	readonly onVerifyServerSplit?: (() => void) | undefined;
+	readonly isVerifyingSplit?: boolean | undefined;
+	readonly serverSplitSummary?: string | null | undefined;
 }
 
 export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
@@ -47,6 +50,9 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 	patientDueRub,
 	selectedInsurerTitle,
 	formatDisplayRub,
+	onVerifyServerSplit,
+	isVerifyingSplit,
+	serverSplitSummary,
 }) => {
 	const columns: readonly DenteVirtualColumn<DmsSplitLineResult>[] = [
 		{
@@ -122,8 +128,24 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 					<div className="text-lg font-bold font-mono tabular-nums text-[var(--ink)] mt-0.5">
 						{letterRemainingLimitRub !== null ? formatDisplayRub(letterRemainingLimitRub) : "Не ограничен"}
 					</div>
+					{serverSplitSummary && (
+						<div className="text-xs text-[var(--primary)] mt-1">{serverSplitSummary}</div>
+					)}
 				</div>
 				<div className="flex flex-wrap items-center gap-1.5">
+					{onVerifyServerSplit && (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							type="button"
+							onClick={onVerifyServerSplit}
+							disabled={Boolean(isVerifyingSplit)}
+							clinicalAutonomy
+							data-testid="btn-dms-verify-server-split"
+						>
+							{isVerifyingSplit ? "Проверяем покрытие" : "Проверить покрытие"}
+						</DenteButton>
+					)}
 					<span className="text-xs font-medium text-[var(--ink-muted)] mr-1">Франшиза полиса:</span>
 					{[0, 10, 20, 30, 50].map((pct) => {
 						const active = franchisePercent === pct;

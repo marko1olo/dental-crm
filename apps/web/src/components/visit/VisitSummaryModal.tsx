@@ -70,10 +70,10 @@ export const VisitSummaryModal: React.FC<VisitSummaryModalProps> = (props) => {
 				}
 				doctorName={props.doctorName}
 				doctorSpecialty={props.doctorSpecialty || "Врач-стоматолог"}
-				clinicName={appLogic?.dashboard?.clinicSettings?.profile?.clinicName ?? null}
-				clinicAddress={appLogic?.dashboard?.clinicSettings?.profile?.address ?? null}
-				clinicPhone={appLogic?.dashboard?.clinicSettings?.profile?.phone ?? null}
-				clinicTimezone={appLogic?.dashboard?.clinicSettings?.profile?.timezone ?? null}
+				clinicName={props.clinicName ?? appLogic?.dashboard?.clinicSettings?.profile?.clinicName ?? null}
+				clinicAddress={props.clinicAddress ?? appLogic?.dashboard?.clinicSettings?.profile?.address ?? null}
+				clinicPhone={props.clinicPhone ?? appLogic?.dashboard?.clinicSettings?.profile?.phone ?? null}
+				clinicTimezone={props.clinicTimezone ?? appLogic?.dashboard?.clinicSettings?.profile?.timezone ?? null}
 				toothNumber={state.abnormalTeeth[0]?.toothNumber}
 			/>
 		</>

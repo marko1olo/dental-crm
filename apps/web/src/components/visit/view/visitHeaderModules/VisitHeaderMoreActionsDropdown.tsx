@@ -22,6 +22,7 @@ export interface VisitHeaderMoreActionsDropdownProps {
 	setIsVisiographComparisonModalOpen?: ((open: boolean) => void) | undefined;
 	handlePrintInformedConsentFast: () => void;
 	setIsWarrantyModalOpen?: ((open: boolean) => void) | undefined;
+	setIsVisitSummaryModalOpen?: ((open: boolean) => void) | undefined;
 	setIsDoctorShiftModalOpen: (open: boolean) => void;
 	setIsPriceValidatorModalOpen: (open: boolean) => void;
 	setIsStagePaymentModalOpen: (open: boolean) => void;
@@ -44,9 +45,8 @@ export function VisitHeaderMoreActionsDropdown(props: VisitHeaderMoreActionsDrop
 				title="Дополнительные действия"
 				aria-label="Дополнительные действия"
 				aria-expanded={isHeaderMoreMenuOpen}
-			>
-				<MoreHorizontal className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
-			</DenteButton>
+				leftIcon={<MoreHorizontal className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
+			/>
 
 			{isHeaderMoreMenuOpen && (
 				<div
@@ -66,6 +66,7 @@ export function VisitHeaderMoreActionsDropdown(props: VisitHeaderMoreActionsDrop
 						onOpenVisiographComparison={props.onOpenVisiographComparison}
 						setIsVisiographComparisonModalOpen={props.setIsVisiographComparisonModalOpen}
 						handlePrintInformedConsentFast={props.handlePrintInformedConsentFast}
+						setIsVisitSummaryModalOpen={props.setIsVisitSummaryModalOpen}
 					/>
 					<VisitHeaderMoreActionsFinanceItems
 						activePatient={props.activePatient}

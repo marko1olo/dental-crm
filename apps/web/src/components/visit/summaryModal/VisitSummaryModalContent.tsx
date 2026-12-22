@@ -16,12 +16,16 @@ import {
 } from "lucide-react";
 import type React from "react";
 import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	type RadiologySnapshotItem,
 	VisitSummaryRadiologyGallery,
 	RadiologyZoomLightbox,
 } from "../VisitSummaryRadiologyGallery";
 import { VisitSummaryDiarySections } from "../VisitSummaryDiarySections";
-import { PatientMemoPrintModal } from "../PatientMemoPrintModal";
 import { VisitFollowUpSection } from "./VisitFollowUpSection";
 import { VisitRecommendationsSection } from "./VisitRecommendationsSection";
 import { VisitBillingSummarySection } from "./VisitBillingSummarySection";
@@ -76,7 +80,6 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 		handleScheduleNextStage,
 		handleOpenPaymentModal,
 		handleCompleteVisitAction,
-		isMemoModalOpen,
 		setIsMemoModalOpen,
 		zoomImage,
 		setZoomImage,
@@ -409,7 +412,14 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 								</div>
 								{lockedAt ? (
 									<div className="text-[var(--muted)]">
-										Подписано: {new Date(lockedAt).toLocaleString("ru-RU")}
+										Подписано:{" "}
+										{formatInClinicTz(
+											lockedAt,
+											props.clinicTimezone && isValidIanaTimeZone(props.clinicTimezone)
+												? props.clinicTimezone
+												: DEFAULT_CLINIC_TIMEZONE,
+											"DD.MM.YYYY HH:mm",
+										)}
 									</div>
 								) : null}
 							</div>
@@ -417,38 +427,6 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 					) : null}
 				</div>
 			</ResponsiveModalSurface>
-
-			{/* 1-Click Human Post-Op Memo Print Modal */}
-			<PatientMemoPrintModal
-				isOpen={isMemoModalOpen}
-				onClose={() => setIsMemoModalOpen(false)}
-				initialMemoId={
-					diary.treatmentDescription?.toLowerCase().includes("удален") ||
-					diary.diagnosisIcd10?.startsWith("K01")
-						? "surgery_extraction"
-						: diary.diagnosisIcd10?.startsWith("K04") ||
-						  diary.treatmentDescription?.toLowerCase().includes("канал")
-						? "endodontics"
-						: "anesthesia_caries"
-				}
-				patient={
-					patient
-						? {
-								fullName: patientName,
-								birthDate: patient.birthDate || patient.dateOfBirth,
-								phone: patient.phone,
-								cardNumber: patient.cardNumber || patient.medicalCardNumber || patient.chartNumber,
-						  }
-						: null
-				}
-				doctorName={doctorName}
-				doctorSpecialty={doctorSpecialty || "Врач-стоматолог"}
-				clinicName={props.clinicName ?? null}
-				clinicAddress={props.clinicAddress ?? null}
-				clinicPhone={props.clinicPhone ?? null}
-				clinicTimezone={props.clinicTimezone ?? null}
-				toothNumber={abnormalTeeth[0]?.toothNumber}
-			/>
 
 			{/* Zoom Lightbox In-Modal Overlay */}
 			<RadiologyZoomLightbox

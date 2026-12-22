@@ -282,3 +282,97 @@ export async function fetchEgiszOutboxStatus(
 	const parsed = await parseJsonEnvelope(res, egiszQueueStatusEnvelopeSchema, fallback);
 	return parsed.status;
 }
+
+export const egiszN3StatusSchema = z
+	.object({
+		ok: z.boolean().optional(),
+		configured: z.boolean(),
+		source: z.string().optional(),
+		isVipnetChannelActive: z.boolean().optional(),
+		clinicOid: z.string().nullable().optional(),
+		idLpu: z.string().nullable().optional(),
+		authGuidMasked: z.string().nullable().optional(),
+		eventLogTokenMasked: z.string().nullable().optional(),
+		message: z.string().optional(),
+	})
+	.passthrough();
+export type EgiszN3Status = z.infer<typeof egiszN3StatusSchema>;
+
+export interface SaveEgiszN3ConfigInput {
+	readonly authGuid?: string | undefined;
+	readonly idLpu?: string | undefined;
+	readonly clinicOid?: string | undefined;
+	readonly eventLogToken?: string | undefined;
+	readonly isVipnetChannelActive?: boolean | undefined;
+}
+
+/**
+ * GET /api/egisz/n3health/status
+ */
+export async function fetchEgiszN3StatusApi(
+	options?: EgiszRequestOptions,
+): Promise<EgiszN3Status> {
+	const fallback = "Не удалось проверить состояние шлюза N3.Health.";
+	const res = await fetch(apiPath("/api/egisz/n3health/status"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		await throwCleanHttpError(res, fallback);
+	}
+	return parseJsonEnvelope(res, egiszN3StatusSchema, fallback);
+}
+
+/**
+ * POST /api/egisz/n3health/config
+ */
+export async function saveEgiszN3ConfigApi(
+	input: SaveEgiszN3ConfigInput,
+	options?: EgiszRequestOptions,
+): Promise<Record<string, unknown>> {
+	const fallback = "Не удалось сохранить параметры подключения N3.Health.";
+	const res = await fetch(apiPath("/api/egisz/n3health/config"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+		}),
+		body: JSON.stringify(input),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		await throwCleanHttpError(res, fallback);
+	}
+	return parseJsonEnvelope(res, z.record(z.string(), z.unknown()), fallback);
+}
+
+/**
+ * GET /api/egisz/visits/:visitId/cda
+ */
+export async function fetchEgiszVisitCdaApi(
+	visitId: string,
+	options?: EgiszRequestOptions,
+): Promise<string> {
+	const trimmed = visitId.trim();
+	if (!EGISZ_UUID_RE.test(trimmed)) {
+		throw new HttpResponseError(
+			"Выберите сохранённый приём для выгрузки медицинского документа.",
+			400,
+		);
+	}
+	const fallback = "Не удалось сформировать электронный документ приёма.";
+	const res = await fetch(
+		apiPath(`/api/egisz/visits/${encodeURIComponent(trimmed)}/cda`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/xml, text/xml" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		await throwCleanHttpError(res, fallback);
+	}
+	return res.text();
+}

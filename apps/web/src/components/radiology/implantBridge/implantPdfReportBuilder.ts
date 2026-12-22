@@ -4,6 +4,11 @@
  * Mandate 8e: Doctor Autonomy (печать в любой момент, экономия тонера).
  */
 
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
 import {
 	type AlveolarRidgeEnvelope,
@@ -12,6 +17,18 @@ import {
 } from "../implantSafetyEngine";
 import { buildCbctReportData, openCbctReportPrintWindow } from "../cbctExportEngine";
 import type { ExportPdfReportParams } from "./implantBridgeTypes";
+
+export function resolveImplantPdfStudyDate(
+	studyDate: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+	now: Date | string | number = new Date(),
+): string {
+	const existing = studyDate?.trim();
+	if (existing) return existing;
+	const trimmed = clinicTimezone?.trim() ?? "";
+	const tz = trimmed && isValidIanaTimeZone(trimmed) ? trimmed : DEFAULT_CLINIC_TIMEZONE;
+	return formatInClinicTz(now, tz, "DD.MM.YYYY");
+}
 
 /**
  * Экспорт протокола КЛКТ-планирования в печатный вид / PDF (A4)
@@ -64,7 +81,7 @@ export function exportPdfImplantReport(params: ExportPdfReportParams): void {
 		patientName: params.patientDisplayName,
 		clinicName: "Стоматологический центр DENTE",
 		doctorName: params.study?.doctorName ? `Врач: ${params.study.doctorName}` : "Лечащий врач-стоматолог",
-		studyDate: params.study?.studyDate || new Date().toLocaleDateString("ru-RU"),
+		studyDate: resolveImplantPdfStudyDate(params.study?.studyDate, params.clinicTimezone),
 		targetToothFdi: params.targetTooth,
 		implantPose: params.currentImplantPose,
 		mischResult: params.mischClassification,

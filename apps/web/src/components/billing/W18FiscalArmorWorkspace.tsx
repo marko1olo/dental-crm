@@ -32,6 +32,7 @@ import {
 } from "../ui";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi.js";
 import { showToast } from "../GlobalToast.js";
+import { AcquiringGatewayControlPanel } from "./AcquiringGatewayControlPanel.js";
 import {
 	createW18ClearingChain,
 	encodeUint8ArrayToBase64,
@@ -584,6 +585,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 								testId="dropzone-w18-acquiring"
 							/>
 						</div>
+
+						<AcquiringGatewayControlPanel initialBankProvider={bankProvider} />
 
 						{latestBatch ? (
 							<>

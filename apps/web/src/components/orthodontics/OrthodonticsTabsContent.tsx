@@ -25,6 +25,7 @@ import { BiteClassificationCard } from "./BiteClassificationCard";
 import { CephalometricCanvas, type PointCoord } from "./CephalometricCanvas";
 import { calculateCephalometrics } from "./cephalometricMath";
 import { OrthodonticTimeline } from "./OrthodonticTimeline";
+import { OrthoCourseLifecycleCard } from "./OrthoCourseLifecycleCard";
 import { CephCollageStudioPanel } from "./CephCollageStudioPanel";
 import { OrthoRemoteInboxView } from "./OrthoRemoteInboxView";
 import { OrthoPhotoTimelapseStudio } from "./OrthoPhotoTimelapseStudio";
@@ -1013,6 +1014,10 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						applianceCategory={protocol.applianceCategory}
 						startDate={protocol.savedAt}
 						onSelectMonth={(m) => setProtocol((p) => ({ ...p, currentMonth: m }))}
+					/>
+					<OrthoCourseLifecycleCard
+						patientId={patientId}
+						plannedMonths={protocol.totalMonths}
 					/>
 					<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 						<div className="ortho-card">

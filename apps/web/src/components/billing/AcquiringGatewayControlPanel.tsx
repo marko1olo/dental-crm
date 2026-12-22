@@ -1,0 +1,268 @@
+import React, { useState } from "react";
+import { rublesToKopecks } from "@dental/shared";
+import { RefreshCw, RotateCcw, Wifi } from "lucide-react";
+import {
+	fetchAcquiringPaymentStatusApi,
+	probeAcquiringProviderApi,
+	refundAcquiringPaymentApi,
+	type AcquiringPaymentStatusResponse,
+	type AcquiringProbeResponse,
+	type AcquiringProviderCodeClient,
+} from "../../services/cashboxApi.js";
+import { showToast } from "../GlobalToast.js";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteInput,
+	DenteMoney,
+	DenteSelect,
+} from "../ui";
+
+const ACQUIRING_GATEWAY_OPTIONS: readonly {
+	readonly value: AcquiringProviderCodeClient;
+	readonly label: string;
+}[] = [
+	{ value: "tbank", label: "Т-Банк" },
+	{ value: "yookassa", label: "ЮKassa" },
+	{ value: "alfa", label: "Альфа-Банк" },
+	{ value: "tochka", label: "Точка Банк" },
+];
+
+function isGatewayProvider(value: string): value is AcquiringProviderCodeClient {
+	return (
+		value === "tbank" ||
+		value === "yookassa" ||
+		value === "alfa" ||
+		value === "tochka"
+	);
+}
+
+export interface AcquiringGatewayControlPanelProps {
+	readonly initialBankProvider?: string | undefined;
+}
+
+export const AcquiringGatewayControlPanel: React.FC<
+	AcquiringGatewayControlPanelProps
+> = ({ initialBankProvider }) => {
+	const [provider, setProvider] = useState<AcquiringProviderCodeClient>(() =>
+		initialBankProvider && isGatewayProvider(initialBankProvider)
+			? initialBankProvider
+			: "tbank",
+	);
+	const [probeResult, setProbeResult] = useState<AcquiringProbeResponse | null>(
+		null,
+	);
+	const [isProbing, setIsProbing] = useState(false);
+
+	const [paymentRef, setPaymentRef] = useState("");
+	const [paymentStatus, setPaymentStatus] =
+		useState<AcquiringPaymentStatusResponse | null>(null);
+	const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+
+	const [refundRubInput, setRefundRubInput] = useState("");
+	const [refundReason, setRefundReason] = useState("Возврат по просьбе пациента");
+	const [isRefunding, setIsRefunding] = useState(false);
+
+	const handleProbeProvider = async () => {
+		setIsProbing(true);
+		try {
+			const res = await probeAcquiringProviderApi(provider);
+			setProbeResult(res);
+			showToast(
+				res.humanMessageRu ||
+					(res.ok
+						? "Связь с банком-эквайером подтверждена"
+						: "Не удалось установить связь с банком"),
+				res.ok ? "success" : "warning",
+			);
+		} catch (err) {
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось проверить связь с банком. Повторите попытку.";
+			setProbeResult({ ok: false, humanMessageRu: msg });
+			showToast(msg, "error");
+		} finally {
+			setIsProbing(false);
+		}
+	};
+
+	const handleCheckStatus = async () => {
+		const trimmed = paymentRef.trim();
+		if (!trimmed) {
+			showToast("Укажите номер банковской операции для проверки статуса", "warning");
+			return;
+		}
+		setIsCheckingStatus(true);
+		try {
+			const res = await fetchAcquiringPaymentStatusApi(provider, trimmed);
+			setPaymentStatus(res);
+			showToast(`Статус операции обновлён: ${res.status}`, "success");
+		} catch (err) {
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось получить статус банковской операции",
+				"error",
+			);
+		} finally {
+			setIsCheckingStatus(false);
+		}
+	};
+
+	const handleRefundPayment = async () => {
+		const trimmed = paymentRef.trim();
+		if (!trimmed) {
+			showToast("Укажите номер банковской операции для возврата", "warning");
+			return;
+		}
+		const normalized = Number(refundRubInput.replace(/\s+/g, "").replace(",", "."));
+		if (!Number.isFinite(normalized) || normalized <= 0) {
+			showToast("Введите сумму возврата больше нуля", "warning");
+			return;
+		}
+		const refundKopecks = rublesToKopecks(normalized);
+		if (refundKopecks <= 0) {
+			showToast("Введите сумму возврата больше нуля", "warning");
+			return;
+		}
+		setIsRefunding(true);
+		try {
+			const res = await refundAcquiringPaymentApi(provider, trimmed, {
+				refundKopecks,
+				reason: refundReason.trim() || "Возврат по просьбе пациента",
+			});
+			showToast(
+				`Возврат ${res.providerRefundId} отправлен в банк (${res.status})`,
+				"success",
+			);
+			const refreshed = await fetchAcquiringPaymentStatusApi(provider, trimmed);
+			setPaymentStatus(refreshed);
+		} catch (err) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось оформить возврат через банк",
+				"error",
+			);
+		} finally {
+			setIsRefunding(false);
+		}
+	};
+
+	return (
+		<details
+			className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-3"
+			data-testid="acquiring-gateway-control-panel"
+		>
+			<summary className="cursor-pointer select-none flex items-center justify-between gap-3 text-sm font-semibold text-[var(--ink)]">
+				<span>Онлайн-терминал: связь, статус и возврат</span>
+				{probeResult && (
+					<DenteBadge tone={probeResult.ok ? "success" : "warning"}>
+						{probeResult.ok ? "Связь есть" : "Нет связи"}
+					</DenteBadge>
+				)}
+			</summary>
+
+			<div className="pt-3 border-t border-[var(--line-subtle)] space-y-3">
+				<div className="flex flex-col sm:flex-row sm:items-end gap-3">
+					<div className="flex-1 min-w-0">
+						<DenteSelect
+							label="Платёжный шлюз"
+							value={provider}
+							onChange={(val) => {
+								if (isGatewayProvider(val)) setProvider(val);
+							}}
+							options={[...ACQUIRING_GATEWAY_OPTIONS]}
+							testId="select-acquiring-gateway-provider"
+						/>
+					</div>
+					<DenteButton
+						variant="secondary"
+						size="md"
+						type="button"
+						leftIcon={<Wifi className="w-4 h-4" />}
+						onClick={() => void handleProbeProvider()}
+						disabled={isProbing}
+						clinicalAutonomy
+						data-testid="btn-acquiring-probe"
+					>
+						{isProbing ? "Проверяем связь" : "Проверить связь"}
+					</DenteButton>
+				</div>
+
+				{probeResult?.humanMessageRu && (
+					<p className="text-xs text-[var(--ink-muted)] m-0">
+						{probeResult.humanMessageRu}
+					</p>
+				)}
+
+				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+					<DenteInput
+						label="Номер операции в банке"
+						value={paymentRef}
+						onChange={(e) => setPaymentRef(e.target.value)}
+						placeholder="Например, pay_2026_001"
+						data-testid="input-acquiring-payment-ref"
+					/>
+					<DenteInput
+						label="Сумма возврата, ₽"
+						value={refundRubInput}
+						onChange={(e) => setRefundRubInput(e.target.value)}
+						placeholder="1500"
+						className="text-right font-mono tabular-nums"
+						data-testid="input-acquiring-refund-rub"
+					/>
+					<DenteInput
+						label="Причина возврата"
+						value={refundReason}
+						onChange={(e) => setRefundReason(e.target.value)}
+						placeholder="Отмена услуги"
+						data-testid="input-acquiring-refund-reason"
+					/>
+				</div>
+
+				<div className="flex flex-wrap items-center gap-2">
+					<DenteButton
+						variant="secondary"
+						size="md"
+						type="button"
+						leftIcon={<RefreshCw className="w-4 h-4" />}
+						onClick={() => void handleCheckStatus()}
+						disabled={isCheckingStatus}
+						clinicalAutonomy
+						data-testid="btn-acquiring-check-status"
+					>
+						{isCheckingStatus ? "Запрашиваем статус" : "Проверить статус"}
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="md"
+						type="button"
+						leftIcon={<RotateCcw className="w-4 h-4" />}
+						onClick={() => void handleRefundPayment()}
+						disabled={isRefunding}
+						clinicalAutonomy
+						data-testid="btn-acquiring-refund"
+					>
+						{isRefunding ? "Оформляем возврат" : "Оформить возврат"}
+					</DenteButton>
+				</div>
+
+				{paymentStatus && (
+					<div
+						className="px-3 py-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs"
+						data-testid="acquiring-status-result"
+					>
+						<span className="text-[var(--ink)]">
+							Операция {paymentStatus.providerPaymentId} · статус:{" "}
+							<strong>{paymentStatus.status}</strong>
+						</span>
+						<DenteMoney
+							kopecks={BigInt(String(paymentStatus.paidKopecks))}
+							size="sm"
+						/>
+					</div>
+				)}
+			</div>
+		</details>
+	);
+};

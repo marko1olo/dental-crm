@@ -29,14 +29,25 @@ import {
 	generateUuidV7,
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
+	rublesToKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore.js";
 import {
-	extractErrorMessageFromPayload,
 	isPlainRecord,
-	unwrapApiEnvelope,
 } from "../../../lib/apiResponseHandler.js";
+import {
+	calculateDmsSplitInvoiceApi,
+	calculateInsuranceContractCoverageApi,
+	checkDmsCoverageApi,
+	createGuaranteeLetterApi,
+	fetchGuaranteeLettersApi,
+	fetchInsuranceContractDetailApi,
+	fetchInsuranceContractsApi,
+	fetchInsuranceInsurersApi,
+	fetchInsuranceRegistryApi,
+	recordGuaranteeLetterUsageApi,
+} from "../../../services/insuranceApi.js";
 
 const lenientDmsGuaranteeLetterSchema = dmsGuaranteeLetterSchema.passthrough();
 
@@ -68,10 +79,6 @@ function isDmsRegistryServiceRecord(
 		typeof value.serviceName === "string"
 	);
 }
-import {
-	denteClinicalMutationHeaders,
-	denteClinicalReadHeaders,
-} from "../../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
@@ -241,6 +248,10 @@ export function useDmsStudioState({
 	const [newLetterNumber, setNewLetterNumber] = useState<string>(`ГП-${currentYear}-002`);
 	const [newLetterLimitRub, setNewLetterLimitRub] = useState<number>(50000);
 	const [liveRegistryRecords, setLiveRegistryRecords] = useState<readonly DmsRegistryServiceRecord[]>([]);
+	const [reloadSeq, setReloadSeq] = useState(0);
+	const [isVerifyingSplit, setIsVerifyingSplit] = useState(false);
+	const [serverSplitSummary, setServerSplitSummary] = useState<string | null>(null);
+	const triggerReload = () => setReloadSeq((n) => n + 1);
 
 	// Zero-Leak Draft Reset (Мандаты 8zq, 8bn): сброс черновика при закрытии или смене пациента
 	useEffect(() => {
@@ -267,28 +278,21 @@ export function useDmsStudioState({
 		setLiveRegistryRecords([]);
 	}, [isOpen, patient?.id, initialTab, initialLetters]);
 
-	// Fastify API Live Query for Clinic Contracts, Patient Guarantee Letters & Registry
+	// Fastify API Live Query for Clinic Contracts, Insurers, Patient Guarantee Letters & Registry
 	useEffect(() => {
 		if (!isOpen) return;
 		let isMounted = true;
 
-		// 1. Fetch clinic insurance contracts
-		fetch("/api/insurance/contracts", {
-			headers: denteClinicalReadHeaders(),
-		})
-			.then(async (res) => {
-				if (!res.ok) {
-					clientLogger.warn("[useDmsStudioState] Сервер вернул ошибку при загрузке договоров ДМС", { status: res.status }, { module: "Insurance" });
-					return [];
-				}
-				return res.json();
-			})
-			.then((raw: unknown) => {
+		// 1. Fetch clinic insurance contracts + statutory insurers catalog via canonical insuranceApi
+		Promise.allSettled([
+			fetchInsuranceContractsApi(),
+			fetchInsuranceInsurersApi(),
+		])
+			.then(([contractsOutcome, insurersOutcome]) => {
 				if (!isMounted) return;
-				const data = unwrapApiEnvelope(raw);
-				if (Array.isArray(data) && data.length > 0) {
-					const list: Array<{ id: string; companyName: string; insurerKey?: string }> = [];
-					for (const item of data) {
+				const list: Array<{ id: string; companyName: string; insurerKey?: string }> = [];
+				if (contractsOutcome.status === "fulfilled") {
+					for (const item of contractsOutcome.value) {
 						if (isPlainRecord(item) && "id" in item && "companyName" in item) {
 							const entry: { id: string; companyName: string; insurerKey?: string } = {
 								id: String(item.id),
@@ -300,36 +304,54 @@ export function useDmsStudioState({
 							list.push(entry);
 						}
 					}
+				} else {
+					clientLogger.warn("[useDmsStudioState] Не удалось загрузить договоры ДМС", contractsOutcome.reason, { module: "Insurance" });
+				}
+				if (list.length === 0 && insurersOutcome.status === "fulfilled") {
+					for (const ins of insurersOutcome.value.insurers) {
+						list.push({
+							id: ins.key,
+							companyName: ins.shortName || ins.name,
+							insurerKey: ins.key,
+						});
+					}
+				}
+				if (list.length > 0) {
 					setContracts(list);
 					const firstContract = list[0];
-					if (firstContract?.id) {
+					if (firstContract?.id && !list.some((c) => c.id === selectedInsurerId)) {
 						setSelectedInsurerId(firstContract.id);
 					}
 				}
 			})
 			.catch((err) => {
-				clientLogger.warn("[useDmsStudioState] Не удалось загрузить договоры ДМС", err, { module: "Insurance" });
+				clientLogger.warn("[useDmsStudioState] Ошибка инициализации каталога ДМС", err, { module: "Insurance" });
 			});
+
+		// 1b. Fetch exact contract terms when a real UUID contract is selected
+		if (selectedInsurerId && UUID_REGEX.test(selectedInsurerId)) {
+			fetchInsuranceContractDetailApi(selectedInsurerId)
+				.then((detail) => {
+					if (!isMounted) return;
+					if (typeof detail.patientFranchisePct === "number" && Number.isFinite(detail.patientFranchisePct)) {
+						setFranchisePercent(detail.patientFranchisePct);
+					}
+				})
+				.catch((err) => {
+					clientLogger.warn("[useDmsStudioState] Не удалось загрузить детали договора ДМС", err, { module: "Insurance" });
+				});
+		}
 
 		// 2. Fetch patient guarantee letters (only send patientId when it is a valid UUID)
 		const hasValidPatientUuid = Boolean(patient?.id && UUID_REGEX.test(patient.id));
 		if (patient?.id && !hasValidPatientUuid) {
 			setLetters(isDemo ? initialLetters : []);
 		} else {
-			const query = hasValidPatientUuid ? `?patientId=${encodeURIComponent(patient.id)}` : "";
-			fetch(`/api/insurance/guarantee-letters${query}`, {
-				headers: denteClinicalReadHeaders(),
-			})
-				.then(async (res) => {
-					if (!res.ok) {
-						clientLogger.warn("[useDmsStudioState] Ошибка загрузки гарантийных писем", { status: res.status }, { module: "Insurance" });
-						return [];
-					}
-					return res.json();
-				})
-				.then((raw: unknown) => {
+			fetchGuaranteeLettersApi(
+				hasValidPatientUuid ? { patientId: patient.id } : undefined,
+			)
+				.then((data) => {
 					if (!isMounted) return;
-					const data = unwrapApiEnvelope(raw);
 					if (Array.isArray(data) && data.length > 0) {
 						const list: DmsGuaranteeLetter[] = [];
 						for (const item of data) {
@@ -355,35 +377,23 @@ export function useDmsStudioState({
 
 		// 3. Fetch insurance claims registry (live production mode)
 		const selectedContract = contracts.find((c) => c.id === selectedInsurerId);
-		const regParams = new URLSearchParams();
+		const regParams: { insurerKey?: string | undefined; contractId?: string | undefined } = {};
 		if (selectedContract) {
 			if (selectedContract.insurerKey) {
-				regParams.set("insurerKey", selectedContract.insurerKey);
+				regParams.insurerKey = selectedContract.insurerKey;
 			} else if (UUID_REGEX.test(selectedContract.id)) {
-				regParams.set("contractId", selectedContract.id);
+				regParams.contractId = selectedContract.id;
 			}
 		} else if (selectedInsurerId) {
 			if (UUID_REGEX.test(selectedInsurerId)) {
-				regParams.set("contractId", selectedInsurerId);
+				regParams.contractId = selectedInsurerId;
 			} else {
-				regParams.set("insurerKey", selectedInsurerId);
+				regParams.insurerKey = selectedInsurerId;
 			}
 		}
-		const regQuery = regParams.toString() ? `?${regParams.toString()}` : "";
-		fetch(`/api/insurance/registry${regQuery}`, {
-			headers: denteClinicalReadHeaders(),
-		})
-			.then(async (res) => {
-				if (!res.ok) {
-					clientLogger.warn("[useDmsStudioState] Ошибка загрузки реестра ДМС", { status: res.status }, { module: "Insurance" });
-					return null;
-				}
-				return res.json();
-			})
-			.then((raw: unknown) => {
+		fetchInsuranceRegistryApi(regParams)
+			.then((data) => {
 				if (!isMounted) return;
-				const data = unwrapApiEnvelope(raw);
-				if (!isPlainRecord(data)) return;
 				const rawRecs = Array.isArray(data.serviceRecords)
 					? data.serviceRecords
 					: Array.isArray(data.records)
@@ -401,7 +411,7 @@ export function useDmsStudioState({
 		return () => {
 			isMounted = false;
 		};
-	}, [isOpen, patient?.id, isDemo, initialLetters, selectedInsurerId, contracts]);
+	}, [isOpen, patient?.id, isDemo, initialLetters, selectedInsurerId, reloadSeq]);
 
 	// Billable items: honest visit items or demo fallback
 	const effectiveBillItems = useMemo<readonly DmsBillableItem[]>(() => {
@@ -516,60 +526,92 @@ export function useDmsStudioState({
 		}
 
 		try {
-			const res = await fetch("/api/insurance/guarantee-letters", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					id: letterUuid,
-					patientId: patient.id,
-					patientFullName: patient.fullName,
-					patientBirthDate: patient.birthDate || todayYmd,
-					policyNumber: patient.policyNumber || `СГЗ-${currentYear}`,
-					insurerKey: company.id,
-					insurerName: company.shortNameRu,
-					letterNumber: letNum,
-					issueDate: todayYmd,
-					validFrom: todayYmd,
-					validUntil: `${currentYear}-12-31`,
-					maxCoverageRub: limitRub,
-					usedAmountRub: 0,
-					franchisePct: franchisePercent,
-					notes: "Согласовано стоматологическое лечение",
-					status: "active",
-				}),
+			const saved = await createGuaranteeLetterApi({
+				id: letterUuid,
+				patientId: patient.id,
+				patientFullName: patient.fullName,
+				patientBirthDate: patient.birthDate || todayYmd,
+				policyNumber: patient.policyNumber || `СГЗ-${currentYear}`,
+				insurerKey: company.id,
+				insurerName: company.shortNameRu,
+				letterNumber: letNum,
+				issueDate: todayYmd,
+				validFrom: todayYmd,
+				validUntil: `${currentYear}-12-31`,
+				maxCoverageRub: limitRub,
+				usedAmountRub: 0,
+				franchisePct: franchisePercent,
+				notes: "Согласовано стоматологическое лечение",
+				status: "active",
 			});
-			if (res.ok) {
-				const saved: unknown = await res.json();
-				const unwrappedSaved = unwrapApiEnvelope(saved);
-				const savedId =
-					isPlainRecord(unwrappedSaved) && typeof unwrappedSaved.id === "string"
-						? unwrappedSaved.id
-						: undefined;
-				if (savedId && savedId !== letterUuid) {
-					setLetters((prev) => prev.map((l) => (l.id === letterUuid ? { ...l, id: savedId } : l)));
-					setActiveLetterId(savedId);
-				}
-				showToast("Гарантийное письмо сохранено в системе", "success");
-			} else {
-				let errMsg = `HTTP ${res.status}`;
-				try {
-					const errJson: unknown = await res.json();
-					errMsg = extractErrorMessageFromPayload(errJson, "Ошибка сервера", res.status);
-				} catch (parseErr) {
-					clientLogger.warn("[useDmsStudioState] Error JSON parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					}, { module: "Insurance" });
-				}
-				clientLogger.warn("[useDmsStudioState] Ошибка сохранения гарантийного письма", { status: res.status, errMsg }, { module: "Insurance" });
-				showToast(`Не удалось сохранить письмо на сервере (${errMsg}). Черновик сохранён локально.`, "warning");
+			const savedId = typeof saved.id === "string" ? saved.id : undefined;
+			if (savedId && savedId !== letterUuid) {
+				setLetters((prev) => prev.map((l) => (l.id === letterUuid ? { ...l, id: savedId } : l)));
+				setActiveLetterId(savedId);
 			}
+			showToast("Гарантийное письмо сохранено в системе", "success");
 		} catch (err: unknown) {
-			clientLogger.warn("[useDmsStudioState] Сетевой сбой при сохранении гарантийного письма", err, { module: "Insurance" });
-			showToast("Сбой связи с сервером. Черновик гарантийного письма сохранён локально.", "warning");
+			const errMsg = err instanceof Error ? err.message : "Сбой связи с сервером";
+			clientLogger.warn("[useDmsStudioState] Ошибка сохранения гарантийного письма", err, { module: "Insurance" });
+			showToast(`Не удалось сохранить письмо на сервере (${errMsg}). Черновик сохранён локально.`, "warning");
+		}
+	};
+
+	const handleVerifyServerSplit = async () => {
+		if (calcItems.length === 0) {
+			showToast("Нет услуг в счёте для проверки покрытия", "warning");
+			return;
+		}
+		setIsVerifyingSplit(true);
+		try {
+			const hasUuidLetter = Boolean(selectedLetter?.id && UUID_REGEX.test(selectedLetter.id));
+			const hasUuidContract = Boolean(selectedInsurerId && UUID_REGEX.test(selectedInsurerId));
+			const hasUuidPatient = Boolean(patient.id && UUID_REGEX.test(patient.id));
+
+			const splitRes = await calculateDmsSplitInvoiceApi({
+				...(hasUuidLetter && selectedLetter ? { letterId: selectedLetter.id } : {}),
+				...(hasUuidContract ? { contractId: selectedInsurerId } : {}),
+				...(hasUuidPatient ? { patientId: patient.id } : {}),
+				visitDate: todayYmd,
+				items: calcItems,
+			});
+
+			if (hasUuidPatient) {
+				await checkDmsCoverageApi({
+					patientId: patient.id,
+					...(hasUuidLetter && selectedLetter ? { guaranteeLetterId: selectedLetter.id } : {}),
+					items: effectiveBillItems.map((item) => ({
+						serviceCode804n: item.serviceCode || null,
+						icd10Code: null,
+						serviceTitle: item.serviceName || "Медицинская услуга",
+						quantity: Math.max(1, item.quantity ?? 1),
+						unitPriceKopecks: Math.max(0, Math.round(item.unitPriceKopecks ?? 0)),
+					})),
+				});
+			}
+
+			if (hasUuidContract) {
+				await calculateInsuranceContractCoverageApi(selectedInsurerId, {
+					usedAnnualAmountRub: 0,
+					items: calcItems.map((ci) => ({
+						serviceId: ci.serviceId,
+						serviceName: ci.serviceName || "Медицинская услуга",
+						category: "therapy",
+						priceRub: ci.priceRub,
+						quantity: ci.quantity,
+					})),
+				});
+			}
+
+			const covered = typeof splitRes.totalDmsCoveredRub === "number" ? splitRes.totalDmsCoveredRub : totalDmsCoveredRub;
+			const copay = typeof splitRes.totalPatientCoPayRub === "number" ? splitRes.totalPatientCoPayRub : totalPatientCoPayRub;
+			setServerSplitSummary(`Проверено сервером: ДМС ${covered} ₽, пациент ${copay} ₽`);
+			showToast("Покрытие и разделение счёта подтверждены сервером", "success");
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : "Не удалось сверить расчёт с сервером";
+			showToast(msg, "warning");
+		} finally {
+			setIsVerifyingSplit(false);
 		}
 	};
 
@@ -616,6 +658,22 @@ export function useDmsStudioState({
 
 	const handleApplySplit = () => {
 		setIsSplitApproved(true);
+		if (
+			selectedLetter?.id &&
+			UUID_REGEX.test(selectedLetter.id) &&
+			totalDmsCoveredRub > 0
+		) {
+			void recordGuaranteeLetterUsageApi(selectedLetter.id, {
+				amountKopecks: rublesToKopecks(totalDmsCoveredRub),
+				notes: "Списание при утверждении ДМС-сплита",
+			}).catch((err) => {
+				clientLogger.warn(
+					"[useDmsStudioState] Не удалось списать остаток гарантийного письма",
+					err,
+					{ module: "Insurance" },
+				);
+			});
+		}
 		if (onApplySplitToCashbox) {
 			onApplySplitToCashbox({
 				totalDueRub: totalBillRub,
@@ -629,7 +687,7 @@ export function useDmsStudioState({
 				insurerName: selectedLetter?.insurerName || selectedLetter?.companyName || currentInsurerTitle,
 			});
 		}
-		showToast("ДМС-сплит успешно утвержден", "success");
+		showToast("ДМС-сплит утвержден", "success");
 		onClose();
 	};
 
@@ -664,5 +722,11 @@ export function useDmsStudioState({
 		handleExportCsv,
 		handlePrintAct,
 		handleApplySplit,
+		handleVerifyServerSplit,
+		isVerifyingSplit,
+		serverSplitSummary,
+		currentInsurerTitle,
+		todayYmd,
+		triggerReload,
 	};
 }

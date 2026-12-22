@@ -3,7 +3,13 @@
  */
 
 import { z } from "zod";
-import { generateUuidV7 } from "@dental/shared";
+import {
+	generateUuidV7,
+	type CompleteOrthoMilestoneBody,
+	type CreateOrthoCourseBody,
+	type TerminateOrthoZozppExecuteBody,
+	type TerminateOrthoZozppPreviewBody,
+} from "@dental/shared";
 import { HttpResponseError, isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
@@ -418,4 +424,127 @@ export async function fetchPatientOrthoTimelapseApi(
 		fallbackOrthoTimelapseError,
 	);
 	return parsed.data;
+}
+
+const genericOrthoCourseSchema = z.record(z.string(), z.unknown());
+
+/**
+ * POST /api/ortho/courses
+ */
+export async function createOrthoCourseApi(
+	input: CreateOrthoCourseBody,
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch("/api/ortho/courses", {
+		method: "POST",
+		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(input),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		genericOrthoCourseSchema,
+		"orthodonticsApi",
+		"создания ортодонтического курса",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"создания ортодонтического курса",
+				"Пациент или план лечения не найдены.",
+			),
+	);
+}
+
+/**
+ * POST /api/ortho/courses/:id/milestones/:milestoneId/complete
+ */
+export async function completeOrthoMilestoneApi(
+	courseId: string,
+	milestoneId: string,
+	input: CompleteOrthoMilestoneBody = {},
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(
+		`/api/ortho/courses/${encodeURIComponent(courseId.trim())}/milestones/${encodeURIComponent(milestoneId.trim())}/complete`,
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(input),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		genericOrthoCourseSchema,
+		"orthodonticsApi",
+		"завершения этапа ортодонтического курса",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"завершения этапа ортодонтического курса",
+				"Этап курса не найден.",
+			),
+	);
+}
+
+/**
+ * POST /api/ortho/courses/:id/terminate-zozpp/preview
+ */
+export async function previewOrthoZozppTerminationApi(
+	courseId: string,
+	input: TerminateOrthoZozppPreviewBody = {},
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(
+		`/api/ortho/courses/${encodeURIComponent(courseId.trim())}/terminate-zozpp/preview`,
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(input),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		genericOrthoCourseSchema,
+		"orthodonticsApi",
+		"расчёта возврата при расторжении курса",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"расчёта возврата при расторжении курса",
+				"Ортодонтический курс не найден.",
+			),
+	);
+}
+
+/**
+ * POST /api/ortho/courses/:id/terminate-zozpp/execute
+ */
+export async function executeOrthoZozppTerminationApi(
+	courseId: string,
+	input: TerminateOrthoZozppExecuteBody,
+	options?: ClinicalRequestOptions,
+): Promise<Record<string, unknown>> {
+	const res = await fetch(
+		`/api/ortho/courses/${encodeURIComponent(courseId.trim())}/terminate-zozpp/execute`,
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			body: JSON.stringify(input),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		genericOrthoCourseSchema,
+		"orthodonticsApi",
+		"расторжения ортодонтического курса",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"расторжения ортодонтического курса",
+				"Ортодонтический курс не найден.",
+			),
+	);
 }

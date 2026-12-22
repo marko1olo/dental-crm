@@ -2,12 +2,16 @@ import React from "react";
 import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import type { DmsRegistryServiceRecord } from "@dental/shared";
 import { DenteButton, DenteEmptyState, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
+import { DmsRegistriesLifecycleSection } from "./DmsRegistriesLifecycleSection.js";
 
 export interface DmsRegistryExportTabProps {
 	readonly registryRecords: readonly DmsRegistryServiceRecord[];
 	readonly onExportCsv: () => void;
 	readonly onPrintAct: () => void;
 	readonly formatDisplayRub: (rub: number) => string;
+	readonly insurerKey?: string | undefined;
+	readonly insurerName?: string | undefined;
+	readonly todayYmd?: string | undefined;
 }
 
 export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
@@ -15,6 +19,9 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 	onExportCsv,
 	onPrintAct,
 	formatDisplayRub,
+	insurerKey = "custom",
+	insurerName = "Страховая компания",
+	todayYmd = "2026-01-01",
 }) => {
 	const columns: readonly DenteVirtualColumn<DmsRegistryServiceRecord>[] = [
 		{
@@ -108,6 +115,13 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 						</div>
 					</div>
 				)}
+			/>
+
+			<DmsRegistriesLifecycleSection
+				insurerKey={insurerKey}
+				insurerName={insurerName}
+				todayYmd={todayYmd}
+				registryRecords={registryRecords}
 			/>
 		</div>
 	);

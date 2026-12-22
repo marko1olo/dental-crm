@@ -1,6 +1,8 @@
 import React from "react";
+import type { DmsGuaranteeLetter } from "@dental/shared";
 import { Plus } from "lucide-react";
 import { DenteButton, DenteInput } from "../../ui";
+import { DmsGuaranteeLetterLifecycleTools } from "./DmsGuaranteeLetterLifecycleTools.js";
 
 export interface DmsGuaranteeLettersTabProps {
 	readonly availableInsurers: ReadonlyArray<{ id: string; shortNameRu: string }>;
@@ -11,6 +13,12 @@ export interface DmsGuaranteeLettersTabProps {
 	readonly newLetterLimitRub: number;
 	readonly onChangeNewLetterLimitRub: (limit: number) => void;
 	readonly onAddLetter: () => void;
+	readonly patientId?: string | undefined;
+	readonly patientFullName?: string | undefined;
+	readonly patientPolicyNumber?: string | undefined;
+	readonly selectedInsurerTitle?: string | undefined;
+	readonly selectedLetter?: DmsGuaranteeLetter | undefined;
+	readonly onLetterMutated?: (() => void) | undefined;
 }
 
 export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
@@ -22,6 +30,12 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 	newLetterLimitRub,
 	onChangeNewLetterLimitRub,
 	onAddLetter,
+	patientId = "",
+	patientFullName = "",
+	patientPolicyNumber,
+	selectedInsurerTitle = "Страховая компания",
+	selectedLetter,
+	onLetterMutated,
 }) => {
 	return (
 		<div className="flex flex-col gap-4">
@@ -74,6 +88,16 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 					</DenteButton>
 				</div>
 			</div>
+
+			<DmsGuaranteeLetterLifecycleTools
+				patientId={patientId}
+				patientFullName={patientFullName}
+				patientPolicyNumber={patientPolicyNumber}
+				selectedInsurerKey={selectedInsurerId}
+				selectedInsurerTitle={selectedInsurerTitle}
+				selectedLetter={selectedLetter}
+				onLetterMutated={onLetterMutated}
+			/>
 		</div>
 	);
 };

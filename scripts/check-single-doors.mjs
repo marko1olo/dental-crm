@@ -353,9 +353,7 @@ function resolveImportSpecifier(fromFile, specifier) {
 	return null;
 }
 
-const PREEXISTING_TEST_ONLY_ORPHAN_DEBT = new Set([
-	"apps/web/src/components/visit/VisitSummaryModal.tsx",
-]);
+const PREEXISTING_TEST_ONLY_ORPHAN_DEBT = new Set();
 
 function isTestSourcePath(filePath) {
 	const normalized = filePath.replace(/\\/g, "/");

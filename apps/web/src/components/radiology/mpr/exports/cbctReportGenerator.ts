@@ -5,6 +5,11 @@
  */
 
 import type React from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { showToast } from "../../../GlobalToast";
 import type { DentalLabOrderData } from "../../../lab/labMath";
 import type { VirtualImplantSpec, CrossSectionImplantPose, MandibularCanalCrossSection, NerveSafetyAuditResult } from "../../implantSafetyEngine";
@@ -176,6 +181,18 @@ export function executeExportPdfReport(params: CbctReportGeneratorParams): void 
 	});
 }
 
+export function resolveCbctStudyDateLabel(
+	studyDate: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+	now: Date | string | number = new Date(),
+): string {
+	const existing = studyDate?.trim();
+	if (existing) return existing;
+	const trimmed = clinicTimezone?.trim() ?? "";
+	const tz = trimmed && isValidIanaTimeZone(trimmed) ? trimmed : DEFAULT_CLINIC_TIMEZONE;
+	return formatInClinicTz(now, tz, "DD.MM.YYYY");
+}
+
 /**
  * Exports clean diagnostic viewport snapshot at 300 DPI resolution.
  */
@@ -196,7 +213,9 @@ export async function executeExport300DpiSnapshot(
 	const spacing = 0.4;
 	const dataUrl = await exportCleanViewportSnapshot(canvas, title, spacing, {
 		patientName: params.isAnonymized ? "АНОНИМИЗИРОВАН (152-ФЗ)" : params.patientDisplayName,
-		studyDate: params.isAnonymized ? "[СКРЫТО]" : params.study?.studyDate || new Date().toLocaleDateString("ru-RU"),
+		studyDate: params.isAnonymized
+			? "[СКРЫТО]"
+			: resolveCbctStudyDateLabel(params.study?.studyDate, params.clinicTimezone),
 		targetToothFdi: targetTooth,
 		isAnonymized: params.isAnonymized,
 		targetDpi: 300,

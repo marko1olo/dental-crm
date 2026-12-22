@@ -1056,3 +1056,392 @@ export async function cancelOrReconcileSberbankPaymentApi(
 			),
 	);
 }
+
+// ---------------------------------------------------------------------------
+// Unified Acquiring Bus (W49A) & Tier-2 Cloud KKT (W51)
+// ---------------------------------------------------------------------------
+
+export const acquiringProviderCodeClientSchema = z.enum([
+	"tbank",
+	"yookassa",
+	"alfa",
+	"tochka",
+	"stripe",
+	"kaspi",
+	"payme",
+	"click",
+]);
+export type AcquiringProviderCodeClient = z.infer<
+	typeof acquiringProviderCodeClientSchema
+>;
+
+export const acquiringPaymentStatusResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		provider: z.string(),
+		providerPaymentId: z.string(),
+		status: z.string(),
+		paidKopecks: bigintKopecksJsonSchema,
+		paidRubString: z.string().optional(),
+		refundedKopecks: bigintKopecksJsonSchema.optional(),
+		rrn: z.string().nullable().optional(),
+		authCode: z.string().nullable().optional(),
+		paidAtIso: z.string().nullable().optional(),
+		rawStatus: z.string().optional(),
+	})
+	.passthrough();
+export type AcquiringPaymentStatusResponse = z.infer<
+	typeof acquiringPaymentStatusResponseSchema
+>;
+
+export const acquiringRefundResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		provider: z.string(),
+		providerPaymentId: z.string(),
+		providerRefundId: z.string(),
+		status: z.string(),
+		refundKopecks: bigintKopecksJsonSchema,
+		refundRubString: z.string().optional(),
+		isFullRefund: z.boolean().optional(),
+		fiscalizationOwner: z.string().optional(),
+		fiscalReceiptTransmittedToProvider: z.boolean().optional(),
+	})
+	.passthrough();
+export type AcquiringRefundResponse = z.infer<
+	typeof acquiringRefundResponseSchema
+>;
+
+export const acquiringProbeResponseSchema = z
+	.object({
+		ok: z.boolean(),
+		latencyMs: z.number().nonnegative().optional(),
+		humanMessageRu: z.string().optional(),
+		errorCode: z.string().nullable().optional(),
+	})
+	.passthrough();
+export type AcquiringProbeResponse = z.infer<
+	typeof acquiringProbeResponseSchema
+>;
+
+export interface RefundAcquiringPaymentInput {
+	readonly refundKopecks: number;
+	readonly reason: string;
+	readonly fiscalizationOwner?: "local_kkt" | "acquirer_cloud_kkt" | undefined;
+}
+
+export async function fetchAcquiringPaymentStatusApi(
+	provider: AcquiringProviderCodeClient,
+	providerPaymentId: string,
+	options?: ReadApiRequestOptions,
+): Promise<AcquiringPaymentStatusResponse> {
+	const trimmedId = providerPaymentId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите номер банковской операции.", 400);
+	}
+	const res = await fetch(
+		`/api/acquiring/payments/${encodeURIComponent(provider)}/${encodeURIComponent(trimmedId)}/status`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		acquiringPaymentStatusResponseSchema,
+		"cashboxApi",
+		"статуса платежа эквайринга",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"статуса платежа эквайринга",
+				"Банковская операция не найдена.",
+			),
+	);
+}
+
+export async function refundAcquiringPaymentApi(
+	provider: AcquiringProviderCodeClient,
+	providerPaymentId: string,
+	input: RefundAcquiringPaymentInput,
+	options?: CashboxRequestOptions,
+): Promise<AcquiringRefundResponse> {
+	const trimmedId = providerPaymentId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите номер банковской операции для возврата.", 400);
+	}
+	if (!Number.isInteger(input.refundKopecks) || input.refundKopecks <= 0) {
+		throw new HttpResponseError("Сумма возврата должна быть больше нуля.", 400);
+	}
+	const reason = input.reason.trim();
+	if (!reason) {
+		throw new HttpResponseError("Укажите причину возврата оплаты.", 400);
+	}
+	const res = await fetch(
+		`/api/acquiring/payments/${encodeURIComponent(provider)}/${encodeURIComponent(trimmedId)}/refund`,
+		{
+			method: "POST",
+			headers: buildCashboxMutHeaders(options),
+			body: JSON.stringify({
+				refundKopecks: input.refundKopecks,
+				reason,
+				...(input.fiscalizationOwner !== undefined
+					? { fiscalizationOwner: input.fiscalizationOwner }
+					: {}),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		acquiringRefundResponseSchema,
+		"cashboxApi",
+		"возврата оплаты эквайринга",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"возврата оплаты эквайринга",
+				"Банковская операция не найдена.",
+			),
+	);
+}
+
+export async function probeAcquiringProviderApi(
+	provider: AcquiringProviderCodeClient,
+	options?: CashboxRequestOptions,
+): Promise<AcquiringProbeResponse> {
+	const res = await fetch(`/api/acquiring/probe/${encodeURIComponent(provider)}`, {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify({}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		acquiringProbeResponseSchema,
+		"cashboxApi",
+		"проверки связи с банком-эквайером",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки связи с банком-эквайером",
+				"Настройки подключения для этого банка ещё не заданы.",
+			),
+	);
+}
+
+export const cloudKktProviderCodeClientSchema = z.enum([
+	"cloud_kassir",
+	"komtet_kassa",
+	"modul_kassa",
+	"life_pay",
+]);
+export type CloudKktProviderCodeClient = z.infer<
+	typeof cloudKktProviderCodeClientSchema
+>;
+
+export interface CloudKktReceiptLineInput {
+	readonly lineId?: string | undefined;
+	readonly name: string;
+	readonly unitPriceKopecks: number;
+	readonly quantity: number;
+	readonly vatRate:
+		| "vat_none"
+		| "vat_0"
+		| "vat_5"
+		| "vat_7"
+		| "vat_10"
+		| "vat_20"
+		| "vat_22";
+	readonly isMedicalArt149?: boolean | undefined;
+}
+
+export interface DispatchCloudKktReceiptInput {
+	readonly provider: CloudKktProviderCodeClient;
+	readonly operationType?: "income" | "income_return" | "expense" | "expense_return" | undefined;
+	readonly cashierName?: string | undefined;
+	readonly customerContact: string;
+	readonly customerName?: string | undefined;
+	readonly visitId?: string | null | undefined;
+	readonly paymentId?: string | null | undefined;
+	readonly tenders: {
+		readonly cashKopecks?: number | undefined;
+		readonly cardKopecks?: number | undefined;
+		readonly sbpKopecks?: number | undefined;
+		readonly advanceKopecks?: number | undefined;
+		readonly creditKopecks?: number | undefined;
+	};
+	readonly items: readonly CloudKktReceiptLineInput[];
+}
+
+export const cloudKktDispatchResponseSchema = z
+	.object({
+		success: z.boolean(),
+		deduplicated: z.boolean().optional(),
+		queueId: z.string().optional(),
+		providerCode: z.string(),
+		status: z.string(),
+		externalRequestId: z.string().optional(),
+		providerReceiptId: z.string().nullable().optional(),
+		fnSerial: z.string().nullable().optional(),
+		fiscalDocumentNumber: z.string().nullable().optional(),
+		fiscalSign: z.string().nullable().optional(),
+		receiptIssuedAt: z.string().optional(),
+		totalNetKopecks: bigintKopecksJsonSchema.optional(),
+		totalNetRubString: z.string().optional(),
+		errorCode: z.string().nullable().optional(),
+		errorMessage: z.string().nullable().optional(),
+	})
+	.passthrough();
+export type CloudKktDispatchResponse = z.infer<
+	typeof cloudKktDispatchResponseSchema
+>;
+
+export const cloudKktStatusResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		providerCode: z.string().optional(),
+		providerReceiptId: z.string().optional(),
+		status: z.string(),
+		fnSerial: z.string().nullable().optional(),
+		fiscalDocumentNumber: z.string().nullable().optional(),
+		fiscalSign: z.string().nullable().optional(),
+		errorMessage: z.string().nullable().optional(),
+	})
+	.passthrough();
+export type CloudKktStatusResponse = z.infer<
+	typeof cloudKktStatusResponseSchema
+>;
+
+export const cloudKktProbeResponseSchema = z
+	.object({
+		providerCode: z.string().optional(),
+		ok: z.boolean(),
+		latencyMs: z.number().nonnegative().optional(),
+		humanMessageRu: z.string().optional(),
+		errorCode: z.string().nullable().optional(),
+	})
+	.passthrough();
+export type CloudKktProbeResponse = z.infer<typeof cloudKktProbeResponseSchema>;
+
+export async function dispatchCloudKktReceiptApi(
+	input: DispatchCloudKktReceiptInput,
+	options?: CashboxRequestOptions,
+): Promise<CloudKktDispatchResponse> {
+	const contact = input.customerContact.trim();
+	if (contact.length < 3) {
+		throw new HttpResponseError(
+			"Укажите телефон или почту пациента для отправки чека.",
+			400,
+		);
+	}
+	if (input.items.length === 0) {
+		throw new HttpResponseError("Добавьте хотя бы одну позицию в кассовый чек.", 400);
+	}
+	const res = await fetch("/api/fiscal/cloud/receipts", {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify({
+			provider: input.provider,
+			operationType: input.operationType ?? "income",
+			...(input.cashierName?.trim()
+				? { cashierName: input.cashierName.trim() }
+				: {}),
+			customerContact: contact,
+			...(input.customerName?.trim()
+				? { customerName: input.customerName.trim() }
+				: {}),
+			...(input.visitId !== undefined ? { visitId: input.visitId } : {}),
+			...(input.paymentId !== undefined ? { paymentId: input.paymentId } : {}),
+			tenders: {
+				cashKopecks: input.tenders.cashKopecks ?? 0,
+				cardKopecks: input.tenders.cardKopecks ?? 0,
+				sbpKopecks: input.tenders.sbpKopecks ?? 0,
+				advanceKopecks: input.tenders.advanceKopecks ?? 0,
+				creditKopecks: input.tenders.creditKopecks ?? 0,
+			},
+			items: input.items.map((item) => ({
+				...(item.lineId ? { lineId: item.lineId } : {}),
+				name: item.name,
+				unitPriceKopecks: item.unitPriceKopecks,
+				quantity: item.quantity,
+				vatRate: item.vatRate,
+				...(item.isMedicalArt149 !== undefined
+					? { isMedicalArt149: item.isMedicalArt149 }
+					: {}),
+			})),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return readAndValidateJsonResponse(
+		res,
+		cloudKktDispatchResponseSchema,
+		"cashboxApi",
+		"отправки чека в облачную кассу",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"отправки чека в облачную кассу",
+				"Настройки облачной кассы не найдены.",
+			),
+	);
+}
+
+export async function fetchCloudKktReceiptStatusApi(
+	provider: CloudKktProviderCodeClient,
+	providerReceiptId: string,
+	options?: ReadApiRequestOptions,
+): Promise<CloudKktStatusResponse> {
+	const trimmedId = providerReceiptId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите номер чека в облачной кассе.", 400);
+	}
+	const res = await fetch(
+		`/api/fiscal/cloud/${encodeURIComponent(provider)}/status/${encodeURIComponent(trimmedId)}`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		cloudKktStatusResponseSchema,
+		"cashboxApi",
+		"статуса чека в облачной кассе",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"статуса чека в облачной кассе",
+				"Чек с таким номером в облачной кассе не найден.",
+			),
+	);
+}
+
+export async function probeCloudKktProviderApi(
+	provider: CloudKktProviderCodeClient,
+	options?: CashboxRequestOptions,
+): Promise<CloudKktProbeResponse> {
+	const res = await fetch(
+		`/api/fiscal/cloud/${encodeURIComponent(provider)}/probe`,
+		{
+			method: "POST",
+			headers: buildCashboxMutHeaders(options),
+			body: JSON.stringify({}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		cloudKktProbeResponseSchema,
+		"cashboxApi",
+		"проверки связи с облачной кассой",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"проверки связи с облачной кассой",
+				"Подключение к выбранной облачной кассе не настроено.",
+			),
+	);
+}

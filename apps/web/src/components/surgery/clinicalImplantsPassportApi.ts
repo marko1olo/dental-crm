@@ -9,12 +9,16 @@ import {
 	implantBoneDensitySchema,
 	implantPassportStatusSchema,
 	isPermanentFdiTooth,
+	manufacturerClaimBodySchema,
 	osseointegrationCheckpointStatusSchema,
 	osseointegrationMilestoneTypeSchema,
 	recordIsqMeasurementSchema,
 	scanInstallImplantBodySchema,
 	stabilityEvaluationStatusSchema,
+	updateImplantCheckpointBodySchema,
+	type ManufacturerClaimBody,
 	type ScanInstallImplantBody,
+	type UpdateImplantCheckpointBody,
 } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -550,6 +554,141 @@ export async function recordImplantIsqApi(
 		res,
 		recordImplantIsqResponseSchema,
 		"сохранить замер стабильности",
+	);
+}
+
+export const clinicImplantRegistryResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		count: z.number().int().nonnegative().optional(),
+		installations: z.array(patientImplantInstallationSummarySchema),
+	})
+	.passthrough();
+
+export type ClinicImplantRegistryResponse = z.infer<
+	typeof clinicImplantRegistryResponseSchema
+>;
+
+export const genericImplantMutationResponseSchema = z
+	.record(z.string(), z.unknown());
+
+/**
+ * GET /api/clinical/implants
+ */
+export async function fetchClinicImplantRegistryApi(
+	params?: {
+		readonly patientId?: string | undefined;
+		readonly toothNumberFdi?: number | undefined;
+		readonly limit?: number | undefined;
+	},
+	options?: ImplantApiRequestOptions,
+): Promise<readonly PatientImplantInstallationSummary[]> {
+	const search = new URLSearchParams();
+	if (params?.patientId && uuidSchema.safeParse(params.patientId.trim()).success) {
+		search.set("patientId", params.patientId.trim());
+	}
+	if (params?.toothNumberFdi !== undefined && Number.isInteger(params.toothNumberFdi)) {
+		search.set("toothNumberFdi", String(params.toothNumberFdi));
+	}
+	if (params?.limit !== undefined && Number.isInteger(params.limit) && params.limit > 0) {
+		search.set("limit", String(Math.min(100, params.limit)));
+	}
+	const qs = search.toString();
+	const headers = denteClinicalReadHeaders(
+		buildSanitizedExtraHeaders(options?.headers, true),
+	);
+	const res = await fetch(`/api/clinical/implants${qs ? `?${qs}` : ""}`, {
+		method: "GET",
+		headers,
+		...(options?.signal !== undefined ? { signal: options.signal } : {}),
+	});
+	const data = await parseValidatedJson(
+		res,
+		clinicImplantRegistryResponseSchema,
+		"загрузить реестр имплантатов клиники",
+	);
+	return data.installations;
+}
+
+/**
+ * PATCH /api/clinical/implants/checkpoints/:id
+ */
+export async function updateImplantCheckpointApi(
+	checkpointId: string,
+	payload: UpdateImplantCheckpointBody,
+	options?: ImplantApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const parsedId = uuidSchema.safeParse(checkpointId.trim());
+	if (!parsedId.success) {
+		throw new HttpResponseError("Некорректный идентификатор контрольного осмотра.", 400);
+	}
+	const parsedBody = updateImplantCheckpointBodySchema.safeParse(payload);
+	if (!parsedBody.success) {
+		throw new HttpResponseError(
+			"Проверьте параметры отметки контрольного осмотра имплантата.",
+			400,
+		);
+	}
+	const idempotencyKey = resolveValidatedIdempotencyKey(options?.idempotencyKey);
+	const headers = denteClinicalMutationHeaders({
+		...buildSanitizedExtraHeaders(options?.headers, false),
+		"Content-Type": "application/json",
+		"Idempotency-Key": idempotencyKey,
+	});
+	const res = await fetch(
+		`/api/clinical/implants/checkpoints/${encodeURIComponent(parsedId.data)}`,
+		{
+			method: "PATCH",
+			headers,
+			body: JSON.stringify(parsedBody.data),
+			...(options?.signal !== undefined ? { signal: options.signal } : {}),
+		},
+	);
+	return parseValidatedJson(
+		res,
+		genericImplantMutationResponseSchema,
+		"обновить контрольный осмотр имплантата",
+	);
+}
+
+/**
+ * POST /api/clinical/implants/:id/manufacturer-claim
+ */
+export async function createImplantManufacturerClaimApi(
+	passportId: string,
+	payload: ManufacturerClaimBody,
+	options?: ImplantApiRequestOptions,
+): Promise<Record<string, unknown>> {
+	const parsedId = uuidSchema.safeParse(passportId.trim());
+	if (!parsedId.success) {
+		throw new HttpResponseError("Выберите паспорт имплантата для оформления рекламации.", 400);
+	}
+	const parsedBody = manufacturerClaimBodySchema.safeParse(payload);
+	if (!parsedBody.success) {
+		throw new HttpResponseError(
+			"Укажите клиническую причину рекламации производителю (минимум 3 символа).",
+			400,
+		);
+	}
+	const idempotencyKey = resolveValidatedIdempotencyKey(options?.idempotencyKey);
+	const headers = denteClinicalMutationHeaders({
+		...buildSanitizedExtraHeaders(options?.headers, false),
+		"Content-Type": "application/json",
+		"Idempotency-Key": idempotencyKey,
+	});
+	const res = await fetch(
+		`/api/clinical/implants/${encodeURIComponent(parsedId.data)}/manufacturer-claim`,
+		{
+			method: "POST",
+			headers,
+			body: JSON.stringify(parsedBody.data),
+			...(options?.signal !== undefined ? { signal: options.signal } : {}),
+		},
+	);
+	return parseValidatedJson(
+		res,
+		genericImplantMutationResponseSchema,
+		"оформить рекламацию производителю",
 	);
 }
 

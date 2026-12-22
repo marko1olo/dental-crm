@@ -32,11 +32,15 @@ export function useVisitModalsState({
 	const [isWarrantyModalOpen, setIsWarrantyModalOpen] = useState(false);
 	const [isDoctorShiftModalOpen, setIsDoctorShiftModalOpen] = useState(false);
 	const [isInformedConsentModalOpen, setIsInformedConsentModalOpen] = useState(false);
+	const [isVisitSummaryModalOpen, setIsVisitSummaryModalOpen] = useState(false);
 
 	useEffect(() => {
-		return onClinicEvent("visit:open-informed-consent-modal", () => {
+		const unsubConsent = onClinicEvent("visit:open-informed-consent-modal", () => {
 			setIsInformedConsentModalOpen(true);
 		});
+		return () => {
+			unsubConsent();
+		};
 	}, []);
 	const [isPrescriptionModalOpen, setIsPrescriptionModalOpenState] = useState(false);
 
@@ -102,6 +106,7 @@ export function useVisitModalsState({
 		isWarrantyModalOpen, setIsWarrantyModalOpen,
 		isDoctorShiftModalOpen, setIsDoctorShiftModalOpen,
 		isInformedConsentModalOpen, setIsInformedConsentModalOpen,
+		isVisitSummaryModalOpen, setIsVisitSummaryModalOpen,
 		isPrescriptionModalOpen, setIsPrescriptionModalOpen,
 		isVisiographComparisonModalOpen, setIsVisiographComparisonModalOpen,
 		isHeaderMoreMenuOpen, setIsHeaderMoreMenuOpen,

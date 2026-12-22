@@ -65,8 +65,12 @@ export function VisitViewModals(props: VisitViewModalsProps) {
 		setIsDoctorShiftModalOpen,
 		isInformedConsentModalOpen,
 		setIsInformedConsentModalOpen,
+		isVisitSummaryModalOpen,
+		setIsVisitSummaryModalOpen,
 		isPrescriptionModalOpen,
 		setIsPrescriptionModalOpen,
+		toothStateByCode,
+		handlePrintForm043uFast,
 		activePatient,
 		activeDoctor,
 		dashboard,
@@ -111,6 +115,7 @@ export function VisitViewModals(props: VisitViewModalsProps) {
 		isWarrantyModalOpen,
 		isDoctorShiftModalOpen,
 		isInformedConsentModalOpen,
+		isVisitSummaryModalOpen,
 		isPrescriptionModalOpen,
 		setIsEmergencyModalOpen,
 		setIsLabOrderModalOpen,
@@ -121,6 +126,7 @@ export function VisitViewModals(props: VisitViewModalsProps) {
 		setIsWarrantyModalOpen,
 		setIsDoctorShiftModalOpen,
 		isInformedConsentModalOpenSetter: setIsInformedConsentModalOpen,
+		setIsVisitSummaryModalOpen,
 		setIsPrescriptionModalOpen,
 	});
 
@@ -136,6 +142,7 @@ export function VisitViewModals(props: VisitViewModalsProps) {
 		isWarrantyModalOpen ||
 		isDoctorShiftModalOpen ||
 		isInformedConsentModalOpen ||
+		isVisitSummaryModalOpen ||
 		isPrescriptionModalOpen
 	);
 
@@ -204,8 +211,12 @@ export function VisitViewModals(props: VisitViewModalsProps) {
 				setIsDoctorShiftModalOpen={setIsDoctorShiftModalOpen}
 				isInformedConsentModalOpen={isInformedConsentModalOpen}
 				setIsInformedConsentModalOpen={setIsInformedConsentModalOpen}
+				isVisitSummaryModalOpen={isVisitSummaryModalOpen}
+				setIsVisitSummaryModalOpen={setIsVisitSummaryModalOpen}
 				isPrescriptionModalOpen={isPrescriptionModalOpen}
 				setIsPrescriptionModalOpen={setIsPrescriptionModalOpen}
+				toothStateByCode={toothStateByCode}
+				handlePrintForm043uFast={handlePrintForm043uFast}
 				activePatient={activePatient}
 				activeDoctor={activeDoctor}
 				dashboard={dashboard}

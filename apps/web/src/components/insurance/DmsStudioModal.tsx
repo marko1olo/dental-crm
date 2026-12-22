@@ -108,6 +108,12 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 		handleExportCsv,
 		handlePrintAct,
 		handleApplySplit,
+		handleVerifyServerSplit,
+		isVerifyingSplit,
+		serverSplitSummary,
+		currentInsurerTitle,
+		todayYmd,
+		triggerReload,
 	} = useDmsStudioState({
 		isOpen,
 		onClose,
@@ -228,6 +234,9 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 							patientDueRub={patientDueRub}
 							selectedInsurerTitle={selectedLetter?.insurerName || selectedLetter?.companyName || "страховой компании"}
 							formatDisplayRub={formatDisplayRub}
+							onVerifyServerSplit={() => void handleVerifyServerSplit()}
+							isVerifyingSplit={isVerifyingSplit}
+							serverSplitSummary={serverSplitSummary}
 						/>
 					)}
 
@@ -241,6 +250,12 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 							newLetterLimitRub={newLetterLimitRub}
 							onChangeNewLetterLimitRub={setNewLetterLimitRub}
 							onAddLetter={handleAddLetter}
+							patientId={patient.id}
+							patientFullName={patient.fullName}
+							patientPolicyNumber={patient.policyNumber}
+							selectedInsurerTitle={currentInsurerTitle}
+							selectedLetter={selectedLetter}
+							onLetterMutated={triggerReload}
 						/>
 					)}
 
@@ -250,6 +265,9 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 							onExportCsv={handleExportCsv}
 							onPrintAct={handlePrintAct}
 							formatDisplayRub={formatDisplayRub}
+							insurerKey={selectedInsurerId}
+							insurerName={selectedLetter?.insurerName || selectedLetter?.companyName || currentInsurerTitle}
+							todayYmd={todayYmd}
 						/>
 					)}
 				</div>

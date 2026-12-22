@@ -1,6 +1,12 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { rublesToKopecks, shiftCalendarDay, type Appointment } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicDayBoundsUtc, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicDayBoundsUtc,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { VisitDiaryEntry043, FdiToothRecord, ToothSurface } from "../../emr";
 import type { PaymentMethodTab } from "../../cashbox/cashRegisterSplitsData.js";
 import { useVisitCompletion, assembleVisitStoreCompletedServices } from "../useVisitCompletion";
@@ -300,7 +306,7 @@ export function useVisitSummaryModalState(
 				endsAt: new Date(d.getTime() + 45 * 60 * 1000).toISOString(),
 				status: "planned",
 				reason: `Следующий этап лечения: ${diary.diagnosisIcd10 || "Стоматологический приём"}`,
-				comment: `Назначено из сводки визита от ${new Date().toLocaleDateString("ru-RU")}`,
+				comment: `Назначено из сводки визита от ${formatInClinicTz(new Date(), tz, "DD.MM.YYYY")}`,
 			};
 			setNextVisitDraft(draft);
 			setIsNextStageModalOpen(true);
@@ -332,7 +338,7 @@ export function useVisitSummaryModalState(
 					? (created as { dashboard?: Parameters<NonNullable<AppLogicContextType["setDashboard"]>>[0] }).dashboard
 					: undefined;
 			if (appLogic?.setDashboard && nextDash) appLogic.setDashboard(nextDash);
-			showToast("Пациент успешно записан на следующий этап!", "success", 4000);
+			showToast("Пациент записан на следующий этап", "success", 4000);
 			setIsNextStageModalOpen(false);
 			return true;
 		} catch (err) {
@@ -348,7 +354,7 @@ export function useVisitSummaryModalState(
 		setPaidAmountRub(effectiveTotalDueRub);
 		setPaidTenderMethod(selectedPaymentMethod);
 		showToast(
-			`Оплата ${effectiveTotalDueRub.toLocaleString("ru-RU")} ₽ успешно принята. Чек выдан!`,
+			`Оплата ${effectiveTotalDueRub.toLocaleString("ru-RU")} ₽ принята, чек выдан`,
 			"success",
 			4000,
 		);

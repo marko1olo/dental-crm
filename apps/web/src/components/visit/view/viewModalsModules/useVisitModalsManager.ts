@@ -22,6 +22,7 @@ interface VisitModalsManagerOptions {
 	isWarrantyModalOpen: boolean;
 	isDoctorShiftModalOpen: boolean;
 	isInformedConsentModalOpen: boolean;
+	isVisitSummaryModalOpen?: boolean | undefined;
 	isPrescriptionModalOpen?: boolean | undefined;
 	setIsEmergencyModalOpen: (v: boolean) => void;
 	setIsLabOrderModalOpen: (v: boolean) => void;
@@ -32,6 +33,7 @@ interface VisitModalsManagerOptions {
 	setIsWarrantyModalOpen: (v: boolean) => void;
 	setIsDoctorShiftModalOpen: (v: boolean) => void;
 	isInformedConsentModalOpenSetter: (v: boolean) => void;
+	setIsVisitSummaryModalOpen?: ((v: boolean) => void) | undefined;
 	setIsPrescriptionModalOpen?: ((v: boolean) => void) | undefined;
 }
 
@@ -45,6 +47,7 @@ const CLINICAL_MODAL_IDS = [
 	"warranty_passport",
 	"doctor_mobile_shift",
 	"informed_consent",
+	"visit_summary",
 	"prescription",
 ];
 
@@ -60,6 +63,7 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 		isWarrantyModalOpen,
 		isDoctorShiftModalOpen,
 		isInformedConsentModalOpen,
+		isVisitSummaryModalOpen,
 		isPrescriptionModalOpen,
 		setIsEmergencyModalOpen,
 		setIsLabOrderModalOpen,
@@ -70,6 +74,7 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 		setIsWarrantyModalOpen,
 		setIsDoctorShiftModalOpen,
 		isInformedConsentModalOpenSetter,
+		setIsVisitSummaryModalOpen,
 		setIsPrescriptionModalOpen,
 	} = opts;
 
@@ -84,6 +89,7 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 		if (isWarrantyModalOpen) return "warranty_passport";
 		if (isDoctorShiftModalOpen) return "doctor_mobile_shift";
 		if (isInformedConsentModalOpen) return "informed_consent";
+		if (isVisitSummaryModalOpen) return "visit_summary";
 		if (isPrescriptionModalOpen) return "prescription";
 		return null;
 	}, [
@@ -97,6 +103,7 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 		isWarrantyModalOpen,
 		isDoctorShiftModalOpen,
 		isInformedConsentModalOpen,
+		isVisitSummaryModalOpen,
 		isPrescriptionModalOpen,
 	]);
 
@@ -125,6 +132,7 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 			warranty_passport: () => setIsWarrantyModalOpen(false),
 			doctor_mobile_shift: () => setIsDoctorShiftModalOpen(false),
 			informed_consent: () => isInformedConsentModalOpenSetter(false),
+			visit_summary: () => setIsVisitSummaryModalOpen?.(false),
 			prescription: () => setIsPrescriptionModalOpen?.(false),
 		};
 		for (const [key, closeFn] of Object.entries(closers)) {
@@ -141,6 +149,7 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 		setIsWarrantyModalOpen,
 		setIsDoctorShiftModalOpen,
 		isInformedConsentModalOpenSetter,
+		setIsVisitSummaryModalOpen,
 		setIsPrescriptionModalOpen,
 	]);
 
@@ -155,6 +164,7 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 			setIsWarrantyModalOpen(false);
 			setIsDoctorShiftModalOpen(false);
 			isInformedConsentModalOpenSetter(false);
+			setIsVisitSummaryModalOpen?.(false);
 			setIsPrescriptionModalOpen?.(false);
 		};
 		const unsubClinicEv_0 = onClinicEvent("ui:close-all-surfaces", () => { handleCloseAll(); });
@@ -171,6 +181,8 @@ export function useVisitModalsManager(opts: VisitModalsManagerOptions) {
 		setIsWarrantyModalOpen,
 		setIsDoctorShiftModalOpen,
 		isInformedConsentModalOpenSetter,
+		setIsVisitSummaryModalOpen,
+		setIsPrescriptionModalOpen,
 	]);
 
 	return effectiveActiveModal;

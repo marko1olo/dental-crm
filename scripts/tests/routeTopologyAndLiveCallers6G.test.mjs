@@ -461,19 +461,19 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	// BOY-SCOUT CONTRACT (8bf / 05C / ЧАСТЬ 16):
 	// 1. НИКОГДА не дописывайте новые маршруты-сироты в KNOWN_DEAD_ROUTES, чтобы заглушить гейт!
 	// 2. Нашли лишний 2FP-алиас или недовязанный роут -> подключите *Api.ts + UI (или удалите клон через 2FP)
-	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (201) вниз.
-	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (323) движется только вниз!
+	//    и попутно сожгите 1..5 соседних сирот из 05C, скрутив этот потолок (159) вниз.
+	// 3. Не размножайте дублирующие fetch() мимо *Api.ts — потолок дублей (321) движется только вниз!
 	const deadSet = loadKnownDeadRoutes();
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 201,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 201, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 159,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 159, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(
-		maxMulti !== null && maxMulti <= 323,
-		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 323, стало ${maxMulti}). ` +
+		maxMulti !== null && maxMulti <= 321,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 321, стало ${maxMulti}). ` +
 			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 

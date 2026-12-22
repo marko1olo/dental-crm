@@ -5,6 +5,7 @@ import { KktConfigForm } from "./kkt/KktConfigForm.js";
 import { KktActionToolbar } from "./kkt/KktActionToolbar.js";
 import { KktHealthCard } from "./kkt/KktHealthCard.js";
 import { KktReceiptFeedbackCard } from "./kkt/KktReceiptFeedbackCard.js";
+import { CloudKktSection } from "./kkt/CloudKktSection.js";
 import { useKktActions } from "./kkt/useKktActions.js";
 
 export function HardwareKktSection() {
@@ -60,6 +61,7 @@ export function HardwareKktSection() {
 			/>
 			<KktHealthCard healthStatus={actions.healthStatus} />
 			<KktReceiptFeedbackCard lastReceipt={actions.lastReceipt} />
+			<CloudKktSection cashierName={cashier} />
 		</div>
 	);
 }

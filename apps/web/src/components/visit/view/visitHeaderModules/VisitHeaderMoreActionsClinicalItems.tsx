@@ -14,6 +14,7 @@ export interface VisitHeaderMoreActionsClinicalItemsProps {
 	onOpenVisiographComparison?: (() => void) | undefined;
 	setIsVisiographComparisonModalOpen?: ((open: boolean) => void) | undefined;
 	handlePrintInformedConsentFast: () => void;
+	setIsVisitSummaryModalOpen?: ((open: boolean) => void) | undefined;
 }
 
 export function VisitHeaderMoreActionsClinicalItems(props: VisitHeaderMoreActionsClinicalItemsProps) {
@@ -34,6 +35,7 @@ export function VisitHeaderMoreActionsClinicalItems(props: VisitHeaderMoreAction
 				onCloseMenu={props.onCloseMenu}
 				handlePrintForm043uFast={props.handlePrintForm043uFast}
 				handlePrintInformedConsentFast={props.handlePrintInformedConsentFast}
+				setIsVisitSummaryModalOpen={props.setIsVisitSummaryModalOpen}
 			/>
 		</>
 	);

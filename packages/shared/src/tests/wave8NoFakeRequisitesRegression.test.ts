@@ -20,7 +20,7 @@ import {
 	initiateBatchEmrSigning,
 	verifyAndSignBatchEmr,
 } from "../doctor-portal/shiftEngine/doctorShiftCore.js";
-import type { DoctorShiftAppointment } from "../doctor-portal/shiftEngine/doctorShiftTypes.js";
+import type { DoctorShiftAppointment } from "../doctor-portal/shiftEngine/types.js";
 
 describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phantom orgId", () => {
 	it("paidServiceContract736PayloadSchema does not inject fake KPP 770101001 for IE/default", () => {
@@ -71,17 +71,15 @@ describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phant
 			{
 				id: "apt-1",
 				patientId: "pat-1",
-				patientName: "Тестовый Пациент",
+				patientFullName: "Тестовый Пациент",
+				cardNumber: "К-001",
 				doctorId: "doc-1",
-				doctorName: "Врач Тестов",
+				doctorFullName: "Врач Тестов",
 				chairName: "Кресло 1",
 				startsAtIso: "2026-09-01T09:00:00.000Z",
 				endsAtIso: "2026-09-01T09:30:00.000Z",
-				durationMinutes: 30,
 				status: "completed",
 				emrCard043uStatus: "pending_signature",
-				totalAmountKopecks: 0,
-				paidAmountKopecks: 0,
 				services: [],
 			},
 		];
