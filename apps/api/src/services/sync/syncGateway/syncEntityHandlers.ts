@@ -13,14 +13,21 @@ import {
 	treatmentItems,
 	visits,
 } from "../../../db/schema.js";
-import { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
+// S16-F2: тёзки-классы SyncAdministrativeHandlers снесены — административные
+// мутации живут в syncAdminMutationHandlers/ по сущностям (Extract & Port 1:1).
+import {
+	handleAppointmentMutation,
+	handleInvoiceMutation,
+	handlePatientAdministrativeProfileMutation,
+	handlePatientMutation,
+	handlePaymentMutation,
+} from "./syncAdminMutationHandlers/index.js";
 import { SyncClinicalHandlers } from "./syncClinicalHandlers.js";
 import { SyncQueueManager } from "./syncQueueManager.js";
 import type { EntityMutationHandlerResult } from "./types.js";
 
 const ENTITY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
 export { SyncClinicalHandlers } from "./syncClinicalHandlers.js";
 
 /**
@@ -34,7 +41,7 @@ export class SyncEntityHandlers {
 		mutation: SyncMutationEnvelope,
 		logger?: import("./types.js").SyncProcessOptions["logger"],
 	): Promise<EntityMutationHandlerResult> {
-		return SyncAdministrativeHandlers.handlePaymentMutation(tx, organizationId, mutation, logger);
+		return handlePaymentMutation(tx, organizationId, mutation, logger);
 	}
 
 	public static handleInvoiceMutation(
@@ -42,7 +49,7 @@ export class SyncEntityHandlers {
 		organizationId: string,
 		mutation: SyncMutationEnvelope,
 	): Promise<{ status: SyncMutationStatus; entity: Record<string, unknown> }> {
-		return SyncAdministrativeHandlers.handleInvoiceMutation(tx, organizationId, mutation);
+		return handleInvoiceMutation(tx, organizationId, mutation);
 	}
 
 	public static handlePatientMutation(
@@ -52,7 +59,7 @@ export class SyncEntityHandlers {
 		clientId: string,
 		authorUserId?: string,
 	): Promise<EntityMutationHandlerResult> {
-		return SyncAdministrativeHandlers.handlePatientMutation(
+		return handlePatientMutation(
 			tx,
 			organizationId,
 			mutation,
@@ -84,7 +91,7 @@ export class SyncEntityHandlers {
 		clientId: string,
 		authorUserId?: string,
 	): Promise<EntityMutationHandlerResult> {
-		return SyncAdministrativeHandlers.handleAppointmentMutation(
+		return handleAppointmentMutation(
 			tx,
 			organizationId,
 			mutation,
@@ -148,7 +155,7 @@ export class SyncEntityHandlers {
 		clientId: string,
 		authorUserId?: string,
 	): Promise<EntityMutationHandlerResult> {
-		return SyncAdministrativeHandlers.handlePatientAdministrativeProfileMutation(
+		return handlePatientAdministrativeProfileMutation(
 			tx,
 			organizationId,
 			mutation,

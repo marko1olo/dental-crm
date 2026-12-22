@@ -277,7 +277,9 @@ export const FREED_APPOINTMENT_STATUSES = ["cancelled", "no_show"] as const;
 export type FreedAppointmentStatus = (typeof FREED_APPOINTMENT_STATUSES)[number];
 
 const FALLBACK_WORKDAY_WINDOW = { startHour: 8, endHour: 20 } as const;
-const FALLBACK_CLINIC_TIMEZONE = "Europe/Samara";
+// S16-F5: фолбэк — московский пояс, а не «первый попавшийся» город; при
+// отсутствии данных расписания клиники сдвиг на чужой пояс не возникнет.
+const FALLBACK_CLINIC_TIMEZONE = "Europe/Moscow";
 
 export interface ClinicWorkdayWindow {
 	readonly startHour: number;

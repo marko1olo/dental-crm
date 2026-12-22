@@ -2,7 +2,10 @@ import { isPlainRecord } from "../aggregatorTransport.js";
 import { AGGREGATOR_DISPLAY_NAMES_RU, type AggregatorChannel } from "../aggregatorTypes.js";
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const FREED_STATUSES = ["cancelled", "no_show"] as const;
+// S16-F1: SSOT «освобождающих» статусов — канонический FREED_APPOINTMENT_STATUSES
+// (routes/appointmentErrors.ts). Локальная копия литерала снесена: дрейф между
+// стеками расчёта слотов сайт ↔ агрегаторы недопустим.
+export { FREED_APPOINTMENT_STATUSES as FREED_STATUSES } from "../../../appointmentErrors.js";
 
 export function escapeLikePattern(raw: string): string {
 	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);

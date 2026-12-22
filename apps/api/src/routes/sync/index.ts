@@ -12,7 +12,7 @@ import { OfflineMergeReconcilerService } from "../../services/sync/offlineMergeR
 import { PgOfflineReconcilerStore } from "../../services/sync/pgOfflineReconcilerStore.js";
 import { SyncStreamTransport } from "../../services/sync/syncGateway/syncStreamTransport.js";
 import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
-import { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
+import { SyncAdminRoutes } from "./syncAdminRoutes.js";
 import { RouteSyncQueueManager } from "./syncQueueManager.js";
 
 const syncReconcileMutationSchema = z
@@ -193,7 +193,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, reply }) =>
-			SyncAdministrativeHandlers.getQueueStats(organizationId, reply),
+			SyncAdminRoutes.getQueueStats(organizationId, reply),
 	});
 	defineTenantQuery(app, {
 		method: "GET",
@@ -201,7 +201,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.getDeadLetterQueue(organizationId, request, reply),
+			SyncAdminRoutes.getDeadLetterQueue(organizationId, request, reply),
 	});
 	defineTenantMutation(app, {
 		method: "POST",
@@ -210,7 +210,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		authOptions: SYNC_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.replaySyncJob(organizationId, request, reply),
+			SyncAdminRoutes.replaySyncJob(organizationId, request, reply),
 	});
 	defineTenantQuery(app, {
 		method: "GET",
@@ -218,7 +218,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		permission: "settings.read",
 		authOptions: SYNC_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.getEntityVectorsAudit(organizationId, request, reply),
+			SyncAdminRoutes.getEntityVectorsAudit(organizationId, request, reply),
 	});
 	defineTenantMutation(app, {
 		method: "POST",
@@ -227,10 +227,10 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		authOptions: SYNC_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		handler: async ({ organizationId, request, reply }) =>
-			SyncAdministrativeHandlers.recoverStaleTasks(organizationId, request, reply),
+			SyncAdminRoutes.recoverStaleTasks(organizationId, request, reply),
 	});
 }
 
-export { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
+export { SyncAdminRoutes } from "./syncAdminRoutes.js";
 export { RouteSyncQueueManager } from "./syncQueueManager.js";
 export default registerSyncRoutes;
