@@ -15,7 +15,6 @@ import { calculateCoverageBodySchema } from "../types.js";
 
 const INSURANCE_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export async function registerPolicyQueryRoutes(app: FastifyInstance) {

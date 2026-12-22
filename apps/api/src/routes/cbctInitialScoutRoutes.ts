@@ -23,7 +23,6 @@ import {
 
 const CBCT_SCOUT_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const CBCT_SCOUT_WRITE_PERMISSION = {

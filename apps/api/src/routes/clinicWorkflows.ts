@@ -40,7 +40,6 @@ function serializeWorkflow(wf: typeof clinicWorkflows.$inferSelect) {
 
 export async function registerClinicWorkflowsRoutes(app: FastifyInstance) {
 	const workflowAuthOptions = {
-		allowAdminSecretBypass: true,
 		allowClinicTokenWithoutStaff: true,
 	} as const;
 

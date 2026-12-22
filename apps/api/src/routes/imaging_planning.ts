@@ -183,7 +183,6 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.write", "workstation.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingAuthMessage: CLINIC_UNKNOWN_SAVE_MESSAGE,
 		},
 		idempotency: "optional_header",
@@ -293,7 +292,6 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.read", "workstation.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingAuthMessage: CLINIC_UNKNOWN_LOAD_MESSAGE,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {

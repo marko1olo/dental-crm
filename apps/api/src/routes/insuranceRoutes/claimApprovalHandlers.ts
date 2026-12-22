@@ -26,12 +26,9 @@ import {
 
 const INSURANCE_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
-const INSURANCE_WRITE_AUTH = {
-	allowAdminSecretBypass: true,
-} as const;
+const INSURANCE_WRITE_AUTH = {} as const;
 
 function toStringArray(value: unknown): string[] {
 	return Array.isArray(value)

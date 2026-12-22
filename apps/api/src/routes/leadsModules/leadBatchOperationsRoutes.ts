@@ -19,7 +19,6 @@ export async function registerLeadBatchOperationsRoutes(app: FastifyInstance): P
 		permission: { anyOf: ["patients.write", "schedule.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: false,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		execute: async ({ tx, principal, organizationId, request: req, reply }) => {

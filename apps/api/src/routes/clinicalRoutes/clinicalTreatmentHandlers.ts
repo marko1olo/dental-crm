@@ -16,7 +16,6 @@ import {
 
 const CLINICAL_TREATMENT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const CLINICAL_TREATMENT_STRICT_AUTH = {

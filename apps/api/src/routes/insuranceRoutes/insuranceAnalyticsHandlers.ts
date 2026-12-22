@@ -52,7 +52,6 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsed = registryQuerySchema.safeParse(request.query);

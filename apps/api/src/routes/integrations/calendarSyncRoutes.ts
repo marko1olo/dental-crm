@@ -38,7 +38,6 @@ import {
 
 const CALENDAR_AUTH_OPTIONS = {
 	requireStaffToken: true,
-	allowAdminSecretBypass: true,
 	// n8n-нода Dente шлёт Bearer dnt_live_... на push/pull: доступ по скоупу
 	// ключа (schedule:write), а не по персональной роли.
 	allowOpenApiKey: true,

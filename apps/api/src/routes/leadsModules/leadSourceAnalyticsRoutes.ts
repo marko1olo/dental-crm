@@ -10,7 +10,6 @@ export async function registerLeadSourceAnalyticsRoutes(app: FastifyInstance): P
 		permission: { anyOf: ["patients.read", "schedule.read", "communications.read", "analytics.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId, tx }) => calculateLeadPipelineMetrics(tx, organizationId),
 	});

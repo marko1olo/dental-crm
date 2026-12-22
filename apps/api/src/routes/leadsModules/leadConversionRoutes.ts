@@ -15,7 +15,6 @@ const LEAD_CONVERSION_PERMISSION = {
 } as const;
 const LEAD_CONVERSION_AUTH = {
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 };
 
 const leadIdParamsSchema = z

@@ -22,7 +22,6 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: false,
-			allowAdminSecretBypass: true,
 		},
 		query: async ({ tx, principal, request, reply }) => {
 			const orgId = principal.organizationId;
@@ -73,7 +72,6 @@ export function registerGuaranteeLetterQueryRoutes(app: FastifyInstance) {
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: false,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: guaranteeLetterParamsSchema,
 		validationErrorCode: "ValidationError",

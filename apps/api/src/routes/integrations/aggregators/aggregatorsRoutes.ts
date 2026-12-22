@@ -59,7 +59,6 @@ import {
 
 const AGGREGATORS_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const orgSlugParamsSchema = z

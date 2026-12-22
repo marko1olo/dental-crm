@@ -276,8 +276,7 @@ export async function buildPatientImportPreview(
 
 export async function registerImportRoutes(app: FastifyInstance) {
 	const importAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
+		allowClinicTokenWithoutStaff: false,
 	} as const;
 
 	defineTenantQuery(app, {

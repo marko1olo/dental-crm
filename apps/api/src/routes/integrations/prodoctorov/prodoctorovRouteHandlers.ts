@@ -45,7 +45,6 @@ import {
 
 const PRODOCTOROV_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const clinicExternalIdParamsSchema = z.object({

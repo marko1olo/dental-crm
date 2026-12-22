@@ -70,7 +70,6 @@ export async function registerDmsRegistryRoutes(
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		querySchema: listDmsBillingRegistriesQuerySchema,
 		handler: async ({ tx, organizationId, query, reply }) => {
@@ -93,7 +92,6 @@ export async function registerDmsRegistryRoutes(
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: registryIdParamsSchema,
 		querySchema: registryDetailQuerySchema,

@@ -33,7 +33,6 @@ export async function registerIngestionRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.write", "settings.write", "patients.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		bodyLimit: 9 * 1024 * 1024,
 		handler: async ({ request, reply }) => {

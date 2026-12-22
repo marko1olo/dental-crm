@@ -42,11 +42,9 @@ const LEAD_WRITE_PERMISSION = {
 } as const;
 const LEAD_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 const LEAD_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 };
 
 export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise<void> {

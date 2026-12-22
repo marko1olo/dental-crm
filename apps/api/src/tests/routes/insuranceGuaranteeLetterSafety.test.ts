@@ -16,7 +16,8 @@ import { registerInsuranceRoutes } from "../../routes/insurance.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { organizations } from "../../db/schema.js";
+import { organizations, users } from "../../db/schema.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { fixtureUuid, purgeFixtureOrganizations, withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
@@ -36,6 +37,13 @@ describe("DMS Guarantee Letters — Postgres 22P02 & Date Safety", () => {
 				id: ORGANIZATION_ID,
 				name: `Клиника ДМС Тест-${Date.now()}`,
 			}).onConflictDoNothing();
+			await tx.insert(users).values({
+				id: STAFF_ID,
+				organizationId: ORGANIZATION_ID,
+				fullName: "Администратор ДМС Тест",
+				role: "admin",
+				isActive: true,
+			}).onConflictDoNothing();
 		});
 
 		app = createTenantTestApp();
@@ -43,14 +51,15 @@ describe("DMS Guarantee Letters — Postgres 22P02 & Date Safety", () => {
 		await app.register(registerInsuranceRoutes);
 		await app.ready();
 
-		staffToken = signToken(
-			{
-				organizationId: ORGANIZATION_ID,
-				userId: STAFF_ID,
+		const issued = await issueStaffSession({
+			organizationId: ORGANIZATION_ID,
+			user: {
+				id: STAFF_ID,
+				fullName: "Администратор ДМС Тест",
 				role: "admin",
 			},
-			authTokenSecret(),
-		);
+		});
+		staffToken = issued.staffToken;
 	});
 
 	after(async () => {

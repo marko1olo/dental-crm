@@ -28,7 +28,6 @@ import {
 
 const CLINICAL_PROTOCOL_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const CLINICAL_TEMPLATES_AUTH = {
