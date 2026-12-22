@@ -13,6 +13,7 @@ import { clinicMcpServers } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { AiPrivacySession, resolveClinicAiPrivacyPolicy } from "../privacy/aiPrivacyFirewall.js";
+import type { AgentRuntimeMode } from "../dentalTools/types.js";
 import {
 	doesAutoWiringRuleMatch,
 	resolveActiveCapabilitiesForTenant,
@@ -43,6 +44,7 @@ function toPlainRecordOrEmpty(val: unknown): Record<string, unknown> {
 
 function toConnectionSpec(
 	row: typeof clinicMcpServers.$inferSelect,
+	runtimeMode?: AgentRuntimeMode | undefined,
 ): McpServerConnectionSpec {
 	const transportType: McpTransportType =
 		row.transportType === "desktop_stdio" ||
@@ -65,6 +67,7 @@ function toConnectionSpec(
 			: [],
 		binarySha256: row.binarySha256,
 		isPrivateLanAllowed: row.isPrivateLanAllowed,
+		...(runtimeMode ? { runtimeMode } : {}),
 	};
 }
 
@@ -438,6 +441,7 @@ export async function importMcpConfigJson(input: {
 export async function syncAndDiscoverMcpServer(input: {
 	organizationId: string;
 	slug: string;
+	runtimeMode?: AgentRuntimeMode | undefined;
 }) {
 	const row = await withTenantReadCtx(input.organizationId, async (tx) => {
 		const [found] = await tx
@@ -456,7 +460,7 @@ export async function syncAndDiscoverMcpServer(input: {
 		return null;
 	}
 
-	const spec = toConnectionSpec(row);
+	const spec = toConnectionSpec(row, input.runtimeMode);
 	try {
 		const discovery = await discoverMcpServerCapabilities(spec);
 		const now = new Date();
@@ -513,6 +517,7 @@ export async function callMcpToolOnHub(input: {
 	toolName: string;
 	args: Record<string, unknown>;
 	sessionId?: string | undefined;
+	runtimeMode?: AgentRuntimeMode | undefined;
 }) {
 	const row = await withTenantReadCtx(input.organizationId, async (tx) => {
 		const [found] = await tx
@@ -549,7 +554,7 @@ export async function callMcpToolOnHub(input: {
 
 	// Network / Stdio MCP call runs strictly OUTSIDE any PG transaction!
 	const rawResult = await callMcpServerTool(
-		toConnectionSpec(row),
+		toConnectionSpec(row, input.runtimeMode),
 		input.toolName,
 		safeArgs,
 	);
@@ -580,6 +585,7 @@ export async function readMcpResourceOnHub(input: {
 	slug: string;
 	uri: string;
 	sessionId?: string | undefined;
+	runtimeMode?: AgentRuntimeMode | undefined;
 }) {
 	const row = await withTenantReadCtx(input.organizationId, async (tx) => {
 		const [found] = await tx
@@ -602,7 +608,7 @@ export async function readMcpResourceOnHub(input: {
 			`Активный MCP сервер '${input.slug}' не найден.`,
 		);
 	}
-	const rawRes = await readMcpServerResource(toConnectionSpec(row), input.uri);
+	const rawRes = await readMcpServerResource(toConnectionSpec(row, input.runtimeMode), input.uri);
 	markSessionUntrustedTainted(input.sessionId, `mcp_resource:${row.slug}`);
 	const pruned = pruneToolResultToBudget(rawRes, C1C4_SEMANTIC_PRUNER_MAX_TOKENS);
 	return {
@@ -620,6 +626,7 @@ export async function getMcpPromptOnHub(input: {
 	promptName: string;
 	args?: Record<string, string> | undefined;
 	sessionId?: string | undefined;
+	runtimeMode?: AgentRuntimeMode | undefined;
 }) {
 	const row = await withTenantReadCtx(input.organizationId, async (tx) => {
 		const [found] = await tx
@@ -643,7 +650,7 @@ export async function getMcpPromptOnHub(input: {
 		);
 	}
 	const rawPrompt = await getMcpServerPrompt(
-		toConnectionSpec(row),
+		toConnectionSpec(row, input.runtimeMode),
 		input.promptName,
 		input.args,
 	);

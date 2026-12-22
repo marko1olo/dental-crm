@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useVisitStore } from "../../../store/visitStore";
@@ -34,17 +35,55 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	const rawView = String(appStore.currentView ?? "shift");
 	const canonical = getCanonicalViewName(rawView);
 	const patientId = patientStore.selectedPatientId ?? appStore.activePatientId ?? appStore.dashboard?.activeVisit?.patientId ?? null;
+	const activeVisitId = appStore.dashboard?.activeVisit?.id ?? null;
+
+	const rawClinicMode = appStore.dashboard?.clinicSettings?.clinicMode;
+	const clinicMode = typeof rawClinicMode === "string" && rawClinicMode.trim().length > 0 ? rawClinicMode.trim() : undefined;
+	const isSoloDoctor = clinicMode === "solo_doctor";
+	const userRole = typeof appStore.selectedWorkspaceRole === "string" && appStore.selectedWorkspaceRole.trim().length > 0
+		? appStore.selectedWorkspaceRole.trim()
+		: undefined;
+
+	const rawTz = appStore.dashboard?.clinicSettings?.timezone;
+	const clinicTimezone =
+		typeof rawTz === "string" && isValidIanaTimeZone(rawTz)
+			? rawTz.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
+	const todayDateKey = getClinicTodayYmd(clinicTimezone);
 
 	let patientName: string | null = null;
+	let patientBirthDate: string | undefined = undefined;
 	let allergies: string[] | undefined = undefined;
 
 	if (patientId && appStore.dashboard?.patients) {
 		const found = appStore.dashboard.patients.find((p) => p.id === patientId);
 		if (found?.fullName) patientName = found.fullName;
+		if (typeof found?.birthDate === "string" && found.birthDate.trim().length > 0) {
+			patientBirthDate = found.birthDate.trim().slice(0, 10);
+		}
 		if (found?.allergies) {
 			allergies = Array.isArray(found.allergies)
-				? (found.allergies as string[])
+				? found.allergies.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
 				: [String(found.allergies)];
+		}
+	}
+
+	let todayScheduleSummary: string | undefined = undefined;
+	const appointments = appStore.dashboard?.appointments;
+	if (Array.isArray(appointments) && appointments.length > 0) {
+		const todayItems = appointments.filter((appt) => {
+			if (!appt || !appt.startAt) return false;
+			const parsedMs = new Date(appt.startAt).getTime();
+			if (Number.isNaN(parsedMs)) return false;
+			return formatInClinicTz(parsedMs, clinicTimezone, "YYYY-MM-DD") === todayDateKey;
+		});
+		if (todayItems.length > 0) {
+			const sample = todayItems.slice(0, 5).map((appt) => {
+				const hhmm = formatInClinicTz(appt.startAt, clinicTimezone, "HH:mm");
+				const pLabel = appt.patientName || (appt.patientId ? `#${appt.patientId.slice(0, 8)}` : "пациент");
+				return `${hhmm} ${pLabel} (${appt.status || "planned"})`;
+			});
+			todayScheduleSummary = `Сегодня (${todayDateKey}): ${todayItems.length} записей. Ближайшие: ${sample.join("; ")}`;
 		}
 	}
 
@@ -99,10 +138,25 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	}
 
 	return {
-		view: canonical.canonicalKey, viewLabel: canonical.labelRu, patientId,
-		patientName, allergies, activeTooth, activeDoctor,
+		view: canonical.canonicalKey,
+		viewLabel: canonical.labelRu,
+		patientId,
+		patientName,
+		...(patientBirthDate ? { patientBirthDate } : {}),
+		activeVisitId,
+		allergies,
+		activeTooth,
+		activeDoctor,
+		...(userRole ? { userRole } : {}),
+		...(clinicMode ? { clinicMode } : {}),
+		isSoloDoctor,
+		clinicTimezone,
+		todayDateKey,
+		...(todayScheduleSummary ? { todayScheduleSummary } : {}),
 		toothFormula: Object.keys(toothFormula).length > 0 ? toothFormula : undefined,
 		diagnosesByTooth: Object.keys(diagnosesByTooth).length > 0 ? diagnosesByTooth : undefined,
+		clinicalEmkContext: clinical043Context,
 		clinical043Context,
+		...(activeVisitId ? { additionalContext: { activeVisitId } } : {}),
 	};
 }

@@ -17,6 +17,8 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useCopilotStore } from "../../../../store/copilotStore";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { streamCopilotChat } from "../../client/copilotStreamClient";
+import { executeCopilotToolSideEffects } from "../../copilotUiActionExecutor";
+import { getCurrentCopilotUiContext } from "../../contextSync/contextStoreReader";
 
 const TOOTH_STATE_LABELS: Record<string, string> = {
   caries: "Кариес",
@@ -61,6 +63,7 @@ export async function requestAgentSseStream(
     let anestheticProposal: ChairsideAnestheticProposal | null = null;
     let safetyAlert: ChairsideSafetyAlert | null = null;
     let stepCounter = 0;
+    const executedToolSignatures = new Set<string>();
 
     const processEvent = (event: string, data: Record<string, unknown>) => {
       if (event === "thought" || event === "reasoning" || event === "thinking") {
@@ -93,9 +96,23 @@ export async function requestAgentSseStream(
       } else if (event === "tool_end" || event === "tool_call_finished") {
         const toolName = String(data.name || data.tool || "");
         const result = isPlainRecord(data.result) ? data.result : undefined;
+        const toolArgs = isPlainRecord(data.args) ? data.args : isPlainRecord(data.arguments) ? data.arguments : {};
         const lastThought = thoughts[thoughts.length - 1];
         if (lastThought && lastThought.status === "running") {
           lastThought.status = "done";
+        }
+        const sig = `${toolName}:${JSON.stringify(result ?? null).slice(0, 120)}`;
+        if (!executedToolSignatures.has(sig) && toolName) {
+          executedToolSignatures.add(sig);
+          const isOk = data.ok !== false && result?.success !== false;
+          if (isOk) {
+            executeCopilotToolSideEffects({
+              toolName,
+              args: toolArgs,
+              result,
+              ok: true,
+            });
+          }
         }
         if (toolName === "update_tooth_status" && result) {
           const resolvedTooth = Number(result.toothNumber ?? result.tooth ?? activeTooth ?? 0);
@@ -152,6 +169,7 @@ export async function requestAgentSseStream(
     };
 
     // Canonical SSOT Copilot Stream Client (Mandates: 8bf, 8e)
+    const liveUiContext = getCurrentCopilotUiContext();
     const streamResult = await streamCopilotChat({
       messages: [{ role: "user", content: promptText }],
       patientId,
@@ -161,6 +179,21 @@ export async function requestAgentSseStream(
       somaticHistory: params.somaticHistory,
       trustLevel: trustLevel || "balanced",
       maskPhiData: effectiveMaskPhi,
+      uiContext: {
+        view: liveUiContext.view,
+        viewLabel: liveUiContext.viewLabel,
+        ...(liveUiContext.userRole ? { userRole: liveUiContext.userRole } : {}),
+        ...(liveUiContext.clinicMode ? { clinicMode: liveUiContext.clinicMode } : {}),
+        ...(liveUiContext.isSoloDoctor !== undefined ? { isSoloDoctor: liveUiContext.isSoloDoctor } : {}),
+        ...(liveUiContext.clinicTimezone ? { clinicTimezone: liveUiContext.clinicTimezone } : {}),
+        ...(liveUiContext.todayDateKey ? { todayDateKey: liveUiContext.todayDateKey } : {}),
+        ...(liveUiContext.patientBirthDate ? { patientBirthDate: liveUiContext.patientBirthDate } : {}),
+        ...(liveUiContext.activeDoctor ? { activeDoctor: liveUiContext.activeDoctor } : {}),
+        ...(liveUiContext.toothFormula ? { toothFormula: liveUiContext.toothFormula } : {}),
+        ...(liveUiContext.diagnosesByTooth ? { diagnosesByTooth: liveUiContext.diagnosesByTooth } : {}),
+        ...(liveUiContext.clinicalEmkContext ? { clinicalEmkContext: liveUiContext.clinicalEmkContext } : {}),
+        ...(liveUiContext.todayScheduleSummary ? { todayScheduleSummary: liveUiContext.todayScheduleSummary } : {}),
+      },
       headers,
       onEvent: (event, data) => processEvent(event, data),
     });

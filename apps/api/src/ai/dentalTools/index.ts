@@ -14,13 +14,20 @@ import {
 import {
 	configureClinicSetupTool,
 	createAppointmentTool,
+	createClinicFollowUpTaskTool,
 	getAvailableSlotsTool,
+	getClinicOpsSnapshotTool,
+	getPatientBillingTool,
+	getScheduleOverviewTool,
 	createInvoiceDraftTool,
 	getPatientEmrTool,
 	importClinicDataFileTool,
+	navigateCrmUiTool,
+	patientSearchTool,
 	printDocumentTool,
 	searchServicesTool,
 	treatmentRecordTool,
+	updateAppointmentTool,
 	updateToothStatusTool,
 } from "./crmDatabaseTools.js";
 import { c1c4ToolsRegistry } from "../c1c4/c1c4Tools.js";
@@ -66,6 +73,7 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	manageTaskPlanTool,
 	// Клинический уровень (везде)
 	checkSomaticRisksTool,
+	patientSearchTool,
 	getPatientEmrTool,
 	searchServicesTool,
 	generateClinicalProtocolEntryTool,
@@ -73,12 +81,18 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	chairsideEmergencyTool,
 	translatePatientComplaintTool,
 	compareDentalMaterialsTool,
-	// CRM уровень (везде)
+	// CRM уровень и агентное управление интерфейсом (везде)
 	updateToothStatusTool,
 	treatmentRecordTool,
 	createAppointmentTool,
 	getAvailableSlotsTool,
+	getScheduleOverviewTool,
+	updateAppointmentTool,
 	createInvoiceDraftTool,
+	getPatientBillingTool,
+	getClinicOpsSnapshotTool,
+	createClinicFollowUpTaskTool,
+	navigateCrmUiTool,
 	printDocumentTool,
 	configureClinicSetupTool,
 	importClinicDataFileTool,
@@ -119,15 +133,35 @@ const SIMPLE_GREETING_PATTERN =
 
 const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 	schedule: [
+		"patient_search",
+		"get_schedule_overview",
 		"get_available_slots",
 		"create_appointment",
+		"update_appointment_status_or_reschedule",
 		"get_patient_emr_and_odontogram",
+		"navigate_crm_ui",
 	],
 	billing: [
+		"patient_search",
 		"search_clinic_services_and_prices",
 		"create_invoice_draft",
+		"get_patient_billing_and_debts",
 		"get_patient_emr_and_odontogram",
 		"print_document",
+		"navigate_crm_ui",
+	],
+	operations: [
+		"patient_search",
+		"get_clinic_operations_snapshot",
+		"create_clinic_follow_up_task",
+		"get_schedule_overview",
+		"navigate_crm_ui",
+	],
+	navigation: [
+		"patient_search",
+		"navigate_crm_ui",
+		"get_patient_emr_and_odontogram",
+		"get_schedule_overview",
 	],
 	pharma: [
 		"check_somatic_risks_and_contraindications",
@@ -135,15 +169,18 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 		"get_patient_emr_and_odontogram",
 	],
 	clinical: [
+		"patient_search",
 		"get_patient_emr_and_odontogram",
 		"update_tooth_status",
 		"record_treatment",
 		"generate_clinical_protocol_entry",
 		"search_clinic_services_and_prices",
+		"get_patient_billing_and_debts",
 		"print_document",
 		"translate_patient_complaint",
 		"compare_dental_materials",
 		"multidisciplinary_concilium",
+		"navigate_crm_ui",
 	],
 	setup: [
 		"configure_clinic_setup",
@@ -238,11 +275,17 @@ export function selectRelevantDentalTools(
 	const combinedText = userTexts.join(" ").toLowerCase();
 	const matchedDomains = new Set<string>();
 
-	if (/распис|запис|слот|окн|при[её]м|перенес|время|календар|визит/i.test(combinedText)) {
+	if (/распис|запис|слот|окн|при[её]м|перенес|время|календар|визит|отмен|неявк/i.test(combinedText)) {
 		matchedDomains.add("schedule");
 	}
-	if (/сч[её]т|смет|оплат|касс|прайс|прейскурант|стоимост|цен[аеуы]|рубл|копе|скидк|услуг/i.test(combinedText)) {
+	if (/сч[её]т|смет|оплат|касс|долг|баланс|прайс|прейскурант|стоимост|цен[аеуы]|рубл|копе|скидк|услуг/i.test(combinedText)) {
 		matchedDomains.add("billing");
+	}
+	if (/склад|остатк|лаборатор|зтл|наряд|коронк|задач|напомн|обзвон|алерт|сводк/i.test(combinedText)) {
+		matchedDomains.add("operations");
+	}
+	if (/открой|перейди|покажи|переключ|найди пациент|карточк|карт[уаы]\s/i.test(combinedText)) {
+		matchedDomains.add("navigation");
 	}
 	if (/анестез|артикаин|убистез|ультракаин|лидокаин|мепивакаин|дозиров|вес|аллерг|сомат|противопоказ|гипертон|давлен|диабет|бисфосфонат|антикоагулянт|экстрен|анафилак|обморок/i.test(combinedText)) {
 		matchedDomains.add("pharma");
@@ -354,6 +397,26 @@ export function normalizeToolName(toolName: string): string {
 		case "createAppointmentSlot":
 		case "crmScheduleTools.createAppointment":
 			return "create_appointment";
+		case "getSchedule":
+		case "get_schedule":
+		case "list_appointments":
+			return "get_schedule_overview";
+		case "reschedule_appointment":
+		case "update_appointment":
+		case "cancel_appointment":
+			return "update_appointment_status_or_reschedule";
+		case "search_patients":
+		case "find_patient":
+		case "patientSearch":
+			return "patient_search";
+		case "get_patient_debts":
+		case "get_patient_balance":
+		case "get_patient_invoices":
+			return "get_patient_billing_and_debts";
+		case "open_screen":
+		case "open_patient_card":
+		case "navigate_ui":
+			return "navigate_crm_ui";
 		case "getAvailableSlots":
 		case "get_available_slots":
 		case "crmScheduleTools.getAvailableSlots":
@@ -457,7 +520,9 @@ export const DESTRUCTIVE_TOOL_NAMES: readonly string[] = Object.freeze([
 	"update_tooth_status",
 	"record_treatment",
 	"create_appointment",
+	"update_appointment_status_or_reschedule",
 	"create_invoice_draft",
+	"create_clinic_follow_up_task",
 	"print_document",
 	"configure_clinic_setup",
 	"import_clinic_data_file",

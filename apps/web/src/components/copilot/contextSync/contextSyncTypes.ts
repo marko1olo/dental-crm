@@ -18,12 +18,28 @@ export interface CopilotUiContext {
 	patientId: string | null;
 	/** Active Patient Full Name if available */
 	patientName: string | null;
+	/** Active Patient Birth Date (YYYY-MM-DD) if available */
+	patientBirthDate?: string | undefined;
+	/** Active Visit UUID if open */
+	activeVisitId?: string | null | undefined;
 	/** Patient allergies if known */
 	allergies?: string[] | undefined;
 	/** Currently selected tooth FDI number (e.g. 36, 16, 21) */
 	activeTooth: number | string | null;
 	/** Active Doctor Full Name (e.g. "Dr. Иванов") */
 	activeDoctor: string | null;
+	/** Active workspace staff role */
+	userRole?: string | undefined;
+	/** Clinic operating mode (solo_doctor | one_chair | small_clinic | network_clinic) */
+	clinicMode?: string | undefined;
+	/** True when clinic operates as solo doctor */
+	isSoloDoctor?: boolean | undefined;
+	/** IANA clinic timezone (e.g. Europe/Samara, Europe/Moscow) */
+	clinicTimezone?: string | undefined;
+	/** Current clinic calendar date key (YYYY-MM-DD) */
+	todayDateKey?: string | undefined;
+	/** Compact summary of today's appointments in clinic timezone */
+	todayScheduleSummary?: string | undefined;
 	/** Active tooth statuses/pathologies map (e.g. { "36": "treatment", "16": "planned" }) */
 	toothFormula?: Record<string, string> | undefined;
 	/** Active diagnoses by tooth code (e.g. { "36": "K02.1 Кариес дентина (глубокий)" }) */

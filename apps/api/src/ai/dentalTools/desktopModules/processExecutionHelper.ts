@@ -67,12 +67,21 @@ export function executeCommandWithTimeout(
 			aiLogger.warn("ProcessExecutionHelper", "Failed to spawn workstation command", err, { workingDir });
 			return resolve({ success: false, error: `Сбой spawn: ${message}` });
 		}
+		const MAX_OUTPUT_BYTES = 512 * 1024;
 		let stdoutBuf = "";
 		let stderrBuf = "";
 		let isCompleted = false;
 
-		child.stdout?.on("data", (d) => { stdoutBuf += d.toString("utf8"); });
-		child.stderr?.on("data", (d) => { stderrBuf += d.toString("utf8"); });
+		child.stdout?.on("data", (d) => {
+			if (stdoutBuf.length < MAX_OUTPUT_BYTES) {
+				stdoutBuf += d.toString("utf8").slice(0, MAX_OUTPUT_BYTES - stdoutBuf.length);
+			}
+		});
+		child.stderr?.on("data", (d) => {
+			if (stderrBuf.length < MAX_OUTPUT_BYTES) {
+				stderrBuf += d.toString("utf8").slice(0, MAX_OUTPUT_BYTES - stderrBuf.length);
+			}
+		});
 
 		const timer = setTimeout(() => {
 			if (!isCompleted) {
@@ -89,6 +98,7 @@ export function executeCommandWithTimeout(
 				});
 			}
 		}, waitMs);
+		timer.unref?.();
 
 		child.on("close", (exitCode) => {
 			isCompleted = true;

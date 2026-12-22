@@ -97,6 +97,7 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		timer.unref?.();
 		let response: Response;
 		try {
 			const sealedRes = await executeSealedGatewayRequest({

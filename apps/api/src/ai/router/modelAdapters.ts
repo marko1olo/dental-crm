@@ -118,6 +118,7 @@ export async function validateGeminiApiKeyLive(
 	try {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), 8000);
+		timeout.unref?.();
 
 		// Lightweight probe using chat completions endpoint with 1 token
 		const response = await fetchFn(`${baseUrl}/chat/completions`, {
@@ -583,6 +584,7 @@ export async function validateUniversalApiKeyLive(
 		try {
 			const controller = new AbortController();
 			const timeout = setTimeout(() => controller.abort(), 8000);
+		timeout.unref?.();
 
 			const response = await fetchFn(`${anthropicBaseUrl}/messages`, {
 				method: "POST",
@@ -655,6 +657,7 @@ export async function validateUniversalApiKeyLive(
 	try {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), 8000);
+		timeout.unref?.();
 
 		const response = await fetchFn(`${baseUrl}/chat/completions`, {
 			method: "POST",

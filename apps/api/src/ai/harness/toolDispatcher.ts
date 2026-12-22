@@ -68,6 +68,8 @@ export const HARD_LOCK_TOOLS: ReadonlySet<string> = new Set([
 	"print_document",
 	"record_treatment",
 	"create_appointment",
+	"update_appointment_status_or_reschedule",
+	"create_clinic_follow_up_task",
 	"apply_clinic_settings_batch",
 	"rollback_clinic_settings_batch",
 	"manage_pricelist_ui_and_templates_tool",

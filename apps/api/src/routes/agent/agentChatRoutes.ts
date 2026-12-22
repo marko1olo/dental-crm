@@ -24,7 +24,9 @@ import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
-import { patients } from "../../db/schema/patients.js";
+import { clinics, organizations } from "../../db/schema/auth.js";
+import { patientDrugAllergies, patients } from "../../db/schema/patients.js";
+import { getClinicTodayYmd, isValidIanaTimeZone, DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
 import { getDoctorStylePromptHintForHarness } from "../../ai/memory/doctorClinicalStyleService.js";
@@ -76,6 +78,34 @@ const granularPermissionsSchema = z
 	})
 	.strict();
 
+const uiContextSchema = z
+	.object({
+		view: z.string().max(80).optional(),
+		viewLabel: z.string().max(120).optional(),
+		userRole: z.string().max(64).optional(),
+		clinicMode: z.string().max(64).optional(),
+		isSoloDoctor: z.boolean().optional(),
+		clinicTimezone: z.string().max(64).optional(),
+		todayDateKey: z.string().max(16).optional(),
+		patientBirthDate: z.string().max(16).optional(),
+		activeDoctor: z.string().max(160).optional(),
+		todayScheduleSummary: z.string().max(600).optional(),
+		toothFormula: z.record(z.string(), z.string().max(120)).optional(),
+		diagnosesByTooth: z.record(z.string(), z.string().max(240)).optional(),
+		clinicalEmkContext: z
+			.object({
+				complaints: z.string().max(1000).optional(),
+				anamnesis: z.string().max(1000).optional(),
+				objectiveStatus: z.string().max(1000).optional(),
+				diagnosis: z.string().max(500).optional(),
+				treatmentPlan: z.string().max(1500).optional(),
+				recommendations: z.string().max(1000).optional(),
+			})
+			.strict()
+			.optional(),
+	})
+	.strict();
+
 export const agentChatBodySchema = z
 	.object({
 		messages: z.array(chatMessageSchema).min(1, "Массив сообщений не может быть пустым").max(200, "Слишком длинная история сообщений"),
@@ -111,6 +141,7 @@ export const agentChatBodySchema = z
 		contextLimitTokens: z.number().int().positive().optional(),
 		showTypingAnimation: z.boolean().optional(),
 		localDropzonePath: z.string().max(500).optional(),
+		uiContext: uiContextSchema.optional(),
 	})
 	.strict();
 
@@ -281,6 +312,10 @@ async function loadAgentChatContextFromDb(params: {
 	defaultByokApiKey: string | undefined;
 	legacyByokToMigrate: string | undefined;
 	patientFullName: string | undefined;
+	patientBirthDate: string | undefined;
+	patientDbAllergies: string[] | undefined;
+	clinicMode: string | undefined;
+	clinicTimezone: string | undefined;
 	defaultByokModel: string | undefined;
 	defaultByokBaseUrl: string | undefined;
 	defaultTemperature: number | undefined;
@@ -305,6 +340,10 @@ async function loadAgentChatContextFromDb(params: {
 		defaultByokApiKey: string | undefined;
 		legacyByokToMigrate: string | undefined;
 		patientFullName: string | undefined;
+		patientBirthDate: string | undefined;
+		patientDbAllergies: string[] | undefined;
+		clinicMode: string | undefined;
+		clinicTimezone: string | undefined;
 		defaultByokModel: string | undefined;
 		defaultByokBaseUrl: string | undefined;
 		defaultTemperature: number | undefined;
@@ -328,6 +367,10 @@ async function loadAgentChatContextFromDb(params: {
 		defaultByokApiKey: undefined,
 		legacyByokToMigrate: undefined,
 		patientFullName: undefined,
+		patientBirthDate: undefined,
+		patientDbAllergies: undefined,
+		clinicMode: undefined,
+		clinicTimezone: undefined,
 		defaultByokModel: undefined,
 		defaultByokBaseUrl: undefined,
 		defaultTemperature: undefined,
@@ -450,9 +493,30 @@ async function loadAgentChatContextFromDb(params: {
 				);
 			}
 
+			const [orgRow] = await tx
+				.select({ clinicMode: organizations.clinicMode })
+				.from(organizations)
+				.where(eq(organizations.id, params.organizationId))
+				.limit(1);
+			if (orgRow?.clinicMode) {
+				result.clinicMode = orgRow.clinicMode;
+			}
+
+			const [clinicRow] = await tx
+				.select({ timezone: clinics.timezone })
+				.from(clinics)
+				.where(eq(clinics.organizationId, params.organizationId))
+				.limit(1);
+			if (clinicRow?.timezone && isValidIanaTimeZone(clinicRow.timezone)) {
+				result.clinicTimezone = clinicRow.timezone.trim();
+			}
+
 			if (params.patientId && UUID_REGEX.test(params.patientId)) {
 				const [patientRow] = await tx
-					.select({ fullName: patients.fullName })
+					.select({
+						fullName: patients.fullName,
+						birthDate: patients.birthDate,
+					})
 					.from(patients)
 					.where(
 						and(
@@ -463,6 +527,30 @@ async function loadAgentChatContextFromDb(params: {
 					.limit(1);
 				if (patientRow?.fullName && patientRow.fullName.trim().length > 0) {
 					result.patientFullName = patientRow.fullName.trim();
+				}
+				if (patientRow?.birthDate) {
+					result.patientBirthDate = String(patientRow.birthDate).slice(0, 10);
+				}
+
+				const allergyRows = await tx
+					.select({
+						allergenGroup: patientDrugAllergies.allergenGroup,
+						drugInnLatin: patientDrugAllergies.drugInnLatin,
+						reactionSeverity: patientDrugAllergies.reactionSeverity,
+					})
+					.from(patientDrugAllergies)
+					.where(
+						and(
+							eq(patientDrugAllergies.organizationId, params.organizationId),
+							eq(patientDrugAllergies.patientId, params.patientId),
+						),
+					)
+					.limit(20);
+				if (allergyRows.length > 0) {
+					result.patientDbAllergies = allergyRows.map((a) => {
+						const label = a.drugInnLatin ? `${a.allergenGroup} (${a.drugInnLatin})` : a.allergenGroup;
+						return a.reactionSeverity ? `${label} [${a.reactionSeverity}]` : label;
+					});
 				}
 			}
 
@@ -594,6 +682,35 @@ export async function registerAgentChatRoutes(
 			const knownPiiNames = hydratedContext.patientFullName
 				? [hydratedContext.patientFullName]
 				: undefined;
+			const mergedAllergiesSet = new Set<string>();
+			for (const item of body.patientAllergies ?? body.allergies ?? []) {
+				const trimmed = item.trim();
+				if (trimmed) mergedAllergiesSet.add(trimmed);
+			}
+			for (const item of hydratedContext.patientDbAllergies ?? []) {
+				const trimmed = item.trim();
+				if (trimmed) mergedAllergiesSet.add(trimmed);
+			}
+			const mergedPatientAllergies = mergedAllergiesSet.size > 0 ? Array.from(mergedAllergiesSet) : undefined;
+			const effectiveClinicMode = hydratedContext.clinicMode ?? body.uiContext?.clinicMode;
+			const effectiveClinicTimezone =
+				hydratedContext.clinicTimezone ??
+				(body.uiContext?.clinicTimezone && isValidIanaTimeZone(body.uiContext.clinicTimezone)
+					? body.uiContext.clinicTimezone.trim()
+					: DEFAULT_CLINIC_TIMEZONE);
+			const effectiveTodayDateKey =
+				body.uiContext?.todayDateKey ?? getClinicTodayYmd(effectiveClinicTimezone);
+			const mergedUiContext =
+				body.uiContext || hydratedContext.patientBirthDate || effectiveClinicMode
+					? {
+							...(body.uiContext ?? {}),
+							clinicTimezone: effectiveClinicTimezone,
+							todayDateKey: effectiveTodayDateKey,
+							...(effectiveClinicMode ? { clinicMode: effectiveClinicMode, isSoloDoctor: effectiveClinicMode === "solo_doctor" } : {}),
+							...(principal.role ? { userRole: principal.role } : {}),
+							...(hydratedContext.patientBirthDate ? { patientBirthDate: hydratedContext.patientBirthDate } : {}),
+					  }
+					: undefined;
 			const runtimeMode = resolveRuntimeMode(request, body.runtimeMode ?? hydratedContext.defaultRuntimeMode);
 			const effectiveLocalDropzonePath = body.localDropzonePath ?? hydratedContext.defaultLocalDropzonePath;
 
@@ -670,10 +787,15 @@ export async function registerAgentChatRoutes(
 						messages: hydratedContext.mergedMessages,
 						context: {
 							organizationId,
+							userId: doctorId,
 							doctorId,
+							userRole: principal.role,
+							clinicMode: effectiveClinicMode,
+							clinicTimezone: effectiveClinicTimezone,
+							uiContext: mergedUiContext,
 							patientId: body.patientId,
 							activeVisitId: body.activeVisitId,
-							patientAllergies: body.patientAllergies || body.allergies,
+							patientAllergies: mergedPatientAllergies,
 							somaticHistory: body.somaticHistory,
 							runtimeMode,
 							localDropzonePath: effectiveLocalDropzonePath,
@@ -799,10 +921,15 @@ export async function registerAgentChatRoutes(
 					messages: hydratedContext.mergedMessages,
 					context: {
 						organizationId,
+						userId: doctorId,
 						doctorId,
+						userRole: principal.role,
+						clinicMode: effectiveClinicMode,
+						clinicTimezone: effectiveClinicTimezone,
+						uiContext: mergedUiContext,
 						patientId: body.patientId,
 						activeVisitId: body.activeVisitId,
-						patientAllergies: body.patientAllergies || body.allergies,
+						patientAllergies: mergedPatientAllergies,
 						somaticHistory: body.somaticHistory,
 						runtimeMode,
 						localDropzonePath: effectiveLocalDropzonePath,

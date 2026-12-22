@@ -6,12 +6,22 @@
 import type { AnyDentalToolEntry } from "../types.js";
 import { configureClinicSetupTool } from "./configureClinicSetupTool.js";
 import { createAppointmentTool } from "./createAppointmentTool.js";
+import { navigateCrmUiTool } from "./crmUiNavigationTool.js";
 import { getAvailableSlotsTool } from "./getAvailableSlotsTool.js";
 import { createInvoiceDraftTool } from "./createInvoiceDraftTool.js";
 import { importClinicDataFileTool } from "./importClinicDataFileTool.js";
+import {
+	createClinicFollowUpTaskTool,
+	getClinicOpsSnapshotTool,
+	getPatientBillingTool,
+} from "./patientBillingAndClinicOpsTools.js";
 import { patientEmkTool, getPatientEmrTool } from "./patientEmkTool.js";
 import { patientSearchTool } from "./patientSearchTool.js";
 import { printDocumentTool } from "./printDocumentTool.js";
+import {
+	getScheduleOverviewTool,
+	updateAppointmentTool,
+} from "./scheduleOverviewAndManageTools.js";
 import { searchServicesTool } from "./servicePriceListTool.js";
 import { treatmentRecordTool } from "./treatmentRecordTool.js";
 import { updateToothStatusTool } from "./updateToothStatusTool.js";
@@ -21,12 +31,18 @@ import { updateToothStatusTool } from "./updateToothStatusTool.js";
  */
 export const databaseToolsRegistry: readonly AnyDentalToolEntry[] = [
 	getPatientEmrTool,
+	patientSearchTool,
 	searchServicesTool,
 	updateToothStatusTool,
 	createAppointmentTool,
 	getAvailableSlotsTool,
+	getScheduleOverviewTool,
+	updateAppointmentTool,
 	createInvoiceDraftTool,
-	patientSearchTool,
+	getPatientBillingTool,
+	getClinicOpsSnapshotTool,
+	createClinicFollowUpTaskTool,
+	navigateCrmUiTool,
 	treatmentRecordTool,
 	printDocumentTool,
 	configureClinicSetupTool,
@@ -56,7 +72,13 @@ export {
 	updateToothStatusTool,
 	createAppointmentTool,
 	getAvailableSlotsTool,
+	getScheduleOverviewTool,
+	updateAppointmentTool,
 	createInvoiceDraftTool,
+	getPatientBillingTool,
+	getClinicOpsSnapshotTool,
+	createClinicFollowUpTaskTool,
+	navigateCrmUiTool,
 	patientSearchTool,
 	treatmentRecordTool,
 	printDocumentTool,

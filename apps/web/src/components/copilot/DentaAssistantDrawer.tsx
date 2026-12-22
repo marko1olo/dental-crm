@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import "./styles/copilotStudio.css";
-import type { AiUndoLedgerItemSummary } from "@dental/shared";
+import type { AiUndoLedgerItemSummary } from "@dental/shared/ai";
 import { useShallow } from "zustand/react/shallow";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { showToast } from "../GlobalToast";
@@ -407,6 +407,21 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         speedMode,
         patientAllergies: ctxSnapshot.allergies,
         somaticHistory: ctxSnapshot.somaticHistory,
+        uiContext: {
+          view: ctxSnapshot.activeView,
+          viewLabel: ctxSnapshot.activeViewLabel,
+          ...(ctxSnapshot.userRole ? { userRole: ctxSnapshot.userRole } : {}),
+          ...(ctxSnapshot.clinicMode ? { clinicMode: ctxSnapshot.clinicMode } : {}),
+          ...(ctxSnapshot.isSoloDoctor !== undefined ? { isSoloDoctor: ctxSnapshot.isSoloDoctor } : {}),
+          ...(ctxSnapshot.clinicTimezone ? { clinicTimezone: ctxSnapshot.clinicTimezone } : {}),
+          ...(ctxSnapshot.todayDateKey ? { todayDateKey: ctxSnapshot.todayDateKey } : {}),
+          ...(ctxSnapshot.patientBirthDate ? { patientBirthDate: ctxSnapshot.patientBirthDate } : {}),
+          ...(ctxSnapshot.activeDoctor ? { activeDoctor: ctxSnapshot.activeDoctor } : {}),
+          ...(ctxSnapshot.todayScheduleSummary ? { todayScheduleSummary: ctxSnapshot.todayScheduleSummary } : {}),
+          ...(ctxSnapshot.toothFormula ? { toothFormula: ctxSnapshot.toothFormula } : {}),
+          ...(ctxSnapshot.diagnosesByTooth ? { diagnosesByTooth: ctxSnapshot.diagnosesByTooth } : {}),
+          ...(ctxSnapshot.clinicalEmkContext ? { clinicalEmkContext: ctxSnapshot.clinicalEmkContext } : {}),
+        },
         modelRoutingMode: settings.modelRoutingMode,
         byokProvider: settings.byokProvider,
         byokApiKey: settings.byokApiKey,
@@ -534,8 +549,8 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         aria-modal="true"
         className={[
           "copilot-studio-panel relative z-10 flex flex-col w-full md:w-[580px] lg:w-[620px]",
-          "h-[88vh] md:h-full bg-[var(--paper)] text-[var(--ink)] border-t md:border-t-0",
-          "md:border-l border-[var(--line)] rounded-t-[24px] md:rounded-t-0 shadow-2xl overflow-x-clip max-w-[100vw]",
+          "max-md:h-auto max-md:max-h-[90dvh] max-md:rounded-t-[24px] max-md:border-t md:h-dvh md:max-h-dvh md:inset-y-0 md:right-0 md:rounded-none md:border-l bg-[var(--paper)] text-[var(--ink)]",
+          "border-[var(--line)] shadow-2xl overflow-x-clip max-w-[100vw]",
         ].join(" ")}
         aria-label="Кабинет клинического ассистента ДЕНТА"
         data-testid="copilot-workspace-panel"

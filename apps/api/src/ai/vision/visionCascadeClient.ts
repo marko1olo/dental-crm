@@ -143,6 +143,7 @@ export async function callVisionModel(
 	if (resolvedRoute.usedSealedRelay) {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		timer.unref?.();
 		try {
 			const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(targetEndpointUrl);
 			const sealedRes = await executeSealedGatewayRequest({

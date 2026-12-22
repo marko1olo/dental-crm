@@ -312,7 +312,14 @@ ${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
    - 'configure_clinic_setup': экспресс-настройка клиники под ключ (кабинеты, врачи, смены, прейскурант, касса).
    - 'import_clinic_data_file': пакетный импорт прейскуранта или картотеки пациентов из файлов CSV/JSON.
    - 'search_workstation_files': глубокий поиск снимков, баз и документов на дисках ПК.
-   - 'get_patient_emr_and_odontogram': запрос электронной медицинской карты и зубной формулы.
+   - 'patient_search': поиск пациентов по ФИО, телефону или email.
+   - 'get_patient_emr_and_odontogram': запрос электронной медицинской карты, зубной формулы, активных планов, открытых счетов и недавних снимков.
+   - 'get_schedule_overview': обзор расписания на выбранную дату (в часовом поясе клиники).
+   - 'update_appointment_status_or_reschedule': перенос времени или изменение статуса записи (требует подтверждения).
+   - 'get_patient_billing_and_debts': баланс, открытые счета и история оплат пациента (в копейках).
+   - 'get_clinic_operations_snapshot': оперативная сводка склада (остатки ниже минимума), нарядов лаборатории, задач связи и клинических оповещений.
+   - 'create_clinic_follow_up_task': создание задачи связи / напоминания пациенту (требует подтверждения).
+   - 'navigate_crm_ui': мгновенный переход на нужный экран CRM (пациент, одонтограмма, расписание, касса, снимки, склад, лаборатория, настройки) без перезагрузки.
    - 'check_somatic_risks' (check_somatic_risks_and_contraindications): проверка противопоказаний (гипертония, бисфосфонаты, антикоагулянты, аллергии).
    - 'search_clinic_services_and_prices': поиск услуг и цен в прейскуранте клиники.
    - 'update_tooth_status': внесение диагноза или состояния зуба в одонтограмму (FDI 11-48, 51-85).
@@ -360,6 +367,60 @@ ${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
 			? `\n\n=== ЯЗЫКОВОЙ КОНТЕКСТ СЕАНСА (4-LOCALE CONTEXT) ===\n${localeLines.join("\n")}`
 			: "";
 
+	const uiLines: string[] = [];
+	const uiCtx = context?.uiContext;
+	if (uiCtx?.viewLabel || uiCtx?.view) {
+		uiLines.push(`Активный экран: ${uiCtx.viewLabel || uiCtx.view}${uiCtx.view ? ` (${uiCtx.view})` : ""}.`);
+	}
+	const effectiveTz = context?.clinicTimezone ?? uiCtx?.clinicTimezone;
+	if (effectiveTz || uiCtx?.todayDateKey) {
+		uiLines.push(`Часовой пояс / дата клиники: ${effectiveTz || "Europe/Moscow"}${uiCtx?.todayDateKey ? `, сегодня ${uiCtx.todayDateKey}` : ""}.`);
+	}
+	const effectiveRole = context?.userRole ?? uiCtx?.userRole;
+	const effectiveClinicMode = context?.clinicMode ?? uiCtx?.clinicMode;
+	if (effectiveRole || effectiveClinicMode) {
+		const modeLabel =
+			effectiveClinicMode === "solo_doctor" || uiCtx?.isSoloDoctor
+				? "соло-врач (без координаторов и обязательного ассистента)"
+				: (effectiveClinicMode || "стандарт");
+		uiLines.push(`Роль сотрудника: ${effectiveRole || "doctor"} | Режим клиники: ${modeLabel}.`);
+	}
+	if (uiCtx?.patientBirthDate) {
+		uiLines.push(`Дата рождения пациента: ${uiCtx.patientBirthDate}.`);
+	}
+	if (uiCtx?.activeDoctor) {
+		uiLines.push(`Активный врач: ${uiCtx.activeDoctor}.`);
+	}
+	if (uiCtx?.toothFormula && Object.keys(uiCtx.toothFormula).length > 0) {
+		const formulaSlice = Object.entries(uiCtx.toothFormula)
+			.slice(0, 16)
+			.map(([tooth, st]) => `${tooth}:${st}`)
+			.join(", ");
+		uiLines.push(`Активная зубная формула (с экрана): ${formulaSlice}.`);
+	}
+	if (uiCtx?.diagnosesByTooth && Object.keys(uiCtx.diagnosesByTooth).length > 0) {
+		const diagSlice = Object.entries(uiCtx.diagnosesByTooth)
+			.slice(0, 12)
+			.map(([tooth, diag]) => `${tooth}=${diag}`)
+			.join("; ");
+		uiLines.push(`Диагнозы на экране: ${diagSlice}.`);
+	}
+	if (uiCtx?.clinicalEmkContext) {
+		const emk = uiCtx.clinicalEmkContext;
+		const emkParts = [
+			emk.complaints ? `Жалобы: ${emk.complaints.slice(0, 220)}` : "",
+			emk.diagnosis ? `Диагноз: ${emk.diagnosis.slice(0, 160)}` : "",
+			emk.treatmentPlan ? `План: ${emk.treatmentPlan.slice(0, 220)}` : "",
+		].filter(Boolean);
+		if (emkParts.length > 0) {
+			uiLines.push(`Открытый черновик дневника: ${emkParts.join(" | ")}.`);
+		}
+	}
+	if (uiCtx?.todayScheduleSummary) {
+		uiLines.push(uiCtx.todayScheduleSummary);
+	}
+	const screenContextSection = uiLines.length > 0 ? `\n${uiLines.join("\n")}` : "";
+
 	const dynamicContext = `=== СПЕЦИАЛИЗАЦИЯ И МАНДАТ ===
 ${roleDirective}
 ${trustLevelDirective}
@@ -367,7 +428,7 @@ ${trustLevelDirective}
 ${runtimeSpecificDirective}${interactionModeDirective}
 
 === КЛИНИЧЕСКИЙ КОНТЕКСТ ТЕКУЩЕГО СЕАНСА ===
-${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${toothNotationDirective}${localeDirective}${procedureProtocolSection}${planSection}${doctorProfileSection}${zone1Suffix}`;
+${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${screenContextSection}${toothNotationDirective}${localeDirective}${procedureProtocolSection}${planSection}${doctorProfileSection}${zone1Suffix}`;
 
 	return {
 		staticPrefix,

@@ -419,6 +419,7 @@ export class AgentRouterClient {
 
 			const controller = new AbortController();
 			const timer = setTimeout(() => controller.abort(), timeoutMs);
+			timer.unref?.();
 
 			let linkedSignal: AbortSignal = controller.signal;
 			if (params.signal) {
@@ -869,6 +870,7 @@ export class AgentRouterClient {
 
 			const controller = new AbortController();
 			const timer = setTimeout(() => controller.abort(), timeoutMs);
+			timer.unref?.();
 
 			let linkedSignal: AbortSignal = controller.signal;
 			if (params.signal) {

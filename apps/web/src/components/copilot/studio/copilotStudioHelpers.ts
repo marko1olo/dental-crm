@@ -52,10 +52,28 @@ export interface CopilotChatMessage {
 export interface StudioContextSnapshot {
   patientId: string | null;
   patientName: string | null;
+  patientBirthDate?: string | undefined;
   activeVisitId: string | null;
   activeTooth: number | null;
   activeDoctor: string | null;
+  activeView: string;
   activeViewLabel: string;
+  userRole?: string | undefined;
+  clinicMode?: string | undefined;
+  isSoloDoctor?: boolean | undefined;
+  clinicTimezone?: string | undefined;
+  todayDateKey?: string | undefined;
+  todayScheduleSummary?: string | undefined;
+  toothFormula?: Record<string, string> | undefined;
+  diagnosesByTooth?: Record<string, string> | undefined;
+  clinicalEmkContext?: {
+    complaints?: string | undefined;
+    anamnesis?: string | undefined;
+    objectiveStatus?: string | undefined;
+    diagnosis?: string | undefined;
+    treatmentPlan?: string | undefined;
+    recommendations?: string | undefined;
+  } | undefined;
   allergies: string[] | undefined;
   somaticHistory: string | undefined;
   clinicalContextNote: string | undefined;
@@ -266,6 +284,7 @@ export function resolveStudioContextSnapshot(params: {
   }
   const activeVisit =
     params.activeVisitId ??
+    uiCtx.activeVisitId ??
     (typeof uiCtx.additionalContext?.activeVisitId === "string"
       ? uiCtx.additionalContext.activeVisitId
       : null);
@@ -273,10 +292,21 @@ export function resolveStudioContextSnapshot(params: {
   return {
     patientId: resolvedPatientId,
     patientName: resolvedPatientName,
+    ...(uiCtx.patientBirthDate ? { patientBirthDate: uiCtx.patientBirthDate } : {}),
     activeVisitId: activeVisit,
     activeTooth: parsedTooth,
     activeDoctor: uiCtx.activeDoctor,
+    activeView: uiCtx.view,
     activeViewLabel: uiCtx.viewLabel,
+    ...(uiCtx.userRole ? { userRole: uiCtx.userRole } : {}),
+    ...(uiCtx.clinicMode ? { clinicMode: uiCtx.clinicMode } : {}),
+    ...(uiCtx.isSoloDoctor !== undefined ? { isSoloDoctor: uiCtx.isSoloDoctor } : {}),
+    ...(uiCtx.clinicTimezone ? { clinicTimezone: uiCtx.clinicTimezone } : {}),
+    ...(uiCtx.todayDateKey ? { todayDateKey: uiCtx.todayDateKey } : {}),
+    ...(uiCtx.todayScheduleSummary ? { todayScheduleSummary: uiCtx.todayScheduleSummary } : {}),
+    ...(uiCtx.toothFormula ? { toothFormula: uiCtx.toothFormula } : {}),
+    ...(uiCtx.diagnosesByTooth ? { diagnosesByTooth: uiCtx.diagnosesByTooth } : {}),
+    ...(emk ? { clinicalEmkContext: emk } : {}),
     allergies: uiCtx.allergies,
     somaticHistory: uiCtx.allergies?.length ? `Аллергии: ${uiCtx.allergies.join(", ")}` : undefined,
     clinicalContextNote: noteParts.length > 0 ? noteParts.join("\n") : undefined,

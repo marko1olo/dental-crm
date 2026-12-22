@@ -16,6 +16,7 @@ import type { ConfiguratorDiffEntryDto } from "../client/c1c4ConfiguratorApi";
 import type { SecretInputPromptPayload } from "../SecretInputSheet";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
 
 export interface SseProcessState {
   accumulatedText: string;
@@ -27,6 +28,7 @@ export interface SseProcessState {
   pendingToolName?: string | undefined;
   resolvedServerSessionId: string;
   undoBatchId?: string | undefined;
+  executedToolSignatures?: Set<string> | undefined;
 }
 
 function extractConfigPatchesFromRecord(raw: unknown): ConfigDiffPatchInput[] {
@@ -248,6 +250,25 @@ export function processCopilotSseEvent(params: {
       args: evArgs,
       resultSummary: `Выполнен: ${state.pendingToolName}`,
     });
+    const sig = `${state.pendingToolName}:${JSON.stringify(state.pendingToolResult ?? null).slice(0, 120)}`;
+    if (!state.executedToolSignatures) {
+      state.executedToolSignatures = new Set<string>();
+    }
+    if (!state.executedToolSignatures.has(sig)) {
+      state.executedToolSignatures.add(sig);
+      const isOk =
+        data.ok !== false &&
+        data.status !== "failed" &&
+        !(isPlainRecord(state.pendingToolResult) && state.pendingToolResult.success === false);
+      if (isOk && state.pendingToolName) {
+        executeCopilotToolSideEffects({
+          toolName: state.pendingToolName,
+          args: evArgs,
+          result: state.pendingToolResult,
+          ok: true,
+        });
+      }
+    }
   } else if (
     (evType === "done" || evType === "final" || evType === "final_answer") &&
     typeof data.text === "string" &&

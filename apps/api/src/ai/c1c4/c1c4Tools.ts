@@ -399,6 +399,7 @@ export const callMcpTool: DentalToolEntry<typeof callMcpToolInputSchema> = {
 			toolName: args.toolName,
 			args: args.arguments,
 			sessionId: context.copilotSessionId,
+			runtimeMode: context.runtimeMode,
 		});
 	},
 };
@@ -471,6 +472,7 @@ export const readMcpResourceTool: DentalToolEntry<typeof readMcpResourceSchema> 
 				slug: args.serverSlug,
 				uri: args.uri,
 				sessionId: context.copilotSessionId,
+				runtimeMode: context.runtimeMode,
 			});
 		},
 	};
@@ -505,6 +507,7 @@ export const getMcpPromptTool: DentalToolEntry<typeof getMcpPromptSchema> = {
 			promptName: args.promptName,
 			args: args.arguments,
 			sessionId: context.copilotSessionId,
+			runtimeMode: context.runtimeMode,
 		});
 	},
 };
@@ -551,6 +554,7 @@ export const registerOrTestMcpServerTool: DentalToolEntry<
 		return syncAndDiscoverMcpServer({
 			organizationId: context.organizationId,
 			slug: args.slug,
+			runtimeMode: context.runtimeMode,
 		});
 	},
 };

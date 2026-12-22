@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import {
@@ -274,7 +274,7 @@ export function useCopilotActions({
 			const uiContext = getCurrentCopilotUiContext();
 			const appState = useAppStore.getState();
 			const resolvedPatientId = toCleanUuid(uiContext.patientId ?? appState.activePatientId);
-			const resolvedVisitId = toCleanUuid(appState.dashboard?.activeVisit?.id);
+			const resolvedVisitId = toCleanUuid(uiContext.activeVisitId ?? appState.dashboard?.activeVisit?.id);
 			const resolvedTooth = toCleanToothNumber(uiContext.activeTooth ?? appState.activeTooth);
 			const currentTrust = settings.trustLevel;
 			const normalizedTrust: "confirm_all" | "balanced" | "autonomous" =
@@ -295,6 +295,21 @@ export function useCopilotActions({
 				...(uiContext.allergies && uiContext.allergies.length > 0
 					? { patientAllergies: [...uiContext.allergies] }
 					: {}),
+				uiContext: {
+					view: uiContext.view,
+					viewLabel: uiContext.viewLabel,
+					...(uiContext.userRole ? { userRole: uiContext.userRole } : {}),
+					...(uiContext.clinicMode ? { clinicMode: uiContext.clinicMode } : {}),
+					...(uiContext.isSoloDoctor !== undefined ? { isSoloDoctor: uiContext.isSoloDoctor } : {}),
+					...(uiContext.clinicTimezone ? { clinicTimezone: uiContext.clinicTimezone } : {}),
+					...(uiContext.todayDateKey ? { todayDateKey: uiContext.todayDateKey } : {}),
+					...(uiContext.patientBirthDate ? { patientBirthDate: uiContext.patientBirthDate } : {}),
+					...(uiContext.activeDoctor ? { activeDoctor: uiContext.activeDoctor } : {}),
+					...(uiContext.todayScheduleSummary ? { todayScheduleSummary: uiContext.todayScheduleSummary } : {}),
+					...(uiContext.toothFormula ? { toothFormula: uiContext.toothFormula } : {}),
+					...(uiContext.diagnosesByTooth ? { diagnosesByTooth: uiContext.diagnosesByTooth } : {}),
+					...(uiContext.clinicalEmkContext ? { clinicalEmkContext: uiContext.clinicalEmkContext } : {}),
+				},
 				...(settings.customDoctorInstructions
 					? { customInstructions: settings.customDoctorInstructions }
 					: {}),

@@ -484,9 +484,19 @@ export async function registerSpeechLiveRoutes(
 						audioSeconds,
 						costBucket: "voice_stt",
 						reservationId: guard.quota.reservationId,
+					}).catch((err: unknown) => {
+						request.log.warn(
+							{ err, organizationId: guard.organizationId },
+							"[speechLive] Failed to record live audio AI usage",
+						);
 					});
 				} else {
-					void guard.releaseReservation();
+					void guard.releaseReservation().catch((err: unknown) => {
+						request.log.warn(
+							{ err, organizationId: guard.organizationId },
+							"[speechLive] Failed to release live audio quota reservation",
+						);
+					});
 				}
 			};
 
@@ -774,6 +784,7 @@ export async function registerSpeechLiveRoutes(
 						rejectUnauthorized("first_frame_auth_timeout");
 					}
 				}, WS_FIRST_FRAME_AUTH_TIMEOUT_MS);
+				authTimer.unref?.();
 			}
 
 			// Handle inbound messages from client socket

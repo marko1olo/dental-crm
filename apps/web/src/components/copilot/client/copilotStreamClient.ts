@@ -3,7 +3,7 @@
  * Mandates: 8b (< 200 lines), 8bf (Single Door / SSOT Client), 8e (Autonomous ReAct), 8be (Zero any).
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { readEventStream } from "../useCopilotModules/copilotStreamReader";
@@ -51,6 +51,29 @@ export interface GranularCopilotPermissions {
   autoApproveExternalSoftware?: boolean | undefined;
 }
 
+export interface CopilotUiScreenPayload {
+  view?: string | undefined;
+  viewLabel?: string | undefined;
+  userRole?: string | undefined;
+  clinicMode?: string | undefined;
+  isSoloDoctor?: boolean | undefined;
+  clinicTimezone?: string | undefined;
+  todayDateKey?: string | undefined;
+  patientBirthDate?: string | undefined;
+  activeDoctor?: string | undefined;
+  todayScheduleSummary?: string | undefined;
+  toothFormula?: Record<string, string> | undefined;
+  diagnosesByTooth?: Record<string, string> | undefined;
+  clinicalEmkContext?: {
+    complaints?: string | undefined;
+    anamnesis?: string | undefined;
+    objectiveStatus?: string | undefined;
+    diagnosis?: string | undefined;
+    treatmentPlan?: string | undefined;
+    recommendations?: string | undefined;
+  } | undefined;
+}
+
 export interface StreamCopilotChatOptions {
   apiBaseUrl?: string | undefined;
   endpoint?: string | undefined;
@@ -77,6 +100,7 @@ export interface StreamCopilotChatOptions {
   contextLimitTokens?: number | undefined;
   showTypingAnimation?: boolean | undefined;
   localDropzonePath?: string | undefined;
+  uiContext?: CopilotUiScreenPayload | undefined;
   patientAllergies?: readonly string[] | string[] | undefined;
   allergies?: readonly string[] | string[] | undefined;
   somaticHistory?: string | readonly string[] | string[] | undefined;
@@ -181,6 +205,7 @@ export async function streamCopilotChat(
     contextLimitTokens: options.contextLimitTokens ?? (raw.contextLimitTokens as number | undefined),
     showTypingAnimation: options.showTypingAnimation ?? (raw.showTypingAnimation as boolean | undefined),
     localDropzonePath: options.localDropzonePath ?? (raw.localDropzonePath as string | undefined),
+    ...(options.uiContext ? { uiContext: options.uiContext } : {}),
     patientAllergies: allergiesList && allergiesList.length > 0 ? [...allergiesList] : undefined,
     allergies: allergiesList && allergiesList.length > 0 ? [...allergiesList] : undefined,
     somaticHistory: options.somaticHistory ?? (raw.somaticHistory as string | string[] | undefined),

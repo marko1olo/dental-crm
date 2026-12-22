@@ -25,6 +25,29 @@ export interface OpenAIToolDefinition {
 	function: OpenAIFunctionDefinition;
 }
 
+export interface CopilotScreenContext {
+	view?: string | undefined;
+	viewLabel?: string | undefined;
+	userRole?: string | undefined;
+	clinicMode?: string | undefined;
+	isSoloDoctor?: boolean | undefined;
+	clinicTimezone?: string | undefined;
+	todayDateKey?: string | undefined;
+	patientBirthDate?: string | undefined;
+	activeDoctor?: string | undefined;
+	todayScheduleSummary?: string | undefined;
+	toothFormula?: Record<string, string> | undefined;
+	diagnosesByTooth?: Record<string, string> | undefined;
+	clinicalEmkContext?: {
+		complaints?: string | undefined;
+		anamnesis?: string | undefined;
+		objectiveStatus?: string | undefined;
+		diagnosis?: string | undefined;
+		treatmentPlan?: string | undefined;
+		recommendations?: string | undefined;
+	} | undefined;
+}
+
 export interface DentalToolContext {
 	organizationId: string;
 	userId?: string | undefined;
@@ -39,6 +62,9 @@ export interface DentalToolContext {
 	undoBatchId?: string | undefined;
 	copilotSessionId?: string | undefined;
 	userRole?: string | undefined;
+	clinicMode?: string | undefined;
+	clinicTimezone?: string | undefined;
+	uiContext?: CopilotScreenContext | undefined;
 	branchId?: string | undefined;
 	workstationId?: string | undefined;
 	hookExecutionDepth?: number | undefined;

@@ -21,6 +21,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { organizations } from "../../db/schema.js";
+import { resolveRuntimeMode } from "./agentChatRoutes.js";
 import {
 	applySettingsDiffBatch,
 	ConfiguratorRbacError,
@@ -635,11 +636,12 @@ export async function registerAgentC1C4Routes(
 		permission: "agent.write",
 		authOptions: C1C4_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
-		handler: async ({ organizationId, params, reply }) => {
+		handler: async ({ organizationId, params, request, reply }) => {
 			return runWithC1C4Errors(reply, async () => {
 				const result = await syncAndDiscoverMcpServer({
 					organizationId,
 					slug: params.slug,
+					runtimeMode: resolveRuntimeMode(request),
 				});
 				if (!result) {
 					await reply.code(404).send({
@@ -660,13 +662,14 @@ export async function registerAgentC1C4Routes(
 		authOptions: C1C4_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
 		bodySchema: McpToolCallRequestSchema,
-		handler: async ({ organizationId, params, body, reply }) => {
+		handler: async ({ organizationId, params, body, request, reply }) => {
 			return runWithC1C4Errors(reply, () =>
 				callMcpToolOnHub({
 					organizationId,
 					slug: params.slug,
 					toolName: body.toolName,
 					args: body.arguments,
+					runtimeMode: resolveRuntimeMode(request),
 				}),
 			);
 		},
@@ -679,12 +682,13 @@ export async function registerAgentC1C4Routes(
 		authOptions: C1C4_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
 		querySchema: mcpReadResourceQuerySchema,
-		handler: async ({ organizationId, params, query, reply }) => {
+		handler: async ({ organizationId, params, query, request, reply }) => {
 			return runWithC1C4Errors(reply, () =>
 				readMcpResourceOnHub({
 					organizationId,
 					slug: params.slug,
 					uri: query.uri,
+					runtimeMode: resolveRuntimeMode(request),
 				}),
 			);
 		},
@@ -697,13 +701,14 @@ export async function registerAgentC1C4Routes(
 		authOptions: C1C4_AUTH_OPTIONS,
 		paramsSchema: slugParamsSchema,
 		bodySchema: mcpGetPromptBodySchema,
-		handler: async ({ organizationId, params, body, reply }) => {
+		handler: async ({ organizationId, params, body, request, reply }) => {
 			return runWithC1C4Errors(reply, () =>
 				getMcpPromptOnHub({
 					organizationId,
 					slug: params.slug,
 					promptName: body.promptName,
 					args: body.arguments,
+					runtimeMode: resolveRuntimeMode(request),
 				}),
 			);
 		},
@@ -806,16 +811,28 @@ export async function registerAgentC1C4Routes(
 		permission: "agent.read",
 		authOptions: C1C4_AUTH_OPTIONS,
 		bodySchema: offloadResearchBodySchema,
-		handler: async ({ principal, organizationId, body, reply }) => {
-			return runWithC1C4Errors(reply, () =>
-				offloadResearchTask({
-					organizationId,
-					userId: principal.userId ?? undefined,
-					topic: body.topic,
-					rawContext: body.rawContext,
-					maxSummaryTokens: body.maxSummaryTokens,
-				}),
-			);
+		handler: async ({ principal, organizationId, body, request, reply }) => {
+			const abortController = new AbortController();
+			const onClose = () => {
+				if (!reply.raw.writableEnded) {
+					abortController.abort();
+				}
+			};
+			request.raw.once("close", onClose);
+			try {
+				return await runWithC1C4Errors(reply, () =>
+					offloadResearchTask({
+						organizationId,
+						userId: principal.userId ?? undefined,
+						topic: body.topic,
+						rawContext: body.rawContext,
+						maxSummaryTokens: body.maxSummaryTokens,
+						signal: abortController.signal,
+					}),
+				);
+			} finally {
+				request.raw.off("close", onClose);
+			}
 		},
 	});
 

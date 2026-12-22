@@ -246,7 +246,10 @@ export class UnifiedAudioClient {
 			void soundFeedback.playMicStart();
 		} catch (error) {
 			const err = error instanceof Error ? error : new Error(String(error));
-			this.streamManager = null;
+			if (this.streamManager) {
+				this.streamManager.dispose();
+				this.streamManager = null;
+			}
 			this.vadDetector.reset();
 			this.transport.cleanupBackend();
 			this.emitError(err);
@@ -271,6 +274,10 @@ export class UnifiedAudioClient {
 				return;
 			}
 			if (!wsReady) {
+				if (this.streamManager) {
+					this.streamManager.dispose();
+					this.streamManager = null;
+				}
 				this.setState("error");
 				this.emitError("Не удалось подключиться к потоковой диктовке.");
 				return;
@@ -358,21 +365,25 @@ export class UnifiedAudioClient {
 		if (this.state === "idle") return this.getTranscript();
 		this.setState("processing");
 
-		if (this.streamManager) {
-			const remainingPcm = this.streamManager.stop();
-			if (remainingPcm.length > 0 && (this.currentMode === "server_whisper" || this.currentMode === "on_device_stt")) {
-				await this.transport.transcribePcmViaServerWhisper(remainingPcm);
+		try {
+			if (this.streamManager) {
+				const remainingPcm = this.streamManager.stop();
+				this.streamManager = null;
+				if (remainingPcm.length > 0 && (this.currentMode === "server_whisper" || this.currentMode === "on_device_stt")) {
+					await this.transport.transcribePcmViaServerWhisper(remainingPcm);
+				}
 			}
-			this.streamManager = null;
+		} catch (err) {
+			this.emitError(err instanceof Error ? err : new Error(String(err)));
+		} finally {
+			this.vadDetector.reset();
+			this.transport.cleanupBackend();
+			this.clearBufferedPcmChunks();
+			this.interimText = "";
+			this.emitInterimText("");
+			this.setState("idle");
+			void soundFeedback.playMicStop();
 		}
-
-		this.vadDetector.reset();
-		this.transport.cleanupBackend();
-		this.clearBufferedPcmChunks();
-		this.interimText = "";
-		this.emitInterimText("");
-		this.setState("idle");
-		void soundFeedback.playMicStop();
 		return this.getTranscript();
 	}
 

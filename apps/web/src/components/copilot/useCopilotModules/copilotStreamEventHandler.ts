@@ -8,6 +8,7 @@
 
 import { useCopilotStore } from "../../../store/copilotStore";
 import { isPlainRecord } from "../../../utils/typeGuards";
+import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
 import type {
   ConfirmUiMessage,
   CopilotPhase,
@@ -39,6 +40,9 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
     setWhatsappHitLCards,
     cacheNames,
   } = params;
+
+  const completedToolKeys = new Set<string>();
+  const startedToolKeys = new Set<string>();
 
   return (event: string, data: Record<string, unknown>) => {
     if (event === "thought" || event === "reasoning") {
@@ -84,14 +88,27 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           },
         ];
       });
-    } else if (event === "tool_call" || event === "tool_start") {
+    } else if (event === "tool_call" || event === "tool_start" || event === "tool_call_started") {
       setPhase("working");
       setMessages((prev) =>
         prev.map((m) =>
           m.kind === "thinking" && m.streaming ? { ...m, streaming: false } : m,
         ),
       );
-      const toolName = String(data.name || "tool");
+      const toolName = String(data.name || data.tool || "tool");
+      const rawCallId = data.callId ?? data.call_id;
+      const callId = rawCallId ? String(rawCallId) : `${toolName}-${Date.now()}`;
+      const dedupeKey = rawCallId ? String(rawCallId) : toolName;
+      if (event === "tool_call_started" && startedToolKeys.has(dedupeKey)) {
+        return;
+      }
+      if (event === "tool_start" && startedToolKeys.has(toolName)) {
+        setMessages((prev) =>
+          prev.map((m) => (m.kind === "tool" && m.status === "running" && m.name === toolName && m.callId !== callId ? { ...m, callId } : m)),
+        );
+        return;
+      }
+      startedToolKeys.add(dedupeKey);
       const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
         ? data.args
         : isPlainRecord(data.arguments)
@@ -99,7 +116,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           : {};
       const toolMsg: ToolUiMessage = {
         kind: "tool",
-        callId: String(data.callId || data.call_id || Date.now()),
+        callId,
         name: toolName,
         status: "running",
         args: toolArgs,
@@ -119,34 +136,65 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         args: toolArgs,
         resultSummary: "Выполняется...",
       });
-    } else if (event === "tool_result") {
-      const callId = String(data.callId || data.call_id);
-      const isOk = Boolean(data.ok !== false && data.status !== "failed");
+    } else if (event === "tool_result" || event === "tool_end" || event === "tool_call_finished") {
+      const rawCallId = data.callId ?? data.call_id;
+      const toolName = String(data.name || data.tool || "");
+      const callId = rawCallId ? String(rawCallId) : "";
       const res = data.result;
-      const toolName = String(data.name || "");
+      const resRec = isPlainRecord(res) ? res : null;
+      const isOk = Boolean(data.ok !== false && data.status !== "failed" && resRec?.success !== false);
       const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
         ? data.args
         : isPlainRecord(data.arguments)
           ? data.arguments
           : {};
 
-      setMessages((prev) =>
-        prev.map((m) => {
-          if (m.kind === "tool" && m.callId === callId) {
+      // Server emits pair: tool_call_finished -> tool_end; deduplicate side effects & store logs.
+      const dedupeSignature = `${callId || toolName}:${JSON.stringify(res ?? null).slice(0, 120)}`;
+      const fallbackToolSig = `${toolName}:${JSON.stringify(res ?? null).slice(0, 120)}`;
+      const alreadyFinalized =
+        completedToolKeys.has(dedupeSignature) ||
+        (event === "tool_end" && completedToolKeys.has(fallbackToolSig));
+      completedToolKeys.add(dedupeSignature);
+      completedToolKeys.add(fallbackToolSig);
+
+      setMessages((prev) => {
+        let matched = false;
+        const updated = prev.map((m) => {
+          if (m.kind === "tool" && m.status === "running" && ((callId && m.callId === callId) || (!callId && toolName && m.name === toolName))) {
+            matched = true;
             return {
               ...m,
-              status: isOk ? "done" : "failed",
+              status: isOk ? "done" as const : "failed" as const,
               result: res,
             };
           }
           return m;
-        }),
-      );
+        });
+        if (!matched && toolName) {
+          return prev.map((m) => {
+            if (!matched && m.kind === "tool" && m.status === "running" && m.name === toolName) {
+              matched = true;
+              return {
+                ...m,
+                status: isOk ? "done" as const : "failed" as const,
+                result: res,
+              };
+            }
+            return m;
+          });
+        }
+        return updated;
+      });
+
+      if (alreadyFinalized) {
+        return;
+      }
 
       // Log completion in store
       const category = toolName.includes("file") || toolName.includes("workstation") || toolName.includes("dropzone")
         ? "workstation"
-        : toolName.includes("invoice") || toolName.includes("price")
+        : toolName.includes("invoice") || toolName.includes("price") || toolName.includes("billing")
         ? "financial"
         : "clinical";
       useCopilotStore.getState().addToolLog({
@@ -180,8 +228,14 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         }
       }
 
-      if (isOk && data.name) {
-        cacheNames(String(data.name), res, toolArgs);
+      if (isOk && toolName) {
+        cacheNames(toolName, res, toolArgs);
+        executeCopilotToolSideEffects({
+          toolName,
+          args: toolArgs,
+          result: res,
+          ok: isOk,
+        });
       }
     } else if (
       event === "confirmation_required" ||
@@ -347,7 +401,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         {
           kind: "text",
           role: "assistant",
-          text: `Ошибка: ${String(data.detail || data.message || "Неизвестная ошибка")}`,
+          text: `Ошибка: ${String(data.detail || data.message || "Помощник не ответил — повторите запрос.")}`,
           streaming: false,
         },
       ]);

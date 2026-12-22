@@ -3,14 +3,23 @@
  * Мандаты: 8b (<= 120 строк), 8e (автономия врача), 8x (живой клинический язык).
  */
 
+import { formatKopecksToRub } from "@dental/shared";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
-import { patientDrugAllergies, patients, toothStates, visits } from "../../../db/schema.js";
+import {
+	imagingStudies,
+	patientDrugAllergies,
+	patientInvoices,
+	patients,
+	toothStates,
+	treatmentPlans,
+	visits,
+} from "../../../db/schema.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
 
 export const getPatientEmrSchema = z.object({
-	patientId: z.string().uuid("Некорректный UUID пациента").optional().describe("Идентификатор пациента в CRM"),
+	patientId: z.string().uuid("Некорректный UUID пациента").optional().describe("Идентификатор пациента в CRM (если опущен, берётся активный пациент из контекста)"),
 	query: z.string().min(1).optional().describe("ФИО или номер телефона пациента для поиска (если patientId неизвестен)"),
 });
 
@@ -45,49 +54,134 @@ export interface GetPatientEmrResult {
 		readonly diagnosis: string | null;
 		readonly createdAt: Date;
 	}[];
+	readonly activeTreatmentPlans?: readonly {
+		readonly id: string;
+		readonly name: string;
+		readonly status: string;
+		readonly totalPriceKopecks: string;
+		readonly totalPriceFormatted: string;
+	}[];
+	readonly openInvoices?: readonly {
+		readonly id: string;
+		readonly status: string;
+		readonly totalPriceKopecks: string;
+		readonly totalPriceFormatted: string;
+		readonly createdAt: Date;
+	}[];
+	readonly recentImagingStudies?: readonly {
+		readonly id: string;
+		readonly kind: string;
+		readonly title: string;
+		readonly toothCode: string | null;
+		readonly capturedAt: Date;
+	}[];
 }
 
 export async function handleGetPatientEmr(args: GetPatientEmrInput, context: DentalToolContext): Promise<GetPatientEmrResult> {
 	const orgId = context.organizationId;
-	if (!args.patientId && !args.query) {
+	const resolvedPatientId = args.patientId || (!args.query ? context.patientId : undefined);
+	if (!resolvedPatientId && !args.query) {
 		return { found: false, message: "Для поиска медицинской карты необходимо указать patientId или query (ФИО/телефон)." };
 	}
 
-	return await withToolTenantDb(context, async (activeDb) => {
-		let targetPatient: typeof patients.$inferSelect | undefined;
-		if (args.patientId) {
-			const rows = await activeDb.select().from(patients).where(and(eq(patients.organizationId, orgId), eq(patients.id, args.patientId))).limit(1);
-			targetPatient = rows[0];
-		} else if (args.query) {
-			const searchPattern = `%${args.query.trim()}%`;
-			const rows = await activeDb.select().from(patients).where(and(eq(patients.organizationId, orgId), or(ilike(patients.fullName, searchPattern), ilike(patients.phone, searchPattern)))).limit(1);
-			targetPatient = rows[0];
-		}
+	return await withToolTenantDb(
+		context,
+		async (activeDb) => {
+			let targetPatient: typeof patients.$inferSelect | undefined;
+			if (resolvedPatientId) {
+				const rows = await activeDb.select().from(patients).where(and(eq(patients.organizationId, orgId), eq(patients.id, resolvedPatientId))).limit(1);
+				targetPatient = rows[0];
+			} else if (args.query) {
+				const searchPattern = `%${args.query.trim()}%`;
+				const rows = await activeDb.select().from(patients).where(and(eq(patients.organizationId, orgId), or(ilike(patients.fullName, searchPattern), ilike(patients.phone, searchPattern)))).limit(1);
+				targetPatient = rows[0];
+			}
 
-		if (!targetPatient) {
-			return { found: false, message: "Пациент не найден в базе данных организации." };
-		}
+			if (!targetPatient) {
+				return { found: false, message: "Пациент не найден в базе данных организации." };
+			}
 
-		const allergiesRows = await activeDb.select().from(patientDrugAllergies).where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, targetPatient.id)));
-		const toothRows = await activeDb.select().from(toothStates).where(and(eq(toothStates.organizationId, orgId), eq(toothStates.patientId, targetPatient.id)));
-		const visitRows = await activeDb.select().from(visits).where(and(eq(visits.organizationId, orgId), eq(visits.patientId, targetPatient.id))).orderBy(desc(visits.createdAt)).limit(5);
+			const allergiesRows = await activeDb.select().from(patientDrugAllergies).where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, targetPatient.id)));
+			const toothRows = await activeDb.select().from(toothStates).where(and(eq(toothStates.organizationId, orgId), eq(toothStates.patientId, targetPatient.id)));
+			const visitRows = await activeDb.select().from(visits).where(and(eq(visits.organizationId, orgId), eq(visits.patientId, targetPatient.id))).orderBy(desc(visits.createdAt)).limit(5);
+			const planRows = await activeDb
+				.select({
+					id: treatmentPlans.id,
+					name: treatmentPlans.name,
+					status: treatmentPlans.status,
+					totalPriceKopecks: treatmentPlans.totalPriceKopecks,
+				})
+				.from(treatmentPlans)
+				.where(and(eq(treatmentPlans.organizationId, orgId), eq(treatmentPlans.patientId, targetPatient.id)))
+				.orderBy(desc(treatmentPlans.updatedAt))
+				.limit(5);
+			const invoiceRows = await activeDb
+				.select({
+					id: patientInvoices.id,
+					status: patientInvoices.status,
+					totalPriceKopecks: patientInvoices.totalPriceKopecks,
+					createdAt: patientInvoices.createdAt,
+				})
+				.from(patientInvoices)
+				.where(and(eq(patientInvoices.organizationId, orgId), eq(patientInvoices.patientId, targetPatient.id)))
+				.orderBy(desc(patientInvoices.createdAt))
+				.limit(10);
+			const studyRows = await activeDb
+				.select({
+					id: imagingStudies.id,
+					kind: imagingStudies.kind,
+					title: imagingStudies.title,
+					toothCode: imagingStudies.toothCode,
+					capturedAt: imagingStudies.capturedAt,
+				})
+				.from(imagingStudies)
+				.where(and(eq(imagingStudies.organizationId, orgId), eq(imagingStudies.patientId, targetPatient.id)))
+				.orderBy(desc(imagingStudies.capturedAt))
+				.limit(5);
 
-		const weightNum = targetPatient.weightKg ? Number.parseFloat(targetPatient.weightKg) : null;
-		return {
-			found: true,
-			patient: {
-				id: targetPatient.id,
-				fullName: targetPatient.fullName,
-				birthDate: targetPatient.birthDate,
-				phone: targetPatient.phone,
-				weightKg: Number.isNaN(weightNum) ? null : weightNum,
-				notes: targetPatient.notes,
-			},
-			allergies: allergiesRows.map((a) => ({ allergenGroup: a.allergenGroup, drugInnLatin: a.drugInnLatin, severity: a.reactionSeverity, manifestations: a.clinicalManifestations })),
-			toothStates: toothRows.map((t) => ({ toothNumber: t.toothNumber, state: t.state, surfaces: t.surfaces, notes: t.notes })),
-			recentVisits: visitRows.map((v) => ({ id: v.id, status: v.status, diagnosis: v.diagnosis, createdAt: v.createdAt })),
-		};
-	});
+			const openInvoices = invoiceRows
+				.filter((inv) => inv.status !== "paid" && inv.status !== "refunded" && inv.status !== "cancelled")
+				.map((inv) => ({
+					id: inv.id,
+					status: inv.status,
+					totalPriceKopecks: inv.totalPriceKopecks.toString(),
+					totalPriceFormatted: formatKopecksToRub(inv.totalPriceKopecks),
+					createdAt: inv.createdAt,
+				}));
+
+			const weightNum = targetPatient.weightKg ? Number.parseFloat(targetPatient.weightKg) : null;
+			return {
+				found: true,
+				patient: {
+					id: targetPatient.id,
+					fullName: targetPatient.fullName,
+					birthDate: targetPatient.birthDate,
+					phone: targetPatient.phone,
+					weightKg: Number.isNaN(weightNum) ? null : weightNum,
+					notes: targetPatient.notes,
+				},
+				allergies: allergiesRows.map((a) => ({ allergenGroup: a.allergenGroup, drugInnLatin: a.drugInnLatin, severity: a.reactionSeverity, manifestations: a.clinicalManifestations })),
+				toothStates: toothRows.map((t) => ({ toothNumber: t.toothNumber, state: t.state, surfaces: t.surfaces, notes: t.notes })),
+				recentVisits: visitRows.map((v) => ({ id: v.id, status: v.status, diagnosis: v.diagnosis, createdAt: v.createdAt })),
+				activeTreatmentPlans: planRows.map((p) => ({
+					id: p.id,
+					name: p.name,
+					status: p.status,
+					totalPriceKopecks: p.totalPriceKopecks.toString(),
+					totalPriceFormatted: formatKopecksToRub(p.totalPriceKopecks),
+				})),
+				openInvoices,
+				recentImagingStudies: studyRows.map((s) => ({
+					id: s.id,
+					kind: s.kind,
+					title: s.title,
+					toothCode: s.toothCode,
+					capturedAt: s.capturedAt,
+				})),
+			};
+		},
+		{ readOnly: true },
+	);
 }
 
 export const getPatientEmrTool: DentalToolEntry<typeof getPatientEmrSchema> = {

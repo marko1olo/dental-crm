@@ -16,6 +16,7 @@ import {
 	isValidPrivacyOrgUuid,
 	normalizeAiPrivacyMode,
 	prepareAiOutboundGuard,
+	recordAiUsage,
 	resolveCurrentOrganizationId,
 	type PreparedAiOutboundGuard,
 } from "../../ai/privacy/index.js";
@@ -243,6 +244,9 @@ export class GeminiBidiBridge extends EventEmitter {
 	private fullFinalizedText = "";
 	private currentInterimText = "";
 	private usingSealedGateway = false;
+	private activeGuard: PreparedAiOutboundGuard | null = null;
+	private guardConnectedAtMs: number | null = null;
+	private guardFinalized = false;
 
 	constructor(options: GeminiBidiBridgeOptions = {}) {
 		super();
@@ -337,16 +341,48 @@ export class GeminiBidiBridge extends EventEmitter {
 			}
 		}
 
+		this.activeGuard = preparedGuard;
+		this.guardFinalized = false;
+		this.guardConnectedAtMs = null;
 		try {
 			await this.initiateSocketConnection();
-		} catch (err) {
-			if (preparedGuard) {
-				await preparedGuard.releaseReservation();
+			if (this.activeGuard) {
+				this.guardConnectedAtMs = Date.now();
 			}
+		} catch (err) {
+			await this.finalizeActiveGuard(false);
 			throw err;
 		}
-		if (preparedGuard) {
-			await preparedGuard.releaseReservation();
+	}
+
+	private async finalizeActiveGuard(connected: boolean): Promise<void> {
+		if (this.guardFinalized) return;
+		this.guardFinalized = true;
+		const guard = this.activeGuard;
+		this.activeGuard = null;
+		const connectedAt = this.guardConnectedAtMs;
+		this.guardConnectedAtMs = null;
+		if (!guard || !guard.organizationId) return;
+		try {
+			if (connected && connectedAt !== null) {
+				const audioSeconds = Math.max(1, Math.round((Date.now() - connectedAt) / 1000));
+				await recordAiUsage({
+					organizationId: guard.organizationId,
+					userId: guard.userId,
+					provider: "google",
+					model: this.options.model || DEFAULT_GEMINI_BIDI_MODEL,
+					feature: "speech_live_bidi",
+					privacyMode: guard.policy.privacyMode,
+					isByok: guard.isByok,
+					audioSeconds,
+					costBucket: "voice_stt",
+					reservationId: guard.quota.reservationId,
+				});
+			} else {
+				await guard.releaseReservation();
+			}
+		} catch (err) {
+			logger.warn({ err: safeLogError(err) }, "Failed to finalize Gemini Bidi quota guard");
 		}
 	}
 
@@ -785,5 +821,6 @@ export class GeminiBidiBridge extends EventEmitter {
 
 		this.isConnected = false;
 		this.isSetupDone = false;
+		void this.finalizeActiveGuard(this.guardConnectedAtMs !== null);
 	}
 }

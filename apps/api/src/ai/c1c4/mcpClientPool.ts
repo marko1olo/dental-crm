@@ -15,6 +15,7 @@ import type {
 	McpCachedResourceSummary,
 	McpCachedToolSummary,
 } from "../../db/schema.js";
+import type { AgentRuntimeMode } from "../dentalTools/types.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { killChildProcessTree } from "./skillScriptRunner.js";
@@ -45,6 +46,7 @@ export interface McpServerConnectionSpec {
 	allowedEgressHosts: string[];
 	binarySha256: string | null;
 	isPrivateLanAllowed: boolean;
+	runtimeMode?: AgentRuntimeMode | undefined;
 }
 
 const RUNTIME_HOST_BASENAMES = new Set([
@@ -124,6 +126,13 @@ async function withConnectedMcpClient<T>(
 
 	try {
 		if (spec.transportType === "desktop_stdio") {
+			if (spec.runtimeMode !== "desktop_native") {
+				throw new McpSecurityError(
+					403,
+					"DESKTOP_DENIED",
+					"Локальный MCP сервер (desktop_stdio) доступен только в настольном приложении DENTE Desktop на Windows.",
+				);
+			}
 			if (!spec.workstationId) {
 				throw new McpSecurityError(
 					400,
