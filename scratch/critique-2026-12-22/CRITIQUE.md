@@ -607,6 +607,32 @@ env IS_DEMO_SHOWCASE/VITE_DEMO_SHOWCASE/VITE_DEMO_MODE.
   (deploy-gh-pages, deploy-pages, pages, static) — дубли контуров публикации,
   кандидаты на слияние в один параметризованный workflow.
 
+## Батч 14 — эмпирика текущего дерева (L1 прогоны, 2026-12-22 вечер)
+
+### Demo-модалка: WIP починен в дереве (было 11/13)
+- demoCaseViewerModal.test.ts: **13/13 PASS** (EXIT=0). Миграция параллельного
+  контура на ResponsiveModalSurface в дереве завершена и зелёна, но файлы
+  всё ещё uncommitted (M: DemoModeBanner, DemoCaseHeaderBar,
+  DemoCaseMediaGallery, index). ReferenceError из батча 0 ушёл.
+
+### Web-tsc по грязному дереву: Exit 2, 9 ошибок — все чужие зоны
+- Прогон L1 (heap 8192, 130с): 9 ошибок, все в WIP параллельного контура:
+  copilot contextSync/actionConfirm/copilotUiActionExecutor — 8
+  (TS2345/TS2339/TS2551/TS2322: clinicMode/timezone/startAt/patientName
+  отсутствуют на типах), mdlp useMdlpModalState:92 — 1 (TS2367 сравнение
+  непересекающихся литералов).
+- Вывод для следующих агентов: «web tsc = 0» в сообщениях коммитов Neon —
+  правда на момент их коммитов; ТЕКУЩЕЕ дерево не тайпчекается. Origin при
+  этом на 12fa9878b9 + critique-батчи (тайпчек origin отдельно не гонял —
+  UNKNOWN, последний личный Exit 0 был на дереве до Neon-волн).
+
+### Расхождение main продолжается
+- Локальный HEAD ушёл на Neon-10 (6463ca3dfe) во время ревизии; origin tip —
+  critique-цепочка поверх 12fa9878b9. Слияние локального с origin останется
+  платной операцией (ROT/конфликты + грязное дерево ~700 M). Рекомендация
+  следующему L1: сначала untrack PG-кластеров (D-06) в origin-ветке,
+  потом merge — иначе конфликт-поверхность ×2.
+
 ## Батч 2 — личные метрики L1 (замерено 2026-12-22, rg/Get-Content)
 
 ### Гигантские файлы (строки, без тестов)
