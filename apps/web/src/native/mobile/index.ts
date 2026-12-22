@@ -16,6 +16,7 @@ export * from "./biometricsBridge";
 export * from "./cameraScannerBridge";
 export * from "./modalBackStack";
 export * from "./shareAndDeepLinkBridge";
+export * from "./deepLinkAppUrlOpen";
 export * from "./pushNotificationsBridge";
 export * from "./deviceAndNetworkBridge";
 export * from "./offlineStorageBridge";

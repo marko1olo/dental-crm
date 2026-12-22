@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BootErrorBoundary } from "./bootErrorBoundary";
 import { GlobalToast } from "./components/GlobalToast";
 import { installApiAuthFetch } from "./lib/apiAuthFetch";
+import { registerDenteDeepLinkListener } from "./native/mobile/deepLinkAppUrlOpen";
 import { ensureBrowserOnlineManifestSyncWatcher } from "./services/ai/modelManifestClient";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { publicPortalRouteFromHash } from "./lib/publicPortalRoute";
@@ -33,6 +34,10 @@ if (typeof window !== "undefined") {
 
 installApiAuthFetch();
 ensureBrowserOnlineManifestSyncWatcher();
+// dente:// deep links (Android intent-filter) -> canonical hash router.
+void registerDenteDeepLinkListener().catch((err) => {
+	logger.warn("[DeepLink] listener registration failed", { error: String(err) });
+});
 
 const hash = typeof window !== "undefined" ? window.location.hash : "";
 const search = typeof window !== "undefined" ? window.location.search : "";
