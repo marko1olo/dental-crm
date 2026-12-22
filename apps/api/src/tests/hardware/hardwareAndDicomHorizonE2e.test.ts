@@ -64,6 +64,7 @@ import {
 	TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN,
 	TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN,
 } from "../../services/dicom/dicomProtocolConstants.js";
+import { enqueuePreviewGenerationTask } from "../../services/dicom/dicomPreviewCacheGenerator.js";
 import { dicomStudyIngestService } from "../../services/dicom/dicomStudyIngestService.js";
 import { FiscalQueueManager } from "../../services/fiscalResilience/fiscalQueueManager.js";
 import { HardwareDiscoveryService } from "../../services/hardwareDiscoveryService.js";
@@ -352,6 +353,7 @@ describe("Horizon H1-H2 Hardware, KKT, DICOM SCP/Off-TX, SBP & Sberbank Vault", 
 
 		let sawEnq = false;
 		const receivedCommands: number[] = [];
+		const receivedExtendedSubcommands: number[] = [];
 		let capturedLineName = Buffer.alloc(0);
 
 		const server = net.createServer((socket) => {
@@ -381,6 +383,12 @@ describe("Horizon H1-H2 Hardware, KKT, DICOM SCP/Off-TX, SBP & Sberbank Vault", 
 						rx = rx.subarray(len + 3);
 						const cmd = pkt[2]!;
 						receivedCommands.push(cmd);
+						if (cmd === 0xff && pkt.length >= 8) {
+							const subCmd = pkt[7];
+							if (subCmd !== undefined) {
+								receivedExtendedSubcommands.push(subCmd);
+							}
+						}
 						if (cmd === 0x80) {
 							capturedLineName = pkt.subarray(2 + 1 + 4 + 15, 2 + 1 + 4 + 15 + 40);
 						}
@@ -436,7 +444,9 @@ describe("Horizon H1-H2 Hardware, KKT, DICOM SCP/Off-TX, SBP & Sberbank Vault", 
 				timeoutMs: 3000,
 			});
 			assert.equal(sawEnq, true);
-			assert.deepEqual(receivedCommands, [0x11, 0x8d, 0x80, 0x85]);
+			// kktStatusChecker queries short status (0x11) then OFD unsent queue via extended 0xFF 0x39 before open/item/close (0x8D/0x80/0x85)
+			assert.deepEqual(receivedCommands, [0x11, 0xff, 0x8d, 0x80, 0x85]);
+			assert.deepEqual(receivedExtendedSubcommands, [0x39]);
 			const tag1030Cp1251 = encodeWindows1251(receipt.items[0]!.tag1030_subjectName.slice(0, 40));
 			assert.deepEqual(capturedLineName.subarray(0, tag1030Cp1251.length), tag1030Cp1251);
 			assert.equal(res.success, true);
@@ -585,6 +595,8 @@ describe("Horizon H1-H2 Hardware, KKT, DICOM SCP/Off-TX, SBP & Sberbank Vault", 
 	});
 
 	it("6. ingestSeriesFolder executes file pipeline strictly outside PG18 TX and rolls back files on DB failure", async (t) => {
+		// Drain background WebP preview job queued by test #5 so its DB write does not race with our txCount spy
+		await enqueuePreviewGenerationTask(async () => {});
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.delete(imagingInstances).where(eq(imagingInstances.organizationId, ORG_ID));
 			await tx.delete(imagingSeries).where(eq(imagingSeries.organizationId, ORG_ID));

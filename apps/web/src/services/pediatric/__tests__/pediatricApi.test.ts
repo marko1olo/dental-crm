@@ -10,6 +10,7 @@ import {
 import {
 	fetchBraveryDiplomasApi,
 	fetchParentMemosApi,
+	fetchPediatricIndicesApi,
 	fetchPediatricPresetsApi,
 	formatPediatricApiError,
 	isIgnorableHydrationStatus,
@@ -321,6 +322,64 @@ describe("pediatricApi — canonical GET/POST contracts and safety guards", () =
 		await assert.rejects(
 			() => fetchBraveryDiplomasApi("01950000-0000-7000-8000-000000000010"),
 			(err: unknown) => err instanceof HttpResponseError,
+		);
+	});
+
+	it("fetches pediatric caries & hygiene indices with clinical auth headers and rejects 403/malformed payloads", async () => {
+		stubFetch(() =>
+			new Response(
+				JSON.stringify({
+					success: true,
+					dentitionType: "mixed",
+					indices: {
+						permanent: { kpuZ: 2, kpuP: 3, c: 1, p: 1, u: 0 },
+						primary: {
+							kp: 3,
+							kpSurfaces: 4,
+							c: 2,
+							p: 1,
+							prematurelyExtracted: 0,
+							surfacesC: 3,
+							surfacesP: 1,
+						},
+						totalMixedIndex: 5,
+						cariesActivity: "medium",
+						fedorovVolodkina: {
+							score: 1.8,
+							ratingText: "Удовлетворительная гигиена",
+							evaluation: "moderate",
+							isOptimal: false,
+						},
+					},
+					counts: {
+						primaryTeethCataloged: 12,
+						permanentTeethCataloged: 4,
+					},
+				}),
+				{ status: 200, headers: { "content-type": "application/json" } },
+			),
+		);
+
+		const dto = await fetchPediatricIndicesApi("01950000-0000-7000-8000-000000000010");
+		assert.equal(dto.dentitionType, "mixed");
+		assert.equal(dto.indices.primary.kp, 3);
+		assert.equal(dto.indices.fedorovVolodkina.score, 1.8);
+		assert.equal(calls[0]?.method, "GET");
+		assert.equal(
+			calls[0]?.url,
+			"/api/patients/01950000-0000-7000-8000-000000000010/pediatric/indices",
+		);
+		assert.equal(calls[0]?.headers.authorization, "Bearer staff-tok-456");
+
+		stubFetch(() =>
+			new Response(JSON.stringify({ error: "PermissionDenied" }), {
+				status: 403,
+				headers: { "content-type": "application/json" },
+			}),
+		);
+		await assert.rejects(
+			() => fetchPediatricIndicesApi("01950000-0000-7000-8000-000000000010"),
+			(err: unknown) => err instanceof HttpResponseError && err.status === 403,
 		);
 	});
 });

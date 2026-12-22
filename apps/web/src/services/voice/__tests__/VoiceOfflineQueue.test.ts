@@ -5,7 +5,10 @@ import {
 	formatRestoredDictationsBadge,
 	type PendingTranscriptionRecord,
 } from "../VoiceOfflineQueue";
-import { executeDefaultSyncHandler } from "../offlineQueue/offlineQueueNetworkSync";
+import {
+	executeDefaultSyncHandler,
+	fetchSpeechRecordingChunks,
+} from "../offlineQueue/offlineQueueNetworkSync";
 import { UnifiedAudioClient } from "../UnifiedAudioClient";
 
 describe("VoiceOfflineQueue: IndexedDB / In-Memory Resilient Storage", () => {
@@ -366,6 +369,59 @@ describe("VoiceOfflineQueue: IndexedDB / In-Memory Resilient Storage", () => {
 			assert.strictEqual(polishRes.text, "Зуб 36: кариес дентина.");
 			assert.strictEqual(polishCalls[0]?.source, "recording_chunk");
 			assert.strictEqual(polishCalls[0]?.organizationId, undefined);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("fetchSpeechRecordingChunks calls /api/speech/chunks with scope query and rejects non-ok responses", async () => {
+		const originalFetch = globalThis.fetch;
+		const seenUrls: string[] = [];
+		try {
+			globalThis.fetch = (async (input: RequestInfo | URL) => {
+				seenUrls.push(String(input));
+				return new Response(
+					JSON.stringify([
+						{
+							id: "01945000-0000-7000-8000-000000000099",
+							organizationId: "01945000-0000-7000-8000-000000000001",
+							recordingId: "rec-1",
+							chunkIndex: 0,
+							source: "visit",
+							patientId: "01945000-0000-7000-8000-000000000002",
+							visitId: "01945000-0000-7000-8000-000000000010",
+							providerId: "browser_speech",
+							providerLabel: "Локальное распознавание",
+							mimeType: "audio/wav",
+							byteLength: 128,
+							durationMs: 1200,
+							language: "ru",
+							transcript: "Жалобы на боль от холодного",
+							confidence: 0.94,
+							status: "transcribed",
+							warnings: [],
+							clientRecordedAt: "2026-12-22T09:59:58.000Z",
+							createdAt: "2026-12-22T10:00:00.000Z",
+						},
+					]),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}) as typeof fetch;
+
+			const chunks = await fetchSpeechRecordingChunks({
+				recordingId: "rec-1",
+				visitId: "01945000-0000-7000-8000-000000000010",
+			});
+			assert.strictEqual(chunks.length, 1);
+			assert.strictEqual(chunks[0]?.transcript, "Жалобы на боль от холодного");
+			assert.ok(seenUrls[0]?.includes("/api/speech/chunks?recordingId=rec-1&visitId=01945000-0000-7000-8000-000000000010"));
+
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ error: "SpeechClinicalScopeError" }), {
+					status: 400,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
+			await assert.rejects(() => fetchSpeechRecordingChunks({ recordingId: "rec-1" }));
 		} finally {
 			globalThis.fetch = originalFetch;
 		}

@@ -2,9 +2,17 @@
  * offlineQueueNetworkSync.ts — Обработчик сетевой синхронизации с Speech API Fastify
  */
 
+import {
+	speechTranscriptionChunkSchema,
+	type SpeechTranscriptionChunk,
+} from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { z } from "zod";
+import { isPlainRecord, parseJsonResponse } from "../../../lib/apiResponseHandler";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import type { PendingTranscriptionRecord } from "./types";
 
@@ -142,4 +150,27 @@ export async function executeDefaultSyncHandler(
 		success: true,
 		text: record.rawText || "",
 	};
+}
+
+const speechChunksListSchema = z.array(speechTranscriptionChunkSchema);
+
+export async function fetchSpeechRecordingChunks(input: {
+	readonly recordingId: string;
+	readonly visitId?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+}): Promise<readonly SpeechTranscriptionChunk[]> {
+	const params = new URLSearchParams({ recordingId: input.recordingId.trim() });
+	if (input.visitId?.trim()) params.set("visitId", input.visitId.trim());
+	if (input.patientId?.trim()) params.set("patientId", input.patientId.trim());
+	const response = await fetchWithAbortTimeout(`/api/speech/chunks?${params.toString()}`, {
+		method: "GET",
+		credentials: "include",
+		cache: "no-store",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+	});
+	return parseJsonResponse(
+		response,
+		speechChunksListSchema,
+		"Не удалось загрузить фрагменты диктовки",
+	);
 }

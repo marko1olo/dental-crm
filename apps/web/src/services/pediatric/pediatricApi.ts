@@ -4,6 +4,7 @@
  * Закрывает канонические маршруты:
  * - GET/POST /api/patients/:patientId/pediatric/bravery-diploma
  * - GET/POST /api/patients/:patientId/pediatric/parent-memo
+ * - GET      /api/patients/:patientId/pediatric/indices
  * - GET      /api/pediatric/presets
  *
  * Инварианты:
@@ -119,6 +120,45 @@ const pediatricPresetsResponseSchema = z.object({
 	count: z.number().optional(),
 	presets: z.array(pediatricPresetDtoSchema),
 });
+
+export const fedorovVolodkinaSchema = z.object({
+	score: z.number(),
+	ratingText: z.string(),
+	evaluation: z.enum(["good", "moderate", "poor", "bad", "severe"]),
+	isOptimal: z.boolean(),
+});
+
+export const pediatricIndicesResponseSchema = z.object({
+	success: z.boolean(),
+	dentitionType: z.enum(["primary", "mixed", "permanent"]),
+	indices: z.object({
+		permanent: z.object({
+			kpuZ: z.number(),
+			kpuP: z.number(),
+			c: z.number(),
+			p: z.number(),
+			u: z.number(),
+		}),
+		primary: z.object({
+			kp: z.number(),
+			kpSurfaces: z.number(),
+			c: z.number(),
+			p: z.number(),
+			prematurelyExtracted: z.number(),
+			surfacesC: z.number(),
+			surfacesP: z.number(),
+		}),
+		totalMixedIndex: z.number(),
+		cariesActivity: z.enum(["high", "medium", "low"]),
+		fedorovVolodkina: fedorovVolodkinaSchema,
+	}),
+	counts: z.object({
+		primaryTeethCataloged: z.number(),
+		permanentTeethCataloged: z.number(),
+	}),
+});
+
+export type PediatricIndicesResponseDto = z.infer<typeof pediatricIndicesResponseSchema>;
 
 export interface SaveBraveryDiplomaPayload {
 	readonly patientName?: string | undefined;
@@ -328,4 +368,25 @@ export async function fetchPediatricPresetsApi(
 		"Не удалось загрузить детские протоколы",
 	);
 	return parsed.presets;
+}
+
+export async function fetchPediatricIndicesApi(
+	patientId: string,
+	signal?: AbortSignal | undefined,
+): Promise<PediatricIndicesResponseDto> {
+	const trimmedId = patientId.trim();
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedId)}/pediatric/indices`,
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			credentials: "include",
+			...(signal ? { signal } : {}),
+		},
+	);
+	return parseJsonResponse(
+		res,
+		pediatricIndicesResponseSchema,
+		"Не удалось рассчитать детские индексы",
+	);
 }

@@ -18,13 +18,16 @@ import { DentaAssistantDrawer } from "../../../components/copilot/DentaAssistant
 import { SecretInputSheet } from "../../../components/copilot/SecretInputSheet.js";
 import {
 	applyConfiguratorBatch,
+	callMcpServerTool,
 	discoverMcpServer,
 	fetchAiUsageBuckets,
 	getMcpPrompt,
 	importMcpConfigJson,
+	offloadAgentResearch,
 	previewConfiguratorDiff,
 	readMcpResource,
 	rollbackConfiguratorBatch,
+	routeTier0Command,
 	saveSecretDirectToVault,
 	type AgentHookDto,
 	type AgentRuleDto,
@@ -263,6 +266,61 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 					{ status: 200, headers: { "Content-Type": "application/json" } },
 				);
 			}
+			if (url.includes("/api/agent/tier0/route")) {
+				return new Response(
+					JSON.stringify({
+						ok: true,
+						data: {
+							matched: true,
+							bypassLlm: true,
+							intentKind: "ndfl_deduction_calc",
+							confidence: 1,
+							tokensSpent: 0,
+							parsedPayload: { refundKopecks: 1300000 },
+							responseTextRu: "Вычет: 13 000 ₽",
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (url.includes("/api/agent/mcp/calendar-rf/call")) {
+				return new Response(
+					JSON.stringify({
+						ok: true,
+						data: {
+							serverSlug: "calendar-rf",
+							toolName: "find_slots",
+							isError: false,
+							estimatedTokens: 24,
+							truncated: false,
+							wrappedOutput: "10:00, 14:30",
+							rawPrunedText: "10:00, 14:30",
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (url.includes("/api/agent/offload-research")) {
+				return new Response(
+					JSON.stringify({
+						ok: true,
+						data: {
+							ok: true,
+							model: "gemini-3.5-flash-lite",
+							provider: "agentrouter",
+							mode: "lite_model",
+							summaryText: "Краткая сводка готова",
+							estimatedTokens: 18,
+							truncated: false,
+							promptTokens: 120,
+							completionTokens: 18,
+							costKopecks: 5,
+							costKopecksExact: "5",
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
 			return new Response(JSON.stringify({ ok: false, error: "Forbidden" }), { status: 403 });
 		}) as typeof fetch;
 
@@ -320,6 +378,26 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 
 		const buckets = await fetchAiUsageBuckets();
 		assert.equal(buckets[0]?.costKopecks, 1850);
+
+		const tier0 = await routeTier0Command("ндфл 100000");
+		assert.equal(tier0.bypassLlm, true);
+		assert.equal(tier0.tokensSpent, 0);
+
+		const mcpCall = await callMcpServerTool("calendar-rf", {
+			toolName: "find_slots",
+			arguments: { date: "2026-12-22" },
+		});
+		assert.equal(mcpCall.wrappedOutput, "10:00, 14:30");
+		const mcpCallReq = calls.find((c) => c.url.includes("/api/agent/mcp/calendar-rf/call"));
+		assert.ok(mcpCallReq?.idempotencyKey && mcpCallReq.idempotencyKey.length >= 32);
+
+		const offload = await offloadAgentResearch({
+			topic: "Клиническая сводка",
+			rawContext: "Длинный клинический контекст для сжатия.",
+			maxSummaryTokens: 400,
+		});
+		assert.equal(offload.mode, "lite_model");
+		assert.equal(offload.summaryText, "Краткая сводка готова");
 
 		// Strict error throw (no silent null / empty array)
 		globalThis.fetch = (async (): Promise<Response> =>

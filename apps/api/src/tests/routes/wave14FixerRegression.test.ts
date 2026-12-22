@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import Fastify from "fastify";
 import { inventoryQuery, serializeInventoryItem } from "../../db/inventoryQuery.js";
+import { organizations, users } from "../../db/schema.js";
 import { inventoryRoutes, calculateAlertsFromItems } from "../../routes/inventory.js";
 import { treatmentConsumablesRoutes } from "../../routes/inventory/consumables/index.js";
 import { registerLanNetworkRoutes } from "../../routes/lanNetwork.js";
@@ -12,20 +13,61 @@ import { registerShiftRoutes } from "../../routes/shifts/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
-const ORG_A = "11111111-1111-4111-8111-111111111111";
-const ORG_B = "22222222-2222-4222-8222-222222222222";
-const USER_A = "33333333-3333-4333-8333-333333333333";
+const FIXTURE_NS = "wave14FixerRegression";
+const ORG_A = fixtureUuid(FIXTURE_NS, 1);
+const ORG_B = fixtureUuid(FIXTURE_NS, 2);
+const USER_A = fixtureUuid(FIXTURE_NS, 3);
+const SESSION_A = fixtureUuid(FIXTURE_NS, 4);
 
 function makeClinicAndStaffHeaders(orgId: string, role = "admin"): Record<string, string> {
 	const secret = authTokenSecret();
 	return {
 		[CLINIC_TOKEN_HEADER]: signToken({ organizationId: orgId, role: "clinic" }, secret, 3600),
-		[STAFF_TOKEN_HEADER]: signToken({ organizationId: orgId, userId: USER_A, role }, secret, 3600),
+		[STAFF_TOKEN_HEADER]: signToken(
+			{ organizationId: orgId, userId: USER_A, role, sessionId: SESSION_A },
+			secret,
+			3600,
+		),
 	};
 }
 
 describe("Wave 14 Fixer Surgeon Regression Guard", () => {
+	before(async () => {
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_A, name: "Клиника регрессии Wave 14" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: USER_A,
+					organizationId: ORG_A,
+					fullName: "Администратор Wave 14",
+					role: "admin",
+					currentSessionId: SESSION_A,
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						currentSessionId: SESSION_A,
+						isActive: true,
+					},
+				});
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+	});
 	it("[P0-1] serializeInventoryItem & calculateAlertsFromItems convert BigInt columns to JSON-safe numbers", () => {
 		const fakeItem: typeof import("../../db/schema.js").inventoryItems.$inferSelect = {
 			id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",

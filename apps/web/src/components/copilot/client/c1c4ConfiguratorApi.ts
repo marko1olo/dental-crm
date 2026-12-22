@@ -18,6 +18,7 @@ import {
 	McpTransportTypeSchema,
 	RunSkillScriptResultSchema,
 	ScheduledTaskRunStatusSchema,
+	Tier0RouteResultSchema,
 	generateUuidV7,
 	type CreateAgentHookInput,
 	type CreateAgentRuleInput,
@@ -30,6 +31,7 @@ import {
 	type PatchMcpServerInput,
 	type PatchScheduledTaskInput,
 	type RunSkillScriptResult,
+	type Tier0RouteResult,
 	type UpsertAgentSkillInput,
 } from "@dental/shared";
 import { z } from "zod";
@@ -329,6 +331,33 @@ const mcpGetPromptResponseSchema = z.object({
 	truncated: z.boolean(),
 	wrappedOutput: z.string(),
 });
+
+export const mcpCallToolResponseSchema = z.object({
+	serverSlug: z.string(),
+	toolName: z.string(),
+	isError: z.boolean(),
+	estimatedTokens: z.number().int().nonnegative(),
+	truncated: z.boolean(),
+	wrappedOutput: z.string(),
+	rawPrunedText: z.string(),
+});
+export type McpCallToolResponseDto = z.infer<typeof mcpCallToolResponseSchema>;
+
+export const offloadResearchResponseSchema = z.object({
+	ok: z.boolean(),
+	model: z.string(),
+	provider: z.string(),
+	mode: z.enum(["lite_model", "offline_extractive_summary"]),
+	summaryText: z.string(),
+	estimatedTokens: z.number().int().nonnegative(),
+	truncated: z.boolean(),
+	promptTokens: z.number().int().nonnegative(),
+	completionTokens: z.number().int().nonnegative(),
+	costKopecks: z.number().int().nonnegative(),
+	costKopecksExact: z.string(),
+	fallbackReason: z.string().optional(),
+});
+export type OffloadResearchResponseDto = z.infer<typeof offloadResearchResponseSchema>;
 
 const scheduledTasksListResponseSchema = z.object({
 	tasks: z.array(agentScheduledTaskDtoSchema),
@@ -1064,4 +1093,85 @@ export async function fetchAiUsageBuckets(
 		"Не удалось загрузить статистику расхода по контурам",
 	);
 	return parsed.buckets;
+}
+
+export async function routeTier0Command(
+	prompt: string,
+	apiBaseUrl?: string | null,
+): Promise<Tier0RouteResult> {
+	const url = resolveApiUrl("/api/agent/tier0/route", apiBaseUrl);
+	const res = await fetch(url, {
+		method: "POST",
+		credentials: "include",
+		headers: denteClinicalReadHeaders({
+			"Content-Type": "application/json",
+			Accept: "application/json",
+		}),
+		body: JSON.stringify({ prompt }),
+	});
+	return parseJsonEnvelope(
+		res,
+		Tier0RouteResultSchema,
+		"Не удалось разобрать быструю команду",
+	);
+}
+
+export async function callMcpServerTool(
+	slug: string,
+	input: {
+		readonly toolName: string;
+		readonly arguments?: Record<string, unknown> | undefined;
+	},
+	apiBaseUrl?: string | null,
+): Promise<McpCallToolResponseDto> {
+	const url = resolveApiUrl(`/api/agent/mcp/${encodeURIComponent(slug)}/call`, apiBaseUrl);
+	const res = await fetch(url, {
+		method: "POST",
+		credentials: "include",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			Accept: "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify({
+			toolName: input.toolName,
+			arguments: input.arguments ?? {},
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		mcpCallToolResponseSchema,
+		"Не удалось выполнить инструмент подключённого сервера",
+	);
+}
+
+export async function offloadAgentResearch(
+	input: {
+		readonly topic: string;
+		readonly rawContext: string;
+		readonly maxSummaryTokens?: number | undefined;
+	},
+	apiBaseUrl?: string | null,
+): Promise<OffloadResearchResponseDto> {
+	const url = resolveApiUrl("/api/agent/offload-research", apiBaseUrl);
+	const res = await fetch(url, {
+		method: "POST",
+		credentials: "include",
+		headers: denteClinicalReadHeaders({
+			"Content-Type": "application/json",
+			Accept: "application/json",
+		}),
+		body: JSON.stringify({
+			topic: input.topic,
+			rawContext: input.rawContext,
+			...(input.maxSummaryTokens !== undefined
+				? { maxSummaryTokens: input.maxSummaryTokens }
+				: {}),
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		offloadResearchResponseSchema,
+		"Не удалось подготовить краткую сводку",
+	);
 }

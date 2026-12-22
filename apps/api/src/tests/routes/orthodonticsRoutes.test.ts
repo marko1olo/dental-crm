@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { organizations, patients } from "../../db/schema.js";
+import { organizations, patients, users } from "../../db/schema.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerOrthodonticsRoutes } from "../../routes/orthodontics/index.js";
 import { linkOrthoServiceToBillingSafely } from "../../routes/orthodontics/orthoBillingService.js";
@@ -25,6 +25,9 @@ const OTHER_PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 const DOCTOR_ID = fixtureUuid(NAMESPACE, 5);
 const OTHER_DOCTOR_ID = fixtureUuid(NAMESPACE, 6);
 const MARKETER_ID = fixtureUuid(NAMESPACE, 7);
+const DOCTOR_SESSION_ID = fixtureUuid(NAMESPACE, 101);
+const OTHER_DOCTOR_SESSION_ID = fixtureUuid(NAMESPACE, 102);
+const MARKETER_SESSION_ID = fixtureUuid(NAMESPACE, 103);
 
 let ORG_HEADERS: Record<string, string> = {};
 let OTHER_ORG_HEADERS: Record<string, string> = {};
@@ -47,9 +50,36 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		process.env.NODE_ENV = "development";
 
 		const secret = authTokenSecret();
-		const tokenDoctor = signToken({ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor" }, secret, 3600);
-		const tokenOtherDoctor = signToken({ organizationId: OTHER_ORG_ID, userId: OTHER_DOCTOR_ID, role: "doctor" }, secret, 3600);
-		const tokenMarketer = signToken({ organizationId: ORG_ID, userId: MARKETER_ID, role: "marketer" }, secret, 3600);
+		const tokenDoctor = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: DOCTOR_ID,
+				role: "doctor",
+				sessionId: DOCTOR_SESSION_ID,
+			},
+			secret,
+			3600,
+		);
+		const tokenOtherDoctor = signToken(
+			{
+				organizationId: OTHER_ORG_ID,
+				userId: OTHER_DOCTOR_ID,
+				role: "doctor",
+				sessionId: OTHER_DOCTOR_SESSION_ID,
+			},
+			secret,
+			3600,
+		);
+		const tokenMarketer = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: MARKETER_ID,
+				role: "marketer",
+				sessionId: MARKETER_SESSION_ID,
+			},
+			secret,
+			3600,
+		);
 		ORG_HEADERS = { "x-dente-clinic-token": tokenDoctor, "x-dente-staff-token": tokenDoctor };
 		OTHER_ORG_HEADERS = { "x-dente-clinic-token": tokenOtherDoctor, "x-dente-staff-token": tokenOtherDoctor };
 		MARKETER_HEADERS = { "x-dente-clinic-token": tokenMarketer, "x-dente-staff-token": tokenMarketer };
@@ -66,6 +96,14 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 					id: OTHER_ORG_ID,
 					name: "Соседняя ортодонтическая клиника",
 				});
+				await db.insert(users).values({
+					id: OTHER_DOCTOR_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Ортодонт Соседней Клиники",
+					role: "doctor",
+					currentSessionId: OTHER_DOCTOR_SESSION_ID,
+					isActive: true,
+				});
 				await db.insert(patients).values({
 					id: OTHER_PATIENT_ID,
 					organizationId: OTHER_ORG_ID,
@@ -78,6 +116,24 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 					id: ORG_ID,
 					name: "Тестовая ортодонтическая клиника",
 				});
+				await db.insert(users).values([
+					{
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Ортодонт Основной Клиники",
+						role: "doctor",
+						currentSessionId: DOCTOR_SESSION_ID,
+						isActive: true,
+					},
+					{
+						id: MARKETER_ID,
+						organizationId: ORG_ID,
+						fullName: "Маркетолог Тестовой Клиники",
+						role: "marketer",
+						currentSessionId: MARKETER_SESSION_ID,
+						isActive: true,
+					},
+				]);
 				await db.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,

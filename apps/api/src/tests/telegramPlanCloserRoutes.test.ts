@@ -30,15 +30,23 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 	const DOCTOR_ID = fixtureUuid("tg-plan-closer-test", 2);
 	const PATIENT_ID = fixtureUuid("tg-plan-closer-test", 3);
 	const PLAN_ID = fixtureUuid("tg-plan-closer-test", 4);
+	const DOCTOR_SESSION_ID = fixtureUuid("tg-plan-closer-test", 11);
+	const FOREIGN_ORG_ID = fixtureUuid("tg-plan-closer-test", 99);
+	const FOREIGN_DOCTOR_ID = fixtureUuid("tg-plan-closer-test", 98);
+	const FOREIGN_SESSION_ID = fixtureUuid("tg-plan-closer-test", 97);
 
 	const BOT_TOKEN = "123456789:AAFakeTokenForPlanCloserTesting";
 	const TG_CHAT_ID = "987654321";
-	const signedHeadersFor = (orgId: string) => {
+	const signedHeadersFor = (
+		orgId: string,
+		userId = DOCTOR_ID,
+		sessionId = DOCTOR_SESSION_ID,
+	) => {
 		const secret = authTokenSecret();
 		return {
 			"x-dente-clinic-token": signToken({ organizationId: orgId }, secret, 3600),
 			"x-dente-staff-token": signToken(
-				{ userId: DOCTOR_ID, organizationId: orgId, role: "owner" },
+				{ userId, organizationId: orgId, role: "owner", sessionId },
 				secret,
 				3600,
 			),
@@ -93,13 +101,24 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 					.delete(communicationOutbox)
 					.where(eq(communicationOutbox.organizationId, TEST_ORG_ID));
 				await tx.insert(organizations).values({ id: TEST_ORG_ID, name: "Клиника DENTE Дожим Планов" }).onConflictDoNothing();
-				await tx.insert(users).values({
-					id: DOCTOR_ID,
-					organizationId: TEST_ORG_ID,
-					fullName: "Смирнова Анна Павловна",
-					email: "smirnova.closer@dente.local",
-					role: "doctor",
-				}).onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: DOCTOR_ID,
+						organizationId: TEST_ORG_ID,
+						fullName: "Смирнова Анна Павловна",
+						email: "smirnova.closer@dente.local",
+						role: "doctor",
+						currentSessionId: DOCTOR_SESSION_ID,
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							currentSessionId: DOCTOR_SESSION_ID,
+							isActive: true,
+						},
+					});
 				await tx.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: TEST_ORG_ID,
@@ -141,6 +160,31 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 					{ id: fixtureUuid("tg-plan-closer-test", 22), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 26, priceId: "P-26", quantity: 1, price: "69000.00", phase: 2 },
 					{ id: fixtureUuid("tg-plan-closer-test", 23), organizationId: TEST_ORG_ID, planId: PLAN_ID, toothNumber: 46, priceId: "P-46", quantity: 1, price: "69000.00", phase: 3 },
 				]).onConflictDoNothing();
+			});
+
+			await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: FOREIGN_ORG_ID, name: "Чужая клиника изоляции" })
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: FOREIGN_DOCTOR_ID,
+						organizationId: FOREIGN_ORG_ID,
+						fullName: "Соседний Владелец Клиники",
+						email: "foreign.closer@dente.local",
+						role: "owner",
+						currentSessionId: FOREIGN_SESSION_ID,
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							currentSessionId: FOREIGN_SESSION_ID,
+							isActive: true,
+						},
+					});
 			});
 		}
 	});
@@ -499,11 +543,14 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 		});
 
 		it("enforces tenant isolation and ignores spoofed ?organizationId query", async () => {
-			const FOREIGN_ORG_ID = fixtureUuid("tg-plan-closer-test", 99);
 			const pendingRes = await app.inject({
 				method: "GET",
 				url: `/api/telegram/treatment-plans/pending/${PATIENT_ID}?organizationId=${TEST_ORG_ID}`,
-				headers: signedHeadersFor(FOREIGN_ORG_ID),
+				headers: signedHeadersFor(
+					FOREIGN_ORG_ID,
+					FOREIGN_DOCTOR_ID,
+					FOREIGN_SESSION_ID,
+				),
 			});
 			assert.strictEqual(pendingRes.statusCode, 200);
 			const pendingBody = JSON.parse(pendingRes.body);
@@ -513,7 +560,11 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
 				headers: {
-					...signedHeadersFor(FOREIGN_ORG_ID),
+					...signedHeadersFor(
+						FOREIGN_ORG_ID,
+						FOREIGN_DOCTOR_ID,
+						FOREIGN_SESSION_ID,
+					),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({ monthsCount: 12 }),

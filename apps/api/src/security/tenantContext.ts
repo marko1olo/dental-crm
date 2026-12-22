@@ -117,7 +117,7 @@ export async function requireClinicalReadContext(
 		reply.code(401).send({
 			error: "UnverifiedOrganizationNotAllowed",
 			message:
-				"Для доступа к защищенным клиническим данным требуется проверенный токен авторизации.",
+				"Чтобы открыть медкарту, нужен действующий вход сотрудника.",
 			protectedArea,
 		});
 		return null;
@@ -145,7 +145,7 @@ export async function requireClinicalMutationContext(
 		reply.code(401).send({
 			error: "UnverifiedOrganizationCannotMutate",
 			message:
-				"Для изменения защищенных данных требуется проверенный токен авторизации рабочего кабинета.",
+				"Чтобы изменить записи клиники, войдите в рабочий кабинет.",
 			protectedArea,
 		});
 		return null;
