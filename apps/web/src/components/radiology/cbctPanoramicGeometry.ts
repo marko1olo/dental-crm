@@ -9,6 +9,111 @@ import { type DentalArchCurve } from "./cbctArchSplineMath";
 import { findOcclusalZPlane } from "./cbctAutoArchEngine";
 import { clientLogger } from "../../services/logging/clientLogger";
 
+/** Upper bound (mm) for standard dual-arch panoramic vertical coverage capturing both jaws and sinus floors. */
+export const PANORAMIC_STANDARD_DUAL_ARCH_MAX_HEIGHT_MM = 96.0;
+
+export interface PanoramicVerticalCoverage {
+	readonly minZMm: number;
+	readonly maxZMm: number;
+	readonly physicalHeightMm: number;
+	readonly heightMm: number;
+	readonly centerZMm: number;
+}
+
+/**
+ * Resolves physical Z bounds, vertical coverage height, and clamped center Z
+ * for a dual-arch panoramic reconstruction so upper maxillary root apices and
+ * sinus floors are not clipped when the arch curve sits on the mandible plane.
+ */
+export function resolvePanoramicVerticalCoverage(
+	volume: CbctVoxelVolume,
+	options?: {
+		readonly preferredCenterZMm?: number | undefined;
+		readonly maxHeightMm?: number | undefined;
+		readonly minHeightMm?: number | undefined;
+		readonly heightMm?: number | undefined;
+		readonly clampCenterToVolume?: boolean | undefined;
+	},
+): PanoramicVerticalCoverage {
+	const originZ = Number.isFinite(volume?.originMm?.z) ? volume.originMm.z : 0;
+	const depth = Number.isFinite(volume?.dimensions?.depth) ? volume.dimensions.depth : 0;
+	const spZ = Number.isFinite(volume?.spacingMm?.z) && volume.spacingMm.z > 0 ? volume.spacingMm.z : 0;
+	const rawPhysZ =
+		typeof volume?.physicalSizeMm?.z === "number" &&
+		Number.isFinite(volume.physicalSizeMm.z) &&
+		volume.physicalSizeMm.z > 0
+			? volume.physicalSizeMm.z
+			: depth > 0 && spZ > 0
+				? depth * spZ
+				: 0;
+
+	if (!(rawPhysZ > 0)) {
+		const fallbackH =
+			typeof options?.heightMm === "number" && Number.isFinite(options.heightMm) && options.heightMm > 0
+				? options.heightMm
+				: 74.0;
+		const fallbackC =
+			typeof options?.preferredCenterZMm === "number" && Number.isFinite(options.preferredCenterZMm)
+				? options.preferredCenterZMm
+				: originZ;
+		return {
+			minZMm: originZ - fallbackH * 0.5,
+			maxZMm: originZ + fallbackH * 0.5,
+			physicalHeightMm: 0,
+			heightMm: fallbackH,
+			centerZMm: fallbackC,
+		};
+	}
+
+	const minZMm = originZ;
+	const maxZMm = originZ + rawPhysZ;
+	const volCenterZ = originZ + rawPhysZ * 0.5;
+	const maxH =
+		typeof options?.maxHeightMm === "number" && Number.isFinite(options.maxHeightMm) && options.maxHeightMm > 0
+			? options.maxHeightMm
+			: PANORAMIC_STANDARD_DUAL_ARCH_MAX_HEIGHT_MM;
+	const minH =
+		typeof options?.minHeightMm === "number" && Number.isFinite(options.minHeightMm) && options.minHeightMm > 0
+			? options.minHeightMm
+			: 0;
+
+	let heightMm: number;
+	if (typeof options?.heightMm === "number" && Number.isFinite(options.heightMm) && options.heightMm > 0) {
+		heightMm = options.heightMm;
+	} else {
+		heightMm = Math.min(maxH, rawPhysZ);
+		if (minH > 0) {
+			heightMm = Math.max(minH, heightMm);
+		}
+	}
+
+	const requestedCenter =
+		typeof options?.preferredCenterZMm === "number" && Number.isFinite(options.preferredCenterZMm)
+			? options.preferredCenterZMm
+			: volCenterZ;
+	const clampCenterToVolume = options?.clampCenterToVolume ?? true;
+	let centerZMm: number;
+	if (clampCenterToVolume) {
+		const halfH = heightMm * 0.5;
+		const minCenter = minZMm + halfH;
+		const maxCenter = maxZMm - halfH;
+		centerZMm =
+			minCenter <= maxCenter
+				? Math.max(minCenter, Math.min(maxCenter, requestedCenter))
+				: volCenterZ;
+	} else {
+		centerZMm = requestedCenter;
+	}
+
+	return {
+		minZMm,
+		maxZMm,
+		physicalHeightMm: rawPhysZ,
+		heightMm,
+		centerZMm,
+	};
+}
+
 /**
  * Resolves the optimal Z height (mm) for the panoramic reconstruction.
  */

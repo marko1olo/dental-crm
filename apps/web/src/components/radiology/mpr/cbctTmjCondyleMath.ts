@@ -20,6 +20,7 @@ import {
 	type CbctHuCalibrationResult,
 } from "../cbctAutoArchTypes";
 import { CBCT_FOV_THRESHOLDS_MM, evaluateCbctFov } from "./cbctFovAwareness";
+import { jacobiEigenSymmetric3x3 } from "./cbctToothAxisSegmentation";
 
 /** SSOT bilateral TMJ minimum FOV thresholds (mm), shared with `cbctFovAwareness.ts`. */
 export const TMJ_BILATERAL_FOV_THRESHOLD_MM = {
@@ -102,6 +103,19 @@ export interface TmjCondyleQualityMetrics {
 	readonly method: "condhead_watershed";
 }
 
+export interface TmjCondyleLocalAxes {
+	readonly source: "pca_local" | "lps_fallback";
+	readonly medialLateral: Point3D;
+	readonly anterior: Point3D;
+	readonly superior: Point3D;
+	/** Eigenvalues of the 3x3 condyle voxel covariance matrix (mm^2), sorted descending. */
+	readonly eigenvaluesMm2: readonly [number, number, number] | null;
+	/** Estimated horizontal axial rotation (yaw) of the condylar axis relative to world +X (deg). */
+	readonly axialYawDeg: number;
+	/** Estimated coronal roll tilt of the superior axis relative to world +Z (deg). */
+	readonly coronalRollDeg: number;
+}
+
 export interface TmjCondyleAnalysisSuccess {
 	readonly ok: true;
 	readonly side: TmjSide | null;
@@ -116,6 +130,8 @@ export interface TmjCondyleAnalysisSuccess {
 	readonly boneThresholdHu: number;
 	readonly anteriorDirectionVector: Point3D;
 	readonly posteriorDirectionVector: Point3D;
+	readonly superiorDirectionVector?: Point3D | undefined;
+	readonly localAxes?: TmjCondyleLocalAxes | undefined;
 	readonly anteriorSpaceAjs: TmjJointSpaceMeasurement;
 	readonly superiorSpaceSjs: TmjJointSpaceMeasurement;
 	readonly posteriorSpacePjs: TmjJointSpaceMeasurement;
@@ -150,6 +166,8 @@ export interface TmjCondyleAnalysisOptions {
 	readonly boneThresholdHu?: number | undefined;
 	/** Allows dedicated single-joint TMJ volumes narrower than bilateral 90x55 mm FOV. */
 	readonly allowUnilateralFov?: boolean | undefined;
+	/** Enables PCA local condyle head axes (yaw/roll) for AJS/SJS/PJS rays with LPS fallback. Default: true. */
+	readonly useLocalCondyleAxes?: boolean | undefined;
 	readonly calibration?: CbctHuCalibrationResult | undefined;
 	/** Optional cooperative cancellation signal. */
 	readonly signal?: AbortSignal | undefined;
@@ -180,6 +198,275 @@ const INF_DIST_SQ = 1e20;
 const MIN_CORTICAL_COVERAGE = 0.75;
 const MIN_SUBCHONDRAL_VOID_MM3 = 0.75;
 const WATERSHED_BUCKETS = 512;
+const MIN_PCA_VOXELS = 24;
+/** Minimum eigenvalue ratio (~1.07x semi-axis ratio) required to trust a PCA principal direction. */
+const MIN_AXIS_ANISOTROPY_RATIO = 1.15;
+/** Maximum allowed tilt from world LPS axes (cos 45 deg) to prevent 90-degree axis swapping. */
+const MIN_WORLD_AXIS_ALIGNMENT_COS = Math.SQRT1_2;
+
+function normalizeVec3(v: Point3D): Point3D | null {
+	const len = Math.hypot(v.x, v.y, v.z);
+	if (!Number.isFinite(len) || len < 1e-6) return null;
+	return { x: v.x / len, y: v.y / len, z: v.z / len };
+}
+
+function crossVec3(a: Point3D, b: Point3D): Point3D {
+	return {
+		x: a.y * b.z - a.z * b.y,
+		y: a.z * b.x - a.x * b.z,
+		z: a.x * b.y - a.y * b.x,
+	};
+}
+
+function dotVec3(a: Point3D, b: Point3D): number {
+	return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function roundVec3(v: Point3D, digits = 4): Point3D {
+	return {
+		x: roundMm(v.x, digits),
+		y: roundMm(v.y, digits),
+		z: roundMm(v.z, digits),
+	};
+}
+
+function orientVec3(v: Point3D, ref: Point3D): Point3D {
+	return dotVec3(v, ref) >= 0 ? v : { x: -v.x, y: -v.y, z: -v.z };
+}
+
+function buildLpsFallbackAxes(
+	effectiveAnteriorY: -1 | 1,
+	eigenvaluesMm2: readonly [number, number, number] | null,
+): TmjCondyleLocalAxes {
+	return {
+		source: "lps_fallback",
+		medialLateral: { x: 1, y: 0, z: 0 },
+		anterior: { x: 0, y: effectiveAnteriorY, z: 0 },
+		superior: { x: 0, y: 0, z: 1 },
+		eigenvaluesMm2,
+		axialYawDeg: 0,
+		coronalRollDeg: 0,
+	};
+}
+
+/**
+ * Computes a local orthonormal condylar-head frame (medial-lateral, anterior, superior)
+ * using 3D PCA (`jacobiEigenSymmetric3x3`) over the segmented condyle mask.
+ * Falls back safely to world LPS axes when the mask is too small, nearly isotropic,
+ * or tilted beyond 45 degrees from LPS.
+ */
+function computeCondyleLocalAxes(
+	mask: Uint8Array,
+	gx: number,
+	gy: number,
+	gz: number,
+	boxMinX: number,
+	boxMinY: number,
+	boxMinZ: number,
+	stepX: number,
+	stepY: number,
+	stepZ: number,
+	centerMm: Point3D,
+	voxelCount: number,
+	effectiveAnteriorY: -1 | 1,
+): TmjCondyleLocalAxes {
+	if (voxelCount < MIN_PCA_VOXELS) {
+		return buildLpsFallbackAxes(effectiveAnteriorY, null);
+	}
+
+	const gSlice = gx * gy;
+	let cxx = 0;
+	let cxy = 0;
+	let cxz = 0;
+	let cyy = 0;
+	let cyz = 0;
+	let czz = 0;
+	for (let z = 0; z < gz; z++) {
+		const dz = boxMinZ + z * stepZ - centerMm.z;
+		const zOff = z * gSlice;
+		for (let y = 0; y < gy; y++) {
+			const dy = boxMinY + y * stepY - centerMm.y;
+			const rowOff = zOff + y * gx;
+			for (let x = 0; x < gx; x++) {
+				if (mask[rowOff + x] !== 1) continue;
+				const dx = boxMinX + x * stepX - centerMm.x;
+				cxx += dx * dx;
+				cxy += dx * dy;
+				cxz += dx * dz;
+				cyy += dy * dy;
+				cyz += dy * dz;
+				czz += dz * dz;
+			}
+		}
+	}
+
+	const invN = 1 / voxelCount;
+	const { eigenvalues, eigenvectors } = jacobiEigenSymmetric3x3([
+		cxx * invN,
+		cxy * invN,
+		cxz * invN,
+		cxy * invN,
+		cyy * invN,
+		cyz * invN,
+		cxz * invN,
+		cyz * invN,
+		czz * invN,
+	]);
+
+	const l0 = eigenvalues[0];
+	const l1 = eigenvalues[1];
+	const l2 = eigenvalues[2];
+	const eigRounded: readonly [number, number, number] = [
+		roundMm(l0, 3),
+		roundMm(l1, 3),
+		roundMm(l2, 3),
+	];
+	if (!Number.isFinite(l0) || !Number.isFinite(l1) || !Number.isFinite(l2) || l0 <= 1e-4) {
+		return buildLpsFallbackAxes(effectiveAnteriorY, null);
+	}
+
+	const sep01 = l1 > 1e-6 ? l0 / l1 : Number.POSITIVE_INFINITY;
+	const sep12 = l2 > 1e-6 ? l1 / l2 : Number.POSITIVE_INFINITY;
+	const sep02 = l2 > 1e-6 ? l0 / l2 : Number.POSITIVE_INFINITY;
+	if (sep02 < MIN_AXIS_ANISOTROPY_RATIO) {
+		return buildLpsFallbackAxes(effectiveAnteriorY, eigRounded);
+	}
+
+	const v0 = normalizeVec3(eigenvectors[0]);
+	const v1 = normalizeVec3(eigenvectors[1]);
+	const v2 = normalizeVec3(eigenvectors[2]);
+	if (!v0 || !v1 || !v2) {
+		return buildLpsFallbackAxes(effectiveAnteriorY, eigRounded);
+	}
+	const basisVecs: readonly [Point3D, Point3D, Point3D] = [v0, v1, v2];
+	const worldX: Point3D = { x: 1, y: 0, z: 0 };
+	const worldAnt: Point3D = { x: 0, y: effectiveAnteriorY, z: 0 };
+	const worldZ: Point3D = { x: 0, y: 0, z: 1 };
+
+	let ml: Point3D | null = null;
+	let ap: Point3D | null = null;
+	let si: Point3D | null = null;
+
+	// Case 1: all three principal axes are well separated — match best permutation to LPS (ML/AP/SI).
+	if (sep01 >= MIN_AXIS_ANISOTROPY_RATIO && sep12 >= MIN_AXIS_ANISOTROPY_RATIO) {
+		const perms: readonly (readonly [number, number, number])[] = [
+			[0, 1, 2],
+			[0, 2, 1],
+			[1, 0, 2],
+			[1, 2, 0],
+			[2, 0, 1],
+			[2, 1, 0],
+		];
+		let bestScore = -1;
+		let bestPerm: readonly [number, number, number] | null = null;
+		for (const p of perms) {
+			const eMl = basisVecs[p[0]] ?? v0;
+			const eAp = basisVecs[p[1]] ?? v1;
+			const eSi = basisVecs[p[2]] ?? v2;
+			const aMl = Math.abs(eMl.x);
+			const aAp = Math.abs(eAp.y);
+			const aSi = Math.abs(eSi.z);
+			if (
+				aMl < MIN_WORLD_AXIS_ALIGNMENT_COS ||
+				aAp < MIN_WORLD_AXIS_ALIGNMENT_COS ||
+				aSi < MIN_WORLD_AXIS_ALIGNMENT_COS
+			) {
+				continue;
+			}
+			const score = aMl + aAp + aSi;
+			if (score > bestScore) {
+				bestScore = score;
+				bestPerm = p;
+			}
+		}
+		if (bestPerm) {
+			ml = orientVec3(basisVecs[bestPerm[0]] ?? v0, worldX);
+			ap = orientVec3(basisVecs[bestPerm[1]] ?? v1, worldAnt);
+			si = orientVec3(basisVecs[bestPerm[2]] ?? v2, worldZ);
+		}
+	}
+
+	// Case 2: single dominant axis (e.g., cylindrical condyle with yaw or flattened dome with roll).
+	if (!ml || !ap || !si) {
+		const domIdx: 0 | 2 | null =
+			sep01 >= MIN_AXIS_ANISOTROPY_RATIO && sep12 < MIN_AXIS_ANISOTROPY_RATIO
+				? 0
+				: sep12 >= MIN_AXIS_ANISOTROPY_RATIO && sep01 < MIN_AXIS_ANISOTROPY_RATIO
+					? 2
+					: null;
+		if (domIdx === null) {
+			return buildLpsFallbackAxes(effectiveAnteriorY, eigRounded);
+		}
+		const dom = domIdx === 0 ? v0 : v2;
+		const ax = Math.abs(dom.x);
+		const ay = Math.abs(dom.y);
+		const az = Math.abs(dom.z);
+		const maxAlign = Math.max(ax, ay, az);
+		if (maxAlign < MIN_WORLD_AXIS_ALIGNMENT_COS) {
+			return buildLpsFallbackAxes(effectiveAnteriorY, eigRounded);
+		}
+		if (ax >= ay && ax >= az) {
+			ml = orientVec3(dom, worldX);
+			const dotZ = dotVec3(worldZ, ml);
+			si = normalizeVec3({ x: -ml.x * dotZ, y: -ml.y * dotZ, z: 1 - ml.z * dotZ });
+			if (si) {
+				si = orientVec3(si, worldZ);
+				const apNorm = normalizeVec3(crossVec3(si, ml));
+				ap = apNorm ? orientVec3(apNorm, worldAnt) : null;
+			}
+		} else if (az >= ax && az >= ay) {
+			si = orientVec3(dom, worldZ);
+			const dotA = dotVec3(worldAnt, si);
+			ap = normalizeVec3({
+				x: -si.x * dotA,
+				y: effectiveAnteriorY - si.y * dotA,
+				z: -si.z * dotA,
+			});
+			if (ap) {
+				ap = orientVec3(ap, worldAnt);
+				const mlNorm = normalizeVec3(crossVec3(ap, si));
+				ml = mlNorm ? orientVec3(mlNorm, worldX) : null;
+			}
+		} else {
+			ap = orientVec3(dom, worldAnt);
+			const dotZ = dotVec3(worldZ, ap);
+			si = normalizeVec3({ x: -ap.x * dotZ, y: -ap.y * dotZ, z: 1 - ap.z * dotZ });
+			if (si) {
+				si = orientVec3(si, worldZ);
+				const mlNorm = normalizeVec3(crossVec3(ap, si));
+				ml = mlNorm ? orientVec3(mlNorm, worldX) : null;
+			}
+		}
+	}
+
+	if (!ml || !ap || !si) {
+		return buildLpsFallbackAxes(effectiveAnteriorY, eigRounded);
+	}
+	// Guarantee right-handed orthonormal frame in DICOM LPS: det([ml, +Y_axis, si]) ≈ +1
+	// (when effectiveAnteriorY = -1, +Y_axis is posterior = -ap; when +1, +Y_axis is ap).
+	const posYAxis: Point3D =
+		effectiveAnteriorY === -1 ? { x: -ap.x, y: -ap.y, z: -ap.z } : ap;
+	const handedDet = dotVec3(crossVec3(ml, posYAxis), si);
+	if (
+		!Number.isFinite(handedDet) ||
+		handedDet < 0.99 ||
+		Math.abs(dotVec3(ml, ap)) > 0.01 ||
+		Math.abs(dotVec3(ml, si)) > 0.01 ||
+		Math.abs(dotVec3(ap, si)) > 0.01
+	) {
+		return buildLpsFallbackAxes(effectiveAnteriorY, eigRounded);
+	}
+
+	return {
+		source: "pca_local",
+		medialLateral: ml,
+		anterior: ap,
+		superior: si,
+		eigenvaluesMm2: eigRounded,
+		axialYawDeg: roundMm((Math.atan2(ml.y, ml.x) * 180) / Math.PI, 1),
+		coronalRollDeg: roundMm((Math.atan2(si.x, si.z) * 180) / Math.PI, 1),
+	};
+}
 
 function clampInt(v: number, min: number, max: number): number {
 	return v < min ? min : v > max ? max : v;
@@ -1916,15 +2203,44 @@ export function analyzeTmjCondyle(
 				? 1
 				: -1;
 	const metalSkipHu = Math.max(3200, cal.metalArtifactThresholdHu + 200);
-	const anteriorDirectionVector: Point3D = { x: 0, y: effectiveAnteriorY, z: 0 };
-	const posteriorDirectionVector: Point3D = { x: 0, y: -effectiveAnteriorY, z: 0 };
+	const useLocalAxes = options.useLocalCondyleAxes !== false;
+	const localAxesRaw = useLocalAxes
+		? computeCondyleLocalAxes(
+				seg.mask,
+				gx,
+				gy,
+				gz,
+				boxMinX,
+				boxMinY,
+				boxMinZ,
+				stepX,
+				stepY,
+				stepZ,
+				condyleCenterMm,
+				seg.voxelCount,
+				effectiveAnteriorY,
+			)
+		: buildLpsFallbackAxes(effectiveAnteriorY, null);
+
+	const antDir = localAxesRaw.anterior;
+	const supDir = localAxesRaw.superior;
+	const postDir: Point3D = { x: -antDir.x, y: -antDir.y, z: -antDir.z };
+	const anteriorDirectionVector = roundVec3(antDir, 4);
+	const posteriorDirectionVector = roundVec3(postDir, 4);
+	const superiorDirectionVector = roundVec3(supDir, 4);
+	const localAxes: TmjCondyleLocalAxes = {
+		...localAxesRaw,
+		medialLateral: roundVec3(localAxesRaw.medialLateral, 4),
+		anterior: anteriorDirectionVector,
+		superior: superiorDirectionVector,
+	};
 
 	const anteriorSpaceAjs = measureJointSpaceRay(
 		"anterior",
 		condyleCenterMm,
-		0,
-		effectiveAnteriorY,
-		0,
+		antDir.x,
+		antDir.y,
+		antDir.z,
 		sampleHu,
 		boneThresholdHu,
 		metalSkipHu,
@@ -1935,9 +2251,9 @@ export function analyzeTmjCondyle(
 	const superiorSpaceSjs = measureJointSpaceRay(
 		"superior",
 		condyleCenterMm,
-		0,
-		0,
-		1,
+		supDir.x,
+		supDir.y,
+		supDir.z,
 		sampleHu,
 		boneThresholdHu,
 		metalSkipHu,
@@ -1948,9 +2264,9 @@ export function analyzeTmjCondyle(
 	const posteriorSpacePjs = measureJointSpaceRay(
 		"posterior",
 		condyleCenterMm,
-		0,
-		-effectiveAnteriorY,
-		0,
+		postDir.x,
+		postDir.y,
+		postDir.z,
 		sampleHu,
 		boneThresholdHu,
 		metalSkipHu,
@@ -2016,6 +2332,8 @@ export function analyzeTmjCondyle(
 		boneThresholdHu: roundMm(boneThresholdHu, 1),
 		anteriorDirectionVector,
 		posteriorDirectionVector,
+		superiorDirectionVector,
+		localAxes,
 		anteriorSpaceAjs,
 		superiorSpaceSjs,
 		posteriorSpacePjs,

@@ -9,6 +9,7 @@ import {
 	findOcclusalZPlane,
 	generateCrossSectionSlices,
 	reconstructPanoramicView,
+	resolvePanoramicVerticalCoverage,
 	type PanoramicReconstructionResult,
 } from "../dentalCurveEngine";
 import { getSharedCbctWorkerBridge } from "../mpr/cbctWorkerBridge";
@@ -106,14 +107,22 @@ export function useCbctStudioArchReconstruction({
 		(offsetsMm: readonly number[] = [-4, -2, 0, 2, 4]): PanoramicReconstructionResult[] => {
 			if (!state.volume) return [];
 			const vol = state.volume;
-			const baseZ = state.archCurve.planeZMm ?? state.crosshairMm.z;
+			const coverage = resolvePanoramicVerticalCoverage(vol);
+			const rawBaseZ = state.archCurve.planeZMm ?? state.crosshairMm.z;
+			const baseCoverage =
+				coverage.heightMm < coverage.physicalHeightMm
+					? resolvePanoramicVerticalCoverage(vol, {
+							preferredCenterZMm: rawBaseZ,
+							heightMm: coverage.heightMm,
+						})
+					: coverage;
 			return offsetsMm.map((offset) =>
 				reconstructPanoramicView(vol, state.archCurve, {
 					windowWidth: state.windowWidth,
 					windowLevel: state.windowLevel,
 					invert: state.invertColors,
-					centerZMm: baseZ + offset,
-					heightMm: vol.physicalSizeMm?.z ? Math.min(78.0, vol.physicalSizeMm.z * 0.98) : 74.0,
+					centerZMm: baseCoverage.centerZMm + offset,
+					heightMm: coverage.heightMm,
 					pixelSpacingMm: 0.35,
 					focalTroughThicknessMm: Math.max(4.0, state.panoThicknessMm * 0.5),
 					projectionMode: state.panoProjectionMode,
@@ -128,6 +137,7 @@ export function useCbctStudioArchReconstruction({
 		if (!state.volume || !isOpen || state.volume.isProgressivePreview) return;
 
 		// 2-Phase 60 FPS reslice: coarsePreview=true while dragging arch handles, full-res on pointerup!
+		const coverage = resolvePanoramicVerticalCoverage(state.volume);
 		const modeNorm = state.panoProjectionMode;
 		const isAutoExposureMode =
 			modeNorm === "ray_sum" ||
@@ -140,7 +150,8 @@ export function useCbctStudioArchReconstruction({
 			windowWidth: state.windowWidth,
 			windowLevel: state.windowLevel,
 			invert: state.invertColors,
-			heightMm: state.volume.physicalSizeMm?.z ? Math.min(78.0, state.volume.physicalSizeMm.z * 0.98) : 74.0,
+			centerZMm: coverage.centerZMm,
+			heightMm: coverage.heightMm,
 			pixelSpacingMm: 0.25,
 			focalTroughThicknessMm: state.panoThicknessMm,
 			enableVariableTrough: state.panoTroughPreset === "variable",

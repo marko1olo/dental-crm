@@ -5,6 +5,9 @@
  */
 
 export {
+	type PanoramicVerticalCoverage,
+	PANORAMIC_STANDARD_DUAL_ARCH_MAX_HEIGHT_MM,
+	resolvePanoramicVerticalCoverage,
 	resolveOcclusalCenterZ,
 	downsampleVolumeData,
 	calculateToothMarkersOnPano,

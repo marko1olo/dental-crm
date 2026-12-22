@@ -22,6 +22,7 @@ import {
 	computeGaussianTroughWeights,
 	computePanoramicAttenuationWeight,
 	reconstructPanoramicView,
+	resolvePanoramicVerticalCoverage,
 } from "../cbctPanoramicReconstructionMath";
 import {
 	CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER,
@@ -527,5 +528,83 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			assert.equal(botLuma, 0, `${mode}: out-of-bounds bottom row must be #000 (got ${botLuma})`);
 			assert.ok(midLuma > 0, `${mode}: interior bone row must remain visible (got ${midLuma})`);
 		}
+	});
+
+	it("centers dual-arch OPG Z coverage across standard <=90 mm FOVs without clipping maxillary apices", () => {
+		const scenarios: ReadonlyArray<{
+			readonly label: string;
+			readonly originZ: number;
+			readonly physZ: number;
+			readonly mandZ: number;
+		}> = [
+			{ label: "OP300", originZ: -39.0, physZ: 78.0, mandZ: -4.4 },
+			{ label: "RAYSCAN Studio", originZ: -41.45, physZ: 82.9, mandZ: -9.6 },
+			{ label: "Vatech PHT-30LFO", originZ: -45.0, physZ: 90.0, mandZ: -12.6 },
+			{ label: "HDXWILL DENTRI-C", originZ: -40.0, physZ: 80.0, mandZ: -10.0 },
+		];
+
+		for (const sc of scenarios) {
+			const depth = Math.round(sc.physZ / 2.0);
+			const spZ = sc.physZ / depth;
+			const vol = createEmptyCbctVolume(32, 32, depth, 2.0, 200);
+			vol.originMm = { x: -32, y: -32, z: sc.originZ };
+			vol.spacingMm = { x: 2.0, y: 2.0, z: spZ };
+			vol.physicalSizeMm = { x: 64, y: 64, z: sc.physZ };
+			const arch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible", 12.0, sc.mandZ);
+
+			const cov = resolvePanoramicVerticalCoverage(vol);
+			const zTop = cov.centerZMm + cov.heightMm * 0.5;
+			const zBot = cov.centerZMm - cov.heightMm * 0.5;
+			const topClipMm = Math.max(0, sc.originZ + sc.physZ - zTop);
+			const botClipMm = Math.max(0, zBot - sc.originZ);
+			assert.equal(topClipMm, 0, `${sc.label}: topClip must be 0 mm, got ${topClipMm.toFixed(2)}`);
+			assert.equal(botClipMm, 0, `${sc.label}: botClip must be 0 mm, got ${botClipMm.toFixed(2)}`);
+			assert.equal(cov.heightMm, sc.physZ, `${sc.label}: standard FOV heightMm must cover full physZ`);
+
+			const pano = reconstructPanoramicView(vol, arch, {
+				widthPx: 32,
+				heightPx: 40,
+				centerZMm: cov.centerZMm,
+				heightMm: cov.heightMm,
+				projectionMode: "film_opg",
+			});
+			const panoTop = (pano.centerZMm ?? 0) + (pano.heightMm ?? 0) * 0.5;
+			const panoBot = (pano.centerZMm ?? 0) - (pano.heightMm ?? 0) * 0.5;
+			assert.ok(
+				Math.abs(panoTop - (sc.originZ + sc.physZ)) < 1e-6,
+				`${sc.label}: pano top (${panoTop}) must reach volume top (${sc.originZ + sc.physZ})`,
+			);
+			assert.ok(
+				Math.abs(panoBot - sc.originZ) < 1e-6,
+				`${sc.label}: pano bottom (${panoBot}) must reach volume bottom (${sc.originZ})`,
+			);
+		}
+
+		// Large FOV (140 mm) must cap height at 96 mm and clamp preferred center cleanly inside volume bounds
+		const tallVol = createEmptyCbctVolume(24, 24, 70, 2.0, 200);
+		tallVol.originMm = { x: -24, y: -24, z: -70 };
+		tallVol.physicalSizeMm = { x: 48, y: 48, z: 140 };
+		const clampedLow = resolvePanoramicVerticalCoverage(tallVol, { preferredCenterZMm: -65 });
+		assert.equal(clampedLow.heightMm, 96.0);
+		assert.equal(clampedLow.centerZMm, -22.0);
+		const clampedHigh = resolvePanoramicVerticalCoverage(tallVol, { preferredCenterZMm: 65 });
+		assert.equal(clampedHigh.centerZMm, 22.0);
+
+		// Narrow single-jaw FOV (40 mm) must stay centered inside volume bounds without leaving [minZ, maxZ]
+		const narrowVol = createEmptyCbctVolume(24, 24, 20, 2.0, 200);
+		narrowVol.originMm = { x: -24, y: -24, z: -20 };
+		narrowVol.physicalSizeMm = { x: 48, y: 48, z: 40 };
+		const narrowCov = resolvePanoramicVerticalCoverage(narrowVol, { preferredCenterZMm: -15 });
+		assert.equal(narrowCov.heightMm, 40.0);
+		assert.equal(narrowCov.centerZMm, 0.0);
+		assert.equal(narrowCov.centerZMm + narrowCov.heightMm * 0.5, 20.0);
+		assert.equal(narrowCov.centerZMm - narrowCov.heightMm * 0.5, -20.0);
+
+		// Even when CPU engine enforces minHeightMm=55 on a 40 mm volume, center stays safely at volume midpoint
+		const narrowMinCov = resolvePanoramicVerticalCoverage(narrowVol, {
+			preferredCenterZMm: -18,
+			minHeightMm: 55.0,
+		});
+		assert.equal(narrowMinCov.centerZMm, 0.0);
 	});
 });

@@ -767,7 +767,7 @@ describe("CBCT-W3C: TMJ condyle isolation & AJS/SJS/PJS measurements (condhead.p
 			assert.ok(res.sjsMm !== null && Math.abs(res.sjsMm - 3.0) <= 0.4, `0.4Z SJS=${res.sjsMm}`);
 			assert.ok(res.pjsMm !== null && Math.abs(res.pjsMm - 2.5) <= 0.3, `0.4Z PJS=${res.pjsMm}`);
 			const volErrPct = (Math.abs(res.condyleVolumeMm3 - expectedVolumeMm3) / expectedVolumeMm3) * 100;
-			assert.ok(volErrPct <= 15, `0.4Z volErr=${volErrPct.toFixed(1)}%`);
+			assert.equal(volErrPct <= 15, true, `0.4Z volErr=${volErrPct.toFixed(1)}%`);
 			assert.equal(res.warningRu, null);
 		}
 	});
@@ -884,6 +884,296 @@ describe("CBCT-W3C: TMJ condyle isolation & AJS/SJS/PJS measurements (condhead.p
 					false,
 					`Forbidden jargon "${tok}" leaked in "${msg}"`,
 				);
+			}
+		}
+	});
+
+	it("tracks a 20-degree yaw-rotated condylar head with PCA local axes so AJS/PJS stay symmetric while world LPS shifts", () => {
+		const center = { x: 15.0, y: 15.0, z: 12.0 };
+		const rx = 6.5; // elongated medial-lateral condyle head so yaw is well-conditioned
+		const ry = 3.8;
+		const rz = 3.4;
+		const yawDeg = 20.0;
+		const yawRad = (yawDeg * Math.PI) / 180;
+		const cosY = Math.cos(yawRad);
+		const sinY = Math.sin(yawRad);
+		const trueAjsMm = 2.0;
+		const truePjsMm = 2.0;
+		const trueSjsMm = 2.6;
+		const wallThickMm = 2.0;
+
+		const spacing = { x: 0.25, y: 0.25, z: 0.4 };
+		const width = 120;
+		const height = 120;
+		const depth = 60;
+		const sliceSize = width * height;
+		const data = new Int16Array(width * height * depth).fill(-1000);
+
+		for (let z = 0; z < depth; z++) {
+			const wz = z * spacing.z;
+			const dz = wz - center.z;
+			for (let y = 0; y < height; y++) {
+				const wy = y * spacing.y;
+				const dy = wy - center.y;
+				for (let x = 0; x < width; x++) {
+					const wx = x * spacing.x;
+					const dx = wx - center.x;
+
+					// Express voxel in condyle-local frame rotated by +20 deg yaw around +Z
+					const lx = dx * cosY + dy * sinY;
+					const ly = -dx * sinY + dy * cosY;
+					const lz = dz;
+					const ell = (lx / rx) ** 2 + (ly / ry) ** 2 + (lz / rz) ** 2;
+					if (ell <= 1.0) {
+						data[z * sliceSize + y * width + x] = ell >= 0.72 ? 1150 : 640;
+						continue;
+					}
+
+					// Symmetric fossa walls aligned with the rotated condyle local frame (parallel to local ML axis)
+					const inLocalSpan = Math.abs(lx) <= rx + 3.0;
+					const inAntWall =
+						inLocalSpan &&
+						Math.abs(lz) <= rz + 1.0 &&
+						ly <= -ry - trueAjsMm &&
+						ly >= -ry - trueAjsMm - wallThickMm;
+					const inPostWall =
+						inLocalSpan &&
+						Math.abs(lz) <= rz + 1.0 &&
+						ly >= ry + truePjsMm &&
+						ly <= ry + truePjsMm + wallThickMm;
+					const inSupWall =
+						inLocalSpan &&
+						Math.abs(ly) <= ry + truePjsMm + wallThickMm &&
+						lz >= rz + trueSjsMm &&
+						lz <= rz + trueSjsMm + wallThickMm;
+					if (inAntWall || inPostWall || inSupWall) {
+						data[z * sliceSize + y * width + x] = 1200;
+					}
+				}
+			}
+		}
+
+		// Add an asymmetric anterior-left cortical eminence spike ONLY on the world LPS -Y ray (not on the local AP ray)
+		// to prove world LPS rays shift while local PCA rays stay centered and symmetric on the true fossa.
+		const localVol: CbctVoxelVolume = {
+			id: "test-tmj-rotated-20deg",
+			dimensions: { width, height, depth },
+			spacingMm: spacing,
+			originMm: { x: 0, y: 0, z: 0 },
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+			data,
+			minHU: -1000,
+			maxHU: 1200,
+			isCalibrated: true,
+			isDisposed: false,
+		};
+
+		// Add a clear posterior osseous spur at world +Y ONLY (displaced laterally off local posterior ray by ~2.3 mm)
+		// to prove world LPS rays shift while local PCA rays stay centered and symmetric on the true fossa.
+		for (let z = 0; z < depth; z++) {
+			const wz = z * spacing.z;
+			if (Math.abs(wz - center.z) > 1.2) continue;
+			for (let y = 0; y < height; y++) {
+				const wy = y * spacing.y;
+				if (wy < center.y + ry + 1.1 || wy > center.y + ry + 1.9) continue;
+				for (let x = 0; x < width; x++) {
+					const wx = x * spacing.x;
+					if (Math.abs(wx - center.x) <= 0.6) {
+						data[z * sliceSize + y * width + x] = 1200;
+					}
+				}
+			}
+		}
+
+		const localRes = analyzeTmjCondyle({
+			volume: localVol,
+			seedMm: center,
+			side: "right",
+			useLocalCondyleAxes: true,
+		});
+		const worldRes = analyzeTmjCondyle({
+			volume: localVol,
+			seedMm: center,
+			side: "right",
+			useLocalCondyleAxes: false,
+		});
+
+		assert.equal(localRes.ok, true);
+		assert.equal(worldRes.ok, true);
+		if (localRes.ok && worldRes.ok) {
+			assert.equal(localRes.localAxes?.source, "pca_local");
+			assert.equal(worldRes.localAxes?.source, "lps_fallback");
+			assert.ok(
+				Math.abs((localRes.localAxes?.axialYawDeg ?? 0) - yawDeg) <= 4.0,
+				`Expected PCA axialYawDeg ~${yawDeg}°, got ${localRes.localAxes?.axialYawDeg}°`,
+			);
+			assert.ok(
+				localRes.ajsMm !== null && localRes.pjsMm !== null,
+				`Local AJS/PJS must be bounded (got ${localRes.ajsMm}, ${localRes.pjsMm})`,
+			);
+			const localDiff = Math.abs((localRes.pjsMm ?? 0) - (localRes.ajsMm ?? 0));
+			assert.ok(
+				localDiff <= 0.35,
+				`Local PCA AJS=${localRes.ajsMm} and PJS=${localRes.pjsMm} must remain symmetric (diff=${localDiff.toFixed(2)} mm)`,
+			);
+			assert.ok(
+				Math.abs((localRes.ajsMm ?? 0) - trueAjsMm) <= 0.35,
+				`Local AJS=${localRes.ajsMm} must match true gap ${trueAjsMm} mm`,
+			);
+			assert.ok(
+				Math.abs((localRes.pjsMm ?? 0) - truePjsMm) <= 0.35,
+				`Local PJS=${localRes.pjsMm} must match true gap ${truePjsMm} mm`,
+			);
+			assert.ok(
+				worldRes.ajsMm !== null && worldRes.pjsMm !== null,
+				`World LPS AJS/PJS must be bounded (got ${worldRes.ajsMm}, ${worldRes.pjsMm})`,
+			);
+			const worldDiff = Math.abs((worldRes.pjsMm ?? 0) - (worldRes.ajsMm ?? 0));
+			assert.ok(
+				worldDiff >= 0.6,
+				`World LPS AJS=${worldRes.ajsMm} vs PJS=${worldRes.pjsMm} must shift substantially on 20°-rotated condyle (diff=${worldDiff.toFixed(2)} mm)`,
+			);
+			assert.equal(worldRes.anteriorDirectionVector.x, 0);
+			assert.ok(Math.abs(localRes.anteriorDirectionVector.x) > 0.25, "Local anterior ray must rotate off pure Y axis");
+		}
+	});
+
+	it("falls back safely to world LPS axes for isotropic spherical condyles", () => {
+		const center = { x: 14.0, y: 14.0, z: 14.0 };
+		const sphereVol = createAnisotropicJointVolume({
+			width: 112,
+			height: 112,
+			depth: 112,
+			spacing: { x: 0.25, y: 0.25, z: 0.25 },
+			origin: { x: 0, y: 0, z: 0 },
+			condyleCenterMm: center,
+			condyleRadiusMm: { x: 4.0, y: 4.0, z: 4.0 },
+			ajsMm: 2.0,
+			sjsMm: 2.8,
+			pjsMm: 2.4,
+		});
+		const vol: CbctVoxelVolume = {
+			...sphereVol,
+			physicalSizeMm: { x: 100, y: 80, z: 60 },
+		};
+		const res = analyzeTmjCondyle({ volume: vol, seedMm: center, side: "left" });
+		assert.equal(res.ok, true);
+		if (res.ok) {
+			assert.equal(res.localAxes?.source, "lps_fallback");
+			assert.deepEqual(res.anteriorDirectionVector, { x: 0, y: -1, z: 0 });
+			assert.deepEqual(res.posteriorDirectionVector, { x: 0, y: 1, z: 0 });
+			assert.deepEqual(res.superiorDirectionVector, { x: 0, y: 0, z: 1 });
+			assert.equal(res.localAxes?.axialYawDeg, 0);
+			assert.equal(res.localAxes?.coronalRollDeg, 0);
+		}
+	});
+
+	it("handles coplanar flat condyles without NaN/Inf and mirrors L/R ±20° yaw with right-handed det=+1", () => {
+		const center = { x: 15.0, y: 15.0, z: 12.0 };
+		const spacing = { x: 0.25, y: 0.25, z: 0.4 };
+		const width = 120;
+		const height = 120;
+		const depth = 60;
+		const sliceSize = width * height;
+
+		// 1. Coplanar / pancake-flat disc (equal X/Y radii, thin Z -> degenerate in XY plane, dominant normal Z)
+		const flatData = new Int16Array(width * height * depth).fill(-1000);
+		for (let z = 0; z < depth; z++) {
+			const dz = z * spacing.z - center.z;
+			if (Math.abs(dz) > 0.6) continue;
+			for (let y = 0; y < height; y++) {
+				const dy = y * spacing.y - center.y;
+				for (let x = 0; x < width; x++) {
+					const dx = x * spacing.x - center.x;
+					if (dx * dx + dy * dy <= 5.0 * 5.0) {
+						flatData[z * sliceSize + y * width + x] = 900;
+					}
+				}
+			}
+		}
+		const flatRes = analyzeTmjCondyle({
+			volume: {
+				id: "test-tmj-coplanar",
+				dimensions: { width, height, depth },
+				spacingMm: spacing,
+				originMm: { x: 0, y: 0, z: 0 },
+				physicalSizeMm: { x: 100, y: 80, z: 60 },
+				data: flatData,
+				minHU: -1000,
+				maxHU: 900,
+				isCalibrated: true,
+				isDisposed: false,
+			},
+			seedMm: center,
+			side: "right",
+		});
+		assert.equal(flatRes.ok, true);
+		if (flatRes.ok && flatRes.localAxes) {
+			const { medialLateral: ml, anterior: ap, superior: si } = flatRes.localAxes;
+			for (const c of [ml.x, ml.y, ml.z, ap.x, ap.y, ap.z, si.x, si.y, si.z, flatRes.localAxes.axialYawDeg, flatRes.localAxes.coronalRollDeg]) {
+				assert.equal(Number.isFinite(c), true);
+			}
+			const py = { x: -ap.x, y: -ap.y, z: -ap.z };
+			const det =
+				ml.x * (py.y * si.z - py.z * si.y) -
+				ml.y * (py.x * si.z - py.z * si.x) +
+				ml.z * (py.x * si.y - py.y * si.x);
+			assert.ok(Math.abs(det - 1.0) <= 0.01, `Coplanar basis det must be +1, got ${det}`);
+		}
+
+		// 2. Mirrored right (+20°) vs left (-20°) elongated condyles: opposite yaw sign, det = +1, no axis flip
+		const buildMirrored = (yawDeg: number): CbctVoxelVolume => {
+			const rad = (yawDeg * Math.PI) / 180;
+			const cosY = Math.cos(rad);
+			const sinY = Math.sin(rad);
+			const rx = 6.5;
+			const ry = 3.8;
+			const rz = 3.4;
+			const d = new Int16Array(width * height * depth).fill(-1000);
+			for (let z = 0; z < depth; z++) {
+				const dz = z * spacing.z - center.z;
+				for (let y = 0; y < height; y++) {
+					const dy = y * spacing.y - center.y;
+					for (let x = 0; x < width; x++) {
+						const dx = x * spacing.x - center.x;
+						const lx = dx * cosY + dy * sinY;
+						const ly = -dx * sinY + dy * cosY;
+						const ell = (lx / rx) ** 2 + (ly / ry) ** 2 + (dz / rz) ** 2;
+						if (ell <= 1.0) d[z * sliceSize + y * width + x] = ell >= 0.72 ? 1150 : 640;
+					}
+				}
+			}
+			return {
+				id: `test-tmj-mirror-${yawDeg}`,
+				dimensions: { width, height, depth },
+				spacingMm: spacing,
+				originMm: { x: 0, y: 0, z: 0 },
+				physicalSizeMm: { x: 100, y: 80, z: 60 },
+				data: d,
+				minHU: -1000,
+				maxHU: 1150,
+				isCalibrated: true,
+				isDisposed: false,
+			};
+		};
+		const rightRes = analyzeTmjCondyle({ volume: buildMirrored(20), seedMm: center, side: "right" });
+		const leftRes = analyzeTmjCondyle({ volume: buildMirrored(-20), seedMm: center, side: "left" });
+		assert.equal(rightRes.ok, true);
+		assert.equal(leftRes.ok, true);
+		if (rightRes.ok && leftRes.ok && rightRes.localAxes && leftRes.localAxes) {
+			assert.equal(rightRes.localAxes.source, "pca_local");
+			assert.equal(leftRes.localAxes.source, "pca_local");
+			assert.ok(Math.abs(rightRes.localAxes.axialYawDeg - 20) <= 4, `right yaw=${rightRes.localAxes.axialYawDeg}`);
+			assert.ok(Math.abs(leftRes.localAxes.axialYawDeg + 20) <= 4, `left yaw=${leftRes.localAxes.axialYawDeg}`);
+			for (const axes of [rightRes.localAxes, leftRes.localAxes]) {
+				const { medialLateral: ml, anterior: ap, superior: si } = axes;
+				assert.ok(ml.x > 0 && ap.y < 0 && si.z > 0, "Expected consistent LPS axis signs across L/R");
+				const py = { x: -ap.x, y: -ap.y, z: -ap.z };
+				const det =
+					ml.x * (py.y * si.z - py.z * si.y) -
+					ml.y * (py.x * si.z - py.z * si.x) +
+					ml.z * (py.x * si.y - py.y * si.x);
+				assert.ok(Math.abs(det - 1.0) <= 0.01, `Mirrored basis det must be +1, got ${det}`);
 			}
 		}
 	});
