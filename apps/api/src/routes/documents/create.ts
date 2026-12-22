@@ -38,7 +38,6 @@ export async function register(app: FastifyInstance) {
 		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 			// 152-ФЗ / 323-ФЗ: Создание медицинских документов запрещено маркетологам

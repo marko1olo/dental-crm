@@ -22,7 +22,6 @@ import { inventoryStockBodySchema } from "./types.js";
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const stockAdjustParamsSchema = z.object({

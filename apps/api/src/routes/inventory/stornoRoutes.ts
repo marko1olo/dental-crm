@@ -15,7 +15,6 @@ export { handleOverdraftAlertRequest, handleStornoRequest } from "./storno/index
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const stornoParamsSchema = z.object({

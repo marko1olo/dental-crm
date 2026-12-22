@@ -123,7 +123,6 @@ export async function register(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request: req, reply }) => {
 			const parsedParams = documentUkepSignParamsSchema.safeParse(req.params);

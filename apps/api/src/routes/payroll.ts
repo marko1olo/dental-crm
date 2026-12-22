@@ -33,7 +33,6 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		permission: { anyOf: ["payroll.read", "payroll.read.own", "schedule.read", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 			missingOrgStatusCode: 401,
 			missingOrgPayload: {
 				error: "AuthRequired",
@@ -102,7 +101,6 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		permission: { anyOf: ["payroll.read", "payroll.read.own", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: ({ tx, request, reply }) => handleGetDoctorTodaySummary(request, reply, tx),
 	});

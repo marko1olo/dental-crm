@@ -33,7 +33,6 @@ export async function register(app: FastifyInstance) {
 		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 			const parsedParams = documentIdParamsSchema.safeParse(req.params);

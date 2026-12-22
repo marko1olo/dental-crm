@@ -184,7 +184,6 @@ function readRoleMatrixOverrides(
 export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance): void {
 	const staffSettingsAuth = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 	const staffWritePermission = {
 		customCheck: async (
@@ -201,7 +200,6 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		authOptions: {
 			requireStaffToken: true,
 			allowClinicTokenWithoutStaff: false,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const commissions = await listDoctorCommissionRatesInDb(organizationId, tx);

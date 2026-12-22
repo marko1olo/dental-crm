@@ -64,7 +64,6 @@ const staffSettingsMutationSchema = {
 
 const staffSettingsAuthOptions = {
 	requireStaffToken: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerStaffMemberRoutes(app: FastifyInstance): void {

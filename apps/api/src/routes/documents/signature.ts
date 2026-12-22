@@ -162,7 +162,6 @@ const verifyPepSmsSchema = z
 export async function register(app: FastifyInstance) {
 	const signatureAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 	const signaturePermission = { anyOf: ["clinical.write", "patients.write"] } as const;
 

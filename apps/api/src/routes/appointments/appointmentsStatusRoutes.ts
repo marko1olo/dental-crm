@@ -340,7 +340,6 @@ export function registerAppointmentStatusRoutes(
 ) {
 	const authOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 		distinguishExpiredClinicToken: true,
 	} as const;
 

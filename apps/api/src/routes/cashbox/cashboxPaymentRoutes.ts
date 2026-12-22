@@ -62,7 +62,6 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, reply, runReadTx, runWriteTx }) => {
 			let result = await runReadTx((tx) =>
@@ -160,7 +159,6 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, reply, runReadTx, runWriteTx }) => {
 			let reasons = await runReadTx((tx) =>
@@ -205,7 +203,6 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		permission: "finance.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsed = cashOperationListQuerySchema.safeParse(request.query || {});
