@@ -520,6 +520,38 @@ UNKNOWN-реестр — батчи 3 и 4; ничего из UNKNOWN не вы�
   измерял; S2 фиксировал молчаливые Suspense (D-15) — граница внутри приложения
   мягче, чем на boot.
 
+## Батч 11 — demo-предикаты крупно, токены, печать (L1, 2026-12-22)
+
+### Точный дифф двух demo-предикатов (прочитаны оба лично)
+Общее: триггеры search (demo=true/1, showcase, cbct*), hash (#demo…),
+sticky-запись localStorage dente_demo_showcase=true, фолбэк на LS,
+env IS_DEMO_SHOWCASE/VITE_DEMO_SHOWCASE/VITE_DEMO_MODE.
+Расхождения — predicates.ts шире:
+- search: дополнительно `odontogram`, `stand=` (predicates.ts:67-82);
+- hash: дополнительно `visiograph`, `rvg` (predicates.ts:85-96);
+- index.ts (основной, через demoModeEngine) этих подстрок не знает.
+Итог: одна и та же ссылка с «rvg»/«odontogram» включает демо в коде,
+читающем predicates (напр. auditComplianceExporter), и не включает в коде
+через index. Плюс sticky LS: сброс только явным demo=false.
+Фикс: один предикат; триггеры — точные параметры (?demo=1), не подстроки.
+
+### clinic_token: эмиссия и демо-токены в том же authMode (расширяет D-01)
+- Выпуск: signTokenWithKeyRing при регистрации (registrationRoutes.ts:543)
+  и универсальном логине (universalLoginHandlers.ts:113).
+- sessionRoutes.ts:113-126: префиксы `demo-showcase-token` /
+  `demo-showcase-clinic-token` принимаются как валидный clinic token при
+  резолве сессии (мимо KeyRing). Вместе с D-01: демо-токен клиники на
+  маршрутах с флагом даёт те же права, что боевой.
+- Фикс: демо-токены — отдельный authMode без права на финансовые маршруты.
+
+### Печать: поверхность шире одного случая
+- DentePrintEngine используется в 68 файлах — печать документов массовая.
+- `getSanpinBatchRecords(true)` (демо-записи): 6 вхождений в 5 файлах,
+  из них прод — только SterilizationBatchCycleModal (D-05); остальные тесты.
+- Контраст (сильное): рецепты защищены анти-фабрикационными тестами,
+  называющими конкретные фейки («77-АА», «004821» не должны появляться —
+  CopilotClinicalCards.test.tsx:58-141). Паттерн для D-05 готов, применять надо его же.
+
 ## Батч 2 — личные метрики L1 (замерено 2026-12-22, rg/Get-Content)
 
 ### Гигантские файлы (строки, без тестов)
