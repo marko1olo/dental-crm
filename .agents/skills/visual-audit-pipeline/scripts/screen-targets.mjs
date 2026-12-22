@@ -907,3 +907,106 @@ export const SCREEN_TARGETS = [
 		files: ["apps/web/src/components/InventoryView.tsx"],
 	},
 ];
+
+export const CORE_PRESET_IDS = [
+	"001", "002", "003", "004", "005", "006", "007", "008", "009", "010",
+	"013", "015", "030", "032", "035",
+];
+
+export const STATE_SPECS = {
+	"desktop-light": { id: "desktop-light", vpKey: "desktop", theme: "light", width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+	"desktop-dark": { id: "desktop-dark", vpKey: "desktop", theme: "dark", width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+	"mobile-light": { id: "mobile-light", vpKey: "mobile", theme: "light", width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
+	"mobile-dark": { id: "mobile-dark", vpKey: "mobile", theme: "dark", width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
+};
+
+export const DEFAULT_STATES = ["desktop-light", "desktop-dark", "mobile-light", "mobile-dark"];
+
+export function resolveStates(statesArg, deviceScaleOverride = null) {
+	const rawList = Array.isArray(statesArg)
+		? statesArg
+		: statesArg
+			? String(statesArg).split(",")
+			: DEFAULT_STATES;
+	const tokens = rawList.map((s) => s.trim().toLowerCase()).filter(Boolean);
+	if (tokens.length === 0) {
+		throw new Error("Не указано ни одного состояния (--states). Допустимые: " + DEFAULT_STATES.join(", "));
+	}
+	if (deviceScaleOverride !== null && deviceScaleOverride !== undefined && deviceScaleOverride !== 1 && deviceScaleOverride !== 2) {
+		throw new Error(`Недопустимый --device-scale=${deviceScaleOverride}. Допустимы 1 или 2.`);
+	}
+	const seen = new Set();
+	const resolved = [];
+	for (const token of tokens) {
+		const base = STATE_SPECS[token];
+		if (!base) {
+			throw new Error(`Неизвестное состояние "${token}". Допустимые: ${DEFAULT_STATES.join(", ")}`);
+		}
+		if (seen.has(base.id)) continue;
+		seen.add(base.id);
+		resolved.push({
+			...base,
+			deviceScaleFactor: deviceScaleOverride ?? base.deviceScaleFactor,
+		});
+	}
+	return resolved;
+}
+
+function normalizePath(p) {
+	return String(p || "").replaceAll("\\", "/").replace(/^\.\//, "");
+}
+
+function matchesScreenQuery(target, query) {
+	const q = query.trim().toLowerCase();
+	if (!q) return false;
+	if (target.id.toLowerCase() === q) return true;
+	if (target.component.toLowerCase() === q || target.component.toLowerCase().includes(q)) return true;
+	if (target.domain.toLowerCase() === q) return true;
+	const hashToken = (target.hash || "").split("?")[0].replace(/^#\/?/, "").toLowerCase();
+	return hashToken === q;
+}
+
+export function resolveScreenTargets({
+	screens = null,
+	preset = null,
+	groups = null,
+	changedFiles = [],
+	allTargets = SCREEN_TARGETS,
+} = {}) {
+	if (screens && screens.length > 0) {
+		const picked = new Map();
+		const unmatched = [];
+		for (const q of screens) {
+			const matches = allTargets.filter((t) => matchesScreenQuery(t, q));
+			if (matches.length === 0) unmatched.push(q);
+			for (const m of matches) picked.set(m.id, m);
+		}
+		if (unmatched.length > 0) {
+			throw new Error(`Экраны не найдены в реестре screen-targets.mjs: ${unmatched.join(", ")}`);
+		}
+		return [...picked.values()];
+	}
+	if (groups && groups.length > 0) {
+		const groupSet = new Set(groups.map((g) => g.trim().toLowerCase()).filter(Boolean));
+		const matched = allTargets.filter((t) => groupSet.has(t.group));
+		if (matched.length === 0) {
+			throw new Error(`Группы не найдены в реестре: ${[...groupSet].join(", ")}`);
+		}
+		return matched;
+	}
+	if (preset === "all") return [...allTargets];
+	if (preset === "changed") {
+		const normChanged = changedFiles.map(normalizePath).filter(Boolean);
+		if (normChanged.length === 0) return [];
+		const matched = allTargets.filter((t) =>
+			t.files.some((tf) => {
+				const ntf = normalizePath(tf);
+				const dir = ntf.includes("/") ? ntf.slice(0, ntf.lastIndexOf("/") + 1) : "";
+				return normChanged.some((cf) => cf === ntf || (dir && cf.startsWith(dir)));
+			}),
+		);
+		return matched;
+	}
+	const coreSet = new Set(CORE_PRESET_IDS);
+	return allTargets.filter((t) => coreSet.has(t.id));
+}

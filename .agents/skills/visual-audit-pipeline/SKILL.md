@@ -14,6 +14,7 @@ trigger: manual
 > **Статус:** 🟡 Инфраструктура полностью собрана, протестирована и ждёт боевого запуска.
 > **Цель:** Вычистить ВСЁ визуальное и UX-говно фронтенда за **2–4 итерации**, не сломав ни бизнес-логику, ни типы, ни работающие клинические модули.
 > **Рекомендуемая команда запуска (в будущем):** `/goal Запустить Visual Audit Pipeline — Раунд 1` или `/teamwork`
+> **ЖЁСТКОЕ ПРАВИЛО ЧТЕНИЯ ДЛЯ ВСЕХ СУБАГЕНТОВ (ЗАПРЕТ СКИММИНГА):** До начала любой фазы (Collector / Critic / Foundation Fixer / Domain Fixer / Verifier) физически прочитай **ЦЕЛИКОМ** (`read_file` чанками до EOF) этот `SKILL.md`, все профильные `references/*.md` (`CRITIQUE_RUBRIC.md`, `SCREEN_REGISTRY.md`, `LEDGER_AND_JSON_SCHEMA.md`, `AGENT_PROMPTS.md`) и каждый документ/файл, указанный в ТЗ или сообщении L1. Нельзя «вспоминать по памяти», опираться на сводку или пропускать файл (если не найден — найди через `batch_search` и укажи явно). В отчёте каждого субагента обязательна строка `Прочитано целиком ДО работы: <пути>` — без неё вердикт/фикс = БРАК и возврат.
 
 ---
 
@@ -155,6 +156,31 @@ docs/audits/visual-pipeline/              ← Отслеживается в git!
    + перепроверка критиками всех экранов, где были фиксы или регрессии. Обязательная интеграция с [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md): ни один экран волны `F2-C` (перенос на `components/ui/`) не принимается без свежего `check:ui-xray` и 4-State PNG.
 7. **Критерий выхода из цикла:** После финальной приёмки по всем группам `SCREEN_TARGETS` в `DEFECT_LEDGER.json`: `P0 === 0`, `P1 === 0`, `P2 <= 5`, `regressions === 0` по `verify_round_diff.mjs` и `check:ui-xray --all` = `0`.
 8. **Точечные UI-волны и Двойная Перепроверка (`Anti-Paper-Done`):** Даже вне полного 70-экранного раунда каждая UI-волна обязана: (а) снимать `Tab-by-Tab` 4-State PNG для каждой затронутой вкладки/режима, (б) проходить собственного независимого `flash`-критика воркера (`Уровень 1`), (в) проходить **второго независимого `flash`-критика L1 (`Уровень 2`)** и Матрицу Трассировки ТЗ перед коммитом (0 бумажных `✅ DONE`, 0 комплиментов).
+
+---
+
+## 7. ЕДИНЫЕ РЕЛЬСЫ ЗАХВАТА И КРИТИКОВ (ЗАПРЕТ НОВЫХ `scratch/capture_*.mjs`)
+
+Не создавайте одноразовые скрипты захвата в `scratch/` — используйте единый набор команд (размещён в `.agents/skills/visual-audit-pipeline/scripts/`, бюджет `scripts/` остаётся `205/205`):
+
+```powershell
+# 1. Захват 4-State PNG + telemetry.json + попиксельный diff (--dry-run без браузера)
+npm run qa:capture -- --screens 001,004,032 --states desktop-light,desktop-dark,mobile-light,mobile-dark --blind --out scratch/visual_runs/demo_run
+
+# 2. Подготовка слепого манифеста и задания для критика (ui_4state или cbct_arch_opg)
+npm run qa:critic:prepare -- --run-dir scratch/visual_runs/demo_run --profile ui_4state --blind
+
+# 3. Жёсткая проверка critic_report.json (100% слотов, все оси, DISAGREEMENT при ложном ACCEPT, журнал critic_ledger.jsonl)
+npm run qa:critic:validate -- --manifest scratch/visual_runs/demo_run/critic_manifest.json --report scratch/visual_runs/demo_run/critic_report.json
+
+# 4. Сравнение двух раундов (Δ оценки, новые и закрытые REJECT)
+npm run qa:critic:diff -- --before scratch/visual_runs/before/critic_report.json --after scratch/visual_runs/after/critic_report.json
+
+# 5. Инвентаризация старых одноразовых скриптов (только чтение, без удаления)
+npm run qa:inventory
+```
+
+Карта 700+ старых одноразовых скриптов в `scratch/` и `apps/web/`: [`references/ADHOC_CAPTURE_INVENTORY.md`](references/ADHOC_CAPTURE_INVENTORY.md).
 
 ---
 

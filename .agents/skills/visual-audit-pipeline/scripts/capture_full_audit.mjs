@@ -60,7 +60,7 @@ function parseArgs(argv) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function makeUuidV7() {
+export function makeUuidV7() {
 	const bytes = crypto.randomBytes(16);
 	const ts = BigInt(Date.now());
 	bytes[0] = Number((ts >> 40n) & 0xffn);
@@ -115,13 +115,13 @@ async function waitForOptionalSelector(page, selector, timeoutMs) {
 	}
 }
 
-async function provisionClinic(prefix, withSeedData) {
+export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE) {
 	const uniqueId = `${prefix}-${Date.now()}`;
 	const email = `${uniqueId}@dente.local`;
 	const password = "AuditPassword123!";
 	const ownerPin = "123456";
 
-	const initRes = await fetch(`${API_BASE}/api/auth/setup/init`, {
+	const initRes = await fetch(`${apiBase}/api/auth/setup/init`, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
@@ -141,7 +141,7 @@ async function provisionClinic(prefix, withSeedData) {
 	const initJson = await initRes.json();
 	const initData = initJson?.data ?? initJson;
 
-	const unlockRes = await fetch(`${API_BASE}/api/auth/staff/unlock`, {
+	const unlockRes = await fetch(`${apiBase}/api/auth/staff/unlock`, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
@@ -174,7 +174,7 @@ async function provisionClinic(prefix, withSeedData) {
 		};
 
 		// 1. Взрослый пациент с аллергией (для карточки, ЭМК, одонтограммы, кассы)
-		const p1Res = await safeFetch(`${API_BASE}/api/patients`, {
+		const p1Res = await safeFetch(`${apiBase}/api/patients`, {
 			method: "POST",
 			headers,
 			body: JSON.stringify({
@@ -190,7 +190,7 @@ async function provisionClinic(prefix, withSeedData) {
 		}
 
 		// 2. Второй пациент (ребёнок) + третий (для списков и очередей)
-		await safeFetch(`${API_BASE}/api/patients`, {
+		await safeFetch(`${apiBase}/api/patients`, {
 			method: "POST",
 			headers: { ...headers, "Idempotency-Key": makeUuidV7() },
 			body: JSON.stringify({
@@ -205,7 +205,7 @@ async function provisionClinic(prefix, withSeedData) {
 			const start = new Date();
 			start.setMinutes(0, 0, 0);
 			const end = new Date(start.getTime() + 60 * 60 * 1000);
-			await safeFetch(`${API_BASE}/api/appointments`, {
+			await safeFetch(`${apiBase}/api/appointments`, {
 				method: "POST",
 				headers: { ...headers, "Idempotency-Key": makeUuidV7() },
 				body: JSON.stringify({
@@ -223,16 +223,16 @@ async function provisionClinic(prefix, withSeedData) {
 	return auth;
 }
 
-function buildTargetUrl(target, auth) {
+export function buildTargetUrl(target, auth, appBase = APP_BASE) {
 	let hash = target.hash || "#shift";
 	hash = hash
 		.replace("{{patientId}}", auth.patientId || "")
 		.replace("{{organizationId}}", auth.organizationId || "");
 	const query = target.urlQuery || "";
-	return `${APP_BASE}/${query}${hash}`;
+	return `${appBase}/${query}${hash}`;
 }
 
-async function applyTheme(page, theme) {
+export async function applyTheme(page, theme) {
 	await page.evaluate((th) => {
 		document.documentElement.setAttribute("data-theme", th);
 		const isDark = th === "dark";
@@ -248,7 +248,7 @@ async function applyTheme(page, theme) {
 	await wait(350);
 }
 
-async function waitForTargetContentReady(page, target, vp) {
+export async function waitForTargetContentReady(page, target, vp) {
 	if (target.id === "073") {
 		try {
 			await page.waitForFunction(
@@ -428,7 +428,7 @@ async function waitForTargetContentReady(page, target, vp) {
 	}
 }
 
-async function runTrigger(page, trigger) {
+export async function runTrigger(page, trigger) {
 	if (!trigger) return;
 	if (trigger.type === "hotkey") {
 		await page.keyboard.press(trigger.key);
@@ -793,7 +793,9 @@ async function main() {
 	process.stdout.write(`\n📊 ROUND ${opts.round} CAPTURE COMPLETE: ${finalStats.total} shots | blank=${finalStats.blankCount} | dup=${finalStats.duplicateCount} | failed=${failedCount}\n`);
 }
 
-main().catch((err) => {
-	console.error("Fatal error:", err);
-	process.exit(2);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+	main().catch((err) => {
+		console.error("Fatal error:", err);
+		process.exit(2);
+	});
+}

@@ -47,6 +47,11 @@
 *   `npm run check:limits` — Контроль размера модулей по Мандату 8b (200–300 строк, макс 500).
 *   `npm run check:scripts-budget` — Контроль канонического ядра `scripts/` (потолок `<= 205`, блок одноразовых `capture-*`/`smoke-*-source.mjs` и целостность ссылок `package.json`/CI).
 *   `npm run proof:capture -- --list-presets` — Канонический раннер 4-State PNG (`scripts/visual-harness.mjs` + `scripts/visual-presets.json`; `--preset=<id>`, `--group=lifecycle`, `--all`).
+*   `npm run qa:capture -- --preset core --blind` — Единый сбор 4-State PNG с `telemetry.json`, проверкой готовности без экрана загрузки, `--crop`, `--full-scroll`, `--modal` и попиксельным `--diff-baseline` (`.agents/skills/visual-audit-pipeline/scripts/visualCaptureCli.mjs`).
+*   `npm run qa:critic:prepare -- --run-dir <dir> --profile ui_4state|cbct_arch_opg --blind` — Сборка `critic_manifest.json` и `critic_prompt.md` без утечки исходных имён.
+*   `npm run qa:critic:validate -- --manifest <m> --report <r>` — Строгая проверка отчёта критика (100% слотов, все оси, флаг `DISAGREEMENT` при ложном `ACCEPT`, `critic_summary.md` и `critic_ledger.jsonl`).
+*   `npm run qa:critic:diff -- --before <a> --after <b>` — Сравнение оценок ДО/ПОСЛЕ (выход с кодом 1 при регрессии или новом `REJECT`).
+*   `npm run qa:inventory` — Инвентаризация старых одноразовых скриптов захвата в `.agents/skills/visual-audit-pipeline/references/ADHOC_CAPTURE_INVENTORY.md`.
 *   `npm run check:ratchet` — Санитарный Храповик Качества (Мандат 8ai, 8bk, 8am). Монотонный контроль technical debt (`any`, `biome-ignore`, `/ 100`, `uppercase` на кнопках) против `scripts/config/sanitary-baseline.json`. Опция `--no-tighten` для проверок без обновления.
 *   `npm run check:backend-rot` / `npm run check:doors` / `npm run check:buttons` / `npm run check:ui-purity` / `npm run audit:dice -- --strict` — Основные статические и вероятностные гейты приёмки.
 
