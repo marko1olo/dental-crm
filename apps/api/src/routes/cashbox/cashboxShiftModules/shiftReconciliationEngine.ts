@@ -218,7 +218,7 @@ export async function calculateShiftTenderTotals(
 				.where(
 					and(
 						eq(cashBoxShifts.organizationId, orgId),
-						eq(cashBoxShifts.status, "open"),
+						inArray(cashBoxShifts.status, ["open", "closing"]),
 					),
 				),
 			tx

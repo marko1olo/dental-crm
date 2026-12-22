@@ -370,10 +370,15 @@ export async function handleCloseCashShift(
 			let primaryResult: Awaited<ReturnType<typeof reconcileSingleShift>> | undefined;
 			await assertAccountingPeriodOpen(tx, orgId, now);
 
+			// Two-pass inside the TX: reconcile ALL closing shifts BEFORE flipping any row to "closed",
+			// otherwise main box stops seeing sibling cashless/dms shifts after the first iteration.
+			const reconciledEntries: Array<{
+				shift: typeof cashBoxShifts.$inferSelect;
+				box: typeof cashBoxes.$inferSelect | undefined;
+				reconciliationResult: Awaited<ReturnType<typeof reconcileSingleShift>>;
+			}> = [];
 			for (const shift of closingShifts) {
 				const box = boxMap.get(shift.cashBoxId);
-				const closingBalanceKop = Number(box?.balanceKopecks ?? 0);
-
 				const reconciliationResult = await reconcileSingleShift(
 					tx,
 					orgId,
@@ -383,6 +388,11 @@ export async function handleCloseCashShift(
 					preflight.effectiveUserId,
 					now,
 				);
+				reconciledEntries.push({ shift, box, reconciliationResult });
+			}
+
+			for (const { shift, box, reconciliationResult } of reconciledEntries) {
+				const closingBalanceKop = Number(box?.balanceKopecks ?? 0);
 
 				reconciliationResult.zReportData.closeIdempotencyKey = idempotencyKey;
 

@@ -17,6 +17,8 @@ import {
 	purgeFixtureOrganizations,
 } from "../tests/support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../tests/support/tenantTestApp.js";
+import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { hashCredential, signToken } from "../utils/cryptoHelper.js";
 import * as auth from "./auth.js";
 
@@ -36,6 +38,7 @@ describe("auth routes", () => {
 	beforeEach(async () => {
 		process.env.NODE_ENV = "test";
 		process.env.AUTH_TOKEN_SECRET = "test-secret";
+		resetAuthSecretCacheForTests();
 		app = createTenantTestApp();
 		await app.register(auth.registerAuthRoutes);
 	});
@@ -326,19 +329,38 @@ describe("auth routes", () => {
 			const passwordHash = await hashCredential(password);
 
 			await withTenantWriteCtx(orgId, async (tx) => {
-				await tx.insert(organizations).values({
-					id: orgId,
-					name: "Min 6 Password Clinic",
-				});
-				await tx.insert(users).values({
-					id: userId,
-					organizationId: orgId,
-					fullName: "Doctor Min Six",
-					email,
-					role: "doctor",
-					passwordHash,
-					isActive: true,
-				});
+				await tx
+					.insert(organizations)
+					.values({
+						id: orgId,
+						name: "Min 6 Password Clinic",
+					})
+					.onConflictDoUpdate({
+						target: organizations.id,
+						set: { name: "Min 6 Password Clinic" },
+					});
+				await tx
+					.insert(users)
+					.values({
+						id: userId,
+						organizationId: orgId,
+						fullName: "Doctor Min Six",
+						email,
+						role: "doctor",
+						passwordHash,
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							organizationId: orgId,
+							fullName: "Doctor Min Six",
+							email,
+							role: "doctor",
+							passwordHash,
+							isActive: true,
+						},
+					});
 			});
 
 			const response = await app.inject({
@@ -365,19 +387,38 @@ describe("auth routes", () => {
 			const passwordHash = await hashCredential(password);
 
 			await withTenantWriteCtx(orgId, async (tx) => {
-				await tx.insert(organizations).values({
-					id: orgId,
-					name: "Phone Auth Clinic",
-				});
-				await tx.insert(users).values({
-					id: userId,
-					organizationId: orgId,
-					fullName: "Phone Doctor",
-					phone,
-					role: "doctor",
-					passwordHash,
-					isActive: true,
-				});
+				await tx
+					.insert(organizations)
+					.values({
+						id: orgId,
+						name: "Phone Auth Clinic",
+					})
+					.onConflictDoUpdate({
+						target: organizations.id,
+						set: { name: "Phone Auth Clinic" },
+					});
+				await tx
+					.insert(users)
+					.values({
+						id: userId,
+						organizationId: orgId,
+						fullName: "Phone Doctor",
+						phone,
+						role: "doctor",
+						passwordHash,
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							organizationId: orgId,
+							fullName: "Phone Doctor",
+							phone,
+							role: "doctor",
+							passwordHash,
+							isActive: true,
+						},
+					});
 			});
 
 			// 1. Вход с точным форматированием
@@ -414,18 +455,35 @@ describe("auth routes", () => {
 			const passwordHash = await hashCredential(password);
 
 			await withTenantWriteCtx(orgId, async (tx) => {
-				await tx.insert(organizations).values({
-					id: orgId,
-					name: "UUID Clinic Hub",
-					passwordHash,
-				});
-				await tx.insert(users).values({
-					id: userId,
-					organizationId: orgId,
-					fullName: "Hub Owner",
-					role: "owner",
-					isActive: true,
-				});
+				await tx
+					.insert(organizations)
+					.values({
+						id: orgId,
+						name: "UUID Clinic Hub",
+						passwordHash,
+					})
+					.onConflictDoUpdate({
+						target: organizations.id,
+						set: { name: "UUID Clinic Hub", passwordHash },
+					});
+				await tx
+					.insert(users)
+					.values({
+						id: userId,
+						organizationId: orgId,
+						fullName: "Hub Owner",
+						role: "owner",
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							organizationId: orgId,
+							fullName: "Hub Owner",
+							role: "owner",
+							isActive: true,
+						},
+					});
 			});
 
 			const response = await app.inject({
@@ -452,19 +510,40 @@ describe("auth routes", () => {
 			const passwordHash = await hashCredential(password);
 
 			await withTenantWriteCtx(orgId, async (tx) => {
-				await tx.insert(organizations).values({
-					id: orgId,
-					name: "Samara Center Stom",
-					loginId: clinicCode,
-					passwordHash,
-				});
-				await tx.insert(users).values({
-					id: userId,
-					organizationId: orgId,
-					fullName: "Center Director",
-					role: "owner",
-					isActive: true,
-				});
+				await tx
+					.insert(organizations)
+					.values({
+						id: orgId,
+						name: "Samara Center Stom",
+						loginId: clinicCode,
+						passwordHash,
+					})
+					.onConflictDoUpdate({
+						target: organizations.id,
+						set: {
+							name: "Samara Center Stom",
+							loginId: clinicCode,
+							passwordHash,
+						},
+					});
+				await tx
+					.insert(users)
+					.values({
+						id: userId,
+						organizationId: orgId,
+						fullName: "Center Director",
+						role: "owner",
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							organizationId: orgId,
+							fullName: "Center Director",
+							role: "owner",
+							isActive: true,
+						},
+					});
 			});
 
 			const response = await app.inject({
@@ -668,7 +747,7 @@ describe("auth routes", () => {
 			assert.strictEqual(response.statusCode, 401);
 		});
 
-		test("нет демо-профиля в обход базы: неизвестный сотрудник -> 404", async () => {
+		test("нет демо-профиля в обход базы: неизвестный сотрудник -> 401 invalid_session", async () => {
 			const unknownUserId = fixtureUuid("auth.test.ts", 9998);
 			const unknownOrgId = fixtureUuid("auth.test.ts", 9997);
 			const staffToken = signToken(
@@ -681,8 +760,9 @@ describe("auth routes", () => {
 				url: "/api/auth/user/me",
 				headers: { "x-dente-staff-token": staffToken },
 			});
-			assert.strictEqual(response.statusCode, 404);
-			assert.strictEqual(response.json().error, "NotFound");
+			assert.strictEqual(response.statusCode, 401);
+			assert.strictEqual(response.json().error, "invalid_session");
+			assert.strictEqual(response.json().user, undefined);
 		});
 
 		test("returns 200 with user profile", async () => {
@@ -720,11 +800,11 @@ describe("auth routes", () => {
 					});
 			});
 
-			const staffToken = signToken(
-				{ userId, organizationId: orgId, role: "admin", fullName: "Jane" },
-				"test-secret",
-				60 * 60,
-			);
+			const { staffToken } = await issueStaffSession({
+				organizationId: orgId,
+				user: { id: userId, fullName: "Jane", role: "admin" },
+				ttlSeconds: 60 * 60,
+			});
 			const response = await app.inject({
 				method: "GET",
 				url: "/api/auth/user/me",
@@ -756,26 +836,6 @@ describe("auth routes", () => {
 			else process.env.ADMIN_SETUP_KEY = savedSetupKey;
 		});
 
-		function ownerHeaders(): Record<string, string> {
-			return {
-				"x-dente-clinic-token": signToken(
-					{ organizationId: SYNTHETIC_ORG_ID },
-					TEST_TOKEN_SECRET,
-					60 * 60,
-				),
-				"x-dente-staff-token": signToken(
-					{
-						userId: SYNTHETIC_USER_ID,
-						organizationId: SYNTHETIC_ORG_ID,
-						role: "owner",
-						fullName: "Владелец",
-					},
-					TEST_TOKEN_SECRET,
-					60 * 60,
-				),
-			};
-		}
-
 		async function seedSyntheticFixtures(): Promise<void> {
 			await withTenantWriteCtx(SYNTHETIC_ORG_ID, async (tx) => {
 				await tx
@@ -794,7 +854,15 @@ describe("auth routes", () => {
 						role: "owner",
 						isActive: true,
 					})
-					.onConflictDoNothing();
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							organizationId: SYNTHETIC_ORG_ID,
+							fullName: "Владелец",
+							role: "owner",
+							isActive: true,
+						},
+					});
 			});
 			await withTenantWriteCtx(FOREIGN_ORG_ID, async (tx) => {
 				await tx
@@ -805,6 +873,27 @@ describe("auth routes", () => {
 					})
 					.onConflictDoNothing();
 			});
+		}
+
+		async function issueOwnerHeaders(): Promise<Record<string, string>> {
+			await seedSyntheticFixtures();
+			const { staffToken } = await issueStaffSession({
+				organizationId: SYNTHETIC_ORG_ID,
+				user: {
+					id: SYNTHETIC_USER_ID,
+					fullName: "Владелец",
+					role: "owner",
+				},
+				ttlSeconds: 60 * 60,
+			});
+			return {
+				"x-dente-clinic-token": signToken(
+					{ organizationId: SYNTHETIC_ORG_ID },
+					TEST_TOKEN_SECRET,
+					60 * 60,
+				),
+				"x-dente-staff-token": staffToken,
+			};
 		}
 
 		test("set-password без прав: ответ не зависит от тела и не выдаёт политику пароля", async () => {
@@ -883,7 +972,7 @@ describe("auth routes", () => {
 		});
 
 		test("set-password с правами: контракт ошибок тела не изменился", async () => {
-			const headers = ownerHeaders();
+			const headers = await issueOwnerHeaders();
 
 			const empty = await app.inject({
 				method: "POST",
@@ -928,7 +1017,7 @@ describe("auth routes", () => {
 		});
 
 		test("set-pin с правами: контракт ошибок тела не изменился", async () => {
-			const headers = ownerHeaders();
+			const headers = await issueOwnerHeaders();
 
 			const empty = await app.inject({
 				method: "POST",
@@ -978,8 +1067,7 @@ describe("auth routes", () => {
 		});
 
 		test("охранник открывается: владелец меняет PIN сотрудника и пароль клиники (с отзывом сессий)", async () => {
-			await seedSyntheticFixtures();
-			const headers = ownerHeaders();
+			const headers = await issueOwnerHeaders();
 
 			const pin = await app.inject({
 				method: "POST",
@@ -991,10 +1079,21 @@ describe("auth routes", () => {
 			assert.strictEqual(pin.json().ok, true);
 			assert.strictEqual(pin.json().message, "PIN сотрудника обновлён.");
 
-			const password = await app.inject({
+			// Смена PIN отзывает все активные сессии сотрудника — старый токен должен получить 401.
+			const revokedPasswordAttempt = await app.inject({
 				method: "POST",
 				url: SET_PASSWORD_URL,
 				headers,
+				payload: { newPassword: "достаточно-длинный-пароль" },
+			});
+			assert.strictEqual(revokedPasswordAttempt.statusCode, 401);
+			assert.strictEqual(revokedPasswordAttempt.json().error, "invalid_session");
+
+			const freshHeaders = await issueOwnerHeaders();
+			const password = await app.inject({
+				method: "POST",
+				url: SET_PASSWORD_URL,
+				headers: freshHeaders,
 				payload: { newPassword: "достаточно-длинный-пароль" },
 			});
 			assert.strictEqual(password.statusCode, 200);
@@ -1201,16 +1300,40 @@ describe("auth routes", () => {
 		});
 
 		test("invites/create: admin token + empty body → 400 Укажите email и роль", async () => {
-			const staffToken = signToken(
-				{
-					userId: "11111111-1111-4111-8111-111111111111",
-					fullName: "Admin",
-					role: "owner",
-					organizationId: "22222222-2222-4222-8222-222222222222",
-				},
-				TEST_TOKEN_SECRET,
-				60 * 60,
-			);
+			const inviteOrgId = nextOrgId();
+			const inviteUserId = fixtureUuid("auth.test.ts", 8101);
+			await withTenantWriteCtx(inviteOrgId, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: inviteOrgId, name: "Invite Validation Org" })
+					.onConflictDoUpdate({
+						target: organizations.id,
+						set: { name: "Invite Validation Org" },
+					});
+				await tx
+					.insert(users)
+					.values({
+						id: inviteUserId,
+						organizationId: inviteOrgId,
+						fullName: "Admin",
+						role: "owner",
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
+							organizationId: inviteOrgId,
+							fullName: "Admin",
+							role: "owner",
+							isActive: true,
+						},
+					});
+			});
+			const { staffToken } = await issueStaffSession({
+				organizationId: inviteOrgId,
+				user: { id: inviteUserId, fullName: "Admin", role: "owner" },
+				ttlSeconds: 60 * 60,
+			});
 			const response = await app.inject({
 				method: "POST",
 				url: "/api/auth/invites/create",

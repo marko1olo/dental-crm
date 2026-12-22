@@ -12,14 +12,15 @@ import {
 	organizations,
 	patientCommunicationConsents,
 	patients,
+	staffSessions,
+	users,
 } from "../../db/schema.js";
 import { registerCommunicationOutboxRoutes } from "../../routes/communicationsOutbox.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	estimateAudienceCost,
 	resolveAudience,
 } from "../../services/communications/audience.js";
-import { signToken } from "../../utils/cryptoHelper.js";
 import { withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
@@ -35,7 +36,11 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
  */
 
 const ORG_ID = "dce70000-0000-4000-8000-000000000201";
+const OWNER_ID = "dce70000-0000-4000-8000-000000000299";
+const OTHER_ORG_ID = "dce70000-0000-4000-8000-0000000002ff";
+const OTHER_OWNER_ID = "dce70000-0000-4000-8000-0000000002fe";
 const ORG_HEADERS: Record<string, string> = {};
+const OTHER_ORG_HEADERS: Record<string, string> = {};
 
 // Трое пациентов: с согласием, без согласия и без телефона.
 const CONSENTED = "dce70000-0000-4000-8000-000000000202";
@@ -96,7 +101,16 @@ async function purgeFixtures(): Promise<void> {
 			.delete(communicationSettings)
 			.where(eq(communicationSettings.organizationId, ORG_ID));
 		await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
+		await db.delete(staffSessions).where(eq(staffSessions.organizationId, ORG_ID));
+		await db.delete(users).where(eq(users.organizationId, ORG_ID));
 		await db.delete(organizations).where(eq(organizations.id, ORG_ID));
+	});
+	await withFixtureTenant(OTHER_ORG_ID, async () => {
+		await db
+			.delete(staffSessions)
+			.where(eq(staffSessions.organizationId, OTHER_ORG_ID));
+		await db.delete(users).where(eq(users.organizationId, OTHER_ORG_ID));
+		await db.delete(organizations).where(eq(organizations.id, OTHER_ORG_ID));
 	});
 }
 
@@ -122,16 +136,6 @@ describe("рассылки пациентам", () => {
 
 		app = createTenantTestApp();
 		await registerCommunicationOutboxRoutes(app);
-		Object.assign(ORG_HEADERS, {
-			"x-dente-staff-token": signToken(
-				{
-					organizationId: ORG_ID,
-					userId: "dce70000-0000-4000-8000-000000000299",
-					role: "owner",
-				},
-				authTokenSecret(),
-			),
-		});
 
 		try {
 			// Сначала расчистить место за оборванным прогоном, потом сеять.
@@ -146,6 +150,13 @@ describe("рассылки пациентам", () => {
 				await db
 					.insert(organizations)
 					.values({ id: ORG_ID, name: "Клиника рассылок" });
+				await db.insert(users).values({
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					fullName: "Владелец рассылок",
+					role: "owner",
+					isActive: true,
+				});
 				await db.insert(patients).values([
 					{
 						id: CONSENTED,
@@ -194,6 +205,36 @@ describe("рассылки пациентам", () => {
 					state: "granted",
 					source: "contract",
 				});
+			});
+			await withFixtureTenant(OTHER_ORG_ID, async () => {
+				await db
+					.insert(organizations)
+					.values({ id: OTHER_ORG_ID, name: "Чужая клиника рассылок" });
+				await db.insert(users).values({
+					id: OTHER_OWNER_ID,
+					organizationId: OTHER_ORG_ID,
+					fullName: "Владелец чужой клиники",
+					role: "owner",
+					isActive: true,
+				});
+			});
+			const ownerSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: { id: OWNER_ID, fullName: "Владелец рассылок", role: "owner" },
+			});
+			Object.assign(ORG_HEADERS, {
+				"x-dente-staff-token": ownerSession.staffToken,
+			});
+			const otherOwnerSession = await issueStaffSession({
+				organizationId: OTHER_ORG_ID,
+				user: {
+					id: OTHER_OWNER_ID,
+					fullName: "Владелец чужой клиники",
+					role: "owner",
+				},
+			});
+			Object.assign(OTHER_ORG_HEADERS, {
+				"x-dente-staff-token": otherOwnerSession.staffToken,
 			});
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
@@ -573,27 +614,17 @@ describe("рассылки пациентам", () => {
 	test("рассылка чужой организации не видна и не запускается", async () => {
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
 
-		const otherOrgHeaders = {
-			"x-dente-staff-token": signToken(
-				{
-					organizationId: "dce70000-0000-4000-8000-0000000002ff",
-					userId: "dce70000-0000-4000-8000-0000000002fe",
-					role: "owner",
-				},
-				authTokenSecret(),
-			),
-		};
 		const preview = await app.inject({
 			method: "GET",
 			url: `/api/communications/campaigns/${campaignId}/preview`,
-			headers: otherOrgHeaders,
+			headers: OTHER_ORG_HEADERS,
 		});
 		assert.equal(preview.statusCode, 404, preview.body);
 
 		const launch = await app.inject({
 			method: "POST",
 			url: `/api/communications/campaigns/${campaignId}/launch`,
-			headers: otherOrgHeaders,
+			headers: OTHER_ORG_HEADERS,
 		});
 		assert.equal(launch.statusCode, 400, launch.body);
 		assert.ok(JSON.parse(launch.body).message.includes("не найдена"));

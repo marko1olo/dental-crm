@@ -24,6 +24,7 @@ import { z } from "zod";
 import { db } from "../../db/client.js";
 import {
 	communicationEvents,
+	denteTelegramBotConfigs,
 	organizations,
 	patients,
 	users,
@@ -101,6 +102,12 @@ const templateSyncResponseSchema = z.object({
 const referralLinkResponseSchema = z.object({
 	deepLink: z.string().min(1),
 	referralCode: z.string().min(1),
+	shareText: z.string().min(1),
+});
+const unconfiguredReferralLinkResponseSchema = z.object({
+	deepLink: z.literal(""),
+	referralCode: z.string().min(1),
+	shareText: z.string().min(1),
 });
 
 function buildClinicHeader(organizationId: string): Record<string, string> {
@@ -575,15 +582,54 @@ describe("Wave B2 Phase 2 (Batch 1) — Typed Route Factories & PG18 RLS Securit
 		});
 		assert.equal(tgLoyaltyRevoked.statusCode, 401);
 
-		// Валидный clinicToken для referral-link -> 200
-		const tgLoyaltyValid = await app.inject({
-			method: "GET",
-			url: `/api/telegram/loyalty/referral-link/${PATIENT_A_ID}`,
-			headers: buildClinicHeader(ORG_A_ID),
-		});
-		assert.equal(tgLoyaltyValid.statusCode, 200);
-		const referralParsed = referralLinkResponseSchema.safeParse(tgLoyaltyValid.json());
-		assert.equal(referralParsed.success, true);
-		assert.ok(referralParsed.data?.deepLink.includes(PATIENT_A_ID));
+		// Без настроенного Telegram-бота referral-link честно возвращает пустой deepLink без хардкода DenteClinicBot
+		const prevDenteBot = process.env.DENTE_TELEGRAM_BOT_USERNAME;
+		const prevTgBot = process.env.TELEGRAM_BOT_USERNAME;
+		delete process.env.DENTE_TELEGRAM_BOT_USERNAME;
+		delete process.env.TELEGRAM_BOT_USERNAME;
+		try {
+			const tgLoyaltyUnconfigured = await app.inject({
+				method: "GET",
+				url: `/api/telegram/loyalty/referral-link/${PATIENT_A_ID}`,
+				headers: buildClinicHeader(ORG_A_ID),
+			});
+			assert.equal(tgLoyaltyUnconfigured.statusCode, 200);
+			const unconfiguredParsed = unconfiguredReferralLinkResponseSchema.safeParse(
+				tgLoyaltyUnconfigured.json(),
+			);
+			assert.equal(unconfiguredParsed.success, true);
+			assert.equal(unconfiguredParsed.data?.referralCode, `ref_${PATIENT_A_ID}`);
+			assert.equal(unconfiguredParsed.data?.shareText.includes("DenteClinicBot"), false);
+			assert.equal(unconfiguredParsed.data?.shareText.includes("https://t.me/"), false);
+
+			// При настроенном боте клиники в PG18 возвращается реальный deepLink
+			await withFixtureTenant(ORG_A_ID, async () => {
+				await db.insert(denteTelegramBotConfigs).values({
+					organizationId: ORG_A_ID,
+					botConfigId: "wave-b2-test",
+					mode: "clinic_owned_bot",
+					ownBotUsername: "WaveB2TestClinicBot",
+					isActive: true,
+				});
+			});
+			const tgLoyaltyValid = await app.inject({
+				method: "GET",
+				url: `/api/telegram/loyalty/referral-link/${PATIENT_A_ID}`,
+				headers: buildClinicHeader(ORG_A_ID),
+			});
+			assert.equal(tgLoyaltyValid.statusCode, 200);
+			const referralParsed = referralLinkResponseSchema.safeParse(tgLoyaltyValid.json());
+			assert.equal(referralParsed.success, true);
+			assert.equal(
+				referralParsed.data?.deepLink,
+				`https://t.me/WaveB2TestClinicBot?start=ref_${PATIENT_A_ID}`,
+			);
+			assert.equal(referralParsed.data?.referralCode, `ref_${PATIENT_A_ID}`);
+		} finally {
+			if (prevDenteBot === undefined) delete process.env.DENTE_TELEGRAM_BOT_USERNAME;
+			else process.env.DENTE_TELEGRAM_BOT_USERNAME = prevDenteBot;
+			if (prevTgBot === undefined) delete process.env.TELEGRAM_BOT_USERNAME;
+			else process.env.TELEGRAM_BOT_USERNAME = prevTgBot;
+		}
 	});
 });

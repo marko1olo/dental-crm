@@ -27,6 +27,7 @@ import {
 	outpatientTemplateCategories,
 	outpatientTemplates,
 	patients,
+	payments,
 	sterilizerEquipments,
 	temperatureHumidityEquipments,
 	users,
@@ -59,7 +60,10 @@ const APPOINTMENT_ID = fixtureUuid(NAMESPACE, 9);
 
 function isDbDown(error: unknown): boolean {
 	if (isDatabaseUnavailable(error)) return true;
-	const cause = (error as { cause?: unknown })?.cause;
+	const cause =
+		typeof error === "object" && error !== null && "cause" in error
+			? error.cause
+			: undefined;
 	if (cause && isDatabaseUnavailable(cause)) return true;
 	const message = error instanceof Error ? error.message : String(error);
 	return /ECONNREFUSED|connect|5432/i.test(message);
@@ -504,7 +508,45 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 			});
 			assert.strictEqual(openRes.statusCode, 200);
 
-			// Now close shift with 1-click kopeck-exact reconciliation
+			// Seed real ledger payments inside the opened shift window (server Z-report ignores client-spoofed totals)
+			const paidAt = new Date();
+			const boxes = await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(payments).values([
+					{
+						organizationId: ORG_ID,
+						patientId: PATIENT_ID,
+						method: "card",
+						amountKopecks: 2_500_000n,
+						status: "paid",
+						paidAt,
+					},
+					{
+						organizationId: ORG_ID,
+						patientId: PATIENT_ID,
+						method: "online",
+						amountKopecks: 1_000_000n,
+						status: "paid",
+						paidAt,
+					},
+					{
+						organizationId: ORG_ID,
+						patientId: PATIENT_ID,
+						method: "family_wallet",
+						amountKopecks: 500_000n,
+						status: "paid",
+						paidAt,
+					},
+				]);
+				return tx
+					.select({ id: cashBoxes.id, type: cashBoxes.type })
+					.from(cashBoxes)
+					.where(eq(cashBoxes.organizationId, ORG_ID));
+			});
+			const mainBox = boxes.find((b) => b.type === "main");
+			const cashlessBox = boxes.find((b) => b.type === "cashless");
+			assert.ok(mainBox && cashlessBox, "main and cashless boxes must exist");
+
+			// Send intentionally spoofed client totals to prove server reconciliation derives strictly from PG18
 			const closeRes = await app.inject({
 				method: "POST",
 				url: "/api/cashbox/shift/close",
@@ -517,11 +559,11 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 					cashierFullName: "Администратор Смены А. А.",
 					zReportNumber: "Z-REP-2026-001",
 					countedCashRub: 0,
-					incomeCashRub: 0,
-					incomeElectronicRub: 25000,
-					incomeSbpRub: 10000,
-					advanceOffsetRub: 5000,
-					netRevenueRub: 35000,
+					incomeCashRub: 999999,
+					incomeElectronicRub: 888888,
+					incomeSbpRub: 777777,
+					advanceOffsetRub: 666666,
+					netRevenueRub: 999999,
 					differenceRub: 0,
 					isBalanced: true,
 					reconciliation: {
@@ -535,10 +577,19 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 			assert.strictEqual(data.success, true);
 			assert.ok(data.closedShiftsCount >= 1);
 			assert.ok(Array.isArray(data.shifts));
+			const mainShift = data.shifts.find((s: { cashBoxId: string }) => s.cashBoxId === mainBox.id);
+			const cashlessShift = data.shifts.find((s: { cashBoxId: string }) => s.cashBoxId === cashlessBox.id);
+			assert.ok(mainShift && cashlessShift, "Both main and cashless shifts must be closed");
 			assert.strictEqual(data.reconciliation.differenceRub, 0);
 			assert.strictEqual(data.reconciliation.isBalanced, true);
-			assert.strictEqual(data.shifts[0].zReportData.countedCashRub, 0);
-			assert.strictEqual(data.shifts[0].zReportData.incomeSbpRub, 10000);
+			assert.strictEqual(mainShift.zReportData.countedCashRub, 0);
+			assert.strictEqual(mainShift.zReportData.incomeSbpRub, 0);
+			assert.strictEqual(mainShift.zReportData.incomeElectronicRub, 0);
+			assert.strictEqual(mainShift.zReportData.advanceOffsetRub, 0);
+			assert.strictEqual(cashlessShift.zReportData.incomeSbpRub, 10000);
+			assert.strictEqual(cashlessShift.zReportData.incomeElectronicRub, 25000);
+			assert.strictEqual(cashlessShift.zReportData.advanceOffsetRub, 5000);
+			assert.strictEqual(cashlessShift.zReportData.netRevenueRub, 40000);
 		});
 	});
 });
