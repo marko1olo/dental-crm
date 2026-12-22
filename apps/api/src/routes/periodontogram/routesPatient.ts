@@ -17,14 +17,13 @@ import {
 	getHygieneRecommendations,
 	getHygienePlanText,
 } from "../../services/periodontogramIndices.js";
+import { ensurePeriodontogramClinicalAccess } from "./routesMutationsSites.js";
 
 const PERIO_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 const PERIO_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 };
 const PERIO_READ_PERMISSION = {
 	anyOf: ["clinical.read", "patients.read"],
@@ -245,8 +244,10 @@ export async function registerPatientPeriodontogramRoutes(
 			path,
 			permission: PERIO_READ_PERMISSION,
 			authOptions: PERIO_READ_AUTH,
-			handler: async ({ organizationId, tx, request, reply }) =>
-				handleGet(organizationId, tx, request, reply),
+			handler: async ({ principal, organizationId, tx, request, reply }) => {
+				if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.read")) return undefined;
+				return handleGet(organizationId, tx, request, reply);
+			},
 		});
 		defineTenantMutation(app, {
 			method: "POST",
@@ -254,8 +255,10 @@ export async function registerPatientPeriodontogramRoutes(
 			permission: PERIO_WRITE_PERMISSION,
 			authOptions: PERIO_WRITE_AUTH,
 			idempotency: "optional_header",
-			execute: async ({ principal, organizationId, tx, request, reply }) =>
-				handlePost(organizationId, principal.userId ?? null, tx, request, reply),
+			execute: async ({ principal, organizationId, tx, request, reply }) => {
+				if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
+				return handlePost(organizationId, principal.userId ?? null, tx, request, reply);
+			},
 		});
 		defineTenantMutation(app, {
 			method: "PUT",
@@ -263,8 +266,10 @@ export async function registerPatientPeriodontogramRoutes(
 			permission: PERIO_WRITE_PERMISSION,
 			authOptions: PERIO_WRITE_AUTH,
 			idempotency: "optional_header",
-			execute: async ({ principal, organizationId, tx, request, reply }) =>
-				handlePost(organizationId, principal.userId ?? null, tx, request, reply),
+			execute: async ({ principal, organizationId, tx, request, reply }) => {
+				if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
+				return handlePost(organizationId, principal.userId ?? null, tx, request, reply);
+			},
 		});
 	}
 
@@ -277,7 +282,8 @@ export async function registerPatientPeriodontogramRoutes(
 		paramsSchema: patientParamsSchema,
 		bodySchema: scheduleSptRecallBodySchema,
 		validationErrorMessage: "Некорректные параметры напоминания",
-		execute: async ({ organizationId, tx, params, body, reply }) => {
+		execute: async ({ principal, organizationId, tx, params, body, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			try {
 				const resolvedPatientId = await resolvePerioPatientId(
 					organizationId,

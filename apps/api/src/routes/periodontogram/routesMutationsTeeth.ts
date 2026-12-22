@@ -7,7 +7,10 @@ import {
 	patchTeethPayloadSchema,
 	patchToothBodySchema,
 } from "../../services/periodontogramService.js";
-import { findDraftSnapshotOrSendError } from "./routesMutationsSites.js";
+import {
+	ensurePeriodontogramClinicalAccess,
+	findDraftSnapshotOrSendError,
+} from "./routesMutationsSites.js";
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,12 +26,12 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: patchToothBodySchema,
 		validationErrorMessage: "Некорректные параметры зуба",
-		execute: async ({ tx, organizationId: orgId, body: data, request: req, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, body: data, request: req, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const rawParams = req.params;
 			const id =
 				typeof rawParams === "object" && rawParams !== null && "id" in rawParams && typeof rawParams.id === "string"
@@ -113,12 +116,12 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: patchTeethPayloadSchema,
 		validationErrorMessage: "Некорректные параметры зубов",
-		execute: async ({ tx, organizationId: orgId, body: parsedData, request: req, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, body: parsedData, request: req, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const rawParams = req.params;
 			const rawId =
 				typeof rawParams === "object" && rawParams !== null

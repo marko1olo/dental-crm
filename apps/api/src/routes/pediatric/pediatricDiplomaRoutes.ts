@@ -27,7 +27,6 @@ function formatPediatricIssueDateRu(instant: Date, clinicTz: string): string {
 }
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PEDIATRIC_AUTH = { allowAdminSecretBypass: true } as const;
 
 function readPatientIdParam(params: unknown): string {
 	return typeof params === "object" &&
@@ -155,7 +154,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/bravery-diploma",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: PEDIATRIC_AUTH,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
@@ -224,7 +222,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/bravery-diploma",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
-		authOptions: PEDIATRIC_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
@@ -304,7 +301,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/parent-memo",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: PEDIATRIC_AUTH,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
@@ -384,7 +380,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/parent-memo",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
-		authOptions: PEDIATRIC_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
@@ -481,7 +476,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/legal-representative",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: PEDIATRIC_AUTH,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
 			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
@@ -568,7 +562,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/patients/:patientId/pediatric/legal-representative",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
-		authOptions: PEDIATRIC_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);

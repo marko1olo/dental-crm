@@ -23,7 +23,6 @@ import {
 } from "./reportsShared.js";
 
 const EXECUTIVE_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

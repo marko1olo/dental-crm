@@ -39,7 +39,6 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, request, reply }) => {
 			const parseResult = createSessionSchema.safeParse(request.body);
@@ -223,7 +222,6 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, request, reply }) => {
 			const paramParse = tokenParamSchema.safeParse(request.params);

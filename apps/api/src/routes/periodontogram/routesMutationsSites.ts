@@ -7,12 +7,39 @@ import {
 	periodontogramSnapshots,
 	periodontogramTeeth,
 } from "../../db/schema.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	batchUpsertSites,
 	patchSitesPayloadSchema,
 	siteItemSchema,
 	upsertSingleSiteRecord,
 } from "../../services/periodontogramService.js";
+
+export function ensurePeriodontogramClinicalAccess(
+	principal: VerifiedPrincipal,
+	reply: FastifyReply,
+	permissionLabel: "clinical.read" | "clinical.write",
+): boolean {
+	if (principal.authMode === "clinic_token") {
+		return true;
+	}
+	const evalAccess = evaluateClinicalAccess(principal.role, {
+		clinicalRole: principal.clinicalRole ?? null,
+		canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal.isMedicalWorker,
+	});
+	if (!evalAccess.hasClinicalAccess) {
+		reply.code(403).send({
+			error: "PermissionDenied",
+			permission: permissionLabel,
+			role: principal.role,
+			message: `Доступ к пародонтограмме ограничен клинической ролью сотрудника: ${evalAccess.reason}`,
+		});
+		return false;
+	}
+	return true;
+}
 
 const SEPA_SITE_CODE_SET: ReadonlySet<string> = new Set(SEPA_SITE_CODES);
 
@@ -74,12 +101,12 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: patchSitesPayloadSchema,
 		validationErrorMessage: "Некорректные параметры сайтов зондирования",
-		execute: async ({ tx, organizationId: orgId, body: parsedData, request: req, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, body: parsedData, request: req, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const rawParams = req.params;
 			const id =
 				typeof rawParams === "object" && rawParams !== null && "id" in rawParams && typeof rawParams.id === "string"
@@ -142,12 +169,12 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		authOptions: {
 			requireStaffToken: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		bodySchema: siteItemSchema,
 		validationErrorMessage: "Некорректные параметры сайта зондирования",
-		execute: async ({ tx, organizationId: orgId, body: parsedData, request: req, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, body: parsedData, request: req, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const rawParams = req.params;
 			const id =
 				typeof rawParams === "object" && rawParams !== null && "id" in rawParams && typeof rawParams.id === "string"

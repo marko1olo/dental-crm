@@ -12,14 +12,13 @@ import {
 	fetchSnapshotTeethAndSites,
 	resolvePerioPatientId,
 } from "../../services/periodontogramService.js";
+import { ensurePeriodontogramClinicalAccess } from "./routesMutationsSites.js";
 
 const PERIO_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 };
 const PERIO_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 };
 const PERIO_READ_PERMISSION = {
 	anyOf: ["clinical.read", "patients.read"],
@@ -68,7 +67,8 @@ export async function registerSnapshotPeriodontogramRoutes(
 		paramsSchema: patientIdParamSchema,
 		validationErrorCode: "InvalidPatientId",
 		validationErrorMessage: "Некорректный идентификатор пациента",
-		handler: async ({ organizationId: orgId, tx, params, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, params, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.read")) return undefined;
 			const rawPatientId = params.patientId;
 			try {
 				const patientId = await resolvePerioPatientId(
@@ -119,7 +119,8 @@ export async function registerSnapshotPeriodontogramRoutes(
 		paramsSchema: patientIdParamSchema,
 		validationErrorCode: "InvalidPatientId",
 		validationErrorMessage: "Некорректный идентификатор пациента",
-		handler: async ({ organizationId: orgId, tx, params, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, params, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.read")) return undefined;
 			try {
 				const patientId = await resolvePerioPatientId(
 					orgId,
@@ -159,7 +160,8 @@ export async function registerSnapshotPeriodontogramRoutes(
 		paramsSchema: patientIdParamSchema,
 		validationErrorCode: "InvalidPatientId",
 		validationErrorMessage: "Некорректный идентификатор пациента",
-		handler: async ({ organizationId: orgId, tx, params, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, params, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.read")) return undefined;
 			const rawPatientId = params.patientId;
 			try {
 				const patientId = await resolvePerioPatientId(
@@ -217,6 +219,7 @@ export async function registerSnapshotPeriodontogramRoutes(
 		validationErrorCode: "InvalidPatientId",
 		validationErrorMessage: "Некорректный идентификатор пациента",
 		execute: async ({ principal, organizationId: orgId, tx, params, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const rawPatientId = params.patientId;
 			try {
 				const patientId = await resolvePerioPatientId(
@@ -293,7 +296,8 @@ export async function registerSnapshotPeriodontogramRoutes(
 		path: "/api/periodontogram/snapshots/:id",
 		permission: PERIO_READ_PERMISSION,
 		authOptions: PERIO_READ_AUTH,
-		handler: async ({ organizationId: orgId, tx, request: req, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, request: req, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.read")) return undefined;
 			const paramParsed = snapshotIdParamSchema.safeParse(req.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({

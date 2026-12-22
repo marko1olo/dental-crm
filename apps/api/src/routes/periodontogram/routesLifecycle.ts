@@ -9,10 +9,10 @@ import {
 	fetchSnapshotTeethAndSites,
 	resolveExistingPerioUserId,
 } from "../../services/periodontogramService.js";
+import { ensurePeriodontogramClinicalAccess } from "./routesMutationsSites.js";
 
 const PERIO_AUTH = {
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 };
 const PERIO_WRITE_PERMISSION = "clinical.write" as const;
 
@@ -35,6 +35,7 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 		authOptions: PERIO_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ tx, principal, organizationId: orgId, request: req, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const paramParsed = snapshotIdParamSchema.safeParse(req.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({
@@ -140,7 +141,8 @@ export async function registerLifecyclePeriodontogramRoutes(app: FastifyInstance
 		permission: PERIO_WRITE_PERMISSION,
 		authOptions: PERIO_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ tx, organizationId: orgId, request: req, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, request: req, reply }) => {
+			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const paramParsed = snapshotIdParamSchema.safeParse(req.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({

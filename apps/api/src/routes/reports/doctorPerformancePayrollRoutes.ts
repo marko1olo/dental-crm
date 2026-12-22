@@ -34,7 +34,6 @@ export const doctorPayrollReportQuerySchema = periodQuerySchema.extend({
 export type DoctorPayrollReportQuery = z.infer<typeof doctorPayrollReportQuerySchema>;
 
 const REPORT_ANALYTICS_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

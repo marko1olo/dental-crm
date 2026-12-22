@@ -13,7 +13,6 @@ export function registerPediatricIndicesRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/patients/:patientId/pediatric/indices",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: { allowAdminSecretBypass: true },
 		handler: async ({ tx, organizationId, principal, request, reply }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole, {

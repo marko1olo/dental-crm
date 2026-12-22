@@ -75,7 +75,6 @@ function validationError(reply: FastifyReply, message: string) {
 
 const duplicateAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export async function registerPatientDuplicateRoutes(app: FastifyInstance) {

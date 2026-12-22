@@ -75,7 +75,6 @@ const clipboardPasteSchema = z
  */
 const scheduleClipboardAuthOptions = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export async function registerScheduleClipboardRoutes(app: FastifyInstance) {

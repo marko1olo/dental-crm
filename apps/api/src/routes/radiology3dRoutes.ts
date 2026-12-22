@@ -35,7 +35,6 @@ import {
 
 const RADIOLOGY_3D_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const RADIOLOGY_3D_READ_PERMISSION = {

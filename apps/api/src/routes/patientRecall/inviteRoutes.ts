@@ -162,7 +162,6 @@ export function registerInviteRoutes(app: FastifyInstance) {
 
 	const inviteAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 
 	// door-validation: none — Валидация параметров приглашения пациента выполняется внутри handleInvite

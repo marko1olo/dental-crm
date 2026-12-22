@@ -15,7 +15,6 @@ import {
 import { withTenantReportScope } from "./reportsShared.js";
 
 const REPORT_ANALYTICS_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

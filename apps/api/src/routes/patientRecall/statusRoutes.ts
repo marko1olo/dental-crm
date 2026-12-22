@@ -144,7 +144,6 @@ export function registerStatusRoutes(app: FastifyInstance) {
 
 	const statusAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	} as const;
 	const statusPermission = {
 		anyOf: ["patients.write", "communications.write"],
