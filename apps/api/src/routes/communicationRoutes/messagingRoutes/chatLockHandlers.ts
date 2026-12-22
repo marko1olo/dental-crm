@@ -32,10 +32,7 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const agentName =
-				bodyResult.data?.agentName?.trim() ||
-				principal?.fullName?.trim() ||
-				"Оператор";
+			const agentName = principal?.fullName?.trim() || "Оператор";
 
 			const result = await ChatLockService.acquireLock({
 				organizationId,
@@ -88,10 +85,7 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const agentName =
-				bodyResult.data?.agentName?.trim() ||
-				principal?.fullName?.trim() ||
-				"Оператор";
+			const agentName = principal?.fullName?.trim() || "Оператор";
 
 			const result = await ChatLockService.heartbeatLock({
 				organizationId,

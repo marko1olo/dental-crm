@@ -109,7 +109,7 @@ export async function reserveTenantSlugInTx(
 		}
 
 		if (normalizedPkg) {
-			await client.query(
+			const mobileUpsertRes = await client.query(
 				`INSERT INTO "clinic_mobile_apps_global" (
 					"tenant_id",
 					"clinic_slug",
@@ -119,7 +119,9 @@ export async function reserveTenantSlugInTx(
 				ON CONFLICT ("clinic_slug") DO UPDATE SET
 					"android_package_id" = EXCLUDED."android_package_id",
 					"app_display_name" = EXCLUDED."app_display_name",
-					"updated_at" = now()`,
+					"updated_at" = now()
+				WHERE "clinic_mobile_apps_global"."tenant_id" = EXCLUDED."tenant_id"
+				RETURNING "tenant_id"`,
 				[
 					input.tenantId,
 					normalizedSlug,
@@ -127,6 +129,15 @@ export async function reserveTenantSlugInTx(
 					input.appDisplayName ?? normalizedSlug,
 				],
 			);
+			if (mobileUpsertRes.rows.length === 0) {
+				const suggestedSlugs = await resolveFreeSlugSuggestions(client, normalizedSlug);
+				throw new ControlPlaneBillingError(
+					409,
+					"SLUG_ALREADY_TAKEN",
+					`Адрес "${normalizedSlug}" уже занят другой клиникой.`,
+					{ suggestedSlugs },
+				);
+			}
 		}
 
 		const tenant = mapTenantRow(tenantRow);

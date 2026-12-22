@@ -46,11 +46,19 @@ export function registerLoginRoutes(app: FastifyInstance): void {
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/staff/unlock",
+		rateLimit: {
+			max: 5,
+			timeWindow: "1 minute",
+		},
 		handler: async ({ request, reply }) => handleStaffUnlock(request, reply),
 	});
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/staff/switch-role",
+		rateLimit: {
+			max: 5,
+			timeWindow: "1 minute",
+		},
 		handler: async ({ request, reply }) => handleStaffSwitchRole(request, reply),
 	});
 

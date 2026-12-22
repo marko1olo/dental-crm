@@ -124,7 +124,7 @@ export async function getBotConfigsHandler({ tx, organizationId: orgId, reply }:
  * Сохранение и обновление конфигурации бота любого канала с шифрованием токенов AES-256-GCM.
  */
 export async function saveBotConfigHandler({ tx, organizationId: orgId, principal, request, reply }: TenantBotContext) {
-	if (principal.role === "doctor") {
+	if (principal.role.toLowerCase() === "doctor") {
 		return reply.code(403).send({
 			error: "DoctorsNotAllowed",
 			protectedArea: "non-doctor mutation",
@@ -144,25 +144,40 @@ export async function saveBotConfigHandler({ tx, organizationId: orgId, principa
 	}
 
 	const body = parseResult.data;
+	const encryptOrReject = (value: string, fieldName: string): string | null => {
+		if (OmnichannelTokenVault.isEncrypted(value)) {
+			const dec = OmnichannelTokenVault.decrypt(value, orgId);
+			if (!dec) {
+				reply.code(400).send({
+					error: "InvalidEncryptedSecret",
+					message: `Переданный шифротекст ${fieldName} не принадлежит текущей организации.`,
+				});
+				return null;
+			}
+			return value;
+		}
+		return OmnichannelTokenVault.encrypt(value, orgId);
+	};
+
 	let encryptedToken: string | undefined;
 	if (body.token && !body.token.includes("****")) {
-		encryptedToken = OmnichannelTokenVault.isEncrypted(body.token)
-			? body.token
-			: OmnichannelTokenVault.encrypt(body.token, orgId);
+		const res = encryptOrReject(body.token, "token");
+		if (!res) return;
+		encryptedToken = res;
 	}
 
 	let encryptedSecretKey: string | undefined;
 	if (body.secretKey && !body.secretKey.includes("****")) {
-		encryptedSecretKey = OmnichannelTokenVault.isEncrypted(body.secretKey)
-			? body.secretKey
-			: OmnichannelTokenVault.encrypt(body.secretKey, orgId);
+		const res = encryptOrReject(body.secretKey, "secretKey");
+		if (!res) return;
+		encryptedSecretKey = res;
 	}
 
 	let encryptedGreenApiToken: string | undefined;
 	if (body.greenApiToken && !body.greenApiToken.includes("****")) {
-		encryptedGreenApiToken = OmnichannelTokenVault.isEncrypted(body.greenApiToken)
-			? body.greenApiToken
-			: OmnichannelTokenVault.encrypt(body.greenApiToken, orgId);
+		const res = encryptOrReject(body.greenApiToken, "greenApiToken");
+		if (!res) return;
+		encryptedGreenApiToken = res;
 	}
 
 	if (body.channel === "vk") {
@@ -330,12 +345,12 @@ export async function saveBotConfigHandler({ tx, organizationId: orgId, principa
 			}
 		}
 
-	const runtimeToken =
-		body.token?.trim() ||
-		(encryptedToken ? OmnichannelTokenVault.resolveToken(encryptedToken, orgId) ?? "" : "");
-	const runtimeSecretToken =
-		body.secretKey?.trim() ||
-		(encryptedSecretKey ? OmnichannelTokenVault.resolveToken(encryptedSecretKey, orgId) ?? null : null);
+	const runtimeToken = encryptedToken
+		? OmnichannelTokenVault.resolveToken(encryptedToken, orgId) ?? ""
+		: "";
+	const runtimeSecretToken = encryptedSecretKey
+		? OmnichannelTokenVault.resolveToken(encryptedSecretKey, orgId) ?? null
+		: null;
 
 	// Обновляем рантайм в памяти движка расшифрованным токеном
 	const runtime = omnichannelBotEngine.registerBot({
@@ -525,7 +540,7 @@ export async function exportZipHandler({ organizationId: orgId, request, reply, 
 			.limit(1);
 
 		return {
-			clinicName: orgRecord?.name || "Клиника ДЕНТЕ",
+			clinicName: orgRecord?.name || "Клиника",
 			clinicTimezone: resolveValidIanaTimeZone(
 				clinicRecord?.timezone,
 				DEFAULT_CLINIC_TIMEZONE,

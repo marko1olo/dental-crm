@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
-import { patientCommunicationConsents } from "../../../db/schema.js";
+import { patientCommunicationConsents, patients } from "../../../db/schema.js";
 import { patientIdParamSchema } from "../types.js";
 
 export function registerCampaignConsentHandlers(app: FastifyInstance): void {
@@ -23,6 +23,23 @@ export function registerCampaignConsentHandlers(app: FastifyInstance): void {
 			}
 			const { patientId } = paramsParsed.data;
 
+			const [patient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, organizationId),
+						eq(patients.id, patientId),
+					),
+				)
+				.limit(1);
+			if (!patient) {
+				return reply.code(404).send({
+					error: "PatientNotFound",
+					message: "Пациент не найден в этой клинике.",
+				});
+			}
+
 			const consents = await tx
 				.select()
 				.from(patientCommunicationConsents)
@@ -32,7 +49,8 @@ export function registerCampaignConsentHandlers(app: FastifyInstance): void {
 						eq(patientCommunicationConsents.patientId, patientId),
 					),
 				)
-				.orderBy(desc(patientCommunicationConsents.decidedAt));
+				.orderBy(desc(patientCommunicationConsents.decidedAt))
+				.limit(100);
 
 			return reply.send({
 				success: true,

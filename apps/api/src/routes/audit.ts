@@ -18,7 +18,30 @@ import { ADMIN_ROLES } from "../security/identity.js";
 import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
 import { clinicalAuditLogs, auditEvents, users } from "../db/schema.js";
 import { getMedicalAccessAuditTrailFromDb } from "../security/medicalAuditTrail.js";
+import { getRequestIdentity } from "../security/identity.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
+
+const CLIENT_AUDIT_MAX_SKEW_MS = 7 * 24 * 60 * 60 * 1000;
+const ALLOWED_CLIENT_AUDIT_ACTIONS: ReadonlySet<string> = new Set([
+	"emr_open",
+	"diagnosis_change",
+	"tooth_status_change",
+	"visit_sign",
+	"document_print",
+	"patient_view",
+	"patient_export",
+	"shift_open",
+	"shift_close",
+	"discount_apply",
+	"payment_receive",
+	"payment_refund",
+	"appointment_create",
+	"appointment_cancel",
+	"appointment_reschedule",
+	"settings_change",
+	"staff_action",
+	"consent_sign",
+]);
 
 const auditQuerySchema = z
 	.object({
@@ -292,9 +315,15 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 					createdAt: auditEvents.createdAt,
 				})
 				.from(auditEvents)
-				.leftJoin(users, eq(auditEvents.actorUserId, users.id))
+				.leftJoin(
+					users,
+					and(
+						eq(auditEvents.actorUserId, users.id),
+						eq(users.organizationId, orgId),
+					),
+				)
 				.where(and(...conditions))
-				.orderBy(desc(auditEvents.createdAt))
+				.orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
 				.limit(query.limit);
 
 			const logs = rawRows.map((row) => ({
@@ -396,12 +425,8 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
-		const ip =
-			(typeof request.headers["x-forwarded-for"] === "string"
-				? request.headers["x-forwarded-for"].split(",")[0]?.trim()
-				: null) ||
-			request.ip ||
-			null;
+		// GOV-P1-1: доверяем только request.ip (от прокси-настройки Fastify), не сырому x-forwarded-for
+		const ip = request.ip || null;
 		const userAgent =
 			typeof request.headers["user-agent"] === "string"
 				? request.headers["user-agent"]
@@ -460,6 +485,14 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			}
 
 			const entry = parsed.data;
+			const normalizedAction = entry.actionType.trim().toLowerCase();
+			if (!ALLOWED_CLIENT_AUDIT_ACTIONS.has(normalizedAction)) {
+				return reply.status(400).send({
+					error: "ValidationError",
+					message: `Недопустимый тип события аудита: ${entry.actionType}.`,
+				});
+			}
+
 			const eventId = entry.id ?? randomUUID();
 			if (seenIdsInBatch.has(eventId)) {
 				continue;
@@ -472,10 +505,22 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				(typeof sanitizedDetails.reason === "string"
 					? sanitizedDetails.reason
 					: null);
-			const occurredAt = entry.clientTimestamp
-				? new Date(entry.clientTimestamp)
-				: now;
-			const validOccurredAt = Number.isNaN(occurredAt.getTime()) ? now : occurredAt;
+			// GOV-P1-2: серверное время — авторитетный createdAt; clientTimestamp клампится ±7дн и хранится в meta
+			let clampedClientTimestampIso: string | null = null;
+			if (entry.clientTimestamp) {
+				const parsedClientTs = new Date(entry.clientTimestamp);
+				if (!Number.isNaN(parsedClientTs.getTime())) {
+					const minMs = now.getTime() - CLIENT_AUDIT_MAX_SKEW_MS;
+					const maxMs = now.getTime() + CLIENT_AUDIT_MAX_SKEW_MS;
+					const clampedMs = Math.min(maxMs, Math.max(minMs, parsedClientTs.getTime()));
+					clampedClientTimestampIso = new Date(clampedMs).toISOString();
+				}
+			}
+			const enrichedMeta = {
+				...sanitizedDetails,
+				...(entry.clientTimestamp ? { clientTimestampOriginal: entry.clientTimestamp } : {}),
+				...(clampedClientTimestampIso ? { clientTimestampClamped: clampedClientTimestampIso } : {}),
+			};
 
 			candidatePairs.push({
 				eventId,
@@ -485,9 +530,9 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 					actorUserId: authenticatedActorId,
 					entityType: entry.entityType,
 					entityId: entry.entityId,
-					action: entry.actionType,
+					action: normalizedAction,
 					reason,
-					createdAt: validOccurredAt,
+					createdAt: now,
 				},
 				clinicalRow: {
 					id: eventId,
@@ -497,14 +542,14 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 					userId: authenticatedActorId,
 					actorLogin: principal.fullName ?? null,
 					eventType: "STAFF_ACTION",
-					action: entry.actionType.toUpperCase(),
+					action: normalizedAction.toUpperCase(),
 					resourceType: entry.entityType,
 					entityType: entry.entityType,
 					entityId: entry.entityId,
 					ipAddress: ip,
 					userAgent,
-					meta: sanitizedDetails,
-					createdAt: validOccurredAt,
+					meta: enrichedMeta,
+					createdAt: now,
 				},
 			});
 		}
@@ -567,7 +612,19 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 		});
 	};
 
-	const ingestAuditPermission = { customCheck: () => true };
+	const ingestAuditPermission = {
+		customCheck: (
+			principal: VerifiedPrincipal,
+			_request: FastifyRequest,
+			reply: FastifyReply,
+		): boolean => {
+			if (!principal.userId || !principal.role) {
+				reply.status(401).send({ error: "Unauthorized", message: "Требуется сессия сотрудника." });
+				return false;
+			}
+			return true;
+		},
+	};
 
 	// POST /api/audit/events & /api/audit/events/batch (Idempotency-Key, db.transaction, organizationId)
 	defineTenantMutation(app, {
@@ -627,6 +684,13 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
+		const identity = getRequestIdentity(request);
+		if (!identity.verified) {
+			return reply.status(401).send({
+				error: "Unauthorized",
+				message: "Требуется авторизация.",
+			});
+		}
 		// 152-ФЗ Immutability Guarantee:
 		// Idempotency-Key & organizationId validation for audit mutation prevention
 		const idempotencyKey = extractIdempotencyKey(request);

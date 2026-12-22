@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import {
 	appointments,
+	chairs,
 	clinics,
 	communicationOutbox,
 	communicationTemplates,
@@ -11,6 +12,7 @@ import {
 	patients,
 } from "../../db/schema.js";
 import { issueAppointmentActionLinks } from "../../services/communications/appointmentActionLinks.js";
+import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
 import { renderTemplate } from "../../services/communications/templateEngine/templateRenderer.js";
 import { decryptTelegramChatId } from "../../utils/telegramChatRef.js";
 import {
@@ -56,6 +58,12 @@ export function registerDayConfirmationDispatchRoutes(
 					})
 					.from(clinics)
 					.where(eq(clinics.organizationId, organizationId));
+				const chairRows = await tx
+					.select({ id: chairs.id, clinicId: chairs.clinicId })
+					.from(chairs)
+					.where(eq(chairs.organizationId, organizationId));
+				const chairClinicIdMap = new Map(chairRows.map((ch) => [ch.id, ch.clinicId]));
+				const clinicById = new Map(clinicList.map((c) => [c.id, c]));
 				const clinic = clinicList[0];
 				const timeZone = clinic?.timezone?.trim() || "Europe/Moscow";
 
@@ -75,7 +83,9 @@ export function registerDayConfirmationDispatchRoutes(
 					hour: "numeric",
 					hour12: false,
 				}).format(new Date());
-				const currentHour = Number.parseInt(nowInTz, 10);
+				const parsedHour = Number.parseInt(nowInTz, 10);
+				// COMM-P1-5: Intl hour12:false возвращает "24" в полночь — нормализуем к 0
+				const currentHour = parsedHour === 24 ? 0 : parsedHour;
 				const isQuietHours = currentHour >= 21 || currentHour < 8;
 
 				const apptConditions = [
@@ -172,13 +182,34 @@ export function registerDayConfirmationDispatchRoutes(
 				const outboxInserts: Array<typeof communicationOutbox.$inferInsert> = [];
 				const outboxCandidates: Array<{
 					appointmentId: string;
+					startsAt: Date;
 					patientName: string;
 					channel: string;
 					dedupeKey: string;
+					clinicId: string | null;
+					clinicName: string;
+					timeStr: string;
+					templateBody: string | null;
+					recipientAddress: string;
+					patientId: string | null;
 				}> = [];
 
 				for (const appt of targetAppointments) {
 					const pat = appt.patientId ? patientMap.get(appt.patientId) : null;
+					if (pat?.status === "archived") {
+						continue;
+					}
+					const resolvedClinicId = appt.chairId ? chairClinicIdMap.get(appt.chairId) : undefined;
+					const apptClinic = (resolvedClinicId ? clinicById.get(resolvedClinicId) : undefined) ?? clinic;
+					const apptTimeZone = apptClinic?.timezone?.trim() || timeZone;
+					const apptNowInTz = new Intl.DateTimeFormat("en-US", {
+						timeZone: apptTimeZone,
+						hour: "numeric",
+						hour12: false,
+					}).format(new Date());
+					const apptParsedHour = Number.parseInt(apptNowInTz, 10);
+					const apptCurrentHour = apptParsedHour === 24 ? 0 : apptParsedHour;
+					const apptIsQuietHours = apptCurrentHour >= 21 || apptCurrentHour < 8;
 					const patName = pat?.fullName || "Пациент";
 					const phone = pat?.phone?.trim() || null;
 					const telegram =
@@ -199,7 +230,7 @@ export function registerDayConfirmationDispatchRoutes(
 						continue;
 					}
 
-					if (isQuietHours && !parsed.allowQuietHoursOverride) {
+					if (apptIsQuietHours && !parsed.allowQuietHoursOverride) {
 						skippedQuietHours++;
 						const reasonText =
 							"Тихий час (21:00–08:00). Отправка отложена до утра, чтобы не беспокоить пациента.";
@@ -257,31 +288,10 @@ export function registerDayConfirmationDispatchRoutes(
 					const dedupeKey = `reminder:appointment:${appt.id}:batch`;
 
 					const timeStr = appt.startsAt.toLocaleTimeString("ru-RU", {
-						timeZone,
+						timeZone: apptTimeZone,
 						hour: "2-digit",
 						minute: "2-digit",
 					});
-
-					const actionLinks = await issueAppointmentActionLinks(
-						{
-							organizationId,
-							appointmentId: appt.id,
-							startsAt: appt.startsAt,
-						},
-						new Date(),
-						process.env,
-						tx,
-					);
-
-					const values: Record<string, string> = {
-						patient: patName,
-						clinic: clinic?.name ?? "Клиника",
-						date,
-						time: timeStr,
-						confirmLink: actionLinks?.confirmLink ?? "",
-						cancelLink: actionLinks?.cancelLink ?? "",
-						rescheduleLink: actionLinks?.rescheduleLink ?? "",
-					};
 
 					const template =
 						templateByChannel.get(
@@ -289,9 +299,67 @@ export function registerDayConfirmationDispatchRoutes(
 						) ??
 						templateByChannel.get(`${preferredChannel}:appointment_reminder`);
 
+					outboxCandidates.push({
+						appointmentId: appt.id,
+						startsAt: appt.startsAt,
+						patientName: patName,
+						channel: preferredChannel,
+						dedupeKey,
+						clinicId: apptClinic?.id ?? null,
+						clinicName: apptClinic?.name ?? "Клиника",
+						timeStr,
+						templateBody: template?.body ?? null,
+						recipientAddress,
+						patientId: pat?.id ?? null,
+					});
+				}
+
+				const existingOutboxKeys =
+					outboxCandidates.length > 0
+						? await tx
+								.select({ dedupeKey: communicationOutbox.dedupeKey })
+								.from(communicationOutbox)
+								.where(
+									and(
+										eq(communicationOutbox.organizationId, organizationId),
+										inArray(
+											communicationOutbox.dedupeKey,
+											outboxCandidates.map((c) => c.dedupeKey),
+										),
+									),
+								)
+						: [];
+				const existingDedupeSet = new Set(existingOutboxKeys.map((r) => r.dedupeKey));
+
+				for (const candidate of outboxCandidates) {
+					// COMM-P1-5: выпускаем одноразовые ссылки только если напоминания ещё нет в очереди
+					if (existingDedupeSet.has(candidate.dedupeKey)) {
+						continue;
+					}
+					const actionLinks = await issueAppointmentActionLinks(
+						{
+							organizationId,
+							appointmentId: candidate.appointmentId,
+							startsAt: candidate.startsAt,
+						},
+						new Date(),
+						process.env,
+						tx,
+					);
+
+					const values: Record<string, string> = {
+						patient: candidate.patientName,
+						clinic: candidate.clinicName,
+						date,
+						time: candidate.timeStr,
+						confirmLink: actionLinks?.confirmLink ?? "",
+						cancelLink: actionLinks?.cancelLink ?? "",
+						rescheduleLink: actionLinks?.rescheduleLink ?? "",
+					};
+
 					let bodyText = "";
-					if (template?.body) {
-						const rendered = renderTemplate(template.body, values);
+					if (candidate.templateBody) {
+						const rendered = renderTemplate(candidate.templateBody, values);
 						if (rendered.ok) {
 							bodyText = rendered.text;
 						}
@@ -301,35 +369,35 @@ export function registerDayConfirmationDispatchRoutes(
 						const linkSuffix = actionLinks?.confirmLink
 							? `\n\nПодтвердить запись: ${actionLinks.confirmLink}\nОтменить: ${actionLinks.cancelLink}`
 							: "";
-						bodyText = `Здравствуйте, ${patName}! Напоминаем о вашей записи в клинику на завтра (${date}) в ${timeStr}.${linkSuffix}\nЖдём вас!`;
+						bodyText = `Здравствуйте, ${candidate.patientName}! Напоминаем о вашей записи в клинику на завтра (${date}) в ${candidate.timeStr}.${linkSuffix}\nЖдём вас!`;
+					}
+
+					const secrecy = MessageTemplateEngine.detectMedicalSecrecyLeaks(bodyText, {
+						scope: "service",
+					});
+					if (secrecy.hasCriticalLeak) {
+						bodyText = MessageTemplateEngine.sanitizeMedicalSecrecy(bodyText).sanitizedText;
 					}
 
 					outboxInserts.push({
 						organizationId,
-						clinicId: clinic?.id ?? null,
-						patientId: pat?.id ?? null,
+						clinicId: candidate.clinicId,
+						patientId: candidate.patientId,
 						channel:
-							preferredChannel === "telegram"
+							candidate.channel === "telegram"
 								? "telegram"
-								: preferredChannel === "sms"
+								: candidate.channel === "sms"
 									? "sms"
 									: "whatsapp",
 						intent: "appointment_confirmation",
 						scope: "service",
-						recipientAddress,
+						recipientAddress: candidate.recipientAddress,
 						subject: "Напоминание о приёме на завтра",
 						body: bodyText,
 						status: "queued",
-						dedupeKey,
+						dedupeKey: candidate.dedupeKey,
 						scheduledAt: new Date(),
 						nextAttemptAt: new Date(),
-					});
-
-					outboxCandidates.push({
-						appointmentId: appt.id,
-						patientName: patName,
-						channel: preferredChannel,
-						dedupeKey,
 					});
 				}
 
@@ -363,7 +431,7 @@ export function registerDayConfirmationDispatchRoutes(
 				}> = outboxCandidates.map((c) => {
 					if (insertedDedupeKeys.has(c.dedupeKey)) {
 						dispatched++;
-						const reasonText = "Успешно поставлено в очередь рассылки";
+						const reasonText = "Поставили в очередь рассылки";
 						return {
 							appointmentId: c.appointmentId,
 							patientName: c.patientName,
@@ -402,13 +470,9 @@ export function registerDayConfirmationDispatchRoutes(
 				});
 			} catch (err: unknown) {
 				request.log.error({ err: safeLogError(err) }, "Ошибка пакетной отправки напоминаний на завтра");
-				const message =
-					err instanceof Error
-						? err.message
-						: "Внутренняя ошибка пакетной рассылки";
 				return reply.status(500).send({
 					error: "BatchDispatchError",
-					message,
+					message: "Не удалось сформировать пакет напоминаний. Повторите попытку позже.",
 				});
 			}
 		},

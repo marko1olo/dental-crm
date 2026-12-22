@@ -15,6 +15,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
+import { safeLogError } from "../../observability/logger.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { WhatsappConnectionHubService } from "../../services/messaging/whatsappConnectionHub.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -71,6 +72,26 @@ export function parseJsonSafe<T>(
 		}
 	}
 	return fallback;
+}
+
+function encryptOrValidateTenantSecret(
+	raw: string,
+	orgId: string,
+	logger: { warn: (obj: unknown, msg: string) => void },
+): string | null {
+	if (OmnichannelTokenVault.isEncrypted(raw)) {
+		try {
+			const decrypted = OmnichannelTokenVault.decrypt(raw, orgId);
+			return decrypted ? raw : null;
+		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err), orgId },
+				"Rejected foreign or invalid encrypted WhatsApp secret",
+			);
+			return null;
+		}
+	}
+	return OmnichannelTokenVault.encrypt(raw, orgId);
 }
 
 /**
@@ -156,18 +177,26 @@ export async function registerConnectionHubRoutes(
 
 			let encryptedToken: string | null = null;
 			if (input.accessToken) {
-				encryptedToken = OmnichannelTokenVault.isEncrypted(input.accessToken)
-					? input.accessToken
-					: OmnichannelTokenVault.encrypt(input.accessToken, orgId);
+				encryptedToken = encryptOrValidateTenantSecret(input.accessToken, orgId, request.log);
+				if (!encryptedToken) {
+					reply.code(400);
+					return {
+						error: "InvalidEncryptedSecret",
+						message: "Переданный шифротекст accessToken не принадлежит текущей организации.",
+					};
+				}
 			}
 
 			let encryptedGreenToken: string | null = null;
 			if (input.greenApiToken) {
-				encryptedGreenToken = OmnichannelTokenVault.isEncrypted(
-					input.greenApiToken,
-				)
-					? input.greenApiToken
-					: OmnichannelTokenVault.encrypt(input.greenApiToken, orgId);
+				encryptedGreenToken = encryptOrValidateTenantSecret(input.greenApiToken, orgId, request.log);
+				if (!encryptedGreenToken) {
+					reply.code(400);
+					return {
+						error: "InvalidEncryptedSecret",
+						message: "Переданный шифротекст greenApiToken не принадлежит текущей организации.",
+					};
+				}
 			}
 
 			await tx.execute(
@@ -429,7 +458,7 @@ export async function registerConnectionHubRoutes(
 		method: "POST",
 		path: "/api/whatsapp/waba/test",
 		permission: { anyOf: ["settings.write", "communications.write"] },
-		authOptions: WA_READ_AUTH,
+		authOptions: WA_WRITE_AUTH,
 		handler: async ({ organizationId: orgId, request, reply, runReadTx }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -504,7 +533,7 @@ export async function registerConnectionHubRoutes(
 				displayPhoneNumber: testResult.displayPhoneNumber,
 				qualityRating: testResult.qualityRating,
 				codeVerificationStatus: testResult.codeVerificationStatus,
-				message: "Связь с Meta Graph API успешно подтверждена!",
+				message: "Связь с Meta Graph API подтверждена",
 			};
 		},
 	});

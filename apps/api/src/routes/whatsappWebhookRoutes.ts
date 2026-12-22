@@ -196,6 +196,11 @@ export async function registerWhatsappWebhookRoutes(
 					{ err },
 					"Database query failed while validating WhatsApp webhook verify token",
 				);
+				reply.code(503);
+				return {
+					error: "VerificationUnavailable",
+					message: "Сервис проверки вебхука временно недоступен.",
+				};
 			}
 		}
 
@@ -351,7 +356,11 @@ export async function registerWhatsappWebhookRoutes(
 					const receipts = parseWhatsappStatuses(value.statuses);
 					if (receipts.length > 0) {
 						try {
-							const report = await applyReceipts(receipts);
+							const report = await applyReceipts(
+								receipts,
+								new Date(),
+								inboundOrganizationId,
+							);
 							if (report.unmatched > 0) {
 								request.log.warn(
 									{ unmatched: report.unmatched },
@@ -490,13 +499,22 @@ export async function registerWhatsappWebhookRoutes(
 							// Суффикс-поиск LIKE '%NNN' допускает коллизии чужих номеров —
 							// по нему можно мутировать приёмы других пациентов.
 							const cleanDigits = fromId.replace(/\D/g, "");
+							// Нормализация РФ 8XXXXXXXXXX <-> 7XXXXXXXXXX + запрет мутации при неоднозначном номере (>1 пациента)
+							const normalizedRuDigits =
+								cleanDigits.length === 11 && cleanDigits.startsWith("8")
+									? `7${cleanDigits.slice(1)}`
+									: cleanDigits;
+							const altRuDigits =
+								normalizedRuDigits.length === 11 && normalizedRuDigits.startsWith("7")
+									? `8${normalizedRuDigits.slice(1)}`
+									: normalizedRuDigits;
 
 							let patientRecord:
 								| { id: string; fullName: string; phone: string | null }
 								| null = null;
 							let mutationVerified = false;
-							if (cleanDigits.length >= 10) {
-								const [foundPatient] = await tx
+							if (normalizedRuDigits.length >= 10) {
+								const matchedPatients = await tx
 									.select({
 										id: patients.id,
 										fullName: patients.fullName,
@@ -506,12 +524,12 @@ export async function registerWhatsappWebhookRoutes(
 									.where(
 										and(
 											eq(patients.organizationId, inboundOrganizationId),
-											sql`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', ''), '(', ''), ')', '') = ${cleanDigits}`,
+											sql`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', ''), '(', ''), ')', '') IN (${normalizedRuDigits}, ${altRuDigits})`,
 										),
 									)
-									.limit(1);
-								if (foundPatient) {
-									patientRecord = foundPatient;
+									.limit(2);
+								if (matchedPatients.length === 1 && matchedPatients[0]) {
+									patientRecord = matchedPatients[0];
 									mutationVerified = true;
 								}
 							}

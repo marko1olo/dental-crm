@@ -37,13 +37,13 @@ import {
 
 const templateIdParamsSchema = z
 	.object({
-		templateId: z.string().trim().min(1),
+		templateId: z.string().uuid(),
 	})
 	.strict();
 
 const patientIdParamsSchema = z
 	.object({
-		patientId: z.string().trim().min(1),
+		patientId: z.string().uuid(),
 	})
 	.strict();
 

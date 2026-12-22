@@ -22,12 +22,12 @@ const PERIOD_AUTH_OPTIONS = {
 const ADMIN_ROLE_SET: ReadonlySet<string> = new Set(ADMIN_ROLES);
 
 function isAdminRole(role: string | null | undefined): boolean {
-	return typeof role === "string" && ADMIN_ROLE_SET.has(role);
+	return typeof role === "string" && ADMIN_ROLE_SET.has(role.toLowerCase());
 }
 
 const periodMutationBodySchema = z
 	.object({
-		periodMonth: z.string().regex(/^\d{4}-\d{2}$/, "Ожидается формат YYYY-MM"),
+		periodMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Ожидается формат YYYY-MM (месяц 01–12)"),
 		notes: z.string().max(1000).optional().nullable(),
 	})
 	.strict();

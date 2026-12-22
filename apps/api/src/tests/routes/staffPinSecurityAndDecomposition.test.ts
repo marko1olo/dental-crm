@@ -224,11 +224,14 @@ describe("Staff PIN Security, Rate Limiter & Role Switch Invariants", () => {
 		});
 
 		it("handleDemoRoleSwitch produces signed tokens for demo roles", async () => {
+			const { DEMO_SHOWCASE_ORG_ID } = await import(
+				"../../services/demo/deepDemoSeeder.js"
+			);
 			const { handleDemoRoleSwitch } = await import(
 				"../../routes/auth/loginModules/pin/staffPinSessionTokens.js"
 			);
 			const res = handleDemoRoleSwitch({
-				orgId: "00000000-0000-0000-0000-000000000001",
+				orgId: DEMO_SHOWCASE_ORG_ID,
 				targetRole: "owner",
 			});
 			assert.ok(res !== null);

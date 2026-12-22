@@ -27,7 +27,7 @@ import {
 	DEMO_OWNER_ID,
 	DEMO_SHOWCASE_ORG_ID,
 } from "../../services/demo/deepDemoSeeder.js";
-import { demoLoginAllowed, readUnderBypass } from "./tokenHelpers.js";
+import { demoLoginAllowed, readUnderBypass, replyPreTenantPolicyFailure } from "./tokenHelpers.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const sessionRoutesLog = createApiLogger("sessionRoutes");
@@ -106,8 +106,16 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 		path: "/api/auth/status",
 		handler: async ({ request, reply }) => {
 			const bearer = readBearerToken(request);
-			const clinicToken = readHeaderToken(request, "x-dente-clinic-token") ?? bearer;
-			const staffToken = readHeaderToken(request, "x-dente-staff-token") ?? bearer;
+			const bearerVerified = safeVerifyWithKeyRing(bearer);
+			const bearerIsStaff = Boolean(
+				bearerVerified && typeof bearerVerified.userId === "string",
+			);
+			const clinicToken =
+				readHeaderToken(request, "x-dente-clinic-token") ??
+				(!bearerIsStaff ? bearer : null);
+			const staffToken =
+				readHeaderToken(request, "x-dente-staff-token") ??
+				(bearerIsStaff ? bearer : null);
 
 			const clinicPayload =
 				demoLoginAllowed() &&
@@ -120,6 +128,16 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 			const demoStaffPayload = parseDemoStaffPayload(staffToken);
 			let staffPayload: Record<string, unknown> | null =
 				demoStaffPayload ?? safeVerifyWithKeyRing(staffToken);
+
+			// AUTH-P1-9: staff-токен другой организации не считается валидным в статусе текущей клиники
+			if (
+				staffPayload &&
+				clinicPayload &&
+				typeof clinicPayload.organizationId === "string" &&
+				staffPayload.organizationId !== clinicPayload.organizationId
+			) {
+				staffPayload = null;
+			}
 
 			interface ActiveUserSummary {
 				id: string;
@@ -217,50 +235,68 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				if (!sessionOk) return;
 			}
 
-			const user = payloadOrgId
-				? await withTenantReadCtx(payloadOrgId, async (tx) => {
-						const [found] = await tx
-							.select({
-								id: users.id,
-								fullName: users.fullName,
-								role: users.role,
-								email: users.email,
-								organizationId: users.organizationId,
-								isActive: users.isActive,
-								yandexCalendarId: users.yandexCalendarId,
-								yandexCalendarToken: users.yandexCalendarToken,
-							})
-							.from(users)
-							.where(
-								and(
-									eq(users.id, payloadUserId),
-									eq(users.organizationId, payloadOrgId),
-									eq(users.isActive, true),
-								),
-							)
-							.limit(1);
-						return found ?? null;
-					})
-				: (
-						await readUnderBypass((tx) =>
-							tx
-								.select({
-									id: users.id,
-									fullName: users.fullName,
-									role: users.role,
-									email: users.email,
-									organizationId: users.organizationId,
-									isActive: users.isActive,
-									yandexCalendarId: users.yandexCalendarId,
-									yandexCalendarToken: users.yandexCalendarToken,
-								})
-								.from(users)
-								.where(
-									and(eq(users.id, payloadUserId), eq(users.isActive, true)),
-								)
-								.limit(1),
+			let user: {
+				id: string;
+				fullName: string;
+				role: string;
+				email: string | null;
+				organizationId: string;
+				isActive: boolean;
+				yandexCalendarId: string | null;
+				yandexCalendarToken: unknown;
+			} | null = null;
+			if (payloadOrgId) {
+				user = await withTenantReadCtx(payloadOrgId, async (tx) => {
+					const [found] = await tx
+						.select({
+							id: users.id,
+							fullName: users.fullName,
+							role: users.role,
+							email: users.email,
+							organizationId: users.organizationId,
+							isActive: users.isActive,
+							yandexCalendarId: users.yandexCalendarId,
+							yandexCalendarToken: users.yandexCalendarToken,
+						})
+						.from(users)
+						.where(
+							and(
+								eq(users.id, payloadUserId),
+								eq(users.organizationId, payloadOrgId),
+								eq(users.isActive, true),
+							),
 						)
-					).row ?? null;
+						.limit(1);
+					return found ?? null;
+				});
+			} else {
+				const lookup = await readUnderBypass((tx) =>
+					tx
+						.select({
+							id: users.id,
+							fullName: users.fullName,
+							role: users.role,
+							email: users.email,
+							organizationId: users.organizationId,
+							isActive: users.isActive,
+							yandexCalendarId: users.yandexCalendarId,
+							yandexCalendarToken: users.yandexCalendarToken,
+						})
+						.from(users)
+						.where(
+							and(eq(users.id, payloadUserId), eq(users.isActive, true)),
+						)
+						.limit(1),
+				);
+				if (!lookup.row && !lookup.bypassActive) {
+					return replyPreTenantPolicyFailure(
+						request,
+						reply,
+						"user-me:lookup-user",
+					);
+				}
+				user = lookup.row ?? null;
+			}
 
 			if (!user) {
 				if (
@@ -280,7 +316,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 							role: staffToken.includes("owner")
 								? "owner"
 								: staffToken.includes("admin")
-									? "admin"
+									? "administrator"
 									: "doctor",
 							email: "demo@dente.pro",
 							organizationId: DEMO_SHOWCASE_ORG_ID,

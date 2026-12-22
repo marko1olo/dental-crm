@@ -145,6 +145,7 @@ function buildStateFromRow(
 
 	let isOfflineVerified = false;
 	let signatureValid = false;
+	let invalidSignatureDetected = false;
 	let planTier: LicensePlanTier = row.planTier;
 	let maxChairs = row.maxChairs;
 	let maxStaff = row.maxStaff;
@@ -166,16 +167,23 @@ function buildStateFromRow(
 			signatureValid = verifyRes.valid;
 			isOfflineVerified = verifyRes.valid;
 
-			const payload = parsedCert.data.payload;
-			planTier = payload.planTier;
-			maxChairs = payload.maxChairs;
-			maxStaff = payload.maxStaff;
-			features = [...payload.features];
-			licenseId = payload.licenseId;
-			keyId = payload.keyId;
-			issuedAt = new Date(payload.issuedAt);
-			expiresAt = new Date(payload.expiresAt);
-			gracePeriodDays = payload.gracePeriodDays;
+			if (verifyRes.valid) {
+				const payload = parsedCert.data.payload;
+				planTier = payload.planTier;
+				maxChairs = payload.maxChairs;
+				maxStaff = payload.maxStaff;
+				features = [...payload.features];
+				licenseId = payload.licenseId;
+				keyId = payload.keyId;
+				issuedAt = new Date(payload.issuedAt);
+				expiresAt = new Date(payload.expiresAt);
+				gracePeriodDays = payload.gracePeriodDays;
+			} else {
+				// GOV-P0-1: Fail-closed — подделанный сертификат не может повышать привилегии или включать cloud-флаги
+				invalidSignatureDetected = true;
+			}
+		} else {
+			invalidSignatureDetected = true;
 		}
 	}
 
@@ -183,13 +191,16 @@ function buildStateFromRow(
 		expiresAt,
 		gracePeriodDays,
 		now,
-		hasCertificateOrPaidPlan: Boolean(row.offlineCertificateJson || row.expiresAt),
+		hasCertificateOrPaidPlan: Boolean(
+			(row.offlineCertificateJson && signatureValid) || row.expiresAt,
+		),
 	});
 
 	const cloudAllowed =
-		timing.status === "active" ||
-		timing.status === "trial" ||
-		timing.status === "grace_period";
+		!invalidSignatureDetected &&
+		(timing.status === "active" ||
+			timing.status === "trial" ||
+			timing.status === "grace_period");
 
 	return {
 		organizationId: orgId,
@@ -285,7 +296,13 @@ export async function activateOfflineLicenseCertificate(
 		now,
 		hasCertificateOrPaidPlan: true,
 	});
-	const certHash = sha256Hex(canonicalizeLicensePayload(cert.payload));
+	const certHash = sha256Hex(
+		JSON.stringify({
+			algorithm: cert.algorithm,
+			payload: canonicalizeLicensePayload(cert.payload),
+			signatureBase64Url: cert.signatureBase64Url,
+		}),
+	);
 
 	const [upserted] = await tx
 		.insert(organizationSubscriptions)
@@ -344,6 +361,21 @@ export async function upsertOrganizationSubscription(
 	input: UpsertSubscriptionBody,
 	options: LicensingEvaluationOptions = {},
 ): Promise<EvaluatedLicenseState> {
+	// GOV-P0-2: защита от вырождения лимитов или нулевой стоимости платного тарифа вне Control Plane
+	if (input.monthlyPriceKopecks < 0 || !Number.isInteger(input.monthlyPriceKopecks)) {
+		throw new LicenseServiceError(
+			400,
+			"InvalidSubscriptionPrice",
+			"Стоимость подписки должна быть неотрицательным целым числом в копейках.",
+		);
+	}
+	if (input.maxChairs < 1 || input.maxChairs > 500 || input.maxStaff < 1 || input.maxStaff > 5000) {
+		throw new LicenseServiceError(
+			400,
+			"InvalidSubscriptionLimits",
+			"Лимиты кресел и сотрудников выходят за допустимый диапазон.",
+		);
+	}
 	const now = options.now ?? new Date();
 	const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
 	const gracePeriodDays =

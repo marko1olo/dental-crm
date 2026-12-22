@@ -259,6 +259,10 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 
 		return this.withTransaction(async (client) => {
 			if (idempotencyKey) {
+				await client.query(
+					`SELECT pg_advisory_xact_lock(hashtext('cp_order_idem:' || $1))`,
+					[idempotencyKey],
+				);
 				const existingRes = await client.query(
 					`SELECT * FROM "website_checkout_orders" WHERE "idempotency_key" = $1`,
 					[idempotencyKey],
@@ -541,6 +545,10 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 
 		return this.withTransaction(async (client) => {
 			if (idempotencyKey) {
+				await client.query(
+					`SELECT pg_advisory_xact_lock(hashtext('cp_payout_idem:' || $1))`,
+					[idempotencyKey],
+				);
 				const existingRes = await client.query(
 					`SELECT * FROM "partner_payouts" WHERE "idempotency_key" = $1`,
 					[idempotencyKey],
@@ -602,7 +610,7 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 			readRowBigInt(partnerRow, "total_accrued_kopecks") -
 			readRowBigInt(partnerRow, "total_paid_kopecks");
 		const payoutsRes = await this.pool.query(
-			`SELECT * FROM "partner_payouts" WHERE "partner_code" = $1 ORDER BY "created_at" ASC`,
+			`SELECT * FROM "partner_payouts" WHERE "partner_code" = $1 ORDER BY "created_at" DESC LIMIT 200`,
 			[normalizedCode],
 		);
 		return {

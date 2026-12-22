@@ -34,7 +34,7 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 			}
 			return false;
 		},
-		handler: async ({ organizationId, tx, req, reply }) => {
+		handler: async ({ principal, organizationId, tx, req, reply }) => {
 			const parsedInput = completeCommunicationTaskSchema.safeParse(req.body);
 			if (!parsedInput.success) {
 				return reply.code(400).send({
@@ -87,7 +87,7 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 					clinicId: task.clinicId,
 					taskId: task.id,
 					patientId: task.patientId,
-					actorUserId: parsedInput.data.actorUserId ?? null,
+					actorUserId: principal.userId ?? null,
 					channel: task.channel,
 					direction: "outbound",
 					status: taskStatus,

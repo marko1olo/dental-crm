@@ -17,8 +17,8 @@ import {
 	previewCampaign,
 } from "../../services/communications/campaigns.js";
 import {
-	type CommunicationChannelCode,
 	MACHINE_DELIVERABLE_CHANNELS,
+	isMachineDeliverableChannel,
 	resolveChannelCredentials,
 } from "../../services/communications/channelRouter.js";
 import {
@@ -203,12 +203,15 @@ export async function enqueueOutboxMessage(params: {
 	scheduledAt?: string | null;
 }) {
 	const dedupeKey = buildOutboxDedupeKey(params);
+	if (!isMachineDeliverableChannel(params.channel)) {
+		throw new Error(`Unsupported deliverable channel: ${params.channel}`);
+	}
 
 	return enqueueMessage({
 		organizationId: params.organizationId,
 		patientId: params.patientId ?? null,
 		templateId: params.templateId ?? null,
-		channel: params.channel as CommunicationChannelCode,
+		channel: params.channel,
 		intent: params.intent,
 		scope: params.scope,
 		recipientAddress: params.recipientAddress ?? null,
@@ -316,15 +319,21 @@ export async function createCampaignRecord(params: {
 export async function previewCampaignRecord(
 	organizationId: string,
 	campaignId: string,
+	options?: { readonly allowPhi?: boolean },
 ) {
-	return previewCampaign(organizationId, campaignId);
+	return previewCampaign(organizationId, campaignId, options);
 }
 
 export async function launchCampaignRecord(
 	organizationId: string,
 	campaignId: string,
+	launchedByUserId?: string | null,
 ) {
-	return launchCampaign({ organizationId, campaignId });
+	return launchCampaign({
+		organizationId,
+		campaignId,
+		...(launchedByUserId !== undefined ? { launchedByUserId } : {}),
+	});
 }
 
 export async function cancelCampaignRecord(

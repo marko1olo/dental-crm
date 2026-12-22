@@ -121,11 +121,11 @@ function resolvePublicKeyForKid(
 	source: Ed25519PublicKeySource,
 	kid: string | undefined,
 ): KeyObject | null {
+	if (!kid || !kid.trim()) {
+		return null;
+	}
 	if (typeof source === "string" || isKeyObject(source)) {
 		return toPublicKeyObject(source);
-	}
-	if (!kid) {
-		return null;
 	}
 	const candidate = source[kid];
 	if (!candidate) {
@@ -247,6 +247,9 @@ export function verifyLicenseTokenV2(
 	const nowMs = (options?.now ?? new Date()).getTime();
 	const expiresMs = Date.parse(parsedClaims.data.expiresAt);
 	const graceMs = Date.parse(parsedClaims.data.graceUntil);
+	if (!Number.isFinite(expiresMs) || !Number.isFinite(graceMs) || expiresMs > graceMs) {
+		return { ok: false, reason: "INVALID_CLAIMS" };
+	}
 	let status: LicenseLifecycleStatus;
 	if (nowMs <= expiresMs) {
 		status = "active";

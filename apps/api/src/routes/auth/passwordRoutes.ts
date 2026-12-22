@@ -1,20 +1,23 @@
-import { and, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	auditEvents,
 	organizations,
+	staffSessions,
 	users,
 } from "../../db/schema.js";
 import {
 	ADMIN_ROLES,
 	getRequestIdentity,
+	invalidateStaffSessionCache,
 	isStaffSessionActive,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
 import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
 import { revokeAllStaffSessionsForUser } from "../../security/staffSessionService.js";
+import { wsBroker } from "../../services/websocketBroker.js";
 import {
 	hashCredential,
 	verifyCredential,
@@ -37,16 +40,27 @@ import {
 	updatePinBodySchema,
 } from "./types.js";
 
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function readStaffTokenFromHeaders(request: FastifyRequest): string | undefined {
+	const staffHeader = request.headers["x-dente-staff-token"];
+	const fromCustom = Array.isArray(staffHeader) ? staffHeader[0] : staffHeader;
+	if (fromCustom) return fromCustom;
+	const authHeader = request.headers.authorization;
+	const authValue = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+	if (authValue && authValue.toLowerCase().startsWith("bearer ")) {
+		return authValue.slice(7).trim() || undefined;
+	}
+	return undefined;
+}
+
 export function registerPasswordRoutes(app: FastifyInstance): void {
 	// ─── Admin: Set/Reset Clinic Password ────────────────────────────────────────
-	// БЫЛО: любой запрос с публичным дефолтным ключом "dente_admin_setup_key" мог
-	// сбросить пароль ЛЮБОЙ организации по её UUID (полный захват всех клиник).
-	// СТАЛО: нужен либо владелец/админ с валидным токеном своей организации,
-	// либо настроенный ADMIN_SETUP_KEY (сравнение timing-safe). Без переменной
-	// окружения ключевой путь недоступен вовсе.
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/clinic/set-password",
+		rateLimit: { max: 5, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
 			// AUTH first on raw record (adminKey credential), then Zod body for authorized caller.
 			// Anonymous always gets the same 403 regardless of body shape (no policy oracle).
@@ -119,6 +133,12 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					message: "Не указана организация.",
 				});
 			}
+			if (!UUID_PATTERN.test(targetOrganizationId)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор организации.",
+				});
+			}
 			if (
 				isOrgAdmin &&
 				body.organizationId &&
@@ -162,6 +182,28 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 							? "Смена пароля клиники администратором"
 							: "Смена пароля клиники ключом установки",
 					});
+
+					// AUTH-P1-9: при смене пароля клиники отзываем все активные сессии организации
+					await tx
+						.update(staffSessions)
+						.set({ revokedAt: new Date(), revokedReason: "clinic_password_changed" })
+						.where(
+							and(
+								eq(staffSessions.organizationId, targetOrganizationId),
+								isNull(staffSessions.revokedAt),
+							),
+						);
+					const affectedUsers = await tx
+						.update(users)
+						.set({ currentSessionId: sql`'revoked-' || gen_random_uuid()::text` })
+						.where(eq(users.organizationId, targetOrganizationId))
+						.returning({ id: users.id });
+					onTenantTxCommit(() => {
+						for (const u of affectedUsers) {
+							invalidateStaffSessionCache(u.id, targetOrganizationId);
+							wsBroker.disconnectUser(targetOrganizationId, u.id, "clinic_password_changed");
+						}
+					});
 					return true;
 				},
 			);
@@ -187,6 +229,7 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/staff/set-pin",
+		rateLimit: { max: 5, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
 			// AUTH first on raw record, then Zod body. Anonymous always same 403.
 			const rawBody = authBodyRecord(request.body);
@@ -255,6 +298,12 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				return reply.code(400).send({ error: "ValidationError", message });
 			}
 			const body = parsed.data;
+			if (!UUID_PATTERN.test(body.userId)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор сотрудника.",
+				});
+			}
 
 			if (isOrgAdmin && identity.organizationId) {
 				const orgId = identity.organizationId;
@@ -329,16 +378,16 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					.returning({ id: users.id });
 				if (!changed.length) return false;
 
-				if (identity.organizationId) {
-					await tx.insert(auditEvents).values({
-						organizationId: identity.organizationId,
-						actorUserId: identity.userId ?? null,
-						entityType: "user",
-						entityId: body.userId,
-						action: "staff_pin_reset",
-						reason: "Смена PIN-кода сотрудника",
-					});
-				}
+				await tx.insert(auditEvents).values({
+					organizationId: pinOrganizationId,
+					actorUserId: identity.userId ?? null,
+					entityType: "user",
+					entityId: body.userId,
+					action: "staff_pin_reset",
+					reason: isOrgAdmin
+						? "Смена PIN-кода сотрудника администратором"
+						: "Смена PIN-кода сотрудника ключом установки",
+				});
 				await revokeAllStaffSessionsForUser({
 					organizationId: pinOrganizationId,
 					userId: body.userId,
@@ -363,11 +412,9 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/user/update-password",
+		rateLimit: { max: 5, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
-			const staffHeader = request.headers["x-dente-staff-token"];
-			const staffToken = Array.isArray(staffHeader)
-				? staffHeader[0]
-				: staffHeader;
+			const staffToken = readStaffTokenFromHeaders(request);
 			let payload: Record<string, unknown> | null = null;
 			try {
 				payload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
@@ -384,11 +431,13 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				return reply
 					.code(401)
 					.send({ error: "AuthRequired", message: "Требуется авторизация." });
+			const userId = payload.userId;
+			const orgId = typeof payload.organizationId === "string" ? payload.organizationId : null;
 			const sessionOk = await verifyActiveStaffSession(
 				request,
 				reply,
-				typeof payload.organizationId === "string" ? payload.organizationId : null,
-				payload.userId,
+				orgId,
+				userId,
 				typeof payload.sessionId === "string" ? payload.sessionId : null,
 			);
 			if (!sessionOk) return;
@@ -408,15 +457,13 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			}
 			const { oldPassword, newPassword } = parsed.data;
 
-			const userConditions = [eq(users.id, payload.userId as string)];
-			if (payload.organizationId) {
-				userConditions.push(
-					eq(users.organizationId, payload.organizationId as string),
-				);
+			const userConditions = [eq(users.id, userId)];
+			if (orgId) {
+				userConditions.push(eq(users.organizationId, orgId));
 			}
 
-			const user = payload.organizationId
-				? await withTenantReadCtx(payload.organizationId as string, async (tx) => {
+			const user = orgId
+				? await withTenantReadCtx(orgId, async (tx) => {
 						const [found] = await tx
 							.select()
 							.from(users)
@@ -439,7 +486,14 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					message: "Пользователь не найден или пароль не установлен.",
 				});
 
+			if (!UUID_PATTERN.test(userId)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор сотрудника.",
+				});
+			}
 			if (!(await verifyCredential(oldPassword, user.passwordHash))) {
+				await authFailureDelay();
 				return reply
 					.code(401)
 					.send({ error: "AuthError", message: "Старый пароль неверен." });
@@ -456,6 +510,14 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 							eq(users.organizationId, user.organizationId),
 						),
 					);
+				await tx.insert(auditEvents).values({
+					organizationId: user.organizationId,
+					actorUserId: user.id,
+					entityType: "user",
+					entityId: user.id,
+					action: "staff_password_changed",
+					reason: "Сотрудник сменил собственный пароль",
+				});
 				await revokeAllStaffSessionsForUser({
 					organizationId: user.organizationId,
 					userId: user.id,
@@ -473,11 +535,9 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/user/update-pin",
+		rateLimit: { max: 5, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
-			const staffHeader = request.headers["x-dente-staff-token"];
-			const staffToken = Array.isArray(staffHeader)
-				? staffHeader[0]
-				: staffHeader;
+			const staffToken = readStaffTokenFromHeaders(request);
 			let payload: Record<string, unknown> | null = null;
 			try {
 				payload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
@@ -494,11 +554,13 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 				return reply
 					.code(401)
 					.send({ error: "AuthRequired", message: "Требуется авторизация." });
+			const userId = payload.userId;
+			const orgId = typeof payload.organizationId === "string" ? payload.organizationId : null;
 			const sessionOk = await verifyActiveStaffSession(
 				request,
 				reply,
-				typeof payload.organizationId === "string" ? payload.organizationId : null,
-				payload.userId,
+				orgId,
+				userId,
 				typeof payload.sessionId === "string" ? payload.sessionId : null,
 			);
 			if (!sessionOk) return;
@@ -518,15 +580,13 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			}
 			const { oldPin, newPin } = parsed.data;
 
-			const userConditions = [eq(users.id, payload.userId as string)];
-			if (payload.organizationId) {
-				userConditions.push(
-					eq(users.organizationId, payload.organizationId as string),
-				);
+			const userConditions = [eq(users.id, userId)];
+			if (orgId) {
+				userConditions.push(eq(users.organizationId, orgId));
 			}
 
-			const user = payload.organizationId
-				? await withTenantReadCtx(payload.organizationId as string, async (tx) => {
+			const user = orgId
+				? await withTenantReadCtx(orgId, async (tx) => {
 						const [found] = await tx
 							.select()
 							.from(users)
@@ -549,7 +609,14 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					message: "Пользователь не найден или PIN не установлен.",
 				});
 
+			if (!UUID_PATTERN.test(userId)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор сотрудника.",
+				});
+			}
 			if (!(await verifyCredential(oldPin, user.pinCodeHash))) {
+				await authFailureDelay();
 				return reply
 					.code(401)
 					.send({ error: "AuthError", message: "Старый PIN-код неверен." });
@@ -566,6 +633,14 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 							eq(users.organizationId, user.organizationId),
 						),
 					);
+				await tx.insert(auditEvents).values({
+					organizationId: user.organizationId,
+					actorUserId: user.id,
+					entityType: "user",
+					entityId: user.id,
+					action: "staff_pin_changed",
+					reason: "Сотрудник сменил собственный PIN-код",
+				});
 				await revokeAllStaffSessionsForUser({
 					organizationId: user.organizationId,
 					userId: user.id,

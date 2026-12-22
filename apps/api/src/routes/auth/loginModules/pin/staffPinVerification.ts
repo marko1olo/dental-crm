@@ -20,21 +20,33 @@ import { safeLogError } from "../../../../observability/logger.js";
 import { demoLoginAllowed } from "../../tokenHelpers.js";
 import {
 	checkStaffPinRateLimit,
-	getStaffPinRateLimitKey,
+	getStaffPinRateLimitKeys,
 	recordStaffPinFailure,
 	resetStaffPinRateLimit,
 } from "../loginRateLimiter.js";
 
+const UUID_REGEX =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Разрешение payload токена клиники из заголовка x-dente-clinic-token
+ * (или Authorization: Bearer как fallback).
  */
 export function extractClinicPayload(request: FastifyRequest): {
 	organizationId: string;
 } | null {
 	const clinicHeader = request.headers["x-dente-clinic-token"];
-	const clinicToken = Array.isArray(clinicHeader)
+	let clinicToken = Array.isArray(clinicHeader)
 		? clinicHeader[0]
 		: clinicHeader;
+
+	if (!clinicToken) {
+		const authHeader = request.headers.authorization;
+		const authValue = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+		if (authValue && authValue.toLowerCase().startsWith("bearer ")) {
+			clinicToken = authValue.slice(7).trim() || undefined;
+		}
+	}
 
 	if (!clinicToken) return null;
 
@@ -70,18 +82,30 @@ export function verifyBruteForceLimit(
 	orgId: string,
 	userId: string | undefined,
 	ip: string,
-): { allowed: boolean; retryAfterSeconds?: number | undefined; rateLimitKey: string } {
-	const rateLimitKey = getStaffPinRateLimitKey(orgId, userId || "chairside", ip);
-	const limitStatus = checkStaffPinRateLimit(rateLimitKey);
+): {
+	allowed: boolean;
+	retryAfterSeconds?: number | undefined;
+	rateLimitKey: string;
+	userRateLimitKey: string | null;
+} {
+	const { ipKey, userKey } = getStaffPinRateLimitKeys(orgId, userId, ip);
+	const ipLimit = checkStaffPinRateLimit(ipKey);
+	const userLimit = userKey ? checkStaffPinRateLimit(userKey) : { allowed: true, remainingAttempts: 5 };
+	const allowed = ipLimit.allowed && userLimit.allowed;
+	const retryAfterSeconds = !allowed
+		? Math.max(ipLimit.retryAfterSeconds ?? 0, userLimit.retryAfterSeconds ?? 0) || 300
+		: undefined;
 	return {
-		allowed: limitStatus.allowed,
-		retryAfterSeconds: limitStatus.retryAfterSeconds,
-		rateLimitKey,
+		allowed,
+		retryAfterSeconds,
+		rateLimitKey: ipKey,
+		userRateLimitKey: userKey,
 	};
 }
 
 /**
- * Поиск сотрудника в БД под RLS тенанта клиники
+ * Поиск сотрудника в БД под RLS тенанта клиники.
+ * Не глотает ошибки БД: сбой БД пробрасывается выше (503 без штрафа rate-limit).
  */
 export async function findStaffUserById(
 	orgId: string,
@@ -89,6 +113,9 @@ export async function findStaffUserById(
 	log?: FastifyRequest["log"],
 ): Promise<typeof users.$inferSelect | undefined> {
 	if (!userId) return undefined;
+	if (!UUID_REGEX.test(userId)) {
+		return undefined;
+	}
 
 	try {
 		const results = await withTenantReadCtx(orgId, async (tx) => {
@@ -107,7 +134,7 @@ export async function findStaffUserById(
 		return results[0];
 	} catch (dbErr) {
 		log?.error({ dbErr }, "[STAFF_UNLOCK_DB_ERR] Ошибка поиска сотрудника");
-		return undefined;
+		throw dbErr;
 	}
 }
 
@@ -193,7 +220,13 @@ export async function validateRoleSwitchPin(params: {
 	ip: string;
 }): Promise<
 	| { valid: true }
-	| { valid: false; statusCode: number; error: string; message: string }
+	| {
+			valid: false;
+			statusCode: number;
+			error: string;
+			message: string;
+			retryAfterSeconds?: number | undefined;
+	  }
 > {
 	const { orgId, dbUser, targetRole, callerUserId, pinCode, ip } = params;
 
@@ -211,6 +244,18 @@ export async function validateRoleSwitchPin(params: {
 
 	const isSwitchingToAnotherUser = callerUserId !== dbUser.id;
 	if (isSwitchingToAnotherUser) {
+		const limitCheck = verifyBruteForceLimit(orgId, dbUser.id, ip);
+		if (!limitCheck.allowed) {
+			return {
+				valid: false,
+				statusCode: 429,
+				error: "RateLimitExceeded",
+				message:
+					"Слишком много неудачных попыток ввода PIN. Доступ заблокирован на 5 минут.",
+				retryAfterSeconds: limitCheck.retryAfterSeconds ?? 300,
+			};
+		}
+
 		if (!dbUser.pinCodeHash) {
 			return {
 				valid: false,
@@ -227,13 +272,21 @@ export async function validateRoleSwitchPin(params: {
 			(await verifyCredential(pinCode, dbUser.pinCodeHash));
 
 		if (!pinOk) {
-			recordStaffPinFailure(getStaffPinRateLimitKey(orgId, dbUser.id, ip));
+			recordStaffPinFailure(limitCheck.rateLimitKey);
+			if (limitCheck.userRateLimitKey) {
+				recordStaffPinFailure(limitCheck.userRateLimitKey);
+			}
 			return {
 				valid: false,
 				statusCode: 401,
 				error: "InvalidPin",
 				message: "Неверный ПИН-код сотрудника.",
 			};
+		}
+
+		resetStaffPinRateLimit(limitCheck.rateLimitKey);
+		if (limitCheck.userRateLimitKey) {
+			resetStaffPinRateLimit(limitCheck.userRateLimitKey);
 		}
 	}
 

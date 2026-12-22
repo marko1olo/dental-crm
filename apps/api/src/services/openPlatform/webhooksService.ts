@@ -485,7 +485,7 @@ export async function deliverWebhookDelivery(params: {
 	let safeUrl: URL;
 	try {
 		const ssrfResult = await assertSafeOutboundWebhookUrl(subscription.targetUrl, {
-			requireHttps: params.allowHttp === true ? false : undefined,
+			requireHttps: params.allowHttp === true ? false : true,
 			resolveDns: params.resolveDns,
 		});
 		safeUrl = ssrfResult.url;
@@ -655,21 +655,12 @@ export async function deliverWebhookDelivery(params: {
 				),
 			);
 
-		const nextConsecutiveFailures = subscription.consecutiveFailures + 1;
-		const shouldDisable =
-			nextConsecutiveFailures >= MAX_CONSECUTIVE_FAILURES_AUTO_DISABLE;
-
 		await tx
 			.update(outboundWebhookSubscriptions)
 			.set({
-				consecutiveFailures: nextConsecutiveFailures,
-				...(shouldDisable
-					? {
-							isActive: false,
-							disabledReason:
-								"Автоматически отключена после серии неудачных доставок.",
-					  }
-					: {}),
+				consecutiveFailures: sql`${outboundWebhookSubscriptions.consecutiveFailures} + 1`,
+				isActive: sql`CASE WHEN ${outboundWebhookSubscriptions.consecutiveFailures} + 1 >= ${MAX_CONSECUTIVE_FAILURES_AUTO_DISABLE} THEN false ELSE ${outboundWebhookSubscriptions.isActive} END`,
+				disabledReason: sql`CASE WHEN ${outboundWebhookSubscriptions.consecutiveFailures} + 1 >= ${MAX_CONSECUTIVE_FAILURES_AUTO_DISABLE} THEN ${"Автоматически отключена после серии неудачных доставок."} ELSE ${outboundWebhookSubscriptions.disabledReason} END`,
 				updatedAt: attemptTime,
 			})
 			.where(

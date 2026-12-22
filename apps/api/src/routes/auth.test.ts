@@ -485,10 +485,10 @@ describe("auth routes", () => {
 	});
 
 	describe("zero-paywall registration (/api/auth/register)", () => {
-		test("registers solo practice with 6-char password, 1 chair, autonomy flags, and demo data", async () => {
+		test("registers solo practice with 8-char password, 1 chair, autonomy flags, and demo data", async () => {
 			const email = `solo_${randomUUID().slice(0, 8)}@example.com`;
 			const phone = "+7 (900) 111-22-33";
-			const password = "solo12"; // 6 chars min
+			const password = "solo1234"; // 8 chars min
 
 			const response = await app.inject({
 				method: "POST",
@@ -601,7 +601,7 @@ describe("auth routes", () => {
 
 		test("registers clinic practice with 2 chairs and without demo data if requested", async () => {
 			const email = `clinic_nodemo_${randomUUID().slice(0, 8)}@example.com`;
-			const password = "clin12"; // 6 chars min
+			const password = "clin1234"; // 8 chars min
 
 			const response = await app.inject({
 				method: "POST",
@@ -977,19 +977,9 @@ describe("auth routes", () => {
 			);
 		});
 
-		test("охранник открывается: владелец меняет пароль клиники и PIN сотрудника", async () => {
+		test("охранник открывается: владелец меняет PIN сотрудника и пароль клиники (с отзывом сессий)", async () => {
 			await seedSyntheticFixtures();
 			const headers = ownerHeaders();
-
-			const password = await app.inject({
-				method: "POST",
-				url: SET_PASSWORD_URL,
-				headers,
-				payload: { newPassword: "достаточно-длинный-пароль" },
-			});
-			assert.strictEqual(password.statusCode, 200);
-			assert.strictEqual(password.json().ok, true);
-			assert.strictEqual(password.json().message, "Пароль клиники обновлён.");
 
 			const pin = await app.inject({
 				method: "POST",
@@ -1000,6 +990,16 @@ describe("auth routes", () => {
 			assert.strictEqual(pin.statusCode, 200);
 			assert.strictEqual(pin.json().ok, true);
 			assert.strictEqual(pin.json().message, "PIN сотрудника обновлён.");
+
+			const password = await app.inject({
+				method: "POST",
+				url: SET_PASSWORD_URL,
+				headers,
+				payload: { newPassword: "достаточно-длинный-пароль" },
+			});
+			assert.strictEqual(password.statusCode, 200);
+			assert.strictEqual(password.json().ok, true);
+			assert.strictEqual(password.json().message, "Пароль клиники обновлён.");
 		});
 
 		test("ключ установки читается из тела и после переноса работает так же", async () => {
@@ -1106,7 +1106,7 @@ describe("auth routes", () => {
 			assert.strictEqual(response.json().error, "ValidationError");
 			assert.strictEqual(
 				response.json().message,
-				"Пароль должен быть не короче 6 символов.",
+				"Пароль должен быть не короче 8 символов.",
 			);
 		});
 

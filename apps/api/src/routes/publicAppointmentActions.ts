@@ -1,11 +1,12 @@
 import { escapeHtml } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
 import { type TenantDb, onTenantTxCommit, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
 	appointments,
+	chairs,
 	clinics,
 	communicationTasks,
 	organizations,
@@ -84,20 +85,58 @@ function sendPage(
 		.send(renderPage(title, message, tone, confirmForm));
 }
 
-async function clinicTitle(tx: TenantDb, organizationId: string): Promise<string> {
-	const [clinic] = await tx
-		.select({ name: clinics.name })
-		.from(clinics)
-		.where(eq(clinics.organizationId, organizationId))
-		.limit(1);
-	if (clinic?.name) return clinic.name;
+async function resolveClinicMeta(
+	tx: TenantDb,
+	organizationId: string,
+	chairId?: string | null,
+): Promise<{ title: string; timezone: string }> {
+	let targetClinicId: string | null = null;
+	if (chairId) {
+		const [chair] = await tx
+			.select({ clinicId: chairs.clinicId })
+			.from(chairs)
+			.where(and(eq(chairs.organizationId, organizationId), eq(chairs.id, chairId)))
+			.limit(1);
+		targetClinicId = chair?.clinicId ?? null;
+	}
+	const [clinic] = targetClinicId
+		? await tx
+				.select({ name: clinics.name, timezone: clinics.timezone })
+				.from(clinics)
+				.where(and(eq(clinics.organizationId, organizationId), eq(clinics.id, targetClinicId)))
+				.limit(1)
+		: await tx
+				.select({ name: clinics.name, timezone: clinics.timezone })
+				.from(clinics)
+				.where(eq(clinics.organizationId, organizationId))
+				.limit(1);
+	const resolvedClinic =
+		clinic ??
+		(targetClinicId
+			? (
+					await tx
+						.select({ name: clinics.name, timezone: clinics.timezone })
+						.from(clinics)
+						.where(eq(clinics.organizationId, organizationId))
+						.limit(1)
+				)[0]
+			: undefined);
+	if (resolvedClinic?.name) {
+		return {
+			title: resolvedClinic.name,
+			timezone: resolvedClinic.timezone?.trim() || "Europe/Moscow",
+		};
+	}
 
 	const [organization] = await tx
 		.select({ name: organizations.name })
 		.from(organizations)
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
-	return organization?.name ?? "Клиника";
+	return {
+		title: organization?.name ?? "Клиника",
+		timezone: resolvedClinic?.timezone?.trim() || "Europe/Moscow",
+	};
 }
 
 function formatAppointmentMoment(
@@ -116,9 +155,10 @@ function formatAppointmentMoment(
 	} catch (err) {
 		logger?.warn(
 			{ err, timezone },
-			"[publicAppointmentActions] formatAppointmentMoment failed, using default timezone",
+			"[publicAppointmentActions] formatAppointmentMoment failed, using Europe/Moscow",
 		);
 		return new Intl.DateTimeFormat("ru-RU", {
+			timeZone: "Europe/Moscow",
 			day: "numeric",
 			month: "long",
 			hour: "2-digit",
@@ -174,6 +214,7 @@ export async function registerPublicAppointmentActionRoutes(
 			const [appointment] = await tx
 				.select({
 					id: appointments.id,
+					chairId: appointments.chairId,
 					status: appointments.status,
 					startsAt: appointments.startsAt,
 					patientId: appointments.patientId,
@@ -188,7 +229,12 @@ export async function registerPublicAppointmentActionRoutes(
 				)
 				.limit(1);
 
-			const title = await clinicTitle(tx, payload.organizationId);
+			const clinicMeta = await resolveClinicMeta(
+				tx,
+				payload.organizationId,
+				appointment?.chairId,
+			);
+			const title = clinicMeta.title;
 			if (!appointment) {
 				return {
 					statusCode: 404,
@@ -198,14 +244,9 @@ export async function registerPublicAppointmentActionRoutes(
 				};
 			}
 
-			const [clinic] = await tx
-				.select({ timezone: clinics.timezone })
-				.from(clinics)
-				.where(eq(clinics.organizationId, payload.organizationId))
-				.limit(1);
 			const moment = formatAppointmentMoment(
 				appointment.startsAt,
-				clinic?.timezone ?? "Europe/Moscow",
+				clinicMeta.timezone,
 				request.log,
 			);
 
@@ -243,15 +284,16 @@ export async function registerPublicAppointmentActionRoutes(
 						and(
 							eq(appointments.id, appointment.id),
 							eq(appointments.organizationId, payload.organizationId),
+							eq(appointments.status, "planned"),
 						),
 					)
 					.returning({ id: appointments.id });
 				if (!confirmed) {
 					return {
-						statusCode: 404,
+						statusCode: 409,
 						title,
-						message: "Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
-						tone: "error",
+						message: `Приём ${moment} уже нельзя подтвердить: его статус изменила клиника. Позвоните нам.`,
+						tone: "warn",
 					};
 				}
 				await markActionCodeUsed(
@@ -283,6 +325,21 @@ export async function registerPublicAppointmentActionRoutes(
 						statusCode: 200,
 						title,
 						message: `Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
+						tone: "ok",
+					};
+				}
+
+				const consumed = await markActionCodeUsed(
+					resolved.code,
+					new Date(),
+					payload.organizationId,
+					tx,
+				);
+				if (!consumed) {
+					return {
+						statusCode: 200,
+						title,
+						message: `Запрос на перенос приёма ${moment} уже принят. Администратор свяжется с вами для согласования нового удобного времени.`,
 						tone: "ok",
 					};
 				}
@@ -333,13 +390,6 @@ export async function registerPublicAppointmentActionRoutes(
 					}
 				});
 
-				await markActionCodeUsed(
-					resolved.code,
-					new Date(),
-					payload.organizationId,
-					tx,
-				);
-
 				onTenantTxCommit(() => {
 					wsBroker.broadcastToOrganization(payload.organizationId, {
 						type: "APPOINTMENT_UPDATED",
@@ -386,6 +436,7 @@ export async function registerPublicAppointmentActionRoutes(
 						and(
 							eq(appointments.id, appointment.id),
 							eq(appointments.organizationId, payload.organizationId),
+							inArray(appointments.status, ["planned", "confirmed"]),
 						),
 					)
 					.returning({ id: appointments.id });
@@ -427,10 +478,10 @@ export async function registerPublicAppointmentActionRoutes(
 
 			if (!cancelled) {
 				return {
-					statusCode: 404,
+					statusCode: 200,
 					title,
-					message: "Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
-					tone: "error",
+					message: `Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
+					tone: "ok",
 				};
 			}
 			await markActionCodeUsed(
@@ -522,6 +573,7 @@ export async function registerPublicAppointmentActionRoutes(
 			const [appointment] = await tx
 				.select({
 					id: appointments.id,
+					chairId: appointments.chairId,
 					status: appointments.status,
 					startsAt: appointments.startsAt,
 				})
@@ -534,7 +586,12 @@ export async function registerPublicAppointmentActionRoutes(
 				)
 				.limit(1);
 
-			const title = await clinicTitle(tx, resolved.organizationId);
+			const clinicMeta = await resolveClinicMeta(
+				tx,
+				resolved.organizationId,
+				appointment?.chairId,
+			);
+			const title = clinicMeta.title;
 			if (!appointment) {
 				return {
 					statusCode: 404,
@@ -544,14 +601,9 @@ export async function registerPublicAppointmentActionRoutes(
 				};
 			}
 
-			const [clinic] = await tx
-				.select({ timezone: clinics.timezone })
-				.from(clinics)
-				.where(eq(clinics.organizationId, resolved.organizationId))
-				.limit(1);
 			const moment = formatAppointmentMoment(
 				appointment.startsAt,
-				clinic?.timezone ?? "Europe/Moscow",
+				clinicMeta.timezone,
 				request.log,
 			);
 

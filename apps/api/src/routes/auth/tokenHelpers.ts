@@ -102,20 +102,32 @@ export function authSchemaMessage(
  * пути, где и без того стоит `authFailureDelay` в 200 мс. Успешный вход платит
  * ровно один round-trip, как и раньше.
  */
-export async function readUnderBypass<T>(
+export interface PreTenantReadMany<T> {
+	rows: T[];
+	bypassActive: boolean;
+}
+
+export async function readRowsUnderBypass<T>(
 	read: (tx: TenantDb) => Promise<T[]>,
-): Promise<PreTenantRead<T>> {
+): Promise<PreTenantReadMany<T>> {
 	return withCrossTenantInfra(async (tx) => {
 		const rows = await read(tx);
 		if (rows.length > 0) {
-			return { row: rows[0], bypassActive: true };
+			return { rows, bypassActive: true };
 		}
 		const probe = await tx.execute<{ flag: string | null }>(
 			sql`SELECT current_setting('app.superuser_bypass', true) AS flag`,
 		);
 		const flag = probe.rows[0]?.flag ?? null;
-		return { row: undefined, bypassActive: flag === "on" };
+		return { rows: [], bypassActive: flag === "on" };
 	});
+}
+
+export async function readUnderBypass<T>(
+	read: (tx: TenantDb) => Promise<T[]>,
+): Promise<PreTenantRead<T>> {
+	const result = await readRowsUnderBypass(read);
+	return { row: result.rows[0], bypassActive: result.bypassActive };
 }
 
 /**

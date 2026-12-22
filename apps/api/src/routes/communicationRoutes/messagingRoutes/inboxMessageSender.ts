@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, or, sql } from "drizzle-orm";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
-import { communicationEvents } from "../../../db/schema.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
+import { communicationEvents, patients } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { CommunicationChannelCode } from "../../../services/communications/channelRouter.js";
 import { enqueueMessage } from "../../../services/communications/dispatch/dispatcherCore.js";
@@ -13,6 +13,10 @@ import type {
 import { resolveRecipientAddress } from "../../../services/communications/dispatch/channelAdapters.js";
 import { MessageTemplateEngine } from "../../../services/communications/MessageTemplateEngine.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+import {
+	formatDateIsoInTimeZone,
+	resolveClinicTimeZone,
+} from "../../payrollModules/payrollTypesAndQueries.js";
 import type { SendMessageBody } from "../types.js";
 
 const logger = createApiLogger("inboxMessageSender");
@@ -82,16 +86,10 @@ export async function processSendMessage(
 	);
 
 	// 2. Постановка в PostgreSQL Transactional Outbox (DEF-17-03 / Mandate 8bo) с RLS + advisory lock
-	const contentHash = createHash("sha256")
-		.update(`${orgId}:${patientId}:${resolvedChannel}:${messageToSend}`)
-		.digest("hex")
-		.slice(0, 32);
-	const dedupeKey =
-		idempotencyKey ||
-		`inbox:${orgId}:${patientId}:${resolvedChannel}:${contentHash}`;
 	const intentCode: CommunicationIntentCode = resolveCommunicationIntentCode(data.intent);
 
 	let duplicateEvent: { id: string; createdAt: Date | null } | undefined;
+	let patientArchived = false;
 	let enqueueRes: EnqueueMessageResult | undefined;
 	let insertedEvent: typeof communicationEvents.$inferSelect | undefined;
 	let failedEvent: typeof communicationEvents.$inferSelect | undefined;
@@ -100,6 +98,15 @@ export async function processSendMessage(
 	const writeTx: TenantTxRunner =
 		runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
 	await writeTx(async (tx) => {
+		const [patientRow] = await tx
+			.select({ status: patients.status })
+			.from(patients)
+			.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
+			.limit(1);
+		if (patientRow?.status === "archived") {
+			patientArchived = true;
+			return;
+		}
 		const lockKey = `${orgId}:${patientId}:${resolvedChannel}`;
 		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
 
@@ -155,6 +162,16 @@ export async function processSendMessage(
 			return;
 		}
 
+		const clinicTz = await resolveClinicTimeZone(tx, orgId);
+		const dayBucket = formatDateIsoInTimeZone(new Date(), clinicTz);
+		const contentHash = createHash("sha256")
+			.update(`${orgId}:${patientId}:${resolvedChannel}:${messageToSend}:${dayBucket}`)
+			.digest("hex")
+			.slice(0, 32);
+		const dedupeKey =
+			idempotencyKey ||
+			`inbox:${orgId}:${patientId}:${resolvedChannel}:${dayBucket}:${contentHash}`;
+
 		enqueueRes = await enqueueMessage(
 			{
 				organizationId: orgId,
@@ -200,7 +217,37 @@ export async function processSendMessage(
 			})
 			.returning();
 		insertedEvent = inserted;
+		if (inserted) {
+			onTenantTxCommit(() => {
+				try {
+					wsBroker.broadcastToOrganization(orgId, {
+						type: "INBOX_NEW_MESSAGE",
+						payload: { patientId, event: inserted },
+					});
+					wsBroker.broadcastToPatient(orgId, patientId, {
+						type: "INBOX_NEW_MESSAGE",
+						payload: { event: inserted },
+					});
+				} catch (wsErr: unknown) {
+					logger.warn(
+						{ err: safeLogError(wsErr), orgId, patientId },
+						"[inboxMessageSender] Failed to broadcast INBOX_NEW_MESSAGE over WebSocket",
+					);
+				}
+			});
+		}
 	});
+
+	if (patientArchived) {
+		return {
+			success: false,
+			status: 403,
+			error: "ArchivedPatientForbidden",
+			message: "Отправка сообщений архивному пациенту запрещена.",
+			warning,
+			hasMedicalSecrecyWarning: Boolean(warning),
+		};
+	}
 
 	if (duplicateEvent) {
 		return {
@@ -237,25 +284,6 @@ export async function processSendMessage(
 			warning,
 			hasMedicalSecrecyWarning: Boolean(warning),
 		};
-	}
-
-	// 4. Оповещаем открытые клиенты через WebSocket
-	try {
-		if (insertedEvent) {
-			wsBroker.broadcastToOrganization(orgId, {
-				type: "INBOX_NEW_MESSAGE",
-				payload: { patientId, event: insertedEvent },
-			});
-			wsBroker.broadcastToPatient(orgId, patientId, {
-				type: "INBOX_NEW_MESSAGE",
-				payload: { event: insertedEvent },
-			});
-		}
-	} catch (wsErr: unknown) {
-		logger.warn(
-			{ err: safeLogError(wsErr), orgId, patientId },
-			"[inboxMessageSender] Failed to broadcast INBOX_NEW_MESSAGE over WebSocket",
-		);
 	}
 
 	return {

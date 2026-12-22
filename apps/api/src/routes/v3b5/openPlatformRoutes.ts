@@ -4,7 +4,7 @@ import {
 	createOutboundWebhookSchema,
 	updateOutboundWebhookSchema,
 } from "@dental/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
@@ -95,7 +95,7 @@ export async function validateOutboundWebhookTargetUrlStrict(
 	if (!allowTestLoopback) {
 		try {
 			await assertSafeOutboundWebhookUrl(rawUrl, {
-				requireHttps: false,
+				requireHttps: true,
 				resolveDns: options.resolveDns,
 			});
 		} catch (err: unknown) {
@@ -478,17 +478,29 @@ export async function registerV3B5OpenPlatformRoutes(
 				return { error: ssrfCheck.error, message: ssrfCheck.message };
 			}
 
-			await runWriteTx((tx) =>
-				tx
+			const retriedRow = await runWriteTx(async (tx) => {
+				const [updated] = await tx
 					.update(outboundWebhookDeliveries)
 					.set({ status: "retrying", nextRetryAt: new Date() })
 					.where(
 						and(
 							eq(outboundWebhookDeliveries.organizationId, organizationId),
+							eq(outboundWebhookDeliveries.subscriptionId, params.id),
 							eq(outboundWebhookDeliveries.id, params.deliveryId),
+							inArray(outboundWebhookDeliveries.status, ["dead_letter", "retrying"]),
 						),
-					),
-			);
+					)
+					.returning({ id: outboundWebhookDeliveries.id });
+				return updated ?? null;
+			});
+
+			if (!retriedRow) {
+				reply.code(409);
+				return {
+					error: "DeliveryNotRetryable",
+					message: "Повторная отправка доступна только для доставок со статусом «ошибка» или «повтор».",
+				};
+			}
 
 			const result = await deliverWebhookDelivery({
 				organizationId,

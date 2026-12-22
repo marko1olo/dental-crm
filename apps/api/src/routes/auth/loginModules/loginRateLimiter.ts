@@ -51,25 +51,12 @@ export function cleanupExpiredPinRateLimits(currentTime?: number): number {
 	let evictedCount = pinRateLimitMap.pruneExpired(now);
 
 	for (const [key, entry] of pinRateLimitMap.entries()) {
-		if (entry.lockoutUntil > 0) {
-			if (now > entry.lockoutUntil) {
-				pinRateLimitMap.delete(key);
-				evictedCount++;
-			}
-		} else if (now - entry.firstAttemptAt > PIN_WINDOW_MS) {
+		if (entry.lockoutUntil > 0 && now > entry.lockoutUntil) {
 			pinRateLimitMap.delete(key);
 			evictedCount++;
-		}
-	}
-
-	// LRU eviction if size still exceeds MAX_PIN_RATE_LIMIT_ENTRIES
-	while (pinRateLimitMap.size >= MAX_PIN_RATE_LIMIT_ENTRIES) {
-		const oldestKey = pinRateLimitMap.keys()[0];
-		if (oldestKey !== undefined) {
-			pinRateLimitMap.delete(oldestKey);
+		} else if (entry.lockoutUntil === 0 && now - entry.firstAttemptAt > PIN_WINDOW_MS) {
+			pinRateLimitMap.delete(key);
 			evictedCount++;
-		} else {
-			break;
 		}
 	}
 
@@ -82,10 +69,28 @@ export function getStaffPinRateLimitKey(
 	userIdOrIp?: string,
 	ip?: string,
 ): string {
-	// Мандат безопасности [SEC-04]: ключ учитывает orgId и IP терминала/клиента,
+	// Мандат безопасности [SEC-04]: IP-ключ учитывает orgId и IP терминала/клиента,
 	// исключая обход rate limit через ротацию userId с одного IP.
 	const effectiveIp = (ip || (userIdOrIp?.includes(".") || userIdOrIp?.includes(":") ? userIdOrIp : "unknown-ip")).trim();
 	return `pin:${orgId}:${effectiveIp}`;
+}
+
+export function getStaffPinUserRateLimitKey(
+	orgId: string,
+	userId: string,
+): string {
+	// Дополнительный ключ по паре (orgId, userId): смена IP не обходит лимит одного сотрудника.
+	return `pin-user:${orgId}:${userId.trim()}`;
+}
+
+export function getStaffPinRateLimitKeys(
+	orgId: string,
+	userId: string | undefined,
+	ip: string,
+): { ipKey: string; userKey: string | null } {
+	const ipKey = getStaffPinRateLimitKey(orgId, userId || "chairside", ip);
+	const userKey = userId?.trim() ? getStaffPinUserRateLimitKey(orgId, userId) : null;
+	return { ipKey, userKey };
 }
 
 export interface PinRateLimitStatus {
@@ -138,11 +143,7 @@ export function recordStaffPinFailure(key: string): PinRateLimitStatus {
 		cleanupExpiredPinRateLimits(now);
 	}
 
-	// Enforce LRU cap before insertion
-	if (!pinRateLimitMap.has(key) && pinRateLimitMap.size >= MAX_PIN_RATE_LIMIT_ENTRIES) {
-		cleanupExpiredPinRateLimits(now);
-	}
-
+	// BoundedTtlMap enforces O(1) LRU eviction on capacity inside set().
 	const entry = pinRateLimitMap.get(key);
 
 	if (!entry || now - entry.firstAttemptAt > PIN_WINDOW_MS) {
@@ -152,9 +153,7 @@ export function recordStaffPinFailure(key: string): PinRateLimitStatus {
 			firstAttemptAt: now,
 			lastAttemptAt: now,
 		};
-		// Re-inserting updates LRU order in Map
-		pinRateLimitMap.delete(key);
-		pinRateLimitMap.set(key, newEntry);
+		pinRateLimitMap.set(key, newEntry, PIN_WINDOW_MS);
 		return {
 			allowed: true,
 			remainingAttempts: PIN_MAX_ATTEMPTS - 1,
@@ -164,12 +163,9 @@ export function recordStaffPinFailure(key: string): PinRateLimitStatus {
 	entry.failedAttempts += 1;
 	entry.lastAttemptAt = now;
 
-	// Re-insert to refresh LRU order
-	pinRateLimitMap.delete(key);
-	pinRateLimitMap.set(key, entry);
-
 	if (entry.failedAttempts >= PIN_MAX_ATTEMPTS) {
 		entry.lockoutUntil = now + PIN_LOCKOUT_MS;
+		pinRateLimitMap.set(key, entry, PIN_LOCKOUT_MS);
 		const retryAfterSeconds = Math.ceil(PIN_LOCKOUT_MS / 1000);
 		return {
 			allowed: false,
@@ -178,6 +174,7 @@ export function recordStaffPinFailure(key: string): PinRateLimitStatus {
 		};
 	}
 
+	pinRateLimitMap.set(key, entry, PIN_WINDOW_MS);
 	return {
 		allowed: true,
 		remainingAttempts: PIN_MAX_ATTEMPTS - entry.failedAttempts,

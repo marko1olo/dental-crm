@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, like, lte, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, like, lte } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { appointmentActionCodes } from "../../db/communicationsSchema.js";
@@ -156,17 +156,7 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 							.where(
 								and(
 									eq(communicationOutbox.organizationId, organizationId),
-									or(
-										...dayAppointmentIds.map((id) =>
-											like(communicationOutbox.dedupeKey, `reminder:${id}:%`),
-										),
-										...dayAppointmentIds.map((id) =>
-											like(
-												communicationOutbox.dedupeKey,
-												`reminder:appointment:${id}:%`,
-											),
-										),
-									),
+									like(communicationOutbox.dedupeKey, "reminder:%"),
 								),
 							)
 					: [];
@@ -247,8 +237,8 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 				const patient = appointment.patientId
 					? patientById.get(appointment.patientId)
 					: undefined;
-				const reminder = reminderByAppointment.get(appointment.id) ?? {
-					state: "not_queued" as ReminderState,
+				const reminder: ReminderInfo = reminderByAppointment.get(appointment.id) ?? {
+					state: "not_queued",
 					channel: null,
 					at: null,
 					detail: null,

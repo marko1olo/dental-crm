@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
+import { ADMIN_ROLES } from "../../../security/identity.js";
 import { ChatLockService } from "../../../services/communications/ChatLockService.js";
 import { chatIdParamSchema, unlockChatBodySchema } from "../types.js";
 
@@ -32,16 +33,25 @@ export function registerChatUnlockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const agentName =
-				bodyResult.data?.agentName?.trim() ||
-				principal?.fullName?.trim() ||
-				null;
+			const agentName = principal?.fullName?.trim() || null;
+			const isAdmin =
+				principal.authMode === "admin_secret" ||
+				ADMIN_ROLES.some((r) => r.toLowerCase() === principal.role.toLowerCase());
+			const wantsForce = bodyResult.data?.force === true;
+			if (wantsForce && !isAdmin) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "communications.chat.force_unlock",
+					role: principal.role,
+					message: "Принудительное снятие блокировки чата доступно только администратору.",
+				});
+			}
 
 			const result = await ChatLockService.releaseLock({
 				organizationId,
 				chatId: paramResult.data.chatId,
 				agentName,
-				force: bodyResult.data?.force ?? false,
+				force: wantsForce && isAdmin,
 				tx,
 			});
 

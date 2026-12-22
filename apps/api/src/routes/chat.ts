@@ -12,6 +12,7 @@ import {
 } from "../db/uisSmsChatQuotasQuery.js";
 import { enqueueMessage } from "../services/communications/dispatch/dispatcherCore.js";
 import { MessageTemplateEngine } from "../services/communications/MessageTemplateEngine.js";
+import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
 
 const chatSendSchema = z
 	.object({
@@ -65,6 +66,19 @@ export async function registerChatRoutes(app: FastifyInstance) {
 					});
 				}
 
+				const headerIdemKey = extractIdempotencyKey(request);
+				if (headerIdemKey && !isValidUuid(headerIdemKey)) {
+					return reply.code(400).send({
+						error: "ValidationError",
+						message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
+					});
+				}
+				const effectiveIdempotencyKey =
+					headerIdemKey ?? parsed.data.idempotencyKey ?? null;
+				if (headerIdemKey) {
+					reply.header("Idempotency-Key", headerIdemKey);
+				}
+
 				// 152-ФЗ / 323-ФЗ ст. 13: Запрет передачи сведений, составляющих врачебную тайну, в открытых SMS
 				const leakCheck = MessageTemplateEngine.detectMedicalSecrecyLeaks(
 					parsed.data.message,
@@ -73,7 +87,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 				const txResult = await (async () => {
 				const quota = await ensureAndLockDailySmsQuota(organizationId, tx);
 				if (quota.remaining <= 0) {
-					return { kind: "quota_exceeded" as const };
+					return { kind: "quota_exceeded" as const, limit: quota.smsQuotaLimit };
 				}
 
 				const [patient] = await tx
@@ -114,9 +128,9 @@ export async function registerChatRoutes(app: FastifyInstance) {
 						gt(communicationEvents.createdAt, thirtySecAgo),
 					),
 				];
-				if (parsed.data.idempotencyKey) {
+				if (effectiveIdempotencyKey) {
 					duplicateConditions.push(
-						eq(communicationEvents.idempotencyKey, parsed.data.idempotencyKey),
+						eq(communicationEvents.idempotencyKey, effectiveIdempotencyKey),
 					);
 				}
 
@@ -148,7 +162,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 				// Постановка SMS в PostgreSQL Transactional Outbox (DEF-17-03 / Mandate 8bo) —
 				// только запись в PostgreSQL, без сетевых HTTP/SMS вызовов внутри открытой транзакции.
 				const dedupeKey =
-					parsed.data.idempotencyKey ||
+					effectiveIdempotencyKey ||
 					`chat_sms:${organizationId}:${parsed.data.patientId}:${Date.now()}`;
 
 				const enqueueRes = await enqueueMessage(
@@ -184,7 +198,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 						direction: "outbound",
 						status: "queued",
 						message: parsed.data.message,
-						idempotencyKey: parsed.data.idempotencyKey ?? null,
+						idempotencyKey: effectiveIdempotencyKey,
 					})
 					.returning();
 
@@ -199,7 +213,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 				case "quota_exceeded":
 					return reply.code(403).send({
 						error: "QuotaExceeded",
-						message: "Превышен дневной лимит SMS (300)",
+						message: `Превышен дневной лимит SMS (${txResult.limit})`,
 					});
 				case "patient_not_found":
 					return reply.code(404).send({

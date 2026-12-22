@@ -1,8 +1,12 @@
-import { and, eq, ilike, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { patients } from "../../../db/schema.js";
 import { patientSearchQuerySchema } from "../types.js";
+
+function escapeLikePattern(raw: string): string {
+	return raw.replace(/[\\%_]/g, "\\$&");
+}
 
 interface RawInboxEventRow extends Record<string, unknown> {
 	id: string;
@@ -38,6 +42,7 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 			}
 			const q = queryParsed.data.q;
 			if (!q || q.length < 2) return reply.send([]);
+			const escapedQ = escapeLikePattern(q);
 
 			const result = await tx
 				.select({
@@ -49,7 +54,7 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 				.where(
 					and(
 						eq(patients.organizationId, orgId),
-						ilike(patients.fullName, `%${q}%`),
+						sql`${patients.fullName} ILIKE ${`%${escapedQ}%`} ESCAPE '\\'`,
 					),
 				)
 				.limit(20);
@@ -64,7 +69,8 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 		permission: "communications.read",
 		authOptions: INBOX_READ_AUTH,
 		handler: async ({ principal, organizationId: orgId, tx, reply }) => {
-			if (principal.role === "marketer" || principal.role === "marketing") {
+			const normalizedRole = principal.role.toLowerCase();
+			if (normalizedRole === "marketer" || normalizedRole === "marketing") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "communications.inbox.read",
@@ -76,18 +82,30 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 
 			const latestEvents = await tx.execute<RawInboxEventRow>(sql`
 				WITH recent_threads AS (
-					SELECT DISTINCT ON (COALESCE(e.patient_id::text, e.caller_phone, e.id::text))
-						e.id,
-						e.patient_id,
-						e.caller_phone,
-						e.message,
-						e.channel,
-						e.direction,
-						e.status,
-						e.created_at
-					FROM communication_events e
-					WHERE e.organization_id = ${orgId}
-					ORDER BY COALESCE(e.patient_id::text, e.caller_phone, e.id::text), e.created_at DESC
+					SELECT
+						t.id,
+						t.patient_id,
+						t.caller_phone,
+						t.message,
+						t.channel,
+						t.direction,
+						t.status,
+						t.created_at
+					FROM (
+						SELECT DISTINCT ON (COALESCE(e.patient_id::text, e.caller_phone, e.id::text))
+							e.id,
+							e.patient_id,
+							e.caller_phone,
+							e.message,
+							e.channel,
+							e.direction,
+							e.status,
+							e.created_at
+						FROM communication_events e
+						WHERE e.organization_id = ${orgId}
+						ORDER BY COALESCE(e.patient_id::text, e.caller_phone, e.id::text), e.created_at DESC, e.id DESC
+					) t
+					ORDER BY t.created_at DESC, t.id DESC
 					LIMIT 250
 				)
 				SELECT

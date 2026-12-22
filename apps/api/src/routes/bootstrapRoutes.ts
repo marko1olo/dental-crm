@@ -123,10 +123,19 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 				.where(eq(clinics.organizationId, organizationId))
 				.orderBy(asc(clinics.createdAt), asc(clinics.id));
 
-			const activeClinic =
-				(query.clinicId
-					? clinicRows.find((c) => c.id === query.clinicId)
-					: undefined) ?? clinicRows[0] ?? null;
+			let activeClinic = clinicRows[0] ?? null;
+			if (query.clinicId) {
+				const foundClinic = clinicRows.find((c) => c.id === query.clinicId);
+				if (!foundClinic) {
+					reply.code(404);
+					return {
+						ok: false,
+						error: "ClinicNotFound",
+						message: "Указанный филиал клиники не найден.",
+					};
+				}
+				activeClinic = foundClinic;
+			}
 
 			const [staffRow, progressRows, settingRows, workstationRows] =
 				await Promise.all([
@@ -219,12 +228,10 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 					) {
 						continue;
 					}
-					if (
-						scope === "user" &&
-						principal.userId &&
-						row.scopeId !== principal.userId
-					) {
-						continue;
+					if (scope === "user") {
+						if (!principal.userId || row.scopeId !== principal.userId) {
+							continue;
+						}
 					}
 					settingMap.set(row.settingKey, row.valueJson);
 				}
@@ -296,7 +303,7 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 						!isSoloDoctor &&
 						(clinicMode === "small_clinic" || clinicMode === "network_clinic"),
 					hasPayroll: !isSoloDoctor,
-					hasPnl: !isSoloDoctor && resolvedRole !== "administrator" && resolvedRole !== "registrar",
+					hasPnl: !isSoloDoctor && effectivePermissions.includes("analytics.pnl"),
 					requireInnForWalkin: !simplifiedWalkin,
 					egiszEnabled: readBooleanSetting(
 						settingMap,

@@ -33,6 +33,7 @@ import {
 } from "../../db/rls.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import {
+	clinics,
 	communicationOutbox,
 	communicationTemplates,
 } from "../../db/schema.js";
@@ -245,7 +246,11 @@ function parseVariables(raw: string): string[] {
 export async function previewCampaign(
 	organizationId: string,
 	campaignId: string,
-	options: { readonly sampleLimit?: number; readonly now?: Date } = {},
+	options: {
+		readonly sampleLimit?: number;
+		readonly now?: Date;
+		readonly allowPhi?: boolean;
+	} = {},
 ): Promise<CampaignPreview | null> {
 	return withTenantReadCtx(organizationId, async (tx) => {
 		const [campaign] = await tx
@@ -296,7 +301,7 @@ export async function previewCampaign(
 				const rendered = renderTemplate(
 					template.body,
 					{},
-					{ allowPhi: true, allowEmptyValues: true },
+					{ allowPhi: options.allowPhi ?? false, allowEmptyValues: true },
 				);
 				if (rendered.ok) sampleText = rendered.text;
 			}
@@ -367,6 +372,7 @@ export async function launchCampaign(input: {
 					eq(communicationCampaigns.organizationId, input.organizationId),
 				),
 			)
+			.for("update")
 			.limit(1);
 		if (!campaign)
 			return { ok: false, reason: "Рассылка не найдена в этой клинике." };
@@ -425,6 +431,23 @@ export async function launchCampaign(input: {
 			};
 		}
 
+		const [clinicRow] = campaign.clinicId
+			? await tx
+					.select({ name: clinics.name, address: clinics.address })
+					.from(clinics)
+					.where(
+						and(
+							eq(clinics.organizationId, input.organizationId),
+							eq(clinics.id, campaign.clinicId),
+						),
+					)
+					.limit(1)
+			: await tx
+					.select({ name: clinics.name, address: clinics.address })
+					.from(clinics)
+					.where(eq(clinics.organizationId, input.organizationId))
+					.limit(1);
+
 		let queued = 0;
 		let alreadyQueued = 0;
 		let skipped = 0;
@@ -437,8 +460,10 @@ export async function launchCampaign(input: {
 				{
 					patient: firstNameAndPatronymic(candidate.fullName),
 					patientFullName: candidate.fullName,
+					...(clinicRow?.name ? { clinic: clinicRow.name } : {}),
+					...(clinicRow?.address ? { clinicAddress: clinicRow.address } : {}),
 				},
-				{ allowPhi: true, allowEmptyValues: true },
+				{ allowPhi: false, allowEmptyValues: true },
 			);
 			if (!rendered.ok) {
 				skipped += 1;

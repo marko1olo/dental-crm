@@ -47,15 +47,48 @@ export interface PeriodMonthBounds {
 	readonly endDate: string;
 }
 
+export class InvalidAccountingDateError extends Error {
+	readonly statusCode = 400;
+	readonly code = "ValidationError";
+
+	constructor(message: string) {
+		super(message);
+		this.name = "InvalidAccountingDateError";
+	}
+}
+
+function assertValidCalendarDateIso(dateIso: string): void {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
+	if (!match) {
+		throw new InvalidAccountingDateError(`Некорректный формат даты: ${dateIso}`);
+	}
+	const year = Number.parseInt(match[1] ?? "", 10);
+	const month = Number.parseInt(match[2] ?? "", 10);
+	const day = Number.parseInt(match[3] ?? "", 10);
+	if (!Number.isInteger(year) || month < 1 || month > 12 || day < 1 || day > 31) {
+		throw new InvalidAccountingDateError(`Некорректная календарная дата: ${dateIso}`);
+	}
+	const probe = new Date(Date.UTC(year, month - 1, day));
+	if (
+		probe.getUTCFullYear() !== year ||
+		probe.getUTCMonth() !== month - 1 ||
+		probe.getUTCDate() !== day
+	) {
+		throw new InvalidAccountingDateError(`Несуществующая календарная дата: ${dateIso}`);
+	}
+}
+
 export function computePeriodMonthBounds(periodMonth: string): PeriodMonthBounds {
 	const match = /^(\d{4})-(\d{2})$/.exec(periodMonth.trim());
 	if (!match) {
-		throw new Error(`Некорректный формат отчётного периода (ожидается YYYY-MM): ${periodMonth}`);
+		throw new InvalidAccountingDateError(
+			`Некорректный формат отчётного периода (ожидается YYYY-MM): ${periodMonth}`,
+		);
 	}
 	const year = Number.parseInt(match[1] ?? "", 10);
 	const month = Number.parseInt(match[2] ?? "", 10);
 	if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
-		throw new Error(`Некорректный месяц отчётного периода: ${periodMonth}`);
+		throw new InvalidAccountingDateError(`Некорректный месяц отчётного периода: ${periodMonth}`);
 	}
 	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
 	const mm = String(month).padStart(2, "0");
@@ -72,6 +105,9 @@ export function resolveDateAndMonthInTimeZone(
 	timeZone: string,
 ): { dateIso: string; endDateIso: string; periodMonth: string } {
 	if (dateOrPeriod instanceof Date) {
+		if (Number.isNaN(dateOrPeriod.getTime())) {
+			throw new InvalidAccountingDateError("Некорректное значение даты операции.");
+		}
 		const dateIso = formatDateIsoInTimeZone(dateOrPeriod, timeZone);
 		return { dateIso, endDateIso: dateIso, periodMonth: dateIso.slice(0, 7) };
 	}
@@ -88,12 +124,18 @@ export function resolveDateAndMonthInTimeZone(
 
 	if (/^\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
 		const [startPart, endPart] = trimmed.split("..");
-		const dateIso = startPart ?? trimmed.slice(0, 10);
-		const endDateIso = endPart ?? dateIso;
+		const dateIso = startPart ?? "";
+		const endDateIso = endPart ?? "";
+		assertValidCalendarDateIso(dateIso);
+		assertValidCalendarDateIso(endDateIso);
+		if (dateIso > endDateIso) {
+			throw new InvalidAccountingDateError("Дата начала периода не может быть позже даты окончания.");
+		}
 		return { dateIso, endDateIso, periodMonth: dateIso.slice(0, 7) };
 	}
 
 	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		assertValidCalendarDateIso(trimmed);
 		return { dateIso: trimmed, endDateIso: trimmed, periodMonth: trimmed.slice(0, 7) };
 	}
 
@@ -103,8 +145,8 @@ export function resolveDateAndMonthInTimeZone(
 		return { dateIso, endDateIso: dateIso, periodMonth: dateIso.slice(0, 7) };
 	}
 
-	const fallbackIso = formatDateIsoInTimeZone(new Date(), timeZone);
-	return { dateIso: fallbackIso, endDateIso: fallbackIso, periodMonth: fallbackIso.slice(0, 7) };
+	// GOV-P1-6: запрещён тихий fallback на текущую дату (обход AccountingPeriodClosedError)
+	throw new InvalidAccountingDateError(`Некорректная дата отчётного периода: ${trimmed}`);
 }
 
 export async function findClosedAccountingPeriod(
@@ -322,7 +364,8 @@ export async function createPayrollClawbackAdjustmentForClosedPeriodRefund(
 
 	let clawbackKop = params.clawbackAmountKopecks;
 	if (clawbackKop === undefined) {
-		let commissionPercent = 25;
+		// Mandate 8n: никаких захардкоженных процентов (25%); если ставка не задана в БД — удержание 0
+		let commissionPercent = 0;
 		if (params.doctorId) {
 			const [comm] = await tx
 				.select({
@@ -342,7 +385,8 @@ export async function createPayrollClawbackAdjustmentForClosedPeriodRefund(
 				)
 				.orderBy(desc(doctorCommissions.effectiveFrom))
 				.limit(1);
-			const parsedPct = Number(comm?.commissionPercent ?? comm?.commissionPct ?? 25);
+			const rawPct = comm?.commissionPercent ?? comm?.commissionPct;
+			const parsedPct = rawPct !== undefined && rawPct !== null ? Number(rawPct) : 0;
 			if (Number.isFinite(parsedPct) && parsedPct > 0) {
 				commissionPercent = parsedPct;
 			}

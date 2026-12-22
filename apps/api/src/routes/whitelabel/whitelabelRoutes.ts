@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -16,7 +15,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
-import { clinicMobileApps, organizations, signingPackets } from "../../db/schema/index.js";
+import { clinicMobileApps, organizations } from "../../db/schema/index.js";
 import { safeLogError } from "../../observability/index.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
 import {
@@ -28,6 +27,7 @@ import {
 	ensureClinicVapidKeysInTx,
 	getEphemeralDemoSession,
 	persistSlicedIconsToCacheAndDisk,
+	purgeClinicIconsForSlug,
 	purgeExpiredDemoSessions,
 	readOrGenerateClinicIconPng,
 	revokePushSubscriptionsForPatient,
@@ -161,10 +161,17 @@ function resolveRequestOrigin(request: FastifyRequest): string {
 		} catch (err: unknown) {
 			request.log.warn(
 				{ err: safeLogError(err), envOrigin },
-				"Invalid DENTE_PUBLIC_ORIGIN, falling back to request headers",
+				"Invalid DENTE_PUBLIC_ORIGIN, falling back to allowlisted origin",
 			);
 		}
 	}
+	const isProd = process.env.NODE_ENV === "production";
+	const allowedOriginsRaw = process.env.DENTE_ALLOWED_PUBLIC_ORIGINS?.trim();
+	const allowedHosts = new Set(
+		(allowedOriginsRaw ? allowedOriginsRaw.split(",") : [])
+			.map((item) => item.trim().toLowerCase())
+			.filter(Boolean),
+	);
 	const trustProxy = process.env.DENTE_TRUST_PROXY === "true";
 	const rawProto =
 		trustProxy && typeof request.headers["x-forwarded-proto"] === "string"
@@ -175,11 +182,21 @@ function resolveRequestOrigin(request: FastifyRequest): string {
 		trustProxy && typeof request.headers["x-forwarded-host"] === "string"
 			? request.headers["x-forwarded-host"].split(",")[0]?.trim()
 			: request.headers.host;
-	const safeHost =
+	const candidateHost =
 		rawHostHeader && SAFE_HOST_HEADER_REGEX.test(rawHostHeader)
 			? rawHostHeader
-			: "127.0.0.1:5173";
-	return `${proto}://${safeHost}`;
+			: null;
+	if (candidateHost && (!isProd || allowedHosts.has(candidateHost.toLowerCase()))) {
+		return `${proto}://${candidateHost}`;
+	}
+	if (isProd) {
+		throw new WhiteLabelDomainError(
+			500,
+			"PUBLIC_ORIGIN_NOT_CONFIGURED",
+			"Публичный адрес приложения (DENTE_PUBLIC_ORIGIN) не настроен.",
+		);
+	}
+	return `${proto}://127.0.0.1:5173`;
 }
 
 async function serveClinicIconRoute(
@@ -307,49 +324,11 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		bodySchema: PushSubscribeInputSchema,
 		handler: async ({ params, body, request, reply }) => {
 			try {
-				const now = new Date();
 				let auth = await extractPortalPatient(request);
 				if (!auth) {
 					auth = await extractPortalPatientFromRawToken(params.token);
 				}
-				if (!auth) {
-					const tokenHash = crypto
-						.createHash("sha256")
-						.update(params.token)
-						.digest("hex");
-					const pri = await resolvePublicRouteIndex("signing_packet", tokenHash, {
-						activeAt: now,
-					});
-					if (pri.status === "found" && pri.resourceId) {
-						const packet = await withTenantReadCtx(pri.organizationId, async (tx) => {
-							const [row] = await tx
-								.select({
-									patientId: signingPackets.patientId,
-									organizationId: signingPackets.organizationId,
-									expiresAt: signingPackets.expiresAt,
-									status: signingPackets.status,
-									supersededByPacketId: signingPackets.supersededByPacketId,
-								})
-								.from(signingPackets)
-								.where(eq(signingPackets.id, pri.resourceId ?? ""))
-								.limit(1);
-							return row ?? null;
-						});
-						const packetValid =
-							packet !== null &&
-							packet.supersededByPacketId === null &&
-							packet.status !== "expired" &&
-							packet.status !== "superseded" &&
-							packet.status !== "voided" &&
-							(packet.expiresAt === null || packet.expiresAt > now);
-						if (packetValid && packet) {
-							auth = {
-								patientId: packet.patientId,
-								organizationId: packet.organizationId,
-							};
-						}
-					}
-				}
+				// GOV-P1-8: одноразовые signing_packet токены больше не могут привязывать Push-endpoint к пациенту
 				if (!auth) {
 					return reply.code(401).send({
 						ok: false,
@@ -434,6 +413,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		method: "GET",
 		path: "/api/demo/ephemeral-session/:sessionId",
 		reason: "Проверка активности 2-часовой демо-песочницы",
+		rateLimit: { max: 30, timeWindow: "1 minute" },
 		paramsSchema: DemoSessionParamsSchema,
 		handler: async ({ params, reply }) => {
 			const session = getEphemeralDemoSession(params.sessionId);
@@ -452,6 +432,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		method: "POST",
 		path: "/api/demo/ephemeral-session/:sessionId/ai-quota",
 		reason: "Учёт лимита вызовов ассистента внутри демо-песочницы",
+		rateLimit: { max: 20, timeWindow: "1 minute" },
 		paramsSchema: DemoSessionParamsSchema,
 		handler: async ({ params, reply }) => {
 			try {
@@ -463,11 +444,14 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		},
 	});
 
-	definePublicRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/demo/ephemeral-session/cleanup",
-		reason: "Очистка истекших 2-часовых демо-сессий",
-		rateLimit: { max: 20, timeWindow: "1 minute" },
+		permission: "settings.write",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
 		handler: async ({ reply }) => {
 			const summary = purgeExpiredDemoSessions();
 			return reply.send({ ok: true, data: summary });
@@ -631,6 +615,9 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 				}
 
 				await persistSlicedIconsToCacheAndDisk(clinicSlug, sliced);
+				if (existingMeta?.clinicSlug && existingMeta.clinicSlug !== clinicSlug) {
+					await purgeClinicIconsForSlug(existingMeta.clinicSlug);
+				}
 
 				return reply.send({ ok: true, data: saved });
 			} catch (err) {

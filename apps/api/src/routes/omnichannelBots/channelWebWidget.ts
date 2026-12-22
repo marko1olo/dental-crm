@@ -31,15 +31,23 @@ export async function handleSendOperatorMessage(
 			? Reflect.get(request.user, "fullName")
 			: undefined;
 	const operatorName =
-		body.operatorName ||
-		(typeof rawUserName === "string" ? rawUserName : undefined) ||
-		(typeof rawUserFullName === "string" ? rawUserFullName : undefined) ||
+		(typeof rawUserFullName === "string" && rawUserFullName.trim() ? rawUserFullName.trim() : undefined) ||
+		(typeof rawUserName === "string" && rawUserName.trim() ? rawUserName.trim() : undefined) ||
 		"Оператор клиники";
 
 	const rawIdempotencyKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
 	const idempotencyKey = typeof rawIdempotencyKey === "string" && rawIdempotencyKey.trim()
 		? rawIdempotencyKey.trim()
 		: undefined;
+	if (
+		idempotencyKey &&
+		!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey)
+	) {
+		return reply.code(400).send({
+			error: "InvalidIdempotencyKey",
+			message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
+		});
+	}
 	const result = await omnichannelBotEngine.sendOperatorMessage({
 		channel: body.channel,
 		organizationId: orgId,

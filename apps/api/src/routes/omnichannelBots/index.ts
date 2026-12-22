@@ -338,9 +338,9 @@ export async function registerOmnichannelBotRoutes(
 			}
 
 			const { senderId } = params;
+			// COMM-P1-3: актор перехвата строго из проверенного principal (не из тела запроса)
 			const operatorName =
-				parsed.data.operatorName ||
-				principal?.fullName ||
+				principal?.fullName?.trim() ||
 				readOperatorDisplayName(request.user) ||
 				"Оператор клиники";
 

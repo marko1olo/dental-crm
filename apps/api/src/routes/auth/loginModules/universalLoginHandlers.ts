@@ -1,8 +1,8 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { safeLogError } from "../../../observability/logger.js";
-import { organizations, users } from "../../../db/schema.js";
+import { auditEvents, organizations, users } from "../../../db/schema.js";
 import { signTokenWithKeyRing } from "../../../security/keyRing.js";
 import { resetRateLimit } from "../../../security/rateLimit.js";
 import { issueStaffSession } from "../../../security/staffSessionService.js";
@@ -16,6 +16,7 @@ import { verifyCredential } from "../../../utils/cryptoHelper.js";
 import {
 	authFailureDelay,
 	demoLoginAllowed,
+	readRowsUnderBypass,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
 } from "../tokenHelpers.js";
@@ -38,7 +39,7 @@ export const defaultUniversalLoginDeps: UniversalLoginDeps = {
  * Никакого токена: ни подписанного-без-строки-в-staff_sessions (токен-сирота живёт 7 дней),
  * ни cookie. Раньше здесь был молчаливый фолбэк `signTokenWithKeyRing` с fallbackSessionId.
  */
-function replySessionIssueFailure(
+export function replySessionIssueFailure(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	sessErr: unknown,
@@ -74,7 +75,8 @@ export async function handleUniversalLogin(
 	const isDemoUserLogin =
 		demoLoginAllowed() &&
 		(loginIdentifier === "doctor@clinic.com" ||
-			loginIdentifier === "admin@clinic.ru");
+			loginIdentifier === "admin@clinic.ru") &&
+		password === "dente2026";
 
 	const isDemoClinicLogin =
 		demoLoginAllowed() &&
@@ -86,21 +88,32 @@ export async function handleUniversalLogin(
 			await ensureDemoShowcaseTenant();
 		} catch (seedErr) {
 			request.log.error({ seedErr }, "[AUTH_DEMO_SEED_ERROR]");
+			return reply.code(503).send({
+				error: "AuthUnavailable",
+				message: "Демо-кабинет временно недоступен. Повторите попытку позже.",
+			});
 		}
 		const orgId = DEMO_SHOWCASE_ORG_ID;
+		let staffToken: string;
+		try {
+			const issued = await deps.issueStaffSession({
+				organizationId: orgId,
+				user: {
+					id: DEMO_DOCTOR_1_ID,
+					fullName: "Д-р Соколов А. В.",
+					role: "doctor",
+				},
+				ttlSeconds: 60 * 60 * 24 * 7,
+				request,
+			});
+			staffToken = issued.staffToken;
+		} catch (sessErr) {
+			return replySessionIssueFailure(request, reply, sessErr);
+		}
 		const { token: clinicToken } = signTokenWithKeyRing(
 			{
 				organizationId: orgId,
 				clinicName: "Стоматологическая Клиника DENTE (Демо)",
-			},
-			60 * 60 * 24 * 7,
-		);
-		const { token: staffToken } = signTokenWithKeyRing(
-			{
-				userId: DEMO_DOCTOR_1_ID,
-				fullName: "Д-р Соколов А. В.",
-				role: "doctor",
-				organizationId: orgId,
 			},
 			60 * 60 * 24 * 7,
 		);
@@ -145,9 +158,9 @@ export async function handleUniversalLogin(
 
 	try {
 		if (isPhoneLike) {
-			// 1. Поиск по телефону пользователя (последние 10 цифр)
+			// 1. Поиск по телефону пользователя (последние 10 цифр); limit(2) ловит кросс-тенантные коллизии
 			const last10 = digitsOnly.slice(-10);
-			const lookup = await readUnderBypass((tx) =>
+			const lookup = await readRowsUnderBypass((tx) =>
 				tx
 					.select()
 					.from(users)
@@ -160,16 +173,23 @@ export async function handleUniversalLogin(
 							eq(users.isActive, true),
 						),
 					)
-					.limit(1),
+					.limit(2),
 			);
-			if (!lookup.row && !lookup.bypassActive && !isDemoUserLogin) {
+			if (lookup.rows.length === 0 && !lookup.bypassActive && !isDemoUserLogin) {
 				return replyPreTenantPolicyFailure(
 					request,
 					reply,
 					"user-login:lookup-user-phone",
 				);
 			}
-			user = lookup.row ?? null;
+			if (lookup.rows.length > 1) {
+				return reply.code(409).send({
+					error: "AmbiguousAccount",
+					message:
+						"К этому номеру привязано несколько учётных записей. Войдите по email или идентификатору клиники.",
+				});
+			}
+			user = lookup.rows[0] ?? null;
 		} else if (isUuid) {
 			// 2. Поиск по UUID организации
 			const lookup = await readUnderBypass((tx) =>
@@ -188,8 +208,8 @@ export async function handleUniversalLogin(
 			}
 			matchedOrg = lookup.row ?? null;
 		} else {
-			// 3. Поиск по email пользователя
-			const lookupUser = await readUnderBypass((tx) =>
+			// 3. Поиск по email пользователя; limit(2) ловит кросс-тенантные коллизии
+			const lookupUser = await readRowsUnderBypass((tx) =>
 				tx
 					.select()
 					.from(users)
@@ -202,16 +222,23 @@ export async function handleUniversalLogin(
 								: []),
 						),
 					)
-					.limit(1),
+					.limit(2),
 			);
-			if (!lookupUser.row && !lookupUser.bypassActive && !isDemoUserLogin) {
+			if (lookupUser.rows.length === 0 && !lookupUser.bypassActive && !isDemoUserLogin) {
 				return replyPreTenantPolicyFailure(
 					request,
 					reply,
 					"user-login:lookup-user-email",
 				);
 			}
-			user = lookupUser.row ?? null;
+			if (lookupUser.rows.length > 1) {
+				return reply.code(409).send({
+					error: "AmbiguousAccount",
+					message:
+						"К этому email привязано несколько учётных записей. Войдите по идентификатору клиники.",
+				});
+			}
+			user = lookupUser.rows[0] ?? null;
 
 			// 4. Если пользователь не найден (и это не демо-вход пользователя) — поиск по loginId или email организации
 			if (!user && !isDemoUserLogin) {
@@ -239,13 +266,11 @@ export async function handleUniversalLogin(
 		}
 	} catch (dbErr) {
 		request.log.error({ dbErr }, "[AUTH_USER_DB_ERROR]");
-		if (!isDemoUserLogin) {
-			return reply.code(500).send({
-				error: "AuthUnavailable",
-				message:
-					"Вход временно недоступен: нет связи с базой данных. Повторите попытку позже.",
-			});
-		}
+		return reply.code(500).send({
+			error: "AuthUnavailable",
+			message:
+				"Вход временно недоступен: нет связи с базой данных. Повторите попытку позже.",
+		});
 	}
 
 	// Если найдена организация (вход по ID клиники или loginId клиники)
@@ -265,7 +290,7 @@ export async function handleUniversalLogin(
 
 		resetRateLimit(request);
 
-		// Находим владельца клиники
+		// Находим исключительно активного владельца клиники (AUTH-P1-6: не пускать за случайного ассистента)
 		const ownerLookup = await readUnderBypass((tx) =>
 			tx
 				.select()
@@ -273,10 +298,10 @@ export async function handleUniversalLogin(
 				.where(
 					and(
 						eq(users.organizationId, matchedOrg.id),
+						eq(users.role, "owner"),
 						eq(users.isActive, true),
 					),
 				)
-				.orderBy(sql`CASE WHEN ${users.role} = 'owner' THEN 0 ELSE 1 END`)
 				.limit(1),
 		);
 		const ownerUser = ownerLookup.row ?? null;
@@ -316,23 +341,31 @@ export async function handleUniversalLogin(
 			},
 			60 * 60 * 24 * 7,
 		);
+		try {
+			await withTenantWriteCtx(matchedOrg.id, async (tx) => {
+				await tx.insert(auditEvents).values({
+					organizationId: matchedOrg.id,
+					actorUserId: ownerUser.id,
+					entityType: "organization",
+					entityId: matchedOrg.id,
+					action: "clinic_login_success",
+					reason: `Вход в клинику: ${matchedOrg.name}`,
+				});
+			});
+		} catch (auditErr) {
+			request.log.warn({ auditErr: safeLogError(auditErr), organizationId: matchedOrg.id }, "[AUTH_AUDIT_WARN]");
+		}
+
 		return reply.send({
 			ok: true,
 			clinicToken,
 			staffToken,
-			user: ownerUser
-				? {
-						id: ownerUser.id,
-						fullName: ownerUser.fullName,
-						role: ownerUser.role,
-						email: ownerUser.email,
-					}
-				: {
-						id: matchedOrg.id,
-						fullName: matchedOrg.name,
-						role: "owner",
-						email: matchedOrg.email ?? null,
-					},
+			user: {
+				id: ownerUser.id,
+				fullName: ownerUser.fullName,
+				role: ownerUser.role,
+				email: ownerUser.email,
+			},
 		});
 	}
 
@@ -446,6 +479,21 @@ export async function handleUniversalLogin(
 		},
 		60 * 60 * 24 * 7,
 	);
+	try {
+		await withTenantWriteCtx(userOrgId, async (tx) => {
+			await tx.insert(auditEvents).values({
+				organizationId: userOrgId,
+				actorUserId: user.id,
+				entityType: "user",
+				entityId: user.id,
+				action: "user_login_success",
+				reason: `Вход сотрудника ${user.fullName}`,
+			});
+		});
+	} catch (auditErr) {
+		request.log.warn({ auditErr: safeLogError(auditErr), organizationId: userOrgId }, "[AUTH_AUDIT_WARN]");
+	}
+
 	return reply.send({
 		ok: true,
 		clinicToken,

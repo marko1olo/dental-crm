@@ -11,7 +11,6 @@ import { verifyTokenWithKeyRing } from "../../../security/keyRing.js";
 import { resetRateLimit } from "../../../security/rateLimit.js";
 import { authFailureDelay, demoLoginAllowed, parseAuthPayload } from "../tokenHelpers.js";
 import {
-	getStaffPinRateLimitKey,
 	recordStaffPinFailure,
 	resetStaffPinRateLimit,
 } from "./loginRateLimiter.js";
@@ -28,12 +27,27 @@ import {
 	verifyBruteForceLimit,
 } from "./pin/staffPinVerification.js";
 import {
+	defaultStaffPinSessionDeps,
 	handleDemoRoleSwitch,
 	issueStaffSessionToken,
+	type StaffPinSessionDeps,
 } from "./pin/staffPinSessionTokens.js";
+import { replySessionIssueFailure } from "./universalLoginHandlers.js";
 
 // Экспорт для обратной совместимости
 export { extractClinicPayload };
+
+function readStaffTokenHeader(request: FastifyRequest): string | undefined {
+	const staffHeader = request.headers["x-dente-staff-token"];
+	const fromCustom = Array.isArray(staffHeader) ? staffHeader[0] : staffHeader;
+	if (fromCustom) return fromCustom;
+	const authHeader = request.headers.authorization;
+	const authValue = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+	if (authValue && authValue.toLowerCase().startsWith("bearer ")) {
+		return authValue.slice(7).trim() || undefined;
+	}
+	return undefined;
+}
 
 /**
  * POST /api/auth/staff/unlock
@@ -42,6 +56,7 @@ export { extractClinicPayload };
 export async function handleStaffUnlock(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	deps: StaffPinSessionDeps = defaultStaffPinSessionDeps,
 ): Promise<void> {
 	const input = parseAuthPayload(staffUnlockBodySchema, request.body);
 	if (!input) {
@@ -70,30 +85,50 @@ export async function handleStaffUnlock(
 		});
 	}
 
-	const { user, isMatch } = await verifyAndMatchStaffUser({
-		orgId,
-		userId: input.userId,
-		pinCode: input.pinCode,
-		log: request.log,
-	});
+	let verificationResult: { user?: Awaited<ReturnType<typeof findStaffUserById>>; isMatch: boolean };
+	try {
+		verificationResult = await verifyAndMatchStaffUser({
+			orgId,
+			userId: input.userId,
+			pinCode: input.pinCode,
+			log: request.log,
+		});
+	} catch (dbErr) {
+		request.log.error({ dbErr }, "[STAFF_UNLOCK_DB_UNAVAILABLE]");
+		return reply.code(503).send({
+			error: "AuthUnavailable",
+			message: "Сервис проверки PIN временно недоступен. Повторите попытку позже.",
+		});
+	}
 
+	const { user, isMatch } = verificationResult;
 	if (!user || !isMatch) {
 		recordStaffPinFailure(rateLimitCheck.rateLimitKey);
+		if (rateLimitCheck.userRateLimitKey) {
+			recordStaffPinFailure(rateLimitCheck.userRateLimitKey);
+		}
 		await authFailureDelay();
 		return reply.code(401).send({ error: "AuthError", message: "Неверный PIN-код." });
 	}
 
 	resetStaffPinRateLimit(rateLimitCheck.rateLimitKey);
+	if (rateLimitCheck.userRateLimitKey) {
+		resetStaffPinRateLimit(rateLimitCheck.userRateLimitKey);
+	}
 	resetRateLimit(request);
 
-	const result = await issueStaffSessionToken({
-		orgId,
-		user,
-		request,
-		actionType: "unlock",
-	});
-
-	return reply.send(result);
+	try {
+		const result = await issueStaffSessionToken({
+			orgId,
+			user,
+			request,
+			actionType: "unlock",
+			deps,
+		});
+		return reply.send(result);
+	} catch (sessErr) {
+		return replySessionIssueFailure(request, reply, sessErr);
+	}
 }
 
 /**
@@ -103,6 +138,7 @@ export async function handleStaffUnlock(
 export async function handleStaffSwitchRole(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	deps: StaffPinSessionDeps = defaultStaffPinSessionDeps,
 ): Promise<void> {
 	const clinicPayload = extractClinicPayload(request);
 	if (!clinicPayload?.organizationId) {
@@ -112,8 +148,7 @@ export async function handleStaffSwitchRole(
 		});
 	}
 
-	const staffHeader = request.headers["x-dente-staff-token"];
-	const staffToken = Array.isArray(staffHeader) ? staffHeader[0] : staffHeader;
+	const staffToken = readStaffTokenHeader(request);
 	if (!staffToken) {
 		return reply.code(401).send({
 			error: "AuthRequired",
@@ -167,7 +202,16 @@ export async function handleStaffSwitchRole(
 	}
 
 	const activeUserId = targetUserId || callerUserId;
-	const dbUser = await findStaffUserById(orgId, activeUserId, request.log);
+	let dbUser: Awaited<ReturnType<typeof findStaffUserById>>;
+	try {
+		dbUser = await findStaffUserById(orgId, activeUserId, request.log);
+	} catch (dbErr) {
+		request.log.error({ dbErr }, "[STAFF_SWITCH_DB_UNAVAILABLE]");
+		return reply.code(503).send({
+			error: "AuthUnavailable",
+			message: "Сервис проверки сотрудника временно недоступен. Повторите попытку позже.",
+		});
+	}
 	if (!dbUser) {
 		return reply.code(404).send({
 			error: "UserNotFound",
@@ -185,20 +229,35 @@ export async function handleStaffSwitchRole(
 	});
 
 	if (!validation.valid) {
+		if (validation.statusCode === 429) {
+			reply.header("Retry-After", String(validation.retryAfterSeconds ?? 300));
+			return reply.code(429).send({
+				error: validation.error,
+				message: validation.message,
+				retryAfter: validation.retryAfterSeconds ?? 300,
+			});
+		}
+		if (validation.statusCode === 401) {
+			await authFailureDelay();
+		}
 		return reply.code(validation.statusCode).send({
 			error: validation.error,
 			message: validation.message,
 		});
 	}
 
-	const result = await issueStaffSessionToken({
-		orgId,
-		user: dbUser,
-		request,
-		actionType: "role_switch",
-		isSwitchingToAnotherUser: callerUserId !== dbUser.id,
-		callerUserId,
-	});
-
-	return reply.send(result);
+	try {
+		const result = await issueStaffSessionToken({
+			orgId,
+			user: dbUser,
+			request,
+			actionType: "role_switch",
+			isSwitchingToAnotherUser: callerUserId !== dbUser.id,
+			callerUserId,
+			deps,
+		});
+		return reply.send(result);
+	} catch (sessErr) {
+		return replySessionIssueFailure(request, reply, sessErr);
+	}
 }

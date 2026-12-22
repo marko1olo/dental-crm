@@ -25,6 +25,7 @@ import { withTenantWriteCtx } from "../../db/rls.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { communicationOutbox } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 
 type ReceiptState = "delivered" | "failed" | "in_transit" | "unknown";
 
@@ -297,6 +298,7 @@ type BatchReceiptUpdateRow = {
 export async function applyReceipts(
 	receipts: readonly ParsedReceipt[],
 	now = new Date(),
+	restrictedOrganizationId?: string,
 ): Promise<ApplyReceiptsReport> {
 	const report = {
 		applied: 0,
@@ -337,11 +339,7 @@ export async function applyReceipts(
 	 * 42501, потому что дизъюнкта обхода в `WITH CHECK` нет.
 	 */
 	const receiptIds = [...byId.keys()];
-	// Single pre-tenant lookup via the canonical cross-tenant door:
-	// iterating every organization sequentially turns one webhook callback
-	// into O(N_orgs) SQL round-trips (6s+ at 6k orgs -> timeout/pool starvation).
-	// All UPDATEs below remain strictly scoped under withTenantWriteCtx(orgId).
-	const rows = await withCrossTenantInfra(async (tx) =>
+	const lookupRows = async (tx: Parameters<Parameters<typeof withCrossTenantInfra>[0]>[0]) =>
 		tx
 			.select({
 				id: communicationOutbox.id,
@@ -352,14 +350,19 @@ export async function applyReceipts(
 			.from(communicationOutbox)
 			.where(
 				and(
+					...(restrictedOrganizationId
+						? [eq(communicationOutbox.organizationId, restrictedOrganizationId)]
+						: []),
 					sql`${communicationOutbox.providerMessageId} is not null`,
 					inArray(communicationOutbox.providerMessageId, receiptIds),
-					// Провайдер знает только об отправленных сообщениях.
 					inArray(communicationOutbox.status, ["sent", "delivered"]),
 				),
 			)
-			.orderBy(asc(communicationOutbox.id)),
-	);
+			.orderBy(asc(communicationOutbox.id));
+	// COMM-P1-6: если вебхук уже определил организацию (WhatsApp), поиск строго ограничен ею
+	const rows = restrictedOrganizationId
+		? await withTenantWriteCtx(restrictedOrganizationId, lookupRows)
+		: await withCrossTenantInfra(lookupRows);
 
 	const matchedIds = new Set(
 		rows
@@ -540,16 +543,11 @@ export function readReceiptSecret(
 	return secret && secret.length >= 16 ? secret : null;
 }
 
-/** Сравнение за постоянное время: длина секрета не должна утекать по таймингу. */
+/** Сравнение за постоянное время через общий SSOT timingSafeSecretEqual. */
 export function receiptSecretMatches(
 	provided: unknown,
 	expected: string,
 ): boolean {
-	if (typeof provided !== "string" || provided.length !== expected.length)
-		return false;
-	let difference = 0;
-	for (let index = 0; index < expected.length; index += 1) {
-		difference |= provided.charCodeAt(index) ^ expected.charCodeAt(index);
-	}
-	return difference === 0;
+	if (typeof provided !== "string") return false;
+	return timingSafeSecretEqual(provided, expected);
 }

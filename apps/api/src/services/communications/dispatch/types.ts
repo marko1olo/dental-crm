@@ -177,6 +177,7 @@ export type ProcessRowContext = {
 	readonly now: Date;
 	smsQuotaRemaining?: number | undefined;
 	readonly autopilotEnabled?: boolean | undefined;
+	readonly archivedPatientIds?: ReadonlySet<string> | undefined;
 };
 
 export type MessageChannel = CommunicationChannelCode;

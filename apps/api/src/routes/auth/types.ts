@@ -37,10 +37,14 @@ export interface PreTenantRead<T> {
  * Сообщения отказов сохранены дословно, чтобы клиент и существующие тесты
  * не меняли контракт.
  */
+/**
+ * PIN-код в регистрации/настройке/инвайтах/смене PIN принимается строго строкой,
+ * чтобы ведущие нули ("0123") не терялись при сериализации JSON number.
+ */
 export const authPinSchema = z
-	.union([z.string(), z.number()])
-	.transform((value) => String(value))
-	.refine((value) => /^\d{4,12}$/.test(value), {
+	.string()
+	.trim()
+	.regex(/^\d{4,12}$/, {
 		message: "PIN должен состоять из 4–12 цифр.",
 	});
 
@@ -57,11 +61,11 @@ export const registerBodySchema = z
 	})
 	.strict()
 	.superRefine((data, ctx) => {
-		if (data.password.length < 6) {
+		if (data.password.length < 8) {
 			ctx.addIssue({
 				code: z.ZodIssueCode.custom,
 				path: ["password"],
-				message: "Пароль должен быть не короче 6 символов.",
+				message: "Пароль должен быть не короче 8 символов.",
 			});
 		}
 	});
@@ -156,6 +160,7 @@ export const setupInitBodySchema = z
 		password: z.string().min(1),
 		ownerName: z.string().min(1).optional(),
 		ownerPin: authPinSchema.optional(),
+		adminKey: z.string().min(1).optional(),
 	})
 	.strict()
 	.superRefine((data, ctx) => {

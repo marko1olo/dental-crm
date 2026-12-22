@@ -9,7 +9,6 @@ import {
 	patients,
 } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
-import { verifyWebhookSecret } from "../../security/webhookAuth.js";
 import { omnichannelBotEngine } from "../../services/bots/OmnichannelBotEngine.js";
 import {
 	checkWebhookTimestampFreshness,
@@ -110,15 +109,15 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 					});
 				}
 			} else {
-				if (
-					!verifyWebhookSecret(request, reply, {
-						channel: "vk",
-						secretEnvNames: ["VK_WEBHOOK_SECRET", "DENTE_WEBHOOK_SECRET"],
-						extraHeaderNames: ["x-vk-secret"],
-					})
-				) {
-					return reply;
-				}
+				// COMM-P1-8: запрет глобального env-секрета для организаций без настроенного denteVkBotConfigs
+				request.log.warn(
+					{ organizationId },
+					"VK webhook rejected: organization has no configured VK bot",
+				);
+				return reply.code(403).send({
+					error: "VkBotNotConfigured",
+					message: "Интеграция ВКонтакте не настроена для этой организации.",
+				});
 			}
 
 			// Shape guard (отсекаем null, массивы и скаляры с 200 ok)
@@ -133,9 +132,7 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 
 			// 3. Callback API Server Confirmation
 			if (body.type === "confirmation") {
-				const confirmationToken = clinicConfig
-					? clinicConfig.confirmationCode?.trim() || null
-					: process.env.VK_CONFIRMATION_TOKEN?.trim() || null;
+				const confirmationToken = clinicConfig.confirmationCode?.trim() || null;
 
 				if (!confirmationToken) {
 					request.log.error(
@@ -182,22 +179,23 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 				const rawPayload = rawBodyRecord ?? {};
 
 				await runTenantWriteTx(organizationId, async (tx) => {
-					if (externalId) {
-						const { isReplay } = await persistInboundWebhookEventIfNew(tx, {
-							organizationId,
-							channel: "vk",
-							externalId,
-							externalChatId: vkId,
-							messageText: text,
-							rawPayload,
-						});
-						if (isReplay) {
-							request.log.info(
-								{ externalId, organizationId },
-								"VK message already ingested (replay skipped)",
-							);
-							return;
-						}
+					const resolvedExternalId =
+						externalId ??
+						`vk-anon:${vkId}:${body.object?.message?.date ?? body.date ?? Math.floor(Date.now() / 1000)}:${text.slice(0, 64)}`;
+					const { isReplay } = await persistInboundWebhookEventIfNew(tx, {
+						organizationId,
+						channel: "vk",
+						externalId: resolvedExternalId,
+						externalChatId: vkId,
+						messageText: text,
+						rawPayload,
+					});
+					if (isReplay) {
+						request.log.info(
+							{ externalId: resolvedExternalId, organizationId },
+							"VK message already ingested (replay skipped)",
+						);
+						return;
 					}
 
 					// Реляционный поиск пациента через messengerInboundEvents.externalChatId + patientId
@@ -230,43 +228,25 @@ export function registerVkWebhookRoute(server: FastifyInstance): void {
 						patient = found ?? null;
 					}
 
+					// COMM-P1-8: autoCreateDraftIfNotFound=false — не плодить спам-карточки пациентов на неизвестный from_id
 					if (!patient) {
-						const insertedPatients = await tx
-							.insert(patients)
-							.values({
-								organizationId,
-								fullName: `Пациент VK ${vkId}`,
-								notes: "Создан автоматически из ВКонтакте.",
-								status: "active",
-							})
-							.returning();
-						patient = insertedPatients[0] || null;
+						request.log.info(
+							{ organizationId, vkId },
+							"VK inbound message stored without patient auto-creation (awaiting operator linking)",
+						);
+						return;
 					}
 
-					if (!patient) return;
-
-					if (externalId) {
-						await tx
-							.update(messengerInboundEvents)
-							.set({ patientId: patient.id })
-							.where(
-								and(
-									eq(messengerInboundEvents.organizationId, organizationId),
-									eq(messengerInboundEvents.channel, "vk"),
-									eq(messengerInboundEvents.externalId, externalId),
-								),
-							);
-					} else {
-						await tx.insert(messengerInboundEvents).values({
-							organizationId,
-							channel: "vk",
-							externalChatId: vkId,
-							patientId: patient.id,
-							messageText: text,
-							eventKind: "message",
-							rawPayload,
-						});
-					}
+					await tx
+						.update(messengerInboundEvents)
+						.set({ patientId: patient.id })
+						.where(
+							and(
+								eq(messengerInboundEvents.organizationId, organizationId),
+								eq(messengerInboundEvents.channel, "vk"),
+								eq(messengerInboundEvents.externalId, resolvedExternalId),
+							),
+						);
 
 					const [newEvent] = await tx
 						.insert(communicationEvents)

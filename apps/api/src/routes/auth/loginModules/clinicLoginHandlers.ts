@@ -85,13 +85,11 @@ export async function handleClinicLogin(
 		org = lookup.row;
 	} catch (dbErr) {
 		request.log.error({ dbErr }, "[AUTH_DB_ERROR]");
-		if (!isDemoClinicLogin) {
-			return reply.code(500).send({
-				error: "AuthUnavailable",
-				message:
-					"Вход временно недоступен: нет связи с базой данных. Повторите попытку позже.",
-			});
-		}
+		return reply.code(500).send({
+			error: "AuthUnavailable",
+			message:
+				"Вход временно недоступен: нет связи с базой данных. Повторите попытку позже.",
+		});
 	}
 
 	if (!org) {

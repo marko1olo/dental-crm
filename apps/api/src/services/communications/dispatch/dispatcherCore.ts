@@ -8,7 +8,7 @@ import { and, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
-import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
+import { communicationOutbox, communicationTasks, patients } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
@@ -107,9 +107,9 @@ export async function isAutopilotMasterEnabled(
 	} catch (err: unknown) {
 		logger.warn(
 			{ err: safeLogError(err), organizationId },
-			"[isAutopilotMasterEnabled] Failed to resolve autopilot.master_enabled, defaulting enabled",
+			"[isAutopilotMasterEnabled] Failed to resolve autopilot.master_enabled, failing closed",
 		);
-		return true;
+		return false;
 	}
 }
 
@@ -287,6 +287,15 @@ export async function processRow(
 		await markSuppressed(
 			row,
 			`152-ФЗ / 323-ФЗ ст. 13: Запрещена отправка врачебной тайны (${secrecy.reasons.join(", ")})`,
+			now,
+		);
+		return "suppressed";
+	}
+
+	if (row.patientId && context.archivedPatientIds?.has(row.patientId)) {
+		await markSuppressed(
+			row,
+			"Пациент в архиве: отправка сообщений запрещена.",
 			now,
 		);
 		return "suppressed";
@@ -710,9 +719,9 @@ export async function dispatchForOrganization(input: {
 		).catch((err: unknown) => {
 			logger.warn(
 				{ err: safeLogError(err), organizationId },
-				"[dispatchForOrganization] Failed to load daily SMS quota, defaulting to limit",
+				"[dispatchForOrganization] Failed to load daily SMS quota, failing closed to 0",
 			);
-			return { remaining: 300 };
+			return { remaining: 0 };
 		});
 		const patientIds = [
 			...new Set(
@@ -721,6 +730,22 @@ export async function dispatchForOrganization(input: {
 					.filter((id): id is string => Boolean(id)),
 			),
 		];
+		const archivedRows =
+			patientIds.length > 0
+				? await withTenantReadCtx(organizationId, (tx) =>
+						tx
+							.select({ id: patients.id })
+							.from(patients)
+							.where(
+								and(
+									eq(patients.organizationId, organizationId),
+									inArray(patients.id, patientIds),
+									eq(patients.status, "archived"),
+								),
+							),
+					)
+				: [];
+		const archivedPatientIds = new Set(archivedRows.map((p) => p.id));
 		const consents = await loadConsents(organizationId, patientIds);
 		const sentToday = await countSentToday(organizationId, patientIds, now);
 
@@ -732,6 +757,7 @@ export async function dispatchForOrganization(input: {
 			now,
 			smsQuotaRemaining: smsQuota.remaining,
 			autopilotEnabled,
+			archivedPatientIds,
 		};
 
 		const unknownFailures = new Map<string, string[]>();

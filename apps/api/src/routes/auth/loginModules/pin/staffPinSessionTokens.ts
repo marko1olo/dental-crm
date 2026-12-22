@@ -36,8 +36,17 @@ export interface StaffAuthSuccessResult {
 	user: StaffAuthResponseUser;
 }
 
+export interface StaffPinSessionDeps {
+	issueStaffSession: typeof issueStaffSession;
+}
+
+export const defaultStaffPinSessionDeps: StaffPinSessionDeps = {
+	issueStaffSession,
+};
+
 /**
- * Выпуск JWT токена рабочей смены врача (8 часов) и запись аудита сессии
+ * Выпуск JWT токена рабочей смены врача (8 часов) и запись аудита сессии.
+ * FAIL-CLOSED (AUTH-P0-1): при сбое записи в `staff_sessions` НЕ выпускаем orphan JWT.
  */
 export async function issueStaffSessionToken(params: {
 	orgId: string;
@@ -46,62 +55,54 @@ export async function issueStaffSessionToken(params: {
 	actionType: "unlock" | "role_switch";
 	isSwitchingToAnotherUser?: boolean | undefined;
 	callerUserId?: string | null | undefined;
+	deps?: StaffPinSessionDeps | undefined;
 }): Promise<StaffAuthSuccessResult> {
-	const { orgId, user, request, actionType, isSwitchingToAnotherUser, callerUserId } = params;
+	const {
+		orgId,
+		user,
+		request,
+		actionType,
+		isSwitchingToAnotherUser,
+		callerUserId,
+		deps = defaultStaffPinSessionDeps,
+	} = params;
 
-	let staffToken: string;
-	try {
-		const issued = await withTenantWriteCtx(orgId, async (tx) => {
-			const res = await issueStaffSession({
-				organizationId: orgId,
-				user,
-				ttlSeconds: 60 * 60 * 8,
-				request,
-				tx,
-			});
-			if (actionType === "unlock") {
-				await tx.insert(auditEvents).values({
-					organizationId: orgId,
-					actorUserId: user.id,
-					entityType: "user",
-					entityId: user.id,
-					action: "staff_unlock_success",
-					reason: `Сотрудник ${user.fullName} начал сессию.`,
-				});
-			} else {
-				const dbRole = String(user.role ?? "").toLowerCase();
-				await tx.insert(auditEvents).values({
-					organizationId: orgId,
-					actorUserId: callerUserId ?? user.id,
-					entityType: "user",
-					entityId: user.id,
-					action: "staff_role_switch",
-					reason: isSwitchingToAnotherUser
-						? `Смена сотрудника у кресла: вход за «${user.fullName}» (роль ${dbRole}) подтверждён ПИН-кодом.`
-						: `Сотрудник ${user.fullName} продлил сессию в роли: ${dbRole}`,
-				});
-			}
-			return res;
+	const issued = await withTenantWriteCtx(orgId, async (tx) => {
+		const res = await deps.issueStaffSession({
+			organizationId: orgId,
+			user,
+			ttlSeconds: 60 * 60 * 8,
+			request,
+			tx,
 		});
-		staffToken = issued.staffToken;
-	} catch (sessErr) {
-		request.log.warn({ sessErr }, "[STAFF_SESSION_UPDATE_WARN]");
-		const fallback = signTokenWithKeyRing(
-			{
-				userId: user.id,
-				fullName: user.fullName,
-				role: user.role,
+		if (actionType === "unlock") {
+			await tx.insert(auditEvents).values({
 				organizationId: orgId,
-				sessionId: crypto.randomUUID(),
-			},
-			60 * 60 * 8,
-		);
-		staffToken = fallback.token;
-	}
+				actorUserId: user.id,
+				entityType: "user",
+				entityId: user.id,
+				action: "staff_unlock_success",
+				reason: `Сотрудник ${user.fullName} начал сессию.`,
+			});
+		} else {
+			const dbRole = String(user.role ?? "").toLowerCase();
+			await tx.insert(auditEvents).values({
+				organizationId: orgId,
+				actorUserId: callerUserId ?? user.id,
+				entityType: "user",
+				entityId: user.id,
+				action: "staff_role_switch",
+				reason: isSwitchingToAnotherUser
+					? `Смена сотрудника у кресла: вход за «${user.fullName}» (роль ${dbRole}) подтверждён ПИН-кодом.`
+					: `Сотрудник ${user.fullName} продлил сессию в роли: ${dbRole}`,
+			});
+		}
+		return res;
+	});
 
 	return {
 		ok: true,
-		staffToken,
+		staffToken: issued.staffToken,
 		user: {
 			id: user.id,
 			fullName: user.fullName,

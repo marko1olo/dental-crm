@@ -218,7 +218,7 @@ export type PushHttpTransport = (input: {
 	body: Buffer;
 }) => Promise<{ readonly status: number; readonly text: string }>;
 
-const defaultPushHttpTransport: PushHttpTransport = async ({ endpoint, headers, body }) => {
+export const defaultPushHttpTransport: PushHttpTransport = async ({ endpoint, headers, body }) => {
 	if (!isSafePublicHttpsUrl(endpoint)) {
 		throw new WhiteLabelDomainError(
 			400,
@@ -229,8 +229,10 @@ const defaultPushHttpTransport: PushHttpTransport = async ({ endpoint, headers, 
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 10_000);
 	try {
+		// GOV-P1-9: запрещаем HTTP-редиректы (блок SSRF через 302 -> http://127.0.0.1)
 		const res = await fetch(endpoint, {
 			method: "POST",
+			redirect: "error",
 			headers: {
 				...headers,
 				"Content-Length": String(body.byteLength),
@@ -238,6 +240,13 @@ const defaultPushHttpTransport: PushHttpTransport = async ({ endpoint, headers, 
 			body: new Uint8Array(body),
 			signal: controller.signal,
 		});
+		if (res.status >= 300 && res.status < 400) {
+			throw new WhiteLabelDomainError(
+				400,
+				"UNSAFE_PUSH_REDIRECT",
+				"Редиректы на Push endpoint запрещены.",
+			);
+		}
 		const text = await res.text();
 		return { status: res.status, text };
 	} finally {
@@ -261,6 +270,7 @@ export async function ensureClinicVapidKeysInTx(
 		})
 		.from(clinicMobileApps)
 		.where(eq(clinicMobileApps.organizationId, organizationId))
+		.for("update")
 		.limit(1);
 
 	if (!appRow) {
@@ -323,6 +333,35 @@ export async function upsertPushSubscription(params: {
 					"Push endpoint должен использовать публичный HTTPS-адрес.",
 				);
 			}
+			const [existingSub] = await tx
+				.select({
+					id: pushSubscriptions.id,
+					patientId: pushSubscriptions.patientId,
+					userId: pushSubscriptions.userId,
+				})
+				.from(pushSubscriptions)
+				.where(
+					and(
+						eq(pushSubscriptions.organizationId, params.organizationId),
+						eq(pushSubscriptions.endpoint, params.input.endpoint),
+					),
+				)
+				.limit(1);
+			if (
+				existingSub &&
+				((params.subject.patientId &&
+					existingSub.patientId &&
+					existingSub.patientId !== params.subject.patientId) ||
+					(params.subject.userId &&
+						existingSub.userId &&
+						existingSub.userId !== params.subject.userId))
+			) {
+				throw new WhiteLabelDomainError(
+					409,
+					"PUSH_ENDPOINT_OWNED_BY_OTHER_SUBJECT",
+					"Этот адрес push-подписки уже привязан к другому пользователю.",
+				);
+			}
 			const [saved] = await tx
 				.insert(pushSubscriptions)
 				.values({
@@ -344,8 +383,6 @@ export async function upsertPushSubscription(params: {
 				.onConflictDoUpdate({
 					target: [pushSubscriptions.organizationId, pushSubscriptions.endpoint],
 					set: {
-						patientId: params.subject.patientId ?? null,
-						userId: params.subject.userId ?? null,
 						p256dh: params.input.p256dh ?? null,
 						authSecret: params.input.auth ?? null,
 						userAgent: params.input.userAgent ?? null,
@@ -528,7 +565,10 @@ export async function sendZeroPhiPushToPatient(params: {
 	}
 
 	const transport = params.transport ?? defaultPushHttpTransport;
-	const vapidSubject = params.vapidSubject ?? "mailto:support@dente-crm.ru";
+	const vapidSubject =
+		params.vapidSubject ??
+		process.env.DENTE_VAPID_SUBJECT?.trim() ??
+		`mailto:push+${params.organizationId.slice(0, 8)}@localhost.invalid`;
 
 	let sentCount = 0;
 	const revokedIds: { id: string; reason: string }[] = [];

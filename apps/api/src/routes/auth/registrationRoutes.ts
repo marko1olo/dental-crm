@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
@@ -10,11 +10,16 @@ import {
 	users,
 } from "../../db/schema.js";
 import { signTokenWithKeyRing } from "../../security/keyRing.js";
+import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import { resetRateLimit } from "../../security/rateLimit.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { hashCredential } from "../../utils/cryptoHelper.js";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
+	authAdminKeyFromRecord,
+	authBodyRecord,
 	authSchemaMessage,
+	configuredAdminSetupKey,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
 } from "./tokenHelpers.js";
@@ -23,11 +28,27 @@ import {
 	setupInitBodySchema,
 } from "./types.js";
 
+function isPgUniqueViolation(err: unknown): boolean {
+	if (!err || typeof err !== "object") return false;
+	if ("code" in err && err.code === "23505") return true;
+	if (
+		"cause" in err &&
+		err.cause &&
+		typeof err.cause === "object" &&
+		"code" in err.cause &&
+		err.cause.code === "23505"
+	) {
+		return true;
+	}
+	return false;
+}
+
 export function registerRegistrationRoutes(app: FastifyInstance): void {
 	// ─── Initial Clinic Setup (first-run seed credentials) ───────────────────────
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/setup/init",
+		rateLimit: { max: 5, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
 			const parsed = setupInitBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
@@ -64,6 +85,32 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			const { clinicName, email, password, ownerName, ownerPin } = parsed.data;
 
 			const loginId = email.toLowerCase().trim();
+			const rawBody = authBodyRecord(request.body);
+			const headerSetupKeyRaw = request.headers["x-admin-setup-key"];
+			const providedSetupKey =
+				(Array.isArray(headerSetupKeyRaw) ? headerSetupKeyRaw[0] : headerSetupKeyRaw) ??
+				authAdminKeyFromRecord(rawBody);
+			const setupKey = configuredAdminSetupKey();
+			const hasValidSetupKey =
+				!!setupKey && timingSafeSecretEqual(providedSetupKey, setupKey);
+
+			// AUTH-P1-4: при наличии >=1 организации требуется валидный ADMIN_SETUP_KEY
+			// (под advisory lock против гонки двух параллельных первичных инициализаций).
+			const orgGate = await withCrossTenantInfra(async (tx) => {
+				await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dente_setup_init_lock'))`);
+				const existing = await tx
+					.select({ id: organizations.id })
+					.from(organizations)
+					.limit(1);
+				return { hasAnyOrg: existing.length > 0 };
+			});
+			if (orgGate.hasAnyOrg && !hasValidSetupKey) {
+				return reply.code(403).send({
+					error: "Forbidden",
+					message:
+						"Первичная настройка уже выполнена. Для создания дополнительной организации требуется ключ администратора.",
+				});
+			}
 
 			// Check if org with this loginId already exists
 			//
@@ -123,59 +170,95 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			// в ТОЙ ЖЕ транзакции: в WITH CHECK политики users обхода нет, а половинчатой
 			// клиники без владельца существовать не должно.
 			const organizationId = crypto.randomUUID();
-			const created = await withTenantWriteCtx(organizationId, async (tx) => {
-				const [organization] = await tx
-					.insert(organizations)
-					.values({
-						id: organizationId,
-						name: clinicName,
-						loginId,
-						passwordHash,
-						email,
-					})
-					.returning();
-				if (!organization) return { organization: null, owner: null };
+			let created: {
+				setupAlreadyInitialized?: boolean | undefined;
+				organization: typeof organizations.$inferSelect | null;
+				owner: { id: string } | null;
+			};
+			try {
+				created = await withTenantWriteCtx(organizationId, async (tx) => {
+					await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dente_setup_init_lock'))`);
+					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'on', true)`);
+					const existingAny = await tx
+						.select({ id: organizations.id })
+						.from(organizations)
+						.limit(1);
+					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
+					if (existingAny.length > 0 && !hasValidSetupKey) {
+						return { setupAlreadyInitialized: true, organization: null, owner: null };
+					}
 
-				if (!ownerName || !ownerPinHash) return { organization, owner: null };
+					const [organization] = await tx
+						.insert(organizations)
+						.values({
+							id: organizationId,
+							name: clinicName,
+							loginId,
+							passwordHash,
+							email: loginId,
+						})
+						.returning();
+					if (!organization) return { organization: null, owner: null };
 
-				const [ownerUser] = await tx
-					.insert(users)
-					.values({
-						organizationId,
-						fullName: ownerName,
-						role: "owner",
-						pinCodeHash: ownerPinHash,
-						isActive: true,
-					})
-					.returning({ id: users.id });
+					if (!ownerName || !ownerPinHash) return { organization, owner: null };
 
-				const [clinic] = await tx
-					.insert(clinics)
-					.values({
-						organizationId,
-						name: clinicName || "Основная клиника",
-					})
-					.returning({ id: clinics.id });
-
-				if (clinic) {
-					await tx.insert(chairs).values([
-						{
+					const [ownerUser] = await tx
+						.insert(users)
+						.values({
 							organizationId,
-							clinicId: clinic.id,
-							name: "Кабинет 1 (Терапия)",
+							fullName: ownerName,
+							role: "owner",
+							email: loginId,
+							passwordHash,
+							pinCodeHash: ownerPinHash,
 							isActive: true,
-						},
-						{
+						})
+						.returning({ id: users.id });
+
+					const [clinic] = await tx
+						.insert(clinics)
+						.values({
 							organizationId,
-							clinicId: clinic.id,
-							name: "Кабинет 2 (Хирургия)",
-							isActive: true,
-						},
-					]);
+							name: clinicName || "Основная клиника",
+						})
+						.returning({ id: clinics.id });
+
+					if (clinic) {
+						await tx.insert(chairs).values([
+							{
+								organizationId,
+								clinicId: clinic.id,
+								name: "Кабинет 1 (Терапия)",
+								isActive: true,
+							},
+							{
+								organizationId,
+								clinicId: clinic.id,
+								name: "Кабинет 2 (Хирургия)",
+								isActive: true,
+							},
+						]);
+					}
+
+					return { organization, owner: ownerUser ?? null };
+				});
+			} catch (err) {
+				if (isPgUniqueViolation(err)) {
+					return reply.code(409).send({
+						error: "Conflict",
+						message: "Организация с таким логином уже существует.",
+					});
 				}
+				throw err;
+			}
 
-				return { organization, owner: ownerUser ?? null };
-			});
+			if (created.setupAlreadyInitialized) {
+				return reply.code(403).send({
+					error: "Forbidden",
+					message:
+						"Первичная настройка уже выполнена. Для создания дополнительной организации требуется ключ администратора.",
+				});
+			}
 
 			const org = created.organization;
 			if (!org) {
@@ -206,8 +289,9 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/register",
+		rateLimit: { max: 5, timeWindow: "1 minute" },
 		schema: {
-			description: "Clinic registration with mandatory RFC 9562 Idempotency-Key",
+			description: "Clinic registration (unique loginId/email guarded with advisory lock and duplicate check)",
 			headers: {
 				type: "object",
 				properties: {
@@ -221,8 +305,8 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			if (!parsed.success) {
 				const message = authSchemaMessage(parsed.error, "Заполните все поля.", [
 					{
-						match: "Пароль должен быть не короче 6 символов.",
-						message: "Пароль должен быть не короче 6 символов.",
+						match: "Пароль должен быть не короче 8 символов.",
+						message: "Пароль должен быть не короче 8 символов.",
 					},
 					{
 						match: "PIN должен состоять из 4–12 цифр.",
@@ -305,110 +389,157 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			const isSolo = practiceType === "solo";
 			const clinicMode = isSolo ? "solo_doctor" : "small_clinic";
 
-			const created = await withTenantWriteCtx(organizationId, async (tx) => {
-				const [organization] = await tx
-					.insert(organizations)
-					.values({
-						id: organizationId,
-						name: clinicName,
-						loginId,
-						passwordHash,
-						email: loginId,
-						clinicMode,
-					})
-					.returning();
-				if (!organization) return { organization: null, owner: null };
-
-				const initialSessionId = crypto.randomUUID();
-				// Владелец с полным суверенитетом (Doctor Autonomy Mandate 8e)
-				const [ownerUser] = await tx
-					.insert(users)
-					.values({
-						organizationId,
-						fullName: ownerName,
-						role: "owner",
-						email: loginId,
-						phone: phone?.trim() || null,
-						passwordHash,
-						pinCodeHash,
-						currentSessionId: initialSessionId,
-						isActive: true,
-						canSignMedicalRecords: true,
-						canManageMoney: true,
-						canManageImports: true,
-					})
-					.returning();
-
-				if (!ownerUser) return { organization, owner: null };
-
-				// Создаем клинику (филиал)
-				const [clinic] = await tx
-					.insert(clinics)
-					.values({
-						organizationId,
-						name: clinicName || (isSolo ? "Кабинет врача" : "Основная клиника"),
-					})
-					.returning();
-
-				// Создаем кабинеты (кресла)
-				let createdChairs: Array<{ id: string; name: string }> = [];
-				if (clinic) {
-					const chairsToInsert = isSolo
-						? [
-								{
-									organizationId,
-									clinicId: clinic.id,
-									name: "Основной кабинет",
-									isActive: true,
-								},
-							]
-						: [
-								{
-									organizationId,
-									clinicId: clinic.id,
-									name: "Кабинет 1 (Терапия)",
-									isActive: true,
-								},
-								{
-									organizationId,
-									clinicId: clinic.id,
-									name: "Кабинет 2 (Хирургия)",
-									isActive: true,
-								},
-							];
-					createdChairs = await tx
-						.insert(chairs)
-						.values(chairsToInsert)
-						.returning({ id: chairs.id, name: chairs.name });
-				}
-
-				// Если withDemoData !== false — сеем полноценный клинический демо-контекст:
-				// пациенты, приёмы, зубная формула (одонтограмма), дневник 043/у SOAP,
-				// план лечения, склад и серии партионного учёта FEFO (МАНДАТ 8y, 8n)
-				const primaryChair = createdChairs[0];
-				if (withDemoData !== false && primaryChair) {
-					const { seedDeepDemoData } = await import(
-						"../../services/demo/deepDemoSeeder.js"
+			let created: {
+				conflictMessage?: string | undefined;
+				organization: typeof organizations.$inferSelect | null;
+				owner: typeof users.$inferSelect | null;
+				staffToken?: string | undefined;
+			};
+			try {
+				created = await withTenantWriteCtx(organizationId, async (tx) => {
+					await tx.execute(
+						sql`SELECT pg_advisory_xact_lock(hashtext(${`register:${loginId}`}))`,
 					);
-					await seedDeepDemoData(tx, {
-						organizationId,
-						doctorUserId: ownerUser.id,
-						primaryChairId: primaryChair.id,
+					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'on', true)`);
+					const existingOrg = await tx
+						.select({ id: organizations.id })
+						.from(organizations)
+						.where(eq(organizations.loginId, loginId))
+						.limit(1);
+					if (existingOrg.length > 0) {
+						return {
+							conflictMessage: "Организация с таким логином уже существует.",
+							organization: null,
+							owner: null,
+						};
+					}
+					const existingUser = await tx
+						.select({ id: users.id })
+						.from(users)
+						.where(eq(users.email, loginId))
+						.limit(1);
+					if (existingUser.length > 0) {
+						return {
+							conflictMessage: "Пользователь с таким email уже существует.",
+							organization: null,
+							owner: null,
+						};
+					}
+					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
+
+					const [organization] = await tx
+						.insert(organizations)
+						.values({
+							id: organizationId,
+							name: clinicName,
+							loginId,
+							passwordHash,
+							email: loginId,
+							clinicMode,
+						})
+						.returning();
+					if (!organization) return { organization: null, owner: null };
+
+					const initialSessionId = crypto.randomUUID();
+					const [ownerUser] = await tx
+						.insert(users)
+						.values({
+							organizationId,
+							fullName: ownerName,
+							role: "owner",
+							email: loginId,
+							phone: phone?.trim() || null,
+							passwordHash,
+							pinCodeHash,
+							currentSessionId: initialSessionId,
+							isActive: true,
+							canSignMedicalRecords: true,
+							canManageMoney: true,
+							canManageImports: true,
+						})
+						.returning();
+
+					if (!ownerUser) return { organization, owner: null };
+
+					const [clinic] = await tx
+						.insert(clinics)
+						.values({
+							organizationId,
+							name: clinicName || (isSolo ? "Кабинет врача" : "Основная клиника"),
+						})
+						.returning();
+
+					let createdChairs: Array<{ id: string; name: string }> = [];
+					if (clinic) {
+						const chairsToInsert = isSolo
+							? [
+									{
+										organizationId,
+										clinicId: clinic.id,
+										name: "Основной кабинет",
+										isActive: true,
+									},
+								]
+							: [
+									{
+										organizationId,
+										clinicId: clinic.id,
+										name: "Кабинет 1 (Терапия)",
+										isActive: true,
+									},
+									{
+										organizationId,
+										clinicId: clinic.id,
+										name: "Кабинет 2 (Хирургия)",
+										isActive: true,
+									},
+								];
+						createdChairs = await tx
+							.insert(chairs)
+							.values(chairsToInsert)
+							.returning({ id: chairs.id, name: chairs.name });
+					}
+
+					const primaryChair = createdChairs[0];
+					if (withDemoData !== false && primaryChair) {
+						const { seedDeepDemoData } = await import(
+							"../../services/demo/deepDemoSeeder.js"
+						);
+						await seedDeepDemoData(tx, {
+							organizationId,
+							doctorUserId: ownerUser.id,
+							primaryChairId: primaryChair.id,
+						});
+					}
+
+					const issued = await issueStaffSession({
+						organizationId: organization.id,
+						user: ownerUser,
+						ttlSeconds: 60 * 60 * 24 * 7,
+						sessionId: initialSessionId,
+						request,
+						tx,
+						updateUserCurrentSession: false,
+					});
+
+					return { organization, owner: ownerUser, staffToken: issued.staffToken };
+				});
+			} catch (err) {
+				if (isPgUniqueViolation(err)) {
+					return reply.code(409).send({
+						error: "Conflict",
+						message: "Организация или пользователь с таким email уже существует.",
 					});
 				}
+				throw err;
+			}
 
-				const issued = await issueStaffSession({
-					organizationId: organization.id,
-					user: ownerUser,
-					ttlSeconds: 60 * 60 * 24 * 7,
-					sessionId: initialSessionId,
-					request,
-					tx,
-					updateUserCurrentSession: false,
+			if (created.conflictMessage) {
+				return reply.code(409).send({
+					error: "Conflict",
+					message: created.conflictMessage,
 				});
-
-				return { organization, owner: ownerUser, staffToken: issued.staffToken };
-			});
+			}
 
 			const org = created.organization;
 			if (!org)

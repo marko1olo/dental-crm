@@ -64,8 +64,12 @@ function sanitizeHexColor(hex: string, fallback: string): string {
 }
 
 function isProbablySvg(buf: Buffer): boolean {
-	const fullLower = buf.toString("utf8").trimStart().toLowerCase();
-	return fullLower.includes("<svg");
+	// GOV-P1-11: проверяем только заголовок файла (первые 512 байт), а не весь бинарный PNG/JPEG
+	const head = buf.subarray(0, 512).toString("utf8").trimStart().toLowerCase();
+	if (head.startsWith("<svg") || head.startsWith("<?xml")) {
+		return head.includes("<svg");
+	}
+	return false;
 }
 
 function hasValidRasterMagicBytes(buf: Buffer): boolean {
@@ -116,6 +120,7 @@ export function sanitizeIconSourceBuffer(rawBuffer: Buffer): Buffer {
 			/&#(?:x[0-9a-f]+|\d+);/i,
 			/(?:javascript|vbscript)\s*:/i,
 			/\bon[a-z]+\s*=/i,
+			/\burl\s*\(/i,
 			/(?:xlink:)?href\s*=\s*["']\s*(?:https?:|data:(?!image\/png)|file:|\/\/|\/)/i,
 		];
 		for (const pattern of forbiddenPatterns) {
@@ -165,6 +170,32 @@ function resolveSafeVariantFilePath(clinicSlug: string, variant: ClinicIconVaria
 		throw new WhiteLabelDomainError(400, "INVALID_STORAGE_PATH", "Недопустимый путь к иконке.");
 	}
 	return target;
+}
+
+export async function purgeClinicIconsForSlug(clinicSlug: string): Promise<void> {
+	const safeSlug = assertValidSlug(clinicSlug);
+	const variants: readonly ClinicIconVariant[] = [
+		"icon-180",
+		"icon-192",
+		"icon-512",
+		"icon-512-maskable",
+		"favicon-32",
+	];
+	for (const variant of variants) {
+		ICON_CACHE.delete(`${safeSlug}:${variant}`);
+	}
+	const iconDir = path.resolve(getWhitelabelStorageDir(), "icons", safeSlug);
+	try {
+		await fs.rm(iconDir, { recursive: true, force: true });
+	} catch (err: unknown) {
+		if (!(err instanceof Error && "code" in err && err.code === "ENOENT")) {
+			throw new WhiteLabelDomainError(
+				500,
+				"ICON_CLEANUP_FAILED",
+				"Не удалось очистить устаревшие иконки клиники.",
+			);
+		}
+	}
 }
 
 export async function persistSlicedIconsToCacheAndDisk(

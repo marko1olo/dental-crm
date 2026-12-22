@@ -8,13 +8,18 @@
 import { and, eq, gt, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import {
+	auditEvents,
 	communicationEvents,
 	denteWhatsappBotConfigs,
 	patients,
 } from "../../db/schema.js";
+import { safeLogError } from "../../observability/logger.js";
+import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	normalizeWhatsappRecipient,
 	readWhatsappCredentials,
@@ -24,6 +29,24 @@ import {
 	sendWhatsappMessageSchema,
 	sendWhatsappTestMessageSchema,
 } from "./types.js";
+
+const TEST_MESSAGE_RATE_WINDOW_MS = 60_000;
+const TEST_MESSAGE_RATE_MAX = 5;
+const testMessageRateBuckets = new BoundedTtlMap<string, { count: number; resetAt: number }>({
+	maxEntries: 5000,
+	ttlMs: TEST_MESSAGE_RATE_WINDOW_MS,
+	touchOnGet: false,
+});
+
+function isTestMessageRateLimited(orgId: string, now = Date.now()): boolean {
+	const existing = testMessageRateBuckets.get(orgId);
+	if (!existing || existing.resetAt <= now) {
+		testMessageRateBuckets.set(orgId, { count: 1, resetAt: now + TEST_MESSAGE_RATE_WINDOW_MS });
+		return false;
+	}
+	existing.count += 1;
+	return existing.count > TEST_MESSAGE_RATE_MAX;
+}
 
 export function buildWhatsappSendLockKey(
 	organizationId: string,
@@ -99,6 +122,24 @@ export async function registerMessageSenderRoutes(
 			}
 
 			const { patient, config } = preflight;
+			if (patient.status === "archived") {
+				reply.code(403);
+				return {
+					error: "ArchivedPatientForbidden",
+					message: "Отправка сообщений архивному пациенту запрещена.",
+				};
+			}
+			const secrecy = MessageTemplateEngine.detectMedicalSecrecyLeaks(message, {
+				scope: "service",
+				allowToothNumbers: false,
+			});
+			if (secrecy.hasCriticalLeak) {
+				reply.code(422);
+				return {
+					error: "MedicalSecrecyViolation",
+					message: "Сообщение содержит сведения, составляющие врачебную тайну.",
+				};
+			}
 
 			if (!config?.isActive) {
 				reply.code(400);
@@ -270,16 +311,37 @@ export async function registerMessageSenderRoutes(
 		path: "/api/whatsapp/test-message",
 		permission: "communications.write",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
+			requireStaffToken: true,
 		},
-		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+		handler: async ({ organizationId: orgId, principal, runReadTx, runWriteTx, request, reply }) => {
 			if (!orgId) {
 				reply.code(401);
 				return {
 					error: "AuthRequired",
 					message: "Требуется авторизация организации.",
 				};
+			}
+
+			if (isTestMessageRateLimited(orgId)) {
+				reply.header("Retry-After", "60");
+				reply.code(429);
+				return {
+					error: "TooManyRequests",
+					message: "Слишком много тестовых отправок. Повторите попытку через минуту.",
+				};
+			}
+
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.code(400);
+				return {
+					error: "ValidationError",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
+				};
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
 			const parsed = sendWhatsappTestMessageSchema.safeParse(request.body);
@@ -290,6 +352,18 @@ export async function registerMessageSenderRoutes(
 					message:
 						parsed.error.issues[0]?.message ||
 						"Укажите номер телефона и текст сообщения.",
+				};
+			}
+
+			const secrecy = MessageTemplateEngine.detectMedicalSecrecyLeaks(parsed.data.message, {
+				scope: "service",
+				allowToothNumbers: false,
+			});
+			if (secrecy.hasCriticalLeak) {
+				reply.code(422);
+				return {
+					error: "MedicalSecrecyViolation",
+					message: "Сообщение содержит сведения, составляющие врачебную тайну.",
 				};
 			}
 
@@ -334,6 +408,24 @@ export async function registerMessageSenderRoutes(
 					error: "WhatsappSendFailed",
 					message: sendResult.errorMessage,
 				};
+			}
+
+			try {
+				await runWriteTx(async (tx) => {
+					await tx.insert(auditEvents).values({
+						organizationId: orgId,
+						actorUserId: principal.userId ?? null,
+						action: "whatsapp_test_message_sent",
+						entityType: "whatsapp_config",
+						entityId: orgId,
+						reason: `Тестовое сообщение WhatsApp отправлено (id: ${sendResult.providerMessageId ?? "n/a"}, ip: ${request.ip})`,
+					});
+				});
+			} catch (auditErr: unknown) {
+				request.log.warn(
+					{ err: safeLogError(auditErr), orgId },
+					"Failed to record audit event for WhatsApp test message",
+				);
 			}
 
 			return {

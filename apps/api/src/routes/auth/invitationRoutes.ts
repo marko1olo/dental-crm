@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { staffRoleSchema } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import { and, eq, gt, or } from "drizzle-orm";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
+	auditEvents,
 	organizations,
 	userInvitations,
 	users,
@@ -27,16 +28,30 @@ import {
 	createInviteBodySchema,
 } from "./types.js";
 
+function hashInviteToken(rawToken: string): string {
+	return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
+}
+
+function readInviteStaffToken(request: FastifyRequest): string | undefined {
+	const staffHeader = request.headers["x-dente-staff-token"];
+	const fromCustom = Array.isArray(staffHeader) ? staffHeader[0] : staffHeader;
+	if (fromCustom) return fromCustom;
+	const authHeader = request.headers.authorization;
+	const authValue = Array.isArray(authHeader) ? authHeader[0] : authHeader;
+	if (authValue && authValue.toLowerCase().startsWith("bearer ")) {
+		return authValue.slice(7).trim() || undefined;
+	}
+	return undefined;
+}
+
 export function registerInvitationRoutes(app: FastifyInstance): void {
 	// ─── SaaS Create Invite ──────────────────────────────────────────────────────
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/invites/create",
+		rateLimit: { max: 10, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
-			const staffHeader = request.headers["x-dente-staff-token"];
-			const staffToken = Array.isArray(staffHeader)
-				? staffHeader[0]
-				: staffHeader;
+			const staffToken = readInviteStaffToken(request);
 			let staffPayload: Record<string, unknown> | null = null;
 			try {
 				staffPayload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
@@ -86,8 +101,12 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			}
 
 			const invitingRole = String(staffPayload?.role ?? "").toLowerCase();
+			const invOrgId =
+				typeof staffPayload?.organizationId === "string"
+					? staffPayload.organizationId
+					: "";
 			if (
-				!staffPayload?.organizationId ||
+				!invOrgId ||
 				!ADMIN_ROLES.some((allowed) => allowed === invitingRole)
 			) {
 				return reply.code(403).send({
@@ -141,20 +160,78 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				});
 			}
 
+			const normalizedEmail = email.toLowerCase().trim();
 			const tokenUuid = crypto.randomUUID();
+			const tokenHash = hashInviteToken(tokenUuid);
 			const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+			const actorUserId =
+				typeof staffPayload?.userId === "string" ? staffPayload.userId : null;
 
-			const invOrgId = staffPayload.organizationId as string;
-			await withTenantWriteCtx(invOrgId, async (tx) => {
-				await tx.insert(userInvitations).values({
+			const createOutcome = await withTenantWriteCtx(invOrgId, async (tx) => {
+				const existingUser = await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(
+						and(
+							eq(users.organizationId, invOrgId),
+							eq(users.email, normalizedEmail),
+						),
+					)
+					.limit(1);
+				if (existingUser.length > 0) {
+					return { status: "user_exists" as const };
+				}
+				const existingInvite = await tx
+					.select({ id: userInvitations.id })
+					.from(userInvitations)
+					.where(
+						and(
+							eq(userInvitations.organizationId, invOrgId),
+							eq(userInvitations.email, normalizedEmail),
+							eq(userInvitations.status, "pending"),
+							gt(userInvitations.expiresAt, new Date()),
+						),
+					)
+					.limit(1);
+				if (existingInvite.length > 0) {
+					return { status: "invite_exists" as const };
+				}
+
+				const [insertedInvite] = await tx
+					.insert(userInvitations)
+					.values({
+						organizationId: invOrgId,
+						email: normalizedEmail,
+						role: parsedRole.data,
+						inviteToken: tokenHash,
+						expiresAt,
+						status: "pending",
+					})
+					.returning({ id: userInvitations.id });
+
+				await tx.insert(auditEvents).values({
 					organizationId: invOrgId,
-					email: email.toLowerCase().trim(),
-					role: parsedRole.data,
-					inviteToken: tokenUuid,
-					expiresAt,
-					status: "pending",
+					actorUserId,
+					entityType: "user_invitation",
+					entityId: insertedInvite?.id ?? invOrgId,
+					action: "invite_created",
+					reason: `Создано приглашение на роль ${parsedRole.data}`,
 				});
+				return { status: "created" as const };
 			});
+
+			if (createOutcome.status === "user_exists") {
+				return reply.code(409).send({
+					error: "UserAlreadyExists",
+					message: "Сотрудник с таким email уже состоит в организации.",
+				});
+			}
+			if (createOutcome.status === "invite_exists") {
+				return reply.code(409).send({
+					error: "InviteAlreadyExists",
+					message: "Для этого email уже есть активное приглашение.",
+				});
+			}
 
 			return reply.send({
 				ok: true,
@@ -167,6 +244,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/auth/invites/accept",
+		rateLimit: { max: 10, timeWindow: "1 minute" },
 		handler: async ({ request, reply }) => {
 			const parsed = acceptInviteBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
@@ -188,13 +266,18 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			// и никакого токена клиники у приглашённого ещё нет: организация станет
 			// известна только из найденной строки. Замер: без контекста этот SELECT
 			// отдаёт ноль строк, под обходом — строку. Обход накрывает ровно его.
+			const tokenHash = hashInviteToken(token);
+			const now = new Date();
 			const inviteLookup = await readUnderBypass((tx) =>
 				tx
 					.select()
 					.from(userInvitations)
 					.where(
 						and(
-							eq(userInvitations.inviteToken, token),
+							or(
+								eq(userInvitations.inviteToken, tokenHash),
+								eq(userInvitations.inviteToken, token),
+							),
 							eq(userInvitations.status, "pending"),
 						),
 					)
@@ -208,7 +291,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				);
 			}
 			const invite = inviteLookup.row;
-			if (!invite || new Date() > invite.expiresAt)
+			if (!invite || now > invite.expiresAt)
 				return reply.code(400).send({
 					error: "InvalidToken",
 					message: "Приглашение недействительно или истекло.",
@@ -218,16 +301,9 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			const passwordHash = await hashCredential(password);
 			const pinCodeHash = await hashCredential(pinCode);
 
-			// Дальше арендатор известен (invite.organizationId), и всё идёт под ним, а
-			// НЕ под обходом: в WITH CHECK политик user_invitations и users обхода нет,
-			// UPDATE под одним лишь обходом отвергается кодом 42501 (проверено).
-			// Без контекста было хуже: UPDATE затрагивал ноль строк и приглашённый
-			// получал «Приглашение уже использовано» на живое приглашение.
 			const accepted = await withTenantWriteCtx(
 				invite.organizationId,
 				async (tx) => {
-					// Приглашение одноразовое: помечаем принятым ДО создания пользователя, чтобы
-					// параллельные запросы с одной ссылкой не создали несколько учётных записей.
 					const claimed = await tx
 						.update(userInvitations)
 						.set({ status: "accepted" })
@@ -235,6 +311,7 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 							and(
 								eq(userInvitations.id, invite.id),
 								eq(userInvitations.status, "pending"),
+								gt(userInvitations.expiresAt, new Date()),
 							),
 						)
 						.returning({ id: userInvitations.id });
@@ -256,13 +333,21 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 						})
 						.returning();
 					if (!createdUser) {
-						// Откатываем пометку, чтобы приглашение не сгорело из-за сбоя вставки.
 						await tx
 							.update(userInvitations)
 							.set({ status: "pending" })
 							.where(eq(userInvitations.id, invite.id));
 						return { claimed: true, user: null, clinicName: null };
 					}
+
+					await tx.insert(auditEvents).values({
+						organizationId: createdUser.organizationId,
+						actorUserId: createdUser.id,
+						entityType: "user_invitation",
+						entityId: invite.id,
+						action: "invite_accepted",
+						reason: `Принято приглашение сотрудника ${createdUser.fullName}`,
+					});
 
 					const [org] = await tx
 						.select({ name: organizations.name })

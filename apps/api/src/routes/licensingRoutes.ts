@@ -7,6 +7,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../core/routeFactories.js";
+import { auditEvents } from "../db/schema.js";
 import {
 	activateOfflineLicenseCertificate,
 	evaluateOrganizationLicense,
@@ -91,8 +92,24 @@ export async function registerLicensingRoutes(
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/licensing/subscription",
-		permission: { anyOf: ["settings.write", "system.it_admin"] },
-		authOptions: { requireStaffToken: true },
+		permission: {
+			customCheck: async (principal, _request, reply) => {
+				// GOV-P0-2: только канал Control Plane (admin_secret). Клиника не может сама себе повысить тариф.
+				if (principal.authMode !== "admin_secret") {
+					reply.code(403).send({
+						error: "SubscriptionManagedByControlPlane",
+						message:
+							"Изменение тарифа подписки доступно только через панель управления подписками или подписанный офлайн-сертификат.",
+					});
+					return false;
+				}
+				return true;
+			},
+		},
+		authOptions: {
+			allowAdminSecretBypass: true,
+			allowClinicTokenWithoutStaff: false,
+		},
 		idempotency: "required_header",
 		bodySchema: upsertSubscriptionBodySchema,
 		onHandlerError: (err, reply) => {
@@ -106,13 +123,22 @@ export async function registerLicensingRoutes(
 			return false;
 		},
 		execute: async ({ tx, organizationId, principal, body, reply }) => {
+			const actorUserId = resolveActorUserId(principal.userId);
 			const license = await upsertOrganizationSubscription(
 				tx,
 				organizationId,
-				resolveActorUserId(principal.userId),
+				actorUserId,
 				body,
 				getEvalOptions(),
 			);
+			await tx.insert(auditEvents).values({
+				organizationId,
+				actorUserId,
+				entityType: "organization_subscription",
+				entityId: organizationId,
+				action: "subscription_updated_control_plane",
+				reason: `Обновлена подписка (тариф ${body.planTier}, кресел ${body.maxChairs})`,
+			});
 			return reply.code(200).send({
 				success: true,
 				license,

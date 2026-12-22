@@ -15,6 +15,7 @@ import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { attachments, patients } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
+import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { UPLOADS_DIR } from "../fileModules/common.js";
 import {
 	ALLOWED_WHATSAPP_MEDIA_TYPES,
@@ -60,7 +61,11 @@ export function validateMediaMagicBytes(
 				buffer[3] === 0x46
 			); // "%PDF"
 		case "image/webp":
-			return buffer.length >= 12 && buffer.toString("ascii", 8, 12) === "WEBP";
+			return (
+				buffer.length >= 12 &&
+				buffer.toString("ascii", 0, 4) === "RIFF" &&
+				buffer.toString("ascii", 8, 12) === "WEBP"
+			);
 		default:
 			return false;
 	}
@@ -106,6 +111,18 @@ export async function registerMediaHandlerRoutes(
 				};
 			}
 
+			const idempotencyKey = extractIdempotencyKey(request);
+			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
+				reply.code(400);
+				return {
+					error: "ValidationError",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
+				};
+			}
+			if (idempotencyKey) {
+				reply.header("Idempotency-Key", idempotencyKey);
+			}
+
 			const parsed = whatsappMediaUploadBodySchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
@@ -120,7 +137,7 @@ export async function registerMediaHandlerRoutes(
 
 			const patient = await runReadTx(async (tx) => {
 				const [row] = await tx
-					.select({ id: patients.id })
+					.select({ id: patients.id, status: patients.status })
 					.from(patients)
 					.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 					.limit(1);
@@ -132,6 +149,13 @@ export async function registerMediaHandlerRoutes(
 				return {
 					error: "PatientNotFound",
 					message: "Пациент не найден в этой клинике.",
+				};
+			}
+			if (patient.status === "archived") {
+				reply.code(403);
+				return {
+					error: "ArchivedPatientForbidden",
+					message: "Загрузка медиафайлов для архивного пациента запрещена.",
 				};
 			}
 
@@ -158,19 +182,20 @@ export async function registerMediaHandlerRoutes(
 			await fs.mkdir(resolvedBaseDir, { recursive: true });
 
 			const uniqueSuffix = crypto.randomUUID();
-			const rawExt =
-				path.extname(fileName).replace(/[^a-zA-Z0-9.]/g, "") ||
-				(mimeType === "application/pdf"
+			// COMM-P1-10: расширение строго по подтверждённому MIME/magic-bytes (блок .html/.svg из fileName)
+			const verifiedExt =
+				mimeType === "application/pdf"
 					? ".pdf"
 					: mimeType === "image/png"
 						? ".png"
 						: mimeType === "image/webp"
 							? ".webp"
-							: ".jpg");
+							: ".jpg";
 			const safeBase = path
 				.basename(fileName, path.extname(fileName))
-				.replace(/[^a-zA-Z0-9.-]/g, "_");
-			const storageFilename = `${uniqueSuffix}-${safeBase}${rawExt}`;
+				.replace(/[^a-zA-Z0-9.-]/g, "_")
+				.slice(0, 80);
+			const storageFilename = `${uniqueSuffix}-${safeBase}${verifiedExt}`;
 			const storagePath = path.resolve(resolvedBaseDir, storageFilename);
 
 			if (!storagePath.startsWith(resolvedBaseDir + path.sep)) {

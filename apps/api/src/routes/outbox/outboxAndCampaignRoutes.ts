@@ -53,11 +53,11 @@ const outboxMutationSchema = {
 } as const;
 
 const outboxIdParamsSchema = z.object({
-	outboxId: z.string(),
+	outboxId: z.string().uuid(),
 });
 
 const campaignIdParamsSchema = z.object({
-	campaignId: z.string(),
+	campaignId: z.string().uuid(),
 });
 
 export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
@@ -326,7 +326,9 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 				return;
 			}
 
-			const preview = await previewCampaignRecord(organizationId, campaignId);
+			const preview = await previewCampaignRecord(organizationId, campaignId, {
+				allowPhi: false,
+			});
 			if (!preview) {
 				reply.code(404).send({
 					error: "CampaignNotFound",
@@ -345,14 +347,18 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 		authOptions: OUTBOX_AUTH_OPTIONS,
 		schema: outboxMutationSchema,
 		paramsSchema: campaignIdParamsSchema,
-		handler: async ({ organizationId, params, reply }) => {
+		handler: async ({ organizationId, principal, params, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "AuthRequired" });
 			}
 			const { campaignId } = params;
 			if (!campaignId) return validationError(reply, ["Не указана рассылка."]);
 
-			const result = await launchCampaignRecord(organizationId, campaignId);
+			const result = await launchCampaignRecord(
+				organizationId,
+				campaignId,
+				principal.userId ?? null,
+			);
 			if (!result.ok) return validationError(reply, [result.reason]);
 			return {
 				queued: result.queued,

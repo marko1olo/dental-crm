@@ -7,7 +7,7 @@
  *
  * Docs: https://business.max.ru (requires business account login)
  */
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
@@ -39,6 +39,7 @@ import {
 } from "../services/bots/webhookSecretAndReplay.js";
 import { resolveRecipientAddress } from "../services/communications/dispatch/channelAdapters.js";
 import { processInboundEvents } from "../services/messengerIngestion.js";
+import { MessageTemplateEngine } from "../services/communications/MessageTemplateEngine.js";
 import { wsBroker } from "../services/websocketBroker.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 
@@ -114,6 +115,40 @@ function parseJsonSafe<T>(
 	return validated.success ? validated.data : fallback;
 }
 
+function isValidTenantCiphertext(
+	raw: string,
+	organizationId: string,
+	logger: FastifyRequest["log"],
+): boolean {
+	try {
+		return Boolean(OmnichannelTokenVault.decrypt(raw, organizationId));
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId },
+			"Rejected foreign or invalid encrypted MAX apiToken",
+		);
+		return false;
+	}
+}
+
+function resolveMaxWebhookSecret(
+	orgConfig: { organizationId: string; tokenSecretRef: string | null } | null,
+	logger: FastifyRequest["log"],
+): string | null {
+	const envWebhookSecret = process.env.MAX_WEBHOOK_SECRET?.trim() || null;
+	if (envWebhookSecret) {
+		return envWebhookSecret;
+	}
+	if (!orgConfig?.tokenSecretRef) {
+		return null;
+	}
+	return resolveDecryptedWebhookSecret(
+		orgConfig.tokenSecretRef,
+		orgConfig.organizationId,
+		logger,
+	);
+}
+
 /** Точная проверка пути MAX-вебхука (без перехвата сторонних webhook-маршрутов). */
 function isWebhookPath(url: string): boolean {
 	const pathname = (url.split("?")[0] ?? "").replace(/\/+$/, "");
@@ -178,14 +213,8 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					.limit(1);
 				return row ?? null;
 			});
-			const storedSecret = orgConfig?.tokenSecretRef
-				? resolveDecryptedWebhookSecret(
-						orgConfig.tokenSecretRef,
-						orgConfig.organizationId,
-						request.log,
-					)
-				: null;
-			if (!storedSecret || !timingSafeSecretEqual(providedSecret.trim(), storedSecret)) {
+			const expectedSecret = resolveMaxWebhookSecret(orgConfig, request.log);
+			if (!expectedSecret || !timingSafeSecretEqual(providedSecret.trim(), expectedSecret)) {
 				return reply.code(401).send({
 					error: "UnauthorizedWebhook",
 					message: "Неверный секрет MAX вебхука.",
@@ -298,11 +327,20 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 
 				if (input.botId !== undefined) updateValues.botId = input.botId;
 				if (input.apiToken) {
-					const encToken = OmnichannelTokenVault.isEncrypted(input.apiToken)
-						? input.apiToken
-						: OmnichannelTokenVault.encrypt(input.apiToken, organizationId);
-					updateValues.maxBotToken = encToken;
-					updateValues.tokenSecretRef = encToken;
+					if (OmnichannelTokenVault.isEncrypted(input.apiToken)) {
+						if (!isValidTenantCiphertext(input.apiToken, organizationId, request.log)) {
+							return reply.code(400).send({
+								error: "InvalidEncryptedSecret",
+								message: "Переданный шифротекст apiToken не принадлежит текущей организации.",
+							});
+						}
+						updateValues.maxBotToken = input.apiToken;
+						updateValues.tokenSecretRef = input.apiToken;
+					} else {
+						const encToken = OmnichannelTokenVault.encrypt(input.apiToken, organizationId);
+						updateValues.maxBotToken = encToken;
+						updateValues.tokenSecretRef = encToken;
+					}
 				}
 				if (input.webhookUrl !== undefined) updateValues.webhookUrl = input.webhookUrl;
 				if (input.enabledFeatures !== undefined) {
@@ -321,11 +359,20 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					.set(updateValues)
 					.where(eq(denteMaxBotConfigs.organizationId, organizationId));
 			} else {
-				const encToken = input.apiToken
-					? OmnichannelTokenVault.isEncrypted(input.apiToken)
-						? input.apiToken
-						: OmnichannelTokenVault.encrypt(input.apiToken, organizationId)
-					: null;
+				let encToken: string | null = null;
+				if (input.apiToken) {
+					if (OmnichannelTokenVault.isEncrypted(input.apiToken)) {
+						if (!isValidTenantCiphertext(input.apiToken, organizationId, request.log)) {
+							return reply.code(400).send({
+								error: "InvalidEncryptedSecret",
+								message: "Переданный шифротекст apiToken не принадлежит текущей организации.",
+							});
+						}
+						encToken = input.apiToken;
+					} else {
+						encToken = OmnichannelTokenVault.encrypt(input.apiToken, organizationId);
+					}
+				}
 
 				await tx.insert(denteMaxBotConfigs).values({
 					organizationId,
@@ -479,6 +526,13 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			const rawEvents: unknown[] = Array.isArray(request.body)
 				? request.body
 				: [request.body];
+			if (rawEvents.length > 50) {
+				return reply.code(413).send({
+					ok: false,
+					error: "PayloadTooLarge",
+					message: "Превышен лимит событий в одном пакете вебхука MAX (максимум 50).",
+				});
+			}
 
 			const persistedOrgIds = new Set<string>();
 			let failedCount = 0;
@@ -560,9 +614,23 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			}
 
 			const { patientId, message } = parsed.data;
+			const secrecy = MessageTemplateEngine.detectMedicalSecrecyLeaks(message, {
+				scope: "service",
+				allowToothNumbers: false,
+			});
+			if (secrecy.hasCriticalLeak) {
+				return reply.code(422).send({
+					error: "MedicalSecrecyViolation",
+					message: "Сообщение содержит сведения, составляющие врачебную тайну.",
+				});
+			}
 
-			const preflight = await runReadTx(async (tx) => {
+			// COMM-P1-11: сериализуем параллельные запросы с одинаковым idempotencyKey через advisory lock
+			const reserveMax = await withTenantWriteCtx(orgId, async (tx) => {
 				if (idempotencyKey) {
+					await tx.execute(
+						sql`SELECT pg_advisory_xact_lock(hashtext(${`max:send:${orgId}:${idempotencyKey}`}))`,
+					);
 					const [existingEvent] = await tx
 						.select()
 						.from(communicationEvents)
@@ -578,40 +646,74 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					}
 				}
 				const [patient] = await tx
-					.select()
+					.select({ id: patients.id, status: patients.status })
 					.from(patients)
 					.where(
 						and(eq(patients.id, patientId), eq(patients.organizationId, orgId)),
 					)
 					.limit(1);
 				if (!patient) return { kind: "no_patient" as const };
+				if (patient.status === "archived") return { kind: "archived" as const };
 
 				const [config] = await tx
 					.select()
 					.from(denteMaxBotConfigs)
 					.where(eq(denteMaxBotConfigs.organizationId, orgId))
 					.limit(1);
-				return { kind: "ok" as const, config: config ?? null };
+
+				const [reserved] = await tx
+					.insert(communicationEvents)
+					.values({
+						organizationId: orgId,
+						patientId,
+						channel: "max",
+						direction: "outbound",
+						status: "queued",
+						message,
+						idempotencyKey,
+					})
+					.returning();
+				return { kind: "ok" as const, config: config ?? null, reserved: reserved ?? null };
 			});
 
-			if (preflight.kind === "replay") {
+			if (reserveMax.kind === "replay") {
 				reply.header("idempotency-replayed", "true");
 				return reply.send({
-					ok: preflight.event.status === "sent",
+					ok: reserveMax.event.status === "sent",
 					replayed: true,
-					event: preflight.event,
+					event: reserveMax.event,
 				});
 			}
 
-			if (preflight.kind === "no_patient") {
+			if (reserveMax.kind === "no_patient") {
 				return reply.code(404).send({
 					error: "PatientNotFound",
 					message: "Пациент не найден.",
 				});
 			}
+			if (reserveMax.kind === "archived") {
+				return reply.code(403).send({
+					error: "ArchivedPatientForbidden",
+					message: "Отправка сообщений архивному пациенту запрещена.",
+				});
+			}
 
-			const config = preflight.config;
+			const config = reserveMax.config;
 			if (!config?.isActive) {
+				const failedReservedId = reserveMax.reserved?.id;
+				if (failedReservedId) {
+					await withTenantWriteCtx(orgId, async (tx) => {
+						await tx
+							.update(communicationEvents)
+							.set({ status: "failed" })
+							.where(
+								and(
+									eq(communicationEvents.id, failedReservedId),
+									eq(communicationEvents.organizationId, orgId),
+								),
+							);
+					});
+				}
 				return reply.code(400).send({
 					error: "MaxInactive",
 					message: "Интеграция VK Max неактивна или не настроена.",
@@ -654,29 +756,41 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			});
 
 			const event = await withTenantWriteCtx(orgId, async (tx) => {
-				const [inserted] = await tx
-					.insert(communicationEvents)
-					.values({
-						organizationId: orgId,
-						patientId,
-						channel: "max",
-						direction: "outbound",
-						status: sendResult.ok ? "sent" : "failed",
-						message,
-						idempotencyKey,
-					})
-					.returning();
+				const reservedId = reserveMax.reserved?.id;
+				const [updated] = reservedId
+					? await tx
+							.update(communicationEvents)
+							.set({ status: sendResult.ok ? "sent" : "failed" })
+							.where(
+								and(
+									eq(communicationEvents.id, reservedId),
+									eq(communicationEvents.organizationId, orgId),
+								),
+							)
+							.returning()
+					: await tx
+							.insert(communicationEvents)
+							.values({
+								organizationId: orgId,
+								patientId,
+								channel: "max",
+								direction: "outbound",
+								status: sendResult.ok ? "sent" : "failed",
+								message,
+								idempotencyKey,
+							})
+							.returning();
 
-				if (sendResult.ok && inserted) {
+				if (sendResult.ok && updated) {
 					onTenantTxCommit(() => {
 						wsBroker.broadcastToOrganization(orgId, {
 							type: "INBOX_NEW_MESSAGE",
-							payload: { patientId, event: inserted },
+							payload: { patientId, event: updated },
 						});
 					});
 				}
 
-				return inserted;
+				return updated;
 			});
 
 			if (!sendResult.ok) {

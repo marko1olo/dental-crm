@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import { appointmentActionCodes } from "../../db/communicationsSchema.js";
 import {
 	type TenantDb,
@@ -226,40 +226,47 @@ export async function markActionCodeUsed(
 	now = new Date(),
 	organizationId?: string,
 	tx?: TenantDb,
-): Promise<void> {
-	const run = async (tenantTx: TenantDb) => {
+): Promise<boolean> {
+	const run = async (tenantTx: TenantDb): Promise<boolean> => {
 		const condition = organizationId
 			? and(
 					eq(appointmentActionCodes.organizationId, organizationId),
 					eq(appointmentActionCodes.code, code),
+					isNull(appointmentActionCodes.usedAt),
 				)
-			: eq(appointmentActionCodes.code, code);
-		await tenantTx
+			: and(
+					eq(appointmentActionCodes.code, code),
+					isNull(appointmentActionCodes.usedAt),
+				);
+		const [consumed] = await tenantTx
 			.update(appointmentActionCodes)
 			.set({ usedAt: now })
-			.where(condition);
+			.where(condition)
+			.returning({ code: appointmentActionCodes.code });
+		return Boolean(consumed);
 	};
 
 	if (tx) {
-		await run(tx);
-		return;
+		return run(tx);
 	}
 	if (organizationId) {
-		await withTenantWriteCtx(organizationId, run);
-		return;
+		return withTenantWriteCtx(organizationId, run);
 	}
 	const resolved = await resolveActionCode(code, now);
-	if (!resolved) return;
-	await withTenantWriteCtx(resolved.organizationId, async (tenantTx) => {
-		await tenantTx
+	if (!resolved) return false;
+	return withTenantWriteCtx(resolved.organizationId, async (tenantTx) => {
+		const [consumed] = await tenantTx
 			.update(appointmentActionCodes)
 			.set({ usedAt: now })
 			.where(
 				and(
 					eq(appointmentActionCodes.organizationId, resolved.organizationId),
 					eq(appointmentActionCodes.code, code),
+					isNull(appointmentActionCodes.usedAt),
 				),
-			);
+			)
+			.returning({ code: appointmentActionCodes.code });
+		return Boolean(consumed);
 	});
 }
 
