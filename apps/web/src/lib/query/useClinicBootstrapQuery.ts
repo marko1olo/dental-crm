@@ -4,6 +4,7 @@ import { apiAuthFetch } from "../apiAuthFetch";
 import { resolveClinicMode } from "../clinicCapabilities";
 import { denteClinicalReadHeaders, isDemoRuntimeContext } from "../denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken, safeLocalStorageSetItem } from "../safeLocalStorage";
+import { resetLocalOnboardingMirrorOnServerCompletion } from "../../utils/AuthOnboardingHelpers";
 import { useWorkspaceProfileStore } from "../../hooks/useWorkspaceProfile";
 import { useSettingsStore } from "../../store/settingsStore";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "./clinicQueryKeys";
@@ -46,6 +47,16 @@ export function hydrateStoresFromBootstrap(data: BootstrapResponse): void {
 		useWorkspaceProfileStore.getState().applyPartialFlags({
 			onboardingCompleted: data.onboarding.completed,
 		});
+		if (data.onboarding.completed) {
+			// F33/ON-4: сервер — единственный источник «завершён». Локальные
+			// ключи (org-scoped dismissal + UiPreferences) — кэш-зеркало, которое
+			// сбрасывается, чтобы завершение с другого устройства применилось и здесь.
+			resetLocalOnboardingMirrorOnServerCompletion(data.organization?.id ?? null);
+			const settings = useSettingsStore.getState();
+			settings.setOnboardingDismissed(true);
+			settings.setOnboardingDismissedAt(new Date().toISOString());
+			settings.setOnboardingDraftMode(false);
+		}
 	}
 }
 

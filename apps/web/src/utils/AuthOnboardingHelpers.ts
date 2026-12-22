@@ -153,6 +153,8 @@ import {
 } from "../workspaceStaticOptions";
 import {
 	defaultUiPreferences,
+	loadUiPreferences,
+	saveUiPreferences,
 	type UiPreferences,
 	type UiPreferencesInput,
 	uiPreferencesStorageKey,
@@ -325,6 +327,45 @@ export function saveOnboardingDismissed(
 		logger.warn("[AuthOnboardingHelpers] Failed to save onboarding dismissal state:", err);
 	}
 	return state;
+}
+
+/**
+ * F33/ON-4: сервер — единственный источник «онбординг завершён»
+ * (org.workspaceFeatureFlags.onboardingCompleted, раздаётся через bootstrap).
+ * Локальные ключи — только кэш-зеркало: когда сервер сообщает completed,
+ * обе локальные копии (org-scoped dismissal + UiPreferences) сбрасываются,
+ * чтобы завершение на одном устройстве не «висело» незавершённым на другом.
+ */
+export function resetLocalOnboardingMirrorOnServerCompletion(
+	organizationId: string | null | undefined = null,
+): void {
+	const nowIso = new Date().toISOString();
+	try {
+		const mirror = JSON.stringify({
+			version: 1 as const,
+			dismissed: true,
+			savedAt: nowIso,
+			draftMode: false,
+		});
+		// Org-scoped canonical read path…
+		safeLocalStorageSetItem(onboardingLocalKey(organizationId), mirror);
+		// …и legacy unscoped fallback (loadOnboardingDismissalState читает его,
+		// если scoped-значение отсутствует — ON-3), чтобы серверный факт покрывал оба.
+		safeLocalStorageSetItem(onboardingStorageKey, mirror);
+	} catch (err: unknown) {
+		logger.warn("[AuthOnboardingHelpers] Failed to reset onboarding dismissal mirror:", err);
+	}
+	try {
+		const prefs = loadUiPreferences();
+		saveUiPreferences({
+			...prefs,
+			onboardingDismissed: true,
+			onboardingDismissedAt: nowIso,
+			onboardingDraftMode: false,
+		});
+	} catch (err: unknown) {
+		logger.warn("[AuthOnboardingHelpers] Failed to reset onboarding UI preference mirror:", err);
+	}
 }
 
 export type AdminSecretSessionDomain =
