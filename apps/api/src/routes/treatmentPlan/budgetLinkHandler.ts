@@ -6,13 +6,20 @@ import { PortalBudgetService } from "../../services/portalBudgetService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { isValidUuid } from "@dental/shared";
 
+function readStringRouteParam(params: unknown, key: string): string {
+	if (typeof params !== "object" || params === null) return "";
+	const raw = Reflect.get(params, key);
+	return typeof raw === "string" ? raw : "";
+}
+
 export async function handleCreateBudgetLink(
-	request: FastifyRequest<{ Params: { id: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	planIdParam?: string,
 ) {
-	const planId = request.params.id?.trim();
+	const planId = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!planId || !isValidUuid(planId)) {
 		return reply.code(400).send({
 			error: "ValidationError",

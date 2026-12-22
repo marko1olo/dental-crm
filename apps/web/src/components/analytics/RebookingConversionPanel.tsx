@@ -17,31 +17,37 @@ import {
 	Calendar,
 	CheckCircle2,
 	Clock,
+	Plus,
 	Printer,
 	RefreshCw,
 	Repeat,
 	ShieldCheck,
 	UserCheck,
 } from "lucide-react";
-import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
-import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
+import {
+	fetchRebookingConversionApi,
+	recordRebookingConversionApi,
+} from "../../services/analyticsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useAppStore } from "../../store/appStore";
+import { showToast } from "../GlobalToast";
 import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
 	DenteCheckbox,
 	DenteEmptyState,
+	DenteInput,
 	DenteSegmented,
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../ui";
+import { todayIso } from "./periodMapping";
 import {
 	CLINICAL_TARGET_PERCENT,
 	DEMO_REBOOKING_FALLBACK,
 	normalizeStaffItem,
-	rebookingApiPayloadSchema,
 	type NormalizedRebookingStaffStats,
 	type RebookingAuditEvent,
 	type RebookingStaffStats,
@@ -87,6 +93,9 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 	useEffect(() => {
 		setActivePeriod(period);
 	}, [period]);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [isSoloDoctor, setIsSoloDoctor] = useState<boolean>(false);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
@@ -94,6 +103,11 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 	const [staffList, setStaffList] = useState<NormalizedRebookingStaffStats[]>([]);
 	const [recentEvents, setRecentEvents] = useState<RebookingAuditEvent[]>([]);
 	const [selectedRoleFilter, setSelectedRoleFilter] = useState<"all" | "doctor">("all");
+	const [showRecordForm, setShowRecordForm] = useState<boolean>(false);
+	const [savingRecord, setSavingRecord] = useState<boolean>(false);
+	const [draftPatientName, setDraftPatientName] = useState<string>("");
+	const [draftRebookedBy, setDraftRebookedBy] = useState<string>("");
+	const [draftDeltaMinutes, setDraftDeltaMinutes] = useState<string>("5");
 
 	const handlePeriodSelect = useCallback(
 		(nextPeriod: string) => {
@@ -113,34 +127,15 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 		setLoading(true);
 		setLoadError(null);
 		try {
-			const queryParams = new URLSearchParams({
+			const parsedData = await fetchRebookingConversionApi({
 				range: activePeriod,
-				...(isSoloDoctor ? { isSoloDoctor: "true" } : {}),
+				isSoloDoctor,
 			});
-
-			const res = await fetch(`/api/analytics/rebooking-conversion?${queryParams.toString()}`, {
-				headers: denteClinicalReadHeaders(),
-			});
-
-			if (res.ok) {
-				const parsedData = await parseJsonEnvelope(
-					res,
-					rebookingApiPayloadSchema,
-					"Не удалось разобрать аналитику повторной записи",
-				);
-				setSummary(parsedData.summary ?? null);
-				setStaffList(
-					(parsedData.byStaff ?? []).map((item, idx) => normalizeStaffItem(item, idx)),
-				);
-				setRecentEvents(parsedData.events ?? []);
-			} else if (isDemoShowcaseMode()) {
-				applyFallbackData();
-			} else {
-				setSummary(null);
-				setStaffList([]);
-				setRecentEvents([]);
-				setLoadError(`Ошибка загрузки аналитики (${res.status})`);
-			}
+			setSummary(parsedData.summary ?? null);
+			setStaffList(
+				(parsedData.byStaff ?? []).map((item, idx) => normalizeStaffItem(item, idx)),
+			);
+			setRecentEvents(parsedData.events ?? []);
 		} catch (err) {
 			clientLogger.warn("Сбой загрузки аналитики повторной записи", {
 				module: "RebookingConversionPanel",
@@ -152,12 +147,65 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				setSummary(null);
 				setStaffList([]);
 				setRecentEvents([]);
-				setLoadError("Не удалось загрузить данные повторной записи");
+				setLoadError(
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить данные повторной записи",
+				);
 			}
 		} finally {
 			setLoading(false);
 		}
 	}, [activePeriod, applyFallbackData, isSoloDoctor]);
+
+	const handleRecordRebooking = useCallback(async () => {
+		const patientName = draftPatientName.trim();
+		const rebookedBy = draftRebookedBy.trim();
+		if (!patientName || !rebookedBy) {
+			showToast("Укажите имя пациента и сотрудника, оформившего запись", "warning");
+			return;
+		}
+		const parsedDelta = Number.parseInt(draftDeltaMinutes, 10);
+		const timeDeltaMinutes =
+			Number.isFinite(parsedDelta) && parsedDelta >= 0 ? parsedDelta : 0;
+
+		setSavingRecord(true);
+		try {
+			await recordRebookingConversionApi({
+				patientName,
+				rebookedBy,
+				timeDeltaMinutes,
+				appointmentDate: todayIso(clinicTimezone),
+				isSoloDoctor,
+			});
+			showToast("Повторная запись добавлена в журнал конверсии", "success");
+			setDraftPatientName("");
+			setDraftRebookedBy("");
+			setDraftDeltaMinutes("5");
+			setShowRecordForm(false);
+			await fetchConversionData();
+		} catch (err: unknown) {
+			clientLogger.warn("Не удалось зафиксировать повторную запись", {
+				module: "RebookingConversionPanel",
+				error: err instanceof Error ? err.message : String(err),
+			});
+			showToast(
+				err instanceof Error && err.message
+					? err.message
+					: "Не удалось сохранить повторную запись. Повторите попытку.",
+				"error",
+			);
+		} finally {
+			setSavingRecord(false);
+		}
+	}, [
+		clinicTimezone,
+		draftDeltaMinutes,
+		draftPatientName,
+		draftRebookedBy,
+		fetchConversionData,
+		isSoloDoctor,
+	]);
 
 	useEffect(() => {
 		void fetchConversionData();
@@ -509,19 +557,68 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 			</DenteCard>
 
 			<DenteCard padding="none" className="overflow-hidden">
-				<div className="p-4 border-b border-[var(--line)] flex items-center justify-between">
+				<div className="p-4 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
 					<div>
 						<h3 className="text-sm font-semibold text-[var(--ink)]">
-							Аудиторский журнал повторных записей
+							Журнал повторных записей
 						</h3>
 						<p className="text-xs text-[var(--ink-muted)]">
-							Автоматическое обоснование атрибуции с точностью до минуты (Δt)
+							Обоснование атрибуции по времени между завершением визита и новой записью
 						</p>
 					</div>
-					<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">
-						{recentEvents.length} событий
-					</span>
+					<div className="flex items-center gap-2">
+						<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">
+							{recentEvents.length} событий
+						</span>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							clinicalAutonomy
+							leftIcon={<Plus className="w-4 h-4" />}
+							onClick={() => setShowRecordForm((prev) => !prev)}
+							data-testid="rebooking-toggle-record-form-btn"
+						>
+							{showRecordForm ? "Скрыть форму" : "Зафиксировать запись"}
+						</DenteButton>
+					</div>
 				</div>
+
+				{showRecordForm && (
+					<div className="p-4 border-b border-[var(--line)] bg-[var(--paper-soft)]/50 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+						<DenteInput
+							label="Пациент"
+							placeholder="Иванова Мария"
+							value={draftPatientName}
+							onChange={(e) => setDraftPatientName(e.target.value)}
+						/>
+						<DenteInput
+							label="Кто записал"
+							placeholder="Врач или администратор"
+							value={draftRebookedBy}
+							onChange={(e) => setDraftRebookedBy(e.target.value)}
+						/>
+						<DenteInput
+							label="Минут после визита"
+							type="number"
+							min={0}
+							max={1440}
+							value={draftDeltaMinutes}
+							onChange={(e) => setDraftDeltaMinutes(e.target.value)}
+						/>
+						<div className="flex items-center gap-2">
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								clinicalAutonomy
+								loading={savingRecord}
+								onClick={() => void handleRecordRebooking()}
+								data-testid="rebooking-save-record-btn"
+							>
+								Сохранить запись
+							</DenteButton>
+						</div>
+					</div>
+				)}
 
 				<div className="divide-y divide-[var(--line)] max-h-80 overflow-y-auto">
 					{recentEvents.length === 0 ? (

@@ -6,15 +6,23 @@ import { treatmentPlanStages, treatmentPlans } from "../../../../db/schema.js";
 import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
 import { updateTreatmentPlanStageSchema } from "./schemas.js";
 
+function readStringRouteParam(params: unknown, key: string): string {
+	if (typeof params !== "object" || params === null) return "";
+	const raw = Reflect.get(params, key);
+	return typeof raw === "string" ? raw : "";
+}
+
 /**
  * stageOperationsHandler.ts — Управление этапами плана лечения и автоархивация.
  * Мандат 8b/8zi: компактный модуль управления этапами (stageOperations).
  */
 export async function handleUpdateTreatmentPlanStage(
-	request: FastifyRequest<{ Params: { id: string; stageId: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	planIdParam?: string,
+	stageIdParam?: string,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -27,7 +35,8 @@ export async function handleUpdateTreatmentPlanStage(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const { id: planId, stageId } = request.params;
+	const planId = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
+	const stageId = (stageIdParam ?? readStringRouteParam(request.params, "stageId")).trim();
 	if (!isValidUuid(planId)) {
 		return reply.code(400).send({
 			error: "ValidationError",

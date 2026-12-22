@@ -30,11 +30,18 @@ import { calculateTreatmentPlanItemSummary } from "./treatmentPlanTotalsCalculat
  * - Полное обогащение данными врачей и статусами из книги лечения.
  */
 
+function readStringRouteParam(params: unknown, key: string): string {
+	if (typeof params !== "object" || params === null) return "";
+	const raw = Reflect.get(params, key);
+	return typeof raw === "string" ? raw : "";
+}
+
 export async function handleGetTreatmentPlanById(
-	request: FastifyRequest<{ Params: { id: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	preResolvedOrgId?: string,
 	tx?: TenantDb,
+	planIdParam?: string,
 ) {
 	const organizationId =
 		preResolvedOrgId ??
@@ -67,7 +74,7 @@ export async function handleGetTreatmentPlanById(
 		}
 	}
 
-	const { id } = request.params;
+	const id = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!UUID_SHAPE.test(id)) {
 		return reply.code(400).send({ error: "InvalidTreatmentPlanId" });
 	}
@@ -253,10 +260,11 @@ export async function handleGetTreatmentPlanById(
 }
 
 export async function handleListPatientTreatmentPlans(
-	request: FastifyRequest<{ Params: { patientId: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	preResolvedOrgId?: string,
 	tx?: TenantDb,
+	patientIdParam?: string,
 ) {
 	const organizationId =
 		preResolvedOrgId ??
@@ -289,7 +297,7 @@ export async function handleListPatientTreatmentPlans(
 		}
 	}
 
-	const { patientId } = request.params;
+	const patientId = (patientIdParam ?? readStringRouteParam(request.params, "patientId")).trim();
 	if (!UUID_SHAPE.test(patientId)) {
 		return reply.code(400).send({ error: "InvalidPatientId" });
 	}

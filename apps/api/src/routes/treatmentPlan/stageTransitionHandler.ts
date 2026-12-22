@@ -25,13 +25,20 @@ export const stageTransitionSchema = z.object({
 	reason: z.string().max(255).optional(),
 }).strict();
 
+function readStringRouteParam(params: unknown, key: string): string {
+	if (typeof params !== "object" || params === null) return "";
+	const raw = Reflect.get(params, key);
+	return typeof raw === "string" ? raw : "";
+}
+
 export async function handleStageTransition(
-	request: FastifyRequest<{ Params: { id: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	planIdParam?: string,
 ) {
-	const { id } = request.params;
+	const id = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",

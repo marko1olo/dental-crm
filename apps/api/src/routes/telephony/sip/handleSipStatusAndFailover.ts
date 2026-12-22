@@ -2,12 +2,18 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { TelephonyGatewayService } from "../../../services/telephony/telephonyGatewayService.js";
 import { telephonySipFailoverBodySchema } from "../types.js";
 
+function extractOrganizationIdParam(params: unknown): string | undefined {
+	if (typeof params !== "object" || params === null) return undefined;
+	const raw = Reflect.get(params, "organizationId");
+	return typeof raw === "string" ? raw : undefined;
+}
+
 export async function handleSipStatus(
-	request: FastifyRequest<{ Params: { organizationId?: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	orgId: string,
 ) {
-	const rawOrgId = request.params?.organizationId;
+	const rawOrgId = extractOrganizationIdParam(request.params);
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.code(403).send({
 			error: "Forbidden",
@@ -20,14 +26,11 @@ export async function handleSipStatus(
 }
 
 export async function handleSipFailover(
-	request: FastifyRequest<{
-		Params: { organizationId?: string };
-		Body: { forceCloudFallback?: boolean };
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	orgId: string,
 ) {
-	const rawOrgId = request.params?.organizationId;
+	const rawOrgId = extractOrganizationIdParam(request.params);
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.code(403).send({
 			error: "Forbidden",

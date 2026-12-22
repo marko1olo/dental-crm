@@ -1,22 +1,22 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/rls.js";
-import {
-	type AsteriskAmiEventPayload,
-	TelephonyGatewayService,
-} from "../../../services/telephony/telephonyGatewayService.js";
+import { TelephonyGatewayService } from "../../../services/telephony/telephonyGatewayService.js";
 import { UUID_REGEX } from "../../../services/telephony/telephonySecurity.js";
 import { asteriskAmiEventBodySchema } from "../types.js";
 
+function extractOrganizationIdParam(params: unknown): string | undefined {
+	if (typeof params !== "object" || params === null) return undefined;
+	const raw = Reflect.get(params, "organizationId");
+	return typeof raw === "string" ? raw : undefined;
+}
+
 export async function handleAsteriskAmiEvent(
-	request: FastifyRequest<{
-		Params: { organizationId?: string };
-		Body: AsteriskAmiEventPayload;
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	orgId: string,
 	tx?: TenantDb,
 ) {
-	const rawOrgId = request.params.organizationId;
+	const rawOrgId = extractOrganizationIdParam(request.params);
 	if (rawOrgId && !UUID_REGEX.test(rawOrgId)) {
 		return reply.status(400).send({
 			error: "InvalidOrganizationId",

@@ -11,15 +11,22 @@ import { extractIdempotencyKey } from "../../../../utils/httpIdempotency.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { updateTreatmentPlanSchema } from "./schemas.js";
 
+function readStringRouteParam(params: unknown, key: string): string {
+	if (typeof params !== "object" || params === null) return "";
+	const raw = Reflect.get(params, key);
+	return typeof raw === "string" ? raw : "";
+}
+
 /**
  * updateTreatmentPlanHandler.ts — Редактирование реквизитов и режима скидок плана лечения.
  * Мандат 8b/8zi: компактный изолированный хэндлер мутаций с синхронным пересчетом копеечных итогов.
  */
 export async function handleUpdateTreatmentPlan(
-	request: FastifyRequest<{ Params: { id: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	planIdParam?: string,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -32,7 +39,7 @@ export async function handleUpdateTreatmentPlan(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const { id } = request.params;
+	const id = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",

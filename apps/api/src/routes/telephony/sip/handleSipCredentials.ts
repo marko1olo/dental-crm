@@ -2,17 +2,20 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { TelephonyGatewayService } from "../../../services/telephony/telephonyGatewayService.js";
 import { telephonySipCredentialsBodySchema } from "../types.js";
 
+function extractOrganizationIdParam(params: unknown): string | undefined {
+	if (typeof params !== "object" || params === null) return undefined;
+	const raw = Reflect.get(params, "organizationId");
+	return typeof raw === "string" ? raw : undefined;
+}
+
 export async function handleSipCredentials(
-	request: FastifyRequest<{
-		Params: { organizationId?: string };
-		Body: { extension?: string; staffFullName?: string };
-	}>,
+	request: FastifyRequest,
 	reply: FastifyReply,
-	ctx: { organizationId: string; userId?: string | null },
+	ctx: { organizationId: string; userId?: string | null | undefined },
 ) {
 	const orgId = ctx.organizationId;
 
-	const rawOrgId = request.params?.organizationId;
+	const rawOrgId = extractOrganizationIdParam(request.params);
 	if (rawOrgId && rawOrgId !== orgId) {
 		return reply.code(403).send({
 			error: "Forbidden",

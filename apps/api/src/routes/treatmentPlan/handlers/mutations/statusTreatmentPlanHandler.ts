@@ -25,15 +25,22 @@ const approveTreatmentPlanBodySchema = z.object({
 	alternativeTier: z.string().trim().optional(),
 }).strict();
 
+function readStringRouteParam(params: unknown, key: string): string {
+	if (typeof params !== "object" || params === null) return "";
+	const raw = Reflect.get(params, key);
+	return typeof raw === "string" ? raw : "";
+}
+
 /**
  * statusTreatmentPlanHandler.ts — Утверждение, смена статуса и жизненный цикл плана лечения.
  * Мандат 8b/8zi: строгое транзакционное управление статусами с обновлением книги лечения.
  */
 export async function handleApproveTreatmentPlan(
-	request: FastifyRequest<{ Params: { id: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	planIdParam?: string,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -46,7 +53,7 @@ export async function handleApproveTreatmentPlan(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const { id } = request.params;
+	const id = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",
@@ -193,10 +200,11 @@ export async function handleApproveTreatmentPlan(
 }
 
 export async function handleUpdateTreatmentPlanStatus(
-	request: FastifyRequest<{ Params: { id: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	organizationId: string,
 	tx?: TenantDb,
+	planIdParam?: string,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -209,7 +217,7 @@ export async function handleUpdateTreatmentPlanStatus(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	const { id } = request.params;
+	const id = (planIdParam ?? readStringRouteParam(request.params, "id")).trim();
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({
 			error: "ValidationError",

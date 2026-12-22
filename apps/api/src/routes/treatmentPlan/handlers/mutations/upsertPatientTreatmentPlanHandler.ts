@@ -30,14 +30,21 @@ interface CustomErrorWithStatus extends Error {
 	statusCode?: number;
 }
 
+function readStringRouteParam(params: unknown, key: string): string {
+	if (typeof params !== "object" || params === null) return "";
+	const raw = Reflect.get(params, key);
+	return typeof raw === "string" ? raw : "";
+}
+
 /**
  * upsertPatientTreatmentPlanHandler.ts — Создание, обновление сметы и проведение плана лечения.
  */
 export async function handleUpsertPatientTreatmentPlan(
-	request: FastifyRequest<{ Params: { patientId: string } }>,
+	request: FastifyRequest,
 	reply: FastifyReply,
 	preResolvedOrgId?: string,
 	tx?: TenantDb,
+	patientIdParam?: string,
 ) {
 	const idempotencyKey = extractIdempotencyKey(request);
 	if (idempotencyKey) {
@@ -75,7 +82,7 @@ export async function handleUpsertPatientTreatmentPlan(
 		});
 	}
 
-	const { patientId } = request.params;
+	const patientId = (patientIdParam ?? readStringRouteParam(request.params, "patientId")).trim();
 	if (!UUID_SHAPE.test(patientId)) {
 		return reply.code(400).send({ error: "InvalidPatientId" });
 	}

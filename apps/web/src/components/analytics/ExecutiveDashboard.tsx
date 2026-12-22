@@ -14,6 +14,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
 	Armchair,
+	BarChart3,
 	Building2,
 	Calculator,
 	CreditCard,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import { canViewAllDoctorPayrolls, canViewFinancialReports } from "@dental/shared";
 import { z } from "zod";
+import { AnalyticsInsightsPanel } from "./AnalyticsInsightsPanel";
 import { ChairOccupancyReport } from "./ChairOccupancyReport";
 import { DoctorPayrollReport } from "./DoctorPayrollReport";
 import { ExecutiveFinancialSummary } from "./ExecutiveFinancialSummary";
@@ -76,6 +78,7 @@ export type ExecutiveActiveTab =
 	| "chairs"
 	| "rebooking"
 	| "receivables"
+	| "insights"
 	| "network_hq";
 
 export function resolveExecutiveDashboardVisibility(params: {
@@ -260,6 +263,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 				(savedTab === "network_hq" && showNetworkHqTab) ||
 				(savedTab === "financial" && showFinancialTab) ||
 				(savedTab === "receivables" && showFinancialTab) ||
+				savedTab === "insights" ||
 				savedTab === "rebooking"
 			) {
 				return savedTab;
@@ -488,6 +492,13 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					},
 				]
 			: []),
+		{
+			value: "insights",
+			label: "Сводка",
+			shortLabel: "Сводка",
+			icon: <BarChart3 className="w-4 h-4" />,
+			testId: "executive-tab-insights",
+		},
 		...(showNetworkHqTab
 			? [
 					{
@@ -750,6 +761,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 
 				{activeTab === "receivables" && showFinancialTab && (
 					<ExecutiveReceivablesPanel period={currentPeriod} />
+				)}
+
+				{activeTab === "insights" && (
+					<AnalyticsInsightsPanel
+						period={currentPeriod}
+						showFinancialTab={showFinancialTab}
+						isSoloDoctor={isSoloDoctor}
+						clinicTimezone={clinicTimezone}
+					/>
 				)}
 
 				{activeTab === "network_hq" && showNetworkHqTab && (
