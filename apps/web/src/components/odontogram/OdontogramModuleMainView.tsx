@@ -1,4 +1,5 @@
 import type React from "react";
+import { useCallback } from "react";
 import { OdontogramViewContainer } from "./OdontogramViewContainer";
 import type { useOdontogramModuleModalsState } from "./useOdontogramModuleModalsState";
 import type { useOdontogramModuleSyncFacade } from "./useOdontogramModuleSyncFacade";
@@ -24,11 +25,58 @@ export const OdontogramModuleMainView: React.FC<
 	handleToothClick,
 	odontogramUseSurfaces,
 }) => {
-	if (!syncFacade?.sync) {
+	const sync = syncFacade?.sync;
+	const {
+		setIsVoiceOpen,
+		setIsPediatricModalOpen,
+		setIsPerioOpen,
+		setIsEstimatorOpen,
+		setMenuConfig,
+		setFastCheckoutMethod,
+		setIsFastCheckoutOpen,
+	} = modals;
+	const setIsMultiSelectMode = sync?.setIsMultiSelectMode;
+	const setSelectedTeeth = sync?.setSelectedTeeth;
+
+	const handleOpenVoiceDictation = useCallback(
+		() => setIsVoiceOpen(true),
+		[setIsVoiceOpen],
+	);
+	const handleOpenPediatricModal = useCallback(
+		() => setIsPediatricModalOpen(true),
+		[setIsPediatricModalOpen],
+	);
+	const handleTogglePerio = useCallback(
+		() => setIsPerioOpen((p) => !p),
+		[setIsPerioOpen],
+	);
+	const handleToggleEstimator = useCallback(
+		() => setIsEstimatorOpen((e) => !e),
+		[setIsEstimatorOpen],
+	);
+	const handleToggleMultiSelect = useCallback(
+		(en: boolean) => {
+			setIsMultiSelectMode?.(en);
+			if (!en) setMenuConfig(null);
+		},
+		[setIsMultiSelectMode, setMenuConfig],
+	);
+	const handleSelectTeethGroup = useCallback(
+		(t: number[]) => {
+			setSelectedTeeth?.(t);
+			setIsMultiSelectMode?.(true);
+		},
+		[setSelectedTeeth, setIsMultiSelectMode],
+	);
+	const handleOpenFastCheckout = useCallback(() => {
+		setFastCheckoutMethod("sbp_qr");
+		setIsFastCheckoutOpen(true);
+	}, [setFastCheckoutMethod, setIsFastCheckoutOpen]);
+
+	if (!sync) {
 		return null;
 	}
 	const {
-		sync,
 		safety,
 		dentitionMode,
 		setDentitionMode,
@@ -51,27 +99,18 @@ export const OdontogramModuleMainView: React.FC<
 			onMarkWisdomTeethMissing={quickActions.handleMarkWisdomMissing}
 			onQuickStateChange={sync.updateToothState}
 			useSurfaces={odontogramUseSurfaces}
-			onOpenVoiceDictation={() => modals.setIsVoiceOpen(true)}
-			onOpenPediatricModal={() => modals.setIsPediatricModalOpen(true)}
-			onTogglePerio={() => modals.setIsPerioOpen((p) => !p)}
+			onOpenVoiceDictation={handleOpenVoiceDictation}
+			onOpenPediatricModal={handleOpenPediatricModal}
+			onTogglePerio={handleTogglePerio}
 			isPerioOpen={modals.isPerioOpen}
-			onToggleEstimator={() => modals.setIsEstimatorOpen((e) => !e)}
+			onToggleEstimator={handleToggleEstimator}
 			isEstimatorOpen={modals.isEstimatorOpen}
 			isMultiSelectMode={sync.isMultiSelectMode}
-			onToggleMultiSelect={(en) => {
-				sync.setIsMultiSelectMode(en);
-				if (!en) modals.setMenuConfig(null);
-			}}
-			onSelectTeethGroup={(t) => {
-				sync.setSelectedTeeth(t);
-				sync.setIsMultiSelectMode(true);
-			}}
+			onToggleMultiSelect={handleToggleMultiSelect}
+			onSelectTeethGroup={handleSelectTeethGroup}
 			onSyncAllToDiary={quickActions.handleSyncAllToDiary}
 			liveGrossTotalRub={liveGrossTotalRub}
-			onOpenFastCheckout={() => {
-				modals.setFastCheckoutMethod("sbp_qr");
-				modals.setIsFastCheckoutOpen(true);
-			}}
+			onOpenFastCheckout={handleOpenFastCheckout}
 			allergyText={safety.allergyText}
 			onOneClickLabOrder={quickActions.handleOneClickLabOrder}
 			contextDrawerTooth={modals.contextDrawerTooth}

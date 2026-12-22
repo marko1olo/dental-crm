@@ -4,7 +4,7 @@
  * Mandate 8e (Doctor Autonomy), Mandate 8n (1-3 Chairs Sovereignty).
  */
 
-import React, { useEffect, useMemo } from "react";
+import React, { Suspense, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
 	AppMobileTabBar,
@@ -13,20 +13,31 @@ import {
 	AppViewRouter,
 	type AppTopBarProps,
 } from "../components/appLayout";
-import { TelephonyDrawer } from "../components/telephony/TelephonyDrawer";
+import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { preloadWorkspaceView } from "../workspacePreload";
 import { type AppView } from "../workspaceShell";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
 import { resolveClinicMode } from "../lib/clinicCapabilities";
 import { getVisibleRailViews, viewsHiddenByFeatureFlags } from "../workspaceShellModules/sidebarNavigationData";
 import { useClinicShellStore } from "../store/useClinicShellStore";
+import { useTelephonyStore } from "../store/telephonyStore";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { useAppLogic } from "../useAppLogic";
 import type { CommunicationTask, GeneratedDocument, ImagingStudy, StaffRole } from "@dental/shared";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 import type { ActiveCitoAlert } from "../hooks/useLanP2P";
 import { initCapacitorHardwareBackStack, initCapacitorShellPlugins } from "../native/mobileBridge";
-import { TabletPatientHandoffOverlay } from "./TabletPatientHandoffOverlay";
+
+const TelephonyDrawer = lazyWithRetry(() =>
+	import("../components/telephony/TelephonyDrawer").then((m) => ({
+		default: m.TelephonyDrawer,
+	})),
+);
+const TabletPatientHandoffOverlay = lazyWithRetry(() =>
+	import("./TabletPatientHandoffOverlay").then((m) => ({
+		default: m.TabletPatientHandoffOverlay,
+	})),
+);
 
 function isActiveCitoAlert(v: unknown): v is ActiveCitoAlert {
 	return Boolean(
@@ -208,6 +219,9 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 		(v) => !hiddenByModules.includes(v),
 	);
 
+	const isCallDrawerOpen = useTelephonyStore((s) => s.isCallDrawerOpen);
+	const hasActiveCall = useTelephonyStore((s) => Boolean(s.activeCall));
+
 	return (
 		<main className="app-shell" data-active-view={currentView}>
 			<AppSidebar
@@ -243,16 +257,24 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				onViewIntent={preloadWorkspaceView}
 				allowedViews={allowedMobileViews}
 			/>
-			<TelephonyDrawer />
-			<TabletPatientHandoffOverlay
-				isOpen={isTabletHandoffOpen}
-				onClose={() => setTabletHandoffOpen(false)}
-				patientId={activePatient?.id ?? (typeof patientId === "string" ? patientId : null)}
-				patientName={activePatient?.fullName ?? activeVisitPatient?.fullName ?? null}
-				clinicName={dashboard?.clinicName ?? null}
-				doctorId={sessionAuth.activeStaffUser?.id ?? null}
-				doctorName={sessionAuth.activeStaffUser?.fullName ?? null}
-			/>
+			{(isCallDrawerOpen || hasActiveCall) && (
+				<Suspense fallback={null}>
+					<TelephonyDrawer />
+				</Suspense>
+			)}
+			{isTabletHandoffOpen && (
+				<Suspense fallback={null}>
+					<TabletPatientHandoffOverlay
+						isOpen={isTabletHandoffOpen}
+						onClose={() => setTabletHandoffOpen(false)}
+						patientId={activePatient?.id ?? (typeof patientId === "string" ? patientId : null)}
+						patientName={activePatient?.fullName ?? activeVisitPatient?.fullName ?? null}
+						clinicName={dashboard?.clinicName ?? null}
+						doctorId={sessionAuth.activeStaffUser?.id ?? null}
+						doctorName={sessionAuth.activeStaffUser?.fullName ?? null}
+					/>
+				</Suspense>
+			)}
 		</main>
 	);
 }

@@ -15,7 +15,7 @@ import type { CopilotExecutionResult } from "../chairsideAgentExecutor";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useCopilotStore } from "../../../../store/copilotStore";
-import { isPlainRecord } from "@dental/shared/api-client";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { streamCopilotChat } from "../../client/copilotStreamClient";
 
 const TOOTH_STATE_LABELS: Record<string, string> = {

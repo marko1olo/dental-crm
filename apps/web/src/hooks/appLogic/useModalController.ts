@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Dashboard } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
@@ -12,6 +12,8 @@ import {
 } from "../../AppHelpers";
 import type { AppView } from "../../utils/routeUtils";
 import type { ModalControllerSlice } from "./types";
+
+const EMPTY_ISSUES: string[] = [];
 
 interface UseModalControllerProps {
 	dashboard: Dashboard | null;
@@ -105,61 +107,58 @@ export function useModalController({
 		settingsTab === "clinic" &&
 		onboardingGuideExpanded;
 
-	const onboardingFirstAppointmentIssues: string[] = [];
-	const onboardingDocumentReadinessIssues: string[] = [];
-	const onboardingBlockingIssues: string[] = [];
-	const onboardingTelegramRecommendations: string[] = [];
+	const onboardingFirstAppointmentIssues = EMPTY_ISSUES;
+	const onboardingDocumentReadinessIssues = EMPTY_ISSUES;
+	const onboardingBlockingIssues = EMPTY_ISSUES;
+	const onboardingTelegramRecommendations = EMPTY_ISSUES;
 	const onboardingReadyToFinish = true;
 	const onboardingDocumentsReady = true;
 	const onboardingStaffCreateGuidanceId = "onboarding-staff-create-guidance";
 	const onboardingChairCreateGuidanceId = "onboarding-chair-create-guidance";
 	const onboardingFinishGuidanceId = "onboarding-finish-guidance";
+	const organizationId = dashboard?.clinicSettings?.profile?.organizationId ?? null;
 
-	async function dismissOnboarding() {
+	const dismissOnboarding = useCallback(async () => {
 		const dismissalSavedAt = new Date().toISOString();
-		saveOnboardingDismissed(
-			true,
-			dismissalSavedAt,
-			false,
-			dashboard?.clinicSettings?.profile?.organizationId ?? null,
-		);
+		saveOnboardingDismissed(true, dismissalSavedAt, false, organizationId);
 		setOnboardingDismissed(true);
 		setOnboardingDismissedAt(dismissalSavedAt);
 		setOnboardingDraftMode(false);
 		if (useModalOrchestratorStore.getState().active?.kind === "onboarding_wizard") {
 			useModalOrchestratorStore.getState().close();
 		}
-	}
+	}, [organizationId, setOnboardingDismissed, setOnboardingDismissedAt, setOnboardingDraftMode]);
 
-	async function continueOnboardingInDraftMode(targetView?: AppView | undefined) {
-		const dismissalSavedAt = new Date().toISOString();
-		saveOnboardingDismissed(
-			true,
-			dismissalSavedAt,
-			true,
-			dashboard?.clinicSettings?.profile?.organizationId ?? null,
-		);
-		setOnboardingDismissed(true);
-		setOnboardingDismissedAt(dismissalSavedAt);
-		setOnboardingDraftMode(true);
-		if (useModalOrchestratorStore.getState().active?.kind === "onboarding_wizard") {
-			useModalOrchestratorStore.getState().close();
-		}
-		if (targetView && typeof window !== "undefined") {
-			window.location.hash = targetView;
-		}
-	}
+	const continueOnboardingInDraftMode = useCallback(
+		async (targetView?: AppView | undefined) => {
+			const dismissalSavedAt = new Date().toISOString();
+			saveOnboardingDismissed(true, dismissalSavedAt, true, organizationId);
+			setOnboardingDismissed(true);
+			setOnboardingDismissedAt(dismissalSavedAt);
+			setOnboardingDraftMode(true);
+			if (useModalOrchestratorStore.getState().active?.kind === "onboarding_wizard") {
+				useModalOrchestratorStore.getState().close();
+			}
+			if (targetView && typeof window !== "undefined") {
+				window.location.hash = targetView;
+			}
+		},
+		[organizationId, setOnboardingDismissed, setOnboardingDismissedAt, setOnboardingDraftMode],
+	);
 
-	async function moveOnboardingTo(step: OnboardingStep) {
-		setOnboardingStep(step);
-	}
+	const moveOnboardingTo = useCallback(
+		async (step: OnboardingStep) => {
+			setOnboardingStep(step);
+		},
+		[setOnboardingStep],
+	);
 
-	function reopenOnboarding() {
+	const reopenOnboarding = useCallback(() => {
 		const dismissal = saveOnboardingDismissed(
 			false,
 			new Date().toISOString(),
 			false,
-			dashboard?.clinicSettings?.profile?.organizationId ?? null,
+			organizationId,
 		);
 		setOnboardingDismissed(false);
 		setOnboardingDismissedAt(dismissal.savedAt);
@@ -172,57 +171,102 @@ export function useModalController({
 		if (typeof window !== "undefined") {
 			window.location.hash = "settings/clinic";
 		}
-	}
-
-	function openOnboardingGuide(step?: OnboardingStep | undefined) {
-		if (step) setOnboardingStep(step);
-		setOnboardingGuideExpanded(true);
-		setCurrentView("settings");
-		setSettingsTab("clinic");
-		useModalOrchestratorStore.getState().open({ kind: "onboarding_wizard" });
-		if (typeof window !== "undefined") {
-			window.location.hash = "settings/clinic";
-		}
-	}
-
-	return {
-		modalOrchestrator,
-		accessUnlockRequired,
-		setAccessUnlockRequired,
-		accessUnlockMessage,
-		setAccessUnlockMessage,
-		clinicalAdminSecretDraft,
-		setClinicalAdminSecretDraft,
-		settingsAdminSecretDraft,
-		setSettingsAdminSecretDraft,
-		settingsAdminSecretSession,
-		onboardingDismissed,
+	}, [
+		organizationId,
 		setOnboardingDismissed,
-		onboardingDismissedAt,
 		setOnboardingDismissedAt,
-		onboardingStep,
 		setOnboardingStep,
-		onboardingDraftMode,
 		setOnboardingDraftMode,
-		onboardingGuideExpanded,
 		setOnboardingGuideExpanded,
-		dismissOnboarding,
-		continueOnboardingInDraftMode,
-		moveOnboardingTo,
-		reopenOnboarding,
-		openOnboardingGuide,
-		showFullOnboardingGuide,
-		onboardingFirstAppointmentIssues,
-		onboardingDocumentReadinessIssues,
-		onboardingBlockingIssues,
-		onboardingTelegramRecommendations,
-		onboardingReadyToFinish,
-		onboardingDocumentsReady,
-		onboardingStaffCreateGuidanceId,
-		onboardingChairCreateGuidanceId,
-		onboardingFinishGuidanceId,
-		currentOnboardingIndex,
-		previousOnboardingStep,
-		nextOnboardingStep,
-	};
+		setCurrentView,
+		setSettingsTab,
+	]);
+
+	const openOnboardingGuide = useCallback(
+		(step?: OnboardingStep | undefined) => {
+			if (step) setOnboardingStep(step);
+			setOnboardingGuideExpanded(true);
+			setCurrentView("settings");
+			setSettingsTab("clinic");
+			useModalOrchestratorStore.getState().open({ kind: "onboarding_wizard" });
+			if (typeof window !== "undefined") {
+				window.location.hash = "settings/clinic";
+			}
+		},
+		[setOnboardingStep, setOnboardingGuideExpanded, setCurrentView, setSettingsTab],
+	);
+
+	return useMemo(
+		() => ({
+			modalOrchestrator,
+			accessUnlockRequired,
+			setAccessUnlockRequired,
+			accessUnlockMessage,
+			setAccessUnlockMessage,
+			clinicalAdminSecretDraft,
+			setClinicalAdminSecretDraft,
+			settingsAdminSecretDraft,
+			setSettingsAdminSecretDraft,
+			settingsAdminSecretSession,
+			onboardingDismissed,
+			setOnboardingDismissed,
+			onboardingDismissedAt,
+			setOnboardingDismissedAt,
+			onboardingStep,
+			setOnboardingStep,
+			onboardingDraftMode,
+			setOnboardingDraftMode,
+			onboardingGuideExpanded,
+			setOnboardingGuideExpanded,
+			dismissOnboarding,
+			continueOnboardingInDraftMode,
+			moveOnboardingTo,
+			reopenOnboarding,
+			openOnboardingGuide,
+			showFullOnboardingGuide,
+			onboardingFirstAppointmentIssues,
+			onboardingDocumentReadinessIssues,
+			onboardingBlockingIssues,
+			onboardingTelegramRecommendations,
+			onboardingReadyToFinish,
+			onboardingDocumentsReady,
+			onboardingStaffCreateGuidanceId,
+			onboardingChairCreateGuidanceId,
+			onboardingFinishGuidanceId,
+			currentOnboardingIndex,
+			previousOnboardingStep,
+			nextOnboardingStep,
+		}),
+		[
+			modalOrchestrator,
+			accessUnlockRequired,
+			setAccessUnlockRequired,
+			accessUnlockMessage,
+			setAccessUnlockMessage,
+			clinicalAdminSecretDraft,
+			setClinicalAdminSecretDraft,
+			settingsAdminSecretDraft,
+			setSettingsAdminSecretDraft,
+			settingsAdminSecretSession,
+			onboardingDismissed,
+			setOnboardingDismissed,
+			onboardingDismissedAt,
+			setOnboardingDismissedAt,
+			onboardingStep,
+			setOnboardingStep,
+			onboardingDraftMode,
+			setOnboardingDraftMode,
+			onboardingGuideExpanded,
+			setOnboardingGuideExpanded,
+			dismissOnboarding,
+			continueOnboardingInDraftMode,
+			moveOnboardingTo,
+			reopenOnboarding,
+			openOnboardingGuide,
+			showFullOnboardingGuide,
+			currentOnboardingIndex,
+			previousOnboardingStep,
+			nextOnboardingStep,
+		],
+	);
 }

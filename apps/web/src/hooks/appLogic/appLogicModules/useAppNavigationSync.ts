@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dashboard } from "@dental/shared";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 import { settingsTabFromHash, viewFromHash } from "../../../utils/routeUtils";
@@ -65,9 +65,12 @@ export function useAppNavigationSync({
 		[setCurrentView, setSettingsTab],
 	);
 
-	return {
-		currentHash,
-		syncViewFromHash,
-		navigateWithDeepLink,
-	};
+	return useMemo(
+		() => ({
+			currentHash,
+			syncViewFromHash,
+			navigateWithDeepLink,
+		}),
+		[currentHash, syncViewFromHash, navigateWithDeepLink],
+	);
 }

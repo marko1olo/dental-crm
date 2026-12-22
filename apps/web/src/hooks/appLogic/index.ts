@@ -38,6 +38,8 @@ import { useSettingsAndIntegrationsLogic } from "./useSettingsAndIntegrationsLog
 import type { UseAppLogicReturn } from "./types";
 export type * from "./types";
 
+const NOOP = (): void => {};
+
 export function useAppLogic(): UseAppLogicReturn {
 	useEffect(() => {
 		ensureDomainStoresBridgeInitialized();
@@ -119,8 +121,8 @@ export function useAppLogic(): UseAppLogicReturn {
 		() => ({
 			muted: soundNotificationsMuted,
 			setMuted: setSoundNotificationsMuted,
-			testOnlineBookingSound: () => {},
-			testSlotEndSound: () => {},
+			testOnlineBookingSound: NOOP,
+			testSlotEndSound: NOOP,
 		}),
 		[soundNotificationsMuted],
 	);
@@ -128,6 +130,9 @@ export function useAppLogic(): UseAppLogicReturn {
 	const authRef = useRef<ReturnType<typeof useAuthLogic> | null>(null);
 	const loadPersistenceHealthRef = useRef<(() => Promise<void>) | null>(null);
 	const refreshSpeechRuntimeRef = useRef<((options?: { silent?: boolean }) => Promise<void> | void) | null>(null);
+	const loadTelegramControlPlaneRef = useRef<
+		((options?: { adminSecret?: string; silent?: boolean }) => Promise<void>) | null
+	>(null);
 	const browserDirectoryInputRef = useRef<HTMLInputElement | null>(null);
 	const browserMigrationInputRef = useRef<HTMLInputElement | null>(null);
 	const paymentMutationIdRef = useRef<string | null>(null);
@@ -144,11 +149,17 @@ export function useAppLogic(): UseAppLogicReturn {
 		refreshSpeechRuntimeRef,
 	});
 
+	const loadTelegramControlPlane = useCallback(
+		(options?: { adminSecret?: string; silent?: boolean }) => {
+			return loadTelegramControlPlaneRef.current?.(options) ?? Promise.resolve();
+		},
+		[],
+	);
+
 	const auth = useAuthLogic({
 		setError: appStore.setError,
 		loadDashboard,
-		loadTelegramControlPlane: (options) =>
-			settingsAndIntegrations.telegramSettingsModule.loadTelegramControlPlane(options),
+		loadTelegramControlPlane,
 	});
 	authRef.current = auth;
 
@@ -240,13 +251,15 @@ export function useAppLogic(): UseAppLogicReturn {
 		documentPatient: patientSelection.patient.documentPatient,
 		selectedPatientId: patientSelection.selectedPatientId ?? "",
 		uiPreferencesHydrated: appStore.uiPreferencesHydrated,
-		setSelectedDocumentKind: () => {},
+		setSelectedDocumentKind: NOOP,
 		activePayments: billingModal.activePayments,
 		activeTreatmentPlanItems: billingModal.activeTreatmentPlanItems,
 		visitNoteForm: clinicalSession.visitNoteForm,
 		clinicalAdminSecretSession: modalController.clinicalAdminSecretDraft,
 		settingsAdminSecretSession: modalController.settingsAdminSecretSession,
 	});
+	loadTelegramControlPlaneRef.current =
+		settingsAndIntegrations.telegramSettingsModule.loadTelegramControlPlane;
 
 	const staffSettingsLogic = useStaffSettingsLogic({
 		auth,
@@ -290,31 +303,57 @@ export function useAppLogic(): UseAppLogicReturn {
 		documentPatient: patientSelection.patient.documentPatient,
 	});
 
-	return buildAppLogicCompatibilityBag({
-		appStore,
-		settingsStore,
-		imagingStore,
-		soundNotifications,
-		auth,
-		navigationState,
-		patientSelection,
-		scheduleLogic,
-		clinicalSession,
-		billingModal,
-		modalController,
-		offlineSync,
-		settingsAndIntegrations,
-		staffSettingsLogic,
-		migrationQueries,
-		imagingQueries,
-		communicationsQueries,
-		emergencyTriage,
-		navigationSync,
-		loadDashboard,
-		browserDirectoryInputRef,
-		browserMigrationInputRef,
-		refreshSpeechRuntimeRef,
-		paymentMutationIdRef,
-		recentPatientViewsVersion,
-	}) as UseAppLogicReturn;
+	return useMemo(
+		() =>
+			buildAppLogicCompatibilityBag({
+				appStore,
+				settingsStore,
+				imagingStore,
+				soundNotifications,
+				auth,
+				navigationState,
+				patientSelection,
+				scheduleLogic,
+				clinicalSession,
+				billingModal,
+				modalController,
+				offlineSync,
+				settingsAndIntegrations,
+				staffSettingsLogic,
+				migrationQueries,
+				imagingQueries,
+				communicationsQueries,
+				emergencyTriage,
+				navigationSync,
+				loadDashboard,
+				browserDirectoryInputRef,
+				browserMigrationInputRef,
+				refreshSpeechRuntimeRef,
+				paymentMutationIdRef,
+				recentPatientViewsVersion,
+			}) as UseAppLogicReturn,
+		[
+			appStore,
+			settingsStore,
+			imagingStore,
+			soundNotifications,
+			auth,
+			navigationState,
+			patientSelection,
+			scheduleLogic,
+			clinicalSession,
+			billingModal,
+			modalController,
+			offlineSync,
+			settingsAndIntegrations,
+			staffSettingsLogic,
+			migrationQueries,
+			imagingQueries,
+			communicationsQueries,
+			emergencyTriage,
+			navigationSync,
+			loadDashboard,
+			recentPatientViewsVersion,
+		],
+	);
 }

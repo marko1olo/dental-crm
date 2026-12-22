@@ -4,8 +4,6 @@
 
 import React, { Suspense } from "react";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry";
-import { VisitView } from "../../../VisitView";
-import { ShiftView, PatientCockpit } from "../../../ShiftView";
 import { viewLabels } from "../../../workspaceShell";
 import { WorkspaceRouteErrorBoundary } from "../../../workspaceRouteErrorBoundary";
 import { ClinicalErrorBoundary } from "../../common/ClinicalErrorBoundary";
@@ -13,6 +11,15 @@ import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
 import type { AppViewRouterProps } from "../types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
+const VisitView = lazyWithRetry(() =>
+	import("../../../VisitView").then((m) => ({ default: m.VisitView })),
+);
+const ShiftView = lazyWithRetry(() =>
+	import("../../../ShiftView").then((m) => ({ default: m.ShiftView })),
+);
+const PatientCockpit = lazyWithRetry(() =>
+	import("../../../ShiftView").then((m) => ({ default: m.PatientCockpit })),
+);
 const ImagingView = lazyWithRetry(() =>
 	import("../../../ImagingView").then((m) => ({ default: m.ImagingView })),
 );
@@ -66,17 +73,21 @@ export function ClinicalViewRouter({
 		return (
 			<>
 				<WorkspaceRouteErrorBoundary view="shift" label={viewLabels.shift} panelClassName="shift-panel border-0 bg-transparent p-0 shadow-none" panelId="shift">
-					<ShiftView />
+					<Suspense fallback={<ClinicalViewSkeleton title="Смена и поток пациентов" />}>
+						<ShiftView />
+					</Suspense>
 				</WorkspaceRouteErrorBoundary>
 				<WorkspaceRouteErrorBoundary view="shift" label="Карточка пациента" panelClassName="patient-cockpit" panelId="patient-cockpit">
-					<PatientCockpit
-						activePatient={activeVisitPatient || activePatient}
-						activePatientInsight={activePatientInsight}
-						dashboard={dashboard}
-						activeCommunicationTasks={activeCommunicationTasks ?? []}
-						activeImagingStudies={activeImagingStudies ?? []}
-						activeUsableDocuments={activeUsableDocuments ?? []}
-					/>
+					<Suspense fallback={<ClinicalViewSkeleton title="Карточка пациента" />}>
+						<PatientCockpit
+							activePatient={activeVisitPatient || activePatient}
+							activePatientInsight={activePatientInsight}
+							dashboard={dashboard}
+							activeCommunicationTasks={activeCommunicationTasks ?? []}
+							activeImagingStudies={activeImagingStudies ?? []}
+							activeUsableDocuments={activeUsableDocuments ?? []}
+						/>
+					</Suspense>
 				</WorkspaceRouteErrorBoundary>
 			</>
 		);
@@ -146,7 +157,9 @@ export function ClinicalViewRouter({
 						workspaceKey="visit"
 						{...(dashboard?.activeVisit?.id ? { visitId: dashboard.activeVisit.id } : {})}
 					>
-						<VisitView key={dashboard?.activeVisit?.id || targetPatientId || "visit-root"} />
+						<Suspense fallback={<ClinicalViewSkeleton title="Приём пациента" />}>
+							<VisitView key={dashboard?.activeVisit?.id || targetPatientId || "visit-root"} />
+						</Suspense>
 					</ClinicalErrorBoundary>
 				)}
 			</WorkspaceRouteErrorBoundary>

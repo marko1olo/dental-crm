@@ -12,6 +12,7 @@
  * Mandate 8b: File line count strictly <= 500 lines (facade <= 250 lines).
  */
 
+import { useMemo } from "react";
 import type {
 	Appointment,
 	Dashboard,
@@ -130,23 +131,43 @@ export function useSettingsAndIntegrationsLogic({
 
 	const { telegramSettingsModule } = telegram;
 
-	return {
-		saveClinicProfileFromDraft: clinicProfileAndRules.saveClinicProfileFromDraft,
-		saveClinicProfileIfDirty: clinicProfileAndRules.saveClinicProfileIfDirty,
-		analyzePricelist: clinicProfileAndRules.analyzePricelist,
-		completeCommunicationTask: clinicProfileAndRules.completeCommunicationTask,
-		createClinicalRuleFromSettings:
+	return useMemo(
+		() => ({
+			saveClinicProfileFromDraft: clinicProfileAndRules.saveClinicProfileFromDraft,
+			saveClinicProfileIfDirty: clinicProfileAndRules.saveClinicProfileIfDirty,
+			analyzePricelist: clinicProfileAndRules.analyzePricelist,
+			completeCommunicationTask: clinicProfileAndRules.completeCommunicationTask,
+			createClinicalRuleFromSettings:
+				clinicProfileAndRules.createClinicalRuleFromSettings,
+			documentWorkflow,
+			dicomWorkbenchModule: imagingAndDicom.dicomWorkbenchModule,
+			telegram,
+			telegramSettingsModule,
+			visibleImagingStudies: imagingAndDicom.visibleImagingStudies,
+			imagingToothFilter: imagingAndDicom.imagingToothFilter,
+			setImagingToothFilter: imagingAndDicom.setImagingToothFilter,
+			imagingViewerState: imagingAndDicom.imagingViewerState,
+			setImagingViewerState: imagingAndDicom.setImagingViewerState,
+			mprProjectionCompass: imagingAndDicom.mprProjectionCompass,
+			mprAxisGuidance: imagingAndDicom.mprAxisGuidance,
+		}),
+		[
+			clinicProfileAndRules.saveClinicProfileFromDraft,
+			clinicProfileAndRules.saveClinicProfileIfDirty,
+			clinicProfileAndRules.analyzePricelist,
+			clinicProfileAndRules.completeCommunicationTask,
 			clinicProfileAndRules.createClinicalRuleFromSettings,
-		documentWorkflow,
-		dicomWorkbenchModule: imagingAndDicom.dicomWorkbenchModule,
-		telegram,
-		telegramSettingsModule,
-		visibleImagingStudies: imagingAndDicom.visibleImagingStudies,
-		imagingToothFilter: imagingAndDicom.imagingToothFilter,
-		setImagingToothFilter: imagingAndDicom.setImagingToothFilter,
-		imagingViewerState: imagingAndDicom.imagingViewerState,
-		setImagingViewerState: imagingAndDicom.setImagingViewerState,
-		mprProjectionCompass: imagingAndDicom.mprProjectionCompass,
-		mprAxisGuidance: imagingAndDicom.mprAxisGuidance,
-	};
+			documentWorkflow,
+			imagingAndDicom.dicomWorkbenchModule,
+			telegram,
+			telegramSettingsModule,
+			imagingAndDicom.visibleImagingStudies,
+			imagingAndDicom.imagingToothFilter,
+			imagingAndDicom.setImagingToothFilter,
+			imagingAndDicom.imagingViewerState,
+			imagingAndDicom.setImagingViewerState,
+			imagingAndDicom.mprProjectionCompass,
+			imagingAndDicom.mprAxisGuidance,
+		],
+	);
 }

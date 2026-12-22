@@ -22,7 +22,8 @@ import {
 	type OdontogramRenderMode,
 } from "./gate0/hybrid3d";
 import { ToothHistoryChronicle } from "./ToothHistoryChronicle";
-import { DenteButton, DenteSegmented } from "../ui";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
 import { History } from "lucide-react";
 
 export interface WheelerToothArchProps {
@@ -55,11 +56,30 @@ export interface WheelerToothArchProps {
 	readonly dimmedTeeth?: readonly number[] | undefined;
 }
 
+const EMPTY_TEETH_DATA: readonly ToothData[] = [];
+const EMPTY_SELECTED_TEETH: number[] = [];
+const PERSPECTIVE_OPTIONS: ReadonlyArray<{
+	value: OdontogramPerspective;
+	label: string;
+	testId: string;
+}> = [
+	{ value: "doctor", label: "Врач", testId: "btn-perspective-doctor" },
+	{ value: "patient", label: "Пациент", testId: "btn-perspective-patient" },
+];
+const RENDER_MODE_OPTIONS: ReadonlyArray<{
+	value: OdontogramRenderMode;
+	label: string;
+	testId: string;
+}> = [
+	{ value: "raster3d", label: "3D-вид", testId: "btn-render-mode-raster3d" },
+	{ value: "vector25d", label: "Вектор", testId: "btn-render-mode-vector25d" },
+];
+
 export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	patientId,
-	teethData = [],
+	teethData = EMPTY_TEETH_DATA,
 	teethDataMap,
-	selectedTeeth = [],
+	selectedTeeth = EMPTY_SELECTED_TEETH,
 	mode = "history",
 	perspective: perspectiveProp,
 	onPerspectiveChange,
@@ -264,6 +284,8 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			: "Нижняя челюсть (48–38)";
 	}, [effectiveMode, effectivePerspective]);
 
+	const handleCloseHistoryTooth = useCallback(() => setActiveHistoryTooth(null), []);
+
 	const archMiddleControlsNode =
 		mode !== "compact_preview" && (!hidePerspectiveSwitcher || !hideRenderModeSwitcher) ? (
 			<>
@@ -275,10 +297,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 							onChange={handleSelectPerspective}
 							ariaLabel="Ракурс зубной формулы"
 							className="!p-0.5 shrink-0"
-							options={[
-								{ value: "doctor", label: "Врач", testId: "btn-perspective-doctor" },
-								{ value: "patient", label: "Пациент", testId: "btn-perspective-patient" },
-							]}
+							options={PERSPECTIVE_OPTIONS}
 						/>
 					</div>
 				)}
@@ -294,10 +313,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								onChange={handleSelectRenderMode}
 								ariaLabel="Стиль отображения зубов"
 								className="!p-0.5 shrink-0"
-								options={[
-									{ value: "raster3d", label: "3D-вид", testId: "btn-render-mode-raster3d" },
-									{ value: "vector25d", label: "Вектор", testId: "btn-render-mode-vector25d" },
-								]}
+								options={RENDER_MODE_OPTIONS}
 							/>
 						</div>
 						<DenteButton
@@ -463,7 +479,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 				<ToothHistoryChronicle
 					patientId={patientId}
 					toothNumber={activeHistoryTooth}
-					onClose={() => setActiveHistoryTooth(null)}
+					onClose={handleCloseHistoryTooth}
 				/>
 			)}
 		</div>

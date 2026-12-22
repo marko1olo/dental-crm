@@ -3,29 +3,18 @@
  * Synthesis for cardiac resuscitation compression rhythm (100–120 bpm / default 110 bpm).
  */
 
+import { getSharedAudioContext } from "../../../services/audio/sharedAudioContext";
 import { logger } from "../../../utils/logger";
 
-declare global {
-	interface Window {
-		webkitAudioContext?: typeof AudioContext;
-	}
-}
-
 class CprMetronomeAudio {
-	private audioCtx: AudioContext | null = null;
-
 	private initContext(): AudioContext | null {
-		if (typeof window === "undefined") return null;
-		if (!this.audioCtx) {
-			const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-			if (AudioContextClass) {
-				this.audioCtx = new AudioContextClass();
-			}
+		const ctx = getSharedAudioContext();
+		if (ctx && ctx.state === "suspended") {
+			void ctx.resume().catch((err: unknown) => {
+				logger.warn("[CprMetronomeAudio] AudioContext resume failed:", err);
+			});
 		}
-		if (this.audioCtx && this.audioCtx.state === "suspended") {
-			void this.audioCtx.resume();
-		}
-		return this.audioCtx;
+		return ctx;
 	}
 
 	public playClick(isBreathBeep = false): void {

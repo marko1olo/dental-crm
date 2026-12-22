@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useEffect, useRef } from "react";
+import React, {
+	createContext,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useSyncExternalStore,
+} from "react";
 import type { useAppLogic } from "../useAppLogic";
 import { logger } from "../utils/logger";
 
@@ -7,14 +14,60 @@ import { logger } from "../utils/logger";
 export type AppLogicContextType = ReturnType<typeof useAppLogic>;
 export type AppLogicContextValue = AppLogicContextType;
 
+interface AppLogicSubscriptionStore {
+	getSnapshot: () => AppLogicContextType;
+	subscribe: (listener: () => void) => () => void;
+	setValueSync: (next: AppLogicContextType) => void;
+	notifyIfChanged: (next: AppLogicContextType) => void;
+}
+
+function createAppLogicSubscriptionStore(
+	initialValue: AppLogicContextType,
+): AppLogicSubscriptionStore {
+	let currentValue = initialValue;
+	let lastNotifiedValue = initialValue;
+	const listeners = new Set<() => void>();
+
+	return {
+		getSnapshot: () => currentValue,
+		subscribe: (listener: () => void) => {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+		setValueSync: (next: AppLogicContextType) => {
+			currentValue = next;
+		},
+		notifyIfChanged: (next: AppLogicContextType) => {
+			currentValue = next;
+			if (Object.is(lastNotifiedValue, next)) {
+				return;
+			}
+			lastNotifiedValue = next;
+			for (const listener of listeners) {
+				listener();
+			}
+		},
+	};
+}
+
+const useIsomorphicLayoutEffect =
+	typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 declare global {
 	var __denteAppLogicContext: React.Context<AppLogicContextType | null> | undefined;
+	var __denteAppLogicStoreContext: React.Context<AppLogicSubscriptionStore | null> | undefined;
 }
 
 const AppLogicContext: React.Context<AppLogicContextType | null> =
 	(import.meta.hot && globalThis.__denteAppLogicContext) || createContext<AppLogicContextType | null>(null);
+const AppLogicStoreContext: React.Context<AppLogicSubscriptionStore | null> =
+	(import.meta.hot && globalThis.__denteAppLogicStoreContext) ||
+	createContext<AppLogicSubscriptionStore | null>(null);
 if (import.meta.hot) {
 	globalThis.__denteAppLogicContext = AppLogicContext;
+	globalThis.__denteAppLogicStoreContext = AppLogicStoreContext;
 }
 
 // Registry for tab teardown callbacks to avoid memory leaks across view switches
@@ -69,10 +122,26 @@ export function AppLogicProvider({
 		};
 	}, []);
 
+	const typedValue = value as AppLogicContextType;
+	const storeRef = useRef<AppLogicSubscriptionStore | null>(null);
+	if (storeRef.current === null) {
+		storeRef.current = createAppLogicSubscriptionStore(typedValue);
+	} else {
+		storeRef.current.setValueSync(typedValue);
+	}
+
+	// Notify selector subscribers synchronously after commit without triggering
+	// React warnings about updating children during parent render.
+	useIsomorphicLayoutEffect(() => {
+		storeRef.current?.notifyIfChanged(typedValue);
+	}, [typedValue]);
+
 	return (
-		<AppLogicContext.Provider value={value as AppLogicContextType}>
-			{children}
-		</AppLogicContext.Provider>
+		<AppLogicStoreContext.Provider value={storeRef.current}>
+			<AppLogicContext.Provider value={typedValue}>
+				{children}
+			</AppLogicContext.Provider>
+		</AppLogicStoreContext.Provider>
 	);
 }
 
@@ -126,23 +195,94 @@ export function useOptionalAppLogicContext(): AppLogicContextType | null {
 	return useContext(AppLogicContext);
 }
 
+export function shallowEqualAppLogicSlice<T extends Record<string, unknown>>(
+	prev: T,
+	next: T,
+): boolean {
+	if (Object.is(prev, next)) return true;
+	const prevKeys = Object.keys(prev);
+	const nextKeys = Object.keys(next);
+	if (prevKeys.length !== nextKeys.length) return false;
+	for (let i = 0; i < prevKeys.length; i += 1) {
+		const key = prevKeys[i];
+		if (key === undefined) continue;
+		if (!Object.prototype.hasOwnProperty.call(next, key)) return false;
+		if (!Object.is(prev[key], next[key])) return false;
+	}
+	return true;
+}
+
+const NOOP_SUBSCRIBE = () => () => {};
+
+type SelectionCache<T> = { readonly hasValue: false } | { readonly hasValue: true; readonly value: T };
+
 /**
  * Хук для безопасной подписки на изолированную часть глобальной логики.
- * Предотвращает лавинообразные ре-рендеры дерева при изменении соседних вкладок.
+ * Подписывается на стабильный store через useSyncExternalStore — потребитель
+ * НЕ перерендеривается при изменении посторонних полей AppLogicContext.
  */
 export function useAppLogicSelector<T>(
 	selector: (context: AppLogicContextType) => T,
 	isEqual: (prev: T, next: T) => boolean = Object.is,
 ): T {
-	const context = useAppLogicContext();
-	const prevRef = useRef<T | undefined>(undefined);
-	const nextVal = selector(context);
+	const store = useContext(AppLogicStoreContext);
+	const selectorRef = useRef(selector);
+	selectorRef.current = selector;
+	const isEqualRef = useRef(isEqual);
+	isEqualRef.current = isEqual;
+	const cacheRef = useRef<SelectionCache<T>>({ hasValue: false });
 
-	if (prevRef.current !== undefined && isEqual(prevRef.current, nextVal)) {
-		return prevRef.current;
-	}
-	prevRef.current = nextVal;
-	return nextVal;
+	const getSelection = (): T => {
+		if (!store) {
+			throw new Error(
+				"ОШИБКА: useAppLogicSelector вызван вне AppLogicProvider. Убедитесь, что компонент обернут в AppLogicProvider, иначе данные будут недоступны.",
+			);
+		}
+		const nextVal = selectorRef.current(store.getSnapshot());
+		if (cacheRef.current.hasValue && isEqualRef.current(cacheRef.current.value, nextVal)) {
+			return cacheRef.current.value;
+		}
+		cacheRef.current = { hasValue: true, value: nextVal };
+		return nextVal;
+	};
+
+	return useSyncExternalStore(
+		store ? store.subscribe : NOOP_SUBSCRIBE,
+		getSelection,
+		getSelection,
+	);
+}
+
+/**
+ * Безопасная опциональная подписка на изолированный срез AppLogicContext.
+ * Вне AppLogicProvider передаёт в selector значение null без исключения.
+ */
+export function useOptionalAppLogicSelector<T>(
+	selector: (context: AppLogicContextType | null) => T,
+	isEqual: (prev: T, next: T) => boolean = Object.is,
+): T {
+	const store = useContext(AppLogicStoreContext);
+	const selectorRef = useRef(selector);
+	selectorRef.current = selector;
+	const isEqualRef = useRef(isEqual);
+	isEqualRef.current = isEqual;
+	const cacheRef = useRef<SelectionCache<T>>({ hasValue: false });
+
+	const getSelection = (): T => {
+		const snapshot = store ? store.getSnapshot() : null;
+		const nextVal = selectorRef.current(snapshot);
+		if (cacheRef.current.hasValue && isEqualRef.current(cacheRef.current.value, nextVal)) {
+			return cacheRef.current.value;
+		}
+		cacheRef.current = { hasValue: true, value: nextVal };
+		return nextVal;
+	};
+
+	return useSyncExternalStore(
+		store ? store.subscribe : NOOP_SUBSCRIBE,
+		getSelection,
+		getSelection,
+	);
 }
 
 /**

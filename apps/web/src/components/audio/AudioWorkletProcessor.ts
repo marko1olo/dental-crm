@@ -151,6 +151,23 @@ registerProcessor('${DENTAL_AUDIO_WORKLET_PROCESSOR_NAME}', DentalAudioWorkletPr
 `;
 
 let cachedBlobUrl: string | null = null;
+let pagehideHookRegistered = false;
+
+/**
+ * Освобождает кэшированный Blob URL AudioWorklet, исключая утечки ObjectURL (4 ГБ ОЗУ).
+ */
+export function revokeAudioWorkletBlobUrl(): void {
+	if (!cachedBlobUrl) return;
+	const urlToRevoke = cachedBlobUrl;
+	cachedBlobUrl = null;
+	if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+		try {
+			URL.revokeObjectURL(urlToRevoke);
+		} catch (err: unknown) {
+			clientLogger.warn("Failed to revoke dental audio worklet blob URL:", err);
+		}
+	}
+}
 
 /**
  * Создает или возвращает кэшированный Blob URL для загрузки процессора в AudioWorklet
@@ -164,6 +181,10 @@ export function getAudioWorkletBlobUrl(): string {
 		type: "application/javascript",
 	});
 	cachedBlobUrl = URL.createObjectURL(blob);
+	if (!pagehideHookRegistered && typeof window.addEventListener === "function") {
+		pagehideHookRegistered = true;
+		window.addEventListener("pagehide", revokeAudioWorkletBlobUrl, { once: true });
+	}
 	return cachedBlobUrl;
 }
 

@@ -1,6 +1,6 @@
-import React from "react";
+import React, { memo } from "react";
 import { Clock, Plus, Zap } from "lucide-react";
-import { getWorkplaceChairPalette } from "@dental/shared";
+import { type Appointment, getWorkplaceChairPalette } from "@dental/shared";
 import type { ScheduleDensityMode } from "../../useScheduleState";
 import type { ScheduleAppointmentTrackProps, SlotCellData } from "./types";
 import { calcAppointmentsSpan, calcBaseSlotHeightPx, calcSlotStartMin } from "./appointmentTrackUtils";
@@ -35,13 +35,17 @@ export interface AppointmentTimeSlotCellProps {
   isLastCol: boolean;
   colIndex: number;
   cellData: SlotCellData;
-  renderedApptIds: Set<string>;
+  renderedApptIds?: Set<string> | undefined;
+  unrenderedContinuing?: Appointment[] | undefined;
+  scopedHoveredApptId?: string | null | undefined;
+  scopedActiveMenuApptId?: string | null | undefined;
+  scopedActiveStatusPickerApptId?: string | null | undefined;
   onSlotDrop: (e: React.DragEvent, chair: ScheduleChairSlotItem, hour: string) => void;
   effectiveDensityMode: ScheduleDensityMode;
   props: ScheduleAppointmentTrackProps;
 }
 
-export function AppointmentTimeSlotCell({
+export const AppointmentTimeSlotCell = memo(function AppointmentTimeSlotCell({
   hour,
   hIndex,
   chair,
@@ -51,10 +55,22 @@ export function AppointmentTimeSlotCell({
   colIndex,
   cellData,
   renderedApptIds,
+  unrenderedContinuing: precomputedUnrenderedContinuing,
+  scopedHoveredApptId,
+  scopedActiveMenuApptId,
+  scopedActiveStatusPickerApptId,
   onSlotDrop,
   effectiveDensityMode,
   props,
 }: AppointmentTimeSlotCellProps) {
+  const effectiveHoveredApptId =
+    scopedHoveredApptId !== undefined ? scopedHoveredApptId : props.hoveredApptId;
+  const effectiveActiveMenuApptId =
+    scopedActiveMenuApptId !== undefined ? scopedActiveMenuApptId : props.activeMenuApptId;
+  const effectiveActiveStatusPickerApptId =
+    scopedActiveStatusPickerApptId !== undefined
+      ? scopedActiveStatusPickerApptId
+      : props.activeStatusPickerApptId;
   const rowIndex = hIndex + 1;
   const slotStartMin = calcSlotStartMin(hour);
   const baseSlotHeightPx = calcBaseSlotHeightPx(props.gridStep);
@@ -75,8 +91,10 @@ export function AppointmentTimeSlotCell({
 
   // Case A: Appointments starting in this slot (Mandate 8e: maintenance never blocks empty slots)
   if (cellAppointments.length > 0) {
-    for (const a of cellAppointments) {
-      renderedApptIds.add(a.id);
+    if (renderedApptIds) {
+      for (const a of cellAppointments) {
+        renderedApptIds.add(a.id);
+      }
     }
 
     const clampedSpan = calcAppointmentsSpan(
@@ -91,9 +109,9 @@ export function AppointmentTimeSlotCell({
 
     const isCellHovered = cellAppointments.some(
       (a) =>
-        props.hoveredApptId === a.id ||
-        props.activeMenuApptId === a.id ||
-        props.activeStatusPickerApptId === a.id,
+        effectiveHoveredApptId === a.id ||
+        effectiveActiveMenuApptId === a.id ||
+        effectiveActiveStatusPickerApptId === a.id,
     );
 
     const occupiedStyle: SlotCustomCssVars = {
@@ -140,6 +158,9 @@ export function AppointmentTimeSlotCell({
               isNearRightEdge={isNearRightEdge}
               effectiveDensityMode={effectiveDensityMode}
               topOffsetPx={aIdx === 0 && cellMaintenance.length === 0 ? computeCardOffsetPx(a) : 0}
+              isHovered={effectiveHoveredApptId === a.id}
+              isStatusPickerOpen={effectiveActiveStatusPickerApptId === a.id}
+              isMenuOpen={effectiveActiveMenuApptId === a.id}
               props={props}
             />
           );
@@ -149,16 +170,20 @@ export function AppointmentTimeSlotCell({
   }
 
   // Case B: Continuing appointment check
-  const unrenderedContinuing = continuingAppointments.filter(
-    (cA) => !renderedApptIds.has(cA.id),
-  );
+  const unrenderedContinuing =
+    precomputedUnrenderedContinuing ??
+    (renderedApptIds
+      ? continuingAppointments.filter((cA) => !renderedApptIds.has(cA.id))
+      : continuingAppointments);
   if (continuingAppointments.length > 0 && unrenderedContinuing.length === 0) {
     return null;
   }
 
   if (unrenderedContinuing.length > 0) {
-    for (const a of unrenderedContinuing) {
-      renderedApptIds.add(a.id);
+    if (renderedApptIds) {
+      for (const a of unrenderedContinuing) {
+        renderedApptIds.add(a.id);
+      }
     }
 
     const clampedSpan = calcAppointmentsSpan(
@@ -173,9 +198,9 @@ export function AppointmentTimeSlotCell({
 
     const isContinuingHovered = unrenderedContinuing.some(
       (a) =>
-        props.hoveredApptId === a.id ||
-        props.activeMenuApptId === a.id ||
-        props.activeStatusPickerApptId === a.id,
+        effectiveHoveredApptId === a.id ||
+        effectiveActiveMenuApptId === a.id ||
+        effectiveActiveStatusPickerApptId === a.id,
     );
 
     const continuingStyle: SlotCustomCssVars = {
@@ -213,6 +238,9 @@ export function AppointmentTimeSlotCell({
               isNearBottom={isNearBottom}
               isNearRightEdge={isNearRightEdge}
               effectiveDensityMode={effectiveDensityMode}
+              isHovered={effectiveHoveredApptId === a.id}
+              isStatusPickerOpen={effectiveActiveStatusPickerApptId === a.id}
+              isMenuOpen={effectiveActiveMenuApptId === a.id}
               props={props}
             />
           );
@@ -225,17 +253,20 @@ export function AppointmentTimeSlotCell({
   const assignedDocId = props.getDoctorForChairAndHour(chair.id, hour);
   const slotDocId = assignedDocId || props.selectedDoctorId || null;
   const slotDocName =
+    (slotDocId ? props.staffLookupMap?.get(slotDocId)?.fullName : undefined) ||
     props.dashboard?.clinicSettings?.staff?.find((m) => m.id === slotDocId)
       ?.fullName ||
     props.effectiveChairAssignments[chair.id]?.doctorName ||
     undefined;
 
-  const isEmergencyBuffer = props.emergencyReserveSlots.some((r) => {
-    const startTime = typeof r.startTime === "string" ? r.startTime : "";
-    if (!startTime) return false;
-    const rHour = props.toDateTimeLocalValue(startTime, props.timezone).slice(11, 13);
-    return rHour === hour.slice(0, 2);
-  });
+  const isEmergencyBuffer = props.emergencyReserveHourSet
+    ? props.emergencyReserveHourSet.has(hour.slice(0, 2))
+    : props.emergencyReserveSlots.some((r) => {
+        const startTime = typeof r.startTime === "string" ? r.startTime : "";
+        if (!startTime) return false;
+        const rHour = props.toDateTimeLocalValue(startTime, props.timezone).slice(11, 13);
+        return rHour === hour.slice(0, 2);
+      });
 
   const hasDoctorForDay = Boolean(
     props.effectiveChairAssignments[chair.id]?.doctorId,
@@ -474,4 +505,4 @@ export function AppointmentTimeSlotCell({
       )}
     </div>
   );
-}
+});

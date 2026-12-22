@@ -140,8 +140,8 @@ export function useScheduleGridData({
   }, [effectiveMaintenanceBlocks, dateKey, toDateTimeLocalValue, timezone]);
 
   // Low-Spec Celeron & HDD 5400 RPM Optimization:
-  // O(1) Slot Lookup Maps by `${chairId}_${slotStartMin}` and `${doctorId}_${timeSlot}`.
-  // Populated in a single pass without any .filter() allocations in render loops.
+  // O(N * span + S * C) Slot Lookup Maps by `${chairId}_${slotStartMin}` and `${doctorId}_${timeSlot}`
+  // using direct minute-index arithmetic instead of O(N * S * C) nested loops & string splitting.
   const { chairSlotCellMap, doctorSlotMap } = useMemo(() => {
     const chairMap = new Map<
       string,
@@ -155,11 +155,18 @@ export function useScheduleGridData({
     >();
 
     const docMap = new Map<string, Appointment[]>();
+    const parsedSlotMins = new Int32Array(timeSlots.length);
+    const slotMinuteToIndex = new Map<number, number>();
 
-    // Pre-populate empty slot containers for O(1) direct access
-    for (const hour of timeSlots) {
-      const [sH, sM] = hour.split(":").map(Number);
-      const slotStartMin = (sH ?? 0) * 60 + (sM ?? 0);
+    // Pre-populate empty slot containers & minute index once
+    for (let i = 0; i < timeSlots.length; i += 1) {
+      const hour = timeSlots[i];
+      if (!hour) continue;
+      const slotStartMin =
+        Number.parseInt(hour.slice(0, 2), 10) * 60 +
+        Number.parseInt(hour.slice(3, 5), 10);
+      parsedSlotMins[i] = slotStartMin;
+      slotMinuteToIndex.set(slotStartMin, i);
 
       for (const chair of effectiveChairs) {
         chairMap.set(`${chair.id}_${slotStartMin}`, {
@@ -170,10 +177,41 @@ export function useScheduleGridData({
       }
     }
 
+    const firstSlotMin = parsedSlotMins.length > 0 ? (parsedSlotMins[0] ?? 0) : 0;
     const validChairIds = new Set(effectiveChairs.map((c) => c.id));
+    const soloChairIds = effectiveChairs
+      .filter((c) => c.id === DEFAULT_SOLO_CHAIR.id)
+      .map((c) => c.id);
     const fallbackChairId = effectiveChairs[0]?.id;
 
-    // Single pass over parsedDayAppointments (Zero .filter() GC pressure)
+    const resolveTargetChairIds = (chairId: string | null | undefined): string[] => {
+      const resolved = chairId && validChairIds.has(chairId) ? chairId : fallbackChairId;
+      if (soloChairIds.length === 0) {
+        return resolved ? [resolved] : [];
+      }
+      if (!resolved || soloChairIds.includes(resolved)) {
+        return soloChairIds;
+      }
+      return [...soloChairIds, resolved];
+    };
+
+    const resolveSlotIndex = (minute: number): number => {
+      if (parsedSlotMins.length === 0 || gridStep <= 0) return -1;
+      const offset = minute - firstSlotMin;
+      const approxIdx = Math.floor(offset / gridStep);
+      if (approxIdx >= 0 && approxIdx < parsedSlotMins.length) {
+        const sMin = parsedSlotMins[approxIdx] ?? 0;
+        if (minute >= sMin && minute < sMin + gridStep) return approxIdx;
+      }
+      // Fallback for non-uniform slot arrays
+      for (let i = 0; i < parsedSlotMins.length; i += 1) {
+        const sMin = parsedSlotMins[i] ?? 0;
+        if (minute >= sMin && minute < sMin + gridStep) return i;
+      }
+      return -1;
+    };
+
+    // Single O(N * span) pass over parsedDayAppointments (Zero .filter() GC pressure)
     for (const p of parsedDayAppointments) {
       const a = p.appointment;
       // Blind-spot radar: Cancelled appointments liberate their slot immediately on the grid
@@ -181,55 +219,63 @@ export function useScheduleGridData({
         continue;
       }
       const docId = a.doctorUserId || "unassigned";
-      const resolvedChairId =
-        p.chairId && validChairIds.has(p.chairId) ? p.chairId : fallbackChairId;
+      const targetChairs = resolveTargetChairIds(p.chairId);
+      const startSlotIdx = resolveSlotIndex(p.startMin);
 
-      for (const hour of timeSlots) {
-        const [sH, sM] = hour.split(":").map(Number);
-        const slotStartMin = (sH ?? 0) * 60 + (sM ?? 0);
-        const slotEndMin = slotStartMin + gridStep;
-
-        if (p.startMin >= slotStartMin && p.startMin < slotEndMin) {
-          // Starts in this slot
-          for (const chair of effectiveChairs) {
-            const isSolo = chair.id === DEFAULT_SOLO_CHAIR.id;
-            if (isSolo || resolvedChairId === chair.id) {
-              const cell = chairMap.get(`${chair.id}_${slotStartMin}`);
-              if (cell) cell.cellAppointments.push(a);
-            }
-          }
-          // Index by ${doctorId}_${timeSlot} for O(1) lookup
-          const docKey = `${docId}_${hour}`;
+      if (startSlotIdx >= 0) {
+        const startSlotMin = parsedSlotMins[startSlotIdx] ?? 0;
+        const startHour = timeSlots[startSlotIdx];
+        for (const cId of targetChairs) {
+          const cell = chairMap.get(`${cId}_${startSlotMin}`);
+          if (cell) cell.cellAppointments.push(a);
+        }
+        if (startHour) {
+          const docKey = `${docId}_${startHour}`;
           let docList = docMap.get(docKey);
           if (!docList) {
             docList = [];
             docMap.set(docKey, docList);
           }
           docList.push(a);
-        } else if (p.startMin < slotStartMin && p.endMin > slotStartMin) {
-          // Continues through this slot
-          for (const chair of effectiveChairs) {
-            const isSolo = chair.id === DEFAULT_SOLO_CHAIR.id;
-            if (isSolo || resolvedChairId === chair.id) {
-              const cell = chairMap.get(`${chair.id}_${slotStartMin}`);
-              if (cell) cell.continuingAppointments.push(a);
-            }
+        }
+      }
+
+      // Mark continuing slots strictly from first slot strictly after startMin until endMin
+      const firstContIdx =
+        startSlotIdx >= 0
+          ? startSlotIdx + 1
+          : Math.max(0, Math.ceil((p.startMin - firstSlotMin) / gridStep));
+      for (let idx = firstContIdx; idx < parsedSlotMins.length; idx += 1) {
+        const slotStartMin = parsedSlotMins[idx] ?? 0;
+        if (slotStartMin >= p.endMin) break;
+        if (p.startMin < slotStartMin && p.endMin > slotStartMin) {
+          for (const cId of targetChairs) {
+            const cell = chairMap.get(`${cId}_${slotStartMin}`);
+            if (cell) cell.continuingAppointments.push(a);
           }
         }
       }
     }
 
-    // Single pass over parsedDayMaintenanceBlocks (Zero .filter() GC pressure)
+    // Single O(M * span) pass over parsedDayMaintenanceBlocks (Zero .filter() GC pressure)
     for (const m of parsedDayMaintenanceBlocks) {
-      for (const hour of timeSlots) {
-        const [sH, sM] = hour.split(":").map(Number);
-        const slotStartMin = (sH ?? 0) * 60 + (sM ?? 0);
-        const slotEndMin = slotStartMin + gridStep;
-
-        const matchesSlot = m.block.isReservation
-          ? m.startMin < slotEndMin && m.endMin > slotStartMin
-          : m.startMin >= slotStartMin && m.startMin < slotEndMin;
-        if (matchesSlot) {
+      if (m.block.isReservation) {
+        const firstIdx = Math.max(
+          0,
+          Math.floor((m.startMin - firstSlotMin) / gridStep),
+        );
+        for (let idx = firstIdx; idx < parsedSlotMins.length; idx += 1) {
+          const slotStartMin = parsedSlotMins[idx] ?? 0;
+          if (slotStartMin >= m.endMin) break;
+          if (m.startMin < slotStartMin + gridStep && m.endMin > slotStartMin) {
+            const cell = chairMap.get(`${m.chairId}_${slotStartMin}`);
+            if (cell) cell.cellMaintenance.push(m.block);
+          }
+        }
+      } else {
+        const startIdx = resolveSlotIndex(m.startMin);
+        if (startIdx >= 0) {
+          const slotStartMin = parsedSlotMins[startIdx] ?? 0;
           const cell = chairMap.get(`${m.chairId}_${slotStartMin}`);
           if (cell) cell.cellMaintenance.push(m.block);
         }
@@ -293,7 +339,18 @@ export function useScheduleGridData({
     dayAppointments,
   ]);
 
-  // Calculate cross-chair and intra-chair collisions on the active date
+  const emergencyReserveHourSet = useMemo(() => {
+    const hours = new Set<string>();
+    for (const slot of emergencyReserveSlots) {
+      const startTime = typeof slot.startTime === "string" ? slot.startTime : "";
+      if (!startTime) continue;
+      const rHour = toDateTimeLocalValue(startTime, timezone).slice(11, 13);
+      if (rHour) hours.add(rHour);
+    }
+    return hours;
+  }, [emergencyReserveSlots, toDateTimeLocalValue, timezone]);
+
+  // Calculate cross-chair and intra-chair collisions on the active date via O(N log N) sweep-line
   const collisionMap = useMemo(() => {
     const collisions = new Map<
       string,
@@ -311,23 +368,25 @@ export function useScheduleGridData({
         appt: a,
         sMs: Date.parse(a.startsAt),
         eMs: Date.parse(a.endsAt),
-      }));
+      }))
+      .filter((item) => Number.isFinite(item.sMs) && Number.isFinite(item.eMs))
+      .sort((a, b) => a.sMs - b.sMs);
 
-    for (let i = 0; i < occupyingAppointments.length; i++) {
+    for (let i = 0; i < occupyingAppointments.length; i += 1) {
       const item1 = occupyingAppointments[i];
       if (!item1) continue;
       const a1 = item1.appt;
       const s1 = item1.sMs;
       const e1 = item1.eMs;
-      if (!Number.isFinite(s1) || !Number.isFinite(e1)) continue;
 
-      for (let j = i + 1; j < occupyingAppointments.length; j++) {
+      for (let j = i + 1; j < occupyingAppointments.length; j += 1) {
         const item2 = occupyingAppointments[j];
         if (!item2) continue;
+        // Sorted by start time: once s2 >= e1, no subsequent appointment can overlap [s1, e1)
+        if (item2.sMs >= e1) break;
         const a2 = item2.appt;
         const s2 = item2.sMs;
         const e2 = item2.eMs;
-        if (!Number.isFinite(s2) || !Number.isFinite(e2)) continue;
 
         const isOverlapping = areIntervalsOverlapping(s1, e1, s2, e2);
         if (isOverlapping) {
@@ -426,6 +485,7 @@ export function useScheduleGridData({
     chairSlotCellMap,
     doctorSlotMap,
     emergencyReserveSlots,
+    emergencyReserveHourSet,
     collisionMap,
     patientLookupMap,
     staffLookupMap,

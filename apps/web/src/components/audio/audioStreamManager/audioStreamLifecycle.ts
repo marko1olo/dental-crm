@@ -7,6 +7,7 @@ import { logger } from "../../../utils/logger";
 import {
 	DENTAL_AUDIO_WORKLET_PROCESSOR_NAME,
 	registerDentalAudioWorklet,
+	revokeAudioWorkletBlobUrl,
 } from "../AudioWorkletProcessor";
 import {
 	createAudioContext,
@@ -110,4 +111,5 @@ export function disposeAudioStreamNodes(nodes: {
 	[nodes.compressorNode, nodes.limiterNode, nodes.gainNode, nodes.analyserNode, nodes.sourceNode].forEach((n) => disconnectNode(n, "node"));
 	if (nodes.mediaStream) stopMediaStreamTracks(nodes.mediaStream);
 	if (nodes.audioContext) closeAudioContext(nodes.audioContext);
+	revokeAudioWorkletBlobUrl();
 }

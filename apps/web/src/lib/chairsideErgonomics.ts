@@ -10,6 +10,7 @@
  * Constitution: THE_HAMMER_MASTER_PROMPT.md, AGENTS.md, DESIGNER_VISUAL_INQUISITION_BIBLE.md
  */
 
+import { getSharedAudioContext } from "../services/audio/sharedAudioContext";
 import { clientLogger } from "../services/logging/clientLogger";
 import { emitClinicEvent } from "./clinicEventBus";
 
@@ -25,20 +26,10 @@ export type TactileEarconType =
 	| "scan"
 	| "privacy";
 
-let audioCtx: AudioContext | null = null;
-
 function getErgonomicsAudioContext(): AudioContext | null {
-	if (typeof window === "undefined") return null;
 	try {
-		interface WindowWithWebkitAudio extends Window {
-			AudioContext?: typeof AudioContext;
-			webkitAudioContext?: typeof AudioContext;
-		}
-		const win: WindowWithWebkitAudio = window;
-		const AudioContextClass = win.AudioContext || win.webkitAudioContext;
-		if (!AudioContextClass) return null;
-		const activeCtx = audioCtx ?? new AudioContextClass();
-		audioCtx = activeCtx;
+		const activeCtx = getSharedAudioContext();
+		if (!activeCtx) return null;
 		if (activeCtx.state === "suspended") {
 			void activeCtx.resume().catch((err: unknown) => {
 				clientLogger.warn("chairsideErgonomics", "Failed to resume AudioContext", {

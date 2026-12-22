@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import type { Dashboard } from "@dental/shared";
 import type { ClinicProfileDraft } from "../../AppConstants";
@@ -15,6 +15,9 @@ import {
 import type { PatientSelectionStateSlice } from "./types";
 import type { VisitNoteForm } from "../../AppHelpers";
 import { useShallow } from "zustand/react/shallow";
+
+const EMPTY_VISIT_NOTE_FORM = {} as VisitNoteForm;
+const EMPTY_TOOTH_ROWS_VALUE = () => [];
 
 interface UsePatientSelectionStateProps {
 	dashboard: Dashboard | null;
@@ -55,8 +58,8 @@ export function usePatientSelectionState({
 		clinicProfileDraft,
 		activeDoctor: null,
 		activeAppointment: null,
-		visitNoteForm: {} as VisitNoteForm,
-		clinicalToothRowsValue: () => [],
+		visitNoteForm: EMPTY_VISIT_NOTE_FORM,
+		clinicalToothRowsValue: EMPTY_TOOTH_ROWS_VALUE,
 	});
 
 	const {
@@ -102,23 +105,43 @@ export function usePatientSelectionState({
 			});
 	}, [selectedPatientId, dashboard, recordRecentPatientMutateAsync]);
 
-	return {
-		...patient,
-		query,
-		setQuery,
-		selectedPatientId,
-		setSelectedPatientId,
-		selectedPatient,
-		activePatient,
-		activeVisitPatient,
-		activePatientCallablePhone,
-		activePatientHasCallablePhone,
-		activePatientInsight,
-		savePatientCore,
-		createPatient,
-		updatePatientCoreDraft,
-		updatePatientAdministrativeProfileDraft,
-		patient,
-		patientIntakeLogic,
-	};
+	return useMemo(
+		() => ({
+			...patient,
+			query,
+			setQuery,
+			selectedPatientId,
+			setSelectedPatientId,
+			selectedPatient,
+			activePatient,
+			activeVisitPatient,
+			activePatientCallablePhone,
+			activePatientHasCallablePhone,
+			activePatientInsight,
+			savePatientCore,
+			createPatient,
+			updatePatientCoreDraft,
+			updatePatientAdministrativeProfileDraft,
+			patient,
+			patientIntakeLogic,
+		}),
+		[
+			patient,
+			query,
+			setQuery,
+			selectedPatientId,
+			setSelectedPatientId,
+			selectedPatient,
+			activePatient,
+			activeVisitPatient,
+			activePatientCallablePhone,
+			activePatientHasCallablePhone,
+			activePatientInsight,
+			savePatientCore,
+			createPatient,
+			updatePatientCoreDraft,
+			updatePatientAdministrativeProfileDraft,
+			patientIntakeLogic,
+		],
+	);
 }

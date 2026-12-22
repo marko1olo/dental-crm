@@ -5,7 +5,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
-import { isPlainRecord, unwrapEnvelope } from "@dental/shared/api-client";
+import { isPlainRecord, unwrapApiEnvelope as unwrapEnvelope } from "../../../lib/apiResponseHandler";
 import { AudioStreamManager } from "../../../components/audio/AudioStreamManager";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";

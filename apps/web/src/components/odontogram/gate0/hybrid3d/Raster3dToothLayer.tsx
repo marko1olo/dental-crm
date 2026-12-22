@@ -11,7 +11,7 @@
  * - Instant Wheeler 2.0 vector (<AnatomicalTooth>) fallback for pediatric teeth (51-85), A4 print, or failed image load
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { isMaxillaryTooth } from "@dental/shared";
 import type { ToothData } from "../../chart/types/toothRendererTypes";
 import { isLowSpecFilterDisabled } from "../../chart/types/toothRendererTypes";
@@ -45,29 +45,65 @@ import {
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-function useIsPrintMedia(): boolean {
-	const [isPrint, setIsPrint] = useState<boolean>(false);
+// Ref-counted singleton print-media subscription: 2 global listeners total across all 32 teeth
+// (instead of 32 x 3 = 96 window/matchMedia listeners), torn down cleanly to 0 on last unmount.
+const printMediaSubscribers = new Set<() => void>();
+let isPrintMediaSnapshot = false;
+let detachPrintMediaListeners: (() => void) | null = null;
 
-	useEffect(() => {
-		if (typeof window === "undefined") return;
-		const onBeforePrint = () => setIsPrint(true);
-		const onAfterPrint = () => setIsPrint(false);
+function notifyPrintMediaSubscribers(next: boolean): void {
+	if (isPrintMediaSnapshot === next) return;
+	isPrintMediaSnapshot = next;
+	for (const listener of printMediaSubscribers) {
+		listener();
+	}
+}
+
+function subscribePrintMedia(listener: () => void): () => void {
+	printMediaSubscribers.add(listener);
+	if (typeof window !== "undefined" && detachPrintMediaListeners === null) {
+		const onBeforePrint = () => notifyPrintMediaSubscribers(true);
+		const onAfterPrint = () => notifyPrintMediaSubscribers(false);
 		window.addEventListener("beforeprint", onBeforePrint);
 		window.addEventListener("afterprint", onAfterPrint);
 		const mql = typeof window.matchMedia === "function" ? window.matchMedia("print") : null;
-		const onMediaChange = (e: MediaQueryListEvent) => setIsPrint(e.matches);
+		const onMediaChange = (e: MediaQueryListEvent) => notifyPrintMediaSubscribers(e.matches);
 		if (mql) {
-			if (mql.matches) setIsPrint(true);
+			if (mql.matches) isPrintMediaSnapshot = true;
 			mql.addEventListener("change", onMediaChange);
 		}
-		return () => {
+		detachPrintMediaListeners = () => {
 			window.removeEventListener("beforeprint", onBeforePrint);
 			window.removeEventListener("afterprint", onAfterPrint);
 			mql?.removeEventListener("change", onMediaChange);
+			isPrintMediaSnapshot = false;
 		};
-	}, []);
+	}
 
-	return isPrint;
+	return () => {
+		printMediaSubscribers.delete(listener);
+		if (printMediaSubscribers.size === 0 && detachPrintMediaListeners !== null) {
+			const detach = detachPrintMediaListeners;
+			detachPrintMediaListeners = null;
+			detach();
+		}
+	};
+}
+
+function getPrintMediaSnapshot(): boolean {
+	return isPrintMediaSnapshot;
+}
+
+function getPrintMediaServerSnapshot(): boolean {
+	return false;
+}
+
+function useIsPrintMedia(): boolean {
+	return useSyncExternalStore(
+		subscribePrintMedia,
+		getPrintMediaSnapshot,
+		getPrintMediaServerSnapshot,
+	);
 }
 
 function useObservedCellWidth(
@@ -307,18 +343,16 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 							/>
 							<g clipPath={`url(#${sid("ponticCrown")})`}>
 								<g transform={ponticSpriteTransform}>
-									<g mask={`url(#${sid("sil")})`}>
-										<image
-											href={g.spritePath}
-											x={0}
-											y={0}
-											width={g.w}
-											height={g.h}
-											opacity={isDark ? 0.82 : 0.9}
-											onError={handleImageError}
-											data-testid={`raster3d-sprite-image-${toothNumber}`}
-										/>
-									</g>
+									<image
+										href={g.spritePath}
+										x={0}
+										y={0}
+										width={g.w}
+										height={g.h}
+										opacity={isDark ? 0.82 : 0.9}
+										onError={handleImageError}
+										data-testid={`raster3d-sprite-image-${toothNumber}`}
+									/>
 								</g>
 								<path
 									d={ponticFullPath}
@@ -339,18 +373,21 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 						<g transform={impactedTransform}>
 							<g clipPath={spriteClipPath}>
 								<g clipPath={model.resection ? `url(#${sid("cut")})` : undefined}>
-									<g mask={`url(#${sid("sil")})`}>
-										<image
-											href={g.spritePath}
-											x={0}
-											y={0}
-											width={g.w}
-											height={g.h}
-											onError={handleImageError}
-											data-testid={`raster3d-sprite-image-${toothNumber}`}
-										/>
-										{model.ghost === "none" && <Raster3dPathologyOverlay {...sharedProps} />}
-									</g>
+									{/* Base WebP sprite carries its own alpha channel — render directly outside <mask> to prevent Chromium SVG alpha-mask blank-crown race */}
+									<image
+										href={g.spritePath}
+										x={0}
+										y={0}
+										width={g.w}
+										height={g.h}
+										onError={handleImageError}
+										data-testid={`raster3d-sprite-image-${toothNumber}`}
+									/>
+									{model.ghost === "none" && (
+										<g mask={`url(#${sid("sil")})`}>
+											<Raster3dPathologyOverlay {...sharedProps} />
+										</g>
+									)}
 									{model.resection && primaryApex && (
 										<ellipse
 											data-testid={`r3d-apicoectomy-${toothNumber}`}

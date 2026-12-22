@@ -1,9 +1,11 @@
-import React from "react";
+import React, { memo, useMemo } from "react";
 import { Moon, Sun } from "lucide-react";
+import type { Appointment } from "@dental/shared";
 import { DecoupledDragGhost } from "../DecoupledDragGhost";
 import type {
   ScheduleAppointmentTrackProps,
   AppointmentTrackController,
+  SlotCellData,
 } from "./types";
 import {
   DEFAULT_EMPTY_SLOT_CELL_DATA,
@@ -20,6 +22,8 @@ export interface AppointmentTrackGridLinesProps {
   props: ScheduleAppointmentTrackProps;
   controller: AppointmentTrackController;
 }
+
+const EMPTY_APPOINTMENTS: Appointment[] = [];
 
 function renderTimeAxisCell(
   hour: string,
@@ -76,10 +80,53 @@ function renderTimeAxisCell(
   );
 }
 
-function renderContinuousTrackGridlines(
-  slots: readonly string[],
-  chairCount: number,
-) {
+/**
+ * Isolated leaf owning the 30-second clinic clock tick (`useClinicTimeInfo`).
+ * Keeps all 200+ slot cells & appointment cards completely immune to clock re-renders.
+ */
+export const ScheduleTimeAxisAndIndicator = memo(function ScheduleTimeAxisAndIndicator({
+  timeSlots,
+  gridStep,
+  dateKey,
+  timezone,
+  baseSlotHeightPx,
+  leftOffset,
+}: {
+  readonly timeSlots: string[];
+  readonly gridStep: 15 | 30 | 60;
+  readonly dateKey: string;
+  readonly timezone: string;
+  readonly baseSlotHeightPx: number;
+  readonly leftOffset: string;
+}) {
+  const timeInfo = useClinicTimeInfo(dateKey, timezone);
+  const activeMinutes = timeInfo.isToday ? timeInfo.currentTotalMinutes : null;
+
+  return (
+    <>
+      {timeSlots.map((hour, hIndex) =>
+        renderTimeAxisCell(hour, hIndex, gridStep, baseSlotHeightPx, activeMinutes),
+      )}
+      <ScheduleCurrentTimeIndicator
+        timeSlots={timeSlots}
+        gridStep={gridStep}
+        dateKey={dateKey}
+        timezone={timezone}
+        baseSlotHeightPx={baseSlotHeightPx}
+        leftOffset={leftOffset}
+        timeInfoOverride={timeInfo}
+      />
+    </>
+  );
+});
+
+const ContinuousTrackGridlines = memo(function ContinuousTrackGridlines({
+  slots,
+  chairCount,
+}: {
+  readonly slots: readonly string[];
+  readonly chairCount: number;
+}) {
   return (
     <>
       {slots.map((hour, hIndex) => {
@@ -122,15 +169,95 @@ function renderContinuousTrackGridlines(
       ))}
     </>
   );
+});
+
+interface CellRenderMeta {
+  readonly cellData: SlotCellData;
+  readonly unrenderedContinuing: Appointment[];
+  readonly skipCell: boolean;
 }
+
+/**
+ * Pure deterministic O(S * C) precomputation of continuing-appointment ownership
+ * so slot cells never mutate a shared Set during render and stay safe under React.memo.
+ */
+function buildSlotRenderMetaMap(
+  slotGroups: readonly (readonly string[])[],
+  chairs: readonly { id: string }[],
+  chairSlotCellMap: Map<string, SlotCellData>,
+  emptyCellData: SlotCellData,
+): Map<string, CellRenderMeta> {
+  const result = new Map<string, CellRenderMeta>();
+  const renderedIds = new Set<string>();
+
+  for (const slots of slotGroups) {
+    for (const hour of slots) {
+      const slotStartMin = calcSlotStartMin(hour);
+      for (const chair of chairs) {
+        const key = `${chair.id}_${slotStartMin}`;
+        const cellData = chairSlotCellMap.get(key) ?? emptyCellData;
+        if (cellData.cellAppointments.length > 0) {
+          for (const a of cellData.cellAppointments) {
+            renderedIds.add(a.id);
+          }
+          result.set(key, {
+            cellData,
+            unrenderedContinuing: EMPTY_APPOINTMENTS,
+            skipCell: false,
+          });
+          continue;
+        }
+        if (cellData.continuingAppointments.length > 0) {
+          const unrendered = cellData.continuingAppointments.filter(
+            (cA) => !renderedIds.has(cA.id),
+          );
+          if (unrendered.length === 0) {
+            result.set(key, {
+              cellData,
+              unrenderedContinuing: EMPTY_APPOINTMENTS,
+              skipCell: true,
+            });
+          } else {
+            for (const a of unrendered) {
+              renderedIds.add(a.id);
+            }
+            result.set(key, {
+              cellData,
+              unrenderedContinuing: unrendered,
+              skipCell: false,
+            });
+          }
+          continue;
+        }
+        result.set(key, {
+          cellData,
+          unrenderedContinuing: EMPTY_APPOINTMENTS,
+          skipCell: false,
+        });
+      }
+    }
+  }
+
+  return result;
+}
+
+function resolveCellScopedInteractionId(
+  targetId: string | null,
+  appointments: readonly Appointment[],
+): string | null {
+  if (!targetId || appointments.length === 0) return null;
+  for (let i = 0; i < appointments.length; i += 1) {
+    if (appointments[i]?.id === targetId) return targetId;
+  }
+  return null;
+}
+
+const FALLBACK_SINGLE_CHAIR = { id: "chair-1", name: "Кресло 1" };
 
 export function AppointmentTrackGridLines({
   props,
   controller,
 }: AppointmentTrackGridLinesProps) {
-  const renderedApptIds = new Set<string>();
-  const timeInfo = useClinicTimeInfo(props.dateKey, props.timezone);
-  const activeMinutes = timeInfo.isToday ? timeInfo.currentTotalMinutes : null;
   const {
     canSplitShift,
     morningSlots,
@@ -140,8 +267,182 @@ export function AppointmentTrackGridLines({
     handleSlotDrop,
   } = controller;
 
+  const emptyCellData = props.EMPTY_SLOT_CELL_DATA ?? DEFAULT_EMPTY_SLOT_CELL_DATA;
+  const splitChair = props.effectiveChairs[0] ?? FALLBACK_SINGLE_CHAIR;
+
+  const slotRenderMetaMap = useMemo(
+    () =>
+      canSplitShift
+        ? buildSlotRenderMetaMap(
+            [morningSlots, eveningSlots],
+            [splitChair],
+            props.chairSlotCellMap,
+            emptyCellData,
+          )
+        : buildSlotRenderMetaMap(
+            [props.timeSlots],
+            props.effectiveChairs,
+            props.chairSlotCellMap,
+            emptyCellData,
+          ),
+    [
+      canSplitShift,
+      morningSlots,
+      eveningSlots,
+      splitChair,
+      props.timeSlots,
+      props.effectiveChairs,
+      props.chairSlotCellMap,
+      emptyCellData,
+    ],
+  );
+
+  // Destructure stable track props explicitly so fast-changing hover/menu IDs
+  // stay cell-scoped and unaffected memoized slot cells skip re-rendering cleanly.
+  const {
+    densityMode,
+    timeSlots,
+    gridStep,
+    effectiveChairs,
+    dateKey,
+    chairSlotCellMap,
+    EMPTY_SLOT_CELL_DATA,
+    patientName,
+    dashboard,
+    handleRemoveMaintenance,
+    doctors,
+    patientLookupMap,
+    staffLookupMap,
+    labOrderLookupMap,
+    collisionMap,
+    timezone,
+    toDateTimeLocalValue,
+    appointmentLabels,
+    onAppointmentClick,
+    onAppointmentDoubleClick,
+    handleSelectMobileAppt,
+    onQuickStatusChange,
+    handleAdjustAppointmentDuration,
+    handleShiftAppointmentLateness,
+    handleReassignAppointmentChair,
+    handleReassignAppointmentDoctor,
+    handleFreeSlotToWaitlist,
+    handleAppointmentMouseEnter,
+    handleAppointmentMouseLeave,
+    handleKeepHovered,
+    handleToggleStatusPicker,
+    handleToggleMenu,
+    handleCloseStatusPicker,
+    handleCloseMenu,
+    appointments,
+    getDoctorForChairAndHour,
+    selectedDoctorId,
+    effectiveChairAssignments,
+    effectiveMaintenanceBlocks,
+    onAppointmentMove,
+    onSlotClick,
+    emergencyReserveSlots,
+    emergencyReserveHourSet,
+  } = props;
+
+  const stableTrackProps = useMemo<ScheduleAppointmentTrackProps>(
+    () => ({
+      densityMode,
+      timeSlots,
+      gridStep,
+      effectiveChairs,
+      dateKey,
+      chairSlotCellMap,
+      EMPTY_SLOT_CELL_DATA,
+      patientName,
+      dashboard,
+      handleRemoveMaintenance,
+      doctors,
+      patientLookupMap,
+      staffLookupMap,
+      labOrderLookupMap,
+      collisionMap,
+      timezone,
+      toDateTimeLocalValue,
+      appointmentLabels,
+      hoveredApptId: null,
+      activeStatusPickerApptId: null,
+      activeMenuApptId: null,
+      onAppointmentClick,
+      onAppointmentDoubleClick,
+      handleSelectMobileAppt,
+      onQuickStatusChange,
+      handleAdjustAppointmentDuration,
+      handleShiftAppointmentLateness,
+      handleReassignAppointmentChair,
+      handleReassignAppointmentDoctor,
+      handleFreeSlotToWaitlist,
+      handleAppointmentMouseEnter,
+      handleAppointmentMouseLeave,
+      handleKeepHovered,
+      handleToggleStatusPicker,
+      handleToggleMenu,
+      handleCloseStatusPicker,
+      handleCloseMenu,
+      appointments,
+      getDoctorForChairAndHour,
+      selectedDoctorId,
+      effectiveChairAssignments,
+      effectiveMaintenanceBlocks,
+      onAppointmentMove,
+      onSlotClick,
+      emergencyReserveSlots,
+      emergencyReserveHourSet,
+    }),
+    [
+      densityMode,
+      timeSlots,
+      gridStep,
+      effectiveChairs,
+      dateKey,
+      chairSlotCellMap,
+      EMPTY_SLOT_CELL_DATA,
+      patientName,
+      dashboard,
+      handleRemoveMaintenance,
+      doctors,
+      patientLookupMap,
+      staffLookupMap,
+      labOrderLookupMap,
+      collisionMap,
+      timezone,
+      toDateTimeLocalValue,
+      appointmentLabels,
+      onAppointmentClick,
+      onAppointmentDoubleClick,
+      handleSelectMobileAppt,
+      onQuickStatusChange,
+      handleAdjustAppointmentDuration,
+      handleShiftAppointmentLateness,
+      handleReassignAppointmentChair,
+      handleReassignAppointmentDoctor,
+      handleFreeSlotToWaitlist,
+      handleAppointmentMouseEnter,
+      handleAppointmentMouseLeave,
+      handleKeepHovered,
+      handleToggleStatusPicker,
+      handleToggleMenu,
+      handleCloseStatusPicker,
+      handleCloseMenu,
+      appointments,
+      getDoctorForChairAndHour,
+      selectedDoctorId,
+      effectiveChairAssignments,
+      effectiveMaintenanceBlocks,
+      onAppointmentMove,
+      onSlotClick,
+      emergencyReserveSlots,
+      emergencyReserveHourSet,
+    ],
+  );
+
   if (canSplitShift) {
-    const chair = props.effectiveChairs[0] ?? { id: "chair-1", name: "Кресло 1" };
+    const chair = splitChair;
     return (
       <>
         <DecoupledDragGhost />
@@ -167,16 +468,26 @@ export function AppointmentTrackGridLines({
                 gridTemplateRows: `repeat(${morningSlots.length}, ${baseSlotHeightPx}px)`,
               }}
             >
-              {renderContinuousTrackGridlines(morningSlots, 1)}
-              {morningSlots.map((hour, hIndex) =>
-                renderTimeAxisCell(hour, hIndex, props.gridStep, baseSlotHeightPx, activeMinutes),
-              )}
+              <ContinuousTrackGridlines slots={morningSlots} chairCount={1} />
+              <ScheduleTimeAxisAndIndicator
+                timeSlots={morningSlots}
+                gridStep={props.gridStep}
+                dateKey={props.dateKey}
+                timezone={props.timezone}
+                baseSlotHeightPx={baseSlotHeightPx}
+                leftOffset="clamp(72px, 5vw, 84px)"
+              />
               {morningSlots.map((hour, hIndex) => {
                 const slotStartMin = calcSlotStartMin(hour);
-                const cellData =
-                  props.chairSlotCellMap.get(`${chair.id}_${slotStartMin}`) ??
-                  props.EMPTY_SLOT_CELL_DATA ??
-                  DEFAULT_EMPTY_SLOT_CELL_DATA;
+                const meta = slotRenderMetaMap.get(`${chair.id}_${slotStartMin}`);
+                if (meta?.skipCell) return null;
+                const cellData = meta?.cellData ?? emptyCellData;
+                const unrenderedContinuing =
+                  meta?.unrenderedContinuing ?? EMPTY_APPOINTMENTS;
+                const activeAppts =
+                  cellData.cellAppointments.length > 0
+                    ? cellData.cellAppointments
+                    : unrenderedContinuing;
                 return (
                   <AppointmentTimeSlotCell
                     key={`morning-slot-${chair.id}-${hour}`}
@@ -188,22 +499,16 @@ export function AppointmentTrackGridLines({
                     isLastCol={true}
                     colIndex={2}
                     cellData={cellData}
-                    renderedApptIds={renderedApptIds}
+                    unrenderedContinuing={unrenderedContinuing}
+                    scopedHoveredApptId={resolveCellScopedInteractionId(props.hoveredApptId, activeAppts)}
+                    scopedActiveMenuApptId={resolveCellScopedInteractionId(props.activeMenuApptId, activeAppts)}
+                    scopedActiveStatusPickerApptId={resolveCellScopedInteractionId(props.activeStatusPickerApptId, activeAppts)}
                     onSlotDrop={handleSlotDrop}
                     effectiveDensityMode={effectiveDensityMode}
-                    props={props}
+                    props={stableTrackProps}
                   />
                 );
               })}
-              <ScheduleCurrentTimeIndicator
-                timeSlots={morningSlots}
-                gridStep={props.gridStep}
-                dateKey={props.dateKey}
-                timezone={props.timezone}
-                baseSlotHeightPx={baseSlotHeightPx}
-                leftOffset="clamp(72px, 5vw, 84px)"
-                timeInfoOverride={timeInfo}
-              />
             </div>
           </div>
 
@@ -225,16 +530,26 @@ export function AppointmentTrackGridLines({
                 gridTemplateRows: `repeat(${eveningSlots.length}, ${baseSlotHeightPx}px)`,
               }}
             >
-              {renderContinuousTrackGridlines(eveningSlots, 1)}
-              {eveningSlots.map((hour, hIndex) =>
-                renderTimeAxisCell(hour, hIndex, props.gridStep, baseSlotHeightPx, activeMinutes),
-              )}
+              <ContinuousTrackGridlines slots={eveningSlots} chairCount={1} />
+              <ScheduleTimeAxisAndIndicator
+                timeSlots={eveningSlots}
+                gridStep={props.gridStep}
+                dateKey={props.dateKey}
+                timezone={props.timezone}
+                baseSlotHeightPx={baseSlotHeightPx}
+                leftOffset="clamp(72px, 5vw, 84px)"
+              />
               {eveningSlots.map((hour, hIndex) => {
                 const slotStartMin = calcSlotStartMin(hour);
-                const cellData =
-                  props.chairSlotCellMap.get(`${chair.id}_${slotStartMin}`) ??
-                  props.EMPTY_SLOT_CELL_DATA ??
-                  DEFAULT_EMPTY_SLOT_CELL_DATA;
+                const meta = slotRenderMetaMap.get(`${chair.id}_${slotStartMin}`);
+                if (meta?.skipCell) return null;
+                const cellData = meta?.cellData ?? emptyCellData;
+                const unrenderedContinuing =
+                  meta?.unrenderedContinuing ?? EMPTY_APPOINTMENTS;
+                const activeAppts =
+                  cellData.cellAppointments.length > 0
+                    ? cellData.cellAppointments
+                    : unrenderedContinuing;
                 return (
                   <AppointmentTimeSlotCell
                     key={`evening-slot-${chair.id}-${hour}`}
@@ -246,22 +561,16 @@ export function AppointmentTrackGridLines({
                     isLastCol={true}
                     colIndex={2}
                     cellData={cellData}
-                    renderedApptIds={renderedApptIds}
+                    unrenderedContinuing={unrenderedContinuing}
+                    scopedHoveredApptId={resolveCellScopedInteractionId(props.hoveredApptId, activeAppts)}
+                    scopedActiveMenuApptId={resolveCellScopedInteractionId(props.activeMenuApptId, activeAppts)}
+                    scopedActiveStatusPickerApptId={resolveCellScopedInteractionId(props.activeStatusPickerApptId, activeAppts)}
                     onSlotDrop={handleSlotDrop}
                     effectiveDensityMode={effectiveDensityMode}
-                    props={props}
+                    props={stableTrackProps}
                   />
                 );
               })}
-              <ScheduleCurrentTimeIndicator
-                timeSlots={eveningSlots}
-                gridStep={props.gridStep}
-                dateKey={props.dateKey}
-                timezone={props.timezone}
-                baseSlotHeightPx={baseSlotHeightPx}
-                leftOffset="clamp(72px, 5vw, 84px)"
-                timeInfoOverride={timeInfo}
-              />
             </div>
           </div>
         </div>
@@ -285,12 +594,20 @@ export function AppointmentTrackGridLines({
         }}
       >
         {/* 0. Continuous Background Gridlines (solid hour lines, dashed half-hour lines, vertical chair borders) */}
-        {renderContinuousTrackGridlines(props.timeSlots, props.effectiveChairs.length)}
+        <ContinuousTrackGridlines
+          slots={props.timeSlots}
+          chairCount={props.effectiveChairs.length}
+        />
 
-        {/* 1. Time Column Labels (Column 1 — crisp whole-hour & half-hour markers aligned to slot line) */}
-        {props.timeSlots.map((hour, hIndex) =>
-          renderTimeAxisCell(hour, hIndex, props.gridStep, baseSlotHeightPx, activeMinutes),
-        )}
+        {/* 1 & 3. Isolated Time Axis + Current-Time Anchor (30s tick never touches grid cells/cards) */}
+        <ScheduleTimeAxisAndIndicator
+          timeSlots={props.timeSlots}
+          gridStep={props.gridStep}
+          dateKey={props.dateKey}
+          timezone={props.timezone}
+          baseSlotHeightPx={baseSlotHeightPx}
+          leftOffset="clamp(124px, 8.6vw, 132px)"
+        />
 
         {/* 2. Chair Grid Cells (Columns 2 .. effectiveChairs.length + 1) */}
         {props.timeSlots.map((hour, hIndex) => {
@@ -298,10 +615,15 @@ export function AppointmentTrackGridLines({
           return props.effectiveChairs.map((chair, chairIndex) => {
             const colIndex = chairIndex + 2;
             const isLastCol = chairIndex === props.effectiveChairs.length - 1;
-            const cellData =
-              props.chairSlotCellMap.get(`${chair.id}_${slotStartMin}`) ??
-              props.EMPTY_SLOT_CELL_DATA ??
-              DEFAULT_EMPTY_SLOT_CELL_DATA;
+            const meta = slotRenderMetaMap.get(`${chair.id}_${slotStartMin}`);
+            if (meta?.skipCell) return null;
+            const cellData = meta?.cellData ?? emptyCellData;
+            const unrenderedContinuing =
+              meta?.unrenderedContinuing ?? EMPTY_APPOINTMENTS;
+            const activeAppts =
+              cellData.cellAppointments.length > 0
+                ? cellData.cellAppointments
+                : unrenderedContinuing;
             return (
               <AppointmentTimeSlotCell
                 key={`panoramic-slot-${chair.id}-${hour}`}
@@ -313,25 +635,17 @@ export function AppointmentTrackGridLines({
                 isLastCol={isLastCol}
                 colIndex={colIndex}
                 cellData={cellData}
-                renderedApptIds={renderedApptIds}
+                unrenderedContinuing={unrenderedContinuing}
+                scopedHoveredApptId={resolveCellScopedInteractionId(props.hoveredApptId, activeAppts)}
+                scopedActiveMenuApptId={resolveCellScopedInteractionId(props.activeMenuApptId, activeAppts)}
+                scopedActiveStatusPickerApptId={resolveCellScopedInteractionId(props.activeStatusPickerApptId, activeAppts)}
                 onSlotDrop={handleSlotDrop}
                 effectiveDensityMode={effectiveDensityMode}
-                props={props}
+                props={stableTrackProps}
               />
             );
           });
         })}
-
-        {/* 3. Calm Clinical Current-Time Anchor */}
-        <ScheduleCurrentTimeIndicator
-          timeSlots={props.timeSlots}
-          gridStep={props.gridStep}
-          dateKey={props.dateKey}
-          timezone={props.timezone}
-          baseSlotHeightPx={baseSlotHeightPx}
-          leftOffset="clamp(124px, 8.6vw, 132px)"
-          timeInfoOverride={timeInfo}
-        />
       </div>
     </>
   );

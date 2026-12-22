@@ -59,48 +59,55 @@ export function buildProfileAndLegalHelpers(
 	};
 }
 
+const EMPTY_RECORD: Record<string, never> = {};
+const EMPTY_ARRAY: never[] = [];
+const EMPTY_STRING_SET: Set<string> = new Set();
+const IDENTITY_FN = (v: unknown): unknown => v;
+
+const STATIC_LEGACY_STUBS_AND_FALLBACKS: LegacyStubsAndFallbacks = {
+	attachPricelistImage: async (_file: File) => {},
+	clearPricelistImage: () => {},
+	draft: null,
+	isDraftAccepting: false,
+	isDraftLoading: false,
+	isPendingVisitSyncing: false,
+	lastPendingVisitSaveAt: null,
+	lastServerDraftSavedAt: null,
+	lastVisitSaveReceipt: null,
+	localDraftWasRestored: false,
+	pendingVisitSaveCount: 0,
+	serverDraftSyncState: "idle",
+	goToVisitDictation: () => {},
+	handleQuickConsult: () => {},
+	isQuickConsultLoading: false,
+	documentIngestionTarget: "smart_import",
+	setDocumentIngestionTarget: (_target: DocumentIngestionTarget) => {},
+	selectedSpecialty: "",
+	setSelectedSpecialty: () => {},
+	setSelectedProtocolId: () => {},
+	visitToothStateByCode: EMPTY_RECORD,
+	serviceTitle: (serviceId: string) => serviceId,
+	money: (v: unknown) => `${v ?? 0} ₽`,
+	activeCommunicationTasks: null,
+	addImagingViewerNoteAnnotation: null,
+	applyProtocolTemplate: null,
+	applyProtocolTemplateDirectly: null,
+	assembleSpeechRecording: async () => {},
+	chooseRecognitionPreset: null,
+	selectedPaymentReceiptTotalRub: 0,
+	selectedProtocolTemplate: null,
+	selectedTaxPaymentTotalRub: 0,
+	shiftWarnings: null,
+	specialtiesWithTemplates: EMPTY_ARRAY,
+	specialtyProtocolTemplates: EMPTY_ARRAY,
+	visibleVisitSpecialtyFocusOptions: EMPTY_ARRAY,
+	visitPrimaryAction: null,
+	visitSafetyCards: EMPTY_ARRAY,
+	visitWorkflowSteps: EMPTY_ARRAY,
+};
+
 export function buildLegacyStubsAndFallbacks(): LegacyStubsAndFallbacks {
-	return {
-		attachPricelistImage: async (_file: File) => {},
-		clearPricelistImage: () => {},
-		draft: null,
-		isDraftAccepting: false,
-		isDraftLoading: false,
-		isPendingVisitSyncing: false,
-		lastPendingVisitSaveAt: null,
-		lastServerDraftSavedAt: null,
-		lastVisitSaveReceipt: null,
-		localDraftWasRestored: false,
-		pendingVisitSaveCount: 0,
-		serverDraftSyncState: "idle",
-		goToVisitDictation: () => {},
-		handleQuickConsult: () => {},
-		isQuickConsultLoading: false,
-		documentIngestionTarget: "smart_import",
-		setDocumentIngestionTarget: (_target: DocumentIngestionTarget) => {},
-		selectedSpecialty: "",
-		setSelectedSpecialty: () => {},
-		setSelectedProtocolId: () => {},
-		visitToothStateByCode: {},
-		serviceTitle: (serviceId: string) => serviceId,
-		money: (v: unknown) => `${v ?? 0} ₽`,
-		activeCommunicationTasks: null,
-		addImagingViewerNoteAnnotation: null,
-		applyProtocolTemplate: null,
-		applyProtocolTemplateDirectly: null,
-		assembleSpeechRecording: async () => {},
-		chooseRecognitionPreset: null,
-		selectedPaymentReceiptTotalRub: 0,
-		selectedProtocolTemplate: null,
-		selectedTaxPaymentTotalRub: 0,
-		shiftWarnings: null,
-		specialtiesWithTemplates: [],
-		specialtyProtocolTemplates: [],
-		visibleVisitSpecialtyFocusOptions: [],
-		visitPrimaryAction: null,
-		visitSafetyCards: [],
-		visitWorkflowSteps: [],
-	};
+	return STATIC_LEGACY_STUBS_AND_FALLBACKS;
 }
 
 export function buildLegacyNormalizers(
@@ -111,7 +118,7 @@ export function buildLegacyNormalizers(
 		if (typeof fn === "function") {
 			return fn as (val: unknown) => unknown;
 		}
-		return (v: unknown) => v;
+		return IDENTITY_FN;
 	};
 
 	return {
@@ -187,18 +194,22 @@ export function buildLegacyFieldBindings(params: AppLogicCompatibilityInputParam
 	const chairScheduleDirtyIds =
 		chairScheduleDirty instanceof Set
 			? chairScheduleDirty
-			: new Set(Array.isArray(chairScheduleDirty) ? chairScheduleDirty : []);
+			: Array.isArray(chairScheduleDirty) && chairScheduleDirty.length > 0
+				? new Set(chairScheduleDirty)
+				: EMPTY_STRING_SET;
 
 	const staffScheduleDirty = scheduleLogic.staffScheduleDirtyIds;
 	const staffScheduleDirtyIds =
 		staffScheduleDirty instanceof Set
 			? staffScheduleDirty
-			: new Set(Array.isArray(staffScheduleDirty) ? staffScheduleDirty : []);
+			: Array.isArray(staffScheduleDirty) && staffScheduleDirty.length > 0
+				? new Set(staffScheduleDirty)
+				: EMPTY_STRING_SET;
 
 	return {
 		chairScheduleDirtyIds,
-		chairScheduleDrafts: scheduleLogic.chairScheduleDrafts ?? {},
-		chairScheduleSaveStates: scheduleLogic.chairScheduleSaveStates ?? {},
+		chairScheduleDrafts: scheduleLogic.chairScheduleDrafts ?? EMPTY_RECORD,
+		chairScheduleSaveStates: scheduleLogic.chairScheduleSaveStates ?? EMPTY_RECORD,
 		chairScheduleSavingId: scheduleLogic.chairScheduleSavingId ?? null,
 		newAppointmentError: scheduleLogic.newAppointmentError,
 		newChairHasMicroscope: scheduleLogic.newChairHasMicroscope,

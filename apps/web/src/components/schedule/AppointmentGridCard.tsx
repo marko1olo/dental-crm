@@ -8,7 +8,7 @@ import {
 	ListPlus,
 	Play,
 } from "lucide-react";
-import React, { memo, useCallback, useMemo, useRef } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import {
 	DenteContextMenu,
@@ -88,6 +88,15 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const cardRef = useRef<HTMLDivElement | null>(null);
 	const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const contextMenu = useContextMenuTrigger();
+
+	useEffect(() => {
+		return () => {
+			if (longPressTimerRef.current) {
+				clearTimeout(longPressTimerRef.current);
+				longPressTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const patObj = a.patientId ? patientLookupMap?.get(a.patientId) : undefined;
 	const resolveNameFn = getPatientName || patientNameFn;

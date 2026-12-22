@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import type { Appointment } from "@dental/shared";
 import { safeBuildSlotIso } from "../gridSlotMath";
 import {
@@ -134,8 +134,12 @@ export function useAppointmentTrackController(
   const [pendingSwap, setPendingSwap] = useState<PendingAppointmentSwap | null>(null);
   const [isSwapSubmitting, setIsSwapSubmitting] = useState(false);
 
-  const confirmPendingSwap = async () => {
-    if (!pendingSwap || typeof onAppointmentMove !== "function" || isSwapSubmitting) {
+  const latestPropsRef = useRef(props);
+  latestPropsRef.current = props;
+
+  const confirmPendingSwap = useCallback(async () => {
+    const current = latestPropsRef.current;
+    if (!pendingSwap || typeof current.onAppointmentMove !== "function" || isSwapSubmitting) {
       setPendingSwap(null);
       return;
     }
@@ -143,9 +147,9 @@ export function useAppointmentTrackController(
     try {
       const ok = await executeConfirmedAppointmentSwap({
         pendingSwap,
-        onAppointmentMove,
-        patients: dashboard?.patients,
-        patientName,
+        onAppointmentMove: current.onAppointmentMove,
+        patients: current.dashboard?.patients,
+        patientName: current.patientName,
       });
       if (ok) {
         setPendingSwap(null);
@@ -153,10 +157,25 @@ export function useAppointmentTrackController(
     } finally {
       setIsSwapSubmitting(false);
     }
-  };
+  }, [pendingSwap, isSwapSubmitting]);
 
-  // Slot drop helper for Drag-and-Drop & Waitlist items
-  const handleSlotDrop = (e: React.DragEvent, chair: { id: string; [key: string]: unknown }, hour: string) => {
+  // Slot drop helper for Drag-and-Drop & Waitlist items (ref-stabilized so slot cells never break React.memo)
+  const handleSlotDrop = useCallback(
+    (e: React.DragEvent, chair: { id: string; [key: string]: unknown }, hour: string) => {
+    const {
+      dateKey: curDateKey,
+      patientName: curPatientName,
+      dashboard: curDashboard,
+      timezone: curTimezone,
+      toDateTimeLocalValue: curToDateTimeLocalValue,
+      appointments: curAppointments,
+      getDoctorForChairAndHour: curGetDoctorForChairAndHour,
+      selectedDoctorId: curSelectedDoctorId,
+      effectiveChairAssignments: curEffectiveChairAssignments,
+      effectiveMaintenanceBlocks: curEffectiveMaintenanceBlocks,
+      onAppointmentMove: curOnAppointmentMove,
+      onSlotClick: curOnSlotClick,
+    } = latestPropsRef.current;
     if (inFlightDropRef.current) return;
     try {
       dragGhostManager.endDrag();
@@ -164,35 +183,35 @@ export function useAppointmentTrackController(
       if (!rawData) return;
       const data = JSON.parse(rawData);
       if (data?.type === "appointment" && data.appointmentId) {
-        const sourceAppt = (appointments ?? []).find(
+        const sourceAppt = (curAppointments ?? []).find(
           (x) => x.id === data.appointmentId,
         );
         if (!sourceAppt) return;
         const targetChairId = chair.id !== "default-chair" ? chair.id : null;
         const quantizedHour = snapSlotHourTo15Min(hour);
-        const assignedDocId = getDoctorForChairAndHour(chair.id, quantizedHour);
+        const assignedDocId = curGetDoctorForChairAndHour(chair.id, quantizedHour);
         const targetDoctorId =
-          selectedDoctorId || assignedDocId || sourceAppt.doctorUserId;
+          curSelectedDoctorId || assignedDocId || sourceAppt.doctorUserId;
         const targetDocName =
-          dashboard?.clinicSettings?.staff?.find((m) => m.id === targetDoctorId)
+          curDashboard?.clinicSettings?.staff?.find((m) => m.id === targetDoctorId)
             ?.fullName ||
-          effectiveChairAssignments[chair.id]?.doctorName ||
+          curEffectiveChairAssignments[chair.id]?.doctorName ||
           undefined;
         const slotDuration = data.durationMinutes || 30;
         const { startIso: targetStartIso, endIso: targetEndIso } =
-          safeBuildSlotIso(dateKey, quantizedHour, slotDuration, timezone);
+          safeBuildSlotIso(curDateKey, quantizedHour, slotDuration, curTimezone);
         const isSourceCito = isCitoAppointment(sourceAppt);
 
         // W62: Drop directly onto another appointment triggers Swap preview ("Было -> Станет")
-        if (typeof onAppointmentMove === "function") {
+        if (typeof curOnAppointmentMove === "function") {
           const preview = resolveOccupiedSlotSwapPreview({
             sourceAppt,
             targetStartIso,
             targetEndIso,
             targetChairId,
-            appointments,
-            timezone,
-            toDateTimeLocalValue,
+            appointments: curAppointments,
+            timezone: curTimezone,
+            toDateTimeLocalValue: curToDateTimeLocalValue,
           });
           if (preview) {
             setPendingSwap(preview);
@@ -209,15 +228,15 @@ export function useAppointmentTrackController(
             patientId: sourceAppt.patientId,
             isCito: isSourceCito,
           },
-          appointments,
+          curAppointments,
           {
             excludeAppointmentId: sourceAppt.id,
-            staff: dashboard?.clinicSettings?.staff,
-            chairs: dashboard?.clinicSettings?.chairs,
-            patients: dashboard?.patients,
-            chairMaintenanceBlocks: effectiveMaintenanceBlocks,
+            staff: curDashboard?.clinicSettings?.staff,
+            chairs: curDashboard?.clinicSettings?.chairs,
+            patients: curDashboard?.patients,
+            chairMaintenanceBlocks: curEffectiveMaintenanceBlocks,
             formatTimeFn: (iso) =>
-              toDateTimeLocalValue(iso, timezone).slice(11, 16),
+              curToDateTimeLocalValue(iso, curTimezone).slice(11, 16),
             isCito: isSourceCito,
             allowCitoOverbooking: isSourceCito,
           },
@@ -242,10 +261,10 @@ export function useAppointmentTrackController(
         const prevChairId = sourceAppt.chairId;
         const prevDoctorUserId = sourceAppt.doctorUserId;
 
-        if (typeof onAppointmentMove === "function") {
+        if (typeof curOnAppointmentMove === "function") {
           inFlightDropRef.current = true;
           void Promise.resolve(
-            onAppointmentMove(sourceAppt.id, {
+            curOnAppointmentMove(sourceAppt.id, {
               startsAt: targetStartIso,
               endsAt: targetEndIso,
               chairId: targetChairId,
@@ -255,14 +274,14 @@ export function useAppointmentTrackController(
             }),
           ).then((result) => {
             if (result !== false) {
-              const pName = patientName
-                ? patientName(dashboard?.patients ?? [], sourceAppt.patientId)
+              const pName = curPatientName
+                ? curPatientName(curDashboard?.patients ?? [], sourceAppt.patientId)
                 : "Пациент";
               showRollbackToast(
                 `«${pName}» перенесен(а) на ${quantizedHour}`,
                 () => {
                   void Promise.resolve(
-                    onAppointmentMove(sourceAppt.id, {
+                    curOnAppointmentMove(sourceAppt.id, {
                       startsAt: prevStartsAt,
                       endsAt: prevEndsAt,
                       chairId: prevChairId,
@@ -281,8 +300,8 @@ export function useAppointmentTrackController(
             inFlightDropRef.current = false;
           });
         } else {
-          onSlotClick({
-            dateKey,
+          curOnSlotClick({
+            dateKey: curDateKey,
             startTime: quantizedHour,
             chairId: targetChairId,
             doctorUserId: targetDoctorId,
@@ -295,23 +314,23 @@ export function useAppointmentTrackController(
       } else if (data?.type === "waitlist_item" && data.item) {
         const waitlistItem = data.item;
         const targetChairId = chair.id !== "default-chair" ? chair.id : null;
-        const assignedDocId = getDoctorForChairAndHour(chair.id, hour);
+        const assignedDocId = curGetDoctorForChairAndHour(chair.id, hour);
         const targetDoctorId =
-          selectedDoctorId ||
+          curSelectedDoctorId ||
           assignedDocId ||
           waitlistItem.preferredDoctorId ||
-          (dashboard?.clinicSettings?.staff?.find(
+          (curDashboard?.clinicSettings?.staff?.find(
             (m) => m.active && m.role === "doctor",
           )?.id ??
             null);
         const targetWaitlistDocName =
-          dashboard?.clinicSettings?.staff?.find((m) => m.id === targetDoctorId)
+          curDashboard?.clinicSettings?.staff?.find((m) => m.id === targetDoctorId)
             ?.fullName ||
-          effectiveChairAssignments[chair.id]?.doctorName ||
+          curEffectiveChairAssignments[chair.id]?.doctorName ||
           undefined;
         const slotDuration = waitlistItem.durationMinutes || 30;
         const { startIso: targetStartIso, endIso: targetEndIso } =
-          safeBuildSlotIso(dateKey, hour, slotDuration, timezone);
+          safeBuildSlotIso(curDateKey, hour, slotDuration, curTimezone);
 
         const collisionCheck = checkAppointmentResourceCollision(
           {
@@ -321,13 +340,13 @@ export function useAppointmentTrackController(
             chairId: targetChairId,
             patientId: waitlistItem.patientId,
           },
-          appointments,
+          curAppointments,
           {
-            staff: dashboard?.clinicSettings?.staff,
-            chairs: dashboard?.clinicSettings?.chairs,
-            patients: dashboard?.patients,
+            staff: curDashboard?.clinicSettings?.staff,
+            chairs: curDashboard?.clinicSettings?.chairs,
+            patients: curDashboard?.patients,
             formatTimeFn: (iso) =>
-              toDateTimeLocalValue(iso, timezone).slice(11, 16),
+              curToDateTimeLocalValue(iso, curTimezone).slice(11, 16),
           },
         );
 
@@ -339,8 +358,8 @@ export function useAppointmentTrackController(
           );
         }
 
-        onSlotClick({
-          dateKey,
+        curOnSlotClick({
+          dateKey: curDateKey,
           startTime: hour,
           chairId: targetChairId,
           doctorUserId: targetDoctorId,
@@ -373,25 +392,46 @@ export function useAppointmentTrackController(
     } catch (err) {
       clientLogger.warn("[useAppointmentTrackController] Invalid drag-and-drop JSON payload", err);
     }
-  };
+  },
+  [],
+  );
 
   const isSingleChair = effectiveChairs.length === 1;
-  const morningSlots = timeSlots.filter(isMorningSlot);
-  const eveningSlots = timeSlots.filter((s) => !isMorningSlot(s));
+  const morningSlots = useMemo(() => timeSlots.filter(isMorningSlot), [timeSlots]);
+  const eveningSlots = useMemo(
+    () => timeSlots.filter((s) => !isMorningSlot(s)),
+    [timeSlots],
+  );
   const canSplitShift =
     isSingleChair && morningSlots.length > 0 && eveningSlots.length > 0;
+  const closePendingSwap = useCallback(() => setPendingSwap(null), []);
 
-  return {
-    effectiveDensityMode,
-    baseSlotHeightPx,
-    handleSlotDrop,
-    canSplitShift,
-    morningSlots,
-    eveningSlots,
-    isSingleChair,
-    pendingSwap,
-    isSwapSubmitting,
-    confirmPendingSwap,
-    closePendingSwap: () => setPendingSwap(null),
-  };
+  return useMemo(
+    () => ({
+      effectiveDensityMode,
+      baseSlotHeightPx,
+      handleSlotDrop,
+      canSplitShift,
+      morningSlots,
+      eveningSlots,
+      isSingleChair,
+      pendingSwap,
+      isSwapSubmitting,
+      confirmPendingSwap,
+      closePendingSwap,
+    }),
+    [
+      effectiveDensityMode,
+      baseSlotHeightPx,
+      handleSlotDrop,
+      canSplitShift,
+      morningSlots,
+      eveningSlots,
+      isSingleChair,
+      pendingSwap,
+      isSwapSubmitting,
+      confirmPendingSwap,
+      closePendingSwap,
+    ],
+  );
 }

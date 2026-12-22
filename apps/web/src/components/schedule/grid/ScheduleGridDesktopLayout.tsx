@@ -12,11 +12,18 @@ import { ScheduleGridModalsAndSheet } from "./ScheduleGridModalsAndSheet";
 import { ScheduleCockpitLeftPanel } from "./ScheduleCockpitLeftPanel";
 import { ScheduleAppointmentInspector } from "../inspector";
 import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHelper";
-import { calcBaseSlotHeightPx, computeSmartGridInitialScrollTop } from "./scheduleAppointmentTrackModules/appointmentTrackUtils";
+import {
+  DEFAULT_EMPTY_SLOT_CELL_DATA,
+  calcBaseSlotHeightPx,
+  computeSmartGridInitialScrollTop,
+} from "./scheduleAppointmentTrackModules/appointmentTrackUtils";
 import type { ScheduleGridDesktopLayoutProps } from "./scheduleGridDesktopLayoutTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export type { ScheduleGridDesktopLayoutProps };
+
+const EMPTY_PATIENT_LOOKUP_MAP = new Map<string, never>();
+const EMPTY_STAFF_LOOKUP_MAP = new Map<string, never>();
 
 export function ScheduleGridDesktopLayout({
   props,
@@ -305,11 +312,7 @@ export function ScheduleGridDesktopLayout({
             effectiveChairs={duty.effectiveChairs}
             dateKey={dateKey}
             chairSlotCellMap={gridData.chairSlotCellMap}
-            EMPTY_SLOT_CELL_DATA={{
-              cellAppointments: [],
-              continuingAppointments: [],
-              cellMaintenance: [],
-            }}
+            EMPTY_SLOT_CELL_DATA={DEFAULT_EMPTY_SLOT_CELL_DATA}
             patientName={patientName}
             dashboard={dashboard}
             handleRemoveMaintenance={handleRemoveMaintenanceBlock}
@@ -350,6 +353,7 @@ export function ScheduleGridDesktopLayout({
             onAppointmentMove={onAppointmentMove}
             onSlotClick={onSlotClick}
             emergencyReserveSlots={gridData.emergencyReserveSlots}
+            emergencyReserveHourSet={gridData.emergencyReserveHourSet}
           />
 
           <ScheduleGridFooter
@@ -371,8 +375,8 @@ export function ScheduleGridDesktopLayout({
             appointments={appointments}
             dateKey={dateKey}
             onDateChange={handleDateChange}
-            patientLookupMap={gridData.patientLookupMap || new Map()}
-            staffLookupMap={gridData.staffLookupMap || new Map()}
+            patientLookupMap={gridData.patientLookupMap || EMPTY_PATIENT_LOOKUP_MAP}
+            staffLookupMap={gridData.staffLookupMap || EMPTY_STAFF_LOOKUP_MAP}
             toDateTimeLocalValue={toDateTimeLocalValue}
             timezone={timezone}
             appointmentLabels={appointmentLabels}

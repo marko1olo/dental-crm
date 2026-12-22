@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { resolveTeethRange } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
 import {
@@ -25,6 +25,13 @@ export function useOdontogramToothClickHandler({
 	updateToothState,
 	patientId,
 }: UseOdontogramToothClickHandlerParams) {
+	// Keep fast-changing selection arrays in refs so handleToothClick reference stays 100% stable
+	// across 1-tooth selection clicks and all 31 untouched Wheeler 2.5D cells skip re-render.
+	const selectedTeethRef = useRef(selectedTeeth);
+	selectedTeethRef.current = selectedTeeth;
+	const activeSurfacesRef = useRef(activeSurfaces);
+	activeSurfacesRef.current = activeSurfaces;
+
 	const handleToothClick = useCallback(
 		(
 			arg1: number | React.MouseEvent,
@@ -40,6 +47,8 @@ export function useOdontogramToothClickHandler({
 			useAppStore.getState().setActiveTooth(toothNumber);
 
 			const coords = calculateToothMenuCoordinates(rect, toothNumber);
+			const currentSelectedTeeth = selectedTeethRef.current;
+			const currentActiveSurfaces = activeSurfacesRef.current;
 
 			const mouseEv =
 				typeof arg1 === "object" &&
@@ -61,12 +70,12 @@ export function useOdontogramToothClickHandler({
 
 			if (isShift) {
 				const lastTooth =
-					selectedTeeth.length > 0
-						? selectedTeeth[selectedTeeth.length - 1]
+					currentSelectedTeeth.length > 0
+						? currentSelectedTeeth[currentSelectedTeeth.length - 1]
 						: toothNumber;
 				if (lastTooth && lastTooth !== toothNumber) {
 					const range = resolveTeethRange(lastTooth, toothNumber);
-					const combined = Array.from(new Set([...selectedTeeth, ...range]));
+					const combined = Array.from(new Set([...currentSelectedTeeth, ...range]));
 					setSelectedTeeth(combined);
 					if (setMenuConfig) setMenuConfig(null);
 					return;
@@ -74,16 +83,16 @@ export function useOdontogramToothClickHandler({
 			}
 
 			if (isMultiSelectMode || isCtrlOrMeta) {
-				const next = selectedTeeth.includes(toothNumber)
-					? selectedTeeth.filter((t) => t !== toothNumber)
-					: [...selectedTeeth, toothNumber];
+				const next = currentSelectedTeeth.includes(toothNumber)
+					? currentSelectedTeeth.filter((t) => t !== toothNumber)
+					: [...currentSelectedTeeth, toothNumber];
 				setSelectedTeeth(next);
 				if (setMenuConfig) setMenuConfig(null);
 			} else {
-				let currentSurfaces = !selectedTeeth.includes(toothNumber)
+				let currentSurfaces = !currentSelectedTeeth.includes(toothNumber)
 					? []
 					: surface
-						? [...activeSurfaces]
+						? [...currentActiveSurfaces]
 						: [];
 				if (surface && odontogramUseSurfaces) {
 					currentSurfaces = currentSurfaces.includes(surface)
@@ -112,9 +121,7 @@ export function useOdontogramToothClickHandler({
 			}
 		},
 		[
-			selectedTeeth,
 			setSelectedTeeth,
-			activeSurfaces,
 			setActiveSurfaces,
 			isMultiSelectMode,
 			odontogramUseSurfaces,

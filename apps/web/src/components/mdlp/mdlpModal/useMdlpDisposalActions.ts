@@ -6,7 +6,7 @@ import {
 } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
-	formatClinicTimeHm,
+	formatInClinicTz,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../GlobalToast";
@@ -131,7 +131,7 @@ export function useMdlpDisposalActions(
 		const pkgId = `MDLP-${Date.now().toString(36).toUpperCase()}`;
 		const newPkg: MdlpOfflinePackage = {
 			id: pkgId,
-			createdAt: formatClinicTimeHm(new Date(), clinicTz),
+			createdAt: formatInClinicTz(new Date(), clinicTz, "HH:mm"),
 			docNum: docNum || `АКТ-ВЫБЫТИЕ-${pkgId}`,
 			docDate, mode, itemsCount: itemsToQueue.length,
 			totalCostRub: itemsToQueue.reduce((acc, it) => acc + (it.costRub ?? 0), 0),
@@ -306,7 +306,7 @@ export function useMdlpDisposalActions(
 			const pkgId = `MDLP-${Date.now().toString(36).toUpperCase()}`;
 			const offlinePkg: MdlpOfflinePackage = {
 				id: pkgId,
-				createdAt: formatClinicTimeHm(new Date(), resolveStoreClinicTz()),
+				createdAt: formatInClinicTz(new Date(), resolveStoreClinicTz(), "HH:mm"),
 				docNum: docNum || `АКТ-ВЫБЫТИЕ-${pkgId}`,
 				docDate,
 				mode,

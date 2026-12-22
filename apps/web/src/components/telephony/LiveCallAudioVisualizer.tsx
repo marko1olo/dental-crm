@@ -43,13 +43,19 @@ export function LiveCallAudioVisualizer({
 		manager.ensureAudioContext();
 
 		let isRunning = true;
-		const updateMeters = () => {
+		let lastFrameTime = 0;
+		const FRAME_INTERVAL_MS = 66; // ~15 FPS meter update: avoids 180 setState/sec storm on 4 GB RAM PCs
+		const updateMeters = (timestamp: number) => {
 			if (!isRunning) return;
-			const currentStats = manager.getAudioStats();
-			const bars = manager.getAudioWaveform(14);
-			setStats(currentStats);
-			setWaveform(bars);
-			setMicError(manager.getMicrophoneError());
+			if (timestamp - lastFrameTime >= FRAME_INTERVAL_MS) {
+				lastFrameTime = timestamp;
+				const currentStats = manager.getAudioStats();
+				const bars = manager.getAudioWaveform(14);
+				const nextMicError = manager.getMicrophoneError();
+				setStats(currentStats);
+				setWaveform(bars);
+				setMicError((prev) => (prev === nextMicError ? prev : nextMicError));
+			}
 			animFrameRef.current = requestAnimationFrame(updateMeters);
 		};
 

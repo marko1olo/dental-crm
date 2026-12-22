@@ -82,14 +82,13 @@ export function useNavigationState(props?: UseNavigationStateProps): NavigationS
 	 * незанятых ролей вдобавок к своим.
 	 */
 	const uncoveredStaffRoles = useMemo(() => {
-		const covered = new Set(
+		const covered = new Set<string>(
 			(dashboard?.clinicSettings?.staff ?? [])
 				.filter((member) => member.active && member.role !== "owner")
-				.map((member) => member.role as string),
+				.map((member) => String(member.role)),
 		);
-		return (
-			["doctor", "administrator", "assistant", "manager"] as const
-		).filter((role) => !covered.has(role)) as string[];
+		const requiredRoles: readonly string[] = ["doctor", "administrator", "assistant", "manager"];
+		return requiredRoles.filter((role) => !covered.has(role));
 	}, [dashboard?.clinicSettings?.staff]);
 
 	const roleRecommendedActions = useMemo(() => {
@@ -171,29 +170,55 @@ export function useNavigationState(props?: UseNavigationStateProps): NavigationS
 		}
 	}, []);
 
-	return {
-		currentView,
-		setCurrentView,
-		settingsTab,
-		setSettingsTab,
-		selectedWorkspaceRole,
-		setSelectedWorkspaceRole,
-		activeSettingsTabButtonRef,
-		showAdministrationTopActions,
-		showDoctorVisitShortcut,
-		isDoctorShiftCockpitOpen,
-		openDoctorShiftCockpit,
-		closeDoctorShiftCockpit,
-		toggleDoctorShiftCockpit,
-		activeRolePolicy,
-		activeRoleQueue,
-		activeRoleWritableSections,
-		activeRoleRestrictedSections,
-		uncoveredStaffRoles,
-		roleRecommendedActions,
-		visibleRecommendedActions,
-		roleScheduleSuggestions,
-		visibleScheduleSuggestions,
-		navigationRouter,
-	};
+	return useMemo(
+		() => ({
+			currentView,
+			setCurrentView,
+			settingsTab,
+			setSettingsTab,
+			selectedWorkspaceRole,
+			setSelectedWorkspaceRole,
+			activeSettingsTabButtonRef,
+			showAdministrationTopActions,
+			showDoctorVisitShortcut,
+			isDoctorShiftCockpitOpen,
+			openDoctorShiftCockpit,
+			closeDoctorShiftCockpit,
+			toggleDoctorShiftCockpit,
+			activeRolePolicy,
+			activeRoleQueue,
+			activeRoleWritableSections,
+			activeRoleRestrictedSections,
+			uncoveredStaffRoles,
+			roleRecommendedActions,
+			visibleRecommendedActions,
+			roleScheduleSuggestions,
+			visibleScheduleSuggestions,
+			navigationRouter,
+		}),
+		[
+			currentView,
+			setCurrentView,
+			settingsTab,
+			setSettingsTab,
+			selectedWorkspaceRole,
+			setSelectedWorkspaceRole,
+			showAdministrationTopActions,
+			showDoctorVisitShortcut,
+			isDoctorShiftCockpitOpen,
+			openDoctorShiftCockpit,
+			closeDoctorShiftCockpit,
+			toggleDoctorShiftCockpit,
+			activeRolePolicy,
+			activeRoleQueue,
+			activeRoleWritableSections,
+			activeRoleRestrictedSections,
+			uncoveredStaffRoles,
+			roleRecommendedActions,
+			visibleRecommendedActions,
+			roleScheduleSuggestions,
+			visibleScheduleSuggestions,
+			navigationRouter,
+		],
+	);
 }

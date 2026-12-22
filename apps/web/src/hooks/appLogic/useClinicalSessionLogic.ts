@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
 import { useClinicalVisitLogic } from "../domains/useClinicalVisitLogic";
 import { useVisitLogic } from "../domains/useVisitLogic";
@@ -100,7 +100,7 @@ export function useClinicalSessionLogic(props: UseClinicalSessionLogicProps): Cl
 
 	const [clinicalToothRowsText, setClinicalToothRowsText] = useState<string>("");
 
-	function renderClinicalToothRowsEditor() {
+	const renderClinicalToothRowsEditor = useCallback(() => {
 		return React.createElement(
 			"label",
 			null,
@@ -121,36 +121,62 @@ export function useClinicalSessionLogic(props: UseClinicalSessionLogicProps): Cl
 				"Формат строки: зуб/сегмент | поверхности | статус | диагноз/находка | показание | действие | прогноз | пародонт | имплант/ортопедия | ортодонтия",
 			),
 		);
-	}
+	}, [clinicalToothRowsText]);
 
-	return {
-		...visitLogic,
-		clinicalVisitLogic,
-		odontogramUseSurfaces,
-		setOdontogramUseSurfaces,
-		odontogramViewMode,
-		setOdontogramViewMode,
-		toothRows,
-		toothStateByCode: visitToothStateByCode,
-		setToothState,
-		renderClinicalToothRowsEditor,
-		visitNoteForm,
-		updateVisitNoteField,
-		visitWarnings,
-		visitCloseChecklist,
-		visitDraftBuildMissingSteps,
-		visitDraftMissingFieldLabel,
-		visitDraftQualityLabels,
-		visitDraftReadyToBuild,
-		visitDraftSignalLabel,
-		visitDraftUserEditedRef,
-		visitNoteAcceptMissingSteps,
-		visitNoteActionLabel,
-		visitNoteFieldDefinitions,
-		visitNoteReadyToAccept,
-		visitNoteStatusLabel,
-		visitSaveReceiptText,
-		acceptDraftToVisit,
-		scrollToVisitArea,
-	};
+	return useMemo(
+		() => ({
+			...visitLogic,
+			clinicalVisitLogic,
+			odontogramUseSurfaces,
+			setOdontogramUseSurfaces,
+			odontogramViewMode,
+			setOdontogramViewMode,
+			toothRows,
+			toothStateByCode: visitToothStateByCode,
+			setToothState,
+			renderClinicalToothRowsEditor,
+			visitNoteForm,
+			updateVisitNoteField,
+			visitWarnings,
+			visitCloseChecklist,
+			visitDraftBuildMissingSteps,
+			visitDraftMissingFieldLabel,
+			visitDraftQualityLabels,
+			visitDraftReadyToBuild,
+			visitDraftSignalLabel,
+			visitDraftUserEditedRef,
+			visitNoteAcceptMissingSteps,
+			visitNoteActionLabel,
+			visitNoteFieldDefinitions,
+			visitNoteReadyToAccept,
+			visitNoteStatusLabel,
+			visitSaveReceiptText,
+			acceptDraftToVisit,
+			scrollToVisitArea,
+		}),
+		[
+			visitLogic,
+			clinicalVisitLogic,
+			odontogramUseSurfaces,
+			setOdontogramUseSurfaces,
+			odontogramViewMode,
+			setOdontogramViewMode,
+			visitToothStateByCode,
+			setToothState,
+			renderClinicalToothRowsEditor,
+			visitNoteForm,
+			updateVisitNoteField,
+			visitWarnings,
+			visitCloseChecklist,
+			visitDraftBuildMissingSteps,
+			visitDraftReadyToBuild,
+			visitDraftUserEditedRef,
+			visitNoteAcceptMissingSteps,
+			visitNoteActionLabel,
+			visitNoteReadyToAccept,
+			visitNoteStatusLabel,
+			acceptDraftToVisit,
+			scrollToVisitArea,
+		],
+	);
 }

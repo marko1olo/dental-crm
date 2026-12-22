@@ -8,7 +8,7 @@
  */
 
 import { AlertTriangle, Check, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	AUTHED_API_FILE_FAILURE,
 	downloadAuthedApiFile,
@@ -41,6 +41,18 @@ export function Counter(props: {
 export function ReconciliationActDownloadButton(props: { runId: string }) {
 	const [failure, setFailure] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const pendingRevokesRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+	useEffect(() => {
+		const pendingRevokes = pendingRevokesRef.current;
+		return () => {
+			for (const [url, timer] of pendingRevokes.entries()) {
+				clearTimeout(timer);
+				URL.revokeObjectURL(url);
+			}
+			pendingRevokes.clear();
+		};
+	}, []);
 
 	return (
 		<>
@@ -72,11 +84,14 @@ export function ReconciliationActDownloadButton(props: { runId: string }) {
 						);
 					} finally {
 						setBusy(false);
-						if (objectUrl)
-							window.setTimeout(
-								() => URL.revokeObjectURL(objectUrl as string),
-								60_000,
-							);
+						if (objectUrl) {
+							const urlToRevoke = objectUrl;
+							const timer = setTimeout(() => {
+								pendingRevokesRef.current.delete(urlToRevoke);
+								URL.revokeObjectURL(urlToRevoke);
+							}, 60_000);
+							pendingRevokesRef.current.set(urlToRevoke, timer);
+						}
 					}
 				}}
 			>

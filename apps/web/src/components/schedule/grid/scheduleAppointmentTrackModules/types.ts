@@ -13,7 +13,7 @@ import type { QuickBookingSlotInfo } from "../../QuickBookingDrawer";
 import type { ScheduleDensityMode } from "../../useScheduleState";
 
 export interface ScheduleAppointmentTrackProps {
-  densityMode?: ScheduleDensityMode;
+  densityMode?: ScheduleDensityMode | undefined;
   timeSlots: string[];
   gridStep: 15 | 30 | 60;
   effectiveChairs: Array<Chair | { id: string; name: string; color?: string | null | undefined; [key: string]: unknown }>;
@@ -87,6 +87,7 @@ export interface ScheduleAppointmentTrackProps {
     | undefined;
   onSlotClick: (slot: QuickBookingSlotInfo) => void;
   emergencyReserveSlots: Array<Record<string, unknown>>;
+  emergencyReserveHourSet?: ReadonlySet<string> | undefined;
 }
 
 export interface SlotCellData {

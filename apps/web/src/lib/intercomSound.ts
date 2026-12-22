@@ -5,23 +5,13 @@
  * Pure procedural synthesis with soft gain envelope (anti-click).
  */
 
+import { getSharedAudioContext } from "../services/audio/sharedAudioContext";
 import { clientLogger } from "../services/logging/clientLogger";
 
-interface WindowWithWebkitAudio extends Window {
-	webkitAudioContext?: typeof AudioContext;
-}
-
-let audioCtx: AudioContext | null = null;
-
 function getAudioContext(): AudioContext | null {
-	if (typeof window === "undefined") return null;
 	try {
-		const AudioContextClass =
-			window.AudioContext || (window as WindowWithWebkitAudio).webkitAudioContext;
-		if (!AudioContextClass) return null;
-		if (!audioCtx) {
-			audioCtx = new AudioContextClass();
-		}
+		const audioCtx = getSharedAudioContext();
+		if (!audioCtx) return null;
 		if (audioCtx.state === "suspended") {
 			audioCtx.resume().catch((err: unknown) => {
 				clientLogger.debug("intercomSound", "AudioContext resume skipped", {

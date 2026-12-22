@@ -1,10 +1,14 @@
-import React from "react";
-import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import React, { useMemo, useRef } from "react";
+import {
+	shallowEqualAppLogicSlice,
+	useOptionalAppLogicSelector,
+} from "../../contexts/AppLogicContext";
 import { panelStateText } from "../../lib/panelStateText";
 import { PanelLoadFailure } from "../PanelLoadFailure";
 import { OdontogramModuleMainView } from "./OdontogramModuleMainView";
 import { OdontogramModuleModalsBridge } from "./OdontogramModuleModalsBridge";
 import { TEETH_SUBJECT } from "./odontogramModuleConstants";
+import type { ToothData } from "./ToothChart";
 import { useOdontogramHotkeys } from "./useOdontogramHotkeys";
 import { useOdontogramModuleModalsState } from "./useOdontogramModuleModalsState";
 import { useOdontogramModuleSyncFacade } from "./useOdontogramModuleSyncFacade";
@@ -12,6 +16,10 @@ import { useOdontogramToothClickHandler } from "./useOdontogramToothClickHandler
 import "./odontogram.css";
 
 export * from "./odontogramModuleConstants";
+
+const EMPTY_SELECTED_TEETH: number[] = [];
+const EMPTY_ACTIVE_SURFACES: Record<number, string[]> = {};
+const NOOP = (): void => {};
 
 // Calibrated radial menu geometry SSOT (Mandate 8c):
 // const menuH = 380; Math.max(10, Math.min(window.innerHeight - 400, y));
@@ -30,25 +38,40 @@ export const OdontogramModule = React.memo(
 		dentitionMode: propDentitionMode,
 		initialSelectedTooth,
 	}: OdontogramModuleProps) => {
-		const logicCtx = useOptionalAppLogicContext();
-		const odontogramUseSurfaces = logicCtx?.odontogramUseSurfaces ?? false;
-		const activePatient = logicCtx?.activePatient ?? null;
-		const activeDoctor = logicCtx?.activeDoctor ?? null;
-		const auth = logicCtx?.auth ?? null;
-		const clinicProfile = logicCtx?.dashboard?.clinicSettings?.profile ?? null;
-		const odontogramPrintClinic = clinicProfile
-			? {
-					clinicName: clinicProfile.clinicName,
-					legalName: clinicProfile.legalName,
-					medicalLicenseNumber: clinicProfile.medicalLicenseNumber,
-					medicalLicenseIssuedAt: clinicProfile.medicalLicenseIssuedAt,
-					address: clinicProfile.address,
-					phone: clinicProfile.phone,
-					website: clinicProfile.website,
-					timezone: clinicProfile.timezone,
-				}
-			: null;
+		const {
+			odontogramUseSurfaces,
+			activePatient,
+			activeDoctor,
+			auth,
+			clinicProfile,
+		} = useOptionalAppLogicSelector(
+			(ctx) => ({
+				odontogramUseSurfaces: ctx?.odontogramUseSurfaces ?? false,
+				activePatient: ctx?.activePatient ?? null,
+				activeDoctor: ctx?.activeDoctor ?? null,
+				auth: ctx?.auth ?? null,
+				clinicProfile: ctx?.dashboard?.clinicSettings?.profile ?? null,
+			}),
+			shallowEqualAppLogicSlice,
+		);
+		const odontogramPrintClinic = useMemo(
+			() =>
+				clinicProfile
+					? {
+							clinicName: clinicProfile.clinicName,
+							legalName: clinicProfile.legalName,
+							medicalLicenseNumber: clinicProfile.medicalLicenseNumber,
+							medicalLicenseIssuedAt: clinicProfile.medicalLicenseIssuedAt,
+							address: clinicProfile.address,
+							phone: clinicProfile.phone,
+							website: clinicProfile.website,
+							timezone: clinicProfile.timezone,
+						}
+					: null,
+			[clinicProfile],
+		);
 		const modals = useOdontogramModuleModalsState();
+		const fallbackTeethDataRef = useRef<ToothData[]>([]);
 
 		const syncFacade = useOdontogramModuleSyncFacade({
 			patientId,
@@ -62,16 +85,16 @@ export const OdontogramModule = React.memo(
 
 		const { handleToothClick, handleApplyToothState } =
 			useOdontogramToothClickHandler({
-				selectedTeeth: syncFacade?.sync?.selectedTeeth ?? [],
-				setSelectedTeeth: syncFacade?.sync?.setSelectedTeeth ?? (() => {}),
-				activeSurfaces: syncFacade?.sync?.activeSurfaces ?? {},
-				setActiveSurfaces: syncFacade?.sync?.setActiveSurfaces ?? (() => {}),
+				selectedTeeth: syncFacade?.sync?.selectedTeeth ?? EMPTY_SELECTED_TEETH,
+				setSelectedTeeth: syncFacade?.sync?.setSelectedTeeth ?? NOOP,
+				activeSurfaces: syncFacade?.sync?.activeSurfaces ?? EMPTY_ACTIVE_SURFACES,
+				setActiveSurfaces: syncFacade?.sync?.setActiveSurfaces ?? NOOP,
 				isMultiSelectMode: syncFacade?.sync?.isMultiSelectMode ?? false,
 				odontogramUseSurfaces,
 				setMenuConfig: modals.setMenuConfig,
 				setRadialMenuData: modals.setRadialMenuData,
-				teethDataRef: syncFacade?.sync?.teethDataRef ?? { current: [] },
-				updateToothState: syncFacade?.sync?.updateToothState ?? (() => {}),
+				teethDataRef: syncFacade?.sync?.teethDataRef ?? fallbackTeethDataRef,
+				updateToothState: syncFacade?.sync?.updateToothState ?? NOOP,
 				patientId,
 			});
 

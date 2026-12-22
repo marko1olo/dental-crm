@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { Clock, Lock, X } from "lucide-react";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { GridAppointmentCard } from "../../AppointmentGridCard";
@@ -96,13 +96,16 @@ export function ChairMaintenanceCard({
   );
 }
 
-export function TrackAppointmentCard({
+export const TrackAppointmentCard = memo(function TrackAppointmentCard({
   appointment,
   chair,
   isNearBottom,
   isNearRightEdge,
   effectiveDensityMode,
   topOffsetPx = 0,
+  isHovered,
+  isStatusPickerOpen,
+  isMenuOpen,
   props,
 }: {
   appointment: Appointment;
@@ -111,6 +114,9 @@ export function TrackAppointmentCard({
   isNearRightEdge: boolean;
   effectiveDensityMode: ScheduleDensityMode;
   topOffsetPx?: number | undefined;
+  isHovered?: boolean | undefined;
+  isStatusPickerOpen?: boolean | undefined;
+  isMenuOpen?: boolean | undefined;
   props: ScheduleAppointmentTrackProps;
 }) {
   const baseSlotHeightPx = calcBaseSlotHeightPx(props.gridStep);
@@ -119,6 +125,10 @@ export function TrackAppointmentCard({
     : 30;
   const durationMin = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 30;
   const exactCardHeightPx = Math.max(46, Math.round((durationMin / (props.gridStep || 30)) * baseSlotHeightPx) - 4);
+  const effectiveIsHovered = isHovered ?? props.hoveredApptId === appointment.id;
+  const effectiveIsStatusPickerOpen =
+    isStatusPickerOpen ?? props.activeStatusPickerApptId === appointment.id;
+  const effectiveIsMenuOpen = isMenuOpen ?? props.activeMenuApptId === appointment.id;
 
   return (
     <div
@@ -148,9 +158,9 @@ export function TrackAppointmentCard({
       timezone={props.timezone}
       toDateTimeLocalValue={props.toDateTimeLocalValue}
       appointmentLabels={props.appointmentLabels}
-      isHovered={props.hoveredApptId === appointment.id}
-      isStatusPickerOpen={props.activeStatusPickerApptId === appointment.id}
-      isMenuOpen={props.activeMenuApptId === appointment.id}
+      isHovered={effectiveIsHovered}
+      isStatusPickerOpen={effectiveIsStatusPickerOpen}
+      isMenuOpen={effectiveIsMenuOpen}
       isNearBottom={isNearBottom}
       isNearRightEdge={isNearRightEdge}
       onAppointmentClick={props.onAppointmentClick}
@@ -172,4 +182,4 @@ export function TrackAppointmentCard({
     />
     </div>
   );
-}
+});

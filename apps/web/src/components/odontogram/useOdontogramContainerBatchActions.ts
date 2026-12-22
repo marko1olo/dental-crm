@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import {
 	markFrontalHygieneAction,
 	markIntactDentitionAction,
@@ -91,9 +91,12 @@ export function useOdontogramContainerBatchActions({
 		[onQuickStateChange, onMarkWisdomTeethMissing],
 	);
 
+	const selectedTeethRef = useRef(selectedTeeth);
+	selectedTeethRef.current = selectedTeeth;
+
 	const handleInvertSelection = useCallback(
-		() => invertSelectionAction(getAllTeeth, selectedTeeth, onSelectTeethGroup),
-		[getAllTeeth, selectedTeeth, onSelectTeethGroup],
+		() => invertSelectionAction(getAllTeeth, selectedTeethRef.current, onSelectTeethGroup),
+		[getAllTeeth, onSelectTeethGroup],
 	);
 
 	const handleClearSelection = useCallback(
@@ -116,12 +119,12 @@ export function useOdontogramContainerBatchActions({
 		(state: ToothState) =>
 			triggerQuickStateAction(
 				state,
-				selectedTeeth,
+				selectedTeethRef.current,
 				activeStampTool,
 				setActiveStampTool,
 				onQuickStateChange,
 			),
-		[selectedTeeth, activeStampTool, setActiveStampTool, onQuickStateChange],
+		[activeStampTool, setActiveStampTool, onQuickStateChange],
 	);
 
 	return {
