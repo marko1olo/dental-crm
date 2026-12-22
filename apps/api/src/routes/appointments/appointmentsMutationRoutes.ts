@@ -7,7 +7,6 @@ import {
 	updateAppointmentInDb,
 } from "../../db/appointmentsQuery.js";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
-import { db } from "../../db/client.js";
 import {
 	onTenantTxCommit,
 	runDetachedInTenantCtx,
@@ -94,12 +93,12 @@ async function checkLabOrderScheduleCollision(
 	startsAtStr: string,
 	allowOverride: boolean | undefined,
 	log?: FastifyRequest["log"] | undefined,
-	tx: TenantDb = db,
+	tx?: TenantDb,
 ): Promise<{
 	hasCollision: boolean;
 	conflictingOrder?: { id: string; dueDate: Date | null } | undefined;
 }> {
-	if (!patientId || !startsAtStr || allowOverride) {
+	if (!tx || !patientId || !startsAtStr || allowOverride) {
 		return { hasCollision: false };
 	}
 	const startsAtDate = new Date(startsAtStr);

@@ -173,6 +173,7 @@ export function ensureClinicalStaffAccess(
 		clinicalRole: identity.clinicalRole,
 		canSignMedicalRecords: identity.canSignMedicalRecords,
 		specialties: identity.specialties,
+		isMedicalWorker: identity.isMedicalWorker,
 	});
 	if (!clinicalAccess.hasClinicalAccess) {
 		reply.code(403).send({

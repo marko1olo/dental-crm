@@ -183,10 +183,6 @@ export function sendPatientDuplicate(
 						fullName: existing.fullName,
 						birthDate: existing.birthDate ?? null,
 						phone: existing.phone ?? null,
-						snils:
-							existing.snils ??
-							(existing.administrativeProfile?.snils as string | undefined) ??
-							null,
 					},
 				}
 			: {}),

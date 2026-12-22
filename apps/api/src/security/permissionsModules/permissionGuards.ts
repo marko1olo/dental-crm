@@ -4,7 +4,13 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	runDetachedInTenantCtx,
+	tenantAlsStorage,
+	withSavepoint,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../db/rls.js";
 import { auditEvents } from "../../db/schema/system.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -207,6 +213,14 @@ export async function requirePermission(
 		});
 		return null;
 	}
+	if (!identity.verified) {
+		reply.code(401).send({
+			error: "UnverifiedOrganizationNotAllowed",
+			message:
+				"Для проверки прав доступа требуется подписанный токен рабочего кабинета.",
+		});
+		return null;
+	}
 	if (!identity.userId || !identity.role) {
 		reply.code(401).send({
 			error: "StaffAuthRequired",
@@ -234,14 +248,29 @@ export async function requirePermission(
 			reason: hasAccess ? null : permissionRefusalMessage(actorRole, permission),
 		});
 
+	const alsStore = tenantAlsStorage.getStore();
+	const isReadOnlyTx = Boolean(tx && alsStore?.mode === "read_only");
 	try {
 		if (tx) {
-			await writeAudit(tx);
+			if (isReadOnlyTx) {
+				// Avoid 25006 / 25P02 inside READ ONLY transactions and avoid holding a second
+				// pool connection while the read transaction is still open: defer onto next tick.
+				setImmediate(() => {
+					void runDetachedInTenantCtx(orgId, writeAudit).catch((deferredErr: unknown) => {
+						request.log?.warn?.(
+							{ err: safeLogError(deferredErr), permission },
+							"Failed to write deferred rbac audit_event",
+						);
+					});
+				});
+			} else {
+				await withSavepoint(tx, writeAudit);
+			}
 		} else {
 			await withTenantWriteCtx(orgId, writeAudit);
 		}
-	} catch (auditErr) {
-		request.log?.warn?.({ err: auditErr, permission }, "Failed to write rbac audit_event");
+	} catch (auditErr: unknown) {
+		request.log?.warn?.({ err: safeLogError(auditErr), permission }, "Failed to write rbac audit_event");
 	}
 
 	if (!hasAccess) {
@@ -303,6 +332,15 @@ export function enforcePermissionWhenStaffKnown(
 	}
 
 	const cachedOverrides = getCachedRoleMatrixOverrides(identity.organizationId);
+	if (!cachedOverrides) {
+		// Warm overrides cache off-thread so subsequent sync checks observe DB role overrides.
+		void fetchRoleMatrixOverrides(identity.organizationId).catch((warmErr: unknown) => {
+			permissionLogger.debug(
+				{ err: safeLogError(warmErr), organizationId: identity.organizationId },
+				"[enforcePermissionWhenStaffKnown] Background roleMatrixOverrides warm failed",
+			);
+		});
+	}
 	const hasAccess = cachedOverrides
 		? roleHasPermissionWithOverrides(identity.role, permission, cachedOverrides)
 		: roleHasPermission(identity.role, permission);

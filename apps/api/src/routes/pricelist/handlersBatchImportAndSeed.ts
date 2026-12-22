@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantDb } from "../../db/rls.js";
 import {
 	seedBaseline804nServicesInDb,
 	ServiceCatalogStorageDisabledError,
@@ -14,6 +15,7 @@ export async function handleBatchImport(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -30,7 +32,7 @@ export async function handleBatchImport(
 	const { items, collisionStrategy } = parseResult.data;
 	try {
 		const { createdCount, updatedCount, skippedCount } =
-			await commitBatchImportItems(orgId, items, collisionStrategy);
+			await commitBatchImportItems(orgId, items, collisionStrategy, tx);
 
 		return reply.code(200).send({
 			success: true,
@@ -58,6 +60,7 @@ export async function handleSeedBaseline804n(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -72,7 +75,7 @@ export async function handleSeedBaseline804n(
 
 	const replace = Boolean(parseResult.data.replace);
 	try {
-		const result = await seedBaseline804nServicesInDb(orgId, { replace });
+		const result = await seedBaseline804nServicesInDb(orgId, { replace }, tx);
 		return reply.code(200).send(result);
 	} catch (error) {
 		if (error instanceof ServiceCatalogStorageDisabledError) {

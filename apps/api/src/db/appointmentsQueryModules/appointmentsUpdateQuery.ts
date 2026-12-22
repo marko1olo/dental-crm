@@ -8,7 +8,6 @@ import { and, asc, eq, gt, lt, or, type SQL } from "drizzle-orm";
 import {
 	updateAppointment as updateAppointmentInMemory,
 } from "../../sampleData.js";
-import { db } from "../client.js";
 import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
@@ -216,7 +215,8 @@ export async function updateAppointmentInDb(
 							eq(schema.scheduleSlotLeases.leaseToken, input.leaseToken),
 						),
 					)
-					.limit(1);
+					.limit(1)
+					.for("update");
 
 				if (!lease || lease.expiresAt.getTime() <= Date.now()) {
 					if (!input.allowOverbooking && !isEmergencyOverrideOverall) {
@@ -262,6 +262,31 @@ export async function updateAppointmentInDb(
 						}
 					}
 				}
+			}
+		} else {
+			const [locked] = await tx
+				.select()
+				.from(schema.appointments)
+				.where(
+					and(
+						eq(schema.appointments.id, appointmentId),
+						eq(schema.appointments.organizationId, organizationId),
+					),
+				)
+				.orderBy(asc(schema.appointments.id))
+				.limit(1)
+				.for("update");
+
+			if (!locked) throw new Error("Запись не найдена");
+
+			if (
+				input.expectedCurrentStatus &&
+				input.expectedCurrentStatus.length > 0 &&
+				!input.expectedCurrentStatus.includes(parseAppointmentStatus(locked.status))
+			) {
+				throw new Error(
+					`Слот уже занят другим администратором или приём больше не свободен (текущий статус: ${locked.status}).`,
+				);
 			}
 		}
 
@@ -330,10 +355,9 @@ export async function updateAppointmentInDb(
 		return row;
 	};
 
-	const updated =
-		executor && executor !== db
-			? await run(executor)
-			: await withTenantWriteCtx(organizationId, run);
+	const updated = executor
+		? await run(executor)
+		: await withTenantWriteCtx(organizationId, run);
 
 	if (!updated) throw new Error("Не удалось обновить запись на приём");
 

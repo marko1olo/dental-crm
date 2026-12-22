@@ -44,9 +44,20 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 			await db.delete(schema.xrayScans).where(eq(schema.xrayScans.organizationId, orgId));
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
+			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
 			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 
 			await db.insert(schema.organizations).values({ id: orgId, name: "Radiology Fixer Clinic" }).onConflictDoNothing();
+			await db.insert(schema.users).values({
+				id: fixtureUuid("radiologyUser", 9),
+				organizationId: orgId,
+				fullName: "Тестовый сотрудник радиологии",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			}).onConflictDoNothing();
+
 			await db.insert(schema.patients).values({
 				id: patientId,
 				organizationId: orgId,
@@ -87,6 +98,7 @@ describe("Radiology Fixer Defects Suite (SEV-1, SEV-2, SEV-3)", () => {
 			await db.delete(schema.xrayScans).where(eq(schema.xrayScans.organizationId, orgId));
 			await db.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await db.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
+			await db.delete(schema.users).where(eq(schema.users.organizationId, orgId));
 			await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 		});
 	});

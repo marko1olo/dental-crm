@@ -131,7 +131,22 @@ describe("studiesMeasurementsHandler RLS tx forwarding", () => {
 
 		const secret = authTokenSecret();
 		const clinicToken = signToken({ organizationId: orgId }, secret);
-		const staffToken = signToken({ role: "doctor", organizationId: orgId, userId: patientId }, secret);
+		const doctorUserId = fixtureUuid("measHandler", 3);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx
+				.insert(schema.users)
+				.values({
+					id: doctorUserId,
+					organizationId: orgId,
+					fullName: "Тестовый врач измерений",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+		const staffToken = signToken({ role: "doctor", organizationId: orgId, userId: doctorUserId }, secret);
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/imaging/studies/${studyId}/measurements`,

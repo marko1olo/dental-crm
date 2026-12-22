@@ -52,11 +52,11 @@ function requireDicomServiceAdminAccess(
 		});
 		return false;
 	}
-	if (principal.userId && (!principal.role || !DICOM_ADMIN_ROLES.has(principal.role))) {
+	if (!principal.userId || !principal.role || !DICOM_ADMIN_ROLES.has(principal.role)) {
 		reply.code(403).send({
 			error: "AdminRoleRequired",
 			protectedArea,
-			message: "Управление DICOM SCP и Vatech Bridge доступно только администратору или владельцу клиники.",
+			message: "Управление приёмом снимков доступно только администратору или владельцу клиники.",
 		});
 		return false;
 	}

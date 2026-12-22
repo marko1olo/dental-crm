@@ -3,12 +3,16 @@
  * распаковки, проверка Part 10 сигнатуры и безопасная авто-распаковка в кэш.
  */
 
-import { open, mkdir, lstat, writeFile, copyFile, chmod } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { open, mkdir, lstat, writeFile, rename, unlink, chmod } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { createInflateRaw } from "node:zlib";
 import { once } from "node:events";
+import yauzl from "yauzl";
 import {
 	hasDicomPart10Magic,
 	buildStudyManifest,
@@ -98,7 +102,10 @@ export async function readZipEntryPrefix(
 				}
 			});
 
-			inflater.on("error", () => finish(null));
+			inflater.on("error", (err: unknown) => {
+				logger.debug({ err: safeLogError(err), entryName: entry.name }, "ZIP prefix inflater error");
+				finish(null);
+			});
 			inflater.on("end", () => finish(Buffer.concat(chunks, totalOut)));
 
 			void (async () => {
@@ -305,8 +312,54 @@ export async function inspectZipForDicom(
 	}
 }
 
+const MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
+const MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
+const MAX_ZIP_COMPRESSION_RATIO = 100;
+const UNIX_FILE_TYPE_MASK = 0o170000;
+const UNIX_SYMLINK_MODE = 0o120000;
+
+function openZipStreamLazy(zipPath: string): Promise<yauzl.ZipFile> {
+	return new Promise<yauzl.ZipFile>((resolve, reject) => {
+		yauzl.open(zipPath, { lazyEntries: true, autoClose: false, decodeStrings: true }, (err, zipfile) => {
+			if (err || !zipfile) {
+				reject(err ?? new Error("Failed to open ZIP archive"));
+				return;
+			}
+			resolve(zipfile);
+		});
+	});
+}
+
+function openZipEntryStream(zipfile: yauzl.ZipFile, entry: yauzl.Entry): Promise<NodeJS.ReadableStream> {
+	return new Promise<NodeJS.ReadableStream>((resolve, reject) => {
+		zipfile.openReadStream(entry, (err, stream) => {
+			if (err || !stream) {
+				reject(err ?? new Error(`Failed to open ZIP entry stream: ${entry.fileName}`));
+				return;
+			}
+			resolve(stream);
+		});
+	});
+}
+
+function normalizeSafeArchiveRelativePath(rawEntryName: string): string | null {
+	if (isUnsafeArchiveEntryName(rawEntryName)) return null;
+	const posixNormalized = path.posix.normalize(rawEntryName.replace(/\\/g, "/")).replace(/^\/+/, "");
+	if (
+		!posixNormalized ||
+		posixNormalized === "." ||
+		posixNormalized === ".." ||
+		posixNormalized.startsWith("../") ||
+		posixNormalized.includes("\0")
+	) {
+		return null;
+	}
+	return posixNormalized;
+}
+
 /**
- * Автоматическая распаковка ZIP-архива в целевой каталог кэша
+ * Автоматическая потоковая распаковка ZIP-архива в целевой каталог кэша через yauzl
+ * (без буферизации всего файла в RAM, с защитой от symlink, Zip-Slip, bomb-ratio и коллизий имён).
  */
 export async function unpackZipArchive(
 	zipPath: string,
@@ -321,230 +374,208 @@ export async function unpackZipArchive(
 		errorsCollector?.push(`Отклонён символический/недопустимый ZIP-архив: ${zipPath}`);
 		return extractedPaths;
 	}
-	await mkdir(destinationDir, { recursive: true });
+	const resolvedDest = path.resolve(destinationDir);
+	await mkdir(resolvedDest, { recursive: true });
 
-	const fileHandle = await open(zipPath, "r");
+	const zipfile = await openZipStreamLazy(zipPath);
+	const seenRelativePaths = new Set<string>();
+	let cumulativeUncompressedBytes = 0;
 
 	try {
-		// Читаем Central Directory
-		const tailLength = Math.min(stats.size, ZIP_EOCD_SEARCH_WINDOW);
-		const tailBuf = Buffer.alloc(tailLength);
-		await fileHandle.read(tailBuf, 0, tailLength, stats.size - tailLength);
+		await new Promise<void>((resolve, reject) => {
+			let settled = false;
+			let processing = false;
 
-		let eocdOffset = -1;
-		for (let i = tailBuf.length - 22; i >= 0; i--) {
-			if (tailBuf.readUInt32LE(i) === 0x06054b50) {
-				eocdOffset = i;
-				break;
-			}
-		}
-		if (eocdOffset < 0) return extractedPaths;
+			const finishOk = () => {
+				if (settled) return;
+				settled = true;
+				resolve();
+			};
+			const finishErr = (err: unknown) => {
+				if (settled) return;
+				settled = true;
+				reject(err);
+			};
 
-		const totalEntries = tailBuf.readUInt16LE(eocdOffset + 10);
-		const centralDirSize = tailBuf.readUInt32LE(eocdOffset + 12);
-		const centralDirOffset = tailBuf.readUInt32LE(eocdOffset + 16);
+			zipfile.on("error", (err) => {
+				logger.warn({ err: safeLogError(err), zipPath }, "yauzl ZIP stream error during unpack");
+				finishErr(err);
+			});
 
-		const MAX_ZIP_CENTRAL_DIR_BYTES = 32 * 1024 * 1024;
-		const MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
-		const MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
-		if (
-			centralDirSize > MAX_ZIP_CENTRAL_DIR_BYTES ||
-			centralDirOffset + centralDirSize > stats.size
-		) {
-			return extractedPaths;
-		}
+			zipfile.on("end", () => {
+				if (!processing) finishOk();
+			});
 
-		const cdBuf = Buffer.alloc(centralDirSize);
-		await fileHandle.read(cdBuf, 0, centralDirSize, centralDirOffset);
+			zipfile.on("entry", (entry: yauzl.Entry) => {
+				processing = true;
+				void (async () => {
+					const entryName = entry.fileName;
 
-		let cursor = 0;
-		let entryIndex = 0;
-		let cumulativeUncompressedBytes = 0;
+					// Пропускаем директории
+					if (entryName.endsWith("/") || entryName.endsWith("\\")) {
+						return;
+					}
 
-		while (cursor + 46 <= cdBuf.length && entryIndex < totalEntries) {
-			if (cdBuf.readUInt32LE(cursor) !== 0x02014b50) break;
-			const method = cdBuf.readUInt16LE(cursor + 10);
-			const compSize = cdBuf.readUInt32LE(cursor + 20);
-			const uncompSize = cdBuf.readUInt32LE(cursor + 24);
-			const nameLen = cdBuf.readUInt16LE(cursor + 28);
-			const extraLen = cdBuf.readUInt16LE(cursor + 30);
-			const commLen = cdBuf.readUInt16LE(cursor + 32);
-			const localOffset = cdBuf.readUInt32LE(cursor + 42);
+					// Блокируем Unix symlinks
+					const unixFileType = (entry.externalFileAttributes >>> 16) & UNIX_FILE_TYPE_MASK;
+					if (unixFileType === UNIX_SYMLINK_MODE) {
+						logger.warn({ zipPath, entryName }, "Blocked Unix symlink inside ZIP archive");
+						errorsCollector?.push(`Заблокирована символическая ссылка в архиве: ${entryName}`);
+						return;
+					}
 
-			const nameStart = cursor + 46;
-			const nameEnd = nameStart + nameLen;
-			if (nameEnd > cdBuf.length) break;
-			const entryName = cdBuf.toString("utf8", nameStart, nameEnd);
-			cursor = nameEnd + extraLen + commLen;
-			entryIndex++;
+					// Защита от Zip-Slip, null-байтов и абсолютных путей при сохранении структуры подпапок
+					const safeRelPath = normalizeSafeArchiveRelativePath(entryName);
+					if (!safeRelPath) {
+						logger.warn({ zipPath, entryName }, "Blocked unsafe ZIP entry path during unpack");
+						errorsCollector?.push(`Заблокирован небезопасный путь в архиве: ${entryName}`);
+						return;
+					}
 
-			// Пропускаем папки и небезопасные Zip-Slip / абсолютные пути
-			if (entryName.endsWith("/") || entryName.endsWith("\\")) continue;
-			if (isUnsafeArchiveEntryName(entryName)) {
-				logger.warn({ zipPath, entryName }, "Blocked unsafe ZIP entry path during unpack");
-				continue;
-			}
+					const lowerEntry = safeRelPath.toLowerCase();
+					const ext = path.extname(lowerEntry);
+					if (JUNK_VIEWER_EXTENSIONS.has(ext) || JUNK_VIEWER_PATH_REGEX.test(safeRelPath)) {
+						statsCollector?.onJunkSkipped?.(entry.uncompressedSize);
+						return;
+					}
 
-			// Тотальная фильтрация сторонних просмотрщиков (Zero-Viewer Bleed)
-			const lowerEntry = entryName.toLowerCase();
-			const ext = path.extname(lowerEntry);
-			if (JUNK_VIEWER_EXTENSIONS.has(ext) || JUNK_VIEWER_PATH_REGEX.test(entryName)) {
-				statsCollector?.onJunkSkipped?.(uncompSize);
-				continue;
-			}
+					if (seenRelativePaths.has(lowerEntry)) {
+						logger.warn({ zipPath, entryName: safeRelPath }, "Skipped duplicate ZIP entry path");
+						return;
+					}
 
-			if (
-				uncompSize > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES ||
-				cumulativeUncompressedBytes + uncompSize > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES ||
-				localOffset + 30 > stats.size
-			) {
-				errorsCollector?.push(`Превышен безопасный лимит размера ZIP-архива для записи ${entryName}`);
-				break;
-			}
+					if (
+						entry.uncompressedSize > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES ||
+						cumulativeUncompressedBytes + entry.uncompressedSize > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES ||
+						(entry.compressedSize > 0 &&
+							entry.uncompressedSize > 1024 * 1024 &&
+							entry.uncompressedSize / entry.compressedSize > MAX_ZIP_COMPRESSION_RATIO)
+					) {
+						errorsCollector?.push(`Превышен безопасный лимит размера ZIP-архива для записи ${safeRelPath}`);
+						throw new Error(`ZIP entry limit exceeded for ${safeRelPath}`);
+					}
 
-			// Защита от path traversal (Zip Slip vulnerability)
-			const safeFileName = path.basename(entryName);
-			if (!safeFileName || safeFileName === "." || safeFileName === "..") continue;
-			const outFilePath = path.resolve(destinationDir, safeFileName);
-			const resolvedDest = path.resolve(destinationDir);
-			if (!outFilePath.startsWith(resolvedDest + path.sep)) continue;
+					const outFilePath = path.resolve(resolvedDest, safeRelPath);
+					if (!outFilePath.startsWith(resolvedDest + path.sep)) {
+						logger.warn({ zipPath, entryName: safeRelPath }, "ZIP entry escaped destination directory");
+						return;
+					}
 
-			// Читаем Local Header
-			const localHdr = Buffer.alloc(30);
-			await fileHandle.read(localHdr, 0, 30, localOffset);
-			if (localHdr.readUInt32LE(0) !== 0x04034b50) continue;
+					const parentDir = path.dirname(outFilePath);
+					await mkdir(parentDir, { recursive: true });
+					const tmpPath = `${outFilePath}.part-${process.pid}-${Date.now()}-${extractedPaths.length}`;
 
-			const fNameLen = localHdr.readUInt16LE(26);
-			const extLen = localHdr.readUInt16LE(28);
-			const dataStart = localOffset + 30 + fNameLen + extLen;
-			if (dataStart < 0 || dataStart + compSize > stats.size) continue;
+					const readStream = await openZipEntryStream(zipfile, entry);
+					let entryBytes = 0;
+					const prefixChunks: Buffer[] = [];
+					let prefixBytes = 0;
 
-			let decompressedBuf: Buffer | null = null;
-
-			if (method === 0) {
-				// Без сжатия
-				const readSize = Math.min(uncompSize, stats.size - dataStart);
-				decompressedBuf = Buffer.alloc(readSize);
-				await fileHandle.read(decompressedBuf, 0, readSize, dataStart);
-			} else if (method === 8) {
-				// Deflate with strict uncompressed limit against Zip Bomb
-				if (compSize > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES) continue;
-				const compBuf = Buffer.alloc(compSize);
-				await fileHandle.read(compBuf, 0, compSize, dataStart);
-
-				decompressedBuf = await new Promise<Buffer | null>((resolve) => {
-					const inflater = createInflateRaw();
-					const outChunks: Buffer[] = [];
-					let totalOut = 0;
-					let failed = false;
-					inflater.on("data", (chunk: Buffer) => {
-						if (failed) return;
-						totalOut += chunk.length;
-						if (
-							totalOut > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES ||
-							cumulativeUncompressedBytes + totalOut > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES
-						) {
-							failed = true;
-							inflater.destroy();
-							resolve(null);
-							return;
-						}
-						outChunks.push(chunk);
+					const guardTransform = new Transform({
+						transform(chunk: Buffer, _encoding, callback) {
+							entryBytes += chunk.length;
+							if (
+								entryBytes > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES ||
+								cumulativeUncompressedBytes + entryBytes > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES ||
+								(entry.compressedSize > 0 &&
+									entryBytes > 1024 * 1024 &&
+									entryBytes / entry.compressedSize > MAX_ZIP_COMPRESSION_RATIO)
+							) {
+								callback(new Error(`ZIP decompression bomb limit exceeded for ${safeRelPath}`));
+								return;
+							}
+							if (prefixBytes < 132) {
+								const need = 132 - prefixBytes;
+								prefixChunks.push(chunk.length > need ? chunk.subarray(0, need) : chunk);
+								prefixBytes += Math.min(chunk.length, need);
+							}
+							callback(null, chunk);
+						},
 					});
-					inflater.on("end", () => {
-						if (!failed) resolve(Buffer.concat(outChunks, totalOut));
+
+					try {
+						await pipeline(readStream, guardTransform, createWriteStream(tmpPath, { flags: "wx" }));
+					} catch (streamErr: unknown) {
+						await unlink(tmpPath).catch((unlinkErr: unknown) => {
+							logger.debug({ err: safeLogError(unlinkErr), tmpPath }, "Cleanup of failed ZIP tmp file skipped");
+						});
+						throw streamErr;
+					}
+
+					if (entryBytes === 0) {
+						await unlink(tmpPath).catch((unlinkErr: unknown) => {
+							logger.debug({ err: safeLogError(unlinkErr), tmpPath }, "Cleanup of empty ZIP tmp file skipped");
+						});
+						return;
+					}
+
+					const prefixBuf = Buffer.concat(prefixChunks, prefixBytes);
+					const isPart10 = hasDicomPart10Magic(prefixBuf);
+					const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(safeRelPath);
+					const isDicomExt = ext === ".dcm" || ext === ".dicom" || ext === ".ima";
+
+					if (!isPart10 && !isDicomdir && !isDicomExt) {
+						await unlink(tmpPath).catch((unlinkErr: unknown) => {
+							logger.debug({ err: safeLogError(unlinkErr), tmpPath }, "Cleanup of non-DICOM ZIP tmp file skipped");
+						});
+						statsCollector?.onJunkSkipped?.(entryBytes);
+						return;
+					}
+
+					await rename(tmpPath, outFilePath);
+					cumulativeUncompressedBytes += entryBytes;
+					seenRelativePaths.add(lowerEntry);
+					extractedPaths.push(outFilePath);
+
+					if (extractedPaths.length % 10 === 0) {
+						await new Promise((r) => setImmediate(r));
+					}
+				})()
+					.then(() => {
+						processing = false;
+						if (!settled) zipfile.readEntry();
+					})
+					.catch((entryErr: unknown) => {
+						processing = false;
+						logger.warn({ err: safeLogError(entryErr), zipPath, entryName: entry.fileName }, "ZIP entry unpack aborted");
+						errorsCollector?.push(`Ошибка распаковки записи ${entry.fileName}: ${safeLogError(entryErr).message ?? "файл повреждён или превышен безопасный лимит архива"}`);
+						finishOk();
 					});
-					inflater.on("error", () => {
-						if (!failed) {
-							failed = true;
-							resolve(null);
-						}
-					});
-					inflater.end(compBuf);
-				});
-			}
+			});
 
-			if (!decompressedBuf || decompressedBuf.length === 0) continue;
-			cumulativeUncompressedBytes += decompressedBuf.length;
-
-			// Проверяем: это реальный DICOM файл или сопутствующий DICOMDIR / манифест
-			const isPart10 = hasDicomPart10Magic(decompressedBuf);
-			const isDicomdir = /(?:^|[\\/])DICOMDIR$/i.test(entryName);
-			const isDicomExt = ext === ".dcm" || ext === ".dicom" || ext === ".ima";
-
-			// Если файл не является DICOM-файлом (нет сигнатуры DICM на 128 байте, не DICOMDIR и не .dcm),
-			// мы КАТЕГОРИЧЕСКИ НЕ ЗАСОРЯЕМ ДИСК чужим мусором!
-			if (!isPart10 && !isDicomdir && !isDicomExt) {
-				statsCollector?.onJunkSkipped?.(uncompSize);
-				continue;
-			}
-
-			await writeFile(outFilePath, decompressedBuf);
-			extractedPaths.push(outFilePath);
-
-			// Throttled low-priority I/O: отдаем управление Node event loop каждые 10 файлов
-			if (extractedPaths.length % 10 === 0) {
-				await new Promise((r) => setImmediate(r));
-			}
-		}
+			zipfile.readEntry();
+		});
 	} finally {
-		await fileHandle.close();
+		try {
+			zipfile.close();
+		} catch (closeErr: unknown) {
+			logger.debug({ err: safeLogError(closeErr), zipPath }, "yauzl zipfile.close warning");
+		}
 	}
 
-	// Если распакованы файлы, организуем красивую упаковку и ярлыки прямого запуска
+	// Если распакованы файлы, формируем манифест и ярлыки прямого запуска без двойного копирования срезов
 	if (extractedPaths.length > 0) {
 		try {
 			const dicomSlices = extractedPaths.filter((p) => !/DICOMDIR$/i.test(path.basename(p)));
 			const studyUid =
 				studyMetadata?.studyInstanceUid ||
-				`study.${path.basename(destinationDir)}`;
+				`study.${path.basename(resolvedDest)}`;
 			const patientName = studyMetadata?.patientFullName || null;
 			const studyDate = studyMetadata?.studyDate || null;
 			const modality = studyMetadata?.modalityKind?.toUpperCase() || (dicomSlices.length > 20 ? "CT" : "DX");
 			const sliceCount = studyMetadata?.sliceCount || dicomSlices.length;
-
-			// 1. Случай 1: 1 мультифреймовый файл DICOM
-			const firstSlice = dicomSlices[0];
-			if (dicomSlices.length === 1 && firstSlice !== undefined) {
-				const targetVolumePath = path.join(destinationDir, "volume_multiframe.dcm");
-				if (path.basename(firstSlice).toLowerCase() !== "volume_multiframe.dcm") {
-					try {
-						await copyFile(firstSlice, targetVolumePath);
-					} catch (err: unknown) {
-						logger.warn({ err: safeLogError(err), firstSlice, targetVolumePath }, "Failed to copy multiframe DICOM slice");
-					}
-				}
-			}
-
-			// 2. Случай 2: Несколько срезов -> организуем slices/
-			if (dicomSlices.length > 1) {
-				const slicesDir = path.join(destinationDir, "slices");
-				await mkdir(slicesDir, { recursive: true });
-				for (let i = 0; i < dicomSlices.length; i++) {
-					const srcSlice = dicomSlices[i];
-					if (!srcSlice) continue;
-					const pad = String(i + 1).padStart(4, "0");
-					const targetSlicePath = path.join(slicesDir, `slice_${pad}.dcm`);
-					try {
-						await copyFile(srcSlice, targetSlicePath);
-					} catch (err: unknown) {
-						logger.warn({ err: safeLogError(err), srcSlice, targetSlicePath }, "Failed to copy DICOM series slice");
-					}
-				}
-			}
 
 			// 3. Ярлыки прямого открытия в нашей программе
 			const shortcutOpts = {
 				studyInstanceUid: studyUid,
 			};
 			const winShortcut = generateWindowsUrlShortcut(shortcutOpts);
-			await writeFile(path.join(destinationDir, "Открыть в DENTE.url"), winShortcut, "utf8");
+			await writeFile(path.join(resolvedDest, "Открыть в DENTE.url"), winShortcut, "utf8");
 
 			const macWebloc = generateMacWeblocShortcut(shortcutOpts);
-			await writeFile(path.join(destinationDir, "Открыть в DENTE.webloc"), macWebloc, "utf8");
+			await writeFile(path.join(resolvedDest, "Открыть в DENTE.webloc"), macWebloc, "utf8");
 
 			const macCommand = generateMacCommandShortcut(shortcutOpts);
-			const macCommandPath = path.join(destinationDir, "Открыть_в_DENTE.command");
+			const macCommandPath = path.join(resolvedDest, "Открыть_в_DENTE.command");
 			await writeFile(macCommandPath, macCommand, "utf8");
 			if (os.platform() !== "win32") {
 				try {
@@ -580,13 +611,13 @@ export async function unpackZipArchive(
 			});
 
 			await writeFile(
-				path.join(destinationDir, "study_manifest.json"),
+				path.join(resolvedDest, "study_manifest.json"),
 				formatStudyManifestJson(manifest),
 				"utf8",
 			);
 		} catch (err) {
 			if (errorsCollector) {
-				errorsCollector.push(`Не удалось создать манифест/ярлыки в ${destinationDir}: ${String(err)}`);
+				errorsCollector.push(`Не удалось создать манифест/ярлыки в ${resolvedDest}: ${String(err)}`);
 			}
 		}
 	}

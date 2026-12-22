@@ -128,7 +128,8 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					eq(schema.users.organizationId, organizationId),
 					ne(schema.users.id, params.staffId),
 				),
-			);
+			)
+			.limit(500);
 
 		const [existingUser] = await tx
 			.select()
@@ -202,6 +203,32 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				return {
 					error: "Forbidden",
 					message: "Назначение и изменение должностей доступно только Главному врачу и Владельцу клиники.",
+				};
+			}
+		}
+
+		// Защита от повышения неклинического сотрудника (вкл. legacy role="admin") до клинического доступа через self-edit specialties
+		const cannotEditSpecialties =
+			!hasStaffAuthority ||
+			(isSelf && callerRole !== "owner" && principal.isMedicalWorker === false);
+		if (data.specialties !== undefined && cannotEditSpecialties) {
+			const normalizeSpecs = (raw: unknown): string[] =>
+				Array.isArray(raw)
+					? raw
+							.filter((item): item is string => typeof item === "string")
+							.map((s) => s.trim().toLowerCase())
+							.sort()
+					: [];
+			const nextSpecs = normalizeSpecs(data.specialties);
+			const prevSpecs = normalizeSpecs(existingUser.specialties);
+			const specsChanged =
+				nextSpecs.length !== prevSpecs.length ||
+				nextSpecs.some((val, idx) => val !== prevSpecs[idx]);
+			if (specsChanged) {
+				reply.code(403);
+				return {
+					error: "Forbidden",
+					message: "Изменение клинических специальностей доступно только Руководству клиники.",
 				};
 			}
 		}
@@ -332,6 +359,20 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 		};
 
 		const isDeactivating = data.active === false && existingUser.isActive !== false;
+		if (isDeactivating && isSelf) {
+			reply.code(403);
+			return {
+				error: "Forbidden",
+				message: "Нельзя деактивировать собственную учётную запись.",
+			};
+		}
+		if (isDeactivating && existingUser.role === "owner" && callerRole !== "owner") {
+			reply.code(403);
+			return {
+				error: "Forbidden",
+				message: "Деактивация учётной записи владельца клиники доступна только владельцу.",
+			};
+		}
 		const isRoleChanged = data.role !== undefined && data.role !== existingUser.role;
 		const isActiveChanged = data.active !== undefined && data.active !== existingUser.isActive;
 		const isAuthorityChanged =
@@ -658,15 +699,42 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 				};
 			}
 
-			await tx
-				.update(schema.users)
-				.set({ currentSessionId: null })
+			const [targetUser] = await tx
+				.select({ id: schema.users.id, role: schema.users.role })
+				.from(schema.users)
 				.where(
 					and(
 						eq(schema.users.id, params.staffId),
 						eq(schema.users.organizationId, organizationId),
 					),
-				);
+				)
+				.limit(1);
+			if (!targetUser) {
+				reply.code(404);
+				return {
+					error: "StaffNotFound",
+					message: "Сотрудник не найден в этой клинике.",
+				};
+			}
+			const isSelfTarget = principal.userId === params.staffId;
+			if (!isSelfTarget && targetUser.role === "owner" && principal.role !== "owner") {
+				reply.code(403);
+				return {
+					error: "Forbidden",
+					message: "Завершать сессию владельца клиники может только владелец.",
+				};
+			}
+
+			const { revokeAllStaffSessionsForUser } = await import(
+				"../../security/staffSessionService.js"
+			);
+			await revokeAllStaffSessionsForUser({
+				organizationId,
+				userId: params.staffId,
+				reason: "session_terminated",
+				actorUserId: principal.userId,
+				tx,
+			});
 
 			await tx
 				.delete(schema.singleSessionEnforcements)

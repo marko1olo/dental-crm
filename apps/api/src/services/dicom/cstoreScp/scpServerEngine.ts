@@ -10,7 +10,10 @@ import fs from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import type { DicomAeRouteDto, DicomAutoBindPolicy } from "@dental/shared";
+import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
@@ -70,6 +73,43 @@ import type {
 	ParsedDimseCommand,
 	PresentationContextItem,
 } from "./types.js";
+
+/**
+ * Linear-time (O(n*m)) DICOM wildcard matcher ('*' and '?'), immune to ReDoS backtracking.
+ */
+export function matchDicomWildcard(pattern: string, text: string): boolean {
+	const p = pattern.toLowerCase();
+	const s = text.toLowerCase();
+	let pi = 0;
+	let si = 0;
+	let starIdx = -1;
+	let matchIdx = 0;
+
+	while (si < s.length) {
+		const pc = p[pi];
+		if (pc === "?" || pc === s[si]) {
+			pi++;
+			si++;
+		} else if (pc === "*") {
+			starIdx = pi;
+			matchIdx = si;
+			pi++;
+		} else if (starIdx !== -1) {
+			pi = starIdx + 1;
+			matchIdx++;
+			si = matchIdx;
+		} else {
+			return false;
+		}
+	}
+	while (pi < p.length && p[pi] === "*") {
+		pi++;
+	}
+	return pi === p.length;
+}
+
+const DICOM_SCP_MAX_CONNECTIONS = 64;
+const DICOM_SCP_IDLE_TIMEOUT_MS = 60_000;
 
 /**
  * Формирование опций привязки C-STORE SCP по маршруту DICOM AE (MANDATE §4:
@@ -132,8 +172,13 @@ export class DicomCStoreScpServer {
 
 		return new Promise<void>((resolve, reject) => {
 			this.server = net.createServer((socket) => {
+				socket.setTimeout(DICOM_SCP_IDLE_TIMEOUT_MS, () => {
+					dicomIngestLogger.warn("DICOM SCP idle socket timed out; destroying connection");
+					socket.destroy();
+				});
 				this.handleConnection(socket);
 			});
+			this.server.maxConnections = DICOM_SCP_MAX_CONNECTIONS;
 
 			this.server.on("error", (err) => {
 				this.isServerRunning = false;
@@ -262,23 +307,15 @@ export class DicomCStoreScpServer {
 		});
 
 		const filtered = rows.filter((r) => Boolean(r.patientId));
-		const pad2 = (n: number) => String(n).padStart(2, "0");
-
-		const wildcardToRegex = (pattern: string): RegExp => {
-			const escaped = pattern
-				.replace(/[.+^${}()|[\]\\]/g, "\\$&")
-				.replace(/\*/g, ".*")
-				.replace(/\?/g, ".");
-			return new RegExp(`^${escaped}$`, "i");
-		};
-		const nameRegex = queryFilter.patientNamePattern
-			? wildcardToRegex(queryFilter.patientNamePattern.replace(/\^/g, " "))
+		const resolvedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId));
+		const normalizedNamePattern = queryFilter.patientNamePattern
+			? queryFilter.patientNamePattern.replace(/\^/g, " ")
 			: null;
 
 		const mapped: MwlWorklistEntry[] = filtered.map((row) => {
 			const dt = row.startsAt instanceof Date ? row.startsAt : new Date(row.startsAt);
-			const scheduledDateDicom = `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
-			const scheduledTimeDicom = `${pad2(dt.getHours())}${pad2(dt.getMinutes())}00`;
+			const scheduledDateDicom = formatInClinicTz(dt, resolvedClinicTz, "YYYY-MM-DD").replace(/-/g, "");
+			const scheduledTimeDicom = formatInClinicTz(dt, resolvedClinicTz, "HH:mm:ss").replace(/:/g, "");
 			const reasonLower = (row.reason || "").toLowerCase();
 			const inferredModality =
 				reasonLower.includes("кт") || reasonLower.includes("клкт") || reasonLower.includes("cbct")
@@ -332,9 +369,12 @@ export class DicomCStoreScpServer {
 			) {
 				return false;
 			}
-			if (nameRegex) {
+			if (normalizedNamePattern) {
 				const normalizedFullName = entry.patientNameDicom.replace(/\^/g, " ");
-				if (!nameRegex.test(normalizedFullName) && !nameRegex.test(entry.patientNameDicom)) {
+				if (
+					!matchDicomWildcard(normalizedNamePattern, normalizedFullName) &&
+					!matchDicomWildcard(normalizedNamePattern, entry.patientNameDicom)
+				) {
 					return false;
 				}
 			}

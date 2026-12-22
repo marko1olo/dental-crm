@@ -461,7 +461,9 @@ export async function getPatientsFromDb(
 						);
 			}
 			if (options.limit !== undefined && options.limit > 0) {
-				ptsQuery = ptsQuery.limit(options.limit);
+				ptsQuery = ptsQuery.limit(Math.min(options.limit, 1000));
+			} else {
+				ptsQuery = ptsQuery.limit(1000);
 			}
 
 			const pts = await ptsQuery;

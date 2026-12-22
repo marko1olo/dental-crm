@@ -46,9 +46,11 @@ import {
 	isPgBouncerTransactionMode,
 	PG_PLAN_CACHE_MODE,
 	PG_POOL_SESSION_TIMEOUTS,
+	postCommitStorage,
 	strictUnscopedDbTrapStorage,
 	tenantAlsStorage,
 	transactionStorage,
+	type PostCommitHook,
 	type TenantAlsMode,
 	type TenantAlsStore,
 	type TenantDb,
@@ -100,8 +102,7 @@ export function assertValidTenantUuid(organizationId: string): void {
  */
 const bypassScope = new AsyncLocalStorage<boolean>();
 
-export type PostCommitHook = () => Promise<void> | void;
-const postCommitStorage = new AsyncLocalStorage<PostCommitHook[] | undefined>();
+export type { PostCommitHook };
 
 async function flushPostCommitHooks(hooks: PostCommitHook[]): Promise<void> {
 	for (const hook of hooks) {

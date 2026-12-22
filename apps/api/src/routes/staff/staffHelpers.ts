@@ -9,6 +9,7 @@ import {
 	maskRussianPhone,
 	maskRussianSnils,
 	rublesToKopecks,
+	staffRoleSchema,
 	type StaffProfileExtended,
 	type StaffRole,
 	validateStaffInn,
@@ -190,7 +191,10 @@ export function assembleStaffProfile(
 		id: user.id,
 		organizationId: user.organizationId,
 		fullName: repairMojibakeDeep(user.fullName),
-		role: (user.role as StaffRole) || "doctor",
+		role: (() => {
+			const parsedRole = staffRoleSchema.safeParse(user.role);
+			return parsedRole.success ? parsedRole.data : "doctor";
+		})(),
 		specialties: Array.isArray(user.specialties) ? user.specialties : ["universal"],
 		phone: displayPhone,
 		email: user.email ? repairMojibakeDeep(user.email) : null,
@@ -237,7 +241,7 @@ export function assembleStaffProfile(
 				: user.passwordHash
 					? 64
 					: 0,
-		lastLoginAt: user.createdAt?.toISOString ? user.createdAt.toISOString() : null,
+		lastLoginAt: null,
 		currentSessionIp: null,
 		currentSessionUserAgent: null,
 		isSessionActive: Boolean(user.currentSessionId),

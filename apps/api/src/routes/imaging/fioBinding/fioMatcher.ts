@@ -266,8 +266,8 @@ export function evaluateBirthDateScore(
 		};
 	}
 
-	// Конфликт дат рождения (разные годы, разница > 1 года)
-	if (Math.abs(dNorm.year - pNorm.year) > 1) {
+	// Конфликт дат рождения (разные годы, даже 1 год разницы -> защита от склейки чужих снимков)
+	if (dNorm.year !== pNorm.year) {
 		return {
 			bonus: FIO_BIRTH_YEAR_CONFLICT_PENALTY,
 			conflict: true,
@@ -330,6 +330,17 @@ export function calculateMatchScore(
 		totalScore = Math.min(totalScore, FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE);
 	}
 
+	// При отсутствии подтверждённой даты рождения требуем совпадение 3 токенов (Фамилия + Имя + Отчество)
+	const dicomTokens = tokenizeName(dicom.dicomPatientName ?? "");
+	const patientTokens = tokenizeName(patient.fullName);
+	const hasIncompleteFioWithoutDob =
+		birthDateEval.bonus === 0 &&
+		!birthDateEval.conflict &&
+		(dicomTokens.length < 3 || patientTokens.length < 3);
+	if (hasIncompleteFioWithoutDob && totalScore >= FIO_AUTO_BIND_MIN_CONFIDENCE) {
+		totalScore = 85;
+	}
+
 	// Ограничиваем диапазон 0..100
 	totalScore = Math.max(0, Math.min(100, totalScore));
 
@@ -342,7 +353,9 @@ export function calculateMatchScore(
 			birthDateEval.bonus > 0 ? "fio_and_birthdate_exact" : "fio_high_confidence";
 	} else if (totalScore >= FIO_PENDING_REVIEW_MIN_CONFIDENCE) {
 		status = "pending_review";
-		matchMethod = "fio_partial_match";
+		matchMethod = hasIncompleteFioWithoutDob
+			? "fio_incomplete_without_dob"
+			: "fio_partial_match";
 	} else {
 		status = "unassigned";
 		matchMethod = "low_similarity";

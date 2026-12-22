@@ -8,7 +8,6 @@ import { and, eq, gt, gte, lt, or, sql, type SQL } from "drizzle-orm";
 import {
 	createAppointment as createAppointmentInMemory,
 } from "../../sampleData.js";
-import { db } from "../client.js";
 import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
@@ -227,7 +226,8 @@ export async function createAppointmentInDb(
 						eq(schema.scheduleSlotLeases.leaseToken, input.leaseToken),
 					),
 				)
-				.limit(1);
+				.limit(1)
+				.for("update");
 
 			if (!lease || lease.expiresAt.getTime() <= Date.now()) {
 				if (!isOverbookingRecord) {
@@ -335,7 +335,10 @@ export async function createAppointmentInDb(
 					.from(schema.visits)
 					.leftJoin(
 						schema.appointments,
-						eq(schema.visits.appointmentId, schema.appointments.id),
+						and(
+							eq(schema.visits.appointmentId, schema.appointments.id),
+							eq(schema.appointments.organizationId, organizationId),
+						),
 					)
 					.where(
 						and(
@@ -384,7 +387,10 @@ export async function createAppointmentInDb(
 						.from(schema.visits)
 						.leftJoin(
 							schema.appointments,
-							eq(schema.visits.appointmentId, schema.appointments.id),
+							and(
+								eq(schema.visits.appointmentId, schema.appointments.id),
+								eq(schema.appointments.organizationId, organizationId),
+							),
 						)
 						.where(
 							and(
@@ -526,6 +532,6 @@ export async function createAppointmentInDb(
 	// Блокировки живут только внутри транзакции. Если вызывающий код уже
 	// открыл свою — работаем в ней, иначе открываем собственную, иначе
 	// проверка и вставка снова окажутся двумя независимыми операциями.
-	if (tx && tx !== db) return insertChecked(tx);
+	if (tx) return insertChecked(tx);
 	return withTenantWriteCtx(organizationId, insertChecked);
 }

@@ -10,6 +10,7 @@
 
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import type {
 	ExternalCtDetectedSeries,
@@ -71,6 +72,9 @@ const SENSITIVE_PATH_PATTERNS = [
 	/(?:^|[\\/])\.ssh(?:[\\/]|$)/i,
 	/(?:^|[\\/])windows[\\/]system32(?:[\\/]|$)/i,
 	/^\/etc(?:\/|$)/i,
+	/^\/proc(?:\/|$)/i,
+	/^\/root(?:\/|$)/i,
+	/(?:^|[\\/])appdata(?:[\\/]|$)/i,
 ];
 
 export function validateExternalCtRootPath(rawPath: string): string {
@@ -88,13 +92,19 @@ export function validateExternalCtRootPath(rawPath: string): string {
 	if (rawSegments.includes("..")) {
 		throw new Error("Недопустимый путь к носителю КТ (обнаружен обход каталогов '..').");
 	}
-	const resolved = path.resolve(trimmed);
-	for (const pattern of SENSITIVE_PATH_PATTERNS) {
-		if (pattern.test(trimmed) || pattern.test(resolved)) {
-			throw new Error("Доступ к системным и конфигурационным каталогам запрещён.");
+		const raw = path.resolve(trimmed);
+		const normalizedResolved = raw.replace(/\\/g, "/").toLowerCase();
+		const normalizedOsTmp = os.tmpdir().replace(/\\/g, "/").toLowerCase();
+		const isWithinOsTmp =
+			normalizedResolved === normalizedOsTmp ||
+			normalizedResolved.startsWith(`${normalizedOsTmp}/`);
+		for (const pattern of SENSITIVE_PATH_PATTERNS) {
+			if (isWithinOsTmp && /appdata/i.test(pattern.source)) continue;
+			if (pattern.test(trimmed) || pattern.test(raw)) {
+				throw new Error("Доступ к системным и конфигурационным каталогам запрещён.");
+			}
 		}
-	}
-	return resolved;
+		return raw;
 }
 
 export function isUnsafeZipEntryPath(entryName: string): boolean {
@@ -414,8 +424,16 @@ async function readZipArchiveEntriesSafe(
 						}
 						chunks.push(chunk);
 					});
-					readStream.on("error", () => {
+					readStream.on("error", (streamReadErr: unknown) => {
 						if (entrySettled) return;
+						logger.warn(
+							{
+								zipPath,
+								entryName: entry.fileName,
+								error: streamReadErr instanceof Error ? streamReadErr.message : String(streamReadErr),
+							},
+							"Error reading ZIP entry stream on external CT media",
+						);
 						skippedSymlinkOrOversize += 1;
 						advanceEntry();
 					});
@@ -712,32 +730,45 @@ export async function importExternalCtMedia(
 	}
 
 	// Load buffers strictly sequentially (concurrency = 1) to protect 5400 RPM HDD
+	// Release zipCache entries as soon as moved into buffers to avoid triple RAM duplication.
 	const buffers: Buffer[] = [];
-	const zipCache = new Map<string, Map<string, Buffer>>();
+	const zipEntryPathsByArchive = new Map<string, Set<string>>();
+	const plainFilePaths: string[] = [];
 
 	for (const fileSpec of selectedSeries.filePaths) {
 		const sepIdx = fileSpec.indexOf("::");
 		if (sepIdx !== -1) {
 			const zipPath = fileSpec.slice(0, sepIdx);
-			let entriesMap = zipCache.get(zipPath);
-			if (!entriesMap) {
-				const extracted = await readZipArchiveEntriesSafe(zipPath, 5000);
-				entriesMap = new Map(
-					extracted.dicomBuffers.map((b) => [b.entryName, b.buffer]),
-				);
-				zipCache.set(zipPath, entriesMap);
+			let needed = zipEntryPathsByArchive.get(zipPath);
+			if (!needed) {
+				needed = new Set<string>();
+				zipEntryPathsByArchive.set(zipPath, needed);
 			}
-			const zipBuf = entriesMap.get(fileSpec);
-			if (zipBuf) buffers.push(zipBuf);
+			needed.add(fileSpec);
 		} else {
-			if (!fsSync.existsSync(fileSpec)) continue;
-			const st = await fs.lstat(fileSpec);
-			if (st.isSymbolicLink() || !st.isFile()) continue;
-			if (st.size < 132 || st.size > MAX_SINGLE_DICOM_BYTES) continue;
-			const fileBuf = await fs.readFile(fileSpec);
-			if (hasDicomPart10Magic(fileBuf)) {
-				buffers.push(fileBuf);
+			plainFilePaths.push(fileSpec);
+		}
+	}
+
+	for (const [zipPath, neededEntries] of zipEntryPathsByArchive.entries()) {
+		const extracted = await readZipArchiveEntriesSafe(zipPath, 5000);
+		for (const item of extracted.dicomBuffers) {
+			if (neededEntries.has(item.entryName)) {
+				buffers.push(item.buffer);
 			}
+		}
+		extracted.dicomBuffers.length = 0;
+	}
+	zipEntryPathsByArchive.clear();
+
+	for (const fileSpec of plainFilePaths) {
+		if (!fsSync.existsSync(fileSpec)) continue;
+		const st = await fs.lstat(fileSpec);
+		if (st.isSymbolicLink() || !st.isFile()) continue;
+		if (st.size < 132 || st.size > MAX_SINGLE_DICOM_BYTES) continue;
+		const fileBuf = await fs.readFile(fileSpec);
+		if (hasDicomPart10Magic(fileBuf)) {
+			buffers.push(fileBuf);
 		}
 	}
 

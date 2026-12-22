@@ -1,9 +1,16 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
+import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+	type Permission,
+} from "../../../security/permissions.js";
+import type { VerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
+import { ensureClinicalImagingAccess } from "../imagingHelpers.js";
 import {
 	autoBindHandler,
 	bindPatientHandler,
@@ -29,12 +36,51 @@ export async function registerStudiesRoutes(app: FastifyInstance) {
 		allowClinicTokenWithoutStaff: true,
 		allowAdminSecretBypass: true,
 	};
-	const studiesReadPermission = {
-		anyOf: ["clinical.read", "workstation.read"],
-	} as const;
-	const studiesWritePermission = {
-		anyOf: ["clinical.write", "workstation.write"],
-	} as const;
+	const makeStudiesClinicalPermission = (
+		perms: readonly Permission[],
+		areaLabel: string,
+	) => ({
+		customCheck: async (
+			principal: VerifiedPrincipal,
+			request: FastifyRequest,
+			reply: FastifyReply,
+		) => {
+			if (principal.authMode === "admin_secret") return true;
+			if (
+				principal.authMode === "clinic_token" &&
+				!principal.userId &&
+				!principal.role
+			) {
+				// Bare clinic token falls through to clinical handler check (403 on clinical routes).
+				return true;
+			}
+			const overrides = await fetchRoleMatrixOverrides(principal.organizationId);
+			const allowed = perms.some((perm) =>
+				roleHasPermissionWithOverrides(principal.role, perm, overrides),
+			);
+			if (!allowed) {
+				reply.code(403).send({
+					error: "PermissionDenied",
+					permission:
+						perms[0] === "clinical.read"
+							? "clinical.imaging.read"
+							: "clinical.imaging.write",
+					role: principal.role,
+					message: "Недостаточно прав для доступа к снимкам и исследованиям.",
+				});
+				return false;
+			}
+			return ensureClinicalImagingAccess(principal, request, reply, areaLabel);
+		},
+	});
+	const studiesReadPermission = makeStudiesClinicalPermission(
+		["clinical.read", "workstation.read"],
+		"снимкам и исследованиям",
+	);
+	const studiesWritePermission = makeStudiesClinicalPermission(
+		["clinical.write", "workstation.write"],
+		"изменению снимков и исследований",
+	);
 	const STUDIES_BODY_LIMIT = 34 * 1024 * 1024;
 
 	// List & Search (canonical /api/imaging/studies)

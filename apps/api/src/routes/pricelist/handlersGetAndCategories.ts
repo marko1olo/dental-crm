@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantDb } from "../../db/rls.js";
 import { getServiceCatalogForOrganization } from "../../db/pricelistQuery.js";
 import { requireOrganizationId } from "../../security/identity.js";
 import { SERVICE_CATEGORIES_METADATA } from "./catalogOperations.js";
@@ -11,11 +12,12 @@ export async function handleGetPricelists(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
 
-	const catalog = await getServiceCatalogForOrganization(orgId);
+	const catalog = await getServiceCatalogForOrganization(orgId, tx);
 	return reply.code(200).send({
 		success: true,
 		items: catalog,

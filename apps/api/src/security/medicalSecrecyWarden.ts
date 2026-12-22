@@ -22,7 +22,7 @@
 
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import { isDevelopmentSyntheticAdminSecret } from "./bypass.js";
+import { isDemoShowcaseMode, isDevelopmentSyntheticAdminSecret } from "./bypass.js";
 import { getRequestIdentity } from "./identity.js";
 import { verifyTokenWithKeyRing } from "./keyRing.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
@@ -366,7 +366,7 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 	// 3. В демонстрационном контуре (DEMO_SHOWCASE_ORG_ID):
 	// Администратор клиники, владелец (медработник) и сессия клиники расписания имеют легитимный доступ
 	// для демонстрации клинического расписания и ЭМК
-	if (identity.organizationId === DEMO_SHOWCASE_ORG_ID) {
+	if (isDemoShowcaseMode() && identity.organizationId === DEMO_SHOWCASE_ORG_ID) {
 		if (
 			!normalizedRole ||
 			(normalizedRole === "owner" && identity.isMedicalWorker !== false) ||
@@ -779,7 +779,11 @@ export function registerMedicalSecrecyPayloadStripping(
 				try {
 					const parsed: unknown = JSON.parse(payload);
 					return JSON.stringify(stripPayloadFn(parsed, options));
-				} catch {
+				} catch (parseErr: unknown) {
+					logger.debug(
+						{ err: safeLogError(parseErr) },
+						"[medicalSecrecyWarden] JSON payload parse failed during onSend sanitization; falling back to string sanitizer",
+					);
 					if (hasForbiddenClinicalKeyInJson(payload)) {
 						const stripped = stripDiagnosisJsonString(payload, options);
 						return sanitizeClinicalString(stripped, options);

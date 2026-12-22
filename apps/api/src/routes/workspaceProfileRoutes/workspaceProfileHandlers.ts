@@ -8,7 +8,7 @@
 
 import { asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { onTenantTxCommit, runDetachedInTenantCtx, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { isDemoShowcaseMode } from "../../security/bypass.js";
@@ -58,7 +58,8 @@ export async function seedDemoDataForPreset(
 			.where(eq(schema.chairs.organizationId, organizationId))
 			.limit(1);
 		if (existingChairs.length === 0) {
-			const flags = WORKSPACE_PRESETS[preset as Exclude<PresetName, "custom">];
+			const flags =
+				preset !== "custom" ? WORKSPACE_PRESETS[preset] : undefined;
 			const chairCount = numberOfChairs
 				? numberOfChairs
 				: flags?.hasMultipleChairs
@@ -82,7 +83,7 @@ export async function seedDemoDataForPreset(
 			}
 		}
 
-		if (!isDemoShowcaseMode() && !organizationId.startsWith("demo-")) {
+		if (!isDemoShowcaseMode()) {
 			return;
 		}
 
@@ -379,9 +380,10 @@ export async function executeWorkspacePresetApplyTx(
 		? WORKSPACE_PRESETS[validPresetName]
 		: undefined;
 	if (!flags || !validPresetName) {
-		return reply
-			.code(400)
-			.send({ error: `Unknown preset: ${presetName}` });
+		return reply.code(400).send({
+			error: "UnknownPreset",
+			message: "Указанный профиль клиники не найден.",
+		});
 	}
 
 	const rawBody = req.body;
@@ -433,12 +435,16 @@ export async function executeWorkspacePresetApplyTx(
 		.where(eq(schema.organizations.id, organizationId));
 
 	const numberOfChairs = parsedBody.data.numberOfChairs;
-	setImmediate(() => {
-		seedDemoDataForPreset(
-			organizationId,
-			validPresetName,
-			numberOfChairs,
-		).catch((e) => req.log.error({ err: e }, "Workspace preset demo seeding failed"));
+	onTenantTxCommit(() => {
+		void runDetachedInTenantCtx(organizationId, async () => {
+			await seedDemoDataForPreset(
+				organizationId,
+				validPresetName,
+				numberOfChairs,
+			);
+		}).catch((e: unknown) =>
+			req.log.error({ err: e }, "Workspace preset demo seeding failed"),
+		);
 	});
 
 	return { ok: true, preset: validPresetName, flags: savedFlags };

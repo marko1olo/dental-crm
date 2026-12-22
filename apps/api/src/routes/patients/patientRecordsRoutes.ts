@@ -98,13 +98,36 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 						})
 						.from(visits)
 						.where(and(eq(visits.patientId, patientId), eq(visits.organizationId, orgId)))
-						.orderBy(desc(visits.createdAt));
+						.orderBy(desc(visits.createdAt))
+						.limit(200);
 
 					const patientDiaries = await tx
-						.select()
+						.select({
+							id: visitDiaries.id,
+							visitId: visitDiaries.visitId,
+							patientId: visitDiaries.patientId,
+							doctorId: visitDiaries.doctorId,
+							authorId: visitDiaries.authorId,
+							complaint: visitDiaries.complaint,
+							anamnesis: visitDiaries.anamnesis,
+							statusLocalis: visitDiaries.statusLocalis,
+							diagnosisIcd10: visitDiaries.diagnosisIcd10,
+							diagnosisTooth: visitDiaries.diagnosisTooth,
+							treatmentDescription: visitDiaries.treatmentDescription,
+							complications: visitDiaries.complications,
+							comorbidities: visitDiaries.comorbidities,
+							content: visitDiaries.content,
+							isLocked: visitDiaries.isLocked,
+							lockedAt: visitDiaries.lockedAt,
+							lockedByUserId: visitDiaries.lockedByUserId,
+							version: visitDiaries.version,
+							createdAt: visitDiaries.createdAt,
+							updatedAt: visitDiaries.updatedAt,
+						})
 						.from(visitDiaries)
 						.where(and(eq(visitDiaries.patientId, patientId), eq(visitDiaries.organizationId, orgId)))
-						.orderBy(desc(visitDiaries.createdAt));
+						.orderBy(desc(visitDiaries.createdAt))
+						.limit(200);
 
 					return {
 						patientId,

@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
-import { db, type TenantDb } from "../../db/client.js";
+import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, runDetachedInTenantCtx, withSavepoint } from "../../db/rls.js";
-import { appointments, denteTelegramBotConfigs, visits } from "../../db/schema.js";
+import { appointments, auditEvents, denteTelegramBotConfigs, visits } from "../../db/schema.js";
 import { resolveEffectiveSettings } from "../../services/settings/clinicSettingsEngine.js";
 import {
 	isSurgeryOrImplantAppointment,
@@ -15,6 +15,7 @@ import {
 } from "../../db/staffChatQuery.js";
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
 import { getRequestIdentity } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { syncRecallOnAppointmentCompleted } from "../../services/patients/recallSyncService.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { executeAutoBomWriteoff } from "../../services/treatmentConsumables/autoBomWriteoffService.js";
@@ -27,7 +28,7 @@ import { ARRIVAL_INTERCOM_CHANNEL_SLUGS } from "./appointmentsSchemas.js";
 import type { DbClientOrTransaction } from "./types.js";
 
 export async function dispatchPatientArrivedIntercom(
-	tx: DbClientOrTransaction = db,
+	tx: DbClientOrTransaction,
 	request: FastifyRequest,
 	orgId: string,
 	appointmentId: string,
@@ -132,7 +133,7 @@ export async function dispatchPatientArrivedIntercom(
 }
 
 export async function applyAppointmentStatusTransitions(
-	tx: DbClientOrTransaction = db,
+	tx: DbClientOrTransaction,
 	request: FastifyRequest,
 	orgId: string,
 	appointmentId: string,
@@ -151,20 +152,50 @@ export async function applyAppointmentStatusTransitions(
 		}
 	} else if (status === "completed") {
 		try {
-			const updatedVisits = await tx
-				.update(visits)
-				.set({ status: "signed", updatedAt: new Date() })
-				.where(
-					and(
-						eq(visits.appointmentId, appointmentId),
-						eq(visits.organizationId, orgId),
-						eq(visits.status, "draft"),
-					),
-				)
-				.returning({
-					id: visits.id,
-					patientId: visits.patientId,
-				});
+			const identity = getRequestIdentity(request);
+			const staffRole = identity.role ?? request.user?.role ?? null;
+			const clinicalAccess = staffRole
+				? evaluateClinicalAccess(staffRole, {
+						clinicalRole: identity.clinicalRole,
+						canSignMedicalRecords: identity.canSignMedicalRecords,
+						specialties: identity.specialties,
+						isMedicalWorker: identity.isMedicalWorker,
+					})
+				: { hasClinicalAccess: false, reason: "Нет роли медработника" };
+			const canAutoSignVisit = Boolean(
+				clinicalAccess.hasClinicalAccess && identity.userId,
+			);
+
+			let updatedVisits: Array<{ id: string; patientId: string }> = [];
+			if (canAutoSignVisit) {
+				const signedAt = new Date();
+				updatedVisits = await tx
+					.update(visits)
+					.set({ status: "signed", signedAt, updatedAt: signedAt })
+					.where(
+						and(
+							eq(visits.appointmentId, appointmentId),
+							eq(visits.organizationId, orgId),
+							eq(visits.status, "draft"),
+						),
+					)
+					.returning({
+						id: visits.id,
+						patientId: visits.patientId,
+					});
+				for (const signedVisit of updatedVisits) {
+					await withSavepoint(tx, async (spTx) => {
+						await spTx.insert(auditEvents).values({
+							organizationId: orgId,
+							actorUserId: identity.userId,
+							entityType: "visit",
+							entityId: signedVisit.id,
+							action: "VISIT_AUTO_SIGNED_ON_COMPLETE",
+							reason: `Визит подписан при завершении приёма ${appointmentId}.`,
+						});
+					});
+				}
+			}
 
 			const isTransitionToCompleted = previousStatus !== "completed";
 			if (isTransitionToCompleted || updatedVisits.length > 0) {
@@ -262,7 +293,6 @@ export async function applyAppointmentStatusTransitions(
 								.limit(1)
 						: [];
 
-			const identity = getRequestIdentity(request);
 			for (const visit of targetVisits) {
 				try {
 					await withSavepoint(tx, async (spTx) =>

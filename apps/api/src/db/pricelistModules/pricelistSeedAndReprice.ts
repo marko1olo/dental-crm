@@ -29,6 +29,7 @@ const logger = createApiLogger("pricelistQuery");
 export async function seedBaseline804nServicesInDb(
 	organizationId: string,
 	options: { replace?: boolean } = {},
+	externalTx?: TenantDb,
 ): Promise<{
 	success: true;
 	createdCount: number;
@@ -38,7 +39,7 @@ export async function seedBaseline804nServicesInDb(
 }> {
 	if (useInMemory()) throw new ServiceCatalogStorageDisabledError();
 
-	return await withTenantWriteCtx(organizationId, async (tx) => {
+	const runSeed = async (tx: TenantDb) => {
 		const existingRows = await tx
 			.select()
 			.from(schema.serviceCatalogItems)
@@ -122,13 +123,14 @@ export async function seedBaseline804nServicesInDb(
 		}
 
 		return {
-			success: true,
+			success: true as const,
 			createdCount: createdItems.length,
 			skippedCount,
 			totalBaseline: BASELINE_804N_PRICELIST_SERVICES.length,
 			items: createdItems,
 		};
-	});
+	};
+	return externalTx ? await runSeed(externalTx) : await withTenantWriteCtx(organizationId, runSeed);
 }
 
 export type PriceRoundingRule = "none" | "round_10" | "round_50" | "round_100";
@@ -195,7 +197,7 @@ export function computeBulkAdjustedKopecks(
 	let nextKop = safeBase;
 
 	if (options.percentChange !== undefined && Number.isFinite(options.percentChange)) {
-		const absBasisPoints = BigInt(Math.round(Math.abs(options.percentChange) * 100));
+		const absBasisPoints = BigInt(basisPointsFromPercent(Math.abs(options.percentChange)));
 		const baseBig = BigInt(nextKop);
 		const deltaBig = (baseBig * absBasisPoints + 5_000n) / 10_000n;
 		const adjusted = options.percentChange >= 0 ? baseBig + deltaBig : baseBig - deltaBig;
@@ -411,10 +413,11 @@ export async function bulkAdjustPricelistInDb(
 export async function batchRepriceServicesInDb(
 	organizationId: string,
 	options: BatchRepriceOptions,
+	externalTx?: TenantDb,
 ): Promise<BatchRepriceResult> {
 	if (useInMemory()) throw new ServiceCatalogStorageDisabledError();
 
-	return await withTenantWriteCtx(organizationId, async (tx) => {
+	const runReprice = async (tx: TenantDb) => {
 		const fixedKopecksChange =
 			options.fixedRubChange !== undefined
 				? rublesToKopecks(options.fixedRubChange)
@@ -429,9 +432,10 @@ export async function batchRepriceServicesInDb(
 			dryRun: false,
 		});
 		return {
-			success: true,
+			success: true as const,
 			updatedCount: res.updatedCount,
 			items: res.items,
 		};
-	});
+	};
+	return externalTx ? await runReprice(externalTx) : await withTenantWriteCtx(organizationId, runReprice);
 }

@@ -280,6 +280,8 @@ export interface TenantAlsStore {
 	mode: TenantAlsMode;
 }
 
+export type PostCommitHook = () => Promise<void> | void;
+export const postCommitStorage = new AsyncLocalStorage<PostCommitHook[] | undefined>();
 export const transactionStorage = new AsyncLocalStorage<TenantDb | undefined>();
 export const tenantAlsStorage = new AsyncLocalStorage<TenantAlsStore | undefined>();
 export const strictUnscopedDbTrapStorage = new AsyncLocalStorage<boolean>();
@@ -342,18 +344,34 @@ export const db = new Proxy(dbRaw, {
 				config?: Parameters<typeof dbRaw.transaction>[1],
 			) => {
 				if (currentTx) {
-					return currentTx.transaction(async (innerTx) => {
-						const nextAls = alsStore ? { ...alsStore, tx: innerTx } : undefined;
-						return await tenantAlsStorage.run(nextAls, () =>
-							transactionStorage.run(innerTx, () => transactionFn(innerTx)),
-						);
-					});
+					const parentHooks = postCommitStorage.getStore();
+					const innerHooks: PostCommitHook[] = [];
+					return currentTx
+						.transaction(async (innerTx) => {
+							const nextAls = alsStore ? { ...alsStore, tx: innerTx } : undefined;
+							return await tenantAlsStorage.run(nextAls, () =>
+								transactionStorage.run(innerTx, () =>
+									postCommitStorage.run(
+										parentHooks ? innerHooks : undefined,
+										() => transactionFn(innerTx),
+									),
+								),
+							);
+						})
+						.then((result) => {
+							if (parentHooks && innerHooks.length > 0) {
+								parentHooks.push(...innerHooks);
+							}
+							return result;
+						});
 				}
 				handleUnscopedDbAccess("transaction");
 				return target.transaction(async (innerTx) => {
 					const nextAls = alsStore ? { ...alsStore, tx: innerTx } : undefined;
 					return await tenantAlsStorage.run(nextAls, () =>
-						transactionStorage.run(innerTx, () => transactionFn(innerTx)),
+						transactionStorage.run(innerTx, () =>
+							postCommitStorage.run(undefined, () => transactionFn(innerTx)),
+						),
 					);
 				}, config);
 			};

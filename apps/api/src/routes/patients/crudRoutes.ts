@@ -6,7 +6,6 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "drizzle-orm";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
@@ -19,6 +18,7 @@ import {
 	updatePatientInDb,
 } from "../../db/patientsQuery.js";
 import { decodeTimestampIdCursor } from "../../db/keysetPagination.js";
+import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import {
 	evaluateClinicalAccess,
@@ -312,27 +312,16 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				});
 			}
 
-			// 152-ФЗ / 323-ФЗ ст. 13: Аудит доступа к медицинской карте
-			const authenticatedRole =
+			// 152-ФЗ / 323-ФЗ ст. 13: Аудит доступа к медицинской карте (роль строго из подписанного principal)
+			const staffRole =
 				principal?.authMode === "staff_token" ? principal.role : null;
-			const isSuperAdmin =
-				authenticatedRole === "super_admin" ||
-				authenticatedRole === "system" ||
-				authenticatedRole === "owner" ||
-				authenticatedRole === "admin";
-			const headerUserRole = readHeaderString(req.headers, "x-user-role");
-			const headerStaffRole = readHeaderString(req.headers, "x-staff-role");
-			const headerClinicalRole = readHeaderString(req.headers, "x-clinical-role");
-			const staffRole = (isSuperAdmin ? (headerUserRole ?? headerStaffRole) : null) ?? authenticatedRole;
+			const reqIdentity = getRequestIdentity(req);
 
 			if (staffRole) {
 				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole:
-						principal?.clinicalRole ??
-						(isSuperAdmin ? headerClinicalRole : null),
-					canSignMedicalRecords:
-						principal?.canSignMedicalRecords ??
-						(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					specialties: reqIdentity.specialties ?? null,
 					isMedicalWorker: principal?.isMedicalWorker,
 				});
 
@@ -359,12 +348,9 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			if (patient.status === "archived") {
 				const evalAccess = staffRole
 					? evaluateClinicalAccess(staffRole, {
-							clinicalRole:
-								principal?.clinicalRole ??
-								(isSuperAdmin ? headerClinicalRole : null),
-							canSignMedicalRecords:
-								principal?.canSignMedicalRecords ??
-								(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
+							clinicalRole: principal?.clinicalRole ?? null,
+							canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+							specialties: reqIdentity.specialties ?? null,
 							isMedicalWorker: principal?.isMedicalWorker,
 						})
 					: { hasClinicalAccess: false, reason: "Анонимный запрос без роли медработника" };
@@ -403,12 +389,13 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+		handler: async ({ organizationId: orgId, tx, req: request, reply }) => {
 		const input = parsePatientPayload(createPatientSchema, request.body);
 		if (!input) {
 			return reply.code(400).send({
@@ -448,6 +435,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					});
 				},
 				{ allowDuplicate },
+				tx,
 			);
 
 			if (safeResult.type === "duplicate") {
@@ -475,8 +463,10 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 
 			if (isUniqueViolation) {
 				try {
-					const candidatePatients = await runReadTx((tx) =>
-						queryPatientDuplicateCandidates(orgId, inputWithSnils, tx),
+					const candidatePatients = await queryPatientDuplicateCandidates(
+						orgId,
+						inputWithSnils,
+						tx,
 					);
 					const duplicate = findPatientDuplicate(candidatePatients, inputWithSnils, undefined, {
 						requireDistinguishingData: false,

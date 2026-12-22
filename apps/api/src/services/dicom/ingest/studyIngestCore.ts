@@ -5,6 +5,7 @@
 
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -123,7 +124,7 @@ export class DicomStudyIngestService {
 		let studyId: string;
 		let seriesId: string;
 		let instanceId: string;
-		let isDuplicate: boolean;
+		let isDuplicate = false;
 		let xrayScanId: string | null;
 		try {
 			const txResult = await withTenantWriteCtx(organizationId, async (tx) => {
@@ -256,12 +257,15 @@ export class DicomStudyIngestService {
 			({ patientBinding, studyId, seriesId, instanceId, isDuplicate, xrayScanId } =
 				txResult);
 		} catch (txErr) {
-			await fs.unlink(fullFilePath).catch((unlinkErr) => {
-				dicomIngestLogger.warn(
-					`Не удалось удалить DICOM-файл при откате: ${fullFilePath}`,
-					unlinkErr,
-				);
-			});
+			// Guard against deleting an already-existing winning file when a concurrent duplicate race happens
+			if (!isDuplicate) {
+				await fs.unlink(fullFilePath).catch((unlinkErr) => {
+					dicomIngestLogger.warn(
+						`Не удалось удалить DICOM-файл при откате: ${fullFilePath}`,
+						unlinkErr,
+					);
+				});
+			}
 			throw txErr;
 		}
 
@@ -284,6 +288,13 @@ export class DicomStudyIngestService {
 		});
 
 		void enqueuePreviewGenerationTask(async () => {
+			const fileStat = await fs.lstat(fullFilePath);
+			if (fileStat.isSymbolicLink() || !fileStat.isFile() || fileStat.size > 32 * 1024 * 1024) {
+				dicomIngestLogger.warn(
+					`Превью пропущено для небезопасного или слишком большого DICOM-файла (${fileStat.size} байт): ${fullFilePath}`,
+				);
+				return;
+			}
 			const buf = await fs.readFile(fullFilePath);
 			await generateStudyWebpPreviewsOffTx({
 				organizationId,
@@ -625,9 +636,26 @@ export class DicomStudyIngestService {
 			throw new PathTraversalError(`Недопустимый путь для импорта DICOM: ${rawPath}`);
 		}
 		const resolved = path.resolve(rawPath);
-		const lower = resolved.toLowerCase();
-		const blockedTokens = [".env", ".git", ".ssh", "id_rsa", "id_ed25519", "\\windows\\system32", "/etc/"];
-		if (blockedTokens.some((tok) => lower.includes(tok))) {
+		const normalizedResolved = resolved.replace(/\\/g, "/").toLowerCase();
+		const normalizedOsTmp = os.tmpdir().replace(/\\/g, "/").toLowerCase();
+		const isWithinOsTmp =
+			normalizedResolved === normalizedOsTmp ||
+			normalizedResolved.startsWith(`${normalizedOsTmp}/`);
+		const blockedTokens = [
+			".env",
+			".git",
+			".ssh",
+			"id_rsa",
+			"id_ed25519",
+			"/windows/system32",
+			"/etc/",
+			"/proc/",
+			"/root/",
+		];
+		if (
+			blockedTokens.some((tok) => normalizedResolved.includes(tok)) ||
+			(!isWithinOsTmp && normalizedResolved.includes("/appdata/"))
+		) {
 			throw new PathTraversalError(`Доступ к системному или конфиденциальному пути запрещен: ${rawPath}`);
 		}
 		return resolved;
@@ -643,8 +671,8 @@ export class DicomStudyIngestService {
 		metadata: DicomIngestMetadataWithRequiredUids;
 	} | null> {
 		const DICOM_HEADER_PREFIX_BYTES = 64 * 1024;
-		const st = await fs.stat(filePath);
-		if (st.size < 132) return null;
+		const st = await fs.lstat(filePath);
+		if (st.isSymbolicLink() || !st.isFile() || st.size < 132) return null;
 
 		const prefix = await readFilePrefixAsync(filePath, DICOM_HEADER_PREFIX_BYTES);
 		if (prefix.length < 132) return null;

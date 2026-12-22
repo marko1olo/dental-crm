@@ -24,11 +24,18 @@ import {
 } from "../../../services/imaging/mediaVaultService.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { parseHttpRange } from "../../dicomwebHelpers.js";
-import { extractRouteIdParam, sendImagingStudyNotFound, type StudiesReadContext } from "../imagingHelpers.js";
+import {
+	ensureClinicalImagingAccess,
+	extractRouteIdParam,
+	sendImagingStudyNotFound,
+	type StudiesReadContext,
+} from "../imagingHelpers.js";
 import { previewSvg } from "../previewSvg.js";
 
 const PRIVATE_REVALIDATE_CACHE_CONTROL = "private, max-age=86400, must-revalidate";
 const PRIVATE_IMMUTABLE_CACHE_CONTROL = "private, max-age=86400, immutable";
+const MAX_LEGACY_DATA_URI_BYTES = 32 * 1024 * 1024;
+const MAX_LEGACY_DATA_URI_BASE64_CHARS = Math.ceil((MAX_LEGACY_DATA_URI_BYTES * 4) / 3) + 64;
 
 function hasImmutableRevisionMarker(query: Record<string, string | undefined>): boolean {
 	return Boolean(query.v || query.hash || query.rev || query.version);
@@ -151,7 +158,10 @@ async function recordImagingExportAudit(params: {
 	}
 }
 
-export async function previewSvgHandler({ organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+export async function previewSvgHandler({ principal, organizationId: orgId, runReadTx, request, reply }: StudiesReadContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "превью снимка")) {
+		return;
+	}
 	const id = extractRouteIdParam(request.params, "id");
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -215,7 +225,10 @@ export async function previewSvgHandler({ organizationId: orgId, runReadTx, requ
 }
 
 export async function fileStreamHandler(context: StudiesReadContext) {
-	const { organizationId: orgId, runReadTx, request, reply } = context;
+	const { principal, organizationId: orgId, runReadTx, request, reply } = context;
+	if (!ensureClinicalImagingAccess(principal, request, reply, "файлу снимка")) {
+		return;
+	}
 	const id = extractRouteIdParam(request.params, "id");
 	if (!isValidUuid(id)) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -341,7 +354,19 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 			const match = legacyDataUri.match(/^data:([^;]+);base64,(.+)$/s);
 			const mime = match?.[1] || legacyMimeType || "image/png";
 			const base64Body = match?.[2] || legacyDataUri;
+			if (base64Body.length > MAX_LEGACY_DATA_URI_BASE64_CHARS) {
+				return reply.code(413).send({
+					error: "ImagingLegacyDataTooLarge",
+					message: "Встроенный файл снимка превышает допустимый размер 32 МБ.",
+				});
+			}
 			const decodedBuf = Buffer.from(base64Body, "base64");
+			if (decodedBuf.byteLength > MAX_LEGACY_DATA_URI_BYTES) {
+				return reply.code(413).send({
+					error: "ImagingLegacyDataTooLarge",
+					message: "Встроенный файл снимка превышает допустимый размер 32 МБ.",
+				});
+			}
 			reply.type(mime);
 			reply.header("Content-Length", decodedBuf.length);
 			return reply.send(decodedBuf);
@@ -476,15 +501,21 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 	const ext = path.extname(resolved).toLowerCase();
 	if (isDicomOrRadiographFile(resolved) || ext === ".dcm" || ext === ".dicom" || ext === ".ima" || isDownload) {
 		if (isDownload) {
-			await recordImagingExportAudit({
+			const auditOk = await recordImagingExportAudit({
 				context,
 				studyId: study.id,
 				patientId: study.patientId ?? null,
 				mode: parsedQuery.data.raw === "true" ? "raw" : "download",
 				isDownload: true,
 				anonymizedTagsCount: 0,
-				throwOnError: false,
+				throwOnError: true,
 			});
+			if (!auditOk) {
+				return reply.code(500).send({
+					error: "ImagingExportAuditFailed",
+					message: "Не удалось зафиксировать выгрузку снимка в журнале аудита. Повторите попытку.",
+				});
+			}
 		}
 		const mime = ext === ".dcm" || ext === ".dicom" || ext === ".ima" ? "application/dicom" : (browserMime || "application/octet-stream");
 		applyPrivateCacheHeaders(reply, fileEtag, { includeRanges: true, isImmutable });

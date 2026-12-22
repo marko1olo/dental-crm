@@ -20,7 +20,9 @@ import {
 } from "../../../services/imaging/localPacsStorageService.js";
 import { autoBindUnassignedStudies } from "../patientFioBindingEngine.js";
 import {
+	ensureClinicalImagingAccess,
 	getImagingOrganizationId,
+	inferMimeTypeFromStoragePath,
 	sendImagingStudyNotFound,
 	type StudiesMutationContext,
 	type StudiesQueryContext,
@@ -37,7 +39,10 @@ const studyIdParamSchema = z.object({
 	id: z.string().uuid("Некорректный идентификатор снимка (ожидается UUID)."),
 });
 
-export async function bindPatientHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+export async function bindPatientHandler({ principal, tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "привязке снимка к пациенту")) {
+		return;
+	}
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -79,7 +84,7 @@ export async function bindPatientHandler({ tx, organizationId: orgId, request, r
 					storagePath: study.storagePath ?? null,
 					fileUrl: `/api/imaging/studies/${study.id}/file`,
 					originalFilename: study.title,
-					mimeType: "image/jpeg",
+					mimeType: inferMimeTypeFromStoragePath(study.storagePath),
 					kind: study.kind,
 					toothCode: study.toothCode ?? null,
 					notes: study.title,
@@ -94,12 +99,19 @@ export async function bindPatientHandler({ tx, organizationId: orgId, request, r
 		}
 
 		return reply.code(200).send(imagingStudySchema.parse(study));
-	} catch (err) {
-		return reply.code(400).send({ error: "BindingFailed", message: err instanceof Error ? err.message : "Ошибка при привязке исследования к пациенту." });
+	} catch (err: unknown) {
+		request.log.warn({ err: safeLogError(err), studyId: id, organizationId: orgId }, "Failed to bind imaging study to patient");
+		return reply.code(400).send({
+			error: "BindingFailed",
+			message: "Не удалось привязать снимок к пациенту. Проверьте выбранную карту и повторите попытку.",
+		});
 	}
 }
 
-export async function bindToothHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+export async function bindToothHandler({ principal, tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "привязке зуба к снимку")) {
+		return;
+	}
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -154,6 +166,7 @@ export async function bindVisitHandler(
 	let runWithTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
 	let request: FastifyRequest;
 	let reply: FastifyReply;
+	let principal: StudiesMutationContext["principal"] = null;
 	if (isDirectFastifyArgs(ctxOrReq, maybeReply) && maybeReply) {
 		request = ctxOrReq;
 		reply = maybeReply;
@@ -169,6 +182,10 @@ export async function bindVisitHandler(
 		runWithTx = (fn) => fn(activeTx);
 		request = ctxOrReq.request;
 		reply = ctxOrReq.reply;
+		principal = ctxOrReq.principal;
+	}
+	if (!ensureClinicalImagingAccess(principal, request, reply, "привязке снимка к приёму")) {
+		return;
 	}
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
@@ -238,15 +255,19 @@ export async function bindVisitHandler(
 
 		if (!updated) return sendImagingStudyNotFound(reply);
 		return reply.code(200).send(imagingStudySchema.parse(updated));
-	} catch (err) {
+	} catch (err: unknown) {
+		request.log.warn({ err: safeLogError(err), studyId: id, organizationId: orgId }, "Failed to bind imaging study to visit");
 		return reply.code(400).send({
 			error: "BindingFailed",
-			message: err instanceof Error ? err.message : "Ошибка при привязке исследования к приёму.",
+			message: "Не удалось привязать снимок к приёму. Проверьте данные приёма и повторите попытку.",
 		});
 	}
 }
 
-export async function unbindPatientHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+export async function unbindPatientHandler({ principal, tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "отвязке снимка от пациента")) {
+		return;
+	}
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -260,12 +281,19 @@ export async function unbindPatientHandler({ tx, organizationId: orgId, request,
 			.delete(xrayScans)
 			.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
 		return reply.code(200).send(imagingStudySchema.parse(updated));
-	} catch (err) {
-		return reply.code(400).send({ error: "UnbindingFailed", message: err instanceof Error ? err.message : "Ошибка при отвязке исследования от пациента." });
+	} catch (err: unknown) {
+		request.log.warn({ err: safeLogError(err), studyId: id, organizationId: orgId }, "Failed to unbind imaging study from patient");
+		return reply.code(400).send({
+			error: "UnbindingFailed",
+			message: "Не удалось отвязать снимок от пациента. Повторите попытку.",
+		});
 	}
 }
 
-export async function autoBindHandler({ organizationId: orgId, reply }: StudiesMutationContext) {
+export async function autoBindHandler({ principal, organizationId: orgId, request, reply }: StudiesMutationContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "автоматической привязке снимков")) {
+		return;
+	}
 	const summary = await autoBindUnassignedStudies(orgId);
 	return reply.code(200).send(summary);
 }

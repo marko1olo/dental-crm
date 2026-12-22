@@ -390,7 +390,7 @@ async function fetchStaffSessionState(
 		return {
 			found: Boolean(user),
 			currentSessionId: user?.currentSessionId ?? null,
-			isActive: user?.isActive ?? true,
+			isActive: user?.isActive ?? false,
 			sessionRecordStatus,
 		};
 	};
@@ -464,7 +464,9 @@ export async function isStaffSessionActive(
 	if (
 		state.sessionRecordStatus === "revoked" ||
 		state.sessionRecordStatus === "expired" ||
-		(state.found && (!state.isActive || state.currentSessionId))
+		!state.found ||
+		!state.isActive ||
+		Boolean(state.currentSessionId)
 	) {
 		return false;
 	}

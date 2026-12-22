@@ -3,8 +3,8 @@
  * Интегрирует наблюдателей директорий, инспектор архивов и конвейер импорта КТ.
  */
 
-import { existsSync, watch, type FSWatcher } from "node:fs";
-import { mkdir, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { lstat, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { EventEmitter } from "node:events";
 import type { FileHandle } from "node:fs/promises";
@@ -32,6 +32,7 @@ import {
 	getDefaultWatchPaths as getDefaultPaths,
 	getDefaultHotFolders as getDefaultHot,
 	findArchivesAndFolders as findFolders,
+	HotFolderWatchController,
 } from "./directoryWatcher.js";
 import {
 	processArchiveCandidate as processArchive,
@@ -41,18 +42,15 @@ import { dicomIngestLogger } from "../ingest/dicomIngestLogger.js";
 
 const MAX_CRAWLER_ERRORS = 200;
 const MAX_STUDY_REGISTRY_ENTRIES = 5000;
-const MAX_FILE_STABILITY_RETRIES = 40;
 
 export class DicomCrawlerDaemon extends EventEmitter {
 	private config: DicomCrawlerDaemonConfig;
 	private intervalTimer: NodeJS.Timeout | null = null;
-	private fileWatchers: FSWatcher[] = [];
-	private pendingFileChecks = new BoundedTtlMap<string, NodeJS.Timeout>({
-		maxEntries: 2000,
-		ttlMs: 10 * 60_000,
-		onEvict: (_path, timer) => {
-			clearTimeout(timer);
-		},
+	private readonly hotFolderWatcher = new HotFolderWatchController({
+		stabilityIntervalMs: 400,
+		requiredStablePasses: 2,
+		maxStabilityRetries: 40,
+		deduplicateBySha256: true,
 	});
 	private isScanning = false;
 	private lastScanAt: Date | null = null;
@@ -149,18 +147,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 			clearInterval(this.intervalTimer);
 			this.intervalTimer = null;
 		}
-		for (const watcher of this.fileWatchers) {
-			try {
-				watcher.close();
-			} catch (err) {
-				dicomIngestLogger.warn("Ошибка закрытия fileWatcher при остановке демона", err);
-			}
-		}
-		this.fileWatchers = [];
-		for (const timer of this.pendingFileChecks.values()) {
-			clearTimeout(timer);
-		}
-		this.pendingFileChecks.clear();
+		this.hotFolderWatcher.closeWatchers();
 		this.config.enabled = false;
 		this.emit("stopped");
 	}
@@ -222,28 +209,31 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	}
 
 	private setupHotFolderWatchers(): void {
-		for (const w of this.fileWatchers) {
-			try {
-				w.close();
-			} catch (err) {
-				dicomIngestLogger.warn("Ошибка закрытия fileWatcher при переинициализации", err);
-			}
-		}
-		this.fileWatchers = [];
-
-		for (const hotDir of this.config.hotFolders) {
-			if (!existsSync(hotDir)) continue;
-			try {
-				const watcher = watch(hotDir, { recursive: false }, (_eventType, filename) => {
-					if (!filename) return;
-					const fullPath = path.join(hotDir, filename.toString());
-					this.handleHotFileEvent(fullPath);
-				});
-				this.fileWatchers.push(watcher);
-			} catch (err) {
-				this.errors.push(`Не удалось подключить fs.watch к ${hotDir}: ${String(err)}`);
-			}
-		}
+		this.hotFolderWatcher.setupWatchers(
+			this.config.hotFolders,
+			async (targetPath: string) => {
+				if (!this.config.enabled) return;
+				try {
+					const st = await lstat(targetPath);
+					if (st.isSymbolicLink() || !st.isFile()) return;
+					const orgId = await this.resolveOrganizationId();
+					if (!orgId) return;
+					const ext = path.extname(targetPath).toLowerCase();
+					if (ext === ".zip") {
+						await this.processArchiveCandidate(targetPath, orgId);
+					} else if (ext === ".dcm" || ext === ".dicom" || ext === ".ima") {
+						await this.processFolderCandidate(path.dirname(targetPath), orgId);
+					}
+				} catch (err) {
+					const errMsg = `DICOM Crawler failed to process candidate ${targetPath}: ${String(err)}`;
+					this.pushError(errMsg);
+					dicomIngestLogger.error("DICOM Crawler failed to process candidate", err, { targetPath });
+				}
+			},
+			(errMsg: string) => {
+				this.pushError(errMsg);
+			},
+		);
 	}
 
 	private pushError(message: string): void {
@@ -256,76 +246,6 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	private trimErrors(): void {
 		if (this.errors.length > MAX_CRAWLER_ERRORS) {
 			this.errors.splice(0, this.errors.length - MAX_CRAWLER_ERRORS);
-		}
-	}
-
-	private handleHotFileEvent(targetPath: string): void {
-		const existingTimer = this.pendingFileChecks.get(targetPath);
-		if (existingTimer) {
-			clearTimeout(existingTimer);
-			this.pendingFileChecks.delete(targetPath);
-		}
-
-		const timer = setTimeout(() => {
-			void this.checkHotFileStabilityAndProcess(targetPath, 0, 0);
-		}, 150);
-		timer.unref();
-		this.pendingFileChecks.set(targetPath, timer);
-	}
-
-	private async checkHotFileStabilityAndProcess(
-		targetPath: string,
-		lastSize: number,
-		retryCount: number,
-	): Promise<void> {
-		this.pendingFileChecks.delete(targetPath);
-
-		try {
-			if (!this.config.enabled || !existsSync(targetPath)) return;
-			const st = await stat(targetPath);
-			if (!this.config.enabled) return;
-
-			if (st.size === 0) {
-				if (retryCount < 10) {
-					const timer = setTimeout(() => {
-						void this.checkHotFileStabilityAndProcess(targetPath, 0, retryCount + 1);
-					}, 200);
-					timer.unref();
-					this.pendingFileChecks.set(targetPath, timer);
-				}
-				return;
-			}
-
-			// Если размер изменился с прошлой проверки — файл пишется аппаратом
-			if (lastSize === 0 || st.size !== lastSize) {
-				if (retryCount >= MAX_FILE_STABILITY_RETRIES) {
-					this.pushError(`DICOM Crawler stability retry ceiling reached for ${targetPath}`);
-					return;
-				}
-				const timer = setTimeout(() => {
-					void this.checkHotFileStabilityAndProcess(targetPath, st.size, retryCount + 1);
-				}, 150);
-				timer.unref();
-				this.pendingFileChecks.set(targetPath, timer);
-				return;
-			}
-
-			// Размер стабилен! Приступаем к инжесту
-			const orgId = await this.resolveOrganizationId();
-			if (!orgId) return;
-
-			if (st.isFile()) {
-				const ext = path.extname(targetPath).toLowerCase();
-				if (ext === ".zip") {
-					await this.processArchiveCandidate(targetPath, orgId);
-				}
-			} else if (st.isDirectory()) {
-				await this.processFolderCandidate(targetPath, orgId);
-			}
-		} catch (err) {
-			const errMsg = `DICOM Crawler failed to process candidate ${targetPath}: ${String(err)}`;
-			this.pushError(errMsg);
-			dicomIngestLogger.error("DICOM Crawler failed to process candidate", err, { targetPath });
 		}
 	}
 

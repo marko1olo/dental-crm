@@ -18,7 +18,7 @@ import { createReadStream, watch, type FSWatcher } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
@@ -518,7 +518,7 @@ export class VatechDirectBridgeService {
 			return;
 		}
 
-		// Для форматов .bmp, .raw, .jpg, .png проверяем сопутствующий .tag файл
+		const MAX_TAG_FILE_BYTES = 64 * 1024;
 		const dir = path.dirname(filePath);
 		const baseNameWithoutExt = path.basename(filePath, ext);
 		const candidateTagPath = path.join(dir, `${baseNameWithoutExt}.tag`);
@@ -536,8 +536,16 @@ export class VatechDirectBridgeService {
 		};
 
 		try {
-			const tagContent = await fs.readFile(candidateTagPath, "utf-8");
-			tagMeta = parseVatechTagFileContent(tagContent);
+			const tagStat = await fs.lstat(candidateTagPath);
+			if (!tagStat.isSymbolicLink() && tagStat.isFile() && tagStat.size <= MAX_TAG_FILE_BYTES) {
+				const tagContent = await fs.readFile(candidateTagPath, "utf-8");
+				tagMeta = parseVatechTagFileContent(tagContent);
+			} else if (tagStat.size > MAX_TAG_FILE_BYTES) {
+				dicomIngestLogger.warn("Skipped oversized companion Vatech .tag metadata file", {
+					candidateTagPath,
+					size: tagStat.size,
+				});
+			}
 		} catch (tagErr: unknown) {
 			const errCode =
 				typeof tagErr === "object" && tagErr !== null && "code" in tagErr
@@ -563,8 +571,21 @@ export class VatechDirectBridgeService {
 		);
 		await fs.mkdir(subFolder, { recursive: true });
 
-		const targetFile = path.join(subFolder, path.basename(filePath));
-		await fs.copyFile(filePath, targetFile);
+		const safeBaseName = path.basename(filePath).replace(/[^a-zA-Z0-9._-]/g, "_");
+		const targetFile = path.join(subFolder, `${fileSha256.slice(0, 12)}_${safeBaseName}`);
+		let createdTargetFile = false;
+		try {
+			await fs.copyFile(filePath, targetFile, fs.constants.COPYFILE_EXCL);
+			createdTargetFile = true;
+		} catch (copyErr: unknown) {
+			const copyCode =
+				typeof copyErr === "object" && copyErr !== null && "code" in copyErr
+					? Reflect.get(copyErr, "code")
+					: undefined;
+			if (copyCode !== "EEXIST") {
+				throw copyErr;
+			}
+		}
 
 		const relativePath = toNormalizedRelativePacsStoragePath(orgId, targetFile, "pacs");
 
@@ -588,6 +609,13 @@ export class VatechDirectBridgeService {
 						autoCreateDraftIfNotFound: false,
 					},
 					tx,
+				);
+
+				// NOTE: imaging_studies currently has a non-unique index on study_instance_uid,
+				// so race serialization uses pg_advisory_xact_lock + existing check instead of
+				// ON CONFLICT (organization_id, study_instance_uid) (no DDL change in this wave).
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'imaging_study_uid', ${studyUid}::text)))`,
 				);
 
 				const [existingStudy] = await tx
@@ -662,13 +690,7 @@ export class VatechDirectBridgeService {
 					dicomPatientName: tagMeta.patientName,
 					dicomPatientId: tagMeta.patientId,
 					dicomBirthDate: normalizeVatechDateForPg(tagMeta.birthDate),
-				}).onConflictDoUpdate({
-					target: [schema.imagingStudies.id],
-					set: {
-						storagePath: relativePath,
-						fileSizeBytes: BigInt(fileSizeBytes),
-					},
-				});
+				}).onConflictDoNothing();
 
 				// Зеркалирование в xray_scans только при наличии patientId (в схеме xray_scans.patient_id NOT NULL)
 				let xrayScanId: string | null = null;
@@ -696,11 +718,13 @@ export class VatechDirectBridgeService {
 				return { ...resolvedBinding, studyId: scanId, xrayScanId, studyTitle, isDuplicate: false };
 			});
 		} catch (txErr) {
-			await fs.unlink(targetFile).catch((unlinkErr) => {
-				dicomIngestLogger.warn("Не удалось удалить скопированный снимок Vatech при откате TX", unlinkErr, {
-					targetFile,
+			if (createdTargetFile) {
+				await fs.unlink(targetFile).catch((unlinkErr) => {
+					dicomIngestLogger.warn("Не удалось удалить скопированный снимок Vatech при откате TX", unlinkErr, {
+						targetFile,
+					});
 				});
-			});
+			}
 			throw txErr;
 		}
 

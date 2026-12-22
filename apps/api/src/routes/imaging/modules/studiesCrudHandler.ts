@@ -3,7 +3,14 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createImagingStudyInDb, updateImagingStudyInDb } from "../../../db/imagingQuery.js";
 import { InvalidMagicBytesError, LocalPacsStorageService } from "../../../services/imaging/localPacsStorageService.js";
-import { parseImagingPayload, sendImagingStudyNotFound, sendImagingStudyScopeError, type StudiesMutationContext, type StudiesWriteContext } from "../imagingHelpers.js";
+import {
+	ensureClinicalImagingAccess,
+	parseImagingPayload,
+	sendImagingStudyNotFound,
+	sendImagingStudyScopeError,
+	type StudiesMutationContext,
+	type StudiesWriteContext,
+} from "../imagingHelpers.js";
 import { imagingStudies, patients, visits, xrayScans } from "../../../db/schema.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
@@ -34,7 +41,10 @@ const patientOptionalParamSchema = z.object({
 	patientId: z.string().optional(),
 });
 
-export async function createStudyHandler({ organizationId: orgId, runReadTx, runWriteTx, request, reply }: StudiesWriteContext) {
+export async function createStudyHandler({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }: StudiesWriteContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "загрузке снимка")) {
+		return;
+	}
 	const rawBody: Record<string, unknown> =
 		request.body && typeof request.body === "object" && !Array.isArray(request.body)
 			? { ...request.body }
@@ -115,7 +125,7 @@ export async function createStudyHandler({ organizationId: orgId, runReadTx, run
 			request.log.error({ err: storeErr }, "Failed to store imageBase64 file in local PACS");
 			return reply.code(400).send({
 				error: "ImagingStorageWriteFailed",
-				message: storeErr instanceof Error ? storeErr.message : "Не удалось сохранить файл снимка.",
+				message: "Не удалось сохранить файл снимка. Повторите загрузку.",
 			});
 		}
 	}
@@ -181,7 +191,10 @@ export async function createStudyHandler({ organizationId: orgId, runReadTx, run
 	return reply.code(201).send(imagingStudySchema.parse(study));
 }
 
-export async function updateStudyHandler({ tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+export async function updateStudyHandler({ principal, tx, organizationId: orgId, request, reply }: StudiesMutationContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "изменению снимка")) {
+		return;
+	}
 	const paramParsed = studyIdParamSchema.safeParse(request.params);
 	if (!paramParsed.success) {
 		return reply.code(400).send({ error: "ValidationError", message: "Некорректный идентификатор снимка (ожидается UUID)." });
@@ -242,6 +255,9 @@ export async function updateStudyHandler({ tx, organizationId: orgId, request, r
 }
 
 export async function deleteStudyHandler({ principal, organizationId: orgId, runWriteTx, request, reply }: StudiesWriteContext) {
+	if (!ensureClinicalImagingAccess(principal, request, reply, "удалению снимков")) {
+		return;
+	}
 	const staffRole = principal?.role ?? request.user?.role ?? null;
 	const allowed = new Set(["chief_doctor", "chiefdoctor", "head_doctor", "owner", "admin"]);
 	if (!staffRole || !allowed.has(staffRole)) {

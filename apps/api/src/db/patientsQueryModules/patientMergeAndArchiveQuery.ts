@@ -8,7 +8,7 @@ import {
 	phoneKey as extractPhoneKey,
 	transliterateLatinToCyrillic,
 } from "../../services/patients/duplicateFuzzyMetrics.js";
-import { withTenantWriteCtx, type TenantDb } from "../rls.js";
+import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../rls.js";
 import * as schema from "../schema.js";
 import {
 	createPatientInDb,
@@ -169,7 +169,8 @@ export async function createPatientSafeInDb<TDup = unknown>(
 	organizationId: string,
 	input: CreatePatientInput,
 	duplicateCheckFn: (patients: readonly PatientDuplicateCandidate[], input: CreatePatientInput) => TDup | null | undefined,
-	options?: { allowDuplicate?: boolean },
+	options?: { allowDuplicate?: boolean | undefined },
+	tx?: TenantDb,
 ): Promise<CreatePatientSafeResult<TDup>> {
 	if (useInMemory()) {
 		if (!options?.allowDuplicate) {
@@ -183,7 +184,7 @@ export async function createPatientSafeInDb<TDup = unknown>(
 		};
 	}
 
-	return await withTenantWriteCtx(organizationId, async (tx) => {
+	const runCreate = async (activeTx: TenantDb): Promise<CreatePatientSafeResult<TDup>> => {
 		const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
 		const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
 		const normalizedName = canonicalizeHomoglyphs(input.fullName ?? "")
@@ -207,17 +208,17 @@ export async function createPatientSafeInDb<TDup = unknown>(
 			.replace(/\D/g, "");
 
 		if (phoneKey) {
-			await tx.execute(
+			await activeTx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'phone', ${phoneKey}::text)))`,
 			);
 		}
 		if (snilsDigits.length >= 11) {
-			await tx.execute(
+			await activeTx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'snils', ${snilsDigits}::text)))`,
 			);
 		}
 		if (normalizedName) {
-			await tx.execute(
+			await activeTx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'name', ${normalizedName}::text)))`,
 			);
 		}
@@ -233,14 +234,21 @@ export async function createPatientSafeInDb<TDup = unknown>(
 					snils: directSnils,
 					administrativeProfile: input.administrativeProfile,
 				},
-				tx,
+				activeTx,
 			);
 
 			const duplicate = duplicateCheckFn(candidatePatients, input);
 			if (duplicate) return { type: "duplicate", duplicate };
 		}
 
-		const created = await createPatientInDb(organizationId, input, tx);
+		const created = await withSavepoint(activeTx, (spTx) =>
+			createPatientInDb(organizationId, input, spTx),
+		);
 		return { type: "success", patient: created };
-	});
+	};
+
+	if (tx) {
+		return await runCreate(tx);
+	}
+	return await withTenantWriteCtx(organizationId, runCreate);
 }

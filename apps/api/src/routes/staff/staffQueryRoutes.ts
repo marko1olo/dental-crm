@@ -47,12 +47,14 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 			const staffRows = await tx
 				.select()
 				.from(schema.users)
-				.where(eq(schema.users.organizationId, orgId));
+				.where(eq(schema.users.organizationId, orgId))
+				.limit(500);
 
 			const commissions = await tx
 				.select()
 				.from(schema.doctorCommissions)
-				.where(eq(schema.doctorCommissions.organizationId, orgId));
+				.where(eq(schema.doctorCommissions.organizationId, orgId))
+				.limit(500);
 
 			const commissionMap = new Map<string, (typeof commissions)[0]>();
 			for (const comm of commissions) {
@@ -166,7 +168,8 @@ export async function registerStaffQueryRoutes(app: FastifyInstance) {
 					uiPreferences: schema.users.uiPreferences,
 				})
 				.from(schema.users)
-				.where(eq(schema.users.organizationId, orgId));
+				.where(eq(schema.users.organizationId, orgId))
+				.limit(500);
 
 			const candidateList: StaffMemberSearchCandidate[] = staffRows.map((u) => {
 				const hr = extractHrProfile(u.uiPreferences);

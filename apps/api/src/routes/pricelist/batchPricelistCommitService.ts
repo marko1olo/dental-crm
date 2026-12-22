@@ -7,7 +7,7 @@
  * 8bm (Копейки), 8e (Автономия врача), DEF-23-01..DEF-23-04.
  */
 
-import { withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	createServiceCatalogItemInDb,
 	updateServiceCatalogItemInDb,
@@ -50,6 +50,7 @@ export async function commitBatchImportItems(
 	orgId: string,
 	items: PricelistBatchImportBody["items"],
 	collisionStrategy: "update_existing" | "skip_duplicates" | "create_new",
+	externalTx?: TenantDb,
 ): Promise<CommitMutationStats> {
 	let createdCount = 0;
 	let updatedCount = 0;
@@ -59,7 +60,7 @@ export async function commitBatchImportItems(
 		return { createdCount: 0, updatedCount: 0, skippedCount: 0 };
 	}
 
-	return await withTenantWriteCtx(orgId, async (tx) => {
+	const runCommit = async (tx: TenantDb): Promise<CommitMutationStats> => {
 		for (const item of items) {
 			const category = normalizeCategory(item.category);
 			const specialty = normalizeSpecialty(item.specialty);
@@ -124,7 +125,8 @@ export async function commitBatchImportItems(
 		}
 
 		return { createdCount, updatedCount, skippedCount };
-	});
+	};
+	return externalTx ? await runCommit(externalTx) : await withTenantWriteCtx(orgId, runCommit);
 }
 
 /**

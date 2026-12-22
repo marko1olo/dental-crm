@@ -1,5 +1,5 @@
 import path from "node:path";
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import { spawn } from "node:child_process";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -115,22 +115,29 @@ export async function handleLaunchExternalViewer(
 		const candidate = KNOWN_VIEWER_CANDIDATES.find((c) => c.id === viewerId || c.id.includes(viewerId) || viewerId.includes(c.id));
 		if (candidate) {
 			for (const p of candidate.paths) {
-				if (fs.existsSync(p)) { targetExe = p; break; }
+				try {
+					await fs.access(p);
+					targetExe = p;
+					break;
+				} catch (accessErr: unknown) {
+					request.log.debug({ err: accessErr, candidatePath: p }, "External viewer candidate path unavailable");
+				}
 			}
 		}
 	}
 
-	if (!targetExe || typeof targetExe !== "string" || !fs.existsSync(targetExe)) {
+	if (!targetExe || typeof targetExe !== "string") {
 		return reply.send({ success: false, error: "Внешний просмотрщик КТ не найден на локальном диске этой рабочей станции.", canFallbackToInternalStudio: true });
 	}
 
 	try {
-		const stat = fs.statSync(targetExe);
-		if (!stat.isFile()) {
+		const fileStat = await fs.lstat(targetExe);
+		if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
 			return reply.code(400).send({ success: false, error: "Указанный путь не является исполняемым файлом.", canFallbackToInternalStudio: true });
 		}
-	} catch {
-		return reply.send({ success: false, error: "Не удалось получить доступ к исполняемому файлу просмотрщика.", canFallbackToInternalStudio: true });
+	} catch (statErr: unknown) {
+		request.log.warn({ err: statErr, targetExe }, "External viewer executable stat failed");
+		return reply.send({ success: false, error: "Внешний просмотрщик КТ не найден на локальном диске этой рабочей станции.", canFallbackToInternalStudio: true });
 	}
 
 	if (!targetExe.toLowerCase().endsWith(".exe")) {
@@ -176,10 +183,11 @@ export async function handleLaunchExternalViewer(
 	}
 
 	let dicomDirTarget: string | null = null;
-	if (sanitizedStudyPath && fs.existsSync(sanitizedStudyPath)) {
+	if (sanitizedStudyPath) {
 		try {
-			if (fs.statSync(sanitizedStudyPath).isDirectory()) {
-				const files = fs.readdirSync(sanitizedStudyPath);
+			const studyStat = await fs.lstat(sanitizedStudyPath);
+			if (!studyStat.isSymbolicLink() && studyStat.isDirectory()) {
+				const files = await fs.readdir(sanitizedStudyPath);
 				const dName = files.find((f) => /^dicomdir(\.dir)?$/i.test(f));
 				if (dName) dicomDirTarget = path.join(sanitizedStudyPath, dName);
 			}

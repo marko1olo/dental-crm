@@ -130,8 +130,8 @@ export async function resolveOrAutoCreatePatientForDicom(
 				}
 			}
 
-			// Поиск по administrativeProfile->chartNumber, vatechPatId или medicalCardNumber
-			const [chartMatch] = await tx
+			// Поиск по administrativeProfile->chartNumber, vatechPatId или medicalCardNumber (детект дублей)
+			const chartMatches = await tx
 				.select({
 					id: schema.patients.id,
 					fullName: schema.patients.fullName,
@@ -146,8 +146,21 @@ export async function resolveOrAutoCreatePatientForDicom(
 							OR ${schema.patients.administrativeProfile}->>'medicalCardNumber' = ${rawChart})`,
 					),
 				)
-				.limit(1);
+				.limit(2);
 
+			if (chartMatches.length > 1) {
+				return {
+					patientId: null,
+					patientFullName: null,
+					isNewPatientCreated: false,
+					bindingStatus: "pending_review",
+					bindingConfidence: 70,
+					matchMethod: "ambiguous_chart_number_match",
+					matchDetails: `Найдено несколько пациентов с номером карты/ID аппарата (${rawChart}). Требуется ручная привязка.`,
+				};
+			}
+
+			const chartMatch = chartMatches[0];
 			if (chartMatch) {
 				const effectiveId = chartMatch.mergedIntoPatientId ?? chartMatch.id;
 				return {
@@ -305,7 +318,7 @@ export async function syncExistingStudyPatientBinding(
 	existingPatientId: string | null,
 	patientBinding: PatientBindingResult,
 	executor: TenantDb,
-	organizationId?: string | undefined,
+	organizationId: string,
 ): Promise<void> {
 	if (existingPatientId === null && patientBinding.patientId) {
 		const nextStatus =
@@ -313,12 +326,6 @@ export async function syncExistingStudyPatientBinding(
 			patientBinding.bindingStatus === "unassigned"
 				? "needs_review"
 				: "available";
-		const whereClause = organizationId
-			? and(
-					eq(schema.imagingStudies.organizationId, organizationId),
-					eq(schema.imagingStudies.id, studyId),
-				)
-			: eq(schema.imagingStudies.id, studyId);
 		await executor
 			.update(schema.imagingStudies)
 			.set({
@@ -327,7 +334,12 @@ export async function syncExistingStudyPatientBinding(
 				bindingConfidence: patientBinding.bindingConfidence,
 				status: nextStatus,
 			})
-			.where(whereClause);
+			.where(
+				and(
+					eq(schema.imagingStudies.organizationId, organizationId),
+					eq(schema.imagingStudies.id, studyId),
+				),
+			);
 	}
 }
 

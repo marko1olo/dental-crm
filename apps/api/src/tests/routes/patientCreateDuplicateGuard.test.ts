@@ -3,7 +3,7 @@ import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { organizations, patients } from "../../db/schema.js";
+import { organizations, patients, users } from "../../db/schema.js";
 import { registerPatientRoutes } from "../../routes/patients.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -112,6 +112,15 @@ describe("создание карты пациента: запрет дубле�
 				await db
 					.insert(organizations)
 					.values({ id: ORG_ID, name: "Клиника запрета дублей" });
+				await db.insert(users).values({
+					id: fixtureUuid(FIXTURE, 99),
+					organizationId: ORG_ID,
+					fullName: "Врач Тестовый",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				});
 				// Без onConflictDoNothing: место расчищено выше, и конфликт первичного
 				// ключа здесь означал бы, что фикстура сеет не туда, куда думает.
 				// Раньше он молчал, и тест шёл с чужой строкой вместо своей.

@@ -5,9 +5,10 @@
  */
 
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { db, type TenantDb } from "../../../db/client.js";
+import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { inferMimeTypeFromStoragePath } from "../imagingHelpers.js";
 import {
 	calculateMatchScore,
 	FIO_AUTO_BIND_MIN_CONFIDENCE,
@@ -128,7 +129,8 @@ export async function matchPatientForDicom(
 		dicomPatientId?: string | null | undefined;
 		dicomBirthDate?: string | null | undefined;
 	},
-	targetDb: TenantDb = db,
+	targetDb?: TenantDb | undefined,
+	preloadedPatients?: readonly PatientCandidateRecord[] | undefined,
 ): Promise<PatientFioBindingResult> {
 	const runLookup = async (tx: TenantDb): Promise<PatientFioBindingResult> => {
 		// 1. Поиск по прямому PatientID (только если значение является валидным UUID)
@@ -165,9 +167,9 @@ export async function matchPatientForDicom(
 				}
 			}
 
-			// 1b. Поиск по номеру карты / ID аппарата (не-UUID безопасный поиск)
+			// 1b. Поиск по номеру карты / ID аппарата (не-UUID безопасный поиск с детектом дублей)
 			if (!isUuid && trimmedId.length > 0) {
-				const [patientByChart] = await tx
+				const chartMatches = await tx
 					.select({
 						id: schema.patients.id,
 						fullName: schema.patients.fullName,
@@ -183,8 +185,20 @@ export async function matchPatientForDicom(
 								OR ${schema.patients.administrativeProfile}->>'medicalCardNumber' = ${trimmedId})`,
 						),
 					)
-					.limit(1);
+					.limit(2);
 
+				if (chartMatches.length > 1) {
+					return {
+						patientId: null,
+						patientFullName: null,
+						confidence: 70,
+						status: "pending_review",
+						matchMethod: "ambiguous_chart_number",
+						matchDetails: `Найдено несколько пациентов с номером карты/ID аппарата (${trimmedId}). Требуется ручная привязка.`,
+					};
+				}
+
+				const patientByChart = chartMatches[0];
 				if (patientByChart) {
 					const targetId = patientByChart.mergedIntoPatientId ?? patientByChart.id;
 					return {
@@ -211,21 +225,23 @@ export async function matchPatientForDicom(
 			};
 		}
 
-		// 2. Получение пациентов клиники для скоринга
-		const allPatients = await tx
-			.select({
-				id: schema.patients.id,
-				fullName: schema.patients.fullName,
-				birthDate: schema.patients.birthDate,
-				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
-			})
-			.from(schema.patients)
-			.where(eq(schema.patients.organizationId, organizationId));
+		// 2. Получение пациентов клиники для скоринга (используем предзагруженный список при батче)
+		const allPatients =
+			preloadedPatients ??
+			(await tx
+				.select({
+					id: schema.patients.id,
+					fullName: schema.patients.fullName,
+					birthDate: schema.patients.birthDate,
+					mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+				})
+				.from(schema.patients)
+				.where(eq(schema.patients.organizationId, organizationId)));
 
 		return evaluatePatientMatchCandidates(dicomData, allPatients, cleanedName);
 	};
 
-	if (targetDb !== db) {
+	if (targetDb) {
 		return runLookup(targetDb);
 	}
 	return withTenantReadCtx(organizationId, async (tx) => runLookup(tx));
@@ -276,6 +292,20 @@ export async function autoBindUnassignedStudies(
 			results: [],
 		};
 
+		// Однократная выборка картотеки на весь батч (устраняет N+1 в цикле по 200 снимкам)
+		const preloadedPatients =
+			studies.length > 0
+				? await tx
+						.select({
+							id: schema.patients.id,
+							fullName: schema.patients.fullName,
+							birthDate: schema.patients.birthDate,
+							mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+						})
+						.from(schema.patients)
+						.where(eq(schema.patients.organizationId, organizationId))
+				: [];
+
 		for (const study of studies) {
 			const matchResult = await matchPatientForDicom(
 				organizationId,
@@ -285,6 +315,7 @@ export async function autoBindUnassignedStudies(
 					dicomBirthDate: study.dicomBirthDate,
 				},
 				tx,
+				preloadedPatients,
 			);
 
 			let newStatus: BindingStatus = matchResult.status;
@@ -338,7 +369,7 @@ export async function autoBindUnassignedStudies(
 							storagePath: study.storagePath ?? null,
 							fileUrl: `/api/imaging/studies/${study.id}/file`,
 							originalFilename: study.title,
-							mimeType: "image/jpeg",
+							mimeType: inferMimeTypeFromStoragePath(study.storagePath),
 							kind: study.kind,
 							toothCode: study.toothCode ?? null,
 							notes: study.title,

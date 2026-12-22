@@ -5,6 +5,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { TenantDb } from "../../db/rls.js";
 import {
 	createServiceCatalogItemInDb,
 	deactivateServiceCatalogItemInDb,
@@ -77,6 +78,7 @@ export async function handleCreateCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -94,7 +96,7 @@ export async function handleCreateCatalogItem(
 	}
 
 	try {
-		const created = await createServiceCatalogItemInDb(orgId, input);
+		const created = await createServiceCatalogItemInDb(orgId, input, tx);
 		reply.code(201);
 		return created;
 	} catch (error) {
@@ -116,6 +118,7 @@ export async function handleGetCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -129,7 +132,7 @@ export async function handleGetCatalogItem(
 		};
 	}
 
-	const item = await getSingleServiceCatalogItemFromDb(orgId, serviceId);
+	const item = await getSingleServiceCatalogItemFromDb(orgId, serviceId, tx);
 	if (!item) {
 		reply.code(404);
 		return {
@@ -152,6 +155,7 @@ export async function handleUpdateCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -190,6 +194,7 @@ export async function handleUpdateCatalogItem(
 			orgId,
 			serviceId,
 			input,
+			tx,
 		);
 		return updated;
 	} catch (error) {
@@ -211,6 +216,7 @@ export async function handleDeactivateCatalogItem(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -228,6 +234,7 @@ export async function handleDeactivateCatalogItem(
 		const deactivated = await deactivateServiceCatalogItemInDb(
 			orgId,
 			serviceId,
+			tx,
 		);
 		return deactivated;
 	} catch (error) {
@@ -249,6 +256,7 @@ export async function handleGetServiceBom(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -262,7 +270,7 @@ export async function handleGetServiceBom(
 		};
 	}
 
-	const bom = await getServiceBomFromDb(orgId, serviceId);
+	const bom = await getServiceBomFromDb(orgId, serviceId, tx);
 	if (!bom) {
 		reply.code(404);
 		return {
@@ -286,6 +294,7 @@ export async function handleUpdateServiceBom(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -324,6 +333,7 @@ export async function handleUpdateServiceBom(
 					...(item.notes !== undefined ? { notes: item.notes } : {}),
 				})),
 			},
+			tx,
 		);
 		reply.code(200);
 		return {

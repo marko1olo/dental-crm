@@ -2,7 +2,6 @@ import { Readable } from "node:stream";
 import {
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
-	type ServiceCatalogItem,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
@@ -22,6 +21,7 @@ import {
 } from "./types.js";
 
 const PRICELIST_EXPORT_BATCH_SIZE = 500;
+const PRICELIST_JSON_EXPORT_MAX_ITEMS = 10_000;
 
 export async function handleExportPricelist(
 	request: FastifyRequest,
@@ -46,25 +46,38 @@ export async function handleExportPricelist(
 	};
 
 	if (query.format === "json") {
-		const items: ServiceCatalogItem[] = [];
-		let afterId: string | undefined;
-		while (true) {
-			const page = await getServiceCatalogBatchForOrganization(orgId, {
-				...filterOpts,
-				afterId,
-				limit: PRICELIST_EXPORT_BATCH_SIZE,
-			});
-			items.push(...page.items);
-			if (!page.nextCursorId) break;
-			afterId = page.nextCursorId;
-		}
-		return reply.code(200).send({
-			success: true,
-			organizationId: orgId,
-			totalCount: items.length,
-			exportedAt: new Date().toISOString(),
-			items,
-		});
+		const exportedAt = new Date().toISOString();
+		reply.code(200);
+		reply.header("Content-Type", "application/json; charset=utf-8");
+		const jsonStream = Readable.from(
+			(async function* () {
+				yield `{"success":true,"organizationId":${JSON.stringify(orgId)},"exportedAt":${JSON.stringify(exportedAt)},"items":[`;
+				let afterId: string | undefined;
+				let totalCount = 0;
+				let truncated = false;
+				let isFirst = true;
+				while (totalCount < PRICELIST_JSON_EXPORT_MAX_ITEMS) {
+					const remaining = PRICELIST_JSON_EXPORT_MAX_ITEMS - totalCount;
+					const page = await getServiceCatalogBatchForOrganization(orgId, {
+						...filterOpts,
+						afterId,
+						limit: Math.min(PRICELIST_EXPORT_BATCH_SIZE, remaining),
+					});
+					for (const item of page.items) {
+						yield `${isFirst ? "" : ","}${JSON.stringify(item)}`;
+						isFirst = false;
+						totalCount += 1;
+					}
+					if (!page.nextCursorId) break;
+					afterId = page.nextCursorId;
+					if (totalCount >= PRICELIST_JSON_EXPORT_MAX_ITEMS) {
+						truncated = true;
+					}
+				}
+				yield `],"totalCount":${totalCount},"truncated":${truncated}}`;
+			})(),
+		);
+		return reply.send(jsonStream);
 	}
 
 	const todayStr = todayDateKeyInTimeZone(
@@ -125,6 +138,7 @@ export async function handleBatchReprice(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	tx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return;
@@ -138,7 +152,7 @@ export async function handleBatchReprice(
 	}
 
 	try {
-		const result = await batchRepriceServicesInDb(orgId, parseResult.data);
+		const result = await batchRepriceServicesInDb(orgId, parseResult.data, tx);
 		return reply.code(200).send(result);
 	} catch (error) {
 		if (error instanceof ServiceCatalogStorageDisabledError) {

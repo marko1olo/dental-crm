@@ -292,7 +292,8 @@ export async function getServiceCatalogForOrganization(
 		const rows = await tx
 			.select()
 			.from(schema.serviceCatalogItems)
-			.where(eq(schema.serviceCatalogItems.organizationId, organizationId));
+			.where(eq(schema.serviceCatalogItems.organizationId, organizationId))
+			.limit(5000);
 		return projectServiceCatalogRows(rows).items;
 	};
 	return externalTx ? await runQuery(externalTx) : await withTenantReadCtx(organizationId, runQuery);

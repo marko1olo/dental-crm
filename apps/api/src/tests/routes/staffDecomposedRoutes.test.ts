@@ -90,8 +90,13 @@ describe("Staff Decomposed Routes Integration Tests", () => {
 						email: "staff.decomposed@dente.local",
 						role: "owner",
 						fullName: "Владелец Декомпозированный",
+						currentSessionId: null,
+						isActive: true,
 					})
-					.onConflictDoNothing();
+					.onConflictDoUpdate({
+						target: users.id,
+						set: { currentSessionId: null, isActive: true },
+					});
 			});
 		} catch (e) {
 			// Если база локально недоступна, тесты сами обработают

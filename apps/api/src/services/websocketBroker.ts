@@ -6,6 +6,7 @@ import { pool } from "../db/client.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
+	type ClinicalAccessExtra,
 	evaluateClinicalAccess,
 	stripDiagnosisPayload,
 } from "../security/medicalSecrecyWarden.js";
@@ -77,6 +78,10 @@ export const CLINICAL_WS_EVENT_TYPES: ReadonlySet<string> = new Set([
 	"PATHOLOGY_REPORT_UPDATED",
 	"IMPLANT_PASSPORT_CREATED",
 	"IMPLANT_PASSPORT_UPDATED",
+	"DICOM_CRAWLER_STUDY_DISCOVERED",
+	"IMAGING_STUDY_INGESTED",
+	"STAFF_PRESENCE_UPDATE",
+	"STAFF_PRESENCE_LEAVE",
 ]);
 
 export function isClinicalWsEvent(message: unknown): boolean {
@@ -103,7 +108,10 @@ export function isClinicalWsEvent(message: unknown): boolean {
 			upperType.includes("BIOPSY") ||
 			upperType.includes("PATHOLOGY") ||
 			upperType.includes("HISTOLOGY") ||
-			upperType.includes("EXTRACTION")
+			upperType.includes("EXTRACTION") ||
+			upperType.includes("DICOM") ||
+			upperType.includes("IMAGING_STUDY") ||
+			upperType.includes("STAFF_PRESENCE")
 		) {
 			return true;
 		}
@@ -409,6 +417,7 @@ export class WebsocketBrokerInstance {
 			| {
 					patientId?: string | undefined;
 					roleOrClinical?: boolean | string | null | undefined;
+					clinicalExtra?: ClinicalAccessExtra | undefined;
 					branchId?: string | undefined;
 					userId?: string | undefined;
 					isPatient?: boolean | undefined;
@@ -418,9 +427,11 @@ export class WebsocketBrokerInstance {
 		branchId?: string | undefined,
 		userId?: string | undefined,
 		isPatient?: boolean | undefined,
+		clinicalExtra?: ClinicalAccessExtra | undefined,
 	): void {
 		let patientId: string | undefined;
 		let clinicalParam = roleOrClinical;
+		let extra = clinicalExtra;
 		let branch = branchId;
 		let user = userId;
 		let patientFlag = isPatient ?? false;
@@ -428,6 +439,7 @@ export class WebsocketBrokerInstance {
 		if (typeof patientIdOrOptions === "object" && patientIdOrOptions !== null) {
 			patientId = patientIdOrOptions.patientId;
 			clinicalParam = patientIdOrOptions.roleOrClinical;
+			extra = patientIdOrOptions.clinicalExtra;
 			branch = patientIdOrOptions.branchId;
 			user = patientIdOrOptions.userId;
 			patientFlag = patientIdOrOptions.isPatient ?? false;
@@ -441,7 +453,9 @@ export class WebsocketBrokerInstance {
 			isClinical = clinicalParam;
 		} else if (typeof clinicalParam === "string") {
 			normalizedClientRole = clinicalParam.trim().toLowerCase() || normalizedClientRole;
-			isClinical = evaluateClinicalAccess(clinicalParam).hasClinicalAccess;
+			isClinical = patientFlag
+				? false
+				: evaluateClinicalAccess(clinicalParam, extra).hasClinicalAccess;
 		}
 		const conn: ClientConn = {
 			ws,
@@ -532,33 +546,46 @@ export class WebsocketBrokerInstance {
 	): StaffPresenceInfo | null {
 		let targetConn: ClientConn | null = null;
 		for (const client of this.clients.keys()) {
-			if (client.ws === ws) {
+			if (client.ws === ws && client.organizationId === organizationId) {
 				targetConn = client;
 				break;
 			}
 		}
 		if (!targetConn) return null;
 
+		const sanitizedInfo: Omit<StaffPresenceInfo, "lastSeen"> = targetConn.isClinical
+			? info
+			: {
+					staffId: info.staffId,
+					staffName: info.staffName,
+					role: info.role,
+					action: info.action,
+				};
+
 		const fullPresence: StaffPresenceInfo = {
-			...info,
+			...sanitizedInfo,
 			lastSeen: Date.now(),
 		};
 		targetConn.presence = fullPresence;
 
 		const activePeers = this.getPresence(organizationId, {
-			visitId: info.visitId,
-			patientId: info.patientId,
+			visitId: sanitizedInfo.visitId,
+			patientId: sanitizedInfo.patientId,
 		});
 
-		this.broadcastToOrganization(organizationId, {
-			type: "STAFF_PRESENCE_UPDATE",
-			payload: {
-				presence: fullPresence,
-				activePeers,
-				visitId: info.visitId,
-				patientId: info.patientId,
+		this.broadcastToOrganization(
+			organizationId,
+			{
+				type: "STAFF_PRESENCE_UPDATE",
+				payload: {
+					presence: fullPresence,
+					activePeers,
+					...(sanitizedInfo.visitId ? { visitId: sanitizedInfo.visitId } : {}),
+					...(sanitizedInfo.patientId ? { patientId: sanitizedInfo.patientId } : {}),
+				},
 			},
-		});
+			targetConn.branchId,
+		);
 
 		return fullPresence;
 	}
@@ -581,15 +608,19 @@ export class WebsocketBrokerInstance {
 			patientId: old.patientId,
 		});
 
-		this.broadcastToOrganization(targetConn.organizationId, {
-			type: "STAFF_PRESENCE_LEAVE",
-			payload: {
-				staffId: old.staffId,
-				visitId: old.visitId,
-				patientId: old.patientId,
-				activePeers,
+		this.broadcastToOrganization(
+			targetConn.organizationId,
+			{
+				type: "STAFF_PRESENCE_LEAVE",
+				payload: {
+					staffId: old.staffId,
+					...(old.visitId ? { visitId: old.visitId } : {}),
+					...(old.patientId ? { patientId: old.patientId } : {}),
+					activePeers,
+				},
 			},
-		});
+			targetConn.branchId,
+		);
 
 		return true;
 	}

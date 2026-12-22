@@ -65,7 +65,16 @@ const CLINICAL_CHANGELOG_KINDS = new Set<string>([
 	"treatment_plan",
 	"treatment_item",
 	"clinical_task",
+	"imaging_study",
+	"xray_scan",
+	"dicom_study",
+	"attachment",
+	"audit_event",
+	"staff_session",
+	"user",
 ]);
+
+const MAX_CLIENT_AUDIT_BATCH = 50;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -188,6 +197,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 		let currentOrganizationId: string | undefined;
 		let currentIdentity: ReturnType<typeof identityFromTokens> | undefined;
 		let isPatientSocket = false;
+		let isClinicalSocket = false;
 
 		const authTimer = setTimeout(() => {
 			if (!authorized) socket.close(CLOSE_AUTH_TIMEOUT, "auth timeout");
@@ -324,21 +334,27 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 									...(tokenHash ? [eq(staffSessions.tokenHash, tokenHash)] : []),
 									...(activeSessionId ? [eq(staffSessions.sessionKey, activeSessionId)] : []),
 								];
-								const [sessionRow] = await tx
-									.select({
-										revokedAt: staffSessions.revokedAt,
-										expiresAt: staffSessions.expiresAt,
-									})
-									.from(staffSessions)
-									.where(
-										and(
-											eq(staffSessions.organizationId, checkedOrgId),
-											eq(staffSessions.userId, checkedUserId),
-											or(...matchConds),
-										),
-									)
-									.orderBy(desc(staffSessions.createdAt))
-									.limit(1);
+								let sessionRow:
+									| { revokedAt: Date | null; expiresAt: Date }
+									| undefined;
+								if (matchConds.length > 0) {
+									const [foundSession] = await tx
+										.select({
+											revokedAt: staffSessions.revokedAt,
+											expiresAt: staffSessions.expiresAt,
+										})
+										.from(staffSessions)
+										.where(
+											and(
+												eq(staffSessions.organizationId, checkedOrgId),
+												eq(staffSessions.userId, checkedUserId),
+												or(...matchConds),
+											),
+										)
+										.orderBy(desc(staffSessions.createdAt))
+										.limit(1);
+									sessionRow = foundSession;
+								}
 								return { user, sessionRow };
 							});
 
@@ -380,14 +396,18 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					}
 
 					// Сотрудник может отслеживать обновления конкретного пациента у кресла
+					const rawRequestedPatientId =
+						typeof payload.patientId === "string" ? payload.patientId.trim() : "";
 					verifiedPatientId =
-						typeof payload.patientId === "string" && payload.patientId.trim()
-							? payload.patientId.trim()
+						rawRequestedPatientId && UUID_REGEX.test(rawRequestedPatientId)
+							? rawRequestedPatientId
 							: undefined;
 
+					const rawRequestedBranchId =
+						typeof payload.branchId === "string" ? payload.branchId.trim() : "";
 					branchId =
-						typeof payload.branchId === "string" && payload.branchId.trim()
-							? payload.branchId.trim()
+						rawRequestedBranchId && UUID_REGEX.test(rawRequestedBranchId)
+							? rawRequestedBranchId
 							: undefined;
 
 					const evalResult = evaluateClinicalAccess(identity.role, {
@@ -397,6 +417,7 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 						isMedicalWorker: identity.isMedicalWorker,
 					});
 					isClinical = evalResult.hasClinicalAccess;
+					isClinicalSocket = isClinical;
 				}
 
 				if (!verifiedOrgId) {
@@ -454,8 +475,10 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					}
 				}
 
-				// Дельта-догонка пропущенных событий при реконнекте WebSocket по seq_id из sync_change_log
+				// Дельта-догонка пропущенных событий при реконнекте WebSocket по seq_id из sync_change_log.
+				// Для клиентских сокетов портала пациента (isPatientSocket) общая дельта клиники не отдаётся (152-ФЗ).
 				if (
+					!isPatientSocket &&
 					lastSeqId !== undefined &&
 					UUID_REGEX.test(verifiedOrgId) &&
 					socket.readyState === 1
@@ -559,16 +582,21 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 			) {
 				if (currentOrganizationId && !isPatientSocket) {
 					// Безопасность: данные сотрудника берутся строго из проверенной identity (запрет подделки через payload)
-					const staffId = currentIdentity?.userId || "staff-user";
+					const staffId = currentIdentity?.userId;
+					if (!staffId) return;
 					const staffName = currentIdentity?.fullName || "Сотрудник клиники";
 					const role = currentIdentity?.role || "staff";
+					const rawVisitId =
+						typeof payload.visitId === "string" ? payload.visitId.trim() : "";
 					const visitId =
-						typeof payload.visitId === "string" && payload.visitId.trim()
-							? payload.visitId.trim()
+						isClinicalSocket && rawVisitId && UUID_REGEX.test(rawVisitId)
+							? rawVisitId
 							: undefined;
+					const rawPatientId =
+						typeof payload.patientId === "string" ? payload.patientId.trim() : "";
 					const patientId =
-						typeof payload.patientId === "string" && payload.patientId.trim()
-							? payload.patientId.trim()
+						isClinicalSocket && rawPatientId && UUID_REGEX.test(rawPatientId)
+							? rawPatientId
 							: undefined;
 					const action = payload.action === "editing" ? "editing" : "viewing";
 
@@ -592,15 +620,13 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 			}
 
 			if (messageType === "STAFF_PRESENCE_QUERY") {
-				if (currentOrganizationId && !isPatientSocket && socket.readyState === 1) {
-					const vId =
-						typeof payload.visitId === "string" && payload.visitId.trim()
-							? payload.visitId.trim()
-							: undefined;
-					const pId =
-						typeof payload.patientId === "string" && payload.patientId.trim()
-							? payload.patientId.trim()
-							: undefined;
+				if (currentOrganizationId && !isPatientSocket && isClinicalSocket && socket.readyState === 1) {
+					const rawVId =
+						typeof payload.visitId === "string" ? payload.visitId.trim() : "";
+					const vId = rawVId && UUID_REGEX.test(rawVId) ? rawVId : undefined;
+					const rawPId =
+						typeof payload.patientId === "string" ? payload.patientId.trim() : "";
+					const pId = rawPId && UUID_REGEX.test(rawPId) ? rawPId : undefined;
 					const peers = wsBroker.getPresence(currentOrganizationId, {
 						visitId: vId,
 						patientId: pId,
@@ -629,21 +655,59 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 			// записи не засоряли аудит-трейл медкарт и были отличимы в нём от
 			// серверно порождённых.
 			if (messageType === "CLIENT_AUDIT_BATCH") {
-				const clientEvents =
+				const rawEvents =
 					currentOrganizationId && !isPatientSocket && Array.isArray(payload.events)
 						? payload.events.filter(isPlainRecord)
 						: [];
-				if (currentOrganizationId && clientEvents.length > 0) {
-					for (const evt of clientEvents) {
+				const isTruncated = rawEvents.length > MAX_CLIENT_AUDIT_BATCH;
+				const boundedEvents = rawEvents.slice(0, MAX_CLIENT_AUDIT_BATCH);
+				if (isTruncated) {
+					request.log.warn(
+						{ received: rawEvents.length, cap: MAX_CLIENT_AUDIT_BATCH, organizationId: currentOrganizationId },
+						"CLIENT_AUDIT_BATCH exceeded max batch size and was truncated",
+					);
+				}
+				if (currentOrganizationId && boundedEvents.length > 0) {
+					const candidateIds = new Set<string>();
+					for (const evt of boundedEvents) {
+						if (typeof evt.patientId === "string" && UUID_REGEX.test(evt.patientId)) {
+							candidateIds.add(evt.patientId);
+						}
+					}
+					let ownedPatientIds = new Set<string>();
+					if (candidateIds.size > 0 && UUID_REGEX.test(currentOrganizationId)) {
+						const orgIdForLookup = currentOrganizationId;
+						try {
+							const { withTenantReadCtx } = await import("../db/rls.js");
+							const { patients } = await import("../db/schema.js");
+							const { and, eq, inArray } = await import("drizzle-orm");
+							const rows = await withTenantReadCtx(orgIdForLookup, async (tx) =>
+								tx
+									.select({ id: patients.id })
+									.from(patients)
+									.where(
+										and(
+											eq(patients.organizationId, orgIdForLookup),
+											inArray(patients.id, Array.from(candidateIds)),
+										),
+									),
+							);
+							ownedPatientIds = new Set(rows.map((row) => row.id));
+						} catch (lookupErr) {
+							request.log.warn(
+								{ err: lookupErr, organizationId: currentOrganizationId },
+								"Failed to verify patient ownership for CLIENT_AUDIT_BATCH",
+							);
+						}
+					}
+
+					let acceptedCount = 0;
+					for (const evt of boundedEvents) {
 						const rawPatientId =
 							typeof evt.patientId === "string" ? evt.patientId : "";
-						// UUID-формат обязателен: произвольные строки в patientId
-						// создают мусорные записи в трейле.
-						const isUuid =
-							/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-								rawPatientId,
-							);
-						if (!isUuid) continue;
+						if (!UUID_REGEX.test(rawPatientId) || !ownedPatientIds.has(rawPatientId)) {
+							continue;
+						}
 						const clientMetadata = isPlainRecord(evt.details)
 							? evt.details
 							: isPlainRecord(evt.metadata)
@@ -651,33 +715,34 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 								: {};
 						const metadata = {
 							...clientMetadata,
-							// Явная метка источника: событие сообщено клиентом, а не
-							// зафиксировано сервером самостоятельно.
 							auditSource: "client-reported",
 						};
-						void recordMedicalRecordAccessAudit({
-							organizationId: currentOrganizationId,
-							patientId: rawPatientId,
-							actorUserId: currentIdentity?.userId ?? null,
-							actorLogin: currentIdentity?.fullName ?? null,
-							actorRole: currentIdentity?.role ?? null,
-							action:
-								typeof evt.actionType === "string"
-									? evt.actionType
-									: typeof evt.action === "string"
-										? evt.action
-										: "CLIENT_ACTION",
-							eventType:
-								typeof evt.entityType === "string"
-									? evt.entityType
-									: "STAFF_ACTIVITY",
-							metadata,
-						}).catch((err) => {
+						try {
+							await recordMedicalRecordAccessAudit({
+								organizationId: currentOrganizationId,
+								patientId: rawPatientId,
+								actorUserId: currentIdentity?.userId ?? null,
+								actorLogin: currentIdentity?.fullName ?? null,
+								actorRole: currentIdentity?.role ?? null,
+								action:
+									typeof evt.actionType === "string"
+										? evt.actionType
+										: typeof evt.action === "string"
+											? evt.action
+											: "CLIENT_ACTION",
+								eventType:
+									typeof evt.entityType === "string"
+										? evt.entityType
+										: "STAFF_ACTIVITY",
+								metadata,
+							});
+							acceptedCount += 1;
+						} catch (err) {
 							request.log.warn(
 								{ err },
 								"Failed to persist client audit batch event over websocket",
 							);
-						});
+						}
 					}
 
 					if (socket.readyState === 1) {
@@ -686,7 +751,9 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 								JSON.stringify({
 									type: "CLIENT_AUDIT_BATCH_ACK",
 									payload: {
-										count: clientEvents.length,
+										count: acceptedCount,
+										rejectedCount: rawEvents.length - acceptedCount,
+										truncated: isTruncated,
 										status: "accepted",
 										syncedAt: new Date().toISOString(),
 									},

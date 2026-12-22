@@ -11,7 +11,7 @@ import {
 	isZipArchivePath
 } from "./dicomParsing.js";
 import { createInflateRaw } from "node:zlib";
-import { open, stat, type FileHandle } from "node:fs/promises";
+import { lstat, open, type FileHandle } from "node:fs/promises";
 import {
 	zipCentralDirectoryReadLimit,
 	zipEntryMetadataChunkBytes,
@@ -74,7 +74,16 @@ export async function readZipCentralDirectoryDetailed(
 	const warnings: string[] = [];
 	let stats: Stats;
 	try {
-		stats = await stat(filePath);
+		stats = await lstat(filePath);
+		if (stats.isSymbolicLink() || !stats.isFile()) {
+			return {
+				entries: [],
+				warnings: [
+					"Отклонён символический или недопустимый путь к ZIP-архиву.",
+				],
+				fileHandle: null,
+			};
+		}
 	} catch (err: unknown) {
 		dicomZipReaderLog.warn(
 			{ err: safeLogError(err), filePath },
@@ -323,7 +332,11 @@ export async function inflateZipEntryPrefix(
 				budgetRemaining -= chunkLength;
 				try {
 					if (!inflater.write(chunk.buffer)) await once(inflater, "drain");
-				} catch (_err) {
+				} catch (inflateErr: unknown) {
+					dicomZipReaderLog.debug(
+						{ err: safeLogError(inflateErr), entryName: entry.name },
+						"ZIP entry inflate write failed",
+					);
 					if (!settled)
 						finish({
 							buffer: null,

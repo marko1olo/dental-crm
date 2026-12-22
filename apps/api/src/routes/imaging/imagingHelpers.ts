@@ -5,7 +5,8 @@ import type { TenantTxRunner } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { unguardedBypassAllowed } from "../../security/bypass.js";
-import { requireOrganizationId } from "../../security/identity.js";
+import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
 export interface StudiesReadContext {
 	principal: VerifiedPrincipal | null;
@@ -239,6 +240,54 @@ export function sendImagingStudyNotFound(reply: FastifyReply) {
 		error: imagingStudyNotFoundError,
 		message: "Снимок не найден.",
 	});
+}
+
+export function ensureClinicalImagingAccess(
+	principal: VerifiedPrincipal | null | undefined,
+	request: FastifyRequest,
+	reply: FastifyReply,
+	areaLabel = "снимкам и исследованиям",
+): boolean {
+	const identity = getRequestIdentity(request);
+	const staffRole = principal?.role ?? identity.role ?? request.user?.role ?? null;
+	const userId = principal?.userId ?? identity.userId ?? null;
+	if (staffRole === null && userId === null) {
+		return true;
+	}
+	const clinicalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal?.clinicalRole ?? identity.clinicalRole ?? null,
+		canSignMedicalRecords:
+			principal?.canSignMedicalRecords ?? identity.canSignMedicalRecords ?? false,
+		specialties: identity.specialties ?? null,
+		isMedicalWorker: principal?.isMedicalWorker ?? identity.isMedicalWorker,
+	});
+	if (!clinicalAccess.hasClinicalAccess) {
+		reply.code(403).send({
+			error: "PermissionDenied",
+			permission: "clinical.imaging.read",
+			role: staffRole,
+			message: `Отказ в доступе к ${areaLabel}: ${clinicalAccess.reason}`,
+		});
+		return false;
+	}
+	return true;
+}
+
+export function inferMimeTypeFromStoragePath(
+	storagePath: string | null | undefined,
+	fallbackMimeType = "image/jpeg",
+): string {
+	if (!storagePath) return fallbackMimeType;
+	const lower = storagePath.trim().toLowerCase();
+	if (lower.endsWith(".dcm") || lower.endsWith(".dicom") || lower.endsWith(".ima")) {
+		return "application/dicom";
+	}
+	if (lower.endsWith(".png")) return "image/png";
+	if (lower.endsWith(".webp")) return "image/webp";
+	if (lower.endsWith(".gif")) return "image/gif";
+	if (lower.endsWith(".tif") || lower.endsWith(".tiff")) return "image/tiff";
+	if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+	return fallbackMimeType;
 }
 
 export function sendImagingStudyScopeError(

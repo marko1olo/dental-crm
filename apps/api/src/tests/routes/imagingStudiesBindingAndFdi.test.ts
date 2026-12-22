@@ -31,12 +31,16 @@ process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 
-const TEST_ORG_ID = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
+const TEST_ORG_ID = fixtureUuid("imagingStudiesBindingFdiUnit", 1);
+const TEST_USER_ID = fixtureUuid("imagingStudiesBindingFdiUnit", 2);
 
-function createAuthHeaders(organizationId = TEST_ORG_ID): Record<string, string> {
+function createAuthHeaders(
+	organizationId = TEST_ORG_ID,
+	userId = TEST_USER_ID,
+): Record<string, string> {
 	const token = signToken(
 		{
-			userId: "11111111-1111-1111-1111-111111111111",
+			userId,
 			organizationId,
 			role: "doctor",
 		},
@@ -53,6 +57,25 @@ describe("Imaging Studies Binding & FDI Validation Suite", () => {
 	let app: FastifyInstance;
 
 	before(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(schema.organizations)
+				.values({ id: TEST_ORG_ID, name: "Imaging Binding FDI Unit Clinic" })
+				.onConflictDoNothing();
+			await tx
+				.insert(schema.users)
+				.values({
+					id: TEST_USER_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Тестовый врач FDI",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
 		app = Fastify();
 		await registerStudiesRoutes(app);
 		await app.ready();
@@ -60,6 +83,7 @@ describe("Imaging Studies Binding & FDI Validation Suite", () => {
 
 	after(async () => {
 		await app.close();
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
 	});
 
 	it("1. PATCH /api/imaging/studies/:id rejects invalid tooth code 'foo' with 400 and FDI error message (and bind-tooth alias is removed)", async () => {
@@ -165,6 +189,7 @@ describe("Imaging Viewer Session GET/PUT (Real PostgreSQL 18)", () => {
 	const orgId = fixtureUuid("imagingStudiesBindingAndFdi", 1);
 	const patientId = fixtureUuid("imagingStudiesBindingAndFdi", 2);
 	const studyId = fixtureUuid("imagingStudiesBindingAndFdi", 3);
+	const viewerDoctorUserId = fixtureUuid("imagingStudiesBindingAndFdi", 5);
 	let app: FastifyInstance;
 
 	before(async () => {
@@ -173,6 +198,15 @@ describe("Imaging Viewer Session GET/PUT (Real PostgreSQL 18)", () => {
 			await tx.insert(schema.organizations).values({
 				id: orgId,
 				name: "Клиника проверки сессии снимка",
+			});
+			await tx.insert(schema.users).values({
+				id: viewerDoctorUserId,
+				organizationId: orgId,
+				fullName: "Тестовый врач сессии снимков",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
 			});
 			await tx.insert(schema.patients).values({
 				id: patientId,
@@ -202,7 +236,7 @@ describe("Imaging Viewer Session GET/PUT (Real PostgreSQL 18)", () => {
 	});
 
 	it("6. GET /api/imaging/studies/:id/viewer-session returns 200 default state without INSERT inside READ ONLY TX, and PUT persists state", async () => {
-		const headers = createAuthHeaders(orgId);
+		const headers = createAuthHeaders(orgId, viewerDoctorUserId);
 
 		const getInitialRes = await app.inject({
 			method: "GET",
@@ -256,7 +290,7 @@ describe("Imaging Viewer Session GET/PUT (Real PostgreSQL 18)", () => {
 	});
 
 	it("7. GET /api/imaging/studies supports limit+offset, patientId filter, and rejects negative offset with 400", async () => {
-		const headers = createAuthHeaders(orgId);
+		const headers = createAuthHeaders(orgId, viewerDoctorUserId);
 		const secondStudyId = fixtureUuid("imagingStudiesBindingAndFdi", 4);
 		await withFixtureTenant(orgId, async (tx) => {
 			await tx.insert(schema.imagingStudies).values({
