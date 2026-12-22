@@ -40,11 +40,10 @@ export function useTelegramSettings(options: {
 	serverBaseUrl?: string | undefined;
 	apiFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 	setError: (err: string | null) => void;
-	settingsAdminSecretSession?: string | null | undefined;
 	loadDashboard?: (() => Promise<void>) | undefined;
 }) {
 	const appStore = useAppStore(useShallow((s) => s));
-	const { setError, settingsAdminSecretSession } = options;
+	const { setError } = options;
 	const {
 		dashboard,
 		isTelegramLoading,
@@ -173,7 +172,7 @@ export function useTelegramSettings(options: {
 		extra: Record<string, string> = {},
 		adminSecretOverride?: string | null,
 	): Record<string, string> {
-		return createTelegramControlPlaneHeaders(extra, adminSecretOverride, settingsAdminSecretSession);
+		return createTelegramControlPlaneHeaders(extra, adminSecretOverride);
 	}
 
 	function telegramStatusEndpoint(): string {

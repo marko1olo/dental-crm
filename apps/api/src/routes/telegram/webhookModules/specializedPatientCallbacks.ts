@@ -3,9 +3,12 @@
  * (NPS отзывы, опрос послеоперационного восстановления, клинический интерактивный триаж, дожим планов лечения).
  */
 
+import { eq } from "drizzle-orm";
 import {
 	denteTelegramWebhookResponseSchema,
 } from "@dental/shared";
+import { withTenantReadCtx } from "../../../db/rls.js";
+import { organizations } from "../../../db/schema.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { recordDenteTelegramWebhookEvent } from "../../../services/telegram/telegramWebhookEventsService.js";
 import {
@@ -38,6 +41,33 @@ import {
 	updateAppointmentStatusFromTelegram,
 } from "./telegramCallbackMutations.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
+
+async function resolveOrganizationDisplayName(
+	organizationId: string,
+	request: WebhookSpecializedCallbackParams["request"],
+): Promise<string | null> {
+	try {
+		const [orgRow] = await withTenantReadCtx(organizationId, async (tx) =>
+			tx
+				.select({ name: organizations.name })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1),
+		);
+		const trimmed = orgRow?.name?.trim();
+		return trimmed ? trimmed : null;
+	} catch (err) {
+		request.log.warn(
+			{ err: safeLogError(err), organizationId },
+			"Failed to resolve organization name for Telegram callback reply",
+		);
+		return null;
+	}
+}
+
+function toWebhookEventCommand(callbackData: string): string {
+	return `/callback:${callbackData}`.slice(0, 64);
+}
 
 /** Обработка отзыва NPS */
 export async function handleNpsCallback(
@@ -76,6 +106,7 @@ export async function handleNpsCallback(
 		}
 	}
 
+	const orgName = await resolveOrganizationDisplayName(runtime.organizationId, request);
 	const npsResult = await TelegramReferralLoyaltyService.handleNpsFeedback(
 		runtime.organizationId,
 		{
@@ -84,7 +115,7 @@ export async function handleNpsCallback(
 			telegramChatId: chatId ?? undefined,
 		},
 		{
-			clinicName: runtime.settings.ownBotUsername || runtime.settings.botUsername || "DENTE",
+			clinicName: orgName || "нашу клинику",
 			...(runtime.settings.clinicMapsUrl ? { yandexMapsUrl: runtime.settings.clinicMapsUrl } : {}),
 			...(runtime.settings.clinicReviewUrl ? { twoGisUrl: runtime.settings.clinicReviewUrl } : {}),
 		},
@@ -170,7 +201,7 @@ export async function handleNpsCallback(
 		botConfigId: runtime.botConfigId,
 		chatFingerprint: chatHash,
 		updateKind,
-		command: `/callback:${callbackData}`,
+		command: toWebhookEventCommand(callbackData),
 		status: "processed",
 		action:
 			npsResult.routeDestination === "external_review"
@@ -229,7 +260,7 @@ export async function handlePostOpCallback(
 			botConfigId: runtime.botConfigId,
 			chatFingerprint: chatHash,
 			updateKind,
-			command: `/callback:${callbackData}`,
+			command: toWebhookEventCommand(callbackData),
 			status: "processed",
 			action: postOpCareResult.isEmergency
 				? "telegram_postop_emergency_handled"
@@ -333,7 +364,7 @@ export async function handlePostOpCallback(
 		botConfigId: runtime.botConfigId,
 		chatFingerprint: chatHash,
 		updateKind,
-		command: `/callback:${callbackData}`,
+		command: toWebhookEventCommand(callbackData),
 		status: "processed",
 		action: "telegram_postop_survey_handled",
 		warnings: surveyResult.isCriticalAlert && surveyResult.alertDoctorText ? [surveyResult.alertDoctorText] : [],
@@ -389,7 +420,7 @@ export async function handleTriageCallback(
 			botConfigId: runtime.botConfigId,
 			chatFingerprint: chatHash,
 			updateKind,
-			command: `/callback:${callbackData}`,
+			command: toWebhookEventCommand(callbackData),
 			status: "processed",
 			action: "telegram_interactive_triage_handled",
 			warnings: [],
@@ -448,7 +479,7 @@ export async function handleCloserCallback(
 			botConfigId: runtime.botConfigId,
 			chatFingerprint: chatHash,
 			updateKind,
-			command: `/callback:${callbackData}`,
+			command: toWebhookEventCommand(callbackData),
 			status: "processed",
 			action: closerResult.action,
 			warnings: [],
@@ -508,9 +539,12 @@ export async function handleAppointmentCallback(
 	let shouldBroadcastStatus: "confirmed" | "cancelled" | null = null;
 
 	if (parsed.action === "confirm") {
+		const orgName = await resolveOrganizationDisplayName(runtime.organizationId, request);
 		actionName = "telegram_appointment_confirmed";
 		toastText = "✅ Запись подтверждена! Ждём вас в клинике.";
-		replyText = "✅ Вы успешно подтвердили запись на приём. Будем рады видеть вас в клинике DENTE!";
+		replyText = orgName
+			? `✅ Вы успешно подтвердили запись на приём. Будем рады видеть вас в клинике «${orgName}»!`
+			: "✅ Вы успешно подтвердили запись на приём. Будем рады видеть вас в клинике!";
 		shouldBroadcastStatus = "confirmed";
 	} else if (parsed.action === "cancel") {
 		actionName = "telegram_appointment_cancelled";
@@ -642,7 +676,7 @@ export async function handleAppointmentCallback(
 		botConfigId: runtime.botConfigId,
 		chatFingerprint: chatHash,
 		updateKind,
-		command: `/callback:${callbackData}`,
+		command: toWebhookEventCommand(callbackData),
 		status: eventStatus,
 		action: actionName,
 		warnings: [],

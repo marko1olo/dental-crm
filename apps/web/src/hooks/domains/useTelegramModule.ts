@@ -19,7 +19,6 @@ export function useTelegramModule(
 	const telegramSettingsModule = useTelegramSettings({
 		apiFetch: fetchWithHandling,
 		setError: options.setError,
-		settingsAdminSecretSession: options.settingsAdminSecretSession || undefined,
 		loadDashboard: options.loadDashboard,
 	});
 

@@ -3,7 +3,11 @@ import {
 } from "../clinicalWriteoffPresets.js";
 import type { ClinicalWriteoffDocument } from "../clinicalWriteoffEngine.js";
 import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
-import { escapeHtmlText, resolveWriteoffClinicLegalInfo } from "../../clinicDateHelpers.js";
+import {
+	escapeHtmlText,
+	formatInventoryPrintDate,
+	resolveWriteoffClinicLegalInfo,
+} from "../../clinicDateHelpers.js";
 
 /**
  * generateMaterialWaybillHtml — Каноническая накладная перемещения и прихода материалов для частной стоматологии.
@@ -16,6 +20,14 @@ export function generateMaterialWaybillHtml(
 ): string {
 	const info = resolveWriteoffClinicLegalInfo(doc.clinicInfo || clinicInfo);
 	const totals = doc.totals;
+	const safeClinicName = escapeHtmlText(info.clinicNameRu || "Наименование клиники не указано");
+	const safeActNumber = escapeHtmlText(doc.actNumber);
+	const safeActDate = formatInventoryPrintDate(doc.actDate);
+	const safeCabinetName = escapeHtmlText(doc.cabinetNameRu);
+	const safeDoctorFullName = escapeHtmlText(doc.doctorFullName);
+	const safeDoctorSpecialty = escapeHtmlText(doc.doctorSpecialty || "Врач-стоматолог");
+	const safeHeadNursePosition = escapeHtmlText(info.headNursePosition || "Старшая медицинская сестра");
+	const safeHeadNurseFullName = escapeHtmlText(info.headNurseFullName || "Ответственное лицо");
 
 	const rowsHtml = doc.lines.map((line, index) => {
 		const unitRub = kopecksToRubles(line.unitCostKopecks);
@@ -23,18 +35,18 @@ export function generateMaterialWaybillHtml(
 
 		return `<tr>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${index + 1}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px;"><strong>${line.nameRu}</strong></td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center; font-family: monospace;">${line.sku}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${line.unit}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${line.standardQuantity}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${line.actualQuantity}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px;"><strong>${escapeHtmlText(line.nameRu)}</strong></td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center; font-family: monospace;">${escapeHtmlText(line.sku)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtmlText(line.unit)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${escapeHtmlText(line.standardQuantity)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${escapeHtmlText(line.actualQuantity)}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${unitRub.toFixed(2)}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${totalRub.toFixed(2)}</td>
 		</tr>`;
 	}).join("\n");
 
 	return `<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>Накладная прихода и перемещения № ${doc.actNumber}</title>
+<html lang="ru"><head><meta charset="utf-8"><title>Накладная прихода и перемещения № ${safeActNumber}</title>
 <style>
 	@page { size: A4 portrait; margin: 10mm; }
 	body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 9pt; color: #0f172a; line-height: 1.35; padding: 12px; }
@@ -46,20 +58,20 @@ export function generateMaterialWaybillHtml(
 	.signs { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 9pt; }
 </style></head><body>
 	<div class="header">
-		<div><strong>Организация:</strong> ${info.clinicNameRu}<br><strong>Отправитель:</strong> Центральный склад клиники<br><strong>Получатель:</strong> ${doc.cabinetNameRu} (${doc.doctorFullName})</div>
-		<div style="text-align: right; font-size: 8.5pt; color: #475569;">Приходная накладная материалов<br>${escapeHtmlText(info.clinicNameRu)}</div>
+		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Отправитель:</strong> Центральный склад клиники<br><strong>Получатель:</strong> ${safeCabinetName} (${safeDoctorFullName})</div>
+		<div style="text-align: right; font-size: 8.5pt; color: #475569;">Приходная накладная материалов<br>${safeClinicName}</div>
 	</div>
-	<div class="title">НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ № ${doc.actNumber}</div>
-	<div class="date">Дата: <strong>${doc.actDate} г.</strong></div>
+	<div class="title">НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ № ${safeActNumber}</div>
+	<div class="date">Дата: <strong>${safeActDate} г.</strong></div>
 	<table>
 		<thead><tr><th>№</th><th>Наименование материала</th><th>Артикул</th><th>Ед.</th><th>Затребовано</th><th>Отпущено</th><th>Цена, ₽</th><th>Сумма, ₽</th></tr></thead>
 		<tbody>${rowsHtml}
-			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="5" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1; text-align: right;">${totals.totalMaterialsQuantity}</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${totals.totalCostRubles.toFixed(2)} ₽</td></tr>
+			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="5" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1; text-align: right;">${escapeHtmlText(totals.totalMaterialsQuantity)}</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${totals.totalCostRubles.toFixed(2)} ₽</td></tr>
 		</tbody>
 	</table>
 	<div class="signs">
-		<div><strong>Отпустил со склада:</strong><br>${info.headNursePosition || "Старшая медицинская сестра"}<br>________________ / ${info.headNurseFullName || "Ответственное лицо"} /</div>
-		<div><strong>Принял в кабинет:</strong><br>${doc.doctorSpecialty || "Врач-стоматолог"}<br>________________ / ${doc.doctorFullName} /</div>
+		<div><strong>Отпустил со склада:</strong><br>${safeHeadNursePosition}<br>________________ / ${safeHeadNurseFullName} /</div>
+		<div><strong>Принял в кабинет:</strong><br>${safeDoctorSpecialty}<br>________________ / ${safeDoctorFullName} /</div>
 	</div>
 </body></html>`;
 }

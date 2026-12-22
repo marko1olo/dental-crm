@@ -775,7 +775,6 @@ describe("Batch 8 wired clinic *Api.ts clients (37 routes)", () => {
 				"x-admin-secret": "strip-legacy-extra",
 			},
 			"override-secret-must-not-leak",
-			"session-secret-must-not-leak",
 		);
 		const hookHeaderKeysLower = Object.keys(hookHeaders).map((k) => k.toLowerCase());
 		assert.equal(hookHeaderKeysLower.includes("x-dente-admin-secret"), false);

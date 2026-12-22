@@ -195,17 +195,25 @@ export function generateReferralLink(
 	botUsername: string,
 	patientId: string,
 	referralCode?: string,
+	clinicName?: string,
 ): {
 	deepLink: string;
 	referralCode: string;
 	shareText: string;
 } {
-	const sanitizedBot = botUsername.replace(/^@/, "").trim() || "DenteClinicBot";
+	const sanitizedBot = botUsername.replace(/^@/, "").trim();
 	const code = referralCode?.trim() || `ref_${patientId}`;
-	const deepLink = `https://t.me/${sanitizedBot}?start=${encodeURIComponent(code)}`;
+	const deepLink = sanitizedBot
+		? `https://t.me/${sanitizedBot}?start=${encodeURIComponent(code)}`
+		: "";
+	const trimmedClinicName = clinicName?.trim() || "";
+	const clinicPhrase = trimmedClinicName ? ` в клинику «${trimmedClinicName}»` : "";
+	const ctaPhrase = deepLink
+		? `Запишись прямо в боте: ${deepLink}`
+		: "Запишись в клинику по приглашению.";
 	const shareText =
-		`Привет! Дарю тебе 1 000 ₽ на визит к стоматологу в клинику DENTE. ` +
-		`Комплексная гигиена или осмотр с КТ со скидкой. Запишись прямо в боте: ${deepLink}`;
+		`Привет! Дарю тебе 1 000 ₽ на визит к стоматологу${clinicPhrase}. ` +
+		`Комплексная гигиена или осмотр с КТ со скидкой. ${ctaPhrase}`;
 
 	return {
 		deepLink,

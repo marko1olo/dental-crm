@@ -405,13 +405,10 @@ export type DenteTelegramHandoffTarget = {
 	documentKind?: GeneratedDocument["kind"];
 };
 
-export type AdminSecretSessionDomain =
-	| "clinical"
-	| "settings"
-	| "schedule"
-	| "telegram";
-
-export type AdminSecretUnlockDomain = AdminSecretSessionDomain | "all";
+export type {
+	AdminSecretSessionDomain,
+	AdminSecretUnlockDomain,
+} from "../constants/uiPreferencesConstants";
 
 export type {
 	ClinicProfileDraft,

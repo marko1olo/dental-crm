@@ -65,9 +65,7 @@ export function useTelegramPatientNotifications({
 		telegramRevokingLinkId,
 		setTelegramRevokingLinkId,
 		setTelegramPreview,
-		telegramAdminSecretSession,
-		telegramAdminSecretDraft,
-	} = useSettingsStore(useShallow((s) => ({ telegramBotConfigId: s.telegramBotConfigId, telegramModeDraft: s.telegramModeDraft, telegramLinkCodeLedger: s.telegramLinkCodeLedger, setTelegramLinkCodeLedger: s.setTelegramLinkCodeLedger, telegramLinkCodes: s.telegramLinkCodes, setTelegramLinkCodes: s.setTelegramLinkCodes, telegramChatLinkLedger: s.telegramChatLinkLedger, setTelegramChatLinkLedger: s.setTelegramChatLinkLedger, telegramChatLinks: s.telegramChatLinks, setTelegramChatLinks: s.setTelegramChatLinks, telegramLinkSubjectType: s.telegramLinkSubjectType, telegramLinkStaffId: s.telegramLinkStaffId, setTelegramLinkActionState: s.setTelegramLinkActionState, telegramLinkCode: s.telegramLinkCode, setTelegramLinkCode: s.setTelegramLinkCode, telegramRevokingLinkId: s.telegramRevokingLinkId, setTelegramRevokingLinkId: s.setTelegramRevokingLinkId, setTelegramPreview: s.setTelegramPreview, telegramAdminSecretSession: s.telegramAdminSecretSession, telegramAdminSecretDraft: s.telegramAdminSecretDraft })));
+	} = useSettingsStore(useShallow((s) => ({ telegramBotConfigId: s.telegramBotConfigId, telegramModeDraft: s.telegramModeDraft, telegramLinkCodeLedger: s.telegramLinkCodeLedger, setTelegramLinkCodeLedger: s.setTelegramLinkCodeLedger, telegramLinkCodes: s.telegramLinkCodes, setTelegramLinkCodes: s.setTelegramLinkCodes, telegramChatLinkLedger: s.telegramChatLinkLedger, setTelegramChatLinkLedger: s.setTelegramChatLinkLedger, telegramChatLinks: s.telegramChatLinks, setTelegramChatLinks: s.setTelegramChatLinks, telegramLinkSubjectType: s.telegramLinkSubjectType, telegramLinkStaffId: s.telegramLinkStaffId, setTelegramLinkActionState: s.setTelegramLinkActionState, telegramLinkCode: s.telegramLinkCode, setTelegramLinkCode: s.setTelegramLinkCode, telegramRevokingLinkId: s.telegramRevokingLinkId, setTelegramRevokingLinkId: s.setTelegramRevokingLinkId, setTelegramPreview: s.setTelegramPreview })));
 
 	const telegramLinkStaffOptions = dashboard?.clinicSettings?.staff ?? [];
 
@@ -76,10 +74,7 @@ export function useTelegramPatientNotifications({
 			return;
 		setIsTelegramLinkCodesLoadingMore(true);
 		try {
-			const headers = telegramControlPlaneHeaders(
-				{},
-				telegramAdminSecretSession || telegramAdminSecretDraft,
-			);
+			const headers = telegramControlPlaneHeaders({});
 			const params = telegramLinkCodeLedgerRequestParams(
 				telegramLinkCodeLedger.nextCursor,
 			);
@@ -115,10 +110,7 @@ export function useTelegramPatientNotifications({
 			return;
 		setIsTelegramChatLinksLoadingMore(true);
 		try {
-			const headers = telegramControlPlaneHeaders(
-				{},
-				telegramAdminSecretSession || telegramAdminSecretDraft,
-			);
+			const headers = telegramControlPlaneHeaders({});
 			const params = telegramChatLinkLedgerRequestParams(
 				telegramChatLinkLedger.nextCursor,
 			);

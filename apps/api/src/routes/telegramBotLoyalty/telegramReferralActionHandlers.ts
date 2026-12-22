@@ -7,6 +7,7 @@ import {
 	appointments,
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
+	organizations,
 	patients,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -18,7 +19,10 @@ import {
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { TelegramReferralLoyaltyService } from "../../services/telegram/TelegramReferralLoyaltyService.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
-import { isDbConnectionError } from "../../services/telegram/referralLoyalty/webAppValidator.js";
+import {
+	generateReferralLink,
+	isDbConnectionError,
+} from "../../services/telegram/referralLoyalty/webAppValidator.js";
 import { hashTelegramChatFingerprint } from "../../utils/telegramChatHash.js";
 import { isExplicitlyUnguardedControlPlaneAllowed } from "../telegram/telegramControlPlaneGuard.js";
 import type { TelegramLoyaltyRouteDeps } from "./index.js";
@@ -382,8 +386,57 @@ export async function registerTelegramReferralActionRoutes(
 			}, deps);
 			if (!auth) return;
 
-			const botUsername = process.env.TELEGRAM_BOT_USERNAME || "DenteClinicBot";
-			const linkInfo = TelegramReferralLoyaltyService.generateReferralLink(botUsername, patientId);
+			let dbBotUsername = "";
+			let dbClinicName = "";
+			try {
+				const resolved = await withTenantReadCtx(auth.organizationId, async (tx) => {
+					const [botConfig] = await tx
+						.select({
+							ownBotUsername: denteTelegramBotConfigs.ownBotUsername,
+							botUsername: denteTelegramBotConfigs.botUsername,
+						})
+						.from(denteTelegramBotConfigs)
+						.where(
+							and(
+								eq(denteTelegramBotConfigs.organizationId, auth.organizationId),
+								eq(denteTelegramBotConfigs.isActive, true),
+							),
+						)
+						.orderBy(desc(denteTelegramBotConfigs.updatedAt))
+						.limit(1);
+					const [orgRow] = await tx
+						.select({ name: organizations.name })
+						.from(organizations)
+						.where(eq(organizations.id, auth.organizationId))
+						.limit(1);
+					return { botConfig, orgRow };
+				});
+				dbBotUsername =
+					resolved.botConfig?.ownBotUsername?.trim() ||
+					resolved.botConfig?.botUsername?.trim() ||
+					"";
+				dbClinicName = resolved.orgRow?.name?.trim() || "";
+			} catch (err) {
+				if (!(isDbConnectionError(err) && Boolean(deps?.allowTestDbBypass))) {
+					throw err;
+				}
+				logger.warn(
+					{ err: safeLogError(err), orgId: auth.organizationId },
+					"Referral bot config lookup skipped due to DB connection error in test bypass mode",
+				);
+			}
+
+			const botUsername =
+				dbBotUsername ||
+				process.env.DENTE_TELEGRAM_BOT_USERNAME?.trim() ||
+				process.env.TELEGRAM_BOT_USERNAME?.trim() ||
+				"";
+			const linkInfo = generateReferralLink(
+				botUsername,
+				patientId,
+				undefined,
+				dbClinicName || undefined,
+			);
 			return reply.send(linkInfo);
 		},
 	});

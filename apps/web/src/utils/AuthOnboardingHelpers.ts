@@ -1,3 +1,4 @@
+import { parseJsonRecord } from "./typeGuards";
 import {
 	type AcceptVisitDraftResponse,
 	type AiJobKind,
@@ -232,13 +233,8 @@ export function parseOnboardingDismissalState(
 ): OnboardingDismissalState | null {
 	if (!raw) return null;
 	try {
-		const parsed = JSON.parse(raw) as {
-			dismissed?: unknown;
-			savedAt?: unknown;
-			draftMode?: unknown;
-			version?: unknown;
-		};
-		if (parsed.version !== 1 || typeof parsed.dismissed !== "boolean")
+		const parsed = parseJsonRecord(raw);
+		if (!parsed || parsed.version !== 1 || typeof parsed.dismissed !== "boolean")
 			return null;
 		return {
 			dismissed: parsed.dismissed,
@@ -327,13 +323,10 @@ export function saveOnboardingDismissed(
 	return state;
 }
 
-export type AdminSecretSessionDomain =
-	| "clinical"
-	| "settings"
-	| "schedule"
-	| "telegram";
-
-export type AdminSecretUnlockDomain = AdminSecretSessionDomain | "all";
+export type {
+	AdminSecretSessionDomain,
+	AdminSecretUnlockDomain,
+} from "../constants/uiPreferencesConstants";
 
 export const onboardingSteps: Array<{
 	id: OnboardingStep;

@@ -5,7 +5,10 @@ import {
 import type { ClinicalWriteoffDocument } from "../clinicalWriteoffEngine.js";
 import { kopecksToRubles } from "../clinicalWriteoffEngine.js";
 import {
+	escapeHtmlText,
+	formatInventoryPrintDate,
 	formatWriteoffClinicHeaderBlock,
+	getInventoryClinicTodayYmd,
 	resolveWriteoffClinicLegalInfo,
 } from "../../clinicDateHelpers.js";
 
@@ -20,6 +23,20 @@ export function generateMaterialWriteoffActHtml(
 ): string {
 	const info = resolveWriteoffClinicLegalInfo(doc.clinicInfo || clinicInfo);
 	const totals = doc.totals;
+	const safeClinicName = escapeHtmlText(info.clinicNameRu || "Наименование клиники не указано");
+	const safeActNumber = escapeHtmlText(doc.actNumber);
+	const safeActDate = formatInventoryPrintDate(doc.actDate);
+	const safeCabinetName = escapeHtmlText(doc.cabinetNameRu);
+	const safeDoctorFullName = escapeHtmlText(doc.doctorFullName);
+	const safeDoctorSpecialty = escapeHtmlText(doc.doctorSpecialty);
+	const safePatientName = escapeHtmlText(doc.patientName);
+	const currentYear = escapeHtmlText(getInventoryClinicTodayYmd().slice(0, 4));
+	const safeWrittenByRole = escapeHtmlText(
+		doc.writtenOffByRole || (doc.isQuickCarpuleWriteoff ? (info.headNursePosition || "Старшая медицинская сестра") : (doc.doctorSpecialty || "Врач-стоматолог")),
+	);
+	const safeWrittenByName = escapeHtmlText(doc.assistantFullName || doc.doctorFullName || info.headNurseFullName);
+	const safeMolRole = escapeHtmlText(doc.doctorSpecialty || "Заведующий кабинетом");
+	const safeMolName = escapeHtmlText(doc.doctorFullName || info.chiefDoctorFullName);
 
 	const rowsHtml = doc.lines.map((line, index) => {
 		const reasonDef = getDiscrepancyReason(line.discrepancyReasonCode);
@@ -29,23 +46,23 @@ export function generateMaterialWriteoffActHtml(
 
 		return `<tr>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${index + 1}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px;"><strong>${line.nameRu}</strong>${line.serialNumber ? `<br><small style="color: #64748b;">Серия/SN: ${line.serialNumber}</small>` : ""}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center; font-family: monospace;">${line.sku}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${line.lotNumber || "—"}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${line.expirationDate || "—"}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${line.unit}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${line.standardQuantity}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${line.actualQuantity}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${diffStr}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px;"><strong>${escapeHtmlText(line.nameRu)}</strong>${line.serialNumber ? `<br><small style="color: #64748b;">Серия/SN: ${escapeHtmlText(line.serialNumber)}</small>` : ""}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center; font-family: monospace;">${escapeHtmlText(line.sku)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtmlText(line.lotNumber || "—")}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${formatInventoryPrintDate(line.expirationDate) || "—"}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtmlText(line.unit)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${escapeHtmlText(line.standardQuantity)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${escapeHtmlText(line.actualQuantity)}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${escapeHtmlText(diffStr)}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">${unitRub.toFixed(2)}</td>
 			<td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold;">${totalRub.toFixed(2)}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 8.5pt;">${line.serviceCode ? `${line.serviceCode} (${doc.patientName})` : doc.patientName}</td>
-			<td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 8.5pt;">${line.discrepancyNotes || reasonDef.labelRu}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 8.5pt;">${line.serviceCode ? `${escapeHtmlText(line.serviceCode)} (${safePatientName})` : safePatientName}</td>
+			<td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 8.5pt;">${escapeHtmlText(line.discrepancyNotes || reasonDef.labelRu)}</td>
 		</tr>`;
 	}).join("\n");
 
 	return `<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>Акт списания материалов № ${doc.actNumber}</title>
+<html lang="ru"><head><meta charset="utf-8"><title>Акт списания материалов № ${safeActNumber}</title>
 <style>
 	@page { size: A4 landscape; margin: 10mm; }
 	body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 9pt; color: #0f172a; line-height: 1.35; padding: 12px; }
@@ -57,18 +74,18 @@ export function generateMaterialWriteoffActHtml(
 	.signatures-row { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 9pt; }
 </style></head><body>
 	<div class="header-flex">
-		<div><strong>Организация:</strong> ${info.clinicNameRu}<br><strong>Подразделение:</strong> ${doc.cabinetNameRu}<br><strong>Врач:</strong> ${doc.doctorFullName} (${doc.doctorSpecialty})<br><strong>Пациент:</strong> ${doc.patientName}</div>
+		<div><strong>Организация:</strong> ${safeClinicName}<br><strong>Подразделение:</strong> ${safeCabinetName}<br><strong>Врач:</strong> ${safeDoctorFullName} (${safeDoctorSpecialty})<br><strong>Пациент:</strong> ${safePatientName}</div>
 		<div style="text-align: right; font-size: 8.5pt; color: #475569;">${formatWriteoffClinicHeaderBlock(info)}<br><small style="color: #64748b;">(Акт списания материалов клиники)</small></div>
 	</div>
-	<div class="act-title">АКТ СПИСАНИЯ МАТЕРИАЛОВ № ${doc.actNumber}</div>
-	<div class="act-date">Дата: <strong>${doc.actDate} г.</strong></div>
+	<div class="act-title">АКТ СПИСАНИЯ МАТЕРИАЛОВ № ${safeActNumber}</div>
+	<div class="act-date">Дата: <strong>${safeActDate} г.</strong></div>
 	<table>
 		<thead><tr><th>№</th><th>Наименование материала</th><th>Артикул</th><th>Партия</th><th>Срок годн.</th><th>Ед.</th><th>Норма</th><th>Факт</th><th>Откл.</th><th>Цена, ₽</th><th>Сумма, ₽</th><th>Процедура / Пациент</th><th>Обоснование</th></tr></thead>
 		<tbody>${rowsHtml}
-			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="6" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1;">—</td><td style="border: 1px solid #cbd5e1; text-align: right;">${totals.totalMaterialsQuantity}</td><td style="border: 1px solid #cbd5e1;">—</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${totals.totalCostRubles.toFixed(2)} ₽</td><td colspan="2" style="border: 1px solid #cbd5e1;"></td></tr>
+			<tr style="font-weight: bold; background: #f8fafc;"><td colspan="6" style="border: 1px solid #cbd5e1; text-align: right;">ИТОГО:</td><td style="border: 1px solid #cbd5e1;">—</td><td style="border: 1px solid #cbd5e1; text-align: right;">${escapeHtmlText(totals.totalMaterialsQuantity)}</td><td style="border: 1px solid #cbd5e1;">—</td><td style="border: 1px solid #cbd5e1;"></td><td style="border: 1px solid #cbd5e1; text-align: right; color: #0f766e;">${totals.totalCostRubles.toFixed(2)} ₽</td><td colspan="2" style="border: 1px solid #cbd5e1;"></td></tr>
 		</tbody>
 	</table>
-	<p style="margin: 8px 0; font-size: 8.5pt; color: #334155;">Всего израсходовано ${doc.lines.length} наим. на сумму ${totals.totalCostRubles.toFixed(2)} ₽ (${totals.totalCostFormatted}).<br>${
+	<p style="margin: 8px 0; font-size: 8.5pt; color: #334155;">Всего израсходовано ${doc.lines.length} наим. на сумму ${totals.totalCostRubles.toFixed(2)} ₽ (${escapeHtmlText(totals.totalCostFormatted)}).<br>${
 		doc.isQuickCarpuleWriteoff
 			? "Списание использованных карпул и ампул анестетиков произведено старшей медсестрой / ассистентом."
 			: doc.isSingleSigner
@@ -76,8 +93,8 @@ export function generateMaterialWriteoffActHtml(
 				: "Списание произведено в соответствии с клиническими протоколами приёма и стандартами клиники."
 	}</p>
 	<div class="signatures-row">
-		<div><strong>СПИСАНИЕ ПРОИЗВЕЛ (ЕДИНОЛИЧНО):</strong><br>${doc.writtenOffByRole || (doc.isQuickCarpuleWriteoff ? (info.headNursePosition || "Старшая медицинская сестра") : (doc.doctorSpecialty || "Врач-стоматолог"))}<br>________________ / ${doc.assistantFullName || doc.doctorFullName || info.headNurseFullName} /<br>«____» ________________ 2026 г.</div>
-		<div><strong>МАТЕРИАЛЬНО ОТВЕТСТВЕННОЕ ЛИЦО:</strong><br>${doc.doctorSpecialty || "Заведующий кабинетом"}<br>________________ / ${doc.doctorFullName || info.chiefDoctorFullName} /</div>
+		<div><strong>СПИСАНИЕ ПРОИЗВЕЛ (ЕДИНОЛИЧНО):</strong><br>${safeWrittenByRole}<br>________________ / ${safeWrittenByName} /<br>«____» ________________ ${currentYear} г.</div>
+		<div><strong>МАТЕРИАЛЬНО ОТВЕТСТВЕННОЕ ЛИЦО:</strong><br>${safeMolRole}<br>________________ / ${safeMolName} /</div>
 	</div>
 </body></html>`;
 }

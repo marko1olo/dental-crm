@@ -16,7 +16,6 @@ import type { useTelegramSettings } from "../../useTelegramSettings";
 import type { AppView } from "../../../utils/routeUtils";
 
 export type UseTelegramModuleOptions = {
-	settingsAdminSecretSession?: string | null | undefined;
 	loadDashboard: () => Promise<void>;
 	setError: (error: string | null) => void;
 	dashboard?: Dashboard | null | undefined;

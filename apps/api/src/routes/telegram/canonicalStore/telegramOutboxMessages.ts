@@ -174,7 +174,7 @@ export function renderDenteTelegramMessagePreview(
 	state: DomainState = inMemoryDomainState,
 ): DenteTelegramMessagePreview {
 	const clinicName = repairMojibakeText(
-		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName,
+		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName || "нашей клиники",
 	);
 	const text = `DENTE: оповещение клиники ${clinicName}.`;
 
@@ -248,7 +248,7 @@ function buildDenteTelegramPaymentReminderItems(
 	const runtime = resolveDenteTelegramOutboxRuntimeScope(runtimeScope);
 	const organizationScope = runtime.settings.organizationId;
 	const clinicName = repairMojibakeText(
-		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName,
+		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName || "нашей клиники",
 	);
 	const portalUrl = denteTelegramPortalUrlForTemplate(
 		"payment_reminder_notice",

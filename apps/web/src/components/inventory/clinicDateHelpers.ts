@@ -5,6 +5,7 @@ import {
 	shiftCalendarDay,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../store/appStore.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { DEFAULT_CLINIC_LEGAL_INFO, type ClinicLegalInfo } from "./writeoff/presets/clinicLegalInfo.js";
@@ -177,3 +178,26 @@ export function formatWriteoffClinicHeaderBlock(info: ClinicLegalInfo): string {
 
 /** Делегирует в единый SSOT escapeHtml из @dental/shared для безопасной вставки в HTML печати. */
 export const escapeHtmlText = escapeHtml;
+
+/**
+ * Форматирует дату печатной формы склада в часовом поясе клиники и экранирует результат для HTML.
+ * Календарные строки YYYY-MM-DD сохраняются без сдвига часового пояса.
+ */
+export function formatInventoryPrintDate(
+	value: string | null | undefined,
+	clinicTimezone?: string | null,
+): string {
+	const trimmed = typeof value === "string" ? value.trim() : "";
+	if (!trimmed) return "";
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return escapeHtmlText(trimmed);
+	}
+	if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+		const parsedMs = Date.parse(trimmed);
+		if (Number.isFinite(parsedMs)) {
+			const tz = resolveInventoryClinicTimeZone(clinicTimezone);
+			return escapeHtmlText(formatInClinicTz(parsedMs, tz, "DD.MM.YYYY"));
+		}
+	}
+	return escapeHtmlText(trimmed);
+}

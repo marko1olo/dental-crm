@@ -1,7 +1,11 @@
 import type { WarehouseInventoryAuditDocument, WarehouseWriteoffAct } from "./audit/warehouseAuditTypes.js";
 import { formatKopecksToRubles } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
-import { escapeHtmlText } from "./clinicDateHelpers.js";
+import {
+	escapeHtmlText,
+	formatInventoryPrintDate,
+	getInventoryClinicTodayYmd,
+} from "./clinicDateHelpers.js";
 import { calculateInventoryAuditTotals } from "./audit/warehouseAuditTotalsCalculator.js";
 import { numberToRussianWordsKopecks } from "./audit/warehouseAuditMath.js";
 
@@ -18,26 +22,36 @@ export { exportInventoryTo1C } from "./audit/warehouseAudit1CExport.js";
  * Мандаты 8e (Врачебная автономия), 8n (Соло-клиника), 8x (Без советских бланков ТОРГ-16 и ОКУД 0330216).
  */
 export function generateWarehouseWriteoffActHtml(act: WarehouseWriteoffAct): string {
-	const words = numberToRussianWordsKopecks(act.totalCostKopecks);
+	const orgName = act.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано");
+	const safeOrgName = escapeHtmlText(orgName);
+	const safeActNumber = escapeHtmlText(act.actNumber);
+	const safeActDate = formatInventoryPrintDate(act.actDate);
+	const safeInventoryDocNumber = escapeHtmlText(act.inventoryDocNumber);
+	const safeWarehouseName = escapeHtmlText(act.warehouseNameRu);
+	const safeMolPosition = escapeHtmlText(act.molPosition);
+	const safeMolFullName = escapeHtmlText(act.molFullName);
+	const safeReason = escapeHtmlText(act.reasonRu);
+	const currentYear = escapeHtmlText(getInventoryClinicTodayYmd().slice(0, 4));
+	const words = escapeHtmlText(numberToRussianWordsKopecks(act.totalCostKopecks));
 	const rows = act.items.map((it, idx) => `
     <tr>
       <td style="text-align: center;">${idx + 1}</td>
-      <td><strong>${it.nameRu}</strong></td>
-      <td style="text-align: center;">${it.sku}</td>
-      <td style="text-align: center;">${it.batchNumber}</td>
-      <td style="text-align: center;">${it.expiryDate}</td>
-      <td style="text-align: center;">${it.unitRu}</td>
-      <td style="text-align: right;">${formatKopecksToRubles(it.unitCostKopecks)}</td>
-      <td style="text-align: right; font-weight: bold;">${it.quantity}</td>
-      <td style="text-align: right; font-weight: bold;">${formatKopecksToRubles(it.totalCostKopecks)}</td>
-      <td>${it.defectDescriptionRu || act.reasonRu || "Истек срок годности"}</td>
+      <td><strong>${escapeHtmlText(it.nameRu)}</strong></td>
+      <td style="text-align: center;">${escapeHtmlText(it.sku)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.batchNumber)}</td>
+      <td style="text-align: center;">${formatInventoryPrintDate(it.expiryDate)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.unitRu)}</td>
+      <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(it.unitCostKopecks))}</td>
+      <td style="text-align: right; font-weight: bold;">${escapeHtmlText(it.quantity)}</td>
+      <td style="text-align: right; font-weight: bold;">${escapeHtmlText(formatKopecksToRubles(it.totalCostKopecks))}</td>
+      <td>${escapeHtmlText(it.defectDescriptionRu || act.reasonRu || "Истек срок годности")}</td>
     </tr>`).join("");
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Акт списания материалов: ${act.actNumber}</title>
+  <title>Акт списания материалов: ${safeActNumber}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 10pt; line-height: 1.3; color: #0f172a; padding: 20px; }
     h2, h3 { text-align: center; margin: 4px 0; }
@@ -51,23 +65,23 @@ export function generateWarehouseWriteoffActHtml(act: WarehouseWriteoffAct): str
 <body>
   <div style="text-align: right; font-size: 8.5pt; color: #64748b;">
     Акт списания материалов клиники<br>
-    ${escapeHtmlText(act.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано"))}
+    ${safeOrgName}
   </div>
   <div class="header-box">
     <div>
-      <b>Организация:</b> ${act.organizationNameRu}<br>
-      <b>Склад / Подразделение:</b> ${act.warehouseNameRu}<br>
-      <b>Ответственное лицо:</b> ${act.molPosition} ${act.molFullName}
+      <b>Организация:</b> ${safeOrgName}<br>
+      <b>Склад / Подразделение:</b> ${safeWarehouseName}<br>
+      <b>Ответственное лицо:</b> ${safeMolPosition} ${safeMolFullName}
     </div>
     <div style="text-align: right; font-size: 9pt; color: #475569;">
-      <b>Акт №:</b> ${act.actNumber}<br>
-      <b>Дата:</b> ${act.actDate}<br>
-      <b>Основание:</b> Опись ${act.inventoryDocNumber}
+      <b>Акт №:</b> ${safeActNumber}<br>
+      <b>Дата:</b> ${safeActDate}<br>
+      <b>Основание:</b> Опись ${safeInventoryDocNumber}
     </div>
   </div>
 
-  <h2>АКТ СПИСАНИЯ МАТЕРИАЛОВ КЛИНИКИ № ${act.actNumber}</h2>
-  <div style="text-align: center; color: #475569; margin-bottom: 12px;">Причина списания: <b>${act.reasonRu}</b></div>
+  <h2>АКТ СПИСАНИЯ МАТЕРИАЛОВ КЛИНИКИ № ${safeActNumber}</h2>
+  <div style="text-align: center; color: #475569; margin-bottom: 12px;">Причина списания: <b>${safeReason}</b></div>
 
   <table>
     <thead>
@@ -81,8 +95,8 @@ export function generateWarehouseWriteoffActHtml(act: WarehouseWriteoffAct): str
       ${rows}
       <tr style="font-weight: bold; background: #f8fafc;">
         <td colspan="7" style="text-align: right;">ВСЕГО ПО АКТУ:</td>
-        <td style="text-align: right;">${act.totalQuantity}</td>
-        <td style="text-align: right; color: #0f766e;">${formatKopecksToRubles(act.totalCostKopecks)}</td>
+        <td style="text-align: right;">${escapeHtmlText(act.totalQuantity)}</td>
+        <td style="text-align: right; color: #0f766e;">${escapeHtmlText(formatKopecksToRubles(act.totalCostKopecks))}</td>
         <td></td>
       </tr>
     </tbody>
@@ -95,9 +109,9 @@ export function generateWarehouseWriteoffActHtml(act: WarehouseWriteoffAct): str
   <div class="footer-box">
     <div style="display: flex; justify-content: space-between;">
       <div>
-        <b>Списание произвел:</b> ${act.molPosition}<br>
-        ________________ / ${act.molFullName} /<br>
-        «____» ________________ 2026 г.
+        <b>Списание произвел:</b> ${safeMolPosition}<br>
+        ________________ / ${safeMolFullName} /<br>
+        «____» ________________ ${currentYear} г.
       </div>
       <div>
         <b>Утверждаю (Руководитель клиники):</b><br>
@@ -115,29 +129,40 @@ export function generateWarehouseWriteoffActHtml(act: WarehouseWriteoffAct): str
  */
 export function generateInventoryAuditStatementHtml(doc: WarehouseInventoryAuditDocument): string {
 	const totals = calculateInventoryAuditTotals(doc.items);
+	const orgName = doc.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано");
+	const safeOrgName = escapeHtmlText(orgName);
+	const safeOrgInn = doc.organizationInn ? escapeHtmlText(doc.organizationInn) : "";
+	const safeWarehouseName = escapeHtmlText(doc.warehouseNameRu);
+	const safeBranchName = escapeHtmlText(doc.branchNameRu);
+	const safeMolPosition = escapeHtmlText(doc.molPosition);
+	const safeMolFullName = escapeHtmlText(doc.molFullName);
+	const safeDocNumber = escapeHtmlText(doc.documentNumber);
+	const safeAuditDate = formatInventoryPrintDate(doc.auditDate);
+	const safeOrderNumber = escapeHtmlText(doc.orderNumber);
+	const safeOrderDate = formatInventoryPrintDate(doc.orderDate);
 	const rows = doc.items.map((it, idx) => `
     <tr>
       <td style="text-align: center;">${idx + 1}</td>
-      <td>${it.nameRu}</td>
-      <td style="text-align: center;">${it.sku}</td>
-      <td style="text-align: center;">${it.batchNumber}</td>
-      <td style="text-align: center;">${it.expiryDate}</td>
-      <td style="text-align: center;">${it.unitRu}</td>
-      <td style="text-align: center;">${it.okeiCode}</td>
-      <td style="text-align: right;">${formatKopecksToRubles(it.unitCostKopecks)}</td>
-      <td style="text-align: right; font-weight: bold;">${it.actualQuantity}</td>
-      <td style="text-align: right; font-weight: bold;">${formatKopecksToRubles(it.actualTotalKopecks)}</td>
-      <td style="text-align: right;">${it.bookQuantity}</td>
-      <td style="text-align: right;">${formatKopecksToRubles(it.bookTotalKopecks)}</td>
+      <td>${escapeHtmlText(it.nameRu)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.sku)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.batchNumber)}</td>
+      <td style="text-align: center;">${formatInventoryPrintDate(it.expiryDate)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.unitRu)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.okeiCode)}</td>
+      <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(it.unitCostKopecks))}</td>
+      <td style="text-align: right; font-weight: bold;">${escapeHtmlText(it.actualQuantity)}</td>
+      <td style="text-align: right; font-weight: bold;">${escapeHtmlText(formatKopecksToRubles(it.actualTotalKopecks))}</td>
+      <td style="text-align: right;">${escapeHtmlText(it.bookQuantity)}</td>
+      <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(it.bookTotalKopecks))}</td>
     </tr>`).join("");
 
-	const signs = `<div>Материально ответственное лицо (МОЛ): ____________________ / <b>${doc.molFullName}</b> (${doc.molPosition}) /</div>`;
+	const signs = `<div>Материально ответственное лицо (МОЛ): ____________________ / <b>${safeMolFullName}</b> (${safeMolPosition}) /</div>`;
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Инвентаризационная ведомость остатков: ${doc.documentNumber}</title>
+  <title>Инвентаризационная ведомость остатков: ${safeDocNumber}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 10pt; line-height: 1.25; color: #0f172a; padding: 20px; }
     h2, h3 { text-align: center; margin: 4px 0; }
@@ -152,27 +177,27 @@ export function generateInventoryAuditStatementHtml(doc: WarehouseInventoryAudit
 <body>
   <div style="text-align: right; font-size: 8.5pt; color: #64748b;">
     Инвентаризационная ведомость остатков материалов клиники<br>
-    ${escapeHtmlText(doc.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано"))}
+    ${safeOrgName}
   </div>
   <div class="header-box">
     <div>
-      <b>Организация:</b> ${doc.organizationNameRu}${doc.organizationInn ? ` (ИНН: ${doc.organizationInn})` : ""}<br>
-      <b>Склад / Подразделение:</b> ${doc.warehouseNameRu} (${doc.branchNameRu})<br>
-      <b>Материально ответственное лицо:</b> ${doc.molPosition} ${doc.molFullName}
+      <b>Организация:</b> ${safeOrgName}${safeOrgInn ? ` (ИНН: ${safeOrgInn})` : ""}<br>
+      <b>Склад / Подразделение:</b> ${safeWarehouseName} (${safeBranchName})<br>
+      <b>Материально ответственное лицо:</b> ${safeMolPosition} ${safeMolFullName}
     </div>
     <div style="text-align: right;">
-      <b>Номер описи:</b> ${doc.documentNumber}<br>
-      <b>Дата составления:</b> ${doc.auditDate}<br>
-      <b>Основание:</b> Приказ № ${doc.orderNumber} от ${doc.orderDate}
+      <b>Номер описи:</b> ${safeDocNumber}<br>
+      <b>Дата составления:</b> ${safeAuditDate}<br>
+      <b>Основание:</b> Приказ № ${safeOrderNumber} от ${safeOrderDate}
     </div>
   </div>
 
   <h2>ИНВЕНТАРИЗАЦИОННАЯ ОПИСЬ</h2>
-  <h3>товарно-материальных ценностей № ${doc.documentNumber}</h3>
+  <h3>товарно-материальных ценностей № ${safeDocNumber}</h3>
 
   <div class="receipt-box">
     <b>Расписка:</b> К началу проведения инвентаризации фактические остатки проверены, списания по приёмам пациентов зафиксированы.<br>
-    Ответственное лицо (врач / медсестра): ____________________ / <b>${doc.molFullName}</b> /
+    Ответственное лицо (врач / медсестра): ____________________ / <b>${safeMolFullName}</b> /
   </div>
 
   <table>
@@ -190,17 +215,17 @@ export function generateInventoryAuditStatementHtml(doc: WarehouseInventoryAudit
       ${rows}
       <tr style="font-weight: bold; background: #fafafa;">
         <td colspan="8" style="text-align: right;">ИТОГО ПО ОПИСИ:</td>
-        <td style="text-align: right;">${totals.totalActualQuantity}</td>
-        <td style="text-align: right;">${formatKopecksToRubles(totals.totalActualCostKopecks)}</td>
-        <td style="text-align: right;">${totals.totalBookQuantity}</td>
-        <td style="text-align: right;">${formatKopecksToRubles(totals.totalBookCostKopecks)}</td>
+        <td style="text-align: right;">${escapeHtmlText(totals.totalActualQuantity)}</td>
+        <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(totals.totalActualCostKopecks))}</td>
+        <td style="text-align: right;">${escapeHtmlText(totals.totalBookQuantity)}</td>
+        <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(totals.totalBookCostKopecks))}</td>
       </tr>
     </tbody>
   </table>
 
   <div style="margin-top: 10px; font-size: 10pt;">
-    <b>Итого фактическая сумма прописью:</b> ${numberToRussianWordsKopecks(totals.totalActualCostKopecks)}<br>
-    <b>Итого учетная сумма прописью:</b> ${numberToRussianWordsKopecks(totals.totalBookCostKopecks)}
+    <b>Итого фактическая сумма прописью:</b> ${escapeHtmlText(numberToRussianWordsKopecks(totals.totalActualCostKopecks))}<br>
+    <b>Итого учетная сумма прописью:</b> ${escapeHtmlText(numberToRussianWordsKopecks(totals.totalBookCostKopecks))}
   </div>
 
   <div class="footer-box">
@@ -217,6 +242,17 @@ export function generateInventoryAuditStatementHtml(doc: WarehouseInventoryAudit
 export function generateInventoryDiscrepancyStatementHtml(doc: WarehouseInventoryAuditDocument): string {
 	const totals = calculateInventoryAuditTotals(doc.items);
 	const discrepancies = doc.items.filter((it) => it.discrepancyType !== "match");
+	const orgName = doc.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано");
+	const safeOrgName = escapeHtmlText(orgName);
+	const safeOrgInn = doc.organizationInn ? escapeHtmlText(doc.organizationInn) : "";
+	const safeWarehouseName = escapeHtmlText(doc.warehouseNameRu);
+	const safeBranchName = escapeHtmlText(doc.branchNameRu);
+	const safeMolPosition = escapeHtmlText(doc.molPosition);
+	const safeMolFullName = escapeHtmlText(doc.molFullName);
+	const safeDocNumber = escapeHtmlText(doc.documentNumber);
+	const safeAuditDate = formatInventoryPrintDate(doc.auditDate);
+	const safeOrderNumber = escapeHtmlText(doc.orderNumber);
+	const safeOrderDate = formatInventoryPrintDate(doc.orderDate);
 
 	const rows = discrepancies.map((it, idx) => {
 		const surplusQty = it.discrepancyType === "surplus" ? it.discrepancyQuantity : 0;
@@ -227,26 +263,26 @@ export function generateInventoryDiscrepancyStatementHtml(doc: WarehouseInventor
 		return `
     <tr>
       <td style="text-align: center;">${idx + 1}</td>
-      <td>${it.nameRu}</td>
-      <td style="text-align: center;">${it.sku}</td>
-      <td style="text-align: center;">${it.batchNumber}</td>
-      <td style="text-align: center;">${it.expiryDate}</td>
-      <td style="text-align: center;">${it.unitRu}</td>
-      <td style="text-align: right;">${formatKopecksToRubles(it.unitCostKopecks)}</td>
-      <td style="text-align: right; background: #ecfdf5; font-weight: bold;">${surplusQty > 0 ? surplusQty : "-"}</td>
-      <td style="text-align: right; background: #ecfdf5; font-weight: bold;">${surplusQty > 0 ? surplusSum : "-"}</td>
-      <td style="text-align: right; background: #fef2f2; font-weight: bold;">${shortageQty > 0 ? shortageQty : "-"}</td>
-      <td style="text-align: right; background: #fef2f2; font-weight: bold;">${shortageQty > 0 ? shortageSum : "-"}</td>
+      <td>${escapeHtmlText(it.nameRu)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.sku)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.batchNumber)}</td>
+      <td style="text-align: center;">${formatInventoryPrintDate(it.expiryDate)}</td>
+      <td style="text-align: center;">${escapeHtmlText(it.unitRu)}</td>
+      <td style="text-align: right;">${escapeHtmlText(formatKopecksToRubles(it.unitCostKopecks))}</td>
+      <td style="text-align: right; background: #ecfdf5; font-weight: bold;">${surplusQty > 0 ? escapeHtmlText(surplusQty) : "-"}</td>
+      <td style="text-align: right; background: #ecfdf5; font-weight: bold;">${surplusQty > 0 ? escapeHtmlText(surplusSum) : "-"}</td>
+      <td style="text-align: right; background: #fef2f2; font-weight: bold;">${shortageQty > 0 ? escapeHtmlText(shortageQty) : "-"}</td>
+      <td style="text-align: right; background: #fef2f2; font-weight: bold;">${shortageQty > 0 ? escapeHtmlText(shortageSum) : "-"}</td>
     </tr>`;
 	}).join("");
 
-	const signs = `<div>Материально ответственное лицо (МОЛ): ____________________ / <b>${doc.molFullName}</b> (${doc.molPosition}) /</div>`;
+	const signs = `<div>Материально ответственное лицо (МОЛ): ____________________ / <b>${safeMolFullName}</b> (${safeMolPosition}) /</div>`;
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Сличительная ведомость инвентаризации: ${doc.documentNumber}</title>
+  <title>Сличительная ведомость инвентаризации: ${safeDocNumber}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 10pt; line-height: 1.25; color: #0f172a; padding: 20px; }
     h2, h3 { text-align: center; margin: 4px 0; }
@@ -260,23 +296,23 @@ export function generateInventoryDiscrepancyStatementHtml(doc: WarehouseInventor
 <body>
   <div style="text-align: right; font-size: 8.5pt; color: #64748b;">
     Сличительная ведомость инвентаризации материалов клиники<br>
-    ${escapeHtmlText(doc.organizationNameRu || (isDemoShowcaseMode() ? "Стоматологическая клиника DENTE" : "Наименование клиники не указано"))}
+    ${safeOrgName}
   </div>
   <div class="header-box">
     <div>
-      <b>Организация:</b> ${doc.organizationNameRu}${doc.organizationInn ? ` (ИНН: ${doc.organizationInn})` : ""}<br>
-      <b>Склад:</b> ${doc.warehouseNameRu} (${doc.branchNameRu})<br>
-      <b>МОЛ:</b> ${doc.molPosition} ${doc.molFullName}
+      <b>Организация:</b> ${safeOrgName}${safeOrgInn ? ` (ИНН: ${safeOrgInn})` : ""}<br>
+      <b>Склад:</b> ${safeWarehouseName} (${safeBranchName})<br>
+      <b>МОЛ:</b> ${safeMolPosition} ${safeMolFullName}
     </div>
     <div style="text-align: right;">
-      <b>Ведомость к описи №:</b> ${doc.documentNumber}<br>
-      <b>Дата сверки:</b> ${doc.auditDate}<br>
-      <b>Приказ:</b> № ${doc.orderNumber} от ${doc.orderDate}
+      <b>Ведомость к описи №:</b> ${safeDocNumber}<br>
+      <b>Дата сверки:</b> ${safeAuditDate}<br>
+      <b>Приказ:</b> № ${safeOrderNumber} от ${safeOrderDate}
     </div>
   </div>
 
   <h2>СЛИЧИТЕЛЬНАЯ ВЕДОМОСТЬ</h2>
-  <h3>результатов инвентаризации ТМЦ № ${doc.documentNumber}</h3>
+  <h3>результатов инвентаризации ТМЦ № ${safeDocNumber}</h3>
 
   <table>
     <thead>
@@ -295,18 +331,18 @@ export function generateInventoryDiscrepancyStatementHtml(doc: WarehouseInventor
       ${rows || '<tr><td colspan="11" style="text-align: center; padding: 12px;">Расхождений не выявлено (книжные остатки совпадают с фактическими на 100%).</td></tr>'}
       <tr style="font-weight: bold; background: #fafafa;">
         <td colspan="7" style="text-align: right;">ИТОГО РАСХОЖДЕНИЙ:</td>
-        <td style="text-align: right; color: #059669;">${totals.totalSurplusQuantity}</td>
-        <td style="text-align: right; color: #059669;">${formatKopecksToRubles(totals.totalSurplusCostKopecks)}</td>
-        <td style="text-align: right; color: #dc2626;">${totals.totalShortageQuantity}</td>
-        <td style="text-align: right; color: #dc2626;">${formatKopecksToRubles(totals.totalShortageCostKopecks)}</td>
+        <td style="text-align: right; color: #059669;">${escapeHtmlText(totals.totalSurplusQuantity)}</td>
+        <td style="text-align: right; color: #059669;">${escapeHtmlText(formatKopecksToRubles(totals.totalSurplusCostKopecks))}</td>
+        <td style="text-align: right; color: #dc2626;">${escapeHtmlText(totals.totalShortageQuantity)}</td>
+        <td style="text-align: right; color: #dc2626;">${escapeHtmlText(formatKopecksToRubles(totals.totalShortageCostKopecks))}</td>
       </tr>
     </tbody>
   </table>
 
   <div style="margin-top: 10px; font-size: 10pt;">
-    <b>Итого излишек прописью:</b> ${numberToRussianWordsKopecks(totals.totalSurplusCostKopecks)}<br>
-    <b>Итого недостача прописью:</b> ${numberToRussianWordsKopecks(totals.totalShortageCostKopecks)}<br>
-    <b>Итоговое сальдо сверки:</b> ${totals.netDiscrepancyCostKopecks >= 0 ? "+" : ""}${formatKopecksToRubles(totals.netDiscrepancyCostKopecks)} руб.
+    <b>Итого излишек прописью:</b> ${escapeHtmlText(numberToRussianWordsKopecks(totals.totalSurplusCostKopecks))}<br>
+    <b>Итого недостача прописью:</b> ${escapeHtmlText(numberToRussianWordsKopecks(totals.totalShortageCostKopecks))}<br>
+    <b>Итоговое сальдо сверки:</b> ${totals.netDiscrepancyCostKopecks >= 0 ? "+" : ""}${escapeHtmlText(formatKopecksToRubles(totals.netDiscrepancyCostKopecks))} руб.
   </div>
 
   <div class="footer-box">

@@ -77,7 +77,6 @@ export function useSettingsAndIntegrationsLogic({
 	activeTreatmentPlanItems,
 	visitNoteForm,
 	clinicalAdminSecretSession,
-	settingsAdminSecretSession,
 }: UseSettingsAndIntegrationsLogicProps): SettingsAndIntegrationsLogicSlice {
 	const clinicProfileDraft = useAppStore((s) => s.clinicProfileDraft);
 
@@ -114,7 +113,6 @@ export function useSettingsAndIntegrationsLogic({
 	});
 
 	const telegram = useTelegramModule({
-		settingsAdminSecretSession,
 		loadDashboard,
 		setError,
 		dashboard,

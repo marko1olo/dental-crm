@@ -39,18 +39,13 @@ export function useTelegramBroadcastCampaigns({
 		setTelegramOutbox,
 		telegramSendingItemId,
 		setTelegramSendingItemId,
-		telegramAdminSecretSession,
-		telegramAdminSecretDraft,
-	} = useSettingsStore(useShallow((s) => ({ telegramOutbox: s.telegramOutbox, setTelegramOutbox: s.setTelegramOutbox, telegramSendingItemId: s.telegramSendingItemId, setTelegramSendingItemId: s.setTelegramSendingItemId, telegramAdminSecretSession: s.telegramAdminSecretSession, telegramAdminSecretDraft: s.telegramAdminSecretDraft })));
+	} = useSettingsStore(useShallow((s) => ({ telegramOutbox: s.telegramOutbox, setTelegramOutbox: s.setTelegramOutbox, telegramSendingItemId: s.telegramSendingItemId, setTelegramSendingItemId: s.setTelegramSendingItemId })));
 
 	async function loadMoreTelegramOutbox() {
 		if (!telegramOutbox?.nextCursor || isTelegramOutboxLoadingMore) return;
 		setIsTelegramOutboxLoadingMore(true);
 		try {
-			const headers = telegramControlPlaneHeaders(
-				{},
-				telegramAdminSecretSession || telegramAdminSecretDraft,
-			);
+			const headers = telegramControlPlaneHeaders({});
 			const outboxParams = telegramOutboxRequestParams(
 				telegramOutbox.nextCursor,
 			);

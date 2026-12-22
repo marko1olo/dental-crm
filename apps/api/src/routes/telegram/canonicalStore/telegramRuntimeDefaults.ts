@@ -11,6 +11,7 @@ import type {
 } from "@dental/shared";
 import type { DomainState } from "../../../types/domainState.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
 	normalizeDenteTelegramVisualCardUrls,
 	normalizeExistingDenteTelegramVisualCardUrls,
@@ -32,7 +33,33 @@ const defaultClinicScheduleDefaults: ClinicScheduleDefaults = {
 	appointmentBufferMinutes: 10,
 };
 
-export const defaultClinicProfile: ClinicProfile = {
+const EMPTY_CLINIC_PROFILE: ClinicProfile = {
+	organizationId: UNCONFIGURED_PLACEHOLDER_ORG_ID,
+	clinicName: "",
+	legalName: "",
+	inn: "",
+	kpp: null,
+	ogrn: "",
+	address: "",
+	phone: "",
+	email: "",
+	website: "",
+	medicalLicenseNumber: "",
+	medicalLicenseIssuedAt: null,
+	medicalLicenseIssuer: "",
+	bankDetails: "",
+	signatoryName: "",
+	signatoryTitle: "",
+	mode: "one_chair",
+	timezone: defaultClinicTimezone,
+	defaultVisitMinutes: 45,
+	scheduleDefaults: defaultClinicScheduleDefaults,
+	networkEnabled: false,
+	egiszEnabled: false,
+	updatedAt: new Date().toISOString(),
+};
+
+const DEMO_CLINIC_PROFILE: ClinicProfile = {
 	organizationId: UNCONFIGURED_PLACEHOLDER_ORG_ID,
 	clinicName: "Стоматология, 1 кабинет",
 	legalName: "ИП Иванова М.С.",
@@ -57,6 +84,27 @@ export const defaultClinicProfile: ClinicProfile = {
 	egiszEnabled: false,
 	updatedAt: new Date().toISOString(),
 };
+
+export function getDefaultClinicProfile(
+	includeDemo: boolean = isDemoShowcaseMode(),
+): ClinicProfile {
+	return includeDemo ? DEMO_CLINIC_PROFILE : EMPTY_CLINIC_PROFILE;
+}
+
+export const defaultClinicProfile: ClinicProfile = new Proxy(EMPTY_CLINIC_PROFILE, {
+	get(_target, prop) {
+		return Reflect.get(getDefaultClinicProfile(), prop);
+	},
+	has(_target, prop) {
+		return Reflect.has(getDefaultClinicProfile(), prop);
+	},
+	ownKeys() {
+		return Reflect.ownKeys(getDefaultClinicProfile());
+	},
+	getOwnPropertyDescriptor(_target, prop) {
+		return Reflect.getOwnPropertyDescriptor(getDefaultClinicProfile(), prop);
+	},
+});
 
 export const denteTelegramBotSettings: DenteTelegramBotSettings = {
 	version: 1,

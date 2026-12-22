@@ -32,7 +32,7 @@ export type ReferralRewardConfig = {
 export const DEFAULT_REFERRAL_CONFIG: ReferralRewardConfig = {
 	refereeWelcomeBonusRub: 1000,
 	referrerBonusRub: 500,
-	campaignName: "Приведи друга — стоматология DENTE",
+	campaignName: "Приведи друга",
 };
 
 export type ReferralStartResult = {

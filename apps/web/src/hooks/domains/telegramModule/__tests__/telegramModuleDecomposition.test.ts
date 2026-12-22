@@ -14,7 +14,6 @@ import { useTelegramSettings } from "../../../useTelegramSettings";
 
 function createOptions(): UseTelegramModuleOptions {
 	return {
-		settingsAdminSecretSession: null,
 		loadDashboard: async () => {},
 		setError: () => {},
 		dashboard: null,

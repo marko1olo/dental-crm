@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac, randomInt } from "node:crypto";
 import { after, before, describe, it, test } from "node:test";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import {
 	appointments,
 	bonusTransactions,
@@ -28,11 +28,22 @@ import {
 } from "../routes/telegram.js";
 import { registerTelegramReferralLoyaltyRoutes } from "../routes/telegramReferralLoyalty.js";
 import { bookingVerificationEngine } from "../routes/publicBooking/smsVerificationAndSpamGate.js";
+import { TelegramReferralLoyaltyService } from "../services/telegram/TelegramReferralLoyaltyService.js";
 import {
-	TelegramReferralLoyaltyService,
+	DEFAULT_REFERRAL_CONFIG,
 	type ToothComplaintInput,
 	type WebAppBookingInput,
-} from "../services/telegram/TelegramReferralLoyaltyService.js";
+} from "../services/telegram/referralLoyalty/types.js";
+import { generateReferralLink } from "../services/telegram/referralLoyalty/webAppValidator.js";
+import {
+	defaultClinicProfile,
+	denteTelegramBotSettings,
+	getDefaultClinicProfile,
+} from "../routes/telegram/canonicalStore/telegramRuntimeDefaults.js";
+import {
+	handleAppointmentCallback,
+	handleNpsCallback,
+} from "../routes/telegram/webhookModules/specializedPatientCallbacks.js";
 import { TelegramPostOpCarePipeline } from "../services/telegram/TelegramPostOpCarePipeline.js";
 import {
 	fixtureUuid,
@@ -438,7 +449,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 	// 2. РЕФЕРАЛЬНАЯ ПРОГРАММА («ПРИВЕДИ ДРУГА» + БОНУСНЫЙ БАЛАНС)
 	// ========================================================================
 	describe("2. Referral Program & Bonus Cashback Engine", () => {
-		it("generates personalized referral link with valid deep-link format", () => {
+		it("generates personalized referral link with valid deep-link format without hardcoded brand or fake bot", () => {
 			const ref = TelegramReferralLoyaltyService.generateReferralLink(
 				"@DenteBot",
 				REFERRER_PATIENT_ID,
@@ -447,7 +458,191 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			assert.ok(ref.deepLink.startsWith("https://t.me/DenteBot?start=ref_"));
 			assert.ok(ref.deepLink.includes(REFERRER_PATIENT_ID));
 			assert.ok(ref.shareText.includes("1 000 ₽"));
-			assert.ok(ref.shareText.includes("DENTE"));
+			assert.equal(ref.shareText.includes("DENTE"), false);
+
+			const unconfigured = generateReferralLink("", REFERRER_PATIENT_ID);
+			assert.equal(unconfigured.deepLink, "");
+			assert.equal(unconfigured.shareText.includes("DenteClinicBot"), false);
+			assert.equal(unconfigured.shareText.includes("DENTE"), false);
+			assert.equal(unconfigured.shareText.includes("https://t.me/"), false);
+
+			const branded = generateReferralLink("@MyClinicBot", REFERRER_PATIENT_ID, undefined, "Стоматология Улыбка");
+			assert.ok(branded.deepLink.startsWith("https://t.me/MyClinicBot?start=ref_"));
+			assert.ok(branded.shareText.includes("Стоматология Улыбка"));
+			assert.equal(branded.shareText.includes("DENTE"), false);
+
+			assert.equal(DEFAULT_REFERRAL_CONFIG.campaignName.includes("DENTE"), false);
+		});
+
+		it("isolates Samara demo profile behind demo mode and keeps defaultClinicProfile empty outside demo", () => {
+			const prevDemo = process.env.DENTE_DEMO_MODE;
+			const prevShowcase = process.env.DENTE_DEMO_SHOWCASE;
+			const prevAllowDemo = process.env.DENTE_ALLOW_DEMO_LOGIN;
+			try {
+				delete process.env.DENTE_DEMO_MODE;
+				delete process.env.DENTE_DEMO_SHOWCASE;
+				delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+				assert.equal(defaultClinicProfile.legalName, "");
+				assert.equal(defaultClinicProfile.signatoryName, "");
+				assert.equal(defaultClinicProfile.inn, "");
+				assert.equal(getDefaultClinicProfile(false).legalName.includes("Иванова"), false);
+				assert.equal(getDefaultClinicProfile(true).legalName, "ИП Иванова М.С.");
+			} finally {
+				if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE;
+				else process.env.DENTE_DEMO_MODE = prevDemo;
+				if (prevShowcase === undefined) delete process.env.DENTE_DEMO_SHOWCASE;
+				else process.env.DENTE_DEMO_SHOWCASE = prevShowcase;
+				if (prevAllowDemo === undefined) delete process.env.DENTE_ALLOW_DEMO_LOGIN;
+				else process.env.DENTE_ALLOW_DEMO_LOGIN = prevAllowDemo;
+			}
+		});
+
+		it("uses real organization name or neutral wording in NPS and appointment confirm callbacks", async () => {
+			assert.ok(isDbAvailable, "PostgreSQL 18 (127.0.0.1:5432) обязателен для проверки callback-ответов");
+			const EMPTY_ORG_ID = fixtureUuid("tg-referral-loyalty-test", 77);
+			const EMPTY_CLINIC_ID = fixtureUuid("tg-referral-loyalty-test", 78);
+			const EMPTY_CHAIR_ID = fixtureUuid("tg-referral-loyalty-test", 79);
+			const EMPTY_PATIENT_ID = fixtureUuid("tg-referral-loyalty-test", 80);
+			const EMPTY_APPT_ID = fixtureUuid("tg-referral-loyalty-test", 81);
+			const EMPTY_CHAT_HASH = "h195-empty-org-chat-fp";
+			await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: EMPTY_ORG_ID, name: "" })
+					.onConflictDoUpdate({ target: organizations.id, set: { name: "" } });
+				await tx
+					.insert(clinics)
+					.values({ id: EMPTY_CLINIC_ID, organizationId: EMPTY_ORG_ID, name: "Без имени" })
+					.onConflictDoNothing();
+				await tx
+					.insert(chairs)
+					.values({ id: EMPTY_CHAIR_ID, organizationId: EMPTY_ORG_ID, clinicId: EMPTY_CLINIC_ID, name: "Кресло 1" })
+					.onConflictDoNothing();
+				await tx
+					.insert(patients)
+					.values({ id: EMPTY_PATIENT_ID, organizationId: EMPTY_ORG_ID, fullName: "Тест Пациент" })
+					.onConflictDoNothing();
+				await tx
+					.insert(appointments)
+					.values({
+						id: EMPTY_APPT_ID,
+						organizationId: EMPTY_ORG_ID,
+						chairId: EMPTY_CHAIR_ID,
+						patientId: EMPTY_PATIENT_ID,
+						startsAt: new Date(Date.now() + 86_400_000),
+						endsAt: new Date(Date.now() + 88_200_000),
+						status: "planned",
+					})
+					.onConflictDoUpdate({ target: appointments.id, set: { status: "planned" } });
+				await tx
+					.delete(denteTelegramChatLinks)
+					.where(
+						and(
+							eq(denteTelegramChatLinks.organizationId, EMPTY_ORG_ID),
+							eq(denteTelegramChatLinks.chatFingerprint, EMPTY_CHAT_HASH),
+						),
+					);
+				await tx.insert(denteTelegramChatLinks).values({
+					organizationId: EMPTY_ORG_ID,
+					botConfigId: "default",
+					chatFingerprint: EMPTY_CHAT_HASH,
+					subjectType: "patient",
+					subjectId: EMPTY_PATIENT_ID,
+					status: "active",
+				});
+			});
+
+			const baseRuntime = {
+				settings: { ...denteTelegramBotSettings, organizationId: EMPTY_ORG_ID, botUsername: "some_bot", ownBotUsername: null },
+				organizationId: EMPTY_ORG_ID,
+				clinicId: null,
+				botConfigId: "default",
+				botUsername: "some_bot",
+				botToken: null,
+				webhookSecret: null,
+				tokenConfigured: false,
+				webhookSecretConfigured: false,
+				webhookReady: false,
+				clinicOwnedBotReady: false,
+			};
+
+			const cbApp = Fastify();
+			cbApp.post("/cb-check", async (req, reply) => {
+				const nps = await handleNpsCallback({
+					request: req,
+					runtime: baseRuntime,
+					settings: baseRuntime.settings,
+					callbackData: `nps:${EMPTY_APPT_ID}:5`,
+					callbackQueryId: null,
+					chatHash: EMPTY_CHAT_HASH,
+					chatId: null,
+					update: { update_id: 910_000_000 + randomInt(1, 1_000_000) },
+					updateKind: "callback_query",
+					warnings: [],
+				});
+				const confirm = await handleAppointmentCallback({
+					request: req,
+					runtime: baseRuntime,
+					settings: baseRuntime.settings,
+					callbackData: `appointment:confirm:${EMPTY_APPT_ID}`,
+					callbackQueryId: null,
+					chatHash: EMPTY_CHAT_HASH,
+					chatId: null,
+					update: { update_id: 920_000_000 + randomInt(1, 1_000_000) },
+					updateKind: "callback_query",
+					warnings: [],
+				});
+				return reply.send({ nps, confirm });
+			});
+			try {
+				const emptyHttp = await cbApp.inject({ method: "POST", url: "/cb-check" });
+				assert.equal(emptyHttp.statusCode, 200, emptyHttp.body);
+				const emptyBody = emptyHttp.json<{
+					nps: { suggestedReply?: string | null } | null;
+					confirm: { suggestedReply?: string | null; action?: string } | null;
+				}>();
+				assert.ok(emptyBody.nps);
+				assert.equal((emptyBody.nps.suggestedReply ?? "").includes("DENTE"), false);
+				assert.equal((emptyBody.nps.suggestedReply ?? "").includes("some_bot"), false);
+				assert.ok((emptyBody.nps.suggestedReply ?? "").includes("нашу клинику"));
+
+				assert.ok(emptyBody.confirm);
+				assert.equal(emptyBody.confirm.action, "telegram_appointment_confirmed");
+				assert.equal((emptyBody.confirm.suggestedReply ?? "").includes("DENTE"), false);
+				assert.ok((emptyBody.confirm.suggestedReply ?? "").includes("Будем рады видеть вас в клинике!"));
+
+				await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
+					await tx
+						.update(organizations)
+						.set({ name: "Стоматология Улыбка" })
+						.where(eq(organizations.id, EMPTY_ORG_ID));
+				});
+
+				const namedHttp = await cbApp.inject({ method: "POST", url: "/cb-check" });
+				assert.equal(namedHttp.statusCode, 200, namedHttp.body);
+				const namedBody = namedHttp.json<{
+					nps: { suggestedReply?: string | null } | null;
+					confirm: { suggestedReply?: string | null; action?: string } | null;
+				}>();
+				assert.ok(namedBody.nps);
+				assert.ok((namedBody.nps.suggestedReply ?? "").includes("Стоматология Улыбка"));
+				assert.equal((namedBody.nps.suggestedReply ?? "").includes("DENTE"), false);
+				assert.ok(namedBody.confirm);
+				assert.equal(namedBody.confirm.action, "telegram_appointment_confirmed");
+				assert.ok((namedBody.confirm.suggestedReply ?? "").includes("«Стоматология Улыбка»"));
+				assert.equal((namedBody.confirm.suggestedReply ?? "").includes("DENTE"), false);
+			} finally {
+				await cbApp.close();
+				await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
+					await tx.delete(denteTelegramWebhookEvents).where(eq(denteTelegramWebhookEvents.organizationId, EMPTY_ORG_ID));
+					await tx.delete(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, EMPTY_ORG_ID));
+					await tx.delete(appointments).where(eq(appointments.organizationId, EMPTY_ORG_ID));
+					await tx.delete(patients).where(eq(patients.organizationId, EMPTY_ORG_ID));
+					await tx.delete(chairs).where(eq(chairs.organizationId, EMPTY_ORG_ID));
+					await tx.delete(clinics).where(eq(clinics.organizationId, EMPTY_ORG_ID));
+					await tx.delete(organizations).where(eq(organizations.id, EMPTY_ORG_ID));
+				});
+			}
 		});
 
 		it("processes referral /start: credits +1000 ₽ to friend and +500 ₽ to referrer", async () => {

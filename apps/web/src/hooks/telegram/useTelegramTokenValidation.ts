@@ -86,7 +86,6 @@ export function telegramFeatureLabel(value: DenteTelegramFeature | string): stri
 export function createTelegramControlPlaneHeaders(
 	extra: Record<string, string> = {},
 	_adminSecretOverride?: string | null | undefined,
-	_settingsAdminSecretSession?: string | null | undefined,
 ): Record<string, string> {
 	const sanitized: Record<string, string> = {};
 	for (const [key, value] of Object.entries(extra)) {

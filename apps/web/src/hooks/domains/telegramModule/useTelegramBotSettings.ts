@@ -16,7 +16,6 @@ import type {
 import { useShallow } from "zustand/react/shallow";
 
 export function useTelegramBotSettings({
-	settingsAdminSecretSession,
 	loadDashboard,
 	setError,
 	dashboard,
@@ -64,7 +63,6 @@ export function useTelegramBotSettings({
 	const internalTelegramSettingsModule = useTelegramSettings({
 		apiFetch: fetchWithHandling,
 		setError,
-		settingsAdminSecretSession: settingsAdminSecretSession || undefined,
 		loadDashboard,
 	});
 
