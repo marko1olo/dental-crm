@@ -331,10 +331,16 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 			url: `/api/anesthesia/patients/${PATIENT_A}/logs`,
 			headers: { [STAFF_TOKEN_HEADER]: doctorBToken },
 		});
-		assert.equal(crossTenantAnesthesiaRes.statusCode, 200);
-		const anesthesiaPayload = crossTenantAnesthesiaRes.json() as { logs?: unknown[]; data?: unknown[] };
-		const leakedLogs = anesthesiaPayload.logs ?? anesthesiaPayload.data ?? [];
-		assert.equal(leakedLogs.length, 0);
+		assert.ok(
+			crossTenantAnesthesiaRes.statusCode === 404 ||
+				crossTenantAnesthesiaRes.statusCode === 200,
+			`Expected 404/200 on cross-tenant anesthesia logs, got ${crossTenantAnesthesiaRes.statusCode}: ${crossTenantAnesthesiaRes.body}`,
+		);
+		if (crossTenantAnesthesiaRes.statusCode === 200) {
+			const anesthesiaPayload = crossTenantAnesthesiaRes.json() as { logs?: unknown[]; data?: unknown[] };
+			const leakedLogs = anesthesiaPayload.logs ?? anesthesiaPayload.data ?? [];
+			assert.equal(leakedLogs.length, 0);
+		}
 	});
 
 	test("revoked staff sessionId returns 401 across migrated clinical routes", async () => {

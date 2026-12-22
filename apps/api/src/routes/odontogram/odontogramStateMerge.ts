@@ -134,21 +134,30 @@ export function resolveMergedToothState(params: {
 
 	const rawPrevSurfaces = prev?.surfaces ? normalizeSurfaces(prev.surfaces) : [];
 	const clinicalFillingSurfaces = Array.isArray(prevClinical?.fillingSurfaces)
-		? normalizeSurfaces(prevClinical.fillingSurfaces as string[])
+		? normalizeSurfaces(prevClinical.fillingSurfaces.filter((s): s is string => typeof s === "string"))
 		: [];
+	const isPosteriorTooth = (() => {
+		const unitDigit = toothNumber % 10;
+		return toothNumber >= 11 && toothNumber <= 85 && unitDigit >= 4;
+	})();
 	const prevSurfaces =
 		rawPrevSurfaces.length > 0
 			? rawPrevSurfaces
 			: clinicalFillingSurfaces.length > 0
 				? clinicalFillingSurfaces
-				: isFillingState(prevStateLower)
+				: isFillingState(prevStateLower) && isPosteriorTooth
 					? ["occlusal"]
 					: [];
 	const incomingSurfaces = data.surfaces ? normalizeSurfaces(data.surfaces) : [];
 
-	const explicitIncomingLayers = Array.isArray(incomingClinicalData?.concurrentLayers)
-		? (incomingClinicalData.concurrentLayers as ToothConcurrentLayer[]).filter(
-				(l) => typeof l === "object" && l !== null && typeof l.state === "string",
+	const rawIncomingLayers = incomingClinicalData?.concurrentLayers;
+	const explicitIncomingLayers: ToothConcurrentLayer[] | null = Array.isArray(rawIncomingLayers)
+		? rawIncomingLayers.filter(
+				(l): l is ToothConcurrentLayer =>
+					typeof l === "object" &&
+					l !== null &&
+					"state" in l &&
+					typeof l.state === "string",
 			)
 		: null;
 	const isExplicitLayerStack =
@@ -293,7 +302,7 @@ export function resolveMergedToothState(params: {
 
 		effectiveClinicalData = {
 			...(prevClinical || {}),
-			...(data.clinicalData || {}),
+			...(incomingClinicalData || {}),
 			baseState: baseStateName,
 			concurrentLayers: nextLayers,
 			hasCrown:
@@ -387,24 +396,34 @@ export function resolveMergedToothState(params: {
 					combinedDefectSurfaces.some((s) => prevFillingSurfaces.includes(s)))
 			: newSecondaryCariesDetected || Boolean(prevClinical?.hasSecondaryCaries);
 
+		const toSurfaceKey = (raw: string): ToothSurfaceKey | undefined => {
+			const ch = raw.trim().toUpperCase()[0];
+			if (ch === "M" || ch === "O" || ch === "D" || ch === "V" || ch === "L" || ch === "C") {
+				return ch;
+			}
+			if (ch === "B") return "V";
+			if (ch === "P") return "L";
+			if (ch === "I") return "O";
+			return undefined;
+		};
 		const prevSurfaceMap: ToothSurfaceStateMap = {};
 		for (const s of prevFillingSurfaces) {
-			const key = s.trim().toUpperCase()[0] as ToothSurfaceKey | undefined;
+			const key = toSurfaceKey(s);
 			if (key) prevSurfaceMap[key] = "filling";
 		}
 		for (const s of prevDefectSurfaces) {
-			const key = s.trim().toUpperCase()[0] as ToothSurfaceKey | undefined;
+			const key = toSurfaceKey(s);
 			if (key) prevSurfaceMap[key] = "caries";
 		}
 		const incomingSurfaceMap: ToothSurfaceStateMap = {};
 		if (isFillingState(incomingLower)) {
 			for (const s of incomingSurfaces) {
-				const key = s.trim().toUpperCase()[0] as ToothSurfaceKey | undefined;
+				const key = toSurfaceKey(s);
 				if (key) incomingSurfaceMap[key] = "filling";
 			}
 		} else if (isCariesState(incomingLower)) {
 			for (const s of incomingSurfaces) {
-				const key = s.trim().toUpperCase()[0] as ToothSurfaceKey | undefined;
+				const key = toSurfaceKey(s);
 				if (key) {
 					incomingSurfaceMap[key] = intersection.includes(s)
 						? "secondary_caries"
@@ -440,7 +459,7 @@ export function resolveMergedToothState(params: {
 
 		effectiveClinicalData = {
 			...(prevClinical || {}),
-			...(data.clinicalData || {}),
+			...(incomingClinicalData || {}),
 			baseState: resolvedBaseState,
 			fillingSurfaces:
 				combinedFillingSurfaces.length > 0

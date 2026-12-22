@@ -19,6 +19,10 @@ const CLINICAL_TREATMENT_AUTH = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const CLINICAL_TREATMENT_STRICT_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+} as const;
+
 const clinicalTaskStatusUpdateSchema = z
 	.object({
 		status: z
@@ -50,11 +54,15 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/clinical/phase-completions",
 		permission: "clinical.write",
-		authOptions: CLINICAL_TREATMENT_AUTH,
+		authOptions: CLINICAL_TREATMENT_STRICT_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-			const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
 			if (!evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
 					error: "PermissionDenied",
@@ -126,8 +134,12 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? request.user?.role ?? null;
-				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
-				if (staffRole && !evalAccess.hasClinicalAccess) {
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
+				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
 						permission: "clinical.tasks.read",
@@ -166,7 +178,11 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		reply,
 	}: TenantMutationContext) => {
 		const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-		const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
+		const evalAccess = evaluateClinicalAccess(staffRole, {
+			clinicalRole: principal?.clinicalRole ?? null,
+			canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+			isMedicalWorker: principal?.isMedicalWorker,
+		});
 		if (!evalAccess.hasClinicalAccess) {
 			return reply.code(403).send({
 				error: "PermissionDenied",
@@ -226,7 +242,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		method: "PATCH",
 		path: "/api/clinical/tasks/:taskId",
 		permission: "clinical.write",
-		authOptions: CLINICAL_TREATMENT_AUTH,
+		authOptions: CLINICAL_TREATMENT_STRICT_AUTH,
 		idempotency: "optional_header",
 		handler: handleClinicalTaskStatusUpdate,
 	});
@@ -236,22 +252,24 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/crm/custom-task-types",
 		permission: "clinical.read",
-		authOptions: CLINICAL_TREATMENT_AUTH,
+		authOptions: CLINICAL_TREATMENT_STRICT_AUTH,
 		handler: async ({ principal, tx, organizationId: orgId, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? request.user?.role ?? null;
-				if (staffRole) {
-					const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
-					if (!evalAccess.hasClinicalAccess) {
-						reply.code(403);
-						return {
-							error: "PermissionDenied",
-							permission: "clinical.tasks.read",
-							role: staffRole,
-							message:
-								"Доступ к типам CRM-задач ограничен 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
-						};
-					}
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
+				if (!evalAccess.hasClinicalAccess) {
+					reply.code(403);
+					return {
+						error: "PermissionDenied",
+						permission: "clinical.tasks.read",
+						role: staffRole,
+						message:
+							"Доступ к типам CRM-задач ограничен 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
+					};
 				}
 
 				const { getCustomCrmTaskTypesFromDb } = await import(

@@ -32,6 +32,58 @@ export interface ExpenseMatchingResult {
 	totalDiscrepancyKopecks: number;
 }
 
+const DAY_MS = 86_400_000;
+const DATE_WINDOW_DAYS = 7;
+
+function parseDateOnlyToUtcMs(raw: string | null | undefined): number | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+	if (iso) {
+		const y = Number(iso[1]);
+		const m = Number(iso[2]);
+		const d = Number(iso[3]);
+		const dt = new Date(Date.UTC(y, m - 1, d));
+		return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+			? dt.getTime()
+			: null;
+	}
+	const ru = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(trimmed);
+	if (ru) {
+		const d = Number(ru[1]);
+		const m = Number(ru[2]);
+		const y = Number(ru[3]);
+		const dt = new Date(Date.UTC(y, m - 1, d));
+		return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+			? dt.getTime()
+			: null;
+	}
+	return null;
+}
+
+function normalizeCounterpartyName(raw: string | null | undefined): string {
+	if (!raw) return "";
+	return raw
+		.toLowerCase()
+		.replace(/[«»"'„“.,;:()\-_/\\]+/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+function isCounterpartyNameMatch(a: string | null | undefined, b: string | null | undefined): boolean {
+	const na = normalizeCounterpartyName(a);
+	const nb = normalizeCounterpartyName(b);
+	if (na.length < 3 || nb.length < 3) return false;
+	return na === nb || na.includes(nb) || nb.includes(na);
+}
+
+function isWithinDateWindow(a: string | null | undefined, b: string | null | undefined, days: number): boolean {
+	const msA = parseDateOnlyToUtcMs(a);
+	const msB = parseDateOnlyToUtcMs(b);
+	if (msA === null || msB === null) return false;
+	return Math.abs(msA - msB) <= days * DAY_MS;
+}
+
 export function matchClinicExpensesWithBankOrders(
 	bankOrders: BankStatementOrder[],
 	clinicExpenses: BankMatcherExpenseItem[],
@@ -52,7 +104,11 @@ export function matchClinicExpensesWithBankOrders(
 		if (!match) {
 			match = expenseOrders.find((bo) => {
 				if (usedOrderIds.has(bo.id)) return false;
-				return bo.amountKopecks === ce.amountKopecks;
+				if (bo.amountKopecks !== ce.amountKopecks) return false;
+				return (
+					isWithinDateWindow(bo.date, ce.date, DATE_WINDOW_DAYS) ||
+					isCounterpartyNameMatch(bo.recipientName, ce.supplierName)
+				);
 			});
 		}
 

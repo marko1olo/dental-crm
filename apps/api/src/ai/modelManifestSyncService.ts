@@ -32,8 +32,57 @@ import {
 const logger = createApiLogger("aiModelManifestSync");
 
 export const MODEL_MANIFEST_TTL_MS = 6 * 60 * 60_000;
+const MAX_MANIFEST_BYTES = 1_048_576; // 1 MiB strict cap
 const DEFAULT_REMOTE_MANIFEST_URL =
 	"https://relay.dentecrm.ru/ai-gateway/v1/manifest.v2.json";
+
+async function readResponseJsonWithByteLimit(
+	response: Response,
+	maxBytes: number,
+): Promise<unknown> {
+	const contentLength = response.headers.get("content-length");
+	if (contentLength) {
+		const declaredBytes = Number.parseInt(contentLength, 10);
+		if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+			throw new Error("MANIFEST_TOO_LARGE");
+		}
+	}
+	if (!response.body) {
+		const rawText = await response.text();
+		if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+			throw new Error("MANIFEST_TOO_LARGE");
+		}
+		return JSON.parse(rawText);
+	}
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let totalBytes = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (value) {
+				totalBytes += value.byteLength;
+				if (totalBytes > maxBytes) {
+					try {
+						await reader.cancel();
+					} catch (cancelErr: unknown) {
+						logger.warn(
+							{ err: safeLogError(cancelErr) },
+							"[modelManifestSync] Failed to cancel oversized response stream",
+						);
+					}
+					throw new Error("MANIFEST_TOO_LARGE");
+				}
+				chunks.push(value);
+			}
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const rawText = Buffer.concat(chunks).toString("utf8");
+	return JSON.parse(rawText);
+}
 
 export interface SyncModelManifestOptions {
 	readonly autoStart?: boolean | undefined;
@@ -360,6 +409,7 @@ async function executeManifestSync(
 	try {
 		const response = await fetchImpl(endpointUrl, {
 			method: "GET",
+			redirect: "error",
 			headers: {
 				Accept: "application/json",
 				"X-Dente-Manifest-Seq": String(previousSeq),
@@ -399,7 +449,43 @@ async function executeManifestSync(
 			};
 		}
 
-		const rawBody: unknown = await response.json();
+		let rawBody: unknown;
+		try {
+			rawBody = await readResponseJsonWithByteLimit(response, MAX_MANIFEST_BYTES);
+		} catch (bodyErr: unknown) {
+			const msg = bodyErr instanceof Error ? bodyErr.message : String(bodyErr);
+			const isTooLarge = msg.includes("MANIFEST_TOO_LARGE");
+			const errorCode = isTooLarge ? "manifest_too_large" : "manifest_schema_invalid";
+			const errorMessage = isTooLarge
+				? "Remote manifest payload exceeds 1 MiB limit"
+				: "Remote manifest payload failed JSON parsing";
+			syncState.warnings = [errorMessage];
+			const summary = buildModelAvailabilitySummary({
+				privacyMode: options.privacyMode,
+				onlineState: "degraded",
+				syncSource: syncState.syncSource,
+				lastSyncedAt: syncState.lastSyncedAt,
+				clockOffsetMs: syncState.clockOffsetMs,
+				signatureVerified: false,
+				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+				warnings: syncState.warnings,
+				sttLocalReadyModels: options.sttLocalReadyModels,
+			});
+			return {
+				synced: false,
+				source: syncState.syncSource,
+				trigger,
+				manifestSeq: getActiveModelManifestV2().manifestSeq,
+				previousSeq,
+				signatureVerified: false,
+				antiRollbackPassed: true,
+				clockOffsetMs: syncState.clockOffsetMs,
+				modelsUpdated: 0,
+				errorCode,
+				errorMessage,
+				summary,
+			};
+		}
 		const sanitizedBody = stripAnySecretsFromRawManifest(rawBody);
 		const parsedManifest = modelManifestV2Schema.safeParse(sanitizedBody);
 		if (!parsedManifest.success) {
@@ -447,14 +533,17 @@ async function executeManifestSync(
 			options.publicKeyPem?.trim() ||
 			process.env.DENTE_MODEL_MANIFEST_PUBLIC_KEY?.trim() ||
 			undefined;
+		const isEndpointOverride = Boolean(options.manifestEndpointUrl?.trim());
 		const mustRequireSignature = Boolean(
 			options.requireSignature ||
+				isEndpointOverride ||
 				publicKeyPem ||
 				process.env.DENTE_REQUIRE_SIGNED_MANIFEST === "true",
 		);
 		if (mustRequireSignature && !publicKeyPem) {
-			const errorMessage =
-				"Manifest signature required but DENTE_MODEL_MANIFEST_PUBLIC_KEY is not configured";
+			const errorMessage = isEndpointOverride
+				? "Custom manifestEndpointUrl override requires Ed25519 publicKeyPem signature verification"
+				: "Manifest signature required but DENTE_MODEL_MANIFEST_PUBLIC_KEY is not configured";
 			syncState.warnings = [errorMessage];
 			syncState.signatureVerified = false;
 			const summary = buildModelAvailabilitySummary({

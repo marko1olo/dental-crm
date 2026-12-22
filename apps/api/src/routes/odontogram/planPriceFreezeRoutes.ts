@@ -20,7 +20,6 @@ import { UUID_SHAPE } from "./types.js";
 
 const PRICE_FREEZE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 function readHttpError(err: unknown): { statusCode?: number; message?: string } {
@@ -50,7 +49,7 @@ const priceFreezeBodySchema = z
 				"market_floating",
 			])
 			.optional(),
-		customValidityDays: z.number().int().positive().optional(),
+		customValidityDays: z.number().int().positive().max(3650).optional(),
 		notes: z.string().trim().max(1000).optional(),
 	})
 	.strict();

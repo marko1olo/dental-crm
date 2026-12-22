@@ -4,6 +4,7 @@
  * and honest per-model availability reporting (zero API keys leaked).
  */
 
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -11,13 +12,18 @@ import {
 	onDeviceSttDownloadRequestSchema,
 } from "@dental/shared";
 import { defineStreamRoute } from "../core/routeFactories.js";
+import { patients } from "../db/schema.js";
 import {
 	getLiveModelAvailabilityReport,
 	getSanitizedActiveModelManifest,
 	notifyNetworkOnlineRecovered,
 	syncModelManifestNow,
 } from "../ai/modelManifestSyncService.js";
-import { runPhotoTriageVision } from "../ai/vision/photoTriageVisionService.js";
+import {
+	PhotoTriagePatientNotFoundError,
+	runPhotoTriageVision,
+	UnsupportedImageMimeError,
+} from "../ai/vision/photoTriageVisionService.js";
 import {
 	downloadOnDeviceSttModel,
 	getOnDeviceSttStatus,
@@ -156,24 +162,64 @@ export async function registerAiModelsSyncRoutes(
 			})
 			.strict(),
 		handler: async (ctx) => {
+			if (ctx.body.patientId) {
+				const requestedPatientId = ctx.body.patientId;
+				const [patientRow] = await ctx.runReadTx((tx) =>
+					tx
+						.select({ id: patients.id })
+						.from(patients)
+						.where(
+							and(
+								eq(patients.id, requestedPatientId),
+								eq(patients.organizationId, ctx.organizationId),
+							),
+						)
+						.limit(1),
+				);
+				if (!patientRow) {
+					return ctx.reply.code(404).send({
+						ok: false,
+						error: "PatientNotFound",
+						message: "Пациент не найден в вашей клинике.",
+					});
+				}
+			}
 			const cleanBase64 = ctx.body.imageBase64.replace(
 				/^data:[^;]+;base64,/i,
 				"",
 			);
 			const imageBuffer = Buffer.from(cleanBase64, "base64");
-			const triage = await runPhotoTriageVision({
-				organizationId: ctx.organizationId,
-				attachmentId: ctx.body.attachmentId,
-				patientId: ctx.body.patientId ?? null,
-				token: ctx.body.token ?? null,
-				currentSlotId: ctx.body.currentSlotId,
-				mimeType: ctx.body.mimeType,
-				imageBuffer,
-			});
-			return {
-				ok: true,
-				triage,
-			};
+			try {
+				const triage = await runPhotoTriageVision({
+					organizationId: ctx.organizationId,
+					attachmentId: ctx.body.attachmentId,
+					patientId: ctx.body.patientId ?? null,
+					token: ctx.body.token ?? null,
+					currentSlotId: ctx.body.currentSlotId,
+					mimeType: ctx.body.mimeType,
+					imageBuffer,
+				});
+				return {
+					ok: true,
+					triage,
+				};
+			} catch (err: unknown) {
+				if (err instanceof UnsupportedImageMimeError) {
+					return ctx.reply.code(400).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				if (err instanceof PhotoTriagePatientNotFoundError) {
+					return ctx.reply.code(404).send({
+						ok: false,
+						error: err.code,
+						message: err.message,
+					});
+				}
+				throw err;
+			}
 		},
 	});
 }

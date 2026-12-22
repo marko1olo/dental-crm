@@ -188,52 +188,60 @@ export function distributeDiscountProportionally(
 		return items.map(() => toExactKopecks(0));
 	}
 
-	const itemGrossAmounts = items.map((i) =>
-		Math.max(0, Math.round((i.priceKopecks || 0) * (i.quantity || 1))),
-	);
-	const totalGross = itemGrossAmounts.reduce((sum, amt) => sum + amt, 0);
+	const itemGrossBig = items.map((i) => {
+		const rawQty = i.quantity || 1;
+		const price = Math.max(0, Math.round(i.priceKopecks || 0));
+		if (Number.isInteger(rawQty) && rawQty >= 0) {
+			return BigInt(price) * BigInt(rawQty);
+		}
+		return BigInt(Math.max(0, Math.round(price * rawQty)));
+	});
+	const totalGross = itemGrossBig.reduce((sum, amt) => sum + amt, 0n);
 
-	const safeDiscountKopecks = Math.max(0, Math.round(totalDiscountKopecks));
+	const safeDiscountBig = BigInt(Math.max(0, Math.round(totalDiscountKopecks)));
 
-	if (totalGross <= 0 || safeDiscountKopecks >= totalGross) {
+	if (totalGross <= 0n || safeDiscountBig >= totalGross) {
 		// 100% discount or zero gross
-		return itemGrossAmounts.map((amt) => toExactKopecks(amt));
+		return itemGrossBig.map((amt) => toExactKopecks(Number(amt)));
 	}
 
-	// Step 1: calculate exact fractional discount shares
-	const shares = itemGrossAmounts.map((amt) => (amt * safeDiscountKopecks) / totalGross);
-	const floorDiscounts = shares.map((s) => Math.floor(s));
-	const allocatedSoFar = floorDiscounts.reduce((sum, d) => sum + d, 0);
-	let remainderKopecks = safeDiscountKopecks - allocatedSoFar;
+	// Step 1: exact integer quotient and remainder (Hamilton / Hare-Niemeyer, zero float drift)
+	const floorDiscounts: bigint[] = [];
+	const indexedRemainders: { index: number; remainder: bigint; gross: bigint }[] = [];
+	let allocatedSoFar = 0n;
+	for (let idx = 0; idx < itemGrossBig.length; idx++) {
+		const gross = itemGrossBig[idx] ?? 0n;
+		const numerator = gross * safeDiscountBig;
+		const floorVal = numerator / totalGross;
+		const remVal = numerator % totalGross;
+		floorDiscounts.push(floorVal);
+		allocatedSoFar += floorVal;
+		indexedRemainders.push({ index: idx, remainder: remVal, gross });
+	}
+	let remainderKopecks = safeDiscountBig - allocatedSoFar;
 
-	// Step 2: rank items by fractional remainder descending (tie-breaker: highest gross item)
-	const indexedRemainders = shares.map((s, idx) => ({
-		index: idx,
-		remainder: s - Math.floor(s),
-		gross: itemGrossAmounts[idx] ?? 0,
-	}));
-
+	// Step 2: rank items by exact integer remainder descending (tie-breaker: highest gross item, then index)
 	indexedRemainders.sort((a, b) => {
-		const diff = b.remainder - a.remainder;
-		if (Math.abs(diff) > 1e-9) return diff;
-		return b.gross - a.gross;
+		if (b.remainder !== a.remainder) return b.remainder > a.remainder ? 1 : -1;
+		if (b.gross !== a.gross) return b.gross > a.gross ? 1 : -1;
+		return a.index - b.index;
 	});
 
-	// Step 3: distribute remaining pennies to highest fractional parts
+	// Step 3: distribute remaining pennies to highest exact remainders
 	const finalDiscounts = [...floorDiscounts];
-	for (let i = 0; i < indexedRemainders.length && remainderKopecks > 0; i++) {
+	for (let i = 0; i < indexedRemainders.length && remainderKopecks > 0n; i++) {
 		const targetIndex = indexedRemainders[i]?.index;
 		if (targetIndex !== undefined) {
-			const currentDiscount = finalDiscounts[targetIndex] ?? 0;
-			const maxPossibleDiscount = itemGrossAmounts[targetIndex] ?? 0;
+			const currentDiscount = finalDiscounts[targetIndex] ?? 0n;
+			const maxPossibleDiscount = itemGrossBig[targetIndex] ?? 0n;
 			if (currentDiscount < maxPossibleDiscount) {
-				finalDiscounts[targetIndex] = currentDiscount + 1;
-				remainderKopecks--;
+				finalDiscounts[targetIndex] = currentDiscount + 1n;
+				remainderKopecks -= 1n;
 			}
 		}
 	}
 
-	return finalDiscounts.map((d) => toExactKopecks(d));
+	return finalDiscounts.map((d) => toExactKopecks(Number(d)));
 }
 
 export const calculateHamiltonProportionalSplit = distributeDiscountProportionally;
@@ -362,35 +370,47 @@ export function calculateProportionalMultiTenderRefund(
 		};
 	}
 
-	// Partial refund: Hamilton / Hare-Niemeyer Largest Remainder method
-	const originalBuckets = [origCash, origCard, origSbp, origAdvance];
-	const exactShares = originalBuckets.map((b) => (b * targetRefund) / totalOriginalPaid);
-	const floorShares = exactShares.map((s) => Math.floor(s));
-	const allocatedFloorSum = floorShares.reduce((sum, f) => sum + f, 0);
-	let remainderKopecks = targetRefund - allocatedFloorSum;
+	// Partial refund: exact BigInt Hamilton / Hare-Niemeyer Largest Remainder method (zero float drift)
+	const originalBuckets = [origCash, origCard, origSbp, origAdvance].map((b) => BigInt(b));
+	const totalPaidBig = BigInt(totalOriginalPaid);
+	const targetRefundBig = BigInt(targetRefund);
+	const floorShares: bigint[] = [];
+	const remainders: { index: number; remainder: bigint; bucket: bigint }[] = [];
+	let allocatedFloorSum = 0n;
+	for (let idx = 0; idx < originalBuckets.length; idx++) {
+		const bucket = originalBuckets[idx] ?? 0n;
+		const numerator = bucket * targetRefundBig;
+		const q = numerator / totalPaidBig;
+		const r = numerator % totalPaidBig;
+		floorShares.push(q);
+		allocatedFloorSum += q;
+		remainders.push({ index: idx, remainder: r, bucket });
+	}
+	let remainderKopecks = targetRefundBig - allocatedFloorSum;
 
-	const remainders = exactShares.map((s, idx) => ({
-		index: idx,
-		remainder: s - Math.floor(s),
-	}));
-	remainders.sort((a, b) => b.remainder - a.remainder);
+	remainders.sort((a, b) => {
+		if (b.remainder !== a.remainder) return b.remainder > a.remainder ? 1 : -1;
+		if (b.bucket !== a.bucket) return b.bucket > a.bucket ? 1 : -1;
+		return a.index - b.index;
+	});
 
 	const finalAllocations = [...floorShares];
-	for (let i = 0; i < remainders.length && remainderKopecks > 0; i++) {
+	for (let i = 0; i < remainders.length && remainderKopecks > 0n; i++) {
 		const idx = remainders[i]?.index;
 		if (idx !== undefined) {
-			const maxPossible = originalBuckets[idx] ?? 0;
-			if ((finalAllocations[idx] ?? 0) < maxPossible) {
-				finalAllocations[idx] = (finalAllocations[idx] ?? 0) + 1;
-				remainderKopecks--;
+			const maxPossible = originalBuckets[idx] ?? 0n;
+			const current = finalAllocations[idx] ?? 0n;
+			if (current < maxPossible) {
+				finalAllocations[idx] = current + 1n;
+				remainderKopecks -= 1n;
 			}
 		}
 	}
 
-	const refundCashKopecks = toExactKopecks(finalAllocations[0] ?? 0);
-	const refundCardKopecks = toExactKopecks(finalAllocations[1] ?? 0);
-	const refundSbpKopecks = toExactKopecks(finalAllocations[2] ?? 0);
-	const refundAdvanceOffsetKopecks = toExactKopecks(finalAllocations[3] ?? 0);
+	const refundCashKopecks = toExactKopecks(Number(finalAllocations[0] ?? 0n));
+	const refundCardKopecks = toExactKopecks(Number(finalAllocations[1] ?? 0n));
+	const refundSbpKopecks = toExactKopecks(Number(finalAllocations[2] ?? 0n));
+	const refundAdvanceOffsetKopecks = toExactKopecks(Number(finalAllocations[3] ?? 0n));
 	const refundElectronicKopecks = kopecksAdd(refundCardKopecks, refundSbpKopecks);
 	const totalRefundKopecks = toExactKopecks(
 		refundCashKopecks + refundElectronicKopecks + refundAdvanceOffsetKopecks,

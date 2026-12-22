@@ -15,7 +15,6 @@ import { UUID_SHAPE } from "./types.js";
 
 const ODONTOGRAM_HISTORY_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 function readRouteParam(rawParams: unknown, key: string): string {
@@ -195,11 +194,12 @@ export function registerHistoryRoutes(app: FastifyInstance) {
 
 			const patientId = readRouteParam(request.params, "patientId");
 			const toothParam = readRouteParam(request.params, "toothNumber");
-			const toothNumber = Number.parseInt(toothParam, 10);
-			if (!UUID_SHAPE.test(patientId) || Number.isNaN(toothNumber)) {
+			const parsedTooth = fdiToothNumberSchema.safeParse(Number.parseInt(toothParam, 10));
+			if (!UUID_SHAPE.test(patientId) || !/^\d{2}$/.test(toothParam.trim()) || !parsedTooth.success) {
 				reply.code(400);
 				return { error: "InvalidParameters" };
 			}
+			const toothNumber = parsedTooth.data;
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				reply.code(404);
@@ -339,11 +339,12 @@ export function registerHistoryRoutes(app: FastifyInstance) {
 
 			const patientId = readRouteParam(request.params, "patientId");
 			const toothId = readRouteParam(request.params, "toothId");
-			const toothNum = Number.parseInt(toothId, 10);
-			if (!UUID_SHAPE.test(patientId) || Number.isNaN(toothNum)) {
+			const parsedTooth = fdiToothNumberSchema.safeParse(Number.parseInt(toothId, 10));
+			if (!UUID_SHAPE.test(patientId) || !/^\d{2}$/.test(toothId.trim()) || !parsedTooth.success) {
 				reply.code(400);
 				return { error: "InvalidParameters" };
 			}
+			const toothNum = parsedTooth.data;
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				reply.code(404);

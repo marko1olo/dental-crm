@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
 	defineTenantMutation,
@@ -10,6 +10,7 @@ import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	toothStateHistory,
 	toothStates,
+	visits,
 } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -105,7 +106,7 @@ export const validApexReadings: ReadonlySet<string> = new Set([
 export const endoUpsertPayloadSchema = z
 	.object({
 		toothNumber: z.number().int().min(11).max(85).optional().nullable(),
-		canals: z.array(endoCanalMeasurementSchema).default([]),
+		canals: z.array(endoCanalMeasurementSchema).max(16).default([]),
 		irrigation: z.string().trim().max(1000).optional().nullable(),
 		rotarySystem: z.string().trim().max(1000).optional().nullable(),
 		radiologyControl: z.string().trim().max(1000).optional().nullable(),
@@ -114,11 +115,8 @@ export const endoUpsertPayloadSchema = z
 		stageStamp: z.enum(["COMPLETED", "TEMP_CAOH2", "DRAFT"]).optional().nullable().default("COMPLETED"),
 		state: clinicalToothStateSchema.optional(),
 		surfaces: z.array(z.string().trim().min(1).max(30)).max(8).optional(),
-		visitId: z
-			.string()
-			.optional()
-			.nullable()
-			.transform((v) => (v && UUID_SHAPE.test(v) ? v : null)),
+		visitId: z.string().uuid().optional().nullable(),
+		expectedUpdatedAt: z.string().datetime({ offset: true }).optional().nullable(),
 	})
 	.strict();
 
@@ -520,12 +518,32 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
+			if (parsed.data.visitId) {
+				const [visitRow] = await tx
+					.select({ id: visits.id })
+					.from(visits)
+					.where(
+						and(
+							eq(visits.id, parsed.data.visitId),
+							eq(visits.organizationId, organizationId),
+							eq(visits.patientId, patientId),
+						),
+					)
+					.limit(1);
+				if (!visitRow) {
+					return reply.code(404).send({
+						error: "VisitNotFound",
+						message: "Указанный приём не найден у данного пациента.",
+					});
+				}
+			}
 			const [existing] = await tx
 				.select({
 					state: toothStates.state,
 					surfaces: toothStates.surfaces,
 					notes: toothStates.notes,
 					canalMeasurements: toothStates.canalMeasurements,
+					updatedAt: toothStates.updatedAt,
 				})
 				.from(toothStates)
 				.where(
@@ -535,7 +553,21 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 						eq(toothStates.toothNumber, toothNumber),
 					),
 				)
+				.orderBy(asc(toothStates.toothNumber))
+				.for("update")
 				.limit(1);
+
+			if (
+				parsed.data.expectedUpdatedAt &&
+				existing?.updatedAt &&
+				new Date(parsed.data.expectedUpdatedAt).getTime() !== existing.updatedAt.getTime()
+			) {
+				return reply.code(409).send({
+					error: "Conflict",
+					message: "Состояние зуба уже обновлено другим врачом. Обновите карту.",
+					serverUpdatedAt: existing.updatedAt.toISOString(),
+				});
+			}
 
 			// Ликвидация подлога диагноза: если у пациента пульпит (K04.0), диагноз сохраняется!
 			// При наложении Ca(OH)2 не навязываем принудительно Periodontitis, если исходно был Pulpitis.

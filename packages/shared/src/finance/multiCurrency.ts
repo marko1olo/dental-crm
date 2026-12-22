@@ -4,7 +4,17 @@
  */
 
 import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { basisPointsFromPercent } from "../money.js";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
+
+const RATE_SCALE = 100_000_000n;
+const BPS_SCALE = 10_000n;
+
+function roundHalfUpBigIntDiv(numerator: bigint, denominator: bigint): bigint {
+	if (denominator <= 0n) return 0n;
+	if (numerator <= 0n) return 0n;
+	return (numerator + denominator / 2n) / denominator;
+}
 
 export type SupportedCurrency = "RUB" | "USD" | "EUR" | "KZT" | "BYN" | "CNY" | "AED" | "GEL" | "AMD" | "UZS";
 
@@ -79,15 +89,14 @@ export interface MedicalTourismQuoteInput {
 	readonly quoteNumberOverride?: string | undefined;
 }
 
-let quoteSequentialCounter = 1000;
+const DEFAULT_QUOTE_SEQUENCE = 1000;
 
-export function resetMedicalTourismQuoteSequence(start = 1000): void {
-	quoteSequentialCounter = start;
+export function resetMedicalTourismQuoteSequence(_start = DEFAULT_QUOTE_SEQUENCE): void {
+	// Stateless by design: callers must pass explicit quoteSequenceNumber / quoteNumberOverride.
 }
 
 export function getNextMedicalTourismQuoteSequence(): number {
-	quoteSequentialCounter += 1;
-	return quoteSequentialCounter;
+	return DEFAULT_QUOTE_SEQUENCE;
 }
 
 export interface MedicalTourismQuoteResult {
@@ -126,13 +135,21 @@ export function convertRubToForeignCurrency(input: CurrencyConversionInput): Cur
 		return { sourceRubKopecks: rubKop, sourceRubFormatted: f, targetCurrency: "RUB", targetSymbol: "₽", nominal: 1, officialCbrRateRub: 1, effectiveRateRub: 1, bankSpreadPercent: 0, targetAmountMinor: rubKop, targetAmountDecimal: kopecksToRub(rubKop), targetFormatted: f };
 	}
 	const spread = Math.max(0, input.bankSpreadPercent ?? 0);
-	const effRate = (input.customRateRub ?? meta.cbrRateRub) * (1 + spread / 100);
-	const targetMinor = Math.round((kopecksToRub(rubKop) / (effRate / meta.nominal)) * meta.minorUnitRatio);
+	const baseRate = input.customRateRub ?? meta.cbrRateRub;
+	const baseRateScaled = BigInt(Math.max(1, Math.round(baseRate * Number(RATE_SCALE))));
+	const spreadBps = BigInt(basisPointsFromPercent(spread));
+	const effRateScaled = roundHalfUpBigIntDiv(baseRateScaled * (BPS_SCALE + spreadBps), BPS_SCALE);
+	const effRate = Number(roundHalfUpBigIntDiv(effRateScaled * 10_000n, RATE_SCALE)) / 10_000;
+	const targetMinorBig = roundHalfUpBigIntDiv(
+		BigInt(rubKop) * BigInt(meta.nominal) * BigInt(meta.minorUnitRatio) * RATE_SCALE,
+		effRateScaled * 100n,
+	);
+	const targetMinor = Number(targetMinorBig);
 	const targetDec = targetMinor / meta.minorUnitRatio;
 	return {
 		sourceRubKopecks: rubKop, sourceRubFormatted: `${kopecksToNumericString(rubKop)} ₽`,
 		targetCurrency: meta.code, targetSymbol: meta.symbol, nominal: meta.nominal,
-		officialCbrRateRub: meta.cbrRateRub, effectiveRateRub: Math.round(effRate * 10000) / 10000,
+		officialCbrRateRub: meta.cbrRateRub, effectiveRateRub: effRate,
 		bankSpreadPercent: spread, targetAmountMinor: targetMinor, targetAmountDecimal: targetDec,
 		targetFormatted: formatCurrencyAmount(targetDec, meta.code, false),
 	};
@@ -142,8 +159,17 @@ export function convertForeignCurrencyToRub(params: { foreignAmountMinor: number
 	const meta = CBR_CURRENCIES[params.currency] ?? CBR_CURRENCIES.RUB;
 	const minor = Math.max(0, Math.round(params.foreignAmountMinor));
 	if (meta.code === "RUB") return { rubKopecks: minor, rubDecimal: kopecksToRub(minor), formattedRub: `${kopecksToNumericString(minor)} ₽` };
-	const effRate = (params.customRateRub ?? meta.cbrRateRub) * (1 - Math.max(0, params.bankSpreadPercent ?? 0) / 100);
-	const rubKop = rubToKopecks((minor / meta.minorUnitRatio) * (effRate / meta.nominal));
+	const spread = Math.max(0, params.bankSpreadPercent ?? 0);
+	const baseRate = params.customRateRub ?? meta.cbrRateRub;
+	const baseRateScaled = BigInt(Math.max(1, Math.round(baseRate * Number(RATE_SCALE))));
+	const spreadBps = BigInt(basisPointsFromPercent(spread));
+	const netFactor = BPS_SCALE > spreadBps ? BPS_SCALE - spreadBps : 0n;
+	const effRateScaled = roundHalfUpBigIntDiv(baseRateScaled * netFactor, BPS_SCALE);
+	const rubKopBig = roundHalfUpBigIntDiv(
+		BigInt(minor) * effRateScaled * 100n,
+		BigInt(meta.nominal) * BigInt(meta.minorUnitRatio) * RATE_SCALE,
+	);
+	const rubKop = Number(rubKopBig);
 	const rubDec = kopecksToRub(rubKop);
 	return { rubKopecks: rubKop, rubDecimal: rubDec, formattedRub: formatCurrencyAmount(rubDec, "RUB", false) };
 }

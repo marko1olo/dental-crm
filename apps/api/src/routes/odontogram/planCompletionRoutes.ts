@@ -1,6 +1,12 @@
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { multiplyKopecks, rublesToKopecks, toExactKopecks } from "@dental/shared";
+import {
+	fdiToothNumberSchema,
+	generateUuidV7,
+	multiplyKopecks,
+	rublesToKopecks,
+	toExactKopecks,
+} from "@dental/shared";
 import { z } from "zod";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
@@ -21,31 +27,32 @@ import {
 } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 import {
 	ensurePatientInOrganization,
-	ledgerRowId,
 	loadTreatmentPlansForPatient,
 	numeric,
 	splitStoredPriceId,
 } from "./planHelpers.js";
-import {
-	LEDGER_ID_PREFIX_LENGTH,
-	UUID_SHAPE,
-} from "./types.js";
+import { UUID_SHAPE } from "./types.js";
 
 const PLAN_COMPLETION_AUTH = {
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 } as const;
 
 function resolvePlanItemMoney(item: typeof treatmentPlanItemsNew.$inferSelect) {
 	const quantity = Math.max(1, Math.trunc(Number(item.quantity) || 1));
+	const legacyPriceRub = numeric(item.price);
 	const unitPriceKopecksExact =
 		item.priceKopecks > 0n
 			? toExactKopecks(Number(item.priceKopecks))
-			: rublesToKopecks(numeric(item.price));
+			: legacyPriceRub > 0
+				? rublesToKopecks(legacyPriceRub)
+				: toExactKopecks(0);
+	const legacyDiscountRub = numeric(item.discount);
 	const discountKopecksExact =
 		item.discountKopecks > 0n
 			? toExactKopecks(Number(item.discountKopecks))
-			: rublesToKopecks(numeric(item.discount));
+			: legacyDiscountRub > 0
+				? rublesToKopecks(legacyDiscountRub)
+				: toExactKopecks(0);
 	const lineTotalKopecksExact = toExactKopecks(
 		Math.max(0, multiplyKopecks(unitPriceKopecksExact, quantity) - discountKopecksExact),
 	);
@@ -102,17 +109,24 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 			}
 
 			const completeItemsSchema = z.object({
-				itemIds: z.array(z.string()).optional(),
-				phase: z.number().int().positive().optional(),
+				itemIds: z.array(z.string().min(1).max(120)).max(500).optional(),
+				phase: z.number().int().positive().max(20).optional(),
 				visitId: z.string().uuid().optional().nullable(),
 				renderedServices: z
 					.array(
 						z.object({
-							code: z.string().optional(),
-							name: z.string().optional(),
-							toothNumber: z.union([z.number(), z.string()]).optional().nullable(),
+							code: z.string().max(120).optional(),
+							name: z.string().max(500).optional(),
+							toothNumber: z
+								.union([
+									fdiToothNumberSchema,
+									z.string().regex(/^\d{2}$/).transform((v) => Number(v)).pipe(fdiToothNumberSchema),
+								])
+								.optional()
+								.nullable(),
 						}).strict(),
 					)
+					.max(500)
 					.optional(),
 			}).strict();
 
@@ -179,8 +193,7 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 				if (body.itemIds && body.itemIds.length > 0) {
 					const idSet = new Set(body.itemIds.map((id) => id.toLowerCase()));
 					planItems.forEach((item, idx) => {
-						const ledgerId = ledgerRowId(planId, idx).toLowerCase();
-						if (idSet.has(item.id.toLowerCase()) || idSet.has(ledgerId)) {
+						if (idSet.has(item.id.toLowerCase())) {
 							targetIndices.add(idx);
 						}
 					});
@@ -232,29 +245,22 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 							and(
 								eq(visits.id, body.visitId),
 								eq(visits.organizationId, organizationId),
+								eq(visits.patientId, patientId),
 							),
 						)
 						.limit(1);
-					if (visRow) {
-						validVisitId = visRow.id;
+					if (!visRow) {
+						return { visitNotFound: true as const };
 					}
+					validVisitId = visRow.id;
 				}
-
-				const ledgerIdByIdx = new Map<number, string>();
-				for (const idx of targetIndices) {
-					if (planItems[idx]) {
-						ledgerIdByIdx.set(idx, ledgerRowId(planId, idx));
-					}
-				}
-
-				const targetLedgerIds = Array.from(ledgerIdByIdx.values());
 
 				const targetItemIds = Array.from(targetIndices)
 					.map((idx) => planItems[idx]?.id)
 					.filter((id): id is string => Boolean(id));
 
 				const existingRows =
-					targetLedgerIds.length > 0 || targetItemIds.length > 0
+					targetItemIds.length > 0
 						? await tx
 								.select({
 									id: treatmentItems.id,
@@ -266,20 +272,13 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 								.where(
 									and(
 										eq(treatmentItems.organizationId, organizationId),
+										eq(treatmentItems.patientId, patientId),
 										ne(treatmentItems.status, "cancelled"),
-										or(
-											targetLedgerIds.length > 0
-												? inArray(treatmentItems.id, targetLedgerIds)
-												: sql`false`,
-											targetItemIds.length > 0
-												? inArray(treatmentItems.treatmentPlanItemId, targetItemIds)
-												: sql`false`,
-										),
+										inArray(treatmentItems.treatmentPlanItemId, targetItemIds),
 									),
 								)
 						: [];
 
-				const existingIdSet = new Set(existingRows.map((r) => r.id));
 				const existingPlanItemIdSet = new Set(
 					existingRows
 						.map((r) => r.treatmentPlanItemId)
@@ -292,9 +291,8 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 				for (const idx of targetIndices) {
 					const item = planItems[idx];
 					if (!item) continue;
-					const ledgerId = ledgerIdByIdx.get(idx) ?? ledgerRowId(planId, idx);
 					const matchingExistingRows = existingRows.filter(
-						(row) => row.id === ledgerId || row.treatmentPlanItemId === item.id,
+						(row) => row.treatmentPlanItemId === item.id,
 					);
 
 					if (matchingExistingRows.length > 0) {
@@ -311,7 +309,7 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 								discountKopecks: money.discountKopecks,
 							});
 						}
-					} else if (!existingIdSet.has(ledgerId) && !existingPlanItemIdSet.has(item.id)) {
+					} else if (!existingPlanItemIdSet.has(item.id)) {
 						const { priceId: parsedPriceId, name } = splitStoredPriceId(item.priceId);
 						const money = resolvePlanItemMoney(item);
 						const title = item.name?.trim() || name || "Услуга плана лечения";
@@ -319,7 +317,7 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 							? parsedPriceId
 							: (UUID_SHAPE.test(item.priceId) ? item.priceId : null);
 						itemsToInsert.push({
-							id: ledgerId,
+							id: generateUuidV7(),
 							organizationId,
 							patientId,
 							treatmentPlanId: planId,
@@ -366,17 +364,11 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 							eq(treatmentItems.patientId, patientId),
 							or(
 								eq(treatmentItems.treatmentPlanId, planId),
-								sql`lower(left(${treatmentItems.id}::text, ${sql.raw(String(LEDGER_ID_PREFIX_LENGTH))})) = ${planId.slice(0, LEDGER_ID_PREFIX_LENGTH).toLowerCase()}`,
 								sql`${treatmentItems.treatmentPlanItemId} IN (SELECT id FROM treatment_plan_items_new WHERE plan_id = ${planId} AND organization_id = ${organizationId})`,
 							),
 						),
 					);
 
-				const completedLedgerIds = new Set(
-					ledgerRows
-						.filter((r) => r.status === "completed")
-						.map((r) => r.id.toLowerCase()),
-				);
 				const completedPlanItemIdsSet = new Set(
 					ledgerRows
 						.filter(
@@ -386,9 +378,8 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 						.map((r) => r.treatmentPlanItemId.toLowerCase()),
 				);
 
-				const allCompleted = planItems.every((item, idx) =>
-					completedPlanItemIdsSet.has(item.id.toLowerCase()) ||
-					completedLedgerIds.has((ledgerIdByIdx.get(idx) ?? ledgerRowId(planId, idx)).toLowerCase()),
+				const allCompleted = planItems.every((item) =>
+					completedPlanItemIdsSet.has(item.id.toLowerCase()),
 				);
 
 				if (allCompleted) {
@@ -443,9 +434,6 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 						if (!planItem) return false;
 						return (
 							completedPlanItemIdsSet.has(planItem.id.toLowerCase()) ||
-							completedLedgerIds.has(
-								(ledgerIdByIdx.get(idx) ?? ledgerRowId(planId, idx)).toLowerCase(),
-							) ||
 							targetIndices.has(idx)
 						);
 					};
@@ -497,6 +485,13 @@ export function registerPlanCompletionRoutes(app: FastifyInstance) {
 
 			if ("patientNotFound" in result) {
 				return reply.code(404).send({ error: "PatientNotFound" });
+			}
+
+			if ("visitNotFound" in result) {
+				return reply.code(404).send({
+					error: "VisitNotFound",
+					message: "Указанный приём не найден у данного пациента.",
+				});
 			}
 
 			if ("notFound" in result) {

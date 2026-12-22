@@ -1,4 +1,5 @@
 import {
+	basisPointsFromPercent,
 	calculatePercentDiscountKopecks,
 	kopecksToRubles,
 	percentageOfKopecks,
@@ -117,7 +118,7 @@ export function calculateLabOrderFinancialsKopecks(params: {
 		: 0;
 
 	const doctorCommissionKopecks = grossMarginKopecks > 0
-		? percentageOfKopecks(toExactKopecks(grossMarginKopecks), Math.round(doctorPct * 100))
+		? percentageOfKopecks(toExactKopecks(grossMarginKopecks), basisPointsFromPercent(doctorPct))
 		: 0;
 
 	const clinicNetProfitKopecks = grossMarginKopecks - doctorCommissionKopecks;

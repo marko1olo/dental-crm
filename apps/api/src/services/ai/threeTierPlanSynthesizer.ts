@@ -606,6 +606,7 @@ export async function synthesizeThreeTierPlan(
 					and(
 						eq(imagingStudies.id, request.studyId),
 						eq(imagingStudies.organizationId, organizationId),
+						eq(imagingStudies.patientId, request.patientId),
 					),
 				)
 				.limit(1);
@@ -657,6 +658,7 @@ export async function synthesizeThreeTierPlan(
 						and(
 							eq(radiologyAiFindings.organizationId, organizationId),
 							eq(radiologyAiFindings.imagingStudyId, request.studyId),
+							eq(radiologyAiFindings.patientId, request.patientId),
 						),
 					)
 					.orderBy(desc(radiologyAiFindings.createdAt))

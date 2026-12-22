@@ -20,8 +20,7 @@ type QuickCarpuleDeductionResult = Awaited<ReturnType<typeof TreatmentConsumable
 type TreatmentItemRecord = typeof treatmentItems.$inferSelect;
 
 const ANESTHESIA_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export function registerLogsCreateRoute(app: FastifyInstance): void {
@@ -81,11 +80,19 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 			organizationId: orgId, patientId, visitId: data.visitId || null, doctorId: data.doctorId || null, technique: data.technique, drug: data.drug, drugBrandName: data.drugBrandName, concentrationPct: String(data.concentrationPct), vasoconstrictor: data.vasoconstrictor, carpuleVolumeMl: String(data.carpuleVolumeMl), carpulesAdministered: String(data.carpulesAdministered), totalDoseMg: String(safety.totalAnestheticMg), maxAllowedDoseMg: String(safety.maxRecommendedAnestheticMg), epinephrineMg: String(safety.totalEpinephrineMg), maxEpinephrineMg: String(safety.maxRecommendedEpinephrineMg), aspirationTestPositive: data.aspirationTestPositive, toothNumbers: data.toothNumbers, injectionSite: data.injectionSite || null, lotNumber: data.lotNumber || null, expirationDate: data.expirationDate || null, vitalsPre: data.vitalsPre || null, vitalsIntra: data.vitalsIntra || null, vitalsPost: data.vitalsPost || null, notes: data.notes || null, complications: data.complications || null,
 		}).returning();
 
+		if (!record) {
+			return reply.status(500).send({
+				error: "AnesthesiaLogCreateFailed",
+				message: "Не удалось сохранить протокол анестезии.",
+			});
+		}
+		const anesthesiaTag = `[anesthesiaLogId:${record.id}]`;
+
 		let inventoryDeduction: QuickCarpuleDeductionResult | null = null;
 		if (data.autoDeductInventory && data.carpulesAdministered > 0) {
 			try {
 				inventoryDeduction = await withSavepoint(tx, (spTx) =>
-					TreatmentConsumablesService.quickWriteoffCarpules(spTx, { organizationId: orgId, carpulesCount: data.carpulesAdministered, drugName: data.drugBrandName, userId: data.doctorId || null, visitId: data.visitId || null, notes: `Списание карпул (${data.drugBrandName}) через протокол анестезии` }),
+					TreatmentConsumablesService.quickWriteoffCarpules(spTx, { organizationId: orgId, carpulesCount: data.carpulesAdministered, drugName: data.drugBrandName, userId: data.doctorId || null, visitId: data.visitId || null, notes: `Списание карпул (${data.drugBrandName}) через протокол анестезии ${anesthesiaTag}` }),
 				);
 			} catch (invErr: unknown) { request.log.warn({ err: invErr }, "Auto-deduction warning"); }
 		}
@@ -134,6 +141,7 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 						discountKopecks: 0n,
 						status: "completed",
 						plannedDoctorUserId: data.doctorId || null,
+						notes: anesthesiaTag,
 					}).returning();
 					return tItem ?? null;
 				});
@@ -142,7 +150,7 @@ export function registerLogsCreateRoute(app: FastifyInstance): void {
 
 		const responsePayload: unknown = JSON.parse(
 			JSON.stringify(
-				{ success: true, id: record?.id || "anesthesia-logged", safety, log: record, inventoryDeduction, treatmentItem: treatmentItemResult },
+				{ success: true, id: record.id, safety, log: record, inventoryDeduction, treatmentItem: treatmentItemResult },
 				(_, v) => (typeof v === "bigint" ? v.toString() : v),
 			),
 		);

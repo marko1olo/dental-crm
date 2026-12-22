@@ -5,14 +5,13 @@
  * Wave 130 & Mandates 8b, 8e, 8bm, 8bo: PG18 RLS persistence, dedup, cash_operations matching.
  */
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, notExists, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
 	kopecksToRub,
 	matchClinicExpensesWithBankOrders,
 	parse1CBankStatement,
-	rublesToKopecks,
 	sha256Hex,
 	type BankMatcherExpenseItem,
 } from "@dental/shared";
@@ -39,13 +38,32 @@ const bankStatementParamsSchema = z
 
 const uploadBankStatementSchema = z
 	.object({
-		content: z.string().min(1, "Содержимое файла выписки не может быть пустым"),
+		content: z
+			.string()
+			.min(1, "Содержимое файла выписки не может быть пустым")
+			.max(10_000_000, "Размер файла выписки превышает допустимый лимит (10 МБ)"),
 		filename: z.string().max(255).optional(),
 		contentEncoding: z.enum(["utf-8", "base64-windows-1251"]).optional().default("utf-8"),
 		organizationId: z.string().uuid().optional(),
 		clinicId: z.string().uuid().optional().nullable(),
 	})
 	.strict();
+
+function parseStatementDateMs(raw: string | null | undefined): number | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	const ru = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(trimmed);
+	if (ru) {
+		const dt = new Date(Date.UTC(Number(ru[3]), Number(ru[2]) - 1, Number(ru[1])));
+		return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+	}
+	const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+	if (iso) {
+		const dt = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
+		return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+	}
+	return null;
+}
 
 function decodeStatementContent(content: string, encoding: "utf-8" | "base64-windows-1251"): string {
 	const cleaned = content.replace(/^\uFEFF/, "");
@@ -106,7 +124,6 @@ function serializeStatementTx(row: typeof bankStatementTransactions.$inferSelect
 
 const BANK_AUTH_OPTIONS = {
 	requireStaffToken: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) => {
@@ -173,6 +190,10 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 						message: msg,
 					});
 				}
+
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:bank_stmt:${sourceHash}`}, 0))`,
+				);
 
 				const [existingStatement] = await tx
 					.select()
@@ -246,114 +267,181 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 							matchedCount: 0,
 							unmatchedCount: registry.orders.length,
 						})
+						.onConflictDoNothing({
+							target: [bankStatements.organizationId, bankStatements.sourceHash],
+						})
 						.returning();
 
-					if (!insertedStatement) {
+					const effectiveStatement =
+						insertedStatement ??
+						(
+							await tx
+								.select()
+								.from(bankStatements)
+								.where(
+									and(
+										eq(bankStatements.organizationId, organizationId),
+										eq(bankStatements.sourceHash, sourceHash),
+									),
+								)
+								.limit(1)
+						)[0];
+
+					if (!effectiveStatement) {
 						throw new Error("Не удалось сохранить заголовок банковской выписки в базе данных");
 					}
 
-					const expenseCashOps = await tx
-						.select({
-							id: cashOperations.id,
-							amountKopecks: cashOperations.amountKopecks,
-							reasonText: cashOperations.reasonText,
-							createdAt: cashOperations.createdAt,
-						})
-						.from(cashOperations)
-						.where(
-							and(
-								eq(cashOperations.organizationId, organizationId),
-								inArray(cashOperations.operationType, ["expense", "supplier_payment", "withdrawal", "payout"]),
+					if (!insertedStatement) {
+						const existingTxs = await tx
+							.select()
+							.from(bankStatementTransactions)
+							.where(
+								and(
+									eq(bankStatementTransactions.organizationId, organizationId),
+									eq(bankStatementTransactions.statementId, effectiveStatement.id),
+								),
+							)
+							.limit(1000);
+						txResult = {
+							deduplicated: true,
+							statement: effectiveStatement,
+							transactions: existingTxs,
+							registry,
+							totalMatchedKopecks: existingTxs
+								.filter((t) => t.matchStatus === "matched")
+								.reduce((acc, t) => acc + Number(t.amountKopecks), 0),
+						};
+					} else {
+						const orderDateMs = registry.orders
+							.map((o) => parseStatementDateMs(o.date))
+							.filter((ms): ms is number => ms !== null);
+						const startMs = parseStatementDateMs(registry.dateFrom) ?? (orderDateMs.length > 0 ? Math.min(...orderDateMs) : null);
+						const endMs = parseStatementDateMs(registry.dateTo) ?? (orderDateMs.length > 0 ? Math.max(...orderDateMs) : null);
+						const windowMs = 7 * 86_400_000;
+
+						const expenseFilters = [
+							eq(cashOperations.organizationId, organizationId),
+							inArray(cashOperations.operationType, ["expense", "supplier_payment", "withdrawal", "payout"]),
+							notExists(
+								tx
+									.select({ one: sql`1` })
+									.from(bankStatementTransactions)
+									.where(
+										and(
+											eq(bankStatementTransactions.organizationId, organizationId),
+											eq(bankStatementTransactions.matchedCashOperationId, cashOperations.id),
+										),
+									),
 							),
-						);
+						];
+						if (startMs !== null) {
+							expenseFilters.push(gte(cashOperations.createdAt, new Date(startMs - windowMs)));
+						}
+						if (endMs !== null) {
+							expenseFilters.push(lte(cashOperations.createdAt, new Date(endMs + windowMs + 86_400_000)));
+						}
 
-					const clinicExpenses: BankMatcherExpenseItem[] = expenseCashOps.map((op) => {
-						const resolvedKop = Number(op.amountKopecks ?? 0);
-						return {
-							id: op.id,
-							amountKopecks: Math.abs(resolvedKop),
-							supplierName: op.reasonText,
-							date: formatDateIsoInTimeZone(op.createdAt, clinicTz),
-						};
-					});
-
-					const matchResult = matchClinicExpensesWithBankOrders(registry.orders, clinicExpenses);
-					const matchedCashOpByOrderId = new Map(
-						matchResult.matched.map((m) => [m.bankOrderId, m.clinicExpenseId]),
-					);
-
-					const valuesToInsert = registry.orders.map((order) => {
-						const direction = order.operationType === "receipt" ? "income" : "expense";
-						const matchedCashOpId = matchedCashOpByOrderId.get(order.id) ?? null;
-						const matchStatus = matchedCashOpId ? "matched" : "unmatched";
-						const txFingerprint = sha256Hex(
-							[
-								order.number,
-								order.date,
-								direction,
-								order.amountKopecks,
-								order.payerAccount,
-								order.recipientAccount,
-								order.paymentPurpose,
-							].join("|"),
-						);
-						return {
-							organizationId,
-							statementId: insertedStatement.id,
-							txFingerprint,
-							documentNumber: order.number,
-							documentDate: order.date,
-							direction,
-							amountKopecks: BigInt(order.amountKopecks),
-							payerName: order.payerName || "",
-							payerInn: order.payerInn ?? null,
-							receiverName: order.recipientName || "",
-							receiverInn: order.recipientInn ?? null,
-							paymentPurpose: order.paymentPurpose || "",
-							matchStatus,
-							matchedCashOperationId: matchedCashOpId,
-						};
-					});
-
-					const insertedTxs: Array<typeof bankStatementTransactions.$inferSelect> = [];
-					const BATCH_SIZE = 200;
-					for (let i = 0; i < valuesToInsert.length; i += BATCH_SIZE) {
-						const chunk = valuesToInsert.slice(i, i + BATCH_SIZE);
-						const insertedChunk = await tx
-							.insert(bankStatementTransactions)
-							.values(chunk)
-							.onConflictDoNothing({
-								target: [bankStatementTransactions.organizationId, bankStatementTransactions.txFingerprint],
+						const expenseCashOps = await tx
+							.select({
+								id: cashOperations.id,
+								amountKopecks: cashOperations.amountKopecks,
+								reasonText: cashOperations.reasonText,
+								createdAt: cashOperations.createdAt,
 							})
+							.from(cashOperations)
+							.where(and(...expenseFilters))
+							.orderBy(asc(cashOperations.id))
+							.for("update")
+							.limit(1000);
+
+						const clinicExpenses: BankMatcherExpenseItem[] = expenseCashOps.map((op) => {
+							const resolvedKop = Number(op.amountKopecks ?? 0);
+							return {
+								id: op.id,
+								amountKopecks: Math.abs(resolvedKop),
+								supplierName: op.reasonText,
+								date: formatDateIsoInTimeZone(op.createdAt, clinicTz),
+							};
+						});
+
+						const matchResult = matchClinicExpensesWithBankOrders(registry.orders, clinicExpenses);
+						const matchedCashOpByOrderId = new Map(
+							matchResult.matched.map((m) => [m.bankOrderId, m.clinicExpenseId]),
+						);
+
+						const valuesToInsert = registry.orders.map((order) => {
+							const direction = order.operationType === "receipt" ? "income" : "expense";
+							const matchedCashOpId = matchedCashOpByOrderId.get(order.id) ?? null;
+							const matchStatus = matchedCashOpId ? "matched" : "unmatched";
+							const txFingerprint = sha256Hex(
+								[
+									order.number,
+									order.date,
+									direction,
+									order.amountKopecks,
+									order.payerAccount,
+									order.recipientAccount,
+									order.paymentPurpose,
+								].join("|"),
+							);
+							return {
+								organizationId,
+								statementId: insertedStatement.id,
+								txFingerprint,
+								documentNumber: order.number,
+								documentDate: order.date,
+								direction,
+								amountKopecks: BigInt(order.amountKopecks),
+								payerName: order.payerName || "",
+								payerInn: order.payerInn ?? null,
+								receiverName: order.recipientName || "",
+								receiverInn: order.recipientInn ?? null,
+								paymentPurpose: order.paymentPurpose || "",
+								matchStatus,
+								matchedCashOperationId: matchedCashOpId,
+							};
+						});
+
+						const insertedTxs: Array<typeof bankStatementTransactions.$inferSelect> = [];
+						const BATCH_SIZE = 200;
+						for (let i = 0; i < valuesToInsert.length; i += BATCH_SIZE) {
+							const chunk = valuesToInsert.slice(i, i + BATCH_SIZE);
+							const insertedChunk = await tx
+								.insert(bankStatementTransactions)
+								.values(chunk)
+								.onConflictDoNothing({
+									target: [bankStatementTransactions.organizationId, bankStatementTransactions.txFingerprint],
+								})
+								.returning();
+							insertedTxs.push(...insertedChunk);
+						}
+
+						const insertedCount = insertedTxs.length;
+						const matchedCount = insertedTxs.filter((t) => t.matchStatus === "matched").length;
+						const unmatchedCount = Math.max(0, insertedCount - matchedCount);
+						const [updatedStatement] = await tx
+							.update(bankStatements)
+							.set({
+								transactionCount: insertedCount,
+								matchedCount,
+								unmatchedCount,
+							})
+							.where(
+								and(
+									eq(bankStatements.id, insertedStatement.id),
+									eq(bankStatements.organizationId, organizationId),
+								),
+							)
 							.returning();
-						insertedTxs.push(...insertedChunk);
+
+						txResult = {
+							deduplicated: false,
+							statement: updatedStatement ?? insertedStatement,
+							transactions: insertedTxs,
+							registry,
+							totalMatchedKopecks: matchResult.totalMatchedKopecks,
+						};
 					}
-
-					const insertedCount = insertedTxs.length;
-					const matchedCount = insertedTxs.filter((t) => t.matchStatus === "matched").length;
-					const unmatchedCount = Math.max(0, insertedCount - matchedCount);
-					const [updatedStatement] = await tx
-						.update(bankStatements)
-						.set({
-							transactionCount: insertedCount,
-							matchedCount,
-							unmatchedCount,
-						})
-						.where(
-							and(
-								eq(bankStatements.id, insertedStatement.id),
-								eq(bankStatements.organizationId, organizationId),
-							),
-						)
-						.returning();
-
-					txResult = {
-						deduplicated: false,
-						statement: updatedStatement ?? insertedStatement,
-						transactions: insertedTxs,
-						registry,
-						totalMatchedKopecks: matchResult.totalMatchedKopecks,
-					};
 				}
 
 				const openingKop = Number(txResult.statement.openingBalanceKopecks);
@@ -400,7 +488,8 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 					.select()
 					.from(bankStatements)
 					.where(eq(bankStatements.organizationId, principal.organizationId))
-					.orderBy(desc(bankStatements.createdAt));
+					.orderBy(desc(bankStatements.createdAt))
+					.limit(100);
 
 				return {
 					success: true,
@@ -445,7 +534,9 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 							eq(bankStatementTransactions.statementId, statementId),
 							eq(bankStatementTransactions.organizationId, principal.organizationId),
 						),
-					);
+					)
+					.orderBy(desc(bankStatementTransactions.createdAt))
+					.limit(1000);
 
 				return {
 					success: true,
@@ -457,9 +548,6 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 	};
 
 	registerUpload("/api/finance/bank-statements/upload");
-	registerUpload("/api/v1/finance/bank-statements/upload");
 	registerList("/api/finance/bank-statements");
-	registerList("/api/v1/finance/bank-statements");
 	registerGetById("/api/finance/bank-statements/:statementId");
-	registerGetById("/api/v1/finance/bank-statements/:statementId");
 };

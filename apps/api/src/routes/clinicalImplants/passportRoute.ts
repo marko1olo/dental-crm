@@ -80,7 +80,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/clinical/implants/:installationId/passport",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		authOptions: { allowClinicTokenWithoutStaff: true },
 		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole, {
@@ -177,7 +177,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 
 			const adminProf = asPlainRecord(patient?.administrativeProfile);
 			const rawCardNumber = typeof adminProf?.cardNumber === "string" ? adminProf.cardNumber.trim() : "";
-			const patientCardNumber = rawCardNumber || (patient?.id ? `ЭМК-${patient.id.slice(0, 8).toUpperCase()}` : "CARD-01");
+			const patientCardNumber = rawCardNumber || (patient?.id ? `ЭМК-${patient.id.slice(0, 8).toUpperCase()}` : null);
 
 			const passportData = {
 				passportId: canonicalPassportId,
@@ -203,7 +203,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 				guidedSleeveDiameterMm: installation.guidedSleeveDiameterMm ? Number(installation.guidedSleeveDiameterMm) : null,
 				guidedSleeveOffsetMm: installation.guidedSleeveOffsetMm ? Number(installation.guidedSleeveOffsetMm) : null,
 				surgicalGuideTemplateId: installation.surgicalGuideTemplateId ?? null,
-				clinicName: org?.name ?? "Стоматологическая клиника DENTE",
+				clinicName: org?.name?.trim() || "Клиника",
 				patientName: patient?.fullName ?? "Пациент",
 				patientCardNumber,
 				doctorName,

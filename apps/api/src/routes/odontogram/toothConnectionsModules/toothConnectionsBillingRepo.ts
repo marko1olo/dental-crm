@@ -167,22 +167,32 @@ export async function fetchToothInvoicesInTx(
 				? toothSpecificItems.reduce((acc, it) => acc + Number(it.totalPriceKopecks ?? 0), 0)
 				: invoiceTotalKopecks;
 
+		const netPaidKopecks = Math.max(0, paidKopecks - refundedKopecks);
 		let paymentStatus: ToothInvoicePaymentStatus = "debt";
 		let paymentStatusRu: ToothInvoicePaymentStatusRu = "Долг";
-		let debtKopecks = Math.max(0, invoiceTotalKopecks - paidKopecks);
+		let debtKopecks = Math.max(0, invoiceTotalKopecks - netPaidKopecks);
 
-		if (inv.status === "refunded" || (refundedKopecks > 0 && paidKopecks <= refundedKopecks)) {
+		if (
+			inv.status === "refunded" ||
+			(invoiceTotalKopecks > 0 && refundedKopecks >= invoiceTotalKopecks && netPaidKopecks === 0)
+		) {
 			paymentStatus = "refunded";
 			paymentStatusRu = "Возврат";
 			debtKopecks = 0;
-		} else if (inv.status === "paid" || (invoiceTotalKopecks > 0 && paidKopecks >= invoiceTotalKopecks)) {
+		} else if (
+			inv.status === "paid" ||
+			(invoiceTotalKopecks > 0 && netPaidKopecks >= invoiceTotalKopecks)
+		) {
 			paymentStatus = "paid";
 			paymentStatusRu = "Оплачен";
-			paidKopecks = Math.max(paidKopecks, invoiceTotalKopecks);
+			paidKopecks = Math.max(netPaidKopecks, invoiceTotalKopecks);
 			debtKopecks = 0;
-		} else if (paidKopecks > 0) {
+		} else if (netPaidKopecks > 0) {
 			paymentStatus = "partial";
 			paymentStatusRu = "Частично";
+			paidKopecks = netPaidKopecks;
+		} else {
+			paidKopecks = 0;
 		}
 
 		const invoiceNumber = `СЧ-${inv.id.slice(0, 8).toUpperCase()}`;

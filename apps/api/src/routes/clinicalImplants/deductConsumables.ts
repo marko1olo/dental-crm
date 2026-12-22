@@ -1,4 +1,4 @@
-import { and, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq, ilike, or } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	kopecksToRubles,
@@ -6,6 +6,7 @@ import {
 } from "@dental/shared";
 import { inventoryItems } from "../../db/schema.js";
 import type { DbExecutor } from "../../services/treatmentConsumables/types.js";
+import { escapeLikePattern } from "../../services/treatmentConsumables/unifiedItemResolver.js";
 import { fefoStockService } from "../../services/inventory/fefoStockService.js";
 import { CANONICAL_BIOMATERIAL_SEEDS } from "./implantBiomaterialSeeds.js";
 import { isDemoShowcaseMode } from "../../security/bypass.js";
@@ -61,21 +62,33 @@ async function deductSingleConsumable(
 			.select()
 			.from(inventoryItems)
 			.where(and(eq(inventoryItems.id, params.targetItemId), eq(inventoryItems.organizationId, orgId)))
+			.orderBy(asc(inventoryItems.id))
+			.for("update")
 			.limit(1);
+		if (!foundById) {
+			throw Object.assign(
+				new Error(
+					`MATERIAL_NOT_FOUND: позиция склада ${params.targetItemId} не найдена в текущей клинике.`,
+				),
+				{ statusCode: 404 },
+			);
+		}
 		item = foundById;
 	}
 
 	if (!item) {
 		const cleanName = params.materialName.trim();
 		const nameFilters = [
-			...(cleanName.length > 0 ? [ilike(inventoryItems.name, `%${cleanName}%`)] : []),
-			...params.fallbackKeywords.map((kw) => ilike(inventoryItems.name, `%${kw}%`)),
+			...(cleanName.length > 0 ? [ilike(inventoryItems.name, `%${escapeLikePattern(cleanName)}%`)] : []),
+			...params.fallbackKeywords.map((kw) => ilike(inventoryItems.name, `%${escapeLikePattern(kw)}%`)),
 		];
 		if (nameFilters.length > 0) {
 			const [foundByName] = await tx
 				.select()
 				.from(inventoryItems)
 				.where(and(eq(inventoryItems.organizationId, orgId), or(...nameFilters)))
+				.orderBy(asc(inventoryItems.id))
+				.for("update")
 				.limit(1);
 			item = foundByName;
 		}

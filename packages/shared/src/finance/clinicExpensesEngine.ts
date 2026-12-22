@@ -91,10 +91,19 @@ export const clinicExpenseRecordSchema = z.object({
 	recurrence: expenseRecurrenceSchema.default("monthly"),
 	isDirectChairCost: z.boolean().default(false), // true = direct chair cost (lease, compressor), false = general overhead
 	vendorName: z.string().max(255).optional().nullable(),
-	receiptUrl: z.string().url().optional().nullable(),
+	receiptUrl: z
+		.string()
+		.url()
+		.max(2048)
+		.refine(
+			(raw) => /^https?:\/\//i.test(raw.trim()),
+			"Ссылка на чек должна использовать протокол http:// или https://",
+		)
+		.optional()
+		.nullable(),
 	createdAt: z.string().optional(),
 	updatedAt: z.string().optional(),
-});
+}).strict();
 export type ClinicExpenseRecord = z.infer<typeof clinicExpenseRecordSchema>;
 
 /** Backward compatibility alias */

@@ -27,6 +27,7 @@ import {
 	patientAlignerHomeCheckins,
 } from "../db/schema.js";
 import { safeLogError } from "../observability/logger.js";
+import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 import { resolvePublicRouteIndex } from "../security/publicRouteIndex.js";
 import { executeIdempotentMutationTx } from "../security/unifiedAuthPerimeter.js";
 import {
@@ -101,6 +102,35 @@ function handleAestheticError(err: unknown, reply: FastifyReply) {
 	throw err;
 }
 
+function assertClinicalAccess(
+	principal: {
+		role?: string | null | undefined;
+		clinicalRole?: string | null | undefined;
+		canSignMedicalRecords?: boolean | undefined;
+		isMedicalWorker?: boolean | undefined;
+	} | null | undefined,
+	reply: FastifyReply,
+	permission: string,
+): boolean {
+	const staffRole = principal?.role ?? null;
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal?.clinicalRole ?? null,
+		canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal?.isMedicalWorker,
+	});
+	if (!evalAccess.hasClinicalAccess) {
+		void reply.code(403).send({
+			ok: false,
+			error: "PermissionDenied",
+			permission,
+			role: staffRole,
+			message: `Отказ в доступе к клиническим данным: ${evalAccess.reason}`,
+		});
+		return false;
+	}
+	return true;
+}
+
 export async function registerAestheticOrthoPerioRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
@@ -112,7 +142,8 @@ export async function registerAestheticOrthoPerioRoutes(
 			path: `${basePrefix}/patients/:patientId/designs`,
 			permission: "clinical.read",
 			paramsSchema: patientIdParamsSchema,
-			handler: async ({ organizationId, tx, params, reply }) => {
+			handler: async ({ organizationId, principal, tx, params, reply }) => {
+				if (!assertClinicalAccess(principal, reply, "clinical.aesthetic.read")) return;
 				try {
 					const data = await listPatientDsdDesigns(tx, organizationId, params.patientId);
 					return reply.send({ ok: true, data });
@@ -130,6 +161,7 @@ export async function registerAestheticOrthoPerioRoutes(
 			paramsSchema: patientIdParamsSchema,
 			bodySchema: createOrUpdateDsdDesignSchema.omit({ patientId: true }).strict(),
 			execute: async ({ organizationId, principal, tx, params, body, reply }) => {
+				if (!assertClinicalAccess(principal, reply, "clinical.aesthetic.write")) return;
 				try {
 					const saved = await upsertDsdDesign(
 						tx,
@@ -152,6 +184,7 @@ export async function registerAestheticOrthoPerioRoutes(
 			paramsSchema: patientIdParamsSchema,
 			bodySchema: exportDsdToLabAndPlanSchema,
 			execute: async ({ organizationId, principal, tx, params, body, reply }) => {
+				if (!assertClinicalAccess(principal, reply, "clinical.aesthetic.write")) return;
 				try {
 					const exported = await exportDsdDesignToLabAndPlan(
 						tx,
@@ -175,7 +208,8 @@ export async function registerAestheticOrthoPerioRoutes(
 		path: "/api/orthodontics/:patientId/ceph-analyses",
 		permission: "clinical.read",
 		paramsSchema: patientIdParamsSchema,
-		handler: async ({ organizationId, tx, params, reply }) => {
+		handler: async ({ organizationId, principal, tx, params, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.read")) return;
 			try {
 				const data = await listPatientCephAnalyses(tx, organizationId, params.patientId);
 				return reply.send({ ok: true, data });
@@ -193,6 +227,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: saveCephAnalysisSchema.omit({ patientId: true }).strict(),
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
 			try {
 				const result = await saveCephAnalysis(
 					tx,
@@ -212,6 +247,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		path: "/api/orthodontics/:patientId/ceph-critic",
 		permission: "clinical.write",
 		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
 			const paramParsed = patientIdParamsSchema.safeParse(request.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({
@@ -250,7 +286,8 @@ export async function registerAestheticOrthoPerioRoutes(
 		path: "/api/orthodontics/:patientId/activations",
 		permission: "clinical.read",
 		paramsSchema: patientIdParamsSchema,
-		handler: async ({ organizationId, tx, params, reply }) => {
+		handler: async ({ organizationId, principal, tx, params, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.read")) return;
 			try {
 				const data = await listOrthoActivations(tx, organizationId, params.patientId);
 				return reply.send({ ok: true, data });
@@ -268,6 +305,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: createOrthoActivationSchema,
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
 			try {
 				const out = await createOrthoActivation(
 					tx,
@@ -287,7 +325,8 @@ export async function registerAestheticOrthoPerioRoutes(
 		path: "/api/orthodontics/remote-inbox",
 		permission: "clinical.read",
 		querySchema: inboxQuerySchema,
-		handler: async ({ organizationId, tx, query, reply }) => {
+		handler: async ({ organizationId, principal, tx, query, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.read")) return;
 			try {
 				const items = await listOrthoRemoteInbox(tx, organizationId, query.status);
 				return reply.send({ ok: true, data: items });
@@ -302,6 +341,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		path: "/api/orthodontics/remote-inbox/:checkinId/verdict",
 		permission: "clinical.write",
 		handler: async ({ organizationId, principal, request, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
 			const paramParsed = checkinIdParamsSchema.safeParse(request.params);
 			if (!paramParsed.success) {
 				return reply.code(400).send({
@@ -337,7 +377,8 @@ export async function registerAestheticOrthoPerioRoutes(
 		path: "/api/orthodontics/:patientId/timelapse",
 		permission: "clinical.read",
 		paramsSchema: patientIdParamsSchema,
-		handler: async ({ organizationId, tx, params, reply }) => {
+		handler: async ({ organizationId, principal, tx, params, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.read")) return;
 			try {
 				const data = await listOrthoTimelapseExports(tx, organizationId, params.patientId);
 				return reply.send({ ok: true, data });
@@ -355,6 +396,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: createOrthoTimelapseSchema,
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
 			try {
 				const exported = await createOrthoTimelapseExport(
 					tx,
@@ -529,6 +571,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		permission: "clinical.read",
 		paramsSchema: patientIdParamsSchema,
 		handler: async ({ organizationId, principal, tx, params, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.gnathology.read")) return;
 			const [orgRow] = await tx
 				.select({ clinicMode: organizations.clinicMode })
 				.from(organizations)
@@ -568,6 +611,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: createGnathoAssessmentSchema.omit({ patientId: true }).strict(),
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
+			if (!assertClinicalAccess(principal, reply, "clinical.gnathology.write")) return;
 			const [orgRow] = await tx
 				.select({ clinicMode: organizations.clinicMode })
 				.from(organizations)

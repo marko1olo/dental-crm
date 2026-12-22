@@ -44,21 +44,25 @@ export async function linkBillingAndOdontogram(
 	protocol: string,
 ) {
 	let operationPriceKopecks: bigint | null = null;
+	let resolvedServiceCatalogItemId: string | null = null;
+	let isClientPriceOverride = false;
 
 	// Приоритет live-прайскуранта клиники в PostgreSQL (service_catalog_items) над клиентским дефолтом
-	if (input.catalogItemId) {
+	const explicitServiceCandidateId = input.serviceCatalogItemId ?? input.catalogItemId;
+	if (explicitServiceCandidateId) {
 		const [catalogItem] = await tx
 			.select()
 			.from(serviceCatalogItems)
 			.where(
 				and(
-					eq(serviceCatalogItems.id, input.catalogItemId),
+					eq(serviceCatalogItems.id, explicitServiceCandidateId),
 					eq(serviceCatalogItems.organizationId, orgId),
 				),
 			)
 			.limit(1);
 		if (catalogItem) {
 			operationPriceKopecks = resolveCatalogPriceKopecks(catalogItem);
+			resolvedServiceCatalogItemId = catalogItem.id;
 		}
 	}
 
@@ -75,12 +79,14 @@ export async function linkBillingAndOdontogram(
 			.limit(1);
 		if (implantService) {
 			operationPriceKopecks = resolveCatalogPriceKopecks(implantService);
+			resolvedServiceCatalogItemId = implantService.id;
 		}
 	}
 
 	if (operationPriceKopecks === null && input.operationPriceKopecks !== undefined && input.operationPriceKopecks !== null) {
 		try {
 			operationPriceKopecks = BigInt(input.operationPriceKopecks);
+			isClientPriceOverride = true;
 		} catch (err: unknown) {
 			implantBillingLog.warn(
 				{ err: safeLogError(err), operationPriceKopecks: input.operationPriceKopecks },
@@ -92,6 +98,19 @@ export async function linkBillingAndOdontogram(
 
 	if (operationPriceKopecks === null && input.operationPriceRub !== undefined && input.operationPriceRub !== null) {
 		operationPriceKopecks = BigInt(rublesToKopecks(Number(input.operationPriceRub)));
+		isClientPriceOverride = true;
+	}
+
+	if (isClientPriceOverride) {
+		implantBillingLog.info(
+			{
+				organizationId: orgId,
+				patientId: input.patientId,
+				toothNumberFdi: input.toothNumberFdi,
+				operationPriceKopecks: operationPriceKopecks?.toString() ?? "0",
+			},
+			"[implantBilling] Doctor client price override applied (no matching service_catalog_items row)",
+		);
 	}
 
 	if (operationPriceKopecks === null) {
@@ -203,7 +222,7 @@ export async function linkBillingAndOdontogram(
 		await tx.insert(invoiceItems).values({
 			organizationId: orgId,
 			invoiceId: linkedInvoiceId,
-			priceListItemId: input.catalogItemId ?? null,
+			priceListItemId: resolvedServiceCatalogItemId,
 			name: `Внутрикостная дентальная имплантация системы ${input.implantBrand} (Зуб FDI #${input.toothNumberFdi})`,
 			quantity: "1",
 			unitPriceKopecks: safeItemKopecks,
@@ -258,6 +277,7 @@ export async function linkBillingAndOdontogram(
 		netDoctorIncomeKopecks: netDoctorIncomeKopecks.toString(),
 		invoiceId: linkedInvoiceId,
 		marginPercent: marginTenthsPercent / 10,
+		isClientPriceOverride,
 	};
 
 	const [existingTooth] = await tx
@@ -270,6 +290,8 @@ export async function linkBillingAndOdontogram(
 				eq(toothStates.toothNumber, input.toothNumberFdi),
 			),
 		)
+		.orderBy(asc(toothStates.toothNumber))
+		.for("update")
 		.limit(1);
 
 	const existingSurfaces = Array.isArray(existingTooth?.surfaces)
@@ -282,32 +304,31 @@ export async function linkBillingAndOdontogram(
 		? `${existingTooth.notes}; ${newNote}`
 		: newNote;
 
-	if (existingTooth) {
-		await tx
-			.update(toothStates)
-			.set({
-				state: "Implant",
-				surfaces: mergedSurfaces,
-				notes: mergedNotes,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(toothStates.organizationId, orgId),
-					eq(toothStates.patientId, input.patientId),
-					eq(toothStates.toothNumber, input.toothNumberFdi),
-				),
-			);
-	} else {
-		await tx.insert(toothStates).values({
+	const now = new Date();
+	await tx
+		.insert(toothStates)
+		.values({
 			organizationId: orgId,
 			patientId: input.patientId,
 			toothNumber: input.toothNumberFdi,
 			state: "Implant",
 			surfaces: mergedSurfaces,
 			notes: mergedNotes,
+			updatedAt: now,
+		})
+		.onConflictDoUpdate({
+			target: [
+				toothStates.organizationId,
+				toothStates.patientId,
+				toothStates.toothNumber,
+			],
+			set: {
+				state: "Implant",
+				surfaces: mergedSurfaces,
+				notes: mergedNotes,
+				updatedAt: now,
+			},
 		});
-	}
 
 	await tx.insert(toothStateHistory).values({
 		organizationId: orgId,

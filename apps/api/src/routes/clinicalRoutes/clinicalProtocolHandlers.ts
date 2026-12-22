@@ -10,6 +10,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import {
+	ClinicalRuleNotFoundError,
 	createClinicalRuleInDb,
 	deleteClinicalRuleInDb,
 	evaluateClinicalRulesInDb,
@@ -30,6 +31,10 @@ const CLINICAL_PROTOCOL_AUTH = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const CLINICAL_TEMPLATES_AUTH = {
+	allowClinicTokenWithoutStaff: false,
+} as const;
+
 /**
  * Clinical protocols, statutory evaluation rules, EMR templates, and security enforcements.
  */
@@ -39,8 +44,23 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		path: "/api/clinical/rules/evaluate",
 		permission: "clinical.read",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		handler: async ({ organizationId: orgId, tx, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
+				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
+				if (!evalAccess.hasClinicalAccess) {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.rules.read",
+						role: staffRole,
+						message:
+							"Проверка клинических правил ограничена 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
+					});
+				}
 				const input = parseClinicalPayload(
 					clinicalRuleEvaluationInputSchema,
 					request.body,
@@ -86,8 +106,24 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		path: "/api/clinical/rules",
 		permission: "clinical.read",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+		handler: async ({ principal, tx, organizationId: orgId, request, reply }) => {
 			try {
+				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
+				if (!evalAccess.hasClinicalAccess) {
+					reply.code(403);
+					return {
+						error: "PermissionDenied",
+						permission: "clinical.rules.read",
+						role: staffRole,
+						message:
+							"Доступ к клиническим правилам ограничен 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
+					};
+				}
 				return await getClinicalRules(orgId, tx);
 			} catch (error: unknown) {
 				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
@@ -109,7 +145,11 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -150,7 +190,11 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -190,6 +234,12 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 				const updated = await updateClinicalRuleInDb(orgId, input, tx);
 				return reply.send(clinicalRuleSchema.parse(updated));
 			} catch (error: unknown) {
+				if (error instanceof ClinicalRuleNotFoundError) {
+					return reply.code(404).send({
+						error: "ClinicalRuleNotFound",
+						message: "Правило не найдено.",
+					});
+				}
 				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({
 					error: "InternalServerError",
@@ -223,7 +273,11 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 				}
 
 				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
 				if (!evalAccess.hasClinicalAccess) {
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -263,8 +317,23 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/emr/templates",
 		permission: "clinical.read",
-		authOptions: CLINICAL_PROTOCOL_AUTH,
-		handler: async ({ request, reply }) => {
+		authOptions: CLINICAL_TEMPLATES_AUTH,
+		handler: async ({ principal, request, reply }) => {
+			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.templates.read",
+					role: staffRole,
+					message:
+						"Доступ к шаблонам медкарты ограничен 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
+				});
+			}
 			const parsed = emrTemplatesQuerySchema.safeParse(request.query ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({

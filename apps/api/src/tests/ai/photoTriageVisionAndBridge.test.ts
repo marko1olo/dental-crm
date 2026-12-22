@@ -35,6 +35,11 @@ describe("Background photo_triage_vision Pipeline & Confidence Gates", () => {
 			`INSERT INTO organizations (id, name, inn) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
 			[ORG_ID, "Photo Triage Test Clinic", "7701999222"],
 		);
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			await tx.execute(
+				`INSERT INTO patients (id, organization_id, full_name) VALUES ('${PATIENT_ID}', '${ORG_ID}', 'Пациент Фототриажа') ON CONFLICT (id) DO NOTHING`,
+			);
+		});
 	});
 
 	after(async () => {

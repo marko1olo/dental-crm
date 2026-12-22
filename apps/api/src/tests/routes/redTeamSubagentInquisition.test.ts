@@ -485,11 +485,11 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 			});
 
-			console.log(`[PENTEST 1.8] cross-tenant logs read status: ${res.statusCode} | logs count: ${JSON.parse(res.body).logs?.length}`);
-			assert.equal(res.statusCode, 200);
+			console.log(`[PENTEST 1.8] cross-tenant logs read status: ${res.statusCode} | body: ${res.body}`);
+			assert.equal(res.statusCode, 404, "Запрос логов анестезии чужого пациента обязан возвращать 404 без утечки данных");
 			const body = JSON.parse(res.body);
-			// ВАЖНО: В массиве logs должно быть строго 0 записей чужой клиники!
-			assert.equal(body.logs.length, 0, "Логи анестезии Клиники Б ни в коем случае не должны утечь в Клинику А!");
+			assert.equal(body.error, "PatientNotFound");
+			assert.equal(res.body.includes("СЕКРЕТНЫЙ ПРОТОКОЛ"), false);
 		});
 	});
 

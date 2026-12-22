@@ -18,6 +18,7 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 const NAMESPACE = "bankStatementsUpload";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const ADMIN_USER_ID = fixtureUuid(NAMESPACE, 2);
+const MARKETER_USER_ID = fixtureUuid(NAMESPACE, 9);
 
 describe("DEF-FIN-04 / DEF-EXP-01: Bank Statement Upload, PG18 Persistence & Dedup API", () => {
 	let adminToken = "";
@@ -33,12 +34,20 @@ describe("DEF-FIN-04 / DEF-EXP-01: Bank Statement Upload, PG18 Persistence & Ded
 				inn: "7707083893",
 				kpp: "770701001",
 			});
-			await db.insert(users).values({
-				id: ADMIN_USER_ID,
-				organizationId: ORG_ID,
-				fullName: "Главный бухгалтер ДЕНТЕ",
-				role: "admin",
-			});
+			await db.insert(users).values([
+				{
+					id: ADMIN_USER_ID,
+					organizationId: ORG_ID,
+					fullName: "Главный бухгалтер ДЕНТЕ",
+					role: "admin",
+				},
+				{
+					id: MARKETER_USER_ID,
+					organizationId: ORG_ID,
+					fullName: "Маркетолог ДЕНТЕ",
+					role: "marketer",
+				},
+			]);
 		});
 
 		adminToken = signToken(
@@ -201,7 +210,7 @@ describe("DEF-FIN-04 / DEF-EXP-01: Bank Statement Upload, PG18 Persistence & Ded
 	it("blocks non-financial staff roles (152-FZ) with 403 Forbidden", async () => {
 		const app = await buildServer();
 		const marketerToken = signToken(
-			{ organizationId: ORG_ID, userId: fixtureUuid(NAMESPACE, 9), role: "marketer" },
+			{ organizationId: ORG_ID, userId: MARKETER_USER_ID, role: "marketer" },
 			authTokenSecret(),
 		);
 		const res = await app.inject({

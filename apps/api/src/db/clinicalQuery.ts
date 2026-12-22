@@ -20,6 +20,13 @@ import * as schema from "./schema.js";
 
 const logger = createApiLogger("clinicalQuery");
 
+export class ClinicalRuleNotFoundError extends Error {
+	constructor(message = "Правило не найдено") {
+		super(message);
+		this.name = "ClinicalRuleNotFoundError";
+	}
+}
+
 function useInMemory() {
 	return process.env.DENTAL_STATE_PERSISTENCE === "off";
 }
@@ -283,7 +290,7 @@ export async function updateClinicalRuleInDb(
 	return withClinicalTenantExecutor(organizationId, "write", tx, async (executor) => {
 		const existing = await getClinicalRuleById(organizationId, input.id, executor);
 		if (!existing) {
-			throw new Error("Правило не найдено");
+			throw new ClinicalRuleNotFoundError("Правило не найдено");
 		}
 
 		const [record] = await executor

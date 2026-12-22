@@ -71,7 +71,10 @@ export async function fetchToothPlansAndProceduresInTx(
 				),
 			),
 		)
-		.leftJoin(users, eq(users.id, treatmentPlanItemsNew.doctorId))
+		.leftJoin(
+			users,
+			and(eq(users.id, treatmentPlanItemsNew.doctorId), eq(users.organizationId, orgId)),
+		)
 		.where(
 			and(
 				eq(treatmentPlans.patientId, patientId),
@@ -136,8 +139,14 @@ export async function fetchToothPlansAndProceduresInTx(
 			doctorName: users.fullName,
 		})
 		.from(treatmentItems)
-		.leftJoin(visits, eq(visits.id, treatmentItems.visitId))
-		.leftJoin(users, eq(users.id, treatmentItems.plannedDoctorUserId))
+		.leftJoin(
+			visits,
+			and(eq(visits.id, treatmentItems.visitId), eq(visits.organizationId, orgId)),
+		)
+		.leftJoin(
+			users,
+			and(eq(users.id, treatmentItems.plannedDoctorUserId), eq(users.organizationId, orgId)),
+		)
 		.where(
 			and(
 				eq(treatmentItems.organizationId, orgId),
@@ -145,6 +154,7 @@ export async function fetchToothPlansAndProceduresInTx(
 				buildSqlToothMatch(treatmentItems.toothCode, toothNum),
 			),
 		)
+		.orderBy(desc(visits.createdAt), desc(treatmentItems.id))
 		.limit(sqlScanLimit);
 
 	for (const proc of procedures) {

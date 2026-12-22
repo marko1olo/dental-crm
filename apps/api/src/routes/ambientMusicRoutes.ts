@@ -79,7 +79,6 @@ export async function registerAmbientMusicRoutes(
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId, request }) => {
 			const library = await listAmbientLibraryForOrg(packsRoot, organizationId, request.log);
@@ -99,7 +98,6 @@ export async function registerAmbientMusicRoutes(
 		},
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: STREAM_PARAMS_SCHEMA,
 		querySchema: STREAM_QUERY_SCHEMA,

@@ -11,7 +11,6 @@ import {
 	users,
 } from "../../db/schema.js";
 import {
-	LEDGER_ID_PREFIX_LENGTH,
 	UUID_SHAPE,
 	type TreatmentPlanItemRow,
 	type TreatmentPlanRow,

@@ -12,7 +12,7 @@ import {
 	visitNoteDraftRequestSchema,
 	visitNoteDraftSchema,
 } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { agentRouterClient } from "../../ai/agentRouterClient.js";
@@ -32,20 +32,23 @@ import { runVisitFlow } from "../../ai/visitFlowOrchestrator.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
-import { clinics, imagingAnnotations } from "../../db/schema.js";
+import { clinics, imagingAnnotations, imagingStudies, patients } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 const parseDictationSchema = z
 	.object({
-		text: z.string(),
+		text: z.string().min(1).max(20_000),
 		type: z.enum(["schedule", "patient", "visit"]),
 		volumeContext: z
 			.object({
-				studyId: z.string(),
-				seriesId: z.string().optional(),
-				organizationId: z.string(),
-				patientId: z.string(),
-				coordinates: z.record(z.number()).optional(),
+				studyId: z.string().uuid(),
+				seriesId: z.string().max(120).optional(),
+				organizationId: z.string().uuid(),
+				patientId: z.string().uuid(),
+				coordinates: z
+					.record(z.string().max(64), z.number().finite().min(-10_000).max(10_000))
+					.refine((rec) => Object.keys(rec).length <= 32, "Слишком много координат")
+					.optional(),
 			})
 			.strict()
 			.optional(),
@@ -54,10 +57,10 @@ const parseDictationSchema = z
 
 const postVisitPersonalizeSchema = z
 	.object({
-		careTopic: z.string(),
-		procedureName: z.string(),
-		toothOrArea: z.string(),
-		doctorFullName: z.string(),
+		careTopic: z.string().max(500),
+		procedureName: z.string().max(500),
+		toothOrArea: z.string().max(200),
+		doctorFullName: z.string().max(200),
 	})
 	.strict();
 
@@ -150,7 +153,6 @@ export async function registerClinicalAiRoutes(
 		method: "POST",
 		path: "/api/ai/parse-dictation",
 		permission: "clinical.write",
-		authOptions: { allowAdminSecretBypass: true },
 		bodySchema: parseDictationSchema,
 		validationErrorCode: "ParseDictationValidationError",
 		validationErrorMessage: "Неверный формат для AI-разбора.",
@@ -161,12 +163,34 @@ export async function registerClinicalAiRoutes(
 			const orgId = organizationId;
 			try {
 				const { text, type, volumeContext } = body;
+				let dictationKnownPiiNames: string[] | undefined;
+				if (volumeContext) {
+					if (volumeContext.organizationId !== orgId) {
+						return reply.code(403).send({
+							error: "TenantMismatch",
+							message: "Контекст снимка не принадлежит текущей клинике.",
+						});
+					}
+					const scopedPatient = await runReadTx((tx) =>
+						getPatientByIdFromDb(orgId, volumeContext.patientId, tx),
+					);
+					if (!scopedPatient) {
+						return reply.code(404).send({
+							error: "PatientNotFound",
+							message: "Пациент для аннотации снимка не найден в клинике.",
+						});
+					}
+					if (scopedPatient.fullName) {
+						dictationKnownPiiNames = [scopedPatient.fullName];
+					}
+				}
 
 				const result = await runWithAiPrivacyContext(
 					{
 						organizationId: orgId,
 						...(principal?.userId ? { userId: principal.userId } : {}),
 						feature: "dictation_parse",
+						...(dictationKnownPiiNames ? { knownPiiNames: dictationKnownPiiNames } : {}),
 					},
 					async (): Promise<DictationParseResult | SmartAction> => {
 						const localResult = parseDictationLocally(text, type);
@@ -204,28 +228,74 @@ export async function registerClinicalAiRoutes(
 					toothUpdates.length > 0 &&
 					orgId === volumeContext.organizationId
 				) {
-					const valuesToInsert = toothUpdates.map((update) => ({
-						organizationId: orgId,
-						patientId: volumeContext.patientId,
-						studyId: volumeContext.studyId,
-						annotationType: "tooth" as const,
-						toothCode: update.code,
-						coordinates: volumeContext.coordinates || null,
-						notes: emkComplaint || update.state,
-					}));
-					await runWriteTx((tx) =>
-						tx.insert(imagingAnnotations).values(valuesToInsert),
-					);
+					const scopeCheck = await runWriteTx(async (tx) => {
+						const [patientRow] = await tx
+							.select({ id: patients.id })
+							.from(patients)
+							.where(
+								and(
+									eq(patients.id, volumeContext.patientId),
+									eq(patients.organizationId, orgId),
+								),
+							)
+							.limit(1);
+						if (!patientRow) {
+							return "patient_not_found" as const;
+						}
+						const [studyRow] = await tx
+							.select({ id: imagingStudies.id, patientId: imagingStudies.patientId })
+							.from(imagingStudies)
+							.where(
+								and(
+									eq(imagingStudies.id, volumeContext.studyId),
+									eq(imagingStudies.organizationId, orgId),
+								),
+							)
+							.limit(1);
+						if (!studyRow) {
+							return "study_not_found" as const;
+						}
+						if (studyRow.patientId !== volumeContext.patientId) {
+							return "study_patient_mismatch" as const;
+						}
+						const valuesToInsert = toothUpdates.map((update) => ({
+							organizationId: orgId,
+							patientId: volumeContext.patientId,
+							studyId: volumeContext.studyId,
+							annotationType: "tooth" as const,
+							toothCode: update.code,
+							coordinates: volumeContext.coordinates || null,
+							notes: emkComplaint || update.state,
+						}));
+						await tx.insert(imagingAnnotations).values(valuesToInsert);
+						return "ok" as const;
+					});
+					if (scopeCheck === "patient_not_found") {
+						return reply.code(404).send({
+							error: "PatientNotFound",
+							message: "Пациент для аннотации снимка не найден.",
+						});
+					}
+					if (scopeCheck === "study_not_found") {
+						return reply.code(404).send({
+							error: "StudyNotFound",
+							message: "Снимок для аннотации не найден.",
+						});
+					}
+					if (scopeCheck === "study_patient_mismatch") {
+						return reply.code(409).send({
+							error: "StudyPatientMismatch",
+							message: "Снимок принадлежит другому пациенту.",
+						});
+					}
 				}
 
 				return reply.send(result);
 			} catch (err: unknown) {
 				request.log.error({ err: safeLogError(err) }, "Raw DB error sanitized");
-				const errMessage =
-					err instanceof Error ? err.message : "Неизвестная ошибка";
 				return reply.code(500).send({
 					error: "ParseDictationError",
-					message: errMessage || "Ошибка разбора диктовки",
+					message: "Ошибка разбора диктовки. Повторите попытку.",
 				});
 			}
 		},
@@ -235,7 +305,6 @@ export async function registerClinicalAiRoutes(
 		method: "POST",
 		path: "/api/ai/visit-note-draft",
 		permission: "clinical.read",
-		authOptions: { allowAdminSecretBypass: true },
 		bodySchema: visitNoteDraftRequestSchema,
 		validationErrorCode: "VisitNoteDraftValidationError",
 		validationErrorMessage: visitNoteDraftValidationMessage,
@@ -281,17 +350,30 @@ export async function registerClinicalAiRoutes(
 		method: "POST",
 		path: "/api/ai/visit-flow",
 		permission: "clinical.write",
-		authOptions: { allowAdminSecretBypass: true },
 		bodySchema: visitFlowRequestSchema,
 		validationErrorCode: "VisitFlowValidationError",
 		validationErrorMessage: "Некорректные параметры для AI-оркестрации визита.",
-		handler: async ({ principal, organizationId, body, request, reply }) => {
+		handler: async ({ principal, organizationId, body, runReadTx, request, reply }) => {
 			try {
+				const knownPiiNames: string[] = [];
+				if (body.doctorFullName) {
+					knownPiiNames.push(body.doctorFullName);
+				}
+				if (organizationId && body.patientId) {
+					const targetPatientId = body.patientId;
+					const patientRow = await runReadTx((tx) =>
+						getPatientByIdFromDb(organizationId, targetPatientId, tx),
+					);
+					if (patientRow?.fullName) {
+						knownPiiNames.push(patientRow.fullName);
+					}
+				}
 				const result = await runWithAiPrivacyContext(
 					{
 						...(organizationId ? { organizationId } : {}),
 						...(principal?.userId ? { userId: principal.userId } : {}),
 						feature: "visit_flow",
+						...(knownPiiNames.length > 0 ? { knownPiiNames } : {}),
 					},
 					() => runVisitFlow(body),
 				);
@@ -310,17 +392,20 @@ export async function registerClinicalAiRoutes(
 		method: "POST",
 		path: "/api/ai/treatment-plan-personalize",
 		permission: "clinical.read",
-		authOptions: { allowAdminSecretBypass: true },
 		bodySchema: treatmentPlanPayloadSchema,
 		validationErrorCode: "TreatmentPlanValidationError",
 		validationErrorMessage: "Некорректный план лечения для ИИ-персонализации.",
 		handler: async ({ principal, organizationId, body, request, reply }) => {
 			try {
+				const knownPiiNames = body.doctorFullName?.trim()
+					? [body.doctorFullName.trim()]
+					: undefined;
 				const result = await runWithAiPrivacyContext(
 					{
 						...(organizationId ? { organizationId } : {}),
 						...(principal?.userId ? { userId: principal.userId } : {}),
 						feature: "treatment_plan_personalize",
+						...(knownPiiNames ? { knownPiiNames } : {}),
 					},
 					() => personalizeTreatmentPlan(body),
 				);
@@ -339,7 +424,6 @@ export async function registerClinicalAiRoutes(
 		method: "POST",
 		path: "/api/ai/treatment-plan-validate-and-comment",
 		permission: "clinical.read",
-		authOptions: { allowAdminSecretBypass: true },
 		bodySchema: treatmentPlanValidateAndCommentRequestSchema,
 		validationErrorCode: "TreatmentPlanValidationError",
 		validationErrorMessage:
@@ -373,17 +457,20 @@ export async function registerClinicalAiRoutes(
 		method: "POST",
 		path: "/api/ai/post-visit-personalize",
 		permission: "clinical.read",
-		authOptions: { allowAdminSecretBypass: true },
 		bodySchema: postVisitPersonalizeSchema,
 		validationErrorCode: "PostVisitPersonalizeValidationError",
 		validationErrorMessage: "Некорректные параметры для ИИ-рекомендаций после приема.",
 		handler: async ({ principal, organizationId, body, request, reply }) => {
 			try {
+				const knownPiiNames = body.doctorFullName.trim()
+					? [body.doctorFullName.trim()]
+					: undefined;
 				const result = await runWithAiPrivacyContext(
 					{
 						...(organizationId ? { organizationId } : {}),
 						...(principal?.userId ? { userId: principal.userId } : {}),
 						feature: "post_visit_personalize",
+						...(knownPiiNames ? { knownPiiNames } : {}),
 					},
 					() => personalizePostVisitRecommendations(body),
 				);

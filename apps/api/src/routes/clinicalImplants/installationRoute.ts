@@ -21,6 +21,7 @@ import {
 } from "../../db/schema.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { deductConsumables } from "./deductConsumables.js";
 import { deductImplantScrew } from "./deductImplantScrew.js";
 import { linkBillingAndOdontogram } from "./installationBillingAndOdontogram.js";
@@ -89,6 +90,14 @@ function resolveSingleToothSpec(
 			override?.catalogItemId !== undefined
 				? override.catalogItemId
 				: base.catalogItemId,
+		implantCatalogItemId:
+			override?.implantCatalogItemId !== undefined
+				? override.implantCatalogItemId
+				: base.implantCatalogItemId,
+		serviceCatalogItemId:
+			override?.serviceCatalogItemId !== undefined
+				? override.serviceCatalogItemId
+				: base.serviceCatalogItemId,
 		inventoryItemId:
 			override?.inventoryItemId !== undefined
 				? override.inventoryItemId
@@ -203,12 +212,25 @@ export function registerInstallationRoute(app: FastifyInstance) {
 			path,
 			permission: "clinical.write",
 			authOptions: {
-				allowClinicTokenWithoutStaff: true,
-				allowAdminSecretBypass: true,
+				allowClinicTokenWithoutStaff: false,
 				permissionDeniedPermission: "clinical.implants.write",
 			},
 			idempotency: "optional_header",
 			execute: async ({ tx, principal, organizationId: orgId, request, reply }) => {
+				const evalAccess = evaluateClinicalAccess(principal.role ?? null, {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				});
+				if (!evalAccess.hasClinicalAccess) {
+					reply.code(403);
+					return {
+						error: "PermissionDenied",
+						permission: "clinical.implants.write",
+						role: principal.role ?? null,
+						message: `Отказ в записи протокола имплантации: ${evalAccess.reason}`,
+					};
+				}
 				// Нормализация наименования бренда для устойчивости к пробелам и регистрам
 				const rawBody: Record<string, unknown> = isPlainObject(request.body)
 					? { ...request.body }
@@ -298,6 +320,27 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						error: "PatientNotFound",
 						message: "Пациент не найден в вашей клинике.",
 					};
+				}
+
+				if (input.visitId) {
+					const [visitScope] = await tx
+						.select({ id: visits.id })
+						.from(visits)
+						.where(
+							and(
+								eq(visits.id, input.visitId),
+								eq(visits.organizationId, orgId),
+								eq(visits.patientId, targetPatientId),
+							),
+						)
+						.limit(1);
+					if (!visitScope) {
+						reply.code(404);
+						return {
+							error: "VisitNotFound",
+							message: "Указанный приём не найден у данного пациента.",
+						};
+					}
 				}
 
 				const explicitSpecs = input.installations ?? input.teethSpecs;
@@ -395,13 +438,15 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				}
 
 				let resolvedImplantCatalogItemId: string | null = null;
-				if (currentItemInput.catalogItemId) {
+				const implantCatalogCandidateId =
+					currentItemInput.implantCatalogItemId ?? currentItemInput.catalogItemId;
+				if (implantCatalogCandidateId) {
 					const [catalogById] = await tx
 						.select({ id: implantCatalogItems.id })
 						.from(implantCatalogItems)
 						.where(
 							and(
-								eq(implantCatalogItems.id, currentItemInput.catalogItemId),
+								eq(implantCatalogItems.id, implantCatalogCandidateId),
 								eq(implantCatalogItems.organizationId, orgId),
 							),
 						)
@@ -523,16 +568,19 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						),
 					)
 					.limit(1);
-				const warrantySetting = (warrantySettingRow?.valueJson ?? {}) as {
-					warrantyMonths?: unknown;
-					serviceLifeMonths?: unknown;
-				};
-				const rawWarrantyMonths = Number(warrantySetting.warrantyMonths);
+				const rawWarrantySetting: unknown = warrantySettingRow?.valueJson;
+				const rawWarrantyMonths =
+					rawWarrantySetting && typeof rawWarrantySetting === "object"
+						? Number(Reflect.get(rawWarrantySetting, "warrantyMonths"))
+						: Number.NaN;
 				const warrantyMonthsValue =
 					Number.isFinite(rawWarrantyMonths) && rawWarrantyMonths > 0
 						? Math.round(rawWarrantyMonths)
 						: 120;
-				const rawServiceLifeMonths = Number(warrantySetting.serviceLifeMonths);
+				const rawServiceLifeMonths =
+					rawWarrantySetting && typeof rawWarrantySetting === "object"
+						? Number(Reflect.get(rawWarrantySetting, "serviceLifeMonths"))
+						: Number.NaN;
 				const serviceLifeMonthsValue =
 					Number.isFinite(rawServiceLifeMonths) && rawServiceLifeMonths > 0
 						? Math.round(rawServiceLifeMonths)
@@ -594,8 +642,8 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						set: {
 							status: "active",
 							itemsJson: implantItemsPayload,
-							warrantyMonths: 120,
-							serviceLifeMonths: 240,
+							warrantyMonths: warrantyMonthsValue,
+							serviceLifeMonths: serviceLifeMonthsValue,
 							expiresAt: expDate,
 							nextRecallDate: recallDate,
 							integritySha256,
@@ -634,7 +682,13 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				const [visit] = await tx
 					.select()
 					.from(visits)
-					.where(and(eq(visits.id, targetVisitId), eq(visits.organizationId, orgId)))
+					.where(
+						and(
+							eq(visits.id, targetVisitId),
+							eq(visits.organizationId, orgId),
+							eq(visits.patientId, targetPatientId),
+						),
+					)
 					.limit(1);
 				if (visit) {
 					const existingObj = visit.objectiveStatus || "";
@@ -646,7 +700,13 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					await tx
 						.update(visits)
 						.set({ objectiveStatus: updatedObj, updatedAt: new Date() })
-						.where(and(eq(visits.id, visit.id), eq(visits.organizationId, orgId)));
+						.where(
+							and(
+								eq(visits.id, visit.id),
+								eq(visits.organizationId, orgId),
+								eq(visits.patientId, targetPatientId),
+							),
+						);
 				}
 			}
 

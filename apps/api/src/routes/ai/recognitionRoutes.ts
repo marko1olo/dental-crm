@@ -18,6 +18,7 @@ import {
 } from "../../db/aiQuery.js";
 import { getImagingStudyById } from "../../db/imagingQuery.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { registerClinicalAiRoutes } from "./clinicalAiRoutes.js";
 import { registerThreeTierPlanRoutes } from "./threeTierPlanRoutes.js";
 
@@ -55,7 +56,21 @@ export async function registerRecognitionRoutes(app: FastifyInstance): Promise<v
 		path: "/api/ai/recognition-jobs",
 		permission: { anyOf: ["clinical.read", "workstation.read"] },
 		authOptions: AI_RECOGNITION_READ_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, request, reply }) => {
+			const staffRole = principal?.role ?? null;
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.read",
+					role: staffRole,
+					message: `Отказ в доступе к задачам распознавания снимков: ${evalAccess.reason}`,
+				});
+			}
 			try {
 				return z
 					.array(aiRecognitionJobSchema)
@@ -75,7 +90,21 @@ export async function registerRecognitionRoutes(app: FastifyInstance): Promise<v
 		path: "/api/ai/recognition-jobs",
 		permission: { anyOf: ["clinical.write", "workstation.write", "settings.write"] },
 		authOptions: AI_RECOGNITION_AUTH,
-		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
+			const staffRole = principal?.role ?? null;
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.write",
+					role: staffRole,
+					message: `Отказ в запуске распознавания снимков: ${evalAccess.reason}`,
+				});
+			}
 			try {
 				const parsedInput = createAiRecognitionJobSchema.safeParse(request.body);
 				if (!parsedInput.success) {

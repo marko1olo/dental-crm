@@ -3,7 +3,7 @@
  * Wave 130 & Mandate 8b (<= 120 lines).
  */
 
-import { rublesToKopecks } from "../../money.js";
+import { safeParseKopecks } from "../../money.js";
 import {
 	type BankStatementOrder,
 	type BankStatementRegistry,
@@ -17,8 +17,8 @@ import {
 
 function parseRubStringToKopecks(val: string | undefined): number {
 	if (!val) return 0;
-	const parsed = Number.parseFloat(val.replace(/\s+/g, "").replace(",", "."));
-	return Number.isFinite(parsed) ? rublesToKopecks(parsed) : 0;
+	const parsed = safeParseKopecks(val);
+	return parsed ?? 0;
 }
 
 export function parse1CBankStatement(

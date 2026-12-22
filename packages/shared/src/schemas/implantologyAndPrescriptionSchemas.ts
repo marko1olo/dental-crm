@@ -22,6 +22,8 @@ export const implantBatchToothSpecSchema = z
 	.object({
 		toothNumberFdi: permanentToothNumberFdiSchema,
 		catalogItemId: z.string().uuid().optional().nullable(),
+		implantCatalogItemId: z.string().uuid().optional().nullable(),
+		serviceCatalogItemId: z.string().uuid().optional().nullable(),
 		inventoryItemId: z.string().uuid().optional().nullable(),
 		implantBrand: z.string().trim().min(1).max(100).optional(),
 		connectionType: implantSystemBrandSchema.optional().nullable(),
@@ -62,6 +64,8 @@ export const createImplantInstallationSchema = z.object({
 	patientId: z.string().uuid(),
 	toothNumberFdi: permanentToothNumberFdiSchema.optional(),
 	catalogItemId: z.string().uuid().optional().nullable(),
+	implantCatalogItemId: z.string().uuid().optional().nullable(),
+	serviceCatalogItemId: z.string().uuid().optional().nullable(),
 	inventoryItemId: z.string().uuid().optional().nullable(),
 	visitId: z.string().uuid().optional().nullable(),
 	implantBrand: z.string().trim().min(1).max(100).default("osstem"),

@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery, type TenantQueryContext } from "../../core/routeFactories.js";
-import { patientImplantInstallations } from "../../db/schema.js";
+import { patients, patientImplantInstallations } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -67,7 +67,7 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/clinical/implants/patient/:patientId",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		authOptions: { allowClinicTokenWithoutStaff: false },
 		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole, {
@@ -92,12 +92,24 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 				});
 			}
 			const { patientId } = parsedParams.data;
+			const [patientRow] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.limit(1);
+			if (!patientRow) {
+				return reply.code(404).send({
+					error: "PatientNotFound",
+					message: "Пациент не найден в вашей клинике.",
+				});
+			}
 
 			const rawInstallations = await tx
 				.select()
 				.from(patientImplantInstallations)
 				.where(and(eq(patientImplantInstallations.patientId, patientId), eq(patientImplantInstallations.organizationId, orgId)))
-				.orderBy(desc(patientImplantInstallations.installedAt));
+				.orderBy(desc(patientImplantInstallations.installedAt))
+				.limit(100);
 
 			const installations = rawInstallations.map((inst) =>
 				mapInstallationRow(inst, (err) => request.log.warn({ err, installationId: inst.id }, "[patientImplantsRoute] Failed to parse legacy JSON notes")),
@@ -213,7 +225,7 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/clinical/implants",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		authOptions: { allowClinicTokenWithoutStaff: false },
 		handler: async (ctx) => handleSurgeryImplantsQuery(ctx),
 	});
 }

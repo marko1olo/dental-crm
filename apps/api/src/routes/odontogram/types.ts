@@ -216,11 +216,7 @@ export const batchToothStateSchema = z.object({
 	pediatricCrownPresent: z.boolean().optional().nullable(),
 	secondaryCariesUnderFilling: z.boolean().optional().nullable(),
 	updates: z.array(individualToothUpdateSchema).max(64).optional(),
-	visitId: z
-		.string()
-		.optional()
-		.nullable()
-		.transform((v) => (v && UUID_SHAPE.test(v) ? v : null)),
+	visitId: z.string().uuid().optional().nullable(),
 	updatedAt: z.string().optional().nullable(),
 	version: z.number().int().nonnegative().optional().nullable(),
 	reason: z.string().max(1000).optional().nullable(),
@@ -248,11 +244,7 @@ export const odontogramStatusMutationSchema = z
 		resorptionStage: z.number().optional().nullable(),
 		pediatricCrownPresent: z.boolean().optional().nullable(),
 		secondaryCariesUnderFilling: z.boolean().optional().nullable(),
-		visitId: z
-			.string()
-			.optional()
-			.nullable()
-			.transform((v) => (v && UUID_SHAPE.test(v) ? v : null)),
+		visitId: z.string().uuid().optional().nullable(),
 		updatedAt: z.string().optional().nullable(),
 		version: z.number().int().nonnegative().optional().nullable(),
 		reason: z.string().max(1000).optional().nullable(),

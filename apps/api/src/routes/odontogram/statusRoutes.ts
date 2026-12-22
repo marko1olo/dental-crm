@@ -41,6 +41,44 @@ function readUserRole(request: FastifyRequest): string | null {
 	return null;
 }
 
+async function assertClinicalWriteAccess(
+	principal: VerifiedPrincipal | null,
+	organizationId: string,
+	patientId: string | null,
+	tx: TenantDb,
+	request: FastifyRequest,
+	reply: FastifyReply,
+): Promise<boolean> {
+	const staffRole = principal?.role ?? readUserRole(request);
+	const evalAccess = evaluateClinicalAccess(staffRole, {
+		clinicalRole: principal?.clinicalRole ?? null,
+		canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+		isMedicalWorker: principal?.isMedicalWorker,
+	});
+	if (evalAccess.hasClinicalAccess) {
+		return true;
+	}
+	if (patientId && UUID_SHAPE.test(patientId)) {
+		const exists = await ensurePatientInOrganization(patientId, organizationId, tx);
+		if (exists) {
+			await auditMedicalAccessFromRequest(request, {
+				organizationId,
+				patientId,
+				action: "ACCESS_DENIED_ODONTOGRAM_WRITE",
+				diagnosis: "Попытка несанкционированного изменения зубной формулы (152-ФЗ)",
+				tx,
+			});
+		}
+	}
+	void reply.code(403).send({
+		error: "PermissionDenied",
+		permission: "clinical.write",
+		role: staffRole,
+		message: `Отказ в изменении зубной формулы (152-ФЗ / 323-ФЗ ст. 13): ${evalAccess.reason}`,
+	});
+	return false;
+}
+
 function normalizeSurfacesList(value: unknown): string[] | undefined {
 	if (!Array.isArray(value)) return undefined;
 	return value.filter((item): item is string => typeof item === "string");
@@ -162,6 +200,9 @@ export function registerStatusRoutes(app: FastifyInstance) {
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
+		if (!(await assertClinicalWriteAccess(principal, organizationId, null, tx, request, reply))) {
+			return reply;
+		}
 		const parsed = odontogramStatusMutationSchema.safeParse(request.body);
 		if (!parsed.success) {
 			return reply.code(400).send({
@@ -219,22 +260,15 @@ export function registerStatusRoutes(app: FastifyInstance) {
 
 	defineTenantMutation(app, {
 		method: "POST",
-		path: "/api/odontogram/tooth-state",
-		permission: "clinical.write",
-		authOptions: ODONTOGRAM_STATUS_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ principal, organizationId, tx, request, reply }) =>
-			postToothStateMutationHandler(principal, organizationId, tx, request, reply),
-	});
-
-	defineTenantMutation(app, {
-		method: "POST",
 		path: "/api/patients/:patientId/odontogram/status",
 		permission: "clinical.write",
 		authOptions: ODONTOGRAM_STATUS_AUTH,
 		idempotency: "optional_header",
 		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			const patientId = readPatientIdParam(request);
+			if (!(await assertClinicalWriteAccess(principal, organizationId, patientId, tx, request, reply))) {
+				return reply;
+			}
 			if (!UUID_SHAPE.test(patientId)) {
 				return reply.code(400).send({ error: "InvalidPatientId" });
 			}
@@ -292,6 +326,9 @@ export function registerStatusRoutes(app: FastifyInstance) {
 		idempotency: "optional_header",
 		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			const patientId = readPatientIdParam(request);
+			if (!(await assertClinicalWriteAccess(principal, organizationId, patientId, tx, request, reply))) {
+				return reply;
+			}
 			if (!UUID_SHAPE.test(patientId)) {
 				return reply.code(400).send({ error: "InvalidPatientId" });
 			}

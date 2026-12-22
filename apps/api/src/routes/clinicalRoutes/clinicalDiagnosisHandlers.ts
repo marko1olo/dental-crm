@@ -6,21 +6,20 @@ import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { recentPatientViewBodySchema } from "./types.js";
 
 const CLINICAL_DIAGNOSIS_AUTH = {
-	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const catalog804nQuerySchema = z
 	.object({
-		q: z.string().optional(),
-		category: z.string().optional(),
+		q: z.string().max(200).optional(),
+		category: z.string().max(120).optional(),
 	})
 	.strict();
 
 const icd10QuerySchema = z
 	.object({
-		q: z.string().optional(),
-		group: z.string().optional(),
+		q: z.string().max(200).optional(),
+		group: z.string().max(120).optional(),
 	})
 	.strict();
 
@@ -179,18 +178,20 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 		handler: async ({ principal, tx, organizationId, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? request.user?.role ?? null;
-				if (staffRole) {
-					const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
-					if (!evalAccess.hasClinicalAccess) {
-						reply.code(403);
-						return {
-							error: "PermissionDenied",
-							permission: "clinical.analytics.read",
-							role: staffRole,
-							message:
-								"Доступ к фильтрам потерянных пациентов ограничен 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
-						};
-					}
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: principal?.clinicalRole ?? null,
+					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal?.isMedicalWorker,
+				});
+				if (!evalAccess.hasClinicalAccess) {
+					reply.code(403);
+					return {
+						error: "PermissionDenied",
+						permission: "clinical.analytics.read",
+						role: staffRole,
+						message:
+							"Доступ к фильтрам потерянных пациентов ограничен 152-ФЗ и 323-ФЗ ст. 13: требуются права клинического персонала.",
+					};
 				}
 
 				const { getLostPatientsFiltersFromDb } = await import(

@@ -6,7 +6,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
-import { anesthesiaLogs } from "../../db/schema.js";
+import { anesthesiaLogs, patients } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { UUID_REGEX } from "./schemas.js";
@@ -16,7 +16,7 @@ export function registerLogsListRoute(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/anesthesia/patients/:patientId/logs",
 		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		authOptions: { allowClinicTokenWithoutStaff: false },
 		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole, {
@@ -42,6 +42,18 @@ export function registerLogsListRoute(app: FastifyInstance): void {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный идентификатор пациента (ожидается UUID).",
+				});
+			}
+
+			const [patient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
+				.limit(1);
+			if (!patient) {
+				return reply.code(404).send({
+					error: "PatientNotFound",
+					message: "Пациент не найден в вашей клинике.",
 				});
 			}
 

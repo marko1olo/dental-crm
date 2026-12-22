@@ -44,6 +44,7 @@ export interface OnDeviceSttManagerOptions {
 	readonly catalog?: readonly OnDeviceSttModelCatalogEntry[] | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
 	readonly allowLocalHttp?: boolean | undefined;
+	readonly maxDownloadBytes?: number | undefined;
 	readonly binaryProbeFn?:
 		| ((entry: OnDeviceSttModelCatalogEntry) => {
 				readonly available: boolean;
@@ -367,17 +368,27 @@ export async function downloadOnDeviceSttModel(
 		}
 	}
 
+	let parsedDownloadUrl: URL;
+	try {
+		parsedDownloadUrl = new URL(entry.downloadUrl);
+	} catch {
+		throw new Error("STT_DOWNLOAD_URL_INVALID");
+	}
+	const protocol = parsedDownloadUrl.protocol.toLowerCase();
+	if (protocol !== "https:" && protocol !== "http:") {
+		throw new Error("STT_DOWNLOAD_URL_INVALID_PROTOCOL");
+	}
 	const allowLocal = Boolean(
 		options.allowLocalHttp ||
-			(options.fetchFn && isLoopbackUrl(entry.downloadUrl)) ||
-			(isLoopbackUrl(entry.downloadUrl) &&
+			(options.fetchFn && isLoopbackUrl(parsedDownloadUrl.href)) ||
+			(isLoopbackUrl(parsedDownloadUrl.href) &&
 				process.env.DENTE_MODEL_MANIFEST_ALLOW_LOCAL_HTTP === "true"),
 	);
-	if (entry.downloadUrl.startsWith("http:") && !allowLocal) {
+	if (protocol === "http:" && !allowLocal) {
 		throw new Error("STT_DOWNLOAD_URL_REQUIRES_HTTPS");
 	}
-	if (entry.downloadUrl.startsWith("https:")) {
-		const ssrf = await validateSsrfSafeAiBaseUrl(entry.downloadUrl);
+	if (protocol === "https:") {
+		const ssrf = await validateSsrfSafeAiBaseUrl(parsedDownloadUrl.href);
 		if (!ssrf.valid) {
 			throw new Error(`STT_DOWNLOAD_URL_BLOCKED: ${ssrf.error ?? "blocked"}`);
 		}
@@ -386,6 +397,10 @@ export async function downloadOnDeviceSttModel(
 	await fs.mkdir(modelDir, { recursive: true });
 
 	const approxTotalBytes = Math.round(entry.archiveSizeMb * 1024 * 1024);
+	const maxAllowedBytes =
+		options.maxDownloadBytes !== undefined && options.maxDownloadBytes > 0
+			? options.maxDownloadBytes
+			: Math.max(10 * 1024 * 1024, Math.ceil(approxTotalBytes * 1.25));
 	runtimeProgress.set(modelId, {
 		status: "downloading",
 		downloadedBytes: 0,
@@ -399,8 +414,9 @@ export async function downloadOnDeviceSttModel(
 	let downloadedBytes = 0;
 
 	try {
-		const response = await fetchImpl(entry.downloadUrl, {
+		const response = await fetchImpl(parsedDownloadUrl.href, {
 			method: "GET",
+			redirect: "error",
 			signal: AbortSignal.timeout(120_000),
 		});
 		if (!response.ok || !response.body) {
@@ -411,6 +427,15 @@ export async function downloadOnDeviceSttModel(
 		const parsedTotal = contentLenHeader
 			? Number.parseInt(contentLenHeader, 10)
 			: approxTotalBytes;
+		if (
+			contentLenHeader &&
+			Number.isFinite(parsedTotal) &&
+			parsedTotal > maxAllowedBytes
+		) {
+			throw new Error(
+				`STT_DOWNLOAD_TOO_LARGE: declared ${parsedTotal} exceeds limit ${maxAllowedBytes}`,
+			);
+		}
 		const totalBytes =
 			Number.isFinite(parsedTotal) && parsedTotal > 0
 				? parsedTotal
@@ -422,10 +447,27 @@ export async function downloadOnDeviceSttModel(
 		);
 
 		await new Promise<void>((resolve, reject) => {
-			writeStream.on("error", reject);
-			reader.on("error", reject);
+			let aborted = false;
+			const fail = (err: Error) => {
+				if (aborted) return;
+				aborted = true;
+				reader.destroy();
+				writeStream.destroy();
+				reject(err);
+			};
+			writeStream.on("error", fail);
+			reader.on("error", fail);
 			reader.on("data", (chunk: Buffer) => {
+				if (aborted) return;
 				downloadedBytes += chunk.byteLength;
+				if (downloadedBytes > maxAllowedBytes) {
+					fail(
+						new Error(
+							`STT_DOWNLOAD_TOO_LARGE: received ${downloadedBytes} exceeds limit ${maxAllowedBytes}`,
+						),
+					);
+					return;
+				}
 				hash.update(chunk);
 				runtimeProgress.set(modelId, {
 					status: "downloading",
@@ -436,10 +478,13 @@ export async function downloadOnDeviceSttModel(
 				});
 				if (!writeStream.write(chunk)) {
 					reader.pause();
-					writeStream.once("drain", () => reader.resume());
+					writeStream.once("drain", () => {
+						if (!aborted) reader.resume();
+					});
 				}
 			});
 			reader.on("end", () => {
+				if (aborted) return;
 				writeStream.end(() => resolve());
 			});
 		});

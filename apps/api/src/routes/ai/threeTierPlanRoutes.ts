@@ -15,7 +15,6 @@ export async function registerThreeTierPlanRoutes(
 		method: "POST",
 		path: "/api/ai/treatment-plan/synthesize-3tier",
 		permission: "clinical.write",
-		authOptions: { allowAdminSecretBypass: true },
 		bodySchema: threeTierSynthesizeRequestSchema,
 		validationErrorCode: "ThreeTierSynthesisValidationError",
 		validationErrorMessage:

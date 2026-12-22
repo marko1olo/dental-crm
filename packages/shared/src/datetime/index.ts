@@ -243,17 +243,8 @@ export function resolveValidIanaTimeZone(
 	fallbackTimeZone = "Europe/Samara",
 ): string {
 	const candidate = timeZone?.trim();
-	if (candidate) {
-		try {
-			new Intl.DateTimeFormat("en-US", { timeZone: candidate });
-			return candidate;
-		} catch (err: unknown) {
-			console.warn(
-				"[datetime] Invalid IANA timeZone, using fallback:",
-				candidate,
-				err instanceof Error ? err.message : String(err),
-			);
-		}
+	if (candidate && isValidIanaTimeZone(candidate)) {
+		return candidate;
 	}
 	return fallbackTimeZone;
 }
@@ -271,25 +262,17 @@ export function formatDateKeyInTimeZone(
 		return formatDateKeyInTimeZone(new Date(), timeZone);
 	}
 	const trimmedZone = timeZone?.trim();
-	if (trimmedZone) {
-		try {
-			const parts = new Intl.DateTimeFormat("en-CA", {
-				timeZone: trimmedZone,
-				year: "numeric",
-				month: "2-digit",
-				day: "2-digit",
-			}).formatToParts(d);
-			const y = parts.find((p) => p.type === "year")?.value;
-			const m = parts.find((p) => p.type === "month")?.value;
-			const day = parts.find((p) => p.type === "day")?.value;
-			if (y && m && day) return `${y}-${m}-${day}`;
-		} catch (err: unknown) {
-			console.warn(
-				"[datetime] Failed to format dateKey in timeZone, falling back to local parts:",
-				trimmedZone,
-				err instanceof Error ? err.message : String(err),
-			);
-		}
+	if (trimmedZone && isValidIanaTimeZone(trimmedZone)) {
+		const parts = new Intl.DateTimeFormat("en-CA", {
+			timeZone: trimmedZone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		}).formatToParts(d);
+		const y = parts.find((p) => p.type === "year")?.value;
+		const m = parts.find((p) => p.type === "month")?.value;
+		const day = parts.find((p) => p.type === "day")?.value;
+		if (y && m && day) return `${y}-${m}-${day}`;
 	}
 	const pad = (v: number) => String(v).padStart(2, "0");
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -347,42 +330,34 @@ export function extractWallTimePartsInTimeZone(
 	if (Number.isNaN(d.getTime())) return null;
 
 	const trimmedZone = timeZone?.trim();
-	if (trimmedZone) {
-		try {
-			const parts = new Intl.DateTimeFormat("en-CA", {
-				timeZone: trimmedZone,
-				year: "numeric",
-				month: "2-digit",
-				day: "2-digit",
-				hour: "2-digit",
-				minute: "2-digit",
-				hour12: false,
-			}).formatToParts(d);
-			const byType = new Map(parts.map((p) => [p.type, p.value]));
-			const year = Number(byType.get("year"));
-			const month = Number(byType.get("month"));
-			const day = Number(byType.get("day"));
-			const rawHour = Number(byType.get("hour"));
-			const hours = rawHour === 24 ? 0 : rawHour;
-			const minutes = Number(byType.get("minute"));
-			if (
-				Number.isFinite(year) &&
-				Number.isFinite(month) &&
-				Number.isFinite(day) &&
-				Number.isFinite(hours) &&
-				Number.isFinite(minutes)
-			) {
-				const dateKey = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-				const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-				const hm = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-				return { dateKey, hours, minutes, hm, weekday };
-			}
-		} catch (err: unknown) {
-			console.warn(
-				"[datetime] Failed to extract wall-clock parts in timeZone, falling back:",
-				trimmedZone,
-				err instanceof Error ? err.message : String(err),
-			);
+	if (trimmedZone && isValidIanaTimeZone(trimmedZone)) {
+		const parts = new Intl.DateTimeFormat("en-CA", {
+			timeZone: trimmedZone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false,
+		}).formatToParts(d);
+		const byType = new Map(parts.map((p) => [p.type, p.value]));
+		const year = Number(byType.get("year"));
+		const month = Number(byType.get("month"));
+		const day = Number(byType.get("day"));
+		const rawHour = Number(byType.get("hour"));
+		const hours = rawHour === 24 ? 0 : rawHour;
+		const minutes = Number(byType.get("minute"));
+		if (
+			Number.isFinite(year) &&
+			Number.isFinite(month) &&
+			Number.isFinite(day) &&
+			Number.isFinite(hours) &&
+			Number.isFinite(minutes)
+		) {
+			const dateKey = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+			const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+			const hm = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+			return { dateKey, hours, minutes, hm, weekday };
 		}
 	}
 
@@ -413,41 +388,40 @@ export function wallClockToUtcInTimeZone(
 	if (!isValidDateParts(year, month, day)) return null;
 
 	const utcGuessMs = Date.UTC(year, month - 1, day, hours, minutes, 0, 0);
-	try {
-		const dtf = new Intl.DateTimeFormat("en-US", {
-			timeZone,
-			year: "numeric",
-			month: "2-digit",
-			day: "2-digit",
-			hour: "2-digit",
-			minute: "2-digit",
-			second: "2-digit",
-			hour12: false,
-		});
-		const offsetMsAt = (ms: number): number => {
-			const parts = dtf.formatToParts(new Date(ms));
-			const map: Record<string, number> = {};
-			for (const p of parts) {
-				if (p.type !== "literal") map[p.type] = Number.parseInt(p.value, 10);
-			}
-			const h = map.hour === 24 ? 0 : (map.hour ?? 0);
-			const wallMs = Date.UTC(
-				map.year ?? year,
-				(map.month ?? month) - 1,
-				map.day ?? day,
-				h,
-				map.minute ?? minutes,
-				map.second ?? 0,
-			);
-			return wallMs - ms;
-		};
-		const offset1 = offsetMsAt(utcGuessMs);
-		const candidate = utcGuessMs - offset1;
-		const offset2 = offsetMsAt(candidate);
-		return new Date(utcGuessMs - offset2);
-	} catch {
+	if (!isValidIanaTimeZone(timeZone)) {
 		return new Date(utcGuessMs);
 	}
+	const dtf = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+		hour12: false,
+	});
+	const offsetMsAt = (ms: number): number => {
+		const parts = dtf.formatToParts(new Date(ms));
+		const map: Record<string, number> = {};
+		for (const p of parts) {
+			if (p.type !== "literal") map[p.type] = Number.parseInt(p.value, 10);
+		}
+		const h = map.hour === 24 ? 0 : (map.hour ?? 0);
+		const wallMs = Date.UTC(
+			map.year ?? year,
+			(map.month ?? month) - 1,
+			map.day ?? day,
+			h,
+			map.minute ?? minutes,
+			map.second ?? 0,
+		);
+		return wallMs - ms;
+	};
+	const offset1 = offsetMsAt(utcGuessMs);
+	const candidate = utcGuessMs - offset1;
+	const offset2 = offsetMsAt(candidate);
+	return new Date(utcGuessMs - offset2);
 }
 
 /**
@@ -495,23 +469,17 @@ export function formatTimeInTimeZone(
 	const d = moment instanceof Date ? moment : new Date(moment);
 	if (Number.isNaN(d.getTime())) return "—";
 	const tz = timeZone?.trim();
-	try {
+	if (tz && isValidIanaTimeZone(tz)) {
 		return new Intl.DateTimeFormat(locale, {
 			hour: "2-digit",
 			minute: "2-digit",
-			...(tz ? { timeZone: tz } : {}),
-		}).format(d);
-	} catch (err: unknown) {
-		console.warn(
-			"[datetime] Failed to format time in timeZone, falling back to local parts:",
-			tz,
-			err instanceof Error ? err.message : String(err),
-		);
-		return new Intl.DateTimeFormat(locale, {
-			hour: "2-digit",
-			minute: "2-digit",
+			timeZone: tz,
 		}).format(d);
 	}
+	return new Intl.DateTimeFormat(locale, {
+		hour: "2-digit",
+		minute: "2-digit",
+	}).format(d);
 }
 
 

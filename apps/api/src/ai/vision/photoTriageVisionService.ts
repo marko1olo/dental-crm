@@ -16,8 +16,8 @@ import {
 	resolvePhotoTriageDecision,
 	type PhotoTriageResult,
 } from "@dental/shared";
-import { withTenantWriteCtx } from "../../db/rls.js";
-import { auditEvents, systemBackgroundJobs } from "../../db/schema.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { auditEvents, patients, systemBackgroundJobs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
@@ -51,6 +51,87 @@ import {
 
 const logger = createApiLogger("photoTriageVisionService");
 const PHOTO_BRIDGE_QUEUE = "photo_bridge_session";
+const MAX_INPUT_PIXELS = 25_000_000;
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+	"image/jpeg",
+	"image/png",
+	"image/webp",
+]);
+
+export class UnsupportedImageMimeError extends Error {
+	readonly code: "UNSUPPORTED_IMAGE_MIME" | "IMAGE_DIMENSIONS_EXCEEDED";
+	readonly statusCode = 400;
+
+	constructor(
+		code: "UNSUPPORTED_IMAGE_MIME" | "IMAGE_DIMENSIONS_EXCEEDED",
+		message: string,
+	) {
+		super(message);
+		this.name = "UnsupportedImageMimeError";
+		this.code = code;
+	}
+}
+
+export class PhotoTriagePatientNotFoundError extends Error {
+	readonly code = "PATIENT_NOT_FOUND";
+	readonly statusCode = 404;
+
+	constructor(message = "Пациент не найден в вашей клинике.") {
+		super(message);
+		this.name = "PhotoTriagePatientNotFoundError";
+	}
+}
+
+function detectImageMimeFromMagicBytes(buf: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
+	if (buf.length < 12) return null;
+	// JPEG: FF D8 FF
+	if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+		return "image/jpeg";
+	}
+	// PNG: 89 50 4E 47 0D 0A 1A 0A
+	if (
+		buf[0] === 0x89 &&
+		buf[1] === 0x50 &&
+		buf[2] === 0x4e &&
+		buf[3] === 0x47 &&
+		buf[4] === 0x0d &&
+		buf[5] === 0x0a &&
+		buf[6] === 0x1a &&
+		buf[7] === 0x0a
+	) {
+		return "image/png";
+	}
+	// WebP: RIFF????WEBP
+	if (
+		buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+		buf.subarray(8, 12).toString("ascii") === "WEBP"
+	) {
+		return "image/webp";
+	}
+	return null;
+}
+
+function validateAndNormalizeImageMime(
+	rawMime: string,
+	imageBuffer: Buffer,
+): "image/jpeg" | "image/png" | "image/webp" {
+	const normalized = rawMime.trim().toLowerCase().split(";")[0]?.trim() ?? "";
+	const canonical = normalized === "image/jpg" ? "image/jpeg" : normalized;
+	if (!ALLOWED_IMAGE_MIME_TYPES.has(canonical)) {
+		throw new UnsupportedImageMimeError(
+			"UNSUPPORTED_IMAGE_MIME",
+			"Поддерживаются только изображения JPEG, PNG и WebP.",
+		);
+	}
+	const detected = detectImageMimeFromMagicBytes(imageBuffer);
+	if (!detected || detected !== canonical) {
+		throw new UnsupportedImageMimeError(
+			"UNSUPPORTED_IMAGE_MIME",
+			"Содержимое файла не соответствует заявленному формату изображения (JPEG/PNG/WebP).",
+		);
+	}
+	return detected;
+}
 
 const rawVlmTriageJsonSchema = z.object({
 	category: photoTriageCategorySchema.catch("unknown"),
@@ -99,13 +180,21 @@ async function inspectImageBlurHeuristic(
 	imageBuffer: Buffer,
 ): Promise<{ readonly blurScore: number | null; readonly rejectedByHeuristic: boolean }> {
 	try {
-		const meta = await sharp(imageBuffer).metadata();
+		const meta = await sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
 		const width = meta.width ?? 0;
 		const height = meta.height ?? 0;
+		if (width * height > MAX_INPUT_PIXELS) {
+			throw new UnsupportedImageMimeError(
+				"IMAGE_DIMENSIONS_EXCEEDED",
+				"Размер изображения превышает допустимый лимит (25 мегапикселей).",
+			);
+		}
 		if (width > 0 && height > 0 && (width < 120 || height < 120)) {
 			return { blurScore: 0.92, rejectedByHeuristic: true };
 		}
-		const stats = await sharp(imageBuffer).greyscale().stats();
+		const stats = await sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS })
+			.greyscale()
+			.stats();
 		const stdev = stats.channels[0]?.stdev ?? null;
 		if (stdev !== null && stdev < 4.5 && width >= 120 && height >= 120) {
 			// Extremely flat/uniform frame -> likely blank or solid blur
@@ -116,6 +205,16 @@ async function inspectImageBlurHeuristic(
 			rejectedByHeuristic: false,
 		};
 	} catch (err: unknown) {
+		if (err instanceof UnsupportedImageMimeError) {
+			throw err;
+		}
+		const errMsg = err instanceof Error ? err.message : String(err);
+		if (/pixel limit|Input image exceeds pixel limit/i.test(errMsg)) {
+			throw new UnsupportedImageMimeError(
+				"IMAGE_DIMENSIONS_EXCEEDED",
+				"Размер изображения превышает допустимый лимит (25 мегапикселей).",
+			);
+		}
 		logger.debug(
 			{ err: safeLogError(err) },
 			"[photoTriage] Blur heuristic skipped on non-raster or minimal buffer",
@@ -427,12 +526,28 @@ async function persistPhotoTriageResult(input: {
 export async function runPhotoTriageVision(
 	input: PhotoTriageCallInput,
 ): Promise<PhotoTriageResult> {
+	const safeMime = validateAndNormalizeImageMime(input.mimeType, input.imageBuffer);
+	if (input.persistToDb !== false && input.patientId) {
+		const targetPatientId = input.patientId;
+		const [patientRow] = await withTenantReadCtx(input.organizationId, (tx) =>
+			tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, targetPatientId),
+						eq(patients.organizationId, input.organizationId),
+					),
+				)
+				.limit(1),
+		);
+		if (!patientRow) {
+			throw new PhotoTriagePatientNotFoundError();
+		}
+	}
 	const nowIso = new Date().toISOString();
 	const stripped = stripBinaryPiiMetadata(input.imageBuffer);
 	const base64Image = stripped.buffer.toString("base64");
-	const safeMime = input.mimeType.startsWith("image/")
-		? input.mimeType
-		: "image/jpeg";
 	const imageDataUrl = `data:${safeMime};base64,${base64Image}`;
 
 	const heuristic = await inspectImageBlurHeuristic(stripped.buffer);

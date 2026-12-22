@@ -89,8 +89,14 @@ export async function fetchToothStateAndDiariesInTx(
 			visitStatus: visits.status,
 		})
 		.from(visitDiaries)
-		.leftJoin(visits, eq(visits.id, visitDiaries.visitId))
-		.leftJoin(users, eq(users.id, visitDiaries.doctorId))
+		.leftJoin(
+			visits,
+			and(eq(visits.id, visitDiaries.visitId), eq(visits.organizationId, orgId)),
+		)
+		.leftJoin(
+			users,
+			and(eq(users.id, visitDiaries.doctorId), eq(users.organizationId, orgId)),
+		)
 		.where(
 			and(
 				eq(visitDiaries.patientId, patientId),
@@ -160,7 +166,10 @@ export async function fetchToothStateAndDiariesInTx(
 				authorName: users.fullName,
 			})
 			.from(visitDiaryRevisions)
-			.leftJoin(users, eq(users.id, visitDiaryRevisions.revisedByUserId))
+			.leftJoin(
+				users,
+				and(eq(users.id, visitDiaryRevisions.revisedByUserId), eq(users.organizationId, orgId)),
+			)
 			.where(
 				and(
 					eq(visitDiaryRevisions.organizationId, orgId),
@@ -196,7 +205,10 @@ export async function fetchToothStateAndDiariesInTx(
 			visitId: toothStateHistory.visitId,
 		})
 		.from(toothStateHistory)
-		.leftJoin(users, eq(users.id, toothStateHistory.changedByUserId))
+		.leftJoin(
+			users,
+			and(eq(users.id, toothStateHistory.changedByUserId), eq(users.organizationId, orgId)),
+		)
 		.where(
 			and(
 				eq(toothStateHistory.organizationId, orgId),

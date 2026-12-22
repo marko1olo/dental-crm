@@ -1,16 +1,24 @@
-import { and, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { serializeInventoryItem } from "../../db/inventoryQuery.js";
 import { inventoryItems } from "../../db/schema.js";
+
+const stockQuerySchema = z
+	.object({
+		limit: z.coerce.number().int().min(1).max(500).optional().default(200),
+	})
+	.strict();
 
 export function registerStockRoute(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/implants/stock",
 		permission: { anyOf: ["clinical.read", "inventory.read"] },
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
-		handler: async ({ organizationId: orgId, tx, reply }) => {
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		querySchema: stockQuerySchema,
+		handler: async ({ organizationId: orgId, query, tx, reply }) => {
 			const items = await tx
 				.select()
 				.from(inventoryItems)
@@ -29,7 +37,9 @@ export function registerStockRoute(app: FastifyInstance) {
 							ilike(inventoryItems.name, "%монофиламент%"),
 						),
 					),
-				);
+				)
+				.orderBy(asc(inventoryItems.name), asc(inventoryItems.id))
+				.limit(query.limit);
 
 		const serializedItems = items.map(serializeInventoryItem);
 
