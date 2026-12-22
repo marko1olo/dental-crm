@@ -33,10 +33,11 @@ import {
 } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
+	auditEvents,
 	communicationOutbox,
 	communicationTemplates,
 } from "../../db/schema.js";
-import { createApiLogger } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	type AudienceCostEstimate,
 	type AudienceCriteria,
@@ -88,7 +89,43 @@ function resolveChannelCode(raw: string): CommunicationChannelCode {
 
 function resolveConsentScope(raw: string): CommunicationConsentScope {
 	const parsed = communicationConsentScopeSchema.safeParse(raw);
-	return parsed.success ? parsed.data : "service";
+	/*
+	 * Битое значение scope — не повод дарить служебный режим: массовая рассылка
+	 * без явного правового основания обслуживается по правилам рекламы
+	 * (152-ФЗ / ФЗ-38 ст. 18), то есть по согласию.
+	 */
+	return parsed.success ? parsed.data : "marketing";
+}
+
+/**
+ * Интенты, у которых служебное основание само собой разумеется: они про
+ * исполнение договора на лечение (подтверждение записи, счёт, результат
+ * документа, ответ на обращение). Всё остальное — «general», «recall» —
+ * в массовой рассылке работает по согласию.
+ */
+const SERVICE_INTENT_CODES: readonly CommunicationIntentCode[] = [
+	"appointment_confirmation",
+	"payment_reminder",
+	"post_visit_instruction",
+	"document_ready",
+	"imaging_review",
+	"transactional_reply",
+];
+
+/**
+ * Эффективный scope рассылки. Декларацию отправителя «service» сервер
+ * принимает только с служебным интентом: массовая рассылка с интентом
+ * «general» (дефолт запуска) не может пройти мимо маркетинговых согласий
+ * из-за выбора поля отправителем — лазейка R29 F12.
+ */
+export function effectiveCampaignScope(
+	declared: CommunicationConsentScope,
+	intent: CommunicationIntentCode,
+): CommunicationConsentScope {
+	if (declared === "service" && SERVICE_INTENT_CODES.includes(intent)) {
+		return "service";
+	}
+	return "marketing";
 }
 
 type CampaignRow = typeof communicationCampaigns.$inferSelect;
@@ -264,7 +301,13 @@ export async function previewCampaign(
 		const audience = await resolveAudience({
 			organizationId,
 			channel: resolveChannelCode(campaign.channel),
-			scope: resolveConsentScope(campaign.scope),
+			// В предпросмотре интент запуска ещё не известен — считаем по
+			// дефолту запуска («general»), чтобы предпросмотр не обещал
+			// аудиторию шире той, которую реально поставит запуск.
+			scope: effectiveCampaignScope(
+				resolveConsentScope(campaign.scope),
+				"general",
+			),
 			criteria,
 			tx,
 			...(options.now ? { now: options.now } : {}),
@@ -406,7 +449,30 @@ export async function launchCampaign(input: {
 			return { ok: false, reason: "Шаблон рассылки отключён." };
 
 		const channel = resolveChannelCode(campaign.channel);
-		const scope = resolveConsentScope(campaign.scope);
+		const intent: CommunicationIntentCode = input.intent ?? "general";
+		const declaredScope = resolveConsentScope(campaign.scope);
+		const scope = effectiveCampaignScope(declaredScope, intent);
+		if (scope !== declaredScope) {
+			/*
+			 * Сервер повысил scope до маркетингового — решение зафиксировано
+			 * в журнале аудита: выбор правового основания не discretionary.
+			 * Падение журнала запуску не мешает: решение уже принято.
+			 */
+			try {
+				await tx.insert(auditEvents).values({
+					organizationId: input.organizationId,
+					entityType: "communication_campaign",
+					entityId: campaign.id,
+					action: "CAMPAIGN_SCOPE_ESCALATED",
+					reason: `152-ФЗ / ФЗ-38 ст. 18: рассылка со scope «${declaredScope}» и неслужебным интентом «${intent}» обслуживается по правилам рекламы — согласия получателей проверяются.`,
+				});
+			} catch (err: unknown) {
+				logger.error(
+					{ err: safeLogError(err), campaignId: campaign.id },
+					"[Campaigns] Failed to persist scope escalation audit",
+				);
+			}
+		}
 		const criteria = parseAudienceCriteria(campaign.audienceJson);
 		const audience = await resolveAudience({
 			organizationId: input.organizationId,
