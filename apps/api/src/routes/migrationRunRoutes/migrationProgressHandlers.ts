@@ -11,7 +11,6 @@ import { fail, failIfInvalidRunId, runStatusPayload } from "./types.js";
 
 const MIGRATION_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const runIdParamsSchema = z.object({ runId: z.string() }).strict();

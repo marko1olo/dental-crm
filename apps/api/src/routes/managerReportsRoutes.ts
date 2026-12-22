@@ -44,8 +44,7 @@ const managerReportQuerySchema = z.object({
 }).strict();
 
 const EXECUTIVE_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 const executivePermission = {

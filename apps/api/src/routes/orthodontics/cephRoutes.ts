@@ -64,7 +64,6 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		bodyLimit: CEPHA29_MAX_BASE64_CHARS + 256 * 1024,
 		bodySchema: cepha29DetectRequestSchema,
@@ -188,7 +187,6 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "optional_header",
 		paramsSchema: patientParamsSchema,
@@ -317,7 +315,6 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: patientParamsSchema,
 		validationErrorMessage: "Некорректный идентификатор пациента",

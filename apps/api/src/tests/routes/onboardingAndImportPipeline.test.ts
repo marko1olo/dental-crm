@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import Fastify from "fastify";
 import { eq } from "drizzle-orm";
-import { organizations, patients, serviceCatalogItems } from "../../db/schema.js";
+import { organizations, patients, serviceCatalogItems, users } from "../../db/schema.js";
 import {
 	importPatientsStream,
 	importPricelistStream,
@@ -13,6 +13,8 @@ import {
 } from "../../services/import/streamingDataImporter.js";
 import { registerOnboardingRoutes } from "../../routes/onboarding/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -47,6 +49,16 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 							workspaceFeatureFlags: {},
 						},
 					});
+				await tx
+					.insert(users)
+					.values({
+						id: OWNER_ID,
+						organizationId: ONBOARD_ORG_ID,
+						fullName: "Владелец Онбординг",
+						role: "owner",
+						isActive: true,
+					})
+					.onConflictDoNothing();
 			});
 		} catch (err) {
 			if (isDatabaseUnavailable(err)) {
@@ -185,11 +197,15 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 			process.env.AUTH_TOKEN_SECRET =
 				process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
 			const clinicToken = signToken({ organizationId: ONBOARD_ORG_ID }, authTokenSecret(), 3600);
-			const staffToken = signToken(
-				{ organizationId: ONBOARD_ORG_ID, userId: OWNER_ID, role: "owner" },
-				authTokenSecret(),
-				3600,
-			);
+			const ownerSession = await issueStaffSession({
+				organizationId: ONBOARD_ORG_ID,
+				user: {
+					id: OWNER_ID,
+					fullName: "Владелец Онбординг",
+					role: "owner",
+				},
+			});
+			const staffToken = ownerSession.staffToken;
 
 			try {
 				const completeRes = await app.inject({
@@ -294,6 +310,7 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 					assert.ok(rows.length >= 2);
 				});
 			} finally {
+				invalidateStaffSessionCache(OWNER_ID, ONBOARD_ORG_ID);
 				await app.close();
 			}
 		});

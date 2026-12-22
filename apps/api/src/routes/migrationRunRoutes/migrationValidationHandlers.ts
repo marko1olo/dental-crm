@@ -29,8 +29,8 @@ import {
 } from "./types.js";
 
 const MIGRATION_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const ADMIN_ROLE_LIST: readonly string[] = ADMIN_ROLES;
@@ -306,10 +306,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
 
-			if (
-				principal?.userId &&
-				!ADMIN_ROLE_LIST.includes(principal.role ?? "")
-			) {
+			if (!ADMIN_ROLE_LIST.includes(principal.role ?? "")) {
 				return fail(
 					reply,
 					403,
@@ -429,10 +426,7 @@ export function registerMigrationValidationRoutes(app: FastifyInstance): void {
 				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
 			}
 
-			if (
-				principal?.userId &&
-				!ADMIN_ROLE_LIST.includes(principal.role ?? "")
-			) {
+			if (!ADMIN_ROLE_LIST.includes(principal.role ?? "")) {
 				return fail(
 					reply,
 					403,

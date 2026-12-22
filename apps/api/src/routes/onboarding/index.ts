@@ -47,12 +47,10 @@ function toJsonFlagsRecord(value: unknown): Record<string, unknown> {
 const ONBOARDING_AUTH = {
 	requireStaffToken: true,
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 } as const;
 
 const ONBOARDING_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const ONBOARDING_READ_PERMISSION = {

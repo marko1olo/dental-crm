@@ -26,9 +26,13 @@ import {
 	parsePayload,
 } from "./migrationTypesAndHelpers.js";
 
-const MIGRATION_AUTH_OPTIONS = {
+const MIGRATION_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+} as const;
+
+const MIGRATION_WRITE_AUTH_OPTIONS = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
@@ -40,7 +44,7 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/migration/analyze",
 		permission: "settings.read",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_READ_AUTH_OPTIONS,
 		bodyLimit: MIGRATION_BODY_LIMIT,
 		handler: async ({ organizationId, request, reply }) => {
 			if (!organizationId) {
@@ -83,7 +87,7 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/migration/run",
 		permission: "settings.write",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		bodyLimit: MIGRATION_BODY_LIMIT,
 		handler: async ({ organizationId, principal, request, reply }) => {
 			if (!organizationId) {
@@ -129,7 +133,7 @@ export async function registerMigrationExecutionRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/migration/rollback",
 		permission: "settings.write",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		bodyLimit: MIGRATION_BODY_LIMIT,
 		handler: async ({ organizationId, principal, request, reply }) => {
 			if (!organizationId) {

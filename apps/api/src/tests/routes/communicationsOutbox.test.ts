@@ -10,9 +10,13 @@ import {
 	organizations,
 	patientCommunicationConsents,
 	patients,
+	staffSessions,
+	users,
 } from "../../db/schema.js";
 import { registerCommunicationOutboxRoutes } from "../../routes/communicationsOutbox.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { withFixtureTenant } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -35,14 +39,7 @@ const ORG_ID = "dce70000-0000-4000-8000-000000000001";
 const PATIENT_ID = "dce70000-0000-4000-8000-000000000002";
 const ADMIN_USER_ID = "dce70000-0000-4000-8000-000000000003";
 const SECRET = authTokenSecret();
-const ORG_HEADERS = {
-	"x-dente-clinic-token": signToken({ organizationId: ORG_ID }, SECRET, 3600),
-	"x-dente-staff-token": signToken(
-		{ userId: ADMIN_USER_ID, organizationId: ORG_ID, role: "owner" },
-		SECRET,
-		3600,
-	),
-};
+let ORG_HEADERS: Record<string, string> = {};
 
 function isMissingDatabase(error: unknown): boolean {
 	const message = error instanceof Error ? error.message : String(error);
@@ -79,6 +76,8 @@ async function purgeFixtures(): Promise<void> {
 			.delete(communicationSettings)
 			.where(eq(communicationSettings.organizationId, ORG_ID));
 		await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+		await tx.delete(staffSessions).where(eq(staffSessions.organizationId, ORG_ID));
+		await tx.delete(users).where(eq(users.organizationId, ORG_ID));
 		await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
 	});
 }
@@ -119,6 +118,15 @@ describe("маршруты сообщений пациентам", { concurrency
 				await tx
 					.insert(organizations)
 					.values({ id: ORG_ID, name: "Тестовая клиника (сообщения)" });
+				await tx
+					.insert(users)
+					.values({
+						id: ADMIN_USER_ID,
+						organizationId: ORG_ID,
+						fullName: "Владелец Outbox",
+						role: "owner",
+						isActive: true,
+					});
 				await tx.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,
@@ -143,6 +151,18 @@ describe("маршруты сообщений пациентам", { concurrency
 						},
 					});
 			});
+			const ownerSession = await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: ADMIN_USER_ID,
+					fullName: "Владелец Outbox",
+					role: "owner",
+				},
+			});
+			ORG_HEADERS = {
+				"x-dente-clinic-token": signToken({ organizationId: ORG_ID }, SECRET, 3600),
+				"x-dente-staff-token": ownerSession.staffToken,
+			};
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
 			databaseAvailable = false;
@@ -151,6 +171,7 @@ describe("маршруты сообщений пациентам", { concurrency
 
 	after(async () => {
 		if (databaseAvailable) {
+			invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
 			await purgeFixtures();
 		}
 		await app.close();

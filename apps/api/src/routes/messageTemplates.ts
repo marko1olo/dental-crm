@@ -67,7 +67,6 @@ function rejectMalformedIdempotencyHeader(
 export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 	const templateAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	};
 	const readPermission = {
 		anyOf: ["communications.read", "settings.read"],

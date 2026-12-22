@@ -20,8 +20,8 @@ import {
 } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 
 const MIGRATION_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const MAX_EXPRESS_IMPORT_ROWS = 5_000;

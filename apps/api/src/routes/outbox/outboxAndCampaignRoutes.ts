@@ -35,7 +35,6 @@ import {
 
 const OUTBOX_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const outboxMutationSchema = {

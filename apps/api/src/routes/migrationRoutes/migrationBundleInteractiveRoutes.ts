@@ -46,9 +46,13 @@ import { VENDOR_PROFILES } from "../../migration/vendorProfiles/profiles/allProf
 import { safeLogError } from "../../observability/logger.js";
 import { errorMessageOf } from "./migrationTypesAndHelpers.js";
 
-const MIGRATION_AUTH_OPTIONS = {
+const MIGRATION_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+} as const;
+
+const MIGRATION_WRITE_AUTH_OPTIONS = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const bundleEventsQuerySchema = z
@@ -78,7 +82,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "POST",
 		path: "/api/migration/bundles/:bundleId/probe",
 		permission: "settings.write",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		bodySchema: bundleProbeBodySchema,
 		handler: async ({ organizationId, params, body, request, reply }) => {
@@ -116,7 +120,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "POST",
 		path: "/api/migration/bundles/:bundleId/clarify",
 		permission: "settings.write",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		bodySchema: bundleClarifyBodySchema,
 		handler: async ({ tx, organizationId, params, body, request, reply }) => {
@@ -156,7 +160,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "PUT",
 		path: "/api/migration/bundles/:bundleId/spec",
 		permission: "settings.write",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		bodySchema: bundleSpecUpdateBodySchema,
 		handler: async ({ tx, organizationId, params, body, request, reply }) => {
@@ -194,7 +198,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "GET",
 		path: "/api/migration/bundles/:bundleId/events",
 		permission: "settings.read",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_READ_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		querySchema: bundleEventsQuerySchema,
 		handler: async ({ organizationId, params, query, request, reply }) => {
@@ -329,7 +333,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "GET",
 		path: "/api/migration/bundles/:bundleId/reconciliation",
 		permission: "settings.read",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_READ_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		handler: async ({ tx, organizationId, params, reply }) => {
 			if (!organizationId) {
@@ -361,7 +365,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "GET",
 		path: "/api/migration/bundles/:bundleId/reconciliation.html",
 		permission: "settings.read",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_READ_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		handler: async ({ tx, organizationId, params, reply }) => {
 			if (!organizationId) {
@@ -407,7 +411,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "GET",
 		path: "/api/migration/bundles/:bundleId/quarantine",
 		permission: "settings.read",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_READ_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		querySchema: bundleQuarantineListQuerySchema,
 		handler: async ({ tx, organizationId, params, query, request, reply }) => {
@@ -446,7 +450,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 		method: "POST",
 		path: "/api/migration/bundles/:bundleId/quarantine/resolve",
 		permission: "settings.write",
-		authOptions: MIGRATION_AUTH_OPTIONS,
+		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		bodySchema: bundleQuarantineResolveBodySchema,
 		handler: async ({

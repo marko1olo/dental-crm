@@ -44,7 +44,6 @@ import {
 
 const BOTS_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const webhookParamsSchema = z.object({

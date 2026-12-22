@@ -50,7 +50,6 @@ const patientIdParamsSchema = z
 export async function registerTemplateAndSettingsRoutes(app: FastifyInstance) {
 	const outboxAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	};
 
 	// ─── Справочник переменных ────────────────────────────────────────────────

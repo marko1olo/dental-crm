@@ -244,7 +244,6 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		permission: { anyOf: ["communications.read", "settings.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const [config] = await tx
@@ -296,7 +295,6 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		path: "/api/max/settings",
 		permission: { anyOf: ["communications.write", "settings.write"] },
 		authOptions: {
-			allowAdminSecretBypass: true,
 			requireStaffToken: true,
 		},
 		idempotency: "exempt_idempotent_put_or_delete",
@@ -403,7 +401,6 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		permission: { anyOf: ["communications.read", "settings.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId }) => {
 			const [config] = await tx
@@ -582,7 +579,6 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 		permission: { anyOf: ["communications.write", "settings.write"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
 			const rawIdemKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];

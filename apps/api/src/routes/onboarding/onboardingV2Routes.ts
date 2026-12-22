@@ -63,12 +63,10 @@ function toFlagsRecord(value: unknown): Record<string, unknown> {
 const V2_AUTH = {
 	requireStaffToken: true,
 	allowClinicTokenWithoutStaff: false,
-	allowAdminSecretBypass: true,
 } as const;
 
 const V2_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const V2_ADMIN_READ_PERMISSION = {

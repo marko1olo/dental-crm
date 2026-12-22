@@ -42,7 +42,6 @@ export async function registerLicensingRoutes(
 		permission: { anyOf: ["settings.read", "clinical.read", "finance.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		handler: async ({ tx, organizationId, reply }) => {
 			const license = await evaluateOrganizationLicense(

@@ -31,6 +31,8 @@ import { registerFiscalReceiptRoutes } from "../routes/fiscal/fiscalReceiptRoute
 import { registerOnboardingRoutes } from "../routes/onboarding/index.js";
 import { registerPayrollRoutes } from "../routes/payroll.js";
 import { authTokenSecret } from "../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -92,7 +94,6 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 				await tx.delete(cashBoxes).where(eq(cashBoxes.organizationId, orgId));
 				await tx.delete(chairs).where(eq(chairs.organizationId, orgId));
 				await tx.delete(clinics).where(eq(clinics.organizationId, orgId));
-				await tx.delete(users).where(eq(users.organizationId, orgId));
 			});
 		};
 		await resetOrgMutableTables(ORG_AI_ID);
@@ -159,6 +160,9 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 				fullName: "Владелец V2",
 				role: "owner",
 				isActive: true,
+			}).onConflictDoUpdate({
+				target: users.id,
+				set: { fullName: "Владелец V2", role: "owner", isActive: true },
 			});
 		});
 
@@ -203,7 +207,7 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 					role: "doctor",
 					isActive: true,
 				},
-			]);
+			]).onConflictDoNothing();
 			await tx.insert(patients).values({
 				id: LIVE_PATIENT_ID,
 				organizationId: ORG_SANDBOX_ID,
@@ -255,17 +259,19 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 
 		const secret = authTokenSecret();
 		clinicTokenV2 = signToken({ organizationId: ORG_V2_ID }, secret, 3600);
-		staffTokenV2 = signToken(
-			{ organizationId: ORG_V2_ID, userId: OWNER_V2_ID, role: "owner" },
-			secret,
-			3600,
-		);
+		staffTokenV2 = (
+			await issueStaffSession({
+				organizationId: ORG_V2_ID,
+				user: { id: OWNER_V2_ID, fullName: "Владелец V2", role: "owner" },
+			})
+		).staffToken;
 		clinicTokenSb = signToken({ organizationId: ORG_SANDBOX_ID }, secret, 3600);
-		staffTokenSb = signToken(
-			{ organizationId: ORG_SANDBOX_ID, userId: OWNER_SB_ID, role: "owner" },
-			secret,
-			3600,
-		);
+		staffTokenSb = (
+			await issueStaffSession({
+				organizationId: ORG_SANDBOX_ID,
+				user: { id: OWNER_SB_ID, fullName: "Директор Песочницы", role: "owner" },
+			})
+		).staffToken;
 
 		app = await createIdempotentTenantTestApp();
 		await registerOnboardingRoutes(app);
@@ -277,6 +283,8 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_V2_ID, ORG_V2_ID);
+		invalidateStaffSessionCache(OWNER_SB_ID, ORG_SANDBOX_ID);
 		await closeAllTenantTestApps();
 		await purgeFixtureOrganizations([ORG_AI_ID, ORG_V2_ID, ORG_SANDBOX_ID]);
 	});

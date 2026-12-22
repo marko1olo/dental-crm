@@ -18,7 +18,6 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,
@@ -256,7 +255,6 @@ export function registerArchwireRoutes(app: FastifyInstance, prefix = "/api/orth
 		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		idempotency: "required_header",
 		paramsSchema: patientParamsSchema,

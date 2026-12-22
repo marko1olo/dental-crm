@@ -348,11 +348,14 @@ describe("Wave B8 — DmsClaimsRegistry (MEE + Bank Reconciliation) & LicensingS
 	const keyRingMap = new Map<string, string>([["b8-test-k1", publicKeyPem]]);
 	let simulatedNow = new Date("2026-11-20T12:00:00.000Z");
 
+	const CP_ADMIN_SECRET = "wave-b8-control-plane-secret-fixture-0123456789";
+	const prevClinicalAdminSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	let app: FastifyInstance;
 	let headersA: Record<string, string>;
 	let headersB: Record<string, string>;
 
 	before(async () => {
+		process.env.DENTE_CLINICAL_ADMIN_SECRET = CP_ADMIN_SECRET;
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		await seedClinicOrg(ORG_A_ID, USER_A_ID);
 		await seedClinicOrg(ORG_B_ID, USER_B_ID);
@@ -374,6 +377,11 @@ describe("Wave B8 — DmsClaimsRegistry (MEE + Bank Reconciliation) & LicensingS
 	after(async () => {
 		await app.close();
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
+		if (prevClinicalAdminSecret === undefined) {
+			delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		} else {
+			process.env.DENTE_CLINICAL_ADMIN_SECRET = prevClinicalAdminSecret;
+		}
 	});
 
 	it("1. DmsClaimsRegistry: full lifecycle (create -> idempotent items -> MEE defects -> bank reconciliation -> RLS isolation)", async () => {
@@ -818,12 +826,36 @@ describe("Wave B8 — DmsClaimsRegistry (MEE + Bank Reconciliation) & LicensingS
 		const cashPayJson = parseJsonObject(cashboxPayRes.payload);
 		assert.equal(cashPayJson.success, true);
 
-		// 2.7 Проверяем обновление подписки в копейках и RLS-изоляцию `organization_subscriptions`
-		const subUpdateRes = await app.inject({
+		// 2.7 GOV-P0-2: owner с staffToken не может сам повысить тариф (403); обновление доступно Control Plane
+		const ownerSubAttempt = await app.inject({
 			method: "PUT",
 			url: "/api/licensing/subscription",
 			headers: {
 				...headersA,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: {
+				planTier: "network",
+				maxChairs: 10,
+				maxStaff: 50,
+				monthlyPriceKopecks: 1_490_000,
+				features: ["dms_registries", "cloud_sync", "analytics_pro"],
+				expiresAt: "2027-01-15T00:00:00.000Z",
+				gracePeriodDays: 14,
+			},
+		});
+		assert.equal(ownerSubAttempt.statusCode, 403, ownerSubAttempt.payload);
+		assert.equal(
+			parseJsonObject(ownerSubAttempt.payload).error,
+			"SubscriptionManagedByControlPlane",
+		);
+
+		const subUpdateRes = await app.inject({
+			method: "PUT",
+			url: "/api/licensing/subscription",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: headersA[CLINIC_TOKEN_HEADER] ?? "",
+				"x-dente-admin-secret": CP_ADMIN_SECRET,
 				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
