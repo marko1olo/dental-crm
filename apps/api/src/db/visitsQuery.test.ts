@@ -33,7 +33,6 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../tests/support/fixtureOrganizations.js";
-import { db, pool } from "./client.js";
 import { imagingStudies, organizations, patients, visits } from "./schema.js";
 import { acceptVisitDraftInDb } from "./visitsQuery.js";
 
@@ -318,22 +317,26 @@ describe("acceptVisitDraftInDb: ответ по контракту и привя
 				"две карточки совпали целиком — значит они собраны по общему состоянию, а не по приёму",
 			);
 		} finally {
-			await db.execute(
-				sql`update imaging_studies set visit_id = ${FILLED_VISIT_ID} where id = ${IMAGING_STUDY_ID}`,
-			);
-			await db.execute(
-				sql`delete from visits where id = ${secondFilledVisit.id}`,
-			);
-			await db.execute(
-				sql`delete from visits where id = ${secondEmptyVisit.id}`,
-			);
+			await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+				await tx.execute(
+					sql`update imaging_studies set visit_id = ${FILLED_VISIT_ID} where id = ${IMAGING_STUDY_ID}`,
+				);
+				await tx.execute(
+					sql`delete from visits where id = ${secondFilledVisit.id}`,
+				);
+				await tx.execute(
+					sql`delete from visits where id = ${secondEmptyVisit.id}`,
+				);
+			});
 		}
 	});
 
 	it("на закрытый приём отвечает доменным отказом, а не подписывает второй раз", async () => {
-		await db.execute(
-			sql`update visits set status = 'voided' where id = ${FILLED_VISIT_ID}`,
-		);
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.execute(
+				sql`update visits set status = 'voided' where id = ${FILLED_VISIT_ID}`,
+			);
+		});
 		await assert.rejects(
 			() =>
 				withFixtureTenant(ORGANIZATION_ID, async () =>

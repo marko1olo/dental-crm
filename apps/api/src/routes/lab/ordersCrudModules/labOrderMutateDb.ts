@@ -131,7 +131,7 @@ export async function updateLabOrderInDb(
 				.from(labOrders)
 				.where(and(eq(labOrders.id, updateData.parentLabOrderId), eq(labOrders.organizationId, orgId)))
 				.limit(1);
-			if (!parentOrder) return { kind: "not_found" as const };
+			if (!parentOrder) return { kind: "parent_order_not_found" as const };
 		}
 		updatePayload.parentLabOrderId = updateData.parentLabOrderId;
 	}
@@ -142,7 +142,7 @@ export async function updateLabOrderInDb(
 				.from(appointments)
 				.where(and(eq(appointments.id, updateData.fittingAppointmentId), eq(appointments.organizationId, orgId)))
 				.limit(1);
-			if (!appt) return { kind: "not_found" as const };
+			if (!appt) return { kind: "appointment_not_found" as const };
 		}
 		updatePayload.fittingAppointmentId = updateData.fittingAppointmentId;
 	}
@@ -154,7 +154,7 @@ export async function updateLabOrderInDb(
 				.from(dentalLabPartners)
 				.where(and(eq(dentalLabPartners.id, candidateLabId), eq(dentalLabPartners.organizationId, orgId)))
 				.limit(1);
-			if (!lab) return { kind: "not_found" as const };
+			if (!lab) return { kind: "laboratory_not_found" as const };
 		}
 		updatePayload.laboratoryId = candidateLabId;
 	}
@@ -166,7 +166,7 @@ export async function updateLabOrderInDb(
 				.from(users)
 				.where(and(eq(users.id, updateData.doctorId), eq(users.organizationId, orgId)))
 				.limit(1);
-			if (!doc) return { kind: "not_found" as const };
+			if (!doc) return { kind: "doctor_not_found" as const };
 		}
 		updatePayload.doctorId = updateData.doctorId;
 	}

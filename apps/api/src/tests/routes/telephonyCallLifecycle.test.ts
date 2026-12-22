@@ -568,6 +568,7 @@ describe("Telephony Call Lifecycle: Answer & End Fastify Routes", () => {
 				},
 				payload: {
 					from: unknownPhone,
+					to: WEBHOOK_DID_PHONE,
 					message: smsText,
 					sms_id: `sms-${randomSuffix}`,
 				},

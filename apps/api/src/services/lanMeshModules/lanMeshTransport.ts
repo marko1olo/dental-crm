@@ -156,8 +156,19 @@ export async function probeHttpDiscoveryEndpoint(
 	ip: string,
 	port: number,
 	onDiscovered: (ip: string, port: number) => void,
+	signal?: AbortSignal | undefined,
 ): Promise<boolean> {
+	if (signal?.aborted) return false;
 	return new Promise<boolean>((resolve) => {
+		let settled = false;
+		const finish = (ok: boolean): void => {
+			if (settled) return;
+			settled = true;
+			if (signal) {
+				signal.removeEventListener("abort", onAbort);
+			}
+			resolve(ok);
+		};
 		const req = http.request(
 			{
 				hostname: ip,
@@ -169,18 +180,25 @@ export async function probeHttpDiscoveryEndpoint(
 			(res) => {
 				if (res.statusCode && res.statusCode >= 200 && res.statusCode < 400) {
 					onDiscovered(ip, port);
-					resolve(true);
+					finish(true);
 				} else {
-					resolve(false);
+					finish(false);
 				}
 				res.resume();
 			},
 		);
+		const onAbort = (): void => {
+			req.destroy();
+			finish(false);
+		};
+		if (signal) {
+			signal.addEventListener("abort", onAbort, { once: true });
+		}
 
-		req.on("error", () => resolve(false));
+		req.on("error", () => finish(false));
 		req.on("timeout", () => {
 			req.destroy();
-			resolve(false);
+			finish(false);
 		});
 		req.end();
 	});
@@ -189,8 +207,10 @@ export async function probeHttpDiscoveryEndpoint(
 export async function probeSubnetHttpPeers(params: {
 	apiPort: number;
 	targetPorts?: readonly number[] | undefined;
+	signal?: AbortSignal | undefined;
 	onDiscovered: (ip: string, port: number) => void;
 }): Promise<string[]> {
+	if (params.signal?.aborted) return [];
 	const targetPorts = params.targetPorts ?? DEFAULT_MESH_HTTP_PORTS;
 	const discovered: string[] = [];
 	const localAddresses = getLocalLanAddresses();
@@ -200,6 +220,7 @@ export async function probeSubnetHttpPeers(params: {
 	const targets: Array<{ ip: string; port: number }> = [];
 	try {
 		const mdnsServers = await browseMdnsDenteServers(400);
+		if (params.signal?.aborted) return [];
 		for (const svc of mdnsServers) {
 			if (svc.address === primaryIp && svc.apiPort === params.apiPort) continue;
 			if (!targets.some((t) => t.ip === svc.address && t.port === svc.apiPort)) {
@@ -224,11 +245,17 @@ export async function probeSubnetHttpPeers(params: {
 
 	const concurrency = 16;
 	for (let i = 0; i < targets.length; i += concurrency) {
+		if (params.signal?.aborted) break;
 		const batch = targets.slice(i, i + concurrency);
 		const results = await Promise.all(
 			batch.map(async (target) => ({
 				target,
-				ok: await probeHttpDiscoveryEndpoint(target.ip, target.port, params.onDiscovered),
+				ok: await probeHttpDiscoveryEndpoint(
+					target.ip,
+					target.port,
+					params.onDiscovered,
+					params.signal,
+				),
 			})),
 		);
 		for (const item of results) {

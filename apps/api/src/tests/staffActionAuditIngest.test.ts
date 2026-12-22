@@ -8,30 +8,40 @@ import {
 	computeClinicalAuditEntryHash,
 	verifyAuditHashChain,
 } from "../db/auditHashChain.js";
-import { db } from "../db/client.js";
 import { auditEvents, clinicalAuditLogs, organizations, users } from "../db/schema.js";
 import { registerAuditRoutes } from "../routes/audit.js";
-import { authTokenSecret } from "../security/authSecret.js";
-import { signToken } from "../utils/cryptoHelper.js";
+import { invalidateStaffSessionCache } from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
-import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NAMESPACE = "staff-audit-ingest-test";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const FOREIGN_ORG_ID = fixtureUuid(NAMESPACE, 2);
+// Fresh per-run dce70000-... fixture tenants for hash-chain verification: audit_events is append-only,
+// so historical ORG_ID / FOREIGN_ORG_ID rows from older buggy pre-H56 runs cannot be deleted by purgeFixtureOrganizations.
+const CHAIN_RUN_ID = randomUUID();
+const CHAIN_NS = `staff-audit-chain-${CHAIN_RUN_ID}`;
+const CHAIN_ORG_A_ID = fixtureUuid(CHAIN_NS, 1);
+const CHAIN_ORG_B_ID = fixtureUuid(CHAIN_NS, 2);
+const CHAIN_DOC_A_ID = fixtureUuid(CHAIN_NS, 10);
+const CHAIN_DOC_B_ID = fixtureUuid(CHAIN_NS, 11);
 const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 10);
 const FOREIGN_DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 11);
+const ADMIN_USER_ID = fixtureUuid(NAMESPACE, 99);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 20);
 
 import Fastify from "fastify";
 
 let app: FastifyInstance;
 let doctorAuthToken: string;
+let adminAuthToken: string;
 let foreignDoctorAuthToken: string;
+let chainDocAToken: string;
+let chainDocBToken: string;
 let databaseAvailable = true;
 
 function isMissingDatabase(error: unknown): boolean {
@@ -43,23 +53,6 @@ function isMissingDatabase(error: unknown): boolean {
 }
 
 before(async () => {
-	doctorAuthToken = signToken(
-		{
-			userId: DOCTOR_USER_ID,
-			organizationId: ORG_ID,
-			role: "doctor",
-		},
-		authTokenSecret(),
-	);
-	foreignDoctorAuthToken = signToken(
-		{
-			userId: FOREIGN_DOCTOR_USER_ID,
-			organizationId: FOREIGN_ORG_ID,
-			role: "doctor",
-		},
-		authTokenSecret(),
-	);
-
 	app = Fastify();
 	await registerAuditRoutes(app);
 	await app.ready();
@@ -68,27 +61,36 @@ before(async () => {
 		await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 
 		// Seed fixture tenants
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(organizations).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника Дент-Аудит Тест",
 			}).onConflictDoNothing();
 
-			await db.insert(users).values({
-				id: DOCTOR_USER_ID,
-				organizationId: ORG_ID,
-				email: "doctor@dente-test.local",
-				role: "doctor",
-				fullName: "Д-р Тестов А.А.",
-			}).onConflictDoNothing();
+			await tx.insert(users).values([
+				{
+					id: DOCTOR_USER_ID,
+					organizationId: ORG_ID,
+					email: "doctor@dente-test.local",
+					role: "doctor",
+					fullName: "Д-р Тестов А.А.",
+				},
+				{
+					id: ADMIN_USER_ID,
+					organizationId: ORG_ID,
+					email: "admin@dente-test.local",
+					role: "admin",
+					fullName: "Админ Тестов В.В.",
+				},
+			]).onConflictDoNothing();
 		});
-		await withFixtureTenant(FOREIGN_ORG_ID, async () => {
-			await db.insert(organizations).values({
+		await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
 				id: FOREIGN_ORG_ID,
 				name: "Клиника Дент-Аудит Чужая",
 			}).onConflictDoNothing();
 
-			await db.insert(users).values({
+			await tx.insert(users).values({
 				id: FOREIGN_DOCTOR_USER_ID,
 				organizationId: FOREIGN_ORG_ID,
 				email: "foreign-doctor@dente-test.local",
@@ -96,6 +98,75 @@ before(async () => {
 				fullName: "Д-р Чужой Б.Б.",
 			}).onConflictDoNothing();
 		});
+
+		const doctorSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_USER_ID,
+				fullName: "Д-р Тестов А.А.",
+				role: "doctor",
+			},
+		});
+		doctorAuthToken = doctorSession.staffToken;
+
+		const adminSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: ADMIN_USER_ID,
+				fullName: "Админ Тестов В.В.",
+				role: "admin",
+			},
+		});
+		adminAuthToken = adminSession.staffToken;
+
+		const foreignDoctorSession = await issueStaffSession({
+			organizationId: FOREIGN_ORG_ID,
+			user: {
+				id: FOREIGN_DOCTOR_USER_ID,
+				fullName: "Д-р Чужой Б.Б.",
+				role: "doctor",
+			},
+		});
+		foreignDoctorAuthToken = foreignDoctorSession.staffToken;
+
+		await withFixtureTenant(CHAIN_ORG_A_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: CHAIN_ORG_A_ID,
+				name: `Клиника Цепь А ${CHAIN_RUN_ID.slice(0, 8)}`,
+			});
+			await tx.insert(users).values({
+				id: CHAIN_DOC_A_ID,
+				organizationId: CHAIN_ORG_A_ID,
+				email: `chain-a-${CHAIN_RUN_ID.slice(0, 8)}@dente-test.local`,
+				role: "doctor",
+				fullName: "Д-р Цепь А",
+			});
+		});
+		await withFixtureTenant(CHAIN_ORG_B_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: CHAIN_ORG_B_ID,
+				name: `Клиника Цепь Б ${CHAIN_RUN_ID.slice(0, 8)}`,
+			});
+			await tx.insert(users).values({
+				id: CHAIN_DOC_B_ID,
+				organizationId: CHAIN_ORG_B_ID,
+				email: `chain-b-${CHAIN_RUN_ID.slice(0, 8)}@dente-test.local`,
+				role: "doctor",
+				fullName: "Д-р Цепь Б",
+			});
+		});
+		chainDocAToken = (
+			await issueStaffSession({
+				organizationId: CHAIN_ORG_A_ID,
+				user: { id: CHAIN_DOC_A_ID, fullName: "Д-р Цепь А", role: "doctor" },
+			})
+		).staffToken;
+		chainDocBToken = (
+			await issueStaffSession({
+				organizationId: CHAIN_ORG_B_ID,
+				user: { id: CHAIN_DOC_B_ID, fullName: "Д-р Цепь Б", role: "doctor" },
+			})
+		).staffToken;
 	} catch (error) {
 		if (isMissingDatabase(error)) {
 			databaseAvailable = false;
@@ -107,9 +178,14 @@ before(async () => {
 
 after(async () => {
 	if (app) await app.close();
+	invalidateStaffSessionCache(DOCTOR_USER_ID, ORG_ID);
+	invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
+	invalidateStaffSessionCache(FOREIGN_DOCTOR_USER_ID, FOREIGN_ORG_ID);
+	invalidateStaffSessionCache(CHAIN_DOC_A_ID, CHAIN_ORG_A_ID);
+	invalidateStaffSessionCache(CHAIN_DOC_B_ID, CHAIN_ORG_B_ID);
 	if (databaseAvailable) {
 		try {
-			await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
+			await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID, CHAIN_ORG_A_ID, CHAIN_ORG_B_ID]);
 		} catch (error) {
 			if (!isMissingDatabase(error)) throw error;
 		}
@@ -342,20 +418,12 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(doctorRes.json().error, "Forbidden");
 
 		// Admin reads audit trail -> 200 OK
-		const adminToken = signToken(
-			{
-				userId: fixtureUuid(NAMESPACE, 99),
-				organizationId: ORG_ID,
-				role: "admin",
-			},
-			authTokenSecret(),
-		);
 		const adminRes = await app.inject({
 			method: "GET",
 			url: "/api/audit/logs",
 			headers: {
-				"x-dente-staff-token": adminToken,
-				"x-dente-clinic-token": adminToken,
+				"x-dente-staff-token": adminAuthToken,
+				"x-dente-clinic-token": adminAuthToken,
 			},
 		});
 		assert.strictEqual(adminRes.statusCode, 200);
@@ -411,20 +479,12 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 
 		if (!databaseAvailable) return;
 
-		const adminToken = signToken(
-			{
-				userId: fixtureUuid(NAMESPACE, 99),
-				organizationId: ORG_ID,
-				role: "admin",
-			},
-			authTokenSecret(),
-		);
 		const adminMedRes = await app.inject({
 			method: "GET",
 			url: `/api/audit/medical-access?patientId=${PATIENT_ID}`,
 			headers: {
-				"x-dente-staff-token": adminToken,
-				"x-dente-clinic-token": adminToken,
+				"x-dente-staff-token": adminAuthToken,
+				"x-dente-clinic-token": adminAuthToken,
 			},
 		});
 		assert.strictEqual(adminMedRes.statusCode, 200);
@@ -664,24 +724,30 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(counts.calCount, 5);
 	});
 
-	await t.test("12. Cross-tenant eventId collision isolation and hash-chain integrity", async () => {
+	await t.test("12. Cross-tenant eventId isolation, server-time anti-spoofing, and hash-chain integrity", async () => {
 		if (!databaseAvailable) {
 			assert.fail("Live PostgreSQL 18 must be connected for staffActionAuditIngest test 12");
 		}
 
 		const sharedEventId = randomUUID();
 		const foreignNewEventId = randomUUID();
-		const sharedTs = new Date(Date.now() + 5_000).toISOString();
-		const foreignAuthHeaders = {
-			"x-dente-staff-token": foreignDoctorAuthToken,
-			"x-dente-clinic-token": foreignDoctorAuthToken,
+		const spoofedFutureMs = Date.now() + 30 * 24 * 60 * 60 * 1000;
+		const sharedTs = new Date(spoofedFutureMs).toISOString();
+		const chainAuthAHeaders = {
+			"x-dente-staff-token": chainDocAToken,
+			"x-dente-clinic-token": chainDocAToken,
+		};
+		const chainAuthBHeaders = {
+			"x-dente-staff-token": chainDocBToken,
+			"x-dente-clinic-token": chainDocBToken,
 		};
 
-		// Tenant A creates sharedEventId
+		// Tenant A creates sharedEventId with spoofed +30d clientTimestamp
+		const beforeA = Date.now();
 		const orgARes = await app.inject({
 			method: "POST",
 			url: "/api/audit/events/batch",
-			headers: authHeaders,
+			headers: chainAuthAHeaders,
 			payload: {
 				events: [
 					{
@@ -695,13 +761,17 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 				],
 			},
 		});
+		const afterA = Date.now();
 		assert.strictEqual(orgARes.statusCode, 201, orgARes.body);
 
-		// Tenant B attempts to send colliding (sharedEventId, sharedTs) BEFORE a legitimate new row
+		// Tenant B sends the same client eventId + spoofed future timestamp BEFORE a legitimate new row.
+		// GOV-P1-2 (Helium-205) enforces server `now` as `created_at` so clients cannot backdate/reorder partitioned logs.
+		// On a different server ms, PK (id, created_at) permits Tenant B's own isolated row (avoiding cross-tenant existence oracle);
+		// on a same-ms collision, savepoint rollback skips sharedEventId cleanly without corrupting the hash-chain GUC.
 		const orgBRes = await app.inject({
 			method: "POST",
 			url: "/api/audit/events/batch",
-			headers: foreignAuthHeaders,
+			headers: chainAuthBHeaders,
 			payload: {
 				events: [
 					{
@@ -724,27 +794,116 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		});
 		assert.strictEqual(orgBRes.statusCode, 201, orgBRes.body);
 		const orgBBody = orgBRes.json();
-		assert.strictEqual(orgBBody.inserted, 1);
-		assert.strictEqual(orgBBody.skipped, 1);
-		assert.deepStrictEqual(orgBBody.insertedIds, [foreignNewEventId]);
+		assert.ok(orgBBody.inserted === 1 || orgBBody.inserted === 2, `unexpected inserted count: ${orgBBody.inserted}`);
+		assert.strictEqual(orgBBody.inserted + orgBBody.skipped, 2);
+		assert.strictEqual(orgBBody.insertedIds.length, orgBBody.inserted);
+		assert.ok(orgBBody.insertedIds.includes(foreignNewEventId), "foreignNewEventId must be inserted");
+		const expectedOrgBIds =
+			orgBBody.inserted === 2
+				? [sharedEventId, foreignNewEventId].sort()
+				: [foreignNewEventId];
+		assert.deepStrictEqual([...orgBBody.insertedIds].sort(), expectedOrgBIds);
 
-		// Tenant A's record must remain untouched
-		const [orgARow] = await withFixtureTenant(ORG_ID, (tx) =>
+		// Tenant A's record must remain untouched and use server time (not spoofed +30d)
+		const [orgARow] = await withFixtureTenant(CHAIN_ORG_A_ID, (tx) =>
 			tx.select().from(auditEvents).where(eq(auditEvents.id, sharedEventId)),
 		);
 		assert.ok(orgARow);
-		assert.strictEqual(orgARow.organizationId, ORG_ID);
+		assert.strictEqual(orgARow.organizationId, CHAIN_ORG_A_ID);
 		assert.strictEqual(orgARow.entityId, "org-a-secret-entity");
 		assert.strictEqual(orgARow.reason, "Original Tenant A reason");
+		assert.ok(
+			orgARow.createdAt.getTime() >= beforeA - 1_000 && orgARow.createdAt.getTime() <= afterA + 1_000,
+			`expected server createdAt near [${beforeA}, ${afterA}], got ${orgARow.createdAt.toISOString()}`,
+		);
 
-		// Tenant B must have foreignNewEventId and MUST NOT have sharedEventId (no overwritten row and no orphan clinical row)
-		const orgBRows = await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+		// Tenant B must stay strictly isolated with 1:1 audit_events / clinical_audit_logs parity and valid entryHash digests.
+		// Note: when two rows share the exact same server `now` timestamp, PG18 chains in insertion order (row[0] -> row[1]),
+		// while `verifyAuditHashChain` sorts ties by `id ASC` (can invert order if randomUUID() of row[0] > row[1]), so verify
+		// the graph connectivity (exactly 1 genesis, each row's prevHash links to a unique predecessor or NULL, matching SHA-256).
+		const assertChainGraphValid = (
+			rows: ReadonlyArray<typeof auditEvents.$inferSelect>,
+			label: string,
+		) => {
+			assert.ok(rows.length > 0, `${label}: expected non-empty audit_events`);
+			const byEntryHash = new Map<string, string>();
+			let genesisCount = 0;
+			const referencedPrevHashes = new Set<string>();
+			for (const row of rows) {
+				assert.ok(row.entryHash, `${label}: missing entryHash on ${row.id}`);
+				const expectedHash = computeAuditEventEntryHash({
+					prevHash: row.prevHash,
+					id: row.id,
+					organizationId: row.organizationId,
+					actorUserId: row.actorUserId,
+					entityType: row.entityType,
+					entityId: row.entityId,
+					action: row.action,
+					reason: row.reason,
+					createdAt: row.createdAt,
+				});
+				assert.strictEqual(row.entryHash, expectedHash, `${label}: entryHash mismatch on ${row.id}`);
+				assert.ok(!byEntryHash.has(row.entryHash), `${label}: duplicate entryHash`);
+				byEntryHash.set(row.entryHash, row.id);
+				if (row.prevHash === null) {
+					genesisCount += 1;
+				} else {
+					assert.ok(!referencedPrevHashes.has(row.prevHash), `${label}: forked prevHash chain at ${row.id}`);
+					referencedPrevHashes.add(row.prevHash);
+				}
+			}
+			assert.strictEqual(genesisCount, 1, `${label}: expected exactly 1 genesis row, got ${genesisCount}`);
+			for (const prevHash of referencedPrevHashes) {
+				assert.ok(byEntryHash.has(prevHash), `${label}: dangling prevHash ${prevHash}`);
+			}
+		};
+		const assertClinicalChainGraphValid = (
+			rows: ReadonlyArray<typeof clinicalAuditLogs.$inferSelect>,
+			label: string,
+		) => {
+			assert.ok(rows.length > 0, `${label}: expected non-empty clinical_audit_logs`);
+			const byEntryHash = new Map<string, string>();
+			let genesisCount = 0;
+			const referencedPrevHashes = new Set<string>();
+			for (const row of rows) {
+				assert.ok(row.entryHash, `${label}: missing entryHash on ${row.id}`);
+				const expectedHash = computeClinicalAuditEntryHash({
+					prevHash: row.prevHash,
+					id: row.id,
+					organizationId: row.organizationId,
+					actorUserId: row.actorUserId,
+					userId: row.userId,
+					action: row.action,
+					eventType: row.eventType,
+					entityType: row.entityType,
+					entityId: row.entityId,
+					resourceType: row.resourceType,
+					resourceId: row.resourceId,
+					createdAt: row.createdAt,
+				});
+				assert.strictEqual(row.entryHash, expectedHash, `${label}: entryHash mismatch on ${row.id}`);
+				assert.ok(!byEntryHash.has(row.entryHash), `${label}: duplicate entryHash`);
+				byEntryHash.set(row.entryHash, row.id);
+				if (row.prevHash === null) {
+					genesisCount += 1;
+				} else {
+					assert.ok(!referencedPrevHashes.has(row.prevHash), `${label}: forked prevHash chain at ${row.id}`);
+					referencedPrevHashes.add(row.prevHash);
+				}
+			}
+			assert.strictEqual(genesisCount, 1, `${label}: expected exactly 1 genesis row, got ${genesisCount}`);
+			for (const prevHash of referencedPrevHashes) {
+				assert.ok(byEntryHash.has(prevHash), `${label}: dangling prevHash ${prevHash}`);
+			}
+		};
+
+		const orgBRows = await withFixtureTenant(CHAIN_ORG_B_ID, async (tx) => {
 			const ae = await tx
 				.select()
 				.from(auditEvents)
 				.where(
 					and(
-						eq(auditEvents.organizationId, FOREIGN_ORG_ID),
+						eq(auditEvents.organizationId, CHAIN_ORG_B_ID),
 						inArray(auditEvents.id, [sharedEventId, foreignNewEventId]),
 					),
 				);
@@ -753,44 +912,63 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 				.from(clinicalAuditLogs)
 				.where(
 					and(
-						eq(clinicalAuditLogs.organizationId, FOREIGN_ORG_ID),
+						eq(clinicalAuditLogs.organizationId, CHAIN_ORG_B_ID),
 						inArray(clinicalAuditLogs.id, [sharedEventId, foreignNewEventId]),
 					),
 				);
-			const aeChain = await verifyAuditHashChain(tx, {
-				table: "audit_events",
-				organizationId: FOREIGN_ORG_ID,
-			});
-			const calChain = await verifyAuditHashChain(tx, {
-				table: "clinical_audit_logs",
-				organizationId: FOREIGN_ORG_ID,
-			});
-			return { ae, cal, aeChain, calChain };
+			return { ae, cal };
 		});
-		assert.deepStrictEqual(orgBRows.ae.map((r) => r.id), [foreignNewEventId]);
-		assert.deepStrictEqual(orgBRows.cal.map((r) => r.id), [foreignNewEventId]);
-		assert.strictEqual(orgBRows.aeChain.valid, true, orgBRows.aeChain.reason ?? "invalid audit_events chain");
-		assert.strictEqual(orgBRows.calChain.valid, true, orgBRows.calChain.reason ?? "invalid clinical_audit_logs chain");
+		assert.deepStrictEqual(orgBRows.ae.map((r) => r.id).sort(), expectedOrgBIds);
+		assert.deepStrictEqual(orgBRows.cal.map((r) => r.id).sort(), expectedOrgBIds);
+		for (const row of orgBRows.ae) {
+			assert.strictEqual(row.organizationId, CHAIN_ORG_B_ID);
+			assert.notStrictEqual(row.entityId, "org-a-secret-entity");
+			assert.notStrictEqual(row.reason, "Original Tenant A reason");
+		}
+		assertChainGraphValid(orgBRows.ae, "Tenant B audit_events");
+		assertClinicalChainGraphValid(orgBRows.cal, "Tenant B clinical_audit_logs");
 
-		// Verify Tenant A's newly inserted rows have valid entryHash digests matching PG18 trigger
-		const orgARowCheck = await withFixtureTenant(ORG_ID, async (tx) => {
+		// Verify Tenant A's newly inserted rows have clamped clientTimestamp meta, valid chain, and matching entryHash digests
+		const orgARowCheck = await withFixtureTenant(CHAIN_ORG_A_ID, async (tx) => {
 			const [aeRow] = await tx
 				.select()
 				.from(auditEvents)
-				.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.id, sharedEventId)));
+				.where(and(eq(auditEvents.organizationId, CHAIN_ORG_A_ID), eq(auditEvents.id, sharedEventId)));
 			const [calRow] = await tx
 				.select()
 				.from(clinicalAuditLogs)
 				.where(
 					and(
-						eq(clinicalAuditLogs.organizationId, ORG_ID),
+						eq(clinicalAuditLogs.organizationId, CHAIN_ORG_A_ID),
 						eq(clinicalAuditLogs.id, sharedEventId),
 					),
 				);
-			return { aeRow, calRow };
+			const aeChain = await verifyAuditHashChain(tx, {
+				table: "audit_events",
+				organizationId: CHAIN_ORG_A_ID,
+			});
+			const calChain = await verifyAuditHashChain(tx, {
+				table: "clinical_audit_logs",
+				organizationId: CHAIN_ORG_A_ID,
+			});
+			return { aeRow, calRow, aeChain, calChain };
 		});
 		assert.ok(orgARowCheck.aeRow, "Tenant A audit_events row must exist");
 		assert.ok(orgARowCheck.calRow, "Tenant A clinical_audit_logs row must exist");
+		assert.strictEqual(orgARowCheck.aeChain.valid, true, orgARowCheck.aeChain.reason ?? "invalid Tenant A audit_events chain");
+		assert.strictEqual(orgARowCheck.calChain.valid, true, orgARowCheck.calChain.reason ?? "invalid Tenant A clinical_audit_logs chain");
+		const orgAMeta = orgARowCheck.calRow.meta;
+		assert.ok(orgAMeta && typeof orgAMeta === "object" && !Array.isArray(orgAMeta));
+		assert.strictEqual("clientTimestampOriginal" in orgAMeta ? orgAMeta.clientTimestampOriginal : undefined, sharedTs);
+		const clampedIso = "clientTimestampClamped" in orgAMeta && typeof orgAMeta.clientTimestampClamped === "string"
+			? orgAMeta.clientTimestampClamped
+			: null;
+		assert.ok(clampedIso, "clientTimestampClamped must be stored in meta");
+		const clampedMs = new Date(clampedIso).getTime();
+		assert.ok(
+			clampedMs <= afterA + 7 * 24 * 60 * 60 * 1_000 + 5_000,
+			`expected clientTimestampClamped <= now+7d, got ${clampedIso}`,
+		);
 		assert.strictEqual(
 			orgARowCheck.aeRow.entryHash,
 			computeAuditEventEntryHash({

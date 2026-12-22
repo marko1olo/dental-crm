@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
-import { organizations, users } from "../../db/schema.js";
+import { dentalLabPartners, labOrders, organizations, patients, users } from "../../db/schema.js";
 import {
 	calculateBusinessDaysDueDate,
 	CANONICAL_DENTAL_LAB_PRESETS,
 	checkPlanContinuitySchema,
 } from "../../routes/lab/index.js";
+import { putLabOrderHandler } from "../../routes/lab/ordersCrudModules/labOrderPutHandler.js";
 import { handleCheckPlanContinuity } from "../../routes/lab/ordersCrudModules/labPresetsHandlers.js";
 import { batchPatchLabOrdersHandler } from "../../routes/lab/patchModules/labOrderBatchPatchHandler.js";
 import { labOrderPatchSchema } from "../../routes/lab/patchModules/labOrderPatchSchema.js";
@@ -34,17 +35,20 @@ import {
 
 const FIXTURE_NS = "dentalLabRoutes";
 const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const FOREIGN_ORG_ID = fixtureUuid(FIXTURE_NS, 101);
 const DOCTOR_ID = fixtureUuid(FIXTURE_NS, 2);
 const PATIENT_ID = fixtureUuid(FIXTURE_NS, 3);
 const MISSING_PLAN_ID = fixtureUuid(FIXTURE_NS, 4);
 const MISSING_ORDER_ID = fixtureUuid(FIXTURE_NS, 5);
+const EXISTING_ORDER_ID = fixtureUuid(FIXTURE_NS, 6);
+const FOREIGN_LAB_ID = fixtureUuid(FIXTURE_NS, 102);
 
 let app: FastifyInstance;
 let clinicToken = "";
 let staffToken = "";
 
 before(async () => {
-	await purgeFixtureOrganizations([ORG_ID]);
+	await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 	await withFixtureTenant(ORG_ID, async (tx) => {
 		await tx
 			.insert(organizations)
@@ -57,10 +61,43 @@ before(async () => {
 				organizationId: ORG_ID,
 				fullName: "Врач Ортопед Тестовый",
 				role: "doctor",
-				loginId: `dlr-doc-${DOCTOR_ID.slice(0, 8)}`,
 				isMedicalWorker: true,
 				canSignMedicalRecords: true,
 				isActive: true,
+			})
+			.onConflictDoNothing();
+		await tx
+			.insert(patients)
+			.values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Пациент ЗТЛ Тестовый",
+				status: "active",
+			})
+			.onConflictDoNothing();
+		await tx
+			.insert(labOrders)
+			.values({
+				id: EXISTING_ORDER_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				doctorId: DOCTOR_ID,
+				secureToken: "dlr-existing-order-token",
+				status: "draft",
+			})
+			.onConflictDoNothing();
+	});
+	await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+		await tx
+			.insert(organizations)
+			.values({ id: FOREIGN_ORG_ID, name: "Foreign Lab Clinic", inn: "7700000915" })
+			.onConflictDoNothing();
+		await tx
+			.insert(dentalLabPartners)
+			.values({
+				id: FOREIGN_LAB_ID,
+				organizationId: FOREIGN_ORG_ID,
+				name: "Чужая лаборатория",
 			})
 			.onConflictDoNothing();
 	});
@@ -91,13 +128,16 @@ before(async () => {
 	app.get("/__test/warranty-passport/:id", async (request, reply) =>
 		handleGetWarrantyPassport(request, reply),
 	);
+	app.put("/__test/lab-orders/:id", async (request, reply) =>
+		putLabOrderHandler(request, reply),
+	);
 	await app.ready();
 });
 
 after(async () => {
 	await app?.close();
 	invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
-	await purgeFixtureOrganizations([ORG_ID]);
+	await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 });
 
 describe("Dental Lab Express Presets & Autonomy Invariants", () => {
@@ -309,5 +349,87 @@ describe("Dental Lab & Warranty Contract & Patch Invariants (Red Team Fixes)", (
 		assert.equal(parsed.ceramicTrialDate, "2026-10-20T11:00:00.000Z");
 		assert.equal(parsed.deliveryDate, "2026-10-25T12:00:00.000Z");
 		assert.equal(parsed.stage, "fitting_ready");
+	});
+
+	it("putLabOrderHandler returns distinct 404 errors for missing order vs missing/foreign related entities and updates valid order", async () => {
+		const authHeaders = {
+			"content-type": "application/json",
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
+		};
+
+		const missingOrderRes = await app.inject({
+			method: "PUT",
+			url: `/__test/lab-orders/${MISSING_ORDER_ID}`,
+			headers: authHeaders,
+			payload: { material: "zirconia" },
+		});
+		assert.equal(missingOrderRes.statusCode, 404, missingOrderRes.body);
+		assert.equal(missingOrderRes.json<{ error: string }>().error, "LabOrderNotFound");
+
+		const cases: ReadonlyArray<{
+			readonly label: string;
+			readonly payload: Record<string, string>;
+			readonly expectedError: string;
+			readonly messageContains: string;
+		}> = [
+			{
+				label: "missing parentLabOrderId",
+				payload: { parentLabOrderId: fixtureUuid(FIXTURE_NS, 201) },
+				expectedError: "ParentLabOrderNotFound",
+				messageContains: "Исходный заказ",
+			},
+			{
+				label: "missing fittingAppointmentId",
+				payload: { fittingAppointmentId: fixtureUuid(FIXTURE_NS, 202) },
+				expectedError: "AppointmentNotFound",
+				messageContains: "примерку",
+			},
+			{
+				label: "missing laboratoryId",
+				payload: { laboratoryId: fixtureUuid(FIXTURE_NS, 203) },
+				expectedError: "LabPartnerNotFound",
+				messageContains: "лаборатория",
+			},
+			{
+				label: "foreign-tenant laboratoryId",
+				payload: { laboratoryId: FOREIGN_LAB_ID },
+				expectedError: "LabPartnerNotFound",
+				messageContains: "лаборатория",
+			},
+			{
+				label: "missing doctorId",
+				payload: { doctorId: fixtureUuid(FIXTURE_NS, 204) },
+				expectedError: "DoctorNotFound",
+				messageContains: "врач",
+			},
+		];
+
+		for (const item of cases) {
+			const res = await app.inject({
+				method: "PUT",
+				url: `/__test/lab-orders/${EXISTING_ORDER_ID}`,
+				headers: authHeaders,
+				payload: item.payload,
+			});
+			assert.equal(res.statusCode, 404, `${item.label}: expected 404, got ${res.statusCode}: ${res.body}`);
+			const body = res.json<{ error: string; message: string }>();
+			assert.equal(body.error, item.expectedError, `${item.label}: wrong error code`);
+			assert.ok(
+				body.message.toLowerCase().includes(item.messageContains.toLowerCase()),
+				`${item.label}: message "${body.message}" must mention "${item.messageContains}"`,
+			);
+		}
+
+		const okRes = await app.inject({
+			method: "PUT",
+			url: `/__test/lab-orders/${EXISTING_ORDER_ID}`,
+			headers: authHeaders,
+			payload: { doctorId: DOCTOR_ID, material: "E.max" },
+		});
+		assert.equal(okRes.statusCode, 200, okRes.body);
+		const okBody = okRes.json<{ success: boolean; data: { material: string } }>();
+		assert.equal(okBody.success, true);
+		assert.equal(okBody.data.material, "E.max");
 	});
 });

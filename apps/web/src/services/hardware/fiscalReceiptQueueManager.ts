@@ -12,6 +12,7 @@
 import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
 import { HttpResponseError } from "../../lib/apiResponseHandler.js";
+import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageRemoveItem,
@@ -678,12 +679,11 @@ function buildFiscalMutationHeaders(
 	options?: FiscalMutationRequestOptions,
 ): Record<string, string> {
 	const cleaned = buildCleanReadHeaders(options?.headers);
-	const headers: Record<string, string> = {
+	return denteClinicalMutationHeaders({
 		...cleaned,
 		"Content-Type": "application/json",
 		"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-	};
-	return headers;
+	});
 }
 
 export async function retryFiscalQueueItemApi(

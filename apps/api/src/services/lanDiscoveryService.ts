@@ -135,9 +135,17 @@ export function sendLanDiscoveryUdpPacket(
 			}
 		}
 		const buf = typeof payload === "string" ? Buffer.from(payload, "utf8") : payload;
-		sock.send(buf, 0, buf.length, port, address, () => {
+		try {
+			sock.send(buf, 0, buf.length, port, address, (err) => {
+				if (err) {
+					logger.debug({ err: safeLogError(err), address, port }, "LAN discovery UDP send failed");
+				}
+				resolve();
+			});
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), address, port }, "LAN discovery UDP socket closed before send");
 			resolve();
-		});
+		}
 	});
 }
 

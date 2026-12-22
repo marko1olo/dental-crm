@@ -84,6 +84,34 @@ export async function putLabOrderHandler(
 		return reply.code(404).send({ error: "LabOrderNotFound", message: "Заказ ЗТЛ не найден." });
 	}
 
+	if (result.kind === "parent_order_not_found") {
+		return reply.code(404).send({
+			error: "ParentLabOrderNotFound",
+			message: "Исходный заказ ЗТЛ не найден в вашей клинике. Проверьте связь с предыдущим нарядом.",
+		});
+	}
+
+	if (result.kind === "appointment_not_found") {
+		return reply.code(404).send({
+			error: "AppointmentNotFound",
+			message: "Запись на примерку не найдена в вашей клинике. Выберите актуальный визит в расписании.",
+		});
+	}
+
+	if (result.kind === "laboratory_not_found") {
+		return reply.code(404).send({
+			error: "LabPartnerNotFound",
+			message: "Зуботехническая лаборатория не найдена в вашей клинике. Выберите лабораторию из списка.",
+		});
+	}
+
+	if (result.kind === "doctor_not_found") {
+		return reply.code(404).send({
+			error: "DoctorNotFound",
+			message: "Указанный врач не найден в вашей клинике. Выберите сотрудника из списка.",
+		});
+	}
+
 	if (result.kind === "locked_installed") {
 		return reply.code(409).send({
 			error: "locked_installed",

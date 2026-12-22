@@ -65,6 +65,8 @@ export class LanMeshService {
 	private readonly leaseSecret?: string | undefined;
 	private readonly leaseHeartbeatIntervalMs: number;
 	private readonly leaseFailoverCheckIntervalMs: number;
+	private readonly probeOnStart: boolean;
+	private probeAbortController: AbortController | null = null;
 
 	private udpState: MeshUdpSocketState = {
 		udpSocket: null,
@@ -108,6 +110,7 @@ export class LanMeshService {
 		this.leaseHeartbeatIntervalMs =
 			config.leaseHeartbeatIntervalMs || DEFAULT_LEASE_HEARTBEAT_INTERVAL_MS;
 		this.leaseFailoverCheckIntervalMs = config.leaseFailoverCheckIntervalMs || 2500;
+		this.probeOnStart = config.probeOnStart ?? true;
 		this.vectorClockEngine = config.vectorClockEngine || new VectorClockEngine();
 
 		this.topologyManager = new LanMeshTopologyManager({
@@ -175,7 +178,14 @@ export class LanMeshService {
 			void this.flushOfflineMutationQueue();
 		}, 4000);
 
-		void this.probeSubnetHttp();
+		this.probeAbortController?.abort();
+		this.probeAbortController = new AbortController();
+		if (this.probeOnStart) {
+			void this.probeSubnetHttp(
+				DEFAULT_MESH_HTTP_PORTS,
+				this.probeAbortController.signal,
+			);
+		}
 
 		this.logger?.info?.(
 			`[LanMeshService] Started LAN Mesh Node '${this.nodeId}' (Role: ${this.role}, Clinic: ${this.clinicId}, API: ${this.apiPort}, UDP: ${this.udpPort})`,
@@ -186,6 +196,10 @@ export class LanMeshService {
 
 	stop(): void {
 		this.isRunning = false;
+		if (this.probeAbortController) {
+			this.probeAbortController.abort();
+			this.probeAbortController = null;
+		}
 		clearMeshTimerSet(this.timers);
 		this.udpState = closeMeshUdpSocket(this.udpState, this.logger);
 		this.logger?.info?.(`[LanMeshService] Stopped LAN Mesh Node '${this.nodeId}'`);
@@ -258,10 +272,12 @@ export class LanMeshService {
 
 	async probeSubnetHttp(
 		targetPorts: readonly number[] = DEFAULT_MESH_HTTP_PORTS,
+		signal?: AbortSignal | undefined,
 	): Promise<string[]> {
 		return probeSubnetHttpPeers({
 			apiPort: this.apiPort,
 			targetPorts,
+			...(signal ? { signal } : {}),
 			onDiscovered: (ip, port) => {
 				void this.performHandshakeWithPeer(ip, port);
 			},
