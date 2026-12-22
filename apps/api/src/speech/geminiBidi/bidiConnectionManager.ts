@@ -8,6 +8,7 @@ import { Buffer } from "node:buffer";
 import { EventEmitter } from "node:events";
 import { URL } from "node:url";
 import WebSocket, { type ClientOptions, type Data } from "ws";
+import { z } from "zod";
 import { getNetworkShieldWsAgent } from "../../ai/network/networkShield.js";
 import {
 	assertAiPrivacyAllowsOutbound,
@@ -54,6 +55,37 @@ const logger = createApiLogger("geminiBidiBridge");
  * - serverContent.inputTranscription.text -> { type: 'final', text: ... }
  * - ZERO searching in modelTurn.parts for Live STT transcription!
  */
+const bidiServerMessageSchema = z
+	.object({
+		setupComplete: z.unknown().optional(),
+		error: z
+			.object({
+				code: z.union([z.number(), z.string()]).optional(),
+				message: z.string().optional(),
+				status: z.string().optional(),
+			})
+			.passthrough()
+			.optional(),
+		serverContent: z
+			.object({
+				turnComplete: z.boolean().optional(),
+				interimInputTranscription: z
+					.object({ text: z.string().optional() })
+					.passthrough()
+					.optional(),
+				inputTranscription: z
+					.object({ text: z.string().optional() })
+					.passthrough()
+					.optional(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
+
+const MAX_BIDI_WS_PAYLOAD_BYTES = 4 * 1024 * 1024;
+const BIDI_WS_HANDSHAKE_TIMEOUT_MS = 10_000;
+
 export function parseBidiServerMessage(
 	data: Data | string,
 ): GeminiBidiParsedMessage | null {
@@ -71,7 +103,12 @@ export function parseBidiServerMessage(
 			return null;
 		}
 
-		const payload = JSON.parse(rawStr);
+		const parsedRaw: unknown = JSON.parse(rawStr);
+		const validated = bidiServerMessageSchema.safeParse(parsedRaw);
+		if (!validated.success) {
+			return null;
+		}
+		const payload = validated.data;
 
 		if (payload.setupComplete !== undefined) {
 			return { isSetupComplete: true };
@@ -200,6 +237,7 @@ export class GeminiBidiBridge extends EventEmitter {
 	private isSetupDone = false;
 	private isClosed = false;
 	private reconnectAttempts = 0;
+	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	private readonly maxRetries: number;
 	private readonly streamer: BidiAudioStreamer;
 	private fullFinalizedText = "";
@@ -360,6 +398,8 @@ export class GeminiBidiBridge extends EventEmitter {
 				"User-Agent": "Dente-Clinic-BidiBridge/1.0",
 				...buildSealedSpeechAuthHeaders(route),
 			},
+			maxPayload: MAX_BIDI_WS_PAYLOAD_BYTES,
+			handshakeTimeout: BIDI_WS_HANDSHAKE_TIMEOUT_MS,
 			...(wsAgent ? { agent: wsAgent } : {}),
 		};
 
@@ -499,11 +539,31 @@ export class GeminiBidiBridge extends EventEmitter {
 		this.safeEmitError(error);
 	}
 
+	private clearReconnectTimer(): void {
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = null;
+		}
+	}
+
+	private detachSocketListeners(socket: SpeechWebSocketLike): void {
+		try {
+			socket.removeAllListeners();
+		} catch (err) {
+			logger.debug({ err: safeLogError(err) }, "Failed to detach Gemini Bidi WebSocket listeners");
+		}
+	}
+
 	private handleSocketClose(code: number, reason: string): void {
 		this.isConnected = false;
 		this.isSetupDone = false;
+		if (this.ws) {
+			this.detachSocketListeners(this.ws);
+			this.ws = null;
+		}
 
 		if (this.isClosed) {
+			this.clearReconnectTimer();
 			this.emit("close", code, reason);
 			return;
 		}
@@ -527,13 +587,16 @@ export class GeminiBidiBridge extends EventEmitter {
 				reason: `Abnormal close ${code}: ${reason}`,
 			});
 
-			setTimeout(() => {
+			this.clearReconnectTimer();
+			this.reconnectTimer = setTimeout(() => {
+				this.reconnectTimer = null;
 				if (!this.isClosed) {
 					this.initiateSocketConnection().catch((reconnErr) => {
 						this.safeEmitError(reconnErr);
 					});
 				}
 			}, 1000);
+			this.reconnectTimer.unref?.();
 			return;
 		}
 
@@ -590,7 +653,9 @@ export class GeminiBidiBridge extends EventEmitter {
 		});
 
 		// Small delay before reconnecting with fresh key
-		setTimeout(() => {
+		this.clearReconnectTimer();
+		this.reconnectTimer = setTimeout(() => {
+			this.reconnectTimer = null;
 			if (!this.isClosed) {
 				this.initiateSocketConnection()
 					.then(() => {
@@ -604,6 +669,7 @@ export class GeminiBidiBridge extends EventEmitter {
 					});
 			}
 		}, 800);
+		this.reconnectTimer.unref?.();
 	}
 
 	private safeEmitError(error: Error): void {
@@ -700,15 +766,21 @@ export class GeminiBidiBridge extends EventEmitter {
 	 */
 	public close(code = 1000, reason = "Client Closed"): void {
 		this.isClosed = true;
+		this.clearReconnectTimer();
 		this.streamer.clear();
 
 		if (this.ws) {
+			const socket = this.ws;
+			this.ws = null;
 			try {
-				this.ws.close(code, reason);
+				this.detachSocketListeners(socket);
+				socket.on("error", (err) => {
+					logger.debug({ err: safeLogError(err) }, "Ignored Gemini Bidi WebSocket error during close");
+				});
+				socket.close(code, reason);
 			} catch (err) {
 				logger.debug({ err: safeLogError(err) }, "Failed to close Gemini Bidi WebSocket");
 			}
-			this.ws = null;
 		}
 
 		this.isConnected = false;

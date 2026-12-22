@@ -14,6 +14,7 @@ import {
 	treatmentPlans,
 } from "../../db/schema.js";
 import { verifyOtpCode } from "../treatmentPlan/pep/pepOtpService.js";
+import { buildOfficialPepAttestationSvg } from "../../services/medlegal/signingEngine/signingEngine.js";
 import { extractPortalPatient } from "./portalAuthStore.js";
 import { DEFAULT_PORTAL_CONSENTS_CATALOG } from "./portalConsentsData.js";
 import {
@@ -25,6 +26,7 @@ import {
 	approveTreatmentPlanBodySchema,
 	selectTierBodySchema,
 	signConsentBodySchema,
+	validateSafeSignatureSvg,
 } from "./types.js";
 import { isValidUuid } from "@dental/shared";
 
@@ -140,6 +142,10 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				const auditSignedAt = readStringProp(auditRecord, "signedAtIso");
 				const isSigned = Boolean(foundDb?.grantedAt || auditSignedAt);
 
+				const rawAuditSvg = readStringProp(auditRecord, "signatureSvg");
+				const safeAuditSvg =
+					rawAuditSvg && validateSafeSignatureSvg(rawAuditSvg).valid ? rawAuditSvg : undefined;
+
 				return {
 					...cat,
 					status: isSigned ? ("signed" as const) : ("pending_signature" as const),
@@ -150,7 +156,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 								ipAddress: readStringProp(auditRecord, "ipAddress") || "127.0.0.1",
 								integrityHash: readStringProp(auditRecord, "integrityHash") || "",
 								signedAtIso: auditSignedAt || "",
-								signatureSvg: readStringProp(auditRecord, "signatureSvg") || undefined,
+								signatureSvg: safeAuditSvg,
 							}
 						: undefined,
 				};
@@ -192,9 +198,15 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 		}
 
 		const rawMethod = parsedBody.data.signatureMethod?.trim().toLowerCase() ?? "";
+		if (rawMethod === "paper_physical") {
+			reply.status(403);
+			return {
+				error: "PaperSignatureStaffOnly",
+				message: "Отметку о бумажной подписи ставит только сотрудник клиники.",
+			};
+		}
 		if (
 			rawMethod &&
-			rawMethod !== "paper_physical" &&
 			rawMethod !== "sms_otp" &&
 			rawMethod !== "touch_screen" &&
 			rawMethod !== "portal_pep"
@@ -205,24 +217,35 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				message: "Неподдерживаемый способ подписания согласия.",
 			};
 		}
-		const signatureMethod =
-			rawMethod === "paper_physical"
-				? "paper_physical"
-				: rawMethod === "sms_otp"
-					? "sms_otp"
-					: rawMethod === "touch_screen"
-						? "touch_screen"
-						: "portal_pep";
-
+		if (!rawMethod) {
+			reply.status(400);
+			return {
+				error: "SignatureMethodRequired",
+				message: "Укажите способ подписания согласия: код из SMS или подпись на экране.",
+			};
+		}
+		const signatureMethod = rawMethod;
 		const pepCode = parsedBody.data.pepCode?.trim() ?? "";
+		const signatureSvg = parsedBody.data.signatureSvg?.trim() ?? "";
 
-		// Обязательная верификация проверочного кода при подписании через SMS-OTP
-		if (signatureMethod === "sms_otp") {
+		if (signatureSvg) {
+			const svgCheck = validateSafeSignatureSvg(signatureSvg);
+			if (!svgCheck.valid) {
+				reply.status(400);
+				return {
+					error: "InvalidSignatureSvg",
+					message: svgCheck.reason ?? "Векторная подпись содержит недопустимые элементы SVG.",
+				};
+			}
+		}
+
+		let otpVerified = false;
+		if (signatureMethod === "sms_otp" || (signatureMethod === "portal_pep" && pepCode.length > 0)) {
 			if (!pepCode) {
 				reply.status(400);
 				return {
 					error: "PepCodeRequired",
-					message: "Для подписания по SMS-коду требуется проверочный код ПЭП.",
+					message: "Для подписания по SMS-коду требуется проверочный код.",
 				};
 			}
 			const isCodeValid = await verifyOtpCode(consentId, pepCode, auth.organizationId, auth.patientId);
@@ -233,9 +256,8 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					message: "Неверный или истёкший проверочный код из SMS.",
 				};
 			}
+			otpVerified = true;
 		}
-
-		const signatureSvg = parsedBody.data.signatureSvg?.trim() ?? "";
 
 		if (signatureMethod === "touch_screen" && !signatureSvg) {
 			reply.status(400);
@@ -245,26 +267,17 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 			};
 		}
 
-		const defaultPaperSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f8fafc" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="32" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#334155">ПОДПИСАНО НА БУМАГЕ</text><text x="160" y="52" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Оригинал хранится в медицинской карте клиники</text></svg>';
-		const defaultPepSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="32" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ЭЛЕКТРОННАЯ ПОДПИСЬ ПАЦИЕНТА</text><text x="160" y="52" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Подтверждено в личном кабинете пациента</text></svg>';
-		const effectiveSignatureSvg = signatureSvg || (signatureMethod === "paper_physical" ? defaultPaperSvg : defaultPepSvg);
+		if (signatureMethod === "portal_pep" && !otpVerified && !signatureSvg) {
+			reply.status(400);
+			return {
+				error: "SignatureOrPepCodeRequired",
+				message: "Подтвердите согласие кодом из SMS или добавьте подпись на экране.",
+			};
+		}
 
 		const clientIp = request.ip || request.socket?.remoteAddress || "127.0.0.1";
 		const now = new Date();
 		const signedAtIso = now.toISOString();
-
-		// Generate 63-FZ cryptographic integrity hash
-		const integrityHash = generateSha256Hex(
-			[
-				consentId,
-				auth.patientId,
-				auth.organizationId,
-				effectiveSignatureSvg,
-				signedAtIso,
-				clientIp,
-				"63-FZ_ELECTRONIC_SIGNATURE_VECTOR_AUDIT",
-			].join("|"),
-		);
 
 		return withTenantWriteCtx(auth.organizationId, async (tx) => {
 			const [patientRow] = await tx
@@ -282,6 +295,33 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				reply.status(404);
 				return { error: "PatientNotFound" };
 			}
+
+			const maskedPhone = patientRow.phone
+				? `***${patientRow.phone.replace(/\D/g, "").slice(-4)}`
+				: "подтверждённый вход";
+			const effectiveSignatureSvg =
+				signatureSvg ||
+				buildOfficialPepAttestationSvg({
+					signerName: patientRow.fullName,
+					signedAtLabel: signedAtIso,
+					phoneMasked: maskedPhone,
+					legalSignatureClass: otpVerified ? "pep_63fz_sms" : "pep_63fz_portal",
+				});
+
+			// Generate cryptographic integrity hash for verified consent evidence
+			const integrityHash = generateSha256Hex(
+				[
+					consentId,
+					auth.patientId,
+					auth.organizationId,
+					signatureMethod,
+					otpVerified ? "otp_verified" : "svg_vector",
+					effectiveSignatureSvg,
+					signedAtIso,
+					clientIp,
+					"63-FZ_ELECTRONIC_SIGNATURE_VECTOR_AUDIT",
+				].join("|"),
+			);
 
 			// Физическая генерация официального бланка согласия в таблице generated_documents
 			const docMeta = mapConsentKindToDocMeta(consentId);
@@ -360,8 +400,8 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					signedAtIso,
 					deviceMeta:
 						typeof parsedBody.data.deviceMeta === "string"
-							? parsedBody.data.deviceMeta
-							: request.headers["user-agent"] || "mobile_touch_device",
+							? parsedBody.data.deviceMeta.slice(0, 500)
+							: String(request.headers["user-agent"] || "mobile_touch_device").slice(0, 500),
 				},
 			};
 

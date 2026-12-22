@@ -1,13 +1,13 @@
 /**
  * apps/api/src/routes/portal/kiosk/kioskCheckinHandlers.ts
  *
- * Обработка чекина пациента у терминала: обновление статуса, ПЭП-согласия, талон очереди
- * (Мандаты 8e: 1 клик, 8n: малая клиника без бюрократии, 8ap: маскирование ПДн).
+ * Обработка чекина пациента у терминала: обновление статуса, согласия, талон очереди
+ * (Мандаты 8e: быстрый чекин без бюрократии, 8n: малая клиника, 8ap: маскирование ПДн).
  */
 
 import { createHash } from "node:crypto";
-import type { PatientAdministrativeProfile } from "@dental/shared";
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { escapeHtml, type PatientAdministrativeProfile } from "@dental/shared";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -35,6 +35,17 @@ import {
 	resolveOrganizationId,
 } from "./kioskPatientLookupHandlers.js";
 
+const MAX_KIOSK_OTP_ATTEMPTS = 5;
+const ALLOWED_KIOSK_CONSENT_KINDS = new Set([
+	"ids_treatment",
+	"ids_anesthesia",
+	"pd_152",
+	"personal_data_processing_consent",
+	"informed_consent",
+	"anesthesia_consent_log",
+	"procedure_specific_consent_packet",
+]);
+
 function toPlainRecord(value: unknown): Record<string, unknown> | null {
 	if (value === null || typeof value !== "object" || Array.isArray(value)) {
 		return null;
@@ -47,8 +58,8 @@ export async function handleKioskCheckinRequest(
 	reply: FastifyReply,
 	isEmergencyOverride = false,
 ) {
-	// 0. Защита от брутфорса и перебора телефонов
-	const clientIp = request.ip || request.headers["x-forwarded-for"]?.toString() || "127.0.0.1";
+	// 0. Защита от брутфорса и перебора телефонов (без доверия сырому X-Forwarded-For)
+	const clientIp = request.ip || request.socket?.remoteAddress || "127.0.0.1";
 	const rateLimit = checkKioskRateLimit(clientIp);
 	if (!rateLimit.allowed) {
 		reply.status(429);
@@ -91,9 +102,19 @@ export async function handleKioskCheckinRequest(
 			? validBody.emergencyChiefComplaint.trim()
 			: "Острая зубная боль / Экстренный приём";
 
-	const signedConsents = Array.isArray(validBody.signedConsents)
+	const rawSignedConsents = Array.isArray(validBody.signedConsents)
 		? validBody.signedConsents.filter((c): c is string => typeof c === "string")
 		: [];
+	const invalidConsent = rawSignedConsents.find((c) => !ALLOWED_KIOSK_CONSENT_KINDS.has(c));
+	if (invalidConsent) {
+		reply.status(400);
+		return {
+			success: false,
+			error: "InvalidConsentKind",
+			message: "Передан недопустимый идентификатор согласия.",
+		};
+	}
+	const signedConsents = Array.from(new Set(rawSignedConsents)).slice(0, 10);
 	const somaticProfile = toPlainRecord(validBody.somaticProfile);
 
 	// 1. Определение клиники
@@ -160,15 +181,50 @@ export async function handleKioskCheckinRequest(
 				.limit(1);
 		});
 		if (activeOtp) {
-			const isMatch = await verifyCredential(rawCheckinCode, activeOtp.codeHash);
-			if (isMatch) {
-				isCheckinCodeVerified = true;
-				await withTenantWriteCtx(organizationId, async (tx) => {
+			const incremented = await withTenantWriteCtx(organizationId, async (tx) => {
+				const [updated] = await tx
+					.update(portalOtpCodes)
+					.set({ attemptCount: sql`${portalOtpCodes.attemptCount} + 1` })
+					.where(
+						and(
+							eq(portalOtpCodes.id, activeOtp.id),
+							eq(portalOtpCodes.organizationId, organizationId),
+							isNull(portalOtpCodes.consumedAt),
+						),
+					)
+					.returning({ attemptCount: portalOtpCodes.attemptCount });
+				if (updated && updated.attemptCount > MAX_KIOSK_OTP_ATTEMPTS) {
 					await tx
 						.update(portalOtpCodes)
 						.set({ consumedAt: now })
-						.where(eq(portalOtpCodes.id, activeOtp.id));
-				});
+						.where(
+							and(
+								eq(portalOtpCodes.id, activeOtp.id),
+								eq(portalOtpCodes.organizationId, organizationId),
+								isNull(portalOtpCodes.consumedAt),
+							),
+						);
+				}
+				return updated ?? null;
+			});
+			if (incremented && incremented.attemptCount <= MAX_KIOSK_OTP_ATTEMPTS) {
+				const isMatch = await verifyCredential(rawCheckinCode, activeOtp.codeHash);
+				if (isMatch) {
+					const consumed = await withTenantWriteCtx(organizationId, async (tx) => {
+						return tx
+							.update(portalOtpCodes)
+							.set({ consumedAt: now })
+							.where(
+								and(
+									eq(portalOtpCodes.id, activeOtp.id),
+									eq(portalOtpCodes.organizationId, organizationId),
+									isNull(portalOtpCodes.consumedAt),
+								),
+							)
+							.returning({ id: portalOtpCodes.id });
+					});
+					isCheckinCodeVerified = consumed.length === 1;
+				}
 			}
 		}
 	}
@@ -243,11 +299,14 @@ export async function handleKioskCheckinRequest(
 
 	const isVirtualAppointment = appointment.id.startsWith("emg-") || appointment.id.startsWith("first-");
 
-	// 6. Единая транзакция прихода пациента (arrived + согласия 63-ФЗ + аллергии)
-	const shouldPersistConsents = !targetPatient.isVirtualGuest && signedConsents.length > 0;
+	// 6. Единая транзакция прихода пациента (arrived + согласия + заметка об аллергиях)
+	const shouldPersistConsents =
+		isPhoneOrCodeVerified && !targetPatient.isVirtualGuest && signedConsents.length > 0;
 	const allergiesObj = toPlainRecord(somaticProfile?.allergies);
 	const detailsStr = typeof allergiesObj?.details === "string" ? allergiesObj.details.trim() : "";
-	const shouldPersistAllergies = Boolean(!targetPatient.isVirtualGuest && somaticProfile && allergiesObj?.hasAllergies && detailsStr);
+	const shouldPersistAllergies = Boolean(
+		isPhoneOrCodeVerified && !targetPatient.isVirtualGuest && somaticProfile && allergiesObj?.hasAllergies && detailsStr,
+	);
 
 	if (!isVirtualAppointment || shouldPersistConsents || shouldPersistAllergies) {
 		await withTenantWriteCtx(organizationId, async (tx) => {
@@ -271,6 +330,7 @@ export async function handleKioskCheckinRequest(
 					signedConsents,
 					clientIp,
 					request.headers["user-agent"] || "kiosk_tablet",
+					isCheckinCodeVerified,
 				);
 			}
 
@@ -279,9 +339,9 @@ export async function handleKioskCheckinRequest(
 					organizationId,
 					patientId: targetPatient.id,
 					allergenGroup: "dental_anesthetics_or_antibiotics",
-					reactionSeverity: "high",
+					reactionSeverity: "unverified",
 					clinicalManifestations: detailsStr.slice(0, 255),
-					notes: "Самочекин терминал",
+					notes: "Самочекин терминал (не подтверждено врачом)",
 				});
 			}
 		});
@@ -378,17 +438,23 @@ async function persistKioskConsentsTx(
 	signedConsents: string[],
 	clientIp: string,
 	userAgent: string,
+	isOtpVerified: boolean,
 ) {
 	const nowConsent = new Date();
 	const nowConsentIso = nowConsent.toISOString();
+	const safeClientIp = escapeHtml(clientIp);
+	const signatureMethod = isOtpVerified ? "kiosk_sms_otp_pep" : "kiosk_phone_ack";
+	const signatureHeadline = isOtpVerified
+		? "ПОДПИСАНО ЭЛЕКТРОННО (КОД ПОДТВЕРЖДЁН)"
+		: "ПОДТВЕРЖДЕНО НА ТЕРМИНАЛЕ (БЕЗ SMS-КОДА)";
 
 	for (const consentKind of signedConsents) {
 		const docMeta = mapConsentKindToDocumentKindAndTitle(consentKind);
 		const integrityHash = createHash("sha256")
-			.update(`${targetPatient.id}:${consentKind}:${nowConsentIso}:${clientIp}`)
+			.update(`${targetPatient.id}:${consentKind}:${nowConsentIso}:${clientIp}:${signatureMethod}`)
 			.digest("hex");
 
-		const signatureSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ПОДПИСАНО ЭЛЕКТРОННО (ПЭП 63-ФЗ)</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Терминал саморегистрации • IP: ${clientIp}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${nowConsent.toLocaleString("ru-RU")}</text></svg>`;
+		const signatureSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">${signatureHeadline}</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Терминал саморегистрации • IP: ${safeClientIp}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${escapeHtml(nowConsent.toLocaleString("ru-RU"))}</text></svg>`;
 
 		// Физическая генерация документа в таблице generated_documents
 		const [createdDoc] = await tx
@@ -397,19 +463,19 @@ async function persistKioskConsentsTx(
 				organizationId,
 				patientId: targetPatient.id,
 				kind: docMeta.kind,
-				status: "issued",
+				status: isOtpVerified ? "issued" : "draft",
 				title: docMeta.title,
 				signatureSvg,
 				issuedSnapshotSha256: integrityHash,
-				issuedAt: nowConsent,
+				issuedAt: isOtpVerified ? nowConsent : null,
 				issuedSnapshotCreatedAt: nowConsent,
 				payloadJson: JSON.stringify({
 					consentKind,
-					signatureMethod: "touchscreen_kiosk_pep",
+					signatureMethod,
 					clientIp,
 					integrityHash,
 					signedAtIso: nowConsentIso,
-					deviceMeta: userAgent,
+					deviceMeta: String(userAgent).slice(0, 500),
 				}),
 			})
 			.returning({ id: generatedDocuments.id });
@@ -473,12 +539,12 @@ async function persistKioskConsentsTx(
 
 		updatedSignatures[consentKind] = {
 			consentId: consentKind,
-			signatureMethod: "touchscreen_kiosk_pep",
+			signatureMethod,
 			clientIp,
 			ipAddress: clientIp,
 			integrityHash,
 			signedAtIso: nowConsentIso,
-			deviceMeta: userAgent,
+			deviceMeta: String(userAgent).slice(0, 500),
 		};
 	}
 

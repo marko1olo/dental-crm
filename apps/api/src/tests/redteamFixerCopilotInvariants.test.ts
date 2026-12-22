@@ -10,20 +10,49 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it, beforeEach } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
 import Fastify from "fastify";
 import { isValidUuid, isValidUuidV7, generateUuidV7 } from "@dental/shared";
 import { ensureValidUuid, UUID_REGEX } from "../ai/session/copilotSessionTypes.js";
+import { organizations, users } from "../db/schema.js";
 import { registerAgentRoutes } from "../routes/agentRoutes.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
 import { signToken } from "../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 
 describe("Red Team Fixer Copilot Invariants", () => {
-	const testOrgId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-	const testUserId = "11111111-2222-3333-4444-555555555555";
+	const testOrgId = fixtureUuid("redteamCopilotInv", 1);
+	const testUserId = fixtureUuid("redteamCopilotInv", 2);
 	let validClinicToken: string;
 	let validDoctorToken: string;
+
+	before(async () => {
+		await purgeFixtureOrganizations([testOrgId]);
+		await withFixtureTenant(testOrgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: testOrgId,
+				name: "Клиника RedTeam Copilot Test",
+			});
+			await tx.insert(users).values({
+				id: testUserId,
+				organizationId: testOrgId,
+				email: "redteam-copilot@test.local",
+				fullName: "Врач RedTeam",
+				role: "doctor",
+				passwordHash: "unused",
+				isActive: true,
+			});
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([testOrgId]);
+	});
 
 	beforeEach(() => {
 		validClinicToken = signToken(

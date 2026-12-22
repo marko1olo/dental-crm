@@ -5,8 +5,11 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapEnvelope } from "@dental/shared/api-client";
 import { AudioStreamManager } from "../../../components/audio/AudioStreamManager";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { resolveApiUrl } from "../../../lib/resolveApiUrl";
+import { resolveClinicWsUrl } from "../../../lib/wsUrlResolver";
 import { logger } from "../../../utils/logger";
 import type { PendingTranscriptionRecord, VoiceOfflineQueue } from "../VoiceOfflineQueue";
 import { calculatePcmDurationMs, combineBufferedPcmChunks, encodeBlobToBase64, encodePcm16ToBase64 } from "./pcmAudioProcessor";
@@ -29,12 +32,16 @@ function normalizeTranscriptionSource(
 	return visitId ? "visit" : "document";
 }
 
-function unwrapEnvelope<T>(json: unknown): T | null {
-	if (json && typeof json === "object" && "data" in json) {
-		const inner = Reflect.get(json, "data");
-		if (inner !== undefined) return inner as T;
-	}
-	return (json && typeof json === "object" ? json : null) as T | null;
+const FATAL_WS_CLOSE_CODES = new Set([4001, 4002, 4003, 4029]);
+
+function readStringField(record: Record<string, unknown>, key: string): string | undefined {
+	const value = record[key];
+	return typeof value === "string" ? value : undefined;
+}
+
+function readNumberField(record: Record<string, unknown>, key: string): number | undefined {
+	const value = record[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 export interface AudioTransportHost {
@@ -153,7 +160,6 @@ export class AudioStreamTransport {
 					JSON.stringify({
 						type: "audio_chunk",
 						audioBase64: base64,
-						data: base64,
 						rms: chunk.rms,
 						timestamp: chunk.timestamp,
 						isBufferedReplay: true,
@@ -173,7 +179,7 @@ export class AudioStreamTransport {
 		if (this.ws && this.ws.readyState === WebSocket.OPEN && !this.isReconnecting) {
 			try {
 				const base64 = encodePcm16ToBase64(pcm);
-				this.ws.send(JSON.stringify({ type: "audio_chunk", audioBase64: base64, data: base64, rms, timestamp: Date.now() }));
+				this.ws.send(JSON.stringify({ type: "audio_chunk", audioBase64: base64, rms, timestamp: Date.now() }));
 			} catch (err) {
 				logger.warn("[DENTE Voice] Error sending audio chunk via WebSocket:", err);
 				this.bufferPcmChunk(pcm, rms);
@@ -204,7 +210,7 @@ export class AudioStreamTransport {
 
 		let ticket = "";
 		try {
-			const ticketResponse = await fetch("/api/v1/speech/live/ticket", {
+			const ticketResponse = await fetch(resolveApiUrl("/api/v1/speech/live/ticket"), {
 				method: "POST",
 				credentials: "include",
 				headers: denteClinicalMutationHeaders({
@@ -221,8 +227,10 @@ export class AudioStreamTransport {
 				return false;
 			}
 			const rawTicketJson: unknown = await ticketResponse.json();
-			const ticketPayload = unwrapEnvelope<{ ticket?: string }>(rawTicketJson);
-			ticket = typeof ticketPayload?.ticket === "string" ? ticketPayload.ticket.trim() : "";
+			const ticketPayload = unwrapEnvelope(rawTicketJson);
+			ticket = isPlainRecord(ticketPayload)
+				? (readStringField(ticketPayload, "ticket")?.trim() ?? "")
+				: "";
 		} catch (ticketErr) {
 			logger.warn("[DENTE Voice] Speech live ticket request failed:", ticketErr);
 			return false;
@@ -234,23 +242,32 @@ export class AudioStreamTransport {
 		}
 
 		return new Promise((resolve) => {
-			const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-			const wsUrl = `${protocol}//${window.location.host}/api/speech/live?ticket=${encodeURIComponent(ticket)}`;
+			const wsUrl = resolveClinicWsUrl("/api/speech/live");
+			if (!wsUrl) {
+				resolve(false);
+				return;
+			}
+			let settled = false;
+			const finish = (ok: boolean) => {
+				if (settled) return;
+				settled = true;
+				this.clearConnectTimeout();
+				resolve(ok);
+			};
 
 			try {
-				const ws = new WebSocket(wsUrl);
+				const ws = new WebSocket(wsUrl, [`dente-ticket.${ticket}`]);
 				this.ws = ws;
 				this.clearConnectTimeout();
 				this.wsConnectTimeoutTimer = setTimeout(() => {
 					this.wsConnectTimeoutTimer = null;
-					if (ws.readyState !== WebSocket.OPEN) {
-						ws.close();
-						resolve(false);
+					if (!settled) {
+						this.detachAndCloseSocket(false);
+						finish(false);
 					}
 				}, 4000);
 
 				ws.onopen = () => {
-					this.clearConnectTimeout();
 					ws.send(
 						JSON.stringify({
 							type: "session_init",
@@ -263,30 +280,40 @@ export class AudioStreamTransport {
 							sampleRate: 16000,
 						}),
 					);
-					if (this.pcmRingBuffer.length > 0) this.flushBufferedPcmChunks();
-					resolve(true);
 				};
 
 				ws.onmessage = (event) => {
 					try {
-						const data = JSON.parse(event.data);
-						if (data.type === "session_ready" || data.type === "auth_ok") {
+						const rawData: unknown = JSON.parse(String(event.data));
+						if (!isPlainRecord(rawData)) {
 							return;
 						}
-						if (INTERIM_MESSAGE_TYPES.has(data.type)) {
-							this.host.onInterimTranscript(data.text || "");
-						} else if (FINAL_MESSAGE_TYPES.has(data.type)) {
-							const text = data.text || data.finalText || "";
+						const msgType = readStringField(rawData, "type") ?? "";
+						if (msgType === "session_ready" || msgType === "auth_ok") {
+							if (this.pcmRingBuffer.length > 0) this.flushBufferedPcmChunks();
+							finish(true);
+							return;
+						}
+						if (INTERIM_MESSAGE_TYPES.has(msgType)) {
+							this.host.onInterimTranscript(readStringField(rawData, "text") ?? "");
+						} else if (FINAL_MESSAGE_TYPES.has(msgType)) {
+							const text = readStringField(rawData, "text") ?? readStringField(rawData, "finalText") ?? "";
 							if (text.trim()) this.host.onFinalSegment(text.trim());
 							this.host.onInterimTranscript("");
-						} else if (data.type === "reconnecting") {
-							logger.info(`[DENTE Voice] Gemini Live reconnecting/rotating (attempt ${data.attempt}):`, data.reason);
-						} else if (data.type === "key_rotated") {
+						} else if (msgType === "reconnecting") {
+							const attempt = readNumberField(rawData, "attempt") ?? 0;
+							const reason = readStringField(rawData, "reason") ?? "";
+							logger.info(`[DENTE Voice] Gemini Live reconnecting/rotating (attempt ${attempt}):`, reason);
+						} else if (msgType === "key_rotated") {
 							logger.info("[DENTE Voice] Gemini Live key successfully rotated");
-						} else if (data.type === "error" || data.type === "provider_error") {
-							logger.warn("[DENTE Voice] Gemini Live server error:", data.message);
+						} else if (msgType === "error" || msgType === "provider_error") {
+							const message = readStringField(rawData, "message") ?? "Ошибка распознавания";
+							logger.warn("[DENTE Voice] Gemini Live server error:", message);
+							if (!settled) {
+								finish(false);
+							}
 							if (this.host.getOptions().autoFallback) {
-								void this.host.onProviderFallback(data.message || "Ошибка распознавания Gemini Live");
+								void this.host.onProviderFallback(message);
 							}
 						}
 					} catch (e) {
@@ -295,23 +322,33 @@ export class AudioStreamTransport {
 				};
 
 				ws.onerror = (err) => {
-					this.clearConnectTimeout();
 					logger.warn("[DENTE Voice] Gemini Live WebSocket error:", err);
 					if (this.host.getState() === "listening" && !this.isReconnecting && !this.host.getIsDisposed()) {
 						void this.reconnectGeminiLiveWs();
 					}
-					resolve(false);
+					finish(false);
 				};
 
 				ws.onclose = (event) => {
-					this.clearConnectTimeout();
-					if (event.code === 4001) {
-						logger.warn("[DENTE Voice] Gemini Live WebSocket unauthorized (4001)");
+					if (FATAL_WS_CLOSE_CODES.has(event.code)) {
+						logger.warn(`[DENTE Voice] Gemini Live WebSocket closed fatally (${event.code})`);
+						finish(false);
 						if (opts.autoFallback && this.host.getState() === "listening" && !this.host.getIsDisposed()) {
-							void this.host.onProviderFallback("Требуется повторная авторизация потока Gemini Live");
+							const reason =
+								event.code === 4001
+									? "Требуется повторная авторизация потока диктовки"
+									: event.code === 4002
+										? "Для диктовки требуется настроенный ключ провайдера"
+										: event.code === 4003
+											? "Облачная диктовка отключена политикой приватности клиники"
+											: "Превышена квота потоковой диктовки";
+							void this.host.onProviderFallback(reason);
+						} else if (!this.host.getIsDisposed()) {
+							this.host.onFatalSpeechError("Соединение с диктовкой закрыто сервером.");
 						}
 						return;
 					}
+					finish(false);
 					if (
 						this.host.getState() === "listening" &&
 						this.host.getMode() === "gemini_live" &&
@@ -324,7 +361,7 @@ export class AudioStreamTransport {
 				};
 			} catch (err) {
 				logger.warn("[DENTE Voice] WebSocket creation failed:", err);
-				resolve(false);
+				finish(false);
 			}
 		});
 	}
@@ -407,7 +444,7 @@ export class AudioStreamTransport {
 			const patientUuid = toCleanUuid(opts.patientId);
 			const visitUuid = toCleanUuid(opts.visitId);
 			const normalizedSource = normalizeTranscriptionSource(opts.source, visitUuid);
-			const response = await fetch("/api/speech/transcribe-chunk", {
+			const response = await fetch(resolveApiUrl("/api/speech/transcribe-chunk"), {
 				method: "POST",
 				credentials: "include",
 				headers: denteClinicalMutationHeaders({
@@ -434,8 +471,13 @@ export class AudioStreamTransport {
 
 			if (!response.ok) throw new Error(`Voice backend returned status ${response.status}`);
 			const rawJson: unknown = await response.json();
-			const data = unwrapEnvelope<{ chunk?: { transcript?: string }; text?: string }>(rawJson);
-			const text = (data?.chunk?.transcript ?? data?.text ?? "").trim();
+			const data = unwrapEnvelope(rawJson);
+			const chunkTranscript =
+				isPlainRecord(data) && isPlainRecord(data.chunk)
+					? readStringField(data.chunk, "transcript")
+					: undefined;
+			const fallbackText = isPlainRecord(data) ? readStringField(data, "text") : undefined;
+			const text = (chunkTranscript ?? fallbackText ?? "").trim();
 			if (text) this.host.onFinalSegment(text);
 		} catch (error) {
 			logger.warn("[DENTE Voice] Server Whisper transcription error:", error);
@@ -444,7 +486,6 @@ export class AudioStreamTransport {
 					.getOfflineQueue()
 					.enqueue({
 						durationMs,
-						audioBase64: audioBase64 || undefined,
 						wavBlob,
 						rawText: this.host.getAccumulatedText(),
 						specialty: opts.specialty,

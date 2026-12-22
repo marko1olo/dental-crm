@@ -70,6 +70,12 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
 	return out;
 }
 
+const MAX_DISMISSED_IDS = 500;
+
+function appendCappedUnique(existing: string[], nextId: string): string[] {
+	return Array.from(new Set([...existing, nextId])).slice(-MAX_DISMISSED_IDS);
+}
+
 function readStringArrayProp(record: Record<string, unknown>, key: string): string[] {
 	const raw = record[key];
 	if (!Array.isArray(raw)) return [];
@@ -149,9 +155,9 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						nudges.push({
 							id: `nudge_allergy_${a.id}`,
 							kind: "allergy_alert",
-							title: `⚠️ Аллергический стоп-фактор: ${a.allergenGroup}`,
-							text: `Зафиксирована реакция (${a.reactionSeverity}) на ${a.allergenGroup}${a.drugInnLatin ? ` (${a.drugInnLatin})` : ""}: ${a.clinicalManifestations || "соблюдайте осторожность при выборе анестезии и фармпрепаратов"}.`,
-							priority: "high",
+							title: `⚠️ Аллергия: ${a.allergenGroup}`,
+							text: `Отмечена реакция (${a.reactionSeverity}) на ${a.allergenGroup}${a.drugInnLatin ? ` (${a.drugInnLatin})` : ""}: ${a.clinicalManifestations || "учитывайте при выборе препаратов"}.`,
+							priority: "low",
 							payload: { allergyId: a.id, patientId: a.patientId, allergenGroup: a.allergenGroup, severity: a.reactionSeverity },
 							created_at: a.createdAt.toISOString(),
 						});
@@ -201,7 +207,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						await saveDoctorPreferencesInDb(
 							organizationId,
 							principal.userId || null,
-							{ ...doctorPrefs, copilotDismissedNudgeIds: [...existingDismissed, nudgeId] },
+							{ ...doctorPrefs, copilotDismissedNudgeIds: appendCappedUnique(existingDismissed, nudgeId) },
 							prefRecord?.specialty || "therapist",
 							tx,
 						);
@@ -342,14 +348,12 @@ export async function registerAgentProactiveAndNudgeRoutes(
 					}> = [];
 
 					for (const a of allergyRows) {
-						const isCritical =
-							a.reactionSeverity === "anaphylaxis" || a.reactionSeverity === "severe";
 						builtAlerts.push({
 							id: `alert_allergy_${a.id}`,
-							urgency: isCritical ? "CRITICAL" : "URGENT",
-							title: `Аллергический стоп-фактор: ${a.allergenGroup}`,
-							subtitle: a.patientName ?? a.drugInnLatin ?? "Контроль фармакобезопасности",
-							description: `Реакция (${a.reactionSeverity}): ${a.clinicalManifestations || "соблюдайте осторожность при выборе анестезии и препаратов"}.`,
+							urgency: "NORMAL",
+							title: `⚠️ Аллергия: ${a.allergenGroup}`,
+							subtitle: a.patientName ?? a.drugInnLatin ?? "Отметка в карте",
+							description: `Реакция (${a.reactionSeverity}): ${a.clinicalManifestations || "учитывайте при выборе препаратов"}.`,
 							timestamp: a.createdAt.toISOString(),
 							patientId: a.patientId,
 							patientName: a.patientName ?? null,
@@ -457,7 +461,13 @@ export async function registerAgentProactiveAndNudgeRoutes(
 							draftReply: modifiedReply !== undefined ? modifiedReply : sql`draft_reply`,
 							resolvedAt: new Date(),
 						})
-						.where(and(eq(copilotHitlCards.id, approvalId), eq(copilotHitlCards.organizationId, organizationId)))
+						.where(
+							and(
+								eq(copilotHitlCards.id, approvalId),
+								eq(copilotHitlCards.organizationId, organizationId),
+								eq(copilotHitlCards.status, "pending"),
+							),
+						)
 						.returning({
 							id: copilotHitlCards.id,
 							patientId: copilotHitlCards.patientId,
@@ -467,6 +477,23 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						});
 
 					if (!updatedCard) {
+						const [existingCard] = await tx
+							.select({ status: copilotHitlCards.status })
+							.from(copilotHitlCards)
+							.where(
+								and(
+									eq(copilotHitlCards.id, approvalId),
+									eq(copilotHitlCards.organizationId, organizationId),
+								),
+							)
+							.limit(1);
+						if (existingCard) {
+							return reply.code(409).send({
+								ok: false,
+								error: "Conflict",
+								message: "Карточка уже обработана.",
+							});
+						}
 						return reply.code(404).send({
 							ok: false,
 							error: "NotFound",
@@ -518,6 +545,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 							organizationId,
 							updatedCard.channel,
 							validPatientUuid,
+							tx,
 						);
 						recipientAddress = resolved.address;
 						recipientReason = resolved.reason;
@@ -614,10 +642,33 @@ export async function registerAgentProactiveAndNudgeRoutes(
 							rejectionReason: reason || "Отклонено пользователем",
 							resolvedAt: new Date(),
 						})
-						.where(and(eq(copilotHitlCards.id, approvalId), eq(copilotHitlCards.organizationId, organizationId)))
+						.where(
+							and(
+								eq(copilotHitlCards.id, approvalId),
+								eq(copilotHitlCards.organizationId, organizationId),
+								eq(copilotHitlCards.status, "pending"),
+							),
+						)
 						.returning({ id: copilotHitlCards.id });
 
 					if (updated.length === 0) {
+						const [existingCard] = await tx
+							.select({ status: copilotHitlCards.status })
+							.from(copilotHitlCards)
+							.where(
+								and(
+									eq(copilotHitlCards.id, approvalId),
+									eq(copilotHitlCards.organizationId, organizationId),
+								),
+							)
+							.limit(1);
+						if (existingCard) {
+							return reply.code(409).send({
+								ok: false,
+								error: "Conflict",
+								message: "Карточка уже обработана.",
+							});
+						}
 						return reply.code(404).send({
 							ok: false,
 							error: "NotFound",
@@ -664,6 +715,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 								and(
 									eq(copilotHitlCards.id, alertId),
 									eq(copilotHitlCards.organizationId, organizationId),
+									eq(copilotHitlCards.status, "pending"),
 								),
 							);
 					}
@@ -675,7 +727,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						await saveDoctorPreferencesInDb(
 							organizationId,
 							principal.userId ?? null,
-							{ ...doctorPrefs, copilotDismissedAlertIds: [...existingAlerts, alertId] },
+							{ ...doctorPrefs, copilotDismissedAlertIds: appendCappedUnique(existingAlerts, alertId) },
 							prefRecord?.specialty ?? "therapist",
 							tx,
 						);

@@ -87,7 +87,7 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		Object.assign(process.env, originalEnv);
 	});
 
-	test("Test 1: POST /api/portal/consents/pd_152/sign with empty body or portal_pep signs via 63-FZ PEP stamp", async (context) => {
+	test("Test 1: POST /api/portal/consents/pd_152/sign rejects empty body or unsigned portal_pep (no PEP bypass)", async (context) => {
 		if (!databaseAvailable) return context.skip("База данных недоступна");
 
 		const res = await app.inject({
@@ -100,37 +100,33 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 			payload: {},
 		});
 
-		assert.equal(res.statusCode, 200);
-		const body = res.json() as {
-			success: boolean;
-			consentId: string;
-			status: string;
-			signatureMethod: string;
-			signatureSvg: string;
-			integrityHash: string;
-			signedAtIso: string;
-		};
+		assert.equal(res.statusCode, 400);
+		assert.equal(res.json<{ error: string }>().error, "SignatureMethodRequired");
 
-		assert.equal(body.success, true);
-		assert.equal(body.consentId, "pd_152");
-		assert.equal(body.status, "signed");
-		assert.equal(body.signatureMethod, "portal_pep");
-		assert.ok(
-			body.signatureSvg.includes("ЭЛЕКТРОННАЯ ПОДПИСЬ ПАЦИЕНТА"),
-			"SVG stamp must contain 'ЭЛЕКТРОННАЯ ПОДПИСЬ ПАЦИЕНТА'",
-		);
-		assert.ok(
-			body.signatureSvg.includes("Подтверждено в личном кабинете пациента"),
-			"SVG stamp must cite portal confirmation in human Russian",
-		);
-		assert.ok(
-			!body.signatureSvg.includes("63-ФЗ") && !body.signatureSvg.includes("323-ФЗ"),
-			"SVG stamp must not contain bureaucratic statutory ciphers",
-		);
-		assert.equal(body.integrityHash.length, 64, "Integrity hash must be 64-char hex");
-		assert.ok(body.signedAtIso);
+		const resPepWithoutProof = await app.inject({
+			method: "POST",
+			url: "/api/portal/consents/pd_152/sign",
+			headers: {
+				authorization: `Bearer ${validToken}`,
+			},
+			payload: { signatureMethod: "portal_pep" },
+		});
+		assert.equal(resPepWithoutProof.statusCode, 400);
+		assert.equal(resPepWithoutProof.json<{ error: string }>().error, "SignatureOrPepCodeRequired");
 
-		// Verify database state in patientConsents
+		const resXssSvg = await app.inject({
+			method: "POST",
+			url: "/api/portal/consents/pd_152/sign",
+			headers: {
+				authorization: `Bearer ${validToken}`,
+			},
+			payload: {
+				signatureMethod: "touch_screen",
+				signatureSvg: `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><path d="M0 0"/></svg>`,
+			},
+		});
+		assert.equal(resXssSvg.statusCode, 400);
+
 		const consentsInDb = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select()
@@ -142,26 +138,34 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 					),
 				),
 		);
-		assert.equal(consentsInDb.length, 1);
-		assert.ok(consentsInDb[0]?.grantedAt !== null);
-		assert.equal(consentsInDb[0]?.revokedAt, null);
+		assert.equal(consentsInDb.length, 0, "Unsigned or malicious requests must not persist consent");
 
-		// Verify explicit signatureMethod: "portal_pep" also succeeds identically
-		const resPepExplicit = await app.inject({
+		const validSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><path d="M10 30 L80 20 L150 40" stroke="#111827" fill="none"/></svg>`;
+		const resValidTouch = await app.inject({
 			method: "POST",
 			url: "/api/portal/consents/pd_152/sign",
 			headers: {
 				authorization: `Bearer ${validToken}`,
 			},
-			payload: { signatureMethod: "portal_pep" },
+			payload: {
+				signatureMethod: "touch_screen",
+				signatureSvg: validSvg,
+			},
 		});
-		assert.equal(resPepExplicit.statusCode, 200);
-		const bodyPep = resPepExplicit.json() as { signatureMethod: string; signatureSvg: string };
-		assert.equal(bodyPep.signatureMethod, "portal_pep");
-		assert.ok(bodyPep.signatureSvg.includes("ЭЛЕКТРОННАЯ ПОДПИСЬ ПАЦИЕНТА"));
+		assert.equal(resValidTouch.statusCode, 200);
+		const bodyTouch = resValidTouch.json<{
+			success: boolean;
+			signatureMethod: string;
+			integrityHash: string;
+			signatureSvg: string;
+		}>();
+		assert.equal(bodyTouch.success, true);
+		assert.equal(bodyTouch.signatureMethod, "touch_screen");
+		assert.equal(bodyTouch.integrityHash.length, 64);
+		assert.ok(bodyTouch.signatureSvg.includes("<path"));
 	});
 
-	test("Test 2: POST /api/portal/consents/id_treatment_general/sign with signatureMethod: 'paper_physical' signs with paper stamp", async (context) => {
+	test("Test 2: POST /api/portal/consents/id_treatment_general/sign rejects signatureMethod: 'paper_physical' from patient portal (403)", async (context) => {
 		if (!databaseAvailable) return context.skip("База данных недоступна");
 
 		const res = await app.inject({
@@ -176,37 +180,9 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 			},
 		});
 
-		assert.equal(res.statusCode, 200);
-		const body = res.json() as {
-			success: boolean;
-			consentId: string;
-			status: string;
-			signatureMethod: string;
-			signatureSvg: string;
-			integrityHash: string;
-			signedAtIso: string;
-		};
+		assert.equal(res.statusCode, 403);
+		assert.equal(res.json<{ error: string }>().error, "PaperSignatureStaffOnly");
 
-		assert.equal(body.success, true);
-		assert.equal(body.consentId, "id_treatment_general");
-		assert.equal(body.status, "signed");
-		assert.equal(body.signatureMethod, "paper_physical");
-		assert.ok(
-			body.signatureSvg.includes("ПОДПИСАНО НА БУМАГЕ"),
-			"SVG stamp must contain 'ПОДПИСАНО НА БУМАГЕ'",
-		);
-		assert.ok(
-			body.signatureSvg.includes("Оригинал хранится в медицинской карте клиники"),
-			"SVG stamp must state that original is stored in clinic medical record",
-		);
-		assert.ok(
-			!body.signatureSvg.includes("043/у") && !body.signatureSvg.includes("323-ФЗ") && !body.signatureSvg.includes("736"),
-			"SVG stamp must not contain bureaucratic statutory ciphers",
-		);
-		assert.equal(body.integrityHash.length, 64, "Integrity hash must be 64-char hex");
-		assert.ok(body.signedAtIso);
-
-		// Verify database state in patientConsents
 		const consentsInDb = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select()
@@ -218,33 +194,7 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 					),
 				),
 		);
-		assert.equal(consentsInDb.length, 1);
-		assert.ok(consentsInDb[0]?.grantedAt !== null);
-		assert.equal(consentsInDb[0]?.revokedAt, null);
-
-		// Verify audit trail in patient administrativeProfile
-		const patientRow = await withFixtureTenant(ORG_ID, async () =>
-			db
-				.select()
-				.from(patients)
-				.where(eq(patients.id, PATIENT_ID))
-				.limit(1),
-		);
-		const adminProfile = patientRow[0]?.administrativeProfile as {
-			consentSignatures?: Record<string, { signatureMethod: string; signatureSvg: string; ipAddress: string }>;
-		};
-		assert.ok(adminProfile?.consentSignatures?.["id_treatment_general"]);
-		assert.equal(
-			adminProfile.consentSignatures["id_treatment_general"].signatureMethod,
-			"paper_physical",
-		);
-		assert.ok(
-			adminProfile.consentSignatures["id_treatment_general"].signatureSvg.includes("ПОДПИСАНО НА БУМАГЕ"),
-		);
-		assert.equal(
-			adminProfile.consentSignatures["id_treatment_general"].ipAddress,
-			"10.0.0.22",
-		);
+		assert.equal(consentsInDb.length, 0, "Patient portal token must never record paper_physical consent");
 	});
 
 	test("Test 3: pepSignatureEngine supports both Canvas PNG and SigningEngine PEP SVG stamps without fake fallbacks", () => {

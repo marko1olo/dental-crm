@@ -97,12 +97,17 @@ export async function registerAgentV2V5BrainRoutes(
 			}
 			return false;
 		},
-		execute: async ({ tx, principal, organizationId, params, body }) => {
-			const doctorId = principal.userId || organizationId;
+		execute: async ({ tx, principal, organizationId, params, body, reply }) => {
+			if (!principal.userId) {
+				return reply.code(401).send({
+					error: "StaffIdentityRequired",
+					message: "Требуется личная авторизация сотрудника.",
+				});
+			}
 			return executeBatchUndo(
 				tx,
 				organizationId,
-				doctorId,
+				principal.userId,
 				params.undoBatchId,
 				body.mode ?? "batch_safe",
 			);
@@ -135,12 +140,17 @@ export async function registerAgentV2V5BrainRoutes(
 			}
 			return false;
 		},
-		execute: async ({ tx, principal, organizationId, params, body }) => {
-			const doctorId = principal.userId || organizationId;
+		execute: async ({ tx, principal, organizationId, params, body, reply }) => {
+			if (!principal.userId) {
+				return reply.code(401).send({
+					error: "StaffIdentityRequired",
+					message: "Требуется личная авторизация сотрудника.",
+				});
+			}
 			return executeSingleItemUndo(
 				tx,
 				organizationId,
-				doctorId,
+				principal.userId,
 				params.undoBatchId,
 				params.ledgerItemId,
 				body.mode ?? "batch_strict",

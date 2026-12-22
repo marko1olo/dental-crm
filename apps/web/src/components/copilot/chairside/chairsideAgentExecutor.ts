@@ -7,8 +7,7 @@
  * - TABOO OF THE CREATOR: Strictly preserve anesthesia dosage and pediatric teeth logic.
  */
 
-import { generateUuidV7 } from "@dental/shared/sync/hashing";
-import { resolveApiUrl } from "../../../lib/resolveApiUrl";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -23,7 +22,6 @@ import type {
   ChairsideSafetyAlert,
   MatchedProtocolInfo,
 } from "./chairsideTypes";
-import { parseAgentApiResponse } from "./executor/agentApiResponseParser";
 import { tryParseVoiceFallback } from "./executor/agentVoiceFallbackParser";
 import { matchPresetFallback } from "./executor/agentPresetFallbackParser";
 import { requestAgentSseStream } from "./executor/agentSseChatClient";
@@ -53,6 +51,8 @@ export interface CopilotExecutionResult {
   toastMessage?: { text: string; type: "info" | "success" | "warning" };
   isLocalFallback?: boolean;
   fallbackMessage?: string;
+  isError?: boolean | undefined;
+  errorStatus?: number | undefined;
 }
 
 export async function executeCopilotAgentRequest(
@@ -96,12 +96,6 @@ export async function executeCopilotAgentRequest(
   if (authToken) {
     headers["Authorization"] = `Bearer ${authToken}`;
   }
-  if (clinicToken) {
-    headers["x-dente-clinic-token"] = clinicToken;
-  }
-  if (staffToken) {
-    headers["x-dente-staff-token"] = staffToken;
-  }
 
   const copilotSettings = useCopilotStore.getState().settings;
   const currentTrust = copilotSettings.trustLevel;
@@ -113,7 +107,7 @@ export async function executeCopilotAgentRequest(
       ? "autonomous"
       : "balanced";
 
-  // 1. Canonical ReAct SSE streaming via /api/agent/chat
+  // 1. Single-door ReAct SSE streaming via copilotStreamClient (POST /api/agent/chat)
   const sseResult = await requestAgentSseStream({
     promptText: text,
     activeTooth: effectiveTooth,
@@ -127,106 +121,21 @@ export async function executeCopilotAgentRequest(
     onThoughtChunk: params.onThoughtChunk,
   });
   if (sseResult) {
-    if (matchedProtocol) sseResult.matchedProtocol = matchedProtocol;
+    if (matchedProtocol && !sseResult.isError) sseResult.matchedProtocol = matchedProtocol;
     return sseResult;
   }
 
-  // 2. Secondary fallback via canonical Fastify copilot agent route (POST /api/agent/chat)
-  try {
-    const chatPayload = {
-      message: text,
-      messages: [{ role: "user" as const, content: text }],
-      ...(patientId?.trim() ? { patientId: patientId.trim() } : {}),
-      ...(visitId ? { activeVisitId: visitId } : {}),
-      ...(effectiveTooth !== undefined ? { activeTooth: effectiveTooth } : {}),
-      ...(patientAllergies && patientAllergies.length > 0 ? { allergies: [...patientAllergies] } : {}),
-      ...(patientSomaticHistory ? { somaticHistory: patientSomaticHistory } : {}),
-      stream: false,
-      maskPhiData,
-      trustLevel: activeMode,
+  // Local preset/voice fallback is restricted strictly to Demo Showcase Mode (Mandate 8z)
+  if (!isDemoShowcaseMode()) {
+    const emptyMessage = "Ассистент не вернул ответ. Повторите запрос или заполните запись вручную. Данные карты не изменены.";
+    return {
+      isError: true,
+      verdict: emptyMessage,
+      toastMessage: { text: emptyMessage, type: "warning" },
     };
-
-    const response = await fetch(resolveApiUrl("/api/agent/chat"), {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        ...headers,
-        "Idempotency-Key": generateUuidV7(),
-      },
-      body: JSON.stringify(chatPayload),
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    const json = await response.json();
-    const data = json?.data || json;
-
-    if (data) {
-      const normalizedData = {
-        ...data,
-        verdict: data.verdict || data.text || undefined,
-        actions: Array.isArray(data.actions) ? data.actions : [],
-      };
-      if (Array.isArray(data.toolCalls)) {
-        for (const tc of data.toolCalls) {
-          const name = tc.name || tc.tool;
-          const res = tc.result;
-          if (name === "update_tooth_status" && res) {
-            normalizedData.actions.push({
-              type: "apply_tooth_status",
-              payload: {
-                tooth: res.tooth || effectiveTooth,
-                statusCode: res.status,
-                newStatus: res.statusLabel,
-                surfaces: res.surfaces,
-              },
-            });
-          } else if ((name === "generate_clinical_protocol_entry" || name === "generate_clinical_protocol") && res) {
-            normalizedData.actions.push({
-              type: "apply_soap_diary",
-              payload: {
-                complaint: res.complaints || res.complaint,
-                anamnesis: res.anamnesis,
-                objectiveStatus: res.statusLocalis || res.objectiveStatus,
-                diagnosis: res.diagnosisMkb || res.diagnosis,
-                treatmentPlan: res.treatmentProtocol || res.treatmentPlan,
-                recommendations: res.recommendations,
-              },
-            });
-          } else if (name === "calculate_anesthesia" && res) {
-            normalizedData.actions.push({
-              type: "apply_anesthetic_dosage",
-              payload: {
-                drugName: res.drugName,
-                carpulesCount: res.carpulesCount,
-                patientWeightKg: res.patientWeightKg,
-                maxCarpules: res.maxCarpules,
-                epinephrineMcg: res.epinephrineMcg,
-                isCardiovascularRisk: res.isCardiovascularRisk,
-                notes: res.warning,
-              },
-            });
-          }
-        }
-      }
-      const parsed = parseAgentApiResponse(normalizedData, effectiveTooth || null, matchedProtocol);
-      if (
-        normalizedData.verdict &&
-        (normalizedData.verdict.includes("[ШЛЮЗ ИИ ВРЕМЕННО НЕДОСТУПЕН]") ||
-          normalizedData.verdict.includes("[СУВЕРЕННЫЙ EBM КЛИНИЧЕСКИЙ ДВИЖОК DENTE"))
-      ) {
-        parsed.isLocalFallback = true;
-        parsed.fallbackMessage = "⚠️ Автономный режим: используется локальный клинический словарь (без ИИ)";
-      }
-      return parsed;
-    }
-  } catch (err) {
-    clientLogger.warn("[ChairsideCopilotHUD] API call failed, analyzing with local clinical speech parser and 1,142 catalog:", err);
   }
 
-  // Local fallback parsing (Mandate 8a / T.A.R.S. 100% honesty: explicit offline badge)
+  // Demo-only local fallback parsing (explicit offline badge)
   const voiceResult = tryParseVoiceFallback(text, effectiveTooth || null, catalogMatch, matchedProtocol);
   if (voiceResult) {
     voiceResult.isLocalFallback = true;
@@ -234,7 +143,6 @@ export async function executeCopilotAgentRequest(
     return voiceResult;
   }
 
-  // Fallback to presets (Mandate 8a / T.A.R.S. 100% honesty: explicit offline badge)
   const presetResult = matchPresetFallback(text, effectiveTooth || null, matchedProtocol);
   presetResult.isLocalFallback = true;
   presetResult.fallbackMessage = "⚠️ Автономный режим: используется локальный клинический словарь (без ИИ)";

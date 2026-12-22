@@ -128,8 +128,8 @@ export interface PortalAuthCacheStore {
 	readonly revokedTokenHashes: BoundedStringSet;
 	readonly revokedBeforeByPatient: BoundedTtlMap<string, number>;
 	readonly pendingRegistrationOtp: BoundedTtlMap<string, PendingRegistrationOtpEntry>;
-	readonly otpIpRequestCounts: Map<string, PortalRateLimitEntry>;
-	readonly otpPhoneRequestCounts: Map<string, PortalRateLimitEntry>;
+	readonly otpIpRequestCounts: BoundedTtlMap<string, PortalRateLimitEntry>;
+	readonly otpPhoneRequestCounts: BoundedTtlMap<string, PortalRateLimitEntry>;
 	clear(): void;
 }
 

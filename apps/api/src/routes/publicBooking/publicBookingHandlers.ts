@@ -173,8 +173,9 @@ export const registerPublicBookingRoutes = async (
 		);
 
 		if (!result.allowed) {
-			return reply.status(429).send({
+			return reply.status(result.errorClass === "not_configured" ? 503 : result.errorClass === "delivery_failed" ? 502 : 429).send({
 				error: result.message,
+				...(result.errorClass !== undefined ? { errorClass: result.errorClass } : {}),
 				cooldownSeconds: result.cooldownSeconds,
 			});
 		}
@@ -241,7 +242,7 @@ export const registerPublicBookingRoutes = async (
 		return reply.send({
 			success: true,
 			verified: true,
-			message: "Номер телефона успешно подтверждён",
+			message: "Номер телефона подтверждён",
 		});
 	};
 
@@ -536,12 +537,19 @@ export const registerPublicBookingRoutes = async (
 		const comment = body.comment || body.notes || "";
 
 		const waitlistResult = await withTenantWriteCtx(organizationId, async (tx) => {
-			// 0. Check DB-backed idempotency key if supplied
+			// 0. Check DB-backed idempotency key if supplied (with strict payloadHash verification)
+			const phoneDigits = normalizePhoneDigits(rawPhone);
+			const requestPayloadHash = computePayloadHash({
+				patientPhone: phoneDigits,
+				date: body.date ?? null,
+				doctorId: preferredDoctor,
+			});
 			const waitlistIdempKey = idempotencyKey ? `public-waitlist:${idempotencyKey}` : null;
 			if (waitlistIdempKey) {
 				const [existingIdemp] = await tx
 					.select({
 						status: idempotencyKeys.status,
+						payloadHash: idempotencyKeys.payloadHash,
 						responseBody: idempotencyKeys.responseBody,
 					})
 					.from(idempotencyKeys)
@@ -552,6 +560,9 @@ export const registerPublicBookingRoutes = async (
 						),
 					)
 					.limit(1);
+				if (existingIdemp?.payloadHash && existingIdemp.payloadHash !== requestPayloadHash) {
+					return { idempotencyConflict: true as const };
+				}
 				const cachedWaitlistId =
 					existingIdemp?.status === "completed" &&
 					existingIdemp.responseBody &&
@@ -575,11 +586,10 @@ export const registerPublicBookingRoutes = async (
 				}
 			}
 
-			// 1. Transaction-scoped advisory lock by phone digits to prevent concurrent double-booking races
-			const phoneDigits = normalizePhoneDigits(rawPhone);
+			// 1. Transaction-scoped advisory lock by organizationId + phone digits to prevent cross-tenant contention & races
 			if (phoneDigits) {
 				await tx.execute(
-					sql`SELECT pg_advisory_xact_lock(hashtext(${phoneDigits}))`,
+					sql`SELECT pg_advisory_xact_lock(hashtext(${`${organizationId}:${phoneDigits}`}))`,
 				);
 			}
 
@@ -724,11 +734,7 @@ export const registerPublicBookingRoutes = async (
 						clinicId: organizationId,
 						key: waitlistIdempKey,
 						status: "completed",
-						payloadHash: computePayloadHash({
-							patientPhone: phoneDigits,
-							date: body.date ?? null,
-							doctorId: preferredDoctor,
-						}),
+						payloadHash: requestPayloadHash,
 						responseBody: { waitlistId: waitlistEntry.id },
 						responseCode: 200,
 					})
@@ -739,6 +745,13 @@ export const registerPublicBookingRoutes = async (
 
 			return { waitlist: waitlistEntry, isReplayed: false };
 		});
+
+		if (waitlistResult && "idempotencyConflict" in waitlistResult) {
+			return reply.status(409).send({
+				error: "IdempotencyConflict",
+				message: "Ключ идемпотентности уже использован с другими параметрами заявки.",
+			});
+		}
 
 		if (waitlistResult && "patientNotFound" in waitlistResult) {
 			return reply.status(404).send({

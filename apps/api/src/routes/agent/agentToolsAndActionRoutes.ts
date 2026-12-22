@@ -6,7 +6,7 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
+import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
 import {
 	getDentalTools,
@@ -48,6 +48,9 @@ function resolveActionErrorStatusCode(
 	if (errorCode === "DESKTOP_DENIED") return 403;
 	if (errorCode === "TOOL_NOT_FOUND") return 404;
 	if (errorMessage) {
+		if (errorMessage.includes("может только врач")) {
+			return 403;
+		}
 		if (
 			errorMessage.includes("Конфликт") ||
 			errorMessage.includes("уже подтверждено")
@@ -89,7 +92,7 @@ export async function registerAgentToolsAndActionRoutes(
 	];
 
 	for (const endpoint of actionEndpoints) {
-		defineTenantMutation(server, {
+		defineStreamRoute(server, {
 			method: "POST",
 			path: endpoint,
 			permission: "agent.write",
@@ -97,8 +100,7 @@ export async function registerAgentToolsAndActionRoutes(
 				requireStaffToken: true,
 				allowClinicTokenWithoutStaff: false,
 			},
-			idempotency: "optional_header",
-			execute: async ({ tx, principal, organizationId, request, reply }) => {
+			handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 				const userId = principal.userId;
 				if (!userId) {
 					return reply.code(401).send({
@@ -125,10 +127,8 @@ export async function registerAgentToolsAndActionRoutes(
 
 				let effectiveLocalDropzonePath = body.localDropzonePath;
 				if (!effectiveLocalDropzonePath && allowLocalExecution) {
-					const prefRecord = await getDoctorPreferencesFromDb(
-						organizationId,
-						userId,
-						tx,
+					const prefRecord = await runReadTx((tx) =>
+						getDoctorPreferencesFromDb(organizationId, userId, tx),
 					);
 					const prefs = toPlainRecord(prefRecord?.preferences);
 					const copilotSettings = isPlainRecord(prefs.copilotSettings)
@@ -142,7 +142,7 @@ export async function registerAgentToolsAndActionRoutes(
 					}
 				}
 
-				// 1. Two-phase HITL confirmation / rejection via copilotActionManager
+				// 1. Two-phase HITL confirmation / rejection via copilotActionManager (no held PG TX during tool I/O)
 				if (callId) {
 					const decision = body.decision ?? (body.confirmed !== false ? "confirm" : "reject");
 
@@ -154,7 +154,6 @@ export async function registerAgentToolsAndActionRoutes(
 								userId,
 								sessionId,
 								mode: "autonomous",
-								db: tx,
 								metadata: {
 									runtimeMode,
 									patientId: body.patientId,
@@ -164,6 +163,7 @@ export async function registerAgentToolsAndActionRoutes(
 							},
 							callId,
 							body.modifiedArgs,
+							{ runReadTx, runWriteTx },
 						);
 						if (!result.ok) {
 							const dataEnvelope = isPlainRecord(result.data) ? result.data : undefined;
@@ -191,7 +191,18 @@ export async function registerAgentToolsAndActionRoutes(
 						callId,
 						body.reason ?? "Отклонено пользователем",
 						organizationId,
+						userId,
+						{ runReadTx, runWriteTx },
 					);
+					if (!rejection.ok) {
+						const rejectStatus = rejection.reason.includes("только врач") ? 403 : 404;
+						return reply.code(rejectStatus).send({
+							ok: false,
+							rejected: false,
+							error: rejectStatus === 403 ? "Forbidden" : "NotFound",
+							message: rejection.reason,
+						});
+					}
 					return reply.code(200).send({
 						ok: true,
 						rejected: true,
@@ -247,7 +258,6 @@ export async function registerAgentToolsAndActionRoutes(
 								: undefined,
 						runtimeMode,
 						localDropzonePath: effectiveLocalDropzonePath,
-						db: tx,
 						allowLocalExecution,
 					};
 
@@ -278,7 +288,8 @@ export async function registerAgentToolsAndActionRoutes(
 						request.log.error({ err, toolName: canonicalTool }, "[agentToolsAndActionRoutes] Tool execution failed");
 						return reply.code(500).send({
 							ok: false,
-							error: err instanceof Error ? err.message : String(err),
+							error: "InternalServerError",
+							message: "Не удалось выполнить действие. Повторите попытку.",
 						});
 					}
 				}

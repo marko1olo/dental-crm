@@ -5,10 +5,12 @@
  * (Мандат 8n: Суверенитет соло-врача и малой клиники, 0 бюрократии, быстрый чекин).
  */
 
+import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { and, eq, gte, lt, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { organizationExistsInTenantCtx } from "../../../security/publicTokenResolver.js";
+import { resolveClinicTimeZone } from "../../payrollModules/payrollTypesAndQueries.js";
 import {
 	appointments,
 	chairs,
@@ -24,7 +26,7 @@ export const kioskCheckinSchema = z
 		patientPhone: z.string().max(30).optional().nullable(),
 		patientId: z.string().uuid("Некорректный идентификатор пациента").optional().nullable(),
 		checkinCode: z.string().max(20).optional().nullable(),
-		signedConsents: z.array(z.string()).optional().nullable(),
+		signedConsents: z.array(z.string().max(80)).max(10).optional().nullable(),
 		somaticProfile: z.record(z.unknown()).optional().nullable(),
 		isEmergency: z.boolean().optional().nullable(),
 		emergencyChiefComplaint: z.string().max(500).optional().nullable(),
@@ -145,9 +147,11 @@ export async function lookupPatient(
 
 			if (candidates.length === 1 && candidates[0]) {
 				const cand = candidates[0];
-				const now = new Date();
-				const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-				const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
+				const { startUtc: startOfDay, endUtc: endOfDay } = getClinicDayBoundsUtc(
+					getClinicTodayYmd(clinicTz),
+					clinicTz,
+				);
 				const [apt] = await tx
 					.select({ id: appointments.id })
 					.from(appointments)
@@ -165,9 +169,11 @@ export async function lookupPatient(
 					targetPatient = cand;
 				}
 			} else if (candidates.length > 1) {
-				const now = new Date();
-				const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-				const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
+				const { startUtc: startOfDay, endUtc: endOfDay } = getClinicDayBoundsUtc(
+					getClinicTodayYmd(clinicTz),
+					clinicTz,
+				);
 
 				for (const cand of candidates) {
 					const [apt] = await tx
@@ -219,9 +225,11 @@ export async function lookupTodayAppointment(
 	patientId: string,
 ): Promise<KioskAppointmentRecord | null> {
 	return withTenantReadCtx(organizationId, async (tx) => {
-		const now = new Date();
-		const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-		const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+		const clinicTz = await resolveClinicTimeZone(tx, organizationId);
+		const { startUtc: startOfDay, endUtc: endOfDay } = getClinicDayBoundsUtc(
+			getClinicTodayYmd(clinicTz),
+			clinicTz,
+		);
 
 		const [apt] = await tx
 			.select({

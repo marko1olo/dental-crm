@@ -57,13 +57,13 @@ function sanitizeCopilotSettingsForClient(
 }
 
 const memoryFactItemSchema = z.union([
-	z.string(),
+	z.string().max(2000),
 	z
 		.object({
-			id: z.string().optional(),
-			category: z.string().optional(),
-			fact: z.string(),
-			createdAt: z.string().optional(),
+			id: z.string().max(128).optional(),
+			category: z.string().max(100).optional(),
+			fact: z.string().max(2000),
+			createdAt: z.string().max(64).optional(),
 		})
 		.strict(),
 ]);
@@ -208,7 +208,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 	// ─── PUT /api/agent/memory ──────────────────────────────────────────────────
 	const memoryBodySchema = z
 		.object({
-			memoryFacts: z.array(memoryFactItemSchema),
+			memoryFacts: z.array(memoryFactItemSchema).max(200),
 		})
 		.strict();
 
@@ -297,7 +297,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 	const settingsBodySchema = z
 		.object({
 			settings: copilotSettingsPatchSchema,
-			specialty: z.string().optional(),
+			specialty: z.string().max(100).optional(),
 		})
 		.strict();
 

@@ -15,6 +15,7 @@ import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
 	AiQuotaOrganizationRequiredError,
+	runWithAiPrivacyContext,
 } from "../../ai/privacy/index.js";
 import type { GranularAgentPermissions } from "../../ai/harness/harnessTypes.js";
 import type { AgentRuntimeMode } from "../../ai/dentalTools.js";
@@ -58,7 +59,7 @@ const agentToolCallSchema = z
 const chatMessageSchema = z
 	.object({
 		role: z.enum(["system", "user", "assistant", "tool"]),
-		content: z.string().nullable().optional(),
+		content: z.string().max(100_000).nullable().optional(),
 		name: z.string().optional(),
 		tool_call_id: z.string().optional(),
 		tool_calls: z.array(agentToolCallSchema).optional(),
@@ -77,7 +78,7 @@ const granularPermissionsSchema = z
 
 export const agentChatBodySchema = z
 	.object({
-		messages: z.array(chatMessageSchema).min(1, "Массив сообщений не может быть пустым"),
+		messages: z.array(chatMessageSchema).min(1, "Массив сообщений не может быть пустым").max(200, "Слишком длинная история сообщений"),
 		patientId: tolerantUuid,
 		activeVisitId: tolerantUuid,
 		sessionId: z.string().optional(),
@@ -93,7 +94,7 @@ export const agentChatBodySchema = z
 		trustLevel: z.enum(["confirm_all", "balanced", "autonomous"]).optional(),
 		granularPermissions: granularPermissionsSchema.optional(),
 		customInstructions: z.string().optional(),
-		memoryFacts: z.array(z.string()).optional(),
+		memoryFacts: z.array(z.string().max(2000)).max(200).optional(),
 		doctorSpecialization: z.string().optional(),
 		speedMode: z.enum(["turbo", "deep_reasoning"]).optional(),
 		activeTooth: z.number().int().min(11).max(85).nullable().optional(),
@@ -103,7 +104,7 @@ export const agentChatBodySchema = z
 		fallbackToDeterministicAgent: z.boolean().optional(),
 		modelRoutingMode: z.enum(["server_managed", "custom_byok"]).optional(),
 		byokProvider: z.string().optional(),
-		byokApiKey: z.string().optional(),
+		byokApiKey: z.string().max(500).optional(),
 		byokModel: z.string().optional(),
 		byokBaseUrl: z.string().max(500).optional(),
 		temperature: z.number().min(0).max(2).optional(),
@@ -148,7 +149,7 @@ export function resolveRuntimeMode(
 	const serverAllowsDesktop =
 		process.env.IS_DESKTOP_EXE === "true" ||
 		process.env.WORKSTATION_MODE === "true";
-	const remoteIp = request.ip || request.socket?.remoteAddress;
+	const remoteIp = request.socket?.remoteAddress;
 	if (!serverAllowsDesktop || !isLoopbackIp(remoteIp)) {
 		return "web_browser";
 	}
@@ -522,9 +523,10 @@ async function loadAgentChatContextFromDb(params: {
 			}
 		});
 	} catch (err) {
+		result.defaultMaskPhiData = true;
 		params.logger.warn(
 			{ err, organizationId: params.organizationId, sessionId: params.sessionId },
-			"[agentChatRoutes] Failed to hydrate copilot context from PostgreSQL, continuing with request defaults",
+			"[agentChatRoutes] Failed to hydrate copilot context from PostgreSQL, continuing with fail-closed PHI masking",
 		);
 	}
 
@@ -639,8 +641,18 @@ export async function registerAgentChatRoutes(
 
 			const abortController = new AbortController();
 			request.raw.on("close", () => {
-				abortController.abort();
+				if (!reply.raw.writableEnded) {
+					abortController.abort();
+				}
 			});
+
+			const privacyContext = {
+				organizationId,
+				userId: doctorId,
+				...(effectiveMaskPhiData !== false ? { privacyMode: "anonymized_cloud" as const } : {}),
+				feature: "agent_copilot",
+				knownPiiNames,
+			};
 
 			const ensureSessionPersistedForConfirmation = (): string => effectiveSessionId;
 
@@ -653,7 +665,8 @@ export async function registerAgentChatRoutes(
 				reply.raw.flushHeaders?.();
 
 				try {
-					const harnessResult = await runAgentHarness({
+					const harnessResult = await runWithAiPrivacyContext(privacyContext, () =>
+						runAgentHarness({
 						messages: hydratedContext.mergedMessages,
 						context: {
 							organizationId,
@@ -720,7 +733,8 @@ export async function registerAgentChatRoutes(
 								}
 							}
 						},
-					});
+					}),
+					);
 
 					const targetSessionId = effectiveSessionId;
 					if (targetSessionId) {
@@ -756,7 +770,17 @@ export async function registerAgentChatRoutes(
 						}
 					}
 				} catch (err: unknown) {
-					const msg = err instanceof Error ? err.message : String(err);
+					const isPublicAiError =
+						err instanceof AiByokKeyRequiredError ||
+						err instanceof AiQuotaExceededError ||
+						err instanceof AiQuotaOrganizationRequiredError ||
+						err instanceof AiPrivacyBlockedError;
+					if (!isPublicAiError) {
+						request.log.error({ err, organizationId, sessionId: effectiveSessionId }, "[agentChatRoutes] SSE agent execution failed");
+					}
+					const msg = isPublicAiError
+						? err.message
+						: "Не удалось выполнить запрос к ИИ-ассистенту. Повторите попытку.";
 					if (!reply.raw.writableEnded) {
 						reply.raw.write(formatSseMessage("error", { error: msg }));
 					}
@@ -770,7 +794,8 @@ export async function registerAgentChatRoutes(
 
 			// STANDARD JSON MODE
 			try {
-				const result = await runAgentHarness({
+				const result = await runWithAiPrivacyContext(privacyContext, () =>
+					runAgentHarness({
 					messages: hydratedContext.mergedMessages,
 					context: {
 						organizationId,
@@ -822,7 +847,8 @@ export async function registerAgentChatRoutes(
 							);
 						}
 					},
-				});
+				}),
+				);
 
 				const targetSessionId = effectiveSessionId;
 				if (targetSessionId) {
@@ -881,10 +907,10 @@ export async function registerAgentChatRoutes(
 						message: err.message,
 					});
 				}
-				const msg = err instanceof Error ? err.message : String(err);
+				request.log.error({ err, organizationId, sessionId: effectiveSessionId }, "[agentChatRoutes] JSON agent execution failed");
 				return reply.code(500).send({
 					error: "AgentExecutionError",
-					message: msg,
+					message: "Не удалось выполнить запрос к ИИ-ассистенту. Повторите попытку.",
 				});
 			}
 		},

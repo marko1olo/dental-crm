@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { definePublicRoute } from "../core/routeFactories.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { portalBudgetTokens } from "../db/schema.js";
@@ -86,14 +87,19 @@ function extractCookieValue(cookieHeader: string | undefined, cookieName: string
 }
 
 export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
+	const budgetTokenParamsSchema = z.object({
+		token: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/, "InvalidBudgetToken"),
+	});
+
 	// 1. GET /api/v1/public/budgets/:token & /api/portal/budget/:token — публичные данные сметы
 	// ИНВАРИАНТ БЕЗОПАСНОСТИ: ZERO DATA LEAKS prior to phone verification.
 	// Без подтверждения номера НЕ отдаются услуги, цены, скидки, ФИО врача и пациента!
 	const getBudgetHandler = async (
-		request: FastifyRequest<{ Params: { token: string } }>,
+		request: FastifyRequest,
 		reply: FastifyReply,
+		tokenParam: string,
 	) => {
-			const token = request.params.token?.trim();
+			const token = tokenParam.trim();
 			if (!token) {
 				return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 			}
@@ -260,28 +266,24 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 	definePublicRoute(server, {
 		method: "GET",
 		path: "/api/v1/public/budgets/:token",
-		handler: async ({ request, reply }) =>
-			getBudgetHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		handler: async ({ request, reply, params }) =>
+			getBudgetHandler(request, reply, params.token),
 	});
 	definePublicRoute(server, {
 		method: "GET",
 		path: "/api/portal/budget/:token",
-		handler: async ({ request, reply }) =>
-			getBudgetHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		handler: async ({ request, reply, params }) =>
+			getBudgetHandler(request, reply, params.token),
 	});
 
 	// 1b. POST /api/v1/public/budgets/:token/view & /api/portal/budget/:token/view — явная фиксация первого просмотра сметы
 	const markBudgetViewedHandler = async (
-		request: FastifyRequest<{ Params: { token: string } }>,
 		reply: FastifyReply,
+		tokenParam: string,
 	) => {
-		const token = request.params.token?.trim();
+		const token = tokenParam.trim();
 		if (!token) {
 			return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 		}
@@ -365,29 +367,26 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/api/v1/public/budgets/:token/view",
-		handler: async ({ request, reply }) =>
-			markBudgetViewedHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		handler: async ({ reply, params }) =>
+			markBudgetViewedHandler(reply, params.token),
 	});
 	// door-validation: none — Фиксация первого просмотра сметы использует только параметр :token в URL без тела запроса
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/api/portal/budget/:token/view",
-		handler: async ({ request, reply }) =>
-			markBudgetViewedHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		handler: async ({ reply, params }) =>
+			markBudgetViewedHandler(reply, params.token),
 	});
 
 	// 2. POST /api/v1/public/budgets/:token/verify & /verify-pin — 2FA подтверждение по последним 4 цифрам телефона или PIN
 	const verifyHandler = async (
-		request: FastifyRequest<{ Params: { token: string } }>,
+		request: FastifyRequest,
 		reply: FastifyReply,
+		tokenParam: string,
 	) => {
-		const token = request.params.token?.trim();
+		const token = tokenParam.trim();
 		if (!token) {
 			return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 		}
@@ -427,7 +426,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 		if (budget.status === "accepted") {
 			return reply.code(409).send({
 				error: "AlreadyAccepted",
-				message: "Смета уже успешно согласована и подписана.",
+				message: "Смета уже согласована и подписана.",
 			});
 		}
 
@@ -482,19 +481,15 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 		}
 
 		if (!isMatch) {
-			const nextFailures = (budget.failedAttempts || 0) + 1;
-			const remaining = Math.max(0, MAX_VERIFY_ATTEMPTS - nextFailures);
-			const willLock = nextFailures >= MAX_VERIFY_ATTEMPTS;
-			const lockedUntil = willLock ? new Date(now + LOCKOUT_DURATION_MS) : null;
-
-			await withTenantWriteCtx(budget.organizationId, async (tx) =>
+			const lockSeconds = Math.floor(LOCKOUT_DURATION_MS / 1000);
+			const [updatedFailure] = await withTenantWriteCtx(budget.organizationId, async (tx) =>
 				tx
 					.update(portalBudgetTokens)
 					.set({
-						failedAttempts: nextFailures,
-						totalFailures: (budget.totalFailures || 0) + 1,
-						isLocked: willLock,
-						lockedUntil,
+						failedAttempts: sql`${portalBudgetTokens.failedAttempts} + 1`,
+						totalFailures: sql`${portalBudgetTokens.totalFailures} + 1`,
+						isLocked: sql`(${portalBudgetTokens.failedAttempts} + 1) >= ${MAX_VERIFY_ATTEMPTS}`,
+						lockedUntil: sql`CASE WHEN (${portalBudgetTokens.failedAttempts} + 1) >= ${MAX_VERIFY_ATTEMPTS} THEN NOW() + (${lockSeconds} * interval '1 second') ELSE ${portalBudgetTokens.lockedUntil} END`,
 						updatedAt: new Date(),
 					})
 					.where(
@@ -502,8 +497,15 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 							eq(portalBudgetTokens.token, token),
 							eq(portalBudgetTokens.organizationId, budget.organizationId),
 						),
-					),
+					)
+					.returning({
+						failedAttempts: portalBudgetTokens.failedAttempts,
+						isLocked: portalBudgetTokens.isLocked,
+					}),
 			);
+			const nextFailures = updatedFailure?.failedAttempts ?? (budget.failedAttempts || 0) + 1;
+			const remaining = Math.max(0, MAX_VERIFY_ATTEMPTS - nextFailures);
+			const willLock = Boolean(updatedFailure?.isLocked) || nextFailures >= MAX_VERIFY_ATTEMPTS;
 
 			if (willLock) {
 				return reply.code(429).send({
@@ -542,9 +544,11 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 		);
 
 		const sessionToken = createSessionToken(budget.patientId, budget.token);
+		const isSecureCookie =
+			request.protocol === "https" || process.env.NODE_ENV === "production";
 		reply.header(
 			"Set-Cookie",
-			`pub_bdg_session_${token}=${sessionToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=1800`,
+			`pub_bdg_session_${token}=${sessionToken}; Path=/; HttpOnly; SameSite=Strict${isSecureCookie ? "; Secure" : ""}; Max-Age=1800`,
 		);
 
 		return reply.code(200).send({
@@ -558,37 +562,35 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/api/v1/public/budgets/:token/verify",
-		handler: async ({ request, reply }) =>
-			verifyHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		rateLimit: { max: 10, timeWindow: "1 minute" },
+		handler: async ({ request, reply, params }) =>
+			verifyHandler(request, reply, params.token),
 	});
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/api/v1/public/budgets/:token/verify-pin",
-		handler: async ({ request, reply }) =>
-			verifyHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		rateLimit: { max: 10, timeWindow: "1 minute" },
+		handler: async ({ request, reply, params }) =>
+			verifyHandler(request, reply, params.token),
 	});
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/api/portal/budget/:token/verify",
-		handler: async ({ request, reply }) =>
-			verifyHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		rateLimit: { max: 10, timeWindow: "1 minute" },
+		handler: async ({ request, reply, params }) =>
+			verifyHandler(request, reply, params.token),
 	});
 
 	// 3. POST /api/v1/public/budgets/:token/sign & /api/portal/budget/:token/sign — сохранение цифровой подписи пациента (Canvas PNG, хеш IP, аудит)
 	const signHandler = async (
-		request: FastifyRequest<{ Params: { token: string } }>,
+		request: FastifyRequest,
 		reply: FastifyReply,
+		tokenParam: string,
 	) => {
-			const token = request.params.token?.trim();
+			const token = tokenParam.trim();
 			if (!token) {
 				return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 			}
@@ -697,19 +699,15 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/api/v1/public/budgets/:token/sign",
-		handler: async ({ request, reply }) =>
-			signHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		handler: async ({ request, reply, params }) =>
+			signHandler(request, reply, params.token),
 	});
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/api/portal/budget/:token/sign",
-		handler: async ({ request, reply }) =>
-			signHandler(
-				request as FastifyRequest<{ Params: { token: string } }>,
-				reply,
-			),
+		paramsSchema: budgetTokenParamsSchema,
+		handler: async ({ request, reply, params }) =>
+			signHandler(request, reply, params.token),
 	});
 };

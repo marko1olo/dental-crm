@@ -3,9 +3,10 @@ import { createHmac } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { organizations, patients } from "../../db/schema.js";
+import { denteTelegramBotConfigs, organizations, patients } from "../../db/schema.js";
 import { portalRoutes } from "../../routes/portal/index.js";
 import { bookingVerificationEngine } from "../../routes/publicBooking/smsVerificationAndSpamGate.js";
+import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -14,6 +15,7 @@ import {
 
 const FIXTURE = "tgBolaSec";
 const ORG_ID = fixtureUuid(FIXTURE, 1);
+const ORG_WITHOUT_BOT = fixtureUuid(FIXTURE, 99);
 const PATIENT_ALICE_ID = fixtureUuid(FIXTURE, 2);
 const PATIENT_BOB_ID = fixtureUuid(FIXTURE, 3);
 const BOT_TOKEN = "123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_TestBotToken";
@@ -49,13 +51,22 @@ describe("Telegram WebApp BOLA / IDOR Protection & Verification Suite [POR-01]",
 		await app.register(portalRoutes, { prefix: "/api/portal" });
 		await app.ready();
 
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, ORG_WITHOUT_BOT]);
 
-		// Seed tenant and test patients
+		// Seed tenant, clinic-scoped bot config, and test patients
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника Безопасных Медкарт",
+			}).onConflictDoNothing();
+
+			await tx.insert(denteTelegramBotConfigs).values({
+				organizationId: ORG_ID,
+				botConfigId: "default",
+				mode: "clinic_owned_bot",
+				botUsername: "TgBolaTestBot",
+				tokenSecretRef: TelegramTokenVault.encryptToken(BOT_TOKEN, ORG_ID),
+				isActive: true,
 			}).onConflictDoNothing();
 
 			// Пациент 1 (Алиса): уже привязан к Telegram ID 111111111
@@ -79,11 +90,17 @@ describe("Telegram WebApp BOLA / IDOR Protection & Verification Suite [POR-01]",
 				administrativeProfile: null,
 			}).onConflictDoNothing();
 		});
+		await withFixtureTenant(ORG_WITHOUT_BOT, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_WITHOUT_BOT,
+				name: "Клиника Без Бота",
+			}).onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
 		await app.close();
-		await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID, ORG_WITHOUT_BOT]);
 	});
 
 	it("1. BOLA Attack: rejects attacker attempting to hijack Alice's medcard using Alice's phone with attacker Telegram ID", async () => {
@@ -177,5 +194,24 @@ describe("Telegram WebApp BOLA / IDOR Protection & Verification Suite [POR-01]",
 		const body = res.json();
 		assert.strictEqual(body.success, true);
 		assert.strictEqual(body.patientId, PATIENT_ALICE_ID);
+	});
+
+	it("5. Fails closed (503) for another tenant without its own bot config even when global TELEGRAM_BOT_TOKEN is set", async () => {
+		const aliceInitData = createValidInitData({
+			id: 111111111,
+			first_name: "Alice",
+		});
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/portal/auth/telegram-webapp",
+			payload: {
+				initData: aliceInitData,
+				organizationId: ORG_WITHOUT_BOT,
+			},
+		});
+
+		assert.strictEqual(res.statusCode, 503);
+		assert.strictEqual(res.json().error, "ConfigurationError");
 	});
 });

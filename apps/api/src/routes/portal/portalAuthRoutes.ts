@@ -137,23 +137,15 @@ export async function registerPortalAuthRoutes(
 					: ("sms" as const),
 			};
 
-			// Защита от брутфорса и флуд-атак на оператора связи (IP и Phone Rate Limiting)
-			const forwardedHeader = request.headers["x-forwarded-for"];
-			const rawIp =
-				(Array.isArray(forwardedHeader) ? forwardedHeader[0] : forwardedHeader) ||
-				request.ip ||
-				request.socket?.remoteAddress ||
-				"127.0.0.1";
-			const clientIp = rawIp.split(",")[0]?.trim() || "127.0.0.1";
+			// Защита от брутфорса и флуд-атак на оператора связи (IP из Fastify request.ip без сырого X-Forwarded-For)
+			const clientIp = (request.ip || request.socket?.remoteAddress || "127.0.0.1").trim();
 
 			const rateLimitBypassed = allowBypassRateLimit;
 
 			if (!rateLimitBypassed) {
 				const nowMs = nowEpochMs();
-				const hasExplicitForwardedIp = Boolean(forwardedHeader);
 				const isDevLoopback =
 					allowDevLog &&
-					!hasExplicitForwardedIp &&
 					(clientIp === "127.0.0.1" || clientIp === "::1" || clientIp === "unknown");
 
 				const effectiveMaxIp = isDevLoopback ? 100 : OTP_MAX_REQUESTS_PER_IP;
@@ -278,7 +270,7 @@ export async function registerPortalAuthRoutes(
 				if (developerLogFallback) {
 					await markPortalOtpDeliveryStatus(effectiveOrgId, regOtpId, "sent");
 					request.log.warn(
-						{ portalOtpDeveloperCode: regCode, rawPhone, isNewPatientRegistration: true },
+						{ portalOtpDeveloperCode: regCode, phoneMasked: `***${phoneSuffix.slice(-4)}`, isNewPatientRegistration: true },
 						"РЕЖИМ РАЗРАБОТКИ: SMS-шлюз не настроен, одноразовый код для регистрации нового пациента в личном кабинете выведен в журнал сервера и никому не отправлен.",
 					);
 					reply.status(202);
@@ -297,7 +289,7 @@ export async function registerPortalAuthRoutes(
 				if (!delivery.ok) {
 					cacheStore.pendingRegistrationOtp.delete(pendingKey);
 					request.log.error(
-						{ rawPhone, errorClass: delivery.errorClass },
+						{ phoneMasked: `***${phoneSuffix.slice(-4)}`, errorClass: delivery.errorClass },
 						"Код регистрации нового пациента в личный кабинет не отправлен: шлюз отказал",
 					);
 					reply.status(delivery.errorClass === "not_configured" ? 503 : 502);
@@ -497,7 +489,21 @@ export async function registerPortalAuthRoutes(
 				}
 
 				if ("id" in pendingReg) {
-					await setPendingRegistrationOtpAttemptOrConsumed(pendingReg.organizationId, pendingReg.id, { attemptCount: pendingReg.attemptCount + 1 });
+					const updatedAttempt = await setPendingRegistrationOtpAttemptOrConsumed(
+						pendingReg.organizationId,
+						pendingReg.id,
+						{ incrementAttempt: true },
+					);
+					if (updatedAttempt !== null && updatedAttempt > policy.maxAttempts) {
+						await setPendingRegistrationOtpAttemptOrConsumed(
+							pendingReg.organizationId,
+							pendingReg.id,
+							{ consumedAt: now },
+						);
+						cacheStore.pendingRegistrationOtp.delete(pendingKey);
+						reply.status(401);
+						return invalidOtp;
+					}
 				} else {
 					pendingReg.attemptCount += 1;
 				}

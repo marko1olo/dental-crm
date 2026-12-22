@@ -8,6 +8,7 @@ import {
 	communicationOutbox,
 	copilotHitlCards,
 	organizations,
+	users,
 } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
@@ -21,12 +22,31 @@ import {
 
 describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () => {
 	let app: FastifyInstance;
-	const orgId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-	const userId = "11111111-2222-4333-8444-555555555555";
+	const orgId = fixtureUuid("agentProactiveAndNudge", 10);
+	const userId = fixtureUuid("agentProactiveAndNudge", 11);
+	const fixtureOrgId = fixtureUuid("agentProactiveAndNudge", 1);
+	const fixtureUserId = fixtureUuid("agentProactiveAndNudge", 12);
 	let clinicToken: string;
 	let staffToken: string;
 
 	before(async () => {
+		await purgeFixtureOrganizations([orgId, fixtureOrgId]);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: orgId,
+				name: "Клиника Proactive Base Test",
+			});
+			await tx.insert(users).values({
+				id: userId,
+				organizationId: orgId,
+				email: "proactive-base@test.local",
+				fullName: "Врач Proactive",
+				role: "doctor",
+				passwordHash: "unused",
+				isActive: true,
+			});
+		});
+
 		const secret = authTokenSecret();
 		clinicToken = signToken({ organizationId: orgId, role: "clinic" }, secret, 3600);
 		staffToken = signToken(
@@ -41,6 +61,7 @@ describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () 
 
 	after(async () => {
 		await app.close();
+		await purgeFixtureOrganizations([orgId, fixtureOrgId]);
 	});
 
 	it("1. Rejects unauthenticated requests with 401", async () => {
@@ -142,7 +163,6 @@ describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () 
 	});
 
 	it("4. P1-1: approve with sendNow=true persists approved HITL card and enqueues into communication_outbox in PG18", async (t) => {
-		const fixtureOrgId = fixtureUuid("agentProactiveAndNudge", 1);
 		const approvalId = randomUUID();
 		const secret = authTokenSecret();
 		const fixtureClinicToken = signToken(
@@ -151,7 +171,7 @@ describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () 
 			3600,
 		);
 		const fixtureStaffToken = signToken(
-			{ organizationId: fixtureOrgId, userId, role: "doctor", clinicalRole: "doctor" },
+			{ organizationId: fixtureOrgId, userId: fixtureUserId, role: "doctor", clinicalRole: "doctor" },
 			secret,
 			3600,
 		);
@@ -162,6 +182,15 @@ describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () 
 				await tx
 					.insert(organizations)
 					.values({ id: fixtureOrgId, name: "Клиника Proactive HITL Test" });
+				await tx.insert(users).values({
+					id: fixtureUserId,
+					organizationId: fixtureOrgId,
+					email: "proactive-hitl@test.local",
+					fullName: "Врач HITL",
+					role: "doctor",
+					passwordHash: "unused",
+					isActive: true,
+				});
 				await tx.insert(copilotHitlCards).values({
 					id: approvalId,
 					organizationId: fixtureOrgId,

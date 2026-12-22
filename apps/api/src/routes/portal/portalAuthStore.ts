@@ -28,8 +28,8 @@ const logger = createApiLogger("portalAuthStore");
 
 const PORTAL_REVOCATION_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PORTAL_REVOCATION_MAX_ENTRIES = 10_000;
-const PORTAL_RATE_LIMIT_PRUNE_THRESHOLD = 128;
 const MAX_PORTAL_RATE_LIMIT_ENTRIES = 10_000;
+const PORTAL_RATE_LIMIT_TTL_MS = 10 * 60 * 1000;
 
 export interface PendingRegistrationOtpEntry {
 	phoneSuffix: string;
@@ -40,46 +40,14 @@ export interface PendingRegistrationOtpEntry {
 	attemptCount: number;
 }
 
-function pruneExpiredMapEntries(map: Map<string, PortalRateLimitEntry>, now: number): void {
+function pruneExpiredRateLimitEntries(
+	map: BoundedTtlMap<string, PortalRateLimitEntry>,
+	now: number,
+): void {
 	for (const [key, entry] of map.entries()) {
 		if (entry.resetAt <= now) {
 			map.delete(key);
 		}
-	}
-}
-
-class BoundedPortalRateLimitMap extends Map<string, PortalRateLimitEntry> {
-	private isPruning = false;
-
-	override get(key: string): PortalRateLimitEntry | undefined {
-		if (!this.isPruning && this.size >= PORTAL_RATE_LIMIT_PRUNE_THRESHOLD) {
-			this.isPruning = true;
-			try {
-				pruneExpiredMapEntries(this, Date.now());
-			} finally {
-				this.isPruning = false;
-			}
-		}
-		return super.get(key);
-	}
-
-	override set(key: string, value: PortalRateLimitEntry): this {
-		if (!this.isPruning) {
-			this.isPruning = true;
-			try {
-				if (this.size >= PORTAL_RATE_LIMIT_PRUNE_THRESHOLD) {
-					pruneExpiredMapEntries(this, Date.now());
-				}
-				while (this.size >= MAX_PORTAL_RATE_LIMIT_ENTRIES && !this.has(key)) {
-					const oldestKey = this.keys().next().value;
-					if (oldestKey === undefined) break;
-					this.delete(oldestKey);
-				}
-			} finally {
-				this.isPruning = false;
-			}
-		}
-		return super.set(key, value);
 	}
 }
 
@@ -104,8 +72,16 @@ export function createPortalAuthCacheStore(): PortalAuthCacheStore {
 		maxEntries: 10_000,
 		ttlMs: 30 * 60 * 1000,
 	});
-	const otpIpRequestCounts = new BoundedPortalRateLimitMap();
-	const otpPhoneRequestCounts = new BoundedPortalRateLimitMap();
+	const otpIpRequestCounts = new BoundedTtlMap<string, PortalRateLimitEntry>({
+		maxEntries: MAX_PORTAL_RATE_LIMIT_ENTRIES,
+		ttlMs: PORTAL_RATE_LIMIT_TTL_MS,
+		touchOnGet: false,
+	});
+	const otpPhoneRequestCounts = new BoundedTtlMap<string, PortalRateLimitEntry>({
+		maxEntries: MAX_PORTAL_RATE_LIMIT_ENTRIES,
+		ttlMs: PORTAL_RATE_LIMIT_TTL_MS,
+		touchOnGet: false,
+	});
 
 	return {
 		revokedTokens,
@@ -253,9 +229,9 @@ export function resetPortalRevokedTokensForTesting(): void {
 }
 
 // Rate limiting & flood protection stores for OTP requests (10-minute window)
-export const otpIpRequestCounts: Map<string, PortalRateLimitEntry> =
+export const otpIpRequestCounts: BoundedTtlMap<string, PortalRateLimitEntry> =
 	defaultPortalAuthCacheStore.otpIpRequestCounts;
-export const otpPhoneRequestCounts: Map<string, PortalRateLimitEntry> =
+export const otpPhoneRequestCounts: BoundedTtlMap<string, PortalRateLimitEntry> =
 	defaultPortalAuthCacheStore.otpPhoneRequestCounts;
 
 /**
@@ -265,8 +241,8 @@ export function pruneExpiredPortalRateLimits(
 	now = Date.now(),
 	cacheStore: PortalAuthCacheStore = defaultPortalAuthCacheStore,
 ): void {
-	pruneExpiredMapEntries(cacheStore.otpIpRequestCounts, now);
-	pruneExpiredMapEntries(cacheStore.otpPhoneRequestCounts, now);
+	pruneExpiredRateLimitEntries(cacheStore.otpIpRequestCounts, now);
+	pruneExpiredRateLimitEntries(cacheStore.otpPhoneRequestCounts, now);
 }
 
 export function resetPortalOtpRateLimitsForTesting(): void {
@@ -525,13 +501,28 @@ export async function findPendingRegistrationOtp(
 export async function setPendingRegistrationOtpAttemptOrConsumed(
 	organizationId: string,
 	regId: string,
-	values: { attemptCount?: number; consumedAt?: Date },
-): Promise<void> {
-	await withTenantWriteCtx(organizationId, async (tx) => {
-		await tx
+	values: { attemptCount?: number; incrementAttempt?: boolean; consumedAt?: Date },
+): Promise<number | null> {
+	return withTenantWriteCtx(organizationId, async (tx) => {
+		const [updated] = await tx
 			.update(portalOtpCodes)
-			.set(values)
-			.where(eq(portalOtpCodes.id, regId));
+			.set({
+				...(values.incrementAttempt
+					? { attemptCount: sql`${portalOtpCodes.attemptCount} + 1` }
+					: values.attemptCount !== undefined
+						? { attemptCount: values.attemptCount }
+						: {}),
+				...(values.consumedAt !== undefined ? { consumedAt: values.consumedAt } : {}),
+			})
+			.where(
+				and(
+					eq(portalOtpCodes.id, regId),
+					eq(portalOtpCodes.organizationId, organizationId),
+					isNull(portalOtpCodes.consumedAt),
+				),
+			)
+			.returning({ attemptCount: portalOtpCodes.attemptCount });
+		return updated?.attemptCount ?? null;
 	});
 }
 

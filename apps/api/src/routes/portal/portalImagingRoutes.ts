@@ -110,6 +110,20 @@ async function loadPatientScanAsset(
 	return { kind: "not_found" };
 }
 
+const ALLOWED_SCAN_MIME_TYPES = new Set([
+	"image/png",
+	"image/jpeg",
+	"image/webp",
+	"image/heic",
+	"application/dicom",
+	"application/octet-stream",
+]);
+
+function normalizeAllowedScanMime(rawMime: string | null | undefined): string {
+	const cleaned = (rawMime ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+	return ALLOWED_SCAN_MIME_TYPES.has(cleaned) ? cleaned : "application/octet-stream";
+}
+
 async function streamResolvedPatientScan(
 	scanId: string,
 	auth: { patientId: string; organizationId: string },
@@ -120,11 +134,16 @@ async function streamResolvedPatientScan(
 		loadPatientScanAsset(scanId, auth, tx),
 	);
 
+	reply.header("X-Content-Type-Options", "nosniff");
+
 	if (asset.kind === "buffer") {
-		reply.type(asset.mime);
+		const safeMime = normalizeAllowedScanMime(asset.mime);
+		reply.type(safeMime);
 		reply.header(
 			"Content-Disposition",
-			isView ? `inline; filename="scan-${scanId}"` : `attachment; filename="scan-${scanId}"`,
+			isView && safeMime.startsWith("image/")
+				? `inline; filename="scan-${scanId}"`
+				: `attachment; filename="scan-${scanId}"`,
 		);
 		return reply.send(asset.buffer);
 	}
@@ -133,11 +152,14 @@ async function streamResolvedPatientScan(
 		try {
 			const fileStat = await stat(asset.filePath);
 			if (fileStat.isFile()) {
-				reply.header("Content-Type", asset.mime);
+				const safeMime = normalizeAllowedScanMime(asset.mime);
+				reply.header("Content-Type", safeMime);
 				reply.header("Content-Length", fileStat.size);
 				reply.header(
 					"Content-Disposition",
-					isView ? `inline; filename="scan-${scanId}${asset.ext}"` : `attachment; filename="scan-${scanId}${asset.ext}"`,
+					isView && safeMime.startsWith("image/")
+						? `inline; filename="scan-${scanId}${asset.ext}"`
+						: `attachment; filename="scan-${scanId}${asset.ext}"`,
 				);
 				return reply.send(createReadStream(asset.filePath));
 			}
@@ -172,7 +194,7 @@ export async function registerPortalImagingRoutes(server: FastifyInstance): Prom
 							id: xrayScans.id,
 							kind: xrayScans.kind,
 							toothCode: xrayScans.toothCode,
-							imageDataUri: xrayScans.imageDataUri,
+							hasInlineAsset: xrayScans.imageDataUri,
 							storagePath: xrayScans.storagePath,
 							mimeType: xrayScans.mimeType,
 							aiSummary: xrayScans.aiSummary,
@@ -207,10 +229,9 @@ export async function registerPortalImagingRoutes(server: FastifyInstance): Prom
 						toothFdi: s.toothCode ? [s.toothCode] : [],
 						effectiveDoseMicrosv: null,
 						imageUrl:
-							s.imageDataUri ||
-							(s.storagePath
-								? `/api/portal/scans/${s.id}/download`
-								: ""),
+							s.hasInlineAsset || s.storagePath
+								? `/api/portal/scans/${s.id}/view`
+								: "",
 						diagnosticConclusion:
 							s.aiSummary ||
 							s.notes ||

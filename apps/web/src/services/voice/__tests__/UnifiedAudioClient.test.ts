@@ -223,6 +223,7 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 
 		const sentFrames: string[] = [];
 		let connectedUrl = "";
+		let connectedProtocols: string[] | string | undefined;
 		let ticketHeaders: Record<string, string> = {};
 
 		class FakeWs {
@@ -232,9 +233,13 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 			onmessage: ((ev: { data: string }) => void) | null = null;
 			onerror: ((err: unknown) => void) | null = null;
 			onclose: ((ev: { code: number }) => void) | null = null;
-			constructor(url: string) {
+			constructor(url: string, protocols?: string | string[]) {
 				connectedUrl = url;
-				queueMicrotask(() => this.onopen?.());
+				connectedProtocols = protocols;
+				queueMicrotask(() => {
+					this.onopen?.();
+					queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: "session_ready" }) }));
+				});
 			}
 			send(data: string) {
 				sentFrames.push(data);
@@ -285,7 +290,9 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 			const ok = await transport.startGeminiLiveWs();
 			assert.strictEqual(ok, true);
 			assert.strictEqual(Boolean(ticketHeaders["idempotency-key"]), true);
-			assert.strictEqual(connectedUrl.includes("/api/speech/live?ticket=ws-ticket-xyz"), true);
+			assert.strictEqual(connectedUrl.endsWith("/api/speech/live"), true);
+			assert.strictEqual(connectedUrl.includes("?ticket="), false);
+			assert.deepStrictEqual(connectedProtocols, ["dente-ticket.ws-ticket-xyz"]);
 			const parsedInit: unknown = JSON.parse(sentFrames[0] || "{}");
 			assert.ok(parsedInit && typeof parsedInit === "object");
 			assert.strictEqual(Reflect.get(parsedInit, "type"), "session_init");

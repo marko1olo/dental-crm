@@ -78,11 +78,26 @@ function sanitizeMessagesWithPrivacy(
 	if (!session.enabled) return messages;
 	// F27 scope note: multimodal (array-content) PHI masking is a SEPARATE package —
 	// deliberately NOT duplicated here. String-content sanitization unchanged.
-	return messages.map((msg) =>
-		typeof msg.content === "string"
-			? { ...msg, content: session.sanitizeText(msg.content) }
-			: msg,
-	);
+	return messages.map((msg) => ({
+		...msg,
+		...(typeof msg.content === "string"
+			? { content: session.sanitizeText(msg.content) }
+			: {}),
+		...(typeof msg.reasoning_content === "string"
+			? { reasoning_content: session.sanitizeText(msg.reasoning_content) }
+			: {}),
+		...(Array.isArray(msg.tool_calls)
+			? {
+					tool_calls: msg.tool_calls.map((tc) => ({
+						...tc,
+						function: {
+							...tc.function,
+							arguments: session.sanitizeText(tc.function.arguments),
+						},
+					})),
+				}
+			: {}),
+	}));
 }
 
 function restoreResponseWithPrivacy(
@@ -367,6 +382,7 @@ export class AgentRouterClient {
 				reserve: true,
 				knownPiiNames: params.knownPiiNames,
 			}));
+		try {
 		if (guard.isByok && !hasByokKey && !isAuthOptionalLocal) {
 			throw new AiByokKeyRequiredError();
 		}
@@ -379,7 +395,6 @@ export class AgentRouterClient {
 			messages: sanitizedMessages,
 		};
 
-		try {
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
 			if (useSealedRelay) {
@@ -812,6 +827,7 @@ export class AgentRouterClient {
 				reserve: true,
 				knownPiiNames: params.knownPiiNames,
 			}));
+		try {
 		if (guard.isByok && !hasByokKey && !isAuthOptionalLocal) {
 			const byokErr = new AiByokKeyRequiredError();
 			callbacks.onError?.(byokErr);
@@ -826,7 +842,6 @@ export class AgentRouterClient {
 			messages: sanitizedMessages,
 		};
 
-		try {
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
 			if (useSealedRelay) {

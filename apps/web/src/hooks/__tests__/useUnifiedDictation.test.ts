@@ -102,6 +102,8 @@ describe("F5 useUnifiedDictation & Gemini-First Auth Contracts (6G)", () => {
 		const capturedTicketHeaders: Record<string, string> = {};
 		const sentFrames: string[] = [];
 
+		let capturedProtocols: string | string[] | undefined;
+
 		class MockWebSocket {
 			static OPEN = 1;
 			readyState = 1;
@@ -109,11 +111,18 @@ describe("F5 useUnifiedDictation & Gemini-First Auth Contracts (6G)", () => {
 			onmessage: ((ev: { data: string }) => void) | null = null;
 			onerror: ((ev: unknown) => void) | null = null;
 			onclose: ((ev: { code: number; reason: string }) => void) | null = null;
-			constructor(_url: string) {
+			constructor(_url: string, protocols?: string | string[]) {
+				capturedProtocols = protocols;
 				queueMicrotask(() => this.onopen?.());
 			}
 			send(payload: string) {
 				sentFrames.push(payload);
+				const parsed = JSON.parse(payload) as { type?: unknown };
+				if (parsed.type === "session_init") {
+					queueMicrotask(() => {
+						this.onmessage?.({ data: JSON.stringify({ type: "session_ready" }) });
+					});
+				}
 			}
 			close() {
 				this.readyState = 3;
@@ -169,6 +178,7 @@ describe("F5 useUnifiedDictation & Gemini-First Auth Contracts (6G)", () => {
 			assert.strictEqual(Boolean(capturedTicketHeaders["idempotency-key"]), true);
 			assert.strictEqual(capturedTicketHeaders["x-dente-admin-secret"], undefined);
 			const initFrame = JSON.parse(sentFrames[0] || "{}") as Record<string, unknown>;
+			assert.deepStrictEqual(capturedProtocols, ["dente-ticket.live-ticket-999"]);
 			assert.strictEqual(initFrame.type, "session_init");
 			assert.strictEqual(initFrame.ticket, "live-ticket-999");
 			assert.strictEqual(initFrame.adminSecret, undefined);

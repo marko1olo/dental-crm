@@ -64,7 +64,8 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 						eq(patients.organizationId, auth.organizationId),
 					),
 				)
-				.limit(1);
+				.limit(1)
+				.for("update");
 
 			if (!primaryPatient) {
 				reply.status(404);
@@ -89,7 +90,7 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 						.where(
 							and(
 								eq(patients.organizationId, auth.organizationId),
-								sql`regexp_replace(${patients.phone}, '\D', '', 'g') LIKE ${`%${suffix}`}`,
+								sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${`%${suffix}`}`,
 							),
 						)
 						.limit(1);
@@ -99,7 +100,7 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 						return {
 							error: "LinkVerificationRequired",
 							message:
-								"Медкарта с этим номером уже существует. Присоединение существующей карты к семье выполняется через администратора клиники.",
+								"Не удалось добавить карту с этим номером. Если пациент уже наблюдается в клинике, попросите администратора привязать карту.",
 						};
 					}
 				}

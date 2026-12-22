@@ -246,14 +246,12 @@ export class UnifiedAudioClient {
 			void soundFeedback.playMicStart();
 		} catch (error) {
 			const err = error instanceof Error ? error : new Error(String(error));
+			this.streamManager = null;
+			this.vadDetector.reset();
+			this.transport.cleanupBackend();
 			this.emitError(err);
 			this.setState("error");
-
-			if (this.options.autoFallback && this.currentMode !== "browser_speech") {
-				await this.fallbackToNextMode("Ошибка инициализации аудиопотока");
-			} else {
-				void this.stop();
-			}
+			throw err;
 		}
 	}
 
@@ -272,8 +270,18 @@ export class UnifiedAudioClient {
 				await this.fallbackToNextMode("Потоковое подключение недоступно");
 				return;
 			}
+			if (!wsReady) {
+				this.setState("error");
+				this.emitError("Не удалось подключиться к потоковой диктовке.");
+				return;
+			}
 			this.setState("listening");
 		} else if (mode === "server_whisper" || mode === "on_device_stt") {
+			if (!this.streamManager) {
+				this.setState("error");
+				this.emitError("Микрофон не запущен. Разрешите доступ к микрофону и повторите.");
+				return;
+			}
 			this.setState("listening");
 		} else if (mode === "browser_speech") {
 			this.transport.startBrowserSpeechRecognition();

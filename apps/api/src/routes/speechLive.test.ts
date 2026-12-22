@@ -38,15 +38,33 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			const body = response.json();
 			assert.equal(body.ok, true);
 			assert.equal(body.provider, "gemini_transcribe_live");
-			assert.equal(body.routing, "sealed_gateway");
-			assert.ok(
-				body.endpoint.endsWith("/ws/gemini-live"),
-				`Expected sealed gateway /ws/gemini-live endpoint, got: ${body.endpoint}`,
-			);
+			assert.equal(body.routing, undefined, "Non-admin role must not see internal routing");
+			assert.equal(body.endpoint, undefined, "Non-admin role must not see internal endpoint");
+			assert.equal(body.proxy, undefined, "Non-admin role must not see proxy topology");
 			assert.ok(body.model.includes("gemini-3.5-transcribe-live"));
-			assert.ok(typeof body.proxy === "object");
 			assert.ok(typeof body.keyPool === "object");
 			assert.ok(body.dentalVocabularyTermsCount > 20);
+
+			const adminStaffToken = signToken(
+				{ organizationId: "org-speech-status", userId: "admin-1", role: "owner" },
+				authTokenSecret(),
+			);
+			const adminRes = await app.inject({
+				method: "GET",
+				url: "/api/v1/speech/live/status",
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": adminStaffToken,
+				},
+			});
+			assert.equal(adminRes.statusCode, 200);
+			const adminBody = adminRes.json();
+			assert.equal(adminBody.routing, "sealed_gateway");
+			assert.ok(
+				adminBody.endpoint.endsWith("/ws/gemini-live"),
+				`Expected sealed gateway /ws/gemini-live endpoint, got: ${adminBody.endpoint}`,
+			);
+			assert.ok(typeof adminBody.proxy === "object");
 		} finally {
 			await app.close();
 			if (prevNodeEnv !== undefined) process.env.NODE_ENV = prevNodeEnv;
@@ -210,7 +228,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 		await app.close();
 	});
 
-	it("issues short-lived WS ticket via POST /api/v1/speech/live/ticket (.strict()) and accepts ?ticket= & first-frame auth", async () => {
+	it("issues short-lived WS ticket via POST /api/v1/speech/live/ticket (.strict()), rejects ?ticket=, accepts sec-websocket-protocol & first-frame auth", async () => {
 		const app = fastify({ logger: false });
 		try {
 			await registerSpeechLiveRoutes(app);
@@ -254,8 +272,23 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			assert.equal(ticketBody.ok, true);
 			assert.ok(ticketBody.ticket.length > 10);
 
-			// 1. Connect via query ticket
-			const wsTicket = new WebSocket(`ws://127.0.0.1:${port}/api/speech/live?ticket=${encodeURIComponent(ticketBody.ticket)}`);
+			// 1. Reject query ?ticket= (leak prevention)
+			const wsQueryTicket = new WebSocket(`ws://127.0.0.1:${port}/api/speech/live?ticket=${encodeURIComponent(ticketBody.ticket)}`);
+			let queryClosedCode = 0;
+			await new Promise<void>((resolve) => {
+				wsQueryTicket.on("close", (code) => {
+					queryClosedCode = code;
+					resolve();
+				});
+				wsQueryTicket.on("error", () => resolve());
+				setTimeout(resolve, 2000);
+			});
+			assert.equal(queryClosedCode, 4001, "WS с ?ticket= в URL обязан отклоняться с 4001");
+
+			// 1b. Accept ticket via sec-websocket-protocol subprotocol
+			const wsTicket = new WebSocket(`ws://127.0.0.1:${port}/api/speech/live`, [
+				`dente-ticket.${ticketBody.ticket}`,
+			]);
 			let ticketOpened = false;
 			let ticketClosedCode = 0;
 			await new Promise<void>((resolve) => {
@@ -275,8 +308,8 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 				});
 				setTimeout(resolve, 2000);
 			});
-			assert.equal(ticketOpened, true, "WS с валидным ?ticket= должен открываться");
-			assert.notEqual(ticketClosedCode, 4001, "WS с валидным ?ticket= не должен закрываться с 4001");
+			assert.equal(ticketOpened, true, "WS с валидным subprotocol dente-ticket.* должен открываться");
+			assert.notEqual(ticketClosedCode, 4001, "WS с валидным subprotocol не должен закрываться с 4001");
 			assert.notEqual(ticketClosedCode, 4403);
 
 			// 2. Connect via browser-compatible first-frame session_init with signed tokens

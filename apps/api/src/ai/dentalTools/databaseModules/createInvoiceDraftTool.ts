@@ -3,6 +3,7 @@
  * Мандаты: 8b (<= 120 строк), 8e (свобода скидок до 100%, 2-фазный Guard), 8n (целочисленные копейки amountKopecks).
  */
 
+import { allocateGlobalDiscountCents } from "@dental/shared";
 import { z } from "zod";
 import { invoiceItems, patientInvoices, treatmentItems } from "../../../db/schema.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
@@ -10,7 +11,7 @@ import { kopecksToRub, rubToKopecks, type ToolDbClient, withToolTenantDb } from 
 
 export const createInvoiceDraftSchema = z
 	.object({
-		patientId: z.string().optional().describe("ID пациента (если опущен, берется из контекста открытой карты)"),
+		patientId: z.string().uuid("Некорректный UUID пациента").optional().describe("ID пациента (если опущен, берется из контекста открытой карты)"),
 		visitId: z.string().uuid("Некорректный UUID визита").optional().describe("ID визита"),
 		items: z
 			.array(
@@ -32,7 +33,7 @@ export const createInvoiceDraftSchema = z
 			.describe("Список оказанных услуг"),
 		discountKopecks: z.number().int().min(0).default(0).optional().describe("Скидка врача в копейках (Мандат 8bm, 8e)"),
 		discountRub: z.number().min(0).default(0).optional().describe("Скидка врача в рублях (legacy/fallback)"),
-		confirmed: z.boolean().optional().default(true).describe("Флаг подтверждения сметы (2-фазный Guard)"),
+		confirmed: z.boolean().optional().default(false).describe("Флаг подтверждения сметы (2-фазный Guard)"),
 	})
 	.strict();
 
@@ -129,21 +130,36 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 			throw new Error("Не удалось создать счет");
 		}
 
-		for (const item of processedItems) {
-			// Канонические позиции счета для кассы (Мандат 8bm, ст. 4.7 54-ФЗ)
+		const allocatedDiscounts = allocateGlobalDiscountCents(
+			processedItems.map((item, idx) => ({ id: String(idx), amountCents: item.lineKopecks })),
+			discountKopecks,
+		);
+
+		for (let i = 0; i < processedItems.length; i++) {
+			const item = processedItems[i];
+			if (!item) continue;
+			const itemDiscountKop = allocatedDiscounts.get(String(i)) ?? 0n;
+			const netLineKopecks = item.lineKopecks > itemDiscountKop ? item.lineKopecks - itemDiscountKop : 0n;
+			const discountBps = item.lineKopecks > 0n ? (itemDiscountKop * 10000n) / item.lineKopecks : 0n;
+			const discountPercentStr =
+				discountBps === 0n
+					? "0"
+					: `${(discountBps / 100n).toString()}.${(discountBps % 100n).toString().padStart(2, "0")}`;
+
+			// Канонические позиции счёта для кассы (сумма строк === totalPriceKopecks)
 			await tx.insert(invoiceItems).values({
 				organizationId: orgId,
 				invoiceId: inserted.id,
 				name: item.title,
 				quantity: String(item.qtyNumber),
 				unitPriceKopecks: item.unitKopecks,
-				discountPercent: "0",
-				totalPriceKopecks: item.lineKopecks,
+				discountPercent: discountPercentStr,
+				totalPriceKopecks: netLineKopecks,
 				serviceCode: item.serviceCode ?? item.regulatoryCode ?? null,
 				toothCode: item.toothCode ?? null,
 			});
 
-			// Сохраняем также в treatmentItems для клинической истории лечения и плана
+			// Сохраняем черновик позиции плана без пометки факта оказания услуги
 			await tx.insert(treatmentItems).values({
 				organizationId: orgId,
 				patientId,
@@ -152,10 +168,10 @@ export async function handleCreateInvoiceDraft(args: CreateInvoiceDraftInput, co
 				title: item.title,
 				toothCode: item.toothCode ?? null,
 				quantity: String(item.qtyNumber),
-				priceKopecks: item.lineKopecks,
+				priceKopecks: netLineKopecks,
 				unitPriceKopecks: item.unitKopecks,
-				discountKopecks: 0n,
-				status: "completed",
+				discountKopecks: itemDiscountKop,
+				status: "proposed",
 			});
 		}
 

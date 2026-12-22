@@ -642,6 +642,13 @@ export async function runAgentHarness(
 						? privacySession.sanitizeText(content)
 						: content
 					: null,
+				...(typeof message.reasoning_content === "string"
+					? {
+							reasoning_content: privacySession
+								? privacySession.sanitizeText(message.reasoning_content)
+								: message.reasoning_content,
+						}
+					: {}),
 				tool_calls: privacySession
 					? restoredToolCalls.map((tc) => ({
 							...tc,

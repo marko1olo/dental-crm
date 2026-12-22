@@ -54,6 +54,7 @@ interface ToolDbStub {
 	select?: (...args: unknown[]) => unknown;
 	insert?: (...args: unknown[]) => unknown;
 	update?: (...args: unknown[]) => unknown;
+	execute?: (...args: unknown[]) => unknown;
 }
 
 function makeToolDb(stub: ToolDbStub): ToolDbClient {
@@ -65,6 +66,7 @@ function makeToolDb(stub: ToolDbStub): ToolDbClient {
 			if (prop === "select" && stub.select) return stub.select;
 			if (prop === "insert" && stub.insert) return stub.insert;
 			if (prop === "update" && stub.update) return stub.update;
+			if (prop === "execute") return stub.execute ?? (async () => ({ rows: [] }));
 			return Reflect.get(target, prop, receiver);
 		},
 	});
@@ -343,7 +345,7 @@ describe("CRM Database AI Tools — AI-REV-10: Расчет сметы стро�
 	test("create_invoice_draft: точный расчет в копейках без float погрешностей JS", async () => {
 		const res = await handleCreateInvoiceDraft(
 			{
-				patientId: "patient-rev-10",
+				patientId: "22222222-2222-4222-8222-222222222299",
 				items: [
 					{ title: "Терапевтическое восстановление зуба", priceRub: 1234.56, quantity: 3 },
 					{ title: "Изоляция коффердамом", priceRub: 89.99, quantity: 2 },

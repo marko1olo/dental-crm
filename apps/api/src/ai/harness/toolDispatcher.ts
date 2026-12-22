@@ -130,7 +130,7 @@ export class ToolDispatcher {
 			effectiveRuntimeMode === "web_browser" ||
 			effectiveRuntimeMode === "android_capacitor";
 
-		if (isNonDesktopMode && isDesktopIoTool && !this.effectiveToolContext.allowLocalExecution) {
+		if (isNonDesktopMode && isDesktopIoTool) {
 			const isAndroid = effectiveRuntimeMode === "android_capacitor";
 			const friendlyMessage = isAndroid
 				? "Файловые операции на локальном диске ПК и запуск программ Windows недоступны на устройстве Android. В мобильном приложении доступны медкарта, одонтограмма, расписание и прейскурант."

@@ -18,7 +18,9 @@ import {
 	UpsertAgentSkillInputSchema,
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { organizations } from "../../db/schema.js";
 import {
 	applySettingsDiffBatch,
 	ConfiguratorRbacError,
@@ -206,11 +208,18 @@ export async function registerAgentC1C4Routes(
 		authOptions: C1C4_AUTH_OPTIONS,
 		querySchema: searchSettingsQuerySchema,
 		handler: async ({ principal, organizationId, query, reply }) => {
+			if (!principal.userId) {
+				return reply.code(401).send({
+					error: "StaffIdentityRequired",
+					message: "Требуется личная авторизация сотрудника.",
+				});
+			}
+			const actorUserId = principal.userId;
 			return runWithC1C4Errors(reply, async () => {
 				const settings = await searchClinicSettingsForActor({
 					actor: {
 						organizationId,
-						userId: principal.userId ?? organizationId,
+						userId: actorUserId,
 						userRole: principal.role,
 					},
 					query: query.q,
@@ -228,11 +237,18 @@ export async function registerAgentC1C4Routes(
 		authOptions: C1C4_AUTH_OPTIONS,
 		bodySchema: ConfiguratorPreviewDiffInputSchema,
 		handler: async ({ tx, principal, organizationId, body, reply }) => {
+			if (!principal.userId) {
+				return reply.code(401).send({
+					error: "StaffIdentityRequired",
+					message: "Требуется личная авторизация сотрудника.",
+				});
+			}
+			const actorUserId = principal.userId;
 			return runWithC1C4Errors(reply, () =>
 				previewSettingsDiff({
 					actor: {
 						organizationId,
-						userId: principal.userId ?? organizationId,
+						userId: actorUserId,
 						userRole: principal.role,
 					},
 					payload: body,
@@ -250,11 +266,17 @@ export async function registerAgentC1C4Routes(
 		idempotency: "optional_header",
 		bodySchema: ConfiguratorApplyBatchInputSchema,
 		onHandlerError: handleC1C4Error,
-		handler: async ({ tx, principal, organizationId, body }) => {
+		handler: async ({ tx, principal, organizationId, body, reply }) => {
+			if (!principal.userId) {
+				return reply.code(401).send({
+					error: "StaffIdentityRequired",
+					message: "Требуется личная авторизация сотрудника.",
+				});
+			}
 			return applySettingsDiffBatch({
 				actor: {
 					organizationId,
-					userId: principal.userId ?? organizationId,
+					userId: principal.userId,
 					userRole: principal.role,
 				},
 				payload: body,
@@ -271,11 +293,17 @@ export async function registerAgentC1C4Routes(
 		idempotency: "optional_header",
 		bodySchema: ConfiguratorRollbackInputSchema,
 		onHandlerError: handleC1C4Error,
-		handler: async ({ tx, principal, organizationId, body }) => {
+		handler: async ({ tx, principal, organizationId, body, reply }) => {
+			if (!principal.userId) {
+				return reply.code(401).send({
+					error: "StaffIdentityRequired",
+					message: "Требуется личная авторизация сотрудника.",
+				});
+			}
 			return rollbackConfiguratorBatch({
 				actor: {
 					organizationId,
-					userId: principal.userId ?? organizationId,
+					userId: principal.userId,
 					userRole: principal.role,
 				},
 				payload: body,
@@ -290,12 +318,17 @@ export async function registerAgentC1C4Routes(
 		permission: "agent.read",
 		authOptions: C1C4_AUTH_OPTIONS,
 		bodySchema: Tier0RouteRequestSchema,
-		handler: async ({ principal, organizationId, body, reply }) => {
+		handler: async ({ tx, principal, organizationId, body, reply }) => {
+			const [orgRow] = await tx
+				.select({ clinicMode: organizations.clinicMode })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
 			return runWithC1C4Errors(reply, () =>
 				routeTier0DeterministicWithDb({
 					organizationId,
 					userRole: principal.role,
-					isSoloDoctor: false,
+					isSoloDoctor: orgRow?.clinicMode === "solo_doctor",
 					prompt: body.prompt,
 				}),
 			);

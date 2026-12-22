@@ -94,11 +94,11 @@ describe("AI Copilot & Voice Red Team Runtime Regressions", () => {
 		}
 	});
 
-	it("2. P0-3: chairsideAgentExecutor JSON fallback sends canonical payload without toothNumber/context and includes Idempotency-Key", async () => {
+	it("2. P0-3: chairsideAgentExecutor surfaces HTTP 503 honestly via single-door copilotStreamClient without silent fallback", async () => {
 		safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, "test-clinic-jwt");
 		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt");
 
-		const capturedJsonCalls: Array<{
+		const capturedCalls: Array<{
 			url: string;
 			credentials: RequestCredentials | undefined;
 			headers: Headers;
@@ -109,22 +109,13 @@ describe("AI Copilot & Voice Red Team Runtime Regressions", () => {
 			const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
 			const headers = new Headers(init?.headers);
 			const parsedBody = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
-			if (parsedBody.stream === true) {
-				return new Response(JSON.stringify({ error: "StreamUnavailable" }), { status: 503 });
-			}
-			capturedJsonCalls.push({
+			capturedCalls.push({
 				url,
 				credentials: init?.credentials,
 				headers,
 				body: parsedBody,
 			});
-			return new Response(
-				JSON.stringify({
-					text: "Кариес зуба 36: выполнена реставрация.",
-					toolCalls: [],
-				}),
-				{ status: 200, headers: { "Content-Type": "application/json" } },
-			);
+			return new Response(JSON.stringify({ error: "StreamUnavailable" }), { status: 503 });
 		}) as typeof fetch;
 
 		const result = await executeCopilotAgentRequest({
@@ -136,16 +127,18 @@ describe("AI Copilot & Voice Red Team Runtime Regressions", () => {
 			patientSomaticHistory: "Гипертензия",
 		});
 
-		assert.ok(result);
-		assert.equal(capturedJsonCalls.length, 1);
-		const jsonReq = capturedJsonCalls[0]!;
-		assert.ok(jsonReq.url.endsWith("/api/agent/chat"));
-		assert.equal(jsonReq.credentials, "include");
-		assert.ok(jsonReq.headers.get("Idempotency-Key"), "Fallback POST обязан передавать Idempotency-Key");
-		assert.equal(jsonReq.headers.get("Authorization"), "Bearer test-staff-jwt");
-		assert.equal(jsonReq.body.activeTooth, 36);
-		assert.equal("toothNumber" in jsonReq.body, false, "Устаревшее поле toothNumber запрещено (.strict())");
-		assert.equal("context" in jsonReq.body, false, "Устаревшее поле context запрещено (.strict())");
+		assert.equal(result.isError, true);
+		assert.equal(result.errorStatus, 503);
+		assert.equal(result.isLocalFallback, undefined);
+		assert.equal(capturedCalls.length, 1);
+		const req = capturedCalls[0]!;
+		assert.ok(req.url.endsWith("/api/agent/chat"));
+		assert.equal(req.credentials, "include");
+		assert.ok(req.headers.get("Idempotency-Key"), "POST обязан передавать Idempotency-Key");
+		assert.equal(req.headers.get("Authorization"), "Bearer test-staff-jwt");
+		assert.equal(req.body.activeTooth, 36);
+		assert.equal("toothNumber" in req.body, false, "Устаревшее поле toothNumber запрещено (.strict())");
+		assert.equal("context" in req.body, false, "Устаревшее поле context запрещено (.strict())");
 	});
 
 	it("3. P1-4: CopilotMessageFeed honors showTypingAnimation toggle during streaming", () => {

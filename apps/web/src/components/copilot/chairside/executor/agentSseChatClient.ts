@@ -15,7 +15,8 @@ import type { CopilotExecutionResult } from "../chairsideAgentExecutor";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useCopilotStore } from "../../../../store/copilotStore";
-import { streamCopilotChat, toCleanUuid } from "../../client/copilotStreamClient";
+import { isPlainRecord } from "@dental/shared/api-client";
+import { streamCopilotChat } from "../../client/copilotStreamClient";
 
 const TOOTH_STATE_LABELS: Record<string, string> = {
   caries: "Кариес",
@@ -91,7 +92,7 @@ export async function requestAgentSseStream(
         });
       } else if (event === "tool_end" || event === "tool_call_finished") {
         const toolName = String(data.name || data.tool || "");
-        const result = (data.result && typeof data.result === "object" ? data.result : undefined) as Record<string, unknown> | undefined;
+        const result = isPlainRecord(data.result) ? data.result : undefined;
         const lastThought = thoughts[thoughts.length - 1];
         if (lastThought && lastThought.status === "running") {
           lastThought.status = "done";
@@ -105,11 +106,14 @@ export async function requestAgentSseStream(
               : typeof result.statusLabel === "string"
               ? result.statusLabel
               : (TOOTH_STATE_LABELS[rawState] || `Статус: ${rawState}`);
+            const parsedSurfaces = Array.isArray(result.surfaces)
+              ? result.surfaces.filter((s): s is string => typeof s === "string")
+              : [];
             toothProposal = {
               toothNumber: resolvedTooth,
               state: rawState,
               stateLabel: label,
-              surfaces: Array.isArray(result.surfaces) && result.surfaces.length > 0 ? (result.surfaces as string[]) : ["O"],
+              surfaces: parsedSurfaces.length > 0 ? parsedSurfaces : ["O"],
               applied: false,
             };
           }
@@ -162,7 +166,19 @@ export async function requestAgentSseStream(
     });
 
     if (!streamResult.ok) {
-      return null;
+      const errorText =
+        streamResult.status === 401 || streamResult.status === 403
+          ? "Нет доступа к ассистенту. Войдите снова или проверьте права роли. Данные карты не изменены."
+          : streamResult.status === 429
+          ? "Превышен лимит запросов к ассистенту. Подождите несколько секунд и повторите отправку. Данные карты не изменены."
+          : "Ассистент временно недоступен. Повторите запрос или заполните запись вручную. Данные карты не изменены.";
+      showToast(errorText, "warning", 5000);
+      return {
+        isError: true,
+        errorStatus: streamResult.status,
+        verdict: errorText,
+        toastMessage: { text: errorText, type: "warning" },
+      };
     }
 
     for (const t of thoughts) {
@@ -192,10 +208,17 @@ export async function requestAgentSseStream(
     }
     return null;
   } catch (err: unknown) {
-    if ((err as Error)?.name !== "AbortError") {
-      clientLogger.error("[agentSseChatClient] SSE stream connection failed:", err);
-      showToast("Сбой потокового соединения с клиническим ассистентом", "warning", 5000);
+    if (err instanceof Error && err.name === "AbortError") {
+      return null;
     }
-    return null;
+    clientLogger.error("[agentSseChatClient] SSE stream connection failed:", err);
+    const errorText = "Нет связи с ассистентом. Проверьте подключение и повторите запрос. Данные карты не изменены.";
+    showToast(errorText, "warning", 5000);
+    return {
+      isError: true,
+      errorStatus: 0,
+      verdict: errorText,
+      toastMessage: { text: errorText, type: "warning" },
+    };
   }
 }

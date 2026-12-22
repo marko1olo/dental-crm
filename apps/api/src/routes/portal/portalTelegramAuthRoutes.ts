@@ -14,6 +14,7 @@ import { safeLogError, createApiLogger } from "../../observability/logger.js";
 
 const portalTelegramAuthLog = createApiLogger("portalTelegramAuthRoutes");
 import { authTokenSecret } from "../../security/authSecret.js";
+import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
 import { bookingVerificationEngine } from "../publicBooking/smsVerificationAndSpamGate.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -194,13 +195,21 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 				orgId,
 			);
 
-			const botToken =
-				dbBotToken || process.env.TELEGRAM_BOT_TOKEN || process.env.DENTE_TELEGRAM_BOT_TOKEN;
+			let botToken: string | undefined = dbBotToken ?? undefined;
+			if (!botToken) {
+				const envBotToken = process.env.TELEGRAM_BOT_TOKEN || process.env.DENTE_TELEGRAM_BOT_TOKEN;
+				if (envBotToken) {
+					const singleOrg = await resolveSingleOrganizationId();
+					if (singleOrg.status === "found" && singleOrg.organizationId === orgId) {
+						botToken = envBotToken;
+					}
+				}
+			}
 			if (!botToken) {
 				reply.status(503);
 				return {
 					error: "ConfigurationError",
-					message: "Telegram Bot Token is not configured on server",
+					message: "Telegram-бот для этой клиники не настроен.",
 				};
 			}
 			const validation = validateTelegramWebAppData(initData, botToken);
@@ -230,105 +239,122 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 				};
 			}
 
-			return withTenantWriteCtx(orgId, async (tx) => {
-				let foundPatient: typeof patients.$inferSelect | undefined;
-				const callerTelegramId = validation.user?.id ? String(validation.user.id) : null;
+			const callerTelegramId = validation.user?.id ? String(validation.user.id) : null;
 
-				if (phone) {
-					const uniquePatient = await findUniquePatientByPhone(phone, orgId, tx);
-					if (uniquePatient) {
-						const [p] = await tx
-							.select()
-							.from(patients)
-							.where(and(eq(patients.organizationId, orgId), eq(patients.id, uniquePatient.id)))
-							.limit(1);
-						foundPatient = p;
+			// Short READ TX to inspect binding status BEFORE any OTP verification pool transaction
+			const preBindingCheck = await withTenantReadCtx(orgId, async (tx) => {
+				if (!phone) {
+					return { kind: "no_phone" as const };
+				}
+				const uniquePatient = await findUniquePatientByPhone(phone, orgId, tx);
+				if (!uniquePatient) {
+					return { kind: "not_found" as const };
+				}
+				const [p] = await tx
+					.select({
+						id: patients.id,
+						administrativeProfile: patients.administrativeProfile,
+					})
+					.from(patients)
+					.where(and(eq(patients.organizationId, orgId), eq(patients.id, uniquePatient.id)))
+					.limit(1);
+				if (!p) {
+					return { kind: "not_found" as const };
+				}
+				const rawBoundTelegramId =
+					p.administrativeProfile && typeof p.administrativeProfile === "object"
+						? Reflect.get(p.administrativeProfile, "telegramUserId")
+						: null;
+				return {
+					kind: "found" as const,
+					patientId: p.id,
+					boundTelegramId: rawBoundTelegramId ? String(rawBoundTelegramId) : null,
+				};
+			});
+
+			let shouldBindTelegram = false;
+			if (preBindingCheck.kind === "found") {
+				if (preBindingCheck.boundTelegramId && preBindingCheck.boundTelegramId !== callerTelegramId) {
+					reply.status(403);
+					return {
+						error: "AccountMismatch",
+						message: "Указанный номер телефона привязан к другому Telegram-аккаунту.",
+					};
+				}
+				if (!preBindingCheck.boundTelegramId) {
+					if (!verificationCode) {
+						reply.status(403);
+						return {
+							error: "VerificationRequired",
+							message: "Для первой привязки Telegram-аккаунта к медкарте требуется проверочный SMS-код.",
+						};
+					}
+					const throttleKey = telegramOtpVerifyThrottleKey(
+						orgId,
+						phone ?? "",
+						callerTelegramId ?? "unknown",
+					);
+					const attempt = consumeTelegramOtpVerifyAttempt(throttleKey);
+					if (!attempt.allowed) {
+						request.log.warn(
+							{ orgId, patientId: preBindingCheck.patientId },
+							"[portalTelegramAuth] Telegram binding OTP verify rate limit exceeded",
+						);
+						reply.status(429);
+						return {
+							error: "TooManyAttempts",
+							message: "Превышено число попыток ввода кода. Повторите попытку позже.",
+						};
 					}
 
-					if (foundPatient) {
-						const rawBoundTelegramId =
-							foundPatient.administrativeProfile &&
-							typeof foundPatient.administrativeProfile === "object"
-								? Reflect.get(foundPatient.administrativeProfile, "telegramUserId")
-								: null;
-						const boundTelegramId = rawBoundTelegramId ? String(rawBoundTelegramId) : null;
-
-						if (boundTelegramId && boundTelegramId !== callerTelegramId) {
-							reply.status(403);
-							return {
-								error: "AccountMismatch",
-								message: "Указанный номер телефона привязан к другому Telegram-аккаунту.",
-							};
-						}
-
-						if (!boundTelegramId) {
-							if (!verificationCode) {
-								reply.status(403);
-								return {
-									error: "VerificationRequired",
-									message: "Для первой привязки Telegram-аккаунта к медкарте требуется проверочный SMS-код.",
-								};
-							}
-
-							// Канон OTP-проверки (досье S05-D3): единый движок
-							// bookingVerificationEngine — attemptCount, consumedAt,
-							// TTL и блокировка подбора в PG18 (portal_otp_codes),
-							// плюс BoundedTtlMap-лимит попыток на (org, telegram, phone).
-							const throttleKey = telegramOtpVerifyThrottleKey(
+					// Runs OUTSIDE withTenantWriteCtx — eliminates nested pg.Pool connection checkout
+					const otpCheck = await bookingVerificationEngine.verifyPhoneOtpAsync(
+						phone ?? "",
+						verificationCode,
+						orgId,
+					);
+					if (!otpCheck.valid) {
+						request.log.warn(
+							{
 								orgId,
-								phone,
-								callerTelegramId ?? "unknown",
-							);
-							const attempt = consumeTelegramOtpVerifyAttempt(throttleKey);
-							if (!attempt.allowed) {
-								request.log.warn(
-									{ orgId, patientId: foundPatient.id },
-									"[portalTelegramAuth] Telegram binding OTP verify rate limit exceeded",
-								);
-								reply.status(429);
-								return {
-									error: "TooManyAttempts",
-									message:
-										"Превышено число попыток ввода кода. Повторите попытку позже.",
-								};
-							}
+								patientId: preBindingCheck.patientId,
+								remainingAttempts: attempt.remaining,
+							},
+							"[portalTelegramAuth] Telegram binding OTP verification failed",
+						);
+						reply.status(403);
+						return {
+							error: "VerificationFailed",
+							message: otpCheck.error ?? "Неверный или истёкший проверочный SMS-код.",
+						};
+					}
+					shouldBindTelegram = true;
+				}
+			}
 
-							const otpCheck = await bookingVerificationEngine.verifyPhoneOtpAsync(
-								phone,
-								verificationCode,
-								orgId,
-							);
-							if (!otpCheck.valid) {
-								request.log.warn(
-									{
-										orgId,
-										patientId: foundPatient.id,
-										remainingAttempts: attempt.remaining,
-									},
-									"[portalTelegramAuth] Telegram binding OTP verification failed",
-								);
-								reply.status(403);
-								return {
-									error: "VerificationFailed",
-									message:
-										otpCheck.error ?? "Неверный или истёкший проверочный SMS-код.",
-								};
-							}
+			return withTenantWriteCtx(orgId, async (tx) => {
+				let foundPatient: typeof patients.$inferSelect | undefined;
 
-							if (callerTelegramId) {
-								await tx
-									.update(patients)
-									.set({
-										administrativeProfile: normalizePatientAdministrativeProfile({
-											...(foundPatient.administrativeProfile ?? {}),
-											telegramUserId: callerTelegramId,
-											telegramUsername: validation.user?.username ?? null,
-										}),
-										updatedAt: new Date(),
-									})
-									.where(eq(patients.id, foundPatient.id));
-							}
-						}
+				if (preBindingCheck.kind === "found") {
+					const [p] = await tx
+						.select()
+						.from(patients)
+						.where(and(eq(patients.organizationId, orgId), eq(patients.id, preBindingCheck.patientId)))
+						.limit(1);
+					foundPatient = p;
+
+					if (foundPatient && shouldBindTelegram && callerTelegramId) {
+						await tx
+							.update(patients)
+							.set({
+								administrativeProfile: normalizePatientAdministrativeProfile({
+									...(foundPatient.administrativeProfile ?? {}),
+									telegramUserId: callerTelegramId,
+									telegramUsername: validation.user?.username ?? null,
+								}),
+								updatedAt: new Date(),
+							})
+							.where(and(eq(patients.id, foundPatient.id), eq(patients.organizationId, orgId)));
 					}
 				}
 

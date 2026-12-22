@@ -6,6 +6,7 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
+	idempotencyKeys,
 	organizations,
 	patients,
 	users,
@@ -24,7 +25,7 @@ import {
 	rescheduleAppointmentBodySchema,
 	type CancelAppointmentBody,
 } from "./types.js";
-import { isValidUuid } from "@dental/shared";
+import { computePayloadHash, isValidUuid } from "@dental/shared";
 
 const portalAppointmentIdParamsSchema = z
 	.object({
@@ -173,8 +174,71 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				};
 			}
 
+			const payloadHash = computePayloadHash({
+				patientId: auth.patientId,
+				doctorId,
+				startsAt: startDate.toISOString(),
+				endsAt: endDate.toISOString(),
+				reason,
+				comment: comment ?? null,
+			});
+
 			return withTenantWriteCtx(auth.organizationId, async (tx) => {
-			// 1. Проверка рабочего графика клиники и врача (Мандат 8a, 8k: исключить запись в 3 ночи)
+				// 0. Check idempotency key inside the same PG TX
+				const apptIdempKey = idempotencyKey ? `portal-appt:${idempotencyKey}` : null;
+				if (apptIdempKey) {
+					const [existingIdemp] = await tx
+						.select({
+							status: idempotencyKeys.status,
+							payloadHash: idempotencyKeys.payloadHash,
+							responseBody: idempotencyKeys.responseBody,
+						})
+						.from(idempotencyKeys)
+						.where(
+							and(
+								eq(idempotencyKeys.clinicId, auth.organizationId),
+								eq(idempotencyKeys.key, apptIdempKey),
+							),
+						)
+						.limit(1);
+					if (existingIdemp) {
+						if (existingIdemp.payloadHash && existingIdemp.payloadHash !== payloadHash) {
+							reply.status(409);
+							return {
+								error: "IdempotencyConflict",
+								message: "Ключ идемпотентности уже использован с другими параметрами записи.",
+							};
+						}
+						const cachedApptId =
+							existingIdemp.status === "completed" &&
+							existingIdemp.responseBody &&
+							typeof existingIdemp.responseBody.appointmentId === "string"
+								? existingIdemp.responseBody.appointmentId
+								: null;
+						if (cachedApptId) {
+							const [cachedAppt] = await tx
+								.select()
+								.from(appointments)
+								.where(
+									and(
+										eq(appointments.id, cachedApptId),
+										eq(appointments.organizationId, auth.organizationId),
+										eq(appointments.patientId, auth.patientId),
+									),
+								)
+								.limit(1);
+							if (cachedAppt) {
+								reply.status(200);
+								reply.header("idempotency-replayed", "true");
+								reply.header("Idempotency-Key", idempotencyKey);
+								reply.header("X-Idempotency-Key", idempotencyKey);
+								return { success: true, appointment: cachedAppt };
+							}
+						}
+					}
+				}
+
+				// 1. Read clinic schedule & doctor working hours (no row lock yet — lock order is Chair -> Doctor -> Patient)
 				const [orgRow] = await tx
 					.select({
 						clinicSchedule: organizations.clinicSchedule,
@@ -196,8 +260,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						),
 					)
 					.orderBy(asc(users.id))
-					.limit(1)
-					.for("update");
+					.limit(1);
 
 				if (!doctorRow) {
 					reply.status(404);
@@ -315,6 +378,20 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						.for("update");
 				}
 
+				// 2b. Lock Doctor row FOR UPDATE (Chair -> Doctor -> Patient)
+				await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(
+						and(
+							eq(users.id, doctorId),
+							eq(users.organizationId, auth.organizationId),
+						),
+					)
+					.orderBy(asc(users.id))
+					.limit(1)
+					.for("update");
+
 				// 3. Lock Patient row FOR UPDATE
 				await tx
 					.select({ id: patients.id })
@@ -378,6 +455,22 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							: "Запись через личный кабинет пациента",
 					})
 					.returning();
+
+				if (apptIdempKey && created?.id) {
+					await tx
+						.insert(idempotencyKeys)
+						.values({
+							clinicId: auth.organizationId,
+							key: apptIdempKey,
+							status: "completed",
+							payloadHash,
+							responseBody: { appointmentId: created.id },
+							responseCode: 201,
+						})
+						.onConflictDoNothing({
+							target: [idempotencyKeys.clinicId, idempotencyKeys.key],
+						});
+				}
 
 				reply.status(201);
 				if (idempotencyKey) {
@@ -539,10 +632,20 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				};
 			}
 
+			const durationMs = endDate.getTime() - startDate.getTime();
+			if (durationMs < 15 * 60 * 1000 || durationMs > 8 * 60 * 60 * 1000) {
+				reply.status(400);
+				return {
+					error: "InvalidAppointmentTime",
+					message: "Длительность приёма должна составлять от 15 минут до 8 часов.",
+				};
+			}
+
 			const rescheduleReason =
 				parsedBody.data.reason?.trim() || "Перенос пациентом через личный кабинет";
 
 			return withTenantWriteCtx(auth.organizationId, async (tx) => {
+				// Read appointment first without row lock — canonical lock order is Chair -> Doctor -> Patient -> Appointment
 				const [appRow] = await tx
 					.select()
 					.from(appointments)
@@ -554,8 +657,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						),
 					)
 					.orderBy(asc(appointments.id))
-					.limit(1)
-					.for("update");
+					.limit(1);
 
 				if (!appRow) {
 					reply.status(404);
@@ -591,8 +693,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 							),
 						)
 						.orderBy(asc(users.id))
-						.limit(1)
-						.for("update");
+						.limit(1);
 
 					if (!doctorRow) {
 						reply.status(404);
@@ -716,6 +817,22 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						.for("update");
 				}
 
+				// 2b. Lock Doctor row FOR UPDATE (Chair -> Doctor -> Patient -> Appointment)
+				if (appRow.doctorUserId) {
+					await tx
+						.select({ id: users.id })
+						.from(users)
+						.where(
+							and(
+								eq(users.id, appRow.doctorUserId),
+								eq(users.organizationId, auth.organizationId),
+							),
+						)
+						.orderBy(asc(users.id))
+						.limit(1)
+						.for("update");
+				}
+
 				// 3. Блокируем строку пациента FOR UPDATE
 				await tx
 					.select({ id: patients.id })
@@ -729,6 +846,27 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					.orderBy(asc(patients.id))
 					.limit(1)
 					.for("update");
+
+				// 3b. Lock Appointment row FOR UPDATE and re-verify status
+				const [lockedAppRow] = await tx
+					.select({ id: appointments.id, status: appointments.status })
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.id, appointmentId),
+							eq(appointments.patientId, auth.patientId),
+							eq(appointments.organizationId, auth.organizationId),
+						),
+					)
+					.limit(1)
+					.for("update");
+				if (!lockedAppRow || lockedAppRow.status === "cancelled" || lockedAppRow.status === "completed") {
+					reply.status(409);
+					return {
+						error: "CannotReschedule",
+						message: "Нельзя перенести отменённую или уже завершённую запись.",
+					};
+				}
 
 				// 4. Проверка коллизий по врачу, пациенту и креслу
 				const resourceConditions = [

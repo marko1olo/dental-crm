@@ -13,6 +13,8 @@ import {
 	payments,
 	sberbankTransactions,
 } from "../../db/schema.js";
+import { normalizeTaxationSystem } from "../../db/settings/clinicFiscalQueries.js";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { SberbankClient } from "../../services/sberbankClient.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -100,10 +102,45 @@ export async function registerPortalPaymentsRoutes(
 					};
 				}
 
+				if (inv.status === "paid" || inv.status === "voided" || inv.status === "cancelled") {
+					reply.status(409);
+					return {
+						error: "InvoiceAlreadyPaidOrClosed",
+						message: "Счёт уже оплачен или аннулирован.",
+					};
+				}
+
 				invoiceNumber = `СЧ-${inv.id.slice(0, 8).toUpperCase()}`;
 				const invAmtKop = resolveInvoiceTotalKopecks(inv);
-				resolvedInvoiceKopecks = invAmtKop;
-				amountRub = explicitAmount !== undefined ? explicitAmount : kopecksToRubles(invAmtKop);
+				const paidRows = await tx
+					.select({ amountKopecks: payments.amountKopecks })
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, auth.organizationId),
+							eq(payments.documentId, inv.id),
+							eq(payments.status, "paid"),
+						),
+					);
+				const alreadyPaidKop = sumKopecks(paidRows.map((r) => Number(r.amountKopecks ?? 0)));
+				const remainingInvoiceKop = Math.max(0, invAmtKop - alreadyPaidKop);
+				if (remainingInvoiceKop <= 0) {
+					reply.status(409);
+					return {
+						error: "InvoiceAlreadyPaid",
+						message: "Счёт уже оплачен полностью.",
+					};
+				}
+				resolvedInvoiceKopecks = remainingInvoiceKop;
+				amountRub = explicitAmount !== undefined ? explicitAmount : kopecksToRubles(remainingInvoiceKop);
+				const requestedKop = rublesToKopecks(amountRub);
+				if (requestedKop > remainingInvoiceKop) {
+					reply.status(400);
+					return {
+						error: "OverpaymentNotAllowed",
+						message: "Сумма платежа превышает остаток по счёту.",
+					};
+				}
 			}
 
 			if (amountRub <= 0) {
@@ -153,10 +190,7 @@ export async function registerPortalPaymentsRoutes(
 			// Idempotency serialization lock + lookup: reuse existing SBP QR row on retry
 			let existingTx: typeof sberbankTransactions.$inferSelect | undefined;
 			if (deterministicQrId && idempotencyKey) {
-				if (
-					process.env.DENTAL_STATE_PERSISTENCE !== "off" &&
-					typeof tx.execute === "function"
-				) {
+				if (typeof tx.execute === "function") {
 					await tx.execute(
 						sql`SELECT pg_advisory_xact_lock(hashtext(${`${auth.organizationId}:portal-sbp-qr:${idempotencyKey}`}))`,
 					);
@@ -423,7 +457,50 @@ export async function registerPortalPaymentsRoutes(
 
 			const explicitAmount = parsedBody.data.amountRub;
 
-			// External bank gateway check runs BEFORE opening a PostgreSQL transaction
+			// Pre-flight ownership verification in a short READ TX BEFORE querying external bank gateway
+			const preflight = await withTenantReadCtx(auth.organizationId, async (tx) => {
+				const [preInv] = await tx
+					.select({ id: patientInvoices.id })
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.id, invoiceId),
+							eq(patientInvoices.organizationId, auth.organizationId),
+							eq(patientInvoices.patientId, auth.patientId),
+						),
+					)
+					.limit(1);
+				if (!preInv) {
+					return { status: 404 as const, error: "InvoiceNotFound", message: "Счёт на оплату не найден в клинике или не принадлежит пациенту." };
+				}
+				const [preSberTx] = await tx
+					.select({
+						patientId: sberbankTransactions.patientId,
+						invoiceId: sberbankTransactions.invoiceId,
+					})
+					.from(sberbankTransactions)
+					.where(
+						and(
+							eq(sberbankTransactions.organizationId, auth.organizationId),
+							or(eq(sberbankTransactions.orderId, sbpTxId), sql`${sberbankTransactions.id}::text = ${sbpTxId}`),
+						),
+					)
+					.limit(1);
+				if (preSberTx) {
+					if (preSberTx.patientId !== auth.patientId) {
+						return { status: 403 as const, error: "Forbidden", message: "Транзакция СБП принадлежит другому пациенту." };
+					}
+					if (preSberTx.invoiceId && preSberTx.invoiceId !== preInv.id) {
+						return { status: 400 as const, error: "InvoiceMismatch", message: "Транзакция СБП не соответствует оплачиваемому счёту." };
+					}
+				}
+				return null;
+			});
+			if (preflight) {
+				return reply.code(preflight.status).send({ error: preflight.error, message: preflight.message });
+			}
+
+			// External bank gateway check runs BEFORE opening the write transaction (after ownership check)
 			const sberUser = process.env.SBERBANK_TERMINAL_USER?.trim();
 			const sberToken = process.env.SBERBANK_TERMINAL_TOKEN?.trim();
 			let externalBankConfirmed = false;
@@ -643,14 +720,22 @@ export async function registerPortalPaymentsRoutes(
 					.set({ status: nextInvoiceStatus, paidAt: isFullyPaid ? now : null, version: sql`${patientInvoices.version} + 1` })
 					.where(and(eq(patientInvoices.id, inv.id), eq(patientInvoices.organizationId, auth.organizationId)));
 
-				// 8. Enqueue 54-FZ fiscal receipt into fiscalReceiptQueue within the same transaction
+				// 8. Enqueue fiscal receipt into fiscalReceiptQueue within the same transaction
+				const [orgFiscalRow] = await tx
+					.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
+					.from(organizations)
+					.where(eq(organizations.id, auth.organizationId))
+					.limit(1);
+				const orgFlags = toPlainRecord(orgFiscalRow?.workspaceFeatureFlags);
+				const resolvedTaxationSystem = normalizeTaxationSystem(orgFlags.taxationSystem);
+
 				const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: auth.patientId,
 					invoiceId: inv.id,
 					visitId: inv.visitId ?? null,
 					clientMutationId,
 					operationType: "income",
-					taxationSystem: "usn_income",
+					taxationSystem: resolvedTaxationSystem,
 					cashierFullName: "Онлайн-оплата СБП (Портал)",
 					sbpKopecks: paidKopecksNow,
 					totalKopecks: paidKopecksNow,

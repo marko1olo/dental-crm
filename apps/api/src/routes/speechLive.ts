@@ -58,13 +58,92 @@ const speechLiveLog = createApiLogger("speechLive");
 
 const wsAuthPayloadSchema = z.record(z.string(), z.unknown());
 
+const MAX_WS_CLOSE_REASON_BYTES = 123;
+const RESERVED_WS_CLOSE_CODES = new Set([1004, 1005, 1006, 1015]);
+
+export function sanitizeWsCloseCode(code: number): number {
+	if (!Number.isInteger(code) || code < 1000 || code > 4999 || RESERVED_WS_CLOSE_CODES.has(code)) {
+		return 1011;
+	}
+	return code;
+}
+
+export function sanitizeWsCloseReason(reason: string): string {
+	const clean = reason.trim() || "Closed";
+	const buf = Buffer.from(clean, "utf8");
+	if (buf.length <= MAX_WS_CLOSE_REASON_BYTES) {
+		return clean;
+	}
+	let end = MAX_WS_CLOSE_REASON_BYTES;
+	while (end > 0 && ((buf[end] ?? 0) & 0b1100_0000) === 0b1000_0000) {
+		end -= 1;
+	}
+	return buf.subarray(0, end).toString("utf8");
+}
+
+function safeCloseWsSocket(socket: WebSocket, code: number, reason: string): void {
+	if (socket.readyState === socket.OPEN || socket.readyState === socket.CONNECTING) {
+		socket.close(sanitizeWsCloseCode(code), sanitizeWsCloseReason(reason));
+	}
+}
+
+const VALID_SAMPLE_RATE_MIN = 8_000;
+const VALID_SAMPLE_RATE_MAX = 48_000;
+const MAX_CUSTOM_TERMS_COUNT = 100;
+const MAX_CUSTOM_TERM_LENGTH = 80;
+const MAX_MEDIA_CHUNKS_PER_FRAME = 16;
+
+function normalizeSampleRate(raw: unknown): number | undefined {
+	const num = typeof raw === "string" ? Number(raw) : typeof raw === "number" ? raw : Number.NaN;
+	if (!Number.isFinite(num)) return undefined;
+	const rounded = Math.round(num);
+	if (rounded < VALID_SAMPLE_RATE_MIN || rounded > VALID_SAMPLE_RATE_MAX) return undefined;
+	return rounded;
+}
+
+function normalizeCustomTerms(raw: unknown): string[] | undefined {
+	const list = Array.isArray(raw)
+		? raw.filter((item): item is string => typeof item === "string")
+		: typeof raw === "string"
+			? raw.split(/[,;\n]+/)
+			: [];
+	const normalized = list
+		.map((term) => term.trim())
+		.filter((term) => term.length > 0 && term.length <= MAX_CUSTOM_TERM_LENGTH)
+		.slice(0, MAX_CUSTOM_TERMS_COUNT);
+	return normalized.length > 0 ? normalized : undefined;
+}
+
+const wsAudioFrameSchema = z
+	.object({
+		type: z.enum(["auth", "session_init", "audio", "audio_chunk", "stop", "turn_complete", "ping"]).optional(),
+		data: z.string().min(1).max(2_000_000).optional(),
+		audioBase64: z.string().min(1).max(2_000_000).optional(),
+		realtimeInput: z
+			.object({
+				mediaChunks: z
+					.array(
+						z
+							.object({
+								data: z.string().min(1).max(2_000_000),
+								mimeType: z.string().max(100).optional(),
+							})
+							.passthrough(),
+					)
+					.max(MAX_MEDIA_CHUNKS_PER_FRAME)
+					.optional(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
+
 interface SpeechLiveQueryParams {
 	readonly specialty?: DentalSpecialty | undefined;
 	readonly sampleRate?: string | number | undefined;
 	readonly customTerms?: string | undefined;
 	readonly model?: string | undefined;
 	readonly key?: string | undefined;
-	readonly ticket?: string | undefined;
 }
 
 function parseDentalSpecialty(value: unknown): DentalSpecialty | undefined {
@@ -80,11 +159,10 @@ function readSpeechLiveQueryParams(rawQuery: unknown): SpeechLiveQueryParams {
 			? rawQuery.sampleRate
 			: undefined;
 	const customTerms =
-		typeof rawQuery.customTerms === "string" ? rawQuery.customTerms : undefined;
-	const model = typeof rawQuery.model === "string" ? rawQuery.model : undefined;
+		typeof rawQuery.customTerms === "string" ? rawQuery.customTerms.slice(0, 4000) : undefined;
+	const model = typeof rawQuery.model === "string" ? rawQuery.model.slice(0, 120) : undefined;
 	const key = typeof rawQuery.key === "string" ? rawQuery.key : undefined;
-	const ticket = typeof rawQuery.ticket === "string" ? rawQuery.ticket : undefined;
-	return { specialty, sampleRate, customTerms, model, key, ticket };
+	return { specialty, sampleRate, customTerms, model, key };
 }
 
 interface VerifiedWsSession {
@@ -160,13 +238,9 @@ function resolveInitialWsSession(request: FastifyRequest): VerifiedWsSession | n
 		};
 	}
 
-	// Канон websocket.ts:20-22 — токены/билеты НЕ передаются в query-string:
-	// строка запроса попадает в журналы доступа, историю браузера и Referer.
-	// Извлечение билета из ?ticket= удалено: билет принимается только через
-	// sec-websocket-protocol (extractProtocolTicket) или query-параметр
-	// соединения, который не логируется как путь (readSpeechLiveQueryParams).
-	const query = readSpeechLiveQueryParams(request.query);
-	const ticketCandidate = query.ticket || extractProtocolTicket(request);
+	// Билет принимается СТРОГО через sec-websocket-protocol (dente-ticket.<t> / ticket.<t>)
+	// или первый WS-фрейм session_init/auth. Query-параметр ?ticket= запрещён.
+	const ticketCandidate = extractProtocolTicket(request);
 	return verifySpeechWsTicket(ticketCandidate);
 }
 
@@ -182,30 +256,28 @@ export async function registerSpeechLiveRoutes(
 		path: "/api/v1/speech/live/status",
 		permission: { anyOf: ["clinical.read", "agent.read", "schedule.read"] },
 		authOptions: { allowClinicTokenWithoutStaff: true },
-		handler: async () => {
+		handler: async ({ principal }) => {
 			const proxyStatus = getNetworkShieldStatus();
 			const keyPool = getProviderKeyPoolSummary("google_speech");
 			const activeTerms = getDentalSpeechBiasingTerms("universal");
 			const liveRoute = resolveSpeechGeminiLiveWsEndpoint({
 				explicitEndpoint: process.env.GEMINI_BIDI_WS_ENDPOINT,
 			});
+			const isAdminRole =
+				principal.role === "owner" ||
+				principal.role === "admin" ||
+				principal.role === "administrator" ||
+				principal.role === "system_admin";
+			const available = keyPool.availableKeyCount > 0 || liveRoute.mode === "sealed_gateway";
 
-			return {
+			const baseStatus = {
 				ok: true,
+				available,
+				reason: available ? null : "unavailable",
 				provider: "gemini_transcribe_live",
-				endpoint: liveRoute.url,
-				routing: liveRoute.mode,
 				model:
 					process.env.GEMINI_BIDI_MODEL ||
 					"models/gemini-3.5-transcribe-live",
-				proxy: {
-					enabled: proxyStatus.enabled,
-					url: proxyStatus.proxyUrlMasked,
-					protocol: proxyStatus.protocol,
-					host: proxyStatus.host,
-					port: proxyStatus.port,
-					hasAuth: proxyStatus.hasAuth,
-				},
 				keyPool: {
 					configuredKeyCount: keyPool.configuredKeyCount,
 					availableKeyCount: keyPool.availableKeyCount,
@@ -215,6 +287,24 @@ export async function registerSpeechLiveRoutes(
 				dentalVocabularyTermsCount: Array.from(
 					new Set([...MANDATORY_DENTAL_BIDI_TERMS, ...activeTerms]),
 				).length,
+			};
+
+			if (!isAdminRole) {
+				return baseStatus;
+			}
+
+			return {
+				...baseStatus,
+				endpoint: liveRoute.url,
+				routing: liveRoute.mode,
+				proxy: {
+					enabled: proxyStatus.enabled,
+					url: proxyStatus.proxyUrlMasked,
+					protocol: proxyStatus.protocol,
+					host: proxyStatus.host,
+					port: proxyStatus.port,
+					hasAuth: proxyStatus.hasAuth,
+				},
 			};
 		},
 	});
@@ -354,10 +444,8 @@ export async function registerSpeechLiveRoutes(
 	const liveWsHandler = (clientSocket: WebSocket, request: FastifyRequest) => {
 			const query = readSpeechLiveQueryParams(request.query);
 			const baseSpecialty = query.specialty;
-			const baseSampleRate = query.sampleRate ? Number(query.sampleRate) : 16000;
-			const baseCustomTerms = query.customTerms
-				? query.customTerms.split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean)
-				: undefined;
+			const baseSampleRate = normalizeSampleRate(query.sampleRate) ?? 16000;
+			const baseCustomTerms = normalizeCustomTerms(query.customTerms);
 			const baseModel = query.model;
 			const headerKeyRaw = request.headers["x-gemini-api-key"];
 			const apiKey =
@@ -433,6 +521,7 @@ export async function registerSpeechLiveRoutes(
 					customTerms?: string[] | undefined;
 					model?: string | undefined;
 				},
+				ackType?: "auth_ok" | "session_ready" | undefined,
 			) => {
 				if (bridge || bridgeStarting || clientClosed) return;
 				bridgeStarting = true;
@@ -448,6 +537,15 @@ export async function registerSpeechLiveRoutes(
 						rejectUnauthorized("revoked_staff_session");
 						return;
 					}
+				}
+				if (ackType && clientSocket.readyState === clientSocket.OPEN && !clientClosed) {
+					clientSocket.send(
+						JSON.stringify({
+							type: ackType,
+							organizationId: session.organizationId,
+							timestampMs: Date.now(),
+						}),
+					);
 				}
 				const specialty = overrides?.specialty ?? baseSpecialty;
 				const sampleRate = overrides?.sampleRate ?? baseSampleRate;
@@ -644,9 +742,7 @@ export async function registerSpeechLiveRoutes(
 						{ code, reason },
 						"[speechLive] Gemini BiDi Bridge closed",
 					);
-					if (clientSocket.readyState === clientSocket.OPEN) {
-						clientSocket.close(code, reason || "Bridge Closed");
-					}
+					safeCloseWsSocket(clientSocket, code, reason || "Bridge Closed");
 				});
 
 				activeBridge.connect().catch((connectErr: unknown) => {
@@ -739,28 +835,21 @@ export async function registerSpeechLiveRoutes(
 						clearAuthTimer();
 						activeSession = verified;
 						const initSpecialty = parseDentalSpecialty(authMsg.specialty);
-						const initSampleRate = typeof authMsg.sampleRate === "number" && authMsg.sampleRate > 0 ? authMsg.sampleRate : undefined;
-						const initModel = typeof authMsg.model === "string" ? authMsg.model : undefined;
-						const initCustomTerms = Array.isArray(authMsg.customTerms)
-							? authMsg.customTerms.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
-							: undefined;
+						const initSampleRate = normalizeSampleRate(authMsg.sampleRate);
+						const initModel = typeof authMsg.model === "string" ? authMsg.model.slice(0, 120) : undefined;
+						const initCustomTerms = normalizeCustomTerms(authMsg.customTerms);
+						const ackType = authMsg.type === "auth" ? "auth_ok" : "session_ready";
 
-						void startBridge(verified, {
-							specialty: initSpecialty,
-							sampleRate: initSampleRate,
-							customTerms: initCustomTerms,
-							model: initModel,
-						});
-
-						if (clientSocket.readyState === clientSocket.OPEN) {
-							clientSocket.send(
-								JSON.stringify({
-									type: authMsg.type === "auth" ? "auth_ok" : "session_ready",
-									organizationId: verified.organizationId,
-									timestampMs: Date.now(),
-								}),
-							);
-						}
+						void startBridge(
+							verified,
+							{
+								specialty: initSpecialty,
+								sampleRate: initSampleRate,
+								customTerms: initCustomTerms,
+								model: initModel,
+							},
+							ackType,
+						);
 						return;
 					}
 
@@ -808,27 +897,36 @@ export async function registerSpeechLiveRoutes(
 
 					const text = data.toString();
 					try {
-						const json = JSON.parse(text);
+						const parsedRaw: unknown = JSON.parse(text);
+						const parsedFrame = wsAudioFrameSchema.safeParse(parsedRaw);
+						if (!parsedFrame.success) {
+							request.log.debug("[speechLive] Ignored invalid JSON audio/control frame");
+							return;
+						}
+						const frame = parsedFrame.data;
 
-						if (json.type === "auth" || json.type === "session_init") {
+						if (frame.type === "auth" || frame.type === "session_init") {
 							return;
 						}
 
 						if (
-							(json.type === "audio" || json.type === "audio_chunk") &&
-							(json.data || json.audioBase64)
+							(frame.type === "audio" || frame.type === "audio_chunk") &&
+							(frame.data || frame.audioBase64)
 						) {
 							// Base64 PCM audio chunk
-							activeBridge.sendAudio(json.data || json.audioBase64);
+							const chunkPayload = frame.data ?? frame.audioBase64;
+							if (chunkPayload) {
+								activeBridge.sendAudio(chunkPayload);
+							}
 							return;
 						}
 
-						if (json.type === "stop" || json.type === "turn_complete") {
+						if (frame.type === "stop" || frame.type === "turn_complete") {
 							activeBridge.endAudioStream();
 							return;
 						}
 
-						if (json.type === "ping") {
+						if (frame.type === "ping") {
 							if (clientSocket.readyState === clientSocket.OPEN) {
 								clientSocket.send(
 									JSON.stringify({
@@ -840,9 +938,9 @@ export async function registerSpeechLiveRoutes(
 							return;
 						}
 
-						if (json.realtimeInput?.mediaChunks) {
+						if (frame.realtimeInput?.mediaChunks) {
 							// Raw Gemini protocol forward
-							for (const chunk of json.realtimeInput.mediaChunks) {
+							for (const chunk of frame.realtimeInput.mediaChunks) {
 								if (chunk.data) {
 									activeBridge.sendAudio(chunk.data);
 								}
@@ -878,7 +976,10 @@ export async function registerSpeechLiveRoutes(
 					{ code, reason: reason.toString("utf8") },
 					"[speechLive] Client WebSocket disconnected",
 				);
-				bridge?.close(code, reason.toString("utf8"));
+				bridge?.close(
+					sanitizeWsCloseCode(code),
+					sanitizeWsCloseReason(reason.toString("utf8")),
+				);
 			});
 
 			clientSocket.on("error", (err: Error) => {

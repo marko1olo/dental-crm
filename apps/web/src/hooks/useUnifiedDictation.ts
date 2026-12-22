@@ -6,7 +6,7 @@
  * 2. Авто-подключение к AudioStreamManager (шумоподавление бормашины + 1.8с VAD Hands-Free).
  * 3. Живая синхронизация уровня звука (RMS) для CanvasWaveform.
  * 4. Автоматическая привязка к сессии клиники (клинический секрет, активный пациент и прием).
- * 5. Надежное хранение черновика и быстрое 1-клик применение в форму или ЭМК.
+ * 5. Надежное хранение черновика и быстрое применение в форму или ЭМК.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -218,14 +218,17 @@ export function useUnifiedDictation(
 		options.patientId ?? dashboard?.activeVisit?.patientId ?? null;
 	const targetVisitId = options.visitId ?? dashboard?.activeVisit?.id ?? null;
 
-	// Инициализация UnifiedAudioClient
+	const initialPatientIdRef = useRef(targetPatientId);
+	const initialVisitIdRef = useRef(targetVisitId);
+
+	// Инициализация UnifiedAudioClient (смена patientId/visitId обновляется через updateContext без обрыва записи)
 	useEffect(() => {
 		setModeState(effectivePreferredMode);
 		const clientOptions: UnifiedAudioClientOptions = {
 			preferredMode: effectivePreferredMode,
 			organizationId: targetOrgId,
-			patientId: targetPatientId,
-			visitId: targetVisitId,
+			patientId: initialPatientIdRef.current,
+			visitId: initialVisitIdRef.current,
 			specialty: options.specialty ?? "therapy",
 			vadOptions: mapSensitivityToVad(copilotSpeechSensitivity),
 			autoFallback: options.autoFallback ?? true,
@@ -292,8 +295,6 @@ export function useUnifiedDictation(
 		};
 	}, [
 		targetOrgId,
-		targetPatientId,
-		targetVisitId,
 		effectivePreferredMode,
 		copilotSpeechSensitivity,
 		options.specialty,
@@ -302,6 +303,8 @@ export function useUnifiedDictation(
 
 	// Обновление контекста при смене визита
 	useEffect(() => {
+		initialPatientIdRef.current = targetPatientId;
+		initialVisitIdRef.current = targetVisitId;
 		if (clientRef.current) {
 			clientRef.current.updateContext({
 				patientId: targetPatientId,

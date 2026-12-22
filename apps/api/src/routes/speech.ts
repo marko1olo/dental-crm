@@ -347,7 +347,11 @@ async function handleSpeechRecordingsRecovery(
 	if (!scopeValidation.ok)
 		return sendSpeechScopeValidationError(reply, scopeValidation);
 
-	const parsedLimit = query.limit ? Number(query.limit) : undefined;
+	const rawLimit = query.limit ? Number(query.limit) : undefined;
+	const parsedLimit =
+		rawLimit !== undefined && Number.isFinite(rawLimit)
+			? Math.min(200, Math.max(1, Math.trunc(rawLimit)))
+			: undefined;
 	const filters: {
 		organizationId: string;
 		visitId?: string | null;
@@ -356,7 +360,7 @@ async function handleSpeechRecordingsRecovery(
 	} = { organizationId };
 	if (scopeValidation.visitId) filters.visitId = scopeValidation.visitId;
 	if (scopeValidation.patientId) filters.patientId = scopeValidation.patientId;
-	if (parsedLimit !== undefined && !Number.isNaN(parsedLimit)) filters.limit = parsedLimit;
+	if (parsedLimit !== undefined) filters.limit = parsedLimit;
 	return speechRecordingRecoveryListSchema.parse(
 		listSpeechRecordingRecoveries(filters),
 	);
@@ -519,7 +523,7 @@ const SPEECH_READ_PERMISSION = {
 	anyOf: ["clinical.read", "agent.read", "schedule.read"],
 } as const;
 const SPEECH_WRITE_PERMISSION = {
-	anyOf: ["clinical.write", "clinical.read", "agent.write", "schedule.write"],
+	anyOf: ["clinical.write", "agent.write", "schedule.write"],
 } as const;
 const SPEECH_AUTH_OPTIONS = { allowClinicTokenWithoutStaff: true } as const;
 

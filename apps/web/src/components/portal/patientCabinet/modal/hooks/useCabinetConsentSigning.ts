@@ -101,16 +101,29 @@ export function useCabinetConsentSigning(
 	const handleSignConsentInCabinet = useCallback(async () => {
 		if (!signingConsent) return;
 		const signed = signConsentWithPep(signingConsent, data.phone, "CABINET_PEP", data.fullName);
+		const signatureSvg = signed.signatureAudit?.signatureSvg;
 
-		// Реальная отправка на сервер Fastify API
+		// Реальная отправка на сервер Fastify API требует подтверждения (код из SMS или векторная подпись)
 		const effectiveToken = resolvePortalToken(token);
 		if (effectiveToken) {
+			if (!signatureSvg) {
+				setConsentSignMode("sms_otp");
+				setOtpDigits(["", "", "", "", "", ""]);
+				setOtpError("Для подписания согласия подтвердите его кодом из SMS.");
+				sendPortalSmsOtp(data.phone, data.organizationId).then((res) => {
+					if (!res.success && res.error) {
+						setOtpError(res.error);
+					}
+				});
+				setOtpCountdown(60);
+				return;
+			}
 			try {
 				await signPortalConsentInCabinetApi(
 					signingConsent.id,
 					{
 						signatureMethod: "portal_pep",
-						signatureSvg: signed.signatureAudit?.signatureSvg,
+						signatureSvg,
 						deviceMeta: typeof navigator !== "undefined" ? navigator.userAgent : "PWA Patient Cabinet",
 					},
 					effectiveToken,
@@ -132,7 +145,7 @@ export function useCabinetConsentSigning(
 		}));
 		onConsentSigned?.(signed);
 		setSigningConsent(null);
-	}, [signingConsent, data.fullName, data.phone, onConsentSigned, setData, token]);
+	}, [signingConsent, data.fullName, data.organizationId, data.phone, onConsentSigned, setData, token]);
 
 	return {
 		signingConsent, setSigningConsent,

@@ -6,6 +6,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { executeDentalTool, type DentalToolContext } from "./dentalTools.js";
+import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { copilotPendingActions } from "../db/schema/copilot.js";
 import { BoundedStringSet, BoundedTtlMap } from "../lib/boundedTtlMap.js";
@@ -87,6 +88,11 @@ export const COPILOT_ACTION_TTL_MS = 15 * 60 * 1000; // 15 minutes
  * Manages pending actions requiring human-in-the-loop review or confirmation.
  * Backed by in-memory L1 cache + persistent PostgreSQL storage with tenant isolation.
  */
+export interface ActionTxHelpers {
+	readonly runReadTx?: (<T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>) | undefined;
+	readonly runWriteTx?: (<T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>) | undefined;
+}
+
 export class CopilotActionManager {
 	private readonly pendingActions = new BoundedTtlMap<string, PendingAction>({
 		maxEntries: 500,
@@ -98,6 +104,11 @@ export class CopilotActionManager {
 	});
 	private readonly inFlightConfirmations = new BoundedStringSet(500, 60_000);
 
+	private makeCacheKey(organizationId: string | undefined, callId: string): string {
+		const orgPart = organizationId && organizationId.trim().length > 0 ? organizationId.trim() : "unscoped";
+		return `${orgPart}:${callId}`;
+	}
+
 	public registerPending(
 		sessionId: string,
 		callId: string,
@@ -105,23 +116,24 @@ export class CopilotActionManager {
 		args: Record<string, unknown>,
 		meta?: { organizationId?: string | undefined; userId?: string | undefined },
 	): PendingAction {
+		const orgId = meta?.organizationId?.trim() || undefined;
+		const key = this.makeCacheKey(orgId, callId);
 		const action: PendingAction = {
 			sessionId,
 			callId,
 			toolName,
 			arguments: args,
 			createdAt: Date.now(),
-			organizationId: meta?.organizationId,
+			organizationId: orgId,
 			userId: meta?.userId,
 		};
-		this.pendingActions.set(callId, action);
+		this.pendingActions.set(key, action);
 
 		// Asynchronously persist to PostgreSQL if organizationId is present
-		if (meta?.organizationId) {
-			const orgId = meta.organizationId;
+		if (orgId) {
 			const expiresAt = new Date(action.createdAt + COPILOT_ACTION_TTL_MS);
 			const persistPromise = withTenantWriteCtx(orgId, async (tx) => {
-				await tx
+				const inserted = await tx
 					.insert(copilotPendingActions)
 					.values({
 						id: callId,
@@ -134,37 +146,53 @@ export class CopilotActionManager {
 						createdAt: new Date(action.createdAt),
 						expiresAt,
 					})
-					.onConflictDoUpdate({
-						target: copilotPendingActions.id,
-						set: {
+					.onConflictDoNothing({ target: copilotPendingActions.id })
+					.returning({ id: copilotPendingActions.id });
+
+				if (inserted.length === 0) {
+					await tx
+						.update(copilotPendingActions)
+						.set({
 							status: "pending",
 							toolName,
 							arguments: args,
 							expiresAt,
-						},
-					});
+						})
+						.where(
+							and(
+								eq(copilotPendingActions.id, callId),
+								eq(copilotPendingActions.organizationId, orgId),
+								eq(copilotPendingActions.status, "pending"),
+							),
+						);
+				}
 			})
 				.catch((err: unknown) => {
 					aiLogger.warn("CopilotActionManager", "Failed to persist pending action to DB", err);
 				})
 				.finally(() => {
-					if (this.pendingPersistPromises.get(callId) === persistPromise) {
-						this.pendingPersistPromises.delete(callId);
+					if (this.pendingPersistPromises.get(key) === persistPromise) {
+						this.pendingPersistPromises.delete(key);
 					}
 				});
-			this.pendingPersistPromises.set(callId, persistPromise);
+			this.pendingPersistPromises.set(key, persistPromise);
 		}
 
 		return action;
 	}
 
-	public getPending(callId: string): PendingAction | undefined {
-		const action = this.pendingActions.get(callId);
+	public getPending(callId: string, organizationId?: string): PendingAction | undefined {
+		const key = this.makeCacheKey(organizationId, callId);
+		const action = this.pendingActions.get(key);
 		if (!action) return undefined;
+
+		if (organizationId !== undefined && action.organizationId !== organizationId) {
+			return undefined;
+		}
 
 		// Clean up expired actions older than 15 minutes
 		if (Date.now() - action.createdAt > COPILOT_ACTION_TTL_MS) {
-			this.pendingActions.delete(callId);
+			this.pendingActions.delete(key);
 			return undefined;
 		}
 
@@ -174,19 +202,25 @@ export class CopilotActionManager {
 	public async resolvePending(
 		callId: string,
 		organizationId?: string,
+		runReadTx?: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>,
 	): Promise<PendingAction | undefined> {
-		const pendingPersist = this.pendingPersistPromises.get(callId);
+		if (!organizationId) return undefined;
+		const key = this.makeCacheKey(organizationId, callId);
+		const pendingPersist = this.pendingPersistPromises.get(key);
 		if (pendingPersist) {
 			await pendingPersist;
 		}
 
-		const cached = this.getPending(callId);
-		if (cached) return cached;
-
-		if (!organizationId) return undefined;
+		const cached = this.getPending(callId, organizationId);
+		if (cached) {
+			if (cached.organizationId !== organizationId) return undefined;
+			return cached;
+		}
 
 		try {
-			const rows = await withTenantReadCtx(organizationId, async (tx) => {
+			const execRead = runReadTx ?? ((fn: (tx: TenantDb) => Promise<Array<typeof copilotPendingActions.$inferSelect>>) =>
+				withTenantReadCtx(organizationId, fn));
+			const rows = await execRead(async (tx) => {
 				return tx
 					.select()
 					.from(copilotPendingActions)
@@ -202,6 +236,7 @@ export class CopilotActionManager {
 
 			const row = rows[0];
 			if (!row) return undefined;
+			if (row.organizationId !== organizationId) return undefined;
 			if (row.expiresAt.getTime() <= Date.now()) {
 				return undefined;
 			}
@@ -216,7 +251,7 @@ export class CopilotActionManager {
 				userId: row.userId ?? undefined,
 			};
 
-			this.pendingActions.set(callId, action);
+			this.pendingActions.set(key, action);
 			return action;
 		} catch (err: unknown) {
 			aiLogger.warn("CopilotActionManager", "Failed to resolve pending action from DB", err);
@@ -228,8 +263,17 @@ export class CopilotActionManager {
 		ctx: ActionManagerContext,
 		callId: string,
 		modifiedArgs?: Record<string, unknown>,
+		txHelpers?: ActionTxHelpers,
 	): Promise<ActionToolResult> {
-		if (this.inFlightConfirmations.has(callId)) {
+		if (!ctx.organizationId) {
+			return {
+				ok: false,
+				error: "Не определена клиника для подтверждения действия",
+				executionTimeMs: 0,
+			};
+		}
+		const key = this.makeCacheKey(ctx.organizationId, callId);
+		if (this.inFlightConfirmations.has(key)) {
 			return {
 				ok: false,
 				error: "Конфликт: действие уже подтверждено или находится в обработке",
@@ -237,25 +281,82 @@ export class CopilotActionManager {
 			};
 		}
 
-		this.inFlightConfirmations.add(callId);
+		this.inFlightConfirmations.add(key);
 		try {
-			const action = await this.resolvePending(callId, ctx.organizationId);
-			if (!action) {
+			const action = await this.resolvePending(callId, ctx.organizationId, txHelpers?.runReadTx);
+			if (!action || action.organizationId !== ctx.organizationId) {
 				return {
 					ok: false,
 					error: "Запрос на действие не найден или истек срок ожидания",
 					executionTimeMs: 0,
 				};
 			}
+			if (action.userId && ctx.userId && action.userId !== ctx.userId) {
+				return {
+					ok: false,
+					error: "Подтвердить действие может только врач, который его запросил",
+					executionTimeMs: 0,
+				};
+			}
 
-			const cachedSnapshot = this.pendingActions.get(callId);
-			this.pendingActions.delete(callId);
+			const rawCached = this.pendingActions.get(key);
+			const cachedSnapshot =
+				rawCached &&
+				rawCached.organizationId === ctx.organizationId &&
+				(!rawCached.userId || !ctx.userId || rawCached.userId === ctx.userId)
+					? rawCached
+					: undefined;
+			this.pendingActions.delete(key);
 			const effectiveArgs = modifiedArgs ?? action.arguments;
 
-			// Атомарный SQL CAS: UPDATE copilot_pending_actions SET status = 'confirmed' WHERE id = ${callId} AND status = 'pending' RETURNING id
-			if (ctx.organizationId) {
-				try {
-					let updatedRows = await withTenantWriteCtx(ctx.organizationId, async (tx) => {
+			// Атомарный SQL CAS в короткой TX (строго ДО вызова executeDentalTool)
+			const execWrite = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+				txHelpers?.runWriteTx ? txHelpers.runWriteTx(fn) : withTenantWriteCtx(ctx.organizationId, fn);
+
+			try {
+				let updatedRows = await execWrite(async (tx) => {
+					return tx
+						.update(copilotPendingActions)
+						.set({
+							status: "confirmed",
+							arguments: effectiveArgs,
+							resolvedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(copilotPendingActions.id, callId),
+								eq(copilotPendingActions.organizationId, ctx.organizationId),
+								eq(copilotPendingActions.status, "pending"),
+							),
+						)
+						.returning({ id: copilotPendingActions.id });
+				});
+
+				// Fallback если экшен был зарегистрирован только в памяти своего тенанта и еще не сброшен в БД
+				if ((!updatedRows || updatedRows.length === 0) && cachedSnapshot) {
+					const expiresAt = new Date(cachedSnapshot.createdAt + COPILOT_ACTION_TTL_MS);
+					updatedRows = await execWrite(async (tx) => {
+						const inserted = await tx
+							.insert(copilotPendingActions)
+							.values({
+								id: callId,
+								sessionId: cachedSnapshot.sessionId,
+								organizationId: ctx.organizationId,
+								userId: cachedSnapshot.userId ?? ctx.userId ?? null,
+								toolName: cachedSnapshot.toolName,
+								arguments: effectiveArgs,
+								status: "confirmed",
+								createdAt: new Date(cachedSnapshot.createdAt),
+								expiresAt,
+								resolvedAt: new Date(),
+							})
+							.onConflictDoNothing()
+							.returning({ id: copilotPendingActions.id });
+
+						if (inserted.length > 0) {
+							return inserted;
+						}
+
 						return tx
 							.update(copilotPendingActions)
 							.set({
@@ -272,68 +373,25 @@ export class CopilotActionManager {
 							)
 							.returning({ id: copilotPendingActions.id });
 					});
+				}
 
-					// Fallback если экшен был зарегистрирован только в памяти и еще не сброшен в БД
-					if ((!updatedRows || updatedRows.length === 0) && cachedSnapshot) {
-						const expiresAt = new Date(cachedSnapshot.createdAt + COPILOT_ACTION_TTL_MS);
-						updatedRows = await withTenantWriteCtx(ctx.organizationId, async (tx) => {
-							const inserted = await tx
-								.insert(copilotPendingActions)
-								.values({
-									id: callId,
-									sessionId: cachedSnapshot.sessionId,
-									organizationId: ctx.organizationId,
-									userId: ctx.userId ?? null,
-									toolName: cachedSnapshot.toolName,
-									arguments: effectiveArgs,
-									status: "confirmed",
-									createdAt: new Date(cachedSnapshot.createdAt),
-									expiresAt,
-									resolvedAt: new Date(),
-								})
-								.onConflictDoNothing()
-								.returning({ id: copilotPendingActions.id });
-
-							if (inserted.length > 0) {
-								return inserted;
-							}
-
-							return tx
-								.update(copilotPendingActions)
-								.set({
-									status: "confirmed",
-									arguments: effectiveArgs,
-									resolvedAt: new Date(),
-								})
-								.where(
-									and(
-										eq(copilotPendingActions.id, callId),
-										eq(copilotPendingActions.organizationId, ctx.organizationId),
-										eq(copilotPendingActions.status, "pending"),
-									),
-								)
-								.returning({ id: copilotPendingActions.id });
-						});
-					}
-
-					if (!updatedRows || updatedRows.length === 0) {
-						return {
-							ok: false,
-							error: "Конфликт: действие уже подтверждено или не находится в статусе ожидания",
-							executionTimeMs: 0,
-						};
-					}
-				} catch (dbErr: unknown) {
-					aiLogger.warn("CopilotActionManager", "Failed to mark pending action as confirmed in DB", dbErr, {
-						callId,
-						organizationId: ctx.organizationId,
-					});
+				if (!updatedRows || updatedRows.length === 0) {
 					return {
 						ok: false,
-						error: dbErr instanceof Error ? dbErr.message : "Ошибка базы данных при подтверждении действия",
+						error: "Конфликт: действие уже подтверждено или не находится в статусе ожидания",
 						executionTimeMs: 0,
 					};
 				}
+			} catch (dbErr: unknown) {
+				aiLogger.warn("CopilotActionManager", "Failed to mark pending action as confirmed in DB", dbErr, {
+					callId,
+					organizationId: ctx.organizationId,
+				});
+				return {
+					ok: false,
+					error: "Не удалось подтвердить действие. Повторите попытку.",
+					executionTimeMs: 0,
+				};
 			}
 
 			const startTime = Date.now();
@@ -436,7 +494,7 @@ export class CopilotActionManager {
 				};
 			}
 		} finally {
-			this.inFlightConfirmations.delete(callId);
+			this.inFlightConfirmations.delete(key);
 		}
 	}
 
@@ -444,10 +502,26 @@ export class CopilotActionManager {
 		callId: string,
 		reason = "Действие отклонено пользователем",
 		organizationId?: string,
+		userId?: string,
 	): { ok: boolean; reason: string } {
-		const action = this.getPending(callId);
+		const key = this.makeCacheKey(organizationId, callId);
+		const action = this.getPending(callId, organizationId);
+		if (action && organizationId && action.organizationId !== organizationId) {
+			return {
+				ok: false,
+				reason: "Запрос на действие не найден",
+			};
+		}
+		if (action?.userId && userId && action.userId !== userId) {
+			return {
+				ok: false,
+				reason: "Отклонить действие может только врач, который его запросил",
+			};
+		}
 
-		this.pendingActions.delete(callId);
+		if (action || !organizationId) {
+			this.pendingActions.delete(key);
+		}
 
 		// If organizationId or action.organizationId is available, update DB
 		const orgId = organizationId ?? action?.organizationId;
@@ -464,6 +538,7 @@ export class CopilotActionManager {
 						and(
 							eq(copilotPendingActions.id, callId),
 							eq(copilotPendingActions.organizationId, orgId),
+							eq(copilotPendingActions.status, "pending"),
 						),
 					);
 			}).catch((err: unknown) => {
@@ -488,38 +563,54 @@ export class CopilotActionManager {
 		callId: string,
 		reason = "Действие отклонено пользователем",
 		organizationId?: string,
+		userId?: string,
+		txHelpers?: ActionTxHelpers,
 	): Promise<{ ok: boolean; reason: string }> {
-		const action = await this.resolvePending(callId, organizationId);
-		this.pendingActions.delete(callId);
-
-		const orgId = organizationId ?? action?.organizationId;
-		if (orgId) {
-			try {
-				await withTenantWriteCtx(orgId, async (tx) => {
-					await tx
-						.update(copilotPendingActions)
-						.set({
-							status: "rejected",
-							rejectionReason: reason,
-							resolvedAt: new Date(),
-						})
-						.where(
-							and(
-								eq(copilotPendingActions.id, callId),
-								eq(copilotPendingActions.organizationId, orgId),
-							),
-						);
-				});
-			} catch (err: unknown) {
-				aiLogger.warn("CopilotActionManager", "Failed to reject pending action in DB", err);
-			}
-		}
-
-		if (!action) {
+		if (!organizationId) {
 			return {
 				ok: false,
 				reason: "Запрос на действие не найден",
 			};
+		}
+		const action = await this.resolvePending(callId, organizationId, txHelpers?.runReadTx);
+		if (!action || action.organizationId !== organizationId) {
+			return {
+				ok: false,
+				reason: "Запрос на действие не найден",
+			};
+		}
+		if (action.userId && userId && action.userId !== userId) {
+			return {
+				ok: false,
+				reason: "Отклонить действие может только врач, который его запросил",
+			};
+		}
+
+		const key = this.makeCacheKey(organizationId, callId);
+		this.pendingActions.delete(key);
+
+		const execWrite = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+			txHelpers?.runWriteTx ? txHelpers.runWriteTx(fn) : withTenantWriteCtx(organizationId, fn);
+
+		try {
+			await execWrite(async (tx) => {
+				await tx
+					.update(copilotPendingActions)
+					.set({
+						status: "rejected",
+						rejectionReason: reason,
+						resolvedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(copilotPendingActions.id, callId),
+							eq(copilotPendingActions.organizationId, organizationId),
+							eq(copilotPendingActions.status, "pending"),
+						),
+					);
+			});
+		} catch (err: unknown) {
+			aiLogger.warn("CopilotActionManager", "Failed to reject pending action in DB", err);
 		}
 
 		return {

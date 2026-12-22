@@ -144,26 +144,14 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
         body: typeof init?.body === "string" ? init.body : "",
       });
       return new Response(
-        JSON.stringify({
-          text: "Пациент с глубоким кариесом 36. Проведена постановка светокомпозитной пломбы.",
-          toolCalls: [
-            {
-              name: "update_tooth_status",
-              result: { tooth: 36, status: "Caries", statusLabel: "Кариес дентина (36)", surfaces: ["O"] },
-            },
-            {
-              name: "generate_clinical_protocol_entry",
-              result: {
-                complaints: "Кратковременные боли от сладкого в зубе 36",
-                diagnosisMkb: "K02.1 Кариес дентина (зуб 36)",
-              },
-            },
-          ],
-          steps: [{ step: 1, action: "DDI check", observation: "Без конфликтов" }],
-        }),
+        [
+          `event: tool_end\ndata: ${JSON.stringify({ name: "update_tooth_status", result: { toothNumber: 36, state: "Caries", stateLabel: "Кариес дентина (36)", surfaces: ["O"] } })}\n\n`,
+          `event: tool_end\ndata: ${JSON.stringify({ name: "generate_clinical_protocol_entry", result: { complaints: "Кратковременные боли от сладкого в зубе 36", diagnosisMkb: "K02.1 Кариес дентина (зуб 36)" } })}\n\n`,
+          `event: done\ndata: ${JSON.stringify({ text: "Пациент с глубоким кариесом 36. Проведена постановка светокомпозитной пломбы." })}\n\n`,
+        ].join(""),
         {
           status: 200,
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "text/event-stream" },
         },
       );
     }) as typeof fetch;
@@ -178,13 +166,11 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
         visitId,
       });
 
-      assert.ok(recordedCalls.length >= 1, "executeCopilotAgentRequest must perform HTTP POST to agent endpoint");
-      const jsonCall = recordedCalls.find((c) => c.url.includes("/api/agent/chat"))!;
-      assert.ok(jsonCall);
+      assert.equal(recordedCalls.length, 1, "executeCopilotAgentRequest must perform single SSE POST via copilotStreamClient");
+      const jsonCall = recordedCalls[0]!;
+      assert.ok(jsonCall.url.includes("/api/agent/chat"));
       assert.equal(jsonCall.method, "POST");
       assert.equal(jsonCall.headers["Authorization"], "Bearer demo-staff-token", "staffToken must take priority over clinicToken");
-      assert.equal(jsonCall.headers["x-dente-staff-token"], "demo-staff-token");
-      assert.equal(jsonCall.headers["x-dente-clinic-token"], "demo-clinic-token");
       assert.ok(jsonCall.body.includes(patientId));
       assert.ok(jsonCall.body.includes(visitId));
       assert.ok(result.verdict && result.verdict.includes("глубоким кариесом 36"));

@@ -4,7 +4,6 @@ import { z } from "zod";
 import {
 	classifyNdflServiceCode,
 	classifyTaxDeduction804n,
-	extractTaxYearFromDate,
 	generateTaxCertificateQrSvg,
 	kopecksToRubles,
 	normalizePaymentsForTaxCertificate,
@@ -14,6 +13,7 @@ import {
 	type TaxDeductionPaymentItem,
 	type TaxDeductionRelationship,
 } from "@dental/shared";
+import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import type { TenantDb } from "../../db/client.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -30,6 +30,10 @@ import { escapeHtml } from "../../documents/renderDocument.js";
 import { TaxPayerRequisitesRequiredError } from "../../services/documents/ndflTaxService.js";
 import { buildPdfContentDispositionHeader } from "../documents/pdf.js";
 import { renderIssuedHtmlToPdf } from "../documents/shared.js";
+import {
+	formatDateIsoInTimeZone,
+	resolveClinicTimeZone,
+} from "../payrollModules/payrollTypesAndQueries.js";
 import { extractPortalPatient } from "./portalAuthStore.js";
 
 const taxCertificateQuerySchema = z
@@ -86,7 +90,7 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 			};
 		}
 
-		const targetYear = queryParsed.data.year ? Number.parseInt(queryParsed.data.year, 10) : new Date().getFullYear();
+		const targetYear = queryParsed.data.year ? Number.parseInt(queryParsed.data.year, 10) : undefined;
 
 		return withTenantReadCtx(auth.organizationId, async (tx) => {
 			try {
@@ -143,7 +147,7 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 			};
 		}
 
-		const targetYear = queryParsed.data.year ? Number.parseInt(queryParsed.data.year, 10) : new Date().getFullYear();
+		const targetYear = queryParsed.data.year ? Number.parseInt(queryParsed.data.year, 10) : undefined;
 
 		return withTenantReadCtx(auth.organizationId, async (tx) => {
 			try {
@@ -205,7 +209,7 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 			};
 		}
 
-		const targetYear = queryParsed.data.year ? Number.parseInt(queryParsed.data.year, 10) : new Date().getFullYear();
+		const requestedYear = queryParsed.data.year ? Number.parseInt(queryParsed.data.year, 10) : undefined;
 
 		let data: Awaited<ReturnType<typeof buildTaxCertificatePayload>> = null;
 		try {
@@ -214,7 +218,7 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 					tx,
 					auth.patientId,
 					auth.organizationId,
-					targetYear,
+					requestedYear,
 					queryParsed.data.payerFullName,
 					queryParsed.data.payerInn,
 					queryParsed.data.relationship,
@@ -229,6 +233,8 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 			reply.status(404);
 			return { error: "PatientNotFound" };
 		}
+
+		const targetYear = data.certificate.taxYear;
 
 		const html = renderOfficialTaxCertificateKnd1151156Html(data.certParams);
 		const result = await renderIssuedHtmlToPdf(html);
@@ -296,11 +302,13 @@ async function buildTaxCertificatePayload(
 	tx: TenantDb,
 	patientId: string,
 	organizationId: string,
-	targetYear: number,
+	requestedYear: number | undefined,
 	payerFullName?: string,
 	payerInn?: string,
 	relationship?: string,
 ) {
+	const clinicTz = await resolveClinicTimeZone(tx, organizationId);
+	const targetYear = requestedYear ?? getClinicWallClockParts(new Date(), clinicTz).year;
 	const [patient] = await tx
 		.select()
 		.from(patients)
@@ -366,8 +374,9 @@ async function buildTaxCertificatePayload(
 
 	const yearPayments = dbPayments.filter((p) => {
 		if (p.status !== "paid" && p.status !== "refunded") return false;
-		const dateStr = p.paidAt ? p.paidAt.toISOString() : p.createdAt ? p.createdAt.toISOString() : "";
-		return extractTaxYearFromDate(dateStr) === targetYear;
+		const paymentMoment = p.paidAt ?? p.createdAt;
+		if (!paymentMoment) return false;
+		return getClinicWallClockParts(paymentMoment, clinicTz).year === targetYear;
 	});
 
 	const rawMappedPayments: TaxDeductionPaymentItem[] = [];
@@ -391,7 +400,7 @@ async function buildTaxCertificatePayload(
 			classifyNdflServiceCode(rawNote, code804nCandidate) === "2",
 		);
 
-		const paymentDateIso = (p.paidAt ? p.paidAt : p.createdAt ? p.createdAt : new Date()).toISOString();
+		const paymentDateIso = formatDateIsoInTimeZone(p.paidAt ?? p.createdAt ?? new Date(), clinicTz);
 		const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : p.id.slice(0, 8);
 		const rawReceipt =
 			p.fiscalReceipt !== null &&
@@ -440,7 +449,7 @@ async function buildTaxCertificatePayload(
 	const totalExpensiveRub = kopecksToRubles(totalExpensiveKopBi);
 	const totalSumRub = kopecksToRubles(totalStandardKopBi + totalExpensiveKopBi);
 	const certificateNumber = `СПР-${targetYear}/${patientId.slice(0, 6).toUpperCase()}`;
-	const issueDateIso = new Date().toISOString();
+	const issueDateIso = formatDateIsoInTimeZone(new Date(), clinicTz);
 
 	const [org] = await tx
 		.select()
@@ -608,14 +617,23 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 		.slice(0, 5)
 		.join("; ");
 	// Врач — только реальный автор записи из дневников.
-	const authorIds = Array.from(new Set(diaries.map((d) => d.authorId).filter(Boolean)));
+	const authorIds = Array.from(
+		new Set(
+			diaries
+				.map((d) => d.authorId)
+				.filter((id): id is string => typeof id === "string" && id.length > 0),
+		),
+	);
 	const authorRows = authorIds.length
 		? await tx
 				.select({ id: users.id, fullName: users.fullName })
 				.from(users)
-				.where(inArray(users.id, authorIds as string[]))
+				.where(inArray(users.id, authorIds))
 		: [];
-	const doctorName = authorRows[0]?.fullName as string | undefined;
+	const doctorName =
+		typeof authorRows[0]?.fullName === "string"
+			? authorRows[0].fullName
+			: undefined;
 	const clinicalInterventions = diaries
 		.map((d) => d.treatmentDescription || d.content)
 		.filter(Boolean)
