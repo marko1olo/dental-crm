@@ -85,13 +85,18 @@ export function telegramFeatureLabel(value: DenteTelegramFeature | string): stri
 
 export function createTelegramControlPlaneHeaders(
 	extra: Record<string, string> = {},
-	adminSecretOverride?: string | null | undefined,
-	settingsAdminSecretSession?: string | null | undefined,
+	_adminSecretOverride?: string | null | undefined,
+	_settingsAdminSecretSession?: string | null | undefined,
 ): Record<string, string> {
-	const secret = (adminSecretOverride || settingsAdminSecretSession || "").trim();
-	return denteClinicalMutationHeaders(
-		secret ? { ...extra, [denteAdminSecretHeaderName]: secret } : extra,
-	);
+	const sanitized: Record<string, string> = {};
+	for (const [key, value] of Object.entries(extra)) {
+		const lower = key.toLowerCase();
+		if (lower === denteAdminSecretHeaderName || lower === "x-admin-secret") {
+			continue;
+		}
+		sanitized[key] = value;
+	}
+	return denteClinicalMutationHeaders(sanitized);
 }
 
 export interface PreparedTelegramSettingsSave {

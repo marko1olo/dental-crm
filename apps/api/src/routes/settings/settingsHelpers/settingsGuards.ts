@@ -1,7 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import type { DenteApiContainer, VerifyStaffSessionFn } from "../../../di/types.js";
-import { clinicalAdminSecret } from "../../../security/authSecret.js";
 import { unguardedBypassAllowed } from "../../../security/bypass.js";
 import { resolveSingleOrganizationId } from "../../../security/publicTokenResolver.js";
 import { getRequestIdentity, verifyActiveStaffSession } from "../../../security/identity.js";
@@ -63,10 +62,6 @@ function hasValidSettingsAdminSecret(request: FastifyRequest): boolean {
 
 	const settingsSecret = configuredSettingsAdminSecret();
 	if (settingsSecret && timingSafeSecretEqual(candidate, settingsSecret)) {
-		return true;
-	}
-	const clinicalSecret = clinicalAdminSecret();
-	if (clinicalSecret && timingSafeSecretEqual(candidate, clinicalSecret)) {
 		return true;
 	}
 	return false;

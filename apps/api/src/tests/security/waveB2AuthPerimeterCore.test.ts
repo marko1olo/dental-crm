@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import { inspectRouteFactorySource } from "../../../../../scripts/check-route-factories.mjs";
@@ -12,7 +13,17 @@ import {
 } from "../../core/routeFactories.js";
 import { db, runWithStrictUnscopedDbTrap, UnscopedTenantDbAccessError } from "../../db/client.js";
 import { withSuperuserBypass } from "../../db/rls.js";
-import { organizations, patients, users } from "../../db/schema.js";
+import {
+	organizations,
+	patientImplantInstallations,
+	patients,
+	users,
+} from "../../db/schema.js";
+import { requireExecutiveAccess } from "../../routes/analytics/executiveAccessGuard.js";
+import { registerIsqRoute } from "../../routes/clinicalImplants/isqRoute.js";
+import { registerDlpExportApprovalRoutes } from "../../routes/sec6/dlpExportApprovalRoutes.js";
+import { registerPatientRevealPhoneRoutes } from "../../routes/sec6/patientRevealPhoneRoutes.js";
+import { registerFinancialArmorRoutes } from "../../routes/v3b6/financialArmorRoutes.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { isDevelopmentSyntheticAdminSecret } from "../../security/bypass.js";
 import {
@@ -569,6 +580,294 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 			await app.close();
 			invalidateStaffSessionCache();
 			await purgeFixtureOrganizations([orgA, orgB]);
+		}
+	});
+
+	test("6. P0 H-172/H-174 regression (NODE_ENV=production): x-dente-admin-secret / x-admin-secret cannot bypass omitted/false authOptions, session revocation, RBAC, P&L, 152-FZ stripping, or superadminGuard", async () => {
+		const orgId = fixtureUuid("waveB2P0Bypass", 1);
+		const doctorId = fixtureUuid("waveB2P0Bypass", 2);
+		const ownerId = fixtureUuid("waveB2P0Bypass", 3);
+		const patientId = fixtureUuid("waveB2P0Bypass", 4);
+		const installationId = fixtureUuid("waveB2P0Bypass", 5);
+		const activeSessionId = crypto.randomUUID();
+
+		await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
+
+		await purgeFixtureOrganizations([orgId]);
+		invalidateStaffSessionCache();
+
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: orgId,
+				name: "H-174 P0 Auth Regression Clinic",
+				clinicMode: "small_clinic",
+			});
+			await tx.insert(users).values([
+				{
+					id: doctorId,
+					organizationId: orgId,
+					fullName: "Врач Хирург П0",
+					role: "doctor",
+					isActive: true,
+					currentSessionId: activeSessionId,
+				},
+				{
+					id: ownerId,
+					organizationId: orgId,
+					fullName: "Владелец П0",
+					role: "owner",
+					isActive: true,
+					currentSessionId: activeSessionId,
+				},
+			]);
+			await tx.insert(patients).values({
+				id: patientId,
+				organizationId: orgId,
+				fullName: "Пациент П0 Регресс",
+				phone: "+79995550011",
+			});
+			await tx.insert(patientImplantInstallations).values({
+				id: installationId,
+				organizationId: orgId,
+				patientId,
+				surgeonDoctorId: doctorId,
+				toothNumberFdi: 46,
+				implantBrand: "osstem",
+				implantDiameterMm: "4.00",
+				implantLengthMm: "10.00",
+				boneDensityClass: "D2",
+				finalInsertionTorqueNcm: "40.00",
+			});
+		});
+
+		const clinicToken = signToken({ organizationId: orgId }, TEST_AUTH_SECRET, 3600);
+		const doctorToken = signToken(
+			{
+				organizationId: orgId,
+				userId: doctorId,
+				role: "doctor",
+				sessionId: activeSessionId,
+				canSignMedicalRecords: true,
+				isMedicalWorker: true,
+			},
+			TEST_AUTH_SECRET,
+			3600,
+		);
+		// Legacy/revoked staff token WITHOUT sessionId while users.currentSessionId is non-null
+		const revokedNoSidOwnerToken = signToken(
+			{
+				organizationId: orgId,
+				userId: ownerId,
+				role: "owner",
+			},
+			TEST_AUTH_SECRET,
+			3600,
+		);
+
+		const app = Fastify({ logger: false });
+		registerMedicalSecrecyPayloadStripping(app);
+		registerIsqRoute(app);
+		await registerPatientRevealPhoneRoutes(app);
+		await registerDlpExportApprovalRoutes(app);
+		await registerFinancialArmorRoutes(app);
+		app.get("/api/test/p0-superadmin", async (request, reply) => {
+			if (!(await requireSuperadmin(request, reply, "p0 probe"))) {
+				return reply;
+			}
+			return { ok: true };
+		});
+		app.get("/api/test/p0-exec", async (request, reply) => {
+			const execOrg = await requireExecutiveAccess(request, reply);
+			if (!execOrg) return reply;
+			return { ok: true, organizationId: execOrg };
+		});
+		app.get("/api/test/p0-warden", async () => ({
+			fullName: "Тест 152-ФЗ",
+			diagnosis: "K04.0 Пульпит зуба 46",
+			mkb10: "K04.0",
+			odontogram: { tooth46: { state: "pulpitis" } },
+			emr_records: [{ complaint: "Острая боль" }],
+		}));
+		await app.ready();
+
+		try {
+			process.env.NODE_ENV = "production";
+			process.env.DENTE_CLINICAL_ADMIN_SECRET = TEST_CLINICAL_ADMIN_SECRET;
+			delete process.env.DENTE_SUPERADMIN_SECRET;
+			delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
+			resetAuthSecretCacheForTests();
+
+			// 6.1 Omitted authOptions (isqRoute) rejects both x-dente-admin-secret and x-admin-secret without staffToken -> 401
+			for (const secretHeaderName of ["x-dente-admin-secret", "x-admin-secret"] as const) {
+				const isqBypass = await app.inject({
+					method: "POST",
+					url: `/api/clinical/implants/${installationId}/isq`,
+					headers: {
+						[CLINIC_TOKEN_HEADER]: clinicToken,
+						[secretHeaderName]: TEST_CLINICAL_ADMIN_SECRET,
+						"idempotency-key": generateUuidV7(),
+					},
+					payload: { daysPostOp: 14, isqMesiodistal: 72, isqBuccolingual: 74 },
+				});
+				assert.equal(
+					isqBypass.statusCode,
+					401,
+					`isqRoute must reject ${secretHeaderName} without staffToken in production`,
+				);
+			}
+
+			// 6.2 Explicit allowAdminSecretBypass: false routes reject admin secret headers with 401 (never DEMO_OWNER_ID / staff_token)
+			const strictRoutes = [
+				{
+					method: "POST" as const,
+					url: `/api/patients/${patientId}/reveal-phone`,
+					payload: { reason: "callback" },
+				},
+				{
+					method: "POST" as const,
+					url: "/api/security/dlp/export-approvals/challenge",
+					payload: { exportScope: "patients_csv" },
+				},
+				{
+					method: "POST" as const,
+					url: "/api/accounting/adjustment-notes",
+					payload: {},
+				},
+			];
+			for (const route of strictRoutes) {
+				for (const secretHeaderName of ["x-dente-admin-secret", "x-admin-secret"] as const) {
+					const res = await app.inject({
+						method: route.method,
+						url: route.url,
+						headers: {
+							[CLINIC_TOKEN_HEADER]: clinicToken,
+							[secretHeaderName]: TEST_CLINICAL_ADMIN_SECRET,
+							"idempotency-key": generateUuidV7(),
+						},
+						payload: route.payload,
+					});
+					assert.equal(
+						res.statusCode,
+						401,
+						`${route.method} ${route.url} must reject ${secretHeaderName} with 401 in production`,
+					);
+				}
+			}
+
+			// 6.3 Revoked/stale staffToken WITHOUT sessionId + valid x-dente-admin-secret MUST fail with 401 invalid_session
+			for (const secretHeaderName of ["x-dente-admin-secret", "x-admin-secret"] as const) {
+				invalidateStaffSessionCache(ownerId, orgId);
+				const revokedRes = await app.inject({
+					method: "POST",
+					url: `/api/clinical/implants/${installationId}/isq`,
+					headers: {
+						[CLINIC_TOKEN_HEADER]: clinicToken,
+						[STAFF_TOKEN_HEADER]: revokedNoSidOwnerToken,
+						[secretHeaderName]: TEST_CLINICAL_ADMIN_SECRET,
+						"idempotency-key": generateUuidV7(),
+					},
+					payload: { daysPostOp: 14, isqMesiodistal: 72, isqBuccolingual: 74 },
+				});
+				assert.equal(revokedRes.statusCode, 401);
+				assert.equal(revokedRes.json().error, "invalid_session");
+			}
+
+			// 6.4 Non-clinical staff roles + valid x-dente-admin-secret MUST NOT elevate role or disable 152-FZ stripping
+			for (const role of ["marketer", "receptionist", "admin", "curator", "manager"] as const) {
+				const roleStaffToken = signToken(
+					{ organizationId: orgId, userId: `user-p0-${role}`, role },
+					TEST_AUTH_SECRET,
+					3600,
+				);
+				const roleHeaders = {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: roleStaffToken,
+					"x-dente-admin-secret": TEST_CLINICAL_ADMIN_SECRET,
+				};
+
+				const isqDenied = await app.inject({
+					method: "POST",
+					url: `/api/clinical/implants/${installationId}/isq`,
+					headers: { ...roleHeaders, "idempotency-key": generateUuidV7() },
+					payload: { daysPostOp: 14, isqMesiodistal: 72, isqBuccolingual: 74 },
+				});
+				assert.equal(isqDenied.statusCode, 403, `Role ${role} must not escalate via x-dente-admin-secret`);
+
+				const wardenRes = await app.inject({
+					method: "GET",
+					url: "/api/test/p0-warden",
+					headers: roleHeaders,
+				});
+				assert.equal(wardenRes.statusCode, 200);
+				const wardenBody = wardenRes.json() as Record<string, unknown>;
+				assert.equal("diagnosis" in wardenBody, false, `Role ${role} must have diagnosis stripped`);
+				assert.equal("mkb10" in wardenBody, false, `Role ${role} must have mkb10 stripped`);
+				assert.equal("odontogram" in wardenBody, false, `Role ${role} must have odontogram stripped`);
+				assert.equal("emr_records" in wardenBody, false, `Role ${role} must have emr_records stripped`);
+
+				if (role !== "marketer" && role !== "manager") {
+					const execDenied = await app.inject({
+						method: "GET",
+						url: "/api/test/p0-exec",
+						headers: roleHeaders,
+					});
+					assert.equal(execDenied.statusCode, 403, `Role ${role} must not bypass P&L guard via admin secret`);
+				}
+			}
+
+			// Role-less clinicToken + valid x-dente-admin-secret in production MUST still be stripped and denied P&L
+			const clinicOnlyWarden = await app.inject({
+				method: "GET",
+				url: "/api/test/p0-warden",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					"x-dente-admin-secret": TEST_CLINICAL_ADMIN_SECRET,
+				},
+			});
+			assert.equal(clinicOnlyWarden.statusCode, 200);
+			const clinicOnlyBody = clinicOnlyWarden.json() as Record<string, unknown>;
+			assert.equal("diagnosis" in clinicOnlyBody, false);
+			assert.equal("emr_records" in clinicOnlyBody, false);
+
+			const clinicOnlyExec = await app.inject({
+				method: "GET",
+				url: "/api/test/p0-exec",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					"x-dente-admin-secret": TEST_CLINICAL_ADMIN_SECRET,
+				},
+			});
+			assert.equal(clinicOnlyExec.statusCode, 401);
+
+			// 6.5 superadminGuard without DENTE_SUPERADMIN_SECRET MUST reject valid DENTE_CLINICAL_ADMIN_SECRET
+			for (const headerName of ["x-dente-admin-secret", "x-dente-superadmin-secret"] as const) {
+				const saDenied = await app.inject({
+					method: "GET",
+					url: "/api/test/p0-superadmin",
+					headers: { [headerName]: TEST_CLINICAL_ADMIN_SECRET },
+				});
+				assert.ok(
+					saDenied.statusCode === 401 || saDenied.statusCode === 403,
+					`superadminGuard must reject clinical secret via ${headerName}, got ${saDenied.statusCode}`,
+				);
+			}
+
+			// 6.6 Positive control: valid clinicToken + active doctor staffToken -> 201 Created on isqRoute
+			const validIsq = await app.inject({
+				method: "POST",
+				url: `/api/clinical/implants/${installationId}/isq`,
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: doctorToken,
+					"idempotency-key": generateUuidV7(),
+				},
+				payload: { daysPostOp: 14, isqMesiodistal: 72, isqBuccolingual: 74 },
+			});
+			assert.equal(validIsq.statusCode, 201, `Valid doctor token must succeed on isqRoute: ${validIsq.body}`);
+		} finally {
+			await app.close();
+			invalidateStaffSessionCache();
+			await purgeFixtureOrganizations([orgId]);
 		}
 	});
 });

@@ -12,6 +12,7 @@ import {
 	clearInMemoryStorageCache,
 	resetInMemoryAuthTokens,
 } from "../../lib/safeLocalStorage";
+import { createTelegramControlPlaneHeaders } from "../../hooks/telegram/useTelegramTokenValidation";
 import { scanLabExchangeSlaAlertsApi } from "../../components/lab/exchange/useLabExchangeApi";
 import {
 	connectWhatsappWabaApi,
@@ -753,10 +754,33 @@ describe("Batch 8 wired clinic *Api.ts clients (37 routes)", () => {
 		assert.equal(preview.classification, "no_phi");
 
 		mockFetch(200, JSON.stringify(statusFixture));
-		const updated = await updateTelegramSettingsApi({ mode: "shared_dente_bot" }, controlHeaders);
+		const updated = await updateTelegramSettingsApi(
+			{ mode: "shared_dente_bot" },
+			{
+				...controlHeaders,
+				"X-Dente-Admin-Secret": "must-be-stripped-clinical",
+				"x-admin-secret": "must-be-stripped-legacy",
+			},
+		);
 		assert.equal(updated.tokenConfigured, true);
 		assert.equal(calls.at(-1)?.method, "PUT");
 		assert.match(calls.at(-1)?.headers["idempotency-key"] ?? "", UUID_RE);
+		assert.equal("x-dente-admin-secret" in (calls.at(-1)?.headers ?? {}), false);
+		assert.equal("x-admin-secret" in (calls.at(-1)?.headers ?? {}), false);
+
+		const hookHeaders = createTelegramControlPlaneHeaders(
+			{
+				"X-Custom": "kept",
+				"X-Dente-Admin-Secret": "strip-from-extra",
+				"x-admin-secret": "strip-legacy-extra",
+			},
+			"override-secret-must-not-leak",
+			"session-secret-must-not-leak",
+		);
+		const hookHeaderKeysLower = Object.keys(hookHeaders).map((k) => k.toLowerCase());
+		assert.equal(hookHeaderKeysLower.includes("x-dente-admin-secret"), false);
+		assert.equal(hookHeaderKeysLower.includes("x-admin-secret"), false);
+		assert.equal(hookHeaders["X-Custom"], "kept");
 
 		// Reject empty params before fetch and reject 401/403/500/invalid JSON/schema mismatch
 		const countBefore = calls.length;

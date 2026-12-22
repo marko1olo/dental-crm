@@ -8,17 +8,13 @@ import {
 	DEMO_OWNER_ID,
 	DEMO_ADMIN_ID,
 } from "@dental/shared";
-import { authTokenSecret, clinicalAdminSecret } from "../authSecret.js";
+import { clinicalAdminSecret } from "../authSecret.js";
 import {
 	isDevelopmentDemoShowcaseAllowed,
-	isDevelopmentSyntheticAdminSecret,
 	unguardedBypassAllowed,
 } from "../bypass.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
-	ORGANIZATION_HEADER,
-	UNVERIFIED_MUTATION_REJECTION,
-	type DenteIdentityRequest,
 	type IdentityRejection,
 	type RequestIdentity,
 } from "./identityTypes.js";
@@ -152,38 +148,20 @@ export function resolveDemoTokenIdentity(
 	};
 }
 
-export function applyAdminSecretBypass(
-	request: FastifyRequest,
-	identity: RequestIdentity,
-): void {
+/**
+ * Чистая проверка явного заголовка административного секрета без мутации
+ * идентичности запроса. Никогда не подставляет userId / role / authMode.
+ */
+export function hasExplicitValidAdminSecret(request: FastifyRequest): boolean {
 	const adminSecretHeader =
 		headerValue(request, "x-dente-admin-secret") ??
 		headerValue(request, "x-admin-secret");
 
-	if (!adminSecretHeader) return;
+	if (!adminSecretHeader) return false;
 
 	const configuredSecret = clinicalAdminSecret();
-	const isValidAdminSecret =
-		(configuredSecret &&
-			timingSafeSecretEqual(adminSecretHeader, configuredSecret)) ||
-		isDevelopmentSyntheticAdminSecret(adminSecretHeader);
-
-	if (isValidAdminSecret) {
-		if (!identity.organizationId) {
-			const headerOrg = devHeaderOrgAllowed()
-				? headerValue(request, ORGANIZATION_HEADER)
-				: null;
-			if (headerOrg) {
-				identity.organizationId = headerOrg;
-				identity.verified = true;
-			}
-		}
-		if (identity.organizationId) {
-			if (!identity.role) {
-				identity.role = "owner";
-			}
-			identity.userId = identity.userId ?? DEMO_OWNER_ID;
-			identity.fullName = identity.fullName ?? "Администратор клиники";
-		}
-	}
+	return Boolean(
+		configuredSecret &&
+			timingSafeSecretEqual(adminSecretHeader, configuredSecret),
+	);
 }

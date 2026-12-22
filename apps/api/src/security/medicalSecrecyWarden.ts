@@ -22,12 +22,10 @@
 
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import { clinicalAdminSecret } from "./authSecret.js";
 import { isDevelopmentSyntheticAdminSecret } from "./bypass.js";
 import { getRequestIdentity } from "./identity.js";
 import { verifyTokenWithKeyRing } from "./keyRing.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
-import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 
 const logger = createApiLogger("medicalSecrecyWarden");
 
@@ -347,7 +345,9 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 		return true;
 	}
 
-	// 2. Проверяем наличие действующего секрета администратора клиники (x-dente-admin-secret / x-admin-secret)
+	// 2. В production заголовок x-dente-admin-secret / x-admin-secret НИКОГДА не отключает
+	// вырезание врачебной тайны (152-ФЗ / 323-ФЗ ст. 13). В dev/test допускается только
+	// синтетический тестовый секрет и только при отсутствии явной роли сотрудника.
 	const adminSecretHeader =
 		request.headers["x-dente-admin-secret"] ??
 		request.headers["x-admin-secret"];
@@ -355,16 +355,12 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 		? adminSecretHeader[0] ?? null
 		: adminSecretHeader ?? null;
 
-	if (normalizedAdminSecret) {
-		const configuredSecret = clinicalAdminSecret();
-		const isValidAdminSecret =
-			(configuredSecret &&
-				timingSafeSecretEqual(normalizedAdminSecret, configuredSecret)) ||
-			isDevelopmentSyntheticAdminSecret(normalizedAdminSecret);
-
-		if (isValidAdminSecret) {
-			return false;
-		}
+	if (
+		normalizedAdminSecret &&
+		!normalizedRole &&
+		isDevelopmentSyntheticAdminSecret(normalizedAdminSecret)
+	) {
+		return false;
 	}
 
 	// 3. В демонстрационном контуре (DEMO_SHOWCASE_ORG_ID):

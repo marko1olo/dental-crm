@@ -823,7 +823,14 @@ function buildControlPlaneMutationHeaders(
 	headers: Record<string, string>,
 	includeJsonContentType: boolean,
 ): Record<string, string> {
-	const next: Record<string, string> = { ...headers };
+	const next: Record<string, string> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		const lower = key.toLowerCase();
+		if (lower === "x-dente-admin-secret" || lower === "x-admin-secret") {
+			continue;
+		}
+		next[key] = value;
+	}
 	if (includeJsonContentType && !hasHeaderCaseInsensitive(next, "content-type")) {
 		next["Content-Type"] = "application/json";
 	}

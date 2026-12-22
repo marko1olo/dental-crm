@@ -2,7 +2,6 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema/auth.js";
-import { clinicalAdminSecret } from "../../security/authSecret.js";
 import { unguardedBypassAllowed } from "../../security/bypass.js";
 import {
 	getRequestIdentity,
@@ -14,7 +13,6 @@ import {
 	isExecutiveRole,
 } from "../../security/permissions.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
-import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 
 /*
  * S14-2: executive-роль определяется из SSOT-матрицы прав (isExecutiveRole:
@@ -41,19 +39,6 @@ export async function requireExecutiveAccess(
 			identity.sessionId,
 		);
 		if (!sessionOk) return null;
-	}
-
-	const providedSecret = request.headers["x-dente-admin-secret"];
-	const normalizedProvidedSecret = Array.isArray(providedSecret) ? providedSecret[0] : providedSecret;
-	const adminSecret = clinicalAdminSecret();
-	if (
-		adminSecret &&
-		timingSafeSecretEqual(
-			typeof normalizedProvidedSecret === "string" ? normalizedProvidedSecret : null,
-			adminSecret,
-		)
-	) {
-		return orgId;
 	}
 
 	if (identity.userId) {

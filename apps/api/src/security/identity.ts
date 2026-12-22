@@ -8,13 +8,8 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { apiLogger, safeLogError } from "../observability/logger.js";
-import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
-import { clinicalAdminSecret } from "./authSecret.js";
 import { verifyTokenWithKeyRing } from "./keyRing.js";
-import {
-	isDevelopmentDemoClinicToken,
-	isDevelopmentSyntheticAdminSecret,
-} from "./bypass.js";
+import { isDevelopmentDemoClinicToken } from "./bypass.js";
 import {
 	ADMIN_ROLES,
 	CLINIC_TOKEN_HEADER,
@@ -29,7 +24,6 @@ import {
 	type StaffRole,
 } from "./identityModules/identityTypes.js";
 import {
-	applyAdminSecretBypass,
 	devHeaderOrgAllowed,
 	headerValue,
 	identityRejectionOf,
@@ -165,8 +159,6 @@ export function getRequestIdentity(request: FastifyRequest): RequestIdentity {
 
 	let identity = resolveIdentityFromTokens(clinicToken, staffToken);
 
-	applyAdminSecretBypass(request, identity);
-
 	if (!identity.organizationId && devHeaderOrgAllowed()) {
 		const headerOrg = headerValue(request, ORGANIZATION_HEADER);
 		if (headerOrg) {
@@ -245,21 +237,7 @@ const UUID_FORMAT_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function hasTrustedBypassForSessionCheck(request: FastifyRequest): boolean {
-	if (isDevelopmentDemoClinicToken(headerValue(request, CLINIC_TOKEN_HEADER))) {
-		return true;
-	}
-	const adminSecretHeader =
-		headerValue(request, "x-dente-admin-secret") ??
-		headerValue(request, "x-admin-secret");
-	if (!adminSecretHeader) return false;
-	const configuredSecret = clinicalAdminSecret();
-	if (
-		configuredSecret &&
-		timingSafeSecretEqual(adminSecretHeader, configuredSecret)
-	) {
-		return true;
-	}
-	return isDevelopmentSyntheticAdminSecret(adminSecretHeader);
+	return isDevelopmentDemoClinicToken(headerValue(request, CLINIC_TOKEN_HEADER));
 }
 
 type StaffSessionRecordStatus = "none" | "active" | "revoked" | "expired";

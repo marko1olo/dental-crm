@@ -7,8 +7,7 @@ import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 export const denteAdminSecretHeader = "x-dente-admin-secret";
 
 export function configuredSuperadminSecret(): string | null {
-	const explicit = process.env.DENTE_SUPERADMIN_SECRET?.trim();
-	return explicit || clinicalAdminSecret();
+	return process.env.DENTE_SUPERADMIN_SECRET?.trim() || null;
 }
 
 export async function requireSuperadmin(
@@ -18,12 +17,9 @@ export async function requireSuperadmin(
 ): Promise<boolean> {
 	const superadminSecret = configuredSuperadminSecret();
 	const providedSuperadmin = request.headers["x-dente-superadmin-secret"];
-	const providedAdmin = request.headers[denteAdminSecretHeader];
-	const candidateSecret =
-		(Array.isArray(providedSuperadmin)
-			? providedSuperadmin[0]
-			: providedSuperadmin) ??
-		(Array.isArray(providedAdmin) ? providedAdmin[0] : providedAdmin);
+	const candidateSecret = Array.isArray(providedSuperadmin)
+		? providedSuperadmin[0]
+		: providedSuperadmin;
 
 	if (
 		superadminSecret &&
@@ -50,6 +46,16 @@ export async function requireSuperadmin(
 	}
 
 	if (!superadminSecret) {
+		const providedAdminHeader = request.headers[denteAdminSecretHeader];
+		if (clinicalAdminSecret() || providedSuperadmin || providedAdminHeader) {
+			reply.code(403).send({
+				error: "ClinicalAdminSecretRequired",
+				message:
+					"Требуются права суперадминистратора или отдельный секрет суперадминистратора.",
+				protectedArea,
+			});
+			return false;
+		}
 		if (unguardedBypassAllowed("DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS")) {
 			return true;
 		}

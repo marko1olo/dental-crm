@@ -59,6 +59,7 @@ import {
 	UNVERIFIED_MUTATION_REJECTION,
 	verifyActiveStaffSession,
 } from "./identity.js";
+import { hasExplicitValidAdminSecret } from "./identityModules/tokenSignerAndVerifier.js";
 import {
 	fetchRoleMatrixOverrides,
 	type Permission,
@@ -151,15 +152,6 @@ function hasDemoShowcaseHeaders(request: FastifyRequest): boolean {
 	}
 	const staff = readSingleHeader(request, "x-dente-staff-token");
 	return isDevelopmentDemoStaffToken(staff);
-}
-
-function hasExplicitValidAdminSecret(request: FastifyRequest): boolean {
-	const adminSecret = configuredClinicalAccessSecret();
-	if (!adminSecret) return false;
-	const provided =
-		readSingleHeader(request, "x-dente-admin-secret") ??
-		readSingleHeader(request, "x-admin-secret");
-	return timingSafeSecretEqual(provided, adminSecret);
 }
 
 function hasValidAdminSecret(request: FastifyRequest): boolean {
@@ -444,6 +436,7 @@ export async function requireVerifiedPrincipal(
 			identity.userId ||
 			identity.verified ||
 			(options?.allowAdminSecretBypass === true &&
+				options.requireStaffToken !== true &&
 				hasExplicitValidAdminSecret(request))
 		) {
 			reply.code(options?.missingOrgStatusCode ?? 403).send(
@@ -525,12 +518,12 @@ export async function requireVerifiedPrincipal(
 		return permitted ? staffPrincipal : null;
 	}
 
-	// Нет личного staffToken: проверяем admin secret или clinicToken
+	// Нет личного staffToken: проверяем admin secret строго при allowAdminSecretBypass === true и без requireStaffToken
 	if (
 		options?.allowAdminSecretBypass === true &&
+		options.requireStaffToken !== true &&
 		(hasExplicitValidAdminSecret(request) ||
-			(options.requireStaffToken !== true &&
-				options.allowClinicTokenWithoutStaff !== false &&
+			(options.allowClinicTokenWithoutStaff !== false &&
 				hasValidAdminSecret(request)))
 	) {
 		const adminPrincipal: VerifiedPrincipal = {
@@ -770,7 +763,7 @@ export async function executeIdempotentMutationTx<TResult>(
 		reply.code(400).send({
 			error: "InvalidIdempotencyKey",
 			message:
-				"Заголовок Idempotency-Key должен содержать валидный UUID (рекомендуется UUIDv7).",
+				"Ключ защиты от повторного сохранения (Idempotency-Key) заполнен неверно. Обновите страницу и повторите действие.",
 		});
 		return undefined;
 	}

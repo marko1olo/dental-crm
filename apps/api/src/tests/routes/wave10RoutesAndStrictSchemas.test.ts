@@ -83,6 +83,7 @@ const ORG_B = "22222222-2222-4222-8222-222222222222";
 const USER_A = "33333333-3333-4333-8333-333333333333";
 const TEST_SECRET = "wave10-redteam-auth-secret-".padEnd(48, "x");
 const TEST_ADMIN_SECRET = "wave10-redteam-admin-secret-".padEnd(36, "a");
+const TEST_SUPERADMIN_SECRET = "wave10-redteam-superadmin-secret-".padEnd(40, "s");
 const TEST_FLEXBE_SECRET = "wave10-redteam-flexbe-secret";
 
 function makeHeaders(organizationId: string, role = "owner"): Record<string, string> {
@@ -106,7 +107,7 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = TEST_ADMIN_SECRET;
 		process.env.FLEXBE_WEBHOOK_SECRET = TEST_FLEXBE_SECRET;
-		delete process.env.DENTE_SUPERADMIN_SECRET;
+		process.env.DENTE_SUPERADMIN_SECRET = TEST_SUPERADMIN_SECRET;
 		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 		resetAuthSecretCacheForTests();
 		tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-wave10-"));
@@ -233,11 +234,14 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 			});
 			assert.equal(doctorPublish.statusCode, 403);
 
-			// Org A owner publishes -> Org B & platform stay isolated
+			// Org A owner publishes with superadmin secret -> Org B & platform stay isolated
 			const orgAPublish = await app.inject({
 				method: "POST",
 				url: "/api/mobile/publish",
-				headers: makeHeaders(ORG_A, "owner"),
+				headers: {
+					...makeHeaders(ORG_A, "owner"),
+					"x-dente-superadmin-secret": TEST_SUPERADMIN_SECRET,
+				},
 				payload: { version: "7.1.0" },
 			});
 			assert.equal(orgAPublish.statusCode, 200);
@@ -392,9 +396,16 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 			const verifyAllowed = await app.inject({
 				method: "GET",
 				url: "/api/system/persistence/verify",
-				headers: { "x-dente-admin-secret": TEST_ADMIN_SECRET },
+				headers: { "x-dente-superadmin-secret": TEST_SUPERADMIN_SECRET },
 			});
 			assert.equal(verifyAllowed.statusCode, 200);
+
+			const verifyClinicalDenied = await app.inject({
+				method: "GET",
+				url: "/api/system/persistence/verify",
+				headers: { "x-dente-admin-secret": TEST_ADMIN_SECRET },
+			});
+			assert.equal(verifyClinicalDenied.statusCode, 403);
 
 			// R08: Hardware Hot Folder Path Jail & strict queries
 			const blockedFolder = process.platform === "win32" ? "C:\\Windows\\System32" : "/etc";

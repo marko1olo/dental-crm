@@ -212,8 +212,8 @@ describe("Over-The-Air (OTA) Updates & Dynamic Shell API", () => {
 
 	describe("POST /api/mobile/publish", () => {
 		it("публикует новую версию и пересчитывает манифест и хеши на лету", async () => {
-			const oldSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
-			process.env.DENTE_CLINICAL_ADMIN_SECRET = "test-secret-value-12345678901234567890";
+			const oldSecret = process.env.DENTE_SUPERADMIN_SECRET;
+			process.env.DENTE_SUPERADMIN_SECRET = "test-superadmin-secret-12345678901234567890";
 			try {
 				const app = await buildTestApp();
 
@@ -221,7 +221,7 @@ describe("Over-The-Air (OTA) Updates & Dynamic Shell API", () => {
 					method: "POST",
 					url: "/api/mobile/publish",
 					headers: {
-						"x-dente-admin-secret": "test-secret-value-12345678901234567890",
+						"x-dente-superadmin-secret": "test-superadmin-secret-12345678901234567890",
 					},
 					payload: {
 						version: "3.0.0",
@@ -253,16 +253,16 @@ describe("Over-The-Air (OTA) Updates & Dynamic Shell API", () => {
 				assert.equal(checkJson.isDeprecated, true);
 			} finally {
 				if (oldSecret !== undefined) {
-					process.env.DENTE_CLINICAL_ADMIN_SECRET = oldSecret;
+					process.env.DENTE_SUPERADMIN_SECRET = oldSecret;
 				} else {
-					delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+					delete process.env.DENTE_SUPERADMIN_SECRET;
 				}
 			}
 		});
 
 		it("отклоняет запрос без указания версии", async () => {
-			const oldSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
-			process.env.DENTE_CLINICAL_ADMIN_SECRET = "test-secret-value-12345678901234567890";
+			const oldSecret = process.env.DENTE_SUPERADMIN_SECRET;
+			process.env.DENTE_SUPERADMIN_SECRET = "test-superadmin-secret-12345678901234567890";
 			try {
 				const app = await buildTestApp();
 
@@ -270,7 +270,7 @@ describe("Over-The-Air (OTA) Updates & Dynamic Shell API", () => {
 					method: "POST",
 					url: "/api/mobile/publish",
 					headers: {
-						"x-dente-admin-secret": "test-secret-value-12345678901234567890",
+						"x-dente-superadmin-secret": "test-superadmin-secret-12345678901234567890",
 					},
 					payload: {},
 				});
@@ -280,20 +280,36 @@ describe("Over-The-Air (OTA) Updates & Dynamic Shell API", () => {
 				assert.equal(json.error, "ValidationError");
 			} finally {
 				if (oldSecret !== undefined) {
-					process.env.DENTE_CLINICAL_ADMIN_SECRET = oldSecret;
+					process.env.DENTE_SUPERADMIN_SECRET = oldSecret;
 				} else {
-					delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+					delete process.env.DENTE_SUPERADMIN_SECRET;
 				}
 			}
 		});
 
-		it("блокирует неавторизованную публикацию при включенном DENTE_CLINICAL_ADMIN_SECRET", async () => {
-			const oldSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
-			process.env.DENTE_CLINICAL_ADMIN_SECRET = "test-secret-value-12345678901234567890";
+		it("блокирует неавторизованную публикацию и не принимает клинический секрет вместо суперадмина", async () => {
+			const oldSuperSecret = process.env.DENTE_SUPERADMIN_SECRET;
+			const oldClinicalSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			process.env.DENTE_CLINICAL_ADMIN_SECRET = "test-clinical-secret-12345678901234567890";
+			delete process.env.DENTE_SUPERADMIN_SECRET;
 			try {
 				const app = await buildTestApp();
 
-				// 1. Без заголовка x-dente-admin-secret -> 403
+				// 1. Клинический секрет без DENTE_SUPERADMIN_SECRET -> строго 403
+				const clinicalOnlyRes = await app.inject({
+					method: "POST",
+					url: "/api/mobile/publish",
+					headers: {
+						"x-dente-admin-secret": "test-clinical-secret-12345678901234567890",
+					},
+					payload: { version: "4.0.0" },
+				});
+				assert.equal(clinicalOnlyRes.statusCode, 403);
+				assert.equal(clinicalOnlyRes.json().error, "ClinicalAdminSecretRequired");
+
+				process.env.DENTE_SUPERADMIN_SECRET = "test-superadmin-secret-12345678901234567890";
+
+				// 2. Без заголовка x-dente-superadmin-secret -> 403
 				const unauthRes = await app.inject({
 					method: "POST",
 					url: "/api/mobile/publish",
@@ -302,20 +318,36 @@ describe("Over-The-Air (OTA) Updates & Dynamic Shell API", () => {
 				assert.equal(unauthRes.statusCode, 403);
 				assert.equal(unauthRes.json().error, "ClinicalAdminSecretRequired");
 
-				// 2. С валидным x-dente-admin-secret -> 200
+				// 3. С клиническим секретом при заданном DENTE_SUPERADMIN_SECRET -> 403
+				const wrongHeaderRes = await app.inject({
+					method: "POST",
+					url: "/api/mobile/publish",
+					headers: {
+						"x-dente-admin-secret": "test-clinical-secret-12345678901234567890",
+					},
+					payload: { version: "4.0.0" },
+				});
+				assert.equal(wrongHeaderRes.statusCode, 403);
+
+				// 4. С валидным x-dente-superadmin-secret -> 200
 				const authRes = await app.inject({
 					method: "POST",
 					url: "/api/mobile/publish",
 					headers: {
-						"x-dente-admin-secret": "test-secret-value-12345678901234567890",
+						"x-dente-superadmin-secret": "test-superadmin-secret-12345678901234567890",
 					},
 					payload: { version: "4.0.0" },
 				});
 				assert.equal(authRes.statusCode, 200);
 				assert.equal(authRes.json().version, "4.0.0");
 			} finally {
-				if (oldSecret !== undefined) {
-					process.env.DENTE_CLINICAL_ADMIN_SECRET = oldSecret;
+				if (oldSuperSecret !== undefined) {
+					process.env.DENTE_SUPERADMIN_SECRET = oldSuperSecret;
+				} else {
+					delete process.env.DENTE_SUPERADMIN_SECRET;
+				}
+				if (oldClinicalSecret !== undefined) {
+					process.env.DENTE_CLINICAL_ADMIN_SECRET = oldClinicalSecret;
 				} else {
 					delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 				}

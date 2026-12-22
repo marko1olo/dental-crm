@@ -539,10 +539,10 @@ describe("accessGuard", () => {
 			assert.strictEqual(missingRoleRes.result, false);
 		});
 
-		test("configuredSuperadminSecret prefers DENTE_SUPERADMIN_SECRET and falls back to clinical secret", () => {
+		test("configuredSuperadminSecret uses DENTE_SUPERADMIN_SECRET only and never falls back to clinical secret", () => {
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = "clin-sec";
 			delete process.env.DENTE_SUPERADMIN_SECRET;
-			assert.strictEqual(configuredSuperadminSecret(), "clin-sec");
+			assert.strictEqual(configuredSuperadminSecret(), null);
 
 			process.env.DENTE_SUPERADMIN_SECRET = "  super-sec  ";
 			assert.strictEqual(configuredSuperadminSecret(), "super-sec");
