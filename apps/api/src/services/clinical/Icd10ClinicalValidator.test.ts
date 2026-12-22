@@ -229,25 +229,20 @@ describe("Icd10ClinicalValidator — Clinical Protocol & EMR Integrity", () => {
 	});
 
 	describe("5. Comprehensive Clinical Validation Ceremony", () => {
-		it("auto-defaults to Z01.2 (Mandates 8e, 8k Doctor Autonomy) when diagnosis code is missing", () => {
+		it("refuses empty diagnosis code instead of silent Z01.2 default (R26-D3 P0 regression)", () => {
+			// БЫЛО: пустой код молча считался Z01.2 (Мандат 8e) и попадал в подписанный документ.
+			// СТАЛО: валидатор честно отказывает — подстановка только по явному флагу врача в церемонии.
 			const res1 = Icd10ClinicalValidator.validate("");
-			assert.equal(res1.isValid, true);
-			if (res1.isValid) {
-				assert.equal(res1.normalizedCode, "Z01.2");
-				assert.equal(res1.baseRubric, "Z01");
-				assert.equal(
-					res1.categoryTitle,
-					"Стоматологическое обследование (профилактический осмотр, гигиена полости рта, санация)",
-				);
-				assert.equal(res1.isToothSpecific, false);
-				assert.deepEqual(res1.parsedTeeth, []);
+			assert.equal(res1.isValid, false);
+			if (!res1.isValid) {
+				assert.equal(res1.errorCode, "Icd10Required");
+				assert.match(res1.errorMessage, /МКБ-10/i);
 			}
 
 			const res2 = Icd10ClinicalValidator.validate(null);
-			assert.equal(res2.isValid, true);
-			if (res2.isValid) {
-				assert.equal(res2.normalizedCode, "Z01.2");
-				assert.equal(res2.baseRubric, "Z01");
+			assert.equal(res2.isValid, false);
+			if (!res2.isValid) {
+				assert.equal(res2.errorCode, "Icd10Required");
 			}
 		});
 
