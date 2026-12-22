@@ -633,6 +633,46 @@ env IS_DEMO_SHOWCASE/VITE_DEMO_SHOWCASE/VITE_DEMO_MODE.
   следующему L1: сначала untrack PG-кластеров (D-06) в origin-ветке,
   потом merge — иначе конфликт-поверхность ×2.
 
+## Батч 15 — origin-tsc, requiredEnv, и мой инцидент с junction (L1)
+
+### Origin web-tsc: 2 ошибки TS2375 (реальный дефект origin, не окружение)
+- Метод: temp worktree от origin/main + junctions на node_modules корня
+  и apps/web (lucide-react живёт только в apps/web/node_modules).
+  Первый прогон (без apps/web junction) дал 2327 TS2307 — шум метода;
+  с обоими junction: **Exit 2, ровно 2 ошибки** —
+  demoPatientModalFallback.ts:32,42 TS2375 (exactOptionalPropertyTypes:
+  `string | undefined` в optional-поле). Тот же класс, что чинился в
+  ShiftView ранее. Фикс для след. агента: нормализовать undefined→отсутствие
+  поля на границе (паттерн ShiftView 81a5e56342).
+- Попутно: tsc по dirty-дереву (батч 14) = 9 ошибок чужих зон; origin = 2.
+  Ни origin, ни дерево сейчас не тайпчекются полностью — разными причинами.
+
+### requiredEnv (закрыт полу-верифицированный пункт батча 9)
+- assertRequiredEnv (requiredEnv.ts:334) со списком: DATABASE_URL,
+  AUTH_TOKEN_SECRET, DENTE_SETTINGS_ADMIN_SECRET, DENTE_SCHEDULE_ADMIN_SECRET,
+  DENTE_CLINICAL_ADMIN_SECRET, DENTE_COMMUNICATION_RECEIPT_SECRET,
+  CLINIC_ENCRYPTION_KEY, DENTE_WEBHOOK_SECRET… (список длиннее первых
+  8 строк rg-выборки). Fail-fast на старте — структура настоящая.
+
+### Route census (S1 UNKNOWN) — остался UNKNOWN
+- Грубо: 1235 файлов в routes/** против ~301 упоминаний register в
+  routeRegistrar.ts — census по файлам не доказывает орфанность (модули/хендлеры/
+  тесты вперемешку). Нужен граф-цензус (аналог componentReachability для api).
+
+### ИНЦИДЕНТ L1 (самонанесённый, отремонтирован, для прозрачности)
+- При очистке temp worktree PowerShell Remove-Item по junction
+  node_modules снёс целевой apps/web/node_modules главного дерева;
+  следом мой npm install срезал package-lock.json (−14643 строк).
+- Ремонт: lockfile восстановлен из HEAD (checkout), npm install начисто
+  (lucide-react вернулся), повторный checkout lockfile (install переписывает
+  его сам −2041 — оставлен канонический HEAD-вариант), смоук: vite-web-5173
+  поднялся HTTP 200, остановлен. Порты 5173/4100 свободны.
+- Урок след. агентам: junction в worktree удалять ТОЛЬКО cmd rmdir на сам линк;
+  PowerShell Remove-Item по junction удаляет содержимое цели. Никогда rd /s
+  по дереву с junction'ами внутрь главного репозитория.
+- Замечание: массовое ~700 M грязное дерево параллельного контура за время
+  ревизии схлопнулось до ~22 M — их действие (не моё), HEAD не сдвинулся.
+
 ## Батч 2 — личные метрики L1 (замерено 2026-12-22, rg/Get-Content)
 
 ### Гигантские файлы (строки, без тестов)
