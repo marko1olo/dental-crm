@@ -18,7 +18,6 @@ import {
 
 const INVENTORY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const optionalOrgParamsSchema = z

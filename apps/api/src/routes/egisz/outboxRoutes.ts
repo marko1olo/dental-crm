@@ -15,7 +15,6 @@ import {
 } from "./outbox/outboxActionHandlers.js";
 
 const EGISZ_AUTH_OPTIONS = {
-	allowAdminSecretBypass: true,
 	allowClinicTokenWithoutStaff: true,
 } as const;
 

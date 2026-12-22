@@ -23,7 +23,6 @@ import { emkAddDocumentBodySchema, emkCloseCaseBodySchema, emkSendDocumentBodySc
 
 const N3_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export function registerN3EmkRoutes(app: FastifyInstance): void {

@@ -15,7 +15,6 @@ import { executeFefoBatchDeduction } from "./writeOffFefoExecution.js";
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const idempotencyKeyFieldSchema = z

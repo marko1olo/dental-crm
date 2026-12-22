@@ -186,7 +186,6 @@ function resolveMarketingBounds(
 
 const MARKETING_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const MARKETING_READ_AUTH = {

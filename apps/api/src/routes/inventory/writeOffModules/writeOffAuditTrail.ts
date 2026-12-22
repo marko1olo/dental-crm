@@ -14,7 +14,6 @@ import { normalizeVisitDeductionBody } from "./writeOffValidation.js";
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export async function handleDeductVisitRequest(

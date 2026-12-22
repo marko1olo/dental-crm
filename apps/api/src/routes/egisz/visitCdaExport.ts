@@ -25,7 +25,6 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 		permission: { anyOf: ["egisz.submit", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
 		},
 		paramsSchema: visitCdaParamsSchema,
 		validationErrorMessage: "Идентификатор приёма должен быть UUID.",

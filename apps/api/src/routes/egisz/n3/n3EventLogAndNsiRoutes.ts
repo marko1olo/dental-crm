@@ -14,7 +14,6 @@ import { escapeLikePattern, eventLogReexportBodySchema } from "./n3Schemas.js";
 
 const N3_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const eventLogStatusParamsSchema = z

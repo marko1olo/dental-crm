@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
-import { organizations } from "../../db/schema.js";
+import { organizations, users } from "../../db/schema.js";
 import { registerMarketingRoutes } from "../../routes/marketing.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -14,15 +16,27 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "mktRomiChannelsPersist";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
+const OWNER_USER_ID = fixtureUuid(NAMESPACE, 2);
+const OWNER_SESSION_ID = randomUUID();
 
 const clinicToken = signToken(
 	{ organizationId: ORG_ID, role: "clinic" },
 	authTokenSecret(),
 	3600,
 );
+const staffToken = signToken(
+	{
+		organizationId: ORG_ID,
+		userId: OWNER_USER_ID,
+		role: "owner",
+		sessionId: OWNER_SESSION_ID,
+	},
+	authTokenSecret(),
+	3600,
+);
 const ORG_HEADERS = {
 	"x-dente-clinic-token": clinicToken,
-	"x-organization-id": ORG_ID,
+	"x-dente-staff-token": staffToken,
 };
 
 describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
@@ -37,6 +51,15 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 				createdAt: new Date(),
 				updatedAt: new Date(),
 			});
+			await tx.insert(users).values({
+				id: OWNER_USER_ID,
+				organizationId: ORG_ID,
+				fullName: "Владелец ROMI Тест",
+				role: "owner",
+				loginId: `mkt-romi-owner-${OWNER_USER_ID.slice(0, 8)}`,
+				currentSessionId: OWNER_SESSION_ID,
+				isActive: true,
+			});
 		});
 
 		app = createTenantTestApp();
@@ -45,6 +68,7 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(OWNER_USER_ID, ORG_ID);
 		if (app) await app.close();
 		await purgeFixtureOrganizations([ORG_ID]);
 	});

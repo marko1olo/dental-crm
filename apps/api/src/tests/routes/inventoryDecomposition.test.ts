@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { describe, test } from "node:test";
 import Fastify from "fastify";
+import { dbRaw } from "../../db/client.js";
+import { organizations, users } from "../../db/schema.js";
 import { inventoryRoutes } from "../../routes/inventory.js";
 import { calculateAlertsFromItems } from "../../routes/inventory/itemCatalog/itemCatalogQueries.js";
 import { inventoryItems } from "../../db/schema/inventory.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
 
 describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n, 8x)", () => {
 	test("calculateAlertsFromItems: resolves kopecks from pricePerUnit when kopecks are 0 and categorizes expirations", () => {
@@ -82,9 +87,26 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 		await app.register(inventoryRoutes, { prefix: "/api/inventory" });
 		await app.ready();
 
-		const orgId = "00000000-0000-4000-8000-000000000099";
+		const orgId = fixtureUuid("invDecompRouteValidation", 1);
+		const userId = fixtureUuid("invDecompRouteValidation", 2);
+		const sessionId = randomUUID();
+		await purgeFixtureOrganizations([orgId]);
+		await dbRaw.insert(organizations).values({
+			id: orgId,
+			name: "Склад Декомпозиция Тест",
+			clinicMode: "small_clinic",
+		});
+		await dbRaw.insert(users).values({
+			id: userId,
+			organizationId: orgId,
+			fullName: "Врач Тест Склад",
+			role: "doctor",
+			loginId: `inv-decomp-${userId.slice(0, 8)}`,
+			currentSessionId: sessionId,
+			isActive: true,
+		});
 		const staffToken = signToken(
-			{ organizationId: orgId, userId: "00000000-0000-4000-8000-000000000088", role: "doctor" },
+			{ organizationId: orgId, userId, role: "doctor", sessionId },
 			authTokenSecret(),
 		);
 
@@ -152,6 +174,8 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 			});
 			assert.equal(badStorno.statusCode, 400);
 		} finally {
+			invalidateStaffSessionCache(userId, orgId);
+			await purgeFixtureOrganizations([orgId]);
 			await app.close();
 		}
 	});

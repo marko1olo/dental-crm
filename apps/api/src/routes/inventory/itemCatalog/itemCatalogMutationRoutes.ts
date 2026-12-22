@@ -10,7 +10,6 @@ import {
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const orgOrAliasParamsSchema = z.object({

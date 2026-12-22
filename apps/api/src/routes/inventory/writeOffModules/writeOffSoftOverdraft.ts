@@ -14,7 +14,6 @@ import { handleDeductRequest } from "./writeOffFefoParties.js";
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export const softOverdraftDeductSchema = z.object({

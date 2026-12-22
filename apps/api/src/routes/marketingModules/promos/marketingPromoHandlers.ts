@@ -138,7 +138,6 @@ function rejectMalformedIdempotencyHeader(
 export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 	const marketingAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
-		allowAdminSecretBypass: true,
 	};
 
 	/**

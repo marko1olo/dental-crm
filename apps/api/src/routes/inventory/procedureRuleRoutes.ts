@@ -61,12 +61,10 @@ import { inventoryRuleBodySchema } from "./types.js";
 
 const INVENTORY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export const procedureRuleRoutes: FastifyPluginAsync = async (

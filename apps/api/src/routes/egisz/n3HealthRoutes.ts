@@ -18,7 +18,6 @@ export { n3ConfigUpdateBodySchema, resolveN3HealthConfig } from "./n3/n3Config.j
 
 const N3_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
 } as const;
 
 export const n3ConfigHeadersSchema = z
